@@ -55,6 +55,9 @@ impl EngineError {
             Self::EcsDuplicateComponent { .. } => "LITD-ECS-DUPLICATE-COMPONENT",
             Self::EcsQueryDuplicateComponent { .. } => "LITD-ECS-DUPLICATE-QUERY-COMPONENT",
             Self::EcsComponentStorageMismatch { .. } => "LITD-ECS-STORAGE-MISMATCH",
+            Self::SceneDuplicateNode { .. } => "LITD-SCENE-DUPLICATE-NODE",
+            Self::SceneNodeMissing { .. } => "LITD-SCENE-NODE-MISSING",
+            Self::SceneParentCycle { .. } => "LITD-SCENE-PARENT-CYCLE",
         }
     }
 
@@ -116,6 +119,15 @@ impl EngineError {
             }
             Self::EcsComponentStorageMismatch { .. } => {
                 "Treat this as an engine bug: component TypeId and column storage must be created together."
+            }
+            Self::SceneDuplicateNode { .. } => {
+                "Insert each live entity into the scene graph once, then mutate its existing node."
+            }
+            Self::SceneNodeMissing { .. } => {
+                "Insert the entity into the scene graph before parenting, transforming, or reading it."
+            }
+            Self::SceneParentCycle { .. } => {
+                "Choose a parent that is not the child itself or one of the child's descendants."
             }
         }
     }
@@ -188,5 +200,17 @@ mod tests {
         assert_eq!(report.code, "LITD-ECS-ENTITY-NOT-ALIVE");
         assert!(report.message.contains("#2v1"));
         assert!(report.remediation.contains("stale entity"));
+    }
+
+    #[test]
+    fn scene_parent_cycle_report_is_structured() {
+        let report = EngineError::SceneParentCycle {
+            child: "#1v0".to_string(),
+            parent: "#2v0".to_string(),
+        }
+        .report();
+        assert_eq!(report.code, "LITD-SCENE-PARENT-CYCLE");
+        assert!(report.message.contains("#1v0"));
+        assert!(report.remediation.contains("descendants"));
     }
 }

@@ -10,6 +10,7 @@ pub mod error;
 pub mod gpu;
 pub mod math;
 pub mod render;
+pub mod scene;
 
 pub use error::EngineError;
 

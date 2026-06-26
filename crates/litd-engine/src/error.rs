@@ -70,4 +70,13 @@ pub enum EngineError {
 
     #[error("ECS component column storage mismatch for {component}")]
     EcsComponentStorageMismatch { component: &'static str },
+
+    #[error("scene graph already contains entity {entity}")]
+    SceneDuplicateNode { entity: String },
+
+    #[error("scene graph does not contain entity {entity}")]
+    SceneNodeMissing { entity: String },
+
+    #[error("scene graph parent cycle: setting {parent} as parent of {child} would create a loop")]
+    SceneParentCycle { child: String, parent: String },
 }
