@@ -8,6 +8,7 @@ pub mod diagnostics;
 pub mod ecs;
 pub mod error;
 pub mod gpu;
+pub mod input;
 pub mod math;
 pub mod reflection;
 pub mod render;

@@ -17,6 +17,7 @@ use litd_engine::{
     EngineError,
     app::{AppFrameStats, AppModule, AppRuntime, LifecycleReport},
     diagnostics::log_engine_error,
+    input::{ACTION_CAMERA_FORWARD, ACTION_CONFIRM, InputState, InputStats},
     render::{ClearRenderer, FrameStats, RendererInfo},
 };
 use tracing::{error, info, warn};
@@ -39,6 +40,7 @@ const CLEAR_COLOR: wgpu::Color = wgpu::Color {
 struct EditorApp {
     renderer: Option<ClearRenderer>,
     runtime: AppRuntime,
+    input: InputState,
     fsv: FsvConfig,
 }
 
@@ -46,6 +48,20 @@ struct EditorApp {
 struct FsvConfig {
     target_frames: Option<u64>,
     stats_path: Option<PathBuf>,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct InputFsvSnapshot {
+    stats: InputStats,
+    camera_forward_down: bool,
+    confirm_down: bool,
+}
+
+struct EditorFsvSnapshot<'a> {
+    info: &'a RendererInfo,
+    render_stats: &'a FrameStats,
+    app_stats: &'a AppFrameStats,
+    input: InputFsvSnapshot,
 }
 
 impl FsvConfig {
@@ -75,6 +91,7 @@ impl EditorApp {
         Ok(Self {
             renderer: None,
             runtime,
+            input: InputState::with_editor_defaults(),
             fsv: FsvConfig::from_env(),
         })
     }
@@ -124,27 +141,18 @@ impl EditorApp {
     fn handle_fsv_exit(
         &mut self,
         event_loop: &ActiveEventLoop,
-        info: &RendererInfo,
-        render_stats: &FrameStats,
-        app_stats: &AppFrameStats,
+        snapshot: EditorFsvSnapshot<'_>,
     ) -> bool {
         let Some(target_frames) = self.fsv.target_frames else {
             return false;
         };
-        if render_stats.frame_index < target_frames {
+        if snapshot.render_stats.frame_index < target_frames {
             return false;
         }
 
         let lifecycle = self.shutdown_runtime();
         if let Some(path) = &self.fsv.stats_path {
-            match write_fsv_stats(
-                path,
-                WINDOW_TITLE,
-                info,
-                render_stats,
-                app_stats,
-                &lifecycle,
-            ) {
+            match write_fsv_stats(path, WINDOW_TITLE, &snapshot, &lifecycle) {
                 Ok(()) => info!(path = %path.display(), "wrote app/runtime FSV stats"),
                 Err(err) => {
                     error!(path = %path.display(), error = %err, "failed to write app/runtime FSV stats")
@@ -219,6 +227,7 @@ impl ApplicationHandler for EditorApp {
         _window_id: WindowId,
         event: WindowEvent,
     ) {
+        self.input.handle_window_event(&event);
         match event {
             WindowEvent::CloseRequested => self.exit_cleanly(event_loop),
             WindowEvent::Resized(size) => {
@@ -277,9 +286,24 @@ impl ApplicationHandler for EditorApp {
                         }
                     }
                 };
-                if self.handle_fsv_exit(event_loop, &renderer_info, &stats, &app_stats) {
+                let input_stats = self.input.stats();
+                let input = InputFsvSnapshot {
+                    stats: input_stats,
+                    camera_forward_down: self.input.action_state(ACTION_CAMERA_FORWARD).down,
+                    confirm_down: self.input.action_state(ACTION_CONFIRM).down,
+                };
+                if self.handle_fsv_exit(
+                    event_loop,
+                    EditorFsvSnapshot {
+                        info: &renderer_info,
+                        render_stats: &stats,
+                        app_stats: &app_stats,
+                        input,
+                    },
+                ) {
                     return;
                 }
+                self.input.finish_frame();
                 if let Some(renderer) = &self.renderer {
                     renderer.request_redraw();
                 }
@@ -334,9 +358,7 @@ fn main() -> ExitCode {
 fn write_fsv_stats(
     path: &Path,
     window_title: &str,
-    info: &RendererInfo,
-    stats: &FrameStats,
-    app_stats: &AppFrameStats,
+    snapshot: &EditorFsvSnapshot<'_>,
     lifecycle: &LifecycleReport,
 ) -> io::Result<()> {
     if let Some(parent) = path.parent() {
@@ -371,6 +393,15 @@ fn write_fsv_stats(
              app_sleep_hint_ns={}\n\
              frame_module_fixed_updates={}\n\
              frame_module_updates={}\n\
+             input_frame_index={}\n\
+             input_action_count={}\n\
+             input_binding_count={}\n\
+             input_active_binding_count={}\n\
+             input_events_seen={}\n\
+             input_cursor_x={}\n\
+             input_cursor_y={}\n\
+             input_camera_forward_down={}\n\
+             input_confirm_down={}\n\
              module_count={}\n\
              module_started={}\n\
              module_clean_shutdown={}\n\
@@ -378,31 +409,50 @@ fn write_fsv_stats(
              module_fixed_update_calls={}\n\
              module_update_calls={}\n\
              module_shutdown_calls={}\n",
-            info.adapter.name,
-            info.adapter.backend,
-            info.adapter.device_type,
-            info.surface_format,
-            info.present_mode,
-            stats.width,
-            stats.height,
-            stats.frame_index,
-            stats.render_graph_passes,
-            stats.draw_calls,
-            stats.allocations,
-            stats.budget.max_draw_calls,
-            stats.budget.max_allocations,
-            stats.budget_ok,
-            stats.clear_color,
-            app_stats.frame_index,
-            app_stats.variable_delta_ns,
-            app_stats.fixed_delta_ns,
-            app_stats.fixed_steps,
-            app_stats.dropped_fixed_steps,
-            app_stats.accumulated_time_ns,
-            app_stats.target_frame_ns,
-            app_stats.sleep_hint_ns,
-            app_stats.module_fixed_updates,
-            app_stats.module_updates,
+            snapshot.info.adapter.name,
+            snapshot.info.adapter.backend,
+            snapshot.info.adapter.device_type,
+            snapshot.info.surface_format,
+            snapshot.info.present_mode,
+            snapshot.render_stats.width,
+            snapshot.render_stats.height,
+            snapshot.render_stats.frame_index,
+            snapshot.render_stats.render_graph_passes,
+            snapshot.render_stats.draw_calls,
+            snapshot.render_stats.allocations,
+            snapshot.render_stats.budget.max_draw_calls,
+            snapshot.render_stats.budget.max_allocations,
+            snapshot.render_stats.budget_ok,
+            snapshot.render_stats.clear_color,
+            snapshot.app_stats.frame_index,
+            snapshot.app_stats.variable_delta_ns,
+            snapshot.app_stats.fixed_delta_ns,
+            snapshot.app_stats.fixed_steps,
+            snapshot.app_stats.dropped_fixed_steps,
+            snapshot.app_stats.accumulated_time_ns,
+            snapshot.app_stats.target_frame_ns,
+            snapshot.app_stats.sleep_hint_ns,
+            snapshot.app_stats.module_fixed_updates,
+            snapshot.app_stats.module_updates,
+            snapshot.input.stats.frame_index,
+            snapshot.input.stats.action_count,
+            snapshot.input.stats.binding_count,
+            snapshot.input.stats.active_binding_count,
+            snapshot.input.stats.events_seen,
+            snapshot
+                .input
+                .stats
+                .cursor_position
+                .map(|position| format!("{:.1}", position.0))
+                .unwrap_or_default(),
+            snapshot
+                .input
+                .stats
+                .cursor_position
+                .map(|position| format!("{:.1}", position.1))
+                .unwrap_or_default(),
+            snapshot.input.camera_forward_down,
+            snapshot.input.confirm_down,
             lifecycle.module_count,
             lifecycle.started,
             lifecycle.clean_shutdown,
