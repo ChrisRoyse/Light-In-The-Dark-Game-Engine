@@ -50,6 +50,11 @@ impl EngineError {
             Self::InvalidAabb { .. } => "LITD-MATH-INVALID-AABB",
             Self::FixedPointDivideByZero => "LITD-MATH-FIXED-DIVIDE-BY-ZERO",
             Self::FixedPointOverflow { .. } => "LITD-MATH-FIXED-OVERFLOW",
+            Self::EcsEntityNotAlive { .. } => "LITD-ECS-ENTITY-NOT-ALIVE",
+            Self::EcsMissingComponent { .. } => "LITD-ECS-MISSING-COMPONENT",
+            Self::EcsDuplicateComponent { .. } => "LITD-ECS-DUPLICATE-COMPONENT",
+            Self::EcsQueryDuplicateComponent { .. } => "LITD-ECS-DUPLICATE-QUERY-COMPONENT",
+            Self::EcsComponentStorageMismatch { .. } => "LITD-ECS-STORAGE-MISMATCH",
         }
     }
 
@@ -96,6 +101,21 @@ impl EngineError {
             }
             Self::FixedPointOverflow { .. } => {
                 "Reduce operand magnitude or split the deterministic fixed-point calculation into bounded steps."
+            }
+            Self::EcsEntityNotAlive { .. } => {
+                "Do not use stale entity handles after despawn; resolve a fresh live entity handle first."
+            }
+            Self::EcsMissingComponent { .. } => {
+                "Spawn the entity with the component, or query only archetypes that contain it."
+            }
+            Self::EcsDuplicateComponent { .. } => {
+                "Build bundles with one value per component type; split duplicate state into distinct component types."
+            }
+            Self::EcsQueryDuplicateComponent { .. } => {
+                "Use a single-component query or different component types to avoid aliasing the same column."
+            }
+            Self::EcsComponentStorageMismatch { .. } => {
+                "Treat this as an engine bug: component TypeId and column storage must be created together."
             }
         }
     }
@@ -156,5 +176,17 @@ mod tests {
         let report = EngineError::FixedPointDivideByZero.report();
         assert_eq!(report.code, "LITD-MATH-FIXED-DIVIDE-BY-ZERO");
         assert!(report.remediation.contains("denominators"));
+    }
+
+    #[test]
+    fn stale_ecs_entity_report_is_structured() {
+        let report = EngineError::EcsEntityNotAlive {
+            index: 2,
+            generation: 1,
+        }
+        .report();
+        assert_eq!(report.code, "LITD-ECS-ENTITY-NOT-ALIVE");
+        assert!(report.message.contains("#2v1"));
+        assert!(report.remediation.contains("stale entity"));
     }
 }

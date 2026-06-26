@@ -5,6 +5,7 @@
 
 pub mod app;
 pub mod diagnostics;
+pub mod ecs;
 pub mod error;
 pub mod gpu;
 pub mod math;

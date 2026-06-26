@@ -52,4 +52,22 @@ pub enum EngineError {
 
     #[error("fixed-point overflow during {operation}")]
     FixedPointOverflow { operation: &'static str },
+
+    #[error("ECS entity #{index}v{generation} is not alive")]
+    EcsEntityNotAlive { index: u32, generation: u32 },
+
+    #[error("ECS entity {entity} does not have component {component}")]
+    EcsMissingComponent {
+        entity: String,
+        component: &'static str,
+    },
+
+    #[error("ECS bundle contains duplicate component {component}")]
+    EcsDuplicateComponent { component: &'static str },
+
+    #[error("ECS query requests component {component} more than once")]
+    EcsQueryDuplicateComponent { component: &'static str },
+
+    #[error("ECS component column storage mismatch for {component}")]
+    EcsComponentStorageMismatch { component: &'static str },
 }
