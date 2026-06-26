@@ -80,9 +80,15 @@ mod tests {
     #[test]
     fn primary_backends_find_a_discrete_gpu() {
         let all = enumerate_on(wgpu::Backends::PRIMARY);
-        assert!(!all.is_empty(), "expected at least one GPU adapter on PRIMARY backends");
+        assert!(
+            !all.is_empty(),
+            "expected at least one GPU adapter on PRIMARY backends"
+        );
         let primary = primary_adapter().expect("a real GPU must be selectable on this machine");
-        assert_eq!(primary.device_type, "DiscreteGpu", "primary should be the discrete GPU, got {primary:?}");
+        assert_eq!(
+            primary.device_type, "DiscreteGpu",
+            "primary should be the discrete GPU, got {primary:?}"
+        );
     }
 
     /// EDGE / FAIL-LOUD: with no backends enabled there are zero adapters, and we

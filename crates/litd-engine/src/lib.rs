@@ -5,6 +5,7 @@
 
 pub mod error;
 pub mod gpu;
+pub mod render;
 
 pub use error::EngineError;
 
@@ -14,7 +15,8 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Initialize structured, fail-loud logging. Safe to call once at startup.
 pub fn init_logging() {
     use tracing_subscriber::{EnvFilter, fmt};
-    let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("info,litd_engine=debug,litd_editor=debug,litd_game=debug"));
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| {
+        EnvFilter::new("info,litd_engine=debug,litd_editor=debug,litd_game=debug")
+    });
     let _ = fmt().with_env_filter(filter).with_target(true).try_init();
 }

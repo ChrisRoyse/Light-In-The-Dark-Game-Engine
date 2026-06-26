@@ -12,4 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 litd-engine.workspace = true
+pollster.workspace = true
 tracing.workspace = true
+wgpu.workspace = true
+winit.workspace = true

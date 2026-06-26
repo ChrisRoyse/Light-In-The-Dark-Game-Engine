@@ -10,4 +10,25 @@ pub enum EngineError {
          required; there is NO software fallback by design"
     )]
     NoAdapter(wgpu::Backends),
+
+    #[error("failed to create a render surface for the editor window — {0}")]
+    SurfaceCreate(#[from] wgpu::CreateSurfaceError),
+
+    #[error(
+        "no GPU adapter can present to the editor surface — Vulkan or DX12 presentation is \
+         required; there is NO software fallback by design"
+    )]
+    NoSurfaceAdapter,
+
+    #[error("failed to create the wgpu device/queue — {0}")]
+    RequestDevice(#[from] wgpu::RequestDeviceError),
+
+    #[error("editor surface has no supported swapchain configuration for {width}x{height}")]
+    NoSurfaceConfig { width: u32, height: u32 },
+
+    #[error("editor surface size is invalid ({width}x{height}); resize to a non-zero area")]
+    InvalidSurfaceSize { width: u32, height: u32 },
+
+    #[error("failed to acquire/present the current surface texture — {0}")]
+    SurfaceFrame(#[from] wgpu::SurfaceError),
 }
