@@ -7,6 +7,7 @@ publish = false
 description = "Light in the Dark engine core — rendering, sim, assets (built on Calyx)."
 
 [dependencies]
+glam.workspace = true
 wgpu.workspace = true
 winit.workspace = true
 thiserror.workspace = true

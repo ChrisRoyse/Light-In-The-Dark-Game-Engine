@@ -47,6 +47,9 @@ impl EngineError {
             Self::ModuleRegistrationClosed(_) => "LITD-APP-REGISTRATION-CLOSED",
             Self::AppRuntimeNotStarted => "LITD-APP-FRAME-BEFORE-START",
             Self::UnknownFailLoudProbe(_) => "LITD-FOUNDATION-UNKNOWN-FAIL-LOUD-PROBE",
+            Self::InvalidAabb { .. } => "LITD-MATH-INVALID-AABB",
+            Self::FixedPointDivideByZero => "LITD-MATH-FIXED-DIVIDE-BY-ZERO",
+            Self::FixedPointOverflow { .. } => "LITD-MATH-FIXED-OVERFLOW",
         }
     }
 
@@ -84,6 +87,15 @@ impl EngineError {
             }
             Self::UnknownFailLoudProbe(_) => {
                 "Use one of: frame-before-start, duplicate-module, registration-after-start."
+            }
+            Self::InvalidAabb { .. } => {
+                "Construct AABBs with min <= max on every axis, or use from_center_half_extents."
+            }
+            Self::FixedPointDivideByZero => {
+                "Check denominators and divisor raw values before fixed-point division."
+            }
+            Self::FixedPointOverflow { .. } => {
+                "Reduce operand magnitude or split the deterministic fixed-point calculation into bounded steps."
             }
         }
     }
@@ -137,5 +149,12 @@ mod tests {
         assert_eq!(report.code, "LITD-RENDER-INVALID-SURFACE-SIZE");
         assert!(report.message.contains("0x720"));
         assert!(report.remediation.contains("zero-size"));
+    }
+
+    #[test]
+    fn fixed_point_divide_by_zero_report_is_structured() {
+        let report = EngineError::FixedPointDivideByZero.report();
+        assert_eq!(report.code, "LITD-MATH-FIXED-DIVIDE-BY-ZERO");
+        assert!(report.remediation.contains("denominators"));
     }
 }

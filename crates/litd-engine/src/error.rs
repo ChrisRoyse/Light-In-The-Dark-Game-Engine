@@ -43,4 +43,13 @@ pub enum EngineError {
 
     #[error("unknown fail-loud probe '{0}'")]
     UnknownFailLoudProbe(String),
+
+    #[error("invalid AABB: min {min:?} must be <= max {max:?} on every axis")]
+    InvalidAabb { min: [f32; 3], max: [f32; 3] },
+
+    #[error("fixed-point division by zero")]
+    FixedPointDivideByZero,
+
+    #[error("fixed-point overflow during {operation}")]
+    FixedPointOverflow { operation: &'static str },
 }

@@ -7,6 +7,7 @@ pub mod app;
 pub mod diagnostics;
 pub mod error;
 pub mod gpu;
+pub mod math;
 pub mod render;
 
 pub use error::EngineError;
