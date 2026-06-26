@@ -31,4 +31,13 @@ pub enum EngineError {
 
     #[error("failed to acquire/present the current surface texture — {0}")]
     SurfaceFrame(#[from] wgpu::SurfaceError),
+
+    #[error("engine module '{0}' is already registered")]
+    DuplicateModule(String),
+
+    #[error("cannot register engine module '{0}' after app startup")]
+    ModuleRegistrationClosed(String),
+
+    #[error("app runtime frame requested before module startup completed")]
+    AppRuntimeNotStarted,
 }
