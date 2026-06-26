@@ -1,0 +1,141 @@
+//! Structured fail-loud diagnostics for engine errors.
+
+use std::error::Error;
+
+use crate::EngineError;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ErrorReport {
+    pub code: &'static str,
+    pub message: String,
+    pub remediation: &'static str,
+    pub source_error: Option<String>,
+}
+
+impl ErrorReport {
+    pub fn as_key_values(&self) -> String {
+        format!(
+            "error_code={}\nerror_message={}\nremediation={}\nsource_error={}\n",
+            self.code,
+            self.message,
+            self.remediation,
+            self.source_error.as_deref().unwrap_or("")
+        )
+    }
+}
+
+impl EngineError {
+    pub fn report(&self) -> ErrorReport {
+        ErrorReport {
+            code: self.code(),
+            message: self.to_string(),
+            remediation: self.remediation(),
+            source_error: self.source().map(ToString::to_string),
+        }
+    }
+
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::NoAdapter(_) => "LITD-GPU-NO-ADAPTER",
+            Self::SurfaceCreate(_) => "LITD-RENDER-SURFACE-CREATE",
+            Self::NoSurfaceAdapter => "LITD-RENDER-NO-SURFACE-ADAPTER",
+            Self::RequestDevice(_) => "LITD-RENDER-REQUEST-DEVICE",
+            Self::NoSurfaceConfig { .. } => "LITD-RENDER-NO-SURFACE-CONFIG",
+            Self::InvalidSurfaceSize { .. } => "LITD-RENDER-INVALID-SURFACE-SIZE",
+            Self::SurfaceFrame(_) => "LITD-RENDER-SURFACE-FRAME",
+            Self::DuplicateModule(_) => "LITD-APP-DUPLICATE-MODULE",
+            Self::ModuleRegistrationClosed(_) => "LITD-APP-REGISTRATION-CLOSED",
+            Self::AppRuntimeNotStarted => "LITD-APP-FRAME-BEFORE-START",
+            Self::UnknownFailLoudProbe(_) => "LITD-FOUNDATION-UNKNOWN-FAIL-LOUD-PROBE",
+        }
+    }
+
+    pub fn remediation(&self) -> &'static str {
+        match self {
+            Self::NoAdapter(_) => {
+                "Install or enable a Vulkan/DX12-capable GPU/driver; software fallback is disabled."
+            }
+            Self::SurfaceCreate(_) => {
+                "Create the renderer only after a live native window exists, then retry surface creation."
+            }
+            Self::NoSurfaceAdapter => {
+                "Use an adapter that can present to the editor surface; update GPU drivers if none exists."
+            }
+            Self::RequestDevice(_) => {
+                "Check requested wgpu features/limits against the selected adapter and driver."
+            }
+            Self::NoSurfaceConfig { .. } => {
+                "Resize the window to a supported non-zero client area and re-query surface capabilities."
+            }
+            Self::InvalidSurfaceSize { .. } => {
+                "Ignore zero-size minimize events; configure the surface only after width and height are non-zero."
+            }
+            Self::SurfaceFrame(_) => {
+                "Reconfigure the surface on Lost/Outdated; otherwise stop the frame and report the surface error."
+            }
+            Self::DuplicateModule(_) => {
+                "Register each engine module once with a unique stable name before startup."
+            }
+            Self::ModuleRegistrationClosed(_) => {
+                "Move module registration before AppRuntime::start; runtime module sets are immutable while running."
+            }
+            Self::AppRuntimeNotStarted => {
+                "Call AppRuntime::start successfully before requesting frames."
+            }
+            Self::UnknownFailLoudProbe(_) => {
+                "Use one of: frame-before-start, duplicate-module, registration-after-start."
+            }
+        }
+    }
+}
+
+pub fn log_engine_error(context: &'static str, error: &EngineError) -> ErrorReport {
+    let report = error.report();
+    tracing::error!(
+        context,
+        error_code = report.code,
+        error_message = %report.message,
+        remediation = report.remediation,
+        source_error = report.source_error.as_deref().unwrap_or(""),
+        "engine failure"
+    );
+    report
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn duplicate_module_report_is_structured_and_fix_oriented() {
+        let report = EngineError::DuplicateModule("editor.runtime".to_string()).report();
+        assert_eq!(report.code, "LITD-APP-DUPLICATE-MODULE");
+        assert!(report.message.contains("editor.runtime"));
+        assert!(report.remediation.contains("unique stable name"));
+        assert!(
+            report
+                .as_key_values()
+                .contains("error_code=LITD-APP-DUPLICATE-MODULE")
+        );
+    }
+
+    #[test]
+    fn frame_before_start_report_says_how_to_fix_it() {
+        let report = EngineError::AppRuntimeNotStarted.report();
+        assert_eq!(report.code, "LITD-APP-FRAME-BEFORE-START");
+        assert!(report.message.contains("before module startup"));
+        assert!(report.remediation.contains("AppRuntime::start"));
+    }
+
+    #[test]
+    fn invalid_surface_size_report_preserves_dimensions() {
+        let report = EngineError::InvalidSurfaceSize {
+            width: 0,
+            height: 720,
+        }
+        .report();
+        assert_eq!(report.code, "LITD-RENDER-INVALID-SURFACE-SIZE");
+        assert!(report.message.contains("0x720"));
+        assert!(report.remediation.contains("zero-size"));
+    }
+}

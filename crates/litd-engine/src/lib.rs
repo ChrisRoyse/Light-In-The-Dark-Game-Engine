@@ -4,6 +4,7 @@
 //! the game runner are thin binaries on top of it (dependency direction never reverses).
 
 pub mod app;
+pub mod diagnostics;
 pub mod error;
 pub mod gpu;
 pub mod render;

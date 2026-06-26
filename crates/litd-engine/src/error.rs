@@ -40,4 +40,7 @@ pub enum EngineError {
 
     #[error("app runtime frame requested before module startup completed")]
     AppRuntimeNotStarted,
+
+    #[error("unknown fail-loud probe '{0}'")]
+    UnknownFailLoudProbe(String),
 }

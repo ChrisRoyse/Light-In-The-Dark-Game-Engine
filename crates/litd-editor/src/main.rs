@@ -3,6 +3,8 @@
 //! This first renderer milestone opens the real editor window and presents a
 //! wgpu clear frame so FSV can verify the running surface directly.
 
+mod fail_loud;
+
 use std::{
     env, fs, io,
     path::{Path, PathBuf},
@@ -14,6 +16,7 @@ use std::{
 use litd_engine::{
     EngineError,
     app::{AppFrameStats, AppModule, AppRuntime, LifecycleReport},
+    diagnostics::log_engine_error,
     render::{ClearRenderer, FrameStats, RendererInfo},
 };
 use tracing::{error, info, warn};
@@ -88,7 +91,7 @@ impl EditorApp {
                 true
             }
             Err(err) => {
-                error!(error = %err, "failed to start app runtime");
+                log_engine_error("editor_app_runtime_start", &err);
                 event_loop.exit();
                 false
             }
@@ -107,7 +110,7 @@ impl EditorApp {
                 report
             }
             Err(err) => {
-                error!(error = %err, "app runtime shutdown failed");
+                log_engine_error("editor_app_runtime_shutdown", &err);
                 self.runtime.lifecycle_report()
             }
         }
@@ -204,7 +207,7 @@ impl ApplicationHandler for EditorApp {
                 self.renderer = Some(renderer);
             }
             Err(err) => {
-                error!(error = %err, "failed to initialize renderer");
+                log_engine_error("editor_renderer_init", &err);
                 event_loop.exit();
             }
         }
@@ -230,7 +233,7 @@ impl ApplicationHandler for EditorApp {
                 let app_stats = match self.runtime.frame(Instant::now()) {
                     Ok(stats) => stats,
                     Err(err) => {
-                        error!(error = %err, "app frame failed");
+                        log_engine_error("editor_app_frame", &err);
                         self.exit_cleanly(event_loop);
                         return;
                     }
@@ -268,7 +271,7 @@ impl ApplicationHandler for EditorApp {
                             (stats, renderer_info)
                         }
                         Err(err) => {
-                            error!(error = %err, "render frame failed");
+                            log_engine_error("editor_render_frame", &err);
                             self.exit_cleanly(event_loop);
                             return;
                         }
@@ -299,6 +302,9 @@ fn main() -> ExitCode {
         version = litd_engine::VERSION,
         "Light in the Dark editor starting"
     );
+    if let Some(exit_code) = fail_loud::run_from_env() {
+        return exit_code;
+    }
 
     let event_loop = match EventLoop::new() {
         Ok(event_loop) => event_loop,
@@ -312,7 +318,7 @@ fn main() -> ExitCode {
     let mut app = match EditorApp::new() {
         Ok(app) => app,
         Err(err) => {
-            error!(error = %err, "failed to initialize editor app");
+            log_engine_error("editor_app_init", &err);
             return ExitCode::FAILURE;
         }
     };
