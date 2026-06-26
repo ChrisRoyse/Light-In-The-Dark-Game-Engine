@@ -1,6 +1,7 @@
 //! Math foundation: glam-backed presentation math plus deterministic fixed-point sim math.
 
 use crate::EngineError;
+use serde::{Deserialize, Serialize};
 
 pub type Vec2 = glam::Vec2;
 pub type Vec3 = glam::Vec3;
@@ -8,7 +9,7 @@ pub type Vec4 = glam::Vec4;
 pub type Quat = glam::Quat;
 pub type Mat4 = glam::Mat4;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Transform {
     pub translation: Vec3,
     pub rotation: Quat,
@@ -46,7 +47,7 @@ impl Transform {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Aabb {
     pub min: Vec3,
     pub max: Vec3,
@@ -92,7 +93,7 @@ impl Aabb {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Fixed(i64);
 
 impl Fixed {
@@ -159,7 +160,7 @@ impl Fixed {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FixedVec3 {
     pub x: Fixed,
     pub y: Fixed,

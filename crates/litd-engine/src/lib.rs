@@ -9,6 +9,7 @@ pub mod ecs;
 pub mod error;
 pub mod gpu;
 pub mod math;
+pub mod reflection;
 pub mod render;
 pub mod scene;
 

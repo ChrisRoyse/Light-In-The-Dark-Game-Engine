@@ -79,4 +79,19 @@ pub enum EngineError {
 
     #[error("scene graph parent cycle: setting {parent} as parent of {child} would create a loop")]
     SceneParentCycle { child: String, parent: String },
+
+    #[error("reflection type {type_name} is already registered")]
+    ReflectionDuplicateType { type_name: String },
+
+    #[error("{format} serialization failed: {reason}")]
+    SerializationFailed {
+        format: &'static str,
+        reason: String,
+    },
+
+    #[error("serialized document type mismatch: expected {expected}, found {actual}")]
+    SerializedTypeMismatch { expected: String, actual: String },
+
+    #[error("serialized document fingerprint mismatch: expected {expected}, found {actual}")]
+    SerializedFingerprintMismatch { expected: String, actual: String },
 }

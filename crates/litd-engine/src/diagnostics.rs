@@ -58,6 +58,10 @@ impl EngineError {
             Self::SceneDuplicateNode { .. } => "LITD-SCENE-DUPLICATE-NODE",
             Self::SceneNodeMissing { .. } => "LITD-SCENE-NODE-MISSING",
             Self::SceneParentCycle { .. } => "LITD-SCENE-PARENT-CYCLE",
+            Self::ReflectionDuplicateType { .. } => "LITD-REFLECT-DUPLICATE-TYPE",
+            Self::SerializationFailed { .. } => "LITD-REFLECT-SERIALIZATION-FAILED",
+            Self::SerializedTypeMismatch { .. } => "LITD-REFLECT-TYPE-MISMATCH",
+            Self::SerializedFingerprintMismatch { .. } => "LITD-REFLECT-FINGERPRINT-MISMATCH",
         }
     }
 
@@ -128,6 +132,18 @@ impl EngineError {
             }
             Self::SceneParentCycle { .. } => {
                 "Choose a parent that is not the child itself or one of the child's descendants."
+            }
+            Self::ReflectionDuplicateType { .. } => {
+                "Register each reflected type once with a stable fully-qualified type name."
+            }
+            Self::SerializationFailed { .. } => {
+                "Fix the reflected type's serde implementation or reject the malformed serialized document."
+            }
+            Self::SerializedTypeMismatch { .. } => {
+                "Deserialize the document as the type named in its header, or reject it before loading."
+            }
+            Self::SerializedFingerprintMismatch { .. } => {
+                "Reject the document and reload from a trusted source; serialized payload bytes changed."
             }
         }
     }
@@ -212,5 +228,17 @@ mod tests {
         assert_eq!(report.code, "LITD-SCENE-PARENT-CYCLE");
         assert!(report.message.contains("#1v0"));
         assert!(report.remediation.contains("descendants"));
+    }
+
+    #[test]
+    fn reflection_type_mismatch_report_is_structured() {
+        let report = EngineError::SerializedTypeMismatch {
+            expected: "expected.Type".to_string(),
+            actual: "actual.Type".to_string(),
+        }
+        .report();
+        assert_eq!(report.code, "LITD-REFLECT-TYPE-MISMATCH");
+        assert!(report.message.contains("expected.Type"));
+        assert!(report.remediation.contains("reject"));
     }
 }

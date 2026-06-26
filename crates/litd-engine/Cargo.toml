@@ -8,6 +8,9 @@ description = "Light in the Dark engine core — rendering, sim, assets (built o
 
 [dependencies]
 glam.workspace = true
+ron.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 wgpu.workspace = true
 winit.workspace = true
 thiserror.workspace = true
