@@ -1,0 +1,33 @@
+# Light in the Dark — proprietary Rust game engine + editor, built on Calyx.
+# Workspace root. Calyx (the backend) is its own workspace under ./Calyx and is excluded here.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+exclude = ["Calyx"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+license = "LicenseRef-Proprietary"
+publish = false
+authors = ["Light in the Dark"]
+
+# Approved permissive foundation crates (license policy #1073). No GPL/copyleft.
+[workspace.dependencies]
+wgpu = "24"
+winit = "0.30"
+pollster = "0.3"
+glam = "0.29"
+bytemuck = { version = "1", features = ["derive"] }
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+litd-engine = { path = "crates/litd-engine" }
+
+[profile.dev]
+opt-level = 1          # keep the editor responsive even in debug
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 3          # always optimize dependencies (wgpu/naga) for usable debug perf

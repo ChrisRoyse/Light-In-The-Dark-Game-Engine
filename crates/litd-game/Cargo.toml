@@ -1,0 +1,15 @@
+[package]
+name = "litd-game"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Light in the Dark game runner — runs a packaged .litdgame on the engine runtime."
+
+[[bin]]
+name = "litd-game"
+path = "src/main.rs"
+
+[dependencies]
+litd-engine.workspace = true
+tracing.workspace = true

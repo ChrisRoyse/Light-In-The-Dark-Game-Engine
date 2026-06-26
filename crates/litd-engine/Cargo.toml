@@ -1,0 +1,13 @@
+[package]
+name = "litd-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Light in the Dark engine core — rendering, sim, assets (built on Calyx)."
+
+[dependencies]
+wgpu.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

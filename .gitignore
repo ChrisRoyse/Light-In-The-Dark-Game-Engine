@@ -24,3 +24,6 @@
 Thumbs.db
 .idea/
 .vscode/
+
+/target
+/Cargo.lock.bak

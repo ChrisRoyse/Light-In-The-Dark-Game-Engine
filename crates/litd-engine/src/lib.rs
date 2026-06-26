@@ -1,0 +1,20 @@
+//! `litd-engine` — the Light in the Dark engine core (built on Calyx).
+//!
+//! This is the reusable engine library: rendering, sim, assets, etc. The editor and
+//! the game runner are thin binaries on top of it (dependency direction never reverses).
+
+pub mod error;
+pub mod gpu;
+
+pub use error::EngineError;
+
+/// Engine version, sourced from this crate's Cargo manifest.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Initialize structured, fail-loud logging. Safe to call once at startup.
+pub fn init_logging() {
+    use tracing_subscriber::{EnvFilter, fmt};
+    let filter = EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| EnvFilter::new("info,litd_engine=debug,litd_editor=debug,litd_game=debug"));
+    let _ = fmt().with_env_filter(filter).with_target(true).try_init();
+}

@@ -1,0 +1,15 @@
+[package]
+name = "litd-editor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Light in the Dark editor — the no-code creation tool, built on litd-engine."
+
+[[bin]]
+name = "litd-editor"
+path = "src/main.rs"
+
+[dependencies]
+litd-engine.workspace = true
+tracing.workspace = true
