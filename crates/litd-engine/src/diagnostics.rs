@@ -81,6 +81,7 @@ impl EngineError {
             Self::StylizedShaderInvalidConfig { .. } => {
                 "LITD-RENDER-STYLIZED-SHADER-INVALID-CONFIG"
             }
+            Self::CameraInvalidConfig { .. } => "LITD-RENDER-CAMERA-INVALID-CONFIG",
         }
     }
 
@@ -202,6 +203,9 @@ impl EngineError {
             }
             Self::StylizedShaderInvalidConfig { .. } => {
                 "Use known stylized presets, complete tweak parameters, finite values, and values inside each preset range."
+            }
+            Self::CameraInvalidConfig { .. } => {
+                "Use finite camera values, non-zero viewport dimensions, valid clipping planes, and ordered world/cinematic bounds."
             }
         }
     }
@@ -398,5 +402,17 @@ mod tests {
         assert_eq!(report.code, "LITD-RENDER-STYLIZED-SHADER-INVALID-CONFIG");
         assert!(report.message.contains("water"));
         assert!(report.remediation.contains("preset range"));
+    }
+
+    #[test]
+    fn camera_invalid_config_report_is_structured() {
+        let report = EngineError::CameraInvalidConfig {
+            field: "near_far".to_string(),
+            reason: "near must be less than far".to_string(),
+        }
+        .report();
+        assert_eq!(report.code, "LITD-RENDER-CAMERA-INVALID-CONFIG");
+        assert!(report.message.contains("near_far"));
+        assert!(report.remediation.contains("clipping"));
     }
 }

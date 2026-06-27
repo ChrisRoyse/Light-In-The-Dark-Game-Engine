@@ -2,6 +2,7 @@
 //! frames with source-of-truth stats for FSV readback.
 
 pub mod batching;
+pub mod camera;
 pub mod lighting;
 pub mod material;
 pub mod post;

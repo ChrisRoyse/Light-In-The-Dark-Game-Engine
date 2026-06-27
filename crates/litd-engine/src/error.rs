@@ -157,4 +157,7 @@ pub enum EngineError {
         field: String,
         reason: String,
     },
+
+    #[error("camera config field {field} is invalid: {reason}")]
+    CameraInvalidConfig { field: String, reason: String },
 }
