@@ -10,6 +10,7 @@ pub mod error;
 pub mod gpu;
 pub mod input;
 pub mod math;
+pub mod presentation;
 pub mod reflection;
 pub mod render;
 pub mod scene;
@@ -25,6 +26,9 @@ mod sim_replay_tests;
 mod sim_tests;
 
 pub use error::EngineError;
+
+#[cfg(test)]
+mod presentation_tests;
 
 /// Engine version, sourced from this crate's Cargo manifest.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
