@@ -76,6 +76,8 @@ impl EngineError {
             Self::ScreenSpaceInvalidConfig { .. } => "LITD-RENDER-SCREEN-SPACE-INVALID-CONFIG",
             Self::BatchingInvalidConfig { .. } => "LITD-RENDER-BATCHING-INVALID-CONFIG",
             Self::BatchingDrawLimitExceeded { .. } => "LITD-RENDER-BATCHING-DRAW-LIMIT",
+            Self::ShaderInvalidConfig { .. } => "LITD-RENDER-SHADER-INVALID-CONFIG",
+            Self::ShaderBindingValidationFailed { .. } => "LITD-RENDER-SHADER-BINDING-VALIDATION",
         }
     }
 
@@ -188,6 +190,12 @@ impl EngineError {
             }
             Self::BatchingDrawLimitExceeded { .. } => {
                 "Reduce material/mesh fragmentation, raise the draw batch budget, or merge compatible renderer batches."
+            }
+            Self::ShaderInvalidConfig { .. } => {
+                "Provide non-empty WGSL source, valid entry points, bounded variant axes, and readable shader file paths."
+            }
+            Self::ShaderBindingValidationFailed { .. } => {
+                "Keep WGSL @group/@binding declarations, resource kinds, and pipeline layout declarations in lockstep."
             }
         }
     }
@@ -358,5 +366,18 @@ mod tests {
         assert_eq!(report.code, "LITD-RENDER-BATCHING-DRAW-LIMIT");
         assert!(report.message.contains("9"));
         assert!(report.remediation.contains("draw batch budget"));
+    }
+
+    #[test]
+    fn shader_binding_report_is_structured() {
+        let report = EngineError::ShaderBindingValidationFailed {
+            shader_id: "litd.test.shader".to_string(),
+            binding: "group=1,binding=0".to_string(),
+            reason: "missing from pipeline layout".to_string(),
+        }
+        .report();
+        assert_eq!(report.code, "LITD-RENDER-SHADER-BINDING-VALIDATION");
+        assert!(report.message.contains("litd.test.shader"));
+        assert!(report.remediation.contains("pipeline layout"));
     }
 }

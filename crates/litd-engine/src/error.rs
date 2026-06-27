@@ -140,4 +140,14 @@ pub enum EngineError {
 
     #[error("batching produced {draw_count} draw batches but the frame budget allows {max_draws}")]
     BatchingDrawLimitExceeded { draw_count: usize, max_draws: usize },
+
+    #[error("shader config field {field} is invalid: {reason}")]
+    ShaderInvalidConfig { field: String, reason: String },
+
+    #[error("shader '{shader_id}' binding {binding} failed static validation: {reason}")]
+    ShaderBindingValidationFailed {
+        shader_id: String,
+        binding: String,
+        reason: String,
+    },
 }
