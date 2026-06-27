@@ -1,0 +1,61 @@
+# README Visual Reference Index
+
+This directory contains the image assets used by the repository root
+[`README.md`](../../README.md). The root README remains the source of truth for
+the full narrative, captions, and product vision. This file exists so agents can
+quickly re-load the visual references after context compaction without guessing
+which images matter for editor, game-view, renderer, MCP, and authoring work.
+
+## Required Editor References
+
+- [`ED11-world-view.png`](ED11-world-view.png) - primary bird-eye world view,
+  mode tabs, hierarchy, inspector/tool panel, content browser, minimap, and AI
+  co-author placement.
+- [`ED01-editor-shell.png`](ED01-editor-shell.png) - dockable editor shell,
+  real-time viewport, scene hierarchy, inspector, and content browser.
+- [`ED09-test-in-editor.png`](ED09-test-in-editor.png) - play-in-editor loop,
+  HUD, hot reload, and live debug expectations.
+- [`ED12-play-topdown.png`](ED12-play-topdown.png) - top-down/ARPG play camera
+  target when Playtest snaps from edit view into the game.
+- [`ED13-play-firstperson.png`](ED13-play-firstperson.png) - first-person play
+  camera target for the same world and same playtest loop.
+
+## Tool Surface References
+
+- [`ED02-terrain-editor.png`](ED02-terrain-editor.png) - terrain sculpting,
+  paint, doodads, regions, and brushes.
+- [`ED03-object-editor.png`](ED03-object-editor.png) - WC3-style object and
+  game-data editing.
+- [`ED04-trigger-editor.png`](ED04-trigger-editor.png) - no-code
+  Event/Condition/Action trigger authoring.
+- [`ED05-ai-coauthor.png`](ED05-ai-coauthor.png) and
+  [`03-mcp-agent.png`](03-mcp-agent.png) - shared human/AI capability layer and
+  MCP-driven authoring.
+- [`ED06-material-assets.png`](ED06-material-assets.png) - material, asset, and
+  PBR look authoring.
+- [`ED07-cinematic-director.png`](ED07-cinematic-director.png) - visual
+  storytelling, staging, lighting, camera, and cinematic direction.
+- [`ED08-vfx-editor.png`](ED08-vfx-editor.png) and [`09-vfx.png`](09-vfx.png) -
+  particles, VFX curves, color ramps, and effect preview expectations.
+
+## Game And System References
+
+- [`07-asset-pipeline.png`](07-asset-pipeline.png) - text-to-playable asset
+  generation pipeline.
+- [`08-gameplay.png`](08-gameplay.png) - target game rendering and stylized
+  real-time PBR direction.
+- [`10-architecture.png`](10-architecture.png) - Calyx, engine, and editor
+  separation.
+- [`S17-agent-binding.png`](S17-agent-binding.png) - in-game agent binding
+  surface.
+- [`S16-quest-designer.png`](S16-quest-designer.png),
+  [`GP10-dialogue.png`](GP10-dialogue.png), and [`GP11-quest.png`](GP11-quest.png)
+  - story, dialogue, and quest authoring direction.
+
+## Usage Rules For Agents
+
+Before visual/editor/gameplay/render/MCP-surface work, inspect the relevant
+images here and the corresponding root README section. These images are the
+layout and quality floor, not proof that a new implementation works. Issue
+closure still requires manual Synapse/computer-control FSV against the real
+source of truth.
