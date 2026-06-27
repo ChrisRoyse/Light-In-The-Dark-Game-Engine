@@ -215,7 +215,7 @@ impl EngineError {
                 "Use non-zero viewport and atlas sizes, finite UI rectangles/colors, valid fog grids, and bounded minimap world coordinates."
             }
             Self::ReferenceSceneInvalidConfig { .. } => {
-                "Use a non-zero visual target size and keep reference-scene metrics inside the README-quality comparison bands."
+                "Use a non-zero visual target size, valid GPU render/readback resources, and keep reference-scene metrics inside the README-quality comparison bands."
             }
         }
     }

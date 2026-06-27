@@ -2,6 +2,8 @@
 
 #[path = "reference_canvas.rs"]
 mod reference_canvas;
+#[path = "reference_gpu.rs"]
+mod reference_gpu;
 #[path = "reference_image.rs"]
 mod reference_image;
 
@@ -31,6 +33,9 @@ use super::{
     },
 };
 
+pub use reference_gpu::{
+    GPU_REFERENCE_SCENE_WGSL, GpuReferenceSceneFrame, render_reference_scene_gpu,
+};
 pub use reference_image::{
     ReferenceSceneComparison, ReferenceSceneImage, ReferenceSceneMetrics, VisualMetricBand,
     compare_reference_scene_image, render_reference_scene_image,

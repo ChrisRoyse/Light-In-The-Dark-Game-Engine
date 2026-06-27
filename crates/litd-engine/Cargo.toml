@@ -11,6 +11,7 @@ glam.workspace = true
 ron.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+pollster.workspace = true
 wgpu.workspace = true
 winit.workspace = true
 thiserror.workspace = true

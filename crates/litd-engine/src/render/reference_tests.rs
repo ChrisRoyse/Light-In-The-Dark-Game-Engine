@@ -45,3 +45,26 @@ fn invalid_reference_scene_size_fails_loud() {
         other => panic!("expected ReferenceSceneInvalidConfig, got {other:?}"),
     }
 }
+
+#[test]
+fn reference_gpu_shader_declares_pipeline_contract() {
+    assert!(GPU_REFERENCE_SCENE_WGSL.contains("@vertex"));
+    assert!(GPU_REFERENCE_SCENE_WGSL.contains("litd_reference_scene_vs"));
+    assert!(GPU_REFERENCE_SCENE_WGSL.contains("@fragment"));
+    assert!(GPU_REFERENCE_SCENE_WGSL.contains("litd_reference_scene_fs"));
+    assert!(GPU_REFERENCE_SCENE_WGSL.contains("litd_reference_tonemap"));
+    assert!(GPU_REFERENCE_SCENE_WGSL.contains("point_color_intensity"));
+}
+
+#[test]
+fn invalid_gpu_reference_scene_size_fails_before_adapter_request() {
+    match pollster::block_on(render_reference_scene_gpu(ReferenceSceneSettings {
+        width: 0,
+        height: 540,
+    })) {
+        Err(EngineError::ReferenceSceneInvalidConfig { field, .. }) => {
+            assert_eq!(field, "visual_target");
+        }
+        other => panic!("expected ReferenceSceneInvalidConfig, got {other:?}"),
+    }
+}
