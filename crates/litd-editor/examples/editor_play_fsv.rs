@@ -1,6 +1,10 @@
 use std::{env, fs, path::PathBuf};
 
 use litd_editor::{
+    asset_products::{
+        MODEL_PRODUCT_ID_PROPERTY, MODEL_SOURCE_PATH_PROPERTY, assign_vault_model_to_unit,
+    },
+    asset_vault::AssetVaultCatalog,
     history::{EditorDocument, EditorObject, to_stable_ron},
     play::{PlayCameraRig, PlaySession},
 };
@@ -37,6 +41,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Err(err @ EngineError::UiRenderInvalidConfig { .. }) => err.code(),
         other => panic!("expected UiRenderInvalidConfig, got {other:?}"),
     };
+    let unit = session
+        .source_document
+        .objects
+        .get("unit_knight")
+        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+            field: "editor.play.fsv.unit".to_string(),
+            reason: "missing unit_knight after play session build".to_string(),
+        })?;
+    let unit_model_product_id = unit
+        .properties
+        .get(MODEL_PRODUCT_ID_PROPERTY)
+        .cloned()
+        .unwrap_or_default();
+    let unit_model_source_path = unit
+        .properties
+        .get(MODEL_SOURCE_PATH_PROPERTY)
+        .cloned()
+        .unwrap_or_default();
+    let presentation_mesh_id = session.build.presentation.instances[0]
+        .render_instance
+        .mesh_id
+        .clone();
 
     write_text(&session_path, &to_stable_ron(&session)?)?;
     write_text(
@@ -52,6 +78,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              snapshot_tick={}\n\
              snapshot_bodies={}\n\
              presentation_instances={}\n\
+             asset_product_count={}\n\
+             unit_model_product_id={}\n\
+             unit_model_source_path={}\n\
+             presentation_mesh_id={}\n\
              visible_instance_ids={}\n\
              draw_batches={}\n\
              hot_reload_needed={}\n\
@@ -73,6 +103,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             session.build.snapshot.tick,
             session.build.snapshot.bodies.len(),
             session.build.presentation.instances.len(),
+            session.source_document.asset_products.len(),
+            unit_model_product_id,
+            unit_model_source_path,
+            presentation_mesh_id,
             session
                 .build
                 .visible_instance_ids
@@ -105,6 +139,18 @@ fn fixture_document(revision: &str, x: f32) -> Result<EditorDocument, EngineErro
         )
         .with_property("faction", "Dawnward"),
     )?;
+    let record = AssetVaultCatalog::load_default()?
+        .records()
+        .iter()
+        .find(|record| {
+            record.relative_path == "sources/quaternius/game-kit/modular-dungeon/FBX/Rock1.fbx"
+        })
+        .cloned()
+        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+            field: "editor.play.fsv.asset_record".to_string(),
+            reason: "missing Quaternius Rock1 vault record".to_string(),
+        })?;
+    assign_vault_model_to_unit(&mut document, "unit_knight", &record)?;
     Ok(document)
 }
 

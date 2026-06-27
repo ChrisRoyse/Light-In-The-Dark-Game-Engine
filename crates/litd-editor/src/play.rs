@@ -11,7 +11,10 @@ use litd_engine::{
     sim_replay::SimSnapshot,
 };
 
-use crate::history::{EditorDocument, EditorObject, stable_fingerprint};
+use crate::{
+    asset_products::MODEL_PRODUCT_ID_PROPERTY,
+    history::{EditorDocument, EditorObject, stable_fingerprint},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PlaySessionState {
@@ -112,7 +115,7 @@ pub fn build_play_artifact(
             FixedVec3::ZERO,
             FixedVec3::ZERO,
         )?;
-        styles.push(style_for(body_id, object)?);
+        styles.push(style_for(body_id, object, document)?);
         bindings.push(PlayBodyBinding {
             object_id: object.id.clone(),
             body_id: body_id.index(),
@@ -190,10 +193,27 @@ fn fixed_from_translation(object: &EditorObject) -> FixedVec3 {
 fn style_for(
     body_id: SimBodyId,
     object: &EditorObject,
+    document: &EditorDocument,
 ) -> Result<PresentationBodyStyle, EngineError> {
+    let product_id = object
+        .properties
+        .get(MODEL_PRODUCT_ID_PROPERTY)
+        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+            field: "editor.play.unit.model_product_id".to_string(),
+            reason: format!("unit {} has no assigned model product", object.id),
+        })?;
+    let product = document.asset_products.get(product_id).ok_or_else(|| {
+        EngineError::UiRenderInvalidConfig {
+            field: "editor.play.unit.model_product".to_string(),
+            reason: format!(
+                "unit {} references missing model product {product_id}",
+                object.id
+            ),
+        }
+    })?;
     Ok(PresentationBodyStyle {
         body_id,
-        mesh_id: object.id.clone(),
+        mesh_id: product.product_id.clone(),
         material_id: object
             .properties
             .get("faction")

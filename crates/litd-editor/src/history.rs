@@ -6,10 +6,14 @@ use serde::{Deserialize, Serialize};
 
 use litd_engine::{EngineError, math::Transform};
 
+use crate::asset_products::{AssetProduct, validate_model_assignment};
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EditorDocument {
     pub calyx_document_id: String,
     pub revision_id: String,
+    #[serde(default)]
+    pub asset_products: BTreeMap<String, AssetProduct>,
     pub objects: BTreeMap<String, EditorObject>,
 }
 
@@ -66,6 +70,7 @@ impl EditorDocument {
         let document = Self {
             calyx_document_id: calyx_document_id.into(),
             revision_id: revision_id.into(),
+            asset_products: BTreeMap::new(),
             objects: BTreeMap::new(),
         };
         document.validate()?;
@@ -91,8 +96,18 @@ impl EditorDocument {
                 "document and revision ids must be non-empty",
             );
         }
+        for (product_id, product) in &self.asset_products {
+            if product_id != &product.product_id {
+                return invalid_history(
+                    "document.asset_products",
+                    format!("map key {product_id} does not match product_id"),
+                );
+            }
+            product.validate()?;
+        }
         for object in self.objects.values() {
             object.validate()?;
+            validate_model_assignment(&object.id, &object.properties, &self.asset_products)?;
             if let Some(parent) = &object.parent {
                 if !self.objects.contains_key(parent) {
                     return invalid_history(

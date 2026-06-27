@@ -96,6 +96,10 @@ impl AssetVaultCatalog {
         self.records.len()
     }
 
+    pub fn records(&self) -> &[AssetVaultRecord] {
+        &self.records
+    }
+
     pub fn download_source_count(&self, source: &str) -> usize {
         self.download_source_counts
             .get(source)

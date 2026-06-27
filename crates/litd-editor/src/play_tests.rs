@@ -1,5 +1,9 @@
 use super::*;
-use crate::history::{EditorDocument, EditorObject};
+use crate::{
+    asset_products::assign_vault_model_to_unit,
+    asset_vault::AssetVaultCatalog,
+    history::{EditorDocument, EditorObject},
+};
 use litd_engine::math::{Transform, Vec3};
 
 #[test]
@@ -11,6 +15,12 @@ fn play_session_builds_sim_snapshot_and_presentation() {
     assert_eq!(session.build.spawned_bodies.len(), 1);
     assert_eq!(session.build.snapshot.bodies.len(), 1);
     assert_eq!(session.build.presentation.instances.len(), 1);
+    assert!(
+        session.build.presentation.instances[0]
+            .render_instance
+            .mesh_id
+            .contains("litd.asset.quaternius")
+    );
     assert_eq!(session.build.visible_instance_ids, vec![1]);
 }
 
@@ -60,5 +70,15 @@ fn fixture_document() -> EditorDocument {
             .with_property("faction", "Dawnward"),
         )
         .unwrap();
+    let record = AssetVaultCatalog::load_default()
+        .unwrap()
+        .records()
+        .iter()
+        .find(|record| {
+            record.relative_path == "sources/quaternius/game-kit/modular-dungeon/FBX/Rock1.fbx"
+        })
+        .cloned()
+        .unwrap();
+    assign_vault_model_to_unit(&mut document, "unit_knight", &record).unwrap();
     document
 }
