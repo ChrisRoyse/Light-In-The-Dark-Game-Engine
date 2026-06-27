@@ -62,6 +62,8 @@ impl EngineError {
             Self::SerializationFailed { .. } => "LITD-REFLECT-SERIALIZATION-FAILED",
             Self::SerializedTypeMismatch { .. } => "LITD-REFLECT-TYPE-MISMATCH",
             Self::SerializedFingerprintMismatch { .. } => "LITD-REFLECT-FINGERPRINT-MISMATCH",
+            Self::PbrMaterialInvalidFactor { .. } => "LITD-RENDER-PBR-INVALID-FACTOR",
+            Self::PbrInvalidVector { .. } => "LITD-RENDER-PBR-INVALID-VECTOR",
         }
     }
 
@@ -144,6 +146,12 @@ impl EngineError {
             }
             Self::SerializedFingerprintMismatch { .. } => {
                 "Reject the document and reload from a trusted source; serialized payload bytes changed."
+            }
+            Self::PbrMaterialInvalidFactor { .. } => {
+                "Clamp authoring UI controls to the valid PBR range before submitting material data."
+            }
+            Self::PbrInvalidVector { .. } => {
+                "Normalize non-zero lighting vectors before evaluating or uploading PBR shading data."
             }
         }
     }
@@ -240,5 +248,19 @@ mod tests {
         assert_eq!(report.code, "LITD-REFLECT-TYPE-MISMATCH");
         assert!(report.message.contains("expected.Type"));
         assert!(report.remediation.contains("reject"));
+    }
+
+    #[test]
+    fn pbr_invalid_factor_report_is_structured() {
+        let report = EngineError::PbrMaterialInvalidFactor {
+            field: "roughness_factor",
+            value: 0.0,
+            min: 0.04,
+            max: 1.0,
+        }
+        .report();
+        assert_eq!(report.code, "LITD-RENDER-PBR-INVALID-FACTOR");
+        assert!(report.message.contains("roughness_factor"));
+        assert!(report.remediation.contains("authoring UI"));
     }
 }

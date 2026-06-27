@@ -1,6 +1,8 @@
 //! First renderer slice: create/configure a wgpu surface, clear it, and present
 //! frames with source-of-truth stats for FSV readback.
 
+pub mod material;
+
 use std::{
     sync::Arc,
     time::{Duration, Instant},

@@ -94,4 +94,18 @@ pub enum EngineError {
 
     #[error("serialized document fingerprint mismatch: expected {expected}, found {actual}")]
     SerializedFingerprintMismatch { expected: String, actual: String },
+
+    #[error("PBR material factor {field}={value} is outside [{min}, {max}]")]
+    PbrMaterialInvalidFactor {
+        field: &'static str,
+        value: f32,
+        min: f32,
+        max: f32,
+    },
+
+    #[error("PBR vector {field} is invalid: {value:?}")]
+    PbrInvalidVector {
+        field: &'static str,
+        value: [f32; 3],
+    },
 }
