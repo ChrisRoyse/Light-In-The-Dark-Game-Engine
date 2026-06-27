@@ -3,10 +3,10 @@ use std::{fs, io, path::Path};
 use litd_engine::{
     app::{AppFrameStats, LifecycleReport},
     input::InputStats,
-    render::{FrameStats, RendererInfo},
+    render::{FrameStats, RendererInfo, editor_world::EditorWorldRenderEvidence},
 };
 
-use crate::main_shell_overlay::{EditorShellRuntimeEvidence, format_shell_stats};
+use crate::main_editor_ui::{EditorShellRuntimeEvidence, format_shell_stats};
 
 #[derive(Debug, Clone, Copy)]
 pub struct InputFsvSnapshot {
@@ -21,6 +21,7 @@ pub struct EditorFsvSnapshot<'a> {
     pub app_stats: &'a AppFrameStats,
     pub input: InputFsvSnapshot,
     pub shell: EditorShellRuntimeEvidence,
+    pub world: &'a EditorWorldRenderEvidence,
 }
 
 pub fn write_fsv_stats(
@@ -52,6 +53,16 @@ pub fn write_fsv_stats(
              budget_max_allocations={}\n\
              budget_ok={}\n\
              clear_color={:?}\n\
+             world_renderer={}\n\
+             world_scene_name={}\n\
+             world_shader_label={}\n\
+             world_depth_format={}\n\
+             world_viewport_rect={}\n\
+             world_vertex_count={}\n\
+             world_index_count={}\n\
+             world_triangle_count={}\n\
+             world_mesh_primitives={}\n\
+             world_draw_calls={}\n\
              app_frame_index={}\n\
              app_variable_delta_ns={}\n\
              app_fixed_delta_ns={}\n\
@@ -94,6 +105,16 @@ pub fn write_fsv_stats(
             snapshot.render_stats.budget.max_allocations,
             snapshot.render_stats.budget_ok,
             snapshot.render_stats.clear_color,
+            snapshot.world.renderer_kind,
+            snapshot.world.scene_name,
+            snapshot.world.shader_label,
+            snapshot.world.depth_format,
+            snapshot.world.viewport_rect,
+            snapshot.world.vertex_count,
+            snapshot.world.index_count,
+            snapshot.world.triangle_count,
+            snapshot.world.mesh_primitives,
+            snapshot.world.draw_calls,
             snapshot.app_stats.frame_index,
             snapshot.app_stats.variable_delta_ns,
             snapshot.app_stats.fixed_delta_ns,

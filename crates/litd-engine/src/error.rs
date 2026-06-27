@@ -181,4 +181,7 @@ pub enum EngineError {
 
     #[error("reference scene field {field} is invalid: {reason}")]
     ReferenceSceneInvalidConfig { field: String, reason: String },
+
+    #[error("editor world renderer field {field} is invalid: {reason}")]
+    EditorWorldRendererInvalidConfig { field: String, reason: String },
 }

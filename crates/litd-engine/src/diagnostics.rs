@@ -91,6 +91,9 @@ impl EngineError {
             Self::ReferenceSceneInvalidConfig { .. } => {
                 "LITD-RENDER-REFERENCE-SCENE-INVALID-CONFIG"
             }
+            Self::EditorWorldRendererInvalidConfig { .. } => {
+                "LITD-RENDER-EDITOR-WORLD-INVALID-CONFIG"
+            }
         }
     }
 
@@ -236,6 +239,9 @@ impl EngineError {
             }
             Self::ReferenceSceneInvalidConfig { .. } => {
                 "Use a non-zero visual target size, valid GPU render/readback resources, and keep reference-scene metrics inside the README-quality comparison bands."
+            }
+            Self::EditorWorldRendererInvalidConfig { .. } => {
+                "Use a non-zero viewport inside the current surface, finite bird-eye camera values, valid indexed mesh buffers, and a live wgpu depth/render pipeline."
             }
         }
     }
@@ -484,5 +490,17 @@ mod tests {
         assert_eq!(report.code, "LITD-RENDER-REFERENCE-SCENE-INVALID-CONFIG");
         assert!(report.message.contains("visual_target.width"));
         assert!(report.remediation.contains("README-quality"));
+    }
+
+    #[test]
+    fn editor_world_renderer_invalid_config_report_is_structured() {
+        let report = EngineError::EditorWorldRendererInvalidConfig {
+            field: "viewport_rect".to_string(),
+            reason: "width and height must be non-zero".to_string(),
+        }
+        .report();
+        assert_eq!(report.code, "LITD-RENDER-EDITOR-WORLD-INVALID-CONFIG");
+        assert!(report.message.contains("viewport_rect"));
+        assert!(report.remediation.contains("bird-eye camera"));
     }
 }

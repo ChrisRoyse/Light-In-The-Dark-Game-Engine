@@ -12,6 +12,8 @@ path = "src/main.rs"
 
 [dependencies]
 egui.workspace = true
+egui-wgpu.workspace = true
+egui-winit.workspace = true
 litd-engine.workspace = true
 pollster.workspace = true
 ron.workspace = true

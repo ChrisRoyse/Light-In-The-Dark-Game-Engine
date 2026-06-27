@@ -25,11 +25,18 @@ Thumbs.db
 .idea/
 .vscode/
 
+# ── Python bytecode caches ─────────────────────────────────────────────
+__pycache__/
+*.pyc
+
 /target
 /Cargo.lock.bak
 
 # ── Scratch ────────────────────────────────────────────────────────────
 /tmp/
+
+# ── Local binary asset vault (downloaded libraries, never track) ────────
+/local-asset-vault/
 
 # ── Model caches (downloaded weights, multi-GB — never track) ───────────
 .hf-cache/
