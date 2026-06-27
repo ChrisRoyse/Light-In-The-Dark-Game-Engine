@@ -7,7 +7,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use calyx_core::{CalyxError, Input, Modality, Placement, Slot, SlotShape, SlotState, SlotVector};
-use calyx_registry::{LensRuntime, Registry, lens_spec_from_manifest_path};
+use calyx_registry::{
+    LensRuntime, Registry, lens_spec_from_manifest_path, shutdown_multimodal_gpu_workers,
+};
 use serde::Serialize;
 
 use super::{
@@ -23,6 +25,11 @@ use crate::output::print_json;
 
 const SCHEMA: &str = "calyx-panel-warm-v1";
 const PROGRESS_SCHEMA: &str = "calyx-panel-warm-progress-v1";
+const DEFAULT_MAX_RESIDENT_VRAM_MIB: u64 = 22 * 1024;
+const DEFAULT_RESIDENT_OVERHEAD_MULTIPLIER_MILLI: u64 = 2100;
+const DEFAULT_MAX_LOAD_SECS: u64 = 30;
+const WARM_VRAM_BUDGET: &str = "CALYX_PANEL_WARM_VRAM_BUDGET";
+const WARM_TIMEOUT: &str = "CALYX_PANEL_WARM_TIMEOUT";
 
 #[derive(Default)]
 struct Flags {
@@ -31,6 +38,9 @@ struct Flags {
     hold_secs: u64,
     out: Option<PathBuf>,
     progress_out: Option<PathBuf>,
+    max_resident_vram_mib: Option<u64>,
+    resident_overhead_multiplier_milli: Option<u64>,
+    max_load_secs: Option<u64>,
 }
 
 #[derive(Serialize)]
@@ -43,8 +53,14 @@ struct WarmReport {
     process_id: u32,
     hold_secs: u64,
     registry_resident_while_holding: bool,
+    registry_residency_scope: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     progress_log: Option<PathBuf>,
+    max_resident_vram_mib: u64,
+    declared_template_vram_mib: u64,
+    resident_overhead_multiplier: f32,
+    estimated_resident_vram_mib: u64,
+    max_load_secs: u64,
     load_ms: u128,
     probe_ms: u128,
     slot_count: usize,
@@ -97,6 +113,18 @@ struct WarmProgressRecord {
     #[serde(skip_serializing_if = "Option::is_none")]
     elapsed_ms: Option<u128>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    lens_count: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    semantic_lens_count: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    declared_template_vram_mib: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    estimated_resident_vram_mib: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_resident_vram_mib: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    resident_overhead_multiplier: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     vector_kind: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     vector_len: Option<usize>,
@@ -108,6 +136,8 @@ struct WarmProgressRecord {
     error_code: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     error_message: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    remediation: Option<String>,
 }
 
 struct WarmProgressLog {
@@ -156,8 +186,97 @@ struct WarmProbeReport {
     elapsed_ms: u128,
 }
 
+struct WarmPreflight {
+    declared_template_vram_mib: u64,
+    estimated_resident_vram_mib: u64,
+}
+
+struct WarmLoadLimit {
+    started: Instant,
+    max_load_secs: u64,
+}
+
+impl WarmLoadLimit {
+    fn new(max_load_secs: u64) -> Self {
+        Self {
+            started: Instant::now(),
+            max_load_secs,
+        }
+    }
+
+    fn check(
+        &self,
+        template: &str,
+        phase: &'static str,
+        ordinal: usize,
+        total: usize,
+        lens: &template_store::TemplateLensRef,
+        progress_log: Option<&WarmProgressLog>,
+    ) -> CliResult {
+        if self.max_load_secs == 0 {
+            return Ok(());
+        }
+        let elapsed = self.started.elapsed();
+        if elapsed <= Duration::from_secs(self.max_load_secs) {
+            return Ok(());
+        }
+        let elapsed_ms = elapsed.as_millis();
+        let message = format!(
+            "panel warm cold-load exceeded {max}s at {phase} ordinal {ordinal}/{total} key={} \
+             lens={} runtime={} placement={:?}; elapsed_ms={elapsed_ms}; Calyx warm readiness \
+             must be backed by a persistent resident service, not repeated cold construction",
+            lens.slot_key,
+            lens.lens_name,
+            lens.runtime,
+            lens.placement,
+            max = self.max_load_secs,
+        );
+        if let Some(log) = progress_log {
+            let mut record = registration_progress_record(
+                template,
+                TemplateLensProgress {
+                    phase: "load_timeout",
+                    ordinal,
+                    total,
+                    slot_key: lens.slot_key.clone(),
+                    lens_name: lens.lens_name.clone(),
+                    lens_id: lens.lens_id.to_string(),
+                    runtime_lens_id: lens.runtime_lens_id.map(|id| id.to_string()),
+                    runtime: lens.runtime.clone(),
+                    modality: format!("{:?}", lens.modality),
+                    shape: format!("{:?}", lens.shape),
+                    placement: format!("{:?}", lens.placement),
+                    manifest: lens.manifest.clone(),
+                },
+            );
+            record.elapsed_ms = Some(elapsed_ms);
+            record.error_code = Some(WARM_TIMEOUT.to_string());
+            record.error_message = Some(message.clone());
+            record.remediation = Some(
+                "start the resident warm service once, or prune/replace slow lenses before running \
+                 cold-load probes"
+                    .to_string(),
+            );
+            log.append(&record)?;
+        }
+        Err(CliError::from(CalyxError {
+            code: WARM_TIMEOUT,
+            message,
+            remediation: "start the resident warm service once, or prune/replace slow lenses before running cold-load probes",
+        }))
+    }
+}
+
 pub(super) fn run(args: &[String]) -> CliResult {
+    let _worker_shutdown = MultimodalGpuWorkerShutdownGuard;
     let flags = Flags::parse(args)?;
+    let max_resident_vram_mib = flags
+        .max_resident_vram_mib
+        .unwrap_or(DEFAULT_MAX_RESIDENT_VRAM_MIB);
+    let resident_overhead_multiplier_milli = flags
+        .resident_overhead_multiplier_milli
+        .unwrap_or(DEFAULT_RESIDENT_OVERHEAD_MULTIPLIER_MILLI);
+    let max_load_secs = flags.max_load_secs.unwrap_or(DEFAULT_MAX_LOAD_SECS);
     let home = match flags.home {
         Some(home) => home,
         None => calyx_home()?,
@@ -173,9 +292,23 @@ pub(super) fn run(args: &[String]) -> CliResult {
     if let Some(log) = &progress_log {
         log.append(&run_progress_record(&template, "run_start"))?;
     }
+    let preflight = warm_preflight(
+        &home,
+        &template,
+        max_resident_vram_mib,
+        resident_overhead_multiplier_milli,
+        progress_log.as_ref(),
+    )?;
+    let load_limit = WarmLoadLimit::new(max_load_secs);
 
     let load_started = Instant::now();
-    let build = build_warm_template_panel(&home, &template, now_ms(), progress_log.as_ref())?;
+    let build = build_warm_template_panel(
+        &home,
+        &template,
+        now_ms(),
+        progress_log.as_ref(),
+        &load_limit,
+    )?;
     let load_ms = load_started.elapsed().as_millis();
     if let Some(log) = &progress_log {
         log.append(&run_progress_record(&template, "load_ok"))?;
@@ -201,7 +334,13 @@ pub(super) fn run(args: &[String]) -> CliResult {
         process_id: std::process::id(),
         hold_secs: flags.hold_secs,
         registry_resident_while_holding: flags.hold_secs > 0,
+        registry_residency_scope: "cli_process_only",
         progress_log: progress_log.as_ref().map(|log| log.path.clone()),
+        max_resident_vram_mib,
+        declared_template_vram_mib: preflight.declared_template_vram_mib,
+        resident_overhead_multiplier: multiplier_to_f32(resident_overhead_multiplier_milli),
+        estimated_resident_vram_mib: preflight.estimated_resident_vram_mib,
+        max_load_secs,
         load_ms,
         probe_ms,
         slot_count: build.panel.slots.len(),
@@ -233,11 +372,103 @@ pub(super) fn run(args: &[String]) -> CliResult {
     Ok(())
 }
 
+struct MultimodalGpuWorkerShutdownGuard;
+
+impl Drop for MultimodalGpuWorkerShutdownGuard {
+    fn drop(&mut self) {
+        shutdown_multimodal_gpu_workers();
+    }
+}
+
+fn warm_preflight(
+    home: &Path,
+    selector: &str,
+    max_resident_vram_mib: u64,
+    resident_overhead_multiplier_milli: u64,
+    progress_log: Option<&WarmProgressLog>,
+) -> CliResult<WarmPreflight> {
+    let store = template_store::TemplateStore::open(home);
+    let template = store.load(selector)?;
+    template.validate()?;
+    let declared_bytes = template
+        .lenses
+        .iter()
+        .map(|lens| lens.cost.vram_bytes)
+        .fold(0_u64, u64::saturating_add);
+    let declared_template_vram_mib = bytes_to_mib_ceil(declared_bytes);
+    let estimated_resident_vram_mib =
+        estimate_resident_vram_mib(declared_bytes, resident_overhead_multiplier_milli);
+    let semantic_lenses = semantic_lens_count(&template.lenses);
+    if let Some(log) = progress_log {
+        let mut record = run_progress_record(selector, "vram_preflight");
+        record.lens_count = Some(template.lenses.len());
+        record.semantic_lens_count = Some(semantic_lenses);
+        record.declared_template_vram_mib = Some(declared_template_vram_mib);
+        record.estimated_resident_vram_mib = Some(estimated_resident_vram_mib);
+        record.max_resident_vram_mib = Some(max_resident_vram_mib);
+        record.resident_overhead_multiplier =
+            Some(multiplier_to_f32(resident_overhead_multiplier_milli));
+        log.append(&record)?;
+    }
+    if estimated_resident_vram_mib > max_resident_vram_mib {
+        let message = format!(
+            "panel warm refuses template {selector}: declared_vram_mib={declared_template_vram_mib} \
+             resident_overhead_multiplier={} estimated_resident_vram_mib={estimated_resident_vram_mib} \
+             max_resident_vram_mib={max_resident_vram_mib} lens_count={} semantic_lens_count={semantic_lenses}; \
+             this would exceed the Blackwell RTX 5090 22GiB resident target before inference",
+            multiplier_to_f32(resident_overhead_multiplier_milli),
+            template.lenses.len(),
+        );
+        if let Some(log) = progress_log {
+            let mut record = run_progress_record(selector, "vram_preflight_error");
+            record.lens_count = Some(template.lenses.len());
+            record.semantic_lens_count = Some(semantic_lenses);
+            record.declared_template_vram_mib = Some(declared_template_vram_mib);
+            record.estimated_resident_vram_mib = Some(estimated_resident_vram_mib);
+            record.max_resident_vram_mib = Some(max_resident_vram_mib);
+            record.resident_overhead_multiplier =
+                Some(multiplier_to_f32(resident_overhead_multiplier_milli));
+            record.error_code = Some(WARM_VRAM_BUDGET.to_string());
+            record.error_message = Some(message.clone());
+            record.remediation = Some(
+                "prune duplicate semantic embedders to 2-3 compact GPU/INT8 choices, replace \
+                 non-Blackwell-friendly lenses, or raise the explicit --max-resident-vram-mib"
+                    .to_string(),
+            );
+            log.append(&record)?;
+        }
+        return Err(CliError::from(CalyxError {
+            code: WARM_VRAM_BUDGET,
+            message,
+            remediation: "prune duplicate semantic embedders to 2-3 compact GPU/INT8 choices, replace non-Blackwell-friendly lenses, or raise the explicit --max-resident-vram-mib",
+        }));
+    }
+    Ok(WarmPreflight {
+        declared_template_vram_mib,
+        estimated_resident_vram_mib,
+    })
+}
+
+fn semantic_lens_count(lenses: &[template_store::TemplateLensRef]) -> usize {
+    lenses
+        .iter()
+        .filter(|lens| {
+            lens.modality == Modality::Text
+                && (lens.slot_key.contains("semantic")
+                    || lens.lens_name.contains("semantic")
+                    || lens.lens_name.contains("bge")
+                    || lens.lens_name.contains("embedding")
+                    || lens.lens_name.contains("colbert"))
+        })
+        .count()
+}
+
 fn build_warm_template_panel(
     home: &Path,
     selector: &str,
     now_ms: u64,
     progress_log: Option<&WarmProgressLog>,
+    load_limit: &WarmLoadLimit,
 ) -> CliResult<SavedTemplatePanelBuild> {
     let store = template_store::TemplateStore::open(home);
     let mut template = store.load(selector)?;
@@ -245,8 +476,13 @@ fn build_warm_template_panel(
     let a37 = template.a37_admission();
     let template_id = template_store::id_for_loaded(&template)?;
     let mut registry = Registry::new();
-    let registered_lenses_added =
-        register_and_prime_warm_lenses(&mut registry, &mut template, progress_log, selector)?;
+    let registered_lenses_added = register_and_prime_warm_lenses(
+        &mut registry,
+        &mut template,
+        progress_log,
+        selector,
+        load_limit,
+    )?;
     let panel = template.to_target_panel(now_ms);
     let content_lens_count = a37.content_lens_count.max(
         panel
@@ -272,6 +508,7 @@ fn register_and_prime_warm_lenses(
     template: &mut template_store::SavedPanelTemplate,
     progress_log: Option<&WarmProgressLog>,
     selector: &str,
+    load_limit: &WarmLoadLimit,
 ) -> CliResult<usize> {
     let total = template.lenses.len();
     let mut order = (0..total).collect::<Vec<_>>();
@@ -287,9 +524,26 @@ fn register_and_prime_warm_lenses(
     for (load_idx, lens_idx) in order.into_iter().enumerate() {
         let ordinal = load_idx + 1;
         let lens = &mut template.lenses[lens_idx];
+        load_limit.check(
+            selector,
+            "before_register",
+            ordinal,
+            total,
+            lens,
+            progress_log,
+        )?;
         added += register_warm_lens(registry, lens, ordinal, total, progress_log, selector)?;
+        load_limit.check(
+            selector,
+            "after_register",
+            ordinal,
+            total,
+            lens,
+            progress_log,
+        )?;
         if is_multimodal_runtime(&lens.runtime) {
             prime_multimodal_lens(registry, lens, ordinal, total, progress_log, selector)?;
+            load_limit.check(selector, "after_prime", ordinal, total, lens, progress_log)?;
         }
     }
     Ok(added)
@@ -631,6 +885,21 @@ fn is_content_slot(slot: &Slot) -> bool {
     slot.state == SlotState::Active && slot.modality != Modality::Structured
 }
 
+fn estimate_resident_vram_mib(declared_bytes: u64, multiplier_milli: u64) -> u64 {
+    let adjusted = (declared_bytes as u128).saturating_mul(multiplier_milli as u128);
+    let adjusted_bytes = adjusted.saturating_add(999) / 1000;
+    let mib = 1024_u128 * 1024_u128;
+    ((adjusted_bytes.saturating_add(mib - 1)) / mib) as u64
+}
+
+fn bytes_to_mib_ceil(bytes: u64) -> u64 {
+    bytes.saturating_add((1024 * 1024) - 1) / (1024 * 1024)
+}
+
+fn multiplier_to_f32(multiplier_milli: u64) -> f32 {
+    multiplier_milli as f32 / 1000.0
+}
+
 impl Flags {
     fn parse(args: &[String]) -> CliResult<Self> {
         let mut flags = Self::default();
@@ -659,6 +928,25 @@ impl Flags {
                 "--progress-out" => {
                     idx += 1;
                     flags.progress_out = Some(value(args, idx, "--progress-out")?.into());
+                }
+                "--max-resident-vram-mib" => {
+                    idx += 1;
+                    let raw = value(args, idx, "--max-resident-vram-mib")?;
+                    flags.max_resident_vram_mib = Some(raw.parse::<u64>().map_err(|err| {
+                        CliError::usage(format!("parse --max-resident-vram-mib {raw}: {err}"))
+                    })?);
+                }
+                "--resident-overhead-multiplier" => {
+                    idx += 1;
+                    let raw = value(args, idx, "--resident-overhead-multiplier")?;
+                    flags.resident_overhead_multiplier_milli = Some(parse_multiplier_milli(raw)?);
+                }
+                "--max-load-secs" => {
+                    idx += 1;
+                    let raw = value(args, idx, "--max-load-secs")?;
+                    flags.max_load_secs = Some(raw.parse::<u64>().map_err(|err| {
+                        CliError::usage(format!("parse --max-load-secs {raw}: {err}"))
+                    })?);
                 }
                 other => {
                     return Err(CliError::usage(format!(
@@ -910,12 +1198,19 @@ fn base_progress_record(template: &str, phase: &str) -> WarmProgressRecord {
         placement: None,
         manifest: None,
         elapsed_ms: None,
+        lens_count: None,
+        semantic_lens_count: None,
+        declared_template_vram_mib: None,
+        estimated_resident_vram_mib: None,
+        max_resident_vram_mib: None,
+        resident_overhead_multiplier: None,
         vector_kind: None,
         vector_len: None,
         norm: None,
         first_values: None,
         error_code: None,
         error_message: None,
+        remediation: None,
     }
 }
 
@@ -1058,6 +1353,18 @@ fn value<'a>(args: &'a [String], index: usize, flag: &str) -> CliResult<&'a str>
         .ok_or_else(|| CliError::usage(format!("{flag} requires a value")))
 }
 
+fn parse_multiplier_milli(raw: &str) -> CliResult<u64> {
+    let value = raw.parse::<f64>().map_err(|err| {
+        CliError::usage(format!("parse --resident-overhead-multiplier {raw}: {err}"))
+    })?;
+    if !value.is_finite() || value <= 0.0 {
+        return Err(CliError::usage(format!(
+            "--resident-overhead-multiplier must be a positive finite number, got {raw}"
+        )));
+    }
+    Ok((value * 1000.0).ceil() as u64)
+}
+
 fn calyx_home() -> CliResult<PathBuf> {
     env::var_os("CALYX_HOME")
         .map(PathBuf::from)
@@ -1117,4 +1424,46 @@ fn warm_audio_wav() -> Vec<u8> {
         wav.extend_from_slice(&sample.to_le_bytes());
     }
     wav
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resident_vram_estimate_ceilings_declared_bytes() {
+        let declared = 10_u64 * 1024 * 1024 * 1024;
+        assert_eq!(estimate_resident_vram_mib(declared, 2100), 21 * 1024);
+    }
+
+    #[test]
+    fn parses_warm_limit_flags() {
+        let flags = Flags::parse(&[
+            "--template".to_string(),
+            "blackwell-42".to_string(),
+            "--max-resident-vram-mib".to_string(),
+            "22528".to_string(),
+            "--resident-overhead-multiplier".to_string(),
+            "2.1".to_string(),
+            "--max-load-secs".to_string(),
+            "30".to_string(),
+        ])
+        .unwrap();
+
+        assert_eq!(flags.template.as_deref(), Some("blackwell-42"));
+        assert_eq!(flags.max_resident_vram_mib, Some(22 * 1024));
+        assert_eq!(flags.resident_overhead_multiplier_milli, Some(2100));
+        assert_eq!(flags.max_load_secs, Some(30));
+    }
+
+    #[test]
+    fn rejects_non_positive_resident_multiplier() {
+        let error = parse_multiplier_milli("0").unwrap_err();
+        assert_eq!(error.code(), "CALYX_CLI_USAGE_ERROR");
+        assert!(
+            error
+                .message()
+                .contains("--resident-overhead-multiplier must be a positive")
+        );
+    }
 }

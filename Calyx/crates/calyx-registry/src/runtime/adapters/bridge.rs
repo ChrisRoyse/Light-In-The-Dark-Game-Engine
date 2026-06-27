@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, OnceLock, mpsc};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use calyx_core::{CalyxError, Input, Result};
 use serde::{Deserialize, Serialize};
@@ -50,6 +51,14 @@ enum WorkerMode {
 
 static SHARED_GPU_WORKERS: OnceLock<Mutex<BTreeMap<SharedWorkerKey, Arc<AdapterWorker>>>> =
     OnceLock::new();
+
+pub(super) fn shutdown_shared_gpu_workers() {
+    if let Some(pool) = SHARED_GPU_WORKERS.get()
+        && let Ok(mut guard) = pool.lock()
+    {
+        guard.clear();
+    }
+}
 
 pub fn measure_batch(
     config: &MultimodalAdapterConfig,
@@ -218,12 +227,18 @@ fn spawn_child(config: &MultimodalAdapterConfig, mode: WorkerMode) -> Result<std
     {
         command.env("PATH", path);
     }
-    command.spawn().map_err(|err| {
+    let mut child = command.spawn().map_err(|err| {
         CalyxError::lens_unreachable(format!(
             "spawn multimodal adapter {} failed: {err}",
             config.command
         ))
-    })
+    })?;
+    if let Err(error) = assign_child_to_cleanup_job(&mut child) {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(error);
+    }
+    Ok(child)
 }
 
 fn worker_loop(
@@ -341,7 +356,104 @@ fn read_response(stdout: &mut impl Read) -> Result<Vec<u8>> {
 }
 
 fn finish_child(child: &mut std::process::Child) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        if matches!(child.try_wait(), Ok(Some(_))) {
+            return;
+        }
+        if Instant::now() >= deadline {
+            break;
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    let _ = child.kill();
     let _ = child.wait();
+}
+
+#[cfg(not(windows))]
+fn assign_child_to_cleanup_job(_child: &mut std::process::Child) -> Result<()> {
+    Ok(())
+}
+
+#[cfg(windows)]
+fn assign_child_to_cleanup_job(child: &mut std::process::Child) -> Result<()> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::System::JobObjects::AssignProcessToJobObject;
+
+    let job = helper_cleanup_job()?;
+    let process = child.as_raw_handle() as windows_sys::Win32::Foundation::HANDLE;
+    let ok = unsafe { AssignProcessToJobObject(job, process) };
+    if ok == 0 {
+        return Err(CalyxError::lens_unreachable(format!(
+            "assign multimodal adapter child to Windows cleanup job failed: {}",
+            std::io::Error::last_os_error()
+        )));
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn helper_cleanup_job() -> Result<windows_sys::Win32::Foundation::HANDLE> {
+    static JOB: OnceLock<std::result::Result<CleanupJob, String>> = OnceLock::new();
+    match JOB.get_or_init(create_cleanup_job) {
+        Ok(job) => Ok(job.0),
+        Err(error) => Err(CalyxError::lens_unreachable(error.clone())),
+    }
+}
+
+#[cfg(windows)]
+struct CleanupJob(windows_sys::Win32::Foundation::HANDLE);
+
+#[cfg(windows)]
+unsafe impl Send for CleanupJob {}
+
+#[cfg(windows)]
+unsafe impl Sync for CleanupJob {}
+
+#[cfg(windows)]
+impl Drop for CleanupJob {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = windows_sys::Win32::Foundation::CloseHandle(self.0);
+        }
+    }
+}
+
+#[cfg(windows)]
+fn create_cleanup_job() -> std::result::Result<CleanupJob, String> {
+    use std::mem;
+    use std::ptr;
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::JobObjects::{
+        CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+        JobObjectExtendedLimitInformation, SetInformationJobObject,
+    };
+
+    unsafe {
+        let job = CreateJobObjectW(ptr::null(), ptr::null());
+        if job.is_null() {
+            return Err(format!(
+                "create Windows cleanup job for multimodal adapters failed: {}",
+                std::io::Error::last_os_error()
+            ));
+        }
+        let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = mem::zeroed();
+        info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        let ok = SetInformationJobObject(
+            job,
+            JobObjectExtendedLimitInformation,
+            (&info as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
+            mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+        );
+        if ok == 0 {
+            let error = std::io::Error::last_os_error();
+            let _ = CloseHandle(job);
+            return Err(format!(
+                "configure Windows cleanup job for multimodal adapters failed: {error}"
+            ));
+        }
+        Ok(CleanupJob(job))
+    }
 }
 
 fn cuda_ld_library_path(command: &str) -> Option<OsString> {

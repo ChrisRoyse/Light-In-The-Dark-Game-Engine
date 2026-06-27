@@ -50,7 +50,9 @@ pub enum OnnxProviderPolicy {
 impl OnnxProviderPolicy {
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::CudaFailLoud => "cuda:0,error_on_failure,no_cpu_fallback",
+            Self::CudaFailLoud => {
+                "cuda:0,error_on_failure,no_cpu_fallback,cudnn_conv_algo=HEURISTIC,cudnn_workspace_cap=32MiB"
+            }
             Self::CpuExplicit => "cpu_explicit,no_cuda",
         }
     }
