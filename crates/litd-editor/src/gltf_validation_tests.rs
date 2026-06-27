@@ -1,0 +1,158 @@
+use std::{fs, path::PathBuf};
+
+use super::*;
+
+#[test]
+fn validates_real_polyhaven_gltf_and_dependencies() {
+    let path = PathBuf::from(
+        r"C:\code\GameEditor\local-asset-vault\sources\polyhaven\models\mountainside\2k\mountainside_2k.gltf",
+    );
+    let report = validate_gltf_source(
+        &path,
+        "sources/polyhaven/models/mountainside/2k/mountainside_2k.gltf",
+    )
+    .unwrap();
+
+    assert_eq!(report.mesh_count, 1);
+    assert_eq!(report.primitive_count, 1);
+    assert_eq!(report.vertex_count, 80_238);
+    assert_eq!(report.index_count, 460_416);
+    assert_eq!(report.buffer_count, 1);
+    assert_eq!(report.image_count, 3);
+    assert_eq!(report.dependencies.len(), 4);
+    assert!(
+        report
+            .dependencies
+            .contains(&"sources/polyhaven/models/mountainside/2k/mountainside.bin".to_string())
+    );
+    println!(
+        "gltf_happy meshes={} primitives={} vertices={} indices={} deps={}",
+        report.mesh_count,
+        report.primitive_count,
+        report.vertex_count,
+        report.index_count,
+        report.dependencies.join("|")
+    );
+}
+
+#[test]
+fn missing_external_resource_fails_loud() {
+    let path = temp_path("missing-resource");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::copy(
+        r"C:\code\GameEditor\local-asset-vault\sources\polyhaven\models\mountainside\2k\mountainside_2k.gltf",
+        &path,
+    )
+    .unwrap();
+    println!("edge=missing_resource before_exists={}", path.exists());
+
+    let error = validate_gltf_source(
+        &path,
+        "sources/polyhaven/models/mountainside/2k/mountainside_2k.gltf",
+    )
+    .unwrap_err()
+    .to_string();
+
+    assert!(error.contains("editor.asset_product.gltf.dependency.exists"));
+    println!(
+        "edge=missing_resource after_exists={} error={}",
+        path.exists(),
+        error
+    );
+    fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn invalid_gltf_json_fails_loud() {
+    let path = temp_path("invalid-json");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, "{not-json}\n").unwrap();
+    println!("edge=invalid_json before_exists={}", path.exists());
+
+    let error = validate_gltf_source(&path, "sources/test/invalid-json.gltf")
+        .unwrap_err()
+        .to_string();
+
+    assert!(error.contains("editor.asset_product.gltf.parse"));
+    println!(
+        "edge=invalid_json after_exists={} bytes={} error={}",
+        path.exists(),
+        fs::metadata(&path).unwrap().len(),
+        error
+    );
+    fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn escaping_dependency_uri_fails_before_import() {
+    let path = temp_path("escaping-dependency");
+    let mut text = fs::read_to_string(
+        r"C:\code\GameEditor\local-asset-vault\sources\polyhaven\models\mountainside\2k\mountainside_2k.gltf",
+    )
+    .unwrap();
+    text = text.replacen(
+        "\"uri\": \"mountainside.bin\"",
+        "\"uri\": \"../mountainside.bin\"",
+        1,
+    );
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, text).unwrap();
+    println!("edge=escaping_dependency before_exists={}", path.exists());
+
+    let error = validate_gltf_source(
+        &path,
+        "sources/polyhaven/models/mountainside/2k/mountainside_2k.gltf",
+    )
+    .unwrap_err()
+    .to_string();
+
+    assert!(error.contains("editor.asset_product.gltf.dependency.uri"));
+    println!(
+        "edge=escaping_dependency after_exists={} error={}",
+        path.exists(),
+        error
+    );
+    fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn required_extension_fails_loud() {
+    let path = temp_path("required-extension");
+    let mut text = fs::read_to_string(
+        r"C:\code\GameEditor\local-asset-vault\sources\polyhaven\models\mountainside\2k\mountainside_2k.gltf",
+    )
+    .unwrap();
+    text = text.replacen(
+        "\"asset\": {",
+        "\"extensionsRequired\": [\"KHR_draco_mesh_compression\"],\n  \"asset\": {",
+        1,
+    );
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, text).unwrap();
+    println!("edge=required_extension before_exists={}", path.exists());
+
+    let error = validate_gltf_source(
+        &path,
+        "sources/polyhaven/models/mountainside/2k/mountainside_2k.gltf",
+    )
+    .unwrap_err()
+    .to_string();
+
+    assert!(
+        error.contains("editor.asset_product.gltf.extensions_required")
+            || error.contains("editor.asset_product.gltf.parse")
+            || error.contains("editor.asset_product.gltf.import")
+    );
+    println!(
+        "edge=required_extension after_exists={} error={}",
+        path.exists(),
+        error
+    );
+    fs::remove_file(path).unwrap();
+}
+
+fn temp_path(name: &str) -> PathBuf {
+    std::env::temp_dir()
+        .join("litd-editor-gltf-validation-tests")
+        .join(format!("{name}-{}.gltf", std::process::id()))
+}

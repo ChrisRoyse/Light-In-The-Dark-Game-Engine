@@ -1,10 +1,15 @@
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Component, Path, PathBuf},
+};
 
 use litd_engine::EngineError;
 use serde::{Deserialize, Serialize};
 
 use crate::{
     asset_vault::AssetVaultRecord,
+    gltf_validation::validate_gltf_source,
     history::{EditorDocument, stable_fingerprint},
 };
 
@@ -84,6 +89,7 @@ impl AssetProduct {
                 ),
             );
         }
+        validate_product_dependencies(self)?;
         Ok(())
     }
 }
@@ -102,6 +108,14 @@ pub fn product_from_vault_record(record: &AssetVaultRecord) -> Result<AssetProdu
         kind_segment(product_kind),
         deterministic_sub_id
     );
+    let dependencies = if matches!(
+        extension(&record.relative_path).as_deref(),
+        Some("gltf" | "glb")
+    ) {
+        validate_gltf_source(&record.absolute_path, &record.relative_path)?.dependencies
+    } else {
+        Vec::new()
+    };
     let product = AssetProduct {
         product_id,
         product_kind,
@@ -118,10 +132,48 @@ pub fn product_from_vault_record(record: &AssetVaultRecord) -> Result<AssetProdu
         builder_id: BUILDER_ID.to_string(),
         builder_fingerprint: BUILDER_FINGERPRINT.to_string(),
         deterministic_sub_id,
-        dependencies: Vec::new(),
+        dependencies,
     };
     product.validate()?;
     Ok(product)
+}
+
+fn validate_product_dependencies(product: &AssetProduct) -> Result<(), EngineError> {
+    let root = vault_root_for_product(product)?;
+    for dependency in &product.dependencies {
+        let relative = Path::new(dependency);
+        if relative.is_absolute()
+            || relative
+                .components()
+                .any(|component| matches!(component, Component::ParentDir | Component::Prefix(_)))
+        {
+            return invalid_asset_product(
+                "dependencies.path",
+                format!("dependency escapes vault: {dependency}"),
+            );
+        }
+        let path = root.join(relative);
+        if !fs::metadata(&path)
+            .map(|metadata| metadata.is_file())
+            .unwrap_or(false)
+        {
+            return invalid_asset_product(
+                "dependencies.exists",
+                format!("missing dependency {}", path.display()),
+            );
+        }
+    }
+    Ok(())
+}
+
+fn vault_root_for_product(product: &AssetProduct) -> Result<PathBuf, EngineError> {
+    let mut root = PathBuf::from(&product.source_absolute_path);
+    for _ in Path::new(&product.source_relative_path).components() {
+        if !root.pop() {
+            return invalid_asset_product("source_root", "could not derive vault root");
+        }
+    }
+    Ok(root)
 }
 
 pub fn assign_vault_model_to_unit(
@@ -246,7 +298,10 @@ fn stable_hex(bytes: &[u8]) -> String {
 }
 
 fn is_sha256_hex(value: &str) -> bool {
-    value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 fn invalid_asset_product<T>(

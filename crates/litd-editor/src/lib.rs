@@ -4,6 +4,7 @@ pub mod asset_products;
 pub mod asset_vault;
 pub mod authoring;
 pub mod capabilities;
+pub mod gltf_validation;
 pub mod history;
 pub mod mcp_tools;
 pub mod modules;

@@ -59,6 +59,44 @@ fn play_build_uses_assigned_product_as_render_mesh_id() {
 }
 
 #[test]
+fn real_gltf_product_records_external_dependencies() {
+    let record = real_record("sources/polyhaven/models/mountainside/2k/mountainside_2k.gltf");
+    let product = product_from_vault_record(&record).unwrap();
+
+    assert_eq!(product.product_kind, AssetProductKind::Mesh);
+    assert_eq!(product.dependencies.len(), 4);
+    assert!(
+        product
+            .dependencies
+            .contains(&"sources/polyhaven/models/mountainside/2k/mountainside.bin".to_string())
+    );
+    assert!(product.dependencies.contains(
+        &"sources/polyhaven/models/mountainside/2k/textures/mountainside_diff_2k.jpg".to_string()
+    ));
+    println!(
+        "gltf_product product={} deps={}",
+        product.product_id,
+        product.dependencies.join("|")
+    );
+}
+
+#[test]
+fn uppercase_source_sha_fails_canonical_validation() {
+    let record = real_record("sources/quaternius/game-kit/modular-dungeon/FBX/Rock1.fbx");
+    let mut product = product_from_vault_record(&record).unwrap();
+    let before = product.source_sha256.clone();
+    product.source_sha256 = before.to_ascii_uppercase();
+
+    let error = product.validate().unwrap_err().to_string();
+
+    assert!(error.contains("editor.asset_product.source_sha256"));
+    println!(
+        "edge=uppercase_sha before={} after={} error={}",
+        before, product.source_sha256, error
+    );
+}
+
+#[test]
 fn texture_record_cannot_be_assigned_as_unit_model() {
     let record = real_record(
         "sources/kaykit/game-kit/KayKit-Dungeon-Remastered-1.0/addons/kaykit_dungeon_remastered/Assets/texture/dungeon_texture.png",

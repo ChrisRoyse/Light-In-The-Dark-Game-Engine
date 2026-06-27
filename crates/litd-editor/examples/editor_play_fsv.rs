@@ -63,6 +63,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .render_instance
         .mesh_id
         .clone();
+    let assigned_product = session
+        .source_document
+        .asset_products
+        .get(&unit_model_product_id)
+        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+            field: "editor.play.fsv.asset_product".to_string(),
+            reason: format!("missing assigned product {unit_model_product_id}"),
+        })?;
+    let dependency_list = assigned_product.dependencies.join("|");
 
     write_text(&session_path, &to_stable_ron(&session)?)?;
     write_text(
@@ -82,6 +91,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              unit_model_product_id={}\n\
              unit_model_source_path={}\n\
              presentation_mesh_id={}\n\
+             asset_product_dependencies={}\n\
+             asset_product_dependency_count={}\n\
              visible_instance_ids={}\n\
              draw_batches={}\n\
              hot_reload_needed={}\n\
@@ -107,6 +118,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             unit_model_product_id,
             unit_model_source_path,
             presentation_mesh_id,
+            dependency_list,
+            assigned_product.dependencies.len(),
             session
                 .build
                 .visible_instance_ids
@@ -143,12 +156,12 @@ fn fixture_document(revision: &str, x: f32) -> Result<EditorDocument, EngineErro
         .records()
         .iter()
         .find(|record| {
-            record.relative_path == "sources/quaternius/game-kit/modular-dungeon/FBX/Rock1.fbx"
+            record.relative_path == "sources/polyhaven/models/mountainside/2k/mountainside_2k.gltf"
         })
         .cloned()
         .ok_or_else(|| EngineError::UiRenderInvalidConfig {
             field: "editor.play.fsv.asset_record".to_string(),
-            reason: "missing Quaternius Rock1 vault record".to_string(),
+            reason: "missing Poly Haven Mountainside glTF vault record".to_string(),
         })?;
     assign_vault_model_to_unit(&mut document, "unit_knight", &record)?;
     Ok(document)
