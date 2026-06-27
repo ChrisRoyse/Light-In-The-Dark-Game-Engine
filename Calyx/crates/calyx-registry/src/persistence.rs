@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use calyx_aster::manifest::{ImmutableRef, ManifestStore};
-use calyx_core::{CalyxError, Input, Lens, LensId, Modality, Panel, Result, SlotShape, SlotVector};
+use calyx_core::{CalyxError, Lens, Panel, Result, SlotShape};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -145,14 +145,17 @@ fn rebuild_registry(snapshot: &VaultRegistrySnapshot) -> Result<Registry> {
                 lens.contract.lens_id()
             )));
         }
-        let runtime = load_runtime_lens(lens).unwrap_or_else(|error| {
-            Arc::new(PersistedUnavailableLens {
-                id: lens.lens_id,
-                shape: lens.contract.shape(),
-                modality: lens.contract.modality(),
-                reason: error.to_string(),
-            })
-        });
+        let runtime = load_runtime_lens(lens).map_err(|error| {
+            CalyxError::lens_unreachable(format!(
+                "registry snapshot lens {} ({}) failed to load runtime: {}",
+                lens.lens_id,
+                lens.spec
+                    .as_ref()
+                    .map(|spec| spec.name.as_str())
+                    .unwrap_or("<missing spec>"),
+                error
+            ))
+        })?;
         registry.register_persisted_arc(
             runtime,
             lens.contract.clone(),
@@ -343,32 +346,4 @@ fn tmp_path(path: &Path) -> PathBuf {
 
 fn storage_error(context: &str, error: io::Error) -> CalyxError {
     CalyxError::disk_pressure(format!("{context}: {error}"))
-}
-
-struct PersistedUnavailableLens {
-    id: LensId,
-    shape: SlotShape,
-    modality: Modality,
-    reason: String,
-}
-
-impl Lens for PersistedUnavailableLens {
-    fn id(&self) -> LensId {
-        self.id
-    }
-
-    fn shape(&self) -> SlotShape {
-        self.shape
-    }
-
-    fn modality(&self) -> Modality {
-        self.modality
-    }
-
-    fn measure(&self, _input: &Input) -> Result<SlotVector> {
-        Err(CalyxError::lens_unreachable(format!(
-            "lens {} is persisted but its runtime is unavailable in this process: {}",
-            self.id, self.reason
-        )))
-    }
 }
