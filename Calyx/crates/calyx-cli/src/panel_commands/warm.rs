@@ -30,6 +30,7 @@ const PROGRESS_SCHEMA: &str = "calyx-panel-warm-progress-v1";
 const DEFAULT_MAX_RESIDENT_VRAM_MIB: u64 = 22 * 1024;
 const DEFAULT_RESIDENT_OVERHEAD_MULTIPLIER_MILLI: u64 = 2100;
 const DEFAULT_MAX_LOAD_SECS: u64 = 60;
+const DEFAULT_LOAD_PARALLELISM: usize = 8;
 const WARM_VRAM_BUDGET: &str = "CALYX_PANEL_WARM_VRAM_BUDGET";
 const WARM_TIMEOUT: &str = "CALYX_PANEL_WARM_TIMEOUT";
 
@@ -344,7 +345,7 @@ pub(super) fn run(args: &[String]) -> CliResult {
     )?;
     let load_parallelism = flags
         .load_parallelism
-        .unwrap_or_else(|| preflight.lens_count.max(1));
+        .unwrap_or_else(|| default_load_parallelism(preflight.lens_count));
     let load_limit = WarmLoadLimit::new(max_load_secs);
 
     let load_started = Instant::now();
@@ -496,6 +497,10 @@ fn warm_preflight(
         declared_template_vram_mib,
         estimated_resident_vram_mib,
     })
+}
+
+fn default_load_parallelism(lens_count: usize) -> usize {
+    lens_count.min(DEFAULT_LOAD_PARALLELISM).max(1)
 }
 
 fn semantic_lens_count(lenses: &[template_store::TemplateLensRef]) -> usize {
@@ -1666,6 +1671,9 @@ mod tests {
 
         assert_eq!(flags.max_load_secs.unwrap_or(DEFAULT_MAX_LOAD_SECS), 60);
         assert_eq!(flags.load_parallelism, None);
+        assert_eq!(default_load_parallelism(23), 8);
+        assert_eq!(default_load_parallelism(4), 4);
+        assert_eq!(default_load_parallelism(0), 1);
     }
 
     #[test]
