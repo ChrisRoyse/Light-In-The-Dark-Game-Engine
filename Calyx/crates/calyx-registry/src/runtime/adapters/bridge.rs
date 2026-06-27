@@ -14,6 +14,10 @@ use sha2::{Digest, Sha256};
 
 use super::config::{MultimodalAdapterConfig, MultimodalAdapterProvider};
 
+const DEFAULT_SHARED_GPU_WORKERS: usize = 4;
+const MAX_SHARED_GPU_WORKERS: usize = 16;
+const GPU_WORKERS_ENV: &str = "CALYX_MULTIMODAL_GPU_WORKERS";
+
 #[derive(Serialize)]
 struct AdapterRequest<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -49,8 +53,49 @@ enum WorkerMode {
     Mux,
 }
 
-static SHARED_GPU_WORKERS: OnceLock<Mutex<BTreeMap<SharedWorkerKey, Arc<AdapterWorker>>>> =
+static SHARED_GPU_WORKERS: OnceLock<Mutex<BTreeMap<SharedWorkerKey, SharedWorkerPool>>> =
     OnceLock::new();
+
+struct SharedWorkerPool {
+    workers: Vec<Option<Arc<AdapterWorker>>>,
+}
+
+impl SharedWorkerPool {
+    fn new(worker_count: usize) -> Self {
+        Self {
+            workers: vec![None; worker_count],
+        }
+    }
+
+    fn worker(
+        &mut self,
+        slot: usize,
+        config: &MultimodalAdapterConfig,
+        helper_sha256: [u8; 32],
+    ) -> Result<Arc<AdapterWorker>> {
+        let worker_count = self.workers.len();
+        let Some(entry) = self.workers.get_mut(slot) else {
+            return Err(CalyxError::lens_unreachable(format!(
+                "multimodal shared worker slot {slot} outside pool size {worker_count}"
+            )));
+        };
+        if let Some(worker) = entry {
+            return Ok(worker.clone());
+        }
+        eprintln!(
+            "calyx multimodal shared worker spawn command={} helper={} helper_sha256={} provider={} worker_slot={} worker_count={}",
+            config.command,
+            config.helper.display(),
+            hex_sha256(helper_sha256),
+            config.provider.detail(),
+            slot,
+            worker_count,
+        );
+        let worker = Arc::new(AdapterWorker::spawn(config, WorkerMode::Mux)?);
+        *entry = Some(worker.clone());
+        Ok(worker)
+    }
+}
 
 pub(super) fn shutdown_shared_gpu_workers() {
     if let Some(pool) = SHARED_GPU_WORKERS.get()
@@ -162,23 +207,45 @@ fn shared_gpu_worker(config: &MultimodalAdapterConfig) -> Result<Arc<AdapterWork
         helper_sha256,
         provider: config.provider,
     };
+    let worker_count = shared_gpu_worker_count()?;
+    let slot = config_worker_slot(&config.path, worker_count);
     let pool = SHARED_GPU_WORKERS.get_or_init(|| Mutex::new(BTreeMap::new()));
     let mut guard = pool.lock().map_err(|_| {
         CalyxError::lens_unreachable("multimodal shared worker pool mutex was poisoned")
     })?;
-    if let Some(worker) = guard.get(&key) {
-        return Ok(worker.clone());
+    let entry = guard
+        .entry(key)
+        .or_insert_with(|| SharedWorkerPool::new(worker_count));
+    if entry.workers.len() != worker_count {
+        return Err(CalyxError::lens_unreachable(format!(
+            "{GPU_WORKERS_ENV} changed after multimodal GPU worker pool initialization: existing={} requested={worker_count}",
+            entry.workers.len()
+        )));
     }
-    eprintln!(
-        "calyx multimodal shared worker spawn command={} helper={} helper_sha256={} provider={}",
-        config.command,
-        config.helper.display(),
-        hex_sha256(helper_sha256),
-        config.provider.detail()
-    );
-    let worker = Arc::new(AdapterWorker::spawn(config, WorkerMode::Mux)?);
-    guard.insert(key, worker.clone());
-    Ok(worker)
+    entry.worker(slot, config, helper_sha256)
+}
+
+fn shared_gpu_worker_count() -> Result<usize> {
+    let Some(raw) = env::var_os(GPU_WORKERS_ENV) else {
+        return Ok(DEFAULT_SHARED_GPU_WORKERS);
+    };
+    let raw = raw.to_string_lossy();
+    let value = raw.parse::<usize>().map_err(|err| {
+        CalyxError::lens_unreachable(format!("parse {GPU_WORKERS_ENV}={raw}: {err}"))
+    })?;
+    if value == 0 || value > MAX_SHARED_GPU_WORKERS {
+        return Err(CalyxError::lens_unreachable(format!(
+            "{GPU_WORKERS_ENV} must be between 1 and {MAX_SHARED_GPU_WORKERS}, got {value}"
+        )));
+    }
+    Ok(value)
+}
+
+fn config_worker_slot(path: &Path, worker_count: usize) -> usize {
+    let digest = Sha256::digest(path.to_string_lossy().as_bytes());
+    let mut bytes = [0_u8; 8];
+    bytes.copy_from_slice(&digest[..8]);
+    (u64::from_be_bytes(bytes) as usize) % worker_count
 }
 
 fn file_sha256(path: &Path) -> Result<[u8; 32]> {

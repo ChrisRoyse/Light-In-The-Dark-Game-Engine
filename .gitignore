@@ -30,3 +30,6 @@ Thumbs.db
 
 # ── Scratch ────────────────────────────────────────────────────────────
 /tmp/
+
+# ── Model caches (downloaded weights, multi-GB — never track) ───────────
+.hf-cache/

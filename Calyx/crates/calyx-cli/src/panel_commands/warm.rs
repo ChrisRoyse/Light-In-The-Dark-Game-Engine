@@ -1,8 +1,9 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::env;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -19,7 +20,8 @@ use super::{
 use crate::cmd::vault::now_ms;
 use crate::error::{CliError, CliResult};
 use crate::lens_commands::support::{
-    register_manifest_runtime, runtime_name, slot_norm, slot_prefix, validate_vector_contract,
+    PreparedRuntimeLens, prepare_manifest_runtime, register_prepared_manifest_runtime,
+    runtime_name, slot_norm, slot_prefix, validate_vector_contract,
 };
 use crate::output::print_json;
 
@@ -27,11 +29,11 @@ const SCHEMA: &str = "calyx-panel-warm-v1";
 const PROGRESS_SCHEMA: &str = "calyx-panel-warm-progress-v1";
 const DEFAULT_MAX_RESIDENT_VRAM_MIB: u64 = 22 * 1024;
 const DEFAULT_RESIDENT_OVERHEAD_MULTIPLIER_MILLI: u64 = 2100;
-const DEFAULT_MAX_LOAD_SECS: u64 = 30;
+const DEFAULT_MAX_LOAD_SECS: u64 = 60;
 const WARM_VRAM_BUDGET: &str = "CALYX_PANEL_WARM_VRAM_BUDGET";
 const WARM_TIMEOUT: &str = "CALYX_PANEL_WARM_TIMEOUT";
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct Flags {
     home: Option<PathBuf>,
     template: Option<String>,
@@ -41,6 +43,7 @@ struct Flags {
     max_resident_vram_mib: Option<u64>,
     resident_overhead_multiplier_milli: Option<u64>,
     max_load_secs: Option<u64>,
+    load_parallelism: Option<usize>,
 }
 
 #[derive(Serialize)]
@@ -61,6 +64,7 @@ struct WarmReport {
     resident_overhead_multiplier: f32,
     estimated_resident_vram_mib: u64,
     max_load_secs: u64,
+    load_parallelism: usize,
     load_ms: u128,
     probe_ms: u128,
     slot_count: usize,
@@ -125,6 +129,8 @@ struct WarmProgressRecord {
     #[serde(skip_serializing_if = "Option::is_none")]
     resident_overhead_multiplier: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    load_parallelism: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     vector_kind: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     vector_len: Option<usize>,
@@ -140,9 +146,12 @@ struct WarmProgressRecord {
     remediation: Option<String>,
 }
 
+#[derive(Clone)]
 struct WarmProgressLog {
     path: PathBuf,
 }
+
+type SharedProgressLog = Option<Arc<Mutex<WarmProgressLog>>>;
 
 impl WarmProgressLog {
     fn create(path: PathBuf) -> CliResult<Self> {
@@ -187,6 +196,7 @@ struct WarmProbeReport {
 }
 
 struct WarmPreflight {
+    lens_count: usize,
     declared_template_vram_mib: u64,
     estimated_resident_vram_mib: u64,
 }
@@ -204,66 +214,96 @@ impl WarmLoadLimit {
         }
     }
 
-    fn check(
+    fn recv<T>(
         &self,
-        template: &str,
+        rx: &mpsc::Receiver<T>,
+        selector: &str,
         phase: &'static str,
-        ordinal: usize,
+        completed: usize,
         total: usize,
-        lens: &template_store::TemplateLensRef,
-        progress_log: Option<&WarmProgressLog>,
-    ) -> CliResult {
+        load_parallelism: usize,
+        progress_log: &SharedProgressLog,
+    ) -> CliResult<T> {
         if self.max_load_secs == 0 {
-            return Ok(());
+            return rx.recv().map_err(|_| {
+                CliError::from(CalyxError::lens_unreachable(format!(
+                    "panel warm worker channel closed during {phase}; completed={completed}/{total}"
+                )))
+            });
         }
-        let elapsed = self.started.elapsed();
-        if elapsed <= Duration::from_secs(self.max_load_secs) {
-            return Ok(());
+        match self.remaining() {
+            Some(remaining) if !remaining.is_zero() => rx.recv_timeout(remaining).map_err(|err| {
+                match err {
+                    mpsc::RecvTimeoutError::Timeout => self.timeout_error(
+                        selector,
+                        phase,
+                        completed,
+                        total,
+                        load_parallelism,
+                        progress_log,
+                    ),
+                    mpsc::RecvTimeoutError::Disconnected => {
+                        CliError::from(CalyxError::lens_unreachable(format!(
+                            "panel warm worker channel closed during {phase}; completed={completed}/{total}"
+                        )))
+                    }
+                }
+            }),
+            _ => Err(self.timeout_error(
+                selector,
+                phase,
+                completed,
+                total,
+                load_parallelism,
+                progress_log,
+            )),
         }
-        let elapsed_ms = elapsed.as_millis();
+    }
+
+    fn remaining(&self) -> Option<Duration> {
+        if self.max_load_secs == 0 {
+            return None;
+        }
+        Duration::from_secs(self.max_load_secs).checked_sub(self.started.elapsed())
+    }
+
+    fn elapsed_ms(&self) -> u128 {
+        self.started.elapsed().as_millis()
+    }
+
+    fn timeout_error(
+        &self,
+        selector: &str,
+        phase: &'static str,
+        completed: usize,
+        total: usize,
+        load_parallelism: usize,
+        progress_log: &SharedProgressLog,
+    ) -> CliError {
+        let elapsed_ms = self.elapsed_ms();
         let message = format!(
-            "panel warm cold-load exceeded {max}s at {phase} ordinal {ordinal}/{total} key={} \
-             lens={} runtime={} placement={:?}; elapsed_ms={elapsed_ms}; Calyx warm readiness \
-             must be backed by a persistent resident service, not repeated cold construction",
-            lens.slot_key,
-            lens.lens_name,
-            lens.runtime,
-            lens.placement,
+            "panel warm readiness exceeded {max}s during {phase}; completed={completed}/{total}; \
+             load_parallelism={load_parallelism}; elapsed_ms={elapsed_ms}; all configured lenses \
+             must prepare and complete warmup inference inside the global readiness deadline",
             max = self.max_load_secs,
         );
-        if let Some(log) = progress_log {
-            let mut record = registration_progress_record(
-                template,
-                TemplateLensProgress {
-                    phase: "load_timeout",
-                    ordinal,
-                    total,
-                    slot_key: lens.slot_key.clone(),
-                    lens_name: lens.lens_name.clone(),
-                    lens_id: lens.lens_id.to_string(),
-                    runtime_lens_id: lens.runtime_lens_id.map(|id| id.to_string()),
-                    runtime: lens.runtime.clone(),
-                    modality: format!("{:?}", lens.modality),
-                    shape: format!("{:?}", lens.shape),
-                    placement: format!("{:?}", lens.placement),
-                    manifest: lens.manifest.clone(),
-                },
-            );
-            record.elapsed_ms = Some(elapsed_ms);
-            record.error_code = Some(WARM_TIMEOUT.to_string());
-            record.error_message = Some(message.clone());
-            record.remediation = Some(
-                "start the resident warm service once, or prune/replace slow lenses before running \
-                 cold-load probes"
-                    .to_string(),
-            );
-            log.append(&record)?;
-        }
-        Err(CliError::from(CalyxError {
+        let mut record = run_progress_record(selector, "load_timeout");
+        record.elapsed_ms = Some(elapsed_ms);
+        record.lens_count = Some(total);
+        record.load_parallelism = Some(load_parallelism);
+        record.error_code = Some(WARM_TIMEOUT.to_string());
+        record.error_message = Some(message.clone());
+        record.remediation = Some(
+            "increase bounded load parallelism only if VRAM remains under cap, optimize or replace \
+             slow lenses, or start the resident warm service once"
+                .to_string(),
+        );
+        let _ = append_shared_progress(progress_log, &record);
+        CliError::from(CalyxError {
             code: WARM_TIMEOUT,
             message,
-            remediation: "start the resident warm service once, or prune/replace slow lenses before running cold-load probes",
-        }))
+            remediation: "increase bounded load parallelism only if VRAM remains under cap, optimize or replace slow lenses, or start the resident warm service once",
+        })
     }
 }
 
@@ -289,6 +329,9 @@ pub(super) fn run(args: &[String]) -> CliResult {
         .clone()
         .or_else(|| flags.out.as_deref().map(derive_progress_path));
     let progress_log = progress_path.map(WarmProgressLog::create).transpose()?;
+    let shared_progress_log = progress_log
+        .as_ref()
+        .map(|log| Arc::new(Mutex::new(log.clone())));
     if let Some(log) = &progress_log {
         log.append(&run_progress_record(&template, "run_start"))?;
     }
@@ -299,6 +342,9 @@ pub(super) fn run(args: &[String]) -> CliResult {
         resident_overhead_multiplier_milli,
         progress_log.as_ref(),
     )?;
+    let load_parallelism = flags
+        .load_parallelism
+        .unwrap_or_else(|| preflight.lens_count.max(1));
     let load_limit = WarmLoadLimit::new(max_load_secs);
 
     let load_started = Instant::now();
@@ -306,8 +352,9 @@ pub(super) fn run(args: &[String]) -> CliResult {
         &home,
         &template,
         now_ms(),
-        progress_log.as_ref(),
+        &shared_progress_log,
         &load_limit,
+        load_parallelism,
     )?;
     let load_ms = load_started.elapsed().as_millis();
     if let Some(log) = &progress_log {
@@ -341,6 +388,7 @@ pub(super) fn run(args: &[String]) -> CliResult {
         resident_overhead_multiplier: multiplier_to_f32(resident_overhead_multiplier_milli),
         estimated_resident_vram_mib: preflight.estimated_resident_vram_mib,
         max_load_secs,
+        load_parallelism,
         load_ms,
         probe_ms,
         slot_count: build.panel.slots.len(),
@@ -444,6 +492,7 @@ fn warm_preflight(
         }));
     }
     Ok(WarmPreflight {
+        lens_count: template.lenses.len(),
         declared_template_vram_mib,
         estimated_resident_vram_mib,
     })
@@ -467,8 +516,9 @@ fn build_warm_template_panel(
     home: &Path,
     selector: &str,
     now_ms: u64,
-    progress_log: Option<&WarmProgressLog>,
+    progress_log: &SharedProgressLog,
     load_limit: &WarmLoadLimit,
+    load_parallelism: usize,
 ) -> CliResult<SavedTemplatePanelBuild> {
     let store = template_store::TemplateStore::open(home);
     let mut template = store.load(selector)?;
@@ -476,12 +526,13 @@ fn build_warm_template_panel(
     let a37 = template.a37_admission();
     let template_id = template_store::id_for_loaded(&template)?;
     let mut registry = Registry::new();
-    let registered_lenses_added = register_and_prime_warm_lenses(
+    let registered_lenses_added = register_and_prime_warm_lenses_parallel(
         &mut registry,
         &mut template,
         progress_log,
         selector,
         load_limit,
+        load_parallelism,
     )?;
     let panel = template.to_target_panel(now_ms);
     let content_lens_count = a37.content_lens_count.max(
@@ -503,195 +554,232 @@ fn build_warm_template_panel(
     })
 }
 
-fn register_and_prime_warm_lenses(
-    registry: &mut Registry,
-    template: &mut template_store::SavedPanelTemplate,
-    progress_log: Option<&WarmProgressLog>,
-    selector: &str,
-    load_limit: &WarmLoadLimit,
-) -> CliResult<usize> {
-    let total = template.lenses.len();
-    let mut order = (0..total).collect::<Vec<_>>();
-    order.sort_by(|left, right| {
-        let left = &template.lenses[*left];
-        let right = &template.lenses[*right];
-        warm_load_priority(left)
-            .cmp(&warm_load_priority(right))
-            .then_with(|| right.cost.vram_bytes.cmp(&left.cost.vram_bytes))
-            .then_with(|| left.slot_key.cmp(&right.slot_key))
-    });
-    let mut added = 0;
-    for (load_idx, lens_idx) in order.into_iter().enumerate() {
-        let ordinal = load_idx + 1;
-        let lens = &mut template.lenses[lens_idx];
-        load_limit.check(
-            selector,
-            "before_register",
-            ordinal,
-            total,
-            lens,
-            progress_log,
-        )?;
-        added += register_warm_lens(registry, lens, ordinal, total, progress_log, selector)?;
-        load_limit.check(
-            selector,
-            "after_register",
-            ordinal,
-            total,
-            lens,
-            progress_log,
-        )?;
-        if is_multimodal_runtime(&lens.runtime) {
-            prime_multimodal_lens(registry, lens, ordinal, total, progress_log, selector)?;
-            load_limit.check(selector, "after_prime", ordinal, total, lens, progress_log)?;
-        }
-    }
-    Ok(added)
+#[derive(Clone)]
+struct WarmLensTask {
+    template_idx: usize,
+    position: usize,
+    total: usize,
+    lens: template_store::TemplateLensRef,
 }
 
-fn register_warm_lens(
+struct WarmPreparedLens {
+    task: WarmLensTask,
+    prepared: PreparedRuntimeLens,
+    prepare_ms: u128,
+}
+
+fn register_and_prime_warm_lenses_parallel(
     registry: &mut Registry,
-    lens: &mut template_store::TemplateLensRef,
-    ordinal: usize,
-    total: usize,
-    progress_log: Option<&WarmProgressLog>,
+    template: &mut template_store::SavedPanelTemplate,
+    progress_log: &SharedProgressLog,
     selector: &str,
+    load_limit: &WarmLoadLimit,
+    load_parallelism: usize,
 ) -> CliResult<usize> {
-    emit_registration_progress(progress_log, selector, "load_start", ordinal, total, lens)?;
-    if lens.runtime_lens_id.is_some_and(|id| registry.contains(id)) {
-        emit_registration_progress(
-            progress_log,
-            selector,
-            "already_registered",
-            ordinal,
+    let tasks = warm_lens_tasks(template);
+    let prepared =
+        prepare_warm_lenses_parallel(tasks, selector, load_limit, load_parallelism, progress_log)?;
+    register_prepared_warm_lenses(registry, template, prepared, selector, progress_log)
+}
+
+fn warm_lens_tasks(template: &template_store::SavedPanelTemplate) -> Vec<WarmLensTask> {
+    let total = template.lenses.len();
+    let mut tasks = template
+        .lenses
+        .iter()
+        .cloned()
+        .enumerate()
+        .map(|(template_idx, lens)| WarmLensTask {
+            template_idx,
+            position: template_idx + 1,
             total,
             lens,
-        )?;
-        return Ok(0);
+        })
+        .collect::<Vec<_>>();
+    tasks.sort_by(|left, right| {
+        warm_prepare_weight(&right.lens)
+            .cmp(&warm_prepare_weight(&left.lens))
+            .then_with(|| left.lens.slot_key.cmp(&right.lens.slot_key))
+    });
+    tasks
+}
+
+fn warm_prepare_weight(lens: &template_store::TemplateLensRef) -> (u8, u64) {
+    let placement_rank = if lens.placement == Placement::Gpu {
+        1
+    } else {
+        0
+    };
+    (placement_rank, lens.cost.vram_bytes)
+}
+
+fn prepare_warm_lenses_parallel(
+    tasks: Vec<WarmLensTask>,
+    selector: &str,
+    load_limit: &WarmLoadLimit,
+    load_parallelism: usize,
+    progress_log: &SharedProgressLog,
+) -> CliResult<Vec<WarmPreparedLens>> {
+    let total = tasks.len();
+    if total == 0 {
+        return Ok(Vec::new());
     }
-    let spec = lens_spec_from_manifest_path(Path::new(&lens.manifest))?;
-    let spec_lens_id = spec.lens_id();
-    if spec_lens_id != lens.lens_id {
-        return Err(template_store::template_error(
-            template_store::TEMPLATE_INVALID,
-            format!(
-                "manifest {} no longer resolves to {}",
-                lens.manifest, lens.lens_id
-            ),
-            "rebuild the template from the current frozen lens manifest",
-        ));
+    let worker_count = load_parallelism.min(total).max(1);
+    let mut start = run_progress_record(selector, "parallel_prepare_start");
+    start.lens_count = Some(total);
+    start.load_parallelism = Some(worker_count);
+    append_shared_progress(progress_log, &start)?;
+
+    let queue = Arc::new(Mutex::new(VecDeque::from(tasks)));
+    let (tx, rx) = mpsc::channel();
+    for _ in 0..worker_count {
+        let queue = queue.clone();
+        let tx = tx.clone();
+        let selector = selector.to_string();
+        let progress_log = progress_log.clone();
+        thread::spawn(move || {
+            loop {
+                let task = match queue.lock() {
+                    Ok(mut guard) => guard.pop_front(),
+                    Err(_) => {
+                        let _ = tx.send(Err(CliError::from(CalyxError::lens_unreachable(
+                            "panel warm prepare queue mutex was poisoned",
+                        ))));
+                        return;
+                    }
+                };
+                let Some(task) = task else {
+                    return;
+                };
+                if tx
+                    .send(prepare_warm_lens(task, &selector, &progress_log))
+                    .is_err()
+                {
+                    return;
+                }
+            }
+        });
     }
-    if let Some(existing) = registry.find_lens_by_spec_id(spec_lens_id) {
-        if registry.lens_spec(existing) != Some(&spec) {
+    drop(tx);
+
+    let mut prepared = Vec::with_capacity(total);
+    while prepared.len() < total {
+        let item = load_limit.recv(
+            &rx,
+            selector,
+            "parallel_prepare_prime",
+            prepared.len(),
+            total,
+            worker_count,
+            progress_log,
+        )??;
+        prepared.push(item);
+    }
+    prepared.sort_by_key(|item| item.task.template_idx);
+
+    let mut ok = run_progress_record(selector, "parallel_prepare_ok");
+    ok.elapsed_ms = Some(load_limit.elapsed_ms());
+    ok.lens_count = Some(total);
+    ok.load_parallelism = Some(worker_count);
+    append_shared_progress(progress_log, &ok)?;
+    Ok(prepared)
+}
+
+fn prepare_warm_lens(
+    task: WarmLensTask,
+    selector: &str,
+    progress_log: &SharedProgressLog,
+) -> CliResult<WarmPreparedLens> {
+    append_shared_progress(
+        progress_log,
+        &task_progress_record(selector, "prepare_start", &task),
+    )?;
+    let started = Instant::now();
+    let result = (|| {
+        let spec = lens_spec_from_manifest_path(Path::new(&task.lens.manifest))?;
+        let spec_lens_id = spec.lens_id();
+        if spec_lens_id != task.lens.lens_id {
             return Err(template_store::template_error(
                 template_store::TEMPLATE_INVALID,
                 format!(
-                    "registry lens {existing} does not match manifest {}",
-                    lens.manifest
+                    "manifest {} no longer resolves to {}",
+                    task.lens.manifest, task.lens.lens_id
                 ),
-                "recommission the lens so the registry snapshot and manifest are identical",
+                "rebuild the template from the current frozen lens manifest",
             ));
         }
-        if let Some(expected) = lens.runtime_lens_id
-            && existing != expected
-        {
-            return Err(template_store::template_error(
-                template_store::TEMPLATE_INVALID,
-                format!("runtime resolved {existing}, expected {expected}"),
-                "recommission the lens so runtime and manifest contracts agree",
-            ));
+        let mut start = task_progress_record(selector, "runtime_prepare_start", &task);
+        start.runtime = Some(runtime_name(&spec.runtime).to_string());
+        start.runtime_detail = Some(runtime_detail(&spec.runtime));
+        append_shared_progress(progress_log, &start)?;
+        prepare_manifest_runtime(spec).map_err(CliError::from)
+    })();
+    match result {
+        Ok(prepared) => {
+            let mut record = task_progress_record(selector, "runtime_prepare_ok", &task);
+            record.runtime = Some(runtime_name(&prepared.spec.runtime).to_string());
+            record.runtime_detail = Some(runtime_detail(&prepared.spec.runtime));
+            record.elapsed_ms = Some(started.elapsed().as_millis());
+            append_shared_progress(progress_log, &record)?;
+            prime_prepared_warm_lens(&task, &prepared, selector, progress_log)?;
+            Ok(WarmPreparedLens {
+                task,
+                prepared,
+                prepare_ms: started.elapsed().as_millis(),
+            })
         }
-        lens.runtime_lens_id = Some(existing);
-        emit_registration_progress(
-            progress_log,
-            selector,
-            "existing_matched",
-            ordinal,
-            total,
-            lens,
-        )?;
-        return Ok(0);
+        Err(error) => {
+            let mut record = task_progress_record(selector, "runtime_prepare_error", &task);
+            record.elapsed_ms = Some(started.elapsed().as_millis());
+            record.error_code = Some(error.code().to_string());
+            record.error_message = Some(error.message().to_string());
+            record.remediation = Some(error.remediation().to_string());
+            append_shared_progress(progress_log, &record)?;
+            Err(error)
+        }
     }
-    emit_registration_progress(
-        progress_log,
-        selector,
-        "runtime_register_start",
-        ordinal,
-        total,
-        lens,
-    )?;
-    let registered = register_manifest_runtime(registry, spec)?;
-    if let Some(expected) = lens.runtime_lens_id
-        && registered != expected
-    {
-        return Err(template_store::template_error(
-            template_store::TEMPLATE_INVALID,
-            format!("runtime registered {registered}, expected {expected}"),
-            "recommission the lens so runtime and manifest contracts agree",
-        ));
-    }
-    lens.runtime_lens_id = Some(registered);
-    emit_registration_progress(
-        progress_log,
-        selector,
-        "runtime_register_ok",
-        ordinal,
-        total,
-        lens,
-    )?;
-    Ok(1)
 }
 
-fn prime_multimodal_lens(
-    registry: &Registry,
-    lens: &template_store::TemplateLensRef,
-    ordinal: usize,
-    total: usize,
-    progress_log: Option<&WarmProgressLog>,
+fn prime_prepared_warm_lens(
+    task: &WarmLensTask,
+    prepared: &PreparedRuntimeLens,
     selector: &str,
+    progress_log: &SharedProgressLog,
 ) -> CliResult {
-    let runtime_lens_id = lens.runtime_lens_id.ok_or_else(|| {
-        template_store::template_error(
-            template_store::TEMPLATE_INVALID,
-            format!("warm prime {} has no runtime_lens_id", lens.lens_name),
-            "register the lens runtime before priming the adapter",
-        )
-    })?;
-    let spec = registry.lens_spec(runtime_lens_id).ok_or_else(|| {
-        CliError::from(CalyxError::registry_unavailable(format!(
-            "warm prime key={} lens={} runtime_lens={} has no LensSpec in registry",
-            lens.slot_key, lens.lens_id, runtime_lens_id
-        )))
-    })?;
-    if let Some(log) = progress_log {
-        log.append(&prime_progress_record(
+    let lens = &task.lens;
+    let runtime_lens_id = prepared.lens.id();
+    let spec = &prepared.spec;
+    append_shared_progress(
+        progress_log,
+        &prime_progress_record(
             selector,
             "prime_start",
-            ordinal,
-            total,
+            task.position,
+            task.total,
             lens,
             runtime_lens_id,
             &spec.runtime,
-        ))?;
-    }
+        ),
+    )?;
     let input = Input::new(lens.modality, probe_bytes(lens.modality)?);
     let started = Instant::now();
-    let vector = match registry.measure(runtime_lens_id, &input) {
+    let vector = match prepared.lens.measure(&input) {
         Ok(vector) => vector,
         Err(error) => {
-            if let Some(log) = progress_log {
-                log.append(&prime_error_record(
+            append_shared_progress(
+                progress_log,
+                &prime_error_record(
                     selector,
-                    ordinal,
-                    total,
+                    task.position,
+                    task.total,
                     lens,
                     runtime_lens_id,
                     &spec.runtime,
                     started.elapsed().as_millis(),
                     error.code.to_string(),
                     error.message.clone(),
-                ))?;
-            }
+                ),
+            )?;
             return Err(warm_prime_error(
                 lens,
                 spec.name.as_str(),
@@ -701,19 +789,20 @@ fn prime_multimodal_lens(
         }
     };
     if let Err(error) = validate_vector_contract(&vector, lens.shape, spec.norm_policy) {
-        if let Some(log) = progress_log {
-            log.append(&prime_error_record(
+        append_shared_progress(
+            progress_log,
+            &prime_error_record(
                 selector,
-                ordinal,
-                total,
+                task.position,
+                task.total,
                 lens,
                 runtime_lens_id,
                 &spec.runtime,
                 started.elapsed().as_millis(),
                 error.code().to_string(),
                 error.message().to_string(),
-            ))?;
-        }
+            ),
+        )?;
         return Err(warm_prime_cli_error(
             lens,
             spec.name.as_str(),
@@ -721,55 +810,169 @@ fn prime_multimodal_lens(
             error,
         ));
     }
-    if let Some(log) = progress_log {
-        let mut record = prime_progress_record(
-            selector,
-            "prime_ok",
-            ordinal,
-            total,
-            lens,
-            runtime_lens_id,
-            &spec.runtime,
-        );
-        record.elapsed_ms = Some(started.elapsed().as_millis());
-        let (kind, len) = vector_kind_len(&vector);
-        record.vector_kind = Some(kind);
-        record.vector_len = Some(len);
-        record.norm = Some(slot_norm(&vector));
-        record.first_values = Some(slot_prefix(&vector, 4));
-        log.append(&record)?;
-    }
+    let mut record = prime_progress_record(
+        selector,
+        "prime_ok",
+        task.position,
+        task.total,
+        lens,
+        runtime_lens_id,
+        &spec.runtime,
+    );
+    record.elapsed_ms = Some(started.elapsed().as_millis());
+    let (kind, len) = vector_kind_len(&vector);
+    record.vector_kind = Some(kind);
+    record.vector_len = Some(len);
+    record.norm = Some(slot_norm(&vector));
+    record.first_values = Some(slot_prefix(&vector, 4));
+    append_shared_progress(progress_log, &record)?;
     Ok(())
 }
 
-fn emit_registration_progress(
-    progress_log: Option<&WarmProgressLog>,
+fn register_prepared_warm_lenses(
+    registry: &mut Registry,
+    template: &mut template_store::SavedPanelTemplate,
+    prepared: Vec<WarmPreparedLens>,
+    selector: &str,
+    progress_log: &SharedProgressLog,
+) -> CliResult<usize> {
+    let mut added = 0;
+    for item in prepared {
+        let lens = &mut template.lenses[item.task.template_idx];
+        let spec_lens_id = item.prepared.spec.lens_id();
+        if let Some(existing) = registry.find_lens_by_spec_id(spec_lens_id) {
+            if registry.lens_spec(existing) != Some(&item.prepared.spec) {
+                return Err(template_store::template_error(
+                    template_store::TEMPLATE_INVALID,
+                    format!(
+                        "registry lens {existing} does not match manifest {}",
+                        lens.manifest
+                    ),
+                    "recommission the lens so the registry snapshot and manifest are identical",
+                ));
+            }
+            if let Some(expected) = lens.runtime_lens_id
+                && existing != expected
+            {
+                return Err(template_store::template_error(
+                    template_store::TEMPLATE_INVALID,
+                    format!("runtime resolved {existing}, expected {expected}"),
+                    "recommission the lens so runtime and manifest contracts agree",
+                ));
+            }
+            lens.runtime_lens_id = Some(existing);
+            emit_registration_progress_shared(
+                progress_log,
+                selector,
+                "existing_matched",
+                item.task.position,
+                item.task.total,
+                lens,
+                Some(item.prepare_ms),
+            )?;
+            continue;
+        }
+        emit_registration_progress_shared(
+            progress_log,
+            selector,
+            "runtime_register_start",
+            item.task.position,
+            item.task.total,
+            lens,
+            Some(item.prepare_ms),
+        )?;
+        let registered = register_prepared_manifest_runtime(registry, item.prepared)?;
+        if let Some(expected) = lens.runtime_lens_id
+            && registered != expected
+        {
+            return Err(template_store::template_error(
+                template_store::TEMPLATE_INVALID,
+                format!("runtime registered {registered}, expected {expected}"),
+                "recommission the lens so runtime and manifest contracts agree",
+            ));
+        }
+        lens.runtime_lens_id = Some(registered);
+        emit_registration_progress_shared(
+            progress_log,
+            selector,
+            "runtime_register_ok",
+            item.task.position,
+            item.task.total,
+            lens,
+            Some(item.prepare_ms),
+        )?;
+        added += 1;
+    }
+    Ok(added)
+}
+
+fn append_shared_progress(
+    progress_log: &SharedProgressLog,
+    record: &WarmProgressRecord,
+) -> CliResult {
+    let Some(log) = progress_log else {
+        return Ok(());
+    };
+    let log = log.lock().map_err(|_| {
+        CliError::from(CalyxError::lens_unreachable(
+            "warm progress log mutex was poisoned",
+        ))
+    })?;
+    log.append(record)
+}
+
+fn task_progress_record(
+    selector: &str,
+    phase: &'static str,
+    task: &WarmLensTask,
+) -> WarmProgressRecord {
+    registration_progress_record(
+        selector,
+        TemplateLensProgress {
+            phase,
+            ordinal: task.position,
+            total: task.total,
+            slot_key: task.lens.slot_key.clone(),
+            lens_name: task.lens.lens_name.clone(),
+            lens_id: task.lens.lens_id.to_string(),
+            runtime_lens_id: task.lens.runtime_lens_id.map(|id| id.to_string()),
+            runtime: task.lens.runtime.clone(),
+            modality: format!("{:?}", task.lens.modality),
+            shape: format!("{:?}", task.lens.shape),
+            placement: format!("{:?}", task.lens.placement),
+            manifest: task.lens.manifest.clone(),
+        },
+    )
+}
+
+fn emit_registration_progress_shared(
+    progress_log: &SharedProgressLog,
     selector: &str,
     phase: &'static str,
     ordinal: usize,
     total: usize,
     lens: &template_store::TemplateLensRef,
+    elapsed_ms: Option<u128>,
 ) -> CliResult {
-    if let Some(log) = progress_log {
-        log.append(&registration_progress_record(
-            selector,
-            TemplateLensProgress {
-                phase,
-                ordinal,
-                total,
-                slot_key: lens.slot_key.clone(),
-                lens_name: lens.lens_name.clone(),
-                lens_id: lens.lens_id.to_string(),
-                runtime_lens_id: lens.runtime_lens_id.map(|id| id.to_string()),
-                runtime: lens.runtime.clone(),
-                modality: format!("{:?}", lens.modality),
-                shape: format!("{:?}", lens.shape),
-                placement: format!("{:?}", lens.placement),
-                manifest: lens.manifest.clone(),
-            },
-        ))?;
-    }
-    Ok(())
+    let mut record = registration_progress_record(
+        selector,
+        TemplateLensProgress {
+            phase,
+            ordinal,
+            total,
+            slot_key: lens.slot_key.clone(),
+            lens_name: lens.lens_name.clone(),
+            lens_id: lens.lens_id.to_string(),
+            runtime_lens_id: lens.runtime_lens_id.map(|id| id.to_string()),
+            runtime: lens.runtime.clone(),
+            modality: format!("{:?}", lens.modality),
+            shape: format!("{:?}", lens.shape),
+            placement: format!("{:?}", lens.placement),
+            manifest: lens.manifest.clone(),
+        },
+    );
+    record.elapsed_ms = elapsed_ms;
+    append_shared_progress(progress_log, &record)
 }
 
 fn prime_progress_record(
@@ -867,20 +1070,6 @@ fn warm_prime_cli_error(
     )))
 }
 
-fn is_multimodal_runtime(runtime: &str) -> bool {
-    runtime == "multimodal_adapter"
-}
-
-fn warm_load_priority(lens: &template_store::TemplateLensRef) -> u8 {
-    if is_multimodal_runtime(&lens.runtime) {
-        0
-    } else if lens.placement == Placement::Gpu {
-        1
-    } else {
-        2
-    }
-}
-
 fn is_content_slot(slot: &Slot) -> bool {
     slot.state == SlotState::Active && slot.modality != Modality::Structured
 }
@@ -947,6 +1136,17 @@ impl Flags {
                     flags.max_load_secs = Some(raw.parse::<u64>().map_err(|err| {
                         CliError::usage(format!("parse --max-load-secs {raw}: {err}"))
                     })?);
+                }
+                "--load-parallelism" => {
+                    idx += 1;
+                    let raw = value(args, idx, "--load-parallelism")?;
+                    let value = raw.parse::<usize>().map_err(|err| {
+                        CliError::usage(format!("parse --load-parallelism {raw}: {err}"))
+                    })?;
+                    if value == 0 {
+                        return Err(CliError::usage("--load-parallelism must be > 0"));
+                    }
+                    flags.load_parallelism = Some(value);
                 }
                 other => {
                     return Err(CliError::usage(format!(
@@ -1204,6 +1404,7 @@ fn base_progress_record(template: &str, phase: &str) -> WarmProgressRecord {
         estimated_resident_vram_mib: None,
         max_resident_vram_mib: None,
         resident_overhead_multiplier: None,
+        load_parallelism: None,
         vector_kind: None,
         vector_len: None,
         norm: None,
@@ -1447,6 +1648,8 @@ mod tests {
             "2.1".to_string(),
             "--max-load-secs".to_string(),
             "30".to_string(),
+            "--load-parallelism".to_string(),
+            "4".to_string(),
         ])
         .unwrap();
 
@@ -1454,6 +1657,29 @@ mod tests {
         assert_eq!(flags.max_resident_vram_mib, Some(22 * 1024));
         assert_eq!(flags.resident_overhead_multiplier_milli, Some(2100));
         assert_eq!(flags.max_load_secs, Some(30));
+        assert_eq!(flags.load_parallelism, Some(4));
+    }
+
+    #[test]
+    fn warm_defaults_use_sixty_second_template_parallel_readiness() {
+        let flags = Flags::parse(&["--template".to_string(), "blackwell-42".to_string()]).unwrap();
+
+        assert_eq!(flags.max_load_secs.unwrap_or(DEFAULT_MAX_LOAD_SECS), 60);
+        assert_eq!(flags.load_parallelism, None);
+    }
+
+    #[test]
+    fn rejects_zero_load_parallelism() {
+        let error = Flags::parse(&[
+            "--template".to_string(),
+            "blackwell-42".to_string(),
+            "--load-parallelism".to_string(),
+            "0".to_string(),
+        ])
+        .unwrap_err();
+
+        assert_eq!(error.code(), "CALYX_CLI_USAGE_ERROR");
+        assert!(error.message().contains("--load-parallelism must be > 0"));
     }
 
     #[test]
