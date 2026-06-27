@@ -194,6 +194,22 @@ impl FixedVec3 {
         })
     }
 
+    pub fn checked_sub(self, rhs: Self) -> Result<Self, EngineError> {
+        Ok(Self {
+            x: self.x.checked_sub(rhs.x)?,
+            y: self.y.checked_sub(rhs.y)?,
+            z: self.z.checked_sub(rhs.z)?,
+        })
+    }
+
+    pub fn checked_mul_scalar(self, rhs: Fixed) -> Result<Self, EngineError> {
+        Ok(Self {
+            x: self.x.checked_mul(rhs)?,
+            y: self.y.checked_mul(rhs)?,
+            z: self.z.checked_mul(rhs)?,
+        })
+    }
+
     pub fn dot(self, rhs: Self) -> Result<Fixed, EngineError> {
         self.x
             .checked_mul(rhs.x)?

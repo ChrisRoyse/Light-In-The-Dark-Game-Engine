@@ -13,6 +13,10 @@ pub mod math;
 pub mod reflection;
 pub mod render;
 pub mod scene;
+pub mod sim;
+
+#[cfg(test)]
+mod sim_tests;
 
 pub use error::EngineError;
 

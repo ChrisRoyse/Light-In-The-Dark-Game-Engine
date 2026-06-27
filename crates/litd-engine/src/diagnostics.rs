@@ -50,6 +50,9 @@ impl EngineError {
             Self::InvalidAabb { .. } => "LITD-MATH-INVALID-AABB",
             Self::FixedPointDivideByZero => "LITD-MATH-FIXED-DIVIDE-BY-ZERO",
             Self::FixedPointOverflow { .. } => "LITD-MATH-FIXED-OVERFLOW",
+            Self::SimInvalidConfig { .. } => "LITD-SIM-INVALID-CONFIG",
+            Self::SimCapacityExceeded { .. } => "LITD-SIM-CAPACITY-EXCEEDED",
+            Self::SimTickOverflow => "LITD-SIM-TICK-OVERFLOW",
             Self::EcsEntityNotAlive { .. } => "LITD-ECS-ENTITY-NOT-ALIVE",
             Self::EcsMissingComponent { .. } => "LITD-ECS-MISSING-COMPONENT",
             Self::EcsDuplicateComponent { .. } => "LITD-ECS-DUPLICATE-COMPONENT",
@@ -132,6 +135,15 @@ impl EngineError {
             }
             Self::FixedPointOverflow { .. } => {
                 "Reduce operand magnitude or split the deterministic fixed-point calculation into bounded steps."
+            }
+            Self::SimInvalidConfig { .. } => {
+                "Use a non-zero fixed tick rate and keep deterministic sim configuration inside bounded integer ranges."
+            }
+            Self::SimCapacityExceeded { .. } => {
+                "Raise the fixed sim capacity before startup or reject the spawn request before entering the tick loop."
+            }
+            Self::SimTickOverflow => {
+                "End the deterministic run before u64::MAX ticks and persist/restart from a verified snapshot."
             }
             Self::EcsEntityNotAlive { .. } => {
                 "Do not use stale entity handles after despawn; resolve a fresh live entity handle first."
@@ -276,6 +288,14 @@ mod tests {
         let report = EngineError::FixedPointDivideByZero.report();
         assert_eq!(report.code, "LITD-MATH-FIXED-DIVIDE-BY-ZERO");
         assert!(report.remediation.contains("denominators"));
+    }
+
+    #[test]
+    fn sim_capacity_report_is_structured() {
+        let report = EngineError::SimCapacityExceeded { capacity: 4 }.report();
+        assert_eq!(report.code, "LITD-SIM-CAPACITY-EXCEEDED");
+        assert!(report.message.contains("4"));
+        assert!(report.remediation.contains("capacity"));
     }
 
     #[test]

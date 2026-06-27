@@ -53,6 +53,15 @@ pub enum EngineError {
     #[error("fixed-point overflow during {operation}")]
     FixedPointOverflow { operation: &'static str },
 
+    #[error("sim config field {field} is invalid: {reason}")]
+    SimInvalidConfig { field: String, reason: String },
+
+    #[error("sim body capacity exceeded: capacity is {capacity}")]
+    SimCapacityExceeded { capacity: usize },
+
+    #[error("sim tick counter overflowed")]
+    SimTickOverflow,
+
     #[error("ECS entity #{index}v{generation} is not alive")]
     EcsEntityNotAlive { index: u32, generation: u32 },
 
