@@ -342,7 +342,7 @@ fn version_ref<'a>(
         })
 }
 
-fn register_template_lenses(
+pub(super) fn register_template_lenses(
     registry: &mut Registry,
     template: &mut SavedPanelTemplate,
 ) -> CliResult<usize> {
@@ -402,7 +402,7 @@ fn register_template_lenses(
     Ok(added)
 }
 
-fn id_for_loaded(template: &SavedPanelTemplate) -> CliResult<String> {
+pub(super) fn id_for_loaded(template: &SavedPanelTemplate) -> CliResult<String> {
     Ok(blake3::hash(&object_bytes(template)?).to_hex().to_string())
 }
 

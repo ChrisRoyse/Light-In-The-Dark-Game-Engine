@@ -34,6 +34,7 @@ pub mod scope_report;
 pub mod spectral_communities;
 pub mod summarize;
 pub mod temporal_kernel;
+pub mod vault_kernel;
 
 pub use aster_bridge::{
     ASTER_ASSOC_METADATA_KEY, AsterAssocMetadata, AsterAssocNodeProps, AsterAssocSnapshot,
@@ -112,7 +113,10 @@ pub use molecular_bridges::{
     ClinicalMolecularSeed, MOLECULAR_BRIDGE_SCHEMA_VERSION, MolecularBridgeCandidate,
     MolecularBridgeParams, MolecularBridgeReport, MolecularEvidenceRow, rank_molecular_bridges,
 };
-pub use multi_scope::{anchors_for_scope, bridges, build_kernel, kernel_answer_scoped};
+pub use multi_scope::{
+    anchors_for_scope, bridges, build_kernel, kernel_answer_scoped,
+    kernel_answer_scoped_with_ledger,
+};
 pub use probe_matrix::{
     PROBE_MATRIX_SCHEMA_VERSION, ProbeFusionMode, ProbeHit, ProbeLength, ProbeLensEmphasis,
     ProbeMatrixLog, ProbeMatrixSpec, ProbePhrasing, ProbeProductivity, ProbeRecord, ProbeRefusal,
@@ -158,3 +162,5 @@ pub use temporal_kernel::{
     KernelScope, KernelWeight, TimeWindow, active_cxids_in_window, apply_frequency_bonuses,
     frequency_kernel_bonus, kernel_for_window, kernel_for_window_from_graph, kernel_weight_rows,
 };
+
+pub use vault_kernel::{MeasuredVaultKernel, measured_kernel_from_vault};
