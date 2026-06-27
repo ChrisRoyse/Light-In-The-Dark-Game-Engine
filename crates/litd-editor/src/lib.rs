@@ -2,4 +2,5 @@
 
 pub mod history;
 pub mod panels;
+pub mod play;
 pub mod shell;
