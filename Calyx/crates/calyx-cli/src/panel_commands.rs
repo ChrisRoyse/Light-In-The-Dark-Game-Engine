@@ -7,6 +7,7 @@ mod template_cards;
 mod template_model;
 mod template_store;
 mod templates;
+mod warm;
 
 use calyx_assay::{PanelResourceBudget, ResourceDensity, ResourceUsage, pack_panel_by_density};
 use calyx_core::{LensCost, Panel, Placement, SlotState};
@@ -116,14 +117,26 @@ pub(crate) fn build_saved_template_panel(
     selector: &str,
     now_ms: u64,
 ) -> CliResult<SavedTemplatePanelBuild> {
+    build_saved_template_panel_with_progress(home, selector, now_ms, None)
+}
+
+fn build_saved_template_panel_with_progress(
+    home: &Path,
+    selector: &str,
+    now_ms: u64,
+    progress: Option<&mut dyn FnMut(template_store::TemplateLensProgress) -> CliResult<()>>,
+) -> CliResult<SavedTemplatePanelBuild> {
     let store = template_store::TemplateStore::open(home);
     let mut template = store.load(selector)?;
     template.validate()?;
     let a37 = template.a37_admission();
     let template_id = template_store::id_for_loaded(&template)?;
     let mut registry = Registry::new();
-    let registered_lenses_added =
-        template_store::register_template_lenses(&mut registry, &mut template)?;
+    let registered_lenses_added = template_store::register_template_lenses_with_progress(
+        &mut registry,
+        &mut template,
+        progress,
+    )?;
     let panel = template.to_target_panel(now_ms);
     let content_lens_count = a37.content_lens_count.max(panel_content_lens_count(&panel));
     Ok(SavedTemplatePanelBuild {
@@ -152,8 +165,9 @@ pub(crate) fn run(topic: &str, rest: &[String]) -> CliResult {
         "a38-bundle" => a38_bundle::run(rest),
         "status" => status(rest),
         "template" => templates::run(rest),
+        "warm" => warm::run(rest),
         other => Err(CliError::usage(format!(
-            "unknown panel subcommand {other}; expected a38-bundle, status, or template"
+            "unknown panel subcommand {other}; expected a38-bundle, status, template, or warm"
         ))),
     }
 }
