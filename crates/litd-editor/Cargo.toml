@@ -11,8 +11,11 @@ name = "litd-editor"
 path = "src/main.rs"
 
 [dependencies]
+egui.workspace = true
 litd-engine.workspace = true
 pollster.workspace = true
+ron.workspace = true
+serde.workspace = true
 tracing.workspace = true
 wgpu.workspace = true
 winit.workspace = true
