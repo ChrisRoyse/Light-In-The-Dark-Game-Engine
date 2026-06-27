@@ -14,7 +14,10 @@ pub mod reflection;
 pub mod render;
 pub mod scene;
 pub mod sim;
+pub mod sim_order;
 
+#[cfg(test)]
+mod sim_order_tests;
 #[cfg(test)]
 mod sim_tests;
 

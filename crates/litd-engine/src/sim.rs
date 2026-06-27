@@ -36,6 +36,10 @@ impl SimBodyId {
     pub const fn index(self) -> u32 {
         self.0
     }
+
+    pub const fn from_raw(index: u32) -> Self {
+        Self(index)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -198,6 +202,36 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
             })
     }
 
+    pub fn set_body_velocity(
+        &mut self,
+        id: SimBodyId,
+        velocity: FixedVec3,
+    ) -> Result<(), EngineError> {
+        self.body_mut(id).map(|body| {
+            body.velocity = velocity;
+        })
+    }
+
+    pub fn set_body_acceleration(
+        &mut self,
+        id: SimBodyId,
+        acceleration: FixedVec3,
+    ) -> Result<(), EngineError> {
+        self.body_mut(id).map(|body| {
+            body.acceleration = acceleration;
+        })
+    }
+
+    pub fn add_body_velocity(
+        &mut self,
+        id: SimBodyId,
+        delta: FixedVec3,
+    ) -> Result<(), EngineError> {
+        let body = self.body_mut(id)?;
+        body.velocity = body.velocity.checked_add(delta)?;
+        Ok(())
+    }
+
     pub fn step(&mut self) -> Result<SimStepReport, EngineError> {
         self.tick = self
             .tick
@@ -277,6 +311,14 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
             hash = hash_vec3(hash, body.acceleration);
         }
         hash
+    }
+
+    fn body_mut(&mut self, id: SimBodyId) -> Result<&mut SimBody, EngineError> {
+        self.bodies
+            .iter_mut()
+            .flatten()
+            .find(|body| body.id == id)
+            .ok_or(EngineError::SimBodyMissing { id: id.index() })
     }
 }
 

@@ -59,6 +59,12 @@ pub enum EngineError {
     #[error("sim body capacity exceeded: capacity is {capacity}")]
     SimCapacityExceeded { capacity: usize },
 
+    #[error("sim order capacity exceeded: capacity is {capacity}")]
+    SimOrderCapacityExceeded { capacity: usize },
+
+    #[error("sim body {id} does not exist")]
+    SimBodyMissing { id: u32 },
+
     #[error("sim tick counter overflowed")]
     SimTickOverflow,
 

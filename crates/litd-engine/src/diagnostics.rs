@@ -52,6 +52,8 @@ impl EngineError {
             Self::FixedPointOverflow { .. } => "LITD-MATH-FIXED-OVERFLOW",
             Self::SimInvalidConfig { .. } => "LITD-SIM-INVALID-CONFIG",
             Self::SimCapacityExceeded { .. } => "LITD-SIM-CAPACITY-EXCEEDED",
+            Self::SimOrderCapacityExceeded { .. } => "LITD-SIM-ORDER-CAPACITY-EXCEEDED",
+            Self::SimBodyMissing { .. } => "LITD-SIM-BODY-MISSING",
             Self::SimTickOverflow => "LITD-SIM-TICK-OVERFLOW",
             Self::EcsEntityNotAlive { .. } => "LITD-ECS-ENTITY-NOT-ALIVE",
             Self::EcsMissingComponent { .. } => "LITD-ECS-MISSING-COMPONENT",
@@ -141,6 +143,12 @@ impl EngineError {
             }
             Self::SimCapacityExceeded { .. } => {
                 "Raise the fixed sim capacity before startup or reject the spawn request before entering the tick loop."
+            }
+            Self::SimOrderCapacityExceeded { .. } => {
+                "Raise the fixed order capacity for the lockstep frame or split the authored input into more deterministic ticks."
+            }
+            Self::SimBodyMissing { .. } => {
+                "Reject orders for stale or unknown sim bodies before the deterministic frame is executed."
             }
             Self::SimTickOverflow => {
                 "End the deterministic run before u64::MAX ticks and persist/restart from a verified snapshot."
@@ -296,6 +304,14 @@ mod tests {
         assert_eq!(report.code, "LITD-SIM-CAPACITY-EXCEEDED");
         assert!(report.message.contains("4"));
         assert!(report.remediation.contains("capacity"));
+    }
+
+    #[test]
+    fn sim_order_missing_body_report_is_structured() {
+        let report = EngineError::SimBodyMissing { id: 42 }.report();
+        assert_eq!(report.code, "LITD-SIM-BODY-MISSING");
+        assert!(report.message.contains("42"));
+        assert!(report.remediation.contains("orders"));
     }
 
     #[test]
