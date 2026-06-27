@@ -8,6 +8,7 @@ pub mod post;
 pub mod screen_space;
 pub mod shader;
 pub mod shadow;
+pub mod stylized;
 
 use std::{
     sync::Arc,

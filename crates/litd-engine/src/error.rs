@@ -150,4 +150,11 @@ pub enum EngineError {
         binding: String,
         reason: String,
     },
+
+    #[error("stylized shader preset '{preset}' field {field} is invalid: {reason}")]
+    StylizedShaderInvalidConfig {
+        preset: String,
+        field: String,
+        reason: String,
+    },
 }

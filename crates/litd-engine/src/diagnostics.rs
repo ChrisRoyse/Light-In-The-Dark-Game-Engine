@@ -78,6 +78,9 @@ impl EngineError {
             Self::BatchingDrawLimitExceeded { .. } => "LITD-RENDER-BATCHING-DRAW-LIMIT",
             Self::ShaderInvalidConfig { .. } => "LITD-RENDER-SHADER-INVALID-CONFIG",
             Self::ShaderBindingValidationFailed { .. } => "LITD-RENDER-SHADER-BINDING-VALIDATION",
+            Self::StylizedShaderInvalidConfig { .. } => {
+                "LITD-RENDER-STYLIZED-SHADER-INVALID-CONFIG"
+            }
         }
     }
 
@@ -196,6 +199,9 @@ impl EngineError {
             }
             Self::ShaderBindingValidationFailed { .. } => {
                 "Keep WGSL @group/@binding declarations, resource kinds, and pipeline layout declarations in lockstep."
+            }
+            Self::StylizedShaderInvalidConfig { .. } => {
+                "Use known stylized presets, complete tweak parameters, finite values, and values inside each preset range."
             }
         }
     }
@@ -379,5 +385,18 @@ mod tests {
         assert_eq!(report.code, "LITD-RENDER-SHADER-BINDING-VALIDATION");
         assert!(report.message.contains("litd.test.shader"));
         assert!(report.remediation.contains("pipeline layout"));
+    }
+
+    #[test]
+    fn stylized_shader_report_is_structured() {
+        let report = EngineError::StylizedShaderInvalidConfig {
+            preset: "water".to_string(),
+            field: "wave_strength".to_string(),
+            reason: "outside range".to_string(),
+        }
+        .report();
+        assert_eq!(report.code, "LITD-RENDER-STYLIZED-SHADER-INVALID-CONFIG");
+        assert!(report.message.contains("water"));
+        assert!(report.remediation.contains("preset range"));
     }
 }
