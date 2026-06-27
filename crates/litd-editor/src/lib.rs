@@ -1,4 +1,5 @@
 //! Shared editor shell/library code for the `litd-editor` binary and FSV tools.
 
+pub mod history;
 pub mod panels;
 pub mod shell;
