@@ -5,6 +5,7 @@ pub mod batching;
 pub mod camera;
 pub mod lighting;
 pub mod material;
+mod overlay;
 pub mod post;
 pub mod reference;
 pub mod screen_space;
@@ -21,6 +22,8 @@ use std::{
 use winit::{dpi::PhysicalSize, window::Window};
 
 use crate::{EngineError, gpu::AdapterReport};
+
+pub use overlay::OverlayRect;
 
 #[derive(Debug, Clone, Copy)]
 pub struct FrameBudget {
@@ -114,6 +117,7 @@ pub struct ClearRenderer {
     config: wgpu::SurfaceConfiguration,
     adapter: AdapterReport,
     render_graph: RenderGraph,
+    overlay: overlay::OverlayResources,
     budget: FrameBudget,
     frame_index: u64,
 }
@@ -153,6 +157,8 @@ impl ClearRenderer {
             })?;
         surface.configure(&device, &config);
 
+        let overlay = overlay::OverlayResources::new(&device, config.format);
+
         Ok(Self {
             window,
             surface,
@@ -161,6 +167,7 @@ impl ClearRenderer {
             config,
             adapter: adapter_info,
             render_graph: RenderGraph::clear_only(clear_color),
+            overlay,
             budget: FrameBudget::default(),
             frame_index: 0,
         })
@@ -195,6 +202,13 @@ impl ClearRenderer {
     }
 
     pub fn render_clear_frame(&mut self) -> Result<FrameStats, EngineError> {
+        self.render_overlay_frame(&[])
+    }
+
+    pub fn render_overlay_frame(
+        &mut self,
+        overlay_rects: &[OverlayRect],
+    ) -> Result<FrameStats, EngineError> {
         let started = Instant::now();
         let surface_texture = match self.surface.get_current_texture() {
             Ok(texture) => texture,
@@ -214,7 +228,7 @@ impl ClearRenderer {
             });
         let (pass_label, clear_color) = self.render_graph.clear_pass();
         {
-            let _pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some(pass_label),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &view,
@@ -228,6 +242,13 @@ impl ClearRenderer {
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
+            self.overlay.draw(
+                &self.queue,
+                &mut pass,
+                self.config.width,
+                self.config.height,
+                overlay_rects,
+            )?;
         }
         self.queue.submit([encoder.finish()]);
         self.window.pre_present_notify();
@@ -235,7 +256,7 @@ impl ClearRenderer {
 
         self.frame_index += 1;
         let frame_ns = started.elapsed().as_nanos();
-        let draw_calls = 0;
+        let draw_calls = u32::from(!overlay_rects.is_empty());
         let allocations = 0;
         Ok(FrameStats {
             frame_index: self.frame_index,

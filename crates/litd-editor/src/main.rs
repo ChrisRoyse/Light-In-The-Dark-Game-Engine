@@ -4,27 +4,25 @@
 //! wgpu clear frame so FSV can verify the running surface directly.
 
 mod fail_loud;
+mod main_fsv;
+mod main_shell_overlay;
 
-use std::{
-    env, fs, io,
-    path::{Path, PathBuf},
-    process::ExitCode,
-    sync::Arc,
-    time::Instant,
-};
+use std::{env, path::PathBuf, process::ExitCode, sync::Arc, time::Instant};
 
 use litd_engine::{
     EngineError,
-    app::{AppFrameStats, AppModule, AppRuntime, LifecycleReport},
+    app::{AppModule, AppRuntime, LifecycleReport},
     diagnostics::log_engine_error,
-    input::{ACTION_CAMERA_FORWARD, ACTION_CONFIRM, InputState, InputStats},
-    render::{ClearRenderer, FrameStats, RendererInfo},
+    input::{ACTION_CAMERA_FORWARD, ACTION_CONFIRM, InputState},
+    render::ClearRenderer,
 };
+use main_fsv::{EditorFsvSnapshot, InputFsvSnapshot, write_fsv_stats};
+use main_shell_overlay::EditorShellRuntime;
 use tracing::{error, info, warn};
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
-    event::WindowEvent,
+    event::{ElementState, MouseButton, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
     window::{Window, WindowId},
 };
@@ -39,6 +37,7 @@ const CLEAR_COLOR: wgpu::Color = wgpu::Color {
 
 struct EditorApp {
     renderer: Option<ClearRenderer>,
+    shell: Option<EditorShellRuntime>,
     runtime: AppRuntime,
     input: InputState,
     fsv: FsvConfig,
@@ -48,20 +47,6 @@ struct EditorApp {
 struct FsvConfig {
     target_frames: Option<u64>,
     stats_path: Option<PathBuf>,
-}
-
-#[derive(Debug, Clone, Copy)]
-struct InputFsvSnapshot {
-    stats: InputStats,
-    camera_forward_down: bool,
-    confirm_down: bool,
-}
-
-struct EditorFsvSnapshot<'a> {
-    info: &'a RendererInfo,
-    render_stats: &'a FrameStats,
-    app_stats: &'a AppFrameStats,
-    input: InputFsvSnapshot,
 }
 
 impl FsvConfig {
@@ -90,6 +75,7 @@ impl EditorApp {
         runtime.modules_mut().register(EditorRuntimeModule)?;
         Ok(Self {
             renderer: None,
+            shell: None,
             runtime,
             input: InputState::with_editor_defaults(),
             fsv: FsvConfig::from_env(),
@@ -194,6 +180,15 @@ impl ApplicationHandler for EditorApp {
         match pollster::block_on(ClearRenderer::new(window, CLEAR_COLOR)) {
             Ok(renderer) => {
                 let info = renderer.info();
+                let shell = match EditorShellRuntime::new(info.width, info.height) {
+                    Ok(shell) => shell,
+                    Err(err) => {
+                        log_engine_error("editor_shell_runtime_init", &err);
+                        event_loop.exit();
+                        return;
+                    }
+                };
+                let shell_evidence = shell.evidence();
                 info!(
                     adapter = %info.adapter.name,
                     backend = %info.adapter.backend,
@@ -206,6 +201,9 @@ impl ApplicationHandler for EditorApp {
                     clear_color = ?info.clear_color,
                     max_draw_calls = info.budget.max_draw_calls,
                     max_allocations = info.budget.max_allocations,
+                    shell_overlay_rect_count = shell_evidence.overlay_rect_count,
+                    shell_active_mode = ?shell_evidence.active_mode,
+                    shell_active_inspector = %shell_evidence.active_inspector_title,
                     "renderer initialized"
                 );
                 if !self.start_runtime(event_loop) {
@@ -213,6 +211,7 @@ impl ApplicationHandler for EditorApp {
                 }
                 renderer.request_redraw();
                 self.renderer = Some(renderer);
+                self.shell = Some(shell);
             }
             Err(err) => {
                 log_engine_error("editor_renderer_init", &err);
@@ -236,6 +235,56 @@ impl ApplicationHandler for EditorApp {
                 };
                 if let Err(err) = renderer.resize(size) {
                     warn!(error = %err, width = size.width, height = size.height, "resize ignored");
+                    return;
+                }
+                let Some(shell) = self.shell.as_mut() else {
+                    log_engine_error(
+                        "editor_shell_runtime_resize",
+                        &EngineError::UiRenderInvalidConfig {
+                            field: "editor.shell.runtime".to_string(),
+                            reason: "shell runtime missing during resize".to_string(),
+                        },
+                    );
+                    self.exit_cleanly(event_loop);
+                    return;
+                };
+                if let Err(err) = shell.rebuild_for_size(size.width, size.height) {
+                    log_engine_error("editor_shell_runtime_resize", &err);
+                    self.exit_cleanly(event_loop);
+                }
+            }
+            WindowEvent::MouseInput {
+                state: ElementState::Released,
+                button: MouseButton::Left,
+                ..
+            } => {
+                let Some(cursor) = self.input.stats().cursor_position else {
+                    warn!("left click ignored because cursor position is unknown");
+                    return;
+                };
+                let Some(shell) = self.shell.as_mut() else {
+                    log_engine_error(
+                        "editor_shell_runtime_click",
+                        &EngineError::UiRenderInvalidConfig {
+                            field: "editor.shell.runtime".to_string(),
+                            reason: "shell runtime missing during click".to_string(),
+                        },
+                    );
+                    self.exit_cleanly(event_loop);
+                    return;
+                };
+                match shell.handle_click(cursor) {
+                    Ok(Some(mode)) => {
+                        info!(mode = ?mode, "editor mode tab selected");
+                        if let Some(renderer) = &self.renderer {
+                            renderer.request_redraw();
+                        }
+                    }
+                    Ok(None) => {}
+                    Err(err) => {
+                        log_engine_error("editor_shell_runtime_click", &err);
+                        self.exit_cleanly(event_loop);
+                    }
                 }
             }
             WindowEvent::RedrawRequested => {
@@ -248,10 +297,21 @@ impl ApplicationHandler for EditorApp {
                     }
                 };
                 let (stats, renderer_info) = {
+                    let Some(shell) = self.shell.as_ref() else {
+                        log_engine_error(
+                            "editor_shell_runtime_redraw",
+                            &EngineError::UiRenderInvalidConfig {
+                                field: "editor.shell.runtime".to_string(),
+                                reason: "shell runtime missing during redraw".to_string(),
+                            },
+                        );
+                        self.exit_cleanly(event_loop);
+                        return;
+                    };
                     let Some(renderer) = self.renderer.as_mut() else {
                         return;
                     };
-                    match renderer.render_clear_frame() {
+                    match renderer.render_overlay_frame(&shell.frame().overlay_rects) {
                         Ok(stats) => {
                             info!(
                                 app_frame = app_stats.frame_index,
@@ -274,7 +334,9 @@ impl ApplicationHandler for EditorApp {
                                 allocations = stats.allocations,
                                 budget_ok = stats.budget_ok,
                                 clear_color = ?stats.clear_color,
-                                "presented clear frame"
+                                shell_overlay_rect_count = shell.frame().overlay_rects.len(),
+                                shell_active_mode = ?shell.frame().active_mode,
+                                "presented editor shell frame"
                             );
                             let renderer_info = renderer.info();
                             (stats, renderer_info)
@@ -292,6 +354,17 @@ impl ApplicationHandler for EditorApp {
                     camera_forward_down: self.input.action_state(ACTION_CAMERA_FORWARD).down,
                     confirm_down: self.input.action_state(ACTION_CONFIRM).down,
                 };
+                let Some(shell) = self.shell.as_ref() else {
+                    log_engine_error(
+                        "editor_shell_runtime_fsv",
+                        &EngineError::UiRenderInvalidConfig {
+                            field: "editor.shell.runtime".to_string(),
+                            reason: "shell runtime missing during FSV snapshot".to_string(),
+                        },
+                    );
+                    self.exit_cleanly(event_loop);
+                    return;
+                };
                 if self.handle_fsv_exit(
                     event_loop,
                     EditorFsvSnapshot {
@@ -299,6 +372,7 @@ impl ApplicationHandler for EditorApp {
                         render_stats: &stats,
                         app_stats: &app_stats,
                         input,
+                        shell: shell.evidence(),
                     },
                 ) {
                     return;
@@ -353,113 +427,4 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-fn write_fsv_stats(
-    path: &Path,
-    window_title: &str,
-    snapshot: &EditorFsvSnapshot<'_>,
-    lifecycle: &LifecycleReport,
-) -> io::Result<()> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    fs::write(
-        path,
-        format!(
-            "window_title={window_title}\n\
-             adapter={}\n\
-             backend={}\n\
-             device_type={}\n\
-             surface_format={}\n\
-             present_mode={}\n\
-             width={}\n\
-             height={}\n\
-             frames_presented={}\n\
-             render_graph_passes={}\n\
-             draw_calls={}\n\
-             allocations={}\n\
-             budget_max_draw_calls={}\n\
-             budget_max_allocations={}\n\
-             budget_ok={}\n\
-             clear_color={:?}\n\
-             app_frame_index={}\n\
-             app_variable_delta_ns={}\n\
-             app_fixed_delta_ns={}\n\
-             app_fixed_steps={}\n\
-             app_dropped_fixed_steps={}\n\
-             app_accumulated_time_ns={}\n\
-             app_target_frame_ns={}\n\
-             app_sleep_hint_ns={}\n\
-             frame_module_fixed_updates={}\n\
-             frame_module_updates={}\n\
-             input_frame_index={}\n\
-             input_action_count={}\n\
-             input_binding_count={}\n\
-             input_active_binding_count={}\n\
-             input_events_seen={}\n\
-             input_cursor_x={}\n\
-             input_cursor_y={}\n\
-             input_camera_forward_down={}\n\
-             input_confirm_down={}\n\
-             module_count={}\n\
-             module_started={}\n\
-             module_clean_shutdown={}\n\
-             module_start_calls={}\n\
-             module_fixed_update_calls={}\n\
-             module_update_calls={}\n\
-             module_shutdown_calls={}\n",
-            snapshot.info.adapter.name,
-            snapshot.info.adapter.backend,
-            snapshot.info.adapter.device_type,
-            snapshot.info.surface_format,
-            snapshot.info.present_mode,
-            snapshot.render_stats.width,
-            snapshot.render_stats.height,
-            snapshot.render_stats.frame_index,
-            snapshot.render_stats.render_graph_passes,
-            snapshot.render_stats.draw_calls,
-            snapshot.render_stats.allocations,
-            snapshot.render_stats.budget.max_draw_calls,
-            snapshot.render_stats.budget.max_allocations,
-            snapshot.render_stats.budget_ok,
-            snapshot.render_stats.clear_color,
-            snapshot.app_stats.frame_index,
-            snapshot.app_stats.variable_delta_ns,
-            snapshot.app_stats.fixed_delta_ns,
-            snapshot.app_stats.fixed_steps,
-            snapshot.app_stats.dropped_fixed_steps,
-            snapshot.app_stats.accumulated_time_ns,
-            snapshot.app_stats.target_frame_ns,
-            snapshot.app_stats.sleep_hint_ns,
-            snapshot.app_stats.module_fixed_updates,
-            snapshot.app_stats.module_updates,
-            snapshot.input.stats.frame_index,
-            snapshot.input.stats.action_count,
-            snapshot.input.stats.binding_count,
-            snapshot.input.stats.active_binding_count,
-            snapshot.input.stats.events_seen,
-            snapshot
-                .input
-                .stats
-                .cursor_position
-                .map(|position| format!("{:.1}", position.0))
-                .unwrap_or_default(),
-            snapshot
-                .input
-                .stats
-                .cursor_position
-                .map(|position| format!("{:.1}", position.1))
-                .unwrap_or_default(),
-            snapshot.input.camera_forward_down,
-            snapshot.input.confirm_down,
-            lifecycle.module_count,
-            lifecycle.started,
-            lifecycle.clean_shutdown,
-            lifecycle.module_start_calls,
-            lifecycle.module_fixed_update_calls,
-            lifecycle.module_update_calls,
-            lifecycle.module_shutdown_calls,
-        ),
-    )
 }

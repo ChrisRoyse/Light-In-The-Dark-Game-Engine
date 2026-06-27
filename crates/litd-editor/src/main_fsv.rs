@@ -1,0 +1,136 @@
+use std::{fs, io, path::Path};
+
+use litd_engine::{
+    app::{AppFrameStats, LifecycleReport},
+    input::InputStats,
+    render::{FrameStats, RendererInfo},
+};
+
+use crate::main_shell_overlay::{EditorShellRuntimeEvidence, format_shell_stats};
+
+#[derive(Debug, Clone, Copy)]
+pub struct InputFsvSnapshot {
+    pub stats: InputStats,
+    pub camera_forward_down: bool,
+    pub confirm_down: bool,
+}
+
+pub struct EditorFsvSnapshot<'a> {
+    pub info: &'a RendererInfo,
+    pub render_stats: &'a FrameStats,
+    pub app_stats: &'a AppFrameStats,
+    pub input: InputFsvSnapshot,
+    pub shell: EditorShellRuntimeEvidence,
+}
+
+pub fn write_fsv_stats(
+    path: &Path,
+    window_title: &str,
+    snapshot: &EditorFsvSnapshot<'_>,
+    lifecycle: &LifecycleReport,
+) -> io::Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let shell_stats = format_shell_stats(&snapshot.shell);
+    fs::write(
+        path,
+        format!(
+            "window_title={window_title}\n\
+             adapter={}\n\
+             backend={}\n\
+             device_type={}\n\
+             surface_format={}\n\
+             present_mode={}\n\
+             width={}\n\
+             height={}\n\
+             frames_presented={}\n\
+             render_graph_passes={}\n\
+             draw_calls={}\n\
+             allocations={}\n\
+             budget_max_draw_calls={}\n\
+             budget_max_allocations={}\n\
+             budget_ok={}\n\
+             clear_color={:?}\n\
+             app_frame_index={}\n\
+             app_variable_delta_ns={}\n\
+             app_fixed_delta_ns={}\n\
+             app_fixed_steps={}\n\
+             app_dropped_fixed_steps={}\n\
+             app_accumulated_time_ns={}\n\
+             app_target_frame_ns={}\n\
+             app_sleep_hint_ns={}\n\
+             frame_module_fixed_updates={}\n\
+             frame_module_updates={}\n\
+             input_frame_index={}\n\
+             input_action_count={}\n\
+             input_binding_count={}\n\
+             input_active_binding_count={}\n\
+             input_events_seen={}\n\
+             input_cursor_x={}\n\
+             input_cursor_y={}\n\
+             input_camera_forward_down={}\n\
+             input_confirm_down={}\n\
+             module_count={}\n\
+             module_started={}\n\
+             module_clean_shutdown={}\n\
+             module_start_calls={}\n\
+             module_fixed_update_calls={}\n\
+             module_update_calls={}\n\
+             module_shutdown_calls={}\n\
+             {}",
+            snapshot.info.adapter.name,
+            snapshot.info.adapter.backend,
+            snapshot.info.adapter.device_type,
+            snapshot.info.surface_format,
+            snapshot.info.present_mode,
+            snapshot.render_stats.width,
+            snapshot.render_stats.height,
+            snapshot.render_stats.frame_index,
+            snapshot.render_stats.render_graph_passes,
+            snapshot.render_stats.draw_calls,
+            snapshot.render_stats.allocations,
+            snapshot.render_stats.budget.max_draw_calls,
+            snapshot.render_stats.budget.max_allocations,
+            snapshot.render_stats.budget_ok,
+            snapshot.render_stats.clear_color,
+            snapshot.app_stats.frame_index,
+            snapshot.app_stats.variable_delta_ns,
+            snapshot.app_stats.fixed_delta_ns,
+            snapshot.app_stats.fixed_steps,
+            snapshot.app_stats.dropped_fixed_steps,
+            snapshot.app_stats.accumulated_time_ns,
+            snapshot.app_stats.target_frame_ns,
+            snapshot.app_stats.sleep_hint_ns,
+            snapshot.app_stats.module_fixed_updates,
+            snapshot.app_stats.module_updates,
+            snapshot.input.stats.frame_index,
+            snapshot.input.stats.action_count,
+            snapshot.input.stats.binding_count,
+            snapshot.input.stats.active_binding_count,
+            snapshot.input.stats.events_seen,
+            snapshot
+                .input
+                .stats
+                .cursor_position
+                .map(|position| format!("{:.1}", position.0))
+                .unwrap_or_default(),
+            snapshot
+                .input
+                .stats
+                .cursor_position
+                .map(|position| format!("{:.1}", position.1))
+                .unwrap_or_default(),
+            snapshot.input.camera_forward_down,
+            snapshot.input.confirm_down,
+            lifecycle.module_count,
+            lifecycle.started,
+            lifecycle.clean_shutdown,
+            lifecycle.module_start_calls,
+            lifecycle.module_fixed_update_calls,
+            lifecycle.module_update_calls,
+            lifecycle.module_shutdown_calls,
+            shell_stats,
+        ),
+    )
+}

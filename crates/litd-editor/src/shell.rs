@@ -8,6 +8,14 @@ use litd_engine::{
     render::ui::{HudLayoutPreset, HudRegionKind, UiRect, UiRenderSettings, reference_hud_layout},
 };
 
+#[path = "shell_state.rs"]
+mod shell_state;
+
+pub use shell_state::{
+    DockPanelPersistence, EditorShellPersistence, ToolInspectorState, WorldViewCameraState,
+    persist_shell_state, pop_out_panel, reattach_panel, restore_shell_state, switch_editor_mode,
+};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EditorMode {
     Terrain,
@@ -60,6 +68,7 @@ pub struct DockPanel {
     pub title: String,
     pub egui_id: String,
     pub rect_px: UiRect,
+    pub floating_rect_px: Option<UiRect>,
     pub docked: bool,
     pub visible: bool,
 }
@@ -153,6 +162,7 @@ pub struct EditorViewportState {
     pub egui_id: String,
     pub rect_px: UiRect,
     pub world_bounds: Aabb,
+    pub camera: WorldViewCameraState,
     pub live_engine_view: bool,
 }
 
@@ -178,6 +188,7 @@ pub struct EditorShellPlan {
     pub egui: EguiShellIds,
     pub dock_panels: Vec<DockPanel>,
     pub viewport: EditorViewportState,
+    pub active_inspector: ToolInspectorState,
     pub gizmo: TransformGizmoState,
     pub reference_images: Vec<String>,
 }
@@ -225,6 +236,33 @@ impl EditorShellPlan {
                 "viewport.live_engine_view",
                 "must reserve the live engine view",
             );
+        }
+        self.viewport.camera.validate()?;
+        if self.active_inspector.mode != self.active_mode {
+            return invalid_shell(
+                "active_inspector",
+                "active inspector must match the active mode tab",
+            );
+        }
+        if self.active_inspector.primary_controls.is_empty() {
+            return invalid_shell(
+                "active_inspector.controls",
+                "active inspector must expose mode controls",
+            );
+        }
+        for panel in &self.dock_panels {
+            panel
+                .rect_px
+                .validate(format!("editor.panel.{:?}", panel.kind))?;
+            if let Some(rect) = panel.floating_rect_px {
+                rect.validate(format!("editor.panel.{:?}.floating", panel.kind))?;
+            }
+            if !panel.visible && !panel.docked {
+                return invalid_shell(
+                    "dock_panels.visibility",
+                    "floating panels must remain visible or be explicitly re-docked first",
+                );
+            }
         }
         self.gizmo.validate()
     }
@@ -274,8 +312,15 @@ pub fn build_editor_shell_plan(settings: UiRenderSettings) -> Result<EditorShell
             egui_id: "editor.viewport.world".to_string(),
             rect_px: viewport_rect,
             world_bounds: Aabb::from_center_half_extents(Vec3::ZERO, Vec3::splat(128.0))?,
+            camera: WorldViewCameraState {
+                target_world: Vec3::ZERO,
+                distance: 192.0,
+                yaw_degrees: 45.0,
+                pitch_degrees: -62.0,
+            },
             live_engine_view: true,
         },
+        active_inspector: shell_state::inspector_for_mode(EditorMode::Terrain),
         gizmo: TransformGizmoState {
             visible: true,
             mode: TransformGizmoMode::Translate,
@@ -310,6 +355,7 @@ fn panel(kind: DockPanelKind, title: &str, rect_px: UiRect) -> DockPanel {
         title: title.to_string(),
         egui_id: format!("editor.panel.{}", kind.egui_suffix()),
         rect_px,
+        floating_rect_px: None,
         docked: true,
         visible: true,
     }
@@ -350,7 +396,10 @@ fn snap_value(value: f32, step: f32) -> f32 {
     (value / step).round() * step
 }
 
-fn invalid_shell<T>(field: impl Into<String>, reason: impl Into<String>) -> Result<T, EngineError> {
+pub(super) fn invalid_shell<T>(
+    field: impl Into<String>,
+    reason: impl Into<String>,
+) -> Result<T, EngineError> {
     Err(EngineError::UiRenderInvalidConfig {
         field: format!("editor.shell.{}", field.into()),
         reason: reason.into(),

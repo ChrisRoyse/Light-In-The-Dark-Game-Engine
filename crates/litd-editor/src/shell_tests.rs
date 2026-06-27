@@ -22,6 +22,8 @@ fn world_view_shell_matches_readme_docked_regions() {
         "410.0,74.0->1588.0,820.0"
     );
     assert!(plan.viewport.live_engine_view);
+    assert_eq!(plan.active_inspector.mode, EditorMode::Terrain);
+    assert_eq!(plan.active_inspector.title, "Doodad Brush");
     assert_eq!(plan.gizmo.mode, TransformGizmoMode::Translate);
     assert_eq!(plan.gizmo.anchor_px, Vec2::new(999.0, 447.0));
 }
@@ -53,6 +55,87 @@ fn dock_panels_expose_egui_rects() {
     assert_eq!(hierarchy.max, egui::pos2(410.0, 1080.0));
     assert_eq!(viewport.min, egui::pos2(410.0, 74.0));
     assert_eq!(viewport.max, egui::pos2(1588.0, 820.0));
+}
+
+#[test]
+fn mode_switch_loads_tool_inspector_and_preserves_camera() {
+    let plan = build_editor_shell_plan(settings(1920, 1080)).unwrap();
+    let camera = plan.viewport.camera;
+    let switched = switch_editor_mode(&plan, EditorMode::AiCoAuthor).unwrap();
+
+    assert_eq!(switched.active_mode, EditorMode::AiCoAuthor);
+    assert_eq!(switched.active_inspector.title, "AI Co-Author");
+    assert_eq!(switched.active_inspector.tool_id, "editor.tool.ai.coauthor");
+    assert_eq!(switched.viewport.camera, camera);
+    assert_eq!(switched.viewport.rect_px, plan.viewport.rect_px);
+}
+
+#[test]
+fn tool_panel_popout_and_reattach_preserve_fixed_world_view_chrome() {
+    let plan = build_editor_shell_plan(settings(1920, 1080)).unwrap();
+    let floating = UiRect::new(Vec2::new(1200.0, 120.0), Vec2::new(1820.0, 860.0)).unwrap();
+    let popped = pop_out_panel(&plan, DockPanelKind::RightInspector, floating).unwrap();
+
+    let inspector = popped.panel(DockPanelKind::RightInspector).unwrap();
+    assert!(!inspector.docked);
+    assert_eq!(inspector.floating_rect_px, Some(floating));
+    assert!(popped.panel(DockPanelKind::TopModeBar).unwrap().docked);
+    assert!(popped.panel(DockPanelKind::StatusStrip).unwrap().docked);
+    assert_eq!(popped.viewport.rect_px, plan.viewport.rect_px);
+
+    let reattached = reattach_panel(&popped, DockPanelKind::RightInspector).unwrap();
+    let inspector = reattached.panel(DockPanelKind::RightInspector).unwrap();
+    assert!(inspector.docked);
+    assert_eq!(inspector.floating_rect_px, None);
+}
+
+#[test]
+fn dock_persistence_restores_mode_camera_and_floating_panel() {
+    let plan = build_editor_shell_plan(settings(1920, 1080)).unwrap();
+    let switched = switch_editor_mode(&plan, EditorMode::Vfx).unwrap();
+    let floating = UiRect::new(Vec2::new(1180.0, 120.0), Vec2::new(1840.0, 840.0)).unwrap();
+    let popped = pop_out_panel(&switched, DockPanelKind::RightInspector, floating).unwrap();
+    let persistence = persist_shell_state(&popped).unwrap();
+    let restored = restore_shell_state(settings(1920, 1080), &persistence).unwrap();
+
+    assert_eq!(restored.active_mode, EditorMode::Vfx);
+    assert_eq!(restored.active_inspector.title, "VFX Graph");
+    assert_eq!(restored.viewport.camera, popped.viewport.camera);
+    let inspector = restored.panel(DockPanelKind::RightInspector).unwrap();
+    assert!(!inspector.docked);
+    assert_eq!(inspector.floating_rect_px, Some(floating));
+}
+
+#[test]
+fn small_screen_reflow_keeps_all_regions_visible() {
+    let plan = build_editor_shell_plan(settings(960, 540)).unwrap();
+
+    assert_eq!(
+        rect_summary(plan.viewport.rect_px),
+        "205.0,37.0->794.0,410.0"
+    );
+    for panel in &plan.dock_panels {
+        assert!(panel.rect_px.min.x >= 0.0);
+        assert!(panel.rect_px.min.y >= 0.0);
+        assert!(panel.rect_px.max.x <= 960.0);
+        assert!(panel.rect_px.max.y <= 540.0);
+        assert!(panel.rect_px.size().x > 0.0);
+        assert!(panel.rect_px.size().y > 0.0);
+    }
+}
+
+#[test]
+fn fixed_chrome_popout_fails_loud() {
+    let plan = build_editor_shell_plan(settings(1920, 1080)).unwrap();
+    let floating = UiRect::new(Vec2::new(100.0, 100.0), Vec2::new(500.0, 300.0)).unwrap();
+
+    match pop_out_panel(&plan, DockPanelKind::TopModeBar, floating) {
+        Err(EngineError::UiRenderInvalidConfig { field, reason }) => {
+            assert_eq!(field, "editor.shell.dock_panels.popout");
+            assert!(reason.contains("fixed"));
+        }
+        other => panic!("expected UiRenderInvalidConfig, got {other:?}"),
+    }
 }
 
 #[test]

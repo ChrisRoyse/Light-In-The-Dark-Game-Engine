@@ -952,6 +952,7 @@ dependencies = [
 name = "litd-engine"
 version = "0.0.1"
 dependencies = [
+ "bytemuck",
  "glam",
  "pollster",
  "ron",
