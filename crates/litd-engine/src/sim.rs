@@ -4,11 +4,12 @@ use crate::{
     EngineError,
     math::{Fixed, FixedVec3},
 };
+use serde::{Deserialize, Serialize};
 
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SimConfig {
     pub ticks_per_second: u32,
 }
@@ -29,7 +30,7 @@ impl SimConfig {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SimBodyId(u32);
 
 impl SimBodyId {
@@ -42,7 +43,7 @@ impl SimBodyId {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SimBody {
     pub id: SimBodyId,
     pub position: FixedVec3,
@@ -50,7 +51,7 @@ pub struct SimBody {
     pub acceleration: FixedVec3,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SimBodyState {
     pub id: SimBodyId,
     pub position: FixedVec3,
@@ -103,6 +104,10 @@ impl DeterministicRng {
 
     pub const fn state(self) -> u64 {
         self.state
+    }
+
+    pub const fn from_state(state: u64) -> Self {
+        Self { state }
     }
 }
 
@@ -189,6 +194,45 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
         })
     }
 
+    pub fn from_snapshot_parts(
+        config: SimConfig,
+        tick: u64,
+        next_body_id: u32,
+        rng_state: u64,
+        bodies: &[SimBodyState],
+    ) -> Result<Self, EngineError> {
+        if bodies.len() > MAX_BODIES {
+            return Err(EngineError::SimCapacityExceeded {
+                capacity: MAX_BODIES,
+            });
+        }
+        let mut sim = Self::new(config, 1)?;
+        sim.tick = tick;
+        sim.next_body_id = next_body_id;
+        sim.rng = DeterministicRng::from_state(rng_state);
+        for body in bodies {
+            if body.id.index() >= next_body_id {
+                return Err(EngineError::SimInvalidConfig {
+                    field: "next_body_id".to_string(),
+                    reason: "must be greater than every restored body id".to_string(),
+                });
+            }
+            for slot in &mut sim.bodies {
+                if slot.is_none() {
+                    *slot = Some(SimBody {
+                        id: body.id,
+                        position: body.position,
+                        velocity: body.velocity,
+                        acceleration: body.acceleration,
+                    });
+                    sim.body_count += 1;
+                    break;
+                }
+            }
+        }
+        Ok(sim)
+    }
+
     pub fn body_state(&self, id: SimBodyId) -> Option<SimBodyState> {
         self.bodies
             .iter()
@@ -200,6 +244,15 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
                 velocity: body.velocity,
                 acceleration: body.acceleration,
             })
+    }
+
+    pub fn body_states(&self) -> impl Iterator<Item = SimBodyState> + '_ {
+        self.bodies.iter().flatten().map(|body| SimBodyState {
+            id: body.id,
+            position: body.position,
+            velocity: body.velocity,
+            acceleration: body.acceleration,
+        })
     }
 
     pub fn set_body_velocity(

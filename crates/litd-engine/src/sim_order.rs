@@ -5,17 +5,18 @@ use crate::{
     math::FixedVec3,
     sim::{FixedTickSim, SimBodyId, SimRunReport},
 };
+use serde::{Deserialize, Serialize};
 
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum SimOrderSourceKind {
     Human = 0,
     LoweredAgent = 1,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct SimOrderSource {
     pub kind: SimOrderSourceKind,
     pub id: u32,
@@ -37,14 +38,14 @@ impl SimOrderSource {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SimOrderKind {
     SetVelocity(FixedVec3),
     SetAcceleration(FixedVec3),
     AddVelocity(FixedVec3),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SimOrder {
     pub execute_tick: u64,
     pub source: SimOrderSource,
