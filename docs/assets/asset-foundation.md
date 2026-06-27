@@ -46,15 +46,19 @@ The first library pass prioritizes:
 - ambientCG: CC0 assets; API v3 exposes searchable metadata and downloads.
 - Kenney: CC0 game-ready packs; official asset pages expose direct zip downloads
   and a CC0 marker.
+- KayKit: CC0 game-ready packs from the official
+  `KayKit-Game-Assets` GitHub account. Intake validates each repo's README and
+  `LICENSE.txt`, uses the GitHub tree API for exact blob sizes, and downloads
+  raw files with one manifest record per file.
+- Quaternius: CC0 game-ready packs from official Quaternius pack pages when the
+  page links a public Google Drive folder. Intake validates the official page
+  license/use marker, walks the Drive folder, requires an attachment filename
+  plus `Content-Length` for every file, and records one manifest entry per file.
 
 No other source is approved until its license and redistribution terms are
-verified from an official source or from a downloaded license file.
-
-Quaternius and KayKit are high-value candidates for the next game-ready pass:
-their official/itch pages describe CC0 fantasy, medieval, dungeon, prop, and
-character packs that match the README direction, but the free downloads are
-behind site or itch flows instead of stable direct package URLs. Add them only
-through a sanctioned download path with per-file provenance.
+verified from an official source or from a downloaded license file. Quaternius
+megakits that route only through itch/source-kit flows are not approved here
+until there is a sanctioned downloadable package path with per-file provenance.
 
 ## Intake Contract
 
@@ -68,11 +72,31 @@ The script:
 
 - accepts only allowlisted CC0 source/license pairs;
 - downloads exact requested profiles instead of silently downgrading quality;
-- verifies Poly Haven MD5 checksums and records SHA-256 for every download;
+- verifies Poly Haven MD5 checksums where available and records SHA-256 for
+  every download;
+- verifies KayKit GitHub blob sizes and Quaternius Google Drive attachment
+  sizes exactly;
 - extracts ambientCG zips into manifest-backed directories;
 - fails on partial downloads, size/hash mismatches, and ambiguous extracted
   directories;
-- writes logs under `D:\LitDAssetLibrary\logs`.
+- writes logs under `C:\code\GameEditor\local-asset-vault\logs`.
+
+KayKit and Quaternius can be refreshed with:
+
+```powershell
+python scripts\assets\intake_cc0_assets.py --source kaykit --source quaternius --max-gb 5 --download-workers 24 --drive-metadata-workers 16
+```
 
 Manual Full State Verification must read the manifest and the actual files on
 disk after any run. Script success alone is not proof that the vault is correct.
+
+## Verified Local State
+
+As of the Quaternius/KayKit intake on 2026-06-27, direct readback from
+`asset_vault_state_summary.json` and the source directories showed:
+
+- 6,271 download manifest records and 6,271 source files.
+- 5,913,590,684 source bytes on disk.
+- 5,295 KayKit records from 10 official GitHub repos.
+- 290 Quaternius records from 2 official Drive-backed packs.
+- 0 `.part` files.
