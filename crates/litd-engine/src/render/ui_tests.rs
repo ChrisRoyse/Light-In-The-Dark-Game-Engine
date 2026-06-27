@@ -1,0 +1,87 @@
+use super::*;
+
+#[test]
+fn text_layout_emits_one_quad_per_visible_character() {
+    let atlas = FontAtlas::ascii_grid();
+    let run = TextRun {
+        id: "gold".to_string(),
+        text: "Gold +125".to_string(),
+        origin_px: Vec2::new(12.0, 20.0),
+        font_px: 20.0,
+        color: Vec4::ONE,
+    };
+    let quads = layout_text_run(&atlas, &run).unwrap();
+    assert_eq!(quads.len(), 9);
+    assert_eq!(quads[0].codepoint, 'G' as u32);
+}
+
+#[test]
+fn minimap_projects_world_center_to_rect_center() {
+    let config = MinimapConfig {
+        world_bounds: Aabb::from_center_half_extents(Vec3::ZERO, Vec3::splat(50.0)).unwrap(),
+        rect_px: UiRect::new(Vec2::new(100.0, 100.0), Vec2::new(300.0, 300.0)).unwrap(),
+    };
+    let plan = build_minimap_plan(
+        &config,
+        &[MinimapMarker {
+            id: "hero".to_string(),
+            world_position: Vec3::ZERO,
+            color: Vec4::ONE,
+            radius_px: 4.0,
+        }],
+        Aabb::from_center_half_extents(Vec3::ZERO, Vec3::splat(10.0)).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(plan.markers[0].position_px, Vec2::new(200.0, 200.0));
+}
+
+#[test]
+fn reference_layout_uses_readme_play_hud_shape() {
+    let layout = reference_hud_layout(
+        UiRenderSettings {
+            viewport_width: 1920,
+            viewport_height: 1080,
+        },
+        HudLayoutPreset::PlayTopDown,
+    )
+    .unwrap();
+    assert_eq!(layout.minimap_shape, MinimapShape::Circular);
+    assert_eq!(layout.command_slot_count, 10);
+    assert!(layout.region_rect(HudRegionKind::CommandBar).is_some());
+    assert!(
+        layout
+            .reference_image_list()
+            .contains("ED12-play-topdown.png")
+    );
+    assert!(layout.reference_image_list().contains("GP03-combat.png"));
+}
+
+#[test]
+fn fog_reveal_marks_cells_visible_and_preserves_explored() {
+    let bounds = Aabb::from_center_half_extents(Vec3::ZERO, Vec3::splat(16.0)).unwrap();
+    let grid = FogOfWarGrid::new(4, 4, bounds).unwrap();
+    let revealed = reveal_fog(
+        &grid,
+        &[VisionSource {
+            world_position: Vec3::ZERO,
+            radius: 12.0,
+        }],
+    )
+    .unwrap();
+    let summary = summarize_fog(&revealed);
+    assert!(summary.visible > 0);
+    assert!(summary.hidden < 16);
+}
+
+#[test]
+fn invalid_viewport_fails_loud() {
+    match (UiRenderSettings {
+        viewport_width: 0,
+        viewport_height: 720,
+    }
+    .validate())
+    {
+        Err(EngineError::UiRenderInvalidConfig { field, .. }) => assert_eq!(field, "viewport"),
+        other => panic!("expected UiRenderInvalidConfig, got {other:?}"),
+    }
+}

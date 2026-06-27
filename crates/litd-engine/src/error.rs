@@ -160,4 +160,7 @@ pub enum EngineError {
 
     #[error("camera config field {field} is invalid: {reason}")]
     CameraInvalidConfig { field: String, reason: String },
+
+    #[error("UI render config field {field} is invalid: {reason}")]
+    UiRenderInvalidConfig { field: String, reason: String },
 }

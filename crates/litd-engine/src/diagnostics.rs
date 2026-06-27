@@ -82,6 +82,7 @@ impl EngineError {
                 "LITD-RENDER-STYLIZED-SHADER-INVALID-CONFIG"
             }
             Self::CameraInvalidConfig { .. } => "LITD-RENDER-CAMERA-INVALID-CONFIG",
+            Self::UiRenderInvalidConfig { .. } => "LITD-RENDER-UI-INVALID-CONFIG",
         }
     }
 
@@ -206,6 +207,9 @@ impl EngineError {
             }
             Self::CameraInvalidConfig { .. } => {
                 "Use finite camera values, non-zero viewport dimensions, valid clipping planes, and ordered world/cinematic bounds."
+            }
+            Self::UiRenderInvalidConfig { .. } => {
+                "Use non-zero viewport and atlas sizes, finite UI rectangles/colors, valid fog grids, and bounded minimap world coordinates."
             }
         }
     }
@@ -414,5 +418,17 @@ mod tests {
         assert_eq!(report.code, "LITD-RENDER-CAMERA-INVALID-CONFIG");
         assert!(report.message.contains("near_far"));
         assert!(report.remediation.contains("clipping"));
+    }
+
+    #[test]
+    fn ui_render_invalid_config_report_is_structured() {
+        let report = EngineError::UiRenderInvalidConfig {
+            field: "viewport".to_string(),
+            reason: "width must be non-zero".to_string(),
+        }
+        .report();
+        assert_eq!(report.code, "LITD-RENDER-UI-INVALID-CONFIG");
+        assert!(report.message.contains("viewport"));
+        assert!(report.remediation.contains("fog grids"));
     }
 }

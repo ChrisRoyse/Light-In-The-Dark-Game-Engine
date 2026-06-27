@@ -10,6 +10,7 @@ pub mod screen_space;
 pub mod shader;
 pub mod shadow;
 pub mod stylized;
+pub mod ui;
 
 use std::{
     sync::Arc,
