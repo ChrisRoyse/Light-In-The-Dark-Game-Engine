@@ -941,6 +941,7 @@ dependencies = [
  "pollster",
  "ron",
  "serde",
+ "serde_json",
  "tracing",
  "wgpu",
  "winit",
