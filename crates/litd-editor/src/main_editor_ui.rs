@@ -1,6 +1,7 @@
 use std::env;
 
 use egui::Color32;
+use litd_editor::asset_vault::{AssetVaultCatalog, AssetVaultRecord};
 use litd_editor::shell::{
     DockPanelKind, EditorMode, EditorShellPlan, build_editor_shell_plan, persist_shell_state,
     pop_out_panel, reattach_panel, rect_summary, restore_shell_state, switch_editor_mode,
@@ -43,6 +44,11 @@ pub struct EditorShellRuntime {
     placement: PlacementMode,
     ai_prompt: String,
     selected_asset: usize,
+    asset_entries: Vec<AssetEntry>,
+    asset_vault_record_count: usize,
+    asset_vault_usable_record_count: usize,
+    asset_vault_sources: String,
+    asset_vault_manifests: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,7 +78,11 @@ pub struct EditorShellRuntimeEvidence {
     pub inspector_reattach_count: u32,
     pub operational_control_count: u32,
     pub world_scene_primitives: u32,
-    pub selected_asset_label: &'static str,
+    pub selected_asset_label: String,
+    pub asset_vault_record_count: usize,
+    pub asset_vault_usable_record_count: usize,
+    pub asset_vault_sources: String,
+    pub asset_vault_manifests: String,
 }
 
 impl EditorShellRuntime {
@@ -87,6 +97,8 @@ impl EditorShellRuntime {
         } else {
             switch_editor_mode(&base, mode)?
         };
+        let asset_vault = AssetVaultCatalog::load_default_cached()?;
+        let asset_entries = build_asset_entries(&asset_vault)?;
         Ok(Self {
             plan,
             mode_switch_count: 0,
@@ -101,6 +113,11 @@ impl EditorShellRuntime {
             ai_prompt: "Generate a cursed forest path with ancient trees and glowing mushrooms."
                 .to_string(),
             selected_asset: 0,
+            asset_entries,
+            asset_vault_record_count: asset_vault.record_count(),
+            asset_vault_usable_record_count: asset_vault.usable_record_count(),
+            asset_vault_sources: asset_vault.download_source_summary_line(),
+            asset_vault_manifests: asset_vault.manifest_summary_line(),
         })
     }
 
@@ -180,7 +197,11 @@ impl EditorShellRuntime {
             world_scene_primitives: reference_editor_world_scene_metrics()
                 .map(|metrics| metrics.triangle_count)
                 .expect("editor world reference scene metrics must be valid"),
-            selected_asset_label: asset_catalog()[self.selected_asset].label,
+            selected_asset_label: self.selected_asset_entry().label.clone(),
+            asset_vault_record_count: self.asset_vault_record_count,
+            asset_vault_usable_record_count: self.asset_vault_usable_record_count,
+            asset_vault_sources: self.asset_vault_sources.clone(),
+            asset_vault_manifests: self.asset_vault_manifests.clone(),
         }
     }
 
@@ -225,6 +246,10 @@ impl EditorShellRuntime {
         6 + self.plan.mode_tabs.len() as u32
             + self.plan.active_inspector.primary_controls.len() as u32
     }
+
+    fn selected_asset_entry(&self) -> &AssetEntry {
+        &self.asset_entries[self.selected_asset.min(self.asset_entries.len() - 1)]
+    }
 }
 
 impl PlacementMode {
@@ -237,47 +262,79 @@ impl PlacementMode {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 struct AssetEntry {
-    label: &'static str,
+    label: String,
     icon: AssetIcon,
+    source: String,
+    relative_path: String,
 }
 
-fn asset_catalog() -> &'static [AssetEntry] {
-    &[
-        AssetEntry {
-            label: "Unit_Knight",
-            icon: AssetIcon::Knight,
-        },
-        AssetEntry {
-            label: "Unit_Wizard",
-            icon: AssetIcon::Wizard,
-        },
-        AssetEntry {
-            label: "Building_Tower_Ruined",
-            icon: AssetIcon::Tower,
-        },
-        AssetEntry {
-            label: "Doodad_Tombs stone",
-            icon: AssetIcon::Tombstone,
-        },
-        AssetEntry {
-            label: "VFX_Fire_Ball",
-            icon: AssetIcon::Fire,
-        },
-        AssetEntry {
-            label: "VFX_Magic_Rune",
-            icon: AssetIcon::Rune,
-        },
-        AssetEntry {
-            label: "Doodad_Pine",
-            icon: AssetIcon::Tree,
-        },
-        AssetEntry {
-            label: "Doodad_Rocks",
-            icon: AssetIcon::Rocks,
-        },
-    ]
+fn build_asset_entries(catalog: &AssetVaultCatalog) -> Result<Vec<AssetEntry>, EngineError> {
+    let entries = catalog
+        .editor_palette_records(96)
+        .into_iter()
+        .map(|record| AssetEntry {
+            label: asset_label(record),
+            icon: icon_for_asset(record),
+            source: record.source.clone(),
+            relative_path: record.relative_path.clone(),
+        })
+        .collect::<Vec<_>>();
+    if entries.is_empty() {
+        return invalid_shell_runtime(
+            "asset_catalog",
+            format!(
+                "vault has {} records but no editor-usable FBX/OBJ/glTF/image assets",
+                catalog.record_count()
+            ),
+        );
+    }
+    Ok(entries)
+}
+
+fn asset_label(record: &AssetVaultRecord) -> String {
+    format!("{} {}", record.source, record.file_stem())
+}
+
+fn icon_for_asset(record: &AssetVaultRecord) -> AssetIcon {
+    let key = format!(
+        "{} {} {} {}",
+        record.source, record.asset_id, record.title, record.relative_path
+    )
+    .to_ascii_lowercase();
+    if key.contains("wizard") || key.contains("mage") || key.contains("magic") {
+        AssetIcon::Wizard
+    } else if key.contains("knight")
+        || key.contains("character")
+        || key.contains("unit")
+        || key.contains("warrior")
+    {
+        AssetIcon::Knight
+    } else if key.contains("fire") || key.contains("torch") || key.contains("candle") {
+        AssetIcon::Fire
+    } else if key.contains("rune") || key.contains("spell") {
+        AssetIcon::Rune
+    } else if key.contains("tomb") || key.contains("grave") || key.contains("skull") {
+        AssetIcon::Tombstone
+    } else if key.contains("tree") || key.contains("bush") || key.contains("leaf") {
+        AssetIcon::Tree
+    } else if key.contains("rock") || key.contains("stone") || key.contains("cliff") {
+        AssetIcon::Rocks
+    } else {
+        AssetIcon::Tower
+    }
+}
+
+fn compact_asset_label(label: &str) -> String {
+    const MAX_CHARS: usize = 18;
+    if label.chars().count() <= MAX_CHARS {
+        label.to_string()
+    } else {
+        let mut compact = label.chars().take(MAX_CHARS - 3).collect::<String>();
+        compact.push_str("...");
+        compact
+    }
 }
 
 pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
@@ -294,6 +351,10 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_operational_control_count={}\n\
          shell_world_scene_primitives={}\n\
          shell_selected_asset={}\n\
+         shell_asset_vault_record_count={}\n\
+         shell_asset_vault_usable_record_count={}\n\
+         shell_asset_vault_sources={}\n\
+         shell_asset_vault_manifests={}\n\
          shell_dock_panel_count={}\n\
          shell_dock_panels={}\n\
          shell_viewport_rect={}\n\
@@ -313,6 +374,10 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.operational_control_count,
         evidence.world_scene_primitives,
         evidence.selected_asset_label,
+        evidence.asset_vault_record_count,
+        evidence.asset_vault_usable_record_count,
+        evidence.asset_vault_sources,
+        evidence.asset_vault_manifests,
         evidence.dock_panel_count,
         evidence.dock_panels,
         evidence.viewport_rect,

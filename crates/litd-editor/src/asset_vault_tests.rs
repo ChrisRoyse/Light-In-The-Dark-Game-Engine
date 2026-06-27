@@ -1,0 +1,126 @@
+use std::{fs, path::PathBuf};
+
+use super::*;
+
+#[test]
+fn default_catalog_matches_real_local_vault_state() {
+    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let download_record_count = catalog.download_source_counts.values().sum::<usize>();
+
+    assert!(catalog.record_count() >= 10_700);
+    assert!(download_record_count >= 6_271);
+    assert!(catalog.record_count() - download_record_count >= 4_491);
+    assert!(catalog.download_source_count("kaykit") >= 5_295);
+    assert!(catalog.download_source_count("quaternius") >= 290);
+    assert!(catalog.download_source_count("kenney") >= 11);
+    assert!(catalog.usable_record_count() >= 8_000);
+    assert!(
+        catalog
+            .download_source_summary_line()
+            .contains("kaykit=5295")
+    );
+    assert!(
+        catalog
+            .manifest_summary_line()
+            .contains("asset_intake_manifest.jsonl")
+    );
+    println!(
+        "happy_path records={} downloads={} usable={} sources={}",
+        catalog.record_count(),
+        download_record_count,
+        catalog.usable_record_count(),
+        catalog.download_source_summary_line()
+    );
+}
+
+#[test]
+fn editor_palette_contains_real_kaykit_and_quaternius_files() {
+    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let palette = catalog.editor_palette_records(64);
+
+    assert_eq!(palette.len(), 64);
+    assert!(palette.iter().any(|record| record.source == "kaykit"));
+    assert!(palette.iter().any(|record| record.source == "quaternius"));
+    assert!(palette.iter().all(|record| record.is_editor_usable()));
+    assert!(palette.iter().all(|record| record.absolute_path.exists()));
+    assert!(palette.iter().any(|record| {
+        record
+            .relative_path
+            .to_ascii_lowercase()
+            .contains("dungeon")
+    }));
+    println!(
+        "palette first={} second={} len={}",
+        palette[0].relative_path,
+        palette[1].relative_path,
+        palette.len()
+    );
+}
+
+#[test]
+fn missing_manifest_path_fails_loud() {
+    let path = temp_manifest_path("missing");
+    println!("edge=missing before_exists={}", path.exists());
+    let error = AssetVaultCatalog::load_from_manifest(&path, "download")
+        .unwrap_err()
+        .to_string();
+
+    assert!(error.contains("editor.asset_vault.manifest.path"));
+    assert!(error.contains("manifest does not exist"));
+    println!(
+        "edge=missing after_exists={} error={}",
+        path.exists(),
+        error
+    );
+}
+
+#[test]
+fn empty_manifest_fails_loud() {
+    let path = temp_manifest_path("empty");
+    println!("edge=empty before_exists={}", path.exists());
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, "").unwrap();
+
+    let error = AssetVaultCatalog::load_from_manifest(&path, "download")
+        .unwrap_err()
+        .to_string();
+
+    assert!(error.contains("editor.asset_vault.manifest.records"));
+    assert!(error.contains("manifest is empty"));
+    println!(
+        "edge=empty after_exists={} bytes={} error={}",
+        path.exists(),
+        fs::metadata(&path).unwrap().len(),
+        error
+    );
+    fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn bad_json_manifest_fails_loud_with_line_number() {
+    let path = temp_manifest_path("bad-json");
+    println!("edge=bad_json before_exists={}", path.exists());
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, "{not-json}\n").unwrap();
+
+    let error = AssetVaultCatalog::load_from_manifest(&path, "download")
+        .unwrap_err()
+        .to_string();
+
+    assert!(error.contains("editor.asset_vault.manifest.json"));
+    assert!(error.contains(":1 invalid JSONL"));
+    println!(
+        "edge=bad_json after_exists={} bytes={} error={}",
+        path.exists(),
+        fs::metadata(&path).unwrap().len(),
+        error
+    );
+    fs::remove_file(path).unwrap();
+}
+
+fn temp_manifest_path(name: &str) -> PathBuf {
+    std::env::temp_dir()
+        .join("litd-editor-asset-vault-tests")
+        .join("manifests")
+        .join(format!("{name}-{}.jsonl", std::process::id()))
+}

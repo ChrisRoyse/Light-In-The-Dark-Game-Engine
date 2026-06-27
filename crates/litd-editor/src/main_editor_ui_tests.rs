@@ -11,6 +11,11 @@ fn runtime_evidence_reports_operational_egui_shell() {
     assert!(evidence.reference_images.contains("ED11-world-view.png"));
     assert!(evidence.operational_control_count >= 12);
     assert!(evidence.world_scene_primitives >= 40);
+    assert!(evidence.asset_vault_record_count >= 10_700);
+    assert!(evidence.asset_vault_usable_record_count >= 8_000);
+    assert!(evidence.asset_vault_sources.contains("kaykit=5295"));
+    assert!(evidence.asset_vault_sources.contains("quaternius=290"));
+    assert_ne!(evidence.selected_asset_label, "Unit_Knight");
 }
 
 #[test]

@@ -220,10 +220,12 @@ impl EditorShellRuntime {
             .num_columns(4)
             .spacing([8.0, 8.0])
             .show(ui, |ui| {
-                for (index, asset) in asset_catalog().iter().enumerate().take(8) {
+                for (index, asset) in self.asset_entries.iter().enumerate().take(8) {
                     let (rect, response) =
                         ui.allocate_exact_size(egui::vec2(50.0, 50.0), egui::Sense::click());
                     draw_asset_icon(ui.painter(), rect, asset.icon, self.selected_asset == index);
+                    let response = response
+                        .on_hover_text(format!("{}\n{}", asset.source, asset.relative_path));
                     if response.clicked() {
                         self.selected_asset = index;
                     }
@@ -281,12 +283,14 @@ impl EditorShellRuntime {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Content Browser").strong().color(TEXT));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(RichText::new("=").color(GOLD));
+                    ui.label(
+                        RichText::new(format!("{} assets", self.asset_entries.len())).color(GOLD),
+                    );
                 });
             });
             egui::ScrollArea::horizontal().show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    for (index, asset) in asset_catalog().iter().enumerate() {
+                    for (index, asset) in self.asset_entries.iter().enumerate() {
                         ui.vertical(|ui| {
                             let (rect, response) = ui
                                 .allocate_exact_size(egui::vec2(78.0, 72.0), egui::Sense::click());
@@ -296,10 +300,18 @@ impl EditorShellRuntime {
                                 asset.icon,
                                 self.selected_asset == index,
                             );
+                            let response = response.on_hover_text(format!(
+                                "{}\n{}",
+                                asset.source, asset.relative_path
+                            ));
                             if response.clicked() {
                                 self.selected_asset = index;
                             }
-                            ui.label(RichText::new(asset.label).size(12.0).color(TEXT));
+                            ui.label(
+                                RichText::new(compact_asset_label(&asset.label))
+                                    .size(12.0)
+                                    .color(TEXT),
+                            );
                         });
                         ui.add_space(18.0);
                     }
