@@ -145,11 +145,12 @@ fn rebuild_registry(snapshot: &VaultRegistrySnapshot) -> Result<Registry> {
                 lens.contract.lens_id()
             )));
         }
-        let runtime = load_runtime_lens(lens).unwrap_or_else(|| {
+        let runtime = load_runtime_lens(lens).unwrap_or_else(|error| {
             Arc::new(PersistedUnavailableLens {
                 id: lens.lens_id,
                 shape: lens.contract.shape(),
                 modality: lens.contract.modality(),
+                reason: error.to_string(),
             })
         });
         registry.register_persisted_arc(
@@ -162,48 +163,61 @@ fn rebuild_registry(snapshot: &VaultRegistrySnapshot) -> Result<Registry> {
     Ok(registry)
 }
 
-fn load_runtime_lens(snapshot: &RegistryLensSnapshot) -> Option<Arc<dyn Lens>> {
-    let spec = snapshot.spec.as_ref()?;
+fn load_runtime_lens(snapshot: &RegistryLensSnapshot) -> Result<Arc<dyn Lens>> {
+    let spec = snapshot.spec.as_ref().ok_or_else(|| {
+        CalyxError::registry_unavailable(format!(
+            "registry snapshot lens {} has no LensSpec",
+            snapshot.lens_id
+        ))
+    })?;
     let lens: Arc<dyn Lens> = match &spec.runtime {
-        LensRuntime::Algorithmic { kind } => Arc::new(algorithmic_lens(spec, kind)?),
+        LensRuntime::Algorithmic { kind } => {
+            Arc::new(algorithmic_lens(spec, kind).ok_or_else(|| {
+                CalyxError::lens_unreachable(format!(
+                    "algorithmic runtime {} cannot produce shape {:?}",
+                    kind, spec.output
+                ))
+            })?)
+        }
         LensRuntime::TeiHttp { endpoint } => Arc::new(TeiHttpLens::new(
             &spec.name,
             endpoint,
             spec.modality,
-            dense_dim(spec.output)?,
+            dense_dim(spec.output).ok_or_else(|| {
+                CalyxError::lens_dim_mismatch(format!(
+                    "TEI lens {} requires dense output, got {:?}",
+                    spec.name, spec.output
+                ))
+            })?,
         )),
         LensRuntime::ExternalCmd { cmd, args } => Arc::new(ExternalCmdLens::new(
             &spec.name,
             cmd,
             args.clone(),
             spec.modality,
-            dense_dim(spec.output)?,
+            dense_dim(spec.output).ok_or_else(|| {
+                CalyxError::lens_dim_mismatch(format!(
+                    "external command lens {} requires dense output, got {:?}",
+                    spec.name, spec.output
+                ))
+            })?,
         )),
-        LensRuntime::CandleLocal { .. } => Arc::new(CandleLens::from_lens_spec(spec).ok()?),
-        LensRuntime::Onnx { .. } => Arc::new(OnnxLens::from_lens_spec(spec).ok()?),
-        LensRuntime::OnnxColbert { .. } => Arc::new(OnnxColbertLens::from_lens_spec(spec).ok()?),
-        LensRuntime::FastembedSparse { .. } => {
-            Arc::new(FastembedSparseLens::from_lens_spec(spec).ok()?)
-        }
-        LensRuntime::FastembedBgem3 { .. } => {
-            Arc::new(FastembedBgem3Lens::from_lens_spec(spec).ok()?)
-        }
+        LensRuntime::CandleLocal { .. } => Arc::new(CandleLens::from_lens_spec(spec)?),
+        LensRuntime::Onnx { .. } => Arc::new(OnnxLens::from_lens_spec(spec)?),
+        LensRuntime::OnnxColbert { .. } => Arc::new(OnnxColbertLens::from_lens_spec(spec)?),
+        LensRuntime::FastembedSparse { .. } => Arc::new(FastembedSparseLens::from_lens_spec(spec)?),
+        LensRuntime::FastembedBgem3 { .. } => Arc::new(FastembedBgem3Lens::from_lens_spec(spec)?),
         LensRuntime::FastembedReranker { .. } => {
-            Arc::new(FastembedRerankerLens::from_lens_spec(spec).ok()?)
+            Arc::new(FastembedRerankerLens::from_lens_spec(spec)?)
         }
-        LensRuntime::FastembedQwen3 { .. } => {
-            Arc::new(FastembedQwen3Lens::from_lens_spec(spec).ok()?)
-        }
-        LensRuntime::StaticLookup { .. } => Arc::new(StaticLookupLens::from_lens_spec(spec).ok()?),
+        LensRuntime::FastembedQwen3 { .. } => Arc::new(FastembedQwen3Lens::from_lens_spec(spec)?),
+        LensRuntime::StaticLookup { .. } => Arc::new(StaticLookupLens::from_lens_spec(spec)?),
         LensRuntime::MultimodalAdapter { .. } => {
-            Arc::new(MultimodalAdapterLens::from_lens_spec(spec).ok()?)
+            Arc::new(MultimodalAdapterLens::from_lens_spec(spec)?)
         }
     };
-    if snapshot.contract.verify_registration(lens.as_ref()).is_ok() {
-        Some(lens)
-    } else {
-        None
-    }
+    snapshot.contract.verify_registration(lens.as_ref())?;
+    Ok(lens)
 }
 
 fn algorithmic_lens(spec: &LensSpec, kind: &str) -> Option<AlgorithmicLens> {
@@ -335,6 +349,7 @@ struct PersistedUnavailableLens {
     id: LensId,
     shape: SlotShape,
     modality: Modality,
+    reason: String,
 }
 
 impl Lens for PersistedUnavailableLens {
@@ -352,8 +367,8 @@ impl Lens for PersistedUnavailableLens {
 
     fn measure(&self, _input: &Input) -> Result<SlotVector> {
         Err(CalyxError::lens_unreachable(format!(
-            "lens {} is persisted but its runtime is unavailable in this process",
-            self.id
+            "lens {} is persisted but its runtime is unavailable in this process: {}",
+            self.id, self.reason
         )))
     }
 }

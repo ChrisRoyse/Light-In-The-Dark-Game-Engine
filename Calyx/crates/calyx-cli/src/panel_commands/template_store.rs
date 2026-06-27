@@ -3,8 +3,8 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use calyx_registry::{
-    Registry, lens_spec_from_manifest_path, load_vault_panel_state, persist_vault_panel_state,
-    swap_panel_to_target,
+    Registry, lens_spec_metadata_from_manifest_path, load_vault_panel_state,
+    persist_vault_panel_state, swap_panel_to_target,
 };
 use serde::Serialize;
 
@@ -16,7 +16,7 @@ pub(super) use super::template_model::{
     default_time_controls, lens_ref_from_catalog, template_error,
 };
 use crate::error::CliResult;
-use crate::lens_commands::support::register_manifest_runtime;
+use crate::lens_commands::support::register_manifest_snapshot;
 
 #[derive(Clone, Debug)]
 pub(super) struct TemplateLensProgress {
@@ -382,7 +382,7 @@ pub(super) fn register_template_lenses_with_progress(
             )?;
             continue;
         }
-        let spec = lens_spec_from_manifest_path(Path::new(&lens.manifest))?;
+        let spec = lens_spec_metadata_from_manifest_path(Path::new(&lens.manifest))?;
         let spec_lens_id = spec.lens_id();
         if spec_lens_id != lens.lens_id {
             return Err(template_error(
@@ -423,9 +423,9 @@ pub(super) fn register_template_lenses_with_progress(
         }
         emit_progress(
             &mut progress,
-            lens_progress("runtime_register_start", idx, total, lens),
+            lens_progress("snapshot_register_start", idx, total, lens),
         )?;
-        let registered = register_manifest_runtime(registry, spec)?;
+        let registered = register_manifest_snapshot(registry, spec)?;
         if let Some(expected) = lens.runtime_lens_id
             && registered != expected
         {
@@ -438,7 +438,7 @@ pub(super) fn register_template_lenses_with_progress(
         lens.runtime_lens_id = Some(registered);
         emit_progress(
             &mut progress,
-            lens_progress("runtime_register_ok", idx, total, lens),
+            lens_progress("snapshot_register_ok", idx, total, lens),
         )?;
         added += 1;
     }
