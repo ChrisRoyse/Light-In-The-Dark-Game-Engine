@@ -64,6 +64,12 @@ impl EngineError {
             Self::SerializedFingerprintMismatch { .. } => "LITD-REFLECT-FINGERPRINT-MISMATCH",
             Self::PbrMaterialInvalidFactor { .. } => "LITD-RENDER-PBR-INVALID-FACTOR",
             Self::PbrInvalidVector { .. } => "LITD-RENDER-PBR-INVALID-VECTOR",
+            Self::ClusteredLightingInvalidConfig { .. } => {
+                "LITD-RENDER-CLUSTERED-LIGHTING-INVALID-CONFIG"
+            }
+            Self::ClusteredLightingClusterOverflow { .. } => {
+                "LITD-RENDER-CLUSTERED-LIGHTING-OVERFLOW"
+            }
         }
     }
 
@@ -152,6 +158,12 @@ impl EngineError {
             }
             Self::PbrInvalidVector { .. } => {
                 "Normalize non-zero lighting vectors before evaluating or uploading PBR shading data."
+            }
+            Self::ClusteredLightingInvalidConfig { .. } => {
+                "Use positive cluster dimensions, finite view bounds, valid light radii, and normalized non-zero light directions."
+            }
+            Self::ClusteredLightingClusterOverflow { .. } => {
+                "Increase max_lights_per_cluster, reduce overlapping dynamic lights, or split the view into more clusters."
             }
         }
     }
@@ -262,5 +274,17 @@ mod tests {
         assert_eq!(report.code, "LITD-RENDER-PBR-INVALID-FACTOR");
         assert!(report.message.contains("roughness_factor"));
         assert!(report.remediation.contains("authoring UI"));
+    }
+
+    #[test]
+    fn clustered_lighting_overflow_report_is_structured() {
+        let report = EngineError::ClusteredLightingClusterOverflow {
+            cluster_index: 3,
+            max_lights: 8,
+        }
+        .report();
+        assert_eq!(report.code, "LITD-RENDER-CLUSTERED-LIGHTING-OVERFLOW");
+        assert!(report.message.contains("cluster 3"));
+        assert!(report.remediation.contains("max_lights_per_cluster"));
     }
 }

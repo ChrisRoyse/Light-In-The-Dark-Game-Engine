@@ -108,4 +108,15 @@ pub enum EngineError {
         field: &'static str,
         value: [f32; 3],
     },
+
+    #[error("clustered lighting config field {field} is invalid: {reason}")]
+    ClusteredLightingInvalidConfig { field: String, reason: String },
+
+    #[error(
+        "clustered lighting cluster {cluster_index} exceeded its max of {max_lights} light refs"
+    )]
+    ClusteredLightingClusterOverflow {
+        cluster_index: usize,
+        max_lights: usize,
+    },
 }
