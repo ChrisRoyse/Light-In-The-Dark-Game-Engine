@@ -70,6 +70,8 @@ impl EngineError {
             Self::ClusteredLightingClusterOverflow { .. } => {
                 "LITD-RENDER-CLUSTERED-LIGHTING-OVERFLOW"
             }
+            Self::ShadowInvalidConfig { .. } => "LITD-RENDER-SHADOW-INVALID-CONFIG",
+            Self::ShadowAtlasOverflow { .. } => "LITD-RENDER-SHADOW-ATLAS-OVERFLOW",
         }
     }
 
@@ -164,6 +166,12 @@ impl EngineError {
             }
             Self::ClusteredLightingClusterOverflow { .. } => {
                 "Increase max_lights_per_cluster, reduce overlapping dynamic lights, or split the view into more clusters."
+            }
+            Self::ShadowInvalidConfig { .. } => {
+                "Use finite camera/light vectors, valid cascade settings, and atlas tile sizes that divide the atlas."
+            }
+            Self::ShadowAtlasOverflow { .. } => {
+                "Increase the shadow atlas size, reduce tile size, reduce cascade count, or disable shadows on lower-priority lights."
             }
         }
     }
@@ -286,5 +294,17 @@ mod tests {
         assert_eq!(report.code, "LITD-RENDER-CLUSTERED-LIGHTING-OVERFLOW");
         assert!(report.message.contains("cluster 3"));
         assert!(report.remediation.contains("max_lights_per_cluster"));
+    }
+
+    #[test]
+    fn shadow_atlas_overflow_report_is_structured() {
+        let report = EngineError::ShadowAtlasOverflow {
+            required_tiles: 11,
+            available_tiles: 4,
+        }
+        .report();
+        assert_eq!(report.code, "LITD-RENDER-SHADOW-ATLAS-OVERFLOW");
+        assert!(report.message.contains("11"));
+        assert!(report.remediation.contains("shadow atlas"));
     }
 }

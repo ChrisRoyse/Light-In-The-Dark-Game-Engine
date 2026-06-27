@@ -119,4 +119,13 @@ pub enum EngineError {
         cluster_index: usize,
         max_lights: usize,
     },
+
+    #[error("shadow config field {field} is invalid: {reason}")]
+    ShadowInvalidConfig { field: String, reason: String },
+
+    #[error("shadow atlas needs {required_tiles} tiles but only {available_tiles} are available")]
+    ShadowAtlasOverflow {
+        required_tiles: usize,
+        available_tiles: usize,
+    },
 }
