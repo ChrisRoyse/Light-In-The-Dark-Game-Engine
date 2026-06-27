@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+    Name="Light in the Dark"
+    Manufacturer="Light in the Dark"
+    Version="0.0.1.0"
+    UpgradeCode="2F3B1D41-B982-48D1-92C1-7F23B45574C9"
+    Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer Light in the Dark build is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Feature Id="Main" Title="Light in the Dark" Level="1">
+      <ComponentGroupRef Id="LitdPayload" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="InstallFolder" Name="Light in the Dark" />
+    </StandardDirectory>
+  </Fragment>
+
+  <Fragment>
+    <ComponentGroup Id="LitdPayload" Directory="InstallFolder">
+      <Component>
+        <File Id="LitdEditorExe" Source="$(var.SourceDir)\app\litd-editor.exe" KeyPath="yes" />
+      </Component>
+      <Component>
+        <File Id="LitdGameExe" Source="$(var.SourceDir)\app\litd-game.exe" KeyPath="yes" />
+      </Component>
+      <Component>
+        <File Id="PackageManifest" Source="$(var.SourceDir)\package-manifest.json" KeyPath="yes" />
+      </Component>
+      <Component>
+        <File Id="Readme" Source="$(var.SourceDir)\README.md" KeyPath="yes" />
+      </Component>
+      <Component>
+        <File Id="CargoLock" Source="$(var.SourceDir)\Cargo.lock" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>
