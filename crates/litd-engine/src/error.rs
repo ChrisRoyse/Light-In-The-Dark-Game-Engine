@@ -134,4 +134,10 @@ pub enum EngineError {
 
     #[error("screen-space config field {field} is invalid: {reason}")]
     ScreenSpaceInvalidConfig { field: String, reason: String },
+
+    #[error("batching config field {field} is invalid: {reason}")]
+    BatchingInvalidConfig { field: String, reason: String },
+
+    #[error("batching produced {draw_count} draw batches but the frame budget allows {max_draws}")]
+    BatchingDrawLimitExceeded { draw_count: usize, max_draws: usize },
 }

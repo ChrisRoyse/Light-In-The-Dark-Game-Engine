@@ -74,6 +74,8 @@ impl EngineError {
             Self::ShadowAtlasOverflow { .. } => "LITD-RENDER-SHADOW-ATLAS-OVERFLOW",
             Self::PostProcessInvalidConfig { .. } => "LITD-RENDER-POST-INVALID-CONFIG",
             Self::ScreenSpaceInvalidConfig { .. } => "LITD-RENDER-SCREEN-SPACE-INVALID-CONFIG",
+            Self::BatchingInvalidConfig { .. } => "LITD-RENDER-BATCHING-INVALID-CONFIG",
+            Self::BatchingDrawLimitExceeded { .. } => "LITD-RENDER-BATCHING-DRAW-LIMIT",
         }
     }
 
@@ -180,6 +182,12 @@ impl EngineError {
             }
             Self::ScreenSpaceInvalidConfig { .. } => {
                 "Use valid SSAO kernels, supported MSAA sample counts, finite TAA settings, and bounded SSR controls."
+            }
+            Self::BatchingInvalidConfig { .. } => {
+                "Submit finite instance bounds, normalized screen rectangles, valid HZB depths, and non-empty mesh/material keys."
+            }
+            Self::BatchingDrawLimitExceeded { .. } => {
+                "Reduce material/mesh fragmentation, raise the draw batch budget, or merge compatible renderer batches."
             }
         }
     }
@@ -338,5 +346,17 @@ mod tests {
         assert_eq!(report.code, "LITD-RENDER-SCREEN-SPACE-INVALID-CONFIG");
         assert!(report.message.contains("msaa_samples"));
         assert!(report.remediation.contains("MSAA"));
+    }
+
+    #[test]
+    fn batching_draw_limit_report_is_structured() {
+        let report = EngineError::BatchingDrawLimitExceeded {
+            draw_count: 9,
+            max_draws: 4,
+        }
+        .report();
+        assert_eq!(report.code, "LITD-RENDER-BATCHING-DRAW-LIMIT");
+        assert!(report.message.contains("9"));
+        assert!(report.remediation.contains("draw batch budget"));
     }
 }
