@@ -4,6 +4,7 @@
 pub mod lighting;
 pub mod material;
 pub mod post;
+pub mod screen_space;
 pub mod shadow;
 
 use std::{

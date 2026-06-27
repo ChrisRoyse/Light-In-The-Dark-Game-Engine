@@ -73,6 +73,7 @@ impl EngineError {
             Self::ShadowInvalidConfig { .. } => "LITD-RENDER-SHADOW-INVALID-CONFIG",
             Self::ShadowAtlasOverflow { .. } => "LITD-RENDER-SHADOW-ATLAS-OVERFLOW",
             Self::PostProcessInvalidConfig { .. } => "LITD-RENDER-POST-INVALID-CONFIG",
+            Self::ScreenSpaceInvalidConfig { .. } => "LITD-RENDER-SCREEN-SPACE-INVALID-CONFIG",
         }
     }
 
@@ -176,6 +177,9 @@ impl EngineError {
             }
             Self::PostProcessInvalidConfig { .. } => {
                 "Use finite HDR exposure, valid bloom settings, and color-grade/LUT controls inside their authored ranges."
+            }
+            Self::ScreenSpaceInvalidConfig { .. } => {
+                "Use valid SSAO kernels, supported MSAA sample counts, finite TAA settings, and bounded SSR controls."
             }
         }
     }
@@ -322,5 +326,17 @@ mod tests {
         assert_eq!(report.code, "LITD-RENDER-POST-INVALID-CONFIG");
         assert!(report.message.contains("lut_size"));
         assert!(report.remediation.contains("color-grade"));
+    }
+
+    #[test]
+    fn screen_space_invalid_config_report_is_structured() {
+        let report = EngineError::ScreenSpaceInvalidConfig {
+            field: "aa.msaa_samples".to_string(),
+            reason: "must be supported".to_string(),
+        }
+        .report();
+        assert_eq!(report.code, "LITD-RENDER-SCREEN-SPACE-INVALID-CONFIG");
+        assert!(report.message.contains("msaa_samples"));
+        assert!(report.remediation.contains("MSAA"));
     }
 }
