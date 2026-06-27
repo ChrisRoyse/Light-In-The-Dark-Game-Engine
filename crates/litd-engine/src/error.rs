@@ -163,4 +163,7 @@ pub enum EngineError {
 
     #[error("UI render config field {field} is invalid: {reason}")]
     UiRenderInvalidConfig { field: String, reason: String },
+
+    #[error("reference scene field {field} is invalid: {reason}")]
+    ReferenceSceneInvalidConfig { field: String, reason: String },
 }

@@ -6,6 +6,7 @@ pub mod camera;
 pub mod lighting;
 pub mod material;
 pub mod post;
+pub mod reference;
 pub mod screen_space;
 pub mod shader;
 pub mod shadow;

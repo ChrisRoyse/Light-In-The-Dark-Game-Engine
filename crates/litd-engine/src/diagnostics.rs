@@ -83,6 +83,9 @@ impl EngineError {
             }
             Self::CameraInvalidConfig { .. } => "LITD-RENDER-CAMERA-INVALID-CONFIG",
             Self::UiRenderInvalidConfig { .. } => "LITD-RENDER-UI-INVALID-CONFIG",
+            Self::ReferenceSceneInvalidConfig { .. } => {
+                "LITD-RENDER-REFERENCE-SCENE-INVALID-CONFIG"
+            }
         }
     }
 
@@ -210,6 +213,9 @@ impl EngineError {
             }
             Self::UiRenderInvalidConfig { .. } => {
                 "Use non-zero viewport and atlas sizes, finite UI rectangles/colors, valid fog grids, and bounded minimap world coordinates."
+            }
+            Self::ReferenceSceneInvalidConfig { .. } => {
+                "Use a non-zero visual target size and keep reference-scene metrics inside the README-quality comparison bands."
             }
         }
     }
@@ -430,5 +436,17 @@ mod tests {
         assert_eq!(report.code, "LITD-RENDER-UI-INVALID-CONFIG");
         assert!(report.message.contains("viewport"));
         assert!(report.remediation.contains("fog grids"));
+    }
+
+    #[test]
+    fn reference_scene_invalid_config_report_is_structured() {
+        let report = EngineError::ReferenceSceneInvalidConfig {
+            field: "visual_target.width".to_string(),
+            reason: "must be non-zero".to_string(),
+        }
+        .report();
+        assert_eq!(report.code, "LITD-RENDER-REFERENCE-SCENE-INVALID-CONFIG");
+        assert!(report.message.contains("visual_target.width"));
+        assert!(report.remediation.contains("README-quality"));
     }
 }
