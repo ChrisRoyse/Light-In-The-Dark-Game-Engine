@@ -4,6 +4,7 @@ use std::{
 };
 
 use egui_wgpu::{Renderer, ScreenDescriptor};
+use litd_editor::asset_scene::load_default_editor_world_asset_scene;
 use litd_engine::{
     EngineError,
     gpu::AdapterReport,
@@ -84,9 +85,19 @@ impl EguiEditorRenderer {
             Some(device.limits().max_texture_dimension_2d as usize),
         );
         let egui_renderer = Renderer::new(&device, config.format, None, 1, false);
-        let shell = EditorShellRuntime::new(size.width, size.height)?;
-        let world_renderer =
-            EditorWorldRenderer::new(&device, config.format, size.width, size.height)?;
+        let asset_scene = load_default_editor_world_asset_scene()?;
+        let shell = EditorShellRuntime::new_with_world_scene_primitives(
+            size.width,
+            size.height,
+            asset_scene.report.triangle_count as u32,
+        )?;
+        let world_renderer = EditorWorldRenderer::new_with_scene(
+            &device,
+            config.format,
+            size.width,
+            size.height,
+            asset_scene.scene,
+        )?;
 
         Ok(Self {
             window,

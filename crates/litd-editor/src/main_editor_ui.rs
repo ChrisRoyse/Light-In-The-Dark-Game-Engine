@@ -10,9 +10,7 @@ use litd_engine::{
     EngineError,
     math::Vec2 as EngineVec2,
     render::{
-        editor_world::{
-            EditorViewportRect, EditorWorldCameraState, reference_editor_world_scene_metrics,
-        },
+        editor_world::{EditorViewportRect, EditorWorldCameraState},
         ui::{UiRect, UiRenderSettings},
     },
 };
@@ -49,6 +47,7 @@ pub struct EditorShellRuntime {
     asset_vault_usable_record_count: usize,
     asset_vault_sources: String,
     asset_vault_manifests: String,
+    world_scene_primitives: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,7 +85,20 @@ pub struct EditorShellRuntimeEvidence {
 }
 
 impl EditorShellRuntime {
+    #[cfg(test)]
     pub fn new(width: u32, height: u32) -> Result<Self, EngineError> {
+        let world_scene_primitives =
+            litd_engine::render::editor_world::reference_editor_world_scene_metrics()
+                .map(|metrics| metrics.triangle_count)
+                .expect("editor world reference scene metrics must be valid");
+        Self::new_with_world_scene_primitives(width, height, world_scene_primitives)
+    }
+
+    pub fn new_with_world_scene_primitives(
+        width: u32,
+        height: u32,
+        world_scene_primitives: u32,
+    ) -> Result<Self, EngineError> {
         let mode = initial_mode_from_env()?;
         let base = build_editor_shell_plan(UiRenderSettings {
             viewport_width: width,
@@ -118,6 +130,7 @@ impl EditorShellRuntime {
             asset_vault_usable_record_count: asset_vault.usable_record_count(),
             asset_vault_sources: asset_vault.download_source_summary_line(),
             asset_vault_manifests: asset_vault.manifest_summary_line(),
+            world_scene_primitives,
         })
     }
 
@@ -194,9 +207,7 @@ impl EditorShellRuntime {
             inspector_popout_count: self.inspector_popout_count,
             inspector_reattach_count: self.inspector_reattach_count,
             operational_control_count: self.operational_control_count(),
-            world_scene_primitives: reference_editor_world_scene_metrics()
-                .map(|metrics| metrics.triangle_count)
-                .expect("editor world reference scene metrics must be valid"),
+            world_scene_primitives: self.world_scene_primitives,
             selected_asset_label: self.selected_asset_entry().label.clone(),
             asset_vault_record_count: self.asset_vault_record_count,
             asset_vault_usable_record_count: self.asset_vault_usable_record_count,

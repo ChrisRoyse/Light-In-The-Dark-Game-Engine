@@ -14,6 +14,7 @@ use crate::{
 mod editor_world_scene;
 
 use editor_world_scene::build_reference_scene;
+pub use editor_world_scene::{EditorWorldSceneBuffers, EditorWorldSceneMetadata};
 
 pub const EDITOR_WORLD_WGSL: &str = include_str!("editor_world.wgsl");
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
@@ -147,7 +148,13 @@ pub struct EditorWorldSceneMetrics {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EditorWorldRenderEvidence {
     pub renderer_kind: &'static str,
-    pub scene_name: &'static str,
+    pub scene_name: String,
+    pub scene_source_id: String,
+    pub scene_source_path: String,
+    pub scene_dependency_count: u32,
+    pub scene_material_count: u32,
+    pub scene_texture_count: u32,
+    pub scene_image_count: u32,
     pub shader_label: &'static str,
     pub depth_format: &'static str,
     pub viewport_rect: String,
@@ -165,6 +172,7 @@ pub struct EditorWorldRenderer {
     vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
     scene: EditorWorldSceneMetrics,
+    scene_metadata: EditorWorldSceneMetadata,
     depth: DepthTarget,
 }
 
@@ -178,8 +186,27 @@ impl EditorWorldRenderer {
         if surface_width == 0 || surface_height == 0 {
             return world_error("surface", "surface size must be non-zero");
         }
-        let scene_buffers = build_reference_scene();
+        Self::new_with_scene(
+            device,
+            surface_format,
+            surface_width,
+            surface_height,
+            build_reference_scene(),
+        )
+    }
+
+    pub fn new_with_scene(
+        device: &wgpu::Device,
+        surface_format: wgpu::TextureFormat,
+        surface_width: u32,
+        surface_height: u32,
+        scene_buffers: EditorWorldSceneBuffers,
+    ) -> Result<Self, EngineError> {
+        if surface_width == 0 || surface_height == 0 {
+            return world_error("surface", "surface size must be non-zero");
+        }
         let scene = scene_buffers.metrics()?;
+        let scene_metadata = scene_buffers.metadata();
         let uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("litd-editor-world-uniform"),
             size: std::mem::size_of::<EditorWorldUniform>() as u64,
@@ -213,6 +240,7 @@ impl EditorWorldRenderer {
             vertex_buffer,
             index_buffer,
             scene,
+            scene_metadata,
             depth: DepthTarget::new(device, surface_width, surface_height),
         })
     }
@@ -274,7 +302,13 @@ impl EditorWorldRenderer {
     fn evidence(&self, viewport: EditorViewportRect) -> EditorWorldRenderEvidence {
         EditorWorldRenderEvidence {
             renderer_kind: "litd_engine_wgpu_editor_world_view",
-            scene_name: "ed11_reference_ruined_island_mesh_scene",
+            scene_name: self.scene_metadata.scene_name.clone(),
+            scene_source_id: self.scene_metadata.source_id.clone(),
+            scene_source_path: self.scene_metadata.source_path.clone(),
+            scene_dependency_count: self.scene_metadata.dependency_count,
+            scene_material_count: self.scene_metadata.material_count,
+            scene_texture_count: self.scene_metadata.texture_count,
+            scene_image_count: self.scene_metadata.image_count,
             shader_label: "litd-editor-world-shader",
             depth_format: "Depth32Float",
             viewport_rect: format!(
@@ -324,10 +358,20 @@ impl EditorWorldUniform {
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-pub(super) struct EditorWorldVertex {
-    pub(super) position: [f32; 3],
-    pub(super) normal: [f32; 3],
-    pub(super) color_emissive: [f32; 4],
+pub struct EditorWorldVertex {
+    pub position: [f32; 3],
+    pub normal: [f32; 3],
+    pub color_emissive: [f32; 4],
+}
+
+impl EditorWorldVertex {
+    pub fn new(position: [f32; 3], normal: [f32; 3], color_emissive: [f32; 4]) -> Self {
+        Self {
+            position,
+            normal,
+            color_emissive,
+        }
+    }
 }
 
 struct DepthTarget {

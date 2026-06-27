@@ -2,13 +2,59 @@ use crate::{EngineError, math::Vec3};
 
 use super::{EditorWorldSceneMetrics, EditorWorldVertex, world_error};
 
-pub(super) struct SceneBuffers {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EditorWorldSceneMetadata {
+    pub scene_name: String,
+    pub source_id: String,
+    pub source_path: String,
+    pub dependency_count: u32,
+    pub material_count: u32,
+    pub texture_count: u32,
+    pub image_count: u32,
+}
+
+pub struct EditorWorldSceneBuffers {
+    metadata: EditorWorldSceneMetadata,
     pub(super) vertices: Vec<EditorWorldVertex>,
     pub(super) indices: Vec<u32>,
     pub(super) mesh_primitives: u32,
 }
 
-impl SceneBuffers {
+impl EditorWorldSceneBuffers {
+    pub fn new(
+        scene_name: impl Into<String>,
+        source_id: impl Into<String>,
+        source_path: impl Into<String>,
+        dependency_count: u32,
+        material_count: u32,
+        texture_count: u32,
+        image_count: u32,
+        vertices: Vec<EditorWorldVertex>,
+        indices: Vec<u32>,
+        mesh_primitives: u32,
+    ) -> Result<Self, crate::EngineError> {
+        let scene = Self {
+            metadata: EditorWorldSceneMetadata {
+                scene_name: scene_name.into(),
+                source_id: source_id.into(),
+                source_path: source_path.into(),
+                dependency_count,
+                material_count,
+                texture_count,
+                image_count,
+            },
+            vertices,
+            indices,
+            mesh_primitives,
+        };
+        scene.metrics()?;
+        if scene.metadata.scene_name.trim().is_empty() || scene.metadata.source_id.trim().is_empty()
+        {
+            return world_error("scene_source", "scene_name and source_id must be non-empty");
+        }
+        Ok(scene)
+    }
+
     pub(super) fn metrics(&self) -> Result<EditorWorldSceneMetrics, EngineError> {
         if self.vertices.is_empty() || self.indices.is_empty() || self.indices.len() % 3 != 0 {
             return world_error(
@@ -22,6 +68,10 @@ impl SceneBuffers {
             triangle_count: (self.indices.len() / 3) as u32,
             mesh_primitives: self.mesh_primitives,
         })
+    }
+
+    pub(super) fn metadata(&self) -> EditorWorldSceneMetadata {
+        self.metadata.clone()
     }
 }
 
@@ -40,8 +90,17 @@ impl MeshBuilder {
         }
     }
 
-    fn finish(self) -> SceneBuffers {
-        SceneBuffers {
+    fn finish(self) -> EditorWorldSceneBuffers {
+        EditorWorldSceneBuffers {
+            metadata: EditorWorldSceneMetadata {
+                scene_name: "ed11_reference_ruined_island_mesh_scene".to_string(),
+                source_id: "procedural.ed11_reference".to_string(),
+                source_path: "crates/litd-engine/src/render/editor_world_scene.rs".to_string(),
+                dependency_count: 0,
+                material_count: 4,
+                texture_count: 0,
+                image_count: 0,
+            },
             vertices: self.vertices,
             indices: self.indices,
             mesh_primitives: self.mesh_primitives,
@@ -75,7 +134,7 @@ impl MeshBuilder {
     }
 }
 
-pub(super) fn build_reference_scene() -> SceneBuffers {
+pub(super) fn build_reference_scene() -> EditorWorldSceneBuffers {
     let mut b = MeshBuilder::new();
     add_island(&mut b);
     add_ruins(&mut b);

@@ -55,6 +55,12 @@ pub fn write_fsv_stats(
              clear_color={:?}\n\
              world_renderer={}\n\
              world_scene_name={}\n\
+             world_scene_source_id={}\n\
+             world_scene_source_path={}\n\
+             world_scene_dependency_count={}\n\
+             world_scene_material_count={}\n\
+             world_scene_texture_count={}\n\
+             world_scene_image_count={}\n\
              world_shader_label={}\n\
              world_depth_format={}\n\
              world_viewport_rect={}\n\
@@ -107,6 +113,12 @@ pub fn write_fsv_stats(
             snapshot.render_stats.clear_color,
             snapshot.world.renderer_kind,
             snapshot.world.scene_name,
+            snapshot.world.scene_source_id,
+            snapshot.world.scene_source_path,
+            snapshot.world.scene_dependency_count,
+            snapshot.world.scene_material_count,
+            snapshot.world.scene_texture_count,
+            snapshot.world.scene_image_count,
             snapshot.world.shader_label,
             snapshot.world.depth_format,
             snapshot.world.viewport_rect,

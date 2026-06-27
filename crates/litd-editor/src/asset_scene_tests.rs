@@ -1,0 +1,123 @@
+use super::*;
+
+use crate::{
+    asset_products::{AssetProduct, product_from_vault_record},
+    asset_vault::AssetVaultCatalog,
+};
+
+#[test]
+fn loads_real_polyhaven_gltf_as_editor_world_scene() {
+    let product = real_product(DEFAULT_EDITOR_WORLD_GLTF);
+    let loaded = load_editor_world_asset_scene(&product).unwrap();
+    let report = loaded.report;
+
+    assert_eq!(report.product_id, product.product_id);
+    assert_eq!(report.source_relative_path, DEFAULT_EDITOR_WORLD_GLTF);
+    assert_eq!(report.dependency_count, 4);
+    assert_eq!(report.material_count, 1);
+    assert_eq!(report.texture_count, 3);
+    assert_eq!(report.image_count, 3);
+    assert_eq!(report.vertex_count, 80_238);
+    assert_eq!(report.index_count, 460_416);
+    assert_eq!(report.triangle_count, 153_472);
+    assert_eq!(report.mesh_primitives, 1);
+    assert!((report.fitted_bounds_min[1] - 0.0).abs() < 0.001);
+    assert!(longest_extent(&report) <= 96.001);
+    println!(
+        "asset_scene_happy product={} source={} vertices={} indices={} materials={} textures={} images={} bounds_min={:?} bounds_max={:?}",
+        report.product_id,
+        report.source_relative_path,
+        report.vertex_count,
+        report.index_count,
+        report.material_count,
+        report.texture_count,
+        report.image_count,
+        report.fitted_bounds_min,
+        report.fitted_bounds_max
+    );
+}
+
+#[test]
+fn fbx_mesh_product_fails_loud_for_world_scene_loader() {
+    let product = real_product("sources/quaternius/game-kit/modular-dungeon/FBX/Rock1.fbx");
+    println!(
+        "edge=fbx_scene before_product={} before_source={}",
+        product.product_id, product.source_relative_path
+    );
+
+    let error = scene_error(&product);
+
+    assert!(error.contains("editor.asset_scene.source.extension"));
+    println!(
+        "edge=fbx_scene after_product={} error={}",
+        product.product_id, error
+    );
+}
+
+#[test]
+fn texture_product_fails_loud_for_world_scene_loader() {
+    let product = real_product(
+        "sources/kaykit/game-kit/KayKit-Dungeon-Remastered-1.0/addons/kaykit_dungeon_remastered/Assets/texture/dungeon_texture.png",
+    );
+    println!(
+        "edge=texture_scene before_product={} before_kind={:?}",
+        product.product_id, product.product_kind
+    );
+
+    let error = scene_error(&product);
+
+    assert!(error.contains("editor.asset_scene.product.kind"));
+    println!(
+        "edge=texture_scene after_product={} error={}",
+        product.product_id, error
+    );
+}
+
+#[test]
+fn missing_recorded_dependency_fails_loud_before_import() {
+    let mut product = real_product(DEFAULT_EDITOR_WORLD_GLTF);
+    let before_dependency_count = product.dependencies.len();
+    product.dependencies[0] =
+        "sources/polyhaven/models/mountainside/2k/missing-mountainside.bin".to_string();
+    println!(
+        "edge=missing_scene_dependency before_product={} before_dependency_count={}",
+        product.product_id, before_dependency_count
+    );
+
+    let error = scene_error(&product);
+
+    assert!(error.contains("editor.asset_product.dependencies.exists"));
+    println!(
+        "edge=missing_scene_dependency after_product={} after_dependency_count={} error={}",
+        product.product_id,
+        product.dependencies.len(),
+        error
+    );
+}
+
+fn real_product(relative_path: &str) -> AssetProduct {
+    let record = AssetVaultCatalog::load_default()
+        .unwrap()
+        .records()
+        .iter()
+        .find(|record| record.relative_path == relative_path)
+        .cloned()
+        .unwrap_or_else(|| panic!("missing real vault record {relative_path}"));
+    product_from_vault_record(&record).unwrap()
+}
+
+fn scene_error(product: &AssetProduct) -> String {
+    match load_editor_world_asset_scene(product) {
+        Ok(_) => panic!("expected editor asset scene load to fail"),
+        Err(error) => error.to_string(),
+    }
+}
+
+fn longest_extent(report: &EditorAssetSceneReport) -> f32 {
+    let size = [
+        report.fitted_bounds_max[0] - report.fitted_bounds_min[0],
+        report.fitted_bounds_max[1] - report.fitted_bounds_min[1],
+        report.fitted_bounds_max[2] - report.fitted_bounds_min[2],
+    ];
+    size.into_iter().fold(0.0_f32, f32::max)
+}
