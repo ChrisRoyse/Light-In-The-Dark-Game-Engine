@@ -128,4 +128,7 @@ pub enum EngineError {
         required_tiles: usize,
         available_tiles: usize,
     },
+
+    #[error("post-process config field {field} is invalid: {reason}")]
+    PostProcessInvalidConfig { field: String, reason: String },
 }

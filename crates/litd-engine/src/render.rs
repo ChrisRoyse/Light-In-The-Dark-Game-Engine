@@ -3,6 +3,7 @@
 
 pub mod lighting;
 pub mod material;
+pub mod post;
 pub mod shadow;
 
 use std::{

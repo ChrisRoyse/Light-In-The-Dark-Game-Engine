@@ -72,6 +72,7 @@ impl EngineError {
             }
             Self::ShadowInvalidConfig { .. } => "LITD-RENDER-SHADOW-INVALID-CONFIG",
             Self::ShadowAtlasOverflow { .. } => "LITD-RENDER-SHADOW-ATLAS-OVERFLOW",
+            Self::PostProcessInvalidConfig { .. } => "LITD-RENDER-POST-INVALID-CONFIG",
         }
     }
 
@@ -172,6 +173,9 @@ impl EngineError {
             }
             Self::ShadowAtlasOverflow { .. } => {
                 "Increase the shadow atlas size, reduce tile size, reduce cascade count, or disable shadows on lower-priority lights."
+            }
+            Self::PostProcessInvalidConfig { .. } => {
+                "Use finite HDR exposure, valid bloom settings, and color-grade/LUT controls inside their authored ranges."
             }
         }
     }
@@ -306,5 +310,17 @@ mod tests {
         assert_eq!(report.code, "LITD-RENDER-SHADOW-ATLAS-OVERFLOW");
         assert!(report.message.contains("11"));
         assert!(report.remediation.contains("shadow atlas"));
+    }
+
+    #[test]
+    fn post_process_invalid_config_report_is_structured() {
+        let report = EngineError::PostProcessInvalidConfig {
+            field: "color_grade.lut_size".to_string(),
+            reason: "must be in range".to_string(),
+        }
+        .report();
+        assert_eq!(report.code, "LITD-RENDER-POST-INVALID-CONFIG");
+        assert!(report.message.contains("lut_size"));
+        assert!(report.remediation.contains("color-grade"));
     }
 }
