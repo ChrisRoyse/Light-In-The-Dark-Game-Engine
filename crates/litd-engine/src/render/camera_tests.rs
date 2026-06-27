@@ -43,6 +43,58 @@ fn locks_prevent_control_axes() {
 }
 
 #[test]
+fn edge_scroll_generates_viewport_edge_pan_and_respects_pan_lock() {
+    let mut camera = fixture_camera();
+    let axis = camera
+        .edge_scroll_axis(EdgeScrollInput {
+            cursor_px: Vec2::new(1910.0, 12.0),
+            margin_px: 64.0,
+        })
+        .unwrap();
+    assert!(axis.x > 0.0);
+    assert!(axis.y > 0.0);
+
+    let before = camera.state.target;
+    camera
+        .apply_edge_scroll(
+            EdgeScrollInput {
+                cursor_px: Vec2::new(1910.0, 12.0),
+                margin_px: 64.0,
+            },
+            0.5,
+        )
+        .unwrap();
+    assert_ne!(camera.state.target, before);
+
+    camera.locks.pan = true;
+    let locked = camera.state.target;
+    camera
+        .apply_edge_scroll(
+            EdgeScrollInput {
+                cursor_px: Vec2::new(4.0, 1076.0),
+                margin_px: 64.0,
+            },
+            0.5,
+        )
+        .unwrap();
+    assert_eq!(camera.state.target, locked);
+}
+
+#[test]
+fn invalid_edge_scroll_input_fails_loud() {
+    let camera = fixture_camera();
+    match camera.edge_scroll_axis(EdgeScrollInput {
+        cursor_px: Vec2::new(1921.0, 10.0),
+        margin_px: 64.0,
+    }) {
+        Err(EngineError::CameraInvalidConfig { field, .. }) => {
+            assert_eq!(field, "edge_scroll.cursor_px");
+        }
+        other => panic!("expected CameraInvalidConfig, got {other:?}"),
+    }
+}
+
+#[test]
 fn frustum_culls_behind_camera_bounds() {
     let camera = fixture_camera();
     let frustum = camera.frustum().unwrap();

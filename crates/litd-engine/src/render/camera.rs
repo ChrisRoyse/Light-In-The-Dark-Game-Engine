@@ -157,6 +157,12 @@ impl CameraControlInput {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct EdgeScrollInput {
+    pub cursor_px: Vec2,
+    pub margin_px: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct RtsCamera {
     pub config: RtsCameraConfig,
     pub state: RtsCameraState,
@@ -206,6 +212,57 @@ impl RtsCamera {
         }
         self.clamp_state();
         self.state.validate(&self.config)
+    }
+
+    pub fn edge_scroll_axis(&self, input: EdgeScrollInput) -> Result<Vec2, EngineError> {
+        if !input.cursor_px.is_finite() || !input.margin_px.is_finite() || input.margin_px <= 0.0 {
+            return invalid_camera(
+                "edge_scroll",
+                "cursor and margin must be finite and margin must be positive",
+            );
+        }
+        let viewport = Vec2::new(
+            self.config.viewport_width as f32,
+            self.config.viewport_height as f32,
+        );
+        if input.margin_px * 2.0 >= viewport.x.min(viewport.y) {
+            return invalid_camera(
+                "edge_scroll.margin_px",
+                "margin must be less than half the smaller viewport dimension",
+            );
+        }
+        if input.cursor_px.cmplt(Vec2::ZERO).any() || input.cursor_px.cmpgt(viewport).any() {
+            return invalid_camera(
+                "edge_scroll.cursor_px",
+                "cursor must be inside the viewport",
+            );
+        }
+        let left = edge_amount(input.margin_px - input.cursor_px.x, input.margin_px);
+        let right = edge_amount(
+            input.cursor_px.x - (viewport.x - input.margin_px),
+            input.margin_px,
+        );
+        let top = edge_amount(input.margin_px - input.cursor_px.y, input.margin_px);
+        let bottom = edge_amount(
+            input.cursor_px.y - (viewport.y - input.margin_px),
+            input.margin_px,
+        );
+        Ok(Vec2::new(right - left, top - bottom))
+    }
+
+    pub fn apply_edge_scroll(
+        &mut self,
+        input: EdgeScrollInput,
+        dt_seconds: f32,
+    ) -> Result<(), EngineError> {
+        let pan_axis = self.edge_scroll_axis(input)?;
+        self.apply_input(
+            CameraControlInput {
+                pan_axis,
+                ..CameraControlInput::ZERO
+            },
+            dt_seconds,
+        )
     }
 
     pub fn eye(&self) -> Vec3 {
@@ -430,6 +487,10 @@ fn lerp_angle(a: f32, b: f32, t: f32) -> f32 {
 
 fn lerp_scalar(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
+}
+
+fn edge_amount(distance_inside_margin: f32, margin: f32) -> f32 {
+    (distance_inside_margin / margin).clamp(0.0, 1.0)
 }
 
 fn invalid_camera<T>(
