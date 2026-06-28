@@ -25,6 +25,8 @@ mod obj;
 mod placements;
 #[path = "asset_scene_composition_polyhaven.rs"]
 mod polyhaven;
+#[path = "asset_scene_composition_silhouette.rs"]
+mod silhouette;
 #[path = "asset_scene_composition_sources.rs"]
 mod sources;
 #[path = "asset_scene_composition_terrain.rs"]
@@ -42,6 +44,7 @@ use gothic::gothic_placements;
 use obj::append_obj_asset_tinted;
 use placements::asset_placements;
 use polyhaven::polyhaven_placements;
+use silhouette::add_floating_cliff_silhouette;
 use sources::{
     default_metallic_roughness_texture, default_normal_texture, extracted_record,
     invalid_composition, manifest_file_record, source_archive_record,
@@ -59,7 +62,7 @@ const STYLIZED_ASSET_ID: &str = "stylizednaturemegakit";
 const STYLIZED_ROOT: &str =
     "extracted/quaternius/manual-game-kit/stylizednaturemegakit/Stylized_Nature_MegaKit_Standard";
 const STYLIZED_GLTF_ROOT: &str = "extracted/quaternius/manual-game-kit/stylizednaturemegakit/Stylized_Nature_MegaKit_Standard/glTF";
-const PROCEDURAL_MATERIAL_COUNT: usize = 6;
+const PROCEDURAL_MATERIAL_COUNT: usize = 9;
 const PROCEDURAL_TEXTURE_COUNT: usize = 3;
 
 pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAssetScene, EngineError>
@@ -87,6 +90,7 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
         .insert(village_archive_record.relative_path.clone());
 
     add_island_terrain(&mut build)?;
+    add_floating_cliff_silhouette(&mut build)?;
     add_path(&mut build)?;
     add_selection_ring(&mut build)?;
 
