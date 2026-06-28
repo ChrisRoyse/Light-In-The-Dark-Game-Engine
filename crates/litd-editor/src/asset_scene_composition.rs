@@ -13,6 +13,8 @@ use crate::{
 mod architecture;
 #[path = "asset_scene_composition_citadel.rs"]
 mod citadel;
+#[path = "asset_scene_composition_citadel_detail.rs"]
+mod citadel_detail;
 #[path = "asset_scene_composition_dressing.rs"]
 mod dressing;
 #[path = "asset_scene_composition_geometry.rs"]
@@ -38,6 +40,7 @@ mod village;
 
 use architecture::{CASTLE_KIT_ASSET_ID, CASTLE_KIT_GLB_ROOT, architecture_placements};
 use citadel::{MODULAR_DUNGEON_GLB_ROOT, MODULAR_DUNGEON_KIT_ASSET_ID, citadel_placements};
+use citadel_detail::add_citadel_gothic_detail;
 use dressing::dressing_placements;
 use geometry::{CompositionBuild, CompositionStats, append_asset_tinted, bounds};
 use gothic::gothic_placements;
@@ -62,7 +65,7 @@ const STYLIZED_ASSET_ID: &str = "stylizednaturemegakit";
 const STYLIZED_ROOT: &str =
     "extracted/quaternius/manual-game-kit/stylizednaturemegakit/Stylized_Nature_MegaKit_Standard";
 const STYLIZED_GLTF_ROOT: &str = "extracted/quaternius/manual-game-kit/stylizednaturemegakit/Stylized_Nature_MegaKit_Standard/glTF";
-const PROCEDURAL_MATERIAL_COUNT: usize = 9;
+const PROCEDURAL_MATERIAL_COUNT: usize = 12;
 const PROCEDURAL_TEXTURE_COUNT: usize = 3;
 
 pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAssetScene, EngineError>
@@ -91,6 +94,7 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
 
     add_island_terrain(&mut build)?;
     add_floating_cliff_silhouette(&mut build)?;
+    add_citadel_gothic_detail(&mut build)?;
     add_path(&mut build)?;
     add_selection_ring(&mut build)?;
 
