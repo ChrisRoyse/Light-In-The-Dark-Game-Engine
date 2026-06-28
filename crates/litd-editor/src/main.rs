@@ -162,7 +162,7 @@ impl ApplicationHandler for EditorApp {
         let attrs = Window::default_attributes()
             .with_title(WINDOW_TITLE)
             .with_inner_size(LogicalSize::new(1280.0, 720.0))
-            .with_min_inner_size(LogicalSize::new(640.0, 360.0));
+            .with_min_inner_size(LogicalSize::new(960.0, 540.0));
         let window = match event_loop.create_window(attrs) {
             Ok(window) => Arc::new(window),
             Err(err) => {

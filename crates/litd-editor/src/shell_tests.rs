@@ -101,7 +101,7 @@ fn dock_panels_expose_egui_rects() {
     let viewport = plan.viewport.egui_rect();
 
     assert_eq!(hierarchy.min, egui::pos2(0.0, 74.0));
-    assert_eq!(hierarchy.max, egui::pos2(410.0, 1080.0));
+    assert_eq!(hierarchy.max, egui::pos2(410.0, 1042.0));
     assert_eq!(viewport.min, egui::pos2(410.0, 74.0));
     assert_eq!(viewport.max, egui::pos2(1588.0, 820.0));
 }
@@ -171,6 +171,17 @@ fn small_screen_reflow_keeps_all_regions_visible() {
         assert!(panel.rect_px.size().x > 0.0);
         assert!(panel.rect_px.size().y > 0.0);
     }
+
+    let left = plan.panel(DockPanelKind::LeftHierarchy).unwrap().rect_px;
+    let status = plan.panel(DockPanelKind::StatusStrip).unwrap().rect_px;
+    let right = plan.panel(DockPanelKind::RightInspector).unwrap().rect_px;
+    let minimap = plan.panel(DockPanelKind::Minimap).unwrap().rect_px;
+
+    assert!(left.max.y <= status.min.y);
+    assert!(right.max.y <= minimap.min.y);
+    assert!(minimap.max.y <= status.min.y);
+    assert!(plan.viewport.rect_px.size().x >= 480.0);
+    assert!(plan.viewport.rect_px.size().y >= 300.0);
 }
 
 #[test]

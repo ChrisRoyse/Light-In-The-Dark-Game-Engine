@@ -31,26 +31,52 @@ impl EditorShellRuntime {
                 let available = panel_width(ui);
                 let row_height = ui.available_height().clamp(20.0, 42.0);
                 let mode_count = self.plan.mode_tabs.len().max(1) as f32;
-                let compact = available < 1120.0 || row_height < 34.0;
-                let title_width = if compact {
+                let dense = available < 980.0 || row_height < 30.0;
+                let compact = dense || available < 1120.0 || row_height < 34.0;
+                let title_width = if dense {
+                    48.0
+                } else if compact {
                     (available * 0.18).clamp(108.0, 170.0)
                 } else {
                     250.0
                 };
-                let play_width = if compact { 96.0 } else { 180.0 };
-                let reserved = title_width + play_width + 10.0 + mode_count * 4.0;
-                let mode_width = ((available - reserved) / mode_count).clamp(44.0, 142.0);
-                let mode_font = if compact { 13.0 } else { 17.0 };
+                let play_width = if dense {
+                    58.0
+                } else if compact {
+                    96.0
+                } else {
+                    180.0
+                };
+                let trailing_pad = if dense { 18.0 } else { 0.0 };
+                let reserved = title_width + play_width + trailing_pad + 10.0 + mode_count * 4.0;
+                let min_mode_width = if dense { 34.0 } else { 44.0 };
+                let max_mode_width = if dense { 104.0 } else { 142.0 };
+                let mode_width =
+                    ((available - reserved) / mode_count).clamp(min_mode_width, max_mode_width);
+                let mode_font = if dense {
+                    12.0
+                } else if compact {
+                    13.0
+                } else {
+                    17.0
+                };
+                let title_font = if dense {
+                    16.0
+                } else if compact {
+                    20.0
+                } else {
+                    24.0
+                };
 
                 ui.add_sized(
-                    [title_width, 42.0],
+                    [title_width, row_height],
                     egui::Label::new(
-                        RichText::new("Light in the Dark")
-                            .size(if compact { 20.0 } else { 24.0 })
+                        RichText::new(if dense { "LitD" } else { "Light in the Dark" })
+                            .size(title_font)
                             .color(GOLD),
                     ),
                 );
-                ui.add_space(8.0);
+                ui.add_space(if dense { 4.0 } else { 8.0 });
                 for mode in self.plan.mode_tabs.clone() {
                     let selected = self.plan.active_mode == mode;
                     let label = if compact {
@@ -76,11 +102,23 @@ impl EditorShellRuntime {
                         }
                     }
                 }
-                ui.add_space((ui.available_width() - play_width).max(4.0));
+                ui.add_space((ui.available_width() - play_width - trailing_pad).max(0.0));
                 let play = egui::Button::new(
-                    RichText::new(if compact { "Play >" } else { "Playtest  >" })
-                        .size(if compact { 14.0 } else { 18.0 })
-                        .color(TEXT),
+                    RichText::new(if dense {
+                        "Play"
+                    } else if compact {
+                        "Play >"
+                    } else {
+                        "Playtest  >"
+                    })
+                    .size(if dense {
+                        12.0
+                    } else if compact {
+                        14.0
+                    } else {
+                        18.0
+                    })
+                    .color(TEXT),
                 )
                 .fill(Color32::from_rgb(143, 107, 48))
                 .stroke(Stroke::new(1.0, GOLD));
@@ -94,6 +132,7 @@ impl EditorShellRuntime {
             return;
         };
         fixed_vscroll_panel(ctx, "editor.left_hierarchy", rect, 4, |ui| {
+            let compact = panel_width(ui) < 240.0 || rect.size().y < 520.0;
             ui.label(RichText::new("World").strong().color(TEXT));
             ui.separator();
             egui::CollapsingHeader::new("Environment")
@@ -112,7 +151,8 @@ impl EditorShellRuntime {
                         ui.label(RichText::new("No selection").color(TEXT_DIM));
                     });
             }
-            ui.add_space((ui.available_height() - 154.0).max(8.0));
+            let ai_block_height = if compact { 150.0 } else { 154.0 };
+            ui.add_space((ui.available_height() - ai_block_height).max(8.0));
             ui.separator();
             ui.horizontal(|ui| {
                 ui.label(RichText::new("AI Co-Author").strong().color(TEXT));
@@ -120,13 +160,31 @@ impl EditorShellRuntime {
                     ui.label(RichText::new("x").color(GOLD));
                 });
             });
-            ui.add(
-                egui::TextEdit::multiline(&mut self.ai_prompt)
-                    .desired_rows(3)
-                    .desired_width(panel_width(ui)),
+            if compact {
+                ui.add_sized(
+                    [panel_width(ui), 28.0],
+                    egui::TextEdit::singleline(&mut self.ai_prompt).desired_width(panel_width(ui)),
+                );
+            } else {
+                ui.add_sized(
+                    [panel_width(ui), 70.0],
+                    egui::TextEdit::multiline(&mut self.ai_prompt)
+                        .desired_rows(3)
+                        .desired_width(panel_width(ui)),
+                );
+            }
+            if compact {
+                ui.add_sized(
+                    [panel_width(ui), 12.0],
+                    egui::ProgressBar::new(0.36).desired_width(panel_width(ui)),
+                );
+            } else {
+                ui.add(egui::ProgressBar::new(0.36).desired_width(panel_width(ui)));
+            }
+            ui.add_sized(
+                [panel_width(ui), if compact { 22.0 } else { 28.0 }],
+                egui::Button::new("Generate"),
             );
-            ui.add(egui::ProgressBar::new(0.36).desired_width(panel_width(ui)));
-            ui.add_sized([panel_width(ui), 28.0], egui::Button::new("Generate"));
         });
     }
 
@@ -203,8 +261,13 @@ impl EditorShellRuntime {
 
     fn inspector_contents(&mut self, ui: &mut egui::Ui, docked: bool) {
         let compact = panel_width(ui) < 260.0;
+        let dense = panel_width(ui) < 235.0;
         let title = if compact {
-            format!("{} Brush", self.plan.active_mode.label())
+            if dense {
+                self.plan.active_mode.compact_label().to_string()
+            } else {
+                format!("{} Brush", self.plan.active_mode.label())
+            }
         } else {
             format!(
                 "{}  /  {}",
@@ -250,19 +313,33 @@ impl EditorShellRuntime {
         if compact {
             compact_slider(ui, "Brush Radius", &mut self.brush_radius, 4.0..=128.0);
             compact_slider(ui, "Falloff", &mut self.falloff, 0.0..=1.0);
-            ui.label(RichText::new("Placement").color(TEXT_DIM).size(12.0));
-            egui::ComboBox::from_id_salt("terrain_placement_compact")
-                .width(panel_width(ui))
-                .selected_text(self.placement.label())
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(
-                        &mut self.placement,
-                        PlacementMode::RandomRotation,
-                        "Random Rotation",
-                    );
-                    ui.selectable_value(&mut self.placement, PlacementMode::AlignToNormal, "Align");
-                    ui.selectable_value(&mut self.placement, PlacementMode::GridSnap, "Grid Snap");
-                });
+            let combo_width = (panel_width(ui) - 82.0).max(92.0);
+            ui.horizontal(|ui| {
+                ui.add_sized(
+                    [74.0, 18.0],
+                    egui::Label::new(RichText::new("Placement").color(TEXT_DIM).size(12.0)),
+                );
+                egui::ComboBox::from_id_salt("terrain_placement_compact")
+                    .width(combo_width)
+                    .selected_text(self.placement.label())
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(
+                            &mut self.placement,
+                            PlacementMode::RandomRotation,
+                            "Random Rotation",
+                        );
+                        ui.selectable_value(
+                            &mut self.placement,
+                            PlacementMode::AlignToNormal,
+                            "Align",
+                        );
+                        ui.selectable_value(
+                            &mut self.placement,
+                            PlacementMode::GridSnap,
+                            "Grid Snap",
+                        );
+                    });
+            });
             compact_slider(ui, "Scale Min", &mut self.scale_min, 0.2..=2.0);
             compact_slider(ui, "Scale Max", &mut self.scale_max, 0.2..=2.5);
             compact_slider(ui, "Density", &mut self.density, 0.0..=100.0);
@@ -435,6 +512,11 @@ impl EditorShellRuntime {
 }
 
 fn compact_slider(ui: &mut egui::Ui, label: &str, value: &mut f32, range: RangeInclusive<f32>) {
-    ui.label(RichText::new(label).color(TEXT_DIM).size(12.0));
-    ui.add(egui::Slider::new(value, range).show_value(true));
+    ui.horizontal(|ui| {
+        ui.add_sized(
+            [74.0, 18.0],
+            egui::Label::new(RichText::new(label).color(TEXT_DIM).size(12.0)),
+        );
+        ui.add(egui::Slider::new(value, range).show_value(true));
+    });
 }

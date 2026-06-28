@@ -107,7 +107,7 @@ fn editor_world_view(settings: UiRenderSettings) -> Result<HudReferenceLayout, E
             settings,
             HudRegionKind::LeftHierarchy,
             [0.0, 74.0],
-            [410.0, 1080.0],
+            [410.0, 1042.0],
         )?,
         region(
             settings,
