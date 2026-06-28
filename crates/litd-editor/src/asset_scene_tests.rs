@@ -113,6 +113,11 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
     assert!(report.vertex_count > 10_000);
     assert_eq!(report.index_count % 3, 0);
     assert!(report.triangle_count > 75_000);
+    assert!(
+        report.triangle_count <= 1_000_000,
+        "default editor world composition must stay inside the live renderer budget, got {} triangles",
+        report.triangle_count
+    );
     assert!(report.mesh_primitives >= 75);
     assert!(report.fitted_bounds_min[0] <= -88.0);
     assert!(report.fitted_bounds_max[0] >= 88.0);
@@ -125,10 +130,10 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
         "composition.stylized_nature_ed11_v1"
     );
     assert_eq!(report.world_map.outline.len(), 64);
-    assert_eq!(report.world_map.areas.len(), 10);
-    assert_eq!(report.world_map.points.len(), 123);
+    assert_eq!(report.world_map.areas.len(), 12);
+    assert_eq!(report.world_map.points.len(), 132);
     assert_eq!(report.world_map.rings.len(), 2);
-    assert!(report.world_map.feature_count() >= 194);
+    assert!(report.world_map.feature_count() >= 210);
     assert!(
         report
             .world_map

@@ -137,6 +137,29 @@ fn partial_blank_scene_buffers_fail_loud() {
 }
 
 #[test]
+fn oversized_editor_world_scene_budget_fails_loud_before_gpu_allocation() {
+    let vertex_count = editor_world_scene::MAX_EDITOR_WORLD_VERTEX_BUFFER_BYTES
+        / std::mem::size_of::<EditorWorldVertex>()
+        + 1;
+    let index_count = editor_world_scene::MAX_EDITOR_WORLD_SCENE_TRIANGLES * 3 + 3;
+
+    let error = match editor_world_scene::validate_scene_budget(vertex_count, index_count) {
+        Ok(_) => panic!("expected oversized editor world scene budget to fail"),
+        Err(error) => error,
+    };
+
+    match error {
+        EngineError::EditorWorldRendererInvalidConfig { field, reason } => {
+            assert_eq!(field, "reference_scene.budget");
+            assert!(reason.contains("scene exceeds editor renderer budget"));
+            assert!(reason.contains("vertex_buffer_bytes"));
+            assert!(reason.contains("triangles"));
+        }
+        other => panic!("expected EditorWorldRendererInvalidConfig, got {other:?}"),
+    }
+}
+
+#[test]
 fn editor_world_shader_keeps_hdr_emissive_and_tonemap_contract() {
     assert!(EDITOR_WORLD_WGSL.contains("litd_editor_world_emissive_fs"));
     assert!(EDITOR_WORLD_WGSL.contains("litd_editor_world_atmosphere_fog"));
@@ -157,7 +180,8 @@ fn editor_world_uniform_keeps_wgsl_vec4_alignment() {
         ATMOSPHERE_MODEL,
         "exponential_squared_distance_plus_height_fog"
     );
-    assert!(ATMOSPHERE_PROFILE.contains("height_strength=0.44"));
+    assert!(ATMOSPHERE_PROFILE.contains("height_strength=0.56"));
+    assert!(ATMOSPHERE_PROFILE.contains("distance_start=42"));
 }
 
 fn test_texture(label: &'static str) -> EditorWorldTextureData {

@@ -4,6 +4,10 @@ use bytemuck::{Pod, Zeroable};
 
 use super::{EditorWorldSceneMetrics, world_error};
 
+pub(super) const MAX_EDITOR_WORLD_SCENE_TRIANGLES: usize = 1_000_000;
+pub(super) const MAX_EDITOR_WORLD_VERTEX_BUFFER_BYTES: usize = 256 * 1024 * 1024;
+const MAX_EDITOR_WORLD_SCENE_INDICES: usize = MAX_EDITOR_WORLD_SCENE_TRIANGLES * 3;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EditorWorldSceneMetadata {
     pub scene_name: String,
@@ -144,6 +148,7 @@ impl EditorWorldSceneBuffers {
         let base_color_texture_bytes = texture_byte_count(&base_color_texture)?;
         let normal_texture_bytes = texture_byte_count(&normal_texture)?;
         let metallic_roughness_texture_bytes = texture_byte_count(&metallic_roughness_texture)?;
+        validate_scene_budget(vertices.len(), indices.len())?;
         let scene = Self {
             metadata: EditorWorldSceneMetadata {
                 scene_name: scene_name.into(),
@@ -204,6 +209,7 @@ impl EditorWorldSceneBuffers {
                 "non-empty scene buffers must contain indexed triangles and mesh primitives",
             );
         }
+        validate_scene_budget(self.vertices.len(), self.indices.len())?;
         Ok(EditorWorldSceneMetrics {
             vertex_count: self.vertices.len() as u32,
             index_count: self.indices.len() as u32,
@@ -227,6 +233,31 @@ impl EditorWorldSceneBuffers {
     pub(super) fn metallic_roughness_texture(&self) -> &EditorWorldTextureData {
         &self.metallic_roughness_texture
     }
+}
+
+pub(super) fn validate_scene_budget(
+    vertex_count: usize,
+    index_count: usize,
+) -> Result<(), EngineError> {
+    let triangle_count = index_count / 3;
+    let vertex_buffer_bytes = vertex_count
+        .checked_mul(std::mem::size_of::<EditorWorldVertex>())
+        .ok_or_else(|| EngineError::EditorWorldRendererInvalidConfig {
+            field: "reference_scene.budget".to_string(),
+            reason: "vertex buffer byte count overflowed usize".to_string(),
+        })?;
+    if index_count > MAX_EDITOR_WORLD_SCENE_INDICES
+        || triangle_count > MAX_EDITOR_WORLD_SCENE_TRIANGLES
+        || vertex_buffer_bytes > MAX_EDITOR_WORLD_VERTEX_BUFFER_BYTES
+    {
+        return world_error(
+            "reference_scene.budget",
+            format!(
+                "scene exceeds editor renderer budget: vertices={vertex_count}, indices={index_count}, triangles={triangle_count}, vertex_buffer_bytes={vertex_buffer_bytes}; caps vertices_bytes<={MAX_EDITOR_WORLD_VERTEX_BUFFER_BYTES}, indices<={MAX_EDITOR_WORLD_SCENE_INDICES}, triangles<={MAX_EDITOR_WORLD_SCENE_TRIANGLES}"
+            ),
+        );
+    }
+    Ok(())
 }
 
 fn texture_byte_count(texture: &EditorWorldTextureData) -> Result<u32, EngineError> {

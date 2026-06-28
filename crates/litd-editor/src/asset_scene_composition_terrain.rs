@@ -41,30 +41,38 @@ pub(super) const PATH_SURFACES: [TerrainSurfaceQuad; 4] = [
     TerrainSurfaceQuad::new([30.0, 15.0], 39.0, 22.0, 5.4),
 ];
 
-pub(super) const RIFT_SURFACES: [TerrainRiftQuad; 6] = [
+pub(super) const RIFT_SURFACES: [TerrainRiftQuad; 8] = [
     TerrainRiftQuad {
-        surface: TerrainSurfaceQuad::new([-70.0, -19.0], -33.0, 24.0, 1.0),
-        color: [0.06, 0.72, 1.45, 2.65],
+        surface: TerrainSurfaceQuad::new([-70.0, -19.0], -33.0, 26.0, 0.62),
+        color: [0.05, 0.78, 1.65, 3.10],
     },
     TerrainRiftQuad {
-        surface: TerrainSurfaceQuad::new([67.0, 24.0], 41.0, 23.0, 1.0),
-        color: [1.65, 0.48, 0.12, 2.45],
+        surface: TerrainSurfaceQuad::new([68.0, 25.0], 41.0, 24.0, 0.58),
+        color: [1.95, 0.52, 0.12, 2.85],
     },
     TerrainRiftQuad {
-        surface: TerrainSurfaceQuad::new([-45.0, 48.0], 22.0, 18.0, 0.75),
-        color: [0.05, 0.58, 1.25, 2.10],
+        surface: TerrainSurfaceQuad::new([-47.0, 48.0], 22.0, 19.0, 0.52),
+        color: [0.05, 0.64, 1.42, 2.55],
     },
     TerrainRiftQuad {
-        surface: TerrainSurfaceQuad::new([73.0, -35.0], -22.0, 17.0, 0.75),
-        color: [1.45, 0.40, 0.10, 2.00],
+        surface: TerrainSurfaceQuad::new([73.0, -36.0], -22.0, 18.0, 0.52),
+        color: [1.72, 0.42, 0.10, 2.35],
     },
     TerrainRiftQuad {
-        surface: TerrainSurfaceQuad::new([3.0, -59.0], 6.0, 19.0, 0.8),
-        color: [0.07, 0.70, 1.50, 2.40],
+        surface: TerrainSurfaceQuad::new([4.0, -62.0], 5.0, 21.0, 0.55),
+        color: [0.06, 0.82, 1.75, 3.05],
     },
     TerrainRiftQuad {
-        surface: TerrainSurfaceQuad::new([-4.0, 56.0], -8.0, 19.0, 0.8),
-        color: [1.60, 0.52, 0.14, 2.25],
+        surface: TerrainSurfaceQuad::new([-5.0, 58.0], -8.0, 20.0, 0.55),
+        color: [1.90, 0.58, 0.16, 2.75],
+    },
+    TerrainRiftQuad {
+        surface: TerrainSurfaceQuad::new([-31.0, -50.0], -16.0, 16.0, 0.46),
+        color: [0.05, 0.70, 1.55, 2.65],
+    },
+    TerrainRiftQuad {
+        surface: TerrainSurfaceQuad::new([36.0, -46.0], 18.0, 15.0, 0.46),
+        color: [1.78, 0.46, 0.12, 2.40],
     },
 ];
 
