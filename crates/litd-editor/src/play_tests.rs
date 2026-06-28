@@ -75,7 +75,7 @@ fn fixture_document() -> EditorDocument {
         .records()
         .iter()
         .find(|record| {
-            record.relative_path == "sources/quaternius/game-kit/modular-dungeon/FBX/Rock1.fbx"
+            record.relative_path == "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx"
         })
         .cloned()
         .unwrap();

@@ -8,7 +8,7 @@ use litd_engine::math::{Transform, Vec3};
 
 #[test]
 fn assigns_real_quaternius_mesh_product_to_unit_document() {
-    let record = real_record("sources/quaternius/game-kit/modular-dungeon/FBX/Rock1.fbx");
+    let record = real_record("sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx");
     let mut document = fixture_document("rev-asset-1");
     let receipt = assign_vault_model_to_unit(&mut document, "unit_knight", &record).unwrap();
     let unit = document.objects.get("unit_knight").unwrap();
@@ -36,7 +36,7 @@ fn assigns_real_quaternius_mesh_product_to_unit_document() {
 
 #[test]
 fn play_build_uses_assigned_product_as_render_mesh_id() {
-    let record = real_record("sources/quaternius/game-kit/modular-dungeon/FBX/Rock1.fbx");
+    let record = real_record("sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx");
     let mut document = fixture_document("rev-play-asset");
     let receipt = assign_vault_model_to_unit(&mut document, "unit_knight", &record).unwrap();
     let session = PlaySession::start(&document, PlayCameraRig::TopDown).unwrap();
@@ -82,7 +82,7 @@ fn real_gltf_product_records_external_dependencies() {
 
 #[test]
 fn uppercase_source_sha_fails_canonical_validation() {
-    let record = real_record("sources/quaternius/game-kit/modular-dungeon/FBX/Rock1.fbx");
+    let record = real_record("sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx");
     let mut product = product_from_vault_record(&record).unwrap();
     let before = product.source_sha256.clone();
     product.source_sha256 = before.to_ascii_uppercase();
@@ -113,7 +113,7 @@ fn texture_record_cannot_be_assigned_as_unit_model() {
 
 #[test]
 fn missing_assignment_target_fails_without_mutating_document() {
-    let record = real_record("sources/quaternius/game-kit/modular-dungeon/FBX/Rock1.fbx");
+    let record = real_record("sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx");
     let mut document = fixture_document("rev-missing-target");
     let before = stable_fingerprint(&document).unwrap();
     let error = assign_vault_model_to_unit(&mut document, "unit_missing", &record)

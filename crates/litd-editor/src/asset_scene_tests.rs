@@ -94,7 +94,7 @@ fn flat_color_gltf_mesh_fails_loud_without_base_color_texture() {
 
 #[test]
 fn fbx_mesh_product_fails_loud_for_world_scene_loader() {
-    let product = real_product("sources/quaternius/game-kit/modular-dungeon/FBX/Rock1.fbx");
+    let product = real_product("sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx");
     println!(
         "edge=fbx_scene before_product={} before_source={}",
         product.product_id, product.source_relative_path
