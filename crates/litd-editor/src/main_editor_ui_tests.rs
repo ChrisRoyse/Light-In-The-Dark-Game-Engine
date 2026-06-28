@@ -68,3 +68,27 @@ fn resize_preserves_mode_and_popout_state() {
     assert!(!evidence.inspector_docked);
     assert_eq!(evidence.viewport_rect, "205.0,37.0->794.0,410.0");
 }
+
+#[test]
+fn rebuild_for_wide_window_moves_docked_chrome_to_real_bounds() {
+    let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
+
+    runtime.rebuild_for_size(4096, 1669).unwrap();
+    let right = runtime
+        .plan
+        .panel(DockPanelKind::RightInspector)
+        .unwrap()
+        .rect_px;
+    let status = runtime
+        .plan
+        .panel(DockPanelKind::StatusStrip)
+        .unwrap()
+        .rect_px;
+    let viewport = runtime.plan.viewport.rect_px;
+
+    assert!((right.max.x - 4096.0).abs() < 0.01);
+    assert!((status.max.x - 4096.0).abs() < 0.01);
+    assert!((status.max.y - 1669.0).abs() < 0.01);
+    assert!(right.min.x > 3000.0);
+    assert_eq!(viewport.max.x, right.min.x);
+}

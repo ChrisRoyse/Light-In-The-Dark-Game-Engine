@@ -2,7 +2,7 @@ use crate::EngineError;
 
 use super::{DEPTH_FORMAT, EDITOR_WORLD_WGSL, EditorWorldTextureData, EditorWorldVertex};
 
-const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 4] = [
+const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 6] = [
     wgpu::VertexAttribute {
         offset: 0,
         shader_location: 0,
@@ -16,11 +16,21 @@ const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 4] = [
     wgpu::VertexAttribute {
         offset: 24,
         shader_location: 2,
+        format: wgpu::VertexFormat::Float32x4,
+    },
+    wgpu::VertexAttribute {
+        offset: 40,
+        shader_location: 3,
         format: wgpu::VertexFormat::Float32x2,
     },
     wgpu::VertexAttribute {
-        offset: 32,
-        shader_location: 3,
+        offset: 48,
+        shader_location: 4,
+        format: wgpu::VertexFormat::Float32x4,
+    },
+    wgpu::VertexAttribute {
+        offset: 64,
+        shader_location: 5,
         format: wgpu::VertexFormat::Float32x4,
     },
 ];
@@ -61,36 +71,46 @@ impl DepthTarget {
     }
 }
 
-pub(super) struct GpuBaseColorTexture {
-    _texture: wgpu::Texture,
-    view: wgpu::TextureView,
-    sampler: wgpu::Sampler,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum TextureColorSpace {
+    Srgb,
+    Linear,
 }
 
-impl GpuBaseColorTexture {
+pub(super) struct GpuEditorWorldTexture {
+    _texture: wgpu::Texture,
+    view: wgpu::TextureView,
+}
+
+impl GpuEditorWorldTexture {
     pub(super) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         data: &EditorWorldTextureData,
+        color_space: TextureColorSpace,
     ) -> Result<Self, EngineError> {
         let size = wgpu::Extent3d {
             width: data.width,
             height: data.height,
             depth_or_array_layers: 1,
         };
+        let texture_label = format!("litd-editor-world-{}", data.label);
         let texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("litd-editor-world-base-color"),
+            label: Some(&texture_label),
             size,
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            format: match color_space {
+                TextureColorSpace::Srgb => wgpu::TextureFormat::Rgba8UnormSrgb,
+                TextureColorSpace::Linear => wgpu::TextureFormat::Rgba8Unorm,
+            },
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
         let bytes_per_row = data.width.checked_mul(4).ok_or_else(|| {
             EngineError::EditorWorldRendererInvalidConfig {
-                field: "base_color_texture".to_string(),
+                field: data.label.clone(),
                 reason: "texture width overflows rgba8 row byte count".to_string(),
             }
         })?;
@@ -110,22 +130,24 @@ impl GpuBaseColorTexture {
             size,
         );
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("litd-editor-world-base-color-sampler"),
-            address_mode_u: wgpu::AddressMode::Repeat,
-            address_mode_v: wgpu::AddressMode::Repeat,
-            address_mode_w: wgpu::AddressMode::Repeat,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            mipmap_filter: wgpu::FilterMode::Nearest,
-            ..Default::default()
-        });
         Ok(Self {
             _texture: texture,
             view,
-            sampler,
         })
     }
+}
+
+fn world_sampler(device: &wgpu::Device) -> wgpu::Sampler {
+    device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("litd-editor-world-material-sampler"),
+        address_mode_u: wgpu::AddressMode::Repeat,
+        address_mode_v: wgpu::AddressMode::Repeat,
+        address_mode_w: wgpu::AddressMode::Repeat,
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        mipmap_filter: wgpu::FilterMode::Nearest,
+        ..Default::default()
+    })
 }
 
 pub(super) fn bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
@@ -158,6 +180,26 @@ pub(super) fn bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout 
                 ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                 count: None,
             },
+            wgpu::BindGroupLayoutEntry {
+                binding: 3,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    multisampled: false,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 4,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    multisampled: false,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                },
+                count: None,
+            },
         ],
     })
 }
@@ -166,8 +208,11 @@ pub(super) fn bind_group(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
     uniform_buffer: &wgpu::Buffer,
-    texture: &GpuBaseColorTexture,
+    base_color_texture: &GpuEditorWorldTexture,
+    normal_texture: &GpuEditorWorldTexture,
+    metallic_roughness_texture: &GpuEditorWorldTexture,
 ) -> wgpu::BindGroup {
+    let sampler = world_sampler(device);
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("litd-editor-world-bind-group"),
         layout,
@@ -178,11 +223,19 @@ pub(super) fn bind_group(
             },
             wgpu::BindGroupEntry {
                 binding: 1,
-                resource: wgpu::BindingResource::TextureView(&texture.view),
+                resource: wgpu::BindingResource::TextureView(&base_color_texture.view),
             },
             wgpu::BindGroupEntry {
                 binding: 2,
-                resource: wgpu::BindingResource::Sampler(&texture.sampler),
+                resource: wgpu::BindingResource::Sampler(&sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::TextureView(&normal_texture.view),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: wgpu::BindingResource::TextureView(&metallic_roughness_texture.view),
             },
         ],
     })

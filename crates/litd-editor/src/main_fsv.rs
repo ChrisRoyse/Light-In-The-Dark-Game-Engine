@@ -65,6 +65,14 @@ pub fn write_fsv_stats(
              world_base_color_texture_width={}\n\
              world_base_color_texture_height={}\n\
              world_base_color_texture_bytes={}\n\
+             world_normal_texture_source_path={}\n\
+             world_normal_texture_width={}\n\
+             world_normal_texture_height={}\n\
+             world_normal_texture_bytes={}\n\
+             world_metallic_roughness_texture_source_path={}\n\
+             world_metallic_roughness_texture_width={}\n\
+             world_metallic_roughness_texture_height={}\n\
+             world_metallic_roughness_texture_bytes={}\n\
              world_shader_label={}\n\
              world_depth_format={}\n\
              world_viewport_rect={}\n\
@@ -127,6 +135,14 @@ pub fn write_fsv_stats(
             snapshot.world.base_color_texture_width,
             snapshot.world.base_color_texture_height,
             snapshot.world.base_color_texture_bytes,
+            snapshot.world.normal_texture_source_path,
+            snapshot.world.normal_texture_width,
+            snapshot.world.normal_texture_height,
+            snapshot.world.normal_texture_bytes,
+            snapshot.world.metallic_roughness_texture_source_path,
+            snapshot.world.metallic_roughness_texture_width,
+            snapshot.world.metallic_roughness_texture_height,
+            snapshot.world.metallic_roughness_texture_bytes,
             snapshot.world.shader_label,
             snapshot.world.depth_format,
             snapshot.world.viewport_rect,

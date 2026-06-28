@@ -43,6 +43,55 @@ fn shell_resizes_proportionally_from_reference_layout() {
 }
 
 #[test]
+fn restored_docked_panels_use_current_window_size_not_stale_rects() {
+    let original = build_editor_shell_plan(settings(1920, 1080)).unwrap();
+    let persistence = persist_shell_state(&original).unwrap();
+    let restored = restore_shell_state(settings(4096, 1669), &persistence).unwrap();
+
+    let right = restored
+        .panel(DockPanelKind::RightInspector)
+        .unwrap()
+        .rect_px;
+    let status = restored.panel(DockPanelKind::StatusStrip).unwrap().rect_px;
+    let content = restored
+        .panel(DockPanelKind::ContentBrowser)
+        .unwrap()
+        .rect_px;
+
+    assert!((right.max.x - 4096.0).abs() < 0.01);
+    assert!((status.max.x - 4096.0).abs() < 0.01);
+    assert!(right.min.x > 3000.0);
+    assert_eq!(restored.viewport.rect_px.max.x, right.min.x);
+    assert_eq!(content.max.x, right.min.x);
+    assert!(!rect_summary(right).contains("1588.0"));
+    for panel in &restored.dock_panels {
+        assert!(panel.rect_px.min.x >= 0.0);
+        assert!(panel.rect_px.min.y >= 0.0);
+        assert!(panel.rect_px.max.x <= 4096.0);
+        assert!(panel.rect_px.max.y <= 1669.0);
+    }
+}
+
+#[test]
+fn floating_panel_restore_is_clamped_inside_smaller_window() {
+    let plan = build_editor_shell_plan(settings(1920, 1080)).unwrap();
+    let floating = UiRect::new(Vec2::new(1400.0, 200.0), Vec2::new(1900.0, 1000.0)).unwrap();
+    let popped = pop_out_panel(&plan, DockPanelKind::RightInspector, floating).unwrap();
+    let persistence = persist_shell_state(&popped).unwrap();
+    let restored = restore_shell_state(settings(960, 540), &persistence).unwrap();
+    let floating = restored
+        .panel(DockPanelKind::RightInspector)
+        .unwrap()
+        .floating_rect_px
+        .unwrap();
+
+    assert!(floating.min.x >= 0.0);
+    assert!(floating.min.y >= 0.0);
+    assert!(floating.max.x <= 960.0);
+    assert!(floating.max.y <= 540.0);
+}
+
+#[test]
 fn dock_panels_expose_egui_rects() {
     let plan = build_editor_shell_plan(settings(1920, 1080)).unwrap();
     let hierarchy = plan

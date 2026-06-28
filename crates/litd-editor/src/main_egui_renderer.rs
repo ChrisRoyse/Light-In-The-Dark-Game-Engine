@@ -161,6 +161,7 @@ impl EguiEditorRenderer {
         ),
         EngineError,
     > {
+        self.sync_window_size()?;
         let started = Instant::now();
         let raw_input = self.egui_state.take_egui_input(&self.window);
         let egui_ctx = self.egui_ctx.clone();
@@ -289,6 +290,14 @@ impl EguiEditorRenderer {
             }
             Err(err) => Err(err.into()),
         }
+    }
+
+    fn sync_window_size(&mut self) -> Result<(), EngineError> {
+        let size = non_zero_size(self.window.inner_size())?;
+        if self.config.width != size.width || self.config.height != size.height {
+            self.resize(size)?;
+        }
+        Ok(())
     }
 }
 

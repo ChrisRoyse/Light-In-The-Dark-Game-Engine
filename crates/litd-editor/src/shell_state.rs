@@ -1,6 +1,6 @@
 use litd_engine::{
     EngineError,
-    math::Vec3,
+    math::{Vec2, Vec3},
     render::ui::{UiRect, UiRenderSettings},
 };
 use serde::{Deserialize, Serialize};
@@ -162,13 +162,35 @@ pub fn restore_shell_state(
         };
         panel.docked = stored.docked;
         panel.visible = stored.visible;
-        panel.floating_rect_px = stored.floating_rect_px;
         if stored.docked {
-            panel.rect_px = stored.rect_px;
+            panel.floating_rect_px = None;
+        } else {
+            panel.floating_rect_px = Some(clamp_floating_rect(
+                stored.floating_rect_px.unwrap_or(stored.rect_px),
+                settings,
+            )?);
         }
     }
     plan.validate()?;
     Ok(plan)
+}
+
+fn clamp_floating_rect(rect: UiRect, settings: UiRenderSettings) -> Result<UiRect, EngineError> {
+    settings.validate()?;
+    let margin = 12.0;
+    let viewport = settings.viewport_size();
+    let available = Vec2::new(
+        (viewport.x - margin * 2.0).max(1.0),
+        (viewport.y - margin * 2.0).max(1.0),
+    );
+    let size = rect.size().min(available).max(Vec2::ONE);
+    let max_min = Vec2::new(viewport.x - margin - size.x, viewport.y - margin - size.y)
+        .max(Vec2::splat(margin));
+    let min = Vec2::new(
+        rect.min.x.clamp(margin, max_min.x),
+        rect.min.y.clamp(margin, max_min.y),
+    );
+    UiRect::new(min, min + size)
 }
 
 pub(super) fn inspector_for_mode(mode: EditorMode) -> ToolInspectorState {

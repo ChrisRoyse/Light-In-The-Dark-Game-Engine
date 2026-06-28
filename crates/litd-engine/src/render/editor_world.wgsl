@@ -11,21 +11,29 @@ var<uniform> world: EditorWorldUniform;
 @group(0) @binding(1)
 var base_color_texture: texture_2d<f32>;
 @group(0) @binding(2)
-var base_color_sampler: sampler;
+var world_sampler: sampler;
+@group(0) @binding(3)
+var normal_texture: texture_2d<f32>;
+@group(0) @binding(4)
+var metallic_roughness_texture: texture_2d<f32>;
 
 struct VertexIn {
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
-    @location(2) uv: vec2<f32>,
-    @location(3) color_emissive: vec4<f32>,
+    @location(2) tangent: vec4<f32>,
+    @location(3) uv: vec2<f32>,
+    @location(4) color_emissive: vec4<f32>,
+    @location(5) material_pbr: vec4<f32>,
 };
 
 struct VertexOut {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) world_position: vec3<f32>,
     @location(1) normal: vec3<f32>,
-    @location(2) uv: vec2<f32>,
-    @location(3) color_emissive: vec4<f32>,
+    @location(2) tangent: vec4<f32>,
+    @location(3) uv: vec2<f32>,
+    @location(4) color_emissive: vec4<f32>,
+    @location(5) material_pbr: vec4<f32>,
 };
 
 @vertex
@@ -34,24 +42,46 @@ fn litd_editor_world_vs(input: VertexIn) -> VertexOut {
     out.clip_position = world.view_proj * vec4<f32>(input.position, 1.0);
     out.world_position = input.position;
     out.normal = normalize(input.normal);
+    out.tangent = vec4<f32>(normalize(input.tangent.xyz), input.tangent.w);
     out.uv = input.uv;
     out.color_emissive = input.color_emissive;
+    out.material_pbr = input.material_pbr;
     return out;
 }
 
 @fragment
 fn litd_editor_world_fs(input: VertexOut) -> @location(0) vec4<f32> {
-    let normal = normalize(input.normal);
+    let geometric_normal = normalize(input.normal);
+    let tangent = normalize(input.tangent.xyz - geometric_normal * dot(geometric_normal, input.tangent.xyz));
+    let bitangent = normalize(cross(geometric_normal, tangent) * input.tangent.w);
+    let sampled_normal = textureSample(normal_texture, world_sampler, input.uv).xyz * 2.0 - vec3<f32>(1.0);
+    let normal_strength = clamp(input.material_pbr.z, 0.0, 4.0);
+    let tangent_space_normal = normalize(vec3<f32>(
+        sampled_normal.xy * normal_strength,
+        sampled_normal.z
+    ));
+    let normal = normalize(
+        tangent * tangent_space_normal.x +
+        bitangent * tangent_space_normal.y +
+        geometric_normal * tangent_space_normal.z
+    );
     let to_light = normalize(-world.light_dir.xyz);
     let to_camera = normalize(world.camera_pos.xyz - input.world_position);
     let ndotl = max(dot(normal, to_light), 0.0);
     let half_vector = normalize(to_light + to_camera);
-    let specular = pow(max(dot(normal, half_vector), 0.0), 42.0) * 0.22;
+    let metallic_roughness = textureSample(metallic_roughness_texture, world_sampler, input.uv).rgb;
+    let roughness = clamp(metallic_roughness.g * input.material_pbr.y, 0.045, 1.0);
+    let metallic = clamp(metallic_roughness.b * input.material_pbr.x, 0.0, 1.0);
+    let specular_power = mix(96.0, 12.0, roughness);
+    let specular = pow(max(dot(normal, half_vector), 0.0), specular_power)
+        * mix(0.42, 0.92, metallic)
+        * (1.0 - roughness * 0.72);
     let rim = pow(1.0 - clamp(dot(normal, to_camera), 0.0, 1.0), 2.0) * 0.32;
-    let sampled_base = textureSample(base_color_texture, base_color_sampler, input.uv).rgb;
+    let sampled_base = textureSample(base_color_texture, world_sampler, input.uv).rgb;
     let base = sampled_base * input.color_emissive.rgb;
     let emissive = input.color_emissive.a;
-    var lit = base * (0.24 + ndotl * 0.82) + vec3<f32>(specular) + base * emissive * 2.4;
+    let diffuse = base * (1.0 - metallic * 0.55);
+    var lit = diffuse * (0.22 + ndotl * 0.88) + vec3<f32>(specular) + base * emissive * 2.4;
     lit += vec3<f32>(0.08, 0.18, 0.26) * rim;
 
     let distance = length(world.camera_pos.xyz - input.world_position);

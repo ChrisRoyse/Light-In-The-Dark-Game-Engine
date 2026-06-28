@@ -12,11 +12,15 @@ use crate::{
 
 #[path = "editor_world_gpu.rs"]
 mod editor_world_gpu;
+#[path = "editor_world_reference_scene.rs"]
+mod editor_world_reference_scene;
 #[path = "editor_world_scene.rs"]
 mod editor_world_scene;
 
-use editor_world_gpu::{DepthTarget, GpuBaseColorTexture, bind_group, bind_group_layout, pipeline};
-use editor_world_scene::build_reference_scene;
+use editor_world_gpu::{
+    DepthTarget, GpuEditorWorldTexture, TextureColorSpace, bind_group, bind_group_layout, pipeline,
+};
+use editor_world_reference_scene::build_reference_scene;
 pub use editor_world_scene::{
     EditorWorldSceneBuffers, EditorWorldSceneMetadata, EditorWorldTextureData,
 };
@@ -146,6 +150,14 @@ pub struct EditorWorldRenderEvidence {
     pub base_color_texture_width: u32,
     pub base_color_texture_height: u32,
     pub base_color_texture_bytes: u32,
+    pub normal_texture_source_path: String,
+    pub normal_texture_width: u32,
+    pub normal_texture_height: u32,
+    pub normal_texture_bytes: u32,
+    pub metallic_roughness_texture_source_path: String,
+    pub metallic_roughness_texture_width: u32,
+    pub metallic_roughness_texture_height: u32,
+    pub metallic_roughness_texture_bytes: u32,
     pub shader_label: &'static str,
     pub depth_format: &'static str,
     pub viewport_rect: String,
@@ -160,7 +172,9 @@ pub struct EditorWorldRenderer {
     pipeline: wgpu::RenderPipeline,
     uniform_buffer: wgpu::Buffer,
     uniform_bind_group: wgpu::BindGroup,
-    _base_color_texture: GpuBaseColorTexture,
+    _base_color_texture: GpuEditorWorldTexture,
+    _normal_texture: GpuEditorWorldTexture,
+    _metallic_roughness_texture: GpuEditorWorldTexture,
     vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
     scene: EditorWorldSceneMetrics,
@@ -209,13 +223,31 @@ impl EditorWorldRenderer {
             mapped_at_creation: false,
         });
         let bind_group_layout = bind_group_layout(device);
-        let base_color_texture =
-            GpuBaseColorTexture::new(device, queue, scene_buffers.base_color_texture())?;
+        let base_color_texture = GpuEditorWorldTexture::new(
+            device,
+            queue,
+            scene_buffers.base_color_texture(),
+            TextureColorSpace::Srgb,
+        )?;
+        let normal_texture = GpuEditorWorldTexture::new(
+            device,
+            queue,
+            scene_buffers.normal_texture(),
+            TextureColorSpace::Linear,
+        )?;
+        let metallic_roughness_texture = GpuEditorWorldTexture::new(
+            device,
+            queue,
+            scene_buffers.metallic_roughness_texture(),
+            TextureColorSpace::Linear,
+        )?;
         let uniform_bind_group = bind_group(
             device,
             &bind_group_layout,
             &uniform_buffer,
             &base_color_texture,
+            &normal_texture,
+            &metallic_roughness_texture,
         );
         let pipeline = pipeline(device, &bind_group_layout, surface_format);
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -233,6 +265,8 @@ impl EditorWorldRenderer {
             uniform_buffer,
             uniform_bind_group,
             _base_color_texture: base_color_texture,
+            _normal_texture: normal_texture,
+            _metallic_roughness_texture: metallic_roughness_texture,
             vertex_buffer,
             index_buffer,
             scene,
@@ -312,6 +346,19 @@ impl EditorWorldRenderer {
             base_color_texture_width: self.scene_metadata.base_color_texture_width,
             base_color_texture_height: self.scene_metadata.base_color_texture_height,
             base_color_texture_bytes: self.scene_metadata.base_color_texture_bytes,
+            normal_texture_source_path: self.scene_metadata.normal_texture_source_path.clone(),
+            normal_texture_width: self.scene_metadata.normal_texture_width,
+            normal_texture_height: self.scene_metadata.normal_texture_height,
+            normal_texture_bytes: self.scene_metadata.normal_texture_bytes,
+            metallic_roughness_texture_source_path: self
+                .scene_metadata
+                .metallic_roughness_texture_source_path
+                .clone(),
+            metallic_roughness_texture_width: self.scene_metadata.metallic_roughness_texture_width,
+            metallic_roughness_texture_height: self
+                .scene_metadata
+                .metallic_roughness_texture_height,
+            metallic_roughness_texture_bytes: self.scene_metadata.metallic_roughness_texture_bytes,
             shader_label: "litd-editor-world-shader",
             depth_format: "Depth32Float",
             viewport_rect: format!(
@@ -364,22 +411,28 @@ impl EditorWorldUniform {
 pub struct EditorWorldVertex {
     pub position: [f32; 3],
     pub normal: [f32; 3],
+    pub tangent: [f32; 4],
     pub uv: [f32; 2],
     pub color_emissive: [f32; 4],
+    pub material_pbr: [f32; 4],
 }
 
 impl EditorWorldVertex {
     pub fn new(
         position: [f32; 3],
         normal: [f32; 3],
+        tangent: [f32; 4],
         uv: [f32; 2],
         color_emissive: [f32; 4],
+        material_pbr: [f32; 4],
     ) -> Self {
         Self {
             position,
             normal,
+            tangent,
             uv,
             color_emissive,
+            material_pbr,
         }
     }
 }

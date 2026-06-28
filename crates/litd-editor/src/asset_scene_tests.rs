@@ -24,6 +24,20 @@ fn loads_real_polyhaven_gltf_as_editor_world_scene() {
     assert_eq!(report.base_color_texture_width, 2048);
     assert_eq!(report.base_color_texture_height, 2048);
     assert_eq!(report.base_color_texture_bytes, 16_777_216);
+    assert_eq!(
+        report.normal_texture_source_path,
+        "sources/polyhaven/models/mountainside/2k/textures/mountainside_nor_gl_2k.jpg"
+    );
+    assert_eq!(report.normal_texture_width, 2048);
+    assert_eq!(report.normal_texture_height, 2048);
+    assert_eq!(report.normal_texture_bytes, 16_777_216);
+    assert_eq!(
+        report.metallic_roughness_texture_source_path,
+        "sources/polyhaven/models/mountainside/2k/textures/mountainside_arm_2k.jpg"
+    );
+    assert_eq!(report.metallic_roughness_texture_width, 2048);
+    assert_eq!(report.metallic_roughness_texture_height, 2048);
+    assert_eq!(report.metallic_roughness_texture_bytes, 16_777_216);
     assert_eq!(report.vertex_count, 80_238);
     assert_eq!(report.index_count, 460_416);
     assert_eq!(report.triangle_count, 153_472);
@@ -31,13 +45,21 @@ fn loads_real_polyhaven_gltf_as_editor_world_scene() {
     assert!((report.fitted_bounds_min[1] - 0.0).abs() < 0.001);
     assert!(longest_extent(&report) <= 96.001);
     println!(
-        "asset_scene_happy product={} source={} base_color={} base_color_dims={}x{} base_color_bytes={} vertices={} indices={} materials={} textures={} images={} bounds_min={:?} bounds_max={:?}",
+        "asset_scene_happy product={} source={} base_color={} base_color_dims={}x{} base_color_bytes={} normal={} normal_dims={}x{} normal_bytes={} metallic_roughness={} metallic_roughness_dims={}x{} metallic_roughness_bytes={} vertices={} indices={} materials={} textures={} images={} bounds_min={:?} bounds_max={:?}",
         report.product_id,
         report.source_relative_path,
         report.base_color_texture_source_path,
         report.base_color_texture_width,
         report.base_color_texture_height,
         report.base_color_texture_bytes,
+        report.normal_texture_source_path,
+        report.normal_texture_width,
+        report.normal_texture_height,
+        report.normal_texture_bytes,
+        report.metallic_roughness_texture_source_path,
+        report.metallic_roughness_texture_width,
+        report.metallic_roughness_texture_height,
+        report.metallic_roughness_texture_bytes,
         report.vertex_count,
         report.index_count,
         report.material_count,
@@ -53,13 +75,17 @@ fn flat_color_gltf_mesh_fails_loud_without_base_color_texture() {
     let product =
         real_product("sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf");
     println!(
-        "edge=flat_color_gltf before_product={} before_source={} expected_base_color_texture=required",
+        "edge=flat_color_gltf before_product={} before_source={} expected_pbr_texture_set=required",
         product.product_id, product.source_relative_path
     );
 
     let error = scene_error(&product);
 
-    assert!(error.contains("editor.asset_scene.gltf.base_color_texture"));
+    assert!(
+        error.contains("editor.asset_scene.gltf.base_color_texture")
+            || error.contains("editor.asset_scene.gltf.normal_texture")
+            || error.contains("editor.asset_scene.gltf.metallic_roughness_texture")
+    );
     println!(
         "edge=flat_color_gltf after_product={} error={}",
         product.product_id, error

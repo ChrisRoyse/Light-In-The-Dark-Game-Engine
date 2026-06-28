@@ -2,6 +2,7 @@
 
 pub mod asset_products;
 pub mod asset_scene;
+mod asset_scene_geometry;
 mod asset_scene_texture;
 pub mod asset_vault;
 pub mod authoring;
