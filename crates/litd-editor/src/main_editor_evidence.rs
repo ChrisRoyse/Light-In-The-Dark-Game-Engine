@@ -85,6 +85,27 @@ impl EditorShellRuntime {
             minimap_area_count: self.minimap.area_count(),
             minimap_marker_count: self.minimap.marker_count(),
             minimap_ring_count: self.minimap.ring_count(),
+            minimap_layer_state: self.minimap_layers.summary(),
+            minimap_visible_area_count: if self.minimap_layers.areas {
+                self.minimap.area_count()
+            } else {
+                0
+            },
+            minimap_visible_marker_count: if self.minimap_layers.markers {
+                self.minimap.marker_count()
+            } else {
+                0
+            },
+            minimap_visible_ring_count: if self.minimap_layers.rings {
+                self.minimap.ring_count()
+            } else {
+                0
+            },
+            minimap_navigation_count: self.minimap_navigation_count,
+            last_minimap_navigation: self
+                .last_minimap_navigation_xz
+                .map(|xz| format!("{:.1},{:.1}", xz[0], xz[1]))
+                .unwrap_or_else(|| "none".to_string()),
             selected_asset_label: self.selected_asset_entry().label.clone(),
             asset_vault_record_count: self.asset_vault_record_count,
             asset_vault_usable_record_count: self.asset_vault_usable_record_count,
@@ -153,6 +174,12 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_minimap_area_count={}\n\
          shell_minimap_marker_count={}\n\
          shell_minimap_ring_count={}\n\
+         shell_minimap_layer_state={}\n\
+         shell_minimap_visible_area_count={}\n\
+         shell_minimap_visible_marker_count={}\n\
+         shell_minimap_visible_ring_count={}\n\
+         shell_minimap_navigation_count={}\n\
+         shell_last_minimap_navigation={}\n\
          shell_selected_asset={}\n\
          shell_asset_vault_record_count={}\n\
          shell_asset_vault_usable_record_count={}\n\
@@ -193,6 +220,12 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.minimap_area_count,
         evidence.minimap_marker_count,
         evidence.minimap_ring_count,
+        evidence.minimap_layer_state,
+        evidence.minimap_visible_area_count,
+        evidence.minimap_visible_marker_count,
+        evidence.minimap_visible_ring_count,
+        evidence.minimap_navigation_count,
+        evidence.last_minimap_navigation,
         evidence.selected_asset_label,
         evidence.asset_vault_record_count,
         evidence.asset_vault_usable_record_count,

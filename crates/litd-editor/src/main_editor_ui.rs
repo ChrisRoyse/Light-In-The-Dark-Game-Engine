@@ -63,6 +63,9 @@ pub struct EditorShellRuntime {
     asset_vault_manifests: String,
     world_scene_primitives: u32,
     minimap: EditorMinimapModel,
+    minimap_layers: MinimapLayerVisibility,
+    minimap_navigation_count: u32,
+    last_minimap_navigation_xz: Option<[f32; 2]>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -109,6 +112,12 @@ pub struct EditorShellRuntimeEvidence {
     pub minimap_area_count: usize,
     pub minimap_marker_count: usize,
     pub minimap_ring_count: usize,
+    pub minimap_layer_state: String,
+    pub minimap_visible_area_count: usize,
+    pub minimap_visible_marker_count: usize,
+    pub minimap_visible_ring_count: usize,
+    pub minimap_navigation_count: u32,
+    pub last_minimap_navigation: String,
     pub selected_asset_label: String,
     pub asset_vault_record_count: usize,
     pub asset_vault_usable_record_count: usize,
@@ -162,6 +171,9 @@ impl EditorShellRuntime {
             asset_vault_manifests: asset_vault.manifest_summary_line(),
             world_scene_primitives: scene_report.triangle_count as u32,
             minimap,
+            minimap_layers: MinimapLayerVisibility::default(),
+            minimap_navigation_count: 0,
+            last_minimap_navigation_xz: None,
         })
     }
 
@@ -237,6 +249,32 @@ impl EditorShellRuntime {
 
     fn selected_asset_entry(&self) -> &AssetEntry {
         &self.asset_entries[self.selected_asset.min(self.asset_entries.len() - 1)]
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct MinimapLayerVisibility {
+    areas: bool,
+    markers: bool,
+    rings: bool,
+}
+
+impl Default for MinimapLayerVisibility {
+    fn default() -> Self {
+        Self {
+            areas: true,
+            markers: true,
+            rings: true,
+        }
+    }
+}
+
+impl MinimapLayerVisibility {
+    fn summary(self) -> String {
+        format!(
+            "areas={};markers={};rings={}",
+            self.areas, self.markers, self.rings
+        )
     }
 }
 

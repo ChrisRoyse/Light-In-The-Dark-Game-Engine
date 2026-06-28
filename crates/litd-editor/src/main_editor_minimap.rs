@@ -84,6 +84,14 @@ impl EditorMinimapModel {
     pub(super) fn ring_count(&self) -> usize {
         self.map.rings.len()
     }
+
+    #[cfg(test)]
+    pub(super) fn world_center_xz(&self) -> [f32; 2] {
+        [
+            (self.map.bounds_min[0] + self.map.bounds_max[0]) * 0.5,
+            (self.map.bounds_min[1] + self.map.bounds_max[1]) * 0.5,
+        ]
+    }
 }
 
 impl EditorShellRuntime {
@@ -92,11 +100,29 @@ impl EditorShellRuntime {
             return;
         };
         fixed_panel(ctx, "editor.minimap", rect, 3, |ui| {
-            ui.label(RichText::new("World Map").color(TEXT).strong());
-            let (map_rect, _) = ui.allocate_exact_size(
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("World Map").color(TEXT).strong());
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.checkbox(&mut self.minimap_layers.rings, "R")
+                        .on_hover_text("Selection rings");
+                    ui.checkbox(&mut self.minimap_layers.markers, "M")
+                        .on_hover_text("Placement markers");
+                    ui.checkbox(&mut self.minimap_layers.areas, "A")
+                        .on_hover_text("Area overlays");
+                });
+            });
+            let (map_rect, response) = ui.allocate_exact_size(
                 egui::vec2(panel_width(ui), (ui.available_height() - 4.0).max(64.0)),
-                egui::Sense::hover(),
+                egui::Sense::click_and_drag(),
             );
+            if (response.clicked() || response.dragged())
+                && let Some(pointer) = response.interact_pointer_pos()
+            {
+                match self.navigate_minimap_from_screen(map_rect, pointer) {
+                    Ok(true) | Ok(false) => {}
+                    Err(err) => tracing::error!(error = %err, "minimap navigation failed"),
+                }
+            }
             let camera = self.plan.viewport.camera;
             let viewport_aspect = (self.plan.viewport.rect_px.size().x
                 / self.plan.viewport.rect_px.size().y)
@@ -108,8 +134,27 @@ impl EditorShellRuntime {
                 [camera.target_world.x, camera.target_world.z],
                 camera.distance,
                 viewport_aspect,
+                self.minimap_layers,
             );
         });
+    }
+
+    pub(super) fn navigate_minimap_from_screen(
+        &mut self,
+        map_rect: Rect,
+        pointer: Pos2,
+    ) -> Result<bool, EngineError> {
+        let plot = minimap_plot_rect(map_rect)?;
+        if !plot.contains(pointer) {
+            return Ok(false);
+        }
+        let projection = MapProjection::new(&self.minimap.map, plot)?;
+        let xz = projection.unproject(pointer)?;
+        self.plan.viewport.camera.target_world.x = xz[0];
+        self.plan.viewport.camera.target_world.z = xz[1];
+        self.minimap_navigation_count += 1;
+        self.last_minimap_navigation_xz = Some(xz);
+        Ok(true)
     }
 }
 
@@ -120,15 +165,17 @@ fn draw_scene_minimap(
     camera_target_xz: [f32; 2],
     camera_distance: f32,
     viewport_aspect: f32,
+    layers: MinimapLayerVisibility,
 ) {
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 2, Color32::from_rgb(8, 11, 16));
     painter.rect_stroke(rect, 2, Stroke::new(1.0, GOLD), StrokeKind::Inside);
-    let plot = rect.shrink(8.0);
-    if plot.width() <= 1.0 || plot.height() <= 1.0 {
+    let Ok(plot) = minimap_plot_rect(rect) else {
         return;
-    }
-    let projection = MapProjection::new(&model.map, plot);
+    };
+    let Ok(projection) = MapProjection::new(&model.map, plot) else {
+        return;
+    };
 
     let outline = model
         .map
@@ -142,31 +189,37 @@ fn draw_scene_minimap(
         Stroke::new(1.0, Color32::from_rgb(111, 116, 100)),
     ));
 
-    for area in &model.map.areas {
-        let points = area
-            .points
-            .iter()
-            .map(|point| projection.project(*point))
-            .collect::<Vec<_>>();
-        let (fill, stroke) = area_style(&area.kind);
-        painter.add(egui::Shape::convex_polygon(points, fill, stroke));
+    if layers.areas {
+        for area in &model.map.areas {
+            let points = area
+                .points
+                .iter()
+                .map(|point| projection.project(*point))
+                .collect::<Vec<_>>();
+            let (fill, stroke) = area_style(&area.kind);
+            painter.add(egui::Shape::convex_polygon(points, fill, stroke));
+        }
     }
 
-    for point in &model.map.points {
-        let radius = (point.radius * projection.scale * 0.38).clamp(2.0, 6.0);
-        painter.circle_filled(
-            projection.project(point.world_xz),
-            radius,
-            marker_color(&point.kind),
-        );
+    if layers.markers {
+        for point in &model.map.points {
+            let radius = (point.radius * projection.scale * 0.38).clamp(2.0, 6.0);
+            painter.circle_filled(
+                projection.project(point.world_xz),
+                radius,
+                marker_color(&point.kind),
+            );
+        }
     }
 
-    for ring in &model.map.rings {
-        painter.circle_stroke(
-            projection.project(ring.center_xz),
-            projection.length(ring.radius).max(2.0),
-            Stroke::new(2.0, GOLD),
-        );
+    if layers.rings {
+        for ring in &model.map.rings {
+            painter.circle_stroke(
+                projection.project(ring.center_xz),
+                projection.length(ring.radius).max(2.0),
+                Stroke::new(2.0, GOLD),
+            );
+        }
     }
 
     let view_half_y = (camera_distance * 0.16).clamp(16.0, 54.0);
@@ -196,6 +249,24 @@ fn draw_scene_minimap(
         viewport_points,
         Stroke::new(2.0, GOLD),
     ));
+}
+
+fn minimap_plot_rect(rect: Rect) -> Result<Rect, EngineError> {
+    if !rect.min.x.is_finite()
+        || !rect.min.y.is_finite()
+        || !rect.max.x.is_finite()
+        || !rect.max.y.is_finite()
+    {
+        return invalid_shell_runtime("minimap.rect", "minimap rectangle must be finite");
+    }
+    let plot = rect.shrink(8.0);
+    if plot.width() <= 1.0 || plot.height() <= 1.0 {
+        return invalid_shell_runtime(
+            "minimap.plot",
+            "minimap plot area must remain larger than 1 point after padding",
+        );
+    }
+    Ok(plot)
 }
 
 fn area_style(kind: &str) -> (Color32, Stroke) {
@@ -245,18 +316,31 @@ struct MapProjection {
 }
 
 impl MapProjection {
-    fn new(map: &EditorWorldMapReport, rect: Rect) -> Self {
+    fn new(map: &EditorWorldMapReport, rect: Rect) -> Result<Self, EngineError> {
         let world_width = map.bounds_max[0] - map.bounds_min[0];
         let world_height = map.bounds_max[1] - map.bounds_min[1];
+        if !world_width.is_finite()
+            || !world_height.is_finite()
+            || world_width <= 0.0
+            || world_height <= 0.0
+        {
+            return invalid_shell_runtime(
+                "minimap.world_bounds",
+                "minimap world bounds must be finite and ordered",
+            );
+        }
         let scale = (rect.width() / world_width).min(rect.height() / world_height);
+        if !scale.is_finite() || scale <= 0.0 {
+            return invalid_shell_runtime("minimap.scale", "minimap scale must be positive");
+        }
         let map_size = Vec2::new(world_width * scale, world_height * scale);
         let origin = rect.center() - map_size * 0.5;
-        Self {
+        Ok(Self {
             min: map.bounds_min,
             max_z: map.bounds_max[1],
             origin,
             scale,
-        }
+        })
     }
 
     fn project(&self, point: [f32; 2]) -> Pos2 {
@@ -268,5 +352,18 @@ impl MapProjection {
 
     fn length(&self, world_length: f32) -> f32 {
         world_length * self.scale
+    }
+
+    fn unproject(&self, point: Pos2) -> Result<[f32; 2], EngineError> {
+        if !point.x.is_finite() || !point.y.is_finite() {
+            return invalid_shell_runtime(
+                "minimap.pointer",
+                "minimap pointer position must be finite",
+            );
+        }
+        Ok([
+            self.min[0] + (point.x - self.origin.x) / self.scale,
+            self.max_z - (point.y - self.origin.y) / self.scale,
+        ])
     }
 }

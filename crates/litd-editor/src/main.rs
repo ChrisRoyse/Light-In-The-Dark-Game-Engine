@@ -51,6 +51,8 @@ struct EditorApp {
 struct FsvConfig {
     target_frames: Option<u64>,
     stats_path: Option<PathBuf>,
+    stats_interval_frames: Option<u64>,
+    last_periodic_stats_frame: u64,
 }
 
 impl FsvConfig {
@@ -66,9 +68,25 @@ impl FsvConfig {
                     }
                 });
         let stats_path = env::var("LITD_FSV_STATS").ok().map(PathBuf::from);
+        let stats_interval_frames =
+            env::var("LITD_FSV_STATS_EVERY_FRAMES")
+                .ok()
+                .and_then(|value| match value.parse::<u64>() {
+                    Ok(0) => {
+                        warn!("ignoring zero LITD_FSV_STATS_EVERY_FRAMES");
+                        None
+                    }
+                    Ok(frames) => Some(frames),
+                    Err(err) => {
+                        warn!(value, error = %err, "ignoring invalid LITD_FSV_STATS_EVERY_FRAMES");
+                        None
+                    }
+                });
         Self {
             target_frames,
             stats_path,
+            stats_interval_frames,
+            last_periodic_stats_frame: 0,
         }
     }
 }
@@ -157,6 +175,39 @@ impl EditorApp {
         }
         event_loop.exit();
         true
+    }
+
+    fn write_periodic_fsv_stats(&mut self, snapshot: EditorFsvSnapshot<'_>) {
+        let Some(interval) = self.fsv.stats_interval_frames else {
+            return;
+        };
+        if self.fsv.stats_path.is_none() {
+            return;
+        }
+        let frame = snapshot.render_stats.frame_index;
+        if frame < self.fsv.last_periodic_stats_frame.saturating_add(interval) {
+            return;
+        }
+        self.fsv.last_periodic_stats_frame = frame;
+        let lifecycle = self.runtime.lifecycle_report();
+        if let Some(path) = &self.fsv.stats_path {
+            match write_fsv_stats(
+                path,
+                WINDOW_TITLE,
+                &self.build_identity,
+                &snapshot,
+                &lifecycle,
+            ) {
+                Ok(()) => debug!(
+                    path = %path.display(),
+                    frame,
+                    "wrote periodic app/runtime FSV stats"
+                ),
+                Err(err) => {
+                    error!(path = %path.display(), frame, error = %err, "failed to write periodic app/runtime FSV stats")
+                }
+            }
+        }
     }
 }
 
@@ -341,6 +392,15 @@ impl ApplicationHandler for EditorApp {
                     camera_forward_down: self.input.action_state(ACTION_CAMERA_FORWARD).down,
                     confirm_down: self.input.action_state(ACTION_CONFIRM).down,
                 };
+                let snapshot = EditorFsvSnapshot {
+                    info: &renderer_info,
+                    render_stats: &stats,
+                    app_stats: &app_stats,
+                    input,
+                    shell: shell_evidence.clone(),
+                    world: &world_evidence,
+                };
+                self.write_periodic_fsv_stats(snapshot);
                 if self.handle_fsv_exit(
                     event_loop,
                     EditorFsvSnapshot {

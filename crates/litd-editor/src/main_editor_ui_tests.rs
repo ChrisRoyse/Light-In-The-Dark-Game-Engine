@@ -25,6 +25,24 @@ fn runtime_evidence_reports_operational_egui_shell() {
     assert!(evidence.minimap_feature_count >= 90);
     assert_eq!(evidence.minimap_area_count, 6);
     assert_eq!(evidence.minimap_ring_count, 2);
+    assert_eq!(
+        evidence.minimap_layer_state,
+        "areas=true;markers=true;rings=true"
+    );
+    assert_eq!(
+        evidence.minimap_visible_area_count,
+        evidence.minimap_area_count
+    );
+    assert_eq!(
+        evidence.minimap_visible_marker_count,
+        evidence.minimap_marker_count
+    );
+    assert_eq!(
+        evidence.minimap_visible_ring_count,
+        evidence.minimap_ring_count
+    );
+    assert_eq!(evidence.minimap_navigation_count, 0);
+    assert_eq!(evidence.last_minimap_navigation, "none");
     assert_eq!(evidence.asset_vault_record_count, catalog.record_count());
     assert_eq!(
         evidence.asset_vault_usable_record_count,
@@ -56,6 +74,86 @@ fn mode_switch_updates_inspector_source_of_truth() {
     assert_eq!(evidence.active_inspector_title, "AI Co-Author");
     assert_eq!(evidence.mode_switch_count, 1);
     assert!(evidence.camera.contains("distance=150.0"));
+}
+
+#[test]
+fn minimap_center_click_recenters_camera_and_records_evidence() {
+    let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
+    let map_rect = egui::Rect::from_min_size(egui::pos2(24.0, 32.0), egui::vec2(240.0, 180.0));
+    let expected = runtime.minimap.world_center_xz();
+
+    let navigated = runtime
+        .navigate_minimap_from_screen(map_rect, map_rect.center())
+        .unwrap();
+    let evidence = runtime.evidence();
+
+    assert!(navigated);
+    assert!((runtime.plan.viewport.camera.target_world.x - expected[0]).abs() < 0.01);
+    assert!((runtime.plan.viewport.camera.target_world.z - expected[1]).abs() < 0.01);
+    assert_eq!(runtime.plan.viewport.camera.distance, 150.0);
+    assert_eq!(evidence.minimap_navigation_count, 1);
+    assert_eq!(
+        evidence.last_minimap_navigation,
+        format!("{:.1},{:.1}", expected[0], expected[1])
+    );
+    assert!(
+        evidence
+            .camera
+            .contains(&format!("target={:.1},0.0,{:.1}", expected[0], expected[1]))
+    );
+}
+
+#[test]
+fn minimap_click_outside_plot_is_noop_with_state_preserved() {
+    let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
+    let before = runtime.plan.viewport.camera;
+    let map_rect = egui::Rect::from_min_size(egui::pos2(24.0, 32.0), egui::vec2(240.0, 180.0));
+
+    let navigated = runtime
+        .navigate_minimap_from_screen(
+            map_rect,
+            egui::pos2(map_rect.left() + 2.0, map_rect.center().y),
+        )
+        .unwrap();
+    let evidence = runtime.evidence();
+
+    assert!(!navigated);
+    assert_eq!(runtime.plan.viewport.camera, before);
+    assert_eq!(evidence.minimap_navigation_count, 0);
+    assert_eq!(evidence.last_minimap_navigation, "none");
+}
+
+#[test]
+fn minimap_navigation_rejects_degenerate_plot() {
+    let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
+    let map_rect = egui::Rect::from_min_size(egui::pos2(24.0, 32.0), egui::vec2(8.0, 8.0));
+
+    match runtime.navigate_minimap_from_screen(map_rect, map_rect.center()) {
+        Err(EngineError::UiRenderInvalidConfig { field, reason }) => {
+            assert_eq!(field, "editor.shell.runtime.minimap.plot");
+            assert!(reason.contains("larger than 1 point"));
+        }
+        other => panic!("expected minimap plot failure, got {other:?}"),
+    }
+}
+
+#[test]
+fn minimap_layer_toggles_change_visible_counts_without_mutating_source() {
+    let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
+    runtime.minimap_layers.markers = false;
+    runtime.minimap_layers.rings = false;
+    let evidence = runtime.evidence();
+
+    assert_eq!(
+        evidence.minimap_layer_state,
+        "areas=true;markers=false;rings=false"
+    );
+    assert_eq!(evidence.minimap_area_count, 6);
+    assert!(evidence.minimap_marker_count > 0);
+    assert_eq!(evidence.minimap_ring_count, 2);
+    assert_eq!(evidence.minimap_visible_area_count, 6);
+    assert_eq!(evidence.minimap_visible_marker_count, 0);
+    assert_eq!(evidence.minimap_visible_ring_count, 0);
 }
 
 #[test]
