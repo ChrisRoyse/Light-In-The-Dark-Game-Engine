@@ -10,6 +10,7 @@ fn runtime_evidence_reports_operational_egui_shell() {
     assert_eq!(evidence.active_mode, EditorMode::Terrain);
     assert_eq!(evidence.active_inspector_title, "Doodad Brush");
     assert!(evidence.reference_images.contains("ED11-world-view.png"));
+    assert_eq!(evidence.viewport_capture_region, "410,74,1138x746");
     assert!(evidence.operational_control_count >= 12);
     assert!(evidence.world_scene_primitives >= 40);
     assert_eq!(
@@ -84,7 +85,7 @@ fn resize_preserves_mode_and_popout_state() {
     assert_eq!(evidence.active_mode, EditorMode::Vfx);
     assert_eq!(evidence.active_inspector_title, "VFX Graph");
     assert!(!evidence.inspector_docked);
-    assert_eq!(evidence.viewport_rect, "205.0,37.0->794.0,410.0");
+    assert_eq!(evidence.viewport_rect, "205.0,37.0->774.0,410.0");
 }
 
 #[test]
@@ -132,15 +133,16 @@ fn high_dpi_shell_reports_points_and_physical_viewport_separately() {
             .dock_panels_physical
             .contains("LeftHierarchy:0.0,140.7")
     );
-    assert_eq!(evidence.viewport_rect, "437.3,56.3->1693.9,623.8");
+    assert_eq!(evidence.viewport_rect, "437.3,56.3->1651.2,623.8");
     assert_eq!(
         evidence.viewport_rect_physical,
-        "1093.3,140.7->4234.7,1559.5"
+        "1093.3,140.7->4128.0,1559.5"
     );
-    assert_eq!(viewport.x, 1093);
-    assert_eq!(viewport.y, 140);
-    assert_eq!(viewport.x + viewport.width, 4235);
-    assert_eq!(viewport.y + viewport.height, 1560);
+    assert_eq!(evidence.viewport_capture_region, "1094,141,3034x1418");
+    assert_eq!(viewport.x, 1094);
+    assert_eq!(viewport.y, 141);
+    assert_eq!(viewport.x + viewport.width, 4128);
+    assert_eq!(viewport.y + viewport.height, 1559);
 }
 
 #[test]

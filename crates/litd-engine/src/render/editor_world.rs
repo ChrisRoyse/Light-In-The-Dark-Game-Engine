@@ -51,10 +51,10 @@ impl EditorViewportRect {
         if min_x < 0.0 || min_y < 0.0 || max_x <= min_x || max_y <= min_y {
             return world_error("viewport_rect", "bounds must be positive and ordered");
         }
-        let x = min_x.floor() as u32;
-        let y = min_y.floor() as u32;
-        let right = max_x.ceil() as u32;
-        let bottom = max_y.ceil() as u32;
+        let x = min_x.ceil() as u32;
+        let y = min_y.ceil() as u32;
+        let right = max_x.floor() as u32;
+        let bottom = max_y.floor() as u32;
         if right > surface_width || bottom > surface_height {
             return world_error(
                 "viewport_rect",

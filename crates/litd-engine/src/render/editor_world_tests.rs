@@ -23,6 +23,18 @@ fn viewport_rejects_surface_overflow() {
 }
 
 #[test]
+fn viewport_float_bounds_round_inside_chrome_edges() {
+    let viewport =
+        EditorViewportRect::from_float_bounds(410.001, 74.001, 1548.999, 820.999, 1920, 1080)
+            .unwrap();
+
+    assert_eq!(viewport.x, 411);
+    assert_eq!(viewport.y, 75);
+    assert_eq!(viewport.x + viewport.width, 1548);
+    assert_eq!(viewport.y + viewport.height, 820);
+}
+
+#[test]
 fn camera_rejects_non_bird_eye_pitch() {
     let camera = EditorWorldCameraState {
         target_world: Vec3::ZERO,

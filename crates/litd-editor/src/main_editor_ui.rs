@@ -88,6 +88,7 @@ pub struct EditorShellRuntimeEvidence {
     pub dock_panels_physical: String,
     pub viewport_rect: String,
     pub viewport_rect_physical: String,
+    pub viewport_capture_region: String,
     pub minimap_rect: String,
     pub minimap_rect_physical: String,
     pub status_rect: String,

@@ -19,13 +19,13 @@ fn world_view_shell_matches_readme_docked_regions() {
     assert!(plan.reference_image_list().contains("ED11-world-view.png"));
     assert_eq!(
         rect_summary(plan.viewport.rect_px),
-        "410.0,74.0->1588.0,820.0"
+        "410.0,74.0->1548.0,820.0"
     );
     assert!(plan.viewport.live_engine_view);
     assert_eq!(plan.active_inspector.mode, EditorMode::Terrain);
     assert_eq!(plan.active_inspector.title, "Doodad Brush");
     assert_eq!(plan.gizmo.mode, TransformGizmoMode::Translate);
-    assert_eq!(plan.gizmo.anchor_px, Vec2::new(999.0, 447.0));
+    assert_eq!(plan.gizmo.anchor_px, Vec2::new(979.0, 447.0));
 }
 
 #[test]
@@ -34,11 +34,11 @@ fn shell_resizes_proportionally_from_reference_layout() {
 
     assert_eq!(
         rect_summary(plan.viewport.rect_px),
-        "273.3,49.3->1058.7,546.7"
+        "273.3,49.3->1032.0,546.7"
     );
     assert_eq!(
         rect_summary(plan.panel(DockPanelKind::ContentBrowser).unwrap().rect_px),
-        "273.3,546.7->1058.7,694.7"
+        "273.3,546.7->1032.0,694.7"
     );
 }
 
@@ -103,7 +103,7 @@ fn dock_panels_expose_egui_rects() {
     assert_eq!(hierarchy.min, egui::pos2(0.0, 74.0));
     assert_eq!(hierarchy.max, egui::pos2(410.0, 1042.0));
     assert_eq!(viewport.min, egui::pos2(410.0, 74.0));
-    assert_eq!(viewport.max, egui::pos2(1588.0, 820.0));
+    assert_eq!(viewport.max, egui::pos2(1548.0, 820.0));
 }
 
 #[test]
@@ -161,7 +161,7 @@ fn small_screen_reflow_keeps_all_regions_visible() {
 
     assert_eq!(
         rect_summary(plan.viewport.rect_px),
-        "205.0,37.0->794.0,410.0"
+        "205.0,37.0->774.0,410.0"
     );
     for panel in &plan.dock_panels {
         assert!(panel.rect_px.min.x >= 0.0);

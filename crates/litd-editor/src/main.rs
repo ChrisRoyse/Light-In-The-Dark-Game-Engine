@@ -167,7 +167,8 @@ impl ApplicationHandler for EditorApp {
             .with_min_inner_size(LogicalSize::new(
                 MIN_EDITOR_LOGICAL_WIDTH,
                 MIN_EDITOR_LOGICAL_HEIGHT,
-            ));
+            ))
+            .with_visible(false);
         let window = match event_loop.create_window(attrs) {
             Ok(window) => Arc::new(window),
             Err(err) => {
@@ -176,6 +177,7 @@ impl ApplicationHandler for EditorApp {
                 return;
             }
         };
+        let visible_window = window.clone();
 
         match pollster::block_on(EguiEditorRenderer::new(window)) {
             Ok(renderer) => {
@@ -212,6 +214,8 @@ impl ApplicationHandler for EditorApp {
                 if !self.start_runtime(event_loop) {
                     return;
                 }
+                visible_window.set_visible(true);
+                info!("editor window shown after renderer readiness");
                 renderer.request_redraw();
                 self.renderer = Some(renderer);
             }

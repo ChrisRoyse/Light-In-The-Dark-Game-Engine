@@ -21,6 +21,8 @@ impl EditorShellRuntime {
         validate_pixels_per_point(pixels_per_point)?;
         let minimap = self.panel_rect(DockPanelKind::Minimap);
         let status = self.panel_rect(DockPanelKind::StatusStrip);
+        let viewport_capture =
+            self.viewport_rect_for_surface(physical_width, physical_height, pixels_per_point)?;
         Ok(EditorShellRuntimeEvidence {
             frontend_kind: "egui_wgpu_operational_editor",
             layout_units: "egui_points",
@@ -42,6 +44,13 @@ impl EditorShellRuntime {
                 self.plan.viewport.rect_px,
                 pixels_per_point,
             )?,
+            viewport_capture_region: format!(
+                "{},{},{}x{}",
+                viewport_capture.x,
+                viewport_capture.y,
+                viewport_capture.width,
+                viewport_capture.height
+            ),
             minimap_rect: minimap.map(rect_summary).unwrap_or_default(),
             minimap_rect_physical: minimap
                 .map(|rect| physical_rect_summary(rect, pixels_per_point))
@@ -154,6 +163,7 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_dock_panels_physical={}\n\
          shell_viewport_rect={}\n\
          shell_viewport_rect_physical={}\n\
+         shell_viewport_capture_region={}\n\
          shell_minimap_rect={}\n\
          shell_minimap_rect_physical={}\n\
          shell_status_rect={}\n\
@@ -193,6 +203,7 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.dock_panels_physical,
         evidence.viewport_rect,
         evidence.viewport_rect_physical,
+        evidence.viewport_capture_region,
         evidence.minimap_rect,
         evidence.minimap_rect_physical,
         evidence.status_rect,

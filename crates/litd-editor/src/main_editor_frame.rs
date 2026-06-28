@@ -1,4 +1,4 @@
-use egui::Stroke;
+use egui::{Stroke, UiBuilder};
 
 use super::*;
 
@@ -34,21 +34,28 @@ pub(super) fn fixed_panel(
         .order(egui::Order::Foreground)
         .show(ctx, |ui| {
             let panel_size = size(rect);
-            ui.set_min_size(panel_size);
-            ui.set_max_size(panel_size);
-            let margin = panel_margin(panel_size);
-            egui::Frame::default()
-                .fill(PANEL_BG)
-                .stroke(Stroke::new(1.0, GOLD_DEEP))
-                .corner_radius(egui::CornerRadius::same(radius))
-                .inner_margin(egui::Margin::same(margin))
-                .show(ui, |ui| {
-                    let inset = f32::from(margin) * 2.0;
-                    let inner_size = (panel_size - egui::vec2(inset, inset)).max(egui::Vec2::ZERO);
-                    ui.set_min_size(inner_size);
-                    ui.set_max_size(inner_size);
-                    add_contents(ui);
-                });
+            let panel_rect = egui::Rect::from_min_size(ui.min_rect().min, panel_size);
+            ui.shrink_clip_rect(panel_rect);
+            ui.scope_builder(UiBuilder::new().max_rect(panel_rect), |ui| {
+                ui.set_min_size(panel_size);
+                ui.set_max_size(panel_size);
+                ui.shrink_clip_rect(panel_rect);
+                let margin = panel_margin(panel_size);
+                egui::Frame::default()
+                    .fill(PANEL_BG)
+                    .stroke(Stroke::new(1.0, GOLD_DEEP))
+                    .corner_radius(egui::CornerRadius::same(radius))
+                    .inner_margin(egui::Margin::same(margin))
+                    .show(ui, |ui| {
+                        ui.shrink_clip_rect(panel_rect);
+                        let inset = f32::from(margin) * 2.0;
+                        let inner_size =
+                            (panel_size - egui::vec2(inset, inset)).max(egui::Vec2::ZERO);
+                        ui.set_min_size(inner_size);
+                        ui.set_max_size(inner_size);
+                        add_contents(ui);
+                    });
+            });
         });
 }
 

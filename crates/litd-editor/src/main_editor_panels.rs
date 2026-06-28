@@ -453,10 +453,30 @@ impl EditorShellRuntime {
 
 fn compact_slider(ui: &mut egui::Ui, label: &str, value: &mut f32, range: RangeInclusive<f32>) {
     ui.horizontal(|ui| {
+        let available = panel_width(ui);
+        let label_width = 74.0_f32.min(available * 0.42);
+        let value_width = if available < 210.0 { 34.0 } else { 44.0 };
+        let slider_width = (available - label_width - value_width - 14.0).max(42.0);
+        let value_text = compact_slider_value(label, *value);
         ui.add_sized(
-            [74.0, 18.0],
+            [label_width, 18.0],
             egui::Label::new(RichText::new(label).color(TEXT_DIM).size(12.0)),
         );
-        ui.add(egui::Slider::new(value, range).show_value(true));
+        ui.add_sized(
+            [slider_width, 18.0],
+            egui::Slider::new(value, range).show_value(false),
+        );
+        ui.add_sized(
+            [value_width, 18.0],
+            egui::Label::new(RichText::new(value_text).color(TEXT).size(12.0)),
+        );
     });
+}
+
+fn compact_slider_value(label: &str, value: f32) -> String {
+    if label == "Falloff" || label.starts_with("Scale") {
+        format!("{value:.2}")
+    } else {
+        format!("{value:.0}")
+    }
 }
