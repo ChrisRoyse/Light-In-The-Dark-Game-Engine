@@ -12,20 +12,25 @@ use crate::{
 
 #[path = "editor_world_gpu.rs"]
 mod editor_world_gpu;
+#[path = "editor_world_post.rs"]
+mod editor_world_post;
 #[path = "editor_world_reference_scene.rs"]
 mod editor_world_reference_scene;
 #[path = "editor_world_scene.rs"]
 mod editor_world_scene;
 
 use editor_world_gpu::{
-    DepthTarget, GpuEditorWorldTexture, TextureColorSpace, bind_group, bind_group_layout, pipeline,
+    DepthTarget, GpuEditorWorldTexture, TextureColorSpace, additive_pipeline, bind_group,
+    bind_group_layout, pipeline,
 };
+use editor_world_post::{EDITOR_WORLD_HDR_FORMAT, EditorWorldPost};
 use editor_world_reference_scene::build_reference_scene;
 pub use editor_world_scene::{
     EditorWorldSceneBuffers, EditorWorldSceneMetadata, EditorWorldTextureData,
 };
 
 pub const EDITOR_WORLD_WGSL: &str = include_str!("editor_world.wgsl");
+pub const EDITOR_WORLD_POST_WGSL: &str = editor_world_post::EDITOR_WORLD_POST_WGSL;
 pub(super) const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -159,6 +164,10 @@ pub struct EditorWorldRenderEvidence {
     pub metallic_roughness_texture_height: u32,
     pub metallic_roughness_texture_bytes: u32,
     pub shader_label: &'static str,
+    pub post_shader_label: &'static str,
+    pub hdr_format: &'static str,
+    pub additive_blend_mode: &'static str,
+    pub bloom_passes: u32,
     pub depth_format: &'static str,
     pub viewport_rect: String,
     pub vertex_count: u32,
@@ -170,6 +179,7 @@ pub struct EditorWorldRenderEvidence {
 
 pub struct EditorWorldRenderer {
     pipeline: wgpu::RenderPipeline,
+    additive_pipeline: wgpu::RenderPipeline,
     uniform_buffer: wgpu::Buffer,
     uniform_bind_group: wgpu::BindGroup,
     _base_color_texture: GpuEditorWorldTexture,
@@ -180,6 +190,8 @@ pub struct EditorWorldRenderer {
     scene: EditorWorldSceneMetrics,
     scene_metadata: EditorWorldSceneMetadata,
     depth: DepthTarget,
+    post: EditorWorldPost,
+    surface_format: wgpu::TextureFormat,
 }
 
 impl EditorWorldRenderer {
@@ -249,7 +261,10 @@ impl EditorWorldRenderer {
             &normal_texture,
             &metallic_roughness_texture,
         );
-        let pipeline = pipeline(device, &bind_group_layout, surface_format);
+        let pipeline = pipeline(device, &bind_group_layout, EDITOR_WORLD_HDR_FORMAT);
+        let additive_pipeline =
+            additive_pipeline(device, &bind_group_layout, EDITOR_WORLD_HDR_FORMAT);
+        let post = EditorWorldPost::new(device, surface_width, surface_height, surface_format);
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("litd-editor-world-vertices"),
             contents: bytemuck::cast_slice(&scene_buffers.vertices),
@@ -262,6 +277,7 @@ impl EditorWorldRenderer {
         });
         Ok(Self {
             pipeline,
+            additive_pipeline,
             uniform_buffer,
             uniform_bind_group,
             _base_color_texture: base_color_texture,
@@ -272,6 +288,8 @@ impl EditorWorldRenderer {
             scene,
             scene_metadata,
             depth: DepthTarget::new(device, surface_width, surface_height),
+            post,
+            surface_format,
         })
     }
 
@@ -292,23 +310,80 @@ impl EditorWorldRenderer {
         }
         self.depth
             .resize_if_needed(device, surface_width, surface_height);
+        self.post
+            .resize_if_needed(device, surface_width, surface_height, self.surface_format);
         let uniform = EditorWorldUniform::new(camera, viewport.aspect_ratio());
         queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniform));
+        self.post.update_uniform(queue);
         Ok(self.evidence(viewport))
     }
 
-    pub fn depth_attachment(&self) -> wgpu::RenderPassDepthStencilAttachment<'_> {
+    fn depth_attachment(
+        &self,
+        load: wgpu::LoadOp<f32>,
+    ) -> wgpu::RenderPassDepthStencilAttachment<'_> {
         wgpu::RenderPassDepthStencilAttachment {
             view: &self.depth.view,
             depth_ops: Some(wgpu::Operations {
-                load: wgpu::LoadOp::Clear(1.0),
+                load,
                 store: wgpu::StoreOp::Store,
             }),
             stencil_ops: None,
         }
     }
 
-    pub fn draw<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>, viewport: EditorViewportRect) {
+    pub fn render(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        output: &wgpu::TextureView,
+        viewport: EditorViewportRect,
+        clear_color: wgpu::Color,
+    ) {
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("litd-editor-world-hdr-opaque-pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: self.post.scene_view(),
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(clear_color),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: Some(self.depth_attachment(wgpu::LoadOp::Clear(1.0))),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            self.draw_with_pipeline(&mut pass, viewport, &self.pipeline);
+        }
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("litd-editor-world-additive-emissive-pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: self.post.emissive_view(),
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: Some(self.depth_attachment(wgpu::LoadOp::Load)),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            self.draw_with_pipeline(&mut pass, viewport, &self.additive_pipeline);
+        }
+        self.post.run_postprocess(encoder, output, clear_color);
+    }
+
+    fn draw_with_pipeline<'a>(
+        &'a self,
+        pass: &mut wgpu::RenderPass<'a>,
+        viewport: EditorViewportRect,
+        pipeline: &'a wgpu::RenderPipeline,
+    ) {
         pass.set_viewport(
             viewport.x as f32,
             viewport.y as f32,
@@ -318,11 +393,15 @@ impl EditorWorldRenderer {
             1.0,
         );
         pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
-        pass.set_pipeline(&self.pipeline);
+        pass.set_pipeline(pipeline);
         pass.set_bind_group(0, &self.uniform_bind_group, &[]);
         pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
         pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(0..self.scene.index_count, 0, 0..1);
+    }
+
+    pub fn render_graph_passes(&self) -> u32 {
+        2 + self.post.postprocess_pass_count()
     }
 
     pub fn scene_metrics(&self) -> EditorWorldSceneMetrics {
@@ -360,6 +439,10 @@ impl EditorWorldRenderer {
                 .metallic_roughness_texture_height,
             metallic_roughness_texture_bytes: self.scene_metadata.metallic_roughness_texture_bytes,
             shader_label: "litd-editor-world-shader",
+            post_shader_label: "litd-editor-world-post-shader",
+            hdr_format: "Rgba16Float",
+            additive_blend_mode: "one_plus_one_additive",
+            bloom_passes: self.post.bloom_pass_count(),
             depth_format: "Depth32Float",
             viewport_rect: format!(
                 "{},{}->{},{}",
@@ -372,7 +455,7 @@ impl EditorWorldRenderer {
             index_count: self.scene.index_count,
             triangle_count: self.scene.triangle_count,
             mesh_primitives: self.scene.mesh_primitives,
-            draw_calls: 1,
+            draw_calls: self.render_graph_passes(),
         }
     }
 }

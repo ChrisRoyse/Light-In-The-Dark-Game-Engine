@@ -1,13 +1,10 @@
 use std::{
-    env,
     sync::Arc,
     time::{Duration, Instant},
 };
 
 use egui_wgpu::{Renderer, RendererOptions, ScreenDescriptor};
-use litd_editor::asset_scene::{
-    EditorAssetSceneReport, EditorWorldMapReport, load_default_editor_world_asset_scene,
-};
+use litd_editor::asset_scene::load_default_editor_world_asset_scene;
 use litd_engine::{
     EngineError,
     gpu::{AdapterReport, engine_instance_descriptor},
@@ -23,6 +20,7 @@ use crate::main_editor_ui::{
     EditorShellRuntime, EditorShellRuntimeEvidence, logical_surface_size_from_physical,
     validate_pixels_per_point,
 };
+use crate::main_egui_minimap::editor_shell_scene_report;
 use crate::main_egui_scale::{drawable_size, editor_chrome_zoom_factor, non_zero_size};
 use crate::main_egui_style::apply_editor_style;
 use crate::main_egui_surface::{adapter_report, color_array, preferred_egui_surface_format};
@@ -34,10 +32,6 @@ const CLEAR_COLOR: wgpu::Color = wgpu::Color {
     b: 0.086,
     a: 1.0,
 };
-const MINIMAP_PROFILE_ENV: &str = "LITD_EDITOR_MINIMAP_PROFILE";
-const MINIMAP_PROFILE_DEFAULT: &str = "default";
-const MINIMAP_PROFILE_EMPTY_AUTHORING: &str = "empty_authoring";
-
 pub struct EguiEditorRenderer {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
@@ -117,6 +111,7 @@ impl EguiEditorRenderer {
             logical_height,
             &shell_scene_report,
         )?;
+        device.push_error_scope(wgpu::ErrorFilter::Validation);
         let world_renderer = EditorWorldRenderer::new_with_scene(
             &device,
             &queue,
@@ -125,6 +120,12 @@ impl EguiEditorRenderer {
             size.height,
             asset_scene.scene,
         )?;
+        if let Some(error) = device.pop_error_scope().await {
+            return Err(EngineError::EditorWorldRendererInvalidConfig {
+                field: "editor_world.wgpu_validation".to_string(),
+                reason: error.to_string(),
+            });
+        }
 
         Ok(Self {
             window,
@@ -152,7 +153,7 @@ impl EguiEditorRenderer {
             present_mode: format!("{:?}", self.config.present_mode),
             width: self.config.width,
             height: self.config.height,
-            render_graph_passes: 2,
+            render_graph_passes: self.render_graph_passes(),
             clear_color: color_array(CLEAR_COLOR),
             budget: self.budget,
         }
@@ -259,6 +260,7 @@ impl EguiEditorRenderer {
             world_viewport,
             world_camera,
         )?;
+        self.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -279,24 +281,8 @@ impl EguiEditorRenderer {
         let view = surface_texture
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
-        {
-            let mut world_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("litd-editor-world-render-pass"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(CLEAR_COLOR),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: Some(self.world_renderer.depth_attachment()),
-                timestamp_writes: None,
-                occlusion_query_set: None,
-            });
-            self.world_renderer.draw(&mut world_pass, world_viewport);
-        }
+        self.world_renderer
+            .render(&mut encoder, &view, world_viewport, CLEAR_COLOR);
         {
             let render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("litd-editor-egui-render-pass"),
@@ -321,6 +307,12 @@ impl EguiEditorRenderer {
         }
         self.queue
             .submit(user_commands.into_iter().chain([encoder.finish()]));
+        if let Some(error) = pollster::block_on(self.device.pop_error_scope()) {
+            return Err(EngineError::EditorWorldRendererInvalidConfig {
+                field: "editor_world.frame_wgpu_validation".to_string(),
+                reason: error.to_string(),
+            });
+        }
         for id in &full_output.textures_delta.free {
             self.egui_renderer.free_texture(id);
         }
@@ -333,7 +325,7 @@ impl EguiEditorRenderer {
             frame_index: self.frame_index,
             width: self.config.width,
             height: self.config.height,
-            render_graph_passes: 2,
+            render_graph_passes: self.render_graph_passes(),
             draw_calls,
             allocations: 0,
             frame_ns: started.elapsed().as_nanos(),
@@ -375,6 +367,10 @@ impl EguiEditorRenderer {
 
     pub fn frame_duration_hint() -> Duration {
         Duration::from_millis(16)
+    }
+
+    fn render_graph_passes(&self) -> u32 {
+        self.world_renderer.render_graph_passes() + 1
     }
 
     fn acquire_surface_texture(&mut self) -> Result<wgpu::SurfaceTexture, EngineError> {
@@ -471,63 +467,4 @@ fn target_pixels_per_point(window: &Window, chrome_zoom_factor: f32) -> Result<f
     let pixels_per_point = window.scale_factor() as f32 * chrome_zoom_factor;
     validate_pixels_per_point(pixels_per_point)?;
     Ok(pixels_per_point)
-}
-
-fn editor_shell_scene_report(
-    report: &EditorAssetSceneReport,
-) -> Result<EditorAssetSceneReport, EngineError> {
-    match env::var(MINIMAP_PROFILE_ENV) {
-        Ok(value) => match normalize_minimap_profile(&value).as_str() {
-            MINIMAP_PROFILE_DEFAULT => Ok(report.clone()),
-            MINIMAP_PROFILE_EMPTY_AUTHORING => empty_authoring_minimap_report(report),
-            _ => Err(EngineError::UiRenderInvalidConfig {
-                field: "editor.minimap.profile".to_string(),
-                reason: format!(
-                    "unknown {MINIMAP_PROFILE_ENV} '{value}'; expected '{MINIMAP_PROFILE_DEFAULT}' or '{MINIMAP_PROFILE_EMPTY_AUTHORING}'"
-                ),
-            }),
-        },
-        Err(env::VarError::NotPresent) => Ok(report.clone()),
-        Err(err) => Err(EngineError::UiRenderInvalidConfig {
-            field: "editor.minimap.profile".to_string(),
-            reason: format!("{MINIMAP_PROFILE_ENV}: {err}"),
-        }),
-    }
-}
-
-fn empty_authoring_minimap_report(
-    report: &EditorAssetSceneReport,
-) -> Result<EditorAssetSceneReport, EngineError> {
-    let mut report = report.clone();
-    report.world_map = EditorWorldMapReport::new(
-        report.world_map.source_kind.clone(),
-        report.world_map.bounds_min,
-        report.world_map.bounds_max,
-        report.world_map.outline.clone(),
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
-    )?;
-    Ok(report)
-}
-
-fn normalize_minimap_profile(value: &str) -> String {
-    value.trim().to_ascii_lowercase().replace([' ', '-'], "_")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn minimap_profile_normalization_accepts_cli_friendly_spellings() {
-        assert_eq!(
-            normalize_minimap_profile(" empty-authoring "),
-            MINIMAP_PROFILE_EMPTY_AUTHORING
-        );
-        assert_eq!(
-            normalize_minimap_profile("DEFAULT"),
-            MINIMAP_PROFILE_DEFAULT
-        );
-    }
 }

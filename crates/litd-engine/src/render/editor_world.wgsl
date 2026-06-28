@@ -17,15 +17,6 @@ var normal_texture: texture_2d<f32>;
 @group(0) @binding(4)
 var metallic_roughness_texture: texture_2d<f32>;
 
-fn litd_editor_world_tonemap_aces(color: vec3<f32>) -> vec3<f32> {
-    let a = 2.51;
-    let b = 0.03;
-    let c = 2.43;
-    let d = 0.59;
-    let e = 0.14;
-    return clamp((color * (a * color + vec3<f32>(b))) / (color * (c * color + vec3<f32>(d)) + vec3<f32>(e)), vec3<f32>(0.0), vec3<f32>(1.0));
-}
-
 struct VertexIn {
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
@@ -60,6 +51,30 @@ fn litd_editor_world_vs(input: VertexIn) -> VertexOut {
 
 @fragment
 fn litd_editor_world_fs(input: VertexOut) -> @location(0) vec4<f32> {
+    let lit = litd_editor_world_lighting(input);
+    return vec4<f32>(max(lit, vec3<f32>(0.0)), 1.0);
+}
+
+@fragment
+fn litd_editor_world_emissive_fs(input: VertexOut) -> @location(0) vec4<f32> {
+    let sampled_base = textureSample(base_color_texture, world_sampler, input.uv);
+    let alpha_cutoff = input.material_pbr.w;
+    if alpha_cutoff > 0.0 && sampled_base.a < alpha_cutoff {
+        discard;
+    }
+    let emissive_strength = clamp(input.color_emissive.a, 0.0, 8.0);
+    if emissive_strength <= 0.04 {
+        discard;
+    }
+    let geometric_normal = normalize(input.normal);
+    let to_camera = normalize(world.camera_pos.xyz - input.world_position);
+    let rim = pow(1.0 - clamp(dot(geometric_normal, to_camera), 0.0, 1.0), 2.0);
+    let additive_alpha = clamp(smoothstep(0.05, 2.0, emissive_strength), 0.0, 1.0);
+    let glow = input.color_emissive.rgb * emissive_strength * (1.0 + rim * 1.75);
+    return vec4<f32>(glow * additive_alpha, additive_alpha);
+}
+
+fn litd_editor_world_lighting(input: VertexOut) -> vec3<f32> {
     let geometric_normal = normalize(input.normal);
     let tangent = normalize(input.tangent.xyz - geometric_normal * dot(geometric_normal, input.tangent.xyz));
     let bitangent = normalize(cross(geometric_normal, tangent) * input.tangent.w);
@@ -105,10 +120,7 @@ fn litd_editor_world_fs(input: VertexOut) -> @location(0) vec4<f32> {
     let fog = clamp((distance - fog_start) / fog_range, 0.0, fog_max);
     lit = mix(lit, world.fog_color.rgb, fog);
     let bloom_hint = smoothstep(0.35, 2.5, emissive_strength);
-    lit += emissive_color * (1.10 + emissive_strength * 0.32);
-    lit += emissive_color * bloom_hint * (0.16 + rim * 0.52);
-
-    let exposure = world.params.w;
-    let mapped = litd_editor_world_tonemap_aces(lit * exposure);
-    return vec4<f32>(pow(mapped, vec3<f32>(1.0 / 2.2)), 1.0);
+    lit += emissive_color * (0.58 + emissive_strength * 0.12);
+    lit += emissive_color * bloom_hint * (0.08 + rim * 0.22);
+    return lit;
 }

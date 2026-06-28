@@ -9,6 +9,7 @@ mod fail_loud;
 mod main_build_identity;
 mod main_editor_assets;
 mod main_editor_ui;
+mod main_egui_minimap;
 mod main_egui_renderer;
 mod main_egui_scale;
 mod main_egui_style;

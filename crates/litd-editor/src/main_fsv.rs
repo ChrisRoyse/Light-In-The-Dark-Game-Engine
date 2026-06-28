@@ -89,6 +89,10 @@ pub fn write_fsv_stats(
              world_metallic_roughness_texture_height={}\n\
              world_metallic_roughness_texture_bytes={}\n\
              world_shader_label={}\n\
+             world_post_shader_label={}\n\
+             world_hdr_format={}\n\
+             world_additive_blend_mode={}\n\
+             world_bloom_passes={}\n\
              world_depth_format={}\n\
              world_viewport_rect={}\n\
              world_vertex_count={}\n\
@@ -177,6 +181,10 @@ pub fn write_fsv_stats(
             snapshot.world.metallic_roughness_texture_height,
             snapshot.world.metallic_roughness_texture_bytes,
             snapshot.world.shader_label,
+            snapshot.world.post_shader_label,
+            snapshot.world.hdr_format,
+            snapshot.world.additive_blend_mode,
+            snapshot.world.bloom_passes,
             snapshot.world.depth_format,
             snapshot.world.viewport_rect,
             snapshot.world.vertex_count,

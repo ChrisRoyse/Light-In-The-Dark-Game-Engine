@@ -62,7 +62,11 @@ fn reference_scene_is_real_indexed_geometry() {
 
 #[test]
 fn editor_world_shader_keeps_hdr_emissive_and_tonemap_contract() {
-    assert!(EDITOR_WORLD_WGSL.contains("litd_editor_world_tonemap_aces"));
+    assert!(EDITOR_WORLD_WGSL.contains("litd_editor_world_emissive_fs"));
     assert!(EDITOR_WORLD_WGSL.contains("emissive_strength"));
     assert!(EDITOR_WORLD_WGSL.contains("bloom_hint"));
+    assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_blur_horizontal_fs"));
+    assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_blur_vertical_fs"));
+    assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_composite_fs"));
+    assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_post_tonemap_aces"));
 }
