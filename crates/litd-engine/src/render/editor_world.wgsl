@@ -77,8 +77,12 @@ fn litd_editor_world_fs(input: VertexOut) -> @location(0) vec4<f32> {
         * mix(0.42, 0.92, metallic)
         * (1.0 - roughness * 0.72);
     let rim = pow(1.0 - clamp(dot(normal, to_camera), 0.0, 1.0), 2.0) * 0.32;
-    let sampled_base = textureSample(base_color_texture, world_sampler, input.uv).rgb;
-    let base = sampled_base * input.color_emissive.rgb;
+    let sampled_base = textureSample(base_color_texture, world_sampler, input.uv);
+    let alpha_cutoff = input.material_pbr.w;
+    if alpha_cutoff > 0.0 && sampled_base.a < alpha_cutoff {
+        discard;
+    }
+    let base = sampled_base.rgb * input.color_emissive.rgb;
     let emissive = input.color_emissive.a;
     let diffuse = base * (1.0 - metallic * 0.55);
     var lit = diffuse * (0.22 + ndotl * 0.88) + vec3<f32>(specular) + base * emissive * 2.4;

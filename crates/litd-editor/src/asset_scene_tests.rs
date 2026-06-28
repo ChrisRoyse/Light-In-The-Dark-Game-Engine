@@ -71,6 +71,68 @@ fn loads_real_polyhaven_gltf_as_editor_world_scene() {
 }
 
 #[test]
+fn default_editor_world_uses_real_stylized_nature_composition() {
+    let loaded = load_default_editor_world_asset_scene().unwrap();
+    let report = loaded.report;
+
+    assert_eq!(
+        report.product_id,
+        "litd.asset.composition.stylized_nature_ed11_v1"
+    );
+    assert_eq!(
+        report.source_relative_path,
+        "extracted/quaternius/manual-game-kit/stylizednaturemegakit/Stylized_Nature_MegaKit_Standard"
+    );
+    assert_eq!(
+        report.source_sha256,
+        "298f6732b872e4cf7b30e6e7abf9641c7f6dc6b326df37ac089533ed7e3d58c9"
+    );
+    assert!(report.dependency_count >= 40);
+    assert!(report.material_count >= 20);
+    assert!(report.texture_count >= 20);
+    assert!(report.image_count >= 20);
+    assert!(
+        report.base_color_texture_source_path.starts_with(
+            "generated://texture-atlas/stylized-nature-base-color?tile_size=512&tiles="
+        )
+    );
+    assert_eq!(report.base_color_texture_width, 4096);
+    assert_eq!(report.base_color_texture_height, 4096);
+    assert_eq!(report.base_color_texture_bytes, 67_108_864);
+    assert_eq!(
+        report.normal_texture_source_path,
+        "generated://gltf-spec-default/normal-flat"
+    );
+    assert_eq!(
+        report.metallic_roughness_texture_source_path,
+        "generated://gltf-spec-default/metallic-roughness"
+    );
+    assert!(report.vertex_count > 10_000);
+    assert_eq!(report.index_count % 3, 0);
+    assert!(report.triangle_count > 3_000);
+    assert!(report.mesh_primitives >= 30);
+    assert!(report.fitted_bounds_min[0] < -70.0);
+    assert!(report.fitted_bounds_max[0] > 55.0);
+    assert!(report.fitted_bounds_min[2] < -55.0);
+    assert!(report.fitted_bounds_max[2] > 50.0);
+    println!(
+        "asset_scene_default_composition source={} sha={} dependencies={} materials={} textures={} images={} vertices={} indices={} triangles={} primitives={} bounds_min={:?} bounds_max={:?}",
+        report.source_relative_path,
+        report.source_sha256,
+        report.dependency_count,
+        report.material_count,
+        report.texture_count,
+        report.image_count,
+        report.vertex_count,
+        report.index_count,
+        report.triangle_count,
+        report.mesh_primitives,
+        report.fitted_bounds_min,
+        report.fitted_bounds_max
+    );
+}
+
+#[test]
 fn flat_color_gltf_mesh_fails_loud_without_base_color_texture() {
     let product =
         real_product("sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf");

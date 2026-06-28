@@ -7,10 +7,10 @@ use litd_engine::{
 };
 
 use crate::{
-    asset_products::{AssetProduct, AssetProductKind, product_from_vault_record},
+    asset_products::{AssetProduct, AssetProductKind},
+    asset_scene_composition::load_composed_editor_world_asset_scene,
     asset_scene_geometry::{SceneBuild, append_node},
     asset_scene_texture::imported_pbr_textures,
-    asset_vault::AssetVaultCatalog,
     gltf_validation::validate_gltf_source,
 };
 
@@ -53,18 +53,7 @@ pub struct EditorAssetSceneReport {
 }
 
 pub fn load_default_editor_world_asset_scene() -> Result<LoadedEditorAssetScene, EngineError> {
-    let catalog = AssetVaultCatalog::load_default_cached()?;
-    let record = catalog
-        .records()
-        .iter()
-        .find(|record| record.relative_path == DEFAULT_EDITOR_WORLD_GLTF)
-        .cloned()
-        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-            field: "editor.asset_scene.default_record".to_string(),
-            reason: format!("missing default editor world glTF record {DEFAULT_EDITOR_WORLD_GLTF}"),
-        })?;
-    let product = product_from_vault_record(&record)?;
-    load_editor_world_asset_scene(&product)
+    load_composed_editor_world_asset_scene()
 }
 
 pub fn load_editor_world_asset_scene(

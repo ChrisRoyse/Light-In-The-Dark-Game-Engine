@@ -1,0 +1,240 @@
+use litd_engine::{EngineError, render::editor_world::EditorWorldTextureData};
+
+use super::invalid_composition;
+
+const TILE_SIZE: u32 = 512;
+const ATLAS_COLUMNS: u32 = 8;
+const ATLAS_ROWS: u32 = 8;
+const ATLAS_SIZE: u32 = TILE_SIZE * ATLAS_COLUMNS;
+const MAX_TILES: usize = (ATLAS_COLUMNS * ATLAS_ROWS) as usize;
+
+#[derive(Debug, Clone, Copy)]
+pub(super) struct AtlasRegion {
+    tile_index: usize,
+}
+
+impl AtlasRegion {
+    pub(super) fn map_uv(self, uv: [f32; 2]) -> [f32; 2] {
+        let col = (self.tile_index as u32) % ATLAS_COLUMNS;
+        let row = (self.tile_index as u32) / ATLAS_COLUMNS;
+        let margin = 1.0_f32;
+        let span = TILE_SIZE as f32 - margin * 2.0;
+        let local_u = uv[0].rem_euclid(1.0);
+        let local_v = uv[1].rem_euclid(1.0);
+        [
+            (col as f32 * TILE_SIZE as f32 + margin + local_u * span) / ATLAS_SIZE as f32,
+            (row as f32 * TILE_SIZE as f32 + margin + local_v * span) / ATLAS_SIZE as f32,
+        ]
+    }
+}
+
+#[derive(Debug, Clone)]
+struct AtlasTile {
+    source_path: String,
+    region: AtlasRegion,
+}
+
+pub(super) struct TextureAtlasBuilder {
+    rgba8: Vec<u8>,
+    tiles: Vec<AtlasTile>,
+}
+
+impl TextureAtlasBuilder {
+    pub(super) fn new() -> Self {
+        let mut atlas = Self {
+            rgba8: vec![255; (ATLAS_SIZE * ATLAS_SIZE * 4) as usize],
+            tiles: Vec::new(),
+        };
+        atlas.tiles.push(AtlasTile {
+            source_path: "generated://gltf-spec-default/base-color-white".to_string(),
+            region: AtlasRegion { tile_index: 0 },
+        });
+        atlas
+    }
+
+    pub(super) fn region_for_material(
+        &mut self,
+        material: &gltf::Material<'_>,
+        scene_source_relative_path: &str,
+        images: &[gltf::image::Data],
+    ) -> Result<AtlasRegion, EngineError> {
+        let Some(info) = material.pbr_metallic_roughness().base_color_texture() else {
+            return Ok(self.tiles[0].region);
+        };
+        let texture = info.texture();
+        let image = texture.source();
+        let source_path = image_source_relative_path(scene_source_relative_path, &image);
+        if let Some(tile) = self
+            .tiles
+            .iter()
+            .find(|tile| tile.source_path == source_path)
+        {
+            return Ok(tile.region);
+        }
+        let image_data =
+            images
+                .get(image.index())
+                .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+                    field: "editor.asset_scene.composition.atlas.image".to_string(),
+                    reason: format!(
+                        "{} references missing imported image {}",
+                        source_path,
+                        image.index()
+                    ),
+                })?;
+        self.push_tile(source_path, image_data)
+    }
+
+    pub(super) fn into_texture_data(self) -> Result<EditorWorldTextureData, EngineError> {
+        EditorWorldTextureData::new(
+            "composition-base-color-atlas",
+            format!(
+                "generated://texture-atlas/stylized-nature-base-color?tile_size={TILE_SIZE}&tiles={}",
+                self.tiles.len()
+            ),
+            ATLAS_SIZE,
+            ATLAS_SIZE,
+            self.rgba8,
+        )
+    }
+
+    fn push_tile(
+        &mut self,
+        source_path: String,
+        image: &gltf::image::Data,
+    ) -> Result<AtlasRegion, EngineError> {
+        if self.tiles.len() >= MAX_TILES {
+            return invalid_composition(
+                "atlas.capacity",
+                format!("base-color atlas exceeds {MAX_TILES} texture tiles"),
+            );
+        }
+        validate_image(image, &source_path)?;
+        let region = AtlasRegion {
+            tile_index: self.tiles.len(),
+        };
+        self.copy_image_to_tile(region, image, &source_path)?;
+        self.tiles.push(AtlasTile {
+            source_path,
+            region,
+        });
+        Ok(region)
+    }
+
+    fn copy_image_to_tile(
+        &mut self,
+        region: AtlasRegion,
+        image: &gltf::image::Data,
+        source_path: &str,
+    ) -> Result<(), EngineError> {
+        let tile_col = region.tile_index as u32 % ATLAS_COLUMNS;
+        let tile_row = region.tile_index as u32 / ATLAS_COLUMNS;
+        for y in 0..TILE_SIZE {
+            let src_y = y * image.height / TILE_SIZE;
+            for x in 0..TILE_SIZE {
+                let src_x = x * image.width / TILE_SIZE;
+                let rgba = rgba_pixel(image, src_x, src_y, source_path)?;
+                let dst_x = tile_col * TILE_SIZE + x;
+                let dst_y = tile_row * TILE_SIZE + y;
+                let dst = ((dst_y * ATLAS_SIZE + dst_x) * 4) as usize;
+                self.rgba8[dst..dst + 4].copy_from_slice(&rgba);
+            }
+        }
+        Ok(())
+    }
+}
+
+fn validate_image(image: &gltf::image::Data, source_path: &str) -> Result<(), EngineError> {
+    if image.width == 0 || image.height == 0 {
+        return invalid_composition("atlas.image", format!("{source_path} has zero dimensions"));
+    }
+    let pixel_count = (image.width as usize)
+        .checked_mul(image.height as usize)
+        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+            field: "editor.asset_scene.composition.atlas.image.size".to_string(),
+            reason: format!("{source_path} dimensions overflow pixel count"),
+        })?;
+    let channels = match image.format {
+        gltf::image::Format::R8G8B8A8 => 4,
+        gltf::image::Format::R8G8B8 => 3,
+        format => {
+            return invalid_composition(
+                "atlas.image.format",
+                format!("{source_path} uses unsupported base-color format {format:?}"),
+            );
+        }
+    };
+    let expected =
+        pixel_count
+            .checked_mul(channels)
+            .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+                field: "editor.asset_scene.composition.atlas.image.bytes".to_string(),
+                reason: format!("{source_path} dimensions overflow byte count"),
+            })?;
+    if image.pixels.len() != expected {
+        return invalid_composition(
+            "atlas.image.bytes",
+            format!(
+                "{source_path} decoded byte count {} != expected {expected}",
+                image.pixels.len()
+            ),
+        );
+    }
+    Ok(())
+}
+
+fn rgba_pixel(
+    image: &gltf::image::Data,
+    x: u32,
+    y: u32,
+    source_path: &str,
+) -> Result<[u8; 4], EngineError> {
+    if x >= image.width || y >= image.height {
+        return invalid_composition(
+            "atlas.image.coordinates",
+            format!("{source_path} sample coordinate {x},{y} exceeds image dimensions"),
+        );
+    }
+    let pixel = (y as usize * image.width as usize) + x as usize;
+    match image.format {
+        gltf::image::Format::R8G8B8A8 => {
+            let offset = pixel * 4;
+            Ok([
+                image.pixels[offset],
+                image.pixels[offset + 1],
+                image.pixels[offset + 2],
+                image.pixels[offset + 3],
+            ])
+        }
+        gltf::image::Format::R8G8B8 => {
+            let offset = pixel * 3;
+            Ok([
+                image.pixels[offset],
+                image.pixels[offset + 1],
+                image.pixels[offset + 2],
+                255,
+            ])
+        }
+        format => invalid_composition(
+            "atlas.image.format",
+            format!("{source_path} uses unsupported base-color format {format:?}"),
+        ),
+    }
+}
+
+fn image_source_relative_path(scene_source_relative_path: &str, image: &gltf::Image<'_>) -> String {
+    match image.source() {
+        gltf::image::Source::Uri { uri, .. } => {
+            if uri.starts_with("data:") {
+                format!("{}#image[{}]", scene_source_relative_path, image.index())
+            } else if let Some((parent, _)) = scene_source_relative_path.rsplit_once('/') {
+                format!("{parent}/{uri}").replace('\\', "/")
+            } else {
+                uri.replace('\\', "/")
+            }
+        }
+        gltf::image::Source::View { .. } => {
+            format!("{}#image[{}]", scene_source_relative_path, image.index())
+        }
+    }
+}
