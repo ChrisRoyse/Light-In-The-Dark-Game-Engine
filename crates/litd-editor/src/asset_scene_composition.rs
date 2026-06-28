@@ -24,6 +24,8 @@ mod placements;
 mod terrain;
 #[path = "asset_scene_composition_atlas.rs"]
 mod texture_atlas;
+#[path = "asset_scene_composition_village.rs"]
+mod village;
 
 use architecture::{CASTLE_KIT_ASSET_ID, CASTLE_KIT_GLB_ROOT, architecture_placements};
 use citadel::{MODULAR_DUNGEON_GLB_ROOT, MODULAR_DUNGEON_KIT_ASSET_ID, citadel_placements};
@@ -34,6 +36,7 @@ use terrain::{
     add_selection_ring, island_outline_xz,
 };
 use texture_atlas::TextureAtlasBuilder;
+use village::{MEDIEVAL_VILLAGE_ASSET_ID, MEDIEVAL_VILLAGE_GLTF_ROOT, village_placements};
 
 const SCENE_NAME: &str = "vault_composition.stylized_nature_ed11_v1";
 const SCENE_ID: &str = "litd.asset.composition.stylized_nature_ed11_v1";
@@ -50,6 +53,7 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     let archive_record = source_archive_record(&catalog, STYLIZED_ASSET_ID)?;
     let castle_archive_record = source_archive_record(&catalog, CASTLE_KIT_ASSET_ID)?;
     let dungeon_archive_record = source_archive_record(&catalog, MODULAR_DUNGEON_KIT_ASSET_ID)?;
+    let village_archive_record = source_archive_record(&catalog, MEDIEVAL_VILLAGE_ASSET_ID)?;
     let mut build = CompositionBuild::default();
     let mut stats = CompositionStats::default();
     let mut texture_atlas = TextureAtlasBuilder::new();
@@ -63,6 +67,9 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     stats
         .source_paths
         .insert(dungeon_archive_record.relative_path.clone());
+    stats
+        .source_paths
+        .insert(village_archive_record.relative_path.clone());
 
     add_island_terrain(&mut build)?;
     add_path(&mut build)?;
@@ -99,6 +106,23 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
 
     for placement in citadel_placements() {
         let relative_path = format!("{MODULAR_DUNGEON_GLB_ROOT}/{}", placement.file_name);
+        let record = extracted_record(&catalog, &relative_path)?;
+        let import = append_asset(
+            record,
+            placement.asset_placement(),
+            &mut build,
+            &mut texture_atlas,
+        )?;
+        stats.source_paths.insert(record.relative_path.clone());
+        stats.source_paths.extend(import.source_paths);
+        stats.material_count += import.material_count;
+        stats.texture_count += import.texture_count;
+        stats.image_count += import.image_count;
+        stats.degenerate_triangle_count += import.degenerate_triangle_count;
+    }
+
+    for placement in village_placements() {
+        let relative_path = format!("{MEDIEVAL_VILLAGE_GLTF_ROOT}/{}", placement.file_name);
         let record = extracted_record(&catalog, &relative_path)?;
         let import = append_asset(
             record,
@@ -229,6 +253,15 @@ fn composition_map_report(
     );
     points.extend(
         citadel_placements()
+            .iter()
+            .map(|placement| EditorWorldMapPoint {
+                kind: placement.map_kind.to_string(),
+                world_xz: [placement.translation[0], placement.translation[2]],
+                radius: placement.map_radius,
+            }),
+    );
+    points.extend(
+        village_placements()
             .iter()
             .map(|placement| EditorWorldMapPoint {
                 kind: placement.map_kind.to_string(),

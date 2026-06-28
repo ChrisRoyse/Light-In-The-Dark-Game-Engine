@@ -228,6 +228,10 @@ fn marker_color(kind: &str) -> Color32 {
         "structure" => Color32::from_rgb(198, 170, 122),
         "foundation" => Color32::from_rgb(118, 118, 132),
         "wall" => Color32::from_rgb(160, 148, 128),
+        "tower" => Color32::from_rgb(192, 170, 148),
+        "roof" => Color32::from_rgb(152, 74, 62),
+        "stair" => Color32::from_rgb(144, 134, 118),
+        "prop" => Color32::from_rgb(150, 128, 104),
         "debris" => Color32::from_rgb(126, 111, 92),
         _ => Color32::from_rgb(184, 151, 92),
     }
