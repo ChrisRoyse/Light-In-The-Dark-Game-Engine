@@ -43,6 +43,10 @@ fn runtime_evidence_reports_operational_egui_shell() {
     );
     assert_eq!(evidence.minimap_navigation_count, 0);
     assert_eq!(evidence.last_minimap_navigation, "none");
+    assert_eq!(
+        evidence.minimap_viewport_world_rect,
+        "-36.6,-32.0->36.6,16.0"
+    );
     assert_eq!(evidence.asset_vault_record_count, catalog.record_count());
     assert_eq!(
         evidence.asset_vault_usable_record_count,
@@ -61,6 +65,44 @@ fn runtime_evidence_reports_operational_egui_shell() {
         catalog.download_source_count("quaternius")
     )));
     assert_ne!(evidence.selected_asset_label, "Unit_Knight");
+}
+
+#[test]
+fn empty_minimap_scene_keeps_world_outline_and_zero_visible_counts() {
+    let report = empty_minimap_scene_report_for_tests().unwrap();
+    let runtime = EditorShellRuntime::new_with_world_scene_report(1920.0, 1080.0, &report).unwrap();
+    let evidence = runtime.evidence();
+
+    assert_eq!(
+        evidence.minimap_feature_count,
+        report.world_map.outline.len()
+    );
+    assert_eq!(evidence.minimap_area_count, 0);
+    assert_eq!(evidence.minimap_marker_count, 0);
+    assert_eq!(evidence.minimap_ring_count, 0);
+    assert_eq!(evidence.minimap_visible_area_count, 0);
+    assert_eq!(evidence.minimap_visible_marker_count, 0);
+    assert_eq!(evidence.minimap_visible_ring_count, 0);
+    assert_eq!(
+        evidence.minimap_layer_state,
+        "areas=true;markers=true;rings=true"
+    );
+    assert_eq!(
+        evidence.minimap_viewport_world_rect,
+        "-36.6,-32.0->36.6,16.0"
+    );
+}
+
+#[test]
+fn minimap_viewport_world_rect_tracks_camera_distance() {
+    let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
+    let before = runtime.evidence().minimap_viewport_world_rect;
+
+    runtime.plan.viewport.camera.distance = 96.0;
+    let after = runtime.evidence().minimap_viewport_world_rect;
+
+    assert_eq!(before, "-36.6,-32.0->36.6,16.0");
+    assert_eq!(after, "-24.4,-24.0->24.4,8.0");
 }
 
 #[test]

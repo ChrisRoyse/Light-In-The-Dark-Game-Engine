@@ -23,6 +23,9 @@ impl EditorShellRuntime {
         let status = self.panel_rect(DockPanelKind::StatusStrip);
         let viewport_capture =
             self.viewport_rect_for_surface(physical_width, physical_height, pixels_per_point)?;
+        let camera = self.plan.viewport.camera;
+        let viewport_aspect =
+            (self.plan.viewport.rect_px.size().x / self.plan.viewport.rect_px.size().y).max(0.1);
         Ok(EditorShellRuntimeEvidence {
             frontend_kind: "egui_wgpu_operational_editor",
             layout_units: "egui_points",
@@ -63,12 +66,12 @@ impl EditorShellRuntime {
                 .unwrap_or_default(),
             camera: format!(
                 "target={:.1},{:.1},{:.1};distance={:.1};yaw={:.1};pitch={:.1}",
-                self.plan.viewport.camera.target_world.x,
-                self.plan.viewport.camera.target_world.y,
-                self.plan.viewport.camera.target_world.z,
-                self.plan.viewport.camera.distance,
-                self.plan.viewport.camera.yaw_degrees,
-                self.plan.viewport.camera.pitch_degrees,
+                camera.target_world.x,
+                camera.target_world.y,
+                camera.target_world.z,
+                camera.distance,
+                camera.yaw_degrees,
+                camera.pitch_degrees,
             ),
             reference_images: self.plan.reference_image_list(),
             mode_switch_count: self.mode_switch_count,
@@ -106,6 +109,11 @@ impl EditorShellRuntime {
                 .last_minimap_navigation_xz
                 .map(|xz| format!("{:.1},{:.1}", xz[0], xz[1]))
                 .unwrap_or_else(|| "none".to_string()),
+            minimap_viewport_world_rect: self.minimap.viewport_world_rect_summary(
+                [camera.target_world.x, camera.target_world.z],
+                camera.distance,
+                viewport_aspect,
+            )?,
             selected_asset_label: self.selected_asset_entry().label.clone(),
             asset_vault_record_count: self.asset_vault_record_count,
             asset_vault_usable_record_count: self.asset_vault_usable_record_count,
@@ -180,6 +188,7 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_minimap_visible_ring_count={}\n\
          shell_minimap_navigation_count={}\n\
          shell_last_minimap_navigation={}\n\
+         shell_minimap_viewport_world_rect={}\n\
          shell_selected_asset={}\n\
          shell_asset_vault_record_count={}\n\
          shell_asset_vault_usable_record_count={}\n\
@@ -226,6 +235,7 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.minimap_visible_ring_count,
         evidence.minimap_navigation_count,
         evidence.last_minimap_navigation,
+        evidence.minimap_viewport_world_rect,
         evidence.selected_asset_label,
         evidence.asset_vault_record_count,
         evidence.asset_vault_usable_record_count,

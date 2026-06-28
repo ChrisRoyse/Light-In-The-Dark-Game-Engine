@@ -34,16 +34,19 @@ impl EditorMinimapModel {
                 ),
             );
         }
-        if report.world_map.areas.is_empty() || report.world_map.points.is_empty() {
-            return invalid_shell_runtime(
-                "minimap.features",
-                "minimap scene profile has no authored areas or placement points",
-            );
-        }
+        let map = EditorWorldMapReport::new(
+            report.world_map.source_kind.clone(),
+            report.world_map.bounds_min,
+            report.world_map.bounds_max,
+            report.world_map.outline.clone(),
+            report.world_map.areas.clone(),
+            report.world_map.points.clone(),
+            report.world_map.rings.clone(),
+        )?;
         Ok(Self {
             source_id: report.product_id.clone(),
             source_path: report.source_relative_path.clone(),
-            map: report.world_map.clone(),
+            map,
         })
     }
 
@@ -83,6 +86,19 @@ impl EditorMinimapModel {
 
     pub(super) fn ring_count(&self) -> usize {
         self.map.rings.len()
+    }
+
+    pub(super) fn viewport_world_rect_summary(
+        &self,
+        camera_target_xz: [f32; 2],
+        camera_distance: f32,
+        viewport_aspect: f32,
+    ) -> Result<String, EngineError> {
+        let rect = minimap_viewport_world_rect(camera_target_xz, camera_distance, viewport_aspect)?;
+        Ok(format!(
+            "{:.1},{:.1}->{:.1},{:.1}",
+            rect.min_xz[0], rect.min_xz[1], rect.max_xz[0], rect.max_xz[1]
+        ))
     }
 
     #[cfg(test)]
@@ -222,33 +238,66 @@ fn draw_scene_minimap(
         }
     }
 
+    if let Ok(viewport) =
+        minimap_viewport_world_rect(camera_target_xz, camera_distance, viewport_aspect)
+    {
+        let viewport_points = viewport
+            .corners()
+            .into_iter()
+            .map(|point| projection.project(point))
+            .collect::<Vec<_>>();
+        painter.add(egui::Shape::closed_line(
+            viewport_points,
+            Stroke::new(2.0, GOLD),
+        ));
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct MinimapViewportWorldRect {
+    min_xz: [f32; 2],
+    max_xz: [f32; 2],
+}
+
+impl MinimapViewportWorldRect {
+    fn corners(self) -> [[f32; 2]; 4] {
+        [
+            [self.min_xz[0], self.min_xz[1]],
+            [self.max_xz[0], self.min_xz[1]],
+            [self.max_xz[0], self.max_xz[1]],
+            [self.min_xz[0], self.max_xz[1]],
+        ]
+    }
+}
+
+fn minimap_viewport_world_rect(
+    camera_target_xz: [f32; 2],
+    camera_distance: f32,
+    viewport_aspect: f32,
+) -> Result<MinimapViewportWorldRect, EngineError> {
+    if camera_target_xz.iter().any(|value| !value.is_finite())
+        || !camera_distance.is_finite()
+        || camera_distance <= 0.0
+        || !viewport_aspect.is_finite()
+        || viewport_aspect <= 0.0
+    {
+        return invalid_shell_runtime(
+            "minimap.viewport_world_rect",
+            "camera target, distance, and viewport aspect must be finite and positive",
+        );
+    }
     let view_half_y = (camera_distance * 0.16).clamp(16.0, 54.0);
     let view_half_x = (view_half_y * viewport_aspect).clamp(20.0, 72.0);
-    let viewport_points = [
-        [
+    Ok(MinimapViewportWorldRect {
+        min_xz: [
             camera_target_xz[0] - view_half_x,
             camera_target_xz[1] - view_half_y,
         ],
-        [
-            camera_target_xz[0] + view_half_x,
-            camera_target_xz[1] - view_half_y,
-        ],
-        [
+        max_xz: [
             camera_target_xz[0] + view_half_x,
             camera_target_xz[1] + view_half_y,
         ],
-        [
-            camera_target_xz[0] - view_half_x,
-            camera_target_xz[1] + view_half_y,
-        ],
-    ]
-    .into_iter()
-    .map(|point| projection.project(point))
-    .collect::<Vec<_>>();
-    painter.add(egui::Shape::closed_line(
-        viewport_points,
-        Stroke::new(2.0, GOLD),
-    ));
+    })
 }
 
 fn minimap_plot_rect(rect: Rect) -> Result<Rect, EngineError> {

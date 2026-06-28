@@ -118,6 +118,7 @@ pub struct EditorShellRuntimeEvidence {
     pub minimap_visible_ring_count: usize,
     pub minimap_navigation_count: u32,
     pub last_minimap_navigation: String,
+    pub minimap_viewport_world_rect: String,
     pub selected_asset_label: String,
     pub asset_vault_record_count: usize,
     pub asset_vault_usable_record_count: usize,
@@ -408,6 +409,21 @@ fn default_scene_report_for_tests() -> Result<EditorAssetSceneReport, EngineErro
             .expect("default scene report was initialized by a racing test")
             .clone());
     }
+    Ok(report)
+}
+
+#[cfg(test)]
+fn empty_minimap_scene_report_for_tests() -> Result<EditorAssetSceneReport, EngineError> {
+    let mut report = default_scene_report_for_tests()?;
+    report.world_map = litd_editor::asset_scene::EditorWorldMapReport::new(
+        report.world_map.source_kind.clone(),
+        report.world_map.bounds_min,
+        report.world_map.bounds_max,
+        report.world_map.outline.clone(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+    )?;
     Ok(report)
 }
 
