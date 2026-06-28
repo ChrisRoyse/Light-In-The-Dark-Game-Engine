@@ -13,59 +13,35 @@ impl EditorShellRuntime {
             ui.horizontal_centered(|ui| {
                 let available = panel_width(ui);
                 let row_height = ui.available_height().clamp(20.0, 42.0);
-                let mode_count = self.plan.mode_tabs.len().max(1) as f32;
-                let dense = available < 980.0 || row_height < 30.0;
-                let compact = dense || available < 1120.0 || row_height < 34.0;
-                let title_width = title_width(available, dense, compact);
-                let play_width = play_width(dense, compact);
-                let rig_width = if dense {
-                    0.0
-                } else if compact {
-                    108.0
-                } else {
-                    146.0
-                };
-                let trailing_pad = if dense { 18.0 } else { 0.0 };
-                let reserved =
-                    title_width + play_width + rig_width + trailing_pad + 16.0 + mode_count * 4.0;
-                let mode_width = ((available - reserved) / mode_count).clamp(
-                    if dense { 34.0 } else { 44.0 },
-                    if dense { 104.0 } else { 142.0 },
-                );
-                let mode_font = if dense {
-                    12.0
-                } else if compact {
-                    13.0
-                } else {
-                    17.0
-                };
+                let modes = self.plan.mode_tabs.clone();
+                let layout = TopBarLayout::new(available, row_height, &modes, self.play_running());
+                ui.spacing_mut().item_spacing.x = layout.item_spacing;
 
                 ui.add_sized(
-                    [title_width, row_height],
+                    [layout.title_width, row_height],
                     egui::Label::new(
-                        RichText::new(if dense { "LitD" } else { "Light in the Dark" })
-                            .size(if dense {
-                                16.0
-                            } else if compact {
-                                20.0
-                            } else {
-                                24.0
-                            })
+                        RichText::new(layout.title_label)
+                            .size(layout.title_font)
                             .color(GOLD),
                     ),
                 );
-                ui.add_space(if dense { 4.0 } else { 8.0 });
-                for mode in self.plan.mode_tabs.clone() {
-                    self.show_mode_button(ui, mode, mode_width, row_height, mode_font, compact);
+                ui.add_space(layout.leading_gap);
+                for mode in modes {
+                    self.show_mode_button(
+                        ui,
+                        mode,
+                        layout.mode_width(mode),
+                        row_height,
+                        layout.mode_font,
+                        layout.compact_labels,
+                    );
                 }
-                ui.add_space(
-                    (ui.available_width() - play_width - rig_width - trailing_pad - 8.0).max(0.0),
-                );
-                if !dense {
-                    self.show_play_camera_rig_combo(ui, rig_width);
+                ui.add_space(layout.trailing_fill(ui.available_width()));
+                if layout.show_rig {
+                    self.show_play_camera_rig_combo(ui, layout.rig_width);
                     ui.add_space(6.0);
                 }
-                self.show_play_toggle(ui, play_width, row_height, dense, compact);
+                self.show_play_toggle(ui, layout.play_width, row_height, layout.play_label);
             });
         });
     }
@@ -77,10 +53,10 @@ impl EditorShellRuntime {
         width: f32,
         height: f32,
         font: f32,
-        compact: bool,
+        compact_labels: bool,
     ) {
         let selected = self.plan.active_mode == mode;
-        let label = if compact {
+        let label = if compact_labels {
             mode.compact_label()
         } else {
             mode.label()
@@ -124,20 +100,12 @@ impl EditorShellRuntime {
         ui: &mut egui::Ui,
         width: f32,
         height: f32,
-        dense: bool,
-        compact: bool,
+        label: &'static str,
     ) {
         let running = self.play_running();
-        let label = play_button_label(running, dense, compact);
         let button = egui::Button::new(
             RichText::new(label)
-                .size(if dense {
-                    12.0
-                } else if compact {
-                    14.0
-                } else {
-                    18.0
-                })
+                .size(if height < 30.0 { 13.0 } else { 16.0 })
                 .color(TEXT),
         )
         .fill(if running {
@@ -154,32 +122,162 @@ impl EditorShellRuntime {
     }
 }
 
-fn title_width(available: f32, dense: bool, compact: bool) -> f32 {
-    if dense {
-        48.0
-    } else if compact {
-        (available * 0.18).clamp(108.0, 170.0)
-    } else {
-        250.0
+#[derive(Debug, Clone, Copy)]
+struct TopBarLayout {
+    compact_labels: bool,
+    show_rig: bool,
+    item_spacing: f32,
+    leading_gap: f32,
+    title_label: &'static str,
+    title_width: f32,
+    title_font: f32,
+    mode_font: f32,
+    rig_width: f32,
+    play_width: f32,
+    play_label: &'static str,
+    #[cfg(test)]
+    available_width: f32,
+    #[cfg(test)]
+    reserved_width: f32,
+}
+
+impl TopBarLayout {
+    fn new(available: f32, row_height: f32, _modes: &[EditorMode], running: bool) -> Self {
+        let compact_labels = available < 900.0 || row_height < 24.0;
+        let show_rig = available >= 1268.0 && row_height >= 30.0;
+        let full_title = available >= 1120.0 && row_height >= 28.0;
+        let full_play = available >= 1268.0 && row_height >= 30.0;
+        let title_width = if full_title {
+            if show_rig { 198.0 } else { 170.0 }
+        } else {
+            64.0
+        };
+        let play_width = if running {
+            82.0
+        } else if full_play {
+            142.0
+        } else {
+            96.0
+        };
+        let rig_width = if show_rig { 128.0 } else { 0.0 };
+        #[cfg(test)]
+        let mode_width_total: f32 = _modes
+            .iter()
+            .map(|mode| mode_width(*mode, compact_labels))
+            .sum();
+        #[cfg(test)]
+        let reserved_width = title_width
+            + if full_title { 8.0 } else { 4.0 }
+            + mode_width_total
+            + rig_width
+            + if show_rig { 6.0 } else { 0.0 }
+            + play_width
+            + 6.0 * 7.0;
+        Self {
+            compact_labels,
+            show_rig,
+            item_spacing: 6.0,
+            leading_gap: if full_title { 8.0 } else { 4.0 },
+            title_label: if full_title {
+                "Light in the Dark"
+            } else {
+                "LitD"
+            },
+            title_width,
+            title_font: if full_title { 21.0 } else { 16.0 },
+            mode_font: if row_height < 30.0 { 12.0 } else { 15.0 },
+            rig_width,
+            play_width,
+            play_label: play_button_label(running, full_play),
+            #[cfg(test)]
+            available_width: available,
+            #[cfg(test)]
+            reserved_width,
+        }
+    }
+
+    fn mode_width(self, mode: EditorMode) -> f32 {
+        mode_width(mode, self.compact_labels)
+    }
+
+    fn trailing_fill(self, remaining_after_modes: f32) -> f32 {
+        let trailing_controls = self.play_width
+            + if self.show_rig {
+                self.rig_width + 6.0
+            } else {
+                0.0
+            };
+        (remaining_after_modes - trailing_controls).max(0.0)
+    }
+
+    #[cfg(test)]
+    fn fits(self) -> bool {
+        self.reserved_width <= self.available_width + 0.5
     }
 }
 
-fn play_width(dense: bool, compact: bool) -> f32 {
-    if dense {
-        58.0
-    } else if compact {
-        96.0
-    } else {
-        180.0
+fn mode_width(mode: EditorMode, compact_labels: bool) -> f32 {
+    if compact_labels {
+        return match mode {
+            EditorMode::Terrain => 74.0,
+            EditorMode::Objects => 56.0,
+            EditorMode::Triggers => 60.0,
+            EditorMode::Cinematics => 58.0,
+            EditorMode::Vfx => 54.0,
+            EditorMode::AiCoAuthor => 50.0,
+        };
+    }
+    match mode {
+        EditorMode::Terrain => 94.0,
+        EditorMode::Objects => 102.0,
+        EditorMode::Triggers => 110.0,
+        EditorMode::Cinematics => 132.0,
+        EditorMode::Vfx => 66.0,
+        EditorMode::AiCoAuthor => 126.0,
     }
 }
 
-fn play_button_label(running: bool, dense: bool, compact: bool) -> &'static str {
-    match (running, dense, compact) {
-        (true, true, _) => "Stop",
-        (true, _, _) => "Stop",
-        (false, true, _) => "Play",
-        (false, _, true) => "Play >",
-        (false, _, false) => "Playtest  >",
+fn play_button_label(running: bool, full_play: bool) -> &'static str {
+    match (running, full_play) {
+        (true, _) => "Stop",
+        (false, true) => "Playtest >",
+        (false, false) => "Play >",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MODES: [EditorMode; 6] = [
+        EditorMode::Terrain,
+        EditorMode::Objects,
+        EditorMode::Triggers,
+        EditorMode::Cinematics,
+        EditorMode::Vfx,
+        EditorMode::AiCoAuthor,
+    ];
+
+    #[test]
+    fn top_bar_keeps_full_labels_at_wide_fsv_size() {
+        let layout = TopBarLayout::new(1252.0, 33.0, &MODES, false);
+
+        assert!(!layout.compact_labels);
+        assert!(!layout.show_rig);
+        assert_eq!(layout.play_label, "Play >");
+        assert!(layout.fits());
+        assert!(layout.mode_width(EditorMode::Cinematics) >= 132.0);
+        assert!(layout.mode_width(EditorMode::AiCoAuthor) >= 126.0);
+    }
+
+    #[test]
+    fn top_bar_keeps_primary_controls_inside_enforced_minimum() {
+        let layout = TopBarLayout::new(950.0, 27.0, &MODES, false);
+
+        assert!(!layout.compact_labels);
+        assert!(!layout.show_rig);
+        assert_eq!(layout.title_label, "LitD");
+        assert_eq!(layout.play_label, "Play >");
+        assert!(layout.fits());
     }
 }
