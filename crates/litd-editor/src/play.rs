@@ -26,6 +26,7 @@ pub enum PlaySessionState {
 pub enum PlayCameraRig {
     TopDown,
     Isometric,
+    OverShoulder,
     FirstPerson,
 }
 
@@ -92,6 +93,12 @@ impl PlaySession {
             self.generation = self.generation.saturating_add(1);
         }
         Ok(plan)
+    }
+
+    pub fn set_camera_rig(&mut self, camera_rig: PlayCameraRig) -> Result<(), EngineError> {
+        self.build = build_play_artifact(&self.source_document, camera_rig)?;
+        self.generation = self.generation.saturating_add(1);
+        Ok(())
     }
 }
 

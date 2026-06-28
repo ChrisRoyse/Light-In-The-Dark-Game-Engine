@@ -1,6 +1,7 @@
 use egui::Color32;
 use litd_editor::asset_scene::EditorAssetSceneReport;
 use litd_editor::asset_vault::{AssetVaultCatalog, AssetVaultRecord};
+use litd_editor::play::{PlayCameraRig, PlaySession};
 use litd_editor::shell::{
     DockPanelKind, EditorMode, EditorShellPlan, build_editor_shell_plan, persist_shell_state,
     pop_out_panel, reattach_panel, rect_summary, restore_shell_state, switch_editor_mode,
@@ -28,6 +29,10 @@ mod main_editor_minimap;
 mod main_editor_panels;
 #[path = "main_editor_persistence.rs"]
 mod main_editor_persistence;
+#[path = "main_editor_play.rs"]
+mod main_editor_play;
+#[path = "main_editor_top_bar.rs"]
+mod main_editor_top_bar;
 
 pub use main_editor_evidence::{
     format_shell_stats, logical_surface_size_from_physical, validate_pixels_per_point,
@@ -59,6 +64,11 @@ pub struct EditorShellRuntime {
     ai_prompt: String,
     selected_asset: usize,
     asset_entries: Vec<AssetEntry>,
+    play_camera_rig: PlayCameraRig,
+    play_session: Option<PlaySession>,
+    saved_edit_snapshot: Option<main_editor_play::PlayEditSnapshot>,
+    play_transition_count: u32,
+    play_rig_switch_count: u32,
     asset_vault_record_count: usize,
     asset_vault_usable_record_count: usize,
     asset_vault_sources: String,
@@ -99,6 +109,13 @@ pub struct EditorShellRuntimeEvidence {
     pub status_rect: String,
     pub status_rect_physical: String,
     pub camera: String,
+    pub play_state: String,
+    pub play_camera_rig: String,
+    pub play_session: String,
+    pub saved_edit_snapshot: String,
+    pub play_transition_count: u32,
+    pub play_rig_switch_count: u32,
+    pub selected_asset_index: usize,
     pub reference_images: String,
     pub mode_switch_count: u32,
     pub inspector_docked: bool,
@@ -168,6 +185,11 @@ impl EditorShellRuntime {
                 .to_string(),
             selected_asset: 0,
             asset_entries,
+            play_camera_rig: PlayCameraRig::TopDown,
+            play_session: None,
+            saved_edit_snapshot: None,
+            play_transition_count: 0,
+            play_rig_switch_count: 0,
             asset_vault_record_count: asset_vault.record_count(),
             asset_vault_usable_record_count: asset_vault.usable_record_count(),
             asset_vault_sources: asset_vault.download_source_summary_line(),
@@ -181,7 +203,15 @@ impl EditorShellRuntime {
     }
 
     pub fn rebuild_for_size(&mut self, width: f32, height: f32) -> Result<(), EngineError> {
-        let persistence = persist_shell_state(&self.plan)?;
+        let mut persisted_plan = self.plan.clone();
+        if let Some(snapshot) = self.saved_edit_snapshot {
+            persisted_plan.viewport.camera = snapshot.camera;
+        }
+        let persistence = persist_shell_state(&persisted_plan)?;
+        let play_camera = self
+            .play_session
+            .as_ref()
+            .map(|_| self.plan.viewport.camera);
         self.plan = restore_shell_state(
             UiRenderSettings {
                 viewport_width: width,
@@ -189,7 +219,12 @@ impl EditorShellRuntime {
             },
             &persistence,
         )?;
-        self.shell_state.save_plan(&self.plan)?;
+        if let Some(camera) = play_camera {
+            self.plan.viewport.camera = camera;
+            self.plan.validate()?;
+        } else {
+            self.shell_state.save_plan(&self.plan)?;
+        }
         Ok(())
     }
 

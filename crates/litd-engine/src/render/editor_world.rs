@@ -106,12 +106,12 @@ impl EditorWorldCameraState {
             || !self.yaw_degrees.is_finite()
             || !self.pitch_degrees.is_finite()
             || self.distance <= 0.0
-            || self.pitch_degrees >= 0.0
             || self.pitch_degrees < -89.0
+            || self.pitch_degrees > 89.0
         {
             return world_error(
                 "camera",
-                "target, distance, yaw, and negative bird-eye pitch must be finite and valid",
+                "target, positive distance, yaw, and pitch -89..89 must be finite and valid",
             );
         }
         Ok(())

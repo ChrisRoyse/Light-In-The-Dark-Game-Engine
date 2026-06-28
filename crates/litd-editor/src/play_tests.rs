@@ -47,6 +47,19 @@ fn hot_reload_rebuilds_when_document_fingerprint_changes() {
 }
 
 #[test]
+fn camera_rig_switch_rebuilds_artifact_without_mocking_document() {
+    let document = fixture_document();
+    let mut session = PlaySession::start(&document, PlayCameraRig::TopDown).unwrap();
+
+    session.set_camera_rig(PlayCameraRig::OverShoulder).unwrap();
+
+    assert_eq!(session.generation, 1);
+    assert_eq!(session.build.camera_rig, PlayCameraRig::OverShoulder);
+    assert_eq!(session.build.spawned_bodies.len(), 1);
+    assert_eq!(session.build.visible_instance_ids, vec![1]);
+}
+
+#[test]
 fn play_build_requires_a_unit() {
     let document = EditorDocument::new("calyx://world/empty", "rev-1").unwrap();
     match PlaySession::start(&document, PlayCameraRig::TopDown) {

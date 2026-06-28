@@ -35,17 +35,28 @@ fn viewport_float_bounds_round_inside_chrome_edges() {
 }
 
 #[test]
-fn camera_rejects_non_bird_eye_pitch() {
+fn camera_allows_level_runtime_pitch_for_first_person_playtest() {
     let camera = EditorWorldCameraState {
         target_world: Vec3::ZERO,
         distance: 128.0,
         yaw_degrees: 45.0,
-        pitch_degrees: 4.0,
+        pitch_degrees: 0.0,
+    };
+    camera.validate().unwrap();
+}
+
+#[test]
+fn camera_rejects_extreme_pitch() {
+    let camera = EditorWorldCameraState {
+        target_world: Vec3::ZERO,
+        distance: 128.0,
+        yaw_degrees: 45.0,
+        pitch_degrees: 92.0,
     };
     match camera.validate() {
         Err(EngineError::EditorWorldRendererInvalidConfig { field, reason }) => {
             assert_eq!(field, "camera");
-            assert!(reason.contains("negative bird-eye"));
+            assert!(reason.contains("pitch -89..89"));
         }
         other => panic!("expected EditorWorldRendererInvalidConfig, got {other:?}"),
     }

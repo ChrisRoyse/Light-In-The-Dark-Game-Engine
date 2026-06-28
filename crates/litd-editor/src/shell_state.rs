@@ -22,12 +22,12 @@ impl WorldViewCameraState {
             || !self.yaw_degrees.is_finite()
             || !self.pitch_degrees.is_finite()
             || self.distance <= 0.0
-            || self.pitch_degrees >= 0.0
             || self.pitch_degrees < -89.0
+            || self.pitch_degrees > 89.0
         {
             return invalid_shell(
                 "camera",
-                "bird-eye camera target/distance/yaw/pitch must be finite and valid",
+                "camera target, positive distance, yaw, and pitch -89..89 must be finite and valid",
             );
         }
         Ok(())

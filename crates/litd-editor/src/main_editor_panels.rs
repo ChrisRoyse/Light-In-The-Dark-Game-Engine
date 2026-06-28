@@ -1,6 +1,6 @@
 use std::ops::RangeInclusive;
 
-use egui::{Color32, RichText, Stroke};
+use egui::RichText;
 
 use super::main_editor_frame::{fixed_panel, fixed_vscroll_panel, panel_width, pos, size};
 use super::*;
@@ -20,111 +20,6 @@ impl EditorShellRuntime {
         self.show_minimap(ctx);
         self.show_content_browser(ctx);
         self.show_status(ctx);
-    }
-
-    fn show_top_bar(&mut self, ctx: &egui::Context) {
-        let Some(rect) = self.panel_rect(DockPanelKind::TopModeBar) else {
-            return;
-        };
-        fixed_panel(ctx, "editor.top_bar", rect, 0, |ui| {
-            ui.horizontal_centered(|ui| {
-                let available = panel_width(ui);
-                let row_height = ui.available_height().clamp(20.0, 42.0);
-                let mode_count = self.plan.mode_tabs.len().max(1) as f32;
-                let dense = available < 980.0 || row_height < 30.0;
-                let compact = dense || available < 1120.0 || row_height < 34.0;
-                let title_width = if dense {
-                    48.0
-                } else if compact {
-                    (available * 0.18).clamp(108.0, 170.0)
-                } else {
-                    250.0
-                };
-                let play_width = if dense {
-                    58.0
-                } else if compact {
-                    96.0
-                } else {
-                    180.0
-                };
-                let trailing_pad = if dense { 18.0 } else { 0.0 };
-                let reserved = title_width + play_width + trailing_pad + 10.0 + mode_count * 4.0;
-                let min_mode_width = if dense { 34.0 } else { 44.0 };
-                let max_mode_width = if dense { 104.0 } else { 142.0 };
-                let mode_width =
-                    ((available - reserved) / mode_count).clamp(min_mode_width, max_mode_width);
-                let mode_font = if dense {
-                    12.0
-                } else if compact {
-                    13.0
-                } else {
-                    17.0
-                };
-                let title_font = if dense {
-                    16.0
-                } else if compact {
-                    20.0
-                } else {
-                    24.0
-                };
-
-                ui.add_sized(
-                    [title_width, row_height],
-                    egui::Label::new(
-                        RichText::new(if dense { "LitD" } else { "Light in the Dark" })
-                            .size(title_font)
-                            .color(GOLD),
-                    ),
-                );
-                ui.add_space(if dense { 4.0 } else { 8.0 });
-                for mode in self.plan.mode_tabs.clone() {
-                    let selected = self.plan.active_mode == mode;
-                    let label = if compact {
-                        mode.compact_label()
-                    } else {
-                        mode.label()
-                    };
-                    let button = egui::Button::new(
-                        RichText::new(label).size(mode_font).color(if selected {
-                            TEXT
-                        } else {
-                            TEXT_DIM
-                        }),
-                    )
-                    .fill(if selected { GOLD_DEEP } else { PANEL_BG_SOFT })
-                    .stroke(Stroke::new(
-                        1.0,
-                        if selected { GOLD } else { Color32::BLACK },
-                    ));
-                    if ui.add_sized([mode_width, row_height], button).clicked() {
-                        if let Err(err) = self.switch_mode(mode) {
-                            tracing::error!(error = %err, "mode switch failed");
-                        }
-                    }
-                }
-                ui.add_space((ui.available_width() - play_width - trailing_pad).max(0.0));
-                let play = egui::Button::new(
-                    RichText::new(if dense {
-                        "Play"
-                    } else if compact {
-                        "Play >"
-                    } else {
-                        "Playtest  >"
-                    })
-                    .size(if dense {
-                        12.0
-                    } else if compact {
-                        14.0
-                    } else {
-                        18.0
-                    })
-                    .color(TEXT),
-                )
-                .fill(Color32::from_rgb(143, 107, 48))
-                .stroke(Stroke::new(1.0, GOLD));
-                ui.add_sized([play_width, row_height], play);
-            });
-        });
     }
 
     fn show_left_hierarchy(&mut self, ctx: &egui::Context) {
@@ -402,6 +297,10 @@ impl EditorShellRuntime {
                 ui.separator();
                 ui.label(RichText::new("No Errors").size(font).color(GOOD));
                 ui.separator();
+                if self.play_running() {
+                    ui.label(RichText::new("Play Mode Active").size(font).color(GOLD));
+                    ui.separator();
+                }
                 ui.label(
                     RichText::new(if compact {
                         "AI: 1250/5000"

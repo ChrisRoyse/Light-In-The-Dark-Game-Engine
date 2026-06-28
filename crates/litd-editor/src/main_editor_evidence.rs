@@ -73,6 +73,14 @@ impl EditorShellRuntime {
                 camera.yaw_degrees,
                 camera.pitch_degrees,
             ),
+            play_state: self.play_state_label().to_string(),
+            play_camera_rig: main_editor_play::play_camera_rig_label(self.play_camera_rig())
+                .to_string(),
+            play_session: self.play_session_summary(),
+            saved_edit_snapshot: self.saved_edit_snapshot_summary(),
+            play_transition_count: self.play_transition_count,
+            play_rig_switch_count: self.play_rig_switch_count,
+            selected_asset_index: self.selected_asset_index(),
             reference_images: self.plan.reference_image_list(),
             mode_switch_count: self.mode_switch_count,
             inspector_docked: self.inspector_docked(),
@@ -211,6 +219,13 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_status_rect={}\n\
          shell_status_rect_physical={}\n\
          shell_camera={}\n\
+         shell_play_state={}\n\
+         shell_play_camera_rig={}\n\
+         shell_play_session={}\n\
+         shell_saved_edit_snapshot={}\n\
+         shell_play_transition_count={}\n\
+         shell_play_rig_switch_count={}\n\
+         shell_selected_asset_index={}\n\
          shell_reference_images={}\n",
         evidence.frontend_kind,
         evidence.layout_units,
@@ -261,6 +276,13 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.status_rect,
         evidence.status_rect_physical,
         evidence.camera,
+        evidence.play_state,
+        evidence.play_camera_rig,
+        evidence.play_session,
+        evidence.saved_edit_snapshot,
+        evidence.play_transition_count,
+        evidence.play_rig_switch_count,
+        evidence.selected_asset_index,
         evidence.reference_images,
     )
 }
