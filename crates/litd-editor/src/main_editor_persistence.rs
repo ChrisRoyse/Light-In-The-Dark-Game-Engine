@@ -13,7 +13,8 @@ use litd_engine::{EngineError, math::Vec3, render::ui::UiRenderSettings};
 use serde::{Deserialize, Serialize};
 use tracing::info;
 
-const STATE_SCHEMA_VERSION: u32 = 2;
+const STATE_SCHEMA_VERSION: u32 = 3;
+const PREVIOUS_SCHEMA_VERSION: u32 = 2;
 const LEGACY_SCHEMA_VERSION: u32 = 1;
 const STATE_RECORD_KIND: &str = "litd.editor.shell_state";
 const STATE_ENV: &str = "LITD_EDITOR_SHELL_STATE";
@@ -134,6 +135,13 @@ impl ShellStateStore {
         }
         match record.schema_version {
             STATE_SCHEMA_VERSION => {}
+            PREVIOUS_SCHEMA_VERSION => migrate_previous_stock_camera(
+                &self.path,
+                &mut record.persistence,
+                previous_schema_two_camera(),
+                default_plan.viewport.camera,
+                "schema 2 ED11 close-up",
+            )?,
             LEGACY_SCHEMA_VERSION => migrate_legacy_schema_one_camera(
                 &self.path,
                 &mut record.persistence,
@@ -159,13 +167,30 @@ fn migrate_legacy_schema_one_camera(
     persistence: &mut EditorShellPersistence,
     current_default_camera: WorldViewCameraState,
 ) -> Result<(), EngineError> {
+    migrate_previous_stock_camera(
+        path,
+        persistence,
+        legacy_top_down_default_camera(),
+        current_default_camera,
+        "schema 1 legacy top-down",
+    )
+}
+
+fn migrate_previous_stock_camera(
+    path: &Path,
+    persistence: &mut EditorShellPersistence,
+    previous_stock_camera: WorldViewCameraState,
+    current_default_camera: WorldViewCameraState,
+    previous_label: &'static str,
+) -> Result<(), EngineError> {
     persistence.camera.validate()?;
-    if camera_approximately_eq(persistence.camera, legacy_top_down_default_camera()) {
+    if camera_approximately_eq(persistence.camera, previous_stock_camera) {
         info!(
             path = %path.display(),
+            previous_label,
             from_distance = persistence.camera.distance,
             to_distance = current_default_camera.distance,
-            "migrating editor shell schema 1 legacy default world camera to current ED11 default"
+            "migrating editor shell previous stock world camera to current ED11 vista default"
         );
         persistence.camera = current_default_camera;
     } else {
@@ -176,6 +201,15 @@ fn migrate_legacy_schema_one_camera(
         );
     }
     Ok(())
+}
+
+fn previous_schema_two_camera() -> WorldViewCameraState {
+    WorldViewCameraState {
+        target_world: Vec3::new(0.0, 0.0, -24.0),
+        distance: 128.0,
+        yaw_degrees: 38.0,
+        pitch_degrees: -44.0,
+    }
 }
 
 fn legacy_top_down_default_camera() -> WorldViewCameraState {
@@ -323,7 +357,7 @@ mod tests {
         writer.save_plan(&popped).unwrap();
 
         let text = fs::read_to_string(&path).unwrap();
-        assert!(text.contains("\"schema_version\": 2"));
+        assert!(text.contains("\"schema_version\": 3"));
         assert!(text.contains("\"active_mode\": \"Vfx\""));
         assert!(text.contains("\"docked\": false"));
 
@@ -358,9 +392,34 @@ mod tests {
         assert!(store.loaded_from_disk());
         assert_eq!(restored.viewport.camera, base.viewport.camera);
         let text = fs::read_to_string(&path).unwrap();
-        assert!(text.contains("\"schema_version\": 2"));
-        assert!(text.contains("\"distance\": 128.0"));
+        assert!(text.contains("\"schema_version\": 3"));
+        assert!(text.contains("\"distance\": 190.0"));
         assert!(!text.contains("\"distance\": 168.0"));
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn schema_two_previous_default_camera_migrates_to_current_vista() {
+        let path = test_state_path("schema-two-camera-migration");
+        let _ = fs::remove_file(&path);
+        let settings = UiRenderSettings {
+            viewport_width: 1920.0,
+            viewport_height: 1080.0,
+        };
+        let base = build_editor_shell_plan(settings).unwrap();
+        let mut previous_plan = base.clone();
+        previous_plan.viewport.camera = previous_schema_two_camera();
+        write_test_state_record(&path, PREVIOUS_SCHEMA_VERSION, &previous_plan);
+
+        let mut store = ShellStateStore::new(path.clone());
+        let restored = store.load_or_initialize(settings, base.clone()).unwrap();
+
+        assert!(store.loaded_from_disk());
+        assert_eq!(restored.viewport.camera, base.viewport.camera);
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("\"schema_version\": 3"));
+        assert!(text.contains("\"distance\": 190.0"));
+        assert!(!text.contains("\"distance\": 128.0"));
         fs::remove_file(path).unwrap();
     }
 
@@ -383,7 +442,7 @@ mod tests {
 
         assert_eq!(restored.viewport.camera, custom_plan.viewport.camera);
         let text = fs::read_to_string(&path).unwrap();
-        assert!(text.contains("\"schema_version\": 2"));
+        assert!(text.contains("\"schema_version\": 3"));
         assert!(text.contains("\"distance\": 140.0"));
         assert!(text.contains("\"yaw_degrees\": 22.0"));
         fs::remove_file(path).unwrap();

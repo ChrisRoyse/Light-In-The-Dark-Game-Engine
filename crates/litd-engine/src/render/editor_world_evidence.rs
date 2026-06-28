@@ -5,17 +5,17 @@ use crate::math::Vec3;
 use super::EditorWorldCameraState;
 
 pub(super) const ATMOSPHERE_MODEL: &str = "exponential_squared_distance_plus_height_fog";
-pub(super) const ATMOSPHERE_PROFILE: &str = "fog_color=0.008,0.014,0.028;distance_start=42;distance_range=178;fog_max=0.86;height_reference=12;height_range=66;height_strength=0.56;aerial_strength=0.28;light_power=0.76";
+pub(super) const ATMOSPHERE_PROFILE: &str = "fog_color=0.008,0.014,0.028;distance_start=58;distance_range=238;fog_max=0.74;height_reference=12;height_range=74;height_strength=0.42;aerial_strength=0.18;light_power=0.88";
 
 const FOG_COLOR: [f32; 4] = [0.008, 0.014, 0.028, 1.0];
-const FOG_START: f32 = 42.0;
-const FOG_RANGE: f32 = 178.0;
-const FOG_MAX: f32 = 0.86;
-const LIGHT_POWER: f32 = 0.76;
+const FOG_START: f32 = 58.0;
+const FOG_RANGE: f32 = 238.0;
+const FOG_MAX: f32 = 0.74;
+const LIGHT_POWER: f32 = 0.88;
 const HEIGHT_REFERENCE: f32 = 12.0;
-const HEIGHT_RANGE: f32 = 66.0;
-const HEIGHT_STRENGTH: f32 = 0.56;
-const AERIAL_STRENGTH: f32 = 0.28;
+const HEIGHT_RANGE: f32 = 74.0;
+const HEIGHT_STRENGTH: f32 = 0.42;
+const AERIAL_STRENGTH: f32 = 0.18;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EditorWorldRenderEvidence {
