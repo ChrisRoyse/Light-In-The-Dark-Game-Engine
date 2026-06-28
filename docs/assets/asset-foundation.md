@@ -60,8 +60,9 @@ The first library pass prioritizes:
 
 No other source is approved until its license and redistribution terms are
 verified from an official source or from a downloaded license file. Quaternius
-megakits that route only through itch/source-kit flows are not approved here
-until there is a sanctioned downloadable package path with per-file provenance.
+megakits that route only through itch/source-kit flows are ingested only through
+the explicit manual-acquisition path below; hidden Itch URLs and guessed source
+keys remain forbidden.
 
 ## Intake Contract
 
@@ -101,6 +102,30 @@ For full Quaternius refreshes, the Drive metadata walk runs in bounded parallel:
 ```powershell
 python scripts\assets\intake_cc0_assets.py --source kaykit --source quaternius --max-gb 300 --download-workers 24 --drive-metadata-workers 16 --quaternius-pack-workers 8 --no-extract-zips
 ```
+
+For Quaternius pages that do not expose a strict public Google Drive folder,
+download the archive through the visible sanctioned browser flow first
+(Quaternius official page -> Itch/product/download-key/source-key page), then
+ingest the resulting local zip:
+
+```powershell
+python scripts\assets\ingest_quaternius_manual_archive.py `
+  --slug scifiessentialskit `
+  --archive "$env:USERPROFILE\Downloads\Sci-Fi Essentials Kit[Standard].zip" `
+  --expected-filename "Sci-Fi Essentials Kit[Standard].zip" `
+  --expected-size <bytes> `
+  --expected-sha256 <sha256>
+```
+
+The manual ingester fails closed unless the slug is one of the tracked
+Quaternius source-key/Itch packs, the official Quaternius page contains a
+CC0/free-commercial-use marker, the page exposes a Quaternius Itch product URL,
+the archive is a valid zip with real model and image files, and the optional
+expected filename/size/hash checks match exactly. It records the official page,
+Itch/product artifact URL, license marker, filename, byte length, SHA-256,
+manual acquisition timestamp, and extraction manifest rows. This path copies a
+local archive that was acquired through the sanctioned browser/auth flow; it
+does not discover or request hidden Itch download URLs.
 
 Manual Full State Verification must read the manifest and the actual files on
 disk after any run. Script success alone is not proof that the vault is correct.

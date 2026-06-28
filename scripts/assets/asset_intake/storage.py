@@ -14,7 +14,7 @@ from typing import Any
 
 from .config import ASSET_TYPE_PRIORITY
 from .models import Candidate, DownloadItem, DownloadResult
-from .utils import utc_now_iso
+from .utils import safe_rel_path, utc_now_iso
 
 
 def select_candidates(candidates: list[Candidate], max_bytes: int) -> tuple[list[Candidate], list[dict[str, Any]]]:
