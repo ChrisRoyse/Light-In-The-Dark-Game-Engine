@@ -30,6 +30,17 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+from quaternius_discovery import (
+    QUATERNIUS_BASE_URL,
+    drive_folder_ids,
+    has_license_marker,
+    html_text,
+    pack_page_urls,
+    pack_slug,
+    pack_tags,
+    pack_title,
+)
+
 
 BYTES_PER_GB = 1024**3
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -67,23 +78,6 @@ KAYKIT_REPO_ALLOWLIST = (
     "KayKit-Prototype-Bits-1.0",
     "KayKit-Restaurant-Bits-1.0",
     "KayKit-Space-Base-Bits-1.0",
-)
-
-QUATERNIUS_DRIVE_PACKS = (
-    {
-        "slug": "ultimate-modular-ruins",
-        "title": "Ultimate Modular Ruins Pack",
-        "page_url": "https://quaternius.com/packs/ultimatemodularruins.html",
-        "drive_folder_id": "1ETp2ldaHaP0BkS4FBmkT-g9Yf88T_cIX",
-        "tags": ("ruins", "dungeon", "medieval", "props", "modular", "fbx", "obj", "blend"),
-    },
-    {
-        "slug": "modular-dungeon",
-        "title": "Modular Dungeon Pack",
-        "page_url": "https://quaternius.com/packs/medievaldungeon.html",
-        "drive_folder_id": "13MoeF0Uy9PHqXXi6gh63tV2PLRD6YXJv",
-        "tags": ("dungeon", "medieval", "props", "modular", "fbx", "obj", "blend"),
-    },
 )
 
 ASSET_TYPE_PRIORITY = {
@@ -1002,75 +996,41 @@ def kaykit_candidates(args: argparse.Namespace, user_agent: str) -> tuple[list[C
     return candidates, rejections
 
 
-def quaternius_candidates(args: argparse.Namespace, user_agent: str) -> tuple[list[Candidate], list[dict[str, Any]]]:
+def discover_quaternius_drive_packs(user_agent: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     policy = source_policy("quaternius")
-    candidates: list[Candidate] = []
+    packs: list[dict[str, Any]] = []
     rejections: list[dict[str, Any]] = []
-    selected_packs = QUATERNIUS_DRIVE_PACKS[: args.quaternius_pack_limit]
-    for pack in selected_packs:
-        slug = str(pack["slug"])
-        title = str(pack["title"])
-        page_url = str(pack["page_url"])
-        drive_folder_id = str(pack["drive_folder_id"])
+    homepage_html = fetch_text(QUATERNIUS_BASE_URL, user_agent)
+    page_urls = pack_page_urls(homepage_html)
+    if not page_urls:
+        raise RuntimeError(f"No official Quaternius pack pages found at {QUATERNIUS_BASE_URL}")
+
+    seen_drive_ids: set[str] = set()
+    for page_url in page_urls:
+        slug = pack_slug(page_url)
         try:
             page_html = fetch_text(page_url, user_agent)
-            page_text = re.sub(r"<[^>]+>", " ", page_html)
-            page_text = html_lib.unescape(re.sub(r"\s+", " ", page_text)).strip()
-            if "CC0" not in page_text and "free to use in personal and commercial projects" not in page_text.lower():
+            title = pack_title(page_html, page_url)
+            if not has_license_marker(page_html):
                 raise ValueError("official pack page did not contain CC0 or free-commercial-use marker")
-            drive_files = collect_google_drive_files(
-                folder_id=drive_folder_id,
-                user_agent=user_agent,
-                max_depth=args.quaternius_drive_depth,
-                metadata_workers=args.drive_metadata_workers,
-            )
-            items: list[DownloadItem] = []
-            seen_destinations: set[str] = set()
-            drive_url = google_drive_folder_url(drive_folder_id)
-            for drive_file in drive_files:
-                relative_path = safe_rel_path("/".join(drive_file.path_parts))
-                destination = Path("sources", "quaternius", "game-kit", sanitize_component(slug), relative_path)
-                destination_key = destination.as_posix().lower()
-                if destination_key in seen_destinations:
-                    raise RuntimeError(f"Sanitized path collision in {title}: {'/'.join(drive_file.path_parts)}")
-                seen_destinations.add(destination_key)
-                items.append(
-                    DownloadItem(
-                        source=policy.source,
-                        asset_id=slug,
-                        asset_type="game-kit",
-                        title=title,
-                        source_url=page_url,
-                        license_name=policy.license_name,
-                        license_url=page_url,
-                        api_url=drive_url,
-                        url=drive_file.url,
-                        destination=destination,
-                        declared_size=drive_file.declared_size,
-                        md5=None,
-                        bundle_key=f"quaternius:game-kit:{slug}:{'/'.join(drive_file.path_parts)}",
-                    )
-                )
-            if not items:
-                raise RuntimeError(f"No downloadable Google Drive files found for {title}")
-            metadata = {
-                "title": title,
-                "description": page_text,
-                "tags": list(pack.get("tags", ())) + ["quaternius", "game", "kit", "3d"],
-            }
-            candidates.append(
-                Candidate(
-                    source=policy.source,
-                    asset_id=slug,
-                    asset_type="game-kit",
-                    title=title,
-                    source_url=page_url,
-                    license_name=policy.license_name,
-                    license_url=page_url,
-                    score=score_asset(slug, metadata) + 25,
-                    tags=tuple(str(tag) for tag in metadata["tags"] if str(tag)),
-                    items=tuple(items),
-                )
+            folder_ids = drive_folder_ids(page_html)
+            if not folder_ids:
+                raise ValueError("official pack page did not expose a public Google Drive folder")
+            if len(folder_ids) != 1:
+                raise ValueError(f"official pack page exposed multiple Google Drive folders: {folder_ids}")
+            drive_folder_id = folder_ids[0]
+            if drive_folder_id in seen_drive_ids:
+                raise ValueError(f"Google Drive folder {drive_folder_id} was already claimed by another pack")
+            seen_drive_ids.add(drive_folder_id)
+            packs.append(
+                {
+                    "slug": slug,
+                    "title": title,
+                    "page_url": page_url,
+                    "drive_folder_id": drive_folder_id,
+                    "tags": pack_tags(slug, title),
+                    "description": html_text(page_html),
+                }
             )
         except Exception as exc:
             rejections.append(
@@ -1078,12 +1038,140 @@ def quaternius_candidates(args: argparse.Namespace, user_agent: str) -> tuple[li
                     "source": policy.source,
                     "asset_id": slug,
                     "asset_type": "game-kit",
-                    "title": title,
+                    "title": slug,
                     "reason": str(exc),
-                    "requested_profile": "official Quaternius page license marker + public Google Drive files with attachment Content-Length",
+                    "requested_profile": "official Quaternius page license marker + single public Google Drive folder",
                 }
             )
-    logging.info("quaternius game-kit selected %s of %s configured packs", len(candidates), len(selected_packs))
+    logging.info("quaternius discovery accepted %s of %s official pack pages", len(packs), len(page_urls))
+    return sorted(packs, key=lambda pack: str(pack["slug"])), rejections
+
+
+def quaternius_candidate_from_pack(
+    *,
+    pack: dict[str, Any],
+    policy: SourcePolicy,
+    user_agent: str,
+    drive_depth: int,
+    metadata_workers: int,
+) -> Candidate:
+    slug = str(pack["slug"])
+    title = str(pack["title"])
+    page_url = str(pack["page_url"])
+    drive_folder_id = str(pack["drive_folder_id"])
+    page_html = fetch_text(page_url, user_agent)
+    page_text = html_text(page_html)
+    if not has_license_marker(page_html):
+        raise ValueError("official pack page did not contain CC0 or free-commercial-use marker")
+    drive_files = collect_google_drive_files(
+        folder_id=drive_folder_id,
+        user_agent=user_agent,
+        max_depth=drive_depth,
+        metadata_workers=metadata_workers,
+    )
+    items: list[DownloadItem] = []
+    seen_destinations: set[str] = set()
+    drive_url = google_drive_folder_url(drive_folder_id)
+    for drive_file in drive_files:
+        relative_path = safe_rel_path("/".join(drive_file.path_parts))
+        destination = Path("sources", "quaternius", "game-kit", sanitize_component(slug), relative_path)
+        destination_key = destination.as_posix().lower()
+        if destination_key in seen_destinations:
+            raise RuntimeError(f"Sanitized path collision in {title}: {'/'.join(drive_file.path_parts)}")
+        seen_destinations.add(destination_key)
+        items.append(
+            DownloadItem(
+                source=policy.source,
+                asset_id=slug,
+                asset_type="game-kit",
+                title=title,
+                source_url=page_url,
+                license_name=policy.license_name,
+                license_url=page_url,
+                api_url=drive_url,
+                url=drive_file.url,
+                destination=destination,
+                declared_size=drive_file.declared_size,
+                md5=None,
+                bundle_key=f"quaternius:game-kit:{slug}:{'/'.join(drive_file.path_parts)}",
+            )
+        )
+    if not items:
+        raise RuntimeError(f"No downloadable Google Drive files found for {title}")
+    metadata = {
+        "title": title,
+        "description": str(pack.get("description") or page_text),
+        "tags": list(pack.get("tags", ())) + ["quaternius", "game", "kit", "3d"],
+    }
+    return Candidate(
+        source=policy.source,
+        asset_id=slug,
+        asset_type="game-kit",
+        title=title,
+        source_url=page_url,
+        license_name=policy.license_name,
+        license_url=page_url,
+        score=score_asset(slug, metadata) + 25,
+        tags=tuple(str(tag) for tag in metadata["tags"] if str(tag)),
+        items=tuple(items),
+    )
+
+
+def quaternius_candidates(args: argparse.Namespace, user_agent: str) -> tuple[list[Candidate], list[dict[str, Any]]]:
+    policy = source_policy("quaternius")
+    candidates: list[Candidate] = []
+    discovered_packs, rejections = discover_quaternius_drive_packs(user_agent)
+    if args.quaternius_pack_limit is None:
+        selected_packs = discovered_packs
+    else:
+        selected_packs = discovered_packs[: args.quaternius_pack_limit]
+    if not selected_packs:
+        logging.info("quaternius game-kit selected 0 of 0 discovered packs")
+        return candidates, rejections
+
+    pack_workers = min(args.quaternius_pack_workers, len(selected_packs))
+    per_pack_metadata_workers = max(1, args.drive_metadata_workers // pack_workers)
+    logging.info(
+        "quaternius walking %s packs with %s pack workers and %s metadata workers per pack",
+        len(selected_packs),
+        pack_workers,
+        per_pack_metadata_workers,
+    )
+    with concurrent.futures.ThreadPoolExecutor(max_workers=pack_workers) as executor:
+        future_to_pack = {
+            executor.submit(
+                quaternius_candidate_from_pack,
+                pack=pack,
+                policy=policy,
+                user_agent=user_agent,
+                drive_depth=args.quaternius_drive_depth,
+                metadata_workers=per_pack_metadata_workers,
+            ): pack
+            for pack in selected_packs
+        }
+        for future in concurrent.futures.as_completed(future_to_pack):
+            pack = future_to_pack[future]
+            slug = str(pack["slug"])
+            title = str(pack["title"])
+            try:
+                candidate = future.result()
+            except Exception as exc:
+                logging.warning("quaternius pack rejected %s: %s", slug, exc)
+                rejections.append(
+                    {
+                        "source": policy.source,
+                        "asset_id": slug,
+                        "asset_type": "game-kit",
+                        "title": title,
+                        "reason": str(exc),
+                        "requested_profile": "official Quaternius page license marker + public Google Drive files with attachment Content-Length",
+                    }
+                )
+                continue
+            candidates.append(candidate)
+            logging.info("quaternius pack accepted %s: %s files", candidate.asset_id, len(candidate.items))
+    candidates.sort(key=lambda candidate: candidate.asset_id)
+    logging.info("quaternius game-kit selected %s of %s discovered packs", len(candidates), len(selected_packs))
     return candidates, rejections
 
 
@@ -1560,7 +1648,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--include-ambient-terrain-obj", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--kenney-pack-limit", type=int, default=len(KENNEY_PACK_SLUGS))
     parser.add_argument("--kaykit-repo-limit", type=int, default=len(KAYKIT_REPO_ALLOWLIST))
-    parser.add_argument("--quaternius-pack-limit", type=int, default=len(QUATERNIUS_DRIVE_PACKS))
+    parser.add_argument("--quaternius-pack-limit", type=int, default=None)
+    parser.add_argument("--quaternius-pack-workers", type=int, default=8)
     parser.add_argument("--quaternius-drive-depth", type=int, default=4)
     parser.add_argument("--drive-metadata-workers", type=int, default=12)
     parser.add_argument("--extract-zips", dest="extract_zips", action=argparse.BooleanOptionalAction, default=True)
@@ -1574,8 +1663,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         parser.error("--retries must be at least 1")
     if args.kaykit_repo_limit < 0:
         parser.error("--kaykit-repo-limit must be at least 0")
-    if args.quaternius_pack_limit < 0:
+    if args.quaternius_pack_limit is not None and args.quaternius_pack_limit < 0:
         parser.error("--quaternius-pack-limit must be at least 0")
+    if args.quaternius_pack_workers < 1:
+        parser.error("--quaternius-pack-workers must be at least 1")
     if args.quaternius_drive_depth < 0:
         parser.error("--quaternius-drive-depth must be at least 0")
     if args.drive_metadata_workers < 1:

@@ -50,10 +50,13 @@ The first library pass prioritizes:
   `KayKit-Game-Assets` GitHub account. Intake validates each repo's README and
   `LICENSE.txt`, uses the GitHub tree API for exact blob sizes, and downloads
   raw files with one manifest record per file.
-- Quaternius: CC0 game-ready packs from official Quaternius pack pages when the
-  page links a public Google Drive folder. Intake validates the official page
-  license/use marker, walks the Drive folder, requires an attachment filename
-  plus `Content-Length` for every file, and records one manifest entry per file.
+- Quaternius: CC0 game-ready packs discovered from the official Quaternius pack
+  index when the page links a single public Google Drive folder. Intake
+  validates the official page license/use marker, walks the Drive folder,
+  requires an attachment filename plus `Content-Length` for every file, and
+  records one manifest entry per file. Packs without a public Drive folder, or
+  Drive folders that do not expose parseable entries, are rejected loudly and
+  listed in the run summary.
 
 No other source is approved until its license and redistribution terms are
 verified from an official source or from a downloaded license file. Quaternius
@@ -87,16 +90,31 @@ KayKit and Quaternius can be refreshed with:
 python scripts\assets\intake_cc0_assets.py --source kaykit --source quaternius --max-gb 5 --download-workers 24 --drive-metadata-workers 16
 ```
 
+For full Quaternius refreshes, the Drive metadata walk runs in bounded parallel:
+
+```powershell
+python scripts\assets\intake_cc0_assets.py --source kaykit --source quaternius --max-gb 300 --download-workers 24 --drive-metadata-workers 16 --quaternius-pack-workers 8 --no-extract-zips
+```
+
 Manual Full State Verification must read the manifest and the actual files on
 disk after any run. Script success alone is not proof that the vault is correct.
 
 ## Verified Local State
 
-As of the Quaternius/KayKit intake on 2026-06-27, direct readback from
+As of the expanded Quaternius/KayKit intake on 2026-06-27, direct readback from
 `asset_vault_state_summary.json` and the source directories showed:
 
-- 6,271 download manifest records and 6,271 source files.
-- 5,913,590,684 source bytes on disk.
+- 14,471 download manifest records and 14,471 source files.
+- 10,167,156,844 source bytes on disk.
 - 5,295 KayKit records from 10 official GitHub repos.
-- 290 Quaternius records from 2 official Drive-backed packs.
+- 8,490 Quaternius records from 68 currently ingestible official Drive-backed
+  packs.
 - 0 `.part` files.
+
+The full expanded run log is
+`C:\code\GameEditor\local-asset-vault\logs\asset_intake_20260627_190949.log`;
+it records 71 discovered official Drive-backed Quaternius pages, 68 accepted
+packs, 13,495 verified records for the KayKit+Quaternius refresh, and 4.353 GiB
+downloaded/verified for that run. Fourteen Quaternius pages were rejected
+fail-closed because they either lacked a public Drive folder or the exposed
+folder did not provide parseable entries.
