@@ -13,12 +13,14 @@ use litd_engine::{
         editor_world::{EditorWorldRenderEvidence, EditorWorldRenderer},
     },
 };
+use tracing::info;
 use winit::{dpi::PhysicalSize, event::WindowEvent, window::Window};
 
 use crate::main_editor_ui::{
     EditorShellRuntime, EditorShellRuntimeEvidence, logical_surface_size_from_physical,
     validate_pixels_per_point,
 };
+use crate::main_egui_window::{corrected_minimum_size, request_minimum_inner_size};
 
 const CLEAR_COLOR: wgpu::Color = wgpu::Color {
     r: 0.055,
@@ -165,6 +167,13 @@ impl EguiEditorRenderer {
             });
         };
         let pixels_per_point = current_pixels_per_point(&self.egui_ctx, self.window.as_ref())?;
+        if let Some(corrected_size) = corrected_minimum_size(size, pixels_per_point) {
+            request_minimum_inner_size(self.window.as_ref(), size, corrected_size);
+            return Ok(SurfaceResizeState::Suspended {
+                width: size.width,
+                height: size.height,
+            });
+        }
         if self.config.width == size.width
             && self.config.height == size.height
             && (self.egui_pixels_per_point - pixels_per_point).abs() <= f32::EPSILON
@@ -181,6 +190,7 @@ impl EguiEditorRenderer {
         let (logical_width, logical_height) =
             logical_surface_size_from_physical(size.width, size.height, pixels_per_point)?;
         self.shell.rebuild_for_size(logical_width, logical_height)?;
+        self.log_shell_surface_evidence("resize")?;
         Ok(SurfaceResizeState::Drawable {
             width: size.width,
             height: size.height,
@@ -327,7 +337,13 @@ impl EguiEditorRenderer {
     pub fn surface_resize_state(&self) -> SurfaceResizeState {
         let size = self.window.inner_size();
         match drawable_size(size) {
-            Some(size) => SurfaceResizeState::Drawable {
+            Some(size) if corrected_minimum_size(size, self.egui_pixels_per_point).is_none() => {
+                SurfaceResizeState::Drawable {
+                    width: size.width,
+                    height: size.height,
+                }
+            }
+            Some(size) => SurfaceResizeState::Suspended {
                 width: size.width,
                 height: size.height,
             },
@@ -382,7 +398,29 @@ impl EguiEditorRenderer {
             self.config.height,
             pixels_per_point,
         )?;
-        self.shell.rebuild_for_size(logical_width, logical_height)
+        self.shell.rebuild_for_size(logical_width, logical_height)?;
+        self.log_shell_surface_evidence("scale_change")
+    }
+
+    fn log_shell_surface_evidence(&self, event: &'static str) -> Result<(), EngineError> {
+        let evidence = self.shell.evidence_for_render_target(
+            self.config.width,
+            self.config.height,
+            self.egui_pixels_per_point,
+        )?;
+        info!(
+            event,
+            shell_logical_surface_size = %evidence.logical_surface_size,
+            shell_physical_surface_size = %evidence.physical_surface_size,
+            shell_pixels_per_point = evidence.pixels_per_point,
+            shell_viewport_rect = %evidence.viewport_rect,
+            shell_viewport_rect_physical = %evidence.viewport_rect_physical,
+            shell_dock_panels_physical = %evidence.dock_panels_physical,
+            shell_minimap_rect_physical = %evidence.minimap_rect_physical,
+            shell_status_rect_physical = %evidence.status_rect_physical,
+            "editor shell surface evidence"
+        );
+        Ok(())
     }
 }
 

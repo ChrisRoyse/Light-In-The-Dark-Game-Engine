@@ -9,6 +9,7 @@ mod fail_loud;
 mod main_editor_assets;
 mod main_editor_ui;
 mod main_egui_renderer;
+mod main_egui_window;
 mod main_fsv;
 
 use std::{env, path::PathBuf, process::ExitCode, sync::Arc, time::Instant};
@@ -20,6 +21,7 @@ use litd_engine::{
     input::{ACTION_CAMERA_FORWARD, ACTION_CONFIRM, InputState},
 };
 use main_egui_renderer::{EguiEditorRenderer, SurfaceResizeState};
+use main_egui_window::{MIN_EDITOR_LOGICAL_HEIGHT, MIN_EDITOR_LOGICAL_WIDTH};
 use main_fsv::{EditorFsvSnapshot, InputFsvSnapshot, write_fsv_stats};
 use tracing::{debug, error, info, warn};
 use winit::{
@@ -162,7 +164,10 @@ impl ApplicationHandler for EditorApp {
         let attrs = Window::default_attributes()
             .with_title(WINDOW_TITLE)
             .with_inner_size(LogicalSize::new(1280.0, 720.0))
-            .with_min_inner_size(LogicalSize::new(960.0, 540.0));
+            .with_min_inner_size(LogicalSize::new(
+                MIN_EDITOR_LOGICAL_WIDTH,
+                MIN_EDITOR_LOGICAL_HEIGHT,
+            ));
         let window = match event_loop.create_window(attrs) {
             Ok(window) => Arc::new(window),
             Err(err) => {
