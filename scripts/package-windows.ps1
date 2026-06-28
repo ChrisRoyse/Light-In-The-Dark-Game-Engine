@@ -51,7 +51,21 @@ function Get-TargetDir {
     if ($Configuration -eq "release") {
         return Join-Path $RepoRoot "target/release"
     }
+    if ($Configuration -eq "debug" -or $Configuration -eq "dev") {
+        return Join-Path $RepoRoot "target/debug"
+    }
     return Join-Path $RepoRoot "target/$Configuration"
+}
+
+function Get-CargoBuildArguments {
+    param([string]$Configuration)
+    $args = @("build", "--locked")
+    if ($Configuration -eq "release") {
+        $args += "--release"
+    } elseif ($Configuration -ne "debug" -and $Configuration -ne "dev") {
+        $args += @("--profile", $Configuration)
+    }
+    return $args + @("-p", "litd-editor", "-p", "litd-game")
 }
 
 function Copy-Payload {
@@ -87,6 +101,66 @@ function Get-HashRows {
         }
 }
 
+function Get-WindowsPeSubsystem {
+    param([string]$Path)
+    $resolved = (Resolve-Path -LiteralPath $Path).Path
+    $bytes = [System.IO.File]::ReadAllBytes($resolved)
+    if ($bytes.Length -lt 0x80) {
+        throw "invalid PE file, too small: $resolved"
+    }
+    if ($bytes[0] -ne 0x4d -or $bytes[1] -ne 0x5a) {
+        throw "invalid PE file, missing MZ header: $resolved"
+    }
+    $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
+    $optionalHeaderOffset = $peOffset + 24
+    if ($peOffset -lt 0 -or $bytes.Length -lt ($optionalHeaderOffset + 72)) {
+        throw "invalid PE file, optional header is truncated: $resolved"
+    }
+    $signature = [System.Text.Encoding]::ASCII.GetString($bytes, $peOffset, 4)
+    if ($signature -ne "PE`0`0") {
+        throw "invalid PE file, missing PE signature: $resolved"
+    }
+    $magic = [BitConverter]::ToUInt16($bytes, $optionalHeaderOffset)
+    if ($magic -ne 0x10b -and $magic -ne 0x20b) {
+        throw "unsupported PE optional-header magic 0x$($magic.ToString('x')): $resolved"
+    }
+    $subsystemValue = [BitConverter]::ToUInt16($bytes, $optionalHeaderOffset + 68)
+    $subsystemName = switch ($subsystemValue) {
+        2 { "windows_gui" }
+        3 { "windows_console" }
+        default { "unknown_$subsystemValue" }
+    }
+    [ordered]@{
+        path = $resolved
+        pe_optional_magic = "0x$($magic.ToString('x'))"
+        subsystem_value = $subsystemValue
+        subsystem = $subsystemName
+    }
+}
+
+function Get-BinarySubsystemRows {
+    param([string]$StageRoot)
+    foreach ($binary in @("litd-editor.exe", "litd-game.exe")) {
+        $relative = "app/$binary"
+        $row = Get-WindowsPeSubsystem -Path (Join-Path $StageRoot $relative)
+        [ordered]@{
+            path = $relative
+            pe_optional_magic = $row.pe_optional_magic
+            subsystem_value = $row.subsystem_value
+            subsystem = $row.subsystem
+        }
+    }
+}
+
+function Assert-EditorGuiSubsystem {
+    param([string]$StageRoot)
+    $editorPath = Join-Path $StageRoot "app/litd-editor.exe"
+    $row = Get-WindowsPeSubsystem -Path $editorPath
+    if ($row.subsystem_value -ne 2) {
+        throw "litd-editor.exe must use Windows GUI subsystem 2 to avoid a visible console window; got subsystem $($row.subsystem_value) ($($row.subsystem)) at $editorPath"
+    }
+}
+
 function Write-PackageManifest {
     param(
         [string]$RepoRoot,
@@ -105,6 +179,7 @@ function Write-PackageManifest {
         source_date_epoch = [Int64]$SourceDateEpoch
         git_commit = $gitCommit
         binaries = @("app/litd-editor.exe", "app/litd-game.exe")
+        binary_subsystems = @(Get-BinarySubsystemRows -StageRoot $StageRoot)
         macos_linux_status = "parked"
         installer = [ordered]@{
             wix_template = "packaging/windows/litd.wxs"
@@ -195,13 +270,12 @@ $msiPath = Join-Path $outputRootPath "litd-windows-x64.msi"
 $targetDir = Get-TargetDir -RepoRoot $repoRoot -Configuration $Configuration
 
 if (-not $SkipBuild) {
-    Invoke-Checked -FilePath "cargo" -WorkingDirectory $repoRoot -Arguments @(
-        "build", "--locked", "--profile", $Configuration, "-p", "litd-editor", "-p", "litd-game"
-    )
+    Invoke-Checked -FilePath "cargo" -WorkingDirectory $repoRoot -Arguments (Get-CargoBuildArguments -Configuration $Configuration)
 }
 
 New-CleanDirectory -Path $stageRoot
 Copy-Payload -RepoRoot $repoRoot -TargetDir $targetDir -StageRoot $stageRoot
+Assert-EditorGuiSubsystem -StageRoot $stageRoot
 Write-PackageManifest -RepoRoot $repoRoot -StageRoot $stageRoot -ManifestPath $manifestPath -Configuration $Configuration -SourceDateEpoch $SourceDateEpoch
 New-ReproducibleZip -StageRoot $stageRoot -ZipPath $zipPath -SourceDateEpoch $SourceDateEpoch
 $zipSigned = Invoke-Sign -Artifact $zipPath -SignToolPath $SignToolPath -CertificateThumbprint $CertificateThumbprint -TimestampUrl $TimestampUrl
@@ -226,6 +300,7 @@ $readback = [ordered]@{
     file_count = (Get-HashRows -StageRoot $stageRoot).Count
     editor_present = Test-Path -LiteralPath (Join-Path $stageRoot "app/litd-editor.exe")
     game_present = Test-Path -LiteralPath (Join-Path $stageRoot "app/litd-game.exe")
+    binary_subsystems = @(Get-BinarySubsystemRows -StageRoot $stageRoot)
     installer_template = "packaging/windows/litd.wxs"
     installer_built = $installerBuilt
     zip_signed = $zipSigned
