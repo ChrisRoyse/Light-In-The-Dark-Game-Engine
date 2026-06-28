@@ -6,13 +6,15 @@ use std::{
 };
 
 use litd_editor::shell::{
-    EditorMode, EditorShellPersistence, EditorShellPlan, persist_shell_state, restore_shell_state,
-    switch_editor_mode,
+    EditorMode, EditorShellPersistence, EditorShellPlan, WorldViewCameraState, persist_shell_state,
+    restore_shell_state, switch_editor_mode,
 };
-use litd_engine::{EngineError, render::ui::UiRenderSettings};
+use litd_engine::{EngineError, math::Vec3, render::ui::UiRenderSettings};
 use serde::{Deserialize, Serialize};
+use tracing::info;
 
-const STATE_SCHEMA_VERSION: u32 = 1;
+const STATE_SCHEMA_VERSION: u32 = 2;
+const LEGACY_SCHEMA_VERSION: u32 = 1;
 const STATE_RECORD_KIND: &str = "litd.editor.shell_state";
 const STATE_ENV: &str = "LITD_EDITOR_SHELL_STATE";
 const MODE_ENV: &str = "LITD_EDITOR_MODE";
@@ -64,7 +66,7 @@ impl ShellStateStore {
         settings.validate()?;
         let mut plan = if self.path.exists() {
             self.loaded_from_disk = true;
-            self.load_plan(settings)?
+            self.load_plan(settings, &default_plan)?
         } else {
             self.loaded_from_disk = false;
             default_plan
@@ -106,26 +108,20 @@ impl ShellStateStore {
         self.save_count
     }
 
-    fn load_plan(&self, settings: UiRenderSettings) -> Result<EditorShellPlan, EngineError> {
+    fn load_plan(
+        &self,
+        settings: UiRenderSettings,
+        default_plan: &EditorShellPlan,
+    ) -> Result<EditorShellPlan, EngineError> {
         let text = fs::read_to_string(&self.path).map_err(|error| {
             io_persistence("read", format!("read {}: {error}", self.path.display()))
         })?;
-        let record = serde_json::from_str::<ShellStateFile>(&text).map_err(|error| {
+        let mut record = serde_json::from_str::<ShellStateFile>(&text).map_err(|error| {
             EngineError::SerializationFailed {
                 format: "json",
                 reason: format!("parse {}: {error}", self.path.display()),
             }
         })?;
-        if record.schema_version != STATE_SCHEMA_VERSION {
-            return invalid_persistence(
-                "schema_version",
-                format!(
-                    "{} has schema_version {}, expected {STATE_SCHEMA_VERSION}",
-                    self.path.display(),
-                    record.schema_version
-                ),
-            );
-        }
         if record.record_kind != STATE_RECORD_KIND {
             return invalid_persistence(
                 "record_kind",
@@ -136,8 +132,67 @@ impl ShellStateStore {
                 ),
             );
         }
+        match record.schema_version {
+            STATE_SCHEMA_VERSION => {}
+            LEGACY_SCHEMA_VERSION => migrate_legacy_schema_one_camera(
+                &self.path,
+                &mut record.persistence,
+                default_plan.viewport.camera,
+            )?,
+            version => {
+                return invalid_persistence(
+                    "schema_version",
+                    format!(
+                        "{} has schema_version {}, expected {STATE_SCHEMA_VERSION}",
+                        self.path.display(),
+                        version
+                    ),
+                );
+            }
+        }
         restore_shell_state(settings, &record.persistence)
     }
+}
+
+fn migrate_legacy_schema_one_camera(
+    path: &Path,
+    persistence: &mut EditorShellPersistence,
+    current_default_camera: WorldViewCameraState,
+) -> Result<(), EngineError> {
+    persistence.camera.validate()?;
+    if camera_approximately_eq(persistence.camera, legacy_top_down_default_camera()) {
+        info!(
+            path = %path.display(),
+            from_distance = persistence.camera.distance,
+            to_distance = current_default_camera.distance,
+            "migrating editor shell schema 1 legacy default world camera to current ED11 default"
+        );
+        persistence.camera = current_default_camera;
+    } else {
+        info!(
+            path = %path.display(),
+            distance = persistence.camera.distance,
+            "preserving user-edited editor shell camera while migrating schema 1 shell state"
+        );
+    }
+    Ok(())
+}
+
+fn legacy_top_down_default_camera() -> WorldViewCameraState {
+    WorldViewCameraState {
+        target_world: Vec3::new(0.0, 0.0, -20.0),
+        distance: 168.0,
+        yaw_degrees: 45.0,
+        pitch_degrees: -60.0,
+    }
+}
+
+fn camera_approximately_eq(left: WorldViewCameraState, right: WorldViewCameraState) -> bool {
+    const EPSILON: f32 = 0.001;
+    (left.target_world - right.target_world).abs().max_element() <= EPSILON
+        && (left.distance - right.distance).abs() <= EPSILON
+        && (left.yaw_degrees - right.yaw_degrees).abs() <= EPSILON
+        && (left.pitch_degrees - right.pitch_degrees).abs() <= EPSILON
 }
 
 fn write_state_file(path: &Path, bytes: &[u8]) -> Result<(), EngineError> {
@@ -268,7 +323,7 @@ mod tests {
         writer.save_plan(&popped).unwrap();
 
         let text = fs::read_to_string(&path).unwrap();
-        assert!(text.contains("\"schema_version\": 1"));
+        assert!(text.contains("\"schema_version\": 2"));
         assert!(text.contains("\"active_mode\": \"Vfx\""));
         assert!(text.contains("\"docked\": false"));
 
@@ -281,6 +336,56 @@ mod tests {
         assert!(!inspector.docked);
         assert_eq!(inspector.floating_rect_px, Some(floating));
         assert_eq!(reader.save_count(), 1);
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn schema_one_legacy_default_camera_migrates_to_current_default() {
+        let path = test_state_path("schema-one-camera-migration");
+        let _ = fs::remove_file(&path);
+        let settings = UiRenderSettings {
+            viewport_width: 1920.0,
+            viewport_height: 1080.0,
+        };
+        let base = build_editor_shell_plan(settings).unwrap();
+        let mut legacy_plan = base.clone();
+        legacy_plan.viewport.camera = legacy_top_down_default_camera();
+        write_test_state_record(&path, LEGACY_SCHEMA_VERSION, &legacy_plan);
+
+        let mut store = ShellStateStore::new(path.clone());
+        let restored = store.load_or_initialize(settings, base.clone()).unwrap();
+
+        assert!(store.loaded_from_disk());
+        assert_eq!(restored.viewport.camera, base.viewport.camera);
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("\"schema_version\": 2"));
+        assert!(text.contains("\"distance\": 128.0"));
+        assert!(!text.contains("\"distance\": 168.0"));
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn schema_one_custom_camera_is_preserved_while_file_is_upgraded() {
+        let path = test_state_path("schema-one-custom-camera");
+        let _ = fs::remove_file(&path);
+        let settings = UiRenderSettings {
+            viewport_width: 1920.0,
+            viewport_height: 1080.0,
+        };
+        let base = build_editor_shell_plan(settings).unwrap();
+        let mut custom_plan = base.clone();
+        custom_plan.viewport.camera.distance = 140.0;
+        custom_plan.viewport.camera.yaw_degrees = 22.0;
+        write_test_state_record(&path, LEGACY_SCHEMA_VERSION, &custom_plan);
+
+        let mut store = ShellStateStore::new(path.clone());
+        let restored = store.load_or_initialize(settings, base).unwrap();
+
+        assert_eq!(restored.viewport.camera, custom_plan.viewport.camera);
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("\"schema_version\": 2"));
+        assert!(text.contains("\"distance\": 140.0"));
+        assert!(text.contains("\"yaw_degrees\": 22.0"));
         fs::remove_file(path).unwrap();
     }
 
@@ -314,5 +419,18 @@ mod tests {
             "litd-editor-shell-state-test-{name}-{}.json",
             std::process::id()
         ))
+    }
+
+    fn write_test_state_record(path: &Path, schema_version: u32, plan: &EditorShellPlan) {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).unwrap();
+        }
+        let record = ShellStateFile {
+            schema_version,
+            record_kind: STATE_RECORD_KIND.to_string(),
+            persistence: persist_shell_state(plan).unwrap(),
+        };
+        let json = serde_json::to_string_pretty(&record).unwrap();
+        fs::write(path, json).unwrap();
     }
 }
