@@ -133,15 +133,15 @@ fn high_dpi_shell_reports_points_and_physical_viewport_separately() {
             .dock_panels_physical
             .contains("LeftHierarchy:0.0,140.7")
     );
-    assert_eq!(evidence.viewport_rect, "437.3,56.3->1651.2,623.8");
+    assert_eq!(evidence.viewport_rect, "311.9,56.3->1765.0,623.8");
     assert_eq!(
         evidence.viewport_rect_physical,
-        "1093.3,140.7->4128.0,1559.5"
+        "779.8,140.7->4412.5,1559.5"
     );
-    assert_eq!(evidence.viewport_capture_region, "1094,141,3034x1418");
-    assert_eq!(viewport.x, 1094);
+    assert_eq!(evidence.viewport_capture_region, "780,141,3632x1418");
+    assert_eq!(viewport.x, 780);
     assert_eq!(viewport.y, 141);
-    assert_eq!(viewport.x + viewport.width, 4128);
+    assert_eq!(viewport.x + viewport.width, 4412);
     assert_eq!(viewport.y + viewport.height, 1559);
 }
 

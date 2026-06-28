@@ -162,8 +162,10 @@ impl EditorShellRuntime {
             });
             if compact {
                 ui.add_sized(
-                    [panel_width(ui), 28.0],
-                    egui::TextEdit::singleline(&mut self.ai_prompt).desired_width(panel_width(ui)),
+                    [panel_width(ui), 46.0],
+                    egui::TextEdit::multiline(&mut self.ai_prompt)
+                        .desired_rows(2)
+                        .desired_width(panel_width(ui)),
                 );
             } else {
                 ui.add_sized(
@@ -310,6 +312,7 @@ impl EditorShellRuntime {
 
     fn terrain_controls(&mut self, ui: &mut egui::Ui) {
         let compact = panel_width(ui) < 260.0;
+        let short = ui.available_height() < 470.0;
         compact_slider(ui, "Brush Radius", &mut self.brush_radius, 4.0..=128.0);
         compact_slider(ui, "Falloff", &mut self.falloff, 0.0..=1.0);
         placement_control(ui, &mut self.placement);
@@ -318,11 +321,23 @@ impl EditorShellRuntime {
         compact_slider(ui, "Density", &mut self.density, 0.0..=100.0);
         ui.separator();
         let columns = ((panel_width(ui) + 8.0) / 58.0).floor().clamp(2.0, 4.0) as usize;
-        let icon_size = if compact { 44.0 } else { 50.0 };
-        let palette_limit = if compact { 4 } else { 8 };
+        let icon_size = if short {
+            38.0
+        } else if compact {
+            44.0
+        } else {
+            50.0
+        };
+        let palette_limit = if short {
+            columns
+        } else if compact {
+            4
+        } else {
+            8
+        };
         egui::Grid::new("doodad_palette")
             .num_columns(columns)
-            .spacing([8.0, 8.0])
+            .spacing([if short { 6.0 } else { 8.0 }, if short { 6.0 } else { 8.0 }])
             .show(ui, |ui| {
                 for (index, asset) in self.asset_entries.iter().enumerate().take(palette_limit) {
                     let (rect, response) = ui.allocate_exact_size(

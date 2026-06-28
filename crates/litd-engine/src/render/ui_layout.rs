@@ -96,48 +96,73 @@ pub fn reference_hud_layout(
 }
 
 fn editor_world_view(settings: UiRenderSettings) -> Result<HudReferenceLayout, EngineError> {
+    let viewport = settings.viewport_size();
+    let chrome_scale = editor_world_chrome_scale(settings)?;
+    let top_height = 74.0 * chrome_scale;
+    let left_width = 410.0 * chrome_scale;
+    let right_width = 372.0 * chrome_scale;
+    let content_height = 222.0 * chrome_scale;
+    let status_height = 38.0 * chrome_scale;
+    let minimap_width = 256.0 * chrome_scale;
+    let minimap_height = 272.0 * chrome_scale;
+    let right_edge_gap = 20.0 * chrome_scale;
+    let minimap_status_gap = 24.0 * chrome_scale;
+
+    let right_min_x = viewport.x - right_width;
+    let status_min_y = viewport.y - status_height;
+    let content_min_y = status_min_y - content_height;
+    let minimap_max_y = status_min_y - minimap_status_gap;
+    let minimap_min_y = minimap_max_y - minimap_height;
+    let minimap_min_x = viewport.x - right_edge_gap - minimap_width;
+    if right_min_x <= left_width || content_min_y <= top_height || minimap_min_y <= top_height {
+        return invalid_layout(
+            "editor_world_view.regions",
+            format!(
+                "viewport {:.1}x{:.1} is too small for docked editor chrome at scale {:.3}",
+                viewport.x, viewport.y, chrome_scale
+            ),
+        );
+    }
+
     let regions = vec![
-        region(
-            settings,
+        region_rect(
             HudRegionKind::TopModeBar,
-            [0.0, 0.0],
-            [1920.0, 74.0],
+            Vec2::new(0.0, 0.0),
+            Vec2::new(viewport.x, top_height),
         )?,
-        region(
-            settings,
+        region_rect(
             HudRegionKind::LeftHierarchy,
-            [0.0, 74.0],
-            [410.0, 1042.0],
+            Vec2::new(0.0, top_height),
+            Vec2::new(left_width, status_min_y),
         )?,
-        region(
-            settings,
+        region_rect(
             HudRegionKind::RightInspector,
-            [1548.0, 74.0],
-            [1920.0, 746.0],
+            Vec2::new(right_min_x, top_height),
+            Vec2::new(viewport.x, minimap_min_y),
         )?,
-        region(
-            settings,
+        region_rect(
             HudRegionKind::ContentBrowser,
-            [410.0, 820.0],
-            [1548.0, 1042.0],
+            Vec2::new(left_width, content_min_y),
+            Vec2::new(right_min_x, status_min_y),
         )?,
-        region(
-            settings,
+        region_rect(
             HudRegionKind::Minimap,
-            [1644.0, 746.0],
-            [1900.0, 1018.0],
+            Vec2::new(minimap_min_x, minimap_min_y),
+            Vec2::new(minimap_min_x + minimap_width, minimap_max_y),
         )?,
-        region(
-            settings,
+        region_rect(
             HudRegionKind::StatusStrip,
-            [0.0, 1042.0],
-            [1920.0, 1080.0],
+            Vec2::new(0.0, status_min_y),
+            Vec2::new(viewport.x, viewport.y),
         )?,
     ];
     Ok(HudReferenceLayout {
         preset: HudLayoutPreset::EditorWorldView,
         minimap_shape: MinimapShape::Rectangular,
-        minimap_rect_px: rect(settings, [1644.0, 746.0], [1900.0, 1018.0])?,
+        minimap_rect_px: UiRect::new(
+            Vec2::new(minimap_min_x, minimap_min_y),
+            Vec2::new(minimap_min_x + minimap_width, minimap_max_y),
+        )?,
         command_slot_count: 0,
         style: HudStyleTokens::dark_gold(),
         regions,
@@ -146,6 +171,20 @@ fn editor_world_view(settings: UiRenderSettings) -> Result<HudReferenceLayout, E
             "docs/readme/ED01-editor-shell.png".to_string(),
         ],
     })
+}
+
+fn editor_world_chrome_scale(settings: UiRenderSettings) -> Result<f32, EngineError> {
+    let viewport = settings.viewport_size();
+    let scale = (viewport.x / REFERENCE_VIEWPORT.x)
+        .min(viewport.y / REFERENCE_VIEWPORT.y)
+        .min(1.0);
+    if !scale.is_finite() || scale <= 0.0 {
+        return invalid_layout(
+            "editor_world_view.chrome_scale",
+            "computed chrome scale must be finite and positive",
+        );
+    }
+    Ok(scale)
 }
 
 fn play_top_down(settings: UiRenderSettings) -> Result<HudReferenceLayout, EngineError> {
@@ -215,9 +254,14 @@ fn region(
     min: [f32; 2],
     max: [f32; 2],
 ) -> Result<HudRegion, EngineError> {
+    let rect = rect(settings, min, max)?;
+    region_rect(kind, rect.min, rect.max)
+}
+
+fn region_rect(kind: HudRegionKind, min: Vec2, max: Vec2) -> Result<HudRegion, EngineError> {
     Ok(HudRegion {
         kind,
-        rect_px: rect(settings, min, max)?,
+        rect_px: UiRect::new(min, max)?,
     })
 }
 
@@ -227,4 +271,14 @@ fn rect(settings: UiRenderSettings, min: [f32; 2], max: [f32; 2]) -> Result<UiRe
         Vec2::new(min[0] * scale.x, min[1] * scale.y),
         Vec2::new(max[0] * scale.x, max[1] * scale.y),
     )
+}
+
+fn invalid_layout<T>(
+    field: impl Into<String>,
+    reason: impl Into<String>,
+) -> Result<T, EngineError> {
+    Err(EngineError::UiRenderInvalidConfig {
+        field: field.into(),
+        reason: reason.into(),
+    })
 }

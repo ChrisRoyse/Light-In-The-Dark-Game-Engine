@@ -29,7 +29,7 @@ fn world_view_shell_matches_readme_docked_regions() {
 }
 
 #[test]
-fn shell_resizes_proportionally_from_reference_layout() {
+fn shell_scales_down_from_reference_layout() {
     let plan = build_editor_shell_plan(settings(1280, 720)).unwrap();
 
     assert_eq!(
@@ -39,6 +39,36 @@ fn shell_resizes_proportionally_from_reference_layout() {
     assert_eq!(
         rect_summary(plan.panel(DockPanelKind::ContentBrowser).unwrap().rect_px),
         "273.3,546.7->1032.0,694.7"
+    );
+}
+
+#[test]
+fn wide_shell_keeps_chrome_at_reference_size_and_expands_center() {
+    let plan = build_editor_shell_plan(settings(4096, 1669)).unwrap();
+
+    assert_eq!(
+        rect_summary(plan.panel(DockPanelKind::LeftHierarchy).unwrap().rect_px),
+        "0.0,74.0->410.0,1631.0"
+    );
+    assert_eq!(
+        rect_summary(plan.panel(DockPanelKind::RightInspector).unwrap().rect_px),
+        "3724.0,74.0->4096.0,1335.0"
+    );
+    assert_eq!(
+        rect_summary(plan.viewport.rect_px),
+        "410.0,74.0->3724.0,1409.0"
+    );
+    assert_eq!(
+        rect_summary(plan.panel(DockPanelKind::ContentBrowser).unwrap().rect_px),
+        "410.0,1409.0->3724.0,1631.0"
+    );
+    assert_eq!(
+        rect_summary(plan.panel(DockPanelKind::Minimap).unwrap().rect_px),
+        "3820.0,1335.0->4076.0,1607.0"
+    );
+    assert_eq!(
+        rect_summary(plan.panel(DockPanelKind::StatusStrip).unwrap().rect_px),
+        "0.0,1631.0->4096.0,1669.0"
     );
 }
 
@@ -59,8 +89,9 @@ fn restored_docked_panels_use_current_window_size_not_stale_rects() {
         .rect_px;
 
     assert!((right.max.x - 4096.0).abs() < 0.01);
+    assert!((right.size().x - 372.0).abs() < 0.01);
     assert!((status.max.x - 4096.0).abs() < 0.01);
-    assert!(right.min.x > 3000.0);
+    assert!((right.min.x - 3724.0).abs() < 0.01);
     assert_eq!(restored.viewport.rect_px.max.x, right.min.x);
     assert_eq!(content.max.x, right.min.x);
     assert!(!rect_summary(right).contains("1588.0"));
