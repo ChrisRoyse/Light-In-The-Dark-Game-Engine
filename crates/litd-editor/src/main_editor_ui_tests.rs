@@ -65,6 +65,9 @@ fn runtime_evidence_reports_operational_egui_shell() {
         catalog.download_source_count("quaternius")
     )));
     assert_ne!(evidence.selected_asset_label, "Unit_Knight");
+    assert_eq!(evidence.asset_thumbnail_count, 96);
+    assert_eq!(evidence.asset_thumbnail_error_count, 0);
+    assert!(evidence.selected_asset_thumbnail.contains("Preview"));
 }
 
 #[test]

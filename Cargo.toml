@@ -22,6 +22,7 @@ egui-wgpu = "0.33.2"
 egui-winit = "0.33.2"
 glam = { version = "0.29", features = ["serde"] }
 gltf = "1.4"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 bytemuck = { version = "1", features = ["derive"] }
 ron = "0.8"
 serde = { version = "1", features = ["derive"] }

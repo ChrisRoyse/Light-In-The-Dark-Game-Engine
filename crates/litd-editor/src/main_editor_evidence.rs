@@ -81,6 +81,14 @@ impl EditorShellRuntime {
             play_transition_count: self.play_transition_count,
             play_rig_switch_count: self.play_rig_switch_count,
             selected_asset_index: self.selected_asset_index(),
+            asset_thumbnail_count: self.asset_entries.len(),
+            asset_thumbnail_loaded_count: self.thumbnail_cache.loaded_count(),
+            asset_thumbnail_error_count: self.thumbnail_cache.error_count(),
+            selected_asset_thumbnail: self
+                .selected_asset_entry()
+                .thumbnail
+                .relative_path()
+                .to_string(),
             reference_images: self.plan.reference_image_list(),
             mode_switch_count: self.mode_switch_count,
             inspector_docked: self.inspector_docked(),
@@ -226,6 +234,10 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_play_transition_count={}\n\
          shell_play_rig_switch_count={}\n\
          shell_selected_asset_index={}\n\
+         shell_asset_thumbnail_count={}\n\
+         shell_asset_thumbnail_loaded_count={}\n\
+         shell_asset_thumbnail_error_count={}\n\
+         shell_selected_asset_thumbnail={}\n\
          shell_reference_images={}\n",
         evidence.frontend_kind,
         evidence.layout_units,
@@ -283,6 +295,10 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.play_transition_count,
         evidence.play_rig_switch_count,
         evidence.selected_asset_index,
+        evidence.asset_thumbnail_count,
+        evidence.asset_thumbnail_loaded_count,
+        evidence.asset_thumbnail_error_count,
+        evidence.selected_asset_thumbnail,
         evidence.reference_images,
     )
 }

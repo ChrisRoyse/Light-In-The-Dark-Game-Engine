@@ -1270,6 +1270,7 @@ dependencies = [
  "egui-wgpu",
  "egui-winit",
  "gltf",
+ "image",
  "litd-engine",
  "pollster",
  "ron",

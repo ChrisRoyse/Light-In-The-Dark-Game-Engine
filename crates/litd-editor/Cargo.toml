@@ -15,6 +15,7 @@ egui.workspace = true
 egui-wgpu.workspace = true
 egui-winit.workspace = true
 gltf.workspace = true
+image.workspace = true
 litd-engine.workspace = true
 pollster.workspace = true
 ron.workspace = true

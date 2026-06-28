@@ -2,7 +2,6 @@ use egui::RichText;
 
 use super::main_editor_frame::fixed_panel;
 use super::*;
-use crate::main_editor_assets::draw_asset_icon;
 
 impl EditorShellRuntime {
     pub(super) fn show_content_browser(&mut self, ctx: &egui::Context) {
@@ -25,22 +24,27 @@ impl EditorShellRuntime {
                 .max_height(available_height)
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        for (index, asset) in self.asset_entries.iter().enumerate() {
+                        for index in 0..self.asset_entries.len() {
+                            let asset = self.asset_entries[index].clone();
                             ui.vertical(|ui| {
                                 ui.set_width(tile.item_width);
                                 let (rect, response) = ui.allocate_exact_size(
                                     egui::vec2(tile.icon_size, tile.icon_size),
                                     egui::Sense::click(),
                                 );
-                                draw_asset_icon(
+                                self.thumbnail_cache.draw_thumbnail_or_error(
+                                    ctx,
                                     ui.painter(),
                                     rect,
+                                    &asset.thumbnail,
                                     asset.icon,
                                     self.selected_asset == index,
                                 );
                                 let response = response.on_hover_text(format!(
-                                    "{}\n{}",
-                                    asset.source, asset.relative_path
+                                    "{}\n{}\nthumbnail: {}",
+                                    asset.source,
+                                    asset.relative_path,
+                                    asset.thumbnail.relative_path(),
                                 ));
                                 if response.clicked() {
                                     self.selected_asset = index;

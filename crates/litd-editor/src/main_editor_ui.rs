@@ -16,6 +16,7 @@ use litd_engine::{
 };
 
 use crate::main_editor_assets::AssetIcon;
+use crate::main_editor_thumbnails::{AssetThumbnail, ThumbnailCache};
 
 #[path = "main_editor_content_browser.rs"]
 mod main_editor_content_browser;
@@ -64,6 +65,7 @@ pub struct EditorShellRuntime {
     ai_prompt: String,
     selected_asset: usize,
     asset_entries: Vec<AssetEntry>,
+    thumbnail_cache: ThumbnailCache,
     play_camera_rig: PlayCameraRig,
     play_session: Option<PlaySession>,
     saved_edit_snapshot: Option<main_editor_play::PlayEditSnapshot>,
@@ -116,6 +118,10 @@ pub struct EditorShellRuntimeEvidence {
     pub play_transition_count: u32,
     pub play_rig_switch_count: u32,
     pub selected_asset_index: usize,
+    pub asset_thumbnail_count: usize,
+    pub asset_thumbnail_loaded_count: usize,
+    pub asset_thumbnail_error_count: usize,
+    pub selected_asset_thumbnail: String,
     pub reference_images: String,
     pub mode_switch_count: u32,
     pub inspector_docked: bool,
@@ -185,6 +191,7 @@ impl EditorShellRuntime {
                 .to_string(),
             selected_asset: 0,
             asset_entries,
+            thumbnail_cache: ThumbnailCache::default(),
             play_camera_rig: PlayCameraRig::TopDown,
             play_session: None,
             saved_edit_snapshot: None,
@@ -336,19 +343,37 @@ struct AssetEntry {
     icon: AssetIcon,
     source: String,
     relative_path: String,
+    thumbnail: AssetThumbnail,
 }
 
 fn build_asset_entries(catalog: &AssetVaultCatalog) -> Result<Vec<AssetEntry>, EngineError> {
     let entries = catalog
-        .editor_palette_records(96)
+        .editor_palette_records(catalog.usable_record_count())
         .into_iter()
-        .map(|record| AssetEntry {
-            label: asset_label(record),
-            icon: icon_for_asset(record),
-            source: record.source.clone(),
-            relative_path: record.relative_path.clone(),
+        .filter_map(|record| match AssetThumbnail::resolve(record) {
+            Ok(Some(thumbnail)) => Some(Ok(AssetEntry {
+                label: asset_label(record),
+                icon: icon_for_asset(record),
+                source: record.source.clone(),
+                relative_path: record.relative_path.clone(),
+                thumbnail,
+            })),
+            Ok(None) => None,
+            Err(error) => Some(Err(error)),
         })
-        .collect::<Vec<_>>();
+        .take(96)
+        .collect::<Result<Vec<_>, EngineError>>()?;
+    if entries.len() < 96 {
+        return invalid_shell_runtime(
+            "asset_catalog.thumbnails",
+            format!(
+                "vault has {} usable records but only {} records with real thumbnails/previews",
+                catalog.usable_record_count(),
+                entries.len()
+            ),
+        );
+    }
+    let entries = entries.into_iter().collect::<Vec<_>>();
     if entries.is_empty() {
         return invalid_shell_runtime(
             "asset_catalog",
