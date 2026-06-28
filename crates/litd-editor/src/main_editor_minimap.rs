@@ -226,6 +226,8 @@ fn marker_color(kind: &str) -> Color32 {
         "mushroom" => Color32::from_rgb(226, 108, 112),
         "plant" => Color32::from_rgb(86, 208, 151),
         "structure" => Color32::from_rgb(198, 170, 122),
+        "foundation" => Color32::from_rgb(118, 118, 132),
+        "wall" => Color32::from_rgb(160, 148, 128),
         "debris" => Color32::from_rgb(126, 111, 92),
         _ => Color32::from_rgb(184, 151, 92),
     }

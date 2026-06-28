@@ -118,16 +118,16 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
     assert!(report.fitted_bounds_max[0] >= 88.0);
     assert!(report.fitted_bounds_min[1] <= -22.0);
     assert!(report.fitted_bounds_min[2] <= -66.0);
-    assert!(report.fitted_bounds_max[2] >= 66.0);
+    assert!(report.fitted_bounds_max[2] >= 60.0);
     assert_eq!(
         report.world_map.source_kind,
         "composition.stylized_nature_ed11_v1"
     );
     assert_eq!(report.world_map.outline.len(), 64);
     assert_eq!(report.world_map.areas.len(), 6);
-    assert_eq!(report.world_map.points.len(), 38);
+    assert_eq!(report.world_map.points.len(), 52);
     assert_eq!(report.world_map.rings.len(), 2);
-    assert!(report.world_map.feature_count() >= 110);
+    assert!(report.world_map.feature_count() >= 124);
     println!(
         "asset_scene_default_composition source={} sha={} dependencies={} materials={} textures={} images={} vertices={} indices={} triangles={} primitives={} bounds_min={:?} bounds_max={:?} map_kind={} map_features={}",
         report.source_relative_path,

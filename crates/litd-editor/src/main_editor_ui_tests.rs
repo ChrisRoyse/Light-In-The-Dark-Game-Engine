@@ -54,7 +54,7 @@ fn mode_switch_updates_inspector_source_of_truth() {
     assert_eq!(evidence.active_mode, EditorMode::AiCoAuthor);
     assert_eq!(evidence.active_inspector_title, "AI Co-Author");
     assert_eq!(evidence.mode_switch_count, 1);
-    assert!(evidence.camera.contains("distance=192.0"));
+    assert!(evidence.camera.contains("distance=150.0"));
 }
 
 #[test]

@@ -86,8 +86,8 @@ pub(super) fn add_path(build: &mut CompositionBuild) -> Result<(), EngineError> 
             surface.half_length,
             surface.half_width,
             surface.yaw_degrees,
-            [0.52, 0.40, 0.26, 0.0],
-            [0.0, 0.82, 0.0, 0.0],
+            [0.24, 0.21, 0.18, 0.0],
+            [0.0, 0.76, 0.0, 0.0],
             0.22,
         )?;
     }
@@ -117,7 +117,11 @@ pub(super) fn island_outline_xz(segments: usize) -> Result<Vec<[f32; 2]>, Engine
     let mut points = Vec::with_capacity(segments);
     for segment in 0..segments {
         let angle = segment as f32 / segments as f32 * std::f32::consts::TAU;
-        points.push([angle.cos() * ISLAND_X_RADIUS, angle.sin() * ISLAND_Z_RADIUS]);
+        let scale = island_radius_scale(angle);
+        points.push([
+            angle.cos() * ISLAND_X_RADIUS * scale,
+            angle.sin() * ISLAND_Z_RADIUS * scale,
+        ]);
     }
     Ok(points)
 }
@@ -165,8 +169,8 @@ fn add_cliff_skirt(build: &mut CompositionBuild) -> Result<(), EngineError> {
         push_quad(
             build,
             [top0, top1, bottom1, bottom0],
-            [0.20, 0.24, 0.25, 0.0],
-            [0.0, 0.72, 0.0, 0.0],
+            [0.10, 0.13, 0.15, 0.0],
+            [0.0, 0.82, 0.0, 0.0],
         )?;
     }
     build.mesh_primitives += 1;
@@ -278,9 +282,17 @@ fn add_surface_quad(
 
 fn terrain_point(radius: f32, sector: u32) -> Vec3 {
     let angle = sector as f32 / SECTORS as f32 * std::f32::consts::TAU;
-    let x = angle.cos() * ISLAND_X_RADIUS * radius;
-    let z = angle.sin() * ISLAND_Z_RADIUS * radius;
+    let edge_scale = island_radius_scale(angle);
+    let x = angle.cos() * ISLAND_X_RADIUS * edge_scale * radius;
+    let z = angle.sin() * ISLAND_Z_RADIUS * edge_scale * radius;
     Vec3::new(x, terrain_height(radius, x, z), z)
+}
+
+fn island_radius_scale(angle: f32) -> f32 {
+    let broad_breaks = (angle * 3.0 + 0.45).sin() * 0.085;
+    let cliff_notches = (angle * 5.0 - 0.25).cos() * 0.055;
+    let small_chips = (angle * 9.0 + 1.7).sin() * 0.035;
+    (1.0 + broad_breaks + cliff_notches + small_chips).clamp(0.84, 1.07)
 }
 
 fn terrain_height_at(x: f32, z: f32) -> f32 {
@@ -302,13 +314,13 @@ fn terrain_height(radius: f32, x: f32, z: f32) -> f32 {
 }
 
 fn terrain_color(radius: f32) -> [f32; 4] {
-    let grass = Vec3::new(0.36, 0.58, 0.34);
-    let moss = Vec3::new(0.57, 0.61, 0.37);
-    let rock = Vec3::new(0.30, 0.33, 0.31);
+    let basalt = Vec3::new(0.13, 0.16, 0.17);
+    let ash = Vec3::new(0.22, 0.24, 0.22);
+    let cold_rock = Vec3::new(0.18, 0.23, 0.25);
     let rim = ((radius - 0.70) / 0.28).clamp(0.0, 1.0);
     let variation = ((radius * 18.0).sin() * 0.5 + 0.5) * 0.18;
-    let interior = grass.lerp(moss, variation);
-    let color = interior.lerp(rock, rim);
+    let interior = basalt.lerp(ash, variation);
+    let color = interior.lerp(cold_rock, rim);
     [color.x, color.y, color.z, 0.0]
 }
 

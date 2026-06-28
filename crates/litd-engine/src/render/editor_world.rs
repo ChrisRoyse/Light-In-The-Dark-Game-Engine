@@ -400,8 +400,8 @@ impl EditorWorldUniform {
                 .normalize()
                 .extend(0.0)
                 .to_array(),
-            fog_color: [0.22, 0.30, 0.35, 1.0],
-            params: [116.0, 360.0, 0.56, 1.18],
+            fog_color: [0.10, 0.14, 0.17, 1.0],
+            params: [132.0, 380.0, 0.48, 1.06],
         }
     }
 }
