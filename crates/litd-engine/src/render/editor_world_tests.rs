@@ -59,3 +59,10 @@ fn reference_scene_is_real_indexed_geometry() {
     assert!(metrics.triangle_count > 100);
     assert_eq!(metrics.index_count, metrics.triangle_count * 3);
 }
+
+#[test]
+fn editor_world_shader_keeps_hdr_emissive_and_tonemap_contract() {
+    assert!(EDITOR_WORLD_WGSL.contains("litd_editor_world_tonemap_aces"));
+    assert!(EDITOR_WORLD_WGSL.contains("emissive_strength"));
+    assert!(EDITOR_WORLD_WGSL.contains("bloom_hint"));
+}

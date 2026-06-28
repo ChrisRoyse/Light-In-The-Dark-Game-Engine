@@ -41,14 +41,30 @@ pub(super) const PATH_SURFACES: [TerrainSurfaceQuad; 4] = [
     TerrainSurfaceQuad::new([30.0, 15.0], 39.0, 22.0, 5.4),
 ];
 
-pub(super) const RIFT_SURFACES: [TerrainRiftQuad; 2] = [
+pub(super) const RIFT_SURFACES: [TerrainRiftQuad; 6] = [
     TerrainRiftQuad {
-        surface: TerrainSurfaceQuad::new([-56.0, -17.0], -33.0, 18.0, 2.1),
-        color: [0.06, 0.45, 0.82, 0.8],
+        surface: TerrainSurfaceQuad::new([-70.0, -19.0], -33.0, 24.0, 1.0),
+        color: [0.02, 0.42, 0.92, 0.95],
     },
     TerrainRiftQuad {
-        surface: TerrainSurfaceQuad::new([48.0, 21.0], 41.0, 17.0, 1.8),
-        color: [0.96, 0.33, 0.12, 0.7],
+        surface: TerrainSurfaceQuad::new([67.0, 24.0], 41.0, 23.0, 1.0),
+        color: [0.95, 0.25, 0.05, 0.90],
+    },
+    TerrainRiftQuad {
+        surface: TerrainSurfaceQuad::new([-45.0, 48.0], 22.0, 18.0, 0.75),
+        color: [0.02, 0.35, 0.82, 0.80],
+    },
+    TerrainRiftQuad {
+        surface: TerrainSurfaceQuad::new([73.0, -35.0], -22.0, 17.0, 0.75),
+        color: [0.90, 0.22, 0.04, 0.78],
+    },
+    TerrainRiftQuad {
+        surface: TerrainSurfaceQuad::new([3.0, -59.0], 6.0, 19.0, 0.8),
+        color: [0.03, 0.44, 0.95, 0.86],
+    },
+    TerrainRiftQuad {
+        surface: TerrainSurfaceQuad::new([-4.0, 56.0], -8.0, 19.0, 0.8),
+        color: [0.95, 0.30, 0.06, 0.84],
     },
 ];
 
@@ -314,9 +330,9 @@ fn terrain_height(radius: f32, x: f32, z: f32) -> f32 {
 }
 
 fn terrain_color(radius: f32) -> [f32; 4] {
-    let basalt = Vec3::new(0.13, 0.16, 0.17);
-    let ash = Vec3::new(0.22, 0.24, 0.22);
-    let cold_rock = Vec3::new(0.18, 0.23, 0.25);
+    let basalt = Vec3::new(0.08, 0.10, 0.12);
+    let ash = Vec3::new(0.16, 0.18, 0.17);
+    let cold_rock = Vec3::new(0.13, 0.18, 0.21);
     let rim = ((radius - 0.70) / 0.28).clamp(0.0, 1.0);
     let variation = ((radius * 18.0).sin() * 0.5 + 0.5) * 0.18;
     let interior = basalt.lerp(ash, variation);

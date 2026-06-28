@@ -37,7 +37,7 @@ use architecture::{CASTLE_KIT_ASSET_ID, CASTLE_KIT_GLB_ROOT, architecture_placem
 use citadel::{MODULAR_DUNGEON_GLB_ROOT, MODULAR_DUNGEON_KIT_ASSET_ID, citadel_placements};
 use dressing::dressing_placements;
 use geometry::{CompositionBuild, CompositionStats, append_asset_tinted, bounds};
-use gothic::{ULTIMATE_MODULAR_RUINS_OBJ_ROOT, gothic_placements};
+use gothic::gothic_placements;
 use obj::append_obj_asset_tinted;
 use placements::asset_placements;
 use terrain::{
@@ -157,10 +157,8 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     }
 
     for placement in gothic_placements() {
-        let relative_path = format!("{ULTIMATE_MODULAR_RUINS_OBJ_ROOT}/{}", placement.file_name);
-        let mtl_file_name = placement.mtl_file_name();
-        let mtl_relative_path = format!("{ULTIMATE_MODULAR_RUINS_OBJ_ROOT}/{mtl_file_name}");
-        let record = manifest_file_record(&catalog, &relative_path)?;
+        let mtl_relative_path = placement.mtl_relative_path();
+        let record = manifest_file_record(&catalog, placement.relative_path)?;
         let mtl_record = manifest_file_record(&catalog, &mtl_relative_path)?;
         let import = append_obj_asset_tinted(
             record,

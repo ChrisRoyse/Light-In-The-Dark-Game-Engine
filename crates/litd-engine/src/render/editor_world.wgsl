@@ -17,6 +17,15 @@ var normal_texture: texture_2d<f32>;
 @group(0) @binding(4)
 var metallic_roughness_texture: texture_2d<f32>;
 
+fn litd_editor_world_tonemap_aces(color: vec3<f32>) -> vec3<f32> {
+    let a = 2.51;
+    let b = 0.03;
+    let c = 2.43;
+    let d = 0.59;
+    let e = 0.14;
+    return clamp((color * (a * color + vec3<f32>(b))) / (color * (c * color + vec3<f32>(d)) + vec3<f32>(e)), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 struct VertexIn {
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
@@ -83,10 +92,11 @@ fn litd_editor_world_fs(input: VertexOut) -> @location(0) vec4<f32> {
         discard;
     }
     let base = sampled_base.rgb * input.color_emissive.rgb;
-    let emissive = input.color_emissive.a;
+    let emissive_strength = clamp(input.color_emissive.a, 0.0, 8.0);
+    let emissive_color = input.color_emissive.rgb * emissive_strength;
     let diffuse = base * (1.0 - metallic * 0.55);
-    var lit = diffuse * (0.22 + ndotl * 0.88) + vec3<f32>(specular) + base * emissive * 2.4;
-    lit += vec3<f32>(0.08, 0.18, 0.26) * rim;
+    var lit = diffuse * (0.16 + ndotl * 0.94) + vec3<f32>(specular);
+    lit += vec3<f32>(0.06, 0.16, 0.26) * rim;
 
     let distance = length(world.camera_pos.xyz - input.world_position);
     let fog_start = world.params.x;
@@ -94,8 +104,11 @@ fn litd_editor_world_fs(input: VertexOut) -> @location(0) vec4<f32> {
     let fog_max = world.params.z;
     let fog = clamp((distance - fog_start) / fog_range, 0.0, fog_max);
     lit = mix(lit, world.fog_color.rgb, fog);
+    let bloom_hint = smoothstep(0.35, 2.5, emissive_strength);
+    lit += emissive_color * (1.10 + emissive_strength * 0.32);
+    lit += emissive_color * bloom_hint * (0.16 + rim * 0.52);
 
     let exposure = world.params.w;
-    lit = vec3<f32>(1.0) - exp(-lit * exposure);
-    return vec4<f32>(pow(clamp(lit, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(1.0 / 2.2)), 1.0);
+    let mapped = litd_editor_world_tonemap_aces(lit * exposure);
+    return vec4<f32>(pow(mapped, vec3<f32>(1.0 / 2.2)), 1.0);
 }
