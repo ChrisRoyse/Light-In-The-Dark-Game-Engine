@@ -113,7 +113,7 @@ fn editor_world_view(settings: UiRenderSettings) -> Result<HudReferenceLayout, E
             settings,
             HudRegionKind::RightInspector,
             [1588.0, 74.0],
-            [1920.0, 1042.0],
+            [1920.0, 746.0],
         )?,
         region(
             settings,

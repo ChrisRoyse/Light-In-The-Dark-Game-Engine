@@ -19,6 +19,8 @@ use crate::main_editor_assets::AssetIcon;
 
 #[path = "main_editor_evidence.rs"]
 mod main_editor_evidence;
+#[path = "main_editor_frame.rs"]
+mod main_editor_frame;
 #[path = "main_editor_panels.rs"]
 mod main_editor_panels;
 
