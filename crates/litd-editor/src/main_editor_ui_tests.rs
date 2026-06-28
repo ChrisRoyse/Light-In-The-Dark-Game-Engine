@@ -129,3 +129,36 @@ fn high_dpi_shell_reports_points_and_physical_viewport_separately() {
     assert_eq!(viewport.x + viewport.width, 4235);
     assert_eq!(viewport.y + viewport.height, 1560);
 }
+
+#[test]
+fn content_browser_tiles_fit_inside_minimum_height() {
+    let tile = main_editor_panels::content_browser_tile_metrics(96.0);
+    let total_height = content_browser_tile_total_height(tile);
+
+    assert!(tile.label_height <= 16.0);
+    assert!(total_height <= 96.0);
+    assert!(tile.item_width <= 78.0);
+}
+
+#[test]
+fn content_browser_tiles_keep_two_line_labels_when_roomy() {
+    let tile = main_editor_panels::content_browser_tile_metrics(160.0);
+    let total_height = content_browser_tile_total_height(tile);
+
+    assert_eq!(tile.label_height, 32.0);
+    assert!(total_height <= 160.0);
+    assert_eq!(tile.item_width, 86.0);
+}
+
+#[test]
+fn content_browser_tiles_do_not_overflow_zero_height() {
+    let tile = main_editor_panels::content_browser_tile_metrics(0.0);
+
+    assert_eq!(content_browser_tile_total_height(tile), 0.0);
+    assert_eq!(tile.icon_size, 0.0);
+    assert_eq!(tile.label_height, 0.0);
+}
+
+fn content_browser_tile_total_height(tile: main_editor_panels::ContentBrowserTileMetrics) -> f32 {
+    tile.icon_size + tile.label_height + if tile.label_height > 0.0 { 4.0 } else { 0.0 }
+}
