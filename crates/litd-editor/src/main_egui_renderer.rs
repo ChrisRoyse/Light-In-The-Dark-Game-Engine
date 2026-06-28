@@ -20,6 +20,9 @@ use crate::main_editor_ui::{
     EditorShellRuntime, EditorShellRuntimeEvidence, logical_surface_size_from_physical,
     validate_pixels_per_point,
 };
+use crate::main_egui_scale::{drawable_size, editor_chrome_zoom_factor, non_zero_size};
+use crate::main_egui_style::apply_editor_style;
+use crate::main_egui_surface::{adapter_report, color_array, preferred_egui_surface_format};
 use crate::main_egui_window::{corrected_minimum_size, request_minimum_inner_size};
 
 const CLEAR_COLOR: wgpu::Color = wgpu::Color {
@@ -41,6 +44,7 @@ pub struct EguiEditorRenderer {
     egui_renderer: Renderer,
     world_renderer: EditorWorldRenderer,
     shell: EditorShellRuntime,
+    egui_chrome_zoom_factor: f32,
     egui_pixels_per_point: f32,
     budget: FrameBudget,
     frame_index: u64,
@@ -86,6 +90,8 @@ impl EguiEditorRenderer {
 
         let egui_ctx = egui::Context::default();
         apply_editor_style(&egui_ctx);
+        let chrome_zoom_factor = editor_chrome_zoom_factor(size)?;
+        egui_ctx.set_zoom_factor(chrome_zoom_factor);
         let egui_state = egui_winit::State::new(
             egui_ctx.clone(),
             egui::ViewportId::ROOT,
@@ -94,7 +100,7 @@ impl EguiEditorRenderer {
             window.theme(),
             Some(device.limits().max_texture_dimension_2d as usize),
         );
-        let pixels_per_point = current_pixels_per_point(&egui_ctx, window.as_ref())?;
+        let pixels_per_point = target_pixels_per_point(window.as_ref(), chrome_zoom_factor)?;
         let (logical_width, logical_height) =
             logical_surface_size_from_physical(size.width, size.height, pixels_per_point)?;
         let egui_renderer = Renderer::new(&device, config.format, RendererOptions::default());
@@ -125,6 +131,7 @@ impl EguiEditorRenderer {
             egui_renderer,
             world_renderer,
             shell,
+            egui_chrome_zoom_factor: chrome_zoom_factor,
             egui_pixels_per_point: pixels_per_point,
             budget: FrameBudget::default(),
             frame_index: 0,
@@ -156,6 +163,10 @@ impl EguiEditorRenderer {
         let _ = self.egui_state.on_window_event(&self.window, event);
     }
 
+    pub fn chrome_zoom_factor(&self) -> f32 {
+        self.egui_chrome_zoom_factor
+    }
+
     pub fn resize(
         &mut self,
         requested_size: PhysicalSize<u32>,
@@ -166,7 +177,8 @@ impl EguiEditorRenderer {
                 height: requested_size.height,
             });
         };
-        let pixels_per_point = current_pixels_per_point(&self.egui_ctx, self.window.as_ref())?;
+        let chrome_zoom_factor = self.sync_editor_chrome_zoom(size)?;
+        let pixels_per_point = target_pixels_per_point(self.window.as_ref(), chrome_zoom_factor)?;
         if let Some(corrected_size) = corrected_minimum_size(size, pixels_per_point) {
             request_minimum_inner_size(self.window.as_ref(), size, corrected_size);
             return Ok(SurfaceResizeState::Suspended {
@@ -190,7 +202,7 @@ impl EguiEditorRenderer {
         let (logical_width, logical_height) =
             logical_surface_size_from_physical(size.width, size.height, pixels_per_point)?;
         self.shell.rebuild_for_size(logical_width, logical_height)?;
-        self.log_shell_surface_evidence("resize")?;
+        self.log_shell_surface_evidence("resize", chrome_zoom_factor)?;
         Ok(SurfaceResizeState::Drawable {
             width: size.width,
             height: size.height,
@@ -377,7 +389,8 @@ impl EguiEditorRenderer {
                 height: requested_size.height,
             });
         };
-        let pixels_per_point = current_pixels_per_point(&self.egui_ctx, self.window.as_ref())?;
+        let chrome_zoom_factor = self.sync_editor_chrome_zoom(size)?;
+        let pixels_per_point = target_pixels_per_point(self.window.as_ref(), chrome_zoom_factor)?;
         if self.config.width != size.width
             || self.config.height != size.height
             || (self.egui_pixels_per_point - pixels_per_point).abs() > f32::EPSILON
@@ -399,10 +412,31 @@ impl EguiEditorRenderer {
             pixels_per_point,
         )?;
         self.shell.rebuild_for_size(logical_width, logical_height)?;
-        self.log_shell_surface_evidence("scale_change")
+        self.log_shell_surface_evidence("scale_change", self.egui_chrome_zoom_factor)
     }
 
-    fn log_shell_surface_evidence(&self, event: &'static str) -> Result<(), EngineError> {
+    fn sync_editor_chrome_zoom(&mut self, size: PhysicalSize<u32>) -> Result<f32, EngineError> {
+        let chrome_zoom_factor = editor_chrome_zoom_factor(size)?;
+        let previous = self.egui_chrome_zoom_factor;
+        if (previous - chrome_zoom_factor).abs() > f32::EPSILON {
+            self.egui_ctx.set_zoom_factor(chrome_zoom_factor);
+            self.egui_chrome_zoom_factor = chrome_zoom_factor;
+            info!(
+                previous_chrome_zoom_factor = previous,
+                chrome_zoom_factor,
+                physical_width = size.width,
+                physical_height = size.height,
+                "editor chrome zoom adjusted for current native window size"
+            );
+        }
+        Ok(chrome_zoom_factor)
+    }
+
+    fn log_shell_surface_evidence(
+        &self,
+        event: &'static str,
+        chrome_zoom_factor: f32,
+    ) -> Result<(), EngineError> {
         let evidence = self.shell.evidence_for_render_target(
             self.config.width,
             self.config.height,
@@ -410,6 +444,7 @@ impl EguiEditorRenderer {
         )?;
         info!(
             event,
+            shell_chrome_zoom_factor = chrome_zoom_factor,
             shell_logical_surface_size = %evidence.logical_surface_size,
             shell_physical_surface_size = %evidence.physical_surface_size,
             shell_pixels_per_point = evidence.pixels_per_point,
@@ -424,94 +459,9 @@ impl EguiEditorRenderer {
     }
 }
 
-fn current_pixels_per_point(ctx: &egui::Context, window: &Window) -> Result<f32, EngineError> {
-    let pixels_per_point = egui_winit::pixels_per_point(ctx, window);
+fn target_pixels_per_point(window: &Window, chrome_zoom_factor: f32) -> Result<f32, EngineError> {
+    validate_pixels_per_point(chrome_zoom_factor)?;
+    let pixels_per_point = window.scale_factor() as f32 * chrome_zoom_factor;
     validate_pixels_per_point(pixels_per_point)?;
     Ok(pixels_per_point)
-}
-
-fn apply_editor_style(ctx: &egui::Context) {
-    let mut style = (*ctx.style()).clone();
-    style.visuals = egui::Visuals::dark();
-    style.visuals.panel_fill = egui::Color32::from_rgb(18, 24, 35);
-    style.visuals.window_fill = egui::Color32::from_rgb(20, 26, 36);
-    style.visuals.extreme_bg_color = egui::Color32::from_rgb(7, 10, 16);
-    style.visuals.selection.bg_fill = egui::Color32::from_rgb(108, 78, 35);
-    style.visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(34, 43, 58);
-    style.visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(58, 63, 75);
-    style.visuals.widgets.active.bg_fill = egui::Color32::from_rgb(116, 84, 38);
-    style.spacing.item_spacing = egui::vec2(8.0, 6.0);
-    style.spacing.button_padding = egui::vec2(10.0, 6.0);
-    ctx.set_style(style);
-}
-
-fn non_zero_size(size: PhysicalSize<u32>) -> Result<PhysicalSize<u32>, EngineError> {
-    if size.width == 0 || size.height == 0 {
-        return Err(EngineError::InvalidSurfaceSize {
-            width: size.width,
-            height: size.height,
-        });
-    }
-    Ok(size)
-}
-
-fn drawable_size(size: PhysicalSize<u32>) -> Option<PhysicalSize<u32>> {
-    if size.width == 0 || size.height == 0 {
-        None
-    } else {
-        Some(size)
-    }
-}
-
-fn adapter_report(info: &wgpu::AdapterInfo) -> AdapterReport {
-    AdapterReport {
-        name: info.name.clone(),
-        backend: format!("{:?}", info.backend),
-        device_type: format!("{:?}", info.device_type),
-        driver: info.driver.clone(),
-        driver_info: info.driver_info.clone(),
-    }
-}
-
-fn preferred_egui_surface_format(
-    surface: &wgpu::Surface<'_>,
-    adapter: &wgpu::Adapter,
-) -> Result<wgpu::TextureFormat, EngineError> {
-    let capabilities = surface.get_capabilities(adapter);
-    capabilities
-        .formats
-        .iter()
-        .copied()
-        .find(|format| {
-            matches!(
-                format,
-                wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Rgba8Unorm
-            )
-        })
-        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-            field: "editor.renderer.surface_format".to_string(),
-            reason: format!(
-                "egui/wgpu requires Bgra8Unorm or Rgba8Unorm; adapter exposed {:?}",
-                capabilities.formats
-            ),
-        })
-}
-
-fn color_array(color: wgpu::Color) -> [f64; 4] {
-    [color.r, color.g, color.b, color.a]
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn zero_sized_window_is_not_drawable() {
-        assert_eq!(drawable_size(PhysicalSize::new(0, 720)), None);
-        assert_eq!(drawable_size(PhysicalSize::new(1280, 0)), None);
-        assert_eq!(
-            drawable_size(PhysicalSize::new(1280, 720)),
-            Some(PhysicalSize::new(1280, 720))
-        );
-    }
 }

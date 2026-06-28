@@ -310,59 +310,12 @@ impl EditorShellRuntime {
 
     fn terrain_controls(&mut self, ui: &mut egui::Ui) {
         let compact = panel_width(ui) < 260.0;
-        if compact {
-            compact_slider(ui, "Brush Radius", &mut self.brush_radius, 4.0..=128.0);
-            compact_slider(ui, "Falloff", &mut self.falloff, 0.0..=1.0);
-            let combo_width = (panel_width(ui) - 82.0).max(92.0);
-            ui.horizontal(|ui| {
-                ui.add_sized(
-                    [74.0, 18.0],
-                    egui::Label::new(RichText::new("Placement").color(TEXT_DIM).size(12.0)),
-                );
-                egui::ComboBox::from_id_salt("terrain_placement_compact")
-                    .width(combo_width)
-                    .selected_text(self.placement.label())
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(
-                            &mut self.placement,
-                            PlacementMode::RandomRotation,
-                            "Random Rotation",
-                        );
-                        ui.selectable_value(
-                            &mut self.placement,
-                            PlacementMode::AlignToNormal,
-                            "Align",
-                        );
-                        ui.selectable_value(
-                            &mut self.placement,
-                            PlacementMode::GridSnap,
-                            "Grid Snap",
-                        );
-                    });
-            });
-            compact_slider(ui, "Scale Min", &mut self.scale_min, 0.2..=2.0);
-            compact_slider(ui, "Scale Max", &mut self.scale_max, 0.2..=2.5);
-            compact_slider(ui, "Density", &mut self.density, 0.0..=100.0);
-        } else {
-            ui.add(egui::Slider::new(&mut self.brush_radius, 4.0..=128.0).text("Brush Radius"));
-            ui.add(egui::Slider::new(&mut self.falloff, 0.0..=1.0).text("Falloff"));
-            egui::ComboBox::from_label("Placement")
-                .selected_text(self.placement.label())
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(
-                        &mut self.placement,
-                        PlacementMode::RandomRotation,
-                        "Random Rotation",
-                    );
-                    ui.selectable_value(&mut self.placement, PlacementMode::AlignToNormal, "Align");
-                    ui.selectable_value(&mut self.placement, PlacementMode::GridSnap, "Grid Snap");
-                });
-            ui.horizontal_wrapped(|ui| {
-                ui.add(egui::Slider::new(&mut self.scale_min, 0.2..=2.0).text("Scale Min"));
-                ui.add(egui::Slider::new(&mut self.scale_max, 0.2..=2.5).text("Max"));
-            });
-            ui.add(egui::Slider::new(&mut self.density, 0.0..=100.0).text("Density"));
-        }
+        compact_slider(ui, "Brush Radius", &mut self.brush_radius, 4.0..=128.0);
+        compact_slider(ui, "Falloff", &mut self.falloff, 0.0..=1.0);
+        placement_control(ui, &mut self.placement);
+        compact_slider(ui, "Scale Min", &mut self.scale_min, 0.2..=2.0);
+        compact_slider(ui, "Scale Max", &mut self.scale_max, 0.2..=2.5);
+        compact_slider(ui, "Density", &mut self.density, 0.0..=100.0);
         ui.separator();
         let columns = ((panel_width(ui) + 8.0) / 58.0).floor().clamp(2.0, 4.0) as usize;
         let icon_size = if compact { 44.0 } else { 50.0 };
@@ -454,10 +407,29 @@ impl EditorShellRuntime {
 fn compact_slider(ui: &mut egui::Ui, label: &str, value: &mut f32, range: RangeInclusive<f32>) {
     ui.horizontal(|ui| {
         let available = panel_width(ui);
+        let value_text = compact_slider_value(label, *value);
+        if available < 230.0 {
+            ui.vertical(|ui| {
+                ui.horizontal(|ui| {
+                    ui.add_sized(
+                        [(available - 52.0).max(96.0), 18.0],
+                        egui::Label::new(RichText::new(label).color(TEXT_DIM).size(12.0)),
+                    );
+                    ui.add_sized(
+                        [44.0, 18.0],
+                        egui::Label::new(RichText::new(value_text).color(TEXT).size(12.0)),
+                    );
+                });
+                ui.add_sized(
+                    [available, 18.0],
+                    egui::Slider::new(value, range).show_value(false),
+                );
+            });
+            return;
+        }
         let label_width = 74.0_f32.min(available * 0.42);
         let value_width = if available < 210.0 { 34.0 } else { 44.0 };
         let slider_width = (available - label_width - value_width - 14.0).max(42.0);
-        let value_text = compact_slider_value(label, *value);
         ui.add_sized(
             [label_width, 18.0],
             egui::Label::new(RichText::new(label).color(TEXT_DIM).size(12.0)),
@@ -471,6 +443,34 @@ fn compact_slider(ui: &mut egui::Ui, label: &str, value: &mut f32, range: RangeI
             egui::Label::new(RichText::new(value_text).color(TEXT).size(12.0)),
         );
     });
+}
+
+fn placement_control(ui: &mut egui::Ui, placement: &mut PlacementMode) {
+    let available = panel_width(ui);
+    let add_combo = |ui: &mut egui::Ui, width: f32, placement: &mut PlacementMode| {
+        egui::ComboBox::from_id_salt("terrain_placement")
+            .width(width)
+            .selected_text(placement.label())
+            .show_ui(ui, |ui| {
+                ui.selectable_value(placement, PlacementMode::RandomRotation, "Random Rotation");
+                ui.selectable_value(placement, PlacementMode::AlignToNormal, "Align");
+                ui.selectable_value(placement, PlacementMode::GridSnap, "Grid Snap");
+            });
+    };
+    if available < 230.0 {
+        ui.vertical(|ui| {
+            ui.label(RichText::new("Placement").color(TEXT_DIM).size(12.0));
+            add_combo(ui, available, placement);
+        });
+    } else {
+        ui.horizontal(|ui| {
+            ui.add_sized(
+                [74.0, 18.0],
+                egui::Label::new(RichText::new("Placement").color(TEXT_DIM).size(12.0)),
+            );
+            add_combo(ui, (available - 82.0).max(92.0), placement);
+        });
+    }
 }
 
 fn compact_slider_value(label: &str, value: f32) -> String {

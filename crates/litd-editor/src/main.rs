@@ -9,6 +9,9 @@ mod fail_loud;
 mod main_editor_assets;
 mod main_editor_ui;
 mod main_egui_renderer;
+mod main_egui_scale;
+mod main_egui_style;
+mod main_egui_surface;
 mod main_egui_window;
 mod main_fsv;
 
@@ -198,6 +201,7 @@ impl ApplicationHandler for EditorApp {
                     present_mode = %info.present_mode,
                     width = info.width,
                     height = info.height,
+                    chrome_zoom_factor = renderer.chrome_zoom_factor(),
                     render_graph_passes = info.render_graph_passes,
                     clear_color = ?info.clear_color,
                     max_draw_calls = info.budget.max_draw_calls,
