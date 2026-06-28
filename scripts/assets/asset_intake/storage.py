@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import fnmatch
 import json
 import logging
 import os
@@ -15,6 +16,37 @@ from typing import Any
 from .config import ASSET_TYPE_PRIORITY
 from .models import Candidate, DownloadItem, DownloadResult
 from .utils import safe_rel_path, utc_now_iso
+
+
+def _filesystem_path(path: Path) -> str | Path:
+    if os.name != "nt":
+        return path
+    raw = os.fspath(path)
+    if raw.startswith("\\\\?\\"):
+        return raw
+    absolute = path if path.is_absolute() else Path.cwd() / path
+    try:
+        normalized = str(absolute.resolve(strict=False))
+    except OSError:
+        normalized = str(absolute.absolute())
+    normalized = normalized.replace("/", "\\")
+    if normalized.startswith("\\\\?\\"):
+        return normalized
+    if normalized.startswith("\\\\"):
+        return "\\\\?\\UNC\\" + normalized[2:]
+    return "\\\\?\\" + normalized
+
+
+def _path_exists(path: Path) -> bool:
+    return os.path.exists(_filesystem_path(path))
+
+
+def _path_stat(path: Path) -> os.stat_result:
+    return os.stat(_filesystem_path(path))
+
+
+def _mkdir(path: Path) -> None:
+    os.makedirs(_filesystem_path(path), exist_ok=True)
 
 
 def select_candidates(candidates: list[Candidate], max_bytes: int) -> tuple[list[Candidate], list[dict[str, Any]]]:
@@ -66,7 +98,7 @@ def select_candidates(candidates: list[Candidate], max_bytes: int) -> tuple[list
 
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
-    with path.open("rb") as handle:
+    with open(_filesystem_path(path), "rb") as handle:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
@@ -74,7 +106,7 @@ def sha256_file(path: Path) -> str:
 def hash_file(path: Path, include_md5: bool) -> tuple[str, str | None]:
     sha = hashlib.sha256()
     md5 = hashlib.md5() if include_md5 else None
-    with path.open("rb") as handle:
+    with open(_filesystem_path(path), "rb") as handle:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             sha.update(chunk)
             if md5 is not None:
@@ -193,13 +225,13 @@ def verify_zip_and_extract(vault_root: Path, item: DownloadItem) -> list[dict[st
     archive = vault_root / item.destination
     extract_dir = vault_root / item.extraction_key
     marker = extract_dir / "_extraction_manifest.jsonl"
-    if marker.exists():
+    if _path_exists(marker):
         records = [json.loads(line) for line in marker.read_text(encoding="utf-8").splitlines() if line.strip()]
         for record in records:
             path = vault_root / record["relative_path"]
-            if not path.exists():
+            if not _path_exists(path):
                 raise RuntimeError(f"Extraction manifest path missing: {path}")
-            if path.stat().st_size != int(record["bytes_on_disk"]):
+            if _path_stat(path).st_size != int(record["bytes_on_disk"]):
                 raise RuntimeError(f"Extraction size mismatch: {path}")
             actual_sha = sha256_file(path)
             if actual_sha != record["sha256"]:
@@ -209,10 +241,10 @@ def verify_zip_and_extract(vault_root: Path, item: DownloadItem) -> list[dict[st
     if extract_dir.exists() and any(extract_dir.iterdir()):
         raise RuntimeError(f"Extraction directory exists without manifest: {extract_dir}")
 
-    temp_dir = extract_dir.with_name(extract_dir.name + f".extracting-{os.getpid()}")
-    if temp_dir.exists():
+    temp_dir = extract_dir.parent / f".x{os.getpid():x}"
+    if _path_exists(temp_dir):
         raise RuntimeError(f"Temporary extraction directory exists: {temp_dir}")
-    temp_dir.mkdir(parents=True)
+    _mkdir(temp_dir)
     records: list[dict[str, Any]] = []
     try:
         with zipfile.ZipFile(archive) as zf:
@@ -225,8 +257,8 @@ def verify_zip_and_extract(vault_root: Path, item: DownloadItem) -> list[dict[st
                 member_path = safe_rel_path(member.filename)
                 target = temp_dir / member_path
                 assert_under(temp_dir, target)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                with zf.open(member) as source, target.open("wb") as output:
+                _mkdir(target.parent)
+                with zf.open(member) as source, open(_filesystem_path(target), "wb") as output:
                     shutil.copyfileobj(source, output)
                 sha = sha256_file(target)
                 rel_path = target.relative_to(vault_root).as_posix()
@@ -242,7 +274,7 @@ def verify_zip_and_extract(vault_root: Path, item: DownloadItem) -> list[dict[st
                         "archive_absolute_path": str(archive),
                         "relative_path": rel_path,
                         "absolute_path": str(target),
-                        "bytes_on_disk": target.stat().st_size,
+                        "bytes_on_disk": _path_stat(target).st_size,
                         "sha256": sha,
                         "license": item.license_name,
                         "license_url": item.license_url,
@@ -251,7 +283,7 @@ def verify_zip_and_extract(vault_root: Path, item: DownloadItem) -> list[dict[st
                         "extraction_key": item.extraction_key,
                     }
                 )
-        with (temp_dir / "_extraction_manifest.jsonl").open("w", encoding="utf-8") as handle:
+        with open(_filesystem_path(temp_dir / "_extraction_manifest.jsonl"), "w", encoding="utf-8") as handle:
             for record in records:
                 final_record = dict(record)
                 final_record["relative_path"] = final_record["relative_path"].replace(
@@ -261,10 +293,10 @@ def verify_zip_and_extract(vault_root: Path, item: DownloadItem) -> list[dict[st
                 )
                 final_record["absolute_path"] = str(vault_root / final_record["relative_path"])
                 handle.write(json.dumps(final_record, sort_keys=True) + "\n")
-        extract_dir.parent.mkdir(parents=True, exist_ok=True)
+        _mkdir(extract_dir.parent)
         for attempt in range(1, 6):
             try:
-                temp_dir.rename(extract_dir)
+                os.rename(_filesystem_path(temp_dir), _filesystem_path(extract_dir))
                 break
             except PermissionError:
                 if attempt == 5:
@@ -279,8 +311,8 @@ def verify_zip_and_extract(vault_root: Path, item: DownloadItem) -> list[dict[st
         logging.info("extracted %s files from %s", len(final_records), archive)
         return final_records
     except Exception:
-        if temp_dir.exists():
-            shutil.rmtree(temp_dir)
+        if _path_exists(temp_dir):
+            shutil.rmtree(_filesystem_path(temp_dir))
         raise
 
 def load_existing_manifest_keys(manifest_path: Path) -> set[tuple[str, str, str]]:
@@ -311,18 +343,21 @@ def append_new_manifest_records(manifest_path: Path, records: list[dict[str, Any
     return len(new_records)
 
 def dir_size(path: Path) -> int:
-    if not path.exists():
+    if not _path_exists(path):
         return 0
     total = 0
-    for root, _, files in os.walk(path):
+    for root, _, files in os.walk(_filesystem_path(path)):
         for file_name in files:
-            total += (Path(root) / file_name).stat().st_size
+            total += _path_stat(Path(root) / file_name).st_size
     return total
 
 def file_count(path: Path, pattern: str = "*") -> int:
-    if not path.exists():
+    if not _path_exists(path):
         return 0
-    return sum(1 for entry in path.rglob(pattern) if entry.is_file())
+    total = 0
+    for _, _, files in os.walk(_filesystem_path(path)):
+        total += sum(1 for file_name in files if fnmatch.fnmatch(file_name, pattern))
+    return total
 
 def read_jsonl_records(path: Path) -> list[dict[str, Any]]:
     if not path.exists():
