@@ -84,6 +84,12 @@ The script:
   directories;
 - writes logs under `C:\code\GameEditor\local-asset-vault\logs`.
 
+The stable CLI entrypoint remains `scripts\assets\intake_cc0_assets.py`.
+Implementation is split by responsibility under `scripts\assets\asset_intake`:
+`config.py` for allowlisted source policy, `source_*.py` for source adapters,
+`net.py` for HTTP/Drive metadata, `storage.py` for download/hash/extract and
+manifest state, and `cli.py` for orchestration.
+
 KayKit and Quaternius can be refreshed with:
 
 ```powershell
