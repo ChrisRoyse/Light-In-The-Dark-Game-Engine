@@ -109,12 +109,13 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
     );
     assert!(report.vertex_count > 10_000);
     assert_eq!(report.index_count % 3, 0);
-    assert!(report.triangle_count > 3_000);
-    assert!(report.mesh_primitives >= 30);
-    assert!(report.fitted_bounds_min[0] < -70.0);
-    assert!(report.fitted_bounds_max[0] > 55.0);
-    assert!(report.fitted_bounds_min[2] < -55.0);
-    assert!(report.fitted_bounds_max[2] > 50.0);
+    assert!(report.triangle_count > 60_000);
+    assert!(report.mesh_primitives >= 45);
+    assert!(report.fitted_bounds_min[0] <= -88.0);
+    assert!(report.fitted_bounds_max[0] >= 88.0);
+    assert!(report.fitted_bounds_min[1] <= -22.0);
+    assert!(report.fitted_bounds_min[2] <= -66.0);
+    assert!(report.fitted_bounds_max[2] >= 66.0);
     println!(
         "asset_scene_default_composition source={} sha={} dependencies={} materials={} textures={} images={} vertices={} indices={} triangles={} primitives={} bounds_min={:?} bounds_max={:?}",
         report.source_relative_path,

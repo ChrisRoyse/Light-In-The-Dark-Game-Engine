@@ -21,9 +21,9 @@ use crate::main_editor_ui::{
 };
 
 const CLEAR_COLOR: wgpu::Color = wgpu::Color {
-    r: 0.018,
-    g: 0.023,
-    b: 0.034,
+    r: 0.055,
+    g: 0.071,
+    b: 0.086,
     a: 1.0,
 };
 

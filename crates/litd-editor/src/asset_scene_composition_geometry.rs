@@ -81,60 +81,6 @@ pub(super) fn append_asset(
     })
 }
 
-pub(super) fn add_ground(build: &mut CompositionBuild) -> Result<(), EngineError> {
-    add_quad(
-        build,
-        Vec3::new(0.0, -0.04, 0.0),
-        82.0,
-        62.0,
-        0.0,
-        [0.34, 0.53, 0.33, 0.0],
-        [0.0, 1.0, 0.0, 0.0],
-    )
-}
-
-pub(super) fn add_path(build: &mut CompositionBuild) -> Result<(), EngineError> {
-    for (center, yaw, length, width) in [
-        (Vec3::new(-29.0, 0.0, -25.0), -32.0_f32, 30.0, 6.5),
-        (Vec3::new(-9.0, 0.01, -12.0), -18.0, 26.0, 6.0),
-        (Vec3::new(13.0, 0.02, 2.5), 24.0, 29.0, 6.5),
-        (Vec3::new(34.0, 0.03, 17.0), 42.0, 25.0, 6.0),
-    ] {
-        add_quad(
-            build,
-            center,
-            length,
-            width,
-            yaw,
-            [0.55, 0.42, 0.27, 0.0],
-            [0.0, 0.86, 0.0, 0.0],
-        )?;
-    }
-    Ok(())
-}
-
-pub(super) fn add_selection_ring(build: &mut CompositionBuild) -> Result<(), EngineError> {
-    let segments = 64_u32;
-    let center = Vec3::new(5.0, 0.08, -2.0);
-    for segment in 0..segments {
-        let a0 = segment as f32 / segments as f32 * std::f32::consts::TAU;
-        let a1 = (segment + 1) as f32 / segments as f32 * std::f32::consts::TAU;
-        push_quad_vertices(
-            build,
-            [
-                ring_point(center, 10.4, a0),
-                ring_point(center, 11.2, a0),
-                ring_point(center, 11.2, a1),
-                ring_point(center, 10.4, a1),
-            ],
-            [1.0, 0.68, 0.2, 1.15],
-            [0.0, 0.42, 0.0, 0.0],
-        )?;
-    }
-    build.mesh_primitives += 1;
-    Ok(())
-}
-
 pub(super) fn bounds(vertices: &[EditorWorldVertex]) -> Result<(Vec3, Vec3), EngineError> {
     let Some(first) = vertices.first() else {
         return invalid_composition("geometry", "composition has no renderable vertices");
@@ -298,52 +244,6 @@ fn append_primitive(
     Ok(())
 }
 
-fn add_quad(
-    build: &mut CompositionBuild,
-    center: Vec3,
-    half_length: f32,
-    half_width: f32,
-    yaw_degrees: f32,
-    color: [f32; 4],
-    pbr: [f32; 4],
-) -> Result<(), EngineError> {
-    let yaw = yaw_degrees.to_radians();
-    let forward = Vec3::new(yaw.sin(), 0.0, yaw.cos());
-    let side = Vec3::new(forward.z, 0.0, -forward.x);
-    push_quad_vertices(
-        build,
-        [
-            center - forward * half_length - side * half_width,
-            center + forward * half_length - side * half_width,
-            center + forward * half_length + side * half_width,
-            center - forward * half_length + side * half_width,
-        ],
-        color,
-        pbr,
-    )?;
-    build.mesh_primitives += 1;
-    Ok(())
-}
-
-fn push_quad_vertices(
-    build: &mut CompositionBuild,
-    points: [Vec3; 4],
-    color: [f32; 4],
-    pbr: [f32; 4],
-) -> Result<(), EngineError> {
-    let base = checked_vertex_base(build.vertices.len())?;
-    for (point, uv) in points
-        .into_iter()
-        .zip([[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]])
-    {
-        build.vertices.push(vertex(point, Vec3::Y, uv, color, pbr)?);
-    }
-    build
-        .indices
-        .extend([base, base + 1, base + 2, base, base + 2, base + 3]);
-    Ok(())
-}
-
 fn vertex(
     position: Vec3,
     normal: Vec3,
@@ -450,10 +350,6 @@ fn multiply_color(material_color: [f32; 4], vertex_color: [f32; 4]) -> [f32; 4] 
         material_color[2] * vertex_color[2],
         material_color[3],
     ]
-}
-
-fn ring_point(center: Vec3, radius: f32, angle: f32) -> Vec3 {
-    center + Vec3::new(angle.cos() * radius, 0.0, angle.sin() * radius)
 }
 
 fn orthogonal_tangent(normal: Vec3) -> Result<[f32; 4], EngineError> {

@@ -12,14 +12,14 @@ use crate::{
 mod geometry;
 #[path = "asset_scene_composition_placements.rs"]
 mod placements;
+#[path = "asset_scene_composition_terrain.rs"]
+mod terrain;
 #[path = "asset_scene_composition_atlas.rs"]
 mod texture_atlas;
 
-use geometry::{
-    CompositionBuild, CompositionStats, add_ground, add_path, add_selection_ring, append_asset,
-    bounds,
-};
+use geometry::{CompositionBuild, CompositionStats, append_asset, bounds};
 use placements::asset_placements;
+use terrain::{add_island_terrain, add_path, add_selection_ring};
 use texture_atlas::TextureAtlasBuilder;
 
 const SCENE_NAME: &str = "vault_composition.stylized_nature_ed11_v1";
@@ -28,7 +28,7 @@ const STYLIZED_ASSET_ID: &str = "stylizednaturemegakit";
 const STYLIZED_ROOT: &str =
     "extracted/quaternius/manual-game-kit/stylizednaturemegakit/Stylized_Nature_MegaKit_Standard";
 const STYLIZED_GLTF_ROOT: &str = "extracted/quaternius/manual-game-kit/stylizednaturemegakit/Stylized_Nature_MegaKit_Standard/glTF";
-const PROCEDURAL_MATERIAL_COUNT: usize = 3;
+const PROCEDURAL_MATERIAL_COUNT: usize = 6;
 const PROCEDURAL_TEXTURE_COUNT: usize = 3;
 
 pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAssetScene, EngineError>
@@ -39,7 +39,7 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     let mut stats = CompositionStats::default();
     let mut texture_atlas = TextureAtlasBuilder::new();
 
-    add_ground(&mut build)?;
+    add_island_terrain(&mut build)?;
     add_path(&mut build)?;
     add_selection_ring(&mut build)?;
 
