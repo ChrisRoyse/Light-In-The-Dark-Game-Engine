@@ -119,6 +119,9 @@ impl EditorShellRuntime {
             asset_vault_usable_record_count: self.asset_vault_usable_record_count,
             asset_vault_sources: self.asset_vault_sources.clone(),
             asset_vault_manifests: self.asset_vault_manifests.clone(),
+            state_path: self.shell_state.path_display(),
+            state_loaded_from_disk: self.shell_state.loaded_from_disk(),
+            state_save_count: self.shell_state.save_count(),
         })
     }
 
@@ -194,6 +197,9 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_asset_vault_usable_record_count={}\n\
          shell_asset_vault_sources={}\n\
          shell_asset_vault_manifests={}\n\
+         shell_state_path={}\n\
+         shell_state_loaded_from_disk={}\n\
+         shell_state_save_count={}\n\
          shell_dock_panel_count={}\n\
          shell_dock_panels={}\n\
          shell_dock_panels_physical={}\n\
@@ -241,6 +247,9 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.asset_vault_usable_record_count,
         evidence.asset_vault_sources,
         evidence.asset_vault_manifests,
+        evidence.state_path,
+        evidence.state_loaded_from_disk,
+        evidence.state_save_count,
         evidence.dock_panel_count,
         evidence.dock_panels,
         evidence.dock_panels_physical,

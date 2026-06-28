@@ -47,6 +47,7 @@ struct EditorApp {
     input: InputState,
     fsv: FsvConfig,
     build_identity: BuildIdentity,
+    failed: bool,
 }
 
 #[derive(Default)]
@@ -103,6 +104,7 @@ impl EditorApp {
             input: InputState::with_editor_defaults(),
             fsv: FsvConfig::from_env(),
             build_identity,
+            failed: false,
         })
     }
 
@@ -119,7 +121,7 @@ impl EditorApp {
             }
             Err(err) => {
                 log_engine_error("editor_app_runtime_start", &err);
-                event_loop.exit();
+                self.fail_and_exit(event_loop);
                 false
             }
         }
@@ -145,6 +147,11 @@ impl EditorApp {
 
     fn exit_cleanly(&mut self, event_loop: &ActiveEventLoop) {
         self.shutdown_runtime();
+        event_loop.exit();
+    }
+
+    fn fail_and_exit(&mut self, event_loop: &ActiveEventLoop) {
+        self.failed = true;
         event_loop.exit();
     }
 
@@ -239,7 +246,7 @@ impl ApplicationHandler for EditorApp {
             Ok(window) => Arc::new(window),
             Err(err) => {
                 error!(error = %err, "failed to create editor window");
-                event_loop.exit();
+                self.fail_and_exit(event_loop);
                 return;
             }
         };
@@ -252,7 +259,7 @@ impl ApplicationHandler for EditorApp {
                     Ok(evidence) => evidence,
                     Err(err) => {
                         log_engine_error("editor_shell_evidence", &err);
-                        event_loop.exit();
+                        self.fail_and_exit(event_loop);
                         return;
                     }
                 };
@@ -288,7 +295,7 @@ impl ApplicationHandler for EditorApp {
             }
             Err(err) => {
                 log_engine_error("editor_renderer_init", &err);
-                event_loop.exit();
+                self.fail_and_exit(event_loop);
             }
         }
     }
@@ -341,7 +348,7 @@ impl ApplicationHandler for EditorApp {
                     Ok(stats) => stats,
                     Err(err) => {
                         log_engine_error("editor_app_frame", &err);
-                        self.exit_cleanly(event_loop);
+                        self.fail_and_exit(event_loop);
                         return;
                     }
                 };
@@ -383,7 +390,7 @@ impl ApplicationHandler for EditorApp {
                         }
                         Err(err) => {
                             log_engine_error("editor_render_frame", &err);
-                            self.exit_cleanly(event_loop);
+                            self.fail_and_exit(event_loop);
                             return;
                         }
                     }
@@ -471,6 +478,7 @@ fn main() -> ExitCode {
         }
     };
     match event_loop.run_app(&mut app) {
+        Ok(()) if app.failed => ExitCode::FAILURE,
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             error!(error = %err, "editor event loop failed");

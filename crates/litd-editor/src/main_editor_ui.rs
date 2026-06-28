@@ -1,5 +1,3 @@
-use std::env;
-
 use egui::Color32;
 use litd_editor::asset_scene::EditorAssetSceneReport;
 use litd_editor::asset_vault::{AssetVaultCatalog, AssetVaultRecord};
@@ -28,11 +26,14 @@ mod main_editor_frame;
 mod main_editor_minimap;
 #[path = "main_editor_panels.rs"]
 mod main_editor_panels;
+#[path = "main_editor_persistence.rs"]
+mod main_editor_persistence;
 
 pub use main_editor_evidence::{
     format_shell_stats, logical_surface_size_from_physical, validate_pixels_per_point,
 };
 use main_editor_minimap::EditorMinimapModel;
+use main_editor_persistence::ShellStateStore;
 
 const PANEL_BG: Color32 = Color32::from_rgb(18, 24, 35);
 const PANEL_BG_SOFT: Color32 = Color32::from_rgb(32, 42, 58);
@@ -45,6 +46,7 @@ const GOOD: Color32 = Color32::from_rgb(87, 206, 117);
 #[derive(Debug, Clone)]
 pub struct EditorShellRuntime {
     plan: EditorShellPlan,
+    shell_state: ShellStateStore,
     mode_switch_count: u32,
     inspector_popout_count: u32,
     inspector_reattach_count: u32,
@@ -124,6 +126,9 @@ pub struct EditorShellRuntimeEvidence {
     pub asset_vault_usable_record_count: usize,
     pub asset_vault_sources: String,
     pub asset_vault_manifests: String,
+    pub state_path: String,
+    pub state_loaded_from_disk: bool,
+    pub state_save_count: u32,
 }
 
 impl EditorShellRuntime {
@@ -138,21 +143,18 @@ impl EditorShellRuntime {
         height: f32,
         scene_report: &EditorAssetSceneReport,
     ) -> Result<Self, EngineError> {
-        let mode = initial_mode_from_env()?;
+        let mut shell_state = ShellStateStore::from_env()?;
         let base = build_editor_shell_plan(UiRenderSettings {
             viewport_width: width,
             viewport_height: height,
         })?;
-        let plan = if mode == EditorMode::Terrain {
-            base
-        } else {
-            switch_editor_mode(&base, mode)?
-        };
+        let plan = shell_state.load_or_initialize(base.settings, base)?;
         let asset_vault = AssetVaultCatalog::load_default_cached()?;
         let asset_entries = build_asset_entries(&asset_vault)?;
         let minimap = EditorMinimapModel::from_scene_report(scene_report)?;
         Ok(Self {
             plan,
+            shell_state,
             mode_switch_count: 0,
             inspector_popout_count: 0,
             inspector_reattach_count: 0,
@@ -187,6 +189,7 @@ impl EditorShellRuntime {
             },
             &persistence,
         )?;
+        self.shell_state.save_plan(&self.plan)?;
         Ok(())
     }
 
@@ -194,6 +197,7 @@ impl EditorShellRuntime {
         if mode != self.plan.active_mode {
             self.plan = switch_editor_mode(&self.plan, mode)?;
             self.mode_switch_count += 1;
+            self.shell_state.save_plan(&self.plan)?;
         }
         Ok(())
     }
@@ -210,6 +214,7 @@ impl EditorShellRuntime {
         )?;
         self.plan = pop_out_panel(&self.plan, DockPanelKind::RightInspector, floating)?;
         self.inspector_popout_count += 1;
+        self.shell_state.save_plan(&self.plan)?;
         Ok(())
     }
 
@@ -219,6 +224,7 @@ impl EditorShellRuntime {
         }
         self.plan = reattach_panel(&self.plan, DockPanelKind::RightInspector)?;
         self.inspector_reattach_count += 1;
+        self.shell_state.save_plan(&self.plan)?;
         Ok(())
     }
 
@@ -361,27 +367,6 @@ fn compact_asset_label(label: &str) -> String {
         let mut compact = label.chars().take(MAX_CHARS - 3).collect::<String>();
         compact.push_str("...");
         compact
-    }
-}
-
-fn initial_mode_from_env() -> Result<EditorMode, EngineError> {
-    match env::var("LITD_EDITOR_MODE") {
-        Ok(value) => parse_mode(&value),
-        Err(env::VarError::NotPresent) => Ok(EditorMode::Terrain),
-        Err(err) => invalid_shell_runtime("mode.env", format!("LITD_EDITOR_MODE: {err}")),
-    }
-}
-
-fn parse_mode(value: &str) -> Result<EditorMode, EngineError> {
-    let normalized = value.trim().to_ascii_lowercase().replace([' ', '-'], "_");
-    match normalized.as_str() {
-        "terrain" => Ok(EditorMode::Terrain),
-        "objects" => Ok(EditorMode::Objects),
-        "triggers" => Ok(EditorMode::Triggers),
-        "cinematics" => Ok(EditorMode::Cinematics),
-        "vfx" => Ok(EditorMode::Vfx),
-        "ai_co_author" | "aicoauthor" | "ai" => Ok(EditorMode::AiCoAuthor),
-        _ => invalid_shell_runtime("mode.env", format!("unknown LITD_EDITOR_MODE '{value}'")),
     }
 }
 
