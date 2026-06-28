@@ -1,14 +1,16 @@
-use std::{fs, io, path::Path};
+use std::{env, fs, io, path::Path, path::PathBuf};
 
 use litd_engine::{
     app::{AppFrameStats, LifecycleReport},
     input::InputStats,
     render::{FrameStats, RendererInfo, editor_world::EditorWorldRenderEvidence},
 };
+use tracing::warn;
 
 use crate::{
     main_build_identity::BuildIdentity,
     main_editor_ui::{EditorShellRuntimeEvidence, format_shell_stats},
+    main_lifecycle::EditorLifecycleEvidence,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -27,12 +29,80 @@ pub struct EditorFsvSnapshot<'a> {
     pub world: &'a EditorWorldRenderEvidence,
 }
 
+#[derive(Debug, Clone)]
+pub struct OwnedEditorFsvSnapshot {
+    pub info: RendererInfo,
+    pub render_stats: FrameStats,
+    pub app_stats: AppFrameStats,
+    pub input: InputFsvSnapshot,
+    pub shell: EditorShellRuntimeEvidence,
+    pub world: EditorWorldRenderEvidence,
+}
+
+impl OwnedEditorFsvSnapshot {
+    pub fn borrowed(&self) -> EditorFsvSnapshot<'_> {
+        EditorFsvSnapshot {
+            info: &self.info,
+            render_stats: &self.render_stats,
+            app_stats: &self.app_stats,
+            input: self.input,
+            shell: self.shell.clone(),
+            world: &self.world,
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct FsvConfig {
+    pub target_frames: Option<u64>,
+    pub stats_path: Option<PathBuf>,
+    pub stats_interval_frames: Option<u64>,
+    pub last_periodic_stats_frame: u64,
+}
+
+impl FsvConfig {
+    pub fn from_env() -> Self {
+        let target_frames =
+            env::var("LITD_FSV_FRAMES")
+                .ok()
+                .and_then(|value| match value.parse::<u64>() {
+                    Ok(frames) => Some(frames),
+                    Err(err) => {
+                        warn!(value, error = %err, "ignoring invalid LITD_FSV_FRAMES");
+                        None
+                    }
+                });
+        let stats_path = env::var("LITD_FSV_STATS").ok().map(PathBuf::from);
+        let stats_interval_frames =
+            env::var("LITD_FSV_STATS_EVERY_FRAMES")
+                .ok()
+                .and_then(|value| match value.parse::<u64>() {
+                    Ok(0) => {
+                        warn!("ignoring zero LITD_FSV_STATS_EVERY_FRAMES");
+                        None
+                    }
+                    Ok(frames) => Some(frames),
+                    Err(err) => {
+                        warn!(value, error = %err, "ignoring invalid LITD_FSV_STATS_EVERY_FRAMES");
+                        None
+                    }
+                });
+        Self {
+            target_frames,
+            stats_path,
+            stats_interval_frames,
+            last_periodic_stats_frame: 0,
+        }
+    }
+}
+
 pub fn write_fsv_stats(
     path: &Path,
     window_title: &str,
     build: &BuildIdentity,
     snapshot: &EditorFsvSnapshot<'_>,
     lifecycle: &LifecycleReport,
+    editor_lifecycle: &EditorLifecycleEvidence,
 ) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
@@ -132,6 +202,14 @@ pub fn write_fsv_stats(
              module_fixed_update_calls={}\n\
              module_update_calls={}\n\
              module_shutdown_calls={}\n\
+             editor_lifecycle_state={}\n\
+             editor_last_exit_reason={}\n\
+             editor_close_requested_count={}\n\
+             editor_loop_exiting_seen={}\n\
+             editor_shutdown_started_count={}\n\
+             editor_shutdown_finished_count={}\n\
+             editor_process_return_seen={}\n\
+             editor_process_exit_code={}\n\
              {}",
             build.package_version,
             build.build_git_commit,
@@ -240,6 +318,14 @@ pub fn write_fsv_stats(
             lifecycle.module_fixed_update_calls,
             lifecycle.module_update_calls,
             lifecycle.module_shutdown_calls,
+            editor_lifecycle.state,
+            editor_lifecycle.last_exit_reason,
+            editor_lifecycle.close_requested_count,
+            editor_lifecycle.loop_exiting_seen,
+            editor_lifecycle.shutdown_started_count,
+            editor_lifecycle.shutdown_finished_count,
+            editor_lifecycle.process_return_seen,
+            editor_lifecycle.process_exit_code,
             shell_stats,
         ),
     )

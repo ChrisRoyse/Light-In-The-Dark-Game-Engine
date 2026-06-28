@@ -18,8 +18,9 @@ mod main_egui_surface;
 mod main_egui_window;
 mod main_egui_world_profile;
 mod main_fsv;
+mod main_lifecycle;
 
-use std::{env, path::PathBuf, process::ExitCode, sync::Arc, time::Instant};
+use std::{process::ExitCode, sync::Arc, time::Instant};
 
 use litd_engine::{
     EngineError,
@@ -30,7 +31,10 @@ use litd_engine::{
 use main_build_identity::BuildIdentity;
 use main_egui_renderer::{EguiEditorRenderer, SurfaceResizeState};
 use main_egui_window::{MIN_EDITOR_LOGICAL_HEIGHT, MIN_EDITOR_LOGICAL_WIDTH};
-use main_fsv::{EditorFsvSnapshot, InputFsvSnapshot, write_fsv_stats};
+use main_fsv::{FsvConfig, InputFsvSnapshot, OwnedEditorFsvSnapshot, write_fsv_stats};
+use main_lifecycle::{
+    EditorExitReason, EditorLifecycleState, install_panic_hook, run_panic_probe_from_env,
+};
 use tracing::{debug, error, info, warn};
 use winit::{
     application::ApplicationHandler,
@@ -48,51 +52,9 @@ struct EditorApp {
     input: InputState,
     fsv: FsvConfig,
     build_identity: BuildIdentity,
+    lifecycle: EditorLifecycleState,
+    last_snapshot: Option<OwnedEditorFsvSnapshot>,
     failed: bool,
-}
-
-#[derive(Default)]
-struct FsvConfig {
-    target_frames: Option<u64>,
-    stats_path: Option<PathBuf>,
-    stats_interval_frames: Option<u64>,
-    last_periodic_stats_frame: u64,
-}
-
-impl FsvConfig {
-    fn from_env() -> Self {
-        let target_frames =
-            env::var("LITD_FSV_FRAMES")
-                .ok()
-                .and_then(|value| match value.parse::<u64>() {
-                    Ok(frames) => Some(frames),
-                    Err(err) => {
-                        warn!(value, error = %err, "ignoring invalid LITD_FSV_FRAMES");
-                        None
-                    }
-                });
-        let stats_path = env::var("LITD_FSV_STATS").ok().map(PathBuf::from);
-        let stats_interval_frames =
-            env::var("LITD_FSV_STATS_EVERY_FRAMES")
-                .ok()
-                .and_then(|value| match value.parse::<u64>() {
-                    Ok(0) => {
-                        warn!("ignoring zero LITD_FSV_STATS_EVERY_FRAMES");
-                        None
-                    }
-                    Ok(frames) => Some(frames),
-                    Err(err) => {
-                        warn!(value, error = %err, "ignoring invalid LITD_FSV_STATS_EVERY_FRAMES");
-                        None
-                    }
-                });
-        Self {
-            target_frames,
-            stats_path,
-            stats_interval_frames,
-            last_periodic_stats_frame: 0,
-        }
-    }
 }
 
 impl EditorApp {
@@ -105,6 +67,8 @@ impl EditorApp {
             input: InputState::with_editor_defaults(),
             fsv: FsvConfig::from_env(),
             build_identity,
+            lifecycle: EditorLifecycleState::default(),
+            last_snapshot: None,
             failed: false,
         })
     }
@@ -122,15 +86,18 @@ impl EditorApp {
             }
             Err(err) => {
                 log_engine_error("editor_app_runtime_start", &err);
-                self.fail_and_exit(event_loop);
+                self.fail_and_exit(event_loop, EditorExitReason::RuntimeStartFailed);
                 false
             }
         }
     }
 
-    fn shutdown_runtime(&mut self) -> LifecycleReport {
+    fn shutdown_runtime(&mut self, reason: EditorExitReason) -> LifecycleReport {
+        self.lifecycle.record_shutdown_started(reason);
         match self.runtime.shutdown() {
             Ok(report) => {
+                self.lifecycle
+                    .record_shutdown_finished(report.clean_shutdown);
                 info!(
                     module_count = report.module_count,
                     clean_shutdown = report.clean_shutdown,
@@ -141,25 +108,33 @@ impl EditorApp {
             }
             Err(err) => {
                 log_engine_error("editor_app_runtime_shutdown", &err);
-                self.runtime.lifecycle_report()
+                let report = self.runtime.lifecycle_report();
+                self.lifecycle.record_shutdown_finished(false);
+                report
             }
         }
     }
 
     fn exit_cleanly(&mut self, event_loop: &ActiveEventLoop) {
-        self.shutdown_runtime();
+        self.lifecycle
+            .record_exit_request(EditorExitReason::CloseRequested);
+        let report = self.shutdown_runtime(EditorExitReason::CloseRequested);
+        self.write_latest_fsv_stats(&report);
         event_loop.exit();
     }
 
-    fn fail_and_exit(&mut self, event_loop: &ActiveEventLoop) {
+    fn fail_and_exit(&mut self, event_loop: &ActiveEventLoop, reason: EditorExitReason) {
         self.failed = true;
+        self.lifecycle.record_exit_request(reason);
+        let report = self.shutdown_runtime(reason);
+        self.write_latest_fsv_stats(&report);
         event_loop.exit();
     }
 
     fn handle_fsv_exit(
         &mut self,
         event_loop: &ActiveEventLoop,
-        snapshot: EditorFsvSnapshot<'_>,
+        snapshot: &OwnedEditorFsvSnapshot,
     ) -> bool {
         let Some(target_frames) = self.fsv.target_frames else {
             return false;
@@ -168,26 +143,15 @@ impl EditorApp {
             return false;
         }
 
-        let lifecycle = self.shutdown_runtime();
-        if let Some(path) = &self.fsv.stats_path {
-            match write_fsv_stats(
-                path,
-                WINDOW_TITLE,
-                &self.build_identity,
-                &snapshot,
-                &lifecycle,
-            ) {
-                Ok(()) => info!(path = %path.display(), "wrote app/runtime FSV stats"),
-                Err(err) => {
-                    error!(path = %path.display(), error = %err, "failed to write app/runtime FSV stats")
-                }
-            }
-        }
+        self.lifecycle
+            .record_exit_request(EditorExitReason::FsvTargetReached);
+        let lifecycle = self.shutdown_runtime(EditorExitReason::FsvTargetReached);
+        self.write_fsv_stats(snapshot, &lifecycle, "wrote app/runtime FSV stats");
         event_loop.exit();
         true
     }
 
-    fn write_periodic_fsv_stats(&mut self, snapshot: EditorFsvSnapshot<'_>) {
+    fn write_periodic_fsv_stats(&mut self, snapshot: &OwnedEditorFsvSnapshot) {
         let Some(interval) = self.fsv.stats_interval_frames else {
             return;
         };
@@ -200,21 +164,39 @@ impl EditorApp {
         }
         self.fsv.last_periodic_stats_frame = frame;
         let lifecycle = self.runtime.lifecycle_report();
+        self.write_fsv_stats(snapshot, &lifecycle, "wrote periodic app/runtime FSV stats");
+    }
+
+    fn write_latest_fsv_stats(&self, lifecycle: &LifecycleReport) {
+        if let Some(snapshot) = &self.last_snapshot {
+            self.write_fsv_stats(snapshot, lifecycle, "wrote lifecycle app/runtime FSV stats");
+        }
+    }
+
+    fn write_fsv_stats(
+        &self,
+        snapshot: &OwnedEditorFsvSnapshot,
+        lifecycle: &LifecycleReport,
+        success_message: &'static str,
+    ) {
         if let Some(path) = &self.fsv.stats_path {
+            let borrowed = snapshot.borrowed();
+            let editor_lifecycle = self.lifecycle.evidence();
             match write_fsv_stats(
                 path,
                 WINDOW_TITLE,
                 &self.build_identity,
-                &snapshot,
+                &borrowed,
                 &lifecycle,
+                &editor_lifecycle,
             ) {
                 Ok(()) => debug!(
                     path = %path.display(),
-                    frame,
-                    "wrote periodic app/runtime FSV stats"
+                    frame = snapshot.render_stats.frame_index,
+                    success_message
                 ),
                 Err(err) => {
-                    error!(path = %path.display(), frame, error = %err, "failed to write periodic app/runtime FSV stats")
+                    error!(path = %path.display(), frame = snapshot.render_stats.frame_index, error = %err, "failed to write app/runtime FSV stats")
                 }
             }
         }
@@ -247,7 +229,7 @@ impl ApplicationHandler for EditorApp {
             Ok(window) => Arc::new(window),
             Err(err) => {
                 error!(error = %err, "failed to create editor window");
-                self.fail_and_exit(event_loop);
+                self.fail_and_exit(event_loop, EditorExitReason::WindowCreateFailed);
                 return;
             }
         };
@@ -260,7 +242,7 @@ impl ApplicationHandler for EditorApp {
                     Ok(evidence) => evidence,
                     Err(err) => {
                         log_engine_error("editor_shell_evidence", &err);
-                        self.fail_and_exit(event_loop);
+                        self.fail_and_exit(event_loop, EditorExitReason::ShellEvidenceFailed);
                         return;
                     }
                 };
@@ -296,7 +278,7 @@ impl ApplicationHandler for EditorApp {
             }
             Err(err) => {
                 log_engine_error("editor_renderer_init", &err);
-                self.fail_and_exit(event_loop);
+                self.fail_and_exit(event_loop, EditorExitReason::RendererInitFailed);
             }
         }
     }
@@ -349,7 +331,7 @@ impl ApplicationHandler for EditorApp {
                     Ok(stats) => stats,
                     Err(err) => {
                         log_engine_error("editor_app_frame", &err);
-                        self.fail_and_exit(event_loop);
+                        self.fail_and_exit(event_loop, EditorExitReason::RuntimeFrameFailed);
                         return;
                     }
                 };
@@ -391,7 +373,7 @@ impl ApplicationHandler for EditorApp {
                         }
                         Err(err) => {
                             log_engine_error("editor_render_frame", &err);
-                            self.fail_and_exit(event_loop);
+                            self.fail_and_exit(event_loop, EditorExitReason::RenderFrameFailed);
                             return;
                         }
                     }
@@ -402,26 +384,17 @@ impl ApplicationHandler for EditorApp {
                     camera_forward_down: self.input.action_state(ACTION_CAMERA_FORWARD).down,
                     confirm_down: self.input.action_state(ACTION_CONFIRM).down,
                 };
-                let snapshot = EditorFsvSnapshot {
-                    info: &renderer_info,
-                    render_stats: &stats,
-                    app_stats: &app_stats,
+                let snapshot = OwnedEditorFsvSnapshot {
+                    info: renderer_info,
+                    render_stats: stats,
+                    app_stats,
                     input,
-                    shell: shell_evidence.clone(),
-                    world: &world_evidence,
+                    shell: shell_evidence,
+                    world: world_evidence,
                 };
-                self.write_periodic_fsv_stats(snapshot);
-                if self.handle_fsv_exit(
-                    event_loop,
-                    EditorFsvSnapshot {
-                        info: &renderer_info,
-                        render_stats: &stats,
-                        app_stats: &app_stats,
-                        input,
-                        shell: shell_evidence,
-                        world: &world_evidence,
-                    },
-                ) {
+                self.last_snapshot = Some(snapshot.clone());
+                self.write_periodic_fsv_stats(&snapshot);
+                if self.handle_fsv_exit(event_loop, &snapshot) {
                     return;
                 }
                 self.input.finish_frame();
@@ -443,6 +416,16 @@ impl ApplicationHandler for EditorApp {
             renderer.request_redraw();
         }
     }
+
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        self.lifecycle.record_loop_exiting();
+        let report = if self.runtime.lifecycle_report().started {
+            self.shutdown_runtime(self.lifecycle.exit_reason())
+        } else {
+            self.runtime.lifecycle_report()
+        };
+        self.write_latest_fsv_stats(&report);
+    }
 }
 
 fn main() -> ExitCode {
@@ -450,6 +433,7 @@ fn main() -> ExitCode {
         Ok(path) => path,
         Err(_) => return ExitCode::FAILURE,
     };
+    install_panic_hook(&log_path);
     let build_identity = match BuildIdentity::current() {
         Ok(identity) => identity,
         Err(err) => {
@@ -458,6 +442,7 @@ fn main() -> ExitCode {
         }
     };
     build_identity.log_startup(&log_path);
+    run_panic_probe_from_env();
     if let Some(exit_code) = fail_loud::run_from_env() {
         return exit_code;
     }
@@ -479,10 +464,28 @@ fn main() -> ExitCode {
         }
     };
     match event_loop.run_app(&mut app) {
-        Ok(()) if app.failed => ExitCode::FAILURE,
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(()) if app.failed => {
+            app.lifecycle.record_process_return("failure");
+            let report = app.runtime.lifecycle_report();
+            app.write_latest_fsv_stats(&report);
+            ExitCode::FAILURE
+        }
+        Ok(()) => {
+            app.lifecycle.record_process_return("success");
+            let report = app.runtime.lifecycle_report();
+            app.write_latest_fsv_stats(&report);
+            ExitCode::SUCCESS
+        }
         Err(err) => {
+            app.lifecycle.record_event_loop_error();
             error!(error = %err, "editor event loop failed");
+            let report = if app.runtime.lifecycle_report().started {
+                app.shutdown_runtime(EditorExitReason::EventLoopError)
+            } else {
+                app.runtime.lifecycle_report()
+            };
+            app.lifecycle.record_process_return("failure");
+            app.write_latest_fsv_stats(&report);
             ExitCode::FAILURE
         }
     }
