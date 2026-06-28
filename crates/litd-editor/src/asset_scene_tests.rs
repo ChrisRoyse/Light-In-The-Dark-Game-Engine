@@ -90,10 +90,10 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
         report.source_sha256,
         "298f6732b872e4cf7b30e6e7abf9641c7f6dc6b326df37ac089533ed7e3d58c9"
     );
-    assert!(report.dependency_count >= 52);
-    assert!(report.material_count >= 20);
-    assert!(report.texture_count >= 20);
-    assert!(report.image_count >= 20);
+    assert!(report.dependency_count >= 70);
+    assert!(report.material_count >= 40);
+    assert!(report.texture_count >= 35);
+    assert!(report.image_count >= 30);
     assert!(
         report.base_color_texture_source_path.starts_with(
             "generated://texture-atlas/stylized-nature-base-color?tile_size=512&tiles="
@@ -112,8 +112,8 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
     );
     assert!(report.vertex_count > 10_000);
     assert_eq!(report.index_count % 3, 0);
-    assert!(report.triangle_count > 60_000);
-    assert!(report.mesh_primitives >= 57);
+    assert!(report.triangle_count > 75_000);
+    assert!(report.mesh_primitives >= 75);
     assert!(report.fitted_bounds_min[0] <= -88.0);
     assert!(report.fitted_bounds_max[0] >= 88.0);
     assert!(report.fitted_bounds_min[1] <= -22.0);
@@ -126,9 +126,37 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
     );
     assert_eq!(report.world_map.outline.len(), 64);
     assert_eq!(report.world_map.areas.len(), 6);
-    assert_eq!(report.world_map.points.len(), 74);
+    assert_eq!(report.world_map.points.len(), 92);
     assert_eq!(report.world_map.rings.len(), 2);
-    assert!(report.world_map.feature_count() >= 146);
+    assert!(report.world_map.feature_count() >= 164);
+    assert!(
+        report
+            .world_map
+            .points
+            .iter()
+            .any(|point| point.kind == "crystal")
+    );
+    assert!(
+        report
+            .world_map
+            .points
+            .iter()
+            .any(|point| point.kind == "fire")
+    );
+    assert!(
+        report
+            .world_map
+            .points
+            .iter()
+            .any(|point| point.kind == "bones")
+    );
+    assert!(
+        report
+            .world_map
+            .points
+            .iter()
+            .any(|point| point.kind == "spire")
+    );
     println!(
         "asset_scene_default_composition source={} sha={} dependencies={} materials={} textures={} images={} vertices={} indices={} triangles={} primitives={} bounds_min={:?} bounds_max={:?} map_kind={} map_features={}",
         report.source_relative_path,

@@ -1,0 +1,324 @@
+use super::geometry::AssetPlacement;
+
+#[derive(Debug, Clone, Copy)]
+pub(super) struct DressingPlacement {
+    pub(super) relative_path: &'static str,
+    pub(super) translation: [f32; 3],
+    pub(super) scale: f32,
+    pub(super) yaw_degrees: f32,
+    pub(super) map_kind: &'static str,
+    pub(super) map_radius: f32,
+    pub(super) color_tint: [f32; 4],
+}
+
+impl DressingPlacement {
+    pub(super) fn asset_placement(self) -> AssetPlacement {
+        AssetPlacement {
+            file_name: self.relative_path,
+            translation: self.translation,
+            scale: self.scale,
+            yaw_degrees: self.yaw_degrees,
+        }
+    }
+}
+
+pub(super) fn dressing_placements() -> &'static [DressingPlacement] {
+    &DRESSING_PLACEMENTS
+}
+
+const DRESSING_PLACEMENTS: [DressingPlacement; 18] = [
+    fire(
+        "extracted/quaternius/manual-game-kit/fantasypropsmegakit/Fantasy_Props_MegaKit_Standard/Exports/glTF/Torch_Metal.gltf",
+        -18.0,
+        3.6,
+        -28.0,
+        3.2,
+        -36.0,
+        3.0,
+    ),
+    fire(
+        "extracted/quaternius/manual-game-kit/fantasypropsmegakit/Fantasy_Props_MegaKit_Standard/Exports/glTF/Torch_Metal.gltf",
+        18.0,
+        3.4,
+        -28.0,
+        3.2,
+        38.0,
+        3.0,
+    ),
+    fire(
+        "extracted/quaternius/manual-game-kit/fantasypropsmegakit/Fantasy_Props_MegaKit_Standard/Exports/glTF/Lantern_Wall.gltf",
+        -32.0,
+        4.2,
+        -7.0,
+        2.8,
+        82.0,
+        3.0,
+    ),
+    fire(
+        "extracted/quaternius/manual-game-kit/fantasypropsmegakit/Fantasy_Props_MegaKit_Standard/Exports/glTF/Lantern_Wall.gltf",
+        32.0,
+        4.2,
+        -8.0,
+        2.8,
+        -82.0,
+        3.0,
+    ),
+    crystal(
+        "sources/quaternius/game-kit/cubeworldkit/Environment/glTF/Crystal_Big.gltf",
+        -52.0,
+        0.9,
+        -18.0,
+        4.6,
+        -28.0,
+        5.2,
+    ),
+    crystal(
+        "sources/quaternius/game-kit/cubeworldkit/Environment/glTF/Crystal_Big.gltf",
+        48.0,
+        1.0,
+        20.0,
+        4.1,
+        37.0,
+        5.0,
+    ),
+    crystal(
+        "sources/quaternius/game-kit/cubeworldkit/Environment/glTF/Crystal_Small.gltf",
+        -42.0,
+        0.7,
+        -5.0,
+        3.4,
+        18.0,
+        3.7,
+    ),
+    crystal(
+        "sources/quaternius/game-kit/cubeworldkit/Blocks/glTF/Block_Crystal.gltf",
+        37.0,
+        0.8,
+        30.0,
+        2.8,
+        -24.0,
+        4.0,
+    ),
+    bone(
+        "sources/quaternius/game-kit/piratekit/glTF/Environment_LargeBones.gltf",
+        -47.0,
+        0.4,
+        25.0,
+        0.9,
+        34.0,
+        6.0,
+    ),
+    bone(
+        "sources/quaternius/game-kit/piratekit/glTF/Environment_Skulls.gltf",
+        43.0,
+        0.5,
+        -31.0,
+        1.0,
+        -18.0,
+        5.6,
+    ),
+    bone(
+        "sources/quaternius/game-kit/piratekit/glTF/Prop_Skull.gltf",
+        -6.0,
+        0.8,
+        -41.0,
+        2.0,
+        12.0,
+        2.4,
+    ),
+    bone(
+        "sources/quaternius/game-kit/piratekit/glTF/Prop_Skull.gltf",
+        24.0,
+        0.8,
+        27.0,
+        1.7,
+        -68.0,
+        2.2,
+    ),
+    cliff(
+        "sources/quaternius/game-kit/piratekit/glTF/Environment_Cliff1.gltf",
+        -72.0,
+        -12.0,
+        4.0,
+        0.28,
+        78.0,
+        8.0,
+    ),
+    cliff(
+        "sources/quaternius/game-kit/piratekit/glTF/Environment_Cliff2.gltf",
+        70.0,
+        -13.5,
+        -6.0,
+        0.24,
+        -82.0,
+        8.0,
+    ),
+    cliff(
+        "sources/quaternius/game-kit/piratekit/glTF/Environment_Cliff3.gltf",
+        -24.0,
+        -14.0,
+        56.0,
+        0.24,
+        164.0,
+        8.0,
+    ),
+    cliff(
+        "sources/quaternius/game-kit/piratekit/glTF/Environment_Cliff4.gltf",
+        26.0,
+        -14.5,
+        54.0,
+        0.22,
+        -156.0,
+        8.0,
+    ),
+    spire(
+        "sources/quaternius/game-kit/ultimateplatformer/Level_and_Mechanics/glTF/Tower.gltf",
+        -55.0,
+        -1.0,
+        -36.0,
+        0.19,
+        -22.0,
+        6.0,
+    ),
+    spire(
+        "sources/quaternius/game-kit/ultimateplatformer/Level_and_Mechanics/glTF/Tower.gltf",
+        58.0,
+        -1.0,
+        35.0,
+        0.17,
+        144.0,
+        6.0,
+    ),
+];
+
+const fn fire(
+    relative_path: &'static str,
+    x: f32,
+    y: f32,
+    z: f32,
+    scale: f32,
+    yaw_degrees: f32,
+    map_radius: f32,
+) -> DressingPlacement {
+    placement(
+        relative_path,
+        x,
+        y,
+        z,
+        scale,
+        yaw_degrees,
+        "fire",
+        map_radius,
+        [1.05, 0.55, 0.24, 0.95],
+    )
+}
+
+const fn crystal(
+    relative_path: &'static str,
+    x: f32,
+    y: f32,
+    z: f32,
+    scale: f32,
+    yaw_degrees: f32,
+    map_radius: f32,
+) -> DressingPlacement {
+    placement(
+        relative_path,
+        x,
+        y,
+        z,
+        scale,
+        yaw_degrees,
+        "crystal",
+        map_radius,
+        [0.30, 0.68, 1.35, 1.15],
+    )
+}
+
+const fn bone(
+    relative_path: &'static str,
+    x: f32,
+    y: f32,
+    z: f32,
+    scale: f32,
+    yaw_degrees: f32,
+    map_radius: f32,
+) -> DressingPlacement {
+    placement(
+        relative_path,
+        x,
+        y,
+        z,
+        scale,
+        yaw_degrees,
+        "bones",
+        map_radius,
+        [0.70, 0.66, 0.58, 0.0],
+    )
+}
+
+const fn cliff(
+    relative_path: &'static str,
+    x: f32,
+    y: f32,
+    z: f32,
+    scale: f32,
+    yaw_degrees: f32,
+    map_radius: f32,
+) -> DressingPlacement {
+    placement(
+        relative_path,
+        x,
+        y,
+        z,
+        scale,
+        yaw_degrees,
+        "cliff",
+        map_radius,
+        [0.23, 0.29, 0.33, 0.0],
+    )
+}
+
+const fn spire(
+    relative_path: &'static str,
+    x: f32,
+    y: f32,
+    z: f32,
+    scale: f32,
+    yaw_degrees: f32,
+    map_radius: f32,
+) -> DressingPlacement {
+    placement(
+        relative_path,
+        x,
+        y,
+        z,
+        scale,
+        yaw_degrees,
+        "spire",
+        map_radius,
+        [0.42, 0.46, 0.54, 0.0],
+    )
+}
+
+const fn placement(
+    relative_path: &'static str,
+    x: f32,
+    y: f32,
+    z: f32,
+    scale: f32,
+    yaw_degrees: f32,
+    map_kind: &'static str,
+    map_radius: f32,
+    color_tint: [f32; 4],
+) -> DressingPlacement {
+    DressingPlacement {
+        relative_path,
+        translation: [x, y, z],
+        scale,
+        yaw_degrees,
+        map_kind,
+        map_radius,
+        color_tint,
+    }
+}

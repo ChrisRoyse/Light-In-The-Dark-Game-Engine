@@ -16,6 +16,8 @@ use crate::{
 mod architecture;
 #[path = "asset_scene_composition_citadel.rs"]
 mod citadel;
+#[path = "asset_scene_composition_dressing.rs"]
+mod dressing;
 #[path = "asset_scene_composition_geometry.rs"]
 mod geometry;
 #[path = "asset_scene_composition_placements.rs"]
@@ -29,6 +31,7 @@ mod village;
 
 use architecture::{CASTLE_KIT_ASSET_ID, CASTLE_KIT_GLB_ROOT, architecture_placements};
 use citadel::{MODULAR_DUNGEON_GLB_ROOT, MODULAR_DUNGEON_KIT_ASSET_ID, citadel_placements};
+use dressing::dressing_placements;
 use geometry::{CompositionBuild, CompositionStats, append_asset_tinted, bounds};
 use placements::asset_placements;
 use terrain::{
@@ -132,6 +135,23 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     for placement in village_placements() {
         let relative_path = format!("{MEDIEVAL_VILLAGE_GLTF_ROOT}/{}", placement.file_name);
         let record = extracted_record(&catalog, &relative_path)?;
+        let import = append_asset_tinted(
+            record,
+            placement.asset_placement(),
+            placement.color_tint,
+            &mut build,
+            &mut texture_atlas,
+        )?;
+        stats.source_paths.insert(record.relative_path.clone());
+        stats.source_paths.extend(import.source_paths);
+        stats.material_count += import.material_count;
+        stats.texture_count += import.texture_count;
+        stats.image_count += import.image_count;
+        stats.degenerate_triangle_count += import.degenerate_triangle_count;
+    }
+
+    for placement in dressing_placements() {
+        let record = manifest_file_record(&catalog, placement.relative_path)?;
         let import = append_asset_tinted(
             record,
             placement.asset_placement(),
@@ -278,6 +298,15 @@ fn composition_map_report(
                 radius: placement.map_radius,
             }),
     );
+    points.extend(
+        dressing_placements()
+            .iter()
+            .map(|placement| EditorWorldMapPoint {
+                kind: placement.map_kind.to_string(),
+                world_xz: [placement.translation[0], placement.translation[2]],
+                radius: placement.map_radius,
+            }),
+    );
     let rings = SELECTION_RINGS
         .into_iter()
         .map(|ring| EditorWorldMapRing {
@@ -359,6 +388,33 @@ fn extracted_record<'a>(
             "record.exists",
             format!(
                 "extracted vault file is missing: {}",
+                record.absolute_path.display()
+            ),
+        );
+    }
+    Ok(record)
+}
+
+fn manifest_file_record<'a>(
+    catalog: &'a AssetVaultCatalog,
+    relative_path: &str,
+) -> Result<&'a AssetVaultRecord, EngineError> {
+    let record = catalog
+        .records()
+        .iter()
+        .find(|record| {
+            matches!(record.record_type.as_str(), "download" | "extraction")
+                && record.relative_path == relative_path
+        })
+        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+            field: "editor.asset_scene.composition.record".to_string(),
+            reason: format!("missing vault manifest record {relative_path}"),
+        })?;
+    if !record.absolute_path.is_file() {
+        return invalid_composition(
+            "record.exists",
+            format!(
+                "vault manifest file is missing: {}",
                 record.absolute_path.display()
             ),
         );
