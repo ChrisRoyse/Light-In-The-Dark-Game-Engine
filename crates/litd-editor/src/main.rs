@@ -116,6 +116,10 @@ impl EditorApp {
     }
 
     fn exit_cleanly(&mut self, event_loop: &ActiveEventLoop) {
+        if self.lifecycle.exit_requested() {
+            event_loop.exit();
+            return;
+        }
         self.lifecycle
             .record_exit_request(EditorExitReason::CloseRequested);
         let report = self.shutdown_runtime(EditorExitReason::CloseRequested);
@@ -124,6 +128,10 @@ impl EditorApp {
     }
 
     fn fail_and_exit(&mut self, event_loop: &ActiveEventLoop, reason: EditorExitReason) {
+        if self.lifecycle.exit_requested() {
+            event_loop.exit();
+            return;
+        }
         self.failed = true;
         self.lifecycle.record_exit_request(reason);
         let report = self.shutdown_runtime(reason);
@@ -289,6 +297,10 @@ impl ApplicationHandler for EditorApp {
         _window_id: WindowId,
         event: WindowEvent,
     ) {
+        if self.lifecycle.exit_requested() {
+            event_loop.exit();
+            return;
+        }
         if let Some(renderer) = self.renderer.as_mut() {
             renderer.handle_window_event(&event);
         }
@@ -406,7 +418,11 @@ impl ApplicationHandler for EditorApp {
         }
     }
 
-    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        if self.lifecycle.exit_requested() {
+            event_loop.exit();
+            return;
+        }
         if let Some(renderer) = &self.renderer {
             std::thread::sleep(
                 self.runtime

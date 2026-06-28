@@ -158,6 +158,10 @@ impl EditorLifecycleState {
         }
     }
 
+    pub fn exit_requested(&self) -> bool {
+        self.last_exit_reason != EditorExitReason::Running || self.state != "running"
+    }
+
     pub fn exit_reason(&self) -> EditorExitReason {
         self.last_exit_reason
     }
@@ -242,5 +246,14 @@ mod tests {
         let evidence = lifecycle.evidence();
         assert_eq!(evidence.last_exit_reason, "fsv_target_reached");
         assert_eq!(evidence.process_exit_code, "success");
+    }
+
+    #[test]
+    fn exit_requested_tracks_non_running_lifecycle_state() {
+        let mut lifecycle = EditorLifecycleState::default();
+        assert!(!lifecycle.exit_requested());
+
+        lifecycle.record_exit_request(EditorExitReason::CloseRequested);
+        assert!(lifecycle.exit_requested());
     }
 }
