@@ -35,12 +35,14 @@ pub(super) struct CompositionStats {
     pub(super) degenerate_triangle_count: usize,
 }
 
-pub(super) fn append_asset(
+pub(super) fn append_asset_tinted(
     record: &AssetVaultRecord,
     placement: AssetPlacement,
+    color_tint: [f32; 4],
     build: &mut CompositionBuild,
     texture_atlas: &mut TextureAtlasBuilder,
 ) -> Result<CompositionStats, EngineError> {
+    validate_color_tint(color_tint)?;
     let validation = validate_gltf_source(&record.absolute_path, &record.relative_path)?;
     let (document, buffers, images) = gltf::import(&record.absolute_path).map_err(|error| {
         EngineError::UiRenderInvalidConfig {
@@ -73,6 +75,7 @@ pub(super) fn append_asset(
             build,
             texture_atlas,
             &record.relative_path,
+            color_tint,
         )?;
     }
 
@@ -110,6 +113,7 @@ fn append_node(
     build: &mut CompositionBuild,
     texture_atlas: &mut TextureAtlasBuilder,
     source_relative_path: &str,
+    color_tint: [f32; 4],
 ) -> Result<usize, EngineError> {
     let transform = parent_transform * Mat4::from_cols_array_2d(&node.transform().matrix());
     let mut degenerate_triangle_count = 0;
@@ -123,6 +127,7 @@ fn append_node(
                 build,
                 texture_atlas,
                 source_relative_path,
+                color_tint,
             )?;
         }
     }
@@ -135,6 +140,7 @@ fn append_node(
             build,
             texture_atlas,
             source_relative_path,
+            color_tint,
         )?;
     }
     Ok(degenerate_triangle_count)
@@ -148,6 +154,7 @@ fn append_primitive(
     build: &mut CompositionBuild,
     texture_atlas: &mut TextureAtlasBuilder,
     source_relative_path: &str,
+    color_tint: [f32; 4],
 ) -> Result<usize, EngineError> {
     if primitive.mode() != gltf::mesh::Mode::Triangles {
         return invalid_composition(
@@ -244,7 +251,7 @@ fn append_primitive(
                 world_points[corner],
                 normal,
                 atlas_region.map_uv(uvs[index as usize]),
-                multiply_color(material_color, vertex_color),
+                apply_color_tint(multiply_color(material_color, vertex_color), color_tint),
                 material_pbr,
             )?);
         }
@@ -382,6 +389,33 @@ fn multiply_color(material_color: [f32; 4], vertex_color: [f32; 4]) -> [f32; 4] 
         material_color[2] * vertex_color[2],
         material_color[3],
     ]
+}
+
+fn apply_color_tint(color: [f32; 4], tint: [f32; 4]) -> [f32; 4] {
+    [
+        color[0] * tint[0],
+        color[1] * tint[1],
+        color[2] * tint[2],
+        (color[3] + tint[3]).clamp(0.0, 4.0),
+    ]
+}
+
+fn validate_color_tint(color_tint: [f32; 4]) -> Result<(), EngineError> {
+    if color_tint.iter().any(|value| !value.is_finite()) {
+        return invalid_composition("look.tint", "asset color tint contains non-finite values");
+    }
+    if color_tint[..3]
+        .iter()
+        .any(|value| *value < 0.0 || *value > 4.0)
+        || color_tint[3] < 0.0
+        || color_tint[3] > 4.0
+    {
+        return invalid_composition(
+            "look.tint",
+            "asset color tint RGB and emissive bias must be within 0.0..=4.0",
+        );
+    }
+    Ok(())
 }
 
 fn orthogonal_tangent(normal: Vec3) -> Result<[f32; 4], EngineError> {

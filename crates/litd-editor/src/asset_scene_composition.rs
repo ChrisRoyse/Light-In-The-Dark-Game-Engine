@@ -29,7 +29,7 @@ mod village;
 
 use architecture::{CASTLE_KIT_ASSET_ID, CASTLE_KIT_GLB_ROOT, architecture_placements};
 use citadel::{MODULAR_DUNGEON_GLB_ROOT, MODULAR_DUNGEON_KIT_ASSET_ID, citadel_placements};
-use geometry::{CompositionBuild, CompositionStats, append_asset, bounds};
+use geometry::{CompositionBuild, CompositionStats, append_asset_tinted, bounds};
 use placements::asset_placements;
 use terrain::{
     PATH_SURFACES, RIFT_SURFACES, SELECTION_RINGS, add_island_terrain, add_path,
@@ -78,7 +78,13 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     for placement in asset_placements() {
         let relative_path = format!("{STYLIZED_GLTF_ROOT}/{}", placement.file_name);
         let record = extracted_record(&catalog, &relative_path)?;
-        let import = append_asset(record, *placement, &mut build, &mut texture_atlas)?;
+        let import = append_asset_tinted(
+            record,
+            *placement,
+            stylized_asset_tint(placement.file_name),
+            &mut build,
+            &mut texture_atlas,
+        )?;
         stats.source_paths.insert(record.relative_path.clone());
         stats.source_paths.extend(import.source_paths);
         stats.material_count += import.material_count;
@@ -90,9 +96,10 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     for placement in architecture_placements() {
         let relative_path = format!("{CASTLE_KIT_GLB_ROOT}/{}", placement.file_name);
         let record = extracted_record(&catalog, &relative_path)?;
-        let import = append_asset(
+        let import = append_asset_tinted(
             record,
             placement.asset_placement(),
+            [0.58, 0.62, 0.68, 0.0],
             &mut build,
             &mut texture_atlas,
         )?;
@@ -107,9 +114,10 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     for placement in citadel_placements() {
         let relative_path = format!("{MODULAR_DUNGEON_GLB_ROOT}/{}", placement.file_name);
         let record = extracted_record(&catalog, &relative_path)?;
-        let import = append_asset(
+        let import = append_asset_tinted(
             record,
             placement.asset_placement(),
+            [0.55, 0.57, 0.62, 0.0],
             &mut build,
             &mut texture_atlas,
         )?;
@@ -124,9 +132,10 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     for placement in village_placements() {
         let relative_path = format!("{MEDIEVAL_VILLAGE_GLTF_ROOT}/{}", placement.file_name);
         let record = extracted_record(&catalog, &relative_path)?;
-        let import = append_asset(
+        let import = append_asset_tinted(
             record,
             placement.asset_placement(),
+            placement.color_tint,
             &mut build,
             &mut texture_atlas,
         )?;
@@ -301,6 +310,21 @@ fn placement_map_kind(file_name: &str) -> &'static str {
         "plant"
     } else {
         "doodad"
+    }
+}
+
+fn stylized_asset_tint(file_name: &str) -> [f32; 4] {
+    let lower = file_name.to_ascii_lowercase();
+    if lower.contains("tree") || lower.contains("pine") {
+        [0.48, 0.60, 0.48, 0.0]
+    } else if lower.contains("rock") || lower.contains("pebble") {
+        [0.58, 0.64, 0.70, 0.0]
+    } else if lower.contains("mushroom") {
+        [0.44, 0.38, 0.42, 0.0]
+    } else if lower.contains("flower") || lower.contains("plant") || lower.contains("grass") {
+        [0.42, 0.52, 0.38, 0.0]
+    } else {
+        [0.55, 0.58, 0.56, 0.0]
     }
 }
 

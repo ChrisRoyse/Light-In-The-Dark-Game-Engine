@@ -11,6 +11,7 @@ pub(super) struct VillagePlacement {
     pub(super) yaw_degrees: f32,
     pub(super) map_kind: &'static str,
     pub(super) map_radius: f32,
+    pub(super) color_tint: [f32; 4],
 }
 
 impl VillagePlacement {
@@ -258,5 +259,17 @@ const fn placement(
         yaw_degrees,
         map_kind,
         map_radius,
+        color_tint: tint_for_kind(map_kind),
+    }
+}
+
+const fn tint_for_kind(map_kind: &'static str) -> [f32; 4] {
+    match map_kind.as_bytes() {
+        b"tower" => [0.50, 0.53, 0.58, 0.0],
+        b"wall" => [0.48, 0.51, 0.56, 0.0],
+        b"roof" => [0.40, 0.22, 0.18, 0.0],
+        b"stair" => [0.46, 0.48, 0.50, 0.0],
+        b"prop" => [0.48, 0.42, 0.34, 0.0],
+        _ => [0.52, 0.52, 0.52, 0.0],
     }
 }
