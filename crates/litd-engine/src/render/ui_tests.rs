@@ -39,8 +39,8 @@ fn minimap_projects_world_center_to_rect_center() {
 fn reference_layout_uses_readme_play_hud_shape() {
     let layout = reference_hud_layout(
         UiRenderSettings {
-            viewport_width: 1920,
-            viewport_height: 1080,
+            viewport_width: 1920.0,
+            viewport_height: 1080.0,
         },
         HudLayoutPreset::PlayTopDown,
     )
@@ -76,8 +76,8 @@ fn fog_reveal_marks_cells_visible_and_preserves_explored() {
 #[test]
 fn invalid_viewport_fails_loud() {
     match (UiRenderSettings {
-        viewport_width: 0,
-        viewport_height: 720,
+        viewport_width: 0.0,
+        viewport_height: 720.0,
     }
     .validate())
     {

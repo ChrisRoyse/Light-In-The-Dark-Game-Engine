@@ -5,7 +5,7 @@ use wgpu::util::DeviceExt;
 #[path = "reference_gpu_scene.rs"]
 mod reference_gpu_scene;
 
-use crate::EngineError;
+use crate::{EngineError, gpu::engine_instance_descriptor};
 
 use self::reference_gpu_scene::build_gpu_scene_buffers;
 use super::{
@@ -80,7 +80,7 @@ pub async fn render_reference_scene_gpu(
 ) -> Result<GpuReferenceSceneFrame, EngineError> {
     settings.validate()?;
     let _plan = build_reference_scene_plan(settings)?;
-    let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor::default());
+    let instance = wgpu::Instance::new(&engine_instance_descriptor());
     let adapter = instance
         .request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
@@ -88,18 +88,22 @@ pub async fn render_reference_scene_gpu(
             compatible_surface: None,
         })
         .await
-        .ok_or_else(|| gpu_scene_error("adapter", "no high-performance adapter available"))?;
+        .map_err(|err| {
+            gpu_scene_error(
+                "adapter",
+                format!("no high-performance adapter available: {err}"),
+            )
+        })?;
     let info = adapter.get_info();
     let (device, queue) = adapter
-        .request_device(
-            &wgpu::DeviceDescriptor {
-                label: Some("litd-reference-scene-gpu-device"),
-                required_features: wgpu::Features::empty(),
-                required_limits: wgpu::Limits::default(),
-                memory_hints: wgpu::MemoryHints::Performance,
-            },
-            None,
-        )
+        .request_device(&wgpu::DeviceDescriptor {
+            label: Some("litd-reference-scene-gpu-device"),
+            required_features: wgpu::Features::empty(),
+            required_limits: wgpu::Limits::default(),
+            experimental_features: wgpu::ExperimentalFeatures::disabled(),
+            memory_hints: wgpu::MemoryHints::Performance,
+            trace: wgpu::Trace::Off,
+        })
         .await?;
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let scene = build_gpu_scene_buffers(settings)?;
@@ -239,6 +243,7 @@ fn pipeline(
 fn color_attachment(view: &wgpu::TextureView) -> wgpu::RenderPassColorAttachment<'_> {
     wgpu::RenderPassColorAttachment {
         view,
+        depth_slice: None,
         resolve_target: None,
         ops: wgpu::Operations {
             load: wgpu::LoadOp::Clear(wgpu::Color {
@@ -333,7 +338,9 @@ fn map_readback(
     slice.map_async(wgpu::MapMode::Read, move |result| {
         let _ = tx.send(result);
     });
-    device.poll(wgpu::Maintain::Wait);
+    device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .map_err(|err| gpu_scene_error("readback.poll", format!("device poll failed: {err}")))?;
     rx.recv()
         .map_err(|err| gpu_scene_error("readback.map", format!("map callback failed: {err}")))?
         .map_err(|err| gpu_scene_error("readback.map", format!("buffer map failed: {err:?}")))?;

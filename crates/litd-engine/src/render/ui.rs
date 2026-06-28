@@ -22,20 +22,24 @@ pub use ui_layout::{
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct UiRenderSettings {
-    pub viewport_width: u32,
-    pub viewport_height: u32,
+    pub viewport_width: f32,
+    pub viewport_height: f32,
 }
 
 impl UiRenderSettings {
     pub fn validate(&self) -> Result<(), EngineError> {
-        if self.viewport_width == 0 || self.viewport_height == 0 {
-            return invalid_ui("viewport", "width and height must be non-zero");
+        if !self.viewport_width.is_finite()
+            || !self.viewport_height.is_finite()
+            || self.viewport_width <= 0.0
+            || self.viewport_height <= 0.0
+        {
+            return invalid_ui("viewport", "width and height must be finite and positive");
         }
         Ok(())
     }
 
     pub fn viewport_size(&self) -> Vec2 {
-        Vec2::new(self.viewport_width as f32, self.viewport_height as f32)
+        Vec2::new(self.viewport_width, self.viewport_height)
     }
 }
 

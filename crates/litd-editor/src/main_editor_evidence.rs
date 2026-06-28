@@ -1,0 +1,216 @@
+use super::*;
+use litd_engine::render::editor_world::EditorViewportRect;
+
+impl EditorShellRuntime {
+    #[cfg(test)]
+    pub fn evidence(&self) -> EditorShellRuntimeEvidence {
+        self.evidence_for_render_target(
+            self.plan.settings.viewport_width.round().max(1.0) as u32,
+            self.plan.settings.viewport_height.round().max(1.0) as u32,
+            1.0,
+        )
+        .expect("shell evidence for an existing validated plan must stay valid")
+    }
+
+    pub fn evidence_for_render_target(
+        &self,
+        physical_width: u32,
+        physical_height: u32,
+        pixels_per_point: f32,
+    ) -> Result<EditorShellRuntimeEvidence, EngineError> {
+        validate_pixels_per_point(pixels_per_point)?;
+        let minimap = self.panel_rect(DockPanelKind::Minimap);
+        let status = self.panel_rect(DockPanelKind::StatusStrip);
+        Ok(EditorShellRuntimeEvidence {
+            frontend_kind: "egui_wgpu_operational_editor",
+            layout_units: "egui_points",
+            logical_surface_size: format!(
+                "{:.1}x{:.1}",
+                self.plan.settings.viewport_width, self.plan.settings.viewport_height
+            ),
+            physical_surface_size: format!("{physical_width}x{physical_height}"),
+            pixels_per_point,
+            active_mode: self.plan.active_mode,
+            mode_tabs: self.plan.mode_tab_summary(),
+            active_inspector_title: self.plan.active_inspector.title.clone(),
+            active_inspector_tool_id: self.plan.active_inspector.tool_id.clone(),
+            dock_panel_count: self.plan.dock_panels.len(),
+            dock_panels: self.plan.dock_panel_summary(),
+            dock_panels_physical: self.physical_dock_panel_summary(pixels_per_point)?,
+            viewport_rect: rect_summary(self.plan.viewport.rect_px),
+            viewport_rect_physical: physical_rect_summary(
+                self.plan.viewport.rect_px,
+                pixels_per_point,
+            )?,
+            minimap_rect: minimap.map(rect_summary).unwrap_or_default(),
+            minimap_rect_physical: minimap
+                .map(|rect| physical_rect_summary(rect, pixels_per_point))
+                .transpose()?
+                .unwrap_or_default(),
+            status_rect: status.map(rect_summary).unwrap_or_default(),
+            status_rect_physical: status
+                .map(|rect| physical_rect_summary(rect, pixels_per_point))
+                .transpose()?
+                .unwrap_or_default(),
+            camera: format!(
+                "target={:.1},{:.1},{:.1};distance={:.1};yaw={:.1};pitch={:.1}",
+                self.plan.viewport.camera.target_world.x,
+                self.plan.viewport.camera.target_world.y,
+                self.plan.viewport.camera.target_world.z,
+                self.plan.viewport.camera.distance,
+                self.plan.viewport.camera.yaw_degrees,
+                self.plan.viewport.camera.pitch_degrees,
+            ),
+            reference_images: self.plan.reference_image_list(),
+            mode_switch_count: self.mode_switch_count,
+            inspector_docked: self.inspector_docked(),
+            inspector_popout_count: self.inspector_popout_count,
+            inspector_reattach_count: self.inspector_reattach_count,
+            operational_control_count: self.operational_control_count(),
+            world_scene_primitives: self.world_scene_primitives,
+            selected_asset_label: self.selected_asset_entry().label.clone(),
+            asset_vault_record_count: self.asset_vault_record_count,
+            asset_vault_usable_record_count: self.asset_vault_usable_record_count,
+            asset_vault_sources: self.asset_vault_sources.clone(),
+            asset_vault_manifests: self.asset_vault_manifests.clone(),
+        })
+    }
+
+    pub fn viewport_rect_for_surface(
+        &self,
+        surface_width: u32,
+        surface_height: u32,
+        pixels_per_point: f32,
+    ) -> Result<EditorViewportRect, EngineError> {
+        validate_pixels_per_point(pixels_per_point)?;
+        let rect = scale_rect(self.plan.viewport.rect_px, pixels_per_point)?;
+        EditorViewportRect::from_float_bounds(
+            rect.min.x,
+            rect.min.y,
+            rect.max.x,
+            rect.max.y,
+            surface_width,
+            surface_height,
+        )
+    }
+
+    fn physical_dock_panel_summary(&self, pixels_per_point: f32) -> Result<String, EngineError> {
+        validate_pixels_per_point(pixels_per_point)?;
+        self.plan
+            .dock_panels
+            .iter()
+            .map(|panel| {
+                Ok(format!(
+                    "{:?}:{}",
+                    panel.kind,
+                    physical_rect_summary(panel.rect_px, pixels_per_point)?
+                ))
+            })
+            .collect::<Result<Vec<_>, EngineError>>()
+            .map(|panels| panels.join("|"))
+    }
+}
+
+pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
+    format!(
+        "shell_frontend={}\n\
+         shell_layout_units={}\n\
+         shell_logical_surface_size={}\n\
+         shell_physical_surface_size={}\n\
+         shell_pixels_per_point={:.3}\n\
+         shell_active_mode={:?}\n\
+         shell_mode_tabs={}\n\
+         shell_mode_switch_count={}\n\
+         shell_active_inspector={}\n\
+         shell_active_inspector_tool_id={}\n\
+         shell_inspector_docked={}\n\
+         shell_inspector_popout_count={}\n\
+         shell_inspector_reattach_count={}\n\
+         shell_operational_control_count={}\n\
+         shell_world_scene_primitives={}\n\
+         shell_selected_asset={}\n\
+         shell_asset_vault_record_count={}\n\
+         shell_asset_vault_usable_record_count={}\n\
+         shell_asset_vault_sources={}\n\
+         shell_asset_vault_manifests={}\n\
+         shell_dock_panel_count={}\n\
+         shell_dock_panels={}\n\
+         shell_dock_panels_physical={}\n\
+         shell_viewport_rect={}\n\
+         shell_viewport_rect_physical={}\n\
+         shell_minimap_rect={}\n\
+         shell_minimap_rect_physical={}\n\
+         shell_status_rect={}\n\
+         shell_status_rect_physical={}\n\
+         shell_camera={}\n\
+         shell_reference_images={}\n",
+        evidence.frontend_kind,
+        evidence.layout_units,
+        evidence.logical_surface_size,
+        evidence.physical_surface_size,
+        evidence.pixels_per_point,
+        evidence.active_mode,
+        evidence.mode_tabs,
+        evidence.mode_switch_count,
+        evidence.active_inspector_title,
+        evidence.active_inspector_tool_id,
+        evidence.inspector_docked,
+        evidence.inspector_popout_count,
+        evidence.inspector_reattach_count,
+        evidence.operational_control_count,
+        evidence.world_scene_primitives,
+        evidence.selected_asset_label,
+        evidence.asset_vault_record_count,
+        evidence.asset_vault_usable_record_count,
+        evidence.asset_vault_sources,
+        evidence.asset_vault_manifests,
+        evidence.dock_panel_count,
+        evidence.dock_panels,
+        evidence.dock_panels_physical,
+        evidence.viewport_rect,
+        evidence.viewport_rect_physical,
+        evidence.minimap_rect,
+        evidence.minimap_rect_physical,
+        evidence.status_rect,
+        evidence.status_rect_physical,
+        evidence.camera,
+        evidence.reference_images,
+    )
+}
+
+pub fn logical_surface_size_from_physical(
+    physical_width: u32,
+    physical_height: u32,
+    pixels_per_point: f32,
+) -> Result<(f32, f32), EngineError> {
+    validate_pixels_per_point(pixels_per_point)?;
+    if physical_width == 0 || physical_height == 0 {
+        return invalid_shell_runtime(
+            "surface_size",
+            "physical surface width and height must be non-zero",
+        );
+    }
+    Ok((
+        physical_width as f32 / pixels_per_point,
+        physical_height as f32 / pixels_per_point,
+    ))
+}
+
+pub fn validate_pixels_per_point(pixels_per_point: f32) -> Result<(), EngineError> {
+    if !pixels_per_point.is_finite() || pixels_per_point <= 0.0 {
+        return invalid_shell_runtime(
+            "pixels_per_point",
+            "egui pixels_per_point must be finite and positive",
+        );
+    }
+    Ok(())
+}
+
+fn physical_rect_summary(rect: UiRect, pixels_per_point: f32) -> Result<String, EngineError> {
+    Ok(rect_summary(scale_rect(rect, pixels_per_point)?))
+}
+
+fn scale_rect(rect: UiRect, scale: f32) -> Result<UiRect, EngineError> {
+    validate_pixels_per_point(scale)?;
+    UiRect::new(rect.min * scale, rect.max * scale)
+}

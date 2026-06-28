@@ -21,8 +21,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .unwrap_or_else(|_| PathBuf::from("tmp/issue1096-ui-render-fsv.txt"));
 
     let settings = UiRenderSettings {
-        viewport_width: 1920,
-        viewport_height: 1080,
+        viewport_width: 1920.0,
+        viewport_height: 1080.0,
     };
     let layout = reference_hud_layout(settings, HudLayoutPreset::PlayTopDown)?;
     let command_bar = layout
@@ -192,8 +192,8 @@ fn marker(id: &str, world_position: Vec3, color: Vec4) -> MinimapMarker {
 
 fn invalid_probe() -> Result<(), EngineError> {
     UiRenderSettings {
-        viewport_width: 0,
-        viewport_height: 1080,
+        viewport_width: 0.0,
+        viewport_height: 1080.0,
     }
     .validate()
 }

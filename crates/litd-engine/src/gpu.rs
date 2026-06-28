@@ -23,8 +23,22 @@ fn report_of(info: &wgpu::AdapterInfo) -> AdapterReport {
     }
 }
 
+/// Default LitD instance policy: keep internal indirect-call validation, but
+/// do not request external API validation layers unless WGPU_* env flags opt in.
+pub fn engine_instance_descriptor() -> wgpu::InstanceDescriptor {
+    wgpu::InstanceDescriptor {
+        flags: engine_instance_flags(),
+        ..wgpu::InstanceDescriptor::default()
+    }
+    .with_env()
+}
+
+fn engine_instance_flags() -> wgpu::InstanceFlags {
+    wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL
+}
+
 fn instance() -> wgpu::Instance {
-    wgpu::Instance::new(&wgpu::InstanceDescriptor::default())
+    wgpu::Instance::new(&engine_instance_descriptor())
 }
 
 /// Prefer a discrete GPU; tie-break toward Vulkan (our primary Windows backend,
@@ -100,5 +114,12 @@ mod tests {
             Err(EngineError::NoAdapter(b)) => assert_eq!(b, wgpu::Backends::empty()),
             other => panic!("expected NoAdapter error, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn litd_instance_flags_do_not_request_external_validation_by_default() {
+        let flags = engine_instance_flags();
+        assert!(!flags.contains(wgpu::InstanceFlags::VALIDATION));
+        assert!(flags.contains(wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL));
     }
 }

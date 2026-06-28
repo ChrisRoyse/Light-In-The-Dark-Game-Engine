@@ -334,8 +334,8 @@ fn build_reference_ui_plan(
     view_projection: glam::Mat4,
 ) -> Result<UiRenderPlan, EngineError> {
     let ui_settings = UiRenderSettings {
-        viewport_width: settings.width,
-        viewport_height: settings.height,
+        viewport_width: settings.width as f32,
+        viewport_height: settings.height as f32,
     };
     let layout = reference_hud_layout(ui_settings, HudLayoutPreset::PlayTopDown)?;
     let command_bar = layout

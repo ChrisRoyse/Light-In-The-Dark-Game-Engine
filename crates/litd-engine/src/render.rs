@@ -21,7 +21,10 @@ use std::{
 
 use winit::{dpi::PhysicalSize, window::Window};
 
-use crate::{EngineError, gpu::AdapterReport};
+use crate::{
+    EngineError,
+    gpu::{AdapterReport, engine_instance_descriptor},
+};
 
 #[derive(Debug, Clone, Copy)]
 pub struct FrameBudget {
@@ -122,7 +125,7 @@ pub struct ClearRenderer {
 impl ClearRenderer {
     pub async fn new(window: Arc<Window>, clear_color: wgpu::Color) -> Result<Self, EngineError> {
         let size = non_zero_size(window.inner_size())?;
-        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor::default());
+        let instance = wgpu::Instance::new(&engine_instance_descriptor());
         let surface = instance.create_surface(window.clone())?;
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
@@ -130,20 +133,18 @@ impl ClearRenderer {
                 force_fallback_adapter: false,
                 compatible_surface: Some(&surface),
             })
-            .await
-            .ok_or(EngineError::NoSurfaceAdapter)?;
+            .await?;
 
         let adapter_info = adapter_report(&adapter.get_info());
         let (device, queue) = adapter
-            .request_device(
-                &wgpu::DeviceDescriptor {
-                    label: Some("litd-render-device"),
-                    required_features: wgpu::Features::empty(),
-                    required_limits: wgpu::Limits::default(),
-                    memory_hints: wgpu::MemoryHints::Performance,
-                },
-                None,
-            )
+            .request_device(&wgpu::DeviceDescriptor {
+                label: Some("litd-render-device"),
+                required_features: wgpu::Features::empty(),
+                required_limits: wgpu::Limits::default(),
+                experimental_features: wgpu::ExperimentalFeatures::disabled(),
+                memory_hints: wgpu::MemoryHints::Performance,
+                trace: wgpu::Trace::Off,
+            })
             .await?;
 
         let config = surface
@@ -219,6 +220,7 @@ impl ClearRenderer {
                 label: Some(pass_label),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &view,
+                    depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(clear_color),

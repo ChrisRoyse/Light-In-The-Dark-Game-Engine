@@ -60,7 +60,7 @@ fn resize_preserves_mode_and_popout_state() {
     runtime.switch_mode(EditorMode::Vfx).unwrap();
     runtime.pop_out_inspector().unwrap();
 
-    runtime.rebuild_for_size(960, 540).unwrap();
+    runtime.rebuild_for_size(960.0, 540.0).unwrap();
     let evidence = runtime.evidence();
 
     assert_eq!(evidence.active_mode, EditorMode::Vfx);
@@ -73,7 +73,7 @@ fn resize_preserves_mode_and_popout_state() {
 fn rebuild_for_wide_window_moves_docked_chrome_to_real_bounds() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
 
-    runtime.rebuild_for_size(4096, 1669).unwrap();
+    runtime.rebuild_for_size(4096.0, 1669.0).unwrap();
     let right = runtime
         .plan
         .panel(DockPanelKind::RightInspector)
@@ -91,4 +91,35 @@ fn rebuild_for_wide_window_moves_docked_chrome_to_real_bounds() {
     assert!((status.max.y - 1669.0).abs() < 0.01);
     assert!(right.min.x > 3000.0);
     assert_eq!(viewport.max.x, right.min.x);
+}
+
+#[test]
+fn high_dpi_shell_reports_points_and_physical_viewport_separately() {
+    let (logical_width, logical_height) =
+        logical_surface_size_from_physical(5120, 2054, 2.5).unwrap();
+    let runtime =
+        EditorShellRuntime::new_with_world_scene_primitives(logical_width, logical_height, 153_472)
+            .unwrap();
+    let evidence = runtime.evidence_for_render_target(5120, 2054, 2.5).unwrap();
+    let viewport = runtime.viewport_rect_for_surface(5120, 2054, 2.5).unwrap();
+
+    assert_eq!(evidence.layout_units, "egui_points");
+    assert_eq!(evidence.logical_surface_size, "2048.0x821.6");
+    assert_eq!(evidence.physical_surface_size, "5120x2054");
+    assert!((evidence.pixels_per_point - 2.5).abs() < f32::EPSILON);
+    assert!(evidence.dock_panels.contains("LeftHierarchy:0.0,56.3"));
+    assert!(
+        evidence
+            .dock_panels_physical
+            .contains("LeftHierarchy:0.0,140.7")
+    );
+    assert_eq!(evidence.viewport_rect, "437.3,56.3->1693.9,623.8");
+    assert_eq!(
+        evidence.viewport_rect_physical,
+        "1093.3,140.7->4234.7,1559.5"
+    );
+    assert_eq!(viewport.x, 1093);
+    assert_eq!(viewport.y, 140);
+    assert_eq!(viewport.x + viewport.width, 4235);
+    assert_eq!(viewport.y + viewport.height, 1560);
 }

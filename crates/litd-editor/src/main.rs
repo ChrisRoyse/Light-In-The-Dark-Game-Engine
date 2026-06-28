@@ -19,7 +19,7 @@ use litd_engine::{
     diagnostics::log_engine_error,
     input::{ACTION_CAMERA_FORWARD, ACTION_CONFIRM, InputState},
 };
-use main_egui_renderer::EguiEditorRenderer;
+use main_egui_renderer::{EguiEditorRenderer, SurfaceResizeState};
 use main_fsv::{EditorFsvSnapshot, InputFsvSnapshot, write_fsv_stats};
 use tracing::{debug, error, info, warn};
 use winit::{
@@ -175,7 +175,14 @@ impl ApplicationHandler for EditorApp {
         match pollster::block_on(EguiEditorRenderer::new(window)) {
             Ok(renderer) => {
                 let info = renderer.info();
-                let shell_evidence = renderer.shell_evidence();
+                let shell_evidence = match renderer.shell_evidence() {
+                    Ok(evidence) => evidence,
+                    Err(err) => {
+                        log_engine_error("editor_shell_evidence", &err);
+                        event_loop.exit();
+                        return;
+                    }
+                };
                 info!(
                     adapter = %info.adapter.name,
                     backend = %info.adapter.backend,
@@ -189,6 +196,10 @@ impl ApplicationHandler for EditorApp {
                     max_draw_calls = info.budget.max_draw_calls,
                     max_allocations = info.budget.max_allocations,
                     shell_frontend = shell_evidence.frontend_kind,
+                    shell_layout_units = shell_evidence.layout_units,
+                    shell_logical_surface_size = %shell_evidence.logical_surface_size,
+                    shell_physical_surface_size = %shell_evidence.physical_surface_size,
+                    shell_pixels_per_point = shell_evidence.pixels_per_point,
                     shell_active_mode = ?shell_evidence.active_mode,
                     shell_active_inspector = %shell_evidence.active_inspector_title,
                     "renderer initialized"
@@ -222,12 +233,34 @@ impl ApplicationHandler for EditorApp {
                 let Some(renderer) = self.renderer.as_mut() else {
                     return;
                 };
-                if let Err(err) = renderer.resize(size) {
-                    warn!(error = %err, width = size.width, height = size.height, "resize ignored");
-                    return;
+                match renderer.resize(size) {
+                    Ok(SurfaceResizeState::Drawable { width, height }) => {
+                        debug!(width, height, "editor surface drawable after resize");
+                    }
+                    Ok(SurfaceResizeState::Suspended { width, height }) => {
+                        info!(
+                            width,
+                            height, "editor surface suspended until a non-zero resize arrives"
+                        );
+                    }
+                    Err(err) => {
+                        warn!(error = %err, width = size.width, height = size.height, "resize ignored");
+                        return;
+                    }
                 }
             }
             WindowEvent::RedrawRequested => {
+                if let Some(renderer) = self.renderer.as_ref() {
+                    if let SurfaceResizeState::Suspended { width, height } =
+                        renderer.surface_resize_state()
+                    {
+                        debug!(
+                            width,
+                            height, "editor redraw skipped while surface has no drawable area"
+                        );
+                        return;
+                    }
+                }
                 let app_stats = match self.runtime.frame(Instant::now()) {
                     Ok(stats) => stats,
                     Err(err) => {

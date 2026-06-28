@@ -2,8 +2,8 @@ use super::*;
 
 fn settings(width: u32, height: u32) -> UiRenderSettings {
     UiRenderSettings {
-        viewport_width: width,
-        viewport_height: height,
+        viewport_width: width as f32,
+        viewport_height: height as f32,
     }
 }
 

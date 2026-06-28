@@ -39,6 +39,7 @@ impl EngineError {
             Self::NoAdapter(_) => "LITD-GPU-NO-ADAPTER",
             Self::SurfaceCreate(_) => "LITD-RENDER-SURFACE-CREATE",
             Self::NoSurfaceAdapter => "LITD-RENDER-NO-SURFACE-ADAPTER",
+            Self::RequestAdapter(_) => "LITD-RENDER-REQUEST-ADAPTER",
             Self::RequestDevice(_) => "LITD-RENDER-REQUEST-DEVICE",
             Self::NoSurfaceConfig { .. } => "LITD-RENDER-NO-SURFACE-CONFIG",
             Self::InvalidSurfaceSize { .. } => "LITD-RENDER-INVALID-SURFACE-SIZE",
@@ -108,6 +109,9 @@ impl EngineError {
             }
             Self::NoSurfaceAdapter => {
                 "Use an adapter that can present to the editor surface; update GPU drivers if none exists."
+            }
+            Self::RequestAdapter(_) => {
+                "Check that a high-performance Vulkan/DX12 adapter is available for the requested surface; update GPU drivers if adapter discovery fails."
             }
             Self::RequestDevice(_) => {
                 "Check requested wgpu features/limits against the selected adapter and driver."

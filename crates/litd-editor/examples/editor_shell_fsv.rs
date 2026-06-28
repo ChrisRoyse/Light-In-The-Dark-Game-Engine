@@ -33,8 +33,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .unwrap_or_else(|_| PathBuf::from("tmp/issue1138-editor-shell.ron"));
 
     let plan = build_editor_shell_plan(UiRenderSettings {
-        viewport_width: 1920,
-        viewport_height: 1080,
+        viewport_width: 1920.0,
+        viewport_height: 1080.0,
     })?;
     let switched = switch_editor_mode(&plan, EditorMode::AiCoAuthor)?;
     let camera_preserved = switched.viewport.camera == plan.viewport.camera;
@@ -44,14 +44,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let persistence = persist_shell_state(&popped)?;
     let restored = restore_shell_state(
         UiRenderSettings {
-            viewport_width: 1920,
-            viewport_height: 1080,
+            viewport_width: 1920.0,
+            viewport_height: 1080.0,
         },
         &persistence,
     )?;
     let small = build_editor_shell_plan(UiRenderSettings {
-        viewport_width: 960,
-        viewport_height: 540,
+        viewport_width: 960.0,
+        viewport_height: 540.0,
     })?;
     let snapped_translation = plan
         .gizmo
@@ -210,8 +210,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 fn invalid_probe() -> Result<(), EngineError> {
     build_editor_shell_plan(UiRenderSettings {
-        viewport_width: 0,
-        viewport_height: 1080,
+        viewport_width: 0.0,
+        viewport_height: 1080.0,
     })
     .map(|_| ())
 }

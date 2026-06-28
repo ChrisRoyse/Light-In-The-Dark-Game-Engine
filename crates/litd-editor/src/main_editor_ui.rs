@@ -10,15 +10,21 @@ use litd_engine::{
     EngineError,
     math::Vec2 as EngineVec2,
     render::{
-        editor_world::{EditorViewportRect, EditorWorldCameraState},
+        editor_world::EditorWorldCameraState,
         ui::{UiRect, UiRenderSettings},
     },
 };
 
 use crate::main_editor_assets::AssetIcon;
 
+#[path = "main_editor_evidence.rs"]
+mod main_editor_evidence;
 #[path = "main_editor_panels.rs"]
 mod main_editor_panels;
+
+pub use main_editor_evidence::{
+    format_shell_stats, logical_surface_size_from_physical, validate_pixels_per_point,
+};
 
 const PANEL_BG: Color32 = Color32::from_rgb(18, 24, 35);
 const PANEL_BG_SOFT: Color32 = Color32::from_rgb(32, 42, 58);
@@ -60,15 +66,23 @@ enum PlacementMode {
 #[derive(Debug, Clone)]
 pub struct EditorShellRuntimeEvidence {
     pub frontend_kind: &'static str,
+    pub layout_units: &'static str,
+    pub logical_surface_size: String,
+    pub physical_surface_size: String,
+    pub pixels_per_point: f32,
     pub active_mode: EditorMode,
     pub mode_tabs: String,
     pub active_inspector_title: String,
     pub active_inspector_tool_id: String,
     pub dock_panel_count: usize,
     pub dock_panels: String,
+    pub dock_panels_physical: String,
     pub viewport_rect: String,
+    pub viewport_rect_physical: String,
     pub minimap_rect: String,
+    pub minimap_rect_physical: String,
     pub status_rect: String,
+    pub status_rect_physical: String,
     pub camera: String,
     pub reference_images: String,
     pub mode_switch_count: u32,
@@ -91,12 +105,12 @@ impl EditorShellRuntime {
             litd_engine::render::editor_world::reference_editor_world_scene_metrics()
                 .map(|metrics| metrics.triangle_count)
                 .expect("editor world reference scene metrics must be valid");
-        Self::new_with_world_scene_primitives(width, height, world_scene_primitives)
+        Self::new_with_world_scene_primitives(width as f32, height as f32, world_scene_primitives)
     }
 
     pub fn new_with_world_scene_primitives(
-        width: u32,
-        height: u32,
+        width: f32,
+        height: f32,
         world_scene_primitives: u32,
     ) -> Result<Self, EngineError> {
         let mode = initial_mode_from_env()?;
@@ -134,7 +148,7 @@ impl EditorShellRuntime {
         })
     }
 
-    pub fn rebuild_for_size(&mut self, width: u32, height: u32) -> Result<(), EngineError> {
+    pub fn rebuild_for_size(&mut self, width: f32, height: f32) -> Result<(), EngineError> {
         let persistence = persist_shell_state(&self.plan)?;
         self.plan = restore_shell_state(
             UiRenderSettings {
@@ -158,8 +172,8 @@ impl EditorShellRuntime {
         if !self.inspector_docked() {
             return Ok(());
         }
-        let width = self.plan.settings.viewport_width as f32;
-        let height = self.plan.settings.viewport_height as f32;
+        let width = self.plan.settings.viewport_width;
+        let height = self.plan.settings.viewport_height;
         let floating = UiRect::new(
             EngineVec2::new((width - 430.0).max(64.0), 92.0),
             EngineVec2::new((width - 38.0).max(460.0), (height - 86.0).max(300.0)),
@@ -176,60 +190,6 @@ impl EditorShellRuntime {
         self.plan = reattach_panel(&self.plan, DockPanelKind::RightInspector)?;
         self.inspector_reattach_count += 1;
         Ok(())
-    }
-
-    pub fn evidence(&self) -> EditorShellRuntimeEvidence {
-        let minimap = self.panel_rect(DockPanelKind::Minimap);
-        let status = self.panel_rect(DockPanelKind::StatusStrip);
-        EditorShellRuntimeEvidence {
-            frontend_kind: "egui_wgpu_operational_editor",
-            active_mode: self.plan.active_mode,
-            mode_tabs: self.plan.mode_tab_summary(),
-            active_inspector_title: self.plan.active_inspector.title.clone(),
-            active_inspector_tool_id: self.plan.active_inspector.tool_id.clone(),
-            dock_panel_count: self.plan.dock_panels.len(),
-            dock_panels: self.plan.dock_panel_summary(),
-            viewport_rect: rect_summary(self.plan.viewport.rect_px),
-            minimap_rect: minimap.map(rect_summary).unwrap_or_default(),
-            status_rect: status.map(rect_summary).unwrap_or_default(),
-            camera: format!(
-                "target={:.1},{:.1},{:.1};distance={:.1};yaw={:.1};pitch={:.1}",
-                self.plan.viewport.camera.target_world.x,
-                self.plan.viewport.camera.target_world.y,
-                self.plan.viewport.camera.target_world.z,
-                self.plan.viewport.camera.distance,
-                self.plan.viewport.camera.yaw_degrees,
-                self.plan.viewport.camera.pitch_degrees,
-            ),
-            reference_images: self.plan.reference_image_list(),
-            mode_switch_count: self.mode_switch_count,
-            inspector_docked: self.inspector_docked(),
-            inspector_popout_count: self.inspector_popout_count,
-            inspector_reattach_count: self.inspector_reattach_count,
-            operational_control_count: self.operational_control_count(),
-            world_scene_primitives: self.world_scene_primitives,
-            selected_asset_label: self.selected_asset_entry().label.clone(),
-            asset_vault_record_count: self.asset_vault_record_count,
-            asset_vault_usable_record_count: self.asset_vault_usable_record_count,
-            asset_vault_sources: self.asset_vault_sources.clone(),
-            asset_vault_manifests: self.asset_vault_manifests.clone(),
-        }
-    }
-
-    pub fn viewport_rect_for_surface(
-        &self,
-        surface_width: u32,
-        surface_height: u32,
-    ) -> Result<EditorViewportRect, EngineError> {
-        let rect = self.plan.viewport.rect_px;
-        EditorViewportRect::from_float_bounds(
-            rect.min.x,
-            rect.min.y,
-            rect.max.x,
-            rect.max.y,
-            surface_width,
-            surface_height,
-        )
     }
 
     pub fn world_camera_state(&self) -> EditorWorldCameraState {
@@ -346,57 +306,6 @@ fn compact_asset_label(label: &str) -> String {
         compact.push_str("...");
         compact
     }
-}
-
-pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
-    format!(
-        "shell_frontend={}\n\
-         shell_active_mode={:?}\n\
-         shell_mode_tabs={}\n\
-         shell_mode_switch_count={}\n\
-         shell_active_inspector={}\n\
-         shell_active_inspector_tool_id={}\n\
-         shell_inspector_docked={}\n\
-         shell_inspector_popout_count={}\n\
-         shell_inspector_reattach_count={}\n\
-         shell_operational_control_count={}\n\
-         shell_world_scene_primitives={}\n\
-         shell_selected_asset={}\n\
-         shell_asset_vault_record_count={}\n\
-         shell_asset_vault_usable_record_count={}\n\
-         shell_asset_vault_sources={}\n\
-         shell_asset_vault_manifests={}\n\
-         shell_dock_panel_count={}\n\
-         shell_dock_panels={}\n\
-         shell_viewport_rect={}\n\
-         shell_minimap_rect={}\n\
-         shell_status_rect={}\n\
-         shell_camera={}\n\
-         shell_reference_images={}\n",
-        evidence.frontend_kind,
-        evidence.active_mode,
-        evidence.mode_tabs,
-        evidence.mode_switch_count,
-        evidence.active_inspector_title,
-        evidence.active_inspector_tool_id,
-        evidence.inspector_docked,
-        evidence.inspector_popout_count,
-        evidence.inspector_reattach_count,
-        evidence.operational_control_count,
-        evidence.world_scene_primitives,
-        evidence.selected_asset_label,
-        evidence.asset_vault_record_count,
-        evidence.asset_vault_usable_record_count,
-        evidence.asset_vault_sources,
-        evidence.asset_vault_manifests,
-        evidence.dock_panel_count,
-        evidence.dock_panels,
-        evidence.viewport_rect,
-        evidence.minimap_rect,
-        evidence.status_rect,
-        evidence.camera,
-        evidence.reference_images,
-    )
 }
 
 fn initial_mode_from_env() -> Result<EditorMode, EngineError> {

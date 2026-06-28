@@ -37,6 +37,17 @@ impl EditorMode {
             Self::AiCoAuthor => "AI Co-Author",
         }
     }
+
+    pub const fn compact_label(self) -> &'static str {
+        match self {
+            Self::Terrain => "Terrain",
+            Self::Objects => "Obj",
+            Self::Triggers => "Trig",
+            Self::Cinematics => "Cine",
+            Self::Vfx => "VFX",
+            Self::AiCoAuthor => "AI",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

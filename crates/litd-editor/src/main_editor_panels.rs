@@ -25,29 +25,55 @@ impl EditorShellRuntime {
         };
         fixed_panel(ctx, "editor.top_bar", rect, 0, |ui| {
             ui.horizontal_centered(|ui| {
-                ui.add_space(10.0);
-                ui.label(RichText::new("Light in the Dark").size(24.0).color(GOLD));
-                ui.add_space(28.0);
+                let available = panel_width(ui);
+                let mode_count = self.plan.mode_tabs.len().max(1) as f32;
+                let compact = available < 1120.0;
+                let title_width = if compact {
+                    (available * 0.18).clamp(108.0, 170.0)
+                } else {
+                    250.0
+                };
+                let play_width = if compact { 96.0 } else { 180.0 };
+                let reserved = title_width + play_width + 10.0 + mode_count * 4.0;
+                let mode_width = ((available - reserved) / mode_count).clamp(44.0, 142.0);
+                let mode_font = if compact { 13.0 } else { 17.0 };
+
+                ui.add_sized(
+                    [title_width, 42.0],
+                    egui::Label::new(
+                        RichText::new("Light in the Dark")
+                            .size(if compact { 20.0 } else { 24.0 })
+                            .color(GOLD),
+                    ),
+                );
+                ui.add_space(8.0);
                 for mode in self.plan.mode_tabs.clone() {
                     let selected = self.plan.active_mode == mode;
-                    let button = egui::Button::new(RichText::new(mode.label()).size(17.0))
+                    let label = if compact {
+                        mode.compact_label()
+                    } else {
+                        mode.label()
+                    };
+                    let button = egui::Button::new(RichText::new(label).size(mode_font))
                         .fill(if selected { GOLD_DEEP } else { PANEL_BG_SOFT })
                         .stroke(Stroke::new(
                             1.0,
                             if selected { GOLD } else { Color32::BLACK },
                         ));
-                    if ui.add_sized([142.0, 42.0], button).clicked() {
+                    if ui.add_sized([mode_width, 42.0], button).clicked() {
                         if let Err(err) = self.switch_mode(mode) {
                             tracing::error!(error = %err, "mode switch failed");
                         }
                     }
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let play = egui::Button::new(RichText::new("Playtest  >").size(18.0))
-                        .fill(Color32::from_rgb(143, 107, 48))
-                        .stroke(Stroke::new(1.0, GOLD));
-                    ui.add_sized([180.0, 42.0], play);
-                });
+                ui.add_space((ui.available_width() - play_width).max(4.0));
+                let play = egui::Button::new(
+                    RichText::new(if compact { "Play >" } else { "Playtest  >" })
+                        .size(if compact { 14.0 } else { 18.0 }),
+                )
+                .fill(Color32::from_rgb(143, 107, 48))
+                .stroke(Stroke::new(1.0, GOLD));
+                ui.add_sized([play_width, 42.0], play);
             });
         });
     }

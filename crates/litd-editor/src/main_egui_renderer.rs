@@ -3,11 +3,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-use egui_wgpu::{Renderer, ScreenDescriptor};
+use egui_wgpu::{Renderer, RendererOptions, ScreenDescriptor};
 use litd_editor::asset_scene::load_default_editor_world_asset_scene;
 use litd_engine::{
     EngineError,
-    gpu::AdapterReport,
+    gpu::{AdapterReport, engine_instance_descriptor},
     render::{
         FrameBudget, FrameStats, RendererInfo,
         editor_world::{EditorWorldRenderEvidence, EditorWorldRenderer},
@@ -15,7 +15,10 @@ use litd_engine::{
 };
 use winit::{dpi::PhysicalSize, event::WindowEvent, window::Window};
 
-use crate::main_editor_ui::{EditorShellRuntime, EditorShellRuntimeEvidence};
+use crate::main_editor_ui::{
+    EditorShellRuntime, EditorShellRuntimeEvidence, logical_surface_size_from_physical,
+    validate_pixels_per_point,
+};
 
 const CLEAR_COLOR: wgpu::Color = wgpu::Color {
     r: 0.018,
@@ -36,14 +39,21 @@ pub struct EguiEditorRenderer {
     egui_renderer: Renderer,
     world_renderer: EditorWorldRenderer,
     shell: EditorShellRuntime,
+    egui_pixels_per_point: f32,
     budget: FrameBudget,
     frame_index: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SurfaceResizeState {
+    Drawable { width: u32, height: u32 },
+    Suspended { width: u32, height: u32 },
 }
 
 impl EguiEditorRenderer {
     pub async fn new(window: Arc<Window>) -> Result<Self, EngineError> {
         let size = non_zero_size(window.inner_size())?;
-        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor::default());
+        let instance = wgpu::Instance::new(&engine_instance_descriptor());
         let surface = instance.create_surface(window.clone())?;
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
@@ -51,19 +61,17 @@ impl EguiEditorRenderer {
                 force_fallback_adapter: false,
                 compatible_surface: Some(&surface),
             })
-            .await
-            .ok_or(EngineError::NoSurfaceAdapter)?;
+            .await?;
         let adapter_info = adapter_report(&adapter.get_info());
         let (device, queue) = adapter
-            .request_device(
-                &wgpu::DeviceDescriptor {
-                    label: Some("litd-editor-egui-device"),
-                    required_features: wgpu::Features::empty(),
-                    required_limits: wgpu::Limits::default(),
-                    memory_hints: wgpu::MemoryHints::Performance,
-                },
-                None,
-            )
+            .request_device(&wgpu::DeviceDescriptor {
+                label: Some("litd-editor-egui-device"),
+                required_features: wgpu::Features::empty(),
+                required_limits: wgpu::Limits::default(),
+                experimental_features: wgpu::ExperimentalFeatures::disabled(),
+                memory_hints: wgpu::MemoryHints::Performance,
+                trace: wgpu::Trace::Off,
+            })
             .await?;
         let mut config = surface
             .get_default_config(&adapter, size.width, size.height)
@@ -84,11 +92,14 @@ impl EguiEditorRenderer {
             window.theme(),
             Some(device.limits().max_texture_dimension_2d as usize),
         );
-        let egui_renderer = Renderer::new(&device, config.format, None, 1, false);
+        let pixels_per_point = current_pixels_per_point(&egui_ctx, window.as_ref())?;
+        let (logical_width, logical_height) =
+            logical_surface_size_from_physical(size.width, size.height, pixels_per_point)?;
+        let egui_renderer = Renderer::new(&device, config.format, RendererOptions::default());
         let asset_scene = load_default_editor_world_asset_scene()?;
         let shell = EditorShellRuntime::new_with_world_scene_primitives(
-            size.width,
-            size.height,
+            logical_width,
+            logical_height,
             asset_scene.report.triangle_count as u32,
         )?;
         let world_renderer = EditorWorldRenderer::new_with_scene(
@@ -112,6 +123,7 @@ impl EguiEditorRenderer {
             egui_renderer,
             world_renderer,
             shell,
+            egui_pixels_per_point: pixels_per_point,
             budget: FrameBudget::default(),
             frame_index: 0,
         })
@@ -130,24 +142,49 @@ impl EguiEditorRenderer {
         }
     }
 
-    pub fn shell_evidence(&self) -> EditorShellRuntimeEvidence {
-        self.shell.evidence()
+    pub fn shell_evidence(&self) -> Result<EditorShellRuntimeEvidence, EngineError> {
+        self.shell.evidence_for_render_target(
+            self.config.width,
+            self.config.height,
+            self.egui_pixels_per_point,
+        )
     }
 
     pub fn handle_window_event(&mut self, event: &WindowEvent) {
         let _ = self.egui_state.on_window_event(&self.window, event);
     }
 
-    pub fn resize(&mut self, size: PhysicalSize<u32>) -> Result<(), EngineError> {
-        let size = non_zero_size(size)?;
-        if self.config.width == size.width && self.config.height == size.height {
-            return Ok(());
+    pub fn resize(
+        &mut self,
+        requested_size: PhysicalSize<u32>,
+    ) -> Result<SurfaceResizeState, EngineError> {
+        let Some(size) = drawable_size(requested_size) else {
+            return Ok(SurfaceResizeState::Suspended {
+                width: requested_size.width,
+                height: requested_size.height,
+            });
+        };
+        let pixels_per_point = current_pixels_per_point(&self.egui_ctx, self.window.as_ref())?;
+        if self.config.width == size.width
+            && self.config.height == size.height
+            && (self.egui_pixels_per_point - pixels_per_point).abs() <= f32::EPSILON
+        {
+            return Ok(SurfaceResizeState::Drawable {
+                width: size.width,
+                height: size.height,
+            });
         }
         self.config.width = size.width;
         self.config.height = size.height;
         self.surface.configure(&self.device, &self.config);
-        self.shell.rebuild_for_size(size.width, size.height)?;
-        Ok(())
+        self.egui_pixels_per_point = pixels_per_point;
+        let (logical_width, logical_height) =
+            logical_surface_size_from_physical(size.width, size.height, pixels_per_point)?;
+        self.shell.rebuild_for_size(logical_width, logical_height)?;
+        Ok(SurfaceResizeState::Drawable {
+            width: size.width,
+            height: size.height,
+        })
     }
 
     pub fn render_frame(
@@ -171,6 +208,7 @@ impl EguiEditorRenderer {
         self.egui_state
             .handle_platform_output(&self.window, full_output.platform_output);
         let pixels_per_point = full_output.pixels_per_point;
+        self.sync_egui_scale(pixels_per_point)?;
         let paint_jobs = self
             .egui_ctx
             .tessellate(full_output.shapes, pixels_per_point);
@@ -178,9 +216,11 @@ impl EguiEditorRenderer {
             size_in_pixels: [self.config.width, self.config.height],
             pixels_per_point,
         };
-        let world_viewport = self
-            .shell
-            .viewport_rect_for_surface(self.config.width, self.config.height)?;
+        let world_viewport = self.shell.viewport_rect_for_surface(
+            self.config.width,
+            self.config.height,
+            pixels_per_point,
+        )?;
         let world_camera = self.shell.world_camera_state();
         let world_evidence = self.world_renderer.prepare_frame(
             &self.device,
@@ -215,6 +255,7 @@ impl EguiEditorRenderer {
                 label: Some("litd-editor-world-render-pass"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &view,
+                    depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(CLEAR_COLOR),
@@ -232,6 +273,7 @@ impl EguiEditorRenderer {
                 label: Some("litd-editor-egui-render-pass"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &view,
+                    depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Load,
@@ -270,11 +312,30 @@ impl EguiEditorRenderer {
             budget: self.budget,
             budget_ok: draw_calls <= self.budget.max_draw_calls,
         };
-        Ok((stats, self.info(), self.shell.evidence(), world_evidence))
+        let shell_evidence = self.shell.evidence_for_render_target(
+            self.config.width,
+            self.config.height,
+            pixels_per_point,
+        )?;
+        Ok((stats, self.info(), shell_evidence, world_evidence))
     }
 
     pub fn request_redraw(&self) {
         self.window.request_redraw();
+    }
+
+    pub fn surface_resize_state(&self) -> SurfaceResizeState {
+        let size = self.window.inner_size();
+        match drawable_size(size) {
+            Some(size) => SurfaceResizeState::Drawable {
+                width: size.width,
+                height: size.height,
+            },
+            None => SurfaceResizeState::Suspended {
+                width: size.width,
+                height: size.height,
+            },
+        }
     }
 
     pub fn frame_duration_hint() -> Duration {
@@ -293,12 +354,42 @@ impl EguiEditorRenderer {
     }
 
     fn sync_window_size(&mut self) -> Result<(), EngineError> {
-        let size = non_zero_size(self.window.inner_size())?;
-        if self.config.width != size.width || self.config.height != size.height {
+        let requested_size = self.window.inner_size();
+        let Some(size) = drawable_size(requested_size) else {
+            return Err(EngineError::InvalidSurfaceSize {
+                width: requested_size.width,
+                height: requested_size.height,
+            });
+        };
+        let pixels_per_point = current_pixels_per_point(&self.egui_ctx, self.window.as_ref())?;
+        if self.config.width != size.width
+            || self.config.height != size.height
+            || (self.egui_pixels_per_point - pixels_per_point).abs() > f32::EPSILON
+        {
             self.resize(size)?;
         }
         Ok(())
     }
+
+    fn sync_egui_scale(&mut self, pixels_per_point: f32) -> Result<(), EngineError> {
+        validate_pixels_per_point(pixels_per_point)?;
+        if (self.egui_pixels_per_point - pixels_per_point).abs() <= f32::EPSILON {
+            return Ok(());
+        }
+        self.egui_pixels_per_point = pixels_per_point;
+        let (logical_width, logical_height) = logical_surface_size_from_physical(
+            self.config.width,
+            self.config.height,
+            pixels_per_point,
+        )?;
+        self.shell.rebuild_for_size(logical_width, logical_height)
+    }
+}
+
+fn current_pixels_per_point(ctx: &egui::Context, window: &Window) -> Result<f32, EngineError> {
+    let pixels_per_point = egui_winit::pixels_per_point(ctx, window);
+    validate_pixels_per_point(pixels_per_point)?;
+    Ok(pixels_per_point)
 }
 
 fn apply_editor_style(ctx: &egui::Context) {
@@ -324,6 +415,14 @@ fn non_zero_size(size: PhysicalSize<u32>) -> Result<PhysicalSize<u32>, EngineErr
         });
     }
     Ok(size)
+}
+
+fn drawable_size(size: PhysicalSize<u32>) -> Option<PhysicalSize<u32>> {
+    if size.width == 0 || size.height == 0 {
+        None
+    } else {
+        Some(size)
+    }
 }
 
 fn adapter_report(info: &wgpu::AdapterInfo) -> AdapterReport {
@@ -362,4 +461,19 @@ fn preferred_egui_surface_format(
 
 fn color_array(color: wgpu::Color) -> [f64; 4] {
     [color.r, color.g, color.b, color.a]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zero_sized_window_is_not_drawable() {
+        assert_eq!(drawable_size(PhysicalSize::new(0, 720)), None);
+        assert_eq!(drawable_size(PhysicalSize::new(1280, 0)), None);
+        assert_eq!(
+            drawable_size(PhysicalSize::new(1280, 720)),
+            Some(PhysicalSize::new(1280, 720))
+        );
+    }
 }

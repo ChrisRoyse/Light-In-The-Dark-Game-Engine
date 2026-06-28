@@ -20,6 +20,9 @@ pub enum EngineError {
     )]
     NoSurfaceAdapter,
 
+    #[error("failed to request a high-performance wgpu adapter — {0}")]
+    RequestAdapter(#[from] wgpu::RequestAdapterError),
+
     #[error("failed to create the wgpu device/queue — {0}")]
     RequestDevice(#[from] wgpu::RequestDeviceError),
 
