@@ -146,7 +146,7 @@ fn editor_world_uniform_keeps_wgsl_vec4_alignment() {
         ATMOSPHERE_MODEL,
         "exponential_squared_distance_plus_height_fog"
     );
-    assert!(ATMOSPHERE_PROFILE.contains("height_strength=0.38"));
+    assert!(ATMOSPHERE_PROFILE.contains("height_strength=0.44"));
 }
 
 fn test_texture(label: &'static str) -> EditorWorldTextureData {

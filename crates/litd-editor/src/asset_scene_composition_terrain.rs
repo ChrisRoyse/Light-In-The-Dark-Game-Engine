@@ -102,7 +102,7 @@ pub(super) fn add_path(build: &mut CompositionBuild) -> Result<(), EngineError> 
             surface.half_length,
             surface.half_width,
             surface.yaw_degrees,
-            [0.13, 0.12, 0.12, 0.0],
+            [0.075, 0.070, 0.072, 0.0],
             [0.0, 0.76, 0.0, 0.0],
             0.22,
         )?;
@@ -185,7 +185,7 @@ fn add_cliff_skirt(build: &mut CompositionBuild) -> Result<(), EngineError> {
         push_quad(
             build,
             [top0, top1, bottom1, bottom0],
-            [0.055, 0.070, 0.090, 0.0],
+            [0.026, 0.034, 0.050, 0.0],
             [0.0, 0.82, 0.0, 0.0],
         )?;
     }
@@ -330,9 +330,9 @@ fn terrain_height(radius: f32, x: f32, z: f32) -> f32 {
 }
 
 fn terrain_color(radius: f32) -> [f32; 4] {
-    let basalt = Vec3::new(0.045, 0.055, 0.075);
-    let ash = Vec3::new(0.095, 0.105, 0.115);
-    let cold_rock = Vec3::new(0.070, 0.095, 0.130);
+    let basalt = Vec3::new(0.020, 0.028, 0.044);
+    let ash = Vec3::new(0.045, 0.052, 0.062);
+    let cold_rock = Vec3::new(0.040, 0.060, 0.090);
     let rim = ((radius - 0.70) / 0.28).clamp(0.0, 1.0);
     let variation = ((radius * 18.0).sin() * 0.5 + 0.5) * 0.18;
     let interior = basalt.lerp(ash, variation);

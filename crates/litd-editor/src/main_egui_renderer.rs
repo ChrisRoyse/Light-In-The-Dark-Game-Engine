@@ -27,9 +27,9 @@ use crate::main_egui_window::{corrected_minimum_size, request_minimum_inner_size
 use crate::main_egui_world_profile::load_editor_world_profile;
 
 const CLEAR_COLOR: wgpu::Color = wgpu::Color {
-    r: 0.055,
-    g: 0.071,
-    b: 0.086,
+    r: 0.022,
+    g: 0.030,
+    b: 0.044,
     a: 1.0,
 };
 pub struct EguiEditorRenderer {

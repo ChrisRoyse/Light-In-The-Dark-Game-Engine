@@ -18,13 +18,14 @@ pub enum AssetIcon {
 }
 
 pub fn draw_asset_icon(painter: &egui::Painter, rect: Rect, icon: AssetIcon, selected: bool) {
+    let icon_painter = painter.with_clip_rect(rect);
     let fill = if selected {
         Color32::from_rgb(58, 45, 26)
     } else {
         Color32::from_rgb(30, 36, 45)
     };
-    painter.rect_filled(rect, 4, fill);
-    painter.rect_stroke(
+    icon_painter.rect_filled(rect, 4, fill);
+    icon_painter.rect_stroke(
         rect,
         4,
         Stroke::new(
@@ -37,15 +38,16 @@ pub fn draw_asset_icon(painter: &egui::Painter, rect: Rect, icon: AssetIcon, sel
         ),
         StrokeKind::Inside,
     );
+    let icon_rect = rect.shrink(4.0);
     match icon {
-        AssetIcon::Knight => icon_knight(painter, rect),
-        AssetIcon::Wizard => icon_wizard(painter, rect),
-        AssetIcon::Tower => icon_tower(painter, rect),
-        AssetIcon::Tombstone => icon_tombstone(painter, rect),
-        AssetIcon::Fire => icon_fire(painter, rect),
-        AssetIcon::Rune => icon_rune(painter, rect),
-        AssetIcon::Tree => icon_tree(painter, rect),
-        AssetIcon::Rocks => icon_rocks(painter, rect),
+        AssetIcon::Knight => icon_knight(&icon_painter, icon_rect),
+        AssetIcon::Wizard => icon_wizard(&icon_painter, icon_rect),
+        AssetIcon::Tower => icon_tower(&icon_painter, icon_rect),
+        AssetIcon::Tombstone => icon_tombstone(&icon_painter, icon_rect),
+        AssetIcon::Fire => icon_fire(&icon_painter, icon_rect),
+        AssetIcon::Rune => icon_rune(&icon_painter, icon_rect),
+        AssetIcon::Tree => icon_tree(&icon_painter, icon_rect),
+        AssetIcon::Rocks => icon_rocks(&icon_painter, icon_rect),
     }
 }
 

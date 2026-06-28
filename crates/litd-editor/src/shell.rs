@@ -324,10 +324,10 @@ pub fn build_editor_shell_plan(settings: UiRenderSettings) -> Result<EditorShell
             rect_px: viewport_rect,
             world_bounds: Aabb::from_center_half_extents(Vec3::ZERO, Vec3::splat(128.0))?,
             camera: WorldViewCameraState {
-                target_world: Vec3::new(0.0, 0.0, -8.0),
-                distance: 150.0,
+                target_world: Vec3::new(0.0, 0.0, -20.0),
+                distance: 168.0,
                 yaw_degrees: 45.0,
-                pitch_degrees: -62.0,
+                pitch_degrees: -60.0,
             },
             live_engine_view: true,
         },

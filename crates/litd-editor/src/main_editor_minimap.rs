@@ -95,16 +95,15 @@ impl EditorShellRuntime {
             return;
         };
         fixed_panel(ctx, "editor.minimap", rect, 3, |ui| {
+            ui.label(RichText::new("World Map").color(TEXT).strong());
             ui.horizontal(|ui| {
-                ui.label(RichText::new("World Map").color(TEXT).strong());
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.checkbox(&mut self.minimap_layers.rings, "R")
-                        .on_hover_text("Selection rings");
-                    ui.checkbox(&mut self.minimap_layers.markers, "M")
-                        .on_hover_text("Placement markers");
-                    ui.checkbox(&mut self.minimap_layers.areas, "A")
-                        .on_hover_text("Area overlays");
-                });
+                ui.spacing_mut().item_spacing.x = 4.0;
+                ui.checkbox(&mut self.minimap_layers.areas, "A")
+                    .on_hover_text("Area overlays");
+                ui.checkbox(&mut self.minimap_layers.markers, "M")
+                    .on_hover_text("Placement markers");
+                ui.checkbox(&mut self.minimap_layers.rings, "R")
+                    .on_hover_text("Selection rings");
             });
             let (map_rect, response) = ui.allocate_exact_size(
                 egui::vec2(panel_width(ui), (ui.available_height() - 4.0).max(64.0)),
