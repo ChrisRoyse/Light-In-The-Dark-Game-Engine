@@ -9,6 +9,11 @@ use litd_engine::EngineError;
 use serde::Deserialize;
 
 static DEFAULT_CATALOG: OnceLock<Result<Arc<AssetVaultCatalog>, String>> = OnceLock::new();
+const VERIFIED_DOWNLOAD_STATUSES: &[&str] = &[
+    "downloaded",
+    "existing_verified",
+    "copied_from_manual_acquisition",
+];
 
 #[derive(Debug, Clone)]
 pub struct AssetVaultCatalog {
@@ -327,17 +332,14 @@ fn validate_record(
     vault_root: &Path,
     record: &AssetVaultRecord,
 ) -> Result<(), EngineError> {
-    if record.record_type == "download"
-        && !matches!(
-            record.status.as_deref(),
-            Some("downloaded" | "existing_verified")
-        )
-    {
+    if record.record_type == "download" && !is_verified_download_status(record.status.as_deref()) {
         return asset_vault_error(
             "manifest.status",
             format!(
-                "{}:{line} download record is not verified",
-                manifest_path.display()
+                "{}:{line} download record status {:?} is not one of verified statuses {}",
+                manifest_path.display(),
+                record.status,
+                VERIFIED_DOWNLOAD_STATUSES.join(",")
             ),
         );
     }
@@ -499,6 +501,12 @@ fn summary_line(counts: &BTreeMap<String, usize>) -> String {
 
 fn is_sha256_hex(value: &str) -> bool {
     value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+fn is_verified_download_status(status: Option<&str>) -> bool {
+    status
+        .map(|status| VERIFIED_DOWNLOAD_STATUSES.contains(&status))
+        .unwrap_or(false)
 }
 
 fn normalized_path(path: &Path) -> String {

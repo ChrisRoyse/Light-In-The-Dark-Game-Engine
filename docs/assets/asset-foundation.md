@@ -132,20 +132,30 @@ disk after any run. Script success alone is not proof that the vault is correct.
 
 ## Verified Local State
 
-As of the expanded Quaternius/KayKit intake on 2026-06-27, direct readback from
-`asset_vault_state_summary.json` and the source directories showed:
+As of the 2026-06-28 manual Quaternius intake pass, direct readback from
+`asset_vault_state_summary.json`, the manifests, and the source/extracted
+directories showed:
 
-- 14,471 download manifest records and 14,471 source files.
-- 10,167,156,844 source bytes on disk.
+- 15,195 download manifest records and 15,195 source files.
+- 10,869,970,817 source bytes on disk.
 - 5,295 KayKit records from 10 official GitHub repos.
-- 8,490 Quaternius records from 68 currently ingestible official Drive-backed
-  packs.
+- 9,214 Quaternius source records.
+- 5,719 extraction manifest records and 5,742 extracted files.
+- 965,257,787 extracted bytes on disk.
 - 0 `.part` files.
 
-The full expanded run log is
+Verified manual Quaternius Standard zips:
+
+- `scifiessentialskit`: 166,910,545 bytes, SHA-256
+  `a08346d538aa39fbea9fa492e03620d1860fc6214eedd62a4f5db373ac6fca01`,
+  292 extracted records.
+- `medievalvillagemegakit`: 161,003,471 bytes, SHA-256
+  `e60dea67c10f30dccccfbff92a7933f5ea5cfe99be0e2a0fa5118cceabeec5c4`,
+  936 extracted records.
+
+The full expanded Drive-backed Quaternius/KayKit run log is
 `C:\code\GameEditor\local-asset-vault\logs\asset_intake_20260627_190949.log`;
 it records 71 discovered official Drive-backed Quaternius pages, 68 accepted
-packs, 13,495 verified records for the KayKit+Quaternius refresh, and 4.353 GiB
-downloaded/verified for that run. Fourteen Quaternius pages were rejected
-fail-closed because they either lacked a public Drive folder or the exposed
-folder did not provide parseable entries.
+packs, 13,495 verified records for that KayKit+Quaternius refresh, and
+4.353 GiB downloaded/verified for that run. Quaternius pages without strict
+public Drive entries must use the sanctioned manual path above.

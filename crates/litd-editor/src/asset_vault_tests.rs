@@ -14,6 +14,11 @@ fn default_catalog_matches_real_local_vault_state() {
     assert!(catalog.download_source_count("quaternius") >= 290);
     assert!(catalog.download_source_count("kenney") >= 11);
     assert!(catalog.usable_record_count() >= 8_000);
+    assert!(catalog.records().iter().any(|record| {
+        record.status.as_deref() == Some("copied_from_manual_acquisition")
+            && record.source == "quaternius"
+            && record.absolute_path.exists()
+    }));
     assert!(
         catalog
             .download_source_summary_line()
@@ -31,6 +36,17 @@ fn default_catalog_matches_real_local_vault_state() {
         catalog.usable_record_count(),
         catalog.download_source_summary_line()
     );
+}
+
+#[test]
+fn verified_download_status_contract_is_strict() {
+    assert!(is_verified_download_status(Some("downloaded")));
+    assert!(is_verified_download_status(Some("existing_verified")));
+    assert!(is_verified_download_status(Some(
+        "copied_from_manual_acquisition"
+    )));
+    assert!(!is_verified_download_status(None));
+    assert!(!is_verified_download_status(Some("manual_unverified")));
 }
 
 #[test]

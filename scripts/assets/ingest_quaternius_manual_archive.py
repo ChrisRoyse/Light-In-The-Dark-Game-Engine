@@ -228,9 +228,14 @@ def main() -> int:
         }
     )
     extraction_records: list[dict[str, object]] = []
-    if args.extract_zips:
-        extraction_records = verify_zip_and_extract(vault_root, item)
-        append_new_manifest_records(extraction_manifest_path, extraction_records)
+    try:
+        if args.extract_zips:
+            extraction_records = verify_zip_and_extract(vault_root, item)
+            append_new_manifest_records(extraction_manifest_path, extraction_records)
+    except Exception:
+        if status == "copied_from_manual_acquisition":
+            (vault_root / destination).unlink(missing_ok=True)
+        raise
     appended_downloads = append_new_manifest_records(manifest_path, [record])
     summary = {
         "timestamp_utc": utc_now_iso(),
