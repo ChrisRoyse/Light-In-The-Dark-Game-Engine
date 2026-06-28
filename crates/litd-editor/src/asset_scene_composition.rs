@@ -1,7 +1,4 @@
-use litd_engine::{
-    EngineError,
-    render::editor_world::{EditorWorldSceneBuffers, EditorWorldTextureData},
-};
+use litd_engine::{EngineError, render::editor_world::EditorWorldSceneBuffers};
 use tracing::warn;
 
 use crate::{
@@ -9,7 +6,7 @@ use crate::{
         EditorAssetSceneReport, EditorWorldMapArea, EditorWorldMapPoint, EditorWorldMapReport,
         EditorWorldMapRing, LoadedEditorAssetScene,
     },
-    asset_vault::{AssetVaultCatalog, AssetVaultRecord},
+    asset_vault::AssetVaultCatalog,
 };
 
 #[path = "asset_scene_composition_architecture.rs"]
@@ -28,6 +25,8 @@ mod obj;
 mod placements;
 #[path = "asset_scene_composition_polyhaven.rs"]
 mod polyhaven;
+#[path = "asset_scene_composition_sources.rs"]
+mod sources;
 #[path = "asset_scene_composition_terrain.rs"]
 mod terrain;
 #[path = "asset_scene_composition_atlas.rs"]
@@ -43,6 +42,10 @@ use gothic::gothic_placements;
 use obj::append_obj_asset_tinted;
 use placements::asset_placements;
 use polyhaven::polyhaven_placements;
+use sources::{
+    default_metallic_roughness_texture, default_normal_texture, extracted_record,
+    invalid_composition, manifest_file_record, source_archive_record,
+};
 use terrain::{
     PATH_SURFACES, RIFT_SURFACES, SELECTION_RINGS, add_island_terrain, add_path,
     add_selection_ring, island_outline_xz,
@@ -419,99 +422,4 @@ fn stylized_asset_tint(file_name: &str) -> [f32; 4] {
     } else {
         [0.30, 0.34, 0.36, 0.0]
     }
-}
-
-fn source_archive_record<'a>(
-    catalog: &'a AssetVaultCatalog,
-    asset_id: &str,
-) -> Result<&'a AssetVaultRecord, EngineError> {
-    catalog
-        .records()
-        .iter()
-        .find(|record| record.record_type == "download" && record.asset_id == asset_id)
-        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-            field: "editor.asset_scene.composition.archive_record".to_string(),
-            reason: format!("missing source archive manifest row for {asset_id}"),
-        })
-}
-
-fn extracted_record<'a>(
-    catalog: &'a AssetVaultCatalog,
-    relative_path: &str,
-) -> Result<&'a AssetVaultRecord, EngineError> {
-    let record = catalog
-        .records()
-        .iter()
-        .find(|record| record.record_type == "extraction" && record.relative_path == relative_path)
-        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-            field: "editor.asset_scene.composition.record".to_string(),
-            reason: format!("missing extracted vault record {relative_path}"),
-        })?;
-    if !record.absolute_path.is_file() {
-        return invalid_composition(
-            "record.exists",
-            format!(
-                "extracted vault file is missing: {}",
-                record.absolute_path.display()
-            ),
-        );
-    }
-    Ok(record)
-}
-
-fn manifest_file_record<'a>(
-    catalog: &'a AssetVaultCatalog,
-    relative_path: &str,
-) -> Result<&'a AssetVaultRecord, EngineError> {
-    let record = catalog
-        .records()
-        .iter()
-        .find(|record| {
-            matches!(record.record_type.as_str(), "download" | "extraction")
-                && record.relative_path == relative_path
-        })
-        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-            field: "editor.asset_scene.composition.record".to_string(),
-            reason: format!("missing vault manifest record {relative_path}"),
-        })?;
-    if !record.absolute_path.is_file() {
-        return invalid_composition(
-            "record.exists",
-            format!(
-                "vault manifest file is missing: {}",
-                record.absolute_path.display()
-            ),
-        );
-    }
-    Ok(record)
-}
-
-fn default_normal_texture() -> Result<EditorWorldTextureData, EngineError> {
-    EditorWorldTextureData::new(
-        "composition-default-normal",
-        "generated://gltf-spec-default/normal-flat",
-        1,
-        1,
-        vec![128, 128, 255, 255],
-    )
-}
-
-fn default_metallic_roughness_texture() -> Result<EditorWorldTextureData, EngineError> {
-    EditorWorldTextureData::new(
-        "composition-default-metallic-roughness",
-        "generated://gltf-spec-default/metallic-roughness",
-        1,
-        1,
-        vec![255, 255, 0, 255],
-    )
-}
-
-fn invalid_composition<T>(
-    field: impl Into<String>,
-    reason: impl Into<String>,
-) -> Result<T, EngineError> {
-    Err(EngineError::UiRenderInvalidConfig {
-        field: format!("editor.asset_scene.composition.{}", field.into()),
-        reason: reason.into(),
-    })
 }
