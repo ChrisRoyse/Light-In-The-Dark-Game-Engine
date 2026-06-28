@@ -94,6 +94,29 @@ fn empty_minimap_scene_keeps_world_outline_and_zero_visible_counts() {
 }
 
 #[test]
+fn blank_world_scene_builds_shell_with_zero_authored_primitives() {
+    let loaded = litd_editor::asset_scene::load_blank_editor_world_asset_scene().unwrap();
+    let runtime =
+        EditorShellRuntime::new_with_world_scene_report(1920.0, 1080.0, &loaded.report).unwrap();
+    let evidence = runtime.evidence();
+
+    assert_eq!(evidence.world_scene_primitives, 0);
+    assert_eq!(
+        evidence.minimap_source_id,
+        "litd.editor.blank_world.authoring_v1"
+    );
+    assert_eq!(evidence.minimap_source_kind, "blank_authoring_bounds");
+    assert_eq!(
+        evidence.minimap_source_path,
+        "generated://editor/blank-world/authoring-v1"
+    );
+    assert_eq!(evidence.minimap_feature_count, 4);
+    assert_eq!(evidence.minimap_area_count, 0);
+    assert_eq!(evidence.minimap_marker_count, 0);
+    assert_eq!(evidence.minimap_ring_count, 0);
+}
+
+#[test]
 fn minimap_viewport_world_rect_tracks_camera_distance() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
     let before = runtime.evidence().minimap_viewport_world_rect;

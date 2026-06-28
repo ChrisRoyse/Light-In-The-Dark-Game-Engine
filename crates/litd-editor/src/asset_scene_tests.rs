@@ -205,6 +205,42 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
 }
 
 #[test]
+fn blank_editor_world_scene_has_zero_authored_geometry_and_valid_map() {
+    let loaded = load_blank_editor_world_asset_scene().unwrap();
+    let report = loaded.report;
+
+    assert_eq!(report.product_id, "litd.editor.blank_world.authoring_v1");
+    assert_eq!(
+        report.source_relative_path,
+        "generated://editor/blank-world/authoring-v1"
+    );
+    assert_eq!(report.dependency_count, 0);
+    assert_eq!(report.material_count, 0);
+    assert_eq!(report.texture_count, 0);
+    assert_eq!(report.image_count, 0);
+    assert_eq!(report.vertex_count, 0);
+    assert_eq!(report.index_count, 0);
+    assert_eq!(report.triangle_count, 0);
+    assert_eq!(report.mesh_primitives, 0);
+    assert_eq!(report.world_map.source_kind, "blank_authoring_bounds");
+    assert_eq!(report.world_map.outline.len(), 4);
+    assert_eq!(report.world_map.feature_count(), 4);
+    println!(
+        "blank_scene product={} source={} vertices={} indices={} triangles={} primitives={} bounds_min={:?} bounds_max={:?} map_kind={} map_features={}",
+        report.product_id,
+        report.source_relative_path,
+        report.vertex_count,
+        report.index_count,
+        report.triangle_count,
+        report.mesh_primitives,
+        report.fitted_bounds_min,
+        report.fitted_bounds_max,
+        report.world_map.source_kind,
+        report.world_map.feature_count()
+    );
+}
+
+#[test]
 fn flat_color_gltf_mesh_fails_loud_without_base_color_texture() {
     let product =
         real_product("sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf");

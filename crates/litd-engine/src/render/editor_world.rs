@@ -26,7 +26,7 @@ use editor_world_gpu::{
 use editor_world_post::{EDITOR_WORLD_HDR_FORMAT, EditorWorldPost};
 use editor_world_reference_scene::build_reference_scene;
 pub use editor_world_scene::{
-    EditorWorldSceneBuffers, EditorWorldSceneMetadata, EditorWorldTextureData,
+    EditorWorldSceneBuffers, EditorWorldSceneMetadata, EditorWorldTextureData, EditorWorldVertex,
 };
 
 pub const EDITOR_WORLD_WGSL: &str = include_str!("editor_world.wgsl");
@@ -151,6 +151,8 @@ pub struct EditorWorldRenderEvidence {
     pub scene_material_count: u32,
     pub scene_texture_count: u32,
     pub scene_image_count: u32,
+    pub scene_is_blank: bool,
+    pub blank_grid_visible: bool,
     pub base_color_texture_source_path: String,
     pub base_color_texture_width: u32,
     pub base_color_texture_height: u32,
@@ -314,7 +316,7 @@ impl EditorWorldRenderer {
             .resize_if_needed(device, surface_width, surface_height, self.surface_format);
         let uniform = EditorWorldUniform::new(camera, viewport.aspect_ratio());
         queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniform));
-        self.post.update_uniform(queue);
+        self.post.update_uniform(queue, self.blank_grid_strength());
         Ok(self.evidence(viewport))
     }
 
@@ -393,11 +395,26 @@ impl EditorWorldRenderer {
             1.0,
         );
         pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
+        if !self.has_geometry() {
+            return;
+        }
         pass.set_pipeline(pipeline);
         pass.set_bind_group(0, &self.uniform_bind_group, &[]);
         pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
         pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(0..self.scene.index_count, 0, 0..1);
+    }
+
+    fn has_geometry(&self) -> bool {
+        self.scene.index_count > 0
+    }
+
+    fn blank_grid_strength(&self) -> f32 {
+        if self.has_geometry() { 0.0 } else { 0.42 }
+    }
+
+    fn render_draw_calls(&self) -> u32 {
+        self.post.postprocess_pass_count() + if self.has_geometry() { 2 } else { 0 }
     }
 
     pub fn render_graph_passes(&self) -> u32 {
@@ -418,6 +435,8 @@ impl EditorWorldRenderer {
             scene_material_count: self.scene_metadata.material_count,
             scene_texture_count: self.scene_metadata.texture_count,
             scene_image_count: self.scene_metadata.image_count,
+            scene_is_blank: !self.has_geometry(),
+            blank_grid_visible: self.blank_grid_strength() > 0.0,
             base_color_texture_source_path: self
                 .scene_metadata
                 .base_color_texture_source_path
@@ -455,7 +474,7 @@ impl EditorWorldRenderer {
             index_count: self.scene.index_count,
             triangle_count: self.scene.triangle_count,
             mesh_primitives: self.scene.mesh_primitives,
-            draw_calls: self.render_graph_passes(),
+            draw_calls: self.render_draw_calls(),
         }
     }
 }
@@ -485,37 +504,6 @@ impl EditorWorldUniform {
                 .to_array(),
             fog_color: [0.045, 0.060, 0.082, 1.0],
             params: [70.0, 250.0, 0.78, 1.05],
-        }
-    }
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-pub struct EditorWorldVertex {
-    pub position: [f32; 3],
-    pub normal: [f32; 3],
-    pub tangent: [f32; 4],
-    pub uv: [f32; 2],
-    pub color_emissive: [f32; 4],
-    pub material_pbr: [f32; 4],
-}
-
-impl EditorWorldVertex {
-    pub fn new(
-        position: [f32; 3],
-        normal: [f32; 3],
-        tangent: [f32; 4],
-        uv: [f32; 2],
-        color_emissive: [f32; 4],
-        material_pbr: [f32; 4],
-    ) -> Self {
-        Self {
-            position,
-            normal,
-            tangent,
-            uv,
-            color_emissive,
-            material_pbr,
         }
     }
 }

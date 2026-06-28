@@ -4,7 +4,6 @@ use std::{
 };
 
 use egui_wgpu::{Renderer, RendererOptions, ScreenDescriptor};
-use litd_editor::asset_scene::load_default_editor_world_asset_scene;
 use litd_engine::{
     EngineError,
     gpu::{AdapterReport, engine_instance_descriptor},
@@ -25,6 +24,7 @@ use crate::main_egui_scale::{drawable_size, editor_chrome_zoom_factor, non_zero_
 use crate::main_egui_style::apply_editor_style;
 use crate::main_egui_surface::{adapter_report, color_array, preferred_egui_surface_format};
 use crate::main_egui_window::{corrected_minimum_size, request_minimum_inner_size};
+use crate::main_egui_world_profile::load_editor_world_profile;
 
 const CLEAR_COLOR: wgpu::Color = wgpu::Color {
     r: 0.055,
@@ -104,7 +104,7 @@ impl EguiEditorRenderer {
         let (logical_width, logical_height) =
             logical_surface_size_from_physical(size.width, size.height, pixels_per_point)?;
         let egui_renderer = Renderer::new(&device, config.format, RendererOptions::default());
-        let asset_scene = load_default_editor_world_asset_scene()?;
+        let asset_scene = load_editor_world_profile()?;
         let shell_scene_report = editor_shell_scene_report(&asset_scene.report)?;
         let shell = EditorShellRuntime::new_with_world_scene_report(
             logical_width,

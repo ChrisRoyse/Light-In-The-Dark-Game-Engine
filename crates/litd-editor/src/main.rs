@@ -15,6 +15,7 @@ mod main_egui_scale;
 mod main_egui_style;
 mod main_egui_surface;
 mod main_egui_window;
+mod main_egui_world_profile;
 mod main_fsv;
 
 use std::{env, path::PathBuf, process::ExitCode, sync::Arc, time::Instant};

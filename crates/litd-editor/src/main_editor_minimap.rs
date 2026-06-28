@@ -4,9 +4,6 @@ use litd_editor::asset_scene::{EditorAssetSceneReport, EditorWorldMapReport};
 use super::main_editor_frame::{fixed_panel, panel_width};
 use super::*;
 
-const REQUIRED_SCENE_ID: &str = "litd.asset.composition.stylized_nature_ed11_v1";
-const REQUIRED_MAP_KIND: &str = "composition.stylized_nature_ed11_v1";
-
 #[derive(Debug, Clone)]
 pub(super) struct EditorMinimapModel {
     source_id: String,
@@ -16,24 +13,6 @@ pub(super) struct EditorMinimapModel {
 
 impl EditorMinimapModel {
     pub(super) fn from_scene_report(report: &EditorAssetSceneReport) -> Result<Self, EngineError> {
-        if report.product_id != REQUIRED_SCENE_ID {
-            return invalid_shell_runtime(
-                "minimap.scene_id",
-                format!(
-                    "minimap requires {REQUIRED_SCENE_ID}; got {}",
-                    report.product_id
-                ),
-            );
-        }
-        if report.world_map.source_kind != REQUIRED_MAP_KIND {
-            return invalid_shell_runtime(
-                "minimap.source_kind",
-                format!(
-                    "minimap requires map kind {REQUIRED_MAP_KIND}; got {}",
-                    report.world_map.source_kind
-                ),
-            );
-        }
         let map = EditorWorldMapReport::new(
             report.world_map.source_kind.clone(),
             report.world_map.bounds_min,

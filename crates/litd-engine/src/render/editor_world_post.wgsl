@@ -2,6 +2,10 @@ struct PostUniform {
     texel_size: vec2<f32>,
     bloom_intensity: f32,
     exposure: f32,
+    blank_grid_strength: f32,
+    blank_grid_minor_step: f32,
+    blank_grid_major_step: f32,
+    blank_grid_line_width: f32,
 };
 
 struct FullscreenOut {
@@ -78,11 +82,35 @@ fn litd_editor_world_post_tonemap_aces(color: vec3<f32>) -> vec3<f32> {
     );
 }
 
+fn litd_editor_blank_grid_line(pixel: vec2<f32>, step: f32, width: f32) -> f32 {
+    let cell = abs(fract(pixel / step) - vec2<f32>(0.5)) * step;
+    let nearest = min(cell.x, cell.y);
+    return 1.0 - smoothstep(width, width + 1.0, nearest);
+}
+
+fn litd_editor_blank_world_grid(uv: vec2<f32>) -> vec3<f32> {
+    let pixel = uv / composite.texel_size;
+    let minor = litd_editor_blank_grid_line(
+        pixel,
+        composite.blank_grid_minor_step,
+        composite.blank_grid_line_width,
+    );
+    let major = litd_editor_blank_grid_line(
+        pixel,
+        composite.blank_grid_major_step,
+        composite.blank_grid_line_width * 1.45,
+    );
+    let minor_color = vec3<f32>(0.10, 0.15, 0.20) * minor;
+    let major_color = vec3<f32>(0.34, 0.27, 0.13) * major;
+    return (minor_color + major_color) * composite.blank_grid_strength;
+}
+
 @fragment
 fn litd_editor_world_composite_fs(input: FullscreenOut) -> @location(0) vec4<f32> {
     let scene = textureSample(scene_texture, composite_sampler, input.uv).rgb;
     let bloom = textureSample(bloom_texture, composite_sampler, input.uv).rgb * composite.bloom_intensity;
-    let hdr = max((scene + bloom) * composite.exposure, vec3<f32>(0.0));
+    let blank_grid = litd_editor_blank_world_grid(input.uv);
+    let hdr = max((scene + bloom + blank_grid) * composite.exposure, vec3<f32>(0.0));
     let mapped = litd_editor_world_post_tonemap_aces(hdr);
     return vec4<f32>(pow(mapped, vec3<f32>(1.0 / 2.2)), 1.0);
 }

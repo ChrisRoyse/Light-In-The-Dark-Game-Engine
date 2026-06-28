@@ -61,6 +61,71 @@ fn reference_scene_is_real_indexed_geometry() {
 }
 
 #[test]
+fn blank_scene_allows_zero_authored_geometry() {
+    let scene = EditorWorldSceneBuffers::new(
+        "blank_world.authoring_test",
+        "litd.test.blank_world",
+        "generated://test/blank-world",
+        0,
+        0,
+        0,
+        0,
+        Vec::new(),
+        Vec::new(),
+        0,
+        test_texture("base"),
+        test_texture("normal"),
+        test_texture("metallic-roughness"),
+    )
+    .unwrap();
+
+    let metrics = scene.metrics().unwrap();
+
+    assert_eq!(metrics.vertex_count, 0);
+    assert_eq!(metrics.index_count, 0);
+    assert_eq!(metrics.triangle_count, 0);
+    assert_eq!(metrics.mesh_primitives, 0);
+}
+
+#[test]
+fn partial_blank_scene_buffers_fail_loud() {
+    let vertex = EditorWorldVertex::new(
+        [0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [1.0, 0.0, 0.0, 1.0],
+        [0.0, 0.0],
+        [1.0, 1.0, 1.0, 0.0],
+        [0.0, 0.8, 1.0, 0.0],
+    );
+    let error = match EditorWorldSceneBuffers::new(
+        "broken_blank_world",
+        "litd.test.broken_blank_world",
+        "generated://test/broken-blank-world",
+        0,
+        0,
+        0,
+        0,
+        vec![vertex],
+        Vec::new(),
+        1,
+        test_texture("base"),
+        test_texture("normal"),
+        test_texture("metallic-roughness"),
+    ) {
+        Ok(_) => panic!("expected partial blank scene buffers to fail"),
+        Err(error) => error,
+    };
+
+    match error {
+        EngineError::EditorWorldRendererInvalidConfig { field, reason } => {
+            assert_eq!(field, "reference_scene");
+            assert!(reason.contains("empty scene requires zero vertices"));
+        }
+        other => panic!("expected EditorWorldRendererInvalidConfig, got {other:?}"),
+    }
+}
+
+#[test]
 fn editor_world_shader_keeps_hdr_emissive_and_tonemap_contract() {
     assert!(EDITOR_WORLD_WGSL.contains("litd_editor_world_emissive_fs"));
     assert!(EDITOR_WORLD_WGSL.contains("emissive_strength"));
@@ -69,4 +134,16 @@ fn editor_world_shader_keeps_hdr_emissive_and_tonemap_contract() {
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_blur_vertical_fs"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_composite_fs"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_post_tonemap_aces"));
+    assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_blank_world_grid"));
+}
+
+fn test_texture(label: &'static str) -> EditorWorldTextureData {
+    EditorWorldTextureData::new(
+        format!("test-{label}"),
+        format!("generated://test/{label}"),
+        1,
+        1,
+        vec![255, 255, 255, 255],
+    )
+    .unwrap()
 }

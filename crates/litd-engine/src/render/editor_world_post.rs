@@ -143,11 +143,15 @@ impl EditorWorldPost {
         }
     }
 
-    pub(super) fn update_uniform(&self, queue: &wgpu::Queue) {
+    pub(super) fn update_uniform(&self, queue: &wgpu::Queue, blank_grid_strength: f32) {
         let uniform = EditorWorldPostUniform {
             texel_size: [1.0 / self.width as f32, 1.0 / self.height as f32],
             bloom_intensity: BLOOM_INTENSITY,
             exposure: EXPOSURE,
+            blank_grid_strength,
+            blank_grid_minor_step: 32.0,
+            blank_grid_major_step: 128.0,
+            blank_grid_line_width: 1.25,
         };
         queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniform));
     }
@@ -210,6 +214,10 @@ struct EditorWorldPostUniform {
     texel_size: [f32; 2],
     bloom_intensity: f32,
     exposure: f32,
+    blank_grid_strength: f32,
+    blank_grid_minor_step: f32,
+    blank_grid_major_step: f32,
+    blank_grid_line_width: f32,
 }
 
 fn post_texture(

@@ -1,6 +1,8 @@
 use crate::EngineError;
 
-use super::{EditorWorldSceneMetrics, EditorWorldVertex, world_error};
+use bytemuck::{Pod, Zeroable};
+
+use super::{EditorWorldSceneMetrics, world_error};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EditorWorldSceneMetadata {
@@ -82,6 +84,37 @@ impl EditorWorldTextureData {
     }
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+pub struct EditorWorldVertex {
+    pub position: [f32; 3],
+    pub normal: [f32; 3],
+    pub tangent: [f32; 4],
+    pub uv: [f32; 2],
+    pub color_emissive: [f32; 4],
+    pub material_pbr: [f32; 4],
+}
+
+impl EditorWorldVertex {
+    pub fn new(
+        position: [f32; 3],
+        normal: [f32; 3],
+        tangent: [f32; 4],
+        uv: [f32; 2],
+        color_emissive: [f32; 4],
+        material_pbr: [f32; 4],
+    ) -> Self {
+        Self {
+            position,
+            normal,
+            tangent,
+            uv,
+            color_emissive,
+            material_pbr,
+        }
+    }
+}
+
 pub struct EditorWorldSceneBuffers {
     metadata: EditorWorldSceneMetadata,
     pub(super) vertices: Vec<EditorWorldVertex>,
@@ -151,10 +184,24 @@ impl EditorWorldSceneBuffers {
     }
 
     pub(super) fn metrics(&self) -> Result<EditorWorldSceneMetrics, EngineError> {
-        if self.vertices.is_empty() || self.indices.is_empty() || self.indices.len() % 3 != 0 {
+        if self.vertices.is_empty() || self.indices.is_empty() {
+            if self.vertices.is_empty() && self.indices.is_empty() && self.mesh_primitives == 0 {
+                return Ok(EditorWorldSceneMetrics {
+                    vertex_count: 0,
+                    index_count: 0,
+                    triangle_count: 0,
+                    mesh_primitives: 0,
+                });
+            }
             return world_error(
                 "reference_scene",
-                "mesh buffers must contain indexed triangles",
+                "empty scene requires zero vertices, zero indices, and zero mesh primitives",
+            );
+        }
+        if self.indices.len() % 3 != 0 || self.mesh_primitives == 0 {
+            return world_error(
+                "reference_scene",
+                "non-empty scene buffers must contain indexed triangles and mesh primitives",
             );
         }
         Ok(EditorWorldSceneMetrics {

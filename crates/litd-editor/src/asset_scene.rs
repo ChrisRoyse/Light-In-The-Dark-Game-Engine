@@ -14,6 +14,11 @@ use crate::{
     gltf_validation::validate_gltf_source,
 };
 
+#[path = "asset_scene_blank.rs"]
+mod asset_scene_blank;
+
+use asset_scene_blank::load_blank_editor_world_asset_scene_impl;
+
 pub const DEFAULT_EDITOR_WORLD_GLTF: &str =
     "sources/polyhaven/models/mountainside/2k/mountainside_2k.gltf";
 const WORLD_TARGET_EXTENT: f32 = 96.0;
@@ -186,6 +191,10 @@ fn validate_xz(field: &str, point: [f32; 2]) -> Result<(), EngineError> {
 
 pub fn load_default_editor_world_asset_scene() -> Result<LoadedEditorAssetScene, EngineError> {
     load_composed_editor_world_asset_scene()
+}
+
+pub fn load_blank_editor_world_asset_scene() -> Result<LoadedEditorAssetScene, EngineError> {
+    load_blank_editor_world_asset_scene_impl()
 }
 
 pub fn load_editor_world_asset_scene(
