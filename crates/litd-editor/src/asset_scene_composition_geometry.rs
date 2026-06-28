@@ -5,6 +5,7 @@ use litd_engine::{
     math::{Mat4, Quat, Vec2, Vec3},
     render::editor_world::EditorWorldVertex,
 };
+use tracing::warn;
 
 use crate::{asset_vault::AssetVaultRecord, gltf_validation::validate_gltf_source};
 
@@ -31,6 +32,7 @@ pub(super) struct CompositionStats {
     pub(super) material_count: usize,
     pub(super) texture_count: usize,
     pub(super) image_count: usize,
+    pub(super) degenerate_triangle_count: usize,
 }
 
 pub(super) fn append_asset(
@@ -61,8 +63,9 @@ pub(super) fn append_asset(
             field: "editor.asset_scene.composition.gltf.scene".to_string(),
             reason: format!("{} has no scene", record.relative_path),
         })?;
+    let mut degenerate_triangle_count = 0;
     for node in scene.nodes() {
-        append_node(
+        degenerate_triangle_count += append_node(
             node,
             transform,
             &buffers,
@@ -78,6 +81,7 @@ pub(super) fn append_asset(
         material_count: document.materials().count(),
         texture_count: document.textures().count(),
         image_count: images.len(),
+        degenerate_triangle_count,
     })
 }
 
@@ -106,11 +110,12 @@ fn append_node(
     build: &mut CompositionBuild,
     texture_atlas: &mut TextureAtlasBuilder,
     source_relative_path: &str,
-) -> Result<(), EngineError> {
+) -> Result<usize, EngineError> {
     let transform = parent_transform * Mat4::from_cols_array_2d(&node.transform().matrix());
+    let mut degenerate_triangle_count = 0;
     if let Some(mesh) = node.mesh() {
         for primitive in mesh.primitives() {
-            append_primitive(
+            degenerate_triangle_count += append_primitive(
                 primitive,
                 transform,
                 buffers,
@@ -122,7 +127,7 @@ fn append_node(
         }
     }
     for child in node.children() {
-        append_node(
+        degenerate_triangle_count += append_node(
             child,
             transform,
             buffers,
@@ -132,7 +137,7 @@ fn append_node(
             source_relative_path,
         )?;
     }
-    Ok(())
+    Ok(degenerate_triangle_count)
 }
 
 fn append_primitive(
@@ -143,7 +148,7 @@ fn append_primitive(
     build: &mut CompositionBuild,
     texture_atlas: &mut TextureAtlasBuilder,
     source_relative_path: &str,
-) -> Result<(), EngineError> {
+) -> Result<usize, EngineError> {
     if primitive.mode() != gltf::mesh::Mode::Triangles {
         return invalid_composition(
             "gltf.primitive.mode",
@@ -213,13 +218,18 @@ fn append_primitive(
     let atlas_region =
         texture_atlas.region_for_material(&material, source_relative_path, images)?;
 
+    let mut valid_triangle_count = 0;
+    let mut degenerate_triangle_count = 0;
     for triangle in indices.chunks(3) {
         let world_points = [
             transform_point(transform, position_at(&positions, triangle[0])?)?,
             transform_point(transform, position_at(&positions, triangle[1])?)?,
             transform_point(transform, position_at(&positions, triangle[2])?)?,
         ];
-        let flat_normal = flat_normal(world_points, source_relative_path)?;
+        let Some(flat_normal) = triangle_normal(world_points, source_relative_path)? else {
+            degenerate_triangle_count += 1;
+            continue;
+        };
         let base = checked_vertex_base(build.vertices.len())?;
         for (corner, index) in triangle.iter().copied().enumerate() {
             let normal = match &normals {
@@ -239,9 +249,26 @@ fn append_primitive(
             )?);
         }
         build.indices.extend([base, base + 1, base + 2]);
+        valid_triangle_count += 1;
+    }
+    if valid_triangle_count == 0 {
+        return invalid_composition(
+            "gltf.triangles",
+            format!(
+                "{source_relative_path} primitive produced no renderable triangles after culling {degenerate_triangle_count} degenerate triangles"
+            ),
+        );
+    }
+    if degenerate_triangle_count > 0 {
+        warn!(
+            source_relative_path,
+            valid_triangle_count,
+            degenerate_triangle_count,
+            "culled degenerate triangles while importing editor composition asset"
+        );
     }
     build.mesh_primitives += 1;
-    Ok(())
+    Ok(degenerate_triangle_count)
 }
 
 fn vertex(
@@ -289,17 +316,22 @@ fn transform_normal(transform: Mat4, normal: [f32; 3]) -> Result<Vec3, EngineErr
     Ok(normal)
 }
 
-fn flat_normal(points: [Vec3; 3], source_relative_path: &str) -> Result<Vec3, EngineError> {
-    let normal = (points[1] - points[0])
-        .cross(points[2] - points[0])
-        .normalize_or_zero();
-    if !normal.is_finite() || normal == Vec3::ZERO {
+fn triangle_normal(
+    points: [Vec3; 3],
+    source_relative_path: &str,
+) -> Result<Option<Vec3>, EngineError> {
+    let cross = (points[1] - points[0]).cross(points[2] - points[0]);
+    if !cross.is_finite() {
         return invalid_composition(
             "gltf.normals",
-            format!("{source_relative_path} has a degenerate triangle"),
+            format!("{source_relative_path} triangle normal is non-finite"),
         );
     }
-    Ok(normal)
+    let normal = cross.normalize_or_zero();
+    if normal == Vec3::ZERO {
+        return Ok(None);
+    }
+    Ok(Some(normal))
 }
 
 fn position_at(positions: &[[f32; 3]], index: u32) -> Result<[f32; 3], EngineError> {

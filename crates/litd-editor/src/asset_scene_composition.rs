@@ -2,6 +2,7 @@ use litd_engine::{
     EngineError,
     render::editor_world::{EditorWorldSceneBuffers, EditorWorldTextureData},
 };
+use tracing::warn;
 
 use crate::{
     asset_scene::{
@@ -11,6 +12,8 @@ use crate::{
     asset_vault::{AssetVaultCatalog, AssetVaultRecord},
 };
 
+#[path = "asset_scene_composition_architecture.rs"]
+mod architecture;
 #[path = "asset_scene_composition_geometry.rs"]
 mod geometry;
 #[path = "asset_scene_composition_placements.rs"]
@@ -20,6 +23,7 @@ mod terrain;
 #[path = "asset_scene_composition_atlas.rs"]
 mod texture_atlas;
 
+use architecture::{CASTLE_KIT_ASSET_ID, CASTLE_KIT_GLB_ROOT, architecture_placements};
 use geometry::{CompositionBuild, CompositionStats, append_asset, bounds};
 use placements::asset_placements;
 use terrain::{
@@ -40,10 +44,18 @@ const PROCEDURAL_TEXTURE_COUNT: usize = 3;
 pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAssetScene, EngineError>
 {
     let catalog = AssetVaultCatalog::load_default_cached()?;
-    let archive_record = stylized_archive_record(&catalog)?;
+    let archive_record = source_archive_record(&catalog, STYLIZED_ASSET_ID)?;
+    let castle_archive_record = source_archive_record(&catalog, CASTLE_KIT_ASSET_ID)?;
     let mut build = CompositionBuild::default();
     let mut stats = CompositionStats::default();
     let mut texture_atlas = TextureAtlasBuilder::new();
+
+    stats
+        .source_paths
+        .insert(archive_record.relative_path.clone());
+    stats
+        .source_paths
+        .insert(castle_archive_record.relative_path.clone());
 
     add_island_terrain(&mut build)?;
     add_path(&mut build)?;
@@ -58,6 +70,32 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
         stats.material_count += import.material_count;
         stats.texture_count += import.texture_count;
         stats.image_count += import.image_count;
+        stats.degenerate_triangle_count += import.degenerate_triangle_count;
+    }
+
+    for placement in architecture_placements() {
+        let relative_path = format!("{CASTLE_KIT_GLB_ROOT}/{}", placement.file_name);
+        let record = extracted_record(&catalog, &relative_path)?;
+        let import = append_asset(
+            record,
+            placement.asset_placement(),
+            &mut build,
+            &mut texture_atlas,
+        )?;
+        stats.source_paths.insert(record.relative_path.clone());
+        stats.source_paths.extend(import.source_paths);
+        stats.material_count += import.material_count;
+        stats.texture_count += import.texture_count;
+        stats.image_count += import.image_count;
+        stats.degenerate_triangle_count += import.degenerate_triangle_count;
+    }
+
+    if stats.degenerate_triangle_count > 0 {
+        warn!(
+            scene_id = SCENE_ID,
+            culled_degenerate_triangle_count = stats.degenerate_triangle_count,
+            "culled degenerate triangles from editor composition scene"
+        );
     }
 
     let (bounds_min, bounds_max) = bounds(&build.vertices)?;
@@ -148,7 +186,7 @@ fn composition_map_report(
             }),
     );
 
-    let points = asset_placements()
+    let mut points = asset_placements()
         .iter()
         .map(|placement| EditorWorldMapPoint {
             kind: placement_map_kind(placement.file_name).to_string(),
@@ -156,6 +194,15 @@ fn composition_map_report(
             radius: placement.scale,
         })
         .collect::<Vec<_>>();
+    points.extend(
+        architecture_placements()
+            .iter()
+            .map(|placement| EditorWorldMapPoint {
+                kind: placement.map_kind.to_string(),
+                world_xz: [placement.translation[0], placement.translation[2]],
+                radius: placement.map_radius,
+            }),
+    );
     let rings = SELECTION_RINGS
         .into_iter()
         .map(|ring| EditorWorldMapRing {
@@ -191,14 +238,17 @@ fn placement_map_kind(file_name: &str) -> &'static str {
     }
 }
 
-fn stylized_archive_record(catalog: &AssetVaultCatalog) -> Result<&AssetVaultRecord, EngineError> {
+fn source_archive_record<'a>(
+    catalog: &'a AssetVaultCatalog,
+    asset_id: &str,
+) -> Result<&'a AssetVaultRecord, EngineError> {
     catalog
         .records()
         .iter()
-        .find(|record| record.record_type == "download" && record.asset_id == STYLIZED_ASSET_ID)
+        .find(|record| record.record_type == "download" && record.asset_id == asset_id)
         .ok_or_else(|| EngineError::UiRenderInvalidConfig {
             field: "editor.asset_scene.composition.archive_record".to_string(),
-            reason: format!("missing source archive manifest row for {STYLIZED_ASSET_ID}"),
+            reason: format!("missing source archive manifest row for {asset_id}"),
         })
 }
 
