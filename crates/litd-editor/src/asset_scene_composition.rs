@@ -26,6 +26,8 @@ mod gothic;
 mod obj;
 #[path = "asset_scene_composition_placements.rs"]
 mod placements;
+#[path = "asset_scene_composition_polyhaven.rs"]
+mod polyhaven;
 #[path = "asset_scene_composition_terrain.rs"]
 mod terrain;
 #[path = "asset_scene_composition_atlas.rs"]
@@ -40,6 +42,7 @@ use geometry::{CompositionBuild, CompositionStats, append_asset_tinted, bounds};
 use gothic::gothic_placements;
 use obj::append_obj_asset_tinted;
 use placements::asset_placements;
+use polyhaven::polyhaven_placements;
 use terrain::{
     PATH_SURFACES, RIFT_SURFACES, SELECTION_RINGS, add_island_terrain, add_path,
     add_selection_ring, island_outline_xz,
@@ -108,7 +111,7 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
         let import = append_asset_tinted(
             record,
             placement.asset_placement(),
-            [0.58, 0.62, 0.68, 0.0],
+            [0.34, 0.38, 0.46, 0.0],
             &mut build,
             &mut texture_atlas,
         )?;
@@ -126,7 +129,7 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
         let import = append_asset_tinted(
             record,
             placement.asset_placement(),
-            [0.55, 0.57, 0.62, 0.0],
+            [0.30, 0.33, 0.40, 0.0],
             &mut build,
             &mut texture_atlas,
         )?;
@@ -169,6 +172,23 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
         )?;
         stats.source_paths.insert(record.relative_path.clone());
         stats.source_paths.insert(mtl_record.relative_path.clone());
+        stats.source_paths.extend(import.source_paths);
+        stats.material_count += import.material_count;
+        stats.texture_count += import.texture_count;
+        stats.image_count += import.image_count;
+        stats.degenerate_triangle_count += import.degenerate_triangle_count;
+    }
+
+    for placement in polyhaven_placements() {
+        let record = manifest_file_record(&catalog, placement.relative_path)?;
+        let import = append_asset_tinted(
+            record,
+            placement.asset_placement(),
+            placement.color_tint,
+            &mut build,
+            &mut texture_atlas,
+        )?;
+        stats.source_paths.insert(record.relative_path.clone());
         stats.source_paths.extend(import.source_paths);
         stats.material_count += import.material_count;
         stats.texture_count += import.texture_count;
@@ -334,6 +354,15 @@ fn composition_map_report(
             }),
     );
     points.extend(
+        polyhaven_placements()
+            .iter()
+            .map(|placement| EditorWorldMapPoint {
+                kind: placement.map_kind.to_string(),
+                world_xz: [placement.translation[0], placement.translation[2]],
+                radius: placement.map_radius,
+            }),
+    );
+    points.extend(
         dressing_placements()
             .iter()
             .map(|placement| EditorWorldMapPoint {
@@ -380,15 +409,15 @@ fn placement_map_kind(file_name: &str) -> &'static str {
 fn stylized_asset_tint(file_name: &str) -> [f32; 4] {
     let lower = file_name.to_ascii_lowercase();
     if lower.contains("tree") || lower.contains("pine") {
-        [0.48, 0.60, 0.48, 0.0]
+        [0.09, 0.13, 0.11, 0.0]
     } else if lower.contains("rock") || lower.contains("pebble") {
-        [0.58, 0.64, 0.70, 0.0]
+        [0.30, 0.36, 0.44, 0.0]
     } else if lower.contains("mushroom") {
-        [0.44, 0.38, 0.42, 0.0]
+        [0.32, 0.38, 0.58, 0.90]
     } else if lower.contains("flower") || lower.contains("plant") || lower.contains("grass") {
-        [0.42, 0.52, 0.38, 0.0]
+        [0.16, 0.21, 0.17, 0.0]
     } else {
-        [0.55, 0.58, 0.56, 0.0]
+        [0.30, 0.34, 0.36, 0.0]
     }
 }
 

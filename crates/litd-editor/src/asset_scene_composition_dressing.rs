@@ -209,7 +209,7 @@ const fn fire(
         yaw_degrees,
         "fire",
         map_radius,
-        [1.05, 0.55, 0.24, 0.95],
+        [1.55, 0.72, 0.28, 2.15],
     )
 }
 
@@ -231,7 +231,7 @@ const fn crystal(
         yaw_degrees,
         "crystal",
         map_radius,
-        [0.30, 0.68, 1.35, 1.15],
+        [0.42, 0.86, 1.85, 2.35],
     )
 }
 

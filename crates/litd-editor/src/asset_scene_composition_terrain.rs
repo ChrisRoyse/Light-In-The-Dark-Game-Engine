@@ -44,27 +44,27 @@ pub(super) const PATH_SURFACES: [TerrainSurfaceQuad; 4] = [
 pub(super) const RIFT_SURFACES: [TerrainRiftQuad; 6] = [
     TerrainRiftQuad {
         surface: TerrainSurfaceQuad::new([-70.0, -19.0], -33.0, 24.0, 1.0),
-        color: [0.02, 0.42, 0.92, 0.95],
+        color: [0.06, 0.72, 1.45, 2.65],
     },
     TerrainRiftQuad {
         surface: TerrainSurfaceQuad::new([67.0, 24.0], 41.0, 23.0, 1.0),
-        color: [0.95, 0.25, 0.05, 0.90],
+        color: [1.65, 0.48, 0.12, 2.45],
     },
     TerrainRiftQuad {
         surface: TerrainSurfaceQuad::new([-45.0, 48.0], 22.0, 18.0, 0.75),
-        color: [0.02, 0.35, 0.82, 0.80],
+        color: [0.05, 0.58, 1.25, 2.10],
     },
     TerrainRiftQuad {
         surface: TerrainSurfaceQuad::new([73.0, -35.0], -22.0, 17.0, 0.75),
-        color: [0.90, 0.22, 0.04, 0.78],
+        color: [1.45, 0.40, 0.10, 2.00],
     },
     TerrainRiftQuad {
         surface: TerrainSurfaceQuad::new([3.0, -59.0], 6.0, 19.0, 0.8),
-        color: [0.03, 0.44, 0.95, 0.86],
+        color: [0.07, 0.70, 1.50, 2.40],
     },
     TerrainRiftQuad {
         surface: TerrainSurfaceQuad::new([-4.0, 56.0], -8.0, 19.0, 0.8),
-        color: [0.95, 0.30, 0.06, 0.84],
+        color: [1.60, 0.52, 0.14, 2.25],
     },
 ];
 
@@ -102,7 +102,7 @@ pub(super) fn add_path(build: &mut CompositionBuild) -> Result<(), EngineError> 
             surface.half_length,
             surface.half_width,
             surface.yaw_degrees,
-            [0.24, 0.21, 0.18, 0.0],
+            [0.13, 0.12, 0.12, 0.0],
             [0.0, 0.76, 0.0, 0.0],
             0.22,
         )?;
@@ -185,7 +185,7 @@ fn add_cliff_skirt(build: &mut CompositionBuild) -> Result<(), EngineError> {
         push_quad(
             build,
             [top0, top1, bottom1, bottom0],
-            [0.10, 0.13, 0.15, 0.0],
+            [0.055, 0.070, 0.090, 0.0],
             [0.0, 0.82, 0.0, 0.0],
         )?;
     }
@@ -261,7 +261,7 @@ fn add_ring(
                 ring_point(center, outer, a1, y_offset),
                 ring_point(center, inner, a1, y_offset),
             ],
-            [1.0, 0.68, 0.2, 1.15],
+            [1.25, 0.84, 0.26, 1.65],
             [0.0, 0.42, 0.0, 0.0],
         )?;
     }
@@ -330,9 +330,9 @@ fn terrain_height(radius: f32, x: f32, z: f32) -> f32 {
 }
 
 fn terrain_color(radius: f32) -> [f32; 4] {
-    let basalt = Vec3::new(0.08, 0.10, 0.12);
-    let ash = Vec3::new(0.16, 0.18, 0.17);
-    let cold_rock = Vec3::new(0.13, 0.18, 0.21);
+    let basalt = Vec3::new(0.045, 0.055, 0.075);
+    let ash = Vec3::new(0.095, 0.105, 0.115);
+    let cold_rock = Vec3::new(0.070, 0.095, 0.130);
     let rim = ((radius - 0.70) / 0.28).clamp(0.0, 1.0);
     let variation = ((radius * 18.0).sin() * 0.5 + 0.5) * 0.18;
     let interior = basalt.lerp(ash, variation);

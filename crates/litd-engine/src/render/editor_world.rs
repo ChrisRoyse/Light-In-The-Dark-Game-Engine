@@ -2,7 +2,6 @@
 //! center editor viewport. Egui may compose chrome after this pass, but it does
 //! not paint the world.
 
-use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
 
 use crate::{
@@ -10,6 +9,8 @@ use crate::{
     math::{Mat4, Vec3},
 };
 
+#[path = "editor_world_evidence.rs"]
+mod editor_world_evidence;
 #[path = "editor_world_gpu.rs"]
 mod editor_world_gpu;
 #[path = "editor_world_post.rs"]
@@ -19,6 +20,8 @@ mod editor_world_reference_scene;
 #[path = "editor_world_scene.rs"]
 mod editor_world_scene;
 
+pub use editor_world_evidence::EditorWorldRenderEvidence;
+use editor_world_evidence::{ATMOSPHERE_MODEL, ATMOSPHERE_PROFILE, EditorWorldUniform};
 use editor_world_gpu::{
     DepthTarget, GpuEditorWorldTexture, TextureColorSpace, additive_pipeline, bind_group,
     bind_group_layout, pipeline,
@@ -139,44 +142,6 @@ pub struct EditorWorldSceneMetrics {
     pub index_count: u32,
     pub triangle_count: u32,
     pub mesh_primitives: u32,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EditorWorldRenderEvidence {
-    pub renderer_kind: &'static str,
-    pub scene_name: String,
-    pub scene_source_id: String,
-    pub scene_source_path: String,
-    pub scene_dependency_count: u32,
-    pub scene_material_count: u32,
-    pub scene_texture_count: u32,
-    pub scene_image_count: u32,
-    pub scene_is_blank: bool,
-    pub blank_grid_visible: bool,
-    pub base_color_texture_source_path: String,
-    pub base_color_texture_width: u32,
-    pub base_color_texture_height: u32,
-    pub base_color_texture_bytes: u32,
-    pub normal_texture_source_path: String,
-    pub normal_texture_width: u32,
-    pub normal_texture_height: u32,
-    pub normal_texture_bytes: u32,
-    pub metallic_roughness_texture_source_path: String,
-    pub metallic_roughness_texture_width: u32,
-    pub metallic_roughness_texture_height: u32,
-    pub metallic_roughness_texture_bytes: u32,
-    pub shader_label: &'static str,
-    pub post_shader_label: &'static str,
-    pub hdr_format: &'static str,
-    pub additive_blend_mode: &'static str,
-    pub bloom_passes: u32,
-    pub depth_format: &'static str,
-    pub viewport_rect: String,
-    pub vertex_count: u32,
-    pub index_count: u32,
-    pub triangle_count: u32,
-    pub mesh_primitives: u32,
-    pub draw_calls: u32,
 }
 
 pub struct EditorWorldRenderer {
@@ -461,7 +426,11 @@ impl EditorWorldRenderer {
             post_shader_label: "litd-editor-world-post-shader",
             hdr_format: "Rgba16Float",
             additive_blend_mode: "one_plus_one_additive",
+            atmosphere_model: ATMOSPHERE_MODEL,
+            atmosphere_profile: ATMOSPHERE_PROFILE,
             bloom_passes: self.post.bloom_pass_count(),
+            bloom_intensity: self.post.bloom_intensity_label(),
+            exposure: self.post.exposure_label(),
             depth_format: "Depth32Float",
             viewport_rect: format!(
                 "{},{}->{},{}",
@@ -481,31 +450,6 @@ impl EditorWorldRenderer {
 
 pub fn reference_editor_world_scene_metrics() -> Result<EditorWorldSceneMetrics, EngineError> {
     build_reference_scene().metrics()
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct EditorWorldUniform {
-    view_proj: [[f32; 4]; 4],
-    camera_pos: [f32; 4],
-    light_dir: [f32; 4],
-    fog_color: [f32; 4],
-    params: [f32; 4],
-}
-
-impl EditorWorldUniform {
-    fn new(camera: EditorWorldCameraState, aspect_ratio: f32) -> Self {
-        Self {
-            view_proj: camera.view_projection(aspect_ratio).to_cols_array_2d(),
-            camera_pos: camera.eye().extend(1.0).to_array(),
-            light_dir: Vec3::new(-0.45, -0.72, -0.32)
-                .normalize()
-                .extend(0.0)
-                .to_array(),
-            fog_color: [0.045, 0.060, 0.082, 1.0],
-            params: [70.0, 250.0, 0.78, 1.05],
-        }
-    }
 }
 
 fn world_error<T>(field: impl Into<String>, reason: impl Into<String>) -> Result<T, EngineError> {

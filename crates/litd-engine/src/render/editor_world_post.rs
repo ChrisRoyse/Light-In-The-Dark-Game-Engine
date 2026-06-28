@@ -2,8 +2,10 @@ use bytemuck::{Pod, Zeroable};
 
 pub(super) const EDITOR_WORLD_HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 pub(super) const EDITOR_WORLD_POST_WGSL: &str = include_str!("editor_world_post.wgsl");
-const BLOOM_INTENSITY: f32 = 0.58;
-const EXPOSURE: f32 = 1.05;
+const BLOOM_INTENSITY: f32 = 0.82;
+const BLOOM_INTENSITY_LABEL: &str = "0.82";
+const EXPOSURE: f32 = 0.98;
+const EXPOSURE_LABEL: &str = "0.98";
 
 pub(super) struct EditorWorldPost {
     width: u32,
@@ -205,6 +207,14 @@ impl EditorWorldPost {
 
     pub(super) fn bloom_pass_count(&self) -> u32 {
         2
+    }
+
+    pub(super) fn bloom_intensity_label(&self) -> &'static str {
+        BLOOM_INTENSITY_LABEL
+    }
+
+    pub(super) fn exposure_label(&self) -> &'static str {
+        EXPOSURE_LABEL
     }
 }
 

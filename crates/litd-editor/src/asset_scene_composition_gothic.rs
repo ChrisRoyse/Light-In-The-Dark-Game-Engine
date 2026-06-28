@@ -239,7 +239,7 @@ const fn arch(
         yaw_degrees,
         "gothic_arch",
         map_radius,
-        [0.42, 0.46, 0.52, 0.0],
+        [0.24, 0.28, 0.35, 0.0],
     )
 }
 
@@ -261,7 +261,7 @@ const fn column(
         yaw_degrees,
         "gothic_column",
         map_radius,
-        [0.36, 0.40, 0.46, 0.0],
+        [0.21, 0.25, 0.32, 0.0],
     )
 }
 
@@ -283,7 +283,7 @@ const fn bridge(
         yaw_degrees,
         "gothic_bridge",
         map_radius,
-        [0.38, 0.40, 0.43, 0.0],
+        [0.22, 0.24, 0.29, 0.0],
     )
 }
 
@@ -327,7 +327,7 @@ const fn tower(
         yaw_degrees,
         "gothic_tower",
         map_radius,
-        [0.30, 0.34, 0.40, 0.0],
+        [0.17, 0.20, 0.27, 0.0],
     )
 }
 
@@ -349,7 +349,7 @@ const fn wall(
         yaw_degrees,
         "gothic_wall",
         map_radius,
-        [0.28, 0.31, 0.36, 0.0],
+        [0.16, 0.19, 0.25, 0.0],
     )
 }
 

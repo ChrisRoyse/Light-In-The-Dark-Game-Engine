@@ -128,13 +128,25 @@ fn partial_blank_scene_buffers_fail_loud() {
 #[test]
 fn editor_world_shader_keeps_hdr_emissive_and_tonemap_contract() {
     assert!(EDITOR_WORLD_WGSL.contains("litd_editor_world_emissive_fs"));
+    assert!(EDITOR_WORLD_WGSL.contains("litd_editor_world_atmosphere_fog"));
     assert!(EDITOR_WORLD_WGSL.contains("emissive_strength"));
     assert!(EDITOR_WORLD_WGSL.contains("bloom_hint"));
+    assert!(EDITOR_WORLD_WGSL.contains("world.atmosphere"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_blur_horizontal_fs"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_blur_vertical_fs"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_composite_fs"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_post_tonemap_aces"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_blank_world_grid"));
+}
+
+#[test]
+fn editor_world_uniform_keeps_wgsl_vec4_alignment() {
+    assert_eq!(std::mem::size_of::<EditorWorldUniform>(), 144);
+    assert_eq!(
+        ATMOSPHERE_MODEL,
+        "exponential_squared_distance_plus_height_fog"
+    );
+    assert!(ATMOSPHERE_PROFILE.contains("height_strength=0.38"));
 }
 
 fn test_texture(label: &'static str) -> EditorWorldTextureData {

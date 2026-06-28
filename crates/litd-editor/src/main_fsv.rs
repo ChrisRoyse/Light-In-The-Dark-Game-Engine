@@ -94,7 +94,11 @@ pub fn write_fsv_stats(
              world_post_shader_label={}\n\
              world_hdr_format={}\n\
              world_additive_blend_mode={}\n\
+             world_atmosphere_model={}\n\
+             world_atmosphere_profile={}\n\
              world_bloom_passes={}\n\
+             world_bloom_intensity={}\n\
+             world_exposure={}\n\
              world_depth_format={}\n\
              world_viewport_rect={}\n\
              world_vertex_count={}\n\
@@ -188,7 +192,11 @@ pub fn write_fsv_stats(
             snapshot.world.post_shader_label,
             snapshot.world.hdr_format,
             snapshot.world.additive_blend_mode,
+            snapshot.world.atmosphere_model,
+            snapshot.world.atmosphere_profile,
             snapshot.world.bloom_passes,
+            snapshot.world.bloom_intensity,
+            snapshot.world.exposure,
             snapshot.world.depth_format,
             snapshot.world.viewport_rect,
             snapshot.world.vertex_count,

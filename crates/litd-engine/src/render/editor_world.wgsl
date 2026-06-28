@@ -4,6 +4,7 @@ struct EditorWorldUniform {
     light_dir: vec4<f32>,
     fog_color: vec4<f32>,
     params: vec4<f32>,
+    atmosphere: vec4<f32>,
 };
 
 @group(0) @binding(0)
@@ -69,9 +70,37 @@ fn litd_editor_world_emissive_fs(input: VertexOut) -> @location(0) vec4<f32> {
     let geometric_normal = normalize(input.normal);
     let to_camera = normalize(world.camera_pos.xyz - input.world_position);
     let rim = pow(1.0 - clamp(dot(geometric_normal, to_camera), 0.0, 1.0), 2.0);
-    let additive_alpha = clamp(smoothstep(0.05, 2.0, emissive_strength), 0.0, 1.0);
-    let glow = input.color_emissive.rgb * emissive_strength * (1.0 + rim * 1.75);
+    let additive_alpha = clamp(smoothstep(0.05, 3.5, emissive_strength), 0.0, 1.0);
+    let glow = input.color_emissive.rgb * emissive_strength * (1.25 + rim * 2.10);
     return vec4<f32>(glow * additive_alpha, additive_alpha);
+}
+
+fn litd_editor_world_atmosphere_fog(
+    lit: vec3<f32>,
+    world_position: vec3<f32>,
+    distance: f32,
+    to_light: vec3<f32>,
+) -> vec3<f32> {
+    let fog_start = world.params.x;
+    let fog_range = max(world.params.y, 0.001);
+    let fog_max = world.params.z;
+    let distance_factor = max((distance - fog_start) / fog_range, 0.0);
+    let distance_fog = 1.0 - exp(-distance_factor * distance_factor * 2.4);
+
+    let height_reference = world.atmosphere.x;
+    let height_range = max(world.atmosphere.y, 0.001);
+    let height_strength = world.atmosphere.z;
+    let aerial_strength = world.atmosphere.w;
+    let low_area = clamp((height_reference - world_position.y) / height_range, 0.0, 1.0);
+    let height_fog = low_area * low_area * height_strength;
+
+    let fog = clamp(max(distance_fog, height_fog), 0.0, fog_max);
+    let view_direction = normalize(world.camera_pos.xyz - world_position);
+    let sun_alignment = pow(max(dot(view_direction, to_light), 0.0), 8.0);
+    let cool_inscatter = vec3<f32>(0.025, 0.060, 0.115) * aerial_strength;
+    let warm_inscatter = vec3<f32>(0.180, 0.105, 0.055) * sun_alignment * aerial_strength;
+    let scatter = world.fog_color.rgb + cool_inscatter + warm_inscatter;
+    return mix(lit, scatter, fog);
 }
 
 fn litd_editor_world_lighting(input: VertexOut) -> vec3<f32> {
@@ -110,17 +139,17 @@ fn litd_editor_world_lighting(input: VertexOut) -> vec3<f32> {
     let emissive_strength = clamp(input.color_emissive.a, 0.0, 8.0);
     let emissive_color = input.color_emissive.rgb * emissive_strength;
     let diffuse = base * (1.0 - metallic * 0.55);
-    var lit = diffuse * (0.16 + ndotl * 0.94) + vec3<f32>(specular);
+    let light_power = world.params.w;
+    var lit = diffuse * (0.08 + ndotl * 0.72 * light_power)
+        + vec3<f32>(specular * (0.58 + metallic * 0.24) * light_power);
+    let energy_surface = smoothstep(1.0, 3.4, emissive_strength);
+    lit = mix(lit, base * 0.08 + vec3<f32>(specular) * 0.25, energy_surface * 0.86);
     lit += vec3<f32>(0.06, 0.16, 0.26) * rim;
 
     let distance = length(world.camera_pos.xyz - input.world_position);
-    let fog_start = world.params.x;
-    let fog_range = world.params.y;
-    let fog_max = world.params.z;
-    let fog = clamp((distance - fog_start) / fog_range, 0.0, fog_max);
-    lit = mix(lit, world.fog_color.rgb, fog);
+    lit = litd_editor_world_atmosphere_fog(lit, input.world_position, distance, to_light);
     let bloom_hint = smoothstep(0.35, 2.5, emissive_strength);
-    lit += emissive_color * (0.58 + emissive_strength * 0.12);
-    lit += emissive_color * bloom_hint * (0.08 + rim * 0.22);
+    lit += emissive_color * (0.72 + emissive_strength * 0.16);
+    lit += emissive_color * bloom_hint * (0.12 + rim * 0.34);
     return lit;
 }

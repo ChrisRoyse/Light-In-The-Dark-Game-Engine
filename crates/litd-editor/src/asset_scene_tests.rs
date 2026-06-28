@@ -126,7 +126,7 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
     );
     assert_eq!(report.world_map.outline.len(), 64);
     assert_eq!(report.world_map.areas.len(), 10);
-    assert_eq!(report.world_map.points.len(), 118);
+    assert_eq!(report.world_map.points.len(), 123);
     assert_eq!(report.world_map.rings.len(), 2);
     assert!(report.world_map.feature_count() >= 194);
     assert!(
@@ -184,6 +184,20 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
             .points
             .iter()
             .any(|point| point.kind == "gothic_wall")
+    );
+    assert!(
+        report
+            .world_map
+            .points
+            .iter()
+            .any(|point| point.kind == "polyhaven_fort")
+    );
+    assert!(
+        report
+            .world_map
+            .points
+            .iter()
+            .any(|point| point.kind == "polyhaven_cliff")
     );
     println!(
         "asset_scene_default_composition source={} sha={} dependencies={} materials={} textures={} images={} vertices={} indices={} triangles={} primitives={} bounds_min={:?} bounds_max={:?} map_kind={} map_features={}",
