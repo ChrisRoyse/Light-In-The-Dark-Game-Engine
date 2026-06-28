@@ -97,10 +97,10 @@ impl EguiEditorRenderer {
             logical_surface_size_from_physical(size.width, size.height, pixels_per_point)?;
         let egui_renderer = Renderer::new(&device, config.format, RendererOptions::default());
         let asset_scene = load_default_editor_world_asset_scene()?;
-        let shell = EditorShellRuntime::new_with_world_scene_primitives(
+        let shell = EditorShellRuntime::new_with_world_scene_report(
             logical_width,
             logical_height,
-            asset_scene.report.triangle_count as u32,
+            &asset_scene.report,
         )?;
         let world_renderer = EditorWorldRenderer::new_with_scene(
             &device,

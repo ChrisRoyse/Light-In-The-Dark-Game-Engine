@@ -44,6 +44,9 @@ fn loads_real_polyhaven_gltf_as_editor_world_scene() {
     assert_eq!(report.mesh_primitives, 1);
     assert!((report.fitted_bounds_min[1] - 0.0).abs() < 0.001);
     assert!(longest_extent(&report) <= 96.001);
+    assert_eq!(report.world_map.source_kind, "gltf_fitted_bounds");
+    assert_eq!(report.world_map.outline.len(), 4);
+    assert_eq!(report.world_map.feature_count(), 4);
     println!(
         "asset_scene_happy product={} source={} base_color={} base_color_dims={}x{} base_color_bytes={} normal={} normal_dims={}x{} normal_bytes={} metallic_roughness={} metallic_roughness_dims={}x{} metallic_roughness_bytes={} vertices={} indices={} materials={} textures={} images={} bounds_min={:?} bounds_max={:?}",
         report.product_id,
@@ -116,8 +119,17 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
     assert!(report.fitted_bounds_min[1] <= -22.0);
     assert!(report.fitted_bounds_min[2] <= -66.0);
     assert!(report.fitted_bounds_max[2] >= 66.0);
+    assert_eq!(
+        report.world_map.source_kind,
+        "composition.stylized_nature_ed11_v1"
+    );
+    assert_eq!(report.world_map.outline.len(), 64);
+    assert_eq!(report.world_map.areas.len(), 6);
+    assert_eq!(report.world_map.points.len(), 26);
+    assert_eq!(report.world_map.rings.len(), 2);
+    assert!(report.world_map.feature_count() >= 98);
     println!(
-        "asset_scene_default_composition source={} sha={} dependencies={} materials={} textures={} images={} vertices={} indices={} triangles={} primitives={} bounds_min={:?} bounds_max={:?}",
+        "asset_scene_default_composition source={} sha={} dependencies={} materials={} textures={} images={} vertices={} indices={} triangles={} primitives={} bounds_min={:?} bounds_max={:?} map_kind={} map_features={}",
         report.source_relative_path,
         report.source_sha256,
         report.dependency_count,
@@ -129,7 +141,9 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
         report.triangle_count,
         report.mesh_primitives,
         report.fitted_bounds_min,
-        report.fitted_bounds_max
+        report.fitted_bounds_max,
+        report.world_map.source_kind,
+        report.world_map.feature_count()
     );
 }
 

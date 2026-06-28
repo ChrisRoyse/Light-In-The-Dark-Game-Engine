@@ -17,40 +17,6 @@ pub enum AssetIcon {
     Rocks,
 }
 
-pub fn draw_minimap(ui: &mut egui::Ui, rect: Rect) {
-    let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 2, Color32::from_rgb(8, 11, 16));
-    painter.rect_stroke(rect, 2, Stroke::new(1.0, GOLD), StrokeKind::Inside);
-    let center = rect.center();
-    let scale = rect.width().min(rect.height()) / 280.0;
-    let island = [
-        center + Vec2::new(-82.0, -78.0) * scale,
-        center + Vec2::new(38.0, -102.0) * scale,
-        center + Vec2::new(92.0, -16.0) * scale,
-        center + Vec2::new(50.0, 86.0) * scale,
-        center + Vec2::new(-74.0, 68.0) * scale,
-        center + Vec2::new(-108.0, -22.0) * scale,
-    ];
-    painter.add(egui::Shape::convex_polygon(
-        island.to_vec(),
-        Color32::from_rgb(58, 77, 82),
-        Stroke::new(1.0, Color32::from_rgb(111, 116, 100)),
-    ));
-    for (x, y, color) in [
-        (-68.0, -38.0, BLUE_FIRE),
-        (66.0, -26.0, LAVA),
-        (12.0, 42.0, GOLD),
-        (-28.0, 10.0, Color32::from_rgb(86, 208, 151)),
-    ] {
-        painter.circle_filled(center + Vec2::new(x, y) * scale, 3.5, color);
-    }
-    let viewport = Rect::from_center_size(
-        center + Vec2::new(8.0, 18.0) * scale,
-        Vec2::new(104.0, 74.0) * scale,
-    );
-    painter.rect_stroke(viewport, 0, Stroke::new(2.0, GOLD), StrokeKind::Inside);
-}
-
 pub fn draw_asset_icon(painter: &egui::Painter, rect: Rect, icon: AssetIcon, selected: bool) {
     let fill = if selected {
         Color32::from_rgb(58, 45, 26)

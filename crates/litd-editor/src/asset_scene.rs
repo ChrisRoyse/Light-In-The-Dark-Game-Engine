@@ -50,6 +50,138 @@ pub struct EditorAssetSceneReport {
     pub mesh_primitives: u32,
     pub fitted_bounds_min: [f32; 3],
     pub fitted_bounds_max: [f32; 3],
+    pub world_map: EditorWorldMapReport,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EditorWorldMapReport {
+    pub source_kind: String,
+    pub bounds_min: [f32; 2],
+    pub bounds_max: [f32; 2],
+    pub outline: Vec<[f32; 2]>,
+    pub areas: Vec<EditorWorldMapArea>,
+    pub points: Vec<EditorWorldMapPoint>,
+    pub rings: Vec<EditorWorldMapRing>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EditorWorldMapArea {
+    pub kind: String,
+    pub points: [[f32; 2]; 4],
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EditorWorldMapPoint {
+    pub kind: String,
+    pub world_xz: [f32; 2],
+    pub radius: f32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EditorWorldMapRing {
+    pub kind: String,
+    pub center_xz: [f32; 2],
+    pub radius: f32,
+}
+
+impl EditorWorldMapReport {
+    pub fn new(
+        source_kind: impl Into<String>,
+        bounds_min: [f32; 2],
+        bounds_max: [f32; 2],
+        outline: Vec<[f32; 2]>,
+        areas: Vec<EditorWorldMapArea>,
+        points: Vec<EditorWorldMapPoint>,
+        rings: Vec<EditorWorldMapRing>,
+    ) -> Result<Self, EngineError> {
+        let source_kind = source_kind.into();
+        validate_xz("map.bounds_min", bounds_min)?;
+        validate_xz("map.bounds_max", bounds_max)?;
+        if bounds_max[0] <= bounds_min[0] || bounds_max[1] <= bounds_min[1] {
+            return invalid_asset_scene("map.bounds", "world-map bounds must be ordered");
+        }
+        if source_kind.trim().is_empty() {
+            return invalid_asset_scene("map.source_kind", "world-map source kind is required");
+        }
+        if outline.len() < 4 {
+            return invalid_asset_scene("map.outline", "world-map outline needs at least 4 points");
+        }
+        for point in &outline {
+            validate_xz("map.outline.point", *point)?;
+        }
+        for area in &areas {
+            if area.kind.trim().is_empty() {
+                return invalid_asset_scene("map.area.kind", "map area kind is required");
+            }
+            for point in area.points {
+                validate_xz("map.area.point", point)?;
+            }
+        }
+        for point in &points {
+            if point.kind.trim().is_empty() {
+                return invalid_asset_scene("map.point.kind", "map point kind is required");
+            }
+            validate_xz("map.point.world_xz", point.world_xz)?;
+            if !point.radius.is_finite() || point.radius <= 0.0 {
+                return invalid_asset_scene(
+                    "map.point.radius",
+                    "map point radius must be positive",
+                );
+            }
+        }
+        for ring in &rings {
+            if ring.kind.trim().is_empty() {
+                return invalid_asset_scene("map.ring.kind", "map ring kind is required");
+            }
+            validate_xz("map.ring.center_xz", ring.center_xz)?;
+            if !ring.radius.is_finite() || ring.radius <= 0.0 {
+                return invalid_asset_scene("map.ring.radius", "map ring radius must be positive");
+            }
+        }
+        Ok(Self {
+            source_kind,
+            bounds_min,
+            bounds_max,
+            outline,
+            areas,
+            points,
+            rings,
+        })
+    }
+
+    pub fn from_fitted_bounds(
+        source_kind: impl Into<String>,
+        bounds_min: [f32; 3],
+        bounds_max: [f32; 3],
+    ) -> Result<Self, EngineError> {
+        let min = [bounds_min[0], bounds_min[2]];
+        let max = [bounds_max[0], bounds_max[2]];
+        Self::new(
+            source_kind,
+            min,
+            max,
+            vec![
+                [min[0], min[1]],
+                [max[0], min[1]],
+                [max[0], max[1]],
+                [min[0], max[1]],
+            ],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        )
+    }
+
+    pub fn feature_count(&self) -> usize {
+        self.outline.len() + self.areas.len() + self.points.len() + self.rings.len()
+    }
+}
+
+fn validate_xz(field: &str, point: [f32; 2]) -> Result<(), EngineError> {
+    if point.iter().any(|value| !value.is_finite()) {
+        return invalid_asset_scene(field, "world-map coordinate contains non-finite data");
+    }
+    Ok(())
 }
 
 pub fn load_default_editor_world_asset_scene() -> Result<LoadedEditorAssetScene, EngineError> {
@@ -148,6 +280,11 @@ pub fn load_editor_world_asset_scene(
         pbr_textures.normal,
         pbr_textures.metallic_roughness,
     )?;
+    let world_map = EditorWorldMapReport::from_fitted_bounds(
+        "gltf_fitted_bounds",
+        bounds_min.to_array(),
+        bounds_max.to_array(),
+    )?;
     Ok(LoadedEditorAssetScene {
         report: EditorAssetSceneReport {
             product_id: product.product_id.clone(),
@@ -177,6 +314,7 @@ pub fn load_editor_world_asset_scene(
             mesh_primitives,
             fitted_bounds_min: bounds_min.to_array(),
             fitted_bounds_max: bounds_max.to_array(),
+            world_map,
         },
         scene,
     })

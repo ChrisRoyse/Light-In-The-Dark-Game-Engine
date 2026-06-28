@@ -12,6 +12,18 @@ fn runtime_evidence_reports_operational_egui_shell() {
     assert!(evidence.reference_images.contains("ED11-world-view.png"));
     assert!(evidence.operational_control_count >= 12);
     assert!(evidence.world_scene_primitives >= 40);
+    assert_eq!(
+        evidence.minimap_source_id,
+        "litd.asset.composition.stylized_nature_ed11_v1"
+    );
+    assert_eq!(
+        evidence.minimap_source_kind,
+        "composition.stylized_nature_ed11_v1"
+    );
+    assert!(evidence.minimap_source_path.contains("Stylized_Nature"));
+    assert!(evidence.minimap_feature_count >= 90);
+    assert_eq!(evidence.minimap_area_count, 6);
+    assert_eq!(evidence.minimap_ring_count, 2);
     assert_eq!(evidence.asset_vault_record_count, catalog.record_count());
     assert_eq!(
         evidence.asset_vault_usable_record_count,
@@ -103,8 +115,9 @@ fn rebuild_for_wide_window_moves_docked_chrome_to_real_bounds() {
 fn high_dpi_shell_reports_points_and_physical_viewport_separately() {
     let (logical_width, logical_height) =
         logical_surface_size_from_physical(5120, 2054, 2.5).unwrap();
+    let report = default_scene_report_for_tests().unwrap();
     let runtime =
-        EditorShellRuntime::new_with_world_scene_primitives(logical_width, logical_height, 153_472)
+        EditorShellRuntime::new_with_world_scene_report(logical_width, logical_height, &report)
             .unwrap();
     let evidence = runtime.evidence_for_render_target(5120, 2054, 2.5).unwrap();
     let viewport = runtime.viewport_rect_for_surface(5120, 2054, 2.5).unwrap();
@@ -132,7 +145,7 @@ fn high_dpi_shell_reports_points_and_physical_viewport_separately() {
 
 #[test]
 fn content_browser_tiles_fit_inside_minimum_height() {
-    let tile = main_editor_panels::content_browser_tile_metrics(96.0);
+    let tile = main_editor_content_browser::content_browser_tile_metrics(96.0);
     let total_height = content_browser_tile_total_height(tile);
 
     assert!(tile.label_height <= 16.0);
@@ -142,7 +155,7 @@ fn content_browser_tiles_fit_inside_minimum_height() {
 
 #[test]
 fn content_browser_tiles_keep_two_line_labels_when_roomy() {
-    let tile = main_editor_panels::content_browser_tile_metrics(160.0);
+    let tile = main_editor_content_browser::content_browser_tile_metrics(160.0);
     let total_height = content_browser_tile_total_height(tile);
 
     assert_eq!(tile.label_height, 32.0);
@@ -152,13 +165,15 @@ fn content_browser_tiles_keep_two_line_labels_when_roomy() {
 
 #[test]
 fn content_browser_tiles_do_not_overflow_zero_height() {
-    let tile = main_editor_panels::content_browser_tile_metrics(0.0);
+    let tile = main_editor_content_browser::content_browser_tile_metrics(0.0);
 
     assert_eq!(content_browser_tile_total_height(tile), 0.0);
     assert_eq!(tile.icon_size, 0.0);
     assert_eq!(tile.label_height, 0.0);
 }
 
-fn content_browser_tile_total_height(tile: main_editor_panels::ContentBrowserTileMetrics) -> f32 {
+fn content_browser_tile_total_height(
+    tile: main_editor_content_browser::ContentBrowserTileMetrics,
+) -> f32 {
     tile.icon_size + tile.label_height + if tile.label_height > 0.0 { 4.0 } else { 0.0 }
 }

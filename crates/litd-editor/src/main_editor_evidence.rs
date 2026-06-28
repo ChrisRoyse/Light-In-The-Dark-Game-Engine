@@ -68,6 +68,14 @@ impl EditorShellRuntime {
             inspector_reattach_count: self.inspector_reattach_count,
             operational_control_count: self.operational_control_count(),
             world_scene_primitives: self.world_scene_primitives,
+            minimap_source_id: self.minimap.source_id().to_string(),
+            minimap_source_path: self.minimap.source_path().to_string(),
+            minimap_source_kind: self.minimap.source_kind().to_string(),
+            minimap_world_bounds: self.minimap.world_bounds_summary(),
+            minimap_feature_count: self.minimap.feature_count(),
+            minimap_area_count: self.minimap.area_count(),
+            minimap_marker_count: self.minimap.marker_count(),
+            minimap_ring_count: self.minimap.ring_count(),
             selected_asset_label: self.selected_asset_entry().label.clone(),
             asset_vault_record_count: self.asset_vault_record_count,
             asset_vault_usable_record_count: self.asset_vault_usable_record_count,
@@ -128,6 +136,14 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_inspector_reattach_count={}\n\
          shell_operational_control_count={}\n\
          shell_world_scene_primitives={}\n\
+         shell_minimap_source_id={}\n\
+         shell_minimap_source_path={}\n\
+         shell_minimap_source_kind={}\n\
+         shell_minimap_world_bounds={}\n\
+         shell_minimap_feature_count={}\n\
+         shell_minimap_area_count={}\n\
+         shell_minimap_marker_count={}\n\
+         shell_minimap_ring_count={}\n\
          shell_selected_asset={}\n\
          shell_asset_vault_record_count={}\n\
          shell_asset_vault_usable_record_count={}\n\
@@ -159,6 +175,14 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.inspector_reattach_count,
         evidence.operational_control_count,
         evidence.world_scene_primitives,
+        evidence.minimap_source_id,
+        evidence.minimap_source_path,
+        evidence.minimap_source_kind,
+        evidence.minimap_world_bounds,
+        evidence.minimap_feature_count,
+        evidence.minimap_area_count,
+        evidence.minimap_marker_count,
+        evidence.minimap_ring_count,
         evidence.selected_asset_label,
         evidence.asset_vault_record_count,
         evidence.asset_vault_usable_record_count,

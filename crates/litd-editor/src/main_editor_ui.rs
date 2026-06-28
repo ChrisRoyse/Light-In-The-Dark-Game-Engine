@@ -1,6 +1,7 @@
 use std::env;
 
 use egui::Color32;
+use litd_editor::asset_scene::EditorAssetSceneReport;
 use litd_editor::asset_vault::{AssetVaultCatalog, AssetVaultRecord};
 use litd_editor::shell::{
     DockPanelKind, EditorMode, EditorShellPlan, build_editor_shell_plan, persist_shell_state,
@@ -17,16 +18,21 @@ use litd_engine::{
 
 use crate::main_editor_assets::AssetIcon;
 
+#[path = "main_editor_content_browser.rs"]
+mod main_editor_content_browser;
 #[path = "main_editor_evidence.rs"]
 mod main_editor_evidence;
 #[path = "main_editor_frame.rs"]
 mod main_editor_frame;
+#[path = "main_editor_minimap.rs"]
+mod main_editor_minimap;
 #[path = "main_editor_panels.rs"]
 mod main_editor_panels;
 
 pub use main_editor_evidence::{
     format_shell_stats, logical_surface_size_from_physical, validate_pixels_per_point,
 };
+use main_editor_minimap::EditorMinimapModel;
 
 const PANEL_BG: Color32 = Color32::from_rgb(18, 24, 35);
 const PANEL_BG_SOFT: Color32 = Color32::from_rgb(32, 42, 58);
@@ -56,6 +62,7 @@ pub struct EditorShellRuntime {
     asset_vault_sources: String,
     asset_vault_manifests: String,
     world_scene_primitives: u32,
+    minimap: EditorMinimapModel,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,6 +100,14 @@ pub struct EditorShellRuntimeEvidence {
     pub inspector_reattach_count: u32,
     pub operational_control_count: u32,
     pub world_scene_primitives: u32,
+    pub minimap_source_id: String,
+    pub minimap_source_path: String,
+    pub minimap_source_kind: String,
+    pub minimap_world_bounds: String,
+    pub minimap_feature_count: usize,
+    pub minimap_area_count: usize,
+    pub minimap_marker_count: usize,
+    pub minimap_ring_count: usize,
     pub selected_asset_label: String,
     pub asset_vault_record_count: usize,
     pub asset_vault_usable_record_count: usize,
@@ -103,17 +118,14 @@ pub struct EditorShellRuntimeEvidence {
 impl EditorShellRuntime {
     #[cfg(test)]
     pub fn new(width: u32, height: u32) -> Result<Self, EngineError> {
-        let world_scene_primitives =
-            litd_engine::render::editor_world::reference_editor_world_scene_metrics()
-                .map(|metrics| metrics.triangle_count)
-                .expect("editor world reference scene metrics must be valid");
-        Self::new_with_world_scene_primitives(width as f32, height as f32, world_scene_primitives)
+        let report = default_scene_report_for_tests()?;
+        Self::new_with_world_scene_report(width as f32, height as f32, &report)
     }
 
-    pub fn new_with_world_scene_primitives(
+    pub fn new_with_world_scene_report(
         width: f32,
         height: f32,
-        world_scene_primitives: u32,
+        scene_report: &EditorAssetSceneReport,
     ) -> Result<Self, EngineError> {
         let mode = initial_mode_from_env()?;
         let base = build_editor_shell_plan(UiRenderSettings {
@@ -127,6 +139,7 @@ impl EditorShellRuntime {
         };
         let asset_vault = AssetVaultCatalog::load_default_cached()?;
         let asset_entries = build_asset_entries(&asset_vault)?;
+        let minimap = EditorMinimapModel::from_scene_report(scene_report)?;
         Ok(Self {
             plan,
             mode_switch_count: 0,
@@ -146,7 +159,8 @@ impl EditorShellRuntime {
             asset_vault_usable_record_count: asset_vault.usable_record_count(),
             asset_vault_sources: asset_vault.download_source_summary_line(),
             asset_vault_manifests: asset_vault.manifest_summary_line(),
-            world_scene_primitives,
+            world_scene_primitives: scene_report.triangle_count as u32,
+            minimap,
         })
     }
 
@@ -339,6 +353,23 @@ fn invalid_shell_runtime<T>(
         field: format!("editor.shell.runtime.{}", field.into()),
         reason: reason.into(),
     })
+}
+
+#[cfg(test)]
+fn default_scene_report_for_tests() -> Result<EditorAssetSceneReport, EngineError> {
+    static REPORT: std::sync::OnceLock<EditorAssetSceneReport> = std::sync::OnceLock::new();
+    if let Some(report) = REPORT.get() {
+        return Ok(report.clone());
+    }
+    let loaded = litd_editor::asset_scene::load_default_editor_world_asset_scene()?;
+    let report = loaded.report;
+    if REPORT.set(report.clone()).is_err() {
+        return Ok(REPORT
+            .get()
+            .expect("default scene report was initialized by a racing test")
+            .clone());
+    }
+    Ok(report)
 }
 
 #[cfg(test)]

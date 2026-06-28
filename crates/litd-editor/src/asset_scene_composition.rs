@@ -4,7 +4,10 @@ use litd_engine::{
 };
 
 use crate::{
-    asset_scene::{EditorAssetSceneReport, LoadedEditorAssetScene},
+    asset_scene::{
+        EditorAssetSceneReport, EditorWorldMapArea, EditorWorldMapPoint, EditorWorldMapReport,
+        EditorWorldMapRing, LoadedEditorAssetScene,
+    },
     asset_vault::{AssetVaultCatalog, AssetVaultRecord},
 };
 
@@ -19,7 +22,10 @@ mod texture_atlas;
 
 use geometry::{CompositionBuild, CompositionStats, append_asset, bounds};
 use placements::asset_placements;
-use terrain::{add_island_terrain, add_path, add_selection_ring};
+use terrain::{
+    PATH_SURFACES, RIFT_SURFACES, SELECTION_RINGS, add_island_terrain, add_path,
+    add_selection_ring, island_outline_xz,
+};
 use texture_atlas::TextureAtlasBuilder;
 
 const SCENE_NAME: &str = "vault_composition.stylized_nature_ed11_v1";
@@ -67,6 +73,7 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     let base_color_texture_bytes = base_color.rgba8.len();
     let normal_texture_bytes = normal.rgba8.len();
     let metallic_roughness_texture_bytes = metallic_roughness.rgba8.len();
+    let world_map = composition_map_report(bounds_min.to_array(), bounds_max.to_array())?;
 
     let scene = EditorWorldSceneBuffers::new(
         SCENE_NAME,
@@ -112,9 +119,76 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
             mesh_primitives,
             fitted_bounds_min: bounds_min.to_array(),
             fitted_bounds_max: bounds_max.to_array(),
+            world_map,
         },
         scene,
     })
+}
+
+fn composition_map_report(
+    bounds_min: [f32; 3],
+    bounds_max: [f32; 3],
+) -> Result<EditorWorldMapReport, EngineError> {
+    let mut areas = Vec::with_capacity(PATH_SURFACES.len() + RIFT_SURFACES.len());
+    areas.extend(PATH_SURFACES.into_iter().map(|surface| EditorWorldMapArea {
+        kind: "path".to_string(),
+        points: surface.points_xz(),
+    }));
+    areas.extend(
+        RIFT_SURFACES
+            .into_iter()
+            .enumerate()
+            .map(|(index, rift)| EditorWorldMapArea {
+                kind: if index == 0 {
+                    "rift_blue".to_string()
+                } else {
+                    "rift_lava".to_string()
+                },
+                points: rift.surface.points_xz(),
+            }),
+    );
+
+    let points = asset_placements()
+        .iter()
+        .map(|placement| EditorWorldMapPoint {
+            kind: placement_map_kind(placement.file_name).to_string(),
+            world_xz: [placement.translation[0], placement.translation[2]],
+            radius: placement.scale,
+        })
+        .collect::<Vec<_>>();
+    let rings = SELECTION_RINGS
+        .into_iter()
+        .map(|ring| EditorWorldMapRing {
+            kind: "selection".to_string(),
+            center_xz: ring.center_xz,
+            radius: ring.outer_radius,
+        })
+        .collect::<Vec<_>>();
+
+    EditorWorldMapReport::new(
+        "composition.stylized_nature_ed11_v1",
+        [bounds_min[0], bounds_min[2]],
+        [bounds_max[0], bounds_max[2]],
+        island_outline_xz(64)?,
+        areas,
+        points,
+        rings,
+    )
+}
+
+fn placement_map_kind(file_name: &str) -> &'static str {
+    let lower = file_name.to_ascii_lowercase();
+    if lower.contains("tree") || lower.contains("pine") {
+        "tree"
+    } else if lower.contains("rock") {
+        "rock"
+    } else if lower.contains("mushroom") {
+        "mushroom"
+    } else if lower.contains("flower") || lower.contains("plant") || lower.contains("grass") {
+        "plant"
+    } else {
+        "doodad"
+    }
 }
 
 fn stylized_archive_record(catalog: &AssetVaultCatalog) -> Result<&AssetVaultRecord, EngineError> {

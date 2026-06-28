@@ -8,9 +8,64 @@ use super::{geometry::CompositionBuild, invalid_composition};
 
 const RINGS: u32 = 30;
 const SECTORS: u32 = 112;
-const ISLAND_X_RADIUS: f32 = 88.0;
-const ISLAND_Z_RADIUS: f32 = 66.0;
+pub(super) const ISLAND_X_RADIUS: f32 = 88.0;
+pub(super) const ISLAND_Z_RADIUS: f32 = 66.0;
 const WHITE_ATLAS_UV: [f32; 2] = [0.015, 0.015];
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct TerrainSurfaceQuad {
+    pub center_xz: [f32; 2],
+    pub yaw_degrees: f32,
+    pub half_length: f32,
+    pub half_width: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct TerrainRiftQuad {
+    pub surface: TerrainSurfaceQuad,
+    pub color: [f32; 4],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct TerrainSelectionRing {
+    pub center_xz: [f32; 2],
+    pub inner_radius: f32,
+    pub outer_radius: f32,
+    pub y_offset: f32,
+}
+
+pub(super) const PATH_SURFACES: [TerrainSurfaceQuad; 4] = [
+    TerrainSurfaceQuad::new([-34.0, -22.0], -30.0, 25.0, 5.8),
+    TerrainSurfaceQuad::new([-14.0, -11.0], -13.0, 25.0, 5.4),
+    TerrainSurfaceQuad::new([9.0, 0.0], 28.0, 28.0, 5.9),
+    TerrainSurfaceQuad::new([30.0, 15.0], 39.0, 22.0, 5.4),
+];
+
+pub(super) const RIFT_SURFACES: [TerrainRiftQuad; 2] = [
+    TerrainRiftQuad {
+        surface: TerrainSurfaceQuad::new([-56.0, -17.0], -33.0, 18.0, 2.1),
+        color: [0.06, 0.45, 0.82, 0.8],
+    },
+    TerrainRiftQuad {
+        surface: TerrainSurfaceQuad::new([48.0, 21.0], 41.0, 17.0, 1.8),
+        color: [0.96, 0.33, 0.12, 0.7],
+    },
+];
+
+pub(super) const SELECTION_RINGS: [TerrainSelectionRing; 2] = [
+    TerrainSelectionRing {
+        center_xz: [5.0, -2.0],
+        inner_radius: 10.4,
+        outer_radius: 11.2,
+        y_offset: 0.34,
+    },
+    TerrainSelectionRing {
+        center_xz: [8.0, -15.0],
+        inner_radius: 4.4,
+        outer_radius: 4.85,
+        y_offset: 0.38,
+    },
+];
 
 pub(super) fn add_island_terrain(build: &mut CompositionBuild) -> Result<(), EngineError> {
     let start_primitives = build.mesh_primitives;
@@ -24,18 +79,13 @@ pub(super) fn add_island_terrain(build: &mut CompositionBuild) -> Result<(), Eng
 }
 
 pub(super) fn add_path(build: &mut CompositionBuild) -> Result<(), EngineError> {
-    for (center, yaw, length, width) in [
-        (Vec3::new(-34.0, 0.0, -22.0), -30.0_f32, 25.0, 5.8),
-        (Vec3::new(-14.0, 0.0, -11.0), -13.0, 25.0, 5.4),
-        (Vec3::new(9.0, 0.0, 0.0), 28.0, 28.0, 5.9),
-        (Vec3::new(30.0, 0.0, 15.0), 39.0, 22.0, 5.4),
-    ] {
+    for surface in PATH_SURFACES {
         add_surface_quad(
             build,
-            center,
-            length,
-            width,
-            yaw,
+            surface.center_vec3(),
+            surface.half_length,
+            surface.half_width,
+            surface.yaw_degrees,
             [0.52, 0.40, 0.26, 0.0],
             [0.0, 0.82, 0.0, 0.0],
             0.22,
@@ -45,8 +95,31 @@ pub(super) fn add_path(build: &mut CompositionBuild) -> Result<(), EngineError> 
 }
 
 pub(super) fn add_selection_ring(build: &mut CompositionBuild) -> Result<(), EngineError> {
-    add_ring(build, Vec3::new(5.0, 0.0, -2.0), 10.4, 11.2, 0.34)?;
-    add_ring(build, Vec3::new(8.0, 0.0, -15.0), 4.4, 4.85, 0.38)
+    for ring in SELECTION_RINGS {
+        add_ring(
+            build,
+            Vec3::new(ring.center_xz[0], 0.0, ring.center_xz[1]),
+            ring.inner_radius,
+            ring.outer_radius,
+            ring.y_offset,
+        )?;
+    }
+    Ok(())
+}
+
+pub(super) fn island_outline_xz(segments: usize) -> Result<Vec<[f32; 2]>, EngineError> {
+    if segments < 8 {
+        return invalid_composition(
+            "map.outline",
+            "island map outline needs at least 8 segments",
+        );
+    }
+    let mut points = Vec::with_capacity(segments);
+    for segment in 0..segments {
+        let angle = segment as f32 / segments as f32 * std::f32::consts::TAU;
+        points.push([angle.cos() * ISLAND_X_RADIUS, angle.sin() * ISLAND_Z_RADIUS]);
+    }
+    Ok(points)
 }
 
 fn add_island_top(build: &mut CompositionBuild) -> Result<(), EngineError> {
@@ -101,34 +174,52 @@ fn add_cliff_skirt(build: &mut CompositionBuild) -> Result<(), EngineError> {
 }
 
 fn add_energy_rifts(build: &mut CompositionBuild) -> Result<(), EngineError> {
-    for (center, yaw, length, width, color) in [
-        (
-            Vec3::new(-56.0, 0.0, -17.0),
-            -33.0_f32,
-            18.0,
-            2.1,
-            [0.06, 0.45, 0.82, 0.8],
-        ),
-        (
-            Vec3::new(48.0, 0.0, 21.0),
-            41.0_f32,
-            17.0,
-            1.8,
-            [0.96, 0.33, 0.12, 0.7],
-        ),
-    ] {
+    for rift in RIFT_SURFACES {
         add_surface_quad(
             build,
-            center,
-            length,
-            width,
-            yaw,
-            color,
+            rift.surface.center_vec3(),
+            rift.surface.half_length,
+            rift.surface.half_width,
+            rift.surface.yaw_degrees,
+            rift.color,
             [0.0, 0.34, 0.0, 0.0],
             0.18,
         )?;
     }
     Ok(())
+}
+
+impl TerrainSurfaceQuad {
+    pub const fn new(
+        center_xz: [f32; 2],
+        yaw_degrees: f32,
+        half_length: f32,
+        half_width: f32,
+    ) -> Self {
+        Self {
+            center_xz,
+            yaw_degrees,
+            half_length,
+            half_width,
+        }
+    }
+
+    pub(super) fn points_xz(self) -> [[f32; 2]; 4] {
+        let yaw = self.yaw_degrees.to_radians();
+        let forward = Vec2::new(yaw.sin(), yaw.cos());
+        let side = Vec2::new(forward.y, -forward.x);
+        let center = Vec2::from_array(self.center_xz);
+        [
+            (center - forward * self.half_length - side * self.half_width).to_array(),
+            (center + forward * self.half_length - side * self.half_width).to_array(),
+            (center + forward * self.half_length + side * self.half_width).to_array(),
+            (center - forward * self.half_length + side * self.half_width).to_array(),
+        ]
+    }
+
+    fn center_vec3(self) -> Vec3 {
+        Vec3::new(self.center_xz[0], 0.0, self.center_xz[1])
+    }
 }
 
 fn add_ring(
