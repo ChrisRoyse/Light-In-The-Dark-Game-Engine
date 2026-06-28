@@ -1,3 +1,5 @@
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+
 //! `litd-editor` — the Light in the Dark editor entry point.
 //!
 //! The editor opens a real egui/wgpu shell so FSV can verify the visible UI and
@@ -19,7 +21,7 @@ use litd_engine::{
 };
 use main_egui_renderer::EguiEditorRenderer;
 use main_fsv::{EditorFsvSnapshot, InputFsvSnapshot, write_fsv_stats};
-use tracing::{error, info, warn};
+use tracing::{debug, error, info, warn};
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
@@ -240,7 +242,7 @@ impl ApplicationHandler for EditorApp {
                     };
                     match renderer.render_frame() {
                         Ok((stats, renderer_info, shell_evidence, world_evidence)) => {
-                            info!(
+                            debug!(
                                 app_frame = app_stats.frame_index,
                                 variable_delta_ns = app_stats.variable_delta_ns,
                                 fixed_delta_ns = app_stats.fixed_delta_ns,
@@ -251,7 +253,7 @@ impl ApplicationHandler for EditorApp {
                                 sleep_hint_ns = app_stats.sleep_hint_ns,
                                 "app frame stepped"
                             );
-                            info!(
+                            debug!(
                                 frame = stats.frame_index,
                                 width = stats.width,
                                 height = stats.height,
@@ -318,9 +320,13 @@ impl ApplicationHandler for EditorApp {
 }
 
 fn main() -> ExitCode {
-    litd_engine::init_logging();
+    let log_path = match litd_engine::init_file_logging("litd-editor") {
+        Ok(path) => path,
+        Err(_) => return ExitCode::FAILURE,
+    };
     info!(
         version = litd_engine::VERSION,
+        log_path = %log_path.display(),
         "Light in the Dark editor starting"
     );
     if let Some(exit_code) = fail_loud::run_from_env() {

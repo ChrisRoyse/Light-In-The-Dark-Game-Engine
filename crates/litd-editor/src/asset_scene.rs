@@ -8,6 +8,9 @@ use litd_engine::{
 
 use crate::{
     asset_products::{AssetProduct, AssetProductKind, product_from_vault_record},
+    asset_scene_texture::{
+        BaseColorTextureRef, imported_base_color_texture, require_base_color_texture_ref,
+    },
     asset_vault::AssetVaultCatalog,
     gltf_validation::validate_gltf_source,
 };
@@ -30,6 +33,10 @@ pub struct EditorAssetSceneReport {
     pub material_count: usize,
     pub texture_count: usize,
     pub image_count: usize,
+    pub base_color_texture_source_path: String,
+    pub base_color_texture_width: u32,
+    pub base_color_texture_height: u32,
+    pub base_color_texture_bytes: usize,
     pub vertex_count: usize,
     pub index_count: usize,
     pub triangle_count: usize,
@@ -90,8 +97,26 @@ pub fn load_editor_world_asset_scene(
             reason: "glTF product has no scene to render".to_string(),
         })?;
     for node in scene.nodes() {
-        append_node(node, Mat4::IDENTITY, &buffers, &mut build)?;
+        append_node(
+            node,
+            Mat4::IDENTITY,
+            &buffers,
+            product.source_relative_path.as_str(),
+            &mut build,
+        )?;
     }
+    let base_color_texture_ref =
+        build
+            .base_color_texture
+            .clone()
+            .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+                field: "editor.asset_scene.gltf.base_color_texture".to_string(),
+                reason: "scene has no primitive with a usable baseColorTexture".to_string(),
+            })?;
+    let base_color_texture = imported_base_color_texture(&base_color_texture_ref, &images)?;
+    let base_color_texture_width = base_color_texture.width;
+    let base_color_texture_height = base_color_texture.height;
+    let base_color_texture_bytes = base_color_texture.rgba8.len();
     let (bounds_min, bounds_max) = fit_to_editor_world(&mut build.vertices)?;
     let vertex_count = build.vertices.len();
     let index_count = build.indices.len();
@@ -117,6 +142,7 @@ pub fn load_editor_world_asset_scene(
         build.vertices,
         build.indices,
         build.mesh_primitives,
+        base_color_texture,
     )?;
     Ok(LoadedEditorAssetScene {
         report: EditorAssetSceneReport {
@@ -127,6 +153,10 @@ pub fn load_editor_world_asset_scene(
             material_count,
             texture_count,
             image_count,
+            base_color_texture_source_path: base_color_texture_ref.source_relative_path,
+            base_color_texture_width,
+            base_color_texture_height,
+            base_color_texture_bytes,
             vertex_count,
             index_count,
             triangle_count: index_count / 3,
@@ -143,22 +173,52 @@ struct SceneBuild {
     vertices: Vec<EditorWorldVertex>,
     indices: Vec<u32>,
     mesh_primitives: u32,
+    base_color_texture: Option<BaseColorTextureRef>,
+}
+
+impl SceneBuild {
+    fn record_base_color_texture(
+        &mut self,
+        texture_ref: BaseColorTextureRef,
+    ) -> Result<(), EngineError> {
+        if let Some(existing) = &self.base_color_texture {
+            if existing != &texture_ref {
+                return invalid_asset_scene(
+                    "gltf.base_color_texture",
+                    format!(
+                        "single-pass editor world renderer found multiple baseColorTextures: {} and {}",
+                        existing.source_relative_path, texture_ref.source_relative_path
+                    ),
+                );
+            }
+            return Ok(());
+        }
+        self.base_color_texture = Some(texture_ref);
+        Ok(())
+    }
 }
 
 fn append_node(
     node: gltf::Node<'_>,
     parent_transform: Mat4,
     buffers: &[gltf::buffer::Data],
+    scene_source_relative_path: &str,
     build: &mut SceneBuild,
 ) -> Result<(), EngineError> {
     let transform = parent_transform * Mat4::from_cols_array_2d(&node.transform().matrix());
     if let Some(mesh) = node.mesh() {
         for primitive in mesh.primitives() {
-            append_primitive(primitive, transform, buffers, build)?;
+            append_primitive(
+                primitive,
+                transform,
+                buffers,
+                scene_source_relative_path,
+                build,
+            )?;
         }
     }
     for child in node.children() {
-        append_node(child, transform, buffers, build)?;
+        append_node(child, transform, buffers, scene_source_relative_path, build)?;
     }
     Ok(())
 }
@@ -167,6 +227,7 @@ fn append_primitive(
     primitive: gltf::Primitive<'_>,
     transform: Mat4,
     buffers: &[gltf::buffer::Data],
+    scene_source_relative_path: &str,
     build: &mut SceneBuild,
 ) -> Result<(), EngineError> {
     if primitive.mode() != gltf::mesh::Mode::Triangles {
@@ -186,22 +247,40 @@ fn append_primitive(
     if positions.is_empty() {
         return invalid_asset_scene("gltf.positions", "POSITION accessor is empty");
     }
+    let uvs = reader
+        .read_tex_coords(0)
+        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+            field: "editor.asset_scene.gltf.texcoord_0".to_string(),
+            reason: "textured editor world mesh primitive is missing TEXCOORD_0".to_string(),
+        })?
+        .into_f32()
+        .collect::<Vec<_>>();
+    if uvs.len() != positions.len() {
+        return invalid_asset_scene(
+            "gltf.texcoord_0",
+            "TEXCOORD_0 count must match POSITION count",
+        );
+    }
     let indices = reader
         .read_indices()
         .map(|read| read.into_u32().collect::<Vec<_>>())
         .unwrap_or_else(|| (0..positions.len() as u32).collect());
     let material_color = material_color(&primitive.material());
+    let base_color_texture =
+        require_base_color_texture_ref(&primitive.material(), scene_source_relative_path)?;
+    build.record_base_color_texture(base_color_texture)?;
     if let Some(normals) = reader.read_normals().map(|read| read.collect::<Vec<_>>()) {
         append_with_normals(
             positions,
             normals,
+            uvs,
             indices,
             transform,
             material_color,
             build,
         )?;
     } else {
-        append_with_flat_normals(positions, indices, transform, material_color, build)?;
+        append_with_flat_normals(positions, uvs, indices, transform, material_color, build)?;
     }
     build.mesh_primitives += 1;
     Ok(())
@@ -210,6 +289,7 @@ fn append_primitive(
 fn append_with_normals(
     positions: Vec<[f32; 3]>,
     normals: Vec<[f32; 3]>,
+    uvs: Vec<[f32; 2]>,
     indices: Vec<u32>,
     transform: Mat4,
     color: [f32; 4],
@@ -219,10 +299,11 @@ fn append_with_normals(
         return invalid_asset_scene("gltf.normals", "NORMAL count must match POSITION count");
     }
     let base = checked_vertex_base(build.vertices.len())?;
-    for (position, normal) in positions.iter().zip(normals.iter()) {
+    for ((position, normal), uv) in positions.iter().zip(normals.iter()).zip(uvs.iter()) {
         build.vertices.push(vertex(
             transform_point(transform, *position)?,
             transform_normal(transform, *normal)?,
+            *uv,
             color,
         ));
     }
@@ -240,6 +321,7 @@ fn append_with_normals(
 
 fn append_with_flat_normals(
     positions: Vec<[f32; 3]>,
+    uvs: Vec<[f32; 2]>,
     indices: Vec<u32>,
     transform: Mat4,
     color: [f32; 4],
@@ -257,6 +339,11 @@ fn append_with_flat_normals(
             transform_point(transform, position_at(&positions, triangle[1])?.to_array())?,
             transform_point(transform, position_at(&positions, triangle[2])?.to_array())?,
         ];
+        let texcoords = [
+            uv_at(&uvs, triangle[0])?,
+            uv_at(&uvs, triangle[1])?,
+            uv_at(&uvs, triangle[2])?,
+        ];
         let normal = (points[1] - points[0])
             .cross(points[2] - points[0])
             .normalize_or_zero();
@@ -267,8 +354,8 @@ fn append_with_flat_normals(
             );
         }
         let base = checked_vertex_base(build.vertices.len())?;
-        for point in points {
-            build.vertices.push(vertex(point, normal, color));
+        for (point, uv) in points.into_iter().zip(texcoords) {
+            build.vertices.push(vertex(point, normal, uv, color));
         }
         build.indices.extend([base, base + 1, base + 2]);
     }
@@ -340,8 +427,17 @@ fn position_at(positions: &[[f32; 3]], index: u32) -> Result<Vec3, EngineError> 
         })
 }
 
-fn vertex(position: Vec3, normal: Vec3, color: [f32; 4]) -> EditorWorldVertex {
-    EditorWorldVertex::new(position.to_array(), normal.to_array(), color)
+fn uv_at(uvs: &[[f32; 2]], index: u32) -> Result<[f32; 2], EngineError> {
+    uvs.get(index as usize)
+        .copied()
+        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+            field: "editor.asset_scene.gltf.indices".to_string(),
+            reason: format!("index {index} exceeds TEXCOORD_0 count"),
+        })
+}
+
+fn vertex(position: Vec3, normal: Vec3, uv: [f32; 2], color: [f32; 4]) -> EditorWorldVertex {
+    EditorWorldVertex::new(position.to_array(), normal.to_array(), uv, color)
 }
 
 fn material_color(material: &gltf::Material<'_>) -> [f32; 4] {

@@ -11,6 +11,64 @@ pub struct EditorWorldSceneMetadata {
     pub material_count: u32,
     pub texture_count: u32,
     pub image_count: u32,
+    pub base_color_texture_source_path: String,
+    pub base_color_texture_width: u32,
+    pub base_color_texture_height: u32,
+    pub base_color_texture_bytes: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EditorWorldTextureData {
+    pub label: String,
+    pub source_path: String,
+    pub width: u32,
+    pub height: u32,
+    pub rgba8: Vec<u8>,
+}
+
+impl EditorWorldTextureData {
+    pub fn new(
+        label: impl Into<String>,
+        source_path: impl Into<String>,
+        width: u32,
+        height: u32,
+        rgba8: Vec<u8>,
+    ) -> Result<Self, EngineError> {
+        let label = label.into();
+        let source_path = source_path.into();
+        if label.trim().is_empty() || source_path.trim().is_empty() {
+            return world_error(
+                "base_color_texture",
+                "texture label and source_path must be non-empty",
+            );
+        }
+        if width == 0 || height == 0 {
+            return world_error("base_color_texture", "texture dimensions must be non-zero");
+        }
+        let expected_len = (width as usize)
+            .checked_mul(height as usize)
+            .and_then(|pixels| pixels.checked_mul(4))
+            .ok_or_else(|| EngineError::EditorWorldRendererInvalidConfig {
+                field: "base_color_texture".to_string(),
+                reason: "texture dimensions overflow rgba8 byte count".to_string(),
+            })?;
+        if rgba8.len() != expected_len {
+            return world_error(
+                "base_color_texture",
+                format!(
+                    "rgba8 byte count {} does not match {width}x{height}x4={expected_len}",
+                    rgba8.len()
+                ),
+            );
+        }
+        Ok(Self {
+            label,
+            source_path,
+            width,
+            height,
+            rgba8,
+        })
+    }
 }
 
 pub struct EditorWorldSceneBuffers {
@@ -18,6 +76,7 @@ pub struct EditorWorldSceneBuffers {
     pub(super) vertices: Vec<EditorWorldVertex>,
     pub(super) indices: Vec<u32>,
     pub(super) mesh_primitives: u32,
+    pub(super) base_color_texture: EditorWorldTextureData,
 }
 
 impl EditorWorldSceneBuffers {
@@ -32,7 +91,15 @@ impl EditorWorldSceneBuffers {
         vertices: Vec<EditorWorldVertex>,
         indices: Vec<u32>,
         mesh_primitives: u32,
+        base_color_texture: EditorWorldTextureData,
     ) -> Result<Self, crate::EngineError> {
+        let base_color_texture_bytes =
+            u32::try_from(base_color_texture.rgba8.len()).map_err(|_| {
+                EngineError::EditorWorldRendererInvalidConfig {
+                    field: "base_color_texture".to_string(),
+                    reason: "texture byte count exceeds u32 evidence range".to_string(),
+                }
+            })?;
         let scene = Self {
             metadata: EditorWorldSceneMetadata {
                 scene_name: scene_name.into(),
@@ -42,10 +109,15 @@ impl EditorWorldSceneBuffers {
                 material_count,
                 texture_count,
                 image_count,
+                base_color_texture_source_path: base_color_texture.source_path.clone(),
+                base_color_texture_width: base_color_texture.width,
+                base_color_texture_height: base_color_texture.height,
+                base_color_texture_bytes,
             },
             vertices,
             indices,
             mesh_primitives,
+            base_color_texture,
         };
         scene.metrics()?;
         if scene.metadata.scene_name.trim().is_empty() || scene.metadata.source_id.trim().is_empty()
@@ -73,6 +145,10 @@ impl EditorWorldSceneBuffers {
     pub(super) fn metadata(&self) -> EditorWorldSceneMetadata {
         self.metadata.clone()
     }
+
+    pub(super) fn base_color_texture(&self) -> &EditorWorldTextureData {
+        &self.base_color_texture
+    }
 }
 
 struct MeshBuilder {
@@ -91,6 +167,7 @@ impl MeshBuilder {
     }
 
     fn finish(self) -> EditorWorldSceneBuffers {
+        let base_color_texture = reference_base_color_texture();
         EditorWorldSceneBuffers {
             metadata: EditorWorldSceneMetadata {
                 scene_name: "ed11_reference_ruined_island_mesh_scene".to_string(),
@@ -98,12 +175,17 @@ impl MeshBuilder {
                 source_path: "crates/litd-engine/src/render/editor_world_scene.rs".to_string(),
                 dependency_count: 0,
                 material_count: 4,
-                texture_count: 0,
-                image_count: 0,
+                texture_count: 1,
+                image_count: 1,
+                base_color_texture_source_path: base_color_texture.source_path.clone(),
+                base_color_texture_width: base_color_texture.width,
+                base_color_texture_height: base_color_texture.height,
+                base_color_texture_bytes: base_color_texture.rgba8.len() as u32,
             },
             vertices: self.vertices,
             indices: self.indices,
             mesh_primitives: self.mesh_primitives,
+            base_color_texture,
         }
     }
 
@@ -112,6 +194,7 @@ impl MeshBuilder {
         self.vertices.push(EditorWorldVertex {
             position: position.to_array(),
             normal: normal.normalize_or_zero().to_array(),
+            uv: [0.0, 0.0],
             color_emissive: [color[0], color[1], color[2], emissive],
         });
         index
@@ -141,6 +224,19 @@ pub(super) fn build_reference_scene() -> EditorWorldSceneBuffers {
     add_energy_rifts(&mut b);
     add_selection_ring(&mut b, Vec3::new(17.0, 0.35, 14.0), 4.8, 7.2);
     b.finish()
+}
+
+fn reference_base_color_texture() -> EditorWorldTextureData {
+    EditorWorldTextureData::new(
+        "ed11_reference_base_color",
+        "crates/litd-engine/src/render/editor_world_scene.rs#reference_base_color_texture",
+        2,
+        2,
+        vec![
+            72, 78, 80, 255, 38, 46, 52, 255, 96, 80, 56, 255, 24, 36, 44, 255,
+        ],
+    )
+    .expect("hard-coded reference texture must be valid")
 }
 
 fn add_island(b: &mut MeshBuilder) {

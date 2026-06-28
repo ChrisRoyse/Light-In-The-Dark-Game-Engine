@@ -61,6 +61,10 @@ pub fn write_fsv_stats(
              world_scene_material_count={}\n\
              world_scene_texture_count={}\n\
              world_scene_image_count={}\n\
+             world_base_color_texture_source_path={}\n\
+             world_base_color_texture_width={}\n\
+             world_base_color_texture_height={}\n\
+             world_base_color_texture_bytes={}\n\
              world_shader_label={}\n\
              world_depth_format={}\n\
              world_viewport_rect={}\n\
@@ -119,6 +123,10 @@ pub fn write_fsv_stats(
             snapshot.world.scene_material_count,
             snapshot.world.scene_texture_count,
             snapshot.world.scene_image_count,
+            snapshot.world.base_color_texture_source_path,
+            snapshot.world.base_color_texture_width,
+            snapshot.world.base_color_texture_height,
+            snapshot.world.base_color_texture_bytes,
             snapshot.world.shader_label,
             snapshot.world.depth_format,
             snapshot.world.viewport_rect,

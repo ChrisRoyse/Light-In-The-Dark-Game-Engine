@@ -47,6 +47,7 @@ impl EngineError {
             Self::ModuleRegistrationClosed(_) => "LITD-APP-REGISTRATION-CLOSED",
             Self::AppRuntimeNotStarted => "LITD-APP-FRAME-BEFORE-START",
             Self::UnknownFailLoudProbe(_) => "LITD-FOUNDATION-UNKNOWN-FAIL-LOUD-PROBE",
+            Self::LoggingInvalidConfig { .. } => "LITD-FOUNDATION-LOGGING-INVALID-CONFIG",
             Self::InvalidAabb { .. } => "LITD-MATH-INVALID-AABB",
             Self::FixedPointDivideByZero => "LITD-MATH-FIXED-DIVIDE-BY-ZERO",
             Self::FixedPointOverflow { .. } => "LITD-MATH-FIXED-OVERFLOW",
@@ -131,6 +132,9 @@ impl EngineError {
             }
             Self::UnknownFailLoudProbe(_) => {
                 "Use one of: frame-before-start, duplicate-module, registration-after-start."
+            }
+            Self::LoggingInvalidConfig { .. } => {
+                "Use a writable local log path, create its parent directory, and initialize tracing exactly once at process startup."
             }
             Self::InvalidAabb { .. } => {
                 "Construct AABBs with min <= max on every axis, or use from_center_half_extents."
@@ -283,6 +287,18 @@ mod tests {
         assert_eq!(report.code, "LITD-APP-FRAME-BEFORE-START");
         assert!(report.message.contains("before module startup"));
         assert!(report.remediation.contains("AppRuntime::start"));
+    }
+
+    #[test]
+    fn logging_invalid_config_report_is_structured() {
+        let report = EngineError::LoggingInvalidConfig {
+            field: "log_file".to_string(),
+            reason: "not writable".to_string(),
+        }
+        .report();
+        assert_eq!(report.code, "LITD-FOUNDATION-LOGGING-INVALID-CONFIG");
+        assert!(report.message.contains("log_file"));
+        assert!(report.remediation.contains("writable local log path"));
     }
 
     #[test]

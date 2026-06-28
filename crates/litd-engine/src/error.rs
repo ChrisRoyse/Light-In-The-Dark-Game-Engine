@@ -44,6 +44,9 @@ pub enum EngineError {
     #[error("unknown fail-loud probe '{0}'")]
     UnknownFailLoudProbe(String),
 
+    #[error("logging config field {field} is invalid: {reason}")]
+    LoggingInvalidConfig { field: String, reason: String },
+
     #[error("invalid AABB: min {min:?} must be <= max {max:?} on every axis")]
     InvalidAabb { min: [f32; 3], max: [f32; 3] },
 

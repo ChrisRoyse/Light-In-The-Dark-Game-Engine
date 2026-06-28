@@ -10,32 +10,19 @@ use crate::{
     math::{Mat4, Vec3},
 };
 
+#[path = "editor_world_gpu.rs"]
+mod editor_world_gpu;
 #[path = "editor_world_scene.rs"]
 mod editor_world_scene;
 
+use editor_world_gpu::{DepthTarget, GpuBaseColorTexture, bind_group, bind_group_layout, pipeline};
 use editor_world_scene::build_reference_scene;
-pub use editor_world_scene::{EditorWorldSceneBuffers, EditorWorldSceneMetadata};
+pub use editor_world_scene::{
+    EditorWorldSceneBuffers, EditorWorldSceneMetadata, EditorWorldTextureData,
+};
 
 pub const EDITOR_WORLD_WGSL: &str = include_str!("editor_world.wgsl");
-const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
-
-const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 3] = [
-    wgpu::VertexAttribute {
-        offset: 0,
-        shader_location: 0,
-        format: wgpu::VertexFormat::Float32x3,
-    },
-    wgpu::VertexAttribute {
-        offset: 12,
-        shader_location: 1,
-        format: wgpu::VertexFormat::Float32x3,
-    },
-    wgpu::VertexAttribute {
-        offset: 24,
-        shader_location: 2,
-        format: wgpu::VertexFormat::Float32x4,
-    },
-];
+pub(super) const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EditorViewportRect {
@@ -155,6 +142,10 @@ pub struct EditorWorldRenderEvidence {
     pub scene_material_count: u32,
     pub scene_texture_count: u32,
     pub scene_image_count: u32,
+    pub base_color_texture_source_path: String,
+    pub base_color_texture_width: u32,
+    pub base_color_texture_height: u32,
+    pub base_color_texture_bytes: u32,
     pub shader_label: &'static str,
     pub depth_format: &'static str,
     pub viewport_rect: String,
@@ -169,6 +160,7 @@ pub struct EditorWorldRenderer {
     pipeline: wgpu::RenderPipeline,
     uniform_buffer: wgpu::Buffer,
     uniform_bind_group: wgpu::BindGroup,
+    _base_color_texture: GpuBaseColorTexture,
     vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
     scene: EditorWorldSceneMetrics,
@@ -179,6 +171,7 @@ pub struct EditorWorldRenderer {
 impl EditorWorldRenderer {
     pub fn new(
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         surface_format: wgpu::TextureFormat,
         surface_width: u32,
         surface_height: u32,
@@ -188,6 +181,7 @@ impl EditorWorldRenderer {
         }
         Self::new_with_scene(
             device,
+            queue,
             surface_format,
             surface_width,
             surface_height,
@@ -197,6 +191,7 @@ impl EditorWorldRenderer {
 
     pub fn new_with_scene(
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         surface_format: wgpu::TextureFormat,
         surface_width: u32,
         surface_height: u32,
@@ -214,14 +209,14 @@ impl EditorWorldRenderer {
             mapped_at_creation: false,
         });
         let bind_group_layout = bind_group_layout(device);
-        let uniform_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("litd-editor-world-bind-group"),
-            layout: &bind_group_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniform_buffer.as_entire_binding(),
-            }],
-        });
+        let base_color_texture =
+            GpuBaseColorTexture::new(device, queue, scene_buffers.base_color_texture())?;
+        let uniform_bind_group = bind_group(
+            device,
+            &bind_group_layout,
+            &uniform_buffer,
+            &base_color_texture,
+        );
         let pipeline = pipeline(device, &bind_group_layout, surface_format);
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("litd-editor-world-vertices"),
@@ -237,6 +232,7 @@ impl EditorWorldRenderer {
             pipeline,
             uniform_buffer,
             uniform_bind_group,
+            _base_color_texture: base_color_texture,
             vertex_buffer,
             index_buffer,
             scene,
@@ -309,6 +305,13 @@ impl EditorWorldRenderer {
             scene_material_count: self.scene_metadata.material_count,
             scene_texture_count: self.scene_metadata.texture_count,
             scene_image_count: self.scene_metadata.image_count,
+            base_color_texture_source_path: self
+                .scene_metadata
+                .base_color_texture_source_path
+                .clone(),
+            base_color_texture_width: self.scene_metadata.base_color_texture_width,
+            base_color_texture_height: self.scene_metadata.base_color_texture_height,
+            base_color_texture_bytes: self.scene_metadata.base_color_texture_bytes,
             shader_label: "litd-editor-world-shader",
             depth_format: "Depth32Float",
             viewport_rect: format!(
@@ -361,123 +364,23 @@ impl EditorWorldUniform {
 pub struct EditorWorldVertex {
     pub position: [f32; 3],
     pub normal: [f32; 3],
+    pub uv: [f32; 2],
     pub color_emissive: [f32; 4],
 }
 
 impl EditorWorldVertex {
-    pub fn new(position: [f32; 3], normal: [f32; 3], color_emissive: [f32; 4]) -> Self {
+    pub fn new(
+        position: [f32; 3],
+        normal: [f32; 3],
+        uv: [f32; 2],
+        color_emissive: [f32; 4],
+    ) -> Self {
         Self {
             position,
             normal,
+            uv,
             color_emissive,
         }
-    }
-}
-
-struct DepthTarget {
-    view: wgpu::TextureView,
-    width: u32,
-    height: u32,
-}
-
-impl DepthTarget {
-    fn new(device: &wgpu::Device, width: u32, height: u32) -> Self {
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("litd-editor-world-depth"),
-            size: wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: DEPTH_FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            view_formats: &[],
-        });
-        Self {
-            view: texture.create_view(&wgpu::TextureViewDescriptor::default()),
-            width,
-            height,
-        }
-    }
-
-    fn resize_if_needed(&mut self, device: &wgpu::Device, width: u32, height: u32) {
-        if self.width != width || self.height != height {
-            *self = Self::new(device, width, height);
-        }
-    }
-}
-
-fn bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("litd-editor-world-bind-layout"),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
-            visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        }],
-    })
-}
-
-fn pipeline(
-    device: &wgpu::Device,
-    bind_group_layout: &wgpu::BindGroupLayout,
-    format: wgpu::TextureFormat,
-) -> wgpu::RenderPipeline {
-    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("litd-editor-world-shader"),
-        source: wgpu::ShaderSource::Wgsl(EDITOR_WORLD_WGSL.into()),
-    });
-    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some("litd-editor-world-pipeline-layout"),
-        bind_group_layouts: &[bind_group_layout],
-        push_constant_ranges: &[],
-    });
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("litd-editor-world-pipeline"),
-        layout: Some(&layout),
-        vertex: wgpu::VertexState {
-            module: &shader,
-            entry_point: Some("litd_editor_world_vs"),
-            buffers: &[vertex_layout()],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: &shader,
-            entry_point: Some("litd_editor_world_fs"),
-            targets: &[Some(wgpu::ColorTargetState {
-                format,
-                blend: None,
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-        }),
-        primitive: wgpu::PrimitiveState::default(),
-        depth_stencil: Some(wgpu::DepthStencilState {
-            format: DEPTH_FORMAT,
-            depth_write_enabled: true,
-            depth_compare: wgpu::CompareFunction::LessEqual,
-            stencil: wgpu::StencilState::default(),
-            bias: wgpu::DepthBiasState::default(),
-        }),
-        multisample: wgpu::MultisampleState::default(),
-        multiview: None,
-        cache: None,
-    })
-}
-
-fn vertex_layout() -> wgpu::VertexBufferLayout<'static> {
-    wgpu::VertexBufferLayout {
-        array_stride: std::mem::size_of::<EditorWorldVertex>() as wgpu::BufferAddress,
-        step_mode: wgpu::VertexStepMode::Vertex,
-        attributes: &VERTEX_ATTRIBUTES,
     }
 }
 

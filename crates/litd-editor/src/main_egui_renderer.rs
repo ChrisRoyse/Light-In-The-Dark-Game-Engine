@@ -93,6 +93,7 @@ impl EguiEditorRenderer {
         )?;
         let world_renderer = EditorWorldRenderer::new_with_scene(
             &device,
+            &queue,
             config.format,
             size.width,
             size.height,
