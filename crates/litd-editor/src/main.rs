@@ -6,6 +6,7 @@
 //! the persisted shell state directly.
 
 mod fail_loud;
+mod main_build_identity;
 mod main_editor_assets;
 mod main_editor_ui;
 mod main_egui_renderer;
@@ -23,6 +24,7 @@ use litd_engine::{
     diagnostics::log_engine_error,
     input::{ACTION_CAMERA_FORWARD, ACTION_CONFIRM, InputState},
 };
+use main_build_identity::BuildIdentity;
 use main_egui_renderer::{EguiEditorRenderer, SurfaceResizeState};
 use main_egui_window::{MIN_EDITOR_LOGICAL_HEIGHT, MIN_EDITOR_LOGICAL_WIDTH};
 use main_fsv::{EditorFsvSnapshot, InputFsvSnapshot, write_fsv_stats};
@@ -42,6 +44,7 @@ struct EditorApp {
     runtime: AppRuntime,
     input: InputState,
     fsv: FsvConfig,
+    build_identity: BuildIdentity,
 }
 
 #[derive(Default)]
@@ -71,7 +74,7 @@ impl FsvConfig {
 }
 
 impl EditorApp {
-    fn new() -> Result<Self, EngineError> {
+    fn new(build_identity: BuildIdentity) -> Result<Self, EngineError> {
         let mut runtime = AppRuntime::default();
         runtime.modules_mut().register(EditorRuntimeModule)?;
         Ok(Self {
@@ -79,6 +82,7 @@ impl EditorApp {
             runtime,
             input: InputState::with_editor_defaults(),
             fsv: FsvConfig::from_env(),
+            build_identity,
         })
     }
 
@@ -138,7 +142,13 @@ impl EditorApp {
 
         let lifecycle = self.shutdown_runtime();
         if let Some(path) = &self.fsv.stats_path {
-            match write_fsv_stats(path, WINDOW_TITLE, &snapshot, &lifecycle) {
+            match write_fsv_stats(
+                path,
+                WINDOW_TITLE,
+                &self.build_identity,
+                &snapshot,
+                &lifecycle,
+            ) {
                 Ok(()) => info!(path = %path.display(), "wrote app/runtime FSV stats"),
                 Err(err) => {
                     error!(path = %path.display(), error = %err, "failed to write app/runtime FSV stats")
@@ -370,11 +380,14 @@ fn main() -> ExitCode {
         Ok(path) => path,
         Err(_) => return ExitCode::FAILURE,
     };
-    info!(
-        version = litd_engine::VERSION,
-        log_path = %log_path.display(),
-        "Light in the Dark editor starting"
-    );
+    let build_identity = match BuildIdentity::current() {
+        Ok(identity) => identity,
+        Err(err) => {
+            log_engine_error("editor_build_identity", &err);
+            return ExitCode::FAILURE;
+        }
+    };
+    build_identity.log_startup(&log_path);
     if let Some(exit_code) = fail_loud::run_from_env() {
         return exit_code;
     }
@@ -388,7 +401,7 @@ fn main() -> ExitCode {
     };
     event_loop.set_control_flow(ControlFlow::Poll);
 
-    let mut app = match EditorApp::new() {
+    let mut app = match EditorApp::new(build_identity) {
         Ok(app) => app,
         Err(err) => {
             log_engine_error("editor_app_init", &err);

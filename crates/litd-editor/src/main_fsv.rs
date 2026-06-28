@@ -6,7 +6,10 @@ use litd_engine::{
     render::{FrameStats, RendererInfo, editor_world::EditorWorldRenderEvidence},
 };
 
-use crate::main_editor_ui::{EditorShellRuntimeEvidence, format_shell_stats};
+use crate::{
+    main_build_identity::BuildIdentity,
+    main_editor_ui::{EditorShellRuntimeEvidence, format_shell_stats},
+};
 
 #[derive(Debug, Clone, Copy)]
 pub struct InputFsvSnapshot {
@@ -27,6 +30,7 @@ pub struct EditorFsvSnapshot<'a> {
 pub fn write_fsv_stats(
     path: &Path,
     window_title: &str,
+    build: &BuildIdentity,
     snapshot: &EditorFsvSnapshot<'_>,
     lifecycle: &LifecycleReport,
 ) -> io::Result<()> {
@@ -38,6 +42,17 @@ pub fn write_fsv_stats(
         path,
         format!(
             "window_title={window_title}\n\
+             package_version={}\n\
+             build_git_commit={}\n\
+             build_git_dirty={}\n\
+             build_profile={}\n\
+             build_target={}\n\
+             build_timestamp_unix_seconds={}\n\
+             executable_path={}\n\
+             executable_sha256={}\n\
+             repo_root={}\n\
+             repo_head_commit={}\n\
+             repo_head_matches_build={}\n\
              adapter={}\n\
              backend={}\n\
              device_type={}\n\
@@ -108,6 +123,24 @@ pub fn write_fsv_stats(
              module_update_calls={}\n\
              module_shutdown_calls={}\n\
              {}",
+            build.package_version,
+            build.build_git_commit,
+            build.build_git_dirty,
+            build.build_profile,
+            build.build_target,
+            build.build_timestamp_unix_seconds,
+            build.executable_path.display(),
+            build.executable_sha256,
+            build
+                .repo_root
+                .as_ref()
+                .map(|path| path.display().to_string())
+                .unwrap_or_else(|| "not_found".to_string()),
+            build.repo_head_commit.as_deref().unwrap_or("not_found"),
+            build
+                .repo_head_matches_build
+                .map(|value| value.to_string())
+                .unwrap_or_else(|| "unknown".to_string()),
             snapshot.info.adapter.name,
             snapshot.info.adapter.backend,
             snapshot.info.adapter.device_type,
