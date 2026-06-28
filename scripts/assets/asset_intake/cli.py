@@ -137,6 +137,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--kenney-pack-limit", type=int, default=len(KENNEY_PACK_SLUGS))
     parser.add_argument("--kaykit-repo-limit", type=int, default=len(KAYKIT_REPO_ALLOWLIST))
     parser.add_argument("--quaternius-pack-limit", type=int, default=None)
+    parser.add_argument(
+        "--quaternius-pack-slug",
+        action="append",
+        help="Official Quaternius pack slug to ingest; repeatable and mutually exclusive with pack limit.",
+    )
     parser.add_argument("--quaternius-pack-workers", type=int, default=8)
     parser.add_argument("--quaternius-drive-depth", type=int, default=4)
     parser.add_argument("--drive-metadata-workers", type=int, default=12)
@@ -153,6 +158,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         parser.error("--kaykit-repo-limit must be at least 0")
     if args.quaternius_pack_limit is not None and args.quaternius_pack_limit < 0:
         parser.error("--quaternius-pack-limit must be at least 0")
+    if args.quaternius_pack_slug and args.quaternius_pack_limit is not None:
+        parser.error("--quaternius-pack-slug cannot be combined with --quaternius-pack-limit")
     if args.quaternius_pack_workers < 1:
         parser.error("--quaternius-pack-workers must be at least 1")
     if args.quaternius_drive_depth < 0:

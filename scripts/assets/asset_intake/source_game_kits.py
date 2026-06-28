@@ -26,6 +26,7 @@ from .net import (
     declared_content_length,
     fetch_json,
     fetch_text,
+    google_drive_folder_url,
 )
 from .utils import filename_from_url, safe_rel_path, sanitize_component, score_asset, source_policy
 
@@ -341,7 +342,14 @@ def quaternius_candidates(args: argparse.Namespace, user_agent: str) -> tuple[li
     policy = source_policy("quaternius")
     candidates: list[Candidate] = []
     discovered_packs, rejections = discover_quaternius_drive_packs(user_agent)
-    if args.quaternius_pack_limit is None:
+    requested_slugs = tuple(dict.fromkeys(args.quaternius_pack_slug or ()))
+    if requested_slugs:
+        discovered_by_slug = {str(pack["slug"]): pack for pack in discovered_packs}
+        missing = sorted(slug for slug in requested_slugs if slug not in discovered_by_slug)
+        if missing:
+            raise RuntimeError(f"Requested Quaternius pack slug(s) were not discovered: {', '.join(missing)}")
+        selected_packs = [discovered_by_slug[slug] for slug in requested_slugs]
+    elif args.quaternius_pack_limit is None:
         selected_packs = discovered_packs
     else:
         selected_packs = discovered_packs[: args.quaternius_pack_limit]

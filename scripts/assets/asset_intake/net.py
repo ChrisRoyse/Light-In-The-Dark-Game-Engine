@@ -116,6 +116,7 @@ def google_drive_entry_from_tooltip(file_id: str, tooltip: str) -> DriveEntry | 
         (" Video", "file"),
         (" Audio", "file"),
         (" Archive", "file"),
+        (" Unknown", "file"),
     )
     for suffix, kind in suffixes:
         if tooltip.endswith(suffix):

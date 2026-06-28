@@ -21,8 +21,14 @@ fn runtime_evidence_reports_operational_egui_shell() {
         evidence.asset_vault_sources,
         catalog.download_source_summary_line()
     );
-    assert!(evidence.asset_vault_sources.contains("kaykit=5295"));
-    assert!(evidence.asset_vault_sources.contains("quaternius=8490"));
+    assert!(evidence.asset_vault_sources.contains(&format!(
+        "kaykit={}",
+        catalog.download_source_count("kaykit")
+    )));
+    assert!(evidence.asset_vault_sources.contains(&format!(
+        "quaternius={}",
+        catalog.download_source_count("quaternius")
+    )));
     assert_ne!(evidence.selected_asset_label, "Unit_Knight");
 }
 
