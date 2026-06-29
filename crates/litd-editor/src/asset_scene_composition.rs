@@ -32,6 +32,8 @@ mod obj;
 mod placements;
 #[path = "asset_scene_composition_polyhaven.rs"]
 mod polyhaven;
+#[path = "asset_scene_composition_selection.rs"]
+mod selection;
 #[path = "asset_scene_composition_silhouette.rs"]
 mod silhouette;
 #[path = "asset_scene_composition_sources.rs"]
@@ -60,6 +62,7 @@ use map::composition_map_report;
 use obj::append_obj_asset_tinted;
 use placements::asset_placements;
 use polyhaven::polyhaven_placements;
+use selection::add_selection_halo_layer;
 use silhouette::add_floating_cliff_silhouette;
 use sources::{extracted_record, invalid_composition, manifest_file_record, source_archive_record};
 use surface_layers::add_surface_decal_layers;
@@ -113,6 +116,7 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     add_rift_fissure_layers(&mut build)?;
     add_path(&mut build)?;
     add_selection_ring(&mut build)?;
+    add_selection_halo_layer(&mut build)?;
     let surface_stats = add_surface_decal_layers(&catalog, &mut build, &mut texture_atlas)?;
     stats.source_paths.extend(surface_stats.source_paths);
     stats.material_count += surface_stats.material_count;

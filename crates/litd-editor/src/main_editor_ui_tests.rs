@@ -22,11 +22,12 @@ fn runtime_evidence_reports_operational_egui_shell() {
         "composition.stylized_nature_ed11_v1"
     );
     assert!(evidence.minimap_source_path.contains("Stylized_Nature"));
-    assert_eq!(evidence.minimap_feature_count, 310);
+    assert_eq!(evidence.minimap_feature_count, 312);
     assert_eq!(evidence.minimap_area_count, 32);
-    assert_eq!(evidence.minimap_marker_count, 212);
+    assert_eq!(evidence.minimap_marker_count, 214);
     assert_eq!(evidence.minimap_ed11_rift_beacon_marker_count, 6);
     assert_eq!(evidence.minimap_ed11_depth_fog_card_marker_count, 12);
+    assert_eq!(evidence.minimap_ed11_selection_halo_marker_count, 2);
     assert_eq!(evidence.minimap_ed11_branch_fissure_area_count, 12);
     assert_eq!(evidence.minimap_ring_count, 2);
     assert_eq!(

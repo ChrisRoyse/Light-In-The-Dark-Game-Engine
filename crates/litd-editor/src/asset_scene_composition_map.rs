@@ -14,6 +14,7 @@ use super::{
     light_layers::light_layer_map_points,
     placements::asset_placements,
     polyhaven::polyhaven_placements,
+    selection::selection_halo_map_points,
     surface_layers::surface_decal_map_areas,
     terrain::{PATH_SURFACES, RIFT_SURFACES, SELECTION_RINGS, island_outline_xz},
     vfx::{rift_beacon_map_points, rift_fissure_map_areas},
@@ -126,6 +127,7 @@ pub(super) fn composition_map_report(
             }),
     );
     points.extend(light_layer_map_points());
+    points.extend(selection_halo_map_points());
     points.extend(rift_beacon_map_points());
 
     let rings = SELECTION_RINGS
