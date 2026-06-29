@@ -56,6 +56,21 @@ const FOG_VEILS: [FogVeil; 9] = [
     veil([48.0, -8.0, 54.0], 18.0, 18.0, 22.0, 0.17),
 ];
 
+const DEPTH_FOG_CARDS: [FogVeil; 12] = [
+    depth_card([-68.0, 28.0, -52.0], 12.0, 30.0, 26.0, 0.18),
+    depth_card([-34.0, 30.0, -58.0], -8.0, 34.0, 30.0, 0.22),
+    depth_card([2.0, 34.0, -62.0], 0.0, 42.0, 34.0, 0.24),
+    depth_card([38.0, 28.0, -56.0], 8.0, 34.0, 30.0, 0.21),
+    depth_card([70.0, 22.0, -46.0], -14.0, 30.0, 25.0, 0.18),
+    depth_card([-76.0, 6.0, -8.0], 64.0, 24.0, 22.0, 0.16),
+    depth_card([76.0, 7.0, -6.0], -62.0, 24.0, 22.0, 0.16),
+    depth_card([-54.0, 4.0, 32.0], -28.0, 26.0, 18.0, 0.14),
+    depth_card([55.0, 4.0, 30.0], 28.0, 26.0, 18.0, 0.14),
+    depth_card([-18.0, 7.0, 44.0], -6.0, 28.0, 18.0, 0.13),
+    depth_card([18.0, 7.0, 44.0], 6.0, 28.0, 18.0, 0.13),
+    depth_card([0.0, 13.0, 18.0], 0.0, 36.0, 20.0, 0.12),
+];
+
 pub(super) fn add_atmospheric_light_layers(
     build: &mut CompositionBuild,
 ) -> Result<(), EngineError> {
@@ -65,6 +80,9 @@ pub(super) fn add_atmospheric_light_layers(
     }
     for veil in FOG_VEILS {
         add_fog_veil(build, veil)?;
+    }
+    for card in DEPTH_FOG_CARDS {
+        add_fog_veil(build, card)?;
     }
     if build.mesh_primitives <= start_primitives {
         return invalid_composition(
@@ -76,7 +94,8 @@ pub(super) fn add_atmospheric_light_layers(
 }
 
 pub(super) fn light_layer_map_points() -> Vec<EditorWorldMapPoint> {
-    let mut points = Vec::with_capacity(LIGHT_POOLS.len() + FOG_VEILS.len());
+    let mut points =
+        Vec::with_capacity(LIGHT_POOLS.len() + FOG_VEILS.len() + DEPTH_FOG_CARDS.len());
     points.extend(LIGHT_POOLS.iter().map(|pool| EditorWorldMapPoint {
         kind: light_pool_kind(*pool).to_string(),
         world_xz: pool.center_xz,
@@ -86,6 +105,11 @@ pub(super) fn light_layer_map_points() -> Vec<EditorWorldMapPoint> {
         kind: "atmospheric_fog_veil".to_string(),
         world_xz: [veil.center[0], veil.center[2]],
         radius: (veil.width.max(veil.height) * 0.25).max(1.0),
+    }));
+    points.extend(DEPTH_FOG_CARDS.iter().map(|card| EditorWorldMapPoint {
+        kind: "ed11_depth_fog_card".to_string(),
+        world_xz: [card.center[0], card.center[2]],
+        radius: (card.width.max(card.height) * 0.25).max(1.0),
     }));
     points
 }
@@ -277,6 +301,22 @@ const fn veil(
     }
 }
 
+const fn depth_card(
+    center: [f32; 3],
+    yaw_degrees: f32,
+    width: f32,
+    height: f32,
+    strength: f32,
+) -> FogVeil {
+    FogVeil {
+        center,
+        yaw_degrees,
+        width,
+        height,
+        color: [0.060, 0.125, 0.190, strength],
+    }
+}
+
 fn light_pool_kind(pool: LightPool) -> &'static str {
     if pool.color[2] > pool.color[0] {
         "cool_light_pool"
@@ -322,7 +362,7 @@ mod tests {
 
         assert_eq!(
             build.mesh_primitives,
-            (LIGHT_POOLS.len() + FOG_VEILS.len()) as u32
+            (LIGHT_POOLS.len() + FOG_VEILS.len() + DEPTH_FOG_CARDS.len()) as u32
         );
         assert_eq!(build.indices.len() % 3, 0);
         assert!(build.vertices.len() < 1_800);
@@ -334,7 +374,7 @@ mod tests {
         );
         assert_eq!(
             light_layer_map_points().len(),
-            LIGHT_POOLS.len() + FOG_VEILS.len()
+            LIGHT_POOLS.len() + FOG_VEILS.len() + DEPTH_FOG_CARDS.len()
         );
         assert!(
             light_layer_map_points()
@@ -345,6 +385,13 @@ mod tests {
             light_layer_map_points()
                 .iter()
                 .any(|point| point.kind == "atmospheric_fog_veil")
+        );
+        assert_eq!(
+            light_layer_map_points()
+                .iter()
+                .filter(|point| point.kind == "ed11_depth_fog_card")
+                .count(),
+            DEPTH_FOG_CARDS.len()
         );
     }
 }

@@ -137,6 +137,7 @@ pub struct EditorShellRuntimeEvidence {
     pub minimap_area_count: usize,
     pub minimap_marker_count: usize,
     pub minimap_ed11_rift_beacon_marker_count: usize,
+    pub minimap_ed11_depth_fog_card_marker_count: usize,
     pub minimap_ed11_branch_fissure_area_count: usize,
     pub minimap_ring_count: usize,
     pub minimap_layer_state: String,
