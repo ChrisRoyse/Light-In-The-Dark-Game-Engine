@@ -6,8 +6,7 @@ const BLOOM_INTENSITY: f32 = 1.36;
 const BLOOM_INTENSITY_LABEL: &str = "1.36";
 const EXPOSURE: f32 = 1.02;
 const EXPOSURE_LABEL: &str = "1.02";
-const COLOR_GRADE_LABEL: &str =
-    "contrast=1.16;saturation=1.10;pivot=0.24;shadow_cool=blue;highlight_warm=gold";
+const COLOR_GRADE_LABEL: &str = "contrast=1.16;saturation=1.10;pivot=0.24;shadow_cool=blue;highlight_warm=gold;ed11_cinematic_veil=smoke_vignette_warm_focus";
 pub(super) const BACKGROUND_MODEL_LABEL: &str = "ed11_clear_color_screen_space_atmosphere";
 pub(super) const BACKGROUND_PROFILE_LABEL: &str = "clear=0.022,0.030,0.044;top=0.010,0.026,0.052;horizon=0.080,0.135,0.175;mist_band=0.43;mist_strength=0.34;mask=smoothstep_0.004_0.020";
 

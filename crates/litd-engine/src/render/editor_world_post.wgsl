@@ -93,6 +93,22 @@ fn litd_editor_world_color_grade(color: vec3<f32>) -> vec3<f32> {
     return clamp(mix(vec3<f32>(luma), graded, 1.10), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
+fn litd_editor_world_ed11_cinematic_veil(uv: vec2<f32>, color: vec3<f32>) -> vec3<f32> {
+    let y = clamp(uv.y, 0.0, 1.0);
+    let luma = dot(color, vec3<f32>(0.2126, 0.7152, 0.0722));
+    let smoke_band = exp(-pow((y - 0.38) / 0.30, 2.0)) * 0.16;
+    let low_mist = smoothstep(0.86, 0.48, y) * 0.07;
+    let smoke = clamp(smoke_band + low_mist, 0.0, 0.22);
+    let mist_color = vec3<f32>(0.108, 0.126, 0.138);
+    let highlight_protect = smoothstep(0.52, 0.92, luma) * 0.34;
+    let smoky = mix(color, max(color, mist_color), smoke * (1.0 - highlight_protect));
+    let edge_distance = distance(uv, vec2<f32>(0.50, 0.42));
+    let vignette = smoothstep(0.46, 0.96, edge_distance);
+    let focal_warmth = (1.0 - vignette) * smoothstep(0.18, 0.82, luma);
+    let warmed = smoky + vec3<f32>(0.034, 0.020, 0.008) * focal_warmth;
+    return clamp(warmed * (1.0 - vignette * 0.18), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 fn litd_editor_blank_grid_line(pixel: vec2<f32>, step: f32, width: f32) -> f32 {
     let cell = abs(fract(pixel / step) - vec2<f32>(0.5)) * step;
     let nearest = min(cell.x, cell.y);
@@ -145,5 +161,6 @@ fn litd_editor_world_composite_fs(input: FullscreenOut) -> @location(0) vec4<f32
     let hdr = max((scene_with_background + bloom + blank_grid) * composite.exposure, vec3<f32>(0.0));
     let mapped = litd_editor_world_post_tonemap_aces(hdr);
     let graded = litd_editor_world_color_grade(mapped);
-    return vec4<f32>(pow(graded, vec3<f32>(1.0 / 2.2)), 1.0);
+    let cinematic = litd_editor_world_ed11_cinematic_veil(input.uv, graded);
+    return vec4<f32>(pow(cinematic, vec3<f32>(1.0 / 2.2)), 1.0);
 }

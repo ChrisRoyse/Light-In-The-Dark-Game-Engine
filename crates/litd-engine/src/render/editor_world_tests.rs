@@ -172,6 +172,8 @@ fn editor_world_shader_keeps_hdr_emissive_and_tonemap_contract() {
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_composite_fs"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_post_tonemap_aces"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_color_grade"));
+    assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_ed11_cinematic_veil"));
+    assert!(EDITOR_WORLD_POST_WGSL.contains("smoke_band"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_background_atmosphere"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_clear_background_mask"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("shadow_cool"));
@@ -200,6 +202,7 @@ fn editor_world_evidence_reports_background_atmosphere_contract() {
     );
     assert!(editor_world_post::BACKGROUND_PROFILE_LABEL.contains("clear=0.022,0.030,0.044"));
     assert!(editor_world_post::BACKGROUND_PROFILE_LABEL.contains("mist_band=0.43"));
+    assert!(editor_world_post::EDITOR_WORLD_POST_WGSL.contains("ed11_cinematic_veil"));
 }
 
 fn test_texture(label: &'static str) -> EditorWorldTextureData {
