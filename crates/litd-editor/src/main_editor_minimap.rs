@@ -160,8 +160,7 @@ impl EditorShellRuntime {
         }
         let projection = MapProjection::new(&self.minimap.map, plot)?;
         let xz = projection.unproject(pointer)?;
-        self.plan.viewport.camera.target_world.x = xz[0];
-        self.plan.viewport.camera.target_world.z = xz[1];
+        self.set_world_view_camera_target_xz(xz)?;
         self.minimap_navigation_count += 1;
         self.last_minimap_navigation_xz = Some(xz);
         Ok(true)

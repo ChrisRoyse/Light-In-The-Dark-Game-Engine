@@ -3,8 +3,10 @@ use litd_editor::asset_scene::{EditorAssetSceneReport, EditorFoliageReport};
 use litd_editor::asset_vault::AssetVaultCatalog;
 use litd_editor::play::{PlayCameraRig, PlaySession};
 use litd_editor::shell::{
-    DockPanelKind, EditorMode, EditorShellPlan, build_editor_shell_plan, persist_shell_state,
-    pop_out_panel, reattach_panel, rect_summary, restore_shell_state, switch_editor_mode,
+    DockPanelKind, EditorMode, EditorShellPlan, WorldViewCameraControlInput,
+    apply_world_view_camera_control as apply_shell_camera_control, build_editor_shell_plan,
+    persist_shell_state, pop_out_panel, reattach_panel, rect_summary, restore_shell_state,
+    set_world_view_camera_target_xz as shell_set_world_view_camera_target_xz, switch_editor_mode,
 };
 use litd_engine::{
     EngineError,
@@ -387,6 +389,38 @@ impl EditorShellRuntime {
             yaw_degrees: camera.yaw_degrees,
             pitch_degrees: camera.pitch_degrees,
         }
+    }
+
+    pub(super) fn apply_world_view_camera_control(
+        &mut self,
+        input: WorldViewCameraControlInput,
+    ) -> Result<bool, EngineError> {
+        if !input.has_motion() {
+            return Ok(false);
+        }
+        let before = self.plan.viewport.camera;
+        let next = apply_shell_camera_control(before, self.plan.viewport.world_bounds, input)?;
+        if next == before {
+            return Ok(false);
+        }
+        self.plan.viewport.camera = next;
+        self.plan.validate()?;
+        self.shell_state.save_plan(&self.plan)?;
+        Ok(true)
+    }
+
+    pub(super) fn set_world_view_camera_target_xz(
+        &mut self,
+        target_xz: [f32; 2],
+    ) -> Result<(), EngineError> {
+        let next = shell_set_world_view_camera_target_xz(
+            self.plan.viewport.camera,
+            self.plan.viewport.world_bounds,
+            target_xz,
+        )?;
+        self.plan.viewport.camera = next;
+        self.plan.validate()?;
+        self.shell_state.save_plan(&self.plan)
     }
 
     fn inspector_docked(&self) -> bool {

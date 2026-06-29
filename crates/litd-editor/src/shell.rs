@@ -8,9 +8,16 @@ use litd_engine::{
     render::ui::{HudLayoutPreset, HudRegionKind, UiRect, UiRenderSettings, reference_hud_layout},
 };
 
+#[path = "shell_camera.rs"]
+mod shell_camera;
 #[path = "shell_state.rs"]
 mod shell_state;
 
+pub use shell_camera::{
+    ED11_BIRD_EYE_CAMERA_PROFILE_ID, WorldViewCameraControlInput, apply_world_view_camera_control,
+    clamp_world_view_camera_to_profile, ed11_bird_eye_default_camera,
+    previous_schema_eight_stock_camera, set_world_view_camera_target_xz,
+};
 pub use shell_state::{
     DockPanelPersistence, EditorShellPersistence, ToolInspectorState, WorldViewCameraState,
     persist_shell_state, pop_out_panel, reattach_panel, restore_shell_state, switch_editor_mode,
@@ -323,12 +330,7 @@ pub fn build_editor_shell_plan(settings: UiRenderSettings) -> Result<EditorShell
             egui_id: "editor.viewport.world".to_string(),
             rect_px: viewport_rect,
             world_bounds: Aabb::from_center_half_extents(Vec3::ZERO, Vec3::splat(128.0))?,
-            camera: WorldViewCameraState {
-                target_world: Vec3::new(0.0, 0.0, -22.0),
-                distance: 165.0,
-                yaw_degrees: 38.0,
-                pitch_degrees: -44.0,
-            },
+            camera: shell_camera::ed11_bird_eye_default_camera(),
             live_engine_view: true,
         },
         active_inspector: shell_state::inspector_for_mode(EditorMode::Terrain),

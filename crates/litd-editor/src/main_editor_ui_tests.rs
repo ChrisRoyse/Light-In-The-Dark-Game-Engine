@@ -73,7 +73,7 @@ fn runtime_evidence_reports_operational_egui_shell() {
     assert_eq!(evidence.last_minimap_navigation, "none");
     assert_eq!(
         evidence.minimap_viewport_world_rect,
-        "-40.3,-48.4->40.3,4.4"
+        "-41.0,-46.9->41.0,6.9"
     );
     assert_eq!(evidence.asset_vault_record_count, catalog.record_count());
     assert_eq!(
@@ -244,7 +244,7 @@ fn empty_minimap_scene_keeps_world_outline_and_zero_visible_counts() {
     );
     assert_eq!(
         evidence.minimap_viewport_world_rect,
-        "-40.3,-48.4->40.3,4.4"
+        "-41.0,-46.9->41.0,6.9"
     );
 }
 
@@ -280,8 +280,8 @@ fn minimap_viewport_world_rect_tracks_camera_distance() {
     runtime.plan.viewport.camera.distance = 96.0;
     let after = runtime.evidence().minimap_viewport_world_rect;
 
-    assert_eq!(before, "-40.3,-48.4->40.3,4.4");
-    assert_eq!(after, "-24.4,-38.0->24.4,-6.0");
+    assert_eq!(before, "-41.0,-46.9->41.0,6.9");
+    assert_eq!(after, "-24.4,-36.0->24.4,-4.0");
 }
 
 #[test]
@@ -298,7 +298,7 @@ fn playtest_snaps_to_game_camera_and_stop_restores_edit_view() {
     assert_eq!(runtime.plan.viewport.camera.distance, 104.0);
     assert_eq!(runtime.plan.viewport.camera.pitch_degrees, -82.0);
     assert_ne!(runtime.plan.viewport.camera, edit_camera);
-    assert!(running.saved_edit_snapshot.contains("distance=165.0"));
+    assert!(running.saved_edit_snapshot.contains("distance=168.0"));
     assert!(running.play_session.contains("bodies=1"));
     assert!(running.play_session.contains("visible_instances=1"));
     assert!(running.play_session.contains("rig=TopDown"));
@@ -381,7 +381,7 @@ fn play_camera_rig_selection_persists_to_shell_state_file() {
         )
         .unwrap();
     let saved = std::fs::read_to_string(&state_path).unwrap();
-    assert!(saved.contains("\"schema_version\": 8"));
+    assert!(saved.contains("\"schema_version\": 9"));
     assert!(saved.contains("\"play_camera_rig\": \"FirstPerson\""));
 
     let mut reader = ShellStateStore::new(state_path.clone());
@@ -408,7 +408,9 @@ fn mode_switch_updates_inspector_source_of_truth() {
     assert_eq!(evidence.active_mode, EditorMode::AiCoAuthor);
     assert_eq!(evidence.active_inspector_title, "AI Co-Author");
     assert_eq!(evidence.mode_switch_count, 1);
-    assert!(evidence.camera.contains("distance=165.0"));
+    assert!(evidence.camera.contains("distance=168.0"));
+    assert!(evidence.camera.contains("yaw=45.0"));
+    assert!(evidence.camera.contains("pitch=-60.0"));
 }
 
 #[test]
@@ -425,7 +427,7 @@ fn minimap_center_click_recenters_camera_and_records_evidence() {
     assert!(navigated);
     assert!((runtime.plan.viewport.camera.target_world.x - expected[0]).abs() < 0.01);
     assert!((runtime.plan.viewport.camera.target_world.z - expected[1]).abs() < 0.01);
-    assert_eq!(runtime.plan.viewport.camera.distance, 165.0);
+    assert_eq!(runtime.plan.viewport.camera.distance, 168.0);
     assert_eq!(evidence.minimap_navigation_count, 1);
     assert_eq!(
         evidence.last_minimap_navigation,
@@ -436,6 +438,64 @@ fn minimap_center_click_recenters_camera_and_records_evidence() {
             .camera
             .contains(&format!("target={:.1},0.0,{:.1}", expected[0], expected[1]))
     );
+    let state_text = std::fs::read_to_string(&evidence.state_path).unwrap();
+    let state_json: serde_json::Value = serde_json::from_str(&state_text).unwrap();
+    println!(
+        "minimap_click source_of_truth path={} camera={}",
+        evidence.state_path, state_json["persistence"]["camera"]
+    );
+    assert_eq!(
+        state_json["persistence"]["camera"]["distance"],
+        serde_json::json!(168.0)
+    );
+}
+
+#[test]
+fn world_view_camera_controls_clamp_and_persist_source_of_truth() {
+    let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
+    let before = runtime.evidence();
+    let before_text = std::fs::read_to_string(&before.state_path).unwrap();
+    let before_json: serde_json::Value = serde_json::from_str(&before_text).unwrap();
+    println!(
+        "camera_control before path={} camera={}",
+        before.state_path, before_json["persistence"]["camera"]
+    );
+
+    let changed = runtime
+        .apply_world_view_camera_control(WorldViewCameraControlInput {
+            pan_delta_px: EngineVec2::new(20_000.0, -20_000.0),
+            orbit_delta_px: EngineVec2::new(120.0, 1_000.0),
+            zoom_delta_px: 4_000.0,
+        })
+        .unwrap();
+    let after = runtime.evidence();
+    let after_text = std::fs::read_to_string(&after.state_path).unwrap();
+    let after_json: serde_json::Value = serde_json::from_str(&after_text).unwrap();
+    println!(
+        "camera_control after path={} camera={}",
+        after.state_path, after_json["persistence"]["camera"]
+    );
+
+    assert!(changed);
+    assert_eq!(runtime.plan.viewport.camera.distance, 28.0);
+    assert_eq!(runtime.plan.viewport.camera.pitch_degrees, -72.0);
+    assert!(runtime.plan.viewport.camera.target_world.x >= -128.0);
+    assert!(runtime.plan.viewport.camera.target_world.x <= 128.0);
+    assert!(runtime.plan.viewport.camera.target_world.z >= -128.0);
+    assert!(runtime.plan.viewport.camera.target_world.z <= 128.0);
+    assert_eq!(
+        after_json["persistence"]["camera"]["distance"],
+        serde_json::json!(28.0)
+    );
+    assert_eq!(
+        after_json["persistence"]["camera"]["pitch_degrees"],
+        serde_json::json!(-72.0)
+    );
+    assert_ne!(
+        before_json["persistence"]["camera"],
+        after_json["persistence"]["camera"]
+    );
+    assert!(after.state_save_count > before.state_save_count);
 }
 
 #[test]

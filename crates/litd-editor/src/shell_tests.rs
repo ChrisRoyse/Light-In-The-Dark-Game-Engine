@@ -22,6 +22,7 @@ fn world_view_shell_matches_readme_docked_regions() {
         "410.0,74.0->1548.0,820.0"
     );
     assert!(plan.viewport.live_engine_view);
+    assert_eq!(plan.viewport.camera, ed11_bird_eye_default_camera());
     assert_eq!(plan.active_inspector.mode, EditorMode::Terrain);
     assert_eq!(plan.active_inspector.title, "Doodad Brush");
     assert_eq!(plan.gizmo.mode, TransformGizmoMode::Translate);

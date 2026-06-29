@@ -72,16 +72,32 @@ impl EditorShellRuntime {
                 if self.world_layers.lock_to_game_camera {
                     return;
                 }
+                let mut control = WorldViewCameraControlInput::ZERO;
                 if response.hovered() {
                     let scroll = ui.input(|input| input.raw_scroll_delta.y);
                     if scroll != 0.0 {
-                        self.plan.viewport.camera.distance =
-                            (self.plan.viewport.camera.distance - scroll * 0.08).clamp(96.0, 320.0);
+                        control.zoom_delta_px = scroll;
                     }
                 }
                 if response.dragged() {
-                    self.plan.viewport.camera.yaw_degrees =
-                        (45.0 + response.drag_delta().x * 0.04).rem_euclid(360.0);
+                    let (delta, pan_mode) = ui.input(|input| {
+                        (
+                            input.pointer.delta(),
+                            input.pointer.button_down(egui::PointerButton::Middle)
+                                || input.modifiers.shift,
+                        )
+                    });
+                    let delta = EngineVec2::new(delta.x, delta.y);
+                    if pan_mode {
+                        control.pan_delta_px = delta;
+                    } else {
+                        control.orbit_delta_px = delta;
+                    }
+                }
+                if control.has_motion()
+                    && let Err(err) = self.apply_world_view_camera_control(control)
+                {
+                    tracing::error!(error = %err, "world-view camera control failed");
                 }
             });
     }

@@ -8,7 +8,7 @@ use std::{
 use litd_editor::play::PlayCameraRig;
 use litd_editor::shell::{
     EditorMode, EditorShellPersistence, EditorShellPlan, WorldViewCameraState, persist_shell_state,
-    restore_shell_state, switch_editor_mode,
+    previous_schema_eight_stock_camera, restore_shell_state, switch_editor_mode,
 };
 use litd_engine::{EngineError, math::Vec3, render::ui::UiRenderSettings};
 use serde::{Deserialize, Serialize};
@@ -16,7 +16,8 @@ use tracing::info;
 
 use super::main_editor_world_layers::WorldLayerVisibility;
 
-const STATE_SCHEMA_VERSION: u32 = 8;
+const STATE_SCHEMA_VERSION: u32 = 9;
+const SCHEMA_EIGHT_VERSION: u32 = 8;
 const SCHEMA_SEVEN_VERSION: u32 = 7;
 const SCHEMA_SIX_VERSION: u32 = 6;
 const SCHEMA_FIVE_VERSION: u32 = 5;
@@ -180,6 +181,13 @@ impl ShellStateStore {
         }
         match record.schema_version {
             STATE_SCHEMA_VERSION => {}
+            SCHEMA_EIGHT_VERSION => migrate_previous_stock_camera(
+                &self.path,
+                &mut record.persistence,
+                previous_schema_eight_stock_camera(),
+                default_plan.viewport.camera,
+                "schema 8 ED11 pre-bird-eye profile",
+            )?,
             SCHEMA_SEVEN_VERSION => {}
             SCHEMA_SIX_VERSION => {}
             SCHEMA_FIVE_VERSION => {}
