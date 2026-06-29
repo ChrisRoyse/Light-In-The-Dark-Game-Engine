@@ -102,14 +102,20 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
     assert_eq!(report.base_color_texture_width, 4096);
     assert_eq!(report.base_color_texture_height, 4096);
     assert_eq!(report.base_color_texture_bytes, 67_108_864);
-    assert_eq!(
-        report.normal_texture_source_path,
-        "generated://gltf-spec-default/normal-flat"
+    assert!(
+        report
+            .normal_texture_source_path
+            .starts_with("generated://texture-atlas/stylized-nature-normal?tile_size=512&tiles=")
     );
-    assert_eq!(
-        report.metallic_roughness_texture_source_path,
-        "generated://gltf-spec-default/metallic-roughness"
-    );
+    assert_eq!(report.normal_texture_width, 4096);
+    assert_eq!(report.normal_texture_height, 4096);
+    assert_eq!(report.normal_texture_bytes, 67_108_864);
+    assert!(report.metallic_roughness_texture_source_path.starts_with(
+        "generated://texture-atlas/stylized-nature-metallic-roughness?tile_size=512&tiles="
+    ));
+    assert_eq!(report.metallic_roughness_texture_width, 4096);
+    assert_eq!(report.metallic_roughness_texture_height, 4096);
+    assert_eq!(report.metallic_roughness_texture_bytes, 67_108_864);
     assert!(report.vertex_count > 10_000);
     assert_eq!(report.index_count % 3, 0);
     assert!(report.triangle_count > 75_000);

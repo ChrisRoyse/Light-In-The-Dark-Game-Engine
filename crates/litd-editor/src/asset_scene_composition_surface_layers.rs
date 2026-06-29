@@ -10,12 +10,15 @@ use super::{
     geometry::{CompositionBuild, CompositionStats},
     invalid_composition, manifest_file_record,
     terrain::terrain_height_at,
-    texture_atlas::{AtlasRegion, TextureAtlasBuilder},
+    texture_atlas::{AtlasRegion, MetallicRoughnessSource, TextureAtlasBuilder},
 };
 
 #[derive(Debug, Clone, Copy)]
 struct SurfaceDecal {
-    relative_path: &'static str,
+    base_color_path: &'static str,
+    normal_path: &'static str,
+    metallic_roughness_path: &'static str,
+    metallic_roughness_source: MetallicRoughnessSource,
     center_xz: [f32; 2],
     yaw_degrees: f32,
     half_length: f32,
@@ -33,13 +36,25 @@ pub(super) fn add_surface_decal_layers(
 ) -> Result<CompositionStats, EngineError> {
     let mut stats = CompositionStats::default();
     for decal in SURFACE_DECALS {
-        let record = manifest_file_record(catalog, decal.relative_path)?;
-        let atlas = texture_atlas.region_for_manifest_image(record)?;
+        let base_color = manifest_file_record(catalog, decal.base_color_path)?;
+        let normal = manifest_file_record(catalog, decal.normal_path)?;
+        let metallic_roughness = manifest_file_record(catalog, decal.metallic_roughness_path)?;
+        let is_new_material = !stats.source_paths.contains(&base_color.relative_path);
+        let atlas = texture_atlas.region_for_manifest_pbr(
+            base_color,
+            normal,
+            metallic_roughness,
+            decal.metallic_roughness_source,
+        )?;
         push_decal(build, decal, atlas)?;
-        if stats.source_paths.insert(record.relative_path.clone()) {
+        if is_new_material {
             stats.material_count += 1;
-            stats.texture_count += 1;
-            stats.image_count += 1;
+        }
+        for record in [base_color, normal, metallic_roughness] {
+            if stats.source_paths.insert(record.relative_path.clone()) {
+                stats.texture_count += 1;
+                stats.image_count += 1;
+            }
         }
     }
     Ok(stats)
@@ -75,6 +90,9 @@ const fn ruins_floor(
 ) -> SurfaceDecal {
     decal(
         "sources/polyhaven/surfaces/rabdentse_ruins_wall/4k/textures/rabdentse_ruins_wall_diff_4k.jpg",
+        "sources/polyhaven/surfaces/rabdentse_ruins_wall/4k/textures/rabdentse_ruins_wall_nor_gl_4k.jpg",
+        "sources/polyhaven/surfaces/rabdentse_ruins_wall/4k/textures/rabdentse_ruins_wall_arm_4k.jpg",
+        MetallicRoughnessSource::Arm,
         center_xz,
         yaw_degrees,
         half_length,
@@ -94,6 +112,9 @@ const fn rocky_ground(
 ) -> SurfaceDecal {
     decal(
         "sources/polyhaven/surfaces/rocks_ground_04/4k/textures/rocks_ground_04_diff_4k.jpg",
+        "sources/polyhaven/surfaces/rocks_ground_04/4k/textures/rocks_ground_04_nor_gl_4k.jpg",
+        "sources/polyhaven/surfaces/rocks_ground_04/4k/textures/rocks_ground_04_rough_4k.jpg",
+        MetallicRoughnessSource::RoughnessOnly,
         center_xz,
         yaw_degrees,
         half_length,
@@ -113,6 +134,9 @@ const fn aerial_rock(
 ) -> SurfaceDecal {
     decal(
         "sources/polyhaven/surfaces/aerial_ground_rock/4k/textures/aerial_ground_rock_diff_4k.jpg",
+        "sources/polyhaven/surfaces/aerial_ground_rock/4k/textures/aerial_ground_rock_nor_gl_4k.jpg",
+        "sources/polyhaven/surfaces/aerial_ground_rock/4k/textures/aerial_ground_rock_rough_4k.jpg",
+        MetallicRoughnessSource::RoughnessOnly,
         center_xz,
         yaw_degrees,
         half_length,
@@ -132,6 +156,9 @@ const fn mossy_stone(
 ) -> SurfaceDecal {
     decal(
         "sources/polyhaven/surfaces/mossy_stone_wall/4k/textures/mossy_stone_wall_diff_4k.jpg",
+        "sources/polyhaven/surfaces/mossy_stone_wall/4k/textures/mossy_stone_wall_nor_gl_4k.jpg",
+        "sources/polyhaven/surfaces/mossy_stone_wall/4k/textures/mossy_stone_wall_arm_4k.jpg",
+        MetallicRoughnessSource::Arm,
         center_xz,
         yaw_degrees,
         half_length,
@@ -143,7 +170,10 @@ const fn mossy_stone(
 }
 
 const fn decal(
-    relative_path: &'static str,
+    base_color_path: &'static str,
+    normal_path: &'static str,
+    metallic_roughness_path: &'static str,
+    metallic_roughness_source: MetallicRoughnessSource,
     center_xz: [f32; 2],
     yaw_degrees: f32,
     half_length: f32,
@@ -153,7 +183,10 @@ const fn decal(
     map_kind: &'static str,
 ) -> SurfaceDecal {
     SurfaceDecal {
-        relative_path,
+        base_color_path,
+        normal_path,
+        metallic_roughness_path,
+        metallic_roughness_source,
         center_xz,
         yaw_degrees,
         half_length,
@@ -279,7 +312,7 @@ fn vertex(
         orthogonal_tangent(normal)?,
         uv,
         color,
-        [0.0, 0.86, 0.0, 0.0],
+        [0.0, 0.86, 0.72, 0.0],
     ))
 }
 

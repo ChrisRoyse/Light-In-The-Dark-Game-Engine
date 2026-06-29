@@ -1,4 +1,4 @@
-use litd_engine::{EngineError, render::editor_world::EditorWorldTextureData};
+use litd_engine::EngineError;
 
 use crate::asset_vault::{AssetVaultCatalog, AssetVaultRecord};
 
@@ -65,26 +65,6 @@ pub(super) fn manifest_file_record<'a>(
         );
     }
     Ok(record)
-}
-
-pub(super) fn default_normal_texture() -> Result<EditorWorldTextureData, EngineError> {
-    EditorWorldTextureData::new(
-        "composition-default-normal",
-        "generated://gltf-spec-default/normal-flat",
-        1,
-        1,
-        vec![128, 128, 255, 255],
-    )
-}
-
-pub(super) fn default_metallic_roughness_texture() -> Result<EditorWorldTextureData, EngineError> {
-    EditorWorldTextureData::new(
-        "composition-default-metallic-roughness",
-        "generated://gltf-spec-default/metallic-roughness",
-        1,
-        1,
-        vec![255, 255, 0, 255],
-    )
 }
 
 pub(super) fn invalid_composition<T>(

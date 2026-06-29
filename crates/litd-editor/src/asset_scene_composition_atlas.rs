@@ -9,6 +9,9 @@ const ATLAS_COLUMNS: u32 = 8;
 const ATLAS_ROWS: u32 = 8;
 const ATLAS_SIZE: u32 = TILE_SIZE * ATLAS_COLUMNS;
 const MAX_TILES: usize = (ATLAS_COLUMNS * ATLAS_ROWS) as usize;
+const DEFAULT_BASE_COLOR_RGBA: [u8; 4] = [255, 255, 255, 255];
+const DEFAULT_NORMAL_RGBA: [u8; 4] = [128, 128, 255, 255];
+const DEFAULT_METALLIC_ROUGHNESS_RGBA: [u8; 4] = [255, 255, 0, 255];
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct AtlasRegion {
@@ -36,15 +39,31 @@ struct AtlasTile {
     region: AtlasRegion,
 }
 
+pub(super) struct TextureAtlasData {
+    pub(super) base_color: EditorWorldTextureData,
+    pub(super) normal: EditorWorldTextureData,
+    pub(super) metallic_roughness: EditorWorldTextureData,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(super) enum MetallicRoughnessSource {
+    Arm,
+    RoughnessOnly,
+}
+
 pub(super) struct TextureAtlasBuilder {
-    rgba8: Vec<u8>,
+    base_color_rgba8: Vec<u8>,
+    normal_rgba8: Vec<u8>,
+    metallic_roughness_rgba8: Vec<u8>,
     tiles: Vec<AtlasTile>,
 }
 
 impl TextureAtlasBuilder {
     pub(super) fn new() -> Self {
         let mut atlas = Self {
-            rgba8: vec![255; (ATLAS_SIZE * ATLAS_SIZE * 4) as usize],
+            base_color_rgba8: filled_atlas(DEFAULT_BASE_COLOR_RGBA),
+            normal_rgba8: filled_atlas(DEFAULT_NORMAL_RGBA),
+            metallic_roughness_rgba8: filled_atlas(DEFAULT_METALLIC_ROUGHNESS_RGBA),
             tiles: Vec::new(),
         };
         atlas.tiles.push(AtlasTile {
@@ -87,74 +106,98 @@ impl TextureAtlasBuilder {
         self.push_tile(source_path, image_data)
     }
 
-    pub(super) fn region_for_manifest_image(
+    pub(super) fn region_for_manifest_pbr(
         &mut self,
-        record: &AssetVaultRecord,
+        base_color: &AssetVaultRecord,
+        normal: &AssetVaultRecord,
+        metallic_roughness: &AssetVaultRecord,
+        metallic_roughness_source: MetallicRoughnessSource,
     ) -> Result<AtlasRegion, EngineError> {
         if let Some(tile) = self
             .tiles
             .iter()
-            .find(|tile| tile.source_path == record.relative_path)
+            .find(|tile| tile.source_path == base_color.relative_path)
         {
             return Ok(tile.region);
         }
         if self.tiles.len() >= MAX_TILES {
             return invalid_composition(
                 "atlas.capacity",
-                format!("base-color atlas exceeds {MAX_TILES} texture tiles"),
+                format!("PBR atlas exceeds {MAX_TILES} texture tiles"),
             );
         }
-        let image = image::ImageReader::open(&record.absolute_path)
-            .map_err(|error| EngineError::UiRenderInvalidConfig {
-                field: "editor.asset_scene.composition.atlas.open_image".to_string(),
-                reason: format!(
-                    "{} failed image open: {error}",
-                    record.absolute_path.display()
-                ),
-            })?
-            .decode()
-            .map_err(|error| EngineError::UiRenderInvalidConfig {
-                field: "editor.asset_scene.composition.atlas.decode_image".to_string(),
-                reason: format!(
-                    "{} failed image decode: {error}",
-                    record.absolute_path.display()
-                ),
-            })?
-            .to_rgba8();
-        validate_rgba_image(
-            image.width(),
-            image.height(),
-            image.as_raw(),
-            &record.relative_path,
-        )?;
+        let base_color_image = decode_manifest_rgba(base_color)?;
+        let normal_image = decode_manifest_rgba(normal)?;
+        let metallic_roughness_image = decode_manifest_rgba(metallic_roughness)?;
         let region = AtlasRegion {
             tile_index: self.tiles.len(),
         };
-        self.copy_rgba_to_tile(
+        copy_rgba_to_tile(
+            &mut self.base_color_rgba8,
             region,
-            image.width(),
-            image.height(),
-            image.as_raw(),
-            &record.relative_path,
+            base_color_image.width(),
+            base_color_image.height(),
+            base_color_image.as_raw(),
+            &base_color.relative_path,
+        )?;
+        copy_rgba_to_tile(
+            &mut self.normal_rgba8,
+            region,
+            normal_image.width(),
+            normal_image.height(),
+            normal_image.as_raw(),
+            &normal.relative_path,
+        )?;
+        copy_metallic_roughness_to_tile(
+            &mut self.metallic_roughness_rgba8,
+            region,
+            metallic_roughness_image.width(),
+            metallic_roughness_image.height(),
+            metallic_roughness_image.as_raw(),
+            &metallic_roughness.relative_path,
+            metallic_roughness_source,
         )?;
         self.tiles.push(AtlasTile {
-            source_path: record.relative_path.clone(),
+            source_path: base_color.relative_path.clone(),
             region,
         });
         Ok(region)
     }
 
-    pub(super) fn into_texture_data(self) -> Result<EditorWorldTextureData, EngineError> {
-        EditorWorldTextureData::new(
+    pub(super) fn into_texture_data(self) -> Result<TextureAtlasData, EngineError> {
+        let tile_count = self.tiles.len();
+        let base_color = EditorWorldTextureData::new(
             "composition-base-color-atlas",
             format!(
-                "generated://texture-atlas/stylized-nature-base-color?tile_size={TILE_SIZE}&tiles={}",
-                self.tiles.len()
+                "generated://texture-atlas/stylized-nature-base-color?tile_size={TILE_SIZE}&tiles={tile_count}"
             ),
             ATLAS_SIZE,
             ATLAS_SIZE,
-            self.rgba8,
-        )
+            self.base_color_rgba8,
+        )?;
+        let normal = EditorWorldTextureData::new(
+            "composition-normal-atlas",
+            format!(
+                "generated://texture-atlas/stylized-nature-normal?tile_size={TILE_SIZE}&tiles={tile_count}"
+            ),
+            ATLAS_SIZE,
+            ATLAS_SIZE,
+            self.normal_rgba8,
+        )?;
+        let metallic_roughness = EditorWorldTextureData::new(
+            "composition-metallic-roughness-atlas",
+            format!(
+                "generated://texture-atlas/stylized-nature-metallic-roughness?tile_size={TILE_SIZE}&tiles={tile_count}"
+            ),
+            ATLAS_SIZE,
+            ATLAS_SIZE,
+            self.metallic_roughness_rgba8,
+        )?;
+        Ok(TextureAtlasData {
+            base_color,
+            normal,
+            metallic_roughness,
+        })
     }
 
     fn push_tile(
@@ -172,59 +215,130 @@ impl TextureAtlasBuilder {
         let region = AtlasRegion {
             tile_index: self.tiles.len(),
         };
-        self.copy_image_to_tile(region, image, &source_path)?;
+        copy_image_to_tile(&mut self.base_color_rgba8, region, image, &source_path)?;
         self.tiles.push(AtlasTile {
             source_path,
             region,
         });
         Ok(region)
     }
+}
 
-    fn copy_image_to_tile(
-        &mut self,
-        region: AtlasRegion,
-        image: &gltf::image::Data,
-        source_path: &str,
-    ) -> Result<(), EngineError> {
-        let tile_col = region.tile_index as u32 % ATLAS_COLUMNS;
-        let tile_row = region.tile_index as u32 / ATLAS_COLUMNS;
-        for y in 0..TILE_SIZE {
-            let src_y = y * image.height / TILE_SIZE;
-            for x in 0..TILE_SIZE {
-                let src_x = x * image.width / TILE_SIZE;
-                let rgba = rgba_pixel(image, src_x, src_y, source_path)?;
-                let dst_x = tile_col * TILE_SIZE + x;
-                let dst_y = tile_row * TILE_SIZE + y;
-                let dst = ((dst_y * ATLAS_SIZE + dst_x) * 4) as usize;
-                self.rgba8[dst..dst + 4].copy_from_slice(&rgba);
-            }
-        }
-        Ok(())
+fn filled_atlas(pixel: [u8; 4]) -> Vec<u8> {
+    let mut rgba8 = Vec::with_capacity((ATLAS_SIZE * ATLAS_SIZE * 4) as usize);
+    for _ in 0..(ATLAS_SIZE * ATLAS_SIZE) {
+        rgba8.extend_from_slice(&pixel);
     }
+    rgba8
+}
 
-    fn copy_rgba_to_tile(
-        &mut self,
-        region: AtlasRegion,
-        width: u32,
-        height: u32,
-        pixels: &[u8],
-        source_path: &str,
-    ) -> Result<(), EngineError> {
-        let tile_col = region.tile_index as u32 % ATLAS_COLUMNS;
-        let tile_row = region.tile_index as u32 / ATLAS_COLUMNS;
-        for y in 0..TILE_SIZE {
-            let src_y = y * height / TILE_SIZE;
-            for x in 0..TILE_SIZE {
-                let src_x = x * width / TILE_SIZE;
-                let rgba = rgba_manifest_pixel(width, height, pixels, src_x, src_y, source_path)?;
-                let dst_x = tile_col * TILE_SIZE + x;
-                let dst_y = tile_row * TILE_SIZE + y;
-                let dst = ((dst_y * ATLAS_SIZE + dst_x) * 4) as usize;
-                self.rgba8[dst..dst + 4].copy_from_slice(&rgba);
-            }
+fn decode_manifest_rgba(
+    record: &AssetVaultRecord,
+) -> Result<image::ImageBuffer<image::Rgba<u8>, Vec<u8>>, EngineError> {
+    let image = image::ImageReader::open(&record.absolute_path)
+        .map_err(|error| EngineError::UiRenderInvalidConfig {
+            field: "editor.asset_scene.composition.atlas.open_image".to_string(),
+            reason: format!(
+                "{} failed image open: {error}",
+                record.absolute_path.display()
+            ),
+        })?
+        .decode()
+        .map_err(|error| EngineError::UiRenderInvalidConfig {
+            field: "editor.asset_scene.composition.atlas.decode_image".to_string(),
+            reason: format!(
+                "{} failed image decode: {error}",
+                record.absolute_path.display()
+            ),
+        })?
+        .to_rgba8();
+    validate_rgba_image(
+        image.width(),
+        image.height(),
+        image.as_raw(),
+        &record.relative_path,
+    )?;
+    Ok(image)
+}
+
+fn copy_image_to_tile(
+    target: &mut [u8],
+    region: AtlasRegion,
+    image: &gltf::image::Data,
+    source_path: &str,
+) -> Result<(), EngineError> {
+    let tile_col = region.tile_index as u32 % ATLAS_COLUMNS;
+    let tile_row = region.tile_index as u32 / ATLAS_COLUMNS;
+    for y in 0..TILE_SIZE {
+        let src_y = y * image.height / TILE_SIZE;
+        for x in 0..TILE_SIZE {
+            let src_x = x * image.width / TILE_SIZE;
+            let rgba = rgba_pixel(image, src_x, src_y, source_path)?;
+            write_tile_pixel(target, tile_col, tile_row, x, y, rgba);
         }
-        Ok(())
     }
+    Ok(())
+}
+
+fn copy_rgba_to_tile(
+    target: &mut [u8],
+    region: AtlasRegion,
+    width: u32,
+    height: u32,
+    pixels: &[u8],
+    source_path: &str,
+) -> Result<(), EngineError> {
+    let tile_col = region.tile_index as u32 % ATLAS_COLUMNS;
+    let tile_row = region.tile_index as u32 / ATLAS_COLUMNS;
+    for y in 0..TILE_SIZE {
+        let src_y = y * height / TILE_SIZE;
+        for x in 0..TILE_SIZE {
+            let src_x = x * width / TILE_SIZE;
+            let rgba = rgba_manifest_pixel(width, height, pixels, src_x, src_y, source_path)?;
+            write_tile_pixel(target, tile_col, tile_row, x, y, rgba);
+        }
+    }
+    Ok(())
+}
+
+fn copy_metallic_roughness_to_tile(
+    target: &mut [u8],
+    region: AtlasRegion,
+    width: u32,
+    height: u32,
+    pixels: &[u8],
+    source_path: &str,
+    source: MetallicRoughnessSource,
+) -> Result<(), EngineError> {
+    let tile_col = region.tile_index as u32 % ATLAS_COLUMNS;
+    let tile_row = region.tile_index as u32 / ATLAS_COLUMNS;
+    for y in 0..TILE_SIZE {
+        let src_y = y * height / TILE_SIZE;
+        for x in 0..TILE_SIZE {
+            let src_x = x * width / TILE_SIZE;
+            let rgba = rgba_manifest_pixel(width, height, pixels, src_x, src_y, source_path)?;
+            let packed = match source {
+                MetallicRoughnessSource::Arm => rgba,
+                MetallicRoughnessSource::RoughnessOnly => [255, rgba[1], 0, 255],
+            };
+            write_tile_pixel(target, tile_col, tile_row, x, y, packed);
+        }
+    }
+    Ok(())
+}
+
+fn write_tile_pixel(
+    target: &mut [u8],
+    tile_col: u32,
+    tile_row: u32,
+    x: u32,
+    y: u32,
+    rgba: [u8; 4],
+) {
+    let dst_x = tile_col * TILE_SIZE + x;
+    let dst_y = tile_row * TILE_SIZE + y;
+    let dst = ((dst_y * ATLAS_SIZE + dst_x) * 4) as usize;
+    target[dst..dst + 4].copy_from_slice(&rgba);
 }
 
 fn validate_rgba_image(

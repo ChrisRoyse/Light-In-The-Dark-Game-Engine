@@ -56,10 +56,7 @@ use obj::append_obj_asset_tinted;
 use placements::asset_placements;
 use polyhaven::polyhaven_placements;
 use silhouette::add_floating_cliff_silhouette;
-use sources::{
-    default_metallic_roughness_texture, default_normal_texture, extracted_record,
-    invalid_composition, manifest_file_record, source_archive_record,
-};
+use sources::{extracted_record, invalid_composition, manifest_file_record, source_archive_record};
 use surface_layers::{add_surface_decal_layers, surface_decal_map_areas};
 use terrain::{
     PATH_SURFACES, RIFT_SURFACES, SELECTION_RINGS, add_island_terrain, add_path,
@@ -273,14 +270,21 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     let vertex_count = build.vertices.len();
     let index_count = build.indices.len();
     let mesh_primitives = build.mesh_primitives;
-    let base_color = texture_atlas.into_texture_data()?;
-    let normal = default_normal_texture()?;
-    let metallic_roughness = default_metallic_roughness_texture()?;
+    let atlas_textures = texture_atlas.into_texture_data()?;
+    let base_color = atlas_textures.base_color;
+    let normal = atlas_textures.normal;
+    let metallic_roughness = atlas_textures.metallic_roughness;
     let base_color_texture_source_path = base_color.source_path.clone();
     let base_color_texture_width = base_color.width;
     let base_color_texture_height = base_color.height;
     let base_color_texture_bytes = base_color.rgba8.len();
+    let normal_texture_source_path = normal.source_path.clone();
+    let normal_texture_width = normal.width;
+    let normal_texture_height = normal.height;
     let normal_texture_bytes = normal.rgba8.len();
+    let metallic_roughness_texture_source_path = metallic_roughness.source_path.clone();
+    let metallic_roughness_texture_width = metallic_roughness.width;
+    let metallic_roughness_texture_height = metallic_roughness.height;
     let metallic_roughness_texture_bytes = metallic_roughness.rgba8.len();
     let world_map = composition_map_report(bounds_min.to_array(), bounds_max.to_array())?;
 
@@ -313,14 +317,13 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
             base_color_texture_width,
             base_color_texture_height,
             base_color_texture_bytes,
-            normal_texture_source_path: "generated://gltf-spec-default/normal-flat".to_string(),
-            normal_texture_width: 1,
-            normal_texture_height: 1,
+            normal_texture_source_path,
+            normal_texture_width,
+            normal_texture_height,
             normal_texture_bytes,
-            metallic_roughness_texture_source_path:
-                "generated://gltf-spec-default/metallic-roughness".to_string(),
-            metallic_roughness_texture_width: 1,
-            metallic_roughness_texture_height: 1,
+            metallic_roughness_texture_source_path,
+            metallic_roughness_texture_width,
+            metallic_roughness_texture_height,
             metallic_roughness_texture_bytes,
             vertex_count,
             index_count,
