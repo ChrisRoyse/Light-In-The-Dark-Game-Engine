@@ -8,14 +8,15 @@
   goal tools (`get_goal`, `create_goal`, `update_goal`) for this repo unless
   the operator explicitly asks for that Codex feature. The raw
   `{"detail":"Bad Request"}` interruption is tracked in #1268.
-- If that banner appears, do a bounded source-of-truth readback of
-  `C:\Users\hotra\.codex\logs_2.sqlite` and `goals_1.sqlite`, update #1268,
-  then continue through GitHub issue state. Do not directly edit Codex runtime
-  SQLite; avoid the failing goal request path instead.
-- If `codex features list` already reports `goals stable false` but
-  `thread/goal/set` still appears in the live logs, treat it as stale in-memory
-  TUI state. Restart the Codex session after saving issue state; do not try to
-  repair the runtime SQLite tables directly.
+- If that banner appears, do bounded read-only diagnostics against
+  `C:\Users\hotra\.codex\logs_2.sqlite`, `goals_1.sqlite`, and current Codex
+  feature/config state, then update #1268 and continue through GitHub issue
+  state. Do not directly edit Codex runtime SQLite.
+- Never terminate, restart, close, or otherwise control user programs,
+  terminal tabs, VS Code sessions, browsers, other Codex sessions, or unrelated
+  processes while handling #1268 unless the operator gives that explicit
+  process-control instruction in the current conversation. Record suspected
+  stale process state as evidence only.
 - Keep diagnostics bounded: exact literals, targeted row IDs, count-first
   queries, short substrings, and limited output. Avoid broad recursive scans or
   giant diffs that can create large Codex protocol frames.

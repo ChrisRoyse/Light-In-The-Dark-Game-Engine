@@ -64,5 +64,8 @@ Operational state lives in GitHub issues. For this repo, agents must not use
 Codex goal tools (`get_goal`, `create_goal`, `update_goal`) unless the operator
 explicitly asks for that Codex feature. Treat Codex goal objective/resume state
 as context only. If the raw `{"detail":"Bad Request"}` banner appears, follow
-#1268 with bounded diagnostics and continue through issue state; do not directly
-edit Codex runtime SQLite.
+#1268 with bounded read-only diagnostics and continue through issue state; do
+not directly edit Codex runtime SQLite. Agents must not terminate, restart,
+close, or otherwise control user programs, terminal tabs, VS Code sessions,
+browsers, other Codex sessions, or unrelated processes unless the operator
+explicitly gives that process-control instruction in the current conversation.
