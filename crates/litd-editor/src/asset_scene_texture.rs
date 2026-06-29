@@ -35,8 +35,8 @@ impl PbrTextureRole {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct GltfTextureRef {
-    pub texture_index: usize,
-    pub image_index: usize,
+    pub texture_index: Option<usize>,
+    pub image_index: Option<usize>,
     pub source_relative_path: String,
 }
 
@@ -47,39 +47,45 @@ pub(super) struct PbrTextureSetRef {
     pub metallic_roughness: GltfTextureRef,
 }
 
+impl PbrTextureSetRef {
+    pub fn uses_imported_textures(&self) -> bool {
+        self.base_color.image_index.is_some()
+            || self.normal.image_index.is_some()
+            || self.metallic_roughness.image_index.is_some()
+    }
+
+    pub fn uses_imported_normal_texture(&self) -> bool {
+        self.normal.image_index.is_some()
+    }
+}
+
 pub(super) struct ImportedPbrTextureSet {
     pub base_color: EditorWorldTextureData,
     pub normal: EditorWorldTextureData,
     pub metallic_roughness: EditorWorldTextureData,
 }
 
-pub(super) fn require_pbr_texture_set_ref(
+pub(super) fn resolve_pbr_texture_set_ref(
     material: &gltf::Material<'_>,
     scene_source_relative_path: &str,
 ) -> Result<PbrTextureSetRef, EngineError> {
     let pbr = material.pbr_metallic_roughness();
-    let base_color = pbr.base_color_texture().ok_or_else(|| {
-        missing_texture(
-            PbrTextureRole::BaseColor,
-            "mesh primitive material is missing a PBR baseColorTexture",
-        )
-    })?;
-    let normal = material.normal_texture().ok_or_else(|| {
-        missing_texture(
-            PbrTextureRole::Normal,
-            "mesh primitive material is missing a tangent-space normalTexture",
-        )
-    })?;
-    let metallic_roughness = pbr.metallic_roughness_texture().ok_or_else(|| {
-        missing_texture(
-            PbrTextureRole::MetallicRoughness,
-            "mesh primitive material is missing a PBR metallicRoughnessTexture",
-        )
-    })?;
+    let base_color = pbr
+        .base_color_texture()
+        .map(|texture| texture_ref(texture.texture(), scene_source_relative_path))
+        .unwrap_or_else(|| implicit_texture_ref(PbrTextureRole::BaseColor));
+    let normal = material
+        .normal_texture()
+        .map(|texture| texture_ref(texture.texture(), scene_source_relative_path))
+        .unwrap_or_else(|| implicit_texture_ref(PbrTextureRole::Normal));
+    let metallic_roughness = pbr
+        .metallic_roughness_texture()
+        .map(|texture| texture_ref(texture.texture(), scene_source_relative_path))
+        .unwrap_or_else(|| implicit_texture_ref(PbrTextureRole::MetallicRoughness));
     Ok(PbrTextureSetRef {
-        base_color: texture_ref(base_color.texture(), scene_source_relative_path),
-        normal: texture_ref(normal.texture(), scene_source_relative_path),
-        metallic_roughness: texture_ref(metallic_roughness.texture(), scene_source_relative_path),
+        base_color,
+        normal,
+        metallic_roughness,
     })
 }
 
@@ -103,17 +109,19 @@ fn imported_texture(
     texture_ref: &GltfTextureRef,
     images: &[gltf::image::Data],
 ) -> Result<EditorWorldTextureData, EngineError> {
-    let image =
-        images
-            .get(texture_ref.image_index)
-            .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-                field: format!("editor.asset_scene.gltf.{}.image", role.field()),
-                reason: format!(
-                    "{} references missing imported image {}",
-                    role.human_name(),
-                    texture_ref.image_index
-                ),
-            })?;
+    let Some(image_index) = texture_ref.image_index else {
+        return implicit_texture(role, &texture_ref.source_relative_path);
+    };
+    let image = images
+        .get(image_index)
+        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+            field: format!("editor.asset_scene.gltf.{}.image", role.field()),
+            reason: format!(
+                "{} references missing imported image {}",
+                role.human_name(),
+                image_index
+            ),
+        })?;
     let rgba8 = rgba8_pixels(role, image, &texture_ref.source_relative_path)?;
     EditorWorldTextureData::new(
         role.label(),
@@ -218,18 +226,35 @@ fn invalid_texture_bytes<T>(
     })
 }
 
-fn missing_texture(role: PbrTextureRole, reason: &str) -> EngineError {
-    EngineError::UiRenderInvalidConfig {
-        field: format!("editor.asset_scene.gltf.{}", role.field()),
-        reason: reason.to_string(),
+fn implicit_texture_ref(role: PbrTextureRole) -> GltfTextureRef {
+    GltfTextureRef {
+        texture_index: None,
+        image_index: None,
+        source_relative_path: format!("generated://editor/gltf/{}", role.field()),
     }
+}
+
+fn implicit_texture(
+    role: PbrTextureRole,
+    source_relative_path: &str,
+) -> Result<EditorWorldTextureData, EngineError> {
+    let rgba8 = match role {
+        PbrTextureRole::BaseColor => vec![255, 255, 255, 255],
+        PbrTextureRole::Normal => vec![128, 128, 255, 255],
+        PbrTextureRole::MetallicRoughness => vec![255, 255, 255, 255],
+    };
+    EditorWorldTextureData::new(role.label(), source_relative_path.to_string(), 1, 1, rgba8)
+        .map_err(|error| EngineError::UiRenderInvalidConfig {
+            field: format!("editor.asset_scene.gltf.{}", role.field()),
+            reason: error.to_string(),
+        })
 }
 
 fn texture_ref(texture: gltf::Texture<'_>, scene_source_relative_path: &str) -> GltfTextureRef {
     let image = texture.source();
     GltfTextureRef {
-        texture_index: texture.index(),
-        image_index: image.index(),
+        texture_index: Some(texture.index()),
+        image_index: Some(image.index()),
         source_relative_path: image_source_relative_path(scene_source_relative_path, &image),
     }
 }

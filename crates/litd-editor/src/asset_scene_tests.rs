@@ -110,24 +110,51 @@ fn blank_editor_world_scene_has_zero_authored_geometry_and_valid_map() {
 }
 
 #[test]
-fn flat_color_gltf_mesh_fails_loud_without_base_color_texture() {
+fn flat_color_gltf_mesh_uses_material_defaults_on_world_scene_path() {
     let product =
         real_product("sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf");
     println!(
-        "edge=flat_color_gltf before_product={} before_source={} expected_pbr_texture_set=required",
+        "flat_color_gltf before_product={} before_source={} expected_renderer_path=EditorWorldSceneBuffers",
         product.product_id, product.source_relative_path
     );
 
-    let error = scene_error(&product);
+    let loaded = load_editor_world_asset_scene(&product).unwrap();
+    let report = loaded.report;
 
-    assert!(
-        error.contains("editor.asset_scene.gltf.base_color_texture")
-            || error.contains("editor.asset_scene.gltf.normal_texture")
-            || error.contains("editor.asset_scene.gltf.metallic_roughness_texture")
+    assert_eq!(
+        report.base_color_texture_source_path,
+        "generated://editor/gltf/base_color_texture"
     );
+    assert_eq!(
+        report.normal_texture_source_path,
+        "generated://editor/gltf/normal_texture"
+    );
+    assert_eq!(
+        report.metallic_roughness_texture_source_path,
+        "generated://editor/gltf/metallic_roughness_texture"
+    );
+    assert_eq!(report.base_color_texture_width, 1);
+    assert_eq!(report.normal_texture_width, 1);
+    assert_eq!(report.metallic_roughness_texture_width, 1);
+    assert_eq!(report.base_color_texture_bytes, 4);
+    assert_eq!(report.normal_texture_bytes, 4);
+    assert_eq!(report.metallic_roughness_texture_bytes, 4);
+    assert_eq!(report.vertex_count, 6214);
+    assert_eq!(report.index_count, 17916);
+    assert_eq!(report.triangle_count, 5972);
+    assert_eq!(report.mesh_primitives, 6);
+    assert!((report.fitted_bounds_min[1] - 0.0).abs() < 0.001);
+    assert!(longest_extent(&report) <= 96.001);
     println!(
-        "edge=flat_color_gltf after_product={} error={}",
-        product.product_id, error
+        "flat_color_gltf after_product={} source={} vertices={} indices={} triangles={} primitives={} bounds_min={:?} bounds_max={:?}",
+        product.product_id,
+        report.source_relative_path,
+        report.vertex_count,
+        report.index_count,
+        report.triangle_count,
+        report.mesh_primitives,
+        report.fitted_bounds_min,
+        report.fitted_bounds_max
     );
 }
 

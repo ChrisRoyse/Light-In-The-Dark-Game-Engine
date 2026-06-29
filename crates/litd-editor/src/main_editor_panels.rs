@@ -237,7 +237,8 @@ impl EditorShellRuntime {
             .num_columns(columns)
             .spacing([if short { 6.0 } else { 8.0 }, if short { 6.0 } else { 8.0 }])
             .show(ui, |ui| {
-                for (index, asset) in self.asset_entries.iter().enumerate().take(palette_limit) {
+                for index in 0..self.asset_entries.len().min(palette_limit) {
+                    let asset = self.asset_entries[index].clone();
                     let (rect, response) = ui.allocate_exact_size(
                         egui::vec2(icon_size, icon_size),
                         egui::Sense::click(),
@@ -246,7 +247,7 @@ impl EditorShellRuntime {
                     let response = response
                         .on_hover_text(format!("{}\n{}", asset.source, asset.relative_path));
                     if response.clicked() {
-                        self.selected_asset = index;
+                        self.select_asset(index);
                     }
                     if (index + 1) % columns == 0 {
                         ui.end_row();
@@ -255,7 +256,7 @@ impl EditorShellRuntime {
             });
     }
 
-    fn selected_asset_provenance(&self, ui: &mut egui::Ui) {
+    fn selected_asset_provenance(&mut self, ui: &mut egui::Ui) {
         let asset = self.selected_asset_entry();
         let short_sha = asset.sha256.chars().take(12).collect::<String>();
         ui.separator();
@@ -278,6 +279,7 @@ impl EditorShellRuntime {
                 .size(11.0)
                 .color(TEXT_DIM),
         );
+        self.model_previewer_panel(ui);
     }
 
     fn ai_controls(&mut self, ui: &mut egui::Ui) {

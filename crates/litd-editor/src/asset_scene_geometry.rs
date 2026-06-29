@@ -4,7 +4,7 @@ use litd_engine::{
     render::editor_world::EditorWorldVertex,
 };
 
-use crate::asset_scene_texture::{PbrTextureSetRef, require_pbr_texture_set_ref};
+use crate::asset_scene_texture::{PbrTextureSetRef, resolve_pbr_texture_set_ref};
 
 #[derive(Default)]
 pub(super) struct SceneBuild {
@@ -87,36 +87,58 @@ fn append_primitive(
     if positions.is_empty() {
         return invalid_asset_scene("gltf.positions", "POSITION accessor is empty");
     }
-    let uvs = reader
-        .read_tex_coords(0)
-        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-            field: "editor.asset_scene.gltf.texcoord_0".to_string(),
-            reason: "textured editor world mesh primitive is missing TEXCOORD_0".to_string(),
-        })?
-        .into_f32()
-        .collect::<Vec<_>>();
+    let indices = reader
+        .read_indices()
+        .map(|read| read.into_u32().collect::<Vec<_>>())
+        .unwrap_or_else(|| (0..positions.len() as u32).collect());
+    let material = primitive.material();
+    let pbr_textures = resolve_pbr_texture_set_ref(&material, scene_source_relative_path)?;
+    let uses_imported_textures = pbr_textures.uses_imported_textures();
+    let uses_imported_normal_texture = pbr_textures.uses_imported_normal_texture();
+    let uvs = match reader.read_tex_coords(0) {
+        Some(read) => read.into_f32().collect::<Vec<_>>(),
+        None if uses_imported_textures => {
+            return invalid_asset_scene(
+                "gltf.texcoord_0",
+                "textured editor world mesh primitive is missing TEXCOORD_0",
+            );
+        }
+        None => vec![[0.0, 0.0]; positions.len()],
+    };
     if uvs.len() != positions.len() {
         return invalid_asset_scene(
             "gltf.texcoord_0",
             "TEXCOORD_0 count must match POSITION count",
         );
     }
-    let indices = reader
-        .read_indices()
-        .map(|read| read.into_u32().collect::<Vec<_>>())
-        .unwrap_or_else(|| (0..positions.len() as u32).collect());
-    let material = primitive.material();
-    let pbr_textures = require_pbr_texture_set_ref(&material, scene_source_relative_path)?;
     build.record_pbr_textures(pbr_textures)?;
     let color = material_color(&material)?;
     let pbr = material_pbr(&material)?;
     let tangents = reader.read_tangents().map(|read| read.collect::<Vec<_>>());
     if let Some(normals) = reader.read_normals().map(|read| read.collect::<Vec<_>>()) {
         append_with_normals(
-            positions, normals, tangents, uvs, indices, transform, color, pbr, build,
+            positions,
+            normals,
+            tangents,
+            uvs,
+            indices,
+            transform,
+            color,
+            pbr,
+            uses_imported_normal_texture,
+            build,
         )?;
     } else {
-        append_with_flat_normals(positions, uvs, indices, transform, color, pbr, build)?;
+        append_with_flat_normals(
+            positions,
+            uvs,
+            indices,
+            transform,
+            color,
+            pbr,
+            uses_imported_normal_texture,
+            build,
+        )?;
     }
     build.mesh_primitives += 1;
     Ok(())
@@ -131,6 +153,7 @@ fn append_with_normals(
     transform: Mat4,
     color: [f32; 4],
     pbr: [f32; 4],
+    requires_tangent_space: bool,
     build: &mut SceneBuild,
 ) -> Result<(), EngineError> {
     if normals.len() != positions.len() {
@@ -150,10 +173,14 @@ fn append_with_normals(
         .enumerate()
     {
         let normal = transform_normal(transform, *normal)?;
-        let tangent = if let Some(tangents) = &tangents {
-            transform_tangent(transform, tangents[i], normal)?
+        let tangent = if requires_tangent_space {
+            if let Some(tangents) = &tangents {
+                transform_tangent(transform, tangents[i], normal)?
+            } else {
+                [0.0, 0.0, 0.0, 1.0]
+            }
         } else {
-            [0.0, 0.0, 0.0, 1.0]
+            orthogonal_tangent(normal)?
         };
         build.vertices.push(vertex(
             transform_point(transform, *position)?,
@@ -173,7 +200,7 @@ fn append_with_normals(
         }
         build.indices.push(base + index);
     }
-    if tangents.is_none() {
+    if requires_tangent_space && tangents.is_none() {
         compute_tangents(
             &mut build.vertices,
             &build.indices[index_start..],
@@ -190,6 +217,7 @@ fn append_with_flat_normals(
     transform: Mat4,
     color: [f32; 4],
     pbr: [f32; 4],
+    requires_tangent_space: bool,
     build: &mut SceneBuild,
 ) -> Result<(), EngineError> {
     if indices.len() % 3 != 0 {
@@ -221,20 +249,29 @@ fn append_with_flat_normals(
             );
         }
         let local_base = checked_vertex_base(build.vertices.len())?;
+        let tangent = if requires_tangent_space {
+            [0.0, 0.0, 0.0, 1.0]
+        } else {
+            orthogonal_tangent(normal)?
+        };
         for (point, uv) in points.into_iter().zip(texcoords) {
             build
                 .vertices
-                .push(vertex(point, normal, [0.0, 0.0, 0.0, 1.0], uv, color, pbr)?);
+                .push(vertex(point, normal, tangent, uv, color, pbr)?);
         }
         build
             .indices
             .extend([local_base, local_base + 1, local_base + 2]);
     }
-    compute_tangents(
-        &mut build.vertices,
-        &build.indices[index_start..],
-        base as usize,
-    )
+    if requires_tangent_space {
+        compute_tangents(
+            &mut build.vertices,
+            &build.indices[index_start..],
+            base as usize,
+        )
+    } else {
+        Ok(())
+    }
 }
 
 fn compute_tangents(
@@ -349,6 +386,19 @@ fn transform_tangent(
         return invalid_asset_scene("gltf.tangents", "transformed TANGENT is invalid");
     }
     Ok(tangent.extend(handedness).to_array())
+}
+
+fn orthogonal_tangent(normal: Vec3) -> Result<[f32; 4], EngineError> {
+    let reference = if normal.y.abs() < 0.9 {
+        Vec3::Y
+    } else {
+        Vec3::X
+    };
+    let tangent = reference.cross(normal).normalize_or_zero();
+    if !tangent.is_finite() || tangent == Vec3::ZERO {
+        return invalid_asset_scene("gltf.tangents", "failed to derive tangent from normal");
+    }
+    Ok(tangent.extend(1.0).to_array())
 }
 
 fn position_at(positions: &[[f32; 3]], index: u32) -> Result<Vec3, EngineError> {

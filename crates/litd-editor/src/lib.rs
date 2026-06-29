@@ -1,5 +1,6 @@
 //! Shared editor shell/library code for the `litd-editor` binary and FSV tools.
 
+pub mod asset_previewer;
 pub mod asset_products;
 pub mod asset_scene;
 mod asset_scene_composition;

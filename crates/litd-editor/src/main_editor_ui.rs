@@ -29,6 +29,8 @@ mod main_editor_foliage_authoring;
 mod main_editor_frame;
 #[path = "main_editor_minimap.rs"]
 mod main_editor_minimap;
+#[path = "main_editor_model_previewer.rs"]
+mod main_editor_model_previewer;
 #[path = "main_editor_panels.rs"]
 mod main_editor_panels;
 #[path = "main_editor_persistence.rs"]
@@ -98,6 +100,9 @@ pub struct EditorShellRuntime {
     world_scene_reload_count: u32,
     minimap_navigation_count: u32,
     last_minimap_navigation_xz: Option<[f32; 2]>,
+    model_previewer: Option<litd_editor::asset_previewer::ModelPreviewRuntime>,
+    model_previewer_error: String,
+    model_previewer_load_count: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -224,7 +229,7 @@ impl EditorShellRuntime {
         let asset_entries = build_asset_entries(&asset_vault)?;
         let minimap = EditorMinimapModel::from_scene_report(scene_report)?;
         let world_layers = shell_state.world_layers();
-        Ok(Self {
+        let mut runtime = Self {
             plan,
             shell_state,
             mode_switch_count: 0,
@@ -265,7 +270,12 @@ impl EditorShellRuntime {
             world_scene_reload_count: 0,
             minimap_navigation_count: 0,
             last_minimap_navigation_xz: None,
-        })
+            model_previewer: None,
+            model_previewer_error: String::new(),
+            model_previewer_load_count: 0,
+        };
+        runtime.refresh_model_previewer();
+        Ok(runtime)
     }
 
     pub fn rebuild_for_size(&mut self, width: f32, height: f32) -> Result<(), EngineError> {

@@ -59,7 +59,7 @@ impl EditorShellRuntime {
                                     asset.thumbnail.relative_path(),
                                 ));
                                 if response.clicked() {
-                                    self.selected_asset = index;
+                                    self.select_asset(index);
                                 }
                                 if tile.label_height > 0.0 {
                                     ui.add_sized(
