@@ -16,6 +16,8 @@ mod citadel_detail;
 mod depth_clusters;
 #[path = "asset_scene_composition_dressing.rs"]
 mod dressing;
+#[path = "asset_scene_composition_foliage.rs"]
+mod foliage;
 #[path = "asset_scene_composition_geometry.rs"]
 mod geometry;
 #[path = "asset_scene_composition_gothic.rs"]
@@ -54,6 +56,7 @@ use citadel::{MODULAR_DUNGEON_GLB_ROOT, MODULAR_DUNGEON_KIT_ASSET_ID, citadel_pl
 use citadel_detail::add_citadel_gothic_detail;
 use depth_clusters::depth_cluster_placements;
 use dressing::dressing_placements;
+use foliage::add_foliage_layer;
 use geometry::{CompositionBuild, CompositionStats, append_asset_tinted, bounds};
 use gothic::gothic_placements;
 use kenney::{TOWER_DEFENSE_GLB_ROOT, TOWER_DEFENSE_KIT_ASSET_ID, kenney_skyline_placements};
@@ -115,6 +118,7 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     add_rift_beacon_layers(&mut build)?;
     add_rift_fissure_layers(&mut build)?;
     add_path(&mut build)?;
+    add_foliage_layer(&mut build)?;
     add_selection_ring(&mut build)?;
     add_selection_halo_layer(&mut build)?;
     let surface_stats = add_surface_decal_layers(&catalog, &mut build, &mut texture_atlas)?;

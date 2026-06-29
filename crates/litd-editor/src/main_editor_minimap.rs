@@ -372,6 +372,7 @@ fn marker_color(kind: &str) -> Color32 {
         "atmospheric_fog_veil" => Color32::from_rgb(114, 159, 196),
         "ed11_depth_fog_card" => Color32::from_rgb(126, 178, 214),
         "ed11_selection_halo" => Color32::from_rgb(255, 211, 92),
+        "ed11_foliage_patch" => Color32::from_rgb(113, 150, 88),
         "ed11_blue_rift_beacon" => Color32::from_rgb(48, 205, 255),
         "ed11_lava_rift_beacon" => Color32::from_rgb(255, 112, 48),
         _ => Color32::from_rgb(184, 151, 92),

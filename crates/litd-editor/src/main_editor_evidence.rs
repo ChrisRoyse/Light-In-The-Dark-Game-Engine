@@ -115,6 +115,9 @@ impl EditorShellRuntime {
             minimap_ed11_selection_halo_marker_count: self
                 .minimap
                 .marker_count_by_kind("ed11_selection_halo"),
+            minimap_ed11_foliage_patch_marker_count: self
+                .minimap
+                .marker_count_by_kind("ed11_foliage_patch"),
             minimap_ed11_branch_fissure_area_count: self
                 .minimap
                 .area_count_by_kind("ed11_blue_branch_fissure")
@@ -219,6 +222,7 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_minimap_ed11_rift_beacon_marker_count={}\n\
          shell_minimap_ed11_depth_fog_card_marker_count={}\n\
          shell_minimap_ed11_selection_halo_marker_count={}\n\
+         shell_minimap_ed11_foliage_patch_marker_count={}\n\
          shell_minimap_ed11_branch_fissure_area_count={}\n\
          shell_minimap_ring_count={}\n\
          shell_minimap_layer_state={}\n\
@@ -285,6 +289,7 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.minimap_ed11_rift_beacon_marker_count,
         evidence.minimap_ed11_depth_fog_card_marker_count,
         evidence.minimap_ed11_selection_halo_marker_count,
+        evidence.minimap_ed11_foliage_patch_marker_count,
         evidence.minimap_ed11_branch_fissure_area_count,
         evidence.minimap_ring_count,
         evidence.minimap_layer_state,

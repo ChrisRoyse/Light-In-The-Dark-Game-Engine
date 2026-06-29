@@ -70,7 +70,7 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
     );
     assert_eq!(report.world_map.outline.len(), 64);
     assert_eq!(report.world_map.areas.len(), 32);
-    assert_eq!(report.world_map.points.len(), 214);
+    assert_eq!(report.world_map.points.len(), 232);
     assert_eq!(report.world_map.rings.len(), 2);
     assert!(
         report
@@ -83,7 +83,7 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
         "ED11 world view needs a visible foreground selection ring; rings={:?}",
         report.world_map.rings
     );
-    assert_eq!(report.world_map.feature_count(), 312);
+    assert_eq!(report.world_map.feature_count(), 330);
     assert_map_has_area(&report, "polyhaven_ruins_surface");
     assert_map_has_area(&report, "polyhaven_rocky_surface");
     assert_map_has_area(&report, "polyhaven_mossy_surface");
@@ -120,6 +120,7 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
         "cool_light_pool",
         "atmospheric_fog_veil",
         "ed11_depth_fog_card",
+        "ed11_foliage_patch",
         "ed11_selection_halo",
     ] {
         assert_map_has_point(&report, kind);
@@ -137,6 +138,7 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
     assert_eq!(count_points(&report, "ed11_blue_rift_beacon"), 3);
     assert_eq!(count_points(&report, "ed11_lava_rift_beacon"), 3);
     assert_eq!(count_points(&report, "ed11_depth_fog_card"), 12);
+    assert_eq!(count_points(&report, "ed11_foliage_patch"), 18);
     assert_eq!(count_points(&report, "ed11_selection_halo"), 2);
     println!(
         "asset_scene_default_composition source={} sha={} dependencies={} materials={} textures={} images={} vertices={} indices={} triangles={} primitives={} bounds_min={:?} bounds_max={:?} map_kind={} map_features={}",

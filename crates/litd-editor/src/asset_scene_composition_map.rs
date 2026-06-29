@@ -9,6 +9,7 @@ use super::{
     citadel::citadel_placements,
     depth_clusters::depth_cluster_placements,
     dressing::dressing_placements,
+    foliage::foliage_map_points,
     gothic::gothic_placements,
     kenney::kenney_skyline_placements,
     light_layers::light_layer_map_points,
@@ -127,6 +128,7 @@ pub(super) fn composition_map_report(
             }),
     );
     points.extend(light_layer_map_points());
+    points.extend(foliage_map_points());
     points.extend(selection_halo_map_points());
     points.extend(rift_beacon_map_points());
 
