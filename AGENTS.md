@@ -1,0 +1,33 @@
+# AGENTS.md
+
+## First Rules
+
+- State lives in GitHub issues, not Codex goal state. Start with #780, follow
+  #800, and keep the active issue updated.
+- Do not call Codex goal/status mutation tools (`create_goal`, `update_goal`)
+  for this repo unless the operator explicitly asks for that Codex feature.
+  The raw `{"detail":"Bad Request"}` interruption is tracked in #1268.
+- If that banner appears, do a bounded source-of-truth readback of
+  `C:\Users\hotra\.codex\logs_2.sqlite` and `goals_1.sqlite`, update #1268,
+  then continue through GitHub issue state.
+- Keep diagnostics bounded: exact literals, targeted row IDs, count-first
+  queries, short substrings, and limited output. Avoid broad recursive scans or
+  giant diffs that can create large Codex protocol frames.
+
+## Verification
+
+- Full State Verification must be manual against reality via Synapse/computer
+  control. Tests, logs, return values, generated screenshots, and scripts are
+  supporting evidence only.
+- For editor/window/visual work, bind to the exact live HWND, capture that
+  target, manually inspect the saved bitmap, and separately read stats/logs and
+  any persisted runtime state that can affect the UI.
+- Review relevant `docs/readme/*.png` references before visual/editor/gameplay
+  work; those images are the quality and layout floor.
+
+## Engineering
+
+- No mocks, no silent fallbacks, no workaround behavior. Fail loud with enough
+  structured logging to identify the failing source of truth.
+- Keep the worktree clean. Commit and push verified slices, then update the
+  related issue with evidence paths, hashes, and source-of-truth readback.
