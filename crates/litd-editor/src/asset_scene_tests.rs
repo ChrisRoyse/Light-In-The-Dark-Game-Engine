@@ -135,7 +135,7 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
         "composition.stylized_nature_ed11_v1"
     );
     assert_eq!(report.world_map.outline.len(), 64);
-    assert_eq!(report.world_map.areas.len(), 12);
+    assert_eq!(report.world_map.areas.len(), 20);
     assert_eq!(report.world_map.points.len(), 170);
     assert_eq!(report.world_map.rings.len(), 2);
     assert!(
@@ -149,7 +149,28 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
         "ED11 world view needs a visible foreground selection ring; rings={:?}",
         report.world_map.rings
     );
-    assert!(report.world_map.feature_count() >= 248);
+    assert!(report.world_map.feature_count() >= 256);
+    assert!(
+        report
+            .world_map
+            .areas
+            .iter()
+            .any(|area| area.kind == "polyhaven_ruins_surface")
+    );
+    assert!(
+        report
+            .world_map
+            .areas
+            .iter()
+            .any(|area| area.kind == "polyhaven_rocky_surface")
+    );
+    assert!(
+        report
+            .world_map
+            .areas
+            .iter()
+            .any(|area| area.kind == "polyhaven_mossy_surface")
+    );
     assert!(
         report
             .world_map

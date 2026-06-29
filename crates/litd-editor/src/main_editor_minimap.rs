@@ -310,6 +310,18 @@ fn area_style(kind: &str) -> (Color32, Stroke) {
             Color32::from_rgba_unmultiplied(244, 96, 43, 210),
             Stroke::new(0.8, Color32::from_rgb(255, 142, 73)),
         ),
+        "polyhaven_ruins_surface" => (
+            Color32::from_rgba_unmultiplied(132, 126, 116, 150),
+            Stroke::new(0.7, Color32::from_rgb(170, 156, 128)),
+        ),
+        "polyhaven_rocky_surface" => (
+            Color32::from_rgba_unmultiplied(86, 104, 112, 145),
+            Stroke::new(0.7, Color32::from_rgb(128, 148, 154)),
+        ),
+        "polyhaven_mossy_surface" => (
+            Color32::from_rgba_unmultiplied(66, 112, 86, 135),
+            Stroke::new(0.7, Color32::from_rgb(102, 152, 110)),
+        ),
         _ => (
             Color32::from_rgba_unmultiplied(94, 108, 96, 160),
             Stroke::new(0.8, Color32::from_rgb(120, 128, 112)),

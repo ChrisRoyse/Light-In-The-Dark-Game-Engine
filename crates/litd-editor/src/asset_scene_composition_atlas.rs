@@ -1,5 +1,7 @@
 use litd_engine::{EngineError, render::editor_world::EditorWorldTextureData};
 
+use crate::asset_vault::AssetVaultRecord;
+
 use super::invalid_composition;
 
 const TILE_SIZE: u32 = 512;
@@ -85,6 +87,63 @@ impl TextureAtlasBuilder {
         self.push_tile(source_path, image_data)
     }
 
+    pub(super) fn region_for_manifest_image(
+        &mut self,
+        record: &AssetVaultRecord,
+    ) -> Result<AtlasRegion, EngineError> {
+        if let Some(tile) = self
+            .tiles
+            .iter()
+            .find(|tile| tile.source_path == record.relative_path)
+        {
+            return Ok(tile.region);
+        }
+        if self.tiles.len() >= MAX_TILES {
+            return invalid_composition(
+                "atlas.capacity",
+                format!("base-color atlas exceeds {MAX_TILES} texture tiles"),
+            );
+        }
+        let image = image::ImageReader::open(&record.absolute_path)
+            .map_err(|error| EngineError::UiRenderInvalidConfig {
+                field: "editor.asset_scene.composition.atlas.open_image".to_string(),
+                reason: format!(
+                    "{} failed image open: {error}",
+                    record.absolute_path.display()
+                ),
+            })?
+            .decode()
+            .map_err(|error| EngineError::UiRenderInvalidConfig {
+                field: "editor.asset_scene.composition.atlas.decode_image".to_string(),
+                reason: format!(
+                    "{} failed image decode: {error}",
+                    record.absolute_path.display()
+                ),
+            })?
+            .to_rgba8();
+        validate_rgba_image(
+            image.width(),
+            image.height(),
+            image.as_raw(),
+            &record.relative_path,
+        )?;
+        let region = AtlasRegion {
+            tile_index: self.tiles.len(),
+        };
+        self.copy_rgba_to_tile(
+            region,
+            image.width(),
+            image.height(),
+            image.as_raw(),
+            &record.relative_path,
+        )?;
+        self.tiles.push(AtlasTile {
+            source_path: record.relative_path.clone(),
+            region,
+        });
+        Ok(region)
+    }
+
     pub(super) fn into_texture_data(self) -> Result<EditorWorldTextureData, EngineError> {
         EditorWorldTextureData::new(
             "composition-base-color-atlas",
@@ -142,6 +201,81 @@ impl TextureAtlasBuilder {
         }
         Ok(())
     }
+
+    fn copy_rgba_to_tile(
+        &mut self,
+        region: AtlasRegion,
+        width: u32,
+        height: u32,
+        pixels: &[u8],
+        source_path: &str,
+    ) -> Result<(), EngineError> {
+        let tile_col = region.tile_index as u32 % ATLAS_COLUMNS;
+        let tile_row = region.tile_index as u32 / ATLAS_COLUMNS;
+        for y in 0..TILE_SIZE {
+            let src_y = y * height / TILE_SIZE;
+            for x in 0..TILE_SIZE {
+                let src_x = x * width / TILE_SIZE;
+                let rgba = rgba_manifest_pixel(width, height, pixels, src_x, src_y, source_path)?;
+                let dst_x = tile_col * TILE_SIZE + x;
+                let dst_y = tile_row * TILE_SIZE + y;
+                let dst = ((dst_y * ATLAS_SIZE + dst_x) * 4) as usize;
+                self.rgba8[dst..dst + 4].copy_from_slice(&rgba);
+            }
+        }
+        Ok(())
+    }
+}
+
+fn validate_rgba_image(
+    width: u32,
+    height: u32,
+    pixels: &[u8],
+    source_path: &str,
+) -> Result<(), EngineError> {
+    if width == 0 || height == 0 {
+        return invalid_composition("atlas.image", format!("{source_path} has zero dimensions"));
+    }
+    let expected = (width as usize)
+        .checked_mul(height as usize)
+        .and_then(|count| count.checked_mul(4))
+        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+            field: "editor.asset_scene.composition.atlas.image.bytes".to_string(),
+            reason: format!("{source_path} dimensions overflow byte count"),
+        })?;
+    if pixels.len() != expected {
+        return invalid_composition(
+            "atlas.image.bytes",
+            format!(
+                "{source_path} decoded RGBA byte count {} != expected {expected}",
+                pixels.len()
+            ),
+        );
+    }
+    Ok(())
+}
+
+fn rgba_manifest_pixel(
+    width: u32,
+    height: u32,
+    pixels: &[u8],
+    x: u32,
+    y: u32,
+    source_path: &str,
+) -> Result<[u8; 4], EngineError> {
+    if x >= width || y >= height {
+        return invalid_composition(
+            "atlas.image.coordinates",
+            format!("{source_path} sample coordinate {x},{y} exceeds image dimensions"),
+        );
+    }
+    let offset = ((y as usize * width as usize) + x as usize) * 4;
+    Ok([
+        pixels[offset],
+        pixels[offset + 1],
+        pixels[offset + 2],
+        pixels[offset + 3],
+    ])
 }
 
 fn validate_image(image: &gltf::image::Data, source_path: &str) -> Result<(), EngineError> {

@@ -35,6 +35,8 @@ mod polyhaven;
 mod silhouette;
 #[path = "asset_scene_composition_sources.rs"]
 mod sources;
+#[path = "asset_scene_composition_surface_layers.rs"]
+mod surface_layers;
 #[path = "asset_scene_composition_terrain.rs"]
 mod terrain;
 #[path = "asset_scene_composition_atlas.rs"]
@@ -58,6 +60,7 @@ use sources::{
     default_metallic_roughness_texture, default_normal_texture, extracted_record,
     invalid_composition, manifest_file_record, source_archive_record,
 };
+use surface_layers::{add_surface_decal_layers, surface_decal_map_areas};
 use terrain::{
     PATH_SURFACES, RIFT_SURFACES, SELECTION_RINGS, add_island_terrain, add_path,
     add_selection_ring, island_outline_xz,
@@ -108,6 +111,11 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     add_atmospheric_light_layers(&mut build)?;
     add_path(&mut build)?;
     add_selection_ring(&mut build)?;
+    let surface_stats = add_surface_decal_layers(&catalog, &mut build, &mut texture_atlas)?;
+    stats.source_paths.extend(surface_stats.source_paths);
+    stats.material_count += surface_stats.material_count;
+    stats.texture_count += surface_stats.texture_count;
+    stats.image_count += surface_stats.image_count;
 
     for placement in asset_placements() {
         let relative_path = format!("{STYLIZED_GLTF_ROOT}/{}", placement.file_name);
@@ -348,6 +356,7 @@ fn composition_map_report(
                 points: rift.surface.points_xz(),
             }),
     );
+    areas.extend(surface_decal_map_areas());
 
     let mut points = asset_placements()
         .iter()
