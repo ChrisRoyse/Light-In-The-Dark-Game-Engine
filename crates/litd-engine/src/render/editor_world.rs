@@ -431,6 +431,7 @@ impl EditorWorldRenderer {
             bloom_passes: self.post.bloom_pass_count(),
             bloom_intensity: self.post.bloom_intensity_label(),
             exposure: self.post.exposure_label(),
+            color_grade: self.post.color_grade_label(),
             depth_format: "Depth32Float",
             viewport_rect: format!(
                 "{},{}->{},{}",

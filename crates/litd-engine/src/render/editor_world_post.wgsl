@@ -82,6 +82,14 @@ fn litd_editor_world_post_tonemap_aces(color: vec3<f32>) -> vec3<f32> {
     );
 }
 
+fn litd_editor_world_color_grade(color: vec3<f32>) -> vec3<f32> {
+    let pivot = vec3<f32>(0.26);
+    let contrasted = (color - pivot) * 1.05 + pivot;
+    let lifted = max(contrasted + vec3<f32>(0.006, 0.010, 0.016), vec3<f32>(0.0));
+    let luma = dot(lifted, vec3<f32>(0.2126, 0.7152, 0.0722));
+    return clamp(mix(vec3<f32>(luma), lifted, 1.04), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 fn litd_editor_blank_grid_line(pixel: vec2<f32>, step: f32, width: f32) -> f32 {
     let cell = abs(fract(pixel / step) - vec2<f32>(0.5)) * step;
     let nearest = min(cell.x, cell.y);
@@ -112,5 +120,6 @@ fn litd_editor_world_composite_fs(input: FullscreenOut) -> @location(0) vec4<f32
     let blank_grid = litd_editor_blank_world_grid(input.uv);
     let hdr = max((scene + bloom + blank_grid) * composite.exposure, vec3<f32>(0.0));
     let mapped = litd_editor_world_post_tonemap_aces(hdr);
-    return vec4<f32>(pow(mapped, vec3<f32>(1.0 / 2.2)), 1.0);
+    let graded = litd_editor_world_color_grade(mapped);
+    return vec4<f32>(pow(graded, vec3<f32>(1.0 / 2.2)), 1.0);
 }

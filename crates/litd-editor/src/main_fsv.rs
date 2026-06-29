@@ -169,6 +169,7 @@ pub fn write_fsv_stats(
              world_bloom_passes={}\n\
              world_bloom_intensity={}\n\
              world_exposure={}\n\
+             world_color_grade={}\n\
              world_depth_format={}\n\
              world_viewport_rect={}\n\
              world_vertex_count={}\n\
@@ -275,6 +276,7 @@ pub fn write_fsv_stats(
             snapshot.world.bloom_passes,
             snapshot.world.bloom_intensity,
             snapshot.world.exposure,
+            snapshot.world.color_grade,
             snapshot.world.depth_format,
             snapshot.world.viewport_rect,
             snapshot.world.vertex_count,

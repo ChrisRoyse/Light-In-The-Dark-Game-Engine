@@ -140,7 +140,12 @@ fn litd_editor_world_lighting(input: VertexOut) -> vec3<f32> {
     let emissive_color = input.color_emissive.rgb * emissive_strength;
     let diffuse = base * (1.0 - metallic * 0.55);
     let light_power = world.params.w;
-    var lit = diffuse * (0.08 + ndotl * 0.72 * light_power)
+    let sky_ambient = vec3<f32>(0.105, 0.145, 0.190) *
+        (0.62 + clamp(normal.y, 0.0, 1.0) * 0.35);
+    let ground_bounce = vec3<f32>(0.075, 0.045, 0.030) *
+        clamp(-normal.y, 0.0, 1.0) * 0.22;
+    var lit = diffuse * (0.13 + ndotl * 0.84 * light_power)
+        + diffuse * (sky_ambient + ground_bounce)
         + vec3<f32>(specular * (0.58 + metallic * 0.24) * light_power);
     let energy_surface = smoothstep(1.0, 3.4, emissive_strength);
     lit = mix(lit, base * 0.08 + vec3<f32>(specular) * 0.25, energy_surface * 0.86);
