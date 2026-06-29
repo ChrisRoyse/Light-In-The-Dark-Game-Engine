@@ -5,6 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use litd_editor::play::PlayCameraRig;
 use litd_editor::shell::{
     EditorMode, EditorShellPersistence, EditorShellPlan, WorldViewCameraState, persist_shell_state,
     restore_shell_state, switch_editor_mode,
@@ -15,7 +16,8 @@ use tracing::info;
 
 use super::main_editor_world_layers::WorldLayerVisibility;
 
-const STATE_SCHEMA_VERSION: u32 = 7;
+const STATE_SCHEMA_VERSION: u32 = 8;
+const SCHEMA_SEVEN_VERSION: u32 = 7;
 const SCHEMA_SIX_VERSION: u32 = 6;
 const SCHEMA_FIVE_VERSION: u32 = 5;
 const SCHEMA_FOUR_VERSION: u32 = 4;
@@ -34,6 +36,7 @@ pub struct ShellStateStore {
     loaded_from_disk: bool,
     save_count: u32,
     world_layers: WorldLayerVisibility,
+    play_camera_rig: PlayCameraRig,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -43,6 +46,8 @@ struct ShellStateFile {
     persistence: EditorShellPersistence,
     #[serde(default)]
     world_layers: Option<WorldLayerVisibility>,
+    #[serde(default)]
+    play_camera_rig: Option<PlayCameraRig>,
 }
 
 impl ShellStateStore {
@@ -66,6 +71,7 @@ impl ShellStateStore {
             loaded_from_disk: false,
             save_count: 0,
             world_layers: WorldLayerVisibility::default(),
+            play_camera_rig: PlayCameraRig::default(),
         }
     }
 
@@ -98,13 +104,24 @@ impl ShellStateStore {
         plan: &EditorShellPlan,
         world_layers: WorldLayerVisibility,
     ) -> Result<(), EngineError> {
+        self.save_plan_with_runtime_state(plan, world_layers, self.play_camera_rig)
+    }
+
+    pub fn save_plan_with_runtime_state(
+        &mut self,
+        plan: &EditorShellPlan,
+        world_layers: WorldLayerVisibility,
+        play_camera_rig: PlayCameraRig,
+    ) -> Result<(), EngineError> {
         self.world_layers = world_layers;
+        self.play_camera_rig = play_camera_rig;
         let persistence = persist_shell_state(plan)?;
         let record = ShellStateFile {
             schema_version: STATE_SCHEMA_VERSION,
             record_kind: STATE_RECORD_KIND.to_string(),
             persistence,
             world_layers: Some(world_layers),
+            play_camera_rig: Some(play_camera_rig),
         };
         let json = serde_json::to_string_pretty(&record).map_err(|error| {
             EngineError::SerializationFailed {
@@ -119,6 +136,10 @@ impl ShellStateStore {
 
     pub fn world_layers(&self) -> WorldLayerVisibility {
         self.world_layers
+    }
+
+    pub fn play_camera_rig(&self) -> PlayCameraRig {
+        self.play_camera_rig
     }
 
     pub fn path_display(&self) -> String {
@@ -159,6 +180,7 @@ impl ShellStateStore {
         }
         match record.schema_version {
             STATE_SCHEMA_VERSION => {}
+            SCHEMA_SEVEN_VERSION => {}
             SCHEMA_SIX_VERSION => {}
             SCHEMA_FIVE_VERSION => {}
             SCHEMA_FOUR_VERSION => migrate_previous_stock_camera(
@@ -199,6 +221,7 @@ impl ShellStateStore {
             }
         }
         self.world_layers = record.world_layers.unwrap_or_default();
+        self.play_camera_rig = record.play_camera_rig.unwrap_or_default();
         restore_shell_state(settings, &record.persistence)
     }
 }

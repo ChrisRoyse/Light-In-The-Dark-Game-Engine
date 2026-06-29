@@ -2,7 +2,7 @@ use litd_editor::{
     asset_products::assign_vault_model_to_unit,
     asset_vault::AssetVaultCatalog,
     history::{EditorDocument, EditorObject},
-    play::{PlayCameraRig, PlaySession, PlaySessionState},
+    play::{PlayCameraConfig, PlayCameraPose, PlayCameraRig, PlaySession, PlaySessionState},
     shell::WorldViewCameraState,
 };
 use litd_engine::math::{Transform, Vec3};
@@ -40,14 +40,24 @@ impl EditorShellRuntime {
         }
         self.play_camera_rig = rig;
         let Some(session) = self.play_session.as_mut() else {
+            self.shell_state.save_plan_with_runtime_state(
+                &self.plan,
+                self.world_layers,
+                self.play_camera_rig,
+            )?;
             return Ok(());
         };
         session.set_camera_rig(rig)?;
-        let camera = play_camera_for_rig(rig, play_camera_anchor(session)?)?;
+        let camera = play_camera_from_pose(&session.build.camera_pose)?;
         let mut next = self.plan.clone();
         next.viewport.camera = camera;
         next.validate()?;
         self.plan = next;
+        self.shell_state.save_plan_with_runtime_state(
+            &self.plan,
+            self.world_layers,
+            self.play_camera_rig,
+        )?;
         self.play_rig_switch_count = self.play_rig_switch_count.saturating_add(1);
         tracing::info!(
             rig = ?rig,
@@ -82,11 +92,14 @@ impl EditorShellRuntime {
             .as_ref()
             .map(|session| {
                 format!(
-                    "generation={};bodies={};visible_instances={};draw_batches={};document={};revision={}",
+                    "generation={};bodies={};visible_instances={};draw_batches={};rig={:?};player={};camera={};document={};revision={}",
                     session.generation,
                     session.build.spawned_bodies.len(),
                     session.build.visible_instance_ids.len(),
                     session.build.draw_batches,
+                    session.build.camera_rig,
+                    session.build.camera_pose.player_id,
+                    play_camera_pose_summary(&session.build.camera_pose),
                     session.build.calyx_document_id,
                     session.build.source_revision_id
                 )
@@ -112,8 +125,8 @@ impl EditorShellRuntime {
 
     pub(crate) fn snap_to_game_camera(&mut self) -> Result<(), EngineError> {
         let document = self.play_document_from_vault()?;
-        let session = PlaySession::start(&document, self.play_camera_rig)?;
-        let camera = play_camera_for_rig(self.play_camera_rig, play_camera_anchor(&session)?)?;
+        let session = PlaySession::start_from_document(&document)?;
+        let camera = play_camera_from_pose(&session.build.camera_pose)?;
         let mut next = self.plan.clone();
         next.viewport.camera = camera;
         next.validate()?;
@@ -140,8 +153,8 @@ impl EditorShellRuntime {
             selected_asset: self.selected_asset,
         };
         let document = self.play_document_from_vault()?;
-        let session = PlaySession::start(&document, self.play_camera_rig)?;
-        let camera = play_camera_for_rig(self.play_camera_rig, play_camera_anchor(&session)?)?;
+        let session = PlaySession::start_from_document(&document)?;
+        let camera = play_camera_from_pose(&session.build.camera_pose)?;
         let mut next = self.plan.clone();
         next.viewport.camera = camera;
         next.validate()?;
@@ -216,6 +229,7 @@ impl EditorShellRuntime {
             "calyx://world/editor-shell-playtest",
             "editor-playtest-rev-1",
         )?;
+        document.set_play_camera_config(PlayCameraConfig::preset(self.play_camera_rig))?;
         document.upsert_object(
             EditorObject::new(
                 "unit_playtest_hero",
@@ -239,52 +253,28 @@ pub(super) fn play_camera_rig_label(rig: PlayCameraRig) -> &'static str {
     }
 }
 
-fn play_camera_anchor(session: &PlaySession) -> Result<Vec3, EngineError> {
-    session
-        .source_document
-        .objects
-        .values()
-        .filter(|object| object.kind == "Unit")
-        .min_by(|a, b| a.id.cmp(&b.id))
-        .map(|object| object.transform.translation)
-        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-            field: "editor.shell.runtime.play.camera_anchor".to_string(),
-            reason: "running Playtest document has no Unit camera anchor".to_string(),
-        })
-}
-
-fn play_camera_for_rig(
-    rig: PlayCameraRig,
-    anchor: Vec3,
-) -> Result<WorldViewCameraState, EngineError> {
-    let camera = match rig {
-        PlayCameraRig::TopDown => WorldViewCameraState {
-            target_world: anchor,
-            distance: 104.0,
-            yaw_degrees: 0.0,
-            pitch_degrees: -82.0,
-        },
-        PlayCameraRig::Isometric => WorldViewCameraState {
-            target_world: anchor,
-            distance: 132.0,
-            yaw_degrees: 45.0,
-            pitch_degrees: -55.0,
-        },
-        PlayCameraRig::OverShoulder => WorldViewCameraState {
-            target_world: anchor + Vec3::new(0.0, 12.0, 40.0),
-            distance: 28.0,
-            yaw_degrees: 0.0,
-            pitch_degrees: -15.0,
-        },
-        PlayCameraRig::FirstPerson => WorldViewCameraState {
-            target_world: anchor + Vec3::new(0.0, 7.0, 70.0),
-            distance: 1.0,
-            yaw_degrees: 0.0,
-            pitch_degrees: -2.0,
-        },
+fn play_camera_from_pose(pose: &PlayCameraPose) -> Result<WorldViewCameraState, EngineError> {
+    let camera = WorldViewCameraState {
+        target_world: pose.target_world,
+        distance: pose.distance,
+        yaw_degrees: pose.yaw_degrees,
+        pitch_degrees: pose.pitch_degrees,
     };
     camera.validate()?;
     Ok(camera)
+}
+
+fn play_camera_pose_summary(pose: &PlayCameraPose) -> String {
+    format!(
+        "target={:.1},{:.1},{:.1};distance={:.1};yaw={:.1};pitch={:.1};fov={:.1}",
+        pose.target_world.x,
+        pose.target_world.y,
+        pose.target_world.z,
+        pose.distance,
+        pose.yaw_degrees,
+        pose.pitch_degrees,
+        pose.fov_degrees
+    )
 }
 
 fn camera_summary(camera: WorldViewCameraState) -> String {

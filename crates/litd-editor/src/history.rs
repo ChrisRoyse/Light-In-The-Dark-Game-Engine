@@ -11,6 +11,7 @@ pub use crate::clipboard::{
     ClipboardPasteOptions, ClipboardPasteReport, ClipboardPayload, ClipboardPlacement,
     ClipboardTransform, copy_selection, paste_clipboard, paste_clipboard_with_options,
 };
+use crate::play::PlayCameraConfig;
 use crate::terrain_bulk_ops::{EditorTerrainCell, validate_terrain_cells};
 use crate::terrain_variation::{
     TerrainRandomGroup, TerrainTileVariation, validate_random_groups, validate_tile_variations,
@@ -20,6 +21,8 @@ use crate::terrain_variation::{
 pub struct EditorDocument {
     pub calyx_document_id: String,
     pub revision_id: String,
+    #[serde(default)]
+    pub play_camera_config: PlayCameraConfig,
     #[serde(default)]
     pub asset_products: BTreeMap<String, AssetProduct>,
     pub objects: BTreeMap<String, EditorObject>,
@@ -101,6 +104,7 @@ impl EditorDocument {
         let document = Self {
             calyx_document_id: calyx_document_id.into(),
             revision_id: revision_id.into(),
+            play_camera_config: PlayCameraConfig::default(),
             asset_products: BTreeMap::new(),
             objects: BTreeMap::new(),
             regions: BTreeMap::new(),
@@ -165,6 +169,7 @@ impl EditorDocument {
                 "document and revision ids must be non-empty",
             );
         }
+        self.play_camera_config.validate()?;
         for (product_id, product) in &self.asset_products {
             if product_id != &product.product_id {
                 return invalid_history(
@@ -196,6 +201,12 @@ impl EditorDocument {
         validate_tile_variations(&self.terrain_tile_variations)?;
         validate_random_groups(&self.random_groups)?;
         Ok(())
+    }
+
+    pub fn set_play_camera_config(&mut self, config: PlayCameraConfig) -> Result<(), EngineError> {
+        config.validate()?;
+        self.play_camera_config = config;
+        self.validate()
     }
 }
 

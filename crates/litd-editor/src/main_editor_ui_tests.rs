@@ -301,6 +301,9 @@ fn playtest_snaps_to_game_camera_and_stop_restores_edit_view() {
     assert!(running.saved_edit_snapshot.contains("distance=165.0"));
     assert!(running.play_session.contains("bodies=1"));
     assert!(running.play_session.contains("visible_instances=1"));
+    assert!(running.play_session.contains("rig=TopDown"));
+    assert!(running.play_session.contains("player=player_1"));
+    assert!(running.play_session.contains("fov=42.0"));
     assert_eq!(running.selected_asset_index, 3);
 
     runtime.toggle_playtest().unwrap();
@@ -326,6 +329,7 @@ fn playtest_supports_all_rigs_and_mid_play_perspective_swap() {
     assert_eq!(runtime.plan.viewport.camera.distance, 1.0);
     assert_eq!(runtime.plan.viewport.camera.yaw_degrees, 0.0);
     assert_eq!(runtime.plan.viewport.camera.pitch_degrees, -2.0);
+    assert!(runtime.evidence().play_session.contains("fov=74.0"));
 
     runtime
         .set_play_camera_rig(PlayCameraRig::Isometric)
@@ -347,10 +351,51 @@ fn playtest_supports_all_rigs_and_mid_play_perspective_swap() {
     assert_eq!(top_down.play_camera_rig, "Top-down");
     assert_eq!(top_down.play_rig_switch_count, 3);
     assert!(top_down.play_session.contains("generation=3"));
+    assert!(top_down.play_session.contains("fov=42.0"));
 
     runtime.toggle_playtest().unwrap();
     assert_eq!(runtime.evidence().play_state, "Stopped");
     assert_eq!(runtime.plan.viewport.camera, edit_camera);
+}
+
+#[test]
+fn play_camera_rig_selection_persists_to_shell_state_file() {
+    let state_path = std::env::temp_dir().join(format!(
+        "litd-editor-play-rig-persistence-{}.json",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_file(&state_path);
+    println!("edge=rig_persistence before_exists={}", state_path.exists());
+
+    let settings = UiRenderSettings {
+        viewport_width: 1920.0,
+        viewport_height: 1080.0,
+    };
+    let base = build_editor_shell_plan(settings).unwrap();
+    let mut writer = ShellStateStore::new(state_path.clone());
+    writer
+        .save_plan_with_runtime_state(
+            &base,
+            WorldLayerVisibility::default(),
+            PlayCameraRig::FirstPerson,
+        )
+        .unwrap();
+    let saved = std::fs::read_to_string(&state_path).unwrap();
+    assert!(saved.contains("\"schema_version\": 8"));
+    assert!(saved.contains("\"play_camera_rig\": \"FirstPerson\""));
+
+    let mut reader = ShellStateStore::new(state_path.clone());
+    let _ = reader.load_or_initialize(settings, base).unwrap();
+
+    assert_eq!(reader.play_camera_rig(), PlayCameraRig::FirstPerson);
+    assert!(reader.loaded_from_disk());
+    println!(
+        "edge=rig_persistence after_exists={} state_path={} rig={:?}",
+        state_path.exists(),
+        state_path.display(),
+        reader.play_camera_rig()
+    );
+    let _ = std::fs::remove_file(&state_path);
 }
 
 #[test]

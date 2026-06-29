@@ -2,7 +2,7 @@ use super::*;
 use crate::{
     asset_products::assign_vault_model_to_unit,
     asset_vault::AssetVaultCatalog,
-    history::{EditorDocument, EditorObject},
+    history::{EditorDocument, EditorObject, stable_fingerprint},
 };
 use litd_engine::math::{Transform, Vec3};
 
@@ -15,6 +15,24 @@ fn play_session_builds_sim_snapshot_and_presentation() {
     assert_eq!(session.build.spawned_bodies.len(), 1);
     assert_eq!(session.build.snapshot.bodies.len(), 1);
     assert_eq!(session.build.presentation.instances.len(), 1);
+    assert_eq!(session.build.camera_config.rig, PlayCameraRig::TopDown);
+    assert_eq!(session.build.camera_config.player_id, "player_1");
+    assert_eq!(
+        session.source_document.play_camera_config,
+        session.build.camera_config
+    );
+    assert_eq!(
+        session.build.source_fingerprint,
+        stable_fingerprint(&session.source_document).unwrap()
+    );
+    assert_eq!(session.build.camera_pose.player_id, "player_1");
+    assert_eq!(
+        session.build.camera_pose.target_world,
+        Vec3::new(3.0, 0.0, -6.0)
+    );
+    assert_eq!(session.build.camera_pose.distance, 104.0);
+    assert_eq!(session.build.camera_pose.pitch_degrees, -82.0);
+    assert_eq!(session.build.camera_pose.fov_degrees, 42.0);
     assert!(
         session.build.presentation.instances[0]
             .render_instance
@@ -50,13 +68,138 @@ fn hot_reload_rebuilds_when_document_fingerprint_changes() {
 fn camera_rig_switch_rebuilds_artifact_without_mocking_document() {
     let document = fixture_document();
     let mut session = PlaySession::start(&document, PlayCameraRig::TopDown).unwrap();
+    println!(
+        "edge=rig_switch before_generation={} before_rig={:?} before_camera=target={:.1},{:.1},{:.1};distance={:.1};fov={:.1}",
+        session.generation,
+        session.build.camera_rig,
+        session.build.camera_pose.target_world.x,
+        session.build.camera_pose.target_world.y,
+        session.build.camera_pose.target_world.z,
+        session.build.camera_pose.distance,
+        session.build.camera_pose.fov_degrees
+    );
 
     session.set_camera_rig(PlayCameraRig::OverShoulder).unwrap();
 
     assert_eq!(session.generation, 1);
     assert_eq!(session.build.camera_rig, PlayCameraRig::OverShoulder);
+    assert_eq!(session.build.camera_config.rig, PlayCameraRig::OverShoulder);
+    assert_eq!(
+        session.build.camera_pose.target_world,
+        Vec3::new(3.0, 12.0, 34.0)
+    );
+    assert_eq!(session.build.camera_pose.distance, 28.0);
+    assert_eq!(session.build.camera_pose.fov_degrees, 62.0);
     assert_eq!(session.build.spawned_bodies.len(), 1);
     assert_eq!(session.build.visible_instance_ids, vec![1]);
+    println!(
+        "edge=rig_switch after_generation={} after_rig={:?} after_camera=target={:.1},{:.1},{:.1};distance={:.1};fov={:.1}",
+        session.generation,
+        session.build.camera_rig,
+        session.build.camera_pose.target_world.x,
+        session.build.camera_pose.target_world.y,
+        session.build.camera_pose.target_world.z,
+        session.build.camera_pose.distance,
+        session.build.camera_pose.fov_degrees
+    );
+}
+
+#[test]
+fn per_player_camera_config_persists_into_build_artifact() {
+    let document = fixture_document();
+    let config = PlayCameraConfig::preset(PlayCameraRig::Isometric).for_player("player_2");
+    println!(
+        "edge=per_player before_player={} before_rig={:?}",
+        config.player_id, config.rig
+    );
+
+    let session = PlaySession::start_with_camera_config(&document, config).unwrap();
+
+    assert_eq!(session.build.camera_rig, PlayCameraRig::Isometric);
+    assert_eq!(
+        session.source_document.play_camera_config.rig,
+        PlayCameraRig::Isometric
+    );
+    assert_eq!(
+        session.source_document.play_camera_config.player_id,
+        "player_2"
+    );
+    assert_eq!(session.build.camera_config.player_id, "player_2");
+    assert_eq!(session.build.camera_pose.player_id, "player_2");
+    assert_eq!(
+        session.build.camera_pose.target_world,
+        Vec3::new(3.0, 0.0, -6.0)
+    );
+    assert_eq!(session.build.camera_pose.yaw_degrees, 45.0);
+    assert_eq!(session.build.camera_pose.pitch_degrees, -55.0);
+    println!(
+        "edge=per_player after_config_player={} after_pose_player={} after_rig={:?} after_yaw={:.1} after_pitch={:.1}",
+        session.build.camera_config.player_id,
+        session.build.camera_pose.player_id,
+        session.build.camera_rig,
+        session.build.camera_pose.yaw_degrees,
+        session.build.camera_pose.pitch_degrees
+    );
+}
+
+#[test]
+fn document_owned_camera_config_drives_play_artifact() {
+    let mut document = fixture_document();
+    let default_fingerprint = stable_fingerprint(&document).unwrap();
+    println!(
+        "edge=document_camera before_fingerprint={} before_rig={:?}",
+        default_fingerprint, document.play_camera_config.rig
+    );
+    document
+        .set_play_camera_config(
+            PlayCameraConfig::preset(PlayCameraRig::FirstPerson).for_player("player_3"),
+        )
+        .unwrap();
+    let configured_fingerprint = stable_fingerprint(&document).unwrap();
+
+    let session = PlaySession::start_from_document(&document).unwrap();
+
+    assert_ne!(configured_fingerprint, default_fingerprint);
+    assert_eq!(
+        session.source_document.play_camera_config.player_id,
+        "player_3"
+    );
+    assert_eq!(session.build.camera_rig, PlayCameraRig::FirstPerson);
+    assert_eq!(session.build.camera_config, document.play_camera_config);
+    assert_eq!(session.build.source_fingerprint, configured_fingerprint);
+    assert_eq!(
+        session.build.camera_pose.target_world,
+        Vec3::new(3.0, 7.0, 64.0)
+    );
+    println!(
+        "edge=document_camera after_fingerprint={} after_player={} after_rig={:?} after_camera=target={:.1},{:.1},{:.1};distance={:.1};fov={:.1}",
+        configured_fingerprint,
+        session.build.camera_config.player_id,
+        session.build.camera_rig,
+        session.build.camera_pose.target_world.x,
+        session.build.camera_pose.target_world.y,
+        session.build.camera_pose.target_world.z,
+        session.build.camera_pose.distance,
+        session.build.camera_pose.fov_degrees
+    );
+}
+
+#[test]
+fn invalid_camera_config_fails_loud_before_session_build() {
+    let document = fixture_document();
+    let mut config = PlayCameraConfig::preset(PlayCameraRig::TopDown);
+    config.distance = 0.0;
+    println!(
+        "edge=invalid_camera before_distance={} before_player={}",
+        config.distance, config.player_id
+    );
+
+    let error = PlaySession::start_with_camera_config(&document, config)
+        .unwrap_err()
+        .to_string();
+
+    assert!(error.contains("editor.play.camera.distance"));
+    println!("edge=invalid_camera after_error={error}");
 }
 
 #[test]
@@ -83,7 +226,7 @@ fn fixture_document() -> EditorDocument {
             .with_property("faction", "Dawnward"),
         )
         .unwrap();
-    let record = AssetVaultCatalog::load_default()
+    let record = AssetVaultCatalog::load_default_cached()
         .unwrap()
         .records()
         .iter()

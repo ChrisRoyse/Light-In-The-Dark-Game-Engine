@@ -260,6 +260,7 @@ impl EditorShellRuntime {
         let asset_entries = build_asset_entries(&asset_vault)?;
         let minimap = EditorMinimapModel::from_scene_report(scene_report)?;
         let world_layers = shell_state.world_layers();
+        let play_camera_rig = shell_state.play_camera_rig();
         let mut runtime = Self {
             plan,
             shell_state,
@@ -277,7 +278,7 @@ impl EditorShellRuntime {
             selected_asset: 0,
             asset_entries,
             thumbnail_cache: ThumbnailCache::default(),
-            play_camera_rig: PlayCameraRig::TopDown,
+            play_camera_rig,
             play_session: None,
             saved_edit_snapshot: None,
             play_transition_count: 0,

@@ -20,7 +20,7 @@ fn shell_state_store_writes_and_restores_real_file() {
     writer.save_plan(&popped).unwrap();
 
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 7"));
+    assert!(text.contains("\"schema_version\": 8"));
     assert!(text.contains("\"active_mode\": \"Vfx\""));
     assert!(text.contains("\"world_layers\""));
     assert!(text.contains("\"foliage\": true"));
@@ -60,7 +60,7 @@ fn shell_state_store_persists_world_layer_visibility() {
         .unwrap();
 
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 7"));
+    assert!(text.contains("\"schema_version\": 8"));
     assert!(text.contains("\"foliage\": false"));
     assert!(text.contains("\"grid\": false"));
     assert!(text.contains("\"letterbox_mode\": true"));
@@ -99,7 +99,7 @@ fn schema_six_foliage_only_world_layers_upgrade_with_visible_defaults() {
     assert!(layers.grid);
     assert!(!layers.letterbox_mode);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 7"));
+    assert!(text.contains("\"schema_version\": 8"));
     assert!(text.contains("\"foliage\": false"));
     assert!(text.contains("\"terrain\": true"));
     fs::remove_file(path).unwrap();
@@ -124,7 +124,7 @@ fn schema_one_legacy_default_camera_migrates_to_current_default() {
     assert!(store.loaded_from_disk());
     assert_eq!(restored.viewport.camera, base.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 7"));
+    assert!(text.contains("\"schema_version\": 8"));
     assert!(text.contains("\"distance\": 165.0"));
     assert!(!text.contains("\"distance\": 168.0"));
     fs::remove_file(path).unwrap();
@@ -149,7 +149,7 @@ fn schema_two_previous_default_camera_migrates_to_current_vista() {
     assert!(store.loaded_from_disk());
     assert_eq!(restored.viewport.camera, base.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 7"));
+    assert!(text.contains("\"schema_version\": 8"));
     assert!(text.contains("\"distance\": 165.0"));
     assert!(!text.contains("\"distance\": 128.0"));
     fs::remove_file(path).unwrap();
@@ -174,7 +174,7 @@ fn schema_three_previous_default_camera_migrates_to_current_vista() {
     assert!(store.loaded_from_disk());
     assert_eq!(restored.viewport.camera, base.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 7"));
+    assert!(text.contains("\"schema_version\": 8"));
     assert!(text.contains("\"distance\": 165.0"));
     assert!(!text.contains("\"distance\": 190.0"));
     fs::remove_file(path).unwrap();
@@ -199,7 +199,7 @@ fn schema_four_previous_default_camera_migrates_to_current_vista() {
     assert!(store.loaded_from_disk());
     assert_eq!(restored.viewport.camera, base.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 7"));
+    assert!(text.contains("\"schema_version\": 8"));
     assert!(text.contains("\"distance\": 165.0"));
     assert!(!text.contains("\"distance\": 150.0"));
     fs::remove_file(path).unwrap();
@@ -224,7 +224,7 @@ fn schema_one_custom_camera_is_preserved_while_file_is_upgraded() {
 
     assert_eq!(restored.viewport.camera, custom_plan.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 7"));
+    assert!(text.contains("\"schema_version\": 8"));
     assert!(text.contains("\"distance\": 140.0"));
     assert!(text.contains("\"yaw_degrees\": 22.0"));
     fs::remove_file(path).unwrap();
@@ -250,7 +250,7 @@ fn schema_three_custom_camera_is_preserved_while_file_is_upgraded() {
 
     assert_eq!(restored.viewport.camera, custom_plan.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 7"));
+    assert!(text.contains("\"schema_version\": 8"));
     assert!(text.contains("\"distance\": 136.0"));
     assert!(text.contains("-32.0"));
     fs::remove_file(path).unwrap();
@@ -297,6 +297,7 @@ fn write_test_state_record(path: &Path, schema_version: u32, plan: &EditorShellP
         record_kind: STATE_RECORD_KIND.to_string(),
         persistence: persist_shell_state(plan).unwrap(),
         world_layers: None,
+        play_camera_rig: None,
     };
     let json = serde_json::to_string_pretty(&record).unwrap();
     fs::write(path, json).unwrap();

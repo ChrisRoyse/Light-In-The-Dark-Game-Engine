@@ -5,6 +5,7 @@ use crate::{
         MODEL_SOURCE_SHA256_PROPERTY,
     },
     clipboard::{ClipboardPasteOptions, ClipboardPlacement, ClipboardTransform},
+    play::{PlayCameraConfig, PlayCameraRig},
 };
 use litd_engine::math::{Transform, Vec3};
 use std::{
@@ -227,6 +228,29 @@ fn autosave_record_carries_calyx_ids_and_fingerprint() {
     assert!(record.pending_changes);
     assert_eq!(record.stable_fingerprint.len(), 16);
     assert!(record.stable_ron.contains("unit_knight"));
+}
+
+#[test]
+fn document_play_camera_config_is_validated_and_fingerprinted() {
+    let mut document = fixture_document();
+    let before = stable_fingerprint(&document).unwrap();
+    document
+        .set_play_camera_config(
+            PlayCameraConfig::preset(PlayCameraRig::OverShoulder).for_player("player_2"),
+        )
+        .unwrap();
+    let after = stable_fingerprint(&document).unwrap();
+    let stable_ron = to_stable_ron(&document).unwrap();
+
+    assert_ne!(before, after);
+    assert_eq!(document.play_camera_config.player_id, "player_2");
+    assert!(stable_ron.contains("play_camera_config"));
+    assert!(stable_ron.contains("OverShoulder"));
+
+    let mut invalid = document.clone();
+    invalid.play_camera_config.fov_degrees = 0.0;
+    let error = invalid.validate().unwrap_err().to_string();
+    assert!(error.contains("editor.play.camera.fov"));
 }
 
 #[test]
