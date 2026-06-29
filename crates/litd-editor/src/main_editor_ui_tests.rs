@@ -1,4 +1,5 @@
 use super::*;
+use std::collections::BTreeSet;
 
 #[test]
 fn runtime_evidence_reports_operational_egui_shell() {
@@ -71,6 +72,13 @@ fn runtime_evidence_reports_operational_egui_shell() {
     )));
     assert_ne!(evidence.selected_asset_label, "Unit_Knight");
     assert_eq!(evidence.asset_thumbnail_count, 96);
+    let unique_thumbnails = runtime
+        .asset_entries
+        .iter()
+        .map(|entry| entry.thumbnail.path().to_path_buf())
+        .collect::<BTreeSet<_>>();
+    assert_eq!(unique_thumbnails.len(), evidence.asset_thumbnail_count);
+    assert_eq!(evidence.asset_thumbnail_warm_target_count, 24);
     assert_eq!(evidence.asset_thumbnail_error_count, 0);
     assert!(evidence.selected_asset_thumbnail.contains("Preview"));
 }

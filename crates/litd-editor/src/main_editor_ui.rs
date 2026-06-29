@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use egui::Color32;
 use litd_editor::asset_scene::EditorAssetSceneReport;
 use litd_editor::asset_vault::{AssetVaultCatalog, AssetVaultRecord};
@@ -119,6 +121,7 @@ pub struct EditorShellRuntimeEvidence {
     pub play_rig_switch_count: u32,
     pub selected_asset_index: usize,
     pub asset_thumbnail_count: usize,
+    pub asset_thumbnail_warm_target_count: usize,
     pub asset_thumbnail_loaded_count: usize,
     pub asset_thumbnail_error_count: usize,
     pub selected_asset_thumbnail: String,
@@ -351,33 +354,36 @@ struct AssetEntry {
 }
 
 fn build_asset_entries(catalog: &AssetVaultCatalog) -> Result<Vec<AssetEntry>, EngineError> {
-    let entries = catalog
-        .editor_palette_records(catalog.usable_record_count())
-        .into_iter()
-        .filter_map(|record| match AssetThumbnail::resolve(record) {
-            Ok(Some(thumbnail)) => Some(Ok(AssetEntry {
-                label: asset_label(record),
-                icon: icon_for_asset(record),
-                source: record.source.clone(),
-                relative_path: record.relative_path.clone(),
-                thumbnail,
-            })),
-            Ok(None) => None,
-            Err(error) => Some(Err(error)),
-        })
-        .take(96)
-        .collect::<Result<Vec<_>, EngineError>>()?;
+    let mut entries = Vec::new();
+    let mut thumbnail_paths = BTreeSet::new();
+    for record in catalog.editor_palette_records(catalog.usable_record_count()) {
+        let Some(thumbnail) = AssetThumbnail::resolve(record)? else {
+            continue;
+        };
+        if !thumbnail_paths.insert(thumbnail.path().to_path_buf()) {
+            continue;
+        }
+        entries.push(AssetEntry {
+            label: asset_label(record),
+            icon: icon_for_asset(record),
+            source: record.source.clone(),
+            relative_path: record.relative_path.clone(),
+            thumbnail,
+        });
+        if entries.len() == 96 {
+            break;
+        }
+    }
     if entries.len() < 96 {
         return invalid_shell_runtime(
-            "asset_catalog.thumbnails",
+            "asset_catalog.unique_thumbnails",
             format!(
-                "vault has {} usable records but only {} records with real thumbnails/previews",
+                "vault has {} usable records but only {} unique real thumbnail/previews",
                 catalog.usable_record_count(),
                 entries.len()
             ),
         );
     }
-    let entries = entries.into_iter().collect::<Vec<_>>();
     if entries.is_empty() {
         return invalid_shell_runtime(
             "asset_catalog",

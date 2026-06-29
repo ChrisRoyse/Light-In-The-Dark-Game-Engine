@@ -82,6 +82,8 @@ impl EditorShellRuntime {
             play_rig_switch_count: self.play_rig_switch_count,
             selected_asset_index: self.selected_asset_index(),
             asset_thumbnail_count: self.asset_entries.len(),
+            asset_thumbnail_warm_target_count:
+                main_editor_content_browser::CONTENT_BROWSER_THUMBNAIL_WARM_TARGET,
             asset_thumbnail_loaded_count: self.thumbnail_cache.loaded_count(),
             asset_thumbnail_error_count: self.thumbnail_cache.error_count(),
             selected_asset_thumbnail: self
@@ -253,6 +255,7 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_play_rig_switch_count={}\n\
          shell_selected_asset_index={}\n\
          shell_asset_thumbnail_count={}\n\
+         shell_asset_thumbnail_warm_target_count={}\n\
          shell_asset_thumbnail_loaded_count={}\n\
          shell_asset_thumbnail_error_count={}\n\
          shell_selected_asset_thumbnail={}\n\
@@ -318,6 +321,7 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.play_rig_switch_count,
         evidence.selected_asset_index,
         evidence.asset_thumbnail_count,
+        evidence.asset_thumbnail_warm_target_count,
         evidence.asset_thumbnail_loaded_count,
         evidence.asset_thumbnail_error_count,
         evidence.selected_asset_thumbnail,

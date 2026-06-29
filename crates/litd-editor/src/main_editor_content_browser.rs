@@ -3,11 +3,18 @@ use egui::RichText;
 use super::main_editor_frame::fixed_panel;
 use super::*;
 
+pub(super) const CONTENT_BROWSER_THUMBNAIL_WARM_TARGET: usize = 24;
+
 impl EditorShellRuntime {
     pub(super) fn show_content_browser(&mut self, ctx: &egui::Context) {
         let Some(rect) = self.panel_rect(DockPanelKind::ContentBrowser) else {
             return;
         };
+        self.thumbnail_cache.preload_first(
+            ctx,
+            self.asset_entries.iter().map(|asset| &asset.thumbnail),
+            CONTENT_BROWSER_THUMBNAIL_WARM_TARGET,
+        );
         fixed_panel(ctx, "editor.content_browser", rect, 3, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Content Browser").strong().color(TEXT));

@@ -68,9 +68,36 @@ impl AssetThumbnail {
     pub fn relative_path(&self) -> &str {
         &self.relative_path
     }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
 }
 
 impl ThumbnailCache {
+    pub fn preload_first<'a, I>(&mut self, ctx: &egui::Context, thumbnails: I, limit: usize)
+    where
+        I: IntoIterator<Item = &'a AssetThumbnail>,
+    {
+        for thumbnail in thumbnails {
+            if self.textures.len() >= limit {
+                break;
+            }
+            if self.textures.contains_key(&thumbnail.path)
+                || self.failed_paths.contains(&thumbnail.path)
+            {
+                continue;
+            }
+            if let Err(reason) = self.texture_for(ctx, thumbnail) {
+                tracing::error!(
+                    path = %thumbnail.path.display(),
+                    error = reason,
+                    "asset thumbnail preload failed"
+                );
+            }
+        }
+    }
+
     pub fn draw_thumbnail_or_error(
         &mut self,
         ctx: &egui::Context,
@@ -107,6 +134,9 @@ impl ThumbnailCache {
         ctx: &egui::Context,
         thumbnail: &AssetThumbnail,
     ) -> Result<&TextureHandle, String> {
+        if self.failed_paths.contains(&thumbnail.path) {
+            return Err("thumbnail previously failed to decode".to_string());
+        }
         if !self.textures.contains_key(&thumbnail.path) {
             let image = load_color_image(&thumbnail.path).map_err(|reason| {
                 self.failed_paths.insert(thumbnail.path.clone());
@@ -240,4 +270,53 @@ fn thumbnail_error<T>(
         field: format!("editor.asset_thumbnail.{}", field.into()),
         reason: reason.into(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use litd_editor::asset_vault::AssetVaultCatalog;
+
+    const TEST_WARM_LIMIT: usize = 24;
+
+    #[test]
+    fn preload_first_loads_bounded_real_asset_thumbnails() {
+        let thumbnails = first_unique_real_thumbnails(TEST_WARM_LIMIT);
+        let ctx = egui::Context::default();
+        let mut cache = ThumbnailCache::default();
+
+        cache.preload_first(&ctx, thumbnails.iter(), 12);
+        assert_eq!(cache.loaded_count(), 12);
+        assert_eq!(cache.error_count(), 0);
+
+        cache.preload_first(&ctx, thumbnails.iter(), TEST_WARM_LIMIT);
+        assert_eq!(cache.loaded_count(), TEST_WARM_LIMIT);
+        assert_eq!(cache.error_count(), 0);
+    }
+
+    fn first_unique_real_thumbnails(limit: usize) -> Vec<AssetThumbnail> {
+        let catalog = AssetVaultCatalog::load_default()
+            .expect("real asset vault catalog must load for thumbnail warm test");
+        let mut thumbnails = Vec::new();
+        let mut paths = BTreeSet::new();
+        for record in catalog.editor_palette_records(catalog.usable_record_count()) {
+            let Some(thumbnail) =
+                AssetThumbnail::resolve(record).expect("real asset thumbnail must resolve")
+            else {
+                continue;
+            };
+            if paths.insert(thumbnail.path.clone()) {
+                thumbnails.push(thumbnail);
+            }
+            if thumbnails.len() == limit {
+                break;
+            }
+        }
+        assert_eq!(
+            thumbnails.len(),
+            limit,
+            "real asset vault must provide {limit} unique thumbnails"
+        );
+        thumbnails
+    }
 }
