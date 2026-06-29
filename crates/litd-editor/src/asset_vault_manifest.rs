@@ -1,10 +1,12 @@
 use std::{
     fs,
+    io::Read,
     path::{Component, Path, PathBuf},
 };
 
 use litd_engine::EngineError;
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 
 use crate::asset_vault::AssetVaultRecord;
 
@@ -218,6 +220,56 @@ fn validate_record(
                 record.absolute_path.display(),
                 record.bytes_on_disk,
                 metadata.len()
+            ),
+        );
+    }
+    verify_file_sha256(manifest_path, line, record)?;
+    Ok(())
+}
+
+fn verify_file_sha256(
+    manifest_path: &Path,
+    line: usize,
+    record: &AssetVaultRecord,
+) -> Result<(), EngineError> {
+    let mut file = fs::File::open(&record.absolute_path).map_err(|error| {
+        EngineError::UiRenderInvalidConfig {
+            field: "editor.asset_vault.file.read".to_string(),
+            reason: format!(
+                "{}:{line} failed to open {} for sha256 verification: {error}",
+                manifest_path.display(),
+                record.absolute_path.display()
+            ),
+        }
+    })?;
+    let mut hasher = Sha256::new();
+    let mut buffer = [0_u8; 64 * 1024];
+    loop {
+        let bytes_read =
+            file.read(&mut buffer)
+                .map_err(|error| EngineError::UiRenderInvalidConfig {
+                    field: "editor.asset_vault.file.read".to_string(),
+                    reason: format!(
+                        "{}:{line} failed to read {} for sha256 verification: {error}",
+                        manifest_path.display(),
+                        record.absolute_path.display()
+                    ),
+                })?;
+        if bytes_read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..bytes_read]);
+    }
+    let actual = format!("{:x}", hasher.finalize());
+    if actual != record.sha256.to_ascii_lowercase() {
+        return asset_vault_error(
+            "file.sha256",
+            format!(
+                "{}:{line} {} manifest_sha256={} actual_sha256={}",
+                manifest_path.display(),
+                record.absolute_path.display(),
+                record.sha256,
+                actual
             ),
         );
     }

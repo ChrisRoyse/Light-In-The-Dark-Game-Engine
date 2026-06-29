@@ -85,6 +85,12 @@ The script:
   directories;
 - writes logs under `C:\code\GameEditor\local-asset-vault\logs`.
 
+The editor runtime also stream-verifies the manifest SHA-256 for every loaded
+download and extraction record before it can report the #1242 P0 asset
+foundation status. A missing file, byte-count mismatch, or same-size hash
+mismatch fails startup/evidence generation with `editor.asset_vault.*` fields
+instead of allowing stale or corrupted assets into the editor.
+
 The stable CLI entrypoint remains `scripts\assets\intake_cc0_assets.py`.
 Implementation is split by responsibility under `scripts\assets\asset_intake`:
 `config.py` for allowlisted source policy, `source_*.py` for source adapters,

@@ -131,7 +131,7 @@ impl AssetVaultCatalog {
             licenses: self.license_summary_line(),
             download_bytes_on_disk: self.bytes_by_record_type("download"),
             extraction_bytes_on_disk: self.bytes_by_record_type("extraction"),
-            issue1242_p0_status: "issue1242_p0_asset_foundation_ok",
+            issue1242_p0_status: "issue1242_p0_asset_foundation_hash_verified",
         })
     }
 

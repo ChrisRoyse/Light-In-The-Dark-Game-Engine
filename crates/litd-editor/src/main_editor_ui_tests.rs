@@ -99,7 +99,7 @@ fn runtime_evidence_reports_operational_egui_shell() {
     );
     assert_eq!(
         evidence.asset_vault_issue1242_p0_status,
-        "issue1242_p0_asset_foundation_ok"
+        "issue1242_p0_asset_foundation_hash_verified"
     );
     assert!(evidence.asset_vault_asset_types.contains("model=228"));
     assert!(evidence.asset_vault_asset_types.contains("surface=450"));

@@ -1,10 +1,16 @@
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+use serde_json::json;
+use sha2::{Digest, Sha256};
 
 use super::*;
 
 #[test]
 fn default_catalog_matches_real_local_vault_state() {
-    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let catalog = AssetVaultCatalog::load_default_cached().unwrap();
     let download_record_count = catalog.download_source_counts.values().sum::<usize>();
 
     assert!(catalog.record_count() >= 10_700);
@@ -32,7 +38,7 @@ fn default_catalog_matches_real_local_vault_state() {
     let coverage = catalog.coverage_summary().unwrap();
     assert_eq!(
         coverage.issue1242_p0_status,
-        "issue1242_p0_asset_foundation_ok"
+        "issue1242_p0_asset_foundation_hash_verified"
     );
     assert_eq!(coverage.record_types, "download=15207,extraction=9218");
     assert!(coverage.asset_types.contains("audio=216"));
@@ -61,7 +67,7 @@ fn default_catalog_matches_real_local_vault_state() {
 
 #[test]
 fn default_catalog_contains_real_kenney_audio_corpus() {
-    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let catalog = AssetVaultCatalog::load_default_cached().unwrap();
     let expected_paths = [
         "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg",
         "extracted/kenney/audio/interface-sounds/Audio/click_001.ogg",
@@ -99,7 +105,7 @@ fn verified_download_status_contract_is_strict() {
 
 #[test]
 fn editor_palette_contains_real_kaykit_and_quaternius_files() {
-    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let catalog = AssetVaultCatalog::load_default_cached().unwrap();
     let palette = catalog.editor_palette_records(64);
 
     assert_eq!(palette.len(), 64);
@@ -182,9 +188,161 @@ fn bad_json_manifest_fails_loud_with_line_number() {
     fs::remove_file(path).unwrap();
 }
 
+#[test]
+fn same_size_corrupted_file_fails_loud_with_sha_readback() {
+    let record = small_real_download_record();
+    let (manifest, copied_file) = copied_record_manifest("same-size-corrupt", &record, None);
+    let before_hash = file_sha256(&copied_file);
+    let before_len = fs::metadata(&copied_file).unwrap().len();
+    println!(
+        "edge=same_size_corrupt before_exists={} before_len={} manifest_sha={} actual_sha={}",
+        copied_file.exists(),
+        before_len,
+        record.sha256,
+        before_hash
+    );
+    let mut bytes = fs::read(&copied_file).unwrap();
+    bytes[0] ^= 0x5a;
+    fs::write(&copied_file, &bytes).unwrap();
+
+    let error = AssetVaultCatalog::load_from_manifest(&manifest, "download")
+        .unwrap_err()
+        .to_string();
+    let after_hash = file_sha256(&copied_file);
+    let after_len = fs::metadata(&copied_file).unwrap().len();
+
+    assert_eq!(before_len, after_len);
+    assert_ne!(before_hash, after_hash);
+    assert!(error.contains("editor.asset_vault.file.sha256"));
+    assert!(error.contains(&record.sha256));
+    println!(
+        "edge=same_size_corrupt after_exists={} after_len={} actual_sha={} error={}",
+        copied_file.exists(),
+        after_len,
+        after_hash,
+        error
+    );
+}
+
+#[test]
+fn manifest_sha_mismatch_fails_loud_for_real_copied_file() {
+    let record = small_real_download_record();
+    let bad_hash = "0".repeat(64);
+    let (manifest, copied_file) =
+        copied_record_manifest("manifest-sha-mismatch", &record, Some(&bad_hash));
+    let actual_hash = file_sha256(&copied_file);
+    println!(
+        "edge=manifest_sha_mismatch before_exists={} len={} manifest_sha={} actual_sha={}",
+        copied_file.exists(),
+        fs::metadata(&copied_file).unwrap().len(),
+        bad_hash,
+        actual_hash
+    );
+
+    let error = AssetVaultCatalog::load_from_manifest(&manifest, "download")
+        .unwrap_err()
+        .to_string();
+
+    assert_eq!(actual_hash, record.sha256);
+    assert!(error.contains("editor.asset_vault.file.sha256"));
+    assert!(error.contains(&bad_hash));
+    println!(
+        "edge=manifest_sha_mismatch after_exists={} actual_sha={} error={}",
+        copied_file.exists(),
+        file_sha256(&copied_file),
+        error
+    );
+}
+
+#[test]
+fn manifest_file_missing_fails_loud_after_real_record_copy_removed() {
+    let record = small_real_download_record();
+    let (manifest, copied_file) = copied_record_manifest("missing-copied-file", &record, None);
+    println!(
+        "edge=missing_file before_exists={} len={}",
+        copied_file.exists(),
+        fs::metadata(&copied_file).unwrap().len()
+    );
+    fs::remove_file(&copied_file).unwrap();
+
+    let error = AssetVaultCatalog::load_from_manifest(&manifest, "download")
+        .unwrap_err()
+        .to_string();
+
+    assert!(!copied_file.exists());
+    assert!(error.contains("editor.asset_vault.file.exists"));
+    println!(
+        "edge=missing_file after_exists={} error={}",
+        copied_file.exists(),
+        error
+    );
+}
+
 fn temp_manifest_path(name: &str) -> PathBuf {
     std::env::temp_dir()
         .join("litd-editor-asset-vault-tests")
         .join("manifests")
         .join(format!("{name}-{}.jsonl", std::process::id()))
+}
+
+fn small_real_download_record() -> AssetVaultRecord {
+    let catalog = AssetVaultCatalog::load_default_cached().unwrap();
+    catalog
+        .records()
+        .iter()
+        .find(|record| {
+            record.record_type == "download"
+                && record.bytes_on_disk > 0
+                && record.bytes_on_disk <= 50_000
+                && record.absolute_path.exists()
+        })
+        .expect("real asset vault must contain a small verified download record")
+        .clone()
+}
+
+fn copied_record_manifest(
+    name: &str,
+    source_record: &AssetVaultRecord,
+    sha_override: Option<&str>,
+) -> (PathBuf, PathBuf) {
+    let root = std::env::temp_dir()
+        .join("litd-editor-asset-vault-tests")
+        .join(format!("{name}-{}", std::process::id()));
+    let relative_path = format!(
+        "sources/hash-edge/{}",
+        source_record
+            .absolute_path
+            .file_name()
+            .and_then(|value| value.to_str())
+            .unwrap_or("asset.bin")
+    );
+    let copied_file = root.join(&relative_path);
+    fs::create_dir_all(copied_file.parent().unwrap()).unwrap();
+    fs::copy(&source_record.absolute_path, &copied_file).unwrap();
+    let manifest = root.join("manifests").join("download.jsonl");
+    fs::create_dir_all(manifest.parent().unwrap()).unwrap();
+    let line = json!({
+        "record_type": "download",
+        "source": &source_record.source,
+        "asset_id": &source_record.asset_id,
+        "asset_type": &source_record.asset_type,
+        "title": &source_record.title,
+        "license": &source_record.license,
+        "license_url": &source_record.license_url,
+        "source_url": &source_record.source_url,
+        "relative_path": relative_path,
+        "absolute_path": copied_file.display().to_string(),
+        "bytes_on_disk": fs::metadata(&copied_file).unwrap().len(),
+        "sha256": sha_override.unwrap_or(&source_record.sha256),
+        "status": source_record.status.as_deref().unwrap_or("downloaded"),
+    });
+    fs::write(&manifest, format!("{line}\n")).unwrap();
+    (manifest, copied_file)
+}
+
+fn file_sha256(path: &Path) -> String {
+    let bytes = fs::read(path).unwrap();
+    let mut hasher = Sha256::new();
+    hasher.update(&bytes);
+    format!("{:x}", hasher.finalize())
 }
