@@ -11,6 +11,9 @@ pub use crate::clipboard::{
     ClipboardPasteOptions, ClipboardPasteReport, ClipboardPayload, ClipboardPlacement,
     ClipboardTransform, copy_selection, paste_clipboard, paste_clipboard_with_options,
 };
+use crate::terrain_variation::{
+    TerrainRandomGroup, TerrainTileVariation, validate_random_groups, validate_tile_variations,
+};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EditorDocument {
@@ -23,6 +26,10 @@ pub struct EditorDocument {
     pub regions: BTreeMap<String, EditorRegion>,
     #[serde(default)]
     pub terrain_stamps: BTreeMap<String, EditorTerrainStamp>,
+    #[serde(default)]
+    pub terrain_tile_variations: BTreeMap<String, TerrainTileVariation>,
+    #[serde(default)]
+    pub random_groups: BTreeMap<String, TerrainRandomGroup>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -95,6 +102,8 @@ impl EditorDocument {
             objects: BTreeMap::new(),
             regions: BTreeMap::new(),
             terrain_stamps: BTreeMap::new(),
+            terrain_tile_variations: BTreeMap::new(),
+            random_groups: BTreeMap::new(),
         };
         document.validate()?;
         Ok(document)
@@ -121,6 +130,21 @@ impl EditorDocument {
     pub fn upsert_terrain_stamp(&mut self, stamp: EditorTerrainStamp) -> Result<(), EngineError> {
         stamp.validate()?;
         self.terrain_stamps.insert(stamp.id.clone(), stamp);
+        Ok(())
+    }
+
+    pub fn upsert_terrain_tile_variation(
+        &mut self,
+        tile: TerrainTileVariation,
+    ) -> Result<(), EngineError> {
+        tile.validate()?;
+        self.terrain_tile_variations.insert(tile.id.clone(), tile);
+        Ok(())
+    }
+
+    pub fn upsert_random_group(&mut self, group: TerrainRandomGroup) -> Result<(), EngineError> {
+        group.validate()?;
+        self.random_groups.insert(group.id.clone(), group);
         Ok(())
     }
 
@@ -158,6 +182,8 @@ impl EditorDocument {
         for stamp in self.terrain_stamps.values() {
             stamp.validate()?;
         }
+        validate_tile_variations(&self.terrain_tile_variations)?;
+        validate_random_groups(&self.random_groups)?;
         Ok(())
     }
 }

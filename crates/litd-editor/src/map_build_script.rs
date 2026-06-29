@@ -4,6 +4,7 @@ use litd_engine::EngineError;
 use serde::{Deserialize, Serialize};
 
 use crate::history::{EditorDocument, stable_fingerprint};
+use crate::terrain_variation::{TerrainRandomGroupMember, TerrainRandomGroupMemberKind};
 
 use super::{
     SCHEMA_VERSION, SCRIPT_BUILDER_FINGERPRINT, SCRIPT_BUILDER_ID, SOURCE_ISSUE, invalid_map_build,
@@ -22,6 +23,8 @@ pub struct MapScriptSummary {
     pub object_count: usize,
     pub region_count: usize,
     pub terrain_stamp_count: usize,
+    pub terrain_variation_count: usize,
+    pub random_group_count: usize,
     pub line_count: usize,
 }
 
@@ -68,10 +71,12 @@ pub fn generate_lua_script(document: &EditorDocument) -> Result<String, EngineEr
         document.calyx_document_id, document.revision_id
     ));
     out.push_str(&format!(
-        "-- litd_map_counts objects={} regions={} terrain_stamps={}\n",
+        "-- litd_map_counts objects={} regions={} terrain_stamps={} terrain_variations={} random_groups={}\n",
         document.objects.len(),
         document.regions.len(),
-        document.terrain_stamps.len()
+        document.terrain_stamps.len(),
+        document.terrain_tile_variations.len(),
+        document.random_groups.len()
     ));
     out.push_str("local map = {\n");
     out.push_str(&format!(
@@ -83,6 +88,8 @@ pub fn generate_lua_script(document: &EditorDocument) -> Result<String, EngineEr
     write_objects(&mut out, document);
     write_regions(&mut out, document);
     write_terrain_stamps(&mut out, document);
+    write_terrain_tile_variations(&mut out, document);
+    write_random_groups(&mut out, document);
     out.push_str("}\nreturn map\n");
     Ok(out)
 }
@@ -105,6 +112,8 @@ pub fn parse_generated_map_script(script: &str) -> Result<MapScriptSummary, Engi
         object_count: parse_usize(&counts, "objects")?,
         region_count: parse_usize(&counts, "regions")?,
         terrain_stamp_count: parse_usize(&counts, "terrain_stamps")?,
+        terrain_variation_count: parse_usize(&counts, "terrain_variations")?,
+        random_group_count: parse_usize(&counts, "random_groups")?,
         line_count: script.lines().count(),
     })
 }
@@ -123,6 +132,8 @@ fn validate_script_summary(
         || summary.object_count != document.objects.len()
         || summary.region_count != document.regions.len()
         || summary.terrain_stamp_count != document.terrain_stamps.len()
+        || summary.terrain_variation_count != document.terrain_tile_variations.len()
+        || summary.random_group_count != document.random_groups.len()
     {
         return invalid_map_build(
             "script.summary",
@@ -180,6 +191,62 @@ fn write_terrain_stamps(out: &mut String, document: &EditorDocument) {
         ));
     }
     out.push_str("  },\n");
+}
+
+fn write_terrain_tile_variations(out: &mut String, document: &EditorDocument) {
+    out.push_str("  terrain_tile_variations = {\n");
+    for tile in document.terrain_tile_variations.values() {
+        out.push_str(&format!(
+            "    {{ id = {}, tile_x = {}, tile_z = {}, tileset_id = {}, variation_count = {}, variation_index = {}, seed = {} }},\n",
+            lua_quote(&tile.id),
+            tile.tile_x,
+            tile.tile_z,
+            lua_quote(&tile.tileset_id),
+            tile.variation_count,
+            tile.variation_index,
+            tile.seed
+        ));
+    }
+    out.push_str("  },\n");
+}
+
+fn write_random_groups(out: &mut String, document: &EditorDocument) {
+    out.push_str("  random_groups = {\n");
+    for group in document.random_groups.values() {
+        out.push_str(&format!(
+            "    {{ id = {}, name = {}, seed = {}, members = {} }},\n",
+            lua_quote(&group.id),
+            lua_quote(&group.name),
+            group.seed,
+            lua_random_group_members(&group.members)
+        ));
+    }
+    out.push_str("  },\n");
+}
+
+fn lua_random_group_members(members: &[TerrainRandomGroupMember]) -> String {
+    let body = members
+        .iter()
+        .map(|member| {
+            format!(
+                "{{ id = {}, kind = {}, asset_ref = {}, weight = {} }}",
+                lua_quote(&member.id),
+                lua_quote(random_group_member_kind(member.kind)),
+                lua_quote(&member.asset_ref),
+                member.weight
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("{{ {body} }}")
+}
+
+fn random_group_member_kind(kind: TerrainRandomGroupMemberKind) -> &'static str {
+    match kind {
+        TerrainRandomGroupMemberKind::Tile => "Tile",
+        TerrainRandomGroupMemberKind::Doodad => "Doodad",
+        TerrainRandomGroupMemberKind::Destructible => "Destructible",
+    }
 }
 
 fn validate_lua_subset_balance(script: &str) -> Result<(), EngineError> {

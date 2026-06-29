@@ -11,6 +11,10 @@ use crate::{
     },
     asset_vault::AssetVaultCatalog,
     history::{EditorDocument, EditorObject, EditorRegion, EditorTerrainStamp, stable_fingerprint},
+    terrain_variation::{
+        TerrainRandomGroup, TerrainRandomGroupMember, TerrainRandomGroupMemberKind,
+        TerrainTileVariation,
+    },
 };
 use litd_engine::math::{Transform, Vec3};
 
@@ -33,8 +37,14 @@ fn script_export_writes_reopens_and_parses_known_project() {
     assert_eq!(parsed.object_count, 2);
     assert_eq!(parsed.region_count, 1);
     assert_eq!(parsed.terrain_stamp_count, 1);
+    assert_eq!(parsed.terrain_variation_count, 2);
+    assert_eq!(parsed.random_group_count, 1);
     assert!(readback.contains("doodad_rock"));
     assert!(readback.contains(REAL_STATIC_MODEL));
+    assert!(readback.contains("terrain_tile_variations"));
+    assert!(readback.contains("tile_spawn_grass"));
+    assert!(readback.contains("random_groups"));
+    assert!(readback.contains("forest_floor_mix"));
     println!(
         "script_export file={} sha={} fingerprint={} lines={}",
         script_path.display(),
@@ -65,6 +75,27 @@ fn shadow_bake_and_save_map_are_reproducible_and_readable() {
     validate_static_shadow_bake_for_document(&shadow_readback, &document).unwrap();
     assert_eq!(shadow_readback, receipt.shadow_receipt.bake);
     assert_eq!(map_readback, receipt.saved_map);
+    assert_eq!(map_readback.document.terrain_tile_variations.len(), 2);
+    assert_eq!(map_readback.document.random_groups.len(), 1);
+    assert_eq!(
+        map_readback
+            .document
+            .terrain_tile_variations
+            .get("tile_spawn_grass")
+            .unwrap()
+            .variation_index,
+        2
+    );
+    assert_eq!(
+        map_readback
+            .document
+            .random_groups
+            .get("forest_floor_mix")
+            .unwrap()
+            .members
+            .len(),
+        3
+    );
     assert_eq!(shadow_readback.cells, second.cells);
     assert_eq!(shadow_readback.cells_sha256, second.cells_sha256);
     assert_eq!(shadow_readback.casters.len(), 2);
@@ -114,6 +145,8 @@ fn empty_project_exports_and_bakes_empty_state() {
     let shadow_readback = load_static_shadow_bake(&shadow_path).unwrap();
 
     assert_eq!(export.summary.object_count, 0);
+    assert_eq!(export.summary.terrain_variation_count, 0);
+    assert_eq!(export.summary.random_group_count, 0);
     assert_eq!(shadow_readback.casters.len(), 0);
     assert_eq!(shadow_readback.nonzero_cell_count(), 0);
     assert_eq!(shadow_readback, receipt.bake);
@@ -200,6 +233,55 @@ fn fixture_document(revision: &str) -> EditorDocument {
             5,
             3,
             2.25,
+        ))
+        .unwrap();
+    document
+        .upsert_terrain_tile_variation(TerrainTileVariation::new(
+            "tile_spawn_grass",
+            0,
+            0,
+            "tileset.grass",
+            4,
+            2,
+            12_700,
+        ))
+        .unwrap();
+    document
+        .upsert_terrain_tile_variation(TerrainTileVariation::new(
+            "tile_path_dirt",
+            1,
+            0,
+            "tileset.dirt",
+            3,
+            1,
+            12_700,
+        ))
+        .unwrap();
+    document
+        .upsert_random_group(TerrainRandomGroup::new(
+            "forest_floor_mix",
+            "Forest Floor Mix",
+            88_123,
+            vec![
+                TerrainRandomGroupMember::new(
+                    "grass_a",
+                    TerrainRandomGroupMemberKind::Tile,
+                    "tileset.grass.variant_a",
+                    5,
+                ),
+                TerrainRandomGroupMember::new(
+                    "grass_b",
+                    TerrainRandomGroupMemberKind::Tile,
+                    "tileset.grass.variant_b",
+                    3,
+                ),
+                TerrainRandomGroupMember::new(
+                    "fern",
+                    TerrainRandomGroupMemberKind::Doodad,
+                    "doodad.fern.low",
+                    2,
+                ),
+            ],
         ))
         .unwrap();
     document.validate().unwrap();
