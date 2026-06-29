@@ -252,6 +252,7 @@ impl EguiEditorRenderer {
             pixels_per_point,
         )?;
         let world_camera = self.shell.world_camera_state();
+        let world_layers = self.shell.world_layer_visibility();
         let world_evidence = self.world_renderer.prepare_frame(
             &self.device,
             &self.queue,
@@ -259,6 +260,7 @@ impl EguiEditorRenderer {
             self.config.height,
             world_viewport,
             world_camera,
+            world_layers,
         )?;
         self.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let mut encoder = self
@@ -281,8 +283,13 @@ impl EguiEditorRenderer {
         let view = surface_texture
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
-        self.world_renderer
-            .render(&mut encoder, &view, world_viewport, CLEAR_COLOR);
+        self.world_renderer.render(
+            &mut encoder,
+            &view,
+            world_viewport,
+            CLEAR_COLOR,
+            world_layers,
+        );
         {
             let render_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("litd-editor-egui-render-pass"),

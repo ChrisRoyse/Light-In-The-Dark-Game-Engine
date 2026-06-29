@@ -1,0 +1,247 @@
+use std::ops::Range;
+
+use crate::EngineError;
+
+use super::{
+    EditorViewportRect, EditorWorldCameraState, EditorWorldLayerVisibility,
+    EditorWorldRenderEvidence, EditorWorldRenderer, EditorWorldSceneLayerKind,
+    EditorWorldSceneMetrics,
+    editor_world_evidence::EditorWorldUniform,
+    editor_world_evidence::{ATMOSPHERE_MODEL, ATMOSPHERE_PROFILE},
+    editor_world_layers::{
+        hidden_index_count, hidden_layer_count, layer_index_count, visible_index_ranges,
+    },
+    world_error,
+};
+
+impl EditorWorldRenderer {
+    pub fn prepare_frame(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        surface_width: u32,
+        surface_height: u32,
+        viewport: EditorViewportRect,
+        camera: EditorWorldCameraState,
+        layers: EditorWorldLayerVisibility,
+    ) -> Result<EditorWorldRenderEvidence, EngineError> {
+        camera.validate()?;
+        if viewport.x + viewport.width > surface_width
+            || viewport.y + viewport.height > surface_height
+        {
+            return world_error("viewport_rect", "viewport exceeds current surface size");
+        }
+        self.depth
+            .resize_if_needed(device, surface_width, surface_height);
+        self.post
+            .resize_if_needed(device, surface_width, surface_height, self.surface_format);
+        let uniform = EditorWorldUniform::new(camera, viewport.aspect_ratio());
+        queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniform));
+        self.post
+            .update_uniform(queue, self.blank_grid_strength(layers));
+        Ok(self.evidence(viewport, layers))
+    }
+
+    pub fn render(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        output: &wgpu::TextureView,
+        viewport: EditorViewportRect,
+        clear_color: wgpu::Color,
+        layers: EditorWorldLayerVisibility,
+    ) {
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("litd-editor-world-hdr-opaque-pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: self.post.scene_view(),
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(clear_color),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: Some(self.depth_attachment(wgpu::LoadOp::Clear(1.0))),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            self.draw_with_pipeline(&mut pass, viewport, &self.pipeline, layers);
+        }
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("litd-editor-world-additive-emissive-pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: self.post.emissive_view(),
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: Some(self.depth_attachment(wgpu::LoadOp::Load)),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            self.draw_with_pipeline(&mut pass, viewport, &self.additive_pipeline, layers);
+        }
+        self.post.run_postprocess(encoder, output, clear_color);
+    }
+
+    pub fn render_graph_passes(&self) -> u32 {
+        2 + self.post.postprocess_pass_count()
+    }
+
+    pub fn scene_metrics(&self) -> EditorWorldSceneMetrics {
+        self.scene
+    }
+
+    fn depth_attachment(
+        &self,
+        load: wgpu::LoadOp<f32>,
+    ) -> wgpu::RenderPassDepthStencilAttachment<'_> {
+        wgpu::RenderPassDepthStencilAttachment {
+            view: &self.depth.view,
+            depth_ops: Some(wgpu::Operations {
+                load,
+                store: wgpu::StoreOp::Store,
+            }),
+            stencil_ops: None,
+        }
+    }
+
+    fn draw_with_pipeline<'a>(
+        &'a self,
+        pass: &mut wgpu::RenderPass<'a>,
+        viewport: EditorViewportRect,
+        pipeline: &'a wgpu::RenderPipeline,
+        layers: EditorWorldLayerVisibility,
+    ) {
+        pass.set_viewport(
+            viewport.x as f32,
+            viewport.y as f32,
+            viewport.width as f32,
+            viewport.height as f32,
+            0.0,
+            1.0,
+        );
+        pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
+        let visible_ranges = self.visible_ranges(layers);
+        if visible_ranges.is_empty() {
+            return;
+        }
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(0, &self.uniform_bind_group, &[]);
+        pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
+        pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+        for range in visible_ranges {
+            pass.draw_indexed(range, 0, 0..1);
+        }
+    }
+
+    fn evidence(
+        &self,
+        viewport: EditorViewportRect,
+        layers: EditorWorldLayerVisibility,
+    ) -> EditorWorldRenderEvidence {
+        let visible_index_count = self.visible_index_count(layers);
+        let hidden_indices = hidden_index_count(&self.scene_layers, layers);
+        EditorWorldRenderEvidence {
+            renderer_kind: "litd_engine_wgpu_editor_world_view",
+            scene_name: self.scene_metadata.scene_name.clone(),
+            scene_source_id: self.scene_metadata.source_id.clone(),
+            scene_source_path: self.scene_metadata.source_path.clone(),
+            scene_dependency_count: self.scene_metadata.dependency_count,
+            scene_material_count: self.scene_metadata.material_count,
+            scene_texture_count: self.scene_metadata.texture_count,
+            scene_image_count: self.scene_metadata.image_count,
+            scene_is_blank: !self.has_geometry(),
+            blank_grid_visible: self.blank_grid_strength(layers) > 0.0,
+            base_color_texture_source_path: self
+                .scene_metadata
+                .base_color_texture_source_path
+                .clone(),
+            base_color_texture_width: self.scene_metadata.base_color_texture_width,
+            base_color_texture_height: self.scene_metadata.base_color_texture_height,
+            base_color_texture_bytes: self.scene_metadata.base_color_texture_bytes,
+            normal_texture_source_path: self.scene_metadata.normal_texture_source_path.clone(),
+            normal_texture_width: self.scene_metadata.normal_texture_width,
+            normal_texture_height: self.scene_metadata.normal_texture_height,
+            normal_texture_bytes: self.scene_metadata.normal_texture_bytes,
+            metallic_roughness_texture_source_path: self
+                .scene_metadata
+                .metallic_roughness_texture_source_path
+                .clone(),
+            metallic_roughness_texture_width: self.scene_metadata.metallic_roughness_texture_width,
+            metallic_roughness_texture_height: self
+                .scene_metadata
+                .metallic_roughness_texture_height,
+            metallic_roughness_texture_bytes: self.scene_metadata.metallic_roughness_texture_bytes,
+            shader_label: "litd-editor-world-shader",
+            post_shader_label: "litd-editor-world-post-shader",
+            hdr_format: "Rgba16Float",
+            additive_blend_mode: "one_plus_one_additive",
+            atmosphere_model: ATMOSPHERE_MODEL,
+            atmosphere_profile: ATMOSPHERE_PROFILE,
+            bloom_passes: self.post.bloom_pass_count(),
+            bloom_intensity: self.post.bloom_intensity_label(),
+            exposure: self.post.exposure_label(),
+            color_grade: self.post.color_grade_label(),
+            background_model: self.post.background_model_label(),
+            background_profile: self.post.background_profile_label(),
+            depth_format: "Depth32Float",
+            viewport_rect: format!(
+                "{},{}->{},{}",
+                viewport.x,
+                viewport.y,
+                viewport.x + viewport.width,
+                viewport.y + viewport.height
+            ),
+            vertex_count: self.scene.vertex_count,
+            index_count: self.scene.index_count,
+            triangle_count: self.scene.triangle_count,
+            mesh_primitives: self.scene.mesh_primitives,
+            layer_state: layers.summary(),
+            layer_count: self.scene_layers.len() as u32,
+            hidden_layer_count: hidden_layer_count(&self.scene_layers, layers),
+            foliage_visible: layers.foliage,
+            foliage_index_count: layer_index_count(
+                &self.scene_layers,
+                EditorWorldSceneLayerKind::Foliage,
+            ),
+            visible_index_count,
+            visible_triangle_count: visible_index_count / 3,
+            hidden_index_count: hidden_indices,
+            hidden_triangle_count: hidden_indices / 3,
+            draw_calls: self.render_draw_calls(layers),
+        }
+    }
+
+    fn has_geometry(&self) -> bool {
+        self.scene.index_count > 0
+    }
+
+    fn visible_ranges(&self, layers: EditorWorldLayerVisibility) -> Vec<Range<u32>> {
+        visible_index_ranges(self.scene.index_count, &self.scene_layers, layers)
+    }
+
+    fn visible_index_count(&self, layers: EditorWorldLayerVisibility) -> u32 {
+        self.visible_ranges(layers)
+            .iter()
+            .map(|range| range.end - range.start)
+            .sum()
+    }
+
+    fn blank_grid_strength(&self, layers: EditorWorldLayerVisibility) -> f32 {
+        if self.visible_index_count(layers) > 0 {
+            0.0
+        } else {
+            0.42
+        }
+    }
+
+    fn render_draw_calls(&self, layers: EditorWorldLayerVisibility) -> u32 {
+        self.post.postprocess_pass_count() + self.visible_ranges(layers).len() as u32 * 2
+    }
+}

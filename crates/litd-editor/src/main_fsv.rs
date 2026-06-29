@@ -178,6 +178,15 @@ pub fn write_fsv_stats(
              world_index_count={}\n\
              world_triangle_count={}\n\
              world_mesh_primitives={}\n\
+             world_layer_state={}\n\
+             world_layer_count={}\n\
+             world_hidden_layer_count={}\n\
+             world_foliage_visible={}\n\
+             world_foliage_index_count={}\n\
+             world_visible_index_count={}\n\
+             world_visible_triangle_count={}\n\
+             world_hidden_index_count={}\n\
+             world_hidden_triangle_count={}\n\
              world_draw_calls={}\n\
              app_frame_index={}\n\
              app_variable_delta_ns={}\n\
@@ -287,6 +296,15 @@ pub fn write_fsv_stats(
             snapshot.world.index_count,
             snapshot.world.triangle_count,
             snapshot.world.mesh_primitives,
+            snapshot.world.layer_state,
+            snapshot.world.layer_count,
+            snapshot.world.hidden_layer_count,
+            snapshot.world.foliage_visible,
+            snapshot.world.foliage_index_count,
+            snapshot.world.visible_index_count,
+            snapshot.world.visible_triangle_count,
+            snapshot.world.hidden_index_count,
+            snapshot.world.hidden_triangle_count,
             snapshot.world.draw_calls,
             snapshot.app_stats.frame_index,
             snapshot.app_stats.variable_delta_ns,

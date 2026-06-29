@@ -13,8 +13,11 @@ use litd_engine::{EngineError, math::Vec3, render::ui::UiRenderSettings};
 use serde::{Deserialize, Serialize};
 use tracing::info;
 
-const STATE_SCHEMA_VERSION: u32 = 5;
-const PREVIOUS_SCHEMA_VERSION: u32 = 4;
+use super::main_editor_world_layers::WorldLayerVisibility;
+
+const STATE_SCHEMA_VERSION: u32 = 6;
+const PREVIOUS_SCHEMA_VERSION: u32 = 5;
+const SCHEMA_FOUR_VERSION: u32 = 4;
 const SCHEMA_THREE_VERSION: u32 = 3;
 const SCHEMA_TWO_VERSION: u32 = 2;
 const LEGACY_SCHEMA_VERSION: u32 = 1;
@@ -29,6 +32,7 @@ pub struct ShellStateStore {
     path: PathBuf,
     loaded_from_disk: bool,
     save_count: u32,
+    world_layers: WorldLayerVisibility,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -36,6 +40,8 @@ struct ShellStateFile {
     schema_version: u32,
     record_kind: String,
     persistence: EditorShellPersistence,
+    #[serde(default)]
+    world_layers: Option<WorldLayerVisibility>,
 }
 
 impl ShellStateStore {
@@ -58,6 +64,7 @@ impl ShellStateStore {
             path,
             loaded_from_disk: false,
             save_count: 0,
+            world_layers: WorldLayerVisibility::default(),
         }
     }
 
@@ -82,11 +89,21 @@ impl ShellStateStore {
     }
 
     pub fn save_plan(&mut self, plan: &EditorShellPlan) -> Result<(), EngineError> {
+        self.save_plan_with_world_layers(plan, self.world_layers)
+    }
+
+    pub fn save_plan_with_world_layers(
+        &mut self,
+        plan: &EditorShellPlan,
+        world_layers: WorldLayerVisibility,
+    ) -> Result<(), EngineError> {
+        self.world_layers = world_layers;
         let persistence = persist_shell_state(plan)?;
         let record = ShellStateFile {
             schema_version: STATE_SCHEMA_VERSION,
             record_kind: STATE_RECORD_KIND.to_string(),
             persistence,
+            world_layers: Some(world_layers),
         };
         let json = serde_json::to_string_pretty(&record).map_err(|error| {
             EngineError::SerializationFailed {
@@ -97,6 +114,10 @@ impl ShellStateStore {
         write_state_file(&self.path, json.as_bytes())?;
         self.save_count = self.save_count.saturating_add(1);
         Ok(())
+    }
+
+    pub fn world_layers(&self) -> WorldLayerVisibility {
+        self.world_layers
     }
 
     pub fn path_display(&self) -> String {
@@ -112,7 +133,7 @@ impl ShellStateStore {
     }
 
     fn load_plan(
-        &self,
+        &mut self,
         settings: UiRenderSettings,
         default_plan: &EditorShellPlan,
     ) -> Result<EditorShellPlan, EngineError> {
@@ -137,7 +158,8 @@ impl ShellStateStore {
         }
         match record.schema_version {
             STATE_SCHEMA_VERSION => {}
-            PREVIOUS_SCHEMA_VERSION => migrate_previous_stock_camera(
+            PREVIOUS_SCHEMA_VERSION => {}
+            SCHEMA_FOUR_VERSION => migrate_previous_stock_camera(
                 &self.path,
                 &mut record.persistence,
                 previous_schema_four_camera(),
@@ -174,6 +196,7 @@ impl ShellStateStore {
                 );
             }
         }
+        self.world_layers = record.world_layers.unwrap_or_default();
         restore_shell_state(settings, &record.persistence)
     }
 }

@@ -36,12 +36,15 @@ mod main_editor_persistence;
 mod main_editor_play;
 #[path = "main_editor_top_bar.rs"]
 mod main_editor_top_bar;
+#[path = "main_editor_world_layers.rs"]
+mod main_editor_world_layers;
 
 pub use main_editor_evidence::{
     format_shell_stats, logical_surface_size_from_physical, validate_pixels_per_point,
 };
 use main_editor_minimap::EditorMinimapModel;
 use main_editor_persistence::ShellStateStore;
+use main_editor_world_layers::WorldLayerVisibility;
 
 const PANEL_BG: Color32 = Color32::from_rgb(18, 24, 35);
 const PANEL_BG_SOFT: Color32 = Color32::from_rgb(32, 42, 58);
@@ -80,6 +83,7 @@ pub struct EditorShellRuntime {
     world_scene_primitives: u32,
     minimap: EditorMinimapModel,
     minimap_layers: MinimapLayerVisibility,
+    world_layers: WorldLayerVisibility,
     minimap_navigation_count: u32,
     last_minimap_navigation_xz: Option<[f32; 2]>,
 }
@@ -132,6 +136,8 @@ pub struct EditorShellRuntimeEvidence {
     pub inspector_reattach_count: u32,
     pub operational_control_count: u32,
     pub world_scene_primitives: u32,
+    pub world_layer_state: String,
+    pub world_foliage_visible: bool,
     pub minimap_source_id: String,
     pub minimap_source_path: String,
     pub minimap_source_kind: String,
@@ -183,6 +189,7 @@ impl EditorShellRuntime {
         let asset_vault = AssetVaultCatalog::load_default_cached()?;
         let asset_entries = build_asset_entries(&asset_vault)?;
         let minimap = EditorMinimapModel::from_scene_report(scene_report)?;
+        let world_layers = shell_state.world_layers();
         Ok(Self {
             plan,
             shell_state,
@@ -212,6 +219,7 @@ impl EditorShellRuntime {
             world_scene_primitives: scene_report.triangle_count as u32,
             minimap,
             minimap_layers: MinimapLayerVisibility::default(),
+            world_layers,
             minimap_navigation_count: 0,
             last_minimap_navigation_xz: None,
         })

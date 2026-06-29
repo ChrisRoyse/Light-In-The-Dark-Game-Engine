@@ -185,13 +185,13 @@ fn editor_world_shader_keeps_hdr_emissive_and_tonemap_contract() {
 fn editor_world_uniform_keeps_wgsl_vec4_alignment() {
     assert_eq!(std::mem::size_of::<EditorWorldUniform>(), 144);
     assert_eq!(
-        ATMOSPHERE_MODEL,
+        editor_world_evidence::ATMOSPHERE_MODEL,
         "exponential_squared_distance_plus_height_fog"
     );
-    assert!(ATMOSPHERE_PROFILE.contains("fog_color=0.018,0.032,0.052"));
-    assert!(ATMOSPHERE_PROFILE.contains("height_reference=-12"));
-    assert!(ATMOSPHERE_PROFILE.contains("distance_start=96"));
-    assert!(ATMOSPHERE_PROFILE.contains("fog_max=0.58"));
+    assert!(editor_world_evidence::ATMOSPHERE_PROFILE.contains("fog_color=0.018,0.032,0.052"));
+    assert!(editor_world_evidence::ATMOSPHERE_PROFILE.contains("height_reference=-12"));
+    assert!(editor_world_evidence::ATMOSPHERE_PROFILE.contains("distance_start=96"));
+    assert!(editor_world_evidence::ATMOSPHERE_PROFILE.contains("fog_max=0.58"));
 }
 
 #[test]
@@ -203,6 +203,83 @@ fn editor_world_evidence_reports_background_atmosphere_contract() {
     assert!(editor_world_post::BACKGROUND_PROFILE_LABEL.contains("clear=0.022,0.030,0.044"));
     assert!(editor_world_post::BACKGROUND_PROFILE_LABEL.contains("mist_band=0.43"));
     assert!(editor_world_post::EDITOR_WORLD_POST_WGSL.contains("ed11_cinematic_veil"));
+}
+
+#[test]
+fn scene_layer_validation_rejects_non_triangle_aligned_ranges() {
+    let error = match EditorWorldSceneBuffers::new_with_layers(
+        "layered_world",
+        "litd.test.layered_world",
+        "generated://test/layered-world",
+        0,
+        0,
+        0,
+        0,
+        vec![test_vertex(); 4],
+        vec![0, 1, 2, 0, 2, 3],
+        vec![EditorWorldSceneLayer::new(
+            EditorWorldSceneLayerKind::Foliage,
+            1,
+            3,
+        )],
+        1,
+        test_texture("base"),
+        test_texture("normal"),
+        test_texture("metallic-roughness"),
+    ) {
+        Ok(_) => panic!("expected misaligned foliage layer range to fail"),
+        Err(error) => error,
+    };
+
+    match error {
+        EngineError::EditorWorldRendererInvalidConfig { field, reason } => {
+            assert_eq!(field, "reference_scene.layers");
+            assert!(reason.contains("triangle indices"));
+        }
+        other => panic!("expected EditorWorldRendererInvalidConfig, got {other:?}"),
+    }
+}
+
+#[test]
+fn foliage_visibility_complements_scene_index_ranges() {
+    let layers = vec![EditorWorldSceneLayer::new(
+        EditorWorldSceneLayerKind::Foliage,
+        3,
+        6,
+    )];
+    editor_world_layers::validate_scene_layers(&layers, 12).unwrap();
+
+    let visible = editor_world_layers::visible_index_ranges(
+        12,
+        &layers,
+        EditorWorldLayerVisibility { foliage: true },
+    );
+    let hidden = editor_world_layers::visible_index_ranges(
+        12,
+        &layers,
+        EditorWorldLayerVisibility { foliage: false },
+    );
+
+    assert_eq!(visible, vec![0..12]);
+    assert_eq!(hidden, vec![0..3, 9..12]);
+    assert_eq!(
+        editor_world_layers::hidden_index_count(
+            &layers,
+            EditorWorldLayerVisibility { foliage: false }
+        ),
+        6
+    );
+}
+
+fn test_vertex() -> EditorWorldVertex {
+    EditorWorldVertex::new(
+        [0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [1.0, 0.0, 0.0, 1.0],
+        [0.0, 0.0],
+        [1.0, 1.0, 1.0, 0.0],
+        [0.0, 0.8, 1.0, 0.0],
+    )
 }
 
 fn test_texture(label: &'static str) -> EditorWorldTextureData {

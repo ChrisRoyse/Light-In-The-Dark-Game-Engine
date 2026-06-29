@@ -98,6 +98,8 @@ impl EditorShellRuntime {
             inspector_reattach_count: self.inspector_reattach_count,
             operational_control_count: self.operational_control_count(),
             world_scene_primitives: self.world_scene_primitives,
+            world_layer_state: self.world_layers.summary(),
+            world_foliage_visible: self.world_layers.foliage,
             minimap_source_id: self.minimap.source_id().to_string(),
             minimap_source_path: self.minimap.source_path().to_string(),
             minimap_source_kind: self.minimap.source_kind().to_string(),
@@ -212,6 +214,8 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_inspector_reattach_count={}\n\
          shell_operational_control_count={}\n\
          shell_world_scene_primitives={}\n\
+         shell_world_layer_state={}\n\
+         shell_world_foliage_visible={}\n\
          shell_minimap_source_id={}\n\
          shell_minimap_source_path={}\n\
          shell_minimap_source_kind={}\n\
@@ -279,6 +283,8 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.inspector_reattach_count,
         evidence.operational_control_count,
         evidence.world_scene_primitives,
+        evidence.world_layer_state,
+        evidence.world_foliage_visible,
         evidence.minimap_source_id,
         evidence.minimap_source_path,
         evidence.minimap_source_kind,

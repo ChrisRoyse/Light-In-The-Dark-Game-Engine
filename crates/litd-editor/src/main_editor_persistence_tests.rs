@@ -20,8 +20,10 @@ fn shell_state_store_writes_and_restores_real_file() {
     writer.save_plan(&popped).unwrap();
 
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 5"));
+    assert!(text.contains("\"schema_version\": 6"));
     assert!(text.contains("\"active_mode\": \"Vfx\""));
+    assert!(text.contains("\"world_layers\""));
+    assert!(text.contains("\"foliage\": true"));
     assert!(text.contains("\"docked\": false"));
 
     let mut reader = ShellStateStore::new(path.clone());
@@ -33,6 +35,38 @@ fn shell_state_store_writes_and_restores_real_file() {
     assert!(!inspector.docked);
     assert_eq!(inspector.floating_rect_px, Some(floating));
     assert_eq!(reader.save_count(), 1);
+    fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn shell_state_store_persists_world_layer_visibility() {
+    let path = test_state_path("world-layer-roundtrip");
+    let _ = fs::remove_file(&path);
+    let settings = UiRenderSettings {
+        viewport_width: 1920.0,
+        viewport_height: 1080.0,
+    };
+    let base = build_editor_shell_plan(settings).unwrap();
+    let mut writer = ShellStateStore::new(path.clone());
+
+    writer
+        .save_plan_with_world_layers(&base, WorldLayerVisibility { foliage: false })
+        .unwrap();
+
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(text.contains("\"schema_version\": 6"));
+    assert!(text.contains("\"foliage\": false"));
+
+    let mut reader = ShellStateStore::new(path.clone());
+    let _ = reader.load_or_initialize(settings, base).unwrap();
+
+    assert!(reader.loaded_from_disk());
+    assert_eq!(
+        reader.world_layers(),
+        WorldLayerVisibility { foliage: false }
+    );
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(text.contains("\"foliage\": false"));
     fs::remove_file(path).unwrap();
 }
 
@@ -55,7 +89,7 @@ fn schema_one_legacy_default_camera_migrates_to_current_default() {
     assert!(store.loaded_from_disk());
     assert_eq!(restored.viewport.camera, base.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 5"));
+    assert!(text.contains("\"schema_version\": 6"));
     assert!(text.contains("\"distance\": 165.0"));
     assert!(!text.contains("\"distance\": 168.0"));
     fs::remove_file(path).unwrap();
@@ -80,7 +114,7 @@ fn schema_two_previous_default_camera_migrates_to_current_vista() {
     assert!(store.loaded_from_disk());
     assert_eq!(restored.viewport.camera, base.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 5"));
+    assert!(text.contains("\"schema_version\": 6"));
     assert!(text.contains("\"distance\": 165.0"));
     assert!(!text.contains("\"distance\": 128.0"));
     fs::remove_file(path).unwrap();
@@ -105,7 +139,7 @@ fn schema_three_previous_default_camera_migrates_to_current_vista() {
     assert!(store.loaded_from_disk());
     assert_eq!(restored.viewport.camera, base.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 5"));
+    assert!(text.contains("\"schema_version\": 6"));
     assert!(text.contains("\"distance\": 165.0"));
     assert!(!text.contains("\"distance\": 190.0"));
     fs::remove_file(path).unwrap();
@@ -122,7 +156,7 @@ fn schema_four_previous_default_camera_migrates_to_current_vista() {
     let base = build_editor_shell_plan(settings).unwrap();
     let mut previous_plan = base.clone();
     previous_plan.viewport.camera = previous_schema_four_camera();
-    write_test_state_record(&path, PREVIOUS_SCHEMA_VERSION, &previous_plan);
+    write_test_state_record(&path, SCHEMA_FOUR_VERSION, &previous_plan);
 
     let mut store = ShellStateStore::new(path.clone());
     let restored = store.load_or_initialize(settings, base.clone()).unwrap();
@@ -130,7 +164,7 @@ fn schema_four_previous_default_camera_migrates_to_current_vista() {
     assert!(store.loaded_from_disk());
     assert_eq!(restored.viewport.camera, base.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 5"));
+    assert!(text.contains("\"schema_version\": 6"));
     assert!(text.contains("\"distance\": 165.0"));
     assert!(!text.contains("\"distance\": 150.0"));
     fs::remove_file(path).unwrap();
@@ -155,7 +189,7 @@ fn schema_one_custom_camera_is_preserved_while_file_is_upgraded() {
 
     assert_eq!(restored.viewport.camera, custom_plan.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 5"));
+    assert!(text.contains("\"schema_version\": 6"));
     assert!(text.contains("\"distance\": 140.0"));
     assert!(text.contains("\"yaw_degrees\": 22.0"));
     fs::remove_file(path).unwrap();
@@ -181,7 +215,7 @@ fn schema_three_custom_camera_is_preserved_while_file_is_upgraded() {
 
     assert_eq!(restored.viewport.camera, custom_plan.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 5"));
+    assert!(text.contains("\"schema_version\": 6"));
     assert!(text.contains("\"distance\": 136.0"));
     assert!(text.contains("-32.0"));
     fs::remove_file(path).unwrap();
@@ -227,6 +261,7 @@ fn write_test_state_record(path: &Path, schema_version: u32, plan: &EditorShellP
         schema_version,
         record_kind: STATE_RECORD_KIND.to_string(),
         persistence: persist_shell_state(plan).unwrap(),
+        world_layers: None,
     };
     let json = serde_json::to_string_pretty(&record).unwrap();
     fs::write(path, json).unwrap();

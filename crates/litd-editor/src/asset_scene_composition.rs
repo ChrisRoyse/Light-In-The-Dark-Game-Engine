@@ -1,4 +1,9 @@
-use litd_engine::{EngineError, render::editor_world::EditorWorldSceneBuffers};
+use litd_engine::{
+    EngineError,
+    render::editor_world::{
+        EditorWorldSceneBuffers, EditorWorldSceneLayer, EditorWorldSceneLayerKind,
+    },
+};
 use tracing::warn;
 
 use crate::{
@@ -118,7 +123,9 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     add_rift_beacon_layers(&mut build)?;
     add_rift_fissure_layers(&mut build)?;
     add_path(&mut build)?;
+    let foliage_index_start = build.indices.len() as u32;
     add_foliage_layer(&mut build)?;
+    let foliage_index_count = build.indices.len() as u32 - foliage_index_start;
     add_selection_ring(&mut build)?;
     add_selection_halo_layer(&mut build)?;
     let surface_stats = add_surface_decal_layers(&catalog, &mut build, &mut texture_atlas)?;
@@ -318,7 +325,7 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     let metallic_roughness_texture_bytes = metallic_roughness.rgba8.len();
     let world_map = composition_map_report(bounds_min.to_array(), bounds_max.to_array())?;
 
-    let scene = EditorWorldSceneBuffers::new(
+    let scene = EditorWorldSceneBuffers::new_with_layers(
         SCENE_NAME,
         SCENE_ID,
         STYLIZED_ROOT,
@@ -328,6 +335,11 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
         stats.image_count as u32,
         build.vertices,
         build.indices,
+        vec![EditorWorldSceneLayer::new(
+            EditorWorldSceneLayerKind::Foliage,
+            foliage_index_start,
+            foliage_index_count,
+        )],
         mesh_primitives,
         base_color,
         normal,

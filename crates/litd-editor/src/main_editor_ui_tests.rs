@@ -14,6 +14,8 @@ fn runtime_evidence_reports_operational_egui_shell() {
     assert_eq!(evidence.viewport_capture_region, "410,74,1138x746");
     assert!(evidence.operational_control_count >= 12);
     assert!(evidence.world_scene_primitives >= 40);
+    assert_eq!(evidence.world_layer_state, "foliage=true");
+    assert!(evidence.world_foliage_visible);
     assert_eq!(
         evidence.minimap_source_id,
         "litd.asset.composition.stylized_nature_ed11_v1"
@@ -305,6 +307,22 @@ fn minimap_layer_toggles_change_visible_counts_without_mutating_source() {
     assert_eq!(evidence.minimap_visible_area_count, 32);
     assert_eq!(evidence.minimap_visible_marker_count, 0);
     assert_eq!(evidence.minimap_visible_ring_count, 0);
+}
+
+#[test]
+fn world_foliage_toggle_changes_visible_layer_state_without_mutating_sources() {
+    let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
+    let before = runtime.evidence();
+
+    runtime.set_world_foliage_visible(false).unwrap();
+    let after = runtime.evidence();
+
+    assert_eq!(before.world_layer_state, "foliage=true");
+    assert!(before.world_foliage_visible);
+    assert_eq!(after.world_layer_state, "foliage=false");
+    assert!(!after.world_foliage_visible);
+    assert_eq!(after.minimap_ed11_foliage_patch_marker_count, 18);
+    assert_eq!(after.minimap_marker_count, before.minimap_marker_count);
 }
 
 #[test]

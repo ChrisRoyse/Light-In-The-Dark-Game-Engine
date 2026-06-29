@@ -59,6 +59,15 @@ pub struct EditorWorldRenderEvidence {
     pub index_count: u32,
     pub triangle_count: u32,
     pub mesh_primitives: u32,
+    pub layer_state: String,
+    pub layer_count: u32,
+    pub hidden_layer_count: u32,
+    pub foliage_visible: bool,
+    pub foliage_index_count: u32,
+    pub visible_index_count: u32,
+    pub visible_triangle_count: u32,
+    pub hidden_index_count: u32,
+    pub hidden_triangle_count: u32,
     pub draw_calls: u32,
 }
 

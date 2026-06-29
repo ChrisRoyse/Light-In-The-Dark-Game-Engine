@@ -37,6 +37,8 @@ impl EditorShellRuntime {
                     );
                 }
                 ui.add_space(layout.trailing_fill(ui.available_width()));
+                self.show_view_layers_menu(ui, layout.view_width);
+                ui.add_space(6.0);
                 if layout.show_rig {
                     self.show_play_camera_rig_combo(ui, layout.rig_width);
                     ui.add_space(6.0);
@@ -95,6 +97,26 @@ impl EditorShellRuntime {
             });
     }
 
+    fn show_view_layers_menu(&mut self, ui: &mut egui::Ui, width: f32) {
+        ui.allocate_ui_with_layout(
+            egui::vec2(width, ui.available_height()),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                egui::ComboBox::from_id_salt("editor_view_layers")
+                    .width(width)
+                    .selected_text("View")
+                    .show_ui(ui, |ui| {
+                        let mut foliage = self.world_layers.foliage;
+                        if ui.checkbox(&mut foliage, "Foliage").changed() {
+                            if let Err(err) = self.set_world_foliage_visible(foliage) {
+                                tracing::error!(error = %err, "world foliage visibility save failed");
+                            }
+                        }
+                    });
+            },
+        );
+    }
+
     fn show_play_toggle(
         &mut self,
         ui: &mut egui::Ui,
@@ -133,6 +155,7 @@ struct TopBarLayout {
     title_font: f32,
     mode_font: f32,
     rig_width: f32,
+    view_width: f32,
     play_width: f32,
     play_label: &'static str,
     #[cfg(test)]
@@ -160,6 +183,7 @@ impl TopBarLayout {
             96.0
         };
         let rig_width = if show_rig { 128.0 } else { 0.0 };
+        let view_width = 74.0;
         #[cfg(test)]
         let mode_width_total: f32 = _modes
             .iter()
@@ -171,6 +195,7 @@ impl TopBarLayout {
             + mode_width_total
             + rig_width
             + if show_rig { 6.0 } else { 0.0 }
+            + view_width
             + play_width
             + 6.0 * 7.0;
         Self {
@@ -187,6 +212,7 @@ impl TopBarLayout {
             title_font: if full_title { 21.0 } else { 16.0 },
             mode_font: if row_height < 30.0 { 12.0 } else { 15.0 },
             rig_width,
+            view_width,
             play_width,
             play_label: play_button_label(running, full_play),
             #[cfg(test)]
@@ -202,6 +228,8 @@ impl TopBarLayout {
 
     fn trailing_fill(self, remaining_after_modes: f32) -> f32 {
         let trailing_controls = self.play_width
+            + self.view_width
+            + 6.0
             + if self.show_rig {
                 self.rig_width + 6.0
             } else {

@@ -2,7 +2,11 @@ use crate::EngineError;
 
 use bytemuck::{Pod, Zeroable};
 
-use super::{EditorWorldSceneMetrics, world_error};
+use super::{
+    EditorWorldSceneMetrics,
+    editor_world_layers::{EditorWorldSceneLayer, validate_scene_layers},
+    world_error,
+};
 
 pub(super) const MAX_EDITOR_WORLD_SCENE_TRIANGLES: usize = 1_048_576;
 pub(super) const MAX_EDITOR_WORLD_VERTEX_BUFFER_BYTES: usize = 256 * 1024 * 1024;
@@ -123,6 +127,7 @@ pub struct EditorWorldSceneBuffers {
     metadata: EditorWorldSceneMetadata,
     pub(super) vertices: Vec<EditorWorldVertex>,
     pub(super) indices: Vec<u32>,
+    pub(super) layers: Vec<EditorWorldSceneLayer>,
     pub(super) mesh_primitives: u32,
     pub(super) base_color_texture: EditorWorldTextureData,
     pub(super) normal_texture: EditorWorldTextureData,
@@ -145,10 +150,51 @@ impl EditorWorldSceneBuffers {
         normal_texture: EditorWorldTextureData,
         metallic_roughness_texture: EditorWorldTextureData,
     ) -> Result<Self, crate::EngineError> {
+        Self::new_with_layers(
+            scene_name,
+            source_id,
+            source_path,
+            dependency_count,
+            material_count,
+            texture_count,
+            image_count,
+            vertices,
+            indices,
+            Vec::new(),
+            mesh_primitives,
+            base_color_texture,
+            normal_texture,
+            metallic_roughness_texture,
+        )
+    }
+
+    pub fn new_with_layers(
+        scene_name: impl Into<String>,
+        source_id: impl Into<String>,
+        source_path: impl Into<String>,
+        dependency_count: u32,
+        material_count: u32,
+        texture_count: u32,
+        image_count: u32,
+        vertices: Vec<EditorWorldVertex>,
+        indices: Vec<u32>,
+        layers: Vec<EditorWorldSceneLayer>,
+        mesh_primitives: u32,
+        base_color_texture: EditorWorldTextureData,
+        normal_texture: EditorWorldTextureData,
+        metallic_roughness_texture: EditorWorldTextureData,
+    ) -> Result<Self, crate::EngineError> {
         let base_color_texture_bytes = texture_byte_count(&base_color_texture)?;
         let normal_texture_bytes = texture_byte_count(&normal_texture)?;
         let metallic_roughness_texture_bytes = texture_byte_count(&metallic_roughness_texture)?;
         validate_scene_budget(vertices.len(), indices.len())?;
+        let total_index_count = u32::try_from(indices.len()).map_err(|_| {
+            EngineError::EditorWorldRendererInvalidConfig {
+                field: "reference_scene.layers".to_string(),
+                reason: "scene index_count exceeds u32 layer range".to_string(),
+            }
+        })?;
+        validate_scene_layers(&layers, total_index_count)?;
         let scene = Self {
             metadata: EditorWorldSceneMetadata {
                 scene_name: scene_name.into(),
@@ -175,6 +221,7 @@ impl EditorWorldSceneBuffers {
             },
             vertices,
             indices,
+            layers,
             mesh_primitives,
             base_color_texture,
             normal_texture,
@@ -220,6 +267,10 @@ impl EditorWorldSceneBuffers {
 
     pub(super) fn metadata(&self) -> EditorWorldSceneMetadata {
         self.metadata.clone()
+    }
+
+    pub(super) fn layers(&self) -> &[EditorWorldSceneLayer] {
+        &self.layers
     }
 
     pub(super) fn base_color_texture(&self) -> &EditorWorldTextureData {
