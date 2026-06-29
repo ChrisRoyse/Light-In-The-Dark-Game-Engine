@@ -2,11 +2,12 @@ use bytemuck::{Pod, Zeroable};
 
 pub(super) const EDITOR_WORLD_HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 pub(super) const EDITOR_WORLD_POST_WGSL: &str = include_str!("editor_world_post.wgsl");
-const BLOOM_INTENSITY: f32 = 1.24;
-const BLOOM_INTENSITY_LABEL: &str = "1.24";
-const EXPOSURE: f32 = 1.08;
-const EXPOSURE_LABEL: &str = "1.08";
-const COLOR_GRADE_LABEL: &str = "contrast=1.05;saturation=1.04;pivot=0.26;toe_lift=blue";
+const BLOOM_INTENSITY: f32 = 1.36;
+const BLOOM_INTENSITY_LABEL: &str = "1.36";
+const EXPOSURE: f32 = 1.02;
+const EXPOSURE_LABEL: &str = "1.02";
+const COLOR_GRADE_LABEL: &str =
+    "contrast=1.16;saturation=1.10;pivot=0.24;shadow_cool=blue;highlight_warm=gold";
 
 pub(super) struct EditorWorldPost {
     width: u32,

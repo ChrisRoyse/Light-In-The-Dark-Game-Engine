@@ -100,8 +100,8 @@ fn litd_editor_world_atmosphere_fog(
     let fog = clamp(max(distance_fog, height_fog), 0.0, fog_max);
     let view_direction = normalize(world.camera_pos.xyz - world_position);
     let sun_alignment = pow(max(dot(view_direction, to_light), 0.0), 8.0);
-    let cool_inscatter = vec3<f32>(0.025, 0.060, 0.115) * aerial_strength;
-    let warm_inscatter = vec3<f32>(0.180, 0.105, 0.055) * sun_alignment * aerial_strength;
+    let cool_inscatter = vec3<f32>(0.025, 0.075, 0.145) * aerial_strength;
+    let warm_inscatter = vec3<f32>(0.220, 0.120, 0.055) * sun_alignment * aerial_strength;
     let scatter = world.fog_color.rgb + cool_inscatter + warm_inscatter;
     return mix(lit, scatter, fog);
 }
@@ -143,16 +143,16 @@ fn litd_editor_world_lighting(input: VertexOut) -> vec3<f32> {
     let emissive_color = input.color_emissive.rgb * emissive_strength;
     let diffuse = base * (1.0 - metallic * 0.55);
     let light_power = world.params.w;
-    let sky_ambient = vec3<f32>(0.105, 0.145, 0.190) *
-        (0.62 + clamp(normal.y, 0.0, 1.0) * 0.35);
-    let ground_bounce = vec3<f32>(0.075, 0.045, 0.030) *
-        clamp(-normal.y, 0.0, 1.0) * 0.22;
-    var lit = diffuse * (0.13 + ndotl * 0.84 * light_power)
+    let sky_ambient = vec3<f32>(0.055, 0.078, 0.112) *
+        (0.45 + clamp(normal.y, 0.0, 1.0) * 0.30);
+    let ground_bounce = vec3<f32>(0.045, 0.025, 0.018) *
+        clamp(-normal.y, 0.0, 1.0) * 0.18;
+    var lit = diffuse * (0.08 + ndotl * 0.95 * light_power)
         + diffuse * (sky_ambient + ground_bounce)
         + vec3<f32>(specular * (0.58 + metallic * 0.24) * light_power);
     let energy_surface = smoothstep(1.0, 3.4, emissive_strength);
     lit = mix(lit, base * 0.08 + vec3<f32>(specular) * 0.25, energy_surface * 0.86);
-    lit += vec3<f32>(0.06, 0.16, 0.26) * rim;
+    lit += vec3<f32>(0.045, 0.120, 0.220) * rim;
 
     let distance = length(world.camera_pos.xyz - input.world_position);
     lit = litd_editor_world_atmosphere_fog(lit, input.world_position, distance, to_light);

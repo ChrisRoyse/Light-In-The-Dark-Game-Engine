@@ -83,11 +83,14 @@ fn litd_editor_world_post_tonemap_aces(color: vec3<f32>) -> vec3<f32> {
 }
 
 fn litd_editor_world_color_grade(color: vec3<f32>) -> vec3<f32> {
-    let pivot = vec3<f32>(0.26);
-    let contrasted = (color - pivot) * 1.05 + pivot;
-    let lifted = max(contrasted + vec3<f32>(0.006, 0.010, 0.016), vec3<f32>(0.0));
+    let pivot = vec3<f32>(0.24);
+    let contrasted = (color - pivot) * 1.16 + pivot;
+    let lifted = max(contrasted + vec3<f32>(0.000, 0.004, 0.009), vec3<f32>(0.0));
     let luma = dot(lifted, vec3<f32>(0.2126, 0.7152, 0.0722));
-    return clamp(mix(vec3<f32>(luma), lifted, 1.04), vec3<f32>(0.0), vec3<f32>(1.0));
+    let shadow_cool = (1.0 - smoothstep(0.18, 0.55, luma)) * vec3<f32>(-0.004, 0.002, 0.010);
+    let warm_highlights = smoothstep(0.45, 0.95, luma) * vec3<f32>(0.014, 0.008, -0.004);
+    let graded = clamp(lifted + shadow_cool + warm_highlights, vec3<f32>(0.0), vec3<f32>(1.0));
+    return clamp(mix(vec3<f32>(luma), graded, 1.10), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
 fn litd_editor_blank_grid_line(pixel: vec2<f32>, step: f32, width: f32) -> f32 {
