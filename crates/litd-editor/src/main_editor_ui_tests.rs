@@ -22,8 +22,10 @@ fn runtime_evidence_reports_operational_egui_shell() {
         "composition.stylized_nature_ed11_v1"
     );
     assert!(evidence.minimap_source_path.contains("Stylized_Nature"));
-    assert!(evidence.minimap_feature_count >= 90);
+    assert_eq!(evidence.minimap_feature_count, 286);
     assert_eq!(evidence.minimap_area_count, 20);
+    assert_eq!(evidence.minimap_marker_count, 200);
+    assert_eq!(evidence.minimap_ed11_rift_beacon_marker_count, 6);
     assert_eq!(evidence.minimap_ring_count, 2);
     assert_eq!(
         evidence.minimap_layer_state,

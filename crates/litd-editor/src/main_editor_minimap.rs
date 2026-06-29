@@ -63,6 +63,14 @@ impl EditorMinimapModel {
         self.map.points.len()
     }
 
+    pub(super) fn marker_count_by_kind(&self, kind: &str) -> usize {
+        self.map
+            .points
+            .iter()
+            .filter(|point| point.kind == kind)
+            .count()
+    }
+
     pub(super) fn ring_count(&self) -> usize {
         self.map.rings.len()
     }
@@ -346,6 +354,8 @@ fn marker_color(kind: &str) -> Color32 {
         "warm_light_pool" => Color32::from_rgb(255, 171, 82),
         "cool_light_pool" => Color32::from_rgb(58, 188, 255),
         "atmospheric_fog_veil" => Color32::from_rgb(114, 159, 196),
+        "ed11_blue_rift_beacon" => Color32::from_rgb(48, 205, 255),
+        "ed11_lava_rift_beacon" => Color32::from_rgb(255, 112, 48),
         _ => Color32::from_rgb(184, 151, 92),
     }
 }

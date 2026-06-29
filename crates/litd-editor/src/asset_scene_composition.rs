@@ -43,6 +43,8 @@ mod surface_layers;
 mod terrain;
 #[path = "asset_scene_composition_atlas.rs"]
 mod texture_atlas;
+#[path = "asset_scene_composition_vfx.rs"]
+mod vfx;
 #[path = "asset_scene_composition_village.rs"]
 mod village;
 
@@ -66,6 +68,7 @@ use terrain::{
     add_selection_ring, island_outline_xz,
 };
 use texture_atlas::TextureAtlasBuilder;
+use vfx::{add_rift_beacon_layers, rift_beacon_map_points};
 use village::{MEDIEVAL_VILLAGE_ASSET_ID, MEDIEVAL_VILLAGE_GLTF_ROOT, village_placements};
 
 const SCENE_NAME: &str = "vault_composition.stylized_nature_ed11_v1";
@@ -74,7 +77,7 @@ const STYLIZED_ASSET_ID: &str = "stylizednaturemegakit";
 const STYLIZED_ROOT: &str =
     "extracted/quaternius/manual-game-kit/stylizednaturemegakit/Stylized_Nature_MegaKit_Standard";
 const STYLIZED_GLTF_ROOT: &str = "extracted/quaternius/manual-game-kit/stylizednaturemegakit/Stylized_Nature_MegaKit_Standard/glTF";
-const PROCEDURAL_MATERIAL_COUNT: usize = 15;
+const PROCEDURAL_MATERIAL_COUNT: usize = 16;
 const PROCEDURAL_TEXTURE_COUNT: usize = 3;
 
 pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAssetScene, EngineError>
@@ -109,6 +112,7 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     add_floating_cliff_silhouette(&mut build)?;
     add_citadel_gothic_detail(&mut build)?;
     add_atmospheric_light_layers(&mut build)?;
+    add_rift_beacon_layers(&mut build)?;
     add_path(&mut build)?;
     add_selection_ring(&mut build)?;
     let surface_stats = add_surface_decal_layers(&catalog, &mut build, &mut texture_atlas)?;
@@ -462,6 +466,7 @@ fn composition_map_report(
             }),
     );
     points.extend(light_layer_map_points());
+    points.extend(rift_beacon_map_points());
     let rings = SELECTION_RINGS
         .into_iter()
         .map(|ring| EditorWorldMapRing {

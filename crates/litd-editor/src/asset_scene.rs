@@ -389,5 +389,8 @@ fn invalid_asset_scene<T>(
 }
 
 #[cfg(test)]
+#[path = "asset_scene_default_composition_tests.rs"]
+mod default_composition_tests;
+#[cfg(test)]
 #[path = "asset_scene_tests.rs"]
 mod tests;

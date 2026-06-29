@@ -103,6 +103,10 @@ impl EditorShellRuntime {
             minimap_feature_count: self.minimap.feature_count(),
             minimap_area_count: self.minimap.area_count(),
             minimap_marker_count: self.minimap.marker_count(),
+            minimap_ed11_rift_beacon_marker_count: self
+                .minimap
+                .marker_count_by_kind("ed11_blue_rift_beacon")
+                + self.minimap.marker_count_by_kind("ed11_lava_rift_beacon"),
             minimap_ring_count: self.minimap.ring_count(),
             minimap_layer_state: self.minimap_layers.summary(),
             minimap_visible_area_count: if self.minimap_layers.areas {
@@ -200,6 +204,7 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_minimap_feature_count={}\n\
          shell_minimap_area_count={}\n\
          shell_minimap_marker_count={}\n\
+         shell_minimap_ed11_rift_beacon_marker_count={}\n\
          shell_minimap_ring_count={}\n\
          shell_minimap_layer_state={}\n\
          shell_minimap_visible_area_count={}\n\
@@ -261,6 +266,7 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.minimap_feature_count,
         evidence.minimap_area_count,
         evidence.minimap_marker_count,
+        evidence.minimap_ed11_rift_beacon_marker_count,
         evidence.minimap_ring_count,
         evidence.minimap_layer_state,
         evidence.minimap_visible_area_count,
