@@ -49,7 +49,7 @@ use dressing::dressing_placements;
 use geometry::{CompositionBuild, CompositionStats, append_asset_tinted, bounds};
 use gothic::gothic_placements;
 use kenney::{TOWER_DEFENSE_GLB_ROOT, TOWER_DEFENSE_KIT_ASSET_ID, kenney_skyline_placements};
-use light_layers::add_atmospheric_light_layers;
+use light_layers::{add_atmospheric_light_layers, light_layer_map_points};
 use obj::append_obj_asset_tinted;
 use placements::asset_placements;
 use polyhaven::polyhaven_placements;
@@ -420,6 +420,7 @@ fn composition_map_report(
                 radius: placement.map_radius,
             }),
     );
+    points.extend(light_layer_map_points());
     let rings = SELECTION_RINGS
         .into_iter()
         .map(|ring| EditorWorldMapRing {

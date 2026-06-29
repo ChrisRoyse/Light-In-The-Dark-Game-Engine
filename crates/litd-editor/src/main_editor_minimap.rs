@@ -331,6 +331,9 @@ fn marker_color(kind: &str) -> Color32 {
         "stair" => Color32::from_rgb(144, 134, 118),
         "prop" => Color32::from_rgb(150, 128, 104),
         "debris" => Color32::from_rgb(126, 111, 92),
+        "warm_light_pool" => Color32::from_rgb(255, 171, 82),
+        "cool_light_pool" => Color32::from_rgb(58, 188, 255),
+        "atmospheric_fog_veil" => Color32::from_rgb(114, 159, 196),
         _ => Color32::from_rgb(184, 151, 92),
     }
 }

@@ -60,6 +60,9 @@ fn litd_editor_world_fs(input: VertexOut) -> @location(0) vec4<f32> {
 fn litd_editor_world_emissive_fs(input: VertexOut) -> @location(0) vec4<f32> {
     let sampled_base = textureSample(base_color_texture, world_sampler, input.uv);
     let alpha_cutoff = input.material_pbr.w;
+    if alpha_cutoff < -0.5 {
+        discard;
+    }
     if alpha_cutoff > 0.0 && sampled_base.a < alpha_cutoff {
         discard;
     }

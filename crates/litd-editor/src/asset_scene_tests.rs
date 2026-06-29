@@ -136,7 +136,7 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
     );
     assert_eq!(report.world_map.outline.len(), 64);
     assert_eq!(report.world_map.areas.len(), 12);
-    assert_eq!(report.world_map.points.len(), 149);
+    assert_eq!(report.world_map.points.len(), 170);
     assert_eq!(report.world_map.rings.len(), 2);
     assert!(
         report
@@ -149,7 +149,7 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
         "ED11 world view needs a visible foreground selection ring; rings={:?}",
         report.world_map.rings
     );
-    assert!(report.world_map.feature_count() >= 227);
+    assert!(report.world_map.feature_count() >= 248);
     assert!(
         report
             .world_map
@@ -282,6 +282,27 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
             .points
             .iter()
             .any(|point| point.kind == "kenney_skyline_watchpost")
+    );
+    assert!(
+        report
+            .world_map
+            .points
+            .iter()
+            .any(|point| point.kind == "warm_light_pool")
+    );
+    assert!(
+        report
+            .world_map
+            .points
+            .iter()
+            .any(|point| point.kind == "cool_light_pool")
+    );
+    assert!(
+        report
+            .world_map
+            .points
+            .iter()
+            .any(|point| point.kind == "atmospheric_fog_veil")
     );
     println!(
         "asset_scene_default_composition source={} sha={} dependencies={} materials={} textures={} images={} vertices={} indices={} triangles={} primitives={} bounds_min={:?} bounds_max={:?} map_kind={} map_features={}",

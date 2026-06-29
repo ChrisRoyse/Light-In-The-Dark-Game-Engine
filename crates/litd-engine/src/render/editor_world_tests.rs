@@ -165,6 +165,7 @@ fn editor_world_shader_keeps_hdr_emissive_and_tonemap_contract() {
     assert!(EDITOR_WORLD_WGSL.contains("litd_editor_world_atmosphere_fog"));
     assert!(EDITOR_WORLD_WGSL.contains("emissive_strength"));
     assert!(EDITOR_WORLD_WGSL.contains("bloom_hint"));
+    assert!(EDITOR_WORLD_WGSL.contains("alpha_cutoff < -0.5"));
     assert!(EDITOR_WORLD_WGSL.contains("world.atmosphere"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_blur_horizontal_fs"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_blur_vertical_fs"));

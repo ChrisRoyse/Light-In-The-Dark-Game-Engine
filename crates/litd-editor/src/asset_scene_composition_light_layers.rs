@@ -4,6 +4,8 @@ use litd_engine::{
     render::editor_world::EditorWorldVertex,
 };
 
+use crate::asset_scene::EditorWorldMapPoint;
+
 use super::{geometry::CompositionBuild, invalid_composition, terrain::terrain_height_at};
 
 const WHITE_ATLAS_UV: [f32; 2] = [0.015, 0.015];
@@ -27,7 +29,7 @@ struct FogVeil {
     color: [f32; 4],
 }
 
-const LIGHT_POOLS: [LightPool; 8] = [
+const LIGHT_POOLS: [LightPool; 12] = [
     warm_pool([1.0, -18.0], 14.0, 5.2, 8.0, 0.34),
     warm_pool([-23.0, -29.0], 8.0, 3.4, -18.0, 0.24),
     warm_pool([24.0, -28.0], 8.0, 3.4, 20.0, 0.24),
@@ -36,6 +38,10 @@ const LIGHT_POOLS: [LightPool; 8] = [
     warm_pool([18.0, 13.0], 7.5, 3.0, 92.0, 0.18),
     warm_pool([7.0, -4.0], 8.0, 3.1, 31.0, 0.22),
     warm_pool([0.0, -34.0], 9.0, 3.2, 0.0, 0.18),
+    cool_pool([-45.0, -42.0], 9.0, 3.0, -35.0, 0.28),
+    cool_pool([44.0, -43.0], 9.0, 3.0, 35.0, 0.28),
+    cool_pool([-58.0, 8.0], 7.5, 2.7, 70.0, 0.22),
+    cool_pool([57.0, 6.0], 7.5, 2.7, -72.0, 0.22),
 ];
 
 const FOG_VEILS: [FogVeil; 9] = [
@@ -69,6 +75,21 @@ pub(super) fn add_atmospheric_light_layers(
     Ok(())
 }
 
+pub(super) fn light_layer_map_points() -> Vec<EditorWorldMapPoint> {
+    let mut points = Vec::with_capacity(LIGHT_POOLS.len() + FOG_VEILS.len());
+    points.extend(LIGHT_POOLS.iter().map(|pool| EditorWorldMapPoint {
+        kind: light_pool_kind(*pool).to_string(),
+        world_xz: pool.center_xz,
+        radius: pool.radius_x.max(pool.radius_z),
+    }));
+    points.extend(FOG_VEILS.iter().map(|veil| EditorWorldMapPoint {
+        kind: "atmospheric_fog_veil".to_string(),
+        world_xz: [veil.center[0], veil.center[2]],
+        radius: (veil.width.max(veil.height) * 0.25).max(1.0),
+    }));
+    points
+}
+
 fn add_light_pool(build: &mut CompositionBuild, pool: LightPool) -> Result<(), EngineError> {
     let center = pool_point(pool.center_xz, pool, 0.36);
     for segment in 0..POOL_SEGMENTS {
@@ -90,12 +111,18 @@ fn add_fog_veil(build: &mut CompositionBuild, veil: FogVeil) -> Result<(), Engin
     let side = Vec3::new(yaw.cos(), 0.0, -yaw.sin()) * (veil.width * 0.5);
     let bottom = Vec3::from_array(veil.center) - Vec3::Y * (veil.height * 0.5);
     let top = bottom + Vec3::Y * veil.height;
-    push_quad(
-        build,
-        [bottom - side, bottom + side, top + side, top - side],
-        veil.color,
-        fog_pbr(),
-    )?;
+    let corners = [bottom - side, bottom + side, top + side, top - side];
+    let center = (bottom + top) * 0.5;
+    let center_color = fog_center_color(veil.color);
+    let edge_color = fog_edge_color(veil.color);
+    for index in 0..4 {
+        push_triangle_colored(
+            build,
+            [center, corners[index], corners[(index + 1) % 4]],
+            [center_color, edge_color, edge_color],
+            fog_pbr(),
+        )?;
+    }
     build.mesh_primitives += 1;
     Ok(())
 }
@@ -114,20 +141,19 @@ fn pool_point(xz: [f32; 2], pool: LightPool, y_offset: f32) -> Vec3 {
     Vec3::new(xz[0], y, xz[1])
 }
 
-fn push_quad(
+fn push_triangle(
     build: &mut CompositionBuild,
-    points: [Vec3; 4],
+    points: [Vec3; 3],
     color: [f32; 4],
     pbr: [f32; 4],
 ) -> Result<(), EngineError> {
-    push_triangle(build, [points[0], points[1], points[2]], color, pbr)?;
-    push_triangle(build, [points[0], points[2], points[3]], color, pbr)
+    push_triangle_colored(build, points, [color; 3], pbr)
 }
 
-fn push_triangle(
+fn push_triangle_colored(
     build: &mut CompositionBuild,
     mut points: [Vec3; 3],
-    color: [f32; 4],
+    mut colors: [[f32; 4]; 3],
     pbr: [f32; 4],
 ) -> Result<(), EngineError> {
     let mut normal = (points[1] - points[0])
@@ -135,16 +161,21 @@ fn push_triangle(
         .normalize_or_zero();
     if normal.y < 0.0 {
         points.swap(1, 2);
+        colors.swap(1, 2);
         normal = -normal;
     }
     if !normal.is_finite() || normal == Vec3::ZERO {
         return invalid_composition("light_layers.normals", "light layer triangle is degenerate");
     }
     let base = checked_vertex_base(build.vertices.len())?;
-    for point in points {
-        build
-            .vertices
-            .push(vertex(point, normal, WHITE_ATLAS_UV, color, pbr)?);
+    for index in 0..3 {
+        build.vertices.push(vertex(
+            points[index],
+            normal,
+            WHITE_ATLAS_UV,
+            colors[index],
+            pbr,
+        )?);
     }
     build.indices.extend([base, base + 1, base + 2]);
     Ok(())
@@ -214,6 +245,22 @@ const fn warm_pool(
     }
 }
 
+const fn cool_pool(
+    center_xz: [f32; 2],
+    radius_x: f32,
+    radius_z: f32,
+    yaw_degrees: f32,
+    strength: f32,
+) -> LightPool {
+    LightPool {
+        center_xz,
+        radius_x,
+        radius_z,
+        yaw_degrees,
+        color: [0.07, 0.48, 0.90, strength],
+    }
+}
+
 const fn veil(
     center: [f32; 3],
     yaw_degrees: f32,
@@ -230,12 +277,38 @@ const fn veil(
     }
 }
 
+fn light_pool_kind(pool: LightPool) -> &'static str {
+    if pool.color[2] > pool.color[0] {
+        "cool_light_pool"
+    } else {
+        "warm_light_pool"
+    }
+}
+
+fn fog_center_color(color: [f32; 4]) -> [f32; 4] {
+    [
+        (color[0] * 0.92).min(0.10),
+        (color[1] * 0.88).min(0.16),
+        (color[2] * 0.82).min(0.26),
+        (color[3] * 0.52).min(0.22),
+    ]
+}
+
+fn fog_edge_color(color: [f32; 4]) -> [f32; 4] {
+    [
+        (color[0] * 0.38).max(0.010),
+        (color[1] * 0.32).max(0.020),
+        (color[2] * 0.24).max(0.035),
+        color[3] * 0.0,
+    ]
+}
+
 const fn glow_pbr() -> [f32; 4] {
     [0.0, 0.50, 0.0, 0.0]
 }
 
 const fn fog_pbr() -> [f32; 4] {
-    [0.0, 0.82, 0.0, 0.0]
+    [0.0, 0.82, 0.0, -1.0]
 }
 
 #[cfg(test)]
@@ -252,12 +325,26 @@ mod tests {
             (LIGHT_POOLS.len() + FOG_VEILS.len()) as u32
         );
         assert_eq!(build.indices.len() % 3, 0);
-        assert!(build.vertices.len() < 1_400);
+        assert!(build.vertices.len() < 1_800);
         assert!(
             build
                 .vertices
                 .iter()
                 .any(|vertex| vertex.color_emissive[3] >= 0.30)
+        );
+        assert_eq!(
+            light_layer_map_points().len(),
+            LIGHT_POOLS.len() + FOG_VEILS.len()
+        );
+        assert!(
+            light_layer_map_points()
+                .iter()
+                .any(|point| point.kind == "cool_light_pool")
+        );
+        assert!(
+            light_layer_map_points()
+                .iter()
+                .any(|point| point.kind == "atmospheric_fog_veil")
         );
     }
 }
