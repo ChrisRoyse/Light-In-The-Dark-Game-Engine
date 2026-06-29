@@ -119,8 +119,8 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
         report.triangle_count
     );
     assert!(
-        report.triangle_count >= 980_000,
-        "foreground Polyhaven cliff should be present in the real scene, got {} triangles",
+        report.triangle_count >= 993_000,
+        "foreground Polyhaven cliff and KayKit grave gate dressing should be present in the real scene, got {} triangles",
         report.triangle_count
     );
     assert!(report.mesh_primitives >= 75);
@@ -136,7 +136,7 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
     );
     assert_eq!(report.world_map.outline.len(), 64);
     assert_eq!(report.world_map.areas.len(), 12);
-    assert_eq!(report.world_map.points.len(), 133);
+    assert_eq!(report.world_map.points.len(), 143);
     assert_eq!(report.world_map.rings.len(), 2);
     assert!(
         report
@@ -226,6 +226,34 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
             .points
             .iter()
             .any(|point| point.kind == "polyhaven_foreground_cliff")
+    );
+    assert!(
+        report
+            .world_map
+            .points
+            .iter()
+            .any(|point| point.kind == "kaykit_gate")
+    );
+    assert!(
+        report
+            .world_map
+            .points
+            .iter()
+            .any(|point| point.kind == "kaykit_grave")
+    );
+    assert!(
+        report
+            .world_map
+            .points
+            .iter()
+            .any(|point| point.kind == "kaykit_lantern")
+    );
+    assert!(
+        report
+            .world_map
+            .points
+            .iter()
+            .any(|point| point.kind == "kaykit_pillar")
     );
     println!(
         "asset_scene_default_composition source={} sha={} dependencies={} materials={} textures={} images={} vertices={} indices={} triangles={} primitives={} bounds_min={:?} bounds_max={:?} map_kind={} map_features={}",

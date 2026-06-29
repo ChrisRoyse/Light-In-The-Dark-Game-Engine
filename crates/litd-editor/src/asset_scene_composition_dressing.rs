@@ -26,7 +26,14 @@ pub(super) fn dressing_placements() -> &'static [DressingPlacement] {
     &DRESSING_PLACEMENTS
 }
 
-const DRESSING_PLACEMENTS: [DressingPlacement; 18] = [
+const KAYKIT_ARCH_GATE: &str = "sources/kaykit/game-kit/KayKit-Halloween-Bits-1.0/addons/kaykit_halloween_bits/Assets/gltf/arch_gate.gltf";
+const KAYKIT_ARCH: &str = "sources/kaykit/game-kit/KayKit-Halloween-Bits-1.0/addons/kaykit_halloween_bits/Assets/gltf/arch.gltf";
+const KAYKIT_GRAVE_A_DESTROYED: &str = "sources/kaykit/game-kit/KayKit-Halloween-Bits-1.0/addons/kaykit_halloween_bits/Assets/gltf/grave_A_destroyed.gltf";
+const KAYKIT_GRAVE_B: &str = "sources/kaykit/game-kit/KayKit-Halloween-Bits-1.0/addons/kaykit_halloween_bits/Assets/gltf/grave_B.gltf";
+const KAYKIT_POST_LANTERN: &str = "sources/kaykit/game-kit/KayKit-Halloween-Bits-1.0/addons/kaykit_halloween_bits/Assets/gltf/post_lantern.gltf";
+const KAYKIT_PILLAR: &str = "sources/kaykit/game-kit/KayKit-Halloween-Bits-1.0/addons/kaykit_halloween_bits/Assets/gltf/pillar.gltf";
+
+const DRESSING_PLACEMENTS: [DressingPlacement; 28] = [
     fire(
         "extracted/quaternius/manual-game-kit/fantasypropsmegakit/Fantasy_Props_MegaKit_Standard/Exports/glTF/Torch_Metal.gltf",
         -15.0,
@@ -189,6 +196,16 @@ const DRESSING_PLACEMENTS: [DressingPlacement; 18] = [
         144.0,
         6.0,
     ),
+    gate(KAYKIT_ARCH_GATE, -18.0, 0.8, 38.0, 4.8, 24.0, 6.2),
+    gate(KAYKIT_ARCH, 21.0, 0.8, 37.0, 4.2, -22.0, 5.4),
+    grave(KAYKIT_GRAVE_A_DESTROYED, -9.0, 0.7, 46.0, 2.7, -18.0, 2.8),
+    grave(KAYKIT_GRAVE_B, 8.0, 0.7, 45.0, 2.4, 16.0, 2.5),
+    grave(KAYKIT_GRAVE_A_DESTROYED, -27.0, 0.7, 29.0, 2.4, 41.0, 2.6),
+    grave(KAYKIT_GRAVE_B, 28.0, 0.7, 29.0, 2.2, -36.0, 2.4),
+    lantern(KAYKIT_POST_LANTERN, -31.0, 1.1, 36.0, 3.2, 68.0, 3.4),
+    lantern(KAYKIT_POST_LANTERN, 32.0, 1.1, 34.0, 3.0, -68.0, 3.2),
+    pillar(KAYKIT_PILLAR, -21.0, 0.8, 42.0, 3.9, 12.0, 3.4),
+    pillar(KAYKIT_PILLAR, 19.0, 0.8, 42.0, 3.7, -14.0, 3.2),
 ];
 
 const fn fire(
@@ -298,6 +315,94 @@ const fn spire(
         "spire",
         map_radius,
         [0.42, 0.46, 0.54, 0.0],
+    )
+}
+
+const fn gate(
+    relative_path: &'static str,
+    x: f32,
+    y: f32,
+    z: f32,
+    scale: f32,
+    yaw_degrees: f32,
+    map_radius: f32,
+) -> DressingPlacement {
+    placement(
+        relative_path,
+        x,
+        y,
+        z,
+        scale,
+        yaw_degrees,
+        "kaykit_gate",
+        map_radius,
+        [0.22, 0.20, 0.18, 0.0],
+    )
+}
+
+const fn grave(
+    relative_path: &'static str,
+    x: f32,
+    y: f32,
+    z: f32,
+    scale: f32,
+    yaw_degrees: f32,
+    map_radius: f32,
+) -> DressingPlacement {
+    placement(
+        relative_path,
+        x,
+        y,
+        z,
+        scale,
+        yaw_degrees,
+        "kaykit_grave",
+        map_radius,
+        [0.32, 0.34, 0.38, 0.0],
+    )
+}
+
+const fn lantern(
+    relative_path: &'static str,
+    x: f32,
+    y: f32,
+    z: f32,
+    scale: f32,
+    yaw_degrees: f32,
+    map_radius: f32,
+) -> DressingPlacement {
+    placement(
+        relative_path,
+        x,
+        y,
+        z,
+        scale,
+        yaw_degrees,
+        "kaykit_lantern",
+        map_radius,
+        [1.45, 0.68, 0.27, 2.30],
+    )
+}
+
+const fn pillar(
+    relative_path: &'static str,
+    x: f32,
+    y: f32,
+    z: f32,
+    scale: f32,
+    yaw_degrees: f32,
+    map_radius: f32,
+) -> DressingPlacement {
+    placement(
+        relative_path,
+        x,
+        y,
+        z,
+        scale,
+        yaw_degrees,
+        "kaykit_pillar",
+        map_radius,
+        [0.24, 0.24, 0.27, 0.0],
     )
 }
 
