@@ -8,6 +8,8 @@ const EXPOSURE: f32 = 1.02;
 const EXPOSURE_LABEL: &str = "1.02";
 const COLOR_GRADE_LABEL: &str =
     "contrast=1.16;saturation=1.10;pivot=0.24;shadow_cool=blue;highlight_warm=gold";
+pub(super) const BACKGROUND_MODEL_LABEL: &str = "ed11_clear_color_screen_space_atmosphere";
+pub(super) const BACKGROUND_PROFILE_LABEL: &str = "clear=0.022,0.030,0.044;top=0.010,0.026,0.052;horizon=0.080,0.135,0.175;mist_band=0.43;mist_strength=0.34;mask=smoothstep_0.004_0.020";
 
 pub(super) struct EditorWorldPost {
     width: u32,
@@ -221,6 +223,14 @@ impl EditorWorldPost {
 
     pub(super) fn color_grade_label(&self) -> &'static str {
         COLOR_GRADE_LABEL
+    }
+
+    pub(super) fn background_model_label(&self) -> &'static str {
+        BACKGROUND_MODEL_LABEL
+    }
+
+    pub(super) fn background_profile_label(&self) -> &'static str {
+        BACKGROUND_PROFILE_LABEL
     }
 }
 

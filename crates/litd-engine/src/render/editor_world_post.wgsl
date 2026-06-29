@@ -116,12 +116,33 @@ fn litd_editor_blank_world_grid(uv: vec2<f32>) -> vec3<f32> {
     return (minor_color + major_color) * composite.blank_grid_strength;
 }
 
+fn litd_editor_world_background_atmosphere(uv: vec2<f32>) -> vec3<f32> {
+    let y = clamp(uv.y, 0.0, 1.0);
+    let top = vec3<f32>(0.010, 0.026, 0.052);
+    let lower = vec3<f32>(0.020, 0.052, 0.088);
+    let horizon = vec3<f32>(0.080, 0.135, 0.175);
+    let vertical = mix(top, lower, smoothstep(0.08, 1.0, y));
+    let mist = exp(-pow((y - 0.43) / 0.22, 2.0)) * 0.34;
+    let vignette = smoothstep(0.86, 0.18, distance(uv, vec2<f32>(0.50, 0.45)));
+    let distant_glow = horizon * mist * (0.72 + vignette * 0.28);
+    return vertical + distant_glow;
+}
+
+fn litd_editor_world_clear_background_mask(scene: vec3<f32>) -> f32 {
+    let clear_color = vec3<f32>(0.022, 0.030, 0.044);
+    let delta = distance(scene, clear_color);
+    return 1.0 - smoothstep(0.004, 0.020, delta);
+}
+
 @fragment
 fn litd_editor_world_composite_fs(input: FullscreenOut) -> @location(0) vec4<f32> {
     let scene = textureSample(scene_texture, composite_sampler, input.uv).rgb;
     let bloom = textureSample(bloom_texture, composite_sampler, input.uv).rgb * composite.bloom_intensity;
     let blank_grid = litd_editor_blank_world_grid(input.uv);
-    let hdr = max((scene + bloom + blank_grid) * composite.exposure, vec3<f32>(0.0));
+    let background = litd_editor_world_background_atmosphere(input.uv);
+    let background_mask = litd_editor_world_clear_background_mask(scene);
+    let scene_with_background = mix(scene, background, background_mask);
+    let hdr = max((scene_with_background + bloom + blank_grid) * composite.exposure, vec3<f32>(0.0));
     let mapped = litd_editor_world_post_tonemap_aces(hdr);
     let graded = litd_editor_world_color_grade(mapped);
     return vec4<f32>(pow(graded, vec3<f32>(1.0 / 2.2)), 1.0);

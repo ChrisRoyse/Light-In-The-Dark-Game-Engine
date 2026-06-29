@@ -51,6 +51,8 @@ pub struct EditorWorldRenderEvidence {
     pub bloom_intensity: &'static str,
     pub exposure: &'static str,
     pub color_grade: &'static str,
+    pub background_model: &'static str,
+    pub background_profile: &'static str,
     pub depth_format: &'static str,
     pub viewport_rect: String,
     pub vertex_count: u32,

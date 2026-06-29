@@ -172,6 +172,8 @@ fn editor_world_shader_keeps_hdr_emissive_and_tonemap_contract() {
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_composite_fs"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_post_tonemap_aces"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_color_grade"));
+    assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_background_atmosphere"));
+    assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_world_clear_background_mask"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("shadow_cool"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("warm_highlights"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_blank_world_grid"));
@@ -188,6 +190,16 @@ fn editor_world_uniform_keeps_wgsl_vec4_alignment() {
     assert!(ATMOSPHERE_PROFILE.contains("height_reference=-12"));
     assert!(ATMOSPHERE_PROFILE.contains("distance_start=96"));
     assert!(ATMOSPHERE_PROFILE.contains("fog_max=0.58"));
+}
+
+#[test]
+fn editor_world_evidence_reports_background_atmosphere_contract() {
+    assert_eq!(
+        editor_world_post::BACKGROUND_MODEL_LABEL,
+        "ed11_clear_color_screen_space_atmosphere"
+    );
+    assert!(editor_world_post::BACKGROUND_PROFILE_LABEL.contains("clear=0.022,0.030,0.044"));
+    assert!(editor_world_post::BACKGROUND_PROFILE_LABEL.contains("mist_band=0.43"));
 }
 
 fn test_texture(label: &'static str) -> EditorWorldTextureData {

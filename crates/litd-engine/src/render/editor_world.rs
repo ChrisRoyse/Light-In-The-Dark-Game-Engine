@@ -432,6 +432,8 @@ impl EditorWorldRenderer {
             bloom_intensity: self.post.bloom_intensity_label(),
             exposure: self.post.exposure_label(),
             color_grade: self.post.color_grade_label(),
+            background_model: self.post.background_model_label(),
+            background_profile: self.post.background_profile_label(),
             depth_format: "Depth32Float",
             viewport_rect: format!(
                 "{},{}->{},{}",
