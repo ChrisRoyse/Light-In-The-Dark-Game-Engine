@@ -7,6 +7,10 @@ use serde::{Deserialize, Serialize};
 use litd_engine::{EngineError, math::Transform};
 
 use crate::asset_products::{AssetProduct, validate_model_assignment};
+pub use crate::clipboard::{
+    ClipboardPasteOptions, ClipboardPasteReport, ClipboardPayload, ClipboardPlacement,
+    ClipboardTransform, copy_selection, paste_clipboard, paste_clipboard_with_options,
+};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EditorDocument {
@@ -15,6 +19,10 @@ pub struct EditorDocument {
     #[serde(default)]
     pub asset_products: BTreeMap<String, AssetProduct>,
     pub objects: BTreeMap<String, EditorObject>,
+    #[serde(default)]
+    pub regions: BTreeMap<String, EditorRegion>,
+    #[serde(default)]
+    pub terrain_stamps: BTreeMap<String, EditorTerrainStamp>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -26,16 +34,29 @@ pub struct EditorObject {
     pub properties: BTreeMap<String, String>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SelectionSet {
-    pub selected_ids: BTreeSet<String>,
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EditorRegion {
+    pub id: String,
+    pub name: String,
+    pub center: litd_engine::math::Vec3,
+    pub half_extents: litd_engine::math::Vec3,
+    pub properties: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ClipboardPayload {
-    pub source_calyx_document_id: String,
-    pub objects: Vec<EditorObject>,
-    pub fingerprint: String,
+pub struct EditorTerrainStamp {
+    pub id: String,
+    pub kind: String,
+    pub transform: Transform,
+    pub width_tiles: u32,
+    pub height_tiles: u32,
+    pub height_delta: f32,
+    pub properties: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SelectionSet {
+    pub selected_ids: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -72,6 +93,8 @@ impl EditorDocument {
             revision_id: revision_id.into(),
             asset_products: BTreeMap::new(),
             objects: BTreeMap::new(),
+            regions: BTreeMap::new(),
+            terrain_stamps: BTreeMap::new(),
         };
         document.validate()?;
         Ok(document)
@@ -87,6 +110,18 @@ impl EditorDocument {
         self.objects.remove(id).ok_or_else(|| {
             invalid_history_error("document.objects", format!("missing object {id}"))
         })
+    }
+
+    pub fn upsert_region(&mut self, region: EditorRegion) -> Result<(), EngineError> {
+        region.validate()?;
+        self.regions.insert(region.id.clone(), region);
+        Ok(())
+    }
+
+    pub fn upsert_terrain_stamp(&mut self, stamp: EditorTerrainStamp) -> Result<(), EngineError> {
+        stamp.validate()?;
+        self.terrain_stamps.insert(stamp.id.clone(), stamp);
+        Ok(())
     }
 
     pub fn validate(&self) -> Result<(), EngineError> {
@@ -116,6 +151,12 @@ impl EditorDocument {
                     );
                 }
             }
+        }
+        for region in self.regions.values() {
+            region.validate()?;
+        }
+        for stamp in self.terrain_stamps.values() {
+            stamp.validate()?;
         }
         Ok(())
     }
@@ -151,6 +192,86 @@ impl EditorObject {
             || !self.transform.scale.is_finite()
         {
             return invalid_history("object.transform", "transform must be finite");
+        }
+        Ok(())
+    }
+}
+
+impl EditorRegion {
+    pub fn new(
+        id: impl Into<String>,
+        name: impl Into<String>,
+        center: litd_engine::math::Vec3,
+        half_extents: litd_engine::math::Vec3,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            center,
+            half_extents,
+            properties: BTreeMap::new(),
+        }
+    }
+
+    pub fn with_property(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.properties.insert(key.into(), value.into());
+        self
+    }
+
+    fn validate(&self) -> Result<(), EngineError> {
+        if self.id.trim().is_empty() || self.name.trim().is_empty() {
+            return invalid_history("region", "id and name must be non-empty");
+        }
+        if !self.center.is_finite() || !self.half_extents.is_finite() {
+            return invalid_history("region.bounds", "center and half_extents must be finite");
+        }
+        if self.half_extents.x <= 0.0 || self.half_extents.y <= 0.0 || self.half_extents.z <= 0.0 {
+            return invalid_history("region.bounds", "half_extents must be positive");
+        }
+        Ok(())
+    }
+}
+
+impl EditorTerrainStamp {
+    pub fn new(
+        id: impl Into<String>,
+        kind: impl Into<String>,
+        transform: Transform,
+        width_tiles: u32,
+        height_tiles: u32,
+        height_delta: f32,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            kind: kind.into(),
+            transform,
+            width_tiles,
+            height_tiles,
+            height_delta,
+            properties: BTreeMap::new(),
+        }
+    }
+
+    pub fn with_property(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.properties.insert(key.into(), value.into());
+        self
+    }
+
+    fn validate(&self) -> Result<(), EngineError> {
+        if self.id.trim().is_empty() || self.kind.trim().is_empty() {
+            return invalid_history("terrain_stamp", "id and kind must be non-empty");
+        }
+        if self.width_tiles == 0 || self.height_tiles == 0 {
+            return invalid_history("terrain_stamp.size", "width and height must be positive");
+        }
+        if !self.height_delta.is_finite() {
+            return invalid_history("terrain_stamp.height_delta", "must be finite");
+        }
+        if !self.transform.translation.is_finite()
+            || !self.transform.rotation.is_finite()
+            || !self.transform.scale.is_finite()
+        {
+            return invalid_history("terrain_stamp.transform", "transform must be finite");
         }
         Ok(())
     }
@@ -234,50 +355,6 @@ impl UndoRedoStack {
         self.undo.push(entry.clone());
         Ok(Some(entry.label))
     }
-}
-
-pub fn copy_selection(
-    document: &EditorDocument,
-    selection: &SelectionSet,
-) -> Result<ClipboardPayload, EngineError> {
-    document.validate()?;
-    let mut objects = Vec::with_capacity(selection.selected_ids.len());
-    for id in &selection.selected_ids {
-        objects.push(document.objects.get(id).cloned().ok_or_else(|| {
-            invalid_history_error("clipboard.selection", format!("missing {id}"))
-        })?);
-    }
-    let fingerprint = stable_fingerprint(&objects)?;
-    Ok(ClipboardPayload {
-        source_calyx_document_id: document.calyx_document_id.clone(),
-        objects,
-        fingerprint,
-    })
-}
-
-pub fn paste_clipboard(
-    document: &mut EditorDocument,
-    clipboard: &ClipboardPayload,
-    suffix: &str,
-) -> Result<Vec<String>, EngineError> {
-    if suffix.trim().is_empty() {
-        return invalid_history("clipboard.suffix", "must be non-empty");
-    }
-    let mut id_map = BTreeMap::new();
-    for object in &clipboard.objects {
-        id_map.insert(object.id.clone(), format!("{}{}", object.id, suffix));
-    }
-    let mut pasted = Vec::new();
-    for object in &clipboard.objects {
-        let mut copy = object.clone();
-        copy.id = id_map[&object.id].clone();
-        if let Some(parent) = &copy.parent {
-            copy.parent = id_map.get(parent).cloned().or_else(|| Some(parent.clone()));
-        }
-        document.upsert_object(copy.clone())?;
-        pasted.push(copy.id);
-    }
-    Ok(pasted)
 }
 
 pub fn autosave_record(

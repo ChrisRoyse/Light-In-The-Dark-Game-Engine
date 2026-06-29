@@ -1,5 +1,17 @@
 use super::*;
+use crate::{
+    asset_products::{
+        AssetProduct, AssetProductKind, MODEL_PRODUCT_ID_PROPERTY, MODEL_SOURCE_PATH_PROPERTY,
+        MODEL_SOURCE_SHA256_PROPERTY,
+    },
+    clipboard::{ClipboardPasteOptions, ClipboardPlacement, ClipboardTransform},
+};
 use litd_engine::math::{Transform, Vec3};
+use std::{
+    fs,
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 #[test]
 fn selection_copy_and_paste_are_stable() {
@@ -16,6 +28,163 @@ fn selection_copy_and_paste_are_stable() {
     assert_eq!(pasted, vec!["unit_knight_copy", "vfx_fire_copy"]);
     assert_eq!(document.objects.len(), 5);
     assert_eq!(first, second);
+}
+
+#[test]
+fn cross_project_paste_imports_dependencies_and_reconciles_ids() {
+    let product = fixture_asset_product("cross-project");
+    let source = fixture_document_with_clipboard_data(product.clone());
+    let mut destination = EditorDocument::new("calyx://world/destination", "calyx-rev-b").unwrap();
+    destination
+        .upsert_object(EditorObject::new(
+            "world",
+            "World",
+            None,
+            Transform::IDENTITY,
+        ))
+        .unwrap();
+    destination
+        .upsert_object(EditorObject::new(
+            "unit_knight_copy",
+            "Unit",
+            Some("world".to_string()),
+            Transform::from_translation(Vec3::new(-4.0, 0.0, -4.0)),
+        ))
+        .unwrap();
+
+    let mut selection = SelectionSet::default();
+    selection.select_many(["unit_knight", "region_spawn", "terrain_ramp"]);
+    let clipboard = copy_selection(&source, &selection).unwrap();
+    let before = stable_fingerprint(&destination).unwrap();
+    let report = paste_clipboard_with_options(
+        &mut destination,
+        &clipboard,
+        ClipboardPasteOptions {
+            id_suffix: "_copy".to_string(),
+            placement: ClipboardPlacement::AtCursor {
+                cursor: Vec3::new(20.0, 0.0, 30.0),
+            },
+            transform: ClipboardTransform::Rotate90Clockwise,
+        },
+    )
+    .unwrap();
+
+    assert_eq!(report.before_fingerprint, before);
+    assert_ne!(report.after_fingerprint, before);
+    assert_eq!(
+        report.imported_asset_product_ids,
+        vec![product.product_id.clone()]
+    );
+    assert_eq!(report.dependency_count, 2);
+    assert_eq!(report.id_map["unit_knight"], "unit_knight_copy_2");
+    assert_eq!(report.id_map["region_spawn"], "region_spawn_copy");
+    assert_eq!(report.id_map["terrain_ramp"], "terrain_ramp_copy");
+    assert!(destination.asset_products.contains_key(&product.product_id));
+    assert!(destination.objects.contains_key("unit_knight_copy_2"));
+    assert!(destination.regions.contains_key("region_spawn_copy"));
+    assert!(destination.terrain_stamps.contains_key("terrain_ramp_copy"));
+    assert_eq!(
+        destination.objects["unit_knight_copy_2"]
+            .properties
+            .get(MODEL_PRODUCT_ID_PROPERTY),
+        Some(&product.product_id)
+    );
+    source.validate().unwrap();
+    destination.validate().unwrap();
+}
+
+#[test]
+fn paste_is_atomic_when_clipboard_references_missing_product() {
+    let product = fixture_asset_product("missing-product");
+    let source = fixture_document_with_clipboard_data(product);
+    let mut selection = SelectionSet::default();
+    selection.select_many(["unit_knight"]);
+    let mut clipboard = copy_selection(&source, &selection).unwrap();
+    clipboard.asset_products.clear();
+    clipboard.fingerprint = stable_fingerprint(&(
+        &clipboard.source_calyx_document_id,
+        &clipboard.objects,
+        &clipboard.regions,
+        &clipboard.terrain_stamps,
+        &clipboard.asset_products,
+    ))
+    .unwrap();
+
+    let mut destination = fixture_document();
+    let before = stable_fingerprint(&destination).unwrap();
+    let error = paste_clipboard(&mut destination, &clipboard, "_copy").unwrap_err();
+    let after = stable_fingerprint(&destination).unwrap();
+
+    assert_eq!(before, after);
+    assert_eq!(error.code(), "LITD-RENDER-UI-INVALID-CONFIG");
+    assert!(!destination.objects.contains_key("unit_knight_copy"));
+}
+
+#[test]
+fn paste_transforms_cover_mirror_and_counter_rotation_edges() {
+    let product = fixture_asset_product("paste-transforms");
+    let source = fixture_document_with_clipboard_data(product);
+    let mut selection = SelectionSet::default();
+    selection.select_many(["unit_knight"]);
+    let clipboard = copy_selection(&source, &selection).unwrap();
+
+    let mut mirror_horizontal = fixture_document();
+    let horizontal_report = paste_clipboard_with_options(
+        &mut mirror_horizontal,
+        &clipboard,
+        ClipboardPasteOptions {
+            id_suffix: "_mh".to_string(),
+            placement: ClipboardPlacement::InPlace,
+            transform: ClipboardTransform::MirrorHorizontal,
+        },
+    )
+    .unwrap();
+    assert_eq!(horizontal_report.pasted_object_ids, vec!["unit_knight_mh"]);
+    assert_eq!(
+        mirror_horizontal.objects["unit_knight_mh"].transform.scale,
+        Vec3::new(-1.0, 1.0, 1.0)
+    );
+
+    let mut mirror_vertical = fixture_document();
+    paste_clipboard_with_options(
+        &mut mirror_vertical,
+        &clipboard,
+        ClipboardPasteOptions {
+            id_suffix: "_mv".to_string(),
+            placement: ClipboardPlacement::InPlace,
+            transform: ClipboardTransform::MirrorVertical,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        mirror_vertical.objects["unit_knight_mv"].transform.scale,
+        Vec3::new(1.0, 1.0, -1.0)
+    );
+
+    let mut counter = fixture_document();
+    paste_clipboard_with_options(
+        &mut counter,
+        &clipboard,
+        ClipboardPasteOptions {
+            id_suffix: "_ccw".to_string(),
+            placement: ClipboardPlacement::AtCursor {
+                cursor: Vec3::new(-2.0, 0.0, 4.0),
+            },
+            transform: ClipboardTransform::Rotate90CounterClockwise,
+        },
+    )
+    .unwrap();
+    assert!(counter.objects.contains_key("unit_knight_ccw"));
+    counter.validate().unwrap();
+}
+
+#[test]
+fn empty_clipboard_selection_fails_loud() {
+    let document = fixture_document();
+    let selection = SelectionSet::default();
+    let error = copy_selection(&document, &selection).unwrap_err();
+
+    assert_eq!(error.code(), "LITD-RENDER-UI-INVALID-CONFIG");
 }
 
 #[test]
@@ -100,4 +269,95 @@ fn fixture_document() -> EditorDocument {
         ))
         .unwrap();
     document
+}
+
+fn fixture_document_with_clipboard_data(product: AssetProduct) -> EditorDocument {
+    let mut document = fixture_document();
+    document
+        .asset_products
+        .insert(product.product_id.clone(), product.clone());
+    let unit = document.objects.get_mut("unit_knight").unwrap();
+    unit.properties.insert(
+        MODEL_PRODUCT_ID_PROPERTY.to_string(),
+        product.product_id.clone(),
+    );
+    unit.properties.insert(
+        MODEL_SOURCE_SHA256_PROPERTY.to_string(),
+        product.source_sha256.clone(),
+    );
+    unit.properties.insert(
+        MODEL_SOURCE_PATH_PROPERTY.to_string(),
+        product.source_relative_path.clone(),
+    );
+    document
+        .upsert_region(
+            EditorRegion::new(
+                "region_spawn",
+                "Spawn Region",
+                Vec3::new(12.0, 0.0, -2.0),
+                Vec3::new(2.0, 1.0, 3.0),
+            )
+            .with_property("spawn_table", "dawnward"),
+        )
+        .unwrap();
+    document
+        .upsert_terrain_stamp(
+            EditorTerrainStamp::new(
+                "terrain_ramp",
+                "Ramp",
+                Transform::from_translation(Vec3::new(6.0, 0.0, -8.0)),
+                4,
+                3,
+                1.5,
+            )
+            .with_property("material", "ash-stone"),
+        )
+        .unwrap();
+    document.validate().unwrap();
+    document
+}
+
+fn fixture_asset_product(name: &str) -> AssetProduct {
+    let root = test_root(name);
+    let model_dir = root.join("models");
+    let texture_dir = root.join("textures");
+    fs::create_dir_all(&model_dir).unwrap();
+    fs::create_dir_all(&texture_dir).unwrap();
+    let model_path = model_dir.join("knight.glb");
+    let base_path = texture_dir.join("knight_base.png");
+    let normal_path = texture_dir.join("knight_normal.png");
+    fs::write(&model_path, b"real clipboard fixture model bytes").unwrap();
+    fs::write(&base_path, b"real clipboard base texture bytes").unwrap();
+    fs::write(&normal_path, b"real clipboard normal texture bytes").unwrap();
+    let product = AssetProduct {
+        product_id: format!("litd.asset.test.{name}.mesh.abcdef01"),
+        product_kind: AssetProductKind::Mesh,
+        source: "test-fixture".to_string(),
+        asset_id: format!("clipboard-{name}"),
+        title: "Clipboard Fixture Knight".to_string(),
+        license: "CC0-1.0".to_string(),
+        license_url: "https://creativecommons.org/publicdomain/zero/1.0/".to_string(),
+        source_url: "file://local-fixture".to_string(),
+        source_relative_path: "models/knight.glb".to_string(),
+        source_absolute_path: model_path.display().to_string(),
+        source_sha256: "a".repeat(64),
+        source_bytes: fs::metadata(&model_path).unwrap().len(),
+        builder_id: "litd.asset.vault_product_builder".to_string(),
+        builder_fingerprint: "asset-products-v1".to_string(),
+        deterministic_sub_id: "abcdef01".to_string(),
+        dependencies: vec![
+            "textures/knight_base.png".to_string(),
+            "textures/knight_normal.png".to_string(),
+        ],
+    };
+    product.validate().unwrap();
+    product
+}
+
+fn test_root(name: &str) -> PathBuf {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    std::env::temp_dir().join(format!("litd-history-{name}-{nanos}"))
 }
