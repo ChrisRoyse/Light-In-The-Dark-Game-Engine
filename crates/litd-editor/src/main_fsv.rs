@@ -181,7 +181,26 @@ pub fn write_fsv_stats(
              world_layer_state={}\n\
              world_layer_count={}\n\
              world_hidden_layer_count={}\n\
+             world_terrain_visible={}\n\
              world_foliage_visible={}\n\
+             world_doodads_visible={}\n\
+             world_units_visible={}\n\
+             world_water_visible={}\n\
+             world_blight_visible={}\n\
+             world_shadows_visible={}\n\
+             world_lighting_visible={}\n\
+             world_weather_visible={}\n\
+             world_sky_visible={}\n\
+             world_fog_effects_visible={}\n\
+             world_grid_visible={}\n\
+             world_camera_bounds_visible={}\n\
+             world_pathing_ground_visible={}\n\
+             world_pathing_naval_visible={}\n\
+             world_regions_visible={}\n\
+             world_camera_objects_visible={}\n\
+             world_info_display_visible={}\n\
+             world_letterbox_mode={}\n\
+             world_lock_to_game_camera={}\n\
              world_foliage_index_count={}\n\
              world_foliage_template_index_count={}\n\
              world_foliage_instance_count={}\n\
@@ -305,7 +324,26 @@ pub fn write_fsv_stats(
             snapshot.world.layer_state,
             snapshot.world.layer_count,
             snapshot.world.hidden_layer_count,
+            snapshot.world.terrain_visible,
             snapshot.world.foliage_visible,
+            snapshot.world.doodads_visible,
+            snapshot.world.units_visible,
+            snapshot.world.water_visible,
+            snapshot.world.blight_visible,
+            snapshot.world.shadows_visible,
+            snapshot.world.lighting_visible,
+            snapshot.world.weather_visible,
+            snapshot.world.sky_visible,
+            snapshot.world.fog_effects_visible,
+            snapshot.world.grid_visible,
+            snapshot.world.camera_bounds_visible,
+            snapshot.world.pathing_ground_visible,
+            snapshot.world.pathing_naval_visible,
+            snapshot.world.regions_visible,
+            snapshot.world.camera_objects_visible,
+            snapshot.world.info_display_visible,
+            snapshot.world.letterbox_mode,
+            snapshot.world.lock_to_game_camera,
             snapshot.world.foliage_index_count,
             snapshot.world.foliage_template_index_count,
             snapshot.world.foliage_instance_count,

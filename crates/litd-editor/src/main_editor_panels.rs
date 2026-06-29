@@ -12,6 +12,7 @@ impl EditorShellRuntime {
         self.show_top_bar(ctx);
         self.show_left_hierarchy(ctx);
         self.show_viewport_input_layer(ctx);
+        self.show_letterbox_overlay(ctx);
         if self.inspector_docked() {
             self.show_right_inspector(ctx);
         } else {
@@ -94,6 +95,9 @@ impl EditorShellRuntime {
             .show(ctx, |ui| {
                 let (_view_rect, response) =
                     ui.allocate_exact_size(size(rect), egui::Sense::click_and_drag());
+                if self.world_layers.lock_to_game_camera {
+                    return;
+                }
                 if response.hovered() {
                     let scroll = ui.input(|input| input.raw_scroll_delta.y);
                     if scroll != 0.0 {
@@ -106,6 +110,38 @@ impl EditorShellRuntime {
                         (45.0 + response.drag_delta().x * 0.04).rem_euclid(360.0);
                 }
             });
+    }
+
+    fn show_letterbox_overlay(&self, ctx: &egui::Context) {
+        if !self.world_layers.letterbox_mode {
+            return;
+        }
+        let rect = self.plan.viewport.rect_px;
+        let bar_height = (rect.size().y * 0.105).clamp(18.0, 72.0);
+        let painter = ctx.layer_painter(egui::LayerId::new(
+            egui::Order::Foreground,
+            egui::Id::new("editor.letterbox_overlay"),
+        ));
+        let top = UiRect::new(
+            rect.min,
+            EngineVec2::new(rect.max.x, rect.min.y + bar_height),
+        );
+        let bottom = UiRect::new(
+            EngineVec2::new(rect.min.x, rect.max.y - bar_height),
+            rect.max,
+        );
+        if let (Ok(top), Ok(bottom)) = (top, bottom) {
+            painter.rect_filled(
+                egui::Rect::from_min_max(pos(top.min), pos(top.max)),
+                0.0,
+                Color32::BLACK,
+            );
+            painter.rect_filled(
+                egui::Rect::from_min_max(pos(bottom.min), pos(bottom.max)),
+                0.0,
+                Color32::BLACK,
+            );
+        }
     }
 
     fn show_right_inspector(&mut self, ctx: &egui::Context) {

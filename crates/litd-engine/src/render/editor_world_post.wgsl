@@ -2,10 +2,8 @@ struct PostUniform {
     texel_size: vec2<f32>,
     bloom_intensity: f32,
     exposure: f32,
-    blank_grid_strength: f32,
-    blank_grid_minor_step: f32,
-    blank_grid_major_step: f32,
-    blank_grid_line_width: f32,
+    display: vec4<f32>,
+    grid: vec4<f32>,
 };
 
 struct FullscreenOut {
@@ -82,13 +80,15 @@ fn litd_editor_world_post_tonemap_aces(color: vec3<f32>) -> vec3<f32> {
     );
 }
 
-fn litd_editor_world_color_grade(color: vec3<f32>) -> vec3<f32> {
+fn litd_editor_world_color_grade(color: vec3<f32>, shadow_strength: f32) -> vec3<f32> {
     let pivot = vec3<f32>(0.24);
     let contrasted = (color - pivot) * 1.16 + pivot;
     let lifted = max(contrasted + vec3<f32>(0.000, 0.004, 0.009), vec3<f32>(0.0));
     let luma = dot(lifted, vec3<f32>(0.2126, 0.7152, 0.0722));
-    let shadow_cool = (1.0 - smoothstep(0.18, 0.55, luma)) * vec3<f32>(-0.004, 0.002, 0.010);
-    let warm_highlights = smoothstep(0.45, 0.95, luma) * vec3<f32>(0.014, 0.008, -0.004);
+    let shadow_cool = (1.0 - smoothstep(0.18, 0.55, luma)) *
+        vec3<f32>(-0.004, 0.002, 0.010) * shadow_strength;
+    let warm_highlights = smoothstep(0.45, 0.95, luma) *
+        vec3<f32>(0.014, 0.008, -0.004) * shadow_strength;
     let graded = clamp(lifted + shadow_cool + warm_highlights, vec3<f32>(0.0), vec3<f32>(1.0));
     return clamp(mix(vec3<f32>(luma), graded, 1.10), vec3<f32>(0.0), vec3<f32>(1.0));
 }
@@ -119,17 +119,17 @@ fn litd_editor_blank_world_grid(uv: vec2<f32>) -> vec3<f32> {
     let pixel = uv / composite.texel_size;
     let minor = litd_editor_blank_grid_line(
         pixel,
-        composite.blank_grid_minor_step,
-        composite.blank_grid_line_width,
+        composite.grid.x,
+        composite.grid.z,
     );
     let major = litd_editor_blank_grid_line(
         pixel,
-        composite.blank_grid_major_step,
-        composite.blank_grid_line_width * 1.45,
+        composite.grid.y,
+        composite.grid.z * 1.45,
     );
     let minor_color = vec3<f32>(0.10, 0.15, 0.20) * minor;
     let major_color = vec3<f32>(0.34, 0.27, 0.13) * major;
-    return (minor_color + major_color) * composite.blank_grid_strength;
+    return (minor_color + major_color) * composite.display.x;
 }
 
 fn litd_editor_world_background_atmosphere(uv: vec2<f32>) -> vec3<f32> {
@@ -157,10 +157,16 @@ fn litd_editor_world_composite_fs(input: FullscreenOut) -> @location(0) vec4<f32
     let blank_grid = litd_editor_blank_world_grid(input.uv);
     let background = litd_editor_world_background_atmosphere(input.uv);
     let background_mask = litd_editor_world_clear_background_mask(scene);
-    let scene_with_background = mix(scene, background, background_mask);
+    let scene_with_background = mix(scene, background, background_mask * composite.display.y);
     let hdr = max((scene_with_background + bloom + blank_grid) * composite.exposure, vec3<f32>(0.0));
     let mapped = litd_editor_world_post_tonemap_aces(hdr);
-    let graded = litd_editor_world_color_grade(mapped);
+    let graded = litd_editor_world_color_grade(mapped, composite.display.w);
     let cinematic = litd_editor_world_ed11_cinematic_veil(input.uv, graded);
-    return vec4<f32>(pow(cinematic, vec3<f32>(1.0 / 2.2)), 1.0);
+    let weathered = mix(graded, cinematic, composite.display.z);
+    let bar = max(
+        1.0 - smoothstep(0.095, 0.115, input.uv.y),
+        smoothstep(0.885, 0.905, input.uv.y),
+    ) * composite.grid.w;
+    let letterboxed = mix(weathered, vec3<f32>(0.0), clamp(bar, 0.0, 1.0));
+    return vec4<f32>(pow(letterboxed, vec3<f32>(1.0 / 2.2)), 1.0);
 }

@@ -2,6 +2,7 @@ use egui::{Color32, RichText, Stroke};
 
 use super::main_editor_frame::{fixed_panel, panel_width};
 use super::main_editor_play::{PLAY_CAMERA_RIGS, play_camera_rig_label};
+use super::main_editor_world_layers::WorldLayerToggle;
 use super::*;
 
 impl EditorShellRuntime {
@@ -108,15 +109,43 @@ impl EditorShellRuntime {
                     .width(width)
                     .selected_text("View")
                     .show_ui(ui, |ui| {
-                        let mut foliage = self.world_layers.foliage;
-                        if ui.checkbox(&mut foliage, "Foliage").changed() {
-                            if let Err(err) = self.set_world_foliage_visible(foliage) {
-                                tracing::error!(error = %err, "world foliage visibility save failed");
+                        ui.set_min_width(260.0);
+                        self.show_view_toggle_group(ui, "Scene", SCENE_VIEW_TOGGLES);
+                        ui.separator();
+                        self.show_view_toggle_group(ui, "Overlays", OVERLAY_VIEW_TOGGLES);
+                        ui.separator();
+                        self.show_view_toggle_group(ui, "Display", DISPLAY_VIEW_TOGGLES);
+                        ui.separator();
+                        if ui.button("Snap to Game Camera").clicked() {
+                            if let Err(err) = self.snap_to_game_camera() {
+                                tracing::error!(error = %err, "game camera snap failed");
                             }
                         }
                     });
             },
         );
+    }
+
+    fn show_view_toggle_group(
+        &mut self,
+        ui: &mut egui::Ui,
+        heading: &'static str,
+        toggles: &[WorldLayerToggle],
+    ) {
+        ui.label(RichText::new(heading).color(GOLD).strong());
+        for toggle in toggles {
+            let mut checked = self.world_layers.is_enabled(*toggle);
+            if ui.checkbox(&mut checked, toggle.label()).changed() {
+                if let Err(err) = self.set_world_layer_visible(*toggle, checked) {
+                    tracing::error!(
+                        error = %err,
+                        toggle = ?toggle,
+                        visible = checked,
+                        "world view layer visibility save failed"
+                    );
+                }
+            }
+        }
     }
 
     fn show_play_toggle(
@@ -145,6 +174,35 @@ impl EditorShellRuntime {
         }
     }
 }
+
+const SCENE_VIEW_TOGGLES: &[WorldLayerToggle] = &[
+    WorldLayerToggle::Terrain,
+    WorldLayerToggle::Foliage,
+    WorldLayerToggle::Doodads,
+    WorldLayerToggle::Units,
+    WorldLayerToggle::Water,
+    WorldLayerToggle::Blight,
+];
+
+const OVERLAY_VIEW_TOGGLES: &[WorldLayerToggle] = &[
+    WorldLayerToggle::Grid,
+    WorldLayerToggle::CameraBounds,
+    WorldLayerToggle::PathingGround,
+    WorldLayerToggle::PathingNaval,
+    WorldLayerToggle::Regions,
+    WorldLayerToggle::CameraObjects,
+    WorldLayerToggle::InfoDisplay,
+];
+
+const DISPLAY_VIEW_TOGGLES: &[WorldLayerToggle] = &[
+    WorldLayerToggle::Shadows,
+    WorldLayerToggle::Lighting,
+    WorldLayerToggle::Weather,
+    WorldLayerToggle::Sky,
+    WorldLayerToggle::FogEffects,
+    WorldLayerToggle::LetterboxMode,
+    WorldLayerToggle::LockToGameCamera,
+];
 
 #[derive(Debug, Clone, Copy)]
 struct TopBarLayout {

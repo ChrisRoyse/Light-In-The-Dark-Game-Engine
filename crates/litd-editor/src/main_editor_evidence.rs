@@ -107,7 +107,26 @@ impl EditorShellRuntime {
             foliage_brush_action_count: self.foliage_brush_action_count(),
             foliage_brush_last_action: self.foliage_brush_last_action().to_string(),
             world_layer_state: self.world_layers.summary(),
+            world_terrain_visible: self.world_layers.terrain,
             world_foliage_visible: self.world_layers.foliage,
+            world_doodads_visible: self.world_layers.doodads,
+            world_units_visible: self.world_layers.units,
+            world_water_visible: self.world_layers.water,
+            world_blight_visible: self.world_layers.blight,
+            world_shadows_visible: self.world_layers.shadows,
+            world_lighting_visible: self.world_layers.lighting,
+            world_weather_visible: self.world_layers.weather,
+            world_sky_visible: self.world_layers.sky,
+            world_fog_effects_visible: self.world_layers.fog_effects,
+            world_grid_visible: self.world_layers.grid,
+            world_camera_bounds_visible: self.world_layers.camera_bounds,
+            world_pathing_ground_visible: self.world_layers.pathing_ground,
+            world_pathing_naval_visible: self.world_layers.pathing_naval,
+            world_regions_visible: self.world_layers.regions,
+            world_camera_objects_visible: self.world_layers.camera_objects,
+            world_info_display_visible: self.world_layers.info_display,
+            world_letterbox_mode: self.world_layers.letterbox_mode,
+            world_lock_to_game_camera: self.world_layers.lock_to_game_camera,
             world_scene_reload_count: self.world_scene_reload_count,
             minimap_source_id: self.minimap.source_id().to_string(),
             minimap_source_path: self.minimap.source_path().to_string(),
@@ -270,7 +289,26 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_foliage_brush_action_count={}\n\
          shell_foliage_brush_last_action={}\n\
          shell_world_layer_state={}\n\
+         shell_world_terrain_visible={}\n\
          shell_world_foliage_visible={}\n\
+         shell_world_doodads_visible={}\n\
+         shell_world_units_visible={}\n\
+         shell_world_water_visible={}\n\
+         shell_world_blight_visible={}\n\
+         shell_world_shadows_visible={}\n\
+         shell_world_lighting_visible={}\n\
+         shell_world_weather_visible={}\n\
+         shell_world_sky_visible={}\n\
+         shell_world_fog_effects_visible={}\n\
+         shell_world_grid_visible={}\n\
+         shell_world_camera_bounds_visible={}\n\
+         shell_world_pathing_ground_visible={}\n\
+         shell_world_pathing_naval_visible={}\n\
+         shell_world_regions_visible={}\n\
+         shell_world_camera_objects_visible={}\n\
+         shell_world_info_display_visible={}\n\
+         shell_world_letterbox_mode={}\n\
+         shell_world_lock_to_game_camera={}\n\
          shell_world_scene_reload_count={}\n\
          shell_minimap_source_id={}\n\
          shell_minimap_source_path={}\n\
@@ -385,7 +423,26 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.foliage_brush_action_count,
         evidence.foliage_brush_last_action,
         evidence.world_layer_state,
+        evidence.world_terrain_visible,
         evidence.world_foliage_visible,
+        evidence.world_doodads_visible,
+        evidence.world_units_visible,
+        evidence.world_water_visible,
+        evidence.world_blight_visible,
+        evidence.world_shadows_visible,
+        evidence.world_lighting_visible,
+        evidence.world_weather_visible,
+        evidence.world_sky_visible,
+        evidence.world_fog_effects_visible,
+        evidence.world_grid_visible,
+        evidence.world_camera_bounds_visible,
+        evidence.world_pathing_ground_visible,
+        evidence.world_pathing_naval_visible,
+        evidence.world_regions_visible,
+        evidence.world_camera_objects_visible,
+        evidence.world_info_display_visible,
+        evidence.world_letterbox_mode,
+        evidence.world_lock_to_game_camera,
         evidence.world_scene_reload_count,
         evidence.minimap_source_id,
         evidence.minimap_source_path,

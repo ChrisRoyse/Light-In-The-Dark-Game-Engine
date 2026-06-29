@@ -2,7 +2,7 @@ use bytemuck::{Pod, Zeroable};
 
 use crate::math::Vec3;
 
-use super::EditorWorldCameraState;
+use super::{EditorWorldCameraState, EditorWorldLayerVisibility};
 
 pub(super) const ATMOSPHERE_MODEL: &str = "exponential_squared_distance_plus_height_fog";
 pub(super) const ATMOSPHERE_PROFILE: &str = "fog_color=0.018,0.032,0.052;distance_start=96;distance_range=150;fog_max=0.58;height_reference=-12;height_range=50;height_strength=0.26;aerial_strength=0.46;light_power=1.25";
@@ -62,7 +62,26 @@ pub struct EditorWorldRenderEvidence {
     pub layer_state: String,
     pub layer_count: u32,
     pub hidden_layer_count: u32,
+    pub terrain_visible: bool,
     pub foliage_visible: bool,
+    pub doodads_visible: bool,
+    pub units_visible: bool,
+    pub water_visible: bool,
+    pub blight_visible: bool,
+    pub shadows_visible: bool,
+    pub lighting_visible: bool,
+    pub weather_visible: bool,
+    pub sky_visible: bool,
+    pub fog_effects_visible: bool,
+    pub grid_visible: bool,
+    pub camera_bounds_visible: bool,
+    pub pathing_ground_visible: bool,
+    pub pathing_naval_visible: bool,
+    pub regions_visible: bool,
+    pub camera_objects_visible: bool,
+    pub info_display_visible: bool,
+    pub letterbox_mode: bool,
+    pub lock_to_game_camera: bool,
     pub foliage_index_count: u32,
     pub foliage_template_index_count: u32,
     pub foliage_instance_count: u32,
@@ -87,7 +106,23 @@ pub(super) struct EditorWorldUniform {
 }
 
 impl EditorWorldUniform {
-    pub(super) fn new(camera: EditorWorldCameraState, aspect_ratio: f32) -> Self {
+    pub(super) fn new(
+        camera: EditorWorldCameraState,
+        aspect_ratio: f32,
+        layers: EditorWorldLayerVisibility,
+    ) -> Self {
+        let fog_max = if layers.fog_effects { FOG_MAX } else { 0.0 };
+        let light_power = if layers.lighting { LIGHT_POWER } else { 0.0 };
+        let height_strength = if layers.fog_effects {
+            HEIGHT_STRENGTH
+        } else {
+            0.0
+        };
+        let aerial_strength = if layers.fog_effects {
+            AERIAL_STRENGTH
+        } else {
+            0.0
+        };
         Self {
             view_proj: camera.view_projection(aspect_ratio).to_cols_array_2d(),
             camera_pos: camera.eye().extend(1.0).to_array(),
@@ -96,12 +131,12 @@ impl EditorWorldUniform {
                 .extend(0.0)
                 .to_array(),
             fog_color: FOG_COLOR,
-            params: [FOG_START, FOG_RANGE, FOG_MAX, LIGHT_POWER],
+            params: [FOG_START, FOG_RANGE, fog_max, light_power],
             atmosphere: [
                 HEIGHT_REFERENCE,
                 HEIGHT_RANGE,
-                HEIGHT_STRENGTH,
-                AERIAL_STRENGTH,
+                height_strength,
+                aerial_strength,
             ],
         }
     }

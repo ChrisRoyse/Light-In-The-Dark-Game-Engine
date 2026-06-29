@@ -1,5 +1,7 @@
 use bytemuck::{Pod, Zeroable};
 
+use super::EditorWorldLayerVisibility;
+
 pub(super) const EDITOR_WORLD_HDR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 pub(super) const EDITOR_WORLD_POST_WGSL: &str = include_str!("editor_world_post.wgsl");
 const BLOOM_INTENSITY: f32 = 1.36;
@@ -148,15 +150,32 @@ impl EditorWorldPost {
         }
     }
 
-    pub(super) fn update_uniform(&self, queue: &wgpu::Queue, blank_grid_strength: f32) {
+    pub(super) fn update_uniform(
+        &self,
+        queue: &wgpu::Queue,
+        layers: EditorWorldLayerVisibility,
+        visible_index_count: u32,
+    ) {
+        let grid_strength = if layers.grid {
+            if visible_index_count == 0 {
+                0.42
+            } else {
+                0.055
+            }
+        } else {
+            0.0
+        };
         let uniform = EditorWorldPostUniform {
             texel_size: [1.0 / self.width as f32, 1.0 / self.height as f32],
             bloom_intensity: BLOOM_INTENSITY,
             exposure: EXPOSURE,
-            blank_grid_strength,
-            blank_grid_minor_step: 32.0,
-            blank_grid_major_step: 128.0,
-            blank_grid_line_width: 1.25,
+            display: [
+                grid_strength,
+                display_flag(layers.sky),
+                display_flag(layers.weather),
+                display_flag(layers.shadows),
+            ],
+            grid: [32.0, 128.0, 1.25, display_flag(layers.letterbox_mode)],
         };
         queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniform));
     }
@@ -239,10 +258,8 @@ struct EditorWorldPostUniform {
     texel_size: [f32; 2],
     bloom_intensity: f32,
     exposure: f32,
-    blank_grid_strength: f32,
-    blank_grid_minor_step: f32,
-    blank_grid_major_step: f32,
-    blank_grid_line_width: f32,
+    display: [f32; 4],
+    grid: [f32; 4],
 }
 
 fn post_texture(
@@ -265,6 +282,10 @@ fn post_texture(
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[],
     })
+}
+
+fn display_flag(enabled: bool) -> f32 {
+    if enabled { 1.0 } else { 0.0 }
 }
 
 fn blur_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {

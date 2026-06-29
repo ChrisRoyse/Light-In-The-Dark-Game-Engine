@@ -15,8 +15,9 @@ use tracing::info;
 
 use super::main_editor_world_layers::WorldLayerVisibility;
 
-const STATE_SCHEMA_VERSION: u32 = 6;
-const PREVIOUS_SCHEMA_VERSION: u32 = 5;
+const STATE_SCHEMA_VERSION: u32 = 7;
+const SCHEMA_SIX_VERSION: u32 = 6;
+const SCHEMA_FIVE_VERSION: u32 = 5;
 const SCHEMA_FOUR_VERSION: u32 = 4;
 const SCHEMA_THREE_VERSION: u32 = 3;
 const SCHEMA_TWO_VERSION: u32 = 2;
@@ -158,7 +159,8 @@ impl ShellStateStore {
         }
         match record.schema_version {
             STATE_SCHEMA_VERSION => {}
-            PREVIOUS_SCHEMA_VERSION => {}
+            SCHEMA_SIX_VERSION => {}
+            SCHEMA_FIVE_VERSION => {}
             SCHEMA_FOUR_VERSION => migrate_previous_stock_camera(
                 &self.path,
                 &mut record.persistence,

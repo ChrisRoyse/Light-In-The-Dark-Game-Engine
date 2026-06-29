@@ -32,10 +32,10 @@ impl EditorWorldRenderer {
             .resize_if_needed(device, surface_width, surface_height);
         self.post
             .resize_if_needed(device, surface_width, surface_height, self.surface_format);
-        let uniform = EditorWorldUniform::new(camera, viewport.aspect_ratio());
+        let uniform = EditorWorldUniform::new(camera, viewport.aspect_ratio(), layers);
         queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniform));
         self.post
-            .update_uniform(queue, self.blank_grid_strength(layers));
+            .update_uniform(queue, layers, self.visible_index_count(layers));
         Ok(self.evidence(viewport, layers))
     }
 
@@ -203,7 +203,7 @@ impl EditorWorldRenderer {
             scene_texture_count: self.scene_metadata.texture_count,
             scene_image_count: self.scene_metadata.image_count,
             scene_is_blank: !self.has_geometry(),
-            blank_grid_visible: self.blank_grid_strength(layers) > 0.0,
+            blank_grid_visible: self.grid_strength(layers) > 0.0,
             base_color_texture_source_path: self
                 .scene_metadata
                 .base_color_texture_source_path
@@ -251,7 +251,26 @@ impl EditorWorldRenderer {
             layer_state: layers.summary(),
             layer_count: self.layer_count(),
             hidden_layer_count: self.hidden_layer_count(layers),
+            terrain_visible: layers.terrain,
             foliage_visible: layers.foliage,
+            doodads_visible: layers.doodads,
+            units_visible: layers.units,
+            water_visible: layers.water,
+            blight_visible: layers.blight,
+            shadows_visible: layers.shadows,
+            lighting_visible: layers.lighting,
+            weather_visible: layers.weather,
+            sky_visible: layers.sky,
+            fog_effects_visible: layers.fog_effects,
+            grid_visible: layers.grid,
+            camera_bounds_visible: layers.camera_bounds,
+            pathing_ground_visible: layers.pathing_ground,
+            pathing_naval_visible: layers.pathing_naval,
+            regions_visible: layers.regions,
+            camera_objects_visible: layers.camera_objects,
+            info_display_visible: layers.info_display,
+            letterbox_mode: layers.letterbox_mode,
+            lock_to_game_camera: layers.lock_to_game_camera,
             foliage_index_count: self.foliage_effective_index_count(),
             foliage_template_index_count: self.foliage_template_index_count,
             foliage_instance_count: self.foliage_instance_count,
@@ -286,11 +305,13 @@ impl EditorWorldRenderer {
         }
     }
 
-    fn blank_grid_strength(&self, layers: EditorWorldLayerVisibility) -> f32 {
-        if self.visible_index_count(layers) > 0 {
+    fn grid_strength(&self, layers: EditorWorldLayerVisibility) -> f32 {
+        if !layers.grid {
             0.0
-        } else {
+        } else if self.visible_index_count(layers) == 0 {
             0.42
+        } else {
+            0.055
         }
     }
 

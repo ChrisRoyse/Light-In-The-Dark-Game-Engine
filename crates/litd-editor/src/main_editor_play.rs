@@ -110,6 +110,24 @@ impl EditorShellRuntime {
         self.selected_asset
     }
 
+    pub(crate) fn snap_to_game_camera(&mut self) -> Result<(), EngineError> {
+        let document = self.play_document_from_vault()?;
+        let session = PlaySession::start(&document, self.play_camera_rig)?;
+        let camera = play_camera_for_rig(self.play_camera_rig, play_camera_anchor(&session)?)?;
+        let mut next = self.plan.clone();
+        next.viewport.camera = camera;
+        next.validate()?;
+        self.plan = next;
+        self.shell_state.save_plan(&self.plan)?;
+        tracing::info!(
+            rig = ?self.play_camera_rig,
+            camera = %camera_summary(camera),
+            generation = session.generation,
+            "viewport snapped to game camera"
+        );
+        Ok(())
+    }
+
     fn start_playtest(&mut self) -> Result<(), EngineError> {
         if self.play_session.is_some() || self.saved_edit_snapshot.is_some() {
             return invalid_shell_runtime(

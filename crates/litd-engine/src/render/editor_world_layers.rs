@@ -6,13 +6,43 @@ use super::world_error;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EditorWorldSceneLayerKind {
+    Terrain,
     Foliage,
+    Doodads,
+    Units,
+    Water,
+    Blight,
+    Shadows,
+    Lighting,
+    Weather,
+    FogEffects,
+    CameraBounds,
+    PathingGround,
+    PathingNaval,
+    Regions,
+    CameraObjects,
+    InfoDisplay,
 }
 
 impl EditorWorldSceneLayerKind {
     fn label(self) -> &'static str {
         match self {
+            Self::Terrain => "terrain",
             Self::Foliage => "foliage",
+            Self::Doodads => "doodads",
+            Self::Units => "units",
+            Self::Water => "water",
+            Self::Blight => "blight",
+            Self::Shadows => "shadows",
+            Self::Lighting => "lighting",
+            Self::Weather => "weather",
+            Self::FogEffects => "fog_effects",
+            Self::CameraBounds => "camera_bounds",
+            Self::PathingGround => "pathing_ground",
+            Self::PathingNaval => "pathing_naval",
+            Self::Regions => "regions",
+            Self::CameraObjects => "camera_objects",
+            Self::InfoDisplay => "info_display",
         }
     }
 }
@@ -40,23 +70,100 @@ impl EditorWorldSceneLayer {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EditorWorldLayerVisibility {
+    pub terrain: bool,
     pub foliage: bool,
+    pub doodads: bool,
+    pub units: bool,
+    pub water: bool,
+    pub blight: bool,
+    pub shadows: bool,
+    pub lighting: bool,
+    pub weather: bool,
+    pub sky: bool,
+    pub fog_effects: bool,
+    pub grid: bool,
+    pub camera_bounds: bool,
+    pub pathing_ground: bool,
+    pub pathing_naval: bool,
+    pub regions: bool,
+    pub camera_objects: bool,
+    pub info_display: bool,
+    pub letterbox_mode: bool,
+    pub lock_to_game_camera: bool,
 }
 
 impl Default for EditorWorldLayerVisibility {
     fn default() -> Self {
-        Self { foliage: true }
+        Self {
+            terrain: true,
+            foliage: true,
+            doodads: true,
+            units: true,
+            water: true,
+            blight: true,
+            shadows: true,
+            lighting: true,
+            weather: true,
+            sky: true,
+            fog_effects: true,
+            grid: true,
+            camera_bounds: true,
+            pathing_ground: true,
+            pathing_naval: true,
+            regions: true,
+            camera_objects: true,
+            info_display: true,
+            letterbox_mode: false,
+            lock_to_game_camera: false,
+        }
     }
 }
 
 impl EditorWorldLayerVisibility {
     pub fn summary(self) -> String {
-        format!("foliage={}", self.foliage)
+        format!(
+            "terrain={};foliage={};doodads={};units={};water={};blight={};shadows={};lighting={};weather={};sky={};fog_effects={};grid={};camera_bounds={};pathing_ground={};pathing_naval={};regions={};camera_objects={};info_display={};letterbox_mode={};lock_to_game_camera={}",
+            self.terrain,
+            self.foliage,
+            self.doodads,
+            self.units,
+            self.water,
+            self.blight,
+            self.shadows,
+            self.lighting,
+            self.weather,
+            self.sky,
+            self.fog_effects,
+            self.grid,
+            self.camera_bounds,
+            self.pathing_ground,
+            self.pathing_naval,
+            self.regions,
+            self.camera_objects,
+            self.info_display,
+            self.letterbox_mode,
+            self.lock_to_game_camera
+        )
     }
 
     pub fn is_visible(self, kind: EditorWorldSceneLayerKind) -> bool {
         match kind {
+            EditorWorldSceneLayerKind::Terrain => self.terrain,
             EditorWorldSceneLayerKind::Foliage => self.foliage,
+            EditorWorldSceneLayerKind::Doodads => self.doodads,
+            EditorWorldSceneLayerKind::Units => self.units,
+            EditorWorldSceneLayerKind::Water => self.water,
+            EditorWorldSceneLayerKind::Blight => self.blight,
+            EditorWorldSceneLayerKind::Shadows => self.shadows,
+            EditorWorldSceneLayerKind::Lighting => self.lighting,
+            EditorWorldSceneLayerKind::Weather => self.weather,
+            EditorWorldSceneLayerKind::FogEffects => self.fog_effects,
+            EditorWorldSceneLayerKind::CameraBounds => self.camera_bounds,
+            EditorWorldSceneLayerKind::PathingGround => self.pathing_ground,
+            EditorWorldSceneLayerKind::PathingNaval => self.pathing_naval,
+            EditorWorldSceneLayerKind::Regions => self.regions,
+            EditorWorldSceneLayerKind::CameraObjects => self.camera_objects,
+            EditorWorldSceneLayerKind::InfoDisplay => self.info_display,
         }
     }
 }

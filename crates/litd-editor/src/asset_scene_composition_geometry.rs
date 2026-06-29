@@ -3,7 +3,10 @@ use std::collections::BTreeSet;
 use litd_engine::{
     EngineError,
     math::{Mat4, Quat, Vec2, Vec3},
-    render::editor_world::{EditorWorldFoliageInstance, EditorWorldVertex},
+    render::editor_world::{
+        EditorWorldFoliageInstance, EditorWorldSceneLayer, EditorWorldSceneLayerKind,
+        EditorWorldVertex,
+    },
 };
 use tracing::warn;
 
@@ -23,8 +26,46 @@ pub(super) struct AssetPlacement {
 pub(super) struct CompositionBuild {
     pub(super) vertices: Vec<EditorWorldVertex>,
     pub(super) indices: Vec<u32>,
+    pub(super) layers: Vec<EditorWorldSceneLayer>,
     pub(super) foliage_instances: Vec<EditorWorldFoliageInstance>,
     pub(super) mesh_primitives: u32,
+}
+
+impl CompositionBuild {
+    pub(super) fn index_cursor(&self) -> usize {
+        self.indices.len()
+    }
+
+    pub(super) fn mark_layer(
+        &mut self,
+        kind: EditorWorldSceneLayerKind,
+        start_index: usize,
+    ) -> Result<(), EngineError> {
+        if start_index > self.indices.len() {
+            return invalid_composition(
+                "layers",
+                format!(
+                    "{kind:?} layer start {start_index} exceeds current index count {}",
+                    self.indices.len()
+                ),
+            );
+        }
+        let index_count = self.indices.len() - start_index;
+        if index_count == 0 {
+            return invalid_composition("layers", format!("{kind:?} layer added no indices"));
+        }
+        let start = u32::try_from(start_index).map_err(|_| EngineError::UiRenderInvalidConfig {
+            field: "editor.asset_scene.composition.layers.start".to_string(),
+            reason: format!("{kind:?} layer start exceeds u32 range"),
+        })?;
+        let count = u32::try_from(index_count).map_err(|_| EngineError::UiRenderInvalidConfig {
+            field: "editor.asset_scene.composition.layers.count".to_string(),
+            reason: format!("{kind:?} layer index_count exceeds u32 range"),
+        })?;
+        self.layers
+            .push(EditorWorldSceneLayer::new(kind, start, count));
+        Ok(())
+    }
 }
 
 #[derive(Default)]

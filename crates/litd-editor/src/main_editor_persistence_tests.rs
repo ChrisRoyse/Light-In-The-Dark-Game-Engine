@@ -20,10 +20,12 @@ fn shell_state_store_writes_and_restores_real_file() {
     writer.save_plan(&popped).unwrap();
 
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 6"));
+    assert!(text.contains("\"schema_version\": 7"));
     assert!(text.contains("\"active_mode\": \"Vfx\""));
     assert!(text.contains("\"world_layers\""));
     assert!(text.contains("\"foliage\": true"));
+    assert!(text.contains("\"fog_effects\": true"));
+    assert!(text.contains("\"letterbox_mode\": false"));
     assert!(text.contains("\"docked\": false"));
 
     let mut reader = ShellStateStore::new(path.clone());
@@ -48,25 +50,58 @@ fn shell_state_store_persists_world_layer_visibility() {
     };
     let base = build_editor_shell_plan(settings).unwrap();
     let mut writer = ShellStateStore::new(path.clone());
+    let mut visibility = WorldLayerVisibility::default();
+    visibility.foliage = false;
+    visibility.grid = false;
+    visibility.letterbox_mode = true;
 
     writer
-        .save_plan_with_world_layers(&base, WorldLayerVisibility { foliage: false })
+        .save_plan_with_world_layers(&base, visibility)
         .unwrap();
 
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 6"));
+    assert!(text.contains("\"schema_version\": 7"));
     assert!(text.contains("\"foliage\": false"));
+    assert!(text.contains("\"grid\": false"));
+    assert!(text.contains("\"letterbox_mode\": true"));
 
     let mut reader = ShellStateStore::new(path.clone());
     let _ = reader.load_or_initialize(settings, base).unwrap();
 
     assert!(reader.loaded_from_disk());
-    assert_eq!(
-        reader.world_layers(),
-        WorldLayerVisibility { foliage: false }
-    );
+    assert_eq!(reader.world_layers(), visibility);
     let text = fs::read_to_string(&path).unwrap();
     assert!(text.contains("\"foliage\": false"));
+    assert!(text.contains("\"grid\": false"));
+    fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn schema_six_foliage_only_world_layers_upgrade_with_visible_defaults() {
+    let path = test_state_path("schema-six-world-layer-upgrade");
+    let _ = fs::remove_file(&path);
+    let settings = UiRenderSettings {
+        viewport_width: 1920.0,
+        viewport_height: 1080.0,
+    };
+    let base = build_editor_shell_plan(settings).unwrap();
+    write_schema_six_foliage_only_state_record(&path, &base);
+
+    let mut store = ShellStateStore::new(path.clone());
+    let _ = store.load_or_initialize(settings, base).unwrap();
+
+    assert!(store.loaded_from_disk());
+    let layers = store.world_layers();
+    assert!(!layers.foliage);
+    assert!(layers.terrain);
+    assert!(layers.doodads);
+    assert!(layers.fog_effects);
+    assert!(layers.grid);
+    assert!(!layers.letterbox_mode);
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(text.contains("\"schema_version\": 7"));
+    assert!(text.contains("\"foliage\": false"));
+    assert!(text.contains("\"terrain\": true"));
     fs::remove_file(path).unwrap();
 }
 
@@ -89,7 +124,7 @@ fn schema_one_legacy_default_camera_migrates_to_current_default() {
     assert!(store.loaded_from_disk());
     assert_eq!(restored.viewport.camera, base.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 6"));
+    assert!(text.contains("\"schema_version\": 7"));
     assert!(text.contains("\"distance\": 165.0"));
     assert!(!text.contains("\"distance\": 168.0"));
     fs::remove_file(path).unwrap();
@@ -114,7 +149,7 @@ fn schema_two_previous_default_camera_migrates_to_current_vista() {
     assert!(store.loaded_from_disk());
     assert_eq!(restored.viewport.camera, base.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 6"));
+    assert!(text.contains("\"schema_version\": 7"));
     assert!(text.contains("\"distance\": 165.0"));
     assert!(!text.contains("\"distance\": 128.0"));
     fs::remove_file(path).unwrap();
@@ -139,7 +174,7 @@ fn schema_three_previous_default_camera_migrates_to_current_vista() {
     assert!(store.loaded_from_disk());
     assert_eq!(restored.viewport.camera, base.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 6"));
+    assert!(text.contains("\"schema_version\": 7"));
     assert!(text.contains("\"distance\": 165.0"));
     assert!(!text.contains("\"distance\": 190.0"));
     fs::remove_file(path).unwrap();
@@ -164,7 +199,7 @@ fn schema_four_previous_default_camera_migrates_to_current_vista() {
     assert!(store.loaded_from_disk());
     assert_eq!(restored.viewport.camera, base.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 6"));
+    assert!(text.contains("\"schema_version\": 7"));
     assert!(text.contains("\"distance\": 165.0"));
     assert!(!text.contains("\"distance\": 150.0"));
     fs::remove_file(path).unwrap();
@@ -189,7 +224,7 @@ fn schema_one_custom_camera_is_preserved_while_file_is_upgraded() {
 
     assert_eq!(restored.viewport.camera, custom_plan.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 6"));
+    assert!(text.contains("\"schema_version\": 7"));
     assert!(text.contains("\"distance\": 140.0"));
     assert!(text.contains("\"yaw_degrees\": 22.0"));
     fs::remove_file(path).unwrap();
@@ -215,7 +250,7 @@ fn schema_three_custom_camera_is_preserved_while_file_is_upgraded() {
 
     assert_eq!(restored.viewport.camera, custom_plan.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 6"));
+    assert!(text.contains("\"schema_version\": 7"));
     assert!(text.contains("\"distance\": 136.0"));
     assert!(text.contains("-32.0"));
     fs::remove_file(path).unwrap();
@@ -265,4 +300,20 @@ fn write_test_state_record(path: &Path, schema_version: u32, plan: &EditorShellP
     };
     let json = serde_json::to_string_pretty(&record).unwrap();
     fs::write(path, json).unwrap();
+}
+
+fn write_schema_six_foliage_only_state_record(path: &Path, plan: &EditorShellPlan) {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).unwrap();
+    }
+    let persistence = serde_json::to_value(persist_shell_state(plan).unwrap()).unwrap();
+    let record = serde_json::json!({
+        "schema_version": SCHEMA_SIX_VERSION,
+        "record_kind": STATE_RECORD_KIND,
+        "persistence": persistence,
+        "world_layers": {
+            "foliage": false
+        }
+    });
+    fs::write(path, serde_json::to_string_pretty(&record).unwrap()).unwrap();
 }

@@ -1,3 +1,4 @@
+use super::main_editor_world_layers::WorldLayerToggle;
 use super::*;
 use std::collections::BTreeSet;
 
@@ -22,8 +23,16 @@ fn runtime_evidence_reports_operational_egui_shell() {
     assert_eq!(foliage.target_clump_count, 214);
     assert_eq!(foliage.placed_clump_count, 214);
     assert!(foliage.gpu_instancing_required);
-    assert_eq!(evidence.world_layer_state, "foliage=true");
+    assert_eq!(
+        evidence.world_layer_state,
+        WorldLayerVisibility::default().summary()
+    );
+    assert!(evidence.world_terrain_visible);
     assert!(evidence.world_foliage_visible);
+    assert!(evidence.world_doodads_visible);
+    assert!(evidence.world_fog_effects_visible);
+    assert!(evidence.world_grid_visible);
+    assert!(!evidence.world_letterbox_mode);
     assert_eq!(evidence.map_build_status, "idle");
     assert_eq!(evidence.map_build_operation_count, 0);
     assert_eq!(
@@ -371,12 +380,68 @@ fn world_foliage_toggle_changes_visible_layer_state_without_mutating_sources() {
     runtime.set_world_foliage_visible(false).unwrap();
     let after = runtime.evidence();
 
-    assert_eq!(before.world_layer_state, "foliage=true");
+    assert_eq!(
+        before.world_layer_state,
+        WorldLayerVisibility::default().summary()
+    );
     assert!(before.world_foliage_visible);
-    assert_eq!(after.world_layer_state, "foliage=false");
+    assert!(after.world_layer_state.contains("foliage=false"));
+    assert!(after.world_layer_state.contains("terrain=true"));
     assert!(!after.world_foliage_visible);
     assert_eq!(after.minimap_ed11_foliage_patch_marker_count, 18);
     assert_eq!(after.minimap_marker_count, before.minimap_marker_count);
+}
+
+#[test]
+fn world_view_toggles_cover_geometry_and_display_state_without_mutating_sources() {
+    let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
+    let before = runtime.evidence();
+
+    runtime
+        .set_world_layer_visible(WorldLayerToggle::Terrain, false)
+        .unwrap();
+    runtime
+        .set_world_layer_visible(WorldLayerToggle::FogEffects, false)
+        .unwrap();
+    runtime
+        .set_world_layer_visible(WorldLayerToggle::LetterboxMode, true)
+        .unwrap();
+    let after = runtime.evidence();
+
+    assert!(before.world_terrain_visible);
+    assert!(before.world_fog_effects_visible);
+    assert!(!before.world_letterbox_mode);
+    assert!(!after.world_terrain_visible);
+    assert!(!after.world_fog_effects_visible);
+    assert!(after.world_letterbox_mode);
+    assert!(after.world_layer_state.contains("terrain=false"));
+    assert!(after.world_layer_state.contains("fog_effects=false"));
+    assert!(after.world_layer_state.contains("letterbox_mode=true"));
+    assert_eq!(after.minimap_feature_count, before.minimap_feature_count);
+    assert_eq!(after.minimap_area_count, before.minimap_area_count);
+    assert_eq!(after.minimap_marker_count, before.minimap_marker_count);
+}
+
+#[test]
+fn lock_to_game_camera_snaps_real_play_camera_and_persists_layer_state() {
+    let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
+    let before = runtime.evidence();
+
+    runtime
+        .set_world_layer_visible(WorldLayerToggle::LockToGameCamera, true)
+        .unwrap();
+    let after = runtime.evidence();
+
+    assert!(!before.world_lock_to_game_camera);
+    assert!(after.world_lock_to_game_camera);
+    assert_ne!(after.camera, before.camera);
+    assert_eq!(
+        after.camera,
+        "target=3.0,0.0,-6.0;distance=104.0;yaw=0.0;pitch=-82.0"
+    );
+    assert!(after.world_layer_state.contains("lock_to_game_camera=true"));
+    assert_eq!(after.play_session, "none");
+    assert_eq!(after.state_save_count, before.state_save_count + 2);
 }
 
 #[test]

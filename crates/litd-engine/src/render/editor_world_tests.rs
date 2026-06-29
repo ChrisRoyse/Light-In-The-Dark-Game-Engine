@@ -381,32 +381,27 @@ fn scene_layer_validation_rejects_non_triangle_aligned_ranges() {
 
 #[test]
 fn foliage_visibility_complements_scene_index_ranges() {
-    let layers = vec![EditorWorldSceneLayer::new(
-        EditorWorldSceneLayerKind::Foliage,
-        3,
-        6,
-    )];
+    let layers = vec![
+        EditorWorldSceneLayer::new(EditorWorldSceneLayerKind::Terrain, 0, 3),
+        EditorWorldSceneLayer::new(EditorWorldSceneLayerKind::Foliage, 3, 6),
+    ];
     editor_world_layers::validate_scene_layers(&layers, 12).unwrap();
 
     let visible = editor_world_layers::visible_index_ranges(
         12,
         &layers,
-        EditorWorldLayerVisibility { foliage: true },
+        EditorWorldLayerVisibility::default(),
     );
-    let hidden = editor_world_layers::visible_index_ranges(
-        12,
-        &layers,
-        EditorWorldLayerVisibility { foliage: false },
-    );
+    let mut hidden_layers = EditorWorldLayerVisibility::default();
+    hidden_layers.terrain = false;
+    hidden_layers.foliage = false;
+    let hidden = editor_world_layers::visible_index_ranges(12, &layers, hidden_layers);
 
     assert_eq!(visible, vec![0..12]);
-    assert_eq!(hidden, vec![0..3, 9..12]);
+    assert_eq!(hidden, vec![9..12]);
     assert_eq!(
-        editor_world_layers::hidden_index_count(
-            &layers,
-            EditorWorldLayerVisibility { foliage: false }
-        ),
-        6
+        editor_world_layers::hidden_index_count(&layers, hidden_layers),
+        9
     );
 }
 

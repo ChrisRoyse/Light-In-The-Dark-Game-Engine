@@ -1,6 +1,9 @@
 use std::path::Path;
 
-use litd_engine::{EngineError, render::editor_world::EditorWorldSceneBuffers};
+use litd_engine::{
+    EngineError,
+    render::editor_world::{EditorWorldSceneBuffers, EditorWorldSceneLayerKind},
+};
 use tracing::warn;
 
 use crate::{
@@ -52,6 +55,8 @@ mod terrain;
 mod texture_atlas;
 #[path = "asset_scene_composition_vfx.rs"]
 mod vfx;
+#[path = "asset_scene_composition_view_overlays.rs"]
+mod view_overlays;
 #[path = "asset_scene_composition_village.rs"]
 mod village;
 
@@ -64,7 +69,7 @@ use foliage::{add_foliage_layer, foliage_buffers};
 use geometry::{CompositionBuild, CompositionStats, append_asset_tinted, bounds};
 use gothic::gothic_placements;
 use kenney::{TOWER_DEFENSE_GLB_ROOT, TOWER_DEFENSE_KIT_ASSET_ID, kenney_skyline_placements};
-use light_layers::add_atmospheric_light_layers;
+use light_layers::{add_fog_effect_layers, add_light_pool_layers};
 use map::composition_map_report;
 use obj::append_obj_asset_tinted;
 use placements::asset_placements;
@@ -76,6 +81,11 @@ use surface_layers::add_surface_decal_layers;
 use terrain::{add_island_terrain, add_path, add_selection_ring};
 use texture_atlas::TextureAtlasBuilder;
 use vfx::{add_rift_beacon_layers, add_rift_fissure_layers};
+use view_overlays::{
+    add_camera_bounds_layer, add_camera_objects_layer, add_ground_pathing_overlay,
+    add_info_display_layer, add_naval_pathing_overlay, add_regions_layer, add_units_layer,
+    add_water_layer,
+};
 use village::{MEDIEVAL_VILLAGE_ASSET_ID, MEDIEVAL_VILLAGE_GLTF_ROOT, village_placements};
 
 const SCENE_NAME: &str = "vault_composition.stylized_nature_ed11_v1";
@@ -126,22 +136,106 @@ pub(super) fn load_composed_editor_world_asset_scene_with_foliage_brush_path(
         .source_paths
         .insert(tower_defense_archive_record.relative_path.clone());
 
-    add_island_terrain(&mut build)?;
-    add_floating_cliff_silhouette(&mut build)?;
-    add_citadel_gothic_detail(&mut build)?;
-    add_atmospheric_light_layers(&mut build)?;
-    add_rift_beacon_layers(&mut build)?;
-    add_rift_fissure_layers(&mut build)?;
-    add_path(&mut build)?;
+    mark_build_layer(
+        &mut build,
+        EditorWorldSceneLayerKind::Terrain,
+        add_island_terrain,
+    )?;
+    mark_build_layer(
+        &mut build,
+        EditorWorldSceneLayerKind::Doodads,
+        add_floating_cliff_silhouette,
+    )?;
+    mark_build_layer(
+        &mut build,
+        EditorWorldSceneLayerKind::Doodads,
+        add_citadel_gothic_detail,
+    )?;
+    mark_build_layer(
+        &mut build,
+        EditorWorldSceneLayerKind::Lighting,
+        add_light_pool_layers,
+    )?;
+    mark_build_layer(
+        &mut build,
+        EditorWorldSceneLayerKind::FogEffects,
+        add_fog_effect_layers,
+    )?;
+    mark_build_layer(
+        &mut build,
+        EditorWorldSceneLayerKind::Lighting,
+        add_rift_beacon_layers,
+    )?;
+    mark_build_layer(
+        &mut build,
+        EditorWorldSceneLayerKind::Blight,
+        add_rift_fissure_layers,
+    )?;
+    mark_build_layer(
+        &mut build,
+        EditorWorldSceneLayerKind::PathingGround,
+        add_path,
+    )?;
+    mark_build_layer(
+        &mut build,
+        EditorWorldSceneLayerKind::Water,
+        add_water_layer,
+    )?;
+    mark_build_layer(
+        &mut build,
+        EditorWorldSceneLayerKind::Units,
+        add_units_layer,
+    )?;
     let foliage_layer = add_foliage_layer(&mut build, &foliage_config)?;
-    add_selection_ring(&mut build)?;
-    add_selection_halo_layer(&mut build)?;
+    mark_build_layer(
+        &mut build,
+        EditorWorldSceneLayerKind::Regions,
+        add_selection_ring,
+    )?;
+    mark_build_layer(
+        &mut build,
+        EditorWorldSceneLayerKind::InfoDisplay,
+        add_selection_halo_layer,
+    )?;
+    let surface_layer_start = build.index_cursor();
     let surface_stats = add_surface_decal_layers(&catalog, &mut build, &mut texture_atlas)?;
+    build.mark_layer(EditorWorldSceneLayerKind::Terrain, surface_layer_start)?;
     stats.source_paths.extend(surface_stats.source_paths);
     stats.material_count += surface_stats.material_count;
     stats.texture_count += surface_stats.texture_count;
     stats.image_count += surface_stats.image_count;
+    mark_build_layer(
+        &mut build,
+        EditorWorldSceneLayerKind::PathingGround,
+        add_ground_pathing_overlay,
+    )?;
+    mark_build_layer(
+        &mut build,
+        EditorWorldSceneLayerKind::PathingNaval,
+        add_naval_pathing_overlay,
+    )?;
+    mark_build_layer(
+        &mut build,
+        EditorWorldSceneLayerKind::CameraBounds,
+        add_camera_bounds_layer,
+    )?;
+    mark_build_layer(
+        &mut build,
+        EditorWorldSceneLayerKind::Regions,
+        add_regions_layer,
+    )?;
+    mark_build_layer(
+        &mut build,
+        EditorWorldSceneLayerKind::CameraObjects,
+        add_camera_objects_layer,
+    )?;
+    mark_build_layer(
+        &mut build,
+        EditorWorldSceneLayerKind::InfoDisplay,
+        add_info_display_layer,
+    )?;
 
+    let doodads_start = build.index_cursor();
     for placement in asset_placements() {
         let relative_path = format!("{STYLIZED_GLTF_ROOT}/{}", placement.file_name);
         let record = extracted_record(&catalog, &relative_path)?;
@@ -159,7 +253,6 @@ pub(super) fn load_composed_editor_world_asset_scene_with_foliage_brush_path(
         stats.image_count += import.image_count;
         stats.degenerate_triangle_count += import.degenerate_triangle_count;
     }
-
     for placement in architecture_placements() {
         let relative_path = format!("{CASTLE_KIT_GLB_ROOT}/{}", placement.file_name);
         let record = extracted_record(&catalog, &relative_path)?;
@@ -302,6 +395,7 @@ pub(super) fn load_composed_editor_world_asset_scene_with_foliage_brush_path(
         stats.image_count += import.image_count;
         stats.degenerate_triangle_count += import.degenerate_triangle_count;
     }
+    build.mark_layer(EditorWorldSceneLayerKind::Doodads, doodads_start)?;
 
     if stats.degenerate_triangle_count > 0 {
         warn!(
@@ -352,7 +446,7 @@ pub(super) fn load_composed_editor_world_asset_scene_with_foliage_brush_path(
         stats.image_count as u32,
         build.vertices,
         build.indices,
-        Vec::new(),
+        build.layers,
         foliage_buffers,
         mesh_primitives,
         base_color,
@@ -407,4 +501,14 @@ fn stylized_asset_tint(file_name: &str) -> [f32; 4] {
     } else {
         [0.30, 0.34, 0.36, 0.0]
     }
+}
+
+fn mark_build_layer(
+    build: &mut CompositionBuild,
+    kind: EditorWorldSceneLayerKind,
+    add_layer: fn(&mut CompositionBuild) -> Result<(), EngineError>,
+) -> Result<(), EngineError> {
+    let start = build.index_cursor();
+    add_layer(build)?;
+    build.mark_layer(kind, start)
 }

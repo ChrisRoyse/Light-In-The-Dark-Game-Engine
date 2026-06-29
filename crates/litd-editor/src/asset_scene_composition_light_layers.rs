@@ -71,13 +71,19 @@ const DEPTH_FOG_CARDS: [FogVeil; 12] = [
     depth_card([0.0, 13.0, 18.0], 0.0, 36.0, 20.0, 0.12),
 ];
 
-pub(super) fn add_atmospheric_light_layers(
-    build: &mut CompositionBuild,
-) -> Result<(), EngineError> {
+pub(super) fn add_light_pool_layers(build: &mut CompositionBuild) -> Result<(), EngineError> {
     let start_primitives = build.mesh_primitives;
     for pool in LIGHT_POOLS {
         add_light_pool(build, pool)?;
     }
+    if build.mesh_primitives <= start_primitives {
+        return invalid_composition("light_layers", "light pools added no primitives");
+    }
+    Ok(())
+}
+
+pub(super) fn add_fog_effect_layers(build: &mut CompositionBuild) -> Result<(), EngineError> {
+    let start_primitives = build.mesh_primitives;
     for veil in FOG_VEILS {
         add_fog_veil(build, veil)?;
     }
@@ -85,10 +91,7 @@ pub(super) fn add_atmospheric_light_layers(
         add_fog_veil(build, card)?;
     }
     if build.mesh_primitives <= start_primitives {
-        return invalid_composition(
-            "light_layers",
-            "atmospheric light layers added no primitives",
-        );
+        return invalid_composition("light_layers", "fog effect layers added no primitives");
     }
     Ok(())
 }
@@ -358,7 +361,8 @@ mod tests {
     #[test]
     fn atmospheric_light_layers_add_bounded_renderable_primitives() {
         let mut build = CompositionBuild::default();
-        add_atmospheric_light_layers(&mut build).unwrap();
+        add_light_pool_layers(&mut build).unwrap();
+        add_fog_effect_layers(&mut build).unwrap();
 
         assert_eq!(
             build.mesh_primitives,
