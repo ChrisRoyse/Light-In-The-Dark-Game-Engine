@@ -267,6 +267,8 @@ impl EditorShellRuntime {
         let asset_vault = AssetVaultCatalog::load_default_cached()?;
         let asset_vault_coverage = asset_vault.coverage_summary()?;
         let asset_entries = build_asset_entries(&asset_vault)?;
+        let selected_asset =
+            main_editor_asset_entries::default_model_preview_asset_index(&asset_entries)?;
         let minimap = EditorMinimapModel::from_scene_report(scene_report)?;
         let world_layers = shell_state.world_layers();
         let play_camera_rig = shell_state.play_camera_rig();
@@ -283,7 +285,7 @@ impl EditorShellRuntime {
             density: 50.0,
             placement: PlacementMode::RandomRotation,
             ai_coauthor: AiCoAuthorRuntime::from_env()?,
-            selected_asset: 0,
+            selected_asset,
             asset_entries,
             thumbnail_cache: ThumbnailCache::default(),
             play_camera_rig,

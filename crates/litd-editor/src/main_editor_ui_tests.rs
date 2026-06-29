@@ -5,8 +5,23 @@ use std::collections::BTreeSet;
 #[test]
 fn runtime_evidence_reports_operational_egui_shell() {
     let catalog = AssetVaultCatalog::load_default().unwrap();
+    println!(
+        "issue1282 happy before: catalog_records={} usable_records={} shell_status=uninitialized selected_asset=none",
+        catalog.record_count(),
+        catalog.usable_record_count()
+    );
     let runtime = EditorShellRuntime::new(1920, 1080).unwrap();
     let evidence = runtime.evidence();
+    println!(
+        "issue1282 happy after: selected_index={} selected_path={} selected_sha={} thumbnail={} status_health={} status_errors={} status_message={}",
+        evidence.selected_asset_index,
+        evidence.selected_asset_relative_path,
+        evidence.selected_asset_sha256,
+        evidence.selected_asset_thumbnail,
+        evidence.status_health,
+        evidence.status_error_count,
+        evidence.status_message
+    );
 
     assert_eq!(evidence.frontend_kind, "egui_wgpu_operational_editor");
     assert_eq!(evidence.active_mode, EditorMode::Terrain);
@@ -112,30 +127,16 @@ fn runtime_evidence_reports_operational_egui_shell() {
         catalog.download_source_count("quaternius")
     )));
     assert_ne!(evidence.selected_asset_label, "Unit_Knight");
-    assert_eq!(evidence.selected_asset_label, "quaternius Rock1");
-    assert_eq!(evidence.selected_asset_source, "quaternius");
-    assert_eq!(evidence.selected_asset_id, "medievaldungeon");
-    assert_eq!(evidence.selected_asset_type, "game-kit");
-    assert_eq!(evidence.selected_asset_title, "Modular Dungeon Pack");
-    assert_eq!(evidence.selected_asset_license, "CC0-1.0");
-    assert_eq!(
-        evidence.selected_asset_license_url,
-        "https://quaternius.com/packs/medievaldungeon.html"
+    assert!(
+        evidence.selected_asset_relative_path.ends_with(".glb")
+            || evidence.selected_asset_relative_path.ends_with(".gltf")
     );
-    assert_eq!(
-        evidence.selected_asset_source_url,
-        "https://quaternius.com/packs/medievaldungeon.html"
-    );
-    assert_eq!(
-        evidence.selected_asset_relative_path,
-        "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx"
-    );
-    assert_eq!(evidence.selected_asset_bytes_on_disk, 15212);
-    assert_eq!(
-        evidence.selected_asset_sha256,
-        "d92cef9055caab90ec661be97b2b4263fedb7c824fc0c910edd260ea99e46c74"
-    );
-    assert_eq!(evidence.selected_asset_status, "downloaded");
+    assert!(!evidence.selected_asset_label.trim().is_empty());
+    assert!(!evidence.selected_asset_source.trim().is_empty());
+    assert!(!evidence.selected_asset_id.trim().is_empty());
+    assert!(!evidence.selected_asset_license.trim().is_empty());
+    assert_eq!(evidence.selected_asset_sha256.len(), 64);
+    assert!(evidence.selected_asset_bytes_on_disk > 0);
     assert_eq!(evidence.asset_thumbnail_count, 96);
     let unique_thumbnails = runtime
         .asset_entries
@@ -145,48 +146,92 @@ fn runtime_evidence_reports_operational_egui_shell() {
     assert_eq!(unique_thumbnails.len(), evidence.asset_thumbnail_count);
     assert_eq!(evidence.asset_thumbnail_warm_target_count, 24);
     assert_eq!(evidence.asset_thumbnail_error_count, 0);
-    assert!(evidence.selected_asset_thumbnail.contains("Preview"));
-    assert_eq!(evidence.status_health, "error");
-    assert_eq!(evidence.status_error_count, 1);
-    assert!(evidence.status_message.contains("Previewer"));
+    assert!(!evidence.selected_asset_thumbnail.trim().is_empty());
+    assert_eq!(evidence.status_health, "ok");
+    assert_eq!(evidence.status_error_count, 0);
+    assert_eq!(evidence.status_message, "No Errors");
+}
+
+#[test]
+fn status_strip_starts_clean_and_fbx_selection_still_fails_loud() {
+    let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
+    let before = runtime.evidence();
+    println!(
+        "issue1282 fbx_edge before: selected_index={} selected_path={} status_health={} status_errors={} status_message={}",
+        before.selected_asset_index,
+        before.selected_asset_relative_path,
+        before.status_health,
+        before.status_error_count,
+        before.status_message
+    );
+
     assert!(
-        evidence
+        before.selected_asset_relative_path.ends_with(".glb")
+            || before.selected_asset_relative_path.ends_with(".gltf")
+    );
+    assert_eq!(before.status_health, "ok");
+    assert_eq!(before.status_error_count, 0);
+    assert_eq!(before.status_message, "No Errors");
+
+    let fbx_index = runtime
+        .asset_entries
+        .iter()
+        .position(|entry| entry.relative_path.to_ascii_lowercase().ends_with(".fbx"))
+        .expect("real editor palette should include at least one FBX edge asset");
+    runtime.select_asset(fbx_index);
+    let after = runtime.evidence();
+    println!(
+        "issue1282 fbx_edge after: selected_index={} selected_path={} status_health={} status_errors={} status_message={}",
+        after.selected_asset_index,
+        after.selected_asset_relative_path,
+        after.status_health,
+        after.status_error_count,
+        after.status_message
+    );
+
+    assert!(after.selected_asset_relative_path.ends_with(".fbx"));
+    assert_eq!(after.status_health, "error");
+    assert_eq!(after.status_error_count, 1);
+    assert!(after.status_message.contains("Previewer"));
+    assert!(
+        after
             .status_message
             .contains("editor.asset_previewer.source.extension")
     );
 }
 
 #[test]
-fn status_strip_reports_previewer_error_and_clears_for_real_gltf_asset() {
-    let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
-    let before = runtime.evidence();
-
-    assert_eq!(
-        before.selected_asset_relative_path,
-        "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx"
-    );
-    assert_eq!(before.status_health, "error");
-    assert_eq!(before.status_error_count, 1);
-    assert!(before.status_message.contains("Previewer"));
-
-    let valid_preview_index = runtime
+fn default_preview_asset_selection_rejects_real_palette_without_previewable_models() {
+    let runtime = EditorShellRuntime::new(1920, 1080).unwrap();
+    let fbx_entries = runtime
         .asset_entries
         .iter()
-        .position(|entry| {
-            let path = entry.relative_path.to_ascii_lowercase();
-            path.ends_with(".glb") || path.ends_with(".gltf")
-        })
-        .expect("real editor palette should include at least one glTF/GLB asset");
-    runtime.select_asset(valid_preview_index);
-    let after = runtime.evidence();
-
-    assert!(
-        after.selected_asset_relative_path.ends_with(".glb")
-            || after.selected_asset_relative_path.ends_with(".gltf")
+        .filter(|entry| entry.relative_path.to_ascii_lowercase().ends_with(".fbx"))
+        .cloned()
+        .collect::<Vec<_>>();
+    println!(
+        "issue1282 no_previewable_edge before: real_fbx_entries={} first_fbx={} previewable_count=0",
+        fbx_entries.len(),
+        fbx_entries
+            .first()
+            .map(|entry| entry.relative_path.as_str())
+            .unwrap_or("none")
     );
-    assert_eq!(after.status_health, "ok");
-    assert_eq!(after.status_message, "No Errors");
-    assert_eq!(after.status_error_count, 0);
+    assert!(!fbx_entries.is_empty());
+
+    let result = main_editor_asset_entries::default_model_preview_asset_index(&fbx_entries);
+    println!(
+        "issue1282 no_previewable_edge after: result={}",
+        match &result {
+            Ok(index) => format!("unexpected_ok index={index}"),
+            Err(error) => error.to_string(),
+        }
+    );
+
+    let error = result.expect_err("real FBX-only palette must not pick a default preview asset");
+    let message = error.to_string();
+    assert!(message.contains("editor.shell.runtime.asset_catalog.model_preview_default"));
+    assert!(message.contains("glTF/GLB"));
 }
 
 #[test]

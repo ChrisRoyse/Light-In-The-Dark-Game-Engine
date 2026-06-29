@@ -26,6 +26,13 @@ pub(super) struct AssetEntry {
     pub(super) thumbnail: AssetThumbnail,
 }
 
+impl AssetEntry {
+    pub(super) fn supports_model_previewer(&self) -> bool {
+        let path = self.relative_path.to_ascii_lowercase();
+        path.ends_with(".gltf") || path.ends_with(".glb")
+    }
+}
+
 pub(super) fn build_asset_entries(
     catalog: &AssetVaultCatalog,
 ) -> Result<Vec<AssetEntry>, EngineError> {
@@ -81,6 +88,19 @@ pub(super) fn build_asset_entries(
         );
     }
     Ok(entries)
+}
+
+pub(super) fn default_model_preview_asset_index(
+    entries: &[AssetEntry],
+) -> Result<usize, EngineError> {
+    entries
+        .iter()
+        .position(AssetEntry::supports_model_previewer)
+        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+            field: "editor.shell.runtime.asset_catalog.model_preview_default".to_string(),
+            reason: "editor palette must include at least one real glTF/GLB asset for the startup model previewer"
+                .to_string(),
+        })
 }
 
 pub(super) fn compact_asset_label(label: &str) -> String {
