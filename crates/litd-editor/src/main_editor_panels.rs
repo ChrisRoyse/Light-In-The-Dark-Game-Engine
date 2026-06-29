@@ -57,33 +57,7 @@ impl EditorShellRuntime {
                     ui.label(RichText::new("x").color(GOLD));
                 });
             });
-            if compact {
-                ui.add_sized(
-                    [panel_width(ui), 46.0],
-                    egui::TextEdit::multiline(&mut self.ai_prompt)
-                        .desired_rows(2)
-                        .desired_width(panel_width(ui)),
-                );
-            } else {
-                ui.add_sized(
-                    [panel_width(ui), 70.0],
-                    egui::TextEdit::multiline(&mut self.ai_prompt)
-                        .desired_rows(3)
-                        .desired_width(panel_width(ui)),
-                );
-            }
-            if compact {
-                ui.add_sized(
-                    [panel_width(ui), 12.0],
-                    egui::ProgressBar::new(0.36).desired_width(panel_width(ui)),
-                );
-            } else {
-                ui.add(egui::ProgressBar::new(0.36).desired_width(panel_width(ui)));
-            }
-            ui.add_sized(
-                [panel_width(ui), if compact { 22.0 } else { 28.0 }],
-                egui::Button::new("Generate"),
-            );
+            self.ai_coauthor_compact_prompt(ui, compact);
         });
     }
 
@@ -316,21 +290,6 @@ impl EditorShellRuntime {
                 .color(TEXT_DIM),
         );
         self.model_previewer_panel(ui);
-    }
-
-    fn ai_controls(&mut self, ui: &mut egui::Ui) {
-        ui.label(RichText::new("Grounded prompt").color(TEXT_DIM));
-        ui.add(
-            egui::TextEdit::multiline(&mut self.ai_prompt)
-                .desired_rows(5)
-                .desired_width(panel_width(ui)),
-        );
-        ui.add(egui::ProgressBar::new(0.68).text("Calyx grounding"));
-        ui.add_sized(
-            [panel_width(ui), 30.0],
-            egui::Button::new("Generate Proposal"),
-        );
-        ui.add_sized([panel_width(ui), 30.0], egui::Button::new("Apply To World"));
     }
 
     fn generic_tool_controls(&mut self, ui: &mut egui::Ui, mode: EditorMode) {

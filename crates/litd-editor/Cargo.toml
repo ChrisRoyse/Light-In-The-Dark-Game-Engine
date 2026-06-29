@@ -11,6 +11,8 @@ name = "litd-editor"
 path = "src/main.rs"
 
 [dependencies]
+calyx-aster = { path = "../../Calyx/crates/calyx-aster" }
+calyx-core = { path = "../../Calyx/crates/calyx-core" }
 egui.workspace = true
 egui-wgpu.workspace = true
 egui-winit.workspace = true

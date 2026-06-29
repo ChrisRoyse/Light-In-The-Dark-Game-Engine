@@ -32,6 +32,7 @@ impl EditorShellRuntime {
             (self.plan.viewport.rect_px.size().x / self.plan.viewport.rect_px.size().y).max(0.1);
         let selected_asset = self.selected_asset_entry();
         let status_summary = self.status_summary();
+        let ai_coauthor = self.ai_coauthor_evidence();
         Ok(EditorShellRuntimeEvidence {
             frontend_kind: "egui_wgpu_operational_editor",
             layout_units: "egui_points",
@@ -210,6 +211,10 @@ impl EditorShellRuntime {
             state_save_count: self.shell_state.save_count(),
             map_build_status: self.map_build_status().to_string(),
             map_build_operation_count: self.map_build_operation_count,
+            ai_coauthor_state: ai_coauthor.state_summary,
+            ai_coauthor_store: ai_coauthor.store_summary,
+            ai_coauthor_aster: ai_coauthor.aster_summary,
+            ai_coauthor_last_error: ai_coauthor.last_error,
         })
     }
 
@@ -361,6 +366,10 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_state_save_count={}\n\
          shell_map_build_status={}\n\
          shell_map_build_operation_count={}\n\
+         shell_ai_coauthor_state={}\n\
+         shell_ai_coauthor_store={}\n\
+         shell_ai_coauthor_aster={}\n\
+         shell_ai_coauthor_last_error={}\n\
          shell_dock_panel_count={}\n\
          shell_dock_panels={}\n\
          shell_dock_panels_physical={}\n\
@@ -498,6 +507,10 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.state_save_count,
         evidence.map_build_status,
         evidence.map_build_operation_count,
+        evidence.ai_coauthor_state,
+        evidence.ai_coauthor_store,
+        evidence.ai_coauthor_aster,
+        evidence.ai_coauthor_last_error,
         evidence.dock_panel_count,
         evidence.dock_panels,
         evidence.dock_panels_physical,

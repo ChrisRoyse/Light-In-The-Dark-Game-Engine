@@ -45,6 +45,9 @@ impl EditorShellRuntime {
                 compact_status_text(&self.map_build_status, 180)
             ));
         }
+        if let Some(error) = self.ai_coauthor_last_error_message() {
+            errors.push(format!("AI Co-Author: {}", compact_status_text(error, 180)));
+        }
 
         if errors.is_empty() {
             return EditorStatusSummary {

@@ -17,6 +17,8 @@ use litd_engine::{
 
 use crate::main_editor_thumbnails::ThumbnailCache;
 
+#[path = "main_editor_ai_coauthor.rs"]
+mod main_editor_ai_coauthor;
 #[path = "main_editor_asset_entries.rs"]
 mod main_editor_asset_entries;
 #[path = "main_editor_build.rs"]
@@ -46,6 +48,7 @@ mod main_editor_top_bar;
 #[path = "main_editor_world_layers.rs"]
 mod main_editor_world_layers;
 
+use main_editor_ai_coauthor::AiCoAuthorRuntime;
 use main_editor_asset_entries::{AssetEntry, build_asset_entries};
 pub use main_editor_evidence::{
     format_shell_stats, logical_surface_size_from_physical, validate_pixels_per_point,
@@ -77,7 +80,7 @@ pub struct EditorShellRuntime {
     scale_max: f32,
     density: f32,
     placement: PlacementMode,
-    ai_prompt: String,
+    ai_coauthor: AiCoAuthorRuntime,
     selected_asset: usize,
     asset_entries: Vec<AssetEntry>,
     thumbnail_cache: ThumbnailCache,
@@ -235,6 +238,10 @@ pub struct EditorShellRuntimeEvidence {
     pub state_save_count: u32,
     pub map_build_status: String,
     pub map_build_operation_count: u32,
+    pub ai_coauthor_state: String,
+    pub ai_coauthor_store: String,
+    pub ai_coauthor_aster: String,
+    pub ai_coauthor_last_error: String,
 }
 
 impl EditorShellRuntime {
@@ -273,8 +280,7 @@ impl EditorShellRuntime {
             scale_max: 1.2,
             density: 50.0,
             placement: PlacementMode::RandomRotation,
-            ai_prompt: "Generate a cursed forest path with ancient trees and glowing mushrooms."
-                .to_string(),
+            ai_coauthor: AiCoAuthorRuntime::from_env()?,
             selected_asset: 0,
             asset_entries,
             thumbnail_cache: ThumbnailCache::default(),
