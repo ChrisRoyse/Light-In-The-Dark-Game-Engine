@@ -17,4 +17,5 @@ pub mod mcp_tools;
 pub mod modules;
 pub mod panels;
 pub mod play;
+pub mod scenario;
 pub mod shell;
