@@ -26,7 +26,7 @@ pub(super) fn polyhaven_placements() -> &'static [PolyhavenPlacement] {
     &POLYHAVEN_PLACEMENTS
 }
 
-const POLYHAVEN_PLACEMENTS: [PolyhavenPlacement; 7] = [
+const POLYHAVEN_PLACEMENTS: [PolyhavenPlacement; 8] = [
     placement(
         "sources/polyhaven/models/modular_fort_01/2k/modular_fort_01_2k.gltf",
         -4.0,
@@ -59,6 +59,17 @@ const POLYHAVEN_PLACEMENTS: [PolyhavenPlacement; 7] = [
         "polyhaven_cliff",
         34.0,
         [0.22, 0.28, 0.38, 0.0],
+    ),
+    placement(
+        "sources/polyhaven/models/namaqualand_cliff_01/2k/namaqualand_cliff_01_2k.gltf",
+        -42.0,
+        -14.5,
+        39.0,
+        5.8,
+        122.0,
+        "polyhaven_foreground_cliff",
+        24.0,
+        [0.17, 0.22, 0.31, 0.0],
     ),
     placement(
         "sources/polyhaven/models/rock_face_01/2k/rock_face_01_2k.gltf",
