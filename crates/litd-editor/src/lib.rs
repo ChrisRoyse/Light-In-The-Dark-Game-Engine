@@ -18,4 +18,5 @@ pub mod modules;
 pub mod panels;
 pub mod play;
 pub mod scenario;
+pub mod scenario_availability;
 pub mod shell;
