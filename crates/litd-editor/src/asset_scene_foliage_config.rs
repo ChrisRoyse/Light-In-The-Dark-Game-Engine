@@ -374,7 +374,7 @@ fn validate_finite(field: &'static str, value: f32) -> Result<(), EngineError> {
 }
 
 fn validate_ordered_pair(field: &'static str, min: f32, max: f32) -> Result<(), EngineError> {
-    if !min.is_finite() || !max.is_finite() || min <= 0.0 || max < min {
+    if !min.is_finite() || !max.is_finite() || min <= 0.0 || max <= min {
         return foliage_error(field, "range must be finite, positive, and ordered");
     }
     Ok(())

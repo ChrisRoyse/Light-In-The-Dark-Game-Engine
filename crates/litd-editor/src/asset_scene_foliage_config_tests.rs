@@ -55,3 +55,30 @@ fn foliage_config_rejects_unknown_patch_prototype() {
     assert!(error.contains("missing_grass"));
     fs::remove_file(broken_path).unwrap();
 }
+
+#[test]
+fn foliage_config_rejects_equal_cull_range() {
+    let path = default_foliage_config_path();
+    let text = fs::read_to_string(&path).unwrap();
+    let mut json: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let first = json["prototypes"][0].as_object_mut().unwrap();
+    let cull_start = first["cull_start"].clone();
+    first.insert("cull_end".to_string(), cull_start);
+    let broken_path = workspace_root().join("tmp").join(format!(
+        "litd-foliage-config-equal-cull-{}.json",
+        std::process::id()
+    ));
+    if let Some(parent) = broken_path.parent() {
+        fs::create_dir_all(parent).unwrap();
+    }
+    fs::write(&broken_path, serde_json::to_vec_pretty(&json).unwrap()).unwrap();
+
+    let error = match load_foliage_config(&broken_path) {
+        Ok(_) => panic!("expected equal cull range to fail"),
+        Err(error) => error.to_string(),
+    };
+
+    assert!(error.contains("editor.asset_scene.foliage_config.prototype.cull"));
+    assert!(error.contains("ordered"));
+    fs::remove_file(broken_path).unwrap();
+}

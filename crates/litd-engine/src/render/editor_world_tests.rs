@@ -162,6 +162,10 @@ fn oversized_editor_world_scene_budget_fails_loud_before_gpu_allocation() {
 #[test]
 fn editor_world_shader_keeps_hdr_emissive_and_tonemap_contract() {
     assert!(EDITOR_WORLD_WGSL.contains("litd_editor_world_emissive_fs"));
+    assert!(EDITOR_WORLD_WGSL.contains("litd_editor_foliage_vs"));
+    assert!(EDITOR_WORLD_WGSL.contains("litd_editor_world_foliage_fs"));
+    assert!(EDITOR_WORLD_WGSL.contains("foliage_fade"));
+    assert!(EDITOR_WORLD_WGSL.contains("smoothstep(instance.cull_wind.x"));
     assert!(EDITOR_WORLD_WGSL.contains("litd_editor_world_atmosphere_fog"));
     assert!(EDITOR_WORLD_WGSL.contains("emissive_strength"));
     assert!(EDITOR_WORLD_WGSL.contains("bloom_hint"));
@@ -179,6 +183,141 @@ fn editor_world_shader_keeps_hdr_emissive_and_tonemap_contract() {
     assert!(EDITOR_WORLD_POST_WGSL.contains("shadow_cool"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("warm_highlights"));
     assert!(EDITOR_WORLD_POST_WGSL.contains("litd_editor_blank_world_grid"));
+}
+
+#[test]
+fn instanced_foliage_buffers_require_template_geometry() {
+    let instance = EditorWorldFoliageInstance::new(
+        [0.0, 0.0, 0.0],
+        1.5,
+        0.0,
+        0.4,
+        [0.12, 0.16, 0.13, 0.0],
+        [70.0, 185.0],
+        0.1,
+    )
+    .unwrap();
+    let error = match EditorWorldFoliageBuffers::new(Vec::new(), Vec::new(), vec![instance]) {
+        Ok(_) => panic!("expected missing template geometry to fail"),
+        Err(error) => error,
+    };
+
+    match error {
+        EngineError::EditorWorldRendererInvalidConfig { field, reason } => {
+            assert_eq!(field, "reference_scene.foliage_buffers");
+            assert!(reason.contains("template geometry"));
+        }
+        other => panic!("expected EditorWorldRendererInvalidConfig, got {other:?}"),
+    }
+}
+
+#[test]
+fn instanced_foliage_effective_index_count_tracks_instances() {
+    let template = vec![test_vertex(); 4];
+    let indices = vec![0, 1, 2, 1, 3, 2];
+    let instances = vec![
+        EditorWorldFoliageInstance::new(
+            [0.0, 0.0, 0.0],
+            1.5,
+            0.0,
+            0.4,
+            [0.12, 0.16, 0.13, 0.0],
+            [70.0, 185.0],
+            0.1,
+        )
+        .unwrap(),
+        EditorWorldFoliageInstance::new(
+            [2.0, 0.0, 1.0],
+            1.8,
+            0.4,
+            0.5,
+            [0.18, 0.14, 0.10, 0.0],
+            [78.0, 172.0],
+            0.08,
+        )
+        .unwrap(),
+    ];
+    let buffers = EditorWorldFoliageBuffers::new(template, indices, instances).unwrap();
+
+    assert_eq!(buffers.template_index_count(), 6);
+    assert_eq!(buffers.instance_count(), 2);
+    assert_eq!(buffers.effective_index_count(), 12);
+    assert_eq!(buffers.effective_triangle_count(), 4);
+}
+
+#[test]
+fn instanced_foliage_effective_budget_fails_before_gpu_allocation() {
+    let over_budget_instances = editor_world_scene::MAX_EDITOR_WORLD_SCENE_TRIANGLES / 2 + 1;
+
+    let error = match editor_world_foliage::validate_foliage_effective_budget(
+        4,
+        6,
+        over_budget_instances,
+    ) {
+        Ok(_) => panic!("expected oversized instanced foliage budget to fail"),
+        Err(error) => error,
+    };
+
+    match error {
+        EngineError::EditorWorldRendererInvalidConfig { field, reason } => {
+            assert_eq!(field, "reference_scene.budget");
+            assert!(reason.contains("scene exceeds editor renderer budget"));
+            assert!(reason.contains("triangles"));
+        }
+        other => panic!("expected EditorWorldRendererInvalidConfig, got {other:?}"),
+    }
+}
+
+#[test]
+fn scene_plus_instanced_foliage_effective_budget_fails_before_gpu_allocation() {
+    let base_indices = vec![0; editor_world_scene::MAX_EDITOR_WORLD_SCENE_TRIANGLES * 3 - 2];
+    let foliage = EditorWorldFoliageBuffers::new(
+        vec![test_vertex(); 3],
+        vec![0, 1, 2],
+        vec![
+            EditorWorldFoliageInstance::new(
+                [0.0, 0.0, 0.0],
+                1.5,
+                0.0,
+                0.4,
+                [0.12, 0.16, 0.13, 0.0],
+                [70.0, 185.0],
+                0.1,
+            )
+            .unwrap(),
+        ],
+    )
+    .unwrap();
+
+    let error = match EditorWorldSceneBuffers::new_with_layers_and_foliage(
+        "over_budget_world",
+        "litd.test.over_budget_world",
+        "generated://test/over-budget-world",
+        0,
+        0,
+        0,
+        0,
+        vec![test_vertex()],
+        base_indices,
+        Vec::new(),
+        foliage,
+        1,
+        test_texture("base"),
+        test_texture("normal"),
+        test_texture("metallic-roughness"),
+    ) {
+        Ok(_) => panic!("expected combined scene and foliage budget to fail"),
+        Err(error) => error,
+    };
+
+    match error {
+        EngineError::EditorWorldRendererInvalidConfig { field, reason } => {
+            assert_eq!(field, "reference_scene.budget");
+            assert!(reason.contains("scene exceeds editor renderer budget"));
+            assert!(reason.contains("indices"));
+        }
+        other => panic!("expected EditorWorldRendererInvalidConfig, got {other:?}"),
+    }
 }
 
 #[test]

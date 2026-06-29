@@ -1,12 +1,16 @@
 use litd_engine::{
     EngineError,
     math::{Vec2, Vec3},
-    render::editor_world::EditorWorldVertex,
+    render::editor_world::{
+        EditorWorldFoliageBuffers, EditorWorldFoliageInstance, EditorWorldVertex,
+    },
 };
 
 use crate::{
     asset_scene::EditorWorldMapPoint,
-    asset_scene_foliage_config::{EditorFoliageConfig, FoliagePatchDefinition},
+    asset_scene_foliage_config::{
+        EditorFoliageConfig, FoliagePatchDefinition, FoliagePrototypeDefinition,
+    },
 };
 
 use super::{
@@ -32,6 +36,7 @@ const MAX_PATCH_CLUMPS: u32 = 32;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct FoliageLayerBuildReport {
     pub placed_clump_count: u32,
+    pub effective_index_count: u32,
 }
 
 pub(super) fn add_foliage_layer(
@@ -41,7 +46,7 @@ pub(super) fn add_foliage_layer(
     let start_primitives = build.mesh_primitives;
     let mut placed_clump_count = 0;
     for patch in &config.patches {
-        placed_clump_count += add_patch(build, patch)?;
+        placed_clump_count += add_patch(build, patch, prototype_for(config, patch)?)?;
     }
     if build.mesh_primitives <= start_primitives {
         return invalid_composition("foliage", "ED11 foliage layer added no primitives");
@@ -55,7 +60,20 @@ pub(super) fn add_foliage_layer(
             ),
         );
     }
-    Ok(FoliageLayerBuildReport { placed_clump_count })
+    Ok(FoliageLayerBuildReport {
+        placed_clump_count,
+        effective_index_count: placed_clump_count * foliage_template_index_count(),
+    })
+}
+
+pub(super) fn foliage_buffers(
+    instances: Vec<EditorWorldFoliageInstance>,
+) -> Result<EditorWorldFoliageBuffers, EngineError> {
+    EditorWorldFoliageBuffers::new(
+        foliage_template_vertices()?,
+        foliage_template_indices(),
+        instances,
+    )
 }
 
 pub(super) fn foliage_map_points(config: &EditorFoliageConfig) -> Vec<EditorWorldMapPoint> {
@@ -73,6 +91,7 @@ pub(super) fn foliage_map_points(config: &EditorFoliageConfig) -> Vec<EditorWorl
 fn add_patch(
     build: &mut CompositionBuild,
     patch: &FoliagePatchDefinition,
+    prototype: &FoliagePrototypeDefinition,
 ) -> Result<u32, EngineError> {
     validate_patch(patch)?;
     let mut placed = 0;
@@ -85,7 +104,7 @@ fn add_patch(
         if foliage_suppressed_at(xz) {
             continue;
         }
-        add_clump(build, patch, xz, placed)?;
+        add_clump(build, patch, prototype, xz, placed)?;
         placed += 1;
     }
     if placed != patch.target_clumps {
@@ -104,6 +123,7 @@ fn add_patch(
 fn add_clump(
     build: &mut CompositionBuild,
     patch: &FoliagePatchDefinition,
+    prototype: &FoliagePrototypeDefinition,
     xz: [f32; 2],
     ordinal: u32,
 ) -> Result<(), EngineError> {
@@ -112,83 +132,79 @@ fn add_clump(
     let height = patch.height * scale;
     let width = height * 0.30;
     let yaw = (patch.yaw_degrees.to_radians() + ordinal as f32 * 0.82) % std::f32::consts::TAU;
-    add_billboard_pair(
-        build,
-        Vec3::new(xz[0], base_y, xz[1]),
-        yaw,
-        width,
-        height,
-        patch.color,
-    )
-}
-
-fn add_billboard_pair(
-    build: &mut CompositionBuild,
-    root: Vec3,
-    yaw: f32,
-    width: f32,
-    height: f32,
-    color: [f32; 4],
-) -> Result<(), EngineError> {
-    push_vertical_quad(build, root, yaw, width, height, color)?;
-    push_vertical_quad(
-        build,
-        root,
-        yaw + std::f32::consts::FRAC_PI_2,
-        width * 0.82,
-        height * 0.92,
-        twig_color(color),
-    )
-}
-
-fn push_vertical_quad(
-    build: &mut CompositionBuild,
-    root: Vec3,
-    yaw: f32,
-    width: f32,
-    height: f32,
-    color: [f32; 4],
-) -> Result<(), EngineError> {
-    let side = Vec3::new(yaw.cos(), 0.0, yaw.sin()) * width;
-    let lean = Vec3::new((yaw * 1.7).sin(), 0.0, (yaw * 1.3).cos()) * (height * 0.16);
-    let top = root + Vec3::Y * height + lean;
-    let mid = root + Vec3::Y * (height * 0.48) - lean * 0.22;
-    push_triangle(build, [root - side, root + side, mid], twig_color(color))?;
-    push_triangle(build, [root + side, top, mid], color)
-}
-
-fn push_triangle(
-    build: &mut CompositionBuild,
-    mut points: [Vec3; 3],
-    color: [f32; 4],
-) -> Result<(), EngineError> {
-    let mut normal = (points[1] - points[0])
-        .cross(points[2] - points[0])
-        .normalize_or_zero();
-    if normal.y < -0.05 {
-        points.swap(1, 2);
-        normal = -normal;
-    }
-    if !normal.is_finite() || normal == Vec3::ZERO {
-        return invalid_composition("foliage.normals", "foliage triangle is degenerate");
-    }
-    let base = checked_vertex_base(build.vertices.len())?;
-    for point in points {
-        build.vertices.push(vertex(point, normal, color)?);
-    }
-    build.indices.extend([base, base + 1, base + 2]);
+    build
+        .foliage_instances
+        .push(EditorWorldFoliageInstance::new(
+            [xz[0], base_y, xz[1]],
+            height,
+            yaw,
+            width,
+            patch.color,
+            [prototype.cull_start, prototype.cull_end],
+            prototype.wind_strength,
+        )?);
     Ok(())
 }
 
-fn vertex(position: Vec3, normal: Vec3, color: [f32; 4]) -> Result<EditorWorldVertex, EngineError> {
-    if !position.is_finite() || !normal.is_finite() || color.iter().any(|value| !value.is_finite())
+fn prototype_for<'a>(
+    config: &'a EditorFoliageConfig,
+    patch: &FoliagePatchDefinition,
+) -> Result<&'a FoliagePrototypeDefinition, EngineError> {
+    config
+        .prototypes
+        .iter()
+        .find(|prototype| prototype.prototype_id == patch.prototype_id)
+        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+            field: "editor.asset_scene.composition.foliage.prototype_id".to_string(),
+            reason: format!(
+                "patch references unknown prototype '{}'",
+                patch.prototype_id
+            ),
+        })
+}
+
+fn foliage_template_index_count() -> u32 {
+    foliage_template_indices().len() as u32
+}
+
+fn foliage_template_indices() -> Vec<u32> {
+    vec![0, 1, 2, 1, 3, 2, 4, 5, 6, 5, 7, 6]
+}
+
+fn foliage_template_vertices() -> Result<Vec<EditorWorldVertex>, EngineError> {
+    let leaf = [1.0, 1.0, 1.0, 0.0];
+    let stem = twig_color(leaf);
+    Ok(vec![
+        template_vertex([-1.0, 0.0, 0.0], [0.0, 0.0, 1.0], stem)?,
+        template_vertex([1.0, 0.0, 0.0], [0.0, 0.0, 1.0], stem)?,
+        template_vertex([0.0, 0.48, -0.04], [0.0, 0.0, 1.0], stem)?,
+        template_vertex([0.0, 1.0, 0.16], [0.0, 0.0, 1.0], leaf)?,
+        template_vertex([0.0, 0.0, -0.82], [1.0, 0.0, 0.0], stem)?,
+        template_vertex([0.0, 0.0, 0.82], [1.0, 0.0, 0.0], stem)?,
+        template_vertex([-0.04, 0.44, 0.0], [1.0, 0.0, 0.0], stem)?,
+        template_vertex([0.14, 0.92, 0.0], [1.0, 0.0, 0.0], leaf)?,
+    ])
+}
+
+fn template_vertex(
+    position: [f32; 3],
+    normal: [f32; 3],
+    color: [f32; 4],
+) -> Result<EditorWorldVertex, EngineError> {
+    if position.iter().any(|value| !value.is_finite())
+        || normal.iter().any(|value| !value.is_finite())
+        || color.iter().any(|value| !value.is_finite())
     {
-        return invalid_composition("foliage.vertex", "foliage vertex contains invalid data");
+        return invalid_composition(
+            "foliage.template_vertex",
+            "foliage template contains invalid data",
+        );
     }
+    let normal_vec = Vec3::from_array(normal);
     Ok(EditorWorldVertex::new(
-        position.to_array(),
-        normal.to_array(),
-        orthogonal_tangent(normal)?,
+        position,
+        normal,
+        orthogonal_tangent(normal_vec)?,
         WHITE_ATLAS_UV,
         color,
         [0.0, 0.92, 0.35, -1.0],
@@ -347,13 +363,6 @@ fn orthogonal_tangent(normal: Vec3) -> Result<[f32; 4], EngineError> {
     Ok(tangent.extend(1.0).to_array())
 }
 
-fn checked_vertex_base(len: usize) -> Result<u32, EngineError> {
-    u32::try_from(len).map_err(|_| EngineError::UiRenderInvalidConfig {
-        field: "editor.asset_scene.composition.foliage.vertex_count".to_string(),
-        reason: "foliage exceeds u32 index space".to_string(),
-    })
-}
-
 trait PlacementFootprint {
     fn translation_xz(&self) -> [f32; 2];
 }
@@ -390,18 +399,21 @@ mod tests {
         let configured_clumps = config.target_clump_count() as usize;
         assert_eq!(report.placed_clump_count, config.target_clump_count());
         assert_eq!(build.mesh_primitives, config.patches.len() as u32);
-        assert_eq!(build.indices.len(), configured_clumps * 12);
-        assert_eq!(build.vertices.len(), configured_clumps * 12);
-        assert!(build.indices.len() / 3 < 1_200);
+        assert_eq!(build.foliage_instances.len(), configured_clumps);
+        assert_eq!(build.indices.len(), 0);
+        assert_eq!(build.vertices.len(), 0);
+        assert_eq!(
+            report.effective_index_count,
+            config.target_clump_count() * 12
+        );
+        let buffers = foliage_buffers(build.foliage_instances).unwrap();
+        assert_eq!(buffers.template_index_count(), 12);
+        assert_eq!(buffers.instance_count(), config.target_clump_count());
         assert_eq!(foliage_map_points(&config).len(), config.patches.len());
         assert!(
             foliage_map_points(&config)
                 .iter()
                 .all(|point| point.kind == "ed11_foliage_patch")
         );
-        for vertex in build.vertices {
-            assert!(vertex.position.iter().all(|value| value.is_finite()));
-            assert!(vertex.normal.iter().all(|value| value.is_finite()));
-        }
     }
 }

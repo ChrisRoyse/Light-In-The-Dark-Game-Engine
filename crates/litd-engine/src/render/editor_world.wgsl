@@ -27,6 +27,13 @@ struct VertexIn {
     @location(5) material_pbr: vec4<f32>,
 };
 
+struct FoliageInstanceIn {
+    @location(6) root_height: vec4<f32>,
+    @location(7) yaw_width: vec4<f32>,
+    @location(8) color_emissive: vec4<f32>,
+    @location(9) cull_wind: vec4<f32>,
+};
+
 struct VertexOut {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) world_position: vec3<f32>,
@@ -35,6 +42,7 @@ struct VertexOut {
     @location(3) uv: vec2<f32>,
     @location(4) color_emissive: vec4<f32>,
     @location(5) material_pbr: vec4<f32>,
+    @location(6) foliage_fade: f32,
 };
 
 @vertex
@@ -47,6 +55,48 @@ fn litd_editor_world_vs(input: VertexIn) -> VertexOut {
     out.uv = input.uv;
     out.color_emissive = input.color_emissive;
     out.material_pbr = input.material_pbr;
+    out.foliage_fade = 1.0;
+    return out;
+}
+
+@vertex
+fn litd_editor_foliage_vs(input: VertexIn, instance: FoliageInstanceIn) -> VertexOut {
+    let side = vec3<f32>(instance.yaw_width.x, 0.0, instance.yaw_width.y);
+    let forward = vec3<f32>(-instance.yaw_width.y, 0.0, instance.yaw_width.x);
+    let root = instance.root_height.xyz;
+    let height = instance.root_height.w;
+    let width = instance.yaw_width.z;
+    let local = input.position;
+    let world_position = root
+        + side * (local.x * width)
+        + forward * (local.z * width)
+        + vec3<f32>(0.0, local.y * height, 0.0);
+    let local_normal = normalize(input.normal);
+    let world_normal = normalize(
+        side * local_normal.x +
+        vec3<f32>(0.0, local_normal.y, 0.0) +
+        forward * local_normal.z
+    );
+    let local_tangent = normalize(input.tangent.xyz);
+    let world_tangent = normalize(
+        side * local_tangent.x +
+        vec3<f32>(0.0, local_tangent.y, 0.0) +
+        forward * local_tangent.z
+    );
+    let distance = length(world.camera_pos.xyz - root);
+    let fade = 1.0 - smoothstep(instance.cull_wind.x, instance.cull_wind.y, distance);
+    var out: VertexOut;
+    out.clip_position = world.view_proj * vec4<f32>(world_position, 1.0);
+    out.world_position = world_position;
+    out.normal = world_normal;
+    out.tangent = vec4<f32>(world_tangent, input.tangent.w);
+    out.uv = input.uv;
+    out.color_emissive = vec4<f32>(
+        input.color_emissive.rgb * instance.color_emissive.rgb,
+        input.color_emissive.a + instance.color_emissive.a
+    );
+    out.material_pbr = input.material_pbr;
+    out.foliage_fade = clamp(fade, 0.0, 1.0);
     return out;
 }
 
@@ -54,6 +104,15 @@ fn litd_editor_world_vs(input: VertexIn) -> VertexOut {
 fn litd_editor_world_fs(input: VertexOut) -> @location(0) vec4<f32> {
     let lit = litd_editor_world_lighting(input);
     return vec4<f32>(max(lit, vec3<f32>(0.0)), 1.0);
+}
+
+@fragment
+fn litd_editor_world_foliage_fs(input: VertexOut) -> @location(0) vec4<f32> {
+    if input.foliage_fade <= 0.01 {
+        discard;
+    }
+    let lit = litd_editor_world_lighting(input);
+    return vec4<f32>(max(lit, vec3<f32>(0.0)), input.foliage_fade);
 }
 
 @fragment

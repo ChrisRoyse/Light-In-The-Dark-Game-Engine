@@ -4,6 +4,7 @@ use bytemuck::{Pod, Zeroable};
 
 use super::{
     EditorWorldSceneMetrics,
+    editor_world_foliage::EditorWorldFoliageBuffers,
     editor_world_layers::{EditorWorldSceneLayer, validate_scene_layers},
     world_error,
 };
@@ -93,7 +94,7 @@ impl EditorWorldTextureData {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
+#[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
 pub struct EditorWorldVertex {
     pub position: [f32; 3],
     pub normal: [f32; 3],
@@ -129,6 +130,7 @@ pub struct EditorWorldSceneBuffers {
     pub(super) indices: Vec<u32>,
     pub(super) layers: Vec<EditorWorldSceneLayer>,
     pub(super) mesh_primitives: u32,
+    pub(super) foliage: EditorWorldFoliageBuffers,
     pub(super) base_color_texture: EditorWorldTextureData,
     pub(super) normal_texture: EditorWorldTextureData,
     pub(super) metallic_roughness_texture: EditorWorldTextureData,
@@ -184,10 +186,54 @@ impl EditorWorldSceneBuffers {
         normal_texture: EditorWorldTextureData,
         metallic_roughness_texture: EditorWorldTextureData,
     ) -> Result<Self, crate::EngineError> {
+        Self::new_with_layers_and_foliage(
+            scene_name,
+            source_id,
+            source_path,
+            dependency_count,
+            material_count,
+            texture_count,
+            image_count,
+            vertices,
+            indices,
+            layers,
+            EditorWorldFoliageBuffers::empty(),
+            mesh_primitives,
+            base_color_texture,
+            normal_texture,
+            metallic_roughness_texture,
+        )
+    }
+
+    pub fn new_with_layers_and_foliage(
+        scene_name: impl Into<String>,
+        source_id: impl Into<String>,
+        source_path: impl Into<String>,
+        dependency_count: u32,
+        material_count: u32,
+        texture_count: u32,
+        image_count: u32,
+        vertices: Vec<EditorWorldVertex>,
+        indices: Vec<u32>,
+        layers: Vec<EditorWorldSceneLayer>,
+        foliage: EditorWorldFoliageBuffers,
+        mesh_primitives: u32,
+        base_color_texture: EditorWorldTextureData,
+        normal_texture: EditorWorldTextureData,
+        metallic_roughness_texture: EditorWorldTextureData,
+    ) -> Result<Self, crate::EngineError> {
         let base_color_texture_bytes = texture_byte_count(&base_color_texture)?;
         let normal_texture_bytes = texture_byte_count(&normal_texture)?;
         let metallic_roughness_texture_bytes = texture_byte_count(&metallic_roughness_texture)?;
         validate_scene_budget(vertices.len(), indices.len())?;
+        let combined_index_count = indices
+            .len()
+            .checked_add(foliage.effective_index_count() as usize)
+            .ok_or_else(|| EngineError::EditorWorldRendererInvalidConfig {
+                field: "reference_scene.budget".to_string(),
+                reason: "scene plus foliage effective index count overflowed usize".to_string(),
+            })?;
+        validate_scene_budget(vertices.len(), combined_index_count)?;
         let total_index_count = u32::try_from(indices.len()).map_err(|_| {
             EngineError::EditorWorldRendererInvalidConfig {
                 field: "reference_scene.layers".to_string(),
@@ -223,6 +269,7 @@ impl EditorWorldSceneBuffers {
             indices,
             layers,
             mesh_primitives,
+            foliage,
             base_color_texture,
             normal_texture,
             metallic_roughness_texture,
@@ -271,6 +318,10 @@ impl EditorWorldSceneBuffers {
 
     pub(super) fn layers(&self) -> &[EditorWorldSceneLayer] {
         &self.layers
+    }
+
+    pub(super) fn foliage(&self) -> &EditorWorldFoliageBuffers {
+        &self.foliage
     }
 
     pub(super) fn base_color_texture(&self) -> &EditorWorldTextureData {

@@ -1,6 +1,9 @@
 use crate::EngineError;
 
-use super::{DEPTH_FORMAT, EDITOR_WORLD_WGSL, EditorWorldTextureData, EditorWorldVertex};
+use super::{
+    DEPTH_FORMAT, EDITOR_WORLD_WGSL, EditorWorldFoliageInstance, EditorWorldTextureData,
+    EditorWorldVertex,
+};
 
 const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 6] = [
     wgpu::VertexAttribute {
@@ -31,6 +34,29 @@ const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 6] = [
     wgpu::VertexAttribute {
         offset: 64,
         shader_location: 5,
+        format: wgpu::VertexFormat::Float32x4,
+    },
+];
+
+const FOLIAGE_INSTANCE_ATTRIBUTES: [wgpu::VertexAttribute; 4] = [
+    wgpu::VertexAttribute {
+        offset: 0,
+        shader_location: 6,
+        format: wgpu::VertexFormat::Float32x4,
+    },
+    wgpu::VertexAttribute {
+        offset: 16,
+        shader_location: 7,
+        format: wgpu::VertexFormat::Float32x4,
+    },
+    wgpu::VertexAttribute {
+        offset: 32,
+        shader_location: 8,
+        format: wgpu::VertexFormat::Float32x4,
+    },
+    wgpu::VertexAttribute {
+        offset: 48,
+        shader_location: 9,
         format: wgpu::VertexFormat::Float32x4,
     },
 ];
@@ -251,6 +277,8 @@ pub(super) fn pipeline(
         bind_group_layout,
         format,
         "litd-editor-world-pipeline",
+        "litd_editor_world_vs",
+        &[vertex_layout()],
         "litd_editor_world_fs",
         None,
         true,
@@ -267,6 +295,8 @@ pub(super) fn additive_pipeline(
         bind_group_layout,
         format,
         "litd-editor-world-additive-emissive-pipeline",
+        "litd_editor_world_vs",
+        &[vertex_layout()],
         "litd_editor_world_emissive_fs",
         Some(wgpu::BlendState {
             color: wgpu::BlendComponent {
@@ -284,11 +314,31 @@ pub(super) fn additive_pipeline(
     )
 }
 
+pub(super) fn foliage_pipeline(
+    device: &wgpu::Device,
+    bind_group_layout: &wgpu::BindGroupLayout,
+    format: wgpu::TextureFormat,
+) -> wgpu::RenderPipeline {
+    world_pipeline(
+        device,
+        bind_group_layout,
+        format,
+        "litd-editor-world-instanced-foliage-pipeline",
+        "litd_editor_foliage_vs",
+        &[vertex_layout(), foliage_instance_layout()],
+        "litd_editor_world_foliage_fs",
+        Some(wgpu::BlendState::ALPHA_BLENDING),
+        false,
+    )
+}
+
 fn world_pipeline(
     device: &wgpu::Device,
     bind_group_layout: &wgpu::BindGroupLayout,
     format: wgpu::TextureFormat,
     label: &'static str,
+    vertex_entry: &'static str,
+    vertex_buffers: &[wgpu::VertexBufferLayout<'static>],
     fragment_entry: &'static str,
     blend: Option<wgpu::BlendState>,
     depth_write_enabled: bool,
@@ -307,8 +357,8 @@ fn world_pipeline(
         layout: Some(&layout),
         vertex: wgpu::VertexState {
             module: &shader,
-            entry_point: Some("litd_editor_world_vs"),
-            buffers: &[vertex_layout()],
+            entry_point: Some(vertex_entry),
+            buffers: vertex_buffers,
             compilation_options: wgpu::PipelineCompilationOptions::default(),
         },
         fragment: Some(wgpu::FragmentState {
@@ -340,5 +390,13 @@ fn vertex_layout() -> wgpu::VertexBufferLayout<'static> {
         array_stride: std::mem::size_of::<EditorWorldVertex>() as wgpu::BufferAddress,
         step_mode: wgpu::VertexStepMode::Vertex,
         attributes: &VERTEX_ATTRIBUTES,
+    }
+}
+
+fn foliage_instance_layout() -> wgpu::VertexBufferLayout<'static> {
+    wgpu::VertexBufferLayout {
+        array_stride: std::mem::size_of::<EditorWorldFoliageInstance>() as wgpu::BufferAddress,
+        step_mode: wgpu::VertexStepMode::Instance,
+        attributes: &FOLIAGE_INSTANCE_ATTRIBUTES,
     }
 }

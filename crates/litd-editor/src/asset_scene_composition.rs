@@ -1,9 +1,4 @@
-use litd_engine::{
-    EngineError,
-    render::editor_world::{
-        EditorWorldSceneBuffers, EditorWorldSceneLayer, EditorWorldSceneLayerKind,
-    },
-};
+use litd_engine::{EngineError, render::editor_world::EditorWorldSceneBuffers};
 use tracing::warn;
 
 use crate::{
@@ -62,7 +57,7 @@ use citadel::{MODULAR_DUNGEON_GLB_ROOT, MODULAR_DUNGEON_KIT_ASSET_ID, citadel_pl
 use citadel_detail::add_citadel_gothic_detail;
 use depth_clusters::depth_cluster_placements;
 use dressing::dressing_placements;
-use foliage::add_foliage_layer;
+use foliage::{add_foliage_layer, foliage_buffers};
 use geometry::{CompositionBuild, CompositionStats, append_asset_tinted, bounds};
 use gothic::gothic_placements;
 use kenney::{TOWER_DEFENSE_GLB_ROOT, TOWER_DEFENSE_KIT_ASSET_ID, kenney_skyline_placements};
@@ -125,9 +120,7 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     add_rift_beacon_layers(&mut build)?;
     add_rift_fissure_layers(&mut build)?;
     add_path(&mut build)?;
-    let foliage_index_start = build.indices.len() as u32;
     let foliage_layer = add_foliage_layer(&mut build, &foliage_config)?;
-    let foliage_index_count = build.indices.len() as u32 - foliage_index_start;
     add_selection_ring(&mut build)?;
     add_selection_halo_layer(&mut build)?;
     let surface_stats = add_surface_decal_layers(&catalog, &mut build, &mut texture_atlas)?;
@@ -330,10 +323,13 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
         bounds_max.to_array(),
         &foliage_config,
     )?;
-    let foliage_report =
-        foliage_config.to_report(foliage_layer.placed_clump_count, foliage_index_count);
+    let foliage_report = foliage_config.to_report(
+        foliage_layer.placed_clump_count,
+        foliage_layer.effective_index_count,
+    );
+    let foliage_buffers = foliage_buffers(std::mem::take(&mut build.foliage_instances))?;
 
-    let scene = EditorWorldSceneBuffers::new_with_layers(
+    let scene = EditorWorldSceneBuffers::new_with_layers_and_foliage(
         SCENE_NAME,
         SCENE_ID,
         STYLIZED_ROOT,
@@ -343,11 +339,8 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
         stats.image_count as u32,
         build.vertices,
         build.indices,
-        vec![EditorWorldSceneLayer::new(
-            EditorWorldSceneLayerKind::Foliage,
-            foliage_index_start,
-            foliage_index_count,
-        )],
+        Vec::new(),
+        foliage_buffers,
         mesh_primitives,
         base_color,
         normal,

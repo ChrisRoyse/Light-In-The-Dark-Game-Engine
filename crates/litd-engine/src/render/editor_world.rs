@@ -11,6 +11,8 @@ use crate::{
 
 #[path = "editor_world_evidence.rs"]
 mod editor_world_evidence;
+#[path = "editor_world_foliage.rs"]
+mod editor_world_foliage;
 #[path = "editor_world_frame.rs"]
 mod editor_world_frame;
 #[path = "editor_world_gpu.rs"]
@@ -26,9 +28,10 @@ mod editor_world_scene;
 
 pub use editor_world_evidence::EditorWorldRenderEvidence;
 use editor_world_evidence::EditorWorldUniform;
+pub use editor_world_foliage::{EditorWorldFoliageBuffers, EditorWorldFoliageInstance};
 use editor_world_gpu::{
     DepthTarget, GpuEditorWorldTexture, TextureColorSpace, additive_pipeline, bind_group,
-    bind_group_layout, pipeline,
+    bind_group_layout, foliage_pipeline, pipeline,
 };
 pub use editor_world_layers::{
     EditorWorldLayerVisibility, EditorWorldSceneLayer, EditorWorldSceneLayerKind,
@@ -154,6 +157,7 @@ pub struct EditorWorldSceneMetrics {
 pub struct EditorWorldRenderer {
     pipeline: wgpu::RenderPipeline,
     additive_pipeline: wgpu::RenderPipeline,
+    foliage_pipeline: wgpu::RenderPipeline,
     uniform_buffer: wgpu::Buffer,
     uniform_bind_group: wgpu::BindGroup,
     _base_color_texture: GpuEditorWorldTexture,
@@ -161,9 +165,14 @@ pub struct EditorWorldRenderer {
     _metallic_roughness_texture: GpuEditorWorldTexture,
     vertex_buffer: wgpu::Buffer,
     index_buffer: wgpu::Buffer,
+    foliage_vertex_buffer: Option<wgpu::Buffer>,
+    foliage_index_buffer: Option<wgpu::Buffer>,
+    foliage_instance_buffer: Option<wgpu::Buffer>,
     scene: EditorWorldSceneMetrics,
     scene_metadata: EditorWorldSceneMetadata,
     scene_layers: Vec<EditorWorldSceneLayer>,
+    foliage_template_index_count: u32,
+    foliage_instance_count: u32,
     depth: DepthTarget,
     post: EditorWorldPost,
     surface_format: wgpu::TextureFormat,
@@ -204,6 +213,8 @@ impl EditorWorldRenderer {
         let scene = scene_buffers.metrics()?;
         let scene_metadata = scene_buffers.metadata();
         let scene_layers = scene_buffers.layers().to_vec();
+        let foliage_template_index_count = scene_buffers.foliage().template_index_count();
+        let foliage_instance_count = scene_buffers.foliage().instance_count();
         let uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("litd-editor-world-uniform"),
             size: std::mem::size_of::<EditorWorldUniform>() as u64,
@@ -240,6 +251,8 @@ impl EditorWorldRenderer {
         let pipeline = pipeline(device, &bind_group_layout, EDITOR_WORLD_HDR_FORMAT);
         let additive_pipeline =
             additive_pipeline(device, &bind_group_layout, EDITOR_WORLD_HDR_FORMAT);
+        let foliage_pipeline =
+            foliage_pipeline(device, &bind_group_layout, EDITOR_WORLD_HDR_FORMAT);
         let post = EditorWorldPost::new(device, surface_width, surface_height, surface_format);
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("litd-editor-world-vertices"),
@@ -251,9 +264,32 @@ impl EditorWorldRenderer {
             contents: bytemuck::cast_slice(&scene_buffers.indices),
             usage: wgpu::BufferUsages::INDEX,
         });
+        let foliage = scene_buffers.foliage();
+        let foliage_vertex_buffer = foliage.has_instances().then(|| {
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("litd-editor-world-foliage-template-vertices"),
+                contents: bytemuck::cast_slice(foliage.vertices()),
+                usage: wgpu::BufferUsages::VERTEX,
+            })
+        });
+        let foliage_index_buffer = foliage.has_instances().then(|| {
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("litd-editor-world-foliage-template-indices"),
+                contents: bytemuck::cast_slice(foliage.indices()),
+                usage: wgpu::BufferUsages::INDEX,
+            })
+        });
+        let foliage_instance_buffer = foliage.has_instances().then(|| {
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("litd-editor-world-foliage-instances"),
+                contents: bytemuck::cast_slice(foliage.instances()),
+                usage: wgpu::BufferUsages::VERTEX,
+            })
+        });
         Ok(Self {
             pipeline,
             additive_pipeline,
+            foliage_pipeline,
             uniform_buffer,
             uniform_bind_group,
             _base_color_texture: base_color_texture,
@@ -261,9 +297,14 @@ impl EditorWorldRenderer {
             _metallic_roughness_texture: metallic_roughness_texture,
             vertex_buffer,
             index_buffer,
+            foliage_vertex_buffer,
+            foliage_index_buffer,
+            foliage_instance_buffer,
             scene,
             scene_metadata,
             scene_layers,
+            foliage_template_index_count,
+            foliage_instance_count,
             depth: DepthTarget::new(device, surface_width, surface_height),
             post,
             surface_format,

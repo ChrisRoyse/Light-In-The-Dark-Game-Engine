@@ -183,6 +183,10 @@ pub fn write_fsv_stats(
              world_hidden_layer_count={}\n\
              world_foliage_visible={}\n\
              world_foliage_index_count={}\n\
+             world_foliage_template_index_count={}\n\
+             world_foliage_instance_count={}\n\
+             world_foliage_instanced_draw_calls={}\n\
+             world_foliage_distance_fade={}\n\
              world_visible_index_count={}\n\
              world_visible_triangle_count={}\n\
              world_hidden_index_count={}\n\
@@ -301,6 +305,10 @@ pub fn write_fsv_stats(
             snapshot.world.hidden_layer_count,
             snapshot.world.foliage_visible,
             snapshot.world.foliage_index_count,
+            snapshot.world.foliage_template_index_count,
+            snapshot.world.foliage_instance_count,
+            snapshot.world.foliage_instanced_draw_calls,
+            snapshot.world.foliage_distance_fade,
             snapshot.world.visible_index_count,
             snapshot.world.visible_triangle_count,
             snapshot.world.hidden_index_count,

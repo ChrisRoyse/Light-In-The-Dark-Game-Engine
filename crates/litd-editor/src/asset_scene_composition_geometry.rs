@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use litd_engine::{
     EngineError,
     math::{Mat4, Quat, Vec2, Vec3},
-    render::editor_world::EditorWorldVertex,
+    render::editor_world::{EditorWorldFoliageInstance, EditorWorldVertex},
 };
 use tracing::warn;
 
@@ -23,6 +23,7 @@ pub(super) struct AssetPlacement {
 pub(super) struct CompositionBuild {
     pub(super) vertices: Vec<EditorWorldVertex>,
     pub(super) indices: Vec<u32>,
+    pub(super) foliage_instances: Vec<EditorWorldFoliageInstance>,
     pub(super) mesh_primitives: u32,
 }
 

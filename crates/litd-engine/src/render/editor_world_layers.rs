@@ -160,14 +160,3 @@ pub(super) fn hidden_layer_count(
         .filter(|layer| !visibility.is_visible(layer.kind))
         .count() as u32
 }
-
-pub(super) fn layer_index_count(
-    layers: &[EditorWorldSceneLayer],
-    kind: EditorWorldSceneLayerKind,
-) -> u32 {
-    layers
-        .iter()
-        .filter(|layer| layer.kind == kind)
-        .map(|layer| layer.index_count)
-        .sum()
-}

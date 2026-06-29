@@ -4,13 +4,10 @@ use crate::EngineError;
 
 use super::{
     EditorViewportRect, EditorWorldCameraState, EditorWorldLayerVisibility,
-    EditorWorldRenderEvidence, EditorWorldRenderer, EditorWorldSceneLayerKind,
-    EditorWorldSceneMetrics,
+    EditorWorldRenderEvidence, EditorWorldRenderer, EditorWorldSceneMetrics,
     editor_world_evidence::EditorWorldUniform,
     editor_world_evidence::{ATMOSPHERE_MODEL, ATMOSPHERE_PROFILE},
-    editor_world_layers::{
-        hidden_index_count, hidden_layer_count, layer_index_count, visible_index_ranges,
-    },
+    editor_world_layers::{hidden_index_count, hidden_layer_count, visible_index_ranges},
     world_error,
 };
 
@@ -67,6 +64,7 @@ impl EditorWorldRenderer {
                 occlusion_query_set: None,
             });
             self.draw_with_pipeline(&mut pass, viewport, &self.pipeline, layers);
+            self.draw_instanced_foliage(&mut pass, viewport, layers);
         }
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -140,13 +138,61 @@ impl EditorWorldRenderer {
         }
     }
 
+    fn draw_instanced_foliage<'a>(
+        &'a self,
+        pass: &mut wgpu::RenderPass<'a>,
+        viewport: EditorViewportRect,
+        layers: EditorWorldLayerVisibility,
+    ) {
+        if !layers.foliage || self.foliage_instance_count == 0 {
+            return;
+        }
+        pass.set_viewport(
+            viewport.x as f32,
+            viewport.y as f32,
+            viewport.width as f32,
+            viewport.height as f32,
+            0.0,
+            1.0,
+        );
+        pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
+        pass.set_pipeline(&self.foliage_pipeline);
+        pass.set_bind_group(0, &self.uniform_bind_group, &[]);
+        pass.set_vertex_buffer(
+            0,
+            self.foliage_vertex_buffer
+                .as_ref()
+                .expect("validated foliage template vertex buffer must exist")
+                .slice(..),
+        );
+        pass.set_vertex_buffer(
+            1,
+            self.foliage_instance_buffer
+                .as_ref()
+                .expect("validated foliage instance buffer must exist")
+                .slice(..),
+        );
+        pass.set_index_buffer(
+            self.foliage_index_buffer
+                .as_ref()
+                .expect("validated foliage template index buffer must exist")
+                .slice(..),
+            wgpu::IndexFormat::Uint32,
+        );
+        pass.draw_indexed(
+            0..self.foliage_template_index_count,
+            0,
+            0..self.foliage_instance_count,
+        );
+    }
+
     fn evidence(
         &self,
         viewport: EditorViewportRect,
         layers: EditorWorldLayerVisibility,
     ) -> EditorWorldRenderEvidence {
         let visible_index_count = self.visible_index_count(layers);
-        let hidden_indices = hidden_index_count(&self.scene_layers, layers);
+        let hidden_indices = self.hidden_index_count(layers);
         EditorWorldRenderEvidence {
             renderer_kind: "litd_engine_wgpu_editor_world_view",
             scene_name: self.scene_metadata.scene_name.clone(),
@@ -203,13 +249,14 @@ impl EditorWorldRenderer {
             triangle_count: self.scene.triangle_count,
             mesh_primitives: self.scene.mesh_primitives,
             layer_state: layers.summary(),
-            layer_count: self.scene_layers.len() as u32,
-            hidden_layer_count: hidden_layer_count(&self.scene_layers, layers),
+            layer_count: self.layer_count(),
+            hidden_layer_count: self.hidden_layer_count(layers),
             foliage_visible: layers.foliage,
-            foliage_index_count: layer_index_count(
-                &self.scene_layers,
-                EditorWorldSceneLayerKind::Foliage,
-            ),
+            foliage_index_count: self.foliage_effective_index_count(),
+            foliage_template_index_count: self.foliage_template_index_count,
+            foliage_instance_count: self.foliage_instance_count,
+            foliage_instanced_draw_calls: self.foliage_draw_calls(layers),
+            foliage_distance_fade: "alpha_blend_smoothstep_cull_start_end",
             visible_index_count,
             visible_triangle_count: visible_index_count / 3,
             hidden_index_count: hidden_indices,
@@ -227,10 +274,16 @@ impl EditorWorldRenderer {
     }
 
     fn visible_index_count(&self, layers: EditorWorldLayerVisibility) -> u32 {
-        self.visible_ranges(layers)
+        let scene_indices: u32 = self
+            .visible_ranges(layers)
             .iter()
             .map(|range| range.end - range.start)
-            .sum()
+            .sum();
+        if layers.foliage {
+            scene_indices + self.foliage_effective_index_count()
+        } else {
+            scene_indices
+        }
     }
 
     fn blank_grid_strength(&self, layers: EditorWorldLayerVisibility) -> f32 {
@@ -242,6 +295,35 @@ impl EditorWorldRenderer {
     }
 
     fn render_draw_calls(&self, layers: EditorWorldLayerVisibility) -> u32 {
-        self.post.postprocess_pass_count() + self.visible_ranges(layers).len() as u32 * 2
+        self.post.postprocess_pass_count()
+            + self.visible_ranges(layers).len() as u32 * 2
+            + self.foliage_draw_calls(layers)
+    }
+
+    fn foliage_effective_index_count(&self) -> u32 {
+        self.foliage_template_index_count
+            .saturating_mul(self.foliage_instance_count)
+    }
+
+    fn foliage_draw_calls(&self, layers: EditorWorldLayerVisibility) -> u32 {
+        u32::from(layers.foliage && self.foliage_instance_count > 0)
+    }
+
+    fn hidden_index_count(&self, layers: EditorWorldLayerVisibility) -> u32 {
+        hidden_index_count(&self.scene_layers, layers)
+            + if layers.foliage {
+                0
+            } else {
+                self.foliage_effective_index_count()
+            }
+    }
+
+    fn layer_count(&self) -> u32 {
+        self.scene_layers.len() as u32 + u32::from(self.foliage_instance_count > 0)
+    }
+
+    fn hidden_layer_count(&self, layers: EditorWorldLayerVisibility) -> u32 {
+        hidden_layer_count(&self.scene_layers, layers)
+            + u32::from(!layers.foliage && self.foliage_instance_count > 0)
     }
 }
