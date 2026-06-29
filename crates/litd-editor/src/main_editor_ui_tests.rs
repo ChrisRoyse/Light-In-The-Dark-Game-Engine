@@ -22,10 +22,11 @@ fn runtime_evidence_reports_operational_egui_shell() {
         "composition.stylized_nature_ed11_v1"
     );
     assert!(evidence.minimap_source_path.contains("Stylized_Nature"));
-    assert_eq!(evidence.minimap_feature_count, 286);
-    assert_eq!(evidence.minimap_area_count, 20);
+    assert_eq!(evidence.minimap_feature_count, 298);
+    assert_eq!(evidence.minimap_area_count, 32);
     assert_eq!(evidence.minimap_marker_count, 200);
     assert_eq!(evidence.minimap_ed11_rift_beacon_marker_count, 6);
+    assert_eq!(evidence.minimap_ed11_branch_fissure_area_count, 12);
     assert_eq!(evidence.minimap_ring_count, 2);
     assert_eq!(
         evidence.minimap_layer_state,
@@ -287,10 +288,10 @@ fn minimap_layer_toggles_change_visible_counts_without_mutating_source() {
         evidence.minimap_layer_state,
         "areas=true;markers=false;rings=false"
     );
-    assert_eq!(evidence.minimap_area_count, 20);
+    assert_eq!(evidence.minimap_area_count, 32);
     assert!(evidence.minimap_marker_count > 0);
     assert_eq!(evidence.minimap_ring_count, 2);
-    assert_eq!(evidence.minimap_visible_area_count, 20);
+    assert_eq!(evidence.minimap_visible_area_count, 32);
     assert_eq!(evidence.minimap_visible_marker_count, 0);
     assert_eq!(evidence.minimap_visible_ring_count, 0);
 }

@@ -2,10 +2,7 @@ use litd_engine::{EngineError, render::editor_world::EditorWorldSceneBuffers};
 use tracing::warn;
 
 use crate::{
-    asset_scene::{
-        EditorAssetSceneReport, EditorWorldMapArea, EditorWorldMapPoint, EditorWorldMapReport,
-        EditorWorldMapRing, LoadedEditorAssetScene,
-    },
+    asset_scene::{EditorAssetSceneReport, LoadedEditorAssetScene},
     asset_vault::AssetVaultCatalog,
 };
 
@@ -27,6 +24,8 @@ mod gothic;
 mod kenney;
 #[path = "asset_scene_composition_light_layers.rs"]
 mod light_layers;
+#[path = "asset_scene_composition_map.rs"]
+mod map;
 #[path = "asset_scene_composition_obj.rs"]
 mod obj;
 #[path = "asset_scene_composition_placements.rs"]
@@ -56,19 +55,17 @@ use dressing::dressing_placements;
 use geometry::{CompositionBuild, CompositionStats, append_asset_tinted, bounds};
 use gothic::gothic_placements;
 use kenney::{TOWER_DEFENSE_GLB_ROOT, TOWER_DEFENSE_KIT_ASSET_ID, kenney_skyline_placements};
-use light_layers::{add_atmospheric_light_layers, light_layer_map_points};
+use light_layers::add_atmospheric_light_layers;
+use map::composition_map_report;
 use obj::append_obj_asset_tinted;
 use placements::asset_placements;
 use polyhaven::polyhaven_placements;
 use silhouette::add_floating_cliff_silhouette;
 use sources::{extracted_record, invalid_composition, manifest_file_record, source_archive_record};
-use surface_layers::{add_surface_decal_layers, surface_decal_map_areas};
-use terrain::{
-    PATH_SURFACES, RIFT_SURFACES, SELECTION_RINGS, add_island_terrain, add_path,
-    add_selection_ring, island_outline_xz,
-};
+use surface_layers::add_surface_decal_layers;
+use terrain::{add_island_terrain, add_path, add_selection_ring};
 use texture_atlas::TextureAtlasBuilder;
-use vfx::{add_rift_beacon_layers, rift_beacon_map_points};
+use vfx::{add_rift_beacon_layers, add_rift_fissure_layers};
 use village::{MEDIEVAL_VILLAGE_ASSET_ID, MEDIEVAL_VILLAGE_GLTF_ROOT, village_placements};
 
 const SCENE_NAME: &str = "vault_composition.stylized_nature_ed11_v1";
@@ -113,6 +110,7 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     add_citadel_gothic_detail(&mut build)?;
     add_atmospheric_light_layers(&mut build)?;
     add_rift_beacon_layers(&mut build)?;
+    add_rift_fissure_layers(&mut build)?;
     add_path(&mut build)?;
     add_selection_ring(&mut build)?;
     let surface_stats = add_surface_decal_layers(&catalog, &mut build, &mut texture_atlas)?;
@@ -359,147 +357,6 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
         },
         scene,
     })
-}
-
-fn composition_map_report(
-    bounds_min: [f32; 3],
-    bounds_max: [f32; 3],
-) -> Result<EditorWorldMapReport, EngineError> {
-    let mut areas = Vec::with_capacity(PATH_SURFACES.len() + RIFT_SURFACES.len());
-    areas.extend(PATH_SURFACES.into_iter().map(|surface| EditorWorldMapArea {
-        kind: "path".to_string(),
-        points: surface.points_xz(),
-    }));
-    areas.extend(
-        RIFT_SURFACES
-            .into_iter()
-            .enumerate()
-            .map(|(index, rift)| EditorWorldMapArea {
-                kind: if index == 0 {
-                    "rift_blue".to_string()
-                } else {
-                    "rift_lava".to_string()
-                },
-                points: rift.surface.points_xz(),
-            }),
-    );
-    areas.extend(surface_decal_map_areas());
-
-    let mut points = asset_placements()
-        .iter()
-        .map(|placement| EditorWorldMapPoint {
-            kind: placement_map_kind(placement.file_name).to_string(),
-            world_xz: [placement.translation[0], placement.translation[2]],
-            radius: placement.scale,
-        })
-        .collect::<Vec<_>>();
-    points.extend(
-        architecture_placements()
-            .iter()
-            .map(|placement| EditorWorldMapPoint {
-                kind: placement.map_kind.to_string(),
-                world_xz: [placement.translation[0], placement.translation[2]],
-                radius: placement.map_radius,
-            }),
-    );
-    points.extend(
-        citadel_placements()
-            .iter()
-            .map(|placement| EditorWorldMapPoint {
-                kind: placement.map_kind.to_string(),
-                world_xz: [placement.translation[0], placement.translation[2]],
-                radius: placement.map_radius,
-            }),
-    );
-    points.extend(
-        village_placements()
-            .iter()
-            .map(|placement| EditorWorldMapPoint {
-                kind: placement.map_kind.to_string(),
-                world_xz: [placement.translation[0], placement.translation[2]],
-                radius: placement.map_radius,
-            }),
-    );
-    points.extend(
-        kenney_skyline_placements()
-            .iter()
-            .map(|placement| EditorWorldMapPoint {
-                kind: placement.map_kind.to_string(),
-                world_xz: [placement.translation[0], placement.translation[2]],
-                radius: placement.map_radius,
-            }),
-    );
-    points.extend(
-        gothic_placements()
-            .iter()
-            .map(|placement| EditorWorldMapPoint {
-                kind: placement.map_kind.to_string(),
-                world_xz: [placement.translation[0], placement.translation[2]],
-                radius: placement.map_radius,
-            }),
-    );
-    points.extend(
-        polyhaven_placements()
-            .iter()
-            .map(|placement| EditorWorldMapPoint {
-                kind: placement.map_kind.to_string(),
-                world_xz: [placement.translation[0], placement.translation[2]],
-                radius: placement.map_radius,
-            }),
-    );
-    points.extend(
-        depth_cluster_placements()
-            .iter()
-            .map(|placement| EditorWorldMapPoint {
-                kind: placement.map_kind.to_string(),
-                world_xz: [placement.translation[0], placement.translation[2]],
-                radius: placement.map_radius,
-            }),
-    );
-    points.extend(
-        dressing_placements()
-            .iter()
-            .map(|placement| EditorWorldMapPoint {
-                kind: placement.map_kind.to_string(),
-                world_xz: [placement.translation[0], placement.translation[2]],
-                radius: placement.map_radius,
-            }),
-    );
-    points.extend(light_layer_map_points());
-    points.extend(rift_beacon_map_points());
-    let rings = SELECTION_RINGS
-        .into_iter()
-        .map(|ring| EditorWorldMapRing {
-            kind: "selection".to_string(),
-            center_xz: ring.center_xz,
-            radius: ring.outer_radius,
-        })
-        .collect::<Vec<_>>();
-
-    EditorWorldMapReport::new(
-        "composition.stylized_nature_ed11_v1",
-        [bounds_min[0], bounds_min[2]],
-        [bounds_max[0], bounds_max[2]],
-        island_outline_xz(64)?,
-        areas,
-        points,
-        rings,
-    )
-}
-
-fn placement_map_kind(file_name: &str) -> &'static str {
-    let lower = file_name.to_ascii_lowercase();
-    if lower.contains("tree") || lower.contains("pine") {
-        "tree"
-    } else if lower.contains("rock") {
-        "rock"
-    } else if lower.contains("mushroom") {
-        "mushroom"
-    } else if lower.contains("flower") || lower.contains("plant") || lower.contains("grass") {
-        "plant"
-    } else {
-        "doodad"
-    }
 }
 
 fn stylized_asset_tint(file_name: &str) -> [f32; 4] {

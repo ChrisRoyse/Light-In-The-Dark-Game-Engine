@@ -69,7 +69,7 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
         "composition.stylized_nature_ed11_v1"
     );
     assert_eq!(report.world_map.outline.len(), 64);
-    assert_eq!(report.world_map.areas.len(), 20);
+    assert_eq!(report.world_map.areas.len(), 32);
     assert_eq!(report.world_map.points.len(), 200);
     assert_eq!(report.world_map.rings.len(), 2);
     assert!(
@@ -83,10 +83,12 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
         "ED11 world view needs a visible foreground selection ring; rings={:?}",
         report.world_map.rings
     );
-    assert_eq!(report.world_map.feature_count(), 286);
+    assert_eq!(report.world_map.feature_count(), 298);
     assert_map_has_area(&report, "polyhaven_ruins_surface");
     assert_map_has_area(&report, "polyhaven_rocky_surface");
     assert_map_has_area(&report, "polyhaven_mossy_surface");
+    assert_eq!(count_areas(&report, "ed11_blue_branch_fissure"), 6);
+    assert_eq!(count_areas(&report, "ed11_lava_branch_fissure"), 6);
     for kind in [
         "crystal",
         "fire",
@@ -175,5 +177,14 @@ fn count_points(report: &EditorAssetSceneReport, kind: &str) -> usize {
         .points
         .iter()
         .filter(|point| point.kind == kind)
+        .count()
+}
+
+fn count_areas(report: &EditorAssetSceneReport, kind: &str) -> usize {
+    report
+        .world_map
+        .areas
+        .iter()
+        .filter(|area| area.kind == kind)
         .count()
 }

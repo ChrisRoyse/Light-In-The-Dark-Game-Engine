@@ -59,6 +59,14 @@ impl EditorMinimapModel {
         self.map.areas.len()
     }
 
+    pub(super) fn area_count_by_kind(&self, kind: &str) -> usize {
+        self.map
+            .areas
+            .iter()
+            .filter(|area| area.kind == kind)
+            .count()
+    }
+
     pub(super) fn marker_count(&self) -> usize {
         self.map.points.len()
     }
@@ -317,6 +325,14 @@ fn area_style(kind: &str) -> (Color32, Stroke) {
         "rift_lava" => (
             Color32::from_rgba_unmultiplied(244, 96, 43, 210),
             Stroke::new(0.8, Color32::from_rgb(255, 142, 73)),
+        ),
+        "ed11_blue_branch_fissure" => (
+            Color32::from_rgba_unmultiplied(42, 188, 255, 205),
+            Stroke::new(0.9, Color32::from_rgb(96, 218, 255)),
+        ),
+        "ed11_lava_branch_fissure" => (
+            Color32::from_rgba_unmultiplied(255, 93, 34, 210),
+            Stroke::new(0.9, Color32::from_rgb(255, 150, 64)),
         ),
         "polyhaven_ruins_surface" => (
             Color32::from_rgba_unmultiplied(132, 126, 116, 150),
