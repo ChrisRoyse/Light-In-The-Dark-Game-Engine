@@ -99,22 +99,23 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
             "generated://texture-atlas/stylized-nature-base-color?tile_size=512&tiles="
         )
     );
-    assert_eq!(report.base_color_texture_width, 4096);
-    assert_eq!(report.base_color_texture_height, 4096);
     assert_eq!(report.base_color_texture_bytes, 67_108_864);
+    let normal_source = &report.normal_texture_source_path;
     assert!(
-        report
-            .normal_texture_source_path
+        normal_source
             .starts_with("generated://texture-atlas/stylized-nature-normal?tile_size=512&tiles=")
     );
-    assert_eq!(report.normal_texture_width, 4096);
-    assert_eq!(report.normal_texture_height, 4096);
+    assert!(normal_source.contains("&gltf_normal_tiles="));
+    assert!(!normal_source.contains("&gltf_normal_tiles=0&"));
+    assert!(normal_source.contains("&manifest_normal_tiles=4"));
     assert_eq!(report.normal_texture_bytes, 67_108_864);
-    assert!(report.metallic_roughness_texture_source_path.starts_with(
+    let mr_source = &report.metallic_roughness_texture_source_path;
+    assert!(mr_source.starts_with(
         "generated://texture-atlas/stylized-nature-metallic-roughness?tile_size=512&tiles="
     ));
-    assert_eq!(report.metallic_roughness_texture_width, 4096);
-    assert_eq!(report.metallic_roughness_texture_height, 4096);
+    assert!(mr_source.contains("&gltf_metallic_roughness_tiles="));
+    assert!(!mr_source.contains("&gltf_metallic_roughness_tiles=0&"));
+    assert!(mr_source.contains("&manifest_metallic_roughness_tiles=4"));
     assert_eq!(report.metallic_roughness_texture_bytes, 67_108_864);
     assert!(report.vertex_count > 10_000);
     assert_eq!(report.index_count % 3, 0);

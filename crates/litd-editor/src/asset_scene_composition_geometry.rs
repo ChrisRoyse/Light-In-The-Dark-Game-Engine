@@ -366,6 +366,10 @@ fn material_color(material: &gltf::Material<'_>) -> Result<[f32; 4], EngineError
 
 fn material_pbr(material: &gltf::Material<'_>) -> Result<[f32; 4], EngineError> {
     let pbr = material.pbr_metallic_roughness();
+    let normal_scale = material
+        .normal_texture()
+        .map(|normal| normal.scale())
+        .unwrap_or(0.0);
     let alpha_cutoff = match material.alpha_mode() {
         gltf::material::AlphaMode::Mask => material.alpha_cutoff().unwrap_or(0.5),
         _ => 0.0,
@@ -373,7 +377,7 @@ fn material_pbr(material: &gltf::Material<'_>) -> Result<[f32; 4], EngineError> 
     let values = [
         pbr.metallic_factor(),
         pbr.roughness_factor(),
-        0.0,
+        normal_scale,
         alpha_cutoff,
     ];
     if values.iter().any(|value| !value.is_finite()) {
