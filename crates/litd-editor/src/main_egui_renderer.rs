@@ -20,11 +20,12 @@ use crate::main_editor_ui::{
     validate_pixels_per_point,
 };
 use crate::main_egui_minimap::editor_shell_scene_report;
+use crate::main_egui_renderer_foliage::reload_editor_world_scene;
 use crate::main_egui_scale::{drawable_size, editor_chrome_zoom_factor, non_zero_size};
 use crate::main_egui_style::apply_editor_style;
 use crate::main_egui_surface::{adapter_report, color_array, preferred_egui_surface_format};
 use crate::main_egui_window::{corrected_minimum_size, request_minimum_inner_size};
-use crate::main_egui_world_profile::load_editor_world_profile;
+use crate::main_egui_world_profile::load_editor_world_profile_with_foliage_brush_path;
 
 const CLEAR_COLOR: wgpu::Color = wgpu::Color {
     r: 0.022,
@@ -104,7 +105,10 @@ impl EguiEditorRenderer {
         let (logical_width, logical_height) =
             logical_surface_size_from_physical(size.width, size.height, pixels_per_point)?;
         let egui_renderer = Renderer::new(&device, config.format, RendererOptions::default());
-        let asset_scene = load_editor_world_profile()?;
+        let foliage_brush_store =
+            litd_editor::asset_scene_foliage_brush::FoliageBrushStore::from_env()?;
+        let asset_scene =
+            load_editor_world_profile_with_foliage_brush_path(Some(foliage_brush_store.path()))?;
         let shell_scene_report = editor_shell_scene_report(&asset_scene.report)?;
         let shell = EditorShellRuntime::new_with_world_scene_report(
             logical_width,
@@ -237,6 +241,16 @@ impl EguiEditorRenderer {
         });
         self.egui_state
             .handle_platform_output(&self.window, full_output.platform_output);
+        if self.shell.take_world_scene_reload_requested() {
+            self.world_renderer = reload_editor_world_scene(
+                &mut self.shell,
+                &self.device,
+                &self.queue,
+                self.config.format,
+                self.config.width,
+                self.config.height,
+            )?;
+        }
         let pixels_per_point = full_output.pixels_per_point;
         self.sync_egui_scale(pixels_per_point)?;
         let paint_jobs = self

@@ -3,7 +3,8 @@
 pub mod asset_products;
 pub mod asset_scene;
 mod asset_scene_composition;
-mod asset_scene_foliage_config;
+pub mod asset_scene_foliage_brush;
+pub mod asset_scene_foliage_config;
 mod asset_scene_geometry;
 mod asset_scene_texture;
 pub mod asset_vault;

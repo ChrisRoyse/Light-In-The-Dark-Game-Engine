@@ -23,6 +23,8 @@ mod main_editor_asset_entries;
 mod main_editor_content_browser;
 #[path = "main_editor_evidence.rs"]
 mod main_editor_evidence;
+#[path = "main_editor_foliage_authoring.rs"]
+mod main_editor_foliage_authoring;
 #[path = "main_editor_frame.rs"]
 mod main_editor_frame;
 #[path = "main_editor_minimap.rs"]
@@ -42,6 +44,7 @@ use main_editor_asset_entries::{AssetEntry, build_asset_entries};
 pub use main_editor_evidence::{
     format_shell_stats, logical_surface_size_from_physical, validate_pixels_per_point,
 };
+use main_editor_foliage_authoring::FoliageBrushUiState;
 use main_editor_minimap::EditorMinimapModel;
 use main_editor_persistence::ShellStateStore;
 use main_editor_world_layers::WorldLayerVisibility;
@@ -88,9 +91,11 @@ pub struct EditorShellRuntime {
     asset_vault_manifests: String,
     world_scene_primitives: u32,
     foliage: Option<EditorFoliageReport>,
+    foliage_brush: FoliageBrushUiState,
     minimap: EditorMinimapModel,
     minimap_layers: MinimapLayerVisibility,
     world_layers: WorldLayerVisibility,
+    world_scene_reload_count: u32,
     minimap_navigation_count: u32,
     last_minimap_navigation_xz: Option<[f32; 2]>,
 }
@@ -144,8 +149,11 @@ pub struct EditorShellRuntimeEvidence {
     pub operational_control_count: u32,
     pub world_scene_primitives: u32,
     pub foliage: Option<EditorFoliageReport>,
+    pub foliage_brush_action_count: u32,
+    pub foliage_brush_last_action: String,
     pub world_layer_state: String,
     pub world_foliage_visible: bool,
+    pub world_scene_reload_count: u32,
     pub minimap_source_id: String,
     pub minimap_source_path: String,
     pub minimap_source_kind: String,
@@ -250,9 +258,11 @@ impl EditorShellRuntime {
             asset_vault_manifests: asset_vault.manifest_summary_line(),
             world_scene_primitives: scene_report.triangle_count as u32,
             foliage: scene_report.foliage.clone(),
+            foliage_brush: FoliageBrushUiState::from_env()?,
             minimap,
             minimap_layers: MinimapLayerVisibility::default(),
             world_layers,
+            world_scene_reload_count: 0,
             minimap_navigation_count: 0,
             last_minimap_navigation_xz: None,
         })

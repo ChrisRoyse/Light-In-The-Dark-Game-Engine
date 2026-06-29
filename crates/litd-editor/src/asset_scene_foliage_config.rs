@@ -9,6 +9,7 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
 use crate::asset_scene::EditorFoliageReport;
+use crate::asset_scene_foliage_brush::FoliageBrushApplyStats;
 
 const RECORD_KIND: &str = "litd.editor.foliage_tileset_config";
 const SCHEMA_VERSION: u32 = 1;
@@ -25,6 +26,7 @@ pub struct EditorFoliageConfig {
     pub density_scale: f32,
     pub source_relative_path: String,
     pub source_sha256: String,
+    pub brush: FoliageBrushApplyStats,
     pub prototypes: Vec<FoliagePrototypeDefinition>,
     pub patches: Vec<FoliagePatchDefinition>,
 }
@@ -125,6 +127,14 @@ impl EditorFoliageConfig {
             tileset_id: self.tileset_id.clone(),
             source_relative_path: self.source_relative_path.clone(),
             source_sha256: self.source_sha256.clone(),
+            brush_state_present: self.brush.state_present,
+            brush_state_source_path: self.brush.state_source_path.clone(),
+            brush_state_sha256: self.brush.state_sha256.clone(),
+            brush_stamp_count: self.brush.stamp_count,
+            brush_add_stamp_count: self.brush.add_stamp_count,
+            brush_erase_stamp_count: self.brush.erase_stamp_count,
+            brush_added_patch_count: self.brush.added_patch_count,
+            brush_erased_patch_count: self.brush.erased_patch_count,
             schema_version: self.schema_version,
             source_issue: self.source_issue,
             prototype_count: self.prototypes.len(),
@@ -227,6 +237,7 @@ fn build_config(
         density_scale: raw.density_scale,
         source_relative_path,
         source_sha256,
+        brush: FoliageBrushApplyStats::default(),
         prototypes: raw.prototypes,
         patches,
     })

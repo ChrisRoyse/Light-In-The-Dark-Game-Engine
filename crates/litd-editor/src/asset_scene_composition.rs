@@ -1,8 +1,11 @@
+use std::path::Path;
+
 use litd_engine::{EngineError, render::editor_world::EditorWorldSceneBuffers};
 use tracing::warn;
 
 use crate::{
     asset_scene::{EditorAssetSceneReport, LoadedEditorAssetScene},
+    asset_scene_foliage_brush::{apply_foliage_brush_state, load_foliage_brush_state},
     asset_scene_foliage_config::load_default_foliage_config,
     asset_vault::AssetVaultCatalog,
 };
@@ -86,8 +89,18 @@ const PROCEDURAL_TEXTURE_COUNT: usize = 3;
 
 pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAssetScene, EngineError>
 {
+    load_composed_editor_world_asset_scene_with_foliage_brush_path(None)
+}
+
+pub(super) fn load_composed_editor_world_asset_scene_with_foliage_brush_path(
+    foliage_brush_path: Option<&Path>,
+) -> Result<LoadedEditorAssetScene, EngineError> {
     let catalog = AssetVaultCatalog::load_default_cached()?;
-    let foliage_config = load_default_foliage_config()?;
+    let mut foliage_config = load_default_foliage_config()?;
+    if let Some(path) = foliage_brush_path {
+        let brush_state = load_foliage_brush_state(path)?;
+        foliage_config = apply_foliage_brush_state(foliage_config, &brush_state)?;
+    }
     let archive_record = source_archive_record(&catalog, STYLIZED_ASSET_ID)?;
     let castle_archive_record = source_archive_record(&catalog, CASTLE_KIT_ASSET_ID)?;
     let dungeon_archive_record = source_archive_record(&catalog, MODULAR_DUNGEON_KIT_ASSET_ID)?;

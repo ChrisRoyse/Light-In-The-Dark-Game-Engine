@@ -215,6 +215,7 @@ impl EditorShellRuntime {
         compact_slider(ui, "Scale Min", &mut self.scale_min, 0.2..=2.0);
         compact_slider(ui, "Scale Max", &mut self.scale_max, 0.2..=2.5);
         compact_slider(ui, "Density", &mut self.density, 0.0..=100.0);
+        foliage_brush_buttons(ui, self);
         self.selected_asset_provenance(ui);
         ui.separator();
         let columns = ((panel_width(ui) + 8.0) / 58.0).floor().clamp(2.0, 4.0) as usize;
@@ -412,6 +413,29 @@ fn placement_control(ui: &mut egui::Ui, placement: &mut PlacementMode) {
             add_combo(ui, (available - 82.0).max(92.0), placement);
         });
     }
+}
+
+fn foliage_brush_buttons(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime) {
+    let available = panel_width(ui);
+    let button_width = ((available - 8.0) * 0.5).max(68.0);
+    ui.horizontal(|ui| {
+        if ui
+            .add_sized([button_width, 24.0], egui::Button::new("Add Foliage"))
+            .clicked()
+        {
+            if let Err(err) = runtime.add_foliage_density_brush() {
+                tracing::error!(error = %err, "foliage density brush add failed");
+            }
+        }
+        if ui
+            .add_sized([button_width, 24.0], egui::Button::new("Erase"))
+            .clicked()
+        {
+            if let Err(err) = runtime.erase_foliage_density_brush() {
+                tracing::error!(error = %err, "foliage density brush erase failed");
+            }
+        }
+    });
 }
 
 fn compact_slider_value(label: &str, value: f32) -> String {

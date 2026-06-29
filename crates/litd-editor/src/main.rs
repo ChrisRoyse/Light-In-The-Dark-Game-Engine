@@ -12,6 +12,7 @@ mod main_editor_thumbnails;
 mod main_editor_ui;
 mod main_egui_minimap;
 mod main_egui_renderer;
+mod main_egui_renderer_foliage;
 mod main_egui_scale;
 mod main_egui_style;
 mod main_egui_surface;

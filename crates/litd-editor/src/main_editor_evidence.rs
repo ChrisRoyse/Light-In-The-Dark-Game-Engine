@@ -104,8 +104,11 @@ impl EditorShellRuntime {
             operational_control_count: self.operational_control_count(),
             world_scene_primitives: self.world_scene_primitives,
             foliage: self.foliage.clone(),
+            foliage_brush_action_count: self.foliage_brush_action_count(),
+            foliage_brush_last_action: self.foliage_brush_last_action().to_string(),
             world_layer_state: self.world_layers.summary(),
             world_foliage_visible: self.world_layers.foliage,
+            world_scene_reload_count: self.world_scene_reload_count,
             minimap_source_id: self.minimap.source_id().to_string(),
             minimap_source_path: self.minimap.source_path().to_string(),
             minimap_source_kind: self.minimap.source_kind().to_string(),
@@ -243,6 +246,14 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_foliage_tileset_id={}\n\
          shell_foliage_config_source_path={}\n\
          shell_foliage_config_sha256={}\n\
+         shell_foliage_brush_state_present={}\n\
+         shell_foliage_brush_state_path={}\n\
+         shell_foliage_brush_state_sha256={}\n\
+         shell_foliage_brush_stamp_count={}\n\
+         shell_foliage_brush_add_stamp_count={}\n\
+         shell_foliage_brush_erase_stamp_count={}\n\
+         shell_foliage_brush_added_patch_count={}\n\
+         shell_foliage_brush_erased_patch_count={}\n\
          shell_foliage_schema_version={}\n\
          shell_foliage_source_issue={}\n\
          shell_foliage_prototype_count={}\n\
@@ -254,8 +265,11 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_foliage_gpu_instancing_required={}\n\
          shell_foliage_render_modes={}\n\
          shell_foliage_cull_range={}\n\
+         shell_foliage_brush_action_count={}\n\
+         shell_foliage_brush_last_action={}\n\
          shell_world_layer_state={}\n\
          shell_world_foliage_visible={}\n\
+         shell_world_scene_reload_count={}\n\
          shell_minimap_source_id={}\n\
          shell_minimap_source_path={}\n\
          shell_minimap_source_kind={}\n\
@@ -345,6 +359,14 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         foliage.tileset_id,
         foliage.source_relative_path,
         foliage.source_sha256,
+        foliage.brush_state_present,
+        foliage.brush_state_source_path,
+        foliage.brush_state_sha256,
+        foliage.brush_stamp_count,
+        foliage.brush_add_stamp_count,
+        foliage.brush_erase_stamp_count,
+        foliage.brush_added_patch_count,
+        foliage.brush_erased_patch_count,
         foliage.schema_version,
         foliage.source_issue,
         foliage.prototype_count,
@@ -356,8 +378,11 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         foliage.gpu_instancing_required,
         foliage.render_mode_summary,
         foliage.cull_range_summary,
+        evidence.foliage_brush_action_count,
+        evidence.foliage_brush_last_action,
         evidence.world_layer_state,
         evidence.world_foliage_visible,
+        evidence.world_scene_reload_count,
         evidence.minimap_source_id,
         evidence.minimap_source_path,
         evidence.minimap_source_kind,

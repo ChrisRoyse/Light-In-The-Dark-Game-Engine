@@ -8,7 +8,10 @@ use litd_engine::{
 
 use crate::{
     asset_products::{AssetProduct, AssetProductKind},
-    asset_scene_composition::load_composed_editor_world_asset_scene,
+    asset_scene_composition::{
+        load_composed_editor_world_asset_scene,
+        load_composed_editor_world_asset_scene_with_foliage_brush_path,
+    },
     asset_scene_geometry::{SceneBuild, append_node},
     asset_scene_texture::imported_pbr_textures,
     gltf_validation::validate_gltf_source,
@@ -65,6 +68,14 @@ pub struct EditorFoliageReport {
     pub tileset_id: String,
     pub source_relative_path: String,
     pub source_sha256: String,
+    pub brush_state_present: bool,
+    pub brush_state_source_path: String,
+    pub brush_state_sha256: String,
+    pub brush_stamp_count: usize,
+    pub brush_add_stamp_count: usize,
+    pub brush_erase_stamp_count: usize,
+    pub brush_added_patch_count: usize,
+    pub brush_erased_patch_count: usize,
     pub schema_version: u32,
     pub source_issue: u32,
     pub prototype_count: usize,
@@ -211,6 +222,12 @@ fn validate_xz(field: &str, point: [f32; 2]) -> Result<(), EngineError> {
 
 pub fn load_default_editor_world_asset_scene() -> Result<LoadedEditorAssetScene, EngineError> {
     load_composed_editor_world_asset_scene()
+}
+
+pub fn load_default_editor_world_asset_scene_with_foliage_brush(
+    foliage_brush_path: Option<&Path>,
+) -> Result<LoadedEditorAssetScene, EngineError> {
+    load_composed_editor_world_asset_scene_with_foliage_brush_path(foliage_brush_path)
 }
 
 pub fn load_blank_editor_world_asset_scene() -> Result<LoadedEditorAssetScene, EngineError> {
