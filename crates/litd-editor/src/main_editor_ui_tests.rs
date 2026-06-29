@@ -146,6 +146,80 @@ fn runtime_evidence_reports_operational_egui_shell() {
     assert_eq!(evidence.asset_thumbnail_warm_target_count, 24);
     assert_eq!(evidence.asset_thumbnail_error_count, 0);
     assert!(evidence.selected_asset_thumbnail.contains("Preview"));
+    assert_eq!(evidence.status_health, "error");
+    assert_eq!(evidence.status_error_count, 1);
+    assert!(evidence.status_message.contains("Previewer"));
+    assert!(
+        evidence
+            .status_message
+            .contains("editor.asset_previewer.source.extension")
+    );
+}
+
+#[test]
+fn status_strip_reports_previewer_error_and_clears_for_real_gltf_asset() {
+    let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
+    let before = runtime.evidence();
+
+    assert_eq!(
+        before.selected_asset_relative_path,
+        "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx"
+    );
+    assert_eq!(before.status_health, "error");
+    assert_eq!(before.status_error_count, 1);
+    assert!(before.status_message.contains("Previewer"));
+
+    let valid_preview_index = runtime
+        .asset_entries
+        .iter()
+        .position(|entry| {
+            let path = entry.relative_path.to_ascii_lowercase();
+            path.ends_with(".glb") || path.ends_with(".gltf")
+        })
+        .expect("real editor palette should include at least one glTF/GLB asset");
+    runtime.select_asset(valid_preview_index);
+    let after = runtime.evidence();
+
+    assert!(
+        after.selected_asset_relative_path.ends_with(".glb")
+            || after.selected_asset_relative_path.ends_with(".gltf")
+    );
+    assert_eq!(after.status_health, "ok");
+    assert_eq!(after.status_message, "No Errors");
+    assert_eq!(after.status_error_count, 0);
+}
+
+#[test]
+fn status_strip_reports_real_missing_previewer_asset_error() {
+    let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
+    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let mut missing_record = catalog
+        .records()
+        .iter()
+        .find(|record| record.relative_path.ends_with(".glb"))
+        .expect("real vault should contain at least one GLB record")
+        .clone();
+    missing_record.absolute_path = std::path::PathBuf::from("tmp/issue1281-status/missing.glb");
+    let error = litd_editor::asset_previewer::load_model_previewer_from_record(
+        &missing_record,
+        litd_editor::asset_previewer::ModelPreviewRequest::default(),
+    )
+    .expect_err("missing GLB source must fail loud")
+    .to_string();
+
+    runtime.model_previewer = None;
+    runtime.model_previewer_error = error;
+    let evidence = runtime.evidence();
+
+    assert_eq!(evidence.status_health, "error");
+    assert_eq!(evidence.status_error_count, 1);
+    assert!(evidence.status_message.contains("Previewer"));
+    assert!(
+        evidence
+            .status_message
+            .contains("editor.asset_previewer.source.read")
+    );
+    assert!(evidence.status_message.contains("missing.glb"));
 }
 
 #[test]

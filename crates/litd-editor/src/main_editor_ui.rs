@@ -39,6 +39,8 @@ mod main_editor_panels;
 mod main_editor_persistence;
 #[path = "main_editor_play.rs"]
 mod main_editor_play;
+#[path = "main_editor_status.rs"]
+mod main_editor_status;
 #[path = "main_editor_top_bar.rs"]
 mod main_editor_top_bar;
 #[path = "main_editor_world_layers.rs"]
@@ -60,6 +62,7 @@ const GOLD_DEEP: Color32 = Color32::from_rgb(123, 91, 45);
 const TEXT: Color32 = Color32::from_rgb(236, 232, 214);
 const TEXT_DIM: Color32 = Color32::from_rgb(161, 170, 181);
 const GOOD: Color32 = Color32::from_rgb(87, 206, 117);
+const ERROR: Color32 = Color32::from_rgb(241, 116, 116);
 
 #[derive(Debug, Clone)]
 pub struct EditorShellRuntime {
@@ -137,6 +140,9 @@ pub struct EditorShellRuntimeEvidence {
     pub minimap_rect_physical: String,
     pub status_rect: String,
     pub status_rect_physical: String,
+    pub status_health: String,
+    pub status_message: String,
+    pub status_error_count: u32,
     pub camera: String,
     pub play_state: String,
     pub play_camera_rig: String,

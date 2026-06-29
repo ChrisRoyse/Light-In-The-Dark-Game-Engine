@@ -350,6 +350,7 @@ impl EditorShellRuntime {
         fixed_panel(ctx, "editor.status", rect, 0, |ui| {
             let compact = ui.available_width() < 760.0 || ui.available_height() < 24.0;
             let font = if compact { 12.0 } else { 14.0 };
+            let status = self.status_summary();
             ui.horizontal_wrapped(|ui| {
                 ui.label(
                     RichText::new(if compact {
@@ -361,7 +362,12 @@ impl EditorShellRuntime {
                     .color(TEXT),
                 );
                 ui.separator();
-                ui.label(RichText::new("No Errors").size(font).color(GOOD));
+                let status_color = if status.error_count == 0 { GOOD } else { ERROR };
+                ui.label(
+                    RichText::new(status.label(compact))
+                        .size(font)
+                        .color(status_color),
+                );
                 ui.separator();
                 if self.play_running() {
                     ui.label(RichText::new("Play Mode Active").size(font).color(GOLD));

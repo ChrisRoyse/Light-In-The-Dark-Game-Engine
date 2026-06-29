@@ -31,6 +31,7 @@ impl EditorShellRuntime {
         let viewport_aspect =
             (self.plan.viewport.rect_px.size().x / self.plan.viewport.rect_px.size().y).max(0.1);
         let selected_asset = self.selected_asset_entry();
+        let status_summary = self.status_summary();
         Ok(EditorShellRuntimeEvidence {
             frontend_kind: "egui_wgpu_operational_editor",
             layout_units: "egui_points",
@@ -69,6 +70,9 @@ impl EditorShellRuntime {
                 .map(|rect| physical_rect_summary(rect, pixels_per_point))
                 .transpose()?
                 .unwrap_or_default(),
+            status_health: status_summary.health.to_string(),
+            status_message: status_summary.message,
+            status_error_count: status_summary.error_count,
             camera: format!(
                 "target={:.1},{:.1},{:.1};distance={:.1};yaw={:.1};pitch={:.1}",
                 camera.target_world.x,
@@ -367,6 +371,9 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_minimap_rect_physical={}\n\
          shell_status_rect={}\n\
          shell_status_rect_physical={}\n\
+         shell_status_health={}\n\
+         shell_status_message={}\n\
+         shell_status_error_count={}\n\
          shell_camera={}\n\
          shell_play_state={}\n\
          shell_play_camera_rig={}\n\
@@ -501,6 +508,9 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.minimap_rect_physical,
         evidence.status_rect,
         evidence.status_rect_physical,
+        evidence.status_health,
+        evidence.status_message,
+        evidence.status_error_count,
         evidence.camera,
         evidence.play_state,
         evidence.play_camera_rig,
