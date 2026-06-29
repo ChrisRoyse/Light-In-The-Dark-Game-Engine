@@ -65,7 +65,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              decoded_length_ms={}\n\
              decoded_sample_rate_hz={}\n\
              decoded_channels={}\n\
-             decoded_bits_per_sample={}\n\
+             decoded_bits_per_sample={:?}\n\
              decoded_bytes_on_disk={}\n\
              library_row_file={}\n\
              library_row_variables={}\n\

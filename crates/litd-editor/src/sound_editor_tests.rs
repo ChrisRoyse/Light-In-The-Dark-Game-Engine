@@ -1,7 +1,7 @@
 use std::{fs, path::PathBuf};
 
 use super::*;
-use crate::history::to_stable_ron;
+use crate::{asset_vault::AssetVaultCatalog, history::to_stable_ron};
 
 #[test]
 fn sound_editor_imports_real_wav_resolves_trigger_and_preview() {
@@ -34,8 +34,10 @@ fn sound_editor_imports_real_wav_resolves_trigger_and_preview() {
     let stable = to_stable_ron(&runtime).unwrap();
 
     assert_eq!(record.library[0].length_ms, 100);
+    assert_eq!(record.library[0].codec, SoundAudioCodec::PcmWav);
     assert_eq!(record.library[0].sample_rate_hz, 44_100);
     assert_eq!(record.library[0].channels, 1);
+    assert_eq!(record.library[0].bits_per_sample, Some(16));
     assert_eq!(
         runtime.library_rows[0].variable_names,
         vec!["snd_ashen_bell".to_string(), "snd_spatial_gate".to_string()]
@@ -49,6 +51,57 @@ fn sound_editor_imports_real_wav_resolves_trigger_and_preview() {
     assert_eq!(preview.state, PreviewPlaybackState::Playing);
     assert_eq!(preview.cursor_ms, 40);
     assert!(stable.contains("snd_ashen_bell"));
+}
+
+#[test]
+fn sound_editor_projects_real_kenney_ogg_vault_records() {
+    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let footstep = real_record(
+        &catalog,
+        "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg",
+    );
+    let click = real_record(
+        &catalog,
+        "extracted/kenney/audio/interface-sounds/Audio/click_001.ogg",
+    );
+    let ambient = real_record(&catalog, "extracted/kenney/audio/rpg-audio/Preview.ogg");
+    let footstep_entry = sound_library_entry_from_vault_record(&footstep).unwrap();
+    let click_entry = sound_library_entry_from_vault_record(&click).unwrap();
+    let ambient_entry = sound_library_entry_from_vault_record(&ambient).unwrap();
+
+    assert_eq!(footstep_entry.codec, SoundAudioCodec::OggVorbis);
+    assert_eq!(footstep_entry.category, SoundCategory::Units);
+    assert_eq!(click_entry.category, SoundCategory::Interface);
+    assert_eq!(ambient_entry.category, SoundCategory::Ambient);
+    assert!(footstep_entry.length_ms > 0);
+    assert!(footstep_entry.sample_rate_hz > 0);
+    assert_eq!(footstep_entry.bits_per_sample, None);
+
+    let record = SoundEditorRecord::new(
+        vec![footstep_entry.clone(), click_entry],
+        vec![NamedSoundVariable {
+            variable_name: "snd_unit_footstep".to_string(),
+            asset_id: footstep_entry.asset_id.clone(),
+            playback: two_d_params(),
+        }],
+        vec![TriggerSoundBinding {
+            trigger_id: "trg_unit_step".to_string(),
+            action_id: "act_play_step".to_string(),
+            variable_name: "snd_unit_footstep".to_string(),
+        }],
+    )
+    .unwrap();
+    let runtime = build_sound_editor_runtime(&record, Some("snd_unit_footstep"), 0).unwrap();
+
+    assert_eq!(runtime.library_rows.len(), 2);
+    assert_eq!(
+        runtime.resolved_trigger_bindings[0].asset_id,
+        footstep_entry.asset_id
+    );
+    assert_eq!(
+        runtime.preview.unwrap().source_asset_id,
+        footstep_entry.asset_id
+    );
 }
 
 #[test]
@@ -97,6 +150,16 @@ fn missing_file_invalid_variable_and_seek_edges_fail_loud() {
         .unwrap_err()
         .to_string();
     assert!(error.contains("editor.sound_editor.preview.cursor_ms"));
+
+    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let non_audio = real_record(
+        &catalog,
+        "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx",
+    );
+    let error = sound_library_entry_from_vault_record(&non_audio)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("editor.sound_editor.vault.asset_type"));
 }
 
 fn fixture_record(label: &str) -> SoundEditorRecord {
@@ -200,4 +263,16 @@ fn write_pcm_wav(
         fs::create_dir_all(parent).unwrap();
     }
     fs::write(path, bytes).unwrap();
+}
+
+fn real_record(
+    catalog: &AssetVaultCatalog,
+    relative_path: &str,
+) -> crate::asset_vault::AssetVaultRecord {
+    catalog
+        .records()
+        .iter()
+        .find(|record| record.relative_path == relative_path)
+        .cloned()
+        .unwrap_or_else(|| panic!("missing real vault record {relative_path}"))
 }

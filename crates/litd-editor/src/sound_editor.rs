@@ -11,9 +11,18 @@ use sha2::{Digest, Sha256};
 
 use litd_engine::EngineError;
 
-use crate::{
-    asset_vault::AssetVaultRecord,
-    history::{stable_fingerprint, to_stable_ron},
+use crate::history::{stable_fingerprint, to_stable_ron};
+
+#[path = "sound_editor_audio.rs"]
+mod sound_editor_audio;
+#[path = "sound_editor_runtime.rs"]
+mod sound_editor_runtime;
+#[path = "sound_editor_vault.rs"]
+mod sound_editor_vault;
+
+pub use sound_editor_runtime::{build_sound_editor_runtime, stop_preview};
+pub use sound_editor_vault::{
+    sound_category_for_vault_record, sound_library_entry_from_vault_record,
 };
 
 const SCHEMA_VERSION: u32 = 1;
@@ -35,11 +44,18 @@ pub struct SoundLibraryEntry {
     pub file_name: String,
     pub source_path: String,
     pub sha256: String,
+    pub codec: SoundAudioCodec,
     pub length_ms: u64,
     pub sample_rate_hz: u32,
     pub channels: u16,
-    pub bits_per_sample: u16,
+    pub bits_per_sample: Option<u16>,
     pub bytes_on_disk: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SoundAudioCodec {
+    PcmWav,
+    OggVorbis,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -141,15 +157,6 @@ pub enum PreviewPlaybackState {
     Stopped,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct WavMetadata {
-    length_ms: u64,
-    sample_rate_hz: u32,
-    channels: u16,
-    bits_per_sample: u16,
-    data_bytes: u32,
-}
-
 impl SoundEditorRecord {
     pub fn new(
         library: Vec<SoundLibraryEntry>,
@@ -240,12 +247,17 @@ impl SoundLibraryEntry {
         if self.length_ms == 0
             || self.sample_rate_hz == 0
             || self.channels == 0
-            || self.bits_per_sample == 0
             || self.bytes_on_disk == 0
         {
             return invalid_sound_editor(
                 "library.metadata",
-                "decoded length, sample rate, channels, bit depth, and bytes are required",
+                "decoded length, sample rate, channels, and bytes are required",
+            );
+        }
+        if self.codec == SoundAudioCodec::PcmWav && self.bits_per_sample.unwrap_or(0) == 0 {
+            return invalid_sound_editor(
+                "library.bits_per_sample",
+                "PCM WAV bit depth is required",
             );
         }
         Ok(())
@@ -321,11 +333,12 @@ pub fn import_sound_file(
 ) -> Result<SoundLibraryEntry, EngineError> {
     let asset_id = asset_id.into();
     validate_symbol("import.asset_id", &asset_id)?;
-    if extension(path) != Some("wav".to_string()) {
-        return invalid_sound_editor("import.extension", "sound editor imports require WAV");
-    }
+    let extension = extension(path).ok_or_else(|| EngineError::UiRenderInvalidConfig {
+        field: "editor.sound_editor.import.extension".to_string(),
+        reason: format!("missing extension for {}", path.display()),
+    })?;
     let bytes = fs::read(path).map_err(|error| io_sound_error("import.read", path, error))?;
-    let metadata = parse_wav_metadata(&bytes)?;
+    let metadata = sound_editor_audio::parse_audio_metadata(&extension, &bytes)?;
     let file_name = path
         .file_name()
         .and_then(|value| value.to_str())
@@ -340,6 +353,7 @@ pub fn import_sound_file(
         file_name,
         source_path: path.display().to_string(),
         sha256: sha256_hex(&bytes),
+        codec: metadata.codec,
         length_ms: metadata.length_ms,
         sample_rate_hz: metadata.sample_rate_hz,
         channels: metadata.channels,
@@ -348,23 +362,6 @@ pub fn import_sound_file(
     };
     entry.validate()?;
     Ok(entry)
-}
-
-pub fn sound_library_entry_from_vault_record(
-    record: &AssetVaultRecord,
-    category: SoundCategory,
-) -> Result<SoundLibraryEntry, EngineError> {
-    let entry = import_sound_file(&record.absolute_path, category, record.file_stem())?;
-    if entry.sha256 != record.sha256 || entry.bytes_on_disk != record.bytes_on_disk {
-        return invalid_sound_editor(
-            "vault.provenance",
-            format!("vault metadata mismatch for {}", record.relative_path),
-        );
-    }
-    Ok(SoundLibraryEntry {
-        source_path: record.relative_path.clone(),
-        ..entry
-    })
 }
 
 pub fn save_sound_editor_record(
@@ -387,259 +384,6 @@ pub fn load_sound_editor_record(path: &Path) -> Result<SoundEditorRecord, Engine
         })?;
     record.validate()?;
     Ok(record)
-}
-
-pub fn build_sound_editor_runtime(
-    record: &SoundEditorRecord,
-    preview_variable_name: Option<&str>,
-    preview_cursor_ms: u64,
-) -> Result<SoundEditorRuntime, EngineError> {
-    record.validate()?;
-    let assets = record
-        .library
-        .iter()
-        .map(|entry| (entry.asset_id.as_str(), entry))
-        .collect::<BTreeMap<_, _>>();
-    let named = record
-        .named_sounds
-        .iter()
-        .map(|sound| (sound.variable_name.as_str(), sound))
-        .collect::<BTreeMap<_, _>>();
-    let mut variable_by_asset = BTreeMap::<&str, Vec<String>>::new();
-    for sound in &record.named_sounds {
-        variable_by_asset
-            .entry(sound.asset_id.as_str())
-            .or_default()
-            .push(sound.variable_name.clone());
-    }
-    let library_rows = record
-        .library
-        .iter()
-        .map(|entry| SoundLibraryRow {
-            category: entry.category,
-            file_name: entry.file_name.clone(),
-            variable_names: variable_by_asset
-                .get(entry.asset_id.as_str())
-                .cloned()
-                .unwrap_or_default(),
-            length_ms: entry.length_ms,
-        })
-        .collect();
-    let mut resolved_trigger_bindings = Vec::new();
-    for binding in &record.trigger_bindings {
-        resolved_trigger_bindings.push(resolve_trigger_sound(record, binding)?);
-    }
-    let preview = match preview_variable_name {
-        Some(variable_name) => {
-            let sound =
-                named
-                    .get(variable_name)
-                    .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-                        field: "editor.sound_editor.preview.variable_name".to_string(),
-                        reason: format!("missing preview sound variable {variable_name}"),
-                    })?;
-            let entry = assets.get(sound.asset_id.as_str()).ok_or_else(|| {
-                EngineError::UiRenderInvalidConfig {
-                    field: "editor.sound_editor.preview.asset_id".to_string(),
-                    reason: format!("missing preview asset {}", sound.asset_id),
-                }
-            })?;
-            if preview_cursor_ms > entry.length_ms {
-                return invalid_sound_editor(
-                    "preview.cursor_ms",
-                    format!(
-                        "cursor {preview_cursor_ms} exceeds sound length {}",
-                        entry.length_ms
-                    ),
-                );
-            }
-            Some(PreviewTransportState {
-                variable_name: sound.variable_name.clone(),
-                state: PreviewPlaybackState::Playing,
-                cursor_ms: preview_cursor_ms,
-                length_ms: entry.length_ms,
-                playback: sound.playback.clone(),
-                source_asset_id: entry.asset_id.clone(),
-            })
-        }
-        None => None,
-    };
-    Ok(SoundEditorRuntime {
-        library_rows,
-        resolved_trigger_bindings,
-        preview,
-        source_fingerprint: record.stable_fingerprint()?,
-    })
-}
-
-pub fn stop_preview(
-    record: &SoundEditorRecord,
-    variable_name: &str,
-) -> Result<PreviewTransportState, EngineError> {
-    let runtime = build_sound_editor_runtime(record, Some(variable_name), 0)?;
-    let mut preview = runtime
-        .preview
-        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-            field: "editor.sound_editor.preview".to_string(),
-            reason: "preview state was not produced".to_string(),
-        })?;
-    preview.state = PreviewPlaybackState::Stopped;
-    Ok(preview)
-}
-
-fn resolve_trigger_sound(
-    record: &SoundEditorRecord,
-    binding: &TriggerSoundBinding,
-) -> Result<ResolvedTriggerSound, EngineError> {
-    let sound = record
-        .named_sounds
-        .iter()
-        .find(|sound| sound.variable_name == binding.variable_name)
-        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-            field: "editor.sound_editor.trigger_bindings.variable_name".to_string(),
-            reason: format!("missing sound variable {}", binding.variable_name),
-        })?;
-    let entry = record
-        .library
-        .iter()
-        .find(|entry| entry.asset_id == sound.asset_id)
-        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-            field: "editor.sound_editor.trigger_bindings.asset_id".to_string(),
-            reason: format!("missing sound asset {}", sound.asset_id),
-        })?;
-    Ok(ResolvedTriggerSound {
-        trigger_id: binding.trigger_id.clone(),
-        action_id: binding.action_id.clone(),
-        variable_name: sound.variable_name.clone(),
-        asset_id: entry.asset_id.clone(),
-        file_name: entry.file_name.clone(),
-        length_ms: entry.length_ms,
-        playback: sound.playback.clone(),
-    })
-}
-
-fn parse_wav_metadata(bytes: &[u8]) -> Result<WavMetadata, EngineError> {
-    if bytes.len() < 44 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
-        return invalid_sound_editor("wav.header", "expected RIFF/WAVE header");
-    }
-    let declared = read_u32_le(bytes, 4)? as usize + 8;
-    if declared > bytes.len() {
-        return invalid_sound_editor("wav.size", "RIFF size exceeds file length");
-    }
-    let mut offset = 12usize;
-    let mut fmt = None;
-    let mut data_bytes = None;
-    while offset + 8 <= declared {
-        let chunk_id = &bytes[offset..offset + 4];
-        let chunk_len = read_u32_le(bytes, offset + 4)? as usize;
-        let data_start = offset + 8;
-        let data_end = data_start.checked_add(chunk_len).ok_or_else(|| {
-            EngineError::UiRenderInvalidConfig {
-                field: "editor.sound_editor.wav.chunk".to_string(),
-                reason: "chunk length overflow".to_string(),
-            }
-        })?;
-        if data_end > bytes.len() || data_end > declared {
-            return invalid_sound_editor("wav.chunk", "chunk exceeds RIFF bounds");
-        }
-        match chunk_id {
-            b"fmt " => fmt = Some(parse_wav_fmt(&bytes[data_start..data_end])?),
-            b"data" => data_bytes = Some(chunk_len as u32),
-            _ => {}
-        }
-        offset = data_end + (chunk_len % 2);
-    }
-    let (sample_rate_hz, channels, bits_per_sample, byte_rate, block_align) =
-        fmt.ok_or_else(|| EngineError::UiRenderInvalidConfig {
-            field: "editor.sound_editor.wav.fmt".to_string(),
-            reason: "missing fmt chunk".to_string(),
-        })?;
-    let data_bytes = data_bytes.ok_or_else(|| EngineError::UiRenderInvalidConfig {
-        field: "editor.sound_editor.wav.data".to_string(),
-        reason: "missing data chunk".to_string(),
-    })?;
-    if data_bytes == 0 || data_bytes % u32::from(block_align) != 0 {
-        return invalid_sound_editor("wav.data", "data chunk must contain whole samples");
-    }
-    let length_ms = ((u128::from(data_bytes) * 1000) / u128::from(byte_rate)) as u64;
-    if length_ms == 0 {
-        return invalid_sound_editor("wav.length", "decoded length must be non-zero");
-    }
-    Ok(WavMetadata {
-        length_ms,
-        sample_rate_hz,
-        channels,
-        bits_per_sample,
-        data_bytes,
-    })
-}
-
-fn parse_wav_fmt(bytes: &[u8]) -> Result<(u32, u16, u16, u32, u16), EngineError> {
-    if bytes.len() < 16 {
-        return invalid_sound_editor("wav.fmt", "fmt chunk is too short");
-    }
-    let audio_format = read_u16_le(bytes, 0)?;
-    if audio_format != 1 {
-        return invalid_sound_editor("wav.fmt.format", "only PCM WAV is supported");
-    }
-    let channels = read_u16_le(bytes, 2)?;
-    let sample_rate_hz = read_u32_le(bytes, 4)?;
-    let byte_rate = read_u32_le(bytes, 8)?;
-    let block_align = read_u16_le(bytes, 12)?;
-    let bits_per_sample = read_u16_le(bytes, 14)?;
-    if channels == 0 || sample_rate_hz == 0 || byte_rate == 0 || block_align == 0 {
-        return invalid_sound_editor("wav.fmt.zero", "WAV format values must be non-zero");
-    }
-    if bits_per_sample == 0 || bits_per_sample % 8 != 0 {
-        return invalid_sound_editor("wav.fmt.bits", "bits per sample must be byte-aligned");
-    }
-    let expected_block_align = channels.checked_mul(bits_per_sample / 8).ok_or_else(|| {
-        EngineError::UiRenderInvalidConfig {
-            field: "editor.sound_editor.wav.fmt.block_align".to_string(),
-            reason: "block align overflow".to_string(),
-        }
-    })?;
-    if block_align != expected_block_align {
-        return invalid_sound_editor("wav.fmt.block_align", "block align mismatch");
-    }
-    let expected_byte_rate = sample_rate_hz
-        .checked_mul(u32::from(block_align))
-        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-            field: "editor.sound_editor.wav.fmt.byte_rate".to_string(),
-            reason: "byte rate overflow".to_string(),
-        })?;
-    if byte_rate != expected_byte_rate {
-        return invalid_sound_editor("wav.fmt.byte_rate", "byte rate mismatch");
-    }
-    Ok((
-        sample_rate_hz,
-        channels,
-        bits_per_sample,
-        byte_rate,
-        block_align,
-    ))
-}
-
-fn read_u16_le(bytes: &[u8], offset: usize) -> Result<u16, EngineError> {
-    let value =
-        bytes
-            .get(offset..offset + 2)
-            .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-                field: "editor.sound_editor.wav.read_u16".to_string(),
-                reason: "unexpected end of WAV data".to_string(),
-            })?;
-    Ok(u16::from_le_bytes([value[0], value[1]]))
-}
-
-fn read_u32_le(bytes: &[u8], offset: usize) -> Result<u32, EngineError> {
-    let value =
-        bytes
-            .get(offset..offset + 4)
-            .ok_or_else(|| EngineError::UiRenderInvalidConfig {
-                field: "editor.sound_editor.wav.read_u32".to_string(),
-                reason: "unexpected end of WAV data".to_string(),
-            })?;
-    Ok(u32::from_le_bytes([value[0], value[1], value[2], value[3]]))
 }
 
 fn validate_symbol(field: &str, value: &str) -> Result<(), EngineError> {

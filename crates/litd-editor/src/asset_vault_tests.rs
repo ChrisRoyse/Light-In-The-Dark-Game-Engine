@@ -12,7 +12,7 @@ fn default_catalog_matches_real_local_vault_state() {
     assert!(catalog.record_count() - download_record_count >= 4_491);
     assert!(catalog.download_source_count("kaykit") >= 5_295);
     assert!(catalog.download_source_count("quaternius") >= 290);
-    assert!(catalog.download_source_count("kenney") >= 11);
+    assert!(catalog.download_source_count("kenney") >= 14);
     assert!(catalog.usable_record_count() >= 8_000);
     assert!(catalog.records().iter().any(|record| {
         record.status.as_deref() == Some("copied_from_manual_acquisition")
@@ -34,13 +34,14 @@ fn default_catalog_matches_real_local_vault_state() {
         coverage.issue1242_p0_status,
         "issue1242_p0_asset_foundation_ok"
     );
-    assert_eq!(coverage.record_types, "download=15204,extraction=9005");
+    assert_eq!(coverage.record_types, "download=15207,extraction=9218");
+    assert!(coverage.asset_types.contains("audio=216"));
     assert!(coverage.asset_types.contains("game-kit=23461"));
     assert!(coverage.asset_types.contains("material=36"));
     assert!(coverage.asset_types.contains("model=228"));
     assert!(coverage.asset_types.contains("surface=450"));
     assert!(coverage.asset_types.contains("terrain=33"));
-    assert_eq!(coverage.licenses, "CC0-1.0=24209");
+    assert_eq!(coverage.licenses, "CC0-1.0=24425");
     assert!(coverage.download_bytes_on_disk >= 10 * 1024 * 1024 * 1024);
     assert!(coverage.extraction_bytes_on_disk >= 2 * 1024 * 1024 * 1024);
     println!(
@@ -56,6 +57,33 @@ fn default_catalog_matches_real_local_vault_state() {
         coverage.extraction_bytes_on_disk,
         coverage.issue1242_p0_status
     );
+}
+
+#[test]
+fn default_catalog_contains_real_kenney_audio_corpus() {
+    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let expected_paths = [
+        "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg",
+        "extracted/kenney/audio/interface-sounds/Audio/click_001.ogg",
+        "extracted/kenney/audio/rpg-audio/Preview.ogg",
+        "extracted/kenney/audio/ui-audio/Audio/click1.ogg",
+    ];
+
+    assert!(catalog.asset_type_count("audio") >= 216);
+    for relative_path in expected_paths {
+        let record = catalog
+            .records()
+            .iter()
+            .find(|record| record.relative_path == relative_path)
+            .unwrap_or_else(|| panic!("missing Kenney audio record {relative_path}"));
+        assert_eq!(record.source, "kenney");
+        assert_eq!(record.asset_type, "audio");
+        assert_eq!(record.license, "CC0-1.0");
+        assert!(record.is_editor_usable());
+        assert!(record.absolute_path.exists());
+        assert!(record.bytes_on_disk > 0);
+        assert_eq!(record.sha256.len(), 64);
+    }
 }
 
 #[test]
