@@ -59,3 +59,8 @@ images here and the corresponding root README section. These images are the
 layout and quality floor, not proof that a new implementation works. Issue
 closure still requires manual Synapse/computer-control FSV against the real
 source of truth.
+
+Operational state lives in GitHub issues. For this repo, agents must not use
+Codex goal/status mutation tools unless the operator explicitly asks for that
+Codex feature. If the raw `{"detail":"Bad Request"}` banner appears, follow
+#1268 with bounded diagnostics and continue through issue state.

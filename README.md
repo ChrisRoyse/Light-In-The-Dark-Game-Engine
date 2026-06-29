@@ -1001,7 +1001,7 @@ This is the most ambitious no-code game creator ever attempted: **the depth of a
 ### 📜 Binding doctrine — read first
 - **#884** Visual storytelling is the #1 goal · **#885** End-user experience (WC3-simple)
 - **#915** The engine IS an MCP server (every capability is an agent tool) · **#995** Core game design — multiplayer, PvP, full-loot, roleplay-enforced
-- **#777** Calyx usage · **#778** ≥10-diverse-embedder mandate · **#800** Engineering & FSV-against-reality standards
+- **#777** Calyx usage · **#778** ≥10-diverse-embedder mandate · **#800** Engineering & FSV-against-reality standards · **#1268** Codex Bad Request interruption guardrail
 - **#959** END GOAL — build *Ashen Reach* to classic-MUD depth · **#1055** Original world bible (canonical) · **#928** Performance target (the workstation, maxed; no min-spec)
 
 ### 📦 The Engine — pillar epics
@@ -1040,7 +1040,7 @@ Every content category has both an illustrated overview here **and** an exhausti
 
 The README is the illustrated map; the issues are the exhaustive, build-ready specification. Together they leave no blindspot.
 
-> **For agents:** start at the pinned **START HERE** issue (#780), then the doctrine above. Every task carries a Full-State-Verification-in-reality close gate (#800). State lives in the issues — keep them current.
+> **For agents:** start at the pinned **START HERE** issue (#780), then the doctrine above. Every task carries a Full-State-Verification-in-reality close gate (#800). State lives in the issues — keep them current. Do not use Codex goal/status mutation tools for this repo unless the operator explicitly requests that Codex feature; use #1268 and bounded diagnostics if the raw `{"detail":"Bad Request"}` banner appears.
 
 ---
 
