@@ -12,6 +12,10 @@
   `C:\Users\hotra\.codex\logs_2.sqlite` and `goals_1.sqlite`, update #1268,
   then continue through GitHub issue state. Do not directly edit Codex runtime
   SQLite; avoid the failing goal request path instead.
+- If `codex features list` already reports `goals stable false` but
+  `thread/goal/set` still appears in the live logs, treat it as stale in-memory
+  TUI state. Restart the Codex session after saving issue state; do not try to
+  repair the runtime SQLite tables directly.
 - Keep diagnostics bounded: exact literals, targeted row IDs, count-first
   queries, short substrings, and limited output. Avoid broad recursive scans or
   giant diffs that can create large Codex protocol frames.
