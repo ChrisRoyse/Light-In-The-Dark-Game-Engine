@@ -157,6 +157,12 @@ impl EditorShellRuntime {
             asset_vault_record_count: self.asset_vault_record_count,
             asset_vault_usable_record_count: self.asset_vault_usable_record_count,
             asset_vault_sources: self.asset_vault_sources.clone(),
+            asset_vault_record_types: self.asset_vault_record_types.clone(),
+            asset_vault_asset_types: self.asset_vault_asset_types.clone(),
+            asset_vault_licenses: self.asset_vault_licenses.clone(),
+            asset_vault_download_bytes_on_disk: self.asset_vault_download_bytes_on_disk,
+            asset_vault_extraction_bytes_on_disk: self.asset_vault_extraction_bytes_on_disk,
+            asset_vault_issue1242_p0_status: self.asset_vault_issue1242_p0_status,
             asset_vault_manifests: self.asset_vault_manifests.clone(),
             state_path: self.shell_state.path_display(),
             state_loaded_from_disk: self.shell_state.loaded_from_disk(),
@@ -259,6 +265,12 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_asset_vault_record_count={}\n\
          shell_asset_vault_usable_record_count={}\n\
          shell_asset_vault_sources={}\n\
+         shell_asset_vault_record_types={}\n\
+         shell_asset_vault_asset_types={}\n\
+         shell_asset_vault_licenses={}\n\
+         shell_asset_vault_download_bytes_on_disk={}\n\
+         shell_asset_vault_extraction_bytes_on_disk={}\n\
+         shell_asset_vault_issue1242_p0_status={}\n\
          shell_asset_vault_manifests={}\n\
          shell_state_path={}\n\
          shell_state_loaded_from_disk={}\n\
@@ -344,6 +356,12 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.asset_vault_record_count,
         evidence.asset_vault_usable_record_count,
         evidence.asset_vault_sources,
+        evidence.asset_vault_record_types,
+        evidence.asset_vault_asset_types,
+        evidence.asset_vault_licenses,
+        evidence.asset_vault_download_bytes_on_disk,
+        evidence.asset_vault_extraction_bytes_on_disk,
+        evidence.asset_vault_issue1242_p0_status,
         evidence.asset_vault_manifests,
         evidence.state_path,
         evidence.state_loaded_from_disk,

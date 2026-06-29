@@ -29,12 +29,32 @@ fn default_catalog_matches_real_local_vault_state() {
             .manifest_summary_line()
             .contains("asset_intake_manifest.jsonl")
     );
+    let coverage = catalog.coverage_summary().unwrap();
+    assert_eq!(
+        coverage.issue1242_p0_status,
+        "issue1242_p0_asset_foundation_ok"
+    );
+    assert_eq!(coverage.record_types, "download=15204,extraction=9005");
+    assert!(coverage.asset_types.contains("game-kit=23461"));
+    assert!(coverage.asset_types.contains("material=36"));
+    assert!(coverage.asset_types.contains("model=228"));
+    assert!(coverage.asset_types.contains("surface=450"));
+    assert!(coverage.asset_types.contains("terrain=33"));
+    assert_eq!(coverage.licenses, "CC0-1.0=24209");
+    assert!(coverage.download_bytes_on_disk >= 10 * 1024 * 1024 * 1024);
+    assert!(coverage.extraction_bytes_on_disk >= 2 * 1024 * 1024 * 1024);
     println!(
-        "happy_path records={} downloads={} usable={} sources={}",
+        "happy_path records={} downloads={} usable={} sources={} record_types={} asset_types={} licenses={} download_bytes={} extraction_bytes={} p0_status={}",
         catalog.record_count(),
         download_record_count,
         catalog.usable_record_count(),
-        catalog.download_source_summary_line()
+        catalog.download_source_summary_line(),
+        coverage.record_types,
+        coverage.asset_types,
+        coverage.licenses,
+        coverage.download_bytes_on_disk,
+        coverage.extraction_bytes_on_disk,
+        coverage.issue1242_p0_status
     );
 }
 

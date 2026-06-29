@@ -73,6 +73,24 @@ fn runtime_evidence_reports_operational_egui_shell() {
         evidence.asset_vault_sources,
         catalog.download_source_summary_line()
     );
+    let coverage = catalog.coverage_summary().unwrap();
+    assert_eq!(evidence.asset_vault_record_types, coverage.record_types);
+    assert_eq!(evidence.asset_vault_asset_types, coverage.asset_types);
+    assert_eq!(evidence.asset_vault_licenses, "CC0-1.0=24209");
+    assert_eq!(
+        evidence.asset_vault_download_bytes_on_disk,
+        coverage.download_bytes_on_disk
+    );
+    assert_eq!(
+        evidence.asset_vault_extraction_bytes_on_disk,
+        coverage.extraction_bytes_on_disk
+    );
+    assert_eq!(
+        evidence.asset_vault_issue1242_p0_status,
+        "issue1242_p0_asset_foundation_ok"
+    );
+    assert!(evidence.asset_vault_asset_types.contains("model=228"));
+    assert!(evidence.asset_vault_asset_types.contains("surface=450"));
     assert!(evidence.asset_vault_sources.contains(&format!(
         "kaykit={}",
         catalog.download_source_count("kaykit")

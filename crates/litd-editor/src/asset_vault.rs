@@ -14,11 +14,29 @@ use manifest::is_verified_download_status;
 use manifest::{asset_vault_error, load_manifest_records};
 
 static DEFAULT_CATALOG: OnceLock<Result<Arc<AssetVaultCatalog>, String>> = OnceLock::new();
+
+const ISSUE1242_MIN_RECORDS: usize = 24_000;
+const ISSUE1242_MIN_USABLE_RECORDS: usize = 16_000;
+const ISSUE1242_MIN_DOWNLOAD_RECORDS: usize = 15_000;
+const ISSUE1242_MIN_EXTRACTION_RECORDS: usize = 9_000;
+const ISSUE1242_MIN_SOURCES: usize = 5;
+const ISSUE1242_MIN_DOWNLOAD_BYTES: u64 = 10 * 1024 * 1024 * 1024;
+
 #[derive(Debug, Clone)]
 pub struct AssetVaultCatalog {
     manifest_paths: Vec<PathBuf>,
     records: Vec<AssetVaultRecord>,
     download_source_counts: BTreeMap<String, usize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AssetVaultCoverageSummary {
+    pub record_types: String,
+    pub asset_types: String,
+    pub licenses: String,
+    pub download_bytes_on_disk: u64,
+    pub extraction_bytes_on_disk: u64,
+    pub issue1242_p0_status: &'static str,
 }
 
 #[derive(Debug, Clone)]
@@ -105,6 +123,32 @@ impl AssetVaultCatalog {
         summary_line(&self.download_source_counts)
     }
 
+    pub fn coverage_summary(&self) -> Result<AssetVaultCoverageSummary, EngineError> {
+        self.validate_issue1242_p0_foundation()?;
+        Ok(AssetVaultCoverageSummary {
+            record_types: self.record_type_summary_line(),
+            asset_types: self.asset_type_summary_line(),
+            licenses: self.license_summary_line(),
+            download_bytes_on_disk: self.bytes_by_record_type("download"),
+            extraction_bytes_on_disk: self.bytes_by_record_type("extraction"),
+            issue1242_p0_status: "issue1242_p0_asset_foundation_ok",
+        })
+    }
+
+    pub fn record_type_count(&self, record_type: &str) -> usize {
+        self.records
+            .iter()
+            .filter(|record| record.record_type == record_type)
+            .count()
+    }
+
+    pub fn asset_type_count(&self, asset_type: &str) -> usize {
+        self.records
+            .iter()
+            .filter(|record| record.asset_type == asset_type)
+            .count()
+    }
+
     pub fn manifest_summary_line(&self) -> String {
         self.manifest_paths
             .iter()
@@ -141,6 +185,79 @@ impl AssetVaultCatalog {
             push_unique_record(limit, record, &mut selected, &mut selected_paths);
         }
         selected
+    }
+
+    fn validate_issue1242_p0_foundation(&self) -> Result<(), EngineError> {
+        let download_records = self.record_type_count("download");
+        let extraction_records = self.record_type_count("extraction");
+        let usable_records = self.usable_record_count();
+        let download_bytes = self.bytes_by_record_type("download");
+        let source_count = self
+            .records
+            .iter()
+            .map(|record| record.source.as_str())
+            .collect::<BTreeSet<_>>()
+            .len();
+        let missing = [
+            self.records.len() >= ISSUE1242_MIN_RECORDS,
+            usable_records >= ISSUE1242_MIN_USABLE_RECORDS,
+            download_records >= ISSUE1242_MIN_DOWNLOAD_RECORDS,
+            extraction_records >= ISSUE1242_MIN_EXTRACTION_RECORDS,
+            source_count >= ISSUE1242_MIN_SOURCES,
+            download_bytes >= ISSUE1242_MIN_DOWNLOAD_BYTES,
+            self.asset_type_count("model") >= 200,
+            self.asset_type_count("surface") >= 450,
+            self.asset_type_count("material") >= 30,
+            self.asset_type_count("terrain") >= 30,
+            self.license_summary_line() == format!("CC0-1.0={}", self.records.len()),
+        ]
+        .iter()
+        .any(|met| !met);
+        if missing {
+            return asset_vault_error(
+                "issue1242_p0_baseline",
+                format!(
+                    "P0 asset foundation below baseline: records={} usable={} downloads={} extractions={} sources={} download_bytes={} asset_types={} licenses={}",
+                    self.records.len(),
+                    usable_records,
+                    download_records,
+                    extraction_records,
+                    source_count,
+                    download_bytes,
+                    self.asset_type_summary_line(),
+                    self.license_summary_line()
+                ),
+            );
+        }
+        Ok(())
+    }
+
+    fn record_type_summary_line(&self) -> String {
+        summary_line(&self.counts_by(|record| record.record_type.as_str()))
+    }
+
+    fn asset_type_summary_line(&self) -> String {
+        summary_line(&self.counts_by(|record| record.asset_type.as_str()))
+    }
+
+    fn license_summary_line(&self) -> String {
+        summary_line(&self.counts_by(|record| record.license.as_str()))
+    }
+
+    fn counts_by(&self, key: impl Fn(&AssetVaultRecord) -> &str) -> BTreeMap<String, usize> {
+        let mut counts = BTreeMap::new();
+        for record in &self.records {
+            *counts.entry(key(record).to_string()).or_insert(0) += 1;
+        }
+        counts
+    }
+
+    fn bytes_by_record_type(&self, record_type: &str) -> u64 {
+        self.records
+            .iter()
+            .filter(|record| record.record_type == record_type)
+            .map(|record| record.bytes_on_disk)
+            .sum()
     }
 
     fn from_records(

@@ -79,6 +79,12 @@ pub struct EditorShellRuntime {
     asset_vault_record_count: usize,
     asset_vault_usable_record_count: usize,
     asset_vault_sources: String,
+    asset_vault_record_types: String,
+    asset_vault_asset_types: String,
+    asset_vault_licenses: String,
+    asset_vault_download_bytes_on_disk: u64,
+    asset_vault_extraction_bytes_on_disk: u64,
+    asset_vault_issue1242_p0_status: &'static str,
     asset_vault_manifests: String,
     world_scene_primitives: u32,
     foliage: Option<EditorFoliageReport>,
@@ -164,6 +170,12 @@ pub struct EditorShellRuntimeEvidence {
     pub asset_vault_record_count: usize,
     pub asset_vault_usable_record_count: usize,
     pub asset_vault_sources: String,
+    pub asset_vault_record_types: String,
+    pub asset_vault_asset_types: String,
+    pub asset_vault_licenses: String,
+    pub asset_vault_download_bytes_on_disk: u64,
+    pub asset_vault_extraction_bytes_on_disk: u64,
+    pub asset_vault_issue1242_p0_status: &'static str,
     pub asset_vault_manifests: String,
     pub state_path: String,
     pub state_loaded_from_disk: bool,
@@ -189,6 +201,7 @@ impl EditorShellRuntime {
         })?;
         let plan = shell_state.load_or_initialize(base.settings, base)?;
         let asset_vault = AssetVaultCatalog::load_default_cached()?;
+        let asset_vault_coverage = asset_vault.coverage_summary()?;
         let asset_entries = build_asset_entries(&asset_vault)?;
         let minimap = EditorMinimapModel::from_scene_report(scene_report)?;
         let world_layers = shell_state.world_layers();
@@ -217,6 +230,12 @@ impl EditorShellRuntime {
             asset_vault_record_count: asset_vault.record_count(),
             asset_vault_usable_record_count: asset_vault.usable_record_count(),
             asset_vault_sources: asset_vault.download_source_summary_line(),
+            asset_vault_record_types: asset_vault_coverage.record_types,
+            asset_vault_asset_types: asset_vault_coverage.asset_types,
+            asset_vault_licenses: asset_vault_coverage.licenses,
+            asset_vault_download_bytes_on_disk: asset_vault_coverage.download_bytes_on_disk,
+            asset_vault_extraction_bytes_on_disk: asset_vault_coverage.extraction_bytes_on_disk,
+            asset_vault_issue1242_p0_status: asset_vault_coverage.issue1242_p0_status,
             asset_vault_manifests: asset_vault.manifest_summary_line(),
             world_scene_primitives: scene_report.triangle_count as u32,
             foliage: scene_report.foliage.clone(),
