@@ -18,6 +18,7 @@ mod main_egui_surface;
 mod main_egui_window;
 mod main_egui_world_profile;
 mod main_fsv;
+mod main_fsv_app;
 mod main_lifecycle;
 
 use std::{process::ExitCode, sync::Arc, time::Instant};
@@ -31,7 +32,7 @@ use litd_engine::{
 use main_build_identity::BuildIdentity;
 use main_egui_renderer::{EguiEditorRenderer, SurfaceResizeState};
 use main_egui_window::{MIN_EDITOR_LOGICAL_HEIGHT, MIN_EDITOR_LOGICAL_WIDTH};
-use main_fsv::{FsvConfig, InputFsvSnapshot, OwnedEditorFsvSnapshot, write_fsv_stats};
+use main_fsv::{FsvConfig, InputFsvSnapshot, OwnedEditorFsvSnapshot};
 use main_lifecycle::{
     EditorExitReason, EditorLifecycleState, install_panic_hook, run_panic_probe_from_env,
 };
@@ -137,77 +138,6 @@ impl EditorApp {
         let report = self.shutdown_runtime(reason);
         self.write_latest_fsv_stats(&report);
         event_loop.exit();
-    }
-
-    fn handle_fsv_exit(
-        &mut self,
-        event_loop: &ActiveEventLoop,
-        snapshot: &OwnedEditorFsvSnapshot,
-    ) -> bool {
-        let Some(target_frames) = self.fsv.target_frames else {
-            return false;
-        };
-        if snapshot.render_stats.frame_index < target_frames {
-            return false;
-        }
-
-        self.lifecycle
-            .record_exit_request(EditorExitReason::FsvTargetReached);
-        let lifecycle = self.shutdown_runtime(EditorExitReason::FsvTargetReached);
-        self.write_fsv_stats(snapshot, &lifecycle, "wrote app/runtime FSV stats");
-        event_loop.exit();
-        true
-    }
-
-    fn write_periodic_fsv_stats(&mut self, snapshot: &OwnedEditorFsvSnapshot) {
-        let Some(interval) = self.fsv.stats_interval_frames else {
-            return;
-        };
-        if self.fsv.stats_path.is_none() {
-            return;
-        }
-        let frame = snapshot.render_stats.frame_index;
-        if frame < self.fsv.last_periodic_stats_frame.saturating_add(interval) {
-            return;
-        }
-        self.fsv.last_periodic_stats_frame = frame;
-        let lifecycle = self.runtime.lifecycle_report();
-        self.write_fsv_stats(snapshot, &lifecycle, "wrote periodic app/runtime FSV stats");
-    }
-
-    fn write_latest_fsv_stats(&self, lifecycle: &LifecycleReport) {
-        if let Some(snapshot) = &self.last_snapshot {
-            self.write_fsv_stats(snapshot, lifecycle, "wrote lifecycle app/runtime FSV stats");
-        }
-    }
-
-    fn write_fsv_stats(
-        &self,
-        snapshot: &OwnedEditorFsvSnapshot,
-        lifecycle: &LifecycleReport,
-        success_message: &'static str,
-    ) {
-        if let Some(path) = &self.fsv.stats_path {
-            let borrowed = snapshot.borrowed();
-            let editor_lifecycle = self.lifecycle.evidence();
-            match write_fsv_stats(
-                path,
-                WINDOW_TITLE,
-                &self.build_identity,
-                &borrowed,
-                &lifecycle,
-                &editor_lifecycle,
-            ) {
-                Ok(()) => debug!(
-                    path = %path.display(),
-                    frame = snapshot.render_stats.frame_index,
-                    success_message
-                ),
-                Err(err) => {
-                    error!(path = %path.display(), frame = snapshot.render_stats.frame_index, error = %err, "failed to write app/runtime FSV stats")
-                }
-            }
-        }
     }
 }
 
@@ -449,7 +379,6 @@ fn main() -> ExitCode {
         Ok(path) => path,
         Err(_) => return ExitCode::FAILURE,
     };
-    install_panic_hook(&log_path);
     let build_identity = match BuildIdentity::current() {
         Ok(identity) => identity,
         Err(err) => {
@@ -458,6 +387,7 @@ fn main() -> ExitCode {
         }
     };
     build_identity.log_startup(&log_path);
+    install_panic_hook(&log_path, WINDOW_TITLE, build_identity.clone());
     run_panic_probe_from_env();
     if let Some(exit_code) = fail_loud::run_from_env() {
         return exit_code;

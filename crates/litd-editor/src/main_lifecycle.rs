@@ -8,6 +8,8 @@ use std::{
 
 use tracing::{error, info};
 
+use crate::main_build_identity::BuildIdentity;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EditorExitReason {
     Running,
@@ -167,7 +169,7 @@ impl EditorLifecycleState {
     }
 }
 
-pub fn install_panic_hook(log_path: &Path) {
+pub fn install_panic_hook(log_path: &Path, window_title: &'static str, build: BuildIdentity) {
     let log_path = log_path.to_path_buf();
     let default_hook = panic::take_hook();
     panic::set_hook(Box::new(move |info| {
@@ -180,6 +182,7 @@ pub fn install_panic_hook(log_path: &Path) {
             "editor panic hook captured panic"
         );
         append_panic_line(&log_path, &payload, &location);
+        write_panic_fsv_stats(window_title, &build, &payload, &location);
         default_hook(info);
     }));
 }
@@ -199,6 +202,63 @@ fn append_panic_line(log_path: &PathBuf, payload: &str, location: &str) {
     }
 }
 
+fn write_panic_fsv_stats(window_title: &str, build: &BuildIdentity, payload: &str, location: &str) {
+    let Ok(path) = env::var("LITD_FSV_STATS") else {
+        return;
+    };
+    let path = PathBuf::from(path);
+    if path.as_os_str().is_empty() {
+        return;
+    }
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(
+        path,
+        format!(
+            "window_title={window_title}\n\
+             fsv_stats_kind=editor_panic_without_frame_snapshot\n\
+             fsv_snapshot_available=false\n\
+             fsv_snapshot_missing_reason=panic_before_rendered_frame_snapshot\n\
+             package_version={}\n\
+             build_git_commit={}\n\
+             build_git_dirty={}\n\
+             build_profile={}\n\
+             build_target={}\n\
+             build_timestamp_unix_seconds={}\n\
+             executable_path={}\n\
+             executable_sha256={}\n\
+             repo_root={}\n\
+             repo_head_commit={}\n\
+             repo_head_matches_build={}\n\
+             editor_lifecycle_state=panic\n\
+             editor_last_exit_reason=panic\n\
+             editor_process_return_seen=false\n\
+             editor_process_exit_code=panic_unwinding\n\
+             panic_payload={payload:?}\n\
+             panic_location={location:?}\n",
+            build.package_version,
+            build.build_git_commit,
+            build.build_git_dirty,
+            build.build_profile,
+            build.build_target,
+            build.build_timestamp_unix_seconds,
+            build.executable_path.display(),
+            build.executable_sha256,
+            build
+                .repo_root
+                .as_ref()
+                .map(|path| path.display().to_string())
+                .unwrap_or_else(|| "not_found".to_string()),
+            build.repo_head_commit.as_deref().unwrap_or("not_found"),
+            build
+                .repo_head_matches_build
+                .map(|value| value.to_string())
+                .unwrap_or_else(|| "unknown".to_string()),
+        ),
+    );
+}
+
 fn panic_payload(info: &PanicHookInfo<'_>) -> String {
     info.payload()
         .downcast_ref::<&str>()
@@ -216,6 +276,7 @@ fn panic_location(info: &PanicHookInfo<'_>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     #[test]
     fn close_requested_records_source_of_truth_fields() {
@@ -255,5 +316,48 @@ mod tests {
 
         lifecycle.record_exit_request(EditorExitReason::CloseRequested);
         assert!(lifecycle.exit_requested());
+    }
+
+    #[test]
+    fn panic_fsv_stats_write_source_of_truth_without_frame_snapshot() {
+        let dir =
+            std::env::temp_dir().join(format!("litd-editor-panic-fsv-{}", std::process::id()));
+        let path = dir.join("stats.txt");
+        let _ = std::fs::remove_file(&path);
+        unsafe {
+            std::env::set_var("LITD_FSV_STATS", &path);
+        }
+        let build = BuildIdentity {
+            package_version: "0.0.1",
+            build_git_commit: "0123456789abcdef0123456789abcdef01234567",
+            build_git_dirty: true,
+            build_profile: "debug",
+            build_target: "x86_64-pc-windows-msvc",
+            build_timestamp_unix_seconds: "1782720000",
+            executable_path: PathBuf::from("C:/code/GameEditor/target/debug/litd-editor.exe"),
+            executable_sha256: "abc123".to_string(),
+            repo_root: Some(PathBuf::from("C:/code/GameEditor")),
+            repo_head_commit: Some("0123456789abcdef0123456789abcdef01234567".to_string()),
+            repo_head_matches_build: Some(true),
+        };
+
+        write_panic_fsv_stats(
+            "Light in the Dark Editor - world view",
+            &build,
+            "litd-editor-panic-probe",
+            "probe.rs:1",
+        );
+        unsafe {
+            std::env::remove_var("LITD_FSV_STATS");
+        }
+
+        let stats = std::fs::read_to_string(&path).unwrap();
+        assert!(stats.contains("fsv_stats_kind=editor_panic_without_frame_snapshot"));
+        assert!(stats.contains("fsv_snapshot_available=false"));
+        assert!(stats.contains("editor_last_exit_reason=panic"));
+        assert!(stats.contains("panic_payload=\"litd-editor-panic-probe\""));
+
+        let _ = std::fs::remove_file(path);
+        let _ = std::fs::remove_dir(dir);
     }
 }
