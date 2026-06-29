@@ -21,6 +21,8 @@ mod dressing;
 mod geometry;
 #[path = "asset_scene_composition_gothic.rs"]
 mod gothic;
+#[path = "asset_scene_composition_light_layers.rs"]
+mod light_layers;
 #[path = "asset_scene_composition_obj.rs"]
 mod obj;
 #[path = "asset_scene_composition_placements.rs"]
@@ -44,6 +46,7 @@ use citadel_detail::add_citadel_gothic_detail;
 use dressing::dressing_placements;
 use geometry::{CompositionBuild, CompositionStats, append_asset_tinted, bounds};
 use gothic::gothic_placements;
+use light_layers::add_atmospheric_light_layers;
 use obj::append_obj_asset_tinted;
 use placements::asset_placements;
 use polyhaven::polyhaven_placements;
@@ -65,7 +68,7 @@ const STYLIZED_ASSET_ID: &str = "stylizednaturemegakit";
 const STYLIZED_ROOT: &str =
     "extracted/quaternius/manual-game-kit/stylizednaturemegakit/Stylized_Nature_MegaKit_Standard";
 const STYLIZED_GLTF_ROOT: &str = "extracted/quaternius/manual-game-kit/stylizednaturemegakit/Stylized_Nature_MegaKit_Standard/glTF";
-const PROCEDURAL_MATERIAL_COUNT: usize = 12;
+const PROCEDURAL_MATERIAL_COUNT: usize = 15;
 const PROCEDURAL_TEXTURE_COUNT: usize = 3;
 
 pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAssetScene, EngineError>
@@ -95,6 +98,7 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     add_island_terrain(&mut build)?;
     add_floating_cliff_silhouette(&mut build)?;
     add_citadel_gothic_detail(&mut build)?;
+    add_atmospheric_light_layers(&mut build)?;
     add_path(&mut build)?;
     add_selection_ring(&mut build)?;
 

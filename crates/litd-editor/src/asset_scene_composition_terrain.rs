@@ -319,7 +319,7 @@ fn island_radius_scale(angle: f32) -> f32 {
     (1.0 + broad_breaks + cliff_notches + small_chips).clamp(0.84, 1.07)
 }
 
-fn terrain_height_at(x: f32, z: f32) -> f32 {
+pub(super) fn terrain_height_at(x: f32, z: f32) -> f32 {
     let radius = ((x / ISLAND_X_RADIUS).powi(2) + (z / ISLAND_Z_RADIUS).powi(2))
         .sqrt()
         .clamp(0.0, 1.0);
