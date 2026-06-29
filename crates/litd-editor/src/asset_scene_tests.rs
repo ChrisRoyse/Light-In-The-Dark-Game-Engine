@@ -121,13 +121,13 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
     assert_eq!(report.index_count % 3, 0);
     assert!(report.triangle_count > 75_000);
     assert!(
-        report.triangle_count <= 1_000_000,
+        report.triangle_count <= 1_048_576,
         "default editor world composition must stay inside the live renderer budget, got {} triangles",
         report.triangle_count
     );
     assert!(
-        report.triangle_count >= 996_000,
-        "foreground Polyhaven cliff, KayKit grave gate dressing, and Kenney skyline towers should be present in the real scene, got {} triangles",
+        report.triangle_count >= 1_005_000,
+        "foreground Polyhaven cliff, KayKit grave gate dressing, ruin depth clusters, and Kenney skyline towers should be present in the real scene, got {} triangles",
         report.triangle_count
     );
     assert!(report.mesh_primitives >= 75);
@@ -143,7 +143,7 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
     );
     assert_eq!(report.world_map.outline.len(), 64);
     assert_eq!(report.world_map.areas.len(), 20);
-    assert_eq!(report.world_map.points.len(), 170);
+    assert_eq!(report.world_map.points.len(), 194);
     assert_eq!(report.world_map.rings.len(), 2);
     assert!(
         report
@@ -156,7 +156,7 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
         "ED11 world view needs a visible foreground selection ring; rings={:?}",
         report.world_map.rings
     );
-    assert!(report.world_map.feature_count() >= 256);
+    assert!(report.world_map.feature_count() >= 280);
     assert!(
         report
             .world_map
@@ -254,6 +254,55 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
             .points
             .iter()
             .any(|point| point.kind == "polyhaven_foreground_cliff")
+    );
+    assert!(
+        report
+            .world_map
+            .points
+            .iter()
+            .any(|point| point.kind == "ruin_skyline_tower")
+    );
+    assert!(
+        report
+            .world_map
+            .points
+            .iter()
+            .any(|point| point.kind == "ruin_skyline_wall")
+    );
+    assert!(
+        report
+            .world_map
+            .points
+            .iter()
+            .any(|point| point.kind == "ruin_skyline_banner")
+    );
+    assert!(
+        report
+            .world_map
+            .points
+            .iter()
+            .any(|point| point.kind == "graveyard_anchor")
+    );
+    assert!(
+        report
+            .world_map
+            .points
+            .iter()
+            .any(|point| point.kind == "graveyard_fence")
+    );
+    assert!(
+        report
+            .world_map
+            .points
+            .iter()
+            .any(|point| point.kind == "graveyard_fire")
+    );
+    assert!(
+        report
+            .world_map
+            .points
+            .iter()
+            .any(|point| point.kind == "dead_tree")
     );
     assert!(
         report

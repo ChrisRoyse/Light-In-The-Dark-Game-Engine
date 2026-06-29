@@ -15,6 +15,8 @@ mod architecture;
 mod citadel;
 #[path = "asset_scene_composition_citadel_detail.rs"]
 mod citadel_detail;
+#[path = "asset_scene_composition_depth_clusters.rs"]
+mod depth_clusters;
 #[path = "asset_scene_composition_dressing.rs"]
 mod dressing;
 #[path = "asset_scene_composition_geometry.rs"]
@@ -47,6 +49,7 @@ mod village;
 use architecture::{CASTLE_KIT_ASSET_ID, CASTLE_KIT_GLB_ROOT, architecture_placements};
 use citadel::{MODULAR_DUNGEON_GLB_ROOT, MODULAR_DUNGEON_KIT_ASSET_ID, citadel_placements};
 use citadel_detail::add_citadel_gothic_detail;
+use depth_clusters::depth_cluster_placements;
 use dressing::dressing_placements;
 use geometry::{CompositionBuild, CompositionStats, append_asset_tinted, bounds};
 use gothic::gothic_placements;
@@ -241,6 +244,23 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
         stats.degenerate_triangle_count += import.degenerate_triangle_count;
     }
 
+    for placement in depth_cluster_placements() {
+        let record = manifest_file_record(&catalog, placement.relative_path)?;
+        let import = append_asset_tinted(
+            record,
+            placement.asset_placement(),
+            placement.color_tint,
+            &mut build,
+            &mut texture_atlas,
+        )?;
+        stats.source_paths.insert(record.relative_path.clone());
+        stats.source_paths.extend(import.source_paths);
+        stats.material_count += import.material_count;
+        stats.texture_count += import.texture_count;
+        stats.image_count += import.image_count;
+        stats.degenerate_triangle_count += import.degenerate_triangle_count;
+    }
+
     for placement in dressing_placements() {
         let record = manifest_file_record(&catalog, placement.relative_path)?;
         let import = append_asset_tinted(
@@ -416,6 +436,15 @@ fn composition_map_report(
     );
     points.extend(
         polyhaven_placements()
+            .iter()
+            .map(|placement| EditorWorldMapPoint {
+                kind: placement.map_kind.to_string(),
+                world_xz: [placement.translation[0], placement.translation[2]],
+                radius: placement.map_radius,
+            }),
+    );
+    points.extend(
+        depth_cluster_placements()
             .iter()
             .map(|placement| EditorWorldMapPoint {
                 kind: placement.map_kind.to_string(),

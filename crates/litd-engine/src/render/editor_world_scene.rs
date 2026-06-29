@@ -4,7 +4,7 @@ use bytemuck::{Pod, Zeroable};
 
 use super::{EditorWorldSceneMetrics, world_error};
 
-pub(super) const MAX_EDITOR_WORLD_SCENE_TRIANGLES: usize = 1_000_000;
+pub(super) const MAX_EDITOR_WORLD_SCENE_TRIANGLES: usize = 1_048_576;
 pub(super) const MAX_EDITOR_WORLD_VERTEX_BUFFER_BYTES: usize = 256 * 1024 * 1024;
 const MAX_EDITOR_WORLD_SCENE_INDICES: usize = MAX_EDITOR_WORLD_SCENE_TRIANGLES * 3;
 
