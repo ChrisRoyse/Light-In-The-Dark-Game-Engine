@@ -1040,7 +1040,7 @@ Every content category has both an illustrated overview here **and** an exhausti
 
 The README is the illustrated map; the issues are the exhaustive, build-ready specification. Together they leave no blindspot.
 
-> **For agents:** start at the pinned **START HERE** issue (#780), then the doctrine above. Every task carries a Full-State-Verification-in-reality close gate (#800). State lives in the issues — keep them current. Do not use Codex goal/status mutation tools for this repo unless the operator explicitly requests that Codex feature; use #1268 and bounded diagnostics if the raw `{"detail":"Bad Request"}` banner appears.
+> **For agents:** start at the pinned **START HERE** issue (#780), then the doctrine above. Every task carries a Full-State-Verification-in-reality close gate (#800). State lives in the issues — keep them current. Treat Codex goal objective/resume state as context only, and do not use Codex goal tools (`get_goal`, `create_goal`, `update_goal`) for this repo unless the operator explicitly requests that Codex feature; use #1268 and bounded diagnostics if the raw `{"detail":"Bad Request"}` banner appears.
 
 ---
 
