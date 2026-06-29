@@ -14,6 +14,14 @@ fn runtime_evidence_reports_operational_egui_shell() {
     assert_eq!(evidence.viewport_capture_region, "410,74,1138x746");
     assert!(evidence.operational_control_count >= 12);
     assert!(evidence.world_scene_primitives >= 40);
+    let foliage = evidence
+        .foliage
+        .as_ref()
+        .expect("default runtime should carry foliage config evidence");
+    assert_eq!(foliage.patch_count, 18);
+    assert_eq!(foliage.target_clump_count, 214);
+    assert_eq!(foliage.placed_clump_count, 214);
+    assert!(foliage.gpu_instancing_required);
     assert_eq!(evidence.world_layer_state, "foliage=true");
     assert!(evidence.world_foliage_visible);
     assert_eq!(
@@ -120,6 +128,7 @@ fn blank_world_scene_builds_shell_with_zero_authored_primitives() {
     let evidence = runtime.evidence();
 
     assert_eq!(evidence.world_scene_primitives, 0);
+    assert!(evidence.foliage.is_none());
     assert_eq!(
         evidence.minimap_source_id,
         "litd.editor.blank_world.authoring_v1"

@@ -72,6 +72,34 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
     assert_eq!(report.world_map.areas.len(), 32);
     assert_eq!(report.world_map.points.len(), 232);
     assert_eq!(report.world_map.rings.len(), 2);
+    let foliage = report
+        .foliage
+        .as_ref()
+        .expect("default ED11 scene needs stored foliage config");
+    assert_eq!(foliage.config_id, "litd.foliage.stylized_nature_ed11_v1");
+    assert_eq!(foliage.tileset_id, "stylized_nature_ed11_v1");
+    assert_eq!(
+        foliage.source_relative_path,
+        "crates/litd-editor/assets/foliage/stylized_nature_ed11_v1.json"
+    );
+    assert_eq!(
+        foliage.source_sha256,
+        "d77cb1d19c8615d36b82d72fff08b53f1e0a5813edf6a446267b378c413344ca"
+    );
+    assert_eq!(foliage.schema_version, 1);
+    assert_eq!(foliage.source_issue, 1271);
+    assert_eq!(foliage.prototype_count, 2);
+    assert_eq!(foliage.patch_count, 18);
+    assert_eq!(foliage.target_clump_count, 214);
+    assert_eq!(foliage.placed_clump_count, foliage.target_clump_count);
+    assert_eq!(foliage.foliage_index_count, foliage.placed_clump_count * 12);
+    assert!(foliage.gpu_instancing_required);
+    assert!(
+        foliage
+            .render_mode_summary
+            .contains("instanced_billboard_cross")
+    );
+    assert_eq!(foliage.cull_range_summary, "70.0..185.0");
     assert!(
         report
             .world_map
@@ -141,7 +169,7 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
     assert_eq!(count_points(&report, "ed11_foliage_patch"), 18);
     assert_eq!(count_points(&report, "ed11_selection_halo"), 2);
     println!(
-        "asset_scene_default_composition source={} sha={} dependencies={} materials={} textures={} images={} vertices={} indices={} triangles={} primitives={} bounds_min={:?} bounds_max={:?} map_kind={} map_features={}",
+        "asset_scene_default_composition source={} sha={} dependencies={} materials={} textures={} images={} vertices={} indices={} triangles={} primitives={} bounds_min={:?} bounds_max={:?} map_kind={} map_features={} foliage_config={} foliage_sha={} foliage_clumps={}/{}",
         report.source_relative_path,
         report.source_sha256,
         report.dependency_count,
@@ -155,7 +183,11 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
         report.fitted_bounds_min,
         report.fitted_bounds_max,
         report.world_map.source_kind,
-        report.world_map.feature_count()
+        report.world_map.feature_count(),
+        foliage.source_relative_path,
+        foliage.source_sha256,
+        foliage.placed_clump_count,
+        foliage.target_clump_count
     );
 }
 

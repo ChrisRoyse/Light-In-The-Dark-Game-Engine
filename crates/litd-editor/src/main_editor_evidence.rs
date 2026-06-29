@@ -1,4 +1,5 @@
 use super::*;
+use litd_editor::asset_scene::EditorFoliageReport;
 use litd_engine::render::editor_world::EditorViewportRect;
 
 impl EditorShellRuntime {
@@ -98,6 +99,7 @@ impl EditorShellRuntime {
             inspector_reattach_count: self.inspector_reattach_count,
             operational_control_count: self.operational_control_count(),
             world_scene_primitives: self.world_scene_primitives,
+            foliage: self.foliage.clone(),
             world_layer_state: self.world_layers.summary(),
             world_foliage_visible: self.world_layers.foliage,
             minimap_source_id: self.minimap.source_id().to_string(),
@@ -198,6 +200,7 @@ impl EditorShellRuntime {
 }
 
 pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
+    let foliage = FoliageShellStats::from(evidence.foliage.as_ref());
     format!(
         "shell_frontend={}\n\
          shell_layout_units={}\n\
@@ -214,6 +217,22 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_inspector_reattach_count={}\n\
          shell_operational_control_count={}\n\
          shell_world_scene_primitives={}\n\
+         shell_foliage_config_present={}\n\
+         shell_foliage_config_id={}\n\
+         shell_foliage_tileset_id={}\n\
+         shell_foliage_config_source_path={}\n\
+         shell_foliage_config_sha256={}\n\
+         shell_foliage_schema_version={}\n\
+         shell_foliage_source_issue={}\n\
+         shell_foliage_prototype_count={}\n\
+         shell_foliage_patch_count={}\n\
+         shell_foliage_target_clump_count={}\n\
+         shell_foliage_placed_clump_count={}\n\
+         shell_foliage_index_count={}\n\
+         shell_foliage_density_scale={:.3}\n\
+         shell_foliage_gpu_instancing_required={}\n\
+         shell_foliage_render_modes={}\n\
+         shell_foliage_cull_range={}\n\
          shell_world_layer_state={}\n\
          shell_world_foliage_visible={}\n\
          shell_minimap_source_id={}\n\
@@ -283,6 +302,22 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.inspector_reattach_count,
         evidence.operational_control_count,
         evidence.world_scene_primitives,
+        foliage.present,
+        foliage.config_id,
+        foliage.tileset_id,
+        foliage.source_relative_path,
+        foliage.source_sha256,
+        foliage.schema_version,
+        foliage.source_issue,
+        foliage.prototype_count,
+        foliage.patch_count,
+        foliage.target_clump_count,
+        foliage.placed_clump_count,
+        foliage.foliage_index_count,
+        foliage.density_scale,
+        foliage.gpu_instancing_required,
+        foliage.render_mode_summary,
+        foliage.cull_range_summary,
         evidence.world_layer_state,
         evidence.world_foliage_visible,
         evidence.minimap_source_id,
@@ -338,6 +373,68 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.selected_asset_thumbnail,
         evidence.reference_images,
     )
+}
+
+struct FoliageShellStats {
+    present: bool,
+    config_id: String,
+    tileset_id: String,
+    source_relative_path: String,
+    source_sha256: String,
+    schema_version: u32,
+    source_issue: u32,
+    prototype_count: usize,
+    patch_count: usize,
+    target_clump_count: u32,
+    placed_clump_count: u32,
+    foliage_index_count: u32,
+    density_scale: f32,
+    gpu_instancing_required: bool,
+    render_mode_summary: String,
+    cull_range_summary: String,
+}
+
+impl FoliageShellStats {
+    fn from(report: Option<&EditorFoliageReport>) -> Self {
+        match report {
+            Some(report) => Self {
+                present: true,
+                config_id: report.config_id.clone(),
+                tileset_id: report.tileset_id.clone(),
+                source_relative_path: report.source_relative_path.clone(),
+                source_sha256: report.source_sha256.clone(),
+                schema_version: report.schema_version,
+                source_issue: report.source_issue,
+                prototype_count: report.prototype_count,
+                patch_count: report.patch_count,
+                target_clump_count: report.target_clump_count,
+                placed_clump_count: report.placed_clump_count,
+                foliage_index_count: report.foliage_index_count,
+                density_scale: report.density_scale,
+                gpu_instancing_required: report.gpu_instancing_required,
+                render_mode_summary: report.render_mode_summary.clone(),
+                cull_range_summary: report.cull_range_summary.clone(),
+            },
+            None => Self {
+                present: false,
+                config_id: "none".to_string(),
+                tileset_id: "none".to_string(),
+                source_relative_path: "none".to_string(),
+                source_sha256: "none".to_string(),
+                schema_version: 0,
+                source_issue: 0,
+                prototype_count: 0,
+                patch_count: 0,
+                target_clump_count: 0,
+                placed_clump_count: 0,
+                foliage_index_count: 0,
+                density_scale: 0.0,
+                gpu_instancing_required: false,
+                render_mode_summary: "none".to_string(),
+                cull_range_summary: "none".to_string(),
+            },
+        }
+    }
 }
 
 pub fn logical_surface_size_from_physical(

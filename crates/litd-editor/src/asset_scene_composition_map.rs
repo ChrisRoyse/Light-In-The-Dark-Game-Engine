@@ -3,6 +3,7 @@ use litd_engine::EngineError;
 use crate::asset_scene::{
     EditorWorldMapArea, EditorWorldMapPoint, EditorWorldMapReport, EditorWorldMapRing,
 };
+use crate::asset_scene_foliage_config::EditorFoliageConfig;
 
 use super::{
     architecture::architecture_placements,
@@ -25,6 +26,7 @@ use super::{
 pub(super) fn composition_map_report(
     bounds_min: [f32; 3],
     bounds_max: [f32; 3],
+    foliage_config: &EditorFoliageConfig,
 ) -> Result<EditorWorldMapReport, EngineError> {
     let mut areas = Vec::with_capacity(PATH_SURFACES.len() + RIFT_SURFACES.len() + 16);
     areas.extend(PATH_SURFACES.into_iter().map(|surface| EditorWorldMapArea {
@@ -128,7 +130,7 @@ pub(super) fn composition_map_report(
             }),
     );
     points.extend(light_layer_map_points());
-    points.extend(foliage_map_points());
+    points.extend(foliage_map_points(foliage_config));
     points.extend(selection_halo_map_points());
     points.extend(rift_beacon_map_points());
 

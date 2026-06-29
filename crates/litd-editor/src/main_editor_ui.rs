@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use egui::Color32;
-use litd_editor::asset_scene::EditorAssetSceneReport;
+use litd_editor::asset_scene::{EditorAssetSceneReport, EditorFoliageReport};
 use litd_editor::asset_vault::{AssetVaultCatalog, AssetVaultRecord};
 use litd_editor::play::{PlayCameraRig, PlaySession};
 use litd_editor::shell::{
@@ -81,6 +81,7 @@ pub struct EditorShellRuntime {
     asset_vault_sources: String,
     asset_vault_manifests: String,
     world_scene_primitives: u32,
+    foliage: Option<EditorFoliageReport>,
     minimap: EditorMinimapModel,
     minimap_layers: MinimapLayerVisibility,
     world_layers: WorldLayerVisibility,
@@ -136,6 +137,7 @@ pub struct EditorShellRuntimeEvidence {
     pub inspector_reattach_count: u32,
     pub operational_control_count: u32,
     pub world_scene_primitives: u32,
+    pub foliage: Option<EditorFoliageReport>,
     pub world_layer_state: String,
     pub world_foliage_visible: bool,
     pub minimap_source_id: String,
@@ -217,6 +219,7 @@ impl EditorShellRuntime {
             asset_vault_sources: asset_vault.download_source_summary_line(),
             asset_vault_manifests: asset_vault.manifest_summary_line(),
             world_scene_primitives: scene_report.triangle_count as u32,
+            foliage: scene_report.foliage.clone(),
             minimap,
             minimap_layers: MinimapLayerVisibility::default(),
             world_layers,

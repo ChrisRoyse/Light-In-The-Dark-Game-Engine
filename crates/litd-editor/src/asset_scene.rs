@@ -55,7 +55,27 @@ pub struct EditorAssetSceneReport {
     pub mesh_primitives: u32,
     pub fitted_bounds_min: [f32; 3],
     pub fitted_bounds_max: [f32; 3],
+    pub foliage: Option<EditorFoliageReport>,
     pub world_map: EditorWorldMapReport,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EditorFoliageReport {
+    pub config_id: String,
+    pub tileset_id: String,
+    pub source_relative_path: String,
+    pub source_sha256: String,
+    pub schema_version: u32,
+    pub source_issue: u32,
+    pub prototype_count: usize,
+    pub patch_count: usize,
+    pub target_clump_count: u32,
+    pub placed_clump_count: u32,
+    pub foliage_index_count: u32,
+    pub density_scale: f32,
+    pub gpu_instancing_required: bool,
+    pub render_mode_summary: String,
+    pub cull_range_summary: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -323,6 +343,7 @@ pub fn load_editor_world_asset_scene(
             mesh_primitives,
             fitted_bounds_min: bounds_min.to_array(),
             fitted_bounds_max: bounds_max.to_array(),
+            foliage: None,
             world_map,
         },
         scene,

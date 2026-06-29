@@ -77,6 +77,7 @@ pub(super) fn load_blank_editor_world_asset_scene_impl()
             mesh_primitives: 0,
             fitted_bounds_min: bounds_min,
             fitted_bounds_max: bounds_max,
+            foliage: None,
             world_map,
         },
     })

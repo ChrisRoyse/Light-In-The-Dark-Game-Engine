@@ -4,7 +4,10 @@ use litd_engine::{
     render::editor_world::EditorWorldVertex,
 };
 
-use crate::asset_scene::EditorWorldMapPoint;
+use crate::{
+    asset_scene::EditorWorldMapPoint,
+    asset_scene_foliage_config::{EditorFoliageConfig, FoliagePatchDefinition},
+};
 
 use super::{
     architecture::architecture_placements,
@@ -26,60 +29,38 @@ const WHITE_ATLAS_UV: [f32; 2] = [0.015, 0.015];
 const GOLDEN_ANGLE: f32 = 2.399_963_1;
 const MAX_PATCH_CLUMPS: u32 = 32;
 
-#[derive(Debug, Clone, Copy)]
-pub(super) struct FoliagePatch {
-    center_xz: [f32; 2],
-    radius: f32,
-    clumps: u32,
-    yaw_degrees: f32,
-    height: f32,
-    color: [f32; 4],
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct FoliageLayerBuildReport {
+    pub placed_clump_count: u32,
 }
 
-#[cfg(test)]
-const FOLIAGE_PATCH_COUNT: usize = FOLIAGE_PATCHES.len();
-
-const FOLIAGE_PATCHES: [FoliagePatch; 18] = [
-    patch([-68.0, 8.0], 4.0, 10, 12.0, 1.70, [0.13, 0.18, 0.13, 0.0]),
-    patch([-76.0, -8.0], 4.2, 10, -22.0, 1.95, [0.18, 0.15, 0.11, 0.0]),
-    patch([-8.0, 55.0], 4.2, 12, 36.0, 1.55, [0.11, 0.16, 0.14, 0.0]),
-    patch([-35.0, -50.0], 4.0, 12, 78.0, 1.45, [0.15, 0.18, 0.12, 0.0]),
-    patch([-16.0, 52.0], 4.2, 12, -48.0, 1.60, [0.17, 0.14, 0.10, 0.0]),
-    patch([21.0, 51.0], 4.6, 14, 18.0, 1.70, [0.13, 0.17, 0.13, 0.0]),
-    patch([40.0, 39.0], 5.0, 16, -62.0, 1.82, [0.18, 0.16, 0.11, 0.0]),
-    patch([56.0, 8.0], 4.2, 12, 45.0, 1.50, [0.12, 0.17, 0.14, 0.0]),
-    patch([63.0, -9.0], 4.4, 12, 88.0, 1.62, [0.18, 0.14, 0.10, 0.0]),
-    patch([38.0, -39.0], 5.4, 17, -18.0, 1.95, [0.13, 0.17, 0.15, 0.0]),
-    patch([52.0, -40.0], 4.2, 12, 64.0, 1.75, [0.16, 0.14, 0.11, 0.0]),
-    patch(
-        [-17.0, -51.0],
-        4.6,
-        14,
-        -36.0,
-        1.65,
-        [0.12, 0.16, 0.13, 0.0],
-    ),
-    patch([-48.0, -41.0], 5.0, 14, 28.0, 1.82, [0.18, 0.15, 0.10, 0.0]),
-    patch([-65.0, -4.0], 3.8, 10, 70.0, 1.35, [0.10, 0.15, 0.13, 0.0]),
-    patch([31.0, 52.0], 3.6, 10, -9.0, 1.42, [0.16, 0.13, 0.10, 0.0]),
-    patch([38.0, -3.0], 3.8, 10, 24.0, 1.48, [0.11, 0.16, 0.14, 0.0]),
-    patch([74.0, -2.0], 3.4, 9, -74.0, 1.40, [0.14, 0.16, 0.11, 0.0]),
-    patch([77.0, 5.0], 3.4, 8, 10.0, 1.52, [0.18, 0.13, 0.09, 0.0]),
-];
-
-pub(super) fn add_foliage_layer(build: &mut CompositionBuild) -> Result<(), EngineError> {
+pub(super) fn add_foliage_layer(
+    build: &mut CompositionBuild,
+    config: &EditorFoliageConfig,
+) -> Result<FoliageLayerBuildReport, EngineError> {
     let start_primitives = build.mesh_primitives;
-    for patch in FOLIAGE_PATCHES {
-        add_patch(build, patch)?;
+    let mut placed_clump_count = 0;
+    for patch in &config.patches {
+        placed_clump_count += add_patch(build, patch)?;
     }
     if build.mesh_primitives <= start_primitives {
         return invalid_composition("foliage", "ED11 foliage layer added no primitives");
     }
-    Ok(())
+    if placed_clump_count != config.target_clump_count() {
+        return invalid_composition(
+            "foliage.config",
+            format!(
+                "foliage config target {} clumps but placed {placed_clump_count}",
+                config.target_clump_count()
+            ),
+        );
+    }
+    Ok(FoliageLayerBuildReport { placed_clump_count })
 }
 
-pub(super) fn foliage_map_points() -> Vec<EditorWorldMapPoint> {
-    FOLIAGE_PATCHES
+pub(super) fn foliage_map_points(config: &EditorFoliageConfig) -> Vec<EditorWorldMapPoint> {
+    config
+        .patches
         .iter()
         .map(|patch| EditorWorldMapPoint {
             kind: "ed11_foliage_patch".to_string(),
@@ -89,12 +70,15 @@ pub(super) fn foliage_map_points() -> Vec<EditorWorldMapPoint> {
         .collect()
 }
 
-fn add_patch(build: &mut CompositionBuild, patch: FoliagePatch) -> Result<(), EngineError> {
+fn add_patch(
+    build: &mut CompositionBuild,
+    patch: &FoliagePatchDefinition,
+) -> Result<u32, EngineError> {
     validate_patch(patch)?;
     let mut placed = 0;
     let candidates = MAX_PATCH_CLUMPS * 8;
     for index in 0..candidates {
-        if placed == patch.clumps {
+        if placed == patch.target_clumps {
             break;
         }
         let xz = candidate_xz(patch, index);
@@ -104,22 +88,22 @@ fn add_patch(build: &mut CompositionBuild, patch: FoliagePatch) -> Result<(), En
         add_clump(build, patch, xz, placed)?;
         placed += 1;
     }
-    if placed != patch.clumps {
+    if placed != patch.target_clumps {
         return invalid_composition(
             "foliage.placement",
             format!(
                 "foliage patch at {:.1},{:.1} placed {placed}/{} clumps after suppression",
-                patch.center_xz[0], patch.center_xz[1], patch.clumps
+                patch.center_xz[0], patch.center_xz[1], patch.target_clumps
             ),
         );
     }
     build.mesh_primitives += 1;
-    Ok(())
+    Ok(placed)
 }
 
 fn add_clump(
     build: &mut CompositionBuild,
-    patch: FoliagePatch,
+    patch: &FoliagePatchDefinition,
     xz: [f32; 2],
     ordinal: u32,
 ) -> Result<(), EngineError> {
@@ -211,15 +195,16 @@ fn vertex(position: Vec3, normal: Vec3, color: [f32; 4]) -> Result<EditorWorldVe
     ))
 }
 
-fn validate_patch(patch: FoliagePatch) -> Result<(), EngineError> {
-    if patch.center_xz.iter().any(|value| !value.is_finite())
+fn validate_patch(patch: &FoliagePatchDefinition) -> Result<(), EngineError> {
+    if patch.prototype_id.trim().is_empty()
+        || patch.center_xz.iter().any(|value| !value.is_finite())
         || !patch.radius.is_finite()
         || !patch.height.is_finite()
         || patch.color.iter().any(|value| !value.is_finite())
         || patch.radius <= 0.0
         || patch.height <= 0.0
-        || patch.clumps == 0
-        || patch.clumps > MAX_PATCH_CLUMPS
+        || patch.target_clumps == 0
+        || patch.target_clumps > MAX_PATCH_CLUMPS
     {
         return invalid_composition(
             "foliage.patch",
@@ -238,7 +223,7 @@ fn validate_patch(patch: FoliagePatch) -> Result<(), EngineError> {
     Ok(())
 }
 
-fn candidate_xz(patch: FoliagePatch, index: u32) -> [f32; 2] {
+fn candidate_xz(patch: &FoliagePatchDefinition, index: u32) -> [f32; 2] {
     let radial_seed = ((index * 37 + 11) % 101) as f32 / 100.0;
     let radius = patch.radius * (0.18 + 0.82 * radial_seed.sqrt());
     let angle = patch.yaw_degrees.to_radians() + index as f32 * GOLDEN_ANGLE;
@@ -392,24 +377,6 @@ placement_footprint!(super::kenney::KenneyPlacement);
 placement_footprint!(super::polyhaven::PolyhavenPlacement);
 placement_footprint!(super::village::VillagePlacement);
 
-const fn patch(
-    center_xz: [f32; 2],
-    radius: f32,
-    clumps: u32,
-    yaw_degrees: f32,
-    height: f32,
-    color: [f32; 4],
-) -> FoliagePatch {
-    FoliagePatch {
-        center_xz,
-        radius,
-        clumps,
-        yaw_degrees,
-        height,
-        color,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -417,19 +384,18 @@ mod tests {
     #[test]
     fn foliage_layer_places_bounded_suppressed_clumps() {
         let mut build = CompositionBuild::default();
-        add_foliage_layer(&mut build).unwrap();
+        let config = crate::asset_scene_foliage_config::load_default_foliage_config().unwrap();
+        let report = add_foliage_layer(&mut build, &config).unwrap();
 
-        let configured_clumps = FOLIAGE_PATCHES
-            .iter()
-            .map(|patch| patch.clumps as usize)
-            .sum::<usize>();
-        assert_eq!(build.mesh_primitives, FOLIAGE_PATCH_COUNT as u32);
+        let configured_clumps = config.target_clump_count() as usize;
+        assert_eq!(report.placed_clump_count, config.target_clump_count());
+        assert_eq!(build.mesh_primitives, config.patches.len() as u32);
         assert_eq!(build.indices.len(), configured_clumps * 12);
         assert_eq!(build.vertices.len(), configured_clumps * 12);
         assert!(build.indices.len() / 3 < 1_200);
-        assert_eq!(foliage_map_points().len(), FOLIAGE_PATCH_COUNT);
+        assert_eq!(foliage_map_points(&config).len(), config.patches.len());
         assert!(
-            foliage_map_points()
+            foliage_map_points(&config)
                 .iter()
                 .all(|point| point.kind == "ed11_foliage_patch")
         );

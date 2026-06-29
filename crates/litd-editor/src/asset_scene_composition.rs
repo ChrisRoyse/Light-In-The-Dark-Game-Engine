@@ -8,6 +8,7 @@ use tracing::warn;
 
 use crate::{
     asset_scene::{EditorAssetSceneReport, LoadedEditorAssetScene},
+    asset_scene_foliage_config::load_default_foliage_config,
     asset_vault::AssetVaultCatalog,
 };
 
@@ -91,6 +92,7 @@ const PROCEDURAL_TEXTURE_COUNT: usize = 3;
 pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAssetScene, EngineError>
 {
     let catalog = AssetVaultCatalog::load_default_cached()?;
+    let foliage_config = load_default_foliage_config()?;
     let archive_record = source_archive_record(&catalog, STYLIZED_ASSET_ID)?;
     let castle_archive_record = source_archive_record(&catalog, CASTLE_KIT_ASSET_ID)?;
     let dungeon_archive_record = source_archive_record(&catalog, MODULAR_DUNGEON_KIT_ASSET_ID)?;
@@ -124,7 +126,7 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     add_rift_fissure_layers(&mut build)?;
     add_path(&mut build)?;
     let foliage_index_start = build.indices.len() as u32;
-    add_foliage_layer(&mut build)?;
+    let foliage_layer = add_foliage_layer(&mut build, &foliage_config)?;
     let foliage_index_count = build.indices.len() as u32 - foliage_index_start;
     add_selection_ring(&mut build)?;
     add_selection_halo_layer(&mut build)?;
@@ -323,7 +325,13 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     let metallic_roughness_texture_width = metallic_roughness.width;
     let metallic_roughness_texture_height = metallic_roughness.height;
     let metallic_roughness_texture_bytes = metallic_roughness.rgba8.len();
-    let world_map = composition_map_report(bounds_min.to_array(), bounds_max.to_array())?;
+    let world_map = composition_map_report(
+        bounds_min.to_array(),
+        bounds_max.to_array(),
+        &foliage_config,
+    )?;
+    let foliage_report =
+        foliage_config.to_report(foliage_layer.placed_clump_count, foliage_index_count);
 
     let scene = EditorWorldSceneBuffers::new_with_layers(
         SCENE_NAME,
@@ -373,6 +381,7 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
             mesh_primitives,
             fitted_bounds_min: bounds_min.to_array(),
             fitted_bounds_max: bounds_max.to_array(),
+            foliage: Some(foliage_report),
             world_map,
         },
         scene,
