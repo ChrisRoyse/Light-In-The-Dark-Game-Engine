@@ -19,6 +19,8 @@ use crate::main_editor_thumbnails::ThumbnailCache;
 
 #[path = "main_editor_asset_entries.rs"]
 mod main_editor_asset_entries;
+#[path = "main_editor_build.rs"]
+mod main_editor_build;
 #[path = "main_editor_content_browser.rs"]
 mod main_editor_content_browser;
 #[path = "main_editor_evidence.rs"]
@@ -103,6 +105,8 @@ pub struct EditorShellRuntime {
     model_previewer: Option<litd_editor::asset_previewer::ModelPreviewRuntime>,
     model_previewer_error: String,
     model_previewer_load_count: u32,
+    map_build_status: String,
+    map_build_operation_count: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -204,6 +208,8 @@ pub struct EditorShellRuntimeEvidence {
     pub state_path: String,
     pub state_loaded_from_disk: bool,
     pub state_save_count: u32,
+    pub map_build_status: String,
+    pub map_build_operation_count: u32,
 }
 
 impl EditorShellRuntime {
@@ -273,6 +279,8 @@ impl EditorShellRuntime {
             model_previewer: None,
             model_previewer_error: String::new(),
             model_previewer_load_count: 0,
+            map_build_status: "idle".to_string(),
+            map_build_operation_count: 0,
         };
         runtime.refresh_model_previewer();
         Ok(runtime)
@@ -361,7 +369,7 @@ impl EditorShellRuntime {
     }
 
     fn operational_control_count(&self) -> u32 {
-        6 + self.plan.mode_tabs.len() as u32
+        7 + self.plan.mode_tabs.len() as u32
             + self.plan.active_inspector.primary_controls.len() as u32
     }
 

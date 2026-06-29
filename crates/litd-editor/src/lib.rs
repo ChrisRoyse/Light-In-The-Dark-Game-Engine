@@ -14,6 +14,7 @@ pub mod capabilities;
 pub mod clipboard;
 pub mod gltf_validation;
 pub mod history;
+pub mod map_build;
 pub mod mcp_tools;
 pub mod modules;
 pub mod panels;

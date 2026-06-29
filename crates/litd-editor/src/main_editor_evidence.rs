@@ -185,6 +185,8 @@ impl EditorShellRuntime {
             state_path: self.shell_state.path_display(),
             state_loaded_from_disk: self.shell_state.loaded_from_disk(),
             state_save_count: self.shell_state.save_count(),
+            map_build_status: self.map_build_status().to_string(),
+            map_build_operation_count: self.map_build_operation_count,
         })
     }
 
@@ -315,6 +317,8 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_state_path={}\n\
          shell_state_loaded_from_disk={}\n\
          shell_state_save_count={}\n\
+         shell_map_build_status={}\n\
+         shell_map_build_operation_count={}\n\
          shell_dock_panel_count={}\n\
          shell_dock_panels={}\n\
          shell_dock_panels_physical={}\n\
@@ -428,6 +432,8 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.state_path,
         evidence.state_loaded_from_disk,
         evidence.state_save_count,
+        evidence.map_build_status,
+        evidence.map_build_operation_count,
         evidence.dock_panel_count,
         evidence.dock_panels,
         evidence.dock_panels_physical,

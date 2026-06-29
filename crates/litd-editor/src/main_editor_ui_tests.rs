@@ -24,6 +24,8 @@ fn runtime_evidence_reports_operational_egui_shell() {
     assert!(foliage.gpu_instancing_required);
     assert_eq!(evidence.world_layer_state, "foliage=true");
     assert!(evidence.world_foliage_visible);
+    assert_eq!(evidence.map_build_status, "idle");
+    assert_eq!(evidence.map_build_operation_count, 0);
     assert_eq!(
         evidence.minimap_source_id,
         "litd.asset.composition.stylized_nature_ed11_v1"

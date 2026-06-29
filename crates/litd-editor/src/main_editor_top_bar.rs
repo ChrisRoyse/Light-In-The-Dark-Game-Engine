@@ -37,6 +37,8 @@ impl EditorShellRuntime {
                     );
                 }
                 ui.add_space(layout.trailing_fill(ui.available_width()));
+                self.show_map_build_menu(ui, layout.build_width);
+                ui.add_space(6.0);
                 self.show_view_layers_menu(ui, layout.view_width);
                 ui.add_space(6.0);
                 if layout.show_rig {
@@ -155,6 +157,7 @@ struct TopBarLayout {
     title_font: f32,
     mode_font: f32,
     rig_width: f32,
+    build_width: f32,
     view_width: f32,
     play_width: f32,
     play_label: &'static str,
@@ -166,7 +169,7 @@ struct TopBarLayout {
 
 impl TopBarLayout {
     fn new(available: f32, row_height: f32, _modes: &[EditorMode], running: bool) -> Self {
-        let compact_labels = available < 900.0 || row_height < 24.0;
+        let compact_labels = available < 980.0 || row_height < 24.0;
         let show_rig = available >= 1268.0 && row_height >= 30.0;
         let full_title = available >= 1120.0 && row_height >= 28.0;
         let full_play = available >= 1268.0 && row_height >= 30.0;
@@ -183,6 +186,7 @@ impl TopBarLayout {
             96.0
         };
         let rig_width = if show_rig { 128.0 } else { 0.0 };
+        let build_width = 78.0;
         let view_width = 74.0;
         #[cfg(test)]
         let mode_width_total: f32 = _modes
@@ -195,9 +199,10 @@ impl TopBarLayout {
             + mode_width_total
             + rig_width
             + if show_rig { 6.0 } else { 0.0 }
+            + build_width
             + view_width
             + play_width
-            + 6.0 * 7.0;
+            + 6.0 * 8.0;
         Self {
             compact_labels,
             show_rig,
@@ -212,6 +217,7 @@ impl TopBarLayout {
             title_font: if full_title { 21.0 } else { 16.0 },
             mode_font: if row_height < 30.0 { 12.0 } else { 15.0 },
             rig_width,
+            build_width,
             view_width,
             play_width,
             play_label: play_button_label(running, full_play),
@@ -229,6 +235,8 @@ impl TopBarLayout {
     fn trailing_fill(self, remaining_after_modes: f32) -> f32 {
         let trailing_controls = self.play_width
             + self.view_width
+            + self.build_width
+            + 6.0
             + 6.0
             + if self.show_rig {
                 self.rig_width + 6.0
@@ -302,7 +310,7 @@ mod tests {
     fn top_bar_keeps_primary_controls_inside_enforced_minimum() {
         let layout = TopBarLayout::new(950.0, 27.0, &MODES, false);
 
-        assert!(!layout.compact_labels);
+        assert!(layout.compact_labels);
         assert!(!layout.show_rig);
         assert_eq!(layout.title_label, "LitD");
         assert_eq!(layout.play_label, "Play >");
