@@ -133,6 +133,17 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
     assert_eq!(report.world_map.areas.len(), 12);
     assert_eq!(report.world_map.points.len(), 132);
     assert_eq!(report.world_map.rings.len(), 2);
+    assert!(
+        report
+            .world_map
+            .rings
+            .iter()
+            .any(|ring| ring.kind == "selection"
+                && ring.center_xz[1] >= 30.0
+                && ring.radius >= 9.0),
+        "ED11 world view needs a visible foreground selection ring; rings={:?}",
+        report.world_map.rings
+    );
     assert!(report.world_map.feature_count() >= 210);
     assert!(
         report

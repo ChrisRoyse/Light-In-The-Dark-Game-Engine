@@ -78,16 +78,16 @@ pub(super) const RIFT_SURFACES: [TerrainRiftQuad; 8] = [
 
 pub(super) const SELECTION_RINGS: [TerrainSelectionRing; 2] = [
     TerrainSelectionRing {
-        center_xz: [5.0, -2.0],
-        inner_radius: 10.4,
-        outer_radius: 11.2,
-        y_offset: 0.34,
+        center_xz: [4.0, 34.0],
+        inner_radius: 8.65,
+        outer_radius: 9.55,
+        y_offset: 0.70,
     },
     TerrainSelectionRing {
-        center_xz: [8.0, -15.0],
-        inner_radius: 4.4,
-        outer_radius: 4.85,
-        y_offset: 0.38,
+        center_xz: [6.0, 16.0],
+        inner_radius: 4.05,
+        outer_radius: 4.50,
+        y_offset: 0.72,
     },
 ];
 
@@ -257,23 +257,35 @@ fn add_ring(
     outer: f32,
     y_offset: f32,
 ) -> Result<(), EngineError> {
-    let segments = 72_u32;
+    let segments = 96_u32;
+    let halo_pad = ((outer - inner) * 0.38).max(0.20);
     for segment in 0..segments {
         let a0 = segment as f32 / segments as f32 * std::f32::consts::TAU;
         let a1 = (segment + 1) as f32 / segments as f32 * std::f32::consts::TAU;
         push_quad(
             build,
             [
-                ring_point(center, inner, a0, y_offset),
-                ring_point(center, outer, a0, y_offset),
-                ring_point(center, outer, a1, y_offset),
-                ring_point(center, inner, a1, y_offset),
+                ring_point(center, inner - halo_pad, a0, y_offset),
+                ring_point(center, outer + halo_pad, a0, y_offset),
+                ring_point(center, outer + halo_pad, a1, y_offset),
+                ring_point(center, inner - halo_pad, a1, y_offset),
             ],
-            [1.25, 0.84, 0.26, 1.65],
-            [0.0, 0.42, 0.0, 0.0],
+            [0.54, 0.30, 0.12, 0.34],
+            [0.0, 0.64, 0.0, 0.0],
+        )?;
+        push_quad(
+            build,
+            [
+                ring_point(center, inner, a0, y_offset + 0.10),
+                ring_point(center, outer, a0, y_offset + 0.10),
+                ring_point(center, outer, a1, y_offset + 0.10),
+                ring_point(center, inner, a1, y_offset + 0.10),
+            ],
+            [1.62, 0.98, 0.34, 2.05],
+            [0.0, 0.40, 0.0, 0.0],
         )?;
     }
-    build.mesh_primitives += 1;
+    build.mesh_primitives += 2;
     Ok(())
 }
 
