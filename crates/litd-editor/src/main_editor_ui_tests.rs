@@ -45,7 +45,7 @@ fn runtime_evidence_reports_operational_egui_shell() {
     assert_eq!(evidence.last_minimap_navigation, "none");
     assert_eq!(
         evidence.minimap_viewport_world_rect,
-        "-46.4,-48.4->46.4,12.4"
+        "-40.3,-48.4->40.3,4.4"
     );
     assert_eq!(evidence.asset_vault_record_count, catalog.record_count());
     assert_eq!(
@@ -92,7 +92,7 @@ fn empty_minimap_scene_keeps_world_outline_and_zero_visible_counts() {
     );
     assert_eq!(
         evidence.minimap_viewport_world_rect,
-        "-46.4,-48.4->46.4,12.4"
+        "-40.3,-48.4->40.3,4.4"
     );
 }
 
@@ -127,8 +127,8 @@ fn minimap_viewport_world_rect_tracks_camera_distance() {
     runtime.plan.viewport.camera.distance = 96.0;
     let after = runtime.evidence().minimap_viewport_world_rect;
 
-    assert_eq!(before, "-46.4,-48.4->46.4,12.4");
-    assert_eq!(after, "-24.4,-34.0->24.4,-2.0");
+    assert_eq!(before, "-40.3,-48.4->40.3,4.4");
+    assert_eq!(after, "-24.4,-38.0->24.4,-6.0");
 }
 
 #[test]
@@ -145,7 +145,7 @@ fn playtest_snaps_to_game_camera_and_stop_restores_edit_view() {
     assert_eq!(runtime.plan.viewport.camera.distance, 104.0);
     assert_eq!(runtime.plan.viewport.camera.pitch_degrees, -82.0);
     assert_ne!(runtime.plan.viewport.camera, edit_camera);
-    assert!(running.saved_edit_snapshot.contains("distance=190.0"));
+    assert!(running.saved_edit_snapshot.contains("distance=165.0"));
     assert!(running.play_session.contains("bodies=1"));
     assert!(running.play_session.contains("visible_instances=1"));
     assert_eq!(running.selected_asset_index, 3);
@@ -210,7 +210,7 @@ fn mode_switch_updates_inspector_source_of_truth() {
     assert_eq!(evidence.active_mode, EditorMode::AiCoAuthor);
     assert_eq!(evidence.active_inspector_title, "AI Co-Author");
     assert_eq!(evidence.mode_switch_count, 1);
-    assert!(evidence.camera.contains("distance=190.0"));
+    assert!(evidence.camera.contains("distance=165.0"));
 }
 
 #[test]
@@ -227,7 +227,7 @@ fn minimap_center_click_recenters_camera_and_records_evidence() {
     assert!(navigated);
     assert!((runtime.plan.viewport.camera.target_world.x - expected[0]).abs() < 0.01);
     assert!((runtime.plan.viewport.camera.target_world.z - expected[1]).abs() < 0.01);
-    assert_eq!(runtime.plan.viewport.camera.distance, 190.0);
+    assert_eq!(runtime.plan.viewport.camera.distance, 165.0);
     assert_eq!(evidence.minimap_navigation_count, 1);
     assert_eq!(
         evidence.last_minimap_navigation,
