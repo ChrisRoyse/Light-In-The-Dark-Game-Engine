@@ -11,6 +11,7 @@ pub use crate::clipboard::{
     ClipboardPasteOptions, ClipboardPasteReport, ClipboardPayload, ClipboardPlacement,
     ClipboardTransform, copy_selection, paste_clipboard, paste_clipboard_with_options,
 };
+use crate::terrain_bulk_ops::{EditorTerrainCell, validate_terrain_cells};
 use crate::terrain_variation::{
     TerrainRandomGroup, TerrainTileVariation, validate_random_groups, validate_tile_variations,
 };
@@ -26,6 +27,8 @@ pub struct EditorDocument {
     pub regions: BTreeMap<String, EditorRegion>,
     #[serde(default)]
     pub terrain_stamps: BTreeMap<String, EditorTerrainStamp>,
+    #[serde(default)]
+    pub terrain_cells: BTreeMap<String, EditorTerrainCell>,
     #[serde(default)]
     pub terrain_tile_variations: BTreeMap<String, TerrainTileVariation>,
     #[serde(default)]
@@ -102,6 +105,7 @@ impl EditorDocument {
             objects: BTreeMap::new(),
             regions: BTreeMap::new(),
             terrain_stamps: BTreeMap::new(),
+            terrain_cells: BTreeMap::new(),
             terrain_tile_variations: BTreeMap::new(),
             random_groups: BTreeMap::new(),
         };
@@ -130,6 +134,12 @@ impl EditorDocument {
     pub fn upsert_terrain_stamp(&mut self, stamp: EditorTerrainStamp) -> Result<(), EngineError> {
         stamp.validate()?;
         self.terrain_stamps.insert(stamp.id.clone(), stamp);
+        Ok(())
+    }
+
+    pub fn upsert_terrain_cell(&mut self, cell: EditorTerrainCell) -> Result<(), EngineError> {
+        cell.validate()?;
+        self.terrain_cells.insert(cell.id.clone(), cell);
         Ok(())
     }
 
@@ -182,6 +192,7 @@ impl EditorDocument {
         for stamp in self.terrain_stamps.values() {
             stamp.validate()?;
         }
+        validate_terrain_cells(&self.terrain_cells, &self.terrain_tile_variations)?;
         validate_tile_variations(&self.terrain_tile_variations)?;
         validate_random_groups(&self.random_groups)?;
         Ok(())

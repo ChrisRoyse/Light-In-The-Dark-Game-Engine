@@ -23,6 +23,7 @@ pub struct MapScriptSummary {
     pub object_count: usize,
     pub region_count: usize,
     pub terrain_stamp_count: usize,
+    pub terrain_cell_count: usize,
     pub terrain_variation_count: usize,
     pub random_group_count: usize,
     pub line_count: usize,
@@ -71,10 +72,11 @@ pub fn generate_lua_script(document: &EditorDocument) -> Result<String, EngineEr
         document.calyx_document_id, document.revision_id
     ));
     out.push_str(&format!(
-        "-- litd_map_counts objects={} regions={} terrain_stamps={} terrain_variations={} random_groups={}\n",
+        "-- litd_map_counts objects={} regions={} terrain_stamps={} terrain_cells={} terrain_variations={} random_groups={}\n",
         document.objects.len(),
         document.regions.len(),
         document.terrain_stamps.len(),
+        document.terrain_cells.len(),
         document.terrain_tile_variations.len(),
         document.random_groups.len()
     ));
@@ -88,6 +90,7 @@ pub fn generate_lua_script(document: &EditorDocument) -> Result<String, EngineEr
     write_objects(&mut out, document);
     write_regions(&mut out, document);
     write_terrain_stamps(&mut out, document);
+    write_terrain_cells(&mut out, document);
     write_terrain_tile_variations(&mut out, document);
     write_random_groups(&mut out, document);
     out.push_str("}\nreturn map\n");
@@ -112,6 +115,7 @@ pub fn parse_generated_map_script(script: &str) -> Result<MapScriptSummary, Engi
         object_count: parse_usize(&counts, "objects")?,
         region_count: parse_usize(&counts, "regions")?,
         terrain_stamp_count: parse_usize(&counts, "terrain_stamps")?,
+        terrain_cell_count: parse_usize(&counts, "terrain_cells")?,
         terrain_variation_count: parse_usize(&counts, "terrain_variations")?,
         random_group_count: parse_usize(&counts, "random_groups")?,
         line_count: script.lines().count(),
@@ -132,6 +136,7 @@ fn validate_script_summary(
         || summary.object_count != document.objects.len()
         || summary.region_count != document.regions.len()
         || summary.terrain_stamp_count != document.terrain_stamps.len()
+        || summary.terrain_cell_count != document.terrain_cells.len()
         || summary.terrain_variation_count != document.terrain_tile_variations.len()
         || summary.random_group_count != document.random_groups.len()
     {
@@ -188,6 +193,23 @@ fn write_terrain_stamps(out: &mut String, document: &EditorDocument) {
             stamp.height_tiles,
             fmt_f32(stamp.height_delta),
             lua_properties(&stamp.properties)
+        ));
+    }
+    out.push_str("  },\n");
+}
+
+fn write_terrain_cells(out: &mut String, document: &EditorDocument) {
+    out.push_str("  terrain_cells = {\n");
+    for cell in document.terrain_cells.values() {
+        out.push_str(&format!(
+            "    {{ id = {}, tile_x = {}, tile_z = {}, tile_id = {}, cliff_type = {}, cliff_level = {}, height = {} }},\n",
+            lua_quote(&cell.id),
+            cell.tile_x,
+            cell.tile_z,
+            lua_quote(&cell.tile_id),
+            lua_quote(&cell.cliff_type),
+            cell.cliff_level,
+            fmt_f32(cell.height)
         ));
     }
     out.push_str("  },\n");

@@ -23,4 +23,6 @@ pub mod scenario;
 pub mod scenario_availability;
 pub mod shell;
 pub mod sound_editor;
+pub mod terrain_bulk_ops;
+mod terrain_bulk_types;
 pub mod terrain_variation;

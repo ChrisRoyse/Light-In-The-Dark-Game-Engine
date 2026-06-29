@@ -29,6 +29,12 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "litd.editor.world.read_world",
                 ),
                 mut_tool(
+                    "editor.world.bulk_edit_terrain",
+                    "Run bulk terrain and world-object operations",
+                    "egui://editor.world/bulk_edit_terrain",
+                    "litd.editor.world.read_world",
+                ),
+                mut_tool(
                     "editor.world.place_actor_region_camera",
                     "Place doodads, destructibles, regions, and cameras",
                     "egui://editor.world/place_actor_region_camera",

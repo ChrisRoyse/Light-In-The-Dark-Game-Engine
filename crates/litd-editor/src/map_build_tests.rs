@@ -11,6 +11,7 @@ use crate::{
     },
     asset_vault::AssetVaultCatalog,
     history::{EditorDocument, EditorObject, EditorRegion, EditorTerrainStamp, stable_fingerprint},
+    terrain_bulk_ops::EditorTerrainCell,
     terrain_variation::{
         TerrainRandomGroup, TerrainRandomGroupMember, TerrainRandomGroupMemberKind,
         TerrainTileVariation,
@@ -37,6 +38,7 @@ fn script_export_writes_reopens_and_parses_known_project() {
     assert_eq!(parsed.object_count, 2);
     assert_eq!(parsed.region_count, 1);
     assert_eq!(parsed.terrain_stamp_count, 1);
+    assert_eq!(parsed.terrain_cell_count, 2);
     assert_eq!(parsed.terrain_variation_count, 2);
     assert_eq!(parsed.random_group_count, 1);
     assert!(readback.contains("doodad_rock"));
@@ -75,6 +77,7 @@ fn shadow_bake_and_save_map_are_reproducible_and_readable() {
     validate_static_shadow_bake_for_document(&shadow_readback, &document).unwrap();
     assert_eq!(shadow_readback, receipt.shadow_receipt.bake);
     assert_eq!(map_readback, receipt.saved_map);
+    assert_eq!(map_readback.document.terrain_cells.len(), 2);
     assert_eq!(map_readback.document.terrain_tile_variations.len(), 2);
     assert_eq!(map_readback.document.random_groups.len(), 1);
     assert_eq!(
@@ -145,6 +148,7 @@ fn empty_project_exports_and_bakes_empty_state() {
     let shadow_readback = load_static_shadow_bake(&shadow_path).unwrap();
 
     assert_eq!(export.summary.object_count, 0);
+    assert_eq!(export.summary.terrain_cell_count, 0);
     assert_eq!(export.summary.terrain_variation_count, 0);
     assert_eq!(export.summary.random_group_count, 0);
     assert_eq!(shadow_readback.casters.len(), 0);
@@ -233,6 +237,28 @@ fn fixture_document(revision: &str) -> EditorDocument {
             5,
             3,
             2.25,
+        ))
+        .unwrap();
+    document
+        .upsert_terrain_cell(EditorTerrainCell::new(
+            "cell_spawn_grass",
+            0,
+            0,
+            "tileset.grass",
+            "cliff.grass",
+            1,
+            3.5,
+        ))
+        .unwrap();
+    document
+        .upsert_terrain_cell(EditorTerrainCell::new(
+            "cell_path_dirt",
+            1,
+            0,
+            "tileset.dirt",
+            "cliff.dirt",
+            0,
+            2.0,
         ))
         .unwrap();
     document
