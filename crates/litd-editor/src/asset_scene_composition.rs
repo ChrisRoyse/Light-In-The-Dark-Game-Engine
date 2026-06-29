@@ -21,6 +21,8 @@ mod dressing;
 mod geometry;
 #[path = "asset_scene_composition_gothic.rs"]
 mod gothic;
+#[path = "asset_scene_composition_kenney.rs"]
+mod kenney;
 #[path = "asset_scene_composition_light_layers.rs"]
 mod light_layers;
 #[path = "asset_scene_composition_obj.rs"]
@@ -46,6 +48,7 @@ use citadel_detail::add_citadel_gothic_detail;
 use dressing::dressing_placements;
 use geometry::{CompositionBuild, CompositionStats, append_asset_tinted, bounds};
 use gothic::gothic_placements;
+use kenney::{TOWER_DEFENSE_GLB_ROOT, TOWER_DEFENSE_KIT_ASSET_ID, kenney_skyline_placements};
 use light_layers::add_atmospheric_light_layers;
 use obj::append_obj_asset_tinted;
 use placements::asset_placements;
@@ -78,6 +81,7 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     let castle_archive_record = source_archive_record(&catalog, CASTLE_KIT_ASSET_ID)?;
     let dungeon_archive_record = source_archive_record(&catalog, MODULAR_DUNGEON_KIT_ASSET_ID)?;
     let village_archive_record = source_archive_record(&catalog, MEDIEVAL_VILLAGE_ASSET_ID)?;
+    let tower_defense_archive_record = source_archive_record(&catalog, TOWER_DEFENSE_KIT_ASSET_ID)?;
     let mut build = CompositionBuild::default();
     let mut stats = CompositionStats::default();
     let mut texture_atlas = TextureAtlasBuilder::new();
@@ -94,6 +98,9 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     stats
         .source_paths
         .insert(village_archive_record.relative_path.clone());
+    stats
+        .source_paths
+        .insert(tower_defense_archive_record.relative_path.clone());
 
     add_island_terrain(&mut build)?;
     add_floating_cliff_silhouette(&mut build)?;
@@ -159,6 +166,24 @@ pub(super) fn load_composed_editor_world_asset_scene() -> Result<LoadedEditorAss
     for placement in village_placements() {
         let relative_path = format!("{MEDIEVAL_VILLAGE_GLTF_ROOT}/{}", placement.file_name);
         let record = extracted_record(&catalog, &relative_path)?;
+        let import = append_asset_tinted(
+            record,
+            placement.asset_placement(),
+            placement.color_tint,
+            &mut build,
+            &mut texture_atlas,
+        )?;
+        stats.source_paths.insert(record.relative_path.clone());
+        stats.source_paths.extend(import.source_paths);
+        stats.material_count += import.material_count;
+        stats.texture_count += import.texture_count;
+        stats.image_count += import.image_count;
+        stats.degenerate_triangle_count += import.degenerate_triangle_count;
+    }
+
+    for placement in kenney_skyline_placements() {
+        let relative_path = format!("{TOWER_DEFENSE_GLB_ROOT}/{}", placement.file_name);
+        let record = manifest_file_record(&catalog, &relative_path)?;
         let import = append_asset_tinted(
             record,
             placement.asset_placement(),
@@ -352,6 +377,15 @@ fn composition_map_report(
     );
     points.extend(
         village_placements()
+            .iter()
+            .map(|placement| EditorWorldMapPoint {
+                kind: placement.map_kind.to_string(),
+                world_xz: [placement.translation[0], placement.translation[2]],
+                radius: placement.map_radius,
+            }),
+    );
+    points.extend(
+        kenney_skyline_placements()
             .iter()
             .map(|placement| EditorWorldMapPoint {
                 kind: placement.map_kind.to_string(),
