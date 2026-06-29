@@ -9,6 +9,7 @@ use crate::main_editor_assets::draw_asset_icon;
 
 impl EditorShellRuntime {
     pub fn show(&mut self, ctx: &egui::Context) {
+        self.handle_camera_navigation_shortcuts(ctx);
         self.show_top_bar(ctx);
         self.show_left_hierarchy(ctx);
         self.show_viewport_input_layer(ctx);
@@ -242,6 +243,7 @@ impl EditorShellRuntime {
         compact_slider(ui, "Scale Max", &mut self.scale_max, 0.2..=2.5);
         compact_slider(ui, "Density", &mut self.density, 0.0..=100.0);
         foliage_brush_buttons(ui, self);
+        self.camera_navigation_controls(ui);
         self.selected_asset_provenance(ui);
         ui.separator();
         let columns = ((panel_width(ui) + 8.0) / 58.0).floor().clamp(2.0, 4.0) as usize;

@@ -14,9 +14,13 @@ mod shell_camera;
 mod shell_state;
 
 pub use shell_camera::{
-    ED11_BIRD_EYE_CAMERA_PROFILE_ID, WorldViewCameraControlInput, apply_world_view_camera_control,
-    clamp_world_view_camera_to_profile, ed11_bird_eye_default_camera,
-    previous_schema_eight_stock_camera, set_world_view_camera_target_xz,
+    ED11_BIRD_EYE_CAMERA_PROFILE_ID, WORLD_VIEW_CAMERA_BOOKMARK_SLOT_COUNT,
+    WorldViewCameraBookmark, WorldViewCameraControlInput, WorldViewFrameSelection,
+    apply_world_view_camera_control, clamp_world_view_camera_to_profile,
+    ed11_bird_eye_default_camera, frame_world_view_camera_on_selection,
+    previous_schema_eight_stock_camera, restore_world_view_camera_bookmark,
+    save_world_view_camera_bookmark, set_world_view_camera_target_xz,
+    validate_world_view_camera_bookmarks, world_view_camera_bookmark_summary,
 };
 pub use shell_state::{
     DockPanelPersistence, EditorShellPersistence, ToolInspectorState, WorldViewCameraState,

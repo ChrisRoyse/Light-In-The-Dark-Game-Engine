@@ -426,7 +426,7 @@ fn play_camera_rig_selection_persists_to_shell_state_file() {
         )
         .unwrap();
     let saved = std::fs::read_to_string(&state_path).unwrap();
-    assert!(saved.contains("\"schema_version\": 9"));
+    assert!(saved.contains("\"schema_version\": 10"));
     assert!(saved.contains("\"play_camera_rig\": \"FirstPerson\""));
 
     let mut reader = ShellStateStore::new(state_path.clone());

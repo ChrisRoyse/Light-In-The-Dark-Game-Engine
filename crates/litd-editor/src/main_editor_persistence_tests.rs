@@ -20,7 +20,7 @@ fn shell_state_store_writes_and_restores_real_file() {
     writer.save_plan(&popped).unwrap();
 
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 9"));
+    assert!(text.contains("\"schema_version\": 10"));
     assert!(text.contains("\"active_mode\": \"Vfx\""));
     assert!(text.contains("\"world_layers\""));
     assert!(text.contains("\"foliage\": true"));
@@ -60,7 +60,7 @@ fn shell_state_store_persists_world_layer_visibility() {
         .unwrap();
 
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 9"));
+    assert!(text.contains("\"schema_version\": 10"));
     assert!(text.contains("\"foliage\": false"));
     assert!(text.contains("\"grid\": false"));
     assert!(text.contains("\"letterbox_mode\": true"));
@@ -99,7 +99,7 @@ fn schema_six_foliage_only_world_layers_upgrade_with_visible_defaults() {
     assert!(layers.grid);
     assert!(!layers.letterbox_mode);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 9"));
+    assert!(text.contains("\"schema_version\": 10"));
     assert!(text.contains("\"foliage\": false"));
     assert!(text.contains("\"terrain\": true"));
     fs::remove_file(path).unwrap();
@@ -125,7 +125,7 @@ fn schema_eight_stock_camera_migrates_to_current_bird_eye_profile() {
     assert_eq!(restored.viewport.camera, base.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
     println!("schema8_camera_migration after_state={text}");
-    assert!(text.contains("\"schema_version\": 9"));
+    assert!(text.contains("\"schema_version\": 10"));
     assert!(text.contains("\"distance\": 168.0"));
     assert!(text.contains("\"yaw_degrees\": 45.0"));
     assert!(text.contains("\"pitch_degrees\": -60.0"));
@@ -152,7 +152,7 @@ fn schema_one_legacy_default_camera_migrates_to_current_default() {
     assert!(store.loaded_from_disk());
     assert_eq!(restored.viewport.camera, base.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 9"));
+    assert!(text.contains("\"schema_version\": 10"));
     assert!(text.contains("\"distance\": 168.0"));
     assert!(text.contains("\"yaw_degrees\": 45.0"));
     assert!(text.contains("\"pitch_degrees\": -60.0"));
@@ -179,7 +179,7 @@ fn schema_two_previous_default_camera_migrates_to_current_vista() {
     assert!(store.loaded_from_disk());
     assert_eq!(restored.viewport.camera, base.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 9"));
+    assert!(text.contains("\"schema_version\": 10"));
     assert!(text.contains("\"distance\": 168.0"));
     assert!(!text.contains("\"distance\": 128.0"));
     fs::remove_file(path).unwrap();
@@ -204,7 +204,7 @@ fn schema_three_previous_default_camera_migrates_to_current_vista() {
     assert!(store.loaded_from_disk());
     assert_eq!(restored.viewport.camera, base.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 9"));
+    assert!(text.contains("\"schema_version\": 10"));
     assert!(text.contains("\"distance\": 168.0"));
     assert!(!text.contains("\"distance\": 190.0"));
     fs::remove_file(path).unwrap();
@@ -229,7 +229,7 @@ fn schema_four_previous_default_camera_migrates_to_current_vista() {
     assert!(store.loaded_from_disk());
     assert_eq!(restored.viewport.camera, base.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 9"));
+    assert!(text.contains("\"schema_version\": 10"));
     assert!(text.contains("\"distance\": 168.0"));
     assert!(!text.contains("\"distance\": 150.0"));
     fs::remove_file(path).unwrap();
@@ -254,7 +254,7 @@ fn schema_one_custom_camera_is_preserved_while_file_is_upgraded() {
 
     assert_eq!(restored.viewport.camera, custom_plan.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 9"));
+    assert!(text.contains("\"schema_version\": 10"));
     assert!(text.contains("\"distance\": 140.0"));
     assert!(text.contains("\"yaw_degrees\": 22.0"));
     fs::remove_file(path).unwrap();
@@ -280,9 +280,47 @@ fn schema_three_custom_camera_is_preserved_while_file_is_upgraded() {
 
     assert_eq!(restored.viewport.camera, custom_plan.viewport.camera);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("\"schema_version\": 9"));
+    assert!(text.contains("\"schema_version\": 10"));
     assert!(text.contains("\"distance\": 136.0"));
     assert!(text.contains("-32.0"));
+    fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn shell_state_store_persists_camera_bookmark_with_file_readback() {
+    let path = test_state_path("camera-bookmark-persistence");
+    let settings = UiRenderSettings {
+        viewport_width: 1920.0,
+        viewport_height: 1080.0,
+    };
+    let mut plan = build_editor_shell_plan(settings).unwrap();
+    let mut store = ShellStateStore::new(path.clone());
+    store.load_or_initialize(settings, plan.clone()).unwrap();
+    plan.viewport.camera.target_world = Vec3::new(32.0, 0.0, -48.0);
+    plan.viewport.camera.distance = 96.0;
+
+    println!(
+        "issue1216 bookmark_persistence before path={} bookmarks={}",
+        path.display(),
+        store.camera_bookmark_summary()
+    );
+    store.save_camera_bookmark(1, plan.viewport.camera).unwrap();
+    store.save_plan(&plan).unwrap();
+
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(text.contains("\"camera_bookmarks\""));
+    assert!(text.contains("\"slot\": 1"));
+    println!("issue1216 bookmark_persistence after_file={text}");
+
+    let mut reloaded = ShellStateStore::new(path.clone());
+    let _ = reloaded.load_or_initialize(settings, build_editor_shell_plan(settings).unwrap());
+    let restored = reloaded.restore_camera_bookmark(1).unwrap();
+    assert_eq!(restored, plan.viewport.camera);
+    println!(
+        "issue1216 bookmark_persistence after_restore bookmarks={} restored={:?}",
+        reloaded.camera_bookmark_summary(),
+        restored
+    );
     fs::remove_file(path).unwrap();
 }
 
@@ -328,6 +366,7 @@ fn write_test_state_record(path: &Path, schema_version: u32, plan: &EditorShellP
         persistence: persist_shell_state(plan).unwrap(),
         world_layers: None,
         play_camera_rig: None,
+        camera_bookmarks: None,
     };
     let json = serde_json::to_string_pretty(&record).unwrap();
     fs::write(path, json).unwrap();

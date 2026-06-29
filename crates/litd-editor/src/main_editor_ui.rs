@@ -25,6 +25,8 @@ mod main_editor_ai_coauthor;
 mod main_editor_asset_entries;
 #[path = "main_editor_build.rs"]
 mod main_editor_build;
+#[path = "main_editor_camera_navigation.rs"]
+mod main_editor_camera_navigation;
 #[path = "main_editor_content_browser.rs"]
 mod main_editor_content_browser;
 #[path = "main_editor_evidence.rs"]
