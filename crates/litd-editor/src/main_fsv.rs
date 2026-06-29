@@ -213,6 +213,8 @@ pub fn write_fsv_stats(
              input_confirm_down={}\n\
              module_count={}\n\
              module_started={}\n\
+             module_currently_started={}\n\
+             module_ever_started={}\n\
              module_clean_shutdown={}\n\
              module_start_calls={}\n\
              module_fixed_update_calls={}\n\
@@ -345,6 +347,8 @@ pub fn write_fsv_stats(
             snapshot.input.confirm_down,
             lifecycle.module_count,
             lifecycle.started,
+            lifecycle.started,
+            lifecycle.module_start_calls > 0,
             lifecycle.clean_shutdown,
             lifecycle.module_start_calls,
             lifecycle.module_fixed_update_calls,
@@ -393,6 +397,8 @@ pub fn write_fsv_lifecycle_stats(
              repo_head_matches_build={}\n\
              module_count={}\n\
              module_started={}\n\
+             module_currently_started={}\n\
+             module_ever_started={}\n\
              module_clean_shutdown={}\n\
              module_start_calls={}\n\
              module_fixed_update_calls={}\n\
@@ -426,6 +432,8 @@ pub fn write_fsv_lifecycle_stats(
                 .unwrap_or_else(|| "unknown".to_string()),
             lifecycle.module_count,
             lifecycle.started,
+            lifecycle.started,
+            lifecycle.module_start_calls > 0,
             lifecycle.clean_shutdown,
             lifecycle.module_start_calls,
             lifecycle.module_fixed_update_calls,
@@ -441,70 +449,4 @@ pub fn write_fsv_lifecycle_stats(
             editor_lifecycle.process_exit_code,
         ),
     )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::path::PathBuf;
-
-    #[test]
-    fn lifecycle_stats_without_snapshot_write_failure_source_of_truth() {
-        let dir =
-            std::env::temp_dir().join(format!("litd-editor-lifecycle-fsv-{}", std::process::id()));
-        let path = dir.join("stats.txt");
-        let _ = fs::remove_file(&path);
-
-        let build = BuildIdentity {
-            package_version: "0.0.1",
-            build_git_commit: "0123456789abcdef0123456789abcdef01234567",
-            build_git_dirty: true,
-            build_profile: "debug",
-            build_target: "x86_64-pc-windows-msvc",
-            build_timestamp_unix_seconds: "1782720000",
-            executable_path: PathBuf::from("C:/code/GameEditor/target/debug/litd-editor.exe"),
-            executable_sha256: "abc123".to_string(),
-            repo_root: Some(PathBuf::from("C:/code/GameEditor")),
-            repo_head_commit: Some("0123456789abcdef0123456789abcdef01234567".to_string()),
-            repo_head_matches_build: Some(true),
-        };
-        let lifecycle = LifecycleReport {
-            module_count: 1,
-            started: false,
-            clean_shutdown: false,
-            module_start_calls: 0,
-            module_fixed_update_calls: 0,
-            module_update_calls: 0,
-            module_shutdown_calls: 0,
-        };
-        let editor_lifecycle = EditorLifecycleEvidence {
-            state: "process_returned",
-            last_exit_reason: "renderer_init_failed",
-            close_requested_count: 0,
-            loop_exiting_seen: true,
-            shutdown_started_count: 1,
-            shutdown_finished_count: 1,
-            process_return_seen: true,
-            process_exit_code: "failure",
-        };
-
-        write_fsv_lifecycle_stats(
-            &path,
-            "Light in the Dark Editor - world view",
-            &build,
-            &lifecycle,
-            &editor_lifecycle,
-        )
-        .unwrap();
-
-        let stats = fs::read_to_string(&path).unwrap();
-        assert!(stats.contains("fsv_snapshot_available=false"));
-        assert!(stats.contains("fsv_snapshot_missing_reason=no_rendered_frame_snapshot"));
-        assert!(stats.contains("editor_last_exit_reason=renderer_init_failed"));
-        assert!(stats.contains("editor_process_return_seen=true"));
-        assert!(stats.contains("editor_process_exit_code=failure"));
-
-        let _ = fs::remove_file(path);
-        let _ = fs::remove_dir(dir);
-    }
 }

@@ -19,6 +19,8 @@ mod main_egui_window;
 mod main_egui_world_profile;
 mod main_fsv;
 mod main_fsv_app;
+#[cfg(test)]
+mod main_fsv_tests;
 mod main_lifecycle;
 
 use std::{process::ExitCode, sync::Arc, time::Instant};
