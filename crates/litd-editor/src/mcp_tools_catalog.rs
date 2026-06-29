@@ -123,10 +123,33 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "egui://editor.triggers/upsert_runtime_cue",
                     "litd.editor.triggers.read_trigger_runtime",
                 ),
+                mut_tool(
+                    "editor.runtime.import_sound",
+                    "Import a decoded sound asset into the sound library",
+                    "egui://editor.triggers/import_sound",
+                    "litd.editor.runtime.read_sound_editor",
+                ),
+                mut_tool(
+                    "editor.runtime.upsert_sound_variable",
+                    "Create or update named sound variables and playback params",
+                    "egui://editor.triggers/upsert_sound_variable",
+                    "litd.editor.runtime.read_sound_editor",
+                ),
+                mut_tool(
+                    "editor.runtime.preview_sound",
+                    "Start, stop, or seek sound editor preview transport",
+                    "egui://editor.triggers/preview_sound",
+                    "litd.editor.runtime.read_sound_editor",
+                ),
                 read_tool(
                     "editor.triggers.read_trigger_runtime",
                     "Read trigger variables, ECA graphs, and runtime cues",
                     "egui://editor.triggers/read_trigger_runtime",
+                ),
+                read_tool(
+                    "editor.runtime.read_sound_editor",
+                    "Read sound library, named sound variables, trigger bindings, and preview transport",
+                    "egui://editor.triggers/read_sound_editor",
                 ),
             ],
         ),

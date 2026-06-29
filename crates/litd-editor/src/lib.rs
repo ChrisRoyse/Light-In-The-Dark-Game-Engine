@@ -20,3 +20,4 @@ pub mod play;
 pub mod scenario;
 pub mod scenario_availability;
 pub mod shell;
+pub mod sound_editor;
