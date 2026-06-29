@@ -1,0 +1,128 @@
+use std::collections::BTreeSet;
+
+use litd_editor::asset_vault::{AssetVaultCatalog, AssetVaultRecord};
+use litd_engine::EngineError;
+
+use crate::main_editor_assets::AssetIcon;
+use crate::main_editor_thumbnails::AssetThumbnail;
+
+use super::invalid_shell_runtime;
+
+#[derive(Debug, Clone)]
+pub(super) struct AssetEntry {
+    pub(super) label: String,
+    pub(super) icon: AssetIcon,
+    pub(super) source: String,
+    pub(super) asset_id: String,
+    pub(super) asset_type: String,
+    pub(super) title: String,
+    pub(super) license: String,
+    pub(super) license_url: String,
+    pub(super) source_url: String,
+    pub(super) relative_path: String,
+    pub(super) bytes_on_disk: u64,
+    pub(super) sha256: String,
+    pub(super) status: String,
+    pub(super) thumbnail: AssetThumbnail,
+}
+
+pub(super) fn build_asset_entries(
+    catalog: &AssetVaultCatalog,
+) -> Result<Vec<AssetEntry>, EngineError> {
+    let mut entries = Vec::new();
+    let mut thumbnail_paths = BTreeSet::new();
+    for record in catalog.editor_palette_records(catalog.usable_record_count()) {
+        let Some(thumbnail) = AssetThumbnail::resolve(record)? else {
+            continue;
+        };
+        if !thumbnail_paths.insert(thumbnail.path().to_path_buf()) {
+            continue;
+        }
+        entries.push(AssetEntry {
+            label: asset_label(record),
+            icon: icon_for_asset(record),
+            source: record.source.clone(),
+            asset_id: record.asset_id.clone(),
+            asset_type: record.asset_type.clone(),
+            title: record.title.clone(),
+            license: record.license.clone(),
+            license_url: record.license_url.clone(),
+            source_url: record.source_url.clone(),
+            relative_path: record.relative_path.clone(),
+            bytes_on_disk: record.bytes_on_disk,
+            sha256: record.sha256.clone(),
+            status: record
+                .status
+                .clone()
+                .unwrap_or_else(|| "extracted".to_string()),
+            thumbnail,
+        });
+        if entries.len() == 96 {
+            break;
+        }
+    }
+    if entries.len() < 96 {
+        return invalid_shell_runtime(
+            "asset_catalog.unique_thumbnails",
+            format!(
+                "vault has {} usable records but only {} unique real thumbnail/previews",
+                catalog.usable_record_count(),
+                entries.len()
+            ),
+        );
+    }
+    if entries.is_empty() {
+        return invalid_shell_runtime(
+            "asset_catalog",
+            format!(
+                "vault has {} records but no editor-usable FBX/OBJ/glTF/image assets",
+                catalog.record_count()
+            ),
+        );
+    }
+    Ok(entries)
+}
+
+pub(super) fn compact_asset_label(label: &str) -> String {
+    const MAX_CHARS: usize = 18;
+    if label.chars().count() <= MAX_CHARS {
+        label.to_string()
+    } else {
+        let mut compact = label.chars().take(MAX_CHARS - 3).collect::<String>();
+        compact.push_str("...");
+        compact
+    }
+}
+
+fn asset_label(record: &AssetVaultRecord) -> String {
+    format!("{} {}", record.source, record.file_stem())
+}
+
+fn icon_for_asset(record: &AssetVaultRecord) -> AssetIcon {
+    let key = format!(
+        "{} {} {} {}",
+        record.source, record.asset_id, record.title, record.relative_path
+    )
+    .to_ascii_lowercase();
+    if key.contains("wizard") || key.contains("mage") || key.contains("magic") {
+        AssetIcon::Wizard
+    } else if key.contains("knight")
+        || key.contains("character")
+        || key.contains("unit")
+        || key.contains("warrior")
+    {
+        AssetIcon::Knight
+    } else if key.contains("fire") || key.contains("torch") || key.contains("candle") {
+        AssetIcon::Fire
+    } else if key.contains("rune") || key.contains("spell") {
+        AssetIcon::Rune
+    } else if key.contains("tomb") || key.contains("grave") || key.contains("skull") {
+        AssetIcon::Tombstone
+    } else if key.contains("tree") || key.contains("bush") || key.contains("leaf") {
+        AssetIcon::Tree
+    } else if key.contains("rock") || key.contains("stone") || key.contains("cliff") {
+        AssetIcon::Rocks
+    } else {
+        AssetIcon::Tower
+    }
+}

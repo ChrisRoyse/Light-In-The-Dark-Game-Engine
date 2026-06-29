@@ -2,6 +2,7 @@ use std::ops::RangeInclusive;
 
 use egui::RichText;
 
+use super::main_editor_asset_entries::compact_asset_label;
 use super::main_editor_frame::{fixed_panel, fixed_vscroll_panel, panel_width, pos, size};
 use super::*;
 use crate::main_editor_assets::draw_asset_icon;
@@ -214,6 +215,7 @@ impl EditorShellRuntime {
         compact_slider(ui, "Scale Min", &mut self.scale_min, 0.2..=2.0);
         compact_slider(ui, "Scale Max", &mut self.scale_max, 0.2..=2.5);
         compact_slider(ui, "Density", &mut self.density, 0.0..=100.0);
+        self.selected_asset_provenance(ui);
         ui.separator();
         let columns = ((panel_width(ui) + 8.0) / 58.0).floor().clamp(2.0, 4.0) as usize;
         let icon_size = if short {
@@ -250,6 +252,31 @@ impl EditorShellRuntime {
                     }
                 }
             });
+    }
+
+    fn selected_asset_provenance(&self, ui: &mut egui::Ui) {
+        let asset = self.selected_asset_entry();
+        let short_sha = asset.sha256.chars().take(12).collect::<String>();
+        ui.separator();
+        ui.label(
+            RichText::new(format!("Selected: {}", compact_asset_label(&asset.label)))
+                .size(12.0)
+                .strong()
+                .color(GOLD),
+        );
+        ui.label(
+            RichText::new(format!(
+                "{} / {} / {}",
+                asset.source, asset.asset_type, asset.license
+            ))
+            .size(11.0)
+            .color(TEXT_DIM),
+        );
+        ui.label(
+            RichText::new(format!("{} / sha {}", asset.status, short_sha))
+                .size(11.0)
+                .color(TEXT_DIM),
+        );
     }
 
     fn ai_controls(&mut self, ui: &mut egui::Ui) {

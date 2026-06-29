@@ -100,6 +100,30 @@ fn runtime_evidence_reports_operational_egui_shell() {
         catalog.download_source_count("quaternius")
     )));
     assert_ne!(evidence.selected_asset_label, "Unit_Knight");
+    assert_eq!(evidence.selected_asset_label, "quaternius Rock1");
+    assert_eq!(evidence.selected_asset_source, "quaternius");
+    assert_eq!(evidence.selected_asset_id, "medievaldungeon");
+    assert_eq!(evidence.selected_asset_type, "game-kit");
+    assert_eq!(evidence.selected_asset_title, "Modular Dungeon Pack");
+    assert_eq!(evidence.selected_asset_license, "CC0-1.0");
+    assert_eq!(
+        evidence.selected_asset_license_url,
+        "https://quaternius.com/packs/medievaldungeon.html"
+    );
+    assert_eq!(
+        evidence.selected_asset_source_url,
+        "https://quaternius.com/packs/medievaldungeon.html"
+    );
+    assert_eq!(
+        evidence.selected_asset_relative_path,
+        "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx"
+    );
+    assert_eq!(evidence.selected_asset_bytes_on_disk, 15212);
+    assert_eq!(
+        evidence.selected_asset_sha256,
+        "d92cef9055caab90ec661be97b2b4263fedb7c824fc0c910edd260ea99e46c74"
+    );
+    assert_eq!(evidence.selected_asset_status, "downloaded");
     assert_eq!(evidence.asset_thumbnail_count, 96);
     let unique_thumbnails = runtime
         .asset_entries

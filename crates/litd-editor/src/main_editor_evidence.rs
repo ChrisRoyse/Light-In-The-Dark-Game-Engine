@@ -1,6 +1,9 @@
 use super::*;
-use litd_editor::asset_scene::EditorFoliageReport;
+#[path = "main_editor_foliage_stats.rs"]
+mod main_editor_foliage_stats;
+
 use litd_engine::render::editor_world::EditorViewportRect;
+use main_editor_foliage_stats::FoliageShellStats;
 
 impl EditorShellRuntime {
     #[cfg(test)]
@@ -27,6 +30,7 @@ impl EditorShellRuntime {
         let camera = self.plan.viewport.camera;
         let viewport_aspect =
             (self.plan.viewport.rect_px.size().x / self.plan.viewport.rect_px.size().y).max(0.1);
+        let selected_asset = self.selected_asset_entry();
         Ok(EditorShellRuntimeEvidence {
             frontend_kind: "egui_wgpu_operational_editor",
             layout_units: "egui_points",
@@ -153,7 +157,18 @@ impl EditorShellRuntime {
                 camera.distance,
                 viewport_aspect,
             )?,
-            selected_asset_label: self.selected_asset_entry().label.clone(),
+            selected_asset_label: selected_asset.label.clone(),
+            selected_asset_source: selected_asset.source.clone(),
+            selected_asset_id: selected_asset.asset_id.clone(),
+            selected_asset_type: selected_asset.asset_type.clone(),
+            selected_asset_title: selected_asset.title.clone(),
+            selected_asset_license: selected_asset.license.clone(),
+            selected_asset_license_url: selected_asset.license_url.clone(),
+            selected_asset_source_url: selected_asset.source_url.clone(),
+            selected_asset_relative_path: selected_asset.relative_path.clone(),
+            selected_asset_bytes_on_disk: selected_asset.bytes_on_disk,
+            selected_asset_sha256: selected_asset.sha256.clone(),
+            selected_asset_status: selected_asset.status.clone(),
             asset_vault_record_count: self.asset_vault_record_count,
             asset_vault_usable_record_count: self.asset_vault_usable_record_count,
             asset_vault_sources: self.asset_vault_sources.clone(),
@@ -262,6 +277,17 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_last_minimap_navigation={}\n\
          shell_minimap_viewport_world_rect={}\n\
          shell_selected_asset={}\n\
+         shell_selected_asset_source={}\n\
+         shell_selected_asset_id={}\n\
+         shell_selected_asset_type={}\n\
+         shell_selected_asset_title={}\n\
+         shell_selected_asset_license={}\n\
+         shell_selected_asset_license_url={}\n\
+         shell_selected_asset_source_url={}\n\
+         shell_selected_asset_relative_path={}\n\
+         shell_selected_asset_bytes_on_disk={}\n\
+         shell_selected_asset_sha256={}\n\
+         shell_selected_asset_status={}\n\
          shell_asset_vault_record_count={}\n\
          shell_asset_vault_usable_record_count={}\n\
          shell_asset_vault_sources={}\n\
@@ -353,6 +379,17 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.last_minimap_navigation,
         evidence.minimap_viewport_world_rect,
         evidence.selected_asset_label,
+        evidence.selected_asset_source,
+        evidence.selected_asset_id,
+        evidence.selected_asset_type,
+        evidence.selected_asset_title,
+        evidence.selected_asset_license,
+        evidence.selected_asset_license_url,
+        evidence.selected_asset_source_url,
+        evidence.selected_asset_relative_path,
+        evidence.selected_asset_bytes_on_disk,
+        evidence.selected_asset_sha256,
+        evidence.selected_asset_status,
         evidence.asset_vault_record_count,
         evidence.asset_vault_usable_record_count,
         evidence.asset_vault_sources,
@@ -391,68 +428,6 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.selected_asset_thumbnail,
         evidence.reference_images,
     )
-}
-
-struct FoliageShellStats {
-    present: bool,
-    config_id: String,
-    tileset_id: String,
-    source_relative_path: String,
-    source_sha256: String,
-    schema_version: u32,
-    source_issue: u32,
-    prototype_count: usize,
-    patch_count: usize,
-    target_clump_count: u32,
-    placed_clump_count: u32,
-    foliage_index_count: u32,
-    density_scale: f32,
-    gpu_instancing_required: bool,
-    render_mode_summary: String,
-    cull_range_summary: String,
-}
-
-impl FoliageShellStats {
-    fn from(report: Option<&EditorFoliageReport>) -> Self {
-        match report {
-            Some(report) => Self {
-                present: true,
-                config_id: report.config_id.clone(),
-                tileset_id: report.tileset_id.clone(),
-                source_relative_path: report.source_relative_path.clone(),
-                source_sha256: report.source_sha256.clone(),
-                schema_version: report.schema_version,
-                source_issue: report.source_issue,
-                prototype_count: report.prototype_count,
-                patch_count: report.patch_count,
-                target_clump_count: report.target_clump_count,
-                placed_clump_count: report.placed_clump_count,
-                foliage_index_count: report.foliage_index_count,
-                density_scale: report.density_scale,
-                gpu_instancing_required: report.gpu_instancing_required,
-                render_mode_summary: report.render_mode_summary.clone(),
-                cull_range_summary: report.cull_range_summary.clone(),
-            },
-            None => Self {
-                present: false,
-                config_id: "none".to_string(),
-                tileset_id: "none".to_string(),
-                source_relative_path: "none".to_string(),
-                source_sha256: "none".to_string(),
-                schema_version: 0,
-                source_issue: 0,
-                prototype_count: 0,
-                patch_count: 0,
-                target_clump_count: 0,
-                placed_clump_count: 0,
-                foliage_index_count: 0,
-                density_scale: 0.0,
-                gpu_instancing_required: false,
-                render_mode_summary: "none".to_string(),
-                cull_range_summary: "none".to_string(),
-            },
-        }
-    }
 }
 
 pub fn logical_surface_size_from_physical(

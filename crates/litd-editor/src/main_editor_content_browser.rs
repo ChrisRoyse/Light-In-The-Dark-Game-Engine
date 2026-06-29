@@ -1,5 +1,6 @@
 use egui::RichText;
 
+use super::main_editor_asset_entries::compact_asset_label;
 use super::main_editor_frame::fixed_panel;
 use super::*;
 
@@ -48,9 +49,13 @@ impl EditorShellRuntime {
                                     self.selected_asset == index,
                                 );
                                 let response = response.on_hover_text(format!(
-                                    "{}\n{}\nthumbnail: {}",
+                                    "{}\n{}\n{}\nlicense: {}\nstatus: {}\nsha256: {}\nthumbnail: {}",
                                     asset.source,
+                                    asset.asset_type,
                                     asset.relative_path,
+                                    asset.license,
+                                    asset.status,
+                                    asset.sha256,
                                     asset.thumbnail.relative_path(),
                                 ));
                                 if response.clicked() {
