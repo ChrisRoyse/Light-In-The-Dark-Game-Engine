@@ -76,7 +76,8 @@ fn runtime_evidence_reports_operational_egui_shell() {
     let coverage = catalog.coverage_summary().unwrap();
     assert_eq!(evidence.asset_vault_record_types, coverage.record_types);
     assert_eq!(evidence.asset_vault_asset_types, coverage.asset_types);
-    assert_eq!(evidence.asset_vault_licenses, "CC0-1.0=24209");
+    assert_eq!(evidence.asset_vault_licenses, coverage.licenses);
+    assert!(evidence.asset_vault_asset_types.contains("audio=216"));
     assert_eq!(
         evidence.asset_vault_download_bytes_on_disk,
         coverage.download_bytes_on_disk
@@ -491,7 +492,6 @@ fn content_browser_tiles_do_not_overflow_zero_height() {
     assert_eq!(tile.icon_size, 0.0);
     assert_eq!(tile.label_height, 0.0);
 }
-
 fn content_browser_tile_total_height(
     tile: main_editor_content_browser::ContentBrowserTileMetrics,
 ) -> f32 {
