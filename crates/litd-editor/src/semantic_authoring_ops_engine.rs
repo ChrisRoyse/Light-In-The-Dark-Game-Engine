@@ -21,9 +21,12 @@ use super::{
     SemanticAuthoringSubject,
 };
 
+#[path = "semantic_authoring_ops_engine_report.rs"]
+mod semantic_authoring_ops_engine_report;
 #[path = "semantic_authoring_ops_engine_support.rs"]
 mod semantic_authoring_ops_engine_support;
 
+pub(in crate::semantic_authoring_ops) use semantic_authoring_ops_engine_report::validate_report;
 pub(super) use semantic_authoring_ops_engine_support::invalid_semantic_authoring;
 use semantic_authoring_ops_engine_support::{
     calyx_error, cx_for_constellation, mark_no_neighbors_if_empty, semantic_authoring_error, sha32,
@@ -120,71 +123,6 @@ pub(super) fn run_semantic_authoring_request(
         }
     }
     Ok(report)
-}
-
-pub(super) fn validate_report(report: &SemanticAuthoringReport) -> Result<(), EngineError> {
-    if report.schema != SEMANTIC_AUTHORING_OPS_SCHEMA
-        || report.query_id.trim().is_empty()
-        || report.source_of_truth.trim().is_empty()
-        || report.requested_by.trim().is_empty()
-        || report.k == 0
-        || report.code.trim().is_empty()
-        || report.subject.constellation_id.trim().is_empty()
-        || report.subject.calyx_cx_id.trim().is_empty()
-    {
-        return invalid_semantic_authoring("report", "report identity fields must be valid");
-    }
-    match report.status {
-        SemanticAuthoringStatus::Returned => {
-            if report.operation == SemanticAuthoringOperation::Define {
-                if report.definition.is_none() {
-                    return invalid_semantic_authoring(
-                        "report.definition",
-                        "define reports require definition evidence",
-                    );
-                }
-            } else if report.hits.is_empty() {
-                return invalid_semantic_authoring(
-                    "report.hits",
-                    "returned non-define reports require hits",
-                );
-            }
-        }
-        SemanticAuthoringStatus::NoNeighbors => {
-            if !report.hits.is_empty() || report.definition.is_some() || report.reasons.is_empty() {
-                return invalid_semantic_authoring(
-                    "report.no_neighbors",
-                    "no-neighbor reports must have no hits/definition and at least one reason",
-                );
-            }
-        }
-    }
-    for hit in &report.hits {
-        validate_hit(hit)?;
-    }
-    if let Some(definition) = &report.definition {
-        if definition.subject_constellation_id != report.subject.constellation_id
-            || definition.calyx_cx_id != report.subject.calyx_cx_id
-            || definition.slots.is_empty()
-        {
-            return invalid_semantic_authoring(
-                "report.definition",
-                "definition subject and slots must match report",
-            );
-        }
-        for slot in &definition.slots {
-            if slot.dimension == 0
-                || slot.dimension != slot.centroid.len()
-                || slot.centroid.iter().any(|value| !value.is_finite())
-            {
-                return invalid_semantic_authoring(
-                    "report.definition.slot",
-                    "definition centroid slots must be finite and dimensionally valid",
-                );
-            }
-        }
-    }
-    Ok(())
 }
 
 fn build_engine(index: &WorldMemoryIndex) -> Result<EngineContext, EngineError> {
@@ -435,31 +373,6 @@ fn slot_lens(slot: SlotId) -> Result<WorldMemoryLensKind, EngineError> {
         3 => Ok(WorldMemoryLensKind::Code),
         other => invalid_semantic_authoring("slot", format!("unknown semantic slot {other}")),
     }
-}
-
-fn validate_hit(hit: &SemanticAuthoringHit) -> Result<(), EngineError> {
-    if hit.rank == 0
-        || hit.constellation_id.trim().is_empty()
-        || hit.calyx_cx_id.trim().is_empty()
-        || !hit.score.is_finite()
-        || hit.provenance_refs.is_empty()
-    {
-        return invalid_semantic_authoring("report.hit", "hit identity and score must be valid");
-    }
-    for value in [hit.mean_cosine, hit.min_cosine, hit.max_cosine, hit.spread]
-        .into_iter()
-        .flatten()
-    {
-        if !value.is_finite() {
-            return invalid_semantic_authoring("report.hit.cosine", "cosines must be finite");
-        }
-    }
-    for slot in &hit.per_slot {
-        if !slot.cosine.is_finite() {
-            return invalid_semantic_authoring("report.hit.slot", "slot cosine must be finite");
-        }
-    }
-    Ok(())
 }
 
 fn subject_for(
