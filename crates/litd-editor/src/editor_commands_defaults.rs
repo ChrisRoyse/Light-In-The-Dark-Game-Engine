@@ -10,6 +10,13 @@ pub fn default_editor_command_registry() -> Result<EditorCommandRegistry, Engine
             Some(EditorKeyChord::command("K")),
         ),
         entry(
+            COMMAND_CREATE_WORLD,
+            "Create New World",
+            &["world", "new", "create", "map", "terrain"],
+            true,
+            None,
+        ),
+        entry(
             COMMAND_VALIDATE_WORLD,
             "Validate World",
             &["validate", "analyze", "preflight", "errors"],

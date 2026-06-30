@@ -30,6 +30,7 @@ impl EditorShellRuntime {
         let status_summary = self.status_summary();
         let ai_coauthor = self.ai_coauthor_evidence();
         let validation = self.world_validation_summary();
+        let world_creation = self.world_creation_evidence();
         Ok(EditorShellRuntimeEvidence {
             frontend_kind: "egui_wgpu_operational_editor",
             layout_units: "egui_points",
@@ -208,6 +209,15 @@ impl EditorShellRuntime {
             state_save_count: self.shell_state.save_count(),
             map_build_status: self.map_build_status().to_string(),
             map_build_operation_count: self.map_build_operation_count,
+            world_creation_status: world_creation.status,
+            world_creation_create_count: world_creation.create_count,
+            world_creation_document_id: world_creation.document_id,
+            world_creation_summary: world_creation.summary,
+            world_creation_terrain_cell_count: world_creation.terrain_cell_count,
+            world_creation_default_tile_count: world_creation.default_tile_count,
+            world_creation_store: world_creation.store_summary,
+            world_creation_aster: world_creation.aster_summary,
+            world_creation_last_error: world_creation.last_error,
             world_validation_use_case: format!("{:?}", validation.use_case),
             world_validation_status: if validation.blocking {
                 "blocking".to_string()

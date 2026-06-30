@@ -45,6 +45,9 @@ impl EditorShellRuntime {
                 compact_status_text(&self.map_build_status, 180)
             ));
         }
+        if let Some(error) = self.world_creation_last_error_message() {
+            errors.push(format!("World: {}", compact_status_text(error, 180)));
+        }
         let validation = self.world_validation_summary();
         if validation.blocking {
             errors.push(format!(

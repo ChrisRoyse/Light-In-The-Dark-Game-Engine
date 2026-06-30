@@ -19,6 +19,7 @@ pub const COMMAND_MODE_TRIGGERS: &str = "editor.mode.triggers";
 pub const COMMAND_MODE_CINEMATICS: &str = "editor.mode.cinematics";
 pub const COMMAND_MODE_VFX: &str = "editor.mode.vfx";
 pub const COMMAND_MODE_AI_COAUTHOR: &str = "editor.mode.ai_coauthor";
+pub const COMMAND_CREATE_WORLD: &str = "editor.world.create";
 pub const COMMAND_VALIDATE_WORLD: &str = "editor.world.validate";
 pub const COMMAND_TOGGLE_PLAYTEST: &str = "editor.playtest.toggle";
 pub const COMMAND_FRAME_SELECTED: &str = "editor.camera.frame_selected";

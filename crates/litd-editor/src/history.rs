@@ -16,11 +16,14 @@ use crate::terrain_bulk_ops::{EditorTerrainCell, validate_terrain_cells};
 use crate::terrain_variation::{
     TerrainRandomGroup, TerrainTileVariation, validate_random_groups, validate_tile_variations,
 };
+use crate::world_creation::EditorWorldProperties;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EditorDocument {
     pub calyx_document_id: String,
     pub revision_id: String,
+    #[serde(default)]
+    pub world_properties: EditorWorldProperties,
     #[serde(default)]
     pub play_camera_config: PlayCameraConfig,
     #[serde(default)]
@@ -104,6 +107,7 @@ impl EditorDocument {
         let document = Self {
             calyx_document_id: calyx_document_id.into(),
             revision_id: revision_id.into(),
+            world_properties: EditorWorldProperties::default(),
             play_camera_config: PlayCameraConfig::default(),
             asset_products: BTreeMap::new(),
             objects: BTreeMap::new(),
@@ -169,6 +173,7 @@ impl EditorDocument {
                 "document and revision ids must be non-empty",
             );
         }
+        self.world_properties.validate()?;
         self.play_camera_config.validate()?;
         for (product_id, product) in &self.asset_products {
             if product_id != &product.product_id {

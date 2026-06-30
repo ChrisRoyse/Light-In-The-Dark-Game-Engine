@@ -117,6 +117,15 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_state_save_count={}\n\
          shell_map_build_status={}\n\
          shell_map_build_operation_count={}\n\
+         shell_world_creation_status={}\n\
+         shell_world_creation_create_count={}\n\
+         shell_world_creation_document_id={}\n\
+         shell_world_creation_summary={}\n\
+         shell_world_creation_terrain_cell_count={}\n\
+         shell_world_creation_default_tile_count={}\n\
+         shell_world_creation_store={}\n\
+         shell_world_creation_aster={}\n\
+         shell_world_creation_last_error={}\n\
          shell_world_validation_use_case={}\n\
          shell_world_validation_status={}\n\
          shell_world_validation_issue_count={}\n\
@@ -265,6 +274,15 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.state_save_count,
         evidence.map_build_status,
         evidence.map_build_operation_count,
+        evidence.world_creation_status,
+        evidence.world_creation_create_count,
+        evidence.world_creation_document_id,
+        evidence.world_creation_summary,
+        evidence.world_creation_terrain_cell_count,
+        evidence.world_creation_default_tile_count,
+        evidence.world_creation_store,
+        evidence.world_creation_aster,
+        evidence.world_creation_last_error,
         evidence.world_validation_use_case,
         evidence.world_validation_status,
         evidence.world_validation_issue_count,

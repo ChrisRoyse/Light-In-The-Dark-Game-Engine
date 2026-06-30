@@ -61,6 +61,8 @@ mod main_editor_test_scenes;
 mod main_editor_top_bar;
 #[path = "main_editor_validation.rs"]
 mod main_editor_validation;
+#[path = "main_editor_world_creation.rs"]
+mod main_editor_world_creation;
 #[path = "main_editor_world_layers.rs"]
 mod main_editor_world_layers;
 
@@ -76,6 +78,7 @@ pub use main_editor_shell_stats::format_shell_stats;
 use main_editor_test_scenes::{
     default_scene_report_for_tests, empty_minimap_scene_report_for_tests,
 };
+use main_editor_world_creation::WorldCreationRuntime;
 use main_editor_world_layers::WorldLayerVisibility;
 
 const PANEL_BG: Color32 = Color32::from_rgb(18, 24, 35);
@@ -133,6 +136,7 @@ pub struct EditorShellRuntime {
     model_previewer_load_count: u32,
     map_build_status: String,
     map_build_operation_count: u32,
+    world_creation: WorldCreationRuntime,
     world_validation_report: WorldValidationReport,
     world_validation_run_count: u32,
     command_registry: litd_editor::editor_commands::EditorCommandRegistry,
@@ -222,6 +226,7 @@ impl EditorShellRuntime {
             model_previewer_load_count: 0,
             map_build_status: "idle".to_string(),
             map_build_operation_count: 0,
+            world_creation: WorldCreationRuntime::from_env()?,
             world_validation_report: WorldValidationReport::ok(WorldValidationUseCase::Edit),
             world_validation_run_count: 0,
             command_registry,

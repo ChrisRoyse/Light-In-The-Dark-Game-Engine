@@ -241,6 +241,8 @@ impl EditorShellRuntime {
     fn terrain_controls(&mut self, ui: &mut egui::Ui) {
         let compact = panel_width(ui) < 260.0;
         let short = ui.available_height() < 470.0;
+        self.world_creation_controls(ui);
+        ui.separator();
         compact_slider(ui, "Brush Radius", &mut self.brush_radius, 4.0..=128.0);
         compact_slider(ui, "Falloff", &mut self.falloff, 0.0..=1.0);
         placement_control(ui, &mut self.placement);
