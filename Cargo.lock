@@ -618,6 +618,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "calyx-mcp"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "calyx-anneal",
+ "calyx-assay",
+ "calyx-aster",
+ "calyx-core",
+ "calyx-ledger",
+ "calyx-loom",
+ "calyx-paths",
+ "calyx-registry",
+ "calyx-sextant",
+ "calyx-ward",
+ "serde",
+ "serde_json",
+ "sha2",
+ "ulid",
+]
+
+[[package]]
 name = "calyx-paths"
 version = "0.1.0"
 dependencies = [
@@ -2632,6 +2653,7 @@ dependencies = [
  "calyx-aster",
  "calyx-core",
  "calyx-loom",
+ "calyx-mcp",
  "calyx-paths",
  "calyx-sextant",
  "egui",
