@@ -59,6 +59,7 @@ pub enum WorldMemorySourceKind {
     Place,
     Agent,
     Script,
+    Feedback,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

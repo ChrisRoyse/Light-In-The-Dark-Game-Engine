@@ -25,6 +25,7 @@ pub mod editor_preferences;
 pub mod gltf_validation;
 pub mod history;
 pub mod human_loop;
+pub mod in_context_feedback;
 pub mod localization;
 pub mod map_build;
 pub mod mcp_tools;
