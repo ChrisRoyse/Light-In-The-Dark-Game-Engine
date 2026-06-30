@@ -47,6 +47,9 @@ mod main_editor_persistence;
 mod main_editor_play;
 #[path = "main_editor_status.rs"]
 mod main_editor_status;
+#[cfg(test)]
+#[path = "main_editor_test_scenes.rs"]
+mod main_editor_test_scenes;
 #[path = "main_editor_top_bar.rs"]
 mod main_editor_top_bar;
 #[path = "main_editor_world_layers.rs"]
@@ -60,6 +63,10 @@ pub use main_editor_evidence::{
 use main_editor_foliage_authoring::FoliageBrushUiState;
 use main_editor_minimap::EditorMinimapModel;
 use main_editor_persistence::ShellStateStore;
+#[cfg(test)]
+use main_editor_test_scenes::{
+    default_scene_report_for_tests, empty_minimap_scene_report_for_tests,
+};
 use main_editor_world_layers::WorldLayerVisibility;
 
 const PANEL_BG: Color32 = Color32::from_rgb(18, 24, 35);
@@ -495,37 +502,8 @@ fn invalid_shell_runtime<T>(
 }
 
 #[cfg(test)]
-fn default_scene_report_for_tests() -> Result<EditorAssetSceneReport, EngineError> {
-    static REPORT: std::sync::OnceLock<EditorAssetSceneReport> = std::sync::OnceLock::new();
-    if let Some(report) = REPORT.get() {
-        return Ok(report.clone());
-    }
-    let loaded = litd_editor::asset_scene::load_default_editor_world_asset_scene()?;
-    let report = loaded.report;
-    if REPORT.set(report.clone()).is_err() {
-        return Ok(REPORT
-            .get()
-            .expect("default scene report was initialized by a racing test")
-            .clone());
-    }
-    Ok(report)
-}
-
-#[cfg(test)]
-fn empty_minimap_scene_report_for_tests() -> Result<EditorAssetSceneReport, EngineError> {
-    let mut report = default_scene_report_for_tests()?;
-    report.world_map = litd_editor::asset_scene::EditorWorldMapReport::new(
-        report.world_map.source_kind.clone(),
-        report.world_map.bounds_min,
-        report.world_map.bounds_max,
-        report.world_map.outline.clone(),
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
-    )?;
-    Ok(report)
-}
-
+#[path = "main_editor_ui_interaction_tests.rs"]
+mod interaction_tests;
 #[cfg(test)]
 #[path = "main_editor_ui_tests.rs"]
 mod tests;
