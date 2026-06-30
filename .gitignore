@@ -29,7 +29,7 @@ Thumbs.db
 __pycache__/
 *.pyc
 
-/target
+**/target/
 /Cargo.lock.bak
 
 # ── Scratch ────────────────────────────────────────────────────────────
