@@ -387,10 +387,27 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "litd.editor.project.read_project",
                 ),
                 mut_tool(
+                    "editor.play.launch_human_playtest",
+                    "Launch human playtest sessions with shared GUI/MCP readback",
+                    "egui://editor.project/human_playtest",
+                    "litd.editor.play.read_human_loop",
+                ),
+                mut_tool(
+                    "editor.play.capture_human_feedback",
+                    "Capture human feedback for a launched playtest session",
+                    "egui://editor.project/human_playtest/feedback",
+                    "litd.editor.play.read_human_loop",
+                ),
+                mut_tool(
                     "editor.project.package_litdgame",
                     "Package a sealed ecosystem-bound .litdgame artifact",
                     "egui://editor.project/package_litdgame",
                     "litd.editor.project.read_project",
+                ),
+                read_tool(
+                    "editor.play.read_human_loop",
+                    "Read human playtest session, feedback, and agent verdict ledgers",
+                    "egui://editor.project/human_playtest/readback",
                 ),
                 read_tool(
                     "editor.project.read_project",
