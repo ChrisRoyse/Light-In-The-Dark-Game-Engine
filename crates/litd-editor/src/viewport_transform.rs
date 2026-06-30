@@ -10,7 +10,7 @@ use litd_engine::{
 };
 
 use crate::{
-    history::{EditorDocument, SelectionSet, UndoRedoStack, stable_fingerprint},
+    history::{EditorDocument, SelectionSet, UndoRedoStack},
     shell::SnapSettings,
     world_creation::{EditorWorldRecord, validate_world_record},
 };
@@ -255,7 +255,7 @@ pub fn apply_viewport_operation_in_world_record(
 ) -> Result<ViewportTransformReport, EngineError> {
     let mut next = record.clone();
     let report = apply_viewport_operation(&mut next.document, selection, operation, history)?;
-    next.document_fingerprint = stable_fingerprint(&next.document)?;
+    next.document_fingerprint = report.after_fingerprint.clone();
     next.summary = format!(
         "world={} viewport_operation={} changed={} created={} fingerprint={}",
         next.spec.properties.display_name,
