@@ -34,6 +34,7 @@ pub mod prefabs;
 pub mod render_budget_governance;
 pub mod scenario;
 pub mod scenario_availability;
+pub mod semantic_authoring_ops;
 pub mod shell;
 pub mod sound_editor;
 pub mod temporal_content;
