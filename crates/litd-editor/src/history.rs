@@ -13,6 +13,9 @@ pub use crate::clipboard::{
 };
 use crate::play::PlayCameraConfig;
 use crate::terrain_bulk_ops::{EditorTerrainCell, validate_terrain_cells};
+use crate::terrain_pathing::{
+    EditorTerrainPathingOverride, EditorTilePathingRule, validate_terrain_pathing,
+};
 use crate::terrain_variation::{
     TerrainRandomGroup, TerrainTileVariation, validate_random_groups, validate_tile_variations,
 };
@@ -35,6 +38,10 @@ pub struct EditorDocument {
     pub terrain_stamps: BTreeMap<String, EditorTerrainStamp>,
     #[serde(default)]
     pub terrain_cells: BTreeMap<String, EditorTerrainCell>,
+    #[serde(default)]
+    pub terrain_pathing_overrides: BTreeMap<String, EditorTerrainPathingOverride>,
+    #[serde(default)]
+    pub terrain_tile_pathing_rules: BTreeMap<String, EditorTilePathingRule>,
     #[serde(default)]
     pub terrain_tile_variations: BTreeMap<String, TerrainTileVariation>,
     #[serde(default)]
@@ -114,6 +121,8 @@ impl EditorDocument {
             regions: BTreeMap::new(),
             terrain_stamps: BTreeMap::new(),
             terrain_cells: BTreeMap::new(),
+            terrain_pathing_overrides: BTreeMap::new(),
+            terrain_tile_pathing_rules: BTreeMap::new(),
             terrain_tile_variations: BTreeMap::new(),
             random_groups: BTreeMap::new(),
         };
@@ -203,6 +212,7 @@ impl EditorDocument {
             stamp.validate()?;
         }
         validate_terrain_cells(&self.terrain_cells, &self.terrain_tile_variations)?;
+        validate_terrain_pathing(self)?;
         validate_tile_variations(&self.terrain_tile_variations)?;
         validate_random_groups(&self.random_groups)?;
         Ok(())
