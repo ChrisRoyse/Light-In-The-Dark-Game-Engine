@@ -6,7 +6,9 @@ mod a38_bundle;
 mod template_cards;
 mod template_model;
 mod template_store;
+mod template_store_io;
 mod templates;
+mod templates_parse;
 mod warm;
 
 use calyx_assay::{PanelResourceBudget, ResourceDensity, ResourceUsage, pack_panel_by_density};

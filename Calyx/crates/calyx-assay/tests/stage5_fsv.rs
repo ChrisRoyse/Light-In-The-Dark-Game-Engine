@@ -13,9 +13,9 @@ use calyx_aster::cf::{CfRouter, ColumnFamily};
 use calyx_core::AnchorKind;
 use calyx_loom::{
     AbundanceReport, CALYX_LOOM_FORGE_UNAVAILABLE, CeilingEstimate, CrossTermKind, CrossTermValue,
-    LoomStore, MaterializationAction, MaterializationPlan, NeffEstimate, Severity,
-    StaticPairGainGate, agreement_batch_cpu, agreement_batch_gpu, agreement_scalar,
-    detect_blind_spot, plan_cross_terms,
+    LoomStore, MaterializationAction, NeffEstimate, Severity, StaticPairGainGate,
+    agreement_batch_cpu, agreement_batch_gpu, agreement_scalar, detect_blind_spot,
+    plan_cross_terms,
 };
 use serde_json::json;
 
@@ -486,15 +486,4 @@ fn stage5_full_stack_fsv() {
     println!("STAGE5_READBACK={}", path.display());
     println!("STAGE5_XTERM_ROWS={}", loom.xterm_count());
     println!("STAGE5_ASSAY_ROWS={}", loaded_assay.len());
-}
-
-fn plan_count(
-    plan: &MaterializationPlan,
-    kind: CrossTermKind,
-    action: MaterializationAction,
-) -> usize {
-    plan.entries
-        .iter()
-        .filter(|entry| entry.kind == kind && entry.action == action)
-        .count()
 }

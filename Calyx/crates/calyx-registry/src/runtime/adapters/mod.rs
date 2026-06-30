@@ -2,6 +2,7 @@
 
 mod axis;
 mod bridge;
+mod bridge_platform;
 mod config;
 mod lens;
 mod pack;

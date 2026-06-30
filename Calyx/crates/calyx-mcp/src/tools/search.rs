@@ -1,6 +1,8 @@
 //! Search, kernel-answer, and neighbors MCP tools for PH63 T04.
 
 mod engine;
+mod engine_errors;
+mod engine_fusion;
 #[cfg(test)]
 mod extension_tests;
 mod extensions;

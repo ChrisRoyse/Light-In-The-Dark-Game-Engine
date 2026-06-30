@@ -1,5 +1,4 @@
-use std::fs::{self, File};
-use std::io::{self, Write};
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use calyx_registry::{
@@ -17,6 +16,10 @@ pub(super) use super::template_model::{
 };
 use crate::error::CliResult;
 use crate::lens_commands::support::register_manifest_snapshot;
+
+pub(super) use super::template_store_io::{
+    id_for_loaded, object_bytes, object_rel_path, write_atomic, write_immutable,
+};
 
 #[derive(Clone, Debug)]
 pub(super) struct TemplateLensProgress {
@@ -475,49 +478,4 @@ fn lens_progress(
         placement: format!("{:?}", lens.placement),
         manifest: lens.manifest.clone(),
     }
-}
-
-pub(super) fn id_for_loaded(template: &SavedPanelTemplate) -> CliResult<String> {
-    Ok(blake3::hash(&object_bytes(template)?).to_hex().to_string())
-}
-
-fn object_bytes(template: &SavedPanelTemplate) -> CliResult<Vec<u8>> {
-    Ok(serde_json::to_vec_pretty(template)?)
-}
-
-fn object_rel_path(template_id: &str) -> String {
-    format!("objects/{template_id}.json")
-}
-
-fn write_immutable(path: &Path, bytes: &[u8]) -> CliResult {
-    match fs::read(path) {
-        Ok(existing) if existing == bytes => return Ok(()),
-        Ok(_) => {
-            return Err(template_error(
-                TEMPLATE_INVALID,
-                format!(
-                    "immutable template object {} already exists with different bytes",
-                    path.display()
-                ),
-                "do not edit immutable template objects; save a new template version",
-            ));
-        }
-        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error.into()),
-        Err(_) => {}
-    }
-    write_atomic(path, bytes)
-}
-
-fn write_atomic(path: &Path, bytes: &[u8]) -> CliResult {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let tmp = path.with_extension("tmp");
-    {
-        let mut file = File::create(&tmp)?;
-        file.write_all(bytes)?;
-        file.sync_all()?;
-    }
-    fs::rename(&tmp, path)?;
-    Ok(())
 }
