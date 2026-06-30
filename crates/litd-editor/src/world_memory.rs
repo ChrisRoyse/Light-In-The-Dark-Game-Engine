@@ -2,6 +2,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 #[path = "world_memory_build.rs"]
 mod world_memory_build;
+#[path = "world_memory_slots.rs"]
+mod world_memory_slots;
+#[path = "world_memory_store.rs"]
+mod world_memory_store;
+#[path = "world_memory_validation.rs"]
+mod world_memory_validation;
 
 use litd_engine::EngineError;
 use serde::{Deserialize, Serialize};
@@ -20,6 +26,18 @@ use world_memory_build::{
     detect_conflicts, invalid_world_memory, invalid_world_memory_error, make_constellation,
     optional_property_values, push_unique, score_constellation, token_counts,
 };
+pub use world_memory_slots::{
+    WorldMemoryFeatureVector, WorldMemorySlotKind, WorldMemorySlotShape, WorldMemorySlotState,
+    WorldMemoryTypedSlot, typed_slot, validate_typed_slots,
+};
+pub use world_memory_store::{
+    WorldMemoryAsterReadback, WorldMemoryConstellationAsterReadback,
+    parse_world_memory_constellation, parse_world_memory_index, read_world_memory_constellation,
+    read_world_memory_index, write_world_memory_index,
+};
+pub use world_memory_validation::{
+    validate_world_memory_constellation, validate_world_memory_index,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum WorldMemorySourceKind {
@@ -27,6 +45,9 @@ pub enum WorldMemorySourceKind {
     Ability,
     Unit,
     Item,
+    Quest,
+    Place,
+    Agent,
     Script,
 }
 
@@ -72,6 +93,7 @@ pub struct WorldMemoryConstellation {
     pub source_fingerprint: String,
     pub provenance_refs: Vec<String>,
     pub lenses: BTreeMap<WorldMemoryLensKind, WorldMemoryLens>,
+    pub slots: Vec<WorldMemoryTypedSlot>,
     pub reuse_prompt: Option<String>,
 }
 
@@ -153,7 +175,10 @@ pub fn build_world_memory_index(
             )?;
         }
         for object in &input.objects {
-            if matches!(object.kind.as_str(), "Unit" | "Item") {
+            if matches!(
+                object.kind.as_str(),
+                "Unit" | "Item" | "Quest" | "Place" | "Agent"
+            ) {
                 push_unique(
                     &mut constellations,
                     &mut seen,
@@ -171,16 +196,18 @@ pub fn build_world_memory_index(
     }
     constellations.sort_by(|left, right| left.constellation_id.cmp(&right.constellation_id));
     let conflicts = detect_conflicts(&constellations);
-    Ok(WorldMemoryIndex {
-        schema: "litd.authoring.world_memory.v1".to_string(),
+    let index = WorldMemoryIndex {
+        schema: "litd.authoring.world_memory.v2.no_flatten_slots".to_string(),
         source_of_truth:
-            "EditorWorldRecord + LoweredAbilityDocument + EditorObject + generated script text"
+            "EditorWorldRecord + LoweredAbilityDocument + typed EditorObject slots + generated script text"
                 .to_string(),
         world_count: worlds.len(),
         constellation_count: constellations.len(),
         constellations,
         conflicts,
-    })
+    };
+    validate_world_memory_index(&index)?;
+    Ok(index)
 }
 
 pub fn query_world_memory(
@@ -354,6 +381,9 @@ fn object_constellation(
     let kind = match object.kind.as_str() {
         "Unit" => WorldMemorySourceKind::Unit,
         "Item" => WorldMemorySourceKind::Item,
+        "Quest" => WorldMemorySourceKind::Quest,
+        "Place" => WorldMemorySourceKind::Place,
+        "Agent" => WorldMemorySourceKind::Agent,
         other => {
             return invalid_world_memory("object.kind", format!("unsupported object kind {other}"));
         }
@@ -364,12 +394,44 @@ fn object_constellation(
         .or_else(|| object.properties.get("display_name"))
         .cloned()
         .unwrap_or_else(|| object.id.clone());
-    let property_text = object
+    let structured_text = object
         .properties
         .iter()
         .map(|(key, value)| format!("{key} {value}"))
         .collect::<Vec<_>>()
         .join(" ");
+    let narrative_text = object
+        .properties
+        .iter()
+        .filter(|(key, _)| {
+            matches!(
+                key.as_str(),
+                "name" | "display_name" | "description" | "role" | "faction" | "summary"
+            )
+        })
+        .map(|(_, value)| value.clone())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let mut lenses = vec![
+        (
+            WorldMemoryLensKind::Text,
+            format!("{} {} {} {}", object.id, object.kind, title, narrative_text),
+        ),
+        (
+            WorldMemoryLensKind::Structured,
+            format!(
+                "kind {} parent {:?} {}",
+                object.kind, object.parent, structured_text
+            ),
+        ),
+    ];
+    if let Some(code) = object
+        .properties
+        .get("script")
+        .or_else(|| object.properties.get("source_code"))
+    {
+        lenses.push((WorldMemoryLensKind::Code, code.clone()));
+    }
     make_constellation(
         format!("{}::{:?}::{}", world_id, kind, object.id),
         world_id.to_string(),
@@ -379,20 +441,7 @@ fn object_constellation(
         stable_fingerprint(object)?,
         optional_property_values(object, "source_ref"),
         None,
-        [
-            (
-                WorldMemoryLensKind::Text,
-                format!("{} {} {}", object.id, object.kind, property_text),
-            ),
-            (
-                WorldMemoryLensKind::Structured,
-                format!(
-                    "kind {} parent {:?} {}",
-                    object.kind, object.parent, property_text
-                ),
-            ),
-            (WorldMemoryLensKind::Code, to_stable_ron(object)?),
-        ],
+        lenses,
     )
 }
 
@@ -420,6 +469,9 @@ fn script_constellation(
     )
 }
 
+#[cfg(test)]
+#[path = "world_memory_entity_tests.rs"]
+mod entity_tests;
 #[cfg(test)]
 #[path = "world_memory_tests.rs"]
 mod tests;

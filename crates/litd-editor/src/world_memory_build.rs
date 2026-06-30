@@ -6,7 +6,7 @@ use crate::history::EditorObject;
 
 use super::{
     WorldMemoryConflict, WorldMemoryConstellation, WorldMemoryLens, WorldMemoryLensKind,
-    WorldMemorySearchHit, WorldMemorySourceKind,
+    WorldMemorySearchHit, WorldMemorySourceKind, world_memory_slots::typed_slots_from_lenses,
 };
 
 pub(super) fn make_constellation(
@@ -26,10 +26,15 @@ pub(super) fn make_constellation(
         .collect::<Result<BTreeMap<_, _>, EngineError>>()?;
     if !lenses.contains_key(&WorldMemoryLensKind::Text)
         || !lenses.contains_key(&WorldMemoryLensKind::Structured)
-        || !lenses.contains_key(&WorldMemoryLensKind::Code)
     {
-        return invalid_world_memory("lenses", "text, structured, and code lenses are required");
+        return invalid_world_memory("lenses", "text and structured lenses are required");
     }
+    if source_kind == WorldMemorySourceKind::Script
+        && !lenses.contains_key(&WorldMemoryLensKind::Code)
+    {
+        return invalid_world_memory("lenses.code", "script constellations require a code lens");
+    }
+    let slots = typed_slots_from_lenses(source_kind, &source_id, &lenses)?;
     Ok(WorldMemoryConstellation {
         constellation_id,
         world_id,
@@ -39,6 +44,7 @@ pub(super) fn make_constellation(
         source_fingerprint,
         provenance_refs: normalize(provenance_refs),
         lenses,
+        slots,
         reuse_prompt,
     })
 }
@@ -49,10 +55,17 @@ pub(super) fn score_constellation(
 ) -> Option<WorldMemorySearchHit> {
     let mut lens_scores = BTreeMap::new();
     let mut score = 0;
-    for (kind, lens) in &constellation.lenses {
+    for slot in constellation
+        .slots
+        .iter()
+        .filter(|slot| slot.is_searchable())
+    {
+        let Some(kind) = slot.lens_kind() else {
+            continue;
+        };
         let overlap = query_terms
             .keys()
-            .filter(|term| lens.terms.contains_key(*term))
+            .filter(|term| slot.terms.contains_key(*term))
             .count() as u32;
         let weighted = overlap
             * match kind {
@@ -61,7 +74,7 @@ pub(super) fn score_constellation(
                 WorldMemoryLensKind::Code => 10,
             };
         if weighted > 0 {
-            lens_scores.insert(*kind, weighted);
+            lens_scores.insert(kind, weighted);
             score += weighted;
         }
     }
