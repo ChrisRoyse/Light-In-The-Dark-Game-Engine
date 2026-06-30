@@ -411,6 +411,12 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "litd.editor.play.read_responsiveness_hud",
                 ),
                 mut_tool(
+                    "editor.play.enter_immersive_from_here",
+                    "Enter full-fidelity human immersive play from cursor or chosen spawn",
+                    "egui://editor.project/immersive_play",
+                    "litd.editor.play.read_immersive_play",
+                ),
+                mut_tool(
                     "editor.play.capture_session",
                     "Record deterministic play input, replay proof, and A/B variant state",
                     "egui://editor.project/session_capture",
@@ -466,6 +472,11 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "editor.play.read_responsiveness_hud",
                     "Read responsiveness HUD metrics, frame spikes, and overlay perturbation proof",
                     "egui://editor.project/responsiveness_hud/readback",
+                ),
+                read_tool(
+                    "editor.play.read_immersive_play",
+                    "Read immersive play render, HUD, input, screenshot, pause, fullscreen, and exit-restore proof",
+                    "egui://editor.project/immersive_play/readback",
                 ),
                 read_tool(
                     "editor.play.read_session_capture",
