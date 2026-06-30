@@ -6,8 +6,8 @@ use std::str::FromStr;
 use calyx_aster::vault::{AsterVault, VaultOptions};
 use calyx_core::{Anchor, AnchorKind, CalyxError, CxId, SlotId, SlotVector, VaultStore};
 use calyx_ledger::{
-    EntryKind, LedgerCfStore, LedgerEntry, QuarantineLookup, REPRODUCE_PAYLOAD_TAG, SubjectId,
-    VerifyResult, decode, get_provenance, verify_chain,
+    EntryKind, LedgerCfStore, LedgerEntry, QuarantineLookup, SubjectId, VerifyResult, decode,
+    get_provenance, verify_chain,
 };
 use calyx_registry::load_vault_panel_state;
 use serde::Serialize;
@@ -21,7 +21,10 @@ use crate::ledger_store::AsterLedgerCfStore;
 use crate::output::print_json;
 
 mod lineage_support;
+mod reproduce;
 mod status;
+
+pub(crate) use reproduce::ReproduceArgs;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ProvenanceArgs {
@@ -34,12 +37,6 @@ pub(crate) struct VerifyChainArgs {
     pub vault: String,
     pub from: Option<u64>,
     pub to: Option<u64>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct ReproduceArgs {
-    pub vault: String,
-    pub answer_id: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -74,13 +71,6 @@ struct VerifyChainOut {
     status: &'static str,
     checked: u64,
     break_at: Option<u64>,
-}
-
-#[derive(Debug, Serialize)]
-struct ReproduceOut {
-    bit_parity: bool,
-    original_hash: String,
-    reproduced_hash: String,
 }
 
 pub(crate) fn run(command: Subcommand) -> CliResult {
@@ -133,13 +123,7 @@ pub(crate) fn parse_verify_chain(rest: &[String]) -> CliResult<Subcommand> {
 }
 
 pub(crate) fn parse_reproduce(rest: &[String]) -> CliResult<Subcommand> {
-    match rest {
-        [vault, answer_id] => Ok(Subcommand::Reproduce(ReproduceArgs {
-            vault: vault.clone(),
-            answer_id: answer_id.clone(),
-        })),
-        _ => Err(CliError::usage("reproduce requires <vault> <answer_id>")),
-    }
+    reproduce::parse(rest)
 }
 
 pub(crate) fn parse_anneal_status(rest: &[String]) -> CliResult<Subcommand> {
@@ -200,20 +184,7 @@ fn run_verify_chain(args: VerifyChainArgs) -> CliResult {
 }
 
 fn run_reproduce(args: ReproduceArgs) -> CliResult {
-    let resolved = resolve_cli_vault(&args.vault)?;
-    let entries = ledger_entries(&resolved.path)?;
-    let answer_id = parse_answer_id(&args.answer_id)?;
-    let report = reproduce_report(&entries, &answer_id)?;
-    print_json(&report)?;
-    if report.bit_parity {
-        Ok(())
-    } else {
-        Err(CalyxError::reproduce_drift_exceeded(format!(
-            "original_hash={} reproduced_hash={}",
-            report.original_hash, report.reproduced_hash
-        ))
-        .into())
-    }
+    reproduce::run(args)
 }
 
 fn run_anneal_status(args: AnnealStatusArgs) -> CliResult {
@@ -321,58 +292,6 @@ fn match_anchor_entry(
     .into())
 }
 
-fn reproduce_report(entries: &[LedgerEntry], answer_id: &[u8]) -> CliResult<ReproduceOut> {
-    if let Some(payload) = latest_reproduce_payload(entries, answer_id)? {
-        return reproduce_from_payload(&payload);
-    }
-    if entries.iter().any(|entry| {
-        entry.kind == EntryKind::Answer
-            && matches!(&entry.subject, SubjectId::Query(id) if id == answer_id)
-    }) {
-        return Err(CalyxError::reproduce_nondeterministic(format!(
-            "answer_id {} has no reproduce_v1 ledger row",
-            hex_bytes(answer_id)
-        ))
-        .into());
-    }
-    Err(
-        CalyxError::vault_access_denied(format!("answer_id {} not found", hex_bytes(answer_id)))
-            .into(),
-    )
-}
-
-fn latest_reproduce_payload(entries: &[LedgerEntry], answer_id: &[u8]) -> CliResult<Option<Value>> {
-    for entry in entries.iter().rev() {
-        if !matches!(&entry.subject, SubjectId::Query(id) if id == answer_id) {
-            continue;
-        }
-        let payload = json_payload(entry);
-        if entry.kind == EntryKind::Admin
-            && payload.get("type").and_then(Value::as_str) == Some(REPRODUCE_PAYLOAD_TAG)
-        {
-            return Ok(Some(payload));
-        }
-    }
-    Ok(None)
-}
-
-fn reproduce_from_payload(payload: &Value) -> CliResult<ReproduceOut> {
-    let original = payload
-        .get("original_hits")
-        .ok_or_else(|| CalyxError::ledger_corrupt("reproduce payload missing original_hits"))?;
-    let reproduced = payload
-        .get("reproduced_hits")
-        .ok_or_else(|| CalyxError::ledger_corrupt("reproduce payload missing reproduced_hits"))?;
-    let original_hash = hash_json(original)?;
-    let reproduced_hash = hash_json(reproduced)?;
-    Ok(ReproduceOut {
-        bit_parity: payload.get("reproduced").and_then(Value::as_bool) == Some(true)
-            && original_hash == reproduced_hash,
-        original_hash,
-        reproduced_hash,
-    })
-}
-
 fn ledger_entries(path: &Path) -> CliResult<Vec<LedgerEntry>> {
     let store = AsterLedgerCfStore::open(path)?;
     let mut entries = Vec::new();
@@ -419,44 +338,9 @@ fn json_payload(entry: &LedgerEntry) -> Value {
     serde_json::from_slice(&entry.payload).unwrap_or_else(|_| json!({}))
 }
 
-fn hash_json(value: &Value) -> CliResult<String> {
-    let bytes = serde_json::to_vec(value)?;
-    Ok(hex_bytes(blake3::hash(&bytes).as_bytes()))
-}
-
 fn parse_seq(raw: &str, flag: &str) -> CliResult<u64> {
     raw.parse::<u64>()
         .map_err(|error| CliError::usage(format!("parse {flag} {raw}: {error}")))
-}
-
-fn parse_answer_id(raw: &str) -> CliResult<Vec<u8>> {
-    if raw.is_empty() {
-        return Err(CliError::usage("answer_id must not be empty"));
-    }
-    if raw.len().is_multiple_of(2)
-        && raw.bytes().all(|byte| byte.is_ascii_hexdigit())
-        && let Some(bytes) = decode_hex(raw)
-    {
-        return Ok(bytes);
-    }
-    Ok(raw.as_bytes().to_vec())
-}
-
-fn decode_hex(value: &str) -> Option<Vec<u8>> {
-    value
-        .as_bytes()
-        .chunks_exact(2)
-        .map(|chunk| Some((hex_value(chunk[0])? << 4) | hex_value(chunk[1])?))
-        .collect()
-}
-
-fn hex_value(byte: u8) -> Option<u8> {
-    match byte {
-        b'0'..=b'9' => Some(byte - b'0'),
-        b'a'..=b'f' => Some(byte - b'a' + 10),
-        b'A'..=b'F' => Some(byte - b'A' + 10),
-        _ => None,
-    }
 }
 
 fn anchor_kind_key(kind: &AnchorKind) -> String {

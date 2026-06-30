@@ -205,7 +205,7 @@ fn anneal_status_contains_required_fields_from_proposal_row() {
 
 #[test]
 fn reproduce_missing_answer_and_mismatch_fail_closed() {
-    let missing = reproduce_report(&[], b"missing").unwrap_err();
+    let missing = reproduce::reproduce_report(&[], b"missing").unwrap_err();
     assert_eq!(missing.code(), "CALYX_VAULT_ACCESS_DENIED");
 
     let answer_id = b"answer-1".to_vec();
@@ -215,7 +215,7 @@ fn reproduce_missing_answer_and_mismatch_fail_closed() {
         EntryKind::Admin,
         SubjectId::Query(answer_id.clone()),
         serde_json::to_vec(&json!({
-            "type": REPRODUCE_PAYLOAD_TAG,
+            "type": calyx_ledger::REPRODUCE_PAYLOAD_TAG,
             "answer_id": hex_bytes(&answer_id),
             "reproduced": false,
             "original_hits": [{"cx_id":"00000000000000000000000000000001","score":1.0}],
@@ -225,7 +225,7 @@ fn reproduce_missing_answer_and_mismatch_fail_closed() {
         ActorId::Service("unit".to_string()),
         1,
     );
-    let report = reproduce_report(&[entry], &answer_id).unwrap();
+    let report = reproduce::reproduce_report(&[entry], &answer_id).unwrap();
 
     assert!(!report.bit_parity);
     assert_ne!(report.original_hash, report.reproduced_hash);

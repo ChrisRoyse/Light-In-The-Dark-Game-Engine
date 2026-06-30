@@ -325,7 +325,26 @@ impl<'h> CrossModelTxn<'h> {
         vault.read_cf_at(snapshot, cf, key)
     }
 
-    pub fn commit<C: Clock>(mut self, vault: &AsterVault<C>) -> Result<Seq> {
+    pub fn commit<C: Clock>(self, vault: &AsterVault<C>) -> Result<Seq> {
+        let payload = self.ledger_payload();
+        let subject = self.ledger_subject();
+        self.commit_with_ledger_entry(
+            vault,
+            EntryKind::Ingest,
+            subject,
+            payload,
+            ActorId::Service("calyx-aster-cross-model-txn".to_string()),
+        )
+    }
+
+    pub fn commit_with_ledger_entry<C: Clock>(
+        mut self,
+        vault: &AsterVault<C>,
+        kind: EntryKind,
+        subject: SubjectId,
+        payload: Vec<u8>,
+        actor: ActorId,
+    ) -> Result<Seq> {
         self.handle.verify_vault(vault)?;
         self.ensure_snapshot(vault);
         if self.cost_cap_ms.is_none() && !self.batch.is_empty() {
@@ -340,19 +359,11 @@ impl<'h> CrossModelTxn<'h> {
         if self.batch.is_empty() {
             self.stage_empty_marker(vault);
         }
-        let payload = self.ledger_payload();
-        let subject = self.ledger_subject();
         let rows = self
             .batch
             .iter()
             .map(|row| (row.cf, row.key.clone(), row.value.clone()));
-        let result = vault.write_cf_batch_with_ledger_entry(
-            rows,
-            EntryKind::Ingest,
-            subject,
-            payload,
-            ActorId::Service("calyx-aster-cross-model-txn".to_string()),
-        );
+        let result = vault.write_cf_batch_with_ledger_entry(rows, kind, subject, payload, actor);
         self.finish();
         result
     }

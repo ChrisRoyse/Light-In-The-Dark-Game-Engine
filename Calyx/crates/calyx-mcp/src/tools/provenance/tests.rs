@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use ulid::Ulid;
 
 use super::quarantine::NoQuarantine;
-use super::{core, status};
+use super::{artifact, core, status};
 use crate::tools::test_support::ENV_LOCK;
 use crate::tools::vault::store::{ResolvedVault, vault_salt};
 
@@ -197,7 +197,7 @@ fn answer_trace_scans_home_and_returns_retrieval_steps() {
 
 #[test]
 fn reproduce_missing_and_mismatch_fail_closed() {
-    let missing = core::reproduce_report(&[], b"missing").unwrap_err();
+    let missing = artifact::reproduce_report(&[], b"missing").unwrap_err();
     assert_eq!(err_code(&missing), "CALYX_VAULT_ACCESS_DENIED");
     let answer_id = b"answer-1".to_vec();
     let entry = LedgerEntry::new(
@@ -218,7 +218,7 @@ fn reproduce_missing_and_mismatch_fail_closed() {
     );
 
     let report =
-        serde_json::to_value(core::reproduce_report(&[entry], &answer_id).unwrap()).unwrap();
+        serde_json::to_value(artifact::reproduce_report(&[entry], &answer_id).unwrap()).unwrap();
 
     assert_eq!(report["bit_parity"], false);
     assert_ne!(report["original_hash"], report["reproduced_hash"]);

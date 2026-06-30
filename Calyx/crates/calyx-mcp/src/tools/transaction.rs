@@ -1,5 +1,6 @@
 //! Atomic authoring transaction MCP tools backed by Aster CrossModelTxn.
 
+mod artifact;
 mod schema;
 #[cfg(test)]
 mod tests;
@@ -38,6 +39,8 @@ const CALYX_TRANSACTION_TOO_LARGE: &str = "CALYX_TRANSACTION_TOO_LARGE";
 const CALYX_TRANSACTION_DUPLICATE_TARGET: &str = "CALYX_TRANSACTION_DUPLICATE_TARGET";
 const CALYX_TRANSACTION_CONFLICT: &str = "CALYX_TRANSACTION_CONFLICT";
 const CALYX_TRANSACTION_READBACK_MISMATCH: &str = "CALYX_TRANSACTION_READBACK_MISMATCH";
+const CALYX_TRANSACTION_LEDGER_READBACK_MISMATCH: &str =
+    "CALYX_TRANSACTION_LEDGER_READBACK_MISMATCH";
 
 type SharedHub = Arc<Mutex<TransactionHub>>;
 
@@ -90,6 +93,7 @@ impl Tool for ApplyTool {
             &keys,
             before_seq,
         )?;
+        let artifact_plan = artifact::plan(&resolved, &collection, &args, before_seq, &prepared)?;
         let handle = self.handle(&resolved)?;
         let mut txn = handle.begin_on(
             &vault,
@@ -123,7 +127,13 @@ impl Tool for ApplyTool {
             return Err(conflict(args.expected_seq, vault.latest_seq()).into());
         }
         let staged_rows = txn.batch_len();
-        let commit_seq = txn.commit(&vault)?;
+        let commit_seq = txn.commit_with_ledger_entry(
+            &vault,
+            calyx_ledger::EntryKind::Admin,
+            artifact_plan.subject.clone(),
+            artifact_plan.payload.clone(),
+            calyx_ledger::ActorId::Service("calyx-transaction-apply".to_string()),
+        )?;
         vault.flush()?;
         let after = read_kv_entries(
             &vault,
@@ -133,6 +143,8 @@ impl Tool for ApplyTool {
             commit_seq,
         )?;
         verify_readback(&prepared, &after, commit_seq)?;
+        let artifact_provenance =
+            artifact::verify_readback(&resolved.path, &vault, commit_seq, &artifact_plan)?;
         Ok(json!({
             "status": "committed",
             "vault_id": resolved.vault_id.to_string(),
@@ -149,6 +161,7 @@ impl Tool for ApplyTool {
             "source_of_truth": "Aster KV CF rows read through calyx.transaction.state semantics after commit",
             "before": before,
             "after": after,
+            "artifact_provenance": artifact_provenance,
         }))
     }
 
