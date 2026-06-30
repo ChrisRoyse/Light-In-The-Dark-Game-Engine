@@ -15,6 +15,8 @@ use crate::{
 
 #[path = "asset_scene_composition_architecture.rs"]
 mod architecture;
+#[path = "asset_scene_composition_build_helpers.rs"]
+mod build_helpers;
 #[path = "asset_scene_composition_citadel.rs"]
 mod citadel;
 #[path = "asset_scene_composition_citadel_detail.rs"]
@@ -27,6 +29,8 @@ mod dressing;
 mod foliage;
 #[path = "asset_scene_composition_geometry.rs"]
 mod geometry;
+#[path = "asset_scene_composition_geometry_support.rs"]
+mod geometry_support;
 #[path = "asset_scene_composition_gothic.rs"]
 mod gothic;
 #[path = "asset_scene_composition_kenney.rs"]
@@ -61,6 +65,7 @@ mod view_overlays;
 mod village;
 
 use architecture::{CASTLE_KIT_ASSET_ID, CASTLE_KIT_GLB_ROOT, architecture_placements};
+use build_helpers::{mark_build_layer, stylized_asset_tint};
 use citadel::{MODULAR_DUNGEON_GLB_ROOT, MODULAR_DUNGEON_KIT_ASSET_ID, citadel_placements};
 use citadel_detail::add_citadel_gothic_detail;
 use depth_clusters::depth_cluster_placements;
@@ -486,29 +491,4 @@ pub(super) fn load_composed_editor_world_asset_scene_with_foliage_brush_path(
         },
         scene,
     })
-}
-
-fn stylized_asset_tint(file_name: &str) -> [f32; 4] {
-    let lower = file_name.to_ascii_lowercase();
-    if lower.contains("tree") || lower.contains("pine") {
-        [0.09, 0.13, 0.11, 0.0]
-    } else if lower.contains("rock") || lower.contains("pebble") {
-        [0.30, 0.36, 0.44, 0.0]
-    } else if lower.contains("mushroom") {
-        [0.32, 0.38, 0.58, 0.90]
-    } else if lower.contains("flower") || lower.contains("plant") || lower.contains("grass") {
-        [0.16, 0.21, 0.17, 0.0]
-    } else {
-        [0.30, 0.34, 0.36, 0.0]
-    }
-}
-
-fn mark_build_layer(
-    build: &mut CompositionBuild,
-    kind: EditorWorldSceneLayerKind,
-    add_layer: fn(&mut CompositionBuild) -> Result<(), EngineError>,
-) -> Result<(), EngineError> {
-    let start = build.index_cursor();
-    add_layer(build)?;
-    build.mark_layer(kind, start)
 }
