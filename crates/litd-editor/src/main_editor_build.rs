@@ -8,6 +8,7 @@ use litd_editor::{
     asset_vault::AssetVaultCatalog,
     history::{EditorDocument, EditorObject, EditorTerrainStamp},
     map_build::{StaticShadowBakeSettings, calculate_shadows_and_save_map, export_script},
+    world_validation::WorldValidationUseCase,
 };
 use litd_engine::{
     EngineError,
@@ -22,6 +23,12 @@ impl EditorShellRuntime {
             .width(width)
             .selected_text("Build")
             .show_ui(ui, |ui| {
+                if ui.button("Validate World").clicked() {
+                    if let Err(err) = self.validate_active_world_command() {
+                        self.record_map_build_error(&err);
+                        tracing::error!(error = %err, "world validation command failed");
+                    }
+                }
                 if ui.button("Export Script").clicked() {
                     if let Err(err) = self.export_active_map_script() {
                         self.record_map_build_error(&err);
@@ -44,6 +51,7 @@ impl EditorShellRuntime {
 
     fn export_active_map_script(&mut self) -> Result<(), EngineError> {
         let document = self.active_map_build_document()?;
+        self.require_world_validation(&document, WorldValidationUseCase::Publish)?;
         let path = map_build_dir().join("active_map.lua");
         let export = export_script(&document, &path)?;
         self.map_build_operation_count = self.map_build_operation_count.saturating_add(1);
@@ -57,6 +65,7 @@ impl EditorShellRuntime {
 
     fn calculate_shadows_and_save_active_map(&mut self) -> Result<(), EngineError> {
         let document = self.active_map_build_document()?;
+        self.require_world_validation(&document, WorldValidationUseCase::Publish)?;
         let root = map_build_dir();
         let receipt = calculate_shadows_and_save_map(
             &document,
@@ -79,7 +88,7 @@ impl EditorShellRuntime {
         Ok(())
     }
 
-    fn active_map_build_document(&self) -> Result<EditorDocument, EngineError> {
+    pub(super) fn active_map_build_document(&self) -> Result<EditorDocument, EngineError> {
         let selected = self.selected_asset_entry();
         let catalog = AssetVaultCatalog::load_default_cached()?;
         let record = catalog
@@ -126,9 +135,27 @@ impl EditorShellRuntime {
             .with_property("static_shadow", "true")
             .with_property("shadow_footprint_tiles", "3x2")
             .with_property("shadow_height_tiles", "4")
-            .with_property(MODEL_PRODUCT_ID_PROPERTY, product.product_id)
-            .with_property(MODEL_SOURCE_SHA256_PROPERTY, product.source_sha256)
-            .with_property(MODEL_SOURCE_PATH_PROPERTY, product.source_relative_path),
+            .with_property(MODEL_PRODUCT_ID_PROPERTY, product.product_id.clone())
+            .with_property(MODEL_SOURCE_SHA256_PROPERTY, product.source_sha256.clone())
+            .with_property(
+                MODEL_SOURCE_PATH_PROPERTY,
+                product.source_relative_path.clone(),
+            ),
+        )?;
+        document.upsert_object(
+            EditorObject::new(
+                "validation_player_unit",
+                "Unit",
+                Some("world".to_string()),
+                Transform::from_translation(Vec3::new(0.0, 0.0, 0.0)),
+            )
+            .with_property("faction", "Dawnward")
+            .with_property(MODEL_PRODUCT_ID_PROPERTY, product.product_id.clone())
+            .with_property(MODEL_SOURCE_SHA256_PROPERTY, product.source_sha256.clone())
+            .with_property(
+                MODEL_SOURCE_PATH_PROPERTY,
+                product.source_relative_path.clone(),
+            ),
         )?;
         document.upsert_terrain_stamp(EditorTerrainStamp::new(
             "terrain_ramp",

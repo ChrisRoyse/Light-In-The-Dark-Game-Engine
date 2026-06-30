@@ -6,8 +6,8 @@ use litd_editor::{
         COMMAND_MODE_TERRAIN, COMMAND_MODE_TRIGGERS, COMMAND_MODE_VFX, COMMAND_OPEN_PALETTE,
         COMMAND_RESTORE_BOOKMARK_1, COMMAND_RESTORE_BOOKMARK_2, COMMAND_RESTORE_BOOKMARK_3,
         COMMAND_SAVE_BOOKMARK_1, COMMAND_SAVE_BOOKMARK_2, COMMAND_SAVE_BOOKMARK_3,
-        COMMAND_SNAP_GAME_CAMERA, COMMAND_TOGGLE_PLAYTEST, EditorCommandEntry,
-        EditorCommandRegistry, EditorKeyChord,
+        COMMAND_SNAP_GAME_CAMERA, COMMAND_TOGGLE_PLAYTEST, COMMAND_VALIDATE_WORLD,
+        EditorCommandEntry, EditorCommandRegistry, EditorKeyChord,
     },
     shell::EditorMode,
 };
@@ -192,6 +192,7 @@ impl EditorShellRuntime {
             COMMAND_MODE_CINEMATICS => self.switch_mode(EditorMode::Cinematics),
             COMMAND_MODE_VFX => self.switch_mode(EditorMode::Vfx),
             COMMAND_MODE_AI_COAUTHOR => self.switch_mode(EditorMode::AiCoAuthor),
+            COMMAND_VALIDATE_WORLD => self.validate_active_world_command(),
             COMMAND_TOGGLE_PLAYTEST => self.toggle_playtest(),
             COMMAND_FRAME_SELECTED => self.frame_selected_world_view_camera().map(|_| ()),
             COMMAND_SNAP_GAME_CAMERA => self.snap_to_game_camera(),

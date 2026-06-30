@@ -117,6 +117,13 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_state_save_count={}\n\
          shell_map_build_status={}\n\
          shell_map_build_operation_count={}\n\
+         shell_world_validation_use_case={}\n\
+         shell_world_validation_status={}\n\
+         shell_world_validation_issue_count={}\n\
+         shell_world_validation_error_count={}\n\
+         shell_world_validation_warning_count={}\n\
+         shell_world_validation_run_count={}\n\
+         shell_world_validation_summary={}\n\
          shell_ai_coauthor_state={}\n\
          shell_ai_coauthor_store={}\n\
          shell_ai_coauthor_aster={}\n\
@@ -258,6 +265,13 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.state_save_count,
         evidence.map_build_status,
         evidence.map_build_operation_count,
+        evidence.world_validation_use_case,
+        evidence.world_validation_status,
+        evidence.world_validation_issue_count,
+        evidence.world_validation_error_count,
+        evidence.world_validation_warning_count,
+        evidence.world_validation_run_count,
+        evidence.world_validation_summary,
         evidence.ai_coauthor_state,
         evidence.ai_coauthor_store,
         evidence.ai_coauthor_aster,

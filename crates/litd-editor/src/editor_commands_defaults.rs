@@ -10,6 +10,13 @@ pub fn default_editor_command_registry() -> Result<EditorCommandRegistry, Engine
             Some(EditorKeyChord::command("K")),
         ),
         entry(
+            COMMAND_VALIDATE_WORLD,
+            "Validate World",
+            &["validate", "analyze", "preflight", "errors"],
+            true,
+            None,
+        ),
+        entry(
             COMMAND_TOGGLE_PLAYTEST,
             "Toggle Playtest",
             &["play", "test", "run", "stop"],

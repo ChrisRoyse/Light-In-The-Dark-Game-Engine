@@ -29,6 +29,7 @@ impl EditorShellRuntime {
         let selected_asset = self.selected_asset_entry();
         let status_summary = self.status_summary();
         let ai_coauthor = self.ai_coauthor_evidence();
+        let validation = self.world_validation_summary();
         Ok(EditorShellRuntimeEvidence {
             frontend_kind: "egui_wgpu_operational_editor",
             layout_units: "egui_points",
@@ -207,6 +208,17 @@ impl EditorShellRuntime {
             state_save_count: self.shell_state.save_count(),
             map_build_status: self.map_build_status().to_string(),
             map_build_operation_count: self.map_build_operation_count,
+            world_validation_use_case: format!("{:?}", validation.use_case),
+            world_validation_status: if validation.blocking {
+                "blocking".to_string()
+            } else {
+                "ok".to_string()
+            },
+            world_validation_issue_count: validation.issue_count,
+            world_validation_error_count: validation.error_count,
+            world_validation_warning_count: validation.warning_count,
+            world_validation_run_count: self.world_validation_run_count,
+            world_validation_summary: validation.summary.clone(),
             ai_coauthor_state: ai_coauthor.state_summary,
             ai_coauthor_store: ai_coauthor.store_summary,
             ai_coauthor_aster: ai_coauthor.aster_summary,

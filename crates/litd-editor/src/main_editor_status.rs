@@ -45,6 +45,13 @@ impl EditorShellRuntime {
                 compact_status_text(&self.map_build_status, 180)
             ));
         }
+        let validation = self.world_validation_summary();
+        if validation.blocking {
+            errors.push(format!(
+                "Validation: {}",
+                compact_status_text(&validation.error_summary(), 180)
+            ));
+        }
         if let Some(error) = self.ai_coauthor_last_error_message() {
             errors.push(format!("AI Co-Author: {}", compact_status_text(error, 180)));
         }

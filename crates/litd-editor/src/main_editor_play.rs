@@ -142,17 +142,28 @@ impl EditorShellRuntime {
     }
 
     fn start_playtest(&mut self) -> Result<(), EngineError> {
+        let document = self.play_document_from_vault()?;
+        self.start_playtest_from_document(document)
+    }
+
+    fn start_playtest_from_document(
+        &mut self,
+        document: EditorDocument,
+    ) -> Result<(), EngineError> {
         if self.play_session.is_some() || self.saved_edit_snapshot.is_some() {
             return invalid_shell_runtime(
                 "play.start",
                 "cannot start Playtest while an existing session snapshot is active",
             );
         }
+        self.require_world_validation(
+            &document,
+            litd_editor::world_validation::WorldValidationUseCase::Play,
+        )?;
         let snapshot = PlayEditSnapshot {
             camera: self.plan.viewport.camera,
             selected_asset: self.selected_asset,
         };
-        let document = self.play_document_from_vault()?;
         let session = PlaySession::start_from_document(&document)?;
         let camera = play_camera_from_pose(&session.build.camera_pose)?;
         let mut next = self.plan.clone();
@@ -171,6 +182,14 @@ impl EditorShellRuntime {
             "playtest started and viewport snapped to runtime camera"
         );
         Ok(())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn start_playtest_with_document_for_test(
+        &mut self,
+        document: EditorDocument,
+    ) -> Result<(), EngineError> {
+        self.start_playtest_from_document(document)
     }
 
     fn stop_playtest(&mut self) -> Result<(), EngineError> {
@@ -209,7 +228,7 @@ impl EditorShellRuntime {
         Ok(())
     }
 
-    fn play_document_from_vault(&self) -> Result<EditorDocument, EngineError> {
+    pub(super) fn play_document_from_vault(&self) -> Result<EditorDocument, EngineError> {
         let catalog = AssetVaultCatalog::load_default_cached()?;
         let record = catalog
             .records()
@@ -230,11 +249,17 @@ impl EditorShellRuntime {
             "editor-playtest-rev-1",
         )?;
         document.set_play_camera_config(PlayCameraConfig::preset(self.play_camera_rig))?;
+        document.upsert_object(EditorObject::new(
+            "world",
+            "World",
+            None,
+            Transform::IDENTITY,
+        ))?;
         document.upsert_object(
             EditorObject::new(
                 "unit_playtest_hero",
                 "Unit",
-                None,
+                Some("world".to_string()),
                 Transform::from_translation(Vec3::new(3.0, 0.0, -6.0)),
             )
             .with_property("faction", "Dawnward"),
