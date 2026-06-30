@@ -50,6 +50,31 @@ pub enum EngineError {
     #[error("logging config field {field} is invalid: {reason}")]
     LoggingInvalidConfig { field: String, reason: String },
 
+    #[error("forge compute config field {field} is invalid: {reason}")]
+    ForgeInvalidConfig { field: String, reason: String },
+
+    #[error("forge backend '{backend}' unavailable: {reason}")]
+    ForgeBackendUnavailable { backend: String, reason: String },
+
+    #[error("forge operation '{op}' failed: {source}")]
+    ForgeOperationFailed {
+        op: String,
+        #[source]
+        source: calyx_forge::ForgeError,
+    },
+
+    #[error("forge parity check '{op}' failed: {detail}")]
+    ForgeParityViolation { op: String, detail: String },
+
+    #[error(
+        "forge quantization level {level} exceeded cosine-loss bound: loss={cosine_loss} bound={bound}"
+    )]
+    ForgeQuantizationBoundExceeded {
+        level: String,
+        cosine_loss: f32,
+        bound: f32,
+    },
+
     #[error("invalid AABB: min {min:?} must be <= max {max:?} on every axis")]
     InvalidAabb { min: [f32; 3], max: [f32; 3] },
 

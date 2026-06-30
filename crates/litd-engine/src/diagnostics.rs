@@ -49,6 +49,11 @@ impl EngineError {
             Self::AppRuntimeNotStarted => "LITD-APP-FRAME-BEFORE-START",
             Self::UnknownFailLoudProbe(_) => "LITD-FOUNDATION-UNKNOWN-FAIL-LOUD-PROBE",
             Self::LoggingInvalidConfig { .. } => "LITD-FOUNDATION-LOGGING-INVALID-CONFIG",
+            Self::ForgeInvalidConfig { .. } => "LITD-FORGE-INVALID-CONFIG",
+            Self::ForgeBackendUnavailable { .. } => "LITD-FORGE-BACKEND-UNAVAILABLE",
+            Self::ForgeOperationFailed { .. } => "LITD-FORGE-OPERATION-FAILED",
+            Self::ForgeParityViolation { .. } => "LITD-FORGE-PARITY-VIOLATION",
+            Self::ForgeQuantizationBoundExceeded { .. } => "LITD-FORGE-QUANT-BOUND-EXCEEDED",
             Self::InvalidAabb { .. } => "LITD-MATH-INVALID-AABB",
             Self::FixedPointDivideByZero => "LITD-MATH-FIXED-DIVIDE-BY-ZERO",
             Self::FixedPointOverflow { .. } => "LITD-MATH-FIXED-OVERFLOW",
@@ -142,6 +147,21 @@ impl EngineError {
             }
             Self::LoggingInvalidConfig { .. } => {
                 "Use a writable local log path, create its parent directory, and initialize tracing exactly once at process startup."
+            }
+            Self::ForgeInvalidConfig { .. } => {
+                "Use explicit finite Forge tolerances, a supported quantization level, and a declared backend."
+            }
+            Self::ForgeBackendUnavailable { .. } => {
+                "Build with the required Forge backend feature and verify the CUDA driver/device before running the engine compute path; do not use CPU fallback."
+            }
+            Self::ForgeOperationFailed { .. } => {
+                "Inspect the source Calyx Forge error code/remediation and fix the failing backend, shape, VRAM, or quantization source of truth."
+            }
+            Self::ForgeParityViolation { .. } => {
+                "Stop the compute path, inspect the persisted CPU/backend outputs, and widen tolerances only with documented numerical evidence."
+            }
+            Self::ForgeQuantizationBoundExceeded { .. } => {
+                "Reject the quantized payload or choose a gentler quantization level after verifying decoded cosine loss against real data."
             }
             Self::InvalidAabb { .. } => {
                 "Construct AABBs with min <= max on every axis, or use from_center_half_extents."

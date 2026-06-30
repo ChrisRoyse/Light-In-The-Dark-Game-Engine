@@ -580,6 +580,7 @@ name = "calyx-forge"
 version = "0.1.0"
 dependencies = [
  "calyx-core",
+ "cudarc",
  "nvml-wrapper",
  "rand 0.8.6",
  "rand_chacha 0.3.1",
@@ -1087,6 +1088,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0369ee1ad671834580515889b80f2ea915f23b8be8d0daa4bbaf2ac5c7590835"
 dependencies = [
  "cipher",
+]
+
+[[package]]
+name = "cudarc"
+version = "0.19.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "42310153e06cf4cd532901f7096beb27504d681736a29ee90728ae4e2d93b2a8"
+dependencies = [
+ "libloading 0.9.0",
 ]
 
 [[package]]
@@ -2678,6 +2688,7 @@ name = "litd-engine"
 version = "0.0.1"
 dependencies = [
  "bytemuck",
+ "calyx-forge",
  "glam",
  "pollster",
  "ron",

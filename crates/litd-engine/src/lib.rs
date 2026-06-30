@@ -7,6 +7,7 @@ pub mod app;
 pub mod diagnostics;
 pub mod ecs;
 pub mod error;
+pub mod forge_compute;
 pub mod gpu;
 pub mod input;
 pub mod math;
@@ -18,6 +19,8 @@ pub mod sim;
 pub mod sim_order;
 pub mod sim_replay;
 
+#[cfg(test)]
+mod forge_compute_tests;
 #[cfg(test)]
 mod sim_order_tests;
 #[cfg(test)]
