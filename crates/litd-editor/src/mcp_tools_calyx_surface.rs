@@ -13,7 +13,7 @@ use litd_engine::EngineError;
 
 use crate::{history::stable_fingerprint, mcp_tools::McpToolKind};
 
-pub const EXPECTED_CALYX_MCP_TOOLS: [&str; 36] = [
+pub const EXPECTED_CALYX_MCP_TOOLS: [&str; 38] = [
     "calyx.abundance",
     "calyx.add_lens",
     "calyx.agree",
@@ -48,6 +48,8 @@ pub const EXPECTED_CALYX_MCP_TOOLS: [&str; 36] = [
     "calyx.search",
     "calyx.search_skill",
     "calyx.skills",
+    "calyx.transaction.apply",
+    "calyx.transaction.state",
     "calyx.traverse",
     "calyx.verify_chain",
 ];
@@ -438,6 +440,7 @@ fn requires_authn(tool_name: &str) -> bool {
             | "calyx.reactive.subscribe"
             | "calyx.reactive.unsubscribe"
             | "calyx.retire_lens"
+            | "calyx.transaction.apply"
     )
 }
 

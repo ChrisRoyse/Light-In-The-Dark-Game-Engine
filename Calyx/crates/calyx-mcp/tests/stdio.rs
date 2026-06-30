@@ -47,6 +47,8 @@ const EXPECTED_TOOLS: &[&str] = &[
     "calyx.search",
     "calyx.search_skill",
     "calyx.skills",
+    "calyx.transaction.apply",
+    "calyx.transaction.state",
     "calyx.traverse",
     "calyx.verify_chain",
 ];
