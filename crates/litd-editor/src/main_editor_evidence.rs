@@ -200,6 +200,13 @@ impl EditorShellRuntime {
             asset_vault_record_types: self.asset_vault_record_types.clone(),
             asset_vault_asset_types: self.asset_vault_asset_types.clone(),
             asset_vault_licenses: self.asset_vault_licenses.clone(),
+            asset_vault_semantic_role_counts: self.asset_vault_semantic_role_counts.clone(),
+            asset_vault_semantic_profile_count: self.asset_vault_semantic_profile_count,
+            asset_vault_semantic_classified_profile_count: self
+                .asset_vault_semantic_classified_profile_count,
+            asset_vault_semantic_unclassified_profile_count: self
+                .asset_vault_semantic_unclassified_profile_count,
+            asset_vault_semantic_tag_count: self.asset_vault_semantic_tag_count,
             asset_vault_download_bytes_on_disk: self.asset_vault_download_bytes_on_disk,
             asset_vault_extraction_bytes_on_disk: self.asset_vault_extraction_bytes_on_disk,
             asset_vault_issue1242_p0_status: self.asset_vault_issue1242_p0_status,

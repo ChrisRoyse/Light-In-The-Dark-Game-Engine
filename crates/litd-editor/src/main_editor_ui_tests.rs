@@ -102,6 +102,26 @@ fn runtime_evidence_reports_operational_egui_shell() {
     assert_eq!(evidence.asset_vault_record_types, coverage.record_types);
     assert_eq!(evidence.asset_vault_asset_types, coverage.asset_types);
     assert_eq!(evidence.asset_vault_licenses, coverage.licenses);
+    assert_eq!(
+        evidence.asset_vault_semantic_role_counts,
+        coverage.semantic_role_counts
+    );
+    assert_eq!(
+        evidence.asset_vault_semantic_profile_count,
+        coverage.semantic_profile_count
+    );
+    assert_eq!(
+        evidence.asset_vault_semantic_classified_profile_count,
+        coverage.semantic_classified_profile_count
+    );
+    assert_eq!(
+        evidence.asset_vault_semantic_unclassified_profile_count,
+        coverage.semantic_unclassified_profile_count
+    );
+    assert_eq!(
+        evidence.asset_vault_semantic_tag_count,
+        coverage.semantic_tag_count
+    );
     assert!(evidence.asset_vault_asset_types.contains("audio=216"));
     assert_eq!(
         evidence.asset_vault_download_bytes_on_disk,
@@ -113,10 +133,30 @@ fn runtime_evidence_reports_operational_egui_shell() {
     );
     assert_eq!(
         evidence.asset_vault_issue1242_p0_status,
-        "issue1242_p0_asset_foundation_hash_verified"
+        litd_editor::asset_vault::ISSUE1242_SEMANTIC_STATUS
     );
     assert!(evidence.asset_vault_asset_types.contains("model=228"));
     assert!(evidence.asset_vault_asset_types.contains("surface=450"));
+    assert!(
+        evidence
+            .asset_vault_semantic_role_counts
+            .contains("architecture=")
+    );
+    assert!(
+        evidence
+            .asset_vault_semantic_role_counts
+            .contains("character=")
+    );
+    assert!(
+        evidence
+            .asset_vault_semantic_role_counts
+            .contains("terrain_surface=")
+    );
+    assert!(
+        evidence
+            .asset_vault_semantic_role_counts
+            .contains("vfx_light=")
+    );
     assert!(evidence.asset_vault_sources.contains(&format!(
         "kaykit={}",
         catalog.download_source_count("kaykit")

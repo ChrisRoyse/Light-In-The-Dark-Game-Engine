@@ -108,6 +108,11 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_asset_vault_record_types={}\n\
          shell_asset_vault_asset_types={}\n\
          shell_asset_vault_licenses={}\n\
+         shell_asset_vault_semantic_role_counts={}\n\
+         shell_asset_vault_semantic_profile_count={}\n\
+         shell_asset_vault_semantic_classified_profile_count={}\n\
+         shell_asset_vault_semantic_unclassified_profile_count={}\n\
+         shell_asset_vault_semantic_tag_count={}\n\
          shell_asset_vault_download_bytes_on_disk={}\n\
          shell_asset_vault_extraction_bytes_on_disk={}\n\
          shell_asset_vault_issue1242_p0_status={}\n\
@@ -265,6 +270,11 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.asset_vault_record_types,
         evidence.asset_vault_asset_types,
         evidence.asset_vault_licenses,
+        evidence.asset_vault_semantic_role_counts,
+        evidence.asset_vault_semantic_profile_count,
+        evidence.asset_vault_semantic_classified_profile_count,
+        evidence.asset_vault_semantic_unclassified_profile_count,
+        evidence.asset_vault_semantic_tag_count,
         evidence.asset_vault_download_bytes_on_disk,
         evidence.asset_vault_extraction_bytes_on_disk,
         evidence.asset_vault_issue1242_p0_status,

@@ -8,10 +8,16 @@ use litd_engine::EngineError;
 
 #[path = "asset_vault_manifest.rs"]
 mod manifest;
+#[path = "asset_vault_semantics.rs"]
+mod semantics;
 
 #[cfg(test)]
 use manifest::is_verified_download_status;
 use manifest::{asset_vault_error, load_manifest_records};
+pub use semantics::{
+    AssetSemanticProfile, AssetVaultSemanticCoverage, AssetVaultSemanticIndex,
+    ISSUE1242_SEMANTIC_STATUS,
+};
 
 static DEFAULT_CATALOG: OnceLock<Result<Arc<AssetVaultCatalog>, String>> = OnceLock::new();
 
@@ -34,6 +40,11 @@ pub struct AssetVaultCoverageSummary {
     pub record_types: String,
     pub asset_types: String,
     pub licenses: String,
+    pub semantic_role_counts: String,
+    pub semantic_profile_count: usize,
+    pub semantic_classified_profile_count: usize,
+    pub semantic_unclassified_profile_count: usize,
+    pub semantic_tag_count: usize,
     pub download_bytes_on_disk: u64,
     pub extraction_bytes_on_disk: u64,
     pub issue1242_p0_status: &'static str,
@@ -125,14 +136,28 @@ impl AssetVaultCatalog {
 
     pub fn coverage_summary(&self) -> Result<AssetVaultCoverageSummary, EngineError> {
         self.validate_issue1242_p0_foundation()?;
+        let semantic_coverage = self.semantic_coverage_summary()?;
         Ok(AssetVaultCoverageSummary {
             record_types: self.record_type_summary_line(),
             asset_types: self.asset_type_summary_line(),
             licenses: self.license_summary_line(),
+            semantic_role_counts: semantic_coverage.role_counts,
+            semantic_profile_count: semantic_coverage.profile_count,
+            semantic_classified_profile_count: semantic_coverage.classified_profile_count,
+            semantic_unclassified_profile_count: semantic_coverage.unclassified_profile_count,
+            semantic_tag_count: semantic_coverage.tag_count,
             download_bytes_on_disk: self.bytes_by_record_type("download"),
             extraction_bytes_on_disk: self.bytes_by_record_type("extraction"),
-            issue1242_p0_status: "issue1242_p0_asset_foundation_hash_verified",
+            issue1242_p0_status: ISSUE1242_SEMANTIC_STATUS,
         })
+    }
+
+    pub fn semantic_index(&self) -> Result<AssetVaultSemanticIndex, EngineError> {
+        AssetVaultSemanticIndex::from_records(&self.records)
+    }
+
+    pub fn semantic_coverage_summary(&self) -> Result<AssetVaultSemanticCoverage, EngineError> {
+        self.semantic_index()?.coverage()
     }
 
     pub fn record_type_count(&self, record_type: &str) -> usize {
