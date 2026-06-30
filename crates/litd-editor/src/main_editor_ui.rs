@@ -49,6 +49,8 @@ mod main_editor_panels;
 mod main_editor_persistence;
 #[path = "main_editor_play.rs"]
 mod main_editor_play;
+#[path = "main_editor_shell_stats.rs"]
+mod main_editor_shell_stats;
 #[path = "main_editor_status.rs"]
 mod main_editor_status;
 #[cfg(test)]
@@ -61,13 +63,12 @@ mod main_editor_world_layers;
 
 use main_editor_ai_coauthor::AiCoAuthorRuntime;
 use main_editor_asset_entries::{AssetEntry, build_asset_entries};
-pub use main_editor_evidence::{
-    format_shell_stats, logical_surface_size_from_physical, validate_pixels_per_point,
-};
+pub use main_editor_evidence::{logical_surface_size_from_physical, validate_pixels_per_point};
 pub use main_editor_evidence_model::EditorShellRuntimeEvidence;
 use main_editor_foliage_authoring::FoliageBrushUiState;
 use main_editor_minimap::EditorMinimapModel;
 use main_editor_persistence::ShellStateStore;
+pub use main_editor_shell_stats::format_shell_stats;
 #[cfg(test)]
 use main_editor_test_scenes::{
     default_scene_report_for_tests, empty_minimap_scene_report_for_tests,
