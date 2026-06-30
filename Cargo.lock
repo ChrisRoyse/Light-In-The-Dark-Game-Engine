@@ -1622,6 +1622,7 @@ version = "0.0.1"
 dependencies = [
  "calyx-aster",
  "calyx-core",
+ "calyx-paths",
  "egui",
  "egui-wgpu",
  "egui-winit",

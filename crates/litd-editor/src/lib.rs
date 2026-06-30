@@ -44,5 +44,6 @@ pub mod terrain_pathing;
 pub mod terrain_variation;
 pub mod viewport_transform;
 pub mod world_creation;
+pub mod world_graph_navigation;
 pub mod world_memory;
 pub mod world_validation;
