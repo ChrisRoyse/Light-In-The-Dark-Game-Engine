@@ -188,22 +188,64 @@ impl<'a, C: Clock> KvLayer<'a, C> {
         end: &[u8],
         limit: usize,
     ) -> Result<Vec<(Vec<u8>, Vec<u8>)>> {
+        self.kv_range_at(self.vault.latest_seq(), col, ns, start, end, limit)
+    }
+
+    /// Snapshot-pinned variant of [`Self::kv_range`].
+    pub fn kv_range_at(
+        &self,
+        snapshot: Seq,
+        col: &Collection,
+        ns: u64,
+        start: &[u8],
+        end: &[u8],
+        limit: usize,
+    ) -> Result<Vec<(Vec<u8>, Vec<u8>)>> {
         require_kv_mode(col)?;
         if limit == 0 || start >= end {
             return Ok(Vec::new());
         }
         let now = self.vault.clock_now();
-        let rows = self.vault.scan_cf_range_at(
-            self.vault.latest_seq(),
-            ColumnFamily::Kv,
-            &namespace_range(col, ns),
-        )?;
+        let rows =
+            self.vault
+                .scan_cf_range_at(snapshot, ColumnFamily::Kv, &namespace_range(col, ns))?;
         let mut out = Vec::new();
         for (full_key, value) in rows {
             let user_key = decode_user_key(col, ns, &full_key)?;
             if user_key.as_slice() < start || user_key.as_slice() >= end {
                 continue;
             }
+            let (expires_at, payload) = decode_value(&value)?;
+            if is_expired(expires_at, now) {
+                continue;
+            }
+            out.push((user_key, payload.to_vec()));
+        }
+        out.sort_by(|left, right| left.0.cmp(&right.0));
+        out.truncate(limit);
+        Ok(out)
+    }
+
+    /// Returns live `(user_key, payload)` pairs in namespace `ns` at a pinned
+    /// snapshot, ordered by user key, capped at `limit`.
+    pub fn kv_namespace_at(
+        &self,
+        snapshot: Seq,
+        col: &Collection,
+        ns: u64,
+        limit: usize,
+    ) -> Result<Vec<(Vec<u8>, Vec<u8>)>> {
+        require_kv_mode(col)?;
+        if limit == 0 {
+            return Ok(Vec::new());
+        }
+        let now = self.vault.clock_now();
+        let rows =
+            self.vault
+                .scan_cf_range_at(snapshot, ColumnFamily::Kv, &namespace_range(col, ns))?;
+        let mut out = Vec::new();
+        for (full_key, value) in rows {
+            let user_key = decode_user_key(col, ns, &full_key)?;
             let (expires_at, payload) = decode_value(&value)?;
             if is_expired(expires_at, now) {
                 continue;

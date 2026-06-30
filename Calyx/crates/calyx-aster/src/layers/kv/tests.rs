@@ -212,6 +212,35 @@ fn range_returns_sorted_live_entries_in_namespace() {
 }
 
 #[test]
+fn namespace_scan_reads_snapshot_before_later_edits() {
+    let vault = AsterVault::with_clock(vault_id(), b"salt", FixedClock::new(1000));
+    let layer = KvLayer::new(&vault);
+    let col = kv_collection();
+
+    layer.kv_set(&col, 1, b"a", b"1", None).unwrap();
+    layer.kv_set(&col, 1, b"b", b"2", None).unwrap();
+    let first_seq = vault.latest_seq();
+    layer.kv_delete(&col, 1, b"b").unwrap();
+    layer.kv_set(&col, 1, b"c", b"3", None).unwrap();
+    let latest_seq = vault.latest_seq();
+
+    assert_eq!(
+        layer.kv_namespace_at(first_seq, &col, 1, 10).unwrap(),
+        vec![
+            (b"a".to_vec(), b"1".to_vec()),
+            (b"b".to_vec(), b"2".to_vec())
+        ]
+    );
+    assert_eq!(
+        layer.kv_namespace_at(latest_seq, &col, 1, 10).unwrap(),
+        vec![
+            (b"a".to_vec(), b"1".to_vec()),
+            (b"c".to_vec(), b"3".to_vec())
+        ]
+    );
+}
+
+#[test]
 fn edge_cases_fail_closed_with_exact_codes() {
     let vault = AsterVault::with_clock(vault_id(), b"salt", FixedClock::new(1000));
     let layer = KvLayer::new(&vault);

@@ -13,7 +13,7 @@ use litd_engine::EngineError;
 
 use crate::{history::stable_fingerprint, mcp_tools::McpToolKind};
 
-pub const EXPECTED_CALYX_MCP_TOOLS: [&str; 38] = [
+pub const EXPECTED_CALYX_MCP_TOOLS: [&str; 42] = [
     "calyx.abundance",
     "calyx.add_lens",
     "calyx.agree",
@@ -27,6 +27,10 @@ pub const EXPECTED_CALYX_MCP_TOOLS: [&str; 38] = [
     "calyx.guard.calibrate",
     "calyx.guard.check",
     "calyx.guard_generate",
+    "calyx.history.diff",
+    "calyx.history.restore",
+    "calyx.history.state",
+    "calyx.history.timeline",
     "calyx.ingest",
     "calyx.ingest_media",
     "calyx.kernel",
@@ -430,6 +434,7 @@ fn requires_authn(tool_name: &str) -> bool {
             | "calyx.create_vault"
             | "calyx.disagree"
             | "calyx.guard.calibrate"
+            | "calyx.history.restore"
             | "calyx.ingest"
             | "calyx.ingest_media"
             | "calyx.kernel"

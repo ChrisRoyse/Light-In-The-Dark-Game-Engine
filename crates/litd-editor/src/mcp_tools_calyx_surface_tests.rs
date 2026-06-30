@@ -10,12 +10,12 @@ fn calyx_surface_manifest_matches_live_registry() {
     let report = build_engine_calyx_mcp_surface_report(&manifest).unwrap();
 
     assert_eq!(report.parent_issue, 1201);
-    assert_eq!(report.tool_count, 38);
+    assert_eq!(report.tool_count, 42);
     assert_eq!(report.expected_tool_count, EXPECTED_CALYX_MCP_TOOLS.len());
-    assert_eq!(report.mutating_tool_count, 18);
-    assert_eq!(report.readback_tool_count, 20);
-    assert_eq!(report.local_only_count, 38);
-    assert_eq!(report.jsonrpc_error_preserving_count, 38);
+    assert_eq!(report.mutating_tool_count, 19);
+    assert_eq!(report.readback_tool_count, 23);
+    assert_eq!(report.local_only_count, 42);
+    assert_eq!(report.jsonrpc_error_preserving_count, 42);
     assert_eq!(manifest.expected_tools, expected_tool_vec());
     assert_eq!(
         manifest
