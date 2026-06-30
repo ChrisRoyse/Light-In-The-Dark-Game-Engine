@@ -417,6 +417,18 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "litd.editor.play.read_session_capture",
                 ),
                 mut_tool(
+                    "editor.play.pause_jump_to_editor",
+                    "Pause play and focus the exact runtime target in the editor",
+                    "egui://editor.project/edit_from_play/pause",
+                    "litd.editor.play.read_edit_from_play",
+                ),
+                mut_tool(
+                    "editor.play.resume_from_editor_edit",
+                    "Resume play after a validated focused editor edit",
+                    "egui://editor.project/edit_from_play/resume",
+                    "litd.editor.play.read_edit_from_play",
+                ),
+                mut_tool(
                     "editor.project.quick_share_playtest",
                     "Package and host a runtime-locked playtest build for another human",
                     "egui://editor.project/quick_share",
@@ -437,6 +449,11 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "editor.play.read_session_capture",
                     "Read captured play session, restart replay, and A/B variant proof",
                     "egui://editor.project/session_capture/readback",
+                ),
+                read_tool(
+                    "editor.play.read_edit_from_play",
+                    "Read edit-from-play focus, edit, resume, and round-trip proof",
+                    "egui://editor.project/edit_from_play/readback",
                 ),
                 read_tool(
                     "editor.project.read_quick_share",

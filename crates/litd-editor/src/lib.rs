@@ -18,6 +18,7 @@ pub mod authoring_dedup_governance;
 pub mod capabilities;
 pub mod clipboard;
 pub mod content_trust;
+pub mod edit_from_play;
 pub mod editor_commands;
 pub mod editor_performance;
 pub mod editor_preferences;
