@@ -88,6 +88,9 @@ impl EngineError {
             Self::StylizedShaderInvalidConfig { .. } => {
                 "LITD-RENDER-STYLIZED-SHADER-INVALID-CONFIG"
             }
+            Self::MaterialCatalogInvalidConfig { .. } => {
+                "LITD-RENDER-MATERIAL-CATALOG-INVALID-CONFIG"
+            }
             Self::CameraInvalidConfig { .. } => "LITD-RENDER-CAMERA-INVALID-CONFIG",
             Self::UiRenderInvalidConfig { .. } => "LITD-RENDER-UI-INVALID-CONFIG",
             Self::ReferenceSceneInvalidConfig { .. } => {
@@ -238,6 +241,9 @@ impl EngineError {
             }
             Self::StylizedShaderInvalidConfig { .. } => {
                 "Use known stylized presets, complete tweak parameters, finite values, and values inside each preset range."
+            }
+            Self::MaterialCatalogInvalidConfig { .. } => {
+                "Submit unique catalog record ids, valid shader variant metadata, finite material parameters, and unique texture slots before building reuse groups."
             }
             Self::CameraInvalidConfig { .. } => {
                 "Use finite camera values, non-zero viewport dimensions, valid clipping planes, and ordered world/cinematic bounds."

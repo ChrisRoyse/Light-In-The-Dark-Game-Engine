@@ -3,6 +3,7 @@
 
 pub mod batching;
 pub mod camera;
+pub mod catalog;
 pub mod editor_world;
 pub mod lighting;
 pub mod material;

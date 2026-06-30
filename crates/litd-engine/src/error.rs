@@ -179,6 +179,9 @@ pub enum EngineError {
         reason: String,
     },
 
+    #[error("shader/material catalog field {field} is invalid: {reason}")]
+    MaterialCatalogInvalidConfig { field: String, reason: String },
+
     #[error("camera config field {field} is invalid: {reason}")]
     CameraInvalidConfig { field: String, reason: String },
 
