@@ -87,6 +87,56 @@ fn world_view_camera_controls_clamp_and_persist_source_of_truth() {
 }
 
 #[test]
+fn content_browser_asset_drop_persists_world_record_and_evidence() {
+    let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
+    runtime.create_world_from_draft_command().unwrap();
+    let selected = runtime.selected_asset_index();
+    let asset_path = runtime.asset_entries[selected].relative_path.clone();
+    let pos = viewport_pos_for_world(&runtime, 4.35, 6.6);
+
+    runtime.preview_content_browser_drop(&[selected], pos);
+    runtime
+        .drop_content_browser_assets(&[selected], pos)
+        .unwrap();
+    let evidence = runtime.evidence();
+    let world_state_path = evidence
+        .world_creation_store
+        .strip_prefix("json=")
+        .unwrap()
+        .to_string();
+    let state_text = std::fs::read_to_string(&world_state_path).unwrap();
+    let state_json: serde_json::Value = serde_json::from_str(&state_text).unwrap();
+    let placed = state_json["document"]["objects"]
+        .as_object()
+        .unwrap()
+        .values()
+        .find(|object| object["properties"]["asset.relative_path"] == asset_path)
+        .unwrap();
+
+    assert_eq!(evidence.asset_drop_count, 1);
+    assert!(evidence.asset_drop_preview.contains("assets=1"));
+    assert!(evidence.last_asset_drop.contains("objects=1"));
+    assert!(evidence.last_asset_drop_error.is_empty());
+    assert!(evidence.world_creation_status.starts_with("placed:"));
+    assert!(state_text.contains(&asset_path));
+    assert_eq!(
+        placed["transform"]["translation"],
+        serde_json::json!([4.0, 0.0, 7.0])
+    );
+}
+
+fn viewport_pos_for_world(runtime: &EditorShellRuntime, x: f32, z: f32) -> egui::Pos2 {
+    let rect = runtime.plan.viewport.rect_px;
+    let bounds = runtime.plan.viewport.world_bounds;
+    let u = (x - bounds.min.x) / (bounds.max.x - bounds.min.x);
+    let v = (z - bounds.min.z) / (bounds.max.z - bounds.min.z);
+    egui::pos2(
+        rect.min.x + rect.size().x * u,
+        rect.min.y + rect.size().y * v,
+    )
+}
+
+#[test]
 fn minimap_click_outside_plot_is_noop_with_state_preserved() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
     let before = runtime.plan.viewport.camera;

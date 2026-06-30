@@ -22,6 +22,8 @@ use crate::main_editor_thumbnails::ThumbnailCache;
 
 #[path = "main_editor_ai_coauthor.rs"]
 mod main_editor_ai_coauthor;
+#[path = "main_editor_asset_drop.rs"]
+mod main_editor_asset_drop;
 #[path = "main_editor_asset_entries.rs"]
 mod main_editor_asset_entries;
 #[path = "main_editor_build.rs"]
@@ -106,6 +108,10 @@ pub struct EditorShellRuntime {
     ai_coauthor: AiCoAuthorRuntime,
     selected_asset: usize,
     asset_entries: Vec<AssetEntry>,
+    asset_drop_preview: String,
+    asset_drop_count: u32,
+    last_asset_drop: String,
+    last_asset_drop_error: String,
     thumbnail_cache: ThumbnailCache,
     play_camera_rig: PlayCameraRig,
     play_session: Option<PlaySession>,
@@ -201,6 +207,10 @@ impl EditorShellRuntime {
             ai_coauthor: AiCoAuthorRuntime::from_env()?,
             selected_asset,
             asset_entries,
+            asset_drop_preview: "none".to_string(),
+            asset_drop_count: 0,
+            last_asset_drop: "none".to_string(),
+            last_asset_drop_error: String::new(),
             thumbnail_cache: ThumbnailCache::default(),
             play_camera_rig,
             play_session: None,

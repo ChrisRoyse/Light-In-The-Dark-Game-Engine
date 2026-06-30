@@ -2,6 +2,7 @@
 
 pub mod animation_catalog;
 pub mod asset_constellations;
+pub mod asset_placement;
 pub mod asset_previewer;
 pub mod asset_products;
 pub mod asset_scene;

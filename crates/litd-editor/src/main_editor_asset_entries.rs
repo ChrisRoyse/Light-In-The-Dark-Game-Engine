@@ -1,6 +1,9 @@
 use std::collections::BTreeSet;
 
-use litd_editor::asset_vault::{AssetVaultCatalog, AssetVaultRecord};
+use litd_editor::{
+    asset_placement::ContentBrowserAssetRef,
+    asset_vault::{AssetVaultCatalog, AssetVaultRecord},
+};
 use litd_engine::EngineError;
 
 use crate::main_editor_assets::AssetIcon;
@@ -30,6 +33,18 @@ impl AssetEntry {
     pub(super) fn supports_model_previewer(&self) -> bool {
         let path = self.relative_path.to_ascii_lowercase();
         path.ends_with(".gltf") || path.ends_with(".glb")
+    }
+
+    pub(super) fn placement_ref(&self) -> ContentBrowserAssetRef {
+        ContentBrowserAssetRef {
+            source: self.source.clone(),
+            asset_id: self.asset_id.clone(),
+            asset_type: self.asset_type.clone(),
+            title: self.title.clone(),
+            relative_path: self.relative_path.clone(),
+            bytes_on_disk: self.bytes_on_disk,
+            sha256: self.sha256.clone(),
+        }
     }
 }
 

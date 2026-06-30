@@ -75,6 +75,26 @@ impl EditorShellRuntime {
                 if self.world_layers.lock_to_game_camera {
                     return;
                 }
+                if let Some(payload) = response
+                    .dnd_hover_payload::<main_editor_content_browser::ContentBrowserDragPayload>(
+                ) {
+                    if let Some(pos) = ui.input(|input| input.pointer.hover_pos()) {
+                        self.preview_content_browser_drop(&payload.asset_indices, pos);
+                    }
+                }
+                if let Some(payload) = response
+                    .dnd_release_payload::<main_editor_content_browser::ContentBrowserDragPayload>(
+                ) {
+                    if let Some(pos) = ui.input(|input| input.pointer.latest_pos()) {
+                        if let Err(err) =
+                            self.drop_content_browser_assets(&payload.asset_indices, pos)
+                        {
+                            self.last_asset_drop_error = err.to_string();
+                            tracing::error!(error = %err, "content-browser asset drop failed");
+                        }
+                    }
+                    return;
+                }
                 let mut control = WorldViewCameraControlInput::ZERO;
                 if response.hovered() {
                     let scroll = ui.input(|input| input.raw_scroll_delta.y);

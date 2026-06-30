@@ -6,6 +6,11 @@ use super::*;
 
 pub(super) const CONTENT_BROWSER_THUMBNAIL_WARM_TARGET: usize = 24;
 
+#[derive(Debug, Clone)]
+pub(super) struct ContentBrowserDragPayload {
+    pub(super) asset_indices: Vec<usize>,
+}
+
 impl EditorShellRuntime {
     pub(super) fn show_content_browser(&mut self, ctx: &egui::Context) {
         let Some(rect) = self.panel_rect(DockPanelKind::ContentBrowser) else {
@@ -38,8 +43,11 @@ impl EditorShellRuntime {
                                 ui.set_width(tile.item_width);
                                 let (rect, response) = ui.allocate_exact_size(
                                     egui::vec2(tile.icon_size, tile.icon_size),
-                                    egui::Sense::click(),
+                                    egui::Sense::click_and_drag(),
                                 );
+                                response.dnd_set_drag_payload(ContentBrowserDragPayload {
+                                    asset_indices: vec![index],
+                                });
                                 self.thumbnail_cache.draw_thumbnail_or_error(
                                     ctx,
                                     ui.painter(),

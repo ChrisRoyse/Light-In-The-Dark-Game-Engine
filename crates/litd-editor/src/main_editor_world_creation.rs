@@ -1,13 +1,16 @@
 use std::path::PathBuf;
 
 use egui::RichText;
-use litd_editor::world_creation::{
-    EditorPlayableBounds, EditorWorldCreationSpec, EditorWorldProperties, EditorWorldRecord,
-    MAX_WORLD_DIMENSION_TILES, MAX_WORLD_LEVEL, MIN_WORLD_DIMENSION_TILES, MIN_WORLD_LEVEL,
-    WorldAsterReadback, aster_dir_from_env, create_editor_world_record, parse_world_record,
-    state_path_from_env, write_world_record,
+use litd_editor::{
+    asset_placement::{AssetPlacementReport, ContentBrowserAssetRef, place_assets_in_world_record},
+    world_creation::{
+        EditorPlayableBounds, EditorWorldCreationSpec, EditorWorldProperties, EditorWorldRecord,
+        MAX_WORLD_DIMENSION_TILES, MAX_WORLD_LEVEL, MIN_WORLD_DIMENSION_TILES, MIN_WORLD_LEVEL,
+        WorldAsterReadback, aster_dir_from_env, create_editor_world_record, parse_world_record,
+        state_path_from_env, write_world_record,
+    },
 };
-use litd_engine::EngineError;
+use litd_engine::{EngineError, math::Vec3};
 use serde::{Deserialize, Serialize};
 use tracing::info;
 
@@ -47,6 +50,8 @@ pub(super) struct WorldCreationRuntime {
     last_default_tile_count: usize,
     last_aster_seq: u64,
     last_aster_graph_rows: usize,
+    placement_count: u32,
+    active_record: Option<EditorWorldRecord>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -145,6 +150,8 @@ impl WorldCreationRuntime {
             last_default_tile_count: 0,
             last_aster_seq: 0,
             last_aster_graph_rows: 0,
+            placement_count: 0,
+            active_record: None,
         })
     }
 
@@ -163,6 +170,8 @@ impl WorldCreationRuntime {
             last_default_tile_count: 0,
             last_aster_seq: 0,
             last_aster_graph_rows: 0,
+            placement_count: 0,
+            active_record: None,
         })
     }
 
@@ -185,6 +194,7 @@ impl WorldCreationRuntime {
         self.last_default_tile_count = record.default_tile_count;
         self.last_aster_seq = readback.seq;
         self.last_aster_graph_rows = readback.graph_rows;
+        self.active_record = Some(record.clone());
         info!(
             document_id = %self.last_document_id,
             seq = readback.seq,
@@ -198,6 +208,44 @@ impl WorldCreationRuntime {
     fn record_error(&mut self, error: &EngineError) {
         self.status = format!("error:{}", error.code());
         self.last_error = error.to_string();
+    }
+
+    fn place_content_browser_assets(
+        &mut self,
+        assets: Vec<ContentBrowserAssetRef>,
+        drop_world: Vec3,
+    ) -> Result<AssetPlacementReport, EngineError> {
+        let record =
+            self.active_record
+                .as_mut()
+                .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+                    field: "editor.world_creation.asset_placement.active_world".to_string(),
+                    reason: "create or load a world before dropping content-browser assets"
+                        .to_string(),
+                })?;
+        let request = litd_editor::asset_placement::AssetDropRequest {
+            request_id: format!("issue1223_drop_{}", self.placement_count.saturating_add(1)),
+            assets,
+            drop_world,
+            surface_valid: true,
+            snap_grid: Some(1.0),
+            clamp_to_playable_bounds: true,
+            multi_asset_spacing: 2.0,
+        };
+        let report = place_assets_in_world_record(record, &request)?;
+        let readback = write_world_record(&self.state_path, &self.aster_dir, record)?;
+        let parsed = parse_world_record(&readback.bytes)?;
+        self.status = format!("placed:{}", parsed.document_fingerprint);
+        self.last_error.clear();
+        self.placement_count = self.placement_count.saturating_add(1);
+        self.last_document_id = parsed.spec.calyx_document_id.clone();
+        self.last_summary = parsed.summary.clone();
+        self.last_terrain_cell_count = parsed.terrain_cell_count;
+        self.last_default_tile_count = parsed.default_tile_count;
+        self.last_aster_seq = readback.seq;
+        self.last_aster_graph_rows = readback.graph_rows;
+        self.active_record = Some(parsed);
+        Ok(report)
     }
 
     fn evidence(&self) -> WorldCreationEvidence {
@@ -233,6 +281,23 @@ impl EditorShellRuntime {
 
     pub(crate) fn world_creation_evidence(&self) -> WorldCreationEvidence {
         self.world_creation.evidence()
+    }
+
+    pub(crate) fn place_content_browser_assets_command(
+        &mut self,
+        assets: Vec<ContentBrowserAssetRef>,
+        drop_world: Vec3,
+    ) -> Result<AssetPlacementReport, EngineError> {
+        match self
+            .world_creation
+            .place_content_browser_assets(assets, drop_world)
+        {
+            Ok(report) => Ok(report),
+            Err(error) => {
+                self.world_creation.record_error(&error);
+                Err(error)
+            }
+        }
     }
 
     pub(crate) fn world_creation_last_error_message(&self) -> Option<&str> {

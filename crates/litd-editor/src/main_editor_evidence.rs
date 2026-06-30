@@ -89,6 +89,10 @@ impl EditorShellRuntime {
             play_transition_count: self.play_transition_count,
             play_rig_switch_count: self.play_rig_switch_count,
             selected_asset_index: self.selected_asset_index(),
+            asset_drop_preview: self.asset_drop_preview.clone(),
+            asset_drop_count: self.asset_drop_count,
+            last_asset_drop: self.last_asset_drop.clone(),
+            last_asset_drop_error: self.last_asset_drop_error.clone(),
             asset_thumbnail_count: self.asset_entries.len(),
             asset_thumbnail_warm_target_count:
                 main_editor_content_browser::CONTENT_BROWSER_THUMBNAIL_WARM_TARGET,
