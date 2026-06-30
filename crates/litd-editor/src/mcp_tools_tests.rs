@@ -10,20 +10,20 @@ fn default_toolset_covers_mcp_child_domains() {
     assert_eq!(report.source_mcp_epic, 916);
     assert_eq!(report.capability_layer_issue, 1144);
     assert_eq!(report.domain_count, 10);
-    assert_eq!(report.tool_count, 60);
-    assert_eq!(report.mutating_tool_count, 40);
-    assert_eq!(report.readback_tool_count, 20);
+    assert_eq!(report.tool_count, 62);
+    assert_eq!(report.mutating_tool_count, 41);
+    assert_eq!(report.readback_tool_count, 21);
     assert_eq!(report.fsv_tool_count, 5);
     assert_eq!(
         report.child_issues,
         vec![918, 919, 920, 921, 922, 923, 924, 925, 926, 927]
     );
     assert_eq!(report.shared_capability_coverage_count, 9);
-    assert_eq!(report.local_only_count, 60);
-    assert_eq!(report.structured_result_count, 60);
-    assert_eq!(report.lowering_guarded_mutation_count, 40);
-    assert_eq!(report.ward_guarded_mutation_count, 40);
-    assert_eq!(report.ledger_audited_count, 60);
+    assert_eq!(report.local_only_count, 62);
+    assert_eq!(report.structured_result_count, 62);
+    assert_eq!(report.lowering_guarded_mutation_count, 41);
+    assert_eq!(report.ward_guarded_mutation_count, 41);
+    assert_eq!(report.ledger_audited_count, 62);
 }
 
 #[test]

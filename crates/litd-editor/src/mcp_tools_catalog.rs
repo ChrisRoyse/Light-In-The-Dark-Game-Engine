@@ -405,6 +405,12 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "litd.editor.play.read_context_feedback",
                 ),
                 mut_tool(
+                    "editor.play.capture_responsiveness_hud",
+                    "Capture input-to-reaction latency, frame spikes, and overlay perturbation metrics",
+                    "egui://editor.project/responsiveness_hud",
+                    "litd.editor.play.read_responsiveness_hud",
+                ),
+                mut_tool(
                     "editor.play.capture_session",
                     "Record deterministic play input, replay proof, and A/B variant state",
                     "egui://editor.project/session_capture",
@@ -455,6 +461,11 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "editor.play.read_context_feedback",
                     "Read context feedback annotations, screenshot blobs, Sextant hits, and Loom duplicate links",
                     "egui://editor.project/context_feedback/readback",
+                ),
+                read_tool(
+                    "editor.play.read_responsiveness_hud",
+                    "Read responsiveness HUD metrics, frame spikes, and overlay perturbation proof",
+                    "egui://editor.project/responsiveness_hud/readback",
                 ),
                 read_tool(
                     "editor.play.read_session_capture",
