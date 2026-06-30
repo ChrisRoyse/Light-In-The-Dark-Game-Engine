@@ -13,6 +13,7 @@ path = "src/main.rs"
 [dependencies]
 calyx-aster = { path = "../../Calyx/crates/calyx-aster" }
 calyx-core = { path = "../../Calyx/crates/calyx-core" }
+calyx-loom = { path = "../../Calyx/crates/calyx-loom" }
 calyx-paths = { path = "../../Calyx/crates/calyx-paths" }
 calyx-sextant = { path = "../../Calyx/crates/calyx-sextant" }
 egui.workspace = true

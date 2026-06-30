@@ -2631,6 +2631,7 @@ version = "0.0.1"
 dependencies = [
  "calyx-aster",
  "calyx-core",
+ "calyx-loom",
  "calyx-paths",
  "calyx-sextant",
  "egui",
