@@ -12,6 +12,7 @@ mod asset_scene_geometry;
 mod asset_scene_texture;
 pub mod asset_vault;
 pub mod authoring;
+pub mod authoring_dedup_governance;
 pub mod capabilities;
 pub mod clipboard;
 pub mod editor_commands;
