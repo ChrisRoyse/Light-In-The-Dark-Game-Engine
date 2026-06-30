@@ -5,8 +5,8 @@ use calyx_aster::cf::ColumnFamily;
 use calyx_aster::ledger_view::AsterLedgerCfStore;
 use calyx_aster::vault::{AsterVault, VaultOptions};
 use calyx_core::{
-    AnchorKind, AnchorValue, CalyxError, Constellation, CxId, Input, LedgerRef, Modality, SlotId,
-    SlotState, SlotVector, VaultStore,
+    AnchorValue, CalyxError, Constellation, CxId, Input, LedgerRef, Modality, SlotId, SlotState,
+    SlotVector, VaultStore,
 };
 use calyx_ledger::{LedgerCfStore, SubjectId, VerifyResult, decode, verify_chain};
 use calyx_registry::{VaultPanelState, load_vault_panel_state};
@@ -24,7 +24,6 @@ use crate::server::{ToolError, ToolResult};
 
 use super::engine_errors::{no_indexable_query_vectors, no_indexable_stored_vectors};
 use super::engine_fusion::{stage1_slots, weights_for};
-use super::output::KernelAnswerOut;
 use super::{NeighborsRequest, SearchGuard, SearchRequest};
 use crate::tools::vault::store::{ResolvedVault, home_dir, resolve_vault_info, vault_salt};
 
@@ -218,44 +217,6 @@ pub(super) fn neighbors(request: &NeighborsRequest) -> ToolResult<Vec<NeighborOu
     });
     out.truncate(request.k);
     Ok(out)
-}
-
-pub(super) fn kernel_report(
-    docs: &BTreeMap<CxId, Constellation>,
-    hits: &[Hit],
-    anchor: Option<&AnchorKind>,
-) -> ToolResult<KernelAnswerOut> {
-    let grounded = docs
-        .values()
-        .filter(|cx| has_grounding(cx, anchor))
-        .map(|cx| cx.cx_id)
-        .collect::<Vec<_>>();
-    if grounded.is_empty() {
-        return Err(CalyxError::kernel_ungrounded("kernel-answer has no grounded anchors").into());
-    }
-    let mut kernel_ids = hits
-        .iter()
-        .map(|hit| hit.cx_id)
-        .filter(|cx_id| grounded.contains(cx_id))
-        .take(5)
-        .collect::<Vec<_>>();
-    if kernel_ids.is_empty() {
-        kernel_ids.extend(grounded.iter().copied().take(5));
-    }
-    let gap_count = docs.len().saturating_sub(grounded.len());
-    let gaps = (gap_count > 0)
-        .then(|| format!("grounding_gaps:{gap_count}"))
-        .into_iter()
-        .collect();
-    Ok(KernelAnswerOut {
-        answer: format!(
-            "grounded kernel answer over {} anchored constellations",
-            grounded.len()
-        ),
-        kernel_cx_ids: kernel_ids.into_iter().map(|id| id.to_string()).collect(),
-        recall: grounded.len() as f32 / docs.len().max(1) as f32,
-        gaps,
-    })
 }
 
 fn filtered_docs(
@@ -452,12 +413,6 @@ fn metadata_matches(cx: &Constellation, filter: &MetadataPredicate) -> bool {
 
 fn anchor_value_matches(actual: &AnchorValue, expected: &AnchorValue) -> bool {
     actual == expected
-}
-
-fn has_grounding(cx: &Constellation, anchor: Option<&AnchorKind>) -> bool {
-    cx.anchors
-        .iter()
-        .any(|item| anchor.is_none_or(|kind| &item.kind == kind))
 }
 
 pub(super) fn resolve_requested_vault(vault: &str) -> ToolResult<ResolvedVault> {

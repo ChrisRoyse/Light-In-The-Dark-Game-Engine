@@ -415,10 +415,10 @@ fn repeated_ingest_is_idempotent_over_stdio() {
 }
 
 #[test]
-fn kernel_answer_ungrounded_error_has_exact_remediation() {
+fn kernel_answer_unanchored_stdio_is_provisional_and_traceable() {
     let home = TestHome::new("kernel-answer");
     let vault = "mcp-stdio-kernel-answer";
-    let input = [
+    let first_input = [
         tool_call(1, "calyx.create_vault", json!({"name": vault})),
         tool_call(
             2,
@@ -437,12 +437,27 @@ fn kernel_answer_ungrounded_error_has_exact_remediation() {
         ),
     ]
     .concat();
-    let (stdout, stderr, ok) = run_mcp_with_home(&input, Some(home.path()));
+    let (stdout, stderr, ok) = run_mcp_with_home(&first_input, Some(home.path()));
     assert_startup_only(&stderr);
     assert!(ok);
     let responses = json_lines(&stdout);
     assert_eq!(responses.len(), 4);
-    let error = &responses[3]["error"];
-    assert_eq!(error["data"]["calyx_code"], "CALYX_KERNEL_UNGROUNDED");
-    assert_eq!(error["data"]["remediation"], "add anchors (grounding_gaps)");
+    let answer = tool_payload(&responses[3]);
+    let answer_id = answer["answer_id"].as_str().unwrap();
+    assert_eq!(answer["trust"], "provisional");
+    assert_eq!(answer["recall"], 0.0);
+    assert!(answer["trace_ledger_seq"].as_u64().unwrap() > 0);
+
+    let second_input = tool_call(5, "calyx.answer_trace", json!({"answer_id": answer_id}));
+    let (stdout, stderr, ok) = run_mcp_with_home(&second_input, Some(home.path()));
+    assert_startup_only(&stderr);
+    assert!(ok);
+    let trace_responses = json_lines(&stdout);
+    assert_eq!(trace_responses.len(), 1);
+    let trace = tool_payload(&trace_responses[0]);
+    assert_eq!(trace["answer_id"], answer_id);
+    assert_eq!(trace["complete"], false);
+    assert_eq!(trace["trusted"], false);
+    assert_eq!(trace["answer_seq"], answer["trace_ledger_seq"]);
+    assert!(!trace["retrieval_steps"].as_array().unwrap().is_empty());
 }

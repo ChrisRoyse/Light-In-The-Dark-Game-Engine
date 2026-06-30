@@ -4,9 +4,22 @@ use serde::Serialize;
 #[derive(Debug, Serialize)]
 pub(super) struct KernelAnswerOut {
     pub(super) answer: String,
+    pub(super) answer_id: String,
+    pub(super) trust: &'static str,
+    pub(super) trace_ledger_seq: u64,
     pub(super) kernel_cx_ids: Vec<String>,
+    pub(super) citations: Vec<KernelCitationOut>,
     pub(super) recall: f32,
     pub(super) gaps: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub(super) struct KernelCitationOut {
+    pub(super) cx_id: String,
+    pub(super) score: f32,
+    pub(super) grounded: bool,
+    pub(super) ledger_seq: u64,
+    pub(super) chain_hash: String,
 }
 
 #[derive(Serialize)]
