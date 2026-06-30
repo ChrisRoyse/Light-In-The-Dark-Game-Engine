@@ -115,6 +115,16 @@ impl AssetVaultSemanticIndex {
         self.role_counts.get(role).copied().unwrap_or(0)
     }
 
+    pub fn profiles(&self) -> &[AssetSemanticProfile] {
+        &self.profiles
+    }
+
+    pub fn profile_for_path(&self, relative_path: &str) -> Option<&AssetSemanticProfile> {
+        self.profiles
+            .iter()
+            .find(|profile| profile.relative_path == relative_path)
+    }
+
     fn role_counts_line(&self) -> String {
         self.role_counts
             .iter()
