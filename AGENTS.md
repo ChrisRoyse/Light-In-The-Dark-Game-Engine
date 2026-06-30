@@ -38,3 +38,7 @@
   structured logging to identify the failing source of truth.
 - Keep the worktree clean. Commit and push verified slices, then update the
   related issue with evidence paths, hashes, and source-of-truth readback.
+- Use `scripts/check-format.ps1` as the repo format gate on Windows. Do not use
+  root `cargo fmt --all -- --check` as the gate; it includes local Calyx path
+  dependencies in one oversized rustfmt invocation and can fail with Windows
+  `os error 206` before formatting is checked.
