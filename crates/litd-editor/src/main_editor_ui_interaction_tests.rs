@@ -106,6 +106,7 @@ fn content_browser_asset_drop_persists_world_record_and_evidence() {
         .to_string();
     let state_text = std::fs::read_to_string(&world_state_path).unwrap();
     let state_json: serde_json::Value = serde_json::from_str(&state_text).unwrap();
+    let shell_stats = format_shell_stats(&evidence);
     let placed = state_json["document"]["objects"]
         .as_object()
         .unwrap()
@@ -117,11 +118,30 @@ fn content_browser_asset_drop_persists_world_record_and_evidence() {
     assert!(evidence.asset_drop_preview.contains("assets=1"));
     assert!(evidence.last_asset_drop.contains("objects=1"));
     assert!(evidence.last_asset_drop_error.is_empty());
+    assert!(shell_stats.contains("shell_asset_drop_count=1"));
+    assert!(shell_stats.contains("shell_asset_drop_preview=assets=1"));
+    assert!(shell_stats.contains("shell_last_asset_drop=objects=1"));
+    assert!(shell_stats.contains("shell_last_asset_drop_error=\n"));
     assert!(evidence.world_creation_status.starts_with("placed:"));
     assert!(state_text.contains(&asset_path));
     assert_eq!(
         placed["transform"]["translation"],
         serde_json::json!([4.0, 0.0, 7.0])
+    );
+    let asset_drop_stats = shell_stats
+        .lines()
+        .filter(|line| {
+            line.starts_with("shell_asset_drop") || line.starts_with("shell_last_asset_drop")
+        })
+        .collect::<Vec<_>>()
+        .join("|");
+    println!(
+        "issue1294 stats_readback lines={} count={} preview={} last_drop={} world_state_path={}",
+        asset_drop_stats,
+        evidence.asset_drop_count,
+        evidence.asset_drop_preview,
+        evidence.last_asset_drop,
+        world_state_path
     );
 }
 

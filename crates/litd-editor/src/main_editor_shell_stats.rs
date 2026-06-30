@@ -163,6 +163,10 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_play_transition_count={}\n\
          shell_play_rig_switch_count={}\n\
          shell_selected_asset_index={}\n\
+         shell_asset_drop_preview={}\n\
+         shell_asset_drop_count={}\n\
+         shell_last_asset_drop={}\n\
+         shell_last_asset_drop_error={}\n\
          shell_asset_thumbnail_count={}\n\
          shell_asset_thumbnail_warm_target_count={}\n\
          shell_asset_thumbnail_loaded_count={}\n\
@@ -325,6 +329,10 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.play_transition_count,
         evidence.play_rig_switch_count,
         evidence.selected_asset_index,
+        evidence.asset_drop_preview,
+        evidence.asset_drop_count,
+        evidence.last_asset_drop,
+        evidence.last_asset_drop_error,
         evidence.asset_thumbnail_count,
         evidence.asset_thumbnail_warm_target_count,
         evidence.asset_thumbnail_loaded_count,
