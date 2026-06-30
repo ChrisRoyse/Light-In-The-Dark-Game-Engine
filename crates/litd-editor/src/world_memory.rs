@@ -2,6 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 #[path = "world_memory_build.rs"]
 mod world_memory_build;
+#[path = "world_memory_search_guard.rs"]
+mod world_memory_search_guard;
 #[path = "world_memory_slots.rs"]
 mod world_memory_slots;
 #[path = "world_memory_store.rs"]
@@ -25,6 +27,14 @@ use crate::{
 use world_memory_build::{
     detect_conflicts, invalid_world_memory, invalid_world_memory_error, make_constellation,
     optional_property_values, push_unique, score_constellation, token_counts,
+};
+pub use world_memory_search_guard::{
+    GUARDED_WORLD_MEMORY_SEARCH_SCHEMA, GuardedWorldMemoryQuery, GuardedWorldMemorySearchLedger,
+    GuardedWorldMemorySearchStatus, GuardedWorldMemorySearchVerdict,
+    GuardedWorldMemorySearchWriteback, WorldMemorySearchAudience, WorldMemorySearchCalibration,
+    build_guarded_world_memory_search_ledger, guarded_query_world_memory,
+    parse_guarded_world_memory_search_ledger, read_guarded_world_memory_search_ledger,
+    validate_guarded_world_memory_search_ledger, write_guarded_world_memory_search_ledger,
 };
 pub use world_memory_slots::{
     WorldMemoryFeatureVector, WorldMemorySlotKind, WorldMemorySlotShape, WorldMemorySlotState,
@@ -472,6 +482,9 @@ fn script_constellation(
 #[cfg(test)]
 #[path = "world_memory_entity_tests.rs"]
 mod entity_tests;
+#[cfg(test)]
+#[path = "world_memory_search_guard_tests.rs"]
+mod search_guard_tests;
 #[cfg(test)]
 #[path = "world_memory_tests.rs"]
 mod tests;
