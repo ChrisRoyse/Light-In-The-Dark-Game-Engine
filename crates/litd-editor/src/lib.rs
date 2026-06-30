@@ -32,6 +32,7 @@ pub mod panels;
 pub mod placement_brush;
 pub mod play;
 pub mod prefabs;
+pub mod quick_share;
 pub mod render_budget_governance;
 pub mod scenario;
 pub mod scenario_availability;
