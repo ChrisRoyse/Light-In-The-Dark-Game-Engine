@@ -17,6 +17,7 @@ pub mod authoring_dedup_governance;
 pub mod capabilities;
 pub mod clipboard;
 pub mod editor_commands;
+pub mod editor_preferences;
 pub mod gltf_validation;
 pub mod history;
 pub mod map_build;
