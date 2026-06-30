@@ -417,6 +417,12 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "litd.editor.play.read_immersive_play",
                 ),
                 mut_tool(
+                    "editor.play.capture_hot_reload",
+                    "Capture live play hot-reload patches without restarting the running world",
+                    "egui://editor.project/live_hot_reload",
+                    "litd.editor.play.read_hot_reload",
+                ),
+                mut_tool(
                     "editor.play.capture_session",
                     "Record deterministic play input, replay proof, and A/B variant state",
                     "egui://editor.project/session_capture",
@@ -477,6 +483,11 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "editor.play.read_immersive_play",
                     "Read immersive play render, HUD, input, screenshot, pause, fullscreen, and exit-restore proof",
                     "egui://editor.project/immersive_play/readback",
+                ),
+                read_tool(
+                    "editor.play.read_hot_reload",
+                    "Read live hot-reload patch, preserved runtime state, structural-defer notice, and rapid-reload proof",
+                    "egui://editor.project/live_hot_reload/readback",
                 ),
                 read_tool(
                     "editor.play.read_session_capture",

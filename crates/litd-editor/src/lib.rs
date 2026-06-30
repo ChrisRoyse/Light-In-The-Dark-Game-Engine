@@ -27,6 +27,7 @@ pub mod history;
 pub mod human_loop;
 pub mod immersive_play;
 pub mod in_context_feedback;
+pub mod live_hot_reload;
 pub mod localization;
 pub mod map_build;
 pub mod mcp_tools;
