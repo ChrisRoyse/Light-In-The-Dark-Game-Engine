@@ -3,6 +3,7 @@
 pub mod abundance;
 pub mod agreement_graph;
 pub mod blind_spot;
+pub mod content_graph;
 pub mod cross_term;
 pub mod error;
 pub mod lru_cache;
@@ -16,12 +17,21 @@ pub use abundance::{
 };
 pub use agreement_graph::{AgreementEdge, LoomStore};
 pub use blind_spot::{BlindSpotAlert, Severity, detect_blind_spot};
+pub use content_graph::{
+    CONTENT_GRAPH_COLLECTION, CONTENT_GRAPH_DUPLICATE_EDGE, CONTENT_GRAPH_SIMILAR_EDGE,
+    ContentGraphConfig, ContentGraphImportReport, ContentGraphItem, ContentRelationshipEdge,
+    ContentRelationshipKind, SlotAgreement, content_item_from_constellation,
+    import_content_graph_item, more_like_this,
+};
 pub use cross_term::{
     CrossTermKey, CrossTermKind, CrossTermValue, SignalProvenanceTag, agreement_batch_cpu,
     agreement_batch_gpu, agreement_scalar, agreement_weight, concat_vec, delta_vec,
     interaction_vec,
 };
 pub use error::{
+    CALYX_LOOM_CONTENT_GRAPH_INVALID_CONFIG, CALYX_LOOM_CONTENT_GRAPH_INVALID_ITEM,
+    CALYX_LOOM_CONTENT_GRAPH_ITEM_EXISTS, CALYX_LOOM_CONTENT_GRAPH_ITEM_MISSING,
+    CALYX_LOOM_CONTENT_GRAPH_ROW_CORRUPT, CALYX_LOOM_CONTENT_GRAPH_VERIFY_FAILED,
     CALYX_LOOM_DIM_MISMATCH, CALYX_LOOM_FORGE_UNAVAILABLE, CALYX_LOOM_NON_FINITE_VECTOR,
     CALYX_LOOM_SERIES_READ_ERROR, CALYX_LOOM_SLOT_MISSING, CALYX_LOOM_TEMPORAL_XTERM_CORRUPT,
     CALYX_LOOM_ZERO_NORM_VECTOR, CALYX_REACTIVE_CYCLE_GUARDED, CALYX_REACTIVE_DRAIN_OVERFLOW,
