@@ -30,6 +30,14 @@ pub const CALYX_SEXTANT_GPU_PARITY_UNAVAILABLE: &str = "CALYX_SEXTANT_GPU_PARITY
 pub const CALYX_SEXTANT_POSTINGS_CORRUPT: &str = "CALYX_SEXTANT_POSTINGS_CORRUPT";
 pub const CALYX_SEXTANT_POSTINGS_NOT_SORTED: &str = "CALYX_SEXTANT_POSTINGS_NOT_SORTED";
 pub const CALYX_SEXTANT_PROVENANCE_MISSING: &str = "CALYX_SEXTANT_PROVENANCE_MISSING";
+pub const CALYX_SEXTANT_GLOBAL_SEARCH_INVALID: &str = "CALYX_SEXTANT_GLOBAL_SEARCH_INVALID";
+pub const CALYX_SEXTANT_GLOBAL_SEARCH_EMPTY_CORPUS: &str =
+    "CALYX_SEXTANT_GLOBAL_SEARCH_EMPTY_CORPUS";
+pub const CALYX_SEXTANT_GLOBAL_SEARCH_LEDGER_MISMATCH: &str =
+    "CALYX_SEXTANT_GLOBAL_SEARCH_LEDGER_MISMATCH";
+pub const CALYX_SEXTANT_GLOBAL_SEARCH_NO_RELEVANT_HITS: &str =
+    "CALYX_SEXTANT_GLOBAL_SEARCH_NO_RELEVANT_HITS";
+pub const CALYX_SEXTANT_GLOBAL_SEARCH_LIMIT: &str = "CALYX_SEXTANT_GLOBAL_SEARCH_LIMIT";
 pub const CALYX_SEXTANT_RECURRENCE_READ_ERROR: &str = "CALYX_SEXTANT_RECURRENCE_READ_ERROR";
 pub const CALYX_SEXTANT_CX_MISSING: &str = "CALYX_SEXTANT_CX_MISSING";
 pub const CALYX_SEXTANT_CONSENSUS_INSUFFICIENT_LENSES: &str =
@@ -94,6 +102,21 @@ pub fn sextant_error(code: &'static str, message: impl Into<String>) -> CalyxErr
         CALYX_SEXTANT_POSTINGS_NOT_SORTED => "sort postings by increasing document id",
         CALYX_SEXTANT_PROVENANCE_MISSING => {
             "attach the stored constellation before requiring provenance"
+        }
+        CALYX_SEXTANT_GLOBAL_SEARCH_INVALID => {
+            "fix the global-search corpus, slot specs, query vectors, or document ids"
+        }
+        CALYX_SEXTANT_GLOBAL_SEARCH_EMPTY_CORPUS => {
+            "ingest at least one real global-search document before building the corpus"
+        }
+        CALYX_SEXTANT_GLOBAL_SEARCH_LEDGER_MISMATCH => {
+            "inspect Aster Graph CF persistence; rebuild the corpus ledger only from verified rows"
+        }
+        CALYX_SEXTANT_GLOBAL_SEARCH_NO_RELEVANT_HITS => {
+            "lower the relevance threshold or submit a query vector from the same embedding space"
+        }
+        CALYX_SEXTANT_GLOBAL_SEARCH_LIMIT => {
+            "keep global-search k and Graph CF readback bounds within configured limits"
         }
         CALYX_SEXTANT_RECURRENCE_READ_ERROR => {
             "repair the recurrence frequency scalar or recurrence CF rows"

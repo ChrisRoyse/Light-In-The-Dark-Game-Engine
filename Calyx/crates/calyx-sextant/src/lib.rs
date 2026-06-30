@@ -2,6 +2,10 @@
 
 pub mod error;
 pub mod fusion;
+pub mod global_search;
+mod global_search_store;
+mod global_search_support;
+mod global_search_types;
 pub mod guarded;
 pub mod hit;
 pub mod index;
@@ -23,7 +27,10 @@ pub use error::{
     CALYX_INDEX_KERNEL_UNAVAILABLE, CALYX_INVALID_ARGUMENT, CALYX_LENS_NOT_FOUND,
     CALYX_PLANNER_COST_CAP, CALYX_SEXTANT_ASSOC_GRAPH_MISSING,
     CALYX_SEXTANT_CONSENSUS_INSUFFICIENT_LENSES, CALYX_SEXTANT_CX_MISSING,
-    CALYX_SEXTANT_DIM_MISMATCH, CALYX_SEXTANT_EF_TOO_SMALL, CALYX_SEXTANT_GPU_PARITY_UNAVAILABLE,
+    CALYX_SEXTANT_DIM_MISMATCH, CALYX_SEXTANT_EF_TOO_SMALL,
+    CALYX_SEXTANT_GLOBAL_SEARCH_EMPTY_CORPUS, CALYX_SEXTANT_GLOBAL_SEARCH_INVALID,
+    CALYX_SEXTANT_GLOBAL_SEARCH_LEDGER_MISMATCH, CALYX_SEXTANT_GLOBAL_SEARCH_LIMIT,
+    CALYX_SEXTANT_GLOBAL_SEARCH_NO_RELEVANT_HITS, CALYX_SEXTANT_GPU_PARITY_UNAVAILABLE,
     CALYX_SEXTANT_INDEX_EMPTY, CALYX_SEXTANT_NO_LENSES, CALYX_SEXTANT_PLAN_COST_EXCEEDED,
     CALYX_SEXTANT_PLAN_UNBOUNDED, CALYX_SEXTANT_POSTINGS_CORRUPT,
     CALYX_SEXTANT_POSTINGS_NOT_SORTED, CALYX_SEXTANT_PROVENANCE_MISSING, CALYX_SEXTANT_QUERY_SHAPE,
@@ -38,6 +45,12 @@ pub use error::{
     CALYX_TEMPORAL_WINDOW_BUDGET_EXHAUSTED, sextant_error,
 };
 pub use fusion::{FusionContext, FusionStrategy, RrfProfile, WeightedProfile, weighted_profiles};
+pub use global_search::{GlobalSearchEntityKind, GlobalSearchIndex, GlobalSearchSlot};
+pub use global_search_store::GlobalSearchLedgerReadback;
+pub use global_search_types::{
+    GlobalSearchConfig, GlobalSearchDocument, GlobalSearchHitDocument, GlobalSearchQuery,
+    GlobalSearchReport, GlobalSearchSlotSpec, GlobalSearchStoredDocument,
+};
 pub use guarded::{GuardedSearchReport, apply_in_region_guard_to_hits};
 pub use hit::{
     DroppedGuardHit, FreshnessTag, Hit, HitGuardEvidence, HitGuardMode, PerLensContribution,
