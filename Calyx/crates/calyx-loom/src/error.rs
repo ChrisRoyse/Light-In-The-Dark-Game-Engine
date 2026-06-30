@@ -28,6 +28,9 @@ pub const CALYX_REACTIVE_SIGNAL_UNAVAILABLE: &str = "CALYX_REACTIVE_SIGNAL_UNAVA
 /// A durable reactive CF row could not be encoded/decoded or its key was not
 /// one of the canonical trigger audit/fired shapes.
 pub const CALYX_REACTIVE_ROW_CORRUPT: &str = "CALYX_REACTIVE_ROW_CORRUPT";
+/// A reactive evaluation would exceed its causation budget or re-enter the same
+/// causation chain.
+pub const CALYX_REACTIVE_CYCLE_GUARDED: &str = "CALYX_REACTIVE_CYCLE_GUARDED";
 
 pub fn loom_error(code: &'static str, message: impl Into<String>) -> CalyxError {
     let remediation = match code {
@@ -48,6 +51,9 @@ pub fn loom_error(code: &'static str, message: impl Into<String>) -> CalyxError 
         CALYX_REACTIVE_SUBSCRIPTION_NOT_FOUND => "use a registered subscription id",
         CALYX_REACTIVE_SIGNAL_UNAVAILABLE => "wire a signal source that evaluates this condition",
         CALYX_REACTIVE_ROW_CORRUPT => "rebuild the reactive CF rows from the ledger/audit source",
+        CALYX_REACTIVE_CYCLE_GUARDED => {
+            "break the reactive dependency cycle or raise the remaining_hops budget"
+        }
         _ => "inspect Loom xterm inputs",
     };
     CalyxError {
