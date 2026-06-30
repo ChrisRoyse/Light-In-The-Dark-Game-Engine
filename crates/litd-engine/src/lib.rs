@@ -3,6 +3,7 @@
 //! This is the reusable engine library: rendering, sim, assets, etc. The editor and
 //! the game runner are thin binaries on top of it (dependency direction never reverses).
 
+pub mod anneal_optimization;
 pub mod app;
 pub mod diagnostics;
 pub mod ecs;
@@ -19,6 +20,8 @@ pub mod sim;
 pub mod sim_order;
 pub mod sim_replay;
 
+#[cfg(test)]
+mod anneal_optimization_tests;
 #[cfg(test)]
 mod forge_compute_tests;
 #[cfg(test)]

@@ -75,6 +75,28 @@ pub enum EngineError {
         bound: f32,
     },
 
+    #[error("anneal config field {field} is invalid: {reason}")]
+    AnnealInvalidConfig { field: String, reason: String },
+
+    #[error("anneal operation '{op}' failed: {source}")]
+    AnnealOperationFailed {
+        op: String,
+        #[source]
+        source: calyx_core::CalyxError,
+    },
+
+    #[error("anneal persistence operation '{op}' failed: {reason}")]
+    AnnealPersistenceFailed { op: String, reason: String },
+
+    #[error(
+        "anneal source-of-truth readback mismatch for {field}: expected {expected}, actual {actual}"
+    )]
+    AnnealReadbackMismatch {
+        field: String,
+        expected: String,
+        actual: String,
+    },
+
     #[error("invalid AABB: min {min:?} must be <= max {max:?} on every axis")]
     InvalidAabb { min: [f32; 3], max: [f32; 3] },
 

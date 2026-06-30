@@ -54,6 +54,10 @@ impl EngineError {
             Self::ForgeOperationFailed { .. } => "LITD-FORGE-OPERATION-FAILED",
             Self::ForgeParityViolation { .. } => "LITD-FORGE-PARITY-VIOLATION",
             Self::ForgeQuantizationBoundExceeded { .. } => "LITD-FORGE-QUANT-BOUND-EXCEEDED",
+            Self::AnnealInvalidConfig { .. } => "LITD-ANNEAL-INVALID-CONFIG",
+            Self::AnnealOperationFailed { .. } => "LITD-ANNEAL-OPERATION-FAILED",
+            Self::AnnealPersistenceFailed { .. } => "LITD-ANNEAL-PERSISTENCE-FAILED",
+            Self::AnnealReadbackMismatch { .. } => "LITD-ANNEAL-READBACK-MISMATCH",
             Self::InvalidAabb { .. } => "LITD-MATH-INVALID-AABB",
             Self::FixedPointDivideByZero => "LITD-MATH-FIXED-DIVIDE-BY-ZERO",
             Self::FixedPointOverflow { .. } => "LITD-MATH-FIXED-OVERFLOW",
@@ -162,6 +166,18 @@ impl EngineError {
             }
             Self::ForgeQuantizationBoundExceeded { .. } => {
                 "Reject the quantized payload or choose a gentler quantization level after verifying decoded cosine loss against real data."
+            }
+            Self::AnnealInvalidConfig { .. } => {
+                "Use a writable Anneal vault, finite metrics, valid engine tuning params, and matching candidate/incumbent target ids."
+            }
+            Self::AnnealOperationFailed { .. } => {
+                "Inspect the source Calyx error code/remediation and repair the Anneal vault, rollback CF, tripwire config, budget, or ledger chain."
+            }
+            Self::AnnealPersistenceFailed { .. } => {
+                "Repair filesystem permissions or corrupt JSON under the Anneal vault before rerunning the tuning pass."
+            }
+            Self::AnnealReadbackMismatch { .. } => {
+                "Stop promotion, read the Anneal rollback CF and config JSON files, and reconcile the live pointer with the expected config hash."
             }
             Self::InvalidAabb { .. } => {
                 "Construct AABBs with min <= max on every axis, or use from_center_half_extents."

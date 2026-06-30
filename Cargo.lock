@@ -2688,7 +2688,11 @@ name = "litd-engine"
 version = "0.0.1"
 dependencies = [
  "bytemuck",
+ "calyx-anneal",
+ "calyx-aster",
+ "calyx-core",
  "calyx-forge",
+ "calyx-ledger",
  "glam",
  "pollster",
  "ron",

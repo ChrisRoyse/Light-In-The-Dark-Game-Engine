@@ -12,7 +12,11 @@ cuda = ["calyx-forge/cuda"]
 
 [dependencies]
 bytemuck.workspace = true
+calyx-anneal = { path = "../../Calyx/crates/calyx-anneal" }
+calyx-aster = { path = "../../Calyx/crates/calyx-aster" }
+calyx-core = { path = "../../Calyx/crates/calyx-core" }
 calyx-forge = { path = "../../Calyx/crates/calyx-forge", default-features = false }
+calyx-ledger = { path = "../../Calyx/crates/calyx-ledger" }
 glam.workspace = true
 ron.workspace = true
 serde.workspace = true
