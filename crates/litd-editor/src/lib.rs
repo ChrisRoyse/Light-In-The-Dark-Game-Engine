@@ -36,6 +36,7 @@ pub mod sound_editor;
 pub mod terrain_bulk_ops;
 mod terrain_bulk_types;
 pub mod terrain_variation;
+pub mod viewport_transform;
 pub mod world_creation;
 pub mod world_memory;
 pub mod world_validation;
