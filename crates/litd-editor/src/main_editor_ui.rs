@@ -27,10 +27,14 @@ mod main_editor_asset_entries;
 mod main_editor_build;
 #[path = "main_editor_camera_navigation.rs"]
 mod main_editor_camera_navigation;
+#[path = "main_editor_commands.rs"]
+mod main_editor_commands;
 #[path = "main_editor_content_browser.rs"]
 mod main_editor_content_browser;
 #[path = "main_editor_evidence.rs"]
 mod main_editor_evidence;
+#[path = "main_editor_evidence_model.rs"]
+mod main_editor_evidence_model;
 #[path = "main_editor_foliage_authoring.rs"]
 mod main_editor_foliage_authoring;
 #[path = "main_editor_frame.rs"]
@@ -60,6 +64,7 @@ use main_editor_asset_entries::{AssetEntry, build_asset_entries};
 pub use main_editor_evidence::{
     format_shell_stats, logical_surface_size_from_physical, validate_pixels_per_point,
 };
+pub use main_editor_evidence_model::EditorShellRuntimeEvidence;
 use main_editor_foliage_authoring::FoliageBrushUiState;
 use main_editor_minimap::EditorMinimapModel;
 use main_editor_persistence::ShellStateStore;
@@ -124,6 +129,12 @@ pub struct EditorShellRuntime {
     model_previewer_load_count: u32,
     map_build_status: String,
     map_build_operation_count: u32,
+    command_registry: litd_editor::editor_commands::EditorCommandRegistry,
+    command_palette_open: bool,
+    command_palette_query: String,
+    command_invocation_count: u32,
+    last_command_id: String,
+    last_command_source: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,128 +142,6 @@ enum PlacementMode {
     RandomRotation,
     AlignToNormal,
     GridSnap,
-}
-
-#[derive(Debug, Clone)]
-pub struct EditorShellRuntimeEvidence {
-    pub frontend_kind: &'static str,
-    pub layout_units: &'static str,
-    pub logical_surface_size: String,
-    pub physical_surface_size: String,
-    pub pixels_per_point: f32,
-    pub active_mode: EditorMode,
-    pub mode_tabs: String,
-    pub active_inspector_title: String,
-    pub active_inspector_tool_id: String,
-    pub dock_panel_count: usize,
-    pub dock_panels: String,
-    pub dock_panels_physical: String,
-    pub viewport_rect: String,
-    pub viewport_rect_physical: String,
-    pub viewport_capture_region: String,
-    pub minimap_rect: String,
-    pub minimap_rect_physical: String,
-    pub status_rect: String,
-    pub status_rect_physical: String,
-    pub status_health: String,
-    pub status_message: String,
-    pub status_error_count: u32,
-    pub camera: String,
-    pub play_state: String,
-    pub play_camera_rig: String,
-    pub play_session: String,
-    pub saved_edit_snapshot: String,
-    pub play_transition_count: u32,
-    pub play_rig_switch_count: u32,
-    pub selected_asset_index: usize,
-    pub asset_thumbnail_count: usize,
-    pub asset_thumbnail_warm_target_count: usize,
-    pub asset_thumbnail_loaded_count: usize,
-    pub asset_thumbnail_error_count: usize,
-    pub selected_asset_thumbnail: String,
-    pub reference_images: String,
-    pub mode_switch_count: u32,
-    pub inspector_docked: bool,
-    pub inspector_popout_count: u32,
-    pub inspector_reattach_count: u32,
-    pub operational_control_count: u32,
-    pub world_scene_primitives: u32,
-    pub foliage: Option<EditorFoliageReport>,
-    pub foliage_brush_action_count: u32,
-    pub foliage_brush_last_action: String,
-    pub world_layer_state: String,
-    pub world_terrain_visible: bool,
-    pub world_foliage_visible: bool,
-    pub world_doodads_visible: bool,
-    pub world_units_visible: bool,
-    pub world_water_visible: bool,
-    pub world_blight_visible: bool,
-    pub world_shadows_visible: bool,
-    pub world_lighting_visible: bool,
-    pub world_weather_visible: bool,
-    pub world_sky_visible: bool,
-    pub world_fog_effects_visible: bool,
-    pub world_grid_visible: bool,
-    pub world_camera_bounds_visible: bool,
-    pub world_pathing_ground_visible: bool,
-    pub world_pathing_naval_visible: bool,
-    pub world_regions_visible: bool,
-    pub world_camera_objects_visible: bool,
-    pub world_info_display_visible: bool,
-    pub world_letterbox_mode: bool,
-    pub world_lock_to_game_camera: bool,
-    pub world_scene_reload_count: u32,
-    pub minimap_source_id: String,
-    pub minimap_source_path: String,
-    pub minimap_source_kind: String,
-    pub minimap_world_bounds: String,
-    pub minimap_feature_count: usize,
-    pub minimap_area_count: usize,
-    pub minimap_marker_count: usize,
-    pub minimap_ed11_rift_beacon_marker_count: usize,
-    pub minimap_ed11_depth_fog_card_marker_count: usize,
-    pub minimap_ed11_selection_halo_marker_count: usize,
-    pub minimap_ed11_foliage_patch_marker_count: usize,
-    pub minimap_ed11_branch_fissure_area_count: usize,
-    pub minimap_ring_count: usize,
-    pub minimap_layer_state: String,
-    pub minimap_visible_area_count: usize,
-    pub minimap_visible_marker_count: usize,
-    pub minimap_visible_ring_count: usize,
-    pub minimap_navigation_count: u32,
-    pub last_minimap_navigation: String,
-    pub minimap_viewport_world_rect: String,
-    pub selected_asset_label: String,
-    pub selected_asset_source: String,
-    pub selected_asset_id: String,
-    pub selected_asset_type: String,
-    pub selected_asset_title: String,
-    pub selected_asset_license: String,
-    pub selected_asset_license_url: String,
-    pub selected_asset_source_url: String,
-    pub selected_asset_relative_path: String,
-    pub selected_asset_bytes_on_disk: u64,
-    pub selected_asset_sha256: String,
-    pub selected_asset_status: String,
-    pub asset_vault_record_count: usize,
-    pub asset_vault_usable_record_count: usize,
-    pub asset_vault_sources: String,
-    pub asset_vault_record_types: String,
-    pub asset_vault_asset_types: String,
-    pub asset_vault_licenses: String,
-    pub asset_vault_download_bytes_on_disk: u64,
-    pub asset_vault_extraction_bytes_on_disk: u64,
-    pub asset_vault_issue1242_p0_status: &'static str,
-    pub asset_vault_manifests: String,
-    pub state_path: String,
-    pub state_loaded_from_disk: bool,
-    pub state_save_count: u32,
-    pub map_build_status: String,
-    pub map_build_operation_count: u32,
-    pub ai_coauthor_state: String,
-    pub ai_coauthor_store: String,
-    pub ai_coauthor_aster: String,
-    pub ai_coauthor_last_error: String,
 }
 
 impl EditorShellRuntime {
@@ -268,6 +157,7 @@ impl EditorShellRuntime {
         scene_report: &EditorAssetSceneReport,
     ) -> Result<Self, EngineError> {
         let mut shell_state = ShellStateStore::from_env()?;
+        let command_registry = litd_editor::editor_commands::default_editor_command_registry()?;
         let base = build_editor_shell_plan(UiRenderSettings {
             viewport_width: width,
             viewport_height: height,
@@ -326,6 +216,12 @@ impl EditorShellRuntime {
             model_previewer_load_count: 0,
             map_build_status: "idle".to_string(),
             map_build_operation_count: 0,
+            command_registry,
+            command_palette_open: false,
+            command_palette_query: String::new(),
+            command_invocation_count: 0,
+            last_command_id: "none".to_string(),
+            last_command_source: "none".to_string(),
         };
         runtime.refresh_model_previewer();
         Ok(runtime)

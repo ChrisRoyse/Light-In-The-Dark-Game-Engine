@@ -1,9 +1,11 @@
 use egui::RichText;
+use litd_editor::editor_commands::COMMAND_FRAME_SELECTED;
 use litd_editor::shell::{
     WORLD_VIEW_CAMERA_BOOKMARK_SLOT_COUNT, WorldViewFrameSelection,
     clamp_world_view_camera_to_profile, frame_world_view_camera_on_selection,
 };
 
+use super::main_editor_commands::{restore_bookmark_command_id, save_bookmark_command_id};
 use super::main_editor_frame::panel_width;
 use super::*;
 
@@ -13,14 +15,6 @@ const NAV_PAN_STEP_PX: f32 = 96.0;
 const NAV_ZOOM_STEP_PX: f32 = 300.0;
 
 impl EditorShellRuntime {
-    pub(super) fn handle_camera_navigation_shortcuts(&mut self, ctx: &egui::Context) {
-        let frame_selected =
-            ctx.input(|input| input.key_pressed(egui::Key::F) && !input.modifiers.any());
-        if frame_selected && let Err(err) = self.frame_selected_world_view_camera() {
-            tracing::error!(error = %err, "world-view frame selected shortcut failed");
-        }
-    }
-
     pub(super) fn camera_navigation_controls(&mut self, ui: &mut egui::Ui) {
         ui.separator();
         ui.horizontal(|ui| {
@@ -83,20 +77,22 @@ impl EditorShellRuntime {
                 },
             );
             if ui.button("Frame").clicked()
-                && let Err(err) = self.frame_selected_world_view_camera()
+                && let Err(err) = self.invoke_editor_command_by_id(COMMAND_FRAME_SELECTED, "panel")
             {
                 tracing::error!(error = %err, "world-view frame selected failed");
             }
             for slot in 1..=WORLD_VIEW_CAMERA_BOOKMARK_SLOT_COUNT {
                 let save = format!("Save {slot}");
                 if ui.button(save).clicked()
-                    && let Err(err) = self.save_world_view_camera_bookmark(slot)
+                    && let Some(command_id) = save_bookmark_command_id(slot)
+                    && let Err(err) = self.invoke_editor_command_by_id(command_id, "panel")
                 {
                     tracing::error!(error = %err, slot, "world-view camera bookmark save failed");
                 }
                 let restore = format!("Go {slot}");
                 if ui.button(restore).clicked()
-                    && let Err(err) = self.restore_world_view_camera_bookmark(slot)
+                    && let Some(command_id) = restore_bookmark_command_id(slot)
+                    && let Err(err) = self.invoke_editor_command_by_id(command_id, "panel")
                 {
                     tracing::error!(error = %err, slot, "world-view camera bookmark restore failed");
                 }

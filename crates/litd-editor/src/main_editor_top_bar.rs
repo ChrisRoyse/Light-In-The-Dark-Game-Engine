@@ -1,5 +1,9 @@
 use egui::{Color32, RichText, Stroke};
+use litd_editor::editor_commands::{
+    COMMAND_OPEN_PALETTE, COMMAND_SNAP_GAME_CAMERA, COMMAND_TOGGLE_PLAYTEST,
+};
 
+use super::main_editor_commands::{mode_command_id, world_layer_command_id};
 use super::main_editor_frame::{fixed_panel, panel_width};
 use super::main_editor_play::{PLAY_CAMERA_RIGS, play_camera_rig_label};
 use super::main_editor_world_layers::WorldLayerToggle;
@@ -27,6 +31,8 @@ impl EditorShellRuntime {
                     ),
                 );
                 ui.add_space(layout.leading_gap);
+                self.show_command_palette_button(ui, layout.command_width, row_height);
+                ui.add_space(6.0);
                 for mode in modes {
                     self.show_mode_button(
                         ui,
@@ -77,9 +83,20 @@ impl EditorShellRuntime {
             if selected { GOLD } else { Color32::BLACK },
         ));
         if ui.add_sized([width, height], button).clicked() {
-            if let Err(err) = self.switch_mode(mode) {
+            if let Err(err) = self.invoke_editor_command_by_id(mode_command_id(mode), "top_bar") {
                 tracing::error!(error = %err, "mode switch failed");
             }
+        }
+    }
+
+    fn show_command_palette_button(&mut self, ui: &mut egui::Ui, width: f32, height: f32) {
+        let button = egui::Button::new(RichText::new("Cmd").size(13.0).color(TEXT_DIM))
+            .fill(PANEL_BG_SOFT)
+            .stroke(Stroke::new(1.0, GOLD_DEEP));
+        if ui.add_sized([width, height], button).clicked()
+            && let Err(err) = self.invoke_editor_command_by_id(COMMAND_OPEN_PALETTE, "top_bar")
+        {
+            tracing::error!(error = %err, "command palette open failed");
         }
     }
 
@@ -117,7 +134,9 @@ impl EditorShellRuntime {
                         self.show_view_toggle_group(ui, "Display", DISPLAY_VIEW_TOGGLES);
                         ui.separator();
                         if ui.button("Snap to Game Camera").clicked() {
-                            if let Err(err) = self.snap_to_game_camera() {
+                            if let Err(err) = self
+                                .invoke_editor_command_by_id(COMMAND_SNAP_GAME_CAMERA, "top_bar")
+                            {
                                 tracing::error!(error = %err, "game camera snap failed");
                             }
                         }
@@ -136,11 +155,12 @@ impl EditorShellRuntime {
         for toggle in toggles {
             let mut checked = self.world_layers.is_enabled(*toggle);
             if ui.checkbox(&mut checked, toggle.label()).changed() {
-                if let Err(err) = self.set_world_layer_visible(*toggle, checked) {
+                if let Err(err) =
+                    self.invoke_editor_command_by_id(world_layer_command_id(*toggle), "top_bar")
+                {
                     tracing::error!(
                         error = %err,
                         toggle = ?toggle,
-                        visible = checked,
                         "world view layer visibility save failed"
                     );
                 }
@@ -168,7 +188,7 @@ impl EditorShellRuntime {
         })
         .stroke(Stroke::new(1.0, GOLD));
         if ui.add_sized([width, height], button).clicked() {
-            if let Err(err) = self.toggle_playtest() {
+            if let Err(err) = self.invoke_editor_command_by_id(COMMAND_TOGGLE_PLAYTEST, "top_bar") {
                 tracing::error!(error = %err, "playtest toggle failed");
             }
         }
@@ -214,6 +234,7 @@ struct TopBarLayout {
     title_width: f32,
     title_font: f32,
     mode_font: f32,
+    command_width: f32,
     rig_width: f32,
     build_width: f32,
     view_width: f32,
@@ -244,6 +265,7 @@ impl TopBarLayout {
             96.0
         };
         let rig_width = if show_rig { 128.0 } else { 0.0 };
+        let command_width = 48.0;
         let build_width = 78.0;
         let view_width = 74.0;
         #[cfg(test)]
@@ -254,6 +276,7 @@ impl TopBarLayout {
         #[cfg(test)]
         let reserved_width = title_width
             + if full_title { 8.0 } else { 4.0 }
+            + command_width
             + mode_width_total
             + rig_width
             + if show_rig { 6.0 } else { 0.0 }
@@ -274,6 +297,7 @@ impl TopBarLayout {
             title_width,
             title_font: if full_title { 21.0 } else { 16.0 },
             mode_font: if row_height < 30.0 { 12.0 } else { 15.0 },
+            command_width,
             rig_width,
             build_width,
             view_width,

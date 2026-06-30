@@ -1,6 +1,7 @@
 use std::ops::RangeInclusive;
 
 use egui::RichText;
+use litd_editor::editor_commands::{COMMAND_INSPECTOR_POP_OUT, COMMAND_INSPECTOR_REATTACH};
 
 use super::main_editor_asset_entries::compact_asset_label;
 use super::main_editor_frame::{fixed_panel, fixed_vscroll_panel, panel_width, pos, size};
@@ -9,8 +10,9 @@ use crate::main_editor_assets::draw_asset_icon;
 
 impl EditorShellRuntime {
     pub fn show(&mut self, ctx: &egui::Context) {
-        self.handle_camera_navigation_shortcuts(ctx);
+        self.handle_editor_command_shortcuts(ctx);
         self.show_top_bar(ctx);
+        self.show_command_palette(ctx);
         self.show_left_hierarchy(ctx);
         self.show_viewport_input_layer(ctx);
         self.show_letterbox_overlay(ctx);
@@ -152,7 +154,9 @@ impl EditorShellRuntime {
             ui.label(RichText::new("Tool Inspector").strong().color(TEXT));
             ui.label(RichText::new("Popped out").color(TEXT_DIM));
             if ui.button("Dock").clicked() {
-                if let Err(err) = self.reattach_inspector() {
+                if let Err(err) =
+                    self.invoke_editor_command_by_id(COMMAND_INSPECTOR_REATTACH, "panel")
+                {
                     tracing::error!(error = %err, "inspector reattach failed");
                 }
             }
@@ -178,7 +182,8 @@ impl EditorShellRuntime {
                 self.inspector_contents(ui, false);
             });
         if !open {
-            if let Err(err) = self.reattach_inspector() {
+            if let Err(err) = self.invoke_editor_command_by_id(COMMAND_INSPECTOR_REATTACH, "panel")
+            {
                 tracing::error!(error = %err, "inspector close reattach failed");
             }
         }
@@ -214,12 +219,12 @@ impl EditorShellRuntime {
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.button(dock_label).clicked() {
-                    let result = if docked {
-                        self.pop_out_inspector()
+                    let command_id = if docked {
+                        COMMAND_INSPECTOR_POP_OUT
                     } else {
-                        self.reattach_inspector()
+                        COMMAND_INSPECTOR_REATTACH
                     };
-                    if let Err(err) = result {
+                    if let Err(err) = self.invoke_editor_command_by_id(command_id, "panel") {
                         tracing::error!(error = %err, "inspector dock toggle failed");
                     }
                 }

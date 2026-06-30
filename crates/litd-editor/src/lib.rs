@@ -12,6 +12,7 @@ pub mod asset_vault;
 pub mod authoring;
 pub mod capabilities;
 pub mod clipboard;
+pub mod editor_commands;
 pub mod gltf_validation;
 pub mod history;
 pub mod map_build;

@@ -5,20 +5,29 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use litd_editor::play::PlayCameraRig;
-use litd_editor::shell::{
-    EditorMode, EditorShellPersistence, EditorShellPlan, WorldViewCameraBookmark,
-    WorldViewCameraState, persist_shell_state, previous_schema_eight_stock_camera,
-    restore_shell_state, restore_world_view_camera_bookmark, save_world_view_camera_bookmark,
-    switch_editor_mode, validate_world_view_camera_bookmarks, world_view_camera_bookmark_summary,
+use litd_editor::{
+    editor_commands::{
+        EditorCommandBindings, default_editor_command_bindings, default_editor_command_registry,
+    },
+    play::PlayCameraRig,
+    shell::{
+        EditorMode, EditorShellPersistence, EditorShellPlan, WorldViewCameraBookmark,
+        WorldViewCameraState, persist_shell_state, previous_schema_eight_stock_camera,
+        restore_shell_state, restore_world_view_camera_bookmark, save_world_view_camera_bookmark,
+        switch_editor_mode, validate_world_view_camera_bookmarks,
+        world_view_camera_bookmark_summary,
+    },
 };
 use litd_engine::{EngineError, math::Vec3, render::ui::UiRenderSettings};
 use serde::{Deserialize, Serialize};
 use tracing::info;
 
 use super::main_editor_world_layers::WorldLayerVisibility;
+#[cfg(test)]
+use litd_editor::editor_commands::{EditorCommandRegistry, EditorKeyChord};
 
-const STATE_SCHEMA_VERSION: u32 = 10;
+const STATE_SCHEMA_VERSION: u32 = 11;
+const SCHEMA_TEN_VERSION: u32 = 10;
 const SCHEMA_NINE_VERSION: u32 = 9;
 const SCHEMA_EIGHT_VERSION: u32 = 8;
 const SCHEMA_SEVEN_VERSION: u32 = 7;
@@ -42,6 +51,7 @@ pub struct ShellStateStore {
     world_layers: WorldLayerVisibility,
     play_camera_rig: PlayCameraRig,
     camera_bookmarks: Vec<WorldViewCameraBookmark>,
+    command_keybindings: EditorCommandBindings,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -55,6 +65,8 @@ struct ShellStateFile {
     play_camera_rig: Option<PlayCameraRig>,
     #[serde(default)]
     camera_bookmarks: Option<Vec<WorldViewCameraBookmark>>,
+    #[serde(default)]
+    command_keybindings: Option<EditorCommandBindings>,
 }
 
 impl ShellStateStore {
@@ -80,6 +92,8 @@ impl ShellStateStore {
             world_layers: WorldLayerVisibility::default(),
             play_camera_rig: PlayCameraRig::default(),
             camera_bookmarks: Vec::new(),
+            command_keybindings: default_editor_command_bindings()
+                .expect("default editor command bindings must validate"),
         }
     }
 
@@ -131,6 +145,7 @@ impl ShellStateStore {
             world_layers: Some(world_layers),
             play_camera_rig: Some(play_camera_rig),
             camera_bookmarks: Some(self.camera_bookmarks.clone()),
+            command_keybindings: Some(self.command_keybindings.clone()),
         };
         let json = serde_json::to_string_pretty(&record).map_err(|error| {
             EngineError::SerializationFailed {
@@ -157,6 +172,23 @@ impl ShellStateStore {
 
     pub fn camera_bookmark_summary(&self) -> String {
         world_view_camera_bookmark_summary(&self.camera_bookmarks)
+    }
+
+    pub fn command_keybindings(&self) -> &EditorCommandBindings {
+        &self.command_keybindings
+    }
+
+    #[cfg(test)]
+    pub fn replace_command_keybinding(
+        &mut self,
+        registry: &EditorCommandRegistry,
+        command_id: &str,
+        key_chord: EditorKeyChord,
+    ) -> Result<(), EngineError> {
+        let mut next = self.command_keybindings.clone();
+        next.replace_binding(registry, command_id, key_chord)?;
+        self.command_keybindings = next;
+        Ok(())
     }
 
     pub fn save_camera_bookmark(
@@ -209,6 +241,7 @@ impl ShellStateStore {
         }
         match record.schema_version {
             STATE_SCHEMA_VERSION => {}
+            SCHEMA_TEN_VERSION => {}
             SCHEMA_NINE_VERSION => {}
             SCHEMA_EIGHT_VERSION => migrate_previous_stock_camera(
                 &self.path,
@@ -261,6 +294,11 @@ impl ShellStateStore {
         self.play_camera_rig = record.play_camera_rig.unwrap_or_default();
         self.camera_bookmarks = record.camera_bookmarks.unwrap_or_default();
         validate_world_view_camera_bookmarks(&self.camera_bookmarks)?;
+        let registry = default_editor_command_registry()?;
+        self.command_keybindings = record
+            .command_keybindings
+            .unwrap_or(default_editor_command_bindings()?);
+        self.command_keybindings.validate(&registry)?;
         restore_shell_state(settings, &record.persistence)
     }
 }
