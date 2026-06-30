@@ -147,16 +147,46 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "edges": [edge_empty, edge_duplicate_texture, edge_threshold],
     });
 
+    write_document_with_final_state(&path, document)?;
+    println!("wrote shader/material catalog FSV to {}", path.display());
+    Ok(())
+}
+
+fn write_document_with_final_state(
+    path: &PathBuf,
+    mut document: serde_json::Value,
+) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::write(&path, serde_json::to_vec_pretty(&document)?)?;
-    let after = path_state(&path);
-    let mut readback = serde_json::from_slice::<serde_json::Value>(&fs::read(&path)?)?;
-    readback["after"] = after;
-    fs::write(&path, serde_json::to_vec_pretty(&readback)?)?;
-    println!("wrote shader/material catalog FSV to {}", path.display());
-    Ok(())
+
+    let mut expected_len = 0_u64;
+    for _ in 0..16 {
+        document["after"] = json!({"exists": true, "len": expected_len});
+        let bytes = serde_json::to_vec_pretty(&document)?;
+        let actual_len = u64::try_from(bytes.len())?;
+        if actual_len == expected_len {
+            fs::write(path, &bytes)?;
+            let disk_len = fs::metadata(path)?.len();
+            if disk_len != expected_len {
+                return Err(format!(
+                    "FSV artifact write verification failed for {}: embedded after.len={}, disk bytes={}",
+                    path.display(),
+                    expected_len,
+                    disk_len
+                )
+                .into());
+            }
+            return Ok(());
+        }
+        expected_len = actual_len;
+    }
+
+    Err(format!(
+        "FSV artifact byte-count stabilization failed for {} after 16 attempts",
+        path.display()
+    )
+    .into())
 }
 
 fn edge_result(
