@@ -11,6 +11,7 @@ pub mod error;
 pub mod forge_compute;
 pub mod gpu;
 pub mod input;
+pub mod live_world_forecast;
 pub mod math;
 pub mod presentation;
 pub mod reflection;
@@ -24,6 +25,8 @@ pub mod sim_replay;
 mod anneal_optimization_tests;
 #[cfg(test)]
 mod forge_compute_tests;
+#[cfg(test)]
+mod live_world_forecast_tests;
 #[cfg(test)]
 mod sim_order_tests;
 #[cfg(test)]

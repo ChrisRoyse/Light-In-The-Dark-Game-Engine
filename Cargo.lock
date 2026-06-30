@@ -605,6 +605,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "calyx-lodestar"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "calyx-aster",
+ "calyx-core",
+ "calyx-ledger",
+ "calyx-loom",
+ "calyx-mincut",
+ "calyx-paths",
+ "calyx-sextant",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+]
+
+[[package]]
 name = "calyx-loom"
 version = "0.1.0"
 dependencies = [
@@ -637,6 +654,33 @@ dependencies = [
  "serde_json",
  "sha2",
  "ulid",
+]
+
+[[package]]
+name = "calyx-mincut"
+version = "0.1.0"
+dependencies = [
+ "calyx-core",
+ "calyx-paths",
+ "serde",
+ "thiserror 2.0.18",
+]
+
+[[package]]
+name = "calyx-oracle"
+version = "0.1.0"
+dependencies = [
+ "calyx-anneal",
+ "calyx-assay",
+ "calyx-aster",
+ "calyx-core",
+ "calyx-forge",
+ "calyx-ledger",
+ "calyx-lodestar",
+ "calyx-paths",
+ "calyx-ward",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -2689,10 +2733,13 @@ version = "0.0.1"
 dependencies = [
  "bytemuck",
  "calyx-anneal",
+ "calyx-assay",
  "calyx-aster",
  "calyx-core",
  "calyx-forge",
  "calyx-ledger",
+ "calyx-loom",
+ "calyx-oracle",
  "glam",
  "pollster",
  "ron",

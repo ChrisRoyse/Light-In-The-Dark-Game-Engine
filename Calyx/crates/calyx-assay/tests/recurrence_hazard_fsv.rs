@@ -40,6 +40,7 @@ fn regular_series_that_stopped_is_overdue_at_known_time() {
     // now = 2350 → elapsed 350 ≥ 100 → overdue; expected_next = 2100.
     let report = inter_event_hazard(&times, last + 350.0).unwrap();
     assert!(report.deterministic);
+    assert!(report.gamma_shape.is_finite());
     assert_eq!(report.mean_gap, 100.0);
     assert_eq!(report.gap_variance, 0.0);
     assert_eq!(report.survival, 0.0);
@@ -50,6 +51,9 @@ fn regular_series_that_stopped_is_overdue_at_known_time() {
         report.overdue,
         "350s after the last of a 100s cadence is overdue"
     );
+    let bytes = serde_json::to_vec(&report).unwrap();
+    let roundtrip: calyx_assay::InterEventHazardReport = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(roundtrip, report);
 
     // now = 2050 → elapsed 50 < 100 → not overdue.
     let fresh = inter_event_hazard(&times, last + 50.0).unwrap();

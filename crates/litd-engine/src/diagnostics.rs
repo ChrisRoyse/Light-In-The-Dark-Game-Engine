@@ -58,6 +58,12 @@ impl EngineError {
             Self::AnnealOperationFailed { .. } => "LITD-ANNEAL-OPERATION-FAILED",
             Self::AnnealPersistenceFailed { .. } => "LITD-ANNEAL-PERSISTENCE-FAILED",
             Self::AnnealReadbackMismatch { .. } => "LITD-ANNEAL-READBACK-MISMATCH",
+            Self::OracleInvalidConfig { .. } => "LITD-ORACLE-INVALID-CONFIG",
+            Self::OracleOperationFailed { .. } => "LITD-ORACLE-OPERATION-FAILED",
+            Self::OraclePersistenceFailed { .. } => "LITD-ORACLE-PERSISTENCE-FAILED",
+            Self::OracleReadbackMismatch { .. } => "LITD-ORACLE-READBACK-MISMATCH",
+            Self::OracleInsufficientHistory { .. } => "LITD-ORACLE-INSUFFICIENT-HISTORY",
+            Self::OracleNonStationary { .. } => "LITD-ORACLE-NON-STATIONARY",
             Self::InvalidAabb { .. } => "LITD-MATH-INVALID-AABB",
             Self::FixedPointDivideByZero => "LITD-MATH-FIXED-DIVIDE-BY-ZERO",
             Self::FixedPointOverflow { .. } => "LITD-MATH-FIXED-OVERFLOW",
@@ -178,6 +184,24 @@ impl EngineError {
             }
             Self::AnnealReadbackMismatch { .. } => {
                 "Stop promotion, read the Anneal rollback CF and config JSON files, and reconcile the live pointer with the expected config hash."
+            }
+            Self::OracleInvalidConfig { .. } => {
+                "Use a writable Oracle vault, valid stream ids, finite observations, and bounded forecast thresholds."
+            }
+            Self::OracleOperationFailed { .. } => {
+                "Inspect the source Calyx error code/remediation and repair the Aster recurrence rows, Oracle time predictor, Loom readback, or Assay hazard/change-point input."
+            }
+            Self::OraclePersistenceFailed { .. } => {
+                "Repair filesystem permissions or corrupt forecast JSON/CF rows under the Oracle vault before rerunning the forecast."
+            }
+            Self::OracleReadbackMismatch { .. } => {
+                "Stop using the forecast, read the Aster Online/Recurrence/Ledger CF rows, and reconcile the persisted record hash with the ledger payload."
+            }
+            Self::OracleInsufficientHistory { .. } => {
+                "Ingest enough real recurrence observations for the configured minimum before requesting a live-world forecast."
+            }
+            Self::OracleNonStationary { .. } => {
+                "Treat the old cadence as invalid, split the stream at the reported change point, then forecast only the new stable regime."
             }
             Self::InvalidAabb { .. } => {
                 "Construct AABBs with min <= max on every axis, or use from_center_half_extents."

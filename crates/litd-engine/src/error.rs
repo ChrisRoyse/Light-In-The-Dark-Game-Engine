@@ -97,6 +97,46 @@ pub enum EngineError {
         actual: String,
     },
 
+    #[error("oracle forecast config field {field} is invalid: {reason}")]
+    OracleInvalidConfig { field: String, reason: String },
+
+    #[error("oracle forecast operation '{op}' failed: {source}")]
+    OracleOperationFailed {
+        op: String,
+        #[source]
+        source: calyx_core::CalyxError,
+    },
+
+    #[error("oracle forecast persistence operation '{op}' failed: {reason}")]
+    OraclePersistenceFailed { op: String, reason: String },
+
+    #[error(
+        "oracle forecast source-of-truth readback mismatch for {field}: expected {expected}, actual {actual}"
+    )]
+    OracleReadbackMismatch {
+        field: String,
+        expected: String,
+        actual: String,
+    },
+
+    #[error(
+        "oracle forecast stream '{stream_id}' has insufficient history: support={support} min={min_support}"
+    )]
+    OracleInsufficientHistory {
+        stream_id: String,
+        support: usize,
+        min_support: usize,
+    },
+
+    #[error(
+        "oracle forecast stream '{stream_id}' is non-stationary: {direction} change at occurrence {occurrence_index}"
+    )]
+    OracleNonStationary {
+        stream_id: String,
+        direction: String,
+        occurrence_index: usize,
+    },
+
     #[error("invalid AABB: min {min:?} must be <= max {max:?} on every axis")]
     InvalidAabb { min: [f32; 3], max: [f32; 3] },
 
