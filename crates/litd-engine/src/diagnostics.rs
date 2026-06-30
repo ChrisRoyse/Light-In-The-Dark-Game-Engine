@@ -64,6 +64,7 @@ impl EngineError {
             Self::OracleReadbackMismatch { .. } => "LITD-ORACLE-READBACK-MISMATCH",
             Self::OracleInsufficientHistory { .. } => "LITD-ORACLE-INSUFFICIENT-HISTORY",
             Self::OracleNonStationary { .. } => "LITD-ORACLE-NON-STATIONARY",
+            Self::OraclePreviewInsufficient { .. } => "LITD-ORACLE-PREVIEW-INSUFFICIENT",
             Self::InvalidAabb { .. } => "LITD-MATH-INVALID-AABB",
             Self::FixedPointDivideByZero => "LITD-MATH-FIXED-DIVIDE-BY-ZERO",
             Self::FixedPointOverflow { .. } => "LITD-MATH-FIXED-OVERFLOW",
@@ -202,6 +203,9 @@ impl EngineError {
             }
             Self::OracleNonStationary { .. } => {
                 "Treat the old cadence as invalid, split the stream at the reported change point, then forecast only the new stable regime."
+            }
+            Self::OraclePreviewInsufficient { .. } => {
+                "Do not guess. Add grounded Assay sufficiency rows and recurrence evidence for the domain/action before generating a what-if preview."
             }
             Self::InvalidAabb { .. } => {
                 "Construct AABBs with min <= max on every axis, or use from_center_half_extents."

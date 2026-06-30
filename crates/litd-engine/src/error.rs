@@ -137,6 +137,16 @@ pub enum EngineError {
         occurrence_index: usize,
     },
 
+    #[error(
+        "oracle what-if preview for action '{action_id}' in domain '{domain_id}' is insufficient: I_panel_oracle={i_panel_oracle} dpi_ceiling={dpi_ceiling}"
+    )]
+    OraclePreviewInsufficient {
+        domain_id: String,
+        action_id: String,
+        i_panel_oracle: f32,
+        dpi_ceiling: f32,
+    },
+
     #[error("invalid AABB: min {min:?} must be <= max {max:?} on every axis")]
     InvalidAabb { min: [f32; 3], max: [f32; 3] },
 

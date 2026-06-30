@@ -20,6 +20,7 @@ pub mod scene;
 pub mod sim;
 pub mod sim_order;
 pub mod sim_replay;
+pub mod what_if_preview;
 
 #[cfg(test)]
 mod anneal_optimization_tests;
@@ -33,6 +34,8 @@ mod sim_order_tests;
 mod sim_replay_tests;
 #[cfg(test)]
 mod sim_tests;
+#[cfg(test)]
+mod what_if_preview_tests;
 
 pub use error::EngineError;
 
