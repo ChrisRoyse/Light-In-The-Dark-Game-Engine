@@ -23,6 +23,7 @@ pub mod mcp_tools;
 pub mod modules;
 pub mod panels;
 pub mod play;
+pub mod prefabs;
 pub mod render_budget_governance;
 pub mod scenario;
 pub mod scenario_availability;
