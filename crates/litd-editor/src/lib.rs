@@ -31,6 +31,7 @@ pub mod modules;
 pub mod panels;
 pub mod placement_brush;
 pub mod play;
+pub mod play_session_capture;
 pub mod prefabs;
 pub mod quick_share;
 pub mod render_budget_governance;

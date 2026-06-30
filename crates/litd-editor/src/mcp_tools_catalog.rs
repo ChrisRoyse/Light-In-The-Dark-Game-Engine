@@ -399,6 +399,24 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "litd.editor.play.read_human_loop",
                 ),
                 mut_tool(
+                    "editor.play.capture_session",
+                    "Record deterministic play input, replay proof, and A/B variant state",
+                    "egui://editor.project/session_capture",
+                    "litd.editor.play.read_session_capture",
+                ),
+                mut_tool(
+                    "editor.play.restart_again",
+                    "Restart a captured play session from its checkpoint with the again command",
+                    "egui://editor.project/session_capture/restart",
+                    "litd.editor.play.read_session_capture",
+                ),
+                mut_tool(
+                    "editor.play.toggle_ab_variant",
+                    "Toggle between isolated A/B playtest variants",
+                    "egui://editor.project/session_capture/variant",
+                    "litd.editor.play.read_session_capture",
+                ),
+                mut_tool(
                     "editor.project.quick_share_playtest",
                     "Package and host a runtime-locked playtest build for another human",
                     "egui://editor.project/quick_share",
@@ -414,6 +432,11 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "editor.play.read_human_loop",
                     "Read human playtest session, feedback, and agent verdict ledgers",
                     "egui://editor.project/human_playtest/readback",
+                ),
+                read_tool(
+                    "editor.play.read_session_capture",
+                    "Read captured play session, restart replay, and A/B variant proof",
+                    "egui://editor.project/session_capture/readback",
                 ),
                 read_tool(
                     "editor.project.read_quick_share",
