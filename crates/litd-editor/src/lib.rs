@@ -20,6 +20,7 @@ pub mod editor_commands;
 pub mod editor_preferences;
 pub mod gltf_validation;
 pub mod history;
+pub mod localization;
 pub mod map_build;
 pub mod mcp_tools;
 pub mod modules;
