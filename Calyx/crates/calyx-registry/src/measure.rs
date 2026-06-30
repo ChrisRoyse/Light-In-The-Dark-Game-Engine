@@ -7,7 +7,8 @@ use std::collections::BTreeMap;
 
 use calyx_aster::vault::AsterVault;
 use calyx_core::{
-    AbsentReason, Constellation, CxFlags, Input, InputRef, LedgerRef, Result, SlotState, SlotVector,
+    AbsentReason, Clock, Constellation, CxFlags, Input, InputRef, LedgerRef, Result, SlotState,
+    SlotVector,
 };
 
 use crate::VaultPanelState;
@@ -19,12 +20,15 @@ use crate::VaultPanelState;
 /// caller decides whether a degraded constellation may be persisted (the ingest
 /// path refuses an all-absent one); measurement itself never fails closed on
 /// degradation so callers can inspect the real per-lens state.
-pub fn measure_constellation(
-    vault: &AsterVault,
+pub fn measure_constellation<C>(
+    vault: &AsterVault<C>,
     state: &VaultPanelState,
     input: Input,
     now: u64,
-) -> Result<Constellation> {
+) -> Result<Constellation>
+where
+    C: Clock,
+{
     let cx_id = vault.cx_id_for_input(&input.bytes, state.panel.version);
     let mut slots = BTreeMap::new();
     let mut degraded = false;

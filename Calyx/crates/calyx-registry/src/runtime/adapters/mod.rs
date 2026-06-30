@@ -18,6 +18,7 @@ pub use lens::{
 pub use pack::{
     MultimodalLensPackEntry, default_multimodal_lens_specs, register_multimodal_lens_pack,
 };
+pub(crate) use validate::validate_input as validate_adapter_input;
 
 pub fn shutdown_multimodal_gpu_workers() {
     bridge::shutdown_shared_gpu_workers();
