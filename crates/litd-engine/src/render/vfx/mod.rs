@@ -8,6 +8,7 @@ mod store;
 mod types;
 mod validation;
 mod validation_rules;
+mod workload;
 
 pub use content_store::{
     VFX_EFFECT_DIGEST_ALGORITHM, VFX_EFFECT_MEDIA_TYPE, VFX_EFFECT_STORE_PREFIX,
@@ -37,6 +38,10 @@ pub use types::{
     VfxUpdateModule, VfxVelocity,
 };
 pub use validation::{VfxValidationLimits, VfxValidationReport, validate_effect};
+pub use workload::{
+    VfxRenderLod, VfxRenderWorkloadSettings, VfxRenderWorkloadStats, VfxSceneEffectInstance,
+    build_vfx_render_workload,
+};
 
 use crate::EngineError;
 
@@ -63,3 +68,5 @@ mod event_tests;
 mod light_atlas_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod workload_tests;
