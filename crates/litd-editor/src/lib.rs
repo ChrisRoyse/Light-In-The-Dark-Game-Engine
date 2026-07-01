@@ -37,6 +37,7 @@ pub mod map_build;
 pub mod mcp_agent_tools;
 pub mod mcp_asset_tools;
 pub mod mcp_fsv_tools;
+pub mod mcp_harness_tools;
 pub mod mcp_loopback;
 pub mod mcp_object_tools;
 pub mod mcp_project_tools;

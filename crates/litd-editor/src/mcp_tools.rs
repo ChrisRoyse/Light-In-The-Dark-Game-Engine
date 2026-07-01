@@ -25,7 +25,7 @@ pub use mcp_tools_calyx_surface::{
     readback_engine_calyx_mcp_tool_call, validate_engine_calyx_mcp_surface_manifest,
 };
 
-pub const REQUIRED_DOMAIN_IDS: [&str; 10] = [
+pub const REQUIRED_DOMAIN_IDS: [&str; 11] = [
     "terrain_world",
     "object_game_data",
     "trigger_runtime",
@@ -36,9 +36,11 @@ pub const REQUIRED_DOMAIN_IDS: [&str; 10] = [
     "asset_pipeline",
     "project_playtest",
     "fsv_introspection",
+    "agent_harness",
 ];
 
-pub const REQUIRED_CHILD_ISSUES: [u32; 10] = [918, 919, 920, 921, 922, 923, 924, 925, 926, 927];
+pub const REQUIRED_CHILD_ISSUES: [u32; 11] =
+    [918, 919, 920, 921, 922, 923, 924, 925, 926, 927, 1178];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

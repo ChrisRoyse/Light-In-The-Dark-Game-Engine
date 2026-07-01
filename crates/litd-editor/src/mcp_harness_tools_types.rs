@@ -1,0 +1,270 @@
+use litd_engine::sim_replay::SimSnapshot;
+use serde::{Deserialize, Serialize};
+
+use crate::play::PlayCameraRig;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HarnessMutationContext {
+    pub request_id: String,
+    pub requested_by: String,
+    pub state_path: String,
+    pub state_id: String,
+    pub ledger_path: String,
+    pub ledger_id: String,
+    pub aster_dir: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RunHeadlessHarnessArgs {
+    #[serde(flatten)]
+    pub context: HarnessMutationContext,
+    pub run_id: String,
+    pub project_path: String,
+    pub camera_rig: PlayCameraRig,
+    pub ticks: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SnapshotBranchHarnessArgs {
+    #[serde(flatten)]
+    pub context: HarnessMutationContext,
+    pub run_id: String,
+    pub snapshot_id: String,
+    pub branch_id: String,
+    pub branch_ticks: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AssertHarnessArgs {
+    #[serde(flatten)]
+    pub context: HarnessMutationContext,
+    pub verdict_id: String,
+    pub run_id: String,
+    pub assertions: Vec<HarnessAssertion>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RunOraclesHarnessArgs {
+    #[serde(flatten)]
+    pub context: HarnessMutationContext,
+    pub oracle_run_id: String,
+    pub run_id: String,
+    pub oracles: Vec<HarnessOracleKind>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DriveBotHarnessArgs {
+    #[serde(flatten)]
+    pub context: HarnessMutationContext,
+    pub bot_run_id: String,
+    pub run_id: String,
+    pub bot_id: String,
+    pub target_body_id: Option<u32>,
+    pub ticks: u64,
+    pub velocity_x_milli: i64,
+    pub velocity_z_milli: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ScreenshotDiffHarnessArgs {
+    #[serde(flatten)]
+    pub context: HarnessMutationContext,
+    pub diff_id: String,
+    pub baseline_path: String,
+    pub candidate_path: String,
+    pub max_changed_bytes: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CalyxSignalsHarnessArgs {
+    #[serde(flatten)]
+    pub context: HarnessMutationContext,
+    pub signal_batch_id: String,
+    pub run_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RunPevHarnessArgs {
+    #[serde(flatten)]
+    pub context: HarnessMutationContext,
+    pub pev_id: String,
+    pub run_id: String,
+    pub project_path: String,
+    pub camera_rig: PlayCameraRig,
+    pub ticks: u64,
+    pub assertions: Vec<HarnessAssertion>,
+    pub oracles: Vec<HarnessOracleKind>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReadHarnessArgs {
+    pub state_path: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReadHarnessEventsArgs {
+    pub state_path: String,
+    pub after_event_index: Option<usize>,
+    pub limit: Option<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HarnessRunRecord {
+    pub run_id: String,
+    pub project_id: String,
+    pub project_path: String,
+    pub camera_rig: PlayCameraRig,
+    pub ticks_requested: u64,
+    pub start_tick: u64,
+    pub final_tick: u64,
+    pub steps: u64,
+    pub bodies_updated: u64,
+    pub initial_state_hash: u64,
+    pub final_state_hash: u64,
+    pub spawned_bodies: usize,
+    pub visible_instance_count: usize,
+    pub draw_batches: usize,
+    pub verdict: String,
+    pub initial_snapshot: SimSnapshot,
+    pub final_snapshot: SimSnapshot,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HarnessSnapshotBranchRecord {
+    pub snapshot_id: String,
+    pub branch_id: String,
+    pub source_run_id: String,
+    pub restored_tick: u64,
+    pub restored_state_hash: u64,
+    pub branch_ticks: u64,
+    pub branch_final_tick: u64,
+    pub branch_bodies_updated: u64,
+    pub branch_final_state_hash: u64,
+    pub branch_final_snapshot: SimSnapshot,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HarnessAssertionKind {
+    FinalTickEquals,
+    FinalHashEquals,
+    BodiesUpdatedAtLeast,
+    SpawnedBodiesEquals,
+    VerdictEquals,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HarnessAssertion {
+    pub assertion_id: String,
+    pub kind: HarnessAssertionKind,
+    pub expected_u64: Option<u64>,
+    pub expected_string: Option<String>,
+    pub min_u64: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HarnessAssertionCheck {
+    pub assertion_id: String,
+    pub kind: HarnessAssertionKind,
+    pub passed: bool,
+    pub expected: String,
+    pub actual: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HarnessAssertionVerdict {
+    pub verdict_id: String,
+    pub run_id: String,
+    pub check_count: usize,
+    pub passed_count: usize,
+    pub failed_count: usize,
+    pub verdict: String,
+    pub checks: Vec<HarnessAssertionCheck>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HarnessOracleKind {
+    DeterministicReplay,
+    PresentationNonEmpty,
+    NoErrorVerdict,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HarnessOracleCheck {
+    pub oracle: HarnessOracleKind,
+    pub passed: bool,
+    pub actual: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HarnessOracleRunRecord {
+    pub oracle_run_id: String,
+    pub run_id: String,
+    pub check_count: usize,
+    pub passed_count: usize,
+    pub failed_count: usize,
+    pub verdict: String,
+    pub checks: Vec<HarnessOracleCheck>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HarnessBotDriveRecord {
+    pub bot_run_id: String,
+    pub run_id: String,
+    pub bot_id: String,
+    pub target_body_id: u32,
+    pub ticks: u64,
+    pub order_count: u64,
+    pub initial_state_hash: u64,
+    pub final_state_hash: u64,
+    pub final_tick: u64,
+    pub bodies_updated: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HarnessScreenshotDiffRecord {
+    pub diff_id: String,
+    pub baseline_path: String,
+    pub candidate_path: String,
+    pub baseline_sha256: String,
+    pub candidate_sha256: String,
+    pub baseline_bytes: u64,
+    pub candidate_bytes: u64,
+    pub changed_bytes: u64,
+    pub max_changed_bytes: u64,
+    pub verdict: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HarnessCalyxSignalsRecord {
+    pub signal_batch_id: String,
+    pub run_id: String,
+    pub signals: Vec<String>,
+    pub admitted: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HarnessPevRunRecord {
+    pub pev_id: String,
+    pub run_id: String,
+    pub run_record: HarnessRunRecord,
+    pub assertion_verdict: HarnessAssertionVerdict,
+    pub oracle_verdict: HarnessOracleRunRecord,
+    pub calyx_signals: HarnessCalyxSignalsRecord,
+    pub verdict: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HarnessEventRecord {
+    pub event_index: u64,
+    pub request_id: String,
+    pub requested_by: String,
+    pub tool_name: String,
+    pub operation_id: String,
+    pub summary: String,
+    pub affected_ids: Vec<String>,
+    pub state_update_count: u64,
+}
