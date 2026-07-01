@@ -5,7 +5,7 @@
 
 pub mod build;
 pub mod concat;
-#[cfg(feature = "cuda")]
+#[cfg(all(feature = "cuda", target_os = "linux"))]
 mod cuvs_cagra;
 pub mod dual;
 pub mod graph;

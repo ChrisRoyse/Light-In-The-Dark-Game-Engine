@@ -33,7 +33,7 @@ use super::graph::{
 };
 
 pub use metric::DiskAnnBuildMetric;
-#[cfg(feature = "cuda")]
+#[cfg(all(feature = "cuda", target_os = "linux"))]
 pub(super) use metric::normalize;
 use metric::{build_space, dist};
 
@@ -279,7 +279,7 @@ fn write_graph_from_adjacency_with_format(
     writer.finish()
 }
 
-#[cfg(feature = "cuda")]
+#[cfg(all(feature = "cuda", target_os = "linux"))]
 fn build_diskann_graph_cuvs_cagra(
     path: &Path,
     vectors: &[(u32, Vec<f32>)],
@@ -289,15 +289,15 @@ fn build_diskann_graph_cuvs_cagra(
     super::cuvs_cagra::build_diskann_graph_cuvs_cagra(path, vectors, params, metric)
 }
 
-#[cfg(not(feature = "cuda"))]
+#[cfg(not(all(feature = "cuda", target_os = "linux")))]
 fn build_diskann_graph_cuvs_cagra(
     _path: &Path,
     _vectors: &[(u32, Vec<f32>)],
     _params: DiskAnnBuildParams,
     _metric: DiskAnnBuildMetric,
 ) -> Result<()> {
-    Err(invalid(
-        "cuvs-cagra backend requires building calyx-sextant with --features cuda",
+    Err(crate::error::cuvs_unavailable(
+        "diskann cuvs-cagra graph build",
     ))
 }
 

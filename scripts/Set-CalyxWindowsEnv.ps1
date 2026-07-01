@@ -13,6 +13,9 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+$isNativeWindows = [System.Runtime.InteropServices.RuntimeInformation]::IsOSPlatform(
+    [System.Runtime.InteropServices.OSPlatform]::Windows
+)
 
 function Resolve-RequiredPath {
     param(
@@ -156,6 +159,9 @@ Add-PathPrefix -Paths (@(
 ) + $nvidiaBins)
 
 if ($RequireCuVS) {
+    if ($isNativeWindows) {
+        throw "CALYX_WINDOWS_ENV_CUVS_UNSUPPORTED: upstream RAPIDS/cuVS does not provide native Windows C/C++ libcuvs/libcuvs_c CMake packages; run cuVS paths under Linux/WSL2 or do not request -RequireCuVS for native Windows CUDA builds"
+    }
     $python = Resolve-RequiredPath -Path (Join-Path $ortScripts "python.exe") -Label "Python executable" -Type Leaf
     $probe = @'
 from importlib.util import find_spec
@@ -168,7 +174,7 @@ print(next(iter(locations)) if locations else spec.origin)
 '@
     $cuvsPath = & $python -c $probe "libcuvs"
     if ($LASTEXITCODE -ne 0 -or -not $cuvsPath) {
-        throw "CALYX_WINDOWS_ENV_CUVS_MISSING: libcuvs is not installed in $ortVenvResolved; cuvs-sys 26.6.0 requires a matching cuVS 26.6 CMake package"
+        throw "CALYX_WINDOWS_ENV_CUVS_MISSING: libcuvs is not installed in $ortVenvResolved; cuvs-sys 26.6.0 requires a matching cuVS 26.6 C/C++ CMake package"
     }
     $env:LIBCUVS_USE_PYTHON = "1"
 }
@@ -189,6 +195,7 @@ $readback = [ordered]@{
     cmake = $cmake
     virtual_env = $env:VIRTUAL_ENV
     cuvs_required = [bool]$RequireCuVS
+    cuvs_native_windows_policy = "cuda-build-enabled-cuvs-ffi-disabled"
     path_prefix_count = (($env:PATH -split ";") | Where-Object { $_ } | Select-Object -First 24).Count
 }
 

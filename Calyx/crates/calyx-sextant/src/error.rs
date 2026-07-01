@@ -26,6 +26,7 @@ pub const CALYX_INVALID_ARGUMENT: &str = "CALYX_INVALID_ARGUMENT";
 pub const CALYX_ANSWER_UNGROUNDED: &str = "CALYX_ANSWER_UNGROUNDED";
 pub const CALYX_ANSWER_SYNTHESIS_UNAVAILABLE: &str = "CALYX_ANSWER_SYNTHESIS_UNAVAILABLE";
 pub const CALYX_LENS_NOT_FOUND: &str = "CALYX_LENS_NOT_FOUND";
+pub const CALYX_SEXTANT_CUVS_UNAVAILABLE: &str = "CALYX_SEXTANT_CUVS_UNAVAILABLE";
 pub const CALYX_SEXTANT_GPU_PARITY_UNAVAILABLE: &str = "CALYX_SEXTANT_GPU_PARITY_UNAVAILABLE";
 pub const CALYX_SEXTANT_POSTINGS_CORRUPT: &str = "CALYX_SEXTANT_POSTINGS_CORRUPT";
 pub const CALYX_SEXTANT_POSTINGS_NOT_SORTED: &str = "CALYX_SEXTANT_POSTINGS_NOT_SORTED";
@@ -57,6 +58,23 @@ pub const CALYX_INDEX_DIRECTION_UNAVAILABLE: &str = "CALYX_INDEX_DIRECTION_UNAVA
 pub const CALYX_INDEX_FUNNEL_VAULT_TOO_SMALL: &str = "CALYX_INDEX_FUNNEL_VAULT_TOO_SMALL";
 pub const CALYX_INDEX_KERNEL_UNAVAILABLE: &str = "CALYX_INDEX_KERNEL_UNAVAILABLE";
 pub const CALYX_ANNEAL_UNAVAILABLE: &str = "CALYX_ANNEAL_UNAVAILABLE";
+
+pub(crate) fn cuvs_unavailable(capability: &str) -> CalyxError {
+    let detail = if cfg!(target_os = "windows") {
+        "native Windows is not an upstream-supported cuVS C/C++ package target; use a Linux/WSL2 environment with libcuvs/libcuvs_c for this cuVS path"
+    } else if !cfg!(feature = "cuda") {
+        "calyx-sextant was built without --features cuda"
+    } else if !cfg!(target_os = "linux") {
+        "this target OS does not have an upstream-supported cuVS C/C++ package"
+    } else {
+        "install a compatible libcuvs/libcuvs_c package and expose its CMake config to cuvs-sys"
+    };
+    sextant_error(
+        CALYX_SEXTANT_CUVS_UNAVAILABLE,
+        format!("{capability} unavailable: {detail}"),
+    )
+}
+
 pub fn sextant_error(code: &'static str, message: impl Into<String>) -> CalyxError {
     let remediation = match code {
         CALYX_SEXTANT_PLAN_UNBOUNDED => "tighten k/ef/slot limits or raise operator cap",
@@ -95,6 +113,9 @@ pub fn sextant_error(code: &'static str, message: impl Into<String>) -> CalyxErr
             "wire a real answer synthesis/oracle implementation before enabling ASK answers"
         }
         CALYX_LENS_NOT_FOUND => "register or load a visible lens slot for ASK retrieval",
+        CALYX_SEXTANT_CUVS_UNAVAILABLE => {
+            "install supported Linux/WSL2 cuVS C/C++ libraries and rebuild with --features cuda; do not substitute a CPU backend for requested cuVS execution"
+        }
         CALYX_SEXTANT_GPU_PARITY_UNAVAILABLE => {
             "wire a real Forge GPU path before claiming Sextant CPU/GPU parity"
         }
