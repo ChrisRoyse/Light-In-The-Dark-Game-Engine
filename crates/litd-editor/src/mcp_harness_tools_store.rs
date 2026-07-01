@@ -10,12 +10,13 @@ use crate::history::stable_fingerprint;
 
 use super::{
     HarnessAssertionVerdict, HarnessBotDriveRecord, HarnessCalyxSignalsRecord, HarnessEventRecord,
-    HarnessOracleRunRecord, HarnessPevRunRecord, HarnessRunRecord, HarnessScreenshotDiffRecord,
+    HarnessOracleRunRecord, HarnessPevRunRecord, HarnessPevTranscriptRecord,
+    HarnessPevTranscriptTurn, HarnessRunRecord, HarnessScreenshotDiffRecord,
     HarnessSnapshotBranchRecord,
 };
 
-pub const MCP_HARNESS_STATE_SCHEMA: &str = "litd.mcp.agent_harness.state.v1";
-pub const MCP_HARNESS_LEDGER_SCHEMA: &str = "litd.mcp.agent_harness.ledger.v1";
+pub const MCP_HARNESS_STATE_SCHEMA: &str = "litd.mcp.agent_harness.state.v2";
+pub const MCP_HARNESS_LEDGER_SCHEMA: &str = "litd.mcp.agent_harness.ledger.v2";
 
 const HARNESS_ASTER_COLLECTION: &str = "litd_agent_harness";
 const HARNESS_LEDGER_COLUMN: &[u8] = b"agent_harness_ledger_json";
@@ -38,6 +39,7 @@ pub struct McpHarnessState {
     pub screenshot_diffs: Vec<HarnessScreenshotDiffRecord>,
     pub calyx_signals: Vec<HarnessCalyxSignalsRecord>,
     pub pev_runs: Vec<HarnessPevRunRecord>,
+    pub pev_transcripts: Vec<HarnessPevTranscriptRecord>,
     pub events: Vec<HarnessEventRecord>,
 }
 
@@ -51,6 +53,7 @@ pub struct McpHarnessStateReadback {
     pub run_count: usize,
     pub assertion_count: usize,
     pub oracle_run_count: usize,
+    pub pev_transcript_count: usize,
     pub event_count: usize,
 }
 
@@ -71,6 +74,8 @@ pub struct McpHarnessLedgerRecord {
     pub state_sha256: String,
     pub state_bytes: u64,
     pub state_fingerprint: String,
+    #[serde(default)]
+    pub transcript_turns: Vec<HarnessPevTranscriptTurn>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -108,6 +113,7 @@ impl McpHarnessState {
             screenshot_diffs: Vec::new(),
             calyx_signals: Vec::new(),
             pev_runs: Vec::new(),
+            pev_transcripts: Vec::new(),
             events: Vec::new(),
         };
         validate_mcp_harness_state(&state)?;
@@ -169,6 +175,7 @@ pub fn write_mcp_harness_ledger(
     ledger_id: impl Into<String>,
     event: HarnessEventRecord,
     state_readback: &McpHarnessStateReadback,
+    transcript_turns: Vec<HarnessPevTranscriptTurn>,
 ) -> Result<McpHarnessLedgerReadback, EngineError> {
     let ledger = McpHarnessLedger {
         schema: MCP_HARNESS_LEDGER_SCHEMA.to_string(),
@@ -182,6 +189,7 @@ pub fn write_mcp_harness_ledger(
             state_sha256: state_readback.sha256.clone(),
             state_bytes: state_readback.bytes,
             state_fingerprint: state_readback.state_fingerprint.clone(),
+            transcript_turns,
         }],
     };
     validate_mcp_harness_ledger(&ledger)?;
@@ -359,6 +367,7 @@ fn readback_from_state(
         run_count: state.runs.len(),
         assertion_count: state.assertions.len(),
         oracle_run_count: state.oracle_runs.len(),
+        pev_transcript_count: state.pev_transcripts.len(),
         event_count: state.events.len(),
         state,
     })

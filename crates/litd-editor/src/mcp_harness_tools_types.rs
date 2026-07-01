@@ -94,6 +94,11 @@ pub struct RunPevHarnessArgs {
     pub ticks: u64,
     pub assertions: Vec<HarnessAssertion>,
     pub oracles: Vec<HarnessOracleKind>,
+    pub transcript_id: Option<String>,
+    pub intent: Option<String>,
+    pub acceptance_criteria: Option<Vec<String>>,
+    pub max_turns: Option<u32>,
+    pub turns: Option<Vec<HarnessPevLoopTurnInput>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -106,6 +111,16 @@ pub struct ReadHarnessEventsArgs {
     pub state_path: String,
     pub after_event_index: Option<usize>,
     pub limit: Option<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HarnessPevLoopTurnInput {
+    pub turn_id: String,
+    pub author_delta: String,
+    pub changed_paths: Vec<String>,
+    pub ticks: u64,
+    pub assertions: Vec<HarnessAssertion>,
+    pub oracles: Vec<HarnessOracleKind>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -255,6 +270,47 @@ pub struct HarnessPevRunRecord {
     pub oracle_verdict: HarnessOracleRunRecord,
     pub calyx_signals: HarnessCalyxSignalsRecord,
     pub verdict: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HarnessPevTranscriptRecord {
+    pub issue: u32,
+    pub transcript_id: String,
+    pub pev_id: String,
+    pub intent: String,
+    pub acceptance_criteria: Vec<String>,
+    pub max_turns: u32,
+    pub turn_count: usize,
+    pub final_verdict: String,
+    pub halt_reason: Option<String>,
+    pub accepted_turn_id: Option<String>,
+    pub reverted_to_turn_id: Option<String>,
+    pub final_turn_hash: String,
+    pub turns: Vec<HarnessPevTranscriptTurn>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HarnessPevTranscriptTurn {
+    pub turn_index: u32,
+    pub turn_id: String,
+    pub author_delta: String,
+    pub changed_paths: Vec<String>,
+    pub rerun_scope: String,
+    pub proposal_fingerprint: String,
+    pub run_id: Option<String>,
+    pub run_record: Option<HarnessRunRecord>,
+    pub assertion_verdict: Option<HarnessAssertionVerdict>,
+    pub oracle_verdict: Option<HarnessOracleRunRecord>,
+    pub calyx_signals: Option<HarnessCalyxSignalsRecord>,
+    pub passed: bool,
+    pub no_op: bool,
+    pub regression: bool,
+    pub applied_to_state: bool,
+    pub feedback_code: String,
+    pub feedback_message: String,
+    pub remediation: String,
+    pub previous_turn_hash: String,
+    pub turn_hash: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

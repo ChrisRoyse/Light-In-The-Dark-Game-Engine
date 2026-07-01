@@ -14,6 +14,7 @@ use self::{
     mcp_harness_tools_helpers::{
         harness_route, output, parse_args, upsert_by, validate_mutating_route,
     },
+    mcp_harness_tools_pev_loop::build_pev_loop_transcript,
     mcp_harness_tools_store::{
         McpHarnessLedgerReadback, McpHarnessState, McpHarnessStateReadback,
         load_or_create_mcp_harness_state, read_mcp_harness_state, write_mcp_harness_ledger,
@@ -30,6 +31,8 @@ use self::{
 mod mcp_harness_tools_build;
 #[path = "mcp_harness_tools_helpers.rs"]
 mod mcp_harness_tools_helpers;
+#[path = "mcp_harness_tools_pev_loop.rs"]
+mod mcp_harness_tools_pev_loop;
 #[path = "mcp_harness_tools_store.rs"]
 pub(crate) mod mcp_harness_tools_store;
 #[path = "mcp_harness_tools_types.rs"]
@@ -37,6 +40,7 @@ mod mcp_harness_tools_types;
 #[path = "mcp_harness_tools_validation.rs"]
 mod mcp_harness_tools_validation;
 
+pub use mcp_harness_tools_pev_loop::validate_harness_pev_transcript;
 pub use mcp_harness_tools_store::{
     MCP_HARNESS_LEDGER_SCHEMA, MCP_HARNESS_STATE_SCHEMA, McpHarnessLedger,
     read_mcp_harness_aster_ledger, read_mcp_harness_ledger, validate_mcp_harness_ledger,
@@ -301,6 +305,18 @@ fn run_pev(
     let args: RunPevHarnessArgs = parse_args(&route.tool_name, arguments)?;
     validate_pev_args(&args)?;
     let mut state = load_state(&args.context)?;
+    if args.turns.is_some() {
+        let outcome = build_pev_loop_transcript(&args, state)?;
+        return finish_mutation_with_transcript(
+            route,
+            args.context,
+            outcome.state,
+            "orchestrated a multi-turn plan-execute-verify loop transcript",
+            vec![outcome.transcript.transcript_id.clone()],
+            json!({ "pev_transcript": outcome.transcript }),
+            outcome.transcript_turns,
+        );
+    }
     let run = build_run_record(
         &args.run_id,
         &args.project_path,
@@ -382,10 +398,30 @@ fn read_harness(
 fn finish_mutation(
     route: McpDomainTool,
     context: HarnessMutationContext,
+    state: McpHarnessState,
+    summary: &str,
+    affected_ids: Vec<String>,
+    result: Value,
+) -> Result<McpHarnessToolCallReadback, EngineError> {
+    finish_mutation_with_transcript(
+        route,
+        context,
+        state,
+        summary,
+        affected_ids,
+        result,
+        Vec::new(),
+    )
+}
+
+fn finish_mutation_with_transcript(
+    route: McpDomainTool,
+    context: HarnessMutationContext,
     mut state: McpHarnessState,
     summary: &str,
     affected_ids: Vec<String>,
     result: Value,
+    transcript_turns: Vec<HarnessPevTranscriptTurn>,
 ) -> Result<McpHarnessToolCallReadback, EngineError> {
     validate_context(&context)?;
     state.update_count = state.update_count.saturating_add(1);
@@ -407,6 +443,7 @@ fn finish_mutation(
         context.ledger_id,
         event,
         &state_readback,
+        transcript_turns,
     )?;
     Ok(output(
         route,
@@ -434,6 +471,9 @@ fn find_run<'a>(
         })
 }
 
+#[cfg(test)]
+#[path = "mcp_harness_tools_pev_tests.rs"]
+mod pev_tests;
 #[cfg(test)]
 #[path = "mcp_harness_tools_tests.rs"]
 mod tests;

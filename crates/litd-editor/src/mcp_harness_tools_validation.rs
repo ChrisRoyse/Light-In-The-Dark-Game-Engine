@@ -1,9 +1,12 @@
+use std::collections::HashSet;
+
 use litd_engine::EngineError;
 
 use super::{
     AssertHarnessArgs, CalyxSignalsHarnessArgs, DriveBotHarnessArgs, HarnessAssertion,
-    HarnessMutationContext, HarnessOracleKind, ReadHarnessEventsArgs, RunHeadlessHarnessArgs,
-    RunOraclesHarnessArgs, RunPevHarnessArgs, ScreenshotDiffHarnessArgs, SnapshotBranchHarnessArgs,
+    HarnessMutationContext, HarnessOracleKind, HarnessPevLoopTurnInput, ReadHarnessEventsArgs,
+    RunHeadlessHarnessArgs, RunOraclesHarnessArgs, RunPevHarnessArgs, ScreenshotDiffHarnessArgs,
+    SnapshotBranchHarnessArgs,
 };
 
 pub fn validate_context(context: &HarnessMutationContext) -> Result<(), EngineError> {
@@ -97,6 +100,14 @@ pub fn validate_pev_args(args: &RunPevHarnessArgs) -> Result<(), EngineError> {
     for oracle in &args.oracles {
         validate_oracle(*oracle)?;
     }
+    if args.turns.is_some()
+        || args.transcript_id.is_some()
+        || args.intent.is_some()
+        || args.acceptance_criteria.is_some()
+        || args.max_turns.is_some()
+    {
+        validate_pev_loop_args(args)?;
+    }
     Ok(())
 }
 
@@ -125,6 +136,95 @@ pub fn validate_path_string(field: &str, value: &str) -> Result<(), EngineError>
 fn validate_ticks(ticks: u64, field: &str) -> Result<(), EngineError> {
     if ticks > 1_000_000 {
         return invalid_harness(field, "tick count exceeds the harness safety limit");
+    }
+    Ok(())
+}
+
+fn validate_pev_loop_args(args: &RunPevHarnessArgs) -> Result<(), EngineError> {
+    let transcript_id = required_option("pev.transcript_id", args.transcript_id.as_deref())?;
+    validate_token("pev.transcript_id", transcript_id)?;
+    validate_required_text("pev.intent", args.intent.as_deref())?;
+    let criteria = args
+        .acceptance_criteria
+        .as_ref()
+        .ok_or_else(|| invalid_harness::<()>("pev.acceptance_criteria", "required").unwrap_err())?;
+    if criteria.is_empty() {
+        return invalid_harness(
+            "pev.acceptance_criteria",
+            "at least one acceptance criterion is required",
+        );
+    }
+    for (index, criterion) in criteria.iter().enumerate() {
+        validate_text(&format!("pev.acceptance_criteria[{index}]"), criterion)?;
+    }
+    let max_turns = args
+        .max_turns
+        .ok_or_else(|| invalid_harness::<()>("pev.max_turns", "required").unwrap_err())?;
+    if max_turns == 0 || max_turns > 64 {
+        return invalid_harness("pev.max_turns", "max_turns must be between 1 and 64");
+    }
+    let turns = args
+        .turns
+        .as_ref()
+        .ok_or_else(|| invalid_harness::<()>("pev.turns", "required").unwrap_err())?;
+    if turns.is_empty() {
+        return invalid_harness("pev.turns", "at least one loop turn is required");
+    }
+    if turns.len() > max_turns as usize {
+        return invalid_harness("pev.turns", "turn count exceeds max_turns");
+    }
+    let mut ids = HashSet::new();
+    for turn in turns {
+        validate_pev_loop_turn(turn, &mut ids)?;
+    }
+    Ok(())
+}
+
+fn validate_pev_loop_turn(
+    turn: &HarnessPevLoopTurnInput,
+    ids: &mut HashSet<String>,
+) -> Result<(), EngineError> {
+    validate_token("pev.turn.turn_id", &turn.turn_id)?;
+    if !ids.insert(turn.turn_id.clone()) {
+        return invalid_harness("pev.turn.turn_id", "duplicate turn_id");
+    }
+    validate_text("pev.turn.author_delta", &turn.author_delta)?;
+    if turn.changed_paths.is_empty() {
+        return invalid_harness(
+            "pev.turn.changed_paths",
+            "at least one changed path is required",
+        );
+    }
+    for path in &turn.changed_paths {
+        validate_path_string("pev.turn.changed_path", path)?;
+    }
+    validate_ticks(turn.ticks, "pev.turn.ticks")?;
+    if turn.assertions.is_empty() || turn.oracles.is_empty() {
+        return invalid_harness("pev.turn.criteria", "turn requires assertions and oracles");
+    }
+    for assertion in &turn.assertions {
+        validate_assertion(assertion)?;
+    }
+    for oracle in &turn.oracles {
+        validate_oracle(*oracle)?;
+    }
+    Ok(())
+}
+
+fn required_option<'a>(field: &str, value: Option<&'a str>) -> Result<&'a str, EngineError> {
+    value.ok_or_else(|| invalid_harness::<()>(field, "required").unwrap_err())
+}
+
+fn validate_required_text(field: &str, value: Option<&str>) -> Result<(), EngineError> {
+    validate_text(field, required_option(field, value)?)
+}
+
+fn validate_text(field: &str, value: &str) -> Result<(), EngineError> {
+    if value.trim().is_empty() || value.contains(['\r', '\0']) {
+        return invalid_harness(
+            field,
+            "text must be non-empty and must not contain control bytes",
+        );
     }
     Ok(())
 }
