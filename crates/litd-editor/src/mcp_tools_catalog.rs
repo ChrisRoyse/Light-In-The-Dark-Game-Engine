@@ -429,6 +429,12 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "litd.editor.play.read_instant_play",
                 ),
                 mut_tool(
+                    "editor.play.capture_latency_budget",
+                    "Capture agent-loop latency budget tiers with cold and warm source-of-truth metrics",
+                    "egui://editor.project/agent_latency_budget",
+                    "litd.editor.play.read_latency_budget",
+                ),
+                mut_tool(
                     "editor.play.capture_session",
                     "Record deterministic play input, replay proof, and A/B variant state",
                     "egui://editor.project/session_capture",
@@ -499,6 +505,11 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "editor.play.read_instant_play",
                     "Read instant edit-to-play latency, cursor spawn transform, large-world, and repeat stability proof",
                     "egui://editor.project/instant_play/readback",
+                ),
+                read_tool(
+                    "editor.play.read_latency_budget",
+                    "Read agent-loop latency tiers, cold/warm cache metrics, slowest stage, and budget verdict",
+                    "egui://editor.project/agent_latency_budget/readback",
                 ),
                 read_tool(
                     "editor.play.read_session_capture",
