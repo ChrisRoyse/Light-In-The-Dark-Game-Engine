@@ -19,6 +19,7 @@ fn default_catalog_matches_real_local_vault_state() {
     assert!(catalog.download_source_count("kaykit") >= 5_295);
     assert!(catalog.download_source_count("quaternius") >= 290);
     assert!(catalog.download_source_count("kenney") >= 14);
+    assert_eq!(catalog.download_source_count("generated-ktx2-fixtures"), 1);
     assert!(catalog.usable_record_count() >= 8_000);
     assert!(catalog.records().iter().any(|record| {
         record.status.as_deref() == Some("copied_from_manual_acquisition")
@@ -37,14 +38,14 @@ fn default_catalog_matches_real_local_vault_state() {
     );
     let coverage = catalog.coverage_summary().unwrap();
     assert_eq!(coverage.issue1242_p0_status, ISSUE1242_SEMANTIC_STATUS);
-    assert_eq!(coverage.record_types, "download=15207,extraction=9218");
+    assert_eq!(coverage.record_types, "download=15208,extraction=9218");
     assert!(coverage.asset_types.contains("audio=216"));
     assert!(coverage.asset_types.contains("game-kit=23461"));
     assert!(coverage.asset_types.contains("material=36"));
     assert!(coverage.asset_types.contains("model=228"));
     assert!(coverage.asset_types.contains("surface=450"));
     assert!(coverage.asset_types.contains("terrain=33"));
-    assert_eq!(coverage.licenses, "CC0-1.0=24425");
+    assert_eq!(coverage.licenses, "CC0-1.0=24426");
     assert_eq!(coverage.semantic_profile_count, catalog.record_count());
     assert!(coverage.semantic_role_counts.contains("architecture="));
     assert!(coverage.semantic_role_counts.contains("character="));

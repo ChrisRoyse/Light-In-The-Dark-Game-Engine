@@ -5,6 +5,7 @@ use basis_universal::{
     TranscoderTextureFormat,
 };
 use image::ImageFormat;
+use ktx2::{Header, Index, LevelIndex};
 use litd_engine::EngineError;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -138,6 +139,32 @@ pub struct Ktx2TextureReceipt {
     pub level_count_read: usize,
     pub level_bytes: u64,
     pub requires_basis_transcode: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Ktx2Rgba8EncodeReceipt {
+    pub source_relative_path: String,
+    pub width: u32,
+    pub height: u32,
+    pub source_rgba8_bytes: usize,
+    pub source_rgba8_sha256: String,
+    pub ktx2_bytes: usize,
+    pub ktx2_sha256: String,
+    pub vk_format: String,
+    pub type_size: u32,
+    pub dfd_byte_offset: u32,
+    pub dfd_byte_length: u32,
+    pub kvd_byte_offset: u32,
+    pub kvd_byte_length: u32,
+    pub level_byte_offset: u64,
+    pub level_byte_length: u64,
+    pub writer: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct Ktx2Rgba8Texture {
+    pub receipt: Ktx2Rgba8EncodeReceipt,
+    pub bytes: Vec<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -327,6 +354,133 @@ pub fn validate_ktx2_texture_record(
         level_count_read: levels.len(),
         level_bytes,
         requires_basis_transcode,
+    })
+}
+
+pub fn encode_rgba8_ktx2(
+    source_relative_path: impl Into<String>,
+    rgba8: &[u8],
+    width: u32,
+    height: u32,
+    writer: &str,
+) -> Result<Ktx2Rgba8Texture, EngineError> {
+    let source_relative_path = source_relative_path.into();
+    validate_texture_dimensions(width, height, &source_relative_path)?;
+    validate_rgba_len(width, height, rgba8, &source_relative_path)?;
+    let writer = writer.trim();
+    if writer.is_empty() {
+        return texture_import_error("ktx2.writer", "KTX2 writer metadata is required");
+    }
+
+    let (basic_dfd, type_size) = ktx2::dfd::Basic::from_format(ktx2::Format::R8G8B8A8_SRGB)
+        .map_err(|error| EngineError::UiRenderInvalidConfig {
+            field: "editor.texture_import.ktx2.dfd".to_string(),
+            reason: format!("failed to build KTX2 DFD: {error:?}"),
+        })?;
+    let dfd_block = ktx2::dfd::Block::Basic(basic_dfd);
+    let dfd_payload_length = dfd_block.serialized_length();
+    let dfd_byte_length = 4_usize.checked_add(dfd_payload_length).ok_or_else(|| {
+        EngineError::UiRenderInvalidConfig {
+            field: "editor.texture_import.ktx2.layout".to_string(),
+            reason: "KTX2 DFD length overflowed".to_string(),
+        }
+    })?;
+    let kvd = build_ktx2_key_value_data(&[
+        ("KTXwriter", writer),
+        ("KTXorientation", "S=r,T=d"),
+        ("LITDsource", &source_relative_path),
+    ])?;
+
+    let dfd_byte_offset = Header::LENGTH + LevelIndex::LENGTH;
+    let kvd_byte_offset = align_ktx2_offset(dfd_byte_offset + dfd_byte_length)?;
+    let level_byte_offset = align_ktx2_offset(kvd_byte_offset + kvd.len())?;
+    let header = Header {
+        format: Some(ktx2::Format::R8G8B8A8_SRGB),
+        type_size,
+        pixel_width: width,
+        pixel_height: height,
+        pixel_depth: 0,
+        layer_count: 0,
+        face_count: 1,
+        level_count: 1,
+        supercompression_scheme: None,
+        index: Index {
+            dfd_byte_offset: checked_u32(dfd_byte_offset, "ktx2.dfd_offset")?,
+            dfd_byte_length: checked_u32(dfd_byte_length, "ktx2.dfd_length")?,
+            kvd_byte_offset: checked_u32(kvd_byte_offset, "ktx2.kvd_offset")?,
+            kvd_byte_length: checked_u32(kvd.len(), "ktx2.kvd_length")?,
+            sgd_byte_offset: 0,
+            sgd_byte_length: 0,
+        },
+    };
+    let level_index = LevelIndex {
+        byte_offset: checked_u64(level_byte_offset, "ktx2.level_offset")?,
+        byte_length: rgba8.len() as u64,
+        uncompressed_byte_length: rgba8.len() as u64,
+    };
+
+    let mut bytes = Vec::with_capacity(level_byte_offset + rgba8.len());
+    bytes.extend_from_slice(&header.as_bytes());
+    bytes.extend_from_slice(&level_index.as_bytes());
+    pad_vec_to_offset(&mut bytes, dfd_byte_offset);
+    bytes.extend_from_slice(&(dfd_byte_length as u32).to_le_bytes());
+    let dfd_start = bytes.len();
+    bytes.resize(dfd_start + dfd_payload_length, 0);
+    dfd_block.to_bytes(&mut bytes[dfd_start..dfd_start + dfd_payload_length]);
+    pad_vec_to_offset(&mut bytes, kvd_byte_offset);
+    bytes.extend_from_slice(&kvd);
+    pad_vec_to_offset(&mut bytes, level_byte_offset);
+    bytes.extend_from_slice(rgba8);
+
+    let reader = ktx2::Reader::new(bytes.as_slice()).map_err(|error| {
+        EngineError::UiRenderInvalidConfig {
+            field: "editor.texture_import.ktx2.generated_parse".to_string(),
+            reason: format!(
+                "generated KTX2 for {} failed validation: {error:?}",
+                source_relative_path
+            ),
+        }
+    })?;
+    let header_readback = reader.header();
+    let levels = reader.levels().collect::<Vec<_>>();
+    if header_readback.pixel_width != width
+        || header_readback.pixel_height != height
+        || header_readback.format != Some(ktx2::Format::R8G8B8A8_SRGB)
+        || levels.len() != 1
+        || levels[0].data.len() != rgba8.len()
+        || levels[0].data != rgba8
+    {
+        return texture_import_error(
+            "ktx2.generated_readback",
+            format!(
+                "generated KTX2 readback mismatch for {}: header={header_readback:?} levels={}",
+                source_relative_path,
+                levels.len()
+            ),
+        );
+    }
+
+    let ktx2_sha256 = sha256_hex(&bytes);
+    Ok(Ktx2Rgba8Texture {
+        receipt: Ktx2Rgba8EncodeReceipt {
+            source_relative_path,
+            width,
+            height,
+            source_rgba8_bytes: rgba8.len(),
+            source_rgba8_sha256: sha256_hex(rgba8),
+            ktx2_bytes: bytes.len(),
+            ktx2_sha256,
+            vk_format: "R8G8B8A8_SRGB".to_string(),
+            type_size,
+            dfd_byte_offset: header.index.dfd_byte_offset,
+            dfd_byte_length: header.index.dfd_byte_length,
+            kvd_byte_offset: header.index.kvd_byte_offset,
+            kvd_byte_length: header.index.kvd_byte_length,
+            level_byte_offset: level_index.byte_offset,
+            level_byte_length: level_index.byte_length,
+            writer: writer.to_string(),
+        },
+        bytes,
     })
 }
 
@@ -860,6 +1014,58 @@ fn write_bytes(path: &Path, bytes: &[u8], kind: &str) -> Result<(), EngineError>
     fs::write(path, bytes).map_err(|error| EngineError::UiRenderInvalidConfig {
         field: format!("editor.texture_import.artifacts.{kind}.write"),
         reason: format!("failed to write {}: {error}", path.display()),
+    })
+}
+
+fn build_ktx2_key_value_data(pairs: &[(&str, &str)]) -> Result<Vec<u8>, EngineError> {
+    let mut data = Vec::new();
+    for (key, value) in pairs {
+        if key.is_empty() || key.as_bytes().contains(&0) {
+            return texture_import_error(
+                "ktx2.kvd.key",
+                format!("invalid KTX2 key/value key '{key}'"),
+            );
+        }
+        let mut payload = Vec::with_capacity(key.len() + 1 + value.len());
+        payload.extend_from_slice(key.as_bytes());
+        payload.push(0);
+        payload.extend_from_slice(value.as_bytes());
+        let payload_len = checked_u32(payload.len(), "ktx2.kvd.entry_length")?;
+        data.extend_from_slice(&payload_len.to_le_bytes());
+        data.extend_from_slice(&payload);
+        let aligned = align_ktx2_offset(data.len())?;
+        pad_vec_to_offset(&mut data, aligned);
+    }
+    Ok(data)
+}
+
+fn align_ktx2_offset(value: usize) -> Result<usize, EngineError> {
+    value
+        .checked_add(3)
+        .map(|value| value & !3)
+        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+            field: "editor.texture_import.ktx2.layout".to_string(),
+            reason: "KTX2 4-byte alignment overflowed".to_string(),
+        })
+}
+
+fn pad_vec_to_offset(bytes: &mut Vec<u8>, offset: usize) {
+    if bytes.len() < offset {
+        bytes.resize(offset, 0);
+    }
+}
+
+fn checked_u32(value: usize, field: &str) -> Result<u32, EngineError> {
+    u32::try_from(value).map_err(|_| EngineError::UiRenderInvalidConfig {
+        field: format!("editor.texture_import.{field}"),
+        reason: format!("value {value} does not fit in u32"),
+    })
+}
+
+fn checked_u64(value: usize, field: &str) -> Result<u64, EngineError> {
+    u64::try_from(value).map_err(|_| EngineError::UiRenderInvalidConfig {
+        field: format!("editor.texture_import.{field}"),
+        reason: format!("value {value} does not fit in u64"),
     })
 }
 

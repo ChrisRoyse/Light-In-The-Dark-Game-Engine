@@ -64,6 +64,15 @@ megakits that route only through itch/source-kit flows are ingested only through
 the explicit manual-acquisition path below; hidden Itch URLs and guessed source
 keys remain forbidden.
 
+Generated KTX2 fixture assets are allowed only when they are derived from an
+already verified CC0 vault record, written under
+`local-asset-vault\sources\generated\ktx2-fixtures`, and recorded in
+`asset_intake_manifest.jsonl` with the original source record's license,
+license URL, source URL, byte count, SHA-256, and derivation fields. The
+`litd-editor` `ktx2_fixture_fsv` example is the supported path: it writes the
+physical `.ktx2`, upserts the manifest row, reloads the vault catalog from disk,
+and validates the container through the KTX2 parser before reporting success.
+
 ## Intake Contract
 
 Run:
