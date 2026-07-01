@@ -1,0 +1,108 @@
+use std::{collections::BTreeMap, path::PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::history::EditorDocument;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum ObjectDataKind {
+    Unit,
+    Hero,
+    Ability,
+    Item,
+    Buff,
+    Upgrade,
+    Destructible,
+    Doodad,
+    GameplayConstant,
+    GameplayTable,
+    Tech,
+}
+
+impl ObjectDataKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Unit => "Unit",
+            Self::Hero => "Hero",
+            Self::Ability => "Ability",
+            Self::Item => "Item",
+            Self::Buff => "Buff",
+            Self::Upgrade => "Upgrade",
+            Self::Destructible => "Destructible",
+            Self::Doodad => "Doodad",
+            Self::GameplayConstant => "GameplayConstant",
+            Self::GameplayTable => "GameplayTable",
+            Self::Tech => "Tech",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ObjectBaseTemplate {
+    pub base_object_id: String,
+    pub kind: ObjectDataKind,
+    pub display_name: String,
+    pub properties: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ObjectPropertyDelta {
+    pub set_kind: Option<ObjectDataKind>,
+    pub upsert_properties: BTreeMap<String, String>,
+    pub remove_properties: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GameplayTable {
+    pub table_id: String,
+    pub category: String,
+    pub rows: Vec<GameplayTableRow>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GameplayTableRow {
+    pub row_id: String,
+    pub fields: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CopyBaseObjectArgs {
+    pub document_path: PathBuf,
+    pub ledger_path: PathBuf,
+    pub ledger_id: String,
+    pub request_id: String,
+    pub requested_by: String,
+    pub initial_document: Option<EditorDocument>,
+    pub new_object_id: String,
+    pub rawcode: String,
+    pub base: ObjectBaseTemplate,
+    pub overrides: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ApplyObjectDeltaArgs {
+    pub document_path: PathBuf,
+    pub ledger_path: PathBuf,
+    pub ledger_id: String,
+    pub request_id: String,
+    pub requested_by: String,
+    pub initial_document: Option<EditorDocument>,
+    pub object_id: String,
+    pub delta: ObjectPropertyDelta,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UpsertGameplayTablesArgs {
+    pub document_path: PathBuf,
+    pub ledger_path: PathBuf,
+    pub ledger_id: String,
+    pub request_id: String,
+    pub requested_by: String,
+    pub initial_document: Option<EditorDocument>,
+    pub tables: Vec<GameplayTable>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReadObjectDataArgs {
+    pub document_path: PathBuf,
+}

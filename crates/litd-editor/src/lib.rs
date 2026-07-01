@@ -34,6 +34,7 @@ pub mod instant_play;
 pub mod live_hot_reload;
 pub mod localization;
 pub mod map_build;
+pub mod mcp_object_tools;
 pub mod mcp_render_tools;
 pub mod mcp_tools;
 pub mod mcp_vfx_tools;

@@ -1,0 +1,260 @@
+use std::{collections::BTreeMap, fs, path::Path};
+
+use serde_json::json;
+
+use super::*;
+
+#[test]
+fn issue919_object_mcp_tools_build_edit_tables_and_read_real_document() {
+    let root = Path::new("target/fsv/issue919_mcp_object_tools/unit");
+    reset_root(root);
+    let document_path = root.join("object-document.json");
+    let copy_ledger = root.join("copy-ledger.json");
+    let delta_ledger = root.join("delta-ledger.json");
+    let gameplay_ledger = root.join("gameplay-ledger.json");
+    let before = state(&document_path, &copy_ledger);
+    println!("issue919 before {before}");
+
+    let copy = call_mcp_object_tool(
+        COPY_BASE_OBJECT_TOOL,
+        json!({
+            "document_path": document_path,
+            "ledger_path": copy_ledger,
+            "ledger_id": "issue919-copy-ledger",
+            "request_id": "issue919-copy",
+            "requested_by": "litd-editor-issue919-test",
+            "initial_document": sample_issue919_document(),
+            "new_object_id": "hero.issue919.mountain_king",
+            "rawcode": "H019",
+            "base": {
+                "base_object_id": "base.hero.mountain_king",
+                "kind": "Hero",
+                "display_name": "Mountain King",
+                "properties": {
+                    "stats.hit_points": "1450",
+                    "stats.mana": "300",
+                    "combat.damage": "45-55"
+                }
+            },
+            "overrides": {
+                "art.model": "units/human/MountainKing/MountainKing.mdl",
+                "balance.role": "frontline_control"
+            }
+        }),
+    )
+    .unwrap();
+    assert_eq!(copy.tool_name, COPY_BASE_OBJECT_TOOL);
+    let copied = read_mcp_object_document(&document_path).unwrap();
+    let hero = &copied.document.objects["hero.issue919.mountain_king"];
+    assert_eq!(hero.kind, "Hero");
+    assert_eq!(hero.properties["object.rawcode"], "H019");
+    assert_eq!(hero.properties["stats.hit_points"], "1450");
+
+    let delta = call_mcp_object_tool(
+        APPLY_OBJECT_DELTA_TOOL,
+        json!({
+            "document_path": document_path,
+            "ledger_path": delta_ledger,
+            "ledger_id": "issue919-delta-ledger",
+            "request_id": "issue919-delta",
+            "requested_by": "litd-editor-issue919-test",
+            "initial_document": null,
+            "object_id": "hero.issue919.mountain_king",
+            "delta": {
+                "set_kind": null,
+                "upsert_properties": {
+                    "stats.hit_points": "1600",
+                    "stats.move_speed": "280"
+                },
+                "remove_properties": ["balance.role"]
+            }
+        }),
+    )
+    .unwrap();
+    assert_eq!(delta.tool_name, APPLY_OBJECT_DELTA_TOOL);
+    let edited = read_mcp_object_document(&document_path).unwrap();
+    let hero = &edited.document.objects["hero.issue919.mountain_king"];
+    assert_eq!(hero.properties["stats.hit_points"], "1600");
+    assert_eq!(hero.properties["stats.move_speed"], "280");
+    assert!(!hero.properties.contains_key("balance.role"));
+
+    let gameplay = call_mcp_object_tool(
+        UPSERT_GAMEPLAY_TABLES_TOOL,
+        json!({
+            "document_path": document_path,
+            "ledger_path": gameplay_ledger,
+            "ledger_id": "issue919-gameplay-ledger",
+            "request_id": "issue919-gameplay",
+            "requested_by": "litd-editor-issue919-test",
+            "initial_document": null,
+            "tables": [{
+                "table_id": "hero_xp_curve",
+                "category": "progression",
+                "rows": [
+                    { "row_id": "level_1", "fields": { "xp_required": "0", "ability_points": "1" } },
+                    { "row_id": "level_2", "fields": { "xp_required": "220", "ability_points": "1" } }
+                ]
+            }]
+        }),
+    )
+    .unwrap();
+    assert_eq!(gameplay.tool_name, UPSERT_GAMEPLAY_TABLES_TOOL);
+    let read = call_mcp_object_tool(
+        READ_OBJECT_DATA_TOOL,
+        json!({ "document_path": document_path }),
+    )
+    .unwrap();
+    assert_eq!(read.result["document_readback"]["hero_count"], 1);
+    assert_eq!(read.result["document_readback"]["gameplay_table_count"], 1);
+    let after = state(&document_path, &copy_ledger);
+    println!("issue919 after {after}");
+    assert_eq!(after["document_exists"], true);
+    assert_eq!(after["object_count"], 3);
+    assert_eq!(after["hero_count"], 1);
+    assert_eq!(after["gameplay_table_count"], 1);
+    assert_eq!(after["ledger_exists"], true);
+}
+
+#[test]
+fn issue919_object_mcp_tools_edges_fail_closed_without_writing() {
+    let root = Path::new("target/fsv/issue919_mcp_object_tools/edges");
+    reset_root(root);
+    let document_path = root.join("object-document.json");
+    seed_document(&document_path, root);
+    let edge_ledger = root.join("edge-ledger.json");
+
+    let before_duplicate = state(&document_path, &edge_ledger);
+    let duplicate = call_mcp_object_tool(
+        COPY_BASE_OBJECT_TOOL,
+        json!({
+            "document_path": document_path,
+            "ledger_path": edge_ledger,
+            "ledger_id": "issue919-duplicate",
+            "request_id": "issue919-duplicate",
+            "requested_by": "litd-editor-issue919-test",
+            "initial_document": null,
+            "new_object_id": "ability.issue919.storm_bolt",
+            "rawcode": "A019",
+            "base": sample_ability_base_json(),
+            "overrides": {}
+        }),
+    )
+    .unwrap_err();
+    let after_duplicate = state(&document_path, &edge_ledger);
+    println!(
+        "issue919 duplicate before={before_duplicate} after={after_duplicate} error={duplicate}"
+    );
+    assert_eq!(before_duplicate, after_duplicate);
+    assert!(duplicate.to_string().contains("already exists"));
+
+    let before_missing = state(&document_path, &edge_ledger);
+    let missing = call_mcp_object_tool(
+        APPLY_OBJECT_DELTA_TOOL,
+        json!({
+            "document_path": document_path,
+            "ledger_path": edge_ledger,
+            "ledger_id": "issue919-missing-object",
+            "request_id": "issue919-missing-object",
+            "requested_by": "litd-editor-issue919-test",
+            "initial_document": null,
+            "object_id": "unit.issue919.missing",
+            "delta": {
+                "set_kind": null,
+                "upsert_properties": { "stats.hit_points": "10" },
+                "remove_properties": []
+            }
+        }),
+    )
+    .unwrap_err();
+    let after_missing = state(&document_path, &edge_ledger);
+    println!("issue919 missing before={before_missing} after={after_missing} error={missing}");
+    assert_eq!(before_missing, after_missing);
+    assert!(missing.to_string().contains("does not exist"));
+
+    let before_bad_table = state(&document_path, &edge_ledger);
+    let bad_table = call_mcp_object_tool(
+        UPSERT_GAMEPLAY_TABLES_TOOL,
+        json!({
+            "document_path": document_path,
+            "ledger_path": edge_ledger,
+            "ledger_id": "issue919-bad-table",
+            "request_id": "issue919-bad-table",
+            "requested_by": "litd-editor-issue919-test",
+            "initial_document": null,
+            "tables": [{
+                "table_id": "bad.table",
+                "category": "progression",
+                "rows": []
+            }]
+        }),
+    )
+    .unwrap_err();
+    let after_bad_table = state(&document_path, &edge_ledger);
+    println!(
+        "issue919 bad_table before={before_bad_table} after={after_bad_table} error={bad_table}"
+    );
+    assert_eq!(before_bad_table, after_bad_table);
+    assert!(bad_table.to_string().contains("key components"));
+}
+
+fn seed_document(document_path: &Path, root: &Path) {
+    call_mcp_object_tool(
+        COPY_BASE_OBJECT_TOOL,
+        json!({
+            "document_path": document_path,
+            "ledger_path": root.join("seed-ledger.json"),
+            "ledger_id": "issue919-seed",
+            "request_id": "issue919-seed",
+            "requested_by": "litd-editor-issue919-test",
+            "initial_document": sample_issue919_document(),
+            "new_object_id": "ability.issue919.storm_bolt",
+            "rawcode": "A019",
+            "base": sample_ability_base_json(),
+            "overrides": { "balance.cooldown_seconds": "9" }
+        }),
+    )
+    .unwrap();
+}
+
+fn sample_ability_base_json() -> serde_json::Value {
+    json!({
+        "base_object_id": "base.ability.storm_bolt",
+        "kind": "Ability",
+        "display_name": "Storm Bolt",
+        "properties": sample_ability_properties()
+    })
+}
+
+fn sample_ability_properties() -> BTreeMap<String, String> {
+    BTreeMap::from([
+        ("ability.mana_cost".to_string(), "75".to_string()),
+        ("ability.targeting".to_string(), "unit_enemy".to_string()),
+        ("effect.stun_seconds".to_string(), "2.0".to_string()),
+    ])
+}
+
+fn state(document_path: &Path, ledger_path: &Path) -> serde_json::Value {
+    let readback = if document_path.exists() {
+        Some(read_mcp_object_document(document_path).unwrap())
+    } else {
+        None
+    };
+    json!({
+        "document_exists": document_path.exists(),
+        "document_bytes": fs::metadata(document_path).map(|metadata| metadata.len()).unwrap_or(0),
+        "object_count": readback.as_ref().map(|readback| readback.object_count).unwrap_or(0),
+        "unit_count": readback.as_ref().map(|readback| readback.unit_count).unwrap_or(0),
+        "hero_count": readback.as_ref().map(|readback| readback.hero_count).unwrap_or(0),
+        "ability_count": readback.as_ref().map(|readback| readback.ability_count).unwrap_or(0),
+        "gameplay_table_count": readback.as_ref().map(|readback| readback.gameplay_table_count).unwrap_or(0),
+        "ledger_exists": ledger_path.exists(),
+        "ledger_bytes": fs::metadata(ledger_path).map(|metadata| metadata.len()).unwrap_or(0)
+    })
+}
+
+fn reset_root(root: &Path) {
+    if root.exists() {
+        fs::remove_dir_all(root).unwrap();
+    }
+    fs::create_dir_all(root).unwrap();
+}
