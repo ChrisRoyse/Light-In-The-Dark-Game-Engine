@@ -38,6 +38,7 @@ pub mod mcp_agent_tools;
 pub mod mcp_asset_tools;
 pub mod mcp_loopback;
 pub mod mcp_object_tools;
+pub mod mcp_project_tools;
 pub mod mcp_render_tools;
 pub mod mcp_story_tools;
 pub mod mcp_tools;
