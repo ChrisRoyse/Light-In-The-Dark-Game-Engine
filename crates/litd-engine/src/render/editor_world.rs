@@ -25,6 +25,8 @@ mod editor_world_post;
 mod editor_world_reference_scene;
 #[path = "editor_world_scene.rs"]
 mod editor_world_scene;
+#[path = "editor_world_visual_preset.rs"]
+mod editor_world_visual_preset;
 
 pub use editor_world_evidence::EditorWorldRenderEvidence;
 use editor_world_evidence::EditorWorldUniform;
@@ -40,6 +42,10 @@ use editor_world_post::{EDITOR_WORLD_HDR_FORMAT, EditorWorldPost};
 use editor_world_reference_scene::build_reference_scene;
 pub use editor_world_scene::{
     EditorWorldSceneBuffers, EditorWorldSceneMetadata, EditorWorldTextureData, EditorWorldVertex,
+};
+pub use editor_world_visual_preset::{
+    DEFAULT_CAMERA_PROFILE_ID, DEFAULT_VISUAL_PRESET_ID, EditorWorldVisualPreset,
+    default_editor_world_visual_preset,
 };
 
 pub const EDITOR_WORLD_WGSL: &str = include_str!("editor_world.wgsl");
@@ -212,6 +218,7 @@ impl EditorWorldRenderer {
         }
         let scene = scene_buffers.metrics()?;
         let scene_metadata = scene_buffers.metadata();
+        default_editor_world_visual_preset().validate_scene_metadata(&scene_metadata)?;
         let scene_layers = scene_buffers.layers().to_vec();
         let foliage_template_index_count = scene_buffers.foliage().template_index_count();
         let foliage_instance_count = scene_buffers.foliage().instance_count();
@@ -326,3 +333,6 @@ fn world_error<T>(field: impl Into<String>, reason: impl Into<String>) -> Result
 #[cfg(test)]
 #[path = "editor_world_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "editor_world_visual_preset_tests.rs"]
+mod visual_preset_tests;

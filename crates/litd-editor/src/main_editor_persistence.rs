@@ -26,7 +26,8 @@ use super::main_editor_world_layers::WorldLayerVisibility;
 #[cfg(test)]
 use litd_editor::editor_commands::{EditorCommandRegistry, EditorKeyChord};
 
-const STATE_SCHEMA_VERSION: u32 = 11;
+const STATE_SCHEMA_VERSION: u32 = 12;
+const SCHEMA_ELEVEN_VERSION: u32 = 11;
 const SCHEMA_TEN_VERSION: u32 = 10;
 const SCHEMA_NINE_VERSION: u32 = 9;
 const SCHEMA_EIGHT_VERSION: u32 = 8;
@@ -241,6 +242,13 @@ impl ShellStateStore {
         }
         match record.schema_version {
             STATE_SCHEMA_VERSION => {}
+            SCHEMA_ELEVEN_VERSION => migrate_previous_stock_camera(
+                &self.path,
+                &mut record.persistence,
+                schema_eleven_top_down_default_camera(),
+                default_plan.viewport.camera,
+                "schema 11 ED11 top-down profile",
+            )?,
             SCHEMA_TEN_VERSION => {}
             SCHEMA_NINE_VERSION => {}
             SCHEMA_EIGHT_VERSION => migrate_previous_stock_camera(
@@ -369,6 +377,10 @@ fn previous_schema_four_camera() -> WorldViewCameraState {
         yaw_degrees: 38.0,
         pitch_degrees: -42.0,
     }
+}
+
+fn schema_eleven_top_down_default_camera() -> WorldViewCameraState {
+    legacy_top_down_default_camera()
 }
 
 fn legacy_top_down_default_camera() -> WorldViewCameraState {

@@ -8,6 +8,7 @@ use super::{
     editor_world_evidence::EditorWorldUniform,
     editor_world_evidence::{ATMOSPHERE_MODEL, ATMOSPHERE_PROFILE},
     editor_world_layers::{hidden_index_count, hidden_layer_count, visible_index_ranges},
+    editor_world_visual_preset::default_editor_world_visual_preset,
     world_error,
 };
 
@@ -193,8 +194,14 @@ impl EditorWorldRenderer {
     ) -> EditorWorldRenderEvidence {
         let visible_index_count = self.visible_index_count(layers);
         let hidden_indices = self.hidden_index_count(layers);
+        let visual_preset = default_editor_world_visual_preset();
         EditorWorldRenderEvidence {
             renderer_kind: "litd_engine_wgpu_editor_world_view",
+            visual_preset_id: visual_preset.id,
+            visual_preset_label: visual_preset.label,
+            visual_preset_camera_profile: visual_preset.camera_profile_id,
+            visual_preset_reference_images: visual_preset.reference_image_list(),
+            visual_preset_contract: visual_preset.contract_summary(),
             scene_name: self.scene_metadata.scene_name.clone(),
             scene_source_id: self.scene_metadata.source_id.clone(),
             scene_source_path: self.scene_metadata.source_path.clone(),

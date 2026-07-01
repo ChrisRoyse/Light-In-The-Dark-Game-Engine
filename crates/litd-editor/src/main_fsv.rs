@@ -139,6 +139,7 @@ pub fn write_fsv_stats(
              budget_ok={}\n\
              clear_color={:?}\n\
              world_renderer={}\n\
+             world_visual_preset_contract={}\n\
              world_scene_name={}\n\
              world_scene_source_id={}\n\
              world_scene_source_path={}\n\
@@ -282,6 +283,7 @@ pub fn write_fsv_stats(
             snapshot.render_stats.budget_ok,
             snapshot.render_stats.clear_color,
             snapshot.world.renderer_kind,
+            snapshot.world.visual_preset_contract,
             snapshot.world.scene_name,
             snapshot.world.scene_source_id,
             snapshot.world.scene_source_path,

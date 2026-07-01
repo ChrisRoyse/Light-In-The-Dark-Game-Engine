@@ -106,7 +106,7 @@ impl Default for EditorWorldLayerVisibility {
             weather: true,
             sky: true,
             fog_effects: true,
-            grid: true,
+            grid: false,
             camera_bounds: true,
             pathing_ground: true,
             pathing_naval: true,

@@ -15,7 +15,7 @@ fn minimap_center_click_recenters_camera_and_records_evidence() {
     assert!(navigated);
     assert!((runtime.plan.viewport.camera.target_world.x - expected[0]).abs() < 0.01);
     assert!((runtime.plan.viewport.camera.target_world.z - expected[1]).abs() < 0.01);
-    assert_eq!(runtime.plan.viewport.camera.distance, 168.0);
+    assert_eq!(runtime.plan.viewport.camera.distance, 150.0);
     assert_eq!(evidence.minimap_navigation_count, 1);
     assert_eq!(
         evidence.last_minimap_navigation,
@@ -34,7 +34,7 @@ fn minimap_center_click_recenters_camera_and_records_evidence() {
     );
     assert_eq!(
         state_json["persistence"]["camera"]["distance"],
-        serde_json::json!(168.0)
+        serde_json::json!(150.0)
     );
 }
 

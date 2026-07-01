@@ -1,12 +1,13 @@
 use litd_engine::{
     EngineError,
     math::{Aabb, Vec2, Vec3},
+    render::editor_world::{DEFAULT_CAMERA_PROFILE_ID, default_editor_world_visual_preset},
 };
 use serde::{Deserialize, Serialize};
 
 use super::{invalid_shell, shell_state::WorldViewCameraState};
 
-pub const ED11_BIRD_EYE_CAMERA_PROFILE_ID: &str = "ed11_bird_eye_world_authoring_v2";
+pub const ED11_BIRD_EYE_CAMERA_PROFILE_ID: &str = DEFAULT_CAMERA_PROFILE_ID;
 pub const WORLD_VIEW_CAMERA_BOOKMARK_SLOT_COUNT: u8 = 4;
 
 const MIN_DISTANCE: f32 = 28.0;
@@ -93,11 +94,12 @@ impl WorldViewCameraControlInput {
 }
 
 pub fn ed11_bird_eye_default_camera() -> WorldViewCameraState {
+    let preset = default_editor_world_visual_preset();
     WorldViewCameraState {
-        target_world: Vec3::new(0.0, 0.0, -20.0),
-        distance: 168.0,
-        yaw_degrees: 45.0,
-        pitch_degrees: -60.0,
+        target_world: preset.camera_target_world,
+        distance: preset.camera_distance,
+        yaw_degrees: preset.camera_yaw_degrees,
+        pitch_degrees: preset.camera_pitch_degrees,
     }
 }
 

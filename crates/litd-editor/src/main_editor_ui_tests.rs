@@ -45,7 +45,7 @@ fn runtime_evidence_reports_operational_egui_shell() {
     assert!(evidence.world_foliage_visible);
     assert!(evidence.world_doodads_visible);
     assert!(evidence.world_fog_effects_visible);
-    assert!(evidence.world_grid_visible);
+    assert!(!evidence.world_grid_visible);
     assert!(!evidence.world_letterbox_mode);
     assert_eq!(evidence.map_build_status, "idle");
     assert_eq!(evidence.map_build_operation_count, 0);
@@ -87,7 +87,7 @@ fn runtime_evidence_reports_operational_egui_shell() {
     assert_eq!(evidence.last_minimap_navigation, "none");
     assert_eq!(
         evidence.minimap_viewport_world_rect,
-        "-41.0,-46.9->41.0,6.9"
+        "-36.6,-48.0->36.6,0.0"
     );
     assert_eq!(evidence.asset_vault_record_count, catalog.record_count());
     assert_eq!(
@@ -364,8 +364,8 @@ fn minimap_viewport_world_rect_tracks_camera_distance() {
     runtime.plan.viewport.camera.distance = 96.0;
     let after = runtime.evidence().minimap_viewport_world_rect;
 
-    assert_eq!(before, "-41.0,-46.9->41.0,6.9");
-    assert_eq!(after, "-24.4,-36.0->24.4,-4.0");
+    assert_eq!(before, "-36.6,-48.0->36.6,0.0");
+    assert_eq!(after, "-24.4,-40.0->24.4,-8.0");
 }
 
 #[test]
@@ -382,7 +382,7 @@ fn playtest_snaps_to_game_camera_and_stop_restores_edit_view() {
     assert_eq!(runtime.plan.viewport.camera.distance, 104.0);
     assert_eq!(runtime.plan.viewport.camera.pitch_degrees, -82.0);
     assert_ne!(runtime.plan.viewport.camera, edit_camera);
-    assert!(running.saved_edit_snapshot.contains("distance=168.0"));
+    assert!(running.saved_edit_snapshot.contains("distance=150.0"));
     assert!(running.play_session.contains("bodies=1"));
     assert!(running.play_session.contains("visible_instances=1"));
     assert!(running.play_session.contains("rig=TopDown"));
@@ -465,7 +465,7 @@ fn play_camera_rig_selection_persists_to_shell_state_file() {
         )
         .unwrap();
     let saved = std::fs::read_to_string(&state_path).unwrap();
-    assert!(saved.contains("\"schema_version\": 11"));
+    assert!(saved.contains("\"schema_version\": 12"));
     assert!(saved.contains("\"command_keybindings\""));
     assert!(saved.contains("\"play_camera_rig\": \"FirstPerson\""));
 
@@ -493,7 +493,7 @@ fn mode_switch_updates_inspector_source_of_truth() {
     assert_eq!(evidence.active_mode, EditorMode::AiCoAuthor);
     assert_eq!(evidence.active_inspector_title, "AI Co-Author");
     assert_eq!(evidence.mode_switch_count, 1);
-    assert!(evidence.camera.contains("distance=168.0"));
-    assert!(evidence.camera.contains("yaw=45.0"));
-    assert!(evidence.camera.contains("pitch=-60.0"));
+    assert!(evidence.camera.contains("distance=150.0"));
+    assert!(evidence.camera.contains("yaw=38.0"));
+    assert!(evidence.camera.contains("pitch=-42.0"));
 }

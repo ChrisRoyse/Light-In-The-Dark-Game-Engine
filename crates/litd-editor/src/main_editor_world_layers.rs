@@ -27,7 +27,7 @@ pub struct WorldLayerVisibility {
     pub sky: bool,
     #[serde(default = "visible_by_default")]
     pub fog_effects: bool,
-    #[serde(default = "visible_by_default")]
+    #[serde(default = "grid_visible_by_default")]
     pub grid: bool,
     #[serde(default = "visible_by_default")]
     pub camera_bounds: bool,
@@ -61,7 +61,7 @@ impl Default for WorldLayerVisibility {
             weather: true,
             sky: true,
             fog_effects: true,
-            grid: true,
+            grid: false,
             camera_bounds: true,
             pathing_ground: true,
             pathing_naval: true,
@@ -257,4 +257,8 @@ impl EditorShellRuntime {
 
 fn visible_by_default() -> bool {
     true
+}
+
+fn grid_visible_by_default() -> bool {
+    false
 }

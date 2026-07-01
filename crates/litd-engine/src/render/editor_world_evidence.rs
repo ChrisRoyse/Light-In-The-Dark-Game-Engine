@@ -20,6 +20,11 @@ const AERIAL_STRENGTH: f32 = 0.46;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EditorWorldRenderEvidence {
     pub renderer_kind: &'static str,
+    pub visual_preset_id: &'static str,
+    pub visual_preset_label: &'static str,
+    pub visual_preset_camera_profile: &'static str,
+    pub visual_preset_reference_images: String,
+    pub visual_preset_contract: String,
     pub scene_name: String,
     pub scene_source_id: String,
     pub scene_source_path: String,
