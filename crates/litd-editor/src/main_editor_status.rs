@@ -58,6 +58,13 @@ impl EditorShellRuntime {
         if let Some(error) = self.ai_coauthor_last_error_message() {
             errors.push(format!("AI Co-Author: {}", compact_status_text(error, 180)));
         }
+        let vfx = self.vfx_editor.evidence();
+        if !vfx.last_error.trim().is_empty() {
+            errors.push(format!(
+                "VFX: {}",
+                compact_status_text(&vfx.last_error, 180)
+            ));
+        }
 
         if errors.is_empty() {
             return EditorStatusSummary {

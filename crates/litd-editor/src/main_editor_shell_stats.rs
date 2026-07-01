@@ -172,6 +172,19 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_asset_thumbnail_loaded_count={}\n\
          shell_asset_thumbnail_error_count={}\n\
          shell_selected_asset_thumbnail={}\n\
+         shell_vfx_effect_id={}\n\
+         shell_vfx_selected_emitter={}\n\
+         shell_vfx_total_max_particles={}\n\
+         shell_vfx_update_module_count={}\n\
+         shell_vfx_save_count={}\n\
+         shell_vfx_preview_refresh_count={}\n\
+         shell_vfx_last_digest={}\n\
+         shell_vfx_last_object_path={}\n\
+         shell_vfx_last_preview_path={}\n\
+         shell_vfx_last_preview_sha256={}\n\
+         shell_vfx_last_preview_lit_ratio={:.6}\n\
+         shell_vfx_last_preview_draw_calls={}\n\
+         shell_vfx_last_error={}\n\
          shell_reference_images={}\n",
         evidence.frontend_kind,
         evidence.layout_units,
@@ -338,6 +351,19 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.asset_thumbnail_loaded_count,
         evidence.asset_thumbnail_error_count,
         evidence.selected_asset_thumbnail,
+        evidence.vfx.effect_id,
+        evidence.vfx.selected_emitter,
+        evidence.vfx.total_max_particles,
+        evidence.vfx.update_module_count,
+        evidence.vfx.save_count,
+        evidence.vfx.preview_refresh_count,
+        evidence.vfx.last_digest,
+        evidence.vfx.last_object_path,
+        evidence.vfx.last_preview_path,
+        evidence.vfx.last_preview_sha256,
+        evidence.vfx.last_preview_lit_ratio,
+        evidence.vfx.last_preview_draw_calls,
+        evidence.vfx.last_error,
         evidence.reference_images,
     )
 }

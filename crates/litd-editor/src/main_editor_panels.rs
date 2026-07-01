@@ -254,6 +254,7 @@ impl EditorShellRuntime {
         match self.plan.active_mode {
             EditorMode::Terrain => self.terrain_controls(ui),
             EditorMode::AiCoAuthor => self.ai_controls(ui),
+            EditorMode::Vfx => self.vfx_controls(ui),
             mode => self.generic_tool_controls(ui, mode),
         }
     }

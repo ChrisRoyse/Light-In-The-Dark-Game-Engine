@@ -244,6 +244,7 @@ impl EditorShellRuntime {
             ai_coauthor_store: ai_coauthor.store_summary,
             ai_coauthor_aster: ai_coauthor.aster_summary,
             ai_coauthor_last_error: ai_coauthor.last_error,
+            vfx: self.vfx_editor.evidence(),
         })
     }
 

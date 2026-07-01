@@ -8,6 +8,7 @@ use litd_editor::shell::{
     persist_shell_state, pop_out_panel, reattach_panel, rect_summary, restore_shell_state,
     set_world_view_camera_target_xz as shell_set_world_view_camera_target_xz, switch_editor_mode,
 };
+use litd_editor::vfx_editor::EditorVfxRuntime;
 use litd_editor::world_validation::{WorldValidationReport, WorldValidationUseCase};
 use litd_engine::{
     EngineError,
@@ -63,6 +64,8 @@ mod main_editor_test_scenes;
 mod main_editor_top_bar;
 #[path = "main_editor_validation.rs"]
 mod main_editor_validation;
+#[path = "main_editor_vfx.rs"]
+mod main_editor_vfx;
 #[path = "main_editor_world_creation.rs"]
 mod main_editor_world_creation;
 #[path = "main_editor_world_layers.rs"]
@@ -157,6 +160,7 @@ pub struct EditorShellRuntime {
     command_invocation_count: u32,
     last_command_id: String,
     last_command_source: String,
+    vfx_editor: EditorVfxRuntime,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -259,6 +263,7 @@ impl EditorShellRuntime {
             command_invocation_count: 0,
             last_command_id: "none".to_string(),
             last_command_source: "none".to_string(),
+            vfx_editor: EditorVfxRuntime::from_env()?,
         };
         runtime.refresh_model_previewer();
         Ok(runtime)
@@ -292,6 +297,9 @@ impl EditorShellRuntime {
 
     pub fn switch_mode(&mut self, mode: EditorMode) -> Result<(), EngineError> {
         if mode != self.plan.active_mode {
+            if mode == EditorMode::Vfx {
+                self.vfx_editor.refresh_preview()?;
+            }
             self.plan = switch_editor_mode(&self.plan, mode)?;
             self.mode_switch_count += 1;
             self.shell_state.save_plan(&self.plan)?;

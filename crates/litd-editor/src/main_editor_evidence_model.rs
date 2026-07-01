@@ -1,4 +1,6 @@
-use litd_editor::{asset_scene::EditorFoliageReport, shell::EditorMode};
+use litd_editor::{
+    asset_scene::EditorFoliageReport, shell::EditorMode, vfx_editor::EditorVfxEvidence,
+};
 
 #[derive(Debug, Clone)]
 pub struct EditorShellRuntimeEvidence {
@@ -145,4 +147,5 @@ pub struct EditorShellRuntimeEvidence {
     pub ai_coauthor_store: String,
     pub ai_coauthor_aster: String,
     pub ai_coauthor_last_error: String,
+    pub vfx: EditorVfxEvidence,
 }
