@@ -3,6 +3,7 @@
 mod content_store;
 mod cue;
 mod events;
+mod gpu_particles;
 mod light_atlas;
 mod store;
 mod types;
@@ -24,6 +25,10 @@ pub use events::{
     VfxRenderEvent, VfxRenderEventDrain, VfxRenderEventDrop, VfxRenderEventEnqueueReport,
     VfxRenderEventKind, VfxRenderEventQueue, VfxResolvedRenderEvent, resolve_render_event_effect,
     validate_render_event,
+};
+pub use gpu_particles::{
+    VFX_GPU_PARTICLE_WGSL, VfxGpuParticleFrame, VfxGpuParticleImage, VfxGpuParticleMetrics,
+    VfxGpuParticleSettings, VfxGpuParticleStats, render_vfx_particles_gpu,
 };
 pub use light_atlas::{
     VFX_MAX_LOCAL_LIGHTS, VfxAtlasCatalog, VfxAtlasSample, VfxAtlasSlot, VfxOutputPlan,
@@ -64,6 +69,8 @@ pub(crate) fn invalid_vfx<T>(
 
 #[cfg(test)]
 mod event_tests;
+#[cfg(test)]
+mod gpu_particles_tests;
 #[cfg(test)]
 mod light_atlas_tests;
 #[cfg(test)]
