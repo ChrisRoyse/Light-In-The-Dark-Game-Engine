@@ -35,6 +35,8 @@ mod mcp_harness_tools_calyx_signals;
 mod mcp_harness_tools_helpers;
 #[path = "mcp_harness_tools_pev_loop.rs"]
 mod mcp_harness_tools_pev_loop;
+#[path = "mcp_harness_tools_run_support.rs"]
+mod mcp_harness_tools_run_support;
 #[path = "mcp_harness_tools_store.rs"]
 pub(crate) mod mcp_harness_tools_store;
 #[path = "mcp_harness_tools_types.rs"]
@@ -107,6 +109,7 @@ fn run_headless(
         &args.project_path,
         args.camera_rig,
         args.ticks,
+        args.until_condition.as_ref(),
     )?;
     upsert_by(
         &mut state.runs,
@@ -329,6 +332,7 @@ fn run_pev(
         &args.project_path,
         args.camera_rig,
         args.ticks,
+        None,
     )?;
     let assertions =
         build_assertion_verdict(&format!("{}-assert", args.pev_id), &run, &args.assertions);
@@ -484,6 +488,9 @@ mod calyx_tests;
 #[cfg(test)]
 #[path = "mcp_harness_tools_pev_tests.rs"]
 mod pev_tests;
+#[cfg(test)]
+#[path = "mcp_harness_tools_run_tests.rs"]
+mod run_tests;
 #[cfg(test)]
 #[path = "mcp_harness_tools_tests.rs"]
 mod tests;

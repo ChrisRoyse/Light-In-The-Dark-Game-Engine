@@ -3,7 +3,7 @@ use std::fs;
 use litd_engine::{
     EngineError,
     math::{Fixed, FixedVec3},
-    sim::SimBodyId,
+    sim::{FixedTickSim, SimBodyId},
     sim_order::{SimOrder, SimOrderKind, SimOrderQueue, SimOrderSource},
     sim_replay::SimSnapshot,
 };
@@ -13,8 +13,9 @@ use crate::{mcp_project_tools::read_litdworld_project, play::PlaySession};
 use super::{
     DriveBotHarnessArgs, HarnessAssertion, HarnessAssertionCheck, HarnessAssertionKind,
     HarnessAssertionVerdict, HarnessBotDriveRecord, HarnessOracleCheck, HarnessOracleKind,
-    HarnessOracleRunRecord, HarnessRunRecord, HarnessScreenshotDiffRecord,
-    HarnessSnapshotBranchRecord, ScreenshotDiffHarnessArgs, mcp_harness_tools_store::sha256_hex,
+    HarnessOracleRunRecord, HarnessRunMode, HarnessRunRecord, HarnessRunRenderMode,
+    HarnessRunUntilCondition, HarnessScreenshotDiffRecord, HarnessSnapshotBranchRecord,
+    ScreenshotDiffHarnessArgs, mcp_harness_tools_store::sha256_hex,
     mcp_harness_tools_validation::invalid_harness,
 };
 
@@ -23,17 +24,47 @@ pub(super) fn build_run_record(
     project_path: &str,
     camera_rig: crate::play::PlayCameraRig,
     ticks: u64,
+    until_condition: Option<&HarnessRunUntilCondition>,
 ) -> Result<HarnessRunRecord, EngineError> {
     let project = read_litdworld_project(project_path)?;
     let session = PlaySession::start(&project.document, camera_rig)?;
     let mut sim = session.build.snapshot.restore::<16>()?;
-    let report = sim.run_ticks(ticks)?;
+    let (report, run_mode, termination_reason) = if let Some(condition) = until_condition {
+        let report = sim.run_until(ticks, |sim| until_condition_satisfied(condition, sim))?;
+        if !until_condition_satisfied(condition, &sim) {
+            return invalid_harness(
+                "run.until_condition",
+                format!(
+                    "condition {} was not satisfied within {} ticks; final_tick={} final_state_hash={:016X}",
+                    condition_label(condition),
+                    ticks,
+                    report.final_tick,
+                    report.state_hash
+                ),
+            );
+        }
+        (
+            report,
+            HarnessRunMode::UntilCondition,
+            "until_condition_satisfied".to_string(),
+        )
+    } else {
+        (
+            sim.run_ticks(ticks)?,
+            HarnessRunMode::FixedTicks,
+            "ticks_completed".to_string(),
+        )
+    };
     let final_snapshot = SimSnapshot::capture(&sim);
     Ok(HarnessRunRecord {
         run_id: run_id.to_string(),
         project_id: project.project_id,
         project_path: project_path.to_string(),
         camera_rig,
+        run_mode,
+        render_mode: HarnessRunRenderMode::HeadlessNoRender,
+        until_condition: until_condition.cloned(),
+        termination_reason,
         ticks_requested: ticks,
         start_tick: report.start_tick,
         final_tick: report.final_tick,
@@ -48,6 +79,23 @@ pub(super) fn build_run_record(
         initial_snapshot: session.build.snapshot,
         final_snapshot,
     })
+}
+
+fn until_condition_satisfied<const MAX_BODIES: usize>(
+    condition: &HarnessRunUntilCondition,
+    sim: &FixedTickSim<MAX_BODIES>,
+) -> bool {
+    match condition {
+        HarnessRunUntilCondition::TickAtLeast { tick } => sim.tick() >= *tick,
+        HarnessRunUntilCondition::BodyCountAtLeast { body_count } => {
+            sim.body_count() >= *body_count
+        }
+        HarnessRunUntilCondition::StateHashEquals { state_hash } => sim.state_hash() == *state_hash,
+    }
+}
+
+fn condition_label(condition: &HarnessRunUntilCondition) -> String {
+    serde_json::to_string(condition).unwrap_or_else(|_| "unprintable_until_condition".to_string())
 }
 
 pub(super) fn build_snapshot_branch_record(

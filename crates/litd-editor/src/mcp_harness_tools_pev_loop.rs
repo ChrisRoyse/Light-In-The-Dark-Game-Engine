@@ -91,7 +91,13 @@ pub(super) fn build_pev_loop_transcript(
         }
         previous_proposal = Some(proposal_fingerprint.clone());
         let run_id = format!("{}-{}", args.run_id, turn.turn_id);
-        let run = build_run_record(&run_id, &args.project_path, args.camera_rig, turn.ticks)?;
+        let run = build_run_record(
+            &run_id,
+            &args.project_path,
+            args.camera_rig,
+            turn.ticks,
+            None,
+        )?;
         let assertions = build_assertion_verdict(
             &format!("{}-{}-assert", args.pev_id, turn.turn_id),
             &run,

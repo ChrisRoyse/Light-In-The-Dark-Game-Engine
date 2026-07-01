@@ -5,8 +5,9 @@ use litd_engine::EngineError;
 use super::{
     AssertHarnessArgs, CalyxSignalsHarnessArgs, DriveBotHarnessArgs, HarnessAssertion,
     HarnessCalyxAuthoredContent, HarnessMutationContext, HarnessOracleKind,
-    HarnessPevLoopTurnInput, ReadHarnessEventsArgs, RunHeadlessHarnessArgs, RunOraclesHarnessArgs,
-    RunPevHarnessArgs, ScreenshotDiffHarnessArgs, SnapshotBranchHarnessArgs,
+    HarnessPevLoopTurnInput, HarnessRunUntilCondition, ReadHarnessEventsArgs,
+    RunHeadlessHarnessArgs, RunOraclesHarnessArgs, RunPevHarnessArgs, ScreenshotDiffHarnessArgs,
+    SnapshotBranchHarnessArgs,
 };
 
 pub fn validate_context(context: &HarnessMutationContext) -> Result<(), EngineError> {
@@ -23,7 +24,11 @@ pub fn validate_run_args(args: &RunHeadlessHarnessArgs) -> Result<(), EngineErro
     validate_context(&args.context)?;
     validate_token("run_id", &args.run_id)?;
     validate_path_string("project_path", &args.project_path)?;
-    validate_ticks(args.ticks, "ticks")
+    validate_ticks(args.ticks, "ticks")?;
+    if let Some(condition) = &args.until_condition {
+        validate_until_condition(condition)?;
+    }
+    Ok(())
 }
 
 pub fn validate_snapshot_args(args: &SnapshotBranchHarnessArgs) -> Result<(), EngineError> {
@@ -156,6 +161,22 @@ fn validate_ticks(ticks: u64, field: &str) -> Result<(), EngineError> {
         return invalid_harness(field, "tick count exceeds the harness safety limit");
     }
     Ok(())
+}
+
+fn validate_until_condition(condition: &HarnessRunUntilCondition) -> Result<(), EngineError> {
+    match condition {
+        HarnessRunUntilCondition::TickAtLeast { tick } => validate_ticks(*tick, "until.tick"),
+        HarnessRunUntilCondition::BodyCountAtLeast { body_count } => {
+            if *body_count > 16 {
+                return invalid_harness(
+                    "until.body_count",
+                    "body_count exceeds the fixed headless sim capacity",
+                );
+            }
+            Ok(())
+        }
+        HarnessRunUntilCondition::StateHashEquals { .. } => Ok(()),
+    }
 }
 
 fn validate_pev_loop_args(args: &RunPevHarnessArgs) -> Result<(), EngineError> {

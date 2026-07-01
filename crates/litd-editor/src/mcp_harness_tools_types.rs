@@ -27,6 +27,8 @@ pub struct RunHeadlessHarnessArgs {
     pub project_path: String,
     pub camera_rig: PlayCameraRig,
     pub ticks: u64,
+    #[serde(default)]
+    pub until_condition: Option<HarnessRunUntilCondition>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -137,6 +139,14 @@ pub struct HarnessRunRecord {
     pub project_id: String,
     pub project_path: String,
     pub camera_rig: PlayCameraRig,
+    #[serde(default = "default_run_mode")]
+    pub run_mode: HarnessRunMode,
+    #[serde(default = "default_render_mode")]
+    pub render_mode: HarnessRunRenderMode,
+    #[serde(default)]
+    pub until_condition: Option<HarnessRunUntilCondition>,
+    #[serde(default)]
+    pub termination_reason: String,
     pub ticks_requested: u64,
     pub start_tick: u64,
     pub final_tick: u64,
@@ -150,6 +160,35 @@ pub struct HarnessRunRecord {
     pub verdict: String,
     pub initial_snapshot: SimSnapshot,
     pub final_snapshot: SimSnapshot,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HarnessRunMode {
+    FixedTicks,
+    UntilCondition,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HarnessRunRenderMode {
+    HeadlessNoRender,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum HarnessRunUntilCondition {
+    TickAtLeast { tick: u64 },
+    BodyCountAtLeast { body_count: usize },
+    StateHashEquals { state_hash: u64 },
+}
+
+fn default_run_mode() -> HarnessRunMode {
+    HarnessRunMode::FixedTicks
+}
+
+fn default_render_mode() -> HarnessRunRenderMode {
+    HarnessRunRenderMode::HeadlessNoRender
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -23,7 +23,7 @@ pub(super) fn agent_harness_domain() -> McpToolDomainGroup {
         vec![
             mut_tool(
                 "editor.harness.run_headless",
-                "Run a deterministic headless harness simulation",
+                "Run a deterministic no-render fixed-tick or until-condition harness simulation",
                 "egui://editor.harness/run_headless",
                 "litd.editor.harness.read_harness",
             ),
