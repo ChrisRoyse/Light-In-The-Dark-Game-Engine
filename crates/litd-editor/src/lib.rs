@@ -35,6 +35,7 @@ pub mod live_hot_reload;
 pub mod localization;
 pub mod map_build;
 pub mod mcp_tools;
+pub mod mcp_vfx_tools;
 pub mod modules;
 pub mod panels;
 pub mod placement_brush;
