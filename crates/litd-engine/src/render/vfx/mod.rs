@@ -3,6 +3,7 @@
 mod content_store;
 mod cue;
 mod events;
+mod light_atlas;
 mod store;
 mod types;
 mod validation;
@@ -22,6 +23,10 @@ pub use events::{
     VfxRenderEvent, VfxRenderEventDrain, VfxRenderEventDrop, VfxRenderEventEnqueueReport,
     VfxRenderEventKind, VfxRenderEventQueue, VfxResolvedRenderEvent, resolve_render_event_effect,
     validate_render_event,
+};
+pub use light_atlas::{
+    VFX_MAX_LOCAL_LIGHTS, VfxAtlasCatalog, VfxAtlasSample, VfxAtlasSlot, VfxOutputPlan,
+    VfxPresentationTerms, cluster_vfx_output_lights, resolve_vfx_output_plan,
 };
 pub use store::{VfxEffectFileReadback, effect_to_json_bytes, read_effect_json, write_effect_json};
 pub use types::{
@@ -54,5 +59,7 @@ pub(crate) fn invalid_vfx<T>(
 
 #[cfg(test)]
 mod event_tests;
+#[cfg(test)]
+mod light_atlas_tests;
 #[cfg(test)]
 mod tests;
