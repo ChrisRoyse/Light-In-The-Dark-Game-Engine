@@ -37,6 +37,7 @@ pub mod map_build;
 pub mod mcp_render_tools;
 pub mod mcp_tools;
 pub mod mcp_vfx_tools;
+pub mod mcp_world_tools;
 pub mod modules;
 pub mod panels;
 pub mod placement_brush;
