@@ -1,0 +1,246 @@
+use std::{fs, path::Path};
+
+use serde_json::{Value, json};
+
+use super::*;
+
+const SHA_A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+#[test]
+fn issue925_asset_mcp_tools_generate_prepare_budget_and_read_real_state() {
+    let root = Path::new("target/fsv/issue925_mcp_asset_tools/unit");
+    reset_root(root);
+    let state_path = root.join("asset-state.json");
+    let asset_ledger = root.join("asset-ledger.json");
+    let prep_ledger = root.join("prep-ledger.json");
+    let budget_ledger = root.join("budget-ledger.json");
+    let before = state(&state_path, &asset_ledger);
+    println!("issue925 before {before}");
+
+    let asset = call_mcp_asset_tool(
+        GENERATE_IMPORT_ASSET_TOOL,
+        json!({
+            "state_path": state_path,
+            "ledger_path": asset_ledger,
+            "state_id": "issue925-asset-state",
+            "ledger_id": "issue925-asset-ledger",
+            "request_id": "issue925-asset",
+            "requested_by": "litd-editor-issue925-test",
+            "asset": sample_asset()
+        }),
+    )
+    .unwrap();
+    assert_eq!(asset.tool_name, GENERATE_IMPORT_ASSET_TOOL);
+    let prep = call_mcp_asset_tool(
+        RIG_TEXTURE_ANIMATE_TOOL,
+        json!({
+            "state_path": state_path,
+            "ledger_path": prep_ledger,
+            "state_id": "issue925-asset-state",
+            "ledger_id": "issue925-prep-ledger",
+            "request_id": "issue925-prep",
+            "requested_by": "litd-editor-issue925-test",
+            "preparation": sample_preparation()
+        }),
+    )
+    .unwrap();
+    assert_eq!(prep.tool_name, RIG_TEXTURE_ANIMATE_TOOL);
+    let budget = call_mcp_asset_tool(
+        CONFORM_INGEST_BUDGET_TOOL,
+        json!({
+            "state_path": state_path,
+            "ledger_path": budget_ledger,
+            "state_id": "issue925-asset-state",
+            "ledger_id": "issue925-budget-ledger",
+            "request_id": "issue925-budget",
+            "requested_by": "litd-editor-issue925-test",
+            "budget": sample_budget()
+        }),
+    )
+    .unwrap();
+    assert_eq!(budget.tool_name, CONFORM_INGEST_BUDGET_TOOL);
+    let read = call_mcp_asset_tool(READ_ASSETS_TOOL, json!({ "state_path": state_path })).unwrap();
+    assert_eq!(read.result["state_readback"]["asset_count"], 1);
+    assert_eq!(read.result["state_readback"]["preparation_count"], 1);
+    assert_eq!(read.result["state_readback"]["budget_count"], 1);
+    let after = state(&state_path, &asset_ledger);
+    println!("issue925 after {after}");
+    assert_eq!(after["asset_count"], 1);
+    assert_eq!(after["preparation_count"], 1);
+    assert_eq!(after["budget_count"], 1);
+}
+
+#[test]
+fn issue925_asset_mcp_tools_edges_fail_closed_without_writing() {
+    let root = Path::new("target/fsv/issue925_mcp_asset_tools/edges");
+    reset_root(root);
+    let state_path = root.join("asset-state.json");
+    let edge_ledger = root.join("edge-ledger.json");
+
+    let before_bad_sha = state(&state_path, &edge_ledger);
+    let bad_sha = call_mcp_asset_tool(
+        GENERATE_IMPORT_ASSET_TOOL,
+        json!({
+            "state_path": state_path,
+            "ledger_path": edge_ledger,
+            "state_id": "issue925-asset-state",
+            "ledger_id": "issue925-bad-sha",
+            "request_id": "issue925-bad-sha",
+            "requested_by": "litd-editor-issue925-test",
+            "asset": bad_sha_asset()
+        }),
+    )
+    .unwrap_err();
+    let after_bad_sha = state(&state_path, &edge_ledger);
+    println!("issue925 bad_sha before={before_bad_sha} after={after_bad_sha} error={bad_sha}");
+    assert_eq!(before_bad_sha, after_bad_sha);
+    assert!(bad_sha.to_string().contains("SHA-256"));
+
+    let before_missing_asset = state(&state_path, &edge_ledger);
+    let missing_asset = call_mcp_asset_tool(
+        RIG_TEXTURE_ANIMATE_TOOL,
+        json!({
+            "state_path": state_path,
+            "ledger_path": edge_ledger,
+            "state_id": "issue925-asset-state",
+            "ledger_id": "issue925-missing-asset",
+            "request_id": "issue925-missing-asset",
+            "requested_by": "litd-editor-issue925-test",
+            "preparation": sample_preparation()
+        }),
+    )
+    .unwrap_err();
+    let after_missing_asset = state(&state_path, &edge_ledger);
+    println!(
+        "issue925 missing_asset before={before_missing_asset} after={after_missing_asset} error={missing_asset}"
+    );
+    assert_eq!(before_missing_asset, after_missing_asset);
+    assert!(missing_asset.to_string().contains("missing asset"));
+
+    seed_asset_preparation(root, &state_path);
+    let before_over_budget = state(&state_path, &edge_ledger);
+    let over_budget = call_mcp_asset_tool(
+        CONFORM_INGEST_BUDGET_TOOL,
+        json!({
+            "state_path": state_path,
+            "ledger_path": edge_ledger,
+            "state_id": "issue925-asset-state",
+            "ledger_id": "issue925-over-budget",
+            "request_id": "issue925-over-budget",
+            "requested_by": "litd-editor-issue925-test",
+            "budget": over_budget()
+        }),
+    )
+    .unwrap_err();
+    let after_over_budget = state(&state_path, &edge_ledger);
+    println!(
+        "issue925 over_budget before={before_over_budget} after={after_over_budget} error={over_budget}"
+    );
+    assert_eq!(before_over_budget, after_over_budget);
+    assert!(over_budget.to_string().contains("triangle"));
+}
+
+fn seed_asset_preparation(root: &Path, state_path: &Path) {
+    call_mcp_asset_tool(
+        GENERATE_IMPORT_ASSET_TOOL,
+        json!({
+            "state_path": state_path,
+            "ledger_path": root.join("seed-asset-ledger.json"),
+            "state_id": "issue925-asset-state",
+            "ledger_id": "issue925-seed-asset",
+            "request_id": "issue925-seed-asset",
+            "requested_by": "litd-editor-issue925-test",
+            "asset": sample_asset()
+        }),
+    )
+    .unwrap();
+    call_mcp_asset_tool(
+        RIG_TEXTURE_ANIMATE_TOOL,
+        json!({
+            "state_path": state_path,
+            "ledger_path": root.join("seed-prep-ledger.json"),
+            "state_id": "issue925-asset-state",
+            "ledger_id": "issue925-seed-prep",
+            "request_id": "issue925-seed-prep",
+            "requested_by": "litd-editor-issue925-test",
+            "preparation": sample_preparation()
+        }),
+    )
+    .unwrap();
+}
+
+fn sample_asset() -> Value {
+    json!({
+        "asset_id": "asset.horned_forest_beast",
+        "display_name": "Horned Forest Beast",
+        "asset_type": "character",
+        "source_kind": "generated",
+        "prompt": "Horned forest beast with mossy fur, game-ready topology, and blue rune accents.",
+        "source_ref": "prompt.horned_forest_beast.v1",
+        "content_sha256": SHA_A,
+        "license": "project_internal",
+        "provenance_refs": ["prompt.horned_forest_beast.v1", "concept.board.forest_beast"]
+    })
+}
+
+fn sample_preparation() -> Value {
+    json!({
+        "asset_id": "asset.horned_forest_beast",
+        "mesh_ref": "mesh.horned_forest_beast.lod0",
+        "rig_ref": "rig.quadruped_beast.v1",
+        "texture_refs": ["texture.beast.albedo", "texture.beast.normal"],
+        "animation_refs": ["anim.beast.idle", "anim.beast.run"],
+        "ready_for_runtime": true
+    })
+}
+
+fn sample_budget() -> Value {
+    json!({
+        "asset_id": "asset.horned_forest_beast",
+        "triangle_count": 18000,
+        "material_count": 3,
+        "texture_bytes": 4194304,
+        "draw_call_estimate": 4,
+        "max_triangle_count": 24000,
+        "max_material_count": 4,
+        "max_texture_bytes": 8388608,
+        "max_draw_calls": 6,
+        "calyx_ingest_ref": "calyx.ingest.asset.horned_forest_beast"
+    })
+}
+
+fn bad_sha_asset() -> Value {
+    let mut value = sample_asset();
+    value["content_sha256"] = json!("not-a-sha");
+    value
+}
+
+fn over_budget() -> Value {
+    let mut value = sample_budget();
+    value["triangle_count"] = json!(48000);
+    value
+}
+
+fn state(state_path: &Path, ledger_path: &Path) -> Value {
+    let readback = if state_path.exists() {
+        Some(read_mcp_asset_state(state_path).unwrap())
+    } else {
+        None
+    };
+    json!({
+        "state_exists": state_path.exists(),
+        "state_bytes": fs::metadata(state_path).map(|metadata| metadata.len()).unwrap_or(0),
+        "asset_count": readback.as_ref().map(|readback| readback.asset_count).unwrap_or(0),
+        "preparation_count": readback.as_ref().map(|readback| readback.preparation_count).unwrap_or(0),
+        "budget_count": readback.as_ref().map(|readback| readback.budget_count).unwrap_or(0),
+        "ledger_exists": ledger_path.exists(),
+        "ledger_bytes": fs::metadata(ledger_path).map(|metadata| metadata.len()).unwrap_or(0)
+    })
+}
+
+fn reset_root(root: &Path) {
+    if root.exists() {
+        fs::remove_dir_all(root).unwrap();
+    }
+    fs::create_dir_all(root).unwrap();
+}

@@ -35,6 +35,7 @@ pub mod live_hot_reload;
 pub mod localization;
 pub mod map_build;
 pub mod mcp_agent_tools;
+pub mod mcp_asset_tools;
 pub mod mcp_loopback;
 pub mod mcp_object_tools;
 pub mod mcp_render_tools;
