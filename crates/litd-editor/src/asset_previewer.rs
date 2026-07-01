@@ -8,6 +8,7 @@ use crate::{
     asset_products::{AssetProductKind, product_from_vault_record},
     asset_scene::load_editor_world_asset_scene,
     asset_vault::{AssetVaultCatalog, AssetVaultRecord},
+    gltf_asset_import::import_gltf_asset_receipt,
 };
 
 const RENDERER_PATH: &str = "EditorWorldSceneBuffers";
@@ -59,6 +60,15 @@ pub struct ModelPreviewRuntime {
     pub material_count: usize,
     pub texture_count: usize,
     pub image_count: usize,
+    pub gltf_import_verified: bool,
+    pub unique_material_texture_set_count: usize,
+    pub joint_count: usize,
+    pub skinned_vertex_count: usize,
+    pub weighted_vertex_count: usize,
+    pub morph_target_count: usize,
+    pub animation_channel_count: usize,
+    pub animation_sampler_count: usize,
+    pub animation_pose_applied_to_scene_buffers: bool,
     pub vertex_count: usize,
     pub index_count: usize,
     pub triangle_count: usize,
@@ -152,6 +162,7 @@ pub fn load_model_previewer_from_record(
             "model previewer currently accepts only glTF/GLB products on the viewport render path",
         );
     }
+    let import_receipt = import_gltf_asset_receipt(&product)?;
     let loaded_scene = load_editor_world_asset_scene(&product)?;
     let scene_report = loaded_scene.report;
     let metadata = read_gltf_preview_metadata(
@@ -170,7 +181,7 @@ pub fn load_model_previewer_from_record(
         uses_viewport_render_path: true,
         product_id: product.product_id,
         source_relative_path: product.source_relative_path,
-        source_sha256: product.source_sha256,
+        source_sha256: product.source_sha256.clone(),
         verified_file_sha256,
         source_bytes: product.source_bytes,
         mesh_count: metadata.mesh_count,
@@ -180,6 +191,15 @@ pub fn load_model_previewer_from_record(
         material_count: scene_report.material_count,
         texture_count: scene_report.texture_count,
         image_count: scene_report.image_count,
+        gltf_import_verified: import_receipt.verified_file_sha256 == product.source_sha256,
+        unique_material_texture_set_count: import_receipt.unique_material_texture_set_count,
+        joint_count: import_receipt.joint_count,
+        skinned_vertex_count: import_receipt.skinned_vertex_count,
+        weighted_vertex_count: import_receipt.weighted_vertex_count,
+        morph_target_count: import_receipt.morph_target_count,
+        animation_channel_count: import_receipt.animation_channel_count,
+        animation_sampler_count: import_receipt.animation_sampler_count,
+        animation_pose_applied_to_scene_buffers: false,
         vertex_count: scene_report.vertex_count,
         index_count: scene_report.index_count,
         triangle_count: scene_report.triangle_count,
@@ -213,10 +233,15 @@ fn selected_animation(
         }
         return Ok(None);
     }
-    let selected = request
-        .selected_animation
-        .clone()
-        .unwrap_or_else(|| clips[0].name.clone());
+    let Some(selected) = request.selected_animation.clone() else {
+        if request.playback_time_ms != 0 {
+            return invalid_previewer(
+                "animation.playback_time_ms",
+                "playback time requires a selected animation and implemented pose application",
+            );
+        }
+        return Ok(None);
+    };
     let Some(clip) = clips.iter().find(|clip| clip.name == selected) else {
         return invalid_previewer(
             "animation.selected",
@@ -232,7 +257,12 @@ fn selected_animation(
             ),
         );
     }
-    Ok(Some(selected))
+    invalid_previewer(
+        "animation.playback",
+        format!(
+            "glTF animation clip '{selected}' is imported, but viewport pose application is not implemented"
+        ),
+    )
 }
 
 struct GltfPreviewMetadata {

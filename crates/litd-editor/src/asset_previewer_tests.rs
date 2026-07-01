@@ -14,7 +14,7 @@ fn loads_real_animated_glb_preview_on_viewport_render_path() {
         &record,
         ModelPreviewRequest {
             selected_animation: None,
-            playback_time_ms: 125,
+            playback_time_ms: 0,
             camera: ModelPreviewCamera {
                 yaw_degrees: 60.0,
                 pitch_degrees: -24.0,
@@ -29,26 +29,32 @@ fn loads_real_animated_glb_preview_on_viewport_render_path() {
     assert_eq!(runtime.verified_file_sha256, record.sha256);
     assert_eq!(runtime.renderer_path, "EditorWorldSceneBuffers");
     assert!(runtime.uses_viewport_render_path);
-    assert_eq!(runtime.playback_state, ModelPreviewPlaybackState::Playing);
-    assert_eq!(runtime.selected_animation.as_deref(), Some("open"));
-    assert_eq!(runtime.playback_time_ms, 125);
+    assert!(runtime.gltf_import_verified);
+    assert_eq!(runtime.playback_state, ModelPreviewPlaybackState::Static);
+    assert_eq!(runtime.selected_animation, None);
+    assert_eq!(runtime.playback_time_ms, 0);
     assert_eq!(runtime.animation_clips.len(), 3);
     assert_eq!(runtime.animation_clips[0].duration_ms, 300);
+    assert_eq!(runtime.animation_channel_count, 3);
+    assert_eq!(runtime.animation_sampler_count, 3);
+    assert!(!runtime.animation_pose_applied_to_scene_buffers);
     assert_eq!(runtime.mesh_count, 2);
     assert_eq!(runtime.node_count, 2);
     assert_eq!(runtime.skin_count, 0);
+    assert_eq!(runtime.morph_target_count, 0);
     assert_eq!(runtime.vertex_count, 378);
     assert_eq!(runtime.index_count, 696);
     assert_eq!(runtime.triangle_count, 232);
     assert_eq!(runtime.source_bytes, 25_148);
     println!(
-        "preview_animated source={} sha={} renderer={} clips={} selected={:?} duration_ms={} vertices={} indices={} triangles={} bounds_min={:?} bounds_max={:?} camera={:.1}/{:.1}/{:.1}",
+        "preview_animated source={} sha={} renderer={} clips={} selected={:?} duration_ms={} pose_applied={} vertices={} indices={} triangles={} bounds_min={:?} bounds_max={:?} camera={:.1}/{:.1}/{:.1}",
         runtime.source_relative_path,
         runtime.verified_file_sha256,
         runtime.renderer_path,
         runtime.animation_clips.len(),
         runtime.selected_animation,
         runtime.animation_clips[0].duration_ms,
+        runtime.animation_pose_applied_to_scene_buffers,
         runtime.vertex_count,
         runtime.index_count,
         runtime.triangle_count,
@@ -73,6 +79,10 @@ fn static_gltf_preview_has_no_animation_and_keeps_viewport_path() {
     assert_eq!(runtime.selected_animation, None);
     assert_eq!(runtime.playback_time_ms, 0);
     assert_eq!(runtime.animation_clips.len(), 0);
+    assert!(runtime.gltf_import_verified);
+    assert_eq!(runtime.unique_material_texture_set_count, 1);
+    assert_eq!(runtime.joint_count, 0);
+    assert_eq!(runtime.morph_target_count, 0);
     assert_eq!(runtime.vertex_count, 80_238);
     assert_eq!(runtime.triangle_count, 153_472);
     println!(
@@ -132,8 +142,26 @@ fn unknown_animation_name_fails_without_changing_source_record() {
     );
 }
 
+#[test]
+fn animation_clip_selection_fails_until_pose_application_exists() {
+    let record = real_record(ANIMATED_GLB);
+    let request = ModelPreviewRequest {
+        selected_animation: Some("open".to_string()),
+        playback_time_ms: 0,
+        camera: ModelPreviewCamera::default(),
+    };
+    let error = preview_error(&record, request);
+
+    assert!(error.contains("editor.asset_previewer.animation.playback"));
+    assert_eq!(verify_record_hash(&record).unwrap(), record.sha256);
+    println!(
+        "preview_edge_animation_pose source={} sha={} error={}",
+        record.relative_path, record.sha256, error
+    );
+}
+
 fn real_record(relative_path: &str) -> AssetVaultRecord {
-    AssetVaultCatalog::load_default()
+    AssetVaultCatalog::load_default_cached()
         .unwrap()
         .records()
         .iter()

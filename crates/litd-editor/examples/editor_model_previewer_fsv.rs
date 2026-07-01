@@ -34,8 +34,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let runtime = load_model_previewer_from_record(
         &animated,
         ModelPreviewRequest {
-            selected_animation: Some("open".to_string()),
-            playback_time_ms: 125,
+            selected_animation: None,
+            playback_time_ms: 0,
             camera: ModelPreviewCamera {
                 yaw_degrees: 60.0,
                 pitch_degrees: -24.0,
@@ -59,6 +59,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let static_edge = edge_static_no_animation(&catalog, &runtime_path, &static_record)?;
     let missing_edge = edge_missing_asset(&catalog, &runtime_path, &animated, &root)?;
     let unknown_animation_edge = edge_unknown_animation(&catalog, &runtime_path, &animated)?;
+    let playback_unsupported_edge =
+        edge_animation_playback_unsupported(&catalog, &runtime_path, &animated)?;
     let non_mesh_edge = edge_non_mesh(&catalog, &runtime_path, &audio)?;
     let source_final = source_truth_state(&catalog, &runtime_path)?;
 
@@ -80,6 +82,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              animated_uses_viewport_render_path={}\n\
              animated_mesh_count={}\n\
              animated_node_count={}\n\
+             animated_gltf_import_verified={}\n\
+             animated_material_texture_sets={}\n\
+             animated_joint_count={}\n\
+             animated_skinned_vertices={}\n\
+             animated_weighted_vertices={}\n\
+             animated_morph_targets={}\n\
+             animated_animation_channels={}\n\
+             animated_animation_samplers={}\n\
+             animated_pose_applied_to_scene_buffers={}\n\
              animated_clip_count={}\n\
              animated_selected_animation={:?}\n\
              animated_playback_state={:?}\n\
@@ -92,6 +103,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              animated_bounds_max={:?}\n\
              runtime_readback_contains_chest={}\n\
              runtime_readback_contains_open={}\n\
+             runtime_readback_contains_selected_none={}\n\
              runtime_readback_contains_renderer={}\n\
              edge_static_no_animation_error={}\n\
              edge_static_before_state={}\n\
@@ -108,6 +120,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              edge_unknown_animation_action={}\n\
              edge_unknown_animation_after_state={}\n\
              edge_unknown_animation_source_unchanged={}\n\
+             edge_animation_playback_error={}\n\
+             edge_animation_playback_before_state={}\n\
+             edge_animation_playback_action={}\n\
+             edge_animation_playback_after_state={}\n\
+             edge_animation_playback_source_unchanged={}\n\
              edge_non_mesh_error={}\n\
              edge_non_mesh_before_state={}\n\
              edge_non_mesh_action={}\n\
@@ -127,6 +144,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             runtime.uses_viewport_render_path,
             runtime.mesh_count,
             runtime.node_count,
+            runtime.gltf_import_verified,
+            runtime.unique_material_texture_set_count,
+            runtime.joint_count,
+            runtime.skinned_vertex_count,
+            runtime.weighted_vertex_count,
+            runtime.morph_target_count,
+            runtime.animation_channel_count,
+            runtime.animation_sampler_count,
+            runtime.animation_pose_applied_to_scene_buffers,
             runtime.animation_clips.len(),
             runtime.selected_animation,
             runtime.playback_state,
@@ -138,7 +164,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             runtime.bounds_min,
             runtime.bounds_max,
             runtime_readback_text.contains(ANIMATED_GLB),
-            runtime_readback_text.contains("selected_animation: Some(\"open\")"),
+            runtime_readback_text.contains("name: \"open\""),
+            runtime_readback_text.contains("selected_animation: None"),
             runtime_readback_text.contains("renderer_path: \"EditorWorldSceneBuffers\""),
             static_edge.error_code,
             static_edge.before_state,
@@ -155,6 +182,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             unknown_animation_edge.action,
             unknown_animation_edge.after_state,
             unknown_animation_edge.source_unchanged(),
+            playback_unsupported_edge.error_code,
+            playback_unsupported_edge.before_state,
+            playback_unsupported_edge.action,
+            playback_unsupported_edge.after_state,
+            playback_unsupported_edge.source_unchanged(),
             non_mesh_edge.error_code,
             non_mesh_edge.before_state,
             non_mesh_edge.action,
@@ -247,6 +279,33 @@ fn edge_unknown_animation(
         error_code,
         before_state,
         action: "select_animation=attack_missing".to_string(),
+        after_state,
+    })
+}
+
+fn edge_animation_playback_unsupported(
+    catalog: &AssetVaultCatalog,
+    runtime_path: &Path,
+    record: &AssetVaultRecord,
+) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
+    let before_state = source_truth_state(catalog, runtime_path)?;
+    let error_code = validation_error_code(
+        load_model_previewer_from_record(
+            record,
+            ModelPreviewRequest {
+                selected_animation: Some("open".to_string()),
+                playback_time_ms: 0,
+                camera: ModelPreviewCamera::default(),
+            },
+        )
+        .map(|_| ()),
+        "animation playback unexpectedly loaded without pose application",
+    )?;
+    let after_state = source_truth_state(catalog, runtime_path)?;
+    Ok(EdgeAudit {
+        error_code,
+        before_state,
+        action: "select_animation=open".to_string(),
         after_state,
     })
 }

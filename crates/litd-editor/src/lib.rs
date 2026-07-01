@@ -24,6 +24,7 @@ pub mod edit_from_play;
 pub mod editor_commands;
 pub mod editor_performance;
 pub mod editor_preferences;
+pub mod gltf_asset_import;
 pub mod gltf_validation;
 pub mod history;
 pub mod human_loop;
