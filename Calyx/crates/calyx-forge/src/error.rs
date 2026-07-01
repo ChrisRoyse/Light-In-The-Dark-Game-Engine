@@ -16,6 +16,10 @@ pub enum ForgeError {
         detail: String,
         remediation: String,
     },
+    TeiUnavailable {
+        detail: String,
+        remediation: String,
+    },
     GpuError {
         detail: String,
         remediation: String,
@@ -69,6 +73,7 @@ impl ForgeError {
         match self {
             Self::NumericalInvariant { .. } => "CALYX_FORGE_NUMERICAL_INVARIANT",
             Self::DeviceUnavailable { .. } => "CALYX_FORGE_DEVICE_UNAVAILABLE",
+            Self::TeiUnavailable { .. } => "CALYX_FORGE_TEI_UNAVAILABLE",
             Self::GpuError { .. } => "CALYX_GPU_ERROR",
             Self::ShapeMismatch { .. } => "CALYX_FORGE_SHAPE_MISMATCH",
             Self::Unimplemented { .. } => "CALYX_FORGE_UNIMPLEMENTED",
@@ -85,6 +90,7 @@ impl ForgeError {
         match self {
             Self::NumericalInvariant { remediation, .. }
             | Self::DeviceUnavailable { remediation, .. }
+            | Self::TeiUnavailable { remediation, .. }
             | Self::GpuError { remediation, .. }
             | Self::ShapeMismatch { remediation, .. }
             | Self::Unimplemented { remediation, .. }
@@ -106,6 +112,9 @@ impl fmt::Display for ForgeError {
             }
             Self::DeviceUnavailable { device, detail, .. } => {
                 format!("{} device={} detail={}", self.code(), device, detail)
+            }
+            Self::TeiUnavailable { detail, .. } => {
+                format!("{} detail={}", self.code(), detail)
             }
             Self::GpuError { detail, .. } => format!("{} detail={}", self.code(), detail),
             Self::ShapeMismatch { expected, got, .. } => {

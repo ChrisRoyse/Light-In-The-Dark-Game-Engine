@@ -107,6 +107,10 @@ pub mod tests {
             },
             ForgeError::DeviceUnavailable {
                 device: op.clone(),
+                detail: detail.clone(),
+                remediation: remediation.clone(),
+            },
+            ForgeError::TeiUnavailable {
                 detail,
                 remediation: remediation.clone(),
             },
@@ -274,6 +278,10 @@ pub mod tests {
                 detail: "driver init failed".to_string(),
                 remediation: "read nvidia-smi\ncheck CUDA_VISIBLE_DEVICES".to_string(),
             },
+            ForgeError::TeiUnavailable {
+                detail: "127.0.0.1:8088 /health timed out".to_string(),
+                remediation: "start resident TEI endpoints".to_string(),
+            },
             ForgeError::QuantIntelligenceLoss {
                 slot: "kernel".to_string(),
                 detail: "kernel recall regressed".to_string(),
@@ -315,6 +323,12 @@ pub mod tests {
                 .to_string()
                 .starts_with("CALYX_FORGE_DEVICE_UNAVAILABLE")
         );
+        let tei = ForgeError::TeiUnavailable {
+            detail: "missing_required_ports=[8088]".to_string(),
+            remediation: "start resident TEI endpoints".to_string(),
+        };
+        println!("{tei}");
+        assert!(tei.to_string().starts_with("CALYX_FORGE_TEI_UNAVAILABLE"));
         let loss = ForgeError::QuantIntelligenceLoss {
             slot: "slot-text".to_string(),
             detail: "bits delta below bound".to_string(),

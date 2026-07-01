@@ -17,6 +17,10 @@ use serde::Serialize;
 const MIB: usize = 1024 * 1024;
 const GIB: usize = 1024 * MIB;
 const BUDGET_CODE: &str = "CALYX_FORGE_VRAM_BUDGET";
+const NUMERICAL_INVARIANT_CODE: &str = "CALYX_FORGE_NUMERICAL_INVARIANT";
+const TEI_UNAVAILABLE_CODE: &str = "CALYX_FORGE_TEI_UNAVAILABLE";
+const PH57_REQUIRED_ENV: &str = "CALYX_PH57_SOAK_REQUIRE_TEI";
+const PH57_TEI_REMEDIATION: &str = "start resident TEI endpoints on 127.0.0.1:8088, 127.0.0.1:8089, and 127.0.0.1:8090; unset CALYX_PH57_SOAK_REQUIRE_TEI or set it to 0 only for optional local evidence runs";
 const MAX_VRAM_MIB: u64 = 31 * 1024;
 const MAX_POWER_W: u32 = 600;
 
@@ -48,6 +52,8 @@ const TEI_ENDPOINTS: [TeiEndpoint; 3] = [
 #[derive(Serialize)]
 struct SoakReadback {
     source_of_truth: &'static str,
+    status: &'static str,
+    required: bool,
     tei_health: Vec<HealthReadback>,
     tei_baseline: TeiLoadReadback,
     tei_during_forge: TeiLoadReadback,
@@ -66,6 +72,59 @@ struct HealthReadback {
     port: u16,
     status: u16,
     latency_ms: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum TeiSoakMode {
+    Optional,
+    Required,
+}
+
+impl TeiSoakMode {
+    fn required(self) -> bool {
+        matches!(self, Self::Required)
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Optional => "optional",
+            Self::Required => "required",
+        }
+    }
+
+    fn unavailable_status(self) -> &'static str {
+        match self {
+            Self::Optional => "skipped",
+            Self::Required => "failed",
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct TeiUnavailableReadback {
+    source_of_truth: &'static str,
+    status: &'static str,
+    mode: &'static str,
+    required: bool,
+    code: &'static str,
+    remediation: &'static str,
+    required_env: &'static str,
+    required_env_value: Option<String>,
+    checked_ports: Vec<u16>,
+    missing_required_ports: Vec<u16>,
+    tei_health: Vec<HealthReadback>,
+}
+
+#[derive(Serialize)]
+struct TeiConfigErrorReadback {
+    source_of_truth: &'static str,
+    status: &'static str,
+    code: &'static str,
+    required_env: &'static str,
+    required_env_value: String,
+    remediation: String,
 }
 
 #[derive(Clone, Serialize)]
@@ -75,6 +134,8 @@ struct TeiRequestReadback {
     status: u16,
     latency_ms: f64,
     ok: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
 }
 
 #[derive(Clone, Serialize)]
@@ -126,15 +187,12 @@ impl BlockDeallocator for NoopDealloc {
 
 #[test]
 fn concurrent_tei_and_forge_soak_writes_readback() -> Result<()> {
+    let mode = tei_soak_mode()?;
     let health = check_tei_health(&[8088, 8089, 8090]);
-    if !health
-        .iter()
-        .any(|item| item.port == 8088 && item.status == 200)
-    {
-        println!("SKIP_PH57_SOAK: TEI :8088 /health not responsive");
-        return Ok(());
+    let missing_required_ports = missing_tei_ports(&health);
+    if !missing_required_ports.is_empty() {
+        return handle_unavailable_tei(mode, health, missing_required_ports);
     }
-    assert!(health.iter().all(|item| item.status == 200));
 
     let tei_baseline = background_tei_load(100, &TEI_ENDPOINTS);
     assert_eq!(tei_baseline.failures, 0);
@@ -191,6 +249,8 @@ fn concurrent_tei_and_forge_soak_writes_readback() -> Result<()> {
 
     let readback = SoakReadback {
         source_of_truth: "ph57_soak_vram.json + VramStats Prometheus text + nvidia-smi samples",
+        status: "completed",
+        required: mode.required(),
         tei_health: health,
         tei_baseline,
         tei_during_forge,
@@ -238,7 +298,10 @@ fn background_tei_load(n: usize, endpoints: &[TeiEndpoint]) -> TeiLoadReadback {
             let out = Arc::clone(&requests);
             scope.spawn(move || {
                 let started = Instant::now();
-                let status = http_post(endpoint).unwrap_or(0);
+                let (status, error) = match http_post(endpoint) {
+                    Ok(status) => (status, None),
+                    Err(err) => (0, Some(err.to_string())),
+                };
                 let latency_ms = started.elapsed().as_secs_f64() * 1_000.0;
                 out.lock().unwrap().push(TeiRequestReadback {
                     port: endpoint.port,
@@ -246,6 +309,7 @@ fn background_tei_load(n: usize, endpoints: &[TeiEndpoint]) -> TeiLoadReadback {
                     status,
                     latency_ms,
                     ok: (200..300).contains(&status),
+                    error,
                 });
             });
         }
@@ -346,14 +410,131 @@ fn check_tei_health(ports: &[u16]) -> Vec<HealthReadback> {
         .iter()
         .map(|port| {
             let started = Instant::now();
-            let status = http_get(*port, "/health").unwrap_or(0);
+            let (status, error) = match http_get(*port, "/health") {
+                Ok(status) => (status, None),
+                Err(err) => (0, Some(err.to_string())),
+            };
             HealthReadback {
                 port: *port,
                 status,
                 latency_ms: started.elapsed().as_secs_f64() * 1_000.0,
+                error,
             }
         })
         .collect()
+}
+
+fn tei_soak_mode() -> Result<TeiSoakMode> {
+    let Some(raw) = std::env::var_os(PH57_REQUIRED_ENV) else {
+        return Ok(TeiSoakMode::Optional);
+    };
+    let value = raw.to_string_lossy();
+    match value.trim().to_ascii_lowercase().as_str() {
+        "1" | "true" | "yes" | "required" => Ok(TeiSoakMode::Required),
+        "0" | "false" | "no" | "optional" => Ok(TeiSoakMode::Optional),
+        other => {
+            let path = write_config_error_readback(other)?;
+            Err(ForgeError::NumericalInvariant {
+                op: PH57_REQUIRED_ENV.into(),
+                detail: format!(
+                    "invalid boolean/mode value {other:?}; readback={}",
+                    path.display()
+                ),
+                remediation: format!(
+                    "set {PH57_REQUIRED_ENV}=1 for required PH57 TEI soak, or unset it/set 0 for optional local evidence runs"
+                ),
+            })
+        }
+    }
+}
+
+fn write_config_error_readback(raw_value: &str) -> Result<PathBuf> {
+    let root = fsv_root();
+    std::fs::create_dir_all(&root).map_err(io_error)?;
+    let path = root.join("ph57_soak_config_error.json");
+    let readback = TeiConfigErrorReadback {
+        source_of_truth: "ph57_soak_config_error.json + CALYX_PH57_SOAK_REQUIRE_TEI",
+        status: "failed",
+        code: NUMERICAL_INVARIANT_CODE,
+        required_env: PH57_REQUIRED_ENV,
+        required_env_value: raw_value.to_string(),
+        remediation: format!(
+            "set {PH57_REQUIRED_ENV}=1 for required PH57 TEI soak, or unset it/set 0 for optional local evidence runs"
+        ),
+    };
+    let json = serde_json::to_vec_pretty(&readback).map_err(|err| ForgeError::CacheError {
+        op: "serialize PH57 TEI config error readback".into(),
+        path: path.display().to_string(),
+        detail: err.to_string(),
+        remediation: "fix PH57 TEI config error readback serialization".into(),
+    })?;
+    std::fs::write(&path, json).map_err(io_error)?;
+    println!(
+        "PH57_SOAK_CONFIG_ERROR_JSON {} status={} code={} env_value={}",
+        path.display(),
+        readback.status,
+        readback.code,
+        readback.required_env_value
+    );
+    Ok(path)
+}
+
+fn missing_tei_ports(health: &[HealthReadback]) -> Vec<u16> {
+    health
+        .iter()
+        .filter(|item| item.status != 200)
+        .map(|item| item.port)
+        .collect()
+}
+
+fn handle_unavailable_tei(
+    mode: TeiSoakMode,
+    health: Vec<HealthReadback>,
+    missing_required_ports: Vec<u16>,
+) -> Result<()> {
+    let root = fsv_root();
+    std::fs::create_dir_all(&root).map_err(io_error)?;
+    let path = root.join("ph57_soak_skip.json");
+    let readback = TeiUnavailableReadback {
+        source_of_truth: "ph57_soak_skip.json + TEI /health preflight",
+        status: mode.unavailable_status(),
+        mode: mode.as_str(),
+        required: mode.required(),
+        code: TEI_UNAVAILABLE_CODE,
+        remediation: PH57_TEI_REMEDIATION,
+        required_env: PH57_REQUIRED_ENV,
+        required_env_value: std::env::var(PH57_REQUIRED_ENV).ok(),
+        checked_ports: health.iter().map(|item| item.port).collect(),
+        missing_required_ports: missing_required_ports.clone(),
+        tei_health: health,
+    };
+    let json = serde_json::to_vec_pretty(&readback).map_err(|err| ForgeError::CacheError {
+        op: "serialize PH57 TEI preflight readback".into(),
+        path: path.display().to_string(),
+        detail: err.to_string(),
+        remediation: "fix PH57 TEI preflight readback serialization".into(),
+    })?;
+    std::fs::write(&path, json).map_err(io_error)?;
+    println!(
+        "PH57_SOAK_SKIP_JSON {} status={} code={} required={} missing_required_ports={:?}",
+        path.display(),
+        readback.status,
+        readback.code,
+        readback.required,
+        readback.missing_required_ports
+    );
+
+    if mode.required() {
+        return Err(ForgeError::TeiUnavailable {
+            detail: format!(
+                "PH57 TEI soak required healthy /health endpoints; missing_required_ports={missing_required_ports:?}; readback={}",
+                path.display()
+            ),
+            remediation: PH57_TEI_REMEDIATION.into(),
+        });
+    }
+
+    Ok(())
 }
 
 fn http_get(port: u16, path: &str) -> std::io::Result<u16> {
