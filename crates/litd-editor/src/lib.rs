@@ -13,6 +13,7 @@ pub mod asset_scene_foliage_brush;
 pub mod asset_scene_foliage_config;
 mod asset_scene_geometry;
 mod asset_scene_texture;
+pub mod asset_store;
 pub mod asset_vault;
 pub mod authoring;
 pub mod authoring_dedup_governance;
