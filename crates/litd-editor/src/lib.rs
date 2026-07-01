@@ -66,3 +66,7 @@ pub mod world_creation;
 pub mod world_graph_navigation;
 pub mod world_memory;
 pub mod world_validation;
+
+#[cfg(test)]
+#[path = "vfx_end_to_end_tests.rs"]
+mod vfx_end_to_end_tests;

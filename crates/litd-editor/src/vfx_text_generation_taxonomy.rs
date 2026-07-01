@@ -68,7 +68,9 @@ pub(super) fn prompt_tokens(prompt: &str) -> BTreeSet<String> {
 fn classify_element(tokens: &BTreeSet<String>) -> Result<VfxTextElement, EngineError> {
     if has_any(
         tokens,
-        &["fire", "fiery", "flame", "ember", "embers", "cinder"],
+        &[
+            "fire", "fireball", "fiery", "flame", "ember", "embers", "cinder",
+        ],
     ) {
         Ok(VfxTextElement::Fire)
     } else if has_any(tokens, &["lightning", "bolt", "electric", "storm"]) {
