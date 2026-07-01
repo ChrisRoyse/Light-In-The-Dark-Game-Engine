@@ -423,6 +423,12 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "litd.editor.play.read_hot_reload",
                 ),
                 mut_tool(
+                    "editor.play.enter_world_instant",
+                    "Measure one-click edit-to-play entry from cursor with bounded latency",
+                    "egui://editor.project/instant_play",
+                    "litd.editor.play.read_instant_play",
+                ),
+                mut_tool(
                     "editor.play.capture_session",
                     "Record deterministic play input, replay proof, and A/B variant state",
                     "egui://editor.project/session_capture",
@@ -488,6 +494,11 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "editor.play.read_hot_reload",
                     "Read live hot-reload patch, preserved runtime state, structural-defer notice, and rapid-reload proof",
                     "egui://editor.project/live_hot_reload/readback",
+                ),
+                read_tool(
+                    "editor.play.read_instant_play",
+                    "Read instant edit-to-play latency, cursor spawn transform, large-world, and repeat stability proof",
+                    "egui://editor.project/instant_play/readback",
                 ),
                 read_tool(
                     "editor.play.read_session_capture",
