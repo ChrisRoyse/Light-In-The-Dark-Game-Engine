@@ -1,0 +1,234 @@
+use std::{fs, path::Path};
+
+use serde_json::{Value, json};
+
+use super::*;
+
+#[test]
+fn issue924_agent_mcp_tools_bind_prompt_ward_and_read_real_state() {
+    let root = Path::new("target/fsv/issue924_mcp_agent_tools/unit");
+    reset_root(root);
+    let state_path = root.join("agent-state.json");
+    let bind_ledger = root.join("bind-ledger.json");
+    let prompt_ledger = root.join("prompt-ledger.json");
+    let ward_ledger = root.join("ward-ledger.json");
+    let before = state(&state_path, &bind_ledger);
+    println!("issue924 before {before}");
+
+    let bind = call_mcp_agent_tool(
+        BIND_AGENT_TOOL,
+        json!({
+            "state_path": state_path,
+            "ledger_path": bind_ledger,
+            "state_id": "issue924-agent-state",
+            "ledger_id": "issue924-bind-ledger",
+            "request_id": "issue924-bind",
+            "requested_by": "litd-editor-issue924-test",
+            "binding": sample_binding()
+        }),
+    )
+    .unwrap();
+    assert_eq!(bind.tool_name, BIND_AGENT_TOOL);
+    let prompt = call_mcp_agent_tool(
+        SET_PROMPT_MODEL_TOOL,
+        json!({
+            "state_path": state_path,
+            "ledger_path": prompt_ledger,
+            "state_id": "issue924-agent-state",
+            "ledger_id": "issue924-prompt-ledger",
+            "request_id": "issue924-prompt",
+            "requested_by": "litd-editor-issue924-test",
+            "prompt_model": sample_prompt_model()
+        }),
+    )
+    .unwrap();
+    assert_eq!(prompt.tool_name, SET_PROMPT_MODEL_TOOL);
+    let ward = call_mcp_agent_tool(
+        SET_WARD_ENVELOPE_TOOL,
+        json!({
+            "state_path": state_path,
+            "ledger_path": ward_ledger,
+            "state_id": "issue924-agent-state",
+            "ledger_id": "issue924-ward-ledger",
+            "request_id": "issue924-ward",
+            "requested_by": "litd-editor-issue924-test",
+            "envelope": sample_ward_envelope()
+        }),
+    )
+    .unwrap();
+    assert_eq!(ward.tool_name, SET_WARD_ENVELOPE_TOOL);
+
+    let read = call_mcp_agent_tool(READ_AGENTS_TOOL, json!({ "state_path": state_path })).unwrap();
+    assert_eq!(read.result["state_readback"]["binding_count"], 1);
+    assert_eq!(read.result["state_readback"]["prompt_model_count"], 1);
+    assert_eq!(read.result["state_readback"]["ward_envelope_count"], 1);
+    let after = state(&state_path, &bind_ledger);
+    println!("issue924 after {after}");
+    assert_eq!(after["binding_count"], 1);
+    assert_eq!(after["prompt_model_count"], 1);
+    assert_eq!(after["ward_envelope_count"], 1);
+}
+
+#[test]
+fn issue924_agent_mcp_tools_edges_fail_closed_without_writing() {
+    let root = Path::new("target/fsv/issue924_mcp_agent_tools/edges");
+    reset_root(root);
+    let state_path = root.join("agent-state.json");
+    let edge_ledger = root.join("edge-ledger.json");
+
+    let before_missing_agent = state(&state_path, &edge_ledger);
+    let missing_agent = call_mcp_agent_tool(
+        SET_PROMPT_MODEL_TOOL,
+        json!({
+            "state_path": state_path,
+            "ledger_path": edge_ledger,
+            "state_id": "issue924-agent-state",
+            "ledger_id": "issue924-missing-agent",
+            "request_id": "issue924-missing-agent",
+            "requested_by": "litd-editor-issue924-test",
+            "prompt_model": sample_prompt_model()
+        }),
+    )
+    .unwrap_err();
+    let after_missing_agent = state(&state_path, &edge_ledger);
+    println!(
+        "issue924 missing_agent before={before_missing_agent} after={after_missing_agent} error={missing_agent}"
+    );
+    assert_eq!(before_missing_agent, after_missing_agent);
+    assert!(missing_agent.to_string().contains("missing bound agent"));
+
+    seed_agent_state(root, &state_path);
+    let before_teleport = state(&state_path, &edge_ledger);
+    let teleport = call_mcp_agent_tool(
+        SET_WARD_ENVELOPE_TOOL,
+        json!({
+            "state_path": state_path,
+            "ledger_path": edge_ledger,
+            "state_id": "issue924-agent-state",
+            "ledger_id": "issue924-teleport",
+            "request_id": "issue924-teleport",
+            "requested_by": "litd-editor-issue924-test",
+            "envelope": bad_teleport_envelope()
+        }),
+    )
+    .unwrap_err();
+    let after_teleport = state(&state_path, &edge_ledger);
+    println!("issue924 teleport before={before_teleport} after={after_teleport} error={teleport}");
+    assert_eq!(before_teleport, after_teleport);
+    assert!(teleport.to_string().contains("teleport"));
+
+    let before_duplicate = state(&state_path, &edge_ledger);
+    let duplicate = call_mcp_agent_tool(
+        BIND_AGENT_TOOL,
+        json!({
+            "state_path": state_path,
+            "ledger_path": edge_ledger,
+            "state_id": "issue924-agent-state",
+            "ledger_id": "issue924-duplicate",
+            "request_id": "issue924-duplicate",
+            "requested_by": "litd-editor-issue924-test",
+            "binding": sample_binding()
+        }),
+    )
+    .unwrap_err();
+    let after_duplicate = state(&state_path, &edge_ledger);
+    println!(
+        "issue924 duplicate before={before_duplicate} after={after_duplicate} error={duplicate}"
+    );
+    assert_eq!(before_duplicate, after_duplicate);
+    assert!(duplicate.to_string().contains("already bound"));
+}
+
+fn seed_agent_state(root: &Path, state_path: &Path) {
+    call_mcp_agent_tool(
+        BIND_AGENT_TOOL,
+        json!({
+            "state_path": state_path,
+            "ledger_path": root.join("seed-bind-ledger.json"),
+            "state_id": "issue924-agent-state",
+            "ledger_id": "issue924-seed-bind",
+            "request_id": "issue924-seed-bind",
+            "requested_by": "litd-editor-issue924-test",
+            "binding": sample_binding()
+        }),
+    )
+    .unwrap();
+}
+
+fn sample_binding() -> Value {
+    json!({
+        "binding_id": "binding.guardian_ember",
+        "agent_id": "agent.guardian_ember",
+        "object_id": "npc.guardian_ember",
+        "display_name": "Guardian Ember",
+        "deterministic_order_sink": "orders.guardian_ember",
+        "activation": {
+            "mode": "signal",
+            "signal_refs": ["signal.region_entry.watchtower"],
+            "cooldown_ticks": 30
+        },
+        "enabled": true
+    })
+}
+
+fn sample_prompt_model() -> Value {
+    json!({
+        "agent_id": "agent.guardian_ember",
+        "prompt": "Protect the watchtower, greet trusted travelers, and lower every action to patrol or dialog orders.",
+        "model_id": "model.tiny_guardian_7b",
+        "personality": "curious_guardian",
+        "memory_scope_refs": ["memory.watchtower", "lore.ember_oath"]
+    })
+}
+
+fn sample_ward_envelope() -> Value {
+    json!({
+        "agent_id": "agent.guardian_ember",
+        "physics": {
+            "max_move_units_per_tick": 320,
+            "allowed_region_ids": ["region.watchtower", "region.market_gate"],
+            "allow_teleport": false
+        },
+        "visual": {
+            "allowed_effect_ids": ["vfx.aura_guardian", "vfx.dialog_glow"],
+            "max_scale_milli": 1200,
+            "max_emissive_milli": 850
+        },
+        "behavior": {
+            "allowed_intents": ["intent.patrol", "intent.dialog", "intent.alert_guard"],
+            "forbidden_intents": ["intent.attack_civilian"],
+            "grounding_refs": ["ward.guardian_ember", "calyx.anchor.watchtower"]
+        }
+    })
+}
+
+fn bad_teleport_envelope() -> Value {
+    let mut value = sample_ward_envelope();
+    value["physics"]["allow_teleport"] = json!(true);
+    value
+}
+
+fn state(state_path: &Path, ledger_path: &Path) -> Value {
+    let readback = if state_path.exists() {
+        Some(read_mcp_agent_state(state_path).unwrap())
+    } else {
+        None
+    };
+    json!({
+        "state_exists": state_path.exists(),
+        "state_bytes": fs::metadata(state_path).map(|metadata| metadata.len()).unwrap_or(0),
+        "binding_count": readback.as_ref().map(|readback| readback.binding_count).unwrap_or(0),
+        "prompt_model_count": readback.as_ref().map(|readback| readback.prompt_model_count).unwrap_or(0),
+        "ward_envelope_count": readback.as_ref().map(|readback| readback.ward_envelope_count).unwrap_or(0),
+        "enabled_binding_count": readback.as_ref().map(|readback| readback.enabled_binding_count).unwrap_or(0),
+        "ledger_exists": ledger_path.exists(),
+        "ledger_bytes": fs::metadata(ledger_path).map(|metadata| metadata.len()).unwrap_or(0)
+    })
+}
+
+fn reset_root(root: &Path) {
+    if root.exists() {
+        fs::remove_dir_all(root).unwrap();
+    }
+    fs::create_dir_all(root).unwrap();
+}
