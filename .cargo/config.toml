@@ -1,0 +1,5 @@
+[build]
+# Keep default cargo test/build invocations from spawning one rustc per logical CPU.
+# litd-editor has many real FSV examples, and Windows/MSVC can exhaust paging
+# before tests start when Cargo uses the 32-core host default.
+jobs = 1
