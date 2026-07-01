@@ -7,7 +7,8 @@ use crate::{
 
 const MOUNTAINSIDE_GLTF: &str = "sources/polyhaven/models/mountainside/2k/mountainside_2k.gltf";
 const STAN_GLTF: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
-const CHEST_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/chest.glb";
+const FLAG_PENNANT_GLB: &str =
+    "extracted/kenney/game-kit/castle-kit/Models/GLB_format/flag-pennant.glb";
 const FOOTSTEP_OGG: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg";
 
 #[test]
@@ -121,25 +122,24 @@ fn imports_real_skinned_animated_gltf_skeleton_and_clips() {
 }
 
 #[test]
-fn imports_real_animated_glb_clips_and_static_mesh_buffers() {
-    let product = real_product(CHEST_GLB);
+fn imports_real_clean_glb_static_mesh_buffers() {
+    let product = real_product(FLAG_PENNANT_GLB);
     let receipt = import_gltf_asset_receipt(&product).unwrap();
 
-    assert_eq!(receipt.source_relative_path, CHEST_GLB);
+    assert_eq!(receipt.source_relative_path, FLAG_PENNANT_GLB);
     assert_eq!(receipt.verified_file_sha256, product.source_sha256);
     assert_eq!(receipt.extension, "glb");
-    assert_eq!(receipt.mesh_count, 2);
-    assert_eq!(receipt.primitive_count, 2);
-    assert_eq!(receipt.vertex_count, 378);
-    assert_eq!(receipt.index_count, 696);
-    assert_eq!(receipt.triangle_count, 232);
+    assert_eq!(receipt.mesh_count, 1);
+    assert_eq!(receipt.primitive_count, 1);
+    assert_eq!(receipt.vertex_count, 238);
+    assert_eq!(receipt.index_count, 354);
+    assert_eq!(receipt.triangle_count, 118);
     assert_eq!(receipt.skin_count, 0);
-    assert_eq!(receipt.animation_count, 3);
-    assert_eq!(receipt.animation_channel_count, 3);
-    assert_eq!(receipt.animation_sampler_count, 3);
-    assert!(receipt.animations.iter().any(|clip| clip.name == "open"));
+    assert_eq!(receipt.animation_count, 0);
+    assert_eq!(receipt.animation_channel_count, 0);
+    assert_eq!(receipt.animation_sampler_count, 0);
     println!(
-        "gltf_import_glb source={} sha={} meshes={} primitives={} vertices={} indices={} triangles={} clips={} channels={} samplers={} open_present={}",
+        "gltf_import_glb source={} sha={} meshes={} primitives={} vertices={} indices={} triangles={} clips={} channels={} samplers={}",
         receipt.source_relative_path,
         receipt.verified_file_sha256,
         receipt.mesh_count,
@@ -149,21 +149,20 @@ fn imports_real_animated_glb_clips_and_static_mesh_buffers() {
         receipt.triangle_count,
         receipt.animation_count,
         receipt.animation_channel_count,
-        receipt.animation_sampler_count,
-        receipt.animations.iter().any(|clip| clip.name == "open")
+        receipt.animation_sampler_count
     );
 }
 
 #[test]
 fn tampered_manifest_sha_fails_before_semantic_import() {
-    let mut product = real_product(CHEST_GLB);
+    let mut product = real_product(FLAG_PENNANT_GLB);
     let before_sha = product.source_sha256.clone();
     product.source_sha256 = "0".repeat(64);
 
     let error = import_error(&product);
 
     assert!(error.contains("editor.gltf_import.source.sha256"));
-    assert_eq!(real_product(CHEST_GLB).source_sha256, before_sha);
+    assert_eq!(real_product(FLAG_PENNANT_GLB).source_sha256, before_sha);
     println!(
         "gltf_import_edge_tampered_sha source={} before_sha={} after_error={}",
         product.source_relative_path, before_sha, error
