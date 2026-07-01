@@ -117,19 +117,21 @@ pub struct FixedTickSim<const MAX_BODIES: usize> {
     tick: u64,
     next_body_id: u32,
     body_count: usize,
-    bodies: [Option<SimBody>; MAX_BODIES],
+    bodies: Vec<Option<SimBody>>,
     rng: DeterministicRng,
 }
 
 impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
     pub fn new(config: SimConfig, seed: u64) -> Result<Self, EngineError> {
+        let mut bodies = Vec::with_capacity(MAX_BODIES);
+        bodies.resize(MAX_BODIES, None);
         Ok(Self {
             config,
             fixed_delta: config.fixed_delta()?,
             tick: 0,
             next_body_id: 0,
             body_count: 0,
-            bodies: [None; MAX_BODIES],
+            bodies,
             rng: DeterministicRng::new(seed),
         })
     }

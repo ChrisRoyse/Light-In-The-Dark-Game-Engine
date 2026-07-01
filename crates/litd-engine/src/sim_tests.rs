@@ -91,3 +91,36 @@ fn invalid_tick_rate_and_capacity_fail_loud() {
         other => panic!("expected SimCapacityExceeded, got {other:?}"),
     }
 }
+
+#[test]
+fn issue1295_large_capacity_lives_on_heap_and_runs() {
+    let stack_bytes = std::mem::size_of::<FixedTickSim<32_768>>();
+    assert!(stack_bytes < 256);
+    let mut sim = FixedTickSim::<32_768>::new(SimConfig::new(64).unwrap(), 0x1295).unwrap();
+    for index in 0..4096 {
+        sim.spawn_body(v(index, 0, -(index % 64)), v(1, 0, -1), v(0, 0, 0))
+            .unwrap();
+    }
+    let report = sim.run_ticks(2).unwrap();
+    assert_eq!(sim.capacity(), 32_768);
+    assert_eq!(sim.body_count(), 4096);
+    assert_eq!(report.final_tick, 2);
+    assert_eq!(report.bodies_updated, 8192);
+
+    for _ in 0..(32_768 - 4096) {
+        sim.spawn_body(v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
+    }
+    match sim.spawn_body(v(1, 0, 0), v(0, 0, 0), v(0, 0, 0)) {
+        Err(EngineError::SimCapacityExceeded { capacity }) => assert_eq!(capacity, 32_768),
+        other => panic!("expected SimCapacityExceeded, got {other:?}"),
+    }
+    println!(
+        "issue1295 stack_bytes={} capacity={} body_count={} final_tick={} bodies_updated={} hash={:016X}",
+        stack_bytes,
+        sim.capacity(),
+        sim.body_count(),
+        report.final_tick,
+        report.bodies_updated,
+        report.state_hash
+    );
+}
