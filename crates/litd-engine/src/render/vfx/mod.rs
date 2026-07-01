@@ -1,10 +1,22 @@
 //! Presentation-only VFX effect assets and lifecycle module validation.
 
+mod content_store;
+mod cue;
 mod store;
 mod types;
 mod validation;
 mod validation_rules;
 
+pub use content_store::{
+    VFX_EFFECT_DIGEST_ALGORITHM, VFX_EFFECT_MEDIA_TYPE, VFX_EFFECT_STORE_PREFIX,
+    VfxEffectDescriptor, VfxEffectStoreReadback, VfxEffectStoreWriteback,
+    effect_store_relative_path, read_effect_from_content_store, validate_effect_descriptor,
+    write_effect_to_content_store,
+};
+pub use cue::{
+    VfxRenderCue, VfxRenderCueSourceKind, VfxResolvedRenderCue, resolve_render_cue_effect,
+    validate_render_cue,
+};
 pub use store::{VfxEffectFileReadback, effect_to_json_bytes, read_effect_json, write_effect_json};
 pub use types::{
     VFX_EFFECT_SCHEMA_VERSION, VFX_MAX_CURVE_POINTS, VFX_MAX_EMITTERS, VFX_MAX_GRADIENT_STOPS,

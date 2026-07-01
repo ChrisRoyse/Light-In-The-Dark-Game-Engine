@@ -323,7 +323,7 @@ impl EngineError {
                 "Use a non-zero viewport inside the current surface, finite bird-eye camera values, valid indexed mesh buffers, and a live wgpu depth/render pipeline."
             }
             Self::VfxInvalidConfig { .. } => {
-                "Fix the VFX effect asset schema, emitter lifecycle modules, particle caps, curves, gradients, or render outputs before saving or playing the effect."
+                "Fix the VFX effect asset schema, content-store descriptor, render cue reference, emitter lifecycle modules, particle caps, curves, gradients, or render outputs before saving or playing the effect."
             }
         }
     }

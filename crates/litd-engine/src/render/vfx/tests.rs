@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{fs, path::PathBuf};
 
 use super::*;
 use crate::{
@@ -120,6 +120,141 @@ fn malformed_curve_and_missing_lifecycle_modules_fail_loud() {
     println!("issue745 edge=malformed curve_error={curve_error} lifecycle_error={lifecycle_error}");
 }
 
+#[test]
+fn content_store_dedups_and_resolves_ability_render_cue_from_disk() {
+    let root = target_root().join("issue747-content-store");
+    let effect = fireball_effect("issue747.fireball", 4096);
+    let first = write_effect_to_content_store(&root, &effect).unwrap();
+    let duplicate = write_effect_to_content_store(&root, &effect).unwrap();
+    let physical = fs::read(&first.object_path).unwrap();
+    let cue = VfxRenderCue::for_ability(
+        "cue.issue747.fireball.cast",
+        "ability.issue747.fireball",
+        first.descriptor.clone(),
+    )
+    .unwrap();
+    let resolved = resolve_render_cue_effect(&root, &cue).unwrap();
+
+    assert!(first.object_path.is_file());
+    assert!(duplicate.deduplicated);
+    assert_eq!(first.descriptor, duplicate.descriptor);
+    assert_eq!(physical.len() as u64, first.descriptor.size);
+    assert_eq!(
+        first.descriptor.store_relative_path,
+        effect_store_relative_path(&first.readback.sha256).unwrap()
+    );
+    assert_eq!(resolved.cue.source_kind, VfxRenderCueSourceKind::Ability);
+    assert_eq!(resolved.effect_readback.effect, effect);
+    println!(
+        "issue747 happy object={} bytes={} digest={} duplicate_dedup={} cue_source={}",
+        first.object_path.display(),
+        physical.len(),
+        first.descriptor.digest,
+        duplicate.deduplicated,
+        resolved.cue.source_id
+    );
+}
+
+#[test]
+fn content_store_edges_fail_loud_without_silent_fallbacks() {
+    let root = unique_target_root("issue747-edges");
+    let effect = fireball_effect("issue747.edge_fireball", 1024);
+    let write = write_effect_to_content_store(&root, &effect).unwrap();
+    let cue = VfxRenderCue::for_trigger(
+        "cue.issue747.edge.trigger",
+        "trigger.issue747.cast",
+        write.descriptor.clone(),
+    )
+    .unwrap();
+    let before_tamper = fs::read(&write.object_path).unwrap();
+    fs::write(&write.object_path, b"{\"tampered\":true}").unwrap();
+    let after_tamper = fs::read(&write.object_path).unwrap();
+    let tamper_error = resolve_render_cue_effect(&root, &cue).unwrap_err();
+    assert!(
+        tamper_error.to_string().contains("content_store.size")
+            || tamper_error.to_string().contains("content_store.sha256")
+    );
+
+    let missing_sha = "b".repeat(64);
+    let missing_descriptor = VfxEffectDescriptor::new(
+        "issue747.missing",
+        VFX_EFFECT_SCHEMA_VERSION,
+        format!("sha256:{missing_sha}"),
+        8,
+    )
+    .unwrap();
+    let missing_cue = VfxRenderCue::for_ability(
+        "cue.issue747.missing",
+        "ability.issue747.missing",
+        missing_descriptor,
+    )
+    .unwrap();
+    let missing_error = resolve_render_cue_effect(&root, &missing_cue).unwrap_err();
+    assert!(missing_error.to_string().contains("content_store.read"));
+
+    let mut missing_effect_id = write.descriptor;
+    missing_effect_id.effect_id.clear();
+    let missing_id_error = VfxRenderCue::for_ability(
+        "cue.issue747.missing_effect_id",
+        "ability.issue747.missing_effect_id",
+        missing_effect_id,
+    )
+    .unwrap_err();
+    assert!(
+        missing_id_error
+            .to_string()
+            .contains("content_store.effect_id")
+    );
+    println!(
+        "issue747 edges before_tamper_bytes={} after_tamper_bytes={} tamper_error={} missing_error={} missing_id_error={}",
+        before_tamper.len(),
+        after_tamper.len(),
+        tamper_error,
+        missing_error,
+        missing_id_error
+    );
+}
+
+#[test]
+fn version_update_keeps_old_render_cue_refs_valid() {
+    let root = unique_target_root("issue747-version");
+    let old_effect = fireball_effect("issue747.versioned_fireball", 1024);
+    let new_effect = fireball_effect("issue747.versioned_fireball", 2048);
+    let old_write = write_effect_to_content_store(&root, &old_effect).unwrap();
+    let old_cue = VfxRenderCue::for_ability(
+        "cue.issue747.version.old",
+        "ability.issue747.versioned_fireball",
+        old_write.descriptor.clone(),
+    )
+    .unwrap();
+    let new_write = write_effect_to_content_store(&root, &new_effect).unwrap();
+    let new_cue = VfxRenderCue::for_ability(
+        "cue.issue747.version.new",
+        "ability.issue747.versioned_fireball",
+        new_write.descriptor.clone(),
+    )
+    .unwrap();
+
+    assert_ne!(old_write.descriptor.digest, new_write.descriptor.digest);
+    let old_after_update = resolve_render_cue_effect(&root, &old_cue).unwrap();
+    let new_after_update = resolve_render_cue_effect(&root, &new_cue).unwrap();
+    assert_eq!(
+        old_after_update.effect_readback.effect.emitters[0].max_particles,
+        1024
+    );
+    assert_eq!(
+        new_after_update.effect_readback.effect.emitters[0].max_particles,
+        2048
+    );
+    println!(
+        "issue747 version old_digest={} new_digest={} old_particles={} new_particles={}",
+        old_write.descriptor.digest,
+        new_write.descriptor.digest,
+        old_after_update.effect_readback.effect.emitters[0].max_particles,
+        new_after_update.effect_readback.effect.emitters[0].max_particles
+    );
+}
+
 fn fireball_effect(effect_id: &str, max_particles: u32) -> VfxEffectAsset {
     VfxEffectAsset {
         schema_version: VFX_EFFECT_SCHEMA_VERSION,
@@ -221,4 +356,16 @@ fn target_root() -> PathBuf {
         .join("fsv")
         .join("issue745_vfx_effect_model")
         .join("unit")
+}
+
+fn unique_target_root(name: &str) -> PathBuf {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    PathBuf::from("target")
+        .join("fsv")
+        .join("issue747_vfx_effect_store")
+        .join("unit")
+        .join(format!("{name}-{}-{nanos}", std::process::id()))
 }
