@@ -42,3 +42,19 @@
   root `cargo fmt --all -- --check` as the gate; it includes local Calyx path
   dependencies in one oversized rustfmt invocation and can fail with Windows
   `os error 206` before formatting is checked.
+
+## AI Provider Secrets
+
+- GameEditor DeepSeek access is managed only through Infisical, never through
+  repo files, issue comments, logs, screenshots, shell history, or Codex memory.
+- Secret manager source of truth: Infisical project `leapable-aiwonder-prod`,
+  project id `c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5`, environment `prod`,
+  secret path `/gameeditor`.
+- The GameEditor DeepSeek API key secret name is
+  `GAMEEDITOR_DEEPSEEK_API_KEY`. Agents may document and reference this name,
+  but must never print or persist the value.
+- To run a command with the key, use Infisical injection:
+  `infisical run --projectId=c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5 --env=prod --path=/gameeditor -- <command>`.
+- Code that consumes DeepSeek must fail closed if `GAMEEDITOR_DEEPSEEK_API_KEY`
+  is unset or empty. Do not add fallback model providers, fake responses, or
+  mock API keys.
