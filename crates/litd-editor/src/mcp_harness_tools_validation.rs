@@ -4,9 +4,9 @@ use litd_engine::EngineError;
 
 use super::{
     AssertHarnessArgs, CalyxSignalsHarnessArgs, DriveBotHarnessArgs, HarnessAssertion,
-    HarnessMutationContext, HarnessOracleKind, HarnessPevLoopTurnInput, ReadHarnessEventsArgs,
-    RunHeadlessHarnessArgs, RunOraclesHarnessArgs, RunPevHarnessArgs, ScreenshotDiffHarnessArgs,
-    SnapshotBranchHarnessArgs,
+    HarnessCalyxAuthoredContent, HarnessMutationContext, HarnessOracleKind,
+    HarnessPevLoopTurnInput, ReadHarnessEventsArgs, RunHeadlessHarnessArgs, RunOraclesHarnessArgs,
+    RunPevHarnessArgs, ScreenshotDiffHarnessArgs, SnapshotBranchHarnessArgs,
 };
 
 pub fn validate_context(context: &HarnessMutationContext) -> Result<(), EngineError> {
@@ -82,7 +82,25 @@ pub fn validate_screenshot_args(args: &ScreenshotDiffHarnessArgs) -> Result<(), 
 pub fn validate_calyx_args(args: &CalyxSignalsHarnessArgs) -> Result<(), EngineError> {
     validate_context(&args.context)?;
     validate_token("signal_batch_id", &args.signal_batch_id)?;
-    validate_token("run_id", &args.run_id)
+    if args.run_id.is_none() && args.authored_content.is_empty() {
+        return invalid_harness(
+            "calyx_signals.input",
+            "run_id or authored_content is required",
+        );
+    }
+    if let Some(run_id) = &args.run_id {
+        validate_token("run_id", run_id)?;
+    }
+    if args.authored_content.len() > 32 {
+        return invalid_harness(
+            "calyx_signals.authored_content",
+            "at most 32 authored content checks are allowed in one batch",
+        );
+    }
+    for content in &args.authored_content {
+        validate_calyx_authored_content(content)?;
+    }
+    Ok(())
 }
 
 pub fn validate_pev_args(args: &RunPevHarnessArgs) -> Result<(), EngineError> {
@@ -265,6 +283,67 @@ fn validate_oracle(oracle: HarnessOracleKind) -> Result<(), EngineError> {
         | HarnessOracleKind::PresentationNonEmpty
         | HarnessOracleKind::NoErrorVerdict => Ok(()),
     }
+}
+
+fn validate_calyx_authored_content(
+    content: &HarnessCalyxAuthoredContent,
+) -> Result<(), EngineError> {
+    validate_token("calyx_signals.content_id", &content.content_id)?;
+    validate_token("calyx_signals.request_id", &content.request.request_id)?;
+    validate_token("calyx_signals.requested_by", &content.request.requested_by)?;
+    validate_text("calyx_signals.prompt", &content.request.prompt)?;
+    validate_text("calyx_signals.corpus.world_id", &content.corpus.world_id)?;
+    validate_text(
+        "calyx_signals.corpus.revision_id",
+        &content.corpus.revision_id,
+    )?;
+    validate_text("calyx_signals.corpus.region", &content.corpus.region)?;
+    if content.corpus.factions.is_empty()
+        || content.corpus.lore_terms.is_empty()
+        || content.corpus.anchors.is_empty()
+    {
+        return invalid_harness(
+            "calyx_signals.corpus",
+            "corpus requires factions, lore terms, and anchors",
+        );
+    }
+    validate_token("calyx_signals.assay_id", &content.assay.assay_id)?;
+    validate_token("calyx_signals.assay_profile", &content.assay.profile_id)?;
+    if content.assay.min_damage > content.assay.max_damage
+        || content.assay.min_cooldown_seconds > content.assay.max_cooldown_seconds
+        || content.assay.max_mana_cost == 0
+        || content.assay.allowed_damage_types.is_empty()
+    {
+        return invalid_harness("calyx_signals.assay", "Assay bounds must be valid");
+    }
+    validate_token("calyx_signals.ward_policy", &content.ward.policy_id)?;
+    if content.ward.min_source_anchors == 0 || content.ward.min_grounded_terms == 0 {
+        return invalid_harness("calyx_signals.ward", "Ward thresholds must be non-zero");
+    }
+    validate_token("calyx_signals.ability_id", &content.candidate.ability_id)?;
+    validate_text(
+        "calyx_signals.ability_name",
+        &content.candidate.display_name,
+    )?;
+    validate_text("calyx_signals.summary", &content.candidate.summary)?;
+    validate_text("calyx_signals.damage_type", &content.candidate.damage_type)?;
+    if content.candidate.tags.is_empty() {
+        return invalid_harness("calyx_signals.tags", "candidate requires at least one tag");
+    }
+    if content.oracle.min_honesty_milli > 1000 {
+        return invalid_harness("calyx_signals.oracle", "min_honesty_milli must be <= 1000");
+    }
+    validate_text("calyx_signals.panel_template", &content.panel.template_name)?;
+    validate_text("calyx_signals.panel_source", &content.panel.source_ref)?;
+    validate_text(
+        "calyx_signals.lodestar_question",
+        &content.lodestar_question,
+    )?;
+    validate_text("calyx_signals.sextant_query", &content.sextant_query)?;
+    if let Some(id) = &content.similar_to_content_id {
+        validate_token("calyx_signals.similar_to_content_id", id)?;
+    }
+    Ok(())
 }
 
 pub fn invalid_harness<T>(

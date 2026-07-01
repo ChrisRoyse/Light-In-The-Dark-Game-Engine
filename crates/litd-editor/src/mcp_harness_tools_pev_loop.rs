@@ -6,9 +6,8 @@ use serde_json::json;
 use super::{
     HarnessCalyxSignalsRecord, HarnessPevRunRecord, HarnessPevTranscriptRecord,
     HarnessPevTranscriptTurn, HarnessRunRecord, RunPevHarnessArgs,
-    mcp_harness_tools_build::{
-        build_assertion_verdict, build_calyx_signals_record, build_oracle_record, build_run_record,
-    },
+    mcp_harness_tools_build::{build_assertion_verdict, build_oracle_record, build_run_record},
+    mcp_harness_tools_calyx_signals::build_calyx_signals_record,
     mcp_harness_tools_helpers::upsert_by,
     mcp_harness_tools_store::{McpHarnessState, sha256_hex},
     mcp_harness_tools_validation::invalid_harness,
@@ -103,8 +102,11 @@ pub(super) fn build_pev_loop_transcript(
             &run,
             &turn.oracles,
         )?;
-        let signals =
-            build_calyx_signals_record(&format!("{}-{}-signals", args.pev_id, turn.turn_id), &run);
+        let signals = build_calyx_signals_record(
+            &format!("{}-{}-signals", args.pev_id, turn.turn_id),
+            Some(&run),
+            &[],
+        )?;
         let passed = assertions.failed_count == 0 && oracles.failed_count == 0 && signals.admitted;
         let regression = accepted.is_some() && !passed;
         let applied_to_state = passed && !regression;

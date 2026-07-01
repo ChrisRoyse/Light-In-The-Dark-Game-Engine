@@ -10,7 +10,7 @@ pub(super) fn agent_harness_domain() -> McpToolDomainGroup {
         "agent_harness",
         "Agent playtest harness tools",
         1178,
-        &[1167, 1169, 1171, 1177],
+        &[1167, 1169, 1171, 1176, 1177],
         &["editor.play", "editor.fsv", "editor.agents"],
         "egui://editor.harness",
         &["litd.editor.harness"],
@@ -64,7 +64,7 @@ pub(super) fn agent_harness_domain() -> McpToolDomainGroup {
             ),
             mut_tool(
                 "editor.harness.calyx_signals",
-                "Emit Calyx-facing signals from stored harness state",
+                "Persist typed Calyx pre-run signals over authored content",
                 "egui://editor.harness/calyx_signals",
                 "litd.editor.harness.read_harness",
             ),

@@ -1,6 +1,11 @@
 use litd_engine::sim_replay::SimSnapshot;
 use serde::{Deserialize, Serialize};
 
+use crate::{
+    authoring::{AssayBalanceProfile, GroundedAbilityRequest, WardPolicy, WorldCorpus},
+    world_memory::WorldMemorySearchCalibration,
+};
+
 use crate::play::PlayCameraRig;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -80,7 +85,10 @@ pub struct CalyxSignalsHarnessArgs {
     #[serde(flatten)]
     pub context: HarnessMutationContext,
     pub signal_batch_id: String,
-    pub run_id: String,
+    #[serde(default)]
+    pub run_id: Option<String>,
+    #[serde(default)]
+    pub authored_content: Vec<HarnessCalyxAuthoredContent>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -253,11 +261,91 @@ pub struct HarnessScreenshotDiffRecord {
     pub verdict: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HarnessCalyxPanelReadback {
+    pub template_name: String,
+    pub template_status: String,
+    pub content_lens_count: usize,
+    pub association_family_count: usize,
+    pub lens_names: Vec<String>,
+    pub source_ref: String,
+    pub source_sha256: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HarnessAuthoredAbilityCandidate {
+    pub ability_id: String,
+    pub display_name: String,
+    pub damage_type: String,
+    pub damage: u32,
+    pub cooldown_seconds: u32,
+    pub mana_cost: u32,
+    pub summary: String,
+    pub tags: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HarnessCalyxOracleGate {
+    pub min_grounded_bits_milli: u32,
+    pub min_honesty_milli: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HarnessCalyxAuthoredContent {
+    pub content_id: String,
+    pub request: GroundedAbilityRequest,
+    pub corpus: WorldCorpus,
+    pub assay: AssayBalanceProfile,
+    pub ward: WardPolicy,
+    pub candidate: HarnessAuthoredAbilityCandidate,
+    pub oracle: HarnessCalyxOracleGate,
+    pub panel: HarnessCalyxPanelReadback,
+    pub search_calibration: WorldMemorySearchCalibration,
+    pub lodestar_question: String,
+    pub sextant_query: String,
+    pub similar_to_content_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HarnessCalyxSignalSubsystem {
+    Assay,
+    Oracle,
+    Ward,
+    Lodestar,
+    Sextant,
+    Loom,
+    RunState,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HarnessCalyxSignalStatus {
+    Admitted,
+    Refused,
+    Insufficient,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HarnessCalyxSignalVerdict {
+    pub content_id: String,
+    pub subsystem: HarnessCalyxSignalSubsystem,
+    pub status: HarnessCalyxSignalStatus,
+    pub code: String,
+    pub message: String,
+    pub evidence: Vec<String>,
+    pub remediation: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HarnessCalyxSignalsRecord {
     pub signal_batch_id: String,
-    pub run_id: String,
-    pub signals: Vec<String>,
+    pub run_id: Option<String>,
+    pub source_of_truth: String,
+    pub panel: Option<HarnessCalyxPanelReadback>,
+    pub request_count: usize,
+    pub signal_count: usize,
+    pub signals: Vec<HarnessCalyxSignalVerdict>,
     pub admitted: bool,
 }
 

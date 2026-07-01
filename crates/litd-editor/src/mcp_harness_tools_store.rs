@@ -12,11 +12,11 @@ use super::{
     HarnessAssertionVerdict, HarnessBotDriveRecord, HarnessCalyxSignalsRecord, HarnessEventRecord,
     HarnessOracleRunRecord, HarnessPevRunRecord, HarnessPevTranscriptRecord,
     HarnessPevTranscriptTurn, HarnessRunRecord, HarnessScreenshotDiffRecord,
-    HarnessSnapshotBranchRecord,
+    HarnessSnapshotBranchRecord, mcp_harness_tools_calyx_signals::validate_calyx_signals_record,
 };
 
-pub const MCP_HARNESS_STATE_SCHEMA: &str = "litd.mcp.agent_harness.state.v2";
-pub const MCP_HARNESS_LEDGER_SCHEMA: &str = "litd.mcp.agent_harness.ledger.v2";
+pub const MCP_HARNESS_STATE_SCHEMA: &str = "litd.mcp.agent_harness.state.v3";
+pub const MCP_HARNESS_LEDGER_SCHEMA: &str = "litd.mcp.agent_harness.ledger.v3";
 
 const HARNESS_ASTER_COLLECTION: &str = "litd_agent_harness";
 const HARNESS_LEDGER_COLUMN: &[u8] = b"agent_harness_ledger_json";
@@ -277,6 +277,9 @@ pub fn validate_mcp_harness_state(state: &McpHarnessState) -> Result<(), EngineE
             "state",
             "schema, issue, identity, or event count is invalid",
         ));
+    }
+    for signal in &state.calyx_signals {
+        validate_calyx_signals_record(signal)?;
     }
     Ok(())
 }

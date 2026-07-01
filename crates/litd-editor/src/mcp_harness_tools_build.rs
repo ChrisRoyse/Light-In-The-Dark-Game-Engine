@@ -12,8 +12,8 @@ use crate::{mcp_project_tools::read_litdworld_project, play::PlaySession};
 
 use super::{
     DriveBotHarnessArgs, HarnessAssertion, HarnessAssertionCheck, HarnessAssertionKind,
-    HarnessAssertionVerdict, HarnessBotDriveRecord, HarnessCalyxSignalsRecord, HarnessOracleCheck,
-    HarnessOracleKind, HarnessOracleRunRecord, HarnessRunRecord, HarnessScreenshotDiffRecord,
+    HarnessAssertionVerdict, HarnessBotDriveRecord, HarnessOracleCheck, HarnessOracleKind,
+    HarnessOracleRunRecord, HarnessRunRecord, HarnessScreenshotDiffRecord,
     HarnessSnapshotBranchRecord, ScreenshotDiffHarnessArgs, mcp_harness_tools_store::sha256_hex,
     mcp_harness_tools_validation::invalid_harness,
 };
@@ -200,24 +200,6 @@ pub(super) fn build_screenshot_diff_record(
         }
         .to_string(),
     })
-}
-
-pub(super) fn build_calyx_signals_record(
-    signal_batch_id: &str,
-    run: &HarnessRunRecord,
-) -> HarnessCalyxSignalsRecord {
-    HarnessCalyxSignalsRecord {
-        signal_batch_id: signal_batch_id.to_string(),
-        run_id: run.run_id.clone(),
-        signals: vec![
-            format!("assay:steps={}", run.steps),
-            format!("oracle:final_hash={:016X}", run.final_state_hash),
-            "ward:local_only_guarded_route=true".to_string(),
-            format!("lodestar:project_id={}", run.project_id),
-            format!("sextant:visible_instances={}", run.visible_instance_count),
-        ],
-        admitted: run.verdict == "passed" && run.spawned_bodies > 0,
-    }
 }
 
 fn evaluate_assertion(

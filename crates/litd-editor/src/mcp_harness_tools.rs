@@ -8,17 +8,17 @@ use crate::mcp_tools::McpDomainTool;
 
 use self::{
     mcp_harness_tools_build::{
-        build_assertion_verdict, build_bot_record, build_calyx_signals_record, build_oracle_record,
-        build_run_record, build_screenshot_diff_record, build_snapshot_branch_record,
+        build_assertion_verdict, build_bot_record, build_oracle_record, build_run_record,
+        build_screenshot_diff_record, build_snapshot_branch_record,
     },
+    mcp_harness_tools_calyx_signals::{build_calyx_signals_record, validate_calyx_signals_record},
     mcp_harness_tools_helpers::{
         harness_route, output, parse_args, upsert_by, validate_mutating_route,
     },
     mcp_harness_tools_pev_loop::build_pev_loop_transcript,
     mcp_harness_tools_store::{
         McpHarnessLedgerReadback, McpHarnessState, McpHarnessStateReadback,
-        load_or_create_mcp_harness_state, read_mcp_harness_state, write_mcp_harness_ledger,
-        write_mcp_harness_state,
+        load_or_create_mcp_harness_state, write_mcp_harness_ledger, write_mcp_harness_state,
     },
     mcp_harness_tools_validation::{
         invalid_harness, validate_assert_args, validate_bot_args, validate_calyx_args,
@@ -29,6 +29,8 @@ use self::{
 
 #[path = "mcp_harness_tools_build.rs"]
 mod mcp_harness_tools_build;
+#[path = "mcp_harness_tools_calyx_signals.rs"]
+mod mcp_harness_tools_calyx_signals;
 #[path = "mcp_harness_tools_helpers.rs"]
 mod mcp_harness_tools_helpers;
 #[path = "mcp_harness_tools_pev_loop.rs"]
@@ -43,8 +45,8 @@ mod mcp_harness_tools_validation;
 pub use mcp_harness_tools_pev_loop::validate_harness_pev_transcript;
 pub use mcp_harness_tools_store::{
     MCP_HARNESS_LEDGER_SCHEMA, MCP_HARNESS_STATE_SCHEMA, McpHarnessLedger,
-    read_mcp_harness_aster_ledger, read_mcp_harness_ledger, validate_mcp_harness_ledger,
-    validate_mcp_harness_state,
+    read_mcp_harness_aster_ledger, read_mcp_harness_ledger, read_mcp_harness_state,
+    validate_mcp_harness_ledger, validate_mcp_harness_state,
 };
 pub use mcp_harness_tools_types::*;
 
@@ -280,8 +282,13 @@ fn calyx_signals(
     let args: CalyxSignalsHarnessArgs = parse_args(&route.tool_name, arguments)?;
     validate_calyx_args(&args)?;
     let mut state = load_state(&args.context)?;
-    let run = find_run(&state, &args.run_id)?;
-    let record = build_calyx_signals_record(&args.signal_batch_id, run);
+    let run = args
+        .run_id
+        .as_deref()
+        .map(|run_id| find_run(&state, run_id))
+        .transpose()?;
+    let record = build_calyx_signals_record(&args.signal_batch_id, run, &args.authored_content)?;
+    validate_calyx_signals_record(&record)?;
     upsert_by(
         &mut state.calyx_signals,
         |item| item.signal_batch_id == record.signal_batch_id,
@@ -326,7 +333,7 @@ fn run_pev(
     let assertions =
         build_assertion_verdict(&format!("{}-assert", args.pev_id), &run, &args.assertions);
     let oracles = build_oracle_record(&format!("{}-oracle", args.pev_id), &run, &args.oracles)?;
-    let signals = build_calyx_signals_record(&format!("{}-signals", args.pev_id), &run);
+    let signals = build_calyx_signals_record(&format!("{}-signals", args.pev_id), Some(&run), &[])?;
     if assertions.failed_count != 0 || oracles.failed_count != 0 || !signals.admitted {
         return invalid_harness(
             "pev.verdict",
@@ -471,6 +478,9 @@ fn find_run<'a>(
         })
 }
 
+#[cfg(test)]
+#[path = "mcp_harness_tools_calyx_tests.rs"]
+mod calyx_tests;
 #[cfg(test)]
 #[path = "mcp_harness_tools_pev_tests.rs"]
 mod pev_tests;
