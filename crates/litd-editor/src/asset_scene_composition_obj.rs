@@ -51,9 +51,20 @@ pub(super) fn append_obj_asset_tinted(
         Quat::from_rotation_y(placement.yaw_degrees.to_radians()),
         Vec3::from_array(placement.translation),
     );
-    let imported = import_obj_text(
+    let start_vertex_count = build.vertices.len();
+    let start_index_count = build.indices.len();
+    let start_primitive_count = build.mesh_primitives;
+    let imported = match import_obj_text(
         &obj_text, obj_record, mtl_record, &materials, transform, color_tint, build,
-    )?;
+    ) {
+        Ok(imported) => imported,
+        Err(error) => {
+            build.vertices.truncate(start_vertex_count);
+            build.indices.truncate(start_index_count);
+            build.mesh_primitives = start_primitive_count;
+            return Err(error);
+        }
+    };
     let mut source_paths = BTreeSet::new();
     source_paths.insert(obj_record.relative_path.clone());
     source_paths.insert(mtl_record.relative_path.clone());
@@ -62,14 +73,13 @@ pub(super) fn append_obj_asset_tinted(
         material_count: imported.material_count,
         texture_count: 0,
         image_count: 0,
-        degenerate_triangle_count: imported.degenerate_triangle_count,
+        degenerate_triangle_count: 0,
     })
 }
 
 #[derive(Debug, Clone, Copy)]
 struct ObjImportStats {
     material_count: usize,
-    degenerate_triangle_count: usize,
 }
 
 fn import_obj_text(
@@ -86,7 +96,6 @@ fn import_obj_text(
     let mut normals = Vec::new();
     let mut current_material: Option<String> = None;
     let mut saw_mtllib = false;
-    let mut degenerate_triangle_count = 0;
     let mut valid_triangle_count = 0;
     let start_primitives = build.mesh_primitives;
 
@@ -159,7 +168,7 @@ fn import_obj_text(
                     line_number,
                 )?;
                 for index in 1..face.len() - 1 {
-                    match append_obj_triangle(
+                    append_obj_triangle(
                         [face[0], face[index], face[index + 1]],
                         &positions,
                         &texcoords,
@@ -169,10 +178,9 @@ fn import_obj_text(
                         color_tint,
                         build,
                         obj_record,
-                    )? {
-                        true => valid_triangle_count += 1,
-                        false => degenerate_triangle_count += 1,
-                    }
+                        line_number,
+                    )?;
+                    valid_triangle_count += 1;
                 }
             }
             "o" | "g" | "s" => {}
@@ -197,7 +205,7 @@ fn import_obj_text(
         return invalid_composition(
             "obj.triangles",
             format!(
-                "{} produced no renderable triangles after culling {degenerate_triangle_count} degenerate triangles",
+                "{} produced no renderable triangles",
                 obj_record.relative_path
             ),
         );
@@ -207,7 +215,6 @@ fn import_obj_text(
     }
     Ok(ObjImportStats {
         material_count: materials.len(),
-        degenerate_triangle_count,
     })
 }
 
@@ -221,14 +228,20 @@ fn append_obj_triangle(
     color_tint: [f32; 4],
     build: &mut CompositionBuild,
     obj_record: &AssetVaultRecord,
-) -> Result<bool, EngineError> {
+    line_number: usize,
+) -> Result<(), EngineError> {
     let points = [
         transform_point(transform, positions[face[0].position])?,
         transform_point(transform, positions[face[1].position])?,
         transform_point(transform, positions[face[2].position])?,
     ];
     let Some(flat_normal) = triangle_normal(points)? else {
-        return Ok(false);
+        return invalid_obj(
+            "face.degenerate",
+            obj_record,
+            line_number,
+            "OBJ face produced a degenerate triangle after placement transform; clean or replace the source asset before import",
+        );
     };
     let base = checked_vertex_base(build.vertices.len())?;
     for (corner, vertex_ref) in face.into_iter().enumerate() {
@@ -250,7 +263,7 @@ fn append_obj_triangle(
         )?);
     }
     build.indices.extend([base, base + 1, base + 2]);
-    Ok(true)
+    Ok(())
 }
 
 fn require_expected_mtllib(
@@ -373,4 +386,60 @@ fn checked_vertex_base(len: usize) -> Result<u32, EngineError> {
         field: "editor.asset_scene.composition.obj.vertex_count".to_string(),
         reason: "OBJ composition exceeds u32 index space".to_string(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::asset_vault::AssetVaultCatalog;
+
+    use super::*;
+
+    const DIRTY_OBJ: &str = "sources/quaternius/game-kit/ultimatemodularruins/OBJ/Arch_Gothic.obj";
+    const DIRTY_MTL: &str = "sources/quaternius/game-kit/ultimatemodularruins/OBJ/Arch_Gothic.mtl";
+
+    #[test]
+    fn real_degenerate_obj_fails_loud_without_partial_build_mutation() {
+        let catalog = AssetVaultCatalog::load_default_cached().unwrap();
+        let obj_record = super::super::sources::manifest_file_record(&catalog, DIRTY_OBJ).unwrap();
+        let mtl_record = super::super::sources::manifest_file_record(&catalog, DIRTY_MTL).unwrap();
+        let mut build = CompositionBuild::default();
+        println!(
+            "issue1302 obj_edge before path={} sha={} vertices={} indices={} primitives={}",
+            obj_record.relative_path,
+            obj_record.sha256,
+            build.vertices.len(),
+            build.indices.len(),
+            build.mesh_primitives
+        );
+
+        let error = match append_obj_asset_tinted(
+            obj_record,
+            mtl_record,
+            AssetPlacement {
+                file_name: "Arch_Gothic.obj",
+                translation: [0.0, 0.0, 0.0],
+                scale: 1.0,
+                yaw_degrees: 0.0,
+            },
+            [1.0, 1.0, 1.0, 0.0],
+            &mut build,
+        ) {
+            Ok(_) => panic!("dirty OBJ must fail loud instead of culling degenerate triangles"),
+            Err(error) => error,
+        };
+        let error = error.to_string();
+        println!(
+            "issue1302 obj_edge after error={} vertices={} indices={} primitives={}",
+            error,
+            build.vertices.len(),
+            build.indices.len(),
+            build.mesh_primitives
+        );
+
+        assert!(error.contains("editor.asset_scene.composition.obj.face.degenerate"));
+        assert!(error.contains(DIRTY_OBJ));
+        assert_eq!(build.vertices.len(), 0);
+        assert_eq!(build.indices.len(), 0);
+        assert_eq!(build.mesh_primitives, 0);
+    }
 }

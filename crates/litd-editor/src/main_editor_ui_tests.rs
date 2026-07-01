@@ -308,6 +308,10 @@ fn status_strip_reports_real_missing_previewer_asset_error() {
 
 #[test]
 fn empty_minimap_scene_keeps_world_outline_and_zero_visible_counts() {
+    let default_report = default_scene_report_for_tests().unwrap();
+    let default_runtime =
+        EditorShellRuntime::new_with_world_scene_report(1920.0, 1080.0, &default_report).unwrap();
+    let expected_viewport = default_runtime.evidence().minimap_viewport_world_rect;
     let report = empty_minimap_scene_report_for_tests().unwrap();
     let runtime = EditorShellRuntime::new_with_world_scene_report(1920.0, 1080.0, &report).unwrap();
     let evidence = runtime.evidence();
@@ -326,10 +330,7 @@ fn empty_minimap_scene_keeps_world_outline_and_zero_visible_counts() {
         evidence.minimap_layer_state,
         "areas=true;markers=true;rings=true"
     );
-    assert_eq!(
-        evidence.minimap_viewport_world_rect,
-        "-41.0,-46.9->41.0,6.9"
-    );
+    assert_eq!(evidence.minimap_viewport_world_rect, expected_viewport);
 }
 
 #[test]

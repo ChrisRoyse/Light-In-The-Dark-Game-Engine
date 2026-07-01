@@ -30,7 +30,7 @@ pub(super) fn architecture_placements() -> &'static [ArchitecturePlacement] {
 }
 
 const ARCHITECTURE_PLACEMENTS: [ArchitecturePlacement; 12] = [
-    structure("tower-square.glb", -23.0, 0.0, -19.0, 7.4, 10.0, 9.0),
+    structure("tower-base.glb", -23.0, 0.0, -19.0, 7.4, 10.0, 9.0),
     structure(
         "tower-square-mid-open-simple.glb",
         -7.0,
@@ -40,16 +40,16 @@ const ARCHITECTURE_PLACEMENTS: [ArchitecturePlacement; 12] = [
         -8.0,
         8.0,
     ),
-    structure("tower-square-arch.glb", -17.0, 0.0, -7.0, 6.8, 28.0, 7.8),
-    structure("wall.glb", -7.0, 0.0, -13.0, 8.0, 74.0, 7.0),
-    structure("wall.glb", 7.0, 0.0, -10.0, 8.0, 74.0, 7.0),
+    structure("tower-square-base.glb", -17.0, 0.0, -7.0, 6.8, 28.0, 7.8),
+    structure("wall-half.glb", -7.0, 0.0, -13.0, 8.0, 74.0, 7.0),
+    structure("wall-narrow.glb", 7.0, 0.0, -10.0, 8.0, 74.0, 7.0),
     structure("wall-corner.glb", -29.0, 0.0, -8.0, 7.0, -18.0, 7.0),
-    structure("wall-doorway.glb", 13.0, 0.0, -18.0, 7.5, 43.0, 7.4),
+    structure("wall-narrow-gate.glb", 13.0, 0.0, -18.0, 7.5, 43.0, 7.4),
     structure("wall-narrow-gate.glb", 23.0, 0.0, -5.0, 6.3, 60.0, 6.4),
     structure("gate.glb", 1.0, 0.0, -31.0, 7.0, 0.0, 7.0),
     structure("stairs-stone.glb", 5.0, 0.0, -21.0, 6.5, 15.0, 5.6),
     debris(
-        "siege-catapult-demolished.glb",
+        "siege-ram-demolished.glb",
         26.0,
         0.0,
         -27.0,

@@ -50,6 +50,7 @@ pub struct EditorShellRuntimeEvidence {
     pub inspector_reattach_count: u32,
     pub operational_control_count: u32,
     pub world_scene_primitives: u32,
+    pub world_scene_degenerate_triangle_count: usize,
     pub foliage: Option<EditorFoliageReport>,
     pub foliage_brush_action_count: u32,
     pub foliage_brush_last_action: String,

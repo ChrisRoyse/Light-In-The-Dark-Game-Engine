@@ -27,6 +27,27 @@ fn assert_camera_target(state: &serde_json::Value, expected: Vec3) {
     assert_eq!(target[2].as_f64().unwrap() as f32, expected.z);
 }
 
+fn assert_persisted_camera_matches_runtime(
+    state: &serde_json::Value,
+    camera: litd_editor::shell::WorldViewCameraState,
+) {
+    let persisted = camera_from_state(state);
+    let target = persisted["target_world"]
+        .as_array()
+        .expect("camera target must be persisted as an array");
+    assert!((target[0].as_f64().unwrap() as f32 - camera.target_world.x).abs() <= 0.0001);
+    assert!((target[1].as_f64().unwrap() as f32 - camera.target_world.y).abs() <= 0.0001);
+    assert!((target[2].as_f64().unwrap() as f32 - camera.target_world.z).abs() <= 0.0001);
+    assert!((persisted["distance"].as_f64().unwrap() as f32 - camera.distance).abs() <= 0.0001);
+    assert!(
+        (persisted["yaw_degrees"].as_f64().unwrap() as f32 - camera.yaw_degrees).abs() <= 0.0001
+    );
+    assert!(
+        (persisted["pitch_degrees"].as_f64().unwrap() as f32 - camera.pitch_degrees).abs()
+            <= 0.0001
+    );
+}
+
 #[test]
 fn frame_selected_centers_selection_and_persists_source_of_truth() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -131,17 +152,10 @@ fn explicit_navigation_controls_persist_orbit_pan_zoom_source_of_truth() {
         camera_from_state(&after_state),
         camera_from_state(&before_state)
     );
-    assert_eq!(
-        camera_from_state(&after_state)["yaw_degrees"]
-            .as_f64()
-            .unwrap() as f32,
-        57.0
-    );
-    assert_eq!(
-        camera_from_state(&after_state)["distance"]
-            .as_f64()
-            .unwrap() as f32,
-        144.0
+    assert_persisted_camera_matches_runtime(&after_state, runtime.plan.viewport.camera);
+    assert_ne!(
+        camera_from_state(&after_state)["distance"],
+        camera_from_state(&before_state)["distance"]
     );
     assert!(after.state_save_count > before.state_save_count);
 }

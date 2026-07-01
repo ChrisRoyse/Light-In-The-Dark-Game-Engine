@@ -52,7 +52,7 @@ const CITADEL_PLACEMENTS: [CitadelPlacement; 14] = [
     structure("room-large.glb", 0.0, 0.0, -15.0, 3.5, 17.0, 15.0),
     structure("room-wide.glb", -24.0, 0.0, -2.0, 3.2, 28.0, 12.0),
     structure("room-small.glb", 23.0, 0.0, -2.0, 3.3, -18.0, 9.0),
-    structure("stairs-wide.glb", 3.0, 0.0, -37.0, 3.5, 0.0, 9.0),
+    structure("stairs.glb", 3.0, 0.0, -37.0, 3.5, 0.0, 9.0),
     structure("corridor-wide.glb", 0.0, 0.0, 14.0, 3.1, 20.0, 9.0),
     structure("corridor-wide-corner.glb", -25.0, 0.0, 15.0, 3.1, 45.0, 8.0),
     structure(

@@ -94,7 +94,7 @@ const POLYHAVEN_PLACEMENTS: [PolyhavenPlacement; 8] = [
         [0.19, 0.25, 0.34, 0.0],
     ),
     placement(
-        "sources/polyhaven/models/rock_face_02/2k/rock_face_02_2k.gltf",
+        "sources/polyhaven/models/stone_01/2k/stone_01_2k.gltf",
         37.0,
         -15.0,
         -58.0,

@@ -32,7 +32,7 @@ pub(super) fn kenney_skyline_placements() -> &'static [KenneyPlacement] {
 
 const KENNEY_SKYLINE_PLACEMENTS: [KenneyPlacement; 6] = [
     placement(
-        "tower-square-build-f.glb",
+        "tower-square-middle-a.glb",
         -52.0,
         -4.0,
         -58.0,
@@ -54,7 +54,7 @@ const KENNEY_SKYLINE_PLACEMENTS: [KenneyPlacement; 6] = [
         ROOF_TINT,
     ),
     placement(
-        "tower-round-build-f.glb",
+        "tower-round-middle-a.glb",
         52.0,
         -4.5,
         -56.0,
@@ -65,7 +65,7 @@ const KENNEY_SKYLINE_PLACEMENTS: [KenneyPlacement; 6] = [
         STONE_TINT,
     ),
     placement(
-        "tower-round-top-c.glb",
+        "tower-square-roof-c.glb",
         52.0,
         25.9,
         -56.0,
@@ -87,7 +87,7 @@ const KENNEY_SKYLINE_PLACEMENTS: [KenneyPlacement; 6] = [
         WOOD_TINT,
     ),
     placement(
-        "tower-round-crystals.glb",
+        "detail-crystal-large.glb",
         0.0,
         17.5,
         -68.0,

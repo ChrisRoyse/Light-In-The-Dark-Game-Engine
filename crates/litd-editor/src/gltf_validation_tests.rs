@@ -17,6 +17,8 @@ fn validates_real_polyhaven_gltf_and_dependencies() {
     assert_eq!(report.primitive_count, 1);
     assert_eq!(report.vertex_count, 80_238);
     assert_eq!(report.index_count, 460_416);
+    assert_eq!(report.triangle_count, 153_472);
+    assert_eq!(report.degenerate_triangle_count, 0);
     assert_eq!(report.buffer_count, 1);
     assert_eq!(report.image_count, 3);
     assert_eq!(report.dependencies.len(), 4);
@@ -26,12 +28,43 @@ fn validates_real_polyhaven_gltf_and_dependencies() {
             .contains(&"sources/polyhaven/models/mountainside/2k/mountainside.bin".to_string())
     );
     println!(
-        "gltf_happy meshes={} primitives={} vertices={} indices={} deps={}",
+        "gltf_happy meshes={} primitives={} vertices={} indices={} triangles={} degenerates={} deps={}",
         report.mesh_count,
         report.primitive_count,
         report.vertex_count,
         report.index_count,
+        report.triangle_count,
+        report.degenerate_triangle_count,
         report.dependencies.join("|")
+    );
+}
+
+#[test]
+fn real_degenerate_glb_fails_loud_with_source_context() {
+    let path = PathBuf::from(
+        r"C:\code\GameEditor\local-asset-vault\extracted\kenney\game-kit\castle-kit\Models\GLB_format\wall.glb",
+    );
+    println!(
+        "edge=real_degenerate_glb before_exists={} path={}",
+        path.exists(),
+        path.display()
+    );
+
+    let error = validate_gltf_source(
+        &path,
+        "extracted/kenney/game-kit/castle-kit/Models/GLB_format/wall.glb",
+    )
+    .unwrap_err()
+    .to_string();
+
+    assert!(error.contains("editor.asset_product.gltf.geometry.degenerate_triangles"));
+    assert!(error.contains("wall.glb"));
+    assert!(error.contains("mesh 0 primitive 0"));
+    assert!(error.contains("clean or replace the source asset before import"));
+    println!(
+        "edge=real_degenerate_glb after_exists={} error={}",
+        path.exists(),
+        error
     );
 }
 

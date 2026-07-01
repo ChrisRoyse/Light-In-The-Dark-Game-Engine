@@ -4,7 +4,9 @@ use std::{
     path::{Component, Path},
 };
 
-use litd_engine::EngineError;
+use litd_engine::{EngineError, math::Vec3};
+
+const DEGENERATE_TRIANGLE_AREA_EPSILON_SQUARED: f32 = 1.0e-20;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GltfValidationReport {
@@ -12,6 +14,8 @@ pub struct GltfValidationReport {
     pub primitive_count: usize,
     pub vertex_count: usize,
     pub index_count: usize,
+    pub triangle_count: usize,
+    pub degenerate_triangle_count: usize,
     pub buffer_count: usize,
     pub image_count: usize,
     pub dependencies: Vec<String>,
@@ -65,6 +69,17 @@ pub fn validate_gltf_source(
     let mut index_count = 0;
     for mesh in document.meshes() {
         for primitive in mesh.primitives() {
+            if primitive.mode() != gltf::mesh::Mode::Triangles {
+                return invalid_gltf(
+                    "primitive.mode",
+                    format!(
+                        "{source_relative_path} mesh {} primitive {} uses unsupported mode {:?}; editor imports require triangle primitives",
+                        mesh.index(),
+                        primitive.index(),
+                        primitive.mode()
+                    ),
+                );
+            }
             primitive_count += 1;
             let reader = primitive.reader(|buffer| Some(&buffers[buffer.index()]));
             let positions =
@@ -74,15 +89,47 @@ pub fn validate_gltf_source(
                         field: "editor.asset_product.gltf.positions".to_string(),
                         reason: format!("primitive {primitive_count} is missing POSITION data"),
                     })?;
-            let vertices = positions.count();
-            if vertices == 0 {
+            let positions = positions.collect::<Vec<_>>();
+            validate_positions(
+                &positions,
+                source_relative_path,
+                mesh.index(),
+                primitive.index(),
+            )?;
+            if positions.is_empty() {
                 return invalid_gltf("positions", "POSITION accessor is empty");
             }
-            vertex_count += vertices;
-            index_count += reader
+            vertex_count += positions.len();
+            let indices = reader
                 .read_indices()
-                .map(|indices| indices.into_u32().count())
-                .unwrap_or(vertices);
+                .map(|indices| indices.into_u32().collect::<Vec<_>>())
+                .unwrap_or_else(|| (0..positions.len() as u32).collect());
+            if indices.is_empty() || indices.len() % 3 != 0 {
+                return invalid_gltf(
+                    "indices",
+                    format!(
+                        "{source_relative_path} mesh {} primitive {} has {} indices; triangle primitives require a non-empty index count divisible by 3",
+                        mesh.index(),
+                        primitive.index(),
+                        indices.len()
+                    ),
+                );
+            }
+            validate_indices(
+                &indices,
+                positions.len(),
+                source_relative_path,
+                mesh.index(),
+                primitive.index(),
+            )?;
+            reject_degenerate_triangles(
+                &indices,
+                &positions,
+                source_relative_path,
+                mesh.index(),
+                primitive.index(),
+            )?;
+            index_count += indices.len();
         }
     }
     let mesh_count = document.meshes().count();
@@ -100,10 +147,93 @@ pub fn validate_gltf_source(
         primitive_count,
         vertex_count,
         index_count,
+        triangle_count: index_count / 3,
+        degenerate_triangle_count: 0,
         buffer_count: buffers.len(),
         image_count: images.len(),
         dependencies,
     })
+}
+
+fn validate_positions(
+    positions: &[[f32; 3]],
+    source_relative_path: &str,
+    mesh_index: usize,
+    primitive_index: usize,
+) -> Result<(), EngineError> {
+    for (position_index, position) in positions.iter().enumerate() {
+        if position.iter().any(|value| !value.is_finite()) {
+            return invalid_gltf(
+                "positions",
+                format!(
+                    "{source_relative_path} mesh {mesh_index} primitive {primitive_index} POSITION[{position_index}] contains non-finite data"
+                ),
+            );
+        }
+    }
+    Ok(())
+}
+
+fn validate_indices(
+    indices: &[u32],
+    vertex_count: usize,
+    source_relative_path: &str,
+    mesh_index: usize,
+    primitive_index: usize,
+) -> Result<(), EngineError> {
+    for (index_offset, index) in indices.iter().copied().enumerate() {
+        if index as usize >= vertex_count {
+            return invalid_gltf(
+                "indices",
+                format!(
+                    "{source_relative_path} mesh {mesh_index} primitive {primitive_index} index[{index_offset}]={index} exceeds POSITION count {vertex_count}"
+                ),
+            );
+        }
+    }
+    Ok(())
+}
+
+fn reject_degenerate_triangles(
+    indices: &[u32],
+    positions: &[[f32; 3]],
+    source_relative_path: &str,
+    mesh_index: usize,
+    primitive_index: usize,
+) -> Result<(), EngineError> {
+    let mut degenerate_count = 0;
+    let mut first_triangle_index = 0;
+    let mut first_indices = [0_u32; 3];
+    for (triangle_index, triangle) in indices.chunks_exact(3).enumerate() {
+        if triangle_is_degenerate(triangle, positions) {
+            if degenerate_count == 0 {
+                first_triangle_index = triangle_index;
+                first_indices = [triangle[0], triangle[1], triangle[2]];
+            }
+            degenerate_count += 1;
+        }
+    }
+    if degenerate_count > 0 {
+        return invalid_gltf(
+            "geometry.degenerate_triangles",
+            format!(
+                "{source_relative_path} mesh {mesh_index} primitive {primitive_index} contains {degenerate_count} degenerate triangle(s); first_triangle={first_triangle_index}; first_indices={},{},{}; clean or replace the source asset before import",
+                first_indices[0], first_indices[1], first_indices[2],
+            ),
+        );
+    }
+    Ok(())
+}
+
+fn triangle_is_degenerate(triangle: &[u32], positions: &[[f32; 3]]) -> bool {
+    if triangle[0] == triangle[1] || triangle[1] == triangle[2] || triangle[0] == triangle[2] {
+        return true;
+    }
+    let a = Vec3::from_array(positions[triangle[0] as usize]);
+    let b = Vec3::from_array(positions[triangle[1] as usize]);
+    let c = Vec3::from_array(positions[triangle[2] as usize]);
+    let area_squared = (b - a).cross(c - a).length_squared();
+    !area_squared.is_finite() || area_squared <= DEGENERATE_TRIANGLE_AREA_EPSILON_SQUARED
 }
 
 fn collect_dependencies(

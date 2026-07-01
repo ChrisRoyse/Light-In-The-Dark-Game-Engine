@@ -43,6 +43,7 @@ impl EditorShellRuntime {
         report: &EditorAssetSceneReport,
     ) -> Result<(), EngineError> {
         self.world_scene_primitives = report.triangle_count as u32;
+        self.world_scene_degenerate_triangle_count = report.degenerate_triangle_count;
         self.foliage = report.foliage.clone();
         self.minimap = EditorMinimapModel::from_scene_report(report)?;
         self.world_scene_reload_count = self.world_scene_reload_count.saturating_add(1);

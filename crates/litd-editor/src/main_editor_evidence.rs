@@ -110,6 +110,7 @@ impl EditorShellRuntime {
             inspector_reattach_count: self.inspector_reattach_count,
             operational_control_count: self.operational_control_count(),
             world_scene_primitives: self.world_scene_primitives,
+            world_scene_degenerate_triangle_count: self.world_scene_degenerate_triangle_count,
             foliage: self.foliage.clone(),
             foliage_brush_action_count: self.foliage_brush_action_count(),
             foliage_brush_last_action: self.foliage_brush_last_action().to_string(),

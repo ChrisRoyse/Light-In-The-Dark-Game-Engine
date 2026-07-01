@@ -22,6 +22,7 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_inspector_reattach_count={}\n\
          shell_operational_control_count={}\n\
          shell_world_scene_primitives={}\n\
+         shell_world_scene_degenerate_triangle_count={}\n\
          shell_foliage_config_present={}\n\
          shell_foliage_config_id={}\n\
          shell_foliage_tileset_id={}\n\
@@ -201,6 +202,7 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.inspector_reattach_count,
         evidence.operational_control_count,
         evidence.world_scene_primitives,
+        evidence.world_scene_degenerate_triangle_count,
         foliage.present,
         foliage.config_id,
         foliage.tileset_id,

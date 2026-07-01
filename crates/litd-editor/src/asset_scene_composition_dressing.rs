@@ -35,7 +35,7 @@ const KAYKIT_PILLAR: &str = "sources/kaykit/game-kit/KayKit-Halloween-Bits-1.0/a
 
 const DRESSING_PLACEMENTS: [DressingPlacement; 28] = [
     fire(
-        "extracted/quaternius/manual-game-kit/fantasypropsmegakit/Fantasy_Props_MegaKit_Standard/Exports/glTF/Torch_Metal.gltf",
+        "extracted/quaternius/manual-game-kit/fantasypropsmegakit/Fantasy_Props_MegaKit_Standard/Exports/glTF/CandleStick_Stand.gltf",
         -15.0,
         4.4,
         -32.0,
@@ -44,7 +44,7 @@ const DRESSING_PLACEMENTS: [DressingPlacement; 28] = [
         4.0,
     ),
     fire(
-        "extracted/quaternius/manual-game-kit/fantasypropsmegakit/Fantasy_Props_MegaKit_Standard/Exports/glTF/Torch_Metal.gltf",
+        "extracted/quaternius/manual-game-kit/fantasypropsmegakit/Fantasy_Props_MegaKit_Standard/Exports/glTF/CandleStick_Triple.gltf",
         16.0,
         4.4,
         -32.0,
@@ -98,7 +98,7 @@ const DRESSING_PLACEMENTS: [DressingPlacement; 28] = [
         3.7,
     ),
     crystal(
-        "sources/quaternius/game-kit/cubeworldkit/Blocks/glTF/Block_Crystal.gltf",
+        "sources/quaternius/game-kit/cubeworldkit/Environment/glTF/Crystal_Big.gltf",
         37.0,
         0.8,
         30.0,

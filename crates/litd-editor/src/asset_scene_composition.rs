@@ -483,6 +483,7 @@ pub(super) fn load_composed_editor_world_asset_scene_with_foliage_brush_path(
             vertex_count,
             index_count,
             triangle_count: index_count / 3,
+            degenerate_triangle_count: stats.degenerate_triangle_count,
             mesh_primitives,
             fitted_bounds_min: bounds_min.to_array(),
             fitted_bounds_max: bounds_max.to_array(),

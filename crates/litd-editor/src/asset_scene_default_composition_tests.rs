@@ -46,6 +46,7 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
     assert_eq!(report.metallic_roughness_texture_bytes, 67_108_864);
     assert!(report.vertex_count > 10_000);
     assert_eq!(report.index_count % 3, 0);
+    assert_eq!(report.degenerate_triangle_count, 0);
     assert!(report.triangle_count > 75_000);
     assert!(
         report.triangle_count <= 1_048_576,
@@ -169,7 +170,7 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
     assert_eq!(count_points(&report, "ed11_foliage_patch"), 18);
     assert_eq!(count_points(&report, "ed11_selection_halo"), 2);
     println!(
-        "asset_scene_default_composition source={} sha={} dependencies={} materials={} textures={} images={} vertices={} indices={} triangles={} primitives={} bounds_min={:?} bounds_max={:?} map_kind={} map_features={} foliage_config={} foliage_sha={} foliage_clumps={}/{}",
+        "asset_scene_default_composition source={} sha={} dependencies={} materials={} textures={} images={} vertices={} indices={} triangles={} degenerates={} primitives={} bounds_min={:?} bounds_max={:?} map_kind={} map_features={} foliage_config={} foliage_sha={} foliage_clumps={}/{}",
         report.source_relative_path,
         report.source_sha256,
         report.dependency_count,
@@ -179,6 +180,7 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
         report.vertex_count,
         report.index_count,
         report.triangle_count,
+        report.degenerate_triangle_count,
         report.mesh_primitives,
         report.fitted_bounds_min,
         report.fitted_bounds_max,

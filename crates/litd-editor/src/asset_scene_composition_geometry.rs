@@ -8,7 +8,6 @@ use litd_engine::{
         EditorWorldVertex,
     },
 };
-use tracing::warn;
 
 use crate::{asset_vault::AssetVaultRecord, gltf_validation::validate_gltf_source};
 
@@ -276,16 +275,19 @@ fn append_primitive(
         texture_atlas.region_for_material(&material, source_relative_path, images)?;
 
     let mut valid_triangle_count = 0;
-    let mut degenerate_triangle_count = 0;
-    for triangle in indices.chunks(3) {
+    for (triangle_index, triangle) in indices.chunks(3).enumerate() {
         let world_points = [
             transform_point(transform, position_at(&positions, triangle[0])?)?,
             transform_point(transform, position_at(&positions, triangle[1])?)?,
             transform_point(transform, position_at(&positions, triangle[2])?)?,
         ];
         let Some(flat_normal) = triangle_normal(world_points, source_relative_path)? else {
-            degenerate_triangle_count += 1;
-            continue;
+            return invalid_composition(
+                "gltf.triangles",
+                format!(
+                    "{source_relative_path} produced a degenerate triangle after placement transform at primitive triangle {triangle_index}; clean or replace the source asset before import"
+                ),
+            );
         };
         let base = checked_vertex_base(build.vertices.len())?;
         for (corner, index) in triangle.iter().copied().enumerate() {
@@ -311,19 +313,9 @@ fn append_primitive(
     if valid_triangle_count == 0 {
         return invalid_composition(
             "gltf.triangles",
-            format!(
-                "{source_relative_path} primitive produced no renderable triangles after culling {degenerate_triangle_count} degenerate triangles"
-            ),
-        );
-    }
-    if degenerate_triangle_count > 0 {
-        warn!(
-            source_relative_path,
-            valid_triangle_count,
-            degenerate_triangle_count,
-            "culled degenerate triangles while importing editor composition asset"
+            format!("{source_relative_path} primitive produced no renderable triangles"),
         );
     }
     build.mesh_primitives += 1;
-    Ok(degenerate_triangle_count)
+    Ok(0)
 }

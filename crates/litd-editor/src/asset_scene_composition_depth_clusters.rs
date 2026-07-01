@@ -56,7 +56,7 @@ const DEPTH_CLUSTER_PLACEMENTS: [DepthClusterPlacement; 24] = [
         10.0,
     ),
     skyline_tower(
-        castle!("tower-hexagon-top.glb"),
+        castle!("tower-hexagon-roof.glb"),
         -70.0,
         13.8,
         -66.0,
@@ -74,7 +74,7 @@ const DEPTH_CLUSTER_PLACEMENTS: [DepthClusterPlacement; 24] = [
         9.6,
     ),
     skyline_tower(
-        castle!("tower-square-top-roof-high.glb"),
+        castle!("tower-hexagon-roof-secondary.glb"),
         70.0,
         12.8,
         -64.0,
@@ -92,7 +92,7 @@ const DEPTH_CLUSTER_PLACEMENTS: [DepthClusterPlacement; 24] = [
         12.0,
     ),
     skyline_wall(
-        castle!("wall-corner-half.glb"),
+        castle!("wall-corner-slant.glb"),
         -43.0,
         -3.0,
         -68.0,
@@ -101,7 +101,7 @@ const DEPTH_CLUSTER_PLACEMENTS: [DepthClusterPlacement; 24] = [
         8.8,
     ),
     skyline_wall(
-        castle!("wall-corner-half.glb"),
+        castle!("wall-corner.glb"),
         43.0,
         -3.0,
         -68.0,
@@ -120,7 +120,7 @@ const DEPTH_CLUSTER_PLACEMENTS: [DepthClusterPlacement; 24] = [
     ),
     skyline_wall(castle!("wall-stud.glb"), 24.0, -2.4, -70.0, 13.0, 8.0, 6.0),
     skyline_banner(
-        castle!("flag-banner-long.glb"),
+        castle!("flag-pennant.glb"),
         -78.0,
         17.0,
         -62.0,
