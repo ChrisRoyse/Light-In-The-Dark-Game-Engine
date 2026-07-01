@@ -41,6 +41,8 @@ fn recorded_surface() -> Arc<CalyxMetrics> {
     surface.set_anneal_improvement("beamwidth", 1.15);
     surface.set_vram_budget(4096, 8192);
     surface.record_zfs_integrity(&ZfsIntegritySnapshot {
+        source_supported: true,
+        unsupported_code: None,
         datasets: vec![ZfsDatasetChecksum {
             dataset: "hotpool/calyx".to_string(),
             enabled: true,
@@ -136,6 +138,14 @@ fn full_surface_served_over_real_http_with_recorded_values() {
     assert_line(&body, "calyx_vram_budget_limit_mib 8192");
 
     // ZFS integrity snapshot sourced from the same recording API the daemon uses.
+    assert_line(
+        &body,
+        "calyx_zfs_integrity_source_supported{source=\"zfs-cli\"} 1",
+    );
+    assert_line(
+        &body,
+        "calyx_zfs_integrity_unsupported{code=\"CALYX_ZFS_INTEGRITY_UNSUPPORTED\",source=\"zfs-cli\"} 0",
+    );
     assert_line(&body, "calyx_zfs_pool_healthy{pool=\"hotpool\"} 1");
     assert_line(&body, "calyx_zfs_cksum_errors_total{pool=\"hotpool\"} 0");
     assert_line(&body, "calyx_zfs_scrub_age_seconds{pool=\"hotpool\"} 86400");
