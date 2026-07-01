@@ -26,6 +26,9 @@ wide.workspace = true
 criterion.workspace = true
 proptest.workspace = true
 
+[build-dependencies]
+find-msvc-tools = "=0.1.9"
+
 [[bench]]
 name = "bench_admission_overhead"
 harness = false

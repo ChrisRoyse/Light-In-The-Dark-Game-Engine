@@ -596,6 +596,7 @@ dependencies = [
  "calyx-core",
  "criterion",
  "cudarc 0.19.7",
+ "find-msvc-tools",
  "nvml-wrapper",
  "proptest",
  "rand 0.8.6",
