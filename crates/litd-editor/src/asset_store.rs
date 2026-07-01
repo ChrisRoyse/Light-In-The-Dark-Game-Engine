@@ -292,7 +292,7 @@ fn product_kind_for_path(relative_path: &str) -> Result<AssetProductKind, Engine
         .as_deref()
     {
         Some("fbx" | "obj" | "glb" | "gltf") => Ok(AssetProductKind::Mesh),
-        Some("png" | "jpg" | "jpeg" | "ktx2") => Ok(AssetProductKind::Texture),
+        Some("png" | "jpg" | "jpeg" | "ktx2" | "basis") => Ok(AssetProductKind::Texture),
         Some("wav" | "ogg" | "flac") => Ok(AssetProductKind::Audio),
         _ => asset_store_error("source.extension", "unsupported asset handle extension"),
     }

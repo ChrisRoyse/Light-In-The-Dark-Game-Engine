@@ -254,7 +254,7 @@ pub fn validate_model_assignment(
 fn product_kind_for_path(relative_path: &str) -> Result<AssetProductKind, EngineError> {
     match extension(relative_path).as_deref() {
         Some("fbx" | "obj" | "glb" | "gltf") => Ok(AssetProductKind::Mesh),
-        Some("png" | "jpg" | "jpeg" | "ktx2") => Ok(AssetProductKind::Texture),
+        Some("png" | "jpg" | "jpeg" | "ktx2" | "basis") => Ok(AssetProductKind::Texture),
         Some("wav" | "ogg" | "flac") => Ok(AssetProductKind::Audio),
         _ => invalid_asset_product("source.extension", "unsupported asset product extension"),
     }

@@ -336,7 +336,20 @@ impl AssetVaultRecord {
             .map(|value| value.to_ascii_lowercase());
         matches!(
             extension.as_deref(),
-            Some("fbx" | "obj" | "glb" | "gltf" | "png" | "jpg" | "jpeg" | "wav" | "ogg" | "flac")
+            Some(
+                "fbx"
+                    | "obj"
+                    | "glb"
+                    | "gltf"
+                    | "png"
+                    | "jpg"
+                    | "jpeg"
+                    | "ktx2"
+                    | "basis"
+                    | "wav"
+                    | "ogg"
+                    | "flac",
+            )
         )
     }
 

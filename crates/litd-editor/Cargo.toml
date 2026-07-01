@@ -20,9 +20,11 @@ calyx-sextant = { path = "../../Calyx/crates/calyx-sextant" }
 egui.workspace = true
 egui-wgpu.workspace = true
 egui-winit.workspace = true
+basis-universal.workspace = true
 gltf.workspace = true
 hound.workspace = true
 image.workspace = true
+ktx2.workspace = true
 lewton.workspace = true
 litd-engine.workspace = true
 pollster.workspace = true

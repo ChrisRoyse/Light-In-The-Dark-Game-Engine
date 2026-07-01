@@ -56,6 +56,7 @@ mod terrain_bulk_types;
 pub mod terrain_heightmap;
 pub mod terrain_pathing;
 pub mod terrain_variation;
+pub mod texture_import;
 pub mod viewport_transform;
 pub mod world_content_coverage;
 pub mod world_creation;
