@@ -58,6 +58,7 @@ pub mod terrain_pathing;
 pub mod terrain_variation;
 pub mod texture_import;
 pub mod vfx_editor;
+pub mod vfx_library;
 pub mod vfx_text_generation;
 pub mod viewport_transform;
 pub mod world_content_coverage;
