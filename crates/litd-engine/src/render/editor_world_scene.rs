@@ -312,6 +312,14 @@ impl EditorWorldSceneBuffers {
         })
     }
 
+    pub fn vertices(&self) -> &[EditorWorldVertex] {
+        &self.vertices
+    }
+
+    pub fn indices(&self) -> &[u32] {
+        &self.indices
+    }
+
     pub(super) fn metadata(&self) -> EditorWorldSceneMetadata {
         self.metadata.clone()
     }

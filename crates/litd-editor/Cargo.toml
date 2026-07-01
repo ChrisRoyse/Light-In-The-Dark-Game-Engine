@@ -24,6 +24,7 @@ basis-universal.workspace = true
 gltf.workspace = true
 hound.workspace = true
 image.workspace = true
+meshopt.workspace = true
 ktx2.workspace = true
 lewton.workspace = true
 litd-engine.workspace = true

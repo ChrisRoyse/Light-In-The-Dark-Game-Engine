@@ -4,6 +4,7 @@ pub mod agent_latency_budget;
 pub mod agent_skills;
 pub mod animation_catalog;
 pub mod asset_constellations;
+pub mod asset_lod;
 pub mod asset_placement;
 pub mod asset_previewer;
 pub mod asset_products;
