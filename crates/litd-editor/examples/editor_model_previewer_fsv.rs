@@ -14,7 +14,7 @@ use litd_editor::{
 };
 use sha2::{Digest, Sha256};
 
-const ANIMATED_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/chest.glb";
+const ANIMATED_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/gate.glb";
 const REAL_AUDIO: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -101,7 +101,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              animated_triangles={}\n\
              animated_bounds_min={:?}\n\
              animated_bounds_max={:?}\n\
-             runtime_readback_contains_chest={}\n\
+             runtime_readback_contains_gate={}\n\
              runtime_readback_contains_open={}\n\
              runtime_readback_contains_selected_none={}\n\
              runtime_readback_contains_renderer={}\n\

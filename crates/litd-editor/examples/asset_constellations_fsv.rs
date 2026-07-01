@@ -14,7 +14,7 @@ const LEELA_GLTF: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/g
 const KAYKIT_GLB: &str = "sources/kaykit/game-kit/KayKit-Dungeon-Remastered-1.0/addons/kaykit_dungeon_remastered/Assets/gltf/floor_dirt_large_rocky.gltf.glb";
 const KAYKIT_TEXTURE: &str = "sources/kaykit/game-kit/KayKit-Dungeon-Remastered-1.0/addons/kaykit_dungeon_remastered/Assets/texture/dungeon_texture.png";
 const FOOTSTEP_OGG: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg";
-const CHEST_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/chest.glb";
+const GATE_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/gate.glb";
 const MOUNTAINSIDE_GLTF: &str = "sources/polyhaven/models/mountainside/2k/mountainside_2k.gltf";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -120,16 +120,16 @@ fn asset<'a>(index: &'a AssetConstellationIndex, path: &str) -> &'a AssetMultimo
 }
 
 fn corrupt_mesh_edge() -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let mut record = real_record(CHEST_GLB)?;
+    let mut record = real_record(GATE_GLB)?;
     let dir = env::temp_dir().join(format!(
         "litd-issue1233-fsv-corrupt-mesh-{}",
         std::process::id()
     ));
     fs::create_dir_all(&dir)?;
-    let corrupt_path = dir.join("chest.glb");
+    let corrupt_path = dir.join("gate.glb");
     fs::write(&corrupt_path, vec![b'{'; record.bytes_on_disk as usize])?;
     let before = json!({
-        "source_record": CHEST_GLB,
+        "source_record": GATE_GLB,
         "corrupt_path": corrupt_path,
         "corrupt_exists": corrupt_path.exists(),
         "corrupt_bytes": fs::metadata(&corrupt_path)?.len()

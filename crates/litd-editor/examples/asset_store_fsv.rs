@@ -7,7 +7,7 @@ use litd_editor::{
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
-const MESH_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/chest.glb";
+const MESH_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/gate.glb";
 const TEXTURE_PNG: &str = "sources/kaykit/game-kit/KayKit-Dungeon-Remastered-1.0/addons/kaykit_dungeon_remastered/Assets/texture/dungeon_texture.png";
 const AUDIO_OGG: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg";
 

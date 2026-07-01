@@ -11,7 +11,7 @@ use serde_json::json;
 
 const STAN_GLTF: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 const LEELA_GLTF: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Leela.gltf";
-const CHEST_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/chest.glb";
+const GATE_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/gate.glb";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -22,12 +22,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let stan = real_record(STAN_GLTF)?;
     let leela = real_record(LEELA_GLTF)?;
-    let chest = real_record(CHEST_GLB)?;
+    let gate = real_record(GATE_GLB)?;
     let stan_index = build_animation_clip_index_from_records(std::slice::from_ref(&stan))?;
     let leela_index = build_animation_clip_index_from_records(std::slice::from_ref(&leela))?;
-    let mixed_index = build_animation_clip_index_from_records(&[stan, leela, chest])?;
+    let gate_index = build_animation_clip_index_from_records(std::slice::from_ref(&gate))?;
+    let mixed_index = build_animation_clip_index_from_records(&[stan, leela, gate])?;
     let stan_rig = stan_index.rigs.first().expect("stan rig").clone();
     let leela_rig = leela_index.rigs.first().expect("leela rig").clone();
+    let gate_rig = gate_index.rigs.first().expect("gate rig").clone();
 
     let happy = search_animation_clips(
         &stan_index,
@@ -88,6 +90,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "stan_clip_count": stan_index.clip_count,
             "stan_rig": stan_rig,
             "leela_rig": leela_rig,
+            "gate_source": GATE_GLB,
+            "gate_clip_count": gate_index.clip_count,
+            "gate_rig": gate_rig,
         },
         "happy_path": summarize_result(&happy),
         "edges": [

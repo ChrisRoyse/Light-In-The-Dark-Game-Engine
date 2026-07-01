@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 
 const MOUNTAINSIDE_GLTF: &str = "sources/polyhaven/models/mountainside/2k/mountainside_2k.gltf";
 const STAN_GLTF: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
-const CHEST_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/chest.glb";
+const GATE_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/gate.glb";
 const FOOTSTEP_OGG: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -26,7 +26,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let textured = import_gltf_asset_receipt(&real_product(&catalog, MOUNTAINSIDE_GLTF)?)?;
     let skinned = import_gltf_asset_receipt(&real_product(&catalog, STAN_GLTF)?)?;
-    let glb = import_gltf_asset_receipt(&real_product(&catalog, CHEST_GLB)?)?;
+    let glb = import_gltf_asset_receipt(&real_product(&catalog, GATE_GLB)?)?;
     let tampered_sha = edge_tampered_sha(&catalog, &path)?;
     let non_mesh = edge_non_mesh(&catalog, &path)?;
     let missing_file = edge_missing_file(&catalog, &path)?;
@@ -101,7 +101,7 @@ fn edge_tampered_sha(
     catalog: &AssetVaultCatalog,
     artifact_path: &Path,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let mut product = real_product(catalog, CHEST_GLB)?;
+    let mut product = real_product(catalog, GATE_GLB)?;
     let before = source_truth_state(catalog, artifact_path)?;
     let expected_sha = product.source_sha256.clone();
     product.source_sha256 = "0".repeat(64);
@@ -113,7 +113,7 @@ fn edge_tampered_sha(
     Ok(json!({
         "edge": "tampered_manifest_sha",
         "before": before,
-        "action": {"source": CHEST_GLB, "manifest_sha": "0000000000000000000000000000000000000000000000000000000000000000"},
+        "action": {"source": GATE_GLB, "manifest_sha": "0000000000000000000000000000000000000000000000000000000000000000"},
         "after": after,
         "source_after": source_after,
         "expected_real_sha": expected_sha,
@@ -146,7 +146,7 @@ fn edge_missing_file(
     catalog: &AssetVaultCatalog,
     artifact_path: &Path,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-    let mut product = real_product(catalog, CHEST_GLB)?;
+    let mut product = real_product(catalog, GATE_GLB)?;
     let before = source_truth_state(catalog, artifact_path)?;
     product.source_absolute_path = artifact_path
         .parent()
@@ -162,7 +162,7 @@ fn edge_missing_file(
     Ok(json!({
         "edge": "missing_physical_file",
         "before": before,
-        "action": {"source": CHEST_GLB, "missing_path": product.source_absolute_path},
+        "action": {"source": GATE_GLB, "missing_path": product.source_absolute_path},
         "after": after,
         "source_after": source_after,
         "source_unchanged": before == source_after
@@ -224,7 +224,7 @@ fn source_truth_state(
         "licenses": coverage.licenses,
         "textured": file_state(catalog, MOUNTAINSIDE_GLTF)?,
         "skinned": file_state(catalog, STAN_GLTF)?,
-        "glb": file_state(catalog, CHEST_GLB)?,
+        "glb": file_state(catalog, GATE_GLB)?,
         "audio_edge": file_state(catalog, FOOTSTEP_OGG)?,
         "artifact": path_state(artifact_path)?,
     }))

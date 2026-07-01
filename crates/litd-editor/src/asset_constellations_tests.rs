@@ -9,7 +9,7 @@ const LEELA_GLTF: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/g
 const KAYKIT_GLB: &str = "sources/kaykit/game-kit/KayKit-Dungeon-Remastered-1.0/addons/kaykit_dungeon_remastered/Assets/gltf/floor_dirt_large_rocky.gltf.glb";
 const KAYKIT_TEXTURE: &str = "sources/kaykit/game-kit/KayKit-Dungeon-Remastered-1.0/addons/kaykit_dungeon_remastered/Assets/texture/dungeon_texture.png";
 const FOOTSTEP_OGG: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg";
-const CHEST_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/chest.glb";
+const GATE_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/gate.glb";
 const MOUNTAINSIDE_GLTF: &str = "sources/polyhaven/models/mountainside/2k/mountainside_2k.gltf";
 
 #[test]
@@ -81,13 +81,13 @@ fn audio_only_asset_populates_audio_and_text_without_fake_visual_slots() {
 
 #[test]
 fn corrupt_mesh_is_rejected_before_constellation_success() {
-    let mut record = real_record(CHEST_GLB);
+    let mut record = real_record(GATE_GLB);
     let dir = env::temp_dir().join(format!(
         "litd-issue1233-corrupt-mesh-{}",
         std::process::id()
     ));
     fs::create_dir_all(&dir).unwrap();
-    let corrupt_path = dir.join("chest.glb");
+    let corrupt_path = dir.join("gate.glb");
     fs::write(&corrupt_path, vec![b'{'; record.bytes_on_disk as usize]).unwrap();
     println!(
         "issue1233 edge=corrupt_mesh before_path={} before_bytes={}",

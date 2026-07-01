@@ -12,7 +12,7 @@ use serde_json::json;
 
 const STAN_GLTF: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 const LEELA_GLTF: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Leela.gltf";
-const CHEST_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/chest.glb";
+const GATE_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/gate.glb";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -24,9 +24,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let before = path_state(&path);
 
     let happy_records =
-        real_records(&[STAN_GLTF, LEELA_GLTF, CHEST_GLB, DEFAULT_EDITOR_WORLD_GLTF])?;
-    let within_records = real_records(&[STAN_GLTF, LEELA_GLTF, CHEST_GLB])?;
-    let singleton_records = real_records(&[CHEST_GLB])?;
+        real_records(&[STAN_GLTF, LEELA_GLTF, GATE_GLB, DEFAULT_EDITOR_WORLD_GLTF])?;
+    let within_records = real_records(&[STAN_GLTF, LEELA_GLTF, GATE_GLB])?;
+    let singleton_records = real_records(&[GATE_GLB])?;
     let boundary_records = real_records(&[STAN_GLTF])?;
 
     let happy_settings = RenderBudgetGovernanceSettings {
@@ -72,7 +72,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "before": before,
         "happy_path": {
             "before": {
-                "records": [STAN_GLTF, LEELA_GLTF, CHEST_GLB, DEFAULT_EDITOR_WORLD_GLTF],
+                "records": [STAN_GLTF, LEELA_GLTF, GATE_GLB, DEFAULT_EDITOR_WORLD_GLTF],
                 "max_triangles_per_asset": happy_settings.max_triangles_per_asset,
                 "max_draw_calls_per_asset": happy_settings.max_draw_calls_per_asset,
                 "max_texture_bytes_per_asset": happy_settings.max_texture_bytes_per_asset
@@ -82,12 +82,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "edges": [
             {
                 "edge": "all_within_budget_reports_none",
-                "before": {"records": [STAN_GLTF, LEELA_GLTF, CHEST_GLB]},
+                "before": {"records": [STAN_GLTF, LEELA_GLTF, GATE_GLB]},
                 "after": summarize_report(&all_within)
             },
             {
                 "edge": "singleton_cluster_has_no_fake_group",
-                "before": {"records": [CHEST_GLB]},
+                "before": {"records": [GATE_GLB]},
                 "after": summarize_report(&singleton)
             },
             {

@@ -4,7 +4,7 @@ use crate::asset_vault::{AssetVaultCatalog, AssetVaultRecord};
 
 const STAN_GLTF: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 const LEELA_GLTF: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Leela.gltf";
-const CHEST_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/chest.glb";
+const GATE_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/gate.glb";
 
 #[test]
 fn search_finds_real_sword_attack_clip_by_description_frames_and_rig() {
@@ -109,7 +109,7 @@ fn retargetable_clip_is_flagged_for_same_biped_family() {
 
 #[test]
 fn unskinned_animation_indexes_but_does_not_match_biped_filter() {
-    let index = build_animation_clip_index_from_records(&[real_record(CHEST_GLB)]).unwrap();
+    let index = build_animation_clip_index_from_records(&[real_record(GATE_GLB)]).unwrap();
     assert_eq!(index.rig_count, 1);
     assert_eq!(
         index.rigs[0].rig_kind,
