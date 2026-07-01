@@ -36,6 +36,7 @@ pub mod localization;
 pub mod map_build;
 pub mod mcp_object_tools;
 pub mod mcp_render_tools;
+pub mod mcp_story_tools;
 pub mod mcp_tools;
 pub mod mcp_trigger_tools;
 pub mod mcp_vfx_tools;

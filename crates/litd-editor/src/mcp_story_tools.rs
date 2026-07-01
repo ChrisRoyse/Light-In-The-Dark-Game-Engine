@@ -1,0 +1,319 @@
+//! Real visual-story and lore MCP tool dispatch over persisted story state.
+
+use std::path::Path;
+
+use litd_engine::EngineError;
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde_json::{Value, json};
+
+use crate::mcp_tools::{McpDomainTool, default_mcp_domain_toolset_manifest};
+
+use self::mcp_story_tools_store::{
+    McpStoryState, McpStoryStateReadback, McpStoryToolLedgerReadback, McpStoryToolRecord,
+    load_or_create_mcp_story_state, write_mcp_story_state, write_mcp_story_tool_ledger,
+};
+
+#[path = "mcp_story_tools_store.rs"]
+pub(crate) mod mcp_story_tools_store;
+#[path = "mcp_story_tools_types.rs"]
+mod mcp_story_tools_types;
+#[path = "mcp_story_tools_validation.rs"]
+mod mcp_story_tools_validation;
+
+pub use mcp_story_tools_store::{
+    MCP_STORY_LEDGER_SCHEMA, MCP_STORY_STATE_SCHEMA, McpStoryToolLedger, read_mcp_story_state,
+    read_mcp_story_tool_ledger, validate_mcp_story_state, validate_mcp_story_tool_ledger,
+};
+pub use mcp_story_tools_types::{
+    CinematicBeat, CinematicStage, DialogueChoice, DialogueNode, DialogueTree, LoreContext,
+    QuestArc, QuestObjective, ReadStoryArgs, StageCinematicArgs, StoryCharacter,
+    UpsertDialogueQuestArgs, UpsertLoreContextArgs,
+};
+use mcp_story_tools_validation::{
+    validate_character, validate_cinematic, validate_dialogue, validate_lore, validate_quest,
+    validate_request_identity,
+};
+
+pub const UPSERT_DIALOGUE_QUEST_TOOL: &str = "litd.editor.story.upsert_dialogue_quest";
+pub const STAGE_CINEMATIC_TOOL: &str = "litd.editor.story.stage_cinematic";
+pub const UPSERT_LORE_CONTEXT_TOOL: &str = "litd.editor.lore.upsert_lore_context";
+pub const READ_STORY_TOOL: &str = "litd.editor.story.read_story";
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct McpStoryToolCallOutput {
+    pub tool_name: String,
+    pub operation_id: String,
+    pub source_of_truth: String,
+    pub result: Value,
+    pub state_readback: Option<McpStoryStateReadback>,
+    pub ledger_readback: Option<McpStoryToolLedgerReadback>,
+}
+
+pub fn call_mcp_story_tool(
+    tool_name: &str,
+    arguments: Value,
+) -> Result<McpStoryToolCallOutput, EngineError> {
+    let route = story_route(tool_name)?;
+    match tool_name {
+        UPSERT_DIALOGUE_QUEST_TOOL => upsert_dialogue_quest(route, arguments),
+        STAGE_CINEMATIC_TOOL => stage_cinematic(route, arguments),
+        UPSERT_LORE_CONTEXT_TOOL => upsert_lore_context(route, arguments),
+        READ_STORY_TOOL => read_story(route, arguments),
+        other => Err(invalid_mcp_story(
+            "tool_name",
+            format!("{other} is not a registered story/lore MCP tool"),
+        )),
+    }
+}
+
+fn upsert_dialogue_quest(
+    route: McpDomainTool,
+    arguments: Value,
+) -> Result<McpStoryToolCallOutput, EngineError> {
+    validate_mutating_route(&route)?;
+    let args: UpsertDialogueQuestArgs = parse_args(UPSERT_DIALOGUE_QUEST_TOOL, arguments)?;
+    validate_request_identity(&args.request_id, &args.requested_by)?;
+    let has_dialogue = args.dialogue.is_some();
+    if args.characters.is_empty() && !has_dialogue && args.quests.is_empty() {
+        return Err(invalid_mcp_story(
+            "dialogue_quest.inputs",
+            "at least one character, dialogue, or quest is required",
+        ));
+    }
+    let mut state = load_or_create_mcp_story_state(&args.state_path, &args.state_id)?;
+    for character in &args.characters {
+        validate_character(character)?;
+        upsert_by(
+            &mut state.characters,
+            |item| item.character_id == character.character_id,
+            character.clone(),
+        );
+    }
+    if let Some(dialogue) = args.dialogue {
+        validate_dialogue(&state, &dialogue)?;
+        upsert_by(
+            &mut state.dialogues,
+            |item| item.dialogue_id == dialogue.dialogue_id,
+            dialogue.clone(),
+        );
+    }
+    for quest in &args.quests {
+        validate_quest(&state, quest)?;
+        upsert_by(
+            &mut state.quests,
+            |item| item.quest_id == quest.quest_id,
+            quest.clone(),
+        );
+    }
+    state.update_count += 1;
+    finish_story_mutation(
+        route,
+        &args.state_path,
+        &args.ledger_path,
+        args.ledger_id,
+        &args.request_id,
+        &args.requested_by,
+        "upserted dialogue, characters, and quests",
+        state,
+        vec!["dialogue_quest".to_string()],
+    )
+}
+
+fn stage_cinematic(
+    route: McpDomainTool,
+    arguments: Value,
+) -> Result<McpStoryToolCallOutput, EngineError> {
+    validate_mutating_route(&route)?;
+    let args: StageCinematicArgs = parse_args(STAGE_CINEMATIC_TOOL, arguments)?;
+    validate_request_identity(&args.request_id, &args.requested_by)?;
+    let mut state = load_or_create_mcp_story_state(&args.state_path, &args.state_id)?;
+    validate_cinematic(&state, &args.cinematic)?;
+    upsert_by(
+        &mut state.cinematics,
+        |item| item.cinematic_id == args.cinematic.cinematic_id,
+        args.cinematic.clone(),
+    );
+    state.update_count += 1;
+    finish_story_mutation(
+        route,
+        &args.state_path,
+        &args.ledger_path,
+        args.ledger_id,
+        &args.request_id,
+        &args.requested_by,
+        "staged validated cinematic timeline",
+        state,
+        vec![args.cinematic.cinematic_id],
+    )
+}
+
+fn upsert_lore_context(
+    route: McpDomainTool,
+    arguments: Value,
+) -> Result<McpStoryToolCallOutput, EngineError> {
+    validate_mutating_route(&route)?;
+    let args: UpsertLoreContextArgs = parse_args(UPSERT_LORE_CONTEXT_TOOL, arguments)?;
+    validate_request_identity(&args.request_id, &args.requested_by)?;
+    validate_lore(&args.lore)?;
+    let mut state = load_or_create_mcp_story_state(&args.state_path, &args.state_id)?;
+    upsert_by(
+        &mut state.lore_contexts,
+        |item| item.lore_id == args.lore.lore_id,
+        args.lore.clone(),
+    );
+    state.update_count += 1;
+    finish_story_mutation(
+        route,
+        &args.state_path,
+        &args.ledger_path,
+        args.ledger_id,
+        &args.request_id,
+        &args.requested_by,
+        "upserted grounded lore context",
+        state,
+        vec![args.lore.lore_id],
+    )
+}
+
+fn read_story(
+    route: McpDomainTool,
+    arguments: Value,
+) -> Result<McpStoryToolCallOutput, EngineError> {
+    let args: ReadStoryArgs = parse_args(READ_STORY_TOOL, arguments)?;
+    let state_readback = read_mcp_story_state(&args.state_path)?;
+    Ok(output(
+        route,
+        "MCP story/lore state JSON",
+        json!({ "state_readback": state_readback }),
+        Some(state_readback),
+        None,
+    ))
+}
+
+fn finish_story_mutation(
+    route: McpDomainTool,
+    state_path: &Path,
+    ledger_path: &Path,
+    ledger_id: String,
+    request_id: &str,
+    requested_by: &str,
+    action_summary: &str,
+    state: McpStoryState,
+    affected_ids: Vec<String>,
+) -> Result<McpStoryToolCallOutput, EngineError> {
+    let state_readback = write_mcp_story_state(state_path, &state)?;
+    let record = McpStoryToolRecord {
+        request_id: request_id.to_string(),
+        requested_by: requested_by.to_string(),
+        tool_name: route.tool_name.clone(),
+        operation_id: route.operation_id.clone(),
+        state_path: state_path.display().to_string(),
+        state_sha256: state_readback.sha256.clone(),
+        state_bytes: state_readback.bytes,
+        action_summary: action_summary.to_string(),
+        affected_ids,
+        character_count: state_readback.character_count,
+        dialogue_count: state_readback.dialogue_count,
+        quest_count: state_readback.quest_count,
+        cinematic_count: state_readback.cinematic_count,
+        lore_context_count: state_readback.lore_context_count,
+    };
+    let ledger_readback = write_mcp_story_tool_ledger(ledger_path, ledger_id, record)?;
+    Ok(output(
+        route,
+        "MCP story/lore state JSON + story MCP ledger JSON",
+        json!({ "state_readback": state_readback }),
+        Some(state_readback),
+        Some(ledger_readback),
+    ))
+}
+
+fn output(
+    route: McpDomainTool,
+    source_of_truth: &str,
+    result: Value,
+    state_readback: Option<McpStoryStateReadback>,
+    ledger_readback: Option<McpStoryToolLedgerReadback>,
+) -> McpStoryToolCallOutput {
+    McpStoryToolCallOutput {
+        tool_name: route.tool_name,
+        operation_id: route.operation_id,
+        source_of_truth: source_of_truth.to_string(),
+        result,
+        state_readback,
+        ledger_readback,
+    }
+}
+
+fn story_route(tool_name: &str) -> Result<McpDomainTool, EngineError> {
+    let manifest = default_mcp_domain_toolset_manifest()?;
+    let domain = manifest
+        .domains
+        .into_iter()
+        .find(|domain| domain.domain_id == "visual_story")
+        .ok_or_else(|| invalid_mcp_story("domain", "missing visual_story domain"))?;
+    domain
+        .tools
+        .into_iter()
+        .find(|tool| tool.tool_name == tool_name)
+        .ok_or_else(|| {
+            invalid_mcp_story(
+                "tool_name",
+                format!("{tool_name} is not registered in visual_story"),
+            )
+        })
+}
+
+fn validate_mutating_route(route: &McpDomainTool) -> Result<(), EngineError> {
+    if !route.mutates_state
+        || !route.requires_lowering
+        || !route.requires_ward
+        || !route.records_ledger
+        || route.fsv_readback_tool_name != READ_STORY_TOOL
+    {
+        return Err(invalid_mcp_story(
+            "route",
+            format!("{} is not a guarded story/lore route", route.tool_name),
+        ));
+    }
+    Ok(())
+}
+
+fn upsert_by<T, F>(values: &mut Vec<T>, mut predicate: F, value: T)
+where
+    F: FnMut(&T) -> bool,
+{
+    if let Some(existing) = values.iter_mut().find(|existing| predicate(existing)) {
+        *existing = value;
+    } else {
+        values.push(value);
+    }
+}
+
+fn parse_args<T: DeserializeOwned>(tool_name: &str, value: Value) -> Result<T, EngineError> {
+    serde_json::from_value(value).map_err(|error| {
+        invalid_mcp_story(
+            "arguments",
+            format!("decode arguments for {tool_name}: {error}"),
+        )
+    })
+}
+
+pub(super) fn invalid_mcp_story(
+    field: impl Into<String>,
+    reason: impl Into<String>,
+) -> EngineError {
+    let field = format!("editor.mcp_story_tools.{}", field.into());
+    let reason = reason.into();
+    tracing::error!(
+        target: "litd_editor::mcp_story_tools",
+        field = %field,
+        reason = %reason,
+        "invalid story/lore MCP tool call"
+    );
+    EngineError::UiRenderInvalidConfig { field, reason }
+}
+
+#[cfg(test)]
+#[path = "mcp_story_tools_tests.rs"]
+mod tests;
