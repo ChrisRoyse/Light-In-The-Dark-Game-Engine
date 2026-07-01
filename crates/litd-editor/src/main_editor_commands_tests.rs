@@ -1,4 +1,4 @@
-use std::{fs, path::PathBuf};
+use std::{env, fs, path::PathBuf};
 
 use litd_editor::editor_commands::{
     COMMAND_MODE_TERRAIN, COMMAND_MODE_VFX, COMMAND_OPEN_PALETTE, EditorKeyChord,
@@ -16,6 +16,10 @@ fn read_state(runtime: &EditorShellRuntime) -> serde_json::Value {
     let path = state_path(runtime);
     let text = fs::read_to_string(&path).expect("shell-state source of truth must exist");
     serde_json::from_str(&text).expect("shell-state source of truth must parse")
+}
+
+fn read_state_text(runtime: &EditorShellRuntime) -> String {
+    fs::read_to_string(state_path(runtime)).expect("shell-state source of truth must exist")
 }
 
 fn active_mode(state: &serde_json::Value) -> &serde_json::Value {
@@ -69,6 +73,190 @@ fn palette_search_and_hotkey_invoke_same_command_operation() {
     assert_eq!(active_mode(&reset), "Terrain");
     assert_eq!(active_mode(&after_hotkey), "Vfx");
     assert_eq!(runtime.command_invocation_count, 3);
+}
+
+#[test]
+fn palette_enter_submits_first_vfx_match_and_persists_shell_state() {
+    let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
+    runtime.open_command_palette();
+    assert!(runtime.command_palette_focus_pending);
+    runtime.command_palette_query = "vfx".to_string();
+    let path = state_path(&runtime);
+    let before = read_state(&runtime);
+    println!(
+        "issue1296 enter before path={} open={} active_mode={}",
+        path.display(),
+        runtime.command_palette_open,
+        active_mode(&before)
+    );
+
+    let outcome = runtime
+        .submit_command_palette_query("palette_enter")
+        .unwrap();
+    let after = read_state(&runtime);
+    let evidence = runtime.evidence();
+    println!(
+        "issue1296 enter after command={} open={} active_mode={} inspector={} source={}",
+        outcome.command_id,
+        runtime.command_palette_open,
+        active_mode(&after),
+        evidence.active_inspector_title,
+        runtime.last_command_source
+    );
+
+    assert!(outcome.known);
+    assert_eq!(outcome.command_id, COMMAND_MODE_VFX);
+    assert!(!runtime.command_palette_open);
+    assert!(!runtime.command_palette_focus_pending);
+    assert_eq!(active_mode(&before), "Terrain");
+    assert_eq!(active_mode(&after), "Vfx");
+    assert_eq!(evidence.active_inspector_title, "VFX Graph");
+    assert_eq!(runtime.last_command_source, "palette_enter");
+}
+
+#[test]
+fn palette_enter_empty_and_no_match_keep_state_unchanged() {
+    let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
+    let before = read_state_text(&runtime);
+    runtime.open_command_palette();
+    assert!(runtime.command_palette_focus_pending);
+    runtime.command_palette_query = "  ".to_string();
+    let empty = runtime
+        .submit_command_palette_query("palette_enter")
+        .unwrap();
+    let after_empty = read_state_text(&runtime);
+    println!(
+        "issue1296 empty known={} open={} bytes_before={} bytes_after={}",
+        empty.known,
+        runtime.command_palette_open,
+        before.len(),
+        after_empty.len()
+    );
+
+    runtime.command_palette_query = "not-a-real-command".to_string();
+    let no_match = runtime
+        .submit_command_palette_query("palette_enter")
+        .unwrap();
+    let after_no_match = read_state_text(&runtime);
+    println!(
+        "issue1296 no_match known={} query={} open={} bytes_after={}",
+        no_match.known,
+        no_match.command_id,
+        runtime.command_palette_open,
+        after_no_match.len()
+    );
+
+    assert!(!empty.known);
+    assert!(!no_match.known);
+    assert_eq!(after_empty, before);
+    assert_eq!(after_no_match, before);
+    assert!(runtime.command_palette_open);
+    assert!(runtime.command_palette_focus_pending);
+    assert_eq!(runtime.command_invocation_count, 0);
+}
+
+#[test]
+fn issue1296_palette_enter_fsv_writes_physical_readback() {
+    let root = env::var("LITD_ISSUE1296_FSV_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| {
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .parent()
+                .unwrap()
+                .parent()
+                .unwrap()
+                .join("target/fsv/issue1296_command_palette_vfx/manual")
+        });
+    fs::create_dir_all(&root).unwrap();
+    let readback_path = root.join("command-palette-vfx-readback.json");
+
+    let mut happy = EditorShellRuntime::new(1920, 1080).unwrap();
+    let happy_before = read_state(&happy);
+    happy.open_command_palette();
+    happy.command_palette_query = "vfx".to_string();
+    let happy_outcome = happy.submit_command_palette_query("palette_enter").unwrap();
+    let happy_after = read_state(&happy);
+    let happy_evidence = happy.evidence();
+
+    let mut uppercase = EditorShellRuntime::new(1920, 1080).unwrap();
+    uppercase.open_command_palette();
+    uppercase.command_palette_query = "VFX".to_string();
+    let uppercase_outcome = uppercase
+        .submit_command_palette_query("palette_enter")
+        .unwrap();
+    let uppercase_after = read_state(&uppercase);
+
+    let mut empty = EditorShellRuntime::new(1920, 1080).unwrap();
+    let empty_before_text = read_state_text(&empty);
+    empty.open_command_palette();
+    empty.command_palette_query = String::new();
+    let empty_outcome = empty.submit_command_palette_query("palette_enter").unwrap();
+    let empty_after_text = read_state_text(&empty);
+
+    let mut no_match = EditorShellRuntime::new(1920, 1080).unwrap();
+    let no_match_before_text = read_state_text(&no_match);
+    no_match.open_command_palette();
+    no_match.command_palette_query = "zzzz-no-command".to_string();
+    let no_match_outcome = no_match
+        .submit_command_palette_query("palette_enter")
+        .unwrap();
+    let no_match_after_text = read_state_text(&no_match);
+
+    let report = serde_json::json!({
+        "issue": 1296,
+        "source_of_truth": "persisted editor shell-state JSON files plus runtime evidence derived from the active shell plan",
+        "happy": {
+            "query": "vfx",
+            "state_path": state_path(&happy),
+            "before_active_mode": active_mode(&happy_before),
+            "after_active_mode": active_mode(&happy_after),
+            "after_inspector_title": happy_evidence.active_inspector_title,
+            "command_id": happy_outcome.command_id,
+            "palette_open_after": happy.command_palette_open,
+            "state_save_count": happy.evidence().state_save_count
+        },
+        "edge_uppercase": {
+            "query": "VFX",
+            "state_path": state_path(&uppercase),
+            "after_active_mode": active_mode(&uppercase_after),
+            "command_id": uppercase_outcome.command_id
+        },
+        "edge_empty": {
+            "known": empty_outcome.known,
+            "before_bytes": empty_before_text.len(),
+            "after_bytes": empty_after_text.len(),
+            "state_unchanged": empty_before_text == empty_after_text,
+            "palette_open_after": empty.command_palette_open
+        },
+        "edge_no_match": {
+            "query": no_match_outcome.command_id,
+            "known": no_match_outcome.known,
+            "before_bytes": no_match_before_text.len(),
+            "after_bytes": no_match_after_text.len(),
+            "state_unchanged": no_match_before_text == no_match_after_text,
+            "palette_open_after": no_match.command_palette_open
+        }
+    });
+    fs::write(
+        &readback_path,
+        serde_json::to_string_pretty(&report).unwrap(),
+    )
+    .unwrap();
+    let readback_text = fs::read_to_string(&readback_path).unwrap();
+    let readback_json: serde_json::Value = serde_json::from_str(&readback_text).unwrap();
+    println!(
+        "issue1296 fsv path={} happy_mode={} empty_unchanged={} no_match_unchanged={}",
+        readback_path.display(),
+        readback_json["happy"]["after_active_mode"],
+        readback_json["edge_empty"]["state_unchanged"],
+        readback_json["edge_no_match"]["state_unchanged"]
+    );
+
+    assert_eq!(readback_json["happy"]["after_active_mode"], "Vfx");
+    assert_eq!(readback_json["happy"]["after_inspector_title"], "VFX Graph");
+    assert_eq!(readback_json["edge_uppercase"]["after_active_mode"], "Vfx");
+    assert_eq!(readback_json["edge_empty"]["state_unchanged"], true);
+    assert_eq!(readback_json["edge_no_match"]["state_unchanged"], true);
 }
 
 #[test]

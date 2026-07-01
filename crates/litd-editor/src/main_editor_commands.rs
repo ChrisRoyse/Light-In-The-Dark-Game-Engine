@@ -54,6 +54,8 @@ impl EditorShellRuntime {
             .cloned()
             .collect::<Vec<_>>();
         let mut selected = None;
+        let mut submit_query = false;
+        let mut close_palette = false;
         let mut open = self.command_palette_open;
         egui::Window::new("Command Palette")
             .id(egui::Id::new("editor.command_palette"))
@@ -69,7 +71,26 @@ impl EditorShellRuntime {
             )
             .open(&mut open)
             .show(ctx, |ui| {
-                ui.text_edit_singleline(&mut self.command_palette_query);
+                let search_id = egui::Id::new("editor.command_palette.search");
+                let search = ui.add(
+                    egui::TextEdit::singleline(&mut self.command_palette_query)
+                        .id(search_id)
+                        .desired_width(f32::INFINITY),
+                );
+                if self.command_palette_focus_pending {
+                    search.request_focus();
+                    self.command_palette_focus_pending = false;
+                    tracing::debug!(
+                        query = %self.command_palette_query,
+                        "command palette search focus requested"
+                    );
+                }
+                if search.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
+                    submit_query = true;
+                }
+                if ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+                    close_palette = true;
+                }
                 ui.separator();
                 for command in &matches {
                     if command_row(ui, command, &self.command_registry).clicked() {
@@ -80,18 +101,67 @@ impl EditorShellRuntime {
                     ui.label(RichText::new("No commands").color(TEXT_DIM));
                 }
             });
-        self.command_palette_open = open;
+        self.command_palette_open = open && !close_palette;
+        if !self.command_palette_open {
+            self.command_palette_focus_pending = false;
+        }
         if let Some(command_id) = selected {
             self.command_palette_open = false;
+            self.command_palette_focus_pending = false;
             if let Err(err) = self.invoke_editor_command_by_id(&command_id, "palette") {
                 tracing::error!(error = %err, command_id, "editor command palette invocation failed");
             }
+        } else if submit_query && let Err(err) = self.submit_command_palette_query("palette_enter")
+        {
+            tracing::error!(
+                error = %err,
+                query = %self.command_palette_query,
+                "editor command palette enter invocation failed"
+            );
         }
     }
 
     pub(crate) fn open_command_palette(&mut self) {
         self.command_palette_open = true;
         self.command_palette_query.clear();
+        self.command_palette_focus_pending = true;
+    }
+
+    pub(crate) fn submit_command_palette_query(
+        &mut self,
+        source: &'static str,
+    ) -> Result<EditorCommandOutcome, EngineError> {
+        let query = self.command_palette_query.trim();
+        if query.is_empty() {
+            tracing::warn!(source, "command palette submit rejected empty query");
+            return Ok(EditorCommandOutcome {
+                known: false,
+                command_id: String::new(),
+                source: source.to_string(),
+            });
+        }
+        let Some(command_id) = self
+            .command_registry
+            .search(query)
+            .first()
+            .map(|command| command.command_id.clone())
+        else {
+            tracing::warn!(query, source, "command palette submit found no command");
+            return Ok(EditorCommandOutcome {
+                known: false,
+                command_id: query.to_string(),
+                source: source.to_string(),
+            });
+        };
+        self.command_palette_open = false;
+        self.command_palette_focus_pending = false;
+        tracing::info!(
+            query,
+            command_id,
+            source,
+            "command palette submit dispatching command"
+        );
+        self.invoke_editor_command_by_id(&command_id, source)
     }
 
     #[cfg(test)]
