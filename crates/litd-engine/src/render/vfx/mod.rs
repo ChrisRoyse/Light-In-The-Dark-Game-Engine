@@ -2,6 +2,7 @@
 
 mod content_store;
 mod cue;
+mod events;
 mod store;
 mod types;
 mod validation;
@@ -16,6 +17,11 @@ pub use content_store::{
 pub use cue::{
     VfxRenderCue, VfxRenderCueSourceKind, VfxResolvedRenderCue, resolve_render_cue_effect,
     validate_render_cue,
+};
+pub use events::{
+    VfxRenderEvent, VfxRenderEventDrain, VfxRenderEventDrop, VfxRenderEventEnqueueReport,
+    VfxRenderEventKind, VfxRenderEventQueue, VfxResolvedRenderEvent, resolve_render_event_effect,
+    validate_render_event,
 };
 pub use store::{VfxEffectFileReadback, effect_to_json_bytes, read_effect_json, write_effect_json};
 pub use types::{
@@ -46,5 +52,7 @@ pub(crate) fn invalid_vfx<T>(
     Err(invalid_vfx_error(field, reason))
 }
 
+#[cfg(test)]
+mod event_tests;
 #[cfg(test)]
 mod tests;
