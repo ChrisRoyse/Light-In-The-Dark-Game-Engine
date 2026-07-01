@@ -436,5 +436,8 @@ fn invalid_sound_editor<T>(
 }
 
 #[cfg(test)]
+#[path = "sound_editor_audio_tests.rs"]
+mod audio_tests;
+#[cfg(test)]
 #[path = "sound_editor_tests.rs"]
 mod tests;
