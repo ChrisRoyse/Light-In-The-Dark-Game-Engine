@@ -290,4 +290,7 @@ pub enum EngineError {
 
     #[error("editor world renderer field {field} is invalid: {reason}")]
     EditorWorldRendererInvalidConfig { field: String, reason: String },
+
+    #[error("VFX effect field {field} is invalid: {reason}")]
+    VfxInvalidConfig { field: String, reason: String },
 }

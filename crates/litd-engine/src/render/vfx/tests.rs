@@ -1,0 +1,224 @@
+use std::path::PathBuf;
+
+use super::*;
+use crate::{
+    EngineError,
+    math::{Aabb, FixedVec3, Vec3},
+    sim::{FixedTickSim, SimConfig},
+};
+
+#[test]
+fn fireball_effect_validates_and_round_trips_from_physical_file() {
+    let effect = fireball_effect("issue745.fireball", 4096);
+    let report = validate_effect(&effect).unwrap();
+    assert_eq!(report.emitter_count, 1);
+    assert_eq!(report.total_max_particles, 4096);
+    assert_eq!(report.sprite_output_count, 1);
+    assert_eq!(report.light_output_count, 1);
+    assert_eq!(report.draw_group_count, 2);
+
+    let path = target_root().join("fireball-effect.json");
+    let writeback = write_effect_json(&path, &effect).unwrap();
+    let readback = read_effect_json(&path).unwrap();
+    assert_eq!(writeback.sha256, readback.sha256);
+    assert_eq!(writeback.bytes, readback.bytes);
+    assert_eq!(readback.validation.total_max_particles, 4096);
+    println!(
+        "issue745 happy path={} bytes={} sha={} emitters={} particles={} outputs={}",
+        readback.path.display(),
+        readback.bytes,
+        readback.sha256,
+        readback.validation.emitter_count,
+        readback.validation.total_max_particles,
+        readback.validation.output_module_count
+    );
+}
+
+#[test]
+fn vfx_validation_does_not_mutate_sim_state_hash() {
+    let mut sim = FixedTickSim::<4>::new(SimConfig::new(60).unwrap(), 745).unwrap();
+    sim.spawn_body(
+        FixedVec3::ZERO,
+        FixedVec3::from_i32s(1, 0, 0),
+        FixedVec3::ZERO,
+    )
+    .unwrap();
+    let before_hash = sim.state_hash();
+
+    let report = validate_effect(&fireball_effect("issue745.render_only", 2048)).unwrap();
+    let after_hash = sim.state_hash();
+
+    assert!(report.presentation_only);
+    assert_eq!(before_hash, after_hash);
+    println!("issue745 render_only before_hash={before_hash:016X} after_hash={after_hash:016X}");
+}
+
+#[test]
+fn empty_effect_fails_loud_without_mutating_state() {
+    let sim = FixedTickSim::<1>::new(SimConfig::new(30).unwrap(), 1).unwrap();
+    let before_hash = sim.state_hash();
+    let effect = VfxEffectAsset {
+        schema_version: VFX_EFFECT_SCHEMA_VERSION,
+        effect_id: "issue745.empty".to_string(),
+        display_name: "Empty Effect".to_string(),
+        presentation_only: true,
+        emitters: Vec::new(),
+    };
+    let error = validate_effect(&effect).expect_err("empty effect must fail");
+    let after_hash = sim.state_hash();
+
+    assert_eq!(before_hash, after_hash);
+    assert!(error.to_string().contains("render.vfx.emitters"));
+    println!(
+        "issue745 edge=empty before_hash={before_hash:016X} after_hash={after_hash:016X} error={error}"
+    );
+}
+
+#[test]
+fn max_particle_cap_boundary_is_explicit() {
+    let mut boundary = fireball_effect("issue745.boundary", 50_000);
+    boundary
+        .emitters
+        .push(fireball_emitter("secondary", 50_000).unwrap());
+    let report = validate_effect(&boundary).unwrap();
+    assert_eq!(report.total_max_particles, VFX_MAX_PARTICLES_PER_EFFECT);
+
+    let mut over = boundary;
+    over.emitters[1].max_particles += 1;
+    let error = validate_effect(&over).expect_err("over budget effect must fail");
+    assert!(error.to_string().contains("total_max_particles"));
+    println!(
+        "issue745 edge=max_cap accepted={} rejected_error={error}",
+        report.total_max_particles
+    );
+}
+
+#[test]
+fn malformed_curve_and_missing_lifecycle_modules_fail_loud() {
+    let mut bad_curve = fireball_effect("issue745.bad_curve", 1024);
+    bad_curve.emitters[0]
+        .update
+        .push(VfxUpdateModule::SizeOverLife {
+            curve: VfxCurve {
+                points: vec![
+                    VfxCurvePoint { t: 0.0, value: 1.0 },
+                    VfxCurvePoint { t: 0.5, value: 1.2 },
+                    VfxCurvePoint { t: 0.4, value: 0.1 },
+                ],
+            },
+        });
+    let curve_error = validate_effect(&bad_curve).expect_err("unsorted curve must fail");
+    assert!(curve_error.to_string().contains("strictly increasing"));
+
+    let mut missing_lifetime = fireball_effect("issue745.missing_lifetime", 1024);
+    missing_lifetime.emitters[0]
+        .initialize
+        .retain(|module| !matches!(module, VfxInitializeModule::Lifetime { .. }));
+    let lifecycle_error =
+        validate_effect(&missing_lifetime).expect_err("missing lifetime must fail");
+    assert!(lifecycle_error.to_string().contains("initialize.lifetime"));
+    println!("issue745 edge=malformed curve_error={curve_error} lifecycle_error={lifecycle_error}");
+}
+
+fn fireball_effect(effect_id: &str, max_particles: u32) -> VfxEffectAsset {
+    VfxEffectAsset {
+        schema_version: VFX_EFFECT_SCHEMA_VERSION,
+        effect_id: effect_id.to_string(),
+        display_name: "Fireball Impact".to_string(),
+        presentation_only: true,
+        emitters: vec![fireball_emitter("core", max_particles).unwrap()],
+    }
+}
+
+fn fireball_emitter(id: &str, max_particles: u32) -> Result<VfxEmitter, EngineError> {
+    Ok(VfxEmitter {
+        emitter_id: format!("emitter.{id}"),
+        display_name: format!("Fireball {id}"),
+        max_particles,
+        local_bounds: Aabb::from_center_half_extents(Vec3::ZERO, Vec3::splat(6.0))?,
+        spawn: vec![
+            VfxSpawnModule::Burst {
+                count: 128,
+                time_seconds: 0.0,
+            },
+            VfxSpawnModule::ConstantRate {
+                particles_per_second: 256.0,
+            },
+        ],
+        initialize: vec![
+            VfxInitializeModule::Shape(VfxShape::Sphere { radius_meters: 0.8 }),
+            VfxInitializeModule::Velocity(VfxVelocity::Radial {
+                speed_meters_per_second: VfxRange::new(4.0, 14.0),
+            }),
+            VfxInitializeModule::Color {
+                color: VfxColor::rgba(1.0, 0.48, 0.08, 1.0),
+            },
+            VfxInitializeModule::Size {
+                pixels: VfxRange::new(18.0, 48.0),
+            },
+            VfxInitializeModule::Lifetime {
+                seconds: VfxRange::new(0.3, 1.2),
+            },
+        ],
+        update: vec![
+            VfxUpdateModule::Drag { coefficient: 0.18 },
+            VfxUpdateModule::ColorOverLife {
+                gradient: fire_gradient(),
+            },
+            VfxUpdateModule::SizeOverLife {
+                curve: fade_curve(),
+            },
+        ],
+        output: vec![
+            VfxOutputModule::Sprite {
+                material_id: "mat.vfx.fire.additive".to_string(),
+                texture_atlas_slot: "atlas.vfx.fireball.impact_01".to_string(),
+                blend_mode: VfxBlendMode::SoftAdditive,
+            },
+            VfxOutputModule::Light {
+                color: VfxColor::rgba(1.0, 0.36, 0.08, 1.0),
+                intensity_lumens: 4800.0,
+                radius_meters: 5.5,
+            },
+        ],
+    })
+}
+
+fn fire_gradient() -> VfxGradient {
+    VfxGradient {
+        stops: vec![
+            VfxGradientStop {
+                t: 0.0,
+                color: VfxColor::rgba(1.0, 0.70, 0.18, 1.0),
+            },
+            VfxGradientStop {
+                t: 0.55,
+                color: VfxColor::rgba(1.0, 0.18, 0.03, 0.75),
+            },
+            VfxGradientStop {
+                t: 1.0,
+                color: VfxColor::rgba(0.02, 0.02, 0.02, 0.0),
+            },
+        ],
+    }
+}
+
+fn fade_curve() -> VfxCurve {
+    VfxCurve {
+        points: vec![
+            VfxCurvePoint { t: 0.0, value: 0.2 },
+            VfxCurvePoint {
+                t: 0.25,
+                value: 1.0,
+            },
+            VfxCurvePoint { t: 1.0, value: 0.0 },
+        ],
+    }
+}
+
+fn target_root() -> PathBuf {
+    PathBuf::from("target")
+        .join("fsv")
+        .join("issue745_vfx_effect_model")
+        .join("unit")
+}

@@ -115,6 +115,7 @@ impl EngineError {
             Self::EditorWorldRendererInvalidConfig { .. } => {
                 "LITD-RENDER-EDITOR-WORLD-INVALID-CONFIG"
             }
+            Self::VfxInvalidConfig { .. } => "LITD-RENDER-VFX-INVALID-CONFIG",
         }
     }
 
@@ -320,6 +321,9 @@ impl EngineError {
             }
             Self::EditorWorldRendererInvalidConfig { .. } => {
                 "Use a non-zero viewport inside the current surface, finite bird-eye camera values, valid indexed mesh buffers, and a live wgpu depth/render pipeline."
+            }
+            Self::VfxInvalidConfig { .. } => {
+                "Fix the VFX effect asset schema, emitter lifecycle modules, particle caps, curves, gradients, or render outputs before saving or playing the effect."
             }
         }
     }

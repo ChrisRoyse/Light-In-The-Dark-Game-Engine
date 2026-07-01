@@ -14,6 +14,7 @@ pub mod shader;
 pub mod shadow;
 pub mod stylized;
 pub mod ui;
+pub mod vfx;
 
 use std::{
     sync::Arc,
