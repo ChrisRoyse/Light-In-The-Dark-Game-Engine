@@ -159,7 +159,7 @@ fn constellation<'a>(
 }
 
 fn real_records(paths: &[&str]) -> Vec<AssetVaultRecord> {
-    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let catalog = AssetVaultCatalog::load_default_cached().unwrap();
     paths
         .iter()
         .map(|path| real_record_from(&catalog, path))
@@ -167,7 +167,7 @@ fn real_records(paths: &[&str]) -> Vec<AssetVaultRecord> {
 }
 
 fn real_record(path: &str) -> AssetVaultRecord {
-    real_record_from(&AssetVaultCatalog::load_default().unwrap(), path)
+    real_record_from(&AssetVaultCatalog::load_default_cached().unwrap(), path)
 }
 
 fn real_record_from(catalog: &AssetVaultCatalog, path: &str) -> AssetVaultRecord {

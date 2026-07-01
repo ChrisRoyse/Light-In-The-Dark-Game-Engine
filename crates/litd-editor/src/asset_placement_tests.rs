@@ -8,7 +8,7 @@ use crate::{
 use litd_engine::math::Vec3;
 
 fn model_assets(count: usize) -> Vec<ContentBrowserAssetRef> {
-    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let catalog = AssetVaultCatalog::load_default_cached().unwrap();
     catalog
         .records()
         .iter()

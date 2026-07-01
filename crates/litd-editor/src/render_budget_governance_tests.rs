@@ -167,7 +167,7 @@ fn group_containing<'a>(
 }
 
 fn real_records(paths: &[&str]) -> Vec<AssetVaultRecord> {
-    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let catalog = AssetVaultCatalog::load_default_cached().unwrap();
     paths
         .iter()
         .map(|path| {

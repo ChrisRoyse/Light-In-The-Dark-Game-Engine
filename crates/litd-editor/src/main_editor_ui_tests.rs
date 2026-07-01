@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 
 #[test]
 fn runtime_evidence_reports_operational_egui_shell() {
-    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let catalog = AssetVaultCatalog::load_default_cached().unwrap();
     println!(
         "issue1282 happy before: catalog_records={} usable_records={} shell_status=uninitialized selected_asset=none",
         catalog.record_count(),
@@ -276,7 +276,7 @@ fn default_preview_asset_selection_rejects_real_palette_without_previewable_mode
 #[test]
 fn status_strip_reports_real_missing_previewer_asset_error() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
-    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let catalog = AssetVaultCatalog::load_default_cached().unwrap();
     let mut missing_record = catalog
         .records()
         .iter()

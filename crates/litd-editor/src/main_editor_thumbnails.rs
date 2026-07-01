@@ -295,7 +295,7 @@ mod tests {
     }
 
     fn first_unique_real_thumbnails(limit: usize) -> Vec<AssetThumbnail> {
-        let catalog = AssetVaultCatalog::load_default()
+        let catalog = AssetVaultCatalog::load_default_cached()
             .expect("real asset vault catalog must load for thumbnail warm test");
         let mut thumbnails = Vec::new();
         let mut paths = BTreeSet::new();

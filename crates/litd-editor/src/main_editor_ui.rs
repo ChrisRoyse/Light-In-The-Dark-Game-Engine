@@ -72,7 +72,7 @@ mod main_editor_world_creation;
 mod main_editor_world_layers;
 
 use main_editor_ai_coauthor::AiCoAuthorRuntime;
-use main_editor_asset_entries::{AssetEntry, build_asset_entries};
+use main_editor_asset_entries::{AssetEntry, build_runtime_asset_entries};
 pub use main_editor_evidence::{logical_surface_size_from_physical, validate_pixels_per_point};
 pub use main_editor_evidence_model::EditorShellRuntimeEvidence;
 use main_editor_foliage_authoring::FoliageBrushUiState;
@@ -191,7 +191,7 @@ impl EditorShellRuntime {
         let plan = shell_state.load_or_initialize(base.settings, base)?;
         let asset_vault = AssetVaultCatalog::load_default_cached()?;
         let asset_vault_coverage = asset_vault.coverage_summary()?;
-        let asset_entries = build_asset_entries(&asset_vault)?;
+        let asset_entries = build_runtime_asset_entries(&asset_vault)?;
         let selected_asset =
             main_editor_asset_entries::default_model_preview_asset_index(&asset_entries)?;
         let minimap = EditorMinimapModel::from_scene_report(scene_report)?;

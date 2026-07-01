@@ -111,6 +111,27 @@ fn verified_download_status_contract_is_strict() {
 }
 
 #[test]
+fn default_catalog_tests_use_verified_process_cache() {
+    let source_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let needle = format!("AssetVaultCatalog::{}(", "load_default");
+    let mut offenders = Vec::new();
+    for entry in fs::read_dir(&source_dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().and_then(|value| value.to_str()) != Some("rs") {
+            continue;
+        }
+        let text = fs::read_to_string(&path).unwrap();
+        if text.contains(&needle) {
+            offenders.push(path.file_name().unwrap().to_string_lossy().to_string());
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "use AssetVaultCatalog::load_default_cached() for default real-vault tests; direct cold loads re-hash every asset file: {offenders:?}"
+    );
+}
+
+#[test]
 fn editor_palette_contains_real_kaykit_and_quaternius_files() {
     let catalog = AssetVaultCatalog::load_default_cached().unwrap();
     let palette = catalog.editor_palette_records(64);

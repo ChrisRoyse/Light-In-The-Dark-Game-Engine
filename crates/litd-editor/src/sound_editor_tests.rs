@@ -55,7 +55,7 @@ fn sound_editor_imports_real_wav_resolves_trigger_and_preview() {
 
 #[test]
 fn sound_editor_projects_real_kenney_ogg_vault_records() {
-    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let catalog = AssetVaultCatalog::load_default_cached().unwrap();
     let footstep = real_record(
         &catalog,
         "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg",
@@ -151,7 +151,7 @@ fn missing_file_invalid_variable_and_seek_edges_fail_loud() {
         .to_string();
     assert!(error.contains("editor.sound_editor.preview.cursor_ms"));
 
-    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let catalog = AssetVaultCatalog::load_default_cached().unwrap();
     let non_audio = real_record(
         &catalog,
         "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx",

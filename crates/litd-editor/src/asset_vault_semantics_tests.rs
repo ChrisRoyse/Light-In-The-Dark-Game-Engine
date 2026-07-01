@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn real_catalog_exposes_issue1242_semantic_coverage() {
-    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let catalog = AssetVaultCatalog::load_default_cached().unwrap();
     println!(
         "issue1242 semantics before records={} usable={} roles=unbuilt",
         catalog.record_count(),
@@ -36,7 +36,7 @@ fn real_catalog_exposes_issue1242_semantic_coverage() {
 
 #[test]
 fn audio_only_real_subset_fails_ed11_semantic_coverage() {
-    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let catalog = AssetVaultCatalog::load_default_cached().unwrap();
     let records = catalog
         .records()
         .iter()
@@ -67,7 +67,7 @@ fn audio_only_real_subset_fails_ed11_semantic_coverage() {
 
 #[test]
 fn pbr_surface_only_real_subset_fails_character_and_audio_coverage() {
-    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let catalog = AssetVaultCatalog::load_default_cached().unwrap();
     let records = catalog
         .records()
         .iter()
@@ -104,7 +104,7 @@ fn pbr_surface_only_real_subset_fails_character_and_audio_coverage() {
 
 #[test]
 fn empty_real_subset_fails_before_status_is_reported() {
-    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let catalog = AssetVaultCatalog::load_default_cached().unwrap();
     let records = catalog
         .records()
         .iter()

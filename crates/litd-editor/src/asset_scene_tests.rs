@@ -217,7 +217,7 @@ fn missing_recorded_dependency_fails_loud_before_import() {
 }
 
 fn real_product(relative_path: &str) -> AssetProduct {
-    let record = AssetVaultCatalog::load_default()
+    let record = AssetVaultCatalog::load_default_cached()
         .unwrap()
         .records()
         .iter()

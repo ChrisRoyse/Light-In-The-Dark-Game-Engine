@@ -138,7 +138,7 @@ fn play_build_fails_loud_when_unit_has_no_model_assignment() {
 }
 
 fn real_record(relative_path: &str) -> crate::asset_vault::AssetVaultRecord {
-    AssetVaultCatalog::load_default()
+    AssetVaultCatalog::load_default_cached()
         .unwrap()
         .records()
         .iter()

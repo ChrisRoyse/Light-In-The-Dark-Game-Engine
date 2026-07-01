@@ -161,7 +161,7 @@ fn invalid_query_and_empty_records_fail_loud() {
 }
 
 fn real_record(relative_path: &str) -> AssetVaultRecord {
-    AssetVaultCatalog::load_default()
+    AssetVaultCatalog::load_default_cached()
         .unwrap()
         .records()
         .iter()

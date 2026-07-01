@@ -1,4 +1,9 @@
 use std::collections::BTreeSet;
+#[cfg(test)]
+use std::{
+    collections::BTreeMap,
+    sync::{Mutex, OnceLock},
+};
 
 use litd_editor::{
     asset_placement::ContentBrowserAssetRef,
@@ -103,6 +108,62 @@ pub(super) fn build_asset_entries(
         );
     }
     Ok(entries)
+}
+
+pub(super) fn build_runtime_asset_entries(
+    catalog: &AssetVaultCatalog,
+) -> Result<Vec<AssetEntry>, EngineError> {
+    #[cfg(test)]
+    {
+        build_asset_entries_cached_for_tests(catalog)
+    }
+    #[cfg(not(test))]
+    {
+        build_asset_entries(catalog)
+    }
+}
+
+#[cfg(test)]
+fn build_asset_entries_cached_for_tests(
+    catalog: &AssetVaultCatalog,
+) -> Result<Vec<AssetEntry>, EngineError> {
+    static ENTRIES: OnceLock<Mutex<BTreeMap<String, Result<Vec<AssetEntry>, String>>>> =
+        OnceLock::new();
+
+    let catalog_key = catalog_cache_key_for_tests(catalog);
+    let cache = ENTRIES.get_or_init(|| Mutex::new(BTreeMap::new()));
+    let mut cache = cache
+        .lock()
+        .map_err(|error| EngineError::UiRenderInvalidConfig {
+            field: "editor.shell.runtime.asset_catalog.cache".to_string(),
+            reason: format!("test asset entry cache lock poisoned: {error}"),
+        })?;
+    if let Some(cached) = cache.get(&catalog_key) {
+        return match cached.clone() {
+            Ok(entries) => Ok(entries),
+            Err(reason) => invalid_shell_runtime("asset_catalog.cache", reason),
+        };
+    }
+    let built = build_asset_entries(catalog).map_err(|error| {
+        format!("failed to build verified test asset entries for catalog {catalog_key}: {error}")
+    });
+    cache.insert(catalog_key, built.clone());
+    match built {
+        Ok(entries) => Ok(entries),
+        Err(reason) => invalid_shell_runtime("asset_catalog.cache", reason),
+    }
+}
+
+#[cfg(test)]
+pub(super) fn catalog_cache_key_for_tests(catalog: &AssetVaultCatalog) -> String {
+    format!(
+        "ptr={:p};records={};usable={};manifests={};sources={}",
+        catalog,
+        catalog.record_count(),
+        catalog.usable_record_count(),
+        catalog.manifest_summary_line(),
+        catalog.download_source_summary_line()
+    )
 }
 
 pub(super) fn default_model_preview_asset_index(

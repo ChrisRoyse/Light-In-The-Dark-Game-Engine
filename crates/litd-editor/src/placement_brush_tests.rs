@@ -11,7 +11,7 @@ use crate::{
 };
 
 fn model_assets(count: usize) -> Vec<ContentBrowserAssetRef> {
-    let catalog = AssetVaultCatalog::load_default().unwrap();
+    let catalog = AssetVaultCatalog::load_default_cached().unwrap();
     let assets = catalog
         .records()
         .iter()

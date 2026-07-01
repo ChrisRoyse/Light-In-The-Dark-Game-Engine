@@ -185,7 +185,7 @@ fn invalid_output_extension_fails_before_creating_artifact() {
 }
 
 fn fixture_document(revision: &str) -> EditorDocument {
-    let record = AssetVaultCatalog::load_default()
+    let record = AssetVaultCatalog::load_default_cached()
         .unwrap()
         .records()
         .iter()
