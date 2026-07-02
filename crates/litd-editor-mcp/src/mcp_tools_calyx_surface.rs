@@ -2,61 +2,21 @@
 
 use std::collections::BTreeSet;
 
+#[cfg(feature = "calyx-live-calls")]
 use calyx_core::AuthN;
-use calyx_mcp::{
-    JsonRpcId, JsonRpcRequest, JsonRpcResponse, McpServer, ToolDef, tools::register_all,
-};
+#[cfg(feature = "calyx-live-calls")]
+use calyx_mcp::{JsonRpcId, JsonRpcRequest, McpServer, tools::register_all};
+use calyx_mcp::{JsonRpcResponse, ToolDef};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
+#[cfg(feature = "calyx-live-calls")]
+use serde_json::json;
 
 use crate::EditorMcpError;
 
 use crate::{fingerprint::stable_fingerprint, mcp_tools::McpToolKind};
 
-pub const EXPECTED_CALYX_MCP_TOOLS: [&str; 42] = [
-    "calyx.abundance",
-    "calyx.add_lens",
-    "calyx.agree",
-    "calyx.anchor",
-    "calyx.anneal.status",
-    "calyx.answer_trace",
-    "calyx.bits",
-    "calyx.create_vault",
-    "calyx.define",
-    "calyx.disagree",
-    "calyx.guard.calibrate",
-    "calyx.guard.check",
-    "calyx.guard_generate",
-    "calyx.history.diff",
-    "calyx.history.restore",
-    "calyx.history.state",
-    "calyx.history.timeline",
-    "calyx.ingest",
-    "calyx.ingest_media",
-    "calyx.kernel",
-    "calyx.kernel_answer",
-    "calyx.list_panel",
-    "calyx.measure",
-    "calyx.neighbors",
-    "calyx.park_lens",
-    "calyx.profile_lens",
-    "calyx.propose_lens",
-    "calyx.provenance",
-    "calyx.reactive.drain",
-    "calyx.reactive.evaluate",
-    "calyx.reactive.state",
-    "calyx.reactive.subscribe",
-    "calyx.reactive.unsubscribe",
-    "calyx.reproduce",
-    "calyx.retire_lens",
-    "calyx.search",
-    "calyx.search_skill",
-    "calyx.skills",
-    "calyx.transaction.apply",
-    "calyx.transaction.state",
-    "calyx.traverse",
-    "calyx.verify_chain",
-];
+pub const EXPECTED_CALYX_MCP_TOOLS: &[&str] = &calyx_mcp::surface::BUILTIN_TOOL_NAMES;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EngineCalyxMcpSurfaceManifest {
@@ -116,23 +76,26 @@ pub fn default_engine_calyx_mcp_surface_manifest()
     validate_tool_name_set(&actual)?;
     let tools = source_tools
         .into_iter()
-        .map(|def| EngineCalyxMcpToolBridge {
-            source_tool_name: def.name.clone(),
-            engine_route: format!("mcp://litd-engine/calyx/{}", def.name),
-            kind: if requires_authn(def.name.as_str()) {
-                McpToolKind::Mutation
-            } else {
-                McpToolKind::Readback
-            },
-            requires_authn: requires_authn(def.name.as_str()),
-            tool_name: def.name,
-            input_schema: def.input_schema,
-            source_description: def.description,
-            source_use_when: def.use_when,
-            preserves_jsonrpc_error_shape: true,
-            local_only: true,
+        .map(|def| {
+            let requires_authn = requires_authn(def.name.as_str())?;
+            Ok(EngineCalyxMcpToolBridge {
+                source_tool_name: def.name.clone(),
+                engine_route: format!("mcp://litd-engine/calyx/{}", def.name),
+                kind: if requires_authn {
+                    McpToolKind::Mutation
+                } else {
+                    McpToolKind::Readback
+                },
+                requires_authn,
+                tool_name: def.name,
+                input_schema: def.input_schema,
+                source_description: def.description,
+                source_use_when: def.use_when,
+                preserves_jsonrpc_error_shape: true,
+                local_only: true,
+            })
         })
-        .collect::<Vec<_>>();
+        .collect::<Result<Vec<_>, EditorMcpError>>()?;
     let manifest = EngineCalyxMcpSurfaceManifest {
         schema_version: 1,
         parent_issue: 1201,
@@ -223,6 +186,7 @@ pub fn validate_engine_calyx_mcp_surface_manifest(
     Ok(())
 }
 
+#[cfg(feature = "calyx-live-calls")]
 pub fn call_engine_calyx_mcp_tool(
     tool_name: &str,
     arguments: Value,
@@ -231,11 +195,12 @@ pub fn call_engine_calyx_mcp_tool(
     Ok(dispatch_call(&server, 1201, tool_name, arguments))
 }
 
+#[cfg(feature = "calyx-live-calls")]
 pub fn readback_engine_calyx_mcp_tool_call(
     tool_name: &str,
     arguments: Value,
 ) -> Result<EngineCalyxMcpCallReadback, EditorMcpError> {
-    if requires_authn(tool_name) {
+    if requires_authn(tool_name)? {
         return invalid_calyx_surface(
             "replay",
             format!("{tool_name} mutates or authenticates state; use persisted readback instead"),
@@ -269,31 +234,10 @@ pub fn readback_engine_calyx_mcp_tool_call(
 }
 
 fn source_tool_defs() -> Result<Vec<ToolDef>, EditorMcpError> {
-    let server = source_server()?;
-    let response = server.dispatch_with_authn(request(1, "tools/list", None), Some(&authn()));
-    let result = response.result.ok_or_else(|| {
-        let reason = match response.error {
-            Some(error) => format!("tools/list failed: {} {}", error.code, error.message),
-            None => "tools/list returned neither result nor error".to_string(),
-        };
-        EditorMcpError::InvalidConfig {
-            field: "editor.mcp_tools.calyx_surface.tools_list".to_string(),
-            reason,
-        }
-    })?;
-    serde_json::from_value(result["tools"].clone()).map_err(|error| {
-        tracing::error!(
-            target: "litd_editor::mcp_tools::calyx_surface",
-            error = %error,
-            "decode calyx tools/list response"
-        );
-        EditorMcpError::SerializationFailed {
-            format: "json",
-            reason: format!("decode calyx tools/list response: {error}"),
-        }
-    })
+    Ok(calyx_mcp::surface::builtin_tool_defs())
 }
 
+#[cfg(feature = "calyx-live-calls")]
 fn source_server() -> Result<McpServer, EditorMcpError> {
     let mut server = McpServer::new();
     register_all(&mut server).map_err(|error| {
@@ -312,6 +256,7 @@ fn source_server() -> Result<McpServer, EditorMcpError> {
     Ok(server)
 }
 
+#[cfg(feature = "calyx-live-calls")]
 fn dispatch_call(
     server: &McpServer,
     id: i64,
@@ -331,6 +276,7 @@ fn dispatch_call(
     )
 }
 
+#[cfg(feature = "calyx-live-calls")]
 fn request(id: i64, method: &str, params: Option<Value>) -> JsonRpcRequest {
     JsonRpcRequest {
         jsonrpc: "2.0".to_string(),
@@ -340,6 +286,7 @@ fn request(id: i64, method: &str, params: Option<Value>) -> JsonRpcRequest {
     }
 }
 
+#[cfg(feature = "calyx-live-calls")]
 fn authn() -> AuthN {
     AuthN::InProcess {
         host_app_id: "litd-engine-calyx-mcp".to_string(),
@@ -408,7 +355,7 @@ fn validate_bridge_tool(tool: &EngineCalyxMcpToolBridge) -> Result<(), EditorMcp
             "calyx bridge tools must be local-only and JSON-RPC error preserving",
         );
     }
-    if requires_authn(&tool.tool_name) != tool.requires_authn {
+    if requires_authn(&tool.tool_name)? != tool.requires_authn {
         return invalid_calyx_surface(
             "tool.authn",
             format!("{} requires_authn metadata is stale", tool.tool_name),
@@ -424,29 +371,18 @@ fn expected_tool_vec() -> Vec<String> {
         .collect()
 }
 
-fn requires_authn(tool_name: &str) -> bool {
-    matches!(
-        tool_name,
-        "calyx.add_lens"
-            | "calyx.agree"
-            | "calyx.anchor"
-            | "calyx.bits"
-            | "calyx.create_vault"
-            | "calyx.disagree"
-            | "calyx.guard.calibrate"
-            | "calyx.history.restore"
-            | "calyx.ingest"
-            | "calyx.ingest_media"
-            | "calyx.kernel"
-            | "calyx.park_lens"
-            | "calyx.propose_lens"
-            | "calyx.reactive.drain"
-            | "calyx.reactive.evaluate"
-            | "calyx.reactive.subscribe"
-            | "calyx.reactive.unsubscribe"
-            | "calyx.retire_lens"
-            | "calyx.transaction.apply"
-    )
+fn requires_authn(tool_name: &str) -> Result<bool, EditorMcpError> {
+    calyx_mcp::surface::requires_authn(tool_name).ok_or_else(|| {
+        tracing::error!(
+            target: "litd_editor::mcp_tools::calyx_surface",
+            tool_name,
+            "unknown calyx MCP tool authn metadata"
+        );
+        EditorMcpError::InvalidConfig {
+            field: "editor.mcp_tools.calyx_surface.tool.authn".to_string(),
+            reason: format!("{tool_name} is not present in calyx-mcp surface authn metadata"),
+        }
+    })
 }
 
 fn invalid_calyx_surface<T>(

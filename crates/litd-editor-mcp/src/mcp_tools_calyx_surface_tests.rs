@@ -1,7 +1,10 @@
 use super::*;
+#[cfg(feature = "calyx-live-calls")]
 use serde_json::{Value, json};
+#[cfg(feature = "calyx-live-calls")]
 use std::sync::Mutex;
 
+#[cfg(feature = "calyx-live-calls")]
 static ENV_LOCK: Mutex<()> = Mutex::new(());
 
 #[test]
@@ -10,12 +13,12 @@ fn calyx_surface_manifest_matches_live_registry() {
     let report = build_engine_calyx_mcp_surface_report(&manifest).unwrap();
 
     assert_eq!(report.parent_issue, 1201);
-    assert_eq!(report.tool_count, 42);
+    assert_eq!(report.tool_count, 31);
     assert_eq!(report.expected_tool_count, EXPECTED_CALYX_MCP_TOOLS.len());
-    assert_eq!(report.mutating_tool_count, 19);
-    assert_eq!(report.readback_tool_count, 23);
-    assert_eq!(report.local_only_count, 42);
-    assert_eq!(report.jsonrpc_error_preserving_count, 42);
+    assert_eq!(report.mutating_tool_count, 13);
+    assert_eq!(report.readback_tool_count, 18);
+    assert_eq!(report.local_only_count, 31);
+    assert_eq!(report.jsonrpc_error_preserving_count, 31);
     assert_eq!(manifest.expected_tools, expected_tool_vec());
     assert_eq!(
         manifest
@@ -30,6 +33,86 @@ fn calyx_surface_manifest_matches_live_registry() {
 }
 
 #[test]
+fn calyx_surface_validation_rejects_duplicate_tool_name() {
+    let mut manifest = default_engine_calyx_mcp_surface_manifest().unwrap();
+    println!(
+        "EDGE duplicate before tool_count={} unique_expected={}",
+        manifest.tools.len(),
+        manifest.expected_tools.len()
+    );
+    manifest.tools[1].tool_name = manifest.tools[0].tool_name.clone();
+    manifest.tools[1].source_tool_name = manifest.tools[0].source_tool_name.clone();
+    let (field, reason) = invalid_parts(validate_engine_calyx_mcp_surface_manifest(&manifest));
+    println!("EDGE duplicate after field={field} reason={reason}");
+    assert_eq!(field, "editor.mcp_tools.calyx_surface.tool.name");
+    assert!(reason.contains("duplicate"));
+}
+
+#[test]
+fn calyx_surface_validation_rejects_missing_expected_tool() {
+    let mut manifest = default_engine_calyx_mcp_surface_manifest().unwrap();
+    let removed = manifest.tools.pop().unwrap();
+    println!(
+        "EDGE missing before removed={} remaining={}",
+        removed.tool_name,
+        manifest.tools.len()
+    );
+    let (field, reason) = invalid_parts(validate_engine_calyx_mcp_surface_manifest(&manifest));
+    println!("EDGE missing after field={field} reason={reason}");
+    assert_eq!(field, "editor.mcp_tools.calyx_surface.expected_tools");
+    assert!(reason.contains(&removed.tool_name));
+}
+
+#[test]
+fn calyx_surface_validation_rejects_incomplete_descriptor() {
+    let mut manifest = default_engine_calyx_mcp_surface_manifest().unwrap();
+    println!(
+        "EDGE descriptor before tool={} description_len={}",
+        manifest.tools[0].tool_name,
+        manifest.tools[0].source_description.len()
+    );
+    manifest.tools[0].source_description.clear();
+    let (field, reason) = invalid_parts(validate_engine_calyx_mcp_surface_manifest(&manifest));
+    println!("EDGE descriptor after field={field} reason={reason}");
+    assert_eq!(field, "editor.mcp_tools.calyx_surface.tool.descriptor");
+    assert!(reason.contains(&manifest.tools[0].tool_name));
+}
+
+#[test]
+fn calyx_surface_validation_rejects_authn_drift() {
+    let mut manifest = default_engine_calyx_mcp_surface_manifest().unwrap();
+    let index = manifest
+        .tools
+        .iter()
+        .position(|tool| tool.requires_authn)
+        .unwrap();
+    println!(
+        "EDGE authn before tool={} requires_authn={}",
+        manifest.tools[index].tool_name, manifest.tools[index].requires_authn
+    );
+    manifest.tools[index].requires_authn = false;
+    let (field, reason) = invalid_parts(validate_engine_calyx_mcp_surface_manifest(&manifest));
+    println!("EDGE authn after field={field} reason={reason}");
+    assert_eq!(field, "editor.mcp_tools.calyx_surface.tool.authn");
+    assert!(reason.contains(&manifest.tools[index].tool_name));
+}
+
+#[test]
+fn calyx_surface_authn_metadata_rejects_unknown_tool() {
+    let unknown = "calyx.not_registered";
+    println!(
+        "EDGE unknown-authn before tool={} present_in_expected={}",
+        unknown,
+        EXPECTED_CALYX_MCP_TOOLS.contains(&unknown)
+    );
+    let (field, reason) = invalid_parts(requires_authn(unknown));
+    println!("EDGE unknown-authn after field={field} reason={reason}");
+    assert_eq!(field, "editor.mcp_tools.calyx_surface.tool.authn");
+    assert!(reason.contains(unknown));
+}
+
+#[test]
+#[cfg(feature = "calyx-live-calls")]
 fn abundance_call_matches_direct_source_readback() {
     let _guard = EnvGuard::set_calyx_home("abundance-parity");
     let created = call_engine_calyx_mcp_tool(
@@ -59,6 +142,7 @@ fn abundance_call_matches_direct_source_readback() {
 }
 
 #[test]
+#[cfg(feature = "calyx-live-calls")]
 fn invalid_arguments_fail_loud_as_jsonrpc_invalid_params() {
     let response = call_engine_calyx_mcp_tool("calyx.profile_lens", json!({})).unwrap();
     let error = response.error.unwrap();
@@ -73,6 +157,7 @@ fn invalid_arguments_fail_loud_as_jsonrpc_invalid_params() {
 }
 
 #[test]
+#[cfg(feature = "calyx-live-calls")]
 fn missing_vault_returns_structured_calyx_error() {
     let _guard = EnvGuard::set_calyx_home("missing-vault");
     let response = call_engine_calyx_mcp_tool(
@@ -92,6 +177,7 @@ fn missing_vault_returns_structured_calyx_error() {
 }
 
 #[test]
+#[cfg(feature = "calyx-live-calls")]
 fn mutating_parity_readback_is_rejected_before_calling_tool() {
     let _guard = EnvGuard::set_calyx_home("mutating-replay");
     let err = readback_engine_calyx_mcp_tool_call(
@@ -118,6 +204,7 @@ fn mutating_parity_readback_is_rejected_before_calling_tool() {
     );
 }
 
+#[cfg(feature = "calyx-live-calls")]
 fn tool_payload(response: &JsonRpcResponse) -> Value {
     let text = response.result.as_ref().unwrap()["content"][0]["text"]
         .as_str()
@@ -125,11 +212,13 @@ fn tool_payload(response: &JsonRpcResponse) -> Value {
     serde_json::from_str(text).unwrap()
 }
 
+#[cfg(feature = "calyx-live-calls")]
 struct EnvGuard {
     old: Option<std::ffi::OsString>,
     _lock: std::sync::MutexGuard<'static, ()>,
 }
 
+#[cfg(feature = "calyx-live-calls")]
 impl EnvGuard {
     fn set_calyx_home(name: &str) -> Self {
         let lock = ENV_LOCK
@@ -149,6 +238,7 @@ impl EnvGuard {
     }
 }
 
+#[cfg(feature = "calyx-live-calls")]
 impl Drop for EnvGuard {
     fn drop(&mut self) {
         unsafe {
@@ -157,5 +247,16 @@ impl Drop for EnvGuard {
                 None => std::env::remove_var("CALYX_HOME"),
             }
         }
+    }
+}
+
+fn invalid_parts<T>(result: Result<T, EditorMcpError>) -> (String, String) {
+    let error = match result {
+        Ok(_) => panic!("expected InvalidConfig error"),
+        Err(error) => error,
+    };
+    match error {
+        EditorMcpError::InvalidConfig { field, reason } => (field, reason),
+        other => panic!("expected InvalidConfig, got {other:?}"),
     }
 }

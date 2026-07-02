@@ -23,8 +23,11 @@ mod mcp_tools_catalog;
 pub use mcp_tools_calyx_surface::{
     EXPECTED_CALYX_MCP_TOOLS, EngineCalyxMcpCallReadback, EngineCalyxMcpSurfaceManifest,
     EngineCalyxMcpSurfaceReport, EngineCalyxMcpToolBridge, build_engine_calyx_mcp_surface_report,
-    call_engine_calyx_mcp_tool, default_engine_calyx_mcp_surface_manifest,
-    readback_engine_calyx_mcp_tool_call, validate_engine_calyx_mcp_surface_manifest,
+    default_engine_calyx_mcp_surface_manifest, validate_engine_calyx_mcp_surface_manifest,
+};
+#[cfg(feature = "calyx-live-calls")]
+pub use mcp_tools_calyx_surface::{
+    call_engine_calyx_mcp_tool, readback_engine_calyx_mcp_tool_call,
 };
 
 pub const REQUIRED_DOMAIN_IDS: [&str; 11] = [

@@ -17,7 +17,7 @@ calyx-loom = { path = "../../Calyx/crates/calyx-loom" }
 calyx-mcp = { path = "../../Calyx/crates/calyx-mcp" }
 calyx-paths = { path = "../../Calyx/crates/calyx-paths" }
 calyx-sextant = { path = "../../Calyx/crates/calyx-sextant" }
-litd-editor-mcp = { path = "../litd-editor-mcp", features = ["calyx-surface"] }
+litd-editor-mcp = { path = "../litd-editor-mcp", features = ["calyx-live-calls"] }
 egui.workspace = true
 egui-wgpu.workspace = true
 egui-winit.workspace = true

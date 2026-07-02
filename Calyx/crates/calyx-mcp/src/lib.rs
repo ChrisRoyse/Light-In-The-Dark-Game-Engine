@@ -8,6 +8,8 @@ pub mod jsonrpc;
 pub mod protocol;
 pub mod schema;
 pub mod server;
+pub mod surface;
+#[cfg(feature = "runtime-tools")]
 pub mod tools;
 
 pub use jsonrpc::{

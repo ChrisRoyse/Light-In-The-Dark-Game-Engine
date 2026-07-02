@@ -9,23 +9,41 @@ publish.workspace = true
 [[bin]]
 name = "calyx-mcp"
 path = "src/main.rs"
+required-features = ["runtime-tools"]
+
+[features]
+default = ["runtime-tools"]
+runtime-tools = [
+    "dep:calyx-anneal",
+    "dep:calyx-assay",
+    "dep:calyx-aster",
+    "dep:calyx-ledger",
+    "dep:calyx-loom",
+    "dep:calyx-paths",
+    "dep:calyx-registry",
+    "dep:calyx-sextant",
+    "dep:calyx-ward",
+    "dep:blake3",
+    "dep:sha2",
+    "dep:ulid",
+]
 
 [dependencies]
-calyx-anneal = { path = "../calyx-anneal" }
-calyx-assay = { path = "../calyx-assay" }
-calyx-aster = { path = "../calyx-aster" }
+calyx-anneal = { path = "../calyx-anneal", optional = true }
+calyx-assay = { path = "../calyx-assay", optional = true }
+calyx-aster = { path = "../calyx-aster", optional = true }
 calyx-core = { path = "../calyx-core" }
-calyx-ledger = { path = "../calyx-ledger" }
-calyx-loom = { path = "../calyx-loom" }
-calyx-paths = { path = "../calyx-paths" }
-calyx-registry = { path = "../calyx-registry" }
-calyx-sextant = { path = "../calyx-sextant" }
-calyx-ward = { path = "../calyx-ward" }
-blake3.workspace = true
+calyx-ledger = { path = "../calyx-ledger", optional = true }
+calyx-loom = { path = "../calyx-loom", optional = true }
+calyx-paths = { path = "../calyx-paths", optional = true }
+calyx-registry = { path = "../calyx-registry", optional = true }
+calyx-sextant = { path = "../calyx-sextant", optional = true }
+calyx-ward = { path = "../calyx-ward", optional = true }
+blake3 = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
-sha2.workspace = true
-ulid.workspace = true
+sha2 = { workspace = true, optional = true }
+ulid = { workspace = true, optional = true }
 
 [dev-dependencies]
 calyx-fsv = { path = "../calyx-fsv" }
