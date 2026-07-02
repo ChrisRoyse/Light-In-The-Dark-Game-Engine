@@ -1,16 +1,4 @@
-use std::collections::BTreeMap;
-use std::fs;
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
-
-use calyx_core::{
-    Asymmetry, Constellation, CxFlags, InputRef, LedgerRef, LensId, Modality, QuantPolicy, Slot,
-    SlotId, SlotKey, SlotShape, SlotState, SlotVector, VaultId,
-};
-use calyx_registry::frozen::{NormPolicy, sha256_digest};
-use calyx_registry::{LensRuntime, LensSpec};
-
-static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
+use super::*;
 
 pub(super) fn fixture_rows(dim: usize) -> Vec<(calyx_core::CxId, Vec<f32>)> {
     (0..6)
@@ -164,15 +152,15 @@ pub(super) fn constellation_multi(
 }
 
 pub(super) fn temp_root(label: &str) -> PathBuf {
-    if let Ok(root) = std::env::var("CALYX_FSV_ROOT") {
-        return PathBuf::from(root);
+    if let Some(root) = calyx_fsv::fsv_root("CALYX_FSV_ROOT") {
+        return root;
     }
     let serial = NEXT_DIR.fetch_add(1, Ordering::SeqCst);
     std::env::temp_dir().join(format!("calyx-{label}-{}-{serial}", std::process::id()))
 }
 
 pub(super) fn keep_fsv_root() -> bool {
-    std::env::var_os("CALYX_FSV_ROOT").is_some()
+    calyx_fsv::fsv_root("CALYX_FSV_ROOT").is_some()
 }
 
 pub(super) fn vault_id() -> VaultId {
@@ -180,8 +168,7 @@ pub(super) fn vault_id() -> VaultId {
 }
 
 pub(super) fn maybe_write_json(name: &str, value: &serde_json::Value) {
-    if let Ok(root) = std::env::var("CALYX_FSV_ROOT") {
-        let root = PathBuf::from(root);
+    if let Some(root) = calyx_fsv::fsv_root("CALYX_FSV_ROOT") {
         fs::create_dir_all(&root).unwrap();
         write_json(&root.join(name), value);
     }

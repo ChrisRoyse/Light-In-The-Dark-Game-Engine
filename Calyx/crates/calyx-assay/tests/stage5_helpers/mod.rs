@@ -3,13 +3,13 @@ use std::path::PathBuf;
 
 use calyx_assay::MIN_ASSAY_SAMPLES;
 use calyx_core::{CxId, SlotId, VaultId};
-use calyx_loom::{CrossTermKind, MaterializationAction, MaterializationPlan, agreement_batch_gpu};
+use calyx_loom::agreement_batch_gpu;
 use serde_json::json;
 
 pub(crate) fn fsv_root() -> PathBuf {
-    std::env::var("CALYX_FSV_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| std::env::temp_dir().join("calyx-stage5-fsv"))
+    calyx_fsv::fsv_root_or_else("CALYX_FSV_ROOT", || {
+        std::env::temp_dir().join("calyx-stage5-fsv")
+    })
 }
 
 pub(crate) fn cx(value: u8) -> CxId {
@@ -83,17 +83,6 @@ pub(crate) fn agreement_gpu_readback() -> serde_json::Value {
         Ok(scores) => json!({"backend": "cuda", "scores": scores}),
         Err(error) => json!({"error": error.code, "message": error.message}),
     }
-}
-
-pub(crate) fn plan_count(
-    plan: &MaterializationPlan,
-    kind: CrossTermKind,
-    action: MaterializationAction,
-) -> usize {
-    plan.entries
-        .iter()
-        .filter(|entry| entry.kind == kind && entry.action == action)
-        .count()
 }
 
 pub(crate) fn binary_samples(separable: bool) -> (Vec<Vec<f32>>, Vec<bool>) {

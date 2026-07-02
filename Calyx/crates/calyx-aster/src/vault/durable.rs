@@ -1,4 +1,7 @@
 mod manifest_ops;
+mod recovery_readback;
+
+use recovery_readback::read_manifested_batches;
 
 use super::encode::{WriteRow, decode_write_batch, encode_write_batch};
 use crate::cf::ColumnFamily;
@@ -7,8 +10,7 @@ use crate::dedup::DedupPolicy;
 use crate::manifest::recover_vault;
 use crate::pressure::DiskPressureGuard;
 use crate::resource::ResourceCounters;
-use crate::sst::{SstReader, write_sst};
-use crate::storage_names::{SstName, classify_sst, parse_cf_dir_name};
+use crate::sst::write_sst;
 use crate::timetravel::RetentionHorizon;
 use crate::wal::{GroupCommitBatcher, WalOptions, replay_dir};
 use calyx_core::{CalyxError, Panel, Result, SystemClock, TemporalPolicy};
@@ -35,6 +37,20 @@ pub struct VaultOptions {
     /// location is pinned and off-dataset writes/copies fail closed.
     pub residency: Option<crate::residency::Residency>,
     pub disk_pressure_guard: Option<DiskPressureGuard>,
+    /// Restores checkpointed durable SST rows into the in-memory MVCC table on
+    /// open. Disable only for latest-read workloads that can use the CF router
+    /// as the checkpointed source of truth and do not request historical reads.
+    pub restore_mvcc_rows: bool,
+    /// Restores the full in-memory ledger hook on open. Disable only for
+    /// explicitly read-only handles that verify/search latest state without
+    /// appending ledger entries.
+    pub restore_ledger_hook: bool,
+    /// Opens the vault as a read-only handle. Any write through this handle
+    /// fails before WAL append or MVCC mutation.
+    pub read_only: bool,
+    /// Restricts router recovery to a concrete CF set for read-only handles.
+    /// This keeps analytical/search reads from enumerating unrelated large CFs.
+    pub selected_cfs: Option<Vec<ColumnFamily>>,
 }
 
 impl Default for VaultOptions {
@@ -50,6 +66,10 @@ impl Default for VaultOptions {
             panel: None,
             residency: None,
             disk_pressure_guard: None,
+            restore_mvcc_rows: true,
+            restore_ledger_hook: true,
+            read_only: false,
+            selected_cfs: None,
         }
     }
 }
@@ -78,10 +98,12 @@ pub(super) struct RecoveredBatch {
 pub(super) struct RecoveredBatches {
     pub batches: Vec<RecoveredBatch>,
     pub last_recovered_seq: u64,
+    pub wal_replay_floor_seq: u64,
     pub torn_tail: Option<crate::wal::TornTail>,
     pub temporal_policy: Option<TemporalPolicy>,
     pub dedup_policy: Option<DedupPolicy>,
     pub retention_horizon: RetentionHorizon,
+    pub router_latest_readback: bool,
 }
 
 impl DurableVault {
@@ -93,10 +115,52 @@ impl DurableVault {
             validate_dedup_policy(policy, options.panel.as_ref())?;
         }
         options.retention_horizon.validate()?;
+        if !options.restore_ledger_hook && !options.read_only {
+            return Err(CalyxError {
+                code: "CALYX_VAULT_OPTIONS_INVALID",
+                message:
+                    "restore_ledger_hook=false requires read_only=true to prevent unverified writes"
+                        .to_string(),
+                remediation: "open read workloads with read_only=true, or keep restore_ledger_hook=true for write-capable handles",
+            });
+        }
+        if options.read_only && options.residency.is_some() {
+            return Err(CalyxError {
+                code: "CALYX_VAULT_OPTIONS_INVALID",
+                message: "read_only=true cannot persist a new residency pin".to_string(),
+                remediation: "persist residency with a write-capable open before opening read-only handles",
+            });
+        }
+        if options.selected_cfs.is_some() && !options.read_only {
+            return Err(CalyxError {
+                code: "CALYX_VAULT_OPTIONS_INVALID",
+                message: "selected_cfs requires read_only=true to prevent partial write handles"
+                    .to_string(),
+                remediation: "open full write-capable vault handles without selected_cfs, or mark the handle read_only=true",
+            });
+        }
+        if options.selected_cfs.as_ref().is_some_and(Vec::is_empty) {
+            return Err(CalyxError {
+                code: "CALYX_VAULT_OPTIONS_INVALID",
+                message: "selected_cfs cannot be empty".to_string(),
+                remediation: "omit selected_cfs or include every CF required by the read workload",
+            });
+        }
+        if options.selected_cfs.is_some() && options.tiering_policy.is_some() {
+            return Err(CalyxError {
+                code: "CALYX_VAULT_OPTIONS_INVALID",
+                message: "selected_cfs with tiering_policy is not implemented".to_string(),
+                remediation: "open a full read-only tiered handle or add selected tier-aware CF routing first",
+            });
+        }
         Ok(())
     }
 
-    pub(super) fn open(root: impl AsRef<Path>, options: &VaultOptions) -> Result<Self> {
+    pub(super) fn open_after(
+        root: impl AsRef<Path>,
+        options: &VaultOptions,
+        wal_replay_floor_seq: u64,
+    ) -> Result<Self> {
         let root = root.as_ref().to_path_buf();
         Self::validate_options(options)?;
         fs::create_dir_all(root.join("cf"))
@@ -107,7 +171,11 @@ impl DurableVault {
                     .map_err(|error| storage_error("create tiered durable CF root", error))?;
             }
         }
-        let wal = crate::wal::Wal::open(root.join("wal"), options.wal_options)?;
+        let wal = crate::wal::Wal::open_after(
+            root.join("wal"),
+            options.wal_options,
+            wal_replay_floor_seq,
+        )?;
         let batcher = GroupCommitBatcher::new(
             wal,
             options.wal_options.group_commit_window,
@@ -144,11 +212,16 @@ impl DurableVault {
             if let Some(policy) = &recovery.manifest.dedup_policy {
                 validate_dedup_policy(policy, options.panel.as_ref())?;
             }
-            let mut batches = read_manifested_batches(
-                root,
-                options.tiering_policy.as_ref(),
-                recovery.manifest.durable_seq,
-            )?;
+            let router_latest_readback = !options.restore_mvcc_rows;
+            let mut batches = if options.restore_mvcc_rows {
+                read_manifested_batches(
+                    root,
+                    options.tiering_policy.as_ref(),
+                    recovery.manifest.durable_seq,
+                )?
+            } else {
+                Vec::new()
+            };
             for record in recovery.wal_records {
                 batches.push(RecoveredBatch {
                     seq: record.seq,
@@ -158,10 +231,12 @@ impl DurableVault {
             return Ok(RecoveredBatches {
                 batches,
                 last_recovered_seq: recovery.last_recovered_seq,
+                wal_replay_floor_seq: recovery.manifest.durable_seq,
                 torn_tail: recovery.torn_tail,
                 temporal_policy: recovery.manifest.temporal_policy,
                 dedup_policy: recovery.manifest.dedup_policy,
                 retention_horizon: recovery.manifest.retention_horizon,
+                router_latest_readback,
             });
         }
 
@@ -180,10 +255,12 @@ impl DurableVault {
         Ok(RecoveredBatches {
             batches,
             last_recovered_seq,
+            wal_replay_floor_seq: 0,
             torn_tail: replay.torn_tail,
             temporal_policy: options.temporal_policy,
             dedup_policy: options.dedup_policy.clone(),
             retention_horizon: options.retention_horizon.clone(),
+            router_latest_readback: false,
         })
     }
 
@@ -260,6 +337,7 @@ impl DurableVault {
             retention_horizon: self.retention_horizon(),
             panel: self.panel.clone(),
             disk_pressure_guard: self.disk_pressure_guard.clone(),
+            restore_mvcc_rows: true,
             ..VaultOptions::default()
         };
         Self::recover_batches(&self.root, &options)
@@ -345,89 +423,6 @@ fn validate_dedup_policy(policy: &DedupPolicy, panel: Option<&Panel>) -> Result<
     } else {
         policy.validate_manifest()
     }
-}
-
-fn read_manifested_batches(
-    root: &Path,
-    tiering_policy: Option<&TieringPolicy>,
-    durable_seq: u64,
-) -> Result<Vec<RecoveredBatch>> {
-    let mut by_seq = BTreeMap::<u64, Vec<(usize, WriteRow)>>::new();
-    if durable_seq == 0 {
-        return Ok(Vec::new());
-    }
-    for cf_root in tiered_cf_roots(root, tiering_policy) {
-        if !cf_root.exists() {
-            continue;
-        }
-        for entry in fs::read_dir(&cf_root).map_err(|error| storage_error("read CF root", error))? {
-            let cf_dir = entry.map_err(|error| storage_error("read CF entry", error))?;
-            if !cf_dir
-                .file_type()
-                .map_err(|error| storage_error("stat CF entry", error))?
-                .is_dir()
-            {
-                continue;
-            }
-            let cf_name = cf_dir.file_name().to_string_lossy().to_string();
-            let cf = parse_cf_dir_name(&cf_name)?;
-            for file in
-                fs::read_dir(cf_dir.path()).map_err(|error| storage_error("read CF dir", error))?
-            {
-                let path = file
-                    .map_err(|error| storage_error("read SST entry", error))?
-                    .path();
-                let Some(name) = classify_sst(&path)? else {
-                    continue;
-                };
-                let (seq, index) = match name {
-                    SstName::DurableBatch { seq, index } => (seq, index),
-                    SstName::Compacted { seq } => (seq, 0),
-                    // Router memtable flushes are recovered by
-                    // `CfRouter::load_existing`, not by durable readback.
-                    SstName::Router { .. } => continue,
-                };
-                if seq > durable_seq {
-                    continue;
-                }
-                let reader = SstReader::open(&path)?;
-                for (row_offset, row) in reader.iter()?.into_iter().enumerate() {
-                    by_seq.entry(seq).or_default().push((
-                        index + row_offset,
-                        WriteRow {
-                            cf,
-                            key: row.key,
-                            value: row.value,
-                        },
-                    ));
-                }
-            }
-        }
-    }
-
-    Ok(by_seq
-        .into_iter()
-        .map(|(seq, mut rows)| {
-            rows.sort_by_key(|(index, _)| *index);
-            RecoveredBatch {
-                seq,
-                rows: rows.into_iter().map(|(_, row)| row).collect(),
-            }
-        })
-        .collect())
-}
-
-fn tiered_cf_roots(root: &Path, tiering_policy: Option<&TieringPolicy>) -> Vec<PathBuf> {
-    let mut roots = vec![root.join("cf")];
-    if let Some(policy) = tiering_policy {
-        for tier_root in policy.tier_roots() {
-            let cf_root = tier_root.join("cf");
-            if !roots.contains(&cf_root) {
-                roots.push(cf_root);
-            }
-        }
-    }
-    roots
 }
 
 fn storage_error(context: &str, error: io::Error) -> CalyxError {

@@ -1,14 +1,4 @@
-use std::collections::BTreeMap;
-
-use calyx_aster::vault::{AsterVault, VaultOptions};
-use calyx_core::{
-    Asymmetry, LensId, Modality, Panel, QuantPolicy, Slot, SlotId, SlotKey, SlotShape, SlotState,
-    VaultId,
-};
-use calyx_registry::{Registry, persist_vault_panel_state};
-use ulid::Ulid;
-
-use crate::cmd::vault::{ResolvedVault, now_ms, vault_salt};
+use super::*;
 
 pub(super) fn test_vault(name: &str, panel: Panel) -> (std::path::PathBuf, ResolvedVault) {
     let root = temp_root(name);
@@ -46,7 +36,7 @@ pub(super) fn test_vault_with_registered_dense_lens_and_temporal_sidecar(
     test_vault_with_registered_dense_lens_and_panel(name, true)
 }
 
-fn test_vault_with_registered_dense_lens_and_panel(
+pub(super) fn test_vault_with_registered_dense_lens_and_panel(
     name: &str,
     temporal_sidecar: bool,
 ) -> (std::path::PathBuf, ResolvedVault) {
@@ -54,7 +44,7 @@ fn test_vault_with_registered_dense_lens_and_panel(
     let vault_id = VaultId::from_ulid(Ulid::new());
     let path = root.join("vaults").join(vault_id.to_string());
     let mut registry = Registry::new();
-    let built = crate::cmd::lens::build_lens(
+    let built = super::super::super::lens::build_lens(
         "algo16",
         "algorithmic",
         None,

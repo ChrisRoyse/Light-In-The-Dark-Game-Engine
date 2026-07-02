@@ -21,6 +21,31 @@ fn parse_search_defaults_to_rrf_guard_off_and_provenance() {
     assert_eq!(args.guard, SearchGuardArg::Off);
     assert!(!args.explain);
     assert!(args.provenance);
+    assert!(args.resident_addr.is_none());
+}
+
+#[test]
+fn parse_search_accepts_loopback_resident_addr() {
+    let parsed = super::parse_search(&tokens([
+        "myvault",
+        "hello",
+        "--resident-addr",
+        "127.0.0.1:8787",
+    ]))
+    .unwrap();
+    let Subcommand::Search(args) = parsed else {
+        panic!("expected search subcommand");
+    };
+
+    assert_eq!(args.resident_addr, Some("127.0.0.1:8787".parse().unwrap()));
+}
+
+#[test]
+fn parse_search_rejects_non_loopback_resident_addr() {
+    let err =
+        super::parse_search(&tokens(["v", "q", "--resident-addr", "10.0.0.10:8787"])).unwrap_err();
+
+    assert_eq!(err.code(), "CALYX_SEARCH_RESIDENT_ADDR_REFUSED");
 }
 
 #[test]
@@ -32,6 +57,10 @@ fn explain_output_contains_per_lens() {
     assert!(json[0]["per_lens"].as_array().is_some());
     assert_eq!(json[0]["per_lens"][0]["slot"], 0);
     assert!(json[0]["provenance"].is_object());
+    assert_eq!(json[0]["freshness"]["built_at_seq"], 42);
+    assert_eq!(json[0]["freshness"]["base_seq"], 42);
+    assert_eq!(json[0]["freshness"]["stale_by"], 0);
+    assert_eq!(json[0]["freshness"]["policy"], "fresh_derived");
 }
 
 #[test]
@@ -51,6 +80,36 @@ fn k_zero_and_unknown_fusion_are_usage_errors() {
     let fusion_err =
         super::parse_search(&tokens(["v", "q", "--fusion", "unknown-mode"])).unwrap_err();
     assert_eq!(fusion_err.code(), "CALYX_CLI_USAGE_ERROR");
+}
+
+#[test]
+fn parse_search_rejects_invalid_filter_json_before_vault_open() {
+    let err = super::parse_search(&tokens(["v", "q", "--filter", "{not-json"])).unwrap_err();
+
+    assert_eq!(err.code(), "CALYX_CLI_USAGE_ERROR");
+    assert!(err.message().contains("parse --filter JSON"));
+}
+
+#[test]
+fn search_open_options_use_latest_only_router_readback() {
+    let options = super::latest_read_vault_options_for_cfs(None);
+
+    assert!(
+        !options.restore_mvcc_rows,
+        "search/rebuild must not rehydrate every checkpointed durable row into MVCC"
+    );
+    assert!(
+        !options.restore_ledger_hook,
+        "search/rebuild must not materialize the full ledger hook for read-only latest-state reads"
+    );
+    assert!(
+        options.read_only,
+        "latest search opens must fail closed before any vault mutation"
+    );
+    assert!(
+        options.selected_cfs.is_none(),
+        "generic latest read options stay full-CF; callers with narrower needs must pass selected_cfs explicitly"
+    );
 }
 
 #[test]

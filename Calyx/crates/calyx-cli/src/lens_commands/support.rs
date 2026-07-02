@@ -1,19 +1,13 @@
-use std::fs;
-use std::path::Path;
 use std::sync::Arc;
 
-use calyx_core::{CalyxError, Input, Lens, LensId, Modality, Result, SlotShape, SlotVector};
+use calyx_core::{CalyxError, Lens, LensId, Modality, Result, SlotShape, SlotVector};
 use calyx_registry::{
     AlgorithmicLens, CandleLens, FastembedBgem3Lens, FastembedQwen3Lens, FastembedRerankerLens,
-    FastembedSparseLens, FrozenLensContract, LensDType, LensRuntime, LensSpec,
-    MultimodalAdapterLens, NormPolicy, OnnxColbertLens, OnnxLens, Registry, StaticLookupLens,
-    TeiHttpLens, frozen::sha256_digest,
+    FastembedSparseLens, FrozenLensContract, LensRuntime, LensSpec, MultimodalAdapterLens,
+    NormPolicy, OnnxColbertLens, OnnxLens, Registry, StaticLookupLens, TeiHttpLens,
 };
-use serde_json::Value;
 
 use crate::error::{CliError, CliResult};
-
-const DEFAULT_COLBERT_ONNX: &str = "onnx/model_int8.onnx";
 
 pub(crate) struct PreparedRuntimeLens {
     pub(crate) lens: Arc<dyn Lens>,
@@ -47,19 +41,6 @@ pub(crate) fn register_prepared_manifest_runtime(
     prepared: PreparedRuntimeLens,
 ) -> Result<LensId> {
     registry.register_frozen_arc_with_spec(prepared.lens, prepared.contract, prepared.spec)
-}
-
-pub(crate) fn register_manifest_snapshot(
-    registry: &mut Registry,
-    spec: LensSpec,
-) -> Result<LensId> {
-    let contract = frozen_contract_from_spec(&spec)?;
-    let lens = ManifestSnapshotLens {
-        id: contract.lens_id(),
-        shape: spec.output,
-        modality: spec.modality,
-    };
-    registry.register_frozen_arc_with_spec(Arc::new(lens), contract, spec)
 }
 
 pub(crate) fn prepare_manifest_runtime(spec: LensSpec) -> Result<PreparedRuntimeLens> {
@@ -126,101 +107,6 @@ pub(crate) fn prepare_manifest_runtime(spec: LensSpec) -> Result<PreparedRuntime
     }
 }
 
-fn frozen_contract_from_spec(spec: &LensSpec) -> Result<FrozenLensContract> {
-    let (corpus_hash, modality, norm_policy) = match &spec.runtime {
-        LensRuntime::Onnx { model_id, files } => {
-            let config = files.get(2).ok_or_else(|| {
-                config_invalid("LensRuntime::Onnx requires model, tokenizer, and config paths")
-            })?;
-            let pooling = onnx_pooling_from_config(config)?;
-            let norm = format!("{:?}", spec.norm_policy);
-            (
-                sha256_digest(&[
-                    b"onnx-custom-v1",
-                    model_id.as_bytes(),
-                    pooling.as_bytes(),
-                    norm.as_bytes(),
-                ]),
-                spec.modality,
-                spec.norm_policy,
-            )
-        }
-        LensRuntime::OnnxColbert { model_id, .. } => (
-            sha256_digest(&[
-                b"onnx-colbert-token-v1",
-                model_id.as_bytes(),
-                DEFAULT_COLBERT_ONNX.as_bytes(),
-                b"attention-mask-unpooled-finite",
-            ]),
-            Modality::Text,
-            NormPolicy::Finite,
-        ),
-        LensRuntime::FastembedSparse { model_id, .. } => {
-            let model_code = fastembed_sparse_model_code(model_id)?;
-            (
-                sha256_digest(&[b"fastembed-sparse-v1", model_code.as_bytes()]),
-                Modality::Text,
-                NormPolicy::Finite,
-            )
-        }
-        _ => (spec.corpus_hash, spec.modality, spec.norm_policy),
-    };
-    Ok(FrozenLensContract::new(
-        spec.name.clone(),
-        spec.weights_sha256,
-        corpus_hash,
-        spec.output,
-        modality,
-        LensDType::F32,
-        norm_policy,
-    ))
-}
-
-fn fastembed_sparse_model_code(model_id: &str) -> Result<&'static str> {
-    match model_id.trim().to_ascii_lowercase().as_str() {
-        "qdrant/splade_pp_en_v1" | "prithivida/splade_pp_en_v1" | "splade_pp_en_v1" => {
-            Ok("Qdrant/Splade_PP_en_v1")
-        }
-        "baai/bge-m3" | "bge-m3" => Ok("BAAI/bge-m3"),
-        other => Err(CalyxError::lens_unreachable(format!(
-            "unsupported fastembed sparse model {other}"
-        ))),
-    }
-}
-
-fn onnx_pooling_from_config(path: &Path) -> Result<&'static str> {
-    let bytes = fs::read(path).map_err(|err| {
-        config_invalid(format!("read ONNX config {} failed: {err}", path.display()))
-    })?;
-    let value: Value = serde_json::from_slice(&bytes).map_err(|err| {
-        config_invalid(format!(
-            "parse ONNX config {} failed: {err}",
-            path.display()
-        ))
-    })?;
-    let Some(raw) = value
-        .get("pooling")
-        .or_else(|| value.get("pooling_policy"))
-        .and_then(Value::as_str)
-    else {
-        return Ok("mean");
-    };
-    match raw {
-        "mean" => Ok("mean"),
-        "cls" => Ok("cls"),
-        "last_token" | "last-token" => Ok("last_token"),
-        other => Err(config_invalid(format!("unsupported ONNX pooling {other}"))),
-    }
-}
-
-fn config_invalid(message: impl Into<String>) -> CalyxError {
-    CalyxError {
-        code: "CALYX_LENS_CONFIG_INVALID",
-        message: message.into(),
-        remediation: "fix the lensforge manifest or regenerated artifacts",
-    }
-}
-
 fn prepared<L>(lens: L, contract: FrozenLensContract, spec: LensSpec) -> PreparedRuntimeLens
 where
     L: Lens + 'static,
@@ -236,32 +122,6 @@ pub(crate) fn dim(shape: SlotShape) -> u32 {
     match shape {
         SlotShape::Dense(dim) | SlotShape::Sparse(dim) => dim,
         SlotShape::Multi { token_dim } => token_dim,
-    }
-}
-
-struct ManifestSnapshotLens {
-    id: LensId,
-    shape: SlotShape,
-    modality: Modality,
-}
-
-impl Lens for ManifestSnapshotLens {
-    fn id(&self) -> LensId {
-        self.id
-    }
-
-    fn shape(&self) -> SlotShape {
-        self.shape
-    }
-
-    fn modality(&self) -> Modality {
-        self.modality
-    }
-
-    fn measure(&self, _input: &Input) -> Result<SlotVector> {
-        Err(CalyxError::lens_unreachable(
-            "manifest snapshot registry entry has no loaded runtime",
-        ))
     }
 }
 

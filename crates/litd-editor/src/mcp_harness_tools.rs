@@ -13,6 +13,13 @@ use self::{
         build_snapshot_branch_record,
     },
     mcp_harness_tools_calyx_signals::{build_calyx_signals_record, validate_calyx_signals_record},
+    mcp_harness_tools_feedback::{
+        emit_feedback, feedback_from_assertion_verdict, feedback_from_calyx_signals,
+        feedback_from_oracle_run, feedback_from_pev_transcript,
+    },
+    mcp_harness_tools_finish::{
+        finish_mutation, finish_mutation_with_feedback, finish_mutation_with_transcript_and_feedback,
+    },
     mcp_harness_tools_helpers::{
         harness_route, output, parse_args, upsert_by, validate_mutating_route,
     },
@@ -20,12 +27,12 @@ use self::{
     mcp_harness_tools_sandbox::run_sandboxes,
     mcp_harness_tools_store::{
         McpHarnessLedgerReadback, McpHarnessState, McpHarnessStateReadback,
-        load_or_create_mcp_harness_state, write_mcp_harness_ledger, write_mcp_harness_state,
+        load_or_create_mcp_harness_state,
     },
     mcp_harness_tools_validation::{
         invalid_harness, validate_assert_args, validate_bot_args, validate_calyx_args,
-        validate_context, validate_oracle_args, validate_pev_args, validate_read_events_args,
-        validate_run_args, validate_screenshot_args, validate_snapshot_args,
+        validate_oracle_args, validate_pev_args, validate_read_events_args, validate_run_args,
+        validate_screenshot_args, validate_snapshot_args,
     },
 };
 
@@ -35,6 +42,10 @@ mod mcp_harness_tools_assertions;
 mod mcp_harness_tools_build;
 #[path = "mcp_harness_tools_calyx_signals.rs"]
 mod mcp_harness_tools_calyx_signals;
+#[path = "mcp_harness_tools_feedback.rs"]
+mod mcp_harness_tools_feedback;
+#[path = "mcp_harness_tools_finish.rs"]
+mod mcp_harness_tools_finish;
 #[path = "mcp_harness_tools_helpers.rs"]
 mod mcp_harness_tools_helpers;
 #[path = "mcp_harness_tools_pev_loop.rs"]
@@ -71,6 +82,7 @@ pub const RUN_ORACLES_TOOL: &str = "litd.editor.harness.run_oracles";
 pub const DRIVE_BOT_TOOL: &str = "litd.editor.harness.drive_bot";
 pub const SCREENSHOT_DIFF_TOOL: &str = "litd.editor.harness.screenshot_diff";
 pub const CALYX_SIGNALS_TOOL: &str = "litd.editor.harness.calyx_signals";
+pub const EMIT_FEEDBACK_TOOL: &str = "litd.editor.harness.emit_feedback";
 pub const RUN_PEV_TOOL: &str = "litd.editor.harness.run_pev";
 pub const READ_HARNESS_TOOL: &str = "litd.editor.harness.read_harness";
 
@@ -99,6 +111,7 @@ pub fn call_mcp_harness_tool(
         DRIVE_BOT_TOOL => drive_bot(route, arguments),
         SCREENSHOT_DIFF_TOOL => screenshot_diff(route, arguments),
         CALYX_SIGNALS_TOOL => calyx_signals(route, arguments),
+        EMIT_FEEDBACK_TOOL => emit_feedback(route, arguments),
         RUN_PEV_TOOL => run_pev(route, arguments),
         READ_HARNESS_TOOL => read_harness(route, arguments),
         other => invalid_harness(
@@ -179,13 +192,15 @@ fn assert_state(
         |item| item.verdict_id == verdict.verdict_id,
         verdict.clone(),
     );
-    finish_mutation(
+    let feedback = feedback_from_assertion_verdict(&verdict)?;
+    finish_mutation_with_feedback(
         route,
         args.context,
         state,
         "evaluated declarative harness assertions against stored run state",
         vec![verdict.verdict_id.clone()],
         json!({ "assertion_verdict": verdict }),
+        feedback,
     )
 }
 
@@ -230,13 +245,15 @@ fn run_oracles(
         |item| item.oracle_run_id == record.oracle_run_id,
         record.clone(),
     );
-    finish_mutation(
+    let feedback = feedback_from_oracle_run(&record)?;
+    finish_mutation_with_feedback(
         route,
         args.context,
         state,
         "ran deterministic harness oracles against stored run state",
         vec![record.oracle_run_id.clone()],
         json!({ "oracle_run": record }),
+        feedback,
     )
 }
 
@@ -309,13 +326,15 @@ fn calyx_signals(
         |item| item.signal_batch_id == record.signal_batch_id,
         record.clone(),
     );
-    finish_mutation(
+    let feedback = feedback_from_calyx_signals(&record)?;
+    finish_mutation_with_feedback(
         route,
         args.context,
         state,
         "derived Calyx-facing harness signals from persisted run state",
         vec![record.signal_batch_id.clone()],
         json!({ "calyx_signals": record }),
+        feedback,
     )
 }
 
@@ -329,7 +348,8 @@ fn run_pev(
     let mut state = load_state(&args.context)?;
     if args.turns.is_some() {
         let outcome = build_pev_loop_transcript(&args, state)?;
-        return finish_mutation_with_transcript(
+        let feedback = feedback_from_pev_transcript(&outcome.transcript)?;
+        return finish_mutation_with_transcript_and_feedback(
             route,
             args.context,
             outcome.state,
@@ -337,6 +357,7 @@ fn run_pev(
             vec![outcome.transcript.transcript_id.clone()],
             json!({ "pev_transcript": outcome.transcript }),
             outcome.transcript_turns,
+            feedback,
         );
     }
     let run = build_run_record(
@@ -415,65 +436,6 @@ fn read_harness(
         json!({ "state_readback": readback }),
         Some(readback),
         None,
-    ))
-}
-
-pub(super) fn finish_mutation(
-    route: McpDomainTool,
-    context: HarnessMutationContext,
-    state: McpHarnessState,
-    summary: &str,
-    affected_ids: Vec<String>,
-    result: Value,
-) -> Result<McpHarnessToolCallReadback, EngineError> {
-    finish_mutation_with_transcript(
-        route,
-        context,
-        state,
-        summary,
-        affected_ids,
-        result,
-        Vec::new(),
-    )
-}
-
-fn finish_mutation_with_transcript(
-    route: McpDomainTool,
-    context: HarnessMutationContext,
-    mut state: McpHarnessState,
-    summary: &str,
-    affected_ids: Vec<String>,
-    result: Value,
-    transcript_turns: Vec<HarnessPevTranscriptTurn>,
-) -> Result<McpHarnessToolCallReadback, EngineError> {
-    validate_context(&context)?;
-    state.update_count = state.update_count.saturating_add(1);
-    let event = HarnessEventRecord {
-        event_index: state.update_count,
-        request_id: context.request_id.clone(),
-        requested_by: context.requested_by.clone(),
-        tool_name: route.tool_name.clone(),
-        operation_id: route.operation_id.clone(),
-        summary: summary.to_string(),
-        affected_ids,
-        state_update_count: state.update_count,
-    };
-    state.events.push(event.clone());
-    let state_readback = write_mcp_harness_state(&context.state_path, &state)?;
-    let ledger_readback = write_mcp_harness_ledger(
-        &context.ledger_path,
-        &context.aster_dir,
-        context.ledger_id,
-        event,
-        &state_readback,
-        transcript_turns,
-    )?;
-    Ok(output(
-        route,
-        "MCP agent harness state JSON + ledger JSON + Aster ledger row",
-        result,
-        Some(state_readback),
-        Some(ledger_readback),
     ))
 }
 

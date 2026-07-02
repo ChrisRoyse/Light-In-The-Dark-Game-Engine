@@ -1,21 +1,26 @@
-use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::path::Path;
+#[cfg(test)]
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+use std::fs::{self, File};
+use std::io::{BufReader, Read, Write};
+use std::path::{Path, PathBuf};
 
-use calyx_core::{Constellation, CxId, SlotId, SlotVector};
+#[cfg(test)]
+use calyx_core::Constellation;
+use calyx_core::{CalyxError, CxId, SlotId, SlotVector};
 use calyx_sextant::index::{IndexSearchHit, MaxSimIndex, ranked};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
-use super::{SearchIndexEntry, rel, sha256_hex, stale, write_bytes_atomic};
-use crate::error::CliResult;
+use super::{
+    SearchIndexEntry, rel, sha256_hex, stale, write_atomic_hashed, write_json_atomic_hashed,
+};
+use crate::error::{CliError, CliResult};
 
 const MULTI_FORMAT: &str = "calyx-search-multi-maxsim-index-v1";
-
-#[derive(Clone, Debug)]
-pub(super) struct MultiSlotRows {
-    token_dim: u32,
-    rows: Vec<(CxId, Vec<Vec<f32>>)>,
-}
+const DEFAULT_MAX_MULTI_JSON_SIDECAR_BYTES: u64 = 512 * 1024 * 1024;
+const UNBOUNDED_MULTI_SIDECAR_CODE: &str = "CALYX_SEARCH_MULTI_SIDECAR_UNBOUNDED";
+const UNBOUNDED_MULTI_SIDECAR_REMEDIATION: &str = "rebuild with a bounded/binary multi-vector index or retire the multi-vector lens before search";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct MultiIndex {
@@ -33,12 +38,19 @@ struct MultiRow {
     tokens: Vec<Vec<f32>>,
 }
 
+#[derive(Clone, Debug)]
+pub(super) struct MultiSlotRows {
+    pub(super) token_dim: u32,
+    pub(super) rows: Vec<(CxId, Vec<Vec<f32>>)>,
+}
+
 impl MultiSlotRows {
     pub(super) fn len(&self) -> usize {
         self.rows.len()
     }
 }
 
+#[cfg(test)]
 pub(super) fn collect(
     docs: &BTreeMap<CxId, Constellation>,
 ) -> CliResult<BTreeMap<SlotId, MultiSlotRows>> {
@@ -76,25 +88,9 @@ pub(super) fn write(
     slot: SlotId,
     rows: MultiSlotRows,
     base_seq: u64,
+    previous: Option<&SearchIndexEntry>,
 ) -> CliResult<SearchIndexEntry> {
-    let path = root.join(format!(
-        "slot_{:05}_seq_{base_seq:020}_n_{:010}.multi.json",
-        slot.get(),
-        rows.rows.len()
-    ));
-    let index = build_index(slot, rows.token_dim, rows.rows, base_seq);
-    let bytes = serde_json::to_vec_pretty(&index)?;
-    let sha256 = sha256_hex(&bytes);
-    write_bytes_atomic(&path, &bytes)?;
-    Ok(SearchIndexEntry::multi(
-        slot,
-        index.token_dim,
-        index.rows.len(),
-        index.token_count,
-        base_seq,
-        rel(vault_dir, &path)?,
-        sha256,
-    ))
+    segments::write(vault_dir, root, slot, rows, base_seq, previous)
 }
 
 pub(super) fn search(
@@ -124,51 +120,115 @@ pub(super) fn search(
             err.message
         ))
     })?;
-    let index = read(vault_dir, entry, manifest_base_seq, slot)?;
-    if index.token_dim != *token_dim {
+    if entry.require_token_dim(slot)? != *token_dim {
         return Err(stale(format!(
             "persistent multi slot {slot} token_dim {} != query token_dim {token_dim}; reingest/backfill the vault",
-            index.token_dim
+            entry.require_token_dim(slot)?
         )));
     }
-    Ok(ranked(top_k(score(&index, query_tokens, candidates), k)))
-}
-
-fn build_index(
-    slot: SlotId,
-    token_dim: u32,
-    source_rows: Vec<(CxId, Vec<Vec<f32>>)>,
-    base_seq: u64,
-) -> MultiIndex {
-    let rows = source_rows
-        .into_iter()
-        .map(|(cx_id, tokens)| MultiRow { cx_id, tokens })
-        .collect::<Vec<_>>();
-    let token_count = rows.iter().map(|row| row.tokens.len()).sum();
-    MultiIndex {
-        format: MULTI_FORMAT.to_string(),
-        slot: slot.get(),
-        token_dim,
-        base_seq,
-        token_count,
-        rows,
+    if binary::is_binary_sidecar(entry.require_index_rel(slot)?) {
+        ensure_binary_entry_bounded(vault_dir, entry, slot)?;
+        binary::search_binary(
+            vault_dir,
+            entry,
+            manifest_base_seq,
+            slot,
+            query_tokens,
+            k,
+            candidates,
+        )
+    } else if entry.kind == "multi_maxsim_segments" {
+        segments::search_segments(
+            vault_dir,
+            entry,
+            manifest_base_seq,
+            slot,
+            query_tokens,
+            k,
+            candidates,
+        )
+    } else {
+        let index = read_json(vault_dir, entry, manifest_base_seq, slot)?;
+        Ok(ranked(top_k(score(&index, query_tokens, candidates), k)))
     }
 }
 
-fn read(
+pub(super) fn ensure_bounded_sidecar(
+    vault_dir: &Path,
+    entry: &SearchIndexEntry,
+    slot: SlotId,
+) -> CliResult {
+    if entry.kind == "multi_maxsim_segments" {
+        let manifest =
+            segments::read_segments_manifest(vault_dir, entry, entry.built_at_seq, slot)?;
+        segments::validate_segment_files(
+            vault_dir,
+            slot,
+            entry.require_token_dim(slot)?,
+            &manifest,
+        )?;
+    } else if binary::is_binary_sidecar(entry.require_index_rel(slot)?) {
+        ensure_binary_entry_bounded(vault_dir, entry, slot)?;
+        let path = sidecar_path(vault_dir, entry, slot)?;
+        let header = binary::read_binary_header_unhashed(&path)?;
+        binary::validate_binary_header(&header, entry, entry.built_at_seq, slot)?;
+    } else {
+        let _ = checked_json_sidecar_path(
+            vault_dir,
+            entry,
+            slot,
+            DEFAULT_MAX_MULTI_JSON_SIDECAR_BYTES,
+        )?;
+    }
+    Ok(())
+}
+
+fn ensure_binary_entry_bounded(
+    _vault_dir: &Path,
+    entry: &SearchIndexEntry,
+    slot: SlotId,
+) -> CliResult {
+    segments::ensure_entry_bounded(
+        slot,
+        entry.require_index_rel(slot)?,
+        entry.require_token_dim(slot)?,
+        entry.len,
+        entry.token_count.unwrap_or_default(),
+    )
+}
+
+pub(super) fn referenced_segment_artifacts(
+    vault_dir: &Path,
+    entry: &SearchIndexEntry,
+    slot: SlotId,
+) -> CliResult<Vec<PathBuf>> {
+    segments::referenced_segment_artifacts(vault_dir, entry, slot)
+}
+
+fn read_json(
     vault_dir: &Path,
     entry: &SearchIndexEntry,
     manifest_base_seq: u64,
     slot: SlotId,
 ) -> CliResult<MultiIndex> {
+    read_with_sidecar_limit(
+        vault_dir,
+        entry,
+        manifest_base_seq,
+        slot,
+        DEFAULT_MAX_MULTI_JSON_SIDECAR_BYTES,
+    )
+}
+
+fn read_with_sidecar_limit(
+    vault_dir: &Path,
+    entry: &SearchIndexEntry,
+    manifest_base_seq: u64,
+    slot: SlotId,
+    max_sidecar_bytes: u64,
+) -> CliResult<MultiIndex> {
     entry.require_kind("multi_maxsim", slot)?;
-    let path = vault_dir.join(entry.require_index_rel(slot)?);
-    if !path.is_file() {
-        return Err(stale(format!(
-            "persistent multi sidecar missing at {}; rebuild the vault search indexes",
-            path.display()
-        )));
-    }
+    let path = checked_json_sidecar_path(vault_dir, entry, slot, max_sidecar_bytes)?;
     let bytes = fs::read(&path)?;
     let actual = sha256_hex(&bytes);
     let expected = entry.require_sha256(slot)?;
@@ -186,6 +246,52 @@ fn read(
     validate(&index, entry, manifest_base_seq, slot)?;
     Ok(index)
 }
+
+fn checked_json_sidecar_path(
+    vault_dir: &Path,
+    entry: &SearchIndexEntry,
+    slot: SlotId,
+    max_sidecar_bytes: u64,
+) -> CliResult<PathBuf> {
+    let path = sidecar_path(vault_dir, entry, slot)?;
+    let sidecar_bytes = fs::metadata(&path)?.len();
+    if sidecar_bytes > max_sidecar_bytes {
+        return Err(unbounded_multi_sidecar(format!(
+            "persistent multi sidecar for slot {slot} is {sidecar_bytes} bytes at {}; exceeds search JSON sidecar limit {max_sidecar_bytes} bytes (rows={}, tokens={})",
+            path.display(),
+            entry.len,
+            entry.token_count.unwrap_or_default()
+        )));
+    }
+    Ok(path)
+}
+
+fn sidecar_path(vault_dir: &Path, entry: &SearchIndexEntry, slot: SlotId) -> CliResult<PathBuf> {
+    entry.require_kind("multi_maxsim", slot)?;
+    let path = vault_dir.join(entry.require_index_rel(slot)?);
+    if !path.is_file() {
+        return Err(stale(format!(
+            "persistent multi sidecar missing at {}; rebuild the vault search indexes",
+            path.display()
+        )));
+    }
+    Ok(path)
+}
+
+fn unbounded_multi_sidecar(message: impl Into<String>) -> CliError {
+    CalyxError {
+        code: UNBOUNDED_MULTI_SIDECAR_CODE,
+        message: message.into(),
+        remediation: UNBOUNDED_MULTI_SIDECAR_REMEDIATION,
+    }
+    .into()
+}
+
+#[path = "multi/binary.rs"]
+mod binary;
+
+#[path = "multi/segments.rs"]
+mod segments;
 
 fn validate(
     index: &MultiIndex,
@@ -290,4 +396,73 @@ fn top_k(mut scored: Vec<(CxId, f32)>, k: usize) -> Vec<(CxId, f32)> {
     });
     scored.truncate(k);
     scored
+}
+
+pub(super) fn validate_entry(
+    vault_dir: &Path,
+    entry: &SearchIndexEntry,
+    manifest_base_seq: u64,
+    slot: SlotId,
+) -> CliResult {
+    if entry.kind == "multi_maxsim_segments" {
+        return ensure_bounded_sidecar(vault_dir, entry, slot);
+    }
+    if binary::is_binary_sidecar(entry.require_index_rel(slot)?) {
+        return ensure_binary_entry_bounded(vault_dir, entry, slot);
+    }
+    let _ = read_json(vault_dir, entry, manifest_base_seq, slot)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    use super::*;
+
+    #[test]
+    fn oversized_multi_sidecar_fails_before_reading_json_payload() {
+        let root = temp_root("oversized-multi-sidecar");
+        let sidecar_rel = "idx/search/slot_00022.multi.json";
+        let sidecar_path = root.join(sidecar_rel);
+        fs::create_dir_all(sidecar_path.parent().unwrap()).unwrap();
+        fs::write(&sidecar_path, b"not json, but too large").unwrap();
+
+        let slot = SlotId::new(22);
+        let entry = SearchIndexEntry::multi(
+            slot,
+            384,
+            1026,
+            513_767,
+            3348,
+            sidecar_rel.to_string(),
+            "unused-because-size-check-runs-first".to_string(),
+        );
+        let err = read_with_sidecar_limit(&root, &entry, 3348, slot, 4).unwrap_err();
+        let message = err.message();
+
+        assert_eq!(err.code(), UNBOUNDED_MULTI_SIDECAR_CODE);
+        assert!(message.contains("persistent multi sidecar for slot 22"));
+        assert!(message.contains("exceeds search JSON sidecar limit 4 bytes"));
+        assert!(message.contains("rows=1026"));
+        assert!(message.contains("tokens=513767"));
+        let CliError::Calyx(calyx) = err else {
+            panic!("expected structured Calyx error");
+        };
+        assert_eq!(calyx.remediation, UNBOUNDED_MULTI_SIDECAR_REMEDIATION);
+    }
+
+    fn temp_root(tag: &str) -> std::path::PathBuf {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("calyx-search-{tag}-{stamp}"));
+        if root.exists() {
+            fs::remove_dir_all(&root).unwrap();
+        }
+        fs::create_dir_all(&root).unwrap();
+        root
+    }
 }

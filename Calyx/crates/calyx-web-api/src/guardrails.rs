@@ -1,27 +1,4 @@
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
-
-use axum::{
-    body::Body,
-    extract::{Request, State},
-    http::header,
-    middleware::Next,
-    response::{IntoResponse, Response},
-};
-
-use super::error::{ApiError, ErrorCode};
-
-/// Global request-body byte cap. Loopback inputs are small; anything larger is
-/// rejected before a handler runs.
-pub const MAX_BODY_BYTES: usize = 8 * 1024;
-/// TIGHTER cap on the GPU-backed routes (`/measure`, `/search`, `/guard`). This
-/// bounds the panel/input size submitted to `calyxd` — the resource limit that
-/// keeps a single request from monopolising the GPU.
-pub const MAX_GPU_BODY_BYTES: usize = 4 * 1024;
-/// Hard per-request timeout: a slow `calyxd` call is aborted with a structured
-/// 504 rather than left to pile up behind the single GPU.
-pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
+use super::*;
 
 /// Is this one of the GPU-backed (calyxd) routes that gets the tighter body cap
 /// and rate-limit bucket?
@@ -101,6 +78,45 @@ impl Guardrails {
             false
         }
     }
+}
+
+/// Build the application with the production guardrails.
+pub fn app() -> Router {
+    build_app(Arc::new(Guardrails::production()))
+}
+
+/// Build the application with explicit guardrails (testable injection). Wires
+/// the route surface, the enveloped 404 + 405 fallbacks, the resource
+/// [`guardrails`] (body cap + rate limit + timeout), and the panic-catch layer.
+pub fn build_app(limiter: Arc<Guardrails>) -> Router {
+    routes()
+        .fallback(fallback_404)
+        .method_not_allowed_fallback(fallback_405)
+        .layer(middleware::from_fn_with_state(limiter, guardrails))
+        .layer(panic_catch_layer())
+}
+
+/// The read-only route surface fully scaffolded (`measure` + `provenance` to
+/// 501). The wired variants are [`build_app_with_provenance`] and
+/// [`build_app_with_measure_and_provenance`].
+fn routes() -> Router {
+    routes_base()
+        .route("/v1/health", get(health))
+        .route("/v1/measure", post(not_implemented))
+        .route("/v1/search", post(not_implemented))
+        .route("/v1/guard", post(not_implemented))
+        .route("/v1/kernel", get(not_implemented))
+        .route("/v1/assay/bits", get(not_implemented))
+        .route("/v1/provenance/{id}", get(provenance_stub))
+}
+
+/// The shared base with NO route attached — every endpoint (including the now
+/// stateful `/v1/health`) is added by the scaffolded or wired builder, so each
+/// can choose its handler without a route-overlap panic. The deployed origin
+/// uses the stateful [`health_full`] (real gpu/vault/panelVersion for the edge
+/// circuit breaker); the scaffold uses the stateless [`health`].
+pub(super) fn routes_base() -> Router {
+    Router::new()
 }
 
 /// Per-request resource guardrails. Order: rate limit (cheapest reject) → body

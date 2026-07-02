@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 use std::env;
+use std::ffi::OsString;
 use std::io::{Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, OnceLock, mpsc};
 use std::thread;
@@ -11,11 +12,7 @@ use calyx_core::{CalyxError, Input, Result};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::bridge_platform::{assign_child_to_cleanup_job, cuda_ld_library_path};
 use super::config::{MultimodalAdapterConfig, MultimodalAdapterProvider};
-
-#[cfg(windows)]
-use super::bridge_platform::gpu_dll_path;
 
 const DEFAULT_SHARED_GPU_WORKERS: usize = 4;
 const MAX_SHARED_GPU_WORKERS: usize = 16;
@@ -439,3 +436,11 @@ fn finish_child(child: &mut std::process::Child) {
     let _ = child.kill();
     let _ = child.wait();
 }
+
+mod cleanup_job;
+use cleanup_job::assign_child_to_cleanup_job;
+
+mod gpu_paths;
+use gpu_paths::cuda_ld_library_path;
+#[cfg(windows)]
+use gpu_paths::gpu_dll_path;

@@ -1,490 +1,108 @@
+use std::collections::BTreeMap;
 use std::fs;
 
-use calyx_aster::cf::ColumnFamily;
-use calyx_core::{AbsentReason, Anchor, AnchorKind, AnchorValue, SlotId, SlotVector, VaultStore};
-use calyx_registry::load_vault_panel_state;
+use calyx_aster::cf::{ColumnFamily, base_key};
+use calyx_aster::vault::{AsterVault, VaultOptions};
+use calyx_core::{
+    AbsentReason, Anchor, AnchorKind, AnchorValue, Asymmetry, CxId, Input, LensId, Modality, Panel,
+    QuantPolicy, Slot, SlotId, SlotKey, SlotShape, SlotState, SlotVector, VaultId, VaultStore,
+};
+use calyx_registry::{Registry, load_vault_panel_state, persist_vault_panel_state};
+use proptest::prelude::*;
+use serde_json::json;
+use ulid::Ulid;
 
+use super::super::vault::{ResolvedVault, now_ms, vault_salt};
 use super::anchor::parse_anchor_kind;
-use super::batch::{parse_batch_line, read_batch_texts};
-use super::command::{ingest_batch_streaming, ingest_texts, should_stage_batch_constellation};
-use super::constellation::{measure_constellation, text_input};
+use super::batch::{parse_batch_line, read_batch_texts, validate_batch_file};
+use super::command::{
+    ingest_batch_streaming, ingest_batch_streaming_with_summary_emitter, ingest_texts,
+    ingest_validated_batch_streaming_with_output, should_stage_batch_constellation,
+};
+use super::constellation::{measure_constellation, measure_constellation_microbatch, text_input};
 use super::parse::{parse_anchor, validate_text};
-use super::store::open_vault;
+use super::store::{ensure_base_exists, open_vault};
+use super::types::BatchIngestSummary;
 
-mod cx_id_tests;
 mod support;
-
 use support::*;
 
-#[test]
-fn ingest_same_text_twice_returns_same_cx_and_second_is_not_new() {
-    let (root, resolved) = test_vault_with_registered_dense_lens("idem");
+mod anchor_replay;
+mod basic;
+mod batch_edges;
+mod rebuild_marker;
+mod session_status;
 
-    let first = ingest_texts(&resolved, &[String::from("hello")]).unwrap();
-    let second = ingest_texts(&resolved, &[String::from("hello")]).unwrap();
-
-    assert_eq!(first[0].cx_id, second[0].cx_id);
-    assert!(first[0].new);
-    assert!(!second[0].new);
-    fs::remove_dir_all(root).ok();
-}
-
-#[test]
-fn ingest_into_fully_unregistered_panel_fails_loud_not_silently_empty() {
-    // Doctrine #1273 rule 3: a vault whose every content lens is unavailable must
-    // refuse ingest (loud, named), never silently persist an unsearchable cx.
-    let (root, resolved) = test_vault("unbound", panel_with_unregistered_text_slot());
-    let err = match ingest_texts(&resolved, &[String::from("hello")]) {
-        Ok(_) => panic!("ingest into a fully-unregistered panel must fail loud, not Ok"),
-        Err(e) => e,
-    };
-    assert_eq!(
-        err.code(),
-        "CALYX_LENS_UNREACHABLE",
-        "got: {}",
-        err.to_json()
-    );
-    assert!(
-        err.message().contains("0/") && err.message().contains("content lenses"),
-        "message must name the unavailable lenses: {}",
-        err.message()
-    );
-    fs::remove_dir_all(root).ok();
-}
-
-#[test]
-fn ingest_registered_dense_lens_persists_search_index_files() {
-    let (root, resolved) = test_vault_with_registered_dense_lens("persist-index");
-    let reports = ingest_texts(
-        &resolved,
-        &[
-            String::from("alpha north signal"),
-            String::from("beta south signal"),
-            String::from("gamma east signal"),
-        ],
-    )
-    .unwrap();
-
-    let manifest_path = resolved.path.join("idx/search/manifest.json");
-    let manifest: serde_json::Value =
-        serde_json::from_slice(&fs::read(&manifest_path).unwrap()).unwrap();
-    let slot = &manifest["slots"].as_array().unwrap()[0];
-    let graph_path = resolved.path.join(slot["graph_rel"].as_str().unwrap());
-    let ids_path = resolved.path.join(slot["id_map_rel"].as_str().unwrap());
-    let ids: serde_json::Value = serde_json::from_slice(&fs::read(&ids_path).unwrap()).unwrap();
-
-    assert!(reports.iter().all(|report| report.new));
-    assert_eq!(manifest["format"], "calyx-search-index-manifest-v1");
-    assert_eq!(slot["slot"], 0);
-    assert_eq!(slot["dim"], 16);
-    assert_eq!(slot["len"], 3);
-    assert!(graph_path.is_file());
-    assert_eq!(ids["format"], "calyx-search-index-idmap-v1");
-    assert_eq!(ids["ids"].as_array().unwrap().len(), 3);
-    fs::remove_dir_all(root).ok();
-}
-
-#[test]
-fn anchor_label_kind_round_trips() {
-    let kind = parse_anchor_kind("label:positive").unwrap();
-    assert_eq!(kind, AnchorKind::Label("positive".to_string()));
-    let anchor = Anchor {
-        kind,
-        value: AnchorValue::Enum("positive".to_string()),
-        source: "unit".to_string(),
-        observed_at: 7,
-        confidence: 0.75,
-    };
-    let decoded: Anchor = serde_json::from_str(&serde_json::to_string(&anchor).unwrap()).unwrap();
-    assert_eq!(decoded, anchor);
-}
-
-#[test]
-fn measure_outputs_absent_not_zero_filled_and_does_not_store() {
-    let (root, resolved) = test_vault("measure", panel_with_unregistered_text_slot());
-    let vault = open_vault(&resolved).unwrap();
-    let state = load_vault_panel_state(&resolved.path).unwrap();
-
-    let cx = measure_constellation(&vault, &state, text_input("hello".to_string()), 1).unwrap();
-
-    assert!(matches!(
-        cx.slots.get(&SlotId::new(0)),
-        Some(SlotVector::Absent {
-            reason: AbsentReason::LensUnavailable
-        })
-    ));
-    assert!(
-        cx.flags.degraded,
-        "missing applicable content lens degrades"
-    );
-    assert_eq!(
-        vault
-            .scan_cf_at(vault.snapshot(), ColumnFamily::Base)
+fn ingest_cf_state(resolved: &ResolvedVault) -> serde_json::Value {
+    let vault = open_vault(resolved).unwrap();
+    let snapshot = vault.snapshot();
+    json!({
+        "latest_seq": snapshot,
+        "base_rows": vault.scan_cf_at(snapshot, ColumnFamily::Base).unwrap().len(),
+        "anchors_rows": vault.scan_cf_at(snapshot, ColumnFamily::Anchors).unwrap().len(),
+        "ledger_rows": vault.scan_cf_at(snapshot, ColumnFamily::Ledger).unwrap().len(),
+        "slot_00_rows": vault
+            .scan_cf_at(snapshot, ColumnFamily::slot(SlotId::new(0)))
             .unwrap()
             .len(),
-        0
-    );
-    fs::remove_dir_all(root).ok();
+        "cf_files": {
+            "base": cf_file_count(&resolved.path, ColumnFamily::Base),
+            "anchors": cf_file_count(&resolved.path, ColumnFamily::Anchors),
+            "ledger": cf_file_count(&resolved.path, ColumnFamily::Ledger),
+            "slot_00": cf_file_count(&resolved.path, ColumnFamily::slot(SlotId::new(0))),
+        },
+    })
 }
 
-#[test]
-fn retrieval_only_temporal_absence_does_not_degrade_content_ingest() {
-    let (root, resolved) =
-        test_vault_with_registered_dense_lens_and_temporal_sidecar("temporal-sidecar-degraded");
-    let jsonl = resolved.path.join("plain.jsonl");
-    fs::write(&jsonl, "{\"text\":\"alpha temporal sidecar signal\"}\n").unwrap();
-
-    ingest_batch_streaming(&resolved, &jsonl).unwrap();
-
-    let vault = open_vault(&resolved).unwrap();
-    let state = load_vault_panel_state(&resolved.path).unwrap();
-    let cx_id = vault.cx_id_for_input(
-        "alpha temporal sidecar signal".as_bytes(),
-        state.panel.version,
-    );
-    let snapshot = vault.snapshot();
-    let cx = vault.get(cx_id, snapshot).unwrap();
-
-    assert!(
-        !cx.flags.degraded,
-        "expected temporal sidecar absence must not mark content degraded"
-    );
-    assert!(matches!(
-        cx.slots.get(&SlotId::new(0)),
-        Some(SlotVector::Dense { dim: 16, .. })
-    ));
-    assert!(matches!(
-        cx.slots.get(&SlotId::new(1)),
-        Some(SlotVector::Absent {
-            reason: AbsentReason::NotApplicable
-        })
-    ));
-
-    fs::remove_dir_all(root).ok();
-}
-
-#[test]
-fn batch_jsonl_empty_and_invalid_edges() {
-    let root = temp_root("jsonl");
+fn write_issue911_fsv(
+    resolved: &ResolvedVault,
+    before: &serde_json::Value,
+    after: &serde_json::Value,
+    error_code: &str,
+    error_message: &str,
+) {
+    let Some(root) = calyx_fsv::fsv_root("CALYX_FSV_ROOT") else {
+        return;
+    };
+    let root = root.join("issue911-cli-ingest-unavailable");
     fs::create_dir_all(&root).unwrap();
-    let empty = root.join("empty.jsonl");
-    fs::write(&empty, "").unwrap();
-    assert!(read_batch_texts(&empty).unwrap().is_empty());
-
-    let invalid = root.join("bad.jsonl");
-    fs::write(&invalid, "{\"text\":\"ok\"}\nnot-json\n").unwrap();
-    let err = read_batch_texts(&invalid).unwrap_err();
-    assert_eq!(err.code(), "CALYX_CLI_IO_ERROR");
-    assert!(err.message().contains("line 2"));
-    fs::remove_dir_all(root).ok();
-}
-
-#[test]
-fn batch_ingest_threads_anchors_into_base_cf_and_anchors_cf() {
-    let (root, resolved) = test_vault_with_registered_dense_lens("anchors-at-ingest");
-    let jsonl = resolved.path.join("anchored.jsonl");
+    let artifact = json!({
+        "issue": 911,
+        "source_of_truth": "Aster durable CF scans at vault snapshot: Base, Ledger, slot_00",
+        "trigger": "CLI ingest text into a panel whose only applicable text lens is unregistered",
+        "expected": {
+            "error_code": "CALYX_LENS_UNREACHABLE",
+            "base_rows_after": 0,
+            "ledger_rows_after": 0,
+            "slot_00_rows_after": 0,
+        },
+        "observed_error": {
+            "code": error_code,
+            "message": error_message,
+        },
+        "before": before,
+        "after": after,
+        "physical_cf_dirs_exist": {
+            "base": resolved.path.join("cf").join("base").is_dir(),
+            "ledger": resolved.path.join("cf").join("ledger").is_dir(),
+            "slot_00": resolved.path.join("cf").join("slot_00").is_dir(),
+        },
+    });
     fs::write(
-        &jsonl,
-        concat!(
-            r#"{"text":"alpha north signal","metadata":{"source_dataset":"medqa"},"#,
-            r#""anchors":[{"kind":"label:answer","value":"B"},{"kind":"test-pass","value":"true"}]}"#,
-            "\n",
-        ),
+        root.join("cli-ingest-unavailable-fail-closed.json"),
+        serde_json::to_vec_pretty(&artifact).unwrap(),
     )
     .unwrap();
-
-    ingest_batch_streaming(&resolved, &jsonl).unwrap();
-
-    // FSV: read the anchors back from the stored constellation (base-CF), not from
-    // the ingest return value. cx_id is derived from the input bytes + panel version.
-    let vault = open_vault(&resolved).unwrap();
-    let state = load_vault_panel_state(&resolved.path).unwrap();
-    let cx_id = vault.cx_id_for_input("alpha north signal".as_bytes(), state.panel.version);
-    let snapshot = vault.snapshot();
-    let cx = vault.get(cx_id, snapshot).unwrap();
-
-    assert_eq!(
-        cx.anchors.len(),
-        2,
-        "both anchors persisted on the constellation"
-    );
-    assert!(cx.anchors.iter().any(|anchor| {
-        anchor.kind == AnchorKind::Label("answer".to_string())
-            && anchor.value == AnchorValue::Enum("B".to_string())
-            && anchor.source == "calyx-ingest"
-            && anchor.confidence == 1.0
-    }));
-    assert!(cx.anchors.iter().any(|anchor| {
-        anchor.kind == AnchorKind::TestPass && anchor.value == AnchorValue::Bool(true)
-    }));
-    // A constellation carrying its own anchor is grounded at distance 0.
-    assert!(
-        !cx.flags.ungrounded,
-        "anchored constellation is not ungrounded"
-    );
-
-    // FSV: anchors are physically present in the Anchors CF — the index the kernel's
-    // `domain_anchors(kind)` reads to find grounded nodes. One row per (cx, kind).
-    let anchor_rows = vault.scan_cf_at(snapshot, ColumnFamily::Anchors).unwrap();
-    assert_eq!(anchor_rows.len(), 2, "two anchor rows in the Anchors CF");
-
-    fs::remove_dir_all(root).ok();
 }
 
-#[test]
-fn batch_reingest_merges_anchors_for_existing_cx() {
-    let (root, resolved) = test_vault_with_registered_dense_lens("anchors-backfill");
-    let plain = resolved.path.join("plain-backfill.jsonl");
-    let anchored = resolved.path.join("anchored-backfill.jsonl");
-    fs::write(&plain, "{\"text\":\"alpha north signal\"}\n").unwrap();
-    fs::write(
-        &anchored,
-        concat!(
-            r#"{"text":"alpha north signal","#,
-            r#""anchors":[{"kind":"label:answer","value":"B"}]}"#,
-            "\n",
-        ),
-    )
-    .unwrap();
-
-    ingest_batch_streaming(&resolved, &plain).unwrap();
-    let vault_before = open_vault(&resolved).unwrap();
-    let state = load_vault_panel_state(&resolved.path).unwrap();
-    let cx_id = vault_before.cx_id_for_input("alpha north signal".as_bytes(), state.panel.version);
-    let before = vault_before.get(cx_id, vault_before.snapshot()).unwrap();
-    assert!(before.anchors.is_empty());
-    assert!(before.flags.ungrounded);
-    drop(vault_before);
-
-    ingest_batch_streaming(&resolved, &anchored).unwrap();
-
-    let vault_after = open_vault(&resolved).unwrap();
-    let snapshot = vault_after.snapshot();
-    let after = vault_after.get(cx_id, snapshot).unwrap();
-    let anchor_rows = vault_after
-        .scan_cf_at(snapshot, ColumnFamily::Anchors)
-        .unwrap();
-    let ledger_rows = vault_after
-        .scan_cf_at(snapshot, ColumnFamily::Ledger)
-        .unwrap();
-
-    assert_eq!(after.anchors.len(), 1);
-    assert_eq!(
-        after.anchors[0].kind,
-        AnchorKind::Label("answer".to_string())
-    );
-    assert_eq!(after.anchors[0].value, AnchorValue::Enum("B".to_string()));
-    assert!(!after.flags.ungrounded);
-    assert_eq!(anchor_rows.len(), 1);
-    assert!(
-        ledger_rows.len() >= 3,
-        "ingest, idempotent, and anchor ledger rows"
-    );
-
-    fs::remove_dir_all(root).ok();
-}
-
-#[test]
-fn batch_reingest_same_anchored_row_is_idempotent_noop() {
-    let (root, resolved) = test_vault_with_registered_dense_lens("anchors-idempotent-replay");
-    let jsonl = resolved.path.join("anchored-replay.jsonl");
-    fs::write(
-        &jsonl,
-        concat!(
-            r#"{"text":"alpha north signal","metadata":{"source_dataset":"medqa"},"#,
-            r#""anchors":[{"kind":"label:answer","value":"B"}]}"#,
-            "\n",
-        ),
-    )
-    .unwrap();
-
-    ingest_batch_streaming(&resolved, &jsonl).unwrap();
-    let vault_before = open_vault(&resolved).unwrap();
-    let state = load_vault_panel_state(&resolved.path).unwrap();
-    let cx_id = vault_before.cx_id_for_input("alpha north signal".as_bytes(), state.panel.version);
-    let snapshot_before = vault_before.snapshot();
-    let before = vault_before.get(cx_id, snapshot_before).unwrap();
-    let before_base_rows = vault_before
-        .scan_cf_at(snapshot_before, ColumnFamily::Base)
-        .unwrap();
-    let before_anchor_rows = vault_before
-        .scan_cf_at(snapshot_before, ColumnFamily::Anchors)
-        .unwrap();
-    let before_ledger_rows = vault_before
-        .scan_cf_at(snapshot_before, ColumnFamily::Ledger)
-        .unwrap();
-    assert_eq!(before.anchors.len(), 1);
-    assert_eq!(before_base_rows.len(), 1);
-    assert_eq!(before_anchor_rows.len(), 1);
-    drop(vault_before);
-
-    ingest_batch_streaming(&resolved, &jsonl).unwrap();
-
-    let vault_after = open_vault(&resolved).unwrap();
-    let snapshot_after = vault_after.snapshot();
-    let after = vault_after.get(cx_id, snapshot_after).unwrap();
-    let after_base_rows = vault_after
-        .scan_cf_at(snapshot_after, ColumnFamily::Base)
-        .unwrap();
-    let after_anchor_rows = vault_after
-        .scan_cf_at(snapshot_after, ColumnFamily::Anchors)
-        .unwrap();
-    let after_ledger_rows = vault_after
-        .scan_cf_at(snapshot_after, ColumnFamily::Ledger)
-        .unwrap();
-
-    assert_eq!(after.anchors, before.anchors);
-    assert_eq!(after.metadata, before.metadata);
-    assert_eq!(
-        after_base_rows, before_base_rows,
-        "duplicate replay must not rewrite the Base CF row"
-    );
-    assert_eq!(
-        after_anchor_rows, before_anchor_rows,
-        "duplicate replay must not duplicate Anchors CF rows"
-    );
-    assert_eq!(
-        after_ledger_rows.len(),
-        before_ledger_rows.len() + 1,
-        "duplicate replay records exactly one idempotent ingest ledger row"
-    );
-
-    fs::remove_dir_all(root).ok();
-}
-
-#[test]
-fn batch_reingest_same_anchor_changed_metadata_fails_loud() {
-    let (root, resolved) = test_vault_with_registered_dense_lens("anchors-metadata-conflict");
-    let first_jsonl = resolved.path.join("anchored-first.jsonl");
-    let changed_jsonl = resolved.path.join("anchored-changed.jsonl");
-    fs::write(
-        &first_jsonl,
-        concat!(
-            r#"{"text":"alpha north signal","metadata":{"source_dataset":"medqa"},"#,
-            r#""anchors":[{"kind":"label:answer","value":"B"}]}"#,
-            "\n",
-        ),
-    )
-    .unwrap();
-    fs::write(
-        &changed_jsonl,
-        concat!(
-            r#"{"text":"alpha north signal","metadata":{"source_dataset":"other"},"#,
-            r#""anchors":[{"kind":"label:answer","value":"B"}]}"#,
-            "\n",
-        ),
-    )
-    .unwrap();
-
-    ingest_batch_streaming(&resolved, &first_jsonl).unwrap();
-    let vault_before = open_vault(&resolved).unwrap();
-    let snapshot_before = vault_before.snapshot();
-    let before_base_rows = vault_before
-        .scan_cf_at(snapshot_before, ColumnFamily::Base)
-        .unwrap();
-    let before_anchor_rows = vault_before
-        .scan_cf_at(snapshot_before, ColumnFamily::Anchors)
-        .unwrap();
-    drop(vault_before);
-
-    let err = ingest_batch_streaming(&resolved, &changed_jsonl).unwrap_err();
-    assert_eq!(err.code(), "CALYX_CLI_USAGE_ERROR");
-    assert!(
-        err.message().contains("changed stored non-anchor identity"),
-        "{}",
-        err.message()
-    );
-
-    let vault_after = open_vault(&resolved).unwrap();
-    let snapshot_after = vault_after.snapshot();
-    let after_base_rows = vault_after
-        .scan_cf_at(snapshot_after, ColumnFamily::Base)
-        .unwrap();
-    let after_anchor_rows = vault_after
-        .scan_cf_at(snapshot_after, ColumnFamily::Anchors)
-        .unwrap();
-    assert_eq!(after_base_rows, before_base_rows);
-    assert_eq!(after_anchor_rows, before_anchor_rows);
-
-    fs::remove_dir_all(root).ok();
-}
-
-#[test]
-fn batch_staging_predicate_requires_new_cx_or_new_anchor_kind() {
-    assert!(should_stage_batch_constellation(true, &[]));
-    assert!(should_stage_batch_constellation(
-        false,
-        &[AnchorKind::Label("answer".to_string())]
-    ));
-    assert!(!should_stage_batch_constellation(false, &[]));
-}
-
-#[test]
-fn batch_ingest_without_anchors_stays_ungrounded() {
-    let (root, resolved) = test_vault_with_registered_dense_lens("no-anchors-at-ingest");
-    let jsonl = resolved.path.join("plain.jsonl");
-    fs::write(&jsonl, "{\"text\":\"beta south signal\"}\n").unwrap();
-
-    ingest_batch_streaming(&resolved, &jsonl).unwrap();
-
-    let vault = open_vault(&resolved).unwrap();
-    let state = load_vault_panel_state(&resolved.path).unwrap();
-    let cx_id = vault.cx_id_for_input("beta south signal".as_bytes(), state.panel.version);
-    let snapshot = vault.snapshot();
-    let cx = vault.get(cx_id, snapshot).unwrap();
-
-    assert!(cx.anchors.is_empty());
-    assert!(cx.flags.ungrounded, "no anchors => ungrounded stays true");
-    assert!(
-        vault
-            .scan_cf_at(snapshot, ColumnFamily::Anchors)
-            .unwrap()
-            .is_empty()
-    );
-
-    fs::remove_dir_all(root).ok();
-}
-
-#[test]
-fn batch_jsonl_malformed_anchor_is_loud_usage_error() {
-    // Unknown anchor kind must fail loudly (no silent drop of a grounding truth).
-    let bad_kind = parse_batch_line(
-        0,
-        "{\"text\":\"x\",\"anchors\":[{\"kind\":\"bogus\",\"value\":\"y\"}]}",
-    )
-    .unwrap_err();
-    assert_eq!(bad_kind.code(), "CALYX_CLI_USAGE_ERROR");
-    assert!(bad_kind.message().contains("line 1"));
-
-    // Out-of-range confidence is rejected at parse time.
-    let bad_conf = parse_batch_line(
-        4,
-        "{\"text\":\"x\",\"anchors\":[{\"kind\":\"label:a\",\"value\":\"v\",\"confidence\":1.5}]}",
-    )
-    .unwrap_err();
-    assert_eq!(bad_conf.code(), "CALYX_CLI_USAGE_ERROR");
-    assert!(bad_conf.message().contains("line 5"));
-}
-
-#[test]
-fn empty_text_and_bad_confidence_are_usage_errors() {
-    assert_eq!(
-        validate_text("").unwrap_err().code(),
-        "CALYX_CLI_USAGE_ERROR"
-    );
-    assert_eq!(
-        parse_anchor(&tokens([
-            "v",
-            "00000000000000000000000000000000",
-            "--kind",
-            "label:x",
-            "--value",
-            "x",
-            "--confidence",
-            "1.5",
-        ]))
-        .unwrap_err()
-        .code(),
-        "CALYX_CLI_USAGE_ERROR"
-    );
+fn cf_file_count(root: &std::path::Path, cf: ColumnFamily) -> usize {
+    let dir = root.join("cf").join(cf.name());
+    fs::read_dir(dir)
+        .map(|entries| {
+            entries
+                .filter_map(Result::ok)
+                .filter(|entry| entry.path().is_file())
+                .count()
+        })
+        .unwrap_or(0)
 }

@@ -1,23 +1,4 @@
-use std::collections::BTreeMap;
-use std::ffi::OsString;
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::str::FromStr;
-use std::sync::MutexGuard;
-
-use calyx_aster::cf::{CfRouter, ColumnFamily, ledger_key};
-use calyx_aster::vault::{AsterVault, VaultOptions};
-use calyx_core::{AuthN, Modality, SlotState};
-use calyx_registry::load_vault_panel_state;
-use calyx_ward::{
-    CalibrationMeta, GuardId, GuardPolicy, GuardProfile, NoveltyAction, SlotCalibrationMeta,
-};
-use serde_json::{Value, json};
-
-use crate::jsonrpc::decode_jsonrpc_request;
-use crate::protocol::JsonRpcError;
-use crate::server::McpServer;
-use crate::tools::test_support::ENV_LOCK;
+use super::*;
 
 pub(super) struct TestEnv {
     home: PathBuf,
@@ -72,7 +53,7 @@ pub(super) fn server() -> McpServer {
     server
 }
 
-fn authn() -> AuthN {
+pub(super) fn authn() -> AuthN {
     AuthN::InProcess {
         host_app_id: "calyx-mcp-test".into(),
     }
@@ -140,20 +121,108 @@ pub(super) fn vault_with_algorithmic_data(server: &McpServer, name: &str) -> Vec
 }
 
 pub(super) fn tamper_ledger_row(vault: &Path, seq: u64) {
-    let mut router = CfRouter::open(vault, 0).expect("open CF router");
+    let router = CfRouter::open(vault, 0).expect("open CF router");
     let key = ledger_key(seq);
-    let mut bytes = router
-        .get(ColumnFamily::Ledger, &key)
-        .expect("read ledger row")
+    let mut entries = router
+        .iter_cf(ColumnFamily::Ledger)
+        .expect("read ledger rows");
+    let row = entries
+        .iter_mut()
+        .find(|entry| entry.key == key)
         .expect("ledger row exists");
-    let last = bytes.len().checked_sub(1).expect("non-empty ledger row");
-    bytes[last] ^= 0x55;
-    router
-        .put(ColumnFamily::Ledger, &key, &bytes)
-        .expect("write tampered ledger row");
-    router
-        .flush_cf(ColumnFamily::Ledger)
-        .expect("flush tampered ledger row");
+    let last = row
+        .value
+        .len()
+        .checked_sub(1)
+        .expect("non-empty ledger row");
+    row.value[last] ^= 0x55;
+
+    let cf_dir = vault.join("cf").join(ColumnFamily::Ledger.name());
+    for entry in fs::read_dir(&cf_dir).expect("read ledger CF directory") {
+        let path = entry.expect("read ledger CF entry").path();
+        if path.extension().and_then(|value| value.to_str()) == Some("sst") {
+            fs::remove_file(path).expect("remove original ledger SST");
+        }
+    }
+    calyx_aster::sst::write_sst(
+        cf_dir.join("00000000000000000001.sst"),
+        entries
+            .iter()
+            .map(|entry| (entry.key.as_slice(), entry.value.as_slice())),
+    )
+    .expect("write tampered ledger SST");
+    let wal_dir = vault.join("wal");
+    if wal_dir.exists() {
+        fs::remove_dir_all(wal_dir).expect("remove stale WAL after ledger SST rewrite");
+    }
+}
+
+pub(super) fn remove_ledger_row(vault: &Path, seq: u64) {
+    let router = CfRouter::open(vault, 0).expect("open CF router");
+    let key = ledger_key(seq);
+    let mut entries = router
+        .iter_cf(ColumnFamily::Ledger)
+        .expect("read ledger rows");
+    entries.retain(|entry| entry.key != key);
+    rewrite_ledger_sst(vault, &entries);
+}
+
+pub(super) fn remove_ledger_head_anchor(vault: &Path) {
+    let path = vault.join("ledger_head").join("current.json");
+    if path.exists() {
+        fs::remove_file(path).expect("remove ledger head anchor");
+    }
+}
+
+pub(super) fn ledger_head_anchor_exists(vault: &Path) -> bool {
+    vault.join("ledger_head").join("current.json").is_file()
+}
+
+pub(super) fn base_exists(vault: &Path, cx_id: &str) -> bool {
+    let cx_id = cx_id.parse().expect("parse cx id");
+    let key = base_key(cx_id);
+    CfRouter::open(vault, 0)
+        .and_then(|router| router.iter_cf(ColumnFamily::Base))
+        .map(|entries| entries.iter().any(|entry| entry.key == key))
+        .unwrap_or(false)
+}
+
+pub(super) fn ledger_rows(vault: &Path) -> Vec<Value> {
+    CfRouter::open(vault, 0)
+        .and_then(|router| router.iter_cf(ColumnFamily::Ledger))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|row| {
+            json!({
+                "seq": u64::from_be_bytes(row.key.as_slice().try_into().expect("ledger key")),
+                "bytes_len": row.value.len(),
+                "bytes_blake3": blake3::hash(&row.value).to_hex().to_string(),
+            })
+        })
+        .collect()
+}
+
+fn rewrite_ledger_sst(vault: &Path, entries: &[calyx_aster::sst::SstEntry]) {
+    let cf_dir = vault.join("cf").join(ColumnFamily::Ledger.name());
+    for entry in fs::read_dir(&cf_dir).expect("read ledger CF directory") {
+        let path = entry.expect("read ledger CF entry").path();
+        if path.extension().and_then(|value| value.to_str()) == Some("sst") {
+            fs::remove_file(path).expect("remove original ledger SST");
+        }
+    }
+    if !entries.is_empty() {
+        calyx_aster::sst::write_sst(
+            cf_dir.join("00000000000000000001.sst"),
+            entries
+                .iter()
+                .map(|entry| (entry.key.as_slice(), entry.value.as_slice())),
+        )
+        .expect("write rewritten ledger SST");
+    }
+    let wal_dir = vault.join("wal");
+    if wal_dir.exists() {
+        fs::remove_dir_all(wal_dir).expect("remove stale WAL after ledger SST rewrite");
+    }
 }
 
 pub(super) fn write_calibrated_default_guard(vault: &Path, vault_id: &str, name: &str, tau: f32) {
@@ -165,6 +234,7 @@ pub(super) fn write_calibrated_default_guard(vault: &Path, vault_id: &str, name:
         .find(|slot| {
             slot.state == SlotState::Active
                 && slot.modality == Modality::Text
+                && matches!(&slot.shape, SlotShape::Dense(_))
                 && state.registry.contains(slot.lens_id)
         })
         .expect("active registered text slot")
@@ -179,6 +249,7 @@ pub(super) fn write_calibrated_default_guard(vault: &Path, vault_id: &str, name:
             frr: 0.0,
             confidence: 0.99,
             ts: 1_785_400_000,
+            slot_kind: Some(SlotKind::Content),
         },
     );
     let mut tau_by_slot = BTreeMap::new();
@@ -217,10 +288,9 @@ pub(super) fn write_calibrated_default_guard(vault: &Path, vault_id: &str, name:
 }
 
 pub(super) fn maybe_write_fsv_json(name: &str, value: &Value) {
-    let Ok(root) = std::env::var("CALYX_FSV_ROOT") else {
+    let Some(root) = calyx_fsv::fsv_root("CALYX_FSV_ROOT") else {
         return;
     };
-    let root = PathBuf::from(root);
     fs::create_dir_all(&root).expect("create fsv root");
     fs::write(
         root.join(name),

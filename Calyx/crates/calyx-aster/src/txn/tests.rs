@@ -81,51 +81,6 @@ fn commit_spans_record_kv_and_slot_at_one_seq() {
 }
 
 #[test]
-fn kv_delete_commits_tombstone_inside_cross_model_txn() {
-    let vault = memory_vault();
-    let cols = Collections::create(&vault, "delete_kv");
-    let handle = TxnHandle::new(vault.vault_id());
-    let key = b"object-7";
-    let full_key = kv::kv_key(&cols.cache, 3, key);
-    KvLayer::new(&vault)
-        .kv_set(&cols.cache, 3, key, br#"{"state":"draft"}"#, None)
-        .unwrap();
-    let seeded_seq = vault.latest_seq();
-    assert_eq!(
-        KvLayer::new(&vault)
-            .kv_get(&cols.cache, 3, key)
-            .unwrap()
-            .unwrap(),
-        br#"{"state":"draft"}"#
-    );
-
-    let mut txn = handle
-        .begin_on(
-            &vault,
-            IsolationLevel::Serializable,
-            Some(500),
-            Duration::from_millis(50),
-        )
-        .unwrap();
-    txn.kv_delete(&vault, &cols.cache, 3, key).unwrap();
-    let seq = txn.commit(&vault).unwrap();
-
-    assert_eq!(seq, seeded_seq + 1);
-    assert_eq!(
-        vault
-            .seq_for_key_at(seq, ColumnFamily::Kv, &full_key)
-            .unwrap(),
-        None
-    );
-    assert!(
-        KvLayer::new(&vault)
-            .kv_get(&cols.cache, 3, key)
-            .unwrap()
-            .is_none()
-    );
-}
-
-#[test]
 fn serialization_timeout_then_retry_succeeds() {
     let vault = Arc::new(memory_vault());
     let handle = TxnHandle::new(vault.vault_id());

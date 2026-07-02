@@ -26,24 +26,17 @@ pub const CALYX_INVALID_ARGUMENT: &str = "CALYX_INVALID_ARGUMENT";
 pub const CALYX_ANSWER_UNGROUNDED: &str = "CALYX_ANSWER_UNGROUNDED";
 pub const CALYX_ANSWER_SYNTHESIS_UNAVAILABLE: &str = "CALYX_ANSWER_SYNTHESIS_UNAVAILABLE";
 pub const CALYX_LENS_NOT_FOUND: &str = "CALYX_LENS_NOT_FOUND";
-pub const CALYX_SEXTANT_CUVS_UNAVAILABLE: &str = "CALYX_SEXTANT_CUVS_UNAVAILABLE";
 pub const CALYX_SEXTANT_GPU_PARITY_UNAVAILABLE: &str = "CALYX_SEXTANT_GPU_PARITY_UNAVAILABLE";
 pub const CALYX_SEXTANT_POSTINGS_CORRUPT: &str = "CALYX_SEXTANT_POSTINGS_CORRUPT";
 pub const CALYX_SEXTANT_POSTINGS_NOT_SORTED: &str = "CALYX_SEXTANT_POSTINGS_NOT_SORTED";
 pub const CALYX_SEXTANT_PROVENANCE_MISSING: &str = "CALYX_SEXTANT_PROVENANCE_MISSING";
-pub const CALYX_SEXTANT_GLOBAL_SEARCH_INVALID: &str = "CALYX_SEXTANT_GLOBAL_SEARCH_INVALID";
-pub const CALYX_SEXTANT_GLOBAL_SEARCH_EMPTY_CORPUS: &str =
-    "CALYX_SEXTANT_GLOBAL_SEARCH_EMPTY_CORPUS";
-pub const CALYX_SEXTANT_GLOBAL_SEARCH_LEDGER_MISMATCH: &str =
-    "CALYX_SEXTANT_GLOBAL_SEARCH_LEDGER_MISMATCH";
-pub const CALYX_SEXTANT_GLOBAL_SEARCH_NO_RELEVANT_HITS: &str =
-    "CALYX_SEXTANT_GLOBAL_SEARCH_NO_RELEVANT_HITS";
-pub const CALYX_SEXTANT_GLOBAL_SEARCH_LIMIT: &str = "CALYX_SEXTANT_GLOBAL_SEARCH_LIMIT";
 pub const CALYX_SEXTANT_RECURRENCE_READ_ERROR: &str = "CALYX_SEXTANT_RECURRENCE_READ_ERROR";
 pub const CALYX_SEXTANT_CX_MISSING: &str = "CALYX_SEXTANT_CX_MISSING";
 pub const CALYX_SEXTANT_CONSENSUS_INSUFFICIENT_LENSES: &str =
     "CALYX_SEXTANT_CONSENSUS_INSUFFICIENT_LENSES";
 pub const CALYX_SEXTANT_ASSOC_GRAPH_MISSING: &str = "CALYX_SEXTANT_ASSOC_GRAPH_MISSING";
+pub const CALYX_SEXTANT_GRAPH_HOP_KIND_UNKNOWN: &str = "CALYX_SEXTANT_GRAPH_HOP_KIND_UNKNOWN";
+pub const CALYX_SEXTANT_VECTOR_FUSION_UNWIRED: &str = "CALYX_SEXTANT_VECTOR_FUSION_UNWIRED";
 pub const CALYX_SEXTANT_TRAVERSE_HOPS: &str = "CALYX_SEXTANT_TRAVERSE_HOPS";
 pub const CALYX_SEXTANT_SKILL_UNKNOWN: &str = "CALYX_SEXTANT_SKILL_UNKNOWN";
 pub const CALYX_SEXTANT_SKILL_PARAMS: &str = "CALYX_SEXTANT_SKILL_PARAMS";
@@ -58,23 +51,6 @@ pub const CALYX_INDEX_DIRECTION_UNAVAILABLE: &str = "CALYX_INDEX_DIRECTION_UNAVA
 pub const CALYX_INDEX_FUNNEL_VAULT_TOO_SMALL: &str = "CALYX_INDEX_FUNNEL_VAULT_TOO_SMALL";
 pub const CALYX_INDEX_KERNEL_UNAVAILABLE: &str = "CALYX_INDEX_KERNEL_UNAVAILABLE";
 pub const CALYX_ANNEAL_UNAVAILABLE: &str = "CALYX_ANNEAL_UNAVAILABLE";
-
-pub(crate) fn cuvs_unavailable(capability: &str) -> CalyxError {
-    let detail = if cfg!(target_os = "windows") {
-        "native Windows is not an upstream-supported cuVS C/C++ package target; use a Linux/WSL2 environment with libcuvs/libcuvs_c for this cuVS path"
-    } else if !cfg!(feature = "cuda") {
-        "calyx-sextant was built without --features cuda"
-    } else if !cfg!(target_os = "linux") {
-        "this target OS does not have an upstream-supported cuVS C/C++ package"
-    } else {
-        "install a compatible libcuvs/libcuvs_c package and expose its CMake config to cuvs-sys"
-    };
-    sextant_error(
-        CALYX_SEXTANT_CUVS_UNAVAILABLE,
-        format!("{capability} unavailable: {detail}"),
-    )
-}
-
 pub fn sextant_error(code: &'static str, message: impl Into<String>) -> CalyxError {
     let remediation = match code {
         CALYX_SEXTANT_PLAN_UNBOUNDED => "tighten k/ef/slot limits or raise operator cap",
@@ -113,9 +89,6 @@ pub fn sextant_error(code: &'static str, message: impl Into<String>) -> CalyxErr
             "wire a real answer synthesis/oracle implementation before enabling ASK answers"
         }
         CALYX_LENS_NOT_FOUND => "register or load a visible lens slot for ASK retrieval",
-        CALYX_SEXTANT_CUVS_UNAVAILABLE => {
-            "install supported Linux/WSL2 cuVS C/C++ libraries and rebuild with --features cuda; do not substitute a CPU backend for requested cuVS execution"
-        }
         CALYX_SEXTANT_GPU_PARITY_UNAVAILABLE => {
             "wire a real Forge GPU path before claiming Sextant CPU/GPU parity"
         }
@@ -123,21 +96,6 @@ pub fn sextant_error(code: &'static str, message: impl Into<String>) -> CalyxErr
         CALYX_SEXTANT_POSTINGS_NOT_SORTED => "sort postings by increasing document id",
         CALYX_SEXTANT_PROVENANCE_MISSING => {
             "attach the stored constellation before requiring provenance"
-        }
-        CALYX_SEXTANT_GLOBAL_SEARCH_INVALID => {
-            "fix the global-search corpus, slot specs, query vectors, or document ids"
-        }
-        CALYX_SEXTANT_GLOBAL_SEARCH_EMPTY_CORPUS => {
-            "ingest at least one real global-search document before building the corpus"
-        }
-        CALYX_SEXTANT_GLOBAL_SEARCH_LEDGER_MISMATCH => {
-            "inspect Aster Graph CF persistence; rebuild the corpus ledger only from verified rows"
-        }
-        CALYX_SEXTANT_GLOBAL_SEARCH_NO_RELEVANT_HITS => {
-            "lower the relevance threshold or submit a query vector from the same embedding space"
-        }
-        CALYX_SEXTANT_GLOBAL_SEARCH_LIMIT => {
-            "keep global-search k and Graph CF readback bounds within configured limits"
         }
         CALYX_SEXTANT_RECURRENCE_READ_ERROR => {
             "repair the recurrence frequency scalar or recurrence CF rows"
@@ -149,7 +107,13 @@ pub fn sextant_error(code: &'static str, message: impl Into<String>) -> CalyxErr
             "expose at least two active dense lenses on the anchor for cross-lens consensus"
         }
         CALYX_SEXTANT_ASSOC_GRAPH_MISSING => {
-            "set the vault association graph on the engine before traversing"
+            "persist the vault association graph before traversing"
+        }
+        CALYX_SEXTANT_GRAPH_HOP_KIND_UNKNOWN => {
+            "use an edge type present in the persisted association graph"
+        }
+        CALYX_SEXTANT_VECTOR_FUSION_UNWIRED => {
+            "wire PlanStep::VectorFusion to real slot indexes before serving vector fusion"
         }
         CALYX_SEXTANT_TRAVERSE_HOPS => "set traverse hops within 1..=10",
         CALYX_SEXTANT_SKILL_UNKNOWN => "call skills() and use one of the returned skill names",

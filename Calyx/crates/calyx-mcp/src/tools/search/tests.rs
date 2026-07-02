@@ -1,15 +1,28 @@
-use calyx_core::VaultStore;
-use calyx_ward::GuardProfile;
-use serde_json::json;
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::str::FromStr;
+use std::sync::MutexGuard;
 
-use calyx_aster::cf::ColumnFamily;
+use calyx_core::{AuthN, Modality, SlotShape, SlotState, VaultStore};
+use calyx_ward::{
+    CalibrationMeta, GuardId, GuardPolicy, GuardProfile, NoveltyAction, SlotCalibrationMeta,
+    SlotKind,
+};
+use serde_json::{Value, json};
+
+use calyx_aster::cf::{CfRouter, ColumnFamily, base_key, ledger_key};
 use calyx_aster::vault::{AsterVault, VaultOptions};
 use calyx_registry::load_vault_panel_state;
 
+use crate::jsonrpc::decode_jsonrpc_request;
+use crate::protocol::JsonRpcError;
+use crate::server::McpServer;
+use crate::tools::test_support::ENV_LOCK;
+
 mod support;
-
 use support::*;
-
 #[test]
 fn minimal_search_returns_provenanced_hits() {
     let _env = TestEnv::new("minimal");
@@ -60,6 +73,73 @@ fn search_fails_closed_when_ledger_chain_is_tampered() {
     assert_eq!(
         error.data.unwrap()["calyx_code"],
         "CALYX_LEDGER_CHAIN_BROKEN"
+    );
+}
+
+#[test]
+fn search_fails_closed_when_hit_ledger_row_is_missing() {
+    let env = TestEnv::new("ledger-missing");
+    let server = server();
+    let created = call_ok(&server, 1, "calyx.create_vault", json!({"name": "v"}));
+    call_ok(
+        &server,
+        2,
+        "calyx.add_lens",
+        json!({"vault": "v", "name": "byte_axis", "runtime": "algorithmic"}),
+    );
+    let ingested = call_ok(
+        &server,
+        3,
+        "calyx.ingest",
+        json!({"vault": "v", "input": "alpha"}),
+    );
+    let vault_id = created["vault_id"].as_str().unwrap();
+    let vault_path = env.vault_path(vault_id);
+    let cx_id = ingested["cx_id"].as_str().unwrap();
+    let ledger_seq = ingested["ledger_seq"].as_u64().unwrap();
+    let before = json!({
+        "base_exists": base_exists(&vault_path, cx_id),
+        "ledger_head_anchor_exists": ledger_head_anchor_exists(&vault_path),
+        "ledger_rows": ledger_rows(&vault_path),
+    });
+
+    remove_ledger_row(&vault_path, ledger_seq);
+    remove_ledger_head_anchor(&vault_path);
+    let after = json!({
+        "base_exists": base_exists(&vault_path, cx_id),
+        "ledger_head_anchor_exists": ledger_head_anchor_exists(&vault_path),
+        "ledger_rows": ledger_rows(&vault_path),
+    });
+    let error = call_err(
+        &server,
+        4,
+        "calyx.search",
+        json!({"vault": "v", "query": "alpha"}),
+    );
+
+    assert_eq!(error.code, -32000);
+    let data = error.data.unwrap();
+    assert_eq!(data["calyx_code"], "CALYX_SEXTANT_PROVENANCE_MISSING");
+    assert_eq!(before["base_exists"], true);
+    assert_eq!(after["base_exists"], true);
+    assert_eq!(after["ledger_rows"].as_array().unwrap().len(), 0);
+    maybe_write_fsv_json(
+        "mcp-search-provenance-missing-ledger-fail-closed.json",
+        &json!({
+            "source_of_truth": "Aster Base CF row remains present while Aster Ledger CF row is physically absent",
+            "trigger": "JSON-RPC calyx.search after removing the hit ledger row",
+            "target": {
+                "cx_id": cx_id,
+                "ledger_seq": ledger_seq,
+            },
+            "before": before,
+            "after": after,
+            "error": {
+                "jsonrpc_code": error.code,
+                "calyx_code": data["calyx_code"],
+                "message": error.message,
+            },
+        }),
     );
 }
 
@@ -120,181 +200,22 @@ fn search_fresh_flag_is_reflected_in_hit_freshness() {
 }
 
 #[test]
-fn kernel_answer_without_anchor_is_provisional_and_traceable() {
-    let _env = TestEnv::new("kernel-provisional");
+fn kernel_answer_ungrounded_fails_closed() {
+    let _env = TestEnv::new("kernel-ungrounded");
     let server = server();
     vault_with_algorithmic_data(&server, "v");
 
-    let before_missing = call_err(
-        &server,
-        7,
-        "calyx.answer_trace",
-        json!({"answer_id": "0000000000000000000000000000000000000000000000000000000000000000"}),
-    );
-
-    let answer = call_ok(
-        &server,
-        8,
-        "calyx.kernel_answer",
-        json!({"vault": "v", "query": "alpha"}),
-    );
-    let answer_id = answer["answer_id"].as_str().unwrap();
-    let trace = call_ok(
-        &server,
-        9,
-        "calyx.answer_trace",
-        json!({"answer_id": answer_id}),
-    );
-
-    assert_eq!(before_missing.code, -32000);
-    assert_eq!(answer["trust"], "provisional");
-    assert_eq!(answer["recall"], 0.0);
-    assert!(!answer_id.is_empty());
-    assert!(answer["trace_ledger_seq"].as_u64().unwrap() > 0);
-    assert!(!answer["citations"].as_array().unwrap().is_empty());
-    assert!(
-        answer["gaps"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|gap| gap.as_str().unwrap().contains("provisional"))
-    );
-    assert_eq!(trace["answer_id"], answer_id);
-    assert_eq!(trace["complete"], false);
-    assert_eq!(trace["trusted"], false);
-    assert_eq!(trace["answer_seq"], answer["trace_ledger_seq"]);
-    assert!(!trace["retrieval_steps"].as_array().unwrap().is_empty());
-    assert!(
-        trace["ledger_refs"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|entry| entry["role"] == "answer" && entry["seq"] == answer["trace_ledger_seq"])
-    );
-    maybe_write_fsv_json(
-        "mcp-kernel-answer-provisional-readback.json",
-        &json!({
-            "source_of_truth": "Aster Ledger CF read through calyx.answer_trace after calyx.kernel_answer",
-            "trigger": "calyx.kernel_answer without a matching anchor",
-            "before": {
-                "missing_trace_error_code": before_missing.code,
-                "missing_trace_calyx_code": before_missing.data.unwrap()["calyx_code"],
-            },
-            "after": {
-                "answer": answer,
-                "trace": trace,
-            },
-        }),
-    );
-}
-
-#[test]
-fn kernel_answer_with_anchor_writes_trusted_answer_trace() {
-    let _env = TestEnv::new("kernel-anchored");
-    let server = server();
-    let ingested = vault_with_algorithmic_data(&server, "v");
-    let cx_id = ingested[0]["cx_id"].as_str().unwrap();
-    let anchor = call_ok(
-        &server,
-        7,
-        "calyx.anchor",
-        json!({
-            "vault": "v",
-            "cx_id": cx_id,
-            "kind": "label",
-            "label": "design",
-            "value": true,
-            "confidence": 1.0,
-            "source": "issue1196-fsv",
-        }),
-    );
-
-    let answer = call_ok(
-        &server,
-        8,
-        "calyx.kernel_answer",
-        json!({"vault": "v", "query": "alpha", "anchor": "label:design", "explain": true}),
-    );
-    let answer_id = answer["answer_id"].as_str().unwrap();
-    let trace = call_ok(
-        &server,
-        9,
-        "calyx.answer_trace",
-        json!({"answer_id": answer_id}),
-    );
-
-    assert_eq!(answer["trust"], "anchored");
-    assert!(answer["recall"].as_f64().unwrap() > 0.0);
-    assert!(
-        answer["citations"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|citation| citation["grounded"] == true)
-    );
-    assert_eq!(trace["answer_id"], answer_id);
-    assert_eq!(trace["complete"], true);
-    assert_eq!(trace["trusted"], true);
-    assert_eq!(trace["answer_seq"], answer["trace_ledger_seq"]);
-    assert!(!trace["retrieval_steps"].as_array().unwrap().is_empty());
-    assert!(
-        trace["retrieval_steps"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|step| step["cx_id"] == cx_id)
-    );
-    maybe_write_fsv_json(
-        "mcp-kernel-answer-anchored-readback.json",
-        &json!({
-            "source_of_truth": "Aster Ledger CF read through calyx.answer_trace after calyx.anchor and calyx.kernel_answer",
-            "trigger": "calyx.kernel_answer with label:design anchor",
-            "anchor": anchor,
-            "answer": answer,
-            "trace": trace,
-        }),
-    );
-}
-
-#[test]
-fn kernel_answer_empty_corpus_fails_closed_without_answer_trace() {
-    let _env = TestEnv::new("kernel-empty");
-    let server = server();
-    call_ok(&server, 1, "calyx.create_vault", json!({"name": "v"}));
-
     let error = call_err(
         &server,
-        2,
+        7,
         "calyx.kernel_answer",
         json!({"vault": "v", "query": "alpha"}),
-    );
-    let missing = call_err(
-        &server,
-        3,
-        "calyx.answer_trace",
-        json!({"answer_id": "0000000000000000000000000000000000000000000000000000000000000000"}),
     );
 
     assert_eq!(error.code, -32000);
     let data = error.data.unwrap();
     assert_eq!(data["calyx_code"], "CALYX_KERNEL_UNGROUNDED");
     assert_eq!(data["remediation"], "add anchors (grounding_gaps)");
-    assert_eq!(missing.code, -32000);
-    assert_eq!(
-        missing.data.unwrap()["calyx_code"],
-        "CALYX_VAULT_ACCESS_DENIED"
-    );
-    maybe_write_fsv_json(
-        "mcp-kernel-answer-empty-corpus-readback.json",
-        &json!({
-            "source_of_truth": "calyx.answer_trace scans Aster Ledger CF after failed calyx.kernel_answer",
-            "trigger": "calyx.kernel_answer on a real empty vault",
-            "after": {
-                "kernel_answer_error": data,
-                "missing_trace_error_code": missing.code,
-            },
-        }),
-    );
 }
 
 #[test]
@@ -433,6 +354,22 @@ fn in_region_guard_uses_calibrated_ward_profile() {
         .expect("read guard cf")
         .expect("guard row exists");
     let profile: GuardProfile = serde_json::from_slice(&guard_bytes).expect("profile readback");
+    let slot_kinds = profile
+        .calibration
+        .as_ref()
+        .map(|calibration| {
+            calibration
+                .per_slot
+                .iter()
+                .map(|(slot, meta)| {
+                    json!({
+                        "slot": slot.get(),
+                        "slot_kind": meta.slot_kind.map(|kind| kind.label()),
+                    })
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
     maybe_write_fsv_json(
         "mcp-guarded-search-readback.json",
         &json!({
@@ -444,6 +381,7 @@ fn in_region_guard_uses_calibrated_ward_profile() {
                 "bytes_len": guard_bytes.len(),
                 "required_slots": profile.required_slots,
                 "tau": profile.tau,
+                "slot_kinds": slot_kinds,
                 "calibrated": profile.is_calibrated(),
             },
             "search_response": result,

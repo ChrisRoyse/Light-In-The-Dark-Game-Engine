@@ -1,10 +1,4 @@
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-
-use crate::cf::ColumnFamily;
-
-static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
+use super::*;
 
 pub(super) fn test_dir(name: &str) -> PathBuf {
     let id = NEXT_DIR.fetch_add(1, Ordering::Relaxed);
@@ -40,9 +34,9 @@ pub(super) fn cleanup(dir: PathBuf) {
 }
 
 pub(super) fn fsv_root() -> PathBuf {
-    std::env::var("CALYX_FSV_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| std::env::temp_dir().join("calyx-ph35-group-commit-fsv"))
+    calyx_fsv::fsv_root_or_else("CALYX_FSV_ROOT", || {
+        std::env::temp_dir().join("calyx-ph35-group-commit-fsv")
+    })
 }
 
 pub(super) fn reset_dir(dir: &PathBuf) {
@@ -50,7 +44,7 @@ pub(super) fn reset_dir(dir: &PathBuf) {
     fs::create_dir_all(dir).expect("create fsv dir");
 }
 
-pub(super) fn row_index(rows: &[super::super::encode::WriteRow], cf: ColumnFamily) -> usize {
+pub(super) fn row_index(rows: &[encode::WriteRow], cf: ColumnFamily) -> usize {
     rows.iter()
         .position(|row| row.cf == cf)
         .expect("row for CF")

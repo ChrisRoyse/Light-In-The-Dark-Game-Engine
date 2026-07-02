@@ -2,11 +2,19 @@
 mod dense;
 #[path = "persisted/filter.rs"]
 mod filter;
+#[path = "persisted/marker.rs"]
+pub mod marker;
 #[cfg(test)]
 #[path = "persisted/mixed_tests.rs"]
 mod mixed_tests;
 #[path = "persisted/multi.rs"]
 mod multi;
+#[path = "persisted/rebuild.rs"]
+mod rebuild;
+#[path = "persisted/rebuild_plan.rs"]
+mod rebuild_plan;
+#[path = "persisted/rebuild_stream.rs"]
+mod rebuild_stream;
 #[path = "persisted/sparse.rs"]
 mod sparse;
 #[cfg(test)]
@@ -15,18 +23,29 @@ mod tests;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
-use std::io::Write;
+use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
-use calyx_aster::cf::ColumnFamily;
 use calyx_aster::vault::AsterVault;
-use calyx_core::{CalyxError, Constellation, CxId, SlotId, SlotVector, VaultStore};
+use calyx_core::{CalyxError, Constellation, CxId, SlotId, SlotVector};
 use calyx_sextant::QueryFilters;
 use calyx_sextant::index::IndexSearchHit;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::error::{CliError, CliResult};
+pub use marker::{
+    MarkerClearOutcome, REBUILD_REQUIRED_REMEDIATION, REBUILD_REQUIRED_SCHEMA,
+    RebuildRequiredMarker, clear_rebuild_required_marker, clear_rebuild_required_marker_if_owned,
+    read_rebuild_required_marker, rebuild_required_marker_path, write_rebuild_required_marker,
+};
+pub(crate) use rebuild::load_docs_at;
+#[cfg(test)]
+use rebuild::rebuild_from_docs;
+pub use rebuild::{
+    RebuildProgress, load_docs, rebuild_for_vault, rebuild_for_vault_with_fallible_progress,
+    rebuild_for_vault_with_progress,
+};
 
 const MANIFEST_FORMAT: &str = "calyx-search-index-manifest-v1";
 const IDMAP_FORMAT: &str = "calyx-search-index-idmap-v1";
@@ -90,6 +109,7 @@ struct RebuildSummary {
 pub struct PersistedSearchIndexes {
     vault_dir: PathBuf,
     manifest: SearchIndexManifest,
+    manifest_sha256: String,
 }
 
 impl PersistedSearchIndexes {
@@ -97,11 +117,14 @@ impl PersistedSearchIndexes {
         let manifest_path = manifest_path(vault_dir);
         if !manifest_path.is_file() {
             return Err(stale(format!(
-                "persistent search index manifest missing at {}; ingest or rebuild the vault before search",
-                manifest_path.display()
+                "persistent search index manifest missing at {}; ingest or rebuild the vault before search{}",
+                manifest_path.display(),
+                marker::marker_error_context(vault_dir)
             )));
         }
-        let manifest: SearchIndexManifest = serde_json::from_slice(&fs::read(&manifest_path)?)?;
+        let manifest_bytes = fs::read(&manifest_path)?;
+        let manifest_sha256 = sha256_hex(&manifest_bytes);
+        let manifest: SearchIndexManifest = serde_json::from_slice(&manifest_bytes)?;
         if manifest.format != MANIFEST_FORMAT {
             return Err(stale(format!(
                 "persistent search index manifest {} has format {}; expected {MANIFEST_FORMAT}",
@@ -112,6 +135,7 @@ impl PersistedSearchIndexes {
         Ok(Self {
             vault_dir: vault_dir.to_path_buf(),
             manifest,
+            manifest_sha256,
         })
     }
 
@@ -197,12 +221,63 @@ impl PersistedSearchIndexes {
     }
 
     pub fn max_len(&self) -> usize {
+        self.max_len_for_slots(None)
+    }
+
+    pub fn base_seq(&self) -> u64 {
+        self.manifest.base_seq
+    }
+
+    pub fn manifest_sha256(&self) -> &str {
+        &self.manifest_sha256
+    }
+
+    pub fn ensure_fresh_at_snapshot(&self, pinned_seq: u64) -> CliResult {
+        if self.manifest.base_seq == pinned_seq {
+            return Ok(());
+        }
+        Err(CalyxError::stale_derived(format!(
+            "persistent search manifest base seq {} does not match pinned vault seq {pinned_seq}; rebuild the vault search indexes before search{}",
+            self.manifest.base_seq,
+            marker::marker_error_context(&self.vault_dir)
+        ))
+        .into())
+    }
+
+    pub fn max_len_for_slots(&self, allowed_slots: Option<&BTreeSet<SlotId>>) -> usize {
         self.manifest
             .slots
             .iter()
+            .filter(|entry| {
+                allowed_slots
+                    .map(|allowed| allowed.contains(&SlotId::new(entry.slot)))
+                    .unwrap_or(true)
+            })
             .map(|entry| entry.len)
             .max()
             .unwrap_or(0)
+    }
+
+    pub fn ensure_search_bounded(&self) -> CliResult {
+        self.ensure_search_bounded_for_slots(None)
+    }
+
+    pub fn ensure_search_bounded_for_slots(
+        &self,
+        allowed_slots: Option<&BTreeSet<SlotId>>,
+    ) -> CliResult {
+        for entry in &self.manifest.slots {
+            if allowed_slots
+                .map(|allowed| !allowed.contains(&SlotId::new(entry.slot)))
+                .unwrap_or(false)
+            {
+                continue;
+            }
+            if entry.kind == "multi_maxsim" || entry.kind == "multi_maxsim_segments" {
+                multi::ensure_bounded_sidecar(&self.vault_dir, entry, SlotId::new(entry.slot))?;
+            }
+        }
+        Ok(())
     }
 
     fn require_entry(&self, slot: SlotId) -> CliResult<&SearchIndexEntry> {
@@ -216,6 +291,10 @@ impl PersistedSearchIndexes {
                 ))
             })
     }
+}
+
+pub fn validate_rebuild_config() -> CliResult {
+    rebuild_plan::validate_parallel_rebuild_config()
 }
 
 impl SearchIndexEntry {
@@ -238,6 +317,29 @@ impl SearchIndexEntry {
             id_map_rel: Some(id_map_rel),
             index_rel: None,
             sha256: None,
+            token_count: None,
+        }
+    }
+
+    pub(super) fn flat_dense(
+        slot: SlotId,
+        dim: u32,
+        len: usize,
+        base_seq: u64,
+        index_rel: String,
+        sha256: String,
+    ) -> Self {
+        Self {
+            slot: slot.get(),
+            kind: "flat_dense".to_string(),
+            dim: Some(dim),
+            token_dim: None,
+            len,
+            built_at_seq: base_seq,
+            graph_rel: None,
+            id_map_rel: None,
+            index_rel: Some(index_rel),
+            sha256: Some(sha256),
             token_count: None,
         }
     }
@@ -265,6 +367,7 @@ impl SearchIndexEntry {
         }
     }
 
+    #[cfg(test)]
     pub(super) fn multi(
         slot: SlotId,
         token_dim: u32,
@@ -277,6 +380,30 @@ impl SearchIndexEntry {
         Self {
             slot: slot.get(),
             kind: "multi_maxsim".to_string(),
+            dim: None,
+            token_dim: Some(token_dim),
+            len,
+            built_at_seq: base_seq,
+            graph_rel: None,
+            id_map_rel: None,
+            index_rel: Some(index_rel),
+            sha256: Some(sha256),
+            token_count: Some(token_count),
+        }
+    }
+
+    pub(super) fn multi_segments(
+        slot: SlotId,
+        token_dim: u32,
+        len: usize,
+        token_count: usize,
+        base_seq: u64,
+        index_rel: String,
+        sha256: String,
+    ) -> Self {
+        Self {
+            slot: slot.get(),
+            kind: "multi_maxsim_segments".to_string(),
             dim: None,
             token_dim: Some(token_dim),
             len,
@@ -348,105 +475,13 @@ impl SearchIndexEntry {
     }
 }
 
-pub fn rebuild_for_vault(vault_dir: &Path, vault: &AsterVault) -> CliResult {
-    let docs = load_docs(vault)?;
-    let summary = rebuild_from_docs(vault_dir, &docs, vault.latest_seq())?;
-    let _ = (summary.slots, summary.total_rows, &summary.manifest_path);
-    Ok(())
-}
-
-fn rebuild_from_docs(
-    vault_dir: &Path,
-    docs: &BTreeMap<CxId, Constellation>,
-    base_seq: u64,
-) -> CliResult<RebuildSummary> {
-    let root = vault_dir.join(INDEX_ROOT);
-    fs::create_dir_all(&root)?;
-    let mut entries = Vec::new();
-    let mut total_rows = 0usize;
-    for (slot, rows) in dense::collect(docs)? {
-        total_rows += rows.len();
-        entries.push(dense::write(vault_dir, &root, slot, rows, base_seq)?);
-    }
-    for (slot, rows) in sparse::collect(docs)? {
-        total_rows += rows.len();
-        entries.push(sparse::write(vault_dir, &root, slot, rows, base_seq)?);
-    }
-    for (slot, rows) in multi::collect(docs)? {
-        total_rows += rows.len();
-        entries.push(multi::write(vault_dir, &root, slot, rows, base_seq)?);
-    }
-    entries.sort_by_key(|entry| entry.slot);
-    let manifest = SearchIndexManifest {
-        format: MANIFEST_FORMAT.to_string(),
-        base_seq,
-        filter: Some(filter::write(vault_dir, &root, docs, base_seq)?),
-        slots: entries,
-    };
-    let manifest_path = manifest_path(vault_dir);
-    write_json_atomic(&manifest_path, &manifest)?;
-    Ok(RebuildSummary {
-        slots: manifest.slots.len(),
-        total_rows,
-        manifest_path,
-    })
-}
-
-pub fn load_docs(vault: &AsterVault) -> CliResult<BTreeMap<CxId, Constellation>> {
-    let snapshot = vault.snapshot();
-    let mut docs = BTreeMap::new();
-    for (key, _) in vault.scan_cf_at(snapshot, ColumnFamily::Base)? {
-        let bytes: [u8; 16] = key.as_slice().try_into().map_err(|_| {
-            CalyxError::vault_access_denied(format!("base CF key has {} bytes", key.len()))
-        })?;
-        let cx_id = CxId::from_bytes(bytes);
-        docs.insert(cx_id, vault.get(cx_id, snapshot)?);
-    }
-    Ok(docs)
-}
-
 fn manifest_path(vault_dir: &Path) -> PathBuf {
     vault_dir.join(INDEX_ROOT).join(MANIFEST_NAME)
 }
 
-fn write_json_atomic<T: Serialize>(path: &Path, value: &T) -> CliResult {
-    write_bytes_atomic(path, &serde_json::to_vec_pretty(value)?)
-}
-
-fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> CliResult {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".tmp");
-    let tmp = PathBuf::from(tmp);
-    {
-        let mut file = File::create(&tmp)?;
-        file.write_all(bytes)?;
-        file.sync_all()?;
-    }
-    fs::rename(&tmp, path).inspect_err(|_| {
-        let _ = fs::remove_file(&tmp);
-    })?;
-    Ok(())
-}
-
-fn rel(root: &Path, path: &Path) -> CliResult<String> {
-    let relative = path
-        .strip_prefix(root)
-        .map_err(|err| CliError::usage(format!("index path is outside vault root: {err}")))?;
-    Ok(relative.to_string_lossy().replace('\\', "/"))
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    let mut out = String::with_capacity(digest.len() * 2);
-    for byte in digest {
-        out.push_str(&format!("{byte:02x}"));
-    }
-    out
-}
-
-fn stale(message: impl Into<String>) -> CliError {
-    CalyxError::stale_derived(message).into()
-}
+#[path = "persisted/io.rs"]
+mod fs_io;
+use fs_io::{
+    rel, sha256_hex, stale, write_atomic_hashed, write_json_atomic, write_json_atomic_durable,
+    write_json_atomic_hashed,
+};

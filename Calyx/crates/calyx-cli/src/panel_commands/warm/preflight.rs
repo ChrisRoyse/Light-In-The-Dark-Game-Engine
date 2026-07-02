@@ -1,25 +1,7 @@
-use std::path::Path;
-
-use calyx_core::{CalyxError, Modality, Placement, Slot, SlotState};
-use calyx_registry::{Registry, shutdown_multimodal_gpu_workers};
-
-use super::super::{SavedTemplatePanelBuild, template_store};
-use super::prepare::{prepare_warm_lenses_parallel, register_prepared_warm_lenses};
-use super::progress::run_progress_record;
-use super::{
-    DEFAULT_LOAD_PARALLELISM, SharedProgressLog, WARM_VRAM_BUDGET, WarmLoadLimit, WarmPreflight,
-    WarmProgressLog,
-};
-use crate::error::{CliError, CliResult};
-use crate::lens_commands::support::PreparedRuntimeLens;
-
-pub(super) struct MultimodalGpuWorkerShutdownGuard;
-
-impl Drop for MultimodalGpuWorkerShutdownGuard {
-    fn drop(&mut self) {
-        shutdown_multimodal_gpu_workers();
-    }
-}
+use super::load::register_and_prime_warm_lenses_parallel;
+use super::load_progress::is_content_slot;
+use super::probe::run_progress_record;
+use super::*;
 
 pub(super) fn warm_preflight(
     home: &Path,
@@ -92,7 +74,7 @@ pub(super) fn warm_preflight(
 }
 
 pub(super) fn default_load_parallelism(lens_count: usize) -> usize {
-    lens_count.min(DEFAULT_LOAD_PARALLELISM).max(1)
+    lens_count.clamp(1, DEFAULT_LOAD_PARALLELISM)
 }
 
 fn semantic_lens_count(lenses: &[template_store::TemplateLensRef]) -> usize {
@@ -149,69 +131,6 @@ pub(super) fn build_warm_template_panel(
         a37_status: a37.status,
         registered_lenses_added,
     })
-}
-
-#[derive(Clone)]
-pub(super) struct WarmLensTask {
-    pub(super) template_idx: usize,
-    pub(super) position: usize,
-    pub(super) total: usize,
-    pub(super) lens: template_store::TemplateLensRef,
-}
-
-pub(super) struct WarmPreparedLens {
-    pub(super) task: WarmLensTask,
-    pub(super) prepared: PreparedRuntimeLens,
-    pub(super) prepare_ms: u128,
-}
-
-fn register_and_prime_warm_lenses_parallel(
-    registry: &mut Registry,
-    template: &mut template_store::SavedPanelTemplate,
-    progress_log: &SharedProgressLog,
-    selector: &str,
-    load_limit: &WarmLoadLimit,
-    load_parallelism: usize,
-) -> CliResult<usize> {
-    let tasks = warm_lens_tasks(template);
-    let prepared =
-        prepare_warm_lenses_parallel(tasks, selector, load_limit, load_parallelism, progress_log)?;
-    register_prepared_warm_lenses(registry, template, prepared, selector, progress_log)
-}
-
-fn warm_lens_tasks(template: &template_store::SavedPanelTemplate) -> Vec<WarmLensTask> {
-    let total = template.lenses.len();
-    let mut tasks = template
-        .lenses
-        .iter()
-        .cloned()
-        .enumerate()
-        .map(|(template_idx, lens)| WarmLensTask {
-            template_idx,
-            position: template_idx + 1,
-            total,
-            lens,
-        })
-        .collect::<Vec<_>>();
-    tasks.sort_by(|left, right| {
-        warm_prepare_weight(&right.lens)
-            .cmp(&warm_prepare_weight(&left.lens))
-            .then_with(|| left.lens.slot_key.cmp(&right.lens.slot_key))
-    });
-    tasks
-}
-
-fn warm_prepare_weight(lens: &template_store::TemplateLensRef) -> (u8, u64) {
-    let placement_rank = if lens.placement == Placement::Gpu {
-        1
-    } else {
-        0
-    };
-    (placement_rank, lens.cost.vram_bytes)
-}
-
-fn is_content_slot(slot: &Slot) -> bool {
-    slot.state == SlotState::Active && slot.modality != Modality::Structured
 }
 
 pub(super) fn estimate_resident_vram_mib(declared_bytes: u64, multiplier_milli: u64) -> u64 {

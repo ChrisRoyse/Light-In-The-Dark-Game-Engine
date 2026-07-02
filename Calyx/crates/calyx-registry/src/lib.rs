@@ -1,6 +1,5 @@
 //! Registry runtimes for frozen Calyx lenses.
 
-pub mod asset_understanding;
 pub mod backfill;
 pub mod commission;
 pub mod compression;
@@ -13,6 +12,7 @@ pub mod measure;
 pub mod panel_ops;
 pub mod panels;
 pub mod persistence;
+mod persistence_contracts;
 pub mod placement;
 pub mod profile;
 pub mod runtime;
@@ -20,13 +20,6 @@ pub mod spec;
 pub mod swap;
 pub mod temporal;
 
-pub use asset_understanding::{
-    ASSET_UNDERSTANDING_SCHEMA, AssetUnderstandingOptions, AssetUnderstandingReport,
-    CALYX_ASSET_BYTES_INVALID, CALYX_ASSET_MODALITY_UNSUPPORTED,
-    CALYX_ASSET_UNDERSTANDING_READBACK_MISMATCH, DEFAULT_MIN_ASSET_UNDERSTANDING_LENSES,
-    ImportedAsset, MeasuredAssetSlot, understand_imported_asset,
-    understand_imported_asset_with_options,
-};
 pub use backfill::{
     BackfillBatch, BackfillConfig, BackfillPriority, BackfillRequest, BackfillScheduler,
     BackfillWatermark,
@@ -40,9 +33,10 @@ pub use commission::{
 };
 pub use compression::{
     CALYX_VECTOR_COMPRESSION_EMPTY, CALYX_VECTOR_COMPRESSION_INVALID, COMPRESSED_SLOT_TAG,
-    SlotCompressionReport, SlotCompressionRow, StoredSlotCodec, StoredSlotEnvelope,
-    compress_slot_batch, decode_stored_slot_envelope, matryoshka_truncate_renormalize,
-    write_compressed_slot_batch,
+    MxFp4AssayEvidence, SlotCompressionReport, SlotCompressionRow, StoredSlotCodec,
+    StoredSlotEnvelope, compress_slot_batch, compress_slot_batch_with_assay_evidence,
+    decode_stored_slot_envelope, matryoshka_truncate_renormalize, write_compressed_slot_batch,
+    write_compressed_slot_batch_with_assay_evidence,
 };
 pub use drift::{DriftDecision, RuntimeGolden};
 pub use explain::{LensExplanation, explain_lens, explain_lens_from_card};
@@ -62,13 +56,23 @@ pub use panel_ops::{
     list_panel_with_assay, swap_panel, swap_panel_to_target,
 };
 pub use panels::{
-    AlgorithmicPanelLens, InstantiatedPanel, PanelLensRuntime, PanelSlotSpec, PanelTemplate,
-    bio_default, civic_default, code_default, instantiate_panel, legal_default, media_default,
-    medical_default, text_default,
+    AlgorithmicPanelLens, InstantiatedPanel, MaterializedPanelTemplate, PanelLensRuntime,
+    PanelSlotSpec, PanelTemplate, bio_default, civic_default, code_default, instantiate_panel,
+    legal_default, materialize_panel_template, media_default, medical_default, text_default,
 };
 pub use persistence::{
-    VaultPanelState, VaultPanelWrite, VaultRegistrySnapshot, load_vault_panel_state,
-    persist_vault_panel_state,
+    LoadedRegistrySnapshotLens, RegistryBatchLimitChange, RegistryBatchLimitUpdate,
+    RegistrySnapshotMeasureStats, VaultPanelState, VaultPanelWrite, VaultRegistryBatchLimitWrite,
+    VaultRegistrySnapshot, apply_registry_snapshot_batch_limits, load_vault_panel_state,
+    measure_registry_snapshot_lens_batch, measure_registry_snapshot_lens_batch_with_stats,
+    persist_vault_panel_state, set_vault_registry_batch_limits,
+};
+pub use persistence_contracts::{
+    RegistryContractAudit, RegistryContractDiff, RegistryContractFieldDiff,
+    RegistryContractRepairChange, VaultRegistryContractRepairAllWrite,
+    VaultRegistryContractRepairWrite, audit_registry_snapshot_contracts,
+    audit_vault_registry_contracts, repair_vault_registry_contracts_from_specs,
+    repair_vault_registry_slot_from_spec, require_vault_registry_contracts,
 };
 pub use placement::{
     CALYX_RAM_BUDGET_EXCEEDED, CALYX_VRAM_BUDGET_EXCEEDED, CpuLensPool, CpuPoolAdmission,
@@ -81,7 +85,7 @@ pub use profile::{
     ProfileOptions, ProfileProbe, Profiler, SeparationMetrics, SpreadMetrics,
     append_capability_gate_ledger, apply_assay_metrics, capability_gate_json,
     evaluate_capability_gate, max_panel_pairwise_correlation, profile_lens,
-    profile_slot_with_assay, signal_kind_from_runtime,
+    profile_slot_with_assay, signal_kind_from_spec,
 };
 pub use runtime::adapters::{
     CALYX_ALLOW_NONCOMMERCIAL_LENSES_ENV, CALYX_LICENSE_DENIED, MultimodalAdapterLens,

@@ -14,12 +14,13 @@ use super::{
     HarnessPevTranscriptTurn, HarnessRunRecord, HarnessScreenshotDiffRecord,
     HarnessSnapshotBranchRecord,
     mcp_harness_tools_calyx_signals::validate_calyx_signals_record,
+    mcp_harness_tools_feedback::validate_feedback_stream,
     mcp_harness_tools_run_support::validate_run_record,
     mcp_harness_tools_sandbox::{HarnessSandboxBatchRecord, validate_sandbox_batch_record},
 };
 
-pub const MCP_HARNESS_STATE_SCHEMA: &str = "litd.mcp.agent_harness.state.v6";
-pub const MCP_HARNESS_LEDGER_SCHEMA: &str = "litd.mcp.agent_harness.ledger.v6";
+pub const MCP_HARNESS_STATE_SCHEMA: &str = "litd.mcp.agent_harness.state.v7";
+pub const MCP_HARNESS_LEDGER_SCHEMA: &str = "litd.mcp.agent_harness.ledger.v7";
 
 const HARNESS_ASTER_COLLECTION: &str = "litd_agent_harness";
 const HARNESS_LEDGER_COLUMN: &[u8] = b"agent_harness_ledger_json";
@@ -296,6 +297,9 @@ pub fn validate_mcp_harness_state(state: &McpHarnessState) -> Result<(), EngineE
     for assertion in &state.assertions {
         validate_assertion_verdict(assertion)?;
     }
+    for event in &state.events {
+        validate_feedback_stream(&event.feedback)?;
+    }
     Ok(())
 }
 
@@ -356,6 +360,7 @@ pub fn validate_mcp_harness_ledger(ledger: &McpHarnessLedger) -> Result<(), Engi
         {
             return Err(store_error("record", "required record fields are invalid"));
         }
+        validate_feedback_stream(&record.event.feedback)?;
     }
     Ok(())
 }

@@ -1,26 +1,34 @@
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 
 mod a38_bundle;
+mod batch_limit;
+mod registry_contract;
+mod resident;
 mod template_cards;
 mod template_model;
 mod template_store;
-mod template_store_io;
 mod templates;
-mod templates_parse;
 mod warm;
 
+pub(crate) use resident::measure_batch_at as measure_resident_batch_at;
+
 use calyx_assay::{PanelResourceBudget, ResourceDensity, ResourceUsage, pack_panel_by_density};
-use calyx_core::{LensCost, Panel, Placement, SlotState};
+use calyx_core::{CalyxError, Input, LensCost, LensId, Modality, Panel, Placement, SlotState};
 use calyx_registry::{
-    LensHealth, PanelSlotListing, Registry, lens_spec_from_manifest_path, list_panel,
-    load_vault_panel_state,
+    LensHealth, PanelSlotListing, Registry, RegistryBatchLimitChange, RegistryBatchLimitUpdate,
+    RegistrySnapshotMeasureStats, VaultRegistrySnapshot, apply_registry_snapshot_batch_limits,
+    lens_spec_from_manifest_path, list_panel, load_vault_panel_state,
+    measure_registry_snapshot_lens_batch_with_stats, set_vault_registry_batch_limits,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::error::{CliError, CliResult};
 use crate::output::print_json;
+
+use registry_contract::{registry_audit, registry_repair};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct LensCatalog {
@@ -165,11 +173,15 @@ pub(crate) fn saved_template_names(home: &Path) -> CliResult<Vec<String>> {
 pub(crate) fn run(topic: &str, rest: &[String]) -> CliResult {
     match topic {
         "a38-bundle" => a38_bundle::run(rest),
+        "batch-limit" => batch_limit::batch_limit(rest),
+        "registry-audit" => registry_audit(rest),
+        "registry-repair" => registry_repair(rest),
         "status" => status(rest),
         "template" => templates::run(rest),
+        "resident" => resident::run(rest),
         "warm" => warm::run(rest),
         other => Err(CliError::usage(format!(
-            "unknown panel subcommand {other}; expected a38-bundle, status, template, or warm"
+            "unknown panel subcommand {other}; expected a38-bundle, batch-limit, registry-audit, registry-repair, status, template, resident, or warm"
         ))),
     }
 }

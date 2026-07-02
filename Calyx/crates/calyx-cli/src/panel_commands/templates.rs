@@ -9,7 +9,6 @@ use super::template_store::{
     MIN_CONTENT_LENSES, TEMPLATE_INVALID, TemplateDraft, TemplateSave, TemplateStore,
     ensemble_card_from_capability_cards, lens_ref_from_catalog, template_error,
 };
-use super::templates_parse::{modality_name, parse_modality};
 use super::{LensCatalogEntry, catalog_path, read_catalog};
 use crate::cmd::vault;
 use crate::error::{CliError, CliResult};
@@ -368,70 +367,7 @@ fn card_paths(flags: &Flags) -> CliResult<Vec<PathBuf>> {
     Ok(paths)
 }
 
-impl Flags {
-    fn parse(args: &[String]) -> CliResult<Self> {
-        let mut flags = Self::default();
-        let mut idx = 0;
-        while idx < args.len() {
-            match args[idx].as_str() {
-                "--home" => {
-                    idx += 1;
-                    flags.home = Some(value(args, idx, "--home")?.into());
-                }
-                "--name" => {
-                    idx += 1;
-                    flags.name = Some(value(args, idx, "--name")?.to_string());
-                }
-                "--notes" => {
-                    idx += 1;
-                    flags.notes = Some(value(args, idx, "--notes")?.to_string());
-                }
-                "--from" => {
-                    idx += 1;
-                    flags.from = Some(value(args, idx, "--from")?.to_string());
-                }
-                "--template" => {
-                    idx += 1;
-                    flags.template = Some(value(args, idx, "--template")?.to_string());
-                }
-                "--vault" => {
-                    idx += 1;
-                    flags.vault = Some(value(args, idx, "--vault")?.to_string());
-                }
-                "--all-current" => flags.all_current = true,
-                "--modality" => {
-                    idx += 1;
-                    flags.modality = Some(parse_modality(value(args, idx, "--modality")?)?);
-                }
-                "--lens" => {
-                    idx += 1;
-                    flags.lenses.push(value(args, idx, "--lens")?.to_string());
-                }
-                "--card" => {
-                    idx += 1;
-                    flags.cards.push(value(args, idx, "--card")?.into());
-                }
-                "--card-dir" => {
-                    idx += 1;
-                    flags.card_dir = Some(value(args, idx, "--card-dir")?.into());
-                }
-                "--assay-card" => {
-                    idx += 1;
-                    flags.assay_card = Some(value(args, idx, "--assay-card")?.into());
-                }
-                "--a37-admission-card" => {
-                    idx += 1;
-                    flags.a37_admission_card =
-                        Some(value(args, idx, "--a37-admission-card")?.into());
-                }
-                "--require-a37-gate" => flags.require_a37_gate = true,
-                other => return Err(CliError::usage(format!("unexpected template flag {other}"))),
-            }
-            idx += 1;
-        }
-        Ok(flags)
-    }
-}
+mod flags;
 
 fn save_report(action: &'static str, save: TemplateSave) -> SaveReport {
     let content_lens_count = save.template.content_lens_count();
@@ -466,6 +402,37 @@ fn value<'a>(args: &'a [String], index: usize, flag: &str) -> CliResult<&'a str>
     args.get(index)
         .map(String::as_str)
         .ok_or_else(|| CliError::usage(format!("{flag} requires a value")))
+}
+
+fn parse_modality(value: &str) -> CliResult<Modality> {
+    match value {
+        "text" => Ok(Modality::Text),
+        "code" => Ok(Modality::Code),
+        "image" => Ok(Modality::Image),
+        "audio" => Ok(Modality::Audio),
+        "video" => Ok(Modality::Video),
+        "protein" => Ok(Modality::Protein),
+        "dna" => Ok(Modality::Dna),
+        "molecule" => Ok(Modality::Molecule),
+        "structured" => Ok(Modality::Structured),
+        "mixed" => Ok(Modality::Mixed),
+        other => Err(CliError::usage(format!("unknown modality {other}"))),
+    }
+}
+
+fn modality_name(value: Modality) -> &'static str {
+    match value {
+        Modality::Text => "text",
+        Modality::Code => "code",
+        Modality::Image => "image",
+        Modality::Audio => "audio",
+        Modality::Video => "video",
+        Modality::Protein => "protein",
+        Modality::Dna => "dna",
+        Modality::Molecule => "molecule",
+        Modality::Structured => "structured",
+        Modality::Mixed => "mixed",
+    }
 }
 
 #[cfg(test)]

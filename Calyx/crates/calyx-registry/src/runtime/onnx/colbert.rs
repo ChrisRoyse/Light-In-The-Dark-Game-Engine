@@ -132,7 +132,7 @@ impl OnnxColbertLens {
     }
 
     pub fn from_files(spec: OnnxColbertFileSpec) -> Result<Self> {
-        let _ort_dylib = super::dynamic_ort::ensure_dynamic_ort()?;
+        let _ort_dylib = super::dynamic_ort::ensure_dynamic_ort(spec.provider_policy)?;
         ensure_file("model", &spec.model_file)?;
         ensure_file("tokenizer", &spec.tokenizer)?;
         ensure_file("config", &spec.config)?;
@@ -307,7 +307,7 @@ impl OnnxColbertRuntime {
         inputs: &[Input],
         contract: &FrozenLensContract,
     ) -> Result<Vec<SlotVector>> {
-        let batches = token_batches(&self.tokenizer, lens, inputs, self.max_tokens)?;
+        let batches = token_batches(&self.tokenizer, lens, inputs, self.max_tokens, None)?;
         let mut rows = vec![None; inputs.len()];
         for batch in &batches {
             let vectors = self.run_token_batch(batch)?;

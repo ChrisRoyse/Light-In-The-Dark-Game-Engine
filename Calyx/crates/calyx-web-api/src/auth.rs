@@ -1,13 +1,4 @@
-use std::sync::Arc;
-
-use axum::{
-    extract::{Request, State},
-    http::header,
-    middleware::Next,
-    response::{IntoResponse, Response},
-};
-
-use super::error::{ApiError, ErrorCode};
+use super::*;
 
 /// The shared-secret bearer the deployed origin requires on EVERY request
 /// (#1906/#587). Loaded once at startup from `CALYX_WEB_API_BEARER_SECRET`

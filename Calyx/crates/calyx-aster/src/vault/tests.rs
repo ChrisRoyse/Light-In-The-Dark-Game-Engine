@@ -6,11 +6,10 @@ use calyx_core::{
 use calyx_ledger::{EntryKind, SubjectId, decode as decode_ledger};
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
-mod support;
-
-use support::*;
+static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
 
 fn vault_id() -> VaultId {
     "01ARZ3NDEKTSV4RRFFQ69G5FAV".parse().expect("valid ULID")
@@ -86,6 +85,36 @@ fn put_get_roundtrips_base_and_slot_cfs() {
             reason: AbsentReason::LensUnavailable
         })
     ));
+}
+
+#[test]
+fn selected_snapshot_read_hydrates_only_requested_slots_and_fails_closed() {
+    let vault = AsterVault::with_clock(vault_id(), b"salt".to_vec(), FixedClock::new(123));
+    let cx = sample_constellation(&vault);
+    let id = cx.cx_id;
+    vault.put(cx.clone()).expect("put");
+
+    let snapshot = vault.snapshot_handle(vault.snapshot());
+    let selected = vault
+        .get_selected_slots_at_snapshot(id, snapshot, [SlotId::new(0)])
+        .expect("selected slot read");
+
+    assert_eq!(selected.cx_id, id);
+    assert_eq!(selected.metadata, cx.metadata);
+    assert_eq!(selected.slots.len(), 1);
+    assert_eq!(
+        selected.slots.get(&SlotId::new(0)),
+        cx.slots.get(&SlotId::new(0))
+    );
+    assert!(
+        !selected.slots.contains_key(&SlotId::new(1)),
+        "selected-slot read must not hydrate unrelated slots"
+    );
+
+    let error = vault
+        .get_selected_slots_at_snapshot(id, snapshot, [SlotId::new(999)])
+        .expect_err("missing selected slot must fail closed");
+    assert_eq!(error.code, "CALYX_STALE_DERIVED");
 }
 
 #[test]
@@ -300,9 +329,11 @@ fn durable_vault_writes_wal_sst_manifest_and_cold_opens() {
     cleanup(dir);
 }
 
+mod read_only;
+
 #[test]
 fn durable_memtable_oversize_rejects_before_wal_append() {
-    let fsv_root = std::env::var_os("CALYX_FSV_ROOT").map(PathBuf::from);
+    let fsv_root = calyx_fsv::fsv_root("CALYX_FSV_ROOT");
     let dir = fsv_root.as_ref().map_or_else(
         || test_dir("memtable-oversize-preflight"),
         |root| {
@@ -448,3 +479,7 @@ fn ph35_ledger_group_commit_manual_fsv() {
     assert_eq!(got.provenance.hash, ledger_entry.entry_hash);
     assert_eq!(after, wal_rows[ledger_index].value);
 }
+
+mod read_leases;
+mod support;
+use support::{cleanup, fsv_root, hex, reset_dir, row_index, sst_count, test_dir, wal_bytes};

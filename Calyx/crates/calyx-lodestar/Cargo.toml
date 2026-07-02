@@ -18,12 +18,14 @@ calyx-loom = { path = "../calyx-loom" }
 calyx-mincut = { path = "../calyx-mincut" }
 calyx-paths = { path = "../calyx-paths" }
 calyx-sextant = { path = "../calyx-sextant" }
+rayon.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
 calyx-forge = { path = "../calyx-forge" }
+calyx-fsv = { path = "../calyx-fsv" }
 calyx-ward = { path = "../calyx-ward" }
 proptest.workspace = true
 serde_json.workspace = true

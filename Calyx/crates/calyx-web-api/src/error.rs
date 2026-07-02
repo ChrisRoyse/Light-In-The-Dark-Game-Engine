@@ -1,12 +1,4 @@
-use std::any::Any;
-
-use axum::{
-    Json,
-    http::{Method, StatusCode, Uri},
-    response::{IntoResponse, Response},
-};
-use serde_json::json;
-use tower_http::catch_panic::CatchPanicLayer;
+use super::*;
 
 /// The closed catalog of error codes this service can emit. Mirrors the
 /// `calyxd` `CALYX_*` convention: a stable wire string + an HTTP status + a
@@ -154,41 +146,4 @@ impl IntoResponse for ApiError {
         )
             .into_response()
     }
-}
-
-/// 404 — no route matched. Echoes method + PATH only (never the query string).
-pub(crate) async fn fallback_404(method: Method, uri: Uri) -> ApiError {
-    ApiError::new(
-        ErrorCode::NotFound,
-        format!("no route for {method} {}", uri.path()),
-    )
-}
-
-/// 405 — the path exists but not for this method. axum sets the `Allow` header.
-pub(crate) async fn fallback_405(method: Method, uri: Uri) -> ApiError {
-    ApiError::new(
-        ErrorCode::MethodNotAllowed,
-        format!("{method} is not supported for {}", uri.path()),
-    )
-}
-
-/// The panic-catching layer used by [`build_app`]. Exposed so the exact
-/// production layer can be exercised with a synthetic panic in `tests/api.rs`.
-pub fn panic_catch_layer() -> CatchPanicLayer<fn(Box<dyn Any + Send + 'static>) -> Response> {
-    CatchPanicLayer::custom(on_panic as fn(Box<dyn Any + Send + 'static>) -> Response)
-}
-
-/// Convert a caught panic into a generic `CALYX_WEB_API_INTERNAL` 500. The
-/// panic detail is logged server-side (robust diagnostics) but NEVER placed in
-/// the response body — a caller sees only the generic envelope.
-fn on_panic(payload: Box<dyn Any + Send + 'static>) -> Response {
-    let detail = if let Some(s) = payload.downcast_ref::<&str>() {
-        *s
-    } else if let Some(s) = payload.downcast_ref::<String>() {
-        s.as_str()
-    } else {
-        "non-string panic payload"
-    };
-    tracing::error!("CALYX_WEB_API_INTERNAL: a request handler panicked: {detail}");
-    ApiError::of(ErrorCode::Internal).into_response()
 }

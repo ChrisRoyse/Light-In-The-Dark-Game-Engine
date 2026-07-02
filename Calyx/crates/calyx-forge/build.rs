@@ -1,10 +1,10 @@
 use std::env;
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 const CUDA_PATH_DEFAULT: &str = "/usr/local/cuda-13.3";
 const CUDA_ARCH: &str = "sm_120";
+const CUDA_CCBIN_ENV: &str = "FORGE_CUDA_CCBIN";
 
 struct Kernel {
     name: &'static str,
@@ -34,11 +34,6 @@ const KERNELS: &[Kernel] = &[
     },
 ];
 
-struct NvccHostCompiler {
-    compiler_bindir: PathBuf,
-    env: Vec<(OsString, OsString)>,
-}
-
 fn main() {
     if !cuda_feature_enabled() {
         println!("cargo:warning=cuda feature not enabled, skipping kernel compilation");
@@ -51,10 +46,10 @@ fn main() {
     std::fs::create_dir_all(&kernel_out_dir).expect("create CUDA kernel OUT_DIR");
 
     println!("cargo:rerun-if-env-changed=CUDA_PATH");
-    println!("cargo:rerun-if-env-changed=NVCC_CCBIN");
+    println!("cargo:rerun-if-env-changed={CUDA_CCBIN_ENV}");
     let nvcc = locate_nvcc();
+    let host_compiler = locate_cuda_host_compiler();
     warn_nvcc_version(&nvcc);
-    let host_compiler = locate_nvcc_host_compiler();
 
     for kernel in KERNELS {
         let src = manifest_dir.join(kernel.src);
@@ -64,8 +59,8 @@ fn main() {
         let ptx = kernel_out_dir.join(format!("{}.ptx", kernel.name));
         let cubin = kernel_out_dir.join(format!("{}.cubin", kernel.name));
 
-        compile_ptx(&nvcc, host_compiler.as_ref(), &src, &ptx);
-        compile_cubin(&nvcc, host_compiler.as_ref(), &src, &cubin);
+        compile_ptx(&nvcc, host_compiler.as_deref(), &src, &ptx);
+        compile_cubin(&nvcc, host_compiler.as_deref(), &src, &cubin);
 
         println!("cargo:rustc-env={}={}", kernel.ptx_env, ptx.display());
         println!("cargo:rustc-env={}={}", kernel.cubin_env, cubin.display());
@@ -91,75 +86,126 @@ fn locate_nvcc() -> PathBuf {
     nvcc
 }
 
-fn locate_nvcc_host_compiler() -> Option<NvccHostCompiler> {
+fn nvcc_exe_name() -> &'static str {
+    if cfg!(windows) { "nvcc.exe" } else { "nvcc" }
+}
+
+fn locate_cuda_host_compiler() -> Option<PathBuf> {
     if !cfg!(windows) {
         return None;
     }
 
-    if let Some(raw) = env::var_os("NVCC_CCBIN") {
-        let compiler_bindir = normalize_compiler_bindir(PathBuf::from(raw), "NVCC_CCBIN");
-        println!(
-            "cargo:warning=nvcc host compiler bindir from NVCC_CCBIN: {}",
-            compiler_bindir.display()
-        );
-        return Some(NvccHostCompiler {
-            compiler_bindir,
-            env: Vec::new(),
+    if let Some(path) = env::var_os(CUDA_CCBIN_ENV) {
+        let ccbin = normalize_ccbin(PathBuf::from(path)).unwrap_or_else(|| {
+            panic!(
+                "CALYX_FORGE_CUDA_CCBIN_INVALID: {CUDA_CCBIN_ENV} must point to cl.exe or a directory containing cl.exe"
+            )
         });
+        println!(
+            "cargo:warning=using CUDA host compiler from {CUDA_CCBIN_ENV}: {}",
+            ccbin.display()
+        );
+        return Some(ccbin);
     }
 
-    let target = env::var("TARGET").unwrap_or_else(|_| "x86_64-pc-windows-msvc".to_string());
-    let tool = find_msvc_tools::find_tool(&target, "cl.exe").unwrap_or_else(|| {
-        panic!(
-            "MSVC cl.exe not found for target {target}; install Visual Studio Build Tools \
-             with the Desktop development with C++ workload, or set NVCC_CCBIN to the \
-             HostX64\\x64 directory containing cl.exe"
-        )
+    if command_on_path(cl_exe_name()) {
+        println!("cargo:warning=using CUDA host compiler from PATH");
+        return None;
+    }
+
+    let mut candidates = windows_msvc_ccbin_candidates();
+    candidates.sort_by(|left, right| {
+        msvc_version_key(left)
+            .cmp(&msvc_version_key(right))
+            .then_with(|| left.to_string_lossy().cmp(&right.to_string_lossy()))
     });
-    let compiler_bindir = tool.path().parent().unwrap_or_else(|| {
+    candidates.dedup();
+    let ccbin = candidates.pop().unwrap_or_else(|| {
         panic!(
-            "MSVC discovery returned cl.exe without a parent directory: {}",
-            tool.path().display()
+            "CALYX_FORGE_CUDA_HOST_COMPILER_MISSING: nvcc requires cl.exe on Windows; install Visual Studio Build Tools with MSVC x64 tools or set {CUDA_CCBIN_ENV} to a Hostx64\\x64 directory"
         )
     });
     println!(
-        "cargo:warning=nvcc host compiler detected: {}",
-        tool.path().display()
+        "cargo:warning=using discovered CUDA host compiler: {}",
+        ccbin.display()
     );
-    Some(NvccHostCompiler {
-        compiler_bindir: compiler_bindir.to_path_buf(),
-        env: tool
-            .env()
-            .into_iter()
-            .map(|(key, value)| (key.clone(), value.clone()))
-            .collect(),
-    })
+    Some(ccbin)
 }
 
-fn normalize_compiler_bindir(path: PathBuf, label: &str) -> PathBuf {
-    if path.is_dir() {
-        return path;
+fn normalize_ccbin(path: PathBuf) -> Option<PathBuf> {
+    if path.is_dir() && path.join(cl_exe_name()).is_file() {
+        return Some(path);
     }
-    if path.is_file() {
-        return path
-            .parent()
-            .unwrap_or_else(|| {
-                panic!(
-                    "{label} points to a file with no parent directory: {}",
-                    path.display()
-                )
-            })
-            .to_path_buf();
+    if path.is_file()
+        && path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.eq_ignore_ascii_case(cl_exe_name()))
+    {
+        return path.parent().map(Path::to_path_buf);
     }
-    panic!(
-        "{label}={} does not exist; point it at the MSVC HostX64\\x64 directory \
-         containing cl.exe",
-        path.display()
-    );
+    None
 }
 
-fn nvcc_exe_name() -> &'static str {
-    if cfg!(windows) { "nvcc.exe" } else { "nvcc" }
+fn command_on_path(command: &str) -> bool {
+    let Some(path) = env::var_os("PATH") else {
+        return false;
+    };
+    env::split_paths(&path).any(|dir| dir.join(command).is_file())
+}
+
+fn cl_exe_name() -> &'static str {
+    "cl.exe"
+}
+
+fn windows_msvc_ccbin_candidates() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Some(program_files) = env::var_os("ProgramFiles") {
+        roots.push(PathBuf::from(program_files).join("Microsoft Visual Studio"));
+    }
+    if let Some(program_files_x86) = env::var_os("ProgramFiles(x86)") {
+        roots.push(PathBuf::from(program_files_x86).join("Microsoft Visual Studio"));
+    }
+
+    let mut candidates = Vec::new();
+    for root in roots {
+        let Ok(major_dirs) = std::fs::read_dir(&root) else {
+            continue;
+        };
+        for major_dir in major_dirs.flatten() {
+            let Ok(edition_dirs) = std::fs::read_dir(major_dir.path()) else {
+                continue;
+            };
+            for edition_dir in edition_dirs.flatten() {
+                let msvc_root = edition_dir.path().join("VC").join("Tools").join("MSVC");
+                let Ok(version_dirs) = std::fs::read_dir(&msvc_root) else {
+                    continue;
+                };
+                for version_dir in version_dirs.flatten() {
+                    let ccbin = version_dir.path().join("bin").join("Hostx64").join("x64");
+                    if ccbin.join(cl_exe_name()).is_file() {
+                        candidates.push(ccbin);
+                    }
+                }
+            }
+        }
+    }
+    candidates
+}
+
+fn msvc_version_key(ccbin: &Path) -> Vec<u32> {
+    ccbin
+        .ancestors()
+        .nth(3)
+        .and_then(|version_dir| version_dir.file_name())
+        .and_then(|version| version.to_str())
+        .map(|version| {
+            version
+                .split('.')
+                .map(|part| part.parse::<u32>().unwrap_or(0))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn warn_nvcc_version(nvcc: &Path) {
@@ -184,37 +230,29 @@ fn warn_nvcc_version(nvcc: &Path) {
     println!("cargo:warning=nvcc detected: {summary}");
 }
 
-fn compile_ptx(nvcc: &Path, host_compiler: Option<&NvccHostCompiler>, src: &Path, out: &Path) {
+fn compile_ptx(nvcc: &Path, host_compiler: Option<&Path>, src: &Path, out: &Path) {
     let args = deterministic_args(src, out, "--ptx", host_compiler);
-    let output = nvcc_command(nvcc, host_compiler)
+    let output = Command::new(nvcc)
         .args(&args)
         .output()
         .unwrap_or_else(|err| panic!("failed to run {} for PTX: {err}", nvcc.display()));
     assert_success(nvcc, &args, output);
 }
 
-fn compile_cubin(nvcc: &Path, host_compiler: Option<&NvccHostCompiler>, src: &Path, out: &Path) {
+fn compile_cubin(nvcc: &Path, host_compiler: Option<&Path>, src: &Path, out: &Path) {
     let args = deterministic_args(src, out, "-cubin", host_compiler);
-    let output = nvcc_command(nvcc, host_compiler)
+    let output = Command::new(nvcc)
         .args(&args)
         .output()
         .unwrap_or_else(|err| panic!("failed to run {} for cubin: {err}", nvcc.display()));
     assert_success(nvcc, &args, output);
 }
 
-fn nvcc_command(nvcc: &Path, host_compiler: Option<&NvccHostCompiler>) -> Command {
-    let mut command = Command::new(nvcc);
-    if let Some(host_compiler) = host_compiler {
-        command.envs(host_compiler.env.iter().cloned());
-    }
-    command
-}
-
 fn deterministic_args(
     src: &Path,
     out: &Path,
     output_kind: &str,
-    host_compiler: Option<&NvccHostCompiler>,
+    host_compiler: Option<&Path>,
 ) -> Vec<String> {
     let mut args = vec![
         format!("-arch={CUDA_ARCH}"),
@@ -224,16 +262,11 @@ fn deterministic_args(
         "--prec-sqrt=true".to_string(),
         "--fmad=false".to_string(),
     ];
-    if cfg!(windows) {
-        args.extend(["-Xcompiler".to_string(), "/Zc:preprocessor".to_string()]);
-    } else {
-        args.extend(["-Xcompiler".to_string(), "-fPIC".to_string()]);
+    if let Some(ccbin) = host_compiler {
+        args.extend(["--compiler-bindir".to_string(), ccbin.display().to_string()]);
     }
-    if let Some(host_compiler) = host_compiler {
-        args.extend([
-            "--compiler-bindir".to_string(),
-            host_compiler.compiler_bindir.display().to_string(),
-        ]);
+    if !cfg!(windows) {
+        args.extend(["-Xcompiler".to_string(), "-fPIC".to_string()]);
     }
     args.extend([
         output_kind.to_string(),

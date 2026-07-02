@@ -1,6 +1,5 @@
 //! Reproduce-time lens lookup and deterministic slot re-measurement.
 
-mod artifact;
 mod fusion;
 
 use std::collections::BTreeMap;
@@ -15,10 +14,6 @@ use crate::codec::decode;
 use crate::entry::{HASH_BYTES, LedgerEntry, SubjectId};
 use crate::kind::EntryKind;
 
-pub use artifact::{
-    AUTHORED_ARTIFACT_PAYLOAD_TAG, AuthoredArtifactRecord, authored_artifact_id,
-    authored_artifact_subject, find_latest_authored_artifact, hex as artifact_hex,
-};
 pub use fusion::{
     FusionMode, FusionWeights, HitRef, REPRODUCE_PAYLOAD_TAG, REPRODUCE_TOLERANCE, ReproduceResult,
     SlotWeight, append_reproduce_entry, assert_reproduced, assert_within_tolerance, reproduce,

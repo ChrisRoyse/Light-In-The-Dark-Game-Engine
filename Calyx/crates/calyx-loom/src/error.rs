@@ -7,12 +7,6 @@ pub const CALYX_LOOM_DIM_MISMATCH: &str = "CALYX_LOOM_DIM_MISMATCH";
 pub const CALYX_LOOM_NON_FINITE_VECTOR: &str = "CALYX_LOOM_NON_FINITE_VECTOR";
 pub const CALYX_LOOM_SLOT_MISSING: &str = "CALYX_LOOM_SLOT_MISSING";
 pub const CALYX_LOOM_FORGE_UNAVAILABLE: &str = "CALYX_LOOM_FORGE_UNAVAILABLE";
-pub const CALYX_LOOM_CONTENT_GRAPH_INVALID_CONFIG: &str = "CALYX_LOOM_CONTENT_GRAPH_INVALID_CONFIG";
-pub const CALYX_LOOM_CONTENT_GRAPH_INVALID_ITEM: &str = "CALYX_LOOM_CONTENT_GRAPH_INVALID_ITEM";
-pub const CALYX_LOOM_CONTENT_GRAPH_ITEM_EXISTS: &str = "CALYX_LOOM_CONTENT_GRAPH_ITEM_EXISTS";
-pub const CALYX_LOOM_CONTENT_GRAPH_ITEM_MISSING: &str = "CALYX_LOOM_CONTENT_GRAPH_ITEM_MISSING";
-pub const CALYX_LOOM_CONTENT_GRAPH_ROW_CORRUPT: &str = "CALYX_LOOM_CONTENT_GRAPH_ROW_CORRUPT";
-pub const CALYX_LOOM_CONTENT_GRAPH_VERIFY_FAILED: &str = "CALYX_LOOM_CONTENT_GRAPH_VERIFY_FAILED";
 pub const CALYX_LOOM_SERIES_READ_ERROR: &str = "CALYX_LOOM_SERIES_READ_ERROR";
 pub const CALYX_LOOM_TEMPORAL_XTERM_CORRUPT: &str = "CALYX_LOOM_TEMPORAL_XTERM_CORRUPT";
 pub const CALYX_RECURRENCE_CONTEXT_TOO_LARGE: &str = "CALYX_RECURRENCE_CONTEXT_TOO_LARGE";
@@ -34,9 +28,6 @@ pub const CALYX_REACTIVE_SIGNAL_UNAVAILABLE: &str = "CALYX_REACTIVE_SIGNAL_UNAVA
 /// A durable reactive CF row could not be encoded/decoded or its key was not
 /// one of the canonical trigger audit/fired shapes.
 pub const CALYX_REACTIVE_ROW_CORRUPT: &str = "CALYX_REACTIVE_ROW_CORRUPT";
-/// A reactive evaluation would exceed its causation budget or re-enter the same
-/// causation chain.
-pub const CALYX_REACTIVE_CYCLE_GUARDED: &str = "CALYX_REACTIVE_CYCLE_GUARDED";
 
 pub fn loom_error(code: &'static str, message: impl Into<String>) -> CalyxError {
     let remediation = match code {
@@ -45,24 +36,6 @@ pub fn loom_error(code: &'static str, message: impl Into<String>) -> CalyxError 
         CALYX_LOOM_NON_FINITE_VECTOR => "remove NaN or infinite values from slot vectors",
         CALYX_LOOM_SLOT_MISSING => "load the requested cx/slot vectors before computing xterms",
         CALYX_LOOM_FORGE_UNAVAILABLE => "enable Loom's cuda feature and verify Forge CUDA first",
-        CALYX_LOOM_CONTENT_GRAPH_INVALID_CONFIG => {
-            "use finite ordered content-graph thresholds and a positive neighbor limit"
-        }
-        CALYX_LOOM_CONTENT_GRAPH_INVALID_ITEM => {
-            "supply a content graph item with non-empty ids and finite non-zero dense slots"
-        }
-        CALYX_LOOM_CONTENT_GRAPH_ITEM_EXISTS => {
-            "query the existing graph item or import with a new content-addressed id"
-        }
-        CALYX_LOOM_CONTENT_GRAPH_ITEM_MISSING => {
-            "import the content graph item before requesting neighbors"
-        }
-        CALYX_LOOM_CONTENT_GRAPH_ROW_CORRUPT => {
-            "rebuild the Loom content relationship graph from trusted constellations"
-        }
-        CALYX_LOOM_CONTENT_GRAPH_VERIFY_FAILED => {
-            "inspect Graph CF node/edge rows and durable commit logs"
-        }
         CALYX_LOOM_SERIES_READ_ERROR => "repair the recurrence series before temporal xterm reads",
         CALYX_LOOM_TEMPORAL_XTERM_CORRUPT => {
             "rewrite the temporal_xterm row from recurrence series"
@@ -75,9 +48,6 @@ pub fn loom_error(code: &'static str, message: impl Into<String>) -> CalyxError 
         CALYX_REACTIVE_SUBSCRIPTION_NOT_FOUND => "use a registered subscription id",
         CALYX_REACTIVE_SIGNAL_UNAVAILABLE => "wire a signal source that evaluates this condition",
         CALYX_REACTIVE_ROW_CORRUPT => "rebuild the reactive CF rows from the ledger/audit source",
-        CALYX_REACTIVE_CYCLE_GUARDED => {
-            "break the reactive dependency cycle or raise the remaining_hops budget"
-        }
         _ => "inspect Loom xterm inputs",
     };
     CalyxError {

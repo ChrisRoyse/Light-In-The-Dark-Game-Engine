@@ -13,9 +13,6 @@ use serde::{Deserialize, Serialize};
 use crate::error::{CliError, CliResult};
 use crate::sextant_bench_guard::require_flat_bench_budget;
 
-mod types;
-use types::FileReadback;
-
 const MANIFEST_REL: &str = "bench/bench_manifest.json";
 const SEARCH_REPORT_REL: &str = "bench/search-report.json";
 const RECALL_REPORT_REL: &str = "bench/recall-report.json";
@@ -494,4 +491,10 @@ struct LatencySummary {
     p50: u64,
     p99: u64,
     p999: u64,
+}
+
+#[derive(Serialize)]
+struct FileReadback {
+    path: String,
+    size: u64,
 }

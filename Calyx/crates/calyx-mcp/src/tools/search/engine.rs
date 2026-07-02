@@ -1,20 +1,18 @@
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use calyx_aster::cf::ColumnFamily;
-use calyx_aster::ledger_view::AsterLedgerCfStore;
 use calyx_aster::vault::{AsterVault, VaultOptions};
 use calyx_core::{
-    AnchorValue, CalyxError, Constellation, CxId, Input, LedgerRef, Modality, SlotId, SlotState,
+    AnchorKind, AnchorValue, CalyxError, Constellation, CxId, Input, Modality, SlotId, SlotState,
     SlotVector, VaultStore,
 };
-use calyx_ledger::{LedgerCfStore, SubjectId, VerifyResult, decode, verify_chain};
 use calyx_registry::{VaultPanelState, load_vault_panel_state};
 use calyx_sextant::fusion;
 use calyx_sextant::{
-    AnchorPredicate, DroppedGuardHit, FreshnessRequirement, FusionContext, Hit, HnswIndex,
-    IndexSearchHit, InvertedIndex, MaxSimIndex, MetadataPredicate, ProvenanceSource, QueryFilters,
-    ScalarOp, ScalarPredicate, SextantIndex, apply_in_region_guard_to_hits,
+    AnchorPredicate, DroppedGuardHit, FreshnessRequirement, FusionContext, FusionStrategy, Hit,
+    HnswIndex, IndexSearchHit, InvertedIndex, MaxSimIndex, MetadataPredicate, ProvenanceSource,
+    QueryFilters, RrfProfile, ScalarOp, ScalarPredicate, SextantIndex,
+    apply_in_region_guard_to_hits,
 };
 use calyx_ward::GuardProfile;
 use serde::Serialize;
@@ -22,9 +20,9 @@ use serde_json::Value;
 
 use crate::server::{ToolError, ToolResult};
 
-use super::engine_errors::{no_indexable_query_vectors, no_indexable_stored_vectors};
-use super::engine_fusion::{stage1_slots, weights_for};
+use super::output::KernelAnswerOut;
 use super::{NeighborsRequest, SearchGuard, SearchRequest};
+use crate::tools::search::ledger_provenance::VerifiedSearchLedger;
 use crate::tools::vault::store::{ResolvedVault, home_dir, resolve_vault_info, vault_salt};
 
 pub(super) const HNSW_SEED: u64 = 0x0050_4836_3354_3034;
@@ -44,9 +42,9 @@ pub(super) struct NeighborOut {
 
 pub(super) fn search(request: &SearchRequest) -> ToolResult<SearchOutcome> {
     let resolved = resolve_requested_vault(&request.vault)?;
+    let ledger = VerifiedSearchLedger::open(&resolved.path)?;
     let vault = open_vault(&resolved)?;
     let state = load_vault_panel_state(&resolved.path)?;
-    let ledger_refs = verify_ledger_before_provenance(&resolved.path)?;
     let docs = filtered_docs(load_docs(&vault)?, request.filter.clone())?;
     if docs.is_empty() {
         return Ok(SearchOutcome {
@@ -77,7 +75,7 @@ pub(super) fn search(request: &SearchRequest) -> ToolResult<SearchOutcome> {
         &mut hits,
         &docs,
         vault.latest_seq(),
-        &ledger_refs,
+        &ledger,
         &request.freshness,
     )?;
     let dropped_guard_hits = if request.guard == SearchGuard::InRegion {
@@ -135,55 +133,6 @@ fn default_guard_key() -> &'static [u8] {
     b"profile\0default"
 }
 
-fn verify_ledger_before_provenance(path: &Path) -> ToolResult<BTreeMap<CxId, LedgerRef>> {
-    let store = AsterLedgerCfStore::open(path)
-        .map_err(|error| search_ledger_chain_error("open search provenance ledger", error))?;
-    let end = store
-        .scan()
-        .map_err(|error| search_ledger_chain_error("scan search provenance ledger", error))?
-        .len() as u64;
-    match verify_chain(&store, 0..end)
-        .map_err(|error| search_ledger_chain_error("verify search provenance ledger", error))?
-    {
-        VerifyResult::Intact { .. } => latest_cx_refs(&store),
-        VerifyResult::Broken { at_seq, .. } | VerifyResult::Corrupt { at_seq, .. } => {
-            Err(CalyxError::ledger_chain_broken(format!(
-                "search provenance ledger chain broken at seq={at_seq}"
-            ))
-            .into())
-        }
-    }
-}
-
-fn search_ledger_chain_error(context: &str, error: CalyxError) -> CalyxError {
-    if error.code == "CALYX_LEDGER_CORRUPT" {
-        CalyxError::ledger_chain_broken(format!("{context}: {}", error.message))
-    } else {
-        error
-    }
-}
-
-fn latest_cx_refs(store: &AsterLedgerCfStore) -> ToolResult<BTreeMap<CxId, LedgerRef>> {
-    let mut refs = BTreeMap::new();
-    for row in store
-        .scan()
-        .map_err(|error| search_ledger_chain_error("scan search provenance refs", error))?
-    {
-        let entry = decode(&row.bytes)
-            .map_err(|error| search_ledger_chain_error("decode search provenance ref", error))?;
-        if let SubjectId::Cx(cx_id) = entry.subject {
-            refs.insert(
-                cx_id,
-                LedgerRef {
-                    seq: entry.seq,
-                    hash: entry.entry_hash,
-                },
-            );
-        }
-    }
-    Ok(refs)
-}
-
 pub(super) fn neighbors(request: &NeighborsRequest) -> ToolResult<Vec<NeighborOut>> {
     let resolved = resolve_requested_vault(&request.vault)?;
     let vault = open_vault(&resolved)?;
@@ -219,26 +168,46 @@ pub(super) fn neighbors(request: &NeighborsRequest) -> ToolResult<Vec<NeighborOu
     Ok(out)
 }
 
-fn filtered_docs(
-    docs: BTreeMap<CxId, Constellation>,
-    raw_filter: Option<Value>,
-) -> ToolResult<BTreeMap<CxId, Constellation>> {
-    let filter = parse_filter(raw_filter)?;
-    Ok(docs
+pub(super) fn kernel_report(
+    docs: &BTreeMap<CxId, Constellation>,
+    hits: &[Hit],
+    anchor: Option<&AnchorKind>,
+) -> ToolResult<KernelAnswerOut> {
+    let grounded = docs
+        .values()
+        .filter(|cx| has_grounding(cx, anchor))
+        .map(|cx| cx.cx_id)
+        .collect::<Vec<_>>();
+    if grounded.is_empty() {
+        return Err(CalyxError::kernel_ungrounded("kernel-answer has no grounded anchors").into());
+    }
+    let mut kernel_ids = hits
+        .iter()
+        .map(|hit| hit.cx_id)
+        .filter(|cx_id| grounded.contains(cx_id))
+        .take(5)
+        .collect::<Vec<_>>();
+    if kernel_ids.is_empty() {
+        kernel_ids.extend(grounded.iter().copied().take(5));
+    }
+    let gap_count = docs.len().saturating_sub(grounded.len());
+    let gaps = (gap_count > 0)
+        .then(|| format!("grounding_gaps:{gap_count}"))
         .into_iter()
-        .filter(|(_, cx)| filter_matches(cx, &filter))
-        .collect())
+        .collect();
+    Ok(KernelAnswerOut {
+        answer: format!(
+            "grounded kernel answer over {} anchored constellations",
+            grounded.len()
+        ),
+        kernel_cx_ids: kernel_ids.into_iter().map(|id| id.to_string()).collect(),
+        recall: grounded.len() as f32 / docs.len().max(1) as f32,
+        gaps,
+    })
 }
 
-fn parse_filter(raw: Option<Value>) -> ToolResult<QueryFilters> {
-    let filters: QueryFilters = raw
-        .map(serde_json::from_value)
-        .transpose()
-        .map_err(|err| ToolError::invalid_params(format!("parse filter JSON: {err}")))?
-        .unwrap_or_default();
-    filters.validate()?;
-    Ok(filters)
-}
+mod filters;
+use filters::{filtered_docs, has_grounding};
 
 pub(super) fn measure_query_vectors(
     state: &VaultPanelState,
@@ -310,7 +279,7 @@ fn attach_stored_provenance(
     hits: &mut [Hit],
     docs: &BTreeMap<CxId, Constellation>,
     seq: u64,
-    ledger_refs: &BTreeMap<CxId, LedgerRef>,
+    ledger: &VerifiedSearchLedger,
     freshness: &FreshnessRequirement,
 ) -> ToolResult<()> {
     for hit in hits {
@@ -320,10 +289,7 @@ fn attach_stored_provenance(
                 hit.cx_id
             ))
         })?;
-        hit.provenance = ledger_refs
-            .get(&hit.cx_id)
-            .cloned()
-            .unwrap_or_else(|| cx.provenance.clone());
+        hit.provenance = ledger.require_ref(hit.cx_id, cx.provenance.clone())?;
         hit.provenance_source = ProvenanceSource::Stored;
         let base_seq = seq.max(cx.provenance.seq);
         hit.freshness = match freshness {
@@ -349,72 +315,6 @@ pub(super) fn load_docs(vault: &AsterVault) -> ToolResult<BTreeMap<CxId, Constel
     Ok(docs)
 }
 
-fn filter_matches(cx: &Constellation, filters: &QueryFilters) -> bool {
-    filters
-        .scalars
-        .iter()
-        .all(|filter| scalar_matches(cx, filter))
-        && filters
-            .anchors
-            .iter()
-            .all(|filter| anchor_matches(cx, filter))
-        && filters
-            .metadata
-            .iter()
-            .all(|filter| metadata_matches(cx, filter))
-}
-
-fn scalar_matches(cx: &Constellation, filter: &ScalarPredicate) -> bool {
-    cx.scalars
-        .get(&filter.name)
-        .is_some_and(|actual| match filter.op {
-            ScalarOp::Eq => actual == &filter.value,
-            ScalarOp::Gt => *actual > filter.value,
-            ScalarOp::Gte => *actual >= filter.value,
-            ScalarOp::Lt => *actual < filter.value,
-            ScalarOp::Lte => *actual <= filter.value,
-        })
-}
-
-fn anchor_matches(cx: &Constellation, filter: &AnchorPredicate) -> bool {
-    cx.anchors.iter().any(|anchor| {
-        anchor.kind == filter.kind
-            && filter
-                .value
-                .as_ref()
-                .is_none_or(|value| anchor_value_matches(&anchor.value, value))
-            && filter
-                .min_confidence
-                .is_none_or(|minimum| anchor.confidence >= minimum)
-            && filter
-                .source
-                .as_ref()
-                .is_none_or(|source| &anchor.source == source)
-    })
-}
-
-fn metadata_matches(cx: &Constellation, filter: &MetadataPredicate) -> bool {
-    match filter {
-        MetadataPredicate::Vault(vault) => cx.vault_id == *vault,
-        MetadataPredicate::Modality(modality) => cx.modality == *modality,
-        MetadataPredicate::PanelVersion(version) => cx.panel_version == *version,
-        MetadataPredicate::CreatedAt { min, max } => {
-            min.is_none_or(|value| cx.created_at >= value)
-                && max.is_none_or(|value| cx.created_at <= value)
-        }
-        MetadataPredicate::InputRedacted(expected) => cx.input_ref.redacted == *expected,
-        MetadataPredicate::InputPointerContains(fragment) => cx
-            .input_ref
-            .pointer
-            .as_deref()
-            .is_some_and(|pointer| pointer.contains(fragment)),
-    }
-}
-
-fn anchor_value_matches(actual: &AnchorValue, expected: &AnchorValue) -> bool {
-    actual == expected
-}
-
 pub(super) fn resolve_requested_vault(vault: &str) -> ToolResult<ResolvedVault> {
     resolve_vault_info(&home_dir()?, vault)
 }
@@ -425,8 +325,7 @@ pub(super) fn open_vault(resolved: &ResolvedVault) -> ToolResult<AsterVault> {
         resolved.vault_id,
         vault_salt(resolved.vault_id, &resolved.name),
         VaultOptions::default(),
-    )
-    .map_err(|error| search_ledger_chain_error("open search vault", error))?)
+    )?)
 }
 
 fn renumber_and_truncate(hits: &mut Vec<Hit>, k: usize) {
@@ -450,4 +349,56 @@ pub(super) fn same_index_shape(query: &SlotVector, stored: &SlotVector) -> bool 
         (SlotVector::Multi { token_dim: q, .. }, SlotVector::Multi { token_dim: s, .. }) => q == s,
         _ => false,
     }
+}
+
+fn weights_for(strategy: &FusionStrategy, slots: &[SlotId]) -> BTreeMap<SlotId, f32> {
+    let Some(profile) = weighted_profile(strategy) else {
+        return BTreeMap::new();
+    };
+    let profile_weights = fusion::profiles::lookup(profile)
+        .map(|profile| profile.weights)
+        .unwrap_or_default();
+    slots
+        .iter()
+        .map(|slot| (*slot, profile_weights.get(slot).copied().unwrap_or(1.0)))
+        .collect()
+}
+
+fn weighted_profile(strategy: &FusionStrategy) -> Option<RrfProfile> {
+    match strategy {
+        FusionStrategy::WeightedRrf { profile } => Some(*profile),
+        _ => None,
+    }
+}
+
+fn stage1_slots(
+    strategy: &FusionStrategy,
+    query_vectors: &[(SlotId, SlotVector)],
+    slots: &[SlotId],
+) -> Vec<SlotId> {
+    if !matches!(strategy, FusionStrategy::Pipeline) {
+        return Vec::new();
+    }
+    let sparse = query_vectors
+        .iter()
+        .filter_map(|(slot, vector)| matches!(vector, SlotVector::Sparse { .. }).then_some(*slot))
+        .filter(|slot| slots.contains(slot))
+        .collect::<Vec<_>>();
+    if sparse.is_empty() {
+        slots.first().copied().into_iter().collect()
+    } else {
+        sparse
+    }
+}
+
+fn no_indexable_query_vectors() -> CalyxError {
+    CalyxError::stale_derived(
+        "search has no indexable query vectors from active text lenses; re-enable a concrete lens or remeasure the panel",
+    )
+}
+
+fn no_indexable_stored_vectors() -> CalyxError {
+    CalyxError::stale_derived(
+        "search has no indexable stored slot vectors matching active query lenses; reingest or backfill stale slot rows",
+    )
 }

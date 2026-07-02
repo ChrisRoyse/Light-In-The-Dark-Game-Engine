@@ -94,6 +94,30 @@ pub struct CalyxSignalsHarnessArgs {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EmitFeedbackHarnessArgs {
+    #[serde(flatten)]
+    pub context: HarnessMutationContext,
+    pub feedback_id: String,
+    pub feedback: Vec<HarnessFeedbackInput>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HarnessFeedbackInput {
+    #[serde(default)]
+    pub code: String,
+    #[serde(default)]
+    pub message: String,
+    #[serde(default)]
+    pub remediation: String,
+    #[serde(default)]
+    pub actual: String,
+    #[serde(default)]
+    pub expected: String,
+    #[serde(default)]
+    pub location: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RunPevHarnessArgs {
     #[serde(flatten)]
     pub context: HarnessMutationContext,
@@ -469,6 +493,21 @@ pub struct HarnessPevTranscriptTurn {
     pub turn_hash: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HarnessFeedbackRecord {
+    pub feedback_id: String,
+    pub stream_index: u64,
+    pub source: String,
+    pub severity: String,
+    pub code: String,
+    pub message: String,
+    pub remediation: String,
+    pub actual: String,
+    pub expected: String,
+    pub location: String,
+    pub source_of_truth: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HarnessEventRecord {
     pub event_index: u64,
@@ -479,4 +518,6 @@ pub struct HarnessEventRecord {
     pub summary: String,
     pub affected_ids: Vec<String>,
     pub state_update_count: u64,
+    #[serde(default)]
+    pub feedback: Vec<HarnessFeedbackRecord>,
 }

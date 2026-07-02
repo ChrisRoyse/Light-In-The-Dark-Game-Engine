@@ -1,22 +1,47 @@
-pub(crate) fn print_usage() {
-    println!("{}", usage());
-    println!("prints source-of-truth bytes or listings for manual FSV inspection");
-    println!("merkle-root --vault reads Aster cf/ledger plus wal; no side ledger dir is created");
+use crate::error::{CliError, CliResult};
+use crate::output::print_lines;
+
+pub(crate) fn print_usage() -> CliResult {
+    print_lines(&[
+        usage().to_string(),
+        "prints source-of-truth bytes or listings for manual FSV inspection".to_string(),
+        "merkle-root --vault reads Aster cf/ledger plus wal; no side ledger dir is created"
+            .to_string(),
+    ])
+    .map(|_| ())
+}
+
+pub(crate) fn print_command_usage(command: &str) -> CliResult {
+    let line = command_usage(command)
+        .ok_or_else(|| CliError::usage(format!("missing usage text for command {command}")))?;
+    print_lines(&[format!("usage: {}", line.trim_start())]).map(|_| ())
+}
+
+fn command_usage(command: &str) -> Option<&'static str> {
+    let prefix = format!("calyx {command}");
+    usage().lines().find(|line| {
+        let trimmed = line.trim_start();
+        trimmed == prefix || trimmed.starts_with(&format!("{prefix} "))
+    })
 }
 
 pub(crate) fn usage() -> &'static str {
-    "usage: calyx readback (--hex <file> | --vault-tree <dir> | --cf-row <vault> --cf <cf-name> --key <hex-key> | --wal <segment-path> | --ledger <vault> --seq <n> | --vault <dir> --verify-against <sqlite.db> | --vault <dir> --show-manifest | vault-manifest --field <name> --vault <dir> | temporal_search --explain --clock-fixed <secs> --tz-offset <secs> | dedup-check --vault <dir> --cx-id <cx> --slot <n> --tau <f> --near-cos <f> --distinct-cos <f> --vault-id <id> --salt <s> | kernel-health --root <dir> --kernel-id <cx> | recurrence-series --vault <dir> --cx-id <cx> | periodic-recall --vault <dir> (--hour <0-23> | --day <0-6>) [--hour <0-23>] [--day <0-6>] | oracle_self_consistency --vault <dir> --domain <domain> --vault-id <id> --salt <s> | oracle_sufficiency --vault <dir> --fixture <json> --vault-id <id> --salt <s> | oracle_predict --vault <dir> --fixture <json> --vault-id <id> --salt <s> | oracle_expand --vault <dir> --fixture <json> --vault-id <id> --salt <s> [--depth <0-4>] | reverse_query --vault <dir> --domain <domain> --answer <text> --fixture <json> --vault-id <id> --salt <s> | super_intelligence --vault <dir> --domain <domain> --fixture <json> --vault-id <id> --salt <s> | temporal-log-recurrence --log <csv> --vault <dir> --out <json> --rows <n> --expected-cadence-secs <secs> --confidence-ceiling <f> | time-prediction --vault <dir> --cx-id <cx> --confidence-ceiling <f> | assay-report|temporal-cross-term|kernel-weights|kernel-window|ward-novelty|compression-ratio|compression-report|anneal-schedule --artifact <json> [--field <path>] | config <tripwire|budget> --vault <dir> | ledger --kind Anneal --action <GoodhartPassed|GoodhartFailed> --last <n> --vault <dir> | anneal mistakes --vault <dir> --last <n> | dedup-audit --vault <dir> --cx-id <cx> | dedup-undo --vault <dir> --token <json> | cx-list --vault <dir> | time-index --vault <dir> | as-of --vault <dir> --t-millis <ms> | --cf <name> --vault <dir> [--seq <n>] | --cf <name> --level <dir> | --wal --vault <dir>)
+    "usage: calyx readback (--hex <file> | --vault-tree <dir> | --cf-row <vault> --cf <cf-name> --key <hex-key> | --wal <segment-path> | --ledger <vault> --seq <n> | --vault <dir> --verify-against <sqlite.db> | --vault <dir> --show-manifest | vault-manifest --field <name> --vault <dir> | temporal_search --explain --clock-fixed <secs> --tz-offset <secs> | dedup-check --vault <dir> --cx-id <cx> --slot <n> --tau <f> --near-cos <f> --distinct-cos <f> --vault-id <id> --salt <s> | kernel-health --root <dir> --kernel-id <cx> | recurrence-series --vault <dir> --cx-id <cx> | periodic-recall --vault <dir> (--hour <0-23> | --day <0-6>) [--hour <0-23>] [--day <0-6>] | oracle_self_consistency --vault <dir> --domain <domain> --vault-id <id> --salt <s> | oracle_sufficiency --vault <dir> --fixture <json> --vault-id <id> --salt <s> | oracle_predict --vault <dir> --fixture <json> --vault-id <id> --salt <s> | oracle_expand --vault <dir> --fixture <json> --vault-id <id> --salt <s> [--depth <0-4>] | reverse_query --vault <dir> --domain <domain> --answer <text> --fixture <json> --vault-id <id> --salt <s> | super_intelligence --vault <dir> --domain <domain> --fixture <json> --vault-id <id> --salt <s> | temporal-log-recurrence --log <csv> --vault <dir> --out <json> --rows <n> --expected-cadence-secs <secs> --confidence-ceiling <f> | time-prediction --vault <dir> --cx-id <cx> --confidence-ceiling <f> | assay-report|temporal-cross-term|kernel-weights|kernel-window|ward-novelty|compression-ratio|compression-report|anneal-schedule --artifact <json> [--field <path>] | config <tripwire|budget> --vault <dir> | ledger --kind Anneal --action <GoodhartPassed|GoodhartFailed> --last <n> --vault <dir> | anneal mistakes --vault <dir> --last <n> | dedup-audit --vault <dir> --cx-id <cx> | dedup-undo --vault <dir> --token <json> | cx-list --vault <dir> [--cx-id <cx>|--limit <n>|--include-slots|--allow-unbounded|--rebuild-base-page-index|--base-page-index-page-size <n>|--progress-jsonl <stderr|path>|--time-budget-ms <ms>] | time-index --vault <dir> | as-of --vault <dir> --t-millis <ms> | --cf <name> --vault <dir> [--seq <n>] | --cf <name> --level <dir> | --wal --vault <dir>)
        calyx resource-status --vault <dir> [--metrics]
        calyx create-vault <name> [--panel-template <text-default|code-default|civic-default|legal-default|medical-default|bio-default|media-default>]
        calyx add-lens <vault> --name <n> --runtime <algorithmic|tei-http|external-cmd|candle-local|onnx|multimodal-adapter> [--endpoint <url-or-runtime-id>] [--weights <path>] [--shape Dense(<dim>)|Sparse(<dim>)|Multi(<token_dim>)] [--modality <text|code|image|audio|video|structured|mixed>]
        calyx retire-lens <vault> --slot <u16>
        calyx park-lens <vault> --slot <u16>
+       calyx retire-vault <vault> --reason <text>
        calyx list-panel <vault>
        calyx profile-lens [--name <n>] [--runtime <r>] [--endpoint <url-or-runtime-id>] [--weights <path>] [--shape Dense(<dim>)|Sparse(<dim>)] [--modality <m>] [--probe <path>]
-       calyx ingest <vault> (--text <s> | --batch <jsonl-path> | --file <path> --modality <audio|video>) [--idempotent]
+       calyx ingest <vault> (--text <s> | --batch <jsonl-path> | --file <path> --modality <image|audio|video>) [--idempotent] [--output <summary|rows>] [--resident-addr <127.0.0.1:port>] [--session-id <id>]
+       calyx ingest-status <vault> --session <id>
        calyx anchor <vault> <cx_id> --kind <test-pass|thumbs-up|thumbs-down|label:<s>|speaker-match|style-hold> --value <v> [--confidence <0..1>] [--source <s>]
        calyx measure <vault> --text <s>
-       calyx search <vault> <query> [--k <n>] [--fusion <rrf|weighted-rrf|single-lens|kernel-first|pipeline>] [--guard <off|in-region>] [--explain] [--provenance|--no-provenance] [--fresh|--stale-ok] [--filter <json-predicate>]
+       calyx erase <vault> --cx-id <cx_id> [--fsv-out <json>]
+       calyx search <vault> <query> [--k <n>] [--fusion <rrf|weighted-rrf|single-lens|kernel-first|pipeline>] [--guard <off|in-region>] [--explain] [--provenance|--no-provenance] [--fresh|--stale-ok] [--filter <json-predicate>] [--resident-addr <127.0.0.1:port>]
+       calyx probe-matrix <vault> --frontier <text> [--slot <u16>] [--weighted-profile <name>] [--phrasing <terse|clinical|mechanistic|analogical|contrast>] [--length <entity|phrase|paragraph>] [--top-k <n>] [--guard <off|in-region>] [--guard-tau <cosine in (0,1]>] [--out <json>] [--resident-addr <127.0.0.1:port>] [--max-variants <n>] [--time-budget-ms <ms>]
        calyx kernel-answer <vault> <query> [--anchor <kind>] [--explain]
        calyx bits <vault> <anchor-kind> [--explain]
        calyx kernel <vault> [--anchor <kind>] [--rebuild]
@@ -24,7 +49,10 @@ pub(crate) fn usage() -> &'static str {
        calyx abundance <vault>
        calyx propose-lens <vault> --anchor <kind>
        calyx provenance <vault> <cx_id>
-       calyx verify-chain <vault> [--from <seq>] [--to <seq>]
+       calyx verify-chain <vault> [--from <seq>] [--to <seq>] [--batch-size <n>] [--progress-jsonl <stderr|path>] [--time-budget-ms <ms>]
+       calyx rebuild-search-index <vault>
+       calyx kernel-build <vault> [--held-out-fraction <0..1>] [--top-k <n>] [--min-recall <0..1>]
+       calyx weave-loom <vault> [--content-slot <u16>] [--candidate-selection covered|base-prefix] [--coverage-only] [--knn <n>] [--edge-cos-threshold <0..1>] [--max-groundedness-distance <n>] [--batch <n>] [--limit <n>] [--time-budget-ms <ms>]
        calyx reproduce <vault> <answer_id>
        calyx anneal-status <vault>
        calyx healthcheck [--vault <vault>] [--json|--no-json] [--tei <http://host:port[/path]>]
@@ -49,7 +77,14 @@ pub(crate) fn usage() -> &'static str {
        calyx panel template fork --from <name-or-id> --name <name> [--home <dir>] [--notes <text>]
        calyx panel template profile --template <name-or-id> (--card <json> ... | --card-dir <dir>) [--assay-card <ensemble_card.json>] [--home <dir>]
        calyx panel template swap --template <name-or-id> --vault <vault> [--require-a37-gate] [--home <dir>]
+       calyx panel batch-limit --vault <vault> --set <name-or-id>=<max_batch> [--set <name-or-id>=<max_batch> ...] [--preflight-text <text>] [--preflight-repeat <n>]
+       calyx panel registry-audit --vault <vault>
+       calyx panel registry-repair --vault <vault> (--slot <u16>|--all)
        calyx panel warm --template <name-or-id> [--home <dir>] [--hold-secs <n>] [--out <json>] [--progress-out <jsonl>] [--max-resident-vram-mib <n>] [--resident-overhead-multiplier <n>] [--max-load-secs <n>] [--load-parallelism <n>]
+       calyx panel resident serve (--template <name-or-id>|--vault <vault>) [--home <dir>] [--modality <name>] [--slot <u16>]... [--bind <addr>] [--ready-out <json>] [--progress-out <jsonl>] [--max-resident-vram-mib <n>] [--resident-overhead-multiplier <n>] [--max-load-secs <n>] [--load-parallelism <n>]
+       calyx panel resident ready [--addr <127.0.0.1:port>] [--out <json>]
+       calyx panel resident measure [--addr <127.0.0.1:port>] --modality <name> (--input <text>|--input-file <path>|--input-hex <hex>) [--out <json>]
+       calyx panel resident stop [--addr <127.0.0.1:port>] [--out <json>]
        calyx panel a38-bundle save --name <name> --base-template <name-or-id> --required-modality <m> --include-lens <name-or-id> --evidence <json> [--home <dir>] [--budget-vram-mib <n>]
        calyx panel a38-bundle list [--home <dir>]
        calyx assay corpus-build --rows-jsonl <rows.jsonl> --out-dir <dir> --dataset <name> --target-class <n> --manifest <manifest.json> [--manifest <manifest.json> ...] [--limit-per-class <n>] [--batch-size <n>] [--cost-override-json <json>]   (rows require exactly one of text or input_path)
@@ -60,6 +95,7 @@ pub(crate) fn usage() -> &'static str {
        calyx assay export-fbin --corpus-dir <dir> --out-dir <dir> --bits-report <assay_abundance.json> --query-count <n> [--min-bits <f>]
        calyx assay stream-fbin --rows-jsonl <rows.jsonl> --out-dir <dir> --dataset <name> --target-class <n> --bits-report <assay_abundance.json> --query-count <n> --manifest <manifest.json> [--manifest <manifest.json> ...] [--limit-per-class <n>] [--batch-size <n>] [--cost-override-json <json>] [--min-bits <f>] [--vector-format <fbin|i8bin>] [--mode <gate|diagnostic>|--diagnostic|--baseline]
        calyx fsv corpus-readback --root <dir>
+       calyx fsv vault-health --vault <vault> [--out <json>] [--write-quarantine]
        calyx anneal status --health --vault <dir>
        calyx build-bench-vault --vault <dir> --n-cx <n> --dim <n> --slots <n> --seed <n>
        calyx build-partitioned-vault --vault <dir> (--vectors <file.fbin|file.i8bin>|--n-cx <n> --dim <n>) --regions <n> [--distance-metric <unit-l2|raw-l2>] [--sample <n>] [--chunk <n>] [--m-max <n>] [--ef <n>] [--region-build-parallelism <n>] [--final-assignment-probe <n>] [--final-assignment-cap <n>] [--build-backend <cpu-vamana|cuvs-cagra>] [--progress-file <json>]

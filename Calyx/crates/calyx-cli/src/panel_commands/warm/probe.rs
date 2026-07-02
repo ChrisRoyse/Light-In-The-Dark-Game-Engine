@@ -1,17 +1,4 @@
-use std::collections::BTreeSet;
-use std::time::Instant;
-
-use calyx_core::{CalyxError, Input, Modality, Slot, SlotState, SlotVector};
-use calyx_registry::LensRuntime;
-
-use super::super::SavedTemplatePanelBuild;
-use super::errors::{runtime_detail, warm_cli_error, warm_error};
-use super::progress::{probe_ok_record, probe_progress_record};
-use super::{WarmProbeReport, WarmProgressLog};
-use crate::error::{CliError, CliResult};
-use crate::lens_commands::support::{
-    runtime_name, slot_norm, slot_prefix, validate_vector_contract,
-};
+use super::*;
 
 pub(super) fn probe_panel(
     build: &SavedTemplatePanelBuild,
@@ -43,14 +30,16 @@ pub(super) fn probe_panel(
         if let Some(log) = progress_log {
             log.append(&probe_progress_record(
                 template,
-                "probe_start",
-                ordinal,
-                total,
-                slot,
-                spec.name.as_str(),
-                &spec.runtime,
-                None,
-                None,
+                ProbeProgressEvent {
+                    phase: "probe_start",
+                    ordinal,
+                    total,
+                    slot,
+                    spec_name: spec.name.as_str(),
+                    runtime: &spec.runtime,
+                    elapsed_ms: None,
+                    error: None,
+                },
             ))?;
         }
         let input = Input::new(slot.modality, probe_bytes(slot.modality)?);
@@ -61,14 +50,16 @@ pub(super) fn probe_panel(
                 if let Some(log) = progress_log {
                     log.append(&probe_progress_record(
                         template,
-                        "probe_error",
-                        ordinal,
-                        total,
-                        slot,
-                        spec.name.as_str(),
-                        &spec.runtime,
-                        Some(started.elapsed().as_millis()),
-                        Some((error.code, error.message.as_str())),
+                        ProbeProgressEvent {
+                            phase: "probe_error",
+                            ordinal,
+                            total,
+                            slot,
+                            spec_name: spec.name.as_str(),
+                            runtime: &spec.runtime,
+                            elapsed_ms: Some(started.elapsed().as_millis()),
+                            error: Some((error.code, error.message.as_str())),
+                        },
                     ))?;
                 }
                 return Err(warm_error(slot, spec.name.as_str(), &spec.runtime, error));
@@ -78,14 +69,16 @@ pub(super) fn probe_panel(
             if let Some(log) = progress_log {
                 log.append(&probe_progress_record(
                     template,
-                    "probe_error",
-                    ordinal,
-                    total,
-                    slot,
-                    spec.name.as_str(),
-                    &spec.runtime,
-                    Some(started.elapsed().as_millis()),
-                    Some((error.code(), error.message())),
+                    ProbeProgressEvent {
+                        phase: "probe_error",
+                        ordinal,
+                        total,
+                        slot,
+                        spec_name: spec.name.as_str(),
+                        runtime: &spec.runtime,
+                        elapsed_ms: Some(started.elapsed().as_millis()),
+                        error: Some((error.code(), error.message())),
+                    },
                 ))?;
             }
             return Err(warm_cli_error(
@@ -143,6 +136,142 @@ fn report_probe(
         elapsed_ms,
     }
 }
+
+pub(super) fn run_progress_record(template: &str, phase: &str) -> WarmProgressRecord {
+    base_progress_record(template, phase)
+}
+
+pub(super) fn registration_progress_record(
+    template: &str,
+    event: TemplateLensProgress,
+) -> WarmProgressRecord {
+    let mut record = base_progress_record(template, event.phase);
+    record.ordinal = Some(event.ordinal);
+    record.total = Some(event.total);
+    record.key = Some(event.slot_key);
+    record.lens_id = Some(event.lens_id);
+    record.runtime_lens_id = event.runtime_lens_id;
+    record.lens_name = Some(event.lens_name);
+    record.runtime = Some(event.runtime);
+    record.modality = Some(event.modality);
+    record.shape = Some(event.shape);
+    record.placement = Some(event.placement);
+    record.manifest = Some(event.manifest);
+    record
+}
+
+struct ProbeProgressEvent<'a> {
+    phase: &'a str,
+    ordinal: usize,
+    total: usize,
+    slot: &'a Slot,
+    spec_name: &'a str,
+    runtime: &'a LensRuntime,
+    elapsed_ms: Option<u128>,
+    error: Option<(&'a str, &'a str)>,
+}
+
+fn probe_progress_record(template: &str, event: ProbeProgressEvent<'_>) -> WarmProgressRecord {
+    let mut record = slot_progress_record(
+        template,
+        event.phase,
+        event.ordinal,
+        event.total,
+        event.slot,
+        event.spec_name,
+        event.runtime,
+    );
+    record.elapsed_ms = event.elapsed_ms;
+    if let Some((code, message)) = event.error {
+        record.error_code = Some(code.to_string());
+        record.error_message = Some(message.to_string());
+    }
+    record
+}
+
+fn probe_ok_record(
+    template: &str,
+    ordinal: usize,
+    total: usize,
+    slot: &Slot,
+    spec_name: &str,
+    runtime: &LensRuntime,
+    report: &WarmProbeReport,
+) -> WarmProgressRecord {
+    let mut record = slot_progress_record(
+        template, "probe_ok", ordinal, total, slot, spec_name, runtime,
+    );
+    record.elapsed_ms = Some(report.elapsed_ms);
+    record.vector_kind = Some(report.vector_kind);
+    record.vector_len = Some(report.vector_len);
+    record.norm = Some(report.norm);
+    record.first_values = Some(report.first_values.clone());
+    record
+}
+
+fn slot_progress_record(
+    template: &str,
+    phase: &str,
+    ordinal: usize,
+    total: usize,
+    slot: &Slot,
+    spec_name: &str,
+    runtime: &LensRuntime,
+) -> WarmProgressRecord {
+    let mut record = base_progress_record(template, phase);
+    record.ordinal = Some(ordinal);
+    record.total = Some(total);
+    record.slot = Some(slot.slot_id.get());
+    record.key = Some(slot.slot_key.key().to_string());
+    record.lens_id = Some(slot.lens_id.to_string());
+    record.spec_name = Some(spec_name.to_string());
+    record.runtime = Some(runtime_name(runtime).to_string());
+    record.runtime_detail = Some(runtime_detail(runtime));
+    record.modality = Some(format!("{:?}", slot.modality));
+    record.shape = Some(format!("{:?}", slot.shape));
+    record.placement = Some(format!("{:?}", slot.resource.placement));
+    record
+}
+
+pub(super) fn base_progress_record(template: &str, phase: &str) -> WarmProgressRecord {
+    WarmProgressRecord {
+        schema: PROGRESS_SCHEMA,
+        timestamp_ms: now_ms(),
+        process_id: std::process::id(),
+        template_selector: template.to_string(),
+        phase: phase.to_string(),
+        ordinal: None,
+        total: None,
+        slot: None,
+        key: None,
+        lens_id: None,
+        runtime_lens_id: None,
+        lens_name: None,
+        spec_name: None,
+        runtime: None,
+        runtime_detail: None,
+        modality: None,
+        shape: None,
+        placement: None,
+        manifest: None,
+        elapsed_ms: None,
+        lens_count: None,
+        semantic_lens_count: None,
+        declared_template_vram_mib: None,
+        estimated_resident_vram_mib: None,
+        max_resident_vram_mib: None,
+        resident_overhead_multiplier: None,
+        load_parallelism: None,
+        vector_kind: None,
+        vector_len: None,
+        norm: None,
+        first_values: None,
+        error_code: None,
+        error_message: None,
+        remediation: None,
+    }
+}
+
 pub(super) fn content_slots(build: &SavedTemplatePanelBuild) -> impl Iterator<Item = &Slot> {
     build.panel.slots.iter().filter(|slot| {
         slot.state == SlotState::Active && !slot.retrieval_only && !slot.excluded_from_dedup
@@ -172,42 +301,90 @@ pub(super) fn probe_bytes(modality: Modality) -> CliResult<Vec<u8>> {
         Modality::Mixed => Ok(b"Calyx mixed modality warm probe with text and metadata.".to_vec()),
     }
 }
-fn one_pixel_png() -> &'static [u8] {
-    &[
-        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
-        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90,
-        0x77, 0x53, 0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44, 0x41, 0x54, 0x08, 0xd7, 0x63, 0xf8,
-        0xcf, 0xc0, 0x00, 0x00, 0x03, 0x01, 0x01, 0x00, 0x18, 0xdd, 0x8d, 0xb0, 0x00, 0x00, 0x00,
-        0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
-    ]
+
+fn warm_error(slot: &Slot, spec_name: &str, runtime: &LensRuntime, error: CalyxError) -> CliError {
+    CliError::from(CalyxError {
+        code: error.code,
+        message: warm_error_message(slot, spec_name, runtime, error.code, &error.message),
+        remediation: error.remediation,
+    })
 }
 
-fn warm_audio_wav() -> Vec<u8> {
-    const SAMPLE_RATE: u32 = 16_000;
-    const SAMPLES: u32 = SAMPLE_RATE;
-    const CHANNELS: u16 = 1;
-    const BITS_PER_SAMPLE: u16 = 16;
-    const BYTES_PER_SAMPLE: u16 = BITS_PER_SAMPLE / 8;
-    const DATA_BYTES: u32 = SAMPLES * BYTES_PER_SAMPLE as u32;
+fn warm_cli_error(
+    slot: &Slot,
+    spec_name: &str,
+    runtime: &LensRuntime,
+    error: CliError,
+) -> CliError {
+    CliError::from(CalyxError {
+        code: error.code(),
+        message: warm_error_message(slot, spec_name, runtime, error.code(), error.message()),
+        remediation: error.remediation(),
+    })
+}
 
-    let mut wav = Vec::with_capacity(44 + DATA_BYTES as usize);
-    wav.extend_from_slice(b"RIFF");
-    wav.extend_from_slice(&(36 + DATA_BYTES).to_le_bytes());
-    wav.extend_from_slice(b"WAVE");
-    wav.extend_from_slice(b"fmt ");
-    wav.extend_from_slice(&16_u32.to_le_bytes());
-    wav.extend_from_slice(&1_u16.to_le_bytes());
-    wav.extend_from_slice(&CHANNELS.to_le_bytes());
-    wav.extend_from_slice(&SAMPLE_RATE.to_le_bytes());
-    wav.extend_from_slice(&(SAMPLE_RATE * CHANNELS as u32 * BYTES_PER_SAMPLE as u32).to_le_bytes());
-    wav.extend_from_slice(&(CHANNELS * BYTES_PER_SAMPLE).to_le_bytes());
-    wav.extend_from_slice(&BITS_PER_SAMPLE.to_le_bytes());
-    wav.extend_from_slice(b"data");
-    wav.extend_from_slice(&DATA_BYTES.to_le_bytes());
-    for index in 0..SAMPLES {
-        let phase = index as f32 * 2.0 * std::f32::consts::PI * 440.0 / SAMPLE_RATE as f32;
-        let sample = (phase.sin() * 0.25 * i16::MAX as f32) as i16;
-        wav.extend_from_slice(&sample.to_le_bytes());
+fn warm_error_message(
+    slot: &Slot,
+    spec_name: &str,
+    runtime: &LensRuntime,
+    code: &str,
+    message: &str,
+) -> String {
+    format!(
+        "panel warm failed slot={} key={} lens={} spec_name={} runtime={} runtime_detail={} modality={:?} shape={:?} placement={:?}; cause_code={code}; cause={message}",
+        slot.slot_id.get(),
+        slot.slot_key.key(),
+        slot.lens_id,
+        spec_name,
+        runtime_name(runtime),
+        runtime_detail(runtime),
+        slot.modality,
+        slot.shape,
+        slot.resource.placement,
+    )
+}
+
+pub(super) fn runtime_detail(runtime: &LensRuntime) -> String {
+    match runtime {
+        LensRuntime::Algorithmic { kind } => kind.clone(),
+        LensRuntime::TeiHttp { endpoint } => endpoint.clone(),
+        LensRuntime::CandleLocal {
+            model_id,
+            dtype,
+            pooling,
+            ..
+        } => format!("{model_id};dtype={dtype};pooling={pooling}"),
+        LensRuntime::Onnx { model_id, .. }
+        | LensRuntime::OnnxColbert { model_id, .. }
+        | LensRuntime::FastembedSparse { model_id, .. }
+        | LensRuntime::FastembedReranker { model_id, .. } => model_id.clone(),
+        LensRuntime::FastembedBgem3 {
+            model_id, output, ..
+        } => format!("{model_id};output={output:?}"),
+        LensRuntime::FastembedQwen3 {
+            model_id, dtype, ..
+        } => format!("{model_id};dtype={dtype}"),
+        LensRuntime::StaticLookup {
+            embeddings_file,
+            tokenizer,
+            ..
+        } => format!(
+            "embeddings={};tokenizer={}",
+            embeddings_file.display(),
+            tokenizer.display()
+        ),
+        LensRuntime::MultimodalAdapter {
+            axis,
+            model_id,
+            adapter_config,
+            ..
+        } => format!(
+            "axis={axis};model_id={model_id};adapter_config={}",
+            adapter_config
+                .as_ref()
+                .map(|path| path.display().to_string())
+                .unwrap_or_else(|| "missing".to_string())
+        ),
+        LensRuntime::ExternalCmd { cmd, args } => format!("{cmd} {}", args.join(" ")),
     }
-    wav
 }

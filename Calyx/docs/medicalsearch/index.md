@@ -23,14 +23,15 @@ still requires experimental confirmation.
 |---|---|---|
 | `_TEMPLATE.md` | findings template | — |
 | `01_anchors_at_ingest.md` | #868 anchors-at-ingest: thread typed anchors through streaming ingest | ✅ done + FSV |
+| `02_anchored_reingest.md` | #869 anchored re-ingest of ~199k clinical-QA corpus (dedup + resume) | ✅ done + FSV (198,993 cx, chain ok) |
 | `05_degraded_flag_fix.md` | #872 degraded flag ignores retrieval-only temporal sidecar absence | done + FSV |
 | `06_calibration_fsv.md` | #873 planted signal calibration and gate readback | done + FSV |
 | `07_power_gate_verify.md` | #874 assay power-calibration and entropy-floor gate verification | done + FSV |
 | `08_blind_spot_sweep.md` | #875 blind-spot sweep/ranking log | implementation slice + synthetic FSV; corpus sweep pending |
-| `09_domain_bridges.md` | #876 domain-pair bridge B-term ranking report | implementation slice + synthetic FSV; corpus bridge mining pending |
-| `10_spectral_communities.md` | #877 spectral community and inter-community bridge report | implementation slice + synthetic FSV; corpus run pending |
-| `11_discovery_harness.md` | #878 gated discovery chain harness | implementation slice + synthetic FSV; corpus run pending |
-| `12_probe_matrix.md` | #879 probe matrix planner and productive-combination log | implementation slice + synthetic FSV; corpus run pending |
+| `09_domain_bridges.md` | #876 domain-pair bridge B-term ranking report | done + real clinical-corpus FSV; non-clinical corpus materialization tracked separately |
+| `10_spectral_communities.md` | #877 spectral community and inter-community bridge report | done + real clinical-corpus FSV |
+| `11_discovery_harness.md` | #878 gated discovery chain harness | done + real clinical-corpus 100-hop FSV |
+| `12_probe_matrix.md` | #879 physical probe matrix harness and productive-combination log | done + real physical-vault FSV; large-corpus blockers split to #1000/#1001 |
 | `13_chain_walks_synthetic.md` | #880 grounded chain-walk report for static/operator seeds | implementation slice + synthetic FSV; corpus chain walks pending |
 | `14_hypothesis_evaluation.md` | #881 transparent multi-prompt hypothesis evaluation report | implementation slice + synthetic FSV; real evaluator runs pending |
 | `15_ranked_hypotheses.md` | #882 ranked traceable hypothesis list | implementation slice + synthetic FSV; real ranked list pending |

@@ -1,12 +1,22 @@
+mod discovery_chain;
+mod domain_bridges;
+mod erase;
 mod healthcheck;
 mod ingest;
 mod intelligence;
+mod kernel_build;
 mod lens;
+mod probe_matrix;
 mod provenance;
 mod readback;
 mod search;
+mod spectral_communities;
 pub(crate) mod vault;
+mod vault_retire;
+mod weave;
 
+pub(crate) use ingest::run_lens_worker as run_ingest_lens_worker;
+use ingest::{IngestOutput, IngestStatusArgs};
 pub(crate) use ingest::{
     measure_constellation as measure_ingest_constellation, text_input as ingest_text_input,
 };
@@ -15,6 +25,7 @@ pub(crate) use search::{
     rebuild_persistent_indexes,
 };
 
+use std::net::SocketAddr;
 use std::path::PathBuf;
 
 use calyx_core::Modality;
@@ -37,11 +48,14 @@ pub(crate) enum Subcommand {
     AddLens(AddLensArgs),
     RetireLens(SlotCommandArgs),
     ParkLens(SlotCommandArgs),
+    RetireVault(vault_retire::RetireVaultArgs),
     ListPanel(VaultRefArgs),
     ProfileLens(ProfileLensArgs),
     Ingest(IngestArgs),
+    IngestStatus(IngestStatusArgs),
     Anchor(AnchorArgs),
     Measure(MeasureArgs),
+    Erase(erase::EraseArgs),
     Search(search::SearchArgs),
     KernelAnswer(search::KernelAnswerArgs),
     Bits(intelligence::BitsArgs),
@@ -53,6 +67,13 @@ pub(crate) enum Subcommand {
     VerifyChain(provenance::VerifyChainArgs),
     Reproduce(provenance::ReproduceArgs),
     AnnealStatus(provenance::AnnealStatusArgs),
+    RebuildSearchIndex(VaultRefArgs),
+    KernelBuild(kernel_build::KernelBuildArgs),
+    WeaveLoom(weave::WeaveLoomArgs),
+    DomainBridges(domain_bridges::DomainBridgesArgs),
+    DiscoveryChain(discovery_chain::DiscoveryChainArgs),
+    ProbeMatrix(probe_matrix::ProbeMatrixArgs),
+    SpectralCommunities(spectral_communities::SpectralCommunitiesArgs),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -91,6 +112,9 @@ pub(crate) struct IngestArgs {
     pub file: Option<PathBuf>,
     pub modality: Option<Modality>,
     pub idempotent: bool,
+    pub output: IngestOutput,
+    pub resident_addr: Option<SocketAddr>,
+    pub session_id: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -130,6 +154,11 @@ pub(crate) fn try_run(args: &[String]) -> Option<CliResult> {
     if !args.first().is_some_and(|command| is_cmd(command)) {
         return None;
     }
+    if let [command, flag] = args
+        && is_help_flag(flag)
+    {
+        return Some(crate::usage::print_command_usage(command));
+    }
     if args
         .first()
         .is_some_and(|command| command == "verify-chain")
@@ -140,18 +169,27 @@ pub(crate) fn try_run(args: &[String]) -> Option<CliResult> {
     Some(parse(args).and_then(run))
 }
 
+fn is_help_flag(flag: &str) -> bool {
+    matches!(flag, "--help" | "-h")
+}
+
 fn run(command: Subcommand) -> CliResult {
     match command {
         Subcommand::CreateVault(_)
         | Subcommand::AddLens(_)
         | Subcommand::RetireLens(_)
         | Subcommand::ParkLens(_)
+        | Subcommand::RetireVault(_)
         | Subcommand::ListPanel(_)
         | Subcommand::ProfileLens(_) => vault::run(command),
-        Subcommand::Ingest(_) | Subcommand::Anchor(_) | Subcommand::Measure(_) => {
-            ingest::run(command)
+        Subcommand::Ingest(_)
+        | Subcommand::IngestStatus(_)
+        | Subcommand::Anchor(_)
+        | Subcommand::Measure(_) => ingest::run(command),
+        Subcommand::Erase(_) => erase::run(command),
+        Subcommand::Search(_) | Subcommand::KernelAnswer(_) | Subcommand::RebuildSearchIndex(_) => {
+            search::run(command)
         }
-        Subcommand::Search(_) | Subcommand::KernelAnswer(_) => search::run(command),
         Subcommand::Bits(_)
         | Subcommand::Kernel(_)
         | Subcommand::Guard(_)
@@ -161,6 +199,12 @@ fn run(command: Subcommand) -> CliResult {
         | Subcommand::VerifyChain(_)
         | Subcommand::Reproduce(_)
         | Subcommand::AnnealStatus(_) => provenance::run(command),
+        Subcommand::KernelBuild(_) => kernel_build::run(command),
+        Subcommand::WeaveLoom(_) => weave::run(command),
+        Subcommand::DomainBridges(_) => domain_bridges::run(command),
+        Subcommand::DiscoveryChain(_) => discovery_chain::run(command),
+        Subcommand::ProbeMatrix(_) => probe_matrix::run(command),
+        Subcommand::SpectralCommunities(_) => spectral_communities::run(command),
     }
 }
 
@@ -173,11 +217,14 @@ pub(crate) fn parse(args: &[String]) -> CliResult<Subcommand> {
         "add-lens" => parse_add_lens(rest),
         "retire-lens" => parse_slot_command(rest).map(Subcommand::RetireLens),
         "park-lens" => parse_slot_command(rest).map(Subcommand::ParkLens),
+        "retire-vault" => vault_retire::parse_retire_vault(rest),
         "list-panel" => parse_vault_ref(rest).map(Subcommand::ListPanel),
         "profile-lens" => parse_profile_lens(rest),
         "ingest" => ingest::parse_ingest(rest),
+        "ingest-status" => ingest::parse_ingest_status(rest),
         "anchor" => ingest::parse_anchor(rest),
         "measure" => ingest::parse_measure(rest),
+        "erase" => erase::parse_erase(rest),
         "search" => search::parse_search(rest),
         "kernel-answer" => search::parse_kernel_answer(rest),
         "bits" => intelligence::parse_bits(rest),
@@ -189,6 +236,13 @@ pub(crate) fn parse(args: &[String]) -> CliResult<Subcommand> {
         "verify-chain" => provenance::parse_verify_chain(rest),
         "reproduce" => provenance::parse_reproduce(rest),
         "anneal-status" => provenance::parse_anneal_status(rest),
+        "rebuild-search-index" => parse_vault_ref(rest).map(Subcommand::RebuildSearchIndex),
+        "kernel-build" => kernel_build::parse_kernel_build(rest),
+        "weave-loom" => weave::parse_weave_loom(rest),
+        "domain-bridges" => domain_bridges::parse_domain_bridges(rest),
+        "discovery-chain" => discovery_chain::parse_discovery_chain(rest),
+        "probe-matrix" => probe_matrix::parse_probe_matrix(rest),
+        "spectral-communities" => spectral_communities::parse_spectral_communities(rest),
         other => Err(CliError::usage(format!("unknown PH62 command {other}"))),
     }
 }
@@ -200,11 +254,14 @@ fn is_cmd(command: &str) -> bool {
             | "add-lens"
             | "retire-lens"
             | "park-lens"
+            | "retire-vault"
             | "list-panel"
             | "profile-lens"
             | "ingest"
+            | "ingest-status"
             | "anchor"
             | "measure"
+            | "erase"
             | "search"
             | "kernel-answer"
             | "bits"
@@ -216,6 +273,13 @@ fn is_cmd(command: &str) -> bool {
             | "verify-chain"
             | "reproduce"
             | "anneal-status"
+            | "rebuild-search-index"
+            | "kernel-build"
+            | "weave-loom"
+            | "domain-bridges"
+            | "discovery-chain"
+            | "probe-matrix"
+            | "spectral-communities"
     )
 }
 

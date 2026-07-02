@@ -1,9 +1,10 @@
-use std::fs;
+use std::fs::{self, File};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use calyx_registry::{
-    Registry, lens_spec_metadata_from_manifest_path, load_vault_panel_state,
-    persist_vault_panel_state, swap_panel_to_target,
+    Registry, lens_spec_from_manifest_path, load_vault_panel_state, persist_vault_panel_state,
+    swap_panel_to_target,
 };
 use serde::Serialize;
 
@@ -15,11 +16,7 @@ pub(super) use super::template_model::{
     default_time_controls, lens_ref_from_catalog, template_error,
 };
 use crate::error::CliResult;
-use crate::lens_commands::support::register_manifest_snapshot;
-
-pub(super) use super::template_store_io::{
-    id_for_loaded, object_bytes, object_rel_path, write_atomic, write_immutable,
-};
+use crate::lens_commands::support::register_manifest_runtime;
 
 #[derive(Clone, Debug)]
 pub(super) struct TemplateLensProgress {
@@ -385,7 +382,7 @@ pub(super) fn register_template_lenses_with_progress(
             )?;
             continue;
         }
-        let spec = lens_spec_metadata_from_manifest_path(Path::new(&lens.manifest))?;
+        let spec = lens_spec_from_manifest_path(Path::new(&lens.manifest))?;
         let spec_lens_id = spec.lens_id();
         if spec_lens_id != lens.lens_id {
             return Err(template_error(
@@ -426,9 +423,9 @@ pub(super) fn register_template_lenses_with_progress(
         }
         emit_progress(
             &mut progress,
-            lens_progress("snapshot_register_start", idx, total, lens),
+            lens_progress("runtime_register_start", idx, total, lens),
         )?;
-        let registered = register_manifest_snapshot(registry, spec)?;
+        let registered = register_manifest_runtime(registry, spec)?;
         if let Some(expected) = lens.runtime_lens_id
             && registered != expected
         {
@@ -441,41 +438,57 @@ pub(super) fn register_template_lenses_with_progress(
         lens.runtime_lens_id = Some(registered);
         emit_progress(
             &mut progress,
-            lens_progress("snapshot_register_ok", idx, total, lens),
+            lens_progress("runtime_register_ok", idx, total, lens),
         )?;
         added += 1;
     }
     Ok(added)
 }
 
-fn emit_progress(
-    progress: &mut Option<&mut dyn FnMut(TemplateLensProgress) -> CliResult<()>>,
-    event: TemplateLensProgress,
-) -> CliResult<()> {
-    if let Some(progress) = progress.as_deref_mut() {
-        progress(event)?;
-    }
-    Ok(())
+mod progress;
+use progress::{emit_progress, lens_progress};
+
+pub(super) fn id_for_loaded(template: &SavedPanelTemplate) -> CliResult<String> {
+    Ok(blake3::hash(&object_bytes(template)?).to_hex().to_string())
 }
 
-fn lens_progress(
-    phase: &'static str,
-    idx: usize,
-    total: usize,
-    lens: &TemplateLensRef,
-) -> TemplateLensProgress {
-    TemplateLensProgress {
-        phase,
-        ordinal: idx + 1,
-        total,
-        slot_key: lens.slot_key.clone(),
-        lens_name: lens.lens_name.clone(),
-        lens_id: lens.lens_id.to_string(),
-        runtime_lens_id: lens.runtime_lens_id.map(|id| id.to_string()),
-        runtime: lens.runtime.clone(),
-        modality: format!("{:?}", lens.modality),
-        shape: format!("{:?}", lens.shape),
-        placement: format!("{:?}", lens.placement),
-        manifest: lens.manifest.clone(),
+fn object_bytes(template: &SavedPanelTemplate) -> CliResult<Vec<u8>> {
+    Ok(serde_json::to_vec_pretty(template)?)
+}
+
+fn object_rel_path(template_id: &str) -> String {
+    format!("objects/{template_id}.json")
+}
+
+fn write_immutable(path: &Path, bytes: &[u8]) -> CliResult {
+    match fs::read(path) {
+        Ok(existing) if existing == bytes => return Ok(()),
+        Ok(_) => {
+            return Err(template_error(
+                TEMPLATE_INVALID,
+                format!(
+                    "immutable template object {} already exists with different bytes",
+                    path.display()
+                ),
+                "do not edit immutable template objects; save a new template version",
+            ));
+        }
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error.into()),
+        Err(_) => {}
     }
+    write_atomic(path, bytes)
+}
+
+fn write_atomic(path: &Path, bytes: &[u8]) -> CliResult {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let tmp = path.with_extension("tmp");
+    {
+        let mut file = File::create(&tmp)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+    }
+    fs::rename(&tmp, path)?;
+    Ok(())
 }

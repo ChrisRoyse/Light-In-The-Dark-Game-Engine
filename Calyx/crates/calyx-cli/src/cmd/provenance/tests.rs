@@ -170,6 +170,9 @@ fn verify_chain_rejects_inverted_range() {
             vault: "v".to_string(),
             from: Some(999),
             to: Some(1),
+            progress_jsonl: None,
+            time_budget_ms: None,
+            batch_size: 8192,
         })
     );
 }
@@ -205,7 +208,7 @@ fn anneal_status_contains_required_fields_from_proposal_row() {
 
 #[test]
 fn reproduce_missing_answer_and_mismatch_fail_closed() {
-    let missing = reproduce::reproduce_report(&[], b"missing").unwrap_err();
+    let missing = reproduce_report(&[], b"missing").unwrap_err();
     assert_eq!(missing.code(), "CALYX_VAULT_ACCESS_DENIED");
 
     let answer_id = b"answer-1".to_vec();
@@ -215,7 +218,7 @@ fn reproduce_missing_answer_and_mismatch_fail_closed() {
         EntryKind::Admin,
         SubjectId::Query(answer_id.clone()),
         serde_json::to_vec(&json!({
-            "type": calyx_ledger::REPRODUCE_PAYLOAD_TAG,
+            "type": REPRODUCE_PAYLOAD_TAG,
             "answer_id": hex_bytes(&answer_id),
             "reproduced": false,
             "original_hits": [{"cx_id":"00000000000000000000000000000001","score":1.0}],
@@ -225,7 +228,7 @@ fn reproduce_missing_answer_and_mismatch_fail_closed() {
         ActorId::Service("unit".to_string()),
         1,
     );
-    let report = reproduce::reproduce_report(&[entry], &answer_id).unwrap();
+    let report = reproduce_report(&[entry], &answer_id).unwrap();
 
     assert!(!report.bit_parity);
     assert_ne!(report.original_hash, report.reproduced_hash);
@@ -331,10 +334,9 @@ fn write_anchor_fsv(
     error_code: &str,
     error_message: &str,
 ) {
-    let Some(root) = std::env::var_os("CALYX_FSV_ROOT") else {
+    let Some(root) = calyx_fsv::fsv_root("CALYX_FSV_ROOT") else {
         return;
     };
-    let root = std::path::PathBuf::from(root);
     fs::create_dir_all(&root).unwrap();
     let payload = json!({
         "source_of_truth": "Aster durable Base anchor list plus Ledger CF rows read through AsterLedgerCfStore",

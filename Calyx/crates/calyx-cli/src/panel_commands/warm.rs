@@ -1,33 +1,33 @@
+use std::collections::{BTreeSet, VecDeque};
+use std::env;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use calyx_core::{CalyxError, Modality, Placement, SlotShape};
+use calyx_core::{
+    CalyxError, Input, Modality, Panel, Placement, Slot, SlotId, SlotShape, SlotState, SlotVector,
+};
+use calyx_registry::{
+    LensRuntime, Registry, lens_spec_from_manifest_path, load_vault_panel_state,
+    shutdown_multimodal_gpu_workers,
+};
 use serde::Serialize;
 
+use super::{
+    SavedTemplatePanelBuild,
+    template_store::{self, TemplateLensProgress},
+};
 use crate::cmd::vault::now_ms;
 use crate::error::{CliError, CliResult};
+use crate::lens_commands::support::{
+    PreparedRuntimeLens, prepare_manifest_runtime, register_prepared_manifest_runtime,
+    runtime_name, slot_norm, slot_prefix, validate_vector_contract,
+};
 use crate::output::print_json;
 
-mod args;
-mod errors;
-mod preflight;
-mod prepare;
-mod probe;
-mod progress;
-#[cfg(test)]
-mod tests;
-
-use args::{calyx_home, derive_progress_path, source_of_truth, write_report};
-use preflight::{
-    MultimodalGpuWorkerShutdownGuard, build_warm_template_panel, default_load_parallelism,
-    multiplier_to_f32, warm_preflight,
-};
-use probe::{content_slots, probe_panel};
-use progress::{append_shared_progress, run_progress_record};
 const SCHEMA: &str = "calyx-panel-warm-v1";
 const PROGRESS_SCHEMA: &str = "calyx-panel-warm-progress-v1";
 const DEFAULT_MAX_RESIDENT_VRAM_MIB: u64 = 22 * 1024;
@@ -210,106 +210,16 @@ struct WarmLoadLimit {
     max_load_secs: u64,
 }
 
-impl WarmLoadLimit {
-    fn new(max_load_secs: u64) -> Self {
-        Self {
-            started: Instant::now(),
-            max_load_secs,
-        }
-    }
-
-    fn recv<T>(
-        &self,
-        rx: &mpsc::Receiver<T>,
-        selector: &str,
-        phase: &'static str,
-        completed: usize,
-        total: usize,
-        load_parallelism: usize,
-        progress_log: &SharedProgressLog,
-    ) -> CliResult<T> {
-        if self.max_load_secs == 0 {
-            return rx.recv().map_err(|_| {
-                CliError::from(CalyxError::lens_unreachable(format!(
-                    "panel warm worker channel closed during {phase}; completed={completed}/{total}"
-                )))
-            });
-        }
-        match self.remaining() {
-            Some(remaining) if !remaining.is_zero() => rx.recv_timeout(remaining).map_err(|err| {
-                match err {
-                    mpsc::RecvTimeoutError::Timeout => self.timeout_error(
-                        selector,
-                        phase,
-                        completed,
-                        total,
-                        load_parallelism,
-                        progress_log,
-                    ),
-                    mpsc::RecvTimeoutError::Disconnected => {
-                        CliError::from(CalyxError::lens_unreachable(format!(
-                            "panel warm worker channel closed during {phase}; completed={completed}/{total}"
-                        )))
-                    }
-                }
-            }),
-            _ => Err(self.timeout_error(
-                selector,
-                phase,
-                completed,
-                total,
-                load_parallelism,
-                progress_log,
-            )),
-        }
-    }
-
-    fn remaining(&self) -> Option<Duration> {
-        if self.max_load_secs == 0 {
-            return None;
-        }
-        Duration::from_secs(self.max_load_secs).checked_sub(self.started.elapsed())
-    }
-
-    fn elapsed_ms(&self) -> u128 {
-        self.started.elapsed().as_millis()
-    }
-
-    fn timeout_error(
-        &self,
-        selector: &str,
-        phase: &'static str,
-        completed: usize,
-        total: usize,
-        load_parallelism: usize,
-        progress_log: &SharedProgressLog,
-    ) -> CliError {
-        let elapsed_ms = self.elapsed_ms();
-        let message = format!(
-            "panel warm readiness exceeded {max}s during {phase}; completed={completed}/{total}; \
-             load_parallelism={load_parallelism}; elapsed_ms={elapsed_ms}; all configured lenses \
-             must prepare and complete warmup inference inside the global readiness deadline",
-            max = self.max_load_secs,
-        );
-        let mut record = run_progress_record(selector, "load_timeout");
-        record.elapsed_ms = Some(elapsed_ms);
-        record.lens_count = Some(total);
-        record.load_parallelism = Some(load_parallelism);
-        record.error_code = Some(WARM_TIMEOUT.to_string());
-        record.error_message = Some(message.clone());
-        record.remediation = Some(
-            "increase bounded load parallelism only if VRAM remains under cap, optimize or replace \
-             slow lenses, or start the resident warm service once"
-                .to_string(),
-        );
-        let _ = append_shared_progress(progress_log, &record);
-        CliError::from(CalyxError {
-            code: WARM_TIMEOUT,
-            message,
-            remediation: "increase bounded load parallelism only if VRAM remains under cap, optimize or replace slow lenses, or start the resident warm service once",
-        })
-    }
+struct WarmLoadWait<'a> {
+    selector: &'a str,
+    phase: &'static str,
+    completed: usize,
+    total: usize,
+    load_parallelism: usize,
+    progress_log: &'a SharedProgressLog,
 }
+
+mod load_limit;
 
 pub(super) fn run(args: &[String]) -> CliResult {
     let _worker_shutdown = MultimodalGpuWorkerShutdownGuard;
@@ -423,3 +333,127 @@ pub(super) fn run(args: &[String]) -> CliResult {
     }
     Ok(())
 }
+
+struct MultimodalGpuWorkerShutdownGuard;
+
+impl Drop for MultimodalGpuWorkerShutdownGuard {
+    fn drop(&mut self) {
+        shutdown_multimodal_gpu_workers();
+    }
+}
+
+mod preflight;
+#[cfg(test)]
+use preflight::estimate_resident_vram_mib;
+use preflight::{
+    build_warm_template_panel, default_load_parallelism, multiplier_to_f32, warm_preflight,
+};
+
+mod load;
+
+mod load_progress;
+
+mod flags;
+
+mod probe;
+use probe::{content_slots, probe_panel, run_progress_record};
+
+pub(super) mod resident_support;
+
+fn write_report(path: &Path, report: &WarmReport) -> CliResult {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(path, serde_json::to_vec_pretty(report)?)?;
+    Ok(())
+}
+
+fn derive_progress_path(out: &Path) -> PathBuf {
+    let file_name = out
+        .file_name()
+        .and_then(|value| value.to_str())
+        .unwrap_or("warm.json");
+    out.with_file_name(format!("{file_name}.progress.jsonl"))
+}
+
+fn value<'a>(args: &'a [String], index: usize, flag: &str) -> CliResult<&'a str> {
+    args.get(index)
+        .map(String::as_str)
+        .ok_or_else(|| CliError::usage(format!("{flag} requires a value")))
+}
+
+fn parse_multiplier_milli(raw: &str) -> CliResult<u64> {
+    let value = raw.parse::<f64>().map_err(|err| {
+        CliError::usage(format!("parse --resident-overhead-multiplier {raw}: {err}"))
+    })?;
+    if !value.is_finite() || value <= 0.0 {
+        return Err(CliError::usage(format!(
+            "--resident-overhead-multiplier must be a positive finite number, got {raw}"
+        )));
+    }
+    Ok((value * 1000.0).ceil() as u64)
+}
+
+fn calyx_home() -> CliResult<PathBuf> {
+    env::var_os("CALYX_HOME")
+        .map(PathBuf::from)
+        .ok_or_else(|| CliError::usage("CALYX_HOME is required or pass --home <dir>"))
+}
+
+fn source_of_truth(home: &Path, template_id: &str) -> String {
+    format!(
+        "{} + {} + in-process Registry + emitted warm report",
+        home.join("panels")
+            .join("templates")
+            .join("index.json")
+            .display(),
+        home.join("panels")
+            .join("templates")
+            .join("objects")
+            .join(format!("{template_id}.json"))
+            .display()
+    )
+}
+
+fn one_pixel_png() -> &'static [u8] {
+    &[
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90,
+        0x77, 0x53, 0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44, 0x41, 0x54, 0x08, 0xd7, 0x63, 0xf8,
+        0xcf, 0xc0, 0x00, 0x00, 0x03, 0x01, 0x01, 0x00, 0x18, 0xdd, 0x8d, 0xb0, 0x00, 0x00, 0x00,
+        0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ]
+}
+
+fn warm_audio_wav() -> Vec<u8> {
+    const SAMPLE_RATE: u32 = 16_000;
+    const SAMPLES: u32 = SAMPLE_RATE;
+    const CHANNELS: u16 = 1;
+    const BITS_PER_SAMPLE: u16 = 16;
+    const BYTES_PER_SAMPLE: u16 = BITS_PER_SAMPLE / 8;
+    const DATA_BYTES: u32 = SAMPLES * BYTES_PER_SAMPLE as u32;
+
+    let mut wav = Vec::with_capacity(44 + DATA_BYTES as usize);
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&(36 + DATA_BYTES).to_le_bytes());
+    wav.extend_from_slice(b"WAVE");
+    wav.extend_from_slice(b"fmt ");
+    wav.extend_from_slice(&16_u32.to_le_bytes());
+    wav.extend_from_slice(&1_u16.to_le_bytes());
+    wav.extend_from_slice(&CHANNELS.to_le_bytes());
+    wav.extend_from_slice(&SAMPLE_RATE.to_le_bytes());
+    wav.extend_from_slice(&(SAMPLE_RATE * CHANNELS as u32 * BYTES_PER_SAMPLE as u32).to_le_bytes());
+    wav.extend_from_slice(&(CHANNELS * BYTES_PER_SAMPLE).to_le_bytes());
+    wav.extend_from_slice(&BITS_PER_SAMPLE.to_le_bytes());
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&DATA_BYTES.to_le_bytes());
+    for index in 0..SAMPLES {
+        let phase = index as f32 * 2.0 * std::f32::consts::PI * 440.0 / SAMPLE_RATE as f32;
+        let sample = (phase.sin() * 0.25 * i16::MAX as f32) as i16;
+        wav.extend_from_slice(&sample.to_le_bytes());
+    }
+    wav
+}
+
+#[cfg(test)]
+mod tests;

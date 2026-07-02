@@ -1,21 +1,5 @@
-use std::path::{Path as FsPath, PathBuf};
-use std::sync::Arc;
-
-use axum::{
-    Json,
-    extract::{Path, State},
-    http::StatusCode,
-    response::{IntoResponse, Response},
-};
-use calyx_aster::ledger_view::AsterLedgerCfStore;
-use calyx_aster::manifest::is_vault_seq_quarantined;
-use calyx_core::Result as CalyxResult;
-use calyx_ledger::{
-    LedgerCfStore, LedgerEntry, QuarantineLookup, VerifyResult, get_answer_trace, verify_chain,
-};
-use serde_json::{Value, json};
-
-use super::error::{ApiError, ErrorCode};
+use super::cache::{cached_json_response, store_and_respond};
+use super::*;
 
 // ---------------------------------------------------------------------------
 // /v1/provenance/{id} — real Ledger answer-trace (#577)
@@ -44,8 +28,11 @@ impl QuarantineLookup for VaultQuarantine {
 /// reads the SAME vault as measure/search/guard/kernel — no separate ledger
 /// directory. Read-only by construction (this service never appends).
 pub struct ProvenanceCtx {
-    store: AsterLedgerCfStore,
+    pub(super) store: AsterLedgerCfStore,
     quarantine: VaultQuarantine,
+    /// Bounded TTL cache for `/v1/provenance/{id}` (#1898) — the headline win,
+    /// since each miss does a full ledger `scan()` + `verify_chain()`.
+    pub(super) cache: ResponseCache,
 }
 
 impl ProvenanceCtx {
@@ -64,6 +51,7 @@ impl ProvenanceCtx {
             quarantine: VaultQuarantine {
                 vault_dir: vault_dir.to_path_buf(),
             },
+            cache: ResponseCache::from_env()?,
         })
     }
 
@@ -78,7 +66,7 @@ impl ProvenanceCtx {
 }
 
 /// Lower-hex encode a fixed hash (BLAKE3 chain hashes are surfaced as hex).
-fn hex_hash(bytes: &[u8]) -> String {
+pub(super) fn hex_hash(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len() * 2);
     for byte in bytes {
         out.push_str(&format!("{byte:02x}"));
@@ -121,10 +109,18 @@ fn chain_json(result: &VerifyResult) -> Value {
 /// true ONLY when the answer trace is itself trusted (complete + no warnings,
 /// mirroring `AnswerTrace::is_trusted`) AND the hash chain verifies Intact. An
 /// unknown id returns a structured `found:false` body (200), never a 500.
-pub(crate) async fn provenance_wired(
+pub(super) async fn provenance_wired(
     State(ctx): State<Arc<ProvenanceCtx>>,
     Path(id): Path<String>,
 ) -> Response {
+    // Serve a fresh cache hit byte-for-byte rather than re-scanning the whole
+    // ledger + re-verifying the chain (#1898). Keyed by the answer id; the TTL
+    // bounds staleness against an out-of-band ledger append.
+    let cache_key = format!("provenance\u{1f}{id}");
+    if let Some((body, age)) = ctx.cache.get(&cache_key) {
+        return cached_json_response(body, "HIT", age);
+    }
+
     // Source-of-truth scan: every read is straight off the on-disk ledger.
     let row_count = match ctx.store.scan() {
         Ok(rows) => rows.len() as u64,
@@ -169,5 +165,5 @@ pub(crate) async fn provenance_wired(
         "chain": chain_json(&chain),
         "entries": entries,
     });
-    (StatusCode::OK, Json(body)).into_response()
+    store_and_respond(&ctx.cache, cache_key, &body)
 }

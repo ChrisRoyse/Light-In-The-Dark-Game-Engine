@@ -1,7 +1,8 @@
 //! In-memory MVCC row table used to define the cross-CF snapshot contract.
 
 mod gc;
-
+mod read;
+mod scan_pages;
 use crate::cf::{CfRouter, ColumnFamily, KeyRange};
 use crate::gc::{SnapshotGcCounters, SnapshotGcReclaimer, SnapshotGcTick};
 use crate::mvcc::{
@@ -10,10 +11,11 @@ use crate::mvcc::{
 use crate::resource::{
     LeaseRegistry, LeaseView, MemtableCfStatus, MemtableStatus, ResourceCounters,
 };
-use crate::sst::SstSummary;
+use crate::sst::{SstEntry, SstSummary};
 use calyx_core::{Clock, Result, Seq, Ts};
 use std::collections::BTreeMap;
 use std::ops::Bound;
+use std::sync::atomic::AtomicBool;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 
@@ -60,6 +62,7 @@ pub struct VersionedCfStore {
     next_lease_id: AtomicU64,
     rows: RwLock<RowTable>,
     router: RwLock<Option<CfRouter>>,
+    router_latest_readback: AtomicBool,
     read_barriers: RwLock<Vec<ReadBarrier>>,
     leases: LeaseRegistry,
     resource_counters: Arc<ResourceCounters>,
@@ -74,6 +77,7 @@ impl VersionedCfStore {
             next_lease_id: AtomicU64::new(0),
             rows: RwLock::new(BTreeMap::new()),
             router: RwLock::new(None),
+            router_latest_readback: AtomicBool::new(false),
             read_barriers: RwLock::new(Vec::new()),
             leases: LeaseRegistry::default(),
             resource_counters: Arc::new(ResourceCounters::default()),
@@ -89,12 +93,19 @@ impl VersionedCfStore {
             next_lease_id: AtomicU64::new(0),
             rows: RwLock::new(BTreeMap::new()),
             router: RwLock::new(Some(router)),
+            router_latest_readback: AtomicBool::new(false),
             read_barriers: RwLock::new(Vec::new()),
             leases: LeaseRegistry::default(),
             resource_counters,
             snapshot_gc: SnapshotGcReclaimer::default(),
             snapshot_gc_counters: SnapshotGcCounters::default(),
         }
+    }
+
+    pub fn new_with_router_latest_readback(start_seq: Seq, router: CfRouter) -> Self {
+        let store = Self::new_with_router(start_seq, router);
+        store.router_latest_readback.store(true, Ordering::Release);
+        store
     }
 
     /// Latest committed sequence.
@@ -296,194 +307,10 @@ impl VersionedCfStore {
             .expect("mvcc read barriers poisoned")
             .clone()
     }
-
-    /// Reads one CF/key at the pinned sequence.
-    pub fn read_at(
-        &self,
-        snapshot: Snapshot,
-        cf: ColumnFamily,
-        key: &[u8],
-        clock: &dyn Clock,
-    ) -> Result<Option<Vec<u8>>> {
-        self.ensure_snapshot_live(snapshot, clock)?;
-        self.ensure_unbarriered(cf, key)?;
-        let table = self.rows.read().expect("mvcc row table poisoned");
-        Ok(table
-            .get(&(cf, key.to_vec()))
-            .and_then(|versions| visible_value(versions, snapshot.seq())))
-    }
-
-    /// Returns the visible version sequence for one CF/key at the pinned sequence.
-    pub fn seq_for_key_at(
-        &self,
-        snapshot: Snapshot,
-        cf: ColumnFamily,
-        key: &[u8],
-        clock: &dyn Clock,
-    ) -> Result<Option<Seq>> {
-        self.ensure_snapshot_live(snapshot, clock)?;
-        self.ensure_unbarriered(cf, key)?;
-        let table = self.rows.read().expect("mvcc row table poisoned");
-        Ok(table
-            .get(&(cf, key.to_vec()))
-            .and_then(|versions| visible_version(versions, snapshot.seq()))
-            .map(|version| version.seq))
-    }
-
-    /// Resolves all requested CF/key rows at the same pinned sequence.
-    pub fn read_batch(
-        &self,
-        snapshot: Snapshot,
-        reads: &[CfRead],
-        clock: &dyn Clock,
-    ) -> Result<Vec<Option<Vec<u8>>>> {
-        self.ensure_snapshot_live(snapshot, clock)?;
-        for read in reads {
-            self.ensure_unbarriered(read.cf, &read.key)?;
-        }
-        let table = self.rows.read().expect("mvcc row table poisoned");
-        Ok(reads
-            .iter()
-            .map(|read| {
-                table
-                    .get(&(read.cf, read.key.clone()))
-                    .and_then(|versions| visible_value(versions, snapshot.seq()))
-            })
-            .collect())
-    }
-
-    /// Scans visible rows for one CF at the pinned sequence, ordered by key.
-    pub fn scan_cf_at(
-        &self,
-        snapshot: Snapshot,
-        cf: ColumnFamily,
-        clock: &dyn Clock,
-    ) -> Result<Vec<(Vec<u8>, Vec<u8>)>> {
-        self.ensure_snapshot_live(snapshot, clock)?;
-        let table = self.rows.read().expect("mvcc row table poisoned");
-        let mut rows = table
-            .iter()
-            .filter_map(|((row_cf, key), versions)| {
-                if *row_cf != cf {
-                    return None;
-                }
-                visible_value(versions, snapshot.seq()).map(|value| (key.clone(), value))
-            })
-            .collect::<Vec<_>>();
-        rows.sort_by(|left, right| left.0.cmp(&right.0));
-        for (key, _) in &rows {
-            self.ensure_unbarriered(cf, key)?;
-        }
-        Ok(rows)
-    }
-
-    /// Scans visible rows for one CF and key range at the pinned sequence.
-    pub fn scan_cf_range_at(
-        &self,
-        snapshot: Snapshot,
-        cf: ColumnFamily,
-        range: &KeyRange,
-        clock: &dyn Clock,
-    ) -> Result<Vec<(Vec<u8>, Vec<u8>)>> {
-        self.ensure_snapshot_live(snapshot, clock)?;
-        let table = self.rows.read().expect("mvcc row table poisoned");
-        let mut rows = table
-            .iter()
-            .filter_map(|((row_cf, key), versions)| {
-                if *row_cf != cf || !range.contains(key) {
-                    return None;
-                }
-                visible_value(versions, snapshot.seq()).map(|value| (key.clone(), value))
-            })
-            .collect::<Vec<_>>();
-        rows.sort_by(|left, right| left.0.cmp(&right.0));
-        for (key, _) in &rows {
-            self.ensure_unbarriered(cf, key)?;
-        }
-        Ok(rows)
-    }
-
-    /// Scans at most `limit` visible rows in a range after `after_key`.
-    pub fn scan_cf_range_page_at(
-        &self,
-        snapshot: Snapshot,
-        cf: ColumnFamily,
-        range: &KeyRange,
-        after_key: Option<&[u8]>,
-        limit: usize,
-        clock: &dyn Clock,
-    ) -> Result<Vec<(Vec<u8>, Vec<u8>)>> {
-        self.ensure_snapshot_live(snapshot, clock)?;
-        if limit == 0 {
-            return Ok(Vec::new());
-        }
-        let start = after_key.unwrap_or(&range.start).to_vec();
-        let lower = if after_key.is_some() {
-            Bound::Excluded((cf, start))
-        } else {
-            Bound::Included((cf, start))
-        };
-        let table = self.rows.read().expect("mvcc row table poisoned");
-        let mut rows = Vec::with_capacity(limit);
-        for ((row_cf, key), versions) in table.range((lower, Bound::Unbounded)) {
-            if *row_cf != cf {
-                if *row_cf > cf {
-                    break;
-                }
-                continue;
-            }
-            if !range.contains(key) {
-                if range.end.as_ref().is_some_and(|end| key >= end) {
-                    break;
-                }
-                continue;
-            }
-            if let Some(value) = visible_value(versions, snapshot.seq()) {
-                self.ensure_unbarriered(cf, key)?;
-                rows.push((key.clone(), value));
-                if rows.len() == limit {
-                    break;
-                }
-            }
-        }
-        Ok(rows)
-    }
-
-    fn ensure_unbarriered(&self, cf: ColumnFamily, key: &[u8]) -> Result<()> {
-        let barriers = self
-            .read_barriers
-            .read()
-            .expect("mvcc read barriers poisoned");
-        if let Some(error) = first_blocking(&barriers, cf, key) {
-            return Err(error);
-        }
-        Ok(())
-    }
-
-    fn ensure_snapshot_live(&self, snapshot: Snapshot, clock: &dyn Clock) -> Result<()> {
-        let now = clock.now();
-        let lease = snapshot.lease();
-        if lease.is_expired_at(now) {
-            self.leases.abort_if_expired(lease, now);
-        }
-        lease.ensure_live_at(now)
-    }
 }
 
 impl Default for VersionedCfStore {
     fn default() -> Self {
         Self::new(0)
     }
-}
-
-fn visible_value(versions: &[VersionedValue], seq: Seq) -> Option<Vec<u8>> {
-    visible_version(versions, seq).map(|version| version.value.clone())
-}
-
-fn visible_version(versions: &[VersionedValue], seq: Seq) -> Option<&VersionedValue> {
-    versions
-        .iter()
-        .rev()
-        .find(|version| version.seq <= seq)
-        .filter(|version| !is_tombstone_value(&version.value))
 }

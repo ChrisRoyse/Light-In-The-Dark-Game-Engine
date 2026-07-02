@@ -2,43 +2,102 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;
 
+use calyx_aster::{
+    cf::ColumnFamily,
+    vault::{AsterVault, VaultOptions},
+};
 use calyx_core::{
     Anchor, AnchorKind, AnchorValue, Constellation, CxFlags, CxId, InputRef, LedgerRef, Modality,
-    SlotId, SlotVector, VaultId,
+    SlotId, SlotVector, VaultId, VaultStore,
 };
 use calyx_sextant::{AnchorPredicate, MetadataPredicate, QueryFilters, ScalarOp, ScalarPredicate};
 use ulid::Ulid;
 
 use super::*;
 
+#[path = "tests/flat_dense.rs"]
+mod flat_dense;
+#[path = "tests/rebuild_resume.rs"]
+mod rebuild_resume;
+#[path = "tests/streaming_rebuild.rs"]
+mod streaming_rebuild;
+
 #[test]
-fn rebuild_writes_manifest_graph_idmap_filter_sidecar_and_searches() {
-    let root = scratch("happy");
-    let docs = docs([
-        (1, vec![1.0, 0.0]),
-        (2, vec![0.0, 1.0]),
-        (3, vec![0.8, 0.2]),
-    ]);
+fn load_docs_reads_real_base_and_slot_cf_bytes() {
+    let vault_id = VaultId::from_ulid(Ulid::from_bytes([7; 16]));
+    let vault = AsterVault::new(vault_id, b"search-load-docs");
+    let before_base_rows = vault
+        .scan_cf_at(vault.snapshot(), ColumnFamily::Base)
+        .expect("scan base before")
+        .len();
+    let before_slot0_rows = vault
+        .scan_cf_at(vault.snapshot(), ColumnFamily::slot(SlotId::new(0)))
+        .expect("scan slot 0 before")
+        .len();
+    let before_slot2_rows = vault
+        .scan_cf_at(vault.snapshot(), ColumnFamily::slot(SlotId::new(2)))
+        .expect("scan slot 2 before")
+        .len();
+    let mut first = constellation(cx(11), vec![1.0, 0.0]);
+    first.vault_id = vault_id;
+    first.slots.insert(SlotId::new(2), dense(vec![0.25, 0.75]));
+    let mut second = constellation(cx(12), vec![0.0, 1.0]);
+    second.vault_id = vault_id;
+    second.slots.insert(SlotId::new(2), dense(vec![0.9, 0.1]));
+    let first_id = vault.put(first).expect("write first constellation");
+    let second_id = vault.put(second).expect("write second constellation");
+    let after_base_rows = vault
+        .scan_cf_at(vault.snapshot(), ColumnFamily::Base)
+        .expect("scan base after")
+        .len();
+    let after_slot0_rows = vault
+        .scan_cf_at(vault.snapshot(), ColumnFamily::slot(SlotId::new(0)))
+        .expect("scan slot 0 after")
+        .len();
+    let after_slot2_rows = vault
+        .scan_cf_at(vault.snapshot(), ColumnFamily::slot(SlotId::new(2)))
+        .expect("scan slot 2 after")
+        .len();
 
-    let summary = rebuild_from_docs(&root, &docs, 7).expect("rebuild");
-    let indexes = PersistedSearchIndexes::open(&root).expect("open");
-    let hits = indexes
-        .search(SlotId::new(0), &dense(vec![1.0, 0.0]), 2)
-        .expect("search");
-    let filter_entry = indexes.manifest.filter.as_ref().expect("filter entry");
-    let filter_path = root.join(&filter_entry.index_rel);
-    let filter_json: serde_json::Value =
-        serde_json::from_slice(&fs::read(&filter_path).unwrap()).unwrap();
+    let docs = load_docs(&vault).expect("load docs from physical CF bytes");
 
-    assert_eq!(summary.slots, 1);
-    assert_eq!(summary.total_rows, 3);
-    assert!(summary.manifest_path.is_file());
-    assert_eq!(hits[0].cx_id, cx(1));
-    assert_eq!(filter_json["format"], "calyx-search-filter-index-v1");
-    assert_eq!(filter_json["rows"].as_array().unwrap().len(), 3);
-    assert!(root.join("idx/search/manifest.json").is_file());
-    assert!(root.join("idx/search").read_dir().unwrap().count() >= 3);
-    fs::remove_dir_all(root).ok();
+    let first_slot2 = docs
+        .get(&first_id)
+        .and_then(|cx| cx.slots.get(&SlotId::new(2)))
+        .and_then(SlotVector::as_dense)
+        .expect("first slot 2 dense vector");
+    let second_slot0 = docs
+        .get(&second_id)
+        .and_then(|cx| cx.slots.get(&SlotId::new(0)))
+        .and_then(SlotVector::as_dense)
+        .expect("second slot 0 dense vector");
+    println!(
+        "SEARCH_LOAD_DOCS_FSV {}",
+        serde_json::json!({
+            "source_of_truth": "AsterVault Base CF rows plus Slot CF rows read after VaultStore::put",
+            "before": {
+                "base_rows": before_base_rows,
+                "slot_0_rows": before_slot0_rows,
+                "slot_2_rows": before_slot2_rows
+            },
+            "after": {
+                "base_rows": after_base_rows,
+                "slot_0_rows": after_slot0_rows,
+                "slot_2_rows": after_slot2_rows,
+                "loaded_docs": docs.len(),
+                "first_id": first_id,
+                "second_id": second_id,
+                "first_slot2": first_slot2,
+                "second_slot0": second_slot0,
+            }
+        })
+    );
+    assert_eq!(docs.len(), 2);
+    assert_eq!(after_base_rows, 2);
+    assert_eq!(after_slot0_rows, 2);
+    assert_eq!(after_slot2_rows, 2);
+    assert_eq!(first_slot2, &[0.25, 0.75]);
+    assert_eq!(second_slot0, &[0.0, 1.0]);
 }
 
 #[test]
@@ -123,6 +182,23 @@ fn missing_manifest_fails_closed() {
 }
 
 #[test]
+fn manifest_seq_must_match_pinned_snapshot() {
+    let root = scratch("manifest-seq");
+    rebuild_from_docs(&root, &docs([(1, vec![1.0, 0.0])]), 42).expect("rebuild");
+    let indexes = PersistedSearchIndexes::open(&root).expect("open");
+
+    indexes
+        .ensure_fresh_at_snapshot(42)
+        .expect("matching manifest seq is fresh");
+    let err = indexes.ensure_fresh_at_snapshot(43).unwrap_err();
+
+    assert_eq!(err.code(), "CALYX_STALE_DERIVED");
+    assert!(err.message().contains("base seq 42"));
+    assert!(err.message().contains("pinned vault seq 43"));
+    fs::remove_dir_all(root).ok();
+}
+
+#[test]
 fn query_dim_mismatch_fails_closed() {
     let root = scratch("dim");
     rebuild_from_docs(&root, &docs([(1, vec![1.0, 0.0])]), 2).expect("rebuild");
@@ -134,6 +210,86 @@ fn query_dim_mismatch_fails_closed() {
 
     assert_eq!(err.code(), "CALYX_STALE_DERIVED");
     assert!(err.message().contains("dim 2 != query dim 3"));
+    fs::remove_dir_all(root).ok();
+}
+
+#[test]
+fn sidecars_are_streamed_compact_with_matching_hash() {
+    // Regression guard for the post-ingest finalization hang: sidecars must be streamed
+    // as compact JSON via the shared hashing writer (not materialized with to_vec_pretty),
+    // and the manifest sha256 must equal the hash of exactly the bytes written to disk.
+    let root = scratch("compact");
+    rebuild_from_docs(&root, &rich_docs(), 21).expect("rebuild");
+    let indexes = PersistedSearchIndexes::open(&root).expect("open");
+    let entry = indexes.manifest.filter.as_ref().expect("filter entry");
+    let path = root.join(&entry.index_rel);
+    let bytes = fs::read(&path).expect("read sidecar");
+
+    // The pretty printer emits newlines + indentation; the streamed compact path has none.
+    assert!(
+        !bytes.contains(&b'\n'),
+        "sidecar must be compact (streamed), not pretty-printed"
+    );
+    serde_json::from_slice::<serde_json::Value>(&bytes).expect("sidecar is valid json");
+    // The streamed hash must equal the hash of the bytes actually on disk.
+    assert_eq!(sha256_hex(&bytes), entry.sha256);
+    fs::remove_dir_all(root).ok();
+}
+
+#[test]
+fn latest_only_rebuild_reads_checkpoint_plus_wal_without_recheckpointing_base() {
+    let root = scratch("latest-only-rebuild");
+    let vault_id = VaultId::from_ulid(Ulid::from_bytes([0x31; 16]));
+    let salt = b"latest-only-search-rebuild".to_vec();
+    let writer = AsterVault::new_durable(&root, vault_id, salt.clone(), VaultOptions::default())
+        .expect("open durable writer");
+    let mut first = constellation(cx(31), vec![1.0, 0.0]);
+    first.vault_id = vault_id;
+    let mut second = constellation(cx(32), vec![0.0, 1.0]);
+    second.vault_id = vault_id;
+    writer
+        .put_batch(vec![first, second])
+        .expect("write checkpointed rows");
+    writer.flush().expect("checkpoint first two rows");
+    let checkpoint_ssts = sst_count(root.join("cf/base"));
+    let checkpoint_manifest: serde_json::Value =
+        serde_json::from_slice(&fs::read(root.join("MANIFEST")).unwrap()).unwrap();
+    assert_eq!(checkpoint_manifest["durable_seq"], 1);
+
+    let mut third = constellation(cx(33), vec![0.5, 0.5]);
+    third.vault_id = vault_id;
+    writer.put(third).expect("write wal-only row");
+    drop(writer);
+
+    let latest = AsterVault::open(
+        &root,
+        vault_id,
+        salt,
+        VaultOptions {
+            restore_mvcc_rows: false,
+            ..VaultOptions::default()
+        },
+    )
+    .expect("open latest-only reader");
+    let docs = load_docs(&latest).expect("load docs from latest-only reader");
+    rebuild_for_vault(&root, &latest).expect("rebuild from latest-only reader");
+    let after_manifest: serde_json::Value =
+        serde_json::from_slice(&fs::read(root.join("MANIFEST")).unwrap()).unwrap();
+    let index_manifest: serde_json::Value =
+        serde_json::from_slice(&fs::read(root.join("idx/search/manifest.json")).unwrap()).unwrap();
+
+    assert_eq!(docs.len(), 3);
+    assert_eq!(index_manifest["slots"].as_array().unwrap().len(), 1);
+    assert_eq!(index_manifest["filter"]["len"], 3);
+    assert_eq!(
+        sst_count(root.join("cf/base")),
+        checkpoint_ssts,
+        "read-only search rebuild must not checkpoint or duplicate Base SST files"
+    );
+    assert_eq!(
+        after_manifest["durable_seq"], checkpoint_manifest["durable_seq"],
+        "read-only search rebuild must not advance the vault manifest durable_seq"
+    );
     fs::remove_dir_all(root).ok();
 }
 
@@ -273,6 +429,19 @@ fn scratch(tag: &str) -> PathBuf {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).expect("scratch");
     dir
+}
+
+fn sst_count(path: PathBuf) -> usize {
+    fs::read_dir(path)
+        .expect("read sst dir")
+        .filter(|entry| {
+            entry
+                .as_ref()
+                .ok()
+                .and_then(|entry| entry.path().extension().map(|ext| ext == "sst"))
+                .unwrap_or(false)
+        })
+        .count()
 }
 
 fn cosine(left: &[f32], right: &[f32]) -> f32 {

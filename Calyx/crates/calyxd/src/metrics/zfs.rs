@@ -16,8 +16,6 @@ use prometheus::{IntGaugeVec, Opts, Registry};
 pub const DEFAULT_ZFS_DATASETS: [&str; 3] =
     ["hotpool/calyx", "archive/calyx", "archive/calyx-restic"];
 pub const ZFS_SCRUB_MAX_AGE_SECONDS: i64 = 40 * 24 * 60 * 60;
-pub const ZFS_INTEGRITY_SOURCE: &str = "zfs-cli";
-pub const CALYX_ZFS_INTEGRITY_UNSUPPORTED: &str = "CALYX_ZFS_INTEGRITY_UNSUPPORTED";
 const UNKNOWN_SCRUB_AGE_SECONDS: i64 = ZFS_SCRUB_MAX_AGE_SECONDS + 1;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,15 +34,11 @@ pub struct ZfsPoolIntegrity {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ZfsIntegritySnapshot {
-    pub source_supported: bool,
-    pub unsupported_code: Option<String>,
     pub datasets: Vec<ZfsDatasetChecksum>,
     pub pools: Vec<ZfsPoolIntegrity>,
 }
 
 pub struct ZfsIntegrityMetrics {
-    source_supported: IntGaugeVec,
-    source_unsupported: IntGaugeVec,
     pool_healthy: IntGaugeVec,
     cksum_errors_total: IntGaugeVec,
     scrub_age_seconds: IntGaugeVec,
@@ -53,28 +47,6 @@ pub struct ZfsIntegrityMetrics {
 
 impl ZfsIntegrityMetrics {
     pub fn register(registry: &Registry, datasets: &[&str]) -> Self {
-        let source_supported = register(
-            registry,
-            IntGaugeVec::new(
-                Opts::new(
-                    "calyx_zfs_integrity_source_supported",
-                    "1 when the configured ZFS integrity source is supported on this host, 0 otherwise",
-                ),
-                &["source"],
-            )
-            .expect("define calyx_zfs_integrity_source_supported"),
-        );
-        let source_unsupported = register(
-            registry,
-            IntGaugeVec::new(
-                Opts::new(
-                    "calyx_zfs_integrity_unsupported",
-                    "1 when ZFS integrity collection is deliberately unsupported for a stable CALYX_* code",
-                ),
-                &["source", "code"],
-            )
-            .expect("define calyx_zfs_integrity_unsupported"),
-        );
         let pool_healthy = register(
             registry,
             IntGaugeVec::new(
@@ -120,8 +92,6 @@ impl ZfsIntegrityMetrics {
             .expect("define calyx_zfs_dataset_checksum_enabled"),
         );
         let metrics = Self {
-            source_supported,
-            source_unsupported,
             pool_healthy,
             cksum_errors_total,
             scrub_age_seconds,
@@ -132,21 +102,6 @@ impl ZfsIntegrityMetrics {
     }
 
     pub fn record(&self, snapshot: &ZfsIntegritySnapshot) {
-        self.source_supported
-            .with_label_values(&[ZFS_INTEGRITY_SOURCE])
-            .set(i64::from(snapshot.source_supported));
-        self.source_unsupported
-            .with_label_values(&[ZFS_INTEGRITY_SOURCE, CALYX_ZFS_INTEGRITY_UNSUPPORTED])
-            .set(0);
-        if let Some(code) = snapshot
-            .unsupported_code
-            .as_deref()
-            .or_else(|| (!snapshot.source_supported).then_some(CALYX_ZFS_INTEGRITY_UNSUPPORTED))
-        {
-            self.source_unsupported
-                .with_label_values(&[ZFS_INTEGRITY_SOURCE, code])
-                .set(1);
-        }
         for dataset in &snapshot.datasets {
             self.dataset_checksum_enabled
                 .with_label_values(&[&dataset.dataset])
@@ -168,12 +123,6 @@ impl ZfsIntegrityMetrics {
     }
 
     fn preinitialize(&self, datasets: &[&str]) {
-        self.source_supported
-            .with_label_values(&[ZFS_INTEGRITY_SOURCE])
-            .set(0);
-        self.source_unsupported
-            .with_label_values(&[ZFS_INTEGRITY_SOURCE, CALYX_ZFS_INTEGRITY_UNSUPPORTED])
-            .set(0);
         for dataset in datasets {
             self.dataset_checksum_enabled
                 .with_label_values(&[dataset])
@@ -197,9 +146,6 @@ pub fn collect_zfs_integrity(
     datasets: &[&str],
     now_secs: i64,
 ) -> Result<ZfsIntegritySnapshot, String> {
-    if !zfs_cli_supported() {
-        return Ok(unsupported_zfs_integrity());
-    }
     let mut dataset_snapshots = Vec::with_capacity(datasets.len());
     for dataset in datasets {
         let output = run_command("zfs", &["get", "-H", "-o", "value", "checksum", dataset])?;
@@ -231,20 +177,9 @@ pub fn collect_zfs_integrity(
     }
 
     Ok(ZfsIntegritySnapshot {
-        source_supported: true,
-        unsupported_code: None,
         datasets: dataset_snapshots,
         pools,
     })
-}
-
-pub fn unsupported_zfs_integrity() -> ZfsIntegritySnapshot {
-    ZfsIntegritySnapshot {
-        source_supported: false,
-        unsupported_code: Some(CALYX_ZFS_INTEGRITY_UNSUPPORTED.to_string()),
-        datasets: Vec::new(),
-        pools: Vec::new(),
-    }
 }
 
 fn register<C: Collector + Clone + 'static>(registry: &Registry, collector: C) -> C {
@@ -339,10 +274,6 @@ fn unix_now_secs() -> i64 {
     }
 }
 
-fn zfs_cli_supported() -> bool {
-    !cfg!(target_os = "windows")
-}
-
 struct CommandRead {
     success: bool,
     stdout: String,
@@ -379,10 +310,6 @@ mod tests {
         let registry = Registry::new();
         let _metrics = ZfsIntegrityMetrics::register(&registry, &DEFAULT_ZFS_DATASETS);
         let text = encode(&registry);
-        assert!(text.contains("calyx_zfs_integrity_source_supported{source=\"zfs-cli\"} 0"));
-        assert!(text.contains(
-            "calyx_zfs_integrity_unsupported{code=\"CALYX_ZFS_INTEGRITY_UNSUPPORTED\",source=\"zfs-cli\"} 0"
-        ));
         assert!(text.contains("calyx_zfs_pool_healthy{pool=\"archive\"} 0"));
         assert!(text.contains("calyx_zfs_pool_healthy{pool=\"hotpool\"} 0"));
         assert!(text.contains("calyx_zfs_cksum_errors_total{pool=\"hotpool\"} 0"));
@@ -397,8 +324,6 @@ mod tests {
         let registry = Registry::new();
         let metrics = ZfsIntegrityMetrics::register(&registry, &DEFAULT_ZFS_DATASETS);
         metrics.record(&ZfsIntegritySnapshot {
-            source_supported: true,
-            unsupported_code: None,
             datasets: vec![ZfsDatasetChecksum {
                 dataset: "hotpool/calyx".to_string(),
                 enabled: true,
@@ -411,10 +336,6 @@ mod tests {
             }],
         });
         let text = encode(&registry);
-        assert!(text.contains("calyx_zfs_integrity_source_supported{source=\"zfs-cli\"} 1"));
-        assert!(text.contains(
-            "calyx_zfs_integrity_unsupported{code=\"CALYX_ZFS_INTEGRITY_UNSUPPORTED\",source=\"zfs-cli\"} 0"
-        ));
         assert!(text.contains("calyx_zfs_pool_healthy{pool=\"hotpool\"} 1"));
         assert!(text.contains("calyx_zfs_cksum_errors_total{pool=\"hotpool\"} 2"));
         assert!(text.contains("calyx_zfs_scrub_age_seconds{pool=\"hotpool\"} 123"));
@@ -445,19 +366,6 @@ mod tests {
         assert_eq!(parse_cksum_errors(status, "hotpool"), Some(7));
         assert_eq!(parse_cksum_errors(status, "archive"), None);
         assert_eq!(parse_zpool_count("1.5K"), Some(1536));
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn default_collector_reports_unsupported_on_windows_without_spawning_zfs() {
-        let snapshot = collect_default_zfs_integrity().unwrap();
-        assert!(!snapshot.source_supported);
-        assert_eq!(
-            snapshot.unsupported_code.as_deref(),
-            Some(CALYX_ZFS_INTEGRITY_UNSUPPORTED)
-        );
-        assert!(snapshot.datasets.is_empty());
-        assert!(snapshot.pools.is_empty());
     }
 
     fn encode(registry: &Registry) -> String {

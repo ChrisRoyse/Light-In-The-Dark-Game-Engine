@@ -3,8 +3,8 @@ use std::collections::HashSet;
 use litd_engine::{EngineError, math::Fixed};
 
 use super::{
-    AssertHarnessArgs, CalyxSignalsHarnessArgs, DriveBotHarnessArgs, HarnessAssertion,
-    HarnessCalyxAuthoredContent, HarnessMutationContext, HarnessOracleKind,
+    AssertHarnessArgs, CalyxSignalsHarnessArgs, DriveBotHarnessArgs, EmitFeedbackHarnessArgs,
+    HarnessAssertion, HarnessCalyxAuthoredContent, HarnessMutationContext, HarnessOracleKind,
     HarnessPevLoopTurnInput, HarnessRunUntilCondition, ReadHarnessEventsArgs,
     RunHeadlessHarnessArgs, RunOraclesHarnessArgs, RunPevHarnessArgs, ScreenshotDiffHarnessArgs,
     SnapshotBranchHarnessArgs,
@@ -104,6 +104,18 @@ pub fn validate_calyx_args(args: &CalyxSignalsHarnessArgs) -> Result<(), EngineE
     }
     for content in &args.authored_content {
         validate_calyx_authored_content(content)?;
+    }
+    Ok(())
+}
+
+pub fn validate_emit_feedback_args(args: &EmitFeedbackHarnessArgs) -> Result<(), EngineError> {
+    validate_context(&args.context)?;
+    validate_token("feedback_id", &args.feedback_id)?;
+    if args.feedback.is_empty() {
+        return invalid_harness("feedback", "at least one feedback record is required");
+    }
+    if args.feedback.len() > 64 {
+        return invalid_harness("feedback", "at most 64 feedback records are allowed");
     }
     Ok(())
 }

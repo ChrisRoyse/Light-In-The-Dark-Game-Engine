@@ -1,12 +1,10 @@
 //! Search, kernel-answer, and neighbors MCP tools for PH63 T04.
 
 mod engine;
-mod engine_answer;
-mod engine_errors;
-mod engine_fusion;
 #[cfg(test)]
 mod extension_tests;
 mod extensions;
+mod ledger_provenance;
 mod output;
 #[cfg(test)]
 mod tests;
@@ -112,10 +110,9 @@ impl Tool for KernelAnswerTool {
             filter: None,
         };
         let outcome = engine::search(&search)?;
-        serde_json::to_value(engine_answer::kernel_answer_report(
-            &search.vault,
-            &search.query,
-            &outcome,
+        serde_json::to_value(engine::kernel_report(
+            &outcome.docs,
+            &outcome.hits,
             anchor.as_ref(),
         )?)
         .map_err(encode_error)

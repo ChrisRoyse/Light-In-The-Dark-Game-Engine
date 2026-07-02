@@ -13,11 +13,21 @@ path = "src/lib.rs"
 [dependencies]
 calyx-core = { path = "../calyx-core" }
 calyx-aster = { path = "../calyx-aster" }
+calyx-ledger = { path = "../calyx-ledger" }
 calyx-sextant = { path = "../calyx-sextant" }
 calyx-registry = { path = "../calyx-registry" }
 serde = { workspace = true }
 serde_json.workspace = true
 sha2.workspace = true
+rayon.workspace = true
+bincode.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+] }
 
 [dev-dependencies]
+calyx-fsv = { path = "../calyx-fsv" }
 ulid = { workspace = true }
