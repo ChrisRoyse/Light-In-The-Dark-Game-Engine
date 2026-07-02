@@ -15,6 +15,8 @@ pub enum ModerationSafetyAction {
     SetAccessRule,
     EvaluateConnection,
     RecordHostControl,
+    SetRoleplayPolicy,
+    EvaluateRoleplayPolicy,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -83,6 +85,23 @@ pub enum HostControlKind {
     UnlockWorld,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RoleplayPolicyMode {
+    Casual,
+    Standard,
+    Hardcore,
+    PrivilegedHardcore,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RoleplayPolicyVerdict {
+    Reward,
+    Neutral,
+    Punish,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModerationSafetyArgs {
     pub request_id: String,
@@ -109,6 +128,12 @@ pub struct ModerationSafetyArgs {
     pub decision_id: Option<String>,
     #[serde(default)]
     pub control_id: Option<String>,
+    #[serde(default)]
+    pub policy_id: Option<String>,
+    #[serde(default)]
+    pub evaluation_id: Option<String>,
+    #[serde(default)]
+    pub supersedes_policy_id: Option<String>,
     #[serde(default)]
     pub assignment_id: Option<String>,
     #[serde(default)]
@@ -151,6 +176,20 @@ pub struct ModerationSafetyArgs {
     pub access_rule_kind: Option<AccessRuleKind>,
     #[serde(default)]
     pub host_control_kind: Option<HostControlKind>,
+    #[serde(default)]
+    pub roleplay_policy_mode: Option<RoleplayPolicyMode>,
+    #[serde(default)]
+    pub strictness_milli: Option<u16>,
+    #[serde(default)]
+    pub reward_multiplier_milli: Option<u16>,
+    #[serde(default)]
+    pub punishment_multiplier_milli: Option<u16>,
+    #[serde(default)]
+    pub min_evidence_refs: Option<u8>,
+    #[serde(default)]
+    pub rp_fit_score_milli: Option<u16>,
+    #[serde(default)]
+    pub evidence_refs: Vec<String>,
     #[serde(default)]
     pub decision_note: Option<String>,
 }
@@ -239,6 +278,37 @@ pub struct HostControlRecord {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoleplayPolicyRecord {
+    pub policy_id: String,
+    pub lobby_id: String,
+    pub set_by_account_id: String,
+    pub mode: RoleplayPolicyMode,
+    pub strictness_milli: u16,
+    pub reward_threshold_milli: u16,
+    pub punishment_threshold_milli: u16,
+    pub reward_multiplier_milli: u16,
+    pub punishment_multiplier_milli: u16,
+    pub min_evidence_refs: u8,
+    pub supersedes_policy_id: Option<String>,
+    pub active: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoleplayPolicyEvaluationRecord {
+    pub evaluation_id: String,
+    pub policy_id: String,
+    pub lobby_id: String,
+    pub account_id: String,
+    pub evaluated_by_account_id: String,
+    pub rp_fit_score_milli: u16,
+    pub verdict: RoleplayPolicyVerdict,
+    pub reward_delta_milli: u16,
+    pub punishment_delta_milli: u16,
+    pub evidence_sha256: String,
+    pub evidence_refs: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModerationSafetyState {
     pub schema: String,
     pub issue: u32,
@@ -254,10 +324,15 @@ pub struct ModerationSafetyState {
     pub access_rule_count: usize,
     pub connection_decision_count: usize,
     pub host_control_count: usize,
+    pub roleplay_policy_count: usize,
+    pub roleplay_evaluation_count: usize,
     pub open_report_count: usize,
     pub active_restriction_count: usize,
     pub allow_rule_count: usize,
     pub ban_rule_count: usize,
+    pub active_roleplay_policy_count: usize,
+    pub reward_verdict_count: usize,
+    pub punishment_verdict_count: usize,
     pub reports: Vec<ContentReportRecord>,
     pub role_assignments: Vec<ServerRoleAssignmentRecord>,
     pub admin_actions: Vec<AdminActionRecord>,
@@ -265,6 +340,8 @@ pub struct ModerationSafetyState {
     pub access_rules: Vec<AccessRuleRecord>,
     pub connection_decisions: Vec<ConnectionDecisionRecord>,
     pub host_controls: Vec<HostControlRecord>,
+    pub roleplay_policies: Vec<RoleplayPolicyRecord>,
+    pub roleplay_evaluations: Vec<RoleplayPolicyEvaluationRecord>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

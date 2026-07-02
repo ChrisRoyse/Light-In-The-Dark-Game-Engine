@@ -14,6 +14,10 @@ use super::mcp_project_moderation_validation_access::{
     require_access_rule, require_host_control, validate_access_rule, validate_connection_decision,
     validate_host_control,
 };
+use super::mcp_project_moderation_validation_roleplay::{
+    count_roleplay_verdicts, validate_evaluate_roleplay_policy_args, validate_roleplay_evaluation,
+    validate_roleplay_policy, validate_set_roleplay_policy_args,
+};
 
 pub fn validate_moderation_args(args: &ModerationSafetyArgs) -> Result<(), EngineError> {
     validate_request_identity(&args.request_id, &args.requested_by)?;
@@ -137,11 +141,17 @@ pub fn validate_moderation_args(args: &ModerationSafetyArgs) -> Result<(), Engin
                 validate_id("action_id", value)?;
             }
         }
+        ModerationSafetyAction::SetRoleplayPolicy => validate_set_roleplay_policy_args(args)?,
+        ModerationSafetyAction::EvaluateRoleplayPolicy => {
+            validate_evaluate_roleplay_policy_args(args)?
+        }
     }
     Ok(())
 }
 
 pub fn validate_moderation_state(state: &ModerationSafetyState) -> Result<(), EngineError> {
+    let (reward_verdict_count, punishment_verdict_count) =
+        count_roleplay_verdicts(&state.roleplay_evaluations);
     if state.schema != super::mcp_project_moderation_types::MODERATION_SAFETY_STATE_SCHEMA
         || state.issue != 1163
         || state.source_of_truth
@@ -157,6 +167,8 @@ pub fn validate_moderation_state(state: &ModerationSafetyState) -> Result<(), En
         || state.access_rule_count != state.access_rules.len()
         || state.connection_decision_count != state.connection_decisions.len()
         || state.host_control_count != state.host_controls.len()
+        || state.roleplay_policy_count != state.roleplay_policies.len()
+        || state.roleplay_evaluation_count != state.roleplay_evaluations.len()
         || state.open_report_count
             != state
                 .reports
@@ -181,6 +193,14 @@ pub fn validate_moderation_state(state: &ModerationSafetyState) -> Result<(), En
                 .iter()
                 .filter(|rule| rule.active && rule.rule_kind == AccessRuleKind::Ban)
                 .count()
+        || state.active_roleplay_policy_count
+            != state
+                .roleplay_policies
+                .iter()
+                .filter(|policy| policy.active)
+                .count()
+        || state.reward_verdict_count != reward_verdict_count
+        || state.punishment_verdict_count != punishment_verdict_count
     {
         return Err(moderation_error(
             "state",
@@ -262,6 +282,44 @@ pub fn validate_moderation_state(state: &ModerationSafetyState) -> Result<(), En
                     "host control action_id must reference an existing admin action",
                 ));
             }
+        }
+    }
+    let mut roleplay_policies = BTreeSet::new();
+    let mut active_roleplay_lobbies = BTreeSet::new();
+    for policy in &state.roleplay_policies {
+        validate_roleplay_policy(policy)?;
+        if !roleplay_policies.insert(policy.policy_id.as_str()) {
+            return Err(moderation_error("roleplay_policies", "duplicate policy_id"));
+        }
+        if let Some(supersedes) = policy.supersedes_policy_id.as_deref() {
+            if !roleplay_policies.contains(supersedes) {
+                return Err(moderation_error(
+                    "roleplay_policy.supersedes_policy_id",
+                    "superseded policy must appear earlier in state history",
+                ));
+            }
+        }
+        if policy.active && !active_roleplay_lobbies.insert(policy.lobby_id.as_str()) {
+            return Err(moderation_error(
+                "roleplay_policies",
+                "only one active roleplay policy is allowed per lobby",
+            ));
+        }
+    }
+    let mut roleplay_evaluations = BTreeSet::new();
+    for evaluation in &state.roleplay_evaluations {
+        validate_roleplay_evaluation(evaluation)?;
+        if !roleplay_policies.contains(evaluation.policy_id.as_str()) {
+            return Err(moderation_error(
+                "roleplay_evaluation.policy_id",
+                "evaluation must reference an existing roleplay policy",
+            ));
+        }
+        if !roleplay_evaluations.insert(evaluation.evaluation_id.as_str()) {
+            return Err(moderation_error(
+                "roleplay_evaluations",
+                "duplicate evaluation_id",
+            ));
         }
     }
     Ok(())
@@ -399,7 +457,7 @@ fn require_sha256(field: &str, value: Option<&str>) -> Result<(), EngineError> {
     )
 }
 
-fn validate_sha256(field: &str, value: &str) -> Result<(), EngineError> {
+pub fn validate_sha256(field: &str, value: &str) -> Result<(), EngineError> {
     validate_single_line(field, value)?;
     if value.len() != 64 || !value.chars().all(|ch| ch.is_ascii_hexdigit()) {
         return Err(moderation_error(

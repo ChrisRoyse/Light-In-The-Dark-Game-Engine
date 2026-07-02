@@ -7,6 +7,8 @@ use crate::mcp_tools::McpDomainTool;
 mod mcp_project_moderation_access;
 #[path = "mcp_project_moderation_controls.rs"]
 mod mcp_project_moderation_controls;
+#[path = "mcp_project_moderation_roleplay.rs"]
+mod mcp_project_moderation_roleplay;
 #[path = "mcp_project_moderation_store.rs"]
 mod mcp_project_moderation_store;
 #[path = "mcp_project_moderation_types.rs"]
@@ -15,6 +17,8 @@ mod mcp_project_moderation_types;
 mod mcp_project_moderation_validation;
 #[path = "mcp_project_moderation_validation_access.rs"]
 mod mcp_project_moderation_validation_access;
+#[path = "mcp_project_moderation_validation_roleplay.rs"]
+mod mcp_project_moderation_validation_roleplay;
 
 pub use self::{
     mcp_project_moderation_store::read_moderation_safety_state,
@@ -23,7 +27,8 @@ pub use self::{
         ConnectionDecisionRecord, ContentReportRecord, HostControlKind, HostControlRecord,
         MODERATION_SAFETY_STATE_SCHEMA, MODERATION_SAFETY_TOOL, ModerationAppealRecord,
         ModerationSafetyAction, ModerationSafetyState, ModerationSafetyStateReadback, ReportReason,
-        ReportStatus, ServerRole, ServerRoleAssignmentRecord,
+        ReportStatus, RoleplayPolicyEvaluationRecord, RoleplayPolicyMode, RoleplayPolicyRecord,
+        RoleplayPolicyVerdict, ServerRole, ServerRoleAssignmentRecord,
     },
 };
 
@@ -34,6 +39,7 @@ use self::{
         refresh_counts, require_role_for_action, required,
     },
     mcp_project_moderation_controls::{evaluate_connection, record_host_control, set_access_rule},
+    mcp_project_moderation_roleplay::{evaluate_roleplay_policy, set_roleplay_policy},
     mcp_project_moderation_store::{
         load_or_create_moderation_state, write_moderation_safety_state,
     },
@@ -81,6 +87,12 @@ pub(super) fn manage_moderation_safety(
         ModerationSafetyAction::RecordHostControl => {
             record_host_control(&args, &mut moderation_state)?
         }
+        ModerationSafetyAction::SetRoleplayPolicy => {
+            set_roleplay_policy(&args, &mut moderation_state)?
+        }
+        ModerationSafetyAction::EvaluateRoleplayPolicy => {
+            evaluate_roleplay_policy(&args, &mut moderation_state)?
+        }
     };
     refresh_counts(&mut moderation_state);
     let moderation_readback =
@@ -100,7 +112,7 @@ pub(super) fn manage_moderation_safety(
             state_path: state_readback.path.clone(),
             state_sha256: state_readback.sha256.clone(),
             state_bytes: state_readback.bytes,
-            action_summary: "managed reports, sanctions, appeals, or server admin controls"
+            action_summary: "managed reports, sanctions, appeals, server controls, or RP policy"
                 .to_string(),
             affected_ids: affected_ids(&moderation_readback.state),
             project_count: state_readback.project_count,

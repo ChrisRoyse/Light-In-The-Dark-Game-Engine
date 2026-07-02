@@ -66,7 +66,8 @@ pub use mcp_project_tools_moderation::{
     ConnectionDecisionRecord, ContentReportRecord, HostControlKind, HostControlRecord,
     MODERATION_SAFETY_STATE_SCHEMA, MODERATION_SAFETY_TOOL, ModerationAppealRecord,
     ModerationSafetyAction, ModerationSafetyState, ModerationSafetyStateReadback, ReportReason,
-    ReportStatus, ServerRole, ServerRoleAssignmentRecord, read_moderation_safety_state,
+    ReportStatus, RoleplayPolicyEvaluationRecord, RoleplayPolicyMode, RoleplayPolicyRecord,
+    RoleplayPolicyVerdict, ServerRole, ServerRoleAssignmentRecord, read_moderation_safety_state,
 };
 use mcp_project_tools_multiplayer::manage_multiplayer_session;
 pub use mcp_project_tools_multiplayer::{
@@ -498,3 +499,7 @@ mod moderation_tests;
 #[cfg(test)]
 #[path = "mcp_project_admin_tests.rs"]
 mod admin_tests;
+
+#[cfg(test)]
+#[path = "mcp_project_roleplay_policy_tests.rs"]
+mod roleplay_policy_tests;

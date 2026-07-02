@@ -6,7 +6,7 @@ use super::super::{
 };
 use super::mcp_project_moderation_types::{
     AccessRuleKind, AdminActionKind, ContentReportRecord, ModerationSafetyArgs,
-    ModerationSafetyState, ReportStatus, ServerRole,
+    ModerationSafetyState, ReportStatus, RoleplayPolicyVerdict, ServerRole,
 };
 use super::mcp_project_moderation_validation::{moderation_error, validate_id};
 
@@ -140,6 +140,8 @@ pub fn refresh_counts(state: &mut ModerationSafetyState) {
     state.access_rule_count = state.access_rules.len();
     state.connection_decision_count = state.connection_decisions.len();
     state.host_control_count = state.host_controls.len();
+    state.roleplay_policy_count = state.roleplay_policies.len();
+    state.roleplay_evaluation_count = state.roleplay_evaluations.len();
     state.open_report_count = state
         .reports
         .iter()
@@ -159,6 +161,21 @@ pub fn refresh_counts(state: &mut ModerationSafetyState) {
         .access_rules
         .iter()
         .filter(|rule| rule.active && rule.rule_kind == AccessRuleKind::Ban)
+        .count();
+    state.active_roleplay_policy_count = state
+        .roleplay_policies
+        .iter()
+        .filter(|policy| policy.active)
+        .count();
+    state.reward_verdict_count = state
+        .roleplay_evaluations
+        .iter()
+        .filter(|evaluation| evaluation.verdict == RoleplayPolicyVerdict::Reward)
+        .count();
+    state.punishment_verdict_count = state
+        .roleplay_evaluations
+        .iter()
+        .filter(|evaluation| evaluation.verdict == RoleplayPolicyVerdict::Punish)
         .count();
 }
 
@@ -186,6 +203,18 @@ pub fn affected_ids(state: &ModerationSafetyState) -> Vec<String> {
                 .host_controls
                 .iter()
                 .map(|control| control.control_id.clone()),
+        )
+        .chain(
+            state
+                .roleplay_policies
+                .iter()
+                .map(|policy| policy.policy_id.clone()),
+        )
+        .chain(
+            state
+                .roleplay_evaluations
+                .iter()
+                .map(|evaluation| evaluation.evaluation_id.clone()),
         )
         .collect::<Vec<_>>();
     if ids.is_empty() {

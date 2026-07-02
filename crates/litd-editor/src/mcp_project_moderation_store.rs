@@ -48,10 +48,15 @@ pub fn load_or_create_moderation_state(
             access_rule_count: 0,
             connection_decision_count: 0,
             host_control_count: 0,
+            roleplay_policy_count: 0,
+            roleplay_evaluation_count: 0,
             open_report_count: 0,
             active_restriction_count: 0,
             allow_rule_count: 0,
             ban_rule_count: 0,
+            active_roleplay_policy_count: 0,
+            reward_verdict_count: 0,
+            punishment_verdict_count: 0,
             reports: Vec::new(),
             role_assignments: Vec::new(),
             admin_actions: Vec::new(),
@@ -59,6 +64,8 @@ pub fn load_or_create_moderation_state(
             access_rules: Vec::new(),
             connection_decisions: Vec::new(),
             host_controls: Vec::new(),
+            roleplay_policies: Vec::new(),
+            roleplay_evaluations: Vec::new(),
         };
         validate_moderation_state(&state)?;
         Ok(state)
