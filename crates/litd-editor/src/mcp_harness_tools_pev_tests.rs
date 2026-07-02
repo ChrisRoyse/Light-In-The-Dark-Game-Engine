@@ -179,7 +179,7 @@ fn run_edge_case(
     turns: Value,
 ) -> (
     crate::mcp_harness_tools::HarnessPevTranscriptRecord,
-    super::mcp_harness_tools_store::McpHarnessStateReadback,
+    crate::mcp_harness_tools::mcp_harness_tools_store::McpHarnessStateReadback,
 ) {
     let root = test_root(name);
     clean_dir(&root);

@@ -12,12 +12,14 @@ use super::{
     HarnessAssertionVerdict, HarnessBotDriveRecord, HarnessCalyxSignalsRecord, HarnessEventRecord,
     HarnessOracleRunRecord, HarnessPevRunRecord, HarnessPevTranscriptRecord,
     HarnessPevTranscriptTurn, HarnessRunRecord, HarnessScreenshotDiffRecord,
-    HarnessSnapshotBranchRecord, mcp_harness_tools_calyx_signals::validate_calyx_signals_record,
+    HarnessSnapshotBranchRecord,
+    mcp_harness_tools_calyx_signals::validate_calyx_signals_record,
     mcp_harness_tools_run_support::validate_run_record,
+    mcp_harness_tools_sandbox::{HarnessSandboxBatchRecord, validate_sandbox_batch_record},
 };
 
-pub const MCP_HARNESS_STATE_SCHEMA: &str = "litd.mcp.agent_harness.state.v4";
-pub const MCP_HARNESS_LEDGER_SCHEMA: &str = "litd.mcp.agent_harness.ledger.v4";
+pub const MCP_HARNESS_STATE_SCHEMA: &str = "litd.mcp.agent_harness.state.v5";
+pub const MCP_HARNESS_LEDGER_SCHEMA: &str = "litd.mcp.agent_harness.ledger.v5";
 
 const HARNESS_ASTER_COLLECTION: &str = "litd_agent_harness";
 const HARNESS_LEDGER_COLUMN: &[u8] = b"agent_harness_ledger_json";
@@ -33,6 +35,8 @@ pub struct McpHarnessState {
     pub source_of_truth: String,
     pub update_count: u64,
     pub runs: Vec<HarnessRunRecord>,
+    #[serde(default)]
+    pub sandbox_batches: Vec<HarnessSandboxBatchRecord>,
     pub snapshots: Vec<HarnessSnapshotBranchRecord>,
     pub assertions: Vec<HarnessAssertionVerdict>,
     pub oracle_runs: Vec<HarnessOracleRunRecord>,
@@ -107,6 +111,7 @@ impl McpHarnessState {
             source_of_truth: "MCP agent harness state JSON + Aster ledger rows".to_string(),
             update_count: 0,
             runs: Vec::new(),
+            sandbox_batches: Vec::new(),
             snapshots: Vec::new(),
             assertions: Vec::new(),
             oracle_runs: Vec::new(),
@@ -284,6 +289,9 @@ pub fn validate_mcp_harness_state(state: &McpHarnessState) -> Result<(), EngineE
     }
     for run in &state.runs {
         validate_run_record(run)?;
+    }
+    for batch in &state.sandbox_batches {
+        validate_sandbox_batch_record(batch)?;
     }
     Ok(())
 }

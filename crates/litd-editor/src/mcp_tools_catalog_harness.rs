@@ -10,7 +10,7 @@ pub(super) fn agent_harness_domain() -> McpToolDomainGroup {
         "agent_harness",
         "Agent playtest harness tools",
         1178,
-        &[1167, 1169, 1171, 1176, 1177],
+        &[1167, 1169, 1170, 1171, 1176, 1177],
         &["editor.play", "editor.fsv", "editor.agents"],
         "egui://editor.harness",
         &["litd.editor.harness"],
@@ -25,6 +25,12 @@ pub(super) fn agent_harness_domain() -> McpToolDomainGroup {
                 "editor.harness.run_headless",
                 "Run a deterministic no-render fixed-tick or until-condition harness simulation",
                 "egui://editor.harness/run_headless",
+                "litd.editor.harness.read_harness",
+            ),
+            mut_tool(
+                "editor.harness.run_sandboxes",
+                "Run isolated deterministic sandbox variants from one stored run",
+                "egui://editor.harness/run_sandboxes",
                 "litd.editor.harness.read_harness",
             ),
             mut_tool(

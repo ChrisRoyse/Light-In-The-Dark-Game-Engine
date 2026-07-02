@@ -16,6 +16,7 @@ use self::{
         harness_route, output, parse_args, upsert_by, validate_mutating_route,
     },
     mcp_harness_tools_pev_loop::build_pev_loop_transcript,
+    mcp_harness_tools_sandbox::run_sandboxes,
     mcp_harness_tools_store::{
         McpHarnessLedgerReadback, McpHarnessState, McpHarnessStateReadback,
         load_or_create_mcp_harness_state, write_mcp_harness_ledger, write_mcp_harness_state,
@@ -37,6 +38,8 @@ mod mcp_harness_tools_helpers;
 mod mcp_harness_tools_pev_loop;
 #[path = "mcp_harness_tools_run_support.rs"]
 mod mcp_harness_tools_run_support;
+#[path = "mcp_harness_tools_sandbox.rs"]
+mod mcp_harness_tools_sandbox;
 #[path = "mcp_harness_tools_store.rs"]
 pub(crate) mod mcp_harness_tools_store;
 #[path = "mcp_harness_tools_types.rs"]
@@ -45,6 +48,10 @@ mod mcp_harness_tools_types;
 mod mcp_harness_tools_validation;
 
 pub use mcp_harness_tools_pev_loop::validate_harness_pev_transcript;
+pub use mcp_harness_tools_sandbox::{
+    HarnessSandboxBatchRecord, HarnessSandboxInput, HarnessSandboxResult, HarnessSandboxStatus,
+    RunSandboxesHarnessArgs,
+};
 pub use mcp_harness_tools_store::{
     MCP_HARNESS_LEDGER_SCHEMA, MCP_HARNESS_STATE_SCHEMA, McpHarnessLedger,
     read_mcp_harness_aster_ledger, read_mcp_harness_ledger, read_mcp_harness_state,
@@ -53,6 +60,7 @@ pub use mcp_harness_tools_store::{
 pub use mcp_harness_tools_types::*;
 
 pub const RUN_HEADLESS_TOOL: &str = "litd.editor.harness.run_headless";
+pub const RUN_SANDBOXES_TOOL: &str = "litd.editor.harness.run_sandboxes";
 pub const SNAPSHOT_BRANCH_TOOL: &str = "litd.editor.harness.snapshot_restore_branch";
 pub const ASSERT_STATE_TOOL: &str = "litd.editor.harness.assert_state";
 pub const READ_EVENTS_TOOL: &str = "litd.editor.harness.read_events";
@@ -80,6 +88,7 @@ pub fn call_mcp_harness_tool(
     let route = harness_route(tool_name)?;
     match tool_name {
         RUN_HEADLESS_TOOL => run_headless(route, arguments),
+        RUN_SANDBOXES_TOOL => run_sandboxes(route, arguments),
         SNAPSHOT_BRANCH_TOOL => snapshot_restore_branch(route, arguments),
         ASSERT_STATE_TOOL => assert_state(route, arguments),
         READ_EVENTS_TOOL => read_events(route, arguments),
@@ -406,7 +415,7 @@ fn read_harness(
     ))
 }
 
-fn finish_mutation(
+pub(super) fn finish_mutation(
     route: McpDomainTool,
     context: HarnessMutationContext,
     state: McpHarnessState,
@@ -465,11 +474,11 @@ fn finish_mutation_with_transcript(
     ))
 }
 
-fn load_state(context: &HarnessMutationContext) -> Result<McpHarnessState, EngineError> {
+pub(super) fn load_state(context: &HarnessMutationContext) -> Result<McpHarnessState, EngineError> {
     load_or_create_mcp_harness_state(&context.state_path, &context.state_id)
 }
 
-fn find_run<'a>(
+pub(super) fn find_run<'a>(
     state: &'a McpHarnessState,
     run_id: &str,
 ) -> Result<&'a HarnessRunRecord, EngineError> {
@@ -483,14 +492,5 @@ fn find_run<'a>(
 }
 
 #[cfg(test)]
-#[path = "mcp_harness_tools_calyx_tests.rs"]
-mod calyx_tests;
-#[cfg(test)]
-#[path = "mcp_harness_tools_pev_tests.rs"]
-mod pev_tests;
-#[cfg(test)]
-#[path = "mcp_harness_tools_run_tests.rs"]
-mod run_tests;
-#[cfg(test)]
-#[path = "mcp_harness_tools_tests.rs"]
-mod tests;
+#[path = "mcp_harness_tools_test_modules.rs"]
+mod test_modules;
