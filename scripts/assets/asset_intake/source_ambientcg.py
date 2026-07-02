@@ -9,7 +9,7 @@ from typing import Any
 from .config import AMBIENTCG_API
 from .models import Candidate, DownloadItem, SourcePolicy
 from .net import declared_content_length, fetch_json, resolve_single_redirect
-from .utils import filename_from_url, safe_rel_path, score_asset, source_policy
+from .utils import filename_from_url, safe_rel_path, sanitize_component, score_asset, source_policy
 
 
 def ambient_fetch_assets(params: dict[str, str], user_agent: str) -> list[dict[str, Any]]:

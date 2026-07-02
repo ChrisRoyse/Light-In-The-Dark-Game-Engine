@@ -132,10 +132,10 @@ def assert_under(parent: Path, child: Path) -> None:
 def download_item(vault_root: Path, item: DownloadItem, user_agent: str, retries: int) -> DownloadResult:
     destination = vault_root / item.destination
     assert_under(vault_root, destination)
-    destination.parent.mkdir(parents=True, exist_ok=True)
+    _mkdir(destination.parent)
 
-    if destination.exists():
-        actual_size = destination.stat().st_size
+    if _path_exists(destination):
+        actual_size = _path_stat(destination).st_size
         if actual_size != item.declared_size:
             raise RuntimeError(
                 f"Existing file size mismatch for {destination}: expected {item.declared_size}, got {actual_size}"
@@ -147,7 +147,7 @@ def download_item(vault_root: Path, item: DownloadItem, user_agent: str, retries
         return DownloadResult(item, "existing_verified", actual_size, sha, md5_actual)
 
     part = destination.with_name(destination.name + ".part")
-    if part.exists():
+    if _path_exists(part):
         raise RuntimeError(f"Partial download exists and must be inspected or removed manually: {part}")
 
     last_error: Exception | None = None
@@ -157,7 +157,9 @@ def download_item(vault_root: Path, item: DownloadItem, user_agent: str, retries
         bytes_written = 0
         try:
             request = urllib.request.Request(item.url, headers={"User-Agent": user_agent})
-            with urllib.request.urlopen(request, timeout=120) as response, part.open("wb") as output:
+            with urllib.request.urlopen(request, timeout=120) as response, open(
+                _filesystem_path(part), "wb"
+            ) as output:
                 while True:
                     chunk = response.read(1024 * 1024)
                     if not chunk:
@@ -174,13 +176,13 @@ def download_item(vault_root: Path, item: DownloadItem, user_agent: str, retries
             md5_actual = md5.hexdigest() if md5 is not None else None
             if item.md5 is not None and md5_actual != item.md5:
                 raise RuntimeError(f"Downloaded md5 mismatch for {destination}: expected {item.md5}, got {md5_actual}")
-            part.replace(destination)
+            os.replace(_filesystem_path(part), _filesystem_path(destination))
             logging.info("downloaded %s (%s bytes)", destination, bytes_written)
             return DownloadResult(item, "downloaded", bytes_written, sha.hexdigest(), md5_actual)
         except Exception as exc:
             last_error = exc
-            if part.exists():
-                part.unlink()
+            if _path_exists(part):
+                os.unlink(_filesystem_path(part))
             logging.warning("download attempt %s/%s failed for %s: %s", attempt, retries, item.url, exc)
             if attempt < retries:
                 time.sleep(1.5 * attempt)

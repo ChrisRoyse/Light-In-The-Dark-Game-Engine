@@ -9,7 +9,7 @@ from typing import Any
 from .config import POLYHAVEN_API
 from .models import Candidate, DownloadItem, SourcePolicy
 from .net import fetch_json
-from .utils import filename_from_url, score_asset, source_policy
+from .utils import filename_from_url, safe_rel_path, sanitize_component, score_asset, source_policy
 
 
 def exact_poly_file(files: dict[str, Any], top_key: str, resolution: str, extension: str) -> dict[str, Any]:
