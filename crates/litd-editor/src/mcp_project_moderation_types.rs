@@ -12,6 +12,9 @@ pub enum ModerationSafetyAction {
     ResolveReport,
     SubmitAppeal,
     DecideAppeal,
+    SetAccessRule,
+    EvaluateConnection,
+    RecordHostControl,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,6 +66,23 @@ pub enum AppealStatus {
     Modified,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AccessRuleKind {
+    Allow,
+    Ban,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HostControlKind {
+    Kick,
+    Mute,
+    Ban,
+    LockWorld,
+    UnlockWorld,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModerationSafetyArgs {
     pub request_id: String,
@@ -83,6 +103,12 @@ pub struct ModerationSafetyArgs {
     pub report_id: Option<String>,
     #[serde(default)]
     pub action_id: Option<String>,
+    #[serde(default)]
+    pub rule_id: Option<String>,
+    #[serde(default)]
+    pub decision_id: Option<String>,
+    #[serde(default)]
+    pub control_id: Option<String>,
     #[serde(default)]
     pub assignment_id: Option<String>,
     #[serde(default)]
@@ -121,6 +147,10 @@ pub struct ModerationSafetyArgs {
     pub appeal_text: Option<String>,
     #[serde(default)]
     pub appeal_status: Option<AppealStatus>,
+    #[serde(default)]
+    pub access_rule_kind: Option<AccessRuleKind>,
+    #[serde(default)]
+    pub host_control_kind: Option<HostControlKind>,
     #[serde(default)]
     pub decision_note: Option<String>,
 }
@@ -177,6 +207,38 @@ pub struct ModerationAppealRecord {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccessRuleRecord {
+    pub rule_id: String,
+    pub lobby_id: String,
+    pub account_id: String,
+    pub rule_kind: AccessRuleKind,
+    pub reason: String,
+    pub set_by_account_id: String,
+    pub active: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConnectionDecisionRecord {
+    pub decision_id: String,
+    pub lobby_id: String,
+    pub account_id: String,
+    pub evaluated_by_account_id: String,
+    pub allowed: bool,
+    pub reasons: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HostControlRecord {
+    pub control_id: String,
+    pub lobby_id: String,
+    pub actor_account_id: String,
+    pub target_account_id: Option<String>,
+    pub control_kind: HostControlKind,
+    pub reason: String,
+    pub action_id: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModerationSafetyState {
     pub schema: String,
     pub issue: u32,
@@ -189,12 +251,20 @@ pub struct ModerationSafetyState {
     pub role_assignment_count: usize,
     pub admin_action_count: usize,
     pub appeal_count: usize,
+    pub access_rule_count: usize,
+    pub connection_decision_count: usize,
+    pub host_control_count: usize,
     pub open_report_count: usize,
     pub active_restriction_count: usize,
+    pub allow_rule_count: usize,
+    pub ban_rule_count: usize,
     pub reports: Vec<ContentReportRecord>,
     pub role_assignments: Vec<ServerRoleAssignmentRecord>,
     pub admin_actions: Vec<AdminActionRecord>,
     pub appeals: Vec<ModerationAppealRecord>,
+    pub access_rules: Vec<AccessRuleRecord>,
+    pub connection_decisions: Vec<ConnectionDecisionRecord>,
+    pub host_controls: Vec<HostControlRecord>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

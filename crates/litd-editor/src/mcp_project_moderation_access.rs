@@ -5,8 +5,8 @@ use super::super::{
     read_social_graph_state,
 };
 use super::mcp_project_moderation_types::{
-    AdminActionKind, ContentReportRecord, ModerationSafetyArgs, ModerationSafetyState,
-    ReportStatus, ServerRole,
+    AccessRuleKind, AdminActionKind, ContentReportRecord, ModerationSafetyArgs,
+    ModerationSafetyState, ReportStatus, ServerRole,
 };
 use super::mcp_project_moderation_validation::{moderation_error, validate_id};
 
@@ -137,6 +137,9 @@ pub fn refresh_counts(state: &mut ModerationSafetyState) {
     state.role_assignment_count = state.role_assignments.len();
     state.admin_action_count = state.admin_actions.len();
     state.appeal_count = state.appeals.len();
+    state.access_rule_count = state.access_rules.len();
+    state.connection_decision_count = state.connection_decisions.len();
+    state.host_control_count = state.host_controls.len();
     state.open_report_count = state
         .reports
         .iter()
@@ -146,6 +149,16 @@ pub fn refresh_counts(state: &mut ModerationSafetyState) {
         .admin_actions
         .iter()
         .filter(|action| action.active)
+        .count();
+    state.allow_rule_count = state
+        .access_rules
+        .iter()
+        .filter(|rule| rule.active && rule.rule_kind == AccessRuleKind::Allow)
+        .count();
+    state.ban_rule_count = state
+        .access_rules
+        .iter()
+        .filter(|rule| rule.active && rule.rule_kind == AccessRuleKind::Ban)
         .count();
 }
 
@@ -161,6 +174,19 @@ pub fn affected_ids(state: &ModerationSafetyState) -> Vec<String> {
                 .map(|action| action.action_id.clone()),
         )
         .chain(state.appeals.iter().map(|appeal| appeal.appeal_id.clone()))
+        .chain(state.access_rules.iter().map(|rule| rule.rule_id.clone()))
+        .chain(
+            state
+                .connection_decisions
+                .iter()
+                .map(|decision| decision.decision_id.clone()),
+        )
+        .chain(
+            state
+                .host_controls
+                .iter()
+                .map(|control| control.control_id.clone()),
+        )
         .collect::<Vec<_>>();
     if ids.is_empty() {
         ids.push(state.state_id.clone());

@@ -62,7 +62,8 @@ pub use mcp_project_tools_hub::{
 };
 use mcp_project_tools_moderation::manage_moderation_safety;
 pub use mcp_project_tools_moderation::{
-    AdminActionKind, AdminActionRecord, AppealStatus, ContentReportRecord,
+    AccessRuleKind, AccessRuleRecord, AdminActionKind, AdminActionRecord, AppealStatus,
+    ConnectionDecisionRecord, ContentReportRecord, HostControlKind, HostControlRecord,
     MODERATION_SAFETY_STATE_SCHEMA, MODERATION_SAFETY_TOOL, ModerationAppealRecord,
     ModerationSafetyAction, ModerationSafetyState, ModerationSafetyStateReadback, ReportReason,
     ReportStatus, ServerRole, ServerRoleAssignmentRecord, read_moderation_safety_state,
@@ -493,3 +494,7 @@ mod updates_tests;
 #[cfg(test)]
 #[path = "mcp_project_moderation_tests.rs"]
 mod moderation_tests;
+
+#[cfg(test)]
+#[path = "mcp_project_admin_tests.rs"]
+mod admin_tests;

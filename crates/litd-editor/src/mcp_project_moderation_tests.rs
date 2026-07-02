@@ -352,8 +352,13 @@ fn moderation_summary(paths: &ModerationPaths) -> Value {
         "role_assignment_count": state.as_ref().map(|s| s.state.role_assignment_count).unwrap_or(0),
         "admin_action_count": state.as_ref().map(|s| s.state.admin_action_count).unwrap_or(0),
         "appeal_count": state.as_ref().map(|s| s.state.appeal_count).unwrap_or(0),
+        "access_rule_count": state.as_ref().map(|s| s.state.access_rule_count).unwrap_or(0),
+        "connection_decision_count": state.as_ref().map(|s| s.state.connection_decision_count).unwrap_or(0),
+        "host_control_count": state.as_ref().map(|s| s.state.host_control_count).unwrap_or(0),
         "open_report_count": state.as_ref().map(|s| s.state.open_report_count).unwrap_or(0),
         "active_restriction_count": state.as_ref().map(|s| s.state.active_restriction_count).unwrap_or(0),
+        "allow_rule_count": state.as_ref().map(|s| s.state.allow_rule_count).unwrap_or(0),
+        "ban_rule_count": state.as_ref().map(|s| s.state.ban_rule_count).unwrap_or(0),
         "report_status": state.as_ref().and_then(|s| s.state.reports.first()).map(|r| format!("{:?}", r.status)).unwrap_or_default(),
         "appeal_status": state.as_ref().and_then(|s| s.state.appeals.first()).map(|a| format!("{:?}", a.status)).unwrap_or_default()
     })

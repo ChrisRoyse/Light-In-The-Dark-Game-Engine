@@ -45,12 +45,20 @@ pub fn load_or_create_moderation_state(
             role_assignment_count: 0,
             admin_action_count: 0,
             appeal_count: 0,
+            access_rule_count: 0,
+            connection_decision_count: 0,
+            host_control_count: 0,
             open_report_count: 0,
             active_restriction_count: 0,
+            allow_rule_count: 0,
+            ban_rule_count: 0,
             reports: Vec::new(),
             role_assignments: Vec::new(),
             admin_actions: Vec::new(),
             appeals: Vec::new(),
+            access_rules: Vec::new(),
+            connection_decisions: Vec::new(),
+            host_controls: Vec::new(),
         };
         validate_moderation_state(&state)?;
         Ok(state)

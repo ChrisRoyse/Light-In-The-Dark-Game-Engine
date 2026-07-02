@@ -5,17 +5,22 @@ use crate::mcp_tools::McpDomainTool;
 
 #[path = "mcp_project_moderation_access.rs"]
 mod mcp_project_moderation_access;
+#[path = "mcp_project_moderation_controls.rs"]
+mod mcp_project_moderation_controls;
 #[path = "mcp_project_moderation_store.rs"]
 mod mcp_project_moderation_store;
 #[path = "mcp_project_moderation_types.rs"]
 mod mcp_project_moderation_types;
 #[path = "mcp_project_moderation_validation.rs"]
 mod mcp_project_moderation_validation;
+#[path = "mcp_project_moderation_validation_access.rs"]
+mod mcp_project_moderation_validation_access;
 
 pub use self::{
     mcp_project_moderation_store::read_moderation_safety_state,
     mcp_project_moderation_types::{
-        AdminActionKind, AdminActionRecord, AppealStatus, ContentReportRecord,
+        AccessRuleKind, AccessRuleRecord, AdminActionKind, AdminActionRecord, AppealStatus,
+        ConnectionDecisionRecord, ContentReportRecord, HostControlKind, HostControlRecord,
         MODERATION_SAFETY_STATE_SCHEMA, MODERATION_SAFETY_TOOL, ModerationAppealRecord,
         ModerationSafetyAction, ModerationSafetyState, ModerationSafetyStateReadback, ReportReason,
         ReportStatus, ServerRole, ServerRoleAssignmentRecord,
@@ -28,6 +33,7 @@ use self::{
         ensure_published_content, ensure_social_account, find_report, find_report_mut,
         refresh_counts, require_role_for_action, required,
     },
+    mcp_project_moderation_controls::{evaluate_connection, record_host_control, set_access_rule},
     mcp_project_moderation_store::{
         load_or_create_moderation_state, write_moderation_safety_state,
     },
@@ -68,6 +74,13 @@ pub(super) fn manage_moderation_safety(
         ModerationSafetyAction::ResolveReport => resolve_report(&args, &mut moderation_state)?,
         ModerationSafetyAction::SubmitAppeal => submit_appeal(&args, &mut moderation_state)?,
         ModerationSafetyAction::DecideAppeal => decide_appeal(&args, &mut moderation_state)?,
+        ModerationSafetyAction::SetAccessRule => set_access_rule(&args, &mut moderation_state)?,
+        ModerationSafetyAction::EvaluateConnection => {
+            evaluate_connection(&args, &mut moderation_state)?
+        }
+        ModerationSafetyAction::RecordHostControl => {
+            record_host_control(&args, &mut moderation_state)?
+        }
     };
     refresh_counts(&mut moderation_state);
     let moderation_readback =

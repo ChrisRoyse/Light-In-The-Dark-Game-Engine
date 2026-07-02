@@ -6,9 +6,13 @@ use super::super::mcp_project_tools_validation::{
     validate_path, validate_request_identity, validate_single_line,
 };
 use super::mcp_project_moderation_types::{
-    AdminActionKind, AdminActionRecord, AppealStatus, ContentReportRecord, ModerationAppealRecord,
-    ModerationSafetyAction, ModerationSafetyArgs, ModerationSafetyState, ReportReason,
-    ReportStatus, ServerRole, ServerRoleAssignmentRecord,
+    AccessRuleKind, AdminActionKind, AdminActionRecord, AppealStatus, ContentReportRecord,
+    HostControlKind, ModerationAppealRecord, ModerationSafetyAction, ModerationSafetyArgs,
+    ModerationSafetyState, ReportReason, ReportStatus, ServerRole, ServerRoleAssignmentRecord,
+};
+use super::mcp_project_moderation_validation_access::{
+    require_access_rule, require_host_control, validate_access_rule, validate_connection_decision,
+    validate_host_control,
 };
 
 pub fn validate_moderation_args(args: &ModerationSafetyArgs) -> Result<(), EngineError> {
@@ -100,6 +104,39 @@ pub fn validate_moderation_args(args: &ModerationSafetyArgs) -> Result<(), Engin
             require_appeal_status(args.appeal_status)?;
             require_line("decision_note", args.decision_note.as_deref())?;
         }
+        ModerationSafetyAction::SetAccessRule => {
+            require_id("rule_id", args.rule_id.as_deref())?;
+            require_id("lobby_id", args.lobby_id.as_deref())?;
+            require_id("actor_account_id", args.actor_account_id.as_deref())?;
+            require_id("account_id", args.account_id.as_deref())?;
+            require_access_rule(args.access_rule_kind)?;
+            require_line("resolution_note", args.resolution_note.as_deref())?;
+        }
+        ModerationSafetyAction::EvaluateConnection => {
+            require_id("decision_id", args.decision_id.as_deref())?;
+            require_id("lobby_id", args.lobby_id.as_deref())?;
+            require_id("actor_account_id", args.actor_account_id.as_deref())?;
+            require_id("account_id", args.account_id.as_deref())?;
+        }
+        ModerationSafetyAction::RecordHostControl => {
+            require_id("control_id", args.control_id.as_deref())?;
+            require_id("lobby_id", args.lobby_id.as_deref())?;
+            require_id("actor_account_id", args.actor_account_id.as_deref())?;
+            require_host_control(args.host_control_kind)?;
+            if matches!(
+                args.host_control_kind,
+                Some(HostControlKind::Kick | HostControlKind::Mute | HostControlKind::Ban)
+            ) {
+                require_id("target_account_id", args.target_account_id.as_deref())?;
+            }
+            if let Some(value) = args.target_account_id.as_deref() {
+                validate_id("target_account_id", value)?;
+            }
+            require_line("resolution_note", args.resolution_note.as_deref())?;
+            if let Some(value) = args.action_id.as_deref() {
+                validate_id("action_id", value)?;
+            }
+        }
     }
     Ok(())
 }
@@ -117,6 +154,9 @@ pub fn validate_moderation_state(state: &ModerationSafetyState) -> Result<(), En
         || state.role_assignment_count != state.role_assignments.len()
         || state.admin_action_count != state.admin_actions.len()
         || state.appeal_count != state.appeals.len()
+        || state.access_rule_count != state.access_rules.len()
+        || state.connection_decision_count != state.connection_decisions.len()
+        || state.host_control_count != state.host_controls.len()
         || state.open_report_count
             != state
                 .reports
@@ -128,6 +168,18 @@ pub fn validate_moderation_state(state: &ModerationSafetyState) -> Result<(), En
                 .admin_actions
                 .iter()
                 .filter(|action| action.active)
+                .count()
+        || state.allow_rule_count
+            != state
+                .access_rules
+                .iter()
+                .filter(|rule| rule.active && rule.rule_kind == AccessRuleKind::Allow)
+                .count()
+        || state.ban_rule_count
+            != state
+                .access_rules
+                .iter()
+                .filter(|rule| rule.active && rule.rule_kind == AccessRuleKind::Ban)
                 .count()
     {
         return Err(moderation_error(
@@ -178,6 +230,38 @@ pub fn validate_moderation_state(state: &ModerationSafetyState) -> Result<(), En
         }
         if !appeals.insert(appeal.appeal_id.as_str()) {
             return Err(moderation_error("appeals", "duplicate appeal_id"));
+        }
+    }
+    let mut access_rules = BTreeSet::new();
+    for rule in &state.access_rules {
+        validate_access_rule(rule)?;
+        if !access_rules.insert(rule.rule_id.as_str()) {
+            return Err(moderation_error("access_rules", "duplicate rule_id"));
+        }
+    }
+    let mut decisions = BTreeSet::new();
+    for decision in &state.connection_decisions {
+        validate_connection_decision(decision)?;
+        if !decisions.insert(decision.decision_id.as_str()) {
+            return Err(moderation_error(
+                "connection_decisions",
+                "duplicate decision_id",
+            ));
+        }
+    }
+    let mut controls = BTreeSet::new();
+    for control in &state.host_controls {
+        validate_host_control(control)?;
+        if !controls.insert(control.control_id.as_str()) {
+            return Err(moderation_error("host_controls", "duplicate control_id"));
+        }
+        if let Some(action_id) = control.action_id.as_deref() {
+            if !actions.contains(action_id) {
+                return Err(moderation_error(
+                    "host_control.action_id",
+                    "host control action_id must reference an existing admin action",
+                ));
+            }
         }
     }
     Ok(())
