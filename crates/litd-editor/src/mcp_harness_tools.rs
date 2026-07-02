@@ -9,8 +9,7 @@ use crate::mcp_tools::McpDomainTool;
 use self::{
     mcp_harness_tools_assertions::build_assertion_verdict,
     mcp_harness_tools_build::{
-        build_bot_record, build_oracle_record, build_run_record, build_screenshot_diff_record,
-        build_snapshot_branch_record,
+        build_bot_record, build_oracle_record, build_run_record, build_snapshot_branch_record,
     },
     mcp_harness_tools_calyx_signals::{build_calyx_signals_record, validate_calyx_signals_record},
     mcp_harness_tools_feedback::{
@@ -35,6 +34,7 @@ use self::{
         validate_oracle_args, validate_pev_args, validate_read_events_args, validate_run_args,
         validate_screenshot_args, validate_snapshot_args,
     },
+    mcp_harness_tools_visual::build_screenshot_diff_record,
 };
 
 #[path = "mcp_harness_tools_assertions.rs"]
@@ -61,6 +61,8 @@ pub(crate) mod mcp_harness_tools_store;
 mod mcp_harness_tools_types;
 #[path = "mcp_harness_tools_validation.rs"]
 mod mcp_harness_tools_validation;
+#[path = "mcp_harness_tools_visual.rs"]
+mod mcp_harness_tools_visual;
 
 pub use mcp_harness_tools_pev_loop::validate_harness_pev_transcript;
 pub use mcp_harness_tools_sandbox::{
@@ -301,7 +303,7 @@ fn screenshot_diff(
         route,
         args.context,
         state,
-        "read PNG screenshot bytes and recorded a deterministic byte-diff verdict",
+        "rendered/read PNG screenshots and recorded decoded-pixel visual diff metrics",
         vec![record.diff_id.clone()],
         json!({ "screenshot_diff": record }),
     )

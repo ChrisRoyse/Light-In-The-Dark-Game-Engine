@@ -12,3 +12,5 @@ mod run_tests;
 mod sandbox_tests;
 #[path = "mcp_harness_tools_tests.rs"]
 mod tests;
+#[path = "mcp_harness_tools_visual_tests.rs"]
+mod visual_tests;

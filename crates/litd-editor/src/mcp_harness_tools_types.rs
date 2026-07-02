@@ -80,6 +80,14 @@ pub struct ScreenshotDiffHarnessArgs {
     pub baseline_path: String,
     pub candidate_path: String,
     pub max_changed_bytes: u64,
+    #[serde(default)]
+    pub max_mean_abs_error: f32,
+    #[serde(default)]
+    pub render_reference_scene: bool,
+    #[serde(default)]
+    pub render_width: Option<u32>,
+    #[serde(default)]
+    pub render_height: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -344,12 +352,23 @@ pub struct HarnessScreenshotDiffRecord {
     pub diff_id: String,
     pub baseline_path: String,
     pub candidate_path: String,
+    pub source_of_truth: String,
     pub baseline_sha256: String,
     pub candidate_sha256: String,
     pub baseline_bytes: u64,
     pub candidate_bytes: u64,
+    pub width: u32,
+    pub height: u32,
+    pub pixel_count: u64,
     pub changed_bytes: u64,
+    pub changed_pixels: u64,
     pub max_changed_bytes: u64,
+    pub mean_abs_error: f32,
+    pub mean_luma_error: f32,
+    pub rms_error: f32,
+    pub max_channel_delta: u8,
+    pub max_mean_abs_error: f32,
+    pub render_reference_scene: bool,
     pub verdict: String,
 }
 

@@ -81,7 +81,30 @@ pub fn validate_screenshot_args(args: &ScreenshotDiffHarnessArgs) -> Result<(), 
     validate_context(&args.context)?;
     validate_token("diff_id", &args.diff_id)?;
     validate_path_string("baseline_path", &args.baseline_path)?;
-    validate_path_string("candidate_path", &args.candidate_path)
+    validate_path_string("candidate_path", &args.candidate_path)?;
+    if !args.max_mean_abs_error.is_finite() || args.max_mean_abs_error < 0.0 {
+        return invalid_harness(
+            "screenshot.max_mean_abs_error",
+            "max_mean_abs_error must be finite and non-negative",
+        );
+    }
+    if args.render_reference_scene {
+        let width = args.render_width.ok_or_else(|| {
+            invalid_harness::<()>("screenshot.render_width", "render_width is required")
+                .unwrap_err()
+        })?;
+        let height = args.render_height.ok_or_else(|| {
+            invalid_harness::<()>("screenshot.render_height", "render_height is required")
+                .unwrap_err()
+        })?;
+        if width < 320 || height < 180 {
+            return invalid_harness(
+                "screenshot.render_dimensions",
+                "rendered reference-scene screenshots require at least 320x180",
+            );
+        }
+    }
+    Ok(())
 }
 
 pub fn validate_calyx_args(args: &CalyxSignalsHarnessArgs) -> Result<(), EngineError> {

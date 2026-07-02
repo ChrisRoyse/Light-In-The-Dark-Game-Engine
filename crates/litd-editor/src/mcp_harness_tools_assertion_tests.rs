@@ -191,7 +191,7 @@ fn issue1171_declarative_assertions_read_real_snapshot_actuals() {
     );
 
     let state = read_mcp_harness_state(&state_path).unwrap();
-    assert_eq!(state.state.schema, "litd.mcp.agent_harness.state.v7");
+    assert_eq!(state.state.schema, "litd.mcp.agent_harness.state.v8");
     assert_eq!(state.state.assertions.len(), 3);
     assert_eq!(state.state.assertions[0].passed_count, 2);
     assert_eq!(state.state.assertions[1].failed_count, 1);

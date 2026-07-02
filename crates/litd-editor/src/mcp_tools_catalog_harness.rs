@@ -10,7 +10,7 @@ pub(super) fn agent_harness_domain() -> McpToolDomainGroup {
         "agent_harness",
         "Agent playtest harness tools",
         1178,
-        &[1167, 1169, 1170, 1171, 1172, 1176, 1177],
+        &[1167, 1169, 1170, 1171, 1172, 1175, 1176, 1177],
         &["editor.play", "editor.fsv", "editor.agents"],
         "egui://editor.harness",
         &["litd.editor.harness"],
@@ -64,7 +64,7 @@ pub(super) fn agent_harness_domain() -> McpToolDomainGroup {
             ),
             mut_tool(
                 "editor.harness.screenshot_diff",
-                "Read PNG screenshots and persist a byte-diff verdict",
+                "Render or read screenshots and persist perceptual pixel-diff verdicts",
                 "egui://editor.harness/screenshot_diff",
                 "litd.editor.harness.read_harness",
             ),

@@ -1,5 +1,3 @@
-use std::fs;
-
 use litd_engine::{
     EngineError,
     math::{Fixed, FixedVec3},
@@ -13,8 +11,7 @@ use crate::{mcp_project_tools::read_litdworld_project, play::PlaySession};
 use super::{
     DriveBotHarnessArgs, HarnessBotDriveRecord, HarnessOracleCheck, HarnessOracleKind,
     HarnessOracleRunRecord, HarnessRunMode, HarnessRunRecord, HarnessRunRenderMode,
-    HarnessRunUntilCondition, HarnessScreenshotDiffRecord, HarnessSnapshotBranchRecord,
-    ScreenshotDiffHarnessArgs, mcp_harness_tools_store::sha256_hex,
+    HarnessRunUntilCondition, HarnessSnapshotBranchRecord,
     mcp_harness_tools_validation::invalid_harness,
 };
 
@@ -191,37 +188,6 @@ pub(super) fn build_bot_record(
     })
 }
 
-pub(super) fn build_screenshot_diff_record(
-    args: &ScreenshotDiffHarnessArgs,
-) -> Result<HarnessScreenshotDiffRecord, EngineError> {
-    let baseline = fs::read(&args.baseline_path).map_err(|error| {
-        invalid_harness::<()>("screenshot.baseline.read", error.to_string()).unwrap_err()
-    })?;
-    let candidate = fs::read(&args.candidate_path).map_err(|error| {
-        invalid_harness::<()>("screenshot.candidate.read", error.to_string()).unwrap_err()
-    })?;
-    validate_png("baseline", &baseline)?;
-    validate_png("candidate", &candidate)?;
-    let changed = changed_bytes(&baseline, &candidate);
-    Ok(HarnessScreenshotDiffRecord {
-        diff_id: args.diff_id.clone(),
-        baseline_path: args.baseline_path.clone(),
-        candidate_path: args.candidate_path.clone(),
-        baseline_sha256: sha256_hex(&baseline),
-        candidate_sha256: sha256_hex(&candidate),
-        baseline_bytes: baseline.len() as u64,
-        candidate_bytes: candidate.len() as u64,
-        changed_bytes: changed,
-        max_changed_bytes: args.max_changed_bytes,
-        verdict: if changed <= args.max_changed_bytes {
-            "passed"
-        } else {
-            "failed"
-        }
-        .to_string(),
-    })
-}
-
 fn evaluate_oracle(
     oracle: HarnessOracleKind,
     run: &HarnessRunRecord,
@@ -255,21 +221,4 @@ fn evaluate_oracle(
         },
     };
     Ok(check)
-}
-
-fn changed_bytes(left: &[u8], right: &[u8]) -> u64 {
-    let common = left
-        .iter()
-        .zip(right.iter())
-        .filter(|(a, b)| a != b)
-        .count() as u64;
-    common + left.len().abs_diff(right.len()) as u64
-}
-
-fn validate_png(label: &str, bytes: &[u8]) -> Result<(), EngineError> {
-    const PNG_SIG: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
-    if !bytes.starts_with(PNG_SIG) {
-        return invalid_harness(format!("screenshot.{label}.format"), "file is not a PNG");
-    }
-    Ok(())
 }

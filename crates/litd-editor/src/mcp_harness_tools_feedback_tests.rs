@@ -180,7 +180,7 @@ fn issue1172_feedback_stream_persists_actionable_records_and_edges() {
     assert_eq!(events.result["events"].as_array().unwrap().len(), 3);
 
     let state = read_mcp_harness_state(&state_path).unwrap();
-    assert_eq!(state.state.schema, "litd.mcp.agent_harness.state.v7");
+    assert_eq!(state.state.schema, "litd.mcp.agent_harness.state.v8");
     assert_eq!(state.event_count, 3);
     assert_eq!(state.state.events[1].feedback.len(), 3);
     assert_eq!(state.state.events[2].feedback.len(), 3);
