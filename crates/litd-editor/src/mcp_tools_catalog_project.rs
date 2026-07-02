@@ -10,7 +10,7 @@ pub(super) fn project_playtest_domain() -> McpToolDomainGroup {
         "project_playtest",
         "Project lifecycle, playtest, package, and delivery tools",
         926,
-        &[738, 805, 1156, 1158],
+        &[738, 805, 1156, 1157, 1158],
         &["editor.play", "editor.project"],
         "egui://editor.project",
         &["litd.editor.play", "litd.editor.project"],
@@ -135,6 +135,12 @@ pub(super) fn project_playtest_domain() -> McpToolDomainGroup {
                 "editor.project.deliver_litdgame",
                 "Store and install a published .litdgame by verified content address",
                 "egui://editor.project/deliver_litdgame",
+                "litd.editor.project.read_project",
+            ),
+            mut_tool(
+                "editor.project.open_hub_launcher",
+                "Browse, search, inspect install status, and launch installed community games",
+                "egui://editor.project/hub_launcher",
                 "litd.editor.project.read_project",
             ),
             read_tool(

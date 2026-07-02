@@ -20,6 +20,8 @@ use self::mcp_project_tools_store::{
 
 #[path = "mcp_project_tools_delivery.rs"]
 mod mcp_project_tools_delivery;
+#[path = "mcp_project_tools_hub.rs"]
+mod mcp_project_tools_hub;
 #[path = "mcp_project_tools_publish.rs"]
 mod mcp_project_tools_publish;
 #[path = "mcp_project_tools_store.rs"]
@@ -35,6 +37,11 @@ pub use mcp_project_tools_delivery::{
     DeliveryStoreManifestReadback, InstalledGameRecord, LITDGAME_INSTALL_MANIFEST_SCHEMA,
     LitdGameInstallManifest, LitdGameInstallManifestReadback, read_delivery_store_manifest,
     read_litdgame_install_manifest,
+};
+use mcp_project_tools_hub::open_hub_launcher;
+pub use mcp_project_tools_hub::{
+    HUB_LAUNCHER_STATE_SCHEMA, HUB_LAUNCHER_TOOL, HubGameCard, HubLaunchRecord, HubLauncherState,
+    HubLauncherStateReadback, read_hub_launcher_state,
 };
 use mcp_project_tools_publish::{package_project, publish_litdgame};
 pub use mcp_project_tools_store::{
@@ -80,6 +87,7 @@ pub fn call_mcp_project_tool(
         PACKAGE_LITDGAME_TOOL => package_litdgame(route, arguments),
         PUBLISH_LITDGAME_TOOL => publish_litdgame(route, arguments),
         DELIVERY_LITDGAME_TOOL => deliver_litdgame(route, arguments),
+        HUB_LAUNCHER_TOOL => open_hub_launcher(route, arguments),
         READ_PROJECT_TOOL => read_project(route, arguments),
         other => Err(invalid_mcp_project(
             "tool_name",
@@ -413,3 +421,7 @@ mod publish_tests;
 #[cfg(test)]
 #[path = "mcp_project_delivery_tests.rs"]
 mod delivery_tests;
+
+#[cfg(test)]
+#[path = "mcp_project_hub_tests.rs"]
+mod hub_tests;
