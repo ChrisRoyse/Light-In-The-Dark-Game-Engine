@@ -9,6 +9,7 @@ pub mod diagnostics;
 pub mod ecs;
 pub mod error;
 pub mod forge_compute;
+pub mod game_package;
 pub mod gpu;
 pub mod input;
 pub mod live_world_forecast;
@@ -26,6 +27,8 @@ pub mod what_if_preview;
 mod anneal_optimization_tests;
 #[cfg(test)]
 mod forge_compute_tests;
+#[cfg(test)]
+mod game_package_tests;
 #[cfg(test)]
 mod live_world_forecast_tests;
 #[cfg(test)]

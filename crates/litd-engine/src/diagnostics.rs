@@ -85,6 +85,7 @@ impl EngineError {
             Self::SerializationFailed { .. } => "LITD-REFLECT-SERIALIZATION-FAILED",
             Self::SerializedTypeMismatch { .. } => "LITD-REFLECT-TYPE-MISMATCH",
             Self::SerializedFingerprintMismatch { .. } => "LITD-REFLECT-FINGERPRINT-MISMATCH",
+            Self::GamePackageInvalidConfig { .. } => "LITD-GAME-PACKAGE-INVALID-CONFIG",
             Self::PbrMaterialInvalidFactor { .. } => "LITD-RENDER-PBR-INVALID-FACTOR",
             Self::PbrInvalidVector { .. } => "LITD-RENDER-PBR-INVALID-VECTOR",
             Self::ClusteredLightingInvalidConfig { .. } => {
@@ -267,6 +268,9 @@ impl EngineError {
             }
             Self::SerializedFingerprintMismatch { .. } => {
                 "Reject the document and reload from a trusted source; serialized payload bytes changed."
+            }
+            Self::GamePackageInvalidConfig { .. } => {
+                "Reject the package, verify the .litdgame path, LitD runtime id, lock-in policy, manifest fingerprint, and asset hashes, then rebuild through the editor package tool."
             }
             Self::PbrMaterialInvalidFactor { .. } => {
                 "Clamp authoring UI controls to the valid PBR range before submitting material data."

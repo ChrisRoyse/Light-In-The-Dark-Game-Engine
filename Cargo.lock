@@ -2835,6 +2835,7 @@ name = "litd-game"
 version = "0.0.1"
 dependencies = [
  "litd-engine",
+ "serde_json",
  "tracing",
 ]
 

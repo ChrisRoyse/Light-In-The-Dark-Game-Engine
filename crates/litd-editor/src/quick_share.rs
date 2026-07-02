@@ -1,6 +1,6 @@
 use std::{collections::BTreeSet, fs, path::Path};
 
-use litd_engine::EngineError;
+use litd_engine::{EngineError, game_package::compute_runtime_manifest_fingerprint};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -11,6 +11,10 @@ use crate::{
     play::PlaySession,
 };
 
+pub use litd_engine::game_package::{
+    LITD_LOCK_IN_POLICY, LITD_QUICK_SHARE_SCHEMA as QUICK_SHARE_SCHEMA, LITD_RUNTIME_ID,
+};
+
 #[path = "quick_share_store.rs"]
 mod quick_share_store;
 
@@ -19,10 +23,7 @@ pub use quick_share_store::{
     write_quick_share_ledger,
 };
 
-pub const QUICK_SHARE_SCHEMA: &str = "litd.quick_share.playtest_package.v1";
 pub const QUICK_SHARE_LEDGER_SCHEMA: &str = "litd.quick_share.ledger.v1";
-pub const LITD_RUNTIME_ID: &str = "litd.engine.runtime.v1";
-pub const LITD_LOCK_IN_POLICY: &str = "litd-runtime-only";
 pub const QUICK_SHARE_GUI_ROUTE: &str = "egui://editor.project/quick_share";
 pub const QUICK_SHARE_TOOL_NAME: &str = "litd.editor.project.quick_share_playtest";
 pub const QUICK_SHARE_READBACK_TOOL: &str = "litd.editor.project.read_quick_share";
@@ -671,7 +672,7 @@ fn compute_manifest_fingerprint(
     play_build_fingerprint: &str,
     assets: &[QuickShareAssetRef],
 ) -> Result<String, EngineError> {
-    stable_fingerprint(&(
+    compute_runtime_manifest_fingerprint(
         share_id,
         created_by,
         runtime_id,
@@ -679,7 +680,7 @@ fn compute_manifest_fingerprint(
         document_fingerprint,
         play_build_fingerprint,
         assets,
-    ))
+    )
 }
 
 fn package_bytes(package: &QuickSharePackage) -> Result<Vec<u8>, EngineError> {
