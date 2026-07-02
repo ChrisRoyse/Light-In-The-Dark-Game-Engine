@@ -15,6 +15,7 @@ use super::{
     HarnessSnapshotBranchRecord,
     mcp_harness_tools_calyx_signals::validate_calyx_signals_record,
     mcp_harness_tools_feedback::validate_feedback_stream,
+    mcp_harness_tools_oracles::validate_oracle_run_record,
     mcp_harness_tools_run_support::validate_run_record,
     mcp_harness_tools_sandbox::{HarnessSandboxBatchRecord, validate_sandbox_batch_record},
     mcp_harness_tools_visual::validate_screenshot_diff_record,
@@ -297,6 +298,9 @@ pub fn validate_mcp_harness_state(state: &McpHarnessState) -> Result<(), EngineE
     }
     for assertion in &state.assertions {
         validate_assertion_verdict(assertion)?;
+    }
+    for oracle in &state.oracle_runs {
+        validate_oracle_run_record(oracle)?;
     }
     for diff in &state.screenshot_diffs {
         validate_screenshot_diff_record(diff)?;

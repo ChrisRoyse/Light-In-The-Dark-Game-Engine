@@ -9,9 +9,8 @@ use litd_engine::{
 use crate::{mcp_project_tools::read_litdworld_project, play::PlaySession};
 
 use super::{
-    DriveBotHarnessArgs, HarnessBotDriveRecord, HarnessOracleCheck, HarnessOracleKind,
-    HarnessOracleRunRecord, HarnessRunMode, HarnessRunRecord, HarnessRunRenderMode,
-    HarnessRunUntilCondition, HarnessSnapshotBranchRecord,
+    DriveBotHarnessArgs, HarnessBotDriveRecord, HarnessRunMode, HarnessRunRecord,
+    HarnessRunRenderMode, HarnessRunUntilCondition, HarnessSnapshotBranchRecord,
     mcp_harness_tools_validation::invalid_harness,
 };
 
@@ -117,33 +116,6 @@ pub(super) fn build_snapshot_branch_record(
     })
 }
 
-pub(super) fn build_oracle_record(
-    oracle_run_id: &str,
-    run: &HarnessRunRecord,
-    oracles: &[HarnessOracleKind],
-) -> Result<HarnessOracleRunRecord, EngineError> {
-    let mut checks = Vec::with_capacity(oracles.len());
-    for oracle in oracles {
-        checks.push(evaluate_oracle(*oracle, run)?);
-    }
-    let passed_count = checks.iter().filter(|check| check.passed).count();
-    let failed_count = checks.len() - passed_count;
-    Ok(HarnessOracleRunRecord {
-        oracle_run_id: oracle_run_id.to_string(),
-        run_id: run.run_id.clone(),
-        check_count: checks.len(),
-        passed_count,
-        failed_count,
-        verdict: if failed_count == 0 {
-            "passed"
-        } else {
-            "failed"
-        }
-        .to_string(),
-        checks,
-    })
-}
-
 pub(super) fn build_bot_record(
     args: &DriveBotHarnessArgs,
     run: &HarnessRunRecord,
@@ -186,39 +158,4 @@ pub(super) fn build_bot_record(
         final_tick: report.final_tick,
         bodies_updated: report.bodies_updated,
     })
-}
-
-fn evaluate_oracle(
-    oracle: HarnessOracleKind,
-    run: &HarnessRunRecord,
-) -> Result<HarnessOracleCheck, EngineError> {
-    let check = match oracle {
-        HarnessOracleKind::DeterministicReplay => {
-            let mut sim = run.initial_snapshot.restore::<16>()?;
-            let report = sim.run_ticks(run.steps)?;
-            let passed = report.state_hash == run.final_state_hash;
-            HarnessOracleCheck {
-                oracle,
-                passed,
-                actual: format!("{:016X}", report.state_hash),
-                reason: format!("expected final hash {:016X}", run.final_state_hash),
-            }
-        }
-        HarnessOracleKind::PresentationNonEmpty => HarnessOracleCheck {
-            oracle,
-            passed: run.visible_instance_count > 0 && run.draw_batches > 0,
-            actual: format!(
-                "visible_instances={} draw_batches={}",
-                run.visible_instance_count, run.draw_batches
-            ),
-            reason: "presentation had visible instances and draw batches".to_string(),
-        },
-        HarnessOracleKind::NoErrorVerdict => HarnessOracleCheck {
-            oracle,
-            passed: run.verdict == "passed",
-            actual: run.verdict.clone(),
-            reason: "run verdict was persisted as passed".to_string(),
-        },
-    };
-    Ok(check)
 }

@@ -7,9 +7,10 @@ use super::{
     HarnessCalyxSignalsRecord, HarnessPevRunRecord, HarnessPevTranscriptRecord,
     HarnessPevTranscriptTurn, HarnessRunRecord, RunPevHarnessArgs,
     mcp_harness_tools_assertions::build_assertion_verdict,
-    mcp_harness_tools_build::{build_oracle_record, build_run_record},
+    mcp_harness_tools_build::build_run_record,
     mcp_harness_tools_calyx_signals::build_calyx_signals_record,
     mcp_harness_tools_helpers::upsert_by,
+    mcp_harness_tools_oracles::build_oracle_record,
     mcp_harness_tools_store::{McpHarnessState, sha256_hex},
     mcp_harness_tools_validation::invalid_harness,
 };

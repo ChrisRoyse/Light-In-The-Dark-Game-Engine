@@ -373,7 +373,13 @@ fn validate_oracle(oracle: HarnessOracleKind) -> Result<(), EngineError> {
     match oracle {
         HarnessOracleKind::DeterministicReplay
         | HarnessOracleKind::PresentationNonEmpty
-        | HarnessOracleKind::NoErrorVerdict => Ok(()),
+        | HarnessOracleKind::NoErrorVerdict
+        | HarnessOracleKind::CrashFree
+        | HarnessOracleKind::SoftLockFree
+        | HarnessOracleKind::PhysicsBounds
+        | HarnessOracleKind::PerfBudget
+        | HarnessOracleKind::EconomyRewardSanity
+        | HarnessOracleKind::SoakStable => Ok(()),
     }
 }
 

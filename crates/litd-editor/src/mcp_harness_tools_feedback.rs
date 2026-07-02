@@ -278,6 +278,12 @@ fn oracle_code(oracle: HarnessOracleKind) -> &'static str {
         HarnessOracleKind::DeterministicReplay => "LITD_HARNESS_ORACLE_REPLAY_DIVERGED",
         HarnessOracleKind::PresentationNonEmpty => "LITD_HARNESS_ORACLE_PRESENTATION_EMPTY",
         HarnessOracleKind::NoErrorVerdict => "LITD_HARNESS_ORACLE_ERROR_VERDICT",
+        HarnessOracleKind::CrashFree => "LITD_HARNESS_ORACLE_CRASH_DETECTED",
+        HarnessOracleKind::SoftLockFree => "LITD_HARNESS_ORACLE_SOFT_LOCK",
+        HarnessOracleKind::PhysicsBounds => "LITD_HARNESS_ORACLE_PHYSICS_BOUNDS",
+        HarnessOracleKind::PerfBudget => "LITD_HARNESS_ORACLE_PERF_BUDGET",
+        HarnessOracleKind::EconomyRewardSanity => "LITD_HARNESS_ORACLE_ECONOMY_REWARD",
+        HarnessOracleKind::SoakStable => "LITD_HARNESS_ORACLE_SOAK_DEGRADATION",
     }
 }
 
@@ -286,6 +292,12 @@ fn oracle_location(oracle: HarnessOracleKind) -> String {
         HarnessOracleKind::DeterministicReplay => "oracle.deterministic_replay",
         HarnessOracleKind::PresentationNonEmpty => "oracle.presentation_non_empty",
         HarnessOracleKind::NoErrorVerdict => "oracle.no_error_verdict",
+        HarnessOracleKind::CrashFree => "oracle.crash_free",
+        HarnessOracleKind::SoftLockFree => "oracle.soft_lock_free",
+        HarnessOracleKind::PhysicsBounds => "oracle.physics_bounds",
+        HarnessOracleKind::PerfBudget => "oracle.perf_budget",
+        HarnessOracleKind::EconomyRewardSanity => "oracle.economy_reward_sanity",
+        HarnessOracleKind::SoakStable => "oracle.soak_stable",
     }
     .to_string()
 }
@@ -309,6 +321,24 @@ fn remediation_for_code(code: &str) -> String {
         }
         "LITD_HARNESS_ORACLE_ERROR_VERDICT" => {
             "Inspect the run verdict and fix the failing execution path before treating the run as accepted.".to_string()
+        }
+        "LITD_HARNESS_ORACLE_CRASH_DETECTED" => {
+            "Inspect the run error/verdict source and fix the crash before rerunning the same frame-watch oracle.".to_string()
+        }
+        "LITD_HARNESS_ORACLE_SOFT_LOCK" => {
+            "Inspect sim progress, body spawn/progress conditions, and authored victory/fail triggers; ensure the scenario can advance before rerunning.".to_string()
+        }
+        "LITD_HARNESS_ORACLE_PHYSICS_BOUNDS" => {
+            "Read the reported body/vector/component, clamp authored transforms or movement values to the declared physics bounds, then rerun.".to_string()
+        }
+        "LITD_HARNESS_ORACLE_PERF_BUDGET" => {
+            "Reduce draw batches/visible instances or raise the explicit oracle perf budget in the project if the higher budget is intentional.".to_string()
+        }
+        "LITD_HARNESS_ORACLE_ECONOMY_REWARD" => {
+            "Inspect authored reward/economy delta properties and rebalance values or raise the explicit oracle reward budget if intended.".to_string()
+        }
+        "LITD_HARNESS_ORACLE_SOAK_DEGRADATION" => {
+            "Run the required soak duration and inspect update growth; fix leaks/unbounded work or adjust the explicit soak budget if intended.".to_string()
         }
         UNKNOWN_FEEDBACK_CODE => {
             "Inspect the actual/location fields, add a domain-specific feedback code for this failure source, and rerun so future agents receive a precise prompt.".to_string()

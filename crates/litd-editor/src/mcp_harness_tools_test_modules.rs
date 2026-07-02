@@ -4,6 +4,8 @@ mod assertion_tests;
 mod calyx_tests;
 #[path = "mcp_harness_tools_feedback_tests.rs"]
 mod feedback_tests;
+#[path = "mcp_harness_tools_oracle_tests.rs"]
+mod oracle_tests;
 #[path = "mcp_harness_tools_pev_tests.rs"]
 mod pev_tests;
 #[path = "mcp_harness_tools_run_tests.rs"]

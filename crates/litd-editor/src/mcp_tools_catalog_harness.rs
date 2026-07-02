@@ -52,7 +52,7 @@ pub(super) fn agent_harness_domain() -> McpToolDomainGroup {
             ),
             mut_tool(
                 "editor.harness.run_oracles",
-                "Run deterministic harness oracles against stored state",
+                "Run deterministic and frame-watch oracles against stored state",
                 "egui://editor.harness/run_oracles",
                 "litd.editor.harness.read_harness",
             ),

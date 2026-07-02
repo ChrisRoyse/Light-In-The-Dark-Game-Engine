@@ -8,9 +8,7 @@ use crate::mcp_tools::McpDomainTool;
 
 use self::{
     mcp_harness_tools_assertions::build_assertion_verdict,
-    mcp_harness_tools_build::{
-        build_bot_record, build_oracle_record, build_run_record, build_snapshot_branch_record,
-    },
+    mcp_harness_tools_build::{build_bot_record, build_run_record, build_snapshot_branch_record},
     mcp_harness_tools_calyx_signals::{build_calyx_signals_record, validate_calyx_signals_record},
     mcp_harness_tools_feedback::{
         emit_feedback, feedback_from_assertion_verdict, feedback_from_calyx_signals,
@@ -23,6 +21,7 @@ use self::{
     mcp_harness_tools_helpers::{
         harness_route, output, parse_args, upsert_by, validate_mutating_route,
     },
+    mcp_harness_tools_oracles::build_oracle_record,
     mcp_harness_tools_pev_loop::build_pev_loop_transcript,
     mcp_harness_tools_sandbox::run_sandboxes,
     mcp_harness_tools_store::{
@@ -49,6 +48,10 @@ mod mcp_harness_tools_feedback;
 mod mcp_harness_tools_finish;
 #[path = "mcp_harness_tools_helpers.rs"]
 mod mcp_harness_tools_helpers;
+#[path = "mcp_harness_tools_oracle_types.rs"]
+mod mcp_harness_tools_oracle_types;
+#[path = "mcp_harness_tools_oracles.rs"]
+mod mcp_harness_tools_oracles;
 #[path = "mcp_harness_tools_pev_loop.rs"]
 mod mcp_harness_tools_pev_loop;
 #[path = "mcp_harness_tools_run_support.rs"]
@@ -64,6 +67,7 @@ mod mcp_harness_tools_validation;
 #[path = "mcp_harness_tools_visual.rs"]
 mod mcp_harness_tools_visual;
 
+pub use mcp_harness_tools_oracle_types::*;
 pub use mcp_harness_tools_pev_loop::validate_harness_pev_transcript;
 pub use mcp_harness_tools_sandbox::{
     HarnessSandboxBatchRecord, HarnessSandboxInput, HarnessSandboxResult, HarnessSandboxStatus,

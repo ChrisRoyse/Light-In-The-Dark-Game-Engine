@@ -1,12 +1,12 @@
 use litd_engine::sim_replay::SimSnapshot;
 use serde::{Deserialize, Serialize};
 
+use super::mcp_harness_tools_oracle_types::{HarnessOracleKind, HarnessOracleRunRecord};
+use crate::play::PlayCameraRig;
 use crate::{
     authoring::{AssayBalanceProfile, GroundedAbilityRequest, WardPolicy, WorldCorpus},
     world_memory::WorldMemorySearchCalibration,
 };
-
-use crate::play::PlayCameraRig;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HarnessMutationContext {
@@ -18,7 +18,6 @@ pub struct HarnessMutationContext {
     pub ledger_id: String,
     pub aster_dir: String,
 }
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RunHeadlessHarnessArgs {
     #[serde(flatten)]
@@ -30,7 +29,6 @@ pub struct RunHeadlessHarnessArgs {
     #[serde(default)]
     pub until_condition: Option<HarnessRunUntilCondition>,
 }
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SnapshotBranchHarnessArgs {
     #[serde(flatten)]
@@ -40,7 +38,6 @@ pub struct SnapshotBranchHarnessArgs {
     pub branch_id: String,
     pub branch_ticks: u64,
 }
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AssertHarnessArgs {
     #[serde(flatten)]
@@ -49,7 +46,6 @@ pub struct AssertHarnessArgs {
     pub run_id: String,
     pub assertions: Vec<HarnessAssertion>,
 }
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RunOraclesHarnessArgs {
     #[serde(flatten)]
@@ -58,7 +54,6 @@ pub struct RunOraclesHarnessArgs {
     pub run_id: String,
     pub oracles: Vec<HarnessOracleKind>,
 }
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DriveBotHarnessArgs {
     #[serde(flatten)]
@@ -71,7 +66,6 @@ pub struct DriveBotHarnessArgs {
     pub velocity_x_milli: i64,
     pub velocity_z_milli: i64,
 }
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ScreenshotDiffHarnessArgs {
     #[serde(flatten)]
@@ -304,33 +298,6 @@ pub struct HarnessAssertionVerdict {
     pub failed_count: usize,
     pub verdict: String,
     pub checks: Vec<HarnessAssertionCheck>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum HarnessOracleKind {
-    DeterministicReplay,
-    PresentationNonEmpty,
-    NoErrorVerdict,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct HarnessOracleCheck {
-    pub oracle: HarnessOracleKind,
-    pub passed: bool,
-    pub actual: String,
-    pub reason: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct HarnessOracleRunRecord {
-    pub oracle_run_id: String,
-    pub run_id: String,
-    pub check_count: usize,
-    pub passed_count: usize,
-    pub failed_count: usize,
-    pub verdict: String,
-    pub checks: Vec<HarnessOracleCheck>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
