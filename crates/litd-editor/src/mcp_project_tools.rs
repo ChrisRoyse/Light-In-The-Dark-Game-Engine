@@ -26,6 +26,8 @@ mod mcp_project_tools_hub;
 mod mcp_project_tools_multiplayer;
 #[path = "mcp_project_tools_publish.rs"]
 mod mcp_project_tools_publish;
+#[path = "mcp_project_tools_social.rs"]
+mod mcp_project_tools_social;
 #[path = "mcp_project_tools_store.rs"]
 pub(crate) mod mcp_project_tools_store;
 #[path = "mcp_project_tools_types.rs"]
@@ -53,6 +55,12 @@ pub use mcp_project_tools_multiplayer::{
     MultiplayerTransport, PartyRecord, read_multiplayer_session_state,
 };
 use mcp_project_tools_publish::{package_project, publish_litdgame};
+use mcp_project_tools_social::manage_social_graph;
+pub use mcp_project_tools_social::{
+    AccountRecord, FriendshipRecord, FriendshipStatus, GameInviteRecord, GameInviteStatus,
+    PresenceRecord, PresenceStatus, ProfileRecord, SOCIAL_GRAPH_STATE_SCHEMA, SOCIAL_GRAPH_TOOL,
+    SocialGraphAction, SocialGraphState, SocialGraphStateReadback, read_social_graph_state,
+};
 pub use mcp_project_tools_store::{
     ECOSYSTEM_PUBLISH_CATALOG_SCHEMA, MCP_PROJECT_LEDGER_SCHEMA, MCP_PROJECT_STATE_SCHEMA,
     McpProjectToolLedger, read_litdworld_project, read_mcp_project_state,
@@ -98,6 +106,7 @@ pub fn call_mcp_project_tool(
         DELIVERY_LITDGAME_TOOL => deliver_litdgame(route, arguments),
         HUB_LAUNCHER_TOOL => open_hub_launcher(route, arguments),
         MULTIPLAYER_SESSION_TOOL => manage_multiplayer_session(route, arguments),
+        SOCIAL_GRAPH_TOOL => manage_social_graph(route, arguments),
         READ_PROJECT_TOOL => read_project(route, arguments),
         other => Err(invalid_mcp_project(
             "tool_name",
@@ -439,3 +448,7 @@ mod hub_tests;
 #[cfg(test)]
 #[path = "mcp_project_multiplayer_tests.rs"]
 mod multiplayer_tests;
+
+#[cfg(test)]
+#[path = "mcp_project_social_tests.rs"]
+mod social_tests;
