@@ -55,6 +55,10 @@
   but must never print or persist the value.
 - To run a command with the key, use Infisical injection:
   `infisical run --projectId=c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5 --env=prod --path=/gameeditor -- <command>`.
+- To verify the key without leaking it, use the repo wrapper:
+  `scripts/verify-infisical-secret.ps1`. It prints/writes only sanitized
+  presence, length, and hash readbacks and fails closed on missing/empty
+  secrets, wrong paths, CLI errors, or injection mismatch.
 - Code that consumes DeepSeek must fail closed if `GAMEEDITOR_DEEPSEEK_API_KEY`
   is unset or empty. Do not add fallback model providers, fake responses, or
   mock API keys.
