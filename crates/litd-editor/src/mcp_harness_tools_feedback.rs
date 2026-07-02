@@ -10,8 +10,7 @@ use crate::mcp_tools::McpDomainTool;
 use super::{
     EmitFeedbackHarnessArgs, HarnessAssertionVerdict, HarnessCalyxSignalStatus,
     HarnessCalyxSignalsRecord, HarnessFeedbackInput, HarnessFeedbackRecord, HarnessOracleKind,
-    HarnessOracleRunRecord, HarnessPevTranscriptRecord, finish_mutation_with_feedback,
-    load_state,
+    HarnessOracleRunRecord, HarnessPevTranscriptRecord, finish_mutation_with_feedback, load_state,
     mcp_harness_tools_helpers::{parse_args, validate_mutating_route},
     mcp_harness_tools_validation::{invalid_harness, validate_emit_feedback_args},
 };
@@ -34,7 +33,10 @@ pub(super) fn emit_feedback(
         args.context,
         state,
         "emitted structured fix-oriented harness feedback into the Loom stream",
-        records.iter().map(|record| record.feedback_id.clone()).collect(),
+        records
+            .iter()
+            .map(|record| record.feedback_id.clone())
+            .collect(),
         json!({ "feedback": records }),
         records,
     )
@@ -92,7 +94,11 @@ pub(super) fn feedback_from_calyx_signals(
             code: signal.code.clone(),
             message: signal.message.clone(),
             remediation: signal.remediation.clone(),
-            actual: format!("status={:?} evidence={}", signal.status, signal.evidence.join("|")),
+            actual: format!(
+                "status={:?} evidence={}",
+                signal.status,
+                signal.evidence.join("|")
+            ),
             expected: "status=admitted".to_string(),
             location: format!(
                 "calyx_signals.{}. {:?}",
@@ -120,7 +126,10 @@ pub(super) fn feedback_from_pev_transcript(
                 turn.passed, turn.no_op, turn.regression, turn.applied_to_state
             ),
             expected: "passed=true no_op=false regression=false".to_string(),
-            location: format!("pev_transcript.{}.turn.{}", transcript.transcript_id, turn.turn_id),
+            location: format!(
+                "pev_transcript.{}.turn.{}",
+                transcript.transcript_id, turn.turn_id
+            ),
         })
         .collect();
     build_feedback_stream(&transcript.transcript_id, "pev_transcript", feedback)
@@ -181,10 +190,16 @@ pub(super) fn validate_feedback_stream(
             );
         }
         if !valid_code(&record.code) {
-            return invalid_harness("feedback.code", "feedback code must be uppercase snake case");
+            return invalid_harness(
+                "feedback.code",
+                "feedback code must be non-empty and single-line",
+            );
         }
         if !seen.insert(feedback_record_key(record)) {
-            return invalid_harness("feedback.dedupe", "duplicate feedback record survived dedupe");
+            return invalid_harness(
+                "feedback.dedupe",
+                "duplicate feedback record survived dedupe",
+            );
         }
     }
     Ok(())
@@ -214,7 +229,10 @@ fn normalize_code(raw: &str) -> Result<String, EngineError> {
         return Ok(UNKNOWN_FEEDBACK_CODE.to_string());
     }
     if !valid_code(code) {
-        return invalid_harness("feedback.code", "feedback code must be uppercase snake case");
+        return invalid_harness(
+            "feedback.code",
+            "feedback code must be non-empty and single-line",
+        );
     }
     Ok(code.to_string())
 }
@@ -229,8 +247,10 @@ fn non_empty_or(value: String, fallback: impl FnOnce() -> String) -> String {
 }
 
 fn valid_code(code: &str) -> bool {
-    code.chars()
-        .all(|ch| ch.is_ascii_uppercase() || ch.is_ascii_digit() || ch == '_')
+    let trimmed = code.trim();
+    !trimmed.is_empty()
+        && !trimmed.contains(['\n', '\r', '\t'])
+        && trimmed.chars().all(|ch| !ch.is_control())
 }
 
 fn feedback_key(input: &HarnessFeedbackInput) -> (String, String, String, String, String) {

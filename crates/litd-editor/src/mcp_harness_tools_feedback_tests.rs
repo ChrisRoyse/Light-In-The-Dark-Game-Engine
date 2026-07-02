@@ -27,7 +27,10 @@ fn issue1172_feedback_stream_persists_actionable_records_and_edges() {
     let state_path = root.join("harness-state.json");
     let aster_dir = root.join("aster");
 
-    println!("issue1172 before {}", state_summary(&state_path, &aster_dir));
+    println!(
+        "issue1172 before {}",
+        state_summary(&state_path, &aster_dir)
+    );
     call_mcp_harness_tool(
         RUN_HEADLESS_TOOL,
         json_with_context(

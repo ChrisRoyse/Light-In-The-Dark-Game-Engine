@@ -78,7 +78,7 @@ pub(super) fn agent_harness_domain() -> McpToolDomainGroup {
                 "editor.harness.emit_feedback",
                 "Emit structured fix-oriented feedback into the harness Loom stream",
                 "egui://editor.harness/emit_feedback",
-                "litd.editor.harness.read_events",
+                "litd.editor.harness.read_harness",
             ),
             mut_tool(
                 "editor.harness.run_pev",
