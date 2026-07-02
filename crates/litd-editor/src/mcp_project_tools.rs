@@ -24,6 +24,8 @@ mod mcp_project_tools_competition;
 mod mcp_project_tools_delivery;
 #[path = "mcp_project_tools_hub.rs"]
 mod mcp_project_tools_hub;
+#[path = "mcp_project_tools_moderation.rs"]
+mod mcp_project_tools_moderation;
 #[path = "mcp_project_tools_multiplayer.rs"]
 mod mcp_project_tools_multiplayer;
 #[path = "mcp_project_tools_publish.rs"]
@@ -57,6 +59,13 @@ use mcp_project_tools_hub::open_hub_launcher;
 pub use mcp_project_tools_hub::{
     HUB_LAUNCHER_STATE_SCHEMA, HUB_LAUNCHER_TOOL, HubGameCard, HubLaunchRecord, HubLauncherState,
     HubLauncherStateReadback, read_hub_launcher_state,
+};
+use mcp_project_tools_moderation::manage_moderation_safety;
+pub use mcp_project_tools_moderation::{
+    AdminActionKind, AdminActionRecord, AppealStatus, ContentReportRecord,
+    MODERATION_SAFETY_STATE_SCHEMA, MODERATION_SAFETY_TOOL, ModerationAppealRecord,
+    ModerationSafetyAction, ModerationSafetyState, ModerationSafetyStateReadback, ReportReason,
+    ReportStatus, ServerRole, ServerRoleAssignmentRecord, read_moderation_safety_state,
 };
 use mcp_project_tools_multiplayer::manage_multiplayer_session;
 pub use mcp_project_tools_multiplayer::{
@@ -126,6 +135,7 @@ pub fn call_mcp_project_tool(
         SOCIAL_GRAPH_TOOL => manage_social_graph(route, arguments),
         RANKINGS_REVIEWS_TOOL => manage_leaderboards_reviews(route, arguments),
         GAME_UPDATES_TOOL => manage_game_updates(route, arguments),
+        MODERATION_SAFETY_TOOL => manage_moderation_safety(route, arguments),
         READ_PROJECT_TOOL => read_project(route, arguments),
         other => Err(invalid_mcp_project(
             "tool_name",
@@ -479,3 +489,7 @@ mod competition_tests;
 #[cfg(test)]
 #[path = "mcp_project_updates_tests.rs"]
 mod updates_tests;
+
+#[cfg(test)]
+#[path = "mcp_project_moderation_tests.rs"]
+mod moderation_tests;
