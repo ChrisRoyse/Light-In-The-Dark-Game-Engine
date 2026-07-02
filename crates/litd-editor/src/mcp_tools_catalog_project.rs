@@ -8,9 +8,9 @@ use super::super::{
 pub(super) fn project_playtest_domain() -> McpToolDomainGroup {
     domain(
         "project_playtest",
-        "Project lifecycle, playtest, package, and delivery tools",
+        "Project lifecycle, playtest, package, delivery, and multiplayer tools",
         926,
-        &[738, 805, 1156, 1157, 1158],
+        &[738, 805, 1156, 1157, 1158, 1159],
         &["editor.play", "editor.project"],
         "egui://editor.project",
         &["litd.editor.play", "litd.editor.project"],
@@ -141,6 +141,12 @@ pub(super) fn project_playtest_domain() -> McpToolDomainGroup {
                 "editor.project.open_hub_launcher",
                 "Browse, search, inspect install status, and launch installed community games",
                 "egui://editor.project/hub_launcher",
+                "litd.editor.project.read_project",
+            ),
+            mut_tool(
+                "editor.project.manage_multiplayer_session",
+                "Host, join, party, and matchmake local-first multiplayer sessions",
+                "egui://editor.project/multiplayer_session",
                 "litd.editor.project.read_project",
             ),
             read_tool(
