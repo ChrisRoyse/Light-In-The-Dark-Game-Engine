@@ -47,6 +47,10 @@
 
 - GameEditor DeepSeek access is managed only through Infisical, never through
   repo files, issue comments, logs, screenshots, shell history, or Codex memory.
+- Infisical is the authoritative source of truth for the GameEditor DeepSeek
+  key. Do not open the DeepSeek provider/API-key page for this key unless the
+  operator explicitly asks for provider-side rotation in the current
+  conversation.
 - Secret manager source of truth: Infisical project `leapable-aiwonder-prod`,
   project id `c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5`, environment `prod`,
   secret path `/gameeditor`.
@@ -59,6 +63,18 @@
   `scripts/verify-infisical-secret.ps1`. It prints/writes only sanitized
   presence, length, and hash readbacks and fails closed on missing/empty
   secrets, wrong paths, CLI errors, or injection mismatch.
+- DeepSeek API calls use bearer authentication from
+  `GAMEEDITOR_DEEPSEEK_API_KEY`, the OpenAI-compatible chat-completions API at
+  `https://api.deepseek.com`, and `/chat/completions`.
+- Use current DeepSeek model ids `deepseek-v4-flash` or `deepseek-v4-pro`.
+  Legacy `deepseek-chat` and `deepseek-reasoner` are compatibility aliases
+  scheduled for deprecation on 2026-07-24 15:59 UTC; do not add new GameEditor
+  integrations that depend on those legacy names.
 - Code that consumes DeepSeek must fail closed if `GAMEEDITOR_DEEPSEEK_API_KEY`
-  is unset or empty. Do not add fallback model providers, fake responses, or
-  mock API keys.
+  is unset or empty, if Infisical injection fails, if the API returns non-2xx,
+  or if the response schema is missing expected fields. Log provider, endpoint,
+  model, status code, request id, and sanitized error bodies, but never log the
+  authorization header or raw key.
+- Do not add fallback model providers, fake responses, mock API keys, or tests
+  that pass without the real Infisical-injected key when the behavior under test
+  requires DeepSeek.
