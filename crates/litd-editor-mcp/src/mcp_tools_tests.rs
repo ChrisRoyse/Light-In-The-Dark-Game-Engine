@@ -1,0 +1,198 @@
+use super::*;
+
+#[test]
+fn default_toolset_covers_mcp_child_domains() {
+    let manifest = default_mcp_domain_toolset_manifest().unwrap();
+    let report = build_mcp_domain_toolset_report(&manifest).unwrap();
+    trace_happy_state(&report);
+
+    assert_eq!(report.parent_issue, 1145);
+    assert_eq!(report.root_mcp_epic, 1143);
+    assert_eq!(report.source_mcp_epic, 916);
+    assert_eq!(report.capability_layer_issue, 1144);
+    assert_eq!(report.domain_count, 11);
+    assert_eq!(report.tool_count, 82);
+    assert_eq!(report.mutating_tool_count, 55);
+    assert_eq!(report.readback_tool_count, 27);
+    assert_eq!(report.fsv_tool_count, 5);
+    assert_eq!(
+        report.child_issues,
+        vec![918, 919, 920, 921, 922, 923, 924, 925, 926, 927, 1178]
+    );
+    assert_eq!(report.shared_capability_coverage_count, 9);
+    assert_eq!(report.local_only_count, 82);
+    assert_eq!(report.structured_result_count, 82);
+    assert_eq!(report.lowering_guarded_mutation_count, 55);
+    assert_eq!(report.ward_guarded_mutation_count, 55);
+    assert_eq!(report.ledger_audited_count, 82);
+}
+
+#[test]
+fn mutations_have_matching_readback_tools() {
+    let manifest = default_mcp_domain_toolset_manifest().unwrap();
+    let tools = manifest
+        .domains
+        .iter()
+        .flat_map(|domain| domain.tools.iter().map(|tool| tool.tool_name.as_str()))
+        .collect::<BTreeSet<_>>();
+
+    for tool in manifest
+        .domains
+        .iter()
+        .flat_map(|domain| domain.tools.iter())
+        .filter(|tool| tool.mutates_state)
+    {
+        assert!(tools.contains(tool.fsv_readback_tool_name.as_str()));
+        assert!(tool.requires_lowering);
+        assert!(tool.requires_ward);
+    }
+}
+
+#[test]
+fn duplicate_tool_name_fails_loud() {
+    let capability_layer = default_capability_layer_manifest().unwrap();
+    let mut manifest = default_mcp_domain_toolset_manifest().unwrap();
+    manifest.domains[1].tools[0].tool_name = manifest.domains[0].tools[0].tool_name.clone();
+    trace_edge_state("duplicate_tool_name", "before_validate", &manifest, None);
+
+    match validate_mcp_domain_toolset_manifest(&manifest, &capability_layer) {
+        Err(EditorMcpError::InvalidConfig { field, reason }) => {
+            trace_edge_state(
+                "duplicate_tool_name",
+                "after_validate",
+                &manifest,
+                Some((&field, &reason)),
+            );
+            assert_eq!(field, "editor.mcp_tools.tool.name");
+            assert!(reason.contains("duplicate"));
+        }
+        other => panic!("expected UiRenderInvalidConfig, got {other:?}"),
+    }
+}
+
+#[test]
+fn mutation_without_readback_fails_loud() {
+    let capability_layer = default_capability_layer_manifest().unwrap();
+    let mut manifest = default_mcp_domain_toolset_manifest().unwrap();
+    manifest.domains[0].tools[0].fsv_readback_tool_name = "litd.editor.world.missing".to_string();
+    trace_edge_state(
+        "mutation_without_readback",
+        "before_validate",
+        &manifest,
+        None,
+    );
+
+    match validate_mcp_domain_toolset_manifest(&manifest, &capability_layer) {
+        Err(EditorMcpError::InvalidConfig { field, reason }) => {
+            trace_edge_state(
+                "mutation_without_readback",
+                "after_validate",
+                &manifest,
+                Some((&field, &reason)),
+            );
+            assert_eq!(field, "editor.mcp_tools.tool.readback");
+            assert!(reason.contains("readback"));
+        }
+        other => panic!("expected UiRenderInvalidConfig, got {other:?}"),
+    }
+}
+
+#[test]
+fn non_local_tool_fails_loud() {
+    let capability_layer = default_capability_layer_manifest().unwrap();
+    let mut manifest = default_mcp_domain_toolset_manifest().unwrap();
+    manifest.domains[0].tools[0].local_only = false;
+    trace_edge_state("non_local_tool", "before_validate", &manifest, None);
+
+    match validate_mcp_domain_toolset_manifest(&manifest, &capability_layer) {
+        Err(EditorMcpError::InvalidConfig { field, reason }) => {
+            trace_edge_state(
+                "non_local_tool",
+                "after_validate",
+                &manifest,
+                Some((&field, &reason)),
+            );
+            assert_eq!(field, "editor.mcp_tools.tool.safety");
+            assert!(reason.contains("local-only"));
+        }
+        other => panic!("expected UiRenderInvalidConfig, got {other:?}"),
+    }
+}
+
+#[test]
+fn legacy_render_reference_fails_loud() {
+    let capability_layer = default_capability_layer_manifest().unwrap();
+    let mut manifest = default_mcp_domain_toolset_manifest().unwrap();
+    manifest.domains[5].title = "g3n render controls".to_string();
+    trace_edge_state(
+        "legacy_render_reference",
+        "before_validate",
+        &manifest,
+        None,
+    );
+
+    match validate_mcp_domain_toolset_manifest(&manifest, &capability_layer) {
+        Err(EditorMcpError::InvalidConfig { field, reason }) => {
+            trace_edge_state(
+                "legacy_render_reference",
+                "after_validate",
+                &manifest,
+                Some((&field, &reason)),
+            );
+            assert_eq!(field, "editor.mcp_tools.domain.legacy");
+            assert!(reason.contains("legacy engine"));
+        }
+        other => panic!("expected UiRenderInvalidConfig, got {other:?}"),
+    }
+}
+
+fn trace_happy_state(report: &McpDomainToolsetReport) {
+    if !trace_enabled() {
+        return;
+    }
+    println!(
+        "FSV_HAPPY_STATE status=validated parent_issue={} domain_count={} tool_count={} mutating_tool_count={} readback_tool_count={} local_only_count={} structured_result_count={} lowering_guarded_mutation_count={} ward_guarded_mutation_count={} ledger_audited_count={} child_issues={:?}",
+        report.parent_issue,
+        report.domain_count,
+        report.tool_count,
+        report.mutating_tool_count,
+        report.readback_tool_count,
+        report.local_only_count,
+        report.structured_result_count,
+        report.lowering_guarded_mutation_count,
+        report.ward_guarded_mutation_count,
+        report.ledger_audited_count,
+        report.child_issues
+    );
+}
+
+fn trace_edge_state(
+    case: &str,
+    phase: &str,
+    manifest: &McpDomainToolsetManifest,
+    outcome: Option<(&str, &str)>,
+) {
+    if !trace_enabled() {
+        return;
+    }
+    let first_tool = &manifest.domains[0].tools[0];
+    let second_tool = &manifest.domains[1].tools[0];
+    let render_domain = &manifest.domains[5];
+    let (error_field, error_reason) = outcome.unwrap_or(("", ""));
+    println!(
+        "FSV_EDGE_STATE case={} phase={} domain0_tool={} domain1_tool={} domain0_readback={} domain0_local_only={} render_domain_title={:?} error_field={:?} error_reason={:?}",
+        case,
+        phase,
+        first_tool.tool_name,
+        second_tool.tool_name,
+        first_tool.fsv_readback_tool_name,
+        first_tool.local_only,
+        render_domain.title,
+        error_field,
+        error_reason
+    );
+}
+
+fn trace_enabled() -> bool {
+    std::env::var_os("LITD_MCP_TEST_STATE_TRACE").is_some()
+}

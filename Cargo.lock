@@ -2777,6 +2777,7 @@ dependencies = [
  "image",
  "ktx2",
  "lewton",
+ "litd-editor-mcp",
  "litd-engine",
  "meshopt",
  "pollster",
@@ -2788,6 +2789,19 @@ dependencies = [
  "tracing",
  "wgpu",
  "winit",
+]
+
+[[package]]
+name = "litd-editor-mcp"
+version = "0.0.1"
+dependencies = [
+ "calyx-core",
+ "calyx-mcp",
+ "ron",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+ "tracing",
 ]
 
 [[package]]

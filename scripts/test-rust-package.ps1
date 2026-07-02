@@ -10,6 +10,8 @@ param(
 
     [string]$TestFilter,
 
+    [string[]]$Features,
+
     [string]$FsvRoot,
 
     [string]$TargetDir,
@@ -73,6 +75,9 @@ if ($Locked) {
     $commandArgs += "--locked"
 }
 $commandArgs += @("--manifest-path", $manifest, "-p", $Package)
+if ($Features -and $Features.Count -gt 0) {
+    $commandArgs += @("--features", ($Features -join ","))
+}
 if ($targetDir) {
     $commandArgs += @("--target-dir", $targetDir)
 }
@@ -282,6 +287,7 @@ function Write-TestGateReport {
     $report = [ordered]@{
         package = $Package
         test_filter = if ($TestFilter) { $TestFilter } else { $null }
+        features = @($Features)
         command = "cargo " + ($commandArgs -join " ")
         cargo_args = $commandArgs
         status = $Status

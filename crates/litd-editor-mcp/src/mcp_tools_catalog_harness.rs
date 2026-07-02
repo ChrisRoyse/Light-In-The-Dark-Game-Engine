@@ -1,0 +1,141 @@
+//! Harness and full-state-verification MCP catalog entries.
+
+use super::super::{
+    McpToolDomainGroup,
+    mcp_tools_builders::{domain, mut_tool, read_tool},
+};
+
+pub(super) fn agent_harness_domain() -> McpToolDomainGroup {
+    domain(
+        "agent_harness",
+        "Agent playtest harness tools",
+        1178,
+        &[1167, 1169, 1170, 1171, 1172, 1176, 1177],
+        &["editor.play", "editor.fsv", "editor.agents"],
+        "egui://editor.harness",
+        &["litd.editor.harness"],
+        "litd.editor.harness.read_harness",
+        &[
+            "docs/readme/03-mcp-agent.png",
+            "docs/readme/10-architecture.png",
+            "docs/readme/ED09-test-in-editor.png",
+        ],
+        vec![
+            mut_tool(
+                "editor.harness.run_headless",
+                "Run a deterministic no-render fixed-tick or until-condition harness simulation",
+                "egui://editor.harness/run_headless",
+                "litd.editor.harness.read_harness",
+            ),
+            mut_tool(
+                "editor.harness.run_sandboxes",
+                "Run isolated deterministic sandbox variants from one stored run",
+                "egui://editor.harness/run_sandboxes",
+                "litd.editor.harness.read_harness",
+            ),
+            mut_tool(
+                "editor.harness.snapshot_restore_branch",
+                "Restore a verified snapshot and branch the simulation",
+                "egui://editor.harness/snapshot_restore_branch",
+                "litd.editor.harness.read_harness",
+            ),
+            mut_tool(
+                "editor.harness.assert_state",
+                "Evaluate declarative assertions against stored run state",
+                "egui://editor.harness/assert_state",
+                "litd.editor.harness.read_harness",
+            ),
+            read_tool(
+                "editor.harness.read_events",
+                "Read harness event records from persisted state",
+                "egui://editor.harness/read_events",
+            ),
+            mut_tool(
+                "editor.harness.run_oracles",
+                "Run deterministic harness oracles against stored state",
+                "egui://editor.harness/run_oracles",
+                "litd.editor.harness.read_harness",
+            ),
+            mut_tool(
+                "editor.harness.drive_bot",
+                "Drive a restored run with deterministic lowered-agent input",
+                "egui://editor.harness/drive_bot",
+                "litd.editor.harness.read_harness",
+            ),
+            mut_tool(
+                "editor.harness.screenshot_diff",
+                "Read PNG screenshots and persist a byte-diff verdict",
+                "egui://editor.harness/screenshot_diff",
+                "litd.editor.harness.read_harness",
+            ),
+            mut_tool(
+                "editor.harness.calyx_signals",
+                "Persist typed Calyx pre-run signals over authored content",
+                "egui://editor.harness/calyx_signals",
+                "litd.editor.harness.read_harness",
+            ),
+            mut_tool(
+                "editor.harness.emit_feedback",
+                "Emit structured fix-oriented feedback into the harness Loom stream",
+                "egui://editor.harness/emit_feedback",
+                "litd.editor.harness.read_harness",
+            ),
+            mut_tool(
+                "editor.harness.run_pev",
+                "Run a transactional plan-execute-verify harness loop",
+                "egui://editor.harness/run_pev",
+                "litd.editor.harness.read_harness",
+            ),
+            read_tool(
+                "editor.harness.read_harness",
+                "Read persisted harness state, verdicts, events, and ledgers",
+                "egui://editor.harness/read_harness",
+            ),
+        ],
+    )
+}
+
+pub(super) fn fsv_introspection_domain() -> McpToolDomainGroup {
+    domain(
+        "fsv_introspection",
+        "FSV and introspection readback tools",
+        927,
+        &[800, 927],
+        &["editor.fsv"],
+        "egui://editor.fsv",
+        &["litd.editor.fsv"],
+        "litd.editor.fsv.read_project_artifacts",
+        &[
+            "docs/readme/03-mcp-agent.png",
+            "docs/readme/10-architecture.png",
+            "docs/readme/ED09-test-in-editor.png",
+        ],
+        vec![
+            read_tool(
+                "editor.fsv.read_world_state",
+                "Read the real world-state source of truth",
+                "egui://editor.fsv/read_world_state",
+            ),
+            read_tool(
+                "editor.fsv.read_object_state",
+                "Read object, RPG, and economy state",
+                "egui://editor.fsv/read_object_state",
+            ),
+            read_tool(
+                "editor.fsv.read_trigger_runtime_state",
+                "Read trigger and runtime state",
+                "egui://editor.fsv/read_trigger_runtime_state",
+            ),
+            read_tool(
+                "editor.fsv.read_story_render_state",
+                "Read story, VFX, render, asset, and agent state",
+                "egui://editor.fsv/read_story_render_state",
+            ),
+            read_tool(
+                "editor.fsv.read_project_artifacts",
+                "Read project, playtest, package, hash, and ledger artifacts",
+                "egui://editor.fsv/read_project_artifacts",
+            ),
+        ],
+    )
+}
