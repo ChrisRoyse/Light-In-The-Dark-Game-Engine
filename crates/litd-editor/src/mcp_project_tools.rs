@@ -34,6 +34,8 @@ mod mcp_project_tools_social;
 pub(crate) mod mcp_project_tools_store;
 #[path = "mcp_project_tools_types.rs"]
 mod mcp_project_tools_types;
+#[path = "mcp_project_tools_updates.rs"]
+mod mcp_project_tools_updates;
 #[path = "mcp_project_tools_validation.rs"]
 mod mcp_project_tools_validation;
 
@@ -81,6 +83,12 @@ pub use mcp_project_tools_types::{
     NewOpenSaveProjectArgs, PackageLitdGameArgs, ProjectLifecycleAction, ProjectLifecycleRecord,
     PublishLitdGameArgs, PublishedGameRecord, ReadProjectArgs, RunHeadlessPlaytestArgs,
 };
+use mcp_project_tools_updates::manage_game_updates;
+pub use mcp_project_tools_updates::{
+    CompatibilityRecord, GAME_UPDATES_STATE_SCHEMA, GAME_UPDATES_TOOL, GameUpdateAction,
+    GameUpdateReleaseRecord, GameUpdatesState, GameUpdatesStateReadback, UpdateChannelRecord,
+    UpdateNotificationRecord, UpdateNotificationStatus, read_game_updates_state,
+};
 use mcp_project_tools_validation::{
     validate_playtest_ticks, validate_project_metadata, validate_request_identity,
 };
@@ -117,6 +125,7 @@ pub fn call_mcp_project_tool(
         MULTIPLAYER_SESSION_TOOL => manage_multiplayer_session(route, arguments),
         SOCIAL_GRAPH_TOOL => manage_social_graph(route, arguments),
         RANKINGS_REVIEWS_TOOL => manage_leaderboards_reviews(route, arguments),
+        GAME_UPDATES_TOOL => manage_game_updates(route, arguments),
         READ_PROJECT_TOOL => read_project(route, arguments),
         other => Err(invalid_mcp_project(
             "tool_name",
@@ -466,3 +475,7 @@ mod social_tests;
 #[cfg(test)]
 #[path = "mcp_project_competition_tests.rs"]
 mod competition_tests;
+
+#[cfg(test)]
+#[path = "mcp_project_updates_tests.rs"]
+mod updates_tests;
