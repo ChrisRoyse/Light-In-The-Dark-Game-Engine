@@ -18,6 +18,8 @@ use self::mcp_project_tools_store::{
     write_mcp_project_tool_ledger,
 };
 
+#[path = "mcp_project_tools_competition.rs"]
+mod mcp_project_tools_competition;
 #[path = "mcp_project_tools_delivery.rs"]
 mod mcp_project_tools_delivery;
 #[path = "mcp_project_tools_hub.rs"]
@@ -35,6 +37,13 @@ mod mcp_project_tools_types;
 #[path = "mcp_project_tools_validation.rs"]
 mod mcp_project_tools_validation;
 
+use mcp_project_tools_competition::manage_leaderboards_reviews;
+pub use mcp_project_tools_competition::{
+    LeaderboardEntryRecord, LeaderboardRecord, LeaderboardSort, RANKINGS_REVIEWS_STATE_SCHEMA,
+    RANKINGS_REVIEWS_TOOL, RankingsReviewsAction, RankingsReviewsState,
+    RankingsReviewsStateReadback, RatingSummaryRecord, ReviewRecord, ReviewVoteRecord,
+    ScoreUpdateMethod, read_rankings_reviews_state,
+};
 use mcp_project_tools_delivery::deliver_litdgame;
 pub use mcp_project_tools_delivery::{
     DELIVERY_LITDGAME_TOOL, DELIVERY_STORE_SCHEMA, DeliveryStoreManifest,
@@ -107,6 +116,7 @@ pub fn call_mcp_project_tool(
         HUB_LAUNCHER_TOOL => open_hub_launcher(route, arguments),
         MULTIPLAYER_SESSION_TOOL => manage_multiplayer_session(route, arguments),
         SOCIAL_GRAPH_TOOL => manage_social_graph(route, arguments),
+        RANKINGS_REVIEWS_TOOL => manage_leaderboards_reviews(route, arguments),
         READ_PROJECT_TOOL => read_project(route, arguments),
         other => Err(invalid_mcp_project(
             "tool_name",
@@ -452,3 +462,7 @@ mod multiplayer_tests;
 #[cfg(test)]
 #[path = "mcp_project_social_tests.rs"]
 mod social_tests;
+
+#[cfg(test)]
+#[path = "mcp_project_competition_tests.rs"]
+mod competition_tests;

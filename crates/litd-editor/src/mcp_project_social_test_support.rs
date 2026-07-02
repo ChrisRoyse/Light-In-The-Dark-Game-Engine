@@ -38,7 +38,20 @@ pub(crate) struct FixturePaths {
 }
 
 pub(crate) fn prepare_multiplayer_fixture(label: &str) -> FixturePaths {
-    let root = test_root(label);
+    prepare_multiplayer_fixture_at(test_root(label))
+}
+
+#[allow(dead_code)]
+pub(crate) fn prepare_multiplayer_fixture_for_issue(issue_root: &str, label: &str) -> FixturePaths {
+    prepare_multiplayer_fixture_at(
+        PathBuf::from("target")
+            .join("fsv")
+            .join(issue_root)
+            .join(label),
+    )
+}
+
+fn prepare_multiplayer_fixture_at(root: PathBuf) -> FixturePaths {
     clean_dir(&root);
     let paths = FixturePaths {
         root: root.clone(),
