@@ -10,8 +10,8 @@ use litd_engine::render::reference::{
 use serde_json::{Value, json};
 
 use crate::mcp_harness_tools::{
-    READ_HARNESS_TOOL, SCREENSHOT_DIFF_TOOL, call_mcp_harness_tool, read_mcp_harness_aster_ledger,
-    read_mcp_harness_state,
+    MCP_HARNESS_STATE_SCHEMA, READ_HARNESS_TOOL, SCREENSHOT_DIFF_TOOL, call_mcp_harness_tool,
+    read_mcp_harness_aster_ledger, read_mcp_harness_state,
 };
 
 #[test]
@@ -55,7 +55,7 @@ fn issue1175_headless_reference_scene_diff_reads_real_pixels_and_aster_rows() {
     assert!(diff.ledger_readback.as_ref().unwrap().aster.seq > 0);
 
     let state = read_mcp_harness_state(&state_path).unwrap();
-    assert_eq!(state.state.schema, "litd.mcp.agent_harness.state.v8");
+    assert_eq!(state.state.schema, MCP_HARNESS_STATE_SCHEMA);
     assert_eq!(state.state.screenshot_diffs.len(), 1);
     assert_eq!(state.state.screenshot_diffs[0].verdict, "passed");
     let aster = read_mcp_harness_aster_ledger(&aster_dir, "issue1175-headless-ledger")

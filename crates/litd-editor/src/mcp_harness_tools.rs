@@ -8,11 +8,13 @@ use crate::mcp_tools::McpDomainTool;
 
 use self::{
     mcp_harness_tools_assertions::build_assertion_verdict,
-    mcp_harness_tools_build::{build_bot_record, build_run_record, build_snapshot_branch_record},
+    mcp_harness_tools_bot::build_bot_record,
+    mcp_harness_tools_bot_validation::validate_bot_args,
+    mcp_harness_tools_build::{build_run_record, build_snapshot_branch_record},
     mcp_harness_tools_calyx_signals::{build_calyx_signals_record, validate_calyx_signals_record},
     mcp_harness_tools_feedback::{
-        emit_feedback, feedback_from_assertion_verdict, feedback_from_calyx_signals,
-        feedback_from_oracle_run, feedback_from_pev_transcript,
+        emit_feedback, feedback_from_assertion_verdict, feedback_from_bot_drive_record,
+        feedback_from_calyx_signals, feedback_from_oracle_run, feedback_from_pev_transcript,
     },
     mcp_harness_tools_finish::{
         finish_mutation, finish_mutation_with_feedback,
@@ -29,15 +31,21 @@ use self::{
         load_or_create_mcp_harness_state,
     },
     mcp_harness_tools_validation::{
-        invalid_harness, validate_assert_args, validate_bot_args, validate_calyx_args,
-        validate_oracle_args, validate_pev_args, validate_read_events_args, validate_run_args,
-        validate_screenshot_args, validate_snapshot_args,
+        invalid_harness, validate_assert_args, validate_calyx_args, validate_oracle_args,
+        validate_pev_args, validate_read_events_args, validate_run_args, validate_screenshot_args,
+        validate_snapshot_args,
     },
     mcp_harness_tools_visual::build_screenshot_diff_record,
 };
 
 #[path = "mcp_harness_tools_assertions.rs"]
 mod mcp_harness_tools_assertions;
+#[path = "mcp_harness_tools_bot.rs"]
+mod mcp_harness_tools_bot;
+#[path = "mcp_harness_tools_bot_types.rs"]
+mod mcp_harness_tools_bot_types;
+#[path = "mcp_harness_tools_bot_validation.rs"]
+mod mcp_harness_tools_bot_validation;
 #[path = "mcp_harness_tools_build.rs"]
 mod mcp_harness_tools_build;
 #[path = "mcp_harness_tools_calyx_signals.rs"]
@@ -67,6 +75,7 @@ mod mcp_harness_tools_validation;
 #[path = "mcp_harness_tools_visual.rs"]
 mod mcp_harness_tools_visual;
 
+pub use mcp_harness_tools_bot_types::*;
 pub use mcp_harness_tools_oracle_types::*;
 pub use mcp_harness_tools_pev_loop::validate_harness_pev_transcript;
 pub use mcp_harness_tools_sandbox::{
@@ -279,13 +288,15 @@ fn drive_bot(
         |item| item.bot_run_id == record.bot_run_id,
         record.clone(),
     );
-    finish_mutation(
+    let feedback = feedback_from_bot_drive_record(&record)?;
+    finish_mutation_with_feedback(
         route,
         args.context,
         state,
-        "drove a restored simulation with a deterministic lowered-agent order",
+        "drove a restored simulation with a deterministic virtual-player bot",
         vec![record.bot_run_id.clone()],
         json!({ "bot_run": record }),
+        feedback,
     )
 }
 

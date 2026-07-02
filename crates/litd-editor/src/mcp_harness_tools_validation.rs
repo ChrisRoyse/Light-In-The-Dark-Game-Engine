@@ -3,8 +3,8 @@ use std::collections::HashSet;
 use litd_engine::{EngineError, math::Fixed};
 
 use super::{
-    AssertHarnessArgs, CalyxSignalsHarnessArgs, DriveBotHarnessArgs, EmitFeedbackHarnessArgs,
-    HarnessAssertion, HarnessCalyxAuthoredContent, HarnessMutationContext, HarnessOracleKind,
+    AssertHarnessArgs, CalyxSignalsHarnessArgs, EmitFeedbackHarnessArgs, HarnessAssertion,
+    HarnessCalyxAuthoredContent, HarnessMutationContext, HarnessOracleKind,
     HarnessPevLoopTurnInput, HarnessRunUntilCondition, ReadHarnessEventsArgs,
     RunHeadlessHarnessArgs, RunOraclesHarnessArgs, RunPevHarnessArgs, ScreenshotDiffHarnessArgs,
     SnapshotBranchHarnessArgs,
@@ -61,18 +61,6 @@ pub fn validate_oracle_args(args: &RunOraclesHarnessArgs) -> Result<(), EngineEr
     }
     for oracle in &args.oracles {
         validate_oracle(*oracle)?;
-    }
-    Ok(())
-}
-
-pub fn validate_bot_args(args: &DriveBotHarnessArgs) -> Result<(), EngineError> {
-    validate_context(&args.context)?;
-    validate_token("bot_run_id", &args.bot_run_id)?;
-    validate_token("run_id", &args.run_id)?;
-    validate_token("bot_id", &args.bot_id)?;
-    validate_ticks(args.ticks, "ticks")?;
-    if args.velocity_x_milli == 0 && args.velocity_z_milli == 0 {
-        return invalid_harness("bot.velocity", "bot velocity cannot be zero on both axes");
     }
     Ok(())
 }

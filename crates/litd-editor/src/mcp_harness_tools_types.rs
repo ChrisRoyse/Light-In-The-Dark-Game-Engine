@@ -55,18 +55,6 @@ pub struct RunOraclesHarnessArgs {
     pub oracles: Vec<HarnessOracleKind>,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct DriveBotHarnessArgs {
-    #[serde(flatten)]
-    pub context: HarnessMutationContext,
-    pub bot_run_id: String,
-    pub run_id: String,
-    pub bot_id: String,
-    pub target_body_id: Option<u32>,
-    pub ticks: u64,
-    pub velocity_x_milli: i64,
-    pub velocity_z_milli: i64,
-}
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ScreenshotDiffHarnessArgs {
     #[serde(flatten)]
     pub context: HarnessMutationContext,
@@ -298,20 +286,6 @@ pub struct HarnessAssertionVerdict {
     pub failed_count: usize,
     pub verdict: String,
     pub checks: Vec<HarnessAssertionCheck>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct HarnessBotDriveRecord {
-    pub bot_run_id: String,
-    pub run_id: String,
-    pub bot_id: String,
-    pub target_body_id: u32,
-    pub ticks: u64,
-    pub order_count: u64,
-    pub initial_state_hash: u64,
-    pub final_state_hash: u64,
-    pub final_tick: u64,
-    pub bodies_updated: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

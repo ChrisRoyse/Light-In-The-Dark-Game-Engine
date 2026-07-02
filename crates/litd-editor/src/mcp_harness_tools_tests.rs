@@ -122,7 +122,11 @@ fn issue1178_agent_harness_tools_full_cycle_and_read_real_state() {
                 "bot_run_id": "issue1178-bot",
                 "run_id": "issue1178-run",
                 "bot_id": "lowered-agent-1",
+                "driver_kind": "heuristic",
+                "objective": {"kind": "reach_position_x_at_least", "min_x_milli": 1050},
+                "expected_outcome": "completed",
                 "ticks": 4,
+                "sample_interval_ticks": 1,
                 "velocity_x_milli": 1250,
                 "velocity_z_milli": 0
             }),

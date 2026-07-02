@@ -1,17 +1,10 @@
-use litd_engine::{
-    EngineError,
-    math::{Fixed, FixedVec3},
-    sim::{FixedTickSim, SimBodyId},
-    sim_order::{SimOrder, SimOrderKind, SimOrderQueue, SimOrderSource},
-    sim_replay::SimSnapshot,
-};
+use litd_engine::{EngineError, sim::FixedTickSim, sim_replay::SimSnapshot};
 
 use crate::{mcp_project_tools::read_litdworld_project, play::PlaySession};
 
 use super::{
-    DriveBotHarnessArgs, HarnessBotDriveRecord, HarnessRunMode, HarnessRunRecord,
-    HarnessRunRenderMode, HarnessRunUntilCondition, HarnessSnapshotBranchRecord,
-    mcp_harness_tools_validation::invalid_harness,
+    HarnessRunMode, HarnessRunRecord, HarnessRunRenderMode, HarnessRunUntilCondition,
+    HarnessSnapshotBranchRecord, mcp_harness_tools_validation::invalid_harness,
 };
 
 pub(super) fn build_run_record(
@@ -113,49 +106,5 @@ pub(super) fn build_snapshot_branch_record(
         branch_bodies_updated: report.bodies_updated,
         branch_final_state_hash: report.state_hash,
         branch_final_snapshot: SimSnapshot::capture(&sim),
-    })
-}
-
-pub(super) fn build_bot_record(
-    args: &DriveBotHarnessArgs,
-    run: &HarnessRunRecord,
-) -> Result<HarnessBotDriveRecord, EngineError> {
-    let mut sim = run.final_snapshot.restore::<16>()?;
-    let target_body_id = args
-        .target_body_id
-        .or_else(|| {
-            run.final_snapshot
-                .bodies
-                .first()
-                .map(|body| body.id.index())
-        })
-        .ok_or_else(|| {
-            invalid_harness::<()>("bot.target", "run has no body to drive").unwrap_err()
-        })?;
-    let mut queue = SimOrderQueue::<8>::default();
-    queue.enqueue(SimOrder::new(
-        sim.tick() + 1,
-        SimOrderSource::lowered_agent(1),
-        1,
-        SimBodyId::from_raw(target_body_id),
-        SimOrderKind::SetVelocity(FixedVec3::new(
-            Fixed::from_ratio(args.velocity_x_milli, 1000)?,
-            Fixed::from_raw(0),
-            Fixed::from_ratio(args.velocity_z_milli, 1000)?,
-        )),
-    ))?;
-    let initial_hash = sim.state_hash();
-    let report = queue.run_ticks(&mut sim, args.ticks)?;
-    Ok(HarnessBotDriveRecord {
-        bot_run_id: args.bot_run_id.clone(),
-        run_id: run.run_id.clone(),
-        bot_id: args.bot_id.clone(),
-        target_body_id,
-        ticks: args.ticks,
-        order_count: queue.applied_total(),
-        initial_state_hash: initial_hash,
-        final_state_hash: report.state_hash,
-        final_tick: report.final_tick,
-        bodies_updated: report.bodies_updated,
     })
 }

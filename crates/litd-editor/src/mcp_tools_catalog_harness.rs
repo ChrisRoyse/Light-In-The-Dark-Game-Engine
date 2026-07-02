@@ -10,7 +10,7 @@ pub(super) fn agent_harness_domain() -> McpToolDomainGroup {
         "agent_harness",
         "Agent playtest harness tools",
         1178,
-        &[1167, 1169, 1170, 1171, 1172, 1175, 1176, 1177],
+        &[1167, 1169, 1170, 1171, 1172, 1173, 1174, 1175, 1176, 1177],
         &["editor.play", "editor.fsv", "editor.agents"],
         "egui://editor.harness",
         &["litd.editor.harness"],
@@ -58,7 +58,7 @@ pub(super) fn agent_harness_domain() -> McpToolDomainGroup {
             ),
             mut_tool(
                 "editor.harness.drive_bot",
-                "Drive a restored run with deterministic lowered-agent input",
+                "Drive deterministic virtual-player bots and persist metrics, trajectories, and replay proof",
                 "egui://editor.harness/drive_bot",
                 "litd.editor.harness.read_harness",
             ),

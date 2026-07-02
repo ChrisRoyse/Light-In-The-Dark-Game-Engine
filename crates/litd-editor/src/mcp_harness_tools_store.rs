@@ -13,6 +13,7 @@ use super::{
     HarnessOracleRunRecord, HarnessPevRunRecord, HarnessPevTranscriptRecord,
     HarnessPevTranscriptTurn, HarnessRunRecord, HarnessScreenshotDiffRecord,
     HarnessSnapshotBranchRecord,
+    mcp_harness_tools_bot_validation::validate_bot_drive_record,
     mcp_harness_tools_calyx_signals::validate_calyx_signals_record,
     mcp_harness_tools_feedback::validate_feedback_stream,
     mcp_harness_tools_oracles::validate_oracle_run_record,
@@ -21,8 +22,8 @@ use super::{
     mcp_harness_tools_visual::validate_screenshot_diff_record,
 };
 
-pub const MCP_HARNESS_STATE_SCHEMA: &str = "litd.mcp.agent_harness.state.v8";
-pub const MCP_HARNESS_LEDGER_SCHEMA: &str = "litd.mcp.agent_harness.ledger.v8";
+pub const MCP_HARNESS_STATE_SCHEMA: &str = "litd.mcp.agent_harness.state.v9";
+pub const MCP_HARNESS_LEDGER_SCHEMA: &str = "litd.mcp.agent_harness.ledger.v9";
 
 const HARNESS_ASTER_COLLECTION: &str = "litd_agent_harness";
 const HARNESS_LEDGER_COLUMN: &[u8] = b"agent_harness_ledger_json";
@@ -301,6 +302,9 @@ pub fn validate_mcp_harness_state(state: &McpHarnessState) -> Result<(), EngineE
     }
     for oracle in &state.oracle_runs {
         validate_oracle_run_record(oracle)?;
+    }
+    for bot_run in &state.bot_runs {
+        validate_bot_drive_record(bot_run)?;
     }
     for diff in &state.screenshot_diffs {
         validate_screenshot_diff_record(diff)?;

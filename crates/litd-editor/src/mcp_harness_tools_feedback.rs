@@ -8,9 +8,10 @@ use serde_json::{Value, json};
 use crate::mcp_tools::McpDomainTool;
 
 use super::{
-    EmitFeedbackHarnessArgs, HarnessAssertionVerdict, HarnessCalyxSignalStatus,
-    HarnessCalyxSignalsRecord, HarnessFeedbackInput, HarnessFeedbackRecord, HarnessOracleKind,
-    HarnessOracleRunRecord, HarnessPevTranscriptRecord, finish_mutation_with_feedback, load_state,
+    EmitFeedbackHarnessArgs, HarnessAssertionVerdict, HarnessBotDriveRecord,
+    HarnessBotOutcomeStatus, HarnessCalyxSignalStatus, HarnessCalyxSignalsRecord,
+    HarnessFeedbackInput, HarnessFeedbackRecord, HarnessOracleKind, HarnessOracleRunRecord,
+    HarnessPevTranscriptRecord, finish_mutation_with_feedback, load_state,
     mcp_harness_tools_helpers::{parse_args, validate_mutating_route},
     mcp_harness_tools_validation::{invalid_harness, validate_emit_feedback_args},
 };
@@ -81,6 +82,53 @@ pub(super) fn feedback_from_oracle_run(
         })
         .collect();
     build_feedback_stream(&record.oracle_run_id, "oracle_run", feedback)
+}
+
+pub(super) fn feedback_from_bot_drive_record(
+    record: &HarnessBotDriveRecord,
+) -> Result<Vec<HarnessFeedbackRecord>, EngineError> {
+    let mut feedback = Vec::new();
+    if record.status != HarnessBotOutcomeStatus::Completed {
+        let code = bot_status_code(record.status);
+        feedback.push(HarnessFeedbackInput {
+            code: code.to_string(),
+            message: record
+                .failure_message
+                .clone()
+                .unwrap_or_else(|| format!("bot ended with status {:?}", record.status)),
+            remediation: remediation_for_code(code),
+            actual: bot_actual(record),
+            expected: format!("expected_outcome={:?}", record.expected_outcome),
+            location: format!("bot_run.{}.status", record.bot_run_id),
+        });
+    }
+    if record.verdict != "passed" {
+        feedback.push(HarnessFeedbackInput {
+            code: "LITD_HARNESS_BOT_OUTCOME_MISMATCH".to_string(),
+            message: format!(
+                "bot outcome was {:?}, expected {:?}",
+                record.status, record.expected_outcome
+            ),
+            remediation: remediation_for_code("LITD_HARNESS_BOT_OUTCOME_MISMATCH"),
+            actual: bot_actual(record),
+            expected: format!("expected_outcome={:?}", record.expected_outcome),
+            location: format!("bot_run.{}.verdict", record.bot_run_id),
+        });
+    }
+    if !record.replay_verified {
+        feedback.push(HarnessFeedbackInput {
+            code: "LITD_HARNESS_BOT_REPLAY_DIVERGED".to_string(),
+            message: "bot replay did not reproduce the persisted trajectory".to_string(),
+            remediation: remediation_for_code("LITD_HARNESS_BOT_REPLAY_DIVERGED"),
+            actual: format!(
+                "final_hash={:016X} replay_hash={:016X}",
+                record.final_state_hash, record.replay_final_state_hash
+            ),
+            expected: "replay_hash equals final_hash and trajectory samples match".to_string(),
+            location: format!("bot_run.{}.replay", record.bot_run_id),
+        });
+    }
+    build_feedback_stream(&record.bot_run_id, "bot_run", feedback)
 }
 
 pub(super) fn feedback_from_calyx_signals(
@@ -302,6 +350,29 @@ fn oracle_location(oracle: HarnessOracleKind) -> String {
     .to_string()
 }
 
+fn bot_status_code(status: HarnessBotOutcomeStatus) -> &'static str {
+    match status {
+        HarnessBotOutcomeStatus::Completed => "LITD_HARNESS_BOT_COMPLETED",
+        HarnessBotOutcomeStatus::Unwinnable => "LITD_HARNESS_BOT_UNWINNABLE",
+        HarnessBotOutcomeStatus::Timeout => "LITD_HARNESS_BOT_TIMEOUT",
+        HarnessBotOutcomeStatus::Failed => "LITD_HARNESS_BOT_FAILED",
+    }
+}
+
+fn bot_actual(record: &HarnessBotDriveRecord) -> String {
+    format!(
+        "status={:?} verdict={} ticks_elapsed={} final_tick={} progress_milli={} max_progress_milli={} final_hash={:016X} trajectory_hash={}",
+        record.status,
+        record.verdict,
+        record.ticks_elapsed,
+        record.final_tick,
+        record.metrics.objective_progress_milli,
+        record.metrics.max_objective_progress_milli,
+        record.final_state_hash,
+        record.trajectory_hash
+    )
+}
+
 fn remediation_for_code(code: &str) -> String {
     match code {
         "LITD_HARNESS_ASSERT_BODY_NOT_FOUND" => {
@@ -339,6 +410,21 @@ fn remediation_for_code(code: &str) -> String {
         }
         "LITD_HARNESS_ORACLE_SOAK_DEGRADATION" => {
             "Run the required soak duration and inspect update growth; fix leaks/unbounded work or adjust the explicit soak budget if intended.".to_string()
+        }
+        "LITD_HARNESS_BOT_UNWINNABLE" => {
+            "Inspect the bot trajectory and authored objective; add a reachable path/objective trigger or mark the scenario intentionally unwinnable with an explicit expected outcome.".to_string()
+        }
+        "LITD_HARNESS_BOT_TIMEOUT" => {
+            "Read the trajectory samples and either extend the explicit tick budget or fix the authored objective/path so the bot can complete within budget.".to_string()
+        }
+        "LITD_HARNESS_BOT_FAILED" => {
+            "Inspect the bot target body, lowered orders, and replay source of truth, then fix the deterministic execution error before rerunning.".to_string()
+        }
+        "LITD_HARNESS_BOT_OUTCOME_MISMATCH" => {
+            "Compare expected_outcome with the persisted bot status and either fix the scenario so the desired outcome happens or update the explicit expectation if the design intent changed.".to_string()
+        }
+        "LITD_HARNESS_BOT_REPLAY_DIVERGED" => {
+            "Remove nondeterministic bot input or sim state, then rerun and verify the persisted replay record reproduces the trajectory hash.".to_string()
         }
         UNKNOWN_FEEDBACK_CODE => {
             "Inspect the actual/location fields, add a domain-specific feedback code for this failure source, and rerun so future agents receive a precise prompt.".to_string()
