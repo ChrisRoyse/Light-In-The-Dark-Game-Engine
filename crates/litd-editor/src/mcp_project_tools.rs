@@ -18,6 +18,8 @@ use self::mcp_project_tools_store::{
     write_mcp_project_tool_ledger,
 };
 
+#[path = "mcp_project_tools_delivery.rs"]
+mod mcp_project_tools_delivery;
 #[path = "mcp_project_tools_publish.rs"]
 mod mcp_project_tools_publish;
 #[path = "mcp_project_tools_store.rs"]
@@ -27,6 +29,13 @@ mod mcp_project_tools_types;
 #[path = "mcp_project_tools_validation.rs"]
 mod mcp_project_tools_validation;
 
+use mcp_project_tools_delivery::deliver_litdgame;
+pub use mcp_project_tools_delivery::{
+    DELIVERY_LITDGAME_TOOL, DELIVERY_STORE_SCHEMA, DeliveryStoreManifest,
+    DeliveryStoreManifestReadback, InstalledGameRecord, LITDGAME_INSTALL_MANIFEST_SCHEMA,
+    LitdGameInstallManifest, LitdGameInstallManifestReadback, read_delivery_store_manifest,
+    read_litdgame_install_manifest,
+};
 use mcp_project_tools_publish::{package_project, publish_litdgame};
 pub use mcp_project_tools_store::{
     ECOSYSTEM_PUBLISH_CATALOG_SCHEMA, MCP_PROJECT_LEDGER_SCHEMA, MCP_PROJECT_STATE_SCHEMA,
@@ -70,6 +79,7 @@ pub fn call_mcp_project_tool(
         RUN_HEADLESS_PLAYTEST_TOOL => run_headless_playtest(route, arguments),
         PACKAGE_LITDGAME_TOOL => package_litdgame(route, arguments),
         PUBLISH_LITDGAME_TOOL => publish_litdgame(route, arguments),
+        DELIVERY_LITDGAME_TOOL => deliver_litdgame(route, arguments),
         READ_PROJECT_TOOL => read_project(route, arguments),
         other => Err(invalid_mcp_project(
             "tool_name",
@@ -399,3 +409,7 @@ mod tests;
 #[cfg(test)]
 #[path = "mcp_project_publish_tests.rs"]
 mod publish_tests;
+
+#[cfg(test)]
+#[path = "mcp_project_delivery_tests.rs"]
+mod delivery_tests;

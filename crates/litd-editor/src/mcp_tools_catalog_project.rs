@@ -8,9 +8,9 @@ use super::super::{
 pub(super) fn project_playtest_domain() -> McpToolDomainGroup {
     domain(
         "project_playtest",
-        "Project lifecycle, playtest, and package tools",
+        "Project lifecycle, playtest, package, and delivery tools",
         926,
-        &[738, 805],
+        &[738, 805, 1156, 1158],
         &["editor.play", "editor.project"],
         "egui://editor.project",
         &["litd.editor.play", "litd.editor.project"],
@@ -129,6 +129,12 @@ pub(super) fn project_playtest_domain() -> McpToolDomainGroup {
                 "editor.project.publish_litdgame",
                 "Package and publish a sealed .litdgame artifact into the local ecosystem catalog",
                 "egui://editor.project/publish_litdgame",
+                "litd.editor.project.read_project",
+            ),
+            mut_tool(
+                "editor.project.deliver_litdgame",
+                "Store and install a published .litdgame by verified content address",
+                "egui://editor.project/deliver_litdgame",
                 "litd.editor.project.read_project",
             ),
             read_tool(
