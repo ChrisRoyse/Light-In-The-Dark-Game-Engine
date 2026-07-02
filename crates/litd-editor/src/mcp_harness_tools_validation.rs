@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use litd_engine::EngineError;
+use litd_engine::{EngineError, math::Fixed};
 
 use super::{
     AssertHarnessArgs, CalyxSignalsHarnessArgs, DriveBotHarnessArgs, HarnessAssertion,
@@ -294,7 +294,43 @@ fn validate_assertion(assertion: &HarnessAssertion) -> Result<(), EngineError> {
                 return invalid_harness("assertion.expected_string", "expected_string is required");
             }
         }
+        super::HarnessAssertionKind::BodyExists => {
+            if assertion.body_id.is_none() {
+                return invalid_harness("assertion.body_id", "body_id is required");
+            }
+        }
+        super::HarnessAssertionKind::BodyScalarInRange => {
+            validate_body_scalar_assertion(assertion)?;
+        }
     }
+    Ok(())
+}
+
+fn validate_body_scalar_assertion(assertion: &HarnessAssertion) -> Result<(), EngineError> {
+    if assertion.body_id.is_none() {
+        return invalid_harness("assertion.body_id", "body_id is required");
+    }
+    if assertion.metric.is_none() {
+        return invalid_harness("assertion.metric", "metric is required");
+    }
+    if assertion.axis.is_none() {
+        return invalid_harness("assertion.axis", "axis is required");
+    }
+    let min = assertion.min_milli.ok_or_else(|| {
+        invalid_harness::<()>("assertion.min_milli", "min_milli is required").unwrap_err()
+    })?;
+    let max = assertion.max_milli.ok_or_else(|| {
+        invalid_harness::<()>("assertion.max_milli", "max_milli is required").unwrap_err()
+    })?;
+    if min > max {
+        return invalid_harness("assertion.range", "min_milli must be <= max_milli");
+    }
+    Fixed::from_ratio(min, 1000).map_err(|error| {
+        invalid_harness::<()>("assertion.min_milli", error.to_string()).unwrap_err()
+    })?;
+    Fixed::from_ratio(max, 1000).map_err(|error| {
+        invalid_harness::<()>("assertion.max_milli", error.to_string()).unwrap_err()
+    })?;
     Ok(())
 }
 

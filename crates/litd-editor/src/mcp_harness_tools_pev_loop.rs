@@ -6,7 +6,8 @@ use serde_json::json;
 use super::{
     HarnessCalyxSignalsRecord, HarnessPevRunRecord, HarnessPevTranscriptRecord,
     HarnessPevTranscriptTurn, HarnessRunRecord, RunPevHarnessArgs,
-    mcp_harness_tools_build::{build_assertion_verdict, build_oracle_record, build_run_record},
+    mcp_harness_tools_assertions::build_assertion_verdict,
+    mcp_harness_tools_build::{build_oracle_record, build_run_record},
     mcp_harness_tools_calyx_signals::build_calyx_signals_record,
     mcp_harness_tools_helpers::upsert_by,
     mcp_harness_tools_store::{McpHarnessState, sha256_hex},
@@ -102,7 +103,7 @@ pub(super) fn build_pev_loop_transcript(
             &format!("{}-{}-assert", args.pev_id, turn.turn_id),
             &run,
             &turn.assertions,
-        );
+        )?;
         let oracles = build_oracle_record(
             &format!("{}-{}-oracle", args.pev_id, turn.turn_id),
             &run,

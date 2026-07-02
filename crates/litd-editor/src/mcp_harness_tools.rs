@@ -7,9 +7,10 @@ use serde_json::{Value, json};
 use crate::mcp_tools::McpDomainTool;
 
 use self::{
+    mcp_harness_tools_assertions::build_assertion_verdict,
     mcp_harness_tools_build::{
-        build_assertion_verdict, build_bot_record, build_oracle_record, build_run_record,
-        build_screenshot_diff_record, build_snapshot_branch_record,
+        build_bot_record, build_oracle_record, build_run_record, build_screenshot_diff_record,
+        build_snapshot_branch_record,
     },
     mcp_harness_tools_calyx_signals::{build_calyx_signals_record, validate_calyx_signals_record},
     mcp_harness_tools_helpers::{
@@ -28,6 +29,8 @@ use self::{
     },
 };
 
+#[path = "mcp_harness_tools_assertions.rs"]
+mod mcp_harness_tools_assertions;
 #[path = "mcp_harness_tools_build.rs"]
 mod mcp_harness_tools_build;
 #[path = "mcp_harness_tools_calyx_signals.rs"]
@@ -170,7 +173,7 @@ fn assert_state(
     validate_assert_args(&args)?;
     let mut state = load_state(&args.context)?;
     let run = find_run(&state, &args.run_id)?;
-    let verdict = build_assertion_verdict(&args.verdict_id, run, &args.assertions);
+    let verdict = build_assertion_verdict(&args.verdict_id, run, &args.assertions)?;
     upsert_by(
         &mut state.assertions,
         |item| item.verdict_id == verdict.verdict_id,
@@ -344,7 +347,7 @@ fn run_pev(
         None,
     )?;
     let assertions =
-        build_assertion_verdict(&format!("{}-assert", args.pev_id), &run, &args.assertions);
+        build_assertion_verdict(&format!("{}-assert", args.pev_id), &run, &args.assertions)?;
     let oracles = build_oracle_record(&format!("{}-oracle", args.pev_id), &run, &args.oracles)?;
     let signals = build_calyx_signals_record(&format!("{}-signals", args.pev_id), Some(&run), &[])?;
     if assertions.failed_count != 0 || oracles.failed_count != 0 || !signals.admitted {

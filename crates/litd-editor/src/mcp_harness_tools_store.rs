@@ -18,8 +18,8 @@ use super::{
     mcp_harness_tools_sandbox::{HarnessSandboxBatchRecord, validate_sandbox_batch_record},
 };
 
-pub const MCP_HARNESS_STATE_SCHEMA: &str = "litd.mcp.agent_harness.state.v5";
-pub const MCP_HARNESS_LEDGER_SCHEMA: &str = "litd.mcp.agent_harness.ledger.v5";
+pub const MCP_HARNESS_STATE_SCHEMA: &str = "litd.mcp.agent_harness.state.v6";
+pub const MCP_HARNESS_LEDGER_SCHEMA: &str = "litd.mcp.agent_harness.ledger.v6";
 
 const HARNESS_ASTER_COLLECTION: &str = "litd_agent_harness";
 const HARNESS_LEDGER_COLUMN: &[u8] = b"agent_harness_ledger_json";
@@ -292,6 +292,46 @@ pub fn validate_mcp_harness_state(state: &McpHarnessState) -> Result<(), EngineE
     }
     for batch in &state.sandbox_batches {
         validate_sandbox_batch_record(batch)?;
+    }
+    for assertion in &state.assertions {
+        validate_assertion_verdict(assertion)?;
+    }
+    Ok(())
+}
+
+fn validate_assertion_verdict(verdict: &HarnessAssertionVerdict) -> Result<(), EngineError> {
+    if verdict.verdict_id.trim().is_empty()
+        || verdict.run_id.trim().is_empty()
+        || verdict.check_count != verdict.checks.len()
+        || verdict.passed_count + verdict.failed_count != verdict.check_count
+    {
+        return Err(store_error(
+            "assertions",
+            "assertion verdict identity or counts are invalid",
+        ));
+    }
+    let expected = if verdict.failed_count == 0 {
+        "passed"
+    } else {
+        "failed"
+    };
+    if verdict.verdict != expected {
+        return Err(store_error(
+            "assertions",
+            "assertion verdict status is invalid",
+        ));
+    }
+    for check in &verdict.checks {
+        if check.assertion_id.trim().is_empty()
+            || check.expected.trim().is_empty()
+            || check.actual.trim().is_empty()
+            || check.reason.trim().is_empty()
+        {
+            return Err(store_error(
+                "assertions.check",
+                "assertion check details are invalid",
+            ));
+        }
     }
     Ok(())
 }

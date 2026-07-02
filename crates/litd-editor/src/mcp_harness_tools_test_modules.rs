@@ -1,3 +1,5 @@
+#[path = "mcp_harness_tools_assertion_tests.rs"]
+mod assertion_tests;
 #[path = "mcp_harness_tools_calyx_tests.rs"]
 mod calyx_tests;
 #[path = "mcp_harness_tools_pev_tests.rs"]

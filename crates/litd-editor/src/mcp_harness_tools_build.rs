@@ -11,8 +11,7 @@ use litd_engine::{
 use crate::{mcp_project_tools::read_litdworld_project, play::PlaySession};
 
 use super::{
-    DriveBotHarnessArgs, HarnessAssertion, HarnessAssertionCheck, HarnessAssertionKind,
-    HarnessAssertionVerdict, HarnessBotDriveRecord, HarnessOracleCheck, HarnessOracleKind,
+    DriveBotHarnessArgs, HarnessBotDriveRecord, HarnessOracleCheck, HarnessOracleKind,
     HarnessOracleRunRecord, HarnessRunMode, HarnessRunRecord, HarnessRunRenderMode,
     HarnessRunUntilCondition, HarnessScreenshotDiffRecord, HarnessSnapshotBranchRecord,
     ScreenshotDiffHarnessArgs, mcp_harness_tools_store::sha256_hex,
@@ -121,33 +120,6 @@ pub(super) fn build_snapshot_branch_record(
     })
 }
 
-pub(super) fn build_assertion_verdict(
-    verdict_id: &str,
-    run: &HarnessRunRecord,
-    assertions: &[HarnessAssertion],
-) -> HarnessAssertionVerdict {
-    let checks = assertions
-        .iter()
-        .map(|assertion| evaluate_assertion(assertion, run))
-        .collect::<Vec<_>>();
-    let passed_count = checks.iter().filter(|check| check.passed).count();
-    let failed_count = checks.len() - passed_count;
-    HarnessAssertionVerdict {
-        verdict_id: verdict_id.to_string(),
-        run_id: run.run_id.clone(),
-        check_count: checks.len(),
-        passed_count,
-        failed_count,
-        verdict: if failed_count == 0 {
-            "passed"
-        } else {
-            "failed"
-        }
-        .to_string(),
-        checks,
-    }
-}
-
 pub(super) fn build_oracle_record(
     oracle_run_id: &str,
     run: &HarnessRunRecord,
@@ -250,52 +222,6 @@ pub(super) fn build_screenshot_diff_record(
     })
 }
 
-fn evaluate_assertion(
-    assertion: &HarnessAssertion,
-    run: &HarnessRunRecord,
-) -> HarnessAssertionCheck {
-    let (actual, expected, passed) = match assertion.kind {
-        HarnessAssertionKind::FinalTickEquals => {
-            compare_u64(run.final_tick, assertion.expected_u64)
-        }
-        HarnessAssertionKind::FinalHashEquals => {
-            compare_u64(run.final_state_hash, assertion.expected_u64)
-        }
-        HarnessAssertionKind::BodiesUpdatedAtLeast => {
-            let min = assertion.min_u64.unwrap_or_default();
-            (
-                run.bodies_updated.to_string(),
-                format!(">= {min}"),
-                run.bodies_updated >= min,
-            )
-        }
-        HarnessAssertionKind::SpawnedBodiesEquals => {
-            compare_u64(run.spawned_bodies as u64, assertion.expected_u64)
-        }
-        HarnessAssertionKind::VerdictEquals => {
-            let expected = assertion.expected_string.clone().unwrap_or_default();
-            (
-                run.verdict.clone(),
-                expected.clone(),
-                run.verdict == expected,
-            )
-        }
-    };
-    HarnessAssertionCheck {
-        assertion_id: assertion.assertion_id.clone(),
-        kind: assertion.kind,
-        passed,
-        expected,
-        actual,
-        reason: if passed {
-            "matched persisted run state"
-        } else {
-            "actual value differed"
-        }
-        .to_string(),
-    }
-}
-
 fn evaluate_oracle(
     oracle: HarnessOracleKind,
     run: &HarnessRunRecord,
@@ -329,11 +255,6 @@ fn evaluate_oracle(
         },
     };
     Ok(check)
-}
-
-fn compare_u64(actual: u64, expected: Option<u64>) -> (String, String, bool) {
-    let expected = expected.unwrap_or_default();
-    (actual.to_string(), expected.to_string(), actual == expected)
 }
 
 fn changed_bytes(left: &[u8], right: &[u8]) -> u64 {
