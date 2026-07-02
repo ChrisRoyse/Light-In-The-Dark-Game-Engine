@@ -9,7 +9,7 @@ use super::support::{
 const MAX_SEARCH_K: usize = 1000;
 const MAX_TRAVERSE_HOPS: usize = 10;
 
-pub const BUILTIN_TOOL_NAMES: [&str; 31] = [
+pub const BUILTIN_TOOL_NAMES: [&str; 42] = [
     "calyx.abundance",
     "calyx.add_lens",
     "calyx.agree",
@@ -23,6 +23,10 @@ pub const BUILTIN_TOOL_NAMES: [&str; 31] = [
     "calyx.guard.calibrate",
     "calyx.guard.check",
     "calyx.guard_generate",
+    "calyx.history.diff",
+    "calyx.history.restore",
+    "calyx.history.state",
+    "calyx.history.timeline",
     "calyx.ingest",
     "calyx.ingest_media",
     "calyx.kernel",
@@ -34,16 +38,23 @@ pub const BUILTIN_TOOL_NAMES: [&str; 31] = [
     "calyx.profile_lens",
     "calyx.propose_lens",
     "calyx.provenance",
+    "calyx.reactive.drain",
+    "calyx.reactive.evaluate",
+    "calyx.reactive.state",
+    "calyx.reactive.subscribe",
+    "calyx.reactive.unsubscribe",
     "calyx.reproduce",
     "calyx.retire_lens",
     "calyx.search",
     "calyx.search_skill",
     "calyx.skills",
+    "calyx.transaction.apply",
+    "calyx.transaction.state",
     "calyx.traverse",
     "calyx.verify_chain",
 ];
 
-pub const MUTATING_TOOL_NAMES: [&str; 13] = [
+pub const MUTATING_TOOL_NAMES: [&str; 19] = [
     "calyx.add_lens",
     "calyx.agree",
     "calyx.anchor",
@@ -57,6 +68,12 @@ pub const MUTATING_TOOL_NAMES: [&str; 13] = [
     "calyx.park_lens",
     "calyx.propose_lens",
     "calyx.retire_lens",
+    "calyx.history.restore",
+    "calyx.reactive.subscribe",
+    "calyx.reactive.evaluate",
+    "calyx.reactive.drain",
+    "calyx.reactive.unsubscribe",
+    "calyx.transaction.apply",
 ];
 
 pub fn builtin_tool_defs() -> Vec<ToolDef> {
@@ -400,7 +417,7 @@ pub fn builtin_tool_def(name: &str) -> Option<ToolDef> {
                 ("to_seq", integer_schema(), false),
             ]),
         ),
-        _ => return None,
+        _ => return super::authoring::builtin_tool_def(name),
     })
 }
 

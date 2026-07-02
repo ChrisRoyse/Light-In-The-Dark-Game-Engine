@@ -1,5 +1,7 @@
 use std::time::{Duration, Instant};
 
+mod commit;
+
 use calyx_core::{CalyxError, Clock, Constellation, Result, Seq};
 use calyx_ledger::{ActorId, EntryKind, PayloadBuilder, RedactionPolicy, SubjectId};
 use serde_json::Value;
@@ -14,6 +16,7 @@ use crate::layers::relational::{
     RecordKey, Row, decode_record_value, encode_record_value, record_key,
 };
 use crate::layers::timeseries::{self, RollupWindow};
+use crate::mvcc::tombstone_value;
 use crate::vault::AsterVault;
 use crate::vault::encode::WriteRow;
 
@@ -135,6 +138,34 @@ impl<'h> CrossModelTxn<'h> {
                 old_index_row.as_ref(),
                 &new_index_row,
             )?;
+        }
+        self.extend_rows(rows);
+        Ok(())
+    }
+
+    pub fn kv_delete<C: Clock>(
+        &mut self,
+        vault: &AsterVault<C>,
+        col: &Collection,
+        ns: u64,
+        key: &[u8],
+    ) -> Result<()> {
+        self.prepare_write(vault)?;
+        reject_lens_collection(col)?;
+        require_mode(col, CollectionMode::KV, "kv")?;
+        kv::validate_user_key(key)?;
+        let full_key = kv::kv_key(col, ns, key);
+        let value = tombstone_value();
+        let pk = RecordKey::from_bytes(full_key.clone())?;
+        let mut rows = vec![(ColumnFamily::Kv, full_key, value)];
+        if collection_has_maintained_index(col) {
+            let old_index_row = self
+                .staged_or_snapshot_kv_value_at(vault, col, ns, key)?
+                .map(|old| kv::kv_index_row(col, ns, key, &old))
+                .transpose()?;
+            if let Some(old_index_row) = &old_index_row {
+                IndexMaintenance::stage_delete(vault, &mut rows, col, &pk, old_index_row)?;
+            }
         }
         self.extend_rows(rows);
         Ok(())

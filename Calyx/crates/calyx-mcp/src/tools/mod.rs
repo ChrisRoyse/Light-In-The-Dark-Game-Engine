@@ -4,12 +4,15 @@ use calyx_core::CalyxError;
 
 use crate::server::McpServer;
 
+pub mod history;
 pub mod ingest;
 pub mod intelligence;
 pub mod provenance;
+pub mod reactive;
 pub mod search;
 #[cfg(test)]
 pub(crate) mod test_support;
+pub mod transaction;
 pub mod vault;
 
 /// Registers every built-in Calyx MCP tool.
@@ -19,6 +22,9 @@ pub fn register_all(server: &mut McpServer) -> Result<(), CalyxError> {
         .and_then(|_| search::register(server))
         .and_then(|_| intelligence::register(server))
         .and_then(|_| provenance::register(server))
+        .and_then(|_| history::register(server))
+        .and_then(|_| reactive::register(server))
+        .and_then(|_| transaction::register(server))
 }
 
 #[cfg(test)]
@@ -53,7 +59,7 @@ mod tests {
         );
         assert_eq!(server.tool_count(), surface::BUILTIN_TOOL_NAMES.len());
         assert_eq!(
-            json!(surface::BUILTIN_TOOL_NAMES),
+            json!(surface::BUILTIN_TOOL_NAMES.as_slice()),
             json!(tool_names(&tools))
         );
     }

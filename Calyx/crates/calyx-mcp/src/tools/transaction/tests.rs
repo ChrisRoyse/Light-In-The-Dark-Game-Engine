@@ -179,7 +179,7 @@ fn transaction_apply_puts_and_deletes_with_state_readback() {
     assert_eq!(after_put["entries"][0]["row_seq"], commit_seq);
     assert_eq!(after_put["entries"][1]["value"], json!({"state": "draft"}));
     assert_eq!(delete["after"][0]["present"], false);
-    assert_eq!(delete["after"][0]["row_seq"], Value::Null);
+    assert_eq!(delete["after"][0]["row_seq"], delete["commit_seq"]);
 
     let (_, vault) = open_requested_vault("v").unwrap();
     let collection = kv_collection("authoring_objects", 0).unwrap();

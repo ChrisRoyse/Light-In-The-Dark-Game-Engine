@@ -5,6 +5,7 @@
 //! `default-features = false` and still receive the authoritative built-in
 //! descriptor set.
 
+mod authoring;
 mod catalog;
 mod support;
 
@@ -22,7 +23,7 @@ mod tests {
         let names = BUILTIN_TOOL_NAMES.into_iter().collect::<BTreeSet<_>>();
         assert_eq!(names.len(), BUILTIN_TOOL_NAMES.len());
         assert_eq!(builtin_tool_defs().len(), BUILTIN_TOOL_NAMES.len());
-        assert_eq!(MUTATING_TOOL_NAMES.len(), 13);
+        assert_eq!(MUTATING_TOOL_NAMES.len(), 19);
         for name in MUTATING_TOOL_NAMES {
             assert!(
                 names.contains(name),
