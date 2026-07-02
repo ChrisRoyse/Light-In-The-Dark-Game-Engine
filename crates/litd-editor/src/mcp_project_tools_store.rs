@@ -7,12 +7,14 @@ use sha2::{Digest, Sha256};
 use crate::history::stable_fingerprint;
 
 use super::{
-    HeadlessPlaytestRecord, LitdGamePackageRecord, LitdWorldProject, ProjectLifecycleRecord,
+    EcosystemPublishCatalog, HeadlessPlaytestRecord, LitdGamePackageRecord, LitdWorldProject,
+    ProjectLifecycleRecord, PublishedGameRecord,
     mcp_project_tools_validation::{validate_path, validate_project_file, validate_project_state},
 };
 
 pub const MCP_PROJECT_STATE_SCHEMA: &str = "litd.mcp.project_tools.state.v1";
 pub const MCP_PROJECT_LEDGER_SCHEMA: &str = "litd.mcp.project_tools.ledger.v1";
+pub const ECOSYSTEM_PUBLISH_CATALOG_SCHEMA: &str = "litd.ecosystem.publish_catalog.v1";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpProjectState {
@@ -24,6 +26,8 @@ pub struct McpProjectState {
     pub projects: Vec<ProjectLifecycleRecord>,
     pub playtests: Vec<HeadlessPlaytestRecord>,
     pub packages: Vec<LitdGamePackageRecord>,
+    #[serde(default)]
+    pub published_games: Vec<PublishedGameRecord>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -36,6 +40,8 @@ pub struct McpProjectStateReadback {
     pub project_count: usize,
     pub playtest_count: usize,
     pub package_count: usize,
+    #[serde(default)]
+    pub published_count: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -62,6 +68,8 @@ pub struct McpProjectToolRecord {
     pub project_count: usize,
     pub playtest_count: usize,
     pub package_count: usize,
+    #[serde(default)]
+    pub published_count: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -70,6 +78,14 @@ pub struct McpProjectToolLedgerReadback {
     pub bytes: u64,
     pub sha256: String,
     pub ledger: McpProjectToolLedger,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EcosystemPublishCatalogReadback {
+    pub path: String,
+    pub bytes: u64,
+    pub sha256: String,
+    pub catalog: EcosystemPublishCatalog,
 }
 
 impl McpProjectState {
@@ -83,6 +99,7 @@ impl McpProjectState {
             projects: Vec::new(),
             playtests: Vec::new(),
             packages: Vec::new(),
+            published_games: Vec::new(),
         };
         validate_mcp_project_state(&state)?;
         Ok(state)
@@ -237,6 +254,88 @@ pub fn read_mcp_project_tool_ledger(
     })
 }
 
+pub fn load_or_create_publish_catalog(
+    path: impl AsRef<Path>,
+    catalog_id: impl Into<String>,
+) -> Result<EcosystemPublishCatalog, EngineError> {
+    let path = path.as_ref();
+    validate_path("catalog_path", path)?;
+    let catalog_id = catalog_id.into();
+    if path.exists() {
+        let catalog = read_publish_catalog(path)?.catalog;
+        if catalog.catalog_id != catalog_id {
+            return Err(store_error(
+                "publish_catalog.catalog_id",
+                "catalog_id mismatch",
+            ));
+        }
+        Ok(catalog)
+    } else {
+        let catalog = EcosystemPublishCatalog {
+            schema: ECOSYSTEM_PUBLISH_CATALOG_SCHEMA.to_string(),
+            issue: 1156,
+            catalog_id,
+            source_of_truth: "Local LitD ecosystem publish catalog JSON".to_string(),
+            entry_count: 0,
+            entries: Vec::new(),
+        };
+        validate_publish_catalog(&catalog)?;
+        Ok(catalog)
+    }
+}
+
+pub fn write_publish_catalog(
+    path: impl AsRef<Path>,
+    catalog: &EcosystemPublishCatalog,
+) -> Result<EcosystemPublishCatalogReadback, EngineError> {
+    validate_publish_catalog(catalog)?;
+    let path = path.as_ref();
+    validate_path("catalog_path", path)?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|error| store_error("publish_catalog.parent", error))?;
+    }
+    let bytes =
+        serde_json::to_vec_pretty(catalog).map_err(|error| EngineError::SerializationFailed {
+            format: "litd-publish-catalog-json",
+            reason: format!("serialize publish catalog: {error}"),
+        })?;
+    let tmp_path = path.with_extension("publish-catalog.json.tmp");
+    fs::write(&tmp_path, &bytes)
+        .map_err(|error| store_error("publish_catalog.write_tmp", error))?;
+    if path.exists() {
+        fs::remove_file(path).map_err(|error| store_error("publish_catalog.replace", error))?;
+    }
+    fs::rename(&tmp_path, path).map_err(|error| store_error("publish_catalog.rename", error))?;
+    let readback = read_publish_catalog(path)?;
+    if readback.catalog != *catalog {
+        return Err(store_error(
+            "publish_catalog.readback",
+            "publish catalog readback mismatch",
+        ));
+    }
+    Ok(readback)
+}
+
+pub fn read_publish_catalog(
+    path: impl AsRef<Path>,
+) -> Result<EcosystemPublishCatalogReadback, EngineError> {
+    let path = path.as_ref();
+    validate_path("catalog_path", path)?;
+    let bytes = fs::read(path).map_err(|error| store_error("publish_catalog.read", error))?;
+    let catalog: EcosystemPublishCatalog =
+        serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
+            format: "litd-publish-catalog-json",
+            reason: format!("parse publish catalog {}: {error}", path.display()),
+        })?;
+    validate_publish_catalog(&catalog)?;
+    Ok(EcosystemPublishCatalogReadback {
+        path: path.display().to_string(),
+        bytes: bytes.len() as u64,
+        sha256: sha256_hex(&bytes),
+        catalog,
+    })
+}
+
 pub fn validate_mcp_project_state(state: &McpProjectState) -> Result<(), EngineError> {
     if state.schema != MCP_PROJECT_STATE_SCHEMA
         || state.issue != 926
@@ -292,8 +391,41 @@ fn readback_from_state(
         project_count: state.projects.len(),
         playtest_count: state.playtests.len(),
         package_count: state.packages.len(),
+        published_count: state.published_games.len(),
         state,
     })
+}
+
+fn validate_publish_catalog(catalog: &EcosystemPublishCatalog) -> Result<(), EngineError> {
+    if catalog.schema != ECOSYSTEM_PUBLISH_CATALOG_SCHEMA
+        || catalog.issue != 1156
+        || catalog.catalog_id.trim().is_empty()
+        || catalog.source_of_truth != "Local LitD ecosystem publish catalog JSON"
+        || catalog.entry_count != catalog.entries.len()
+    {
+        return Err(store_error(
+            "publish_catalog",
+            "schema, issue, identity, and count are invalid",
+        ));
+    }
+    let mut publish_ids = std::collections::BTreeSet::new();
+    let mut content_addresses = std::collections::BTreeSet::new();
+    for entry in &catalog.entries {
+        super::mcp_project_tools_validation::validate_published_record(entry)?;
+        if !publish_ids.insert(entry.publish_id.as_str()) {
+            return Err(store_error(
+                "publish_catalog.entries",
+                "duplicate publish_id",
+            ));
+        }
+        if !content_addresses.insert(entry.content_address.as_str()) {
+            return Err(store_error(
+                "publish_catalog.entries",
+                "duplicate content_address",
+            ));
+        }
+    }
+    Ok(())
 }
 
 pub fn sha256_hex(bytes: &[u8]) -> String {

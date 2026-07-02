@@ -1,4 +1,4 @@
-//! Project lifecycle, headless playtest, and package MCP dispatch.
+//! Project lifecycle, headless playtest, package, and publish MCP dispatch.
 
 use std::path::Path;
 
@@ -10,10 +10,6 @@ use crate::{
     history::stable_fingerprint,
     mcp_tools::{McpDomainTool, default_mcp_domain_toolset_manifest},
     play::PlaySession,
-    quick_share::{
-        LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID, QuickShareBuildRequest, QuickShareEndpoint,
-        build_quick_share_package, load_quick_share_package, write_quick_share_package,
-    },
 };
 
 use self::mcp_project_tools_store::{
@@ -22,6 +18,8 @@ use self::mcp_project_tools_store::{
     write_mcp_project_tool_ledger,
 };
 
+#[path = "mcp_project_tools_publish.rs"]
+mod mcp_project_tools_publish;
 #[path = "mcp_project_tools_store.rs"]
 pub(crate) mod mcp_project_tools_store;
 #[path = "mcp_project_tools_types.rs"]
@@ -29,25 +27,27 @@ mod mcp_project_tools_types;
 #[path = "mcp_project_tools_validation.rs"]
 mod mcp_project_tools_validation;
 
+use mcp_project_tools_publish::{package_project, publish_litdgame};
 pub use mcp_project_tools_store::{
-    MCP_PROJECT_LEDGER_SCHEMA, MCP_PROJECT_STATE_SCHEMA, McpProjectToolLedger,
-    read_litdworld_project, read_mcp_project_state, read_mcp_project_tool_ledger,
-    validate_mcp_project_state, validate_mcp_project_tool_ledger,
+    ECOSYSTEM_PUBLISH_CATALOG_SCHEMA, MCP_PROJECT_LEDGER_SCHEMA, MCP_PROJECT_STATE_SCHEMA,
+    McpProjectToolLedger, read_litdworld_project, read_mcp_project_state,
+    read_mcp_project_tool_ledger, read_publish_catalog, validate_mcp_project_state,
+    validate_mcp_project_tool_ledger,
 };
 pub use mcp_project_tools_types::{
-    HeadlessPlaytestRecord, LitdGamePackageRecord, LitdWorldProject, NewOpenSaveProjectArgs,
-    PackageLitdGameArgs, ProjectLifecycleAction, ProjectLifecycleRecord, ReadProjectArgs,
-    RunHeadlessPlaytestArgs,
+    EcosystemPublishCatalog, HeadlessPlaytestRecord, LitdGamePackageRecord, LitdWorldProject,
+    NewOpenSaveProjectArgs, PackageLitdGameArgs, ProjectLifecycleAction, ProjectLifecycleRecord,
+    PublishLitdGameArgs, PublishedGameRecord, ReadProjectArgs, RunHeadlessPlaytestArgs,
 };
 use mcp_project_tools_validation::{
-    validate_package_record, validate_playtest_ticks, validate_project_metadata,
-    validate_request_identity,
+    validate_playtest_ticks, validate_project_metadata, validate_request_identity,
 };
 
 pub const MCP_LITDWORLD_SCHEMA: &str = "litd.project.litdworld.v1";
 pub const NEW_OPEN_SAVE_TOOL: &str = "litd.editor.project.new_open_save";
 pub const RUN_HEADLESS_PLAYTEST_TOOL: &str = "litd.editor.play.run_headless_playtest";
 pub const PACKAGE_LITDGAME_TOOL: &str = "litd.editor.project.package_litdgame";
+pub const PUBLISH_LITDGAME_TOOL: &str = "litd.editor.project.publish_litdgame";
 pub const READ_PROJECT_TOOL: &str = "litd.editor.project.read_project";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -69,6 +69,7 @@ pub fn call_mcp_project_tool(
         NEW_OPEN_SAVE_TOOL => new_open_save_project(route, arguments),
         RUN_HEADLESS_PLAYTEST_TOOL => run_headless_playtest(route, arguments),
         PACKAGE_LITDGAME_TOOL => package_litdgame(route, arguments),
+        PUBLISH_LITDGAME_TOOL => publish_litdgame(route, arguments),
         READ_PROJECT_TOOL => read_project(route, arguments),
         other => Err(invalid_mcp_project(
             "tool_name",
@@ -193,39 +194,14 @@ fn package_litdgame(
     let args: PackageLitdGameArgs = parse_args(&route.tool_name, arguments)?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     let project = read_litdworld_project(&args.project_path)?;
-    let request = QuickShareBuildRequest::new(
-        args.share_id.clone(),
-        args.created_by.clone(),
-        QuickShareEndpoint::loopback(&args.share_id, args.host_port),
-        args.max_package_bytes,
-    );
-    let package = build_quick_share_package(&project.document, &request)?;
-    let writeback = write_quick_share_package(
-        Path::new(&args.package_path),
-        &package,
+    let record = package_project(
+        &project,
+        &args.package_path,
+        &args.share_id,
+        &args.created_by,
+        args.host_port,
         args.max_package_bytes,
     )?;
-    let client = load_quick_share_package(
-        Path::new(&args.package_path),
-        LITD_RUNTIME_ID,
-        "mcp.project.package.readback",
-    )?;
-    let record = LitdGamePackageRecord {
-        project_id: project.project_id.clone(),
-        package_id: package.package_id.clone(),
-        package_path: writeback.package_path.clone(),
-        package_sha256: writeback.sha256.clone(),
-        package_bytes: writeback.bytes,
-        runtime_id: LITD_RUNTIME_ID.to_string(),
-        lock_in_policy: LITD_LOCK_IN_POLICY.to_string(),
-        host_uri: writeback.host_uri.clone(),
-        document_fingerprint: package.document_fingerprint.clone(),
-        play_build_fingerprint: package.play_build_fingerprint.clone(),
-        world_hash_matches: client.world_hash_matches,
-        runtime_lock_verified: client.runtime_lock_verified,
-        asset_count: package.asset_count,
-    };
-    validate_package_record(&record)?;
     let mut state = load_or_create_mcp_project_state(&args.state_path, &args.state_id)?;
     upsert_by(
         &mut state.packages,
@@ -269,7 +245,7 @@ fn read_project(
     })
 }
 
-fn write_with_ledger(
+pub(super) fn write_with_ledger(
     route: &McpDomainTool,
     state_path: &str,
     ledger_path: &str,
@@ -295,6 +271,7 @@ fn write_with_ledger(
         project_count: state_readback.project_count,
         playtest_count: state_readback.playtest_count,
         package_count: state_readback.package_count,
+        published_count: state_readback.published_count,
     };
     let ledger_readback = write_mcp_project_tool_ledger(ledger_path, ledger_id, ledger_record)?;
     Ok(call_readback(
@@ -362,7 +339,7 @@ fn project_route(tool_name: &str) -> Result<McpDomainTool, EngineError> {
         })
 }
 
-fn validate_mutating_route(
+pub(super) fn validate_mutating_route(
     route: &McpDomainTool,
     readback_tool_name: &str,
 ) -> Result<(), EngineError> {
@@ -380,11 +357,14 @@ fn validate_mutating_route(
     Ok(())
 }
 
-fn parse_args<T: DeserializeOwned>(tool_name: &str, arguments: Value) -> Result<T, EngineError> {
+pub(super) fn parse_args<T: DeserializeOwned>(
+    tool_name: &str,
+    arguments: Value,
+) -> Result<T, EngineError> {
     serde_json::from_value(arguments).map_err(|error| invalid_mcp_project(tool_name, error))
 }
 
-fn upsert_by<T, F>(values: &mut Vec<T>, mut predicate: F, value: T)
+pub(super) fn upsert_by<T, F>(values: &mut Vec<T>, mut predicate: F, value: T)
 where
     F: FnMut(&T) -> bool,
 {
@@ -415,3 +395,7 @@ pub(super) fn invalid_mcp_project(
 #[cfg(test)]
 #[path = "mcp_project_tools_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "mcp_project_publish_tests.rs"]
+mod publish_tests;

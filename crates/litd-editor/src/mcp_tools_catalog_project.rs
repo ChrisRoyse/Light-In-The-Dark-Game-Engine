@@ -125,6 +125,12 @@ pub(super) fn project_playtest_domain() -> McpToolDomainGroup {
                 "egui://editor.project/package_litdgame",
                 "litd.editor.project.read_project",
             ),
+            mut_tool(
+                "editor.project.publish_litdgame",
+                "Package and publish a sealed .litdgame artifact into the local ecosystem catalog",
+                "egui://editor.project/publish_litdgame",
+                "litd.editor.project.read_project",
+            ),
             read_tool(
                 "editor.play.read_human_loop",
                 "Read human playtest session, feedback, and agent verdict ledgers",

@@ -58,6 +58,29 @@ pub struct PackageLitdGameArgs {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PublishLitdGameArgs {
+    pub request_id: String,
+    pub requested_by: String,
+    pub state_path: String,
+    pub state_id: String,
+    pub ledger_path: String,
+    pub ledger_id: String,
+    pub project_path: String,
+    pub package_path: String,
+    pub catalog_path: String,
+    pub share_id: String,
+    pub created_by: String,
+    pub host_port: u16,
+    pub max_package_bytes: usize,
+    pub title: String,
+    pub version: String,
+    pub summary: String,
+    pub tags: Vec<String>,
+    pub thumbnail_path: String,
+    pub min_spec_tags: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReadProjectArgs {
     pub state_path: String,
 }
@@ -123,4 +146,38 @@ pub struct LitdGamePackageRecord {
     pub world_hash_matches: bool,
     pub runtime_lock_verified: bool,
     pub asset_count: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PublishedGameRecord {
+    pub project_id: String,
+    pub package_id: String,
+    pub publish_id: String,
+    pub content_address: String,
+    pub title: String,
+    pub version: String,
+    pub summary: String,
+    pub tags: Vec<String>,
+    pub min_spec_tags: Vec<String>,
+    pub package_path: String,
+    pub package_sha256: String,
+    pub package_bytes: usize,
+    pub thumbnail_path: String,
+    pub thumbnail_sha256: String,
+    pub thumbnail_bytes: usize,
+    pub thumbnail_media_type: String,
+    pub runtime_id: String,
+    pub lock_in_policy: String,
+    pub asset_count: usize,
+    pub published_by: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EcosystemPublishCatalog {
+    pub schema: String,
+    pub issue: u32,
+    pub catalog_id: String,
+    pub source_of_truth: String,
+    pub entry_count: usize,
+    pub entries: Vec<PublishedGameRecord>,
 }

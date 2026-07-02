@@ -3,9 +3,10 @@ use std::path::Path;
 use litd_engine::EngineError;
 
 use super::{
-    LitdGamePackageRecord, LitdWorldProject, ProjectLifecycleRecord, invalid_mcp_project,
-    mcp_project_tools_store::McpProjectState,
+    LitdGamePackageRecord, LitdWorldProject, ProjectLifecycleRecord, PublishedGameRecord,
+    invalid_mcp_project, mcp_project_tools_store::McpProjectState,
 };
+use crate::quick_share::{LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID};
 
 pub fn validate_request_identity(request_id: &str, requested_by: &str) -> Result<(), EngineError> {
     validate_id("request_id", request_id)?;
@@ -107,12 +108,82 @@ pub fn validate_package_record(record: &LitdGamePackageRecord) -> Result<(), Eng
     Ok(())
 }
 
+pub fn validate_publish_metadata(
+    title: &str,
+    version: &str,
+    summary: &str,
+    tags: &[String],
+    min_spec_tags: &[String],
+) -> Result<(), EngineError> {
+    validate_single_line("publish.title", title)?;
+    validate_single_line("publish.version", version)?;
+    validate_single_line("publish.summary", summary)?;
+    validate_id_list("publish.tags", tags)?;
+    validate_id_list("publish.min_spec_tags", min_spec_tags)?;
+    Ok(())
+}
+
+pub fn validate_published_record(record: &PublishedGameRecord) -> Result<(), EngineError> {
+    validate_id("publish.project_id", &record.project_id)?;
+    validate_id("publish.package_id", &record.package_id)?;
+    validate_id("publish.publish_id", &record.publish_id)?;
+    validate_single_line("publish.content_address", &record.content_address)?;
+    validate_publish_metadata(
+        &record.title,
+        &record.version,
+        &record.summary,
+        &record.tags,
+        &record.min_spec_tags,
+    )?;
+    validate_single_line("publish.package_path", &record.package_path)?;
+    validate_sha256("publish.package_sha256", &record.package_sha256)?;
+    validate_single_line("publish.thumbnail_path", &record.thumbnail_path)?;
+    validate_sha256("publish.thumbnail_sha256", &record.thumbnail_sha256)?;
+    validate_single_line("publish.thumbnail_media_type", &record.thumbnail_media_type)?;
+    validate_id("publish.published_by", &record.published_by)?;
+    if record.runtime_id != LITD_RUNTIME_ID || record.lock_in_policy != LITD_LOCK_IN_POLICY {
+        return Err(invalid_mcp_project(
+            "publish.runtime_lock",
+            "published games must target the LitD runtime-only package contract",
+        ));
+    }
+    let expected_content_address = format!("litdgame.sha256.{}", record.package_sha256);
+    if record.content_address != expected_content_address {
+        return Err(invalid_mcp_project(
+            "publish.content_address",
+            "content address must be derived from package_sha256",
+        ));
+    }
+    if record.package_bytes == 0 || record.thumbnail_bytes == 0 || record.asset_count == 0 {
+        return Err(invalid_mcp_project(
+            "publish.bytes",
+            "package, thumbnail, and asset counts must be non-zero",
+        ));
+    }
+    Ok(())
+}
+
 pub fn validate_project_state(state: &McpProjectState) -> Result<(), EngineError> {
     for record in &state.projects {
         validate_project_record(record)?;
     }
     for record in &state.packages {
         validate_package_record(record)?;
+    }
+    for record in &state.published_games {
+        validate_published_record(record)?;
+        let package_matches = state.packages.iter().any(|package| {
+            package.package_id == record.package_id
+                && package.project_id == record.project_id
+                && package.package_sha256 == record.package_sha256
+                && package.runtime_lock_verified
+        });
+        if !package_matches {
+            return Err(invalid_mcp_project(
+                "publish.package",
+                "published game must reference a verified package in project state",
+            ));
+        }
     }
     ensure_unique(
         "projects",
@@ -134,6 +205,13 @@ pub fn validate_project_state(state: &McpProjectState) -> Result<(), EngineError
             .packages
             .iter()
             .map(|record| record.package_id.as_str()),
+    )?;
+    ensure_unique(
+        "published_games",
+        state
+            .published_games
+            .iter()
+            .map(|record| record.publish_id.as_str()),
     )?;
     Ok(())
 }
