@@ -45,6 +45,8 @@
 
 ## AI Provider Secrets
 
+- Future agents should read `docs/deepseek-infisical-context.md` before adding,
+  testing, or debugging DeepSeek behavior.
 - GameEditor DeepSeek access is managed only through Infisical, never through
   repo files, issue comments, logs, screenshots, shell history, or Codex memory.
 - Infisical is the authoritative source of truth for the GameEditor DeepSeek
@@ -63,6 +65,11 @@
   `scripts/verify-infisical-secret.ps1`. It prints/writes only sanitized
   presence, length, and hash readbacks and fails closed on missing/empty
   secrets, wrong paths, CLI errors, or injection mismatch.
+- To verify the provider path without leaking the key, use
+  `scripts/verify-deepseek-api.ps1`. It injects the key through Infisical, sends
+  a minimal real chat-completions request, validates the response schema and
+  exact sentinel output, writes a sanitized report, and reads that report back
+  from disk.
 - DeepSeek API calls use bearer authentication from
   `GAMEEDITOR_DEEPSEEK_API_KEY`, the OpenAI-compatible chat-completions API at
   `https://api.deepseek.com`, and `/chat/completions`.
