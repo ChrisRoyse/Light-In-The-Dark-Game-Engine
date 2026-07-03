@@ -4,6 +4,7 @@ use std::{fs, path::Path};
 use calyx_aster::{cf::ColumnFamily, plain_column::PlainColumn, vault::AsterVault};
 use calyx_core::{SystemClock, VaultId};
 use litd_engine::EngineError;
+use serde::{Deserialize, Serialize};
 
 use super::{ContentTrustLedger, trust_error, validate_content_trust_ledger};
 
@@ -13,7 +14,7 @@ const CONTENT_TRUST_ROW_PREFIX: &str = "content_trust/ledger/";
 const CONTENT_TRUST_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAX";
 const CONTENT_TRUST_VAULT_PURPOSE: &[u8] = b"litd-content-trust-issue1208";
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContentTrustAsterReadback {
     pub bytes: Vec<u8>,
     pub seq: u64,

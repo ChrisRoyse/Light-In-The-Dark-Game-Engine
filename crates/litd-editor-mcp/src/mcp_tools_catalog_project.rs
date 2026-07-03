@@ -176,6 +176,12 @@ pub(super) fn project_playtest_domain() -> McpToolDomainGroup {
                 "litd.editor.project.read_project",
             ),
             mut_tool(
+                "editor.project.evaluate_content_trust",
+                "Evaluate shared-content trust before ecosystem import and persist the decision ledger",
+                "egui://editor.project/content_trust",
+                "litd.editor.project.read_content_trust",
+            ),
+            mut_tool(
                 "editor.project.manage_server_browser",
                 "Publish and query local-first public/private server browser listings",
                 "egui://editor.project/server_browser",
@@ -230,6 +236,11 @@ pub(super) fn project_playtest_domain() -> McpToolDomainGroup {
                 "editor.project.read_quick_share",
                 "Read quick-share package, host, and second-client load proof",
                 "egui://editor.project/quick_share/readback",
+            ),
+            read_tool(
+                "editor.project.read_content_trust",
+                "Read persisted shared-content trust ledger decisions from Aster",
+                "egui://editor.project/content_trust/readback",
             ),
             read_tool(
                 "editor.project.read_project",

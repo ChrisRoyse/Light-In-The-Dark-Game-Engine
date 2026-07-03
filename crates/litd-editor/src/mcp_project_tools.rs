@@ -20,6 +20,8 @@ use self::mcp_project_tools_store::{
 
 #[path = "mcp_project_tools_competition.rs"]
 mod mcp_project_tools_competition;
+#[path = "mcp_project_tools_content_trust.rs"]
+mod mcp_project_tools_content_trust;
 #[path = "mcp_project_tools_delivery.rs"]
 mod mcp_project_tools_delivery;
 #[path = "mcp_project_tools_hub.rs"]
@@ -50,6 +52,10 @@ pub use mcp_project_tools_competition::{
     RankingsReviewsStateReadback, RatingSummaryRecord, ReviewRecord, ReviewVoteRecord,
     ScoreUpdateMethod, read_rankings_reviews_state,
 };
+pub use mcp_project_tools_content_trust::{
+    CONTENT_TRUST_TOOL, ContentTrustToolArgs, READ_CONTENT_TRUST_TOOL, ReadContentTrustArgs,
+};
+use mcp_project_tools_content_trust::{read_content_trust_gate, run_content_trust_gate};
 use mcp_project_tools_delivery::deliver_litdgame;
 pub use mcp_project_tools_delivery::{
     DELIVERY_LITDGAME_TOOL, DELIVERY_STORE_SCHEMA, DeliveryStoreManifest,
@@ -149,6 +155,8 @@ pub fn call_mcp_project_tool(
         RANKINGS_REVIEWS_TOOL => manage_leaderboards_reviews(route, arguments),
         GAME_UPDATES_TOOL => manage_game_updates(route, arguments),
         MODERATION_SAFETY_TOOL => manage_moderation_safety(route, arguments),
+        CONTENT_TRUST_TOOL => run_content_trust_gate(route, arguments),
+        READ_CONTENT_TRUST_TOOL => read_content_trust_gate(route, arguments),
         SERVER_BROWSER_TOOL => manage_server_browser(route, arguments),
         READ_PROJECT_TOOL => read_project(route, arguments),
         other => Err(invalid_mcp_project(
@@ -482,57 +490,5 @@ pub(super) fn invalid_mcp_project(
 }
 
 #[cfg(test)]
-#[path = "mcp_project_tools_tests.rs"]
-mod tests;
-
-#[cfg(test)]
-#[path = "mcp_project_publish_tests.rs"]
-mod publish_tests;
-
-#[cfg(test)]
-#[path = "mcp_project_delivery_tests.rs"]
-mod delivery_tests;
-
-#[cfg(test)]
-#[path = "mcp_project_hub_tests.rs"]
-mod hub_tests;
-
-#[cfg(test)]
-#[path = "mcp_project_multiplayer_tests.rs"]
-mod multiplayer_tests;
-
-#[cfg(test)]
-#[path = "mcp_project_authoritative_server_tests.rs"]
-mod authoritative_server_tests;
-
-#[cfg(test)]
-#[path = "mcp_project_social_tests.rs"]
-mod social_tests;
-
-#[cfg(test)]
-#[path = "mcp_project_join_connection_tests.rs"]
-mod join_connection_tests;
-
-#[cfg(test)]
-#[path = "mcp_project_competition_tests.rs"]
-mod competition_tests;
-
-#[cfg(test)]
-#[path = "mcp_project_updates_tests.rs"]
-mod updates_tests;
-
-#[cfg(test)]
-#[path = "mcp_project_moderation_tests.rs"]
-mod moderation_tests;
-
-#[cfg(test)]
-#[path = "mcp_project_admin_tests.rs"]
-mod admin_tests;
-
-#[cfg(test)]
-#[path = "mcp_project_roleplay_policy_tests.rs"]
-mod roleplay_policy_tests;
-
-#[cfg(test)]
-#[path = "mcp_project_server_browser_tests.rs"]
-mod server_browser_tests;
+#[path = "mcp_project_tools_test_modules.rs"]
+mod test_modules;
