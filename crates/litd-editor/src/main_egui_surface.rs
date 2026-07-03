@@ -1,14 +1,4 @@
-use litd_engine::{EngineError, gpu::AdapterReport};
-
-pub fn adapter_report(info: &wgpu::AdapterInfo) -> AdapterReport {
-    AdapterReport {
-        name: info.name.clone(),
-        backend: format!("{:?}", info.backend),
-        device_type: format!("{:?}", info.device_type),
-        driver: info.driver.clone(),
-        driver_info: info.driver_info.clone(),
-    }
-}
+use litd_engine::EngineError;
 
 pub fn preferred_egui_surface_format(
     surface: &wgpu::Surface<'_>,

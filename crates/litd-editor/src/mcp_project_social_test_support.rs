@@ -25,6 +25,7 @@ const PNG_1X1_RGBA: &[u8] = &[
 ];
 
 pub(crate) struct FixturePaths {
+    #[allow(dead_code)]
     pub(crate) fsv_run: FsvRun,
     pub(crate) root: PathBuf,
     pub(crate) state_path: PathBuf,

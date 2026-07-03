@@ -6,7 +6,7 @@ use std::{
 use egui_wgpu::{Renderer, RendererOptions, ScreenDescriptor};
 use litd_engine::{
     EngineError,
-    gpu::{AdapterReport, engine_instance_descriptor},
+    gpu::{GpuContext, engine_instance_descriptor},
     render::{
         FrameBudget, FrameStats, RendererInfo,
         editor_world::{EditorWorldRenderEvidence, EditorWorldRenderer},
@@ -23,7 +23,7 @@ use crate::main_egui_minimap::editor_shell_scene_report;
 use crate::main_egui_renderer_foliage::reload_editor_world_scene;
 use crate::main_egui_scale::{drawable_size, editor_chrome_zoom_factor, non_zero_size};
 use crate::main_egui_style::apply_editor_style;
-use crate::main_egui_surface::{adapter_report, color_array, preferred_egui_surface_format};
+use crate::main_egui_surface::{color_array, preferred_egui_surface_format};
 use crate::main_egui_window::{corrected_minimum_size, request_minimum_inner_size};
 use crate::main_egui_world_profile::load_editor_world_profile_with_foliage_brush_path;
 
@@ -36,10 +36,8 @@ const CLEAR_COLOR: wgpu::Color = wgpu::Color {
 pub struct EguiEditorRenderer {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
-    device: wgpu::Device,
-    queue: wgpu::Queue,
+    context: GpuContext,
     config: wgpu::SurfaceConfiguration,
-    adapter: AdapterReport,
     egui_ctx: egui::Context,
     egui_state: egui_winit::State,
     egui_renderer: Renderer,
@@ -62,32 +60,15 @@ impl EguiEditorRenderer {
         let size = non_zero_size(window.inner_size())?;
         let instance = wgpu::Instance::new(&engine_instance_descriptor());
         let surface = instance.create_surface(window.clone())?;
-        let adapter = instance
-            .request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::HighPerformance,
-                force_fallback_adapter: false,
-                compatible_surface: Some(&surface),
-            })
-            .await?;
-        let adapter_info = adapter_report(&adapter.get_info());
-        let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor {
-                label: Some("litd-editor-egui-device"),
-                required_features: wgpu::Features::empty(),
-                required_limits: wgpu::Limits::default(),
-                experimental_features: wgpu::ExperimentalFeatures::disabled(),
-                memory_hints: wgpu::MemoryHints::Performance,
-                trace: wgpu::Trace::Off,
-            })
-            .await?;
+        let context = GpuContext::new_for_surface(instance, &surface).await?;
         let mut config = surface
-            .get_default_config(&adapter, size.width, size.height)
+            .get_default_config(context.adapter(), size.width, size.height)
             .ok_or(EngineError::NoSurfaceConfig {
                 width: size.width,
                 height: size.height,
             })?;
-        config.format = preferred_egui_surface_format(&surface, &adapter)?;
-        surface.configure(&device, &config);
+        config.format = preferred_egui_surface_format(&surface, context.adapter())?;
+        surface.configure(context.device(), &config);
 
         let egui_ctx = egui::Context::default();
         apply_editor_style(&egui_ctx);
@@ -99,12 +80,13 @@ impl EguiEditorRenderer {
             window.as_ref(),
             Some(window.scale_factor() as f32),
             window.theme(),
-            Some(device.limits().max_texture_dimension_2d as usize),
+            Some(context.device().limits().max_texture_dimension_2d as usize),
         );
         let pixels_per_point = target_pixels_per_point(window.as_ref(), chrome_zoom_factor)?;
         let (logical_width, logical_height) =
             logical_surface_size_from_physical(size.width, size.height, pixels_per_point)?;
-        let egui_renderer = Renderer::new(&device, config.format, RendererOptions::default());
+        let egui_renderer =
+            Renderer::new(context.device(), config.format, RendererOptions::default());
         let foliage_brush_store =
             litd_editor::asset_scene_foliage_brush::FoliageBrushStore::from_env()?;
         let asset_scene =
@@ -115,16 +97,18 @@ impl EguiEditorRenderer {
             logical_height,
             &shell_scene_report,
         )?;
-        device.push_error_scope(wgpu::ErrorFilter::Validation);
+        context
+            .device()
+            .push_error_scope(wgpu::ErrorFilter::Validation);
         let world_renderer = EditorWorldRenderer::new_with_scene(
-            &device,
-            &queue,
+            context.device(),
+            context.queue(),
             config.format,
             size.width,
             size.height,
             asset_scene.scene,
         )?;
-        if let Some(error) = device.pop_error_scope().await {
+        if let Some(error) = context.device().pop_error_scope().await {
             return Err(EngineError::EditorWorldRendererInvalidConfig {
                 field: "editor_world.wgpu_validation".to_string(),
                 reason: error.to_string(),
@@ -134,10 +118,8 @@ impl EguiEditorRenderer {
         Ok(Self {
             window,
             surface,
-            device,
-            queue,
+            context,
             config,
-            adapter: adapter_info,
             egui_ctx,
             egui_state,
             egui_renderer,
@@ -152,7 +134,8 @@ impl EguiEditorRenderer {
 
     pub fn info(&self) -> RendererInfo {
         RendererInfo {
-            adapter: self.adapter.clone(),
+            gpu_context_id: self.context.context_id(),
+            adapter: self.context.adapter_report().clone(),
             surface_format: format!("{:?}", self.config.format),
             present_mode: format!("{:?}", self.config.present_mode),
             width: self.config.width,
@@ -209,7 +192,7 @@ impl EguiEditorRenderer {
         }
         self.config.width = size.width;
         self.config.height = size.height;
-        self.surface.configure(&self.device, &self.config);
+        self.surface.configure(self.context.device(), &self.config);
         self.egui_pixels_per_point = pixels_per_point;
         let (logical_width, logical_height) =
             logical_surface_size_from_physical(size.width, size.height, pixels_per_point)?;
@@ -244,8 +227,8 @@ impl EguiEditorRenderer {
         if self.shell.take_world_scene_reload_requested() {
             self.world_renderer = reload_editor_world_scene(
                 &mut self.shell,
-                &self.device,
-                &self.queue,
+                self.context.device(),
+                self.context.queue(),
                 self.config.format,
                 self.config.width,
                 self.config.height,
@@ -268,27 +251,34 @@ impl EguiEditorRenderer {
         let world_camera = self.shell.world_camera_state();
         let world_layers = self.shell.world_layer_visibility();
         let world_evidence = self.world_renderer.prepare_frame(
-            &self.device,
-            &self.queue,
+            self.context.device(),
+            self.context.queue(),
             self.config.width,
             self.config.height,
             world_viewport,
             world_camera,
             world_layers,
         )?;
-        self.device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let mut encoder = self
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("litd-editor-egui-encoder"),
-            });
+        self.context
+            .device()
+            .push_error_scope(wgpu::ErrorFilter::Validation);
+        let mut encoder =
+            self.context
+                .device()
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("litd-editor-egui-encoder"),
+                });
         for (id, image_delta) in &full_output.textures_delta.set {
-            self.egui_renderer
-                .update_texture(&self.device, &self.queue, *id, image_delta);
+            self.egui_renderer.update_texture(
+                self.context.device(),
+                self.context.queue(),
+                *id,
+                image_delta,
+            );
         }
         let user_commands = self.egui_renderer.update_buffers(
-            &self.device,
-            &self.queue,
+            self.context.device(),
+            self.context.queue(),
             &mut encoder,
             &paint_jobs,
             &screen_descriptor,
@@ -326,9 +316,10 @@ impl EguiEditorRenderer {
                 &screen_descriptor,
             );
         }
-        self.queue
+        self.context
+            .queue()
             .submit(user_commands.into_iter().chain([encoder.finish()]));
-        if let Some(error) = pollster::block_on(self.device.pop_error_scope()) {
+        if let Some(error) = pollster::block_on(self.context.device().pop_error_scope()) {
             return Err(EngineError::EditorWorldRendererInvalidConfig {
                 field: "editor_world.frame_wgpu_validation".to_string(),
                 reason: error.to_string(),
@@ -344,6 +335,7 @@ impl EguiEditorRenderer {
         let draw_calls = world_evidence.draw_calls + u32::from(!paint_jobs.is_empty());
         let stats = FrameStats {
             frame_index: self.frame_index,
+            gpu_context_id: self.context.context_id(),
             width: self.config.width,
             height: self.config.height,
             render_graph_passes: self.render_graph_passes(),
@@ -398,7 +390,7 @@ impl EguiEditorRenderer {
         match self.surface.get_current_texture() {
             Ok(texture) => Ok(texture),
             Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
-                self.surface.configure(&self.device, &self.config);
+                self.surface.configure(self.context.device(), &self.config);
                 Ok(self.surface.get_current_texture()?)
             }
             Err(err) => Err(err.into()),
