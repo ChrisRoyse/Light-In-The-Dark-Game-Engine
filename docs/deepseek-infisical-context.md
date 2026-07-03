@@ -1,6 +1,6 @@
 # GameEditor DeepSeek Infisical Context
 
-Updated: 2026-07-03. Latest manual FSV: 2026-07-03 11:27 America/Chicago.
+Updated: 2026-07-03. Latest manual FSV: 2026-07-03 12:10 America/Chicago.
 
 ## Source Of Truth
 
@@ -71,9 +71,9 @@ secret value.
 Latest Infisical source-of-truth readback:
 
 - Report:
-  `target\fsv\deepseek_context_refresh_20260703-112651\infisical-happy\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260703-112651-306.json`
+  `target\fsv\deepseek_context_refresh_20260703-121016\infisical-happy\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260703-121016-929.json`
 - SHA256:
-  `bb485129115c1389ee02f57ecaba76a7856aab03263250515410b3e6b2c45d23`
+  `3cf8441270ce154ffb18e51f83ecb466038fa2962af88a8c25616ced9134babb`
 - Status: `passed`
 - Secret source: project id `c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5`,
   environment `prod`, path `/gameeditor`, name
@@ -96,9 +96,9 @@ Latest Infisical write readback:
 Latest DeepSeek provider acceptance readback:
 
 - Report:
-  `target\fsv\deepseek_context_refresh_20260703-112651\provider-current\deepseek-api-verify-20260703-112658-642.json`
+  `target\fsv\deepseek_context_refresh_20260703-121016\provider-current\deepseek-api-verify-20260703-121022-251.json`
 - SHA256:
-  `ab0fc937262c366db45b8ddf6e3dee23f3a2098dc33381afb67868d69bef4719`
+  `d6f039f5125d8323b2072a68b0d2bd94dc729515b33c0a62f252f3213aa59c37`
 - Status: `failed`
 - Error: `DEEPSEEK_VERIFY_HTTP_FAILED`
 - HTTP status: `401`
@@ -115,16 +115,16 @@ Latest DeepSeek provider acceptance readback:
 Latest fail-closed edge readbacks:
 
 - Missing Infisical path:
-  `target\fsv\deepseek_context_refresh_20260703-112651\missing-path-edge\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260703-112702-975.json`,
-  SHA256 `7a7200536ce3cf1585930246f22b53892854641aaee998bb099f11e84821c115`,
+  `target\fsv\deepseek_context_refresh_20260703-121016\missing-path-edge\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260703-121025-640.json`,
+  SHA256 `841ac0d88913864158732f8977d4a54f5f70b01dd5d96aceb93e80862f062bba`,
   status `failed`, error `INFISICAL_VERIFY_GET_FAILED`.
 - Invalid secret name:
-  `target\fsv\deepseek_context_refresh_20260703-112651\invalid-secret-edge\infisical-secret-verify-1BAD_SECRET_NAME-20260703-112704-166.json`,
-  SHA256 `1b119214c1ff656f9dcd09500e3a98880def03d7f30a61692417741a3a9a0919`,
+  `target\fsv\deepseek_context_refresh_20260703-121016\invalid-secret-edge\infisical-secret-verify-1BAD_SECRET_NAME-20260703-121027-870.json`,
+  SHA256 `f42724b780618340d26d8d59b5a97a54db93e4cd540c05aedbf2788a3f52a42b`,
   status `failed`, error `INFISICAL_VERIFY_INVALID_SECRET_NAME`.
 - Legacy model id:
-  `target\fsv\deepseek_context_refresh_20260703-112651\legacy-model-edge\deepseek-api-verify-20260703-112704-559.json`,
-  SHA256 `c3fc2561cdc17fa68aac024bbda4d3f385434ed59c1d87524e3e6fa3c7a2d1fe`,
+  `target\fsv\deepseek_context_refresh_20260703-121016\legacy-model-edge\deepseek-api-verify-20260703-121028-224.json`,
+  SHA256 `f86ca6b049608076cb19fb038ce23b5d8d1e1d33f846f150bbe0320f326d7779`,
   status `failed`, error `DEEPSEEK_VERIFY_INVALID_MODEL`.
 
 ## API Contract
