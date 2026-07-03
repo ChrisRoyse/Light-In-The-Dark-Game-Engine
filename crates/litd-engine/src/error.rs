@@ -385,6 +385,18 @@ pub enum EngineError {
     #[error("UI render config field {field} is invalid: {reason}")]
     UiRenderInvalidConfig { field: String, reason: String },
 
+    #[error("UI render persistence operation '{op}' failed: {reason}")]
+    UiRenderPersistenceFailed { op: String, reason: String },
+
+    #[error(
+        "UI render source-of-truth readback mismatch for {field}: expected {expected}, actual {actual}"
+    )]
+    UiRenderReadbackMismatch {
+        field: String,
+        expected: String,
+        actual: String,
+    },
+
     #[error("reference scene field {field} is invalid: {reason}")]
     ReferenceSceneInvalidConfig { field: String, reason: String },
 

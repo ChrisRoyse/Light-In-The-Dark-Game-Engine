@@ -7,6 +7,8 @@ use crate::{
     math::{Aabb, Mat4, Vec2, Vec3, Vec4},
 };
 
+pub use super::font::FontAtlas;
+
 pub const UI_RENDER_WGSL: &str = include_str!("ui_hud_minimap_fog.wgsl");
 
 #[path = "ui_fog.rs"]
@@ -79,61 +81,6 @@ impl UiRect {
             );
         }
         Ok(())
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct FontAtlas {
-    pub atlas_size: Vec2,
-    pub glyph_size: Vec2,
-    pub columns: u32,
-    pub rows: u32,
-    pub first_codepoint: u32,
-}
-
-impl FontAtlas {
-    pub fn ascii_grid() -> Self {
-        Self {
-            atlas_size: Vec2::new(256.0, 256.0),
-            glyph_size: Vec2::new(16.0, 16.0),
-            columns: 16,
-            rows: 16,
-            first_codepoint: 0,
-        }
-    }
-
-    pub fn validate(&self) -> Result<(), EngineError> {
-        if !self.atlas_size.is_finite()
-            || !self.glyph_size.is_finite()
-            || self.atlas_size.cmple(Vec2::ZERO).any()
-            || self.glyph_size.cmple(Vec2::ZERO).any()
-            || self.columns == 0
-            || self.rows == 0
-        {
-            return invalid_ui("font_atlas", "atlas/glyph sizes and grid must be positive");
-        }
-        Ok(())
-    }
-
-    pub fn glyph_uv(&self, ch: char) -> Result<UiRect, EngineError> {
-        self.validate()?;
-        let index = ch as u32;
-        if index < self.first_codepoint {
-            return invalid_ui("glyph", "character is below atlas first_codepoint");
-        }
-        let local = index - self.first_codepoint;
-        let capacity = self.columns * self.rows;
-        if local >= capacity {
-            return invalid_ui("glyph", "character is outside atlas capacity");
-        }
-        let x = local % self.columns;
-        let y = local / self.columns;
-        let min = Vec2::new(
-            x as f32 * self.glyph_size.x / self.atlas_size.x,
-            y as f32 * self.glyph_size.y / self.atlas_size.y,
-        );
-        let max = min + self.glyph_size / self.atlas_size;
-        UiRect::new(min, max)
     }
 }
 

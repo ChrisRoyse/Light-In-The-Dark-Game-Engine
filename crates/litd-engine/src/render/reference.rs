@@ -19,6 +19,7 @@ use super::{
         BatchPlan, BatchingSettings, HzbOccluder, RenderInstance, ScreenRect, build_batch_plan,
     },
     camera::{RtsCamera, RtsCameraConfig, RtsCameraState},
+    font::{FontAtlas, ui_reference_text_atlas_request},
     lighting::{ClusterGrid, ClusteredLightAssignment, RenderLight, SpotCone, cluster_lights},
     material::{IblEnvironment, PbrLight, PbrMaterial, PbrSample, PbrShadeResult, shade},
     post::{PostProcessPlan, PostProcessSettings, build_post_process_plan},
@@ -27,8 +28,8 @@ use super::{
     shadow::{ShadowCamera, ShadowPlan, ShadowSettings, build_shadow_plan},
     stylized::{StylizedShaderLibrary, build_stylized_shader_library},
     ui::{
-        FloatingText, FogOfWarGrid, FontAtlas, HudLayoutPreset, HudRegionKind, HudWidget,
-        HudWidgetKind, MinimapConfig, MinimapMarker, TextRun, UiRect, UiRenderInputs, UiRenderPlan,
+        FloatingText, FogOfWarGrid, HudLayoutPreset, HudRegionKind, HudWidget, HudWidgetKind,
+        MinimapConfig, MinimapMarker, TextRun, UiRect, UiRenderInputs, UiRenderPlan,
         UiRenderSettings, VisionSource, build_ui_render_plan, reference_hud_layout,
     },
 };
@@ -346,7 +347,7 @@ fn build_reference_ui_plan(
         })?;
     build_ui_render_plan(
         ui_settings,
-        &FontAtlas::ascii_grid(),
+        &FontAtlas::from_font_file(ui_reference_text_atlas_request())?.atlas,
         UiRenderInputs {
             text_runs: vec![TextRun {
                 id: "scene_label".to_string(),

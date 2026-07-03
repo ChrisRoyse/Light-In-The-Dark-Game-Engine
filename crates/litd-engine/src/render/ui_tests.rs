@@ -1,8 +1,18 @@
 use super::*;
+use crate::render::font::{FontAtlasBuildRequest, reference_windows_font_path};
 
 #[test]
 fn text_layout_emits_one_quad_per_visible_character() {
-    let atlas = FontAtlas::ascii_grid();
+    let atlas = FontAtlas::from_font_file(FontAtlasBuildRequest::for_text(
+        reference_windows_font_path(),
+        "Gold +125",
+        40.0,
+        64,
+        8,
+        8,
+    ))
+    .unwrap()
+    .atlas;
     let run = TextRun {
         id: "gold".to_string(),
         text: "Gold +125".to_string(),

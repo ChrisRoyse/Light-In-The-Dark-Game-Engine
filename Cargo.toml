@@ -23,6 +23,7 @@ egui-winit = "0.33.2"
 glam = { version = "0.29", features = ["serde"] }
 gltf = "1.4"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+fontdue = "0.9.3"
 meshopt = "0.6.2"
 basis-universal = "0.3.1"
 ktx2 = "0.5.0"

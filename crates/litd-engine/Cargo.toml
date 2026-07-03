@@ -20,6 +20,7 @@ calyx-forge = { path = "../../Calyx/crates/calyx-forge", default-features = fals
 calyx-ledger = { path = "../../Calyx/crates/calyx-ledger" }
 calyx-loom = { path = "../../Calyx/crates/calyx-loom" }
 calyx-oracle = { path = "../../Calyx/crates/calyx-oracle" }
+fontdue.workspace = true
 glam.workspace = true
 hound.workspace = true
 kira.workspace = true

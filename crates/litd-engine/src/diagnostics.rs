@@ -132,6 +132,8 @@ impl EngineError {
             }
             Self::CameraInvalidConfig { .. } => "LITD-RENDER-CAMERA-INVALID-CONFIG",
             Self::UiRenderInvalidConfig { .. } => "LITD-RENDER-UI-INVALID-CONFIG",
+            Self::UiRenderPersistenceFailed { .. } => "LITD-RENDER-UI-PERSISTENCE-FAILED",
+            Self::UiRenderReadbackMismatch { .. } => "LITD-RENDER-UI-READBACK-MISMATCH",
             Self::ReferenceSceneInvalidConfig { .. } => {
                 "LITD-RENDER-REFERENCE-SCENE-INVALID-CONFIG"
             }
@@ -401,6 +403,12 @@ impl EngineError {
             }
             Self::UiRenderInvalidConfig { .. } => {
                 "Use non-zero viewport and atlas sizes, finite UI rectangles/colors, valid fog grids, and bounded minimap world coordinates."
+            }
+            Self::UiRenderPersistenceFailed { .. } => {
+                "Write UI/font artifacts to a local writable path, then read and decode that same file before using the atlas."
+            }
+            Self::UiRenderReadbackMismatch { .. } => {
+                "Stop using the UI/font artifact, reopen the source-of-truth file, and reconcile the persisted hash or dimensions with the expected atlas."
             }
             Self::ReferenceSceneInvalidConfig { .. } => {
                 "Use a non-zero visual target size, valid GPU render/readback resources, and keep reference-scene metrics inside the README-quality comparison bands."
