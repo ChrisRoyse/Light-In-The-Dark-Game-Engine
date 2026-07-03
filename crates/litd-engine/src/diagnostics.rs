@@ -77,6 +77,9 @@ impl EngineError {
             Self::SimOrderCapacityExceeded { .. } => "LITD-SIM-ORDER-CAPACITY-EXCEEDED",
             Self::SimBodyMissing { .. } => "LITD-SIM-BODY-MISSING",
             Self::SimTickOverflow => "LITD-SIM-TICK-OVERFLOW",
+            Self::NavInvalidConfig { .. } => "LITD-NAV-INVALID-CONFIG",
+            Self::NavPersistenceFailed { .. } => "LITD-NAV-PERSISTENCE-FAILED",
+            Self::NavReadbackMismatch { .. } => "LITD-NAV-READBACK-MISMATCH",
             Self::EcsEntityNotAlive { .. } => "LITD-ECS-ENTITY-NOT-ALIVE",
             Self::EcsEntityIndexOverflow { .. } => "LITD-ECS-ENTITY-INDEX-OVERFLOW",
             Self::EcsEntityGenerationOverflow { .. } => "LITD-ECS-ENTITY-GENERATION-OVERFLOW",
@@ -254,6 +257,15 @@ impl EngineError {
             }
             Self::SimTickOverflow => {
                 "End the deterministic run before u64::MAX ticks and persist/restart from a verified snapshot."
+            }
+            Self::NavInvalidConfig { .. } => {
+                "Reject the bake input, then regenerate effective per-cell pathing, fixed-point heights, rectangular terrain coverage, and static blocker bounds from editor source of truth."
+            }
+            Self::NavPersistenceFailed { .. } => {
+                "Write the baked navmesh JSON to a local writable path, then read and decode that same file before handing it to sim/pathfinding."
+            }
+            Self::NavReadbackMismatch { .. } => {
+                "Stop using the navmesh, reopen the serialized source of truth, recompute its FNV-1a hash and counts, and rebake from verified terrain/pathing input."
             }
             Self::EcsEntityNotAlive { .. } => {
                 "Do not use stale entity handles after despawn; resolve a fresh live entity handle first."

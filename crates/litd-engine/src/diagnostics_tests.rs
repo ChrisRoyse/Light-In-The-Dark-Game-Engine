@@ -69,6 +69,19 @@ fn sim_order_missing_body_report_is_structured() {
 }
 
 #[test]
+fn nav_readback_report_is_structured() {
+    let report = EngineError::NavReadbackMismatch {
+        field: "fnv1a64".to_string(),
+        expected: "1234".to_string(),
+        actual: "5678".to_string(),
+    }
+    .report();
+    assert_eq!(report.code, "LITD-NAV-READBACK-MISMATCH");
+    assert!(report.message.contains("fnv1a64"));
+    assert!(report.remediation.contains("serialized source of truth"));
+}
+
+#[test]
 fn stale_ecs_entity_report_is_structured() {
     let report = EngineError::EcsEntityNotAlive {
         index: 2,

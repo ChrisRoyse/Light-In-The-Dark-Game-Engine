@@ -14,6 +14,7 @@ pub mod gpu;
 pub mod input;
 pub mod live_world_forecast;
 pub mod math;
+pub mod nav;
 pub mod presentation;
 pub mod profile;
 pub mod reflection;

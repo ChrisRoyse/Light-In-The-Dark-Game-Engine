@@ -189,6 +189,21 @@ pub enum EngineError {
     #[error("sim tick counter overflowed")]
     SimTickOverflow,
 
+    #[error("nav bake config field {field} is invalid: {reason}")]
+    NavInvalidConfig { field: String, reason: String },
+
+    #[error("nav persistence operation '{op}' failed: {reason}")]
+    NavPersistenceFailed { op: String, reason: String },
+
+    #[error(
+        "nav source-of-truth readback mismatch for {field}: expected {expected}, actual {actual}"
+    )]
+    NavReadbackMismatch {
+        field: String,
+        expected: String,
+        actual: String,
+    },
+
     #[error("ECS entity #{index}v{generation} is not alive")]
     EcsEntityNotAlive { index: u32, generation: u32 },
 
