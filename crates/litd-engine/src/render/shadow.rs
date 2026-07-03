@@ -10,8 +10,14 @@ use crate::{
 
 #[path = "shadow_cube.rs"]
 mod cube;
+#[path = "shadow_gpu.rs"]
+mod shadow_gpu;
 
 pub use cube::CubeFace;
+pub use shadow_gpu::{
+    ShadowGpuFrame, ShadowGpuImage, ShadowGpuStats, ShadowTileReadback, render_shadow_maps_gpu,
+    render_shadow_maps_gpu_with_context,
+};
 
 pub const SHADOW_WGSL: &str = include_str!("shadow.wgsl");
 
@@ -484,3 +490,7 @@ fn invalid_shadow_error(field: impl Into<String>, reason: impl Into<String>) -> 
 #[cfg(test)]
 #[path = "shadow_tests.rs"]
 mod shadow_tests;
+
+#[cfg(test)]
+#[path = "shadow_gpu_tests.rs"]
+mod shadow_gpu_tests;

@@ -4,8 +4,26 @@ struct ShadowSample {
     texel_size_bias: vec4<f32>,
 };
 
+struct ShadowDepthParams {
+    depth_pad: vec4<f32>,
+};
+
+@group(0) @binding(0) var<uniform> litd_shadow_depth_params: ShadowDepthParams;
 @group(1) @binding(0) var litd_shadow_atlas: texture_depth_2d;
 @group(1) @binding(1) var litd_shadow_sampler: sampler_comparison;
+
+@vertex
+fn litd_shadow_depth_vs(@builtin(vertex_index) vertex_index: u32) -> @builtin(position) vec4<f32> {
+    let positions = array<vec2<f32>, 6>(
+        vec2<f32>(-0.62, -0.62),
+        vec2<f32>(0.62, -0.62),
+        vec2<f32>(0.62, 0.62),
+        vec2<f32>(-0.62, -0.62),
+        vec2<f32>(0.62, 0.62),
+        vec2<f32>(-0.62, 0.62),
+    );
+    return vec4<f32>(positions[vertex_index], litd_shadow_depth_params.depth_pad.x, 1.0);
+}
 
 fn litd_shadow_tile_uv(sample: ShadowSample, offset: vec2<i32>) -> vec3<f32> {
     let texel_offset = vec2<f32>(f32(offset.x), f32(offset.y)) * sample.texel_size_bias.xy;
