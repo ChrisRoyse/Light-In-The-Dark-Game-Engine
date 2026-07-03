@@ -1,19 +1,19 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::fs;
 
 use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
-use crate::profile::{FrameProfile, FrameProfiler, ProfileSystem, write_profile_json};
+use crate::{
+    fsv_artifacts::begin_issue_run,
+    profile::{FrameProfile, FrameProfiler, ProfileSystem, write_profile_json},
+};
 
 #[test]
 fn issue1338_frame_profiler_captures_spans_and_writes_source_truth() {
-    let root = fsv_root();
+    let run = begin_issue_run("issue1338_frame_profiler").unwrap();
+    let root = run.run_dir();
     let profile_path = root.join("frame-profile.json");
-    let report_path = root.join("manual-fsv-report.json");
-    fs::create_dir_all(&root).unwrap();
+    let report_path = run.report_path().to_path_buf();
 
     let mut profiler = FrameProfiler::enabled();
     profiler.begin_frame_at(77, 0).unwrap();
@@ -98,9 +98,8 @@ fn issue1338_frame_profiler_captures_spans_and_writes_source_truth() {
             "unclosed_span_error": unclosed_edge,
         }
     });
-    fs::write(&report_path, serde_json::to_vec_pretty(&report).unwrap()).unwrap();
-    let report_readback = fs::read(&report_path).unwrap();
-    let report_json: Value = serde_json::from_slice(&report_readback).unwrap();
+    let report_readback = run.write_report(&report).unwrap();
+    let report_json = report_readback.json;
     assert_eq!(report_json["issue"], 1338);
     assert_eq!(report_json["happy_path"]["after"]["cpu_spans"], 5);
     assert_eq!(
@@ -114,8 +113,8 @@ fn issue1338_frame_profiler_captures_spans_and_writes_source_truth() {
     println!(
         "ISSUE1338_FSV_REPORT_READBACK path={} bytes={} sha256={} frame_ns={} cpu_top_level_ns={} gpu_total_ns={}",
         report_path.display(),
-        report_readback.len(),
-        sha256_hex(&report_readback),
+        report_readback.bytes.len(),
+        report_readback.sha256,
         profile.frame_time_ns,
         profile.cpu_top_level_ns,
         profile.gpu_total_ns
@@ -262,19 +261,4 @@ fn profiler_state(profiler: &FrameProfiler) -> Value {
         "completed_spans": profiler.completed_span_count(),
         "gpu_passes": profiler.gpu_pass_count(),
     })
-}
-
-fn fsv_root() -> PathBuf {
-    repo_root()
-        .join("target")
-        .join("fsv")
-        .join("issue1338_frame_profiler")
-}
-
-fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .unwrap()
-        .to_path_buf()
 }

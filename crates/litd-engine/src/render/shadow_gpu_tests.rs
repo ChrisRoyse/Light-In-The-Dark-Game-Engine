@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use crate::{
     EngineError,
+    fsv_artifacts::begin_issue_run,
     gpu::GpuContext,
     math::Vec3,
     render::{
@@ -19,17 +20,12 @@ fn issue1333_shadow_gpu_dispatches_depth_passes_and_reads_atlas() {
 }
 
 async fn issue1333_fsv() -> Result<(), EngineError> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("target")
-        .join("fsv")
-        .join("issue1333_shadow_gpu");
-    fs::create_dir_all(&root).unwrap();
+    let run = begin_issue_run("issue1333_shadow_gpu").unwrap();
+    let root = run.run_dir();
     let happy_bmp = root.join("shadow-happy-atlas.bmp");
     let empty_bmp = root.join("shadow-empty-lights-atlas.bmp");
     let spot_bmp = root.join("shadow-spot-cone-atlas.bmp");
-    let report_path = root.join("manual-fsv-report.json");
+    let report_path = run.report_path().to_path_buf();
     let context = GpuContext::new_headless().await?;
     let settings = shadow_settings();
     let camera = shadow_camera();
@@ -91,9 +87,9 @@ async fn issue1333_fsv() -> Result<(), EngineError> {
         },
         "edges": edges,
     });
-    fs::write(&report_path, serde_json::to_vec_pretty(&report).unwrap()).unwrap();
-    let report_bytes = fs::read(&report_path).unwrap();
-    let report_json: Value = serde_json::from_slice(&report_bytes).unwrap();
+    let report_readback = run.write_report(&report).unwrap();
+    let report_bytes = report_readback.bytes;
+    let report_json = report_readback.json;
 
     assert_eq!(report_json["issue"], 1333);
     assert_eq!(
@@ -112,7 +108,7 @@ async fn issue1333_fsv() -> Result<(), EngineError> {
         "ISSUE1333_FSV_REPORT_READBACK path={} bytes={} sha256={} entries={} shadow_ratio={} happy_bmp_sha256={} spot_pixels={}",
         report_path.display(),
         report_bytes.len(),
-        sha256_hex(&report_bytes),
+        report_readback.sha256,
         report_json["happy_path"]["after"]["stats"]["entry_count"],
         report_json["happy_path"]["after"]["stats"]["shadow_pixel_ratio"],
         report_json["happy_path"]["after"]["bmp_readback"]["sha256"],

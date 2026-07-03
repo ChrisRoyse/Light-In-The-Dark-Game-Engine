@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use crate::{
     EngineError,
+    fsv_artifacts::begin_issue_run,
     gpu::GpuContext,
     math::Vec3,
     render::lighting::{
@@ -19,16 +20,11 @@ fn issue1332_forward_plus_gpu_dispatches_compute_and_shades_framebuffer() {
 }
 
 async fn issue1332_fsv() -> Result<(), EngineError> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("target")
-        .join("fsv")
-        .join("issue1332_forward_plus_gpu");
-    fs::create_dir_all(&root).unwrap();
+    let run = begin_issue_run("issue1332_forward_plus_gpu").unwrap();
+    let root = run.run_dir();
     let happy_bmp = root.join("forward-plus-happy-path.bmp");
     let empty_bmp = root.join("forward-plus-empty-lights.bmp");
-    let report_path = root.join("manual-fsv-report.json");
+    let report_path = run.report_path().to_path_buf();
     let settings = ForwardPlusGpuSettings {
         width: 640,
         height: 360,
@@ -86,9 +82,9 @@ async fn issue1332_fsv() -> Result<(), EngineError> {
         },
         "edges": edges,
     });
-    fs::write(&report_path, serde_json::to_vec_pretty(&report).unwrap()).unwrap();
-    let report_bytes = fs::read(&report_path).unwrap();
-    let report_json: Value = serde_json::from_slice(&report_bytes).unwrap();
+    let report_readback = run.write_report(&report).unwrap();
+    let report_bytes = report_readback.bytes;
+    let report_json = report_readback.json;
 
     assert_eq!(report_json["issue"], 1332);
     assert_eq!(
@@ -107,7 +103,7 @@ async fn issue1332_fsv() -> Result<(), EngineError> {
         "ISSUE1332_FSV_REPORT_READBACK path={} bytes={} sha256={} refs={} counts={} lit_ratio={} bmp_sha256={}",
         report_path.display(),
         report_bytes.len(),
-        sha256_hex(&report_bytes),
+        report_readback.sha256,
         report_json["happy_path"]["after"]["stats"]["gpu_refs_summary"],
         report_json["happy_path"]["after"]["stats"]["gpu_cluster_counts"],
         report_json["happy_path"]["after"]["stats"]["metrics"]["lit_pixel_ratio"],

@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use crate::{
     EngineError,
+    fsv_artifacts::begin_issue_run,
     gpu::GpuContext,
     render::screen_space::{
         AntiAliasingSettings, ScreenSpaceGpuInputImage, ScreenSpaceSettings, SsrSettings,
@@ -18,20 +19,15 @@ fn issue1335_screen_space_gpu_dispatches_planned_passes() {
 }
 
 async fn issue1335_fsv() -> Result<(), EngineError> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("target")
-        .join("fsv")
-        .join("issue1335_screen_space_gpu");
-    fs::create_dir_all(&root).unwrap();
+    let run = begin_issue_run("issue1335_screen_space_gpu").unwrap();
+    let root = run.run_dir();
     let input_bmp = root.join("screen-space-input.bmp");
     let ssao_bmp = root.join("screen-space-ssao.bmp");
     let taa_bmp = root.join("screen-space-taa.bmp");
     let output_bmp = root.join("screen-space-output.bmp");
     let ssr_off_bmp = root.join("screen-space-ssr-off.bmp");
     let taa_off_bmp = root.join("screen-space-taa-off.bmp");
-    let report_path = root.join("manual-fsv-report.json");
+    let report_path = run.report_path().to_path_buf();
 
     let context = GpuContext::new_headless().await?;
     let settings = screen_settings(true, true);
@@ -105,9 +101,9 @@ async fn issue1335_fsv() -> Result<(), EngineError> {
         },
         "edges": edges,
     });
-    fs::write(&report_path, serde_json::to_vec_pretty(&report).unwrap()).unwrap();
-    let report_bytes = fs::read(&report_path).unwrap();
-    let report_json: Value = serde_json::from_slice(&report_bytes).unwrap();
+    let report_readback = run.write_report(&report).unwrap();
+    let report_bytes = report_readback.bytes;
+    let report_json = report_readback.json;
     assert_eq!(report_json["issue"], 1335);
     assert_eq!(
         report_json["happy_path"]["after"]["stats"]["plan_pass_count"],
@@ -133,7 +129,7 @@ async fn issue1335_fsv() -> Result<(), EngineError> {
         "ISSUE1335_FSV_REPORT_READBACK path={} bytes={} sha256={} passes={} msaa={} jitter={} edge_contrast={} ssao_bmp_sha256={} taa_bmp_sha256={} output_bmp_sha256={} invalid_msaa_code={} ssr_off_passes={} taa_off_passes={}",
         report_path.display(),
         report_bytes.len(),
-        sha256_hex(&report_bytes),
+        report_readback.sha256,
         report_json["happy_path"]["after"]["stats"]["plan_pass_count"],
         report_json["happy_path"]["after"]["stats"]["msaa_samples"],
         report_json["happy_path"]["after"]["stats"]["jitter_sample_index"],

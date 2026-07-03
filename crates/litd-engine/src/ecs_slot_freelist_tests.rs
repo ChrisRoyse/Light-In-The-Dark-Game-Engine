@@ -1,15 +1,11 @@
-use std::{
-    collections::BTreeSet,
-    fs,
-    path::{Path, PathBuf},
-};
+use std::collections::BTreeSet;
 
-use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
 use crate::{
     EngineError,
     ecs::{Entity, World, WorldSlotStats},
+    fsv_artifacts::begin_issue_run,
     math::Vec3,
 };
 
@@ -21,9 +17,8 @@ struct Health(i32);
 
 #[test]
 fn issue1331_ecs_slot_free_list_reuses_despawned_slots() {
-    let root = fsv_root();
-    let report_path = root.join("manual-fsv-report.json");
-    fs::create_dir_all(&root).unwrap();
+    let run = begin_issue_run("issue1331_ecs_slot_free_list").unwrap();
+    let report_path = run.report_path().to_path_buf();
 
     let mut world = World::default();
     let initial = stats_json(world.slot_stats());
@@ -117,9 +112,8 @@ fn issue1331_ecs_slot_free_list_reuses_despawned_slots() {
             "max_free_index_corruption_fails_before_mutation": max_free_index_edge,
         }
     });
-    fs::write(&report_path, serde_json::to_vec_pretty(&report).unwrap()).unwrap();
-    let report_readback = fs::read(&report_path).unwrap();
-    let report_json: Value = serde_json::from_slice(&report_readback).unwrap();
+    let report_readback = run.write_report(&report).unwrap();
+    let report_json = report_readback.json;
     assert_eq!(report_json["issue"], 1331);
     assert_eq!(
         report_json["happy_path"]["after_second_spawn"]["slot_count"],
@@ -145,8 +139,8 @@ fn issue1331_ecs_slot_free_list_reuses_despawned_slots() {
     println!(
         "ISSUE1331_FSV_REPORT_READBACK path={} bytes={} sha256={} after_first_slots={} after_despawn_free={} after_second_slots={} stale_error={}",
         report_path.display(),
-        report_readback.len(),
-        sha256_hex(&report_readback),
+        report_readback.bytes.len(),
+        report_readback.sha256,
         after_first_spawn.slot_count,
         after_despawn_all.free_slot_count,
         after_second_spawn.slot_count,
@@ -278,19 +272,4 @@ fn stats_json(stats: WorldSlotStats) -> Value {
         "archetype_count": stats.archetype_count,
         "current_tick": stats.current_tick,
     })
-}
-
-fn fsv_root() -> PathBuf {
-    repo_root()
-        .join("target")
-        .join("fsv")
-        .join("issue1331_ecs_slot_free_list")
-}
-
-fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .unwrap()
-        .to_path_buf()
 }

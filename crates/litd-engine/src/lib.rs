@@ -25,6 +25,9 @@ pub mod sim_replay;
 pub mod what_if_preview;
 
 #[cfg(test)]
+mod fsv_artifacts;
+
+#[cfg(test)]
 mod anneal_optimization_tests;
 #[cfg(test)]
 mod ecs_slot_freelist_tests;

@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use crate::{
     EngineError,
+    fsv_artifacts::begin_issue_run,
     gpu::{GpuContext, GpuContextMode},
     math::{Aabb, Vec2, Vec3},
     render::{
@@ -26,16 +27,11 @@ fn issue1337_shared_gpu_context_renders_reference_and_vfx() {
 }
 
 async fn issue1337_fsv() -> Result<(), EngineError> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("target")
-        .join("fsv")
-        .join("issue1337_shared_gpu_context");
-    fs::create_dir_all(&root).unwrap();
+    let run = begin_issue_run("issue1337_shared_gpu_context").unwrap();
+    let root = run.run_dir();
     let reference_path = root.join("reference-scene-shared.bmp");
     let vfx_path = root.join("vfx-particles-shared.bmp");
-    let report_path = root.join("manual-fsv-report.json");
+    let report_path = run.report_path().to_path_buf();
 
     let context = GpuContext::new_headless().await?;
     assert_eq!(context.mode(), GpuContextMode::Headless);
@@ -123,9 +119,9 @@ async fn issue1337_fsv() -> Result<(), EngineError> {
         },
         "edges": edges,
     });
-    fs::write(&report_path, serde_json::to_vec_pretty(&report).unwrap()).unwrap();
-    let report_bytes = fs::read(&report_path).unwrap();
-    let report_json: Value = serde_json::from_slice(&report_bytes).unwrap();
+    let report_readback = run.write_report(&report).unwrap();
+    let report_bytes = report_readback.bytes;
+    let report_json = report_readback.json;
 
     assert_eq!(report_json["issue"], 1337);
     assert_eq!(
@@ -144,7 +140,7 @@ async fn issue1337_fsv() -> Result<(), EngineError> {
         "ISSUE1337_FSV_REPORT_READBACK path={} bytes={} sha256={} context_id={} reference_bmp_sha256={} vfx_bmp_sha256={} lost_reason={}",
         report_path.display(),
         report_bytes.len(),
-        sha256_hex(&report_bytes),
+        report_readback.sha256,
         report_json["happy_path"]["after"]["context"]["context_id"],
         report_json["happy_path"]["after"]["reference"]["bmp_readback"]["sha256"],
         report_json["happy_path"]["after"]["vfx"]["bmp_readback"]["sha256"],

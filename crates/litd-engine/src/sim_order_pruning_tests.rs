@@ -1,13 +1,10 @@
 use crate::{
+    fsv_artifacts::begin_issue_run,
     math::FixedVec3,
     sim::{FixedTickSim, SimBodyId, SimBodyState, SimConfig},
     sim_order::{SimOrder, SimOrderKind, SimOrderQueue, SimOrderSource},
 };
 use serde_json::{Value, json};
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
 
 fn v(x: i32, y: i32, z: i32) -> FixedVec3 {
     FixedVec3::from_i32s(x, y, z)
@@ -43,17 +40,6 @@ fn queue_snapshot<const MAX_ORDERS: usize, const MAX_BODIES: usize>(
         "state_hash": sim.state_hash(),
         "body": body_state_json(sim.body_state(body).unwrap()),
     })
-}
-
-fn issue1340_report_path() -> PathBuf {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("target")
-        .join("fsv")
-        .join("issue1340_sim_order_pruning");
-    fs::create_dir_all(&dir).unwrap();
-    dir.join("manual-fsv-report.json")
 }
 
 fn order(
@@ -205,10 +191,10 @@ fn issue1340_prunes_past_due_orders_without_changing_deterministic_state() {
             }
         }
     });
-    let report_path = issue1340_report_path();
-    fs::write(&report_path, serde_json::to_vec_pretty(&report).unwrap()).unwrap();
-    let report_readback = fs::read_to_string(&report_path).unwrap();
-    let report_json: Value = serde_json::from_str(&report_readback).unwrap();
+    let run = begin_issue_run("issue1340_sim_order_pruning").unwrap();
+    let report_path = run.report_path().to_path_buf();
+    let report_readback = run.write_report(&report).unwrap();
+    let report_json = report_readback.json;
     assert_eq!(report_json["status"], "passed");
     assert_eq!(report_json["happy_path"]["after"]["pending_orders"], 0);
     assert_eq!(report_json["happy_path"]["after"]["pruned_total"], 1);
@@ -217,9 +203,10 @@ fn issue1340_prunes_past_due_orders_without_changing_deterministic_state() {
         0
     );
     println!(
-        "ISSUE1340_FSV_REPORT_READBACK path={} bytes={} happy_hash={} capacity_pruned={}",
+        "ISSUE1340_FSV_REPORT_READBACK path={} bytes={} sha256={} happy_hash={} capacity_pruned={}",
         report_path.display(),
-        report_readback.len(),
+        report_readback.bytes.len(),
+        report_readback.sha256,
         sim.state_hash(),
         capacity_pruned
     );

@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use crate::{
     EngineError,
+    fsv_artifacts::begin_issue_run,
     gpu::GpuContext,
     render::{
         shader::ShaderSystemSettings,
@@ -21,16 +22,11 @@ fn issue1336_stylized_gpu_dispatches_material_passes() {
 }
 
 async fn issue1336_fsv() -> Result<(), EngineError> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("target")
-        .join("fsv")
-        .join("issue1336_stylized_gpu");
-    fs::create_dir_all(&root).unwrap();
+    let run = begin_issue_run("issue1336_stylized_gpu").unwrap();
+    let root = run.run_dir();
     let output_bmp = root.join("stylized-effects-output.bmp");
     let max_wave_bmp = root.join("stylized-water-max-wave.bmp");
-    let report_path = root.join("manual-fsv-report.json");
+    let report_path = run.report_path().to_path_buf();
 
     let context = GpuContext::new_headless().await?;
     let library = build_stylized_shader_library(ShaderSystemSettings::default())?;
@@ -95,9 +91,9 @@ async fn issue1336_fsv() -> Result<(), EngineError> {
         },
         "edges": edges,
     });
-    fs::write(&report_path, serde_json::to_vec_pretty(&report).unwrap()).unwrap();
-    let report_bytes = fs::read(&report_path).unwrap();
-    let report_json: Value = serde_json::from_slice(&report_bytes).unwrap();
+    let report_readback = run.write_report(&report).unwrap();
+    let report_bytes = report_readback.bytes;
+    let report_json = report_readback.json;
     assert_eq!(report_json["issue"], 1336);
     assert_eq!(report_json["happy_path"]["after"]["stats"]["draw_calls"], 6);
     assert_eq!(
@@ -116,7 +112,7 @@ async fn issue1336_fsv() -> Result<(), EngineError> {
         "ISSUE1336_FSV_REPORT_READBACK path={} bytes={} sha256={} draws={} presets={} params={} hot_ratio={} cyan_ratio={} output_bmp_sha256={} invalid_wave_code={} empty_code={} max_wave_bmp_sha256={}",
         report_path.display(),
         report_bytes.len(),
-        sha256_hex(&report_bytes),
+        report_readback.sha256,
         report_json["happy_path"]["after"]["stats"]["draw_calls"],
         report_json["happy_path"]["after"]["stats"]["library_preset_count"],
         report_json["happy_path"]["after"]["stats"]["total_parameter_count"],

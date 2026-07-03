@@ -1,12 +1,9 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::fs;
 
-use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
 use crate::{
+    fsv_artifacts::begin_issue_run,
     profile::{FrameProfile, FrameProfiler, ProfileSystem},
     render::ui::{
         InputLatencyRecord, PerformanceOverlayImage, UiRenderSettings,
@@ -16,11 +13,11 @@ use crate::{
 
 #[test]
 fn issue1339_perf_overlay_renders_bmp_and_exports_profile_json() {
-    let root = fsv_root();
-    fs::create_dir_all(&root).unwrap();
+    let run = begin_issue_run("issue1339_perf_overlay").unwrap();
+    let root = run.run_dir();
     let bmp_path = root.join("perf-overlay.bmp");
     let export_path = root.join("perf-profile-export.json");
-    let report_path = root.join("manual-fsv-report.json");
+    let report_path = run.report_path().to_path_buf();
     let settings = UiRenderSettings {
         viewport_width: 640.0,
         viewport_height: 160.0,
@@ -84,9 +81,9 @@ fn issue1339_perf_overlay_renders_bmp_and_exports_profile_json() {
             "invalid_latency": invalid_latency_edge,
         }
     });
-    fs::write(&report_path, serde_json::to_vec_pretty(&report).unwrap()).unwrap();
-    let report_bytes = fs::read(&report_path).unwrap();
-    let report_json: Value = serde_json::from_slice(&report_bytes).unwrap();
+    let report_readback = run.write_report(&report).unwrap();
+    let report_bytes = report_readback.bytes;
+    let report_json = report_readback.json;
     assert_eq!(report_json["issue"], 1339);
     assert_eq!(
         report_json["happy_path"]["after"]["frame_time_ns"],
@@ -108,7 +105,7 @@ fn issue1339_perf_overlay_renders_bmp_and_exports_profile_json() {
         "ISSUE1339_FSV_REPORT_READBACK path={} bytes={} sha256={} bmp_sha256={} export_sha256={} frame_bar_px={} latency_bar_px={}",
         report_path.display(),
         report_bytes.len(),
-        sha256_hex(&report_bytes),
+        report_readback.sha256,
         readback.bmp_sha256,
         readback.export.sha256,
         bar_readback["frame"],
@@ -241,19 +238,4 @@ fn latency(input_ns: u64, reaction_ns: u64) -> InputLatencyRecord {
         input_ns,
         reaction_ns,
     }
-}
-
-fn fsv_root() -> PathBuf {
-    repo_root()
-        .join("target")
-        .join("fsv")
-        .join("issue1339_perf_overlay")
-}
-
-fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .unwrap()
-        .to_path_buf()
 }
