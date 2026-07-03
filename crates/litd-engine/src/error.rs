@@ -259,6 +259,15 @@ pub enum EngineError {
         max_lights: usize,
     },
 
+    #[error(
+        "clustered lighting GPU readback mismatch for {field}: expected {expected}, actual {actual}"
+    )]
+    ClusteredLightingGpuReadbackMismatch {
+        field: String,
+        expected: String,
+        actual: String,
+    },
+
     #[error("shadow config field {field} is invalid: {reason}")]
     ShadowInvalidConfig { field: String, reason: String },
 

@@ -131,6 +131,22 @@ fn clustered_lighting_overflow_report_is_structured() {
 }
 
 #[test]
+fn clustered_lighting_gpu_readback_mismatch_report_is_structured() {
+    let report = EngineError::ClusteredLightingGpuReadbackMismatch {
+        field: "refs_summary".to_string(),
+        expected: "0:[1]".to_string(),
+        actual: "0:[]".to_string(),
+    }
+    .report();
+    assert_eq!(
+        report.code,
+        "LITD-RENDER-CLUSTERED-LIGHTING-GPU-READBACK-MISMATCH"
+    );
+    assert!(report.message.contains("refs_summary"));
+    assert!(report.remediation.contains("GPU readback"));
+}
+
+#[test]
 fn shadow_atlas_overflow_report_is_structured() {
     let report = EngineError::ShadowAtlasOverflow {
         required_tiles: 11,

@@ -98,6 +98,9 @@ impl EngineError {
             Self::ClusteredLightingClusterOverflow { .. } => {
                 "LITD-RENDER-CLUSTERED-LIGHTING-OVERFLOW"
             }
+            Self::ClusteredLightingGpuReadbackMismatch { .. } => {
+                "LITD-RENDER-CLUSTERED-LIGHTING-GPU-READBACK-MISMATCH"
+            }
             Self::ShadowInvalidConfig { .. } => "LITD-RENDER-SHADOW-INVALID-CONFIG",
             Self::ShadowAtlasOverflow { .. } => "LITD-RENDER-SHADOW-ATLAS-OVERFLOW",
             Self::PostProcessInvalidConfig { .. } => "LITD-RENDER-POST-INVALID-CONFIG",
@@ -299,6 +302,9 @@ impl EngineError {
             }
             Self::ClusteredLightingClusterOverflow { .. } => {
                 "Increase max_lights_per_cluster, reduce overlapping dynamic lights, or split the view into more clusters."
+            }
+            Self::ClusteredLightingGpuReadbackMismatch { .. } => {
+                "Stop using the frame, inspect the persisted GPU readback buffers and compare them to the CPU clustered-light plan."
             }
             Self::ShadowInvalidConfig { .. } => {
                 "Use finite camera/light vectors, valid cascade settings, and atlas tile sizes that divide the atlas."
