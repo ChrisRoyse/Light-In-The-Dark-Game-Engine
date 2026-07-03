@@ -6,6 +6,7 @@
 pub mod ai;
 pub mod anneal_optimization;
 pub mod app;
+pub mod audio;
 pub mod diagnostics;
 pub mod ecs;
 pub mod error;
@@ -30,6 +31,8 @@ pub mod fsv_artifacts;
 
 #[cfg(test)]
 mod anneal_optimization_tests;
+#[cfg(test)]
+mod audio_tests;
 #[cfg(test)]
 mod ecs_slot_freelist_tests;
 #[cfg(test)]

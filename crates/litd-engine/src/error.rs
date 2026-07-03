@@ -44,6 +44,24 @@ pub enum EngineError {
     #[error("app runtime frame requested before module startup completed")]
     AppRuntimeNotStarted,
 
+    #[error("audio config field {field} is invalid: {reason}")]
+    AudioInvalidConfig { field: String, reason: String },
+
+    #[error("audio backend '{backend}' unavailable: {reason}")]
+    AudioBackendUnavailable { backend: String, reason: String },
+
+    #[error("audio operation '{op}' failed: {reason}")]
+    AudioOperationFailed { op: String, reason: String },
+
+    #[error(
+        "audio source-of-truth readback mismatch for {field}: expected {expected}, actual {actual}"
+    )]
+    AudioReadbackMismatch {
+        field: String,
+        expected: String,
+        actual: String,
+    },
+
     #[error("frame profiler config field {field} is invalid: {reason}")]
     ProfileInvalidConfig { field: String, reason: String },
 

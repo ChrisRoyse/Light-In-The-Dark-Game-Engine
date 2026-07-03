@@ -47,6 +47,10 @@ impl EngineError {
             Self::DuplicateModule(_) => "LITD-APP-DUPLICATE-MODULE",
             Self::ModuleRegistrationClosed(_) => "LITD-APP-REGISTRATION-CLOSED",
             Self::AppRuntimeNotStarted => "LITD-APP-FRAME-BEFORE-START",
+            Self::AudioInvalidConfig { .. } => "LITD-AUDIO-INVALID-CONFIG",
+            Self::AudioBackendUnavailable { .. } => "LITD-AUDIO-BACKEND-UNAVAILABLE",
+            Self::AudioOperationFailed { .. } => "LITD-AUDIO-OPERATION-FAILED",
+            Self::AudioReadbackMismatch { .. } => "LITD-AUDIO-READBACK-MISMATCH",
             Self::ProfileInvalidConfig { .. } => "LITD-PROFILE-INVALID-CONFIG",
             Self::ProfileInvalidOperation { .. } => "LITD-PROFILE-INVALID-OPERATION",
             Self::ProfilePersistenceFailed { .. } => "LITD-PROFILE-PERSISTENCE-FAILED",
@@ -172,6 +176,18 @@ impl EngineError {
             }
             Self::AppRuntimeNotStarted => {
                 "Call AppRuntime::start successfully before requesting frames."
+            }
+            Self::AudioInvalidConfig { .. } => {
+                "Reject the audio request, then provide a known bus, finite volume/pitch values, bounded tween durations, and readable local audio files."
+            }
+            Self::AudioBackendUnavailable { .. } => {
+                "Fix the OS audio device/backend before starting runtime audio; do not continue with silent or mocked playback."
+            }
+            Self::AudioOperationFailed { .. } => {
+                "Inspect the Kira operation, audio file path, bus capacity, and structured error reason; fail the runtime action rather than falling back."
+            }
+            Self::AudioReadbackMismatch { .. } => {
+                "Stop using the mixer snapshot, reopen the persisted source-of-truth JSON, and reconcile it with the expected runtime audio state."
             }
             Self::ProfileInvalidConfig { .. } => {
                 "Use finite non-negative timestamps, a positive GPU timestamp period, and non-empty profiler labels before capturing a frame."
