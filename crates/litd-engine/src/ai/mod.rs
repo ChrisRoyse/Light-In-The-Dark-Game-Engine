@@ -8,6 +8,10 @@ mod behavior_tree_hash;
 mod behavior_tree_store;
 mod behavior_tree_validate;
 mod blackboard;
+mod controller;
+mod controller_hash;
+mod controller_store;
+mod controller_validate;
 mod perception;
 mod perception_hash;
 mod perception_spatial;
@@ -31,6 +35,16 @@ pub use blackboard::{
     AI_BLACKBOARD_SCHEMA, AgentBlackboard, BlackboardValue, compute_blackboard_fnv1a64,
     verify_blackboard_integrity,
 };
+pub use controller::{
+    AI_CONTROLLER_RUN_SCHEMA, AiControllerAction, AiControllerActionBindings,
+    AiControllerAgentInput, AiControllerDecision, AiControllerRunReport,
+    lower_ai_controller_orders,
+};
+pub use controller_hash::compute_controller_run_fnv1a64;
+pub use controller_store::{
+    AiControllerRunFileReadback, load_ai_controller_run_json, write_ai_controller_run_json,
+};
+pub use controller_validate::verify_ai_controller_run_integrity;
 pub use perception::{
     AI_PERCEPTION_RUN_SCHEMA, AI_PERCEPTION_SNAPSHOT_SCHEMA, AgentPerception, PerceivedEnemy,
     PerceptionAgent, PerceptionAgentInput, PerceptionBlocker, PerceptionEntity,
@@ -45,5 +59,7 @@ pub use perception_store::{
 
 #[cfg(test)]
 mod behavior_tree_tests;
+#[cfg(test)]
+mod controller_tests;
 #[cfg(test)]
 mod perception_tests;

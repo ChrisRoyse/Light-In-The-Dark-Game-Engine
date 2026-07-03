@@ -57,6 +57,14 @@ pub struct SimBodyState {
     pub acceleration: FixedVec3,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SimAttackEvent {
+    pub tick: u64,
+    pub attacker: SimBodyId,
+    pub target: SimBodyId,
+    pub damage_fp: i64,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SimStepReport {
     pub tick: u64,
@@ -116,6 +124,7 @@ pub struct FixedTickSim<const MAX_BODIES: usize> {
     next_body_id: u32,
     body_count: usize,
     bodies: Vec<Option<SimBody>>,
+    attack_events: Vec<SimAttackEvent>,
     rng: DeterministicRng,
 }
 
@@ -130,6 +139,7 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
             next_body_id: 0,
             body_count: 0,
             bodies,
+            attack_events: Vec::new(),
             rng: DeterministicRng::new(seed),
         })
     }
@@ -201,6 +211,17 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
         rng_state: u64,
         bodies: &[SimBodyState],
     ) -> Result<Self, EngineError> {
+        Self::from_snapshot_parts_with_attacks(config, tick, next_body_id, rng_state, bodies, &[])
+    }
+
+    pub fn from_snapshot_parts_with_attacks(
+        config: SimConfig,
+        tick: u64,
+        next_body_id: u32,
+        rng_state: u64,
+        bodies: &[SimBodyState],
+        attack_events: &[SimAttackEvent],
+    ) -> Result<Self, EngineError> {
         if bodies.len() > MAX_BODIES {
             return Err(EngineError::SimCapacityExceeded {
                 capacity: MAX_BODIES,
@@ -230,6 +251,17 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
                 }
             }
         }
+        for event in attack_events {
+            if event.tick > tick {
+                return Err(EngineError::SimInvalidConfig {
+                    field: "attack.tick".to_string(),
+                    reason: "restored attack events cannot be newer than the snapshot tick"
+                        .to_string(),
+                });
+            }
+            sim.validate_attack_event(*event)?;
+            sim.attack_events.push(*event);
+        }
         Ok(sim)
     }
 
@@ -253,6 +285,14 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
             velocity: body.velocity,
             acceleration: body.acceleration,
         })
+    }
+
+    pub fn attack_events(&self) -> impl Iterator<Item = SimAttackEvent> + '_ {
+        self.attack_events.iter().copied()
+    }
+
+    pub fn attack_event_count(&self) -> usize {
+        self.attack_events.len()
     }
 
     pub fn set_body_velocity(
@@ -282,6 +322,24 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
     ) -> Result<(), EngineError> {
         let body = self.body_mut(id)?;
         body.velocity = body.velocity.checked_add(delta)?;
+        Ok(())
+    }
+
+    pub fn record_attack_at(
+        &mut self,
+        tick: u64,
+        attacker: SimBodyId,
+        target: SimBodyId,
+        damage_fp: i64,
+    ) -> Result<(), EngineError> {
+        let event = SimAttackEvent {
+            tick,
+            attacker,
+            target,
+            damage_fp,
+        };
+        self.validate_attack_event(event)?;
+        self.attack_events.push(event);
         Ok(())
     }
 
@@ -363,6 +421,13 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
             hash_vec3(&mut hasher, body.velocity);
             hash_vec3(&mut hasher, body.acceleration);
         }
+        hash_u64(&mut hasher, self.attack_events.len() as u64);
+        for event in &self.attack_events {
+            hash_u64(&mut hasher, event.tick);
+            hash_u64(&mut hasher, u64::from(event.attacker.index()));
+            hash_u64(&mut hasher, u64::from(event.target.index()));
+            hash_i64(&mut hasher, event.damage_fp);
+        }
         hasher.finish()
     }
 
@@ -372,6 +437,32 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
             .flatten()
             .find(|body| body.id == id)
             .ok_or(EngineError::SimBodyMissing { id: id.index() })
+    }
+
+    fn validate_attack_event(&self, event: SimAttackEvent) -> Result<(), EngineError> {
+        if event.tick > self.tick.saturating_add(1) {
+            return Err(EngineError::SimInvalidConfig {
+                field: "attack.tick".to_string(),
+                reason: "attack events cannot be recorded beyond the next sim tick".to_string(),
+            });
+        }
+        if event.damage_fp <= 0 {
+            return Err(EngineError::SimInvalidConfig {
+                field: "attack.damage_fp".to_string(),
+                reason: "attack damage must be positive fixed-point damage".to_string(),
+            });
+        }
+        if self.body_state(event.attacker).is_none() {
+            return Err(EngineError::SimBodyMissing {
+                id: event.attacker.index(),
+            });
+        }
+        if self.body_state(event.target).is_none() {
+            return Err(EngineError::SimBodyMissing {
+                id: event.target.index(),
+            });
+        }
+        Ok(())
     }
 }
 

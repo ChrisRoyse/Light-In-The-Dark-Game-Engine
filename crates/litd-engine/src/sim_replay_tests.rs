@@ -104,11 +104,12 @@ fn invalid_schema_and_replay_capacity_fail_loud() {
         next_body_id: 0,
         rng_state: 1,
         bodies: Vec::new(),
+        attack_events: Vec::new(),
         state_hash: 0,
     };
     match snapshot.restore::<1>() {
         Err(EngineError::SerializedTypeMismatch { expected, actual }) => {
-            assert!(expected.contains("SimSnapshot/v1"));
+            assert!(expected.contains("SimSnapshot/v2"));
             assert!(actual.contains("SimSnapshot/v999"));
         }
         Ok(_) => panic!("expected SerializedTypeMismatch, got Ok"),

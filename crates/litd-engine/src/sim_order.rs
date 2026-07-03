@@ -41,6 +41,7 @@ pub enum SimOrderKind {
     SetVelocity(FixedVec3),
     SetAcceleration(FixedVec3),
     AddVelocity(FixedVec3),
+    ApplyAttack { attacker: SimBodyId, damage_fp: i64 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -88,6 +89,14 @@ impl SimOrder {
             SimOrderKind::AddVelocity(value) => {
                 hash_u64(&mut hasher, 3);
                 hash_vec3(&mut hasher, value);
+            }
+            SimOrderKind::ApplyAttack {
+                attacker,
+                damage_fp,
+            } => {
+                hash_u64(&mut hasher, 4);
+                hash_u64(&mut hasher, u64::from(attacker.index()));
+                hash_i64(&mut hasher, damage_fp);
             }
         }
         hasher.finish()
@@ -310,6 +319,10 @@ fn apply_order<const MAX_BODIES: usize>(
         SimOrderKind::SetVelocity(value) => sim.set_body_velocity(order.target, value),
         SimOrderKind::SetAcceleration(value) => sim.set_body_acceleration(order.target, value),
         SimOrderKind::AddVelocity(value) => sim.add_body_velocity(order.target, value),
+        SimOrderKind::ApplyAttack {
+            attacker,
+            damage_fp,
+        } => sim.record_attack_at(order.execute_tick, attacker, order.target, damage_fp),
     }
 }
 

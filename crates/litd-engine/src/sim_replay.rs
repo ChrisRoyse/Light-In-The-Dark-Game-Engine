@@ -2,12 +2,12 @@
 
 use crate::{
     EngineError,
-    sim::{FixedTickSim, SimBodyState, SimConfig},
+    sim::{FixedTickSim, SimAttackEvent, SimBodyState, SimConfig},
     sim_order::{SimOrder, SimOrderQueue},
 };
 use serde::{Deserialize, Serialize};
 
-pub const SIM_REPLAY_SCHEMA_VERSION: u32 = 1;
+pub const SIM_REPLAY_SCHEMA_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SimSnapshot {
@@ -17,6 +17,7 @@ pub struct SimSnapshot {
     pub next_body_id: u32,
     pub rng_state: u64,
     pub bodies: Vec<SimBodyState>,
+    pub attack_events: Vec<SimAttackEvent>,
     pub state_hash: u64,
 }
 
@@ -34,6 +35,7 @@ impl SimSnapshot {
             next_body_id,
             rng_state: sim.rng_state(),
             bodies: sim.body_states().collect(),
+            attack_events: sim.attack_events().collect(),
             state_hash: sim.state_hash(),
         }
     }
@@ -42,12 +44,13 @@ impl SimSnapshot {
         &self,
     ) -> Result<FixedTickSim<MAX_BODIES>, EngineError> {
         validate_schema(self.schema_version, "SimSnapshot")?;
-        let sim = FixedTickSim::from_snapshot_parts(
+        let sim = FixedTickSim::from_snapshot_parts_with_attacks(
             self.config,
             self.tick,
             self.next_body_id,
             self.rng_state,
             &self.bodies,
+            &self.attack_events,
         )?;
         let actual = sim.state_hash();
         if actual != self.state_hash {

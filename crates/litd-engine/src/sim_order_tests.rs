@@ -116,6 +116,52 @@ fn order_fingerprints_distinguish_sources_and_payloads() {
 
     assert_ne!(human.fingerprint(), agent.fingerprint());
     assert_eq!(human.fingerprint(), human.fingerprint());
+    assert_ne!(
+        human.fingerprint(),
+        SimOrder::new(
+            4,
+            SimOrderSource::lowered_agent(1),
+            2,
+            target,
+            SimOrderKind::ApplyAttack {
+                attacker: SimBodyId::from_raw(4),
+                damage_fp: 10,
+            },
+        )
+        .fingerprint()
+    );
+}
+
+#[test]
+fn attack_order_records_hashed_sim_event() {
+    let mut sim = FixedTickSim::<2>::new(SimConfig::new(64).unwrap(), 4).unwrap();
+    let attacker = sim.spawn_body(v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
+    let target = sim.spawn_body(v(1, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
+    let before_hash = sim.state_hash();
+    let mut queue = SimOrderQueue::<1>::default();
+    queue
+        .enqueue(SimOrder::new(
+            1,
+            SimOrderSource::lowered_agent(9),
+            1,
+            target,
+            SimOrderKind::ApplyAttack {
+                attacker,
+                damage_fp: 25,
+            },
+        ))
+        .unwrap();
+
+    let report = queue.step(&mut sim).unwrap();
+    let events = sim.attack_events().collect::<Vec<_>>();
+
+    assert_eq!(report.orders_applied, 1);
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].tick, 1);
+    assert_eq!(events[0].attacker, attacker);
+    assert_eq!(events[0].target, target);
+    assert_eq!(events[0].damage_fp, 25);
+    assert_ne!(before_hash, sim.state_hash());
 }
 
 #[test]
