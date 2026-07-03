@@ -35,6 +35,7 @@ use super::{
 
 pub use reference_gpu::{
     GPU_REFERENCE_SCENE_WGSL, GpuReferenceSceneFrame, render_reference_scene_gpu,
+    render_reference_scene_gpu_with_context,
 };
 pub use reference_image::{
     ReferenceSceneComparison, ReferenceSceneImage, ReferenceSceneMetrics, VisualMetricBand,

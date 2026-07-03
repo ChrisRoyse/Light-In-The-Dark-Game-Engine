@@ -25,7 +25,7 @@ use winit::{dpi::PhysicalSize, window::Window};
 
 use crate::{
     EngineError,
-    gpu::{AdapterReport, engine_instance_descriptor},
+    gpu::{AdapterReport, GpuContext, engine_instance_descriptor},
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -46,6 +46,7 @@ impl Default for FrameBudget {
 #[derive(Debug, Clone)]
 pub struct FrameStats {
     pub frame_index: u64,
+    pub gpu_context_id: u64,
     pub width: u32,
     pub height: u32,
     pub render_graph_passes: u32,
@@ -59,6 +60,7 @@ pub struct FrameStats {
 
 #[derive(Debug, Clone)]
 pub struct RendererInfo {
+    pub gpu_context_id: u64,
     pub adapter: AdapterReport,
     pub surface_format: String,
     pub present_mode: String,
@@ -115,10 +117,8 @@ pub enum RenderPassKind {
 pub struct ClearRenderer {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
-    device: wgpu::Device,
-    queue: wgpu::Queue,
+    context: GpuContext,
     config: wgpu::SurfaceConfiguration,
-    adapter: AdapterReport,
     render_graph: RenderGraph,
     budget: FrameBudget,
     frame_index: u64,
@@ -129,41 +129,21 @@ impl ClearRenderer {
         let size = non_zero_size(window.inner_size())?;
         let instance = wgpu::Instance::new(&engine_instance_descriptor());
         let surface = instance.create_surface(window.clone())?;
-        let adapter = instance
-            .request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::HighPerformance,
-                force_fallback_adapter: false,
-                compatible_surface: Some(&surface),
-            })
-            .await?;
-
-        let adapter_info = adapter_report(&adapter.get_info());
-        let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor {
-                label: Some("litd-render-device"),
-                required_features: wgpu::Features::empty(),
-                required_limits: wgpu::Limits::default(),
-                experimental_features: wgpu::ExperimentalFeatures::disabled(),
-                memory_hints: wgpu::MemoryHints::Performance,
-                trace: wgpu::Trace::Off,
-            })
-            .await?;
+        let context = GpuContext::new_for_surface(instance, &surface).await?;
 
         let config = surface
-            .get_default_config(&adapter, size.width, size.height)
+            .get_default_config(context.adapter(), size.width, size.height)
             .ok_or(EngineError::NoSurfaceConfig {
                 width: size.width,
                 height: size.height,
             })?;
-        surface.configure(&device, &config);
+        surface.configure(context.device(), &config);
 
         Ok(Self {
             window,
             surface,
-            device,
-            queue,
+            context,
             config,
-            adapter: adapter_info,
             render_graph: RenderGraph::clear_only(clear_color),
             budget: FrameBudget::default(),
             frame_index: 0,
@@ -176,7 +156,8 @@ impl ClearRenderer {
 
     pub fn info(&self) -> RendererInfo {
         RendererInfo {
-            adapter: self.adapter.clone(),
+            gpu_context_id: self.context.context_id(),
+            adapter: self.context.adapter_report().clone(),
             surface_format: format!("{:?}", self.config.format),
             present_mode: format!("{:?}", self.config.present_mode),
             width: self.config.width,
@@ -194,7 +175,7 @@ impl ClearRenderer {
         }
         self.config.width = size.width;
         self.config.height = size.height;
-        self.surface.configure(&self.device, &self.config);
+        self.surface.configure(self.context.device(), &self.config);
         Ok(())
     }
 
@@ -203,7 +184,7 @@ impl ClearRenderer {
         let surface_texture = match self.surface.get_current_texture() {
             Ok(texture) => texture,
             Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
-                self.surface.configure(&self.device, &self.config);
+                self.surface.configure(self.context.device(), &self.config);
                 self.surface.get_current_texture()?
             }
             Err(err) => return Err(err.into()),
@@ -211,11 +192,12 @@ impl ClearRenderer {
         let view = surface_texture
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
-        let mut encoder = self
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("litd-clear-frame-encoder"),
-            });
+        let mut encoder =
+            self.context
+                .device()
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("litd-clear-frame-encoder"),
+                });
         let (pass_label, clear_color) = self.render_graph.clear_pass();
         {
             let _pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -234,7 +216,7 @@ impl ClearRenderer {
                 occlusion_query_set: None,
             });
         }
-        self.queue.submit([encoder.finish()]);
+        self.context.queue().submit([encoder.finish()]);
         self.window.pre_present_notify();
         surface_texture.present();
 
@@ -244,6 +226,7 @@ impl ClearRenderer {
         let allocations = 0;
         Ok(FrameStats {
             frame_index: self.frame_index,
+            gpu_context_id: self.context.context_id(),
             width: self.config.width,
             height: self.config.height,
             render_graph_passes: self.render_graph.pass_count() as u32,
@@ -274,16 +257,6 @@ fn non_zero_size(size: PhysicalSize<u32>) -> Result<PhysicalSize<u32>, EngineErr
         });
     }
     Ok(size)
-}
-
-fn adapter_report(info: &wgpu::AdapterInfo) -> AdapterReport {
-    AdapterReport {
-        name: info.name.clone(),
-        backend: format!("{:?}", info.backend),
-        device_type: format!("{:?}", info.device_type),
-        driver: info.driver.clone(),
-        driver_info: info.driver_info.clone(),
-    }
 }
 
 fn color_array(color: wgpu::Color) -> [f64; 4] {

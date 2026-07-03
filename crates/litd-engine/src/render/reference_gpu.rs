@@ -5,7 +5,7 @@ use wgpu::util::DeviceExt;
 #[path = "reference_gpu_scene.rs"]
 mod reference_gpu_scene;
 
-use crate::{EngineError, gpu::engine_instance_descriptor};
+use crate::{EngineError, gpu::GpuContext};
 
 use self::reference_gpu_scene::build_gpu_scene_buffers;
 use super::{
@@ -65,6 +65,7 @@ const INSTANCE_ATTRIBUTES: [wgpu::VertexAttribute; 6] = [
 pub struct GpuReferenceSceneFrame {
     pub image: ReferenceSceneImage,
     pub comparison: ReferenceSceneComparison,
+    pub gpu_context_id: u64,
     pub adapter_name: String,
     pub backend: String,
     pub texture_format: String,
@@ -79,57 +80,43 @@ pub async fn render_reference_scene_gpu(
     settings: ReferenceSceneSettings,
 ) -> Result<GpuReferenceSceneFrame, EngineError> {
     settings.validate()?;
+    let context = GpuContext::new_headless().await?;
+    render_reference_scene_gpu_with_context(&context, settings).await
+}
+
+pub async fn render_reference_scene_gpu_with_context(
+    context: &GpuContext,
+    settings: ReferenceSceneSettings,
+) -> Result<GpuReferenceSceneFrame, EngineError> {
+    settings.validate()?;
     let _plan = build_reference_scene_plan(settings)?;
-    let instance = wgpu::Instance::new(&engine_instance_descriptor());
-    let adapter = instance
-        .request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            force_fallback_adapter: false,
-            compatible_surface: None,
-        })
-        .await
-        .map_err(|err| {
-            gpu_scene_error(
-                "adapter",
-                format!("no high-performance adapter available: {err}"),
-            )
-        })?;
-    let info = adapter.get_info();
-    let (device, queue) = adapter
-        .request_device(&wgpu::DeviceDescriptor {
-            label: Some("litd-reference-scene-gpu-device"),
-            required_features: wgpu::Features::empty(),
-            required_limits: wgpu::Limits::default(),
-            experimental_features: wgpu::ExperimentalFeatures::disabled(),
-            memory_hints: wgpu::MemoryHints::Performance,
-            trace: wgpu::Trace::Off,
-        })
-        .await?;
+    let device = context.device();
+    let queue = context.queue();
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let scene = build_gpu_scene_buffers(settings)?;
-    let target = render_target(&device, settings, format);
-    let depth = depth_target(&device, settings);
+    let target = render_target(device, settings, format);
+    let depth = depth_target(device, settings);
     let target_view = target.create_view(&wgpu::TextureViewDescriptor::default());
     let depth_view = depth.create_view(&wgpu::TextureViewDescriptor::default());
     let vertex_buffer = buffer_init(
-        &device,
+        device,
         "litd-reference-scene-vertices",
         &scene.vertex_bytes,
         wgpu::BufferUsages::VERTEX,
     );
     let instance_buffer = buffer_init(
-        &device,
+        device,
         "litd-reference-scene-instances",
         &scene.instance_bytes,
         wgpu::BufferUsages::VERTEX,
     );
     let camera_buffer = buffer_init(
-        &device,
+        device,
         "litd-reference-scene-camera",
         &scene.camera_bytes,
         wgpu::BufferUsages::UNIFORM,
     );
-    let bind_group_layout = bind_group_layout(&device);
+    let bind_group_layout = bind_group_layout(device);
     let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("litd-reference-scene-bind-group"),
         layout: &bind_group_layout,
@@ -138,7 +125,7 @@ pub async fn render_reference_scene_gpu(
             resource: camera_buffer.as_entire_binding(),
         }],
     });
-    let pipeline = pipeline(&device, &bind_group_layout, format);
+    let pipeline = pipeline(device, &bind_group_layout, format);
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("litd-reference-scene-encoder"),
     });
@@ -158,16 +145,17 @@ pub async fn render_reference_scene_gpu(
         pass.draw(6..12, scene.quad_instance_count..scene.instance_count);
     }
     let (readback, row_pitch, readback_bytes) =
-        copy_target_to_readback(&device, &mut encoder, &target, settings);
+        copy_target_to_readback(device, &mut encoder, &target, settings);
     queue.submit([encoder.finish()]);
-    let pixels = map_readback(&device, &readback, settings, row_pitch)?;
+    let pixels = map_readback(device, &readback, settings, row_pitch)?;
     let image = ReferenceSceneImage::from_pixels(settings.width, settings.height, pixels);
     let comparison = compare_reference_scene_image(&image);
     Ok(GpuReferenceSceneFrame {
         image,
         comparison,
-        adapter_name: info.name,
-        backend: format!("{:?}", info.backend),
+        gpu_context_id: context.context_id(),
+        adapter_name: context.adapter_report().name.clone(),
+        backend: context.adapter_report().backend.clone(),
         texture_format: format!("{format:?}"),
         mesh_count: 2,
         instance_count: scene.instance_count,

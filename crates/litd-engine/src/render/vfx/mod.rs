@@ -29,6 +29,7 @@ pub use events::{
 pub use gpu_particles::{
     VFX_GPU_PARTICLE_WGSL, VfxGpuParticleFrame, VfxGpuParticleImage, VfxGpuParticleMetrics,
     VfxGpuParticleSettings, VfxGpuParticleStats, render_vfx_particles_gpu,
+    render_vfx_particles_gpu_with_context,
 };
 pub use light_atlas::{
     VFX_MAX_LOCAL_LIGHTS, VfxAtlasCatalog, VfxAtlasSample, VfxAtlasSlot, VfxOutputPlan,

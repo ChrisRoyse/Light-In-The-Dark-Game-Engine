@@ -6,7 +6,7 @@ use wgpu::util::DeviceExt;
 
 use crate::{
     EngineError,
-    gpu::engine_instance_descriptor,
+    gpu::GpuContext,
     render::vfx::{VfxRenderWorkloadStats, invalid_vfx, invalid_vfx_error},
 };
 
@@ -87,6 +87,7 @@ pub struct VfxGpuParticleFrame {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct VfxGpuParticleStats {
+    pub gpu_context_id: u64,
     pub adapter_name: String,
     pub backend: String,
     pub texture_format: String,
@@ -110,60 +111,47 @@ pub async fn render_vfx_particles_gpu(
     workload: &VfxRenderWorkloadStats,
 ) -> Result<VfxGpuParticleFrame, EngineError> {
     settings.validate(workload)?;
-    let instance = wgpu::Instance::new(&engine_instance_descriptor());
-    let adapter = instance
-        .request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            force_fallback_adapter: false,
-            compatible_surface: None,
-        })
-        .await
-        .map_err(|error| {
-            invalid_vfx_error(
-                "gpu_particles.adapter",
-                format!("no high-performance adapter available: {error}"),
-            )
-        })?;
-    let info = adapter.get_info();
-    let (device, queue) = adapter
-        .request_device(&wgpu::DeviceDescriptor {
-            label: Some("litd-vfx-particle-device"),
-            required_features: wgpu::Features::empty(),
-            required_limits: wgpu::Limits::default(),
-            experimental_features: wgpu::ExperimentalFeatures::disabled(),
-            memory_hints: wgpu::MemoryHints::Performance,
-            trace: wgpu::Trace::Off,
-        })
-        .await?;
+    let context = GpuContext::new_headless().await?;
+    render_vfx_particles_gpu_with_context(&context, settings, workload).await
+}
+
+pub async fn render_vfx_particles_gpu_with_context(
+    context: &GpuContext,
+    settings: VfxGpuParticleSettings,
+    workload: &VfxRenderWorkloadStats,
+) -> Result<VfxGpuParticleFrame, EngineError> {
+    settings.validate(workload)?;
+    let device = context.device();
+    let queue = context.queue();
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let particles = particle_instances(workload)?;
-    let target = render_target(&device, settings, format);
+    let target = render_target(device, settings, format);
     let target_view = target.create_view(&wgpu::TextureViewDescriptor::default());
     let quad_buffer = buffer_init(
-        &device,
+        device,
         "litd-vfx-particle-quad",
         bytemuck::cast_slice(&QUAD),
         wgpu::BufferUsages::VERTEX,
     );
     let diamond_buffer = buffer_init(
-        &device,
+        device,
         "litd-vfx-particle-diamond-mesh",
         bytemuck::cast_slice(&DIAMOND),
         wgpu::BufferUsages::VERTEX,
     );
     let sprite_buffer = buffer_init(
-        &device,
+        device,
         "litd-vfx-sprite-particle-instances",
         bytemuck::cast_slice(&particles.sprites),
         wgpu::BufferUsages::VERTEX,
     );
     let mesh_buffer = buffer_init(
-        &device,
+        device,
         "litd-vfx-mesh-particle-instances",
         bytemuck::cast_slice(&particles.meshes),
         wgpu::BufferUsages::VERTEX,
     );
-    let pipeline = pipeline(&device, format);
+    let pipeline = pipeline(device, format);
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("litd-vfx-particle-encoder"),
     });
@@ -184,14 +172,15 @@ pub async fn render_vfx_particles_gpu(
         pass.draw(0..6, 0..particles.meshes.len() as u32);
     }
     let (readback, row_pitch, readback_bytes) =
-        copy_target_to_readback(&device, &mut encoder, &target, settings);
+        copy_target_to_readback(device, &mut encoder, &target, settings);
     queue.submit([encoder.finish()]);
-    let pixels = map_readback(&device, &readback, settings, row_pitch)?;
+    let pixels = map_readback(device, &readback, settings, row_pitch)?;
     let image = VfxGpuParticleImage::from_pixels(settings.width, settings.height, pixels);
     let metrics = measure(&image);
     let stats = VfxGpuParticleStats {
-        adapter_name: info.name,
-        backend: format!("{:?}", info.backend),
+        gpu_context_id: context.context_id(),
+        adapter_name: context.adapter_report().name.clone(),
+        backend: context.adapter_report().backend.clone(),
         texture_format: format!("{format:?}"),
         width: settings.width,
         height: settings.height,

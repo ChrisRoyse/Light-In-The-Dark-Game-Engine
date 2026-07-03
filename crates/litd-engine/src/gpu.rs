@@ -1,16 +1,57 @@
-//! GPU adapter discovery via wgpu. Fail-loud: if no compatible GPU exists, callers
-//! get a structured error rather than a software fallback.
+//! GPU adapter/device discovery via wgpu. Fail-loud: if no compatible GPU
+//! exists, callers get a structured error rather than a software fallback.
+
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicU64, Ordering},
+};
+
+use serde::{Deserialize, Serialize};
 
 use crate::error::EngineError;
 
+static NEXT_GPU_CONTEXT_ID: AtomicU64 = AtomicU64::new(1);
+
 /// A human/log-friendly snapshot of a GPU adapter wgpu reported.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AdapterReport {
     pub name: String,
     pub backend: String,
     pub device_type: String,
     pub driver: String,
     pub driver_info: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GpuContextMode {
+    Headless,
+    SurfaceCompatible,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GpuContextReport {
+    pub context_id: u64,
+    pub mode: GpuContextMode,
+    pub adapter: AdapterReport,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GpuDeviceLostReport {
+    pub context_id: u64,
+    pub reason: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct GpuContext {
+    context_id: u64,
+    mode: GpuContextMode,
+    instance: wgpu::Instance,
+    adapter: wgpu::Adapter,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    report: AdapterReport,
+    device_lost: Arc<Mutex<Option<GpuDeviceLostReport>>>,
 }
 
 fn report_of(info: &wgpu::AdapterInfo) -> AdapterReport {
@@ -20,6 +61,153 @@ fn report_of(info: &wgpu::AdapterInfo) -> AdapterReport {
         device_type: format!("{:?}", info.device_type),
         driver: info.driver.clone(),
         driver_info: info.driver_info.clone(),
+    }
+}
+
+impl GpuContext {
+    pub async fn new_headless() -> Result<Self, EngineError> {
+        Self::new_headless_on(wgpu::Backends::PRIMARY).await
+    }
+
+    pub async fn new_headless_on(backends: wgpu::Backends) -> Result<Self, EngineError> {
+        let instance = instance_on(backends);
+        if instance.enumerate_adapters(backends).is_empty() {
+            return Err(EngineError::NoAdapter(backends));
+        }
+        Self::request(instance, backends, None, GpuContextMode::Headless).await
+    }
+
+    pub async fn new_for_surface(
+        instance: wgpu::Instance,
+        surface: &wgpu::Surface<'_>,
+    ) -> Result<Self, EngineError> {
+        Self::request(
+            instance,
+            wgpu::Backends::PRIMARY,
+            Some(surface),
+            GpuContextMode::SurfaceCompatible,
+        )
+        .await
+    }
+
+    pub fn context_id(&self) -> u64 {
+        self.context_id
+    }
+
+    pub fn mode(&self) -> GpuContextMode {
+        self.mode
+    }
+
+    pub fn instance(&self) -> &wgpu::Instance {
+        &self.instance
+    }
+
+    pub fn adapter(&self) -> &wgpu::Adapter {
+        &self.adapter
+    }
+
+    pub fn device(&self) -> &wgpu::Device {
+        &self.device
+    }
+
+    pub fn queue(&self) -> &wgpu::Queue {
+        &self.queue
+    }
+
+    pub fn adapter_report(&self) -> &AdapterReport {
+        &self.report
+    }
+
+    pub fn report(&self) -> GpuContextReport {
+        GpuContextReport {
+            context_id: self.context_id,
+            mode: self.mode,
+            adapter: self.report.clone(),
+        }
+    }
+
+    pub fn device_lost_report(&self) -> Option<GpuDeviceLostReport> {
+        self.device_lost.lock().ok().and_then(|guard| guard.clone())
+    }
+
+    async fn request(
+        instance: wgpu::Instance,
+        backends: wgpu::Backends,
+        compatible_surface: Option<&wgpu::Surface<'_>>,
+        mode: GpuContextMode,
+    ) -> Result<Self, EngineError> {
+        let adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::HighPerformance,
+                force_fallback_adapter: false,
+                compatible_surface,
+            })
+            .await
+            .map_err(|error| {
+                if compatible_surface.is_some_and(|surface| {
+                    !instance
+                        .enumerate_adapters(backends)
+                        .iter()
+                        .any(|adapter| adapter.is_surface_supported(surface))
+                }) {
+                    EngineError::NoSurfaceAdapter
+                } else if instance.enumerate_adapters(backends).is_empty() {
+                    EngineError::NoAdapter(backends)
+                } else {
+                    EngineError::RequestAdapter(error)
+                }
+            })?;
+        let report = report_of(&adapter.get_info());
+        let context_id = NEXT_GPU_CONTEXT_ID.fetch_add(1, Ordering::Relaxed);
+        let (device, queue) = adapter
+            .request_device(&wgpu::DeviceDescriptor {
+                label: Some("litd-shared-gpu-device"),
+                required_features: wgpu::Features::empty(),
+                required_limits: wgpu::Limits::default(),
+                experimental_features: wgpu::ExperimentalFeatures::disabled(),
+                memory_hints: wgpu::MemoryHints::Performance,
+                trace: wgpu::Trace::Off,
+            })
+            .await?;
+        let device_lost = Arc::new(Mutex::new(None));
+        let callback_state = Arc::clone(&device_lost);
+        let callback_adapter = report.name.clone();
+        let callback_backend = report.backend.clone();
+        device.set_device_lost_callback(move |reason, message| {
+            let lost = GpuDeviceLostReport {
+                context_id,
+                reason: format!("{reason:?}"),
+                message: message.clone(),
+            };
+            if let Ok(mut state) = callback_state.lock() {
+                *state = Some(lost);
+            }
+            tracing::error!(
+                context_id,
+                adapter = %callback_adapter,
+                backend = %callback_backend,
+                reason = ?reason,
+                message = %message,
+                "litd shared gpu context lost"
+            );
+        });
+        tracing::info!(
+            context_id,
+            adapter = %report.name,
+            backend = %report.backend,
+            mode = ?mode,
+            "litd shared gpu context initialized"
+        );
+        Ok(Self {
+            context_id,
+            mode,
+            instance,
+            adapter,
+            device,
+            queue,
+            report,
+            device_lost,
+        })
     }
 }
 
@@ -38,7 +226,13 @@ fn engine_instance_flags() -> wgpu::InstanceFlags {
 }
 
 fn instance() -> wgpu::Instance {
-    wgpu::Instance::new(&engine_instance_descriptor())
+    instance_on(wgpu::Backends::PRIMARY)
+}
+
+fn instance_on(backends: wgpu::Backends) -> wgpu::Instance {
+    let mut descriptor = engine_instance_descriptor();
+    descriptor.backends = backends;
+    wgpu::Instance::new(&descriptor)
 }
 
 /// Prefer a discrete GPU; tie-break toward Vulkan (our primary Windows backend,
@@ -121,5 +315,13 @@ mod tests {
         let flags = engine_instance_flags();
         assert!(!flags.contains(wgpu::InstanceFlags::VALIDATION));
         assert!(flags.contains(wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL));
+    }
+
+    #[test]
+    fn shared_context_empty_backends_fail_loud_with_no_adapter() {
+        match pollster::block_on(GpuContext::new_headless_on(wgpu::Backends::empty())) {
+            Err(EngineError::NoAdapter(backends)) => assert_eq!(backends, wgpu::Backends::empty()),
+            other => panic!("expected NoAdapter, got {other:?}"),
+        }
     }
 }
