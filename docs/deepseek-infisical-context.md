@@ -1,6 +1,6 @@
 # GameEditor DeepSeek Infisical Context
 
-Updated: 2026-07-03. Latest manual FSV: 2026-07-03 13:39 America/Chicago.
+Updated: 2026-07-03. Latest manual FSV: 2026-07-03 14:23 America/Chicago.
 
 ## Source Of Truth
 
@@ -71,9 +71,9 @@ secret value.
 Latest Infisical source-of-truth readback:
 
 - Report:
-  `target\fsv\deepseek_synapse_fsv_20260703-133904\infisical-happy\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260703-133905-138.json`
+  `target\fsv\deepseek_context_refresh_20260703-142044\infisical-happy\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260703-142346-770.json`
 - SHA256:
-  `0366ecb656e456a100980601f2cd4365e30f482c1f7b0cfc78e11f4dd4c826a7`
+  `300d1488352ee1eab758b87bfc8d5b11e189024d3fc43dc05a1c9f5af4bf9457`
 - Status: `passed`
 - Secret source: project id `c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5`,
   environment `prod`, path `/gameeditor`, name
@@ -96,9 +96,9 @@ Latest Infisical write readback:
 Latest DeepSeek provider acceptance readback:
 
 - Report:
-  `target\fsv\deepseek_synapse_fsv_20260703-133904\provider-current\deepseek-api-verify-20260703-133910-209.json`
+  `target\fsv\deepseek_context_refresh_20260703-142044\provider-current\deepseek-api-verify-20260703-142351-428.json`
 - SHA256:
-  `80a49a6fe65520f3a8bc7f24b4d4cfb4759ccd53fd0a86cbd080ef79fc5609c5`
+  `0052a3a1ba189cf21f9711089641e8b7a89363b6fa2dd34d266a66bdae1f2951`
 - Status: `failed`
 - Error: `DEEPSEEK_VERIFY_HTTP_FAILED`
 - HTTP status: `401`
@@ -115,32 +115,31 @@ Latest DeepSeek provider acceptance readback:
 Latest fail-closed edge readbacks:
 
 - Missing Infisical path:
-  `target\fsv\deepseek_synapse_fsv_20260703-133904\missing-path-edge\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260703-133914-083.json`,
-  SHA256 `b716424283925d25db4e33d5124cfa0e6bdddda6bc75f516458b426f567206c8`,
+  `target\fsv\deepseek_context_refresh_20260703-142044\missing-path-edge\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260703-142354-262.json`,
+  SHA256 `8722aeb39f9bc017ad959b1b20a00d317aaf095fd59641c53816e90a26fa9816`,
   status `failed`, error `INFISICAL_VERIFY_GET_FAILED`.
 - Invalid secret name:
-  `target\fsv\deepseek_synapse_fsv_20260703-133904\invalid-secret-edge\infisical-secret-verify-1BAD_SECRET_NAME-20260703-133915-364.json`,
-  SHA256 `14b51a2438db09b6affba275254dfc58b55c8ea934bc3df375052d3f655c3516`,
+  `target\fsv\deepseek_context_refresh_20260703-142044\invalid-secret-edge\infisical-secret-verify-1BAD_SECRET_NAME-20260703-142354-877.json`,
+  SHA256 `296ac58445e341967a397d31762a74d6344d8a61c3859cf3627f8effd7147ed3`,
   status `failed`, error `INFISICAL_VERIFY_INVALID_SECRET_NAME`.
 - Legacy model id:
-  `target\fsv\deepseek_synapse_fsv_20260703-133904\legacy-model-edge\deepseek-api-verify-20260703-133915-942.json`,
-  SHA256 `11e34354ae333183f1f32aeeb08e3beadda493dc0031a6343681f25599608c44`,
+  `target\fsv\deepseek_context_refresh_20260703-142044\legacy-model-edge\deepseek-api-verify-20260703-142354-906.json`,
+  SHA256 `cad79b85b5037a180a293faea068c9d7a994d585e5c62c1904102453a6d6f4f1`,
   status `failed`, error `DEEPSEEK_VERIFY_INVALID_MODEL`.
 
 Latest Synapse/source-of-truth readback:
 
 - Synapse session `dd4956d1-b40b-43a9-8469-aa420547e0da` ran the verification
-  commands, read the physical doc and all
-  `target\fsv\deepseek_synapse_fsv_20260703-133904` JSON reports from disk,
-  and wrote
-  `target\fsv\deepseek_synapse_fsv_20260703-133904\synapse-manual-fsv-summary.json`
+  commands, read the physical reports from
+  `target\fsv\deepseek_context_refresh_20260703-142044`, and wrote
+  `target\fsv\deepseek_context_refresh_20260703-142044\synapse-manual-fsv-summary.json`
   with SHA256
-  `55026f88dc5a038dacf5887306c1c1006b21b18b242c64120e9b9b29b8ee7e47`.
-- Readback confirmed each case started with `0` reports and ended with `1`
-  persisted report, every listed hash matched disk, the Infisical run command
-  is documented, the no-provider-key-hunt rule is documented, and raw
-  DeepSeek-key-shaped matches are `0` in the source docs and `0` in the new FSV
-  reports.
+  `ffd20d0682b8a919b57b1eec5fefeea6cf984aed1f049511314ffa57aa53d56a`.
+- Readback confirmed each case created exactly one additional persisted report,
+  every expected status/error code was observed, the Infisical run command is
+  documented, the no-provider-key-hunt rule is documented, raw secret printed
+  flags are false, and DeepSeek-key-shaped matches are `0` across `AGENTS.md`,
+  this context file, and the new FSV report tree.
 
 ## API Contract
 

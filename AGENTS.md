@@ -47,6 +47,8 @@
 
 - Future agents should read `docs/deepseek-infisical-context.md` before adding,
   testing, or debugging DeepSeek behavior.
+- Keep this section as policy doctrine; put refreshed source-of-truth evidence
+  in `docs/deepseek-infisical-context.md` and #1343, not in duplicated notes.
 - When refreshing DeepSeek evidence, update only
   `docs/deepseek-infisical-context.md` and #1343 with sanitized report paths
   and hashes. Do not duplicate or preserve raw key material anywhere.
