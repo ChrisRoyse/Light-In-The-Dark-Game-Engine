@@ -134,6 +134,13 @@ impl EngineError {
             Self::UiRenderInvalidConfig { .. } => "LITD-RENDER-UI-INVALID-CONFIG",
             Self::UiRenderPersistenceFailed { .. } => "LITD-RENDER-UI-PERSISTENCE-FAILED",
             Self::UiRenderReadbackMismatch { .. } => "LITD-RENDER-UI-READBACK-MISMATCH",
+            Self::TextShapingInvalidConfig { .. } => "LITD-RENDER-TEXT-SHAPING-INVALID-CONFIG",
+            Self::TextShapingPersistenceFailed { .. } => {
+                "LITD-RENDER-TEXT-SHAPING-PERSISTENCE-FAILED"
+            }
+            Self::TextShapingReadbackMismatch { .. } => {
+                "LITD-RENDER-TEXT-SHAPING-READBACK-MISMATCH"
+            }
             Self::ReferenceSceneInvalidConfig { .. } => {
                 "LITD-RENDER-REFERENCE-SCENE-INVALID-CONFIG"
             }
@@ -409,6 +416,15 @@ impl EngineError {
             }
             Self::UiRenderReadbackMismatch { .. } => {
                 "Stop using the UI/font artifact, reopen the source-of-truth file, and reconcile the persisted hash or dimensions with the expected atlas."
+            }
+            Self::TextShapingInvalidConfig { .. } => {
+                "Reject the shape request, then provide a readable real font, non-empty single-line Unicode text, explicit direction, and covered glyphs."
+            }
+            Self::TextShapingPersistenceFailed { .. } => {
+                "Write the shaped text JSON to a local writable path, then read and decode that same file before using glyph positions."
+            }
+            Self::TextShapingReadbackMismatch { .. } => {
+                "Stop using the shaped text run, reopen the source-of-truth JSON, recompute glyph positions and FNV-1a, and reconcile the persisted artifact."
             }
             Self::ReferenceSceneInvalidConfig { .. } => {
                 "Use a non-zero visual target size, valid GPU render/readback resources, and keep reference-scene metrics inside the README-quality comparison bands."

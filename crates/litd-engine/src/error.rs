@@ -397,6 +397,21 @@ pub enum EngineError {
         actual: String,
     },
 
+    #[error("text shaping field {field} is invalid: {reason}")]
+    TextShapingInvalidConfig { field: String, reason: String },
+
+    #[error("text shaping persistence operation '{op}' failed: {reason}")]
+    TextShapingPersistenceFailed { op: String, reason: String },
+
+    #[error(
+        "text shaping source-of-truth readback mismatch for {field}: expected {expected}, actual {actual}"
+    )]
+    TextShapingReadbackMismatch {
+        field: String,
+        expected: String,
+        actual: String,
+    },
+
     #[error("reference scene field {field} is invalid: {reason}")]
     ReferenceSceneInvalidConfig { field: String, reason: String },
 

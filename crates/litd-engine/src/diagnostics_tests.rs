@@ -326,6 +326,27 @@ fn ui_render_invalid_config_report_is_structured() {
 }
 
 #[test]
+fn text_shaping_reports_are_structured() {
+    let invalid = EngineError::TextShapingInvalidConfig {
+        field: "text.direction".to_string(),
+        reason: "auto direction could not resolve a strong bidi level".to_string(),
+    }
+    .report();
+    assert_eq!(invalid.code, "LITD-RENDER-TEXT-SHAPING-INVALID-CONFIG");
+    assert!(invalid.message.contains("text.direction"));
+    assert!(invalid.remediation.contains("single-line Unicode text"));
+
+    let mismatch = EngineError::TextShapingReadbackMismatch {
+        field: "shaped_text_run.fnv1a64".to_string(),
+        expected: "aaaa".to_string(),
+        actual: "bbbb".to_string(),
+    }
+    .report();
+    assert_eq!(mismatch.code, "LITD-RENDER-TEXT-SHAPING-READBACK-MISMATCH");
+    assert!(mismatch.remediation.contains("source-of-truth JSON"));
+}
+
+#[test]
 fn reference_scene_invalid_config_report_is_structured() {
     let report = EngineError::ReferenceSceneInvalidConfig {
         field: "visual_target.width".to_string(),
