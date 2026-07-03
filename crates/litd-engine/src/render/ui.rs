@@ -13,11 +13,18 @@ pub const UI_RENDER_WGSL: &str = include_str!("ui_hud_minimap_fog.wgsl");
 mod ui_fog;
 #[path = "ui_layout.rs"]
 mod ui_layout;
+#[path = "ui_perf_overlay.rs"]
+mod ui_perf_overlay;
 
 pub use ui_fog::{FogCell, FogOfWarGrid, FogSummary, VisionSource, reveal_fog, summarize_fog};
 pub use ui_layout::{
     HudLayoutPreset, HudReferenceLayout, HudRegion, HudRegionKind, HudStyleTokens, MinimapShape,
     reference_hud_layout,
+};
+pub use ui_perf_overlay::{
+    InputLatencyRecord, PerformanceOverlayArtifactReadback, PerformanceOverlayBar,
+    PerformanceOverlayImage, PerformanceOverlayPlan, build_performance_overlay_plan,
+    render_performance_overlay_image, write_performance_overlay_artifacts,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
