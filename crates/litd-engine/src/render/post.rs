@@ -6,6 +6,21 @@ use crate::{EngineError, math::Vec3};
 
 pub const POST_WGSL: &str = include_str!("post.wgsl");
 
+#[path = "post_gpu.rs"]
+mod post_gpu;
+#[path = "post_gpu_image.rs"]
+mod post_gpu_image;
+
+pub use post_gpu::{
+    PostGpuFrame, PostGpuInputImage, PostGpuStats, render_post_process_gpu,
+    render_post_process_gpu_with_context,
+};
+pub use post_gpu_image::{PostGpuImage, PostGpuMetrics};
+
+#[cfg(test)]
+#[path = "post_gpu_tests.rs"]
+mod post_gpu_tests;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum HdrFormat {
     Rgba16Float,
