@@ -26,6 +26,8 @@ mod mcp_project_tools_content_trust;
 mod mcp_project_tools_delivery;
 #[path = "mcp_project_tools_hub.rs"]
 mod mcp_project_tools_hub;
+#[path = "mcp_project_tools_litdworld_archive.rs"]
+mod mcp_project_tools_litdworld_archive;
 #[path = "mcp_project_tools_moderation.rs"]
 mod mcp_project_tools_moderation;
 #[path = "mcp_project_tools_multiplayer.rs"]
@@ -67,6 +69,10 @@ use mcp_project_tools_hub::open_hub_launcher;
 pub use mcp_project_tools_hub::{
     HUB_LAUNCHER_STATE_SCHEMA, HUB_LAUNCHER_TOOL, HubGameCard, HubLaunchRecord, HubLauncherState,
     HubLauncherStateReadback, read_hub_launcher_state,
+};
+pub use mcp_project_tools_litdworld_archive::{
+    LITDWORLD_ARCHIVE_SCHEMA, LitdWorldArchiveEntry, LitdWorldArchiveManifest,
+    LitdWorldArchiveReadback, inspect_litdworld_archive,
 };
 use mcp_project_tools_moderation::manage_moderation_safety;
 pub use mcp_project_tools_moderation::{
@@ -122,6 +128,7 @@ use mcp_project_tools_validation::{
 };
 
 pub const MCP_LITDWORLD_SCHEMA: &str = "litd.project.litdworld.v1";
+pub const MCP_LITDWORLD_SOURCE_OF_TRUTH: &str = "LitD project .litdworld archive";
 pub const NEW_OPEN_SAVE_TOOL: &str = "litd.editor.project.new_open_save";
 pub const RUN_HEADLESS_PLAYTEST_TOOL: &str = "litd.editor.play.run_headless_playtest";
 pub const PACKAGE_LITDGAME_TOOL: &str = "litd.editor.project.package_litdgame";
@@ -195,7 +202,7 @@ fn new_open_save_project(
                 title: args.title.clone(),
                 version: args.version.clone(),
                 tags: args.tags.clone(),
-                source_of_truth: "LitD project .litdworld JSON".to_string(),
+                source_of_truth: MCP_LITDWORLD_SOURCE_OF_TRUTH.to_string(),
                 snapshot_label: args.snapshot_label.clone(),
                 document_fingerprint: stable_fingerprint(&document)?,
                 document,

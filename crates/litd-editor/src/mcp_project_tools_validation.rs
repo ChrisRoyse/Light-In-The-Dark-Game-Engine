@@ -3,8 +3,9 @@ use std::path::Path;
 use litd_engine::EngineError;
 
 use super::{
-    HeadlessPlaytestRecord, LitdGamePackageRecord, LitdWorldProject, ProjectLifecycleRecord,
-    PublishedGameRecord, invalid_mcp_project, mcp_project_tools_store::McpProjectState,
+    HeadlessPlaytestRecord, LitdGamePackageRecord, LitdWorldProject, MCP_LITDWORLD_SOURCE_OF_TRUTH,
+    ProjectLifecycleRecord, PublishedGameRecord, invalid_mcp_project,
+    mcp_project_tools_store::McpProjectState,
 };
 use crate::quick_share::{LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID};
 
@@ -16,7 +17,7 @@ pub fn validate_request_identity(request_id: &str, requested_by: &str) -> Result
 pub fn validate_project_file(project: &LitdWorldProject) -> Result<(), EngineError> {
     if project.schema != super::MCP_LITDWORLD_SCHEMA
         || project.issue != 926
-        || project.source_of_truth != "LitD project .litdworld JSON"
+        || project.source_of_truth != MCP_LITDWORLD_SOURCE_OF_TRUTH
         || project.document_fingerprint.trim().is_empty()
     {
         return Err(invalid_mcp_project(

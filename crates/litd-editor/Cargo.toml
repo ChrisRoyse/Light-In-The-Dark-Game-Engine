@@ -39,3 +39,4 @@ toml.workspace = true
 tracing.workspace = true
 wgpu.workspace = true
 winit.workspace = true
+zip.workspace = true

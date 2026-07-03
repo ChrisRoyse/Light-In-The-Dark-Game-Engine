@@ -34,6 +34,9 @@ mod moderation_tests;
 #[path = "mcp_project_content_trust_tests.rs"]
 mod content_trust_tests;
 
+#[path = "mcp_project_litdworld_archive_tests.rs"]
+mod litdworld_archive_tests;
+
 #[path = "mcp_project_admin_tests.rs"]
 mod admin_tests;
 

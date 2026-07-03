@@ -37,6 +37,7 @@ thiserror = "2"
 toml = "0.8"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+zip = { version = "7.2.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 litd-engine = { path = "crates/litd-engine" }
 litd-hash = { path = "crates/litd-hash" }

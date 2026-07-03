@@ -9,6 +9,7 @@ use crate::history::stable_fingerprint;
 use super::{
     EcosystemPublishCatalog, HeadlessPlaytestRecord, LitdGamePackageRecord, LitdWorldProject,
     ProjectLifecycleRecord, PublishedGameRecord,
+    mcp_project_tools_litdworld_archive::{inspect_litdworld_archive, write_litdworld_archive},
     mcp_project_tools_validation::{validate_path, validate_project_file, validate_project_state},
 };
 
@@ -171,17 +172,22 @@ pub fn write_litdworld_project(
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|error| store_error("project.parent", error))?;
     }
-    let bytes =
-        serde_json::to_vec_pretty(project).map_err(|error| EngineError::SerializationFailed {
-            format: "litdworld-json",
-            reason: format!("serialize litdworld project: {error}"),
+    if is_litdworld_json_path(path) {
+        let bytes = serde_json::to_vec_pretty(project).map_err(|error| {
+            EngineError::SerializationFailed {
+                format: "litdworld-json",
+                reason: format!("serialize litdworld project: {error}"),
+            }
         })?;
-    let tmp_path = path.with_extension("litdworld.json.tmp");
-    fs::write(&tmp_path, &bytes).map_err(|error| store_error("project.write_tmp", error))?;
-    if path.exists() {
-        fs::remove_file(path).map_err(|error| store_error("project.replace", error))?;
+        let tmp_path = path.with_extension("litdworld.json.tmp");
+        fs::write(&tmp_path, &bytes).map_err(|error| store_error("project.write_tmp", error))?;
+        if path.exists() {
+            fs::remove_file(path).map_err(|error| store_error("project.replace", error))?;
+        }
+        fs::rename(&tmp_path, path).map_err(|error| store_error("project.rename", error))?;
+    } else {
+        write_litdworld_archive(path, project)?;
     }
-    fs::rename(&tmp_path, path).map_err(|error| store_error("project.rename", error))?;
     let readback = read_litdworld_project(path)?;
     if readback != *project {
         return Err(store_error("project.readback", "project readback mismatch"));
@@ -192,14 +198,23 @@ pub fn write_litdworld_project(
 pub fn read_litdworld_project(path: impl AsRef<Path>) -> Result<LitdWorldProject, EngineError> {
     let path = path.as_ref();
     validate_path("project_path", path)?;
-    let bytes = fs::read(path).map_err(|error| store_error("project.read", error))?;
-    let project: LitdWorldProject =
+    let project = if is_litdworld_json_path(path) {
+        let bytes = fs::read(path).map_err(|error| store_error("project.read", error))?;
         serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
             format: "litdworld-json",
             reason: format!("parse project {}: {error}", path.display()),
-        })?;
+        })?
+    } else {
+        inspect_litdworld_archive(path)?.project
+    };
     validate_project_file(&project)?;
     Ok(project)
+}
+
+fn is_litdworld_json_path(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.ends_with(".litdworld.json"))
 }
 
 pub fn write_mcp_project_tool_ledger(
