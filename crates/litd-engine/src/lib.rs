@@ -25,6 +25,7 @@ pub mod scene;
 pub mod sim;
 pub mod sim_order;
 pub mod sim_replay;
+pub mod stream;
 pub mod what_if_preview;
 
 pub mod fsv_artifacts;

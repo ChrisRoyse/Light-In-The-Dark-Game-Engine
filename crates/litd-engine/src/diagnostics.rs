@@ -89,6 +89,9 @@ impl EngineError {
             Self::AiInvalidConfig { .. } => "LITD-AI-INVALID-CONFIG",
             Self::AiPersistenceFailed { .. } => "LITD-AI-PERSISTENCE-FAILED",
             Self::AiReadbackMismatch { .. } => "LITD-AI-READBACK-MISMATCH",
+            Self::StreamInvalidConfig { .. } => "LITD-STREAM-INVALID-CONFIG",
+            Self::StreamPersistenceFailed { .. } => "LITD-STREAM-PERSISTENCE-FAILED",
+            Self::StreamReadbackMismatch { .. } => "LITD-STREAM-READBACK-MISMATCH",
             Self::EcsEntityNotAlive { .. } => "LITD-ECS-ENTITY-NOT-ALIVE",
             Self::EcsEntityIndexOverflow { .. } => "LITD-ECS-ENTITY-INDEX-OVERFLOW",
             Self::EcsEntityGenerationOverflow { .. } => "LITD-ECS-ENTITY-GENERATION-OVERFLOW",
@@ -311,6 +314,15 @@ impl EngineError {
             }
             Self::AiReadbackMismatch { .. } => {
                 "Stop using the AI runtime artifact, reopen the serialized source of truth, recompute FNV-1a hashes, and regenerate from verified lowered AI data."
+            }
+            Self::StreamInvalidConfig { .. } => {
+                "Reject the stream request, then provide a verified Aster world record, finite in-bounds streaming anchor, positive spatial chunk size, and bounded load/unload radii."
+            }
+            Self::StreamPersistenceFailed { .. } => {
+                "Keep world streaming off the hot tick, repair the Aster vault/manifest/chunk rows, and retry only after source-of-truth rows read back correctly."
+            }
+            Self::StreamReadbackMismatch { .. } => {
+                "Stop using the streamed world, reopen the Aster manifest/chunk source of truth, recompute hashes and active chunk state, and reconcile the mismatch before entering the tick."
             }
             Self::EcsEntityNotAlive { .. } => {
                 "Do not use stale entity handles after despawn; resolve a fresh live entity handle first."

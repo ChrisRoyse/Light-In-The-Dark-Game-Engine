@@ -124,6 +124,35 @@ fn ai_behavior_tree_reports_are_structured() {
 }
 
 #[test]
+fn world_stream_reports_are_structured() {
+    let invalid = EngineError::StreamInvalidConfig {
+        field: "anchor.position".to_string(),
+        reason: "outside world bounds".to_string(),
+    }
+    .report();
+    assert_eq!(invalid.code, "LITD-STREAM-INVALID-CONFIG");
+    assert!(invalid.message.contains("anchor.position"));
+    assert!(invalid.remediation.contains("Aster world record"));
+
+    let persistence = EngineError::StreamPersistenceFailed {
+        op: "aster.chunk.missing".to_string(),
+        reason: "chunk row absent".to_string(),
+    }
+    .report();
+    assert_eq!(persistence.code, "LITD-STREAM-PERSISTENCE-FAILED");
+    assert!(persistence.remediation.contains("Aster vault"));
+
+    let mismatch = EngineError::StreamReadbackMismatch {
+        field: "aster.sha256".to_string(),
+        expected: "aaaa".to_string(),
+        actual: "bbbb".to_string(),
+    }
+    .report();
+    assert_eq!(mismatch.code, "LITD-STREAM-READBACK-MISMATCH");
+    assert!(mismatch.remediation.contains("manifest/chunk"));
+}
+
+#[test]
 fn stale_ecs_entity_report_is_structured() {
     let report = EngineError::EcsEntityNotAlive {
         index: 2,

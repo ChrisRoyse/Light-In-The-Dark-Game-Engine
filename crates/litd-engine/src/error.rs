@@ -250,6 +250,21 @@ pub enum EngineError {
         actual: String,
     },
 
+    #[error("world stream config field {field} is invalid: {reason}")]
+    StreamInvalidConfig { field: String, reason: String },
+
+    #[error("world stream persistence operation '{op}' failed: {reason}")]
+    StreamPersistenceFailed { op: String, reason: String },
+
+    #[error(
+        "world stream source-of-truth readback mismatch for {field}: expected {expected}, actual {actual}"
+    )]
+    StreamReadbackMismatch {
+        field: String,
+        expected: String,
+        actual: String,
+    },
+
     #[error("ECS entity #{index}v{generation} is not alive")]
     EcsEntityNotAlive { index: u32, generation: u32 },
 
