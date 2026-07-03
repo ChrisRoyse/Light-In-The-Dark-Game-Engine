@@ -32,6 +32,8 @@ pub mod fsv_artifacts;
 #[cfg(test)]
 mod anneal_optimization_tests;
 #[cfg(test)]
+mod audio_spatial_tests;
+#[cfg(test)]
 mod audio_tests;
 #[cfg(test)]
 mod ecs_slot_freelist_tests;

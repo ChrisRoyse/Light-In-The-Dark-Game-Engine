@@ -15,6 +15,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::EngineError;
 
+#[path = "audio/audio_spatial.rs"]
+mod audio_spatial;
+pub use audio_spatial::*;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AudioBus {
@@ -126,6 +130,7 @@ pub struct EngineAudio {
     _manager: AudioManager<DefaultBackend>,
     buses: AudioBuses,
     played_sounds: Vec<PlayedSoundSnapshot>,
+    spatial: SpatialAudioRuntime,
 }
 
 struct AudioBuses {
@@ -156,6 +161,7 @@ impl EngineAudio {
             _manager: manager,
             buses,
             played_sounds: Vec::new(),
+            spatial: SpatialAudioRuntime::default(),
         })
     }
 

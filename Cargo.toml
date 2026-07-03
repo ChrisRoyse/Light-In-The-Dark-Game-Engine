@@ -27,6 +27,7 @@ meshopt = "0.6.2"
 basis-universal = "0.3.1"
 ktx2 = "0.5.0"
 bytemuck = { version = "1", features = ["derive"] }
+mint = "0.5.9"
 hound = "3.5"
 lewton = "0.10"
 kira = { version = "0.12.1", default-features = false, features = ["cpal", "ogg", "pcm", "vorbis", "wav"] }

@@ -24,6 +24,7 @@ glam.workspace = true
 hound.workspace = true
 kira.workspace = true
 litd-hash.workspace = true
+mint.workspace = true
 ron.workspace = true
 serde.workspace = true
 serde_json.workspace = true
