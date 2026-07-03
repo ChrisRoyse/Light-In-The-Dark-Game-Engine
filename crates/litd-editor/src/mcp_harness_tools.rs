@@ -62,6 +62,8 @@ mod mcp_harness_tools_oracle_types;
 mod mcp_harness_tools_oracles;
 #[path = "mcp_harness_tools_pev_loop.rs"]
 mod mcp_harness_tools_pev_loop;
+#[path = "mcp_harness_tools_project_playtest.rs"]
+mod mcp_harness_tools_project_playtest;
 #[path = "mcp_harness_tools_run_support.rs"]
 mod mcp_harness_tools_run_support;
 #[path = "mcp_harness_tools_sandbox.rs"]
@@ -78,6 +80,7 @@ mod mcp_harness_tools_visual;
 pub use mcp_harness_tools_bot_types::*;
 pub use mcp_harness_tools_oracle_types::*;
 pub use mcp_harness_tools_pev_loop::validate_harness_pev_transcript;
+pub(crate) use mcp_harness_tools_project_playtest::build_project_headless_playtest_verdict;
 pub use mcp_harness_tools_sandbox::{
     HarnessSandboxBatchRecord, HarnessSandboxInput, HarnessSandboxResult, HarnessSandboxStatus,
     RunSandboxesHarnessArgs,

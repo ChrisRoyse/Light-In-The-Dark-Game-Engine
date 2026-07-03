@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{history::EditorDocument, play::PlayCameraRig};
+use crate::{
+    history::EditorDocument, mcp_harness_tools::HarnessOracleRunRecord, play::PlayCameraRig,
+};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -128,6 +130,8 @@ pub struct HeadlessPlaytestRecord {
     pub spawned_bodies: usize,
     pub visible_instance_count: usize,
     pub draw_batches: usize,
+    pub oracle_verdict: HarnessOracleRunRecord,
+    pub verdict_reason: String,
     pub verdict: String,
 }
 

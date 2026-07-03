@@ -14,7 +14,7 @@ pub enum HarnessOracleKind {
     SoakStable,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HarnessOracleCheck {
     pub oracle: HarnessOracleKind,
     pub passed: bool,
@@ -22,7 +22,7 @@ pub struct HarnessOracleCheck {
     pub reason: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HarnessOracleRunRecord {
     pub oracle_run_id: String,
     pub run_id: String,

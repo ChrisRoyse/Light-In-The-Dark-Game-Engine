@@ -8,8 +8,8 @@ use serde_json::{Value, json};
 
 use crate::{
     history::stable_fingerprint,
+    mcp_harness_tools::build_project_headless_playtest_verdict,
     mcp_tools::{McpDomainTool, default_mcp_domain_toolset_manifest},
-    play::PlaySession,
 };
 
 use self::mcp_project_tools_store::{
@@ -225,25 +225,34 @@ fn run_headless_playtest(
     let args: RunHeadlessPlaytestArgs = parse_args(&route.tool_name, arguments)?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     validate_playtest_ticks(args.ticks)?;
-    let project = read_litdworld_project(&args.project_path)?;
-    let session = PlaySession::start(&project.document, args.camera_rig)?;
-    let mut sim = session.build.snapshot.restore::<16>()?;
-    let report = sim.run_ticks(args.ticks)?;
+    let run_id = format!("{}-run", args.request_id);
+    let oracle_run_id = format!("{}-oracle", args.request_id);
+    let evaluation = build_project_headless_playtest_verdict(
+        &run_id,
+        &oracle_run_id,
+        &args.project_path,
+        args.camera_rig,
+        args.ticks,
+    )?;
+    let run = evaluation.run;
+    let oracle_verdict = evaluation.oracle_verdict;
     let record = HeadlessPlaytestRecord {
-        project_id: project.project_id.clone(),
+        project_id: run.project_id.clone(),
         project_path: args.project_path.clone(),
         camera_rig: args.camera_rig,
-        player_id: session.build.camera_pose.player_id.clone(),
-        start_tick: report.start_tick,
-        final_tick: report.final_tick,
-        steps: report.steps,
-        bodies_updated: report.bodies_updated,
-        initial_state_hash: session.build.snapshot.state_hash,
-        final_state_hash: report.state_hash,
-        spawned_bodies: session.build.spawned_bodies.len(),
-        visible_instance_count: session.build.visible_instance_ids.len(),
-        draw_batches: session.build.draw_batches,
-        verdict: "passed".to_string(),
+        player_id: evaluation.player_id,
+        start_tick: run.start_tick,
+        final_tick: run.final_tick,
+        steps: run.steps,
+        bodies_updated: run.bodies_updated,
+        initial_state_hash: run.initial_state_hash,
+        final_state_hash: run.final_state_hash,
+        spawned_bodies: run.spawned_bodies,
+        visible_instance_count: run.visible_instance_count,
+        draw_batches: run.draw_batches,
+        verdict: oracle_verdict.verdict.clone(),
+        oracle_verdict,
+        verdict_reason: evaluation.verdict_reason,
     };
     let mut state = load_or_create_mcp_project_state(&args.state_path, &args.state_id)?;
     upsert_by(

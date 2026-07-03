@@ -6,6 +6,7 @@ use crate::{
     asset_products::assign_vault_model_to_unit,
     asset_vault::AssetVaultCatalog,
     history::{EditorDocument, EditorObject},
+    mcp_harness_tools::HarnessOracleKind,
     mcp_project_tools::{
         NEW_OPEN_SAVE_TOOL, PACKAGE_LITDGAME_TOOL, ProjectLifecycleAction, READ_PROJECT_TOOL,
         RUN_HEADLESS_PLAYTEST_TOOL, call_mcp_project_tool, read_mcp_project_state,
@@ -90,6 +91,10 @@ fn issue926_project_mcp_tools_save_playtest_package_and_read_real_state() {
     assert_eq!(play.final_tick, 128);
     assert_eq!(play.steps, 128);
     assert_eq!(play.spawned_bodies, 1);
+    assert_eq!(play.verdict, "passed");
+    assert_eq!(play.oracle_verdict.failed_count, 0);
+    assert_eq!(play.oracle_verdict.check_count, 9);
+    assert!(play.verdict_reason.contains("all 9"));
     assert_eq!(package.project_id, "project.ashen_reach_issue926");
     assert!(package.world_hash_matches);
     assert!(package.runtime_lock_verified);
@@ -219,6 +224,164 @@ fn issue926_project_mcp_tools_edges_fail_closed_without_writing() {
     );
 }
 
+#[test]
+fn issue1315_headless_playtest_verdict_is_oracle_backed_in_persisted_state() {
+    let root = test_root("issue1315-happy");
+    clean_dir(&root);
+    let state_path = root.join("project-state.json");
+    let project_path = root.join("ashen-reach.litdworld.json");
+    let package_path = root.join("unused.litdgame.json");
+
+    let before = state_summary(&state_path, &project_path, &package_path);
+    println!(
+        "issue1315 happy before {}",
+        serde_json::to_string(&before).unwrap()
+    );
+    call_mcp_project_tool(
+        NEW_OPEN_SAVE_TOOL,
+        save_args(&state_path, &root, &project_path, fixture_document()),
+    )
+    .unwrap();
+    call_mcp_project_tool(
+        RUN_HEADLESS_PLAYTEST_TOOL,
+        playtest_args(
+            &state_path,
+            &root,
+            &project_path,
+            "issue1315-happy-playtest",
+        ),
+    )
+    .unwrap();
+
+    let readback = read_mcp_project_state(&state_path).unwrap();
+    let playtest = &readback.state.playtests[0];
+    assert_eq!(playtest.verdict, "passed");
+    assert_eq!(playtest.oracle_verdict.verdict, "passed");
+    assert_eq!(playtest.oracle_verdict.check_count, 9);
+    assert_eq!(playtest.oracle_verdict.failed_count, 0);
+    assert_eq!(playtest.spawned_bodies, 1);
+    assert!(playtest.bodies_updated > 0);
+    assert_ne!(playtest.initial_state_hash, playtest.final_state_hash);
+    assert!(playtest.verdict_reason.contains("all 9"));
+
+    let after = state_summary(&state_path, &project_path, &package_path);
+    println!(
+        "issue1315 happy after {} playtest={}",
+        serde_json::to_string(&after).unwrap(),
+        serde_json::to_string(playtest).unwrap()
+    );
+}
+
+#[test]
+fn issue1315_headless_playtest_persists_failed_oracle_verdicts() {
+    for case in [
+        (
+            "perf-budget",
+            "oracle.max_visible_instances",
+            "0",
+            HarnessOracleKind::PerfBudget,
+        ),
+        (
+            "physics-bound",
+            "oracle.physics_max_abs_milli",
+            "0",
+            HarnessOracleKind::PhysicsBounds,
+        ),
+        (
+            "reward-format",
+            "reward_milli",
+            "not-an-int",
+            HarnessOracleKind::EconomyRewardSanity,
+        ),
+    ] {
+        let (label, key, value, expected_oracle) = case;
+        let root = test_root(&format!("issue1315-{label}"));
+        clean_dir(&root);
+        let state_path = root.join("project-state.json");
+        let project_path = root.join("ashen-reach.litdworld.json");
+        let package_path = root.join("unused.litdgame.json");
+        let document = with_world_property(fixture_document(), key, value);
+
+        let before = state_summary(&state_path, &project_path, &package_path);
+        println!(
+            "issue1315 edge={label} before {}",
+            serde_json::to_string(&before).unwrap()
+        );
+        call_mcp_project_tool(
+            NEW_OPEN_SAVE_TOOL,
+            save_args(&state_path, &root, &project_path, document),
+        )
+        .unwrap();
+        call_mcp_project_tool(
+            RUN_HEADLESS_PLAYTEST_TOOL,
+            playtest_args(
+                &state_path,
+                &root,
+                &project_path,
+                &format!("issue1315-{label}-playtest"),
+            ),
+        )
+        .unwrap();
+
+        let readback = read_mcp_project_state(&state_path).unwrap();
+        let playtest = &readback.state.playtests[0];
+        let failed_oracles = playtest
+            .oracle_verdict
+            .checks
+            .iter()
+            .filter(|check| !check.passed)
+            .map(|check| check.oracle)
+            .collect::<Vec<_>>();
+        assert_eq!(playtest.verdict, "failed");
+        assert_eq!(playtest.oracle_verdict.verdict, "failed");
+        assert!(failed_oracles.contains(&expected_oracle));
+        assert!(playtest.verdict_reason.contains("failed"));
+
+        let after = state_summary(&state_path, &project_path, &package_path);
+        println!(
+            "issue1315 edge={label} after {} failed_oracles={:?} playtest={}",
+            serde_json::to_string(&after).unwrap(),
+            failed_oracles,
+            serde_json::to_string(playtest).unwrap()
+        );
+    }
+}
+
+#[test]
+fn issue1315_invalid_oracle_config_fails_without_playtest_write() {
+    let root = test_root("issue1315-invalid-config");
+    clean_dir(&root);
+    let state_path = root.join("project-state.json");
+    let project_path = root.join("ashen-reach.litdworld.json");
+    let package_path = root.join("unused.litdgame.json");
+    let document = with_world_property(fixture_document(), "oracle.max_reward_delta_milli", "-1");
+
+    call_mcp_project_tool(
+        NEW_OPEN_SAVE_TOOL,
+        save_args(&state_path, &root, &project_path, document),
+    )
+    .unwrap();
+    let before = state_summary(&state_path, &project_path, &package_path);
+    let error = call_mcp_project_tool(
+        RUN_HEADLESS_PLAYTEST_TOOL,
+        playtest_args(
+            &state_path,
+            &root,
+            &project_path,
+            "issue1315-invalid-config-playtest",
+        ),
+    )
+    .unwrap_err()
+    .to_string();
+    let after = state_summary(&state_path, &project_path, &package_path);
+    assert_eq!(before, after);
+    assert!(error.contains("oracle.max_reward_delta_milli"));
+    println!(
+        "issue1315 invalid_config before={} after={} error={}",
+        before, after, error
+    );
+}
+
 fn save_args(
     state_path: &Path,
     root: &Path,
@@ -240,6 +403,20 @@ fn save_args(
         "project_path": project_path,
         "snapshot_label": "known-good-save",
         "document": document
+    })
+}
+
+fn playtest_args(state_path: &Path, root: &Path, project_path: &Path, request_id: &str) -> Value {
+    json!({
+        "request_id": request_id,
+        "requested_by": "litd-editor-issue1315-test",
+        "state_path": state_path,
+        "state_id": "issue926-project-state",
+        "ledger_path": root.join(format!("{request_id}-ledger.json")),
+        "ledger_id": format!("{request_id}-ledger"),
+        "project_path": project_path,
+        "camera_rig": "TopDown",
+        "ticks": 128
     })
 }
 
@@ -275,6 +452,16 @@ fn fixture_document() -> EditorDocument {
         .cloned()
         .unwrap();
     assign_vault_model_to_unit(&mut document, "unit_playtest_hero", &record).unwrap();
+    document
+}
+
+fn with_world_property(mut document: EditorDocument, key: &str, value: &str) -> EditorDocument {
+    let mut object = document
+        .objects
+        .remove("world")
+        .expect("fixture document has world object");
+    object.properties.insert(key.to_string(), value.to_string());
+    document.upsert_object(object).unwrap();
     document
 }
 

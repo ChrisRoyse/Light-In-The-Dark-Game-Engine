@@ -3,8 +3,8 @@ use std::path::Path;
 use litd_engine::EngineError;
 
 use super::{
-    LitdGamePackageRecord, LitdWorldProject, ProjectLifecycleRecord, PublishedGameRecord,
-    invalid_mcp_project, mcp_project_tools_store::McpProjectState,
+    HeadlessPlaytestRecord, LitdGamePackageRecord, LitdWorldProject, ProjectLifecycleRecord,
+    PublishedGameRecord, invalid_mcp_project, mcp_project_tools_store::McpProjectState,
 };
 use crate::quick_share::{LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID};
 
@@ -75,6 +75,74 @@ pub fn validate_playtest_ticks(ticks: u64) -> Result<(), EngineError> {
         return Err(invalid_mcp_project(
             "playtest.ticks",
             "ticks must be in 1..=36000",
+        ));
+    }
+    Ok(())
+}
+
+pub fn validate_playtest_record(record: &HeadlessPlaytestRecord) -> Result<(), EngineError> {
+    validate_id("playtest.project_id", &record.project_id)?;
+    validate_single_line("playtest.project_path", &record.project_path)?;
+    validate_id("playtest.player_id", &record.player_id)?;
+    validate_single_line(
+        "playtest.oracle_run_id",
+        &record.oracle_verdict.oracle_run_id,
+    )?;
+    validate_single_line("playtest.run_id", &record.oracle_verdict.run_id)?;
+    validate_single_line("playtest.verdict_reason", &record.verdict_reason)?;
+    if record.steps == 0 || record.final_tick <= record.start_tick {
+        return Err(invalid_mcp_project(
+            "playtest.progress",
+            "playtest must advance at least one tick",
+        ));
+    }
+    if record.oracle_verdict.check_count != record.oracle_verdict.checks.len()
+        || record.oracle_verdict.check_count == 0
+        || record.oracle_verdict.passed_count + record.oracle_verdict.failed_count
+            != record.oracle_verdict.check_count
+    {
+        return Err(invalid_mcp_project(
+            "playtest.oracle_counts",
+            "oracle verdict counts must match persisted checks",
+        ));
+    }
+    let actual_failures = record
+        .oracle_verdict
+        .checks
+        .iter()
+        .filter(|check| !check.passed)
+        .count();
+    if actual_failures != record.oracle_verdict.failed_count {
+        return Err(invalid_mcp_project(
+            "playtest.oracle_failures",
+            "oracle failed_count must match failing checks",
+        ));
+    }
+    let expected_verdict = if record.oracle_verdict.failed_count == 0 {
+        "passed"
+    } else {
+        "failed"
+    };
+    if record.verdict != expected_verdict || record.oracle_verdict.verdict != expected_verdict {
+        return Err(invalid_mcp_project(
+            "playtest.verdict",
+            "playtest verdict must match oracle failed_count",
+        ));
+    }
+    for check in &record.oracle_verdict.checks {
+        validate_single_line("playtest.oracle.actual", &check.actual)?;
+        validate_single_line("playtest.oracle.reason", &check.reason)?;
+    }
+    if record.verdict == "passed"
+        && (record.spawned_bodies == 0
+            || record.visible_instance_count == 0
+            || record.draw_batches == 0
+            || record.bodies_updated == 0
+            || record.initial_state_hash == record.final_state_hash)
+    {
+        return Err(invalid_mcp_project(
+            "playtest.passed_evidence",
+            "passed playtests require spawned bodies, visible output, body updates, and state change",
         ));
     }
     Ok(())
@@ -166,6 +234,9 @@ pub fn validate_published_record(record: &PublishedGameRecord) -> Result<(), Eng
 pub fn validate_project_state(state: &McpProjectState) -> Result<(), EngineError> {
     for record in &state.projects {
         validate_project_record(record)?;
+    }
+    for record in &state.playtests {
+        validate_playtest_record(record)?;
     }
     for record in &state.packages {
         validate_package_record(record)?;

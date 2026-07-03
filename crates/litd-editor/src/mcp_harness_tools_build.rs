@@ -7,6 +7,11 @@ use super::{
     HarnessSnapshotBranchRecord, mcp_harness_tools_validation::invalid_harness,
 };
 
+pub(super) struct HarnessHeadlessRunEvidence {
+    pub run: HarnessRunRecord,
+    pub player_id: String,
+}
+
 pub(super) fn build_run_record(
     run_id: &str,
     project_path: &str,
@@ -14,8 +19,19 @@ pub(super) fn build_run_record(
     ticks: u64,
     until_condition: Option<&HarnessRunUntilCondition>,
 ) -> Result<HarnessRunRecord, EngineError> {
+    Ok(build_headless_run_evidence(run_id, project_path, camera_rig, ticks, until_condition)?.run)
+}
+
+pub(super) fn build_headless_run_evidence(
+    run_id: &str,
+    project_path: &str,
+    camera_rig: crate::play::PlayCameraRig,
+    ticks: u64,
+    until_condition: Option<&HarnessRunUntilCondition>,
+) -> Result<HarnessHeadlessRunEvidence, EngineError> {
     let project = read_litdworld_project(project_path)?;
     let session = PlaySession::start(&project.document, camera_rig)?;
+    let player_id = session.build.camera_pose.player_id.clone();
     let mut sim = session.build.snapshot.restore::<16>()?;
     let (report, run_mode, termination_reason) = if let Some(condition) = until_condition {
         let report = sim.run_until(ticks, |sim| until_condition_satisfied(condition, sim))?;
@@ -44,28 +60,31 @@ pub(super) fn build_run_record(
         )
     };
     let final_snapshot = SimSnapshot::capture(&sim);
-    Ok(HarnessRunRecord {
-        run_id: run_id.to_string(),
-        project_id: project.project_id,
-        project_path: project_path.to_string(),
-        camera_rig,
-        run_mode,
-        render_mode: HarnessRunRenderMode::HeadlessNoRender,
-        until_condition: until_condition.cloned(),
-        termination_reason,
-        ticks_requested: ticks,
-        start_tick: report.start_tick,
-        final_tick: report.final_tick,
-        steps: report.steps,
-        bodies_updated: report.bodies_updated,
-        initial_state_hash: session.build.snapshot.state_hash,
-        final_state_hash: report.state_hash,
-        spawned_bodies: session.build.spawned_bodies.len(),
-        visible_instance_count: session.build.visible_instance_ids.len(),
-        draw_batches: session.build.draw_batches,
-        verdict: "passed".to_string(),
-        initial_snapshot: session.build.snapshot,
-        final_snapshot,
+    Ok(HarnessHeadlessRunEvidence {
+        run: HarnessRunRecord {
+            run_id: run_id.to_string(),
+            project_id: project.project_id,
+            project_path: project_path.to_string(),
+            camera_rig,
+            run_mode,
+            render_mode: HarnessRunRenderMode::HeadlessNoRender,
+            until_condition: until_condition.cloned(),
+            termination_reason,
+            ticks_requested: ticks,
+            start_tick: report.start_tick,
+            final_tick: report.final_tick,
+            steps: report.steps,
+            bodies_updated: report.bodies_updated,
+            initial_state_hash: session.build.snapshot.state_hash,
+            final_state_hash: report.state_hash,
+            spawned_bodies: session.build.spawned_bodies.len(),
+            visible_instance_count: session.build.visible_instance_ids.len(),
+            draw_batches: session.build.draw_batches,
+            verdict: "passed".to_string(),
+            initial_snapshot: session.build.snapshot,
+            final_snapshot,
+        },
+        player_id,
     })
 }
 
