@@ -17,10 +17,15 @@ use crate::history::{stable_fingerprint, to_stable_ron};
 mod sound_editor_audio;
 #[path = "sound_editor_runtime.rs"]
 mod sound_editor_runtime;
+#[path = "sound_editor_runtime_audio.rs"]
+mod sound_editor_runtime_audio;
 #[path = "sound_editor_vault.rs"]
 mod sound_editor_vault;
 
 pub use sound_editor_runtime::{build_sound_editor_runtime, stop_preview};
+pub use sound_editor_runtime_audio::{
+    SoundEditorRuntimeAudioExport, build_sound_editor_runtime_audio_export,
+};
 pub use sound_editor_vault::{
     sound_category_for_vault_record, sound_library_entry_from_vault_record,
 };
