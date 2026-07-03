@@ -58,6 +58,10 @@
   provider/API-key pages to find, copy, compare, or replace the key unless the
   operator explicitly asks for provider-side rotation in the current
   conversation.
+- The only valid future-agent workflow is: verify Infisical source-of-truth
+  state, run DeepSeek through Infisical environment injection, verify the real
+  provider response, and update #1343 with sanitized report paths. Do not ask
+  the operator for the key again or create a second secret path/name.
 - Infisical is the authoritative source of truth for the GameEditor DeepSeek
   key. If local state, docs, shell env, or provider UI disagree, trust
   Infisical only and update the active GitHub issue with sanitized evidence.
