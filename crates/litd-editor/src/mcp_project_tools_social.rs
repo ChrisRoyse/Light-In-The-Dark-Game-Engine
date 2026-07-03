@@ -3,6 +3,8 @@ use serde_json::{Value, json};
 
 use crate::mcp_tools::McpDomainTool;
 
+#[path = "mcp_project_social_connect.rs"]
+mod mcp_project_social_connect;
 #[path = "mcp_project_social_store.rs"]
 mod mcp_project_social_store;
 #[path = "mcp_project_social_types.rs"]
@@ -14,12 +16,14 @@ pub use self::{
     mcp_project_social_store::read_social_graph_state,
     mcp_project_social_types::{
         AccountRecord, FriendshipRecord, FriendshipStatus, GameInviteRecord, GameInviteStatus,
-        PresenceRecord, PresenceStatus, ProfileRecord, SOCIAL_GRAPH_STATE_SCHEMA,
-        SOCIAL_GRAPH_TOOL, SocialGraphAction, SocialGraphState, SocialGraphStateReadback,
+        JoinConnectionMode, JoinConnectionRecord, PresenceRecord, PresenceStatus, ProfileRecord,
+        SOCIAL_GRAPH_STATE_SCHEMA, SOCIAL_GRAPH_TOOL, SocialGraphAction, SocialGraphState,
+        SocialGraphStateReadback,
     },
 };
 
 use self::{
+    mcp_project_social_connect::create_join_connection,
     mcp_project_social_store::{load_or_create_social_graph_state, write_social_graph_state},
     mcp_project_social_types::SocialGraphArgs,
     mcp_project_social_validation::{
@@ -56,6 +60,9 @@ pub(super) fn manage_social_graph(
         SocialGraphAction::SetPresence => set_presence(&args, &mut social_state)?,
         SocialGraphAction::SendLobbyInvite => send_lobby_invite(&args, &mut social_state)?,
         SocialGraphAction::AcceptLobbyInvite => accept_lobby_invite(&args, &mut social_state)?,
+        SocialGraphAction::CreateJoinConnection => {
+            create_join_connection(&args, &mut social_state)?
+        }
     };
     refresh_counts(&mut social_state);
     let social_readback = write_social_graph_state(&args.social_state_path, &social_state)?;
@@ -74,8 +81,9 @@ pub(super) fn manage_social_graph(
             state_path: state_readback.path.clone(),
             state_sha256: state_readback.sha256.clone(),
             state_bytes: state_readback.bytes,
-            action_summary: "managed local accounts, profiles, friends, presence, or game invites"
-                .to_string(),
+            action_summary:
+                "managed local accounts, profiles, friends, presence, game invites, or join connections"
+                    .to_string(),
             affected_ids: affected_ids(&social_readback.state),
             project_count: state_readback.project_count,
             playtest_count: state_readback.playtest_count,
@@ -88,7 +96,7 @@ pub(super) fn manage_social_graph(
         tool_name: route.tool_name,
         operation_id: route.operation_id,
         source_of_truth:
-            "Social graph state JSON + multiplayer session state JSON + project ledger JSON"
+            "Social graph state JSON + multiplayer session state JSON + join connection readbacks + project ledger JSON"
                 .to_string(),
         result: json!({
             "social_state_readback": social_readback,
@@ -367,6 +375,7 @@ fn refresh_counts(state: &mut SocialGraphState) {
     state.friendship_count = state.friendships.len();
     state.presence_count = state.presences.len();
     state.invite_count = state.invites.len();
+    state.connection_count = state.join_connections.len();
 }
 
 fn affected_ids(state: &SocialGraphState) -> Vec<String> {
@@ -381,6 +390,12 @@ fn affected_ids(state: &SocialGraphState) -> Vec<String> {
                 .map(|friendship| friendship.friendship_id.clone()),
         )
         .chain(state.invites.iter().map(|invite| invite.invite_id.clone()))
+        .chain(
+            state
+                .join_connections
+                .iter()
+                .map(|connection| connection.connection_id.clone()),
+        )
         .collect();
     if ids.is_empty() {
         ids.push(state.state_id.clone());

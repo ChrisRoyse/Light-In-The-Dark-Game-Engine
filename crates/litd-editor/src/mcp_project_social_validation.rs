@@ -6,8 +6,9 @@ use super::super::mcp_project_tools_validation::{
     validate_path, validate_request_identity, validate_single_line,
 };
 use super::mcp_project_social_types::{
-    AccountRecord, FriendshipRecord, FriendshipStatus, GameInviteRecord, PresenceRecord,
-    PresenceStatus, ProfileRecord, SocialGraphAction, SocialGraphArgs, SocialGraphState,
+    AccountRecord, FriendshipRecord, FriendshipStatus, GameInviteRecord, JoinConnectionMode,
+    JoinConnectionRecord, PresenceRecord, PresenceStatus, ProfileRecord, SocialGraphAction,
+    SocialGraphArgs, SocialGraphState,
 };
 
 pub fn validate_social_args(args: &SocialGraphArgs) -> Result<(), EngineError> {
@@ -61,6 +62,39 @@ pub fn validate_social_args(args: &SocialGraphArgs) -> Result<(), EngineError> {
             require_id("account_id", args.account_id.as_deref())?;
             require_id("invite_id", args.invite_id.as_deref())?;
         }
+        SocialGraphAction::CreateJoinConnection => {
+            require_id("connection_id", args.connection_id.as_deref())?;
+            require_id("account_id", args.account_id.as_deref())?;
+            require_id("lobby_id", args.lobby_id.as_deref())?;
+            let mode = args.join_connection_mode.ok_or_else(|| {
+                social_error("join_connection_mode", "join connection mode is required")
+            })?;
+            if mode == JoinConnectionMode::InviteCode {
+                require_id("invite_id", args.invite_id.as_deref())?;
+            }
+            require_line("connect_host", args.connect_host.as_deref())?;
+            let port = args
+                .connect_port
+                .ok_or_else(|| social_error("connect_port", "connect port is required"))?;
+            if port == 0 {
+                return Err(social_error(
+                    "connect_port",
+                    "connect port must be non-zero",
+                ));
+            }
+            require_line("connect_path", args.connect_path.as_deref())?;
+            if mode == JoinConnectionMode::SshTunnel {
+                require_line("ssh_user", args.ssh_user.as_deref())?;
+                require_line("ssh_host", args.ssh_host.as_deref())?;
+                require_line("ssh_remote_host", args.ssh_remote_host.as_deref())?;
+                if args.ssh_remote_port.unwrap_or_default() == 0 {
+                    return Err(social_error(
+                        "ssh_remote_port",
+                        "ssh remote port must be non-zero",
+                    ));
+                }
+            }
+        }
     }
     if let Some(path) = args.avatar_asset_path.as_deref() {
         validate_single_line("avatar_asset_path", path)?;
@@ -76,15 +110,17 @@ pub fn validate_social_args(args: &SocialGraphArgs) -> Result<(), EngineError> {
 
 pub fn validate_social_state(state: &SocialGraphState) -> Result<(), EngineError> {
     if state.schema != super::mcp_project_social_types::SOCIAL_GRAPH_STATE_SCHEMA
-        || state.issue != 1160
+        || state.issue != 1039
         || state.state_id.trim().is_empty()
-        || state.source_of_truth != "Local accounts, profiles, friends, presence, and invites JSON"
+        || state.source_of_truth
+            != "Local accounts, profiles, friends, presence, invites, and join connections JSON"
         || state.multiplayer_state_path.trim().is_empty()
         || state.account_count != state.accounts.len()
         || state.profile_count != state.profiles.len()
         || state.friendship_count != state.friendships.len()
         || state.presence_count != state.presences.len()
         || state.invite_count != state.invites.len()
+        || state.connection_count != state.join_connections.len()
     {
         return Err(social_error(
             "state",
@@ -182,6 +218,27 @@ pub fn validate_social_state(state: &SocialGraphState) -> Result<(), EngineError
         }
         if !invite_ids.insert(invite.invite_id.as_str()) {
             return Err(social_error("invites", "duplicate invite_id"));
+        }
+    }
+    let mut connection_ids = BTreeSet::new();
+    for connection in &state.join_connections {
+        validate_join_connection(connection)?;
+        if !account_ids.contains(connection.account_id.as_str()) {
+            return Err(social_error(
+                "connection.account_id",
+                "join connection must reference an account",
+            ));
+        }
+        if let Some(invite_id) = connection.invite_id.as_deref()
+            && !invite_ids.contains(invite_id)
+        {
+            return Err(social_error(
+                "connection.invite_id",
+                "join connection invite must exist",
+            ));
+        }
+        if !connection_ids.insert(connection.connection_id.as_str()) {
+            return Err(social_error("join_connections", "duplicate connection_id"));
         }
     }
     Ok(())
@@ -319,6 +376,67 @@ fn validate_invite(record: &GameInviteRecord) -> Result<(), EngineError> {
     Ok(())
 }
 
+fn validate_join_connection(record: &JoinConnectionRecord) -> Result<(), EngineError> {
+    validate_id("connection.connection_id", &record.connection_id)?;
+    validate_id("connection.account_id", &record.account_id)?;
+    validate_id("connection.player_id", &record.player_id)?;
+    validate_id("connection.lobby_id", &record.lobby_id)?;
+    validate_id("connection.content_address", &record.content_address)?;
+    validate_single_line("connection.host", &record.host)?;
+    validate_single_line("connection.path", &record.path)?;
+    validate_single_line("connection.connect_string", &record.connect_string)?;
+    validate_single_line("connection.source_lobby_host", &record.source_lobby_host)?;
+    validate_single_line("connection.source_lobby_path", &record.source_lobby_path)?;
+    if record.port == 0 || record.source_lobby_port == 0 || record.created_by.trim().is_empty() {
+        return Err(social_error(
+            "connection",
+            "ports and creator must be valid",
+        ));
+    }
+    if record.mode == JoinConnectionMode::SshTunnel {
+        validate_single_line(
+            "connection.ssh_user",
+            required_option(record.ssh_user.as_deref())?,
+        )?;
+        validate_single_line(
+            "connection.ssh_host",
+            required_option(record.ssh_host.as_deref())?,
+        )?;
+        validate_single_line(
+            "connection.ssh_remote_host",
+            required_option(record.ssh_remote_host.as_deref())?,
+        )?;
+        if !record.requires_existing_ssh_tunnel || record.ssh_remote_port.unwrap_or_default() == 0 {
+            return Err(social_error(
+                "connection.ssh",
+                "ssh tunnel connections require ssh metadata and a remote port",
+            ));
+        }
+    } else if record.requires_existing_ssh_tunnel
+        || record.ssh_user.is_some()
+        || record.ssh_host.is_some()
+        || record.ssh_remote_host.is_some()
+        || record.ssh_remote_port.is_some()
+    {
+        return Err(social_error(
+            "connection.ssh",
+            "non-ssh connections cannot carry ssh metadata",
+        ));
+    }
+    if record.host == "0.0.0.0"
+        || record.host == "::"
+        || !record.path.starts_with("/lobby/")
+        || !record.connect_string.starts_with("litd://join/")
+        || record.connect_string.chars().any(char::is_whitespace)
+    {
+        return Err(social_error(
+            "connection.endpoint",
+            "join connection endpoint and connect string must be concrete and parseable",
+        ));
+    }
+    Ok(())
+}
+
 fn validate_tags(tags: &[String]) -> Result<(), EngineError> {
     if tags.is_empty() {
         return Err(social_error("tags", "at least one tag is required"));
@@ -331,6 +449,10 @@ fn validate_tags(tags: &[String]) -> Result<(), EngineError> {
         }
     }
     Ok(())
+}
+
+fn required_option(value: Option<&str>) -> Result<&str, EngineError> {
+    value.ok_or_else(|| social_error("connection.ssh", "required ssh field missing"))
 }
 
 fn require_id(field: &str, value: Option<&str>) -> Result<(), EngineError> {

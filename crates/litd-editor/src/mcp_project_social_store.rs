@@ -28,21 +28,24 @@ pub fn load_or_create_social_graph_state(
     } else {
         let state = SocialGraphState {
             schema: SOCIAL_GRAPH_STATE_SCHEMA.to_string(),
-            issue: 1160,
+            issue: 1039,
             state_id: state_id.to_string(),
-            source_of_truth: "Local accounts, profiles, friends, presence, and invites JSON"
-                .to_string(),
+            source_of_truth:
+                "Local accounts, profiles, friends, presence, invites, and join connections JSON"
+                    .to_string(),
             multiplayer_state_path: multiplayer_state_path.to_string(),
             account_count: 0,
             profile_count: 0,
             friendship_count: 0,
             presence_count: 0,
             invite_count: 0,
+            connection_count: 0,
             accounts: Vec::new(),
             profiles: Vec::new(),
             friendships: Vec::new(),
             presences: Vec::new(),
             invites: Vec::new(),
+            join_connections: Vec::new(),
         };
         validate_social_state(&state)?;
         Ok(state)

@@ -81,8 +81,9 @@ use mcp_project_tools_publish::{package_project, publish_litdgame};
 use mcp_project_tools_social::manage_social_graph;
 pub use mcp_project_tools_social::{
     AccountRecord, FriendshipRecord, FriendshipStatus, GameInviteRecord, GameInviteStatus,
-    PresenceRecord, PresenceStatus, ProfileRecord, SOCIAL_GRAPH_STATE_SCHEMA, SOCIAL_GRAPH_TOOL,
-    SocialGraphAction, SocialGraphState, SocialGraphStateReadback, read_social_graph_state,
+    JoinConnectionMode, JoinConnectionRecord, PresenceRecord, PresenceStatus, ProfileRecord,
+    SOCIAL_GRAPH_STATE_SCHEMA, SOCIAL_GRAPH_TOOL, SocialGraphAction, SocialGraphState,
+    SocialGraphStateReadback, read_social_graph_state,
 };
 pub use mcp_project_tools_store::{
     ECOSYSTEM_PUBLISH_CATALOG_SCHEMA, MCP_PROJECT_LEDGER_SCHEMA, MCP_PROJECT_STATE_SCHEMA,
@@ -488,6 +489,10 @@ mod authoritative_server_tests;
 #[cfg(test)]
 #[path = "mcp_project_social_tests.rs"]
 mod social_tests;
+
+#[cfg(test)]
+#[path = "mcp_project_join_connection_tests.rs"]
+mod join_connection_tests;
 
 #[cfg(test)]
 #[path = "mcp_project_competition_tests.rs"]
