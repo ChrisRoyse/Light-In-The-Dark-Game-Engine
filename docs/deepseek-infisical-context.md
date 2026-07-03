@@ -1,7 +1,8 @@
 # GameEditor DeepSeek Infisical Context
 
 Updated: 2026-07-03. Latest source-of-truth verification: 2026-07-03
-16:03 America/Chicago.
+16:03 America/Chicago. Latest doctrine refresh: 2026-07-03 16:42
+America/Chicago.
 
 ## Source Of Truth
 
@@ -39,6 +40,36 @@ Code that needs DeepSeek must read only `GAMEEDITOR_DEEPSEEK_API_KEY` from the
 process environment after that injection. Do not add `.env` loading, alternate
 secret names, provider-page scraping, backup providers, fake keys, or fallback
 model paths.
+
+## Future Agent Contract
+
+For any future GameEditor DeepSeek work, use this exact operating model:
+
+1. Treat Infisical as the source of truth. The secret is already stored at the
+   project id, environment, path, and name above.
+2. Do not ask the operator for the key again and do not open DeepSeek provider
+   key pages unless the operator explicitly asks for provider-side rotation in
+   the current conversation.
+3. Verify secret-manager state with `scripts\verify-infisical-secret.ps1`
+   before wiring, testing, or debugging code that needs DeepSeek.
+4. Run every key-consuming command through the documented `infisical run`
+   command so `GAMEEDITOR_DEEPSEEK_API_KEY` exists only in that child process.
+5. Use only the documented OpenAI-compatible DeepSeek chat-completions contract:
+   bearer auth, base URL `https://api.deepseek.com`, endpoint
+   `/chat/completions`, and model id `deepseek-v4-flash` or
+   `deepseek-v4-pro`.
+6. Verify provider acceptance separately with `scripts\verify-deepseek-api.ps1`.
+   A passing Infisical check is not provider proof.
+7. Update #1343 with sanitized report paths, hashes, HTTP status, request id,
+   model, and failure code. Never include raw key material.
+
+Implementation must fail closed. Missing/empty env var, Infisical failure,
+non-2xx provider response, non-JSON provider body, missing response id/model,
+missing `choices[0].message.content`, missing token usage, or sentinel mismatch
+must produce explicit structured errors and sanitized logs. Do not add local
+fallback text, alternate providers, `.env` discovery, mock keys, fake responses,
+legacy model ids, or tests that pass without the real Infisical-injected key
+when the behavior under test requires DeepSeek.
 
 ## Agent Runbook
 

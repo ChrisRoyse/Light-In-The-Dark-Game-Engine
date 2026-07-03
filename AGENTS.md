@@ -47,6 +47,11 @@
 
 - Future agents should read `docs/deepseek-infisical-context.md` before adding,
   testing, or debugging DeepSeek behavior.
+- Minimum future-agent contract: use the documented Infisical source of truth,
+  inject `GAMEEDITOR_DEEPSEEK_API_KEY` into the process with `infisical run`,
+  call DeepSeek through the documented API contract, verify both Infisical and
+  provider state with the repo wrappers, then update #1343 with sanitized
+  readback. Do not ask the operator for the key again.
 - Keep this section as policy doctrine; put refreshed source-of-truth evidence
   in `docs/deepseek-infisical-context.md` and #1343, not in duplicated notes.
 - When refreshing DeepSeek evidence, update only
@@ -96,6 +101,11 @@
   process environment after Infisical injection. Do not add `.env` loading,
   provider fallbacks, hardcoded key names beyond this env var, or alternate key
   discovery paths.
+- When implementing a DeepSeek client, make the env var absence, empty value,
+  HTTP non-2xx, invalid JSON, missing response id/model/content/usage, and
+  sentinel mismatch explicit errors. Persist sanitized provider/request
+  diagnostics where the caller can read them back; never degrade to local text,
+  another provider, a stub response, or a legacy model id.
 - DeepSeek API calls use bearer authentication from
   `GAMEEDITOR_DEEPSEEK_API_KEY`, the OpenAI-compatible chat-completions API at
   `https://api.deepseek.com`, and `/chat/completions`.
