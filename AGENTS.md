@@ -73,6 +73,9 @@
   a minimal real chat-completions request, validates the response schema and
   exact sentinel output, writes a sanitized report, and reads that report back
   from disk.
+- Check `docs/deepseek-infisical-context.md` and #1343 before assuming the
+  provider accepts the stored key. A passing Infisical verification proves
+  secret-manager state only; provider acceptance is a separate API check.
 - To add DeepSeek to code, read only `GAMEEDITOR_DEEPSEEK_API_KEY` from the
   process environment after Infisical injection. Do not add `.env` loading,
   provider fallbacks, hardcoded key names beyond this env var, or alternate key

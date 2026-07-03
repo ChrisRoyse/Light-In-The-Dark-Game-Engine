@@ -64,15 +64,31 @@ secret value.
 Latest Infisical source-of-truth readback:
 
 - Report:
-  `target\fsv\infisical-secret-verification\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260703-031131-085.json`
+  `target\fsv\deepseek_doctrine_refresh\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260703-033758-595.json`
 - SHA256:
-  `de107a2fc413e9df8aa73049eae84902c689586d1fdb31732ea8d69e4eb8df3d`
+  `841dc4fb8cfe3b335c843c62fde365eeb6ed6290a8555fbf9b4f181450e3dd08`
 - Status: `passed`
 - Secret source: project id `c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5`,
   environment `prod`, path `/gameeditor`, name
   `GAMEEDITOR_DEEPSEEK_API_KEY`
 - Sanitized readback: present, non-empty, direct Infisical read and injected
   process value hashes match
+
+Latest DeepSeek provider acceptance readback:
+
+- Report:
+  `target\fsv\deepseek_doctrine_refresh\deepseek-api-verify-20260703-033820-432.json`
+- SHA256:
+  `f7b9c709ddf393aee3e88a0ed49ab98b68d229d24d3b6aee614c82dd35b5c079`
+- Status: `failed`
+- Error: `DEEPSEEK_VERIFY_HTTP_FAILED`
+- HTTP status: `401`
+- Endpoint: `https://api.deepseek.com/chat/completions`
+- Model: `deepseek-v4-flash`
+- Interpretation: Infisical is settled and injection works, but DeepSeek
+  currently rejects the stored key. Keep this tracked in #1343. Do not search
+  for another key or open provider key pages unless the operator explicitly
+  asks for provider-side rotation in the current conversation.
 
 ## API Contract
 
@@ -118,8 +134,12 @@ into the same Infisical source of truth.
   https://api-docs.deepseek.com/api/create-chat-completion
 - DeepSeek authentication reference:
   https://api-docs.deepseek.com/api/deepseek-api
+- DeepSeek error codes:
+  https://api-docs.deepseek.com/quick_start/error_codes
 - Infisical CLI quickstart: https://infisical.com/docs/cli/usage
 - Infisical secrets command reference:
   https://infisical.com/docs/cli/commands/secrets
+- Infisical run command reference:
+  https://infisical.com/docs/cli/commands/run
 - OWASP Secrets Management Cheat Sheet:
   https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html
