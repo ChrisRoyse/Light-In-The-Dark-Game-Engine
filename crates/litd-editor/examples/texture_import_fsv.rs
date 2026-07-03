@@ -20,11 +20,11 @@ const REAL_AUDIO: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg"
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let root = env_path(
+    let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
         "LITD_TEXTURE_IMPORT_FSV_ROOT",
-        "target/fsv/issue1100_texture_import",
-    );
-    fs::create_dir_all(&root)?;
+        "issue1100_texture_import",
+        "manual",
+    )?;
     let fsv_json_path = root.join("texture_import_fsv.json");
     let stats_path = root.join("stats.txt");
 
@@ -72,7 +72,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let fsv = json!({
         "issue": 1100,
-        "source_of_truth": "local-asset-vault physical files plus target/fsv/issue1100_texture_import artifacts read back from disk",
+        "source_of_truth": "local-asset-vault physical files plus immutable texture-import FSV run artifacts read back from disk",
         "before_state": before_state,
         "after_happy_state": after_happy_state,
         "textures": manifest.textures,
@@ -99,6 +99,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     fs::write(&fsv_json_path, serde_json::to_vec_pretty(&fsv)?)?;
     let fsv_bytes = fs::read(&fsv_json_path)?;
+    let report_readback = fsv_run.record_json_file(&fsv_json_path)?;
     let after_artifact_state = source_truth_state(
         &catalog,
         [&png_record, &jpg_record, &normal_record, &audio_record],
@@ -154,7 +155,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             after_artifact_state,
             fsv_json_path.display(),
             fsv_bytes.len(),
-            sha256_hex(&fsv_bytes),
+            report_readback.sha256,
             artifact_receipt.manifest_path,
             manifest_bytes.len(),
             sha256_hex(&manifest_bytes),
@@ -304,7 +305,7 @@ fn optional_ktx2_readback(root: &Path) -> Result<serde_json::Value, Box<dyn std:
         license_url: "https://github.com/KhronosGroup/KTX-Software/blob/main/REUSE.toml"
             .to_string(),
         source_url: "https://github.com/KhronosGroup/KTX-Software".to_string(),
-        relative_path: format!("target/fsv/issue1100_texture_import/{file_name}"),
+        relative_path: format!("immutable-fsv-run/{file_name}"),
         absolute_path: path.clone(),
         bytes_on_disk: bytes.len() as u64,
         sha256: sha256_hex(&bytes),
@@ -371,10 +372,4 @@ fn real_record(
 
 fn file_sha256(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
     Ok(sha256_hex(&fs::read(path)?))
-}
-
-fn env_path(name: &str, default_path: &str) -> PathBuf {
-    env::var(name)
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(default_path))
 }

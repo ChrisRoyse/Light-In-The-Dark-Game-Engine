@@ -21,9 +21,9 @@ use crate::vfx_text_generation::{VfxTextGenerationRequest, generate_vfx_text_pro
 
 #[test]
 fn issue753_text_to_blobstore_to_ability_cast_preserves_sim_hash() {
-    let root = Path::new("target/fsv/issue753_vfx_e2e/unit");
-    let _ = fs::remove_dir_all(root);
-    fs::create_dir_all(root).unwrap();
+    let (_fsv_run, root) = crate::fsv_support::artifact_dir("issue753_vfx_e2e", "unit").unwrap();
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
     let store_root = root.join("store");
 
     let generated =

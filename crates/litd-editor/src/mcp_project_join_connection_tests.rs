@@ -357,9 +357,8 @@ fn write_report(paths: &FixturePaths, label: &str, details: Value) {
         "social_state": social.state,
         "details": details
     });
-    fs::write(
-        paths.root.join("manual-fsv-report.json"),
-        serde_json::to_vec_pretty(&report).unwrap(),
-    )
-    .unwrap();
+    paths
+        .fsv_run
+        .write_json_file(&paths.root.join("manual-fsv-report.json"), &report)
+        .unwrap();
 }

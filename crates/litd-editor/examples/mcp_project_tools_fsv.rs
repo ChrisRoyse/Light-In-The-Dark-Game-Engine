@@ -1,4 +1,4 @@
-use std::{fs, path::PathBuf};
+use std::fs;
 
 use litd_editor::{
     asset_products::assign_vault_model_to_unit,
@@ -13,13 +13,11 @@ use litd_engine::math::{Transform, Vec3};
 use serde_json::{Value, json};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let root = std::env::var("LITD_ISSUE926_FSV_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("target/fsv/issue926_mcp_project_tools/manual"));
-    if root.exists() {
-        fs::remove_dir_all(&root)?;
-    }
-    fs::create_dir_all(&root)?;
+    let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
+        "LITD_ISSUE926_FSV_ROOT",
+        "issue926_mcp_project_tools",
+        "manual",
+    )?;
 
     let state_path = root.join("project-state.json");
     let project_path = root.join("ashen-reach.litdworld.json");
@@ -103,14 +101,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     let report_path = root.join("mcp-project-tools-fsv-readback.json");
     fs::write(&report_path, serde_json::to_vec_pretty(&report)?)?;
-    let report_sha = sha256(&fs::read(&report_path)?);
+    let report_readback = fsv_run.record_json_file(&report_path)?;
     let state_sha = sha256(&fs::read(&state_path)?);
     let project_sha = sha256(&fs::read(&project_path)?);
     let package_sha = sha256(&fs::read(&package_path)?);
     println!(
         "issue926 mcp_project_tools_fsv report={} report_sha256={} state_sha256={} project_sha256={} package_sha256={}",
         report_path.display(),
-        report_sha,
+        report_readback.sha256,
         state_sha,
         project_sha,
         package_sha

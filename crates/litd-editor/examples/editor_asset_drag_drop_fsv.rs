@@ -1,4 +1,4 @@
-use std::{env, fs, path::PathBuf};
+use std::{fs, path::PathBuf};
 
 use litd_editor::{
     asset_placement::{
@@ -16,14 +16,16 @@ use serde_json::json;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let path = env::var("LITD_ASSET_DRAG_DROP_FSV")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("target/fsv/issue1223_asset_drag_drop/manual-fsv.json"));
+    let (fsv_run, path) = litd_editor::fsv_support::artifact_path_from_env(
+        "LITD_ASSET_DRAG_DROP_FSV",
+        "issue1223_asset_drag_drop",
+        "manual-fsv.json",
+    )?;
     let before_artifact = path_state(&path);
     let root = path
         .parent()
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("target/fsv/issue1223_asset_drag_drop"));
+        .ok_or("issue1223 FSV output path has no parent")?;
     fs::create_dir_all(&root)?;
     let aster_dir = root.join("aster");
 
@@ -76,7 +78,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "after": {"artifact": {"exists": false, "bytes": 0}}
     });
     write_document_with_final_state(&path, &mut snapshot)?;
-    println!("wrote asset drag/drop FSV to {}", path.display());
+    let report_readback = fsv_run.record_json_file(&path)?;
+    println!(
+        "wrote asset drag/drop FSV to {} sha256={}",
+        path.display(),
+        report_readback.sha256
+    );
     println!(
         "happy readback object={} translation={:?} asset={}",
         happy_report.placed_object_ids[0],

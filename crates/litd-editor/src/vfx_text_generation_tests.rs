@@ -141,7 +141,10 @@ fn request(id: &str, prompt: &str) -> VfxTextGenerationRequest {
 }
 
 fn test_root(name: &str) -> PathBuf {
-    PathBuf::from("target/fsv/issue749_vfx_text_generation/unit").join(name)
+    crate::fsv_support::artifact_dir("issue749_vfx_text_generation", "unit")
+        .unwrap()
+        .1
+        .join(name)
 }
 
 fn count_store_objects(root: &std::path::Path) -> usize {

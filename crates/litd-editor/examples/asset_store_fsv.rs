@@ -1,5 +1,5 @@
 use litd_hash::sha256_hex;
-use std::{env, fs, io, path::PathBuf};
+use std::{fs, io, path::PathBuf};
 
 use litd_editor::{
     asset_store::{AssetHandle, AudioAsset, ContentAddressedAssetStore, MeshAsset, TextureAsset},
@@ -13,11 +13,11 @@ const AUDIO_OGG: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let root = env_path(
+    let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
         "LITD_EDITOR_ASSET_STORE_FSV_ROOT",
-        "target/fsv/issue1101_asset_store",
-    );
-    fs::create_dir_all(&root)?;
+        "issue1101_asset_store",
+        "manual",
+    )?;
     let artifact_path = root.join("asset_store_readback.json");
     let stats_path = root.join("stats.txt");
 
@@ -56,7 +56,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     write_json(&artifact_path, &artifact)?;
-    let artifact_readback = fs::read(&artifact_path)?;
+    let _artifact_readback = fs::read(&artifact_path)?;
+    let report_readback = fsv_run.record_json_file(&artifact_path)?;
     let after_artifact_state = source_truth_state(catalog, &artifact_path)?;
 
     fs::write(
@@ -106,7 +107,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             after_happy_state,
             after_artifact_state,
             artifact_path.display(),
-            sha256_hex(&artifact_readback),
+            report_readback.sha256,
             mesh_handle.handle_id(),
             mesh.relative_path,
             mesh.sha256,
@@ -320,10 +321,4 @@ fn write_json(path: &PathBuf, value: &serde_json::Value) -> Result<(), Box<dyn s
 
 fn file_sha256(path: &PathBuf) -> Result<String, Box<dyn std::error::Error>> {
     Ok(sha256_hex(&fs::read(path)?))
-}
-
-fn env_path(name: &str, default_path: &str) -> PathBuf {
-    env::var(name)
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(default_path))
 }

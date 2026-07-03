@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, env, fs, path::PathBuf};
+use std::{collections::BTreeMap, fs, path::PathBuf};
 
 use litd_editor::{
     authoring::{
@@ -51,9 +51,11 @@ struct AfterState {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let output_path = env::var("LITD_AUTHORING_DEDUP_FSV")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("target/fsv/issue1232_authoring_dedup/manual-fsv.json"));
+    let (fsv_run, output_path) = litd_editor::fsv_support::artifact_path_from_env(
+        "LITD_AUTHORING_DEDUP_FSV",
+        "issue1232_authoring_dedup",
+        "manual-fsv.json",
+    )?;
     let policy = DedupPolicy::default();
     let first = lowered_ability("req-a", 424242, "wa1-ashen-reach");
     let near = lowered_ability("req-b", 424243, "wa1-ashen-reach");
@@ -98,9 +100,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         fs::create_dir_all(parent)?;
     }
     write_stable_snapshot(&output_path, &mut snapshot)?;
+    let report_readback = fsv_run.record_json_file(&output_path)?;
     println!(
-        "wrote authoring dedup governance FSV to {}",
-        output_path.display()
+        "wrote authoring dedup governance FSV to {} sha256={}",
+        output_path.display(),
+        report_readback.sha256
     );
     Ok(())
 }

@@ -1,5 +1,5 @@
 use litd_hash::sha256_hex;
-use std::{env, fs, path::PathBuf};
+use std::fs;
 
 use litd_editor::vfx_text_generation::{VfxTextGenerationRequest, generate_vfx_text_proposal};
 use litd_engine::{
@@ -19,10 +19,11 @@ use litd_engine::{
 use serde_json::json;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let root = env::var("LITD_EDITOR_VFX_E2E_FSV_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("target/fsv/issue753_vfx_e2e/manual"));
-    fs::create_dir_all(&root)?;
+    let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
+        "LITD_EDITOR_VFX_E2E_FSV_ROOT",
+        "issue753_vfx_e2e",
+        "manual",
+    )?;
     let store_root = root.join("store");
     let frame_path = root.join("fireball-cast.bmp");
 
@@ -117,11 +118,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let report_bytes = serde_json::to_vec_pretty(&report)?;
     fs::write(&report_path, &report_bytes)?;
     let persisted = fs::read(&report_path)?;
+    let report_readback = fsv_run.record_json_file(&report_path)?;
     println!(
         "issue753 vfx_end_to_end_fsv report={} report_bytes={} report_sha256={} object={} object_sha256={} frame={} frame_sha256={} before={before_hash:016X} after_event={after_event_hash:016X} final_with={final_with_vfx:016X} final_without={final_without_vfx:016X}",
         report_path.display(),
         persisted.len(),
-        sha256_hex(&persisted),
+        report_readback.sha256,
         asset.object_path.display(),
         asset.sha256,
         frame_path.display(),

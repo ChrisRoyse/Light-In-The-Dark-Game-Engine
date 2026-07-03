@@ -6,8 +6,9 @@ use super::*;
 
 #[test]
 fn issue921_story_mcp_tools_author_story_and_read_real_state() {
-    let root = Path::new("target/fsv/issue921_mcp_story_tools/unit");
-    reset_root(root);
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue921_mcp_story_tools", "unit").unwrap();
+    reset_root(&root);
     let state_path = root.join("story-state.json");
     let dialogue_ledger = root.join("dialogue-ledger.json");
     let cinematic_ledger = root.join("cinematic-ledger.json");
@@ -76,10 +77,11 @@ fn issue921_story_mcp_tools_author_story_and_read_real_state() {
 
 #[test]
 fn issue921_story_mcp_tools_edges_fail_closed_without_writing() {
-    let root = Path::new("target/fsv/issue921_mcp_story_tools/edges");
-    reset_root(root);
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue921_mcp_story_tools", "edges").unwrap();
+    reset_root(&root);
     let state_path = root.join("story-state.json");
-    seed_story_state(root, &state_path);
+    seed_story_state(&root, &state_path);
     let edge_ledger = root.join("edge-ledger.json");
 
     let before_bad_dialogue = state(&state_path, &edge_ledger);

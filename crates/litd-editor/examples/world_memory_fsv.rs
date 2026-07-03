@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, env, fs, path::PathBuf};
+use std::{collections::BTreeMap, fs, path::PathBuf};
 
 use litd_editor::{
     authoring::{
@@ -38,13 +38,15 @@ struct EdgeState {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let output_path = env::var("LITD_WORLD_MEMORY_FSV")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("target/fsv/issue1231_world_memory/manual-fsv.json"));
+    let (fsv_run, output_path) = litd_editor::fsv_support::artifact_path_from_env(
+        "LITD_WORLD_MEMORY_FSV",
+        "issue1231_world_memory",
+        "manual-fsv.json",
+    )?;
     let root = output_path
         .parent()
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("target/fsv/issue1231_world_memory"));
+        .ok_or("issue1231 FSV output path has no parent")?;
     fs::create_dir_all(&root)?;
 
     let poison_world = world_record("wa-poison-fsv", "Venom Vale FSV");
@@ -113,7 +115,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         after: map([("exists", "false".to_string()), ("bytes", "0".to_string())]),
     };
     write_stable_snapshot(&output_path, &mut snapshot)?;
-    println!("wrote world-memory FSV to {}", output_path.display());
+    let report_readback = fsv_run.record_json_file(&output_path)?;
+    println!(
+        "wrote world-memory FSV to {} sha256={}",
+        output_path.display(),
+        report_readback.sha256
+    );
     Ok(())
 }
 

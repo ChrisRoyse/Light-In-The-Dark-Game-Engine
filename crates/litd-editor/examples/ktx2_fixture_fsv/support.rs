@@ -1,6 +1,6 @@
 use litd_hash::sha256_hex;
 use std::{
-    env, fs, io,
+    fs, io,
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -165,9 +165,10 @@ pub(super) fn edge_truncated_ktx2_rejected(
     let truncated_len = HeaderLength::minimum().min(source_bytes.len());
     fs::write(&corrupted_path, &source_bytes[..truncated_len])?;
     let corrupted_bytes = fs::read(&corrupted_path)?;
+    let corrupted_relative_path = corrupted_path.display().to_string();
     let corrupted = edge_record(
         valid_record,
-        "target/fsv/issue1297_ktx2_fixture/truncated-fixture.ktx2",
+        &corrupted_relative_path,
         corrupted_path,
         corrupted_bytes.len() as u64,
         sha256_hex(&corrupted_bytes),
@@ -339,10 +340,4 @@ pub(super) fn vault_root() -> PathBuf {
         .join("..")
         .join("..")
         .join("local-asset-vault")
-}
-
-pub(super) fn env_path(name: &str, default_path: &str) -> PathBuf {
-    env::var(name)
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(default_path))
 }

@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, env, fs, path::PathBuf};
+use std::{collections::BTreeMap, fs, path::PathBuf};
 
 use litd_editor::localization::{
     LocalizedStringTable, TextDirection, TranslationBundle, export_translation_bundle,
@@ -8,14 +8,16 @@ use serde_json::json;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let path = env::var("LITD_LOCALIZATION_FSV")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("target/fsv/issue1219_localization/manual-fsv.json"));
+    let (fsv_run, path) = litd_editor::fsv_support::artifact_path_from_env(
+        "LITD_LOCALIZATION_FSV",
+        "issue1219_localization",
+        "manual-fsv.json",
+    )?;
     let before_artifact = path_state(&path);
     let root = path
         .parent()
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("target/fsv/issue1219_localization"));
+        .ok_or("issue1219 FSV output path has no parent")?;
     fs::create_dir_all(&root)?;
     let table_path = root.join("string-table.json");
     let bundle_path = root.join("translations-es-ES.json");
@@ -96,7 +98,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "after": {"artifact": {"exists": false, "bytes": 0}}
     });
     write_document_with_final_state(&path, &mut snapshot)?;
-    println!("wrote localization FSV to {}", path.display());
+    let report_readback = fsv_run.record_json_file(&path)?;
+    println!(
+        "wrote localization FSV to {} sha256={}",
+        path.display(),
+        report_readback.sha256
+    );
     println!(
         "active_locale={} active_text={} imported_text={} fallback_used={}",
         snapshot["happy_path"]["after"]["loaded_active_locale"],

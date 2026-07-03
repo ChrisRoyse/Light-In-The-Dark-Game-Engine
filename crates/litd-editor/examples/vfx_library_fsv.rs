@@ -1,5 +1,4 @@
-use litd_hash::sha256_hex;
-use std::{env, fs, path::PathBuf};
+use std::fs;
 
 use litd_editor::{
     vfx_library::{
@@ -14,10 +13,11 @@ use litd_engine::render::vfx::write_effect_to_content_store;
 use serde_json::json;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let root = env::var("LITD_EDITOR_VFX_LIBRARY_FSV_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("target/fsv/issue750_vfx_library/manual"));
-    fs::create_dir_all(&root)?;
+    let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
+        "LITD_EDITOR_VFX_LIBRARY_FSV_ROOT",
+        "issue750_vfx_library",
+        "manual",
+    )?;
     let store_root = root.join("store");
     let state_path = root.join("vfx-library-ledger.json");
     let aster_dir = root.join("aster");
@@ -104,11 +104,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let report_bytes = serde_json::to_vec_pretty(&report)?;
     fs::write(&report_path, &report_bytes)?;
     let persisted = fs::read(&report_path)?;
+    let report_readback = fsv_run.record_json_file(&report_path)?;
     println!(
         "issue750 vfx_library_fsv report={} report_bytes={} report_sha256={} ledger_seq={} ledger_sha256={} assets={} searches={} dedup_pairs={} top_hit={} zero_status={:?}",
         report_path.display(),
         persisted.len(),
-        sha256_hex(&persisted),
+        report_readback.sha256,
         ledger_readback.seq,
         ledger_readback.sha256,
         parsed.index.asset_count,

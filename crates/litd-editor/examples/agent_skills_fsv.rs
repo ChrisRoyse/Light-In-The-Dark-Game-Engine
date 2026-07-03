@@ -1,5 +1,5 @@
 use litd_hash::sha256_hex;
-use std::{env, fs, path::PathBuf};
+use std::{fs, path::PathBuf};
 
 use litd_editor::agent_skills::{
     AgentSkillDiscoveryLedger, AgentSkillSearchQuery, AgentSkillSearchStatus,
@@ -11,13 +11,15 @@ use serde_json::json;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let output_path = env::var("LITD_AGENT_SKILLS_FSV")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("target/fsv/issue1206_agent_skills/manual-fsv.json"));
+    let (fsv_run, output_path) = litd_editor::fsv_support::artifact_path_from_env(
+        "LITD_AGENT_SKILLS_FSV",
+        "issue1206_agent_skills",
+        "manual-fsv.json",
+    )?;
     let root = output_path
         .parent()
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("target/fsv/issue1206_agent_skills"));
+        .ok_or("issue1206 FSV output path has no parent")?;
     fs::create_dir_all(&root)?;
     let state_path = root.join("agent-skills-ledger.json");
     let aster_dir = root.join("aster");
@@ -97,9 +99,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ]
     });
     write_document_with_final_state(&output_path, document)?;
+    let report_readback = fsv_run.record_json_file(&output_path)?;
     println!(
-        "wrote issue1206 agent skills FSV to {}",
-        output_path.display()
+        "wrote issue1206 agent skills FSV to {} sha256={}",
+        output_path.display(),
+        report_readback.sha256
     );
     println!(
         "ledger skills={} duplicate_count={} searches={} graph_rows={} state_matches_aster={} sha={}",

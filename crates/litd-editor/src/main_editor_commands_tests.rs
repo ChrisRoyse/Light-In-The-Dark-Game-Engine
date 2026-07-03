@@ -1,4 +1,4 @@
-use std::{env, fs, path::PathBuf};
+use std::{fs, path::PathBuf};
 
 use litd_editor::editor_commands::{
     COMMAND_MODE_TERRAIN, COMMAND_MODE_VFX, COMMAND_OPEN_PALETTE, EditorKeyChord,
@@ -157,16 +157,8 @@ fn palette_enter_empty_and_no_match_keep_state_unchanged() {
 
 #[test]
 fn issue1296_palette_enter_fsv_writes_physical_readback() {
-    let root = env::var("LITD_ISSUE1296_FSV_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .parent()
-                .unwrap()
-                .parent()
-                .unwrap()
-                .join("target/fsv/issue1296_command_palette_vfx/manual")
-        });
+    let (_fsv_run, root) =
+        litd_editor::fsv_support::artifact_dir("issue1296_command_palette_vfx", "manual").unwrap();
     fs::create_dir_all(&root).unwrap();
     let readback_path = root.join("command-palette-vfx-readback.json");
 

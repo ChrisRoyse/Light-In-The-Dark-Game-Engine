@@ -1,4 +1,4 @@
-use std::{env, fs, path::PathBuf};
+use std::{fs, path::PathBuf};
 
 use litd_editor::{
     asset_scene::DEFAULT_EDITOR_WORLD_GLTF,
@@ -16,11 +16,11 @@ const GATE_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let path = env::var("LITD_RENDER_BUDGET_GOVERNANCE_FSV")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| {
-            PathBuf::from("target/fsv/issue1234_render_budget_governance/fsv.json")
-        });
+    let (fsv_run, path) = litd_editor::fsv_support::artifact_path_from_env(
+        "LITD_RENDER_BUDGET_GOVERNANCE_FSV",
+        "issue1234_render_budget_governance",
+        "fsv.json",
+    )?;
     let before = path_state(&path);
 
     let happy_records =
@@ -103,7 +103,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     write_document_with_final_state(&path, document)?;
-    println!("wrote render budget governance FSV to {}", path.display());
+    let report_readback = fsv_run.record_json_file(&path)?;
+    println!(
+        "wrote render budget governance FSV to {} sha256={}",
+        path.display(),
+        report_readback.sha256
+    );
     Ok(())
 }
 

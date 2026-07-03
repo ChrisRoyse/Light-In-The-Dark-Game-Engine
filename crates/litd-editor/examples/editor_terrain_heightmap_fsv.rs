@@ -1,4 +1,4 @@
-use std::{collections::BTreeSet, env, fs, path::PathBuf};
+use std::{collections::BTreeSet, fs, path::PathBuf};
 
 use image::{ImageBuffer, ImageFormat, Luma};
 use litd_editor::{
@@ -17,15 +17,15 @@ use sha2::{Digest, Sha256};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let path = env::var("LITD_TERRAIN_HEIGHTMAP_FSV")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| {
-            PathBuf::from("target/fsv/issue1212_terrain_heightmap/manual-fsv.json")
-        });
+    let (fsv_run, path) = litd_editor::fsv_support::artifact_path_from_env(
+        "LITD_TERRAIN_HEIGHTMAP_FSV",
+        "issue1212_terrain_heightmap",
+        "manual-fsv.json",
+    )?;
     let root = path
         .parent()
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("target/fsv/issue1212_terrain_heightmap"));
+        .ok_or("issue1212 FSV output path has no parent")?;
     fs::create_dir_all(&root)?;
     let aster_dir = root.join("aster");
     let source_dir = root.join("sources");
@@ -46,7 +46,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "after": {"artifact": {"exists": false, "bytes": 0}}
     });
     write_document_with_final_state(&path, &mut snapshot)?;
-    println!("wrote terrain heightmap FSV to {}", path.display());
+    let report_readback = fsv_run.record_json_file(&path)?;
+    println!(
+        "wrote terrain heightmap FSV to {} sha256={}",
+        path.display(),
+        report_readback.sha256
+    );
     println!("happy {}", snapshot["happy_path"]["after"]);
     println!("wrong-size edge {}", snapshot["edges"][0]);
     println!("raw8 edge {}", snapshot["edges"][1]["after"]);

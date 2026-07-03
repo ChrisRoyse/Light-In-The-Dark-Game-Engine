@@ -1,4 +1,4 @@
-use std::{collections::BTreeSet, env, fs, path::PathBuf};
+use std::{collections::BTreeSet, fs, path::PathBuf};
 
 use litd_editor::{
     history::stable_fingerprint,
@@ -16,13 +16,15 @@ use sha2::{Digest, Sha256};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let path = env::var("LITD_TERRAIN_ADVANCED_FSV")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("target/fsv/issue1211_terrain_advanced/manual-fsv.json"));
+    let (fsv_run, path) = litd_editor::fsv_support::artifact_path_from_env(
+        "LITD_TERRAIN_ADVANCED_FSV",
+        "issue1211_terrain_advanced",
+        "manual-fsv.json",
+    )?;
     let root = path
         .parent()
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("target/fsv/issue1211_terrain_advanced"));
+        .ok_or("issue1211 FSV output path has no parent")?;
     fs::create_dir_all(&root)?;
     let aster_dir = root.join("aster");
 
@@ -41,7 +43,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "after": {"artifact": {"exists": false, "bytes": 0}}
     });
     write_document_with_final_state(&path, &mut snapshot)?;
-    println!("wrote terrain advanced tools FSV to {}", path.display());
+    let report_readback = fsv_run.record_json_file(&path)?;
+    println!(
+        "wrote terrain advanced tools FSV to {} sha256={}",
+        path.display(),
+        report_readback.sha256
+    );
     println!("flood {}", snapshot["happy_path"]["after"]);
     println!("magic {}", snapshot["edges"][0]["after"]);
     println!("size-one {}", snapshot["edges"][1]["after"]);

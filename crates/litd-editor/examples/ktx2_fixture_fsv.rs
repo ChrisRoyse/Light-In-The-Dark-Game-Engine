@@ -6,7 +6,6 @@ use litd_editor::{
         TextureRole, encode_rgba8_ktx2, import_texture_asset, validate_ktx2_texture_record,
     },
 };
-use litd_hash::sha256_hex;
 use serde_json::json;
 
 #[path = "ktx2_fixture_fsv/support.rs"]
@@ -14,18 +13,18 @@ mod ktx2_fixture_fsv_support;
 
 use ktx2_fixture_fsv_support::{
     FIXTURE_RELATIVE_PATH, SOURCE_PNG, edge_manifest_sha_mismatch_rejected,
-    edge_truncated_ktx2_rejected, edge_wrong_extension_rejected, env_path, real_record,
-    record_json, source_truth_state, upsert_manifest_record, validate_fixture_receipt, vault_root,
+    edge_truncated_ktx2_rejected, edge_wrong_extension_rejected, real_record, record_json,
+    source_truth_state, upsert_manifest_record, validate_fixture_receipt, vault_root,
     write_fixture_file,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let root = env_path(
+    let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
         "LITD_KTX2_FIXTURE_FSV_ROOT",
-        "target/fsv/issue1297_ktx2_fixture",
-    );
-    fs::create_dir_all(&root)?;
+        "issue1297_ktx2_fixture",
+        "manual",
+    )?;
     let fsv_json_path = root.join("ktx2_fixture_fsv.json");
     let stats_path = root.join("stats.txt");
     let vault_root = fs::canonicalize(vault_root())?;
@@ -112,6 +111,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     fs::write(&fsv_json_path, serde_json::to_vec_pretty(&fsv)?)?;
     let fsv_bytes = fs::read(&fsv_json_path)?;
+    let report_readback = fsv_run.record_json_file(&fsv_json_path)?;
     let after_artifact_state = source_truth_state(&fixture_path, &manifest_path, &fsv_json_path)?;
     fs::write(
         &stats_path,
@@ -172,7 +172,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             manifest_upsert["after_sha256"],
             fsv_json_path.display(),
             fsv_bytes.len(),
-            sha256_hex(&fsv_bytes),
+            report_readback.sha256,
             edge_truncated.error,
             edge_truncated.before_state,
             edge_truncated.after_state,

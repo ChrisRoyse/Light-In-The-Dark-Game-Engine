@@ -1,4 +1,4 @@
-use std::{env, fs, path::PathBuf};
+use std::fs;
 
 use litd_editor::mcp_loopback::{
     TOOLS_CALL_METHOD, TOOLS_LIST_METHOD, handle_mcp_loopback_json, read_mcp_loopback_ledger,
@@ -18,13 +18,11 @@ struct Issue917Fsv {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let root = env::var_os("LITD_MCP_LOOPBACK_FSV_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("target/fsv/issue917_mcp_loopback/manual"));
-    if root.exists() {
-        fs::remove_dir_all(&root)?;
-    }
-    fs::create_dir_all(&root)?;
+    let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
+        "LITD_MCP_LOOPBACK_FSV_ROOT",
+        "issue917_mcp_loopback",
+        "manual",
+    )?;
 
     let ledger_path = root.join("loopback-ledger.json");
     let report_path = root.join("mcp-loopback-fsv-readback.json");
@@ -87,10 +85,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if read_json::<Issue917Fsv>(&report_path)? != fsv {
         return Err(format!("report readback mismatch at {}", report_path.display()).into());
     }
+    let report_readback = fsv_run.record_json_file(&report_path)?;
     println!(
         "issue917 mcp_loopback_fsv report={} report_sha256={} ledger_sha256={}",
         report_path.display(),
-        sha256_file(&report_path)?,
+        report_readback.sha256,
         sha256_file(&ledger_path)?,
     );
     Ok(())

@@ -1,4 +1,3 @@
-use litd_hash::sha256_hex;
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -50,13 +49,17 @@ struct EdgeCase {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let fsv_root = env::var_os("LITD_CALYX_MCP_SURFACE_FSV_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("target/fsv/issue1201_calyx_mcp_surface"));
-    fs::create_dir_all(&fsv_root)?;
-    let artifact_path = env::var_os("LITD_CALYX_MCP_SURFACE_FSV")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| fsv_root.join("manual-fsv.json"));
+    let (fsv_run, fsv_root) = litd_editor::fsv_support::artifact_dir_from_env(
+        "LITD_CALYX_MCP_SURFACE_FSV_ROOT",
+        "issue1201_calyx_mcp_surface",
+        "manual",
+    )?;
+    let artifact_relative_path =
+        env::var("LITD_CALYX_MCP_SURFACE_FSV").unwrap_or_else(|_| "manual-fsv.json".to_string());
+    let artifact_path = fsv_run.artifact_path(&artifact_relative_path)?;
+    if let Some(parent) = artifact_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
 
     let manifest = default_engine_calyx_mcp_surface_manifest()?;
     let report = build_engine_calyx_mcp_surface_report(&manifest)?;
@@ -121,13 +124,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if readback != fsv {
         return Err(format!("artifact readback mismatch at {}", artifact_path.display()).into());
     }
-    let artifact_sha256 = sha256_hex(&fs::read(&artifact_path)?);
+    let report_readback = fsv_run.record_json_file(&artifact_path)?;
     println!(
         "{}",
         json!({
             "issue": 1201,
             "artifact_path": artifact_path,
-            "artifact_sha256": artifact_sha256,
+            "artifact_sha256": report_readback.sha256,
             "tool_count": fsv.report.tool_count,
             "mutating_tool_count": fsv.report.mutating_tool_count,
             "readback_tool_count": fsv.report.readback_tool_count,

@@ -24,8 +24,7 @@ pub mod sim_order;
 pub mod sim_replay;
 pub mod what_if_preview;
 
-#[cfg(test)]
-mod fsv_artifacts;
+pub mod fsv_artifacts;
 
 #[cfg(test)]
 mod anneal_optimization_tests;

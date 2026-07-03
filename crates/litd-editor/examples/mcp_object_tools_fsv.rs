@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, env, fs, path::PathBuf};
+use std::{collections::BTreeMap, fs};
 
 use litd_editor::mcp_object_tools::{
     APPLY_OBJECT_DELTA_TOOL, COPY_BASE_OBJECT_TOOL, READ_OBJECT_DATA_TOOL,
@@ -20,13 +20,11 @@ struct Issue919Fsv {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let root = env::var_os("LITD_MCP_OBJECT_TOOLS_FSV_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("target/fsv/issue919_mcp_object_tools/manual"));
-    if root.exists() {
-        fs::remove_dir_all(&root)?;
-    }
-    fs::create_dir_all(&root)?;
+    let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
+        "LITD_MCP_OBJECT_TOOLS_FSV_ROOT",
+        "issue919_mcp_object_tools",
+        "manual",
+    )?;
 
     let document_path = root.join("object-document.json");
     let copy_ledger = root.join("copy-ledger.json");
@@ -135,10 +133,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if readback != fsv {
         return Err(format!("report readback mismatch at {}", report_path.display()).into());
     }
+    let report_readback = fsv_run.record_json_file(&report_path)?;
     println!(
         "issue919 mcp_object_tools_fsv report={} report_sha256={} document_sha256={} copy_ledger_sha256={} delta_ledger_sha256={} gameplay_ledger_sha256={}",
         report_path.display(),
-        sha256_file(&report_path)?,
+        report_readback.sha256,
         sha256_file(&document_path)?,
         sha256_file(&copy_ledger)?,
         sha256_file(&delta_ledger)?,

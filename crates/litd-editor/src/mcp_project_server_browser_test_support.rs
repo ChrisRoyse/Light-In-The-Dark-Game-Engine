@@ -22,6 +22,7 @@ use self::social_test_support::{
 };
 
 pub(crate) struct BrowserPaths {
+    pub(crate) fsv_run: litd_engine::fsv_artifacts::FsvRun,
     pub(crate) root: PathBuf,
     pub(crate) state_path: PathBuf,
     pub(crate) ledger_path: PathBuf,
@@ -89,6 +90,7 @@ pub(crate) fn prepare_browser_fixture(
 impl From<FixturePaths> for BrowserPaths {
     fn from(base: FixturePaths) -> Self {
         Self {
+            fsv_run: base.fsv_run,
             root: base.root.clone(),
             state_path: base.state_path,
             ledger_path: base.root.join("server-browser-ledger.json"),
@@ -192,11 +194,10 @@ pub(crate) fn write_report(paths: &BrowserPaths, label: &str, details: Value) {
         "server_browser_state_sha256": fs::read(&paths.browser_state_path).ok().map(|bytes| sha256_hex(&bytes)).unwrap_or_default(),
         "details": details
     });
-    fs::write(
-        paths.root.join("manual-fsv-report.json"),
-        serde_json::to_vec_pretty(&report).unwrap(),
-    )
-    .unwrap();
+    paths
+        .fsv_run
+        .write_json_file(&paths.root.join("manual-fsv-report.json"), &report)
+        .unwrap();
 }
 
 fn host_private_lobby(paths: &FixturePaths) {

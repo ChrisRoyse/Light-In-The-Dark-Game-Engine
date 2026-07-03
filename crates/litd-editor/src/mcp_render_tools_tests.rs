@@ -13,8 +13,9 @@ use super::*;
 
 #[test]
 fn issue923_render_mcp_tools_write_and_read_real_state() {
-    let root = Path::new("target/fsv/issue923_mcp_render_tools/unit");
-    reset_root(root);
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue923_mcp_render_tools", "unit").unwrap();
+    reset_root(&root);
     let state_path = root.join("render-state.json");
     let material_ledger = root.join("material-ledger.json");
     let lighting_ledger = root.join("lighting-ledger.json");
@@ -94,8 +95,9 @@ fn issue923_render_mcp_tools_write_and_read_real_state() {
 
 #[test]
 fn issue923_render_mcp_tools_edges_fail_closed_without_writing() {
-    let root = Path::new("target/fsv/issue923_mcp_render_tools/edges");
-    reset_root(root);
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue923_mcp_render_tools", "edges").unwrap();
+    reset_root(&root);
     let state_path = root.join("render-state.json");
     let edge_ledger = root.join("edge-ledger.json");
 
@@ -131,7 +133,7 @@ fn issue923_render_mcp_tools_edges_fail_closed_without_writing() {
             .contains("editor.mcp_render_tools.tool_name")
     );
 
-    seed_valid_material(&state_path, root);
+    seed_valid_material(&state_path, &root);
     let bad_scene_ledger = root.join("bad-scene-ledger.json");
     let before_scene = state(&state_path, &bad_scene_ledger);
     let mut scene = sample_scene();

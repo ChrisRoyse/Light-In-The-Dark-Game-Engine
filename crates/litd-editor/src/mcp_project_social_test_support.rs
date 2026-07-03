@@ -13,7 +13,10 @@ use crate::{
         read_publish_catalog, read_social_graph_state,
     },
 };
-use litd_engine::math::{Transform, Vec3};
+use litd_engine::{
+    fsv_artifacts::{FsvRun, begin_issue_run},
+    math::{Transform, Vec3},
+};
 
 const PNG_1X1_RGBA: &[u8] = &[
     137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0,
@@ -22,6 +25,7 @@ const PNG_1X1_RGBA: &[u8] = &[
 ];
 
 pub(crate) struct FixturePaths {
+    pub(crate) fsv_run: FsvRun,
     pub(crate) root: PathBuf,
     pub(crate) state_path: PathBuf,
     pub(crate) project_path: PathBuf,
@@ -38,22 +42,20 @@ pub(crate) struct FixturePaths {
 }
 
 pub(crate) fn prepare_multiplayer_fixture(label: &str) -> FixturePaths {
-    prepare_multiplayer_fixture_at(test_root(label))
+    prepare_multiplayer_fixture_for_issue("issue1160_social_graph", label)
 }
 
 #[allow(dead_code)]
 pub(crate) fn prepare_multiplayer_fixture_for_issue(issue_root: &str, label: &str) -> FixturePaths {
-    prepare_multiplayer_fixture_at(
-        PathBuf::from("target")
-            .join("fsv")
-            .join(issue_root)
-            .join(label),
-    )
+    let fsv_run = begin_issue_run(issue_root).unwrap();
+    let root = fsv_run.artifact_dir(label).unwrap();
+    prepare_multiplayer_fixture_at(root, fsv_run)
 }
 
-fn prepare_multiplayer_fixture_at(root: PathBuf) -> FixturePaths {
+fn prepare_multiplayer_fixture_at(root: PathBuf, fsv_run: FsvRun) -> FixturePaths {
     clean_dir(&root);
     let paths = FixturePaths {
+        fsv_run,
         root: root.clone(),
         state_path: root.join("project-state.json"),
         project_path: root.join("ashen-reach.litdworld.json"),
@@ -419,13 +421,6 @@ fn published_content_address(catalog_path: &Path) -> String {
     read_publish_catalog(catalog_path).unwrap().catalog.entries[0]
         .content_address
         .clone()
-}
-
-fn test_root(label: &str) -> PathBuf {
-    PathBuf::from("target")
-        .join("fsv")
-        .join("issue1160_social_graph")
-        .join(label)
 }
 
 fn clean_dir(path: &Path) {

@@ -1,4 +1,4 @@
-use std::{env, fs, path::PathBuf};
+use std::{fs, path::PathBuf};
 
 use litd_editor::world_creation::{
     EditorPlayableBounds, EditorWorldCreationSpec, EditorWorldProperties,
@@ -11,16 +11,16 @@ use sha2::{Digest, Sha256};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let path = env::var("LITD_WORLD_CHUNKED_FSV")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| {
-            PathBuf::from("target/fsv/issue1286_chunked_world_persistence/manual-fsv.json")
-        });
+    let (fsv_run, path) = litd_editor::fsv_support::artifact_path_from_env(
+        "LITD_WORLD_CHUNKED_FSV",
+        "issue1286_chunked_world_persistence",
+        "manual-fsv.json",
+    )?;
     let before_artifact = path_state(&path);
     let root = path
         .parent()
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("target/fsv/issue1286_chunked_world_persistence"));
+        .ok_or("issue1286 FSV output path has no parent")?;
     fs::create_dir_all(&root)?;
     let aster_dir = root.join("aster");
     let before_aster = dir_state(&aster_dir)?;
@@ -88,7 +88,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     write_document_with_final_state(&path, &mut snapshot)?;
-    println!("wrote chunked world persistence FSV to {}", path.display());
+    let report_readback = fsv_run.record_json_file(&path)?;
+    println!(
+        "wrote chunked world persistence FSV to {} sha256={}",
+        path.display(),
+        report_readback.sha256
+    );
     println!(
         "large readback {}",
         snapshot["happy_path"]["after"]["readback"]

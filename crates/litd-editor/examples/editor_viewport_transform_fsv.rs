@@ -1,4 +1,4 @@
-use std::{env, fs, path::PathBuf};
+use std::{fs, path::PathBuf};
 
 use litd_editor::{
     history::{EditorObject, SelectionSet, UndoRedoStack, stable_fingerprint},
@@ -18,16 +18,16 @@ use serde_json::json;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let path = env::var("LITD_VIEWPORT_TRANSFORM_FSV")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| {
-            PathBuf::from("target/fsv/issue1215_viewport_transform/manual-fsv.json")
-        });
+    let (fsv_run, path) = litd_editor::fsv_support::artifact_path_from_env(
+        "LITD_VIEWPORT_TRANSFORM_FSV",
+        "issue1215_viewport_transform",
+        "manual-fsv.json",
+    )?;
     let before_artifact = path_state(&path);
     let root = path
         .parent()
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("target/fsv/issue1215_viewport_transform"));
+        .ok_or("issue1215 FSV output path has no parent")?;
     fs::create_dir_all(&root)?;
     let aster_dir = root.join("aster");
 
@@ -49,7 +49,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "after": {"artifact": {"exists": false, "bytes": 0}}
     });
     write_document_with_final_state(&path, &mut snapshot)?;
-    println!("wrote viewport transform FSV to {}", path.display());
+    let report_readback = fsv_run.record_json_file(&path)?;
+    println!(
+        "wrote viewport transform FSV to {} sha256={}",
+        path.display(),
+        report_readback.sha256
+    );
     println!(
         "happy final {}",
         snapshot["happy_path"]["after"]["readback_object"]

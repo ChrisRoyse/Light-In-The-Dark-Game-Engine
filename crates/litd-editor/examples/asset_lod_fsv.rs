@@ -1,5 +1,5 @@
 use litd_hash::sha256_hex;
-use std::{env, fs, path::PathBuf};
+use std::{fs, path::PathBuf};
 
 use litd_editor::{
     asset_lod::{
@@ -16,8 +16,11 @@ const DUNGEON_TEXTURE: &str = "sources/kaykit/game-kit/KayKit-Dungeon-Remastered
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let root = env_path("LITD_ISSUE1102_FSV_ROOT", "target/fsv/issue1102_asset_lod");
-    fs::create_dir_all(&root)?;
+    let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
+        "LITD_ISSUE1102_FSV_ROOT",
+        "issue1102_asset_lod",
+        "manual",
+    )?;
     let product = product_from_vault_record(&real_record(MOUNTAINSIDE_GLTF)?)?;
     let lod_dir = root.join("lod-buffers");
     let manifest_path = root.join("asset-lod-product.json");
@@ -65,11 +68,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if artifact_readback != artifact_bytes {
         return Err("artifact readback mismatch".into());
     }
+    let report_readback = fsv_run.record_json_file(&artifact_path)?;
     println!(
         "wrote issue1102 asset LOD FSV artifact={} bytes={} sha256={}",
         artifact_path.display(),
         artifact_readback.len(),
-        sha256_hex(&artifact_readback)
+        report_readback.sha256
     );
     Ok(())
 }
@@ -154,23 +158,9 @@ fn real_record(relative_path: &str) -> Result<AssetVaultRecord, Box<dyn std::err
         .ok_or_else(|| format!("missing real asset vault record {relative_path}").into())
 }
 
-fn env_path(var: &str, default: &str) -> PathBuf {
-    env::var_os(var)
-        .map(PathBuf::from)
-        .unwrap_or_else(|| workspace_root().join(default))
-}
-
 fn count_entries_if_exists(path: &std::path::Path) -> Result<usize, Box<dyn std::error::Error>> {
     if !path.exists() {
         return Ok(0);
     }
     Ok(fs::read_dir(path)?.count())
-}
-
-fn workspace_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(2)
-        .expect("litd-editor is under workspace crates")
-        .to_path_buf()
 }

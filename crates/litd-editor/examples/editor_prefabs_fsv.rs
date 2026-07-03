@@ -1,4 +1,4 @@
-use std::{env, fs, path::PathBuf};
+use std::{fs, path::PathBuf};
 
 use litd_editor::{
     history::{EditorDocument, EditorObject, stable_fingerprint},
@@ -14,9 +14,11 @@ use serde_json::json;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let path = env::var("LITD_PREFABS_FSV")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("target/fsv/issue1224_prefabs/manual-fsv.json"));
+    let (fsv_run, path) = litd_editor::fsv_support::artifact_path_from_env(
+        "LITD_PREFABS_FSV",
+        "issue1224_prefabs",
+        "manual-fsv.json",
+    )?;
     let artifact_before = path_state(&path);
     let mut document = fixture_document()?;
     let initial_document_fingerprint = stable_fingerprint(&document)?;
@@ -100,7 +102,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     write_document_with_final_state(&path, &mut snapshot)?;
-    println!("wrote prefab FSV to {}", path.display());
+    let report_readback = fsv_run.record_json_file(&path)?;
+    println!(
+        "wrote prefab FSV to {} sha256={}",
+        path.display(),
+        report_readback.sha256
+    );
     println!(
         "final readback north mesh={} south mesh={} south dialogue={}",
         object_property(&document, "north_tavern", "building", "mesh")?,

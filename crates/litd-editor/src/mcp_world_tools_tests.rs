@@ -15,8 +15,9 @@ use super::*;
 
 #[test]
 fn issue918_world_mcp_tools_build_edit_and_read_real_document() {
-    let root = Path::new("target/fsv/issue918_mcp_world_tools/unit");
-    reset_root(root);
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue918_mcp_world_tools", "unit").unwrap();
+    reset_root(&root);
     let document_path = root.join("world-document.json");
     let paint_ledger = root.join("paint-ledger.json");
     let bulk_ledger = root.join("bulk-ledger.json");
@@ -115,10 +116,11 @@ fn issue918_world_mcp_tools_build_edit_and_read_real_document() {
 
 #[test]
 fn issue918_world_mcp_tools_edges_fail_closed_without_writing() {
-    let root = Path::new("target/fsv/issue918_mcp_world_tools/edges");
-    reset_root(root);
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue918_mcp_world_tools", "edges").unwrap();
+    reset_root(&root);
     let document_path = root.join("world-document.json");
-    seed_document(&document_path, root);
+    seed_document(&document_path, &root);
     let edge_ledger = root.join("edge-ledger.json");
 
     let before_empty = state(&document_path, &edge_ledger);

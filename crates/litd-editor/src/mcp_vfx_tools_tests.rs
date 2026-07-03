@@ -9,8 +9,9 @@ use super::*;
 
 #[test]
 fn issue922_vfx_mcp_tools_author_attach_and_read_real_state() {
-    let root = Path::new("target/fsv/issue922_mcp_vfx_tools/unit");
-    reset_root(root);
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue922_mcp_vfx_tools", "unit").unwrap();
+    reset_root(&root);
     let store_root = root.join("store");
     let ledger_path = root.join("mcp-vfx-ledger.json");
     let before = state(&store_root, &ledger_path);
@@ -105,8 +106,9 @@ fn issue922_vfx_mcp_tools_author_attach_and_read_real_state() {
 
 #[test]
 fn issue922_vfx_mcp_tools_edges_fail_closed_without_writing() {
-    let root = Path::new("target/fsv/issue922_mcp_vfx_tools/edges");
-    reset_root(root);
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue922_mcp_vfx_tools", "edges").unwrap();
+    reset_root(&root);
     let store_root = root.join("store");
     let ledger_path = root.join("edge-ledger.json");
 

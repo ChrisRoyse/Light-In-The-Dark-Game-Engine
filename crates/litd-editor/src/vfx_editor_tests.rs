@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn vfx_editor_saves_and_renders_real_preview_artifacts() {
-    let root = PathBuf::from("target/fsv/issue748_vfx_editor/unit");
+    let (_fsv_run, root) = crate::fsv_support::artifact_dir("issue748_vfx_editor", "unit").unwrap();
     let _ = fs::remove_dir_all(&root);
     let mut runtime = EditorVfxRuntime::with_store_root(&root).unwrap();
     let before = runtime.evidence();
@@ -41,7 +41,8 @@ fn vfx_editor_saves_and_renders_real_preview_artifacts() {
 
 #[test]
 fn vfx_editor_edge_cases_mutate_or_reject_real_state() {
-    let root = PathBuf::from("target/fsv/issue748_vfx_editor/edges");
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue748_vfx_editor", "edges").unwrap();
     let _ = fs::remove_dir_all(&root);
     let mut runtime = EditorVfxRuntime::with_store_root(&root).unwrap();
     let save_before = runtime.save_effect().unwrap();

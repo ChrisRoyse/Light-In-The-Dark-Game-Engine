@@ -1,4 +1,4 @@
-use std::{env, fs, path::PathBuf};
+use std::fs;
 
 use litd_editor::mcp_world_tools::{
     BULK_EDIT_TERRAIN_TOOL, PAINT_TILES_TOOL, PLACE_ACTOR_REGION_CAMERA_TOOL, READ_WORLD_TOOL,
@@ -29,13 +29,11 @@ struct Issue918Fsv {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let root = env::var_os("LITD_MCP_WORLD_TOOLS_FSV_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("target/fsv/issue918_mcp_world_tools/manual"));
-    if root.exists() {
-        fs::remove_dir_all(&root)?;
-    }
-    fs::create_dir_all(&root)?;
+    let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
+        "LITD_MCP_WORLD_TOOLS_FSV_ROOT",
+        "issue918_mcp_world_tools",
+        "manual",
+    )?;
 
     let document_path = root.join("world-document.json");
     let paint_ledger = root.join("paint-ledger.json");
@@ -132,10 +130,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if readback != fsv {
         return Err(format!("report readback mismatch at {}", report_path.display()).into());
     }
+    let report_readback = fsv_run.record_json_file(&report_path)?;
     println!(
         "issue918 mcp_world_tools_fsv report={} report_sha256={} document_sha256={} paint_ledger_sha256={} bulk_ledger_sha256={} place_ledger_sha256={} starts_ledger_sha256={}",
         report_path.display(),
-        sha256_file(&report_path)?,
+        report_readback.sha256,
         sha256_file(&document_path)?,
         sha256_file(&paint_ledger)?,
         sha256_file(&bulk_ledger)?,

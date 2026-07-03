@@ -6,8 +6,9 @@ use super::*;
 
 #[test]
 fn issue924_agent_mcp_tools_bind_prompt_ward_and_read_real_state() {
-    let root = Path::new("target/fsv/issue924_mcp_agent_tools/unit");
-    reset_root(root);
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue924_mcp_agent_tools", "unit").unwrap();
+    reset_root(&root);
     let state_path = root.join("agent-state.json");
     let bind_ledger = root.join("bind-ledger.json");
     let prompt_ledger = root.join("prompt-ledger.json");
@@ -71,8 +72,9 @@ fn issue924_agent_mcp_tools_bind_prompt_ward_and_read_real_state() {
 
 #[test]
 fn issue924_agent_mcp_tools_edges_fail_closed_without_writing() {
-    let root = Path::new("target/fsv/issue924_mcp_agent_tools/edges");
-    reset_root(root);
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue924_mcp_agent_tools", "edges").unwrap();
+    reset_root(&root);
     let state_path = root.join("agent-state.json");
     let edge_ledger = root.join("edge-ledger.json");
 
@@ -97,7 +99,7 @@ fn issue924_agent_mcp_tools_edges_fail_closed_without_writing() {
     assert_eq!(before_missing_agent, after_missing_agent);
     assert!(missing_agent.to_string().contains("missing bound agent"));
 
-    seed_agent_state(root, &state_path);
+    seed_agent_state(&root, &state_path);
     let before_teleport = state(&state_path, &edge_ledger);
     let teleport = call_mcp_agent_tool(
         SET_WARD_ENVELOPE_TOOL,

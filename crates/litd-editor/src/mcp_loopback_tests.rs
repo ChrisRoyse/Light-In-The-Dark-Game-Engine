@@ -6,8 +6,9 @@ use super::*;
 
 #[test]
 fn issue917_loopback_lists_tools_and_records_real_capability_call() {
-    let root = Path::new("target/fsv/issue917_mcp_loopback/unit");
-    reset_root(root);
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue917_mcp_loopback", "unit").unwrap();
+    reset_root(&root);
     let ledger_path = root.join("loopback-ledger.json");
     let before = state(&ledger_path);
     println!("issue917 before {before}");
@@ -65,8 +66,9 @@ fn issue917_loopback_lists_tools_and_records_real_capability_call() {
 
 #[test]
 fn issue917_loopback_edges_fail_closed_without_writing() {
-    let root = Path::new("target/fsv/issue917_mcp_loopback/edges");
-    reset_root(root);
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue917_mcp_loopback", "edges").unwrap();
+    reset_root(&root);
     let ledger_path = root.join("edge-ledger.json");
 
     let before_bad_version = state(&ledger_path);

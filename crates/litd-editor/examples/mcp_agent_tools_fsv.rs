@@ -1,4 +1,4 @@
-use std::{env, fs, path::PathBuf};
+use std::fs;
 
 use litd_editor::mcp_agent_tools::{
     BIND_AGENT_TOOL, READ_AGENTS_TOOL, SET_PROMPT_MODEL_TOOL, SET_WARD_ENVELOPE_TOOL,
@@ -19,13 +19,11 @@ struct Issue924Fsv {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let root = env::var_os("LITD_MCP_AGENT_TOOLS_FSV_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("target/fsv/issue924_mcp_agent_tools/manual"));
-    if root.exists() {
-        fs::remove_dir_all(&root)?;
-    }
-    fs::create_dir_all(&root)?;
+    let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
+        "LITD_MCP_AGENT_TOOLS_FSV_ROOT",
+        "issue924_mcp_agent_tools",
+        "manual",
+    )?;
 
     let state_path = root.join("agent-state.json");
     let bind_ledger = root.join("bind-ledger.json");
@@ -100,10 +98,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if read_json::<Issue924Fsv>(&report_path)? != fsv {
         return Err(format!("report readback mismatch at {}", report_path.display()).into());
     }
+    let report_readback = fsv_run.record_json_file(&report_path)?;
     println!(
         "issue924 mcp_agent_tools_fsv report={} report_sha256={} state_sha256={} bind_ledger_sha256={} prompt_ledger_sha256={} ward_ledger_sha256={}",
         report_path.display(),
-        sha256_file(&report_path)?,
+        report_readback.sha256,
         sha256_file(&state_path)?,
         sha256_file(&bind_ledger)?,
         sha256_file(&prompt_ledger)?,

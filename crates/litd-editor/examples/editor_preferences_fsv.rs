@@ -1,4 +1,4 @@
-use std::{env, fs, path::PathBuf};
+use std::{fs, path::PathBuf};
 
 use litd_editor::{
     editor_preferences::{
@@ -12,14 +12,16 @@ use serde_json::json;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let path = env::var("LITD_EDITOR_PREFERENCES_FSV")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("target/fsv/issue1221_preferences/manual-fsv.json"));
+    let (fsv_run, path) = litd_editor::fsv_support::artifact_path_from_env(
+        "LITD_EDITOR_PREFERENCES_FSV",
+        "issue1221_preferences",
+        "manual-fsv.json",
+    )?;
     let before_artifact = path_state(&path);
     let root = path
         .parent()
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("target/fsv/issue1221_preferences"));
+        .ok_or("issue1221 FSV output path has no parent")?;
     fs::create_dir_all(&root)?;
     let prefs_path = root.join("preferences.json");
     let aster_dir = root.join("autosave-aster");
@@ -77,7 +79,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "after": {"artifact": {"exists": false, "bytes": 0}}
     });
     write_document_with_final_state(&path, &mut snapshot)?;
-    println!("wrote preferences FSV to {}", path.display());
+    let report_readback = fsv_run.record_json_file(&path)?;
+    println!(
+        "wrote preferences FSV to {} sha256={}",
+        path.display(),
+        report_readback.sha256
+    );
     println!(
         "recovered fingerprint={} autosave_status={:?}",
         recovered.recovered_fingerprint, autosave_write.status

@@ -1,8 +1,9 @@
 use std::{
+    ffi::OsStr,
     fs,
     fs::OpenOptions,
     io::{self, Write},
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
     process,
     sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
@@ -14,25 +15,24 @@ use serde_json::{Value, json};
 static RUN_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Debug, Clone)]
-pub(crate) struct FsvRun {
+pub struct FsvRun {
     issue_slug: String,
     run_id: String,
     run_dir: PathBuf,
-    report_path: PathBuf,
     latest_manifest_path: PathBuf,
 }
 
 #[derive(Debug)]
-pub(crate) struct FsvReportReadback {
-    pub(crate) path: PathBuf,
-    pub(crate) bytes: Vec<u8>,
-    pub(crate) sha256: String,
-    pub(crate) json: Value,
-    pub(crate) latest_manifest_path: PathBuf,
-    pub(crate) manifest: Value,
+pub struct FsvReportReadback {
+    pub path: PathBuf,
+    pub bytes: Vec<u8>,
+    pub sha256: String,
+    pub json: Value,
+    pub latest_manifest_path: PathBuf,
+    pub manifest: Value,
 }
 
-pub(crate) fn begin_issue_run(issue_slug: &str) -> io::Result<FsvRun> {
+pub fn begin_issue_run(issue_slug: &str) -> io::Result<FsvRun> {
     let run_id = format!(
         "run-{}-{}-{}",
         unix_nanos(),
@@ -42,7 +42,7 @@ pub(crate) fn begin_issue_run(issue_slug: &str) -> io::Result<FsvRun> {
     begin_issue_run_with_id(issue_slug, &run_id)
 }
 
-pub(crate) fn begin_issue_run_with_id(issue_slug: &str, run_id: &str) -> io::Result<FsvRun> {
+pub fn begin_issue_run_with_id(issue_slug: &str, run_id: &str) -> io::Result<FsvRun> {
     validate_id("issue_slug", issue_slug)?;
     validate_id("run_id", run_id)?;
     let root = issue_root(issue_slug);
@@ -52,18 +52,16 @@ pub(crate) fn begin_issue_run_with_id(issue_slug: &str, run_id: &str) -> io::Res
     fs::create_dir_all(&runs_dir)?;
     let run_dir = runs_dir.join(run_id);
     fs::create_dir(&run_dir)?;
-    let report_path = run_dir.join("manual-fsv-report.json");
     let latest_manifest_path = root.join("latest-manifest.json");
     Ok(FsvRun {
         issue_slug: issue_slug.to_string(),
         run_id: run_id.to_string(),
         run_dir,
-        report_path,
         latest_manifest_path,
     })
 }
 
-pub(crate) fn issue_root(issue_slug: &str) -> PathBuf {
+pub fn issue_root(issue_slug: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("..")
@@ -73,22 +71,62 @@ pub(crate) fn issue_root(issue_slug: &str) -> PathBuf {
 }
 
 impl FsvRun {
-    pub(crate) fn run_id(&self) -> &str {
+    pub fn run_id(&self) -> &str {
         &self.run_id
     }
 
-    pub(crate) fn run_dir(&self) -> &Path {
+    pub fn run_dir(&self) -> &Path {
         &self.run_dir
     }
 
-    pub(crate) fn report_path(&self) -> &Path {
-        &self.report_path
+    pub fn report_path(&self) -> PathBuf {
+        self.run_dir.join("manual-fsv-report.json")
     }
 
-    pub(crate) fn write_report(&self, report: &Value) -> io::Result<FsvReportReadback> {
+    pub fn latest_manifest_path(&self) -> &Path {
+        &self.latest_manifest_path
+    }
+
+    pub fn artifact_path(&self, relative_path: &str) -> io::Result<PathBuf> {
+        validate_relative_artifact_path(relative_path)?;
+        Ok(self.run_dir.join(relative_path))
+    }
+
+    pub fn artifact_dir(&self, relative_path: &str) -> io::Result<PathBuf> {
+        validate_relative_artifact_path(relative_path)?;
+        let path = self.run_dir.join(relative_path);
+        fs::create_dir_all(&path)?;
+        Ok(path)
+    }
+
+    pub fn write_report(&self, report: &Value) -> io::Result<FsvReportReadback> {
+        self.write_json_artifact("manual-fsv-report.json", report)
+    }
+
+    pub fn write_json_artifact(
+        &self,
+        relative_path: &str,
+        report: &Value,
+    ) -> io::Result<FsvReportReadback> {
+        let report_path = self.artifact_path(relative_path)?;
+        self.write_json_file(&report_path, report)
+    }
+
+    pub fn write_json_file(&self, path: &Path, report: &Value) -> io::Result<FsvReportReadback> {
+        let relative_path = self.relative_artifact_path(path)?;
         let bytes = serde_json::to_vec_pretty(report).map_err(invalid_data)?;
-        write_create_new(&self.report_path, &bytes)?;
-        let report_bytes = fs::read(&self.report_path)?;
+        let report_path = self.artifact_path(&relative_path)?;
+        if let Some(parent) = report_path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        write_create_new(&report_path, &bytes)?;
+        self.record_json_file(&report_path)
+    }
+
+    pub fn record_json_file(&self, path: &Path) -> io::Result<FsvReportReadback> {
+        let relative_path = self.relative_artifact_path(path)?;
+        let report_path = self.artifact_path(&relative_path)?;
+        let report_bytes = fs::read(&report_path)?;
         let report_json: Value = serde_json::from_slice(&report_bytes).map_err(invalid_data)?;
         let report_sha256 = sha256_hex(&report_bytes);
         let manifest = json!({
@@ -96,7 +134,7 @@ impl FsvRun {
             "issue_slug": self.issue_slug,
             "run_id": self.run_id,
             "run_dir": self.run_dir.display().to_string(),
-            "report_path": self.report_path.display().to_string(),
+            "report_path": report_path.display().to_string(),
             "report_bytes": report_bytes.len(),
             "report_sha256": report_sha256,
             "written_at_unix_nanos": unix_nanos(),
@@ -119,14 +157,30 @@ impl FsvRun {
                 "latest FSV manifest readback hash does not match report bytes",
             ));
         }
+        if manifest_json["report_path"] != report_path.display().to_string() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "latest FSV manifest readback points at the wrong report_path",
+            ));
+        }
         Ok(FsvReportReadback {
-            path: self.report_path.clone(),
+            path: report_path,
             bytes: report_bytes,
             sha256: report_sha256,
             json: report_json,
             latest_manifest_path: self.latest_manifest_path.clone(),
             manifest: manifest_json,
         })
+    }
+
+    fn relative_artifact_path(&self, path: &Path) -> io::Result<String> {
+        let relative_path = path.strip_prefix(&self.run_dir).map_err(|_| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "FSV artifact path is outside the immutable run directory",
+            )
+        })?;
+        normalize_relative_path(relative_path)
     }
 }
 
@@ -144,6 +198,92 @@ fn validate_id(field: &str, value: &str) -> io::Result<()> {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             format!("{field} contains unsafe path characters"),
+        ));
+    }
+    Ok(())
+}
+
+fn normalize_relative_path(path: &Path) -> io::Result<String> {
+    let mut segments = Vec::new();
+    for component in path.components() {
+        let Component::Normal(segment) = component else {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "artifact path contains unsafe path components",
+            ));
+        };
+        validate_path_segment(segment)?;
+        let segment = segment.to_str().ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "artifact path segment must be valid UTF-8",
+            )
+        })?;
+        segments.push(segment.to_string());
+    }
+    if segments.is_empty() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "artifact path must contain a file or directory name",
+        ));
+    }
+    Ok(segments.join("/"))
+}
+
+fn validate_relative_artifact_path(value: &str) -> io::Result<()> {
+    if value.is_empty() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "artifact path must be non-empty",
+        ));
+    }
+    let path = Path::new(value);
+    if path.is_absolute() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "artifact path must be relative",
+        ));
+    }
+    let mut segment_count = 0;
+    for component in path.components() {
+        let Component::Normal(segment) = component else {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "artifact path contains unsafe path components",
+            ));
+        };
+        validate_path_segment(segment)?;
+        segment_count += 1;
+    }
+    if segment_count == 0 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "artifact path must contain a file or directory name",
+        ));
+    }
+    Ok(())
+}
+
+fn validate_path_segment(segment: &OsStr) -> io::Result<()> {
+    let Some(segment) = segment.to_str() else {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "artifact path segment must be valid UTF-8",
+        ));
+    };
+    if segment.is_empty() || segment == "." || segment == ".." {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "artifact path contains unsafe path segment",
+        ));
+    }
+    if !segment
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-' || byte == b'.')
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "artifact path segment contains unsafe characters",
         ));
     }
     Ok(())
@@ -208,27 +348,49 @@ fn issue1344_immutable_fsv_runs_preserve_historical_reports() {
     let unsafe_slug = begin_issue_run_with_id("../bad", "run-edge").unwrap_err();
     let empty_run = begin_issue_run_with_id(slug, "").unwrap_err();
     let duplicate_run = begin_issue_run_with_id(slug, first.run_id()).unwrap_err();
+    let unsafe_artifact = first.artifact_path("../bad.json").unwrap_err();
+    let unsafe_nested = first
+        .write_json_artifact("manual/../bad.json", &json!({"bad": true}))
+        .unwrap_err();
     assert_eq!(unsafe_slug.kind(), io::ErrorKind::InvalidInput);
     assert_eq!(empty_run.kind(), io::ErrorKind::InvalidInput);
     assert_eq!(duplicate_run.kind(), io::ErrorKind::AlreadyExists);
+    assert_eq!(unsafe_artifact.kind(), io::ErrorKind::InvalidInput);
+    assert_eq!(unsafe_nested.kind(), io::ErrorKind::InvalidInput);
+
+    let custom = begin_issue_run(slug).unwrap();
+    let custom_readback = custom
+        .write_json_artifact("manual/custom-fsv.json", &json!({"sequence": "custom"}))
+        .unwrap();
+    assert_eq!(custom_readback.json["sequence"], "custom");
+    assert!(
+        custom_readback
+            .path
+            .ends_with(Path::new("manual").join("custom-fsv.json"))
+    );
 
     let after = artifact_state(slug);
     println!(
-        "ISSUE1344_IMMUTABLE_FSV_READBACK before={} after={} first_path={} first_sha256={} second_path={} second_sha256={} latest_manifest={} latest_run_id={} unsafe_slug_error={} empty_run_error={} duplicate_run_error={}",
+        "ISSUE1344_IMMUTABLE_FSV_READBACK before={} after={} first_path={} first_sha256={} second_path={} second_sha256={} custom_path={} custom_sha256={} latest_manifest={} latest_run_id={} unsafe_slug_error={} empty_run_error={} duplicate_run_error={} unsafe_artifact_error={} unsafe_nested_error={}",
         before,
         after,
         first_readback.path.display(),
         first_readback.sha256,
         second_readback.path.display(),
         second_readback.sha256,
+        custom_readback.path.display(),
+        custom_readback.sha256,
         second_readback.latest_manifest_path.display(),
-        second_readback.manifest["run_id"],
+        custom_readback.manifest["run_id"],
         unsafe_slug.kind(),
         empty_run.kind(),
         duplicate_run.kind(),
+        unsafe_artifact.kind(),
+        unsafe_nested.kind(),
     );
 }
 
+#[cfg(test)]
 fn artifact_state(slug: &str) -> Value {
     let root = issue_root(slug);
     let runs_dir = root.join("runs");

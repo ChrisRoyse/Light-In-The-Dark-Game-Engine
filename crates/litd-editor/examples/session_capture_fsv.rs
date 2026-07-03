@@ -1,5 +1,5 @@
 use litd_hash::sha256_hex;
-use std::{env, fs, path::PathBuf};
+use std::fs;
 
 use litd_editor::{
     asset_products::assign_vault_model_to_unit,
@@ -22,11 +22,11 @@ use serde_json::json;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let root = env_path(
+    let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
         "LITD_ISSUE1186_FSV_ROOT",
-        "target/fsv/issue1186_session_capture/manual",
-    );
-    fs::create_dir_all(&root)?;
+        "issue1186_session_capture",
+        "manual",
+    )?;
     let aster_dir = root.join("aster");
     let ledger_path = root.join("session-capture-ledger.json");
     let artifact_path = root.join("issue1186-session-capture-readback.json");
@@ -110,11 +110,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if artifact_readback != artifact_bytes {
         return Err(format!("artifact readback mismatch at {}", artifact_path.display()).into());
     }
+    let report_readback = fsv_run.record_json_file(&artifact_path)?;
     println!(
         "wrote issue1186 session-capture FSV artifact={} bytes={} artifact_sha={} ledger_sha={}",
         artifact_path.display(),
         artifact_readback.len(),
-        sha256_hex(&artifact_readback),
+        report_readback.sha256,
         aster.sha256
     );
     Ok(())
@@ -302,10 +303,4 @@ fn fixture_document(
         })?;
     assign_vault_model_to_unit(&mut document, "unit_playtest_hero", &record)?;
     Ok(document)
-}
-
-fn env_path(name: &str, default_path: &str) -> PathBuf {
-    env::var(name)
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(default_path))
 }

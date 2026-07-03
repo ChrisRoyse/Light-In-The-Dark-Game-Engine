@@ -10,8 +10,9 @@ use super::*;
 
 #[test]
 fn issue920_trigger_mcp_tools_author_graph_sound_and_read_real_state() {
-    let root = Path::new("target/fsv/issue920_mcp_trigger_tools/unit");
-    reset_root(root);
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue920_mcp_trigger_tools", "unit").unwrap();
+    reset_root(&root);
     let state_path = root.join("trigger-state.json");
     let record_path = root.join("sound-record.ron");
     let runtime_path = root.join("sound-runtime.json");
@@ -176,12 +177,13 @@ fn issue920_trigger_mcp_tools_author_graph_sound_and_read_real_state() {
 
 #[test]
 fn issue920_trigger_mcp_tools_edges_fail_closed_without_writing() {
-    let root = Path::new("target/fsv/issue920_mcp_trigger_tools/edges");
-    reset_root(root);
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue920_mcp_trigger_tools", "edges").unwrap();
+    reset_root(&root);
     let state_path = root.join("trigger-state.json");
     let record_path = root.join("sound-record.ron");
-    seed_trigger_state(root, &state_path);
-    seed_sound_record(root, &record_path);
+    seed_trigger_state(&root, &state_path);
+    seed_sound_record(&root, &record_path);
     let edge_ledger = root.join("edge-ledger.json");
 
     let before_missing_ref = trigger_state(&state_path, &edge_ledger);

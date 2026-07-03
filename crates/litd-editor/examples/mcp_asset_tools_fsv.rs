@@ -1,4 +1,4 @@
-use std::{env, fs, path::PathBuf};
+use std::fs;
 
 use litd_editor::mcp_asset_tools::{
     CONFORM_INGEST_BUDGET_TOOL, GENERATE_IMPORT_ASSET_TOOL, READ_ASSETS_TOOL,
@@ -21,13 +21,11 @@ struct Issue925Fsv {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let root = env::var_os("LITD_MCP_ASSET_TOOLS_FSV_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("target/fsv/issue925_mcp_asset_tools/manual"));
-    if root.exists() {
-        fs::remove_dir_all(&root)?;
-    }
-    fs::create_dir_all(&root)?;
+    let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
+        "LITD_MCP_ASSET_TOOLS_FSV_ROOT",
+        "issue925_mcp_asset_tools",
+        "manual",
+    )?;
 
     let state_path = root.join("asset-state.json");
     let asset_ledger = root.join("asset-ledger.json");
@@ -101,10 +99,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if read_json::<Issue925Fsv>(&report_path)? != fsv {
         return Err(format!("report readback mismatch at {}", report_path.display()).into());
     }
+    let report_readback = fsv_run.record_json_file(&report_path)?;
     println!(
         "issue925 mcp_asset_tools_fsv report={} report_sha256={} state_sha256={} asset_ledger_sha256={} prep_ledger_sha256={} budget_ledger_sha256={}",
         report_path.display(),
-        sha256_file(&report_path)?,
+        report_readback.sha256,
         sha256_file(&state_path)?,
         sha256_file(&asset_ledger)?,
         sha256_file(&prep_ledger)?,

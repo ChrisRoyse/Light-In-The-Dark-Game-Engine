@@ -17,17 +17,15 @@ mod tests {
         load_runtime_locked_package,
     };
     use serde_json::json;
-    use std::{
-        fs,
-        path::{Path, PathBuf},
-    };
+    use std::fs;
 
     use super::stable_fingerprint;
 
     #[test]
     fn issue1314_editor_mcp_and_engine_package_fingerprints_match_on_real_package() {
-        let root = fsv_root();
-        fs::create_dir_all(&root).expect("create issue1314 FSV root");
+        let fsv_run = litd_engine::fsv_artifacts::begin_issue_run("issue1314_hash_dedup")
+            .expect("create issue1314 FSV run");
+        let root = fsv_run.run_dir();
         let package_path = root.join("issue1314-shared-hash.litdgame.json");
         let tampered_path = root.join("issue1314-tampered.litdgame.json");
         let empty_path = root.join("issue1314-empty.litdgame.json");
@@ -177,13 +175,11 @@ mod tests {
                 }
             ]
         });
-        fs::write(
-            &report_path,
-            serde_json::to_vec_pretty(&report).expect("encode report"),
-        )
-        .expect("write report");
-        let report_readback = fs::read(&report_path).expect("read report");
-        assert!(!report_readback.is_empty());
+        let report_readback = fsv_run
+            .write_json_file(&report_path, &report)
+            .expect("write report");
+        assert_eq!(report_readback.json["issue"], json!(1314));
+        assert!(!report_readback.bytes.is_empty());
         println!(
             "issue1314 happy after_load package={} runtime={} manifest_ok={} sha={} bytes={} report={}",
             readback.package_id,
@@ -191,7 +187,7 @@ mod tests {
             readback.manifest_integrity_verified,
             readback.package_sha256,
             readback.package_bytes,
-            report_path.display()
+            report_readback.path.display()
         );
     }
 
@@ -223,15 +219,5 @@ mod tests {
             "assets": assets,
             "manifest_fingerprint": manifest_fingerprint
         })
-    }
-
-    fn fsv_root() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .ancestors()
-            .nth(2)
-            .expect("litd-editor-mcp is under workspace crates")
-            .join("target")
-            .join("fsv")
-            .join("issue1314_hash_dedup")
     }
 }

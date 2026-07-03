@@ -19,9 +19,11 @@ const MOUNTAINSIDE_GLTF: &str = "sources/polyhaven/models/mountainside/2k/mounta
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let path = env::var("LITD_ASSET_CONSTELLATIONS_FSV")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("target/fsv/issue1233_asset_constellations/fsv.json"));
+    let (fsv_run, path) = litd_editor::fsv_support::artifact_path_from_env(
+        "LITD_ASSET_CONSTELLATIONS_FSV",
+        "issue1233_asset_constellations",
+        "fsv.json",
+    )?;
     let before = path_state(&path);
 
     let records = real_records(&[
@@ -69,7 +71,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     write_document_with_final_state(&path, document)?;
-    println!("wrote asset constellation FSV to {}", path.display());
+    let report_readback = fsv_run.record_json_file(&path)?;
+    println!(
+        "wrote asset constellation FSV to {} sha256={}",
+        path.display(),
+        report_readback.sha256
+    );
     Ok(())
 }
 

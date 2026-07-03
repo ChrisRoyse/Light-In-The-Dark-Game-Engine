@@ -1,5 +1,5 @@
 use litd_hash::sha256_hex;
-use std::{env, fs, path::PathBuf};
+use std::fs;
 
 use litd_editor::{
     asset_products::{MODEL_SOURCE_SHA256_PROPERTY, assign_vault_model_to_unit},
@@ -19,11 +19,11 @@ use serde_json::json;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let root = env_path(
+    let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
         "LITD_ISSUE1187_FSV_ROOT",
-        "target/fsv/issue1187_quick_share/manual",
-    );
-    fs::create_dir_all(&root)?;
+        "issue1187_quick_share",
+        "manual",
+    )?;
     let aster_dir = root.join("aster");
     let package_path = root.join("ember-quick-share.litdgame.json");
     let ledger_path = root.join("quick-share-ledger.json");
@@ -123,10 +123,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if artifact_readback != artifact_bytes {
         return Err(format!("artifact readback mismatch at {}", artifact_path.display()).into());
     }
+    let report_readback = fsv_run.record_json_file(&artifact_path)?;
     println!(
-        "wrote issue1187 quick-share FSV artifact={} bytes={} package_sha={} ledger_sha={}",
+        "wrote issue1187 quick-share FSV artifact={} bytes={} artifact_sha={} package_sha={} ledger_sha={}",
         artifact_path.display(),
         artifact_readback.len(),
+        report_readback.sha256,
         writeback.sha256,
         ledger_readback.sha256
     );
@@ -281,10 +283,4 @@ fn fixture_document() -> Result<EditorDocument, EngineError> {
         })?;
     assign_vault_model_to_unit(&mut document, "unit_playtest_hero", &record)?;
     Ok(document)
-}
-
-fn env_path(name: &str, default_path: &str) -> PathBuf {
-    env::var(name)
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(default_path))
 }

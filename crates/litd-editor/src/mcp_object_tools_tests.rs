@@ -6,8 +6,9 @@ use super::*;
 
 #[test]
 fn issue919_object_mcp_tools_build_edit_tables_and_read_real_document() {
-    let root = Path::new("target/fsv/issue919_mcp_object_tools/unit");
-    reset_root(root);
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue919_mcp_object_tools", "unit").unwrap();
+    reset_root(&root);
     let document_path = root.join("object-document.json");
     let copy_ledger = root.join("copy-ledger.json");
     let delta_ledger = root.join("delta-ledger.json");
@@ -117,10 +118,11 @@ fn issue919_object_mcp_tools_build_edit_tables_and_read_real_document() {
 
 #[test]
 fn issue919_object_mcp_tools_edges_fail_closed_without_writing() {
-    let root = Path::new("target/fsv/issue919_mcp_object_tools/edges");
-    reset_root(root);
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue919_mcp_object_tools", "edges").unwrap();
+    reset_root(&root);
     let document_path = root.join("object-document.json");
-    seed_document(&document_path, root);
+    seed_document(&document_path, &root);
     let edge_ledger = root.join("edge-ledger.json");
 
     let before_duplicate = state(&document_path, &edge_ledger);

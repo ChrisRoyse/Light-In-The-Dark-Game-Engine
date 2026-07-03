@@ -1,4 +1,4 @@
-use std::{env, fs, path::PathBuf};
+use std::{fs, path::PathBuf};
 
 use litd_editor::{
     animation_catalog::{
@@ -15,9 +15,11 @@ const GATE_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let path = env::var("LITD_ANIMATION_CATALOG_FSV")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("target/fsv/issue1235_animation_catalog/fsv.json"));
+    let (fsv_run, path) = litd_editor::fsv_support::artifact_path_from_env(
+        "LITD_ANIMATION_CATALOG_FSV",
+        "issue1235_animation_catalog",
+        "fsv.json",
+    )?;
     let before = path_state(&path);
 
     let stan = real_record(STAN_GLTF)?;
@@ -115,7 +117,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     write_document_with_final_state(&path, document)?;
-    println!("wrote animation catalog FSV to {}", path.display());
+    let report_readback = fsv_run.record_json_file(&path)?;
+    println!(
+        "wrote animation catalog FSV to {} sha256={}",
+        path.display(),
+        report_readback.sha256
+    );
     Ok(())
 }
 

@@ -1,13 +1,15 @@
 use litd_hash::sha256_hex;
-use std::{env, fs, path::PathBuf};
+use std::fs;
 
 use litd_editor::vfx_editor::EditorVfxRuntime;
 use serde_json::json;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let root = env::var("LITD_EDITOR_VFX_FSV_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("target/fsv/issue748_vfx_editor/manual"));
+    let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
+        "LITD_EDITOR_VFX_FSV_ROOT",
+        "issue748_vfx_editor",
+        "manual",
+    )?;
     let store_root = root.join("store");
     fs::create_dir_all(&store_root)?;
     let mut runtime = EditorVfxRuntime::with_store_root(&store_root)?;
@@ -93,12 +95,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let report_bytes = serde_json::to_vec_pretty(&report)?;
     fs::write(&report_path, &report_bytes)?;
     let persisted = fs::read(&report_path)?;
-    let report_sha = sha256_hex(&persisted);
+    let report_readback = fsv_run.record_json_file(&report_path)?;
     println!(
         "issue748 editor_vfx_editor_fsv report={} report_bytes={} report_sha256={} object={} object_sha256={} preview={} preview_sha256={} particles={} draw_calls={} lit_ratio={}",
         report_path.display(),
         persisted.len(),
-        report_sha,
+        report_readback.sha256,
         happy_save.object_path,
         sha256_hex(&object_bytes),
         happy_preview.image_path,

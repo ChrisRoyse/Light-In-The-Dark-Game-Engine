@@ -1,7 +1,4 @@
-use std::{
-    env, fs, io,
-    path::{Path, PathBuf},
-};
+use std::{fs, io, path::Path};
 
 use litd_editor::{
     asset_products::{AssetProduct, product_from_vault_record},
@@ -18,9 +15,11 @@ const FOOTSTEP_OGG: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.og
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let path = env::var("LITD_GLTF_ASSET_IMPORT_FSV")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("target/fsv/issue1099_gltf_import/fsv.json"));
+    let (fsv_run, path) = litd_editor::fsv_support::artifact_path_from_env(
+        "LITD_GLTF_ASSET_IMPORT_FSV",
+        "issue1099_gltf_import",
+        "fsv.json",
+    )?;
     let catalog = AssetVaultCatalog::load_default()?;
     let before = source_truth_state(&catalog, &path)?;
 
@@ -58,7 +57,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .into());
     }
-    println!("wrote glTF asset import FSV to {}", path.display());
+    let report_readback = fsv_run.record_json_file(&path)?;
+    println!(
+        "wrote glTF asset import FSV to {} sha256={}",
+        path.display(),
+        report_readback.sha256
+    );
     Ok(())
 }
 

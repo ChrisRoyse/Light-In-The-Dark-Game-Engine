@@ -1,4 +1,4 @@
-use std::{fs, path::Path};
+use std::fs;
 
 use litd_engine::render::vfx::write_effect_to_content_store;
 
@@ -7,26 +7,27 @@ use crate::vfx_text_generation::{VfxTextGenerationRequest, generate_vfx_text_pro
 
 #[test]
 fn vfx_library_search_dedup_and_edges_read_real_state() {
-    let root = Path::new("target/fsv/issue750_vfx_library/unit");
-    let _ = fs::remove_dir_all(root);
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue750_vfx_library", "unit").unwrap();
+    let _ = fs::remove_dir_all(&root);
     let store_root = root.join("store");
     let state_path = root.join("ledger.json");
     let aster_dir = root.join("aster");
 
     let inputs = vec![
         generated_input(
-            root,
+            &root,
             &store_root,
             "fire-a",
             "a fiery explosion with rising embers",
         ),
         generated_input(
-            root,
+            &root,
             &store_root,
             "fire-b",
             "a fiery explosion with 32768 particles and rising embers",
         ),
-        generated_input(root, &store_root, "lightning-a", "a lightning bolt strike"),
+        generated_input(&root, &store_root, "lightning-a", "a lightning bolt strike"),
     ];
     let before_objects = count_store_objects(&store_root);
     println!("issue750 library before store_objects={before_objects}");

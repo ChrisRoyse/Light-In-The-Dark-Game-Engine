@@ -8,8 +8,9 @@ const SHA_A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 #[test]
 fn issue925_asset_mcp_tools_generate_prepare_budget_and_read_real_state() {
-    let root = Path::new("target/fsv/issue925_mcp_asset_tools/unit");
-    reset_root(root);
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue925_mcp_asset_tools", "unit").unwrap();
+    reset_root(&root);
     let state_path = root.join("asset-state.json");
     let asset_ledger = root.join("asset-ledger.json");
     let prep_ledger = root.join("prep-ledger.json");
@@ -72,8 +73,9 @@ fn issue925_asset_mcp_tools_generate_prepare_budget_and_read_real_state() {
 
 #[test]
 fn issue925_asset_mcp_tools_edges_fail_closed_without_writing() {
-    let root = Path::new("target/fsv/issue925_mcp_asset_tools/edges");
-    reset_root(root);
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue925_mcp_asset_tools", "edges").unwrap();
+    reset_root(&root);
     let state_path = root.join("asset-state.json");
     let edge_ledger = root.join("edge-ledger.json");
 
@@ -117,7 +119,7 @@ fn issue925_asset_mcp_tools_edges_fail_closed_without_writing() {
     assert_eq!(before_missing_asset, after_missing_asset);
     assert!(missing_asset.to_string().contains("missing asset"));
 
-    seed_asset_preparation(root, &state_path);
+    seed_asset_preparation(&root, &state_path);
     let before_over_budget = state(&state_path, &edge_ledger);
     let over_budget = call_mcp_asset_tool(
         CONFORM_INGEST_BUDGET_TOOL,

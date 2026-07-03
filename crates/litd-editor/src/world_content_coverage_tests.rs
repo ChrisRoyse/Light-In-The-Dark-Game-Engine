@@ -141,8 +141,8 @@ fn invalid_specs_and_vectors_fail_closed() {
 
 #[test]
 fn coverage_ledger_persists_to_aster_and_reads_back() {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/fsv-tests/issue1202_world_content_coverage");
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue1202_world_content_coverage", "unit").unwrap();
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
     let state_path = root.join("coverage-ledger.json");

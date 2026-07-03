@@ -1,5 +1,5 @@
 use litd_hash::sha256_hex;
-use std::{env, fs, path::PathBuf};
+use std::fs;
 
 use litd_editor::vfx_text_generation::{
     VfxTextGenerationRequest, generate_and_store_vfx_text_effect, read_vfx_text_generation_ledger,
@@ -17,15 +17,15 @@ use litd_engine::{
 use serde_json::json;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let root = env::var("LITD_EDITOR_VFX_TEXT_FSV_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("target/fsv/issue749_vfx_text_generation/manual"));
+    let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
+        "LITD_EDITOR_VFX_TEXT_FSV_ROOT",
+        "issue749_vfx_text_generation",
+        "manual",
+    )?;
     let store_root = root.join("store");
     let aster_dir = root.join("aster");
     let state_path = root.join("vfx-text-generation-ledger.json");
     let preview_path = root.join("vfx-text-generation-preview.bmp");
-    fs::create_dir_all(&root)?;
-
     let happy_before = state_snapshot(&store_root, &aster_dir, "issue749-manual-ledger");
     let stored = generate_and_store_vfx_text_effect(
         &state_path,
@@ -190,11 +190,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let report_bytes = serde_json::to_vec_pretty(&report)?;
     fs::write(&report_path, &report_bytes)?;
     let persisted = fs::read(&report_path)?;
+    let report_readback = fsv_run.record_json_file(&report_path)?;
     println!(
         "issue749 vfx_text_generation_fsv report={} report_bytes={} report_sha256={} object={} object_sha256={} ledger_seq={} ledger_sha256={} preview={} preview_sha256={} particles={} draw_calls={} lit_ratio={}",
         report_path.display(),
         persisted.len(),
-        sha256_hex(&persisted),
+        report_readback.sha256,
         effect_readback.object_path.display(),
         effect_readback.sha256,
         ledger_readback.seq,

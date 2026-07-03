@@ -1,4 +1,4 @@
-use std::{env, fs, path::PathBuf};
+use std::fs;
 
 use litd_editor::mcp_vfx_tools::{
     ATTACH_EFFECT_TOOL, DESCRIBE_EFFECT_TOOL, READ_VFX_TOOL, SET_PARTICLE_STACK_TOOL,
@@ -20,13 +20,11 @@ struct Issue922Fsv {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let root = env::var_os("LITD_MCP_VFX_TOOLS_FSV_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("target/fsv/issue922_mcp_vfx_tools/manual"));
-    if root.exists() {
-        fs::remove_dir_all(&root)?;
-    }
-    fs::create_dir_all(&root)?;
+    let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
+        "LITD_MCP_VFX_TOOLS_FSV_ROOT",
+        "issue922_mcp_vfx_tools",
+        "manual",
+    )?;
 
     let store_root = root.join("store");
     let describe_ledger = root.join("describe-ledger.json");
@@ -134,11 +132,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .into());
     }
-    let report_sha = sha256_file(&report_path)?;
+    let report_readback = fsv_run.record_json_file(&report_path)?;
     println!(
         "issue922 mcp_vfx_tools_fsv report={} report_sha256={} store_objects={} describe_ledger_sha256={} stack_ledger_sha256={} attach_ledger_sha256={}",
         report_path.display(),
-        report_sha,
+        report_readback.sha256,
         count_store_objects(&store_root),
         sha256_file(&describe_ledger)?,
         sha256_file(&stack_ledger)?,

@@ -27,9 +27,11 @@ use litd_engine::{
 use serde_json::{Value, json};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let root = std::env::var("LITD_ISSUE927_FSV_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("target/fsv/issue927_mcp_fsv_tools/manual"));
+    let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
+        "LITD_ISSUE927_FSV_ROOT",
+        "issue927_mcp_fsv_tools",
+        "manual",
+    )?;
     reset_root(&root)?;
     let paths = write_artifacts(&root)?;
     let before = file_state(&paths.world);
@@ -85,10 +87,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     let report_path = root.join("mcp-fsv-tools-fsv-readback.json");
     fs::write(&report_path, serde_json::to_vec_pretty(&report)?)?;
+    let report_readback = fsv_run.record_json_file(&report_path)?;
     println!(
         "issue927 mcp_fsv_tools_fsv report={} report_sha256={} world_sha256={} object_sha256={} project_sha256={} package_sha256={}",
         report_path.display(),
-        sha256(&fs::read(&report_path)?),
+        report_readback.sha256,
         sha256(&fs::read(&paths.world)?),
         sha256(&fs::read(&paths.object)?),
         sha256(&fs::read(&paths.project_state)?),
