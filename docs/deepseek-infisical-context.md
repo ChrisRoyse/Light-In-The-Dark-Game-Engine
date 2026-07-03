@@ -64,27 +64,30 @@ secret value.
 Latest Infisical source-of-truth readback:
 
 - Report:
-  `target\fsv\deepseek_doctrine_refresh\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260703-033758-595.json`
+  `target\fsv\infisical-secret-verification\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260703-042756-480.json`
 - SHA256:
-  `841dc4fb8cfe3b335c843c62fde365eeb6ed6290a8555fbf9b4f181450e3dd08`
+  `1aaefc3687ee78e0b6dd5d8397e8481a4d288bfce4b84a470adce4ed165607cc`
 - Status: `passed`
 - Secret source: project id `c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5`,
   environment `prod`, path `/gameeditor`, name
   `GAMEEDITOR_DEEPSEEK_API_KEY`
 - Sanitized readback: present, non-empty, direct Infisical read and injected
   process value hashes match
+- CLI readback: `infisical version 0.43.96`
 
 Latest DeepSeek provider acceptance readback:
 
 - Report:
-  `target\fsv\deepseek_doctrine_refresh\deepseek-api-verify-20260703-033820-432.json`
+  `target\fsv\deepseek-api-verification\deepseek-api-verify-20260703-042831-684.json`
 - SHA256:
-  `f7b9c709ddf393aee3e88a0ed49ab98b68d229d24d3b6aee614c82dd35b5c079`
+  `9d13336cac73efd3483284a96144cb6accaed16ba9c8cb1eae39d17e78b9d8a6`
 - Status: `failed`
 - Error: `DEEPSEEK_VERIFY_HTTP_FAILED`
 - HTTP status: `401`
 - Endpoint: `https://api.deepseek.com/chat/completions`
 - Model: `deepseek-v4-flash`
+- Sanitized provider body: authentication failure with the key fingerprint
+  redacted and `raw_secret_printed=false`
 - Interpretation: Infisical is settled and injection works, but DeepSeek
   currently rejects the stored key. Keep this tracked in #1343. Do not search
   for another key or open provider key pages unless the operator explicitly
@@ -105,6 +108,9 @@ DeepSeek uses an OpenAI-compatible chat-completions API:
 Do not add new GameEditor integrations using `deepseek-chat` or
 `deepseek-reasoner`; DeepSeek documents them as compatibility aliases scheduled
 for deprecation on 2026-07-24 15:59 UTC.
+
+The API contract above was rechecked against the official DeepSeek and
+Infisical documentation on 2026-07-03 before this context block was refreshed.
 
 ## Failure Rules
 
