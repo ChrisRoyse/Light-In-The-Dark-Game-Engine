@@ -9,6 +9,24 @@ use crate::{
 
 pub const SCREEN_SPACE_WGSL: &str = include_str!("screen_space.wgsl");
 
+#[path = "screen_space_gpu.rs"]
+mod screen_space_gpu;
+#[path = "screen_space_gpu_image.rs"]
+mod screen_space_gpu_image;
+#[path = "screen_space_gpu_input.rs"]
+mod screen_space_gpu_input;
+
+pub use screen_space_gpu::{
+    ScreenSpaceGpuFrame, ScreenSpaceGpuStats, render_screen_space_gpu,
+    render_screen_space_gpu_with_context,
+};
+pub use screen_space_gpu_image::{ScreenSpaceGpuImage, ScreenSpaceGpuMetrics};
+pub use screen_space_gpu_input::ScreenSpaceGpuInputImage;
+
+#[cfg(test)]
+#[path = "screen_space_gpu_tests.rs"]
+mod screen_space_gpu_tests;
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct SsaoSettings {
     pub enabled: bool,
