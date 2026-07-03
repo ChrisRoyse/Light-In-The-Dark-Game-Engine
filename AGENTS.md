@@ -83,6 +83,11 @@
 - Never pass the raw key as a shell argument, write it into a temporary file,
   paste it into issue text, or capture it in screenshots. Use Infisical CLI
   operations and the repo verification wrappers only.
+- If the operator explicitly requests provider-side rotation later, still do
+  not put the raw key in command-line arguments, shell history, screenshots,
+  repo files, or persisted temp files. Use an operator-approved secure
+  Infisical write path for that run, then immediately verify with the repo
+  wrappers and update #1343 with sanitized readback only.
 - To run a command with the key, use Infisical injection:
   `infisical run --projectId=c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5 --env=prod --path=/gameeditor -- <command>`.
 - To verify the key without leaking it, use the repo wrapper:

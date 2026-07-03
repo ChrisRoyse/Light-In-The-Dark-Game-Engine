@@ -1,8 +1,7 @@
 # GameEditor DeepSeek Infisical Context
 
 Updated: 2026-07-03. Latest source-of-truth verification: 2026-07-03
-16:03 America/Chicago. Latest doctrine refresh: 2026-07-03 16:42
-America/Chicago.
+16:03 America/Chicago. Latest doctrine refresh: 2026-07-03 17:36 -05:00.
 
 ## Source Of Truth
 
@@ -40,6 +39,20 @@ Code that needs DeepSeek must read only `GAMEEDITOR_DEEPSEEK_API_KEY` from the
 process environment after that injection. Do not add `.env` loading, alternate
 secret names, provider-page scraping, backup providers, fake keys, or fallback
 model paths.
+
+## Explicit Rotation Only
+
+The current key is already stored in Infisical. Future agents must not rotate it,
+search for another key, or ask the operator for the key again unless the
+operator explicitly requests provider-side rotation in that same conversation.
+
+If explicit rotation is requested, keep the same Infisical project id,
+environment, path, and secret name. Do not put the raw key in command-line
+arguments, shell history, repo files, screenshots, persisted temporary files, or
+issue text. Use an operator-approved secure Infisical write path for that run,
+then immediately run `scripts\verify-infisical-secret.ps1` and
+`scripts\verify-deepseek-api.ps1`. Update #1343 only with sanitized report
+paths, hashes, status codes, request ids, model ids, and error codes.
 
 ## Future Agent Contract
 
