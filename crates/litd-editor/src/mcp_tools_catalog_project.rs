@@ -8,9 +8,9 @@ use super::super::{
 pub(super) fn project_playtest_domain() -> McpToolDomainGroup {
     domain(
         "project_playtest",
-        "Project lifecycle, playtest, package, delivery, multiplayer, social, ranking, update, and moderation tools",
+        "Project lifecycle, playtest, package, delivery, multiplayer, social, ranking, update, moderation, and server browser tools",
         926,
-        &[738, 805, 1156, 1157, 1158, 1159, 1160, 1161, 1162, 1163],
+        &[738, 805, 1042, 1156, 1157, 1158, 1159, 1160, 1161, 1162, 1163],
         &["editor.play", "editor.project"],
         "egui://editor.project",
         &["litd.editor.play", "litd.editor.project"],
@@ -171,6 +171,12 @@ pub(super) fn project_playtest_domain() -> McpToolDomainGroup {
                 "editor.project.manage_moderation_safety",
                 "Manage local-first reports, sanctions, appeals, and server admin controls",
                 "egui://editor.project/moderation_safety",
+                "litd.editor.project.read_project",
+            ),
+            mut_tool(
+                "editor.project.manage_server_browser",
+                "Publish and query local-first public/private server browser listings",
+                "egui://editor.project/server_browser",
                 "litd.editor.project.read_project",
             ),
             read_tool(

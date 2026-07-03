@@ -30,6 +30,8 @@ mod mcp_project_tools_moderation;
 mod mcp_project_tools_multiplayer;
 #[path = "mcp_project_tools_publish.rs"]
 mod mcp_project_tools_publish;
+#[path = "mcp_project_tools_server_browser.rs"]
+mod mcp_project_tools_server_browser;
 #[path = "mcp_project_tools_social.rs"]
 mod mcp_project_tools_social;
 #[path = "mcp_project_tools_store.rs"]
@@ -78,6 +80,13 @@ pub use mcp_project_tools_multiplayer::{
     read_multiplayer_session_state,
 };
 use mcp_project_tools_publish::{package_project, publish_litdgame};
+use mcp_project_tools_server_browser::manage_server_browser;
+pub use mcp_project_tools_server_browser::{
+    SERVER_BROWSER_STATE_SCHEMA, SERVER_BROWSER_TOOL, ServerBrowserAction,
+    ServerBrowserListingRecord, ServerBrowserQueryRecord, ServerBrowserResultRecord,
+    ServerBrowserSort, ServerBrowserState, ServerBrowserStateReadback, ServerVisibility,
+    read_server_browser_state,
+};
 use mcp_project_tools_social::manage_social_graph;
 pub use mcp_project_tools_social::{
     AccountRecord, FriendshipRecord, FriendshipStatus, GameInviteRecord, GameInviteStatus,
@@ -140,6 +149,7 @@ pub fn call_mcp_project_tool(
         RANKINGS_REVIEWS_TOOL => manage_leaderboards_reviews(route, arguments),
         GAME_UPDATES_TOOL => manage_game_updates(route, arguments),
         MODERATION_SAFETY_TOOL => manage_moderation_safety(route, arguments),
+        SERVER_BROWSER_TOOL => manage_server_browser(route, arguments),
         READ_PROJECT_TOOL => read_project(route, arguments),
         other => Err(invalid_mcp_project(
             "tool_name",
@@ -513,3 +523,7 @@ mod admin_tests;
 #[cfg(test)]
 #[path = "mcp_project_roleplay_policy_tests.rs"]
 mod roleplay_policy_tests;
+
+#[cfg(test)]
+#[path = "mcp_project_server_browser_tests.rs"]
+mod server_browser_tests;
