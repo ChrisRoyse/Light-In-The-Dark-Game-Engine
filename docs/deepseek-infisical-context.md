@@ -1,7 +1,7 @@
 # GameEditor DeepSeek Infisical Context
 
 Updated: 2026-07-03. Latest source-of-truth verification: 2026-07-03
-15:37 America/Chicago.
+16:03 America/Chicago.
 
 ## Source Of Truth
 
@@ -75,9 +75,9 @@ secret value.
 Latest Infisical source-of-truth readback:
 
 - Report:
-  `target\fsv\deepseek_doctrine_refresh_20260703-153744\infisical-happy\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260703-153745-162.json`
+  `target\fsv\deepseek_doctrine_refresh_20260703-160334\infisical-happy\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260703-160334-506.json`
 - SHA256:
-  `6c058cf34246f499788d769ca3c9fc40334069178cd7dfea1abd37085155989e`
+  `44e70a893d592a1080310b3e55acdaec2284049e0264bff08947d476c851abf2`
 - Status: `passed`
 - Secret source: project id `c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5`,
   environment `prod`, path `/gameeditor`, name
@@ -100,9 +100,9 @@ Latest Infisical write readback:
 Latest DeepSeek provider acceptance readback:
 
 - Report:
-  `target\fsv\deepseek_doctrine_refresh_20260703-153744\provider-current\deepseek-api-verify-20260703-153748-649.json`
+  `target\fsv\deepseek_doctrine_refresh_20260703-160334\provider-current\deepseek-api-verify-20260703-160339-418.json`
 - SHA256:
-  `31e9337ce1dbc66543a6248780d21306d687abca0ead23ac88cc6ac7d9deca43`
+  `357fb301bf4a1643fc5111d6cc4952b4de24d2f36a663245002380b2d51e5a10`
 - Status: `failed`
 - Error: `DEEPSEEK_VERIFY_HTTP_FAILED`
 - HTTP status: `401`
@@ -119,29 +119,32 @@ Latest DeepSeek provider acceptance readback:
 Latest fail-closed edge readbacks:
 
 - Missing Infisical path:
-  `target\fsv\deepseek_doctrine_refresh_20260703-153744\missing-path-edge\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260703-153751-892.json`,
-  SHA256 `eda59e9de7a9b9d8ff1be01509129af7ba6d4f16913c2a564ec5873d416446ae`,
+  `target\fsv\deepseek_doctrine_refresh_20260703-160334\missing-path-edge\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260703-160353-541.json`,
+  SHA256 `b2842a61273592a94dddd09420824510acc1f3f2e959d43fb72893598429431f`,
   status `failed`, error `INFISICAL_VERIFY_GET_FAILED`.
 - Invalid secret name:
-  `target\fsv\deepseek_doctrine_refresh_20260703-153744\invalid-secret-name-edge\infisical-secret-verify-1BAD_SECRET_NAME-20260703-153753-068.json`,
-  SHA256 `4615ff0f5e5f1b36c4e1c53ea6f906b2f008112d315ba2f940bc6553d9f09223`,
+  `target\fsv\deepseek_doctrine_refresh_20260703-160334\invalid-secret-name-edge\infisical-secret-verify-1BAD_SECRET_NAME-20260703-160408-109.json`,
+  SHA256 `1d1a95f15b3d0e2903c6f7fa761578188f73f229210e4bfe99a8f6e8a0ede47d`,
   status `failed`, error `INFISICAL_VERIFY_INVALID_SECRET_NAME`.
 - Legacy model id:
-  `target\fsv\deepseek_doctrine_refresh_20260703-153744\legacy-model-edge\deepseek-api-verify-20260703-153753-419.json`,
-  SHA256 `c9938a1cfe22dba8758ac6ffe7b21ae9c7ab5a38b6020da7973dc3af53808104`,
+  `target\fsv\deepseek_doctrine_refresh_20260703-160334\legacy-model-edge\deepseek-api-verify-20260703-160413-893.json`,
+  SHA256 `de2fb6c4319ab7cb97140c56e606a0c842a995e585fc492d043cd2c1ea6cb441`,
   status `failed`, error `DEEPSEEK_VERIFY_INVALID_MODEL`.
 
 Latest Synapse/source-of-truth readback:
 
-- Synapse shell job `019f29b3-9c98-7c92-8006-82489b54001a` ran the current
-  happy path, provider check, and edge cases. Synapse shell job
-  `019f29b4-e237-7f63-b076-58c3c289e22a` then separately read the physical
-  reports from disk and wrote the corrected summary
-  `target\fsv\deepseek_doctrine_refresh_20260703-153744\synapse-manual-fsv-summary-corrected.json`
+- Synapse shell job `019f29cb-417d-75e0-a740-b4274ce43cf6` ran the current
+  Infisical happy path and provider check. Synapse jobs
+  `019f29cb-8bce-75e1-9cfb-066a76123c04`,
+  `019f29cb-c49e-7ae0-883c-12338e807a70`, and
+  `019f29cb-db56-7420-8387-39905a533387` ran the fail-closed edge cases.
+  Synapse job `019f29cd-10b5-77b3-bb82-a7cda7d31fc6` then separately read
+  the physical reports from disk and wrote
+  `target\fsv\deepseek_doctrine_refresh_20260703-160334\synapse-manual-fsv-summary.json`
   with SHA256
-  `97dbf1a582d014420250040f347e01e9c9cc6493897216b44d03aa13be1d03c4`.
+  `702616802394fca62b996924db1ba824dde81d177324814f4bff22cd8a48aaf1`.
 - The current verification tree is
-  `target\fsv\deepseek_doctrine_refresh_20260703-153744`. It contains one current
+  `target\fsv\deepseek_doctrine_refresh_20260703-160334`. It contains one current
   Infisical happy-path report, one current provider report, and one report for
   each edge case listed above.
 - Readback confirmed the current Infisical report passed with direct and
