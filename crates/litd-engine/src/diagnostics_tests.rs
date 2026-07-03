@@ -111,7 +111,7 @@ fn ai_behavior_tree_reports_are_structured() {
     .report();
     assert_eq!(invalid.code, "LITD-AI-INVALID-CONFIG");
     assert!(invalid.message.contains("tree.root"));
-    assert!(invalid.remediation.contains("lowered behavior tree"));
+    assert!(invalid.remediation.contains("lowered AI data"));
 
     let mismatch = EngineError::AiReadbackMismatch {
         field: "behavior_run.fnv1a64".to_string(),
@@ -120,7 +120,7 @@ fn ai_behavior_tree_reports_are_structured() {
     }
     .report();
     assert_eq!(mismatch.code, "LITD-AI-READBACK-MISMATCH");
-    assert!(mismatch.remediation.contains("FNV-1a trace hashes"));
+    assert!(mismatch.remediation.contains("FNV-1a hashes"));
 }
 
 #[test]

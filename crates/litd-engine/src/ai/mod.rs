@@ -7,6 +7,13 @@ mod behavior_tree;
 mod behavior_tree_hash;
 mod behavior_tree_store;
 mod behavior_tree_validate;
+mod blackboard;
+mod perception;
+mod perception_hash;
+mod perception_spatial;
+mod perception_store;
+mod perception_validate;
+mod perception_verify;
 
 pub use behavior_tree::{
     BEHAVIOR_TREE_RUN_SCHEMA, BEHAVIOR_TREE_SCHEMA, BEHAVIOR_TREE_TICK_SCHEMA, BehaviorDecorator,
@@ -20,6 +27,23 @@ pub use behavior_tree_hash::{
 pub use behavior_tree_store::{
     BehaviorTreeRunFileReadback, load_behavior_run_json, write_behavior_run_json,
 };
+pub use blackboard::{
+    AI_BLACKBOARD_SCHEMA, AgentBlackboard, BlackboardValue, compute_blackboard_fnv1a64,
+    verify_blackboard_integrity,
+};
+pub use perception::{
+    AI_PERCEPTION_RUN_SCHEMA, AI_PERCEPTION_SNAPSHOT_SCHEMA, AgentPerception, PerceivedEnemy,
+    PerceptionAgent, PerceptionAgentInput, PerceptionBlocker, PerceptionEntity,
+    PerceptionEntityInput, PerceptionRunReport, PerceptionSnapshot, sense_perception,
+    snapshot_from_sim, snapshot_from_sim_states, verify_perception_run_integrity,
+    verify_perception_snapshot_integrity,
+};
+pub use perception_hash::{compute_perception_run_fnv1a64, compute_snapshot_fnv1a64};
+pub use perception_store::{
+    PerceptionRunFileReadback, load_perception_run_json, write_perception_run_json,
+};
 
 #[cfg(test)]
 mod behavior_tree_tests;
+#[cfg(test)]
+mod perception_tests;

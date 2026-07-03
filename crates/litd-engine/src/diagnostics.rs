@@ -279,13 +279,13 @@ impl EngineError {
                 "Do not continue inside the hot tick; split the path query across frames or raise the explicit expansion budget after profiling."
             }
             Self::AiInvalidConfig { .. } => {
-                "Reject the lowered behavior tree, then regenerate unique node ids, valid child references, one-child decorators, bounded parallel thresholds, and complete leaf bindings from editor/Calyx source of truth."
+                "Reject the lowered AI data, then regenerate behavior nodes, perception inputs, blackboard keys, and leaf bindings from editor/Calyx source of truth."
             }
             Self::AiPersistenceFailed { .. } => {
-                "Write the behavior-tree run JSON to a local writable path, then read and decode that same file before handing statuses to the sim controller."
+                "Write the AI runtime JSON to a local writable path, then read and decode that same file before handing statuses or sensed facts to the sim controller."
             }
             Self::AiReadbackMismatch { .. } => {
-                "Stop using the behavior-tree run, reopen the serialized source of truth, recompute FNV-1a trace hashes, and regenerate from verified lowered behavior data."
+                "Stop using the AI runtime artifact, reopen the serialized source of truth, recompute FNV-1a hashes, and regenerate from verified lowered AI data."
             }
             Self::EcsEntityNotAlive { .. } => {
                 "Do not use stale entity handles after despawn; resolve a fresh live entity handle first."

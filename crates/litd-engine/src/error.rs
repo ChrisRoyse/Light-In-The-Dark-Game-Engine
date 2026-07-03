@@ -217,14 +217,14 @@ pub enum EngineError {
         expanded: usize,
     },
 
-    #[error("AI behavior-tree config field {field} is invalid: {reason}")]
+    #[error("AI runtime config field {field} is invalid: {reason}")]
     AiInvalidConfig { field: String, reason: String },
 
-    #[error("AI behavior-tree persistence operation '{op}' failed: {reason}")]
+    #[error("AI runtime persistence operation '{op}' failed: {reason}")]
     AiPersistenceFailed { op: String, reason: String },
 
     #[error(
-        "AI behavior-tree source-of-truth readback mismatch for {field}: expected {expected}, actual {actual}"
+        "AI runtime source-of-truth readback mismatch for {field}: expected {expected}, actual {actual}"
     )]
     AiReadbackMismatch {
         field: String,
