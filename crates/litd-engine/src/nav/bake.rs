@@ -90,6 +90,12 @@ pub fn verify_navmesh_integrity(mesh: &BakedNavMesh) -> Result<(), EngineError> 
     if mesh.cell_size_fp <= 0 {
         return invalid_navmesh("cell_size_fp", "must be a positive fixed-point value");
     }
+    if mesh.cells.is_empty() {
+        return invalid_navmesh("cells", "serialized navmesh must contain at least one cell");
+    }
+    if mesh.bounds.width == 0 || mesh.bounds.depth == 0 {
+        return invalid_navmesh("bounds", "serialized bounds width/depth must be positive");
+    }
     if mesh.terrain_cell_count != mesh.cells.len() {
         return invalid_navmesh("terrain_cell_count", "must match serialized cell count");
     }

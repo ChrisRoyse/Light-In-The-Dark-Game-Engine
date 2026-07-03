@@ -3,10 +3,17 @@
 //! The editor owns authoring. This module owns the lowered, fixed-point source
 //! of truth consumed by sim/pathfinding.
 
+mod astar;
 mod bake;
+mod path_store;
 mod store;
 
+pub use astar::{
+    NAV_PATH_SCHEMA, NavCellCoord, NavPath, NavPathNode, NavPathQuery, find_path,
+    find_path_with_budget, verify_nav_path_integrity,
+};
 pub use bake::{bake_navmesh, compute_navmesh_fnv1a64, rebake_navmesh, verify_navmesh_integrity};
+pub use path_store::{NavPathFileReadback, load_nav_path_json, write_nav_path_json};
 pub use store::{NavMeshFileReadback, load_navmesh_json, write_navmesh_json};
 
 use serde::{Deserialize, Serialize};
@@ -120,5 +127,7 @@ pub struct NavRebakeReport {
     pub navmesh: BakedNavMesh,
 }
 
+#[cfg(test)]
+mod astar_tests;
 #[cfg(test)]
 mod tests;

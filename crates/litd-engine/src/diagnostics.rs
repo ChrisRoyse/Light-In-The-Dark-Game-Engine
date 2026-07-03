@@ -80,6 +80,8 @@ impl EngineError {
             Self::NavInvalidConfig { .. } => "LITD-NAV-INVALID-CONFIG",
             Self::NavPersistenceFailed { .. } => "LITD-NAV-PERSISTENCE-FAILED",
             Self::NavReadbackMismatch { .. } => "LITD-NAV-READBACK-MISMATCH",
+            Self::NavPathNotFound { .. } => "LITD-NAV-PATH-NOT-FOUND",
+            Self::NavPathBudgetExceeded { .. } => "LITD-NAV-BUDGET-EXCEEDED",
             Self::EcsEntityNotAlive { .. } => "LITD-ECS-ENTITY-NOT-ALIVE",
             Self::EcsEntityIndexOverflow { .. } => "LITD-ECS-ENTITY-INDEX-OVERFLOW",
             Self::EcsEntityGenerationOverflow { .. } => "LITD-ECS-ENTITY-GENERATION-OVERFLOW",
@@ -266,6 +268,12 @@ impl EngineError {
             }
             Self::NavReadbackMismatch { .. } => {
                 "Stop using the navmesh, reopen the serialized source of truth, recompute its FNV-1a hash and counts, and rebake from verified terrain/pathing input."
+            }
+            Self::NavPathNotFound { .. } => {
+                "Reject the movement order, inspect the blocked cells/source navmesh hash, and rebake or choose a reachable goal before issuing sim orders."
+            }
+            Self::NavPathBudgetExceeded { .. } => {
+                "Do not continue inside the hot tick; split the path query across frames or raise the explicit expansion budget after profiling."
             }
             Self::EcsEntityNotAlive { .. } => {
                 "Do not use stale entity handles after despawn; resolve a fresh live entity handle first."

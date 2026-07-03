@@ -204,6 +204,19 @@ pub enum EngineError {
         actual: String,
     },
 
+    #[error("nav path from {from} to {to} was not found after {expansions} expansions")]
+    NavPathNotFound {
+        from: String,
+        to: String,
+        expansions: usize,
+    },
+
+    #[error("nav path expansion budget exceeded: max={max_expansions} expanded={expanded}")]
+    NavPathBudgetExceeded {
+        max_expansions: usize,
+        expanded: usize,
+    },
+
     #[error("ECS entity #{index}v{generation} is not alive")]
     EcsEntityNotAlive { index: u32, generation: u32 },
 

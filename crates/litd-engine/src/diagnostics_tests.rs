@@ -82,6 +82,27 @@ fn nav_readback_report_is_structured() {
 }
 
 #[test]
+fn nav_path_reports_are_structured() {
+    let not_found = EngineError::NavPathNotFound {
+        from: "0,0".to_string(),
+        to: "9,9".to_string(),
+        expansions: 17,
+    }
+    .report();
+    assert_eq!(not_found.code, "LITD-NAV-PATH-NOT-FOUND");
+    assert!(not_found.message.contains("17"));
+    assert!(not_found.remediation.contains("blocked cells"));
+
+    let budget = EngineError::NavPathBudgetExceeded {
+        max_expansions: 4,
+        expanded: 4,
+    }
+    .report();
+    assert_eq!(budget.code, "LITD-NAV-BUDGET-EXCEEDED");
+    assert!(budget.remediation.contains("hot tick"));
+}
+
+#[test]
 fn stale_ecs_entity_report_is_structured() {
     let report = EngineError::EcsEntityNotAlive {
         index: 2,
