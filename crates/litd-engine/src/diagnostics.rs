@@ -78,6 +78,9 @@ impl EngineError {
             Self::SimBodyMissing { .. } => "LITD-SIM-BODY-MISSING",
             Self::SimTickOverflow => "LITD-SIM-TICK-OVERFLOW",
             Self::EcsEntityNotAlive { .. } => "LITD-ECS-ENTITY-NOT-ALIVE",
+            Self::EcsEntityIndexOverflow { .. } => "LITD-ECS-ENTITY-INDEX-OVERFLOW",
+            Self::EcsEntityGenerationOverflow { .. } => "LITD-ECS-ENTITY-GENERATION-OVERFLOW",
+            Self::EcsFreeListCorrupt { .. } => "LITD-ECS-FREE-LIST-CORRUPT",
             Self::EcsMissingComponent { .. } => "LITD-ECS-MISSING-COMPONENT",
             Self::EcsDuplicateComponent { .. } => "LITD-ECS-DUPLICATE-COMPONENT",
             Self::EcsQueryDuplicateComponent { .. } => "LITD-ECS-DUPLICATE-QUERY-COMPONENT",
@@ -254,6 +257,15 @@ impl EngineError {
             }
             Self::EcsEntityNotAlive { .. } => {
                 "Do not use stale entity handles after despawn; resolve a fresh live entity handle first."
+            }
+            Self::EcsEntityIndexOverflow { .. } => {
+                "Stop spawning entities in this world, persist a verified snapshot, and shard or compact the session before u32 entity indices are exhausted."
+            }
+            Self::EcsEntityGenerationOverflow { .. } => {
+                "Stop recycling this entity slot; persist and restart from a verified snapshot before a stale handle can become valid again."
+            }
+            Self::EcsFreeListCorrupt { .. } => {
+                "Treat this as an engine bug: inspect the ECS slot/free-list source of truth and reject the spawn before reusing a live or out-of-range slot."
             }
             Self::EcsMissingComponent { .. } => {
                 "Spawn the entity with the component, or query only archetypes that contain it."

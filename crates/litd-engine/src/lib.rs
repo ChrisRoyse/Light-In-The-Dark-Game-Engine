@@ -27,6 +27,8 @@ pub mod what_if_preview;
 #[cfg(test)]
 mod anneal_optimization_tests;
 #[cfg(test)]
+mod ecs_slot_freelist_tests;
+#[cfg(test)]
 mod forge_compute_tests;
 #[cfg(test)]
 mod game_package_tests;

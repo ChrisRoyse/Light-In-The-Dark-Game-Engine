@@ -192,6 +192,15 @@ pub enum EngineError {
     #[error("ECS entity #{index}v{generation} is not alive")]
     EcsEntityNotAlive { index: u32, generation: u32 },
 
+    #[error("ECS entity slot index capacity exceeded: slot_count={slot_count}")]
+    EcsEntityIndexOverflow { slot_count: usize },
+
+    #[error("ECS entity #{index}v{generation} cannot despawn because generation would overflow")]
+    EcsEntityGenerationOverflow { index: u32, generation: u32 },
+
+    #[error("ECS entity free-list is corrupt at index {index}: {reason}")]
+    EcsFreeListCorrupt { index: u32, reason: String },
+
     #[error("ECS entity {entity} does not have component {component}")]
     EcsMissingComponent {
         entity: String,

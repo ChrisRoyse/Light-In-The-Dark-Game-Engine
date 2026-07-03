@@ -81,6 +81,32 @@ fn stale_ecs_entity_report_is_structured() {
 }
 
 #[test]
+fn ecs_free_list_failures_are_structured() {
+    let index_report = EngineError::EcsEntityIndexOverflow { slot_count: 9 }.report();
+    assert_eq!(index_report.code, "LITD-ECS-ENTITY-INDEX-OVERFLOW");
+    assert!(index_report.remediation.contains("u32 entity indices"));
+
+    let generation_report = EngineError::EcsEntityGenerationOverflow {
+        index: 2,
+        generation: u32::MAX,
+    }
+    .report();
+    assert_eq!(
+        generation_report.code,
+        "LITD-ECS-ENTITY-GENERATION-OVERFLOW"
+    );
+    assert!(generation_report.remediation.contains("stale handle"));
+
+    let corrupt_report = EngineError::EcsFreeListCorrupt {
+        index: 7,
+        reason: "free-list index is outside the slot table".to_string(),
+    }
+    .report();
+    assert_eq!(corrupt_report.code, "LITD-ECS-FREE-LIST-CORRUPT");
+    assert!(corrupt_report.remediation.contains("slot/free-list"));
+}
+
+#[test]
 fn scene_parent_cycle_report_is_structured() {
     let report = EngineError::SceneParentCycle {
         child: "#1v0".to_string(),

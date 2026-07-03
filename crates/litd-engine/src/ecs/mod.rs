@@ -8,7 +8,7 @@ mod world;
 pub use entity::Entity;
 pub use schedule::{Schedule, ScheduleReport};
 pub use storage::{Component, ComponentBundle, Event};
-pub use world::{ArchetypeInfo, World};
+pub use world::{ArchetypeInfo, World, WorldSlotStats};
 
 #[cfg(test)]
 mod tests {

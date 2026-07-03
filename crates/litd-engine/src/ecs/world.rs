@@ -19,9 +19,19 @@ pub struct ArchetypeInfo {
     pub component_names: Vec<&'static str>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WorldSlotStats {
+    pub slot_count: usize,
+    pub free_slot_count: usize,
+    pub alive_entities: usize,
+    pub archetype_count: usize,
+    pub current_tick: u64,
+}
+
 #[derive(Default)]
 pub struct World {
     slots: Vec<EntitySlot>,
+    free_slots: Vec<u32>,
     archetypes: Vec<Archetype>,
     events: HashMap<TypeId, Box<dyn EventQueueDyn>>,
     alive_entities: usize,
@@ -32,10 +42,17 @@ impl World {
     pub fn spawn<B: ComponentBundle>(&mut self, bundle: B) -> Result<Entity, EngineError> {
         let mut entries = bundle.into_entries();
         validate_and_sort(&mut entries)?;
+        let entity = self.allocate_entity()?;
         let archetype = self.archetype_for(&entries);
-        let entity = self.allocate_entity();
-        let tick = self.bump_tick();
-        let row = self.archetypes[archetype].push(entity, entries, tick)?;
+        let tick = self.tick.saturating_add(1);
+        let row = match self.archetypes[archetype].push(entity, entries, tick) {
+            Ok(row) => row,
+            Err(error) => {
+                self.release_unspawned_entity(entity);
+                return Err(error);
+            }
+        };
+        self.tick = tick;
         self.slots[entity.index() as usize].location = Some(EntityLocation { archetype, row });
         self.alive_entities += 1;
         Ok(entity)
@@ -43,6 +60,13 @@ impl World {
 
     pub fn despawn(&mut self, entity: Entity) -> Result<(), EngineError> {
         let location = self.location(entity)?;
+        let slot_index = entity.index() as usize;
+        let next_generation = self.slots[slot_index].generation.checked_add(1).ok_or(
+            EngineError::EcsEntityGenerationOverflow {
+                index: entity.index(),
+                generation: entity.generation(),
+            },
+        )?;
         self.bump_tick();
         self.archetypes[location.archetype].swap_remove(location.row);
         if location.row < self.archetypes[location.archetype].entities.len() {
@@ -52,9 +76,10 @@ impl World {
                 row: location.row,
             });
         }
-        let slot = &mut self.slots[entity.index() as usize];
-        slot.generation = slot.generation.wrapping_add(1);
+        let slot = &mut self.slots[slot_index];
+        slot.generation = next_generation;
         slot.location = None;
+        self.free_slots.push(entity.index());
         self.alive_entities -= 1;
         Ok(())
     }
@@ -236,13 +261,72 @@ impl World {
             .collect()
     }
 
-    fn allocate_entity(&mut self) -> Entity {
+    pub fn slot_stats(&self) -> WorldSlotStats {
+        WorldSlotStats {
+            slot_count: self.slots.len(),
+            free_slot_count: self.free_slots.len(),
+            alive_entities: self.alive_entities,
+            archetype_count: self.archetypes.len(),
+            current_tick: self.tick,
+        }
+    }
+
+    fn allocate_entity(&mut self) -> Result<Entity, EngineError> {
+        if let Some(&index) = self.free_slots.last() {
+            let Some(slot) = self.slots.get(index as usize) else {
+                return Err(EngineError::EcsFreeListCorrupt {
+                    index,
+                    reason: "free-list index is outside the slot table".to_string(),
+                });
+            };
+            if slot.location.is_some() {
+                return Err(EngineError::EcsFreeListCorrupt {
+                    index,
+                    reason: "free-list index points at a live entity slot".to_string(),
+                });
+            }
+            self.free_slots.pop();
+            return Ok(Entity::new(index, slot.generation));
+        }
+        if self.slots.len() > u32::MAX as usize {
+            return Err(EngineError::EcsEntityIndexOverflow {
+                slot_count: self.slots.len(),
+            });
+        }
         let index = self.slots.len() as u32;
         self.slots.push(EntitySlot {
             generation: 0,
             location: None,
         });
-        Entity::new(index, 0)
+        Ok(Entity::new(index, 0))
+    }
+
+    fn release_unspawned_entity(&mut self, entity: Entity) {
+        if let Some(slot) = self.slots.get(entity.index() as usize)
+            && slot.location.is_none()
+            && slot.generation == entity.generation()
+        {
+            self.free_slots.push(entity.index());
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn issue1331_set_slot_generation_for_test(
+        &mut self,
+        entity: Entity,
+        generation: u32,
+    ) {
+        self.slots[entity.index() as usize].generation = generation;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn issue1331_entity_for_slot_for_test(&self, index: u32) -> Entity {
+        Entity::new(index, self.slots[index as usize].generation)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn issue1331_push_free_slot_for_test(&mut self, index: u32) {
+        self.free_slots.push(index);
     }
 
     fn archetype_for(&mut self, entries: &[super::storage::ComponentEntry]) -> usize {
@@ -332,5 +416,66 @@ impl<T: Event> EventQueueDyn for EventQueue<T> {
 
     fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
         self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Debug)]
+    struct BoundaryMarker;
+
+    #[test]
+    fn issue1331_generation_overflow_fails_before_mutation() {
+        let mut world = World::default();
+        let entity = world.spawn((BoundaryMarker,)).unwrap();
+        world.slots[entity.index() as usize].generation = u32::MAX;
+        let max_generation_entity = Entity::new(entity.index(), u32::MAX);
+        let before = world.slot_stats();
+
+        let error = world.despawn(max_generation_entity).unwrap_err();
+        let after = world.slot_stats();
+
+        assert!(matches!(
+            error,
+            EngineError::EcsEntityGenerationOverflow {
+                index: 0,
+                generation: u32::MAX
+            }
+        ));
+        assert_eq!(before, after);
+        assert_eq!(
+            world.slots[entity.index() as usize].location.unwrap().row,
+            0
+        );
+        println!(
+            "ISSUE1331_GENERATION_OVERFLOW_EDGE before={before:?} after={after:?} error_code={}",
+            error.code()
+        );
+    }
+
+    #[test]
+    fn issue1331_corrupt_max_free_index_fails_closed() {
+        let mut world = World::default();
+        world.free_slots.push(u32::MAX);
+        let before = world.slot_stats();
+
+        let error = world.spawn((BoundaryMarker,)).unwrap_err();
+        let after = world.slot_stats();
+
+        assert!(matches!(
+            error,
+            EngineError::EcsFreeListCorrupt {
+                index: u32::MAX,
+                ..
+            }
+        ));
+        assert_eq!(before, after);
+        assert_eq!(world.free_slots, vec![u32::MAX]);
+        println!(
+            "ISSUE1331_MAX_FREE_INDEX_EDGE before={before:?} after={after:?} error_code={}",
+            error.code()
+        );
     }
 }
