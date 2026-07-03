@@ -41,6 +41,19 @@ pub struct RuntimePackageAssetRef {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RuntimePackageDocumentSummary {
+    pub top_level_key_count: usize,
+    pub document_schema: Option<String>,
+    pub document_id: Option<String>,
+    pub revision_id: Option<String>,
+    pub object_count: usize,
+    pub unit_count: usize,
+    pub region_count: usize,
+    pub terrain_cell_count: usize,
+    pub asset_product_count: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RuntimePackageReadback {
     pub schema: String,
     pub package_path: String,
@@ -56,6 +69,7 @@ pub struct RuntimePackageReadback {
     pub document_fingerprint: String,
     pub play_build_fingerprint: String,
     pub manifest_fingerprint: String,
+    pub document_summary: RuntimePackageDocumentSummary,
     pub asset_count: usize,
     pub manifest_integrity_verified: bool,
     pub runtime_lock_verified: bool,
@@ -73,6 +87,7 @@ pub struct RuntimeGameRunReport {
     pub share_id: String,
     pub document_fingerprint: String,
     pub play_build_fingerprint: String,
+    pub document_summary: RuntimePackageDocumentSummary,
     pub manifest_integrity_verified: bool,
     pub runtime_lock_verified: bool,
     pub playable_on_litd_runtime: bool,
@@ -88,6 +103,7 @@ struct RuntimePackageEnvelope {
     lock_in_policy: String,
     endpoint: RuntimePackageEndpoint,
     host_uri: String,
+    document: Value,
     document_fingerprint: String,
     play_build_fingerprint: String,
     asset_count: usize,
@@ -140,7 +156,7 @@ pub fn inspect_runtime_locked_package_bytes(
             reason: format!("parse runtime package: {error}"),
         }
     })?;
-    validate_document_payload_exists(&value)?;
+    let document_summary = summarize_runtime_document(&value)?;
     let package = serde_json::from_value::<RuntimePackageEnvelope>(value).map_err(|error| {
         EngineError::SerializationFailed {
             format: "json",
@@ -163,6 +179,7 @@ pub fn inspect_runtime_locked_package_bytes(
         document_fingerprint: package.document_fingerprint,
         play_build_fingerprint: package.play_build_fingerprint,
         manifest_fingerprint: package.manifest_fingerprint,
+        document_summary,
         asset_count: package.asset_count,
         manifest_integrity_verified: true,
         runtime_lock_verified: true,
@@ -181,6 +198,7 @@ pub fn build_runtime_game_run_report(readback: &RuntimePackageReadback) -> Runti
         share_id: readback.share_id.clone(),
         document_fingerprint: readback.document_fingerprint.clone(),
         play_build_fingerprint: readback.play_build_fingerprint.clone(),
+        document_summary: readback.document_summary.clone(),
         manifest_integrity_verified: readback.manifest_integrity_verified,
         runtime_lock_verified: readback.runtime_lock_verified,
         playable_on_litd_runtime: readback.playable_on_litd_runtime,
@@ -323,6 +341,54 @@ fn validate_document_payload_exists(value: &Value) -> Result<(), EngineError> {
             "runtime package must carry lowered document data",
         ),
     }
+}
+
+fn summarize_runtime_document(value: &Value) -> Result<RuntimePackageDocumentSummary, EngineError> {
+    validate_document_payload_exists(value)?;
+    let document = value
+        .get("document")
+        .and_then(Value::as_object)
+        .expect("validate_document_payload_exists accepted only object documents");
+    Ok(RuntimePackageDocumentSummary {
+        top_level_key_count: document.len(),
+        document_schema: string_field(document, "schema"),
+        document_id: string_field(document, "calyx_document_id")
+            .or_else(|| string_field(document, "document_id")),
+        revision_id: string_field(document, "revision_id"),
+        object_count: object_field_len(document, "objects"),
+        unit_count: unit_object_count(document),
+        region_count: object_field_len(document, "regions"),
+        terrain_cell_count: object_field_len(document, "terrain_cells"),
+        asset_product_count: object_field_len(document, "asset_products"),
+    })
+}
+
+fn string_field(document: &serde_json::Map<String, Value>, field: &str) -> Option<String> {
+    document
+        .get(field)
+        .and_then(Value::as_str)
+        .filter(|value| !value.trim().is_empty())
+        .map(ToOwned::to_owned)
+}
+
+fn object_field_len(document: &serde_json::Map<String, Value>, field: &str) -> usize {
+    document
+        .get(field)
+        .and_then(Value::as_object)
+        .map_or(0, serde_json::Map::len)
+}
+
+fn unit_object_count(document: &serde_json::Map<String, Value>) -> usize {
+    document
+        .get("objects")
+        .and_then(Value::as_object)
+        .map(|objects| {
+            objects
+                .values()
+                .filter(|object| object.get("kind").and_then(Value::as_str) == Some("Unit"))
+                .count()
+        })
+        .unwrap_or(0)
 }
 
 fn validate_package_path(path: &Path) -> Result<(), EngineError> {

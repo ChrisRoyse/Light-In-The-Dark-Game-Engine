@@ -1,6 +1,10 @@
 //! `litd-game` — the game runner. Runs packaged `.litdgame` artifacts only
 //! through the LitD runtime.
 
+mod runtime_host;
+mod runtime_renderer;
+mod runtime_state;
+
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -14,24 +18,13 @@ use litd_engine::{
     },
 };
 
+use runtime_host::{RuntimeHostConfig, RuntimeHostFinalReport, run_runtime_host};
+
 fn main() {
     litd_engine::init_logging();
     match run_from_env() {
-        Ok(report) => {
-            tracing::info!(
-                runtime_id = %report.runtime_id,
-                package_id = %report.package_id,
-                package_sha256 = %report.package_sha256,
-                manifest_integrity_verified = report.manifest_integrity_verified,
-                runtime_lock_verified = report.runtime_lock_verified,
-                playable_on_litd_runtime = report.playable_on_litd_runtime,
-                "LitD package accepted by runtime"
-            );
-            println!(
-                "litd-game accepted package={} sha={} playable={}",
-                report.package_id, report.package_sha256, report.playable_on_litd_runtime
-            );
-        }
+        Ok(RunnerOutcome::Validated(report)) => print_validated_report(&report),
+        Ok(RunnerOutcome::Ran(report)) => print_runtime_report(&report),
         Err(error) => {
             tracing::error!(
                 error = %error,
@@ -44,11 +37,11 @@ fn main() {
     }
 }
 
-fn run_from_env() -> Result<RuntimeGameRunReport, EngineError> {
+fn run_from_env() -> Result<RunnerOutcome, EngineError> {
     run_from_args(env::args().skip(1))
 }
 
-fn run_from_args<I, S>(args: I) -> Result<RuntimeGameRunReport, EngineError>
+fn run_from_args<I, S>(args: I) -> Result<RunnerOutcome, EngineError>
 where
     I: IntoIterator<Item = S>,
     S: Into<String>,
@@ -59,13 +52,32 @@ where
     if let Some(path) = cli.readback_path {
         write_report_with_readback(&path, &report)?;
     }
-    Ok(report)
+    if cli.validate_only {
+        return Ok(RunnerOutcome::Validated(report));
+    }
+    let runtime_report = run_runtime_host(
+        readback,
+        RuntimeHostConfig {
+            runtime_state_path: cli.runtime_state_path,
+            max_frames: cli.max_frames,
+        },
+    )?;
+    Ok(RunnerOutcome::Ran(runtime_report))
+}
+
+#[derive(Debug)]
+enum RunnerOutcome {
+    Validated(RuntimeGameRunReport),
+    Ran(RuntimeHostFinalReport),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct CliArgs {
     package_path: PathBuf,
     readback_path: Option<PathBuf>,
+    runtime_state_path: Option<PathBuf>,
+    validate_only: bool,
+    max_frames: Option<u64>,
 }
 
 fn parse_args<I, S>(args: I) -> Result<CliArgs, EngineError>
@@ -76,6 +88,9 @@ where
     let mut args = args.into_iter().map(Into::into).peekable();
     let mut package_path = None;
     let mut readback_path = None;
+    let mut runtime_state_path = None;
+    let mut validate_only = false;
+    let mut max_frames = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--package" => {
@@ -96,6 +111,42 @@ where
                     .ok_or_else(|| cli_error("readback", "--readback requires a path"))?;
                 readback_path = Some(PathBuf::from(value));
             }
+            "--runtime-state" => {
+                if runtime_state_path.is_some() {
+                    return invalid_cli(
+                        "runtime_state",
+                        "runtime state path was provided more than once",
+                    );
+                }
+                let value = args
+                    .next()
+                    .ok_or_else(|| cli_error("runtime_state", "--runtime-state requires a path"))?;
+                runtime_state_path = Some(PathBuf::from(value));
+            }
+            "--validate-only" => {
+                if validate_only {
+                    return invalid_cli("validate_only", "--validate-only was provided twice");
+                }
+                validate_only = true;
+            }
+            "--max-frames" => {
+                if max_frames.is_some() {
+                    return invalid_cli("max_frames", "--max-frames was provided more than once");
+                }
+                let value = args
+                    .next()
+                    .ok_or_else(|| cli_error("max_frames", "--max-frames requires a number"))?;
+                let parsed = value.parse::<u64>().map_err(|error| {
+                    cli_error(
+                        "max_frames",
+                        format!("--max-frames must be an integer: {error}"),
+                    )
+                })?;
+                if parsed == 0 {
+                    return invalid_cli("max_frames", "--max-frames must be greater than zero");
+                }
+                max_frames = Some(parsed);
+            }
             "--help" | "-h" => {
                 return invalid_cli("help", usage());
             }
@@ -109,6 +160,9 @@ where
     Ok(CliArgs {
         package_path,
         readback_path,
+        runtime_state_path,
+        validate_only,
+        max_frames,
     })
 }
 
@@ -147,7 +201,7 @@ fn write_report_with_readback(
 }
 
 fn usage() -> &'static str {
-    "usage: litd-game --package <path.litdgame[.json]> [--readback <path.json>]"
+    "usage: litd-game --package <path.litdgame[.json]> [--readback <package-report.json>] [--runtime-state <state.json>] [--max-frames <n>] [--validate-only]"
 }
 
 fn invalid_cli<T>(field: impl Into<String>, reason: impl Into<String>) -> Result<T, EngineError> {
@@ -166,6 +220,52 @@ fn cli_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError
     EngineError::GamePackageInvalidConfig { field, reason }
 }
 
+fn print_validated_report(report: &RuntimeGameRunReport) {
+    tracing::info!(
+        runtime_id = %report.runtime_id,
+        package_id = %report.package_id,
+        package_sha256 = %report.package_sha256,
+        manifest_integrity_verified = report.manifest_integrity_verified,
+        runtime_lock_verified = report.runtime_lock_verified,
+        playable_on_litd_runtime = report.playable_on_litd_runtime,
+        "LitD package accepted by runtime"
+    );
+    println!(
+        "litd-game accepted package={} sha={} playable={}",
+        report.package_id, report.package_sha256, report.playable_on_litd_runtime
+    );
+}
+
+fn print_runtime_report(report: &RuntimeHostFinalReport) {
+    let state = &report.final_state;
+    tracing::info!(
+        package_id = %state.package_id,
+        package_sha256 = %state.package_sha256,
+        status = %state.status,
+        frame = state.app_frame.as_ref().map(|frame| frame.frame_index).unwrap_or(0),
+        fixed_tick_total = state.counters.fixed_tick_total,
+        update_total = state.counters.update_total,
+        "LitD package ran on runtime host"
+    );
+    let state_path = report
+        .state_readback
+        .as_ref()
+        .map(|readback| readback.path.as_str())
+        .unwrap_or("<not-requested>");
+    println!(
+        "litd-game ran package={} status={} frames={} fixed_ticks={} state={}",
+        state.package_id,
+        state.status,
+        state
+            .app_frame
+            .as_ref()
+            .map(|frame| frame.frame_index)
+            .unwrap_or(0),
+        state.counters.fixed_tick_total,
+        state_path
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -182,5 +282,28 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains("unknown argument --standalone"));
+    }
+
+    #[test]
+    fn cli_rejects_zero_max_frames() {
+        let error = run_from_args(["--package", "game.litdgame", "--max-frames", "0"])
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("--max-frames must be greater than zero"));
+    }
+
+    #[test]
+    fn cli_accepts_explicit_validate_only_mode() {
+        let cli = parse_args([
+            "--package",
+            "game.litdgame",
+            "--readback",
+            "package.json",
+            "--validate-only",
+        ])
+        .unwrap();
+        assert!(cli.validate_only);
+        assert_eq!(cli.package_path, PathBuf::from("game.litdgame"));
+        assert_eq!(cli.readback_path, Some(PathBuf::from("package.json")));
     }
 }

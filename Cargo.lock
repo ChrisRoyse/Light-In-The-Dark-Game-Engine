@@ -2841,8 +2841,13 @@ name = "litd-game"
 version = "0.0.1"
 dependencies = [
  "litd-engine",
+ "litd-hash",
+ "pollster",
+ "serde",
  "serde_json",
  "tracing",
+ "wgpu",
+ "winit",
 ]
 
 [[package]]

@@ -1,0 +1,250 @@
+use std::{sync::Arc, time::Instant};
+
+use litd_engine::{
+    EngineError,
+    game_package::RuntimePackageReadback,
+    gpu::{GpuContext, engine_instance_descriptor},
+    input::{ACTION_CAMERA_FORWARD, ACTION_CAMERA_LEFT, ACTION_CAMERA_RIGHT, InputState},
+    math::Vec3,
+    render::{
+        FrameBudget, FrameStats, RendererInfo,
+        editor_world::{
+            EditorViewportRect, EditorWorldCameraState, EditorWorldLayerVisibility,
+            EditorWorldRenderEvidence, EditorWorldRenderer,
+        },
+    },
+};
+use winit::{dpi::PhysicalSize, window::Window};
+
+const CLEAR_COLOR: wgpu::Color = wgpu::Color {
+    r: 0.018,
+    g: 0.026,
+    b: 0.040,
+    a: 1.0,
+};
+
+pub struct GameRuntimeRenderer {
+    window: Arc<Window>,
+    surface: wgpu::Surface<'static>,
+    context: GpuContext,
+    config: wgpu::SurfaceConfiguration,
+    world_renderer: EditorWorldRenderer,
+    frame_index: u64,
+    budget: FrameBudget,
+    base_camera_distance: f32,
+    camera_distance: f32,
+    camera_yaw_degrees: f32,
+}
+
+impl GameRuntimeRenderer {
+    pub async fn new(
+        window: Arc<Window>,
+        package: &RuntimePackageReadback,
+    ) -> Result<Self, EngineError> {
+        let size = non_zero_size(window.inner_size())?;
+        let instance = wgpu::Instance::new(&engine_instance_descriptor());
+        let surface = instance.create_surface(window.clone())?;
+        let context = GpuContext::new_for_surface(instance, &surface).await?;
+        let config = surface
+            .get_default_config(context.adapter(), size.width, size.height)
+            .ok_or(EngineError::NoSurfaceConfig {
+                width: size.width,
+                height: size.height,
+            })?;
+        surface.configure(context.device(), &config);
+        context
+            .device()
+            .push_error_scope(wgpu::ErrorFilter::Validation);
+        let world_renderer = EditorWorldRenderer::new(
+            context.device(),
+            context.queue(),
+            config.format,
+            size.width,
+            size.height,
+        )?;
+        if let Some(error) = context.device().pop_error_scope().await {
+            return Err(EngineError::EditorWorldRendererInvalidConfig {
+                field: "runtime_world.wgpu_validation".to_string(),
+                reason: error.to_string(),
+            });
+        }
+        let base_camera_distance = base_camera_distance(package);
+        Ok(Self {
+            window,
+            surface,
+            context,
+            config,
+            world_renderer,
+            frame_index: 0,
+            budget: FrameBudget::default(),
+            base_camera_distance,
+            camera_distance: base_camera_distance,
+            camera_yaw_degrees: package_yaw(package),
+        })
+    }
+
+    pub fn info(&self) -> RendererInfo {
+        RendererInfo {
+            gpu_context_id: self.context.context_id(),
+            adapter: self.context.adapter_report().clone(),
+            surface_format: format!("{:?}", self.config.format),
+            present_mode: format!("{:?}", self.config.present_mode),
+            width: self.config.width,
+            height: self.config.height,
+            render_graph_passes: self.world_renderer.render_graph_passes(),
+            clear_color: color_array(CLEAR_COLOR),
+            budget: self.budget,
+        }
+    }
+
+    pub fn render_frame(
+        &mut self,
+        input: &InputState,
+    ) -> Result<(FrameStats, RendererInfo, EditorWorldRenderEvidence), EngineError> {
+        self.sync_window_size()?;
+        self.update_camera_from_input(input);
+        let started = Instant::now();
+        let viewport = EditorViewportRect::new(0, 0, self.config.width, self.config.height)?;
+        let camera = self.camera();
+        let layers = EditorWorldLayerVisibility::default();
+        let world_evidence = self.world_renderer.prepare_frame(
+            self.context.device(),
+            self.context.queue(),
+            self.config.width,
+            self.config.height,
+            viewport,
+            camera,
+            layers,
+        )?;
+        self.context
+            .device()
+            .push_error_scope(wgpu::ErrorFilter::Validation);
+        let mut encoder =
+            self.context
+                .device()
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("litd-game-runtime-frame-encoder"),
+                });
+        let surface_texture = self.acquire_surface_texture()?;
+        let view = surface_texture
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        self.world_renderer
+            .render(&mut encoder, &view, viewport, CLEAR_COLOR, layers);
+        self.context.queue().submit([encoder.finish()]);
+        if let Some(error) = pollster::block_on(self.context.device().pop_error_scope()) {
+            return Err(EngineError::EditorWorldRendererInvalidConfig {
+                field: "runtime_world.frame_wgpu_validation".to_string(),
+                reason: error.to_string(),
+            });
+        }
+        self.window.pre_present_notify();
+        surface_texture.present();
+
+        self.frame_index += 1;
+        let draw_calls = world_evidence.draw_calls;
+        let stats = FrameStats {
+            frame_index: self.frame_index,
+            gpu_context_id: self.context.context_id(),
+            width: self.config.width,
+            height: self.config.height,
+            render_graph_passes: self.world_renderer.render_graph_passes(),
+            draw_calls,
+            allocations: 0,
+            frame_ns: started.elapsed().as_nanos(),
+            clear_color: color_array(CLEAR_COLOR),
+            budget: self.budget,
+            budget_ok: draw_calls <= self.budget.max_draw_calls,
+        };
+        Ok((stats, self.info(), world_evidence))
+    }
+
+    pub fn resize(&mut self, size: PhysicalSize<u32>) -> Result<(), EngineError> {
+        let size = non_zero_size(size)?;
+        if self.config.width == size.width && self.config.height == size.height {
+            return Ok(());
+        }
+        self.config.width = size.width;
+        self.config.height = size.height;
+        self.surface.configure(self.context.device(), &self.config);
+        Ok(())
+    }
+
+    pub fn request_redraw(&self) {
+        self.window.request_redraw();
+    }
+
+    pub fn camera(&self) -> EditorWorldCameraState {
+        EditorWorldCameraState {
+            target_world: Vec3::ZERO,
+            distance: self.camera_distance,
+            yaw_degrees: self.camera_yaw_degrees,
+            pitch_degrees: -62.0,
+        }
+    }
+
+    pub fn frame_duration_hint() -> std::time::Duration {
+        std::time::Duration::from_millis(16)
+    }
+
+    fn acquire_surface_texture(&mut self) -> Result<wgpu::SurfaceTexture, EngineError> {
+        match self.surface.get_current_texture() {
+            Ok(texture) => Ok(texture),
+            Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
+                self.surface.configure(self.context.device(), &self.config);
+                Ok(self.surface.get_current_texture()?)
+            }
+            Err(err) => Err(err.into()),
+        }
+    }
+
+    fn sync_window_size(&mut self) -> Result<(), EngineError> {
+        let size = self.window.inner_size();
+        if self.config.width != size.width || self.config.height != size.height {
+            self.resize(size)?;
+        }
+        Ok(())
+    }
+
+    fn update_camera_from_input(&mut self, input: &InputState) {
+        if input.action_state(ACTION_CAMERA_FORWARD).down {
+            self.camera_distance = (self.camera_distance - 2.0).max(72.0);
+        } else {
+            self.camera_distance = (self.camera_distance + 0.5).min(self.base_camera_distance);
+        }
+        if input.action_state(ACTION_CAMERA_LEFT).down {
+            self.camera_yaw_degrees -= 1.5;
+        }
+        if input.action_state(ACTION_CAMERA_RIGHT).down {
+            self.camera_yaw_degrees += 1.5;
+        }
+    }
+}
+
+fn base_camera_distance(package: &RuntimePackageReadback) -> f32 {
+    let asset_bias = package.asset_count.min(8) as f32 * 3.0;
+    118.0 - asset_bias
+}
+
+fn package_yaw(package: &RuntimePackageReadback) -> f32 {
+    let prefix = package
+        .document_fingerprint
+        .get(0..4)
+        .and_then(|value| u16::from_str_radix(value, 16).ok())
+        .unwrap_or(0);
+    f32::from(prefix % 360)
+}
+
+fn non_zero_size(size: PhysicalSize<u32>) -> Result<PhysicalSize<u32>, EngineError> {
+    if size.width == 0 || size.height == 0 {
+        return Err(EngineError::InvalidSurfaceSize {
+            width: size.width,
+            height: size.height,
+        });
+    }
+    Ok(size)
+}
+
+fn color_array(color: wgpu::Color) -> [f64; 4] {
+    [color.r, color.g, color.b, color.a]
+}

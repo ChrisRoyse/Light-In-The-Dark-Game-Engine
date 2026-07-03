@@ -11,6 +11,11 @@ name = "litd-game"
 path = "src/main.rs"
 
 [dependencies]
+litd-hash.workspace = true
 litd-engine.workspace = true
+pollster.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
+wgpu.workspace = true
+winit.workspace = true
