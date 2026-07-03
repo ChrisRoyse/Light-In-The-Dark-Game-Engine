@@ -69,6 +69,9 @@
 - The GameEditor DeepSeek API key secret name is
   `GAMEEDITOR_DEEPSEEK_API_KEY`. Agents may document and reference this name,
   but must never print or persist the value.
+- Never pass the raw key as a shell argument, write it into a temporary file,
+  paste it into issue text, or capture it in screenshots. Use Infisical CLI
+  operations and the repo verification wrappers only.
 - To run a command with the key, use Infisical injection:
   `infisical run --projectId=c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5 --env=prod --path=/gameeditor -- <command>`.
 - To verify the key without leaking it, use the repo wrapper:
