@@ -446,12 +446,7 @@ fn sanitize_segment(field: &str, value: &str) -> Result<String, EngineError> {
 }
 
 fn hash_str(value: &str) -> u64 {
-    let mut hash = 0xcbf29ce484222325_u64;
-    for byte in value.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    hash
+    litd_hash::fnv1a64(value.as_bytes())
 }
 
 struct StableRng {

@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{collections::BTreeSet, fs, path::PathBuf};
 
 use litd_engine::{
@@ -8,7 +9,6 @@ use litd_engine::{
         HudLayoutPreset, HudReferenceLayout, HudRegionKind, UiRenderSettings, reference_hud_layout,
     },
 };
-use sha2::{Digest, Sha256};
 use winit::{event::MouseButton, keyboard::KeyCode};
 
 use crate::{
@@ -558,12 +558,6 @@ fn engine_action(action: ImmersiveInputAction) -> &'static str {
         ImmersiveInputAction::Confirm => ACTION_CONFIRM,
         ImmersiveInputAction::Orbit => ACTION_ORBIT,
     }
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 fn invalid_immersive<T>(

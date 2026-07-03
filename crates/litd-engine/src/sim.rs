@@ -4,10 +4,8 @@ use crate::{
     EngineError,
     math::{Fixed, FixedVec3},
 };
+use litd_hash::Fnv1a64;
 use serde::{Deserialize, Serialize};
-
-const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
-const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SimConfig {
@@ -354,18 +352,18 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
     }
 
     pub fn state_hash(&self) -> u64 {
-        let mut hash = FNV_OFFSET;
-        hash = hash_u64(hash, self.tick);
-        hash = hash_u64(hash, u64::from(self.config.ticks_per_second));
-        hash = hash_u64(hash, self.rng.state());
-        hash = hash_u64(hash, self.body_count as u64);
+        let mut hasher = Fnv1a64::new();
+        hash_u64(&mut hasher, self.tick);
+        hash_u64(&mut hasher, u64::from(self.config.ticks_per_second));
+        hash_u64(&mut hasher, self.rng.state());
+        hash_u64(&mut hasher, self.body_count as u64);
         for body in self.bodies.iter().flatten() {
-            hash = hash_u64(hash, u64::from(body.id.index()));
-            hash = hash_vec3(hash, body.position);
-            hash = hash_vec3(hash, body.velocity);
-            hash = hash_vec3(hash, body.acceleration);
+            hash_u64(&mut hasher, u64::from(body.id.index()));
+            hash_vec3(&mut hasher, body.position);
+            hash_vec3(&mut hasher, body.velocity);
+            hash_vec3(&mut hasher, body.acceleration);
         }
-        hash
+        hasher.finish()
     }
 
     fn body_mut(&mut self, id: SimBodyId) -> Result<&mut SimBody, EngineError> {
@@ -377,20 +375,16 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
     }
 }
 
-fn hash_vec3(mut hash: u64, value: FixedVec3) -> u64 {
-    hash = hash_i64(hash, value.x.raw());
-    hash = hash_i64(hash, value.y.raw());
-    hash_i64(hash, value.z.raw())
+fn hash_vec3(hasher: &mut Fnv1a64, value: FixedVec3) {
+    hash_i64(hasher, value.x.raw());
+    hash_i64(hasher, value.y.raw());
+    hash_i64(hasher, value.z.raw());
 }
 
-fn hash_i64(hash: u64, value: i64) -> u64 {
-    hash_u64(hash, value as u64)
+fn hash_i64(hasher: &mut Fnv1a64, value: i64) {
+    hasher.update_i64_le(value);
 }
 
-fn hash_u64(mut hash: u64, value: u64) -> u64 {
-    for byte in value.to_le_bytes() {
-        hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(FNV_PRIME);
-    }
-    hash
+fn hash_u64(hasher: &mut Fnv1a64, value: u64) {
+    hasher.update_u64_le(value);
 }

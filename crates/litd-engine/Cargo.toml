@@ -21,6 +21,7 @@ calyx-ledger = { path = "../../Calyx/crates/calyx-ledger" }
 calyx-loom = { path = "../../Calyx/crates/calyx-loom" }
 calyx-oracle = { path = "../../Calyx/crates/calyx-oracle" }
 glam.workspace = true
+litd-hash.workspace = true
 ron.workspace = true
 serde.workspace = true
 serde_json.workspace = true

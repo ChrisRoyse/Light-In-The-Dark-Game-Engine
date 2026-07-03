@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{env, fs, path::PathBuf};
 
 use litd_editor::world_content_coverage::{
@@ -7,7 +8,6 @@ use litd_editor::world_content_coverage::{
     write_world_content_coverage_ledger,
 };
 use serde_json::json;
-use sha2::{Digest, Sha256};
 
 #[path = "world_content_coverage_fsv/fixtures.rs"]
 mod fixtures;
@@ -260,10 +260,4 @@ fn write_document_with_final_state(
         return Err("manual FSV artifact bytes differed after readback".into());
     }
     Ok(())
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }

@@ -12,7 +12,7 @@ use litd_editor::{
     history::{EditorDocument, EditorObject, EditorRegion, EditorTerrainStamp, stable_fingerprint},
     map_build::{
         StaticShadowBakeSettings, calculate_shadows_and_save_map, export_script,
-        load_saved_map_build, load_static_shadow_bake, parse_generated_map_script, sha256_hex,
+        load_saved_map_build, load_static_shadow_bake, parse_generated_map_script,
         validate_static_shadow_bake_for_document,
     },
 };
@@ -20,6 +20,7 @@ use litd_engine::{
     EngineError,
     math::{Transform, Vec3},
 };
+use litd_hash::sha256_hex;
 
 const REAL_STATIC_MODEL: &str = "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx";
 

@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{env, fs, path::PathBuf};
 
 use litd_editor::{
@@ -9,7 +10,6 @@ use litd_editor::{
     asset_vault::{AssetVaultCatalog, AssetVaultRecord},
 };
 use serde_json::json;
-use sha2::{Digest, Sha256};
 
 const MOUNTAINSIDE_GLTF: &str = "sources/polyhaven/models/mountainside/2k/mountainside_2k.gltf";
 const DUNGEON_TEXTURE: &str = "sources/kaykit/game-kit/KayKit-Dungeon-Remastered-1.0/addons/kaykit_dungeon_remastered/Assets/texture/dungeon_texture.png";
@@ -173,10 +173,4 @@ fn workspace_root() -> PathBuf {
         .nth(2)
         .expect("litd-editor is under workspace crates")
         .to_path_buf()
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }

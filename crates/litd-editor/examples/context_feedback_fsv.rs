@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{env, fs, path::PathBuf};
 
 use litd_editor::{
@@ -17,7 +18,6 @@ use litd_engine::{
     math::{Transform, Vec3},
 };
 use serde_json::json;
-use sha2::{Digest, Sha256};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -328,12 +328,6 @@ fn screenshot_fixture() -> PathBuf {
         .join("docs")
         .join("readme")
         .join("ED12-play-topdown.png")
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 fn env_path(name: &str, default_path: &str) -> PathBuf {

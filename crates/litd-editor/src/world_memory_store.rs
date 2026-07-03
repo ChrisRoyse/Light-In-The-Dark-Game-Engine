@@ -1,9 +1,9 @@
+use litd_hash::sha256_hex;
 use std::{fs, path::Path};
 
 use calyx_aster::{cf::ColumnFamily, plain_column::PlainColumn, vault::AsterVault};
 use calyx_core::{SystemClock, VaultId};
 use litd_engine::EngineError;
-use sha2::{Digest, Sha256};
 
 use super::{
     WorldMemoryConstellation, WorldMemoryIndex, validate_world_memory_constellation,
@@ -358,12 +358,6 @@ fn validate_index_id(value: &str) -> Result<(), EngineError> {
         return invalid_store("row", "Aster row id must be non-empty and single-line");
     }
     Ok(())
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 fn invalid_store<T>(field: impl Into<String>, reason: impl Into<String>) -> Result<T, EngineError> {

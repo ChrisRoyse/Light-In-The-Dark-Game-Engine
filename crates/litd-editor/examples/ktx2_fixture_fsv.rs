@@ -6,6 +6,7 @@ use litd_editor::{
         TextureRole, encode_rgba8_ktx2, import_texture_asset, validate_ktx2_texture_record,
     },
 };
+use litd_hash::sha256_hex;
 use serde_json::json;
 
 #[path = "ktx2_fixture_fsv/support.rs"]
@@ -14,8 +15,8 @@ mod ktx2_fixture_fsv_support;
 use ktx2_fixture_fsv_support::{
     FIXTURE_RELATIVE_PATH, SOURCE_PNG, edge_manifest_sha_mismatch_rejected,
     edge_truncated_ktx2_rejected, edge_wrong_extension_rejected, env_path, real_record,
-    record_json, sha256_hex, source_truth_state, upsert_manifest_record, validate_fixture_receipt,
-    vault_root, write_fixture_file,
+    record_json, source_truth_state, upsert_manifest_record, validate_fixture_receipt, vault_root,
+    write_fixture_file,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

@@ -1,10 +1,10 @@
 use std::{fs, io::Write, path::Path, process};
 
 use litd_engine::EngineError;
+use litd_hash::sha256_hex;
 
 use crate::quick_share::{LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID, load_quick_share_package};
 
-use super::super::mcp_project_tools_store::sha256_hex;
 use super::super::mcp_project_tools_validation::validate_path;
 use super::mcp_project_delivery_types::{
     BlobWriteback, DeliverLitdGameArgs, DeliveredGameRecord, DeliveryStoreManifest,

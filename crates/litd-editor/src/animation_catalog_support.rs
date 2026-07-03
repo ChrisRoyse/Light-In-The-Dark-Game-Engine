@@ -62,12 +62,7 @@ pub(super) fn stable_id<T: Serialize>(value: &T) -> Result<String, EngineError> 
         format: "json",
         reason: error.to_string(),
     })?;
-    let mut hash = 0xcbf29ce484222325_u64;
-    for byte in text.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    Ok(format!("{hash:016x}"))
+    Ok(litd_hash::fnv1a64_hex(text.as_bytes()))
 }
 
 fn action_tags(tokens: &[String]) -> Vec<String> {

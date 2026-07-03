@@ -1,11 +1,11 @@
 //! Read-only FSV/introspection MCP tools over persisted source-of-truth files.
 
+use litd_hash::sha256_hex;
 use std::{fs, path::Path};
 
 use litd_engine::EngineError;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 
 use crate::{
     mcp_agent_tools::{read_mcp_agent_state, read_mcp_agent_tool_ledger},
@@ -279,12 +279,6 @@ fn aggregate_sha256(readbacks: &[FsvArtifactReadback]) -> Result<String, EngineE
             reason: error.to_string(),
         })?;
     Ok(sha256_hex(&bytes))
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 fn validate_token(field: &str, value: &str) -> Result<(), EngineError> {

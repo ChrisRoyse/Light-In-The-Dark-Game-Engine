@@ -5,10 +5,8 @@ use crate::{
     math::FixedVec3,
     sim::{FixedTickSim, SimBodyId, SimRunReport},
 };
+use litd_hash::Fnv1a64;
 use serde::{Deserialize, Serialize};
-
-const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
-const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum SimOrderSourceKind {
@@ -72,26 +70,27 @@ impl SimOrder {
     }
 
     pub fn fingerprint(self) -> u64 {
-        let mut hash = FNV_OFFSET;
-        hash = hash_u64(hash, self.execute_tick);
-        hash = hash_u64(hash, self.source.kind as u64);
-        hash = hash_u64(hash, u64::from(self.source.id));
-        hash = hash_u64(hash, self.sequence);
-        hash = hash_u64(hash, u64::from(self.target.index()));
+        let mut hasher = Fnv1a64::new();
+        hash_u64(&mut hasher, self.execute_tick);
+        hash_u64(&mut hasher, self.source.kind as u64);
+        hash_u64(&mut hasher, u64::from(self.source.id));
+        hash_u64(&mut hasher, self.sequence);
+        hash_u64(&mut hasher, u64::from(self.target.index()));
         match self.kind {
             SimOrderKind::SetVelocity(value) => {
-                hash = hash_u64(hash, 1);
-                hash_vec3(hash, value)
+                hash_u64(&mut hasher, 1);
+                hash_vec3(&mut hasher, value);
             }
             SimOrderKind::SetAcceleration(value) => {
-                hash = hash_u64(hash, 2);
-                hash_vec3(hash, value)
+                hash_u64(&mut hasher, 2);
+                hash_vec3(&mut hasher, value);
             }
             SimOrderKind::AddVelocity(value) => {
-                hash = hash_u64(hash, 3);
-                hash_vec3(hash, value)
+                hash_u64(&mut hasher, 3);
+                hash_vec3(&mut hasher, value);
             }
         }
+        hasher.finish()
     }
 
     fn sort_key(self) -> OrderSortKey {
@@ -253,20 +252,16 @@ fn apply_order<const MAX_BODIES: usize>(
     }
 }
 
-fn hash_vec3(mut hash: u64, value: FixedVec3) -> u64 {
-    hash = hash_i64(hash, value.x.raw());
-    hash = hash_i64(hash, value.y.raw());
-    hash_i64(hash, value.z.raw())
+fn hash_vec3(hasher: &mut Fnv1a64, value: FixedVec3) {
+    hash_i64(hasher, value.x.raw());
+    hash_i64(hasher, value.y.raw());
+    hash_i64(hasher, value.z.raw());
 }
 
-fn hash_i64(hash: u64, value: i64) -> u64 {
-    hash_u64(hash, value as u64)
+fn hash_i64(hasher: &mut Fnv1a64, value: i64) {
+    hasher.update_i64_le(value);
 }
 
-fn hash_u64(mut hash: u64, value: u64) -> u64 {
-    for byte in value.to_le_bytes() {
-        hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(FNV_PRIME);
-    }
-    hash
+fn hash_u64(hasher: &mut Fnv1a64, value: u64) {
+    hasher.update_u64_le(value);
 }

@@ -1,7 +1,7 @@
+use litd_hash::sha256_hex;
 use std::{fs, path::Path, path::PathBuf};
 
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 
 use crate::{
     asset_products::assign_vault_model_to_unit,
@@ -326,12 +326,6 @@ fn clean_dir(path: &Path) {
         fs::remove_dir_all(path).unwrap();
     }
     fs::create_dir_all(path).unwrap();
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 struct FixturePaths {

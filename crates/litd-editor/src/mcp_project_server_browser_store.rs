@@ -1,8 +1,8 @@
 use std::{fs, path::Path};
 
 use litd_engine::EngineError;
+use litd_hash::sha256_hex;
 
-use super::super::mcp_project_tools_store::sha256_hex;
 use super::super::mcp_project_tools_validation::validate_path;
 use super::mcp_project_server_browser_types::{
     SERVER_BROWSER_STATE_SCHEMA, ServerBrowserState, ServerBrowserStateReadback,

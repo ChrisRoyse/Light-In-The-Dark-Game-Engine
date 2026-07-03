@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{fs, path::Path};
 
 use litd_engine::{
@@ -5,7 +6,6 @@ use litd_engine::{
     render::vfx::{VfxEffectDescriptor, VfxRenderCue, validate_effect_descriptor},
 };
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 pub const VFX_MCP_LEDGER_SCHEMA: &str = "litd.mcp.vfx_tools.ledger.v1";
 
@@ -179,11 +179,6 @@ fn validate_path(field: &str, path: &Path) -> Result<(), EngineError> {
         return Err(store_error(field, "path must be non-empty"));
     }
     Ok(())
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn store_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {

@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{env, fs, path::PathBuf};
 
 use litd_engine::{
@@ -15,7 +16,6 @@ use litd_engine::{
     },
 };
 use serde_json::json;
-use sha2::{Digest, Sha256};
 
 fn main() -> Result<(), EngineError> {
     litd_engine::init_logging();
@@ -341,12 +341,4 @@ fn fsv_root() -> Result<PathBuf, EngineError> {
             .join("issue746_vfx_render_workload")
             .join("manual")),
     }
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    digest
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect::<String>()
 }

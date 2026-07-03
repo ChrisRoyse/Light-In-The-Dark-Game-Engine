@@ -7,7 +7,7 @@ use litd_editor::{
     history::{EditorDocument, EditorTerrainStamp, stable_fingerprint, to_stable_ron},
     map_build::{
         StaticShadowBakeSettings, calculate_shadows_and_save_map, export_script,
-        load_saved_map_build, parse_generated_map_script, sha256_hex,
+        load_saved_map_build, parse_generated_map_script,
     },
     terrain_variation::{
         TerrainRandomGroup, TerrainRandomGroupMember, TerrainRandomGroupMemberKind,
@@ -16,6 +16,7 @@ use litd_editor::{
     },
 };
 use litd_engine::{EngineError, math::Transform};
+use litd_hash::sha256_hex;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();

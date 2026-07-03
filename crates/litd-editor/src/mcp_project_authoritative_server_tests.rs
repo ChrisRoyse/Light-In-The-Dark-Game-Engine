@@ -1,5 +1,7 @@
 use std::fs;
 
+use litd_hash::sha256_hex;
+
 use serde_json::{Value, json};
 
 use crate::mcp_project_tools::{
@@ -11,7 +13,7 @@ use crate::mcp_project_tools::{
 #[path = "mcp_project_social_test_support.rs"]
 mod social_test_support;
 
-use self::social_test_support::{FixturePaths, prepare_multiplayer_fixture_for_issue, sha256_hex};
+use self::social_test_support::{FixturePaths, prepare_multiplayer_fixture_for_issue};
 
 #[test]
 fn issue1038_authoritative_server_hosting_fsv() {

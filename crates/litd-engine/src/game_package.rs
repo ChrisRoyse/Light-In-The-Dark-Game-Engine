@@ -3,11 +3,11 @@
 //! The editor can author packages, but the game runner must independently
 //! reject anything that is not bound to the LitD runtime and manifest.
 
+use litd_hash::sha256_hex;
 use std::{fs, path::Path};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 use crate::EngineError;
 
@@ -212,24 +212,10 @@ where
 }
 
 pub fn stable_package_fingerprint<T: Serialize>(value: &T) -> Result<String, EngineError> {
-    let stable_ron = ron::ser::to_string_pretty(
-        value,
-        ron::ser::PrettyConfig::default()
-            .new_line("\n".to_string())
-            .indentor("  ".to_string())
-            .compact_arrays(true),
-    )
-    .map_err(|error| EngineError::SerializationFailed {
+    litd_hash::stable_fingerprint(value).map_err(|error| EngineError::SerializationFailed {
         format: "ron",
         reason: error.to_string(),
-    })?;
-    Ok(fingerprint_bytes(stable_ron.as_bytes()))
-}
-
-pub fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
+    })
 }
 
 fn validate_runtime_package_envelope(
@@ -391,15 +377,6 @@ fn clean_segment(value: &str) -> String {
             }
         })
         .collect()
-}
-
-fn fingerprint_bytes(bytes: &[u8]) -> String {
-    let mut hash = 0xcbf29ce484222325_u64;
-    for byte in bytes {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    format!("{hash:016x}")
 }
 
 fn invalid_game_package<T>(

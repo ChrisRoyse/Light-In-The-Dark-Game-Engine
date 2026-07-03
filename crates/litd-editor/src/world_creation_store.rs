@@ -6,6 +6,7 @@ use std::{
 use calyx_aster::{cf::ColumnFamily, plain_column::PlainColumn, vault::AsterVault};
 use calyx_core::{SystemClock, VaultId};
 use litd_engine::EngineError;
+use litd_hash::sha256_hex;
 
 use super::{EditorWorldRecord, invalid_world_creation, validate_world_record};
 
@@ -14,7 +15,7 @@ mod chunk_store;
 use chunk_store::{
     WORLD_ASTER_CHUNK_SCHEMA as CHUNK_SCHEMA, WORLD_ASTER_CHUNK_SIZE as CHUNK_SIZE,
     WORLD_ASTER_LEGACY_SCHEMA as LEGACY_SCHEMA, WORLD_ASTER_MANIFEST_COLUMN as MANIFEST_COLUMN,
-    assemble_chunks, build_chunk_manifest, manifest_to_bytes, parse_chunk_manifest, sha256_hex,
+    assemble_chunks, build_chunk_manifest, manifest_to_bytes, parse_chunk_manifest,
     verify_world_record_bytes,
 };
 

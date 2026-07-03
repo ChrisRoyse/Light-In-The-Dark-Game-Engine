@@ -6,6 +6,7 @@ use litd_engine::{
     EngineError,
     math::{Transform, Vec3},
 };
+use litd_hash::{FNV1A64_OFFSET, FNV1A64_PRIME};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -361,10 +362,10 @@ fn terrain_height_for_cell(x: u32, z: u32, properties: &EditorWorldProperties) -
 }
 
 fn stable_noise(seed: u64, x: u32, z: u32) -> u64 {
-    let mut value = seed ^ 0xcbf29ce484222325;
+    let mut value = seed ^ FNV1A64_OFFSET;
     for next in [u64::from(x), u64::from(z), seed.rotate_left(17)] {
         value ^= next;
-        value = value.wrapping_mul(0x100000001b3);
+        value = value.wrapping_mul(FNV1A64_PRIME);
     }
     value
 }

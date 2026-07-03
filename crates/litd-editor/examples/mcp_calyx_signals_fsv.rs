@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -8,7 +9,6 @@ use litd_editor::mcp_harness_tools::{
     read_mcp_harness_ledger, read_mcp_harness_state,
 };
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -323,10 +323,4 @@ fn clean_dir(path: &Path) -> Result<(), Box<dyn std::error::Error>> {
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }

@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{fs, path::Path};
 
 use litd_engine::{
@@ -15,7 +16,6 @@ use litd_engine::{
     sim_replay::SimSnapshot,
 };
 use serde_json::json;
-use sha2::{Digest, Sha256};
 
 use crate::vfx_text_generation::{VfxTextGenerationRequest, generate_vfx_text_proposal};
 
@@ -203,10 +203,4 @@ fn seeded_sim(seed: u64) -> FixedTickSim<4> {
 
 fn v(x: i32, y: i32, z: i32) -> FixedVec3 {
     FixedVec3::from_i32s(x, y, z)
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }

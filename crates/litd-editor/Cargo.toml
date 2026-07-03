@@ -28,6 +28,7 @@ image.workspace = true
 meshopt.workspace = true
 ktx2.workspace = true
 lewton.workspace = true
+litd-hash.workspace = true
 litd-engine.workspace = true
 pollster.workspace = true
 ron.workspace = true

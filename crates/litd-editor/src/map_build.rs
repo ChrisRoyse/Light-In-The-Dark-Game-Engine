@@ -1,9 +1,9 @@
 //! Deterministic map build artifacts: Lua script export and static-shadow bake.
 
+use litd_hash::sha256_hex;
 use std::{fs, path::Path};
 
 use litd_engine::EngineError;
-use sha2::{Digest, Sha256};
 
 pub(crate) const SCHEMA_VERSION: u32 = 1;
 pub(crate) const SOURCE_ISSUE: u32 = 1273;
@@ -27,12 +27,6 @@ pub use shadow::{
     calculate_shadows_and_save_map, load_saved_map_build, load_static_shadow_bake,
     save_static_shadow_bake, validate_static_shadow_bake_for_document,
 };
-
-pub fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
-}
 
 pub(crate) fn write_text_artifact(
     path: &Path,

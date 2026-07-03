@@ -1,10 +1,10 @@
+use litd_hash::sha256_hex;
 use std::{
     fs,
     path::{Path, PathBuf},
 };
 
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 use crate::{
     EngineError,
@@ -78,10 +78,4 @@ pub fn read_effect_json(path: impl AsRef<Path>) -> Result<VfxEffectFileReadback,
         sha256: sha256_hex(&bytes),
         validation,
     })
-}
-
-pub fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }

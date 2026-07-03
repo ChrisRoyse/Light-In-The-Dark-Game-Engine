@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{fs, path::Path};
 
 use litd_engine::{
@@ -11,7 +12,6 @@ use litd_engine::{
         },
     },
 };
-use sha2::{Digest, Sha256};
 
 use super::VfxRenderedPreviewLens;
 
@@ -95,12 +95,6 @@ fn preview_workload(
         &[],
         &scene,
     )
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 fn preview_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {

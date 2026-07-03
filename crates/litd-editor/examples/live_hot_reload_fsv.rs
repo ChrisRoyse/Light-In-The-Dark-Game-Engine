@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{env, fs, path::PathBuf};
 
 use litd_editor::{
@@ -16,7 +17,6 @@ use litd_engine::{
     math::{FixedVec3, Transform, Vec3},
 };
 use serde_json::json;
-use sha2::{Digest, Sha256};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -275,10 +275,4 @@ fn workspace_root() -> PathBuf {
         .nth(2)
         .expect("litd-editor is under workspace crates")
         .to_path_buf()
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }

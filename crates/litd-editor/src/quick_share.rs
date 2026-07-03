@@ -1,8 +1,8 @@
+use litd_hash::sha256_hex;
 use std::{collections::BTreeSet, fs, path::Path};
 
 use litd_engine::{EngineError, game_package::compute_runtime_manifest_fingerprint};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 use crate::{
     asset_products::AssetProduct,
@@ -720,12 +720,6 @@ fn clean_segment(value: &str) -> String {
             }
         })
         .collect()
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 fn invalid_quick_share<T>(

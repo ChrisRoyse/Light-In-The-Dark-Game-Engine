@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{env, fs, path::PathBuf};
 
 use litd_editor::{
@@ -11,7 +12,6 @@ use litd_editor::{
 };
 use litd_engine::render::vfx::write_effect_to_content_store;
 use serde_json::json;
-use sha2::{Digest, Sha256};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let root = env::var("LITD_EDITOR_VFX_LIBRARY_FSV_ROOT")
@@ -199,10 +199,4 @@ fn count_store_objects(root: &std::path::Path) -> usize {
         }
     }
     count
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }

@@ -445,10 +445,5 @@ fn luma_px(pixel: [u8; 4]) -> f32 {
 }
 
 fn checksum_bytes(bytes: &[u8]) -> String {
-    let mut hash = 0xcbf29ce484222325_u64;
-    for byte in bytes {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    format!("{hash:016x}")
+    litd_hash::fnv1a64_hex(bytes)
 }

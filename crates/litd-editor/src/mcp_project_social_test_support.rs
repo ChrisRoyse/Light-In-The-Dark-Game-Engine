@@ -1,7 +1,7 @@
+use litd_hash::sha256_hex;
 use std::{fs, path::Path, path::PathBuf};
 
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 
 use crate::{
     asset_products::assign_vault_model_to_unit,
@@ -257,12 +257,6 @@ pub(crate) fn social_summary(paths: &FixturePaths) -> Value {
         "invite_count": social.as_ref().map(|s| s.state.invite_count).unwrap_or(0),
         "invite_status": social.as_ref().and_then(|s| s.state.invites.first()).map(|i| format!("{:?}", i.status)).unwrap_or_default()
     })
-}
-
-pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 fn create_account(paths: &FixturePaths, account: &str, player: &str, profile: &str, handle: &str) {

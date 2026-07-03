@@ -1,5 +1,6 @@
 //! Sound editor authoring records, imports, trigger bindings, and preview transport.
 
+use litd_hash::sha256_hex;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -7,7 +8,6 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 use litd_engine::EngineError;
 
@@ -403,12 +403,6 @@ fn extension(path: &Path) -> Option<String> {
     path.extension()
         .and_then(|value| value.to_str())
         .map(|value| value.to_ascii_lowercase())
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 fn is_sha256_hex(value: &str) -> bool {

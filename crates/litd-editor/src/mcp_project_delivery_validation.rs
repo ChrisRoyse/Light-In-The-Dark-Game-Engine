@@ -1,10 +1,10 @@
 use std::path::{Path, PathBuf};
 
 use litd_engine::EngineError;
+use litd_hash::sha256_hex;
 
 use crate::quick_share::{LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID};
 
-use super::super::mcp_project_tools_store::sha256_hex;
 use super::super::mcp_project_tools_validation::{
     validate_path, validate_request_identity, validate_single_line,
 };

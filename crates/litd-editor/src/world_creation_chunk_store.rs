@@ -1,6 +1,6 @@
 use litd_engine::EngineError;
+use litd_hash::sha256_hex;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 use super::{EditorWorldRecord, invalid_world_creation, validate_world_record};
 
@@ -173,12 +173,6 @@ pub(super) fn verify_world_record_bytes(
         }
     }
     Ok(record.document_fingerprint)
-}
-
-pub(super) fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 impl WorldRecordChunkManifest {

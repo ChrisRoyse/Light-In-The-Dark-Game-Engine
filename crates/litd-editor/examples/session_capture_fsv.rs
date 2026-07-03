@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{env, fs, path::PathBuf};
 
 use litd_editor::{
@@ -18,7 +19,6 @@ use litd_engine::{
     sim_order::{SimOrder, SimOrderKind, SimOrderSource},
 };
 use serde_json::json;
-use sha2::{Digest, Sha256};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -302,12 +302,6 @@ fn fixture_document(
         })?;
     assign_vault_model_to_unit(&mut document, "unit_playtest_hero", &record)?;
     Ok(document)
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 fn env_path(name: &str, default_path: &str) -> PathBuf {

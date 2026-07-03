@@ -1,7 +1,7 @@
+use litd_hash::sha256_hex;
 use std::{fs, path::Path};
 
 use litd_engine::EngineError;
-use sha2::{Digest, Sha256};
 
 use crate::asset_vault::AssetVaultRecord;
 
@@ -133,12 +133,6 @@ pub(super) fn rgba_len(width: u32, height: u32, source: &str) -> Result<usize, E
             field: "editor.texture_import.image.rgba8".to_string(),
             reason: format!("{source} dimensions overflow RGBA byte count"),
         })
-}
-
-pub(super) fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 pub(super) fn texture_import_error<T>(

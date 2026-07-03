@@ -8,7 +8,7 @@ use litd_editor::{
     history::{EditorDocument, EditorObject, UndoRedoStack, stable_fingerprint, to_stable_ron},
     map_build::{
         StaticShadowBakeSettings, calculate_shadows_and_save_map, export_script,
-        load_saved_map_build, parse_generated_map_script, sha256_hex,
+        load_saved_map_build, parse_generated_map_script,
     },
     terrain_bulk_ops::{
         EditorTerrainCell, OBJECT_TYPE_ID_PROPERTY, TerrainBulkCatalog, TerrainBulkScope,
@@ -21,6 +21,7 @@ use litd_engine::{
     EngineError,
     math::{Transform, Vec3},
 };
+use litd_hash::sha256_hex;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();

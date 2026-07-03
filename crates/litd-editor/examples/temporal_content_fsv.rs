@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{env, fs, path::PathBuf};
 
 use calyx_core::{
@@ -9,7 +10,6 @@ use litd_editor::temporal_content::{
     read_temporal_content_ledger, score_temporal_content, write_temporal_content_ledger,
 };
 use serde_json::json;
-use sha2::{Digest, Sha256};
 
 const TUESDAY_2024_01_02_14H_UTC: i64 = 1_704_204_000;
 const HOUR: i64 = 3_600;
@@ -425,10 +425,4 @@ fn write_document_with_final_state(
         return Err("manual FSV artifact bytes differed after readback".into());
     }
     Ok(())
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }

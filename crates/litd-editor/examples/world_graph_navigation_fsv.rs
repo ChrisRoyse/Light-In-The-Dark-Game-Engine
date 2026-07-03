@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{env, fs, path::PathBuf};
 
 use litd_editor::world_graph_navigation::{
@@ -8,7 +9,6 @@ use litd_editor::world_graph_navigation::{
     world_knowledge_edge, world_knowledge_node, write_world_graph_navigation_ledger,
 };
 use serde_json::json;
-use sha2::{Digest, Sha256};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -331,10 +331,4 @@ fn write_document_with_final_state(
         return Err("manual FSV artifact bytes differed after readback".into());
     }
     Ok(())
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }

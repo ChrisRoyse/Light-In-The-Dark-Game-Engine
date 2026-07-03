@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{env, fs, io, path::PathBuf};
 
 use litd_editor::{
@@ -5,7 +6,6 @@ use litd_editor::{
     asset_vault::{AssetVaultCatalog, AssetVaultRecord},
 };
 use serde_json::json;
-use sha2::{Digest, Sha256};
 
 const MESH_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/gate.glb";
 const TEXTURE_PNG: &str = "sources/kaykit/game-kit/KayKit-Dungeon-Remastered-1.0/addons/kaykit_dungeon_remastered/Assets/texture/dungeon_texture.png";
@@ -320,12 +320,6 @@ fn write_json(path: &PathBuf, value: &serde_json::Value) -> Result<(), Box<dyn s
 
 fn file_sha256(path: &PathBuf) -> Result<String, Box<dyn std::error::Error>> {
     Ok(sha256_hex(&fs::read(path)?))
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 fn env_path(name: &str, default_path: &str) -> PathBuf {

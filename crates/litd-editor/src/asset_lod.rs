@@ -1,9 +1,9 @@
+use litd_hash::sha256_hex;
 use std::{fs, path::Path};
 
 use litd_engine::EngineError;
 use meshopt::{SimplifyOptions, optimize_overdraw_in_place_decoder, optimize_vertex_cache};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 use crate::{
     asset_products::{AssetProduct, AssetProductKind},
@@ -348,12 +348,6 @@ fn u32le_bytes(indices: &[u32]) -> Vec<u8> {
         bytes.extend_from_slice(&index.to_le_bytes());
     }
     bytes
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 fn invalid_lod<T>(field: impl Into<String>, reason: impl Into<String>) -> Result<T, EngineError> {

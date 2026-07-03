@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -1126,12 +1127,6 @@ fn is_lower_hex(value: &str, len: usize) -> bool {
         && value
             .bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 fn event_id(session_id: &str, sequence: usize, action: ContextFeedbackAction) -> String {

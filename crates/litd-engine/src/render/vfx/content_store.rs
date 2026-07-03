@@ -7,6 +7,8 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
+use litd_hash::sha256_hex;
+
 use crate::{
     EngineError,
     render::vfx::{
@@ -14,8 +16,6 @@ use crate::{
         invalid_vfx, invalid_vfx_error, validate_effect,
     },
 };
-
-use super::store::sha256_hex;
 
 pub const VFX_EFFECT_MEDIA_TYPE: &str = "application/vnd.litd.vfx.effect.v1+json";
 pub const VFX_EFFECT_STORE_PREFIX: &str = "particles";

@@ -8,8 +8,6 @@ use serde_json::Value;
 use crate::EngineError;
 
 const DOCUMENT_VERSION: u32 = 1;
-const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
-const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ReflectedTypeKind {
@@ -229,12 +227,7 @@ fn to_value<T: Serialize>(value: &T) -> Result<Value, EngineError> {
 
 fn fingerprint_value(value: &Value) -> Result<String, EngineError> {
     let bytes = serde_json::to_vec(value).map_err(|error| serialize_error("json", error))?;
-    let mut hash = FNV_OFFSET;
-    for byte in bytes {
-        hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(FNV_PRIME);
-    }
-    Ok(format!("{hash:016x}"))
+    Ok(litd_hash::fnv1a64_hex(&bytes))
 }
 
 fn serialize_error(format: &'static str, error: impl std::fmt::Display) -> EngineError {

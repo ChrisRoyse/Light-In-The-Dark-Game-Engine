@@ -1,6 +1,7 @@
 use std::{cmp::Ordering, fs, path::Path};
 
 use litd_engine::EngineError;
+use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
 use crate::mcp_tools::McpDomainTool;
@@ -32,8 +33,8 @@ use self::{
 use super::{
     McpProjectToolCallReadback, READ_PROJECT_TOOL,
     mcp_project_tools_store::{
-        McpProjectToolRecord, load_or_create_mcp_project_state, sha256_hex,
-        write_mcp_project_state, write_mcp_project_tool_ledger,
+        McpProjectToolRecord, load_or_create_mcp_project_state, write_mcp_project_state,
+        write_mcp_project_tool_ledger,
     },
     parse_args, read_litdgame_install_manifest, read_publish_catalog, read_social_graph_state,
     validate_mutating_route,

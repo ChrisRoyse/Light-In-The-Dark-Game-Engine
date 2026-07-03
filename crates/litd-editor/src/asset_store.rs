@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{
     marker::PhantomData,
     path::Path,
@@ -6,7 +7,6 @@ use std::{
 };
 
 use litd_engine::EngineError;
-use sha2::{Digest, Sha256};
 
 use crate::{
     asset_products::AssetProductKind,
@@ -296,12 +296,6 @@ fn product_kind_for_path(relative_path: &str) -> Result<AssetProductKind, Engine
         Some("wav" | "ogg" | "flac") => Ok(AssetProductKind::Audio),
         _ => asset_store_error("source.extension", "unsupported asset handle extension"),
     }
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 fn is_sha256_hex(value: &str) -> bool {

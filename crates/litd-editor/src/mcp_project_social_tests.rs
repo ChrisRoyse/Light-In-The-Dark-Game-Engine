@@ -1,5 +1,7 @@
 use std::{fs, path::PathBuf};
 
+use litd_hash::sha256_hex;
+
 use crate::mcp_project_tools::{
     FriendshipStatus, GameInviteStatus, SOCIAL_GRAPH_TOOL, call_mcp_project_tool,
     read_multiplayer_session_state, read_social_graph_state,
@@ -11,7 +13,7 @@ mod social_test_support;
 use self::social_test_support::{
     accept_friendship, accept_invite, create_account_args, create_friend, create_host, friend_args,
     invite_args, prepare_multiplayer_fixture, presence_args, send_friendship, send_invite,
-    set_friend_presence, set_host_presence, sha256_hex, social_summary,
+    set_friend_presence, set_host_presence, social_summary,
 };
 
 #[test]

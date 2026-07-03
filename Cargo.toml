@@ -39,6 +39,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 litd-engine = { path = "crates/litd-engine" }
+litd-hash = { path = "crates/litd-hash" }
 
 [profile.dev]
 opt-level = 1          # keep the editor responsive even in debug

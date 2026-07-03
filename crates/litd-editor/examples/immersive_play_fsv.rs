@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{env, fs, path::PathBuf};
 
 use litd_editor::{
@@ -19,7 +20,6 @@ use litd_engine::{
     math::{Transform, Vec3},
 };
 use serde_json::json;
-use sha2::{Digest, Sha256};
 
 const FIRST_PERSON_SCREENSHOT_SHA256: &str =
     "0a38d48c908dfe580ca0ec4d9a269ff936ae6c9edf408a8badcf7fd42d12492a";
@@ -361,10 +361,4 @@ fn workspace_root() -> PathBuf {
         .nth(2)
         .expect("litd-editor is under workspace crates")
         .to_path_buf()
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }

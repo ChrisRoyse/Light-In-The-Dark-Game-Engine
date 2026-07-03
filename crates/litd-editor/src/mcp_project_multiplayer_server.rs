@@ -4,6 +4,7 @@ use litd_engine::{
     EngineError,
     game_package::{build_runtime_game_run_report, load_runtime_locked_package},
 };
+use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
 use crate::{
@@ -16,9 +17,7 @@ use crate::{
     play::{PlayCameraRig, PlaySession},
 };
 
-use super::super::{
-    mcp_project_tools_store::sha256_hex, read_litdworld_project, read_mcp_project_state,
-};
+use super::super::{read_litdworld_project, read_mcp_project_state};
 use super::{
     mcp_project_multiplayer_types::{
         AuthoritativeServerRecord, AuthoritativeServerStatus, MultiplayerSessionArgs,

@@ -1,8 +1,8 @@
+use litd_hash::sha256_hex;
 use std::{fs, path::Path};
 
 use litd_engine::EngineError;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 use crate::history::stable_fingerprint;
 
@@ -426,12 +426,6 @@ fn validate_publish_catalog(catalog: &EcosystemPublishCatalog) -> Result<(), Eng
         }
     }
     Ok(())
-}
-
-pub fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 fn store_error(field: impl Into<String>, reason: impl std::fmt::Display) -> EngineError {

@@ -1,9 +1,9 @@
+use litd_hash::sha256_hex;
 use std::{collections::BTreeSet, fs, path::Path};
 
 use litd_engine::EngineError;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 use crate::history::stable_fingerprint;
 
@@ -175,11 +175,6 @@ fn validate_path(path: &Path) -> Result<(), EngineError> {
         return invalid_loopback("ledger_path", "ledger path must be non-empty");
     }
     Ok(())
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn store_error(field: impl Into<String>, error: impl std::fmt::Display) -> EngineError {

@@ -1,9 +1,9 @@
+use litd_hash::sha256_hex;
 use std::{fs, path::Path};
 
 use calyx_aster::{cf::ColumnFamily, plain_column::PlainColumn, vault::AsterVault};
 use calyx_core::{SystemClock, VaultId};
 use litd_engine::EngineError;
-use sha2::{Digest, Sha256};
 
 use super::{InstantPlayLedger, validate_instant_play_ledger};
 
@@ -227,12 +227,6 @@ fn validate_ledger_id(ledger_id: &str) -> Result<(), EngineError> {
         return invalid_store("row", "ledger id must be non-empty and single-line");
     }
     Ok(())
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 fn hex_preview(bytes: &[u8]) -> String {

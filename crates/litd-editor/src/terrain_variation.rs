@@ -1,12 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use litd_engine::EngineError;
+use litd_hash::Fnv1a64;
 use serde::{Deserialize, Serialize};
 
 const MAX_VARIANTS: u16 = 256;
 const MAX_GROUP_MEMBERS: usize = 256;
-const FNV_OFFSET: u64 = 0xcbf29ce484222325;
-const FNV_PRIME: u64 = 0x100000001b3;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TerrainTileVariation {
@@ -433,16 +432,11 @@ fn total_group_weight(group: &TerrainRandomGroup) -> Result<u64, EngineError> {
 }
 
 fn stable_hash(parts: &[String]) -> u64 {
-    let mut hash = FNV_OFFSET;
+    let mut hasher = Fnv1a64::new();
     for part in parts {
-        for byte in part.as_bytes() {
-            hash ^= u64::from(*byte);
-            hash = hash.wrapping_mul(FNV_PRIME);
-        }
-        hash ^= 0xff;
-        hash = hash.wrapping_mul(FNV_PRIME);
+        hasher.update(part.as_bytes()).update_u8(0xff);
     }
-    hash
+    hasher.finish()
 }
 
 fn invalid_terrain_variation<T>(

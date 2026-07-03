@@ -3,6 +3,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use litd_hash::sha256_hex;
+
 use serde_json::{Value, json};
 
 use crate::mcp_project_tools::{
@@ -16,7 +18,7 @@ mod social_test_support;
 
 use self::social_test_support::{
     FixturePaths, accept_friendship, create_friend, create_host,
-    prepare_multiplayer_fixture_for_issue, send_friendship, sha256_hex,
+    prepare_multiplayer_fixture_for_issue, send_friendship,
 };
 
 pub(crate) struct BrowserPaths {

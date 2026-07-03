@@ -304,12 +304,7 @@ pub fn validate_shader_bindings(
 }
 
 pub fn shader_fingerprint(source: &str) -> String {
-    let mut hash = 0xcbf29ce484222325_u64;
-    for byte in source.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    format!("{hash:016x}")
+    litd_hash::fnv1a64_hex(source.as_bytes())
 }
 
 fn validate_shader(

@@ -100,7 +100,7 @@ pub fn product_from_vault_record(record: &AssetVaultRecord) -> Result<AssetProdu
         "{}|{}|{}",
         record.relative_path, record.sha256, BUILDER_FINGERPRINT
     );
-    let deterministic_sub_id = stable_hex(sub_id_input.as_bytes());
+    let deterministic_sub_id = litd_hash::fnv1a64_hex(sub_id_input.as_bytes());
     let product_id = format!(
         "litd.asset.{}.{}.{}.{}",
         clean_segment(&record.source),
@@ -286,15 +286,6 @@ fn clean_segment(value: &str) -> String {
             }
         })
         .collect()
-}
-
-fn stable_hex(bytes: &[u8]) -> String {
-    let mut hash = 0xcbf29ce484222325_u64;
-    for byte in bytes {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    format!("{hash:016x}")
 }
 
 fn is_sha256_hex(value: &str) -> bool {

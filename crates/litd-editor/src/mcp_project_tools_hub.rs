@@ -4,6 +4,7 @@ use litd_engine::{
     EngineError,
     game_package::{build_runtime_game_run_report, load_runtime_locked_package},
 };
+use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
 use crate::mcp_tools::McpDomainTool;
@@ -202,7 +203,7 @@ fn hub_card_from_record(
             format!("read {}: {error}", installed.installed_package_path),
         )
     })?;
-    let actual_sha = super::mcp_project_tools_store::sha256_hex(&bytes);
+    let actual_sha = sha256_hex(&bytes);
     if actual_sha != entry.package_sha256 || bytes.len() != entry.package_bytes {
         return Err(hub_error(
             "installed_package.bytes",

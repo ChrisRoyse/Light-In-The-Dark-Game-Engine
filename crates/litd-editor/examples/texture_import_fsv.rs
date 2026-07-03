@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{
     env, fs, io,
     path::{Path, PathBuf},
@@ -11,7 +12,6 @@ use litd_editor::{
     },
 };
 use serde_json::json;
-use sha2::{Digest, Sha256};
 
 const REAL_PNG: &str = "extracted/kenney/game-kit/tiny-dungeon/Tiles/tile_0000.png";
 const REAL_JPG: &str = "sources/quaternius/game-kit/junkfood/Blender/Textures/CupcakeTexture.jpg";
@@ -371,12 +371,6 @@ fn real_record(
 
 fn file_sha256(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
     Ok(sha256_hex(&fs::read(path)?))
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 fn env_path(name: &str, default_path: &str) -> PathBuf {

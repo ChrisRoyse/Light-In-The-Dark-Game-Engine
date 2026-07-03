@@ -7,9 +7,10 @@ use litd_engine::{
         ReferenceSceneSettings, build_reference_scene_plan, render_reference_scene_image,
     },
 };
+use litd_hash::sha256_hex;
 
 use super::{
-    HarnessScreenshotDiffRecord, ScreenshotDiffHarnessArgs, mcp_harness_tools_store::sha256_hex,
+    HarnessScreenshotDiffRecord, ScreenshotDiffHarnessArgs,
     mcp_harness_tools_validation::invalid_harness,
 };
 

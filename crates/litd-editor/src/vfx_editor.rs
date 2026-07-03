@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{env, fs, path::PathBuf};
 
 use litd_engine::{
@@ -14,7 +15,6 @@ use litd_engine::{
     },
 };
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 #[path = "vfx_editor_defaults.rs"]
 mod vfx_editor_defaults;
@@ -397,12 +397,6 @@ fn safe_file_stem(value: &str) -> String {
             }
         })
         .collect()
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 fn vfx_editor_error<T>(

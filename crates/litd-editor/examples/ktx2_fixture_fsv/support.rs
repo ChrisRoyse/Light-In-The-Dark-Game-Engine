@@ -1,3 +1,4 @@
+use litd_hash::sha256_hex;
 use std::{
     env, fs, io,
     path::{Path, PathBuf},
@@ -9,7 +10,6 @@ use litd_editor::{
     texture_import::{Ktx2Rgba8EncodeReceipt, Ktx2TextureReceipt, validate_ktx2_texture_record},
 };
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 
 pub(super) const SOURCE_PNG: &str = "extracted/kenney/game-kit/tiny-dungeon/Tiles/tile_0000.png";
 pub(super) const FIXTURE_RELATIVE_PATH: &str =
@@ -332,12 +332,6 @@ pub(super) fn real_record(
 
 fn file_sha256(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
     Ok(sha256_hex(&fs::read(path)?))
-}
-
-pub(super) fn sha256_hex(bytes: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
 }
 
 pub(super) fn vault_root() -> PathBuf {
