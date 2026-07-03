@@ -11,6 +11,7 @@ name = "litd-game"
 path = "src/main.rs"
 
 [dependencies]
+hound.workspace = true
 litd-hash.workspace = true
 litd-engine.workspace = true
 pollster.workspace = true

@@ -1,9 +1,13 @@
 //! `litd-game` — the game runner. Runs packaged `.litdgame` artifacts only
 //! through the LitD runtime.
 
+mod runtime_audio;
 mod runtime_host;
 mod runtime_renderer;
 mod runtime_state;
+
+#[cfg(test)]
+mod runtime_audio_tests;
 
 use std::{
     env, fs,

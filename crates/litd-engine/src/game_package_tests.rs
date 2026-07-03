@@ -32,6 +32,11 @@ fn issue1165_runtime_locked_package_source_of_truth_fsv() {
     assert!(readback.runtime_lock_verified);
     assert!(readback.manifest_integrity_verified);
     assert!(readback.playable_on_litd_runtime);
+    assert_eq!(readback.assets.len(), 1);
+    assert_eq!(
+        readback.document["document_id"],
+        "calyx://world/issue1165-runtime-lock"
+    );
     assert_eq!(readback.package_bytes, disk_bytes.len());
     println!(
         "issue1165 happy after_load package={} runtime={} lock={} manifest_ok={} playable={} sha={} bytes={}",

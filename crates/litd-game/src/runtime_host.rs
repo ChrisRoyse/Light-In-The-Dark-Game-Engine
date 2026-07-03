@@ -23,6 +23,7 @@ use winit::{
 };
 
 use crate::{
+    runtime_audio::GameRuntimeAudio,
     runtime_renderer::GameRuntimeRenderer,
     runtime_state::{
         RuntimeCounterState, RuntimeHostState, RuntimeHostStateParts, RuntimeHostStateReadback,
@@ -85,6 +86,7 @@ struct RuntimeHostApp {
     input: InputState,
     counters: Arc<RuntimeCounters>,
     renderer: Option<GameRuntimeRenderer>,
+    audio: GameRuntimeAudio,
     last_app_frame: Option<AppFrameStats>,
     last_render_frame: Option<FrameStats>,
     last_renderer_info: Option<RendererInfo>,
@@ -105,6 +107,7 @@ impl RuntimeHostApp {
         runtime
             .modules_mut()
             .register(GameRuntimeModule::new(Arc::clone(&counters)))?;
+        let audio = GameRuntimeAudio::from_package(&package)?;
         let runtime_state_path = config
             .runtime_state_path
             .map(normalize_state_path)
@@ -117,6 +120,7 @@ impl RuntimeHostApp {
             input: InputState::with_editor_defaults(),
             counters,
             renderer: None,
+            audio,
             last_app_frame: None,
             last_render_frame: None,
             last_renderer_info: None,
@@ -137,6 +141,10 @@ impl RuntimeHostApp {
                     package_id = %self.package.package_id,
                     "litd-game runtime app started"
                 );
+                if let Err(error) = self.audio.start() {
+                    self.fail_and_exit(event_loop, format!("audio start failed: {error}"));
+                    return false;
+                }
                 true
             }
             Err(error) => {
@@ -211,6 +219,7 @@ impl RuntimeHostApp {
             render_frame: self.last_render_frame.as_ref(),
             renderer: self.last_renderer_info.as_ref(),
             world: self.last_world.as_ref(),
+            audio: Some(self.audio.state()),
             camera,
             last_error,
         });

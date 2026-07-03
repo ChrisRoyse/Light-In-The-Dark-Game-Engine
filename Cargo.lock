@@ -2993,6 +2993,7 @@ dependencies = [
 name = "litd-game"
 version = "0.0.1"
 dependencies = [
+ "hound",
  "litd-engine",
  "litd-hash",
  "pollster",
