@@ -1,12 +1,13 @@
 use serde::{Deserialize, Serialize};
 
 pub const MULTIPLAYER_SESSION_TOOL: &str = "litd.editor.project.manage_multiplayer_session";
-pub const MULTIPLAYER_SESSION_STATE_SCHEMA: &str = "litd.ecosystem.multiplayer.state.v1";
+pub const MULTIPLAYER_SESSION_STATE_SCHEMA: &str = "litd.ecosystem.multiplayer.state.v2";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MultiplayerAction {
     HostLobby,
+    StartAuthoritativeServer,
     JoinLobby,
     CreateParty,
     Matchmake,
@@ -25,6 +26,18 @@ pub enum MultiplayerTransport {
 pub enum MultiplayerLobbyStatus {
     Open,
     Full,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AuthoritativeServerStatus {
+    Running,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ServerAuthorityMode {
+    HostAuthoritative,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,6 +76,8 @@ pub struct MultiplayerSessionArgs {
     #[serde(default)]
     pub queue_id: Option<String>,
     #[serde(default)]
+    pub server_id: Option<String>,
+    #[serde(default)]
     pub content_address: Option<String>,
     #[serde(default)]
     pub player_id: Option<String>,
@@ -78,6 +93,12 @@ pub struct MultiplayerSessionArgs {
     pub max_players: Option<usize>,
     #[serde(default)]
     pub endpoint: Option<MultiplayerEndpoint>,
+    #[serde(default)]
+    pub deterministic_tick_rate_hz: Option<u16>,
+    #[serde(default)]
+    pub simulation_probe_ticks: Option<u64>,
+    #[serde(default)]
+    pub calyx_agent_count: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,6 +124,44 @@ pub struct MultiplayerLobbyRecord {
     pub runtime_lock_verified: bool,
     pub playable_on_litd_runtime: bool,
     pub hosted_by: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuthoritativeServerRecord {
+    pub server_id: String,
+    pub lobby_id: String,
+    pub content_address: String,
+    pub project_id: String,
+    pub package_id: String,
+    pub package_sha256: String,
+    pub package_bytes: usize,
+    pub installed_package_path: String,
+    pub installed_package_sha256: String,
+    pub installed_package_bytes: usize,
+    pub endpoint: MultiplayerEndpoint,
+    pub host_player_id: String,
+    pub max_players: usize,
+    pub status: AuthoritativeServerStatus,
+    pub authority_mode: ServerAuthorityMode,
+    pub deterministic_tick_rate_hz: u16,
+    pub fixed_step_nanos: u64,
+    pub simulation_probe_ticks: u64,
+    pub simulation_start_tick: u64,
+    pub simulation_final_tick: u64,
+    pub simulation_initial_state_hash: u64,
+    pub simulation_final_state_hash: u64,
+    pub simulation_bodies_updated: u64,
+    pub runtime_lock_verified: bool,
+    pub playable_on_litd_runtime: bool,
+    pub calyx_agent_fleet_enabled: bool,
+    pub calyx_agent_count: usize,
+    pub calyx_agent_budget_ledger_id: String,
+    pub calyx_agent_budget_tier_count: usize,
+    pub calyx_agent_budget_all_tiers_within_budget: bool,
+    pub calyx_agent_budget_max_elapsed_micros: u64,
+    pub source_document_fingerprint: String,
+    pub play_build_fingerprint: String,
+    pub started_by: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -147,7 +206,10 @@ pub struct MultiplayerSessionState {
     pub party_count: usize,
     pub join_count: usize,
     pub ticket_count: usize,
+    pub server_count: usize,
+    pub running_server_count: usize,
     pub lobbies: Vec<MultiplayerLobbyRecord>,
+    pub servers: Vec<AuthoritativeServerRecord>,
     pub parties: Vec<PartyRecord>,
     pub joins: Vec<JoinRecord>,
     pub tickets: Vec<MatchTicketRecord>,

@@ -71,10 +71,11 @@ pub use mcp_project_tools_moderation::{
 };
 use mcp_project_tools_multiplayer::manage_multiplayer_session;
 pub use mcp_project_tools_multiplayer::{
-    MULTIPLAYER_SESSION_STATE_SCHEMA, MULTIPLAYER_SESSION_TOOL, MatchTicketRecord,
-    MatchTicketStatus, MultiplayerAction, MultiplayerEndpoint, MultiplayerLobbyRecord,
-    MultiplayerLobbyStatus, MultiplayerSessionState, MultiplayerSessionStateReadback,
-    MultiplayerTransport, PartyRecord, read_multiplayer_session_state,
+    AuthoritativeServerRecord, AuthoritativeServerStatus, MULTIPLAYER_SESSION_STATE_SCHEMA,
+    MULTIPLAYER_SESSION_TOOL, MatchTicketRecord, MatchTicketStatus, MultiplayerAction,
+    MultiplayerEndpoint, MultiplayerLobbyRecord, MultiplayerLobbyStatus, MultiplayerSessionState,
+    MultiplayerSessionStateReadback, MultiplayerTransport, PartyRecord, ServerAuthorityMode,
+    read_multiplayer_session_state,
 };
 use mcp_project_tools_publish::{package_project, publish_litdgame};
 use mcp_project_tools_social::manage_social_graph;
@@ -479,6 +480,10 @@ mod hub_tests;
 #[cfg(test)]
 #[path = "mcp_project_multiplayer_tests.rs"]
 mod multiplayer_tests;
+
+#[cfg(test)]
+#[path = "mcp_project_authoritative_server_tests.rs"]
+mod authoritative_server_tests;
 
 #[cfg(test)]
 #[path = "mcp_project_social_tests.rs"]

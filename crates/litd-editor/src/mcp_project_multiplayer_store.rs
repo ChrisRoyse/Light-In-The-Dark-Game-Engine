@@ -32,10 +32,10 @@ pub fn load_or_create_multiplayer_session_state(
     } else {
         let state = MultiplayerSessionState {
             schema: MULTIPLAYER_SESSION_STATE_SCHEMA.to_string(),
-            issue: 1159,
+            issue: 1038,
             state_id: state_id.to_string(),
             source_of_truth:
-                "Local multiplayer lobbies, parties, joins, and matchmaking tickets JSON"
+                "Local multiplayer lobbies, authoritative servers, parties, joins, and matchmaking tickets JSON"
                     .to_string(),
             hub_state_path: hub_state_path.to_string(),
             install_manifest_path: install_manifest_path.to_string(),
@@ -43,7 +43,10 @@ pub fn load_or_create_multiplayer_session_state(
             party_count: 0,
             join_count: 0,
             ticket_count: 0,
+            server_count: 0,
+            running_server_count: 0,
             lobbies: Vec::new(),
+            servers: Vec::new(),
             parties: Vec::new(),
             joins: Vec::new(),
             tickets: Vec::new(),

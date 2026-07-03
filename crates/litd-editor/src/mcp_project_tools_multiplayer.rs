@@ -8,6 +8,8 @@ use serde_json::{Value, json};
 
 use crate::mcp_tools::McpDomainTool;
 
+#[path = "mcp_project_multiplayer_server.rs"]
+mod mcp_project_multiplayer_server;
 #[path = "mcp_project_multiplayer_store.rs"]
 mod mcp_project_multiplayer_store;
 #[path = "mcp_project_multiplayer_types.rs"]
@@ -18,14 +20,16 @@ mod mcp_project_multiplayer_validation;
 pub use self::{
     mcp_project_multiplayer_store::read_multiplayer_session_state,
     mcp_project_multiplayer_types::{
-        MULTIPLAYER_SESSION_STATE_SCHEMA, MULTIPLAYER_SESSION_TOOL, MatchTicketRecord,
-        MatchTicketStatus, MultiplayerAction, MultiplayerEndpoint, MultiplayerLobbyRecord,
-        MultiplayerLobbyStatus, MultiplayerSessionState, MultiplayerSessionStateReadback,
-        MultiplayerTransport, PartyRecord,
+        AuthoritativeServerRecord, AuthoritativeServerStatus, MULTIPLAYER_SESSION_STATE_SCHEMA,
+        MULTIPLAYER_SESSION_TOOL, MatchTicketRecord, MatchTicketStatus, MultiplayerAction,
+        MultiplayerEndpoint, MultiplayerLobbyRecord, MultiplayerLobbyStatus,
+        MultiplayerSessionState, MultiplayerSessionStateReadback, MultiplayerTransport,
+        PartyRecord, ServerAuthorityMode,
     },
 };
 
 use self::{
+    mcp_project_multiplayer_server::start_authoritative_server,
     mcp_project_multiplayer_store::{
         load_or_create_multiplayer_session_state, write_multiplayer_session_state,
     },
@@ -59,6 +63,9 @@ pub(super) fn manage_multiplayer_session(
     )?;
     let result = match args.action {
         MultiplayerAction::HostLobby => host_lobby(&args, &mut multiplayer_state)?,
+        MultiplayerAction::StartAuthoritativeServer => {
+            start_authoritative_server(&args, &mut multiplayer_state)?
+        }
         MultiplayerAction::JoinLobby => join_lobby(&args, &mut multiplayer_state)?,
         MultiplayerAction::CreateParty => create_party(&args, &mut multiplayer_state)?,
         MultiplayerAction::Matchmake => matchmake(&args, &mut multiplayer_state)?,
@@ -81,8 +88,9 @@ pub(super) fn manage_multiplayer_session(
             state_path: state_readback.path.clone(),
             state_sha256: state_readback.sha256.clone(),
             state_bytes: state_readback.bytes,
-            action_summary: "managed local multiplayer lobby, party, join, or matchmaking state"
-                .to_string(),
+            action_summary:
+                "managed local multiplayer lobby, authoritative server, party, join, or matchmaking state"
+                    .to_string(),
             affected_ids: affected_ids(&multiplayer_readback.state),
             project_count: state_readback.project_count,
             playtest_count: state_readback.playtest_count,
@@ -95,7 +103,7 @@ pub(super) fn manage_multiplayer_session(
         tool_name: route.tool_name,
         operation_id: route.operation_id,
         source_of_truth:
-            "Multiplayer state JSON + hub state JSON + install manifest JSON + installed package bytes"
+            "Multiplayer state JSON + hub state JSON + install manifest JSON + installed package bytes + deterministic sim and Calyx agent-budget readbacks"
                 .to_string(),
         result: json!({
             "multiplayer_state_readback": multiplayer_readback,
@@ -391,6 +399,12 @@ fn refresh_counts(state: &mut MultiplayerSessionState) {
     state.party_count = state.parties.len();
     state.join_count = state.joins.len();
     state.ticket_count = state.tickets.len();
+    state.server_count = state.servers.len();
+    state.running_server_count = state
+        .servers
+        .iter()
+        .filter(|server| server.status == AuthoritativeServerStatus::Running)
+        .count();
 }
 
 fn affected_ids(state: &MultiplayerSessionState) -> Vec<String> {
@@ -398,6 +412,7 @@ fn affected_ids(state: &MultiplayerSessionState) -> Vec<String> {
         .lobbies
         .iter()
         .map(|lobby| lobby.lobby_id.clone())
+        .chain(state.servers.iter().map(|server| server.server_id.clone()))
         .chain(state.parties.iter().map(|party| party.party_id.clone()))
         .chain(state.tickets.iter().map(|ticket| ticket.ticket_id.clone()))
         .collect();

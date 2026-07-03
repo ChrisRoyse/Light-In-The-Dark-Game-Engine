@@ -6,9 +6,9 @@ use super::super::mcp_project_tools_validation::{
     validate_path, validate_request_identity, validate_single_line,
 };
 use super::mcp_project_multiplayer_types::{
-    JoinRecord, MatchTicketRecord, MultiplayerAction, MultiplayerEndpoint, MultiplayerLobbyRecord,
-    MultiplayerLobbyStatus, MultiplayerSessionArgs, MultiplayerSessionState, MultiplayerTransport,
-    PartyRecord,
+    AuthoritativeServerRecord, AuthoritativeServerStatus, JoinRecord, MatchTicketRecord,
+    MultiplayerAction, MultiplayerEndpoint, MultiplayerLobbyRecord, MultiplayerLobbyStatus,
+    MultiplayerSessionArgs, MultiplayerSessionState, MultiplayerTransport, PartyRecord,
 };
 
 pub fn validate_multiplayer_args(args: &MultiplayerSessionArgs) -> Result<(), EngineError> {
@@ -40,6 +40,46 @@ pub fn validate_multiplayer_args(args: &MultiplayerSessionArgs) -> Result<(), En
             validate_endpoint(args.endpoint.as_ref().ok_or_else(|| {
                 multiplayer_error("endpoint", "endpoint is required for host_lobby")
             })?)?;
+        }
+        MultiplayerAction::StartAuthoritativeServer => {
+            require_id("server_id", args.server_id.as_deref())?;
+            require_id("lobby_id", args.lobby_id.as_deref())?;
+            require_id("content_address", args.content_address.as_deref())?;
+            require_id("host_player_id", args.host_player_id.as_deref())?;
+            let max_players = args.max_players.ok_or_else(|| {
+                multiplayer_error(
+                    "max_players",
+                    "max_players is required for start_authoritative_server",
+                )
+            })?;
+            validate_capacity(max_players)?;
+            validate_endpoint(args.endpoint.as_ref().ok_or_else(|| {
+                multiplayer_error(
+                    "endpoint",
+                    "endpoint is required for start_authoritative_server",
+                )
+            })?)?;
+            validate_tick_rate(args.deterministic_tick_rate_hz.ok_or_else(|| {
+                multiplayer_error(
+                    "deterministic_tick_rate_hz",
+                    "deterministic tick rate is required for start_authoritative_server",
+                )
+            })?)?;
+            validate_probe_ticks(args.simulation_probe_ticks.ok_or_else(|| {
+                multiplayer_error(
+                    "simulation_probe_ticks",
+                    "simulation probe ticks is required for start_authoritative_server",
+                )
+            })?)?;
+            validate_agent_count(
+                args.calyx_agent_count.ok_or_else(|| {
+                    multiplayer_error(
+                        "calyx_agent_count",
+                        "Calyx agent count is required for start_authoritative_server",
+                    )
+                })?,
+                max_players,
+            )?;
         }
         MultiplayerAction::JoinLobby => {
             require_id("lobby_id", args.lobby_id.as_deref())?;
@@ -91,16 +131,18 @@ pub fn validate_multiplayer_args(args: &MultiplayerSessionArgs) -> Result<(), En
 
 pub fn validate_multiplayer_state(state: &MultiplayerSessionState) -> Result<(), EngineError> {
     if state.schema != super::mcp_project_multiplayer_types::MULTIPLAYER_SESSION_STATE_SCHEMA
-        || state.issue != 1159
+        || state.issue != 1038
         || state.state_id.trim().is_empty()
         || state.source_of_truth
-            != "Local multiplayer lobbies, parties, joins, and matchmaking tickets JSON"
+            != "Local multiplayer lobbies, authoritative servers, parties, joins, and matchmaking tickets JSON"
         || state.hub_state_path.trim().is_empty()
         || state.install_manifest_path.trim().is_empty()
         || state.lobby_count != state.lobbies.len()
         || state.party_count != state.parties.len()
         || state.join_count != state.joins.len()
         || state.ticket_count != state.tickets.len()
+        || state.server_count != state.servers.len()
+        || state.running_server_count != running_server_count(state)
     {
         return Err(multiplayer_error(
             "state",
@@ -112,6 +154,40 @@ pub fn validate_multiplayer_state(state: &MultiplayerSessionState) -> Result<(),
         validate_lobby_record(lobby)?;
         if !lobby_ids.insert(lobby.lobby_id.as_str()) {
             return Err(multiplayer_error("lobbies", "duplicate lobby_id"));
+        }
+    }
+    let mut server_ids = BTreeSet::new();
+    let mut running_lobby_ids = BTreeSet::new();
+    for server in &state.servers {
+        validate_server_record(server)?;
+        if !server_ids.insert(server.server_id.as_str()) {
+            return Err(multiplayer_error("servers", "duplicate server_id"));
+        }
+        let lobby = state
+            .lobbies
+            .iter()
+            .find(|lobby| lobby.lobby_id == server.lobby_id)
+            .ok_or_else(|| multiplayer_error("server.lobby_id", "server lobby must exist"))?;
+        if lobby.content_address != server.content_address
+            || lobby.project_id != server.project_id
+            || lobby.package_id != server.package_id
+            || lobby.package_sha256 != server.package_sha256
+            || lobby.endpoint != server.endpoint
+            || lobby.host_player_id != server.host_player_id
+            || lobby.max_players != server.max_players
+        {
+            return Err(multiplayer_error(
+                "server.lobby",
+                "server readback must match its lobby package, endpoint, host, and capacity",
+            ));
+        }
+        if server.status == AuthoritativeServerStatus::Running
+            && !running_lobby_ids.insert(server.lobby_id.as_str())
+        {
+            return Err(multiplayer_error(
+                "server.running",
+                "only one running authoritative server is allowed per lobby",
+            ));
         }
     }
     let mut party_ids = BTreeSet::new();
@@ -274,6 +350,46 @@ fn validate_lobby_record(record: &MultiplayerLobbyRecord) -> Result<(), EngineEr
     Ok(())
 }
 
+fn validate_server_record(record: &AuthoritativeServerRecord) -> Result<(), EngineError> {
+    validate_id("server.server_id", &record.server_id)?;
+    validate_id("server.lobby_id", &record.lobby_id)?;
+    validate_id("server.content_address", &record.content_address)?;
+    validate_id("server.project_id", &record.project_id)?;
+    validate_id("server.package_id", &record.package_id)?;
+    validate_id("server.host_player_id", &record.host_player_id)?;
+    validate_endpoint(&record.endpoint)?;
+    validate_capacity(record.max_players)?;
+    validate_tick_rate(record.deterministic_tick_rate_hz)?;
+    validate_probe_ticks(record.simulation_probe_ticks)?;
+    validate_agent_count(record.calyx_agent_count, record.max_players)?;
+    if record.fixed_step_nanos == 0
+        || record.simulation_final_tick
+            != record
+                .simulation_start_tick
+                .saturating_add(record.simulation_probe_ticks)
+        || record.simulation_final_state_hash == 0
+        || record.package_sha256.len() != 64
+        || record.installed_package_sha256 != record.package_sha256
+        || record.package_bytes == 0
+        || record.installed_package_bytes != record.package_bytes
+        || !record.runtime_lock_verified
+        || !record.playable_on_litd_runtime
+        || !record.calyx_agent_fleet_enabled
+        || !record.calyx_agent_budget_all_tiers_within_budget
+        || record.calyx_agent_budget_tier_count == 0
+        || record.calyx_agent_budget_max_elapsed_micros == 0
+        || record.source_document_fingerprint.trim().is_empty()
+        || record.play_build_fingerprint.trim().is_empty()
+        || record.started_by.trim().is_empty()
+    {
+        return Err(multiplayer_error(
+            "server",
+            "authoritative server runtime, sim, Calyx budget, or package readback is invalid",
+        ));
+    }
+    Ok(())
+}
+
 fn validate_party_record(record: &PartyRecord) -> Result<(), EngineError> {
     validate_id("party.party_id", &record.party_id)?;
     validate_id("party.leader_player_id", &record.leader_player_id)?;
@@ -338,8 +454,46 @@ fn require_id(field: &str, value: Option<&str>) -> Result<(), EngineError> {
 }
 
 fn validate_capacity(value: usize) -> Result<(), EngineError> {
-    if !(1..=256).contains(&value) {
-        return Err(multiplayer_error("capacity", "capacity must be in 1..=256"));
+    if !(1..=500).contains(&value) {
+        return Err(multiplayer_error("capacity", "capacity must be in 1..=500"));
     }
     Ok(())
+}
+
+fn validate_tick_rate(value: u16) -> Result<(), EngineError> {
+    if value != 64 {
+        return Err(multiplayer_error(
+            "deterministic_tick_rate_hz",
+            "authoritative server tick rate must match the engine fixed-tick runtime at 64Hz",
+        ));
+    }
+    Ok(())
+}
+
+fn validate_probe_ticks(value: u64) -> Result<(), EngineError> {
+    if !(1..=1200).contains(&value) {
+        return Err(multiplayer_error(
+            "simulation_probe_ticks",
+            "simulation probe ticks must be in 1..=1200",
+        ));
+    }
+    Ok(())
+}
+
+fn validate_agent_count(value: usize, max_players: usize) -> Result<(), EngineError> {
+    if value == 0 || value > max_players {
+        return Err(multiplayer_error(
+            "calyx_agent_count",
+            "Calyx agent count must be 1..=max_players",
+        ));
+    }
+    Ok(())
+}
+
+fn running_server_count(state: &MultiplayerSessionState) -> usize {
+    state
+        .servers
+        .iter()
+        .filter(|server| server.status == AuthoritativeServerStatus::Running)
+        .count()
 }
