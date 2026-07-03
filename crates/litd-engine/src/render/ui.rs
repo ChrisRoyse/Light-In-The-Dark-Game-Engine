@@ -17,6 +17,8 @@ mod ui_fog;
 mod ui_layout;
 #[path = "ui_perf_overlay.rs"]
 mod ui_perf_overlay;
+#[path = "ui_text.rs"]
+mod ui_text;
 
 pub use ui_fog::{FogCell, FogOfWarGrid, FogSummary, VisionSource, reveal_fog, summarize_fog};
 pub use ui_layout::{
@@ -27,6 +29,13 @@ pub use ui_perf_overlay::{
     InputLatencyRecord, PerformanceOverlayArtifactReadback, PerformanceOverlayBar,
     PerformanceOverlayImage, PerformanceOverlayPlan, build_performance_overlay_plan,
     render_performance_overlay_image, write_performance_overlay_artifacts,
+};
+pub use ui_text::{
+    SHAPED_TEXT_ATLAS_SCHEMA, ShapedGlyphHit, ShapedTextAtlas, ShapedTextAtlasBuild,
+    ShapedTextAtlasGlyph, ShapedTextAtlasImage, ShapedTextLayoutProbe, ShapedTextPreviewImage,
+    ShapedTextPreviewReadback, ShapedTextRunPlacement, build_shaped_text_atlas,
+    layout_shaped_text_run, measure_shaped_text_layout, render_shaped_text_preview_image,
+    verify_shaped_text_atlas_integrity, write_shaped_text_preview_bmp,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -99,6 +108,7 @@ pub struct GlyphQuad {
     pub uv: UiRect,
     pub color: Vec4,
     pub codepoint: u32,
+    pub glyph_id: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -155,6 +165,7 @@ pub struct MinimapPlan {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UiRenderInputs {
     pub text_runs: Vec<TextRun>,
+    pub shaped_text_runs: Vec<ShapedTextRunPlacement>,
     pub widgets: Vec<HudWidget>,
     pub floating_texts: Vec<FloatingText>,
     pub minimap: MinimapConfig,
@@ -194,6 +205,9 @@ pub fn build_ui_render_plan(
     let mut glyph_quads = Vec::new();
     for run in &inputs.text_runs {
         glyph_quads.extend(layout_text_run(atlas, run)?);
+    }
+    for placement in &inputs.shaped_text_runs {
+        glyph_quads.extend(layout_shaped_text_run(placement)?);
     }
     for widget in &inputs.widgets {
         validate_widget(widget)?;
@@ -244,6 +258,7 @@ pub fn layout_text_run(atlas: &FontAtlas, run: &TextRun) -> Result<Vec<GlyphQuad
             uv: atlas.glyph_uv(ch)?,
             color: run.color,
             codepoint: ch as u32,
+            glyph_id: ch as u32,
         });
         cursor.x += advance;
     }

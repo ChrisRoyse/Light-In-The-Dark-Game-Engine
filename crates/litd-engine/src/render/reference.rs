@@ -356,6 +356,7 @@ fn build_reference_ui_plan(
                 font_px: 22.0,
                 color: Vec4::new(1.0, 0.84, 0.35, 1.0),
             }],
+            shaped_text_runs: Vec::new(),
             widgets: vec![
                 HudWidget {
                     id: "health".to_string(),

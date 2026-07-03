@@ -5,6 +5,7 @@ use litd_engine::{
     math::{Aabb, Vec2, Vec3, Vec4},
     render::{
         camera::{RtsCamera, RtsCameraConfig, RtsCameraState},
+        font::{FontAtlasBuildRequest, reference_windows_font_path},
         ui::{
             FloatingText, FogOfWarGrid, FontAtlas, HudLayoutPreset, HudRegionKind, HudWidget,
             HudWidgetKind, MinimapConfig, MinimapMarker, TextRun, UI_RENDER_WGSL, UiRect,
@@ -44,6 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             font_px: 22.0,
             color: Vec4::new(1.0, 0.86, 0.25, 1.0),
         }],
+        shaped_text_runs: Vec::new(),
         widgets: vec![
             HudWidget {
                 id: "health".to_string(),
@@ -119,7 +121,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ],
         view_projection: camera.view_projection_matrix(),
     };
-    let plan = build_ui_render_plan(settings, &FontAtlas::ascii_grid(), inputs)?;
+    let atlas = FontAtlas::from_font_file(FontAtlasBuildRequest::for_text(
+        reference_windows_font_path(),
+        "Gold +125+42!",
+        40.0,
+        64,
+        8,
+        8,
+    ))?
+    .atlas;
+    let plan = build_ui_render_plan(settings, &atlas, inputs)?;
     let invalid_config_code = match invalid_probe() {
         Err(err @ EngineError::UiRenderInvalidConfig { .. }) => err.code(),
         other => panic!("expected UiRenderInvalidConfig, got {other:?}"),
