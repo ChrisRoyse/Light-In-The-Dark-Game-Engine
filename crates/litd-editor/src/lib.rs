@@ -1,5 +1,6 @@
 //! Shared editor shell/library code for the `litd-editor` binary and FSV tools.
 
+pub mod adaptive_story_audio;
 pub mod agent_latency_budget;
 pub mod agent_skills;
 pub mod animation_catalog;
