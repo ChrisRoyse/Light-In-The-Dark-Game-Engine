@@ -201,7 +201,10 @@ where
                 periodic_fit: read.periodic_fit,
                 trend,
                 validation,
-                anomaly: ForecastAnomalyReport { hazard, cusum },
+                anomaly: ForecastAnomalyReport {
+                    hazard: ForecastHazardReport::from_assay(hazard),
+                    cusum,
+                },
                 predicted_value,
             }),
             read_stats: Some(read.read_stats),

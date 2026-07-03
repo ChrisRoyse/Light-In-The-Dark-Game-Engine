@@ -32,6 +32,8 @@ mod game_package_tests;
 #[cfg(test)]
 mod live_world_forecast_tests;
 #[cfg(test)]
+mod sim_order_pruning_tests;
+#[cfg(test)]
 mod sim_order_tests;
 #[cfg(test)]
 mod sim_replay_tests;

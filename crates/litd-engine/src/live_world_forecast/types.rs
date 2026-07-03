@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use calyx_assay::{CusumReport, InterEventHazardReport};
+use calyx_assay::{CusumReport, InterEventHazardReport, TrustTag};
 use calyx_loom::{PeriodicFit, RecurrenceReadStats};
 use calyx_oracle::TimePrediction;
 use serde::{Deserialize, Serialize};
@@ -170,6 +170,49 @@ pub struct RollingValidation {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ForecastAnomalyReport {
-    pub hazard: InterEventHazardReport,
+    pub hazard: ForecastHazardReport,
     pub cusum: CusumReport,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ForecastHazardReport {
+    pub n_gaps: usize,
+    pub mean_gap: f64,
+    pub gap_variance: f64,
+    pub coefficient_of_variation: f64,
+    pub gamma_shape: Option<f64>,
+    pub gamma_scale: f64,
+    pub deterministic: bool,
+    pub elapsed: f64,
+    pub survival: f64,
+    pub hazard: f64,
+    pub empirical_survival: f64,
+    pub expected_next: f64,
+    pub overdue_threshold_secs: f64,
+    pub alpha: f64,
+    pub overdue: bool,
+    pub trust: TrustTag,
+}
+
+impl ForecastHazardReport {
+    pub fn from_assay(report: InterEventHazardReport) -> Self {
+        Self {
+            n_gaps: report.n_gaps,
+            mean_gap: report.mean_gap,
+            gap_variance: report.gap_variance,
+            coefficient_of_variation: report.coefficient_of_variation,
+            gamma_shape: report.gamma_shape.is_finite().then_some(report.gamma_shape),
+            gamma_scale: report.gamma_scale,
+            deterministic: report.deterministic,
+            elapsed: report.elapsed,
+            survival: report.survival,
+            hazard: report.hazard,
+            empirical_survival: report.empirical_survival,
+            expected_next: report.expected_next,
+            overdue_threshold_secs: report.overdue_threshold_secs,
+            alpha: report.alpha,
+            overdue: report.overdue,
+            trust: report.trust,
+        }
+    }
 }

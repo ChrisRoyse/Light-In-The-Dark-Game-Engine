@@ -119,6 +119,7 @@ struct OrderSortKey {
 pub struct SimOrderStepReport {
     pub tick: u64,
     pub orders_applied: usize,
+    pub orders_pruned: usize,
     pub bodies_updated: usize,
     pub state_hash: u64,
     pub pending_orders: usize,
@@ -128,6 +129,7 @@ pub struct SimOrderQueue<const MAX_ORDERS: usize> {
     orders: [Option<SimOrder>; MAX_ORDERS],
     order_count: usize,
     applied_total: u64,
+    pruned_total: u64,
 }
 
 impl<const MAX_ORDERS: usize> Default for SimOrderQueue<MAX_ORDERS> {
@@ -136,6 +138,7 @@ impl<const MAX_ORDERS: usize> Default for SimOrderQueue<MAX_ORDERS> {
             orders: [None; MAX_ORDERS],
             order_count: 0,
             applied_total: 0,
+            pruned_total: 0,
         }
     }
 }
@@ -151,6 +154,32 @@ impl<const MAX_ORDERS: usize> SimOrderQueue<MAX_ORDERS> {
 
     pub const fn applied_total(&self) -> u64 {
         self.applied_total
+    }
+
+    pub const fn pruned_total(&self) -> u64 {
+        self.pruned_total
+    }
+
+    pub fn pending_order_ticks(&self) -> Vec<u64> {
+        let mut ticks = self
+            .orders
+            .iter()
+            .flatten()
+            .map(|order| order.execute_tick)
+            .collect::<Vec<_>>();
+        ticks.sort_unstable();
+        ticks
+    }
+
+    pub fn pending_order_fingerprints(&self) -> Vec<u64> {
+        let mut fingerprints = self
+            .orders
+            .iter()
+            .flatten()
+            .map(|order| order.fingerprint())
+            .collect::<Vec<_>>();
+        fingerprints.sort_unstable();
+        fingerprints
     }
 
     pub fn enqueue(&mut self, order: SimOrder) -> Result<u64, EngineError> {
@@ -180,11 +209,13 @@ impl<const MAX_ORDERS: usize> SimOrderQueue<MAX_ORDERS> {
             .tick()
             .checked_add(1)
             .ok_or(EngineError::SimTickOverflow)?;
+        let orders_pruned = self.prune_past_due_orders(execute_tick)?;
         let orders_applied = self.apply_for_tick(sim, execute_tick)?;
         let step = sim.step()?;
         Ok(SimOrderStepReport {
             tick: step.tick,
             orders_applied,
+            orders_pruned,
             bodies_updated: step.bodies_updated,
             state_hash: step.state_hash,
             pending_orders: self.order_count,
@@ -226,6 +257,36 @@ impl<const MAX_ORDERS: usize> SimOrderQueue<MAX_ORDERS> {
             applied += 1;
         }
         Ok(applied)
+    }
+
+    fn prune_past_due_orders(&mut self, execute_tick: u64) -> Result<usize, EngineError> {
+        let mut pruned = 0_usize;
+        for slot in &mut self.orders {
+            let Some(order) = slot else {
+                continue;
+            };
+            if order.execute_tick >= execute_tick {
+                continue;
+            }
+            *slot = None;
+            self.order_count -= 1;
+            pruned += 1;
+        }
+        if pruned == 0 {
+            return Ok(0);
+        }
+        self.pruned_total = self
+            .pruned_total
+            .checked_add(pruned as u64)
+            .ok_or(EngineError::SimTickOverflow)?;
+        tracing::warn!(
+            code = "LITD-SIM-ORDER-PAST-DUE-PRUNED",
+            execute_tick,
+            orders_pruned = pruned,
+            pending_orders = self.order_count,
+            "pruned past-due sim orders before deterministic tick"
+        );
+        Ok(pruned)
     }
 
     fn next_order_index(&self, execute_tick: u64) -> Option<usize> {

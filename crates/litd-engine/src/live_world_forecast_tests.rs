@@ -34,6 +34,7 @@ fn oracle_forecast_persists_prediction_and_reopens_source_truth() {
     assert_eq!(prediction.oracle_time.cadence_secs, DAY as f64);
     assert!((prediction.predicted_value - 124.0).abs() < 1.0e-6);
     assert!(!prediction.anomaly.hazard.overdue);
+    assert_eq!(prediction.anomaly.hazard.gamma_shape, None);
     assert!(report.source_truth.forecast_row_hash.is_some());
     assert_eq!(report.source_truth.recurrence_rows.len(), 8);
     let forecast_hash = report.source_truth.forecast_row_hash.as_deref().unwrap();
@@ -47,7 +48,13 @@ fn oracle_forecast_persists_prediction_and_reopens_source_truth() {
     let readback = reopened
         .read_source_truth("economy.gold", LiveWorldMetricKind::Economy)
         .unwrap();
-    assert_eq!(readback.forecast_record, Some(report.record));
+    assert_eq!(readback.forecast_record.as_ref(), Some(&report.record));
+    let reopened_record = readback.forecast_record.as_ref().unwrap();
+    let reopened_prediction = match &reopened_record.outcome {
+        ForecastOutcome::Predicted(prediction) => prediction,
+        other => panic!("unexpected reopened outcome: {other:?}"),
+    };
+    assert_eq!(reopened_prediction.anomaly.hazard.gamma_shape, None);
     assert_eq!(readback.recurrence_rows.len(), 8);
     assert_eq!(readback.ledger_rows.len(), 1);
 }
@@ -138,6 +145,7 @@ fn oracle_forecast_keeps_overdue_anomaly_separate_from_prediction() {
     };
     assert_eq!(prediction.oracle_time.t_hat.0, 8 * DAY);
     assert!(prediction.anomaly.hazard.overdue);
+    assert_eq!(prediction.anomaly.hazard.gamma_shape, None);
     assert!(
         report
             .source_truth
