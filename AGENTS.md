@@ -49,10 +49,13 @@
   testing, or debugging DeepSeek behavior.
 - GameEditor DeepSeek access is managed only through Infisical, never through
   repo files, issue comments, logs, screenshots, shell history, or Codex memory.
-- Infisical is the authoritative source of truth for the GameEditor DeepSeek
-  key. Do not open the DeepSeek provider/API-key page for this key unless the
+- The key has already been settled in Infisical. Do not go back to DeepSeek
+  provider/API-key pages to find, copy, compare, or replace the key unless the
   operator explicitly asks for provider-side rotation in the current
   conversation.
+- Infisical is the authoritative source of truth for the GameEditor DeepSeek
+  key. If local state, docs, shell env, or provider UI disagree, trust
+  Infisical only and update the active GitHub issue with sanitized evidence.
 - Secret manager source of truth: Infisical project `leapable-aiwonder-prod`,
   project id `c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5`, environment `prod`,
   secret path `/gameeditor`.
@@ -70,6 +73,10 @@
   a minimal real chat-completions request, validates the response schema and
   exact sentinel output, writes a sanitized report, and reads that report back
   from disk.
+- To add DeepSeek to code, read only `GAMEEDITOR_DEEPSEEK_API_KEY` from the
+  process environment after Infisical injection. Do not add `.env` loading,
+  provider fallbacks, hardcoded key names beyond this env var, or alternate key
+  discovery paths.
 - DeepSeek API calls use bearer authentication from
   `GAMEEDITOR_DEEPSEEK_API_KEY`, the OpenAI-compatible chat-completions API at
   `https://api.deepseek.com`, and `/chat/completions`.
@@ -82,6 +89,9 @@
   or if the response schema is missing expected fields. Log provider, endpoint,
   model, status code, request id, and sanitized error bodies, but never log the
   authorization header or raw key.
+- If DeepSeek returns 401, treat it as provider key validity or account state,
+  not as a reason to search for keys elsewhere. Update #1343 with sanitized
+  verification evidence and wait for an explicit operator rotation instruction.
 - Do not add fallback model providers, fake responses, mock API keys, or tests
   that pass without the real Infisical-injected key when the behavior under test
   requires DeepSeek.
