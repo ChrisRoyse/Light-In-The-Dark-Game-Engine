@@ -15,6 +15,7 @@ pub mod input;
 pub mod live_world_forecast;
 pub mod math;
 pub mod presentation;
+pub mod profile;
 pub mod reflection;
 pub mod render;
 pub mod scene;
@@ -31,6 +32,8 @@ mod forge_compute_tests;
 mod game_package_tests;
 #[cfg(test)]
 mod live_world_forecast_tests;
+#[cfg(test)]
+mod profile_tests;
 #[cfg(test)]
 mod sim_order_pruning_tests;
 #[cfg(test)]

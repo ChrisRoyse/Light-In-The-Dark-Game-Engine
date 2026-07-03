@@ -44,6 +44,24 @@ pub enum EngineError {
     #[error("app runtime frame requested before module startup completed")]
     AppRuntimeNotStarted,
 
+    #[error("frame profiler config field {field} is invalid: {reason}")]
+    ProfileInvalidConfig { field: String, reason: String },
+
+    #[error("frame profiler operation '{op}' is invalid: {reason}")]
+    ProfileInvalidOperation { op: String, reason: String },
+
+    #[error("frame profiler persistence operation '{op}' failed: {reason}")]
+    ProfilePersistenceFailed { op: String, reason: String },
+
+    #[error(
+        "frame profiler source-of-truth readback mismatch for {field}: expected {expected}, actual {actual}"
+    )]
+    ProfileReadbackMismatch {
+        field: String,
+        expected: String,
+        actual: String,
+    },
+
     #[error("unknown fail-loud probe '{0}'")]
     UnknownFailLoudProbe(String),
 

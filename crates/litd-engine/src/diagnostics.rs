@@ -47,6 +47,10 @@ impl EngineError {
             Self::DuplicateModule(_) => "LITD-APP-DUPLICATE-MODULE",
             Self::ModuleRegistrationClosed(_) => "LITD-APP-REGISTRATION-CLOSED",
             Self::AppRuntimeNotStarted => "LITD-APP-FRAME-BEFORE-START",
+            Self::ProfileInvalidConfig { .. } => "LITD-PROFILE-INVALID-CONFIG",
+            Self::ProfileInvalidOperation { .. } => "LITD-PROFILE-INVALID-OPERATION",
+            Self::ProfilePersistenceFailed { .. } => "LITD-PROFILE-PERSISTENCE-FAILED",
+            Self::ProfileReadbackMismatch { .. } => "LITD-PROFILE-READBACK-MISMATCH",
             Self::UnknownFailLoudProbe(_) => "LITD-FOUNDATION-UNKNOWN-FAIL-LOUD-PROBE",
             Self::LoggingInvalidConfig { .. } => "LITD-FOUNDATION-LOGGING-INVALID-CONFIG",
             Self::ForgeInvalidConfig { .. } => "LITD-FORGE-INVALID-CONFIG",
@@ -154,6 +158,18 @@ impl EngineError {
             }
             Self::AppRuntimeNotStarted => {
                 "Call AppRuntime::start successfully before requesting frames."
+            }
+            Self::ProfileInvalidConfig { .. } => {
+                "Use finite non-negative timestamps, a positive GPU timestamp period, and non-empty profiler labels before capturing a frame."
+            }
+            Self::ProfileInvalidOperation { .. } => {
+                "Keep profiler spans balanced and LIFO-scoped, then finish the frame only after every active span has ended."
+            }
+            Self::ProfilePersistenceFailed { .. } => {
+                "Write the profiler JSON to a local writable path, then read and decode that same file before trusting the capture."
+            }
+            Self::ProfileReadbackMismatch { .. } => {
+                "Stop using the profile export, reopen the JSON source of truth, and compare it against the in-memory frame profile."
             }
             Self::UnknownFailLoudProbe(_) => {
                 "Use one of: frame-before-start, duplicate-module, registration-after-start."
