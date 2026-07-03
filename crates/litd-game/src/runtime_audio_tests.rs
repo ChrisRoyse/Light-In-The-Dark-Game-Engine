@@ -42,6 +42,49 @@ fn issue849_runtime_audio_package_cues_resolve_without_mutating_sim_document() {
     );
 }
 
+#[test]
+fn issue869_editor_sound_emitters_resolve_as_runtime_audio_cues() {
+    let root = test_root("issue869-editor-emitters");
+    fs::create_dir_all(root.join("assets/audio")).unwrap();
+    let package_path = root.join("issue869-audio.litdgame.json");
+    let package =
+        editor_emitter_package_value("issue869audio", "assets/audio/spatial.wav").unwrap();
+    fs::write(&package_path, serde_json::to_vec_pretty(&package).unwrap()).unwrap();
+
+    let readback = load_runtime_locked_package(&package_path, "litd-game-cli").unwrap();
+    let audio = build_runtime_audio_state_for_package(&readback).unwrap();
+
+    assert_eq!(audio.status, RuntimeAudioStatus::Ready);
+    assert_eq!(audio.cue_count, 3);
+    let crypt_gate = audio
+        .cues
+        .iter()
+        .find(|cue| cue.cue_id == "snd_crypt_gate")
+        .unwrap();
+    let score = audio
+        .cues
+        .iter()
+        .find(|cue| cue.cue_id == "snd_score")
+        .unwrap();
+    let cavern = audio
+        .cues
+        .iter()
+        .find(|cue| cue.cue_id == "snd_cavern")
+        .unwrap();
+    assert_eq!(crypt_gate.trigger_id, "trg_crypt_gate");
+    assert_eq!(crypt_gate.direction, [0.0, 0.0, -1.0]);
+    assert_eq!(crypt_gate.cone_inner_degrees, 90.0);
+    assert_eq!(score.bus, litd_engine::audio::AudioBus::Music);
+    assert_eq!(cavern.occlusion_factor, 0.35);
+    println!(
+        "ISSUE869_RUNTIME_EDITOR_EMITTERS_READBACK path={} cues={} first={} direction={:?}",
+        package_path.display(),
+        audio.cue_count,
+        audio.cues[0].cue_id,
+        audio.cues[0].direction
+    );
+}
+
 fn package_value(
     share_id: &str,
     audio_path: &str,
@@ -104,6 +147,69 @@ fn package_value(
     }))
 }
 
+fn editor_emitter_package_value(
+    share_id: &str,
+    audio_path: &str,
+) -> Result<serde_json::Value, litd_engine::EngineError> {
+    let endpoint = RuntimePackageEndpoint {
+        mode: RuntimePackageHostMode::Loopback,
+        host: "127.0.0.1".to_string(),
+        port: 8690,
+        path: format!("/share/{share_id}"),
+    };
+    let assets = vec![RuntimePackageAssetRef {
+        product_id: "litd.asset.issue869.audio.chime".to_string(),
+        source_relative_path: audio_path.to_string(),
+        source_sha256: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            .to_string(),
+        source_bytes: 220_544,
+    }];
+    let document = json!({
+        "calyx_document_id": "calyx://world/issue869-runtime-audio",
+        "revision_id": "rev-issue869-runtime-audio",
+        "objects": {
+            "world": {
+                "id": "world",
+                "kind": "WorldRoot",
+                "parent": null,
+                "transform": transform([0.0, 0.0, 0.0]),
+                "properties": {}
+            },
+            "audio.crypt_gate": emitter("audio.crypt_gate", "trg_crypt_gate", "snd_crypt_gate", "positional_sound", "sfx", [4.0, 0.0, -2.0], [0.0, 0.0, -6.0], 0.2),
+            "audio.low_score": emitter("audio.low_score", "trg_score", "snd_score", "music", "music", [0.0, 0.0, -12.0], [0.0, 0.0, 0.0], 0.0),
+            "audio.damp_cavern": emitter("audio.damp_cavern", "trg_cavern", "snd_cavern", "ambience", "sfx", [-7.0, 0.0, 3.0], [0.0, 0.0, 0.0], 0.35)
+        }
+    });
+    let document_fingerprint = "0869ad0c0869ad0c";
+    let play_build_fingerprint = "0869beef0869beef";
+    let manifest_fingerprint = compute_runtime_manifest_fingerprint(
+        share_id,
+        "agent.issue869",
+        LITD_RUNTIME_ID,
+        &endpoint,
+        document_fingerprint,
+        play_build_fingerprint,
+        &assets,
+    )?;
+    let host_uri = endpoint.uri();
+    Ok(json!({
+        "schema": LITD_QUICK_SHARE_SCHEMA,
+        "share_id": share_id,
+        "package_id": format!("litd.quick_share.{share_id}"),
+        "created_by": "agent.issue869",
+        "runtime_id": LITD_RUNTIME_ID,
+        "lock_in_policy": LITD_LOCK_IN_POLICY,
+        "endpoint": endpoint,
+        "host_uri": host_uri,
+        "document": document,
+        "document_fingerprint": document_fingerprint,
+        "play_build_fingerprint": play_build_fingerprint,
+        "asset_count": assets.len(),
+        "assets": assets,
+        "manifest_fingerprint": manifest_fingerprint
+    }))
+}
+
 fn cue(
     trigger_id: &str,
     cue_id: &str,
@@ -135,6 +241,49 @@ fn cue(
             "feedback": 0.55,
             "damping": 0.25
         }
+    })
+}
+
+fn emitter(
+    object_id: &str,
+    trigger_id: &str,
+    cue_id: &str,
+    kind: &str,
+    bus: &str,
+    position: [f32; 3],
+    velocity: [f32; 3],
+    occlusion: f32,
+) -> serde_json::Value {
+    json!({
+        "id": object_id,
+        "kind": "SoundEmitter",
+        "parent": "world",
+        "transform": transform(position),
+        "properties": {
+            "audio.product_id": "litd.asset.issue869.audio.chime",
+            "audio.trigger_id": trigger_id,
+            "audio.cue_id": cue_id,
+            "audio.kind": kind,
+            "audio.bus": bus,
+            "audio.velocity": format!("{},{},{}", velocity[0], velocity[1], velocity[2]),
+            "audio.direction": "0,0,-1",
+            "audio.cone_inner_degrees": "90",
+            "audio.cone_outer_degrees": "180",
+            "audio.min_distance_meters": "1",
+            "audio.max_distance_meters": "32",
+            "audio.spatialization_strength": "0.85",
+            "audio.volume_db": "-9",
+            "audio.playback_rate": "1",
+            "audio.occlusion_factor": occlusion.to_string()
+        }
+    })
+}
+
+fn transform(translation: [f32; 3]) -> serde_json::Value {
+    json!({
+        "translation": translation,
+        "rotation": [0.0, 0.0, 0.0, 1.0],
+        "scale": [1.0, 1.0, 1.0]
     })
 }
 

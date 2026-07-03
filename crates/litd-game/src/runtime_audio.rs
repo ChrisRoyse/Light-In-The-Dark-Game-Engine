@@ -13,6 +13,10 @@ use litd_engine::{
 };
 use serde::{Deserialize, Serialize};
 
+#[path = "runtime_audio_editor_emitters.rs"]
+mod runtime_audio_editor_emitters;
+use runtime_audio_editor_emitters::sound_emitters_from_editor_document;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RuntimeAudioState {
     pub schema_version: u32,
@@ -42,6 +46,9 @@ pub struct RuntimeAudioCueState {
     pub bus: AudioBus,
     pub position: [f32; 3],
     pub velocity: [f32; 3],
+    pub direction: [f32; 3],
+    pub cone_inner_degrees: f32,
+    pub cone_outer_degrees: f32,
     pub reverb_zone_id: Option<String>,
     pub occlusion_factor: f32,
     pub triggered: bool,
@@ -77,6 +84,9 @@ struct RuntimeAudioCuePlan {
     bus: AudioBus,
     position: [f32; 3],
     velocity: [f32; 3],
+    direction: [f32; 3],
+    cone_inner_degrees: f32,
+    cone_outer_degrees: f32,
     min_distance_meters: f32,
     max_distance_meters: f32,
     spatialization_strength: f32,
@@ -105,6 +115,12 @@ struct RuntimeAudioCueDocument {
     position: [f32; 3],
     #[serde(default)]
     velocity: [f32; 3],
+    #[serde(default = "default_direction")]
+    direction: [f32; 3],
+    #[serde(default = "default_cone_inner_degrees")]
+    cone_inner_degrees: f32,
+    #[serde(default = "default_cone_outer_degrees")]
+    cone_outer_degrees: f32,
     min_distance_meters: f32,
     max_distance_meters: f32,
     spatialization_strength: f32,
@@ -178,20 +194,28 @@ pub fn build_runtime_audio_state_for_package(
 fn build_runtime_audio_plan(
     package: &RuntimePackageReadback,
 ) -> Result<RuntimeAudioPlan, EngineError> {
-    let Some(value) = package.document.get("runtime_audio") else {
+    let mut listener = AudioListenerPose::default();
+    let mut documents = Vec::new();
+    if let Some(value) = package.document.get("runtime_audio") {
+        let document: RuntimeAudioDocument =
+            serde_json::from_value(value.clone()).map_err(|error| {
+                audio_error(
+                    "document.runtime_audio",
+                    format!("invalid runtime audio block: {error}"),
+                )
+            })?;
+        if let Some(pose) = document.listener.clone() {
+            listener = pose;
+        }
+        documents.extend(document.cues);
+    }
+    documents.extend(sound_emitters_from_editor_document(&package.document)?);
+    if documents.is_empty() {
         return Ok(RuntimeAudioPlan {
-            listener: AudioListenerPose::default(),
+            listener,
             cues: Vec::new(),
         });
-    };
-    let document: RuntimeAudioDocument =
-        serde_json::from_value(value.clone()).map_err(|error| {
-            audio_error(
-                "document.runtime_audio",
-                format!("invalid runtime audio block: {error}"),
-            )
-        })?;
-    let listener = document.listener.unwrap_or_default();
+    }
     listener.validate()?;
     let package_root = Path::new(&package.package_path)
         .parent()
@@ -202,7 +226,7 @@ fn build_runtime_audio_plan(
         .map(|asset| (asset.product_id.as_str(), asset))
         .collect::<BTreeMap<_, _>>();
     let mut cues = Vec::new();
-    for cue in document.cues {
+    for cue in documents {
         cues.push(resolve_cue(cue, &assets, package_root)?);
     }
     Ok(RuntimeAudioPlan { listener, cues })
@@ -232,6 +256,9 @@ fn resolve_cue(
         bus,
         position: cue.position,
         velocity: cue.velocity,
+        direction: cue.direction,
+        cone_inner_degrees: cue.cone_inner_degrees,
+        cone_outer_degrees: cue.cone_outer_degrees,
         min_distance_meters: cue.min_distance_meters,
         max_distance_meters: cue.max_distance_meters,
         spatialization_strength: cue.spatialization_strength,
@@ -285,6 +312,9 @@ impl From<&RuntimeAudioCuePlan> for RuntimeAudioCueState {
             bus: cue.bus,
             position: cue.position,
             velocity: cue.velocity,
+            direction: cue.direction,
+            cone_inner_degrees: cue.cone_inner_degrees,
+            cone_outer_degrees: cue.cone_outer_degrees,
             reverb_zone_id: cue.reverb_zone.as_ref().map(|zone| zone.zone_id.clone()),
             occlusion_factor: cue
                 .occlusion
@@ -294,6 +324,18 @@ impl From<&RuntimeAudioCuePlan> for RuntimeAudioCueState {
             triggered: false,
         }
     }
+}
+
+fn default_direction() -> [f32; 3] {
+    [0.0, 0.0, -1.0]
+}
+
+fn default_cone_inner_degrees() -> f32 {
+    360.0
+}
+
+fn default_cone_outer_degrees() -> f32 {
+    360.0
 }
 
 fn validate_symbol(field: &str, value: &str) -> Result<(), EngineError> {
