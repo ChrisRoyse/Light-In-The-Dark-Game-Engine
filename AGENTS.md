@@ -70,10 +70,10 @@
 - Infisical is the authoritative source of truth for the GameEditor DeepSeek
   key. If local state, docs, shell env, or provider UI disagree, trust
   Infisical only and update the active GitHub issue with sanitized evidence.
-- The operator-provided DeepSeek key was written through the Infisical CLI on
-  2026-07-03 and matched the existing Infisical value by sanitized hash
-  readback. Infisical storage/injection is settled even if provider acceptance
-  is still failing.
+- The operator-provided DeepSeek key was rotated through Infisical on
+  2026-07-03. Infisical storage/injection and real DeepSeek provider
+  acceptance are settled by sanitized readback; #1343 is historical unless a
+  future provider regression appears.
 - Secret manager source of truth: Infisical project `leapable-aiwonder-prod`,
   project id `c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5`, environment `prod`,
   secret path `/gameeditor`.
@@ -85,9 +85,12 @@
   operations and the repo verification wrappers only.
 - If the operator explicitly requests provider-side rotation later, still do
   not put the raw key in command-line arguments, shell history, screenshots,
-  repo files, or persisted temp files. Use an operator-approved secure
-  Infisical write path for that run, then immediately verify with the repo
-  wrappers and update #1343 with sanitized readback only.
+  repo files, or persisted temp files. Put the value in a process environment
+  variable for that owned run and use `scripts/set-infisical-secret-from-env.ps1`,
+  which writes through a named pipe and persists only a sanitized report.
+  Do not call raw `infisical secrets set KEY=value`; this Infisical CLI version
+  can echo the secret value in set output. Immediately verify with the repo
+  wrappers and update #1343 or the active issue with sanitized readback only.
 - To run a command with the key, use Infisical injection:
   `infisical run --projectId=c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5 --env=prod --path=/gameeditor -- <command>`.
 - To verify the key without leaking it, use the repo wrapper:
@@ -99,6 +102,11 @@
   a minimal real chat-completions request, validates the response schema and
   exact sentinel output, writes a sanitized report, and reads that report back
   from disk.
+- To rotate the key after explicit operator instruction, use
+  `scripts/set-infisical-secret-from-env.ps1` with the new value supplied by an
+  owned process environment variable. The script fails closed on invalid
+  inputs, command-line leakage, CLI failure, or report leak guard failure and
+  records whether Infisical CLI output required sanitization.
 - Check `docs/deepseek-infisical-context.md` and #1343 before assuming the
   provider accepts the stored key. A passing Infisical verification proves
   secret-manager state only; provider acceptance is a separate API check.
@@ -123,9 +131,10 @@
   or if the response schema is missing expected fields. Log provider, endpoint,
   model, status code, request id, and sanitized error bodies, but never log the
   authorization header or raw key.
-- If DeepSeek returns 401, treat it as provider key validity or account state,
-  not as a reason to search for keys elsewhere. Update #1343 with sanitized
-  verification evidence and wait for an explicit operator rotation instruction.
+- If DeepSeek returns 401 in the future, treat it as provider key validity or
+  account state, not as a reason to search for keys elsewhere. Update #1343 or
+  the active issue with sanitized verification evidence and wait for an
+  explicit operator rotation instruction.
 - Do not add fallback model providers, fake responses, mock API keys, or tests
   that pass without the real Infisical-injected key when the behavior under test
   requires DeepSeek.
