@@ -14,6 +14,17 @@ use crate::{
 
 pub const STYLIZED_EFFECTS_WGSL: &str = include_str!("stylized_effects.wgsl");
 
+#[path = "stylized_gpu.rs"]
+mod stylized_gpu;
+#[path = "stylized_gpu_image.rs"]
+mod stylized_gpu_image;
+
+pub use stylized_gpu::{
+    StylizedGpuFrame, StylizedGpuMaterialReadback, StylizedGpuScene, StylizedGpuStats,
+    render_stylized_materials_gpu, render_stylized_materials_gpu_with_context,
+};
+pub use stylized_gpu_image::{StylizedGpuImage, StylizedGpuMetrics};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum StylizedPresetKind {
     Water,
@@ -47,7 +58,7 @@ impl StylizedPresetKind {
         }
     }
 
-    fn fragment_entry(self) -> &'static str {
+    pub fn fragment_entry(self) -> &'static str {
         match self {
             Self::Water => "litd_stylized_water_fs",
             Self::Fire => "litd_stylized_fire_fs",
@@ -413,3 +424,7 @@ fn invalid_stylized<T>(
 #[cfg(test)]
 #[path = "stylized_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "stylized_gpu_tests.rs"]
+mod stylized_gpu_tests;
