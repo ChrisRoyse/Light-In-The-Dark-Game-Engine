@@ -56,6 +56,10 @@
 - Infisical is the authoritative source of truth for the GameEditor DeepSeek
   key. If local state, docs, shell env, or provider UI disagree, trust
   Infisical only and update the active GitHub issue with sanitized evidence.
+- The operator-provided DeepSeek key was written through the Infisical CLI on
+  2026-07-03 and matched the existing Infisical value by sanitized hash
+  readback. Infisical storage/injection is settled even if provider acceptance
+  is still failing.
 - Secret manager source of truth: Infisical project `leapable-aiwonder-prod`,
   project id `c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5`, environment `prod`,
   secret path `/gameeditor`.

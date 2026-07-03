@@ -9,6 +9,12 @@ is already settled there; future agents must not return to the DeepSeek
 provider/API-key pages to find, copy, compare, or replace it unless the operator
 explicitly asks for provider-side rotation in the current conversation.
 
+On 2026-07-03, the operator-provided key was written to the same Infisical
+source of truth through `infisical secrets set`. The sanitized set report and
+the pre/post direct-read reports show the value already matched what Infisical
+stored. Treat Infisical storage and injection as settled; provider acceptance is
+separate and remains tracked in #1343 when the DeepSeek API returns 401.
+
 Do not store the key in repo files, issue comments, screenshots, shell history,
 Codex memory, local env files, command transcripts, or test fixtures.
 
@@ -64,9 +70,9 @@ secret value.
 Latest Infisical source-of-truth readback:
 
 - Report:
-  `target\fsv\infisical-secret-verification\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260703-042756-480.json`
+  `target\fsv\deepseek_rotation_after\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260703-074653-136.json`
 - SHA256:
-  `1aaefc3687ee78e0b6dd5d8397e8481a4d288bfce4b84a470adce4ed165607cc`
+  `bbd873dfb9d1edcc40cc3d67a59b019faa7079fcf7fae04d4664c54a873b0dee`
 - Status: `passed`
 - Secret source: project id `c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5`,
   environment `prod`, path `/gameeditor`, name
@@ -75,12 +81,22 @@ Latest Infisical source-of-truth readback:
   process value hashes match
 - CLI readback: `infisical version 0.43.96`
 
+Latest Infisical write readback:
+
+- Report:
+  `target\fsv\deepseek_rotation_set\infisical-secret-set-GAMEEDITOR_DEEPSEEK_API_KEY-20260703-074644-493.json`
+- SHA256:
+  `d02d74ce12eb98be4a79183c4b571b4515185c336d972a79cb4bd03c0752571f`
+- Status: `passed`
+- Sanitized readback: CLI set exit code `0`, value length `35`, raw secret not
+  printed, and post-set direct/injected readback still passed.
+
 Latest DeepSeek provider acceptance readback:
 
 - Report:
-  `target\fsv\deepseek-api-verification\deepseek-api-verify-20260703-042831-684.json`
+  `target\fsv\deepseek_rotation_after\deepseek-api-verify-20260703-074653-327.json`
 - SHA256:
-  `9d13336cac73efd3483284a96144cb6accaed16ba9c8cb1eae39d17e78b9d8a6`
+  `88286bfcf6abfa242d3c083396f9cd317b2f6439bdce0e845ec0c51cee71777f`
 - Status: `failed`
 - Error: `DEEPSEEK_VERIFY_HTTP_FAILED`
 - HTTP status: `401`
@@ -89,9 +105,25 @@ Latest DeepSeek provider acceptance readback:
 - Sanitized provider body: authentication failure with the key fingerprint
   redacted and `raw_secret_printed=false`
 - Interpretation: Infisical is settled and injection works, but DeepSeek
-  currently rejects the stored key. Keep this tracked in #1343. Do not search
-  for another key or open provider key pages unless the operator explicitly
-  asks for provider-side rotation in the current conversation.
+  currently rejects the stored operator-provided key. Keep this tracked in
+  #1343. Do not search for another key or open provider key pages unless the
+  operator explicitly asks for provider-side rotation in the current
+  conversation.
+
+Latest fail-closed edge readbacks:
+
+- Missing Infisical path:
+  `target\fsv\deepseek_rotation_edges\missing-path\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260703-074735-381.json`,
+  SHA256 `7b792746da2aafd22cfd77f561cad7788f3be7df1dc77dc77458adbe4194aec8`,
+  status `failed`, error `INFISICAL_VERIFY_GET_FAILED`.
+- Invalid secret name:
+  `target\fsv\deepseek_rotation_edges\invalid-secret-name\infisical-secret-verify--20260703-074735-625.json`,
+  SHA256 `2f7745970a3a0efa14a73bc10dd6173a71eb127cc1c6021129dec09128868e8d`,
+  status `failed`, error `INFISICAL_VERIFY_INVALID_SECRET_NAME`.
+- Legacy model id:
+  `target\fsv\deepseek_rotation_edges\legacy-model\deepseek-api-verify-20260703-074735-814.json`,
+  SHA256 `6e31885abc0ea2f07f7c8a9d7ce9f0d2e6f58c7aad600e1001dc0cfc2c91fde3`,
+  status `failed`, error `DEEPSEEK_VERIFY_INVALID_MODEL`.
 
 ## API Contract
 
