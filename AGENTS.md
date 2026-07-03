@@ -47,6 +47,9 @@
 
 - Future agents should read `docs/deepseek-infisical-context.md` before adding,
   testing, or debugging DeepSeek behavior.
+- When refreshing DeepSeek evidence, update only
+  `docs/deepseek-infisical-context.md` and #1343 with sanitized report paths
+  and hashes. Do not duplicate or preserve raw key material anywhere.
 - GameEditor DeepSeek access is managed only through Infisical, never through
   repo files, issue comments, logs, screenshots, shell history, or Codex memory.
 - The key has already been settled in Infisical. Do not go back to DeepSeek
