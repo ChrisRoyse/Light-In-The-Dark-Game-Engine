@@ -3,6 +3,7 @@
 //! This is the reusable engine library: rendering, sim, assets, etc. The editor and
 //! the game runner are thin binaries on top of it (dependency direction never reverses).
 
+pub mod ai;
 pub mod anneal_optimization;
 pub mod app;
 pub mod diagnostics;

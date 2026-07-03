@@ -82,6 +82,9 @@ impl EngineError {
             Self::NavReadbackMismatch { .. } => "LITD-NAV-READBACK-MISMATCH",
             Self::NavPathNotFound { .. } => "LITD-NAV-PATH-NOT-FOUND",
             Self::NavPathBudgetExceeded { .. } => "LITD-NAV-BUDGET-EXCEEDED",
+            Self::AiInvalidConfig { .. } => "LITD-AI-INVALID-CONFIG",
+            Self::AiPersistenceFailed { .. } => "LITD-AI-PERSISTENCE-FAILED",
+            Self::AiReadbackMismatch { .. } => "LITD-AI-READBACK-MISMATCH",
             Self::EcsEntityNotAlive { .. } => "LITD-ECS-ENTITY-NOT-ALIVE",
             Self::EcsEntityIndexOverflow { .. } => "LITD-ECS-ENTITY-INDEX-OVERFLOW",
             Self::EcsEntityGenerationOverflow { .. } => "LITD-ECS-ENTITY-GENERATION-OVERFLOW",
@@ -274,6 +277,15 @@ impl EngineError {
             }
             Self::NavPathBudgetExceeded { .. } => {
                 "Do not continue inside the hot tick; split the path query across frames or raise the explicit expansion budget after profiling."
+            }
+            Self::AiInvalidConfig { .. } => {
+                "Reject the lowered behavior tree, then regenerate unique node ids, valid child references, one-child decorators, bounded parallel thresholds, and complete leaf bindings from editor/Calyx source of truth."
+            }
+            Self::AiPersistenceFailed { .. } => {
+                "Write the behavior-tree run JSON to a local writable path, then read and decode that same file before handing statuses to the sim controller."
+            }
+            Self::AiReadbackMismatch { .. } => {
+                "Stop using the behavior-tree run, reopen the serialized source of truth, recompute FNV-1a trace hashes, and regenerate from verified lowered behavior data."
             }
             Self::EcsEntityNotAlive { .. } => {
                 "Do not use stale entity handles after despawn; resolve a fresh live entity handle first."

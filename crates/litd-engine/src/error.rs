@@ -217,6 +217,21 @@ pub enum EngineError {
         expanded: usize,
     },
 
+    #[error("AI behavior-tree config field {field} is invalid: {reason}")]
+    AiInvalidConfig { field: String, reason: String },
+
+    #[error("AI behavior-tree persistence operation '{op}' failed: {reason}")]
+    AiPersistenceFailed { op: String, reason: String },
+
+    #[error(
+        "AI behavior-tree source-of-truth readback mismatch for {field}: expected {expected}, actual {actual}"
+    )]
+    AiReadbackMismatch {
+        field: String,
+        expected: String,
+        actual: String,
+    },
+
     #[error("ECS entity #{index}v{generation} is not alive")]
     EcsEntityNotAlive { index: u32, generation: u32 },
 

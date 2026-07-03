@@ -103,6 +103,27 @@ fn nav_path_reports_are_structured() {
 }
 
 #[test]
+fn ai_behavior_tree_reports_are_structured() {
+    let invalid = EngineError::AiInvalidConfig {
+        field: "tree.root".to_string(),
+        reason: "missing".to_string(),
+    }
+    .report();
+    assert_eq!(invalid.code, "LITD-AI-INVALID-CONFIG");
+    assert!(invalid.message.contains("tree.root"));
+    assert!(invalid.remediation.contains("lowered behavior tree"));
+
+    let mismatch = EngineError::AiReadbackMismatch {
+        field: "behavior_run.fnv1a64".to_string(),
+        expected: "aaaa".to_string(),
+        actual: "bbbb".to_string(),
+    }
+    .report();
+    assert_eq!(mismatch.code, "LITD-AI-READBACK-MISMATCH");
+    assert!(mismatch.remediation.contains("FNV-1a trace hashes"));
+}
+
+#[test]
 fn stale_ecs_entity_report_is_structured() {
     let report = EngineError::EcsEntityNotAlive {
         index: 2,
