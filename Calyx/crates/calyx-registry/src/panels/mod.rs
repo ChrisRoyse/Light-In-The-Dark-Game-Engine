@@ -10,6 +10,7 @@ use calyx_core::{
 use serde::{Deserialize, Serialize};
 
 use crate::runtime::structured_record_vector::RecordVectorField;
+use crate::runtime::structured_reference_graph::ReferenceGraphEdge;
 use crate::runtime::structured_scalar::ScalarFieldNormalization;
 
 pub use defaults::{
@@ -72,6 +73,11 @@ pub enum AlgorithmicPanelLens {
         field: String,
         dim: u32,
         salt: String,
+    },
+    ReferenceGraph {
+        entity_field: String,
+        relation_fields: Vec<String>,
+        edges: Vec<ReferenceGraphEdge>,
     },
 }
 

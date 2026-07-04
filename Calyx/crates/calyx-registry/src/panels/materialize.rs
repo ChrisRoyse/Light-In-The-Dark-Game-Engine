@@ -4,7 +4,7 @@ use crate::frozen::FrozenLensContract;
 use crate::spec::{LensRuntime, LensSpec, default_recall_delta};
 use crate::{
     AlgorithmicLens, BooleanLens, CategoricalOneHotLens, HashedFeatureLens, OrdinalLens,
-    RecordVectorLens, Registry, ScalarFieldLens,
+    RecordVectorLens, ReferenceGraphLens, Registry, ScalarFieldLens,
 };
 
 use super::{
@@ -75,6 +75,12 @@ pub fn materialize_panel_template(
                     contract.clone(),
                     spec_from_contract(spec, runtime, &contract),
                 )?,
+            MaterializedAlgorithmicLens::ReferenceGraph(lens) => registry
+                .register_frozen_with_spec(
+                    lens,
+                    contract.clone(),
+                    spec_from_contract(spec, runtime, &contract),
+                )?,
         };
         slot.lens_id = lens_id;
         slot.quant = QuantPolicy::turboquant_default();
@@ -101,6 +107,7 @@ enum MaterializedAlgorithmicLens {
     Boolean(BooleanLens),
     RecordVector(RecordVectorLens),
     HashedFeature(HashedFeatureLens),
+    ReferenceGraph(ReferenceGraphLens),
 }
 
 impl MaterializedAlgorithmicLens {
@@ -113,6 +120,7 @@ impl MaterializedAlgorithmicLens {
             Self::Boolean(lens) => lens.contract(),
             Self::RecordVector(lens) => lens.contract(),
             Self::HashedFeature(lens) => lens.contract(),
+            Self::ReferenceGraph(lens) => lens.contract(),
         }
     }
 
@@ -138,6 +146,9 @@ impl MaterializedAlgorithmicLens {
             },
             Self::HashedFeature(_) => LensRuntime::Algorithmic {
                 kind: "structured-hashed-feature".to_string(),
+            },
+            Self::ReferenceGraph(_) => LensRuntime::Algorithmic {
+                kind: "structured-reference-graph".to_string(),
             },
         }
     }
@@ -206,6 +217,16 @@ fn materialize_algorithmic_content_lens(
                 salt.clone(),
             )?)
         }
+        AlgorithmicPanelLens::ReferenceGraph {
+            entity_field,
+            relation_fields,
+            edges,
+        } => MaterializedAlgorithmicLens::ReferenceGraph(ReferenceGraphLens::new(
+            &spec.name,
+            entity_field.clone(),
+            relation_fields.clone(),
+            edges.clone(),
+        )?),
         AlgorithmicPanelLens::TemporalRecent
         | AlgorithmicPanelLens::TemporalPeriodic
         | AlgorithmicPanelLens::TemporalPositional => {
@@ -235,6 +256,9 @@ fn materialize_algorithmic_content_lens(
             ensure_lens_matches_slot(template, spec, lens)?
         }
         MaterializedAlgorithmicLens::HashedFeature(lens) => {
+            ensure_lens_matches_slot(template, spec, lens)?
+        }
+        MaterializedAlgorithmicLens::ReferenceGraph(lens) => {
             ensure_lens_matches_slot(template, spec, lens)?
         }
     }

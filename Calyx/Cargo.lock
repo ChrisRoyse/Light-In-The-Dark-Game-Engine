@@ -775,6 +775,8 @@ dependencies = [
  "calyx-fsv",
  "calyx-ledger",
  "calyx-loom",
+ "calyx-mincut",
+ "calyx-paths",
  "calyx-sextant",
  "candle-core",
  "candle-nn",

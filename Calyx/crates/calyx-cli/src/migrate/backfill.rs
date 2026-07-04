@@ -372,6 +372,11 @@ fn measure_algorithmic(
                 "structured hashed feature field slot {field} cannot be measured from text chunk backfill"
             )));
         }
+        AlgorithmicPanelLens::ReferenceGraph { entity_field, .. } => {
+            return Err(errors::backfill_incomplete(format!(
+                "structured reference graph entity field slot {entity_field} cannot be measured from text chunk backfill"
+            )));
+        }
     })
 }
 

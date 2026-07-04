@@ -13,5 +13,6 @@ pub mod structured_categorical;
 pub mod structured_hashed_feature;
 pub mod structured_ordinal;
 pub mod structured_record_vector;
+pub mod structured_reference_graph;
 pub mod structured_scalar;
 pub mod tei_http;
