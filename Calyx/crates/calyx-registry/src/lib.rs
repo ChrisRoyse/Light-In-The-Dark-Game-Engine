@@ -18,6 +18,7 @@ pub mod placement;
 pub mod profile;
 pub mod runtime;
 pub mod spec;
+pub mod structured_ingest;
 pub mod structured_panel;
 pub mod swap;
 pub mod temporal;
@@ -119,6 +120,9 @@ pub use runtime::static_lookup::{
 };
 pub use runtime::tei_http::{DEFAULT_TEI_ENDPOINT, TeiHttpLens};
 pub use spec::{FastembedBgem3Output, LensHealth, LensRuntime, LensSpec};
+pub use structured_ingest::{
+    STRUCTURED_INGEST_ACTOR, StructuredIngestCommit, ingest_structured_records,
+};
 pub use structured_panel::{
     STRUCTURED_TEXT_EMBEDDING_LENS, StructuredFieldLensDecision, StructuredFieldRoute,
     StructuredFieldRouteDecision, StructuredPanelLensKind, StructuredPanelPlan,
