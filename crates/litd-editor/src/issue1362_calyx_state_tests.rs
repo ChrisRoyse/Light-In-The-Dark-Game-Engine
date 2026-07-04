@@ -24,11 +24,8 @@ use crate::{
     },
 };
 
-#[path = "mcp_project_social_test_support.rs"]
-mod social_test_support;
-
-use self::social_test_support::{
-    accept_friendship, create_account_args, create_friend, create_host,
+use crate::mcp_project_social_test_support::{
+    FixturePaths, accept_friendship, create_account_args, create_friend, create_host,
     prepare_multiplayer_fixture_for_issue, send_friendship, set_friend_presence, set_host_presence,
     social_summary,
 };
@@ -166,7 +163,7 @@ fn issue1362_project_ecosystem_stores_live_in_calyx_aster_fsv() {
     );
 }
 
-fn write_owner_role(paths: &social_test_support::FixturePaths, moderation_path: &Path) {
+fn write_owner_role(paths: &FixturePaths, moderation_path: &Path) {
     call_mcp_project_tool(
         MODERATION_SAFETY_TOOL,
         json!({
@@ -249,7 +246,7 @@ fn write_quick_ledger(
     readback
 }
 
-fn stale_json_path_edge(paths: &social_test_support::FixturePaths) -> Value {
+fn stale_json_path_edge(paths: &FixturePaths) -> Value {
     let stale_path = paths.root.join("edge-stale-social.json");
     fs::write(&stale_path, b"{\"schema\":\"old-json-side-store\"}").unwrap();
     let before = file_state(&stale_path);
@@ -274,7 +271,7 @@ fn stale_json_path_edge(paths: &social_test_support::FixturePaths) -> Value {
     value
 }
 
-fn empty_social_tags_edge(paths: &social_test_support::FixturePaths) -> Value {
+fn empty_social_tags_edge(paths: &FixturePaths) -> Value {
     let before = social_summary(paths);
     let error = call_mcp_project_tool(
         SOCIAL_GRAPH_TOOL,
@@ -297,7 +294,7 @@ fn empty_social_tags_edge(paths: &social_test_support::FixturePaths) -> Value {
 }
 
 fn invalid_quick_ledger_id_edge(
-    paths: &social_test_support::FixturePaths,
+    paths: &FixturePaths,
     valid_readback: &crate::quick_share::QuickShareAsterReadback,
 ) -> Value {
     let edge_aster = paths.root.join("edge-quick-share-aster");
@@ -315,7 +312,7 @@ fn invalid_quick_ledger_id_edge(
 }
 
 fn source_state(
-    paths: &social_test_support::FixturePaths,
+    paths: &FixturePaths,
     moderation_path: &Path,
     quick_aster: &Path,
     trust_aster: &Path,

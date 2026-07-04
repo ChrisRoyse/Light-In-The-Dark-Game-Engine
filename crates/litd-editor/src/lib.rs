@@ -85,6 +85,9 @@ pub mod world_memory;
 pub mod world_validation;
 
 #[cfg(test)]
+mod mcp_project_social_test_support;
+
+#[cfg(test)]
 #[path = "issue1359_calyx_state_tests.rs"]
 mod issue1359_calyx_state_tests;
 

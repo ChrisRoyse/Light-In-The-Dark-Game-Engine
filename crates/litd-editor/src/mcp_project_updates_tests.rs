@@ -9,11 +9,7 @@ use crate::mcp_project_tools::{
     read_litdgame_install_manifest, read_publish_catalog,
 };
 
-#[allow(dead_code)]
-#[path = "mcp_project_social_test_support.rs"]
-mod social_test_support;
-
-use self::social_test_support::{
+use crate::mcp_project_social_test_support::{
     accept_friendship, create_friend, create_host, prepare_multiplayer_fixture_for_issue,
     send_friendship,
 };

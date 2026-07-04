@@ -1,19 +1,17 @@
 use std::{fs, path::PathBuf};
 
 use litd_hash::sha256_hex;
+use serde_json::{Value, json};
 
 use crate::mcp_project_tools::{
     FriendshipStatus, GameInviteStatus, SOCIAL_GRAPH_TOOL, call_mcp_project_tool,
     read_multiplayer_session_state, read_social_graph_state,
 };
 
-#[path = "mcp_project_social_test_support.rs"]
-mod social_test_support;
-
-use self::social_test_support::{
-    accept_friendship, accept_invite, create_account_args, create_friend, create_host, friend_args,
-    invite_args, prepare_multiplayer_fixture, presence_args, send_friendship, send_invite,
-    set_friend_presence, set_host_presence, social_summary,
+use crate::mcp_project_social_test_support::{
+    FixturePaths, accept_friendship, accept_invite, create_account_args, create_friend,
+    create_host, friend_args, invite_args, prepare_multiplayer_fixture, presence_args,
+    send_friendship, send_invite, set_friend_presence, set_host_presence, social_summary,
 };
 
 #[test]
@@ -67,6 +65,11 @@ fn issue1160_social_graph_profiles_presence_invites_fsv() {
     println!(
         "issue1160 social after {}",
         serde_json::to_string(&after).unwrap()
+    );
+    write_report(
+        &paths,
+        "happy_path",
+        json!({ "before": before, "after": after }),
     );
 }
 
@@ -142,4 +145,31 @@ fn issue1160_social_edges_fail_closed_without_state_drift() {
         "issue1160 edge invite_without_friendship before={} after={} error={}",
         invite_before, invite_after, invite_error
     );
+    write_report(
+        &paths,
+        "edge_cases",
+        json!({
+            "empty_tags": { "before": tags_before, "after": tags_after, "error": tags_error },
+            "self_friend": { "before": self_before, "after": self_after, "error": self_error },
+            "non_member_presence": { "before": presence_before, "after": presence_after, "error": presence_error },
+            "invite_without_friendship": { "before": invite_before, "after": invite_after, "error": invite_error }
+        }),
+    );
+}
+
+fn write_report(paths: &FixturePaths, label: &str, details: Value) {
+    let social = read_social_graph_state(&paths.social_state_path).unwrap();
+    let report = json!({
+        "issue": 1160,
+        "label": label,
+        "source_of_truth": "social-graph-state.json persisted readback",
+        "social_state_path": paths.social_state_path,
+        "social_state_sha256": fs::read(&paths.social_state_path).ok().map(|bytes| sha256_hex(&bytes)).unwrap_or_default(),
+        "social_state": social.state,
+        "details": details
+    });
+    paths
+        .fsv_run
+        .write_json_file(&paths.root.join("manual-fsv-report.json"), &report)
+        .unwrap();
 }

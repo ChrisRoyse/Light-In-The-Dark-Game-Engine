@@ -9,11 +9,7 @@ use crate::mcp_project_tools::{
     read_publish_catalog,
 };
 
-#[allow(dead_code)]
-#[path = "mcp_project_social_test_support.rs"]
-mod social_test_support;
-
-use self::social_test_support::{FixturePaths, prepare_multiplayer_fixture_for_issue};
+use crate::mcp_project_social_test_support::{FixturePaths, prepare_multiplayer_fixture_for_issue};
 
 #[test]
 fn issue1038_authoritative_server_hosting_fsv() {

@@ -7,18 +7,15 @@ use litd_hash::sha256_hex;
 
 use serde_json::{Value, json};
 
-use crate::mcp_project_tools::{
-    MODERATION_SAFETY_TOOL, MULTIPLAYER_SESSION_TOOL, SOCIAL_GRAPH_TOOL, call_mcp_project_tool,
-    read_publish_catalog, read_server_browser_state,
-};
-
-#[allow(dead_code)]
-#[path = "mcp_project_social_test_support.rs"]
-mod social_test_support;
-
-use self::social_test_support::{
-    FixturePaths, accept_friendship, create_friend, create_host,
-    prepare_multiplayer_fixture_for_issue, send_friendship,
+use crate::{
+    mcp_project_social_test_support::{
+        FixturePaths, accept_friendship, create_friend, create_host,
+        prepare_multiplayer_fixture_for_issue, send_friendship,
+    },
+    mcp_project_tools::{
+        MODERATION_SAFETY_TOOL, MULTIPLAYER_SESSION_TOOL, SOCIAL_GRAPH_TOOL, call_mcp_project_tool,
+        read_publish_catalog, read_server_browser_state,
+    },
 };
 
 pub(crate) struct BrowserPaths {

@@ -25,7 +25,6 @@ const PNG_1X1_RGBA: &[u8] = &[
 ];
 
 pub(crate) struct FixturePaths {
-    #[allow(dead_code)]
     pub(crate) fsv_run: FsvRun,
     pub(crate) root: PathBuf,
     pub(crate) state_path: PathBuf,
@@ -46,7 +45,6 @@ pub(crate) fn prepare_multiplayer_fixture(label: &str) -> FixturePaths {
     prepare_multiplayer_fixture_for_issue("issue1160_social_graph", label)
 }
 
-#[allow(dead_code)]
 pub(crate) fn prepare_multiplayer_fixture_for_issue(issue_root: &str, label: &str) -> FixturePaths {
     let fsv_run = begin_issue_run(issue_root).unwrap();
     let root = fsv_run.artifact_dir(label).unwrap();
