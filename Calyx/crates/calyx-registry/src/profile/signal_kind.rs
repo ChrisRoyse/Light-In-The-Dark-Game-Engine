@@ -65,6 +65,16 @@ pub fn signal_kind_from_spec(spec: &LensSpec) -> CapabilitySignalKind {
                 && has_path_provenance(embeddings_file)
                 && has_path_provenance(tokenizer),
         ),
+        LensRuntime::CommissionedEntityEmbedding {
+            embeddings_file,
+            entity_vocab,
+            dim,
+        } => learned_if(
+            has_hash_provenance(spec)
+                && *dim > 0
+                && has_path_provenance(embeddings_file)
+                && has_path_provenance(entity_vocab),
+        ),
         LensRuntime::MultimodalAdapter {
             axis,
             model_id,
@@ -128,6 +138,21 @@ mod tests {
         assert_eq!(
             signal_kind_from_spec(&spec),
             CapabilitySignalKind::DeterministicContentFeature
+        );
+    }
+
+    #[test]
+    fn commissioned_entity_embedding_spec_is_learned_encoder_with_artifacts() {
+        let runtime = LensRuntime::CommissionedEntityEmbedding {
+            embeddings_file: PathBuf::from("entity-embeddings.cxemb"),
+            entity_vocab: PathBuf::from("entity-vocab.json"),
+            dim: 8,
+        };
+        let spec = learned_spec("commissioned-entity", runtime);
+
+        assert_eq!(
+            signal_kind_from_spec(&spec),
+            CapabilitySignalKind::LearnedEncoder
         );
     }
 

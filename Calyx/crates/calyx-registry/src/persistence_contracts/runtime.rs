@@ -4,9 +4,10 @@ use calyx_core::{CalyxError, Lens, Result, SlotShape};
 
 use crate::frozen::{FrozenLensContract, LensDType, NormPolicy, sha256_digest};
 use crate::{
-    AlgorithmicLens, CandleLens, ExternalCmdLens, FastembedBgem3Lens, FastembedQwen3Lens,
-    FastembedRerankerLens, FastembedSparseLens, LensRuntime, LensSpec, MultimodalAdapterLens,
-    OnnxColbertLens, OnnxLens, StaticLookupLens, TeiHttpLens,
+    AlgorithmicLens, CandleLens, CommissionedEntityEmbeddingLens, ExternalCmdLens,
+    FastembedBgem3Lens, FastembedQwen3Lens, FastembedRerankerLens, FastembedSparseLens,
+    LensRuntime, LensSpec, MultimodalAdapterLens, OnnxColbertLens, OnnxLens, StaticLookupLens,
+    TeiHttpLens,
 };
 
 pub(crate) fn load_runtime_lens_from_spec(
@@ -91,6 +92,11 @@ pub(crate) fn load_runtime_lens_from_spec(
         }
         LensRuntime::StaticLookup { .. } => {
             let lens = StaticLookupLens::from_lens_spec(spec)?;
+            let contract = lens.contract().clone();
+            Ok((Arc::new(lens), contract))
+        }
+        LensRuntime::CommissionedEntityEmbedding { .. } => {
+            let lens = CommissionedEntityEmbeddingLens::from_lens_spec(spec)?;
             let contract = lens.contract().clone();
             Ok((Arc::new(lens), contract))
         }

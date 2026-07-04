@@ -11,6 +11,7 @@ use fastembed_contract::{
     fastembed_bgem3_contract, fastembed_reranker_contract, fastembed_sparse_contract,
 };
 
+use crate::commission::validate_commissioned_entity_embedding_artifacts;
 use crate::frozen::{FrozenLensContract, LensDType, NormPolicy, sha256_digest};
 use crate::runtime::candle::{CandlePoolingPolicy, CandlePrecision};
 use crate::runtime::common::DEFAULT_MAX_TOKENS;
@@ -57,6 +58,11 @@ pub(crate) fn derive_runtime_contract_from_spec(spec: &LensSpec) -> Result<Froze
             tokenizer,
             dim,
         } => static_lookup_contract(spec, embeddings_file, tokenizer, *dim),
+        LensRuntime::CommissionedEntityEmbedding {
+            embeddings_file,
+            entity_vocab,
+            dim,
+        } => commissioned_entity_embedding_contract(spec, embeddings_file, entity_vocab, *dim),
         LensRuntime::MultimodalAdapter { .. } => Ok(spec.declared_contract()),
     }
 }
@@ -323,6 +329,29 @@ fn static_lookup_contract(
     ))
 }
 
+fn commissioned_entity_embedding_contract(
+    spec: &LensSpec,
+    embeddings_file: &Path,
+    entity_vocab: &Path,
+    expected_dim: u32,
+) -> Result<FrozenLensContract> {
+    validate_commissioned_entity_embedding_artifacts(
+        embeddings_file,
+        entity_vocab,
+        expected_dim,
+        spec.corpus_hash,
+    )?;
+    Ok(FrozenLensContract::new(
+        spec.name.clone(),
+        spec.weights_sha256,
+        spec.corpus_hash,
+        SlotShape::Dense(expected_dim),
+        Modality::Text,
+        LensDType::F32,
+        spec.norm_policy,
+    ))
+}
+
 fn static_lookup_header(path: &Path) -> Result<(u32, &'static str)> {
     let mut file = File::open(path).map_err(|err| {
         lens_config_invalid(format!(
@@ -352,8 +381,8 @@ fn static_lookup_header(path: &Path) -> Result<(u32, &'static str)> {
             path.display()
         )));
     }
-    let rows = u32::from_le_bytes(header[8..12].try_into().expect("rows"));
-    let dim = u32::from_le_bytes(header[12..16].try_into().expect("dim"));
+    let rows = u32::from_le_bytes([header[8], header[9], header[10], header[11]]);
+    let dim = u32::from_le_bytes([header[12], header[13], header[14], header[15]]);
     let (dtype, width) = match header[16] {
         1 => ("int8", 1usize),
         2 => ("f16", 2usize),

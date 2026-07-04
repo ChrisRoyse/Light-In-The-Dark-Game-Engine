@@ -72,6 +72,11 @@ pub enum LensRuntime {
         tokenizer: PathBuf,
         dim: u32,
     },
+    CommissionedEntityEmbedding {
+        embeddings_file: PathBuf,
+        entity_vocab: PathBuf,
+        dim: u32,
+    },
     MultimodalAdapter {
         axis: String,
         model_id: String,
@@ -165,6 +170,17 @@ impl LensSpec {
                 ..
             } => {
                 if embeddings_file.is_file() && tokenizer.is_file() {
+                    LensHealth::Loaded
+                } else {
+                    LensHealth::Cold
+                }
+            }
+            LensRuntime::CommissionedEntityEmbedding {
+                embeddings_file,
+                entity_vocab,
+                ..
+            } => {
+                if embeddings_file.is_file() && entity_vocab.is_file() {
                     LensHealth::Loaded
                 } else {
                     LensHealth::Cold
