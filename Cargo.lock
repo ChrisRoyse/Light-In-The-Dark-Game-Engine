@@ -762,6 +762,8 @@ dependencies = [
  "calyx-core",
  "calyx-forge",
  "calyx-ledger",
+ "calyx-mincut",
+ "calyx-paths",
  "candle-core",
  "candle-nn",
  "candle-transformers",
