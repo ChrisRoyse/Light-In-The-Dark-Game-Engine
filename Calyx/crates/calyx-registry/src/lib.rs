@@ -72,8 +72,8 @@ pub use panel_ops::{
 pub use panels::{
     AlgorithmicPanelLens, InstantiatedPanel, MaterializedPanelTemplate, PanelLensRuntime,
     PanelSlotSpec, PanelTemplate, bio_default, civic_default, code_default, game_ability_default,
-    game_event_default, game_item_default, game_terrain_default, game_unit_default,
-    instantiate_panel, legal_default, materialize_panel_template,
+    game_event_default, game_item_default, game_quest_default, game_terrain_default,
+    game_unit_default, instantiate_panel, legal_default, materialize_panel_template,
     materialize_panel_template_with_registry_lenses, media_default, medical_default, text_default,
 };
 pub use persistence::{

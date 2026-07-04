@@ -16,8 +16,8 @@ use crate::runtime::structured_scalar::ScalarFieldNormalization;
 
 pub use defaults::{
     bio_default, civic_default, code_default, game_ability_default, game_event_default,
-    game_item_default, game_terrain_default, game_unit_default, legal_default, media_default,
-    medical_default, text_default,
+    game_item_default, game_quest_default, game_terrain_default, game_unit_default, legal_default,
+    media_default, medical_default, text_default,
 };
 pub use materialize::{
     MaterializedPanelTemplate, materialize_panel_template,
@@ -308,6 +308,18 @@ mod tests {
             "game_event.event_time.temporal_position",
         ]));
         assert_eq!(game_event.temporal_specs().count(), 3);
+        let game_quest = game_quest_default();
+        let game_quest_names = game_quest
+            .slots
+            .iter()
+            .map(|slot| slot.name.as_str())
+            .collect::<Vec<_>>();
+        assert!(game_quest_names.ends_with(&[
+            "game_quest.updated_time.temporal_recency",
+            "game_quest.updated_time.temporal_periodic",
+            "game_quest.updated_time.temporal_position",
+        ]));
+        assert_eq!(game_quest.temporal_specs().count(), 3);
         let game_item = game_item_default();
         let game_item_names = game_item
             .slots
@@ -337,6 +349,7 @@ mod tests {
         assert!(game_ability_default().slots.len() >= 13);
         assert!(game_event_default().slots.len() >= 13);
         assert!(game_item_default().slots.len() >= 13);
+        assert!(game_quest_default().slots.len() >= 13);
         assert!(game_terrain_default().slots.len() >= 13);
         assert!(game_unit_default().slots.len() >= 13);
         assert!(media_default().slots.len() >= 10);

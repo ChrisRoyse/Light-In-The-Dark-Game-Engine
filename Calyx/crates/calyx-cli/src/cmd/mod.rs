@@ -39,6 +39,7 @@ pub(crate) const PANEL_TEMPLATES: &[&str] = &[
     "game-ability-default",
     "game-event-default",
     "game-item-default",
+    "game-quest-default",
     "game-terrain-default",
     "game-unit-default",
     "legal-default",

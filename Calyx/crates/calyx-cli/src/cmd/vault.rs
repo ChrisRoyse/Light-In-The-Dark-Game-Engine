@@ -7,8 +7,8 @@ use calyx_aster::vault::{AsterVault, VaultOptions};
 use calyx_core::{Asymmetry, CalyxError, Panel, SlotId, SlotState, VaultId};
 use calyx_registry::{
     PanelTemplate, Registry, SlotSpec, SwapController, bio_default, civic_default, code_default,
-    game_ability_default, game_event_default, game_item_default, game_terrain_default,
-    game_unit_default, legal_default, list_panel, load_vault_panel_state,
+    game_ability_default, game_event_default, game_item_default, game_quest_default,
+    game_terrain_default, game_unit_default, legal_default, list_panel, load_vault_panel_state,
     materialize_panel_template, media_default, medical_default, persist_vault_panel_state,
     profile_lens, text_default,
 };
@@ -306,6 +306,7 @@ fn builtin_panel_template(name: &str) -> CliResult<PanelTemplate> {
         "game-ability-default" => game_ability_default(),
         "game-event-default" => game_event_default(),
         "game-item-default" => game_item_default(),
+        "game-quest-default" => game_quest_default(),
         "game-terrain-default" => game_terrain_default(),
         "game-unit-default" => game_unit_default(),
         "legal-default" => legal_default(),

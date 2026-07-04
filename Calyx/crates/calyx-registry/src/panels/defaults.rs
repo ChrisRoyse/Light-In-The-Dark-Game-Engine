@@ -1124,6 +1124,248 @@ pub fn game_event_default() -> PanelTemplate {
     }
 }
 
+pub fn game_quest_default() -> PanelTemplate {
+    let mut slots = vec![
+        quest_hashed("game_quest.entity_id.reference_hash", "entity_id", 4096),
+        quest_hashed("game_quest.quest_id.reference_hash", "quest_id", 4096),
+        quest_hashed("game_quest.faction_id.reference_hash", "faction_id", 4096),
+        quest_hashed("game_quest.dialogue_id.reference_hash", "dialogue_id", 4096),
+        quest_hashed("game_quest.primary_ref.reference_hash", "primary_ref", 4096),
+        text_keywords("game_quest.title.text_embedding"),
+        text_keywords("game_quest.dialogue_line.text_embedding"),
+        PanelSlotSpec::content(
+            "game_quest.story_entity_type.categorical_one_hot",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: "story_entity_type".to_string(),
+                    buckets: vec![
+                        "quest".to_string(),
+                        "faction".to_string(),
+                        "dialogue".to_string(),
+                        "character".to_string(),
+                        "lore".to_string(),
+                        "cinematic".to_string(),
+                        "objective".to_string(),
+                        "choice".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(8),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_quest.quest_stage.categorical_one_hot",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: "quest_stage".to_string(),
+                    buckets: vec![
+                        "unavailable".to_string(),
+                        "offered".to_string(),
+                        "active".to_string(),
+                        "completed".to_string(),
+                        "failed".to_string(),
+                        "hidden".to_string(),
+                        "repeatable".to_string(),
+                        "epilogue".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(8),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_quest.faction_standing.ordinal_position",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::Ordinal {
+                    field: "faction_standing".to_string(),
+                    levels: vec![
+                        "hostile".to_string(),
+                        "wary".to_string(),
+                        "neutral".to_string(),
+                        "friendly".to_string(),
+                        "allied".to_string(),
+                        "exalted".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_quest.dialogue_role.categorical_one_hot",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: "dialogue_role".to_string(),
+                    buckets: vec![
+                        "narrator".to_string(),
+                        "quest_giver".to_string(),
+                        "vendor".to_string(),
+                        "companion".to_string(),
+                        "antagonist".to_string(),
+                        "civilian".to_string(),
+                        "system".to_string(),
+                        "player".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(8),
+            Modality::Structured,
+        ),
+        scalar_minmax(
+            "game_quest.objective_count.scalar_min_max",
+            "objective_count",
+            0.0,
+            32.0,
+        ),
+        scalar_minmax(
+            "game_quest.reward_count.scalar_min_max",
+            "reward_count",
+            0.0,
+            32.0,
+        ),
+        scalar_minmax(
+            "game_quest.dialogue_node_count.scalar_min_max",
+            "dialogue_node_count",
+            0.0,
+            128.0,
+        ),
+        scalar_minmax(
+            "game_quest.choice_count.scalar_min_max",
+            "choice_count",
+            0.0,
+            64.0,
+        ),
+        scalar_minmax(
+            "game_quest.reputation_delta.scalar_min_max",
+            "reputation_delta",
+            -100.0,
+            100.0,
+        ),
+        PanelSlotSpec::content(
+            "game_quest.has_branching.boolean_scalar",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::Boolean {
+                    field: "has_branching".to_string(),
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_quest.is_main_arc.boolean_scalar",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::Boolean {
+                    field: "is_main_arc".to_string(),
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_quest.story_tags.set_bag",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::SetBag {
+                    fields: vec!["story_tags".to_string()],
+                    vocabulary: vec![
+                        "main".to_string(),
+                        "side".to_string(),
+                        "faction".to_string(),
+                        "dialogue".to_string(),
+                        "lore".to_string(),
+                        "tutorial".to_string(),
+                        "combat".to_string(),
+                        "exploration".to_string(),
+                        "diplomacy".to_string(),
+                        "economy".to_string(),
+                        "betrayal".to_string(),
+                        "romance".to_string(),
+                        "timed".to_string(),
+                        "repeatable".to_string(),
+                        "cinematic".to_string(),
+                        "hidden".to_string(),
+                    ],
+                    separator: "|".to_string(),
+                },
+            },
+            SlotShape::Sparse(16),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_quest.story_vector.record_vector",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::RecordVector {
+                    fields: vec![
+                        record_field("objective_count", 0.0, 0.1),
+                        record_field("reward_count", 0.0, 0.1),
+                        record_field("dialogue_node_count", 0.0, 0.02),
+                        record_field("choice_count", 0.0, 0.05),
+                        record_field("reputation_delta", 100.0, 0.005),
+                    ],
+                },
+            },
+            SlotShape::Dense(5),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_quest.branching_pressure.linear_feature",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::DerivedFeature {
+                    formula: DerivedFeatureFormula::Linear {
+                        terms: vec![
+                            DerivedFeatureTerm {
+                                field: "choice_count".to_string(),
+                                coefficient: 1.0,
+                            },
+                            DerivedFeatureTerm {
+                                field: "dialogue_node_count".to_string(),
+                                coefficient: 0.25,
+                            },
+                            DerivedFeatureTerm {
+                                field: "objective_count".to_string(),
+                                coefficient: 0.5,
+                            },
+                        ],
+                        intercept: 0.0,
+                    },
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_quest.reward_pressure.linear_feature",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::DerivedFeature {
+                    formula: DerivedFeatureFormula::Linear {
+                        terms: vec![
+                            DerivedFeatureTerm {
+                                field: "reward_count".to_string(),
+                                coefficient: 2.0,
+                            },
+                            DerivedFeatureTerm {
+                                field: "reputation_delta".to_string(),
+                                coefficient: 0.1,
+                            },
+                            DerivedFeatureTerm {
+                                field: "objective_count".to_string(),
+                                coefficient: 0.5,
+                            },
+                        ],
+                        intercept: 0.0,
+                    },
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+    ];
+    append_temporal_for_field(&mut slots, "game_quest.updated_time");
+    PanelTemplate {
+        name: "game-quest-default".to_string(),
+        slots,
+    }
+}
+
 pub fn legal_default() -> PanelTemplate {
     let mut slots = vec![
         registry(
@@ -1353,6 +1595,15 @@ fn alg(
     )
 }
 
+fn text_keywords(name: &'static str) -> PanelSlotSpec {
+    alg(
+        name,
+        AlgorithmicPanelLens::SparseKeywords,
+        SlotShape::Sparse(30_522),
+        Modality::Text,
+    )
+}
+
 fn hashed(name: &'static str, field: &'static str, dim: u32) -> PanelSlotSpec {
     hashed_with_salt(name, field, dim, "game-unit-default")
 }
@@ -1371,6 +1622,10 @@ fn terrain_hashed(name: &'static str, field: &'static str, dim: u32) -> PanelSlo
 
 fn event_hashed(name: &'static str, field: &'static str, dim: u32) -> PanelSlotSpec {
     hashed_with_salt(name, field, dim, "game-event-default")
+}
+
+fn quest_hashed(name: &'static str, field: &'static str, dim: u32) -> PanelSlotSpec {
+    hashed_with_salt(name, field, dim, "game-quest-default")
 }
 
 fn hashed_with_salt(
