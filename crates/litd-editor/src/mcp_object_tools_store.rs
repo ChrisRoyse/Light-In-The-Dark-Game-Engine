@@ -2,11 +2,18 @@ use litd_hash::sha256_hex;
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
-use calyx_aster::{cf::ColumnFamily, vault::AsterVault};
+use calyx_aster::{cf::ColumnFamily, vault::AsterVault, vault::encode};
 use calyx_core::{
-    StructuredRecord, StructuredValue, SystemClock, VaultId, engine_structured_schema_catalog,
+    LedgerRef, Panel, SlotId, SlotState, SlotVector, StructuredRecord, StructuredValue,
+    SystemClock, VaultId, engine_structured_schema_catalog,
+};
+use calyx_loom::{
+    AgreementDriftTracker, ReactiveEngine, ReactiveIngestNotificationReport, ReactiveRowKind,
+    ReactiveSignalSet, TriggerCondition, decode_audit_entry, decode_trigger_fired,
+    evaluate_post_ingest_notifications, reactive_row_key,
 };
 use calyx_registry::{
     IngestMicrobatchController, construct_structured_domain_panel, ingest_structured_records,
@@ -14,6 +21,7 @@ use calyx_registry::{
 };
 use litd_engine::EngineError;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 use crate::history::{EditorDocument, EditorObject, stable_fingerprint};
 
@@ -39,6 +47,11 @@ pub struct McpObjectDocumentReadback {
     pub typed_object_rows: usize,
     pub constellation_rows: usize,
     pub structured_ingest_cx_ids: Vec<String>,
+    pub structured_ingest_ledger_seq: Option<u64>,
+    pub structured_ingest_ledger_hash: Option<String>,
+    pub reactive_audit_rows: usize,
+    pub reactive_fired_rows: usize,
+    pub reactive_notifications: Vec<McpObjectReactiveNotification>,
     pub bytes: u64,
     pub sha256: String,
     pub document_fingerprint: String,
@@ -53,6 +66,16 @@ pub struct McpObjectDocumentReadback {
     pub upgrade_count: usize,
     pub tech_count: usize,
     pub gameplay_table_count: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct McpObjectReactiveNotification {
+    pub trigger_id: String,
+    pub cx_id: String,
+    pub fired_at: u64,
+    pub ledger_seq: u64,
+    pub ledger_hash: String,
+    pub condition: serde_json::Value,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -256,6 +279,17 @@ fn readback_from_document(
         typed_object_rows: read.typed_object_rows,
         constellation_rows: read.constellation_rows,
         structured_ingest_cx_ids: read.structured_ingest_cx_ids.clone(),
+        structured_ingest_ledger_seq: read
+            .structured_ingest_ledger_ref
+            .as_ref()
+            .map(|ledger_ref| ledger_ref.seq),
+        structured_ingest_ledger_hash: read
+            .structured_ingest_ledger_ref
+            .as_ref()
+            .map(|ledger_ref| hex(&ledger_ref.hash)),
+        reactive_audit_rows: read.reactive_audit_rows,
+        reactive_fired_rows: read.reactive_fired_rows,
+        reactive_notifications: read.reactive_notifications.clone(),
         bytes: read.bytes.len() as u64,
         sha256: sha256_hex(&read.bytes),
         document_fingerprint: stable_fingerprint(&document)?,
@@ -325,6 +359,32 @@ fn count_kind(counts: &BTreeMap<String, usize>, kind: &str) -> usize {
     counts.get(kind).copied().unwrap_or(0)
 }
 
+fn editor_reactive_drift_slot(
+    panel: &Panel,
+    readout: &calyx_registry::IngestPanelReadout,
+) -> Result<SlotId, EngineError> {
+    for outcome in &readout.outcomes {
+        if !outcome
+            .vectors
+            .iter()
+            .all(|vector| matches!(vector, SlotVector::Dense { .. }))
+        {
+            continue;
+        }
+        if let Some(slot) = panel
+            .slots
+            .iter()
+            .find(|slot| slot.state == SlotState::Active && slot.lens_id == outcome.lens_id)
+        {
+            return Ok(slot.slot_id);
+        }
+    }
+    Err(store_error(
+        "document.reactive.slot",
+        "object structured ingest produced no active dense slot for DriftDetected notifications",
+    ))
+}
+
 fn validate_single_line(field: &str, value: &str) -> Result<(), EngineError> {
     if value.trim().is_empty() || value.contains(['\n', '\r', '\t']) {
         return Err(store_error(
@@ -355,7 +415,7 @@ fn store_error(field: impl Into<String>, reason: impl Into<String>) -> EngineErr
     invalid_mcp_object(format!("store.{}", field.into()), reason)
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 struct AsterObjectRead {
     vault_dir: String,
     cf: String,
@@ -365,6 +425,10 @@ struct AsterObjectRead {
     typed_object_rows: usize,
     constellation_rows: usize,
     structured_ingest_cx_ids: Vec<String>,
+    structured_ingest_ledger_ref: Option<LedgerRef>,
+    reactive_audit_rows: usize,
+    reactive_fired_rows: usize,
+    reactive_notifications: Vec<McpObjectReactiveNotification>,
     bytes: Vec<u8>,
 }
 
@@ -381,6 +445,7 @@ struct AsterLedgerRead {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct StructuredObjectIngestReadback {
     cx_ids: Vec<String>,
+    ledger_ref: Option<LedgerRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -424,18 +489,18 @@ impl McpObjectAsterStore {
         vault
             .flush()
             .map_err(|error| store_error("document.aster.flush", error.to_string()))?;
-        self.read_document_bytes_at(seq, structured_ingest.cx_ids)
+        self.read_document_bytes_at(seq, Some(structured_ingest))
     }
 
     fn read_document_bytes(&self) -> Result<AsterObjectRead, EngineError> {
         let vault = self.open_vault()?;
-        self.read_document_bytes_at(vault.latest_seq(), Vec::new())
+        self.read_document_bytes_at(vault.latest_seq(), None)
     }
 
     fn read_document_bytes_at(
         &self,
         seq: u64,
-        structured_ingest_cx_ids: Vec<String>,
+        structured_ingest: Option<StructuredObjectIngestReadback>,
     ) -> Result<AsterObjectRead, EngineError> {
         let vault = self.open_vault()?;
         let value = vault
@@ -450,10 +515,16 @@ impl McpObjectAsterStore {
         let graph_rows = vault
             .scan_cf_at(seq, ColumnFamily::Graph)
             .map_err(|error| store_error("document.aster.graph_scan", error.to_string()))?;
-        let constellation_rows = vault
-            .scan_cf_at(seq, ColumnFamily::Base)
-            .map_err(|error| store_error("document.aster.base_scan", error.to_string()))?
-            .len();
+        let base_read = self.read_base_rows_at(&vault, seq)?;
+        let reactive = self.read_reactive_rows_at(&vault, seq)?;
+        let structured_ingest_cx_ids = structured_ingest
+            .as_ref()
+            .map(|ingest| ingest.cx_ids.clone())
+            .unwrap_or(base_read.cx_ids);
+        let structured_ingest_ledger_ref = match &structured_ingest {
+            Some(ingest) => ingest.ledger_ref.clone(),
+            None => base_read.latest_ledger_ref,
+        };
         Ok(AsterObjectRead {
             vault_dir: self.vault_dir.display().to_string(),
             cf: ColumnFamily::Graph.name().to_string(),
@@ -464,8 +535,12 @@ impl McpObjectAsterStore {
                 .iter()
                 .filter(|(key, _)| key.starts_with(OBJECT_ROW_PREFIX))
                 .count(),
-            constellation_rows,
+            constellation_rows: base_read.rows,
             structured_ingest_cx_ids,
+            structured_ingest_ledger_ref,
+            reactive_audit_rows: reactive.audit_rows,
+            reactive_fired_rows: reactive.fired_rows,
+            reactive_notifications: reactive.notifications,
             bytes: value,
         })
     }
@@ -552,11 +627,126 @@ impl McpObjectAsterStore {
             1_358_000,
         )
         .map_err(|error| store_error("document.structured_ingest", error.to_string()))?;
+        if let Some(ledger_ref) = commit.ledger_ref.clone() {
+            let drift_slot = editor_reactive_drift_slot(&materialized.panel, &commit.readout)?;
+            self.evaluate_reactive_notifications(&vault, drift_slot, &commit.ids, ledger_ref)?;
+        }
         vault
             .flush()
             .map_err(|error| store_error("document.aster.flush", error.to_string()))?;
         Ok(StructuredObjectIngestReadback {
             cx_ids: commit.ids.iter().map(ToString::to_string).collect(),
+            ledger_ref: commit.ledger_ref,
+        })
+    }
+
+    fn evaluate_reactive_notifications(
+        &self,
+        vault: &AsterVault<SystemClock>,
+        drift_slot: SlotId,
+        cx_ids: &[calyx_core::CxId],
+        ledger_ref: LedgerRef,
+    ) -> Result<ReactiveIngestNotificationReport, EngineError> {
+        let tracker = AgreementDriftTracker::new();
+        let mut engine = ReactiveEngine::new(Arc::new(SystemClock));
+        engine
+            .register(
+                TriggerCondition::DriftDetected {
+                    slot: drift_slot,
+                    drift_threshold: f32::EPSILON,
+                },
+                Some("litd-editor-object-tools".to_string()),
+            )
+            .map_err(|error| store_error("document.reactive.register", error.to_string()))?;
+        evaluate_post_ingest_notifications(vault, &mut engine, cx_ids, ledger_ref, |cx_id| {
+            Ok(ReactiveSignalSet::new(vault).with_agreement_drift(cx_id, &tracker))
+        })
+        .map_err(|error| store_error("document.reactive.evaluate", error.to_string()))
+    }
+
+    fn read_base_rows_at(
+        &self,
+        vault: &AsterVault<SystemClock>,
+        seq: u64,
+    ) -> Result<AsterBaseRead, EngineError> {
+        let mut rows = 0usize;
+        let mut cx_ids = Vec::new();
+        let mut latest_ledger_ref: Option<LedgerRef> = None;
+        for (_, value) in vault
+            .scan_cf_at(seq, ColumnFamily::Base)
+            .map_err(|error| store_error("document.aster.base_scan", error.to_string()))?
+        {
+            let constellation = encode::decode_constellation_base(&value)
+                .map_err(|error| store_error("document.aster.base_decode", error.to_string()))?;
+            rows += 1;
+            cx_ids.push(constellation.cx_id.to_string());
+            if latest_ledger_ref
+                .as_ref()
+                .map(|ledger_ref| constellation.provenance.seq > ledger_ref.seq)
+                .unwrap_or(true)
+            {
+                latest_ledger_ref = Some(constellation.provenance);
+            }
+        }
+        cx_ids.sort();
+        Ok(AsterBaseRead {
+            rows,
+            cx_ids,
+            latest_ledger_ref,
+        })
+    }
+
+    fn read_reactive_rows_at(
+        &self,
+        vault: &AsterVault<SystemClock>,
+        seq: u64,
+    ) -> Result<AsterReactiveRead, EngineError> {
+        let mut audit_rows = 0usize;
+        let mut notifications = Vec::new();
+        for (key, value) in vault
+            .scan_cf_at(seq, ColumnFamily::Reactive)
+            .map_err(|error| store_error("document.aster.reactive_scan", error.to_string()))?
+        {
+            match reactive_row_key(&key)
+                .map_err(|error| store_error("document.reactive.key", error.to_string()))?
+                .kind
+            {
+                ReactiveRowKind::Audit => {
+                    decode_audit_entry(&value).map_err(|error| {
+                        store_error("document.reactive.audit", error.to_string())
+                    })?;
+                    audit_rows += 1;
+                }
+                ReactiveRowKind::Fired => {
+                    let event = decode_trigger_fired(&value).map_err(|error| {
+                        store_error("document.reactive.fired", error.to_string())
+                    })?;
+                    notifications.push(McpObjectReactiveNotification {
+                        trigger_id: event.trigger_id.to_string(),
+                        cx_id: event.cx_id.to_string(),
+                        fired_at: event.fired_at,
+                        ledger_seq: event.ledger_ref.seq,
+                        ledger_hash: hex(&event.ledger_ref.hash),
+                        condition: serde_json::to_value(&event.condition_snapshot).map_err(
+                            |error| EngineError::SerializationFailed {
+                                format: "mcp-object-reactive-condition",
+                                reason: format!("serialize reactive condition: {error}"),
+                            },
+                        )?,
+                    });
+                }
+            }
+        }
+        notifications.sort_by(|left, right| {
+            left.ledger_seq
+                .cmp(&right.ledger_seq)
+                .then_with(|| left.trigger_id.cmp(&right.trigger_id))
+                .then_with(|| left.cx_id.cmp(&right.cx_id))
+        });
+        Ok(AsterReactiveRead {
+            audit_rows,
+            fired_rows: notifications.len(),
+            notifications,
         })
     }
 
@@ -572,6 +762,20 @@ impl McpObjectAsterStore {
         )
         .map_err(|error| store_error("aster.open", error.to_string()))
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct AsterBaseRead {
+    rows: usize,
+    cx_ids: Vec<String>,
+    latest_ledger_ref: Option<LedgerRef>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct AsterReactiveRead {
+    audit_rows: usize,
+    fired_rows: usize,
+    notifications: Vec<McpObjectReactiveNotification>,
 }
 
 fn object_document_exists(path: &Path) -> Result<bool, EngineError> {
@@ -641,6 +845,10 @@ fn object_record_fields(object: &EditorObject) -> Result<StructuredRecord, Engin
         "tech_tree_refs".to_string(),
         StructuredValue::Text(tech_refs_signature(object)),
     );
+    fields.insert(
+        "spawn_time".to_string(),
+        StructuredValue::I64(object_spawn_time(object)?),
+    );
     StructuredRecord::new("game_object", fields)
         .map_err(|error| store_error("document.structured_record", error.to_string()))
 }
@@ -707,6 +915,33 @@ fn tech_refs_signature(object: &EditorObject) -> String {
         })
         .collect::<Vec<_>>();
     refs.join("|")
+}
+
+fn object_spawn_time(object: &EditorObject) -> Result<i64, EngineError> {
+    const BASE_SPAWN_TIME: i64 = 1_358_000;
+    const SPAWN_TIME_RANGE_SECS: u64 = 10_000_000;
+    if let Some(value) = object
+        .properties
+        .get("spawn_time")
+        .or_else(|| object.properties.get("object.spawn_time"))
+        .or_else(|| object.properties.get("temporal.spawn_time"))
+    {
+        return value.parse::<i64>().map_err(|error| {
+            store_error(
+                "document.structured_spawn_time",
+                format!(
+                    "object {} spawn_time is not an i64 Unix-seconds value: {error}",
+                    object.id
+                ),
+            )
+        });
+    }
+    let digest = Sha256::digest(object.id.as_bytes());
+    let mut bytes = [0u8; 8];
+    bytes.copy_from_slice(&digest[..8]);
+    let offset = i64::try_from(u64::from_le_bytes(bytes) % SPAWN_TIME_RANGE_SECS)
+        .expect("bounded spawn_time offset fits i64");
+    Ok(BASE_SPAWN_TIME.saturating_add(offset))
 }
 
 fn object_row_key(object: &EditorObject) -> Vec<u8> {

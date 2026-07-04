@@ -21,6 +21,7 @@ pub struct StructuredIngestCommit {
     pub input_count: usize,
     pub panel_version: u32,
     pub measured_slot_count: usize,
+    pub ledger_ref: Option<LedgerRef>,
     pub ledger_payload_blake3: String,
 }
 
@@ -129,18 +130,19 @@ where
     }
 
     let payload = ledger_payload(panel, records, &constellations)?;
-    let ids = vault.put_batch_with_ingest_ledger(
+    let batch_commit = vault.put_batch_with_ingest_ledger_commit(
         constellations,
         SubjectId::Query(blake3::hash(b"structured-ingest").as_bytes().to_vec()),
         payload.clone(),
         ActorId::Service(STRUCTURED_INGEST_ACTOR.to_string()),
     )?;
     Ok(StructuredIngestCommit {
-        ids,
+        ids: batch_commit.ids,
         readout,
         input_count: records.len(),
         panel_version: panel.version,
         measured_slot_count: active_slots.len(),
+        ledger_ref: batch_commit.ledger_ref,
         ledger_payload_blake3: blake3::hash(&payload).to_hex().to_string(),
     })
 }

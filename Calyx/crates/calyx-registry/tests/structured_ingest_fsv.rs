@@ -89,6 +89,11 @@ fn happy_and_idempotent(vault_dir: &Path) -> serde_json::Value {
     vault.flush().expect("flush duplicate ingest");
     let after_duplicate = aggregate_state(&vault);
     assert_eq!(first.ids, duplicate.ids);
+    let first_ledger_ref = first
+        .ledger_ref
+        .clone()
+        .expect("fresh structured ingest must return ledger ref");
+    assert_eq!(duplicate.ledger_ref, None);
 
     let first_key = base_key(first.ids[0]);
     let first_row = vault
@@ -98,6 +103,7 @@ fn happy_and_idempotent(vault_dir: &Path) -> serde_json::Value {
     let decoded = encode::decode_constellation_base(&first_row).unwrap();
     let loaded = vault.get(first.ids[0], vault.latest_seq()).unwrap();
     assert_eq!(loaded.cx_id, first.ids[0]);
+    assert_eq!(loaded.provenance, first_ledger_ref);
     assert_eq!(decoded.cx_id, first.ids[0]);
     assert_eq!(decoded.slots.len(), 2);
     assert_eq!(decoded.metadata["structured.entity_type"], "game_unit");
@@ -136,6 +142,9 @@ fn happy_and_idempotent(vault_dir: &Path) -> serde_json::Value {
         "first_ids": first.ids.iter().map(ToString::to_string).collect::<Vec<_>>(),
         "duplicate_ids": duplicate.ids.iter().map(ToString::to_string).collect::<Vec<_>>(),
         "idempotent_ids_equal": first.ids == duplicate.ids,
+        "first_ledger_seq": first_ledger_ref.seq,
+        "first_ledger_hash": hex(&first_ledger_ref.hash),
+        "duplicate_ledger_ref": duplicate.ledger_ref,
         "readout_acknowledged_inputs": first.readout.acknowledged_inputs,
         "readout_outcomes": first.readout.outcomes.len(),
         "measured_slot_count": first.measured_slot_count,

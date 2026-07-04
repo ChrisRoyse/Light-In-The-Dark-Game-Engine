@@ -56,10 +56,10 @@ pub use error::{
     CALYX_LOOM_TEMPORAL_BATCH_INVALID_CONFIG, CALYX_LOOM_TEMPORAL_BATCH_INVALID_PAIR,
     CALYX_LOOM_TEMPORAL_BATCH_VERIFY_FAILED, CALYX_LOOM_TEMPORAL_XTERM_CORRUPT,
     CALYX_LOOM_UNSUPPORTED_VECTOR_SHAPE, CALYX_LOOM_ZERO_NORM_VECTOR, CALYX_REACTIVE_CYCLE_GUARDED,
-    CALYX_REACTIVE_DRAIN_OVERFLOW, CALYX_REACTIVE_QUEUE_FULL, CALYX_REACTIVE_REGISTRY_FULL,
-    CALYX_REACTIVE_ROW_CORRUPT, CALYX_REACTIVE_SIGNAL_UNAVAILABLE,
-    CALYX_REACTIVE_SUBSCRIPTION_NOT_FOUND, CALYX_RECURRENCE_CONTEXT_TOO_LARGE,
-    CALYX_RECURRENCE_INVALID_RETENTION, loom_error,
+    CALYX_REACTIVE_DRAIN_OVERFLOW, CALYX_REACTIVE_NOTIFICATION_INVALID_INPUT,
+    CALYX_REACTIVE_QUEUE_FULL, CALYX_REACTIVE_REGISTRY_FULL, CALYX_REACTIVE_ROW_CORRUPT,
+    CALYX_REACTIVE_SIGNAL_UNAVAILABLE, CALYX_REACTIVE_SUBSCRIPTION_NOT_FOUND,
+    CALYX_RECURRENCE_CONTEXT_TOO_LARGE, CALYX_RECURRENCE_INVALID_RETENTION, loom_error,
 };
 pub use lru_cache::LruCache;
 pub use materialization::{
@@ -69,11 +69,12 @@ pub use materialization::{
 pub use reactive::{
     AgreementDriftSignals, AgreementDriftTracker, AuditEntry, AuditLog, BoundedQueue,
     DEFAULT_MAX_DRAIN_BUF, DEFAULT_MAX_SUBSCRIPTIONS, NoveltyVerdict, ReactiveEngine,
-    ReactiveRowKey, ReactiveRowKind, ReactiveSignalSet, ReactiveSignals, RecurrenceSignals,
-    SubscriptionDelta, SubscriptionHandle, SubscriptionId, SubscriptionStore, TriggerCondition,
-    TriggerDef, TriggerFired, TriggerId, TriggerRegistry, WardNoveltySignals, decode_audit_entry,
-    decode_trigger_fired, reactive_audit_key, reactive_audit_prefix, reactive_fired_key,
-    reactive_row_key,
+    ReactiveIngestNotificationReport, ReactiveRowKey, ReactiveRowKind, ReactiveSignalSet,
+    ReactiveSignals, RecurrenceSignals, SubscriptionDelta, SubscriptionHandle, SubscriptionId,
+    SubscriptionStore, TriggerCondition, TriggerDef, TriggerFired, TriggerId, TriggerRegistry,
+    WardNoveltySignals, decode_audit_entry, decode_trigger_fired,
+    evaluate_post_ingest_notifications, reactive_audit_key, reactive_audit_prefix,
+    reactive_fired_key, reactive_row_key,
 };
 pub use recurrence::{
     LeadLagResult, Occurrence, OccurrenceContext, PeriodicFit, PeriodicRecallHit,
