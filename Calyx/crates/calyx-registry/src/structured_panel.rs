@@ -7,7 +7,8 @@ use calyx_core::{
 use serde::Serialize;
 
 use crate::{
-    AlgorithmicPanelLens, PanelLensRuntime, PanelSlotSpec, PanelTemplate, instantiate_panel,
+    AlgorithmicPanelLens, PanelLensRuntime, PanelSlotSpec, PanelTemplate, ScalarFieldNormalization,
+    instantiate_panel,
 };
 
 pub const STRUCTURED_TEXT_EMBEDDING_LENS: &str = "structured_text_embedding";
@@ -78,7 +79,12 @@ impl StructuredPanelLensKind {
         }
     }
 
-    fn runtime(self) -> PanelLensRuntime {
+    fn runtime(
+        self,
+        panel_name: &str,
+        entity: &StructuredEntitySchema,
+        field: &StructuredFieldSchema,
+    ) -> PanelLensRuntime {
         match self {
             Self::TextEmbedding => PanelLensRuntime::Registry {
                 name: STRUCTURED_TEXT_EMBEDDING_LENS.to_string(),
@@ -92,20 +98,47 @@ impl StructuredPanelLensKind {
             Self::TemporalPosition => PanelLensRuntime::Algorithmic {
                 lens: AlgorithmicPanelLens::TemporalPositional,
             },
+            Self::ScalarRaw => PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::ScalarField {
+                    field: field.name.to_string(),
+                    normalization: ScalarFieldNormalization::Raw,
+                },
+            },
+            Self::ScalarMinMax => PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::ScalarField {
+                    field: field.name.to_string(),
+                    normalization: ScalarFieldNormalization::MinMax { min: 0.0, max: 1.0 },
+                },
+            },
+            Self::ScalarZScore => PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::ScalarField {
+                    field: field.name.to_string(),
+                    normalization: ScalarFieldNormalization::ZScore {
+                        mean: 0.0,
+                        std_dev: 1.0,
+                    },
+                },
+            },
+            Self::BooleanScalar => PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::Boolean {
+                    field: field.name.to_string(),
+                },
+            },
             Self::CategoricalOneHot
+            | Self::OrdinalPosition
             | Self::ReferenceHash
             | Self::SetBag
             | Self::HierarchyPath
-            | Self::TextExact => PanelLensRuntime::Algorithmic {
-                lens: AlgorithmicPanelLens::SparseKeywords,
-            },
-            Self::ScalarRaw
-            | Self::ScalarMinMax
-            | Self::ScalarZScore
-            | Self::OrdinalPosition
-            | Self::BooleanScalar
+            | Self::TextExact
             | Self::VectorDense => PanelLensRuntime::Algorithmic {
-                lens: AlgorithmicPanelLens::Scalar,
+                lens: AlgorithmicPanelLens::HashedFeature {
+                    field: field.name.to_string(),
+                    dim: 4096,
+                    salt: format!(
+                        "{panel_name}:{}:{}:{}",
+                        entity.domain, entity.entity_type, field.name
+                    ),
+                },
             },
         }
     }
@@ -115,23 +148,24 @@ impl StructuredPanelLensKind {
             Self::ScalarRaw
             | Self::ScalarMinMax
             | Self::ScalarZScore
-            | Self::OrdinalPosition
             | Self::BooleanScalar
             | Self::TemporalRecency
             | Self::TemporalPeriodic
             | Self::TemporalPosition => SlotShape::Dense(1),
-            Self::VectorDense => SlotShape::Dense(16),
             Self::TextEmbedding => SlotShape::Dense(768),
-            Self::CategoricalOneHot | Self::ReferenceHash | Self::SetBag | Self::HierarchyPath => {
-                SlotShape::Sparse(4096)
-            }
-            Self::TextExact => SlotShape::Sparse(30_522),
+            Self::OrdinalPosition
+            | Self::VectorDense
+            | Self::CategoricalOneHot
+            | Self::ReferenceHash
+            | Self::SetBag
+            | Self::HierarchyPath
+            | Self::TextExact => SlotShape::Dense(4096),
         }
     }
 
     pub const fn modality(self) -> Modality {
         match self {
-            Self::TextEmbedding | Self::TextExact => Modality::Text,
+            Self::TextEmbedding => Modality::Text,
             _ => Modality::Structured,
         }
     }
@@ -313,7 +347,7 @@ fn push_entity_routes(
         slots.extend(lenses.iter().map(|lens| {
             PanelSlotSpec::content(
                 lens.slot_name.clone(),
-                lens.lens_kind.runtime(),
+                lens.lens_kind.runtime(panel_name, entity, field),
                 lens.output,
                 lens.modality,
             )
