@@ -21,6 +21,7 @@ use serde_json::json;
 static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
 
 #[test]
+#[ignore = "manual ONNX artifact FSV; requires local Xenova/bge-base-en-v1.5 ONNX cache and ORT runtime"]
 fn issue1370_text_label_dual_encoding_persists_exact_and_text_slots_fsv() {
     let root = fsv_root();
     let _ = fs::remove_dir_all(&root);
