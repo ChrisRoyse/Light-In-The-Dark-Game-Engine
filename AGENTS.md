@@ -71,11 +71,13 @@
   key. If local state, docs, shell env, or provider UI disagree, trust
   Infisical only and update the active GitHub issue with sanitized evidence.
 - The operator-provided DeepSeek key was rotated through Infisical on
-  2026-07-03. A later explicit operator refresh on 2026-07-04 was written
-  through the named-pipe wrapper, matched the existing stored Infisical hash,
-  and passed real DeepSeek provider verification. Infisical storage/injection
-  and real DeepSeek provider acceptance are settled by sanitized readback;
-  #1343 is historical unless a future provider regression appears.
+  2026-07-03. Later explicit operator refreshes on 2026-07-04 were written
+  through the named-pipe wrapper, matched the stored Infisical hash, and
+  passed real DeepSeek provider verification. The latest refresh at
+  2026-07-04 04:32 -05:00 is documented in
+  `docs/deepseek-infisical-context.md`. Infisical storage/injection and real
+  DeepSeek provider acceptance are settled by sanitized readback; #1343 is
+  historical unless a future provider regression appears.
 - Secret manager source of truth: Infisical project `leapable-aiwonder-prod`,
   project id `c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5`, environment `prod`,
   secret path `/gameeditor`.
