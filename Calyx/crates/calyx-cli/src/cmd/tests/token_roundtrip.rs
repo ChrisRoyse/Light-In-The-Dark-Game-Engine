@@ -71,6 +71,7 @@ pub(super) fn subcommand_tokens(command: &Subcommand) -> Vec<String> {
         Subcommand::KernelAnswer(args) => search::kernel_answer_tokens(args),
         Subcommand::Bits(args) => intelligence::bits_tokens(args),
         Subcommand::Kernel(args) => intelligence::kernel_tokens(args),
+        Subcommand::KernelFirst(args) => intelligence::kernel_first_tokens(args),
         Subcommand::Guard(args) => intelligence::guard_tokens(args),
         Subcommand::Abundance(args) => intelligence::abundance_tokens(args),
         Subcommand::ProposeLens(args) => intelligence::propose_lens_tokens(args),

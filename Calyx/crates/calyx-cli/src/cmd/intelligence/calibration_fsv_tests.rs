@@ -4,19 +4,23 @@ use std::path::Path;
 
 use calyx_assay::AssayStore;
 use calyx_aster::cf::{CfRouter, ColumnFamily};
-use calyx_core::{AnchorKind, CxId, FixedClock, Panel, SlotId, VaultStore};
+use calyx_core::{AnchorKind, CxId, FixedClock, Panel, SlotId, SlotVector, VaultStore};
 use calyx_loom::{CrossTermValue, LoomStore, agreement_scalar};
 use calyx_oracle::{CALYX_ORACLE_INSUFFICIENT, DomainId, OracleError, check_sufficiency};
 use serde_json::json;
+use sha2::{Digest, Sha256};
 
 use super::calibration_fsv_support::{
     DOMAIN, FsvPaths, KNOWN_PAIR_ANCHOR, MEDLINEPLUS_URL, assert_close_f32, assert_close_f64,
-    durable_vault, panel_two_active, planted_known_pair_corpus, put_oracle_evidence, scan_count,
-    slot, ungrounded_corpus, vault_id,
+    durable_vault, panel_ten_active, panel_two_active, planted_known_pair_corpus,
+    planted_known_pair_corpus_ten_lenses, put_oracle_evidence, scan_count, slot, ungrounded_corpus,
+    vault_id,
 };
 use super::core::{load_docs, read_json_row, write_json_row};
-use super::model::{BitsOut, KernelOut, assay_key, kernel_key};
-use super::{bits, kernel};
+use super::model::{
+    BitsOut, KernelFirstOut, KernelOut, ProposeLensOut, assay_key, kernel_first_key, kernel_key,
+};
+use super::{bits, kernel, kernel_first, propose};
 
 #[test]
 fn planted_calibration_signals_roundtrip_from_durable_state() {
@@ -167,6 +171,207 @@ fn planted_calibration_signals_roundtrip_from_durable_state() {
     }
 }
 
+#[test]
+fn kernel_first_orchestrator_roundtrip_from_durable_state() {
+    let fsv = FsvPaths::new();
+    let artifact_path = fsv
+        .artifact_path
+        .with_file_name("issue1424_kernel_first_fsv_readback.json");
+    let evidence_dir = fsv.case_dir.join("kernel-first-orchestrator-vault");
+    let vault = durable_vault(&evidence_dir, vault_id());
+    let panel = panel_ten_active();
+    let anchor = AnchorKind::Label(KNOWN_PAIR_ANCHOR.to_string());
+    let label = "label:metformin_type_2_diabetes";
+
+    let before = cf_counts(&vault);
+    println!("ISSUE1424_BEFORE {before}");
+    assert_eq!(scan_count(&vault, ColumnFamily::Base), 0);
+    let ids = vault
+        .put_batch(planted_known_pair_corpus_ten_lenses(vault_id()))
+        .expect("persist ten-lens planted corpus");
+    vault.flush().expect("flush ten-lens corpus");
+    assert_eq!(ids.len(), 100);
+    assert_eq!(scan_count(&vault, ColumnFamily::Base), 100);
+
+    let docs = load_docs(&vault).expect("load ten-lens durable docs");
+    assert_eq!(docs.len(), 100);
+    let report = kernel_first::calculate(&panel, &docs, &anchor, label, &kernel_first_key(label))
+        .expect("kernel-first happy path should compose from ten grounded lenses");
+    assert_eq!(report.stages.decompose.active_lenses, 10);
+    assert_eq!(report.stages.decompose.anchored_records, 100);
+    assert_eq!(report.stages.associate.within_record_slot_pairs, 4500);
+    assert_eq!(report.stages.associate.between_record_pairs, 4950);
+    assert_eq!(report.stages.associate.temporal_lead_lag_pairs, 99);
+    assert_eq!(report.stages.associate.xterm_rows, 4500);
+    assert_eq!(report.stages.associate.temporal_xterm_rows, 99);
+    assert_close_f64(report.bits.panel_sufficiency, 1.0);
+    assert_close_f32(report.kernel.recall, 1.0);
+    assert!(report.kernel.grounding_gaps.is_empty());
+    assert!(
+        report
+            .composed_capabilities
+            .kernel_index
+            .starts_with("ready:")
+    );
+    assert!(
+        report
+            .composed_capabilities
+            .kernel_answer
+            .starts_with("ready:")
+    );
+    assert!(report.composed_capabilities.guard.starts_with("ready:"));
+    assert!(report.composed_capabilities.predict.starts_with("ready:"));
+    assert!(report.composed_capabilities.impute.starts_with("ready:"));
+    assert!(report.composed_capabilities.forecast.starts_with("ready:"));
+    assert!(report.composed_capabilities.search.starts_with("ready:"));
+    assert!(!report.growth.proposal_required);
+
+    let xterm_rows = kernel_first::write_and_verify_xterm_rows(&vault, &panel, &docs)
+        .expect("write and verify kernel-first XTerm rows");
+    assert_eq!(xterm_rows as u64, report.stages.associate.xterm_rows);
+    let temporal_rows = kernel_first::write_and_verify_temporal_rows(&vault, &docs)
+        .expect("write and verify kernel-first TemporalXTerm rows");
+    assert_eq!(
+        temporal_rows as u64,
+        report.stages.associate.temporal_xterm_rows
+    );
+
+    let bits_key = assay_key(label);
+    let bits_bytes = write_json_row(&vault, ColumnFamily::Assay, bits_key.clone(), &report.bits)
+        .expect("write kernel-first bits row");
+    let bits_raw = vault
+        .read_cf_at(vault.snapshot(), ColumnFamily::Assay, &bits_key)
+        .expect("read assay CF")
+        .expect("kernel-first bits row persisted");
+    assert_eq!(bits_raw, bits_bytes);
+    let bits_readback: BitsOut = read_json_row(&vault, ColumnFamily::Assay, &bits_key)
+        .unwrap()
+        .expect("bits JSON readback");
+    assert_eq!(bits_readback, report.bits);
+
+    let kernel_key = kernel_key(Some(label));
+    let kernel_bytes = write_json_row(
+        &vault,
+        ColumnFamily::Kernel,
+        kernel_key.clone(),
+        &report.kernel,
+    )
+    .expect("write kernel-first kernel row");
+    let kernel_raw = vault
+        .read_cf_at(vault.snapshot(), ColumnFamily::Kernel, &kernel_key)
+        .expect("read kernel CF")
+        .expect("kernel-first kernel row persisted");
+    assert_eq!(kernel_raw, kernel_bytes);
+    let kernel_readback: KernelOut = read_json_row(&vault, ColumnFamily::Kernel, &kernel_key)
+        .unwrap()
+        .expect("kernel JSON readback");
+    assert_eq!(kernel_readback, report.kernel);
+
+    let proposal_key = propose::proposal_key(label);
+    let proposal_bytes = write_json_row(
+        &vault,
+        ColumnFamily::AnnealOperators,
+        proposal_key.clone(),
+        &report.growth.proposal,
+    )
+    .expect("write kernel-first proposal row");
+    let proposal_raw = vault
+        .read_cf_at(
+            vault.snapshot(),
+            ColumnFamily::AnnealOperators,
+            &proposal_key,
+        )
+        .expect("read anneal operators CF")
+        .expect("kernel-first proposal row persisted");
+    assert_eq!(proposal_raw, proposal_bytes);
+    let proposal_readback: ProposeLensOut =
+        read_json_row(&vault, ColumnFamily::AnnealOperators, &proposal_key)
+            .unwrap()
+            .expect("proposal JSON readback");
+    assert_eq!(proposal_readback, report.growth.proposal);
+
+    let final_key = kernel_first_key(label);
+    let final_bytes = write_json_row(&vault, ColumnFamily::Kernel, final_key.clone(), &report)
+        .expect("write kernel-first final row");
+    let final_raw = vault
+        .read_cf_at(vault.snapshot(), ColumnFamily::Kernel, &final_key)
+        .expect("read kernel CF for final report")
+        .expect("kernel-first final row persisted");
+    assert_eq!(final_raw, final_bytes);
+    let final_readback: KernelFirstOut = read_json_row(&vault, ColumnFamily::Kernel, &final_key)
+        .unwrap()
+        .expect("kernel-first JSON readback");
+    assert_eq!(final_readback, report);
+
+    let after = cf_counts(&vault);
+    println!("ISSUE1424_AFTER {after}");
+    assert_eq!(after["base_rows"], json!(100));
+    assert_eq!(after["assay_rows"], json!(1));
+    assert_eq!(after["kernel_rows"], json!(2));
+    assert_eq!(after["anneal_operator_rows"], json!(1));
+    assert_eq!(after["xterm_rows"], json!(4500));
+    assert_eq!(after["temporal_xterm_rows"], json!(99));
+
+    let empty_edge = kernel_first_empty_edge(&fsv.case_dir);
+    let insufficient_lenses_edge = kernel_first_insufficient_lenses_edge(&vault, &docs, &anchor);
+    let low_signal_edge = kernel_first_low_signal_edge(&fsv.case_dir);
+
+    let artifact = json!({
+        "schema": "calyx-issue1424-kernel-first-fsv-v1",
+        "source_of_truth": "Aster Base, Assay, Kernel, and AnnealOperators column families",
+        "known_pair": {
+            "drug": "metformin",
+            "disease": "type_2_diabetes",
+            "source_url": MEDLINEPLUS_URL,
+            "anchor": label
+        },
+        "happy_path": {
+            "vault_dir": evidence_dir.display().to_string(),
+            "before": before,
+            "after": after,
+            "active_lenses": report.stages.decompose.active_lenses,
+            "anchored_records": report.stages.decompose.anchored_records,
+            "within_record_slot_pairs": report.stages.associate.within_record_slot_pairs,
+            "between_record_pairs": report.stages.associate.between_record_pairs,
+            "temporal_lead_lag_pairs": report.stages.associate.temporal_lead_lag_pairs,
+            "xterm_rows_written": xterm_rows,
+            "temporal_xterm_rows_written": temporal_rows,
+            "panel_sufficiency": report.bits.panel_sufficiency,
+            "kernel_recall": report.kernel.recall,
+            "kernel_size": report.kernel.kernel_size,
+            "grounding_gap_count": report.kernel.grounding_gaps.len(),
+            "capabilities": report.composed_capabilities,
+            "bits_row_bytes": bits_raw.len(),
+            "kernel_row_bytes": kernel_raw.len(),
+            "proposal_row_bytes": proposal_raw.len(),
+            "final_row_bytes": final_raw.len(),
+            "bits_row_blake3": blake3::hash(&bits_raw).to_hex().to_string(),
+            "kernel_row_blake3": blake3::hash(&kernel_raw).to_hex().to_string(),
+            "proposal_row_blake3": blake3::hash(&proposal_raw).to_hex().to_string(),
+            "final_row_blake3": blake3::hash(&final_raw).to_hex().to_string()
+        },
+        "edge_cases": {
+            "empty_corpus": empty_edge,
+            "insufficient_lenses": insufficient_lenses_edge,
+            "low_signal": low_signal_edge
+        }
+    });
+    let artifact_bytes = serde_json::to_vec_pretty(&artifact).expect("serialize issue1424 FSV");
+    fs::write(&artifact_path, artifact_bytes).expect("write issue1424 FSV artifact");
+    let artifact_readback = GetArtifactReadback::read(&artifact_path);
+    println!(
+        "ISSUE1424_ARTIFACT path={} bytes={} sha256={}",
+        artifact_path.display(),
+        artifact_readback.bytes,
+        artifact_readback.sha256
+    );
+
+    if !fsv.keep {
+        fs::remove_dir_all(&fsv.case_dir).ok();
+        fs::remove_file(&artifact_path).ok();
+    }
+}
+
 fn insufficient_sample_edge(root: &Path) -> serde_json::Value {
     let dir = root.join("insufficient-samples-vault");
     let vault = durable_vault(&dir, vault_id());
@@ -195,6 +400,120 @@ fn insufficient_sample_edge(root: &Path) -> serde_json::Value {
         "assay_rows_after": after,
         "code": err.code()
     })
+}
+
+fn kernel_first_empty_edge(root: &Path) -> serde_json::Value {
+    let dir = root.join("kernel-first-empty-vault");
+    let vault = durable_vault(&dir, vault_id());
+    let before = cf_counts(&vault);
+    let err = kernel_first::calculate(
+        &panel_ten_active(),
+        &BTreeMap::new(),
+        &AnchorKind::Label(KNOWN_PAIR_ANCHOR.to_string()),
+        "label:metformin_type_2_diabetes",
+        &kernel_first_key("label:metformin_type_2_diabetes"),
+    )
+    .expect_err("empty kernel-first corpus must fail closed");
+    let after = cf_counts(&vault);
+    assert_eq!(err.code(), "CALYX_KERNEL_FIRST_EMPTY_CORPUS");
+    assert_eq!(before, after);
+    println!("ISSUE1424_EDGE empty before={before} after={after}");
+    json!({
+        "before": before,
+        "after": after,
+        "code": err.code()
+    })
+}
+
+fn kernel_first_insufficient_lenses_edge(
+    vault: &calyx_aster::vault::AsterVault,
+    docs: &BTreeMap<CxId, calyx_core::Constellation>,
+    anchor: &AnchorKind,
+) -> serde_json::Value {
+    let before = cf_counts(vault);
+    let err = kernel_first::calculate(
+        &panel_two_active(),
+        docs,
+        anchor,
+        "label:metformin_type_2_diabetes",
+        &kernel_first_key("label:metformin_type_2_diabetes"),
+    )
+    .expect_err("kernel-first must reject panels below ten active lenses");
+    let after = cf_counts(vault);
+    assert_eq!(err.code(), "CALYX_KERNEL_FIRST_INSUFFICIENT_LENSES");
+    assert_eq!(before, after);
+    println!("ISSUE1424_EDGE insufficient_lenses before={before} after={after}");
+    json!({
+        "before": before,
+        "after": after,
+        "code": err.code()
+    })
+}
+
+fn kernel_first_low_signal_edge(root: &Path) -> serde_json::Value {
+    let dir = root.join("kernel-first-low-signal-vault");
+    let vault = durable_vault(&dir, vault_id());
+    let mut corpus = planted_known_pair_corpus_ten_lenses(vault_id());
+    for cx in &mut corpus {
+        for slot in cx.slots.values_mut() {
+            *slot = SlotVector::Dense {
+                dim: 2,
+                data: vec![1.0, 0.0],
+            };
+        }
+    }
+    vault
+        .put_batch(corpus)
+        .expect("persist low-signal kernel-first corpus");
+    vault.flush().expect("flush low-signal corpus");
+    let docs = load_docs(&vault).expect("load low-signal docs");
+    let before = cf_counts(&vault);
+    let err = kernel_first::calculate(
+        &panel_ten_active(),
+        &docs,
+        &AnchorKind::Label(KNOWN_PAIR_ANCHOR.to_string()),
+        "label:metformin_type_2_diabetes",
+        &kernel_first_key("label:metformin_type_2_diabetes"),
+    )
+    .expect_err("kernel-first must reject all-low-signal panels");
+    let after = cf_counts(&vault);
+    assert_eq!(err.code(), "CALYX_ASSAY_LOW_SIGNAL");
+    assert_eq!(before, after);
+    println!("ISSUE1424_EDGE low_signal before={before} after={after}");
+    json!({
+        "before": before,
+        "after": after,
+        "code": err.code()
+    })
+}
+
+fn cf_counts(vault: &calyx_aster::vault::AsterVault) -> serde_json::Value {
+    json!({
+        "base_rows": scan_count(vault, ColumnFamily::Base),
+        "assay_rows": scan_count(vault, ColumnFamily::Assay),
+        "kernel_rows": scan_count(vault, ColumnFamily::Kernel),
+        "anneal_operator_rows": scan_count(vault, ColumnFamily::AnnealOperators),
+        "ledger_rows": scan_count(vault, ColumnFamily::Ledger),
+        "xterm_rows": scan_count(vault, ColumnFamily::XTerm),
+        "temporal_xterm_rows": scan_count(vault, ColumnFamily::TemporalXTerm)
+    })
+}
+
+struct GetArtifactReadback {
+    bytes: usize,
+    sha256: String,
+}
+
+impl GetArtifactReadback {
+    fn read(path: &Path) -> Self {
+        let bytes = fs::read(path).expect("read persisted FSV artifact");
+        let mut hasher = Sha256::new();
+        hasher.update(&bytes);
+        Self {
+            bytes: bytes.len(),
+            sha256: format!("{:x}", hasher.finalize()),
+        }
+    }
 }
 
 fn ungrounded_kernel_edge(root: &Path) -> serde_json::Value {

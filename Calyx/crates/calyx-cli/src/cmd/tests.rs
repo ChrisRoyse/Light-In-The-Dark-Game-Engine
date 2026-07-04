@@ -400,6 +400,12 @@ fn arb_subcommand() -> impl Strategy<Value = Subcommand> {
             anchor: Some("test-pass".to_string()),
             rebuild: true,
         })),
+        safe_name().prop_map(
+            |vault| Subcommand::KernelFirst(intelligence::KernelFirstArgs {
+                vault,
+                anchor: "test-pass".to_string(),
+            })
+        ),
         safe_name().prop_map(|vault| Subcommand::Abundance(intelligence::AbundanceArgs { vault })),
         safe_name().prop_map(
             |vault| Subcommand::ProposeLens(intelligence::ProposeLensArgs {

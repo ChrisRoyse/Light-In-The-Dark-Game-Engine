@@ -93,6 +93,56 @@ pub(super) fn planted_known_pair_corpus(vault_id: VaultId) -> Vec<calyx_core::Co
         .collect()
 }
 
+pub(super) fn planted_known_pair_corpus_ten_lenses(
+    vault_id: VaultId,
+) -> Vec<calyx_core::Constellation> {
+    (0..100)
+        .map(|idx| {
+            let positive = idx < 50;
+            let mut metadata = BTreeMap::new();
+            metadata.insert(
+                "drug".to_string(),
+                if positive { "metformin" } else { "control" }.to_string(),
+            );
+            metadata.insert(
+                "disease".to_string(),
+                if positive {
+                    "type_2_diabetes"
+                } else {
+                    "control_outcome"
+                }
+                .to_string(),
+            );
+            metadata.insert("source_url".to_string(), MEDLINEPLUS_URL.to_string());
+            let slots = (0..10)
+                .map(|slot| {
+                    (
+                        SlotId::new(slot),
+                        if positive {
+                            vec![1.0, 0.0]
+                        } else {
+                            vec![-1.0, 0.0]
+                        },
+                    )
+                })
+                .collect::<Vec<_>>();
+            constellation_with_slots(
+                idx as u8,
+                vault_id,
+                metadata,
+                vec![Anchor {
+                    kind: AnchorKind::Label(KNOWN_PAIR_ANCHOR.to_string()),
+                    value: AnchorValue::Bool(positive),
+                    source: MEDLINEPLUS_URL.to_string(),
+                    observed_at: 1_785_500_000,
+                    confidence: 1.0,
+                }],
+                slots,
+            )
+        })
+        .collect()
+}
+
 pub(super) fn ungrounded_corpus(vault_id: VaultId) -> Vec<calyx_core::Constellation> {
     (0..5)
         .map(|idx| {
@@ -116,21 +166,32 @@ fn constellation(
     slot0: Vec<f32>,
     slot1: Vec<f32>,
 ) -> calyx_core::Constellation {
+    constellation_with_slots(
+        seed,
+        vault_id,
+        metadata,
+        anchors,
+        vec![(SlotId::new(0), slot0), (SlotId::new(1), slot1)],
+    )
+}
+
+fn constellation_with_slots(
+    seed: u8,
+    vault_id: VaultId,
+    metadata: BTreeMap<String, String>,
+    anchors: Vec<Anchor>,
+    slot_vectors: Vec<(SlotId, Vec<f32>)>,
+) -> calyx_core::Constellation {
     let mut slots = BTreeMap::new();
-    slots.insert(
-        SlotId::new(0),
-        SlotVector::Dense {
-            dim: 2,
-            data: slot0,
-        },
-    );
-    slots.insert(
-        SlotId::new(1),
-        SlotVector::Dense {
-            dim: 2,
-            data: slot1,
-        },
-    );
+    for (slot, data) in slot_vectors {
+        slots.insert(
+            slot,
+            SlotVector::Dense {
+                dim: data.len() as u32,
+                data,
+            },
+        );
+    }
     calyx_core::Constellation {
         cx_id: CxId::from_bytes([seed; 16]),
         vault_id,
@@ -163,6 +224,16 @@ pub(super) fn panel_two_active() -> Panel {
     Panel {
         version: 873,
         slots: vec![slot(0), slot(1)],
+        created_at: 1_785_500_000,
+        kernel_ref: None,
+        guard_ref: None,
+    }
+}
+
+pub(super) fn panel_ten_active() -> Panel {
+    Panel {
+        version: 873,
+        slots: (0..10).map(slot).collect(),
         created_at: 1_785_500_000,
         kernel_ref: None,
         guard_ref: None,

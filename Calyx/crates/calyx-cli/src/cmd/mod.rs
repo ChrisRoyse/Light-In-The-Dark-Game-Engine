@@ -60,6 +60,7 @@ pub(crate) enum Subcommand {
     KernelAnswer(search::KernelAnswerArgs),
     Bits(intelligence::BitsArgs),
     Kernel(intelligence::KernelArgs),
+    KernelFirst(intelligence::KernelFirstArgs),
     Guard(intelligence::GuardArgs),
     Abundance(intelligence::AbundanceArgs),
     ProposeLens(intelligence::ProposeLensArgs),
@@ -192,6 +193,7 @@ fn run(command: Subcommand) -> CliResult {
         }
         Subcommand::Bits(_)
         | Subcommand::Kernel(_)
+        | Subcommand::KernelFirst(_)
         | Subcommand::Guard(_)
         | Subcommand::Abundance(_)
         | Subcommand::ProposeLens(_) => intelligence::run(command),
@@ -229,6 +231,7 @@ pub(crate) fn parse(args: &[String]) -> CliResult<Subcommand> {
         "kernel-answer" => search::parse_kernel_answer(rest),
         "bits" => intelligence::parse_bits(rest),
         "kernel" => intelligence::parse_kernel(rest),
+        "kernel-first" => intelligence::parse_kernel_first(rest),
         "guard" => intelligence::parse_guard(rest),
         "abundance" => intelligence::parse_abundance(rest),
         "propose-lens" => intelligence::parse_propose_lens(rest),
@@ -266,6 +269,7 @@ fn is_cmd(command: &str) -> bool {
             | "kernel-answer"
             | "bits"
             | "kernel"
+            | "kernel-first"
             | "guard"
             | "abundance"
             | "propose-lens"

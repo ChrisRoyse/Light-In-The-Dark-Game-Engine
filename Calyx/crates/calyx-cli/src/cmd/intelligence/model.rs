@@ -82,12 +82,101 @@ pub(super) struct ProposeLensOut {
     pub candidate: serde_json::Value,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct KernelFirstOut {
+    pub schema: String,
+    pub issue: u32,
+    pub anchor: String,
+    pub source_of_truth: String,
+    pub run_key_hex: String,
+    pub stages: KernelFirstStagesOut,
+    pub abundance: AbundanceOut,
+    pub bits: BitsOut,
+    pub kernel: KernelOut,
+    pub composed_capabilities: KernelFirstComposedOut,
+    pub growth: KernelFirstGrowthOut,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub write_readback: Option<KernelFirstWriteReadbackOut>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct KernelFirstStagesOut {
+    pub decompose: KernelFirstDecomposeOut,
+    pub associate: KernelFirstAssociateOut,
+    pub differentiate: KernelFirstDifferentiateOut,
+    pub derive_kernel: KernelFirstDeriveKernelOut,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct KernelFirstDecomposeOut {
+    pub total_records: usize,
+    pub active_lenses: usize,
+    pub anchored_records: usize,
+    pub explicit_slots: usize,
+    pub latent_slots: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct KernelFirstAssociateOut {
+    pub within_record_slot_pairs: u64,
+    pub between_record_pairs: u64,
+    pub temporal_lead_lag_pairs: u64,
+    pub materialized_slots: usize,
+    pub xterm_rows: u64,
+    pub temporal_xterm_rows: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct KernelFirstDifferentiateOut {
+    pub panel_sufficiency: f64,
+    pub n_eff: f64,
+    pub low_signal_slots: usize,
+    pub total_slot_bits: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct KernelFirstDeriveKernelOut {
+    pub kernel_size: usize,
+    pub recall: f32,
+    pub grounding_gap_count: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct KernelFirstComposedOut {
+    pub kernel_index: String,
+    pub kernel_answer: String,
+    pub guard: String,
+    pub predict: String,
+    pub impute: String,
+    pub forecast: String,
+    pub search: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct KernelFirstGrowthOut {
+    pub proposal_required: bool,
+    pub deficit: f64,
+    pub proposal: ProposeLensOut,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct KernelFirstWriteReadbackOut {
+    pub cf: String,
+    pub key_hex: String,
+    pub bytes: usize,
+    pub blake3: String,
+}
+
 pub(super) fn assay_key(anchor: &str) -> Vec<u8> {
     row_key("bits", anchor)
 }
 
 pub(super) fn kernel_key(anchor: Option<&str>) -> Vec<u8> {
     row_key("kernel", anchor.unwrap_or("all"))
+}
+
+pub(super) fn kernel_first_key(anchor: &str) -> Vec<u8> {
+    row_key("kernel-first", anchor)
 }
 
 pub(super) fn guard_profile_key(domain: &str) -> Vec<u8> {

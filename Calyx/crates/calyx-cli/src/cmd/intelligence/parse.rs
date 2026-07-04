@@ -20,6 +20,12 @@ pub(crate) struct KernelArgs {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct KernelFirstArgs {
+    pub vault: String,
+    pub anchor: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct AbundanceArgs {
     pub vault: String,
 }
@@ -99,6 +105,33 @@ pub(crate) fn parse_kernel(rest: &[String]) -> CliResult<Subcommand> {
         vault,
         anchor,
         rebuild,
+    }))
+}
+
+pub(crate) fn parse_kernel_first(rest: &[String]) -> CliResult<Subcommand> {
+    let vault = rest
+        .first()
+        .ok_or_else(|| CliError::usage("kernel-first requires <vault> --anchor <kind>"))?
+        .clone();
+    let mut anchor = None;
+    let mut idx = 1;
+    while idx < rest.len() {
+        match rest[idx].as_str() {
+            "--anchor" => {
+                idx += 1;
+                anchor = Some(value(rest, idx, "--anchor")?.to_string());
+            }
+            other => {
+                return Err(CliError::usage(format!(
+                    "unexpected kernel-first flag {other}"
+                )));
+            }
+        }
+        idx += 1;
+    }
+    Ok(Subcommand::KernelFirst(KernelFirstArgs {
+        vault,
+        anchor: anchor.ok_or_else(|| CliError::usage("kernel-first requires --anchor <kind>"))?,
     }))
 }
 
@@ -295,6 +328,16 @@ pub(crate) fn kernel_tokens(args: &KernelArgs) -> Vec<String> {
         out.push("--rebuild".to_string());
     }
     out
+}
+
+#[cfg(test)]
+pub(crate) fn kernel_first_tokens(args: &KernelFirstArgs) -> Vec<String> {
+    vec![
+        "kernel-first".to_string(),
+        args.vault.clone(),
+        "--anchor".to_string(),
+        args.anchor.clone(),
+    ]
 }
 
 #[cfg(test)]
