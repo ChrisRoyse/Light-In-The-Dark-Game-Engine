@@ -121,6 +121,7 @@ pub use runtime::static_lookup::{
     StaticLookupDType, StaticLookupFileSpec, StaticLookupFiles, StaticLookupLens,
 };
 pub use runtime::structured_categorical::CategoricalOneHotLens;
+pub use runtime::structured_ordinal::OrdinalLens;
 pub use runtime::structured_scalar::{ScalarFieldLens, ScalarFieldNormalization};
 pub use runtime::tei_http::{DEFAULT_TEI_ENDPOINT, TeiHttpLens};
 pub use spec::{FastembedBgem3Output, LensHealth, LensRuntime, LensSpec};

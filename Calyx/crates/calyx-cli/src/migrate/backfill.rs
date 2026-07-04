@@ -347,6 +347,11 @@ fn measure_algorithmic(
                 "structured categorical field slot {field} cannot be measured from text chunk backfill"
             )));
         }
+        AlgorithmicPanelLens::Ordinal { field, .. } => {
+            return Err(errors::backfill_incomplete(format!(
+                "structured ordinal field slot {field} cannot be measured from text chunk backfill"
+            )));
+        }
     })
 }
 

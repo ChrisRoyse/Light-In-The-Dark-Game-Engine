@@ -57,6 +57,10 @@ pub enum AlgorithmicPanelLens {
         field: String,
         buckets: Vec<String>,
     },
+    Ordinal {
+        field: String,
+        levels: Vec<String>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
