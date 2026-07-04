@@ -18,7 +18,10 @@ pub use defaults::{
     bio_default, civic_default, code_default, legal_default, media_default, medical_default,
     text_default,
 };
-pub use materialize::{MaterializedPanelTemplate, materialize_panel_template};
+pub use materialize::{
+    MaterializedPanelTemplate, materialize_panel_template,
+    materialize_panel_template_with_registry_lenses,
+};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PanelSlotSpec {

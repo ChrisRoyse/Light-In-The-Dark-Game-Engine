@@ -107,6 +107,160 @@ pub fn materialize_panel_template(
     })
 }
 
+pub fn materialize_panel_template_with_registry_lenses(
+    template: &PanelTemplate,
+    created_at: u64,
+    registry: Registry,
+) -> Result<MaterializedPanelTemplate> {
+    let mut instantiated = instantiate_panel(template, created_at);
+    let mut registry = registry;
+    let mut inactive_unmaterialized_slots = Vec::new();
+
+    for (slot, spec) in instantiated.panel.slots.iter_mut().zip(&template.slots) {
+        if let Some(lens) = materialize_algorithmic_content_lens(template, spec)? {
+            let contract = lens.contract().clone();
+            let runtime = lens.runtime();
+            slot.lens_id =
+                register_materialized_lens(&mut registry, lens, spec, runtime, &contract)?;
+            slot.quant = QuantPolicy::turboquant_default();
+            continue;
+        }
+
+        if resolve_registry_content_lens(template, slot, spec, &registry)? {
+            continue;
+        }
+
+        slot.state = SlotState::Parked;
+        inactive_unmaterialized_slots.push(spec.name.clone());
+    }
+
+    ensure_active_slots_are_registered(&template.name, &instantiated.panel, &registry)?;
+    Ok(MaterializedPanelTemplate {
+        template_name: instantiated.template_name,
+        panel: instantiated.panel,
+        registered_lenses_added: registry.lens_snapshots().len(),
+        registry,
+        inactive_unmaterialized_slots,
+    })
+}
+
+fn register_materialized_lens(
+    registry: &mut Registry,
+    lens: MaterializedAlgorithmicLens,
+    spec: &PanelSlotSpec,
+    runtime: LensRuntime,
+    contract: &FrozenLensContract,
+) -> Result<calyx_core::LensId> {
+    match lens {
+        MaterializedAlgorithmicLens::Algorithmic { lens, .. } => registry
+            .register_frozen_with_spec(
+                lens,
+                contract.clone(),
+                spec_from_contract(spec, runtime, contract),
+            ),
+        MaterializedAlgorithmicLens::ScalarField(lens) => registry.register_frozen_with_spec(
+            lens,
+            contract.clone(),
+            spec_from_contract(spec, runtime, contract),
+        ),
+        MaterializedAlgorithmicLens::CategoricalOneHot(lens) => registry.register_frozen_with_spec(
+            lens,
+            contract.clone(),
+            spec_from_contract(spec, runtime, contract),
+        ),
+        MaterializedAlgorithmicLens::Ordinal(lens) => registry.register_frozen_with_spec(
+            lens,
+            contract.clone(),
+            spec_from_contract(spec, runtime, contract),
+        ),
+        MaterializedAlgorithmicLens::Boolean(lens) => registry.register_frozen_with_spec(
+            lens,
+            contract.clone(),
+            spec_from_contract(spec, runtime, contract),
+        ),
+        MaterializedAlgorithmicLens::RecordVector(lens) => registry.register_frozen_with_spec(
+            lens,
+            contract.clone(),
+            spec_from_contract(spec, runtime, contract),
+        ),
+        MaterializedAlgorithmicLens::HashedFeature(lens) => registry.register_frozen_with_spec(
+            lens,
+            contract.clone(),
+            spec_from_contract(spec, runtime, contract),
+        ),
+        MaterializedAlgorithmicLens::ReferenceGraph(lens) => registry.register_frozen_with_spec(
+            lens,
+            contract.clone(),
+            spec_from_contract(spec, runtime, contract),
+        ),
+        MaterializedAlgorithmicLens::SetBag(lens) => registry.register_frozen_with_spec(
+            lens,
+            contract.clone(),
+            spec_from_contract(spec, runtime, contract),
+        ),
+        MaterializedAlgorithmicLens::DerivedFeature(lens) => registry.register_frozen_with_spec(
+            lens,
+            contract.clone(),
+            spec_from_contract(spec, runtime, contract),
+        ),
+    }
+}
+
+fn resolve_registry_content_lens(
+    template: &PanelTemplate,
+    slot: &mut calyx_core::Slot,
+    spec: &PanelSlotSpec,
+    registry: &Registry,
+) -> Result<bool> {
+    let PanelLensRuntime::Registry { name } = &spec.runtime else {
+        return Ok(false);
+    };
+    if spec.retrieval_only || spec.excluded_from_dedup {
+        return Ok(false);
+    }
+    let lens_id = registry
+        .find_lens_by_name(name)
+        .ok_or_else(|| panel_lens_missing(&template.name, &spec.name, name))?;
+    let contract = registry
+        .frozen_contract(lens_id)
+        .ok_or_else(|| panel_lens_missing(&template.name, &spec.name, name))?;
+    if contract.shape() != spec.output {
+        return Err(CalyxError::lens_dim_mismatch(format!(
+            "panel {} slot {} shape {:?} != lens {} frozen {:?}",
+            template.name,
+            spec.name,
+            spec.output,
+            name,
+            contract.shape()
+        )));
+    }
+    if contract.modality() != spec.modality {
+        return Err(CalyxError::lens_dim_mismatch(format!(
+            "panel {} slot {} modality {:?} != lens {} frozen {:?}",
+            template.name,
+            spec.name,
+            spec.modality,
+            name,
+            contract.modality()
+        )));
+    }
+    slot.lens_id = lens_id;
+    slot.quant = registry
+        .lens_spec(lens_id)
+        .map_or(QuantPolicy::None, |spec| spec.quant_default);
+    Ok(true)
+}
+
+fn panel_lens_missing(template: &str, slot: &str, lens: &str) -> CalyxError {
+    CalyxError {
+        code: crate::CALYX_PANEL_LENS_MISSING,
+        message: format!(
+            "panel {template} slot {slot} requires registry lens {lens}, but no frozen lens with that name is registered"
+        ),
+        remediation: "register the required frozen text lens in the panel registry before strict structured materialization",
+    }
+}
+
 enum MaterializedAlgorithmicLens {
     Algorithmic {
         lens: AlgorithmicLens,

@@ -2,13 +2,13 @@ use std::collections::BTreeMap;
 
 use calyx_aster::vault::AsterVault;
 use calyx_core::{
-    CALYX_RECORD_SCHEMA_VIOLATION, CalyxError, Clock, CxId, Modality, Panel, Result, Slot,
-    SlotState, StructuredRecord,
+    CALYX_RECORD_SCHEMA_VIOLATION, CalyxError, Clock, CxId, Panel, Result, StructuredRecord,
 };
 use serde::Serialize;
 
 use crate::{
     IngestMicrobatchController, Registry, StructuredIngestCommit, ingest_structured_records,
+    structured_ingest::active_structured_ingest_slots,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -186,39 +186,16 @@ fn validate_domain_panel(registry: &Registry, panel: &Panel) -> Result<()> {
             "structured world ingest panel version must be greater than zero",
         ));
     }
-    let active_slots = active_structured_slots(panel)?;
+    let active_slots = active_structured_ingest_slots(panel)?;
     for slot in active_slots {
-        if !registry.contains_lens(slot.lens_id) {
+        if !registry.contains_lens(slot.slot.lens_id) {
             return Err(CalyxError::lens_unreachable(format!(
                 "structured world ingest lens {} is not registered",
-                slot.lens_id
+                slot.slot.lens_id
             )));
         }
     }
     Ok(())
-}
-
-fn active_structured_slots(panel: &Panel) -> Result<Vec<&Slot>> {
-    let mut slots = Vec::new();
-    for slot in &panel.slots {
-        if slot.state != SlotState::Active {
-            continue;
-        }
-        if slot.modality != Modality::Structured {
-            return Err(CalyxError::lens_unreachable(format!(
-                "structured world ingest panel slot {} has non-structured modality {:?}",
-                slot.slot_key.key(),
-                slot.modality
-            )));
-        }
-        slots.push(slot);
-    }
-    if slots.is_empty() {
-        return Err(CalyxError::lens_unreachable(
-            "structured world ingest panel has no active structured slots",
-        ));
-    }
-    Ok(slots)
 }
 
 fn world_ingest_error(message: impl Into<String>) -> CalyxError {
