@@ -342,6 +342,11 @@ fn measure_algorithmic(
                 "structured scalar field slot {field} cannot be measured from text chunk backfill"
             )));
         }
+        AlgorithmicPanelLens::CategoricalOneHot { field, .. } => {
+            return Err(errors::backfill_incomplete(format!(
+                "structured categorical field slot {field} cannot be measured from text chunk backfill"
+            )));
+        }
     })
 }
 

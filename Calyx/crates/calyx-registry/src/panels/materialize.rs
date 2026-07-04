@@ -2,7 +2,7 @@ use calyx_core::{CalyxError, Lens, Panel, QuantPolicy, Result, SlotShape, SlotSt
 
 use crate::frozen::FrozenLensContract;
 use crate::spec::{LensRuntime, LensSpec, default_recall_delta};
-use crate::{AlgorithmicLens, Registry, ScalarFieldLens};
+use crate::{AlgorithmicLens, CategoricalOneHotLens, Registry, ScalarFieldLens};
 
 use super::{
     AlgorithmicPanelLens, PanelLensRuntime, PanelSlotSpec, PanelTemplate, instantiate_panel,
@@ -45,6 +45,12 @@ pub fn materialize_panel_template(
                 contract.clone(),
                 spec_from_contract(spec, runtime, &contract),
             )?,
+            MaterializedAlgorithmicLens::CategoricalOneHot(lens) => registry
+                .register_frozen_with_spec(
+                    lens,
+                    contract.clone(),
+                    spec_from_contract(spec, runtime, &contract),
+                )?,
         };
         slot.lens_id = lens_id;
         slot.quant = QuantPolicy::turboquant_default();
@@ -66,6 +72,7 @@ enum MaterializedAlgorithmicLens {
         kind: &'static str,
     },
     ScalarField(ScalarFieldLens),
+    CategoricalOneHot(CategoricalOneHotLens),
 }
 
 impl MaterializedAlgorithmicLens {
@@ -73,6 +80,7 @@ impl MaterializedAlgorithmicLens {
         match self {
             Self::Algorithmic { lens, .. } => lens.contract(),
             Self::ScalarField(lens) => lens.contract(),
+            Self::CategoricalOneHot(lens) => lens.contract(),
         }
     }
 
@@ -83,6 +91,9 @@ impl MaterializedAlgorithmicLens {
             },
             Self::ScalarField(_) => LensRuntime::Algorithmic {
                 kind: "structured-scalar-field".to_string(),
+            },
+            Self::CategoricalOneHot(_) => LensRuntime::Algorithmic {
+                kind: "structured-categorical-one-hot".to_string(),
             },
         }
     }
@@ -127,6 +138,13 @@ fn materialize_algorithmic_content_lens(
             field.clone(),
             normalization.clone(),
         )?),
+        AlgorithmicPanelLens::CategoricalOneHot { field, buckets } => {
+            MaterializedAlgorithmicLens::CategoricalOneHot(CategoricalOneHotLens::new(
+                &spec.name,
+                field.clone(),
+                buckets.clone(),
+            )?)
+        }
         AlgorithmicPanelLens::TemporalRecent
         | AlgorithmicPanelLens::TemporalPeriodic
         | AlgorithmicPanelLens::TemporalPositional => {
@@ -141,6 +159,9 @@ fn materialize_algorithmic_content_lens(
             ensure_lens_matches_slot(template, spec, lens)?
         }
         MaterializedAlgorithmicLens::ScalarField(lens) => {
+            ensure_lens_matches_slot(template, spec, lens)?
+        }
+        MaterializedAlgorithmicLens::CategoricalOneHot(lens) => {
             ensure_lens_matches_slot(template, spec, lens)?
         }
     }

@@ -53,6 +53,10 @@ pub enum AlgorithmicPanelLens {
         field: String,
         normalization: ScalarFieldNormalization,
     },
+    CategoricalOneHot {
+        field: String,
+        buckets: Vec<String>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
