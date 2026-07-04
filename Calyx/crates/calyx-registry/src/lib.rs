@@ -19,6 +19,7 @@ pub mod profile;
 pub mod runtime;
 pub mod spec;
 pub(crate) mod structured_anchor;
+pub mod structured_assay;
 pub mod structured_hot_reload;
 pub mod structured_ingest;
 pub mod structured_lens_maximizer;
@@ -145,6 +146,11 @@ pub use runtime::structured_scalar::{ScalarFieldLens, ScalarFieldNormalization};
 pub use runtime::structured_set_bag::SetBagLens;
 pub use runtime::tei_http::{DEFAULT_TEI_ENDPOINT, TeiHttpLens};
 pub use spec::{FastembedBgem3Output, LensHealth, LensRuntime, LensSpec};
+pub use structured_assay::{
+    STRUCTURED_ASSAY_PROVENANCE, STRUCTURED_ASSAY_SCHEMA_VERSION, StructuredLensAssayRow,
+    StructuredOutcomeSummary, StructuredOutcomeType, StructuredPanelAssayConfig,
+    StructuredPanelAssayGateRun, apply_structured_panel_assay_gates,
+};
 pub use structured_hot_reload::{StructuredEditReingestReport, reingest_structured_record_edit};
 pub use structured_ingest::{
     STRUCTURED_INGEST_ACTOR, StructuredIngestCommit, ingest_structured_records,
