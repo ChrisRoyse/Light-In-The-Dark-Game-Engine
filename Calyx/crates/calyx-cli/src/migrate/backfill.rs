@@ -352,6 +352,11 @@ fn measure_algorithmic(
                 "structured ordinal field slot {field} cannot be measured from text chunk backfill"
             )));
         }
+        AlgorithmicPanelLens::Boolean { field } => {
+            return Err(errors::backfill_incomplete(format!(
+                "structured boolean field slot {field} cannot be measured from text chunk backfill"
+            )));
+        }
     })
 }
 

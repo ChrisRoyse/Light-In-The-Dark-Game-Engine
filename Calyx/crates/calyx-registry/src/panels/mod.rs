@@ -61,6 +61,9 @@ pub enum AlgorithmicPanelLens {
         field: String,
         levels: Vec<String>,
     },
+    Boolean {
+        field: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

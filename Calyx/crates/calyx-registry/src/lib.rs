@@ -120,6 +120,7 @@ pub use runtime::qwen3::{
 pub use runtime::static_lookup::{
     StaticLookupDType, StaticLookupFileSpec, StaticLookupFiles, StaticLookupLens,
 };
+pub use runtime::structured_boolean::BooleanLens;
 pub use runtime::structured_categorical::CategoricalOneHotLens;
 pub use runtime::structured_ordinal::OrdinalLens;
 pub use runtime::structured_scalar::{ScalarFieldLens, ScalarFieldNormalization};

@@ -2,7 +2,9 @@ use calyx_core::{CalyxError, Lens, Panel, QuantPolicy, Result, SlotShape, SlotSt
 
 use crate::frozen::FrozenLensContract;
 use crate::spec::{LensRuntime, LensSpec, default_recall_delta};
-use crate::{AlgorithmicLens, CategoricalOneHotLens, OrdinalLens, Registry, ScalarFieldLens};
+use crate::{
+    AlgorithmicLens, BooleanLens, CategoricalOneHotLens, OrdinalLens, Registry, ScalarFieldLens,
+};
 
 use super::{
     AlgorithmicPanelLens, PanelLensRuntime, PanelSlotSpec, PanelTemplate, instantiate_panel,
@@ -56,6 +58,11 @@ pub fn materialize_panel_template(
                 contract.clone(),
                 spec_from_contract(spec, runtime, &contract),
             )?,
+            MaterializedAlgorithmicLens::Boolean(lens) => registry.register_frozen_with_spec(
+                lens,
+                contract.clone(),
+                spec_from_contract(spec, runtime, &contract),
+            )?,
         };
         slot.lens_id = lens_id;
         slot.quant = QuantPolicy::turboquant_default();
@@ -79,6 +86,7 @@ enum MaterializedAlgorithmicLens {
     ScalarField(ScalarFieldLens),
     CategoricalOneHot(CategoricalOneHotLens),
     Ordinal(OrdinalLens),
+    Boolean(BooleanLens),
 }
 
 impl MaterializedAlgorithmicLens {
@@ -88,6 +96,7 @@ impl MaterializedAlgorithmicLens {
             Self::ScalarField(lens) => lens.contract(),
             Self::CategoricalOneHot(lens) => lens.contract(),
             Self::Ordinal(lens) => lens.contract(),
+            Self::Boolean(lens) => lens.contract(),
         }
     }
 
@@ -104,6 +113,9 @@ impl MaterializedAlgorithmicLens {
             },
             Self::Ordinal(_) => LensRuntime::Algorithmic {
                 kind: "structured-ordinal".to_string(),
+            },
+            Self::Boolean(_) => LensRuntime::Algorithmic {
+                kind: "structured-boolean".to_string(),
             },
         }
     }
@@ -158,6 +170,9 @@ fn materialize_algorithmic_content_lens(
         AlgorithmicPanelLens::Ordinal { field, levels } => MaterializedAlgorithmicLens::Ordinal(
             OrdinalLens::new(&spec.name, field.clone(), levels.clone())?,
         ),
+        AlgorithmicPanelLens::Boolean { field } => {
+            MaterializedAlgorithmicLens::Boolean(BooleanLens::new(&spec.name, field.clone())?)
+        }
         AlgorithmicPanelLens::TemporalRecent
         | AlgorithmicPanelLens::TemporalPeriodic
         | AlgorithmicPanelLens::TemporalPositional => {
@@ -178,6 +193,9 @@ fn materialize_algorithmic_content_lens(
             ensure_lens_matches_slot(template, spec, lens)?
         }
         MaterializedAlgorithmicLens::Ordinal(lens) => {
+            ensure_lens_matches_slot(template, spec, lens)?
+        }
+        MaterializedAlgorithmicLens::Boolean(lens) => {
             ensure_lens_matches_slot(template, spec, lens)?
         }
     }
