@@ -1,5 +1,6 @@
 //! Registry runtimes for frozen Calyx lenses.
 
+pub mod asset_understanding;
 pub mod backfill;
 pub mod commission;
 pub mod compression;
@@ -20,6 +21,10 @@ pub mod spec;
 pub mod swap;
 pub mod temporal;
 
+pub use asset_understanding::{
+    AssetUnderstandingReport, CALYX_ASSET_BYTES_INVALID, CALYX_ASSET_MODALITY_UNSUPPORTED,
+    ImportedAsset, understand_imported_asset, understand_imported_asset_with_options,
+};
 pub use backfill::{
     BackfillBatch, BackfillConfig, BackfillPriority, BackfillRequest, BackfillScheduler,
     BackfillWatermark,

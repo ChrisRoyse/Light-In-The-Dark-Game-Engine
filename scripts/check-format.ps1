@@ -26,18 +26,44 @@ if (-not $Write) {
     $rustfmtArgs = @("--", "--check")
 }
 
+$calyxMetadata = $null
+Push-Location -LiteralPath $calyxRoot
+try {
+    $calyxMetadataJson = & cargo metadata --no-deps --format-version 1
+    if ($LASTEXITCODE -ne 0) {
+        throw "FORMAT_GATE_FAILED: cargo metadata failed for Calyx workspace"
+    }
+    $calyxMetadata = $calyxMetadataJson | ConvertFrom-Json
+} finally {
+    Pop-Location
+}
+
+$workspacePackageIds = @($calyxMetadata.workspace_members)
+$calyxPackages = @(
+    $calyxMetadata.packages |
+        Where-Object { $workspacePackageIds -contains $_.id } |
+        Sort-Object name |
+        ForEach-Object { $_.name }
+)
+if ($calyxPackages.Count -eq 0) {
+    throw "FORMAT_GATE_FAILED: no Calyx workspace packages found"
+}
+
 $steps = @(
     [PSCustomObject]@{
         Name = "gameeditor-workspace"
         WorkingDirectory = $repoRoot
         Args = @("fmt") + $rustfmtArgs
-    },
-    [PSCustomObject]@{
-        Name = "calyx-workspace"
-        WorkingDirectory = $calyxRoot
-        Args = @("fmt", "--all") + $rustfmtArgs
     }
 )
+
+foreach ($package in $calyxPackages) {
+    $steps += [PSCustomObject]@{
+        Name = "calyx-package:$package"
+        WorkingDirectory = $calyxRoot
+        Args = @("fmt", "-p", $package) + $rustfmtArgs
+    }
+}
 
 Write-Host "FORMAT_GATE_SOURCE_OF_TRUTH manifests=$gameEditorManifest,$calyxManifest mode=$(if ($Write) { 'write' } else { 'check' })"
 

@@ -11,6 +11,7 @@ pub mod ids;
 pub mod media;
 pub mod model;
 pub mod security;
+pub mod structured;
 pub mod temporal;
 pub mod time;
 pub mod traits;
@@ -55,6 +56,11 @@ pub use model::{
 pub use security::{
     AuthN, CALYX_AUTHN_REQUIRED, CALYX_TLS_CONFIG_INVALID, MtlsConfig, TlsConfig,
     no_anonymous_write,
+};
+pub use structured::{
+    STRUCTURED_ENCODING_VERSION, STRUCTURED_METADATA_BLAKE3, STRUCTURED_METADATA_BYTES_LEN,
+    StructuredRecord, StructuredValue, encode_structured_record, structured_input,
+    structured_input_ref, structured_metadata,
 };
 pub use temporal::{
     BoostConfig, CALYX_TEMPORAL_AP60_VIOLATION, CALYX_TEMPORAL_INVALID_BOOST_CONFIG,

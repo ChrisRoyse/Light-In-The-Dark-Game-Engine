@@ -2,13 +2,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use calyx_aster::vault::AsterVault;
 use calyx_core::{
-    CalyxError, Clock, Constellation, CxId, Input, Modality, Result, Seq, SlotId, SlotState,
-    SlotVector, VaultStore,
+    CalyxError, Constellation, CxId, Input, Modality, Result, Seq, SlotId, SlotState, SlotVector,
+    VaultStore,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::measure::{input_hash, measure_constellation};
-use crate::runtime::adapters::{MultimodalAxis, validate_adapter_input};
+use crate::runtime::adapters::{MultimodalAxis, validate_input};
 use crate::{CALYX_PANEL_LENS_MISSING, VaultPanelState};
 
 pub const ASSET_UNDERSTANDING_SCHEMA: &str = "calyx.asset_understanding.v1";
@@ -67,15 +67,12 @@ pub struct MeasuredAssetSlot {
     pub vector_kind: String,
 }
 
-pub fn understand_imported_asset<C>(
-    vault: &AsterVault<C>,
+pub fn understand_imported_asset(
+    vault: &AsterVault,
     state: &VaultPanelState,
     asset: ImportedAsset,
     now: u64,
-) -> Result<AssetUnderstandingReport>
-where
-    C: Clock,
-{
+) -> Result<AssetUnderstandingReport> {
     understand_imported_asset_with_options(
         vault,
         state,
@@ -85,16 +82,13 @@ where
     )
 }
 
-pub fn understand_imported_asset_with_options<C>(
-    vault: &AsterVault<C>,
+pub fn understand_imported_asset_with_options(
+    vault: &AsterVault,
     state: &VaultPanelState,
     asset: ImportedAsset,
     now: u64,
     options: &AssetUnderstandingOptions,
-) -> Result<AssetUnderstandingReport>
-where
-    C: Clock,
-{
+) -> Result<AssetUnderstandingReport> {
     validate_asset(&asset)?;
     ensure_panel_ready(state, asset.modality, options.min_content_lenses)?;
     let input = Input::new(asset.modality, asset.bytes.clone()).with_pointer(&asset.source_uri);
@@ -154,12 +148,12 @@ fn validate_asset(asset: &ImportedAsset) -> Result<()> {
     }
     match asset.modality {
         Modality::Text => validate_text(&asset.bytes),
-        Modality::Image => validate_adapter_input(
+        Modality::Image => validate_input(
             MultimodalAxis::Image,
             &Input::new(Modality::Image, asset.bytes.clone()),
         )
         .map_err(|error| asset_invalid(error.message)),
-        Modality::Audio => validate_adapter_input(
+        Modality::Audio => validate_input(
             MultimodalAxis::Audio,
             &Input::new(Modality::Audio, asset.bytes.clone()),
         )
