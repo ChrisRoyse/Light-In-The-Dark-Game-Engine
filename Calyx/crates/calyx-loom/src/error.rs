@@ -9,6 +9,15 @@ pub const CALYX_LOOM_SLOT_MISSING: &str = "CALYX_LOOM_SLOT_MISSING";
 pub const CALYX_LOOM_FORGE_UNAVAILABLE: &str = "CALYX_LOOM_FORGE_UNAVAILABLE";
 pub const CALYX_LOOM_SERIES_READ_ERROR: &str = "CALYX_LOOM_SERIES_READ_ERROR";
 pub const CALYX_LOOM_TEMPORAL_XTERM_CORRUPT: &str = "CALYX_LOOM_TEMPORAL_XTERM_CORRUPT";
+pub const CALYX_LOOM_DOMAIN_INVALID: &str = "CALYX_LOOM_DOMAIN_INVALID";
+pub const CALYX_LOOM_UNSUPPORTED_VECTOR_SHAPE: &str = "CALYX_LOOM_UNSUPPORTED_VECTOR_SHAPE";
+pub const CALYX_LOOM_SOURCE_OF_TRUTH_MISMATCH: &str = "CALYX_LOOM_SOURCE_OF_TRUTH_MISMATCH";
+pub const CALYX_LOOM_CONTENT_GRAPH_INVALID_CONFIG: &str = "CALYX_LOOM_CONTENT_GRAPH_INVALID_CONFIG";
+pub const CALYX_LOOM_CONTENT_GRAPH_INVALID_ITEM: &str = "CALYX_LOOM_CONTENT_GRAPH_INVALID_ITEM";
+pub const CALYX_LOOM_CONTENT_GRAPH_ITEM_EXISTS: &str = "CALYX_LOOM_CONTENT_GRAPH_ITEM_EXISTS";
+pub const CALYX_LOOM_CONTENT_GRAPH_ITEM_MISSING: &str = "CALYX_LOOM_CONTENT_GRAPH_ITEM_MISSING";
+pub const CALYX_LOOM_CONTENT_GRAPH_ROW_CORRUPT: &str = "CALYX_LOOM_CONTENT_GRAPH_ROW_CORRUPT";
+pub const CALYX_LOOM_CONTENT_GRAPH_VERIFY_FAILED: &str = "CALYX_LOOM_CONTENT_GRAPH_VERIFY_FAILED";
 pub const CALYX_RECURRENCE_CONTEXT_TOO_LARGE: &str = "CALYX_RECURRENCE_CONTEXT_TOO_LARGE";
 pub const CALYX_RECURRENCE_INVALID_RETENTION: &str = "CALYX_RECURRENCE_INVALID_RETENTION";
 /// The reactive trigger registry is at `max_triggers`; no new trigger admitted.
@@ -42,6 +51,33 @@ pub fn loom_error(code: &'static str, message: impl Into<String>) -> CalyxError 
         CALYX_LOOM_SERIES_READ_ERROR => "repair the recurrence series before temporal xterm reads",
         CALYX_LOOM_TEMPORAL_XTERM_CORRUPT => {
             "rewrite the temporal_xterm row from recurrence series"
+        }
+        CALYX_LOOM_DOMAIN_INVALID => {
+            "provide a non-empty structured domain with at least two active slots and unique cx ids"
+        }
+        CALYX_LOOM_UNSUPPORTED_VECTOR_SHAPE => {
+            "materialize supported dense, sparse, or multi slot vectors before domain weaving"
+        }
+        CALYX_LOOM_SOURCE_OF_TRUTH_MISMATCH => {
+            "inspect and repair the Aster XTerm/Graph rows before re-running Loom materialization"
+        }
+        CALYX_LOOM_CONTENT_GRAPH_INVALID_CONFIG => {
+            "use finite ordered duplicate/similar thresholds and a positive neighbor limit"
+        }
+        CALYX_LOOM_CONTENT_GRAPH_INVALID_ITEM => {
+            "provide a content graph item with id, title, and at least one dense slot"
+        }
+        CALYX_LOOM_CONTENT_GRAPH_ITEM_EXISTS => {
+            "load the existing content graph item or choose a distinct cx id"
+        }
+        CALYX_LOOM_CONTENT_GRAPH_ITEM_MISSING => {
+            "import the content graph item before requesting neighbors"
+        }
+        CALYX_LOOM_CONTENT_GRAPH_ROW_CORRUPT => {
+            "rebuild content graph Graph CF rows from source constellations"
+        }
+        CALYX_LOOM_CONTENT_GRAPH_VERIFY_FAILED => {
+            "inspect Graph CF node/edge writeback and reverse indexes"
         }
         CALYX_RECURRENCE_CONTEXT_TOO_LARGE => "store only a bounded recurrence context blob",
         CALYX_RECURRENCE_INVALID_RETENTION => "use a positive recurrence max_occurrences value",
