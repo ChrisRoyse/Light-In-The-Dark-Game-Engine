@@ -9,9 +9,12 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use litd_engine::EngineError;
+use litd_engine::{
+    EngineError,
+    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
+};
 
-use crate::history::{stable_fingerprint, to_stable_ron};
+use crate::history::stable_fingerprint;
 
 #[path = "sound_editor_audio.rs"]
 mod sound_editor_audio;
@@ -32,6 +35,11 @@ pub use sound_editor_vault::{
 
 const SCHEMA_VERSION: u32 = 1;
 const SOURCE_ISSUE: u32 = 1277;
+const SOUND_EDITOR_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FC1";
+const SOUND_EDITOR_VAULT_PURPOSE: &[u8] = b"litd-sound-editor-issue1360";
+const SOUND_EDITOR_COLLECTION: &str = "litd_sound_editor";
+const SOUND_EDITOR_RECORD_ROW: &[u8] = b"sound/editor/record/latest";
+const SOUND_EDITOR_RECORD_COLUMN: &[u8] = b"record_json";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SoundEditorRecord {
@@ -374,21 +382,56 @@ pub fn save_sound_editor_record(
     record: &SoundEditorRecord,
 ) -> Result<(), EngineError> {
     record.validate()?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| io_sound_error("save.parent", parent, error))?;
+    let bytes =
+        serde_json::to_vec_pretty(record).map_err(|error| EngineError::SerializationFailed {
+            format: "sound-editor-record-json",
+            reason: format!("serialize sound editor record: {error}"),
+        })?;
+    let readback = write_calyx_json_bytes(&sound_record_spec(path), &bytes)
+        .map_err(|error| sound_store_error("save", path, error))?;
+    if readback.bytes != bytes {
+        return invalid_sound_editor(
+            "save.readback",
+            "Aster sound editor record bytes did not match serialized bytes",
+        );
     }
-    fs::write(path, to_stable_ron(record)?).map_err(|error| io_sound_error("save", path, error))
+    Ok(())
 }
 
 pub fn load_sound_editor_record(path: &Path) -> Result<SoundEditorRecord, EngineError> {
-    let text = fs::read_to_string(path).map_err(|error| io_sound_error("load", path, error))?;
-    let record: SoundEditorRecord =
-        ron::from_str(&text).map_err(|error| EngineError::SerializationFailed {
-            format: "ron",
-            reason: error.to_string(),
+    Ok(read_sound_editor_record_source(path)?.record)
+}
+
+pub(crate) struct SoundEditorRecordAsterReadback {
+    pub bytes: Vec<u8>,
+    pub sha256: String,
+    pub record: SoundEditorRecord,
+}
+
+pub(crate) fn read_sound_editor_record_source(
+    path: &Path,
+) -> Result<SoundEditorRecordAsterReadback, EngineError> {
+    let readback = read_calyx_json_bytes(&sound_record_spec(path))
+        .map_err(|error| sound_store_error("load", path, error))?
+        .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+            field: "editor.sound_editor.load".to_string(),
+            reason: format!(
+                "missing Calyx Aster sound editor record row at {}",
+                path.display()
+            ),
         })?;
+    let record: SoundEditorRecord = serde_json::from_slice(&readback.bytes).map_err(|error| {
+        EngineError::SerializationFailed {
+            format: "sound-editor-record-json",
+            reason: format!("parse sound editor record {}: {error}", path.display()),
+        }
+    })?;
     record.validate()?;
-    Ok(record)
+    Ok(SoundEditorRecordAsterReadback {
+        sha256: readback.sha256,
+        bytes: readback.bytes,
+        record,
+    })
 }
 
 fn validate_symbol(field: &str, value: &str) -> Result<(), EngineError> {
@@ -421,6 +464,24 @@ fn io_sound_error(field: &str, path: &Path, error: std::io::Error) -> EngineErro
     EngineError::UiRenderInvalidConfig {
         field: format!("editor.sound_editor.{field}"),
         reason: format!("{}: {error}", path.display()),
+    }
+}
+
+fn sound_store_error(field: &str, path: &Path, reason: impl Into<String>) -> EngineError {
+    EngineError::UiRenderInvalidConfig {
+        field: format!("editor.sound_editor.{field}"),
+        reason: format!("{}: {}", path.display(), reason.into()),
+    }
+}
+
+fn sound_record_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: SOUND_EDITOR_VAULT_ID,
+        purpose: SOUND_EDITOR_VAULT_PURPOSE,
+        collection: SOUND_EDITOR_COLLECTION,
+        row_key: SOUND_EDITOR_RECORD_ROW,
+        column: SOUND_EDITOR_RECORD_COLUMN,
     }
 }
 

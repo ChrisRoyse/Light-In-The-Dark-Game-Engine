@@ -149,7 +149,7 @@ fn ledger_persists_to_aster_and_reads_back() {
             .unwrap();
     let root = test_root("temporal-content");
     fs::create_dir_all(&root).unwrap();
-    let state_path = root.join("temporal-content-ledger.json");
+    let state_path = root.join("temporal-content-ledger-legacy.json");
     let aster_dir = root.join("aster");
 
     let writeback = write_temporal_content_ledger(&state_path, &aster_dir, &ledger).unwrap();
@@ -157,9 +157,8 @@ fn ledger_persists_to_aster_and_reads_back() {
         .unwrap()
         .unwrap();
     let parsed = parse_temporal_content_ledger(&readback.bytes).unwrap();
-    let disk = fs::read(&state_path).unwrap();
 
-    assert_eq!(disk, writeback.bytes);
+    assert!(!state_path.exists());
     assert_eq!(readback.bytes, writeback.bytes);
     assert_eq!(parsed.report_count, 2);
     assert_eq!(parsed.reports[0].scores[0].item_id, "fresh_periodic_mid");
@@ -169,7 +168,7 @@ fn ledger_persists_to_aster_and_reads_back() {
         parsed.report_count,
         readback.graph_rows,
         readback.sha256,
-        disk.len()
+        readback.bytes.len()
     );
 }
 

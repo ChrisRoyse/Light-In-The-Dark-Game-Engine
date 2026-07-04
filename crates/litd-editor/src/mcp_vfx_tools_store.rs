@@ -1,13 +1,19 @@
 use litd_hash::sha256_hex;
-use std::{fs, path::Path};
+use std::path::Path;
 
 use litd_engine::{
     EngineError,
+    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
     render::vfx::{VfxEffectDescriptor, VfxRenderCue, validate_effect_descriptor},
 };
 use serde::{Deserialize, Serialize};
 
 pub const VFX_MCP_LEDGER_SCHEMA: &str = "litd.mcp.vfx_tools.ledger.v1";
+const VFX_MCP_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FC3";
+const VFX_MCP_VAULT_PURPOSE: &[u8] = b"litd-mcp-vfx-tools-issue1360";
+const VFX_MCP_COLLECTION: &str = "litd_mcp_vfx_tools";
+const VFX_MCP_LEDGER_ROW: &[u8] = b"vfx/mcp/ledger/latest";
+const VFX_MCP_LEDGER_COLUMN: &[u8] = b"ledger_json";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpVfxToolLedger {
@@ -49,25 +55,19 @@ pub fn write_mcp_vfx_tool_ledger(
     validate_mcp_vfx_tool_ledger(ledger)?;
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| {
-            store_error(
-                "ledger.parent",
-                format!("failed to create {}: {error}", parent.display()),
-            )
-        })?;
-    }
     let bytes =
         serde_json::to_vec_pretty(ledger).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-vfx-ledger-json",
             reason: format!("serialize VFX MCP ledger: {error}"),
         })?;
-    fs::write(path, &bytes).map_err(|error| {
-        store_error(
+    let stored = write_calyx_json_bytes(&vfx_mcp_ledger_spec(path), &bytes)
+        .map_err(|error| store_error("ledger.write", error))?;
+    if stored.bytes != bytes {
+        return Err(store_error(
             "ledger.write",
-            format!("failed to write {}: {error}", path.display()),
-        )
-    })?;
+            "Aster VFX MCP ledger bytes did not match serialized bytes",
+        ));
+    }
     let readback = read_mcp_vfx_tool_ledger(path)?;
     if readback.ledger != *ledger {
         return Err(store_error(
@@ -83,12 +83,18 @@ pub fn read_mcp_vfx_tool_ledger(
 ) -> Result<McpVfxToolLedgerReadback, EngineError> {
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    let bytes = fs::read(path).map_err(|error| {
-        store_error(
-            "ledger.read",
-            format!("failed to read {}: {error}", path.display()),
-        )
-    })?;
+    let readback = read_calyx_json_bytes(&vfx_mcp_ledger_spec(path))
+        .map_err(|error| store_error("ledger.read", error))?
+        .ok_or_else(|| {
+            store_error(
+                "ledger.read",
+                format!(
+                    "missing Calyx Aster VFX MCP ledger row at {}",
+                    path.display()
+                ),
+            )
+        })?;
+    let bytes = readback.bytes;
     let ledger: McpVfxToolLedger =
         serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-vfx-ledger-json",
@@ -111,7 +117,7 @@ pub fn build_mcp_vfx_tool_ledger(
         schema: VFX_MCP_LEDGER_SCHEMA.to_string(),
         issue: 922,
         ledger_id: ledger_id.into(),
-        source_of_truth: "MCP VFX tool ledger JSON + content-addressed VFX object bytes"
+        source_of_truth: "Calyx Aster MCP VFX tool ledger row + content-addressed VFX object bytes"
             .to_string(),
         record_count: records.len(),
         records,
@@ -178,7 +184,27 @@ fn validate_path(field: &str, path: &Path) -> Result<(), EngineError> {
     if path.as_os_str().is_empty() {
         return Err(store_error(field, "path must be non-empty"));
     }
+    if path.is_file() {
+        return Err(store_error(
+            field,
+            format!(
+                "{} is a file; expected a Calyx Aster vault directory",
+                path.display()
+            ),
+        ));
+    }
     Ok(())
+}
+
+fn vfx_mcp_ledger_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: VFX_MCP_VAULT_ID,
+        purpose: VFX_MCP_VAULT_PURPOSE,
+        collection: VFX_MCP_COLLECTION,
+        row_key: VFX_MCP_LEDGER_ROW,
+        column: VFX_MCP_LEDGER_COLUMN,
+    }
 }
 
 fn store_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {

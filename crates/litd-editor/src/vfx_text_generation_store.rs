@@ -1,5 +1,5 @@
 use litd_hash::sha256_hex;
-use std::{fs, path::Path};
+use std::path::Path;
 
 use calyx_aster::{cf::ColumnFamily, plain_column::PlainColumn, vault::AsterVault};
 use calyx_core::{SystemClock, VaultId};
@@ -25,7 +25,7 @@ pub struct VfxTextGenerationLedgerReadback {
 }
 
 pub fn write_vfx_text_generation_ledger(
-    state_path: &Path,
+    _state_path: &Path,
     aster_dir: &Path,
     ledger: &VfxTextGenerationLedger,
 ) -> Result<VfxTextGenerationLedgerReadback, EngineError> {
@@ -38,8 +38,6 @@ pub fn write_vfx_text_generation_ledger(
             "Aster VFX text-generation bytes did not match serialized ledger",
         );
     }
-    write_state_file(state_path, &bytes)?;
-    verify_state_file(state_path, &bytes)?;
     Ok(readback)
 }
 
@@ -143,64 +141,6 @@ fn serialize_ledger(ledger: &VfxTextGenerationLedger) -> Result<Vec<u8>, EngineE
         format: "json",
         reason: format!("serialize VFX text-generation ledger: {error}"),
     })
-}
-
-fn write_state_file(path: &Path, bytes: &[u8]) -> Result<(), EngineError> {
-    if let Some(parent) = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-    {
-        fs::create_dir_all(parent).map_err(|error| {
-            store_error(
-                "state.mkdir",
-                format!("create {}: {error}", parent.display()),
-            )
-        })?;
-    }
-    let tmp_path = path.with_extension("json.tmp");
-    fs::write(&tmp_path, bytes).map_err(|error| {
-        store_error(
-            "state.write_tmp",
-            format!("write {}: {error}", tmp_path.display()),
-        )
-    })?;
-    if path.exists() {
-        fs::remove_file(path).map_err(|error| {
-            store_error(
-                "state.replace",
-                format!("remove {}: {error}", path.display()),
-            )
-        })?;
-    }
-    fs::rename(&tmp_path, path).map_err(|error| {
-        store_error(
-            "state.rename",
-            format!(
-                "rename {} -> {}: {error}",
-                tmp_path.display(),
-                path.display()
-            ),
-        )
-    })
-}
-
-fn verify_state_file(path: &Path, expected: &[u8]) -> Result<(), EngineError> {
-    let bytes = fs::read(path).map_err(|error| {
-        store_error(
-            "state.readback",
-            format!("read {}: {error}", path.display()),
-        )
-    })?;
-    if bytes != expected {
-        return invalid_store(
-            "state.readback",
-            format!(
-                "{} does not match VFX text-generation ledger",
-                path.display()
-            ),
-        );
-    }
-    Ok(())
 }
 
 fn open_aster(dir: &Path) -> Result<AsterVault<SystemClock>, EngineError> {

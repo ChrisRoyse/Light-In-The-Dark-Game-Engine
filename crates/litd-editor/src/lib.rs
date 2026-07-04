@@ -89,5 +89,9 @@ pub mod world_validation;
 mod issue1359_calyx_state_tests;
 
 #[cfg(test)]
+#[path = "issue1360_calyx_state_tests.rs"]
+mod issue1360_calyx_state_tests;
+
+#[cfg(test)]
 #[path = "vfx_end_to_end_tests.rs"]
 mod vfx_end_to_end_tests;

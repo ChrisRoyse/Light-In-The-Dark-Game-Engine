@@ -17,12 +17,17 @@ fn fireball_effect_validates_and_round_trips_from_physical_file() {
     assert_eq!(report.light_output_count, 1);
     assert_eq!(report.draw_group_count, 2);
 
-    let path = target_root().join("fireball-effect.json");
+    let legacy_path = target_root().join("fireball-effect.json");
+    if legacy_path.exists() {
+        fs::remove_file(&legacy_path).unwrap();
+    }
+    let path = target_root().join("fireball-effect-aster");
     let writeback = write_effect_json(&path, &effect).unwrap();
     let readback = read_effect_json(&path).unwrap();
     assert_eq!(writeback.sha256, readback.sha256);
     assert_eq!(writeback.bytes, readback.bytes);
     assert_eq!(readback.validation.total_max_particles, 4096);
+    assert!(!legacy_path.exists());
     println!(
         "issue745 happy path={} bytes={} sha={} emitters={} particles={} outputs={}",
         readback.path.display(),

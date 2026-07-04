@@ -1,7 +1,10 @@
 use litd_hash::sha256_hex;
-use std::{collections::BTreeSet, fs, path::Path};
+use std::{collections::BTreeSet, path::Path};
 
-use litd_engine::EngineError;
+use litd_engine::{
+    EngineError,
+    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
+};
 use serde::{Deserialize, Serialize};
 
 use crate::history::stable_fingerprint;
@@ -15,6 +18,13 @@ use super::{
 
 pub const MCP_STORY_STATE_SCHEMA: &str = "litd.mcp.story_tools.state.v1";
 pub const MCP_STORY_LEDGER_SCHEMA: &str = "litd.mcp.story_tools.ledger.v1";
+const MCP_STORY_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FC0";
+const MCP_STORY_VAULT_PURPOSE: &[u8] = b"litd-mcp-story-tools-issue1360";
+const MCP_STORY_COLLECTION: &str = "litd_mcp_story_tools";
+const MCP_STORY_STATE_ROW: &[u8] = b"story/state/latest";
+const MCP_STORY_LEDGER_ROW: &[u8] = b"story/ledger/latest";
+const MCP_STORY_STATE_COLUMN: &[u8] = b"state_json";
+const MCP_STORY_LEDGER_COLUMN: &[u8] = b"ledger_json";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpStoryState {
@@ -89,7 +99,7 @@ impl McpStoryState {
             schema: MCP_STORY_STATE_SCHEMA.to_string(),
             issue: 921,
             state_id: state_id.into(),
-            source_of_truth: "MCP story/lore state JSON".to_string(),
+            source_of_truth: "Calyx Aster MCP story/lore state row".to_string(),
             update_count: 0,
             characters: Vec::new(),
             dialogues: Vec::new(),
@@ -127,16 +137,19 @@ pub fn write_mcp_story_state(
     validate_mcp_story_state(state)?;
     let path = path.as_ref();
     validate_path("state_path", path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|error| store_error("state.parent", error.to_string()))?;
-    }
     let bytes =
         serde_json::to_vec_pretty(state).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-story-state-json",
             reason: format!("serialize story state: {error}"),
         })?;
-    fs::write(path, &bytes).map_err(|error| store_error("state.write", error.to_string()))?;
+    let stored = write_calyx_json_bytes(&story_state_spec(path), &bytes)
+        .map_err(|error| store_error("state.write", error))?;
+    if stored.bytes != bytes {
+        return Err(store_error(
+            "state.write",
+            "Aster story state bytes did not match serialized bytes",
+        ));
+    }
     let readback = read_mcp_story_state(path)?;
     if readback.state != *state {
         return Err(store_error("state.readback", "state readback mismatch"));
@@ -147,7 +160,15 @@ pub fn write_mcp_story_state(
 pub fn read_mcp_story_state(path: impl AsRef<Path>) -> Result<McpStoryStateReadback, EngineError> {
     let path = path.as_ref();
     validate_path("state_path", path)?;
-    let bytes = fs::read(path).map_err(|error| store_error("state.read", error.to_string()))?;
+    let readback = read_calyx_json_bytes(&story_state_spec(path))
+        .map_err(|error| store_error("state.read", error))?
+        .ok_or_else(|| {
+            store_error(
+                "state.read",
+                format!("missing Calyx Aster story state row at {}", path.display()),
+            )
+        })?;
+    let bytes = readback.bytes;
     let state: McpStoryState =
         serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-story-state-json",
@@ -165,23 +186,26 @@ pub fn write_mcp_story_tool_ledger(
         schema: MCP_STORY_LEDGER_SCHEMA.to_string(),
         issue: 921,
         ledger_id: ledger_id.into(),
-        source_of_truth: "MCP story tool ledger JSON + story state JSON".to_string(),
+        source_of_truth: "Calyx Aster MCP story tool ledger row + story state row".to_string(),
         record_count: 1,
         records: vec![record],
     };
     validate_mcp_story_tool_ledger(&ledger)?;
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|error| store_error("ledger.parent", error.to_string()))?;
-    }
     let bytes =
         serde_json::to_vec_pretty(&ledger).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-story-ledger-json",
             reason: format!("serialize story ledger: {error}"),
         })?;
-    fs::write(path, &bytes).map_err(|error| store_error("ledger.write", error.to_string()))?;
+    let stored = write_calyx_json_bytes(&story_ledger_spec(path), &bytes)
+        .map_err(|error| store_error("ledger.write", error))?;
+    if stored.bytes != bytes {
+        return Err(store_error(
+            "ledger.write",
+            "Aster story ledger bytes did not match serialized bytes",
+        ));
+    }
     let readback = read_mcp_story_tool_ledger(path)?;
     if readback.ledger != ledger {
         return Err(store_error("ledger.readback", "ledger readback mismatch"));
@@ -194,7 +218,15 @@ pub fn read_mcp_story_tool_ledger(
 ) -> Result<McpStoryToolLedgerReadback, EngineError> {
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    let bytes = fs::read(path).map_err(|error| store_error("ledger.read", error.to_string()))?;
+    let readback = read_calyx_json_bytes(&story_ledger_spec(path))
+        .map_err(|error| store_error("ledger.read", error))?
+        .ok_or_else(|| {
+            store_error(
+                "ledger.read",
+                format!("missing Calyx Aster story ledger row at {}", path.display()),
+            )
+        })?;
+    let bytes = readback.bytes;
     let ledger: McpStoryToolLedger =
         serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-story-ledger-json",
@@ -334,7 +366,35 @@ fn validate_path(field: &str, path: &Path) -> Result<(), EngineError> {
     if path.as_os_str().is_empty() {
         return Err(store_error(field, "path must be non-empty"));
     }
+    if path.is_file() {
+        return Err(store_error(
+            field,
+            format!(
+                "{} is a file; expected a Calyx Aster vault directory",
+                path.display()
+            ),
+        ));
+    }
     Ok(())
+}
+
+fn story_state_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    story_spec(path, MCP_STORY_STATE_ROW, MCP_STORY_STATE_COLUMN)
+}
+
+fn story_ledger_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    story_spec(path, MCP_STORY_LEDGER_ROW, MCP_STORY_LEDGER_COLUMN)
+}
+
+fn story_spec<'a>(path: &'a Path, row_key: &'a [u8], column: &'a [u8]) -> CalyxJsonStoreSpec<'a> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: MCP_STORY_VAULT_ID,
+        purpose: MCP_STORY_VAULT_PURPOSE,
+        collection: MCP_STORY_COLLECTION,
+        row_key,
+        column,
+    }
 }
 
 fn store_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {

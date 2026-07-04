@@ -1,13 +1,17 @@
 use litd_hash::sha256_hex;
-use std::{fs, path::Path};
+use std::path::Path;
 
-use litd_engine::EngineError;
+use litd_engine::{
+    EngineError,
+    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
+};
 use serde::{Deserialize, Serialize};
 
 use crate::{
     history::stable_fingerprint,
     sound_editor::{
-        SoundEditorRecord, SoundEditorRuntime, load_sound_editor_record, save_sound_editor_record,
+        SoundEditorRecord, SoundEditorRuntime, read_sound_editor_record_source,
+        save_sound_editor_record,
     },
 };
 
@@ -15,6 +19,15 @@ use super::{EcaGraph, RuntimeCue, TriggerVariable, invalid_mcp_trigger};
 
 pub const MCP_TRIGGER_STATE_SCHEMA: &str = "litd.mcp.trigger_tools.state.v1";
 pub const MCP_TRIGGER_LEDGER_SCHEMA: &str = "litd.mcp.trigger_tools.ledger.v1";
+const MCP_TRIGGER_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FC2";
+const MCP_TRIGGER_VAULT_PURPOSE: &[u8] = b"litd-mcp-trigger-tools-issue1360";
+const MCP_TRIGGER_COLLECTION: &str = "litd_mcp_trigger_tools";
+const MCP_TRIGGER_STATE_ROW: &[u8] = b"trigger/state/latest";
+const MCP_TRIGGER_RUNTIME_ROW: &[u8] = b"trigger/sound-runtime/latest";
+const MCP_TRIGGER_LEDGER_ROW: &[u8] = b"trigger/ledger/latest";
+const MCP_TRIGGER_STATE_COLUMN: &[u8] = b"state_json";
+const MCP_TRIGGER_RUNTIME_COLUMN: &[u8] = b"runtime_json";
+const MCP_TRIGGER_LEDGER_COLUMN: &[u8] = b"ledger_json";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpTriggerRuntimeState {
@@ -108,7 +121,7 @@ impl McpTriggerRuntimeState {
             schema: MCP_TRIGGER_STATE_SCHEMA.to_string(),
             issue: 920,
             state_id: state_id.into(),
-            source_of_truth: "MCP trigger/runtime state JSON over ECA authoring data".to_string(),
+            source_of_truth: "Calyx Aster MCP trigger/runtime state row".to_string(),
             update_count: 0,
             variables: Vec::new(),
             graphs: Vec::new(),
@@ -147,25 +160,19 @@ pub fn write_mcp_trigger_state(
     validate_mcp_trigger_state(state)?;
     let path = path.as_ref();
     validate_path("state_path", path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| {
-            store_error(
-                "state.parent",
-                format!("failed to create {}: {error}", parent.display()),
-            )
-        })?;
-    }
     let bytes =
         serde_json::to_vec_pretty(state).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-trigger-state-json",
             reason: format!("serialize trigger MCP state: {error}"),
         })?;
-    fs::write(path, &bytes).map_err(|error| {
-        store_error(
+    let stored = write_calyx_json_bytes(&trigger_state_spec(path), &bytes)
+        .map_err(|error| store_error("state.write", error))?;
+    if stored.bytes != bytes {
+        return Err(store_error(
             "state.write",
-            format!("failed to write {}: {error}", path.display()),
-        )
-    })?;
+            "Aster trigger state bytes did not match serialized bytes",
+        ));
+    }
     let readback = read_mcp_trigger_state(path)?;
     if readback.state != *state {
         return Err(store_error("state.readback", "state readback mismatch"));
@@ -178,12 +185,18 @@ pub fn read_mcp_trigger_state(
 ) -> Result<McpTriggerStateReadback, EngineError> {
     let path = path.as_ref();
     validate_path("state_path", path)?;
-    let bytes = fs::read(path).map_err(|error| {
-        store_error(
-            "state.read",
-            format!("failed to read {}: {error}", path.display()),
-        )
-    })?;
+    let readback = read_calyx_json_bytes(&trigger_state_spec(path))
+        .map_err(|error| store_error("state.read", error))?
+        .ok_or_else(|| {
+            store_error(
+                "state.read",
+                format!(
+                    "missing Calyx Aster trigger state row at {}",
+                    path.display()
+                ),
+            )
+        })?;
+    let bytes = readback.bytes;
     let state: McpTriggerRuntimeState =
         serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-trigger-state-json",
@@ -199,7 +212,7 @@ pub fn load_mcp_sound_record_for_mutation(
     let path = path.as_ref();
     validate_path("record_path", path)?;
     if path.exists() {
-        return Ok(read_mcp_sound_record(path)?.record);
+        return Ok(read_sound_editor_record_source(path)?.record);
     }
     let Some(record) = initial_record else {
         return Err(store_error(
@@ -235,17 +248,13 @@ pub fn read_mcp_sound_record(
 ) -> Result<McpSoundRecordReadback, EngineError> {
     let path = path.as_ref();
     validate_path("record_path", path)?;
-    let bytes = fs::read(path).map_err(|error| {
-        store_error(
-            "sound_record.read",
-            format!("failed to read {}: {error}", path.display()),
-        )
-    })?;
-    let record = load_sound_editor_record(path)?;
+    let source = read_sound_editor_record_source(path)?;
+    let bytes = source.bytes;
+    let record = source.record;
     Ok(McpSoundRecordReadback {
         path: path.display().to_string(),
         bytes: bytes.len() as u64,
-        sha256: sha256_hex(&bytes),
+        sha256: source.sha256,
         record_fingerprint: record.stable_fingerprint()?,
         library_count: record.library.len(),
         named_sound_count: record.named_sounds.len(),
@@ -260,25 +269,19 @@ pub fn write_mcp_sound_runtime(
 ) -> Result<McpSoundRuntimeReadback, EngineError> {
     let path = path.as_ref();
     validate_path("runtime_path", path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| {
-            store_error(
-                "runtime.parent",
-                format!("failed to create {}: {error}", parent.display()),
-            )
-        })?;
-    }
     let bytes =
         serde_json::to_vec_pretty(runtime).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-sound-runtime-json",
             reason: format!("serialize sound runtime: {error}"),
         })?;
-    fs::write(path, &bytes).map_err(|error| {
-        store_error(
+    let stored = write_calyx_json_bytes(&trigger_runtime_spec(path), &bytes)
+        .map_err(|error| store_error("runtime.write", error))?;
+    if stored.bytes != bytes {
+        return Err(store_error(
             "runtime.write",
-            format!("failed to write {}: {error}", path.display()),
-        )
-    })?;
+            "Aster sound runtime bytes did not match serialized bytes",
+        ));
+    }
     let readback = read_mcp_sound_runtime(path)?;
     if readback.runtime != *runtime {
         return Err(store_error("runtime.readback", "runtime readback mismatch"));
@@ -291,12 +294,18 @@ pub fn read_mcp_sound_runtime(
 ) -> Result<McpSoundRuntimeReadback, EngineError> {
     let path = path.as_ref();
     validate_path("runtime_path", path)?;
-    let bytes = fs::read(path).map_err(|error| {
-        store_error(
-            "runtime.read",
-            format!("failed to read {}: {error}", path.display()),
-        )
-    })?;
+    let readback = read_calyx_json_bytes(&trigger_runtime_spec(path))
+        .map_err(|error| store_error("runtime.read", error))?
+        .ok_or_else(|| {
+            store_error(
+                "runtime.read",
+                format!(
+                    "missing Calyx Aster sound runtime row at {}",
+                    path.display()
+                ),
+            )
+        })?;
+    let bytes = readback.bytes;
     let runtime: SoundEditorRuntime =
         serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-sound-runtime-json",
@@ -322,25 +331,19 @@ pub fn write_mcp_trigger_tool_ledger(
     validate_mcp_trigger_tool_ledger(&ledger)?;
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| {
-            store_error(
-                "ledger.parent",
-                format!("failed to create {}: {error}", parent.display()),
-            )
-        })?;
-    }
     let bytes =
         serde_json::to_vec_pretty(&ledger).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-trigger-ledger-json",
             reason: format!("serialize trigger MCP ledger: {error}"),
         })?;
-    fs::write(path, &bytes).map_err(|error| {
-        store_error(
+    let stored = write_calyx_json_bytes(&trigger_ledger_spec(path), &bytes)
+        .map_err(|error| store_error("ledger.write", error))?;
+    if stored.bytes != bytes {
+        return Err(store_error(
             "ledger.write",
-            format!("failed to write {}: {error}", path.display()),
-        )
-    })?;
+            "Aster trigger ledger bytes did not match serialized bytes",
+        ));
+    }
     let readback = read_mcp_trigger_tool_ledger(path)?;
     if readback.ledger != ledger {
         return Err(store_error("ledger.readback", "ledger readback mismatch"));
@@ -353,12 +356,18 @@ pub fn read_mcp_trigger_tool_ledger(
 ) -> Result<McpTriggerToolLedgerReadback, EngineError> {
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    let bytes = fs::read(path).map_err(|error| {
-        store_error(
-            "ledger.read",
-            format!("failed to read {}: {error}", path.display()),
-        )
-    })?;
+    let readback = read_calyx_json_bytes(&trigger_ledger_spec(path))
+        .map_err(|error| store_error("ledger.read", error))?
+        .ok_or_else(|| {
+            store_error(
+                "ledger.read",
+                format!(
+                    "missing Calyx Aster trigger ledger row at {}",
+                    path.display()
+                ),
+            )
+        })?;
+    let bytes = readback.bytes;
     let ledger: McpTriggerToolLedger =
         serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-trigger-ledger-json",
@@ -447,7 +456,7 @@ fn build_ledger(
         schema: MCP_TRIGGER_LEDGER_SCHEMA.to_string(),
         issue: 920,
         ledger_id: ledger_id.into(),
-        source_of_truth: "MCP trigger tool ledger JSON + trigger/sound persisted state".to_string(),
+        source_of_truth: "Calyx Aster MCP trigger tool ledger row + trigger/sound rows".to_string(),
         record_count: records.len(),
         records,
     };
@@ -459,7 +468,39 @@ fn validate_path(field: &str, path: &Path) -> Result<(), EngineError> {
     if path.as_os_str().is_empty() {
         return Err(store_error(field, "path must be non-empty"));
     }
+    if path.is_file() {
+        return Err(store_error(
+            field,
+            format!(
+                "{} is a file; expected a Calyx Aster vault directory",
+                path.display()
+            ),
+        ));
+    }
     Ok(())
+}
+
+fn trigger_state_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    trigger_spec(path, MCP_TRIGGER_STATE_ROW, MCP_TRIGGER_STATE_COLUMN)
+}
+
+fn trigger_runtime_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    trigger_spec(path, MCP_TRIGGER_RUNTIME_ROW, MCP_TRIGGER_RUNTIME_COLUMN)
+}
+
+fn trigger_ledger_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    trigger_spec(path, MCP_TRIGGER_LEDGER_ROW, MCP_TRIGGER_LEDGER_COLUMN)
+}
+
+fn trigger_spec<'a>(path: &'a Path, row_key: &'a [u8], column: &'a [u8]) -> CalyxJsonStoreSpec<'a> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: MCP_TRIGGER_VAULT_ID,
+        purpose: MCP_TRIGGER_VAULT_PURPOSE,
+        collection: MCP_TRIGGER_COLLECTION,
+        row_key,
+        column,
+    }
 }
 
 fn store_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {

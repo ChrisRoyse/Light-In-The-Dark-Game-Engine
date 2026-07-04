@@ -8,7 +8,7 @@ use super::*;
 fn text_generation_writes_effect_and_aster_ledger() {
     let root = test_root("happy");
     let _ = fs::remove_dir_all(&root);
-    let state_path = root.join("ledger.json");
+    let state_path = root.join("ledger-legacy.json");
     let aster_dir = root.join("aster");
     let store_root = root.join("store");
     let request = request("issue749-happy", "a fiery explosion with rising embers");
@@ -28,7 +28,6 @@ fn text_generation_writes_effect_and_aster_ledger() {
     let ledger_readback = read_vfx_text_generation_ledger(&aster_dir, "issue749-happy-ledger")
         .unwrap()
         .expect("ledger should exist in Aster");
-    let state_bytes = fs::read(&state_path).unwrap();
     let after = count_store_objects(&store_root);
     println!(
         "issue749 happy after store_objects={} effect={} sha={} ledger_seq={} ledger_sha={} graph_rows={}",
@@ -47,7 +46,7 @@ fn text_generation_writes_effect_and_aster_ledger() {
         "generated.vfx.fire.explosion"
     );
     assert_eq!(effect_readback.sha256, stored.record.content_object_sha256);
-    assert_eq!(ledger_readback.bytes, state_bytes);
+    assert!(!state_path.exists());
     assert_eq!(ledger_readback.record_count, 1);
     assert!(
         stored
@@ -63,7 +62,7 @@ fn text_generation_writes_effect_and_aster_ledger() {
 fn text_generation_rejects_ungrounded_prompt_without_writing() {
     let root = test_root("reject");
     let _ = fs::remove_dir_all(&root);
-    let state_path = root.join("ledger.json");
+    let state_path = root.join("ledger-legacy.json");
     let aster_dir = root.join("aster");
     let store_root = root.join("store");
     let before = count_store_objects(&store_root);
@@ -95,7 +94,7 @@ fn text_generation_rejects_ungrounded_prompt_without_writing() {
 fn text_generation_records_explicit_particle_cap() {
     let root = test_root("cap");
     let _ = fs::remove_dir_all(&root);
-    let state_path = root.join("ledger.json");
+    let state_path = root.join("ledger-legacy.json");
     let aster_dir = root.join("aster");
     let store_root = root.join("store");
     let before = count_store_objects(&store_root);
@@ -112,7 +111,10 @@ fn text_generation_records_explicit_particle_cap() {
         ),
     )
     .unwrap();
-    let parsed = parse_vfx_text_generation_ledger(&fs::read(&state_path).unwrap()).unwrap();
+    let ledger_readback = read_vfx_text_generation_ledger(&aster_dir, "issue749-cap-ledger")
+        .unwrap()
+        .expect("ledger should exist in Aster");
+    let parsed = parse_vfx_text_generation_ledger(&ledger_readback.bytes).unwrap();
     let after = count_store_objects(&store_root);
     println!(
         "issue749 cap after store_objects={} requested={} emitted={} capped={} reason={}",
@@ -129,6 +131,7 @@ fn text_generation_records_explicit_particle_cap() {
     assert_eq!(stored.record.budget.emitted_max_particles, 65_536);
     assert!(stored.record.budget.capped);
     assert!(parsed.records[0].budget.cap_reason.contains("250000"));
+    assert!(!state_path.exists());
 }
 
 fn request(id: &str, prompt: &str) -> VfxTextGenerationRequest {

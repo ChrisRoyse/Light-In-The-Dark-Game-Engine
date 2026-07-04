@@ -11,7 +11,7 @@ fn vfx_library_search_dedup_and_edges_read_real_state() {
         crate::fsv_support::artifact_dir("issue750_vfx_library", "unit").unwrap();
     let _ = fs::remove_dir_all(&root);
     let store_root = root.join("store");
-    let state_path = root.join("ledger.json");
+    let state_path = root.join("ledger-aster");
     let aster_dir = root.join("aster");
 
     let inputs = vec![
@@ -55,7 +55,7 @@ fn vfx_library_search_dedup_and_edges_read_real_state() {
     let readback = read_vfx_library_ledger(&aster_dir, "issue750-library-ledger")
         .unwrap()
         .expect("library ledger should exist");
-    let parsed = parse_vfx_library_ledger(&fs::read(&state_path).unwrap()).unwrap();
+    let parsed = parse_vfx_library_ledger(&readback.bytes).unwrap();
     let after_objects = count_store_objects(&store_root);
     println!(
         "issue750 library after store_objects={} assets={} top_hit={} status={:?} no_match={:?} dedup_pairs={} ledger_sha={}",
@@ -74,6 +74,7 @@ fn vfx_library_search_dedup_and_edges_read_real_state() {
     assert_eq!(search.hits[0].asset_id, "fire-a");
     assert_eq!(no_match.status, VfxLibrarySearchStatus::NoMatches);
     assert_eq!(writeback.bytes, readback.bytes);
+    assert!(!state_path.exists());
     assert_eq!(parsed.index.asset_count, 3);
     assert!(dedup.iter().any(|pair| {
         pair.left_asset_id == "fire-a"
