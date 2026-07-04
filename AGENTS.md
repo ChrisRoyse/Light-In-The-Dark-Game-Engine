@@ -47,11 +47,11 @@
 
 - Future agents should read `docs/deepseek-infisical-context.md` before adding,
   testing, or debugging DeepSeek behavior.
-- Minimum future-agent contract: use the documented Infisical source of truth,
-  inject `GAMEEDITOR_DEEPSEEK_API_KEY` into the process with `infisical run`,
-  call DeepSeek through the documented API contract, verify both Infisical and
-  provider state with the repo wrappers, then update #1343 with sanitized
-  readback. Do not ask the operator for the key again.
+- Minimum future-agent contract: normal build, format, test, and issue work must
+  not run Infisical login, Infisical secret verification, DeepSeek provider
+  verification, or key rotation. Only run the DeepSeek/Infisical wrappers when
+  the active task is explicitly about DeepSeek, Infisical, provider acceptance,
+  or operator-requested key rotation. Do not ask the operator for the key again.
 - Keep this section as policy doctrine; put refreshed source-of-truth evidence
   in `docs/deepseek-infisical-context.md` and #1343, not in duplicated notes.
 - When refreshing DeepSeek evidence, update only
@@ -63,10 +63,12 @@
   provider/API-key pages to find, copy, compare, or replace the key unless the
   operator explicitly asks for provider-side rotation in the current
   conversation.
-- The only valid future-agent workflow is: verify Infisical source-of-truth
-  state, run DeepSeek through Infisical environment injection, verify the real
-  provider response, and update #1343 with sanitized report paths. Do not ask
-  the operator for the key again or create a second secret path/name.
+- The only valid future-agent workflow for explicit DeepSeek/Infisical work is:
+  verify CLI auth first, verify Infisical source-of-truth state only when the
+  task requires it, run DeepSeek through Infisical environment injection only
+  when provider behavior must be proven, and update #1343 with sanitized report
+  paths. Do not ask the operator for the key again or create a second secret
+  path/name. Routine test suites must never depend on this workflow.
 - Infisical is the authoritative source of truth for the GameEditor DeepSeek
   key. If local state, docs, shell env, or provider UI disagree, trust
   Infisical only and update the active GitHub issue with sanitized evidence.
@@ -98,14 +100,17 @@
 - To run a command with the key, use Infisical injection:
   `infisical run --projectId=c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5 --env=prod --path=/gameeditor -- <command>`.
 - To verify the key without leaking it, use the repo wrapper:
-  `scripts/verify-infisical-secret.ps1`. It prints/writes only sanitized
-  presence, length, and hash readbacks and fails closed on missing/empty
-  secrets, wrong paths, CLI errors, or injection mismatch.
+  `scripts/verify-infisical-secret.ps1`. This wrapper is manual-only and must
+  not be wired into normal tests, format gates, CI, or unrelated issue work. It
+  prints/writes only sanitized presence, length, and hash readbacks and fails
+  closed on unauthenticated CLI state, missing/empty secrets, wrong paths, CLI
+  errors, or injection mismatch.
 - To verify the provider path without leaking the key, use
-  `scripts/verify-deepseek-api.ps1`. It injects the key through Infisical, sends
-  a minimal real chat-completions request, validates the response schema and
-  exact sentinel output, writes a sanitized report, and reads that report back
-  from disk.
+  `scripts/verify-deepseek-api.ps1`. This wrapper is manual-only and must not be
+  wired into normal tests, format gates, CI, or unrelated issue work. It injects
+  the key through Infisical, sends a minimal real chat-completions request,
+  validates the response schema and exact sentinel output, writes a sanitized
+  report, and reads that report back from disk.
 - To rotate the key after explicit operator instruction, use
   `scripts/set-infisical-secret-from-env.ps1` with the new value supplied by an
   owned process environment variable. The script fails closed on invalid

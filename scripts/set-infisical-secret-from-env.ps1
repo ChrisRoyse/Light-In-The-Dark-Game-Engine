@@ -29,6 +29,9 @@ $timestamp = Get-Date -Format "yyyyMMdd-HHmmss-fff"
 $safeSecretName = $SecretName -replace "[^A-Za-z0-9_.-]", "_"
 $reportPath = Join-Path $reportRoot ("infisical-secret-set-{0}-{1}.json" -f $safeSecretName, $timestamp)
 $startedAtUtc = [DateTimeOffset]::UtcNow
+$authRead = $null
+
+$env:INFISICAL_DISABLE_UPDATE_CHECK = "true"
 
 function Stop-WithCode {
     param(
@@ -64,7 +67,17 @@ function Get-Sha256FileHex {
         [string]$Path
     )
 
-    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [System.IO.File]::OpenRead($Path)
+        try {
+            return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace("-", "").ToLowerInvariant()
+        } finally {
+            $stream.Dispose()
+        }
+    } finally {
+        $sha.Dispose()
+    }
 }
 
 function Protect-Text {
@@ -101,6 +114,53 @@ function ConvertTo-CommandLineArgument {
     return '"' + $Value.Replace('\', '\\').Replace('"', '\"') + '"'
 }
 
+function Invoke-NativeCapture {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Command,
+
+        [Parameter(Mandatory = $true)]
+        [string[]]$Arguments
+    )
+
+    $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
+    $startInfo.FileName = $Command
+    $startInfo.Arguments = (($Arguments | ForEach-Object { ConvertTo-CommandLineArgument -Value $_ }) -join " ")
+    $startInfo.WorkingDirectory = $repoRoot
+    $startInfo.UseShellExecute = $false
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.RedirectStandardError = $true
+    $startInfo.CreateNoWindow = $true
+
+    $process = [System.Diagnostics.Process]::new()
+    $process.StartInfo = $startInfo
+    if (-not $process.Start()) {
+        Stop-WithCode -Code "INFISICAL_SET_PROCESS_START_FAILED" -Message "Failed to start $Command."
+    }
+    $stdout = $process.StandardOutput.ReadToEnd()
+    $stderr = $process.StandardError.ReadToEnd()
+    $process.WaitForExit()
+    $nativeExitCode = $process.ExitCode
+    $process.Dispose()
+
+    $lines = New-Object System.Collections.ArrayList
+    foreach ($line in @($stdout -split "\r?\n")) {
+        if ($line.Length -gt 0) {
+            [void]$lines.Add($line)
+        }
+    }
+    foreach ($line in @($stderr -split "\r?\n")) {
+        if ($line.Length -gt 0) {
+            [void]$lines.Add($line)
+        }
+    }
+
+    return [pscustomobject]@{
+        exit_code = $nativeExitCode
+        lines = @($lines)
+    }
+}
+
 function Assert-Inputs {
     if ([string]::IsNullOrWhiteSpace($ProjectId)) {
         Stop-WithCode -Code "INFISICAL_SET_INVALID_PROJECT_ID" -Message "ProjectId must be non-empty."
@@ -116,6 +176,35 @@ function Assert-Inputs {
     }
     if ($ValueEnvVar -notmatch "^[A-Za-z_][A-Za-z0-9_]*$") {
         Stop-WithCode -Code "INFISICAL_SET_INVALID_VALUE_ENV_VAR" -Message "ValueEnvVar must be a valid environment variable name."
+    }
+}
+
+function Test-InfisicalAuthentication {
+    if (-not [string]::IsNullOrWhiteSpace($env:INFISICAL_TOKEN)) {
+        return [pscustomobject]@{
+            status = "passed"
+            auth_source = "INFISICAL_TOKEN"
+            exit_code = 0
+            output_tail = @()
+        }
+    }
+
+    $result = Invoke-NativeCapture -Command $InfisicalExecutable -Arguments @("login", "status", "--silent")
+    if ($result.exit_code -ne 0) {
+        return [pscustomobject]@{
+            status = "failed"
+            error_code = "INFISICAL_SET_AUTH_REQUIRED"
+            exit_code = $result.exit_code
+            auth_source = "none"
+            output_tail = @($result.lines | Select-Object -Last 20 | ForEach-Object { Protect-Text -Text $_ })
+        }
+    }
+
+    return [pscustomobject]@{
+        status = "passed"
+        auth_source = "cli_keyring"
+        exit_code = $result.exit_code
+        output_tail = @($result.lines | Select-Object -Last 20 | ForEach-Object { Protect-Text -Text $_ })
     }
 }
 
@@ -158,6 +247,12 @@ try {
     }
     $cliVersion = (($versionStdout, $versionStderr -join "`n") -split "\r?\n" | Select-Object -First 1).Trim()
     $versionProcess.Dispose()
+
+    $authRead = Test-InfisicalAuthentication
+    if ($authRead.status -ne "passed") {
+        $authCode = if ($authRead.error_code) { [string]$authRead.error_code } else { "INFISICAL_SET_AUTH_REQUIRED" }
+        Stop-WithCode -Code $authCode -Message "Infisical CLI is not authenticated. Run 'infisical login' in an interactive terminal or provide INFISICAL_TOKEN; the setter will not trigger browser login."
+    }
 
     $pipeName = "gameeditor_secret_set_" + ([Guid]::NewGuid().ToString("N"))
     $pipePath = "\\.\pipe\$pipeName"
@@ -257,6 +352,7 @@ try {
         error_code = $errorCode
         error_message = $errorMessage
         cli_version = $cliVersion
+        auth_read = $authRead
         project_id = $ProjectId
         environment = $Environment
         secret_path = $SecretPath

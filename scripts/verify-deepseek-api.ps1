@@ -30,6 +30,9 @@ New-Item -ItemType Directory -Force -Path $reportRoot | Out-Null
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss-fff"
 $reportPath = Join-Path $reportRoot ("deepseek-api-verify-{0}.json" -f $timestamp)
 $startedAtUtc = [DateTimeOffset]::UtcNow
+$authRead = $null
+
+$env:INFISICAL_DISABLE_UPDATE_CHECK = "true"
 
 function Stop-WithCode {
     param(
@@ -50,7 +53,17 @@ function Get-Sha256FileHex {
         [string]$Path
     )
 
-    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [System.IO.File]::OpenRead($Path)
+        try {
+            return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace("-", "").ToLowerInvariant()
+        } finally {
+            $stream.Dispose()
+        }
+    } finally {
+        $sha.Dispose()
+    }
 }
 
 function ConvertTo-CommandLineArgument {
@@ -167,6 +180,35 @@ function Assert-Inputs {
     }
     if ($Model -notin @("deepseek-v4-flash", "deepseek-v4-pro")) {
         Stop-WithCode -Code "DEEPSEEK_VERIFY_INVALID_MODEL" -Message "Use a current DeepSeek V4 model id."
+    }
+}
+
+function Test-InfisicalAuthentication {
+    if (-not [string]::IsNullOrWhiteSpace($env:INFISICAL_TOKEN)) {
+        return [pscustomobject]@{
+            status = "passed"
+            auth_source = "INFISICAL_TOKEN"
+            exit_code = 0
+            output_tail = @()
+        }
+    }
+
+    $result = Invoke-NativeCapture -Command $InfisicalExecutable -Arguments @("login", "status", "--silent")
+    if ($result.exit_code -ne 0) {
+        return [pscustomobject]@{
+            status = "failed"
+            error_code = "DEEPSEEK_VERIFY_INFISICAL_AUTH_REQUIRED"
+            exit_code = $result.exit_code
+            auth_source = "none"
+            output_tail = Get-OutputTail -Lines $result.lines
+        }
+    }
+
+    return [pscustomobject]@{
+        status = "passed"
+        auth_source = "cli_keyring"
+        exit_code = $result.exit_code
+        output_tail = Get-OutputTail -Lines $result.lines
     }
 }
 
@@ -374,6 +416,12 @@ try {
     }
     $cliVersion = (($versionResult.lines | Select-Object -First 1) -join "").Trim()
 
+    $authRead = Test-InfisicalAuthentication
+    if ($authRead.status -ne "passed") {
+        $authCode = if ($authRead.error_code) { [string]$authRead.error_code } else { "DEEPSEEK_VERIFY_INFISICAL_AUTH_REQUIRED" }
+        Stop-WithCode -Code $authCode -Message "Infisical CLI is not authenticated. Run 'infisical login' in an interactive terminal or provide INFISICAL_TOKEN; provider verification is manual-only and must not attempt browser login."
+    }
+
     $previousSecretName = $env:GAMEEDITOR_DEEPSEEK_VERIFY_SECRET_NAME
     $previousModel = $env:GAMEEDITOR_DEEPSEEK_VERIFY_MODEL
     $previousExpected = $env:GAMEEDITOR_DEEPSEEK_VERIFY_EXPECTED
@@ -448,6 +496,7 @@ try {
         environment = $Environment
         secret_path = $SecretPath
         secret_name = $SecretName
+        auth_read = $authRead
         provider = "deepseek"
         model = $Model
         expected_content = $ExpectedContent

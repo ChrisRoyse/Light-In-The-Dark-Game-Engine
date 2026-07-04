@@ -153,4 +153,7 @@ foreach ($step in $steps) {
 $sideStoreGate = Join-Path $PSScriptRoot "check-calyx-side-store-eradication.ps1"
 Invoke-PowerShellGateStep -Name "calyx-side-store-eradication" -ScriptPath $sideStoreGate
 
-Write-Host "FORMAT_GATE_OK all_steps=$($steps.Count + 1)"
+$deepseekManualGate = Join-Path $PSScriptRoot "check-deepseek-verification-is-manual.ps1"
+Invoke-PowerShellGateStep -Name "deepseek-verification-manual-only" -ScriptPath $deepseekManualGate
+
+Write-Host "FORMAT_GATE_OK all_steps=$($steps.Count + 2)"

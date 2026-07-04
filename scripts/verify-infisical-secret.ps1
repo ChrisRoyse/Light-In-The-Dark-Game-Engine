@@ -37,7 +37,10 @@ $exitCode = 1
 $secretValue = $null
 $directRead = $null
 $injectionRead = $null
+$authRead = $null
 $cliVersion = $null
+
+$env:INFISICAL_DISABLE_UPDATE_CHECK = "true"
 
 function Stop-WithCode {
     param(
@@ -188,6 +191,35 @@ function Assert-Inputs {
     }
     if ($SecretName -notmatch "^[A-Za-z_][A-Za-z0-9_]*$") {
         Stop-WithCode -Code "INFISICAL_VERIFY_INVALID_SECRET_NAME" -Message "SecretName must be a valid environment variable name."
+    }
+}
+
+function Test-InfisicalAuthentication {
+    if (-not [string]::IsNullOrWhiteSpace($env:INFISICAL_TOKEN)) {
+        return [pscustomobject]@{
+            status = "passed"
+            auth_source = "INFISICAL_TOKEN"
+            exit_code = 0
+            output_tail = @()
+        }
+    }
+
+    $result = Invoke-NativeCapture -Command $InfisicalExecutable -Arguments @("login", "status", "--silent")
+    if ($result.exit_code -ne 0) {
+        return [pscustomobject]@{
+            status = "failed"
+            error_code = "INFISICAL_VERIFY_AUTH_REQUIRED"
+            exit_code = $result.exit_code
+            auth_source = "none"
+            output_tail = Get-OutputTail -Lines $result.lines
+        }
+    }
+
+    return [pscustomobject]@{
+        status = "passed"
+        auth_source = "cli_keyring"
+        exit_code = $result.exit_code
+        output_tail = Get-OutputTail -Lines $result.lines
     }
 }
 
@@ -367,6 +399,12 @@ try {
     }
     $cliVersion = (($versionResult.lines | Select-Object -First 1) -join "").Trim()
 
+    $authRead = Test-InfisicalAuthentication
+    if ($authRead.status -ne "passed") {
+        $authCode = if ($authRead.error_code) { [string]$authRead.error_code } else { "INFISICAL_VERIFY_AUTH_REQUIRED" }
+        Stop-WithCode -Code $authCode -Message "Infisical CLI is not authenticated. Run 'infisical login' in an interactive terminal or provide INFISICAL_TOKEN; do not rotate or test DeepSeek until this preflight passes."
+    }
+
     $directRead = Read-InfisicalSecret
     if ($directRead.status -ne "passed") {
         $directCode = if ($directRead.error_code) { [string]$directRead.error_code } else { "INFISICAL_VERIFY_GET_FAILED" }
@@ -403,6 +441,7 @@ try {
         environment = $Environment
         secret_path = $SecretPath
         secret_name = $SecretName
+        auth_read = $authRead
         direct_read = $directRead
         injection_read = $injectionRead
         report_path = $reportPath

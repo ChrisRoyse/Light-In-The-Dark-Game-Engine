@@ -1,7 +1,7 @@
 # GameEditor DeepSeek Infisical Context
 
 Updated: 2026-07-04. Latest source-of-truth verification: 2026-07-04
-12:41 -05:00. Latest doctrine refresh: 2026-07-04 12:41 -05:00.
+14:26 -05:00. Latest doctrine refresh: 2026-07-04 14:26 -05:00.
 
 ## Source Of Truth
 
@@ -11,13 +11,14 @@ provider/API-key pages to find, copy, compare, or replace it unless the operator
 explicitly asks for provider-side rotation in the current conversation.
 
 On 2026-07-03, the operator-provided key was rotated to the same Infisical
-source of truth. Later operator-provided values, including the explicit
-2026-07-04 09:38 -05:00 refresh, were written through the same wrapper and
-matched the stored Infisical hash. A 2026-07-04 12:37 -05:00 refresh verified
-the same stored source of truth through direct Infisical readback,
-injected-process readback, Synapse job-state readback, and a real DeepSeek
-provider request. Treat Infisical storage/injection and provider acceptance as
-settled unless a future verification run regresses.
+source of truth. Later operator-provided values, including explicit
+2026-07-04 refreshes, were written through the same wrapper and matched the
+stored Infisical hash. A 2026-07-04 14:26 -05:00 refresh verified the stored
+source of truth through direct Infisical readback, injected-process readback, a
+real DeepSeek provider request, and a local regression gate proving routine
+test/format paths do not call Infisical or DeepSeek verification. Treat
+Infisical storage/injection and provider acceptance as settled unless a future
+manual verification run regresses.
 
 Do not store the key in repo files, issue comments, screenshots, shell history,
 Codex memory, local env files, command transcripts, test fixtures, temporary
@@ -58,9 +59,10 @@ Infisical through a named pipe and persists only a sanitized report. This
 Infisical CLI version can echo the raw secret in `secrets set` output, so do
 not call raw `infisical secrets set KEY=value` or capture unsanitized set
 output. Then immediately run `scripts\verify-infisical-secret.ps1` and
-`scripts\verify-deepseek-api.ps1`. Update #1343 or the active issue only with
-sanitized report paths, hashes, status codes, request ids, model ids, and error
-codes.
+`scripts\verify-deepseek-api.ps1` as manual FSV for that rotation only, after
+`infisical login status --silent` passes. These commands must not be added to
+normal test suites. Update #1343 or the active issue only with sanitized report
+paths, hashes, status codes, request ids, model ids, and error codes.
 
 ## Future Agent Contract
 
@@ -71,17 +73,27 @@ For any future GameEditor DeepSeek work, use this exact operating model:
 2. Do not ask the operator for the key again and do not open DeepSeek provider
    key pages unless the operator explicitly asks for provider-side rotation in
    the current conversation.
-3. Verify secret-manager state with `scripts\verify-infisical-secret.ps1`
-   before wiring, testing, or debugging code that needs DeepSeek.
-4. Run every key-consuming command through the documented `infisical run`
+3. Do not run `scripts\verify-infisical-secret.ps1`,
+   `scripts\verify-deepseek-api.ps1`, `scripts\set-infisical-secret-from-env.ps1`,
+   `infisical login`, `infisical run`, or `infisical secrets` from normal build,
+   format, test, CI, or unrelated issue work. These are manual-only operations
+   for explicit DeepSeek/Infisical verification or operator-requested rotation.
+4. When explicit DeepSeek/Infisical work is required, first confirm CLI auth
+   with `infisical login status --silent` in an already-authenticated shell.
+   If it fails, stop with a sanitized issue update; do not start browser login
+   loops or ask for another DeepSeek key.
+5. Verify secret-manager state with `scripts\verify-infisical-secret.ps1` only
+   when the active task requires secret-manager evidence.
+6. Run every key-consuming command through the documented `infisical run`
    command so `GAMEEDITOR_DEEPSEEK_API_KEY` exists only in that child process.
-5. Use only the documented OpenAI-compatible DeepSeek chat-completions contract:
+7. Use only the documented OpenAI-compatible DeepSeek chat-completions contract:
    bearer auth, base URL `https://api.deepseek.com`, endpoint
    `/chat/completions`, and model id `deepseek-v4-flash` or
    `deepseek-v4-pro`.
-6. Verify provider acceptance separately with `scripts\verify-deepseek-api.ps1`.
-   A passing Infisical check is not provider proof.
-7. Update #1343 or the active issue with sanitized report paths, hashes, HTTP
+8. Verify provider acceptance separately with `scripts\verify-deepseek-api.ps1`
+   only when provider behavior must be proven. A passing Infisical check is not
+   provider proof.
+9. Update #1343 or the active issue with sanitized report paths, hashes, HTTP
    status, request id, model, and failure code. Never include raw key material.
 
 Implementation must fail closed. Missing/empty env var, Infisical failure,
@@ -95,19 +107,31 @@ when the behavior under test requires DeepSeek.
 ## Agent Runbook
 
 1. Read this file and the `AI Provider Secrets` section in `AGENTS.md`.
-2. Run `scripts\verify-infisical-secret.ps1` before any DeepSeek work.
-3. Run the real command through `infisical run ... -- <command>`.
-4. For provider/API behavior, run `scripts\verify-deepseek-api.ps1` and trust
-   only its sanitized persisted report plus readback.
-5. If Infisical verification fails, fix Infisical access/path/config; do not
+2. For normal repo work, do not run any DeepSeek/Infisical verification or
+   rotation script. The normal test/format gate has a local regression check
+   that prevents those scripts from being wired into routine test paths.
+3. For explicit DeepSeek/Infisical work, run `infisical login status --silent`
+   first. If it reports unauthenticated, stop and update #1343 with sanitized
+   evidence; do not trigger browser login from an agent shell.
+4. Run `scripts\verify-infisical-secret.ps1` only when secret-manager evidence is
+   required by the active task.
+5. Run the real command through `infisical run ... -- <command>`.
+6. For provider/API behavior, run `scripts\verify-deepseek-api.ps1` only when
+   provider acceptance must be proven and trust only its sanitized persisted
+   report plus readback.
+7. If Infisical verification fails, fix Infisical access/path/config; do not
    continue with local env values.
-6. If DeepSeek returns HTTP 401, update #1343 or the active issue with
+8. If DeepSeek returns HTTP 401, update #1343 or the active issue with
    sanitized evidence. Do not hunt for a different key or open provider key
    pages unless the operator explicitly asks for rotation.
 
 ## Verification Commands
 
-Run the presence and injection check first:
+These commands are manual-only. Do not wire them into `cargo test`, format
+checks, CI, or unrelated issue verification. Run them only for explicit
+DeepSeek/Infisical work after `infisical login status --silent` passes.
+
+Run the presence and injection check when secret-manager evidence is required:
 
 ```powershell
 scripts\verify-infisical-secret.ps1
@@ -120,7 +144,7 @@ environment variable for that owned shell and run the named-pipe wrapper:
 scripts\set-infisical-secret-from-env.ps1
 ```
 
-Run the provider check before wiring or debugging DeepSeek behavior:
+Run the provider check only when provider/API behavior must be proven:
 
 ```powershell
 scripts\verify-deepseek-api.ps1
@@ -134,9 +158,9 @@ secret value.
 Latest Infisical source-of-truth readback:
 
 - Report:
-  `target\fsv\deepseek_rotation_20260704-latest-user-verify-20260704-123739\before-infisical\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260704-123739-977.json`
+  `target\fsv\deepseek_rotation_20260704-user-key-refresh-20260704-141142\after-edges-infisical\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260704-142457-357.json`
 - SHA256:
-  `d6e9496022c4f5b7ae9f57a322dd1b8af9b727b936344c9d0717bd98dddd68c4`
+  `b75e04727be64cd738e5b61e29c36e34e9caa39399601f9003bf5dce02ed7013`
 - Status: `passed`
 - Secret source: project id `c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5`,
   environment `prod`, path `/gameeditor`, name
@@ -144,26 +168,26 @@ Latest Infisical source-of-truth readback:
 - Sanitized readback: present, non-empty, direct Infisical read and injected
   process value hashes match, value length `35`, hash prefix `539228bca0bb`,
   and neither the direct read nor injected process printed the raw secret
-- CLI readback: `infisical version 0.43.96`
+- Auth readback: CLI keyring authenticated; `infisical version 0.43.96`
 
 Latest Infisical write readback:
 
 - Report:
-  `target\fsv\deepseek_rotation_20260704-operator-refresh-4\set\infisical-secret-set-GAMEEDITOR_DEEPSEEK_API_KEY-20260704-093807-066.json`
+  `target\fsv\deepseek_rotation_20260704-user-key-refresh-20260704-141142\set\infisical-secret-set-GAMEEDITOR_DEEPSEEK_API_KEY-20260704-142217-921.json`
 - SHA256:
-  `eee9d695a050ec230abfaae8d0d6874b11548e2f15a399ae06195f68c67912f3`
+  `81b9f602c2be09a3b2fe8fc159dea1d588a82f8213232152bd99fd148cbfbf3c`
 - Status: `passed`
 - Sanitized readback: wrapper set exit code `0`, value length `35`, hash prefix
-  `539228bca0bb`, raw key not in command line, the submitted value matched the
-  stored Infisical value, and Infisical CLI set output contained the raw value
-  but the wrapper sanitized it and did not persist it.
+  `539228bca0bb`, raw key not in command line, Infisical CLI set output
+  contained the raw value internally, and the wrapper sanitized it and did not
+  persist it.
 
 Latest DeepSeek provider acceptance readback:
 
 - Report:
-  `target\fsv\deepseek_rotation_20260704-latest-user-verify-20260704-123739\provider-after-readback\deepseek-api-verify-20260704-123743-879.json`
+  `target\fsv\deepseek_rotation_20260704-user-key-refresh-20260704-141142\provider-after-final-script\deepseek-api-verify-20260704-142654-130.json`
 - SHA256:
-  `317df020bcf0dd4c1b3c9c8ce0a24ce515035b82a2e9a6c8345fb7f14d261dde`
+  `66d2aafad9d4c8e86e2b641d1cdf185aed34c347f5b35e28bf31baff80fc7259`
 - Status: `passed`
 - Error: none
 - HTTP status: `200`
@@ -171,53 +195,46 @@ Latest DeepSeek provider acceptance readback:
 - Model: `deepseek-v4-flash`
 - Sanitized provider readback: exact sentinel `GAMEEDITOR_DEEPSEEK_OK`,
   response schema accepted, positive token usage, and `raw_secret_printed=false`.
-- Response id: `91d326b6-2ea8-4b58-9f74-dbfe6a15a654`
 - Interpretation: Infisical is settled, injection works, and DeepSeek accepts
   the stored operator-provided key.
 
 Latest fail-closed edge readbacks:
 
 - Summary:
-  `target\fsv\deepseek_rotation_20260704-latest-user-verify-20260704-123739\edges-current\deepseek-edge-audit-summary.json`
+  `target\fsv\deepseek_rotation_20260704-user-key-refresh-20260704-141142\manual-deepseek-infisical-permanent-fix-summary.json`
 - SHA256:
-  `5db2163c8e41ad393e5f90ece11b8030198ee95ee3597f3bd0bd491e39756b6d`
-- Status: `passed`, failed edge count `0`
+  `da2d3a91bc1267c71d8d8e5f14201fe988c68ca4ba42380ec166f7a6c99ed742`
+- Status: `passed`, raw DeepSeek-key-shaped matches `0`
+- Safe synthetic routine gate input passed with finding count `0`.
+- Forbidden synthetic routine wiring to `scripts\verify-deepseek-api.ps1`
+  failed closed with `DEEPSEEK_MANUAL_GATE_FORBIDDEN_ROUTINE_WIRING`.
+- Missing synthetic routine path failed closed with a persisted path-missing
+  finding.
 - Missing rotation environment variable failed closed with
-  `INFISICAL_SET_VALUE_MISSING`; before and after Infisical readbacks showed
-  the same hash prefix `539228bca0bb`.
-- Invalid non-absolute Infisical path failed closed with
-  `INFISICAL_VERIFY_INVALID_PATH`; before and after Infisical readbacks showed the
-  same hash prefix `539228bca0bb`.
+  `INFISICAL_SET_VALUE_MISSING`.
 - Legacy model id `deepseek-chat` failed closed with
-  `DEEPSEEK_VERIFY_INVALID_MODEL`; before and after Infisical readbacks showed
-  the same hash prefix `539228bca0bb`.
+  `DEEPSEEK_VERIFY_INVALID_MODEL` before any provider request.
+- Infisical readback after all failed edges still showed hash prefix
+  `539228bca0bb` and direct/injected hash agreement.
 
 Latest Synapse/source-of-truth readback:
 
-- Synapse shell job `019f2e38-77fe-75a3-af09-a7716950ac7a` inspected the
-  latest verification tree. Synapse redacted the long PowerShell command
-  argument in persisted job metadata and returned the persisted job-state
-  readback.
-- A local edge audit ran the three expected fail-closed cases and persisted
-  before/action/after reports with unchanged before/after Infisical hash
-  prefixes.
-- Synapse final readback returned `status=passed`, `raw_matches=0`,
-  `provider_http=200`, `provider_actual=GAMEEDITOR_DEEPSEEK_OK`, and
-  `edge_failed_count=0`.
+- Synapse shell job `019f2e94-e4b4-7b02-855e-f5d623925e42` ran the named-pipe
+  setter with only the environment variable name visible in persisted job
+  metadata. Synapse redacted command metadata, reported `env_keys` only, and
+  returned exit code `0`.
+- Local manual FSV readbacks returned `status=passed`, `raw_matches=0`,
+  `provider_http=200`, and `provider_actual=GAMEEDITOR_DEEPSEEK_OK`.
 - Consolidated summary:
-  `target\fsv\deepseek_rotation_20260704-latest-user-verify-20260704-123739\manual-latest-user-deepseek-fsv-summary.json`
+  `target\fsv\deepseek_rotation_20260704-user-key-refresh-20260704-141142\manual-deepseek-infisical-permanent-fix-summary.json`
   with SHA256
-  `8cdab99186507f7d49b73a3ca2215225462381521e1ba08823263c37b0f1f7f3`.
+  `da2d3a91bc1267c71d8d8e5f14201fe988c68ca4ba42380ec166f7a6c99ed742`.
 - The current verification tree is
-  `target\fsv\deepseek_rotation_20260704-latest-user-verify-20260704-123739`.
-  It contains the direct/injected Infisical readback, provider report, edge
-  audit summary, consolidated summary, and Synapse persisted job-state readback.
-- Readback confirmed the stored value hash is `539228bca0bb`, direct and
-  injected value hashes match, the provider report passed with HTTP `200` and
-  exact sentinel `GAMEEDITOR_DEEPSEEK_OK`, the three edge scenarios persisted
-  expected fail-closed error codes without changing Infisical state, raw secret
-  printed flags are false, and DeepSeek-key-shaped matches are `0` across
-  tracked source/docs/scripts plus the current FSV tree.
+  `target\fsv\deepseek_rotation_20260704-user-key-refresh-20260704-141142`.
+  It contains the direct/injected Infisical readbacks, provider reports, routine
+  manual-only gate reports, edge reports, and the consolidated summary.
+- `scripts\check-format.ps1` passed with `25` steps and ran the local-only
+  `deepseek-verification-manual-only` gate with finding count `0`.
 
 ## API Contract
 
