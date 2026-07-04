@@ -20,6 +20,7 @@ pub mod runtime;
 pub mod spec;
 pub mod structured_hot_reload;
 pub mod structured_ingest;
+pub mod structured_lens_maximizer;
 pub mod structured_panel;
 pub mod structured_world_ingest;
 pub mod swap;
@@ -136,6 +137,10 @@ pub use spec::{FastembedBgem3Output, LensHealth, LensRuntime, LensSpec};
 pub use structured_hot_reload::{StructuredEditReingestReport, reingest_structured_record_edit};
 pub use structured_ingest::{
     STRUCTURED_INGEST_ACTOR, StructuredIngestCommit, ingest_structured_records,
+};
+pub use structured_lens_maximizer::{
+    LensCountCandidateReport, LensCountDdaReport, LensCountMaximizerConfig,
+    LensCountMaximizerOutput, maximize_materialized_lens_count, maximize_structured_lens_count,
 };
 pub use structured_panel::{
     STRUCTURED_TEXT_EMBEDDING_LENS, StructuredFieldLensDecision, StructuredFieldRoute,
