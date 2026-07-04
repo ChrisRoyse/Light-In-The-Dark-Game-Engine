@@ -1,7 +1,7 @@
 # GameEditor DeepSeek Infisical Context
 
 Updated: 2026-07-04. Latest source-of-truth verification: 2026-07-04
-09:40 -05:00. Latest doctrine refresh: 2026-07-04 09:40 -05:00.
+12:41 -05:00. Latest doctrine refresh: 2026-07-04 12:41 -05:00.
 
 ## Source Of Truth
 
@@ -13,9 +13,10 @@ explicitly asks for provider-side rotation in the current conversation.
 On 2026-07-03, the operator-provided key was rotated to the same Infisical
 source of truth. Later operator-provided values, including the explicit
 2026-07-04 09:38 -05:00 refresh, were written through the same wrapper and
-matched the stored Infisical hash. The post-refresh direct-read,
-injected-process read, Synapse artifact readback, and real DeepSeek provider
-reports all pass. Treat Infisical storage/injection and provider acceptance as
+matched the stored Infisical hash. A 2026-07-04 12:37 -05:00 refresh verified
+the same stored source of truth through direct Infisical readback,
+injected-process readback, Synapse job-state readback, and a real DeepSeek
+provider request. Treat Infisical storage/injection and provider acceptance as
 settled unless a future verification run regresses.
 
 Do not store the key in repo files, issue comments, screenshots, shell history,
@@ -133,9 +134,9 @@ secret value.
 Latest Infisical source-of-truth readback:
 
 - Report:
-  `target\fsv\deepseek_rotation_20260704-operator-refresh-4\after-infisical\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260704-093813-969.json`
+  `target\fsv\deepseek_rotation_20260704-latest-user-verify-20260704-123739\before-infisical\infisical-secret-verify-GAMEEDITOR_DEEPSEEK_API_KEY-20260704-123739-977.json`
 - SHA256:
-  `9c621c85d809e63ad930e25f0b86af97f5cb5e2c1f84a2f050ea02f148d1db52`
+  `d6e9496022c4f5b7ae9f57a322dd1b8af9b727b936344c9d0717bd98dddd68c4`
 - Status: `passed`
 - Secret source: project id `c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5`,
   environment `prod`, path `/gameeditor`, name
@@ -160,9 +161,9 @@ Latest Infisical write readback:
 Latest DeepSeek provider acceptance readback:
 
 - Report:
-  `target\fsv\deepseek_rotation_20260704-operator-refresh-4\provider-after-rotation\deepseek-api-verify-20260704-093814-169.json`
+  `target\fsv\deepseek_rotation_20260704-latest-user-verify-20260704-123739\provider-after-readback\deepseek-api-verify-20260704-123743-879.json`
 - SHA256:
-  `02be11440bfd4d39121115fdbb53711fd1cc33863b464fdaa6e8e7849623bd16`
+  `317df020bcf0dd4c1b3c9c8ce0a24ce515035b82a2e9a6c8345fb7f14d261dde`
 - Status: `passed`
 - Error: none
 - HTTP status: `200`
@@ -170,22 +171,22 @@ Latest DeepSeek provider acceptance readback:
 - Model: `deepseek-v4-flash`
 - Sanitized provider readback: exact sentinel `GAMEEDITOR_DEEPSEEK_OK`,
   response schema accepted, positive token usage, and `raw_secret_printed=false`.
-- Response id: `7dffe66f-8d01-4134-901c-c383fa2556a7`
+- Response id: `91d326b6-2ea8-4b58-9f74-dbfe6a15a654`
 - Interpretation: Infisical is settled, injection works, and DeepSeek accepts
   the stored operator-provided key.
 
 Latest fail-closed edge readbacks:
 
 - Summary:
-  `target\fsv\deepseek_rotation_20260704-operator-refresh-4\edges\deepseek-edge-audit-summary.json`
+  `target\fsv\deepseek_rotation_20260704-latest-user-verify-20260704-123739\edges-current\deepseek-edge-audit-summary.json`
 - SHA256:
-  `091454700ef2d5855facb8684450e7f0ede34b17c4152a6c560fc3904d608fa2`
+  `5db2163c8e41ad393e5f90ece11b8030198ee95ee3597f3bd0bd491e39756b6d`
 - Status: `passed`, failed edge count `0`
 - Missing rotation environment variable failed closed with
   `INFISICAL_SET_VALUE_MISSING`; before and after Infisical readbacks showed
   the same hash prefix `539228bca0bb`.
 - Invalid non-absolute Infisical path failed closed with
-  `INFISICAL_SET_INVALID_PATH`; before and after Infisical readbacks showed the
+  `INFISICAL_VERIFY_INVALID_PATH`; before and after Infisical readbacks showed the
   same hash prefix `539228bca0bb`.
 - Legacy model id `deepseek-chat` failed closed with
   `DEEPSEEK_VERIFY_INVALID_MODEL`; before and after Infisical readbacks showed
@@ -193,34 +194,30 @@ Latest fail-closed edge readbacks:
 
 Latest Synapse/source-of-truth readback:
 
-- Synapse shell job `019f2d92-c38f-7ee2-b17a-4ca831b3b7c1` inspected the
+- Synapse shell job `019f2e38-77fe-75a3-af09-a7716950ac7a` inspected the
   latest verification tree. Synapse redacted the long PowerShell command
-  argument in persisted job metadata and wrote/read a sanitized final artifact.
+  argument in persisted job metadata and returned the persisted job-state
+  readback.
 - A local edge audit ran the three expected fail-closed cases and persisted
   before/action/after reports with unchanged before/after Infisical hash
   prefixes.
 - Synapse final readback returned `status=passed`, `raw_matches=0`,
   `provider_http=200`, `provider_actual=GAMEEDITOR_DEEPSEEK_OK`, and
   `edge_failed_count=0`.
-- Synapse readback artifact:
-  `target\fsv\deepseek_rotation_20260704-operator-refresh-4\synapse-final-readback.json`
-  with SHA256
-  `d33211d99f07aeaddc7ea9369155f796c3954ab77de078352830660b07cb1585`.
 - Consolidated summary:
-  `target\fsv\deepseek_rotation_20260704-operator-refresh-4\manual-rotation-fsv-summary.json`
+  `target\fsv\deepseek_rotation_20260704-latest-user-verify-20260704-123739\manual-latest-user-deepseek-fsv-summary.json`
   with SHA256
-  `33658ef64d3dd382252a410b5447086770bd96c2c3cc579aebdd641ab5bcc94f`.
+  `8cdab99186507f7d49b73a3ca2215225462381521e1ba08823263c37b0f1f7f3`.
 - The current verification tree is
-  `target\fsv\deepseek_rotation_20260704-operator-refresh-4`. It contains the
-  Infisical wrapper set report, the post-write Infisical direct/injected
-  readback, the provider report, the edge audit summary, and the final Synapse
-  readback.
-- Readback confirmed the latest submitted value hash is `539228bca0bb`, direct
-  and injected value hashes match, the provider report passed with HTTP `200`
-  and exact sentinel `GAMEEDITOR_DEEPSEEK_OK`, the three edge scenarios
-  persisted expected fail-closed error codes without changing Infisical state,
-  raw secret printed flags are false, and DeepSeek-key-shaped matches are `0`
-  across tracked source/docs/scripts plus the current FSV tree.
+  `target\fsv\deepseek_rotation_20260704-latest-user-verify-20260704-123739`.
+  It contains the direct/injected Infisical readback, provider report, edge
+  audit summary, consolidated summary, and Synapse persisted job-state readback.
+- Readback confirmed the stored value hash is `539228bca0bb`, direct and
+  injected value hashes match, the provider report passed with HTTP `200` and
+  exact sentinel `GAMEEDITOR_DEEPSEEK_OK`, the three edge scenarios persisted
+  expected fail-closed error codes without changing Infisical state, raw secret
+  printed flags are false, and DeepSeek-key-shaped matches are `0` across
+  tracked source/docs/scripts plus the current FSV tree.
 
 ## API Contract
 
