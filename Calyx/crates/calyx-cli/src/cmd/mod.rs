@@ -38,6 +38,7 @@ pub(crate) const PANEL_TEMPLATES: &[&str] = &[
     "civic-default",
     "game-ability-default",
     "game-item-default",
+    "game-terrain-default",
     "game-unit-default",
     "legal-default",
     "medical-default",

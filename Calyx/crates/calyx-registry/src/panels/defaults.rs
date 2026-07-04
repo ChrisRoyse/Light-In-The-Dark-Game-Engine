@@ -659,6 +659,236 @@ pub fn game_ability_default() -> PanelTemplate {
     }
 }
 
+pub fn game_terrain_default() -> PanelTemplate {
+    let mut slots = vec![
+        terrain_hashed("game_terrain.tile_id.reference_hash", "tile_id", 4096),
+        terrain_hashed("game_terrain.chunk_id.reference_hash", "chunk_id", 4096),
+        terrain_hashed("game_terrain.doodad_id.reference_hash", "doodad_id", 4096),
+        terrain_hashed("game_terrain.prefab_id.reference_hash", "prefab_id", 4096),
+        PanelSlotSpec::content(
+            "game_terrain.biome.categorical_one_hot",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: "biome".to_string(),
+                    buckets: vec![
+                        "grassland".to_string(),
+                        "forest".to_string(),
+                        "desert".to_string(),
+                        "tundra".to_string(),
+                        "swamp".to_string(),
+                        "mountain".to_string(),
+                        "urban".to_string(),
+                        "water".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(8),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_terrain.terrain_type.categorical_one_hot",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: "terrain_type".to_string(),
+                    buckets: vec![
+                        "plain".to_string(),
+                        "road".to_string(),
+                        "water".to_string(),
+                        "cliff".to_string(),
+                        "forest".to_string(),
+                        "ruin".to_string(),
+                        "lava".to_string(),
+                        "bridge".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(8),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_terrain.pathing_class.categorical_one_hot",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: "pathing_class".to_string(),
+                    buckets: vec![
+                        "walkable".to_string(),
+                        "blocked".to_string(),
+                        "flying_only".to_string(),
+                        "swimming".to_string(),
+                        "difficult".to_string(),
+                        "jump_required".to_string(),
+                        "buildable".to_string(),
+                        "hazard".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(8),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_terrain.surface_material.categorical_one_hot",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: "surface_material".to_string(),
+                    buckets: vec![
+                        "soil".to_string(),
+                        "stone".to_string(),
+                        "sand".to_string(),
+                        "snow".to_string(),
+                        "mud".to_string(),
+                        "wood".to_string(),
+                        "metal".to_string(),
+                        "water".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(8),
+            Modality::Structured,
+        ),
+        scalar_minmax(
+            "game_terrain.height.scalar_min_max",
+            "height",
+            -100.0,
+            100.0,
+        ),
+        scalar_minmax("game_terrain.slope.scalar_min_max", "slope", 0.0, 90.0),
+        scalar_minmax(
+            "game_terrain.traversal_cost.scalar_min_max",
+            "traversal_cost",
+            0.0,
+            100.0,
+        ),
+        scalar_minmax(
+            "game_terrain.cover_value.scalar_min_max",
+            "cover_value",
+            0.0,
+            1.0,
+        ),
+        scalar_minmax(
+            "game_terrain.resource_density.scalar_min_max",
+            "resource_density",
+            0.0,
+            1.0,
+        ),
+        scalar_minmax("game_terrain.moisture.scalar_min_max", "moisture", 0.0, 1.0),
+        PanelSlotSpec::content(
+            "game_terrain.blocks_movement.boolean_scalar",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::Boolean {
+                    field: "blocks_movement".to_string(),
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_terrain.tags.set_bag",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::SetBag {
+                    fields: vec!["tags".to_string()],
+                    vocabulary: vec![
+                        "walkable".to_string(),
+                        "blocked".to_string(),
+                        "cover".to_string(),
+                        "resource".to_string(),
+                        "water".to_string(),
+                        "hazard".to_string(),
+                        "buildable".to_string(),
+                        "road".to_string(),
+                        "forest".to_string(),
+                        "high_ground".to_string(),
+                        "low_ground".to_string(),
+                        "doodad".to_string(),
+                        "destructible".to_string(),
+                        "spawn".to_string(),
+                    ],
+                    separator: "|".to_string(),
+                },
+            },
+            SlotShape::Sparse(14),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_terrain.stat_vector.record_vector",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::RecordVector {
+                    fields: vec![
+                        record_field("height", 0.0, 0.01),
+                        record_field("slope", 0.0, 0.01),
+                        record_field("traversal_cost", 0.0, 0.01),
+                        record_field("cover_value", 0.0, 1.0),
+                        record_field("resource_density", 0.0, 1.0),
+                        record_field("moisture", 0.0, 1.0),
+                    ],
+                },
+            },
+            SlotShape::Dense(6),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_terrain.pathing_pressure.linear_feature",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::DerivedFeature {
+                    formula: DerivedFeatureFormula::Linear {
+                        terms: vec![
+                            DerivedFeatureTerm {
+                                field: "traversal_cost".to_string(),
+                                coefficient: 1.0,
+                            },
+                            DerivedFeatureTerm {
+                                field: "slope".to_string(),
+                                coefficient: 0.5,
+                            },
+                            DerivedFeatureTerm {
+                                field: "height".to_string(),
+                                coefficient: 0.05,
+                            },
+                        ],
+                        intercept: 0.0,
+                    },
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_terrain.strategic_value.linear_feature",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::DerivedFeature {
+                    formula: DerivedFeatureFormula::Linear {
+                        terms: vec![
+                            DerivedFeatureTerm {
+                                field: "cover_value".to_string(),
+                                coefficient: 50.0,
+                            },
+                            DerivedFeatureTerm {
+                                field: "resource_density".to_string(),
+                                coefficient: 25.0,
+                            },
+                            DerivedFeatureTerm {
+                                field: "height".to_string(),
+                                coefficient: 0.1,
+                            },
+                            DerivedFeatureTerm {
+                                field: "traversal_cost".to_string(),
+                                coefficient: -0.2,
+                            },
+                        ],
+                        intercept: 0.0,
+                    },
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+    ];
+    append_temporal_for_field(&mut slots, "game_terrain.updated_time");
+    PanelTemplate {
+        name: "game-terrain-default".to_string(),
+        slots,
+    }
+}
+
 pub fn legal_default() -> PanelTemplate {
     let mut slots = vec![
         registry(
@@ -898,6 +1128,10 @@ fn item_hashed(name: &'static str, field: &'static str, dim: u32) -> PanelSlotSp
 
 fn ability_hashed(name: &'static str, field: &'static str, dim: u32) -> PanelSlotSpec {
     hashed_with_salt(name, field, dim, "game-ability-default")
+}
+
+fn terrain_hashed(name: &'static str, field: &'static str, dim: u32) -> PanelSlotSpec {
+    hashed_with_salt(name, field, dim, "game-terrain-default")
 }
 
 fn hashed_with_salt(
