@@ -247,6 +247,197 @@ pub fn game_unit_default() -> PanelTemplate {
     }
 }
 
+pub fn game_item_default() -> PanelTemplate {
+    let mut slots = vec![
+        item_hashed("game_item.item_id.reference_hash", "item_id", 4096),
+        item_hashed("game_item.set_id.reference_hash", "set_id", 4096),
+        PanelSlotSpec::content(
+            "game_item.item_type.categorical_one_hot",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: "item_type".to_string(),
+                    buckets: vec![
+                        "weapon".to_string(),
+                        "armor".to_string(),
+                        "consumable".to_string(),
+                        "material".to_string(),
+                        "quest".to_string(),
+                        "currency".to_string(),
+                        "cosmetic".to_string(),
+                        "loot".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(8),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_item.rarity.ordinal_position",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::Ordinal {
+                    field: "rarity".to_string(),
+                    levels: vec![
+                        "common".to_string(),
+                        "uncommon".to_string(),
+                        "rare".to_string(),
+                        "epic".to_string(),
+                        "legendary".to_string(),
+                        "mythic".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_item.equip_slot.categorical_one_hot",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: "equip_slot".to_string(),
+                    buckets: vec![
+                        "none".to_string(),
+                        "head".to_string(),
+                        "chest".to_string(),
+                        "legs".to_string(),
+                        "feet".to_string(),
+                        "main_hand".to_string(),
+                        "off_hand".to_string(),
+                        "ring".to_string(),
+                        "trinket".to_string(),
+                        "consumable".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(10),
+            Modality::Structured,
+        ),
+        scalar_minmax(
+            "game_item.item_level.scalar_min_max",
+            "item_level",
+            1.0,
+            100.0,
+        ),
+        scalar_minmax(
+            "game_item.sell_value.scalar_min_max",
+            "sell_value",
+            0.0,
+            10_000.0,
+        ),
+        scalar_minmax(
+            "game_item.max_stack.scalar_min_max",
+            "max_stack",
+            1.0,
+            999.0,
+        ),
+        scalar_minmax("game_item.weight.scalar_min_max", "weight", 0.0, 200.0),
+        scalar_minmax(
+            "game_item.attack_power.scalar_min_max",
+            "attack_power",
+            0.0,
+            500.0,
+        ),
+        scalar_minmax("game_item.defense.scalar_min_max", "defense", 0.0, 500.0),
+        PanelSlotSpec::content(
+            "game_item.stackable.boolean_scalar",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::Boolean {
+                    field: "stackable".to_string(),
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_item.tags.set_bag",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::SetBag {
+                    fields: vec!["tags".to_string()],
+                    vocabulary: vec![
+                        "weapon".to_string(),
+                        "armor".to_string(),
+                        "consumable".to_string(),
+                        "crafting".to_string(),
+                        "alchemy".to_string(),
+                        "healing".to_string(),
+                        "fire".to_string(),
+                        "ice".to_string(),
+                        "crafted".to_string(),
+                        "quest".to_string(),
+                        "trade".to_string(),
+                        "material".to_string(),
+                    ],
+                    separator: "|".to_string(),
+                },
+            },
+            SlotShape::Sparse(12),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_item.stat_vector.record_vector",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::RecordVector {
+                    fields: vec![
+                        record_field("item_level", 0.0, 0.01),
+                        record_field("sell_value", 0.0, 0.0001),
+                        record_field("max_stack", 0.0, 0.05),
+                        record_field("weight", 0.0, 0.1),
+                        record_field("attack_power", 0.0, 0.01),
+                        record_field("defense", 0.0, 0.01),
+                    ],
+                },
+            },
+            SlotShape::Dense(6),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_item.power_score.linear_feature",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::DerivedFeature {
+                    formula: DerivedFeatureFormula::Linear {
+                        terms: vec![
+                            DerivedFeatureTerm {
+                                field: "attack_power".to_string(),
+                                coefficient: 1.0,
+                            },
+                            DerivedFeatureTerm {
+                                field: "defense".to_string(),
+                                coefficient: 0.75,
+                            },
+                            DerivedFeatureTerm {
+                                field: "item_level".to_string(),
+                                coefficient: 0.1,
+                            },
+                        ],
+                        intercept: 0.0,
+                    },
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_item.value_per_weight.ratio_feature",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::DerivedFeature {
+                    formula: DerivedFeatureFormula::Ratio {
+                        numerator: "sell_value".to_string(),
+                        denominator: "weight".to_string(),
+                        scale: 1.0,
+                        offset: 0.0,
+                    },
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+    ];
+    append_temporal_for_field(&mut slots, "game_item.acquired_time");
+    PanelTemplate {
+        name: "game-item-default".to_string(),
+        slots,
+    }
+}
+
 pub fn legal_default() -> PanelTemplate {
     let mut slots = vec![
         registry(
@@ -477,13 +668,26 @@ fn alg(
 }
 
 fn hashed(name: &'static str, field: &'static str, dim: u32) -> PanelSlotSpec {
+    hashed_with_salt(name, field, dim, "game-unit-default")
+}
+
+fn item_hashed(name: &'static str, field: &'static str, dim: u32) -> PanelSlotSpec {
+    hashed_with_salt(name, field, dim, "game-item-default")
+}
+
+fn hashed_with_salt(
+    name: &'static str,
+    field: &'static str,
+    dim: u32,
+    template_name: &'static str,
+) -> PanelSlotSpec {
     PanelSlotSpec::content(
         name,
         PanelLensRuntime::Algorithmic {
             lens: AlgorithmicPanelLens::HashedFeature {
                 field: field.to_string(),
                 dim,
-                salt: format!("game-unit-default:{field}"),
+                salt: format!("{template_name}:{field}"),
             },
         },
         SlotShape::Dense(dim),
