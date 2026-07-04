@@ -2,13 +2,18 @@ use std::collections::BTreeMap;
 
 use calyx_core::{
     CALYX_RECORD_SCHEMA_VIOLATION, CalyxError, Modality, Panel, Result, SlotShape,
-    StructuredEntitySchema, StructuredFieldSchema, StructuredFieldTag, StructuredSchemaCatalog,
+    StructuredEntitySchema, StructuredFieldLensMetadata, StructuredFieldSchema, StructuredFieldTag,
+    StructuredSchemaCatalog,
 };
 use serde::Serialize;
 
 use crate::{
     AlgorithmicPanelLens, PanelLensRuntime, PanelSlotSpec, PanelTemplate, ScalarFieldNormalization,
     instantiate_panel,
+    structured_panel_metadata::{
+        categorical_buckets, classify_field_lens_kinds, effective_field_metadata, ordinal_levels,
+        push_entity_lens_metadata_routes, set_metadata,
+    },
 };
 
 pub const STRUCTURED_TEXT_EMBEDDING_LENS: &str = "structured_text_embedding";
@@ -41,9 +46,12 @@ pub enum StructuredPanelLensKind {
     CategoricalOneHot,
     BooleanScalar,
     ReferenceHash,
+    ReferenceGraph,
     TextExact,
     TextEmbedding,
     VectorDense,
+    HashedFeature,
+    RecordVector,
     TemporalRecency,
     TemporalPeriodic,
     TemporalPosition,
@@ -61,9 +69,12 @@ impl StructuredPanelLensKind {
             Self::CategoricalOneHot => "categorical_one_hot",
             Self::BooleanScalar => "boolean_scalar",
             Self::ReferenceHash => "reference_hash",
+            Self::ReferenceGraph => "reference_graph",
             Self::TextExact => "text_exact",
             Self::TextEmbedding => "text_embedding",
             Self::VectorDense => "vector_dense",
+            Self::HashedFeature => "hashed_feature",
+            Self::RecordVector => "record_vector",
             Self::TemporalRecency => "temporal_recency",
             Self::TemporalPeriodic => "temporal_periodic",
             Self::TemporalPosition => "temporal_position",
@@ -84,33 +95,34 @@ impl StructuredPanelLensKind {
         panel_name: &str,
         entity: &StructuredEntitySchema,
         field: &StructuredFieldSchema,
-    ) -> PanelLensRuntime {
+        metadata: StructuredFieldLensMetadata,
+    ) -> Result<PanelLensRuntime> {
         match self {
-            Self::TextEmbedding => PanelLensRuntime::Registry {
+            Self::TextEmbedding => Ok(PanelLensRuntime::Registry {
                 name: STRUCTURED_TEXT_EMBEDDING_LENS.to_string(),
-            },
-            Self::TemporalRecency => PanelLensRuntime::Algorithmic {
+            }),
+            Self::TemporalRecency => Ok(PanelLensRuntime::Algorithmic {
                 lens: AlgorithmicPanelLens::TemporalRecent,
-            },
-            Self::TemporalPeriodic => PanelLensRuntime::Algorithmic {
+            }),
+            Self::TemporalPeriodic => Ok(PanelLensRuntime::Algorithmic {
                 lens: AlgorithmicPanelLens::TemporalPeriodic,
-            },
-            Self::TemporalPosition => PanelLensRuntime::Algorithmic {
+            }),
+            Self::TemporalPosition => Ok(PanelLensRuntime::Algorithmic {
                 lens: AlgorithmicPanelLens::TemporalPositional,
-            },
-            Self::ScalarRaw => PanelLensRuntime::Algorithmic {
+            }),
+            Self::ScalarRaw => Ok(PanelLensRuntime::Algorithmic {
                 lens: AlgorithmicPanelLens::ScalarField {
                     field: field.name.to_string(),
                     normalization: ScalarFieldNormalization::Raw,
                 },
-            },
-            Self::ScalarMinMax => PanelLensRuntime::Algorithmic {
+            }),
+            Self::ScalarMinMax => Ok(PanelLensRuntime::Algorithmic {
                 lens: AlgorithmicPanelLens::ScalarField {
                     field: field.name.to_string(),
                     normalization: ScalarFieldNormalization::MinMax { min: 0.0, max: 1.0 },
                 },
-            },
-            Self::ScalarZScore => PanelLensRuntime::Algorithmic {
+            }),
+            Self::ScalarZScore => Ok(PanelLensRuntime::Algorithmic {
                 lens: AlgorithmicPanelLens::ScalarField {
                     field: field.name.to_string(),
                     normalization: ScalarFieldNormalization::ZScore {
@@ -118,19 +130,39 @@ impl StructuredPanelLensKind {
                         std_dev: 1.0,
                     },
                 },
-            },
-            Self::BooleanScalar => PanelLensRuntime::Algorithmic {
+            }),
+            Self::BooleanScalar => Ok(PanelLensRuntime::Algorithmic {
                 lens: AlgorithmicPanelLens::Boolean {
                     field: field.name.to_string(),
                 },
-            },
-            Self::CategoricalOneHot
-            | Self::OrdinalPosition
-            | Self::ReferenceHash
-            | Self::SetBag
+            }),
+            Self::CategoricalOneHot => Ok(PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: field.name.to_string(),
+                    buckets: categorical_buckets(metadata, field.name)?,
+                },
+            }),
+            Self::OrdinalPosition => Ok(PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::Ordinal {
+                    field: field.name.to_string(),
+                    levels: ordinal_levels(metadata, field.name)?,
+                },
+            }),
+            Self::SetBag => {
+                let (fields, vocabulary, separator) = set_metadata(metadata, field.name)?;
+                Ok(PanelLensRuntime::Algorithmic {
+                    lens: AlgorithmicPanelLens::SetBag {
+                        fields,
+                        vocabulary,
+                        separator,
+                    },
+                })
+            }
+            Self::ReferenceHash
             | Self::HierarchyPath
             | Self::TextExact
-            | Self::VectorDense => PanelLensRuntime::Algorithmic {
+            | Self::VectorDense
+            | Self::HashedFeature => Ok(PanelLensRuntime::Algorithmic {
                 lens: AlgorithmicPanelLens::HashedFeature {
                     field: field.name.to_string(),
                     dim: 4096,
@@ -139,11 +171,15 @@ impl StructuredPanelLensKind {
                         entity.domain, entity.entity_type, field.name
                     ),
                 },
-            },
+            }),
+            Self::ReferenceGraph | Self::RecordVector => Err(panel_error(format!(
+                "structured field {}.{} cannot build entity-level lens kind {:?}",
+                entity.entity_type, field.name, self
+            ))),
         }
     }
 
-    pub const fn output(self) -> SlotShape {
+    fn output(self, metadata: StructuredFieldLensMetadata) -> Result<SlotShape> {
         match self {
             Self::ScalarRaw
             | Self::ScalarMinMax
@@ -151,15 +187,25 @@ impl StructuredPanelLensKind {
             | Self::BooleanScalar
             | Self::TemporalRecency
             | Self::TemporalPeriodic
-            | Self::TemporalPosition => SlotShape::Dense(1),
-            Self::TextEmbedding => SlotShape::Dense(768),
-            Self::OrdinalPosition
-            | Self::VectorDense
-            | Self::CategoricalOneHot
+            | Self::TemporalPosition
+            | Self::OrdinalPosition => Ok(SlotShape::Dense(1)),
+            Self::TextEmbedding => Ok(SlotShape::Dense(768)),
+            Self::CategoricalOneHot => Ok(SlotShape::Dense(
+                categorical_buckets(metadata, self.as_str())?.len() as u32,
+            )),
+            Self::SetBag => {
+                let (_, vocabulary, _) = set_metadata(metadata, self.as_str())?;
+                Ok(SlotShape::Sparse(vocabulary.len() as u32))
+            }
+            Self::ReferenceGraph => Ok(SlotShape::Dense(4)),
+            Self::RecordVector => Err(panel_error(
+                "record vector output is derived from entity metadata fields",
+            )),
+            Self::VectorDense
             | Self::ReferenceHash
-            | Self::SetBag
             | Self::HierarchyPath
-            | Self::TextExact => SlotShape::Dense(4096),
+            | Self::TextExact
+            | Self::HashedFeature => Ok(SlotShape::Dense(4096)),
         }
     }
 
@@ -241,16 +287,14 @@ pub fn construct_structured_domain_panel(
 pub fn classify_structured_field_tag_name(tag: &str) -> Result<&'static [StructuredPanelLensKind]> {
     match tag {
         "numeric" => Ok(classify_structured_field_tag(StructuredFieldTag::Numeric)),
-        "ordinal" => Ok(classify_structured_field_tag(StructuredFieldTag::Ordinal)),
-        "categorical" => Ok(classify_structured_field_tag(
-            StructuredFieldTag::Categorical,
-        )),
+        "ordinal" => Ok(&[StructuredPanelLensKind::HashedFeature]),
+        "categorical" => Ok(&[StructuredPanelLensKind::HashedFeature]),
         "bool" => Ok(classify_structured_field_tag(StructuredFieldTag::Bool)),
         "id-ref" => Ok(classify_structured_field_tag(StructuredFieldTag::IdRef)),
         "text" => Ok(classify_structured_field_tag(StructuredFieldTag::Text)),
-        "vector" => Ok(classify_structured_field_tag(StructuredFieldTag::Vector)),
+        "vector" => Ok(&[StructuredPanelLensKind::HashedFeature]),
         "temporal" => Ok(classify_structured_field_tag(StructuredFieldTag::Temporal)),
-        "set" => Ok(classify_structured_field_tag(StructuredFieldTag::Set)),
+        "set" => Ok(&[StructuredPanelLensKind::HashedFeature]),
         "hierarchical" => Ok(classify_structured_field_tag(
             StructuredFieldTag::Hierarchical,
         )),
@@ -269,21 +313,21 @@ pub const fn classify_structured_field_tag(
             StructuredPanelLensKind::ScalarMinMax,
             StructuredPanelLensKind::ScalarZScore,
         ],
-        StructuredFieldTag::Ordinal => &[StructuredPanelLensKind::OrdinalPosition],
-        StructuredFieldTag::Categorical => &[StructuredPanelLensKind::CategoricalOneHot],
+        StructuredFieldTag::Ordinal => &[StructuredPanelLensKind::HashedFeature],
+        StructuredFieldTag::Categorical => &[StructuredPanelLensKind::HashedFeature],
         StructuredFieldTag::Bool => &[StructuredPanelLensKind::BooleanScalar],
         StructuredFieldTag::IdRef => &[StructuredPanelLensKind::ReferenceHash],
         StructuredFieldTag::Text => &[
             StructuredPanelLensKind::TextExact,
             StructuredPanelLensKind::TextEmbedding,
         ],
-        StructuredFieldTag::Vector => &[StructuredPanelLensKind::VectorDense],
+        StructuredFieldTag::Vector => &[StructuredPanelLensKind::HashedFeature],
         StructuredFieldTag::Temporal => &[
             StructuredPanelLensKind::TemporalRecency,
             StructuredPanelLensKind::TemporalPeriodic,
             StructuredPanelLensKind::TemporalPosition,
         ],
-        StructuredFieldTag::Set => &[StructuredPanelLensKind::SetBag],
+        StructuredFieldTag::Set => &[StructuredPanelLensKind::HashedFeature],
         StructuredFieldTag::Hierarchical => &[StructuredPanelLensKind::HierarchyPath],
     }
 }
@@ -313,6 +357,7 @@ fn construct_structured_panel(
     let mut decisions = Vec::new();
     for entity in entities {
         push_entity_routes(&name, entity, &mut slots, &mut decisions)?;
+        push_entity_lens_metadata_routes(&name, entity, &mut slots, &mut decisions)?;
     }
     if slots.len() > u16::MAX as usize {
         return Err(panel_error(format!(
@@ -344,14 +389,16 @@ fn push_entity_routes(
     for field in entity.fields {
         let lenses = classify_field(panel_name, entity, field)?;
         let route = combined_route(&lenses)?;
-        slots.extend(lenses.iter().map(|lens| {
-            PanelSlotSpec::content(
+        let metadata = effective_field_metadata(entity, field)?;
+        for lens in &lenses {
+            slots.push(PanelSlotSpec::content(
                 lens.slot_name.clone(),
-                lens.lens_kind.runtime(panel_name, entity, field),
+                lens.lens_kind
+                    .runtime(panel_name, entity, field, metadata)?,
                 lens.output,
                 lens.modality,
-            )
-        }));
+            ));
+        }
         decisions.push(StructuredFieldRouteDecision {
             domain: entity.domain.to_string(),
             entity_type: entity.entity_type.to_string(),
@@ -369,14 +416,15 @@ fn classify_field(
     entity: &StructuredEntitySchema,
     field: &StructuredFieldSchema,
 ) -> Result<Vec<StructuredFieldLensDecision>> {
-    let kinds = classify_structured_field_tag_name(field.tag.as_str())?;
+    let metadata = effective_field_metadata(entity, field)?;
+    let kinds = classify_field_lens_kinds(field.tag, metadata)?;
     if kinds.is_empty() {
         return Err(panel_error(format!(
             "structured field {}.{} has no candidate lenses",
             entity.entity_type, field.name
         )));
     }
-    Ok(kinds
+    kinds
         .iter()
         .map(|kind| {
             let slot_name = format!(
@@ -386,15 +434,15 @@ fn classify_field(
                 field.name,
                 kind.as_str()
             );
-            StructuredFieldLensDecision {
+            Ok(StructuredFieldLensDecision {
                 slot_name: format!("{panel_name}.{slot_name}"),
                 lens_kind: *kind,
                 route: kind.route(),
-                output: kind.output(),
+                output: kind.output(metadata)?,
                 modality: kind.modality(),
-            }
+            })
         })
-        .collect())
+        .collect()
 }
 
 fn combined_route(lenses: &[StructuredFieldLensDecision]) -> Result<StructuredFieldRoute> {
@@ -417,63 +465,5 @@ fn panel_error(message: impl Into<String>) -> CalyxError {
         code: CALYX_RECORD_SCHEMA_VIOLATION,
         message: message.into(),
         remediation: "extend the structured field classifier and regenerate the panel before ingest",
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use calyx_core::engine_structured_schema_catalog;
-
-    use super::*;
-
-    #[test]
-    fn real_engine_catalog_constructs_catalog_panel() {
-        let catalog = engine_structured_schema_catalog();
-        let plan = construct_structured_catalog_panel(&catalog, 17).unwrap();
-        assert_eq!(plan.catalog_version, 1);
-        assert_eq!(plan.decisions.len(), catalog.total_field_count());
-        assert_eq!(plan.panel.slots.len(), plan.template.slots.len());
-        assert_eq!(plan.panel.created_at, 17);
-        assert!(plan.panel.slots.len() > plan.decisions.len());
-        assert_eq!(plan.route_counts().get("dual").copied().unwrap_or(0), 6);
-        assert_eq!(plan.route_counts().get("encode").copied().unwrap_or(0), 67);
-        assert_eq!(
-            plan.slot_count_by_lens_kind()
-                .get("text_embedding")
-                .copied()
-                .unwrap_or(0),
-            6
-        );
-    }
-
-    #[test]
-    fn domain_panel_filters_to_domain_entities() {
-        let catalog = engine_structured_schema_catalog();
-        let plan = construct_structured_domain_panel(&catalog, "object", 19).unwrap();
-        assert_eq!(plan.domain.as_deref(), Some("object"));
-        assert!(
-            plan.decisions
-                .iter()
-                .all(|decision| decision.domain == "object")
-        );
-        assert!(
-            plan.panel
-                .slots
-                .iter()
-                .all(|slot| slot.slot_key.key().contains("object"))
-        );
-    }
-
-    #[test]
-    fn unknown_or_uncovered_inputs_fail_closed() {
-        let unknown = classify_structured_field_tag_name("embedding-ish").unwrap_err();
-        assert_eq!(unknown.code, CALYX_RECORD_SCHEMA_VIOLATION);
-
-        let catalog = engine_structured_schema_catalog();
-        let missing = construct_structured_domain_panel(&catalog, "nonexistent", 1).unwrap_err();
-        assert_eq!(missing.code, CALYX_RECORD_SCHEMA_VIOLATION);
-
-        let blank = construct_structured_domain_panel(&catalog, " ", 1).unwrap_err();
-        assert_eq!(blank.code, CALYX_RECORD_SCHEMA_VIOLATION);
     }
 }

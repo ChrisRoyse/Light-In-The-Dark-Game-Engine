@@ -8,7 +8,14 @@ pub use crate::structured_schema_data::{
     ENGINE_STRUCTURED_SCHEMA_CATALOG_VERSION, ENGINE_STRUCTURED_SCHEMA_REQUIRED_DOMAINS,
 };
 pub use crate::structured_schema_sources::ENGINE_STRUCTURED_SCHEMA_REQUIRED_SOURCE_PATHS;
-use crate::{CALYX_RECORD_SCHEMA_VIOLATION, CalyxError, Result, StructuredRecord, StructuredValue};
+use crate::{
+    CALYX_RECORD_SCHEMA_VIOLATION, CalyxError, Result, StructuredEntityLensMetadata,
+    StructuredFieldLensMetadata, StructuredRecord, StructuredValue,
+    structured_schema_metadata::{
+        field_metadata_manifest, lens_metadata_manifest, validate_entity_lens_metadata,
+        validate_field_lens_metadata_for_tag,
+    },
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub enum StructuredFieldTag {
@@ -41,23 +48,25 @@ impl StructuredFieldTag {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct StructuredFieldSchema {
     pub name: &'static str,
     pub tag: StructuredFieldTag,
     pub required: bool,
     pub meaning: &'static str,
+    pub lens_metadata: StructuredFieldLensMetadata,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct StructuredEntitySchema {
     pub domain: &'static str,
     pub entity_type: &'static str,
     pub current_sources: &'static [&'static str],
     pub fields: &'static [StructuredFieldSchema],
+    pub lens_metadata: &'static [StructuredEntityLensMetadata],
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct StructuredSchemaCatalog {
     pub version: u64,
     pub entities: Vec<StructuredEntitySchema>,
@@ -96,6 +105,7 @@ impl StructuredSchemaCatalog {
             domains.insert(entity.domain);
             validate_sources(entity, &mut sources)?;
             validate_fields(entity, &mut tags)?;
+            validate_entity_lens_metadata(entity.entity_type, entity.fields, entity.lens_metadata)?;
         }
         for domain in ENGINE_STRUCTURED_SCHEMA_REQUIRED_DOMAINS {
             if !domains.contains(domain) {
@@ -151,6 +161,14 @@ impl StructuredSchemaCatalog {
                 fields.insert(
                     "field_manifest".to_string(),
                     StructuredValue::Text(field_manifest(entity.fields)),
+                );
+                fields.insert(
+                    "lens_metadata".to_string(),
+                    StructuredValue::Text(lens_metadata_manifest(entity.lens_metadata)),
+                );
+                fields.insert(
+                    "lens_metadata_count".to_string(),
+                    StructuredValue::U64(entity.lens_metadata.len() as u64),
                 );
                 fields.insert(
                     "source_count".to_string(),
@@ -222,6 +240,7 @@ fn validate_fields(
     for field in entity.fields {
         validate_name("field_name", field.name)?;
         validate_name("field_meaning", field.meaning)?;
+        validate_field_lens_metadata_for_tag(field.name, field.tag, field.lens_metadata)?;
         if !field_names.insert(field.name) {
             return Err(schema_error(format!(
                 "duplicate structured field {}.{}",
@@ -244,6 +263,7 @@ pub(crate) fn entity(
         entity_type,
         current_sources,
         fields,
+        lens_metadata: crate::structured_schema_metadata::entity_lens_metadata(domain, entity_type),
     }
 }
 
@@ -258,6 +278,7 @@ pub(crate) const fn field(
         tag,
         required,
         meaning,
+        lens_metadata: StructuredFieldLensMetadata::None,
     }
 }
 
@@ -266,7 +287,7 @@ fn field_manifest(fields: &[StructuredFieldSchema]) -> String {
         .iter()
         .map(|field| {
             format!(
-                "{}:{}:{}:{}",
+                "{}:{}:{}:{}:{}",
                 field.name,
                 field.tag.as_str(),
                 if field.required {
@@ -274,7 +295,8 @@ fn field_manifest(fields: &[StructuredFieldSchema]) -> String {
                 } else {
                     "optional"
                 },
-                field.meaning
+                field.meaning,
+                field_metadata_manifest(field.lens_metadata)
             )
         })
         .collect::<Vec<_>>()

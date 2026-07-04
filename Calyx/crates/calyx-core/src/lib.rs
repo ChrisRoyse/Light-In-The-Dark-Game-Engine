@@ -14,6 +14,7 @@ pub mod security;
 pub mod structured;
 pub mod structured_schema;
 mod structured_schema_data;
+pub mod structured_schema_metadata;
 mod structured_schema_sources;
 pub mod temporal;
 pub mod time;
@@ -69,6 +70,10 @@ pub use structured_schema::{
     ENGINE_STRUCTURED_SCHEMA_CATALOG_VERSION, ENGINE_STRUCTURED_SCHEMA_REQUIRED_DOMAINS,
     ENGINE_STRUCTURED_SCHEMA_REQUIRED_SOURCE_PATHS, StructuredEntitySchema, StructuredFieldSchema,
     StructuredFieldTag, StructuredSchemaCatalog, engine_structured_schema_catalog,
+};
+pub use structured_schema_metadata::{
+    StructuredEntityLensMetadata, StructuredFieldLensMetadata, StructuredRecordVectorFieldSchema,
+    StructuredReferenceGraphEdgeSchema,
 };
 pub use temporal::{
     BoostConfig, CALYX_TEMPORAL_AP60_VIOLATION, CALYX_TEMPORAL_INVALID_BOOST_CONFIG,

@@ -49,10 +49,10 @@ fn issue1353_structured_panel_classifier_source_truth_fsv() {
     println!("{}", serde_json::to_string_pretty(&readback).unwrap());
 
     assert_eq!(readback["happy"]["before"]["slot_count"], 0);
-    assert_eq!(readback["happy"]["after"]["loaded_slot_count"], 105);
-    assert_eq!(readback["happy"]["after"]["decision_count"], 73);
+    assert_eq!(readback["happy"]["after"]["loaded_slot_count"], 107);
+    assert_eq!(readback["happy"]["after"]["decision_count"], 75);
     assert_eq!(readback["happy"]["after"]["missing_slots"], 0);
-    assert_eq!(readback["happy"]["after"]["encode_fields"], 67);
+    assert_eq!(readback["happy"]["after"]["encode_fields"], 69);
     assert_eq!(readback["happy"]["after"]["dual_fields"], 6);
     assert_eq!(readback["happy"]["after"]["text_embedding_slots"], 6);
     assert_eq!(

@@ -22,6 +22,7 @@ pub mod structured_hot_reload;
 pub mod structured_ingest;
 pub mod structured_lens_maximizer;
 pub mod structured_panel;
+pub(crate) mod structured_panel_metadata;
 pub mod structured_world_ingest;
 pub mod swap;
 pub mod temporal;

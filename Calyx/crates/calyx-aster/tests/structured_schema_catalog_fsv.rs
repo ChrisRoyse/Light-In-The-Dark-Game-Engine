@@ -7,9 +7,9 @@ use calyx_aster::vault::{AsterVault, VaultOptions, encode};
 use calyx_core::{
     CALYX_RECORD_SCHEMA_VIOLATION, Constellation, CxFlags,
     ENGINE_STRUCTURED_SCHEMA_REQUIRED_SOURCE_PATHS, FixedClock, LedgerRef, Modality, SlotId,
-    SlotVector, StructuredEntitySchema, StructuredFieldSchema, StructuredFieldTag,
-    StructuredSchemaCatalog, VaultId, VaultStore, engine_structured_schema_catalog,
-    structured_input_ref, structured_metadata,
+    SlotVector, StructuredEntitySchema, StructuredFieldLensMetadata, StructuredFieldSchema,
+    StructuredFieldTag, StructuredSchemaCatalog, VaultId, VaultStore,
+    engine_structured_schema_catalog, structured_input_ref, structured_metadata,
 };
 use serde_json::json;
 use ulid::Ulid;
@@ -22,12 +22,14 @@ const EDGE_FIELD: &[StructuredFieldSchema] = &[StructuredFieldSchema {
     tag: StructuredFieldTag::Text,
     required: true,
     meaning: "edge id",
+    lens_metadata: StructuredFieldLensMetadata::None,
 }];
 const EMPTY_FIELD: &[StructuredFieldSchema] = &[StructuredFieldSchema {
     name: "",
     tag: StructuredFieldTag::Text,
     required: true,
     meaning: "bad",
+    lens_metadata: StructuredFieldLensMetadata::None,
 }];
 
 #[test]
@@ -216,6 +218,7 @@ fn edge_entity(
         entity_type,
         current_sources,
         fields,
+        lens_metadata: &[],
     }
 }
 
