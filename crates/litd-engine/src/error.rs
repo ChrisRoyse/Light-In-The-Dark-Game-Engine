@@ -265,6 +265,21 @@ pub enum EngineError {
         actual: String,
     },
 
+    #[error("asset stream config field {field} is invalid: {reason}")]
+    AssetStreamInvalidConfig { field: String, reason: String },
+
+    #[error("asset stream persistence operation '{op}' failed: {reason}")]
+    AssetStreamPersistenceFailed { op: String, reason: String },
+
+    #[error(
+        "asset stream source-of-truth readback mismatch for {field}: expected {expected}, actual {actual}"
+    )]
+    AssetStreamReadbackMismatch {
+        field: String,
+        expected: String,
+        actual: String,
+    },
+
     #[error("ECS entity #{index}v{generation} is not alive")]
     EcsEntityNotAlive { index: u32, generation: u32 },
 

@@ -153,6 +153,35 @@ fn world_stream_reports_are_structured() {
 }
 
 #[test]
+fn asset_stream_reports_are_structured() {
+    let invalid = EngineError::AssetStreamInvalidConfig {
+        field: "asset_lod.distance_bands".to_string(),
+        reason: "missing LOD1".to_string(),
+    }
+    .report();
+    assert_eq!(invalid.code, "LITD-ASSET-STREAM-INVALID-CONFIG");
+    assert!(invalid.message.contains("asset_lod.distance_bands"));
+    assert!(invalid.remediation.contains("asset_lod product"));
+
+    let persistence = EngineError::AssetStreamPersistenceFailed {
+        op: "asset_lod.selected.read".to_string(),
+        reason: "file missing".to_string(),
+    }
+    .report();
+    assert_eq!(persistence.code, "LITD-ASSET-STREAM-PERSISTENCE-FAILED");
+    assert!(persistence.remediation.contains("index-buffer file"));
+
+    let mismatch = EngineError::AssetStreamReadbackMismatch {
+        field: "asset_lod.selected.sha256".to_string(),
+        expected: "aaaa".to_string(),
+        actual: "bbbb".to_string(),
+    }
+    .report();
+    assert_eq!(mismatch.code, "LITD-ASSET-STREAM-READBACK-MISMATCH");
+    assert!(mismatch.remediation.contains("FNV-1a"));
+}
+
+#[test]
 fn stale_ecs_entity_report_is_structured() {
     let report = EngineError::EcsEntityNotAlive {
         index: 2,

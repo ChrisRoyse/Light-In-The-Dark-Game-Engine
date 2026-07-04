@@ -92,6 +92,9 @@ impl EngineError {
             Self::StreamInvalidConfig { .. } => "LITD-STREAM-INVALID-CONFIG",
             Self::StreamPersistenceFailed { .. } => "LITD-STREAM-PERSISTENCE-FAILED",
             Self::StreamReadbackMismatch { .. } => "LITD-STREAM-READBACK-MISMATCH",
+            Self::AssetStreamInvalidConfig { .. } => "LITD-ASSET-STREAM-INVALID-CONFIG",
+            Self::AssetStreamPersistenceFailed { .. } => "LITD-ASSET-STREAM-PERSISTENCE-FAILED",
+            Self::AssetStreamReadbackMismatch { .. } => "LITD-ASSET-STREAM-READBACK-MISMATCH",
             Self::EcsEntityNotAlive { .. } => "LITD-ECS-ENTITY-NOT-ALIVE",
             Self::EcsEntityIndexOverflow { .. } => "LITD-ECS-ENTITY-INDEX-OVERFLOW",
             Self::EcsEntityGenerationOverflow { .. } => "LITD-ECS-ENTITY-GENERATION-OVERFLOW",
@@ -323,6 +326,15 @@ impl EngineError {
             }
             Self::StreamReadbackMismatch { .. } => {
                 "Stop using the streamed world, reopen the Aster manifest/chunk source of truth, recompute hashes and active chunk state, and reconcile the mismatch before entering the tick."
+            }
+            Self::AssetStreamInvalidConfig { .. } => {
+                "Reject the asset stream request, then provide a real editor asset_lod product, complete consecutive LOD distance bands, finite fixed-point distances, and readable index-buffer source files."
+            }
+            Self::AssetStreamPersistenceFailed { .. } => {
+                "Keep asset bytes off the hot tick, repair the asset_lod manifest or index-buffer file source of truth, and retry only after file bytes read back with matching hashes."
+            }
+            Self::AssetStreamReadbackMismatch { .. } => {
+                "Stop using the streamed asset, reopen the asset_lod manifest and selected index buffer, recompute SHA-256 and FNV-1a hashes, and reconcile the mismatch before render submission."
             }
             Self::EcsEntityNotAlive { .. } => {
                 "Do not use stale entity handles after despawn; resolve a fresh live entity handle first."
