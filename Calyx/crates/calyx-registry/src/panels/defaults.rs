@@ -1366,6 +1366,304 @@ pub fn game_quest_default() -> PanelTemplate {
     }
 }
 
+pub fn game_economy_default() -> PanelTemplate {
+    let mut slots = vec![
+        economy_hashed("game_economy.economy_id.reference_hash", "economy_id", 4096),
+        economy_hashed("game_economy.item_id.reference_hash", "item_id", 4096),
+        economy_hashed(
+            "game_economy.loot_table_id.reference_hash",
+            "loot_table_id",
+            4096,
+        ),
+        economy_hashed("game_economy.source_id.reference_hash", "source_id", 4096),
+        economy_hashed(
+            "game_economy.currency_id.reference_hash",
+            "currency_id",
+            4096,
+        ),
+        PanelSlotSpec::content(
+            "game_economy.entity_type.categorical_one_hot",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: "economy_entity_type".to_string(),
+                    buckets: vec![
+                        "currency".to_string(),
+                        "loot_drop".to_string(),
+                        "loot_table".to_string(),
+                        "vendor_price".to_string(),
+                        "quest_reward".to_string(),
+                        "crafting_cost".to_string(),
+                        "resource_node".to_string(),
+                        "sink".to_string(),
+                        "faucet".to_string(),
+                        "trade_fee".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(10),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_economy.rarity.ordinal_position",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::Ordinal {
+                    field: "rarity".to_string(),
+                    levels: vec![
+                        "common".to_string(),
+                        "uncommon".to_string(),
+                        "rare".to_string(),
+                        "epic".to_string(),
+                        "legendary".to_string(),
+                        "mythic".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_economy.source_type.categorical_one_hot",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: "source_type".to_string(),
+                    buckets: vec![
+                        "enemy".to_string(),
+                        "quest".to_string(),
+                        "chest".to_string(),
+                        "vendor".to_string(),
+                        "crafting".to_string(),
+                        "gathering".to_string(),
+                        "event".to_string(),
+                        "system".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(8),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_economy.sink_type.categorical_one_hot",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: "sink_type".to_string(),
+                    buckets: vec![
+                        "none".to_string(),
+                        "vendor".to_string(),
+                        "crafting".to_string(),
+                        "repair".to_string(),
+                        "upgrade".to_string(),
+                        "trade".to_string(),
+                        "auction".to_string(),
+                        "decay".to_string(),
+                        "event_shop".to_string(),
+                        "conversion".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(10),
+            Modality::Structured,
+        ),
+        scalar_minmax(
+            "game_economy.quantity.scalar_min_max",
+            "quantity",
+            0.0,
+            1_000_000.0,
+        ),
+        scalar_minmax(
+            "game_economy.min_quantity.scalar_min_max",
+            "min_quantity",
+            0.0,
+            1_000_000.0,
+        ),
+        scalar_minmax(
+            "game_economy.max_quantity.scalar_min_max",
+            "max_quantity",
+            0.0,
+            1_000_000.0,
+        ),
+        scalar_minmax(
+            "game_economy.unit_value.scalar_min_max",
+            "unit_value",
+            0.0,
+            1_000_000.0,
+        ),
+        scalar_minmax(
+            "game_economy.drop_rate.scalar_min_max",
+            "drop_rate",
+            0.0,
+            1.0,
+        ),
+        scalar_minmax(
+            "game_economy.drop_weight.scalar_min_max",
+            "drop_weight",
+            0.0,
+            10_000.0,
+        ),
+        scalar_minmax(
+            "game_economy.stock_limit.scalar_min_max",
+            "stock_limit",
+            0.0,
+            100_000.0,
+        ),
+        scalar_minmax(
+            "game_economy.respawn_seconds.scalar_min_max",
+            "respawn_seconds",
+            0.0,
+            86_400.0,
+        ),
+        scalar_minmax(
+            "game_economy.decay_half_life_seconds.scalar_min_max",
+            "decay_half_life_seconds",
+            0.0,
+            2_592_000.0,
+        ),
+        PanelSlotSpec::content(
+            "game_economy.source_bound.boolean_scalar",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::Boolean {
+                    field: "source_bound".to_string(),
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_economy.tradeable.boolean_scalar",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::Boolean {
+                    field: "tradeable".to_string(),
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_economy.unique_drop.boolean_scalar",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::Boolean {
+                    field: "unique_drop".to_string(),
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_economy.tags.set_bag",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::SetBag {
+                    fields: vec!["economy_tags".to_string()],
+                    vocabulary: vec![
+                        "currency".to_string(),
+                        "loot".to_string(),
+                        "reward".to_string(),
+                        "vendor".to_string(),
+                        "crafting".to_string(),
+                        "gathering".to_string(),
+                        "sink".to_string(),
+                        "faucet".to_string(),
+                        "consumable".to_string(),
+                        "equipment".to_string(),
+                        "rare".to_string(),
+                        "seasonal".to_string(),
+                        "player_bound".to_string(),
+                        "decay".to_string(),
+                        "quest".to_string(),
+                        "economy".to_string(),
+                        "trade".to_string(),
+                        "event".to_string(),
+                    ],
+                    separator: "|".to_string(),
+                },
+            },
+            SlotShape::Sparse(18),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_economy.flow_vector.record_vector",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::RecordVector {
+                    fields: vec![
+                        record_field("quantity", 0.0, 0.00001),
+                        record_field("unit_value", 0.0, 0.00001),
+                        record_field("drop_rate", 0.0, 1.0),
+                        record_field("drop_weight", 0.0, 0.0001),
+                        record_field("stock_limit", 0.0, 0.0001),
+                        record_field("respawn_seconds", 0.0, 0.00001),
+                        record_field("decay_half_life_seconds", 0.0, 0.0000001),
+                    ],
+                },
+            },
+            SlotShape::Dense(7),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_economy.expected_value_pressure.linear_feature",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::DerivedFeature {
+                    formula: DerivedFeatureFormula::Linear {
+                        terms: vec![
+                            DerivedFeatureTerm {
+                                field: "quantity".to_string(),
+                                coefficient: 0.001,
+                            },
+                            DerivedFeatureTerm {
+                                field: "unit_value".to_string(),
+                                coefficient: 0.01,
+                            },
+                            DerivedFeatureTerm {
+                                field: "drop_rate".to_string(),
+                                coefficient: 100.0,
+                            },
+                            DerivedFeatureTerm {
+                                field: "drop_weight".to_string(),
+                                coefficient: 0.01,
+                            },
+                        ],
+                        intercept: 0.0,
+                    },
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_economy.scarcity_pressure.linear_feature",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::DerivedFeature {
+                    formula: DerivedFeatureFormula::Linear {
+                        terms: vec![
+                            DerivedFeatureTerm {
+                                field: "unit_value".to_string(),
+                                coefficient: 0.01,
+                            },
+                            DerivedFeatureTerm {
+                                field: "drop_rate".to_string(),
+                                coefficient: -100.0,
+                            },
+                            DerivedFeatureTerm {
+                                field: "stock_limit".to_string(),
+                                coefficient: -0.001,
+                            },
+                            DerivedFeatureTerm {
+                                field: "decay_half_life_seconds".to_string(),
+                                coefficient: -0.000001,
+                            },
+                        ],
+                        intercept: 0.0,
+                    },
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+    ];
+    append_temporal_for_field(&mut slots, "game_economy.updated_time");
+    PanelTemplate {
+        name: "game-economy-default".to_string(),
+        slots,
+    }
+}
+
 pub fn legal_default() -> PanelTemplate {
     let mut slots = vec![
         registry(
@@ -1626,6 +1924,10 @@ fn event_hashed(name: &'static str, field: &'static str, dim: u32) -> PanelSlotS
 
 fn quest_hashed(name: &'static str, field: &'static str, dim: u32) -> PanelSlotSpec {
     hashed_with_salt(name, field, dim, "game-quest-default")
+}
+
+fn economy_hashed(name: &'static str, field: &'static str, dim: u32) -> PanelSlotSpec {
+    hashed_with_salt(name, field, dim, "game-economy-default")
 }
 
 fn hashed_with_salt(
