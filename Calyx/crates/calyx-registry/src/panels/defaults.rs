@@ -889,6 +889,241 @@ pub fn game_terrain_default() -> PanelTemplate {
     }
 }
 
+pub fn game_event_default() -> PanelTemplate {
+    let mut slots = vec![
+        event_hashed("game_event.event_id.reference_hash", "event_id", 4096),
+        event_hashed("game_event.trigger_id.reference_hash", "trigger_id", 4096),
+        event_hashed("game_event.subject_id.reference_hash", "subject_id", 4096),
+        event_hashed("game_event.action_id.reference_hash", "action_id", 4096),
+        PanelSlotSpec::content(
+            "game_event.event_type.categorical_one_hot",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: "event_type".to_string(),
+                    buckets: vec![
+                        "unit_spawn".to_string(),
+                        "unit_death".to_string(),
+                        "item_pickup".to_string(),
+                        "ability_cast".to_string(),
+                        "zone_enter".to_string(),
+                        "timer".to_string(),
+                        "resource_change".to_string(),
+                        "quest_update".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(8),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_event.condition_type.categorical_one_hot",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: "condition_type".to_string(),
+                    buckets: vec![
+                        "always".to_string(),
+                        "threshold".to_string(),
+                        "tag_match".to_string(),
+                        "proximity".to_string(),
+                        "inventory".to_string(),
+                        "cooldown_ready".to_string(),
+                        "variable_compare".to_string(),
+                        "composite".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(8),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_event.action_type.categorical_one_hot",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: "action_type".to_string(),
+                    buckets: vec![
+                        "spawn".to_string(),
+                        "despawn".to_string(),
+                        "grant_item".to_string(),
+                        "cast_ability".to_string(),
+                        "modify_stat".to_string(),
+                        "set_flag".to_string(),
+                        "send_signal".to_string(),
+                        "start_quest".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(8),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_event.scope.categorical_one_hot",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: "scope".to_string(),
+                    buckets: vec![
+                        "global".to_string(),
+                        "zone".to_string(),
+                        "faction".to_string(),
+                        "unit".to_string(),
+                        "player".to_string(),
+                        "quest".to_string(),
+                        "encounter".to_string(),
+                        "editor".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(8),
+            Modality::Structured,
+        ),
+        scalar_minmax("game_event.priority.scalar_min_max", "priority", 0.0, 100.0),
+        scalar_minmax(
+            "game_event.cooldown_ms.scalar_min_max",
+            "cooldown_ms",
+            0.0,
+            600_000.0,
+        ),
+        scalar_minmax(
+            "game_event.condition_count.scalar_min_max",
+            "condition_count",
+            0.0,
+            32.0,
+        ),
+        scalar_minmax(
+            "game_event.action_count.scalar_min_max",
+            "action_count",
+            0.0,
+            32.0,
+        ),
+        scalar_minmax(
+            "game_event.delay_ms.scalar_min_max",
+            "delay_ms",
+            0.0,
+            600_000.0,
+        ),
+        scalar_minmax(
+            "game_event.success_probability.scalar_min_max",
+            "success_probability",
+            0.0,
+            1.0,
+        ),
+        PanelSlotSpec::content(
+            "game_event.requires_authority.boolean_scalar",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::Boolean {
+                    field: "requires_authority".to_string(),
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_event.tags.set_bag",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::SetBag {
+                    fields: vec!["tags".to_string()],
+                    vocabulary: vec![
+                        "combat".to_string(),
+                        "economy".to_string(),
+                        "quest".to_string(),
+                        "spawn".to_string(),
+                        "despawn".to_string(),
+                        "timer".to_string(),
+                        "zone".to_string(),
+                        "ai".to_string(),
+                        "ui".to_string(),
+                        "network".to_string(),
+                        "balance".to_string(),
+                        "debug".to_string(),
+                        "editor".to_string(),
+                        "one_shot".to_string(),
+                    ],
+                    separator: "|".to_string(),
+                },
+            },
+            SlotShape::Sparse(14),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_event.rule_vector.record_vector",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::RecordVector {
+                    fields: vec![
+                        record_field("priority", 0.0, 0.01),
+                        record_field("cooldown_ms", 0.0, 0.00001),
+                        record_field("delay_ms", 0.0, 0.00001),
+                        record_field("condition_count", 0.0, 0.1),
+                        record_field("action_count", 0.0, 0.1),
+                        record_field("success_probability", 0.0, 1.0),
+                    ],
+                },
+            },
+            SlotShape::Dense(6),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_event.urgency_score.linear_feature",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::DerivedFeature {
+                    formula: DerivedFeatureFormula::Linear {
+                        terms: vec![
+                            DerivedFeatureTerm {
+                                field: "priority".to_string(),
+                                coefficient: 1.0,
+                            },
+                            DerivedFeatureTerm {
+                                field: "cooldown_ms".to_string(),
+                                coefficient: -0.0001,
+                            },
+                            DerivedFeatureTerm {
+                                field: "delay_ms".to_string(),
+                                coefficient: -0.0001,
+                            },
+                            DerivedFeatureTerm {
+                                field: "action_count".to_string(),
+                                coefficient: 1.0,
+                            },
+                        ],
+                        intercept: 0.0,
+                    },
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_event.complexity_score.linear_feature",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::DerivedFeature {
+                    formula: DerivedFeatureFormula::Linear {
+                        terms: vec![
+                            DerivedFeatureTerm {
+                                field: "condition_count".to_string(),
+                                coefficient: 1.0,
+                            },
+                            DerivedFeatureTerm {
+                                field: "action_count".to_string(),
+                                coefficient: 1.5,
+                            },
+                            DerivedFeatureTerm {
+                                field: "cooldown_ms".to_string(),
+                                coefficient: 0.00001,
+                            },
+                        ],
+                        intercept: 0.0,
+                    },
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+    ];
+    append_temporal_for_field(&mut slots, "game_event.event_time");
+    PanelTemplate {
+        name: "game-event-default".to_string(),
+        slots,
+    }
+}
+
 pub fn legal_default() -> PanelTemplate {
     let mut slots = vec![
         registry(
@@ -1132,6 +1367,10 @@ fn ability_hashed(name: &'static str, field: &'static str, dim: u32) -> PanelSlo
 
 fn terrain_hashed(name: &'static str, field: &'static str, dim: u32) -> PanelSlotSpec {
     hashed_with_salt(name, field, dim, "game-terrain-default")
+}
+
+fn event_hashed(name: &'static str, field: &'static str, dim: u32) -> PanelSlotSpec {
+    hashed_with_salt(name, field, dim, "game-event-default")
 }
 
 fn hashed_with_salt(
