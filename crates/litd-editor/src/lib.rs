@@ -75,6 +75,7 @@ pub mod terrain_heightmap;
 pub mod terrain_pathing;
 pub mod terrain_variation;
 pub mod texture_import;
+pub mod trigger_action_library;
 pub mod trigger_condition_library;
 pub mod trigger_event_catalog;
 pub mod vfx_editor;
