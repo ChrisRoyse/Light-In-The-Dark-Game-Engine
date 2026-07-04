@@ -12,7 +12,7 @@ use crate::{
     history::{EditorDocument, EditorObject},
     mcp_agent_tools::{BIND_AGENT_TOOL, call_mcp_agent_tool},
     mcp_asset_tools::{GENERATE_IMPORT_ASSET_TOOL, call_mcp_asset_tool},
-    mcp_object_tools::read_mcp_object_document,
+    mcp_object_tools::{APPLY_OBJECT_DELTA_TOOL, call_mcp_object_tool, read_mcp_object_document},
     mcp_project_tools::{
         NEW_OPEN_SAVE_TOOL, PACKAGE_LITDGAME_TOOL, RUN_HEADLESS_PLAYTEST_TOOL,
         call_mcp_project_tool,
@@ -108,7 +108,7 @@ fn issue927_fsv_edges_fail_loud_without_mutation() {
 
     let missing = call_mcp_fsv_tool(
         READ_OBJECT_STATE_TOOL,
-        json!({ "artifacts": [artifact("missing", "object_document", root.join("missing.json"))] }),
+        json!({ "artifacts": [artifact("missing", "object_document", root.join("missing-aster"))] }),
     )
     .unwrap_err()
     .to_string();
@@ -140,10 +140,27 @@ struct ArtifactPaths {
 fn write_artifacts(root: &Path) -> ArtifactPaths {
     let document = fixture_document();
     let world = root.join("world-document.json");
-    let object = root.join("object-document.json");
+    let object = root.join("object-document-aster");
     fs::write(&world, serde_json::to_vec_pretty(&document).unwrap()).unwrap();
-    fs::write(&object, serde_json::to_vec_pretty(&document).unwrap()).unwrap();
     read_mcp_world_document(&world).unwrap();
+    call_mcp_object_tool(
+        APPLY_OBJECT_DELTA_TOOL,
+        json!({
+            "document_path": object,
+            "ledger_path": root.join("object-ledger-aster"),
+            "ledger_id": "issue927-object-ledger",
+            "request_id": "issue927-object",
+            "requested_by": "litd-editor-issue927-test",
+            "initial_document": document,
+            "object_id": "unit_playtest_hero",
+            "delta": {
+                "set_kind": null,
+                "upsert_properties": { "stats.hit_points": "927" },
+                "remove_properties": []
+            }
+        }),
+    )
+    .unwrap();
     read_mcp_object_document(&object).unwrap();
 
     let trigger_state = root.join("trigger-state.json");

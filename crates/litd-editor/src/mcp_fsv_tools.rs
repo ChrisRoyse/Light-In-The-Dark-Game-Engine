@@ -135,83 +135,116 @@ fn read_artifacts(
 
 fn read_artifact(artifact: &FsvArtifactRequest) -> Result<FsvArtifactReadback, EngineError> {
     let path = Path::new(&artifact.path);
-    let bytes = fs::read(path).map_err(|error| invalid_mcp_fsv("artifact.read", error))?;
-    let sha256 = sha256_hex(&bytes);
-    let summary = match artifact.kind {
-        FsvArtifactKind::WorldDocument => summary(read_mcp_world_document(path)?)?,
-        FsvArtifactKind::WorldLedger => summary(read_mcp_world_tool_ledger(path)?)?,
-        FsvArtifactKind::ObjectDocument => summary(read_mcp_object_document(path)?)?,
-        FsvArtifactKind::ObjectLedger => summary(read_mcp_object_tool_ledger(path)?)?,
-        FsvArtifactKind::TriggerState => summary(read_mcp_trigger_state(path)?)?,
-        FsvArtifactKind::SoundRecord => summary(read_mcp_sound_record(path)?)?,
-        FsvArtifactKind::SoundRuntime => summary(read_mcp_sound_runtime(path)?)?,
-        FsvArtifactKind::TriggerLedger => summary(read_mcp_trigger_tool_ledger(path)?)?,
-        FsvArtifactKind::StoryState => summary(read_mcp_story_state(path)?)?,
-        FsvArtifactKind::StoryLedger => summary(read_mcp_story_tool_ledger(path)?)?,
-        FsvArtifactKind::RenderState => summary(read_mcp_render_state(path)?)?,
-        FsvArtifactKind::RenderLedger => summary(read_mcp_render_tool_ledger(path)?)?,
-        FsvArtifactKind::VfxLedger => summary(read_mcp_vfx_tool_ledger(path)?)?,
-        FsvArtifactKind::AgentState => summary(read_mcp_agent_state(path)?)?,
-        FsvArtifactKind::AgentLedger => summary(read_mcp_agent_tool_ledger(path)?)?,
-        FsvArtifactKind::AssetState => summary(read_mcp_asset_state(path)?)?,
-        FsvArtifactKind::AssetLedger => summary(read_mcp_asset_tool_ledger(path)?)?,
-        FsvArtifactKind::ProjectState => summary(read_mcp_project_state(path)?)?,
-        FsvArtifactKind::ProjectLedger => summary(read_mcp_project_tool_ledger(path)?)?,
+    let (bytes, sha256, summary) = match artifact.kind {
+        FsvArtifactKind::ObjectDocument => {
+            let readback = read_mcp_object_document(path)?;
+            (readback.bytes, readback.sha256.clone(), summary(readback)?)
+        }
+        FsvArtifactKind::ObjectLedger => {
+            let readback = read_mcp_object_tool_ledger(path)?;
+            (readback.bytes, readback.sha256.clone(), summary(readback)?)
+        }
         FsvArtifactKind::LitdWorld => {
+            let raw = fs::read(path).map_err(|error| invalid_mcp_fsv("artifact.read", error))?;
+            let sha256 = sha256_hex(&raw);
             let project = read_litdworld_project(path)?;
-            json!({
-                "schema": project.schema,
-                "issue": project.issue,
-                "project_id": project.project_id,
-                "title": project.title,
-                "version": project.version,
-                "snapshot_label": project.snapshot_label,
-                "source_of_truth": project.source_of_truth,
-                "document_fingerprint": project.document_fingerprint,
-                "revision_id": project.document.revision_id,
-                "object_count": project.document.objects.len(),
-                "unit_count": project
-                    .document
-                    .objects
-                    .values()
-                    .filter(|object| object.kind == "Unit")
-                    .count(),
-                "asset_product_count": project.document.asset_products.len(),
-                "terrain_cell_count": project.document.terrain_cells.len(),
-                "region_count": project.document.regions.len()
-            })
+            (
+                raw.len() as u64,
+                sha256,
+                json!({
+                    "schema": project.schema,
+                    "issue": project.issue,
+                    "project_id": project.project_id,
+                    "title": project.title,
+                    "version": project.version,
+                    "snapshot_label": project.snapshot_label,
+                    "source_of_truth": project.source_of_truth,
+                    "document_fingerprint": project.document_fingerprint,
+                    "revision_id": project.document.revision_id,
+                    "object_count": project.document.objects.len(),
+                    "unit_count": project
+                        .document
+                        .objects
+                        .values()
+                        .filter(|object| object.kind == "Unit")
+                        .count(),
+                    "asset_product_count": project.document.asset_products.len(),
+                    "terrain_cell_count": project.document.terrain_cells.len(),
+                    "region_count": project.document.regions.len()
+                }),
+            )
         }
         FsvArtifactKind::LitdGame => {
-            let package = parse_quick_share_package(&bytes)?;
-            json!({
-                "schema": package.schema,
-                "share_id": package.share_id,
-                "package_id": package.package_id,
-                "created_by": package.created_by,
-                "runtime_id": package.runtime_id,
-                "lock_in_policy": package.lock_in_policy,
-                "host_uri": package.host_uri,
-                "document_fingerprint": package.document_fingerprint,
-                "play_build_fingerprint": package.play_build_fingerprint,
-                "manifest_fingerprint": package.manifest_fingerprint,
-                "object_count": package.document.objects.len(),
-                "unit_count": package
-                    .document
-                    .objects
-                    .values()
-                    .filter(|object| object.kind == "Unit")
-                    .count(),
-                "asset_count": package.asset_count
-            })
+            let raw = fs::read(path).map_err(|error| invalid_mcp_fsv("artifact.read", error))?;
+            let sha256 = sha256_hex(&raw);
+            let package = parse_quick_share_package(&raw)?;
+            (
+                raw.len() as u64,
+                sha256,
+                json!({
+                    "schema": package.schema,
+                    "share_id": package.share_id,
+                    "package_id": package.package_id,
+                    "created_by": package.created_by,
+                    "runtime_id": package.runtime_id,
+                    "lock_in_policy": package.lock_in_policy,
+                    "host_uri": package.host_uri,
+                    "document_fingerprint": package.document_fingerprint,
+                    "play_build_fingerprint": package.play_build_fingerprint,
+                    "manifest_fingerprint": package.manifest_fingerprint,
+                    "object_count": package.document.objects.len(),
+                    "unit_count": package
+                        .document
+                        .objects
+                        .values()
+                        .filter(|object| object.kind == "Unit")
+                        .count(),
+                    "asset_count": package.asset_count
+                }),
+            )
         }
-        FsvArtifactKind::FsvReport => serde_json::from_slice(&bytes)
-            .map_err(|error| invalid_mcp_fsv("report.parse", error))?,
+        FsvArtifactKind::FsvReport => {
+            let raw = fs::read(path).map_err(|error| invalid_mcp_fsv("artifact.read", error))?;
+            let sha256 = sha256_hex(&raw);
+            let value = serde_json::from_slice(&raw)
+                .map_err(|error| invalid_mcp_fsv("report.parse", error))?;
+            (raw.len() as u64, sha256, value)
+        }
+        other => {
+            let raw = fs::read(path).map_err(|error| invalid_mcp_fsv("artifact.read", error))?;
+            let sha256 = sha256_hex(&raw);
+            let summary = match other {
+                FsvArtifactKind::WorldDocument => summary(read_mcp_world_document(path)?)?,
+                FsvArtifactKind::WorldLedger => summary(read_mcp_world_tool_ledger(path)?)?,
+                FsvArtifactKind::TriggerState => summary(read_mcp_trigger_state(path)?)?,
+                FsvArtifactKind::SoundRecord => summary(read_mcp_sound_record(path)?)?,
+                FsvArtifactKind::SoundRuntime => summary(read_mcp_sound_runtime(path)?)?,
+                FsvArtifactKind::TriggerLedger => summary(read_mcp_trigger_tool_ledger(path)?)?,
+                FsvArtifactKind::StoryState => summary(read_mcp_story_state(path)?)?,
+                FsvArtifactKind::StoryLedger => summary(read_mcp_story_tool_ledger(path)?)?,
+                FsvArtifactKind::RenderState => summary(read_mcp_render_state(path)?)?,
+                FsvArtifactKind::RenderLedger => summary(read_mcp_render_tool_ledger(path)?)?,
+                FsvArtifactKind::VfxLedger => summary(read_mcp_vfx_tool_ledger(path)?)?,
+                FsvArtifactKind::AgentState => summary(read_mcp_agent_state(path)?)?,
+                FsvArtifactKind::AgentLedger => summary(read_mcp_agent_tool_ledger(path)?)?,
+                FsvArtifactKind::AssetState => summary(read_mcp_asset_state(path)?)?,
+                FsvArtifactKind::AssetLedger => summary(read_mcp_asset_tool_ledger(path)?)?,
+                FsvArtifactKind::ProjectState => summary(read_mcp_project_state(path)?)?,
+                FsvArtifactKind::ProjectLedger => summary(read_mcp_project_tool_ledger(path)?)?,
+                FsvArtifactKind::ObjectDocument
+                | FsvArtifactKind::ObjectLedger
+                | FsvArtifactKind::LitdWorld
+                | FsvArtifactKind::LitdGame
+                | FsvArtifactKind::FsvReport => unreachable!("handled above"),
+            };
+            (raw.len() as u64, sha256, summary)
+        }
     };
     Ok(FsvArtifactReadback {
         label: artifact.label.clone(),
         kind: artifact.kind,
         path: artifact.path.clone(),
-        bytes: bytes.len() as u64,
+        bytes,
         sha256,
         summary,
     })

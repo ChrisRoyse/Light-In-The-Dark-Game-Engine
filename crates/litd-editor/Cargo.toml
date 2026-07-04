@@ -16,6 +16,7 @@ calyx-core = { path = "../../Calyx/crates/calyx-core" }
 calyx-loom = { path = "../../Calyx/crates/calyx-loom" }
 calyx-mcp = { path = "../../Calyx/crates/calyx-mcp" }
 calyx-paths = { path = "../../Calyx/crates/calyx-paths" }
+calyx-registry = { path = "../../Calyx/crates/calyx-registry" }
 calyx-sextant = { path = "../../Calyx/crates/calyx-sextant" }
 litd-editor-mcp = { path = "../litd-editor-mcp", features = ["calyx-live-calls"] }
 egui.workspace = true

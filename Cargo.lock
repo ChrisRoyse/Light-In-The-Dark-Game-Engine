@@ -2942,6 +2942,7 @@ dependencies = [
  "calyx-loom",
  "calyx-mcp",
  "calyx-paths",
+ "calyx-registry",
  "calyx-sextant",
  "egui",
  "egui-wgpu",

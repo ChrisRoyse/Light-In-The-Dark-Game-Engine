@@ -259,7 +259,7 @@ fn read_object_data(
     let document_readback = read_mcp_object_document(&args.document_path)?;
     Ok(output(
         route,
-        "MCP object/game-data EditorDocument JSON",
+        "Calyx Aster Graph CF object/gameplay document rows + structured constellations",
         json!({ "document_readback": document_readback }),
         Some(document_readback),
         None,
@@ -292,7 +292,7 @@ fn finish_object_mutation(
     let ledger_readback = write_mcp_object_tool_ledger(ledger_path, ledger_id, record)?;
     Ok(output(
         route,
-        "MCP object/game-data EditorDocument JSON + object MCP ledger JSON",
+        "Calyx Aster Graph CF object/gameplay document rows + structured constellations + object MCP ledger rows",
         json!({
             "operation_report": operation_report,
             "document_readback": document_readback

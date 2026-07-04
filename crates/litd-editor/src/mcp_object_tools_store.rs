@@ -1,18 +1,44 @@
 use litd_hash::sha256_hex;
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
+use calyx_aster::{cf::ColumnFamily, vault::AsterVault};
+use calyx_core::{
+    StructuredRecord, StructuredValue, SystemClock, VaultId, engine_structured_schema_catalog,
+};
+use calyx_registry::{
+    IngestMicrobatchController, construct_structured_domain_panel, ingest_structured_records,
+    materialize_panel_template,
+};
 use litd_engine::EngineError;
 use serde::{Deserialize, Serialize};
 
-use crate::history::{EditorDocument, stable_fingerprint};
+use crate::history::{EditorDocument, EditorObject, stable_fingerprint};
 
 use super::invalid_mcp_object;
 
 pub const MCP_OBJECT_LEDGER_SCHEMA: &str = "litd.mcp.object_tools.ledger.v1";
 
+const OBJECT_STORE_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAY";
+const OBJECT_STORE_VAULT_PURPOSE: &[u8] = b"litd-editor-object-tools-issue1358";
+const DOCUMENT_KEY: &[u8] = b"mcp/object/document/latest";
+const OBJECT_ROW_PREFIX: &[u8] = b"mcp/object/entity/";
+const LEDGER_LATEST_KEY: &[u8] = b"mcp/object/ledger/latest";
+const LEDGER_ROW_PREFIX: &[u8] = b"mcp/object/ledger/by-id/";
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpObjectDocumentReadback {
     pub path: String,
+    pub vault_dir: String,
+    pub cf: String,
+    pub key_hex: String,
+    pub seq: u64,
+    pub graph_rows: usize,
+    pub typed_object_rows: usize,
+    pub constellation_rows: usize,
+    pub structured_ingest_cx_ids: Vec<String>,
     pub bytes: u64,
     pub sha256: String,
     pub document_fingerprint: String,
@@ -65,6 +91,11 @@ pub struct McpObjectToolRecord {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpObjectToolLedgerReadback {
     pub path: String,
+    pub vault_dir: String,
+    pub cf: String,
+    pub key_hex: String,
+    pub seq: u64,
+    pub graph_rows: usize,
     pub bytes: u64,
     pub sha256: String,
     pub ledger: McpObjectToolLedger,
@@ -76,14 +107,14 @@ pub fn load_mcp_object_document_for_mutation(
 ) -> Result<EditorDocument, EngineError> {
     let path = path.as_ref();
     validate_path("document_path", path)?;
-    if path.exists() {
+    if object_document_exists(path)? {
         return Ok(read_mcp_object_document(path)?.document);
     }
     let Some(document) = initial_document else {
         return Err(store_error(
             "document.missing",
             format!(
-                "{} does not exist and no explicit initial_document was supplied",
+                "{} does not exist in Calyx Aster and no explicit initial_document was supplied",
                 path.display()
             ),
         ));
@@ -99,25 +130,14 @@ pub fn write_mcp_object_document(
     document.validate()?;
     let path = path.as_ref();
     validate_path("document_path", path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| {
-            store_error(
-                "document.parent",
-                format!("failed to create {}: {error}", parent.display()),
-            )
-        })?;
-    }
     let bytes =
         serde_json::to_vec_pretty(document).map_err(|error| EngineError::SerializationFailed {
-            format: "mcp-object-document-json",
+            format: "mcp-object-document-aster",
             reason: format!("serialize object MCP document: {error}"),
         })?;
-    fs::write(path, &bytes).map_err(|error| {
-        store_error(
-            "document.write",
-            format!("failed to write {}: {error}", path.display()),
-        )
-    })?;
+    let store = McpObjectAsterStore::new(path);
+    let structured_ingest = store.ingest_object_constellations(document)?;
+    store.put_document_bytes(document, &bytes, structured_ingest)?;
     let readback = read_mcp_object_document(path)?;
     if readback.document != *document {
         return Err(store_error(
@@ -133,24 +153,17 @@ pub fn read_mcp_object_document(
 ) -> Result<McpObjectDocumentReadback, EngineError> {
     let path = path.as_ref();
     validate_path("document_path", path)?;
-    let bytes = fs::read(path).map_err(|error| {
-        store_error(
-            "document.read",
-            format!("failed to read {}: {error}", path.display()),
-        )
-    })?;
+    let read = McpObjectAsterStore::new(path).read_document_bytes()?;
     let document: EditorDocument =
-        serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
-            format: "mcp-object-document-json",
-            reason: format!("parse object MCP document {}: {error}", path.display()),
+        serde_json::from_slice(&read.bytes).map_err(|error| EngineError::SerializationFailed {
+            format: "mcp-object-document-aster",
+            reason: format!(
+                "parse object MCP document from Aster {}: {error}",
+                path.display()
+            ),
         })?;
     document.validate()?;
-    Ok(readback_from_document(
-        path,
-        bytes.len() as u64,
-        sha256_hex(&bytes),
-        document,
-    )?)
+    readback_from_document(path, &read, document)
 }
 
 pub fn write_mcp_object_tool_ledger(
@@ -162,25 +175,12 @@ pub fn write_mcp_object_tool_ledger(
     validate_mcp_object_tool_ledger(&ledger)?;
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| {
-            store_error(
-                "ledger.parent",
-                format!("failed to create {}: {error}", parent.display()),
-            )
-        })?;
-    }
     let bytes =
         serde_json::to_vec_pretty(&ledger).map_err(|error| EngineError::SerializationFailed {
-            format: "mcp-object-ledger-json",
+            format: "mcp-object-ledger-aster",
             reason: format!("serialize object MCP ledger: {error}"),
         })?;
-    fs::write(path, &bytes).map_err(|error| {
-        store_error(
-            "ledger.write",
-            format!("failed to write {}: {error}", path.display()),
-        )
-    })?;
+    McpObjectAsterStore::new(path).put_ledger_bytes(&ledger.ledger_id, &bytes)?;
     let readback = read_mcp_object_tool_ledger(path)?;
     if readback.ledger != ledger {
         return Err(store_error(
@@ -196,22 +196,25 @@ pub fn read_mcp_object_tool_ledger(
 ) -> Result<McpObjectToolLedgerReadback, EngineError> {
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    let bytes = fs::read(path).map_err(|error| {
-        store_error(
-            "ledger.read",
-            format!("failed to read {}: {error}", path.display()),
-        )
-    })?;
+    let read = McpObjectAsterStore::new(path).read_latest_ledger_bytes()?;
     let ledger: McpObjectToolLedger =
-        serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
-            format: "mcp-object-ledger-json",
-            reason: format!("parse object MCP ledger {}: {error}", path.display()),
+        serde_json::from_slice(&read.bytes).map_err(|error| EngineError::SerializationFailed {
+            format: "mcp-object-ledger-aster",
+            reason: format!(
+                "parse object MCP ledger from Aster {}: {error}",
+                path.display()
+            ),
         })?;
     validate_mcp_object_tool_ledger(&ledger)?;
     Ok(McpObjectToolLedgerReadback {
         path: path.display().to_string(),
-        bytes: bytes.len() as u64,
-        sha256: sha256_hex(&bytes),
+        vault_dir: read.vault_dir,
+        cf: read.cf,
+        key_hex: read.key_hex,
+        seq: read.seq,
+        graph_rows: read.graph_rows,
+        bytes: read.bytes.len() as u64,
+        sha256: sha256_hex(&read.bytes),
         ledger,
     })
 }
@@ -236,8 +239,7 @@ pub fn validate_mcp_object_tool_ledger(ledger: &McpObjectToolLedger) -> Result<(
 
 fn readback_from_document(
     path: &Path,
-    bytes: u64,
-    sha256: String,
+    read: &AsterObjectRead,
     document: EditorDocument,
 ) -> Result<McpObjectDocumentReadback, EngineError> {
     let mut kind_counts = BTreeMap::new();
@@ -246,8 +248,16 @@ fn readback_from_document(
     }
     Ok(McpObjectDocumentReadback {
         path: path.display().to_string(),
-        bytes,
-        sha256,
+        vault_dir: read.vault_dir.clone(),
+        cf: read.cf.clone(),
+        key_hex: read.key_hex.clone(),
+        seq: read.seq,
+        graph_rows: read.graph_rows,
+        typed_object_rows: read.typed_object_rows,
+        constellation_rows: read.constellation_rows,
+        structured_ingest_cx_ids: read.structured_ingest_cx_ids.clone(),
+        bytes: read.bytes.len() as u64,
+        sha256: sha256_hex(&read.bytes),
         document_fingerprint: stable_fingerprint(&document)?,
         object_count: document.objects.len(),
         unit_count: count_kind(&kind_counts, "Unit"),
@@ -271,7 +281,7 @@ fn build_mcp_object_tool_ledger(
         schema: MCP_OBJECT_LEDGER_SCHEMA.to_string(),
         issue: 919,
         ledger_id: ledger_id.into(),
-        source_of_truth: "MCP object tool ledger JSON + EditorDocument JSON".to_string(),
+        source_of_truth: "Calyx Aster Graph CF object tool ledger rows".to_string(),
         record_count: records.len(),
         records,
     };
@@ -329,9 +339,366 @@ fn validate_path(field: &str, path: &Path) -> Result<(), EngineError> {
     if path.as_os_str().is_empty() {
         return Err(store_error(field, "path must be non-empty"));
     }
+    if path.is_file() {
+        return Err(store_error(
+            field,
+            format!(
+                "{} is a file; object/gameplay state must be a Calyx Aster vault directory",
+                path.display()
+            ),
+        ));
+    }
     Ok(())
 }
 
 fn store_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
     invalid_mcp_object(format!("store.{}", field.into()), reason)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct AsterObjectRead {
+    vault_dir: String,
+    cf: String,
+    key_hex: String,
+    seq: u64,
+    graph_rows: usize,
+    typed_object_rows: usize,
+    constellation_rows: usize,
+    structured_ingest_cx_ids: Vec<String>,
+    bytes: Vec<u8>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct AsterLedgerRead {
+    vault_dir: String,
+    cf: String,
+    key_hex: String,
+    seq: u64,
+    graph_rows: usize,
+    bytes: Vec<u8>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct StructuredObjectIngestReadback {
+    cx_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct McpObjectAsterStore {
+    vault_dir: PathBuf,
+}
+
+impl McpObjectAsterStore {
+    fn new(vault_dir: impl Into<PathBuf>) -> Self {
+        Self {
+            vault_dir: vault_dir.into(),
+        }
+    }
+
+    fn put_document_bytes(
+        &self,
+        document: &EditorDocument,
+        bytes: &[u8],
+        structured_ingest: StructuredObjectIngestReadback,
+    ) -> Result<AsterObjectRead, EngineError> {
+        if bytes.is_empty() {
+            return Err(store_error(
+                "document.payload",
+                "object document payload must be non-empty",
+            ));
+        }
+        let vault = self.open_vault()?;
+        let mut rows = Vec::with_capacity(document.objects.len() + 1);
+        rows.push((ColumnFamily::Graph, DOCUMENT_KEY.to_vec(), bytes.to_vec()));
+        for object in document.objects.values() {
+            let row_bytes =
+                serde_json::to_vec(object).map_err(|error| EngineError::SerializationFailed {
+                    format: "mcp-object-row-aster",
+                    reason: format!("serialize typed object row {}: {error}", object.id),
+                })?;
+            rows.push((ColumnFamily::Graph, object_row_key(object), row_bytes));
+        }
+        let seq = vault
+            .write_cf_batch(rows)
+            .map_err(|error| store_error("document.aster.put", error.to_string()))?;
+        vault
+            .flush()
+            .map_err(|error| store_error("document.aster.flush", error.to_string()))?;
+        self.read_document_bytes_at(seq, structured_ingest.cx_ids)
+    }
+
+    fn read_document_bytes(&self) -> Result<AsterObjectRead, EngineError> {
+        let vault = self.open_vault()?;
+        self.read_document_bytes_at(vault.latest_seq(), Vec::new())
+    }
+
+    fn read_document_bytes_at(
+        &self,
+        seq: u64,
+        structured_ingest_cx_ids: Vec<String>,
+    ) -> Result<AsterObjectRead, EngineError> {
+        let vault = self.open_vault()?;
+        let value = vault
+            .read_cf_at(seq, ColumnFamily::Graph, DOCUMENT_KEY)
+            .map_err(|error| store_error("document.aster.get", error.to_string()))?
+            .ok_or_else(|| {
+                store_error(
+                    "document.aster.get",
+                    "object document row missing from Aster Graph CF",
+                )
+            })?;
+        let graph_rows = vault
+            .scan_cf_at(seq, ColumnFamily::Graph)
+            .map_err(|error| store_error("document.aster.graph_scan", error.to_string()))?;
+        let constellation_rows = vault
+            .scan_cf_at(seq, ColumnFamily::Base)
+            .map_err(|error| store_error("document.aster.base_scan", error.to_string()))?
+            .len();
+        Ok(AsterObjectRead {
+            vault_dir: self.vault_dir.display().to_string(),
+            cf: ColumnFamily::Graph.name().to_string(),
+            key_hex: hex(DOCUMENT_KEY),
+            seq,
+            graph_rows: graph_rows.len(),
+            typed_object_rows: graph_rows
+                .iter()
+                .filter(|(key, _)| key.starts_with(OBJECT_ROW_PREFIX))
+                .count(),
+            constellation_rows,
+            structured_ingest_cx_ids,
+            bytes: value,
+        })
+    }
+
+    fn put_ledger_bytes(
+        &self,
+        ledger_id: &str,
+        bytes: &[u8],
+    ) -> Result<AsterLedgerRead, EngineError> {
+        validate_single_line("ledger_id", ledger_id)?;
+        if bytes.is_empty() {
+            return Err(store_error(
+                "ledger.payload",
+                "object ledger payload must be non-empty",
+            ));
+        }
+        let vault = self.open_vault()?;
+        let seq = vault
+            .write_cf_batch([
+                (
+                    ColumnFamily::Graph,
+                    LEDGER_LATEST_KEY.to_vec(),
+                    bytes.to_vec(),
+                ),
+                (
+                    ColumnFamily::Graph,
+                    ledger_row_key(ledger_id),
+                    bytes.to_vec(),
+                ),
+            ])
+            .map_err(|error| store_error("ledger.aster.put", error.to_string()))?;
+        vault
+            .flush()
+            .map_err(|error| store_error("ledger.aster.flush", error.to_string()))?;
+        self.read_latest_ledger_bytes_at(seq)
+    }
+
+    fn read_latest_ledger_bytes(&self) -> Result<AsterLedgerRead, EngineError> {
+        let vault = self.open_vault()?;
+        self.read_latest_ledger_bytes_at(vault.latest_seq())
+    }
+
+    fn read_latest_ledger_bytes_at(&self, seq: u64) -> Result<AsterLedgerRead, EngineError> {
+        let vault = self.open_vault()?;
+        let value = vault
+            .read_cf_at(seq, ColumnFamily::Graph, LEDGER_LATEST_KEY)
+            .map_err(|error| store_error("ledger.aster.get", error.to_string()))?
+            .ok_or_else(|| {
+                store_error(
+                    "ledger.aster.get",
+                    "object ledger row missing from Aster Graph CF",
+                )
+            })?;
+        let graph_rows = vault
+            .scan_cf_at(seq, ColumnFamily::Graph)
+            .map_err(|error| store_error("ledger.aster.graph_scan", error.to_string()))?;
+        Ok(AsterLedgerRead {
+            vault_dir: self.vault_dir.display().to_string(),
+            cf: ColumnFamily::Graph.name().to_string(),
+            key_hex: hex(LEDGER_LATEST_KEY),
+            seq,
+            graph_rows: graph_rows.len(),
+            bytes: value,
+        })
+    }
+
+    fn ingest_object_constellations(
+        &self,
+        document: &EditorDocument,
+    ) -> Result<StructuredObjectIngestReadback, EngineError> {
+        let records = object_records(document)?;
+        let catalog = engine_structured_schema_catalog();
+        let plan = construct_structured_domain_panel(&catalog, "object", 1_358)
+            .map_err(|error| store_error("document.structured_panel", error.to_string()))?;
+        let materialized = materialize_panel_template(&plan.template, 1_358)
+            .map_err(|error| store_error("document.structured_panel", error.to_string()))?;
+        let vault = self.open_vault()?;
+        let commit = ingest_structured_records(
+            &vault,
+            &materialized.panel,
+            &materialized.registry,
+            &records,
+            &IngestMicrobatchController::default(),
+            1_358_000,
+        )
+        .map_err(|error| store_error("document.structured_ingest", error.to_string()))?;
+        vault
+            .flush()
+            .map_err(|error| store_error("document.aster.flush", error.to_string()))?;
+        Ok(StructuredObjectIngestReadback {
+            cx_ids: commit.ids.iter().map(ToString::to_string).collect(),
+        })
+    }
+
+    fn open_vault(&self) -> Result<AsterVault<SystemClock>, EngineError> {
+        let vault_id = OBJECT_STORE_VAULT_ID
+            .parse::<VaultId>()
+            .map_err(|error| store_error("aster.vault_id", error.to_string()))?;
+        AsterVault::open(
+            &self.vault_dir,
+            vault_id,
+            OBJECT_STORE_VAULT_PURPOSE.to_vec(),
+            Default::default(),
+        )
+        .map_err(|error| store_error("aster.open", error.to_string()))
+    }
+}
+
+fn object_document_exists(path: &Path) -> Result<bool, EngineError> {
+    validate_path("document_path", path)?;
+    if !path.exists() {
+        return Ok(false);
+    }
+    let store = McpObjectAsterStore::new(path);
+    let vault = store.open_vault()?;
+    vault
+        .read_cf_at(vault.latest_seq(), ColumnFamily::Graph, DOCUMENT_KEY)
+        .map(|value| value.is_some())
+        .map_err(|error| store_error("document.aster.get", error.to_string()))
+}
+
+fn object_records(document: &EditorDocument) -> Result<Vec<StructuredRecord>, EngineError> {
+    if document.objects.is_empty() {
+        return Err(store_error(
+            "document.objects",
+            "object document must contain at least one object for Calyx ingest",
+        ));
+    }
+    document
+        .objects
+        .values()
+        .map(object_record_fields)
+        .collect()
+}
+
+fn object_record_fields(object: &EditorObject) -> Result<StructuredRecord, EngineError> {
+    let mut fields = BTreeMap::new();
+    fields.insert(
+        "object_id".to_string(),
+        StructuredValue::Text(object.id.clone()),
+    );
+    fields.insert(
+        "kind".to_string(),
+        StructuredValue::Text(object.kind.clone()),
+    );
+    fields.insert(
+        "display_name".to_string(),
+        StructuredValue::Text(
+            object
+                .properties
+                .get("object.display_name")
+                .cloned()
+                .unwrap_or_else(|| object.id.clone()),
+        ),
+    );
+    fields.insert(
+        "stats".to_string(),
+        StructuredValue::Text(stats_signature(object)),
+    );
+    fields.insert(
+        "cost".to_string(),
+        StructuredValue::F64(object_cost(object)),
+    );
+    fields.insert(
+        "tech_tree_refs".to_string(),
+        StructuredValue::Text(tech_refs_signature(object)),
+    );
+    StructuredRecord::new("game_object", fields)
+        .map_err(|error| store_error("document.structured_record", error.to_string()))
+}
+
+fn stats_signature(object: &EditorObject) -> String {
+    let stats = object
+        .properties
+        .iter()
+        .filter(|(key, _)| {
+            key.starts_with("stats.") || key.starts_with("combat.") || key.starts_with("ability.")
+        })
+        .map(|(key, value)| format!("{key}={value}"))
+        .collect::<Vec<_>>();
+    if stats.is_empty() {
+        "none".to_string()
+    } else {
+        stats.join("|")
+    }
+}
+
+fn object_cost(object: &EditorObject) -> f64 {
+    object
+        .properties
+        .iter()
+        .find_map(|(key, value)| {
+            (key.contains("cost") || key.contains("gold") || key.contains("lumber"))
+                .then(|| value.parse::<f64>().ok())
+                .flatten()
+        })
+        .unwrap_or(0.0)
+}
+
+fn tech_refs_signature(object: &EditorObject) -> String {
+    let refs = object
+        .properties
+        .iter()
+        .filter(|(key, _)| key.contains("tech") || key.contains("requires"))
+        .map(|(key, value)| format!("{key}={value}"))
+        .collect::<Vec<_>>()
+        .join("|");
+    if refs.is_empty() {
+        "none".to_string()
+    } else {
+        refs
+    }
+}
+
+fn object_row_key(object: &EditorObject) -> Vec<u8> {
+    format!(
+        "{}{}:{}",
+        String::from_utf8_lossy(OBJECT_ROW_PREFIX),
+        object.kind,
+        object.id
+    )
+    .into_bytes()
+}
+
+fn ledger_row_key(ledger_id: &str) -> Vec<u8> {
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(LEDGER_ROW_PREFIX),
+        ledger_id
+    )
+    .into_bytes()
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }

@@ -9,10 +9,10 @@ fn issue919_object_mcp_tools_build_edit_tables_and_read_real_document() {
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue919_mcp_object_tools", "unit").unwrap();
     reset_root(&root);
-    let document_path = root.join("object-document.json");
-    let copy_ledger = root.join("copy-ledger.json");
-    let delta_ledger = root.join("delta-ledger.json");
-    let gameplay_ledger = root.join("gameplay-ledger.json");
+    let document_path = root.join("object-document-aster");
+    let copy_ledger = root.join("copy-ledger-aster");
+    let delta_ledger = root.join("delta-ledger-aster");
+    let gameplay_ledger = root.join("gameplay-ledger-aster");
     let before = state(&document_path, &copy_ledger);
     println!("issue919 before {before}");
 
@@ -114,6 +114,8 @@ fn issue919_object_mcp_tools_build_edit_tables_and_read_real_document() {
     assert_eq!(after["hero_count"], 1);
     assert_eq!(after["gameplay_table_count"], 1);
     assert_eq!(after["ledger_exists"], true);
+    assert_eq!(after["typed_object_rows"], 3);
+    assert_eq!(after["constellation_rows"], 4);
 }
 
 #[test]
@@ -121,9 +123,9 @@ fn issue919_object_mcp_tools_edges_fail_closed_without_writing() {
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue919_mcp_object_tools", "edges").unwrap();
     reset_root(&root);
-    let document_path = root.join("object-document.json");
+    let document_path = root.join("object-document-aster");
     seed_document(&document_path, &root);
-    let edge_ledger = root.join("edge-ledger.json");
+    let edge_ledger = root.join("edge-ledger-aster");
 
     let before_duplicate = state(&document_path, &edge_ledger);
     let duplicate = call_mcp_object_tool(
@@ -199,12 +201,229 @@ fn issue919_object_mcp_tools_edges_fail_closed_without_writing() {
     assert!(bad_table.to_string().contains("key components"));
 }
 
+#[test]
+fn issue1358_object_gameplay_lives_in_calyx_aster_fsv() {
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue1358_object_gameplay_calyx", "fsv").unwrap();
+    reset_root(&root);
+    let happy_root = root.join("happy");
+    fs::create_dir_all(&happy_root).unwrap();
+    let document_path = happy_root.join("object-gameplay-aster");
+    let copy_ledger = happy_root.join("copy-ledger-aster");
+    let delta_ledger = happy_root.join("delta-ledger-aster");
+    let gameplay_ledger = happy_root.join("gameplay-ledger-aster");
+    let happy_before = state(&document_path, &copy_ledger);
+
+    call_mcp_object_tool(
+        COPY_BASE_OBJECT_TOOL,
+        json!({
+            "document_path": document_path,
+            "ledger_path": copy_ledger,
+            "ledger_id": "issue1358-copy-ledger",
+            "request_id": "issue1358-copy",
+            "requested_by": "litd-editor-issue1358-test",
+            "initial_document": sample_issue919_document(),
+            "new_object_id": "hero.issue1358.archmage",
+            "rawcode": "H135",
+            "base": {
+                "base_object_id": "base.hero.archmage",
+                "kind": "Hero",
+                "display_name": "Archmage",
+                "properties": {
+                    "stats.hit_points": "725",
+                    "stats.mana": "600",
+                    "combat.damage": "21-31",
+                    "cost.gold": "425",
+                    "tech.requires": "keep"
+                }
+            },
+            "overrides": {
+                "ability.primary": "blizzard",
+                "balance.role": "ranged_control"
+            }
+        }),
+    )
+    .unwrap();
+
+    call_mcp_object_tool(
+        APPLY_OBJECT_DELTA_TOOL,
+        json!({
+            "document_path": document_path,
+            "ledger_path": delta_ledger,
+            "ledger_id": "issue1358-delta-ledger",
+            "request_id": "issue1358-delta",
+            "requested_by": "litd-editor-issue1358-test",
+            "initial_document": null,
+            "object_id": "hero.issue1358.archmage",
+            "delta": {
+                "set_kind": null,
+                "upsert_properties": {
+                    "stats.mana": "675",
+                    "stats.move_speed": "300"
+                },
+                "remove_properties": ["balance.role"]
+            }
+        }),
+    )
+    .unwrap();
+
+    call_mcp_object_tool(
+        UPSERT_GAMEPLAY_TABLES_TOOL,
+        json!({
+            "document_path": document_path,
+            "ledger_path": gameplay_ledger,
+            "ledger_id": "issue1358-gameplay-ledger",
+            "request_id": "issue1358-gameplay",
+            "requested_by": "litd-editor-issue1358-test",
+            "initial_document": null,
+            "tables": [{
+                "table_id": "hero_mana_curve",
+                "category": "progression",
+                "rows": [
+                    { "row_id": "level_1", "fields": { "mana": "675", "ability_points": "1" } },
+                    { "row_id": "level_2", "fields": { "mana": "735", "ability_points": "1" } }
+                ]
+            }]
+        }),
+    )
+    .unwrap();
+
+    let document_readback = read_mcp_object_document(&document_path).unwrap();
+    let ledger_readback = read_mcp_object_tool_ledger(&gameplay_ledger).unwrap();
+    let happy_after = state(&document_path, &gameplay_ledger);
+    assert_eq!(document_readback.hero_count, 1);
+    assert_eq!(document_readback.gameplay_table_count, 1);
+    assert_eq!(
+        document_readback.typed_object_rows,
+        document_readback.object_count
+    );
+    assert!(document_readback.constellation_rows >= document_readback.object_count);
+    assert!(document_path.is_dir());
+    assert!(gameplay_ledger.is_dir());
+
+    let edge_ledger = root.join("edge-ledger-aster");
+    let before_duplicate = state(&document_path, &edge_ledger);
+    let duplicate = call_mcp_object_tool(
+        COPY_BASE_OBJECT_TOOL,
+        json!({
+            "document_path": document_path,
+            "ledger_path": edge_ledger,
+            "ledger_id": "issue1358-duplicate",
+            "request_id": "issue1358-duplicate",
+            "requested_by": "litd-editor-issue1358-test",
+            "initial_document": null,
+            "new_object_id": "hero.issue1358.archmage",
+            "rawcode": "H135",
+            "base": {
+                "base_object_id": "base.hero.archmage",
+                "kind": "Hero",
+                "display_name": "Archmage",
+                "properties": {
+                    "stats.hit_points": "725"
+                }
+            },
+            "overrides": {}
+        }),
+    )
+    .unwrap_err()
+    .to_string();
+    let after_duplicate = state(&document_path, &edge_ledger);
+    println!(
+        "issue1358 duplicate before={before_duplicate} after={after_duplicate} error={duplicate}"
+    );
+    assert_eq!(before_duplicate, after_duplicate);
+
+    let before_missing = state(&document_path, &edge_ledger);
+    let missing = call_mcp_object_tool(
+        APPLY_OBJECT_DELTA_TOOL,
+        json!({
+            "document_path": document_path,
+            "ledger_path": edge_ledger,
+            "ledger_id": "issue1358-missing",
+            "request_id": "issue1358-missing",
+            "requested_by": "litd-editor-issue1358-test",
+            "initial_document": null,
+            "object_id": "unit.issue1358.missing",
+            "delta": {
+                "set_kind": null,
+                "upsert_properties": { "stats.hit_points": "1" },
+                "remove_properties": []
+            }
+        }),
+    )
+    .unwrap_err()
+    .to_string();
+    let after_missing = state(&document_path, &edge_ledger);
+    println!("issue1358 missing before={before_missing} after={after_missing} error={missing}");
+    assert_eq!(before_missing, after_missing);
+
+    let legacy_path = root.join("legacy-object-document.json");
+    fs::write(&legacy_path, b"{}").unwrap();
+    let before_legacy = json!({
+        "legacy_path_exists": legacy_path.exists(),
+        "legacy_path_is_file": legacy_path.is_file(),
+        "legacy_bytes": legacy_path.metadata().map(|metadata| metadata.len()).unwrap_or(0)
+    });
+    let legacy = read_mcp_object_document(&legacy_path)
+        .unwrap_err()
+        .to_string();
+    let after_legacy = json!({
+        "legacy_path_exists": legacy_path.exists(),
+        "legacy_path_is_file": legacy_path.is_file(),
+        "legacy_bytes": legacy_path.metadata().map(|metadata| metadata.len()).unwrap_or(0)
+    });
+    println!("issue1358 legacy before={before_legacy} after={after_legacy} error={legacy}");
+    assert_eq!(before_legacy, after_legacy);
+    assert!(legacy.contains("Aster vault directory"));
+
+    let report = json!({
+        "issue": 1358,
+        "source_of_truth": "Calyx Aster Graph CF object/gameplay rows, object tool ledger rows, and Aster Base CF structured constellations",
+        "happy": {
+            "before": happy_before,
+            "after": happy_after,
+            "document": document_readback,
+            "gameplay_ledger": ledger_readback,
+            "physical_files": physical_files(&happy_root),
+            "legacy_json_side_store_paths": legacy_json_side_store_paths(&happy_root)
+        },
+        "edges": {
+            "duplicate_object": {
+                "before": before_duplicate,
+                "after": after_duplicate,
+                "error": duplicate
+            },
+            "missing_object_delta": {
+                "before": before_missing,
+                "after": after_missing,
+                "error": missing
+            },
+            "legacy_json_file": {
+                "before": before_legacy,
+                "after": after_legacy,
+                "error": legacy
+            }
+        }
+    });
+    let report_path = root.join("issue1358-object-gameplay-calyx-readback.json");
+    fs::write(&report_path, serde_json::to_vec_pretty(&report).unwrap()).unwrap();
+    let report_readback: serde_json::Value =
+        serde_json::from_slice(&fs::read(&report_path).unwrap()).unwrap();
+    assert_eq!(report_readback, report);
+    println!("ISSUE1358_FSV_ROOT={}", root.display());
+    println!("ISSUE1358_READBACK={}", report_path.display());
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&report_readback).unwrap()
+    );
+}
+
 fn seed_document(document_path: &Path, root: &Path) {
     call_mcp_object_tool(
         COPY_BASE_OBJECT_TOOL,
         json!({
             "document_path": document_path,
-            "ledger_path": root.join("seed-ledger.json"),
+            "ledger_path": root.join("seed-ledger-aster"),
             "ledger_id": "issue919-seed",
             "request_id": "issue919-seed",
             "requested_by": "litd-editor-issue919-test",
@@ -237,20 +456,31 @@ fn sample_ability_properties() -> BTreeMap<String, String> {
 
 fn state(document_path: &Path, ledger_path: &Path) -> serde_json::Value {
     let readback = if document_path.exists() {
-        Some(read_mcp_object_document(document_path).unwrap())
+        read_mcp_object_document(document_path).ok()
+    } else {
+        None
+    };
+    let ledger_readback = if ledger_path.exists() {
+        read_mcp_object_tool_ledger(ledger_path).ok()
     } else {
         None
     };
     json!({
-        "document_exists": document_path.exists(),
-        "document_bytes": fs::metadata(document_path).map(|metadata| metadata.len()).unwrap_or(0),
+        "document_exists": readback.is_some(),
+        "document_path_is_dir": document_path.is_dir(),
+        "document_bytes": readback.as_ref().map(|readback| readback.bytes).unwrap_or(0),
+        "graph_rows": readback.as_ref().map(|readback| readback.graph_rows).unwrap_or(0),
+        "typed_object_rows": readback.as_ref().map(|readback| readback.typed_object_rows).unwrap_or(0),
+        "constellation_rows": readback.as_ref().map(|readback| readback.constellation_rows).unwrap_or(0),
         "object_count": readback.as_ref().map(|readback| readback.object_count).unwrap_or(0),
         "unit_count": readback.as_ref().map(|readback| readback.unit_count).unwrap_or(0),
         "hero_count": readback.as_ref().map(|readback| readback.hero_count).unwrap_or(0),
         "ability_count": readback.as_ref().map(|readback| readback.ability_count).unwrap_or(0),
         "gameplay_table_count": readback.as_ref().map(|readback| readback.gameplay_table_count).unwrap_or(0),
-        "ledger_exists": ledger_path.exists(),
-        "ledger_bytes": fs::metadata(ledger_path).map(|metadata| metadata.len()).unwrap_or(0)
+        "ledger_exists": ledger_readback.is_some(),
+        "ledger_path_is_dir": ledger_path.is_dir(),
+        "ledger_bytes": ledger_readback.as_ref().map(|readback| readback.bytes).unwrap_or(0),
+        "ledger_graph_rows": ledger_readback.as_ref().map(|readback| readback.graph_rows).unwrap_or(0)
     })
 }
 
@@ -259,4 +489,41 @@ fn reset_root(root: &Path) {
         fs::remove_dir_all(root).unwrap();
     }
     fs::create_dir_all(root).unwrap();
+}
+
+fn physical_files(root: &Path) -> Vec<serde_json::Value> {
+    let mut files = Vec::new();
+    collect_files(root, root, &mut files);
+    files
+}
+
+fn collect_files(root: &Path, dir: &Path, files: &mut Vec<serde_json::Value>) {
+    let mut entries = fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect::<Vec<_>>();
+    entries.sort();
+    for path in entries {
+        if path.is_dir() {
+            collect_files(root, &path, files);
+        } else {
+            files.push(json!({
+                "path": path.strip_prefix(root).unwrap().display().to_string(),
+                "bytes": path.metadata().map(|metadata| metadata.len()).unwrap_or(0)
+            }));
+        }
+    }
+}
+
+fn legacy_json_side_store_paths(root: &Path) -> Vec<String> {
+    physical_files(root)
+        .into_iter()
+        .filter_map(|value| {
+            value
+                .get("path")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string)
+        })
+        .filter(|path| path.ends_with("object-document.json") || path.ends_with("ledger.json"))
+        .collect()
 }
