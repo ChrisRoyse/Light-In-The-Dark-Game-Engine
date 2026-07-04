@@ -328,13 +328,13 @@ impl EngineError {
                 "Stop using the streamed world, reopen the Aster manifest/chunk source of truth, recompute hashes and active chunk state, and reconcile the mismatch before entering the tick."
             }
             Self::AssetStreamInvalidConfig { .. } => {
-                "Reject the asset stream request, then provide a real editor asset_lod product, complete consecutive LOD distance bands, finite fixed-point distances, and readable index-buffer source files."
+                "Reject the asset stream request, then provide a real editor asset_lod or texture-mip product, complete consecutive distance bands, finite fixed-point distances, and readable source files."
             }
             Self::AssetStreamPersistenceFailed { .. } => {
-                "Keep asset bytes off the hot tick, repair the asset_lod manifest or index-buffer file source of truth, and retry only after file bytes read back with matching hashes."
+                "Keep asset bytes off the hot tick, repair the asset_lod/texture-mip manifest or source file, and retry only after file bytes read back with matching hashes."
             }
             Self::AssetStreamReadbackMismatch { .. } => {
-                "Stop using the streamed asset, reopen the asset_lod manifest and selected index buffer, recompute SHA-256 and FNV-1a hashes, and reconcile the mismatch before render submission."
+                "Stop using the streamed asset, reopen the asset manifest and selected source files, recompute SHA-256 and FNV-1a hashes, and reconcile the mismatch before render submission."
             }
             Self::EcsEntityNotAlive { .. } => {
                 "Do not use stale entity handles after despawn; resolve a fresh live entity handle first."

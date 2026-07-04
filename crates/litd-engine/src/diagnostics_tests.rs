@@ -161,7 +161,7 @@ fn asset_stream_reports_are_structured() {
     .report();
     assert_eq!(invalid.code, "LITD-ASSET-STREAM-INVALID-CONFIG");
     assert!(invalid.message.contains("asset_lod.distance_bands"));
-    assert!(invalid.remediation.contains("asset_lod product"));
+    assert!(invalid.remediation.contains("texture-mip product"));
 
     let persistence = EngineError::AssetStreamPersistenceFailed {
         op: "asset_lod.selected.read".to_string(),
@@ -169,7 +169,7 @@ fn asset_stream_reports_are_structured() {
     }
     .report();
     assert_eq!(persistence.code, "LITD-ASSET-STREAM-PERSISTENCE-FAILED");
-    assert!(persistence.remediation.contains("index-buffer file"));
+    assert!(persistence.remediation.contains("source file"));
 
     let mismatch = EngineError::AssetStreamReadbackMismatch {
         field: "asset_lod.selected.sha256".to_string(),
