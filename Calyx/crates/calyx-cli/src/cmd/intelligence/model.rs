@@ -167,6 +167,95 @@ pub(super) struct KernelFirstWriteReadbackOut {
     pub blake3: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct HybridFusionOut {
+    pub schema: String,
+    pub issue: u32,
+    pub anchor: String,
+    pub source_of_truth: String,
+    pub run_key_hex: String,
+    pub slot_span: HybridSlotSpanOut,
+    pub bits: BitsOut,
+    pub kernel: KernelOut,
+    pub fusion: HybridRrfOut,
+    pub cross_terms: HybridCrossTermOut,
+    pub capabilities: HybridCapabilitiesOut,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub write_readback: Option<HybridWriteReadbackOut>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct HybridSlotSpanOut {
+    pub structured_slots: Vec<u16>,
+    pub embedding_slots: Vec<u16>,
+    pub structured_materialized: usize,
+    pub embedding_materialized: usize,
+    pub structured_bits: f64,
+    pub embedding_bits: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct HybridRrfOut {
+    pub strategy: String,
+    pub top_k: usize,
+    pub rank_constant: f32,
+    pub per_slot_result_sets: usize,
+    pub fused_hits: Vec<HybridFusionHitOut>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct HybridFusionHitOut {
+    pub rank: usize,
+    pub cx_id: String,
+    pub score: f32,
+    pub anchored: bool,
+    pub per_lens: Vec<HybridLensContributionOut>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct HybridLensContributionOut {
+    pub slot: u16,
+    pub modality: String,
+    pub rank: usize,
+    pub raw_score: f32,
+    pub contribution: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct HybridCrossTermOut {
+    pub structured_embedding_pairs: usize,
+    pub xterm_rows: usize,
+    pub mismatch_threshold: f32,
+    pub mismatches: Vec<HybridMismatchOut>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct HybridMismatchOut {
+    pub cx_id: String,
+    pub structured_slot: u16,
+    pub embedding_slot: u16,
+    pub agreement: f32,
+    pub reason: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct HybridCapabilitiesOut {
+    pub search: String,
+    pub bits_axis: String,
+    pub kernel_span: String,
+    pub impute_number_from_prose: String,
+    pub impute_prose_from_number: String,
+    pub mismatch_guard: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct HybridWriteReadbackOut {
+    pub cf: String,
+    pub key_hex: String,
+    pub bytes: usize,
+    pub blake3: String,
+}
+
 pub(super) fn assay_key(anchor: &str) -> Vec<u8> {
     row_key("bits", anchor)
 }
@@ -177,6 +266,10 @@ pub(super) fn kernel_key(anchor: Option<&str>) -> Vec<u8> {
 
 pub(super) fn kernel_first_key(anchor: &str) -> Vec<u8> {
     row_key("kernel-first", anchor)
+}
+
+pub(super) fn hybrid_fusion_key(anchor: &str) -> Vec<u8> {
+    row_key("hybrid-fusion", anchor)
 }
 
 pub(super) fn guard_profile_key(domain: &str) -> Vec<u8> {

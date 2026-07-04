@@ -14,6 +14,7 @@ use calyx_core::{
 pub(super) const KNOWN_PAIR_ANCHOR: &str = "metformin_type_2_diabetes";
 pub(super) const MEDLINEPLUS_URL: &str = "https://medlineplus.gov/druginfo/meds/a696005.html";
 pub(super) const DOMAIN: &str = "issue873_metformin_type_2_diabetes";
+pub(super) const HYBRID_MISMATCH_SEED: u8 = 49;
 
 pub(super) fn put_oracle_evidence(
     vault: &AsterVault,
@@ -143,6 +144,63 @@ pub(super) fn planted_known_pair_corpus_ten_lenses(
         .collect()
 }
 
+pub(super) fn planted_hybrid_fusion_corpus(vault_id: VaultId) -> Vec<calyx_core::Constellation> {
+    (0..100)
+        .map(|idx| {
+            let positive = idx < 50;
+            let mut metadata = BTreeMap::new();
+            metadata.insert(
+                "unit".to_string(),
+                if positive {
+                    "storm-medic"
+                } else {
+                    "control-scout"
+                }
+                .to_string(),
+            );
+            metadata.insert(
+                "structured_role".to_string(),
+                if positive { "healer" } else { "scout" }.to_string(),
+            );
+            metadata.insert(
+                "lore_role".to_string(),
+                if idx == usize::from(HYBRID_MISMATCH_SEED) {
+                    "scout"
+                } else if positive {
+                    "healer"
+                } else {
+                    "scout"
+                }
+                .to_string(),
+            );
+            metadata.insert("source_url".to_string(), MEDLINEPLUS_URL.to_string());
+            let structured = if positive {
+                vec![1.0, 0.0]
+            } else {
+                vec![-1.0, 0.0]
+            };
+            let text = if idx == usize::from(HYBRID_MISMATCH_SEED) || !positive {
+                vec![-1.0, 0.0]
+            } else {
+                vec![1.0, 0.0]
+            };
+            constellation_with_slots(
+                idx as u8,
+                vault_id,
+                metadata,
+                vec![Anchor {
+                    kind: AnchorKind::Label(KNOWN_PAIR_ANCHOR.to_string()),
+                    value: AnchorValue::Bool(positive),
+                    source: MEDLINEPLUS_URL.to_string(),
+                    observed_at: 1_785_500_000,
+                    confidence: 1.0,
+                }],
+                vec![(SlotId::new(0), structured), (SlotId::new(1), text)],
+            )
+        })
+        .collect()
+}
+
 pub(super) fn ungrounded_corpus(vault_id: VaultId) -> Vec<calyx_core::Constellation> {
     (0..5)
         .map(|idx| {
@@ -240,14 +298,31 @@ pub(super) fn panel_ten_active() -> Panel {
     }
 }
 
+pub(super) fn panel_hybrid_active() -> Panel {
+    Panel {
+        version: 873,
+        slots: vec![
+            slot_with_modality(0, Modality::Structured),
+            slot_with_modality(1, Modality::Text),
+        ],
+        created_at: 1_785_500_000,
+        kernel_ref: None,
+        guard_ref: None,
+    }
+}
+
 pub(super) fn slot(id: u16) -> Slot {
+    slot_with_modality(id, Modality::Text)
+}
+
+pub(super) fn slot_with_modality(id: u16, modality: Modality) -> Slot {
     let slot_id = SlotId::new(id);
     Slot {
         slot_id,
         slot_key: SlotKey::new(slot_id, format!("issue873-slot-{id}")),
         lens_id: LensId::from_bytes([id as u8; 16]),
         shape: SlotShape::Dense(2),
-        modality: Modality::Text,
+        modality,
         asymmetry: Asymmetry::None,
         quant: QuantPolicy::None,
         resource: Default::default(),

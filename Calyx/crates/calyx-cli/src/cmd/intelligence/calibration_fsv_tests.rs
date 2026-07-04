@@ -4,23 +4,24 @@ use std::path::Path;
 
 use calyx_assay::AssayStore;
 use calyx_aster::cf::{CfRouter, ColumnFamily};
-use calyx_core::{AnchorKind, CxId, FixedClock, Panel, SlotId, SlotVector, VaultStore};
+use calyx_core::{AnchorKind, CxId, FixedClock, Modality, Panel, SlotId, SlotVector, VaultStore};
 use calyx_loom::{CrossTermValue, LoomStore, agreement_scalar};
 use calyx_oracle::{CALYX_ORACLE_INSUFFICIENT, DomainId, OracleError, check_sufficiency};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
 use super::calibration_fsv_support::{
-    DOMAIN, FsvPaths, KNOWN_PAIR_ANCHOR, MEDLINEPLUS_URL, assert_close_f32, assert_close_f64,
-    durable_vault, panel_ten_active, panel_two_active, planted_known_pair_corpus,
-    planted_known_pair_corpus_ten_lenses, put_oracle_evidence, scan_count, slot, ungrounded_corpus,
-    vault_id,
+    DOMAIN, FsvPaths, HYBRID_MISMATCH_SEED, KNOWN_PAIR_ANCHOR, MEDLINEPLUS_URL, assert_close_f32,
+    assert_close_f64, durable_vault, panel_hybrid_active, panel_ten_active, panel_two_active,
+    planted_hybrid_fusion_corpus, planted_known_pair_corpus, planted_known_pair_corpus_ten_lenses,
+    put_oracle_evidence, scan_count, slot, slot_with_modality, ungrounded_corpus, vault_id,
 };
 use super::core::{load_docs, read_json_row, write_json_row};
 use super::model::{
-    BitsOut, KernelFirstOut, KernelOut, ProposeLensOut, assay_key, kernel_first_key, kernel_key,
+    BitsOut, HybridFusionOut, KernelFirstOut, KernelOut, ProposeLensOut, assay_key,
+    hybrid_fusion_key, kernel_first_key, kernel_key,
 };
-use super::{bits, kernel, kernel_first, propose};
+use super::{bits, hybrid_fusion, kernel, kernel_first, propose};
 
 #[test]
 fn planted_calibration_signals_roundtrip_from_durable_state() {
@@ -372,6 +373,182 @@ fn kernel_first_orchestrator_roundtrip_from_durable_state() {
     }
 }
 
+#[test]
+fn hybrid_fusion_roundtrip_from_durable_state() {
+    let fsv = FsvPaths::new();
+    let artifact_path = fsv
+        .artifact_path
+        .with_file_name("issue1423_hybrid_fusion_fsv_readback.json");
+    let evidence_dir = fsv.case_dir.join("hybrid-fusion-vault");
+    let vault = durable_vault(&evidence_dir, vault_id());
+    let panel = panel_hybrid_active();
+    let anchor = AnchorKind::Label(KNOWN_PAIR_ANCHOR.to_string());
+    let label = "label:metformin_type_2_diabetes";
+
+    let before = cf_counts(&vault);
+    println!("ISSUE1423_BEFORE {before}");
+    assert_eq!(scan_count(&vault, ColumnFamily::Base), 0);
+    let ids = vault
+        .put_batch(planted_hybrid_fusion_corpus(vault_id()))
+        .expect("persist hybrid planted corpus");
+    vault.flush().expect("flush hybrid planted corpus");
+    assert_eq!(ids.len(), 100);
+    assert_eq!(scan_count(&vault, ColumnFamily::Base), 100);
+
+    let docs = load_docs(&vault).expect("load hybrid durable docs");
+    assert_eq!(docs.len(), 100);
+    let mismatch_cx = CxId::from_bytes([HYBRID_MISMATCH_SEED; 16]);
+    let mismatch_doc = docs.get(&mismatch_cx).expect("planted mismatch row");
+    assert_eq!(
+        mismatch_doc.metadata_value("structured_role"),
+        Some("healer")
+    );
+    assert_eq!(mismatch_doc.metadata_value("lore_role"), Some("scout"));
+
+    let report =
+        hybrid_fusion::calculate(&panel, &docs, &anchor, label, &hybrid_fusion_key(label), 10)
+            .expect("hybrid fusion happy path should recover planted structured/text signal");
+    assert_eq!(report.schema, "calyx.hybrid_fusion.v1");
+    assert_eq!(report.issue, 1423);
+    assert_eq!(report.slot_span.structured_slots, vec![0]);
+    assert_eq!(report.slot_span.embedding_slots, vec![1]);
+    assert_eq!(report.slot_span.structured_materialized, 100);
+    assert_eq!(report.slot_span.embedding_materialized, 100);
+    assert!(report.slot_span.structured_bits > 0.0);
+    assert!(report.slot_span.embedding_bits > 0.0);
+    assert_eq!(report.fusion.fused_hits.len(), 10);
+    assert!(report.fusion.fused_hits[0].anchored);
+    assert_eq!(report.cross_terms.xterm_rows, 100);
+    assert_eq!(report.cross_terms.mismatches.len(), 1);
+    assert_eq!(
+        report.cross_terms.mismatches[0].cx_id,
+        mismatch_cx.to_string()
+    );
+    assert_close_f32(report.kernel.recall, 1.0);
+    assert!(report.kernel.grounding_gaps.is_empty());
+
+    let structured = panel
+        .slots
+        .iter()
+        .filter(|slot| slot.modality == Modality::Structured)
+        .collect::<Vec<_>>();
+    let embedding = panel
+        .slots
+        .iter()
+        .filter(|slot| slot.modality != Modality::Structured)
+        .collect::<Vec<_>>();
+    let xterm_rows = hybrid_fusion::build_hybrid_xterm_rows(&docs, &structured, &embedding)
+        .expect("build hybrid XTerm rows");
+    assert_eq!(xterm_rows.rows.len(), report.cross_terms.xterm_rows);
+    assert_eq!(xterm_rows.mismatches, report.cross_terms.mismatches);
+    hybrid_fusion::write_and_verify_xterm_rows(&vault, &xterm_rows.rows)
+        .expect("write and verify hybrid XTerm rows");
+
+    let bits_key = assay_key(label);
+    let bits_raw = hybrid_fusion::write_and_verify_json_row(
+        &vault,
+        ColumnFamily::Assay,
+        bits_key.clone(),
+        &report.bits,
+    )
+    .expect("write and verify hybrid bits row");
+    let bits_readback: BitsOut = read_json_row(&vault, ColumnFamily::Assay, &bits_key)
+        .unwrap()
+        .expect("hybrid bits JSON readback");
+    assert_eq!(bits_readback, report.bits);
+
+    let kernel_key = kernel_key(Some(label));
+    let kernel_raw = hybrid_fusion::write_and_verify_json_row(
+        &vault,
+        ColumnFamily::Kernel,
+        kernel_key.clone(),
+        &report.kernel,
+    )
+    .expect("write and verify hybrid kernel row");
+    let kernel_readback: KernelOut = read_json_row(&vault, ColumnFamily::Kernel, &kernel_key)
+        .unwrap()
+        .expect("hybrid kernel JSON readback");
+    assert_eq!(kernel_readback, report.kernel);
+
+    let final_key = hybrid_fusion_key(label);
+    let final_raw = hybrid_fusion::write_and_verify_json_row(
+        &vault,
+        ColumnFamily::Assay,
+        final_key.clone(),
+        &report,
+    )
+    .expect("write and verify final hybrid report row");
+    let final_readback: HybridFusionOut = read_json_row(&vault, ColumnFamily::Assay, &final_key)
+        .unwrap()
+        .expect("hybrid report JSON readback");
+    assert_eq!(final_readback, report);
+
+    let after = cf_counts(&vault);
+    println!("ISSUE1423_AFTER {after}");
+    assert_eq!(after["base_rows"], json!(100));
+    assert_eq!(after["assay_rows"], json!(2));
+    assert_eq!(after["kernel_rows"], json!(1));
+    assert_eq!(after["xterm_rows"], json!(100));
+
+    let empty_edge = hybrid_fusion_empty_edge(&fsv.case_dir);
+    let no_structured_edge = hybrid_fusion_no_structured_edge(&vault, &docs, &anchor);
+    let no_embedding_edge = hybrid_fusion_no_embedding_edge(&vault, &docs, &anchor);
+
+    let artifact = json!({
+        "schema": "calyx-issue1423-hybrid-fusion-fsv-v1",
+        "source_of_truth": "Aster Base, Assay, Kernel, and XTerm column families",
+        "known_pair": {
+            "drug": "metformin",
+            "disease": "type_2_diabetes",
+            "source_url": MEDLINEPLUS_URL,
+            "anchor": label
+        },
+        "happy_path": {
+            "vault_dir": evidence_dir.display().to_string(),
+            "before": before,
+            "after": after,
+            "structured_slots": report.slot_span.structured_slots,
+            "embedding_slots": report.slot_span.embedding_slots,
+            "structured_materialized": report.slot_span.structured_materialized,
+            "embedding_materialized": report.slot_span.embedding_materialized,
+            "structured_bits": report.slot_span.structured_bits,
+            "embedding_bits": report.slot_span.embedding_bits,
+            "rrf_top_k": report.fusion.top_k,
+            "rrf_top_hit": report.fusion.fused_hits[0],
+            "xterm_rows_written": xterm_rows.rows.len(),
+            "mismatch_count": report.cross_terms.mismatches.len(),
+            "mismatch": report.cross_terms.mismatches[0],
+            "kernel_recall": report.kernel.recall,
+            "kernel_size": report.kernel.kernel_size,
+            "bits_row_bytes": bits_raw.len(),
+            "kernel_row_bytes": kernel_raw.len(),
+            "final_row_bytes": final_raw.len(),
+            "bits_row_blake3": blake3::hash(&bits_raw).to_hex().to_string(),
+            "kernel_row_blake3": blake3::hash(&kernel_raw).to_hex().to_string(),
+            "final_row_blake3": blake3::hash(&final_raw).to_hex().to_string()
+        },
+        "edge_cases": {
+            "empty_corpus": empty_edge,
+            "no_structured_slot": no_structured_edge,
+            "no_embedding_slot": no_embedding_edge
+        }
+    });
+    let artifact_bytes = serde_json::to_vec_pretty(&artifact).expect("serialize issue1423 FSV");
+    fs::write(&artifact_path, artifact_bytes).expect("write issue1423 FSV artifact");
+    let artifact_readback = GetArtifactReadback::read(&artifact_path);
+    println!(
+        "ISSUE1423_ARTIFACT path={} bytes={} sha256={}",
+        artifact_path.display(),
+        artifact_readback.bytes,
+        artifact_readback.sha256
+    );
+
+    if !fsv.keep {
+        fs::remove_dir_all(&fsv.case_dir).ok();
+        fs::remove_file(&artifact_path).ok();
+    }
+}
+
 fn insufficient_sample_edge(root: &Path) -> serde_json::Value {
     let dir = root.join("insufficient-samples-vault");
     let vault = durable_vault(&dir, vault_id());
@@ -480,6 +657,90 @@ fn kernel_first_low_signal_edge(root: &Path) -> serde_json::Value {
     assert_eq!(err.code(), "CALYX_ASSAY_LOW_SIGNAL");
     assert_eq!(before, after);
     println!("ISSUE1424_EDGE low_signal before={before} after={after}");
+    json!({
+        "before": before,
+        "after": after,
+        "code": err.code()
+    })
+}
+
+fn hybrid_fusion_empty_edge(root: &Path) -> serde_json::Value {
+    let dir = root.join("hybrid-fusion-empty-vault");
+    let vault = durable_vault(&dir, vault_id());
+    let before = cf_counts(&vault);
+    let err = hybrid_fusion::calculate(
+        &panel_hybrid_active(),
+        &BTreeMap::new(),
+        &AnchorKind::Label(KNOWN_PAIR_ANCHOR.to_string()),
+        "label:metformin_type_2_diabetes",
+        &hybrid_fusion_key("label:metformin_type_2_diabetes"),
+        10,
+    )
+    .expect_err("empty hybrid fusion corpus must fail closed");
+    let after = cf_counts(&vault);
+    assert_eq!(err.code(), "CALYX_HYBRID_FUSION_EMPTY_CORPUS");
+    assert_eq!(before, after);
+    println!("ISSUE1423_EDGE empty before={before} after={after}");
+    json!({
+        "before": before,
+        "after": after,
+        "code": err.code()
+    })
+}
+
+fn hybrid_fusion_no_structured_edge(
+    vault: &calyx_aster::vault::AsterVault,
+    docs: &BTreeMap<CxId, calyx_core::Constellation>,
+    anchor: &AnchorKind,
+) -> serde_json::Value {
+    let before = cf_counts(vault);
+    let panel = Panel {
+        slots: vec![slot_with_modality(1, Modality::Text)],
+        ..panel_hybrid_active()
+    };
+    let err = hybrid_fusion::calculate(
+        &panel,
+        docs,
+        anchor,
+        "label:metformin_type_2_diabetes",
+        &hybrid_fusion_key("label:metformin_type_2_diabetes"),
+        10,
+    )
+    .expect_err("hybrid fusion must reject panels with no structured slot");
+    let after = cf_counts(vault);
+    assert_eq!(err.code(), "CALYX_HYBRID_FUSION_NO_STRUCTURED_SLOTS");
+    assert_eq!(before, after);
+    println!("ISSUE1423_EDGE no_structured before={before} after={after}");
+    json!({
+        "before": before,
+        "after": after,
+        "code": err.code()
+    })
+}
+
+fn hybrid_fusion_no_embedding_edge(
+    vault: &calyx_aster::vault::AsterVault,
+    docs: &BTreeMap<CxId, calyx_core::Constellation>,
+    anchor: &AnchorKind,
+) -> serde_json::Value {
+    let before = cf_counts(vault);
+    let panel = Panel {
+        slots: vec![slot_with_modality(0, Modality::Structured)],
+        ..panel_hybrid_active()
+    };
+    let err = hybrid_fusion::calculate(
+        &panel,
+        docs,
+        anchor,
+        "label:metformin_type_2_diabetes",
+        &hybrid_fusion_key("label:metformin_type_2_diabetes"),
+        10,
+    )
+    .expect_err("hybrid fusion must reject panels with no embedding slot");
+    let after = cf_counts(vault);
+    assert_eq!(err.code(), "CALYX_HYBRID_FUSION_NO_EMBEDDING_SLOTS");
+    assert_eq!(before, after);
+    println!("ISSUE1423_EDGE no_embedding before={before} after={after}");
     json!({
         "before": before,
         "after": after,

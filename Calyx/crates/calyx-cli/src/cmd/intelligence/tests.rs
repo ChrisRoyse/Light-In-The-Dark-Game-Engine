@@ -246,6 +246,125 @@ fn kernel_first_low_signal_panel_fails_closed() {
     assert_eq!(err.code(), "CALYX_ASSAY_LOW_SIGNAL");
 }
 
+#[test]
+fn hybrid_fusion_calculates_rrf_bits_kernel_and_mismatch() {
+    let docs = docs_with_hybrid_signal(100, Some(49));
+    let report = hybrid_fusion::calculate(
+        &panel_hybrid_active(),
+        &docs,
+        &AnchorKind::TestPass,
+        "test_pass",
+        b"hybrid-fusion\0test_pass",
+        10,
+    )
+    .unwrap();
+
+    assert_eq!(report.schema, "calyx.hybrid_fusion.v1");
+    assert_eq!(report.issue, 1423);
+    assert_eq!(report.slot_span.structured_slots, vec![0]);
+    assert_eq!(report.slot_span.embedding_slots, vec![1]);
+    assert_eq!(report.slot_span.structured_materialized, 100);
+    assert_eq!(report.slot_span.embedding_materialized, 100);
+    assert!(report.slot_span.structured_bits > 0.0);
+    assert!(report.slot_span.embedding_bits > 0.0);
+    assert_eq!(report.fusion.strategy, "rrf");
+    assert_eq!(report.fusion.top_k, 10);
+    assert_eq!(report.fusion.per_slot_result_sets, 2);
+    assert_eq!(report.fusion.fused_hits.len(), 10);
+    assert!(report.fusion.fused_hits[0].anchored);
+    assert_eq!(report.fusion.fused_hits[0].per_lens.len(), 2);
+    assert_eq!(report.cross_terms.structured_embedding_pairs, 1);
+    assert_eq!(report.cross_terms.xterm_rows, 100);
+    assert_eq!(report.cross_terms.mismatches.len(), 1);
+    assert_eq!(
+        report.cross_terms.mismatches[0].cx_id,
+        CxId::from_bytes([49; 16]).to_string()
+    );
+    assert_eq!(report.cross_terms.mismatches[0].structured_slot, 0);
+    assert_eq!(report.cross_terms.mismatches[0].embedding_slot, 1);
+    assert!(report.capabilities.search.starts_with("ready:"));
+    assert!(report.capabilities.bits_axis.starts_with("ready:"));
+    assert!(report.capabilities.kernel_span.starts_with("ready:"));
+    assert!(
+        report
+            .capabilities
+            .impute_number_from_prose
+            .starts_with("ready:")
+    );
+    assert!(report.capabilities.mismatch_guard.starts_with("blocked:"));
+}
+
+#[test]
+fn hybrid_fusion_empty_corpus_fails_closed() {
+    let err = hybrid_fusion::calculate(
+        &panel_hybrid_active(),
+        &BTreeMap::new(),
+        &AnchorKind::TestPass,
+        "test_pass",
+        b"hybrid-fusion\0empty",
+        10,
+    )
+    .unwrap_err();
+
+    assert_eq!(err.code(), "CALYX_HYBRID_FUSION_EMPTY_CORPUS");
+}
+
+#[test]
+fn hybrid_fusion_requires_structured_slot() {
+    let docs = docs_with_hybrid_signal(100, None);
+    let panel = Panel {
+        slots: vec![slot_with_modality(1, Modality::Text)],
+        ..panel_hybrid_active()
+    };
+    let err = hybrid_fusion::calculate(
+        &panel,
+        &docs,
+        &AnchorKind::TestPass,
+        "test_pass",
+        b"hybrid-fusion\0no-structured",
+        10,
+    )
+    .unwrap_err();
+
+    assert_eq!(err.code(), "CALYX_HYBRID_FUSION_NO_STRUCTURED_SLOTS");
+}
+
+#[test]
+fn hybrid_fusion_requires_embedding_slot() {
+    let docs = docs_with_hybrid_signal(100, None);
+    let panel = Panel {
+        slots: vec![slot_with_modality(0, Modality::Structured)],
+        ..panel_hybrid_active()
+    };
+    let err = hybrid_fusion::calculate(
+        &panel,
+        &docs,
+        &AnchorKind::TestPass,
+        "test_pass",
+        b"hybrid-fusion\0no-embedding",
+        10,
+    )
+    .unwrap_err();
+
+    assert_eq!(err.code(), "CALYX_HYBRID_FUSION_NO_EMBEDDING_SLOTS");
+}
+
+#[test]
+fn hybrid_fusion_rejects_zero_top_k() {
+    let docs = docs_with_hybrid_signal(100, None);
+    let err = hybrid_fusion::calculate(
+        &panel_hybrid_active(),
+        &docs,
+        &AnchorKind::TestPass,
+        "test_pass",
+        b"hybrid-fusion\0top-k-zero",
+        0,
+    )
+    .unwrap_err();
+
+    assert_eq!(err.code(), "CALYX_HYBRID_FUSION_TOP_K_ZERO");
+}
+
 fn docs_with_signal(
     n: usize,
     slot0_separates: bool,
@@ -295,6 +414,33 @@ fn docs_with_ten_slot_signal(
         .collect()
 }
 
+fn docs_with_hybrid_signal(
+    n: usize,
+    mismatched_positive_idx: Option<usize>,
+) -> BTreeMap<CxId, calyx_core::Constellation> {
+    (0..n)
+        .map(|idx| {
+            let positive = idx < n / 2;
+            let structured = if positive {
+                vec![1.0, 0.0]
+            } else {
+                vec![-1.0, 0.0]
+            };
+            let text = if mismatched_positive_idx == Some(idx) || !positive {
+                vec![-1.0, 0.0]
+            } else {
+                vec![1.0, 0.0]
+            };
+            let cx = constellation_with_slot_vectors(
+                idx as u8,
+                Some(AnchorValue::Bool(positive)),
+                vec![(SlotId::new(0), structured), (SlotId::new(1), text)],
+            );
+            (cx.cx_id, cx)
+        })
+        .collect()
+}
+
 fn docs_without_anchors(n: usize) -> BTreeMap<CxId, calyx_core::Constellation> {
     (0..n)
         .map(|idx| {
@@ -332,14 +478,31 @@ fn panel_ten_active() -> Panel {
     }
 }
 
+fn panel_hybrid_active() -> Panel {
+    Panel {
+        version: 1,
+        slots: vec![
+            slot_with_modality(0, Modality::Structured),
+            slot_with_modality(1, Modality::Text),
+        ],
+        created_at: 1,
+        kernel_ref: None,
+        guard_ref: None,
+    }
+}
+
 fn slot(id: u16) -> Slot {
+    slot_with_modality(id, Modality::Text)
+}
+
+fn slot_with_modality(id: u16, modality: Modality) -> Slot {
     let slot_id = SlotId::new(id);
     Slot {
         slot_id,
         slot_key: SlotKey::new(slot_id, format!("slot-{id}")),
         lens_id: LensId::from_bytes([id as u8; 16]),
         shape: SlotShape::Dense(2),
-        modality: Modality::Text,
+        modality,
         asymmetry: Asymmetry::None,
         quant: QuantPolicy::None,
         resource: Default::default(),
