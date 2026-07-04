@@ -62,8 +62,8 @@ pub use security::{
 };
 pub use structured::{
     STRUCTURED_ENCODING_VERSION, STRUCTURED_METADATA_BLAKE3, STRUCTURED_METADATA_BYTES_LEN,
-    StructuredRecord, StructuredValue, encode_structured_record, structured_input,
-    structured_input_ref, structured_metadata,
+    StructuredRecord, StructuredValue, decode_structured_record, encode_structured_record,
+    structured_input, structured_input_ref, structured_metadata,
 };
 pub use structured_schema::{
     ENGINE_STRUCTURED_SCHEMA_CATALOG_VERSION, ENGINE_STRUCTURED_SCHEMA_REQUIRED_DOMAINS,

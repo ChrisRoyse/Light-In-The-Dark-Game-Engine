@@ -118,6 +118,7 @@ pub use runtime::qwen3::{
 pub use runtime::static_lookup::{
     StaticLookupDType, StaticLookupFileSpec, StaticLookupFiles, StaticLookupLens,
 };
+pub use runtime::structured_scalar::{ScalarFieldLens, ScalarFieldNormalization};
 pub use runtime::tei_http::{DEFAULT_TEI_ENDPOINT, TeiHttpLens};
 pub use spec::{FastembedBgem3Output, LensHealth, LensRuntime, LensSpec};
 pub use structured_ingest::{

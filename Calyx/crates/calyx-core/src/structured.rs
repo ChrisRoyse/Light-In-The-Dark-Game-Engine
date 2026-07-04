@@ -106,6 +106,31 @@ pub fn encode_structured_record(record: &StructuredRecord) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+pub fn decode_structured_record(bytes: &[u8]) -> Result<StructuredRecord> {
+    let mut cursor = Cursor::new(bytes);
+    cursor.expect(MAGIC)?;
+    let version = cursor.u8()?;
+    if version != STRUCTURED_ENCODING_VERSION {
+        return Err(schema_error(format!(
+            "unsupported structured encoding version {version}"
+        )));
+    }
+    let entity_type = cursor.string()?;
+    let field_count = cursor.u64()? as usize;
+    let mut fields = BTreeMap::new();
+    for _ in 0..field_count {
+        let name = cursor.string()?;
+        let value = cursor.value()?;
+        if fields.insert(name.clone(), value).is_some() {
+            return Err(schema_error(format!("duplicate structured field {name}")));
+        }
+    }
+    if !cursor.is_empty() {
+        return Err(schema_error("structured record has trailing bytes"));
+    }
+    StructuredRecord::new(entity_type, fields)
+}
+
 pub fn structured_input(record: &StructuredRecord) -> Result<Input> {
     record.to_input()
 }
@@ -190,6 +215,91 @@ fn put_u64(out: &mut Vec<u8>, value: usize) -> Result<()> {
     Ok(())
 }
 
+struct Cursor<'a> {
+    bytes: &'a [u8],
+    offset: usize,
+}
+
+impl<'a> Cursor<'a> {
+    const fn new(bytes: &'a [u8]) -> Self {
+        Self { bytes, offset: 0 }
+    }
+
+    fn expect(&mut self, expected: &[u8]) -> Result<()> {
+        let actual = self.take(expected.len())?;
+        if actual == expected {
+            Ok(())
+        } else {
+            Err(schema_error("structured record magic mismatch"))
+        }
+    }
+
+    fn value(&mut self) -> Result<StructuredValue> {
+        let tag = self.u8()?;
+        Ok(match tag {
+            TAG_NULL => StructuredValue::Null,
+            TAG_BOOL => StructuredValue::Bool(self.u8()? != 0),
+            TAG_I64 => StructuredValue::I64(i64::from_be_bytes(self.array()?)),
+            TAG_U64 => StructuredValue::U64(u64::from_be_bytes(self.array()?)),
+            TAG_F64 => {
+                let value = f64::from_bits(u64::from_be_bytes(self.array()?));
+                if !value.is_finite() {
+                    return Err(schema_error("structured f64 contains non-finite value"));
+                }
+                StructuredValue::F64(value)
+            }
+            TAG_TEXT => StructuredValue::Text(self.string()?),
+            TAG_BYTES => StructuredValue::Bytes(self.bytes()?),
+            _ => return Err(schema_error(format!("unknown structured value tag {tag}"))),
+        })
+    }
+
+    fn string(&mut self) -> Result<String> {
+        String::from_utf8(self.bytes()?)
+            .map_err(|error| schema_error(format!("structured UTF-8 error: {error}")))
+    }
+
+    fn bytes(&mut self) -> Result<Vec<u8>> {
+        let len = usize::try_from(self.u64()?)
+            .map_err(|_| schema_error("structured length exceeds usize"))?;
+        Ok(self.take(len)?.to_vec())
+    }
+
+    fn u64(&mut self) -> Result<u64> {
+        Ok(u64::from_be_bytes(self.array()?))
+    }
+
+    fn u8(&mut self) -> Result<u8> {
+        Ok(*self
+            .take(1)?
+            .first()
+            .expect("Cursor::take(1) returns one byte"))
+    }
+
+    fn array<const N: usize>(&mut self) -> Result<[u8; N]> {
+        self.take(N)?
+            .try_into()
+            .map_err(|_| schema_error("structured cursor length mismatch"))
+    }
+
+    fn take(&mut self, len: usize) -> Result<&'a [u8]> {
+        let end = self
+            .offset
+            .checked_add(len)
+            .ok_or_else(|| schema_error("structured cursor overflow"))?;
+        let slice = self
+            .bytes
+            .get(self.offset..end)
+            .ok_or_else(|| schema_error("structured record is truncated"))?;
+        self.offset = end;
+        Ok(slice)
+    }
+
+    fn is_empty(&self) -> bool {
+        self.offset == self.bytes.len()
+    }
+}
+
 fn schema_error(message: impl Into<String>) -> CalyxError {
     CalyxError {
         code: CALYX_RECORD_SCHEMA_VIOLATION,
@@ -245,6 +355,17 @@ mod tests {
             encode_structured_record(&first).unwrap(),
             encode_structured_record(&second).unwrap()
         );
+    }
+
+    #[test]
+    fn canonical_bytes_decode_round_trip_and_fail_closed() {
+        let record = sample_record();
+        let bytes = encode_structured_record(&record).unwrap();
+        assert_eq!(decode_structured_record(&bytes).unwrap(), record);
+        let truncated = decode_structured_record(&bytes[..bytes.len() - 1]).unwrap_err();
+        assert_eq!(truncated.code, CALYX_RECORD_SCHEMA_VIOLATION);
+        let bad_magic = decode_structured_record(b"not-structured").unwrap_err();
+        assert_eq!(bad_magic.code, CALYX_RECORD_SCHEMA_VIOLATION);
     }
 
     #[test]

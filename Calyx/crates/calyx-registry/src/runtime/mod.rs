@@ -8,4 +8,5 @@ pub mod external_cmd;
 pub mod onnx;
 pub mod qwen3;
 pub mod static_lookup;
+pub mod structured_scalar;
 pub mod tei_http;

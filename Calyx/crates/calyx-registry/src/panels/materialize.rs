@@ -2,7 +2,7 @@ use calyx_core::{CalyxError, Lens, Panel, QuantPolicy, Result, SlotShape, SlotSt
 
 use crate::frozen::FrozenLensContract;
 use crate::spec::{LensRuntime, LensSpec, default_recall_delta};
-use crate::{AlgorithmicLens, Registry};
+use crate::{AlgorithmicLens, Registry, ScalarFieldLens};
 
 use super::{
     AlgorithmicPanelLens, PanelLensRuntime, PanelSlotSpec, PanelTemplate, instantiate_panel,
@@ -32,10 +32,20 @@ pub fn materialize_panel_template(
             continue;
         };
         let contract = lens.contract().clone();
-        let runtime = algorithmic_runtime(&spec.runtime)
-            .expect("materialize_algorithmic_content_lens only returns algorithmic lenses");
-        let lens_spec = spec_from_contract(spec, runtime, &contract);
-        let lens_id = registry.register_frozen_with_spec(lens, contract, lens_spec)?;
+        let runtime = lens.runtime();
+        let lens_id = match lens {
+            MaterializedAlgorithmicLens::Algorithmic { lens, .. } => registry
+                .register_frozen_with_spec(
+                    lens,
+                    contract.clone(),
+                    spec_from_contract(spec, runtime, &contract),
+                )?,
+            MaterializedAlgorithmicLens::ScalarField(lens) => registry.register_frozen_with_spec(
+                lens,
+                contract.clone(),
+                spec_from_contract(spec, runtime, &contract),
+            )?,
+        };
         slot.lens_id = lens_id;
         slot.quant = QuantPolicy::turboquant_default();
     }
@@ -50,10 +60,38 @@ pub fn materialize_panel_template(
     })
 }
 
+enum MaterializedAlgorithmicLens {
+    Algorithmic {
+        lens: AlgorithmicLens,
+        kind: &'static str,
+    },
+    ScalarField(ScalarFieldLens),
+}
+
+impl MaterializedAlgorithmicLens {
+    fn contract(&self) -> &FrozenLensContract {
+        match self {
+            Self::Algorithmic { lens, .. } => lens.contract(),
+            Self::ScalarField(lens) => lens.contract(),
+        }
+    }
+
+    fn runtime(&self) -> LensRuntime {
+        match self {
+            Self::Algorithmic { kind, .. } => LensRuntime::Algorithmic {
+                kind: (*kind).to_string(),
+            },
+            Self::ScalarField(_) => LensRuntime::Algorithmic {
+                kind: "structured-scalar-field".to_string(),
+            },
+        }
+    }
+}
+
 fn materialize_algorithmic_content_lens(
     template: &PanelTemplate,
     spec: &PanelSlotSpec,
-) -> Result<Option<AlgorithmicLens>> {
+) -> Result<Option<MaterializedAlgorithmicLens>> {
     let PanelLensRuntime::Algorithmic { lens } = &spec.runtime else {
         return Ok(None);
     };
@@ -61,14 +99,34 @@ fn materialize_algorithmic_content_lens(
         return Ok(None);
     }
     let materialized = match lens {
-        AlgorithmicPanelLens::ByteFeatures => {
-            AlgorithmicLens::byte_features(&spec.name, spec.modality)
-        }
-        AlgorithmicPanelLens::AstStyle => AlgorithmicLens::ast_style(&spec.name, spec.modality),
-        AlgorithmicPanelLens::SparseKeywords => {
-            AlgorithmicLens::sparse_keywords(&spec.name, spec.modality, sparse_dim(spec.output)?)
-        }
-        AlgorithmicPanelLens::Scalar => AlgorithmicLens::scalar(&spec.name, spec.modality),
+        AlgorithmicPanelLens::ByteFeatures => MaterializedAlgorithmicLens::Algorithmic {
+            lens: AlgorithmicLens::byte_features(&spec.name, spec.modality),
+            kind: "byte-features",
+        },
+        AlgorithmicPanelLens::AstStyle => MaterializedAlgorithmicLens::Algorithmic {
+            lens: AlgorithmicLens::ast_style(&spec.name, spec.modality),
+            kind: "ast-style",
+        },
+        AlgorithmicPanelLens::SparseKeywords => MaterializedAlgorithmicLens::Algorithmic {
+            lens: AlgorithmicLens::sparse_keywords(
+                &spec.name,
+                spec.modality,
+                sparse_dim(spec.output)?,
+            ),
+            kind: "sparse-keywords",
+        },
+        AlgorithmicPanelLens::Scalar => MaterializedAlgorithmicLens::Algorithmic {
+            lens: AlgorithmicLens::scalar(&spec.name, spec.modality),
+            kind: "scalar",
+        },
+        AlgorithmicPanelLens::ScalarField {
+            field,
+            normalization,
+        } => MaterializedAlgorithmicLens::ScalarField(ScalarFieldLens::new(
+            &spec.name,
+            field.clone(),
+            normalization.clone(),
+        )?),
         AlgorithmicPanelLens::TemporalRecent
         | AlgorithmicPanelLens::TemporalPeriodic
         | AlgorithmicPanelLens::TemporalPositional => {
@@ -78,24 +136,15 @@ fn materialize_algorithmic_content_lens(
             )));
         }
     };
-    ensure_lens_matches_slot(template, spec, &materialized)?;
+    match &materialized {
+        MaterializedAlgorithmicLens::Algorithmic { lens, .. } => {
+            ensure_lens_matches_slot(template, spec, lens)?
+        }
+        MaterializedAlgorithmicLens::ScalarField(lens) => {
+            ensure_lens_matches_slot(template, spec, lens)?
+        }
+    }
     Ok(Some(materialized))
-}
-
-fn algorithmic_runtime(runtime: &PanelLensRuntime) -> Option<LensRuntime> {
-    let PanelLensRuntime::Algorithmic { lens } = runtime else {
-        return None;
-    };
-    let kind = match lens {
-        AlgorithmicPanelLens::ByteFeatures => "byte-features".to_string(),
-        AlgorithmicPanelLens::AstStyle => "ast-style".to_string(),
-        AlgorithmicPanelLens::SparseKeywords => "sparse-keywords".to_string(),
-        AlgorithmicPanelLens::Scalar => "scalar".to_string(),
-        AlgorithmicPanelLens::TemporalRecent => "temporal-recent".to_string(),
-        AlgorithmicPanelLens::TemporalPeriodic => "temporal-periodic".to_string(),
-        AlgorithmicPanelLens::TemporalPositional => "temporal-positional".to_string(),
-    };
-    Some(LensRuntime::Algorithmic { kind })
 }
 
 fn ensure_lens_matches_slot(

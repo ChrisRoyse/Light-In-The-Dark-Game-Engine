@@ -337,6 +337,11 @@ fn measure_algorithmic(
             dim: 1,
             data: vec![row.content.len() as f32],
         },
+        AlgorithmicPanelLens::ScalarField { field, .. } => {
+            return Err(errors::backfill_incomplete(format!(
+                "structured scalar field slot {field} cannot be measured from text chunk backfill"
+            )));
+        }
     })
 }
 

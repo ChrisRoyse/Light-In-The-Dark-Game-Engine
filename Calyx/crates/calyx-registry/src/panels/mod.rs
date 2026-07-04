@@ -9,13 +9,15 @@ use calyx_core::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::runtime::structured_scalar::ScalarFieldNormalization;
+
 pub use defaults::{
     bio_default, civic_default, code_default, legal_default, media_default, medical_default,
     text_default,
 };
 pub use materialize::{MaterializedPanelTemplate, materialize_panel_template};
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PanelSlotSpec {
     pub name: String,
     pub runtime: PanelLensRuntime,
@@ -27,7 +29,7 @@ pub struct PanelSlotSpec {
     pub asymmetry: Asymmetry,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PanelLensRuntime {
     Registry { name: String },
@@ -37,7 +39,7 @@ pub enum PanelLensRuntime {
     Placeholder { name: String },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AlgorithmicPanelLens {
     ByteFeatures,
@@ -47,9 +49,13 @@ pub enum AlgorithmicPanelLens {
     TemporalPeriodic,
     TemporalPositional,
     Scalar,
+    ScalarField {
+        field: String,
+        normalization: ScalarFieldNormalization,
+    },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PanelTemplate {
     pub name: String,
     pub slots: Vec<PanelSlotSpec>,
