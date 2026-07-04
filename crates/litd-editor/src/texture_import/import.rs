@@ -14,6 +14,16 @@ use super::{
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TextureGpuMipLevelReceipt {
+    pub level_index: u32,
+    pub width: u32,
+    pub height: u32,
+    pub gpu_transcode_format: String,
+    pub bytes: usize,
+    pub sha256: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TextureImportReceipt {
     pub source_relative_path: String,
     pub source_absolute_path: String,
@@ -35,6 +45,13 @@ pub struct TextureImportReceipt {
     pub gpu_transcode_bytes: usize,
     pub gpu_transcode_sha256: String,
     pub mipmaps_generated: bool,
+    pub gpu_mip_levels: Vec<TextureGpuMipLevelReceipt>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ProcessedTextureGpuMipLevel {
+    pub receipt: TextureGpuMipLevelReceipt,
+    pub bytes: Vec<u8>,
 }
 
 #[derive(Debug, Clone)]
@@ -43,6 +60,7 @@ pub struct ProcessedTextureAsset {
     pub decoded_rgba8: Vec<u8>,
     pub basis_bytes: Vec<u8>,
     pub gpu_transcode_bytes: Vec<u8>,
+    pub gpu_mip_levels: Vec<ProcessedTextureGpuMipLevel>,
 }
 
 pub fn import_texture_asset(
@@ -99,9 +117,17 @@ pub fn import_texture_asset(
     let (basis_bytes, basis_bits_per_texel) =
         encode_basis_universal(&decoded_rgba8, width, height, role, &record.relative_path)?;
     let basis_sha256 = sha256_hex(&basis_bytes);
-    let (gpu_transcode_format, gpu_transcode_bytes) =
+    let (gpu_transcode_format, gpu_mip_levels) =
         transcode_basis_to_gpu_blocks(&basis_bytes, width, height, &record.relative_path)?;
+    let mut gpu_transcode_bytes = Vec::new();
+    for mip in &gpu_mip_levels {
+        gpu_transcode_bytes.extend_from_slice(&mip.bytes);
+    }
     let gpu_transcode_sha256 = sha256_hex(&gpu_transcode_bytes);
+    let gpu_mip_level_receipts = gpu_mip_levels
+        .iter()
+        .map(|mip| mip.receipt.clone())
+        .collect::<Vec<_>>();
 
     let receipt = TextureImportReceipt {
         source_relative_path: record.relative_path.clone(),
@@ -123,13 +149,15 @@ pub fn import_texture_asset(
         gpu_transcode_format,
         gpu_transcode_bytes: gpu_transcode_bytes.len(),
         gpu_transcode_sha256,
-        mipmaps_generated: true,
+        mipmaps_generated: gpu_mip_level_receipts.len() > 1,
+        gpu_mip_levels: gpu_mip_level_receipts,
     };
     Ok(ProcessedTextureAsset {
         receipt,
         decoded_rgba8,
         basis_bytes,
         gpu_transcode_bytes,
+        gpu_mip_levels,
     })
 }
 
@@ -220,7 +248,7 @@ fn transcode_basis_to_gpu_blocks(
     width: u32,
     height: u32,
     source: &str,
-) -> Result<(String, Vec<u8>), EngineError> {
+) -> Result<(String, Vec<ProcessedTextureGpuMipLevel>), EngineError> {
     let mut transcoder = Transcoder::new();
     if !transcoder.validate_header(basis) {
         return texture_import_error(
@@ -235,34 +263,95 @@ fn transcode_basis_to_gpu_blocks(
             reason: format!("{source} failed Basis transcode preparation"),
         })?;
     let format = TranscoderTextureFormat::BC7_RGBA;
-    let output = transcoder
-        .transcode_image_level(
-            basis,
-            format,
-            TranscodeParameters {
-                image_index: 0,
-                level_index: 0,
-                decode_flags: None,
-                output_row_pitch_in_blocks_or_pixels: None,
-                output_rows_in_pixels: None,
-            },
-        )
-        .map_err(|error| EngineError::UiRenderInvalidConfig {
-            field: "editor.texture_import.basis.transcode".to_string(),
-            reason: format!("{source} failed Basis -> BC7 transcode: {error:?}"),
-        })?;
-    transcoder.end_transcoding();
-    let expected = expected_bc7_bytes(width, height)?;
-    if output.len() != expected {
+    let level_count = transcoder.image_level_count(basis, 0);
+    if level_count == 0 {
+        transcoder.end_transcoding();
         return texture_import_error(
-            "basis.transcode.bytes",
+            "basis.mip_levels",
+            format!("{source} Basis payload reported zero mip levels"),
+        );
+    }
+    let expected_level_count = expected_mip_level_count(width, height);
+    if level_count != expected_level_count {
+        transcoder.end_transcoding();
+        return texture_import_error(
+            "basis.mip_levels",
             format!(
-                "{source} BC7 byte count {} != expected {expected}",
-                output.len()
+                "{source} Basis mip level count {level_count} != expected {expected_level_count}"
             ),
         );
     }
-    Ok((format.format_name().to_string(), output))
+    let mips_result = (|| {
+        let mut mips = Vec::with_capacity(level_count as usize);
+        for level_index in 0..level_count {
+            let description = transcoder
+                .image_level_description(basis, 0, level_index)
+                .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+                    field: "editor.texture_import.basis.mip.description".to_string(),
+                    reason: format!("{source} missing Basis mip level {level_index} description"),
+                })?;
+            let expected_width = expected_mip_dimension(width, level_index);
+            let expected_height = expected_mip_dimension(height, level_index);
+            if description.original_width != expected_width
+                || description.original_height != expected_height
+            {
+                return texture_import_error(
+                    "basis.mip.dimensions",
+                    format!(
+                        "{source} mip {level_index} dimensions {}x{} != expected {}x{}",
+                        description.original_width,
+                        description.original_height,
+                        expected_width,
+                        expected_height
+                    ),
+                );
+            }
+            let output = transcoder
+                .transcode_image_level(
+                    basis,
+                    format,
+                    TranscodeParameters {
+                        image_index: 0,
+                        level_index,
+                        decode_flags: None,
+                        output_row_pitch_in_blocks_or_pixels: None,
+                        output_rows_in_pixels: None,
+                    },
+                )
+                .map_err(|error| EngineError::UiRenderInvalidConfig {
+                    field: "editor.texture_import.basis.transcode".to_string(),
+                    reason: format!(
+                        "{source} failed Basis -> BC7 transcode for mip {level_index}: {error:?}"
+                    ),
+                })?;
+            let expected =
+                expected_bc7_bytes(description.original_width, description.original_height)?;
+            if output.len() != expected {
+                return texture_import_error(
+                    "basis.transcode.bytes",
+                    format!(
+                        "{source} mip {level_index} BC7 byte count {} != expected {expected}",
+                        output.len()
+                    ),
+                );
+            }
+            let receipt = TextureGpuMipLevelReceipt {
+                level_index,
+                width: description.original_width,
+                height: description.original_height,
+                gpu_transcode_format: format.format_name().to_string(),
+                bytes: output.len(),
+                sha256: sha256_hex(&output),
+            };
+            mips.push(ProcessedTextureGpuMipLevel {
+                receipt,
+                bytes: output,
+            });
+        }
+        Ok(mips)
+    })();
+    transcoder.end_transcoding();
+    Ok((format.format_name().to_string(), mips_result?))
 }
 
 pub(super) fn expected_bc7_bytes(width: u32, height: u32) -> Result<usize, EngineError> {
@@ -276,4 +365,20 @@ pub(super) fn expected_bc7_bytes(width: u32, height: u32) -> Result<usize, Engin
             field: "editor.texture_import.basis.transcode.bytes".to_string(),
             reason: "BC7 byte count overflow".to_string(),
         })
+}
+
+fn expected_mip_dimension(size: u32, level_index: u32) -> u32 {
+    size.checked_shr(level_index).unwrap_or(0).max(1)
+}
+
+fn expected_mip_level_count(width: u32, height: u32) -> u32 {
+    let mut levels = 1;
+    let mut width = width;
+    let mut height = height;
+    while width > 1 || height > 1 {
+        width = (width / 2).max(1);
+        height = (height / 2).max(1);
+        levels += 1;
+    }
+    levels
 }

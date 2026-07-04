@@ -13,13 +13,16 @@ mod roles;
 
 pub use artifacts::{
     TextureArtifactFile, TextureImportArtifactReceipt, TextureImportManifest,
-    write_texture_import_artifacts,
+    read_texture_import_manifest, write_texture_import_artifacts,
 };
 pub use atlas::{
     TextureAtlasBuild, TextureAtlasPlacement, TextureAtlasReceipt, TextureAtlasSettings,
     build_texture_atlas,
 };
-pub use import::{ProcessedTextureAsset, TextureImportReceipt, import_texture_asset};
+pub use import::{
+    ProcessedTextureAsset, ProcessedTextureGpuMipLevel, TextureGpuMipLevelReceipt,
+    TextureImportReceipt, import_texture_asset,
+};
 pub use ktx2_container::{
     Ktx2Rgba8EncodeReceipt, Ktx2Rgba8Texture, Ktx2TextureReceipt, encode_rgba8_ktx2,
     validate_ktx2_texture_record,
@@ -146,6 +149,9 @@ pub(super) fn texture_import_error<T>(
 }
 
 #[cfg(test)]
+#[path = "../texture_import_mip_artifact_tests.rs"]
+mod mip_artifact_tests;
+
 #[cfg(test)]
 #[path = "../texture_import_tests.rs"]
 mod tests;

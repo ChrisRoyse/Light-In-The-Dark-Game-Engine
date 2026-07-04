@@ -54,19 +54,14 @@ fn imports_real_png_and_jpg_to_basis_and_bc7() {
     assert!(jpg.receipt.basis_bytes > 0);
     assert!(normal.receipt.basis_bytes > 0);
     assert_eq!(normal.receipt.basis_container_format, "UASTC4x4");
-    assert_eq!(
-        png.receipt.gpu_transcode_bytes,
-        expected_bc7_bytes(png.receipt.width, png.receipt.height).unwrap()
-    );
-    assert_eq!(
-        jpg.receipt.gpu_transcode_bytes,
-        expected_bc7_bytes(jpg.receipt.width, jpg.receipt.height).unwrap()
-    );
+    assert_imported_mip_chain(&png);
+    assert_imported_mip_chain(&jpg);
+    assert_imported_mip_chain(&normal);
     assert_eq!(png.receipt.gpu_transcode_format, "BC7_RGBA");
     assert_eq!(jpg.receipt.gpu_transcode_format, "BC7_RGBA");
     assert_eq!(normal.receipt.gpu_transcode_format, "BC7_RGBA");
     println!(
-        "issue1100 import happy png={} dims={}x{} source_bytes={} decoded_bytes={} basis={} bc7={} basis_sha={} bc7_sha={} jpg={} dims={}x{} source_bytes={} decoded_bytes={} basis={} bc7={} basis_sha={} bc7_sha={} normal={} dims={}x{} source_bytes={} decoded_bytes={} basis_format={} basis={} bc7={} basis_sha={} bc7_sha={}",
+        "issue1100 import happy png={} dims={}x{} source_bytes={} decoded_bytes={} basis={} bc7={} mips={} basis_sha={} bc7_sha={} jpg={} dims={}x{} source_bytes={} decoded_bytes={} basis={} bc7={} mips={} basis_sha={} bc7_sha={} normal={} dims={}x{} source_bytes={} decoded_bytes={} basis_format={} basis={} bc7={} mips={} basis_sha={} bc7_sha={}",
         png.receipt.source_relative_path,
         png.receipt.width,
         png.receipt.height,
@@ -74,6 +69,7 @@ fn imports_real_png_and_jpg_to_basis_and_bc7() {
         png.receipt.decoded_rgba8_bytes,
         png.receipt.basis_bytes,
         png.receipt.gpu_transcode_bytes,
+        png.receipt.gpu_mip_levels.len(),
         png.receipt.basis_sha256,
         png.receipt.gpu_transcode_sha256,
         jpg.receipt.source_relative_path,
@@ -83,6 +79,7 @@ fn imports_real_png_and_jpg_to_basis_and_bc7() {
         jpg.receipt.decoded_rgba8_bytes,
         jpg.receipt.basis_bytes,
         jpg.receipt.gpu_transcode_bytes,
+        jpg.receipt.gpu_mip_levels.len(),
         jpg.receipt.basis_sha256,
         jpg.receipt.gpu_transcode_sha256,
         normal.receipt.source_relative_path,
@@ -93,6 +90,7 @@ fn imports_real_png_and_jpg_to_basis_and_bc7() {
         normal.receipt.basis_container_format,
         normal.receipt.basis_bytes,
         normal.receipt.gpu_transcode_bytes,
+        normal.receipt.gpu_mip_levels.len(),
         normal.receipt.basis_sha256,
         normal.receipt.gpu_transcode_sha256
     );
@@ -133,14 +131,20 @@ fn atlas_and_artifacts_are_written_and_read_back_from_disk() {
     let artifacts = write_texture_import_artifacts(&root, &textures, &atlas).unwrap();
     let manifest_bytes = fs::read(&artifacts.manifest_path).unwrap();
     let atlas_bytes = fs::read(&artifacts.atlas_path).unwrap();
-    let manifest: TextureImportManifest = serde_json::from_slice(&manifest_bytes).unwrap();
+    let manifest = read_texture_import_manifest(&artifacts.manifest_path).unwrap();
+    let expected_texture_files = textures.len()
+        + textures
+            .iter()
+            .map(|texture| texture.receipt.gpu_mip_levels.len())
+            .sum::<usize>();
 
     assert!(!before_exists);
     assert_eq!(manifest.textures.len(), 3);
     assert_eq!(manifest.atlas.rgba8_sha256, atlas.receipt.rgba8_sha256);
     assert_eq!(artifacts.manifest_sha256, sha256_hex(&manifest_bytes));
     assert_eq!(artifacts.atlas_sha256, sha256_hex(&atlas_bytes));
-    assert_eq!(artifacts.texture_files.len(), 6);
+    assert_eq!(artifacts.texture_files.len(), expected_texture_files);
+    assert_eq!(manifest.texture_files.len(), expected_texture_files);
     for file in &artifacts.texture_files {
         let bytes = fs::read(&file.path).unwrap();
         assert_eq!(file.bytes, bytes.len());
@@ -284,4 +288,35 @@ fn test_dir(name: &str) -> PathBuf {
 
 fn file_sha256(path: &std::path::Path) -> String {
     sha256_hex(&fs::read(path).unwrap())
+}
+
+fn assert_imported_mip_chain(texture: &ProcessedTextureAsset) {
+    assert!(!texture.gpu_mip_levels.is_empty());
+    assert_eq!(
+        texture.receipt.mipmaps_generated,
+        texture.gpu_mip_levels.len() > 1
+    );
+    assert_eq!(
+        texture.receipt.gpu_mip_levels.len(),
+        texture.gpu_mip_levels.len()
+    );
+    let mut aggregate = Vec::new();
+    for (index, mip) in texture.gpu_mip_levels.iter().enumerate() {
+        assert_eq!(mip.receipt.level_index, index as u32);
+        assert_eq!(texture.receipt.gpu_mip_levels[index], mip.receipt);
+        assert_eq!(mip.receipt.gpu_transcode_format, "BC7_RGBA");
+        assert_eq!(
+            mip.receipt.bytes,
+            expected_bc7_bytes(mip.receipt.width, mip.receipt.height).unwrap()
+        );
+        assert_eq!(mip.receipt.bytes, mip.bytes.len());
+        assert_eq!(mip.receipt.sha256, sha256_hex(&mip.bytes));
+        aggregate.extend_from_slice(&mip.bytes);
+    }
+    let base = &texture.gpu_mip_levels[0].receipt;
+    assert_eq!(base.width, texture.receipt.width);
+    assert_eq!(base.height, texture.receipt.height);
+    assert_eq!(texture.receipt.gpu_transcode_bytes, aggregate.len());
+    assert_eq!(texture.receipt.gpu_transcode_sha256, sha256_hex(&aggregate));
+    assert_eq!(texture.gpu_transcode_bytes, aggregate);
 }
