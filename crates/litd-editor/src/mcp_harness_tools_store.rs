@@ -1,9 +1,12 @@
 use litd_hash::sha256_hex;
-use std::{fs, path::Path};
+use std::path::Path;
 
 use calyx_aster::{cf::ColumnFamily, plain_column::PlainColumn, vault::AsterVault};
 use calyx_core::{SystemClock, VaultId};
-use litd_engine::EngineError;
+use litd_engine::{
+    EngineError,
+    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
+};
 use serde::{Deserialize, Serialize};
 
 use crate::history::stable_fingerprint;
@@ -27,6 +30,9 @@ pub const MCP_HARNESS_LEDGER_SCHEMA: &str = "litd.mcp.agent_harness.ledger.v9";
 
 const HARNESS_ASTER_COLLECTION: &str = "litd_agent_harness";
 const HARNESS_LEDGER_COLUMN: &[u8] = b"agent_harness_ledger_json";
+const HARNESS_STATE_COLUMN: &[u8] = b"agent_harness_state_json";
+const HARNESS_STATE_ROW: &[u8] = b"agent_harness/state/latest";
+const HARNESS_LATEST_LEDGER_ROW: &[u8] = b"agent_harness/ledger/latest";
 const HARNESS_ROW_PREFIX: &str = "agent_harness/ledger/";
 const HARNESS_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FC1";
 const HARNESS_VAULT_PURPOSE: &[u8] = b"litd-agent-harness-issue1178";
@@ -112,7 +118,7 @@ impl McpHarnessState {
             schema: MCP_HARNESS_STATE_SCHEMA.to_string(),
             issue: 1178,
             state_id: state_id.into(),
-            source_of_truth: "MCP agent harness state JSON + Aster ledger rows".to_string(),
+            source_of_truth: "Calyx Aster MCP agent harness state row + ledger rows".to_string(),
             update_count: 0,
             runs: Vec::new(),
             sandbox_batches: Vec::new(),
@@ -157,7 +163,14 @@ pub fn write_mcp_harness_state(
     let path = path.as_ref();
     validate_path("state_path", path)?;
     let bytes = serialize(state, "mcp-harness-state-json")?;
-    write_state_file(path, &bytes)?;
+    let stored = write_calyx_json_bytes(&harness_state_spec(path), &bytes)
+        .map_err(|error| store_error("state.write", error))?;
+    if stored.bytes != bytes {
+        return Err(store_error(
+            "state.write",
+            "Aster harness state bytes did not match serialized bytes",
+        ));
+    }
     let readback = read_mcp_harness_state(path)?;
     if readback.state != *state {
         return Err(store_error("state.readback", "state readback mismatch"));
@@ -170,7 +183,18 @@ pub fn read_mcp_harness_state(
 ) -> Result<McpHarnessStateReadback, EngineError> {
     let path = path.as_ref();
     validate_path("state_path", path)?;
-    let bytes = fs::read(path).map_err(|error| store_error("state.read", error))?;
+    let readback = read_calyx_json_bytes(&harness_state_spec(path))
+        .map_err(|error| store_error("state.read", error))?
+        .ok_or_else(|| {
+            store_error(
+                "state.read",
+                format!(
+                    "missing Calyx Aster harness state row at {}",
+                    path.display()
+                ),
+            )
+        })?;
+    let bytes = readback.bytes;
     let state: McpHarnessState =
         serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-harness-state-json",
@@ -191,7 +215,7 @@ pub fn write_mcp_harness_ledger(
         schema: MCP_HARNESS_LEDGER_SCHEMA.to_string(),
         issue: 1178,
         ledger_id: ledger_id.into(),
-        source_of_truth: "Aster agent harness ledger row + ledger JSON file".to_string(),
+        source_of_truth: "Calyx Aster agent harness ledger row + latest ledger row".to_string(),
         record_count: 1,
         records: vec![McpHarnessLedgerRecord {
             event,
@@ -207,7 +231,14 @@ pub fn write_mcp_harness_ledger(
     let aster = write_aster_ledger(aster_dir.as_ref(), &ledger.ledger_id, &bytes)?;
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    write_state_file(path, &bytes)?;
+    let stored = write_calyx_json_bytes(&harness_ledger_spec(path), &bytes)
+        .map_err(|error| store_error("ledger.write", error))?;
+    if stored.bytes != bytes {
+        return Err(store_error(
+            "ledger.write",
+            "Aster harness latest ledger bytes did not match serialized bytes",
+        ));
+    }
     let readback = read_mcp_harness_ledger(path)?;
     if readback.ledger != ledger {
         return Err(store_error("ledger.readback", "ledger readback mismatch"));
@@ -220,7 +251,18 @@ pub fn read_mcp_harness_ledger(
 ) -> Result<McpHarnessLedgerReadback, EngineError> {
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    let bytes = fs::read(path).map_err(|error| store_error("ledger.read", error))?;
+    let readback = read_calyx_json_bytes(&harness_ledger_spec(path))
+        .map_err(|error| store_error("ledger.read", error))?
+        .ok_or_else(|| {
+            store_error(
+                "ledger.read",
+                format!(
+                    "missing Calyx Aster harness latest ledger row at {}",
+                    path.display()
+                ),
+            )
+        })?;
+    let bytes = readback.bytes;
     let ledger: McpHarnessLedger =
         serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-harness-ledger-json",
@@ -233,10 +275,10 @@ pub fn read_mcp_harness_ledger(
         sha256: sha256_hex(&bytes),
         ledger,
         aster: HarnessAsterReadback {
-            seq: 0,
-            graph_rows: 0,
-            cell_key: "file-readback".to_string(),
-            index_key: "file-readback".to_string(),
+            seq: readback.seq,
+            graph_rows: readback.graph_rows,
+            cell_key: readback.cell_key,
+            index_key: readback.index_key,
             sha256: sha256_hex(&bytes),
             bytes: bytes.len() as u64,
         },
@@ -452,28 +494,6 @@ fn serialize<T: Serialize>(value: &T, format: &'static str) -> Result<Vec<u8>, E
     })
 }
 
-fn write_state_file(path: &Path, bytes: &[u8]) -> Result<(), EngineError> {
-    if let Some(parent) = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-    {
-        fs::create_dir_all(parent).map_err(|error| store_error("state.parent", error))?;
-    }
-    let tmp_path = path.with_extension("json.tmp");
-    fs::write(&tmp_path, bytes).map_err(|error| store_error("state.write_tmp", error))?;
-    let tmp_bytes = fs::read(&tmp_path).map_err(|error| store_error("state.read_tmp", error))?;
-    if tmp_bytes != bytes {
-        return Err(store_error(
-            "state.tmp_readback",
-            "temp bytes did not match write",
-        ));
-    }
-    if path.exists() {
-        fs::remove_file(path).map_err(|error| store_error("state.replace", error))?;
-    }
-    fs::rename(&tmp_path, path).map_err(|error| store_error("state.rename", error))
-}
-
 fn open_aster(dir: &Path) -> Result<AsterVault<SystemClock>, EngineError> {
     let vault_id = HARNESS_VAULT_ID
         .parse::<VaultId>()
@@ -496,6 +516,28 @@ fn validate_path(field: &str, path: &Path) -> Result<(), EngineError> {
         return Err(store_error(field, "path must be non-empty"));
     }
     Ok(())
+}
+
+fn harness_state_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: HARNESS_VAULT_ID,
+        purpose: HARNESS_VAULT_PURPOSE,
+        collection: HARNESS_ASTER_COLLECTION,
+        row_key: HARNESS_STATE_ROW,
+        column: HARNESS_STATE_COLUMN,
+    }
+}
+
+fn harness_ledger_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: HARNESS_VAULT_ID,
+        purpose: HARNESS_VAULT_PURPOSE,
+        collection: HARNESS_ASTER_COLLECTION,
+        row_key: HARNESS_LATEST_LEDGER_ROW,
+        column: HARNESS_LEDGER_COLUMN,
+    }
 }
 
 fn validate_token(field: &str, value: &str) -> Result<(), EngineError> {

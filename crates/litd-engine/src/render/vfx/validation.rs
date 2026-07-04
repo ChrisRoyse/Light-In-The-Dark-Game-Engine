@@ -112,7 +112,7 @@ pub fn validate_effect_with_limits(
         light_output_count: 0,
         draw_group_count: 0,
         presentation_only: effect.presentation_only,
-        source_of_truth: "serialized VFX effect asset JSON".to_string(),
+        source_of_truth: "Calyx Aster VFX effect/content row".to_string(),
     };
     let mut emitter_ids = BTreeSet::new();
     for (index, emitter) in effect.emitters.iter().enumerate() {

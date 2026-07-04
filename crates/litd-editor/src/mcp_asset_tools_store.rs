@@ -1,7 +1,10 @@
 use litd_hash::sha256_hex;
-use std::{fs, path::Path};
+use std::path::Path;
 
-use litd_engine::EngineError;
+use litd_engine::{
+    EngineError,
+    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
+};
 use serde::{Deserialize, Serialize};
 
 use crate::history::stable_fingerprint;
@@ -13,6 +16,13 @@ use super::{
 
 pub const MCP_ASSET_STATE_SCHEMA: &str = "litd.mcp.asset_tools.state.v1";
 pub const MCP_ASSET_LEDGER_SCHEMA: &str = "litd.mcp.asset_tools.ledger.v1";
+const MCP_ASSET_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FC6";
+const MCP_ASSET_VAULT_PURPOSE: &[u8] = b"litd-mcp-asset-tools-issue1363";
+const MCP_ASSET_COLLECTION: &str = "litd_mcp_asset_tools";
+const MCP_ASSET_STATE_ROW: &[u8] = b"asset/state/latest";
+const MCP_ASSET_LEDGER_ROW: &[u8] = b"asset/ledger/latest";
+const MCP_ASSET_STATE_COLUMN: &[u8] = b"state_json";
+const MCP_ASSET_LEDGER_COLUMN: &[u8] = b"ledger_json";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpAssetState {
@@ -78,7 +88,7 @@ impl McpAssetState {
             schema: MCP_ASSET_STATE_SCHEMA.to_string(),
             issue: 925,
             state_id: state_id.into(),
-            source_of_truth: "MCP asset-pipeline state JSON".to_string(),
+            source_of_truth: "Calyx Aster MCP asset-pipeline state row".to_string(),
             update_count: 0,
             assets: Vec::new(),
             preparations: Vec::new(),
@@ -114,15 +124,19 @@ pub fn write_mcp_asset_state(
     validate_mcp_asset_state(state)?;
     let path = path.as_ref();
     validate_path("state_path", path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| store_error("state.parent", error))?;
-    }
     let bytes =
         serde_json::to_vec_pretty(state).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-asset-state-json",
             reason: format!("serialize asset state: {error}"),
         })?;
-    fs::write(path, &bytes).map_err(|error| store_error("state.write", error))?;
+    let stored = write_calyx_json_bytes(&asset_state_spec(path), &bytes)
+        .map_err(|error| store_error("state.write", error))?;
+    if stored.bytes != bytes {
+        return Err(store_error(
+            "state.write",
+            "Aster asset state bytes did not match serialized bytes",
+        ));
+    }
     let readback = read_mcp_asset_state(path)?;
     if readback.state != *state {
         return Err(store_error("state.readback", "state readback mismatch"));
@@ -133,7 +147,15 @@ pub fn write_mcp_asset_state(
 pub fn read_mcp_asset_state(path: impl AsRef<Path>) -> Result<McpAssetStateReadback, EngineError> {
     let path = path.as_ref();
     validate_path("state_path", path)?;
-    let bytes = fs::read(path).map_err(|error| store_error("state.read", error))?;
+    let readback = read_calyx_json_bytes(&asset_state_spec(path))
+        .map_err(|error| store_error("state.read", error))?
+        .ok_or_else(|| {
+            store_error(
+                "state.read",
+                format!("missing Calyx Aster asset state row at {}", path.display()),
+            )
+        })?;
+    let bytes = readback.bytes;
     let state: McpAssetState =
         serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-asset-state-json",
@@ -151,22 +173,27 @@ pub fn write_mcp_asset_tool_ledger(
         schema: MCP_ASSET_LEDGER_SCHEMA.to_string(),
         issue: 925,
         ledger_id: ledger_id.into(),
-        source_of_truth: "MCP asset tool ledger JSON + asset-pipeline state JSON".to_string(),
+        source_of_truth: "Calyx Aster MCP asset tool ledger row + asset-pipeline state row"
+            .to_string(),
         record_count: 1,
         records: vec![record],
     };
     validate_mcp_asset_tool_ledger(&ledger)?;
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| store_error("ledger.parent", error))?;
-    }
     let bytes =
         serde_json::to_vec_pretty(&ledger).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-asset-ledger-json",
             reason: format!("serialize asset ledger: {error}"),
         })?;
-    fs::write(path, &bytes).map_err(|error| store_error("ledger.write", error))?;
+    let stored = write_calyx_json_bytes(&asset_ledger_spec(path), &bytes)
+        .map_err(|error| store_error("ledger.write", error))?;
+    if stored.bytes != bytes {
+        return Err(store_error(
+            "ledger.write",
+            "Aster asset ledger bytes did not match serialized bytes",
+        ));
+    }
     let readback = read_mcp_asset_tool_ledger(path)?;
     if readback.ledger != ledger {
         return Err(store_error("ledger.readback", "ledger readback mismatch"));
@@ -179,7 +206,15 @@ pub fn read_mcp_asset_tool_ledger(
 ) -> Result<McpAssetToolLedgerReadback, EngineError> {
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    let bytes = fs::read(path).map_err(|error| store_error("ledger.read", error))?;
+    let readback = read_calyx_json_bytes(&asset_ledger_spec(path))
+        .map_err(|error| store_error("ledger.read", error))?
+        .ok_or_else(|| {
+            store_error(
+                "ledger.read",
+                format!("missing Calyx Aster asset ledger row at {}", path.display()),
+            )
+        })?;
+    let bytes = readback.bytes;
     let ledger: McpAssetToolLedger =
         serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-asset-ledger-json",
@@ -257,6 +292,28 @@ fn validate_path(field: &str, path: &Path) -> Result<(), EngineError> {
         return Err(store_error(field, "path must be non-empty"));
     }
     Ok(())
+}
+
+fn asset_state_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: MCP_ASSET_VAULT_ID,
+        purpose: MCP_ASSET_VAULT_PURPOSE,
+        collection: MCP_ASSET_COLLECTION,
+        row_key: MCP_ASSET_STATE_ROW,
+        column: MCP_ASSET_STATE_COLUMN,
+    }
+}
+
+fn asset_ledger_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: MCP_ASSET_VAULT_ID,
+        purpose: MCP_ASSET_VAULT_PURPOSE,
+        collection: MCP_ASSET_COLLECTION,
+        row_key: MCP_ASSET_LEDGER_ROW,
+        column: MCP_ASSET_LEDGER_COLUMN,
+    }
 }
 
 fn store_error(field: impl Into<String>, reason: impl std::fmt::Display) -> EngineError {

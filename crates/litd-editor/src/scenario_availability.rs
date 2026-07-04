@@ -1,16 +1,24 @@
 //! Per-player scenario availability gates and placement priorities.
 
-use std::{collections::BTreeSet, fs, path::Path};
+use std::{collections::BTreeSet, path::Path};
 
 use serde::{Deserialize, Serialize};
 
-use litd_engine::EngineError;
+use litd_engine::{
+    EngineError,
+    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
+};
 
 use crate::history::{stable_fingerprint, to_stable_ron};
 
 const SCHEMA_VERSION: u32 = 1;
 const SOURCE_ISSUE: u32 = 1275;
 const MAX_PLAYERS: u8 = 24;
+const AVAILABILITY_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FCB";
+const AVAILABILITY_VAULT_PURPOSE: &[u8] = b"litd-editor-scenario-availability-issue1363";
+const AVAILABILITY_COLLECTION: &str = "litd_editor_scenario_availability";
+const AVAILABILITY_ROW: &[u8] = b"scenario/availability/latest";
+const AVAILABILITY_COLUMN: &[u8] = b"availability_ron";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ScenarioAvailabilityRecord {
@@ -215,16 +223,37 @@ pub fn save_scenario_availability_record(
     record: &ScenarioAvailabilityRecord,
 ) -> Result<(), EngineError> {
     record.validate()?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| io_availability_error("save.parent", error))?;
+    let bytes = to_stable_ron(record)?.into_bytes();
+    let stored = write_calyx_json_bytes(&availability_spec(path), &bytes)
+        .map_err(|error| io_availability_error("save", error))?;
+    if stored.bytes != bytes {
+        return invalid_availability(
+            "save.readback",
+            "Aster scenario availability bytes did not match serialized RON",
+        );
     }
-    fs::write(path, to_stable_ron(record)?).map_err(|error| io_availability_error("save", error))
+    Ok(())
 }
 
 pub fn load_scenario_availability_record(
     path: &Path,
 ) -> Result<ScenarioAvailabilityRecord, EngineError> {
-    let text = fs::read_to_string(path).map_err(|error| io_availability_error("load", error))?;
+    let readback = read_calyx_json_bytes(&availability_spec(path))
+        .map_err(|error| io_availability_error("load", error))?
+        .ok_or_else(|| {
+            io_availability_error(
+                "load",
+                format!(
+                    "missing Calyx Aster scenario availability row at {}",
+                    path.display()
+                ),
+            )
+        })?;
+    let text =
+        String::from_utf8(readback.bytes).map_err(|error| EngineError::SerializationFailed {
+            format: "ron",
+            reason: format!("scenario availability Aster bytes are not UTF-8: {error}"),
+        })?;
     let record: ScenarioAvailabilityRecord =
         ron::from_str(&text).map_err(|error| EngineError::SerializationFailed {
             format: "ron",
@@ -389,10 +418,21 @@ fn sorted_players(values: &[u8]) -> Vec<u8> {
         .collect()
 }
 
-fn io_availability_error(field: &str, error: std::io::Error) -> EngineError {
+fn io_availability_error(field: &str, error: impl std::fmt::Display) -> EngineError {
     EngineError::UiRenderInvalidConfig {
         field: format!("editor.scenario_availability.{field}"),
         reason: error.to_string(),
+    }
+}
+
+fn availability_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: AVAILABILITY_VAULT_ID,
+        purpose: AVAILABILITY_VAULT_PURPOSE,
+        collection: AVAILABILITY_COLLECTION,
+        row_key: AVAILABILITY_ROW,
+        column: AVAILABILITY_COLUMN,
     }
 }
 

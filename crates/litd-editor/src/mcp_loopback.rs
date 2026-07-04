@@ -206,7 +206,7 @@ fn call_success(id: Value, readback: McpLoopbackLedgerReadback) -> McpLoopbackJs
             "structuredContent": {
                 "ledger_readback": readback,
                 "mutated_domain_state": false,
-                "source_of_truth": "MCP loopback call ledger JSON"
+                "source_of_truth": "Calyx Aster MCP loopback call ledger row"
             },
             "isError": false
         }),

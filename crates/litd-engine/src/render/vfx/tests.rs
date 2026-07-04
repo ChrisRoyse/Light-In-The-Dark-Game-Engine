@@ -126,12 +126,12 @@ fn malformed_curve_and_missing_lifecycle_modules_fail_loud() {
 }
 
 #[test]
-fn content_store_dedups_and_resolves_ability_render_cue_from_disk() {
-    let root = target_root().join("issue747-content-store");
+fn content_store_dedups_and_resolves_ability_render_cue_from_aster() {
+    let root = unique_target_root("issue747-content-store");
     let effect = fireball_effect("issue747.fireball", 4096);
     let first = write_effect_to_content_store(&root, &effect).unwrap();
     let duplicate = write_effect_to_content_store(&root, &effect).unwrap();
-    let physical = fs::read(&first.object_path).unwrap();
+    let stored = read_effect_from_content_store(&root, &first.descriptor).unwrap();
     let cue = VfxRenderCue::for_ability(
         "cue.issue747.fireball.cast",
         "ability.issue747.fireball",
@@ -140,10 +140,12 @@ fn content_store_dedups_and_resolves_ability_render_cue_from_disk() {
     .unwrap();
     let resolved = resolve_render_cue_effect(&root, &cue).unwrap();
 
-    assert!(first.object_path.is_file());
+    assert!(!first.object_path.exists());
+    assert!(!first.deduplicated);
     assert!(duplicate.deduplicated);
     assert_eq!(first.descriptor, duplicate.descriptor);
-    assert_eq!(physical.len() as u64, first.descriptor.size);
+    assert_eq!(stored.bytes, first.descriptor.size);
+    assert_eq!(stored.effect, effect);
     assert_eq!(
         first.descriptor.store_relative_path,
         effect_store_relative_path(&first.readback.sha256).unwrap()
@@ -151,9 +153,10 @@ fn content_store_dedups_and_resolves_ability_render_cue_from_disk() {
     assert_eq!(resolved.cue.source_kind, VfxRenderCueSourceKind::Ability);
     assert_eq!(resolved.effect_readback.effect, effect);
     println!(
-        "issue747 happy object={} bytes={} digest={} duplicate_dedup={} cue_source={}",
+        "issue747 happy aster_root={} virtual_object={} bytes={} digest={} duplicate_dedup={} cue_source={}",
+        root.display(),
         first.object_path.display(),
-        physical.len(),
+        stored.bytes,
         first.descriptor.digest,
         duplicate.deduplicated,
         resolved.cue.source_id
@@ -171,14 +174,25 @@ fn content_store_edges_fail_loud_without_silent_fallbacks() {
         write.descriptor.clone(),
     )
     .unwrap();
-    let before_tamper = fs::read(&write.object_path).unwrap();
-    fs::write(&write.object_path, b"{\"tampered\":true}").unwrap();
-    let after_tamper = fs::read(&write.object_path).unwrap();
-    let tamper_error = resolve_render_cue_effect(&root, &cue).unwrap_err();
-    assert!(
-        tamper_error.to_string().contains("content_store.size")
-            || tamper_error.to_string().contains("content_store.sha256")
+    let before = read_effect_from_content_store(&root, &write.descriptor).unwrap();
+    assert_eq!(
+        resolve_render_cue_effect(&root, &cue)
+            .unwrap()
+            .effect_readback
+            .effect,
+        effect
     );
+
+    let mut wrong_size = write.descriptor.clone();
+    wrong_size.size += 1;
+    let wrong_size_cue = VfxRenderCue::for_trigger(
+        "cue.issue747.edge.wrong_size",
+        "trigger.issue747.cast",
+        wrong_size,
+    )
+    .unwrap();
+    let tamper_error = resolve_render_cue_effect(&root, &wrong_size_cue).unwrap_err();
+    assert!(tamper_error.to_string().contains("content_store.size"));
 
     let missing_sha = "b".repeat(64);
     let missing_descriptor = VfxEffectDescriptor::new(
@@ -211,12 +225,8 @@ fn content_store_edges_fail_loud_without_silent_fallbacks() {
             .contains("content_store.effect_id")
     );
     println!(
-        "issue747 edges before_tamper_bytes={} after_tamper_bytes={} tamper_error={} missing_error={} missing_id_error={}",
-        before_tamper.len(),
-        after_tamper.len(),
-        tamper_error,
-        missing_error,
-        missing_id_error
+        "issue747 edges before_aster_bytes={} before_sha={} tamper_error={} missing_error={} missing_id_error={}",
+        before.bytes, before.sha256, tamper_error, missing_error, missing_id_error
     );
 }
 

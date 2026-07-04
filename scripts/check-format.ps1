@@ -98,6 +98,28 @@ function Invoke-CargoFormatStep {
     Write-Host "FORMAT_GATE_OK step=$Name"
 }
 
+function Invoke-PowerShellGateStep {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Name,
+
+        [Parameter(Mandatory = $true)]
+        [string]$ScriptPath
+    )
+
+    if (-not (Test-Path -LiteralPath $ScriptPath -PathType Leaf)) {
+        throw "FORMAT_GATE_FAILED: step=$Name script_not_found=$ScriptPath"
+    }
+
+    Write-Host "FORMAT_GATE_START step=$Name command=$ScriptPath"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $ScriptPath
+    $exitCode = $LASTEXITCODE
+    if ($exitCode -ne 0) {
+        throw "FORMAT_GATE_FAILED: step=$Name exit_code=$exitCode command=$ScriptPath"
+    }
+    Write-Host "FORMAT_GATE_OK step=$Name"
+}
+
 $rustfmtArgs = @()
 if (-not $Write) {
     $rustfmtArgs = @("--", "--check")
@@ -128,4 +150,7 @@ foreach ($step in $steps) {
     Invoke-CargoFormatStep -Name $step.Name -WorkingDirectory $step.WorkingDirectory -Args $step.Args
 }
 
-Write-Host "FORMAT_GATE_OK all_steps=$($steps.Count)"
+$sideStoreGate = Join-Path $PSScriptRoot "check-calyx-side-store-eradication.ps1"
+Invoke-PowerShellGateStep -Name "calyx-side-store-eradication" -ScriptPath $sideStoreGate
+
+Write-Host "FORMAT_GATE_OK all_steps=$($steps.Count + 1)"

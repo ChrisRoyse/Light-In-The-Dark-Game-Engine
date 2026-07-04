@@ -1,10 +1,13 @@
 //! Scenario map description and map-options world-info records.
 
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{collections::BTreeMap, path::Path};
 
 use serde::{Deserialize, Serialize};
 
-use litd_engine::EngineError;
+use litd_engine::{
+    EngineError,
+    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
+};
 
 use crate::history::{stable_fingerprint, to_stable_ron};
 
@@ -15,6 +18,11 @@ const MAX_MAP_NAME: usize = 109;
 const MAX_AUTHOR: usize = 97;
 const MAX_DESCRIPTION: usize = 769;
 const MAX_RECOMMENDED_PLAYERS: usize = 49;
+const SCENARIO_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FCA";
+const SCENARIO_VAULT_PURPOSE: &[u8] = b"litd-editor-scenario-issue1363";
+const SCENARIO_COLLECTION: &str = "litd_editor_scenario";
+const SCENARIO_WORLD_INFO_ROW: &[u8] = b"scenario/world_info/latest";
+const SCENARIO_WORLD_INFO_COLUMN: &[u8] = b"world_info_ron";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ScenarioWorldInfo {
@@ -201,14 +209,35 @@ pub fn save_scenario_world_info(
     world_info: &ScenarioWorldInfo,
 ) -> Result<(), EngineError> {
     world_info.validate()?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| io_scenario_error("save.parent", error))?;
+    let bytes = to_stable_ron(world_info)?.into_bytes();
+    let stored = write_calyx_json_bytes(&scenario_world_info_spec(path), &bytes)
+        .map_err(|error| io_scenario_error("save", error))?;
+    if stored.bytes != bytes {
+        return invalid_scenario(
+            "save.readback",
+            "Aster scenario world-info bytes did not match serialized RON",
+        );
     }
-    fs::write(path, to_stable_ron(world_info)?).map_err(|error| io_scenario_error("save", error))
+    Ok(())
 }
 
 pub fn load_scenario_world_info(path: &Path) -> Result<ScenarioWorldInfo, EngineError> {
-    let text = fs::read_to_string(path).map_err(|error| io_scenario_error("load", error))?;
+    let readback = read_calyx_json_bytes(&scenario_world_info_spec(path))
+        .map_err(|error| io_scenario_error("load", error))?
+        .ok_or_else(|| {
+            io_scenario_error(
+                "load",
+                format!(
+                    "missing Calyx Aster scenario world-info row at {}",
+                    path.display()
+                ),
+            )
+        })?;
+    let text =
+        String::from_utf8(readback.bytes).map_err(|error| EngineError::SerializationFailed {
+            format: "ron",
+            reason: format!("scenario world-info Aster bytes are not UTF-8: {error}"),
+        })?;
     let world_info: ScenarioWorldInfo =
         ron::from_str(&text).map_err(|error| EngineError::SerializationFailed {
             format: "ron",
@@ -293,10 +322,21 @@ fn validate_optional_string(field: &str, value: &str, max_chars: usize) -> Resul
     Ok(())
 }
 
-fn io_scenario_error(field: &str, error: std::io::Error) -> EngineError {
+fn io_scenario_error(field: &str, error: impl std::fmt::Display) -> EngineError {
     EngineError::UiRenderInvalidConfig {
         field: format!("editor.scenario.{field}"),
         reason: error.to_string(),
+    }
+}
+
+fn scenario_world_info_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: SCENARIO_VAULT_ID,
+        purpose: SCENARIO_VAULT_PURPOSE,
+        collection: SCENARIO_COLLECTION,
+        row_key: SCENARIO_WORLD_INFO_ROW,
+        column: SCENARIO_WORLD_INFO_COLUMN,
     }
 }
 

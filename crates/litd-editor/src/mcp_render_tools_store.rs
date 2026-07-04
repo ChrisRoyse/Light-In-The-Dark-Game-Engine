@@ -1,7 +1,10 @@
 use litd_hash::sha256_hex;
-use std::{fs, path::Path};
+use std::path::Path;
 
-use litd_engine::EngineError;
+use litd_engine::{
+    EngineError,
+    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
+};
 use serde::{Deserialize, Serialize};
 
 use super::{
@@ -12,6 +15,13 @@ use super::{
 
 pub const MCP_RENDER_STATE_SCHEMA: &str = "litd.mcp.render_tools.state.v1";
 pub const MCP_RENDER_LEDGER_SCHEMA: &str = "litd.mcp.render_tools.ledger.v1";
+const MCP_RENDER_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FC8";
+const MCP_RENDER_VAULT_PURPOSE: &[u8] = b"litd-mcp-render-tools-issue1363";
+const MCP_RENDER_COLLECTION: &str = "litd_mcp_render_tools";
+const MCP_RENDER_STATE_ROW: &[u8] = b"render/state/latest";
+const MCP_RENDER_LEDGER_ROW: &[u8] = b"render/ledger/latest";
+const MCP_RENDER_STATE_COLUMN: &[u8] = b"state_json";
+const MCP_RENDER_LEDGER_COLUMN: &[u8] = b"ledger_json";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpRenderState {
@@ -84,7 +94,7 @@ impl McpRenderState {
             schema: MCP_RENDER_STATE_SCHEMA.to_string(),
             issue: 923,
             state_id: state_id.into(),
-            source_of_truth: "MCP render state JSON over Rust/wgpu renderer inputs".to_string(),
+            source_of_truth: "Calyx Aster MCP render state row over Rust/wgpu inputs".to_string(),
             update_count: 0,
             materials: Vec::new(),
             lighting: None,
@@ -164,25 +174,19 @@ pub fn write_mcp_render_state(
     validate_mcp_render_state(state)?;
     let path = path.as_ref();
     validate_path("state_path", path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| {
-            store_error(
-                "state.parent",
-                format!("failed to create {}: {error}", parent.display()),
-            )
-        })?;
-    }
     let bytes =
         serde_json::to_vec_pretty(state).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-render-state-json",
             reason: format!("serialize render MCP state: {error}"),
         })?;
-    fs::write(path, &bytes).map_err(|error| {
-        store_error(
+    let stored = write_calyx_json_bytes(&render_state_spec(path), &bytes)
+        .map_err(|error| store_error("state.write", error))?;
+    if stored.bytes != bytes {
+        return Err(store_error(
             "state.write",
-            format!("failed to write {}: {error}", path.display()),
-        )
-    })?;
+            "Aster render state bytes did not match serialized bytes",
+        ));
+    }
     let readback = read_mcp_render_state(path)?;
     if readback.state != *state {
         return Err(store_error(
@@ -198,12 +202,15 @@ pub fn read_mcp_render_state(
 ) -> Result<McpRenderStateReadback, EngineError> {
     let path = path.as_ref();
     validate_path("state_path", path)?;
-    let bytes = fs::read(path).map_err(|error| {
-        store_error(
-            "state.read",
-            format!("failed to read {}: {error}", path.display()),
-        )
-    })?;
+    let readback = read_calyx_json_bytes(&render_state_spec(path))
+        .map_err(|error| store_error("state.read", error))?
+        .ok_or_else(|| {
+            store_error(
+                "state.read",
+                format!("missing Calyx Aster render state row at {}", path.display()),
+            )
+        })?;
+    let bytes = readback.bytes;
     let state: McpRenderState =
         serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-render-state-json",
@@ -253,25 +260,19 @@ pub fn write_mcp_render_tool_ledger(
     validate_mcp_render_tool_ledger(&ledger)?;
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| {
-            store_error(
-                "ledger.parent",
-                format!("failed to create {}: {error}", parent.display()),
-            )
-        })?;
-    }
     let bytes =
         serde_json::to_vec_pretty(&ledger).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-render-ledger-json",
             reason: format!("serialize render MCP ledger: {error}"),
         })?;
-    fs::write(path, &bytes).map_err(|error| {
-        store_error(
+    let stored = write_calyx_json_bytes(&render_ledger_spec(path), &bytes)
+        .map_err(|error| store_error("ledger.write", error))?;
+    if stored.bytes != bytes {
+        return Err(store_error(
             "ledger.write",
-            format!("failed to write {}: {error}", path.display()),
-        )
-    })?;
+            "Aster render ledger bytes did not match serialized bytes",
+        ));
+    }
     let readback = read_mcp_render_tool_ledger(path)?;
     if readback.ledger != ledger {
         return Err(store_error(
@@ -287,12 +288,18 @@ pub fn read_mcp_render_tool_ledger(
 ) -> Result<McpRenderToolLedgerReadback, EngineError> {
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    let bytes = fs::read(path).map_err(|error| {
-        store_error(
-            "ledger.read",
-            format!("failed to read {}: {error}", path.display()),
-        )
-    })?;
+    let readback = read_calyx_json_bytes(&render_ledger_spec(path))
+        .map_err(|error| store_error("ledger.read", error))?
+        .ok_or_else(|| {
+            store_error(
+                "ledger.read",
+                format!(
+                    "missing Calyx Aster render ledger row at {}",
+                    path.display()
+                ),
+            )
+        })?;
+    let bytes = readback.bytes;
     let ledger: McpRenderToolLedger =
         serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-render-ledger-json",
@@ -365,7 +372,7 @@ fn build_mcp_render_tool_ledger(
         schema: MCP_RENDER_LEDGER_SCHEMA.to_string(),
         issue: 923,
         ledger_id: ledger_id.into(),
-        source_of_truth: "MCP render tool ledger JSON + MCP render state JSON".to_string(),
+        source_of_truth: "Calyx Aster MCP render tool ledger row + render state row".to_string(),
         record_count: records.len(),
         records,
     };
@@ -427,6 +434,28 @@ fn validate_path(field: &str, path: &Path) -> Result<(), EngineError> {
         return Err(store_error(field, "path must be non-empty"));
     }
     Ok(())
+}
+
+fn render_state_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: MCP_RENDER_VAULT_ID,
+        purpose: MCP_RENDER_VAULT_PURPOSE,
+        collection: MCP_RENDER_COLLECTION,
+        row_key: MCP_RENDER_STATE_ROW,
+        column: MCP_RENDER_STATE_COLUMN,
+    }
+}
+
+fn render_ledger_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: MCP_RENDER_VAULT_ID,
+        purpose: MCP_RENDER_VAULT_PURPOSE,
+        collection: MCP_RENDER_COLLECTION,
+        row_key: MCP_RENDER_LEDGER_ROW,
+        column: MCP_RENDER_LEDGER_COLUMN,
+    }
 }
 
 fn store_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {

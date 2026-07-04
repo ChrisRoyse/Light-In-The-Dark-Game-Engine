@@ -1,25 +1,24 @@
-use std::{
-    fs,
-    io::Write,
-    path::{Path, PathBuf},
-    process,
-};
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use litd_hash::sha256_hex;
-
 use crate::{
     EngineError,
+    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
     render::vfx::{
         VFX_EFFECT_SCHEMA_VERSION, VfxEffectAsset, VfxValidationReport, effect_to_json_bytes,
         invalid_vfx, invalid_vfx_error, validate_effect,
     },
 };
+use litd_hash::sha256_hex;
 
 pub const VFX_EFFECT_MEDIA_TYPE: &str = "application/vnd.litd.vfx.effect.v1+json";
 pub const VFX_EFFECT_STORE_PREFIX: &str = "particles";
 pub const VFX_EFFECT_DIGEST_ALGORITHM: &str = "sha256";
+const VFX_CONTENT_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FCD";
+const VFX_CONTENT_VAULT_PURPOSE: &[u8] = b"litd-engine-vfx-content-issue1363";
+const VFX_CONTENT_COLLECTION: &str = "litd_engine_vfx_content";
+const VFX_CONTENT_COLUMN: &[u8] = b"effect_json";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VfxEffectDescriptor {
@@ -100,11 +99,11 @@ pub fn write_effect_to_content_store(
     let descriptor = VfxEffectDescriptor::from_effect_bytes(effect, &sha256, bytes.len() as u64)?;
     let object_path = effect_object_path(root, &sha256)?;
 
-    let deduplicated = if object_path.exists() {
-        verify_existing_object(&object_path, &bytes, &sha256)?;
+    let deduplicated = if has_existing_object(root, &sha256)? {
+        verify_existing_object(root, &bytes, &sha256)?;
         true
     } else {
-        write_new_object(&object_path, &bytes, &sha256)?;
+        write_new_object(root, &bytes, &sha256)?;
         false
     };
 
@@ -125,12 +124,20 @@ pub fn read_effect_from_content_store(
     validate_store_root(root)?;
     let expected_sha256 = validate_effect_descriptor(descriptor)?;
     let object_path = effect_object_path(root, &expected_sha256)?;
-    let bytes = fs::read(&object_path).map_err(|error| {
-        invalid_vfx_error(
-            "content_store.read",
-            format!("failed to read {}: {error}", object_path.display()),
-        )
-    })?;
+    let row = effect_object_row(&expected_sha256)?;
+    let readback = read_calyx_json_bytes(&effect_object_spec(root, &row))
+        .map_err(|error| invalid_vfx_error("content_store.read", error))?
+        .ok_or_else(|| {
+            invalid_vfx_error(
+                "content_store.read",
+                format!(
+                    "missing Calyx Aster VFX content row {} at {}",
+                    String::from_utf8_lossy(&row),
+                    root.display()
+                ),
+            )
+        })?;
+    let bytes = readback.bytes;
     let actual_size = bytes.len() as u64;
     if actual_size != descriptor.size {
         return invalid_vfx(
@@ -251,83 +258,42 @@ fn effect_object_path(root: &Path, sha256: &str) -> Result<PathBuf, EngineError>
         .join(sha256))
 }
 
-fn write_new_object(path: &Path, bytes: &[u8], sha256: &str) -> Result<(), EngineError> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| invalid_vfx_error("content_store.path", "object path has no parent"))?;
-    fs::create_dir_all(parent).map_err(|error| {
-        invalid_vfx_error(
-            "content_store.parent",
-            format!("failed to create {}: {error}", parent.display()),
-        )
-    })?;
-    let temp_path = parent.join(format!("{sha256}.{}.tmp", process::id()));
-    let mut file = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&temp_path)
-        .map_err(|error| {
-            invalid_vfx_error(
-                "content_store.temp.create",
-                format!("failed to create {}: {error}", temp_path.display()),
-            )
-        })?;
-    file.write_all(bytes).map_err(|error| {
-        invalid_vfx_error(
-            "content_store.temp.write",
-            format!("failed to write {}: {error}", temp_path.display()),
-        )
-    })?;
-    file.sync_all().map_err(|error| {
-        invalid_vfx_error(
-            "content_store.temp.sync",
-            format!("failed to sync {}: {error}", temp_path.display()),
-        )
-    })?;
-    drop(file);
-
-    let persisted = fs::read(&temp_path).map_err(|error| {
-        invalid_vfx_error(
-            "content_store.temp.readback",
-            format!("failed to read {}: {error}", temp_path.display()),
-        )
-    })?;
-    if persisted != bytes {
+fn write_new_object(root: &Path, bytes: &[u8], sha256: &str) -> Result<(), EngineError> {
+    let row = effect_object_row(sha256)?;
+    let stored = write_calyx_json_bytes(&effect_object_spec(root, &row), bytes)
+        .map_err(|error| invalid_vfx_error("content_store.write", error))?;
+    if stored.bytes != bytes {
         return invalid_vfx(
-            "content_store.temp.readback",
+            "content_store.readback",
             format!(
-                "{} temp readback changed expected_bytes={} actual_bytes={}",
-                temp_path.display(),
+                "Aster VFX content row changed expected_bytes={} actual_bytes={}",
                 bytes.len(),
-                persisted.len()
+                stored.bytes.len()
             ),
         );
     }
-    fs::rename(&temp_path, path).map_err(|error| {
-        invalid_vfx_error(
-            "content_store.rename",
-            format!(
-                "failed to promote {} to {}: {error}",
-                temp_path.display(),
-                path.display()
-            ),
-        )
-    })
+    Ok(())
 }
 
-fn verify_existing_object(path: &Path, expected: &[u8], sha256: &str) -> Result<(), EngineError> {
-    let bytes = fs::read(path).map_err(|error| {
-        invalid_vfx_error(
-            "content_store.existing.read",
-            format!("failed to read existing {}: {error}", path.display()),
-        )
-    })?;
+fn verify_existing_object(root: &Path, expected: &[u8], sha256: &str) -> Result<(), EngineError> {
+    let row = effect_object_row(sha256)?;
+    let bytes = read_calyx_json_bytes(&effect_object_spec(root, &row))
+        .map_err(|error| invalid_vfx_error("content_store.existing.read", error))?
+        .ok_or_else(|| {
+            invalid_vfx_error(
+                "content_store.existing.read",
+                format!(
+                    "missing existing Calyx Aster VFX content row {}",
+                    String::from_utf8_lossy(&row)
+                ),
+            )
+        })?
+        .bytes;
     if bytes != expected {
         return invalid_vfx(
             "content_store.existing.bytes",
             format!(
-                "{} exists for sha256={sha256} but bytes do not match canonical effect JSON",
-                path.display()
+                "Calyx Aster VFX content row exists for sha256={sha256} but bytes do not match canonical effect JSON"
             ),
         );
     }
@@ -338,7 +304,23 @@ fn validate_store_root(root: &Path) -> Result<(), EngineError> {
     if root.as_os_str().is_empty() {
         return invalid_vfx("content_store.root", "store root must be non-empty");
     }
+    if root.is_file() {
+        return invalid_vfx(
+            "content_store.root",
+            format!(
+                "{} is a file; expected a Calyx Aster content vault directory",
+                root.display()
+            ),
+        );
+    }
     Ok(())
+}
+
+fn has_existing_object(root: &Path, sha256: &str) -> Result<bool, EngineError> {
+    let row = effect_object_row(sha256)?;
+    read_calyx_json_bytes(&effect_object_spec(root, &row))
+        .map(|readback| readback.is_some())
+        .map_err(|error| invalid_vfx_error("content_store.exists", error))
 }
 
 fn digest_sha256(digest: &str) -> Result<String, EngineError> {
@@ -361,4 +343,20 @@ fn validate_sha256_hex(value: &str) -> Result<(), EngineError> {
         return invalid_vfx("content_store.sha256", "SHA-256 must be 64 lowercase hex");
     }
     Ok(())
+}
+
+fn effect_object_row(sha256: &str) -> Result<Vec<u8>, EngineError> {
+    validate_sha256_hex(sha256)?;
+    Ok(format!("{VFX_EFFECT_STORE_PREFIX}/{VFX_EFFECT_DIGEST_ALGORITHM}/{sha256}").into_bytes())
+}
+
+fn effect_object_spec<'a>(root: &'a Path, row: &'a [u8]) -> CalyxJsonStoreSpec<'a> {
+    CalyxJsonStoreSpec {
+        vault_dir: root,
+        vault_id: VFX_CONTENT_VAULT_ID,
+        purpose: VFX_CONTENT_VAULT_PURPOSE,
+        collection: VFX_CONTENT_COLLECTION,
+        row_key: row,
+        column: VFX_CONTENT_COLUMN,
+    }
 }

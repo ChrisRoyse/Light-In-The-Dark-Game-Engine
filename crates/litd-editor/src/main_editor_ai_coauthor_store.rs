@@ -171,45 +171,6 @@ pub(super) fn verify_json_mirror_if_present(
     Ok(())
 }
 
-pub(super) fn write_state_file(path: &Path, bytes: &[u8]) -> Result<(), EngineError> {
-    if let Some(parent) = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-    {
-        fs::create_dir_all(parent).map_err(|error| {
-            ai_error(
-                "state.mkdir",
-                format!("create {}: {error}", parent.display()),
-            )
-        })?;
-    }
-    let tmp_path = path.with_extension("json.tmp");
-    fs::write(&tmp_path, bytes).map_err(|error| {
-        ai_error(
-            "state.write_tmp",
-            format!("write {}: {error}", tmp_path.display()),
-        )
-    })?;
-    if path.exists() {
-        fs::remove_file(path).map_err(|error| {
-            ai_error(
-                "state.replace",
-                format!("remove {}: {error}", path.display()),
-            )
-        })?;
-    }
-    fs::rename(&tmp_path, path).map_err(|error| {
-        ai_error(
-            "state.rename",
-            format!(
-                "rename {} -> {}: {error}",
-                tmp_path.display(),
-                path.display()
-            ),
-        )
-    })
-}
-
 fn open_aster(dir: &Path) -> Result<AsterVault<SystemClock>, EngineError> {
     let vault_id = AI_VAULT_ID
         .parse::<VaultId>()

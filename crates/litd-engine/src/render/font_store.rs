@@ -8,7 +8,16 @@ use std::{
 use litd_hash::sha256_hex;
 
 use super::{FontAtlas, FontAtlasImage, verify_font_atlas_integrity};
-use crate::EngineError;
+use crate::{
+    EngineError,
+    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
+};
+
+const FONT_ATLAS_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FCE";
+const FONT_ATLAS_VAULT_PURPOSE: &[u8] = b"litd-engine-font-atlas-issue1363";
+const FONT_ATLAS_COLLECTION: &str = "litd_engine_font_atlas";
+const FONT_ATLAS_JSON_ROW: &[u8] = b"font/atlas/latest";
+const FONT_ATLAS_JSON_COLUMN: &[u8] = b"atlas_json";
 
 #[derive(Debug, Clone)]
 pub struct FontAtlasJsonReadback {
@@ -36,17 +45,16 @@ pub fn write_font_atlas_json(
     verify_font_atlas_integrity(atlas)?;
     let path = path.as_ref();
     validate_path(path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| {
-            persistence_failed(
-                "create_font_atlas_parent",
-                format!("{}: {error}", parent.display()),
-            )
-        })?;
-    }
     let bytes = serde_json::to_vec_pretty(atlas)
         .map_err(|error| persistence_failed("serialize_font_atlas_json", error.to_string()))?;
-    write_synced(path, &bytes)?;
+    let stored = write_calyx_json_bytes(&font_atlas_spec(path), &bytes)
+        .map_err(|error| persistence_failed("write_font_atlas_json", error))?;
+    if stored.bytes != bytes {
+        return Err(persistence_failed(
+            "verify_font_atlas_json",
+            "Aster font atlas bytes did not match serialized JSON",
+        ));
+    }
     let readback = load_font_atlas_json(path)?;
     if readback.atlas != *atlas {
         return Err(EngineError::UiRenderReadbackMismatch {
@@ -61,12 +69,15 @@ pub fn write_font_atlas_json(
 pub fn load_font_atlas_json(path: impl AsRef<Path>) -> Result<FontAtlasJsonReadback, EngineError> {
     let path = path.as_ref();
     validate_path(path)?;
-    let bytes = fs::read(path).map_err(|error| {
-        persistence_failed(
-            "read_font_atlas_json",
-            format!("{}: {error}", path.display()),
-        )
-    })?;
+    let readback = read_calyx_json_bytes(&font_atlas_spec(path))
+        .map_err(|error| persistence_failed("read_font_atlas_json", error))?
+        .ok_or_else(|| {
+            persistence_failed(
+                "read_font_atlas_json",
+                format!("missing Calyx Aster font atlas row at {}", path.display()),
+            )
+        })?;
+    let bytes = readback.bytes;
     let atlas = serde_json::from_slice::<FontAtlas>(&bytes).map_err(|error| {
         persistence_failed(
             "deserialize_font_atlas_json",
@@ -97,7 +108,7 @@ pub fn write_font_atlas_bmp(
             )
         })?;
     }
-    write_synced(path, &image.bmp_bytes())?;
+    write_bmp_synced(path, &image.bmp_bytes())?;
     load_font_atlas_bmp(path)
 }
 
@@ -169,7 +180,7 @@ fn validate_path(path: &Path) -> Result<(), EngineError> {
     Ok(())
 }
 
-fn write_synced(path: &Path, bytes: &[u8]) -> Result<(), EngineError> {
+fn write_bmp_synced(path: &Path, bytes: &[u8]) -> Result<(), EngineError> {
     let mut file = OpenOptions::new()
         .create(true)
         .truncate(true)
@@ -194,6 +205,17 @@ fn write_synced(path: &Path, bytes: &[u8]) -> Result<(), EngineError> {
         )
     })?;
     Ok(())
+}
+
+fn font_atlas_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: FONT_ATLAS_VAULT_ID,
+        purpose: FONT_ATLAS_VAULT_PURPOSE,
+        collection: FONT_ATLAS_COLLECTION,
+        row_key: FONT_ATLAS_JSON_ROW,
+        column: FONT_ATLAS_JSON_COLUMN,
+    }
 }
 
 fn persistence_failed(op: impl Into<String>, reason: impl Into<String>) -> EngineError {

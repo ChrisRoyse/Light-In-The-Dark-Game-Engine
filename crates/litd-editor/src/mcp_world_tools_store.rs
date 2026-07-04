@@ -1,7 +1,10 @@
 use litd_hash::sha256_hex;
-use std::{fs, path::Path};
+use std::path::Path;
 
-use litd_engine::EngineError;
+use litd_engine::{
+    EngineError,
+    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
+};
 use serde::{Deserialize, Serialize};
 
 use crate::history::{EditorDocument, stable_fingerprint};
@@ -9,6 +12,13 @@ use crate::history::{EditorDocument, stable_fingerprint};
 use super::invalid_mcp_world;
 
 pub const MCP_WORLD_LEDGER_SCHEMA: &str = "litd.mcp.world_tools.ledger.v1";
+const MCP_WORLD_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FC9";
+const MCP_WORLD_VAULT_PURPOSE: &[u8] = b"litd-mcp-world-tools-issue1363";
+const MCP_WORLD_COLLECTION: &str = "litd_mcp_world_tools";
+const MCP_WORLD_DOCUMENT_ROW: &[u8] = b"world/document/latest";
+const MCP_WORLD_LEDGER_ROW: &[u8] = b"world/ledger/latest";
+const MCP_WORLD_DOCUMENT_COLUMN: &[u8] = b"document_json";
+const MCP_WORLD_LEDGER_COLUMN: &[u8] = b"ledger_json";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpWorldDocumentReadback {
@@ -92,25 +102,19 @@ pub fn write_mcp_world_document(
     document.validate()?;
     let path = path.as_ref();
     validate_path("document_path", path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| {
-            store_error(
-                "document.parent",
-                format!("failed to create {}: {error}", parent.display()),
-            )
-        })?;
-    }
     let bytes =
         serde_json::to_vec_pretty(document).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-world-document-json",
             reason: format!("serialize world MCP document: {error}"),
         })?;
-    fs::write(path, &bytes).map_err(|error| {
-        store_error(
+    let stored = write_calyx_json_bytes(&world_document_spec(path), &bytes)
+        .map_err(|error| store_error("document.write", error))?;
+    if stored.bytes != bytes {
+        return Err(store_error(
             "document.write",
-            format!("failed to write {}: {error}", path.display()),
-        )
-    })?;
+            "Aster world document bytes did not match serialized bytes",
+        ));
+    }
     let readback = read_mcp_world_document(path)?;
     if readback.document != *document {
         return Err(store_error(
@@ -126,12 +130,18 @@ pub fn read_mcp_world_document(
 ) -> Result<McpWorldDocumentReadback, EngineError> {
     let path = path.as_ref();
     validate_path("document_path", path)?;
-    let bytes = fs::read(path).map_err(|error| {
-        store_error(
-            "document.read",
-            format!("failed to read {}: {error}", path.display()),
-        )
-    })?;
+    let readback = read_calyx_json_bytes(&world_document_spec(path))
+        .map_err(|error| store_error("document.read", error))?
+        .ok_or_else(|| {
+            store_error(
+                "document.read",
+                format!(
+                    "missing Calyx Aster world document row at {}",
+                    path.display()
+                ),
+            )
+        })?;
+    let bytes = readback.bytes;
     let document: EditorDocument =
         serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-world-document-json",
@@ -155,25 +165,19 @@ pub fn write_mcp_world_tool_ledger(
     validate_mcp_world_tool_ledger(&ledger)?;
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| {
-            store_error(
-                "ledger.parent",
-                format!("failed to create {}: {error}", parent.display()),
-            )
-        })?;
-    }
     let bytes =
         serde_json::to_vec_pretty(&ledger).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-world-ledger-json",
             reason: format!("serialize world MCP ledger: {error}"),
         })?;
-    fs::write(path, &bytes).map_err(|error| {
-        store_error(
+    let stored = write_calyx_json_bytes(&world_ledger_spec(path), &bytes)
+        .map_err(|error| store_error("ledger.write", error))?;
+    if stored.bytes != bytes {
+        return Err(store_error(
             "ledger.write",
-            format!("failed to write {}: {error}", path.display()),
-        )
-    })?;
+            "Aster world ledger bytes did not match serialized bytes",
+        ));
+    }
     let readback = read_mcp_world_tool_ledger(path)?;
     if readback.ledger != ledger {
         return Err(store_error(
@@ -189,12 +193,15 @@ pub fn read_mcp_world_tool_ledger(
 ) -> Result<McpWorldToolLedgerReadback, EngineError> {
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    let bytes = fs::read(path).map_err(|error| {
-        store_error(
-            "ledger.read",
-            format!("failed to read {}: {error}", path.display()),
-        )
-    })?;
+    let readback = read_calyx_json_bytes(&world_ledger_spec(path))
+        .map_err(|error| store_error("ledger.read", error))?
+        .ok_or_else(|| {
+            store_error(
+                "ledger.read",
+                format!("missing Calyx Aster world ledger row at {}", path.display()),
+            )
+        })?;
+    let bytes = readback.bytes;
     let ledger: McpWorldToolLedger =
         serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-world-ledger-json",
@@ -262,7 +269,7 @@ fn build_mcp_world_tool_ledger(
         schema: MCP_WORLD_LEDGER_SCHEMA.to_string(),
         issue: 918,
         ledger_id: ledger_id.into(),
-        source_of_truth: "MCP world tool ledger JSON + EditorDocument JSON".to_string(),
+        source_of_truth: "Calyx Aster MCP world tool ledger row + EditorDocument row".to_string(),
         record_count: records.len(),
         records,
     };
@@ -305,6 +312,28 @@ fn validate_path(field: &str, path: &Path) -> Result<(), EngineError> {
         return Err(store_error(field, "path must be non-empty"));
     }
     Ok(())
+}
+
+fn world_document_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: MCP_WORLD_VAULT_ID,
+        purpose: MCP_WORLD_VAULT_PURPOSE,
+        collection: MCP_WORLD_COLLECTION,
+        row_key: MCP_WORLD_DOCUMENT_ROW,
+        column: MCP_WORLD_DOCUMENT_COLUMN,
+    }
+}
+
+fn world_ledger_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: MCP_WORLD_VAULT_ID,
+        purpose: MCP_WORLD_VAULT_PURPOSE,
+        collection: MCP_WORLD_COLLECTION,
+        row_key: MCP_WORLD_LEDGER_ROW,
+        column: MCP_WORLD_LEDGER_COLUMN,
+    }
 }
 
 fn store_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {

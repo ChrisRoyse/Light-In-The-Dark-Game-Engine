@@ -277,7 +277,7 @@ pub fn build_editor_performance_report_from_aster(
     );
     let mut report = EditorPerformanceReport {
         schema: "litd.editor_performance_budget.v1".to_string(),
-        source_of_truth: "Aster world_record_json readback plus render batch-plan metrics"
+        source_of_truth: "Calyx Aster world record row readback plus render batch-plan metrics"
             .to_string(),
         budget,
         calyx_document_id: warm_record.spec.calyx_document_id.clone(),

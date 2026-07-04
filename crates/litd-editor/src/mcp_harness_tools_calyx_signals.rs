@@ -53,8 +53,7 @@ pub(super) fn build_calyx_signals_record(
     let record = HarnessCalyxSignalsRecord {
         signal_batch_id: signal_batch_id.to_string(),
         run_id: run.map(|run| run.run_id.clone()),
-        source_of_truth: "MCP harness state JSON + ledger JSON + Aster agent_harness ledger row"
-            .to_string(),
+        source_of_truth: "Calyx Aster MCP harness state row + ledger rows".to_string(),
         panel,
         request_count: authored_content.len(),
         signal_count: signals.len(),

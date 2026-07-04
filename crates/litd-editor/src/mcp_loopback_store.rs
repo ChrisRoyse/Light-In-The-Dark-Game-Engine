@@ -1,7 +1,10 @@
 use litd_hash::sha256_hex;
-use std::{collections::BTreeSet, fs, path::Path};
+use std::{collections::BTreeSet, path::Path};
 
-use litd_engine::EngineError;
+use litd_engine::{
+    EngineError,
+    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -10,6 +13,11 @@ use crate::history::stable_fingerprint;
 use super::invalid_loopback;
 
 pub const MCP_LOOPBACK_LEDGER_SCHEMA: &str = "litd.mcp.loopback.ledger.v1";
+const MCP_LOOPBACK_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FC7";
+const MCP_LOOPBACK_VAULT_PURPOSE: &[u8] = b"litd-mcp-loopback-issue1363";
+const MCP_LOOPBACK_COLLECTION: &str = "litd_mcp_loopback";
+const MCP_LOOPBACK_LEDGER_ROW: &[u8] = b"loopback/ledger/latest";
+const MCP_LOOPBACK_LEDGER_COLUMN: &[u8] = b"ledger_json";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpLoopbackCallLedger {
@@ -65,7 +73,7 @@ pub fn write_mcp_loopback_ledger(
             schema: MCP_LOOPBACK_LEDGER_SCHEMA.to_string(),
             issue: 917,
             ledger_id,
-            source_of_truth: "MCP loopback call ledger JSON".to_string(),
+            source_of_truth: "Calyx Aster MCP loopback call ledger row".to_string(),
             record_count: 0,
             records: Vec::new(),
         }
@@ -83,15 +91,19 @@ pub fn write_mcp_loopback_ledger(
     ledger.records.push(record);
     ledger.record_count = ledger.records.len();
     validate_mcp_loopback_ledger(&ledger)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| store_error("ledger.parent", error))?;
-    }
     let bytes =
         serde_json::to_vec_pretty(&ledger).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-loopback-ledger-json",
             reason: format!("serialize loopback ledger: {error}"),
         })?;
-    fs::write(path, &bytes).map_err(|error| store_error("ledger.write", error))?;
+    let stored = write_calyx_json_bytes(&loopback_ledger_spec(path), &bytes)
+        .map_err(|error| store_error("ledger.write", error))?;
+    if stored.bytes != bytes {
+        return invalid_loopback(
+            "ledger.write",
+            "Aster loopback ledger bytes did not match serialized bytes",
+        );
+    }
     let readback = read_mcp_loopback_ledger(path)?;
     if readback.ledger != ledger {
         return invalid_loopback("ledger.readback", "ledger readback mismatch");
@@ -104,7 +116,18 @@ pub fn read_mcp_loopback_ledger(
 ) -> Result<McpLoopbackLedgerReadback, EngineError> {
     let path = path.as_ref();
     validate_path(path)?;
-    let bytes = fs::read(path).map_err(|error| store_error("ledger.read", error))?;
+    let readback = read_calyx_json_bytes(&loopback_ledger_spec(path))
+        .map_err(|error| store_error("ledger.read", error))?
+        .ok_or_else(|| {
+            store_error(
+                "ledger.read",
+                format!(
+                    "missing Calyx Aster loopback ledger row at {}",
+                    path.display()
+                ),
+            )
+        })?;
+    let bytes = readback.bytes;
     let ledger: McpLoopbackCallLedger =
         serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-loopback-ledger-json",
@@ -175,6 +198,17 @@ fn validate_path(path: &Path) -> Result<(), EngineError> {
         return invalid_loopback("ledger_path", "ledger path must be non-empty");
     }
     Ok(())
+}
+
+fn loopback_ledger_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: MCP_LOOPBACK_VAULT_ID,
+        purpose: MCP_LOOPBACK_VAULT_PURPOSE,
+        collection: MCP_LOOPBACK_COLLECTION,
+        row_key: MCP_LOOPBACK_LEDGER_ROW,
+        column: MCP_LOOPBACK_LEDGER_COLUMN,
+    }
 }
 
 fn store_error(field: impl Into<String>, error: impl std::fmt::Display) -> EngineError {

@@ -22,7 +22,6 @@ mod main_editor_ai_coauthor_ui;
 use main_editor_ai_coauthor_store::{
     AiCoAuthorStateFile, AsterReadback, aster_dir_from_env, parse_state, read_aster_state,
     state_path_from_env, validate_state_record, verify_json_mirror_if_present, write_aster_state,
-    write_state_file,
 };
 use main_editor_ai_coauthor_support::{
     authoring_assay, authoring_corpus, capability_route, default_prompt, object_for_proposal, ward,
@@ -348,7 +347,7 @@ impl AiCoAuthorRuntime {
                 self.last_status
             ),
             store_summary: format!(
-                "json={};loaded_from_aster={};save_count={};operation={};readback_tool={}",
+                "legacy_json_path={};loaded_from_aster={};save_count={};operation={};readback_tool={}",
                 self.state_path.display(),
                 self.loaded_from_aster,
                 self.save_count,
@@ -381,7 +380,6 @@ impl AiCoAuthorRuntime {
                 reason: format!("serialize ai co-author state: {error}"),
             }
         })?;
-        write_state_file(&self.state_path, &bytes)?;
         let readback = write_aster_state(&self.aster_dir, &bytes)?;
         if readback.bytes != bytes {
             return invalid_ai(

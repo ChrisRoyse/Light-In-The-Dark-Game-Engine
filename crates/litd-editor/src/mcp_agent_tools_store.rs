@@ -1,7 +1,10 @@
 use litd_hash::sha256_hex;
-use std::{fs, path::Path};
+use std::path::Path;
 
-use litd_engine::EngineError;
+use litd_engine::{
+    EngineError,
+    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
+};
 use serde::{Deserialize, Serialize};
 
 use crate::history::stable_fingerprint;
@@ -13,6 +16,13 @@ use super::{
 
 pub const MCP_AGENT_STATE_SCHEMA: &str = "litd.mcp.agent_tools.state.v1";
 pub const MCP_AGENT_LEDGER_SCHEMA: &str = "litd.mcp.agent_tools.ledger.v1";
+const MCP_AGENT_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FC5";
+const MCP_AGENT_VAULT_PURPOSE: &[u8] = b"litd-mcp-agent-tools-issue1363";
+const MCP_AGENT_COLLECTION: &str = "litd_mcp_agent_tools";
+const MCP_AGENT_STATE_ROW: &[u8] = b"agent/state/latest";
+const MCP_AGENT_LEDGER_ROW: &[u8] = b"agent/ledger/latest";
+const MCP_AGENT_STATE_COLUMN: &[u8] = b"state_json";
+const MCP_AGENT_LEDGER_COLUMN: &[u8] = b"ledger_json";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpAgentState {
@@ -79,7 +89,7 @@ impl McpAgentState {
             schema: MCP_AGENT_STATE_SCHEMA.to_string(),
             issue: 924,
             state_id: state_id.into(),
-            source_of_truth: "MCP in-game agent state JSON".to_string(),
+            source_of_truth: "Calyx Aster MCP in-game agent state row".to_string(),
             update_count: 0,
             bindings: Vec::new(),
             prompt_models: Vec::new(),
@@ -115,15 +125,19 @@ pub fn write_mcp_agent_state(
     validate_mcp_agent_state(state)?;
     let path = path.as_ref();
     validate_path("state_path", path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| store_error("state.parent", error))?;
-    }
     let bytes =
         serde_json::to_vec_pretty(state).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-agent-state-json",
             reason: format!("serialize agent state: {error}"),
         })?;
-    fs::write(path, &bytes).map_err(|error| store_error("state.write", error))?;
+    let stored = write_calyx_json_bytes(&agent_state_spec(path), &bytes)
+        .map_err(|error| store_error("state.write", error))?;
+    if stored.bytes != bytes {
+        return Err(store_error(
+            "state.write",
+            "Aster agent state bytes did not match serialized bytes",
+        ));
+    }
     let readback = read_mcp_agent_state(path)?;
     if readback.state != *state {
         return Err(store_error("state.readback", "state readback mismatch"));
@@ -134,7 +148,15 @@ pub fn write_mcp_agent_state(
 pub fn read_mcp_agent_state(path: impl AsRef<Path>) -> Result<McpAgentStateReadback, EngineError> {
     let path = path.as_ref();
     validate_path("state_path", path)?;
-    let bytes = fs::read(path).map_err(|error| store_error("state.read", error))?;
+    let readback = read_calyx_json_bytes(&agent_state_spec(path))
+        .map_err(|error| store_error("state.read", error))?
+        .ok_or_else(|| {
+            store_error(
+                "state.read",
+                format!("missing Calyx Aster agent state row at {}", path.display()),
+            )
+        })?;
+    let bytes = readback.bytes;
     let state: McpAgentState =
         serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-agent-state-json",
@@ -152,22 +174,26 @@ pub fn write_mcp_agent_tool_ledger(
         schema: MCP_AGENT_LEDGER_SCHEMA.to_string(),
         issue: 924,
         ledger_id: ledger_id.into(),
-        source_of_truth: "MCP agent tool ledger JSON + in-game agent state JSON".to_string(),
+        source_of_truth: "Calyx Aster MCP agent tool ledger row + agent state row".to_string(),
         record_count: 1,
         records: vec![record],
     };
     validate_mcp_agent_tool_ledger(&ledger)?;
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| store_error("ledger.parent", error))?;
-    }
     let bytes =
         serde_json::to_vec_pretty(&ledger).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-agent-ledger-json",
             reason: format!("serialize agent ledger: {error}"),
         })?;
-    fs::write(path, &bytes).map_err(|error| store_error("ledger.write", error))?;
+    let stored = write_calyx_json_bytes(&agent_ledger_spec(path), &bytes)
+        .map_err(|error| store_error("ledger.write", error))?;
+    if stored.bytes != bytes {
+        return Err(store_error(
+            "ledger.write",
+            "Aster agent ledger bytes did not match serialized bytes",
+        ));
+    }
     let readback = read_mcp_agent_tool_ledger(path)?;
     if readback.ledger != ledger {
         return Err(store_error("ledger.readback", "ledger readback mismatch"));
@@ -180,7 +206,15 @@ pub fn read_mcp_agent_tool_ledger(
 ) -> Result<McpAgentToolLedgerReadback, EngineError> {
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    let bytes = fs::read(path).map_err(|error| store_error("ledger.read", error))?;
+    let readback = read_calyx_json_bytes(&agent_ledger_spec(path))
+        .map_err(|error| store_error("ledger.read", error))?
+        .ok_or_else(|| {
+            store_error(
+                "ledger.read",
+                format!("missing Calyx Aster agent ledger row at {}", path.display()),
+            )
+        })?;
+    let bytes = readback.bytes;
     let ledger: McpAgentToolLedger =
         serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-agent-ledger-json",
@@ -263,6 +297,28 @@ fn validate_path(field: &str, path: &Path) -> Result<(), EngineError> {
         return Err(store_error(field, "path must be non-empty"));
     }
     Ok(())
+}
+
+fn agent_state_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: MCP_AGENT_VAULT_ID,
+        purpose: MCP_AGENT_VAULT_PURPOSE,
+        collection: MCP_AGENT_COLLECTION,
+        row_key: MCP_AGENT_STATE_ROW,
+        column: MCP_AGENT_STATE_COLUMN,
+    }
+}
+
+fn agent_ledger_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: MCP_AGENT_VAULT_ID,
+        purpose: MCP_AGENT_VAULT_PURPOSE,
+        collection: MCP_AGENT_COLLECTION,
+        row_key: MCP_AGENT_LEDGER_ROW,
+        column: MCP_AGENT_LEDGER_COLUMN,
+    }
 }
 
 fn store_error(field: impl Into<String>, reason: impl std::fmt::Display) -> EngineError {

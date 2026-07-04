@@ -189,7 +189,7 @@ pub(crate) fn write_report(paths: &BrowserPaths, label: &str, details: Value) {
     let report = json!({
         "issue": 1042,
         "label": label,
-        "source_of_truth": "server-browser-state.json cross-read with multiplayer/moderation/social JSON",
+        "source_of_truth": "Calyx Aster server-browser, multiplayer, moderation, and social state rows",
         "server_browser_state_path": paths.browser_state_path,
         "server_browser_state_sha256": fs::read(&paths.browser_state_path).ok().map(|bytes| sha256_hex(&bytes)).unwrap_or_default(),
         "details": details

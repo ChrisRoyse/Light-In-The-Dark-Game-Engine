@@ -206,7 +206,7 @@ fn build_sandbox_batch_record(
         source_run_id: run.run_id.clone(),
         source_final_tick: run.final_tick,
         source_final_state_hash: run.final_state_hash,
-        source_of_truth: "MCP harness state JSON sandbox batch + Aster ledger row".to_string(),
+        source_of_truth: "Calyx Aster MCP harness state row + sandbox ledger rows".to_string(),
         requested_count: sandboxes.len(),
         completed_count,
         failed_count,

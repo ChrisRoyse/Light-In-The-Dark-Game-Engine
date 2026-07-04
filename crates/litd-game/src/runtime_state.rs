@@ -1,13 +1,9 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-    thread,
-    time::Duration,
-};
+use std::path::{Path, PathBuf};
 
 use litd_engine::{
     EngineError,
     app::AppFrameStats,
+    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
     game_package::{RuntimePackageDocumentSummary, RuntimePackageReadback},
     input::InputStats,
     render::{
@@ -21,8 +17,11 @@ use serde::{Deserialize, Serialize};
 use crate::runtime_audio::RuntimeAudioState;
 
 pub const RUNTIME_HOST_STATE_SCHEMA: &str = "litd.game.runtime_host.state.v1";
-const STATE_IO_RETRY_ATTEMPTS: u32 = 96;
-const STATE_IO_RETRY_DELAY: Duration = Duration::from_millis(25);
+const RUNTIME_STATE_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FCC";
+const RUNTIME_STATE_VAULT_PURPOSE: &[u8] = b"litd-game-runtime-state-issue1363";
+const RUNTIME_STATE_COLLECTION: &str = "litd_game_runtime_host";
+const RUNTIME_STATE_ROW: &[u8] = b"runtime/host_state/latest";
+const RUNTIME_STATE_COLUMN: &[u8] = b"state_json";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RuntimeHostState {
@@ -181,31 +180,37 @@ pub fn write_runtime_state_with_readback(
     path: &Path,
     state: &RuntimeHostState,
 ) -> Result<RuntimeHostStateReadback, EngineError> {
-    if let Some(parent) = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-    {
-        fs::create_dir_all(parent).map_err(|error| {
-            runtime_state_error(
-                "state.parent",
-                format!("create {}: {error}", parent.display()),
-            )
-        })?;
-    }
     let bytes =
         serde_json::to_vec_pretty(state).map_err(|error| EngineError::SerializationFailed {
             format: "json",
             reason: format!("serialize litd-game runtime state: {error}"),
         })?;
-    replace_state_file(path, &bytes)?;
-    let readback = retry_io("state.read", path, || fs::read(path))?;
-    if readback != bytes {
+    let stored = write_calyx_json_bytes(&runtime_state_spec(path), &bytes)
+        .map_err(|error| runtime_state_error("state.write", error))?;
+    if stored.bytes != bytes {
         return Err(runtime_state_error(
             "state.verify",
-            "runtime state JSON changed after write",
+            "Aster runtime state bytes changed after write",
         ));
     }
-    let parsed = serde_json::from_slice::<RuntimeHostState>(&readback).map_err(|error| {
+    let readback = read_calyx_json_bytes(&runtime_state_spec(path))
+        .map_err(|error| runtime_state_error("state.read", error))?
+        .ok_or_else(|| {
+            runtime_state_error(
+                "state.read",
+                format!(
+                    "missing Calyx Aster runtime state row at {}",
+                    path.display()
+                ),
+            )
+        })?;
+    if readback.bytes != bytes {
+        return Err(runtime_state_error(
+            "state.verify",
+            "Aster runtime state readback did not match serialized bytes",
+        ));
+    }
+    let parsed = serde_json::from_slice::<RuntimeHostState>(&readback.bytes).map_err(|error| {
         EngineError::SerializationFailed {
             format: "json",
             reason: format!("parse runtime state readback: {error}"),
@@ -213,8 +218,8 @@ pub fn write_runtime_state_with_readback(
     })?;
     Ok(RuntimeHostStateReadback {
         path: path.display().to_string(),
-        bytes: readback.len(),
-        sha256: sha256_hex(&readback),
+        bytes: readback.bytes.len(),
+        sha256: sha256_hex(&readback.bytes),
         state: parsed,
     })
 }
@@ -330,64 +335,13 @@ fn runtime_state_error(field: impl Into<String>, reason: impl Into<String>) -> E
     EngineError::GamePackageInvalidConfig { field, reason }
 }
 
-fn replace_state_file(path: &Path, bytes: &[u8]) -> Result<(), EngineError> {
-    let tmp_path = state_tmp_path(path);
-    fs::write(&tmp_path, bytes).map_err(|error| {
-        runtime_state_error(
-            "state.write_tmp",
-            format!("write {}: {error}", tmp_path.display()),
-        )
-    })?;
-    let result = retry_io("state.replace", path, || {
-        if path.exists() {
-            fs::remove_file(path)?;
-        }
-        fs::rename(&tmp_path, path)
-    });
-    if result.is_err() {
-        let _ = fs::remove_file(&tmp_path);
+fn runtime_state_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: RUNTIME_STATE_VAULT_ID,
+        purpose: RUNTIME_STATE_VAULT_PURPOSE,
+        collection: RUNTIME_STATE_COLLECTION,
+        row_key: RUNTIME_STATE_ROW,
+        column: RUNTIME_STATE_COLUMN,
     }
-    result
-}
-
-fn retry_io<T, F>(field: &'static str, path: &Path, mut op: F) -> Result<T, EngineError>
-where
-    F: FnMut() -> std::io::Result<T>,
-{
-    let mut last_error = None;
-    for attempt in 1..=STATE_IO_RETRY_ATTEMPTS {
-        match op() {
-            Ok(value) => return Ok(value),
-            Err(error) => {
-                last_error = Some(error);
-                tracing::warn!(
-                    field,
-                    path = %path.display(),
-                    attempt,
-                    max_attempts = STATE_IO_RETRY_ATTEMPTS,
-                    code = "LITD-GAME-RUNTIME-STATE-RETRY",
-                    "runtime state IO attempt failed; retrying before failing closed"
-                );
-                thread::sleep(STATE_IO_RETRY_DELAY);
-            }
-        }
-    }
-    let error = last_error
-        .map(|error| error.to_string())
-        .unwrap_or_else(|| "unknown IO error".to_string());
-    Err(runtime_state_error(
-        field,
-        format!(
-            "{} failed after {STATE_IO_RETRY_ATTEMPTS} attempts: {error}",
-            path.display()
-        ),
-    ))
-}
-
-fn state_tmp_path(path: &Path) -> PathBuf {
-    let file_name = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("runtime-state.json");
-    path.with_file_name(format!("{file_name}.{}.tmp", std::process::id()))
 }
