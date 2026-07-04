@@ -9,6 +9,11 @@ pub const CALYX_LOOM_SLOT_MISSING: &str = "CALYX_LOOM_SLOT_MISSING";
 pub const CALYX_LOOM_FORGE_UNAVAILABLE: &str = "CALYX_LOOM_FORGE_UNAVAILABLE";
 pub const CALYX_LOOM_SERIES_READ_ERROR: &str = "CALYX_LOOM_SERIES_READ_ERROR";
 pub const CALYX_LOOM_TEMPORAL_XTERM_CORRUPT: &str = "CALYX_LOOM_TEMPORAL_XTERM_CORRUPT";
+pub const CALYX_LOOM_TEMPORAL_BATCH_INVALID_CONFIG: &str =
+    "CALYX_LOOM_TEMPORAL_BATCH_INVALID_CONFIG";
+pub const CALYX_LOOM_TEMPORAL_BATCH_INVALID_PAIR: &str = "CALYX_LOOM_TEMPORAL_BATCH_INVALID_PAIR";
+pub const CALYX_LOOM_TEMPORAL_BATCH_EMPTY: &str = "CALYX_LOOM_TEMPORAL_BATCH_EMPTY";
+pub const CALYX_LOOM_TEMPORAL_BATCH_VERIFY_FAILED: &str = "CALYX_LOOM_TEMPORAL_BATCH_VERIFY_FAILED";
 pub const CALYX_LOOM_DOMAIN_INVALID: &str = "CALYX_LOOM_DOMAIN_INVALID";
 pub const CALYX_LOOM_UNSUPPORTED_VECTOR_SHAPE: &str = "CALYX_LOOM_UNSUPPORTED_VECTOR_SHAPE";
 pub const CALYX_LOOM_SOURCE_OF_TRUTH_MISMATCH: &str = "CALYX_LOOM_SOURCE_OF_TRUTH_MISMATCH";
@@ -56,6 +61,18 @@ pub fn loom_error(code: &'static str, message: impl Into<String>) -> CalyxError 
         CALYX_LOOM_SERIES_READ_ERROR => "repair the recurrence series before temporal xterm reads",
         CALYX_LOOM_TEMPORAL_XTERM_CORRUPT => {
             "rewrite the temporal_xterm row from recurrence series"
+        }
+        CALYX_LOOM_TEMPORAL_BATCH_INVALID_CONFIG => {
+            "use a non-empty report id and positive lead-lag window"
+        }
+        CALYX_LOOM_TEMPORAL_BATCH_INVALID_PAIR => {
+            "provide unique non-self temporal event-series pairs with stable labels"
+        }
+        CALYX_LOOM_TEMPORAL_BATCH_EMPTY => {
+            "increase the proximity window or provide at least three co-occurring events per pair"
+        }
+        CALYX_LOOM_TEMPORAL_BATCH_VERIFY_FAILED => {
+            "inspect TemporalXTerm and Graph CF rows before rerunning lead-lag materialization"
         }
         CALYX_LOOM_DOMAIN_INVALID => {
             "provide a non-empty structured domain with at least two active slots and unique cx ids"
