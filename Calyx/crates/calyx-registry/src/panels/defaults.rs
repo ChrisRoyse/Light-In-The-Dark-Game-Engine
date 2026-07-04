@@ -1,5 +1,9 @@
 use calyx_core::{Asymmetry, Modality, SlotId, SlotShape};
 
+use crate::{
+    DerivedFeatureFormula, DerivedFeatureTerm, RecordVectorField, ScalarFieldNormalization,
+};
+
 use super::{AlgorithmicPanelLens, PanelLensRuntime, PanelSlotSpec, PanelTemplate};
 
 const TEI_GTE: &str = "http://127.0.0.1:8088";
@@ -84,6 +88,161 @@ pub fn civic_default() -> PanelTemplate {
     append_temporal(&mut slots);
     PanelTemplate {
         name: "civic-default".to_string(),
+        slots,
+    }
+}
+
+pub fn game_unit_default() -> PanelTemplate {
+    let mut slots = vec![
+        hashed("game_unit.unit_id.reference_hash", "unit_id", 4096),
+        hashed("game_unit.faction_id.reference_hash", "faction_id", 4096),
+        PanelSlotSpec::content(
+            "game_unit.unit_type.categorical_one_hot",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: "unit_type".to_string(),
+                    buckets: vec![
+                        "worker".to_string(),
+                        "infantry".to_string(),
+                        "ranged".to_string(),
+                        "cavalry".to_string(),
+                        "caster".to_string(),
+                        "siege".to_string(),
+                        "hero".to_string(),
+                        "boss".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(8),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_unit.tech_tier.ordinal_position",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::Ordinal {
+                    field: "tech_tier".to_string(),
+                    levels: vec![
+                        "tier1".to_string(),
+                        "tier2".to_string(),
+                        "tier3".to_string(),
+                        "tier4".to_string(),
+                        "hero".to_string(),
+                        "boss".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        scalar_minmax(
+            "game_unit.hit_points.scalar_min_max",
+            "hit_points",
+            0.0,
+            2000.0,
+        ),
+        scalar_minmax(
+            "game_unit.attack_damage.scalar_min_max",
+            "attack_damage",
+            0.0,
+            400.0,
+        ),
+        scalar_minmax("game_unit.armor.scalar_min_max", "armor", 0.0, 100.0),
+        scalar_minmax(
+            "game_unit.move_speed.scalar_min_max",
+            "move_speed",
+            0.0,
+            20.0,
+        ),
+        scalar_raw("game_unit.supply_cost.scalar_raw", "supply_cost"),
+        PanelSlotSpec::content(
+            "game_unit.is_flying.boolean_scalar",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::Boolean {
+                    field: "is_flying".to_string(),
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_unit.role_tags.set_bag",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::SetBag {
+                    fields: vec!["role_tags".to_string()],
+                    vocabulary: vec![
+                        "frontline".to_string(),
+                        "ranged".to_string(),
+                        "support".to_string(),
+                        "siege".to_string(),
+                        "air".to_string(),
+                        "detector".to_string(),
+                        "stealth".to_string(),
+                        "worker".to_string(),
+                        "hero".to_string(),
+                    ],
+                    separator: "|".to_string(),
+                },
+            },
+            SlotShape::Sparse(9),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_unit.stat_vector.record_vector",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::RecordVector {
+                    fields: vec![
+                        record_field("hit_points", 0.0, 0.0005),
+                        record_field("attack_damage", 0.0, 0.0025),
+                        record_field("armor", 0.0, 0.01),
+                        record_field("move_speed", 0.0, 0.05),
+                        record_field("supply_cost", 0.0, 0.1),
+                    ],
+                },
+            },
+            SlotShape::Dense(5),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_unit.durability.linear_feature",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::DerivedFeature {
+                    formula: DerivedFeatureFormula::Linear {
+                        terms: vec![
+                            DerivedFeatureTerm {
+                                field: "hit_points".to_string(),
+                                coefficient: 0.01,
+                            },
+                            DerivedFeatureTerm {
+                                field: "armor".to_string(),
+                                coefficient: 0.25,
+                            },
+                        ],
+                        intercept: 0.0,
+                    },
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_unit.attack_per_supply.ratio_feature",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::DerivedFeature {
+                    formula: DerivedFeatureFormula::Ratio {
+                        numerator: "attack_damage".to_string(),
+                        denominator: "supply_cost".to_string(),
+                        scale: 1.0,
+                        offset: 0.0,
+                    },
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+    ];
+    append_temporal_for_field(&mut slots, "game_unit.spawn_time");
+    PanelTemplate {
+        name: "game-unit-default".to_string(),
         slots,
     }
 }
@@ -265,6 +424,24 @@ fn append_temporal(slots: &mut Vec<PanelSlotSpec>) {
     ));
 }
 
+fn append_temporal_for_field(slots: &mut Vec<PanelSlotSpec>, field_prefix: &str) {
+    slots.push(PanelSlotSpec::temporal(
+        format!("{field_prefix}.temporal_recency"),
+        AlgorithmicPanelLens::TemporalRecent,
+        SlotShape::Dense(1),
+    ));
+    slots.push(PanelSlotSpec::temporal(
+        format!("{field_prefix}.temporal_periodic"),
+        AlgorithmicPanelLens::TemporalPeriodic,
+        SlotShape::Dense(2),
+    ));
+    slots.push(PanelSlotSpec::temporal(
+        format!("{field_prefix}.temporal_position"),
+        AlgorithmicPanelLens::TemporalPositional,
+        SlotShape::Dense(4),
+    ));
+}
+
 fn tei(name: impl Into<String>, output: SlotShape, modality: Modality) -> PanelSlotSpec {
     PanelSlotSpec::content(
         name,
@@ -297,4 +474,55 @@ fn alg(
         output,
         modality,
     )
+}
+
+fn hashed(name: &'static str, field: &'static str, dim: u32) -> PanelSlotSpec {
+    PanelSlotSpec::content(
+        name,
+        PanelLensRuntime::Algorithmic {
+            lens: AlgorithmicPanelLens::HashedFeature {
+                field: field.to_string(),
+                dim,
+                salt: format!("game-unit-default:{field}"),
+            },
+        },
+        SlotShape::Dense(dim),
+        Modality::Structured,
+    )
+}
+
+fn scalar_minmax(name: &'static str, field: &'static str, min: f64, max: f64) -> PanelSlotSpec {
+    PanelSlotSpec::content(
+        name,
+        PanelLensRuntime::Algorithmic {
+            lens: AlgorithmicPanelLens::ScalarField {
+                field: field.to_string(),
+                normalization: ScalarFieldNormalization::MinMax { min, max },
+            },
+        },
+        SlotShape::Dense(1),
+        Modality::Structured,
+    )
+}
+
+fn scalar_raw(name: &'static str, field: &'static str) -> PanelSlotSpec {
+    PanelSlotSpec::content(
+        name,
+        PanelLensRuntime::Algorithmic {
+            lens: AlgorithmicPanelLens::ScalarField {
+                field: field.to_string(),
+                normalization: ScalarFieldNormalization::Raw,
+            },
+        },
+        SlotShape::Dense(1),
+        Modality::Structured,
+    )
+}
+
+fn record_field(field: &'static str, offset: f64, scale: f64) -> RecordVectorField {
+    RecordVectorField {
+        field: field.to_string(),
+        offset,
+        scale,
+    }
 }

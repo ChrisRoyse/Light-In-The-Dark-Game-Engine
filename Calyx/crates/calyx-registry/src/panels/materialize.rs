@@ -342,41 +342,50 @@ impl MaterializedAlgorithmicLens {
             Self::Algorithmic { kind, .. } => LensRuntime::Algorithmic {
                 kind: (*kind).to_string(),
             },
-            Self::ScalarField(_) => LensRuntime::Algorithmic {
-                kind: "structured-scalar-field".to_string(),
+            Self::ScalarField(lens) => LensRuntime::StructuredScalarField {
+                field: lens.field().to_string(),
+                normalization: lens.normalization().clone(),
             },
-            Self::CategoricalOneHot(_) => LensRuntime::Algorithmic {
-                kind: "structured-categorical-one-hot".to_string(),
+            Self::CategoricalOneHot(lens) => LensRuntime::StructuredCategoricalOneHot {
+                field: lens.field().to_string(),
+                buckets: lens.buckets().to_vec(),
             },
-            Self::Ordinal(_) => LensRuntime::Algorithmic {
-                kind: "structured-ordinal".to_string(),
+            Self::Ordinal(lens) => LensRuntime::StructuredOrdinal {
+                field: lens.field().to_string(),
+                levels: lens.levels().to_vec(),
             },
-            Self::Boolean(_) => LensRuntime::Algorithmic {
-                kind: "structured-boolean".to_string(),
+            Self::Boolean(lens) => LensRuntime::StructuredBoolean {
+                field: lens.field().to_string(),
             },
-            Self::RecordVector(_) => LensRuntime::Algorithmic {
-                kind: "structured-record-vector".to_string(),
+            Self::RecordVector(lens) => LensRuntime::StructuredRecordVector {
+                fields: lens.fields().to_vec(),
             },
-            Self::HashedFeature(_) => LensRuntime::Algorithmic {
-                kind: "structured-hashed-feature".to_string(),
+            Self::HashedFeature(lens) => LensRuntime::StructuredHashedFeature {
+                field: lens.field().to_string(),
+                dim: lens.dim(),
+                salt: lens.salt().to_string(),
             },
-            Self::ReferenceGraph(_) => LensRuntime::Algorithmic {
-                kind: "structured-reference-graph".to_string(),
+            Self::ReferenceGraph(lens) => LensRuntime::StructuredReferenceGraph {
+                entity_field: lens.entity_field().to_string(),
+                relation_fields: lens.relation_fields().to_vec(),
+                edges: lens.edges().to_vec(),
             },
-            Self::SetBag(_) => LensRuntime::Algorithmic {
-                kind: "structured-set-bag".to_string(),
+            Self::SetBag(lens) => LensRuntime::StructuredSetBag {
+                fields: lens.fields().to_vec(),
+                vocabulary: lens.vocabulary().to_vec(),
+                separator: lens.separator().to_string(),
             },
-            Self::DerivedFeature(_) => LensRuntime::Algorithmic {
-                kind: "structured-derived-feature".to_string(),
+            Self::DerivedFeature(lens) => LensRuntime::StructuredDerivedFeature {
+                formula: lens.formula().clone(),
             },
-            Self::TemporalRecency(_) => LensRuntime::Algorithmic {
-                kind: "structured-temporal-recency".to_string(),
+            Self::TemporalRecency(lens) => LensRuntime::StructuredTemporalRecency {
+                config: lens.config(),
             },
-            Self::TemporalPeriodic(_) => LensRuntime::Algorithmic {
-                kind: "structured-temporal-periodic".to_string(),
+            Self::TemporalPeriodic(lens) => LensRuntime::StructuredTemporalPeriodic {
+                config: lens.config(),
             },
-            Self::TemporalPositional(_) => LensRuntime::Algorithmic {
-                kind: "structured-temporal-positional".to_string(),
+            Self::TemporalPositional(lens) => LensRuntime::StructuredTemporalPositional {
+                config: lens.config(),
             },
         }
     }

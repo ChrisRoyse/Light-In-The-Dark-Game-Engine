@@ -240,6 +240,18 @@ fn ensure_vram_available(cost: LensCost, budget: PlacementBudget) -> CliResult {
 fn estimate_lens_cost(spec: &LensSpec) -> CliResult<LensCost> {
     match &spec.runtime {
         LensRuntime::Algorithmic { .. }
+        | LensRuntime::StructuredScalarField { .. }
+        | LensRuntime::StructuredCategoricalOneHot { .. }
+        | LensRuntime::StructuredOrdinal { .. }
+        | LensRuntime::StructuredBoolean { .. }
+        | LensRuntime::StructuredRecordVector { .. }
+        | LensRuntime::StructuredHashedFeature { .. }
+        | LensRuntime::StructuredReferenceGraph { .. }
+        | LensRuntime::StructuredSetBag { .. }
+        | LensRuntime::StructuredDerivedFeature { .. }
+        | LensRuntime::StructuredTemporalRecency { .. }
+        | LensRuntime::StructuredTemporalPeriodic { .. }
+        | LensRuntime::StructuredTemporalPositional { .. }
         | LensRuntime::ExternalCmd { .. }
         | LensRuntime::TeiHttp { .. } => Ok(LensCost::zero()),
         LensRuntime::MultimodalAdapter { files, .. } => {
@@ -267,6 +279,20 @@ fn estimate_lens_cost(spec: &LensSpec) -> CliResult<LensCost> {
             tokenizer,
             ..
         } => measure_static_lookup_cost(spec, embeddings_file, tokenizer),
+        LensRuntime::CommissionedEntityEmbedding {
+            embeddings_file,
+            entity_vocab,
+            ..
+        } => {
+            let bytes = files_size(&[embeddings_file.clone(), entity_vocab.clone()])?;
+            Ok(LensCost {
+                total_ms: 0.0,
+                ms_per_input: 0.0,
+                vram_bytes: 0,
+                ram_bytes: bytes,
+                batch_ceiling: u32::MAX,
+            })
+        }
         LensRuntime::CandleLocal { files, .. }
         | LensRuntime::Onnx { files, .. }
         | LensRuntime::OnnxColbert { files, .. }

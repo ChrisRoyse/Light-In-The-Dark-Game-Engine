@@ -55,6 +55,10 @@ impl E3PeriodicLens {
         &self.contract
     }
 
+    pub const fn config(&self) -> E3PeriodicConfig {
+        self.config
+    }
+
     pub const fn flags(&self) -> TemporalLensFlags {
         TEMPORAL_FLAGS
     }

@@ -2,9 +2,12 @@ use std::sync::Arc;
 
 use calyx_core::{CalyxError, Lens, LensId, Modality, Result, SlotShape, SlotVector};
 use calyx_registry::{
-    AlgorithmicLens, CandleLens, FastembedBgem3Lens, FastembedQwen3Lens, FastembedRerankerLens,
-    FastembedSparseLens, FrozenLensContract, LensRuntime, LensSpec, MultimodalAdapterLens,
-    NormPolicy, OnnxColbertLens, OnnxLens, Registry, StaticLookupLens, TeiHttpLens,
+    AlgorithmicLens, BooleanLens, CandleLens, CategoricalOneHotLens,
+    CommissionedEntityEmbeddingLens, DerivedFeatureLens, E2RecencyLens, E3PeriodicLens,
+    E4PositionalLens, FastembedBgem3Lens, FastembedQwen3Lens, FastembedRerankerLens,
+    FastembedSparseLens, FrozenLensContract, HashedFeatureLens, LensRuntime, LensSpec,
+    MultimodalAdapterLens, NormPolicy, OnnxColbertLens, OnnxLens, OrdinalLens, RecordVectorLens,
+    ReferenceGraphLens, Registry, ScalarFieldLens, SetBagLens, StaticLookupLens, TeiHttpLens,
 };
 
 use crate::error::{CliError, CliResult};
@@ -18,6 +21,18 @@ pub(crate) struct PreparedRuntimeLens {
 pub(crate) fn runtime_name(runtime: &LensRuntime) -> &'static str {
     match runtime {
         LensRuntime::Algorithmic { .. } => "algorithmic",
+        LensRuntime::StructuredScalarField { .. } => "structured_scalar_field",
+        LensRuntime::StructuredCategoricalOneHot { .. } => "structured_categorical_one_hot",
+        LensRuntime::StructuredOrdinal { .. } => "structured_ordinal",
+        LensRuntime::StructuredBoolean { .. } => "structured_boolean",
+        LensRuntime::StructuredRecordVector { .. } => "structured_record_vector",
+        LensRuntime::StructuredHashedFeature { .. } => "structured_hashed_feature",
+        LensRuntime::StructuredReferenceGraph { .. } => "structured_reference_graph",
+        LensRuntime::StructuredSetBag { .. } => "structured_set_bag",
+        LensRuntime::StructuredDerivedFeature { .. } => "structured_derived_feature",
+        LensRuntime::StructuredTemporalRecency { .. } => "structured_temporal_recency",
+        LensRuntime::StructuredTemporalPeriodic { .. } => "structured_temporal_periodic",
+        LensRuntime::StructuredTemporalPositional { .. } => "structured_temporal_positional",
         LensRuntime::TeiHttp { .. } => "tei_http",
         LensRuntime::CandleLocal { .. } => "candle_local",
         LensRuntime::Onnx { .. } => "onnx",
@@ -27,6 +42,7 @@ pub(crate) fn runtime_name(runtime: &LensRuntime) -> &'static str {
         LensRuntime::FastembedReranker { .. } => "fastembed_reranker",
         LensRuntime::FastembedQwen3 { .. } => "fastembed_qwen3",
         LensRuntime::StaticLookup { .. } => "static_lookup",
+        LensRuntime::CommissionedEntityEmbedding { .. } => "commissioned_entity_embedding",
         LensRuntime::MultimodalAdapter { .. } => "multimodal_adapter",
         LensRuntime::ExternalCmd { .. } => "external_cmd",
     }
@@ -85,6 +101,11 @@ pub(crate) fn prepare_manifest_runtime(spec: LensSpec) -> Result<PreparedRuntime
             let contract = lens.contract().clone();
             Ok(prepared(lens, contract, spec))
         }
+        LensRuntime::CommissionedEntityEmbedding { .. } => {
+            let lens = CommissionedEntityEmbeddingLens::from_lens_spec(&spec)?;
+            let contract = lens.contract().clone();
+            Ok(prepared(lens, contract, spec))
+        }
         LensRuntime::MultimodalAdapter { .. } => {
             let lens = MultimodalAdapterLens::from_lens_spec(&spec)?;
             let contract = lens.contract();
@@ -98,6 +119,87 @@ pub(crate) fn prepare_manifest_runtime(spec: LensSpec) -> Result<PreparedRuntime
         }
         LensRuntime::Algorithmic { kind } => {
             let lens = algorithmic_lens(&spec.name, spec.modality, kind, spec.output)?;
+            let contract = lens.contract().clone();
+            Ok(prepared(lens, contract, spec))
+        }
+        LensRuntime::StructuredScalarField {
+            field,
+            normalization,
+        } => {
+            let lens = ScalarFieldLens::new(&spec.name, field.clone(), normalization.clone())?;
+            let contract = lens.contract().clone();
+            Ok(prepared(lens, contract, spec))
+        }
+        LensRuntime::StructuredCategoricalOneHot { field, buckets } => {
+            let lens = CategoricalOneHotLens::new(&spec.name, field.clone(), buckets.clone())?;
+            let contract = lens.contract().clone();
+            Ok(prepared(lens, contract, spec))
+        }
+        LensRuntime::StructuredOrdinal { field, levels } => {
+            let lens = OrdinalLens::new(&spec.name, field.clone(), levels.clone())?;
+            let contract = lens.contract().clone();
+            Ok(prepared(lens, contract, spec))
+        }
+        LensRuntime::StructuredBoolean { field } => {
+            let lens = BooleanLens::new(&spec.name, field.clone())?;
+            let contract = lens.contract().clone();
+            Ok(prepared(lens, contract, spec))
+        }
+        LensRuntime::StructuredRecordVector { fields } => {
+            let lens = RecordVectorLens::new(&spec.name, fields.clone())?;
+            let contract = lens.contract().clone();
+            Ok(prepared(lens, contract, spec))
+        }
+        LensRuntime::StructuredHashedFeature { field, dim, salt } => {
+            let lens = HashedFeatureLens::new(&spec.name, field.clone(), *dim, salt.clone())?;
+            let contract = lens.contract().clone();
+            Ok(prepared(lens, contract, spec))
+        }
+        LensRuntime::StructuredReferenceGraph {
+            entity_field,
+            relation_fields,
+            edges,
+        } => {
+            let lens = ReferenceGraphLens::new(
+                &spec.name,
+                entity_field.clone(),
+                relation_fields.clone(),
+                edges.clone(),
+            )?;
+            let contract = lens.contract().clone();
+            Ok(prepared(lens, contract, spec))
+        }
+        LensRuntime::StructuredSetBag {
+            fields,
+            vocabulary,
+            separator,
+        } => {
+            let lens = SetBagLens::new(
+                &spec.name,
+                fields.clone(),
+                vocabulary.clone(),
+                separator.clone(),
+            )?;
+            let contract = lens.contract().clone();
+            Ok(prepared(lens, contract, spec))
+        }
+        LensRuntime::StructuredDerivedFeature { formula } => {
+            let lens = DerivedFeatureLens::new(&spec.name, formula.clone())?;
+            let contract = lens.contract().clone();
+            Ok(prepared(lens, contract, spec))
+        }
+        LensRuntime::StructuredTemporalRecency { config } => {
+            let lens = E2RecencyLens::with_name(&spec.name, *config);
+            let contract = lens.contract().clone();
+            Ok(prepared(lens, contract, spec))
+        }
+        LensRuntime::StructuredTemporalPeriodic { config } => {
+            let lens = E3PeriodicLens::with_name(&spec.name, *config);
+            let contract = lens.contract().clone();
+            Ok(prepared(lens, contract, spec))
+        }
+        LensRuntime::StructuredTemporalPositional { config } => {
+            let lens = E4PositionalLens::with_name(&spec.name, *config);
             let contract = lens.contract().clone();
             Ok(prepared(lens, contract, spec))
         }

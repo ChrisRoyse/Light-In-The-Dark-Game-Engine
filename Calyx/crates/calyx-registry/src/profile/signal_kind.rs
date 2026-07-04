@@ -34,7 +34,21 @@ impl CapabilitySignalKind {
 
 pub fn signal_kind_from_spec(spec: &LensSpec) -> CapabilitySignalKind {
     match &spec.runtime {
-        LensRuntime::Algorithmic { .. } => CapabilitySignalKind::DeterministicContentFeature,
+        LensRuntime::Algorithmic { .. }
+        | LensRuntime::StructuredScalarField { .. }
+        | LensRuntime::StructuredCategoricalOneHot { .. }
+        | LensRuntime::StructuredOrdinal { .. }
+        | LensRuntime::StructuredBoolean { .. }
+        | LensRuntime::StructuredRecordVector { .. }
+        | LensRuntime::StructuredHashedFeature { .. }
+        | LensRuntime::StructuredReferenceGraph { .. }
+        | LensRuntime::StructuredSetBag { .. }
+        | LensRuntime::StructuredDerivedFeature { .. }
+        | LensRuntime::StructuredTemporalRecency { .. }
+        | LensRuntime::StructuredTemporalPeriodic { .. }
+        | LensRuntime::StructuredTemporalPositional { .. } => {
+            CapabilitySignalKind::DeterministicContentFeature
+        }
         LensRuntime::TeiHttp { endpoint } => {
             learned_if(has_hash_provenance(spec) && !endpoint.trim().is_empty())
         }

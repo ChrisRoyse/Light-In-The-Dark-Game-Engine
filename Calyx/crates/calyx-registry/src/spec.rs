@@ -9,6 +9,11 @@ use calyx_core::{
 use serde::{Deserialize, Serialize};
 
 use crate::frozen::{FrozenLensContract, LensDType, NormPolicy};
+use crate::runtime::structured_derived_feature::DerivedFeatureFormula;
+use crate::runtime::structured_record_vector::RecordVectorField;
+use crate::runtime::structured_reference_graph::ReferenceGraphEdge;
+use crate::runtime::structured_scalar::ScalarFieldNormalization;
+use crate::temporal::{E2RecencyConfig, E3PeriodicConfig, E4PositionalConfig};
 
 const LENS_UNREACHABLE: &str = "CALYX_LENS_UNREACHABLE";
 #[cfg(not(feature = "candle-cuda"))]
@@ -23,11 +28,56 @@ pub enum FastembedBgem3Output {
     Colbert,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LensRuntime {
     Algorithmic {
         kind: String,
+    },
+    StructuredScalarField {
+        field: String,
+        normalization: ScalarFieldNormalization,
+    },
+    StructuredCategoricalOneHot {
+        field: String,
+        buckets: Vec<String>,
+    },
+    StructuredOrdinal {
+        field: String,
+        levels: Vec<String>,
+    },
+    StructuredBoolean {
+        field: String,
+    },
+    StructuredRecordVector {
+        fields: Vec<RecordVectorField>,
+    },
+    StructuredHashedFeature {
+        field: String,
+        dim: u32,
+        salt: String,
+    },
+    StructuredReferenceGraph {
+        entity_field: String,
+        relation_fields: Vec<String>,
+        edges: Vec<ReferenceGraphEdge>,
+    },
+    StructuredSetBag {
+        fields: Vec<String>,
+        vocabulary: Vec<String>,
+        separator: String,
+    },
+    StructuredDerivedFeature {
+        formula: DerivedFeatureFormula,
+    },
+    StructuredTemporalRecency {
+        config: E2RecencyConfig,
+    },
+    StructuredTemporalPeriodic {
+        config: E3PeriodicConfig,
+    },
+    StructuredTemporalPositional {
+        config: E4PositionalConfig,
     },
     TeiHttp {
         endpoint: String,
@@ -150,7 +200,19 @@ impl LensSpec {
 
     pub fn health(&self) -> LensHealth {
         match &self.runtime {
-            LensRuntime::Algorithmic { .. } => LensHealth::Loaded,
+            LensRuntime::Algorithmic { .. }
+            | LensRuntime::StructuredScalarField { .. }
+            | LensRuntime::StructuredCategoricalOneHot { .. }
+            | LensRuntime::StructuredOrdinal { .. }
+            | LensRuntime::StructuredBoolean { .. }
+            | LensRuntime::StructuredRecordVector { .. }
+            | LensRuntime::StructuredHashedFeature { .. }
+            | LensRuntime::StructuredReferenceGraph { .. }
+            | LensRuntime::StructuredSetBag { .. }
+            | LensRuntime::StructuredDerivedFeature { .. }
+            | LensRuntime::StructuredTemporalRecency { .. }
+            | LensRuntime::StructuredTemporalPeriodic { .. }
+            | LensRuntime::StructuredTemporalPositional { .. } => LensHealth::Loaded,
             LensRuntime::MultimodalAdapter {
                 adapter_config,
                 files,

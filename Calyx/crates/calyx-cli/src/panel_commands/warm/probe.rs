@@ -347,6 +347,55 @@ fn warm_error_message(
 pub(super) fn runtime_detail(runtime: &LensRuntime) -> String {
     match runtime {
         LensRuntime::Algorithmic { kind } => kind.clone(),
+        LensRuntime::StructuredScalarField { field, .. } => {
+            format!("structured-scalar-field;field={field}")
+        }
+        LensRuntime::StructuredCategoricalOneHot { field, .. } => {
+            format!("structured-categorical-one-hot;field={field}")
+        }
+        LensRuntime::StructuredOrdinal { field, .. } => {
+            format!("structured-ordinal;field={field}")
+        }
+        LensRuntime::StructuredBoolean { field } => {
+            format!("structured-boolean;field={field}")
+        }
+        LensRuntime::StructuredRecordVector { fields } => {
+            format!("structured-record-vector;fields={}", fields.len())
+        }
+        LensRuntime::StructuredHashedFeature { field, dim, .. } => {
+            format!("structured-hashed-feature;field={field};dim={dim}")
+        }
+        LensRuntime::StructuredReferenceGraph {
+            entity_field,
+            edges,
+            ..
+        } => {
+            format!(
+                "structured-reference-graph;entity_field={entity_field};edges={}",
+                edges.len()
+            )
+        }
+        LensRuntime::StructuredSetBag {
+            fields, vocabulary, ..
+        } => {
+            format!(
+                "structured-set-bag;fields={};vocabulary={}",
+                fields.len(),
+                vocabulary.len()
+            )
+        }
+        LensRuntime::StructuredDerivedFeature { formula } => {
+            format!("structured-derived-feature;formula={formula:?}")
+        }
+        LensRuntime::StructuredTemporalRecency { config } => {
+            format!("structured-temporal-recency;config={config:?}")
+        }
+        LensRuntime::StructuredTemporalPeriodic { config } => {
+            format!("structured-temporal-periodic;config={config:?}")
+        }
+        LensRuntime::StructuredTemporalPositional { config } => {
+            format!("structured-temporal-positional;config={config:?}")
+        }
         LensRuntime::TeiHttp { endpoint } => endpoint.clone(),
         LensRuntime::CandleLocal {
             model_id,
@@ -372,6 +421,15 @@ pub(super) fn runtime_detail(runtime: &LensRuntime) -> String {
             "embeddings={};tokenizer={}",
             embeddings_file.display(),
             tokenizer.display()
+        ),
+        LensRuntime::CommissionedEntityEmbedding {
+            embeddings_file,
+            entity_vocab,
+            ..
+        } => format!(
+            "embeddings={};entity_vocab={}",
+            embeddings_file.display(),
+            entity_vocab.display()
         ),
         LensRuntime::MultimodalAdapter {
             axis,

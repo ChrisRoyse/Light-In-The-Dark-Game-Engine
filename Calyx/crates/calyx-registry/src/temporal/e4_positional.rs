@@ -75,6 +75,10 @@ impl E4PositionalLens {
         &self.contract
     }
 
+    pub const fn config(&self) -> E4PositionalConfig {
+        self.config
+    }
+
     pub const fn flags(&self) -> TemporalLensFlags {
         TEMPORAL_FLAGS
     }
