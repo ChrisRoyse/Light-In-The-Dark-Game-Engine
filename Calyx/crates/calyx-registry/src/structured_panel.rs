@@ -186,9 +186,9 @@ impl StructuredPanelLensKind {
             | Self::ScalarZScore
             | Self::BooleanScalar
             | Self::TemporalRecency
-            | Self::TemporalPeriodic
-            | Self::TemporalPosition
             | Self::OrdinalPosition => Ok(SlotShape::Dense(1)),
+            Self::TemporalPeriodic => Ok(SlotShape::Dense(2)),
+            Self::TemporalPosition => Ok(SlotShape::Dense(4)),
             Self::TextEmbedding => Ok(SlotShape::Dense(768)),
             Self::CategoricalOneHot => Ok(SlotShape::Dense(
                 categorical_buckets(metadata, self.as_str())?.len() as u32,
@@ -214,6 +214,13 @@ impl StructuredPanelLensKind {
             Self::TextEmbedding => Modality::Text,
             _ => Modality::Structured,
         }
+    }
+
+    pub const fn is_temporal(self) -> bool {
+        matches!(
+            self,
+            Self::TemporalRecency | Self::TemporalPeriodic | Self::TemporalPosition
+        )
     }
 }
 
@@ -391,13 +398,21 @@ fn push_entity_routes(
         let route = combined_route(&lenses)?;
         let metadata = effective_field_metadata(entity, field)?;
         for lens in &lenses {
-            slots.push(PanelSlotSpec::content(
-                lens.slot_name.clone(),
-                lens.lens_kind
-                    .runtime(panel_name, entity, field, metadata)?,
-                lens.output,
-                lens.modality,
-            ));
+            let runtime = lens
+                .lens_kind
+                .runtime(panel_name, entity, field, metadata)?;
+            let slot = if lens.lens_kind.is_temporal() {
+                let crate::PanelLensRuntime::Algorithmic { lens: runtime_lens } = runtime else {
+                    return Err(panel_error(format!(
+                        "structured temporal field {}.{} resolved to non-algorithmic runtime",
+                        entity.entity_type, field.name
+                    )));
+                };
+                PanelSlotSpec::temporal(lens.slot_name.clone(), runtime_lens, lens.output)
+            } else {
+                PanelSlotSpec::content(lens.slot_name.clone(), runtime, lens.output, lens.modality)
+            };
+            slots.push(slot);
         }
         decisions.push(StructuredFieldRouteDecision {
             domain: entity.domain.to_string(),

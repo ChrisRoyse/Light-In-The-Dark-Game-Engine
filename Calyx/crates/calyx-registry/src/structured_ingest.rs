@@ -160,6 +160,12 @@ impl StructuredIngestSlot<'_> {
         match &self.source {
             StructuredSlotInputSource::StructuredRecord => Ok(structured_inputs.to_vec()),
             StructuredSlotInputSource::TextField { field } => text_field_inputs(field, records),
+            StructuredSlotInputSource::TemporalTimestampField { field, lens } => {
+                timestamp_field_inputs(field, *lens, records)
+            }
+            StructuredSlotInputSource::TemporalPositionField { field } => {
+                temporal_position_inputs(field, records)
+            }
         }
     }
 }
@@ -167,7 +173,22 @@ impl StructuredIngestSlot<'_> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum StructuredSlotInputSource {
     StructuredRecord,
-    TextField { field: String },
+    TextField {
+        field: String,
+    },
+    TemporalTimestampField {
+        field: String,
+        lens: TemporalTimestampLens,
+    },
+    TemporalPositionField {
+        field: String,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TemporalTimestampLens {
+    Recency,
+    Periodic,
 }
 
 pub(crate) fn active_structured_ingest_slots(
@@ -176,6 +197,10 @@ pub(crate) fn active_structured_ingest_slots(
     let mut slots = Vec::new();
     for slot in &panel.slots {
         if slot.state != SlotState::Active {
+            continue;
+        }
+        if let Some(source) = temporal_input_source_from_slot(slot)? {
+            slots.push(StructuredIngestSlot { slot, source });
             continue;
         }
         let source = match slot.modality {
@@ -199,6 +224,60 @@ pub(crate) fn active_structured_ingest_slots(
         ));
     }
     Ok(slots)
+}
+
+fn temporal_input_source_from_slot(slot: &Slot) -> Result<Option<StructuredSlotInputSource>> {
+    let key = slot.slot_key.key();
+    let Some((field, kind)) = temporal_slot_field_and_kind(key)? else {
+        return Ok(None);
+    };
+    if !(slot.retrieval_only && slot.excluded_from_dedup) {
+        return Err(CalyxError::lens_frozen_violation(format!(
+            "structured temporal slot {key} violates AP-60; temporal slots must be retrieval_only and excluded_from_dedup"
+        )));
+    }
+    if slot.modality != Modality::Structured {
+        return Err(CalyxError::lens_dim_mismatch(format!(
+            "structured temporal slot {key} must use Structured modality"
+        )));
+    }
+    Ok(Some(match kind {
+        "temporal_recency" => StructuredSlotInputSource::TemporalTimestampField {
+            field,
+            lens: TemporalTimestampLens::Recency,
+        },
+        "temporal_periodic" => StructuredSlotInputSource::TemporalTimestampField {
+            field,
+            lens: TemporalTimestampLens::Periodic,
+        },
+        "temporal_position" => StructuredSlotInputSource::TemporalPositionField { field },
+        _ => unreachable!("temporal_slot_field_and_kind returns only known temporal kinds"),
+    }))
+}
+
+fn temporal_slot_field_and_kind(slot_key: &str) -> Result<Option<(String, &'static str)>> {
+    let parts = slot_key.split('.').collect::<Vec<_>>();
+    let Some(kind) = parts.last().copied() else {
+        return Ok(None);
+    };
+    let kind = match kind {
+        "temporal_recency" => "temporal_recency",
+        "temporal_periodic" => "temporal_periodic",
+        "temporal_position" => "temporal_position",
+        _ => return Ok(None),
+    };
+    if parts.len() < 2 {
+        return Err(CalyxError::lens_unreachable(format!(
+            "structured temporal slot {slot_key} must end with .<field>.{kind}"
+        )));
+    }
+    let field = parts[parts.len() - 2];
+    if field.trim().is_empty() {
+        return Err(CalyxError::lens_unreachable(format!(
+            "structured temporal slot {slot_key} has empty source field"
+        )));
+    }
+    Ok(Some((field.to_string(), kind)))
 }
 
 fn text_field_name_from_slot_key(slot_key: &str) -> Result<String> {
@@ -244,6 +323,96 @@ fn text_field_inputs(field: &str, records: &[StructuredRecord]) -> Result<Vec<In
         );
     }
     Ok(inputs)
+}
+
+fn timestamp_field_inputs(
+    field: &str,
+    lens: TemporalTimestampLens,
+    records: &[StructuredRecord],
+) -> Result<Vec<Input>> {
+    let mut inputs = Vec::with_capacity(records.len());
+    for (index, record) in records.iter().enumerate() {
+        let timestamp = temporal_timestamp_value(field, record, index)?;
+        inputs.push(
+            Input::new(Modality::Structured, timestamp.to_le_bytes().to_vec()).with_pointer(
+                format!(
+                    "structured://{}/{field}/{}",
+                    record.entity_type,
+                    match lens {
+                        TemporalTimestampLens::Recency => "temporal_recency",
+                        TemporalTimestampLens::Periodic => "temporal_periodic",
+                    }
+                ),
+            ),
+        );
+    }
+    Ok(inputs)
+}
+
+fn temporal_position_inputs(field: &str, records: &[StructuredRecord]) -> Result<Vec<Input>> {
+    let mut timestamps = Vec::with_capacity(records.len());
+    for (index, record) in records.iter().enumerate() {
+        timestamps.push((temporal_timestamp_value(field, record, index)?, index));
+    }
+    timestamps.sort_by_key(|(timestamp, index)| (*timestamp, *index));
+    let mut ranks = vec![0_u64; records.len()];
+    for (rank, (_, index)) in timestamps.into_iter().enumerate() {
+        ranks[index] = rank as u64;
+    }
+    let total = if records.len() > 1 {
+        (records.len() - 1) as u64
+    } else {
+        1
+    };
+    let mut inputs = Vec::with_capacity(records.len());
+    for (index, record) in records.iter().enumerate() {
+        let mut bytes = Vec::with_capacity(16);
+        bytes.extend_from_slice(&ranks[index].to_le_bytes());
+        bytes.extend_from_slice(&total.to_le_bytes());
+        inputs.push(
+            Input::new(Modality::Structured, bytes).with_pointer(format!(
+                "structured://{}/{field}/temporal_position",
+                record.entity_type
+            )),
+        );
+    }
+    Ok(inputs)
+}
+
+fn temporal_timestamp_value(field: &str, record: &StructuredRecord, index: usize) -> Result<i64> {
+    let Some(value) = record.fields.get(field) else {
+        return Err(temporal_field_error(format!(
+            "structured temporal field {field} missing on record {index} entity {}",
+            record.entity_type
+        )));
+    };
+    match value {
+        StructuredValue::I64(value) => Ok(*value),
+        StructuredValue::U64(value) => i64::try_from(*value).map_err(|_| {
+            temporal_field_error(format!(
+                "structured temporal field {field} on record {index} entity {} exceeds i64 Unix seconds",
+                record.entity_type
+            ))
+        }),
+        StructuredValue::Text(value) => {
+            if value.trim() != value || value.is_empty() {
+                return Err(temporal_field_error(format!(
+                    "structured temporal field {field} on record {index} entity {} must be an unpadded Unix-seconds integer",
+                    record.entity_type
+                )));
+            }
+            value.parse::<i64>().map_err(|error| {
+                temporal_field_error(format!(
+                    "structured temporal field {field} on record {index} entity {} is not a Unix-seconds integer: {error}",
+                    record.entity_type
+                ))
+            })
+        }
+        _ => Err(temporal_field_error(format!(
+            "structured temporal field {field} on record {index} entity {} must be i64, u64, or integer text Unix seconds",
+            record.entity_type
+        ))),
+    }
 }
 
 fn ensure_measured_readout(readout: &IngestPanelReadout, input_len: usize) -> Result<()> {
@@ -313,5 +482,13 @@ fn structured_ingest_error(message: impl Into<String>) -> CalyxError {
         code: CALYX_RECORD_SCHEMA_VIOLATION,
         message: message.into(),
         remediation: "provide non-empty structured records and a versioned structured panel",
+    }
+}
+
+fn temporal_field_error(message: impl Into<String>) -> CalyxError {
+    CalyxError {
+        code: CALYX_RECORD_SCHEMA_VIOLATION,
+        message: message.into(),
+        remediation: "provide a real Unix-seconds timestamp in the structured temporal source field",
     }
 }

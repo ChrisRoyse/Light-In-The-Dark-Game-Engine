@@ -6,6 +6,10 @@ use crate::{
     AlgorithmicLens, BooleanLens, CategoricalOneHotLens, DerivedFeatureLens, HashedFeatureLens,
     OrdinalLens, RecordVectorLens, ReferenceGraphLens, Registry, ScalarFieldLens, SetBagLens,
 };
+use crate::{
+    DecayFunction, E2RecencyConfig, E2RecencyLens, E3PeriodicConfig, E3PeriodicLens,
+    E4PositionalConfig, E4PositionalLens, PeriodicOptions, SequenceOptions,
+};
 
 use super::{
     AlgorithmicPanelLens, PanelLensRuntime, PanelSlotSpec, PanelTemplate, instantiate_panel,
@@ -29,7 +33,7 @@ pub fn materialize_panel_template(
     let mut inactive_unmaterialized_slots = Vec::new();
 
     for (slot, spec) in instantiated.panel.slots.iter_mut().zip(&template.slots) {
-        let Some(lens) = materialize_algorithmic_content_lens(template, spec)? else {
+        let Some(lens) = materialize_algorithmic_content_lens(template, spec, created_at)? else {
             slot.state = SlotState::Parked;
             inactive_unmaterialized_slots.push(spec.name.clone());
             continue;
@@ -92,6 +96,24 @@ pub fn materialize_panel_template(
                     contract.clone(),
                     spec_from_contract(spec, runtime, &contract),
                 )?,
+            MaterializedAlgorithmicLens::TemporalRecency(lens) => registry
+                .register_frozen_with_spec(
+                    lens,
+                    contract.clone(),
+                    spec_from_contract(spec, runtime, &contract),
+                )?,
+            MaterializedAlgorithmicLens::TemporalPeriodic(lens) => registry
+                .register_frozen_with_spec(
+                    lens,
+                    contract.clone(),
+                    spec_from_contract(spec, runtime, &contract),
+                )?,
+            MaterializedAlgorithmicLens::TemporalPositional(lens) => registry
+                .register_frozen_with_spec(
+                    lens,
+                    contract.clone(),
+                    spec_from_contract(spec, runtime, &contract),
+                )?,
         };
         slot.lens_id = lens_id;
         slot.quant = QuantPolicy::turboquant_default();
@@ -117,7 +139,7 @@ pub fn materialize_panel_template_with_registry_lenses(
     let mut inactive_unmaterialized_slots = Vec::new();
 
     for (slot, spec) in instantiated.panel.slots.iter_mut().zip(&template.slots) {
-        if let Some(lens) = materialize_algorithmic_content_lens(template, spec)? {
+        if let Some(lens) = materialize_algorithmic_content_lens(template, spec, created_at)? {
             let contract = lens.contract().clone();
             let runtime = lens.runtime();
             slot.lens_id =
@@ -203,6 +225,22 @@ fn register_materialized_lens(
             contract.clone(),
             spec_from_contract(spec, runtime, contract),
         ),
+        MaterializedAlgorithmicLens::TemporalRecency(lens) => registry.register_frozen_with_spec(
+            lens,
+            contract.clone(),
+            spec_from_contract(spec, runtime, contract),
+        ),
+        MaterializedAlgorithmicLens::TemporalPeriodic(lens) => registry.register_frozen_with_spec(
+            lens,
+            contract.clone(),
+            spec_from_contract(spec, runtime, contract),
+        ),
+        MaterializedAlgorithmicLens::TemporalPositional(lens) => registry
+            .register_frozen_with_spec(
+                lens,
+                contract.clone(),
+                spec_from_contract(spec, runtime, contract),
+            ),
     }
 }
 
@@ -275,6 +313,9 @@ enum MaterializedAlgorithmicLens {
     ReferenceGraph(ReferenceGraphLens),
     SetBag(SetBagLens),
     DerivedFeature(DerivedFeatureLens),
+    TemporalRecency(E2RecencyLens),
+    TemporalPeriodic(E3PeriodicLens),
+    TemporalPositional(E4PositionalLens),
 }
 
 impl MaterializedAlgorithmicLens {
@@ -290,6 +331,9 @@ impl MaterializedAlgorithmicLens {
             Self::ReferenceGraph(lens) => lens.contract(),
             Self::SetBag(lens) => lens.contract(),
             Self::DerivedFeature(lens) => lens.contract(),
+            Self::TemporalRecency(lens) => lens.contract(),
+            Self::TemporalPeriodic(lens) => lens.contract(),
+            Self::TemporalPositional(lens) => lens.contract(),
         }
     }
 
@@ -325,6 +369,15 @@ impl MaterializedAlgorithmicLens {
             Self::DerivedFeature(_) => LensRuntime::Algorithmic {
                 kind: "structured-derived-feature".to_string(),
             },
+            Self::TemporalRecency(_) => LensRuntime::Algorithmic {
+                kind: "structured-temporal-recency".to_string(),
+            },
+            Self::TemporalPeriodic(_) => LensRuntime::Algorithmic {
+                kind: "structured-temporal-periodic".to_string(),
+            },
+            Self::TemporalPositional(_) => LensRuntime::Algorithmic {
+                kind: "structured-temporal-positional".to_string(),
+            },
         }
     }
 }
@@ -332,12 +385,49 @@ impl MaterializedAlgorithmicLens {
 fn materialize_algorithmic_content_lens(
     template: &PanelTemplate,
     spec: &PanelSlotSpec,
+    created_at: u64,
 ) -> Result<Option<MaterializedAlgorithmicLens>> {
     let PanelLensRuntime::Algorithmic { lens } = &spec.runtime else {
         return Ok(None);
     };
     if spec.retrieval_only || spec.excluded_from_dedup {
-        return Ok(None);
+        let materialized = match lens {
+            AlgorithmicPanelLens::TemporalRecent => {
+                MaterializedAlgorithmicLens::TemporalRecency(E2RecencyLens::with_name(
+                    &spec.name,
+                    E2RecencyConfig {
+                        decay: DecayFunction::Exponential {
+                            half_life_secs: 86_400,
+                        },
+                        reference_time: reference_time_secs(created_at)?,
+                    },
+                ))
+            }
+            AlgorithmicPanelLens::TemporalPeriodic => {
+                MaterializedAlgorithmicLens::TemporalPeriodic(E3PeriodicLens::with_name(
+                    &spec.name,
+                    E3PeriodicConfig {
+                        options: PeriodicOptions {
+                            target_hour: None,
+                            target_day_of_week: None,
+                            use_now: true,
+                        },
+                        reference_time: reference_time_secs(created_at)?,
+                    },
+                ))
+            }
+            AlgorithmicPanelLens::TemporalPositional => {
+                MaterializedAlgorithmicLens::TemporalPositional(E4PositionalLens::with_name(
+                    &spec.name,
+                    E4PositionalConfig {
+                        options: SequenceOptions::default(),
+                    },
+                ))
+            }
+            _ => return Ok(None),
+        };
+        ensure_materialized_lens_matches_slot(template, spec, &materialized)?;
+        return Ok(Some(materialized));
     }
     let materialized = match lens {
         AlgorithmicPanelLens::ByteFeatures => MaterializedAlgorithmicLens::Algorithmic {
@@ -427,39 +517,62 @@ fn materialize_algorithmic_content_lens(
             )));
         }
     };
-    match &materialized {
+    ensure_materialized_lens_matches_slot(template, spec, &materialized)?;
+    Ok(Some(materialized))
+}
+
+fn ensure_materialized_lens_matches_slot(
+    template: &PanelTemplate,
+    spec: &PanelSlotSpec,
+    materialized: &MaterializedAlgorithmicLens,
+) -> Result<()> {
+    match materialized {
         MaterializedAlgorithmicLens::Algorithmic { lens, .. } => {
-            ensure_lens_matches_slot(template, spec, lens)?
+            ensure_lens_matches_slot(template, spec, lens)
         }
         MaterializedAlgorithmicLens::ScalarField(lens) => {
-            ensure_lens_matches_slot(template, spec, lens)?
+            ensure_lens_matches_slot(template, spec, lens)
         }
         MaterializedAlgorithmicLens::CategoricalOneHot(lens) => {
-            ensure_lens_matches_slot(template, spec, lens)?
+            ensure_lens_matches_slot(template, spec, lens)
         }
         MaterializedAlgorithmicLens::Ordinal(lens) => {
-            ensure_lens_matches_slot(template, spec, lens)?
+            ensure_lens_matches_slot(template, spec, lens)
         }
         MaterializedAlgorithmicLens::Boolean(lens) => {
-            ensure_lens_matches_slot(template, spec, lens)?
+            ensure_lens_matches_slot(template, spec, lens)
         }
         MaterializedAlgorithmicLens::RecordVector(lens) => {
-            ensure_lens_matches_slot(template, spec, lens)?
+            ensure_lens_matches_slot(template, spec, lens)
         }
         MaterializedAlgorithmicLens::HashedFeature(lens) => {
-            ensure_lens_matches_slot(template, spec, lens)?
+            ensure_lens_matches_slot(template, spec, lens)
         }
         MaterializedAlgorithmicLens::ReferenceGraph(lens) => {
-            ensure_lens_matches_slot(template, spec, lens)?
+            ensure_lens_matches_slot(template, spec, lens)
         }
-        MaterializedAlgorithmicLens::SetBag(lens) => {
-            ensure_lens_matches_slot(template, spec, lens)?
-        }
+        MaterializedAlgorithmicLens::SetBag(lens) => ensure_lens_matches_slot(template, spec, lens),
         MaterializedAlgorithmicLens::DerivedFeature(lens) => {
-            ensure_lens_matches_slot(template, spec, lens)?
+            ensure_lens_matches_slot(template, spec, lens)
+        }
+        MaterializedAlgorithmicLens::TemporalRecency(lens) => {
+            ensure_lens_matches_slot(template, spec, lens)
+        }
+        MaterializedAlgorithmicLens::TemporalPeriodic(lens) => {
+            ensure_lens_matches_slot(template, spec, lens)
+        }
+        MaterializedAlgorithmicLens::TemporalPositional(lens) => {
+            ensure_lens_matches_slot(template, spec, lens)
         }
     }
-    Ok(Some(materialized))
+}
+
+fn reference_time_secs(created_at: u64) -> Result<i64> {
+    i64::try_from(created_at).map_err(|_| {
+        CalyxError::lens_frozen_violation(
+            "temporal sidecar panel created_at must fit in i64 Unix seconds",
+        )
+    })
 }
 
 fn ensure_lens_matches_slot(

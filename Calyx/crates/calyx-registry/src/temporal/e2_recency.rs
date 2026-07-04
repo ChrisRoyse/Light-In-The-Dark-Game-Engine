@@ -1,7 +1,9 @@
-use calyx_core::{Input, Lens, LensId, Modality, Result, SlotShape, SlotVector};
+use calyx_core::{CalyxError, Input, Lens, LensId, Modality, Result, SlotShape, SlotVector};
 use serde::{Deserialize, Serialize};
 
-use super::{TEMPORAL_FLAGS, TemporalLensFlags, clamp01, parse_i64_timestamp, temporal_lens_id};
+use crate::frozen::{FrozenLensContract, LensDType, NormPolicy, sha256_digest};
+
+use super::{TEMPORAL_FLAGS, TemporalLensFlags, clamp01, parse_i64_timestamp};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -17,18 +19,33 @@ pub struct E2RecencyConfig {
     pub reference_time: i64,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct E2RecencyLens {
     id: LensId,
     config: E2RecencyConfig,
+    contract: FrozenLensContract,
 }
 
 impl E2RecencyLens {
     pub fn new(config: E2RecencyConfig) -> Self {
-        let spec = format!("e2:{:?}:{}", config.decay, config.reference_time);
+        Self::with_name("E2_recency", config)
+    }
+
+    pub fn with_name(name: impl Into<String>, config: E2RecencyConfig) -> Self {
+        let name = name.into();
+        let contract = temporal_contract(
+            name,
+            "structured-temporal-recency-v1",
+            SlotShape::Dense(1),
+            &[
+                b"structured-temporal-recency-v1".as_slice(),
+                config_fingerprint(&config).as_bytes(),
+            ],
+        );
         Self {
-            id: temporal_lens_id(&["E2_Temporal_Recent", &spec]),
+            id: contract.lens_id(),
             config,
+            contract,
         }
     }
 
@@ -36,25 +53,36 @@ impl E2RecencyLens {
         self.config
     }
 
+    pub fn contract(&self) -> &FrozenLensContract {
+        &self.contract
+    }
+
     pub const fn flags(&self) -> TemporalLensFlags {
         TEMPORAL_FLAGS
     }
 
     pub fn score(&self, event_timestamp: i64) -> f32 {
+        self.try_score(event_timestamp)
+            .expect("E2RecencyLens::score requires a valid frozen config")
+    }
+
+    pub fn try_score(&self, event_timestamp: i64) -> Result<f32> {
+        validate_config(&self.config)?;
         let age = (self.config.reference_time - event_timestamp).max(0);
-        match self.config.decay {
+        Ok(match self.config.decay {
             DecayFunction::Linear { max_age_secs } if max_age_secs > 0 => {
                 clamp01(1.0 - age as f32 / max_age_secs as f32)
             }
-            DecayFunction::Linear { .. } => 0.0,
             DecayFunction::Exponential { half_life_secs } if half_life_secs > 0 => {
                 (-age as f32 * std::f32::consts::LN_2 / half_life_secs as f32).exp()
             }
-            DecayFunction::Exponential { .. } => 0.0,
             DecayFunction::Step if age < 3_600 => 0.8,
             DecayFunction::Step if age < 86_400 => 0.5,
             DecayFunction::Step => 0.1,
-        }
+            DecayFunction::Linear { .. } | DecayFunction::Exponential { .. } => {
+                unreachable!("validate_config rejects non-positive decay parameters")
+            }
+        })
     }
 }
 
@@ -75,8 +103,53 @@ impl Lens for E2RecencyLens {
         let timestamp = parse_i64_timestamp(&input.bytes, "E2")?;
         Ok(SlotVector::Dense {
             dim: 1,
-            data: vec![self.score(timestamp)],
+            data: vec![self.try_score(timestamp)?],
         })
+    }
+}
+
+fn temporal_contract(
+    name: String,
+    family: &'static str,
+    shape: SlotShape,
+    weight_parts: &[&[u8]],
+) -> FrozenLensContract {
+    FrozenLensContract::new(
+        name,
+        sha256_digest(weight_parts),
+        sha256_digest(&[family.as_bytes(), b"data-oblivious"]),
+        shape,
+        Modality::Structured,
+        LensDType::F32,
+        NormPolicy::Finite,
+    )
+}
+
+fn validate_config(config: &E2RecencyConfig) -> Result<()> {
+    match config.decay {
+        DecayFunction::Linear { max_age_secs } if max_age_secs <= 0 => {
+            Err(CalyxError::lens_frozen_violation(
+                "E2 recency linear max_age_secs must be greater than zero",
+            ))
+        }
+        DecayFunction::Exponential { half_life_secs } if half_life_secs <= 0 => {
+            Err(CalyxError::lens_frozen_violation(
+                "E2 recency exponential half_life_secs must be greater than zero",
+            ))
+        }
+        _ => Ok(()),
+    }
+}
+
+fn config_fingerprint(config: &E2RecencyConfig) -> String {
+    match config.decay {
+        DecayFunction::Linear { max_age_secs } => {
+            format!("linear:{max_age_secs}:{}", config.reference_time)
+        }
+        DecayFunction::Exponential { half_life_secs } => {
+            format!("exponential:{half_life_secs}:{}", config.reference_time)
+        }
+        DecayFunction::Step => format!("step:{}", config.reference_time),
     }
 }
 
@@ -136,8 +209,14 @@ mod tests {
         });
 
         assert_eq!(future.score(200), 1.0);
-        assert_eq!(zero_linear.score(0), 0.0);
-        assert_eq!(zero_exp.score(0), 0.0);
+        assert_eq!(
+            zero_linear.measure(&ts(0)).unwrap_err().code,
+            "CALYX_LENS_FROZEN_VIOLATION"
+        );
+        assert_eq!(
+            zero_exp.measure(&ts(0)).unwrap_err().code,
+            "CALYX_LENS_FROZEN_VIOLATION"
+        );
         assert_eq!(
             future
                 .measure(&Input::new(Modality::Structured, vec![1]))

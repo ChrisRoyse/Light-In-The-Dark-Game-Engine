@@ -245,6 +245,7 @@ fn object_record(kind: &str, tech_tree_refs: &str) -> StructuredRecord {
                 "display_name".to_string(),
                 StructuredValue::Text("Crimson Medic".to_string()),
             ),
+            ("spawn_time".to_string(), StructuredValue::I64(14_270)),
             (
                 "stats".to_string(),
                 StructuredValue::Text("hp=64|heal=12".to_string()),

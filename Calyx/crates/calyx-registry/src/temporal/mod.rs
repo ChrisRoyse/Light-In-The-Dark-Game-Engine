@@ -2,7 +2,7 @@ pub mod e2_recency;
 pub mod e3_periodic;
 pub mod e4_positional;
 
-use calyx_core::{CalyxError, LensId, Result, content_address};
+use calyx_core::{CalyxError, Result};
 use serde::{Deserialize, Serialize};
 
 pub use e2_recency::{DecayFunction, E2RecencyConfig, E2RecencyLens};
@@ -22,10 +22,6 @@ pub const TEMPORAL_FLAGS: TemporalLensFlags = TemporalLensFlags {
     excluded_from_dedup: true,
 };
 
-pub(crate) fn temporal_lens_id(parts: &[&str]) -> LensId {
-    LensId::from_bytes(content_address(parts.iter().map(|part| part.as_bytes())))
-}
-
 pub(crate) fn parse_i64_timestamp(bytes: &[u8], lens: &str) -> Result<i64> {
     let raw = bytes.get(..8).ok_or_else(|| {
         CalyxError::lens_dim_mismatch(format!("{lens} expects 8-byte little-endian i64 timestamp"))
@@ -43,6 +39,16 @@ pub(crate) fn parse_position_total(bytes: &[u8], lens: &str) -> Result<(u64, u64
     })?;
     let position = u64::from_le_bytes(raw[..8].try_into().expect("slice length checked"));
     let total = u64::from_le_bytes(raw[8..16].try_into().expect("slice length checked"));
+    if total == 0 {
+        return Err(CalyxError::lens_dim_mismatch(format!(
+            "{lens} positional total must be greater than zero"
+        )));
+    }
+    if position > total {
+        return Err(CalyxError::lens_dim_mismatch(format!(
+            "{lens} position {position} exceeds total {total}"
+        )));
+    }
     Ok((position, total))
 }
 

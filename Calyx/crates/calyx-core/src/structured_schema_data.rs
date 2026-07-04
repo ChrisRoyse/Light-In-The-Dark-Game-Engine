@@ -118,6 +118,12 @@ const GAME_OBJECT_FIELDS: &[StructuredFieldSchema] = &[
         false,
         "tech dependencies",
     ),
+    field(
+        "spawn_time",
+        StructuredFieldTag::Temporal,
+        false,
+        "unit item ability spawn timestamp",
+    ),
 ];
 const ASSET_FIELDS: &[StructuredFieldSchema] = &[
     field(
@@ -237,6 +243,12 @@ const TRIGGER_FIELDS: &[StructuredFieldSchema] = &[
         StructuredFieldTag::Hierarchical,
         false,
         "variable namespace",
+    ),
+    field(
+        "event_time",
+        StructuredFieldTag::Temporal,
+        false,
+        "trigger event timestamp",
     ),
 ];
 const STORY_FIELDS: &[StructuredFieldSchema] = &[
