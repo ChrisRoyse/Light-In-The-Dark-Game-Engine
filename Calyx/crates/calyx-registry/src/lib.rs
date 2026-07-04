@@ -65,8 +65,11 @@ pub use lens::{
     ensure_input_modality, ensure_vector_shape,
 };
 pub use panel_ops::{
-    AppliedPanelTemplate, CALYX_PANEL_LENS_MISSING, PanelCapabilityGateOutcome, PanelDiff,
-    PanelSlotListing, ResolvedPanelLens, apply_capability_gate, apply_panel_template, list_panel,
+    AppliedPanelTemplate, CALYX_PANEL_LENS_MISSING, PanelCapabilityGateDecisionCounts,
+    PanelCapabilityGateModalityProbes, PanelCapabilityGateOutcome, PanelCapabilityGateProbeSet,
+    PanelCapabilityGateRun, PanelCapabilityGateSlotProbes, PanelDiff, PanelSlotListing,
+    ResolvedPanelLens, apply_capability_gate, apply_panel_capability_gates,
+    apply_panel_capability_gates_with_probe_set, apply_panel_template, list_panel,
     list_panel_with_assay, swap_panel, swap_panel_to_target,
 };
 pub use panels::{
@@ -97,12 +100,12 @@ pub use placement::{
 };
 pub use profile::{
     CAPABILITY_MAX_PAIRWISE_CORR_ENV, CAPABILITY_MIN_SIGNAL_BITS_ENV, CapabilityCard,
-    CapabilityGateDecision, CapabilityGateEvaluation, CapabilityGateThresholds,
-    CapabilitySignalKind, CapabilitySignalReliability, CostMetrics, CoverageMetrics, MetricSource,
-    ProfileOptions, ProfileProbe, Profiler, SeparationMetrics, SpreadMetrics,
-    append_capability_gate_ledger, apply_assay_metrics, capability_gate_json,
-    evaluate_capability_gate, max_panel_pairwise_correlation, profile_lens,
-    profile_slot_with_assay, signal_kind_from_spec,
+    CapabilityGateDecision, CapabilityGateEvaluation, CapabilityGatePolicy,
+    CapabilityGateThresholds, CapabilitySignalKind, CapabilitySignalReliability, CostMetrics,
+    CoverageMetrics, MetricSource, ProfileOptions, ProfileProbe, Profiler, SeparationMetrics,
+    SpreadMetrics, append_capability_gate_ledger, apply_assay_metrics, capability_gate_json,
+    evaluate_capability_gate, evaluate_capability_gate_with_policy, max_panel_pairwise_correlation,
+    profile_lens, profile_slot_with_assay, signal_kind_from_spec,
 };
 pub use runtime::adapters::{
     CALYX_ALLOW_NONCOMMERCIAL_LENSES_ENV, CALYX_LICENSE_DENIED, MultimodalAdapterLens,
