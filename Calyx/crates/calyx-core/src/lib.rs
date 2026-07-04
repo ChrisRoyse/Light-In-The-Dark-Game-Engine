@@ -12,6 +12,9 @@ pub mod media;
 pub mod model;
 pub mod security;
 pub mod structured;
+pub mod structured_schema;
+mod structured_schema_data;
+mod structured_schema_sources;
 pub mod temporal;
 pub mod time;
 pub mod traits;
@@ -61,6 +64,11 @@ pub use structured::{
     STRUCTURED_ENCODING_VERSION, STRUCTURED_METADATA_BLAKE3, STRUCTURED_METADATA_BYTES_LEN,
     StructuredRecord, StructuredValue, encode_structured_record, structured_input,
     structured_input_ref, structured_metadata,
+};
+pub use structured_schema::{
+    ENGINE_STRUCTURED_SCHEMA_CATALOG_VERSION, ENGINE_STRUCTURED_SCHEMA_REQUIRED_DOMAINS,
+    ENGINE_STRUCTURED_SCHEMA_REQUIRED_SOURCE_PATHS, StructuredEntitySchema, StructuredFieldSchema,
+    StructuredFieldTag, StructuredSchemaCatalog, engine_structured_schema_catalog,
 };
 pub use temporal::{
     BoostConfig, CALYX_TEMPORAL_AP60_VIOLATION, CALYX_TEMPORAL_INVALID_BOOST_CONFIG,
