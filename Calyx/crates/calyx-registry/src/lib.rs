@@ -20,6 +20,7 @@ pub mod runtime;
 pub mod spec;
 pub mod structured_ingest;
 pub mod structured_panel;
+pub mod structured_world_ingest;
 pub mod swap;
 pub mod temporal;
 
@@ -129,6 +130,10 @@ pub use structured_panel::{
     StructuredFieldRouteDecision, StructuredPanelLensKind, StructuredPanelPlan,
     classify_structured_field_tag, classify_structured_field_tag_name,
     construct_structured_catalog_panel, construct_structured_domain_panel,
+};
+pub use structured_world_ingest::{
+    StructuredWorldDomainBatch, StructuredWorldDomainReport, StructuredWorldIngestConfig,
+    StructuredWorldIngestReport, ingest_structured_world_batches,
 };
 pub use swap::{BackfillCandidate, BackfillQueue, SlotSpec, SwapController};
 pub use temporal::{
