@@ -18,6 +18,8 @@ use self::mcp_project_tools_store::{
     write_mcp_project_tool_ledger,
 };
 
+#[path = "mcp_project_aster_store.rs"]
+mod mcp_project_aster_store;
 #[path = "mcp_project_tools_competition.rs"]
 mod mcp_project_tools_competition;
 #[path = "mcp_project_tools_content_trust.rs"]
@@ -128,7 +130,7 @@ use mcp_project_tools_validation::{
 };
 
 pub const MCP_LITDWORLD_SCHEMA: &str = "litd.project.litdworld.v1";
-pub const MCP_LITDWORLD_SOURCE_OF_TRUTH: &str = "LitD project .litdworld archive";
+pub const MCP_LITDWORLD_SOURCE_OF_TRUTH: &str = "Calyx Aster LitD project document";
 pub const NEW_OPEN_SAVE_TOOL: &str = "litd.editor.project.new_open_save";
 pub const RUN_HEADLESS_PLAYTEST_TOOL: &str = "litd.editor.play.run_headless_playtest";
 pub const PACKAGE_LITDGAME_TOOL: &str = "litd.editor.project.package_litdgame";
@@ -342,7 +344,7 @@ fn read_project(
     Ok(McpProjectToolCallReadback {
         tool_name: route.tool_name,
         operation_id: route.operation_id,
-        source_of_truth: "MCP project/playtest/package state JSON".to_string(),
+        source_of_truth: "Calyx Aster MCP project/playtest/package state".to_string(),
         result: json!({ "state_readback": state_readback }),
         state_readback,
         ledger_readback: None,
@@ -380,7 +382,7 @@ pub(super) fn write_with_ledger(
     let ledger_readback = write_mcp_project_tool_ledger(ledger_path, ledger_id, ledger_record)?;
     Ok(call_readback(
         route,
-        "MCP project state JSON + tool ledger JSON",
+        "Calyx Aster MCP project state + tool ledger",
         result,
         state_readback,
         Some(ledger_readback),

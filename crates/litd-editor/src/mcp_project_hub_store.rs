@@ -1,32 +1,35 @@
-use std::{fs, path::Path};
+use std::path::Path;
 
 use litd_engine::EngineError;
-use litd_hash::sha256_hex;
 
+use super::super::mcp_project_aster_store::{AsterJsonSpec, read_json_record, write_json_record};
 use super::super::mcp_project_tools_validation::validate_path;
 use super::mcp_project_hub_types::{
     HUB_LAUNCHER_STATE_SCHEMA, HubLauncherState, HubLauncherStateReadback,
 };
-use super::mcp_project_hub_validation::{hub_error, validate_hub_state};
+use super::mcp_project_hub_validation::validate_hub_state;
+
+const HUB_SOURCE_OF_TRUTH: &str =
+    "Calyx Aster hub launcher state + publish catalog + install manifest";
+const HUB_SPEC: AsterJsonSpec = AsterJsonSpec {
+    label: "hub_launcher_state",
+    collection: "litd_project_hub_launcher",
+    row: b"mcp_project/hub_launcher/current",
+    column: b"hub_launcher_state_json",
+    format: "litd-hub-launcher-state-json",
+};
 
 pub fn read_hub_launcher_state(
     path: impl AsRef<Path>,
 ) -> Result<HubLauncherStateReadback, EngineError> {
     let path = path.as_ref();
     validate_path("hub_state_path", path)?;
-    let bytes = fs::read(path)
-        .map_err(|error| hub_error("state.read", format!("read {}: {error}", path.display())))?;
-    let state: HubLauncherState =
-        serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
-            format: "litd-hub-launcher-state-json",
-            reason: format!("parse hub launcher state {}: {error}", path.display()),
-        })?;
-    validate_hub_state(&state)?;
+    let readback = read_json_record(path, &HUB_SPEC, validate_hub_state)?;
     Ok(HubLauncherStateReadback {
-        path: path.display().to_string(),
-        bytes: bytes.len() as u64,
-        sha256: sha256_hex(&bytes),
-        state,
+        path: readback.path,
+        bytes: readback.bytes,
+        sha256: readback.sha256,
+        state: readback.value,
     })
 }
 
@@ -37,61 +40,13 @@ pub fn write_hub_launcher_state(
     validate_hub_state(state)?;
     let path = path.as_ref();
     validate_path("hub_state_path", path)?;
-    if let Some(parent) = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-    {
-        fs::create_dir_all(parent).map_err(|error| {
-            hub_error(
-                "state.parent",
-                format!("create {}: {error}", parent.display()),
-            )
-        })?;
-    }
-    let bytes =
-        serde_json::to_vec_pretty(state).map_err(|error| EngineError::SerializationFailed {
-            format: "litd-hub-launcher-state-json",
-            reason: format!("serialize hub launcher state: {error}"),
-        })?;
-    let tmp_path = path.with_extension("hub-launcher-state.json.tmp");
-    fs::write(&tmp_path, &bytes).map_err(|error| {
-        hub_error(
-            "state.write_tmp",
-            format!("write {}: {error}", tmp_path.display()),
-        )
-    })?;
-    let persisted = fs::read(&tmp_path).map_err(|error| {
-        hub_error(
-            "state.temp_readback",
-            format!("read {}: {error}", tmp_path.display()),
-        )
-    })?;
-    if persisted != bytes {
-        return Err(hub_error("state.temp_readback", "state temp bytes changed"));
-    }
-    if path.exists() {
-        fs::remove_file(path).map_err(|error| {
-            hub_error(
-                "state.replace",
-                format!("remove {}: {error}", path.display()),
-            )
-        })?;
-    }
-    fs::rename(&tmp_path, path).map_err(|error| {
-        hub_error(
-            "state.rename",
-            format!(
-                "rename {} -> {}: {error}",
-                tmp_path.display(),
-                path.display()
-            ),
-        )
-    })?;
-    let readback = read_hub_launcher_state(path)?;
-    if readback.state != *state {
-        return Err(hub_error("state.readback", "hub state readback mismatch"));
-    }
-    Ok(readback)
+    let readback = write_json_record(path, &HUB_SPEC, state, validate_hub_state)?;
+    Ok(HubLauncherStateReadback {
+        path: readback.path,
+        bytes: readback.bytes,
+        sha256: readback.sha256,
+        state: readback.value,
+    })
 }
 
 pub fn new_hub_launcher_state(
@@ -103,7 +58,7 @@ pub fn new_hub_launcher_state(
         schema: HUB_LAUNCHER_STATE_SCHEMA.to_string(),
         issue: 1157,
         hub_id: hub_id.into(),
-        source_of_truth: "Hub launcher state JSON + publish catalog + install manifest".to_string(),
+        source_of_truth: HUB_SOURCE_OF_TRUTH.to_string(),
         catalog_path: catalog_path.into(),
         install_manifest_path: install_manifest_path.into(),
         query: None,

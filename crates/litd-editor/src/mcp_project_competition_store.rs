@@ -1,13 +1,24 @@
-use std::{fs, path::Path};
+use std::path::Path;
 
 use litd_engine::EngineError;
-use litd_hash::sha256_hex;
 
+use super::super::mcp_project_aster_store::{
+    AsterJsonSpec, read_json_record, read_json_record_optional, write_json_record,
+};
 use super::super::mcp_project_tools_validation::validate_path;
 use super::mcp_project_competition_types::{
     RANKINGS_REVIEWS_STATE_SCHEMA, RankingsReviewsState, RankingsReviewsStateReadback,
 };
 use super::mcp_project_competition_validation::{rankings_error, validate_rankings_state};
+
+const RANKINGS_SOURCE_OF_TRUTH: &str = "Calyx Aster rankings and reviews state";
+const RANKINGS_SPEC: AsterJsonSpec = AsterJsonSpec {
+    label: "rankings_reviews_state",
+    collection: "litd_project_rankings_reviews",
+    row: b"mcp_project/rankings_reviews/current",
+    column: b"rankings_reviews_state_json",
+    format: "litd-rankings-reviews-state-json",
+};
 
 pub fn load_or_create_rankings_reviews_state(
     path: impl AsRef<Path>,
@@ -18,8 +29,10 @@ pub fn load_or_create_rankings_reviews_state(
 ) -> Result<RankingsReviewsState, EngineError> {
     let path = path.as_ref();
     validate_path("rankings_state_path", path)?;
-    if path.exists() {
-        let state = read_rankings_reviews_state(path)?.state;
+    if let Some(readback) =
+        read_json_record_optional(path, &RANKINGS_SPEC, validate_rankings_state)?
+    {
+        let state = readback.value;
         if state.state_id != state_id
             || state.catalog_path != catalog_path
             || state.install_manifest_path != install_manifest_path
@@ -36,9 +49,7 @@ pub fn load_or_create_rankings_reviews_state(
             schema: RANKINGS_REVIEWS_STATE_SCHEMA.to_string(),
             issue: 1161,
             state_id: state_id.to_string(),
-            source_of_truth:
-                "Local leaderboards, score proofs, ratings, reviews, and review votes JSON"
-                    .to_string(),
+            source_of_truth: RANKINGS_SOURCE_OF_TRUTH.to_string(),
             catalog_path: catalog_path.to_string(),
             install_manifest_path: install_manifest_path.to_string(),
             social_state_path: social_state_path.to_string(),
@@ -63,20 +74,12 @@ pub fn read_rankings_reviews_state(
 ) -> Result<RankingsReviewsStateReadback, EngineError> {
     let path = path.as_ref();
     validate_path("rankings_state_path", path)?;
-    let bytes = fs::read(path).map_err(|error| {
-        rankings_error("state.read", format!("read {}: {error}", path.display()))
-    })?;
-    let state: RankingsReviewsState =
-        serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
-            format: "litd-rankings-reviews-state-json",
-            reason: format!("parse rankings reviews state {}: {error}", path.display()),
-        })?;
-    validate_rankings_state(&state)?;
+    let readback = read_json_record(path, &RANKINGS_SPEC, validate_rankings_state)?;
     Ok(RankingsReviewsStateReadback {
-        path: path.display().to_string(),
-        bytes: bytes.len() as u64,
-        sha256: sha256_hex(&bytes),
-        state,
+        path: readback.path,
+        bytes: readback.bytes,
+        sha256: readback.sha256,
+        state: readback.value,
     })
 }
 
@@ -87,65 +90,11 @@ pub fn write_rankings_reviews_state(
     validate_rankings_state(state)?;
     let path = path.as_ref();
     validate_path("rankings_state_path", path)?;
-    if let Some(parent) = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-    {
-        fs::create_dir_all(parent).map_err(|error| {
-            rankings_error(
-                "state.parent",
-                format!("create {}: {error}", parent.display()),
-            )
-        })?;
-    }
-    let bytes =
-        serde_json::to_vec_pretty(state).map_err(|error| EngineError::SerializationFailed {
-            format: "litd-rankings-reviews-state-json",
-            reason: format!("serialize rankings reviews state: {error}"),
-        })?;
-    let tmp_path = path.with_extension("rankings-reviews-state.json.tmp");
-    fs::write(&tmp_path, &bytes).map_err(|error| {
-        rankings_error(
-            "state.write_tmp",
-            format!("write {}: {error}", tmp_path.display()),
-        )
-    })?;
-    let persisted = fs::read(&tmp_path).map_err(|error| {
-        rankings_error(
-            "state.temp_readback",
-            format!("read {}: {error}", tmp_path.display()),
-        )
-    })?;
-    if persisted != bytes {
-        return Err(rankings_error(
-            "state.temp_readback",
-            "rankings state temp bytes changed",
-        ));
-    }
-    if path.exists() {
-        fs::remove_file(path).map_err(|error| {
-            rankings_error(
-                "state.replace",
-                format!("remove {}: {error}", path.display()),
-            )
-        })?;
-    }
-    fs::rename(&tmp_path, path).map_err(|error| {
-        rankings_error(
-            "state.rename",
-            format!(
-                "rename {} -> {}: {error}",
-                tmp_path.display(),
-                path.display()
-            ),
-        )
-    })?;
-    let readback = read_rankings_reviews_state(path)?;
-    if readback.state != *state {
-        return Err(rankings_error(
-            "state.readback",
-            "rankings state readback mismatch",
-        ));
-    }
-    Ok(readback)
+    let readback = write_json_record(path, &RANKINGS_SPEC, state, validate_rankings_state)?;
+    Ok(RankingsReviewsStateReadback {
+        path: readback.path,
+        bytes: readback.bytes,
+        sha256: readback.sha256,
+        state: readback.value,
+    })
 }

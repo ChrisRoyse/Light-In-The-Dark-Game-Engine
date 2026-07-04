@@ -46,7 +46,8 @@ pub fn validate_hub_state(state: &HubLauncherState) -> Result<(), EngineError> {
     if state.schema != super::mcp_project_hub_types::HUB_LAUNCHER_STATE_SCHEMA
         || state.issue != 1157
         || state.hub_id.trim().is_empty()
-        || state.source_of_truth != "Hub launcher state JSON + publish catalog + install manifest"
+        || state.source_of_truth
+            != "Calyx Aster hub launcher state + publish catalog + install manifest"
         || state.catalog_path.trim().is_empty()
         || state.install_manifest_path.trim().is_empty()
         || state.result_count != state.cards.len()

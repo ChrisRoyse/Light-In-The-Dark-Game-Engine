@@ -59,7 +59,7 @@ pub fn validate_server_browser_state(state: &ServerBrowserState) -> Result<(), E
     if state.schema != SERVER_BROWSER_STATE_SCHEMA
         || state.issue != 1042
         || state.state_id.trim().is_empty()
-        || state.source_of_truth != "Local server browser listings and query results JSON"
+        || state.source_of_truth != "Calyx Aster server browser state"
         || state.multiplayer_state_path.trim().is_empty()
         || state.moderation_state_path.trim().is_empty()
         || state.social_state_path.trim().is_empty()

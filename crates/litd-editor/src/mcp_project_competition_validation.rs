@@ -80,8 +80,7 @@ pub fn validate_rankings_args(args: &RankingsReviewsArgs) -> Result<(), EngineEr
 pub fn validate_rankings_state(state: &RankingsReviewsState) -> Result<(), EngineError> {
     if state.schema != super::mcp_project_competition_types::RANKINGS_REVIEWS_STATE_SCHEMA
         || state.issue != 1161
-        || state.source_of_truth
-            != "Local leaderboards, score proofs, ratings, reviews, and review votes JSON"
+        || state.source_of_truth != "Calyx Aster rankings and reviews state"
         || state.state_id.trim().is_empty()
         || state.catalog_path.trim().is_empty()
         || state.install_manifest_path.trim().is_empty()

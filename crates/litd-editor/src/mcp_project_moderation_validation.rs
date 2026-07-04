@@ -154,8 +154,7 @@ pub fn validate_moderation_state(state: &ModerationSafetyState) -> Result<(), En
         count_roleplay_verdicts(&state.roleplay_evaluations);
     if state.schema != super::mcp_project_moderation_types::MODERATION_SAFETY_STATE_SCHEMA
         || state.issue != 1163
-        || state.source_of_truth
-            != "Local reports, sanctions, appeals, and server-admin controls JSON"
+        || state.source_of_truth != "Calyx Aster moderation safety state"
         || state.state_id.trim().is_empty()
         || state.social_state_path.trim().is_empty()
         || state.catalog_path.trim().is_empty()

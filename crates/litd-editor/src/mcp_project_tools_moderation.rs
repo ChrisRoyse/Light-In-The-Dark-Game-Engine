@@ -125,9 +125,8 @@ pub(super) fn manage_moderation_safety(
     Ok(McpProjectToolCallReadback {
         tool_name: route.tool_name,
         operation_id: route.operation_id,
-        source_of_truth:
-            "Moderation safety JSON + social graph + publish catalog + multiplayer state"
-                .to_string(),
+        source_of_truth: "Calyx Aster moderation safety + social + catalog + multiplayer state"
+            .to_string(),
         result: json!({
             "moderation_state_readback": moderation_readback,
             "operation": result

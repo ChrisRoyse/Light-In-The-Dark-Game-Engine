@@ -93,5 +93,9 @@ mod issue1359_calyx_state_tests;
 mod issue1360_calyx_state_tests;
 
 #[cfg(test)]
+#[path = "issue1362_calyx_state_tests.rs"]
+mod issue1362_calyx_state_tests;
+
+#[cfg(test)]
 #[path = "vfx_end_to_end_tests.rs"]
 mod vfx_end_to_end_tests;

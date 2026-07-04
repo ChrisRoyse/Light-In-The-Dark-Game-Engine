@@ -51,8 +51,7 @@ pub fn validate_update_args(args: &GameUpdatesArgs) -> Result<(), EngineError> {
 pub fn validate_update_state(state: &GameUpdatesState) -> Result<(), EngineError> {
     if state.schema != super::mcp_project_updates_types::GAME_UPDATES_STATE_SCHEMA
         || state.issue != 1162
-        || state.source_of_truth
-            != "Local game update releases, compatibility evaluations, and notifications JSON"
+        || state.source_of_truth != "Calyx Aster game updates state"
         || state.state_id.trim().is_empty()
         || state.catalog_path.trim().is_empty()
         || state.install_manifest_path.trim().is_empty()

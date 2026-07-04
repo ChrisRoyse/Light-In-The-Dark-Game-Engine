@@ -112,8 +112,7 @@ pub fn validate_social_state(state: &SocialGraphState) -> Result<(), EngineError
     if state.schema != super::mcp_project_social_types::SOCIAL_GRAPH_STATE_SCHEMA
         || state.issue != 1039
         || state.state_id.trim().is_empty()
-        || state.source_of_truth
-            != "Local accounts, profiles, friends, presence, invites, and join connections JSON"
+        || state.source_of_truth != "Calyx Aster social graph state"
         || state.multiplayer_state_path.trim().is_empty()
         || state.account_count != state.accounts.len()
         || state.profile_count != state.profiles.len()

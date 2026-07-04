@@ -1,13 +1,24 @@
-use std::{fs, path::Path};
+use std::path::Path;
 
 use litd_engine::EngineError;
-use litd_hash::sha256_hex;
 
+use super::super::mcp_project_aster_store::{
+    AsterJsonSpec, read_json_record, read_json_record_optional, write_json_record,
+};
 use super::super::mcp_project_tools_validation::validate_path;
 use super::mcp_project_multiplayer_types::{
     MULTIPLAYER_SESSION_STATE_SCHEMA, MultiplayerSessionState, MultiplayerSessionStateReadback,
 };
 use super::mcp_project_multiplayer_validation::{multiplayer_error, validate_multiplayer_state};
+
+const MULTIPLAYER_SOURCE_OF_TRUTH: &str = "Calyx Aster multiplayer session state";
+const MULTIPLAYER_SPEC: AsterJsonSpec = AsterJsonSpec {
+    label: "multiplayer_session_state",
+    collection: "litd_project_multiplayer_session",
+    row: b"mcp_project/multiplayer_session/current",
+    column: b"multiplayer_session_state_json",
+    format: "litd-multiplayer-session-state-json",
+};
 
 pub fn load_or_create_multiplayer_session_state(
     path: impl AsRef<Path>,
@@ -17,8 +28,10 @@ pub fn load_or_create_multiplayer_session_state(
 ) -> Result<MultiplayerSessionState, EngineError> {
     let path = path.as_ref();
     validate_path("multiplayer_state_path", path)?;
-    if path.exists() {
-        let state = read_multiplayer_session_state(path)?.state;
+    if let Some(readback) =
+        read_json_record_optional(path, &MULTIPLAYER_SPEC, validate_multiplayer_state)?
+    {
+        let state = readback.value;
         if state.state_id != state_id
             || state.hub_state_path != hub_state_path
             || state.install_manifest_path != install_manifest_path
@@ -34,9 +47,7 @@ pub fn load_or_create_multiplayer_session_state(
             schema: MULTIPLAYER_SESSION_STATE_SCHEMA.to_string(),
             issue: 1038,
             state_id: state_id.to_string(),
-            source_of_truth:
-                "Local multiplayer lobbies, authoritative servers, parties, joins, and matchmaking tickets JSON"
-                    .to_string(),
+            source_of_truth: MULTIPLAYER_SOURCE_OF_TRUTH.to_string(),
             hub_state_path: hub_state_path.to_string(),
             install_manifest_path: install_manifest_path.to_string(),
             lobby_count: 0,
@@ -61,20 +72,12 @@ pub fn read_multiplayer_session_state(
 ) -> Result<MultiplayerSessionStateReadback, EngineError> {
     let path = path.as_ref();
     validate_path("multiplayer_state_path", path)?;
-    let bytes = fs::read(path).map_err(|error| {
-        multiplayer_error("state.read", format!("read {}: {error}", path.display()))
-    })?;
-    let state: MultiplayerSessionState =
-        serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
-            format: "litd-multiplayer-session-state-json",
-            reason: format!("parse multiplayer state {}: {error}", path.display()),
-        })?;
-    validate_multiplayer_state(&state)?;
+    let readback = read_json_record(path, &MULTIPLAYER_SPEC, validate_multiplayer_state)?;
     Ok(MultiplayerSessionStateReadback {
-        path: path.display().to_string(),
-        bytes: bytes.len() as u64,
-        sha256: sha256_hex(&bytes),
-        state,
+        path: readback.path,
+        bytes: readback.bytes,
+        sha256: readback.sha256,
+        state: readback.value,
     })
 }
 
@@ -85,65 +88,11 @@ pub fn write_multiplayer_session_state(
     validate_multiplayer_state(state)?;
     let path = path.as_ref();
     validate_path("multiplayer_state_path", path)?;
-    if let Some(parent) = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-    {
-        fs::create_dir_all(parent).map_err(|error| {
-            multiplayer_error(
-                "state.parent",
-                format!("create {}: {error}", parent.display()),
-            )
-        })?;
-    }
-    let bytes =
-        serde_json::to_vec_pretty(state).map_err(|error| EngineError::SerializationFailed {
-            format: "litd-multiplayer-session-state-json",
-            reason: format!("serialize multiplayer state: {error}"),
-        })?;
-    let tmp_path = path.with_extension("multiplayer-state.json.tmp");
-    fs::write(&tmp_path, &bytes).map_err(|error| {
-        multiplayer_error(
-            "state.write_tmp",
-            format!("write {}: {error}", tmp_path.display()),
-        )
-    })?;
-    let persisted = fs::read(&tmp_path).map_err(|error| {
-        multiplayer_error(
-            "state.temp_readback",
-            format!("read {}: {error}", tmp_path.display()),
-        )
-    })?;
-    if persisted != bytes {
-        return Err(multiplayer_error(
-            "state.temp_readback",
-            "multiplayer temp bytes changed",
-        ));
-    }
-    if path.exists() {
-        fs::remove_file(path).map_err(|error| {
-            multiplayer_error(
-                "state.replace",
-                format!("remove {}: {error}", path.display()),
-            )
-        })?;
-    }
-    fs::rename(&tmp_path, path).map_err(|error| {
-        multiplayer_error(
-            "state.rename",
-            format!(
-                "rename {} -> {}: {error}",
-                tmp_path.display(),
-                path.display()
-            ),
-        )
-    })?;
-    let readback = read_multiplayer_session_state(path)?;
-    if readback.state != *state {
-        return Err(multiplayer_error(
-            "state.readback",
-            "multiplayer state readback mismatch",
-        ));
-    }
-    Ok(readback)
+    let readback = write_json_record(path, &MULTIPLAYER_SPEC, state, validate_multiplayer_state)?;
+    Ok(MultiplayerSessionStateReadback {
+        path: readback.path,
+        bytes: readback.bytes,
+        sha256: readback.sha256,
+        state: readback.value,
+    })
 }

@@ -392,6 +392,7 @@ pub fn build_quick_share_ledger(
 pub fn validate_quick_share_ledger(ledger: &QuickShareLedger) -> Result<(), EngineError> {
     if ledger.schema != QUICK_SHARE_LEDGER_SCHEMA
         || ledger.ledger_id.trim().is_empty()
+        || ledger.ledger_id.contains(['\n', '\r', '\t'])
         || ledger.share_id.trim().is_empty()
         || ledger.package_id.trim().is_empty()
         || ledger.package_path.trim().is_empty()

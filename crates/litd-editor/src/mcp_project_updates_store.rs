@@ -1,13 +1,24 @@
-use std::{fs, path::Path};
+use std::path::Path;
 
 use litd_engine::EngineError;
-use litd_hash::sha256_hex;
 
+use super::super::mcp_project_aster_store::{
+    AsterJsonSpec, read_json_record, read_json_record_optional, write_json_record,
+};
 use super::super::mcp_project_tools_validation::validate_path;
 use super::mcp_project_updates_types::{
     GAME_UPDATES_STATE_SCHEMA, GameUpdatesState, GameUpdatesStateReadback,
 };
 use super::mcp_project_updates_validation::{update_error, validate_update_state};
+
+const GAME_UPDATES_SOURCE_OF_TRUTH: &str = "Calyx Aster game updates state";
+const GAME_UPDATES_SPEC: AsterJsonSpec = AsterJsonSpec {
+    label: "game_updates_state",
+    collection: "litd_project_game_updates",
+    row: b"mcp_project/game_updates/current",
+    column: b"game_updates_state_json",
+    format: "litd-game-updates-state-json",
+};
 
 pub fn load_or_create_game_updates_state(
     path: impl AsRef<Path>,
@@ -18,8 +29,10 @@ pub fn load_or_create_game_updates_state(
 ) -> Result<GameUpdatesState, EngineError> {
     let path = path.as_ref();
     validate_path("updates_state_path", path)?;
-    if path.exists() {
-        let state = read_game_updates_state(path)?.state;
+    if let Some(readback) =
+        read_json_record_optional(path, &GAME_UPDATES_SPEC, validate_update_state)?
+    {
+        let state = readback.value;
         if state.state_id != state_id
             || state.catalog_path != catalog_path
             || state.install_manifest_path != install_manifest_path
@@ -36,9 +49,7 @@ pub fn load_or_create_game_updates_state(
             schema: GAME_UPDATES_STATE_SCHEMA.to_string(),
             issue: 1162,
             state_id: state_id.to_string(),
-            source_of_truth:
-                "Local game update releases, compatibility evaluations, and notifications JSON"
-                    .to_string(),
+            source_of_truth: GAME_UPDATES_SOURCE_OF_TRUTH.to_string(),
             catalog_path: catalog_path.to_string(),
             install_manifest_path: install_manifest_path.to_string(),
             social_state_path: social_state_path.to_string(),
@@ -61,19 +72,12 @@ pub fn read_game_updates_state(
 ) -> Result<GameUpdatesStateReadback, EngineError> {
     let path = path.as_ref();
     validate_path("updates_state_path", path)?;
-    let bytes = fs::read(path)
-        .map_err(|error| update_error("state.read", format!("read {}: {error}", path.display())))?;
-    let state: GameUpdatesState =
-        serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
-            format: "litd-game-updates-state-json",
-            reason: format!("parse game updates state {}: {error}", path.display()),
-        })?;
-    validate_update_state(&state)?;
+    let readback = read_json_record(path, &GAME_UPDATES_SPEC, validate_update_state)?;
     Ok(GameUpdatesStateReadback {
-        path: path.display().to_string(),
-        bytes: bytes.len() as u64,
-        sha256: sha256_hex(&bytes),
-        state,
+        path: readback.path,
+        bytes: readback.bytes,
+        sha256: readback.sha256,
+        state: readback.value,
     })
 }
 
@@ -84,65 +88,11 @@ pub fn write_game_updates_state(
     validate_update_state(state)?;
     let path = path.as_ref();
     validate_path("updates_state_path", path)?;
-    if let Some(parent) = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-    {
-        fs::create_dir_all(parent).map_err(|error| {
-            update_error(
-                "state.parent",
-                format!("create {}: {error}", parent.display()),
-            )
-        })?;
-    }
-    let bytes =
-        serde_json::to_vec_pretty(state).map_err(|error| EngineError::SerializationFailed {
-            format: "litd-game-updates-state-json",
-            reason: format!("serialize game updates state: {error}"),
-        })?;
-    let tmp_path = path.with_extension("game-updates-state.json.tmp");
-    fs::write(&tmp_path, &bytes).map_err(|error| {
-        update_error(
-            "state.write_tmp",
-            format!("write {}: {error}", tmp_path.display()),
-        )
-    })?;
-    let persisted = fs::read(&tmp_path).map_err(|error| {
-        update_error(
-            "state.temp_readback",
-            format!("read {}: {error}", tmp_path.display()),
-        )
-    })?;
-    if persisted != bytes {
-        return Err(update_error(
-            "state.temp_readback",
-            "game updates state temp bytes changed",
-        ));
-    }
-    if path.exists() {
-        fs::remove_file(path).map_err(|error| {
-            update_error(
-                "state.replace",
-                format!("remove {}: {error}", path.display()),
-            )
-        })?;
-    }
-    fs::rename(&tmp_path, path).map_err(|error| {
-        update_error(
-            "state.rename",
-            format!(
-                "rename {} -> {}: {error}",
-                tmp_path.display(),
-                path.display()
-            ),
-        )
-    })?;
-    let readback = read_game_updates_state(path)?;
-    if readback.state != *state {
-        return Err(update_error(
-            "state.readback",
-            "game updates state readback mismatch",
-        ));
-    }
-    Ok(readback)
+    let readback = write_json_record(path, &GAME_UPDATES_SPEC, state, validate_update_state)?;
+    Ok(GameUpdatesStateReadback {
+        path: readback.path,
+        bytes: readback.bytes,
+        sha256: readback.sha256,
+        state: readback.value,
+    })
 }

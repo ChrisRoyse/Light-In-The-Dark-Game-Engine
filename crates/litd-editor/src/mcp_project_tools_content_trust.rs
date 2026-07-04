@@ -107,9 +107,8 @@ pub(super) fn run_content_trust_gate(
     Ok(McpProjectToolCallReadback {
         tool_name: route.tool_name,
         operation_id: route.operation_id,
-        source_of_truth:
-            "Content-trust JSON state + Aster Graph CF ledger row + MCP project tool ledger JSON"
-                .to_string(),
+        source_of_truth: "Calyx Aster content-trust ledger row + MCP project tool ledger"
+            .to_string(),
         result: json!({
             "decision": decision,
             "content_trust_write_readback": trust_readback,

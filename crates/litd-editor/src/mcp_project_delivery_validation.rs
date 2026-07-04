@@ -56,7 +56,8 @@ pub fn validate_delivery_store_manifest(
     if manifest.schema != DELIVERY_STORE_SCHEMA
         || manifest.issue != 1158
         || manifest.store_id.trim().is_empty()
-        || manifest.source_of_truth != "Local content-addressed .litdgame blob store"
+        || manifest.source_of_truth
+            != "Calyx Aster delivery manifest + content-addressed .litdgame blob store"
         || manifest.blob_root_path.trim().is_empty()
         || manifest.entry_count != manifest.entries.len()
     {
@@ -82,7 +83,7 @@ pub fn validate_install_manifest(manifest: &LitdGameInstallManifest) -> Result<(
     if manifest.schema != LITDGAME_INSTALL_MANIFEST_SCHEMA
         || manifest.issue != 1158
         || manifest.install_id.trim().is_empty()
-        || manifest.source_of_truth != "Local installed .litdgame package manifest"
+        || manifest.source_of_truth != "Calyx Aster installed .litdgame package manifest"
         || manifest.install_root_path.trim().is_empty()
         || manifest.record_count != manifest.records.len()
     {

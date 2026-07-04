@@ -5,6 +5,9 @@ use litd_hash::sha256_hex;
 
 use crate::quick_share::{LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID, load_quick_share_package};
 
+use super::super::mcp_project_aster_store::{
+    AsterJsonSpec, read_json_record, read_json_record_optional, write_json_record,
+};
 use super::super::mcp_project_tools_validation::validate_path;
 use super::mcp_project_delivery_types::{
     BlobWriteback, DeliverLitdGameArgs, DeliveredGameRecord, DeliveryStoreManifest,
@@ -16,28 +19,35 @@ use super::mcp_project_delivery_validation::{
     validate_install_manifest, validate_installed_record, verify_package_bytes,
 };
 
+const DELIVERY_STORE_SOURCE_OF_TRUTH: &str =
+    "Calyx Aster delivery manifest + content-addressed .litdgame blob store";
+const INSTALL_MANIFEST_SOURCE_OF_TRUTH: &str = "Calyx Aster installed .litdgame package manifest";
+const DELIVERY_STORE_SPEC: AsterJsonSpec = AsterJsonSpec {
+    label: "delivery_store_manifest",
+    collection: "litd_project_delivery_store",
+    row: b"mcp_project/delivery_store/current",
+    column: b"delivery_store_manifest_json",
+    format: "litd-delivery-store-manifest-json",
+};
+const INSTALL_MANIFEST_SPEC: AsterJsonSpec = AsterJsonSpec {
+    label: "install_manifest",
+    collection: "litd_project_install_manifest",
+    row: b"mcp_project/install_manifest/current",
+    column: b"litdgame_install_manifest_json",
+    format: "litd-install-manifest-json",
+};
+
 pub fn read_delivery_store_manifest(
     path: impl AsRef<Path>,
 ) -> Result<DeliveryStoreManifestReadback, EngineError> {
     let path = path.as_ref();
     validate_path("delivery_manifest_path", path)?;
-    let bytes = fs::read(path).map_err(|error| {
-        delivery_error(
-            "delivery_manifest.read",
-            format!("read {}: {error}", path.display()),
-        )
-    })?;
-    let manifest: DeliveryStoreManifest =
-        serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
-            format: "litd-delivery-store-manifest-json",
-            reason: format!("parse delivery manifest {}: {error}", path.display()),
-        })?;
-    validate_delivery_store_manifest(&manifest)?;
+    let readback = read_json_record(path, &DELIVERY_STORE_SPEC, validate_delivery_store_manifest)?;
     Ok(DeliveryStoreManifestReadback {
-        path: path.display().to_string(),
-        bytes: bytes.len() as u64,
-        sha256: sha256_hex(&bytes),
-        manifest,
+        path: readback.path,
+        bytes: readback.bytes,
+        sha256: readback.sha256,
+        manifest: readback.value,
     })
 }
 
@@ -46,23 +56,12 @@ pub fn read_litdgame_install_manifest(
 ) -> Result<LitdGameInstallManifestReadback, EngineError> {
     let path = path.as_ref();
     validate_path("install_manifest_path", path)?;
-    let bytes = fs::read(path).map_err(|error| {
-        delivery_error(
-            "install_manifest.read",
-            format!("read {}: {error}", path.display()),
-        )
-    })?;
-    let manifest: LitdGameInstallManifest =
-        serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
-            format: "litd-install-manifest-json",
-            reason: format!("parse install manifest {}: {error}", path.display()),
-        })?;
-    validate_install_manifest(&manifest)?;
+    let readback = read_json_record(path, &INSTALL_MANIFEST_SPEC, validate_install_manifest)?;
     Ok(LitdGameInstallManifestReadback {
-        path: path.display().to_string(),
-        bytes: bytes.len() as u64,
-        sha256: sha256_hex(&bytes),
-        manifest,
+        path: readback.path,
+        bytes: readback.bytes,
+        sha256: readback.sha256,
+        manifest: readback.value,
     })
 }
 
@@ -73,8 +72,10 @@ pub fn load_or_create_delivery_store_manifest(
 ) -> Result<DeliveryStoreManifest, EngineError> {
     let path = path.as_ref();
     validate_path("delivery_manifest_path", path)?;
-    if path.exists() {
-        let manifest = read_delivery_store_manifest(path)?.manifest;
+    if let Some(readback) =
+        read_json_record_optional(path, &DELIVERY_STORE_SPEC, validate_delivery_store_manifest)?
+    {
+        let manifest = readback.value;
         if manifest.store_id != store_id || manifest.blob_root_path != blob_root_path {
             return Err(delivery_error(
                 "delivery_manifest.identity",
@@ -87,7 +88,7 @@ pub fn load_or_create_delivery_store_manifest(
             schema: super::mcp_project_delivery_types::DELIVERY_STORE_SCHEMA.to_string(),
             issue: 1158,
             store_id: store_id.to_string(),
-            source_of_truth: "Local content-addressed .litdgame blob store".to_string(),
+            source_of_truth: DELIVERY_STORE_SOURCE_OF_TRUTH.to_string(),
             blob_root_path: blob_root_path.to_string(),
             entry_count: 0,
             entries: Vec::new(),
@@ -104,8 +105,10 @@ pub fn load_or_create_install_manifest(
 ) -> Result<LitdGameInstallManifest, EngineError> {
     let path = path.as_ref();
     validate_path("install_manifest_path", path)?;
-    if path.exists() {
-        let manifest = read_litdgame_install_manifest(path)?.manifest;
+    if let Some(readback) =
+        read_json_record_optional(path, &INSTALL_MANIFEST_SPEC, validate_install_manifest)?
+    {
+        let manifest = readback.value;
         if manifest.install_id != install_id || manifest.install_root_path != install_root_path {
             return Err(delivery_error(
                 "install_manifest.identity",
@@ -118,7 +121,7 @@ pub fn load_or_create_install_manifest(
             schema: LITDGAME_INSTALL_MANIFEST_SCHEMA.to_string(),
             issue: 1158,
             install_id: install_id.to_string(),
-            source_of_truth: "Local installed .litdgame package manifest".to_string(),
+            source_of_truth: INSTALL_MANIFEST_SOURCE_OF_TRUTH.to_string(),
             install_root_path: install_root_path.to_string(),
             record_count: 0,
             records: Vec::new(),
@@ -133,20 +136,18 @@ pub fn write_delivery_store_manifest(
     manifest: &DeliveryStoreManifest,
 ) -> Result<DeliveryStoreManifestReadback, EngineError> {
     validate_delivery_store_manifest(manifest)?;
-    let bytes =
-        serde_json::to_vec_pretty(manifest).map_err(|error| EngineError::SerializationFailed {
-            format: "litd-delivery-store-manifest-json",
-            reason: format!("serialize delivery manifest: {error}"),
-        })?;
-    write_bytes_replace(path.as_ref(), &bytes, "delivery_manifest")?;
-    let readback = read_delivery_store_manifest(path)?;
-    if readback.manifest != *manifest {
-        return Err(delivery_error(
-            "delivery_manifest.readback",
-            "delivery manifest readback mismatch",
-        ));
-    }
-    Ok(readback)
+    let readback = write_json_record(
+        path.as_ref(),
+        &DELIVERY_STORE_SPEC,
+        manifest,
+        validate_delivery_store_manifest,
+    )?;
+    Ok(DeliveryStoreManifestReadback {
+        path: readback.path,
+        bytes: readback.bytes,
+        sha256: readback.sha256,
+        manifest: readback.value,
+    })
 }
 
 pub fn write_litdgame_install_manifest(
@@ -154,20 +155,18 @@ pub fn write_litdgame_install_manifest(
     manifest: &LitdGameInstallManifest,
 ) -> Result<LitdGameInstallManifestReadback, EngineError> {
     validate_install_manifest(manifest)?;
-    let bytes =
-        serde_json::to_vec_pretty(manifest).map_err(|error| EngineError::SerializationFailed {
-            format: "litd-install-manifest-json",
-            reason: format!("serialize install manifest: {error}"),
-        })?;
-    write_bytes_replace(path.as_ref(), &bytes, "install_manifest")?;
-    let readback = read_litdgame_install_manifest(path)?;
-    if readback.manifest != *manifest {
-        return Err(delivery_error(
-            "install_manifest.readback",
-            "install manifest readback mismatch",
-        ));
-    }
-    Ok(readback)
+    let readback = write_json_record(
+        path.as_ref(),
+        &INSTALL_MANIFEST_SPEC,
+        manifest,
+        validate_install_manifest,
+    )?;
+    Ok(LitdGameInstallManifestReadback {
+        path: readback.path,
+        bytes: readback.bytes,
+        sha256: readback.sha256,
+        manifest: readback.value,
+    })
 }
 
 pub fn write_or_verify_blob(

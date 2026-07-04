@@ -1,5 +1,4 @@
-use litd_hash::sha256_hex;
-use std::{fs, path::Path};
+use std::path::Path;
 
 use litd_engine::EngineError;
 use serde::{Deserialize, Serialize};
@@ -9,13 +8,46 @@ use crate::history::stable_fingerprint;
 use super::{
     EcosystemPublishCatalog, HeadlessPlaytestRecord, LitdGamePackageRecord, LitdWorldProject,
     ProjectLifecycleRecord, PublishedGameRecord,
-    mcp_project_tools_litdworld_archive::{inspect_litdworld_archive, write_litdworld_archive},
+    mcp_project_aster_store::{
+        AsterJsonSpec, read_json_record, read_json_record_optional, write_json_record,
+    },
     mcp_project_tools_validation::{validate_path, validate_project_file, validate_project_state},
 };
 
 pub const MCP_PROJECT_STATE_SCHEMA: &str = "litd.mcp.project_tools.state.v1";
 pub const MCP_PROJECT_LEDGER_SCHEMA: &str = "litd.mcp.project_tools.ledger.v1";
 pub const ECOSYSTEM_PUBLISH_CATALOG_SCHEMA: &str = "litd.ecosystem.publish_catalog.v1";
+const MCP_PROJECT_STATE_SOURCE_OF_TRUTH: &str = "Calyx Aster MCP project/playtest/package state";
+const MCP_PROJECT_LEDGER_SOURCE_OF_TRUTH: &str = "Calyx Aster MCP project tool ledger";
+const ECOSYSTEM_PUBLISH_CATALOG_SOURCE_OF_TRUTH: &str = "Calyx Aster ecosystem publish catalog";
+const LITDWORLD_PROJECT_SPEC: AsterJsonSpec = AsterJsonSpec {
+    label: "litdworld_project",
+    collection: "litd_project_document",
+    row: b"mcp_project/litdworld/current",
+    column: b"litdworld_project_json",
+    format: "litdworld-json",
+};
+const MCP_PROJECT_STATE_SPEC: AsterJsonSpec = AsterJsonSpec {
+    label: "project_state",
+    collection: "litd_mcp_project_state",
+    row: b"mcp_project/state/current",
+    column: b"mcp_project_state_json",
+    format: "mcp-project-state-json",
+};
+const MCP_PROJECT_LEDGER_SPEC: AsterJsonSpec = AsterJsonSpec {
+    label: "project_tool_ledger",
+    collection: "litd_mcp_project_ledger",
+    row: b"mcp_project/tool_ledger/current",
+    column: b"mcp_project_tool_ledger_json",
+    format: "mcp-project-ledger-json",
+};
+const ECOSYSTEM_PUBLISH_CATALOG_SPEC: AsterJsonSpec = AsterJsonSpec {
+    label: "publish_catalog",
+    collection: "litd_ecosystem_publish_catalog",
+    row: b"mcp_project/publish_catalog/current",
+    column: b"ecosystem_publish_catalog_json",
+    format: "litd-publish-catalog-json",
+};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpProjectState {
@@ -95,7 +127,7 @@ impl McpProjectState {
             schema: MCP_PROJECT_STATE_SCHEMA.to_string(),
             issue: 926,
             state_id: state_id.into(),
-            source_of_truth: "MCP project/playtest/package state JSON".to_string(),
+            source_of_truth: MCP_PROJECT_STATE_SOURCE_OF_TRUTH.to_string(),
             update_count: 0,
             projects: Vec::new(),
             playtests: Vec::new(),
@@ -114,8 +146,10 @@ pub fn load_or_create_mcp_project_state(
     let path = path.as_ref();
     validate_path("state_path", path)?;
     let state_id = state_id.into();
-    if path.exists() {
-        let state = read_mcp_project_state(path)?.state;
+    if let Some(readback) =
+        read_json_record_optional(path, &MCP_PROJECT_STATE_SPEC, validate_mcp_project_state)?
+    {
+        let state = readback.value;
         if state.state_id != state_id {
             return Err(store_error("state_id", "state_id mismatch"));
         }
@@ -132,20 +166,18 @@ pub fn write_mcp_project_state(
     validate_mcp_project_state(state)?;
     let path = path.as_ref();
     validate_path("state_path", path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| store_error("state.parent", error))?;
-    }
-    let bytes =
-        serde_json::to_vec_pretty(state).map_err(|error| EngineError::SerializationFailed {
-            format: "mcp-project-state-json",
-            reason: format!("serialize project state: {error}"),
-        })?;
-    fs::write(path, &bytes).map_err(|error| store_error("state.write", error))?;
-    let readback = read_mcp_project_state(path)?;
-    if readback.state != *state {
-        return Err(store_error("state.readback", "state readback mismatch"));
-    }
-    Ok(readback)
+    let readback = write_json_record(
+        path,
+        &MCP_PROJECT_STATE_SPEC,
+        state,
+        validate_mcp_project_state,
+    )?;
+    readback_from_state(
+        Path::new(&readback.path),
+        readback.bytes,
+        readback.sha256,
+        readback.value,
+    )
 }
 
 pub fn read_mcp_project_state(
@@ -153,13 +185,13 @@ pub fn read_mcp_project_state(
 ) -> Result<McpProjectStateReadback, EngineError> {
     let path = path.as_ref();
     validate_path("state_path", path)?;
-    let bytes = fs::read(path).map_err(|error| store_error("state.read", error))?;
-    let state: McpProjectState =
-        serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
-            format: "mcp-project-state-json",
-            reason: format!("parse project state {}: {error}", path.display()),
-        })?;
-    readback_from_state(path, bytes.len() as u64, sha256_hex(&bytes), state)
+    let readback = read_json_record(path, &MCP_PROJECT_STATE_SPEC, validate_mcp_project_state)?;
+    readback_from_state(
+        Path::new(&readback.path),
+        readback.bytes,
+        readback.sha256,
+        readback.value,
+    )
 }
 
 pub fn write_litdworld_project(
@@ -169,52 +201,20 @@ pub fn write_litdworld_project(
     validate_project_file(project)?;
     let path = path.as_ref();
     validate_path("project_path", path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| store_error("project.parent", error))?;
-    }
-    if is_litdworld_json_path(path) {
-        let bytes = serde_json::to_vec_pretty(project).map_err(|error| {
-            EngineError::SerializationFailed {
-                format: "litdworld-json",
-                reason: format!("serialize litdworld project: {error}"),
-            }
-        })?;
-        let tmp_path = path.with_extension("litdworld.json.tmp");
-        fs::write(&tmp_path, &bytes).map_err(|error| store_error("project.write_tmp", error))?;
-        if path.exists() {
-            fs::remove_file(path).map_err(|error| store_error("project.replace", error))?;
-        }
-        fs::rename(&tmp_path, path).map_err(|error| store_error("project.rename", error))?;
-    } else {
-        write_litdworld_archive(path, project)?;
-    }
-    let readback = read_litdworld_project(path)?;
-    if readback != *project {
-        return Err(store_error("project.readback", "project readback mismatch"));
-    }
-    Ok(readback)
+    let readback = write_json_record(
+        path,
+        &LITDWORLD_PROJECT_SPEC,
+        project,
+        validate_project_file,
+    )?;
+    Ok(readback.value)
 }
 
 pub fn read_litdworld_project(path: impl AsRef<Path>) -> Result<LitdWorldProject, EngineError> {
     let path = path.as_ref();
     validate_path("project_path", path)?;
-    let project = if is_litdworld_json_path(path) {
-        let bytes = fs::read(path).map_err(|error| store_error("project.read", error))?;
-        serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
-            format: "litdworld-json",
-            reason: format!("parse project {}: {error}", path.display()),
-        })?
-    } else {
-        inspect_litdworld_archive(path)?.project
-    };
-    validate_project_file(&project)?;
-    Ok(project)
-}
-
-fn is_litdworld_json_path(path: &Path) -> bool {
-    path.file_name()
-        .and_then(|name| name.to_str())
-        .is_some_and(|name| name.ends_with(".litdworld.json"))
+    let readback = read_json_record(path, &LITDWORLD_PROJECT_SPEC, validate_project_file)?;
+    Ok(readback.value)
 }
 
 pub fn write_mcp_project_tool_ledger(
@@ -226,27 +226,25 @@ pub fn write_mcp_project_tool_ledger(
         schema: MCP_PROJECT_LEDGER_SCHEMA.to_string(),
         issue: 926,
         ledger_id: ledger_id.into(),
-        source_of_truth: "MCP project tool ledger JSON + project state JSON".to_string(),
+        source_of_truth: MCP_PROJECT_LEDGER_SOURCE_OF_TRUTH.to_string(),
         record_count: 1,
         records: vec![record],
     };
     validate_mcp_project_tool_ledger(&ledger)?;
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| store_error("ledger.parent", error))?;
-    }
-    let bytes =
-        serde_json::to_vec_pretty(&ledger).map_err(|error| EngineError::SerializationFailed {
-            format: "mcp-project-ledger-json",
-            reason: format!("serialize project ledger: {error}"),
-        })?;
-    fs::write(path, &bytes).map_err(|error| store_error("ledger.write", error))?;
-    let readback = read_mcp_project_tool_ledger(path)?;
-    if readback.ledger != ledger {
-        return Err(store_error("ledger.readback", "ledger readback mismatch"));
-    }
-    Ok(readback)
+    let readback = write_json_record(
+        path,
+        &MCP_PROJECT_LEDGER_SPEC,
+        &ledger,
+        validate_mcp_project_tool_ledger,
+    )?;
+    Ok(McpProjectToolLedgerReadback {
+        path: readback.path,
+        bytes: readback.bytes,
+        sha256: readback.sha256,
+        ledger: readback.value,
+    })
 }
 
 pub fn read_mcp_project_tool_ledger(
@@ -254,18 +252,16 @@ pub fn read_mcp_project_tool_ledger(
 ) -> Result<McpProjectToolLedgerReadback, EngineError> {
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
-    let bytes = fs::read(path).map_err(|error| store_error("ledger.read", error))?;
-    let ledger: McpProjectToolLedger =
-        serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
-            format: "mcp-project-ledger-json",
-            reason: format!("parse project ledger {}: {error}", path.display()),
-        })?;
-    validate_mcp_project_tool_ledger(&ledger)?;
+    let readback = read_json_record(
+        path,
+        &MCP_PROJECT_LEDGER_SPEC,
+        validate_mcp_project_tool_ledger,
+    )?;
     Ok(McpProjectToolLedgerReadback {
-        path: path.display().to_string(),
-        bytes: bytes.len() as u64,
-        sha256: sha256_hex(&bytes),
-        ledger,
+        path: readback.path,
+        bytes: readback.bytes,
+        sha256: readback.sha256,
+        ledger: readback.value,
     })
 }
 
@@ -276,8 +272,12 @@ pub fn load_or_create_publish_catalog(
     let path = path.as_ref();
     validate_path("catalog_path", path)?;
     let catalog_id = catalog_id.into();
-    if path.exists() {
-        let catalog = read_publish_catalog(path)?.catalog;
+    if let Some(readback) = read_json_record_optional(
+        path,
+        &ECOSYSTEM_PUBLISH_CATALOG_SPEC,
+        validate_publish_catalog,
+    )? {
+        let catalog = readback.value;
         if catalog.catalog_id != catalog_id {
             return Err(store_error(
                 "publish_catalog.catalog_id",
@@ -290,7 +290,7 @@ pub fn load_or_create_publish_catalog(
             schema: ECOSYSTEM_PUBLISH_CATALOG_SCHEMA.to_string(),
             issue: 1156,
             catalog_id,
-            source_of_truth: "Local LitD ecosystem publish catalog JSON".to_string(),
+            source_of_truth: ECOSYSTEM_PUBLISH_CATALOG_SOURCE_OF_TRUTH.to_string(),
             entry_count: 0,
             entries: Vec::new(),
         };
@@ -306,29 +306,18 @@ pub fn write_publish_catalog(
     validate_publish_catalog(catalog)?;
     let path = path.as_ref();
     validate_path("catalog_path", path)?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| store_error("publish_catalog.parent", error))?;
-    }
-    let bytes =
-        serde_json::to_vec_pretty(catalog).map_err(|error| EngineError::SerializationFailed {
-            format: "litd-publish-catalog-json",
-            reason: format!("serialize publish catalog: {error}"),
-        })?;
-    let tmp_path = path.with_extension("publish-catalog.json.tmp");
-    fs::write(&tmp_path, &bytes)
-        .map_err(|error| store_error("publish_catalog.write_tmp", error))?;
-    if path.exists() {
-        fs::remove_file(path).map_err(|error| store_error("publish_catalog.replace", error))?;
-    }
-    fs::rename(&tmp_path, path).map_err(|error| store_error("publish_catalog.rename", error))?;
-    let readback = read_publish_catalog(path)?;
-    if readback.catalog != *catalog {
-        return Err(store_error(
-            "publish_catalog.readback",
-            "publish catalog readback mismatch",
-        ));
-    }
-    Ok(readback)
+    let readback = write_json_record(
+        path,
+        &ECOSYSTEM_PUBLISH_CATALOG_SPEC,
+        catalog,
+        validate_publish_catalog,
+    )?;
+    Ok(EcosystemPublishCatalogReadback {
+        path: readback.path,
+        bytes: readback.bytes,
+        sha256: readback.sha256,
+        catalog: readback.value,
+    })
 }
 
 pub fn read_publish_catalog(
@@ -336,18 +325,16 @@ pub fn read_publish_catalog(
 ) -> Result<EcosystemPublishCatalogReadback, EngineError> {
     let path = path.as_ref();
     validate_path("catalog_path", path)?;
-    let bytes = fs::read(path).map_err(|error| store_error("publish_catalog.read", error))?;
-    let catalog: EcosystemPublishCatalog =
-        serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
-            format: "litd-publish-catalog-json",
-            reason: format!("parse publish catalog {}: {error}", path.display()),
-        })?;
-    validate_publish_catalog(&catalog)?;
+    let readback = read_json_record(
+        path,
+        &ECOSYSTEM_PUBLISH_CATALOG_SPEC,
+        validate_publish_catalog,
+    )?;
     Ok(EcosystemPublishCatalogReadback {
-        path: path.display().to_string(),
-        bytes: bytes.len() as u64,
-        sha256: sha256_hex(&bytes),
-        catalog,
+        path: readback.path,
+        bytes: readback.bytes,
+        sha256: readback.sha256,
+        catalog: readback.value,
     })
 }
 
@@ -355,7 +342,7 @@ pub fn validate_mcp_project_state(state: &McpProjectState) -> Result<(), EngineE
     if state.schema != MCP_PROJECT_STATE_SCHEMA
         || state.issue != 926
         || state.state_id.trim().is_empty()
-        || state.source_of_truth.trim().is_empty()
+        || state.source_of_truth != MCP_PROJECT_STATE_SOURCE_OF_TRUTH
     {
         return Err(store_error(
             "state",
@@ -369,6 +356,7 @@ pub fn validate_mcp_project_tool_ledger(ledger: &McpProjectToolLedger) -> Result
     if ledger.schema != MCP_PROJECT_LEDGER_SCHEMA
         || ledger.issue != 926
         || ledger.ledger_id.trim().is_empty()
+        || ledger.source_of_truth != MCP_PROJECT_LEDGER_SOURCE_OF_TRUTH
         || ledger.record_count != ledger.records.len()
         || ledger.records.is_empty()
     {
@@ -415,7 +403,7 @@ fn validate_publish_catalog(catalog: &EcosystemPublishCatalog) -> Result<(), Eng
     if catalog.schema != ECOSYSTEM_PUBLISH_CATALOG_SCHEMA
         || catalog.issue != 1156
         || catalog.catalog_id.trim().is_empty()
-        || catalog.source_of_truth != "Local LitD ecosystem publish catalog JSON"
+        || catalog.source_of_truth != ECOSYSTEM_PUBLISH_CATALOG_SOURCE_OF_TRUTH
         || catalog.entry_count != catalog.entries.len()
     {
         return Err(store_error(

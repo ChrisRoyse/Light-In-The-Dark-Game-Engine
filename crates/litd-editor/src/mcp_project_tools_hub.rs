@@ -153,7 +153,7 @@ pub(super) fn open_hub_launcher(
     Ok(McpProjectToolCallReadback {
         tool_name: route.tool_name,
         operation_id: route.operation_id,
-        source_of_truth: "Hub launcher state JSON + publish catalog JSON + install manifest JSON"
+        source_of_truth: "Calyx Aster hub launcher state + publish catalog + install manifest"
             .to_string(),
         result: json!({ "hub_state_readback": hub_readback }),
         state_readback,

@@ -133,8 +133,7 @@ pub fn validate_multiplayer_state(state: &MultiplayerSessionState) -> Result<(),
     if state.schema != super::mcp_project_multiplayer_types::MULTIPLAYER_SESSION_STATE_SCHEMA
         || state.issue != 1038
         || state.state_id.trim().is_empty()
-        || state.source_of_truth
-            != "Local multiplayer lobbies, authoritative servers, parties, joins, and matchmaking tickets JSON"
+        || state.source_of_truth != "Calyx Aster multiplayer session state"
         || state.hub_state_path.trim().is_empty()
         || state.install_manifest_path.trim().is_empty()
         || state.lobby_count != state.lobbies.len()

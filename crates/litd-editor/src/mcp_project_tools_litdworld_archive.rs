@@ -1,17 +1,13 @@
 use std::{
     fs,
-    fs::File,
-    io::{Cursor, Read, Write},
+    io::{Cursor, Read},
     path::Path,
 };
 
-use litd_engine::{EngineError, VERSION};
+use litd_engine::EngineError;
 use litd_hash::sha256_hex;
 use serde::{Deserialize, Serialize};
-use zip::{
-    CompressionMethod, ZipArchive, ZipWriter,
-    write::{FileOptions, SimpleFileOptions},
-};
+use zip::{CompressionMethod, ZipArchive};
 
 use super::{
     LitdWorldProject, MCP_LITDWORLD_SOURCE_OF_TRUTH,
@@ -78,59 +74,6 @@ struct AggregateInput<'a> {
     document_fingerprint: &'a str,
 }
 
-pub fn write_litdworld_archive(path: &Path, project: &LitdWorldProject) -> Result<(), EngineError> {
-    validate_project_file(project)?;
-    let project_bytes =
-        serde_json::to_vec_pretty(project).map_err(|error| EngineError::SerializationFailed {
-            format: "litdworld-project-json",
-            reason: format!("serialize archive project entry: {error}"),
-        })?;
-    let manifest = manifest_for_project(project, &project_bytes)?;
-    let manifest_bytes =
-        serde_json::to_vec_pretty(&manifest).map_err(|error| EngineError::SerializationFailed {
-            format: "litdworld-manifest-json",
-            reason: format!("serialize archive manifest: {error}"),
-        })?;
-    let tmp_path = path.with_extension("litdworld.tmp");
-    let file = File::create(&tmp_path).map_err(|error| {
-        archive_error(
-            "archive.create_tmp",
-            format!("{}: {error}", tmp_path.display()),
-        )
-    })?;
-    let mut writer = ZipWriter::new(file);
-    let options: FileOptions<'_, ()> = SimpleFileOptions::default()
-        .compression_method(CompressionMethod::Deflated)
-        .unix_permissions(0o644);
-    writer
-        .start_file(MANIFEST_ENTRY, options)
-        .map_err(|error| archive_error("archive.write_manifest_header", error))?;
-    writer
-        .write_all(&manifest_bytes)
-        .map_err(|error| archive_error("archive.write_manifest", error))?;
-    writer
-        .start_file(PROJECT_ENTRY, options)
-        .map_err(|error| archive_error("archive.write_project_header", error))?;
-    writer
-        .write_all(&project_bytes)
-        .map_err(|error| archive_error("archive.write_project", error))?;
-    writer
-        .finish()
-        .map_err(|error| archive_error("archive.finish", error))?;
-    if path.exists() {
-        fs::remove_file(path).map_err(|error| {
-            archive_error("archive.replace", format!("{}: {error}", path.display()))
-        })?;
-    }
-    fs::rename(&tmp_path, path).map_err(|error| {
-        archive_error(
-            "archive.rename",
-            format!("{} -> {}: {error}", tmp_path.display(), path.display()),
-        )
-    })?;
-    Ok(())
-}
-
 pub fn inspect_litdworld_archive(
     path: impl AsRef<Path>,
 ) -> Result<LitdWorldArchiveReadback, EngineError> {
@@ -182,39 +125,6 @@ pub fn inspect_litdworld_archive(
         zip_entries: names,
         manifest,
         project,
-    })
-}
-
-fn manifest_for_project(
-    project: &LitdWorldProject,
-    project_bytes: &[u8],
-) -> Result<LitdWorldArchiveManifest, EngineError> {
-    let project_sha256 = sha256_hex(project_bytes);
-    let aggregate_sha256 = aggregate_sha256(
-        VERSION,
-        project_bytes.len(),
-        &project_sha256,
-        &project.document_fingerprint,
-    )?;
-    Ok(LitdWorldArchiveManifest {
-        schema: LITDWORLD_ARCHIVE_SCHEMA.to_string(),
-        issue: 1316,
-        archive_format: ARCHIVE_FORMAT.to_string(),
-        archive_version: ARCHIVE_VERSION.to_string(),
-        compression: "deflate".to_string(),
-        engine_version: VERSION.to_string(),
-        min_engine_version: MIN_ENGINE_VERSION.to_string(),
-        project_entry: PROJECT_ENTRY.to_string(),
-        project_bytes: project_bytes.len(),
-        project_sha256: project_sha256.clone(),
-        document_fingerprint: project.document_fingerprint.clone(),
-        aggregate_sha256,
-        entries: vec![LitdWorldArchiveEntry {
-            path: PROJECT_ENTRY.to_string(),
-            bytes: project_bytes.len(),
-            sha256: project_sha256,
-            media_type: "application/vnd.litd.world-project+json".to_string(),
-        }],
     })
 }
 

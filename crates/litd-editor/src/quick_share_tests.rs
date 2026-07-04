@@ -44,10 +44,9 @@ fn issue1187_quick_share_source_of_truth_fsv() {
         .unwrap()
         .unwrap();
     let parsed = parse_quick_share_ledger(&ledger_readback.bytes).unwrap();
-    let ledger_disk = fs::read(&ledger_path).unwrap();
     let package_disk = fs::read(&package_path).unwrap();
 
-    assert_eq!(ledger_disk, ledger_writeback.bytes);
+    assert!(!ledger_path.exists());
     assert_eq!(ledger_readback.bytes, ledger_writeback.bytes);
     assert_eq!(package_disk.len(), writeback.bytes);
     assert_eq!(sha256_hex(&package_disk), writeback.sha256);
