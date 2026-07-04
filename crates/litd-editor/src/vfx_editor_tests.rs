@@ -1,4 +1,7 @@
 use super::*;
+use litd_engine::render::vfx::{
+    VFX_EFFECT_SCHEMA_VERSION, VfxEffectDescriptor, read_effect_from_content_store,
+};
 
 #[test]
 fn vfx_editor_saves_and_renders_real_preview_artifacts() {
@@ -14,12 +17,19 @@ fn vfx_editor_saves_and_renders_real_preview_artifacts() {
     let save = runtime.save_effect().unwrap();
     let preview = runtime.refresh_preview().unwrap();
     let after = runtime.evidence();
-    let object_bytes = fs::read(&save.object_path).unwrap();
+    let descriptor = VfxEffectDescriptor::new(
+        save.effect_id.clone(),
+        VFX_EFFECT_SCHEMA_VERSION,
+        save.digest.clone(),
+        save.bytes,
+    )
+    .unwrap();
+    let object_readback = read_effect_from_content_store(&root, &descriptor).unwrap();
     let image_bytes = fs::read(&preview.image_path).unwrap();
     println!(
         "issue748 happy after object={} object_sha={} image={} image_sha={} particles={} draw_calls={} lit={:.6}",
         save.object_path,
-        sha256_hex(&object_bytes),
+        object_readback.sha256,
         preview.image_path,
         sha256_hex(&image_bytes),
         preview.drawn_particles,
@@ -28,7 +38,8 @@ fn vfx_editor_saves_and_renders_real_preview_artifacts() {
     );
 
     assert_eq!(save.effect_id, "editor.vfx.fireball");
-    assert_eq!(save.sha256, sha256_hex(&object_bytes));
+    assert_eq!(save.sha256, object_readback.sha256);
+    assert_eq!(save.bytes, object_readback.bytes);
     assert_eq!(preview.image_sha256, sha256_hex(&image_bytes));
     assert!(preview.image_bytes > 0);
     assert!(preview.drawn_particles > 0);

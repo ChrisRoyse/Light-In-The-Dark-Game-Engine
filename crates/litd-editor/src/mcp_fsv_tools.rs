@@ -126,7 +126,8 @@ fn read_artifacts(
         issue: 927,
         tool_name: route.tool_name,
         operation_id: route.operation_id,
-        source_of_truth: "physical artifact files read through typed domain readers".to_string(),
+        source_of_truth: "typed domain readers over physical artifact files and Calyx Aster vault rows"
+            .to_string(),
         artifact_count: readbacks.len(),
         aggregate_sha256,
         artifacts: readbacks,
@@ -136,6 +137,14 @@ fn read_artifacts(
 fn read_artifact(artifact: &FsvArtifactRequest) -> Result<FsvArtifactReadback, EngineError> {
     let path = Path::new(&artifact.path);
     let (bytes, sha256, summary) = match artifact.kind {
+        FsvArtifactKind::WorldDocument => {
+            let readback = read_mcp_world_document(path)?;
+            (readback.bytes, readback.sha256.clone(), summary(readback)?)
+        }
+        FsvArtifactKind::WorldLedger => {
+            let readback = read_mcp_world_tool_ledger(path)?;
+            (readback.bytes, readback.sha256.clone(), summary(readback)?)
+        }
         FsvArtifactKind::ObjectDocument => {
             let readback = read_mcp_object_document(path)?;
             (readback.bytes, readback.sha256.clone(), summary(readback)?)
@@ -214,8 +223,6 @@ fn read_artifact(artifact: &FsvArtifactRequest) -> Result<FsvArtifactReadback, E
             let raw = fs::read(path).map_err(|error| invalid_mcp_fsv("artifact.read", error))?;
             let sha256 = sha256_hex(&raw);
             let summary = match other {
-                FsvArtifactKind::WorldDocument => summary(read_mcp_world_document(path)?)?,
-                FsvArtifactKind::WorldLedger => summary(read_mcp_world_tool_ledger(path)?)?,
                 FsvArtifactKind::TriggerState => summary(read_mcp_trigger_state(path)?)?,
                 FsvArtifactKind::SoundRecord => summary(read_mcp_sound_record(path)?)?,
                 FsvArtifactKind::SoundRuntime => summary(read_mcp_sound_runtime(path)?)?,
@@ -231,6 +238,9 @@ fn read_artifact(artifact: &FsvArtifactRequest) -> Result<FsvArtifactReadback, E
                 FsvArtifactKind::AssetLedger => summary(read_mcp_asset_tool_ledger(path)?)?,
                 FsvArtifactKind::ProjectState => summary(read_mcp_project_state(path)?)?,
                 FsvArtifactKind::ProjectLedger => summary(read_mcp_project_tool_ledger(path)?)?,
+                FsvArtifactKind::WorldDocument | FsvArtifactKind::WorldLedger => {
+                    unreachable!("handled above")
+                }
                 FsvArtifactKind::ObjectDocument
                 | FsvArtifactKind::ObjectLedger
                 | FsvArtifactKind::LitdWorld

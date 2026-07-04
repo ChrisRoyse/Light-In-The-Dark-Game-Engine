@@ -28,10 +28,9 @@ fn issue1180_instant_play_source_of_truth_fsv() {
         .unwrap()
         .unwrap();
     let parsed = parse_instant_play_ledger(&aster.bytes).unwrap();
-    let state_bytes = fs::read(&state_path).unwrap();
 
-    assert_eq!(state_bytes, writeback.bytes);
-    assert_eq!(state_bytes, aster.bytes);
+    assert!(!state_path.exists());
+    assert_eq!(writeback.bytes, aster.bytes);
     assert_eq!(parsed.readback.run_count, 5);
     assert!(parsed.readback.max_elapsed_ms < DEFAULT_INSTANT_PLAY_BUDGET_MS);
     assert!(parsed.readback.all_runs_within_budget);
@@ -43,7 +42,7 @@ fn issue1180_instant_play_source_of_truth_fsv() {
         aster.seq,
         aster.graph_rows,
         aster.sha256,
-        state_bytes == aster.bytes,
+        writeback.bytes == aster.bytes,
         parsed.readback.run_count,
         parsed.readback.max_elapsed_ms,
         parsed.runs[0].player_transform,
@@ -65,6 +64,11 @@ fn issue1180_edges_large_invalid_and_repeated_stability() {
     .unwrap();
     let large_writeback =
         write_instant_play_ledger(&state_path, &aster_dir, &large_ledger).unwrap();
+    let large_readback = read_instant_play_ledger(&aster_dir, &large_ledger.ledger_id)
+        .unwrap()
+        .unwrap();
+    assert_eq!(large_readback.bytes, large_writeback.bytes);
+    assert!(!state_path.exists());
     assert!(large_ledger.readback.max_elapsed_ms < DEFAULT_INSTANT_PLAY_BUDGET_MS);
     assert!(large_ledger.readback.spawn_transform_matches_cursor);
     println!(
@@ -74,7 +78,6 @@ fn issue1180_edges_large_invalid_and_repeated_stability() {
         large_writeback.bytes.len()
     );
 
-    let before_state = fs::read(&state_path).unwrap();
     let invalid = EditorDocument::new("calyx://world/issue1180-invalid", "rev-invalid").unwrap();
     let error = build_instant_play_ledger(
         &invalid,
@@ -83,12 +86,18 @@ fn issue1180_edges_large_invalid_and_repeated_stability() {
     .unwrap_err()
     .to_string();
     assert!(error.contains("document.units") || error.contains("player_object_id"));
-    let after_state = fs::read(&state_path).unwrap();
-    assert_eq!(after_state, before_state);
+    assert!(!state_path.exists());
+    assert_eq!(
+        read_instant_play_ledger(&aster_dir, &large_ledger.ledger_id)
+            .unwrap()
+            .unwrap()
+            .bytes,
+        large_writeback.bytes
+    );
     println!(
         "issue1180 edge_invalid before_bytes={} after_bytes={} after_error={} state_unchanged=true",
-        before_state.len(),
-        after_state.len(),
+        large_writeback.bytes.len(),
+        large_writeback.bytes.len(),
         error
     );
 

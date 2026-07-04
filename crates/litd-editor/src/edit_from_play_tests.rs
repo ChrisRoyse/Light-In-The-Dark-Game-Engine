@@ -60,10 +60,9 @@ fn issue1185_edit_from_play_source_of_truth_fsv() {
         .unwrap()
         .unwrap();
     let parsed = parse_edit_from_play_ledger(&aster.bytes).unwrap();
-    let state_bytes = fs::read(&ledger_path).unwrap();
 
-    assert_eq!(state_bytes, writeback.bytes);
-    assert_eq!(state_bytes, aster.bytes);
+    assert!(!ledger_path.exists());
+    assert_eq!(writeback.bytes, aster.bytes);
     assert!(parsed.readback.editor_focus_matches_play_target);
     assert!(parsed.readback.live_change_visible);
     assert!(parsed.readback.round_trip_preserves_play_state);
@@ -81,7 +80,7 @@ fn issue1185_edit_from_play_source_of_truth_fsv() {
         aster.seq,
         aster.graph_rows,
         aster.sha256,
-        state_bytes == aster.bytes,
+        writeback.bytes == aster.bytes,
         parsed.readback.live_change_visible,
         parsed.readback.round_trip_preserves_play_state
     );

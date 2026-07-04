@@ -13,9 +13,9 @@ mod workload;
 
 pub use content_store::{
     VFX_EFFECT_DIGEST_ALGORITHM, VFX_EFFECT_MEDIA_TYPE, VFX_EFFECT_STORE_PREFIX,
-    VfxEffectDescriptor, VfxEffectStoreReadback, VfxEffectStoreWriteback,
-    effect_store_relative_path, read_effect_from_content_store, validate_effect_descriptor,
-    write_effect_to_content_store,
+    VfxEffectDescriptor, VfxEffectStoreCount, VfxEffectStoreReadback, VfxEffectStoreWriteback,
+    count_effects_in_content_store, effect_store_relative_path, read_effect_from_content_store,
+    validate_effect_descriptor, write_effect_to_content_store,
 };
 pub use cue::{
     VfxRenderCue, VfxRenderCueSourceKind, VfxResolvedRenderCue, resolve_render_cue_effect,

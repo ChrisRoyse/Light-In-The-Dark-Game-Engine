@@ -20,7 +20,7 @@ use crate::{
     mcp_render_tools::{SET_PBR_MATERIAL_TOOL, call_mcp_render_tool},
     mcp_story_tools::{UPSERT_LORE_CONTEXT_TOOL, call_mcp_story_tool},
     mcp_trigger_tools::{UPSERT_VARIABLE_TOOL, call_mcp_trigger_tool},
-    mcp_world_tools::read_mcp_world_document,
+    mcp_world_tools::{read_mcp_world_document, write_mcp_world_document},
 };
 
 use super::*;
@@ -139,9 +139,9 @@ struct ArtifactPaths {
 
 fn write_artifacts(root: &Path) -> ArtifactPaths {
     let document = fixture_document();
-    let world = root.join("world-document.json");
+    let world = root.join("world-document-aster");
     let object = root.join("object-document-aster");
-    fs::write(&world, serde_json::to_vec_pretty(&document).unwrap()).unwrap();
+    write_mcp_world_document(&world, &document).unwrap();
     read_mcp_world_document(&world).unwrap();
     call_mcp_object_tool(
         APPLY_OBJECT_DELTA_TOOL,

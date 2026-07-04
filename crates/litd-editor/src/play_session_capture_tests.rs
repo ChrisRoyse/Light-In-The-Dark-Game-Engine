@@ -47,9 +47,8 @@ fn issue1186_session_capture_source_of_truth_fsv() {
         .unwrap()
         .unwrap();
     let parsed = parse_play_session_capture_ledger(&aster.bytes).unwrap();
-    let state_bytes = fs::read(&ledger_path).unwrap();
-    assert_eq!(state_bytes, writeback.bytes);
-    assert_eq!(state_bytes, aster.bytes);
+    assert!(!ledger_path.exists());
+    assert_eq!(writeback.bytes, aster.bytes);
     assert_eq!(parsed.active_variant_id, "b");
     assert!(parsed.readback.replay_final_hash_matches);
     assert!(parsed.readback.restart_matches_full_replay);
@@ -63,7 +62,7 @@ fn issue1186_session_capture_source_of_truth_fsv() {
         aster.seq,
         aster.graph_rows,
         aster.sha256,
-        state_bytes == aster.bytes,
+        writeback.bytes == aster.bytes,
         writeback.cell_key,
         writeback.index_key
     );

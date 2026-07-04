@@ -1,33 +1,24 @@
-use std::{fs, fs::File, io::Write, path::Path};
+use std::{fs, path::Path};
 
 use litd_engine::math::{Transform, Vec3};
 use litd_hash::sha256_hex;
 use serde_json::{Value, json};
-use zip::{
-    CompressionMethod, ZipWriter,
-    write::{FileOptions, SimpleFileOptions},
-};
 
 use crate::{
     fsv_support,
     history::{EditorDocument, EditorObject},
     mcp_project_tools::{
-        LITDWORLD_ARCHIVE_SCHEMA, MCP_LITDWORLD_SOURCE_OF_TRUTH, NEW_OPEN_SAVE_TOOL,
-        ProjectLifecycleAction, call_mcp_project_tool, inspect_litdworld_archive,
-        read_litdworld_project,
+        MCP_LITDWORLD_SOURCE_OF_TRUTH, NEW_OPEN_SAVE_TOOL, ProjectLifecycleAction,
+        call_mcp_project_tool, read_litdworld_project,
     },
 };
-
-const MANIFEST_ENTRY: &str = "manifest.json";
-const PROJECT_ENTRY: &str = "project.json";
 
 #[test]
 fn issue1316_litdworld_paths_are_verified_archives() {
     let (run, root) =
         fsv_support::artifact_dir("issue1316_litdworld_archive", "manual/workspace").unwrap();
     let state_path = root.join("project-state.json");
-    let project_path = root.join("ashen-reach.litdworld");
-    let legacy_json_path = root.join("legacy-explicit.litdworld.json");
+    let project_path = root.join("ashen-reach.litdworld-aster");
     let document = fixture_document();
     let expected_document_fingerprint = crate::history::stable_fingerprint(&document).unwrap();
 
@@ -45,7 +36,6 @@ fn issue1316_litdworld_paths_are_verified_archives() {
         ),
     )
     .unwrap();
-    let archive = inspect_litdworld_archive(&project_path).unwrap();
     let opened = call_mcp_project_tool(
         NEW_OPEN_SAVE_TOOL,
         lifecycle_args(
@@ -61,22 +51,13 @@ fn issue1316_litdworld_paths_are_verified_archives() {
     let read_project = read_litdworld_project(&project_path).unwrap();
     let after = file_state(&state_path, &project_path);
     println!(
-        "issue1316 happy after {} archive={}",
-        after,
-        serde_json::to_string(&archive).unwrap()
+        "issue1316 happy after {} project_source={}",
+        after, read_project.source_of_truth
     );
 
-    assert_eq!(archive.zip_magic, "PK0304");
-    assert_eq!(archive.zip_entry_count, 2);
-    assert_eq!(archive.manifest.schema, LITDWORLD_ARCHIVE_SCHEMA);
-    assert_eq!(archive.manifest.project_entry, PROJECT_ENTRY);
     assert_eq!(
-        archive.project.source_of_truth,
+        read_project.source_of_truth,
         MCP_LITDWORLD_SOURCE_OF_TRUTH
-    );
-    assert_eq!(
-        archive.manifest.document_fingerprint,
-        expected_document_fingerprint
     );
     assert_eq!(
         read_project.document_fingerprint,
@@ -84,88 +65,39 @@ fn issue1316_litdworld_paths_are_verified_archives() {
     );
     assert_eq!(saved.state_readback.project_count, 1);
     assert_eq!(opened.state_readback.project_count, 1);
-
-    call_mcp_project_tool(
-        NEW_OPEN_SAVE_TOOL,
-        lifecycle_args(
-            &state_path,
-            &root,
-            &legacy_json_path,
-            ProjectLifecycleAction::SaveSnapshot,
-            Some(document),
-            "issue1316-legacy-save",
-        ),
-    )
-    .unwrap();
-    let legacy_bytes = fs::read(&legacy_json_path).unwrap();
-    let legacy_project = read_litdworld_project(&legacy_json_path).unwrap();
-    assert_eq!(legacy_bytes.first(), Some(&b'{'));
-    assert_eq!(
-        legacy_project.document_fingerprint,
-        expected_document_fingerprint
-    );
+    assert!(project_path.is_dir());
+    assert!(!project_path.is_file());
 
     let plain_json_edge = run_edge(
         &root,
         "plain-json-dot-litdworld",
-        |path| fs::write(path, &legacy_bytes).unwrap(),
-        "archive.signature",
+        |path| fs::write(path, b"{\"schema\":\"legacy-litdworld-json\"}").unwrap(),
+        "Aster vault directory",
     );
     let missing_project_edge = run_edge(
         &root,
         "missing-project-entry",
-        |path| {
-            let manifest_bytes = serde_json::to_vec_pretty(&archive.manifest).unwrap();
-            write_zip(path, &[(MANIFEST_ENTRY, manifest_bytes)]).unwrap();
-        },
-        "archive.entries",
-    );
-    let stale_manifest_edge = run_edge(
-        &root,
-        "stale-project-hash",
-        |path| {
-            let manifest_bytes = serde_json::to_vec_pretty(&archive.manifest).unwrap();
-            let mut tampered = archive.project.clone();
-            tampered.title = "Tampered Ashen Reach".to_string();
-            let project_bytes = serde_json::to_vec_pretty(&tampered).unwrap();
-            write_zip(
-                path,
-                &[
-                    (MANIFEST_ENTRY, manifest_bytes),
-                    (PROJECT_ENTRY, project_bytes),
-                ],
-            )
-            .unwrap();
-        },
-        "manifest.project_sha256",
+        |path| fs::create_dir_all(path).unwrap(),
+        "record missing from Aster vault",
     );
 
     let report = json!({
         "issue": 1316,
-        "source_of_truth": "physical .litdworld ZIP bytes plus MCP project state JSON readback",
+        "source_of_truth": "Calyx Aster LitD project document plus MCP project state readback",
         "happy_path": {
             "before": before,
             "after": after,
             "project_path": project_path,
-            "project_sha256": archive.sha256,
-            "zip_magic": archive.zip_magic,
-            "zip_entries": archive.zip_entries,
-            "manifest": archive.manifest,
+            "project_path_is_dir": project_path.is_dir(),
+            "project_path_is_file": project_path.is_file(),
+            "project_source_of_truth": read_project.source_of_truth,
             "saved_project_count": saved.state_readback.project_count,
             "opened_project_count": opened.state_readback.project_count,
             "document_fingerprint": read_project.document_fingerprint,
         },
-        "legacy_json_explicit_path": {
-            "path": legacy_json_path,
-            "first_byte": String::from_utf8_lossy(&legacy_bytes[0..1]).to_string(),
-            "bytes": legacy_bytes.len(),
-            "sha256": sha256_hex(&legacy_bytes),
-            "document_fingerprint": legacy_project.document_fingerprint,
-        },
         "edges": [
             plain_json_edge,
             missing_project_edge,
-            stale_manifest_edge,
         ],
     });
     let readback = run.write_report(&report).unwrap();
@@ -175,7 +107,7 @@ fn issue1316_litdworld_paths_are_verified_archives() {
         readback.sha256,
         readback.latest_manifest_path.display()
     );
-    assert_eq!(readback.json["happy_path"]["zip_magic"], "PK0304");
+    assert_eq!(readback.json["happy_path"]["project_path_is_dir"], true);
     assert_eq!(readback.manifest["report_sha256"], readback.sha256);
 }
 
@@ -280,18 +212,4 @@ fn file_state(state_path: &Path, project_path: &Path) -> Value {
             bytes.iter().take(4).map(|byte| format!("{byte:02x}")).collect::<String>()
         }).unwrap_or_default(),
     })
-}
-
-fn write_zip(path: &Path, entries: &[(&str, Vec<u8>)]) -> zip::result::ZipResult<()> {
-    let file = File::create(path)?;
-    let mut writer = ZipWriter::new(file);
-    let options: FileOptions<'_, ()> = SimpleFileOptions::default()
-        .compression_method(CompressionMethod::Deflated)
-        .unix_permissions(0o644);
-    for (name, bytes) in entries {
-        writer.start_file(*name, options)?;
-        writer.write_all(bytes)?;
-    }
-    writer.finish()?;
-    Ok(())
 }

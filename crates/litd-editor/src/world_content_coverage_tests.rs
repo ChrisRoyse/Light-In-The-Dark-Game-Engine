@@ -167,7 +167,7 @@ fn coverage_ledger_persists_to_aster_and_reads_back() {
     assert_eq!(readback.graph_rows, 2);
     assert_eq!(readback.report_count, 1);
     assert_eq!(readback.finding_count, 3);
-    assert_eq!(fs::read(&state_path).unwrap(), readback.bytes);
+    assert!(!state_path.exists());
     let parsed = parse_world_content_coverage_ledger(&readback.bytes).unwrap();
     assert_eq!(parsed.reports[0].status, WorldCoverageStatus::Findings);
     println!(

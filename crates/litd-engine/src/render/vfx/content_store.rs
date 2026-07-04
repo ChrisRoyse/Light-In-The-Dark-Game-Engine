@@ -1,5 +1,7 @@
 use std::path::{Path, PathBuf};
 
+use calyx_aster::{cf::ColumnFamily, plain_column::PlainColumn, vault::AsterVault};
+use calyx_core::{SystemClock, VaultId};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -19,6 +21,7 @@ const VFX_CONTENT_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FCD";
 const VFX_CONTENT_VAULT_PURPOSE: &[u8] = b"litd-engine-vfx-content-issue1363";
 const VFX_CONTENT_COLLECTION: &str = "litd_engine_vfx_content";
 const VFX_CONTENT_COLUMN: &[u8] = b"effect_json";
+const VFX_CONTENT_COUNT_LIMIT: usize = 10_000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VfxEffectDescriptor {
@@ -46,6 +49,15 @@ pub struct VfxEffectStoreWriteback {
     pub object_path: PathBuf,
     pub deduplicated: bool,
     pub readback: VfxEffectStoreReadback,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VfxEffectStoreCount {
+    pub vault_dir: PathBuf,
+    pub seq: u64,
+    pub graph_rows: usize,
+    pub effect_count: usize,
+    pub row_keys: Vec<String>,
 }
 
 impl VfxEffectDescriptor {
@@ -201,6 +213,45 @@ pub fn read_effect_from_content_store(
     })
 }
 
+pub fn count_effects_in_content_store(
+    root: impl AsRef<Path>,
+) -> Result<VfxEffectStoreCount, EngineError> {
+    let root = root.as_ref();
+    validate_store_root(root)?;
+    if !root.exists() {
+        return Ok(VfxEffectStoreCount {
+            vault_dir: root.to_path_buf(),
+            seq: 0,
+            graph_rows: 0,
+            effect_count: 0,
+            row_keys: Vec::new(),
+        });
+    }
+    let vault = open_content_vault(root)?;
+    let seq = vault.latest_seq();
+    let column = PlainColumn::new(&vault, VFX_CONTENT_COLLECTION)
+        .map_err(|error| invalid_vfx_error("content_store.count.column", error.to_string()))?;
+    let rows = column
+        .scan_column(seq, VFX_CONTENT_COLUMN, VFX_CONTENT_COUNT_LIMIT)
+        .map_err(|error| {
+            invalid_vfx_error("content_store.count.column_scan", error.to_string())
+        })?;
+    let graph_rows = vault
+        .scan_cf_at(seq, ColumnFamily::Graph)
+        .map_err(|error| invalid_vfx_error("content_store.count.graph_scan", error.to_string()))?
+        .len();
+    Ok(VfxEffectStoreCount {
+        vault_dir: root.to_path_buf(),
+        seq,
+        graph_rows,
+        effect_count: rows.len(),
+        row_keys: rows
+            .into_iter()
+            .map(|cell| String::from_utf8_lossy(&cell.row).to_string())
+            .collect(),
+    })
+}
+
 pub fn validate_effect_descriptor(descriptor: &VfxEffectDescriptor) -> Result<String, EngineError> {
     if descriptor.media_type != VFX_EFFECT_MEDIA_TYPE {
         return invalid_vfx(
@@ -321,6 +372,19 @@ fn has_existing_object(root: &Path, sha256: &str) -> Result<bool, EngineError> {
     read_calyx_json_bytes(&effect_object_spec(root, &row))
         .map(|readback| readback.is_some())
         .map_err(|error| invalid_vfx_error("content_store.exists", error))
+}
+
+fn open_content_vault(root: &Path) -> Result<AsterVault<SystemClock>, EngineError> {
+    let vault_id = VFX_CONTENT_VAULT_ID
+        .parse::<VaultId>()
+        .map_err(|error| invalid_vfx_error("content_store.vault_id", error.to_string()))?;
+    AsterVault::open(
+        root,
+        vault_id,
+        VFX_CONTENT_VAULT_PURPOSE.to_vec(),
+        Default::default(),
+    )
+    .map_err(|error| invalid_vfx_error("content_store.open", error.to_string()))
 }
 
 fn digest_sha256(digest: &str) -> Result<String, EngineError> {

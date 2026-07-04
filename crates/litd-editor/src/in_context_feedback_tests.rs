@@ -79,9 +79,8 @@ fn issue1184_context_feedback_source_of_truth_fsv() {
         .unwrap()
         .unwrap();
     let parsed = parse_context_feedback_ledger(&aster.bytes).unwrap();
-    let state_bytes = fs::read(&ledger_path).unwrap();
-    assert_eq!(state_bytes, writeback.bytes);
-    assert_eq!(state_bytes, aster.bytes);
+    assert!(!ledger_path.exists());
+    assert_eq!(writeback.bytes, aster.bytes);
     assert_eq!(parsed.readback.feedback_count, 2);
     assert_eq!(parsed.readback.screenshot_count, 2);
     assert!(parsed.readback.latest_sextant_self_found);
@@ -115,7 +114,7 @@ fn issue1184_context_feedback_source_of_truth_fsv() {
         aster.seq,
         aster.graph_rows,
         aster.sha256,
-        state_bytes == aster.bytes,
+        writeback.bytes == aster.bytes,
         writeback.cell_key,
         writeback.index_key,
         latest.screenshot.sha256

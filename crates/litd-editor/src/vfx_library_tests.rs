@@ -1,6 +1,8 @@
 use std::fs;
 
-use litd_engine::render::vfx::write_effect_to_content_store;
+use litd_engine::render::vfx::{
+    count_effects_in_content_store, write_effect_to_content_store,
+};
 
 use super::*;
 use crate::vfx_text_generation::{VfxTextGenerationRequest, generate_vfx_text_proposal};
@@ -29,8 +31,11 @@ fn vfx_library_search_dedup_and_edges_read_real_state() {
         ),
         generated_input(&root, &store_root, "lightning-a", "a lightning bolt strike"),
     ];
-    let before_objects = count_store_objects(&store_root);
-    println!("issue750 library before store_objects={before_objects}");
+    let before_objects = count_effects_in_content_store(&store_root).unwrap();
+    println!(
+        "issue750 library before store_objects={} graph_rows={}",
+        before_objects.effect_count, before_objects.graph_rows
+    );
 
     let index = build_vfx_library_index(&store_root, "issue750-library-index", inputs).unwrap();
     let search = search_vfx_library(
@@ -56,10 +61,11 @@ fn vfx_library_search_dedup_and_edges_read_real_state() {
         .unwrap()
         .expect("library ledger should exist");
     let parsed = parse_vfx_library_ledger(&readback.bytes).unwrap();
-    let after_objects = count_store_objects(&store_root);
+    let after_objects = count_effects_in_content_store(&store_root).unwrap();
     println!(
-        "issue750 library after store_objects={} assets={} top_hit={} status={:?} no_match={:?} dedup_pairs={} ledger_sha={}",
-        after_objects,
+        "issue750 library after store_objects={} store_graph_rows={} assets={} top_hit={} status={:?} no_match={:?} dedup_pairs={} ledger_sha={}",
+        after_objects.effect_count,
+        after_objects.graph_rows,
         parsed.index.asset_count,
         search.hits[0].asset_id,
         search.status,
@@ -68,8 +74,8 @@ fn vfx_library_search_dedup_and_edges_read_real_state() {
         readback.sha256
     );
 
-    assert_eq!(before_objects, 3);
-    assert_eq!(after_objects, 3);
+    assert_eq!(before_objects.effect_count, 3);
+    assert_eq!(after_objects.effect_count, 3);
     assert_eq!(search.status, VfxLibrarySearchStatus::Matched);
     assert_eq!(search.hits[0].asset_id, "fire-a");
     assert_eq!(no_match.status, VfxLibrarySearchStatus::NoMatches);
@@ -129,25 +135,4 @@ fn request(id: &str, query: &str) -> VfxLibrarySearchRequest {
         limit: 8,
         requested_by: "litd-editor-vfx-library-test".to_string(),
     }
-}
-
-fn count_store_objects(root: &Path) -> usize {
-    let object_root = root.join("particles").join("sha256");
-    if !object_root.exists() {
-        return 0;
-    }
-    let mut count = 0;
-    let mut stack = vec![object_root];
-    while let Some(path) = stack.pop() {
-        for entry in fs::read_dir(path).unwrap() {
-            let entry = entry.unwrap();
-            let path = entry.path();
-            if path.is_dir() {
-                stack.push(path);
-            } else {
-                count += 1;
-            }
-        }
-    }
-    count
 }

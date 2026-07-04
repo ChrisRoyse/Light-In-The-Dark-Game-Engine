@@ -30,10 +30,9 @@ fn issue1181_live_hot_reload_source_of_truth_fsv() {
         .unwrap()
         .unwrap();
     let parsed = parse_live_hot_reload_ledger(&aster.bytes).unwrap();
-    let state_bytes = fs::read(&state_path).unwrap();
 
-    assert_eq!(state_bytes, writeback.bytes);
-    assert_eq!(state_bytes, aster.bytes);
+    assert!(!state_path.exists());
+    assert_eq!(writeback.bytes, aster.bytes);
     assert_eq!(parsed.readback.patch_count, 3);
     assert_eq!(parsed.readback.applied_live_count, 3);
     assert_eq!(parsed.readback.deferred_structural_count, 0);
@@ -53,7 +52,7 @@ fn issue1181_live_hot_reload_source_of_truth_fsv() {
         aster.seq,
         aster.graph_rows,
         aster.sha256,
-        state_bytes == aster.bytes,
+        writeback.bytes == aster.bytes,
         parsed.readback.applied_live_count,
         parsed.readback.final_generation,
         parsed.readback.final_runtime_state_hash,
@@ -74,8 +73,13 @@ fn issue1181_edges_defer_structural_and_keep_rapid_reloads_stable() {
         happy_request("issue1181-structural-edge", vec![structural_patch()]),
     )
     .unwrap();
-    write_live_hot_reload_ledger(&state_path, &aster_dir, &structural).unwrap();
-    let before_state = fs::read(&state_path).unwrap();
+    let structural_writeback =
+        write_live_hot_reload_ledger(&state_path, &aster_dir, &structural).unwrap();
+    let structural_aster = read_live_hot_reload_ledger(&aster_dir, &structural.ledger_id)
+        .unwrap()
+        .unwrap();
+    assert_eq!(structural_writeback.bytes, structural_aster.bytes);
+    assert!(!state_path.exists());
     assert_eq!(structural.readback.applied_live_count, 0);
     assert_eq!(structural.readback.deferred_structural_count, 1);
     assert_eq!(structural.readback.final_generation, 0);
@@ -88,7 +92,7 @@ fn issue1181_edges_defer_structural_and_keep_rapid_reloads_stable() {
         "issue1181 edge_structural before_generation=0 after_generation={} notice={} state_bytes={}",
         structural.readback.final_generation,
         structural.steps[0].notice_code.as_deref().unwrap(),
-        before_state.len()
+        structural_writeback.bytes.len()
     );
 
     let rapid = build_live_hot_reload_ledger(
@@ -120,8 +124,14 @@ fn issue1181_edges_defer_structural_and_keep_rapid_reloads_stable() {
     let error = write_live_hot_reload_ledger(&state_path, &aster_dir, &bad)
         .unwrap_err()
         .to_string();
-    let after_failed_write = fs::read(&state_path).unwrap();
-    assert_eq!(after_failed_write, rapid_writeback.bytes);
+    assert!(!state_path.exists());
+    assert_eq!(
+        read_live_hot_reload_ledger(&aster_dir, &rapid.ledger_id)
+            .unwrap()
+            .unwrap()
+            .bytes,
+        rapid_writeback.bytes
+    );
     assert!(error.contains("editor.live_hot_reload.step.safe"));
     println!(
         "issue1181 edge_position before_preserved=true after_error={} state_unchanged=true",

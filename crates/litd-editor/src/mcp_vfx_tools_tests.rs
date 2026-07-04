@@ -1,7 +1,8 @@
 use std::{fs, path::Path};
 
 use litd_engine::render::vfx::{
-    VfxRenderCueSourceKind, read_effect_from_content_store, validate_effect_descriptor,
+    VfxRenderCueSourceKind, count_effects_in_content_store, read_effect_from_content_store,
+    validate_effect_descriptor,
 };
 use serde_json::json;
 
@@ -101,6 +102,7 @@ fn issue922_vfx_mcp_tools_author_attach_and_read_real_state() {
     let after = state(&store_root, &ledger_path);
     println!("issue922 after {after}");
     assert_eq!(after["store_objects"], 2);
+    assert_eq!(after["store_graph_rows"], 4);
     assert_eq!(after["ledger_exists"], true);
 }
 
@@ -182,24 +184,13 @@ fn issue922_vfx_mcp_tools_edges_fail_closed_without_writing() {
 }
 
 fn state(store_root: &Path, ledger_path: &Path) -> serde_json::Value {
+    let store = count_effects_in_content_store(store_root).unwrap();
     json!({
-        "store_objects": count_store_objects(store_root),
+        "store_objects": store.effect_count,
+        "store_graph_rows": store.graph_rows,
         "ledger_exists": ledger_path.exists(),
         "ledger_bytes": fs::metadata(ledger_path).map(|metadata| metadata.len()).unwrap_or(0)
     })
-}
-
-fn count_store_objects(store_root: &Path) -> usize {
-    let particles = store_root.join("particles").join("sha256");
-    if !particles.exists() {
-        return 0;
-    }
-    fs::read_dir(particles)
-        .unwrap()
-        .filter_map(Result::ok)
-        .flat_map(|prefix| fs::read_dir(prefix.path()).unwrap().filter_map(Result::ok))
-        .filter(|entry| entry.path().is_file())
-        .count()
 }
 
 fn reset_root(root: &Path) {

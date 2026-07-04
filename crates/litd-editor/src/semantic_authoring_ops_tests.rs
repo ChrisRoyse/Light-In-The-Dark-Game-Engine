@@ -184,9 +184,8 @@ fn ledger_persists_to_aster_and_reads_back() {
         .unwrap()
         .unwrap();
     let parsed = parse_semantic_authoring_ops_ledger(&readback.bytes).unwrap();
-    let disk = fs::read(&state_path).unwrap();
 
-    assert_eq!(disk, writeback.bytes);
+    assert!(!state_path.exists());
     assert_eq!(readback.bytes, writeback.bytes);
     assert_eq!(parsed.report_count, 2);
     assert_eq!(
@@ -199,7 +198,7 @@ fn ledger_persists_to_aster_and_reads_back() {
         parsed.report_count,
         readback.graph_rows,
         readback.sha256,
-        disk.len()
+        readback.bytes.len()
     );
 }
 

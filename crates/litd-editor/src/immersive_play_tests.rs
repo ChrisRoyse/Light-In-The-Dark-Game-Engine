@@ -31,10 +31,9 @@ fn issue1182_immersive_play_source_of_truth_fsv() {
         .unwrap()
         .unwrap();
     let parsed = parse_immersive_play_ledger(&aster.bytes).unwrap();
-    let state_bytes = fs::read(&state_path).unwrap();
 
-    assert_eq!(state_bytes, writeback.bytes);
-    assert_eq!(state_bytes, aster.bytes);
+    assert!(!state_path.exists());
+    assert_eq!(writeback.bytes, aster.bytes);
     assert!(parsed.readback.render_active);
     assert!(parsed.readback.hud_active);
     assert!(parsed.readback.input_active);
@@ -53,7 +52,7 @@ fn issue1182_immersive_play_source_of_truth_fsv() {
         aster.seq,
         aster.graph_rows,
         aster.sha256,
-        state_bytes == aster.bytes,
+        writeback.bytes == aster.bytes,
         parsed.readback.render_active,
         parsed.readback.hud_active,
         parsed.readback.input_active,
@@ -77,10 +76,10 @@ fn issue1182_edge_cases_fail_closed_without_mutating_state() {
     )
     .unwrap();
     write_immersive_play_ledger(&state_path, &aster_dir, &ledger).unwrap();
-    let before_state = fs::read(&state_path).unwrap();
     let before_aster = read_immersive_play_ledger(&aster_dir, &ledger.ledger_id)
         .unwrap()
         .unwrap();
+    assert!(!state_path.exists());
 
     let mut bad_exit = happy_request(&document, "issue1182-edge-bad-exit");
     bad_exit.editor_after_exit.active_panel = "object_inspector".to_string();
@@ -88,7 +87,7 @@ fn issue1182_edge_cases_fail_closed_without_mutating_state() {
         .unwrap_err()
         .to_string();
     assert!(exit_error.contains("editor.immersive_play.exit"));
-    assert_eq!(fs::read(&state_path).unwrap(), before_state);
+    assert!(!state_path.exists());
     assert_eq!(
         read_immersive_play_ledger(&aster_dir, &ledger.ledger_id)
             .unwrap()
@@ -98,7 +97,7 @@ fn issue1182_edge_cases_fail_closed_without_mutating_state() {
     );
     println!(
         "issue1182 edge_exit before_bytes={} after_error={} state_unchanged=true",
-        before_state.len(),
+        before_aster.bytes.len(),
         exit_error
     );
 
@@ -108,7 +107,14 @@ fn issue1182_edge_cases_fail_closed_without_mutating_state() {
         .unwrap_err()
         .to_string();
     assert!(pause_error.contains("editor.immersive_play.pause"));
-    assert_eq!(fs::read(&state_path).unwrap(), before_state);
+    assert!(!state_path.exists());
+    assert_eq!(
+        read_immersive_play_ledger(&aster_dir, &ledger.ledger_id)
+            .unwrap()
+            .unwrap()
+            .bytes,
+        before_aster.bytes
+    );
     println!(
         "issue1182 edge_pause before_hash={} after_error={} state_unchanged=true",
         ledger.pause.simulation_fingerprint_before_pause, pause_error
@@ -121,7 +127,14 @@ fn issue1182_edge_cases_fail_closed_without_mutating_state() {
         .unwrap_err()
         .to_string();
     assert!(display_error.contains("editor.immersive_play.display.entered_fullscreen"));
-    assert_eq!(fs::read(&state_path).unwrap(), before_state);
+    assert!(!state_path.exists());
+    assert_eq!(
+        read_immersive_play_ledger(&aster_dir, &ledger.ledger_id)
+            .unwrap()
+            .unwrap()
+            .bytes,
+        before_aster.bytes
+    );
     println!(
         "issue1182 edge_display before_monitor=0/1 after_error={} state_unchanged=true",
         display_error

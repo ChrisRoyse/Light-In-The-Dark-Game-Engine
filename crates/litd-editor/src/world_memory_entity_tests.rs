@@ -140,9 +140,8 @@ fn index_and_constellation_rows_persist_to_aster_and_read_back() {
         .unwrap()
         .unwrap();
     let unit = parse_world_memory_constellation(&unit_row.bytes).unwrap();
-    let disk = fs::read(&state_path).unwrap();
 
-    assert_eq!(disk, writeback.bytes);
+    assert!(!state_path.exists());
     assert_eq!(readback.bytes, writeback.bytes);
     assert_eq!(readback.constellation_rows.len(), index.constellation_count);
     assert_eq!(unit.source_kind, WorldMemorySourceKind::Unit);

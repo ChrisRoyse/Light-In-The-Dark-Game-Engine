@@ -81,7 +81,7 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
     assert_eq!(foliage.tileset_id, "stylized_nature_ed11_v1");
     assert_eq!(
         foliage.source_relative_path,
-        "crates/litd-editor/assets/foliage/stylized_nature_ed11_v1.json"
+        "calyx-aster:tmp/litd-editor-foliage-config-aster"
     );
     assert_eq!(
         foliage.source_sha256,

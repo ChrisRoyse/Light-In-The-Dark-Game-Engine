@@ -53,8 +53,7 @@ fn issue1188_human_loop_source_of_truth_fsv() {
         .unwrap()
         .unwrap();
     let parsed_tool = parse_human_loop_ledger(&tool_readback.bytes).unwrap();
-    let tool_disk = fs::read(&tool_state).unwrap();
-    assert_eq!(tool_disk, tool_writeback.bytes);
+    assert!(!tool_state.exists());
     assert_eq!(tool_readback.bytes, tool_writeback.bytes);
     assert_eq!(parsed_tool.readback.human_feedback_count, 1);
     assert_eq!(parsed_tool.readback.agent_verdict_count, 1);
@@ -101,7 +100,7 @@ fn issue1188_human_loop_source_of_truth_fsv() {
     let parity =
         compare_human_loop_gui_tool_parity(&parsed_gui.readback, &parsed_tool.readback).unwrap();
 
-    assert_eq!(fs::read(&gui_state).unwrap(), gui_writeback.bytes);
+    assert!(!gui_state.exists());
     assert_eq!(gui_readback.bytes, gui_writeback.bytes);
     assert!(parity.parity);
     assert!(parity.mismatched_fields.is_empty());

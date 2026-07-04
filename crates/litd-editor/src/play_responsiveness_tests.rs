@@ -40,9 +40,8 @@ fn issue1183_responsiveness_source_of_truth_fsv() {
         .unwrap()
         .unwrap();
     let parsed = parse_play_responsiveness_ledger(&aster.bytes).unwrap();
-    let state_bytes = fs::read(&ledger_path).unwrap();
-    assert_eq!(state_bytes, writeback.bytes);
-    assert_eq!(state_bytes, aster.bytes);
+    assert!(!ledger_path.exists());
+    assert_eq!(writeback.bytes, aster.bytes);
     assert_eq!(parsed.readback.run_count, 2);
     assert_eq!(parsed.readback.input_count, 4);
     assert_eq!(parsed.readback.over_100ms_count, 0);
@@ -54,7 +53,7 @@ fn issue1183_responsiveness_source_of_truth_fsv() {
         aster.seq,
         aster.graph_rows,
         aster.sha256,
-        state_bytes == aster.bytes,
+        writeback.bytes == aster.bytes,
         aster.input_count,
         parsed.readback.max_input_to_reaction_ms,
         aster.overlay_non_perturbing

@@ -609,7 +609,7 @@ fn object_record_fields(object: &EditorObject) -> Result<StructuredRecord, Engin
     );
     fields.insert(
         "kind".to_string(),
-        StructuredValue::Text(object.kind.clone()),
+        StructuredValue::Text(canonical_structured_object_kind(object)?),
     );
     fields.insert(
         "display_name".to_string(),
@@ -635,6 +635,25 @@ fn object_record_fields(object: &EditorObject) -> Result<StructuredRecord, Engin
     );
     StructuredRecord::new("game_object", fields)
         .map_err(|error| store_error("document.structured_record", error.to_string()))
+}
+
+fn canonical_structured_object_kind(object: &EditorObject) -> Result<String, EngineError> {
+    let canonical = match object.kind.as_str() {
+        "Unit" | "Hero" | "Destructible" | "Doodad" => "unit",
+        "Item" => "item",
+        "Ability" | "Buff" => "ability",
+        "Upgrade" | "Tech" | "GameplayConstant" | "GameplayTable" => "upgrade",
+        other => {
+            return Err(store_error(
+                "document.structured_kind",
+                format!(
+                    "object {} kind {other} cannot be represented by Calyx structured object buckets [unit,item,ability,upgrade]",
+                    object.id
+                ),
+            ));
+        }
+    };
+    Ok(canonical.to_string())
 }
 
 fn stats_signature(object: &EditorObject) -> String {
