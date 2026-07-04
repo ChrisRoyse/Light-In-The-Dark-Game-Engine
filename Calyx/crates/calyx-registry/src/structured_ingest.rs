@@ -10,6 +10,7 @@ use calyx_ledger::{ActorId, PayloadBuilder, RedactionPolicy, SubjectId};
 use serde::Serialize;
 use serde_json::json;
 
+use crate::structured_anchor::extract_structured_anchors;
 use crate::{IngestMicrobatchController, IngestPanelReadout, Registry};
 
 pub const STRUCTURED_INGEST_ACTOR: &str = "calyx-registry-structured-ingest";
@@ -92,6 +93,26 @@ where
             "structured.panel_version".to_string(),
             panel.version.to_string(),
         );
+        let anchor_extraction = extract_structured_anchors(record)?;
+        metadata.insert(
+            "structured.anchor_count".to_string(),
+            anchor_extraction.anchors.len().to_string(),
+        );
+        if !anchor_extraction.anchors.is_empty() {
+            metadata.insert(
+                "structured.anchor_kinds".to_string(),
+                anchor_extraction
+                    .anchors
+                    .iter()
+                    .map(|anchor| anchor.kind.grounding_key())
+                    .collect::<Vec<_>>()
+                    .join(","),
+            );
+            metadata.insert(
+                "structured.anchor_groups".to_string(),
+                anchor_extraction.groups.join(","),
+            );
+        }
         constellations.push(Constellation {
             cx_id,
             vault_id: vault.vault_id(),
@@ -115,16 +136,16 @@ where
                 ),
             ]),
             metadata,
-            anchors: Vec::new(),
-            provenance: LedgerRef {
-                seq: vault.latest_seq().saturating_add(1),
-                hash: [0; 32],
-            },
             flags: CxFlags {
-                ungrounded: true,
+                ungrounded: anchor_extraction.anchors.is_empty(),
                 degraded: false,
                 novel_region: false,
                 redacted_input: false,
+            },
+            anchors: anchor_extraction.anchors,
+            provenance: LedgerRef {
+                seq: vault.latest_seq().saturating_add(1),
+                hash: [0; 32],
             },
         });
     }
@@ -464,6 +485,23 @@ fn ledger_payload(
                 records
                     .iter()
                     .map(|record| record.entity_type.as_str())
+                    .collect::<Vec<_>>()
+            ),
+        )
+        .insert_u64(
+            "anchor_count",
+            constellations
+                .iter()
+                .map(|cx| cx.anchors.len() as u64)
+                .sum::<u64>(),
+        )
+        .insert_value(
+            "anchor_kind",
+            json!(
+                constellations
+                    .iter()
+                    .flat_map(|cx| cx.anchors.iter())
+                    .map(|anchor| anchor.kind.grounding_key())
                     .collect::<Vec<_>>()
             ),
         )

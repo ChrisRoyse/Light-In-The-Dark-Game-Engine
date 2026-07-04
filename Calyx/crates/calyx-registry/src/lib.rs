@@ -18,6 +18,7 @@ pub mod placement;
 pub mod profile;
 pub mod runtime;
 pub mod spec;
+pub(crate) mod structured_anchor;
 pub mod structured_hot_reload;
 pub mod structured_ingest;
 pub mod structured_lens_maximizer;

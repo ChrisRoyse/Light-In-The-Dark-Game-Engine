@@ -398,6 +398,15 @@ fn batch_mixed_existing_and_new_rows_still_fails_loud_when_runtime_is_missing() 
 fn anchor_label_kind_round_trips() {
     let kind = parse_anchor_kind("label:positive").unwrap();
     assert_eq!(kind, AnchorKind::Label("positive".to_string()));
+    assert_eq!(parse_anchor_kind("reward").unwrap(), AnchorKind::Reward);
+    assert_eq!(
+        parse_anchor_kind("recurrence").unwrap(),
+        AnchorKind::Recurrence
+    );
+    assert_eq!(
+        parse_anchor_kind("test_pass").unwrap(),
+        AnchorKind::TestPass
+    );
     let anchor = Anchor {
         kind,
         value: AnchorValue::Enum("positive".to_string()),
