@@ -3,8 +3,8 @@ use calyx_core::{CalyxError, Lens, Panel, QuantPolicy, Result, SlotShape, SlotSt
 use crate::frozen::FrozenLensContract;
 use crate::spec::{LensRuntime, LensSpec, default_recall_delta};
 use crate::{
-    AlgorithmicLens, BooleanLens, CategoricalOneHotLens, HashedFeatureLens, OrdinalLens,
-    RecordVectorLens, ReferenceGraphLens, Registry, ScalarFieldLens, SetBagLens,
+    AlgorithmicLens, BooleanLens, CategoricalOneHotLens, DerivedFeatureLens, HashedFeatureLens,
+    OrdinalLens, RecordVectorLens, ReferenceGraphLens, Registry, ScalarFieldLens, SetBagLens,
 };
 
 use super::{
@@ -86,6 +86,12 @@ pub fn materialize_panel_template(
                 contract.clone(),
                 spec_from_contract(spec, runtime, &contract),
             )?,
+            MaterializedAlgorithmicLens::DerivedFeature(lens) => registry
+                .register_frozen_with_spec(
+                    lens,
+                    contract.clone(),
+                    spec_from_contract(spec, runtime, &contract),
+                )?,
         };
         slot.lens_id = lens_id;
         slot.quant = QuantPolicy::turboquant_default();
@@ -114,6 +120,7 @@ enum MaterializedAlgorithmicLens {
     HashedFeature(HashedFeatureLens),
     ReferenceGraph(ReferenceGraphLens),
     SetBag(SetBagLens),
+    DerivedFeature(DerivedFeatureLens),
 }
 
 impl MaterializedAlgorithmicLens {
@@ -128,6 +135,7 @@ impl MaterializedAlgorithmicLens {
             Self::HashedFeature(lens) => lens.contract(),
             Self::ReferenceGraph(lens) => lens.contract(),
             Self::SetBag(lens) => lens.contract(),
+            Self::DerivedFeature(lens) => lens.contract(),
         }
     }
 
@@ -159,6 +167,9 @@ impl MaterializedAlgorithmicLens {
             },
             Self::SetBag(_) => LensRuntime::Algorithmic {
                 kind: "structured-set-bag".to_string(),
+            },
+            Self::DerivedFeature(_) => LensRuntime::Algorithmic {
+                kind: "structured-derived-feature".to_string(),
             },
         }
     }
@@ -247,6 +258,12 @@ fn materialize_algorithmic_content_lens(
             vocabulary.clone(),
             separator.clone(),
         )?),
+        AlgorithmicPanelLens::DerivedFeature { formula } => {
+            MaterializedAlgorithmicLens::DerivedFeature(DerivedFeatureLens::new(
+                &spec.name,
+                formula.clone(),
+            )?)
+        }
         AlgorithmicPanelLens::TemporalRecent
         | AlgorithmicPanelLens::TemporalPeriodic
         | AlgorithmicPanelLens::TemporalPositional => {
@@ -282,6 +299,9 @@ fn materialize_algorithmic_content_lens(
             ensure_lens_matches_slot(template, spec, lens)?
         }
         MaterializedAlgorithmicLens::SetBag(lens) => {
+            ensure_lens_matches_slot(template, spec, lens)?
+        }
+        MaterializedAlgorithmicLens::DerivedFeature(lens) => {
             ensure_lens_matches_slot(template, spec, lens)?
         }
     }

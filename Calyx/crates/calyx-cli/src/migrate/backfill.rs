@@ -383,6 +383,11 @@ fn measure_algorithmic(
                 fields.join(",")
             )));
         }
+        AlgorithmicPanelLens::DerivedFeature { .. } => {
+            return Err(errors::backfill_incomplete(
+                "structured derived feature cannot be measured from text chunk backfill",
+            ));
+        }
     })
 }
 

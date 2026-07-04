@@ -9,6 +9,7 @@ use calyx_core::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::runtime::structured_derived_feature::DerivedFeatureFormula;
 use crate::runtime::structured_record_vector::RecordVectorField;
 use crate::runtime::structured_reference_graph::ReferenceGraphEdge;
 use crate::runtime::structured_scalar::ScalarFieldNormalization;
@@ -83,6 +84,9 @@ pub enum AlgorithmicPanelLens {
         fields: Vec<String>,
         vocabulary: Vec<String>,
         separator: String,
+    },
+    DerivedFeature {
+        formula: DerivedFeatureFormula,
     },
 }
 
