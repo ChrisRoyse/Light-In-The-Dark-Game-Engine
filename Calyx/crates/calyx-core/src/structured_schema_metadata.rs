@@ -349,6 +349,7 @@ const OBJECT_GAME_OBJECT_METADATA: &[StructuredEntityLensMetadata] = &[
                 "arcane_sanctum",
                 "barracks",
                 "field_medicine",
+                "keep",
             ],
             separator: "|",
         },

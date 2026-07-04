@@ -55,10 +55,7 @@ fn issue1316_litdworld_paths_are_verified_archives() {
         after, read_project.source_of_truth
     );
 
-    assert_eq!(
-        read_project.source_of_truth,
-        MCP_LITDWORLD_SOURCE_OF_TRUTH
-    );
+    assert_eq!(read_project.source_of_truth, MCP_LITDWORLD_SOURCE_OF_TRUTH);
     assert_eq!(
         read_project.document_fingerprint,
         expected_document_fingerprint

@@ -233,9 +233,7 @@ pub fn count_effects_in_content_store(
         .map_err(|error| invalid_vfx_error("content_store.count.column", error.to_string()))?;
     let rows = column
         .scan_column(seq, VFX_CONTENT_COLUMN, VFX_CONTENT_COUNT_LIMIT)
-        .map_err(|error| {
-            invalid_vfx_error("content_store.count.column_scan", error.to_string())
-        })?;
+        .map_err(|error| invalid_vfx_error("content_store.count.column_scan", error.to_string()))?;
     let graph_rows = vault
         .scan_cf_at(seq, ColumnFamily::Graph)
         .map_err(|error| invalid_vfx_error("content_store.count.graph_scan", error.to_string()))?

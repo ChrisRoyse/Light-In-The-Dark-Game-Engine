@@ -594,11 +594,19 @@ fn object_records(document: &EditorDocument) -> Result<Vec<StructuredRecord>, En
             "object document must contain at least one object for Calyx ingest",
         ));
     }
-    document
+    let records = document
         .objects
         .values()
+        .filter(|object| object.kind != "World")
         .map(object_record_fields)
-        .collect()
+        .collect::<Result<Vec<_>, _>>()?;
+    if records.is_empty() {
+        return Err(store_error(
+            "document.objects",
+            "object document must contain at least one supported gameplay object for Calyx ingest",
+        ));
+    }
+    Ok(records)
 }
 
 fn object_record_fields(object: &EditorObject) -> Result<StructuredRecord, EngineError> {
@@ -689,14 +697,16 @@ fn tech_refs_signature(object: &EditorObject) -> String {
         .properties
         .iter()
         .filter(|(key, _)| key.contains("tech") || key.contains("requires"))
-        .map(|(key, value)| format!("{key}={value}"))
-        .collect::<Vec<_>>()
-        .join("|");
-    if refs.is_empty() {
-        "none".to_string()
-    } else {
-        refs
-    }
+        .flat_map(|(_, value)| {
+            value
+                .split(['|', ',', ';', ' '])
+                .map(str::trim)
+                .filter(|value| !value.is_empty() && *value != "none")
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        })
+        .collect::<Vec<_>>();
+    refs.join("|")
 }
 
 fn object_row_key(object: &EditorObject) -> Vec<u8> {

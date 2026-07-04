@@ -114,6 +114,16 @@ pub struct McpProjectToolLedgerReadback {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LitdWorldProjectReadback {
+    pub path: String,
+    pub bytes: u64,
+    pub sha256: String,
+    pub project: LitdWorldProject,
+    pub seq: u64,
+    pub graph_rows: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EcosystemPublishCatalogReadback {
     pub path: String,
     pub bytes: u64,
@@ -215,6 +225,22 @@ pub fn read_litdworld_project(path: impl AsRef<Path>) -> Result<LitdWorldProject
     validate_path("project_path", path)?;
     let readback = read_json_record(path, &LITDWORLD_PROJECT_SPEC, validate_project_file)?;
     Ok(readback.value)
+}
+
+pub fn read_litdworld_project_readback(
+    path: impl AsRef<Path>,
+) -> Result<LitdWorldProjectReadback, EngineError> {
+    let path = path.as_ref();
+    validate_path("project_path", path)?;
+    let readback = read_json_record(path, &LITDWORLD_PROJECT_SPEC, validate_project_file)?;
+    Ok(LitdWorldProjectReadback {
+        path: readback.path,
+        bytes: readback.bytes,
+        sha256: readback.sha256,
+        project: readback.value,
+        seq: readback.seq,
+        graph_rows: readback.graph_rows,
+    })
 }
 
 pub fn write_mcp_project_tool_ledger(

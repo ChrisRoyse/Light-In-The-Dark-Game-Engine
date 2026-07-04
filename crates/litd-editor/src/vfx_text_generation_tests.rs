@@ -1,8 +1,6 @@
 use std::{fs, path::PathBuf};
 
-use litd_engine::render::vfx::{
-    count_effects_in_content_store, read_effect_from_content_store,
-};
+use litd_engine::render::vfx::{count_effects_in_content_store, read_effect_from_content_store};
 
 use super::*;
 
@@ -165,4 +163,3 @@ fn test_root(name: &str) -> PathBuf {
         .1
         .join(name)
 }
-

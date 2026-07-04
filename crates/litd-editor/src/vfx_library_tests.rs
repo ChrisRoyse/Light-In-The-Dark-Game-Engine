@@ -1,8 +1,6 @@
 use std::fs;
 
-use litd_engine::render::vfx::{
-    count_effects_in_content_store, write_effect_to_content_store,
-};
+use litd_engine::render::vfx::{count_effects_in_content_store, write_effect_to_content_store};
 
 use super::*;
 use crate::vfx_text_generation::{VfxTextGenerationRequest, generate_vfx_text_proposal};
