@@ -1,5 +1,5 @@
 use std::{
-    env, fs,
+    env,
     path::{Path, PathBuf},
 };
 
@@ -10,6 +10,7 @@ use litd_engine::EngineError;
 use crate::history::{autosave_record, stable_fingerprint};
 
 use super::*;
+use crate::editor_state_store::EditorStateStore;
 
 const AUTOSAVE_COLLECTION: &str = "litd_editor_autosave";
 const AUTOSAVE_COLUMN: &[u8] = b"autosave_snapshot_json";
@@ -50,37 +51,37 @@ impl EditorPreferencesStore {
                 reason: format!("serialize preferences: {error}"),
             }
         })?;
-        write_file_atomically(&self.preferences_path, &bytes)?;
-        let readback = fs::read(&self.preferences_path).map_err(|error| {
+        let store = EditorStateStore::new(self.preferences_path.clone());
+        let readback = store.put_preferences(&bytes)?;
+        let loaded = store.read_preferences()?.ok_or_else(|| {
             preferences_error(
                 "preferences.readback",
-                format!("read {}: {error}", self.preferences_path.display()),
+                "preferences missing after Aster put",
             )
         })?;
-        if readback != bytes {
+        if loaded != bytes {
             return invalid_preferences(
                 "preferences.readback",
-                "preferences file bytes changed between write and readback",
+                "preferences Aster bytes changed between write and readback",
             );
         }
         Ok(PreferenceFileReadback {
-            path: self.preferences_path.display().to_string(),
-            bytes: readback.len(),
+            path: readback.vault_dir,
+            bytes: readback.bytes,
             fingerprint: stable_fingerprint(preferences)?,
         })
     }
 
     pub fn load_preferences(&self) -> Result<EditorPreferences, EngineError> {
-        let bytes = fs::read(&self.preferences_path).map_err(|error| {
-            preferences_error(
-                "preferences.read",
-                format!("read {}: {error}", self.preferences_path.display()),
-            )
-        })?;
+        let bytes = EditorStateStore::new(self.preferences_path.clone())
+            .read_preferences()?
+            .ok_or_else(|| {
+                preferences_error("preferences.read", "preferences Aster row missing")
+            })?;
         let preferences = serde_json::from_slice::<EditorPreferences>(&bytes).map_err(|error| {
             EngineError::SerializationFailed {
                 format: "json",
-                reason: format!("parse {}: {error}", self.preferences_path.display()),
+                reason: format!("parse preferences from Aster: {error}"),
             }
         })?;
         preferences.validate()?;
@@ -294,49 +295,10 @@ fn env_path(name: &str, default: PathBuf) -> Result<PathBuf, EngineError> {
     }
 }
 
-fn write_file_atomically(path: &Path, bytes: &[u8]) -> Result<(), EngineError> {
-    if let Some(parent) = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-    {
-        fs::create_dir_all(parent).map_err(|error| {
-            preferences_error(
-                "file.mkdir",
-                format!("create {}: {error}", parent.display()),
-            )
-        })?;
-    }
-    let tmp_path = path.with_extension("json.tmp");
-    fs::write(&tmp_path, bytes).map_err(|error| {
-        preferences_error(
-            "file.write_tmp",
-            format!("write {}: {error}", tmp_path.display()),
-        )
-    })?;
-    if path.exists() {
-        fs::remove_file(path).map_err(|error| {
-            preferences_error(
-                "file.replace",
-                format!("remove {}: {error}", path.display()),
-            )
-        })?;
-    }
-    fs::rename(&tmp_path, path).map_err(|error| {
-        preferences_error(
-            "file.rename",
-            format!(
-                "rename {} -> {}: {error}",
-                tmp_path.display(),
-                path.display()
-            ),
-        )
-    })
-}
-
 fn default_preferences_path() -> PathBuf {
     workspace_root()
         .join("tmp")
-        .join("litd-editor-preferences.json")
+        .join("litd-editor-preferences-aster")
 }
 
 fn default_autosave_aster_dir() -> PathBuf {

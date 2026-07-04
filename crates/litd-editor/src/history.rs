@@ -11,6 +11,7 @@ pub use crate::clipboard::{
     ClipboardPasteOptions, ClipboardPasteReport, ClipboardPayload, ClipboardPlacement,
     ClipboardTransform, copy_selection, paste_clipboard, paste_clipboard_with_options,
 };
+use crate::editor_state_store::EditorStateStore;
 use crate::play::PlayCameraConfig;
 use crate::terrain_bulk_ops::{EditorTerrainCell, validate_terrain_cells};
 use crate::terrain_pathing::{
@@ -88,6 +89,10 @@ pub struct HistoryEntry {
     pub calyx_revision_id: String,
     pub before: EditorDocument,
     pub after: EditorDocument,
+    #[serde(default)]
+    pub before_snapshot_seq: Option<u64>,
+    #[serde(default)]
+    pub after_snapshot_seq: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -392,6 +397,38 @@ impl UndoRedoStack {
             calyx_revision_id: after.revision_id.clone(),
             before,
             after,
+            before_snapshot_seq: None,
+            after_snapshot_seq: None,
+        };
+        self.undo.push(entry);
+        self.redo.clear();
+        if self.undo.len() > self.max_entries {
+            self.undo.remove(0);
+        }
+        Ok(())
+    }
+
+    pub fn record_with_mvcc(
+        &mut self,
+        store: &EditorStateStore,
+        label: impl Into<String>,
+        before: EditorDocument,
+        after: EditorDocument,
+    ) -> Result<(), EngineError> {
+        before.validate()?;
+        after.validate()?;
+        if before.calyx_document_id != after.calyx_document_id {
+            return invalid_history("mvcc.document", "before and after document ids must match");
+        }
+        let before_seq = write_history_snapshot(store, &before)?;
+        let after_seq = write_history_snapshot(store, &after)?;
+        let entry = HistoryEntry {
+            label: label.into(),
+            calyx_revision_id: after.revision_id.clone(),
+            before,
+            after,
+            before_snapshot_seq: Some(before_seq),
+            after_snapshot_seq: Some(after_seq),
         };
         self.undo.push(entry);
         self.redo.clear();
@@ -418,6 +455,70 @@ impl UndoRedoStack {
         self.undo.push(entry.clone());
         Ok(Some(entry.label))
     }
+
+    pub fn undo_from_mvcc(
+        &mut self,
+        store: &EditorStateStore,
+        document: &mut EditorDocument,
+    ) -> Result<Option<String>, EngineError> {
+        let Some(entry) = self.undo.pop() else {
+            return Ok(None);
+        };
+        let seq = entry
+            .before_snapshot_seq
+            .ok_or_else(|| invalid_history_error("mvcc", "undo entry missing before seq"))?;
+        *document = read_history_snapshot(store, &entry.before.calyx_document_id, seq)?;
+        self.redo.push(entry.clone());
+        Ok(Some(entry.label))
+    }
+
+    pub fn redo_from_mvcc(
+        &mut self,
+        store: &EditorStateStore,
+        document: &mut EditorDocument,
+    ) -> Result<Option<String>, EngineError> {
+        let Some(entry) = self.redo.pop() else {
+            return Ok(None);
+        };
+        let seq = entry
+            .after_snapshot_seq
+            .ok_or_else(|| invalid_history_error("mvcc", "redo entry missing after seq"))?;
+        *document = read_history_snapshot(store, &entry.after.calyx_document_id, seq)?;
+        self.undo.push(entry.clone());
+        Ok(Some(entry.label))
+    }
+}
+
+fn write_history_snapshot(
+    store: &EditorStateStore,
+    document: &EditorDocument,
+) -> Result<u64, EngineError> {
+    let bytes =
+        serde_json::to_vec_pretty(document).map_err(|error| EngineError::SerializationFailed {
+            format: "json",
+            reason: format!("serialize history snapshot: {error}"),
+        })?;
+    Ok(store
+        .put_history_bytes(&document.calyx_document_id, &bytes)?
+        .seq)
+}
+
+fn read_history_snapshot(
+    store: &EditorStateStore,
+    document_id: &str,
+    seq: u64,
+) -> Result<EditorDocument, EngineError> {
+    let bytes = store
+        .read_history_bytes_at(document_id, seq)?
+        .ok_or_else(|| invalid_history_error("mvcc", "history snapshot missing"))?;
+    let document = serde_json::from_slice::<EditorDocument>(&bytes).map_err(|error| {
+        EngineError::SerializationFailed {
+            format: "json",
+            reason: format!("parse history snapshot: {error}"),
+        }
+    })?;
+    document.validate()?;
+    Ok(document)
 }
 
 pub fn autosave_record(

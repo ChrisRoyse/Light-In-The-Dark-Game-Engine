@@ -1,7 +1,7 @@
 #[cfg(test)]
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::{
-    env, fs,
+    env,
     path::{Path, PathBuf},
 };
 
@@ -9,6 +9,7 @@ use litd_editor::{
     editor_commands::{
         EditorCommandBindings, default_editor_command_bindings, default_editor_command_registry,
     },
+    editor_state_store::EditorStateStore,
     play::PlayCameraRig,
     shell::{
         EditorMode, EditorShellPersistence, EditorShellPlan, WorldViewCameraBookmark,
@@ -104,7 +105,7 @@ impl ShellStateStore {
         default_plan: EditorShellPlan,
     ) -> Result<EditorShellPlan, EngineError> {
         settings.validate()?;
-        let mut plan = if self.path.exists() {
+        let mut plan = if self.state_store().shell_state_exists()? {
             self.loaded_from_disk = true;
             self.load_plan(settings, &default_plan)?
         } else {
@@ -151,10 +152,10 @@ impl ShellStateStore {
         let json = serde_json::to_string_pretty(&record).map_err(|error| {
             EngineError::SerializationFailed {
                 format: "json",
-                reason: format!("serialize {}: {error}", self.path.display()),
+                reason: format!("serialize shell state for Aster: {error}"),
             }
         })?;
-        write_state_file(&self.path, json.as_bytes())?;
+        self.state_store().put_shell_state(json.as_bytes())?;
         self.save_count = self.save_count.saturating_add(1);
         Ok(())
     }
@@ -221,13 +222,18 @@ impl ShellStateStore {
         settings: UiRenderSettings,
         default_plan: &EditorShellPlan,
     ) -> Result<EditorShellPlan, EngineError> {
-        let text = fs::read_to_string(&self.path).map_err(|error| {
-            io_persistence("read", format!("read {}: {error}", self.path.display()))
+        let bytes = self
+            .state_store()
+            .read_shell_state()?
+            .ok_or_else(|| persistence_error("aster.read", "shell state row missing"))?;
+        let text = String::from_utf8(bytes).map_err(|error| EngineError::SerializationFailed {
+            format: "json",
+            reason: format!("decode shell state UTF-8 from Aster: {error}"),
         })?;
         let mut record = serde_json::from_str::<ShellStateFile>(&text).map_err(|error| {
             EngineError::SerializationFailed {
                 format: "json",
-                reason: format!("parse {}: {error}", self.path.display()),
+                reason: format!("parse shell state from Aster: {error}"),
             }
         })?;
         if record.record_kind != STATE_RECORD_KIND {
@@ -308,6 +314,10 @@ impl ShellStateStore {
             .unwrap_or(default_editor_command_bindings()?);
         self.command_keybindings.validate(&registry)?;
         restore_shell_state(settings, &record.persistence)
+    }
+
+    fn state_store(&self) -> EditorStateStore {
+        EditorStateStore::new(self.path.clone())
     }
 }
 
@@ -400,51 +410,18 @@ fn camera_approximately_eq(left: WorldViewCameraState, right: WorldViewCameraSta
         && (left.pitch_degrees - right.pitch_degrees).abs() <= EPSILON
 }
 
-fn write_state_file(path: &Path, bytes: &[u8]) -> Result<(), EngineError> {
-    if let Some(parent) = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-    {
-        fs::create_dir_all(parent).map_err(|error| {
-            io_persistence("mkdir", format!("create {}: {error}", parent.display()))
-        })?;
-    }
-    let tmp_path = path.with_extension("json.tmp");
-    fs::write(&tmp_path, bytes).map_err(|error| {
-        io_persistence(
-            "write_tmp",
-            format!("write {}: {error}", tmp_path.display()),
-        )
-    })?;
-    if path.exists() {
-        fs::remove_file(path).map_err(|error| {
-            io_persistence("replace", format!("remove {}: {error}", path.display()))
-        })?;
-    }
-    fs::rename(&tmp_path, path).map_err(|error| {
-        io_persistence(
-            "rename",
-            format!(
-                "rename {} -> {}: {error}",
-                tmp_path.display(),
-                path.display()
-            ),
-        )
-    })
-}
-
 #[cfg(not(test))]
 fn default_state_path_for_build() -> PathBuf {
     workspace_root()
         .join("tmp")
-        .join("litd-editor-shell-state.json")
+        .join("litd-editor-shell-state-aster")
 }
 
 #[cfg(test)]
 fn default_state_path_for_build() -> PathBuf {
     let index = TEST_STATE_COUNTER.fetch_add(1, Ordering::Relaxed);
     workspace_root().join("tmp").join(format!(
-        "litd-editor-shell-state-runtime-test-{}-{index}.json",
+        "litd-editor-shell-state-runtime-test-{}-{index}-aster",
         std::process::id()
     ))
 }
@@ -484,10 +461,6 @@ fn parse_mode(value: &str) -> Result<EditorMode, EngineError> {
         "ai_co_author" | "aicoauthor" | "ai" => Ok(EditorMode::AiCoAuthor),
         _ => invalid_persistence("mode.env", format!("unknown {MODE_ENV} '{value}'")),
     }
-}
-
-fn io_persistence(field: &'static str, reason: String) -> EngineError {
-    persistence_error(format!("io.{field}"), reason)
 }
 
 fn invalid_persistence<T>(

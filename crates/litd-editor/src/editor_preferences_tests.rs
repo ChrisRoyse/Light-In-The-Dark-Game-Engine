@@ -1,7 +1,8 @@
 use super::*;
 
-use std::{fs, path::PathBuf};
+use std::path::PathBuf;
 
+use crate::editor_state_store::EditorStateStore;
 use crate::history::{EditorDocument, EditorObject, stable_fingerprint};
 use litd_engine::math::{Transform, Vec3};
 
@@ -54,8 +55,10 @@ fn autosave_crash_recovery_restores_last_document_from_aster() {
 #[test]
 fn corrupt_preferences_are_reported_while_ux_defaults_are_explicit() {
     let (prefs_path, aster_dir) = test_paths("corrupt");
-    fs::create_dir_all(prefs_path.parent().unwrap()).unwrap();
-    fs::write(&prefs_path, b"{ not valid json").unwrap();
+    reset_state_store(&prefs_path);
+    EditorStateStore::new(prefs_path.clone())
+        .put_preferences(b"{ not valid json")
+        .unwrap();
     let store = EditorPreferencesStore::new(prefs_path, aster_dir);
 
     let strict_error = store.load_preferences().unwrap_err();
@@ -117,5 +120,10 @@ fn test_paths(name: &str) -> (PathBuf, PathBuf) {
         "litd-editor-issue1221-{name}-{}",
         std::process::id()
     ));
-    (root.join("preferences.json"), root.join("autosave-aster"))
+    (root.join("preferences-aster"), root.join("autosave-aster"))
+}
+
+fn reset_state_store(path: &std::path::Path) {
+    let _ = std::fs::remove_dir_all(path);
+    let _ = std::fs::remove_file(path);
 }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::editor_state_store::EditorStateStore;
 use crate::{
     asset_products::{
         AssetProduct, AssetProductKind, MODEL_PRODUCT_ID_PROPERTY, MODEL_SOURCE_PATH_PROPERTY,
@@ -216,6 +217,58 @@ fn undo_and_redo_restore_document_mementos() {
         Some("move knight".to_string())
     );
     assert_eq!(document.revision_id, "calyx-rev-2");
+}
+
+#[test]
+fn undo_and_redo_restore_document_from_mvcc_snapshots() {
+    let root = test_root("mvcc-history");
+    let store = EditorStateStore::new(root.clone());
+    let before = fixture_document();
+    let mut after = before.clone();
+    after.revision_id = "calyx-rev-2".to_string();
+    after
+        .objects
+        .get_mut("unit_knight")
+        .unwrap()
+        .transform
+        .translation
+        .x = 8.0;
+    let mut document = after.clone();
+    let mut history = UndoRedoStack::new(8).unwrap();
+
+    history
+        .record_with_mvcc(&store, "move knight", before.clone(), after.clone())
+        .unwrap();
+    let entry = history.undo.last().unwrap();
+    let before_seq = entry.before_snapshot_seq.unwrap();
+    let after_seq = entry.after_snapshot_seq.unwrap();
+    let before_bytes = store
+        .read_history_bytes_at(&before.calyx_document_id, before_seq)
+        .unwrap()
+        .expect("before MVCC history row");
+    let after_bytes = store
+        .read_history_bytes_at(&after.calyx_document_id, after_seq)
+        .unwrap()
+        .expect("after MVCC history row");
+
+    assert_ne!(before_seq, after_seq);
+    assert!(before_bytes.len() > 128);
+    assert!(after_bytes.len() > 128);
+    assert_ne!(before_bytes, after_bytes);
+    assert_eq!(
+        history.undo_from_mvcc(&store, &mut document).unwrap(),
+        Some("move knight".to_string())
+    );
+    assert_eq!(document, before);
+    assert_eq!(
+        history.redo_from_mvcc(&store, &mut document).unwrap(),
+        Some("move knight".to_string())
+    );
+    assert_eq!(document, after);
+    let graph_rows = store.read_graph_rows().unwrap();
+    assert_eq!(graph_rows.len(), 1);
+    assert_eq!(store.latest_seq().unwrap(), after_seq);
+    let _ = fs::remove_dir_all(root);
 }
 
 #[test]
