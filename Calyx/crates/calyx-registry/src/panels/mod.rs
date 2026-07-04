@@ -79,6 +79,11 @@ pub enum AlgorithmicPanelLens {
         relation_fields: Vec<String>,
         edges: Vec<ReferenceGraphEdge>,
     },
+    SetBag {
+        fields: Vec<String>,
+        vocabulary: Vec<String>,
+        separator: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

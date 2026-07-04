@@ -15,4 +15,5 @@ pub mod structured_ordinal;
 pub mod structured_record_vector;
 pub mod structured_reference_graph;
 pub mod structured_scalar;
+pub mod structured_set_bag;
 pub mod tei_http;

@@ -377,6 +377,12 @@ fn measure_algorithmic(
                 "structured reference graph entity field slot {entity_field} cannot be measured from text chunk backfill"
             )));
         }
+        AlgorithmicPanelLens::SetBag { fields, .. } => {
+            return Err(errors::backfill_incomplete(format!(
+                "structured set bag fields [{}] cannot be measured from text chunk backfill",
+                fields.join(",")
+            )));
+        }
     })
 }
 

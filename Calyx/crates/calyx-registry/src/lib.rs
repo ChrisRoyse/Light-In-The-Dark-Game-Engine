@@ -127,6 +127,7 @@ pub use runtime::structured_ordinal::OrdinalLens;
 pub use runtime::structured_record_vector::{RecordVectorField, RecordVectorLens};
 pub use runtime::structured_reference_graph::{ReferenceGraphEdge, ReferenceGraphLens};
 pub use runtime::structured_scalar::{ScalarFieldLens, ScalarFieldNormalization};
+pub use runtime::structured_set_bag::SetBagLens;
 pub use runtime::tei_http::{DEFAULT_TEI_ENDPOINT, TeiHttpLens};
 pub use spec::{FastembedBgem3Output, LensHealth, LensRuntime, LensSpec};
 pub use structured_hot_reload::{StructuredEditReingestReport, reingest_structured_record_edit};
