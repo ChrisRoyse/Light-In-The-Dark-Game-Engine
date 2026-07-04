@@ -6,7 +6,7 @@ use super::bits;
 use super::core::{
     active_slots, anchor_label, load_context, load_docs, parse_anchor, write_json_row,
 };
-use super::model::{ProposeLensOut, assay_key};
+use super::model::{ProposeLensOut, bits_report_key};
 use super::parse::ProposeLensArgs;
 use crate::error::{CliError, CliResult};
 use crate::output::print_json;
@@ -33,8 +33,8 @@ pub(super) fn calculate(
     label: &str,
 ) -> CliResult<ProposeLensOut> {
     let corpus = docs.values().cloned().collect::<Vec<_>>();
-    let assay_key = assay_key(label);
-    let measured = bits::calculate(panel, docs, anchor, label, false, &assay_key).ok();
+    let bits_key = bits_report_key(label);
+    let measured = bits::calculate(panel, docs, anchor, label, false, &bits_key).ok();
     let mutual_info = measured
         .as_ref()
         .map(|report| report.per_slot.iter().map(|slot| slot.bits).sum::<f64>())

@@ -50,7 +50,10 @@ pub(super) fn put_oracle_evidence(
             1,
         );
     }
-    assert_eq!(store.persist_to_vault(vault).expect("persist assay CF"), 4);
+    assert_eq!(
+        store.persist_to_vault(vault).expect("persist assay CF"),
+        2 + slot_bits.len()
+    );
 }
 
 pub(super) fn planted_known_pair_corpus(vault_id: VaultId) -> Vec<calyx_core::Constellation> {
@@ -196,6 +199,87 @@ pub(super) fn planted_hybrid_fusion_corpus(vault_id: VaultId) -> Vec<calyx_core:
                     confidence: 1.0,
                 }],
                 vec![(SlotId::new(0), structured), (SlotId::new(1), text)],
+            )
+        })
+        .collect()
+}
+
+pub(super) fn ashen_reach_readme_bytes() -> Vec<u8> {
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let readme = manifest_dir
+        .parent()
+        .and_then(Path::parent)
+        .and_then(Path::parent)
+        .expect("calyx-cli manifest has GameEditor ancestor")
+        .join("README.md");
+    fs::read(&readme).expect("read GameEditor README Ashen Reach source")
+}
+
+pub(super) fn planted_ashen_reach_acceptance_corpus(
+    vault_id: VaultId,
+    source_sha256: &str,
+) -> Vec<calyx_core::Constellation> {
+    (0..100)
+        .map(|idx| {
+            let positive = idx < 50;
+            let mut metadata = BTreeMap::new();
+            metadata.insert("game".to_string(), "Ashen Reach".to_string());
+            metadata.insert("source_sha256".to_string(), source_sha256.to_string());
+            metadata.insert(
+                "zone".to_string(),
+                if positive {
+                    "The Ashen Reach"
+                } else {
+                    "Control Lowlands"
+                }
+                .to_string(),
+            );
+            metadata.insert(
+                "faction".to_string(),
+                if positive { "Dawnward" } else { "Roadwardens" }.to_string(),
+            );
+            metadata.insert(
+                "mechanic".to_string(),
+                if positive {
+                    "legendary relic pressure"
+                } else {
+                    "routine patrol pressure"
+                }
+                .to_string(),
+            );
+            metadata.insert(
+                "source_excerpt".to_string(),
+                if positive {
+                    "The Ashen Reach is the grey, half-real scar of the Sundering."
+                } else {
+                    "Drakemarch is a highland lair outside the acceptance anchor."
+                }
+                .to_string(),
+            );
+            let slots = (0..10)
+                .map(|slot| {
+                    (
+                        SlotId::new(slot),
+                        if positive {
+                            vec![1.0, 0.0]
+                        } else {
+                            vec![-1.0, 0.0]
+                        },
+                    )
+                })
+                .collect::<Vec<_>>();
+            constellation_with_slots(
+                idx as u8,
+                vault_id,
+                metadata,
+                vec![Anchor {
+                    kind: AnchorKind::Label(KNOWN_PAIR_ANCHOR.to_string()),
+                    value: AnchorValue::Bool(positive),
+                    source: "README.md#ashen-reach".to_string(),
+                    observed_at: 1_785_500_000,
+                    confidence: 1.0,
+                }],
+                slots,
             )
         })
         .collect()

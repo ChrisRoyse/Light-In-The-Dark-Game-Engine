@@ -256,7 +256,7 @@ pub(super) struct HybridWriteReadbackOut {
     pub blake3: String,
 }
 
-pub(super) fn assay_key(anchor: &str) -> Vec<u8> {
+pub(super) fn bits_report_key(anchor: &str) -> Vec<u8> {
     row_key("bits", anchor)
 }
 

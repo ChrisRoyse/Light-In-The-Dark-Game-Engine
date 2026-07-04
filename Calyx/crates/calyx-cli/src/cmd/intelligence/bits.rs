@@ -7,7 +7,7 @@ use super::core::{
     active_slots, anchor_label, cosine, dense, has_anchor, has_anchor_kind, load_context,
     load_docs, parse_anchor, write_json_row,
 };
-use super::model::{BitsExplainOut, BitsOut, SlotBitsOut, assay_key, hex};
+use super::model::{BitsExplainOut, BitsOut, SlotBitsOut, bits_report_key, hex};
 use super::parse::BitsArgs;
 use crate::error::{CliError, CliResult};
 use crate::output::print_json;
@@ -21,9 +21,9 @@ pub(super) fn command(args: BitsArgs) -> CliResult {
     let docs = load_docs(&ctx.vault)?;
     let anchor = parse_anchor(&args.anchor_kind)?;
     let label = anchor_label(&anchor);
-    let key = assay_key(&label);
+    let key = bits_report_key(&label);
     let report = calculate(&ctx.state.panel, &docs, &anchor, &label, args.explain, &key)?;
-    write_json_row(&ctx.vault, ColumnFamily::Assay, key, &report)?;
+    write_json_row(&ctx.vault, ColumnFamily::AnnealReport, key, &report)?;
     print_json(&report)
 }
 
@@ -72,7 +72,7 @@ pub(super) fn calculate(
         explain: explain.then(|| BitsExplainOut {
             positive_anchor_count: positive.len(),
             comparison_count: comparison.len(),
-            persisted_cf: "assay".to_string(),
+            persisted_cf: "anneal_report".to_string(),
             persisted_key_hex: hex(key),
         }),
     })

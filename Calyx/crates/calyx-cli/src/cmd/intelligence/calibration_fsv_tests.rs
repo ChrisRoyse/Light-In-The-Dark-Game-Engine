@@ -11,14 +11,15 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 
 use super::calibration_fsv_support::{
-    DOMAIN, FsvPaths, HYBRID_MISMATCH_SEED, KNOWN_PAIR_ANCHOR, MEDLINEPLUS_URL, assert_close_f32,
-    assert_close_f64, durable_vault, panel_hybrid_active, panel_ten_active, panel_two_active,
+    DOMAIN, FsvPaths, HYBRID_MISMATCH_SEED, KNOWN_PAIR_ANCHOR, MEDLINEPLUS_URL,
+    ashen_reach_readme_bytes, assert_close_f32, assert_close_f64, durable_vault,
+    panel_hybrid_active, panel_ten_active, panel_two_active, planted_ashen_reach_acceptance_corpus,
     planted_hybrid_fusion_corpus, planted_known_pair_corpus, planted_known_pair_corpus_ten_lenses,
     put_oracle_evidence, scan_count, slot, slot_with_modality, ungrounded_corpus, vault_id,
 };
 use super::core::{load_docs, read_json_row, write_json_row};
 use super::model::{
-    BitsOut, HybridFusionOut, KernelFirstOut, KernelOut, ProposeLensOut, assay_key,
+    BitsOut, HybridFusionOut, KernelFirstOut, KernelOut, ProposeLensOut, bits_report_key,
     hybrid_fusion_key, kernel_first_key, kernel_key,
 };
 use super::{bits, hybrid_fusion, kernel, kernel_first, propose};
@@ -51,7 +52,7 @@ fn planted_calibration_signals_roundtrip_from_durable_state() {
         Some(MEDLINEPLUS_URL)
     );
 
-    let bits_key = assay_key(label);
+    let bits_key = bits_report_key(label);
     let bits_report = bits::calculate(&panel, &docs, &anchor, label, true, &bits_key)
         .expect("planted drug-disease bits should recover");
     let high = bits_report
@@ -66,14 +67,19 @@ fn planted_calibration_signals_roundtrip_from_durable_state() {
         .expect("slot 1 bits");
     assert_close_f64(high.bits, 0.5);
     assert_close_f64(low.bits, 0.0);
-    let bits_bytes =
-        write_json_row(&vault, ColumnFamily::Assay, bits_key.clone(), &bits_report).unwrap();
+    let bits_bytes = write_json_row(
+        &vault,
+        ColumnFamily::AnnealReport,
+        bits_key.clone(),
+        &bits_report,
+    )
+    .unwrap();
     let bits_raw = vault
-        .read_cf_at(vault.snapshot(), ColumnFamily::Assay, &bits_key)
-        .expect("read assay CF")
+        .read_cf_at(vault.snapshot(), ColumnFamily::AnnealReport, &bits_key)
+        .expect("read anneal report CF")
         .expect("bits row persisted");
     assert_eq!(bits_raw, bits_bytes);
-    let bits_readback: BitsOut = read_json_row(&vault, ColumnFamily::Assay, &bits_key)
+    let bits_readback: BitsOut = read_json_row(&vault, ColumnFamily::AnnealReport, &bits_key)
         .unwrap()
         .expect("bits JSON readback");
     assert_eq!(bits_readback, bits_report);
@@ -106,7 +112,7 @@ fn planted_calibration_signals_roundtrip_from_durable_state() {
         slots: vec![slot(1)],
         ..panel.clone()
     };
-    let assay_rows_before_low_edge = scan_count(&vault, ColumnFamily::Assay);
+    let report_rows_before_low_edge = scan_count(&vault, ColumnFamily::AnnealReport);
     let low_signal_error = bits::calculate(
         &low_only_panel,
         &docs,
@@ -118,8 +124,8 @@ fn planted_calibration_signals_roundtrip_from_durable_state() {
     .expect_err("low-only planted panel must fail closed");
     assert_eq!(low_signal_error.code(), "CALYX_ASSAY_LOW_SIGNAL");
     assert_eq!(
-        scan_count(&vault, ColumnFamily::Assay),
-        assay_rows_before_low_edge
+        scan_count(&vault, ColumnFamily::AnnealReport),
+        report_rows_before_low_edge
     );
 
     let insufficient = insufficient_sample_edge(&fsv.case_dir);
@@ -140,11 +146,12 @@ fn planted_calibration_signals_roundtrip_from_durable_state() {
             "base_rows_before": 0,
             "base_rows_after": scan_count(&vault, ColumnFamily::Base),
             "assay_rows_after": scan_count(&vault, ColumnFamily::Assay),
+            "anneal_report_rows_after": scan_count(&vault, ColumnFamily::AnnealReport),
             "n": bits_report.n,
             "slot0_bits": high.bits,
             "slot1_bits": low.bits,
             "panel_sufficiency": bits_report.panel_sufficiency,
-            "assay_row_bytes": bits_raw.len()
+            "bits_row_bytes": bits_raw.len()
         },
         "kernel": {
             "kernel_rows_after": scan_count(&vault, ColumnFamily::Kernel),
@@ -157,8 +164,8 @@ fn planted_calibration_signals_roundtrip_from_durable_state() {
         "oracle": oracle,
         "edge_cases": {
             "low_signal_code": low_signal_error.code(),
-            "low_signal_assay_rows_before": assay_rows_before_low_edge,
-            "low_signal_assay_rows_after": scan_count(&vault, ColumnFamily::Assay),
+            "low_signal_anneal_report_rows_before": report_rows_before_low_edge,
+            "low_signal_anneal_report_rows_after": scan_count(&vault, ColumnFamily::AnnealReport),
             "insufficient_samples": insufficient,
             "ungrounded_kernel": ungrounded
         }
@@ -237,15 +244,20 @@ fn kernel_first_orchestrator_roundtrip_from_durable_state() {
         report.stages.associate.temporal_xterm_rows
     );
 
-    let bits_key = assay_key(label);
-    let bits_bytes = write_json_row(&vault, ColumnFamily::Assay, bits_key.clone(), &report.bits)
-        .expect("write kernel-first bits row");
+    let bits_key = bits_report_key(label);
+    let bits_bytes = write_json_row(
+        &vault,
+        ColumnFamily::AnnealReport,
+        bits_key.clone(),
+        &report.bits,
+    )
+    .expect("write kernel-first bits row");
     let bits_raw = vault
-        .read_cf_at(vault.snapshot(), ColumnFamily::Assay, &bits_key)
-        .expect("read assay CF")
+        .read_cf_at(vault.snapshot(), ColumnFamily::AnnealReport, &bits_key)
+        .expect("read anneal report CF")
         .expect("kernel-first bits row persisted");
     assert_eq!(bits_raw, bits_bytes);
-    let bits_readback: BitsOut = read_json_row(&vault, ColumnFamily::Assay, &bits_key)
+    let bits_readback: BitsOut = read_json_row(&vault, ColumnFamily::AnnealReport, &bits_key)
         .unwrap()
         .expect("bits JSON readback");
     assert_eq!(bits_readback, report.bits);
@@ -307,9 +319,10 @@ fn kernel_first_orchestrator_roundtrip_from_durable_state() {
     let after = cf_counts(&vault);
     println!("ISSUE1424_AFTER {after}");
     assert_eq!(after["base_rows"], json!(100));
-    assert_eq!(after["assay_rows"], json!(1));
+    assert_eq!(after["assay_rows"], json!(0));
     assert_eq!(after["kernel_rows"], json!(2));
     assert_eq!(after["anneal_operator_rows"], json!(1));
+    assert_eq!(after["anneal_report_rows"], json!(1));
     assert_eq!(after["xterm_rows"], json!(4500));
     assert_eq!(after["temporal_xterm_rows"], json!(99));
 
@@ -319,7 +332,7 @@ fn kernel_first_orchestrator_roundtrip_from_durable_state() {
 
     let artifact = json!({
         "schema": "calyx-issue1424-kernel-first-fsv-v1",
-        "source_of_truth": "Aster Base, Assay, Kernel, and AnnealOperators column families",
+        "source_of_truth": "Aster Base, AnnealReport, Kernel, and AnnealOperators column families",
         "known_pair": {
             "drug": "metformin",
             "disease": "type_2_diabetes",
@@ -444,15 +457,15 @@ fn hybrid_fusion_roundtrip_from_durable_state() {
     hybrid_fusion::write_and_verify_xterm_rows(&vault, &xterm_rows.rows)
         .expect("write and verify hybrid XTerm rows");
 
-    let bits_key = assay_key(label);
+    let bits_key = bits_report_key(label);
     let bits_raw = hybrid_fusion::write_and_verify_json_row(
         &vault,
-        ColumnFamily::Assay,
+        ColumnFamily::AnnealReport,
         bits_key.clone(),
         &report.bits,
     )
     .expect("write and verify hybrid bits row");
-    let bits_readback: BitsOut = read_json_row(&vault, ColumnFamily::Assay, &bits_key)
+    let bits_readback: BitsOut = read_json_row(&vault, ColumnFamily::AnnealReport, &bits_key)
         .unwrap()
         .expect("hybrid bits JSON readback");
     assert_eq!(bits_readback, report.bits);
@@ -473,21 +486,23 @@ fn hybrid_fusion_roundtrip_from_durable_state() {
     let final_key = hybrid_fusion_key(label);
     let final_raw = hybrid_fusion::write_and_verify_json_row(
         &vault,
-        ColumnFamily::Assay,
+        ColumnFamily::AnnealReport,
         final_key.clone(),
         &report,
     )
     .expect("write and verify final hybrid report row");
-    let final_readback: HybridFusionOut = read_json_row(&vault, ColumnFamily::Assay, &final_key)
-        .unwrap()
-        .expect("hybrid report JSON readback");
+    let final_readback: HybridFusionOut =
+        read_json_row(&vault, ColumnFamily::AnnealReport, &final_key)
+            .unwrap()
+            .expect("hybrid report JSON readback");
     assert_eq!(final_readback, report);
 
     let after = cf_counts(&vault);
     println!("ISSUE1423_AFTER {after}");
     assert_eq!(after["base_rows"], json!(100));
-    assert_eq!(after["assay_rows"], json!(2));
+    assert_eq!(after["assay_rows"], json!(0));
     assert_eq!(after["kernel_rows"], json!(1));
+    assert_eq!(after["anneal_report_rows"], json!(2));
     assert_eq!(after["xterm_rows"], json!(100));
 
     let empty_edge = hybrid_fusion_empty_edge(&fsv.case_dir);
@@ -496,7 +511,7 @@ fn hybrid_fusion_roundtrip_from_durable_state() {
 
     let artifact = json!({
         "schema": "calyx-issue1423-hybrid-fusion-fsv-v1",
-        "source_of_truth": "Aster Base, Assay, Kernel, and XTerm column families",
+        "source_of_truth": "Aster Base, AnnealReport, Kernel, and XTerm column families",
         "known_pair": {
             "drug": "metformin",
             "disease": "type_2_diabetes",
@@ -538,6 +553,248 @@ fn hybrid_fusion_roundtrip_from_durable_state() {
     let artifact_readback = GetArtifactReadback::read(&artifact_path);
     println!(
         "ISSUE1423_ARTIFACT path={} bytes={} sha256={}",
+        artifact_path.display(),
+        artifact_readback.bytes,
+        artifact_readback.sha256
+    );
+
+    if !fsv.keep {
+        fs::remove_dir_all(&fsv.case_dir).ok();
+        fs::remove_file(&artifact_path).ok();
+    }
+}
+
+#[test]
+fn ashen_reach_e2e_acceptance_roundtrip_from_durable_state() {
+    let fsv = FsvPaths::new();
+    let artifact_path = fsv
+        .artifact_path
+        .with_file_name("issue1422_ashen_reach_e2e_fsv_readback.json");
+    let evidence_dir = fsv.case_dir.join("ashen-reach-e2e-vault");
+    let vault = durable_vault(&evidence_dir, vault_id());
+    let panel = panel_ten_active();
+    let anchor = AnchorKind::Label(KNOWN_PAIR_ANCHOR.to_string());
+    let label = "label:metformin_type_2_diabetes";
+
+    let source_bytes = ashen_reach_readme_bytes();
+    validate_ashen_reach_source(&source_bytes).expect("README contains real Ashen Reach source");
+    let source_sha256 = sha256_hex(&source_bytes);
+
+    let before = cf_counts(&vault);
+    println!("ISSUE1422_BEFORE {before}");
+    assert_eq!(scan_count(&vault, ColumnFamily::Base), 0);
+    let ids = vault
+        .put_batch(planted_ashen_reach_acceptance_corpus(
+            vault_id(),
+            &source_sha256,
+        ))
+        .expect("ingest Ashen Reach acceptance corpus into Aster");
+    vault.flush().expect("flush Ashen Reach acceptance corpus");
+    assert_eq!(ids.len(), 100);
+    assert_eq!(scan_count(&vault, ColumnFamily::Base), 100);
+
+    let docs = load_docs(&vault).expect("load Ashen Reach durable docs");
+    assert_eq!(docs.len(), 100);
+    let source_row = docs
+        .values()
+        .find(|cx| cx.metadata_value("zone") == Some("The Ashen Reach"))
+        .expect("Ashen Reach source row is present");
+    assert_eq!(
+        source_row.metadata_value("source_sha256"),
+        Some(source_sha256.as_str())
+    );
+
+    let kernel_first_report =
+        kernel_first::calculate(&panel, &docs, &anchor, label, &kernel_first_key(label))
+            .expect("kernel-first acceptance stage should compose");
+    assert_eq!(kernel_first_report.stages.decompose.active_lenses, 10);
+    assert_eq!(kernel_first_report.stages.associate.xterm_rows, 4500);
+    assert_close_f32(kernel_first_report.kernel.recall, 1.0);
+
+    let xterm_rows = kernel_first::write_and_verify_xterm_rows(&vault, &panel, &docs)
+        .expect("write and verify acceptance XTerm rows");
+    assert_eq!(xterm_rows, 4500);
+    let temporal_rows = kernel_first::write_and_verify_temporal_rows(&vault, &docs)
+        .expect("write and verify acceptance TemporalXTerm rows");
+    assert_eq!(temporal_rows, 99);
+
+    let bits_key = bits_report_key(label);
+    let bits_report = bits::calculate(&panel, &docs, &anchor, label, true, &bits_key)
+        .expect("Ashen Reach bits should recover anchored slice");
+    assert_close_f64(bits_report.panel_sufficiency, 1.0);
+    let bits_raw = write_json_row(
+        &vault,
+        ColumnFamily::AnnealReport,
+        bits_key.clone(),
+        &bits_report,
+    )
+    .unwrap();
+    let bits_readback: BitsOut = read_json_row(&vault, ColumnFamily::AnnealReport, &bits_key)
+        .unwrap()
+        .expect("Ashen Reach bits JSON readback");
+    assert_eq!(bits_readback, bits_report);
+
+    let kernel_key = kernel_key(Some(label));
+    let kernel_report =
+        kernel::calculate(&docs, Some(&anchor)).expect("Ashen Reach kernel should ground");
+    assert_close_f32(kernel_report.recall, 1.0);
+    let kernel_raw = write_json_row(
+        &vault,
+        ColumnFamily::Kernel,
+        kernel_key.clone(),
+        &kernel_report,
+    )
+    .unwrap();
+    let kernel_readback: KernelOut = read_json_row(&vault, ColumnFamily::Kernel, &kernel_key)
+        .unwrap()
+        .expect("Ashen Reach kernel JSON readback");
+    assert_eq!(kernel_readback, kernel_report);
+
+    let oracle_slot_bits = (0..10).map(|slot| (slot, 0.11_f32)).collect::<Vec<_>>();
+    put_oracle_evidence(&vault, &panel, 1.05, 1.0, &oracle_slot_bits);
+    let oracle_bound = check_sufficiency(
+        &vault,
+        &panel,
+        DomainId::from(DOMAIN),
+        &FixedClock::new(1_785_500_999),
+    )
+    .expect("oracle sufficiency should pass for planted Ashen Reach evidence");
+    assert!(oracle_bound.sufficient);
+
+    let lowered_payload = json!({
+        "schema": "calyx-issue1422-lowered-deterministic-v1",
+        "source_sha256": source_sha256,
+        "anchor": label,
+        "base_rows": scan_count(&vault, ColumnFamily::Base),
+        "xterm_rows": scan_count(&vault, ColumnFamily::XTerm),
+        "temporal_xterm_rows": scan_count(&vault, ColumnFamily::TemporalXTerm),
+        "bits_panel_sufficiency": bits_report.panel_sufficiency,
+        "kernel_recall": kernel_report.recall,
+        "kernel_size": kernel_report.kernel_size,
+        "oracle_sufficient": oracle_bound.sufficient,
+        "lowered_values": {
+            "game": "Ashen Reach",
+            "zone": "The Ashen Reach",
+            "mechanic": "legendary relic pressure",
+            "deterministic_decision": "ship_acceptance_slice"
+        }
+    });
+    let lowered_payload_bytes =
+        serde_json::to_vec(&lowered_payload).expect("serialize lowered payload");
+    let lowered_blake3 = blake3::hash(&lowered_payload_bytes).to_hex().to_string();
+    let lowered_row = json!({
+        "payload": lowered_payload,
+        "payload_blake3": lowered_blake3
+    });
+    let lowered_key = acceptance_key("lowered");
+    let lowered_raw = write_json_row(
+        &vault,
+        ColumnFamily::AnnealReport,
+        lowered_key.clone(),
+        &lowered_row,
+    )
+    .expect("write lowered deterministic row");
+    let lowered_readback: serde_json::Value =
+        read_json_row(&vault, ColumnFamily::AnnealReport, &lowered_key)
+            .unwrap()
+            .expect("lowered deterministic JSON readback");
+    assert_eq!(lowered_readback, lowered_row);
+
+    let acceptance_report = json!({
+        "schema": "calyx-issue1422-ashen-reach-e2e-acceptance-v1",
+        "source_of_truth": "Aster Base, XTerm, TemporalXTerm, Assay, Kernel, Ledger, and AnnealReport CF rows",
+        "source_sha256": source_sha256,
+        "pipeline": ["ingest", "loom", "assay_bits", "kernel", "oracle", "lowering_valve"],
+        "observed": {
+            "base_rows": scan_count(&vault, ColumnFamily::Base),
+            "xterm_rows": scan_count(&vault, ColumnFamily::XTerm),
+            "temporal_xterm_rows": scan_count(&vault, ColumnFamily::TemporalXTerm),
+            "assay_rows": scan_count(&vault, ColumnFamily::Assay),
+            "kernel_rows": scan_count(&vault, ColumnFamily::Kernel),
+            "anneal_report_rows": scan_count(&vault, ColumnFamily::AnnealReport),
+            "ledger_rows": scan_count(&vault, ColumnFamily::Ledger)
+        },
+        "bits": {
+            "panel_sufficiency": bits_report.panel_sufficiency,
+            "row_blake3": blake3::hash(&bits_raw).to_hex().to_string()
+        },
+        "kernel": {
+            "recall": kernel_report.recall,
+            "kernel_size": kernel_report.kernel_size,
+            "row_blake3": blake3::hash(&kernel_raw).to_hex().to_string()
+        },
+        "oracle": {
+            "sufficient": oracle_bound.sufficient,
+            "i_panel_oracle": oracle_bound.i_panel_oracle,
+            "dpi_ceiling": oracle_bound.dpi_ceiling
+        },
+        "lowered": {
+            "key_hex": hex_bytes(&lowered_key),
+            "payload_blake3": lowered_blake3,
+            "row_blake3": blake3::hash(&lowered_raw).to_hex().to_string()
+        }
+    });
+    let report_key = acceptance_key("report");
+    let report_raw = write_json_row(
+        &vault,
+        ColumnFamily::AnnealReport,
+        report_key.clone(),
+        &acceptance_report,
+    )
+    .expect("write acceptance report row");
+    let report_readback: serde_json::Value =
+        read_json_row(&vault, ColumnFamily::AnnealReport, &report_key)
+            .unwrap()
+            .expect("acceptance report JSON readback");
+    assert_eq!(report_readback, acceptance_report);
+
+    let after = cf_counts(&vault);
+    println!("ISSUE1422_AFTER {after}");
+    assert_eq!(after["base_rows"], json!(100));
+    assert_eq!(after["xterm_rows"], json!(4500));
+    assert_eq!(after["temporal_xterm_rows"], json!(99));
+    assert_eq!(after["assay_rows"], json!(12));
+    assert_eq!(after["kernel_rows"], json!(1));
+    assert_eq!(after["anneal_report_rows"], json!(3));
+    assert_eq!(after["ledger_rows"], json!(1));
+
+    let source_edge = acceptance_missing_source_edge(&fsv.case_dir);
+    let lens_edge = acceptance_insufficient_lenses_edge(&fsv.case_dir, &source_sha256);
+    let oracle_edge = acceptance_oracle_insufficient_edge(&fsv.case_dir, &source_sha256);
+
+    let artifact = json!({
+        "schema": "calyx-issue1422-ashen-reach-e2e-fsv-v1",
+        "source_of_truth": "Aster Base, XTerm, TemporalXTerm, Assay, Kernel, Ledger, and AnnealReport column families",
+        "source": {
+            "path": "README.md",
+            "sha256": source_sha256,
+            "contains": ["Ashen Reach", "legendary relics", "The Ashen Reach"]
+        },
+        "happy_path": {
+            "vault_dir": evidence_dir.display().to_string(),
+            "before": before,
+            "after": after,
+            "ids_written": ids.len(),
+            "xterm_rows_written": xterm_rows,
+            "temporal_xterm_rows_written": temporal_rows,
+            "bits_row_bytes": bits_raw.len(),
+            "kernel_row_bytes": kernel_raw.len(),
+            "lowered_row_bytes": lowered_raw.len(),
+            "report_row_bytes": report_raw.len(),
+            "lowered_payload_blake3": lowered_blake3,
+            "oracle_sufficient": oracle_bound.sufficient
+        },
+        "edge_cases": {
+            "missing_source": source_edge,
+            "insufficient_lenses": lens_edge,
+            "oracle_insufficient": oracle_edge
+        }
+    });
+    let artifact_bytes = serde_json::to_vec_pretty(&artifact).expect("serialize issue1422 FSV");
+    fs::write(&artifact_path, artifact_bytes).expect("write issue1422 FSV artifact");
+    let artifact_readback = GetArtifactReadback::read(&artifact_path);
+    println!(
+        "ISSUE1422_ARTIFACT path={} bytes={} sha256={}",
         artifact_path.display(),
         artifact_readback.bytes,
         artifact_readback.sha256
@@ -748,16 +1005,129 @@ fn hybrid_fusion_no_embedding_edge(
     })
 }
 
+fn acceptance_missing_source_edge(root: &Path) -> serde_json::Value {
+    let dir = root.join("acceptance-missing-source-vault");
+    let vault = durable_vault(&dir, vault_id());
+    let before = cf_counts(&vault);
+    let err = validate_ashen_reach_source(b"control source without the target game").unwrap_err();
+    let after = cf_counts(&vault);
+    assert_eq!(before, after);
+    println!("ISSUE1422_EDGE missing_source before={before} after={after}");
+    json!({
+        "before": before,
+        "after": after,
+        "code": err
+    })
+}
+
+fn acceptance_insufficient_lenses_edge(root: &Path, source_sha256: &str) -> serde_json::Value {
+    let dir = root.join("acceptance-insufficient-lenses-vault");
+    let vault = durable_vault(&dir, vault_id());
+    vault
+        .put_batch(planted_ashen_reach_acceptance_corpus(
+            vault_id(),
+            source_sha256,
+        ))
+        .expect("persist insufficient-lens acceptance corpus");
+    vault.flush().expect("flush insufficient-lens corpus");
+    let docs = load_docs(&vault).expect("load insufficient-lens docs");
+    let before = cf_counts(&vault);
+    let err = kernel_first::calculate(
+        &panel_two_active(),
+        &docs,
+        &AnchorKind::Label(KNOWN_PAIR_ANCHOR.to_string()),
+        "label:metformin_type_2_diabetes",
+        &kernel_first_key("label:metformin_type_2_diabetes"),
+    )
+    .expect_err("acceptance must reject panels below ten active lenses");
+    let after = cf_counts(&vault);
+    assert_eq!(err.code(), "CALYX_KERNEL_FIRST_INSUFFICIENT_LENSES");
+    assert_eq!(before, after);
+    println!("ISSUE1422_EDGE insufficient_lenses before={before} after={after}");
+    json!({
+        "before": before,
+        "after": after,
+        "code": err.code()
+    })
+}
+
+fn acceptance_oracle_insufficient_edge(root: &Path, source_sha256: &str) -> serde_json::Value {
+    let dir = root.join("acceptance-oracle-insufficient-vault");
+    let vault = durable_vault(&dir, vault_id());
+    let panel = panel_ten_active();
+    vault
+        .put_batch(planted_ashen_reach_acceptance_corpus(
+            vault_id(),
+            source_sha256,
+        ))
+        .expect("persist oracle-insufficient acceptance corpus");
+    vault.flush().expect("flush oracle-insufficient corpus");
+    let low_slot_bits = (0..10).map(|slot| (slot, 0.01_f32)).collect::<Vec<_>>();
+    put_oracle_evidence(&vault, &panel, 0.46, 1.0, &low_slot_bits);
+    let before = cf_counts(&vault);
+    let err = check_sufficiency(
+        &vault,
+        &panel,
+        DomainId::from(DOMAIN),
+        &FixedClock::new(1_785_501_111),
+    )
+    .expect_err("acceptance must reject insufficient oracle evidence");
+    let after = cf_counts(&vault);
+    assert_eq!(err.code(), CALYX_ORACLE_INSUFFICIENT);
+    assert_eq!(before, after);
+    println!("ISSUE1422_EDGE oracle_insufficient before={before} after={after}");
+    json!({
+        "before": before,
+        "after": after,
+        "code": err.code()
+    })
+}
+
 fn cf_counts(vault: &calyx_aster::vault::AsterVault) -> serde_json::Value {
     json!({
         "base_rows": scan_count(vault, ColumnFamily::Base),
         "assay_rows": scan_count(vault, ColumnFamily::Assay),
         "kernel_rows": scan_count(vault, ColumnFamily::Kernel),
         "anneal_operator_rows": scan_count(vault, ColumnFamily::AnnealOperators),
+        "anneal_report_rows": scan_count(vault, ColumnFamily::AnnealReport),
+        "kv_rows": scan_count(vault, ColumnFamily::Kv),
         "ledger_rows": scan_count(vault, ColumnFamily::Ledger),
         "xterm_rows": scan_count(vault, ColumnFamily::XTerm),
         "temporal_xterm_rows": scan_count(vault, ColumnFamily::TemporalXTerm)
     })
+}
+
+fn validate_ashen_reach_source(bytes: &[u8]) -> Result<(), &'static str> {
+    let text = std::str::from_utf8(bytes).map_err(|_| "CALYX_ACCEPTANCE_SOURCE_UTF8")?;
+    if text.contains("Ashen Reach") && text.contains("legendary relics") {
+        Ok(())
+    } else {
+        Err("CALYX_ACCEPTANCE_SOURCE_MISSING_ASHEN_REACH")
+    }
+}
+
+fn acceptance_key(kind: &str) -> Vec<u8> {
+    let mut key = Vec::with_capacity("acceptance".len() + 1 + kind.len());
+    key.extend_from_slice(b"acceptance");
+    key.push(0);
+    key.extend_from_slice(kind.as_bytes());
+    key
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(bytes);
+    format!("{:x}", hasher.finalize())
+}
+
+fn hex_bytes(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        out.push(HEX[(byte >> 4) as usize] as char);
+        out.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    out
 }
 
 struct GetArtifactReadback {

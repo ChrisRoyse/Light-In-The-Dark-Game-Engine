@@ -13,7 +13,7 @@ use super::core::{
 use super::model::{
     BitsOut, HybridCapabilitiesOut, HybridCrossTermOut, HybridFusionHitOut, HybridFusionOut,
     HybridLensContributionOut, HybridMismatchOut, HybridRrfOut, HybridSlotSpanOut,
-    HybridWriteReadbackOut, assay_key, hex, hybrid_fusion_key, kernel_key,
+    HybridWriteReadbackOut, bits_report_key, hex, hybrid_fusion_key, kernel_key,
 };
 use super::parse::HybridFusionArgs;
 use super::{bits, kernel};
@@ -21,7 +21,7 @@ use crate::error::{CliError, CliResult};
 use crate::output::print_json;
 
 const SCHEMA: &str = "calyx.hybrid_fusion.v1";
-const SOURCE_OF_TRUTH: &str = "Aster Base constellations + Sextant RRF over active structured/latent slots + Assay bits + XTerm structured-latent rows + Kernel row";
+const SOURCE_OF_TRUTH: &str = "Aster Base constellations + Sextant RRF over active structured/latent slots + AnnealReport bits/fusion rows + XTerm structured-latent rows + Kernel row";
 const RRF_RANK_CONSTANT: f32 = 60.0;
 const MISMATCH_AGREEMENT_THRESHOLD: f32 = 0.0;
 
@@ -52,8 +52,8 @@ pub(super) fn command(args: HybridFusionArgs) -> CliResult {
     write_and_verify_xterm_rows(&ctx.vault, &rows.rows)?;
     write_and_verify_json_row(
         &ctx.vault,
-        ColumnFamily::Assay,
-        assay_key(&label),
+        ColumnFamily::AnnealReport,
+        bits_report_key(&label),
         &report.bits,
     )?;
     write_and_verify_json_row(
@@ -62,9 +62,14 @@ pub(super) fn command(args: HybridFusionArgs) -> CliResult {
         kernel_key(Some(&label)),
         &report.kernel,
     )?;
-    let raw = write_and_verify_json_row(&ctx.vault, ColumnFamily::Assay, run_key.clone(), &report)?;
+    let raw = write_and_verify_json_row(
+        &ctx.vault,
+        ColumnFamily::AnnealReport,
+        run_key.clone(),
+        &report,
+    )?;
     report.write_readback = Some(HybridWriteReadbackOut {
-        cf: "assay".to_string(),
+        cf: "anneal_report".to_string(),
         key_hex: hex(&run_key),
         bytes: raw.len(),
         blake3: blake3::hash(&raw).to_hex().to_string(),
@@ -115,7 +120,7 @@ pub(super) fn calculate(
         ));
     }
 
-    let bits_key = assay_key(label);
+    let bits_key = bits_report_key(label);
     let bits = bits::calculate(panel, docs, anchor, label, true, &bits_key)?;
     let structured_bits = sum_bits(&bits, &structured_ids);
     let embedding_bits = sum_bits(&bits, &embedding_ids);

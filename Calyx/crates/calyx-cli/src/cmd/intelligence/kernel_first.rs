@@ -11,7 +11,7 @@ use super::core::{
 use super::model::{
     KernelFirstAssociateOut, KernelFirstComposedOut, KernelFirstDecomposeOut,
     KernelFirstDeriveKernelOut, KernelFirstDifferentiateOut, KernelFirstGrowthOut, KernelFirstOut,
-    KernelFirstStagesOut, KernelFirstWriteReadbackOut, assay_key, hex, kernel_first_key,
+    KernelFirstStagesOut, KernelFirstWriteReadbackOut, bits_report_key, hex, kernel_first_key,
     kernel_key,
 };
 use super::parse::KernelFirstArgs;
@@ -20,7 +20,7 @@ use crate::error::{CliError, CliResult};
 use crate::output::print_json;
 
 const SCHEMA: &str = "calyx.kernel_first.orchestrator.v1";
-const SOURCE_OF_TRUTH: &str = "Aster Base constellations + XTerm/TemporalXTerm associations + Assay bits + Kernel rows + AnnealOperators proposal rows";
+const SOURCE_OF_TRUTH: &str = "Aster Base constellations + XTerm/TemporalXTerm associations + AnnealReport bits rows + Kernel rows + AnnealOperators proposal rows";
 const MIN_ACTIVE_LENSES: usize = 10;
 const TEMPORAL_SCHEMA: &str = "calyx.kernel_first.temporal_lead_lag.v1";
 
@@ -50,8 +50,8 @@ pub(super) fn command(args: KernelFirstArgs) -> CliResult {
 
     write_and_verify_json_row(
         &ctx.vault,
-        ColumnFamily::Assay,
-        assay_key(&label),
+        ColumnFamily::AnnealReport,
+        bits_report_key(&label),
         &report.bits,
     )?;
     write_and_verify_json_row(
@@ -108,7 +108,7 @@ pub(super) fn calculate(
         docs,
         &active.iter().map(|slot| slot.slot_id).collect::<Vec<_>>(),
     );
-    let bits_key = assay_key(label);
+    let bits_key = bits_report_key(label);
     let bits = bits::calculate(panel, docs, anchor, label, true, &bits_key)?;
     let kernel = kernel::calculate(docs, Some(anchor))?;
     let proposal = propose::calculate(panel, docs, anchor, label)?;
