@@ -13,6 +13,10 @@ pub const CALYX_LOOM_DOMAIN_INVALID: &str = "CALYX_LOOM_DOMAIN_INVALID";
 pub const CALYX_LOOM_UNSUPPORTED_VECTOR_SHAPE: &str = "CALYX_LOOM_UNSUPPORTED_VECTOR_SHAPE";
 pub const CALYX_LOOM_SOURCE_OF_TRUTH_MISMATCH: &str = "CALYX_LOOM_SOURCE_OF_TRUTH_MISMATCH";
 pub const CALYX_LOOM_AGREEMENT_GRAPH_EMPTY: &str = "CALYX_LOOM_AGREEMENT_GRAPH_EMPTY";
+pub const CALYX_LOOM_ENTITY_ASSOC_INVALID_CONFIG: &str = "CALYX_LOOM_ENTITY_ASSOC_INVALID_CONFIG";
+pub const CALYX_LOOM_ENTITY_ASSOC_INVALID_DOMAIN: &str = "CALYX_LOOM_ENTITY_ASSOC_INVALID_DOMAIN";
+pub const CALYX_LOOM_ENTITY_ASSOC_GRAPH_EMPTY: &str = "CALYX_LOOM_ENTITY_ASSOC_GRAPH_EMPTY";
+pub const CALYX_LOOM_ENTITY_ASSOC_VERIFY_FAILED: &str = "CALYX_LOOM_ENTITY_ASSOC_VERIFY_FAILED";
 pub const CALYX_LOOM_CONTENT_GRAPH_INVALID_CONFIG: &str = "CALYX_LOOM_CONTENT_GRAPH_INVALID_CONFIG";
 pub const CALYX_LOOM_CONTENT_GRAPH_INVALID_ITEM: &str = "CALYX_LOOM_CONTENT_GRAPH_INVALID_ITEM";
 pub const CALYX_LOOM_CONTENT_GRAPH_ITEM_EXISTS: &str = "CALYX_LOOM_CONTENT_GRAPH_ITEM_EXISTS";
@@ -64,6 +68,18 @@ pub fn loom_error(code: &'static str, message: impl Into<String>) -> CalyxError 
         }
         CALYX_LOOM_AGREEMENT_GRAPH_EMPTY => {
             "lower the agreement threshold or inspect the source slot vectors"
+        }
+        CALYX_LOOM_ENTITY_ASSOC_INVALID_CONFIG => {
+            "use a non-empty graph id, positive k, valid sketch dims, and a finite threshold"
+        }
+        CALYX_LOOM_ENTITY_ASSOC_INVALID_DOMAIN => {
+            "provide at least two unique structured constellations with active slots"
+        }
+        CALYX_LOOM_ENTITY_ASSOC_GRAPH_EMPTY => {
+            "lower the kNN threshold or inspect the entity embeddings"
+        }
+        CALYX_LOOM_ENTITY_ASSOC_VERIFY_FAILED => {
+            "inspect Graph CF node/edge/report rows and rerun entity association materialization"
         }
         CALYX_LOOM_CONTENT_GRAPH_INVALID_CONFIG => {
             "use finite ordered duplicate/similar thresholds and a positive neighbor limit"
