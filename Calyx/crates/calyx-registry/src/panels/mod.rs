@@ -68,6 +68,11 @@ pub enum AlgorithmicPanelLens {
     RecordVector {
         fields: Vec<RecordVectorField>,
     },
+    HashedFeature {
+        field: String,
+        dim: u32,
+        salt: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

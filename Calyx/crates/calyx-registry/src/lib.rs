@@ -122,6 +122,7 @@ pub use runtime::static_lookup::{
 };
 pub use runtime::structured_boolean::BooleanLens;
 pub use runtime::structured_categorical::CategoricalOneHotLens;
+pub use runtime::structured_hashed_feature::HashedFeatureLens;
 pub use runtime::structured_ordinal::OrdinalLens;
 pub use runtime::structured_record_vector::{RecordVectorField, RecordVectorLens};
 pub use runtime::structured_scalar::{ScalarFieldLens, ScalarFieldNormalization};

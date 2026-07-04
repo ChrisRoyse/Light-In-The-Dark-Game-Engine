@@ -367,6 +367,11 @@ fn measure_algorithmic(
                 "structured record vector slot [{names}] cannot be measured from text chunk backfill"
             )));
         }
+        AlgorithmicPanelLens::HashedFeature { field, .. } => {
+            return Err(errors::backfill_incomplete(format!(
+                "structured hashed feature field slot {field} cannot be measured from text chunk backfill"
+            )));
+        }
     })
 }
 
