@@ -29,10 +29,9 @@ fn issue1179_latency_budget_source_of_truth_fsv() {
         .unwrap()
         .unwrap();
     let parsed = parse_agent_latency_budget_ledger(&aster.bytes).unwrap();
-    let state_bytes = fs::read(&state_path).unwrap();
 
-    assert_eq!(state_bytes, writeback.bytes);
-    assert_eq!(state_bytes, aster.bytes);
+    assert!(!state_path.exists());
+    assert_eq!(writeback.bytes, aster.bytes);
     assert_eq!(parsed.readback.tier_count, 6);
     assert_eq!(parsed.readback.cold_tier_count, 3);
     assert_eq!(parsed.readback.warm_tier_count, 3);
@@ -42,11 +41,11 @@ fn issue1179_latency_budget_source_of_truth_fsv() {
     assert!(parsed.readback.full_world_smoke_under_budget);
     assert!(parsed.readback.cold_and_warm_measured);
     println!(
-        "issue1179 happy after_aster seq={} graph_rows={} ledger_sha={} state_matches_aster={} tiers={} max_ms={:.3} slowest_stage={}",
+        "issue1179 happy after_aster seq={} graph_rows={} ledger_sha={} legacy_state_exists={} tiers={} max_ms={:.3} slowest_stage={}",
         aster.seq,
         aster.graph_rows,
         aster.sha256,
-        state_bytes == aster.bytes,
+        state_path.exists(),
         parsed.readback.tier_count,
         parsed.readback.max_elapsed_ms,
         parsed.readback.slowest_stage_name
@@ -64,13 +63,20 @@ fn issue1179_edges_breach_cold_warm_and_invalid_state() {
         build_agent_latency_budget_ledger(&document, standard_request("issue1179-edge-baseline"))
             .unwrap();
     write_agent_latency_budget_ledger(&state_path, &aster_dir, &baseline).unwrap();
-    let before_state = fs::read(&state_path).unwrap();
+    let before_state = read_agent_latency_budget_ledger(&aster_dir, &baseline.ledger_id)
+        .unwrap()
+        .unwrap()
+        .bytes;
+    assert!(!state_path.exists());
 
     let breach_error =
         build_agent_latency_budget_ledger(&document, breach_request("issue1179-breach"))
             .unwrap_err()
             .to_string();
-    let after_breach = fs::read(&state_path).unwrap();
+    let after_breach = read_agent_latency_budget_ledger(&aster_dir, &baseline.ledger_id)
+        .unwrap()
+        .unwrap()
+        .bytes;
     assert_eq!(after_breach, before_state);
     assert!(breach_error.contains("slowest_stage="));
     println!(
@@ -84,7 +90,10 @@ fn issue1179_edges_breach_cold_warm_and_invalid_state() {
         build_agent_latency_budget_ledger(&document, cold_only_request("issue1179-cold-only"))
             .unwrap_err()
             .to_string();
-    let after_cold_only = fs::read(&state_path).unwrap();
+    let after_cold_only = read_agent_latency_budget_ledger(&aster_dir, &baseline.ledger_id)
+        .unwrap()
+        .unwrap()
+        .bytes;
     assert_eq!(after_cold_only, before_state);
     println!(
         "issue1179 edge_cold_warm before_bytes={} after_bytes={} after_error={} state_unchanged=true",
@@ -99,7 +108,10 @@ fn issue1179_edges_breach_cold_warm_and_invalid_state() {
     )
     .unwrap_err()
     .to_string();
-    let after_invalid = fs::read(&state_path).unwrap();
+    let after_invalid = read_agent_latency_budget_ledger(&aster_dir, &baseline.ledger_id)
+        .unwrap()
+        .unwrap()
+        .bytes;
     assert_eq!(after_invalid, before_state);
     println!(
         "issue1179 edge_invalid before_bytes={} after_bytes={} after_error={} state_unchanged=true",
@@ -113,7 +125,10 @@ fn issue1179_edges_breach_cold_warm_and_invalid_state() {
     let capacity_error = build_agent_latency_budget_ledger(&document, oversized)
         .unwrap_err()
         .to_string();
-    let after_capacity = fs::read(&state_path).unwrap();
+    let after_capacity = read_agent_latency_budget_ledger(&aster_dir, &baseline.ledger_id)
+        .unwrap()
+        .unwrap()
+        .bytes;
     assert_eq!(after_capacity, before_state);
     assert!(capacity_error.contains("body_count"));
     println!(

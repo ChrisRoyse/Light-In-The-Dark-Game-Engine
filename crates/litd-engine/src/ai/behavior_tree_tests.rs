@@ -12,7 +12,7 @@ use crate::{
 #[test]
 fn issue1322_behavior_tree_source_truth_fsv() {
     let run = begin_issue_run("issue1322_behavior_tree").unwrap();
-    let run_path = run.run_dir().join("patrol-chase-attack-behavior-run.json");
+    let run_path = run.run_dir().join("patrol-chase-attack-behavior-run-aster");
     let before = file_state(&run_path);
 
     let tree = patrol_chase_attack_tree();
@@ -52,10 +52,12 @@ fn issue1322_behavior_tree_source_truth_fsv() {
 
     let run_report = behavior_run(tree_fnv1a64.clone(), ticks.clone());
     let readback = write_behavior_run_json(&run_path, &run_report).unwrap();
-    let disk_bytes = fs::read(&run_path).unwrap();
-    let disk_run: BehaviorRunReport = serde_json::from_slice(&disk_bytes).unwrap();
+    let disk_run = load_behavior_run_json(&run_path).unwrap().run;
     assert_eq!(disk_run, run_report);
-    assert_eq!(readback.sha256, sha256_hex(&disk_bytes));
+    assert_eq!(
+        readback.sha256,
+        sha256_hex(&serde_json::to_vec_pretty(&run_report).unwrap())
+    );
     assert_eq!(readback.run.ticks[0].root_status, BehaviorStatus::Running);
     assert_eq!(readback.run.ticks[2].root_status, BehaviorStatus::Success);
 
@@ -156,7 +158,7 @@ fn issue1322_behavior_tree_source_truth_fsv() {
 }
 
 fn max_tree_edge(root: &Path) -> Value {
-    let path = root.join("edge-max-tree-behavior-run.json");
+    let path = root.join("edge-max-tree-behavior-run-aster");
     let before = file_state(&path);
     let tree = max_condition_tree(64);
     let mut conditions = Vec::new();
@@ -185,7 +187,7 @@ fn max_tree_edge(root: &Path) -> Value {
 }
 
 fn failing_edge(label: &str, tree: BehaviorTree, state: BehaviorLeafState, root: &Path) -> Value {
-    let path = root.join(format!("edge-{label}-behavior-run.json"));
+    let path = root.join(format!("edge-{label}-behavior-run-aster"));
     let before = file_state(&path);
     let error = attempt_tick_and_write(&tree, &state, &path).unwrap_err();
     let after = file_state(&path);

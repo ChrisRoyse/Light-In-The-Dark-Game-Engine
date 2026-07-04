@@ -40,7 +40,7 @@ fn issue1324_bt_nav_controller_manual_fsv() {
     let report0 = lower_ai_controller_orders(&navmesh, &perception0, &[input0]).unwrap();
     assert_eq!(report0.schema, AI_CONTROLLER_RUN_SCHEMA);
     assert_eq!(report0.decisions[0].action, AiControllerAction::Chase);
-    let rb0 = write_ai_controller_run_json(root.join("controller-tick0.json"), &report0).unwrap();
+    let rb0 = write_ai_controller_run_json(root.join("controller-tick0-aster"), &report0).unwrap();
     let disk0 = load_ai_controller_run_json(&rb0.path).unwrap();
     assert_eq!(disk0.report, report0);
 
@@ -55,7 +55,7 @@ fn issue1324_bt_nav_controller_manual_fsv() {
     let perception1 = perception_for(&sim, mob, player, NavCellCoord::new(1, 0), 2);
     let report1 = lower_ai_controller_orders(&navmesh, &perception1, &[input1]).unwrap();
     assert_eq!(report1.decisions[0].action, AiControllerAction::Attack);
-    let rb1 = write_ai_controller_run_json(root.join("controller-tick1.json"), &report1).unwrap();
+    let rb1 = write_ai_controller_run_json(root.join("controller-tick1-aster"), &report1).unwrap();
     let disk1 = load_ai_controller_run_json(&rb1.path).unwrap();
     assert_eq!(disk1.report, report1);
     for order in &disk1.report.orders {
@@ -279,7 +279,7 @@ fn empty_agents_edge(
     perception: &PerceptionRunReport,
     root: &Path,
 ) -> Value {
-    let path = root.join("edge-empty-agents.json");
+    let path = root.join("edge-empty-agents-aster");
     let before = file_state(&path);
     let result = lower_ai_controller_orders(navmesh, perception, &[]);
     assert_error_code(&result, "LITD-AI-INVALID-CONFIG");
@@ -292,7 +292,7 @@ fn missing_perception_edge(
     mob: SimBodyId,
     root: &Path,
 ) -> Value {
-    let path = root.join("edge-missing-perception.json");
+    let path = root.join("edge-missing-perception-aster");
     let before = file_state(&path);
     let input = controller_input("mob.missing", 1325, mob, NavCellCoord::new(0, 0), 25);
     let result = lower_ai_controller_orders(navmesh, perception, &[input]);
@@ -306,7 +306,7 @@ fn invalid_damage_edge(
     mob: SimBodyId,
     root: &Path,
 ) -> Value {
-    let path = root.join("edge-invalid-damage.json");
+    let path = root.join("edge-invalid-damage-aster");
     let before = file_state(&path);
     let input = controller_input("mob.alpha", 1326, mob, NavCellCoord::new(1, 0), 0);
     let result = lower_ai_controller_orders(navmesh, perception, &[input]);
@@ -315,7 +315,7 @@ fn invalid_damage_edge(
 }
 
 fn max_agents_edge(root: &Path) -> Value {
-    let path = root.join("edge-max-agents-controller.json");
+    let path = root.join("edge-max-agents-controller-aster");
     let before = file_state(&path);
     let navmesh = line_navmesh(34);
     let mut sim = FixedTickSim::<64>::new(SimConfig::new(1).unwrap(), 44).unwrap();

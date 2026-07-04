@@ -100,9 +100,8 @@ fn discovery_ledger_persists_to_aster_and_reads_back() {
         .unwrap()
         .unwrap();
     let parsed = parse_agent_skill_discovery_ledger(&readback.bytes).unwrap();
-    let disk = fs::read(&state_path).unwrap();
 
-    assert_eq!(disk, writeback.bytes);
+    assert!(!state_path.exists());
     assert_eq!(readback.bytes, writeback.bytes);
     assert_eq!(parsed.search_count, 2);
     assert!(parsed.registry.skill_count >= 10);

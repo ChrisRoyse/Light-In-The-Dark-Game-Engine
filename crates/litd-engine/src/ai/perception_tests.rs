@@ -21,7 +21,7 @@ fn issue1323_blackboard_perception_manual_fsv() {
     let after_snapshot_hash = sim.state_hash();
     assert_eq!(before_hash, after_snapshot_hash);
     let report = sense_perception(&snapshot, sim.state_hash()).unwrap();
-    let perception_path = root.join("guard-perception-run.json");
+    let perception_path = root.join("guard-perception-run-aster");
     let readback = write_perception_run_json(&perception_path, &report).unwrap();
     let disk = load_perception_run_json(&readback.path).unwrap();
     assert_eq!(disk.report, report);
@@ -172,7 +172,7 @@ fn entity(
 }
 
 fn empty_agents_edge(sim: &FixedTickSim<128>, root: &Path) -> Value {
-    let path = root.join("edge-empty-agents.json");
+    let path = root.join("edge-empty-agents-aster");
     let before = edge_state(sim, &path);
     let result = snapshot_from_sim(
         sim,
@@ -186,7 +186,7 @@ fn empty_agents_edge(sim: &FixedTickSim<128>, root: &Path) -> Value {
 
 fn max_entities_edge(root: &Path) -> Value {
     let max_sim = max_world();
-    let path = root.join("edge-max-entities.json");
+    let path = root.join("edge-max-entities-aster");
     let before = edge_state(&max_sim, &path);
     let mut entities = vec![entity("guard.self", 0, "guard", 0, 0, true)];
     for index in 1..=63 {
@@ -237,7 +237,7 @@ fn max_world() -> FixedTickSim<128> {
 }
 
 fn missing_body_edge(sim: &FixedTickSim<128>, root: &Path) -> Value {
-    let path = root.join("edge-missing-body.json");
+    let path = root.join("edge-missing-body-aster");
     let before = edge_state(sim, &path);
     let result = snapshot_from_sim(
         sim,
@@ -250,7 +250,7 @@ fn missing_body_edge(sim: &FixedTickSim<128>, root: &Path) -> Value {
 }
 
 fn invalid_range_edge(sim: &FixedTickSim<128>, root: &Path) -> Value {
-    let path = root.join("edge-invalid-range.json");
+    let path = root.join("edge-invalid-range-aster");
     let before = edge_state(sim, &path);
     let mut agent = guard_input();
     agent.attack_range_fp = Fixed::from_i32(6).raw();
@@ -265,7 +265,7 @@ fn invalid_range_edge(sim: &FixedTickSim<128>, root: &Path) -> Value {
 }
 
 fn oversized_los_edge(sim: &FixedTickSim<128>, root: &Path) -> Value {
-    let path = root.join("edge-oversized-los.json");
+    let path = root.join("edge-oversized-los-aster");
     let before = edge_state(sim, &path);
     let snapshot = snapshot_from_sim(
         sim,
@@ -280,7 +280,7 @@ fn oversized_los_edge(sim: &FixedTickSim<128>, root: &Path) -> Value {
 }
 
 fn tampered_blackboard_edge(sim: &FixedTickSim<128>, root: &Path) -> Value {
-    let path = root.join("edge-tampered-blackboard.json");
+    let path = root.join("edge-tampered-blackboard-aster");
     let before = edge_state(sim, &path);
     let snapshot = known_snapshot(sim);
     let mut report = sense_perception(&snapshot, sim.state_hash()).unwrap();
