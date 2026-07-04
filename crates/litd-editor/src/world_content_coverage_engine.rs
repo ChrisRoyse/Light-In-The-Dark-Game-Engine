@@ -195,6 +195,7 @@ fn build_loom_summary(index: &WorldMemoryIndex) -> Result<LoomSummary, EngineErr
     );
     let agreement_edges = store
         .agreement_graph()
+        .map_err(loom_phase_error("agreement_graph"))?
         .into_iter()
         .map(|edge| WorldCoverageAgreementEdge {
             a_slot_id: edge.a.get(),

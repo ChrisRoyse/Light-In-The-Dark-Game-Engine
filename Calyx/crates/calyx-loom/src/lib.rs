@@ -10,6 +10,8 @@ pub mod lru_cache;
 pub mod materialization;
 pub mod reactive;
 pub mod recurrence;
+pub mod structured_agreement;
+mod structured_agreement_report;
 pub mod structured_domain;
 mod structured_report;
 mod structured_sketch;
@@ -32,17 +34,17 @@ pub use cross_term::{
     interaction_vec,
 };
 pub use error::{
-    CALYX_LOOM_CONTENT_GRAPH_INVALID_CONFIG, CALYX_LOOM_CONTENT_GRAPH_INVALID_ITEM,
-    CALYX_LOOM_CONTENT_GRAPH_ITEM_EXISTS, CALYX_LOOM_CONTENT_GRAPH_ITEM_MISSING,
-    CALYX_LOOM_CONTENT_GRAPH_ROW_CORRUPT, CALYX_LOOM_CONTENT_GRAPH_VERIFY_FAILED,
-    CALYX_LOOM_DIM_MISMATCH, CALYX_LOOM_DOMAIN_INVALID, CALYX_LOOM_FORGE_UNAVAILABLE,
-    CALYX_LOOM_NON_FINITE_VECTOR, CALYX_LOOM_SERIES_READ_ERROR, CALYX_LOOM_SLOT_MISSING,
-    CALYX_LOOM_SOURCE_OF_TRUTH_MISMATCH, CALYX_LOOM_TEMPORAL_XTERM_CORRUPT,
-    CALYX_LOOM_UNSUPPORTED_VECTOR_SHAPE, CALYX_LOOM_ZERO_NORM_VECTOR, CALYX_REACTIVE_CYCLE_GUARDED,
-    CALYX_REACTIVE_DRAIN_OVERFLOW, CALYX_REACTIVE_QUEUE_FULL, CALYX_REACTIVE_REGISTRY_FULL,
-    CALYX_REACTIVE_ROW_CORRUPT, CALYX_REACTIVE_SIGNAL_UNAVAILABLE,
-    CALYX_REACTIVE_SUBSCRIPTION_NOT_FOUND, CALYX_RECURRENCE_CONTEXT_TOO_LARGE,
-    CALYX_RECURRENCE_INVALID_RETENTION, loom_error,
+    CALYX_LOOM_AGREEMENT_GRAPH_EMPTY, CALYX_LOOM_CONTENT_GRAPH_INVALID_CONFIG,
+    CALYX_LOOM_CONTENT_GRAPH_INVALID_ITEM, CALYX_LOOM_CONTENT_GRAPH_ITEM_EXISTS,
+    CALYX_LOOM_CONTENT_GRAPH_ITEM_MISSING, CALYX_LOOM_CONTENT_GRAPH_ROW_CORRUPT,
+    CALYX_LOOM_CONTENT_GRAPH_VERIFY_FAILED, CALYX_LOOM_DIM_MISMATCH, CALYX_LOOM_DOMAIN_INVALID,
+    CALYX_LOOM_FORGE_UNAVAILABLE, CALYX_LOOM_NON_FINITE_VECTOR, CALYX_LOOM_SERIES_READ_ERROR,
+    CALYX_LOOM_SLOT_MISSING, CALYX_LOOM_SOURCE_OF_TRUTH_MISMATCH,
+    CALYX_LOOM_TEMPORAL_XTERM_CORRUPT, CALYX_LOOM_UNSUPPORTED_VECTOR_SHAPE,
+    CALYX_LOOM_ZERO_NORM_VECTOR, CALYX_REACTIVE_CYCLE_GUARDED, CALYX_REACTIVE_DRAIN_OVERFLOW,
+    CALYX_REACTIVE_QUEUE_FULL, CALYX_REACTIVE_REGISTRY_FULL, CALYX_REACTIVE_ROW_CORRUPT,
+    CALYX_REACTIVE_SIGNAL_UNAVAILABLE, CALYX_REACTIVE_SUBSCRIPTION_NOT_FOUND,
+    CALYX_RECURRENCE_CONTEXT_TOO_LARGE, CALYX_RECURRENCE_INVALID_RETENTION, loom_error,
 };
 pub use lru_cache::LruCache;
 pub use materialization::{
@@ -68,6 +70,13 @@ pub use recurrence::{
     periodic_fit_with_tz_offset, periodic_recall, periodic_recall_readback, periodic_time_bucket,
     recurrence_series, recurrence_series_with_tz_offset, recurrence_summary_key,
     temporal_cross_term, temporal_slot_ids_for_panel,
+};
+pub use structured_agreement::materialize_structured_agreement_graph;
+pub use structured_agreement_report::{
+    StructuredAgreementGraphCommit, StructuredAgreementGraphConfig, StructuredAgreementGraphEdge,
+    StructuredAgreementGraphReport, decode_structured_agreement_graph_edge,
+    decode_structured_agreement_graph_report, structured_agreement_graph_edge_key,
+    structured_agreement_graph_report_key,
 };
 pub use structured_domain::{StructuredDomainLoomConfig, materialize_structured_domain_loom};
 pub use structured_report::{

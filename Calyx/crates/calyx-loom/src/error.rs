@@ -12,6 +12,7 @@ pub const CALYX_LOOM_TEMPORAL_XTERM_CORRUPT: &str = "CALYX_LOOM_TEMPORAL_XTERM_C
 pub const CALYX_LOOM_DOMAIN_INVALID: &str = "CALYX_LOOM_DOMAIN_INVALID";
 pub const CALYX_LOOM_UNSUPPORTED_VECTOR_SHAPE: &str = "CALYX_LOOM_UNSUPPORTED_VECTOR_SHAPE";
 pub const CALYX_LOOM_SOURCE_OF_TRUTH_MISMATCH: &str = "CALYX_LOOM_SOURCE_OF_TRUTH_MISMATCH";
+pub const CALYX_LOOM_AGREEMENT_GRAPH_EMPTY: &str = "CALYX_LOOM_AGREEMENT_GRAPH_EMPTY";
 pub const CALYX_LOOM_CONTENT_GRAPH_INVALID_CONFIG: &str = "CALYX_LOOM_CONTENT_GRAPH_INVALID_CONFIG";
 pub const CALYX_LOOM_CONTENT_GRAPH_INVALID_ITEM: &str = "CALYX_LOOM_CONTENT_GRAPH_INVALID_ITEM";
 pub const CALYX_LOOM_CONTENT_GRAPH_ITEM_EXISTS: &str = "CALYX_LOOM_CONTENT_GRAPH_ITEM_EXISTS";
@@ -60,6 +61,9 @@ pub fn loom_error(code: &'static str, message: impl Into<String>) -> CalyxError 
         }
         CALYX_LOOM_SOURCE_OF_TRUTH_MISMATCH => {
             "inspect and repair the Aster XTerm/Graph rows before re-running Loom materialization"
+        }
+        CALYX_LOOM_AGREEMENT_GRAPH_EMPTY => {
+            "lower the agreement threshold or inspect the source slot vectors"
         }
         CALYX_LOOM_CONTENT_GRAPH_INVALID_CONFIG => {
             "use finite ordered duplicate/similar thresholds and a positive neighbor limit"
