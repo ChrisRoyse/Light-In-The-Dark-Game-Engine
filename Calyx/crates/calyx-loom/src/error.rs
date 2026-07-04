@@ -18,6 +18,11 @@ pub const CALYX_LOOM_DOMAIN_INVALID: &str = "CALYX_LOOM_DOMAIN_INVALID";
 pub const CALYX_LOOM_UNSUPPORTED_VECTOR_SHAPE: &str = "CALYX_LOOM_UNSUPPORTED_VECTOR_SHAPE";
 pub const CALYX_LOOM_SOURCE_OF_TRUTH_MISMATCH: &str = "CALYX_LOOM_SOURCE_OF_TRUTH_MISMATCH";
 pub const CALYX_LOOM_AGREEMENT_GRAPH_EMPTY: &str = "CALYX_LOOM_AGREEMENT_GRAPH_EMPTY";
+pub const CALYX_LOOM_BLIND_SPOT_INVALID_CONFIG: &str = "CALYX_LOOM_BLIND_SPOT_INVALID_CONFIG";
+pub const CALYX_LOOM_BLIND_SPOT_INVALID_OBSERVATION: &str =
+    "CALYX_LOOM_BLIND_SPOT_INVALID_OBSERVATION";
+pub const CALYX_LOOM_BLIND_SPOT_EMPTY: &str = "CALYX_LOOM_BLIND_SPOT_EMPTY";
+pub const CALYX_LOOM_BLIND_SPOT_VERIFY_FAILED: &str = "CALYX_LOOM_BLIND_SPOT_VERIFY_FAILED";
 pub const CALYX_LOOM_ENTITY_ASSOC_INVALID_CONFIG: &str = "CALYX_LOOM_ENTITY_ASSOC_INVALID_CONFIG";
 pub const CALYX_LOOM_ENTITY_ASSOC_INVALID_DOMAIN: &str = "CALYX_LOOM_ENTITY_ASSOC_INVALID_DOMAIN";
 pub const CALYX_LOOM_ENTITY_ASSOC_GRAPH_EMPTY: &str = "CALYX_LOOM_ENTITY_ASSOC_GRAPH_EMPTY";
@@ -85,6 +90,18 @@ pub fn loom_error(code: &'static str, message: impl Into<String>) -> CalyxError 
         }
         CALYX_LOOM_AGREEMENT_GRAPH_EMPTY => {
             "lower the agreement threshold or inspect the source slot vectors"
+        }
+        CALYX_LOOM_BLIND_SPOT_INVALID_CONFIG => {
+            "use a non-empty report id, positive max_alerts, and a valid severity threshold"
+        }
+        CALYX_LOOM_BLIND_SPOT_INVALID_OBSERVATION => {
+            "provide finite [0,1] lens metrics with unique non-empty observation labels"
+        }
+        CALYX_LOOM_BLIND_SPOT_EMPTY => {
+            "lower the severity threshold or inspect cross-lens observation deltas"
+        }
+        CALYX_LOOM_BLIND_SPOT_VERIFY_FAILED => {
+            "inspect Graph CF blind-spot alert/report rows before rerunning materialization"
         }
         CALYX_LOOM_ENTITY_ASSOC_INVALID_CONFIG => {
             "use a non-empty graph id, positive k, valid sketch dims, and a finite threshold"

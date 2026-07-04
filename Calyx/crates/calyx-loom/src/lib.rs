@@ -3,6 +3,7 @@
 pub mod abundance;
 pub mod agreement_graph;
 pub mod blind_spot;
+mod blind_spot_support;
 pub mod content_graph;
 pub mod cross_term;
 pub mod error;
@@ -24,7 +25,12 @@ pub use abundance::{
     meaning_compression_yield,
 };
 pub use agreement_graph::{AgreementEdge, LoomStore};
-pub use blind_spot::{BlindSpotAlert, Severity, detect_blind_spot};
+pub use blind_spot::{
+    BlindSpotAlert, BlindSpotAlertRow, BlindSpotMaterializationCommit,
+    BlindSpotMaterializationConfig, BlindSpotObservation, BlindSpotReport, Severity,
+    blind_spot_alert_key, blind_spot_report_key, decode_blind_spot_alert, decode_blind_spot_report,
+    detect_blind_spot, materialize_blind_spot_alerts,
+};
 pub use content_graph::{
     CONTENT_GRAPH_COLLECTION, CONTENT_GRAPH_DUPLICATE_EDGE, CONTENT_GRAPH_SIMILAR_EDGE,
     ContentGraphConfig, ContentGraphImportReport, ContentGraphItem, ContentRelationshipEdge,
@@ -37,7 +43,9 @@ pub use cross_term::{
     interaction_vec,
 };
 pub use error::{
-    CALYX_LOOM_AGREEMENT_GRAPH_EMPTY, CALYX_LOOM_CONTENT_GRAPH_INVALID_CONFIG,
+    CALYX_LOOM_AGREEMENT_GRAPH_EMPTY, CALYX_LOOM_BLIND_SPOT_EMPTY,
+    CALYX_LOOM_BLIND_SPOT_INVALID_CONFIG, CALYX_LOOM_BLIND_SPOT_INVALID_OBSERVATION,
+    CALYX_LOOM_BLIND_SPOT_VERIFY_FAILED, CALYX_LOOM_CONTENT_GRAPH_INVALID_CONFIG,
     CALYX_LOOM_CONTENT_GRAPH_INVALID_ITEM, CALYX_LOOM_CONTENT_GRAPH_ITEM_EXISTS,
     CALYX_LOOM_CONTENT_GRAPH_ITEM_MISSING, CALYX_LOOM_CONTENT_GRAPH_ROW_CORRUPT,
     CALYX_LOOM_CONTENT_GRAPH_VERIFY_FAILED, CALYX_LOOM_DIM_MISMATCH, CALYX_LOOM_DOMAIN_INVALID,
