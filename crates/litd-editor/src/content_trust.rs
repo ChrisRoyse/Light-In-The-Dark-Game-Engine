@@ -211,8 +211,7 @@ pub fn build_content_trust_ledger(
 
 pub fn validate_content_trust_ledger(ledger: &ContentTrustLedger) -> Result<(), EngineError> {
     if ledger.schema != CONTENT_TRUST_SCHEMA
-        || ledger.ledger_id.trim().is_empty()
-        || ledger.ledger_id.contains(['\n', '\r', '\t'])
+        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.decision_count == 0
         || ledger.decision_count != ledger.decisions.len()
     {

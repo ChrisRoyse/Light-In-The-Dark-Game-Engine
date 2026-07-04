@@ -308,7 +308,7 @@ pub fn validate_mcp_story_state(state: &McpStoryState) -> Result<(), EngineError
 pub fn validate_mcp_story_tool_ledger(ledger: &McpStoryToolLedger) -> Result<(), EngineError> {
     if ledger.schema != MCP_STORY_LEDGER_SCHEMA
         || ledger.issue != 921
-        || ledger.ledger_id.trim().is_empty()
+        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.record_count != ledger.records.len()
         || ledger.records.is_empty()
     {

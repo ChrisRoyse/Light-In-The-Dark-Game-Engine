@@ -156,7 +156,7 @@ fn ledger_row(ledger_id: &str) -> Vec<u8> {
 }
 
 fn validate_ledger_id(ledger_id: &str) -> Result<(), EngineError> {
-    if ledger_id.trim().is_empty() || ledger_id.contains(['\n', '\r', '\t']) {
+    if !crate::row_safe_ledger_id::is_row_safe_ledger_id(ledger_id) {
         return invalid_store("row", "ledger id must be non-empty and single-line");
     }
     Ok(())

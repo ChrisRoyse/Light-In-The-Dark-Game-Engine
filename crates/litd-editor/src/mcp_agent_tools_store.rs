@@ -246,7 +246,7 @@ pub fn validate_mcp_agent_state(state: &McpAgentState) -> Result<(), EngineError
 pub fn validate_mcp_agent_tool_ledger(ledger: &McpAgentToolLedger) -> Result<(), EngineError> {
     if ledger.schema != MCP_AGENT_LEDGER_SCHEMA
         || ledger.issue != 924
-        || ledger.ledger_id.trim().is_empty()
+        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.record_count != ledger.records.len()
         || ledger.records.is_empty()
     {

@@ -391,8 +391,7 @@ pub fn build_quick_share_ledger(
 
 pub fn validate_quick_share_ledger(ledger: &QuickShareLedger) -> Result<(), EngineError> {
     if ledger.schema != QUICK_SHARE_LEDGER_SCHEMA
-        || ledger.ledger_id.trim().is_empty()
-        || ledger.ledger_id.contains(['\n', '\r', '\t'])
+        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.share_id.trim().is_empty()
         || ledger.package_id.trim().is_empty()
         || ledger.package_path.trim().is_empty()

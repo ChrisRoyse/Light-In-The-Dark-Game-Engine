@@ -399,7 +399,7 @@ pub fn validate_mcp_trigger_state(state: &McpTriggerRuntimeState) -> Result<(), 
 pub fn validate_mcp_trigger_tool_ledger(ledger: &McpTriggerToolLedger) -> Result<(), EngineError> {
     if ledger.schema != MCP_TRIGGER_LEDGER_SCHEMA
         || ledger.issue != 920
-        || ledger.ledger_id.trim().is_empty()
+        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.record_count == 0
         || ledger.record_count != ledger.records.len()
     {

@@ -355,7 +355,7 @@ pub fn validate_mcp_project_state(state: &McpProjectState) -> Result<(), EngineE
 pub fn validate_mcp_project_tool_ledger(ledger: &McpProjectToolLedger) -> Result<(), EngineError> {
     if ledger.schema != MCP_PROJECT_LEDGER_SCHEMA
         || ledger.issue != 926
-        || ledger.ledger_id.trim().is_empty()
+        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.source_of_truth != MCP_PROJECT_LEDGER_SOURCE_OF_TRUTH
         || ledger.record_count != ledger.records.len()
         || ledger.records.is_empty()

@@ -225,7 +225,7 @@ pub fn validate_world_graph_navigation_ledger(
     ledger: &WorldGraphNavigationLedger,
 ) -> Result<(), EngineError> {
     if ledger.schema != WORLD_GRAPH_NAVIGATION_SCHEMA
-        || ledger.ledger_id.trim().is_empty()
+        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.traversal_count == 0
         || ledger.traversal_count != ledger.traversals.len()
     {

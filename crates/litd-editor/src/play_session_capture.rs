@@ -313,7 +313,7 @@ pub fn validate_play_session_capture_ledger(
     ledger: &PlaySessionCaptureLedger,
 ) -> Result<(), EngineError> {
     if ledger.schema != PLAY_SESSION_CAPTURE_LEDGER_SCHEMA
-        || ledger.ledger_id.trim().is_empty()
+        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.session_id.trim().is_empty()
         || ledger.actor_id.trim().is_empty()
         || ledger.gui_route != PLAY_SESSION_CAPTURE_GUI_ROUTE

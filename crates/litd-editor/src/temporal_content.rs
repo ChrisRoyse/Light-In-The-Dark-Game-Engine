@@ -148,7 +148,7 @@ pub fn build_temporal_content_ledger(
 
 pub fn validate_temporal_content_ledger(ledger: &TemporalContentLedger) -> Result<(), EngineError> {
     if ledger.schema != TEMPORAL_CONTENT_SCHEMA
-        || ledger.ledger_id.trim().is_empty()
+        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.report_count == 0
         || ledger.report_count != ledger.reports.len()
     {

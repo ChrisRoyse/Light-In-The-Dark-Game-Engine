@@ -274,7 +274,7 @@ pub fn validate_guarded_world_memory_search_ledger(
     ledger: &GuardedWorldMemorySearchLedger,
 ) -> Result<(), EngineError> {
     if ledger.schema != GUARDED_WORLD_MEMORY_SEARCH_SCHEMA
-        || ledger.ledger_id.trim().is_empty()
+        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.verdict_count == 0
         || ledger.verdict_count != ledger.verdicts.len()
     {

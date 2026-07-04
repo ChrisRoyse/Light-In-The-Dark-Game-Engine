@@ -147,7 +147,7 @@ pub fn read_mcp_loopback_ledger(
 pub fn validate_mcp_loopback_ledger(ledger: &McpLoopbackCallLedger) -> Result<(), EngineError> {
     if ledger.schema != MCP_LOOPBACK_LEDGER_SCHEMA
         || ledger.issue != 917
-        || ledger.ledger_id.trim().is_empty()
+        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.source_of_truth.trim().is_empty()
         || ledger.record_count != ledger.records.len()
         || ledger.records.is_empty()

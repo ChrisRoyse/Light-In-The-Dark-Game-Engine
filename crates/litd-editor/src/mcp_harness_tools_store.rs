@@ -397,7 +397,7 @@ fn validate_assertion_verdict(verdict: &HarnessAssertionVerdict) -> Result<(), E
 pub fn validate_mcp_harness_ledger(ledger: &McpHarnessLedger) -> Result<(), EngineError> {
     if ledger.schema != MCP_HARNESS_LEDGER_SCHEMA
         || ledger.issue != 1178
-        || ledger.ledger_id.trim().is_empty()
+        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.record_count != ledger.records.len()
         || ledger.records.is_empty()
     {

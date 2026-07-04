@@ -233,7 +233,7 @@ pub fn validate_agent_skill_discovery_ledger(
     ledger: &AgentSkillDiscoveryLedger,
 ) -> Result<(), EngineError> {
     if ledger.schema != AGENT_SKILL_DISCOVERY_SCHEMA
-        || ledger.ledger_id.trim().is_empty()
+        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.search_count != ledger.searches.len()
     {
         return invalid_skill("ledger", "schema, id, and search count must be valid");

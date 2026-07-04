@@ -474,7 +474,7 @@ pub fn compare_human_loop_gui_tool_parity(
 pub fn validate_human_loop_ledger(ledger: &HumanLoopLedger) -> Result<(), EngineError> {
     validate_config(&ledger.config)?;
     if ledger.schema != HUMAN_LOOP_SCHEMA
-        || ledger.ledger_id.trim().is_empty()
+        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.event_count != ledger.events.len()
         || ledger.events.len() < 2
     {

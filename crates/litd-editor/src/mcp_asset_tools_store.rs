@@ -246,7 +246,7 @@ pub fn validate_mcp_asset_state(state: &McpAssetState) -> Result<(), EngineError
 pub fn validate_mcp_asset_tool_ledger(ledger: &McpAssetToolLedger) -> Result<(), EngineError> {
     if ledger.schema != MCP_ASSET_LEDGER_SCHEMA
         || ledger.issue != 925
-        || ledger.ledger_id.trim().is_empty()
+        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.record_count != ledger.records.len()
         || ledger.records.is_empty()
     {

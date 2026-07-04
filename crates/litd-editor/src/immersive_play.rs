@@ -110,7 +110,7 @@ pub fn build_immersive_play_ledger(
 
 pub fn validate_immersive_play_ledger(ledger: &ImmersivePlayLedger) -> Result<(), EngineError> {
     if ledger.schema != IMMERSIVE_PLAY_LEDGER_SCHEMA
-        || ledger.ledger_id.trim().is_empty()
+        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.project_id.trim().is_empty()
         || ledger.actor_id.trim().is_empty()
         || ledger.gui_route != IMMERSIVE_PLAY_GUI_ROUTE

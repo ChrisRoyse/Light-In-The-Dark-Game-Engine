@@ -191,7 +191,7 @@ pub fn validate_world_content_coverage_ledger(
     ledger: &WorldContentCoverageLedger,
 ) -> Result<(), EngineError> {
     if ledger.schema != WORLD_CONTENT_COVERAGE_SCHEMA
-        || ledger.ledger_id.trim().is_empty()
+        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.report_count == 0
         || ledger.report_count != ledger.reports.len()
     {

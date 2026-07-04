@@ -292,7 +292,7 @@ pub fn resume_from_editor_edit(
 
 pub fn validate_edit_from_play_ledger(ledger: &EditFromPlayLedger) -> Result<(), EngineError> {
     if ledger.schema != EDIT_FROM_PLAY_LEDGER_SCHEMA
-        || ledger.ledger_id.trim().is_empty()
+        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.session_id.trim().is_empty()
         || ledger.actor_id.trim().is_empty()
         || ledger.gui_route != EDIT_FROM_PLAY_GUI_ROUTE

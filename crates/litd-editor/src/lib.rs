@@ -60,6 +60,7 @@ pub mod play_session_capture;
 pub mod prefabs;
 pub mod quick_share;
 pub mod render_budget_governance;
+mod row_safe_ledger_id;
 pub mod scenario;
 pub mod scenario_availability;
 pub mod semantic_authoring_ops;
@@ -102,6 +103,10 @@ mod issue1362_calyx_state_tests;
 #[cfg(test)]
 #[path = "issue1363_side_store_tests.rs"]
 mod issue1363_side_store_tests;
+
+#[cfg(test)]
+#[path = "issue1429_row_safe_ledger_id_tests.rs"]
+mod issue1429_row_safe_ledger_id_tests;
 
 #[cfg(test)]
 #[path = "vfx_end_to_end_tests.rs"]

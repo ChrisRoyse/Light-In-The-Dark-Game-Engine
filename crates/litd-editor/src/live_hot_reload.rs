@@ -257,7 +257,7 @@ pub fn build_live_hot_reload_ledger(
 
 pub fn validate_live_hot_reload_ledger(ledger: &LiveHotReloadLedger) -> Result<(), EngineError> {
     if ledger.schema != LIVE_HOT_RELOAD_LEDGER_SCHEMA
-        || ledger.ledger_id.trim().is_empty()
+        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.session_id.trim().is_empty()
         || ledger.project_id.trim().is_empty()
         || ledger.actor_id.trim().is_empty()

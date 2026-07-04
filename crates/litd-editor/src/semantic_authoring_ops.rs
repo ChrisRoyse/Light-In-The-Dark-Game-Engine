@@ -165,7 +165,7 @@ pub fn validate_semantic_authoring_ops_ledger(
     ledger: &SemanticAuthoringOpsLedger,
 ) -> Result<(), EngineError> {
     if ledger.schema != SEMANTIC_AUTHORING_OPS_SCHEMA
-        || ledger.ledger_id.trim().is_empty()
+        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.source_index_id.trim().is_empty()
         || ledger.report_count == 0
         || ledger.report_count != ledger.reports.len()
