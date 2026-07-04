@@ -438,6 +438,227 @@ pub fn game_item_default() -> PanelTemplate {
     }
 }
 
+pub fn game_ability_default() -> PanelTemplate {
+    let mut slots = vec![
+        ability_hashed("game_ability.ability_id.reference_hash", "ability_id", 4096),
+        ability_hashed(
+            "game_ability.caster_archetype_id.reference_hash",
+            "caster_archetype_id",
+            4096,
+        ),
+        ability_hashed("game_ability.effect_id.reference_hash", "effect_id", 4096),
+        PanelSlotSpec::content(
+            "game_ability.school.categorical_one_hot",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: "school".to_string(),
+                    buckets: vec![
+                        "fire".to_string(),
+                        "ice".to_string(),
+                        "lightning".to_string(),
+                        "arcane".to_string(),
+                        "physical".to_string(),
+                        "poison".to_string(),
+                        "holy".to_string(),
+                        "shadow".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(8),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_ability.target_type.categorical_one_hot",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: "target_type".to_string(),
+                    buckets: vec![
+                        "self".to_string(),
+                        "ally".to_string(),
+                        "enemy".to_string(),
+                        "ground".to_string(),
+                        "area".to_string(),
+                        "cone".to_string(),
+                        "projectile".to_string(),
+                        "passive".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(8),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_ability.delivery_type.categorical_one_hot",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::CategoricalOneHot {
+                    field: "delivery_type".to_string(),
+                    buckets: vec![
+                        "instant".to_string(),
+                        "projectile".to_string(),
+                        "beam".to_string(),
+                        "aura".to_string(),
+                        "summon".to_string(),
+                        "trap".to_string(),
+                        "channel".to_string(),
+                        "toggle".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(8),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_ability.ability_tier.ordinal_position",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::Ordinal {
+                    field: "ability_tier".to_string(),
+                    levels: vec![
+                        "basic".to_string(),
+                        "skill".to_string(),
+                        "elite".to_string(),
+                        "ultimate".to_string(),
+                        "passive".to_string(),
+                    ],
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        scalar_minmax("game_ability.damage.scalar_min_max", "damage", 0.0, 2000.0),
+        scalar_minmax(
+            "game_ability.cooldown.scalar_min_max",
+            "cooldown",
+            0.0,
+            120.0,
+        ),
+        scalar_minmax(
+            "game_ability.cast_time.scalar_min_max",
+            "cast_time",
+            0.0,
+            10.0,
+        ),
+        scalar_minmax("game_ability.range.scalar_min_max", "range", 0.0, 100.0),
+        scalar_minmax("game_ability.radius.scalar_min_max", "radius", 0.0, 50.0),
+        scalar_minmax(
+            "game_ability.resource_cost.scalar_min_max",
+            "resource_cost",
+            0.0,
+            500.0,
+        ),
+        PanelSlotSpec::content(
+            "game_ability.requires_line_of_sight.boolean_scalar",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::Boolean {
+                    field: "requires_line_of_sight".to_string(),
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_ability.tags.set_bag",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::SetBag {
+                    fields: vec!["tags".to_string()],
+                    vocabulary: vec![
+                        "damage".to_string(),
+                        "healing".to_string(),
+                        "shielding".to_string(),
+                        "crowd_control".to_string(),
+                        "movement".to_string(),
+                        "summon".to_string(),
+                        "projectile".to_string(),
+                        "aoe".to_string(),
+                        "interrupt".to_string(),
+                        "buff".to_string(),
+                        "debuff".to_string(),
+                        "ultimate".to_string(),
+                        "passive".to_string(),
+                        "channeled".to_string(),
+                    ],
+                    separator: "|".to_string(),
+                },
+            },
+            SlotShape::Sparse(14),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_ability.stat_vector.record_vector",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::RecordVector {
+                    fields: vec![
+                        record_field("damage", 0.0, 0.001),
+                        record_field("cooldown", 0.0, 0.01),
+                        record_field("cast_time", 0.0, 0.1),
+                        record_field("range", 0.0, 0.01),
+                        record_field("radius", 0.0, 0.02),
+                        record_field("resource_cost", 0.0, 0.01),
+                    ],
+                },
+            },
+            SlotShape::Dense(6),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_ability.burst_score.linear_feature",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::DerivedFeature {
+                    formula: DerivedFeatureFormula::Linear {
+                        terms: vec![
+                            DerivedFeatureTerm {
+                                field: "damage".to_string(),
+                                coefficient: 1.0,
+                            },
+                            DerivedFeatureTerm {
+                                field: "radius".to_string(),
+                                coefficient: 10.0,
+                            },
+                            DerivedFeatureTerm {
+                                field: "cast_time".to_string(),
+                                coefficient: -5.0,
+                            },
+                        ],
+                        intercept: 0.0,
+                    },
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+        PanelSlotSpec::content(
+            "game_ability.tempo_pressure.linear_feature",
+            PanelLensRuntime::Algorithmic {
+                lens: AlgorithmicPanelLens::DerivedFeature {
+                    formula: DerivedFeatureFormula::Linear {
+                        terms: vec![
+                            DerivedFeatureTerm {
+                                field: "range".to_string(),
+                                coefficient: 1.0,
+                            },
+                            DerivedFeatureTerm {
+                                field: "radius".to_string(),
+                                coefficient: 3.0,
+                            },
+                            DerivedFeatureTerm {
+                                field: "cooldown".to_string(),
+                                coefficient: -0.5,
+                            },
+                        ],
+                        intercept: 0.0,
+                    },
+                },
+            },
+            SlotShape::Dense(1),
+            Modality::Structured,
+        ),
+    ];
+    append_temporal_for_field(&mut slots, "game_ability.activated_time");
+    PanelTemplate {
+        name: "game-ability-default".to_string(),
+        slots,
+    }
+}
+
 pub fn legal_default() -> PanelTemplate {
     let mut slots = vec![
         registry(
@@ -673,6 +894,10 @@ fn hashed(name: &'static str, field: &'static str, dim: u32) -> PanelSlotSpec {
 
 fn item_hashed(name: &'static str, field: &'static str, dim: u32) -> PanelSlotSpec {
     hashed_with_salt(name, field, dim, "game-item-default")
+}
+
+fn ability_hashed(name: &'static str, field: &'static str, dim: u32) -> PanelSlotSpec {
+    hashed_with_salt(name, field, dim, "game-ability-default")
 }
 
 fn hashed_with_salt(

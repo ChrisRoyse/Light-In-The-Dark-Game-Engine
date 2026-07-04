@@ -7,9 +7,9 @@ use calyx_aster::vault::{AsterVault, VaultOptions};
 use calyx_core::{Asymmetry, CalyxError, Panel, SlotId, SlotState, VaultId};
 use calyx_registry::{
     PanelTemplate, Registry, SlotSpec, SwapController, bio_default, civic_default, code_default,
-    game_item_default, game_unit_default, legal_default, list_panel, load_vault_panel_state,
-    materialize_panel_template, media_default, medical_default, persist_vault_panel_state,
-    profile_lens, text_default,
+    game_ability_default, game_item_default, game_unit_default, legal_default, list_panel,
+    load_vault_panel_state, materialize_panel_template, media_default, medical_default,
+    persist_vault_panel_state, profile_lens, text_default,
 };
 use serde::{Deserialize, Serialize};
 use ulid::Ulid;
@@ -302,6 +302,7 @@ fn builtin_panel_template(name: &str) -> CliResult<PanelTemplate> {
         "text-default" => text_default(),
         "code-default" => code_default(),
         "civic-default" => civic_default(),
+        "game-ability-default" => game_ability_default(),
         "game-item-default" => game_item_default(),
         "game-unit-default" => game_unit_default(),
         "legal-default" => legal_default(),

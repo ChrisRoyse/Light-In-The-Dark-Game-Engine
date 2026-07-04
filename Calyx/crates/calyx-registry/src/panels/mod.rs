@@ -15,8 +15,8 @@ use crate::runtime::structured_reference_graph::ReferenceGraphEdge;
 use crate::runtime::structured_scalar::ScalarFieldNormalization;
 
 pub use defaults::{
-    bio_default, civic_default, code_default, game_item_default, game_unit_default, legal_default,
-    media_default, medical_default, text_default,
+    bio_default, civic_default, code_default, game_ability_default, game_item_default,
+    game_unit_default, legal_default, media_default, medical_default, text_default,
 };
 pub use materialize::{
     MaterializedPanelTemplate, materialize_panel_template,
@@ -271,6 +271,18 @@ mod tests {
             assert!(names.ends_with(&["E2_recency", "E3_periodic", "E4_positional"]));
             assert_eq!(template.temporal_specs().count(), 3);
         }
+        let game_ability = game_ability_default();
+        let game_ability_names = game_ability
+            .slots
+            .iter()
+            .map(|slot| slot.name.as_str())
+            .collect::<Vec<_>>();
+        assert!(game_ability_names.ends_with(&[
+            "game_ability.activated_time.temporal_recency",
+            "game_ability.activated_time.temporal_periodic",
+            "game_ability.activated_time.temporal_position",
+        ]));
+        assert_eq!(game_ability.temporal_specs().count(), 3);
         let game_item = game_item_default();
         let game_item_names = game_item
             .slots
@@ -297,6 +309,7 @@ mod tests {
         assert_eq!(game_unit.temporal_specs().count(), 3);
         assert!(code_default().slots.len() >= 15);
         assert!(civic_default().slots.len() >= 24);
+        assert!(game_ability_default().slots.len() >= 13);
         assert!(game_item_default().slots.len() >= 13);
         assert!(game_unit_default().slots.len() >= 13);
         assert!(media_default().slots.len() >= 10);
