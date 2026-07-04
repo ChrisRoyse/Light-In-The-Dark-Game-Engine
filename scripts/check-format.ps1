@@ -21,33 +21,89 @@ foreach ($manifest in @($gameEditorManifest, $calyxManifest)) {
     }
 }
 
+function Get-WorkspacePackageNames {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$WorkspaceRoot,
+
+        [Parameter(Mandatory = $true)]
+        [string]$WorkspaceName
+    )
+
+    Push-Location -LiteralPath $WorkspaceRoot
+    try {
+        $metadataJson = & cargo metadata --format-version 1 --no-deps
+        $exitCode = $LASTEXITCODE
+        if ($exitCode -ne 0) {
+            throw "FORMAT_GATE_FAILED: workspace=$WorkspaceName step=cargo-metadata exit_code=$exitCode cwd=$WorkspaceRoot"
+        }
+    } finally {
+        Pop-Location
+    }
+
+    try {
+        $metadata = $metadataJson | ConvertFrom-Json
+    } catch {
+        throw "FORMAT_GATE_FAILED: workspace=$WorkspaceName step=parse-metadata message=$($_.Exception.Message)"
+    }
+
+    $workspaceMemberIds = @($metadata.workspace_members | ForEach-Object { [string]$_ })
+    $workspacePackages = @(
+        $metadata.packages |
+            Where-Object { $workspaceMemberIds -contains [string]$_.id } |
+            ForEach-Object { [string]$_.name }
+    )
+
+    if ($workspacePackages.Count -eq 0) {
+        throw "FORMAT_GATE_FAILED: workspace=$WorkspaceName step=package-discovery message=no_workspace_packages"
+    }
+
+    $emptyNames = @($workspacePackages | Where-Object { [string]::IsNullOrWhiteSpace($_) })
+    if ($emptyNames.Count -ne 0) {
+        throw "FORMAT_GATE_FAILED: workspace=$WorkspaceName step=package-discovery message=empty_package_name"
+    }
+
+    $uniqueNames = @($workspacePackages | Sort-Object -Unique)
+    if ($uniqueNames.Count -ne $workspacePackages.Count) {
+        throw "FORMAT_GATE_FAILED: workspace=$WorkspaceName step=package-discovery message=duplicate_package_name"
+    }
+
+    return $uniqueNames
+}
+
+function Invoke-CargoFormatStep {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Name,
+
+        [Parameter(Mandatory = $true)]
+        [string]$WorkingDirectory,
+
+        [Parameter(Mandatory = $true)]
+        [string[]]$Args
+    )
+
+    $commandLine = "cargo " + ($Args -join " ")
+    Write-Host "FORMAT_GATE_START step=$Name cwd=$WorkingDirectory command=$commandLine"
+    Push-Location -LiteralPath $WorkingDirectory
+    try {
+        & cargo @Args
+        $exitCode = $LASTEXITCODE
+        if ($exitCode -ne 0) {
+            throw "FORMAT_GATE_FAILED: step=$Name exit_code=$exitCode cwd=$WorkingDirectory command=$commandLine"
+        }
+    } finally {
+        Pop-Location
+    }
+    Write-Host "FORMAT_GATE_OK step=$Name"
+}
+
 $rustfmtArgs = @()
 if (-not $Write) {
     $rustfmtArgs = @("--", "--check")
 }
 
-$calyxMetadata = $null
-Push-Location -LiteralPath $calyxRoot
-try {
-    $calyxMetadataJson = & cargo metadata --no-deps --format-version 1
-    if ($LASTEXITCODE -ne 0) {
-        throw "FORMAT_GATE_FAILED: cargo metadata failed for Calyx workspace"
-    }
-    $calyxMetadata = $calyxMetadataJson | ConvertFrom-Json
-} finally {
-    Pop-Location
-}
-
-$workspacePackageIds = @($calyxMetadata.workspace_members)
-$calyxPackages = @(
-    $calyxMetadata.packages |
-        Where-Object { $workspacePackageIds -contains $_.id } |
-        Sort-Object name |
-        ForEach-Object { $_.name }
-)
-if ($calyxPackages.Count -eq 0) {
-    throw "FORMAT_GATE_FAILED: no Calyx workspace packages found"
-}
+$calyxPackages = @(Get-WorkspacePackageNames -WorkspaceRoot $calyxRoot -WorkspaceName "calyx-workspace")
 
 $steps = @(
     [PSCustomObject]@{
@@ -57,30 +113,19 @@ $steps = @(
     }
 )
 
-foreach ($package in $calyxPackages) {
+foreach ($packageName in $calyxPackages) {
     $steps += [PSCustomObject]@{
-        Name = "calyx-package:$package"
+        Name = "calyx-package:$packageName"
         WorkingDirectory = $calyxRoot
-        Args = @("fmt", "-p", $package) + $rustfmtArgs
+        Args = @("fmt", "-p", $packageName) + $rustfmtArgs
     }
 }
 
 Write-Host "FORMAT_GATE_SOURCE_OF_TRUTH manifests=$gameEditorManifest,$calyxManifest mode=$(if ($Write) { 'write' } else { 'check' })"
+Write-Host "FORMAT_GATE_CALYX_PACKAGES count=$($calyxPackages.Count) names=$($calyxPackages -join ',')"
 
 foreach ($step in $steps) {
-    $commandLine = "cargo " + ($step.Args -join " ")
-    Write-Host "FORMAT_GATE_START step=$($step.Name) cwd=$($step.WorkingDirectory) command=$commandLine"
-    Push-Location -LiteralPath $step.WorkingDirectory
-    try {
-        & cargo @($step.Args)
-        $exitCode = $LASTEXITCODE
-        if ($exitCode -ne 0) {
-            throw "FORMAT_GATE_FAILED: step=$($step.Name) exit_code=$exitCode cwd=$($step.WorkingDirectory) command=$commandLine"
-        }
-    } finally {
-        Pop-Location
-    }
-    Write-Host "FORMAT_GATE_OK step=$($step.Name)"
+    Invoke-CargoFormatStep -Name $step.Name -WorkingDirectory $step.WorkingDirectory -Args $step.Args
 }
 
 Write-Host "FORMAT_GATE_OK all_steps=$($steps.Count)"
