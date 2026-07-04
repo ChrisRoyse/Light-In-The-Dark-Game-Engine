@@ -357,6 +357,16 @@ fn measure_algorithmic(
                 "structured boolean field slot {field} cannot be measured from text chunk backfill"
             )));
         }
+        AlgorithmicPanelLens::RecordVector { fields } => {
+            let names = fields
+                .iter()
+                .map(|field| field.field.as_str())
+                .collect::<Vec<_>>()
+                .join(",");
+            return Err(errors::backfill_incomplete(format!(
+                "structured record vector slot [{names}] cannot be measured from text chunk backfill"
+            )));
+        }
     })
 }
 

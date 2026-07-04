@@ -3,7 +3,8 @@ use calyx_core::{CalyxError, Lens, Panel, QuantPolicy, Result, SlotShape, SlotSt
 use crate::frozen::FrozenLensContract;
 use crate::spec::{LensRuntime, LensSpec, default_recall_delta};
 use crate::{
-    AlgorithmicLens, BooleanLens, CategoricalOneHotLens, OrdinalLens, Registry, ScalarFieldLens,
+    AlgorithmicLens, BooleanLens, CategoricalOneHotLens, OrdinalLens, RecordVectorLens, Registry,
+    ScalarFieldLens,
 };
 
 use super::{
@@ -63,6 +64,11 @@ pub fn materialize_panel_template(
                 contract.clone(),
                 spec_from_contract(spec, runtime, &contract),
             )?,
+            MaterializedAlgorithmicLens::RecordVector(lens) => registry.register_frozen_with_spec(
+                lens,
+                contract.clone(),
+                spec_from_contract(spec, runtime, &contract),
+            )?,
         };
         slot.lens_id = lens_id;
         slot.quant = QuantPolicy::turboquant_default();
@@ -87,6 +93,7 @@ enum MaterializedAlgorithmicLens {
     CategoricalOneHot(CategoricalOneHotLens),
     Ordinal(OrdinalLens),
     Boolean(BooleanLens),
+    RecordVector(RecordVectorLens),
 }
 
 impl MaterializedAlgorithmicLens {
@@ -97,6 +104,7 @@ impl MaterializedAlgorithmicLens {
             Self::CategoricalOneHot(lens) => lens.contract(),
             Self::Ordinal(lens) => lens.contract(),
             Self::Boolean(lens) => lens.contract(),
+            Self::RecordVector(lens) => lens.contract(),
         }
     }
 
@@ -116,6 +124,9 @@ impl MaterializedAlgorithmicLens {
             },
             Self::Boolean(_) => LensRuntime::Algorithmic {
                 kind: "structured-boolean".to_string(),
+            },
+            Self::RecordVector(_) => LensRuntime::Algorithmic {
+                kind: "structured-record-vector".to_string(),
             },
         }
     }
@@ -173,6 +184,9 @@ fn materialize_algorithmic_content_lens(
         AlgorithmicPanelLens::Boolean { field } => {
             MaterializedAlgorithmicLens::Boolean(BooleanLens::new(&spec.name, field.clone())?)
         }
+        AlgorithmicPanelLens::RecordVector { fields } => MaterializedAlgorithmicLens::RecordVector(
+            RecordVectorLens::new(&spec.name, fields.clone())?,
+        ),
         AlgorithmicPanelLens::TemporalRecent
         | AlgorithmicPanelLens::TemporalPeriodic
         | AlgorithmicPanelLens::TemporalPositional => {
@@ -196,6 +210,9 @@ fn materialize_algorithmic_content_lens(
             ensure_lens_matches_slot(template, spec, lens)?
         }
         MaterializedAlgorithmicLens::Boolean(lens) => {
+            ensure_lens_matches_slot(template, spec, lens)?
+        }
+        MaterializedAlgorithmicLens::RecordVector(lens) => {
             ensure_lens_matches_slot(template, spec, lens)?
         }
     }

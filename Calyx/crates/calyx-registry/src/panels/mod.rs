@@ -9,6 +9,7 @@ use calyx_core::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::runtime::structured_record_vector::RecordVectorField;
 use crate::runtime::structured_scalar::ScalarFieldNormalization;
 
 pub use defaults::{
@@ -63,6 +64,9 @@ pub enum AlgorithmicPanelLens {
     },
     Boolean {
         field: String,
+    },
+    RecordVector {
+        fields: Vec<RecordVectorField>,
     },
 }
 
