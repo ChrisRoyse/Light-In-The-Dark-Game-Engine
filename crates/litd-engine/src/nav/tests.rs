@@ -12,7 +12,7 @@ use crate::{
 #[test]
 fn issue1319_navmesh_bake_source_truth_fsv() {
     let run = begin_issue_run("issue1319_navmesh_bake").unwrap();
-    let navmesh_path = run.run_dir().join("ashen-reach-navmesh.json");
+    let navmesh_path = run.run_dir().join("ashen-reach-navmesh-aster");
     let before = file_state(&navmesh_path);
 
     let input = known_input_3x3();
@@ -22,13 +22,11 @@ fn issue1319_navmesh_bake_source_truth_fsv() {
     assert_eq!(mesh.blocked_cell_count, 2);
     assert!(mesh.boundary_matches_input);
 
-    let readback = write_navmesh_json(&navmesh_path, &mesh).unwrap();
-    let disk_bytes = fs::read(&navmesh_path).unwrap();
-    let disk_mesh: BakedNavMesh = serde_json::from_slice(&disk_bytes).unwrap();
+    let readback = write_navmesh_aster(&navmesh_path, &mesh).unwrap();
+    let disk_mesh = load_navmesh_aster(&navmesh_path).unwrap().navmesh;
     assert_eq!(disk_mesh, mesh);
-    assert_eq!(readback.sha256, sha256_hex(&disk_bytes));
     assert_eq!(readback.fnv1a64, mesh.fnv1a64);
-    assert_eq!(load_navmesh_json(&navmesh_path).unwrap().navmesh, mesh);
+    assert_eq!(load_navmesh_aster(&navmesh_path).unwrap().navmesh, mesh);
 
     let unchanged_rebake = rebake_navmesh(&input, Some(&mesh)).unwrap();
     assert!(!unchanged_rebake.changed);
@@ -55,7 +53,7 @@ fn issue1319_navmesh_bake_source_truth_fsv() {
         "schema_version": 1,
         "issue": 1319,
         "source_of_truth": {
-            "navmesh_path": navmesh_path,
+            "navmesh_aster_dir": navmesh_path,
             "navmesh_bytes": readback.bytes,
             "navmesh_sha256": readback.sha256,
             "navmesh_fnv1a64": readback.fnv1a64,
@@ -101,11 +99,11 @@ fn issue1319_navmesh_bake_source_truth_fsv() {
         false
     );
     println!(
-        "ISSUE1319_NAVMESH_FSV_REPORT path={} bytes={} sha256={} navmesh={} navmesh_sha256={} navmesh_fnv1a64={} walkable={} blocked={} max_walkable={} empty_error={} duplicate_error={} schema_error={} blocker_error={}",
+        "ISSUE1319_NAVMESH_FSV_REPORT path={} bytes={} sha256={} navmesh_aster={} navmesh_sha256={} navmesh_fnv1a64={} walkable={} blocked={} max_walkable={} empty_error={} duplicate_error={} schema_error={} blocker_error={}",
         report_readback.path.display(),
         report_readback.bytes.len(),
         report_readback.sha256,
-        readback.path.display(),
+        readback.vault_dir.display(),
         readback.sha256,
         readback.fnv1a64,
         disk_mesh.walkable_cell_count,
@@ -119,7 +117,7 @@ fn issue1319_navmesh_bake_source_truth_fsv() {
 }
 
 fn max_grid_edge(root: &Path) -> Value {
-    let path = root.join("edge-max-grid-navmesh.json");
+    let path = root.join("edge-max-grid-navmesh-aster");
     let before = file_state(&path);
     let mut cells = Vec::new();
     for z in 0..64 {
@@ -129,13 +127,14 @@ fn max_grid_edge(root: &Path) -> Value {
     }
     let input = NavBakeInput::new(1024, cells, vec![blocker("north_wall", 0, 63, 63, 63)]);
     let mesh = bake_navmesh(&input).unwrap();
-    let readback = write_navmesh_json(&path, &mesh).unwrap();
-    let disk = load_navmesh_json(&path).unwrap();
+    let readback = write_navmesh_aster(&path, &mesh).unwrap();
+    let disk = load_navmesh_aster(&path).unwrap();
     assert_eq!(disk.navmesh.walkable_cell_count, 4032);
     json!({
         "before": before,
         "after": {
             "exists": path.exists(),
+            "is_dir": path.is_dir(),
             "bytes": readback.bytes,
             "sha256": readback.sha256,
             "fnv1a64": readback.fnv1a64,
@@ -152,7 +151,7 @@ fn max_grid_edge(root: &Path) -> Value {
 }
 
 fn failing_edge(label: &str, input: NavBakeInput, root: &Path) -> Value {
-    let path = root.join(format!("edge-{label}-navmesh.json"));
+    let path = root.join(format!("edge-{label}-navmesh-aster"));
     let before = file_state(&path);
     let error = attempt_bake_and_write(&input, &path).unwrap_err();
     let after = file_state(&path);
@@ -166,7 +165,7 @@ fn failing_edge(label: &str, input: NavBakeInput, root: &Path) -> Value {
 
 fn attempt_bake_and_write(input: &NavBakeInput, path: &Path) -> Result<(), EngineError> {
     let mesh = bake_navmesh(input)?;
-    write_navmesh_json(path, &mesh).map(|_| ())
+    write_navmesh_aster(path, &mesh).map(|_| ())
 }
 
 fn known_input_3x3() -> NavBakeInput {
@@ -237,7 +236,8 @@ fn file_state(path: &Path) -> Value {
     json!({
         "path": path.display().to_string(),
         "exists": path.exists(),
-        "bytes": fs::metadata(path).map(|meta| meta.len()).ok(),
+        "is_dir": path.is_dir(),
+        "is_file": path.is_file(),
     })
 }
 

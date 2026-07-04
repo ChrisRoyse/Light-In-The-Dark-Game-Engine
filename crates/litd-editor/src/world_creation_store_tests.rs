@@ -79,11 +79,10 @@ fn manifest_missing_chunk_fails_loud_without_legacy_fallback() {
 fn chunk_sha_mismatch_fails_loud_after_reassembly() {
     let root = temp_root("sha-mismatch");
     let aster_dir = root.join("aster");
-    let state_path = root.join("world.json");
     let mut spec = known_spec("calyx://world/issue1286-sha-mismatch");
     spec.properties.description = "large description ".repeat(20_000);
     let record = create_editor_world_record(spec).unwrap();
-    let writeback = write_world_record(&state_path, &aster_dir, &record).unwrap();
+    let writeback = write_world_record(&aster_dir, &record).unwrap();
     let vault = open_aster(&aster_dir).unwrap();
     let column = PlainColumn::new(&vault, WORLD_ASTER_COLLECTION).unwrap();
     let row = row_key(&record.spec.calyx_document_id).unwrap();

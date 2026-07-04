@@ -12,21 +12,20 @@ use crate::{
 #[test]
 fn issue1320_astar_path_source_truth_fsv() {
     let run = begin_issue_run("issue1320_astar_path").unwrap();
-    let navmesh_path = run.run_dir().join("astar-wall-navmesh.json");
-    let path_path = run.run_dir().join("astar-wall-path.json");
+    let navmesh_path = run.run_dir().join("astar-wall-navmesh-aster");
+    let path_path = run.run_dir().join("astar-wall-path-aster");
     let before = json!({
         "navmesh": file_state(&navmesh_path),
         "path": file_state(&path_path),
     });
 
     let navmesh = bake_navmesh(&wall_input()).unwrap();
-    let navmesh_readback = write_navmesh_json(&navmesh_path, &navmesh).unwrap();
-    let loaded_navmesh = load_navmesh_json(&navmesh_path).unwrap().navmesh;
+    let navmesh_readback = write_navmesh_aster(&navmesh_path, &navmesh).unwrap();
+    let loaded_navmesh = load_navmesh_aster(&navmesh_path).unwrap().navmesh;
     let query = NavPathQuery::new(coord(0, 0), coord(4, 0), 100);
     let path = find_path_with_budget(&loaded_navmesh, query).unwrap();
-    let path_readback = write_nav_path_json(&path_path, &path).unwrap();
-    let disk_bytes = fs::read(&path_path).unwrap();
-    let disk_path: NavPath = serde_json::from_slice(&disk_bytes).unwrap();
+    let path_readback = write_nav_path_aster(&path_path, &path).unwrap();
+    let disk_path = load_nav_path_aster(&path_path).unwrap().path_result;
     let expected_coords = vec![
         (0, 0),
         (1, 0),
@@ -44,7 +43,6 @@ fn issue1320_astar_path_source_truth_fsv() {
     ];
     assert_eq!(path_coords(&disk_path), expected_coords);
     assert_eq!(disk_path.total_cost_fp, 12 * 1024);
-    assert_eq!(path_readback.sha256, sha256_hex(&disk_bytes));
     assert_eq!(path_readback.path_result, path);
 
     let start_goal = start_goal_edge(&loaded_navmesh, run.run_dir());
@@ -82,10 +80,10 @@ fn issue1320_astar_path_source_truth_fsv() {
         "schema_version": 1,
         "issue": 1320,
         "source_of_truth": {
-            "navmesh_path": navmesh_path,
+            "navmesh_aster_dir": navmesh_path,
             "navmesh_sha256": navmesh_readback.sha256,
             "navmesh_fnv1a64": navmesh_readback.fnv1a64,
-            "path_path": path_path,
+            "path_aster_dir": path_path,
             "path_sha256": path_readback.sha256,
             "path_fnv1a64": path_readback.fnv1a64,
             "latest_manifest_path": run.latest_manifest_path(),
@@ -126,11 +124,11 @@ fn issue1320_astar_path_source_truth_fsv() {
         "LITD-NAV-PATH-NOT-FOUND"
     );
     println!(
-        "ISSUE1320_ASTAR_FSV_REPORT path={} bytes={} sha256={} path_json={} path_sha256={} path_fnv1a64={} node_count={} total_cost_fp={} start_goal_cost={} max_nodes={} empty_code={} unreachable_code={} out_of_bounds_code={} budget_code={}",
+        "ISSUE1320_ASTAR_FSV_REPORT path={} bytes={} sha256={} path_aster={} path_sha256={} path_fnv1a64={} node_count={} total_cost_fp={} start_goal_cost={} max_nodes={} empty_code={} unreachable_code={} out_of_bounds_code={} budget_code={}",
         report_readback.path.display(),
         report_readback.bytes.len(),
         report_readback.sha256,
-        path_readback.path.display(),
+        path_readback.vault_dir.display(),
         path_readback.sha256,
         path_readback.fnv1a64,
         disk_path.nodes.len(),
@@ -145,17 +143,18 @@ fn issue1320_astar_path_source_truth_fsv() {
 }
 
 fn start_goal_edge(navmesh: &BakedNavMesh, root: &Path) -> Value {
-    let path = root.join("edge-start-goal-path.json");
+    let path = root.join("edge-start-goal-path-aster");
     let before = file_state(&path);
     let result = find_path(navmesh, coord(1, 0), coord(1, 0)).unwrap();
-    let readback = write_nav_path_json(&path, &result).unwrap();
-    let disk = load_nav_path_json(&path).unwrap().path_result;
+    let readback = write_nav_path_aster(&path, &result).unwrap();
+    let disk = load_nav_path_aster(&path).unwrap().path_result;
     assert_eq!(disk.nodes.len(), 1);
     assert_eq!(disk.total_cost_fp, 0);
     json!({
         "before": before,
         "after": {
             "exists": path.exists(),
+            "is_dir": path.is_dir(),
             "bytes": readback.bytes,
             "sha256": readback.sha256,
             "fnv1a64": readback.fnv1a64,
@@ -166,19 +165,20 @@ fn start_goal_edge(navmesh: &BakedNavMesh, root: &Path) -> Value {
 }
 
 fn max_grid_edge(root: &Path) -> Value {
-    let path = root.join("edge-max-grid-path.json");
+    let path = root.join("edge-max-grid-path-aster");
     let before = file_state(&path);
     let navmesh = bake_navmesh(&open_grid_input(32, 32)).unwrap();
     let query = NavPathQuery::new(coord(0, 0), coord(31, 31), 2048);
     let result = find_path_with_budget(&navmesh, query).unwrap();
-    let readback = write_nav_path_json(&path, &result).unwrap();
-    let disk = load_nav_path_json(&path).unwrap().path_result;
+    let readback = write_nav_path_aster(&path, &result).unwrap();
+    let disk = load_nav_path_aster(&path).unwrap().path_result;
     assert_eq!(disk.nodes.len(), 63);
     assert_eq!(disk.total_cost_fp, 62 * 1024);
     json!({
         "before": before,
         "after": {
             "exists": path.exists(),
+            "is_dir": path.is_dir(),
             "bytes": readback.bytes,
             "sha256": readback.sha256,
             "fnv1a64": readback.fnv1a64,
@@ -200,7 +200,7 @@ fn failing_path_edge(
     query: NavPathQuery,
     root: &Path,
 ) -> Value {
-    let path = root.join(format!("edge-{label}-path.json"));
+    let path = root.join(format!("edge-{label}-path-aster"));
     let before = file_state(&path);
     let error = attempt_path_and_write(&navmesh, query, &path).unwrap_err();
     let after = file_state(&path);
@@ -218,7 +218,7 @@ fn attempt_path_and_write(
     path: &Path,
 ) -> Result<(), EngineError> {
     let result = find_path_with_budget(navmesh, query)?;
-    write_nav_path_json(path, &result).map(|_| ())
+    write_nav_path_aster(path, &result).map(|_| ())
 }
 
 fn wall_input() -> NavBakeInput {
@@ -296,7 +296,8 @@ fn file_state(path: &Path) -> Value {
     json!({
         "path": path.display().to_string(),
         "exists": path.exists(),
-        "bytes": fs::metadata(path).map(|meta| meta.len()).ok(),
+        "is_dir": path.is_dir(),
+        "is_file": path.is_file(),
     })
 }
 

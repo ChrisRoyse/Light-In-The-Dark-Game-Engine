@@ -1,4 +1,4 @@
-use std::{fs, path::Path};
+use std::path::Path;
 
 use litd_hash::sha256_hex;
 use serde_json::{Value, json};
@@ -12,7 +12,7 @@ use crate::{
 #[test]
 fn issue1321_local_avoidance_source_truth_fsv() {
     let run = begin_issue_run("issue1321_local_avoidance").unwrap();
-    let resolution_path = run.run_dir().join("shared-goal-avoidance.json");
+    let resolution_path = run.run_dir().join("shared-goal-avoidance-aster");
     let before = file_state(&resolution_path);
 
     let navmesh = bake_navmesh(&line_input(8)).unwrap();
@@ -25,11 +25,9 @@ fn issue1321_local_avoidance_source_truth_fsv() {
     assert_eq!(assigned_coords(&resolution), vec![(0, 0), (1, 0), (3, 0)]);
     assert_eq!(resolution.agents[2].velocity_x_fp, 1024);
 
-    let readback = write_avoidance_json(&resolution_path, &resolution).unwrap();
-    let disk_bytes = fs::read(&resolution_path).unwrap();
-    let disk_resolution: NavAvoidanceResolution = serde_json::from_slice(&disk_bytes).unwrap();
+    let readback = write_avoidance_aster(&resolution_path, &resolution).unwrap();
+    let disk_resolution = load_avoidance_aster(&resolution_path).unwrap().resolution;
     assert_eq!(disk_resolution, resolution);
-    assert_eq!(readback.sha256, sha256_hex(&disk_bytes));
 
     let max_agents = max_agents_edge(run.run_dir());
     let empty_agents = failing_edge("empty_agents", navmesh.clone(), Vec::new(), run.run_dir());
@@ -57,7 +55,7 @@ fn issue1321_local_avoidance_source_truth_fsv() {
         "schema_version": 1,
         "issue": 1321,
         "source_of_truth": {
-            "avoidance_path": resolution_path,
+            "avoidance_aster_dir": resolution_path,
             "avoidance_sha256": readback.sha256,
             "avoidance_state_fnv1a64": readback.state_fnv1a64,
             "latest_manifest_path": run.latest_manifest_path(),
@@ -99,11 +97,11 @@ fn issue1321_local_avoidance_source_truth_fsv() {
         "LITD-NAV-INVALID-CONFIG"
     );
     println!(
-        "ISSUE1321_AVOIDANCE_FSV_REPORT path={} bytes={} sha256={} avoidance_json={} avoidance_sha256={} state_fnv1a64={} assigned={:?} max_agents={} max_unique={} empty_code={} duplicate_code={} mismatch_code={} current_code={}",
+        "ISSUE1321_AVOIDANCE_FSV_REPORT path={} bytes={} sha256={} avoidance_aster={} avoidance_sha256={} state_fnv1a64={} assigned={:?} max_agents={} max_unique={} empty_code={} duplicate_code={} mismatch_code={} current_code={}",
         report_readback.path.display(),
         report_readback.bytes.len(),
         report_readback.sha256,
-        readback.path.display(),
+        readback.vault_dir.display(),
         readback.sha256,
         readback.state_fnv1a64,
         assigned_labels(&disk_resolution),
@@ -117,7 +115,7 @@ fn issue1321_local_avoidance_source_truth_fsv() {
 }
 
 fn max_agents_edge(root: &Path) -> Value {
-    let path = root.join("edge-max-agents-avoidance.json");
+    let path = root.join("edge-max-agents-avoidance-aster");
     let before = file_state(&path);
     let navmesh = bake_navmesh(&line_input(128)).unwrap();
     let mut agents = Vec::new();
@@ -127,14 +125,15 @@ fn max_agents_edge(root: &Path) -> Value {
         agents.push(agent(&format!("unit.{index:02}"), from, path));
     }
     let resolution = resolve_local_avoidance(&navmesh, 88, &agents).unwrap();
-    let readback = write_avoidance_json(&path, &resolution).unwrap();
-    let disk = load_avoidance_json(&path).unwrap().resolution;
+    let readback = write_avoidance_aster(&path, &resolution).unwrap();
+    let disk = load_avoidance_aster(&path).unwrap().resolution;
     assert!(disk.final_unique);
     assert_eq!(disk.agent_count, 64);
     json!({
         "before": before,
         "after": {
             "exists": path.exists(),
+            "is_dir": path.is_dir(),
             "bytes": readback.bytes,
             "sha256": readback.sha256,
             "state_fnv1a64": readback.state_fnv1a64,
@@ -155,7 +154,7 @@ fn failing_edge(
     agents: Vec<NavAvoidanceAgent>,
     root: &Path,
 ) -> Value {
-    let path = root.join(format!("edge-{label}-avoidance.json"));
+    let path = root.join(format!("edge-{label}-avoidance-aster"));
     let before = file_state(&path);
     let error = attempt_resolve_and_write(&navmesh, &agents, &path).unwrap_err();
     let after = file_state(&path);
@@ -173,7 +172,7 @@ fn attempt_resolve_and_write(
     path: &Path,
 ) -> Result<(), EngineError> {
     let resolution = resolve_local_avoidance(navmesh, 99, agents)?;
-    write_avoidance_json(path, &resolution).map(|_| ())
+    write_avoidance_aster(path, &resolution).map(|_| ())
 }
 
 fn shared_goal_agents(navmesh: &BakedNavMesh) -> Result<Vec<NavAvoidanceAgent>, EngineError> {
@@ -289,7 +288,8 @@ fn file_state(path: &Path) -> Value {
     json!({
         "path": path.display().to_string(),
         "exists": path.exists(),
-        "bytes": fs::metadata(path).map(|meta| meta.len()).ok(),
+        "is_dir": path.is_dir(),
+        "is_file": path.is_file(),
     })
 }
 
@@ -309,9 +309,9 @@ fn issue1321_latest_fsv_manifest_points_at_real_report() {
     if !manifest_path.exists() {
         return;
     }
-    let bytes = fs::read(&manifest_path).unwrap();
+    let bytes = std::fs::read(&manifest_path).unwrap();
     let manifest: Value = serde_json::from_slice(&bytes).unwrap();
     let report_path = Path::new(manifest["report_path"].as_str().unwrap());
-    let report_bytes = fs::read(report_path).unwrap();
+    let report_bytes = std::fs::read(report_path).unwrap();
     assert_eq!(sha256_hex(&report_bytes), manifest["report_sha256"]);
 }

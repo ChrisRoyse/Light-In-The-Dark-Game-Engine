@@ -18,10 +18,10 @@ pub use avoidance::{
     NAV_AVOIDANCE_SCHEMA, NavAvoidanceAgent, NavAvoidanceAgentResolution, NavAvoidanceResolution,
     compute_avoidance_fnv1a64, resolve_local_avoidance, verify_avoidance_resolution,
 };
-pub use avoidance_store::{NavAvoidanceFileReadback, load_avoidance_json, write_avoidance_json};
+pub use avoidance_store::{NavAvoidanceAsterReadback, load_avoidance_aster, write_avoidance_aster};
 pub use bake::{bake_navmesh, compute_navmesh_fnv1a64, rebake_navmesh, verify_navmesh_integrity};
-pub use path_store::{NavPathFileReadback, load_nav_path_json, write_nav_path_json};
-pub use store::{NavMeshFileReadback, load_navmesh_json, write_navmesh_json};
+pub use path_store::{NavPathAsterReadback, load_nav_path_aster, write_nav_path_aster};
+pub use store::{NavMeshAsterReadback, load_navmesh_aster, write_navmesh_aster};
 
 use serde::{Deserialize, Serialize};
 

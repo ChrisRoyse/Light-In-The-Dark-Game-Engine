@@ -7,7 +7,7 @@ use litd_editor::{
         EditorPlayableBounds, EditorWorldCreationSpec, EditorWorldProperties, EditorWorldRecord,
         MAX_WORLD_DIMENSION_TILES, MAX_WORLD_LEVEL, MIN_WORLD_DIMENSION_TILES, MIN_WORLD_LEVEL,
         WorldAsterReadback, aster_dir_from_env, create_editor_world_record, parse_world_record,
-        state_path_from_env, write_world_record,
+        write_world_record,
     },
 };
 use litd_engine::{EngineError, math::Vec3};
@@ -38,7 +38,6 @@ pub(super) struct WorldCreationDraft {
 
 #[derive(Debug, Clone)]
 pub(super) struct WorldCreationRuntime {
-    state_path: PathBuf,
     aster_dir: PathBuf,
     draft: WorldCreationDraft,
     status: String,
@@ -132,13 +131,12 @@ impl WorldCreationDraft {
 
 impl WorldCreationRuntime {
     pub(super) fn from_env() -> Result<Self, EngineError> {
-        Self::new(state_path_from_env()?, aster_dir_from_env()?)
+        Self::new(aster_dir_from_env()?)
     }
 
     #[cfg(test)]
-    pub(super) fn new(state_path: PathBuf, aster_dir: PathBuf) -> Result<Self, EngineError> {
+    pub(super) fn new(aster_dir: PathBuf) -> Result<Self, EngineError> {
         Ok(Self {
-            state_path,
             aster_dir,
             draft: WorldCreationDraft::default(),
             status: "idle".to_string(),
@@ -156,9 +154,8 @@ impl WorldCreationRuntime {
     }
 
     #[cfg(not(test))]
-    fn new(state_path: PathBuf, aster_dir: PathBuf) -> Result<Self, EngineError> {
+    fn new(aster_dir: PathBuf) -> Result<Self, EngineError> {
         Ok(Self {
-            state_path,
             aster_dir,
             draft: WorldCreationDraft::default(),
             status: "idle".to_string(),
@@ -178,7 +175,7 @@ impl WorldCreationRuntime {
     fn create_from_draft(&mut self) -> Result<(), EngineError> {
         let spec = self.draft.to_spec();
         let record = create_editor_world_record(spec)?;
-        let readback = write_world_record(&self.state_path, &self.aster_dir, &record)?;
+        let readback = write_world_record(&self.aster_dir, &record)?;
         let parsed = parse_world_record(&readback.bytes)?;
         self.record_success(&parsed, readback);
         Ok(())
@@ -233,7 +230,7 @@ impl WorldCreationRuntime {
             multi_asset_spacing: 2.0,
         };
         let report = place_assets_in_world_record(record, &request)?;
-        let readback = write_world_record(&self.state_path, &self.aster_dir, record)?;
+        let readback = write_world_record(&self.aster_dir, record)?;
         let parsed = parse_world_record(&readback.bytes)?;
         self.status = format!("placed:{}", parsed.document_fingerprint);
         self.last_error.clear();
@@ -256,7 +253,7 @@ impl WorldCreationRuntime {
             summary: self.last_summary.clone(),
             terrain_cell_count: self.last_terrain_cell_count,
             default_tile_count: self.last_default_tile_count,
-            store_summary: format!("json={}", self.state_path.display()),
+            store_summary: format!("aster={}", self.aster_dir.display()),
             aster_summary: format!(
                 "dir={};seq={};graph_rows={}",
                 self.aster_dir.display(),

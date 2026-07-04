@@ -153,8 +153,7 @@ fn world_spec(id: &str, object_count: usize, grid_width: usize) -> EditorPerform
 fn write_record(root: &PathBuf, record: &EditorWorldRecord) -> PathBuf {
     fs::create_dir_all(root).unwrap();
     let aster_dir = root.join("aster");
-    let state_path = root.join(format!("{}.json", record.spec.revision_id));
-    write_world_record(&state_path, &aster_dir, record).unwrap();
+    write_world_record(&aster_dir, record).unwrap();
     aster_dir
 }
 

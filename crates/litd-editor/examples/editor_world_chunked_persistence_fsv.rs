@@ -29,7 +29,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let large_record = create_editor_world_record(large_spec.clone())?;
     let serialized = serde_json::to_vec_pretty(&large_record)?;
     let large_state = root.join(format!("{}.json", large_record.spec.revision_id));
-    let writeback = write_world_record(&large_state, &aster_dir, &large_record)?;
+    let writeback = write_world_record(&aster_dir, &large_record)?;
     let readback = read_world_record(&aster_dir, &large_spec.calyx_document_id)?
         .ok_or("missing large chunked world readback")?;
     let parsed = parse_world_record(&readback.bytes)?;
@@ -113,7 +113,7 @@ fn small_world_edge(
     let serialized = serde_json::to_vec_pretty(&record)?;
     let state = root.join(format!("{}.json", record.spec.revision_id));
     let before = dir_state(aster_dir)?;
-    write_world_record(&state, aster_dir, &record)?;
+    write_world_record(aster_dir, &record)?;
     let readback = read_world_record(aster_dir, &spec.calyx_document_id)?
         .ok_or("missing small chunked world readback")?;
     Ok(json!({

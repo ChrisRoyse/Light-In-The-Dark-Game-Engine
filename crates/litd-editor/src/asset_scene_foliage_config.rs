@@ -1,11 +1,16 @@
 use std::{
     collections::BTreeSet,
-    env, fs,
+    env,
     path::{Path, PathBuf},
 };
 
-use litd_engine::EngineError;
-use serde::Deserialize;
+use litd_engine::{
+    EngineError,
+    calyx_json_store::{
+        CalyxJsonStoreReadback, CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes,
+    },
+};
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::asset_scene::EditorFoliageReport;
@@ -13,9 +18,14 @@ use crate::asset_scene_foliage_brush::FoliageBrushApplyStats;
 
 const RECORD_KIND: &str = "litd.editor.foliage_tileset_config";
 const SCHEMA_VERSION: u32 = 1;
-const DEFAULT_CONFIG_RELATIVE_PATH: &str =
-    "crates/litd-editor/assets/foliage/stylized_nature_ed11_v1.json";
+const DEFAULT_CONFIG_RELATIVE_PATH: &str = "tmp/litd-editor-foliage-config-aster";
 const CONFIG_ENV: &str = "LITD_EDITOR_FOLIAGE_CONFIG";
+const CONFIG_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FA5";
+const CONFIG_VAULT_PURPOSE: &[u8] = b"litd-editor-foliage-config-issue1359";
+const CONFIG_COLLECTION: &str = "litd_editor_foliage_config";
+const CONFIG_ROW_KEY: &[u8] = b"foliage/config/default";
+const CONFIG_COLUMN: &[u8] = b"config_json";
+const DEFAULT_CONFIG_JSON: &str = include_str!("../assets/foliage/stylized_nature_ed11_v1.json");
 
 #[derive(Debug, Clone)]
 pub struct EditorFoliageConfig {
@@ -31,7 +41,7 @@ pub struct EditorFoliageConfig {
     pub patches: Vec<FoliagePatchDefinition>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct FoliagePrototypeDefinition {
     pub prototype_id: String,
     pub render_mode: String,
@@ -50,7 +60,7 @@ pub struct FoliagePrototypeDefinition {
     pub cull_end: f32,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct FoliagePatchDefinition {
     pub prototype_id: String,
     pub center_xz: [f32; 2],
@@ -61,7 +71,7 @@ pub struct FoliagePatchDefinition {
     pub color: [f32; 4],
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 struct RawFoliageConfig {
     schema_version: u32,
     record_kind: String,
@@ -73,7 +83,7 @@ struct RawFoliageConfig {
     patches: Vec<RawFoliagePatchDefinition>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 struct RawFoliagePatchDefinition {
     prototype_id: String,
     center_xz: [f32; 2],
@@ -156,7 +166,11 @@ pub fn load_default_foliage_config() -> Result<EditorFoliageConfig, EngineError>
             return foliage_error("path.env", "LITD_EDITOR_FOLIAGE_CONFIG is empty");
         }
         Ok(value) => absolute_or_workspace_relative(PathBuf::from(value)),
-        Err(env::VarError::NotPresent) => default_foliage_config_path(),
+        Err(env::VarError::NotPresent) => {
+            let path = default_foliage_config_path();
+            write_foliage_config_bytes(&path, DEFAULT_CONFIG_JSON.as_bytes())?;
+            path
+        }
         Err(error) => {
             return foliage_error("path.env", format!("LITD_EDITOR_FOLIAGE_CONFIG: {error}"));
         }
@@ -170,29 +184,100 @@ pub fn default_foliage_config_path() -> PathBuf {
 
 pub fn load_foliage_config(path: impl AsRef<Path>) -> Result<EditorFoliageConfig, EngineError> {
     let path = path.as_ref();
-    let text = fs::read_to_string(path).map_err(|error| EngineError::UiRenderInvalidConfig {
-        field: "editor.asset_scene.foliage_config.read".to_string(),
-        reason: format!("read {}: {error}", path.display()),
+    let readback = read_calyx_json_bytes(&config_spec(path)).map_err(|error| {
+        foliage_error_value(
+            "read",
+            format!(
+                "read Calyx Aster foliage config {}: {error}",
+                path.display()
+            ),
+        )
     })?;
-    if text.trim().is_empty() {
+    let readback = readback.ok_or_else(|| {
+        foliage_error_value(
+            "read",
+            format!(
+                "missing Calyx Aster foliage config row at {}",
+                path.display()
+            ),
+        )
+    })?;
+    let raw = parse_raw_config(&readback.bytes, path)?;
+    build_config(
+        raw,
+        format!("calyx-aster:{}", relative_to_workspace(path)),
+        readback.sha256,
+    )
+}
+
+fn write_foliage_config_bytes(
+    path: &Path,
+    bytes: &[u8],
+) -> Result<CalyxJsonStoreReadback, EngineError> {
+    let raw = parse_raw_config(bytes, path)?;
+    let source_sha256 = format!("{:x}", Sha256::digest(bytes));
+    build_config(
+        raw,
+        format!("calyx-aster:{}", relative_to_workspace(path)),
+        source_sha256.clone(),
+    )?;
+    let readback = write_calyx_json_bytes(&config_spec(path), bytes).map_err(|error| {
+        foliage_error_value(
+            "write",
+            format!(
+                "write Calyx Aster foliage config {}: {error}",
+                path.display()
+            ),
+        )
+    })?;
+    if readback.sha256 != source_sha256 {
+        return foliage_error(
+            "write.hash",
+            format!(
+                "Calyx Aster readback hash {} did not match parsed source hash {} for {}",
+                readback.sha256,
+                source_sha256,
+                path.display()
+            ),
+        );
+    }
+    Ok(readback)
+}
+
+#[cfg(test)]
+pub(crate) fn seed_default_foliage_config(
+    path: &Path,
+) -> Result<CalyxJsonStoreReadback, EngineError> {
+    write_foliage_config_bytes(path, DEFAULT_CONFIG_JSON.as_bytes())
+}
+
+fn parse_raw_config(bytes: &[u8], path: &Path) -> Result<RawFoliageConfig, EngineError> {
+    if bytes.iter().all(|byte| byte.is_ascii_whitespace()) {
         return foliage_error(
             "records",
             format!("foliage config is empty: {}", path.display()),
         );
     }
-    let raw = serde_json::from_str::<RawFoliageConfig>(&text).map_err(|error| {
+    serde_json::from_slice::<RawFoliageConfig>(bytes).map_err(|error| {
         EngineError::SerializationFailed {
             format: "json",
-            reason: format!("parse {}: {error}", path.display()),
+            reason: format!(
+                "parse Calyx Aster foliage config {}: {error}",
+                path.display()
+            ),
         }
-    })?;
-    let source_sha256 = format!("{:x}", Sha256::digest(text.as_bytes()));
-    let source_relative_path = path
-        .strip_prefix(workspace_root())
-        .map(|relative| relative.display().to_string())
-        .unwrap_or_else(|_| path.display().to_string())
-        .replace('\\', "/");
-    build_config(raw, source_relative_path, source_sha256)
+    })
+}
+
+fn config_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: CONFIG_VAULT_ID,
+        purpose: CONFIG_VAULT_PURPOSE,
+        collection: CONFIG_COLLECTION,
+        row_key: CONFIG_ROW_KEY,
+        column: CONFIG_COLUMN,
+    }
 }
 
 fn build_config(
@@ -407,11 +492,22 @@ fn absolute_or_workspace_relative(path: PathBuf) -> PathBuf {
     }
 }
 
-fn foliage_error<T>(field: impl Into<String>, reason: impl Into<String>) -> Result<T, EngineError> {
-    Err(EngineError::UiRenderInvalidConfig {
+fn relative_to_workspace(path: &Path) -> String {
+    path.strip_prefix(workspace_root())
+        .map(|relative| relative.display().to_string())
+        .unwrap_or_else(|_| path.display().to_string())
+        .replace('\\', "/")
+}
+
+fn foliage_error_value(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
+    EngineError::UiRenderInvalidConfig {
         field: format!("editor.asset_scene.foliage_config.{}", field.into()),
         reason: reason.into(),
-    })
+    }
+}
+
+fn foliage_error<T>(field: impl Into<String>, reason: impl Into<String>) -> Result<T, EngineError> {
+    Err(foliage_error_value(field, reason))
 }
 
 #[cfg(test)]

@@ -229,7 +229,7 @@ fn write_read_record(
     record: &EditorWorldRecord,
 ) -> Result<StoredRecord, Box<dyn std::error::Error>> {
     let state_path = root.join(format!("{}.json", record.spec.revision_id));
-    write_world_record(&state_path, aster_dir, record)?;
+    write_world_record(aster_dir, record)?;
     let readback = read_world_record(aster_dir, &record.spec.calyx_document_id)?
         .ok_or_else(|| format!("missing Aster row for {}", record.spec.calyx_document_id))?;
     Ok(StoredRecord {

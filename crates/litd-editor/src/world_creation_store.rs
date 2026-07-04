@@ -1,5 +1,5 @@
 use std::{
-    env, fs,
+    env,
     path::{Path, PathBuf},
 };
 
@@ -19,7 +19,6 @@ use chunk_store::{
     verify_world_record_bytes,
 };
 
-pub const WORLD_STATE_ENV: &str = "LITD_EDITOR_WORLD_STATE";
 pub const WORLD_ASTER_ENV: &str = "LITD_EDITOR_WORLD_ASTER";
 pub const WORLD_ASTER_COLLECTION: &str = "litd_editor_worlds";
 pub const WORLD_ASTER_ROW_PREFIX: &str = "world/";
@@ -45,18 +44,8 @@ pub struct WorldAsterReadback {
     pub chunk_columns: Vec<String>,
 }
 
-pub fn state_path_from_env() -> Result<PathBuf, EngineError> {
-    env_path(WORLD_STATE_ENV, default_state_path())
-}
-
 pub fn aster_dir_from_env() -> Result<PathBuf, EngineError> {
     env_path(WORLD_ASTER_ENV, default_aster_dir())
-}
-
-pub fn default_state_path() -> PathBuf {
-    workspace_root()
-        .join("tmp")
-        .join("litd-editor-world-current.json")
 }
 
 pub fn default_aster_dir() -> PathBuf {
@@ -64,7 +53,6 @@ pub fn default_aster_dir() -> PathBuf {
 }
 
 pub fn write_world_record(
-    state_path: &Path,
     aster_dir: &Path,
     record: &EditorWorldRecord,
 ) -> Result<WorldAsterReadback, EngineError> {
@@ -74,7 +62,6 @@ pub fn write_world_record(
             format: "json",
             reason: format!("serialize world record: {error}"),
         })?;
-    write_state_file(state_path, &bytes)?;
     let readback = write_aster_record(aster_dir, record, &bytes)?;
     if readback.bytes != bytes {
         return invalid_world_creation(
@@ -82,7 +69,6 @@ pub fn write_world_record(
             "Aster world_record_json bytes did not match serialized world record",
         );
     }
-    verify_json_mirror(state_path, &bytes)?;
     Ok(readback)
 }
 
@@ -281,6 +267,21 @@ fn read_chunked_aster_record(
 }
 
 fn open_aster(dir: &Path) -> Result<AsterVault<SystemClock>, EngineError> {
+    if dir.as_os_str().is_empty() {
+        return Err(world_store_error(
+            "aster.path",
+            "Aster vault directory must be non-empty",
+        ));
+    }
+    if dir.is_file() {
+        return Err(world_store_error(
+            "aster.path",
+            format!(
+                "{} is a file; world state must be a Calyx Aster vault directory",
+                dir.display()
+            ),
+        ));
+    }
     let vault_id = WORLD_VAULT_ID
         .parse::<VaultId>()
         .map_err(|error| world_store_error("aster.vault_id", error))?;
@@ -298,61 +299,6 @@ fn row_key(calyx_document_id: &str) -> Result<Vec<u8>, EngineError> {
         return invalid_world_creation("aster.row", "calyx_document_id must be non-empty");
     }
     Ok(format!("{WORLD_ASTER_ROW_PREFIX}{calyx_document_id}").into_bytes())
-}
-
-fn write_state_file(path: &Path, bytes: &[u8]) -> Result<(), EngineError> {
-    if let Some(parent) = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-    {
-        fs::create_dir_all(parent).map_err(|error| {
-            world_store_error(
-                "state.mkdir",
-                format!("create {}: {error}", parent.display()),
-            )
-        })?;
-    }
-    let tmp_path = path.with_extension("json.tmp");
-    fs::write(&tmp_path, bytes).map_err(|error| {
-        world_store_error(
-            "state.write_tmp",
-            format!("write {}: {error}", tmp_path.display()),
-        )
-    })?;
-    if path.exists() {
-        fs::remove_file(path).map_err(|error| {
-            world_store_error(
-                "state.replace",
-                format!("remove {}: {error}", path.display()),
-            )
-        })?;
-    }
-    fs::rename(&tmp_path, path).map_err(|error| {
-        world_store_error(
-            "state.rename",
-            format!(
-                "rename {} -> {}: {error}",
-                tmp_path.display(),
-                path.display()
-            ),
-        )
-    })
-}
-
-fn verify_json_mirror(path: &Path, expected: &[u8]) -> Result<(), EngineError> {
-    let bytes = fs::read(path).map_err(|error| {
-        world_store_error(
-            "state.readback",
-            format!("read {}: {error}", path.display()),
-        )
-    })?;
-    if bytes != expected {
-        return invalid_world_creation(
-            "state.readback",
-            format!("{} does not match serialized world record", path.display()),
-        );
-    }
-    Ok(())
 }
 
 fn env_path(name: &str, default: PathBuf) -> Result<PathBuf, EngineError> {

@@ -1,17 +1,18 @@
 use super::*;
 use crate::asset_scene_foliage_config::load_default_foliage_config;
+use std::fs;
 
 fn test_state_path(name: &str) -> PathBuf {
     workspace_root()
         .join("target")
         .join("tmp")
-        .join(format!("{name}-{}.json", std::process::id()))
+        .join(format!("{name}-{}-aster", std::process::id()))
 }
 
 #[test]
 fn add_and_erase_brush_stamps_mutate_effective_config_from_disk() {
     let path = test_state_path("foliage-brush-add-erase");
-    let _ = fs::remove_file(&path);
+    let _ = fs::remove_dir_all(&path);
     let store = FoliageBrushStore { path: path.clone() };
     let base_config = load_default_foliage_config().unwrap();
 
@@ -41,16 +42,16 @@ fn add_and_erase_brush_stamps_mutate_effective_config_from_disk() {
     assert!(reloaded.present_on_disk);
     assert_eq!(reloaded.stamps.len(), 2);
     assert_ne!(reloaded.source_sha256, "missing");
-    let _ = fs::remove_file(&path);
+    let _ = fs::remove_dir_all(&path);
 }
 
 #[test]
 fn invalid_brush_state_fails_loud() {
     let path = test_state_path("foliage-brush-invalid");
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(
-        &path,
-        r#"{"schema_version":1,"record_kind":"wrong","source_issue":1271,"stamps":[]}"#,
+    let _ = fs::remove_dir_all(&path);
+    litd_engine::calyx_json_store::write_calyx_json_bytes(
+        &brush_spec(&path),
+        br#"{"schema_version":1,"record_kind":"wrong","source_issue":1271,"stamps":[]}"#,
     )
     .unwrap();
 
@@ -61,5 +62,5 @@ fn invalid_brush_state_fails_loud() {
         }
         other => panic!("expected record-kind failure, got {other:?}"),
     }
-    let _ = fs::remove_file(&path);
+    let _ = fs::remove_dir_all(&path);
 }

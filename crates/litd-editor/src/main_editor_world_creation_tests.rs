@@ -12,8 +12,7 @@ use super::*;
 fn create_world_command_records_evidence_and_persists_aster() {
     let (state_path, aster_dir) = test_paths("runtime-happy");
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
-    runtime.world_creation =
-        WorldCreationRuntime::new(state_path.clone(), aster_dir.clone()).unwrap();
+    runtime.world_creation = WorldCreationRuntime::new(aster_dir.clone()).unwrap();
     runtime.world_creation.draft.display_name = "Issue 1210 Runtime World".to_string();
     runtime.world_creation.draft.width_tiles = 7;
     runtime.world_creation.draft.height_tiles = 5;
@@ -57,16 +56,15 @@ fn create_world_command_records_evidence_and_persists_aster() {
     );
     assert_eq!(after.world_creation_terrain_cell_count, 35);
     assert_eq!(after.world_creation_default_tile_count, 35);
-    assert!(state_path.exists());
-    assert_eq!(std::fs::read(state_path).unwrap(), readback.bytes);
+    assert!(!state_path.exists());
+    assert_eq!(readback.bytes, serde_json::to_vec_pretty(&parsed).unwrap());
 }
 
 #[test]
 fn invalid_runtime_world_settings_do_not_write_state() {
     let (state_path, aster_dir) = test_paths("runtime-invalid");
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
-    runtime.world_creation =
-        WorldCreationRuntime::new(state_path.clone(), aster_dir.clone()).unwrap();
+    runtime.world_creation = WorldCreationRuntime::new(aster_dir.clone()).unwrap();
     runtime.world_creation.draft.width_tiles = 3;
 
     let before = runtime.evidence();

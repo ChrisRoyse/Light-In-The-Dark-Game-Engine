@@ -1,5 +1,5 @@
 use std::{
-    env, fs,
+    env,
     path::PathBuf,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -7,19 +7,19 @@ use std::{
 use super::*;
 
 #[test]
-fn known_world_persists_to_aster_and_json_readback() {
-    let (state_path, aster_dir) = test_paths("known");
+fn known_world_persists_to_aster_without_json_mirror() {
+    let (legacy_state_path, aster_dir) = test_paths("known");
     let spec = known_spec("calyx://world/issue1210-known", 6, 4);
     println!(
-        "issue1210 known before exists={} aster_exists={} dims={}x{}",
-        state_path.exists(),
+        "issue1210 known before legacy_exists={} aster_exists={} dims={}x{}",
+        legacy_state_path.exists(),
         aster_dir.exists(),
         spec.properties.width_tiles,
         spec.properties.height_tiles
     );
 
     let record = create_editor_world_record(spec.clone()).unwrap();
-    let writeback = write_world_record(&state_path, &aster_dir, &record).unwrap();
+    let writeback = write_world_record(&aster_dir, &record).unwrap();
     let readback = read_world_record(&aster_dir, &spec.calyx_document_id)
         .unwrap()
         .unwrap();
@@ -38,7 +38,7 @@ fn known_world_persists_to_aster_and_json_readback() {
     assert_eq!(writeback.storage_schema, WORLD_ASTER_CHUNK_SCHEMA);
     assert_eq!(readback.storage_schema, WORLD_ASTER_CHUNK_SCHEMA);
     assert_eq!(writeback.chunk_count, 1);
-    assert_eq!(fs::read(&state_path).unwrap(), readback.bytes);
+    assert!(!legacy_state_path.exists());
     assert_eq!(
         parsed.spec.properties.display_name,
         "Issue 1210 Known World"
@@ -56,7 +56,7 @@ fn known_world_persists_to_aster_and_json_readback() {
 
 #[test]
 fn max_world_persists_as_chunked_aster_manifest() {
-    let (state_path, aster_dir) = test_paths("chunked-large");
+    let (legacy_state_path, aster_dir) = test_paths("chunked-large");
     let spec = known_spec(
         "calyx://world/issue1286-large-chunked",
         MAX_WORLD_DIMENSION_TILES,
@@ -65,15 +65,15 @@ fn max_world_persists_as_chunked_aster_manifest() {
     let record = create_editor_world_record(spec.clone()).unwrap();
     let serialized = serde_json::to_vec_pretty(&record).unwrap();
     println!(
-        "issue1286 chunked before state_exists={} aster_exists={} serialized_bytes={} chunk_size={}",
-        state_path.exists(),
+        "issue1286 chunked before legacy_exists={} aster_exists={} serialized_bytes={} chunk_size={}",
+        legacy_state_path.exists(),
         aster_dir.exists(),
         serialized.len(),
         WORLD_ASTER_CHUNK_SIZE
     );
     assert!(serialized.len() > 1_048_576);
 
-    let writeback = write_world_record(&state_path, &aster_dir, &record).unwrap();
+    let writeback = write_world_record(&aster_dir, &record).unwrap();
     let readback = read_world_record(&aster_dir, &spec.calyx_document_id)
         .unwrap()
         .unwrap();
@@ -93,7 +93,7 @@ fn max_world_persists_as_chunked_aster_manifest() {
     assert_eq!(readback.storage_schema, WORLD_ASTER_CHUNK_SCHEMA);
     assert!(readback.chunk_count > 1);
     assert_eq!(readback.bytes, serialized);
-    assert_eq!(fs::read(&state_path).unwrap(), readback.bytes);
+    assert!(!legacy_state_path.exists());
     assert_eq!(parsed.terrain_cell_count, (128 * 128) as usize);
     assert_eq!(parsed.default_tile_count, parsed.terrain_cell_count);
     assert_eq!(parsed.spec.calyx_document_id, spec.calyx_document_id);
@@ -119,23 +119,23 @@ fn min_and_max_dimensions_create_expected_field_sizes() {
 
 #[test]
 fn invalid_world_settings_fail_loud_before_persistence() {
-    let (state_path, aster_dir) = test_paths("invalid");
+    let (legacy_state_path, aster_dir) = test_paths("invalid");
     let mut spec = known_spec("calyx://world/issue1210-invalid", 8, 8);
     spec.properties.playable_bounds.max_tile_x_exclusive = 99;
-    let before = (state_path.exists(), aster_dir.exists());
+    let before = (legacy_state_path.exists(), aster_dir.exists());
 
     let error = create_editor_world_record(spec).unwrap_err().to_string();
     println!(
         "issue1210 invalid before state_exists={} aster_exists={} after state_exists={} aster_exists={} error={}",
         before.0,
         before.1,
-        state_path.exists(),
+        legacy_state_path.exists(),
         aster_dir.exists(),
         error
     );
 
     assert!(error.contains("editor.world_creation.properties.playable_bounds.world"));
-    assert!(!state_path.exists());
+    assert!(!legacy_state_path.exists());
     assert!(!aster_dir.exists());
 }
 

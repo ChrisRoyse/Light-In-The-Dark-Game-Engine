@@ -126,12 +126,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 fn write_and_read_world(
     root: &std::path::Path,
-    name: &str,
+    _name: &str,
     record: &EditorWorldRecord,
 ) -> Result<litd_editor::world_creation::WorldAsterReadback, Box<dyn std::error::Error>> {
-    let state_path = root.join(format!("{name}-world.json"));
     let aster_dir = root.join("aster");
-    write_world_record(&state_path, &aster_dir, record)?;
+    write_world_record(&aster_dir, record)?;
     read_world_record(&aster_dir, &record.spec.calyx_document_id)?
         .ok_or_else(|| format!("missing Aster row for {}", record.spec.calyx_document_id).into())
 }

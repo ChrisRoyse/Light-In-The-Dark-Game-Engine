@@ -170,12 +170,11 @@ fn world_spec(id: &str, object_count: usize, grid_width: usize) -> EditorPerform
 }
 
 fn write_and_read_world(
-    root: &PathBuf,
+    _root: &PathBuf,
     aster_dir: &PathBuf,
     record: &EditorWorldRecord,
 ) -> Result<WorldAsterReadback, Box<dyn std::error::Error>> {
-    let state_path = root.join(format!("{}.json", record.spec.revision_id));
-    write_world_record(&state_path, aster_dir, record)?;
+    write_world_record(aster_dir, record)?;
     read_world_record(aster_dir, &record.spec.calyx_document_id)?
         .ok_or_else(|| format!("missing Aster row for {}", record.spec.calyx_document_id).into())
 }

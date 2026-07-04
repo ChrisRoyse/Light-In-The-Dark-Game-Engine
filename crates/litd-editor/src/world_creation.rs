@@ -19,9 +19,9 @@ mod store;
 
 pub use store::{
     WORLD_ASTER_CHUNK_SCHEMA, WORLD_ASTER_CHUNK_SIZE, WORLD_ASTER_COLLECTION, WORLD_ASTER_COLUMN,
-    WORLD_ASTER_ENV, WORLD_ASTER_MANIFEST_COLUMN, WORLD_ASTER_ROW_PREFIX, WORLD_STATE_ENV,
-    WorldAsterReadback, aster_dir_from_env, default_aster_dir, default_state_path,
-    parse_world_record, read_world_record, state_path_from_env, write_world_record,
+    WORLD_ASTER_ENV, WORLD_ASTER_MANIFEST_COLUMN, WORLD_ASTER_ROW_PREFIX, WorldAsterReadback,
+    aster_dir_from_env, default_aster_dir, parse_world_record, read_world_record,
+    write_world_record,
 };
 
 pub const WORLD_CREATION_SCHEMA_VERSION: u32 = 1;

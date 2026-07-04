@@ -1,12 +1,16 @@
 use std::{
     collections::BTreeSet,
-    env, fs,
+    env,
     path::{Path, PathBuf},
 };
 
-use litd_engine::EngineError;
+use litd_engine::{
+    EngineError,
+    calyx_json_store::{
+        CalyxJsonStoreReadback, CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes,
+    },
+};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 use crate::asset_scene_foliage_config::{
     EditorFoliageConfig, FoliagePatchDefinition, FoliagePrototypeDefinition,
@@ -17,6 +21,11 @@ const RECORD_KIND: &str = "litd.editor.foliage_brush_state";
 const SOURCE_ISSUE: u32 = 1271;
 const BRUSH_ENV: &str = "LITD_EDITOR_FOLIAGE_BRUSH_STATE";
 const DEFAULT_PROTOTYPE_ID: &str = "ed11_grass_clump";
+const BRUSH_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FA6";
+const BRUSH_VAULT_PURPOSE: &[u8] = b"litd-editor-foliage-brush-issue1359";
+const BRUSH_COLLECTION: &str = "litd_editor_foliage_brush";
+const BRUSH_ROW_KEY: &[u8] = b"foliage/brush/latest";
+const BRUSH_COLUMN: &[u8] = b"brush_json";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FoliageBrushState {
@@ -74,6 +83,10 @@ pub struct FoliageBrushStore {
 }
 
 impl FoliageBrushStore {
+    pub fn new(path: impl Into<PathBuf>) -> Self {
+        Self { path: path.into() }
+    }
+
     pub fn from_env() -> Result<Self, EngineError> {
         let path = match env::var(BRUSH_ENV) {
             Ok(value) if value.trim().is_empty() => {
@@ -179,25 +192,30 @@ pub fn load_foliage_brush_state(path: impl AsRef<Path>) -> Result<FoliageBrushSt
             stamps: Vec::new(),
         });
     }
-    let text = fs::read_to_string(path)
-        .map_err(|error| persistence_error("read", format!("read {}: {error}", path.display())))?;
-    if text.trim().is_empty() {
-        return brush_error(
-            "records",
-            format!("foliage brush state is empty: {}", path.display()),
-        );
-    }
-    let raw = serde_json::from_str::<RawFoliageBrushState>(&text).map_err(|error| {
-        EngineError::SerializationFailed {
-            format: "json",
-            reason: format!("parse {}: {error}", path.display()),
-        }
+    let readback = read_calyx_json_bytes(&brush_spec(path)).map_err(|error| {
+        persistence_error(
+            "read",
+            format!(
+                "read Calyx Aster foliage brush state {}: {error}",
+                path.display()
+            ),
+        )
     })?;
+    let readback = readback.ok_or_else(|| {
+        persistence_error(
+            "read",
+            format!(
+                "missing Calyx Aster foliage brush state row at {}",
+                path.display()
+            ),
+        )
+    })?;
+    let raw = parse_raw_state_bytes(&readback.bytes, path)?;
     validate_raw_state(&raw, path)?;
     Ok(FoliageBrushState {
         source_path: path.to_path_buf(),
-        source_relative_path,
-        source_sha256: format!("{:x}", Sha256::digest(text.as_bytes())),
+        source_relative_path: format!("calyx-aster:{source_relative_path}"),
+        source_sha256: readback.sha256,
         present_on_disk: true,
         stamps: raw.stamps,
     })
@@ -274,7 +292,43 @@ fn save_foliage_brush_state(path: &Path, stamps: &[FoliageBrushStamp]) -> Result
             format: "json",
             reason: format!("serialize {}: {error}", path.display()),
         })?;
-    write_file_replace(path, &json)
+    write_foliage_brush_state_bytes(path, &json)?;
+    Ok(())
+}
+
+fn write_foliage_brush_state_bytes(
+    path: &Path,
+    bytes: &[u8],
+) -> Result<CalyxJsonStoreReadback, EngineError> {
+    let raw = parse_raw_state_bytes(bytes, path)?;
+    validate_raw_state(&raw, path)?;
+    write_calyx_json_bytes(&brush_spec(path), bytes).map_err(|error| {
+        persistence_error(
+            "write",
+            format!(
+                "write Calyx Aster foliage brush state {}: {error}",
+                path.display()
+            ),
+        )
+    })
+}
+
+fn parse_raw_state_bytes(bytes: &[u8], path: &Path) -> Result<RawFoliageBrushState, EngineError> {
+    if bytes.iter().all(|byte| byte.is_ascii_whitespace()) {
+        return brush_error(
+            "records",
+            format!("foliage brush state is empty: {}", path.display()),
+        );
+    }
+    serde_json::from_slice::<RawFoliageBrushState>(bytes).map_err(|error| {
+        EngineError::SerializationFailed {
+            format: "json",
+            reason: format!(
+                "parse Calyx Aster foliage brush state {}: {error}",
+                path.display()
+            ),
+        }
+    })
 }
 
 fn validate_raw_state(raw: &RawFoliageBrushState, path: &Path) -> Result<(), EngineError> {
@@ -403,43 +457,21 @@ fn point_in_brush(xz: [f32; 2], center_xz: [f32; 2], radius: f32) -> bool {
     dx * dx + dz * dz <= radius * radius
 }
 
-fn write_file_replace(path: &Path, bytes: &[u8]) -> Result<(), EngineError> {
-    if let Some(parent) = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-    {
-        fs::create_dir_all(parent).map_err(|error| {
-            persistence_error("mkdir", format!("create {}: {error}", parent.display()))
-        })?;
-    }
-    let tmp_path = path.with_extension("json.tmp");
-    fs::write(&tmp_path, bytes).map_err(|error| {
-        persistence_error(
-            "write_tmp",
-            format!("write {}: {error}", tmp_path.display()),
-        )
-    })?;
-    if path.exists() {
-        fs::remove_file(path).map_err(|error| {
-            persistence_error("replace", format!("remove {}: {error}", path.display()))
-        })?;
-    }
-    fs::rename(&tmp_path, path).map_err(|error| {
-        persistence_error(
-            "rename",
-            format!(
-                "rename {} -> {}: {error}",
-                tmp_path.display(),
-                path.display()
-            ),
-        )
-    })
-}
-
 fn default_brush_state_path() -> PathBuf {
     workspace_root()
         .join("tmp")
-        .join("litd-editor-foliage-brush-state.json")
+        .join("litd-editor-foliage-brush-aster")
+}
+
+fn brush_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: BRUSH_VAULT_ID,
+        purpose: BRUSH_VAULT_PURPOSE,
+        collection: BRUSH_COLLECTION,
+        row_key: BRUSH_ROW_KEY,
+        column: BRUSH_COLUMN,
+    }
 }
 
 fn absolute_or_workspace_relative(path: PathBuf) -> PathBuf {
