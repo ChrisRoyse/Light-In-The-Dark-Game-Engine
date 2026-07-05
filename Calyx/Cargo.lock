@@ -822,6 +822,7 @@ dependencies = [
  "calyx-aster",
  "calyx-core",
  "calyx-fsv",
+ "calyx-ledger",
  "calyx-loom",
  "calyx-oracle",
  "calyx-paths",

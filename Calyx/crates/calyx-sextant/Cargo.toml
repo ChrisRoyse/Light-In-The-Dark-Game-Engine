@@ -15,6 +15,7 @@ blake3.workspace = true
 calyx-anneal = { path = "../calyx-anneal" }
 calyx-aster = { path = "../calyx-aster" }
 calyx-core = { path = "../calyx-core" }
+calyx-ledger = { path = "../calyx-ledger" }
 calyx-paths = { path = "../calyx-paths" }
 calyx-ward = { path = "../calyx-ward" }
 cudarc = { workspace = true, optional = true, features = ["std", "driver", "dynamic-linking", "cuda-13020"] }
