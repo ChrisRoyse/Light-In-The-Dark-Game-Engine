@@ -1,5 +1,8 @@
 //! Provenance and ops MCP tools for PH63 T07.
 
+mod artifact;
+#[cfg(test)]
+mod artifact_tests;
 mod core;
 mod ids;
 mod quarantine;
@@ -118,7 +121,7 @@ impl Tool for ReproduceTool {
 
     fn call(&self, params: Value) -> ToolResult<Value> {
         let args: ReproduceArgs = decode("calyx.reproduce", params)?;
-        let report = core::reproduce(&args.vault, &args.answer_id)?;
+        let report = artifact::reproduce(&args.vault, &args.answer_id)?;
         if report.bit_parity {
             Ok(json!(report))
         } else {
