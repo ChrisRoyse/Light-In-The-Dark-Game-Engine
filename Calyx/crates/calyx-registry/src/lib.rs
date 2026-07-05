@@ -147,9 +147,12 @@ pub use runtime::structured_set_bag::SetBagLens;
 pub use runtime::tei_http::{DEFAULT_TEI_ENDPOINT, TeiHttpLens};
 pub use spec::{FastembedBgem3Output, LensHealth, LensRuntime, LensSpec};
 pub use structured_assay::{
-    STRUCTURED_ASSAY_PROVENANCE, STRUCTURED_ASSAY_SCHEMA_VERSION, StructuredLensAssayRow,
+    CALYX_STRUCTURED_ASSAY_INVALID_METRIC, STRUCTURED_ASSAY_PROVENANCE,
+    STRUCTURED_ASSAY_SCHEMA_VERSION, STRUCTURED_PANEL_SUFFICIENCY_PROVENANCE,
+    STRUCTURED_PANEL_SUFFICIENCY_SCHEMA_VERSION, StructuredDeficitRoute, StructuredLensAssayRow,
     StructuredOutcomeSummary, StructuredOutcomeType, StructuredPanelAssayConfig,
-    StructuredPanelAssayGateRun, apply_structured_panel_assay_gates,
+    StructuredPanelAssayGateRun, StructuredPanelSufficiencyRun, apply_structured_panel_assay_gates,
+    measure_structured_panel_sufficiency,
 };
 pub use structured_hot_reload::{StructuredEditReingestReport, reingest_structured_record_edit};
 pub use structured_ingest::{

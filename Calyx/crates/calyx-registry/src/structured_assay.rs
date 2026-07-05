@@ -1,9 +1,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use calyx_assay::{
-    MIN_ASSAY_SAMPLES, MiEstimate, ksg_mi_continuous_discrete_with_anchor,
-    ksg_mi_continuous_with_anchor,
+    DeficitRoutingContext, DeficitSuggestedAction, EstimatorKind, MIN_ASSAY_SAMPLES, MiEstimate,
+    ObservationScope, PanelSufficiency, SlotAttribution,
+    contract::MIN_SIGNAL_BITS,
+    entropy_bits as discrete_entropy_bits, ksg_mi_continuous_discrete_with_anchor,
+    ksg_mi_continuous_with_anchor, panel_sufficiency_with_anchor_and_context,
+    per_sensor_attribution,
     store::{AssayCacheKey, AssayStore, AssaySubject},
+    trust_for_anchor,
 };
 use calyx_aster::cf::ColumnFamily;
 use calyx_aster::vault::{AsterVault, encode::decode_constellation_base};
@@ -24,6 +29,11 @@ use crate::{Registry, panel_ops::apply_capability_gate};
 
 pub const STRUCTURED_ASSAY_SCHEMA_VERSION: u32 = 1;
 pub const STRUCTURED_ASSAY_PROVENANCE: &str = "calyx-registry-structured-assay";
+pub const STRUCTURED_PANEL_SUFFICIENCY_SCHEMA_VERSION: u32 = 1;
+pub const STRUCTURED_PANEL_SUFFICIENCY_PROVENANCE: &str =
+    "calyx-registry-structured-panel-sufficiency";
+pub const CALYX_STRUCTURED_ASSAY_INVALID_METRIC: &str = "CALYX_STRUCTURED_ASSAY_INVALID_METRIC";
+const SUFFICIENCY_METRIC_EPSILON: f32 = 1e-6;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct StructuredPanelAssayConfig {
@@ -86,6 +96,36 @@ pub struct StructuredPanelAssayGateRun {
     pub outcomes: Vec<crate::panel_ops::PanelCapabilityGateOutcome>,
     pub decision_counts: crate::panel_ops::PanelCapabilityGateDecisionCounts,
     pub panel_version: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct StructuredPanelSufficiencyRun {
+    pub cache_key: AssayCacheKey,
+    pub source_snapshot_seq: u64,
+    pub estimate_write_seq: u64,
+    pub sufficiency_write_seq: u64,
+    pub sample_count: usize,
+    pub outcome_summary: StructuredOutcomeSummary,
+    pub outcome_entropy: MiEstimate,
+    pub panel_estimate: MiEstimate,
+    pub sufficiency: PanelSufficiency,
+    pub persisted_estimate_rows: usize,
+    pub persisted_sufficiency_rows: usize,
+    pub lens_rows: Vec<StructuredLensAssayRow>,
+    pub deficit_routes: Vec<StructuredDeficitRoute>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct StructuredDeficitRoute {
+    pub anchor_id: String,
+    pub slot_id: Option<SlotId>,
+    pub slot_key: Option<String>,
+    pub lens_id: Option<calyx_core::LensId>,
+    pub modality: Option<Modality>,
+    pub deficit_bits: f32,
+    pub suggested_action: DeficitSuggestedAction,
+    pub reason: String,
+    pub propose_lens_ready: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -208,6 +248,182 @@ where
         outcomes,
         decision_counts,
         panel_version: controller.panel().version,
+    })
+}
+
+pub fn measure_structured_panel_sufficiency<C>(
+    vault: &AsterVault<C>,
+    panel: &Panel,
+    config: StructuredPanelAssayConfig,
+) -> Result<StructuredPanelSufficiencyRun>
+where
+    C: Clock,
+{
+    config.validate()?;
+    let gate_slots = non_retired_slots(panel)?;
+    let source = read_structured_assay_samples(vault, panel, &gate_slots, &config)?;
+    let OutcomeSamples::Discrete { labels, .. } = &source.outcome else {
+        return Err(record_schema_error(format!(
+            "structured panel sufficiency requires a discrete finite anchor for H(anchor); anchor {} produced a continuous outcome",
+            config.anchor.grounding_key()
+        )));
+    };
+    let cache_key = AssayCacheKey::scoped(
+        panel.version,
+        config.corpus_shard.clone(),
+        vault.vault_id(),
+        config.anchor.clone(),
+    );
+    let plans = compute_lens_assay_plans(&gate_slots, &source, &config)?;
+    let panel_samples = concatenated_panel_samples(&gate_slots, &source)?;
+    let panel_estimate = ksg_mi_continuous_discrete_with_anchor(
+        &panel_samples,
+        labels,
+        config.k,
+        &source.representative_anchor,
+    )
+    .map_err(|err| structured_panel_sufficiency_error("compute panel KSG MI", err))?;
+    let outcome_entropy = outcome_entropy_estimate(&source)?;
+    validate_panel_sufficiency_bounds(&panel_estimate, &outcome_entropy)?;
+
+    let predicted_write_seq = vault.latest_seq().saturating_add(1);
+    let mut estimate_store = AssayStore::default();
+    for plan in &plans {
+        estimate_store.put_with_payload(
+            cache_key.clone(),
+            AssaySubject::Lens {
+                slot: plan.slot.slot_id,
+            },
+            plan.estimate.clone(),
+            format!(
+                "{STRUCTURED_PANEL_SUFFICIENCY_PROVENANCE} lens slot={} anchor={} source_snapshot_seq={}",
+                plan.slot.slot_key.key(),
+                config.anchor.grounding_key(),
+                source.snapshot
+            ),
+            predicted_write_seq,
+            assay_payload(plan, &source, &config)?,
+        );
+    }
+    estimate_store.put_with_payload(
+        cache_key.clone(),
+        AssaySubject::OutcomeEntropy,
+        outcome_entropy.clone(),
+        format!(
+            "{STRUCTURED_PANEL_SUFFICIENCY_PROVENANCE} outcome_entropy anchor={} source_snapshot_seq={}",
+            config.anchor.grounding_key(),
+            source.snapshot
+        ),
+        predicted_write_seq,
+        outcome_entropy_payload(&source, &config)?,
+    );
+    estimate_store.put_with_payload(
+        cache_key.clone(),
+        AssaySubject::Panel,
+        panel_estimate.clone(),
+        format!(
+            "{STRUCTURED_PANEL_SUFFICIENCY_PROVENANCE} panel anchor={} source_snapshot_seq={}",
+            config.anchor.grounding_key(),
+            source.snapshot
+        ),
+        predicted_write_seq,
+        panel_estimate_payload(&source, &config, panel_estimate.ci_low)?,
+    );
+    let persisted_estimate_rows = estimate_store.persist_to_vault(vault)?;
+    let estimate_write_seq = vault.latest_seq();
+    let loaded_estimates = AssayStore::load_from_vault(vault)?;
+    let loaded_panel = loaded_estimates
+        .get(&cache_key, &AssaySubject::Panel)
+        .ok_or_else(|| panel_assay_readback_missing(&cache_key, AssaySubject::Panel))?;
+    let loaded_entropy = loaded_estimates
+        .get(&cache_key, &AssaySubject::OutcomeEntropy)
+        .ok_or_else(|| panel_assay_readback_missing(&cache_key, AssaySubject::OutcomeEntropy))?;
+    validate_panel_sufficiency_bounds(&loaded_panel.estimate, &loaded_entropy.estimate)?;
+    let slot_attribution =
+        slot_attribution_from_loaded_rows(&loaded_estimates, &cache_key, &gate_slots)?;
+    let sufficiency = panel_sufficiency_with_anchor_and_context(
+        loaded_panel.estimate.ci_low,
+        loaded_entropy.estimate.bits,
+        &slot_attribution,
+        &source.representative_anchor,
+        DeficitRoutingContext {
+            panel_id: structured_panel_id(vault, panel, &config),
+            anchor: config.anchor.clone(),
+            computed_at_seq: estimate_write_seq,
+            observation_scope: Some(ObservationScope::new(
+                config.corpus_shard.clone(),
+                source.sample_count,
+                source.sample_count,
+            )?),
+        },
+    );
+    let deficit_routes = structured_deficit_routes(&sufficiency, &gate_slots, &config.anchor);
+    let lens_rows = lens_rows_from_loaded_rows(&loaded_estimates, &cache_key, &gate_slots, &plans)?;
+
+    let sufficiency_write_seq = vault.latest_seq().saturating_add(1);
+    let mut sufficiency_store = AssayStore::default();
+    sufficiency_store.put_with_payload(
+        cache_key.clone(),
+        AssaySubject::Panel,
+        loaded_panel.estimate.clone(),
+        format!(
+            "{STRUCTURED_PANEL_SUFFICIENCY_PROVENANCE} panel_sufficiency anchor={} estimate_seq={estimate_write_seq}",
+            config.anchor.grounding_key()
+        ),
+        sufficiency_write_seq,
+        panel_sufficiency_payload(
+            &source,
+            &config,
+            &loaded_panel.estimate,
+            &loaded_entropy.estimate,
+            &sufficiency,
+            &deficit_routes,
+        )?,
+    );
+    let persisted_sufficiency_rows = sufficiency_store.persist_to_vault(vault)?;
+    let sufficiency_write_seq = vault.latest_seq();
+    let final_loaded = AssayStore::load_from_vault(vault)?;
+    let final_panel = final_loaded
+        .get(&cache_key, &AssaySubject::Panel)
+        .ok_or_else(|| panel_assay_readback_missing(&cache_key, AssaySubject::Panel))?;
+    let payload = final_panel.payload.as_ref().ok_or_else(|| {
+        CalyxError::aster_corrupt_shard("structured panel sufficiency payload missing on readback")
+    })?;
+    let loaded_sufficiency = payload
+        .get("sufficiency")
+        .cloned()
+        .ok_or_else(|| {
+            CalyxError::aster_corrupt_shard(
+                "structured panel sufficiency payload lacks sufficiency object",
+            )
+        })
+        .and_then(|value| {
+            serde_json::from_value::<PanelSufficiency>(value).map_err(|err| {
+                CalyxError::aster_corrupt_shard(format!(
+                    "decode structured panel sufficiency payload: {err}"
+                ))
+            })
+        })?;
+    if loaded_sufficiency != sufficiency {
+        return Err(CalyxError::aster_corrupt_shard(
+            "structured panel sufficiency payload readback differed from computed sufficiency",
+        ));
+    }
+
+    Ok(StructuredPanelSufficiencyRun {
+        cache_key,
+        source_snapshot_seq: source.snapshot,
+        estimate_write_seq,
+        sufficiency_write_seq,
+        sample_count: source.sample_count,
+        outcome_summary: source.outcome.summary(),
+        outcome_entropy: loaded_entropy.estimate.clone(),
+        panel_estimate: final_panel.estimate.clone(),
+        sufficiency: loaded_sufficiency,
+        persisted_estimate_rows,
+        persisted_sufficiency_rows,
+        lens_rows,
+        deficit_routes,
     })
 }
 
@@ -680,6 +896,245 @@ fn assay_payload(
     Ok(payload)
 }
 
+fn outcome_entropy_estimate(source: &StructuredAssaySamples) -> Result<MiEstimate> {
+    let OutcomeSamples::Discrete { labels, .. } = &source.outcome else {
+        return Err(record_schema_error(
+            "structured panel sufficiency cannot compute finite H(anchor) for continuous anchors",
+        ));
+    };
+    Ok(MiEstimate::point(
+        discrete_entropy_bits(labels),
+        source.sample_count,
+        EstimatorKind::OutcomeEntropy,
+        trust_for_anchor(Some(&source.representative_anchor)),
+    ))
+}
+
+fn outcome_entropy_payload(
+    source: &StructuredAssaySamples,
+    config: &StructuredPanelAssayConfig,
+) -> Result<serde_json::Value> {
+    Ok(json!({
+        "schema_version": STRUCTURED_PANEL_SUFFICIENCY_SCHEMA_VERSION,
+        "issue": 1393,
+        "source": STRUCTURED_PANEL_SUFFICIENCY_PROVENANCE,
+        "source_snapshot_seq": source.snapshot,
+        "sample_count": source.sample_count,
+        "anchor_kind": config.anchor.grounding_key(),
+        "outcome": serde_json::to_value(source.outcome.summary()).map_err(|err| {
+            record_schema_error(format!(
+                "structured panel sufficiency failed to serialize outcome summary: {err}"
+            ))
+        })?,
+    }))
+}
+
+fn panel_estimate_payload(
+    source: &StructuredAssaySamples,
+    config: &StructuredPanelAssayConfig,
+    sufficiency_basis_bits: f32,
+) -> Result<serde_json::Value> {
+    Ok(json!({
+        "schema_version": STRUCTURED_PANEL_SUFFICIENCY_SCHEMA_VERSION,
+        "issue": 1393,
+        "source": STRUCTURED_PANEL_SUFFICIENCY_PROVENANCE,
+        "phase": "panel_estimate",
+        "source_snapshot_seq": source.snapshot,
+        "sample_count": source.sample_count,
+        "anchor_kind": config.anchor.grounding_key(),
+        "sufficiency_basis_bits": sufficiency_basis_bits,
+        "outcome": serde_json::to_value(source.outcome.summary()).map_err(|err| {
+            record_schema_error(format!(
+                "structured panel sufficiency failed to serialize panel outcome summary: {err}"
+            ))
+        })?,
+    }))
+}
+
+fn panel_sufficiency_payload(
+    source: &StructuredAssaySamples,
+    config: &StructuredPanelAssayConfig,
+    panel_estimate: &MiEstimate,
+    outcome_entropy: &MiEstimate,
+    sufficiency: &PanelSufficiency,
+    deficit_routes: &[StructuredDeficitRoute],
+) -> Result<serde_json::Value> {
+    Ok(json!({
+        "schema_version": STRUCTURED_PANEL_SUFFICIENCY_SCHEMA_VERSION,
+        "issue": 1393,
+        "source": STRUCTURED_PANEL_SUFFICIENCY_PROVENANCE,
+        "phase": "panel_sufficiency",
+        "source_snapshot_seq": source.snapshot,
+        "sample_count": source.sample_count,
+        "anchor_kind": config.anchor.grounding_key(),
+        "panel_estimate": panel_estimate,
+        "outcome_entropy": outcome_entropy,
+        "sufficiency": sufficiency,
+        "deficit_routes": deficit_routes,
+        "outcome": serde_json::to_value(source.outcome.summary()).map_err(|err| {
+            record_schema_error(format!(
+                "structured panel sufficiency failed to serialize final outcome summary: {err}"
+            ))
+        })?,
+    }))
+}
+
+fn concatenated_panel_samples(
+    gate_slots: &[Slot],
+    source: &StructuredAssaySamples,
+) -> Result<Vec<Vec<f32>>> {
+    let mut rows = Vec::with_capacity(source.sample_count);
+    for sample_idx in 0..source.sample_count {
+        let mut row = Vec::new();
+        for slot in gate_slots {
+            let samples = slot_samples(source, slot)?;
+            if samples.len() != source.sample_count {
+                return Err(structured_assay_slot_error(
+                    slot,
+                    "build panel sample",
+                    CalyxError::stale_derived(format!(
+                        "structured panel sample count mismatch: slot has {} samples, source has {}",
+                        samples.len(),
+                        source.sample_count
+                    )),
+                ));
+            }
+            row.extend_from_slice(&samples[sample_idx]);
+        }
+        rows.push(row);
+    }
+    ensure_rectangular(&rows)?;
+    Ok(rows)
+}
+
+fn validate_panel_sufficiency_bounds(
+    panel_estimate: &MiEstimate,
+    outcome_entropy: &MiEstimate,
+) -> Result<()> {
+    for (name, value) in [
+        ("panel bits", panel_estimate.bits),
+        ("panel ci_low", panel_estimate.ci_low),
+        ("panel ci_high", panel_estimate.ci_high),
+        ("outcome entropy", outcome_entropy.bits),
+    ] {
+        validate_sufficiency_metric(name, value)?;
+    }
+    if panel_estimate.ci_low > outcome_entropy.bits + SUFFICIENCY_METRIC_EPSILON {
+        return Err(CalyxError {
+            code: CALYX_STRUCTURED_ASSAY_INVALID_METRIC,
+            message: format!(
+                "structured panel sufficiency lower bound violates DPI: I_low={:.6} > H(anchor)={:.6}",
+                panel_estimate.ci_low, outcome_entropy.bits
+            ),
+            remediation: "recompute Assay panel MI and outcome entropy from the same grounded discrete anchor sample",
+        });
+    }
+    Ok(())
+}
+
+fn validate_sufficiency_metric(name: &'static str, value: f32) -> Result<()> {
+    if value.is_finite() && value >= -SUFFICIENCY_METRIC_EPSILON {
+        return Ok(());
+    }
+    Err(CalyxError {
+        code: CALYX_STRUCTURED_ASSAY_INVALID_METRIC,
+        message: format!("structured panel sufficiency {name} must be finite and non-negative"),
+        remediation: "recompute structured Assay sufficiency metrics from grounded finite samples",
+    })
+}
+
+fn slot_attribution_from_loaded_rows(
+    loaded: &AssayStore,
+    cache_key: &AssayCacheKey,
+    gate_slots: &[Slot],
+) -> Result<Vec<SlotAttribution>> {
+    let mut slot_bits = Vec::with_capacity(gate_slots.len());
+    for slot in gate_slots {
+        let row = loaded
+            .get(cache_key, &AssaySubject::Lens { slot: slot.slot_id })
+            .ok_or_else(|| assay_readback_missing(slot, cache_key))?;
+        validate_sufficiency_metric("slot marginal bits", row.estimate.ci_low)?;
+        slot_bits.push((slot.slot_id, row.estimate.ci_low));
+    }
+    Ok(per_sensor_attribution(&slot_bits, MIN_SIGNAL_BITS))
+}
+
+fn lens_rows_from_loaded_rows(
+    loaded: &AssayStore,
+    cache_key: &AssayCacheKey,
+    gate_slots: &[Slot],
+    plans: &[LensAssayPlan],
+) -> Result<Vec<StructuredLensAssayRow>> {
+    let mut rows = Vec::with_capacity(gate_slots.len());
+    for slot in gate_slots {
+        let row = loaded
+            .get(cache_key, &AssaySubject::Lens { slot: slot.slot_id })
+            .ok_or_else(|| assay_readback_missing(slot, cache_key))?;
+        let plan = plans
+            .iter()
+            .find(|plan| plan.slot.slot_id == slot.slot_id)
+            .ok_or_else(|| {
+                structured_assay_slot_error(
+                    slot,
+                    "load lens row",
+                    CalyxError::stale_derived("structured panel missing lens assay plan"),
+                )
+            })?;
+        rows.push(StructuredLensAssayRow {
+            slot_id: slot.slot_id,
+            slot_key: slot.slot_key.key().to_string(),
+            lens_id: slot.lens_id,
+            estimate: row.estimate.clone(),
+            max_pairwise_corr: plan.max_pairwise_corr,
+        });
+    }
+    Ok(rows)
+}
+
+fn structured_deficit_routes(
+    sufficiency: &PanelSufficiency,
+    gate_slots: &[Slot],
+    anchor: &AnchorKind,
+) -> Vec<StructuredDeficitRoute> {
+    sufficiency
+        .deficits
+        .iter()
+        .map(|deficit| {
+            let slot = deficit
+                .slot
+                .and_then(|slot_id| gate_slots.iter().find(|slot| slot.slot_id == slot_id));
+            StructuredDeficitRoute {
+                anchor_id: anchor.grounding_key().to_string(),
+                slot_id: deficit.slot,
+                slot_key: slot.map(|slot| slot.slot_key.key().to_string()),
+                lens_id: slot.map(|slot| slot.lens_id),
+                modality: slot.map(|slot| slot.modality),
+                deficit_bits: deficit.deficit_bits,
+                suggested_action: deficit.suggested_action.clone(),
+                reason: deficit.reason.clone(),
+                propose_lens_ready: deficit.suggested_action == DeficitSuggestedAction::ProposeLens
+                    && slot.is_some(),
+            }
+        })
+        .collect()
+}
+
+fn structured_panel_id<C>(
+    vault: &AsterVault<C>,
+    panel: &Panel,
+    config: &StructuredPanelAssayConfig,
+) -> String
+where
+    C: Clock,
+{
+    format!(
+        "structured:{}:{}:{}",
+        vault.vault_id(),
+        panel.version,
+        config.corpus_shard
+    )
+}
+
 fn slot_samples<'a>(source: &'a StructuredAssaySamples, slot: &Slot) -> Result<&'a [Vec<f32>]> {
     source
         .slot_samples
@@ -976,6 +1431,15 @@ fn assay_readback_missing(slot: &Slot, cache_key: &AssayCacheKey) -> CalyxError 
     ))
 }
 
+fn panel_assay_readback_missing(cache_key: &AssayCacheKey, subject: AssaySubject) -> CalyxError {
+    CalyxError::aster_corrupt_shard(format!(
+        "structured panel sufficiency persisted {subject:?} row missing on readback for panel_version {} shard {} anchor {}",
+        cache_key.panel_version,
+        cache_key.corpus_shard,
+        cache_key.anchor.grounding_key()
+    ))
+}
+
 fn structured_assay_slot_error(slot: &Slot, operation: &str, err: CalyxError) -> CalyxError {
     CalyxError {
         code: err.code,
@@ -985,6 +1449,17 @@ fn structured_assay_slot_error(slot: &Slot, operation: &str, err: CalyxError) ->
             slot.slot_key.key(),
             slot.lens_id,
             slot.modality,
+            err.message
+        ),
+        remediation: err.remediation,
+    }
+}
+
+fn structured_panel_sufficiency_error(operation: &str, err: CalyxError) -> CalyxError {
+    CalyxError {
+        code: err.code,
+        message: format!(
+            "structured panel sufficiency {operation} failed: {}",
             err.message
         ),
         remediation: err.remediation,
