@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::EngineError;
 
 pub const CALYX_DETERMINISM_BOUNDARY_VIOLATION: &str = "CALYX_DETERMINISM_BOUNDARY_VIOLATION";
+pub const PHYSICS_DETERMINISM_BOUNDARY_VIOLATION: &str = "PHYSICS_DETERMINISM_BOUNDARY_VIOLATION";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -22,6 +23,8 @@ pub struct DeterminismBoundarySnapshot {
     pub render_frame_entries: u64,
     pub calyx_access_total: u64,
     pub hot_path_calyx_access_total: u64,
+    pub physics_access_total: u64,
+    pub hot_path_physics_access_total: u64,
     pub current_hot_path_depth: usize,
     pub current_hot_path_phase: Option<HotPathPhase>,
 }
@@ -39,6 +42,8 @@ static SIM_TICK_ENTRIES: AtomicU64 = AtomicU64::new(0);
 static RENDER_FRAME_ENTRIES: AtomicU64 = AtomicU64::new(0);
 static CALYX_ACCESS_TOTAL: AtomicU64 = AtomicU64::new(0);
 static HOT_PATH_CALYX_ACCESS_TOTAL: AtomicU64 = AtomicU64::new(0);
+static PHYSICS_ACCESS_TOTAL: AtomicU64 = AtomicU64::new(0);
+static HOT_PATH_PHYSICS_ACCESS_TOTAL: AtomicU64 = AtomicU64::new(0);
 
 impl HotPathPhase {
     pub const fn as_str(self) -> &'static str {
@@ -67,13 +72,38 @@ pub fn enter_hot_path(phase: HotPathPhase) -> HotPathGuard {
 
 pub fn record_calyx_access(operation: &'static str) -> Result<(), EngineError> {
     CALYX_ACCESS_TOTAL.fetch_add(1, Ordering::Relaxed);
+    record_nondeterministic_access(
+        operation,
+        "Calyx",
+        CALYX_DETERMINISM_BOUNDARY_VIOLATION,
+        &HOT_PATH_CALYX_ACCESS_TOTAL,
+    )
+}
+
+pub fn record_physics_access(operation: &'static str) -> Result<(), EngineError> {
+    PHYSICS_ACCESS_TOTAL.fetch_add(1, Ordering::Relaxed);
+    record_nondeterministic_access(
+        operation,
+        "Rapier physics",
+        PHYSICS_DETERMINISM_BOUNDARY_VIOLATION,
+        &HOT_PATH_PHYSICS_ACCESS_TOTAL,
+    )
+}
+
+fn record_nondeterministic_access(
+    operation: &'static str,
+    source: &'static str,
+    violation_code: &'static str,
+    hot_path_counter: &AtomicU64,
+) -> Result<(), EngineError> {
     if let Some(phase) = current_hot_path_phase() {
-        HOT_PATH_CALYX_ACCESS_TOTAL.fetch_add(1, Ordering::Relaxed);
+        hot_path_counter.fetch_add(1, Ordering::Relaxed);
         tracing::error!(
-            code = CALYX_DETERMINISM_BOUNDARY_VIOLATION,
+            code = violation_code,
+            source,
             phase = phase.as_str(),
             operation,
-            "Calyx access attempted inside deterministic hot path"
+            "Non-deterministic access attempted inside deterministic hot path"
         );
         return Err(EngineError::DeterminismBoundaryViolation {
             phase: phase.as_str().to_string(),
@@ -89,6 +119,8 @@ pub fn snapshot() -> DeterminismBoundarySnapshot {
         render_frame_entries: RENDER_FRAME_ENTRIES.load(Ordering::Relaxed),
         calyx_access_total: CALYX_ACCESS_TOTAL.load(Ordering::Relaxed),
         hot_path_calyx_access_total: HOT_PATH_CALYX_ACCESS_TOTAL.load(Ordering::Relaxed),
+        physics_access_total: PHYSICS_ACCESS_TOTAL.load(Ordering::Relaxed),
+        hot_path_physics_access_total: HOT_PATH_PHYSICS_ACCESS_TOTAL.load(Ordering::Relaxed),
         current_hot_path_depth: current_hot_path_depth(),
         current_hot_path_phase: current_hot_path_phase(),
     }
@@ -99,6 +131,8 @@ pub fn reset_for_fsv() {
     RENDER_FRAME_ENTRIES.store(0, Ordering::Relaxed);
     CALYX_ACCESS_TOTAL.store(0, Ordering::Relaxed);
     HOT_PATH_CALYX_ACCESS_TOTAL.store(0, Ordering::Relaxed);
+    PHYSICS_ACCESS_TOTAL.store(0, Ordering::Relaxed);
+    HOT_PATH_PHYSICS_ACCESS_TOTAL.store(0, Ordering::Relaxed);
     HOT_PATH_STACK.with(|stack| stack.borrow_mut().clear());
 }
 

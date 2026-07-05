@@ -1,11 +1,13 @@
 use crate::{
     EngineError,
-    math::Vec3,
+    determinism_boundary::{HotPathPhase, enter_hot_path, reset_for_fsv, snapshot},
+    math::{FixedVec3, Vec3},
     physics::{
         PhysicsAabbQuery, PhysicsBodyHandle, PhysicsCharacterControllerConfig,
         PhysicsCharacterMoveRequest, PhysicsColliderDesc, PhysicsColliderShape, PhysicsRaycast,
         PhysicsRigidBodyDesc, PhysicsRigidBodyKind, PhysicsWorld, PhysicsWorldConfig,
     },
+    sim::{FixedTickSim, SimConfig},
 };
 
 #[test]
@@ -195,6 +197,99 @@ fn invalid_physics_inputs_fail_loud() {
     assert!(bad_character.contains("physics.character.up"));
 }
 
+#[test]
+fn rapier_physics_is_rejected_inside_deterministic_hot_path() {
+    reset_for_fsv();
+    let mut world = PhysicsWorld::new(PhysicsWorldConfig::default()).unwrap();
+    let body = world
+        .add_rigid_body(PhysicsRigidBodyDesc {
+            kind: PhysicsRigidBodyKind::Fixed,
+            translation: Vec3::ZERO,
+            linear_velocity: Vec3::ZERO,
+        })
+        .unwrap();
+
+    let _hot_path = enter_hot_path(HotPathPhase::SimTick);
+    assert_boundary_error(
+        PhysicsWorld::new(PhysicsWorldConfig::default()),
+        "physics.world.new",
+    );
+    assert_boundary_error(
+        world.add_rigid_body(PhysicsRigidBodyDesc {
+            kind: PhysicsRigidBodyKind::Dynamic,
+            translation: Vec3::Y,
+            linear_velocity: Vec3::ZERO,
+        }),
+        "physics.world.add_rigid_body",
+    );
+    assert_boundary_error(world.step(), "physics.world.step");
+    assert_boundary_error(world.body_transform(body), "physics.world.body_transform");
+    assert_boundary_error(
+        world.raycast(PhysicsRaycast {
+            origin: Vec3::ZERO,
+            direction: -Vec3::Y,
+            max_toi: 1.0,
+            solid: true,
+        }),
+        "physics.world.raycast",
+    );
+    assert_boundary_error(world.step_report(), "physics.world.step_report");
+    assert_boundary_error(
+        world.move_character(
+            PhysicsCharacterControllerConfig::default(),
+            PhysicsCharacterMoveRequest {
+                position: Vec3::ZERO,
+                shape: PhysicsColliderShape::Ball { radius: 0.5 },
+                desired_translation: Vec3::X,
+                delta_time_secs: 1.0 / 60.0,
+            },
+        ),
+        "physics.character.move",
+    );
+
+    let boundary = snapshot();
+    assert_eq!(boundary.current_hot_path_phase, Some(HotPathPhase::SimTick));
+    assert_eq!(boundary.hot_path_physics_access_total, 7);
+    println!(
+        "issue1112_boundary hot_path_physics={} total_physics={} phase={:?}",
+        boundary.hot_path_physics_access_total,
+        boundary.physics_access_total,
+        boundary.current_hot_path_phase
+    );
+}
+
+#[test]
+fn rapier_world_state_is_not_part_of_fixed_tick_sim_hash() {
+    reset_for_fsv();
+    let mut sim = FixedTickSim::<2>::new(SimConfig::new(64).unwrap(), 1112).unwrap();
+    sim.spawn_body(
+        FixedVec3::ZERO,
+        FixedVec3::from_i32s(64, 0, 0),
+        FixedVec3::ZERO,
+    )
+    .unwrap();
+    let before_hash = sim.state_hash();
+
+    let mut world = PhysicsWorld::new(PhysicsWorldConfig::default()).unwrap();
+    let body = world
+        .add_rigid_body(PhysicsRigidBodyDesc {
+            kind: PhysicsRigidBodyKind::Dynamic,
+            translation: Vec3::new(0.0, 3.0, 0.0),
+            linear_velocity: Vec3::ZERO,
+        })
+        .unwrap();
+    world.add_collider(ball_shape(body, 0.5)).unwrap();
+    let report = world.step().unwrap();
+    let after_hash = sim.state_hash();
+
+    assert_eq!(before_hash, after_hash);
+    assert_eq!(report.step_index, 1);
+    println!(
+        "issue1112_hash before={:016X} after={:016X} physics_step={}",
+        before_hash, after_hash, report.step_index
+    );
+}
+
 fn cuboid(parent: PhysicsBodyHandle, half_extents: Vec3) -> PhysicsColliderDesc {
     PhysicsColliderDesc {
         parent: Some(parent),
@@ -221,5 +316,19 @@ fn error_string<T>(result: Result<T, EngineError>) -> String {
     match result {
         Ok(_) => panic!("expected physics operation to fail"),
         Err(error) => error.to_string(),
+    }
+}
+
+fn assert_boundary_error<T>(result: Result<T, EngineError>, operation: &str) {
+    match result {
+        Err(EngineError::DeterminismBoundaryViolation {
+            phase,
+            operation: actual_operation,
+        }) => {
+            assert_eq!(phase, "sim_tick");
+            assert_eq!(actual_operation, operation);
+        }
+        Err(error) => panic!("expected determinism boundary error, got {error}"),
+        Ok(_) => panic!("expected determinism boundary error"),
     }
 }

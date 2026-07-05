@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use crate::{EngineError, math::Vec3};
 
 use super::{
-    PhysicsColliderShape, PhysicsWorld, collider_builder, invalid_physics, rapier_to_vec3,
-    validate_positive, validate_vec3, vec3_to_rapier,
+    PhysicsColliderShape, PhysicsWorld, collider_builder, guard_physics_outside_hot_path,
+    invalid_physics, rapier_to_vec3, validate_positive, validate_vec3, vec3_to_rapier,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -70,6 +70,7 @@ impl PhysicsWorld {
         config: PhysicsCharacterControllerConfig,
         request: PhysicsCharacterMoveRequest,
     ) -> Result<PhysicsCharacterMove, EngineError> {
+        guard_physics_outside_hot_path("physics.character.move")?;
         validate_config(config)?;
         validate_request(request)?;
         let collider = collider_builder(request.shape)?.build();

@@ -196,7 +196,7 @@ impl EngineError {
                 "Call AppRuntime::start successfully before requesting frames."
             }
             Self::DeterminismBoundaryViolation { .. } => {
-                "Move the Calyx/Aster read or write to authoring/load time and pass a fingerprinted lowered artifact into the hot path."
+                "Move the non-deterministic operation out of the hashed hot path, then pass a fingerprinted lowered artifact or fixed-point deterministic result into sim/render."
             }
             Self::AudioInvalidConfig { .. } => {
                 "Reject the audio request, then provide a known bus, finite volume/pitch values, bounded tween durations, and readable local audio files."

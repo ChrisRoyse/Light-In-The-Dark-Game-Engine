@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     EngineError,
+    determinism_boundary::record_physics_access,
     math::{Transform, Vec3},
 };
 
@@ -134,6 +135,7 @@ pub struct PhysicsWorld {
 
 impl PhysicsWorld {
     pub fn new(config: PhysicsWorldConfig) -> Result<Self, EngineError> {
+        guard_physics_outside_hot_path("physics.world.new")?;
         validate_vec3(config.gravity, "config.gravity")?;
         if !config.timestep_secs.is_finite() || config.timestep_secs <= 0.0 {
             return invalid_physics("config.timestep_secs", "must be finite and positive");
@@ -161,6 +163,7 @@ impl PhysicsWorld {
         &mut self,
         desc: PhysicsRigidBodyDesc,
     ) -> Result<PhysicsBodyHandle, EngineError> {
+        guard_physics_outside_hot_path("physics.world.add_rigid_body")?;
         validate_vec3(desc.translation, "rigid_body.translation")?;
         validate_vec3(desc.linear_velocity, "rigid_body.linear_velocity")?;
         let builder = match desc.kind {
@@ -177,6 +180,7 @@ impl PhysicsWorld {
         &mut self,
         desc: PhysicsColliderDesc,
     ) -> Result<PhysicsColliderHandle, EngineError> {
+        guard_physics_outside_hot_path("physics.world.add_collider")?;
         validate_collider_desc(desc)?;
         let builder = collider_builder(desc.shape)?
             .translation(vec3_to_rapier(desc.translation))
@@ -202,6 +206,7 @@ impl PhysicsWorld {
         body1: PhysicsBodyHandle,
         body2: PhysicsBodyHandle,
     ) -> Result<PhysicsJointHandle, EngineError> {
+        guard_physics_outside_hot_path("physics.world.add_fixed_joint")?;
         let body1 = body1.to_rapier();
         let body2 = body2.to_rapier();
         if self.bodies.get(body1).is_none() || self.bodies.get(body2).is_none() {
@@ -214,6 +219,7 @@ impl PhysicsWorld {
     }
 
     pub fn step(&mut self) -> Result<PhysicsStepReport, EngineError> {
+        guard_physics_outside_hot_path("physics.world.step")?;
         self.pipeline.step(
             self.gravity,
             &self.integration,
@@ -235,10 +241,11 @@ impl PhysicsWorld {
                     field: "physics.step_index".to_string(),
                     reason: "step index overflowed".to_string(),
                 })?;
-        Ok(self.step_report())
+        Ok(self.build_step_report())
     }
 
     pub fn body_transform(&self, handle: PhysicsBodyHandle) -> Result<Transform, EngineError> {
+        guard_physics_outside_hot_path("physics.world.body_transform")?;
         let body = self.bodies.get(handle.to_rapier()).ok_or_else(|| {
             EngineError::PhysicsInvalidConfig {
                 field: "physics.body_handle".to_string(),
@@ -251,6 +258,7 @@ impl PhysicsWorld {
     }
 
     pub fn raycast(&self, request: PhysicsRaycast) -> Result<Option<PhysicsRayHit>, EngineError> {
+        guard_physics_outside_hot_path("physics.world.raycast")?;
         validate_raycast(request)?;
         let ray = Ray::new(
             point3(request.origin),
@@ -276,6 +284,7 @@ impl PhysicsWorld {
         &self,
         request: PhysicsAabbQuery,
     ) -> Result<Vec<PhysicsColliderHandle>, EngineError> {
+        guard_physics_outside_hot_path("physics.world.intersect_aabb")?;
         validate_aabb_query(request)?;
         let min = request.center - request.half_extents;
         let max = request.center + request.half_extents;
@@ -293,7 +302,12 @@ impl PhysicsWorld {
         Ok(hits)
     }
 
-    pub fn step_report(&self) -> PhysicsStepReport {
+    pub fn step_report(&self) -> Result<PhysicsStepReport, EngineError> {
+        guard_physics_outside_hot_path("physics.world.step_report")?;
+        Ok(self.build_step_report())
+    }
+
+    fn build_step_report(&self) -> PhysicsStepReport {
         PhysicsStepReport {
             schema: "litd.physics_step_report.v1".to_string(),
             step_index: self.step_index,
@@ -417,6 +431,10 @@ fn invalid_physics<T>(
         field: format!("physics.{}", field.into()),
         reason: reason.into(),
     })
+}
+
+pub(crate) fn guard_physics_outside_hot_path(operation: &'static str) -> Result<(), EngineError> {
+    record_physics_access(operation)
 }
 
 fn vec3_to_rapier(value: Vec3) -> Vector {

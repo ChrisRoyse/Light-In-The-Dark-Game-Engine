@@ -44,7 +44,9 @@ pub enum EngineError {
     #[error("app runtime frame requested before module startup completed")]
     AppRuntimeNotStarted,
 
-    #[error("Calyx access '{operation}' attempted inside deterministic hot path phase '{phase}'")]
+    #[error(
+        "non-deterministic operation '{operation}' attempted inside deterministic hot path phase '{phase}'"
+    )]
     DeterminismBoundaryViolation { phase: String, operation: String },
 
     #[error("audio config field {field} is invalid: {reason}")]
