@@ -9,6 +9,7 @@ mod mechanics_butterfly;
 mod prd22;
 mod predict;
 mod reverse_query;
+mod reverse_query_trace;
 mod self_consistency;
 mod super_intel;
 mod super_intel_full;
@@ -56,6 +57,11 @@ pub use predict::{Action, ORACLE_ACTION_METADATA_KEY, oracle_predict};
 pub use reverse_query::{
     MAX_REVERSE_DEPTH, ORACLE_EFFECT_METADATA_KEY, ORACLE_STRUCTURAL_CONFIDENCE_METADATA_KEY,
     reverse_query,
+};
+pub use reverse_query_trace::{
+    REVERSE_QUERY_TRACE_KEY_PREFIX, REVERSE_QUERY_TRACE_SCHEMA, ReverseQueryTraceRow,
+    ReverseQueryTraceRun, materialize_reverse_query_trace, read_reverse_query_trace_at,
+    reverse_query_trace_key,
 };
 pub use self_consistency::{
     MIN_FLAKINESS_PAIRS, MIN_VALIDITY_SAMPLES, ORACLE_DOMAIN_METADATA_KEY,
