@@ -50,6 +50,7 @@ pub mod stream;
 pub mod what_if_preview;
 
 pub mod fsv_artifacts;
+pub mod fsv_quality_harness;
 
 #[cfg(test)]
 mod anneal_optimization_tests;
@@ -83,6 +84,8 @@ mod calyx_ward_gate_tests;
 mod ecs_slot_freelist_tests;
 #[cfg(test)]
 mod forge_compute_tests;
+#[cfg(test)]
+mod fsv_quality_harness_tests;
 #[cfg(test)]
 mod game_package_tests;
 #[cfg(test)]
