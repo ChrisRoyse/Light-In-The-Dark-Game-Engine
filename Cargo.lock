@@ -787,6 +787,7 @@ dependencies = [
  "calyx-anneal",
  "calyx-aster",
  "calyx-core",
+ "calyx-ledger",
  "calyx-paths",
  "calyx-ward",
  "memmap2",

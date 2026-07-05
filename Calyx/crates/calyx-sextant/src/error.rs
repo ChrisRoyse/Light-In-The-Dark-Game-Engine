@@ -39,6 +39,8 @@ pub const CALYX_SEXTANT_GRAPH_HOP_KIND_UNKNOWN: &str = "CALYX_SEXTANT_GRAPH_HOP_
 pub const CALYX_SEXTANT_VECTOR_FUSION_UNWIRED: &str = "CALYX_SEXTANT_VECTOR_FUSION_UNWIRED";
 pub const CALYX_SEXTANT_STRUCTURED_SEARCH_READBACK: &str =
     "CALYX_SEXTANT_STRUCTURED_SEARCH_READBACK";
+pub const CALYX_SEXTANT_STRUCTURED_AUTHORING_READBACK: &str =
+    "CALYX_SEXTANT_STRUCTURED_AUTHORING_READBACK";
 pub const CALYX_SEXTANT_TRAVERSE_HOPS: &str = "CALYX_SEXTANT_TRAVERSE_HOPS";
 pub const CALYX_SEXTANT_SKILL_UNKNOWN: &str = "CALYX_SEXTANT_SKILL_UNKNOWN";
 pub const CALYX_SEXTANT_SKILL_PARAMS: &str = "CALYX_SEXTANT_SKILL_PARAMS";
@@ -119,6 +121,9 @@ pub fn sextant_error(code: &'static str, message: impl Into<String>) -> CalyxErr
         }
         CALYX_SEXTANT_STRUCTURED_SEARCH_READBACK => {
             "inspect Aster Graph and Ledger CF bytes for the structured-search materialization"
+        }
+        CALYX_SEXTANT_STRUCTURED_AUTHORING_READBACK => {
+            "inspect Aster Graph and Ledger CF bytes for the structured-authoring materialization"
         }
         CALYX_SEXTANT_TRAVERSE_HOPS => "set traverse hops within 1..=10",
         CALYX_SEXTANT_SKILL_UNKNOWN => "call skills() and use one of the returned skill names",
