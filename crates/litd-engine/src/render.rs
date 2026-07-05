@@ -13,6 +13,7 @@ pub mod reference;
 pub mod screen_space;
 pub mod shader;
 pub mod shadow;
+pub mod skinning;
 pub mod stylized;
 pub mod text_shaping;
 pub mod ui;

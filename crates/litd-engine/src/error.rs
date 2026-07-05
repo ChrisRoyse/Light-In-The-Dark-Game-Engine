@@ -89,6 +89,9 @@ pub enum EngineError {
     #[error("logging config field {field} is invalid: {reason}")]
     LoggingInvalidConfig { field: String, reason: String },
 
+    #[error("animation field {field} is invalid: {reason}")]
+    AnimationInvalidConfig { field: String, reason: String },
+
     #[error("forge compute config field {field} is invalid: {reason}")]
     ForgeInvalidConfig { field: String, reason: String },
 

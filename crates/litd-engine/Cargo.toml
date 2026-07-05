@@ -22,6 +22,7 @@ calyx-loom = { path = "../../Calyx/crates/calyx-loom" }
 calyx-oracle = { path = "../../Calyx/crates/calyx-oracle" }
 fontdue.workspace = true
 glam.workspace = true
+gltf.workspace = true
 hound.workspace = true
 kira.workspace = true
 litd-hash.workspace = true

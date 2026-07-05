@@ -58,6 +58,7 @@ impl EngineError {
             Self::ProfileReadbackMismatch { .. } => "LITD-PROFILE-READBACK-MISMATCH",
             Self::UnknownFailLoudProbe(_) => "LITD-FOUNDATION-UNKNOWN-FAIL-LOUD-PROBE",
             Self::LoggingInvalidConfig { .. } => "LITD-FOUNDATION-LOGGING-INVALID-CONFIG",
+            Self::AnimationInvalidConfig { .. } => "LITD-ANIMATION-INVALID-CONFIG",
             Self::ForgeInvalidConfig { .. } => "LITD-FORGE-INVALID-CONFIG",
             Self::ForgeBackendUnavailable { .. } => "LITD-FORGE-BACKEND-UNAVAILABLE",
             Self::ForgeOperationFailed { .. } => "LITD-FORGE-OPERATION-FAILED",
@@ -225,6 +226,9 @@ impl EngineError {
             }
             Self::LoggingInvalidConfig { .. } => {
                 "Use a writable local log path, create its parent directory, and initialize tracing exactly once at process startup."
+            }
+            Self::AnimationInvalidConfig { .. } => {
+                "Reject the animation asset or sample request, then reload real glTF skin, clip, joint, keyframe, and palette data from source of truth before submitting it to the renderer."
             }
             Self::ForgeInvalidConfig { .. } => {
                 "Use explicit finite Forge tolerances, a supported quantization level, and a declared backend."

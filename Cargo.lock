@@ -3001,6 +3001,7 @@ dependencies = [
  "calyx-oracle",
  "fontdue",
  "glam 0.29.3",
+ "gltf",
  "hound",
  "kira",
  "litd-hash",
