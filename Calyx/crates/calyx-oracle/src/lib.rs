@@ -5,6 +5,7 @@ mod complete;
 mod energy;
 mod error;
 mod honesty_gate;
+mod mechanics_butterfly;
 mod prd22;
 mod predict;
 mod reverse_query;
@@ -29,13 +30,21 @@ pub use energy::{
     energy_softmax_weights, get_beta,
 };
 pub use error::{
-    CALYX_ORACLE_DOMAIN_NOT_FOUND, CALYX_ORACLE_FLAKY_ANCHOR, CALYX_ORACLE_INSUFFICIENT,
-    CALYX_ORACLE_LEDGER_WRITE_FAILURE, CALYX_ORACLE_NO_RECURRENCE, CALYX_ORACLE_SLOT_CONFLICT,
-    OracleError,
+    CALYX_ORACLE_ARTIFACT_CODEC, CALYX_ORACLE_DOMAIN_NOT_FOUND, CALYX_ORACLE_FLAKY_ANCHOR,
+    CALYX_ORACLE_INSUFFICIENT, CALYX_ORACLE_LEDGER_WRITE_FAILURE,
+    CALYX_ORACLE_MECHANIC_GRAPH_INVALID, CALYX_ORACLE_MECHANIC_NOT_FOUND,
+    CALYX_ORACLE_NO_RECURRENCE, CALYX_ORACLE_SLOT_CONFLICT, OracleError,
 };
 
 pub use honesty_gate::{
     SufficiencyAssay, VaultSufficiencyAssay, check_sufficiency, check_sufficiency_with_assay,
+};
+pub use mechanics_butterfly::{
+    MECHANICS_CONSEQUENCE_TREE_KEY_PREFIX, MECHANICS_CONSEQUENCE_TREE_SCHEMA,
+    MECHANICS_EFFECT_EDGE_TYPE, MechanicsButterflyConfig, MechanicsButterflyRow,
+    MechanicsButterflyRun, MechanicsButterflyStats, MechanicsEffectTrace, MechanicsInfluenceEdge,
+    MechanicsIntervention, MechanicsNodeProps, materialize_mechanics_consequence_tree,
+    mechanics_consequence_tree_key, read_mechanics_consequence_tree_at,
 };
 pub use prd22::{
     ConsequenceExpansion, OracleCeiling, OraclePrediction, SuperIntelligenceEvidence,
