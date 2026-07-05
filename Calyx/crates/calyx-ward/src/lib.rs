@@ -1,6 +1,7 @@
 //! Ward guard profile types for per-slot cosine policy enforcement.
 
 pub mod calibrate;
+pub mod canonical_entity;
 pub mod drift;
 pub mod error;
 pub mod generate;
@@ -23,6 +24,10 @@ pub mod verdict;
 pub use calibrate::{
     CalibrationInput, ESTIMATOR, MIN_BAD_SCORES, SlotKind, TAU_COLD_START, calibrate,
     calibrate_slot,
+};
+pub use canonical_entity::{
+    CanonicalEntityCandidate, CanonicalEntityIdentityLock, CanonicalEntityIdentityLockRun,
+    guard_canonical_entity_generation,
 };
 pub use drift::{
     AnnealHook, DEFAULT_DRIFT_CHANNEL_CAPACITY, DEFAULT_DRIFT_WINDOW, DriftEvent, DriftMonitor,
