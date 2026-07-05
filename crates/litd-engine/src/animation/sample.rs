@@ -50,13 +50,43 @@ pub fn sample_skeletal_animation(
         .collect::<Vec<_>>();
     let time_secs = request.playback_time_ms as f32 / 1000.0;
     apply_clip(clip, &mut node_local_transforms, time_secs)?;
+    build_animation_pose_from_locals(
+        asset,
+        skin,
+        &clip.name,
+        request.playback_time_ms,
+        node_local_transforms,
+    )
+}
+
+pub(crate) fn build_animation_pose_from_locals(
+    asset: &SkeletalAnimationAsset,
+    skin: &AnimationSkin,
+    clip_name: &str,
+    playback_time_ms: u32,
+    node_local_transforms: Vec<Transform>,
+) -> Result<AnimationPose, EngineError> {
+    validate_asset(asset)?;
+    if node_local_transforms.len() != asset.nodes.len() {
+        return invalid_animation(
+            "node_local_transforms",
+            "local transform count does not match asset node count",
+        );
+    }
+    if !asset
+        .skins
+        .iter()
+        .any(|candidate| candidate.skin_index == skin.skin_index)
+    {
+        return invalid_animation("skin_index", "skin is not owned by the animation asset");
+    }
     let node_global_matrices = compute_global_matrices(asset, &node_local_transforms)?;
     let joint_matrices = joint_matrices(skin, &node_global_matrices)?;
     Ok(AnimationPose {
         source_relative_path: asset.source_relative_path.clone(),
-        clip_name: clip.name.clone(),
+        clip_name: clip_name.to_string(),
         skin_index: skin.skin_index,
-        playback_time_ms: request.playback_time_ms,
+        playback_time_ms,
         node_local_transforms,
         node_global_matrices,
         joint_matrices,
