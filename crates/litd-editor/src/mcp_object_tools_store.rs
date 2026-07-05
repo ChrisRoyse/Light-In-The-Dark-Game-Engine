@@ -5,7 +5,11 @@ use std::{
     sync::Arc,
 };
 
-use calyx_aster::{cf::ColumnFamily, vault::AsterVault, vault::encode};
+use calyx_aster::{
+    cf::{ColumnFamily, base_key},
+    vault::AsterVault,
+    vault::encode,
+};
 use calyx_core::{
     LedgerRef, Panel, SlotId, SlotState, SlotVector, StructuredRecord, StructuredValue,
     SystemClock, VaultId, engine_structured_schema_catalog,
@@ -618,11 +622,34 @@ impl McpObjectAsterStore {
         let materialized = materialize_panel_template(&plan.template, 1_358)
             .map_err(|error| store_error("document.structured_panel", error.to_string()))?;
         let vault = self.open_vault()?;
+        let snapshot = vault.latest_seq();
+        let mut document_ids = Vec::with_capacity(records.len());
+        let mut records_to_ingest = Vec::new();
+        for record in records {
+            let input = record
+                .to_input()
+                .map_err(|error| store_error("document.structured_record", error.to_string()))?;
+            let cx_id = vault.cx_id_for_input(&input.bytes, materialized.panel.version);
+            let exists = vault
+                .read_cf_at(snapshot, ColumnFamily::Base, &base_key(cx_id))
+                .map_err(|error| store_error("document.aster.base_get", error.to_string()))?
+                .is_some();
+            document_ids.push(cx_id);
+            if !exists {
+                records_to_ingest.push(record);
+            }
+        }
+        if records_to_ingest.is_empty() {
+            return Ok(StructuredObjectIngestReadback {
+                cx_ids: document_ids.iter().map(ToString::to_string).collect(),
+                ledger_ref: self.latest_ledger_ref_for_cx_ids(&vault, snapshot, &document_ids)?,
+            });
+        }
         let commit = ingest_structured_records(
             &vault,
             &materialized.panel,
             &materialized.registry,
-            &records,
+            &records_to_ingest,
             &IngestMicrobatchController::default(),
             1_358_000,
         )
@@ -635,9 +662,39 @@ impl McpObjectAsterStore {
             .flush()
             .map_err(|error| store_error("document.aster.flush", error.to_string()))?;
         Ok(StructuredObjectIngestReadback {
-            cx_ids: commit.ids.iter().map(ToString::to_string).collect(),
+            cx_ids: document_ids.iter().map(ToString::to_string).collect(),
             ledger_ref: commit.ledger_ref,
         })
+    }
+
+    fn latest_ledger_ref_for_cx_ids(
+        &self,
+        vault: &AsterVault<SystemClock>,
+        seq: u64,
+        cx_ids: &[calyx_core::CxId],
+    ) -> Result<Option<LedgerRef>, EngineError> {
+        let mut latest_ledger_ref: Option<LedgerRef> = None;
+        for cx_id in cx_ids {
+            let Some(value) = vault
+                .read_cf_at(seq, ColumnFamily::Base, &base_key(*cx_id))
+                .map_err(|error| store_error("document.aster.base_get", error.to_string()))?
+            else {
+                return Err(store_error(
+                    "document.aster.base_get",
+                    format!("structured object CxId {cx_id} missing from Base CF"),
+                ));
+            };
+            let constellation = encode::decode_constellation_base(&value)
+                .map_err(|error| store_error("document.aster.base_decode", error.to_string()))?;
+            if latest_ledger_ref
+                .as_ref()
+                .map(|ledger_ref| constellation.provenance.seq > ledger_ref.seq)
+                .unwrap_or(true)
+            {
+                latest_ledger_ref = Some(constellation.provenance);
+            }
+        }
+        Ok(latest_ledger_ref)
     }
 
     fn evaluate_reactive_notifications(
