@@ -18,6 +18,8 @@ pub mod calyx_editor_intelligence;
 mod calyx_editor_intelligence_types;
 pub mod calyx_json_store;
 pub mod calyx_lowering;
+pub mod calyx_observability;
+mod calyx_observability_types;
 pub mod calyx_persistence;
 pub mod calyx_runtime;
 pub mod calyx_semantic;
@@ -66,6 +68,8 @@ mod calyx_content_tests;
 mod calyx_editor_intelligence_tests;
 #[cfg(test)]
 mod calyx_lowering_tests;
+#[cfg(test)]
+mod calyx_observability_tests;
 #[cfg(test)]
 mod calyx_persistence_tests;
 #[cfg(test)]

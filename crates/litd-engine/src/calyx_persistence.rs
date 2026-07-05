@@ -34,6 +34,7 @@ pub enum EngineCalyxRecordKind {
     WardGateLedger,
     AssetPipelineLedger,
     EditorIntelligenceLedger,
+    ObservabilityLedger,
 }
 
 impl EngineCalyxRecordKind {
@@ -51,6 +52,7 @@ impl EngineCalyxRecordKind {
             Self::WardGateLedger => "ward_gate_ledger",
             Self::AssetPipelineLedger => "asset_pipeline_ledger",
             Self::EditorIntelligenceLedger => "editor_intelligence_ledger",
+            Self::ObservabilityLedger => "observability_ledger",
         }
     }
 }
