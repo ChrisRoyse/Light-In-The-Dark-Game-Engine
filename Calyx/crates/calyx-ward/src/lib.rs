@@ -15,6 +15,7 @@ pub mod profile;
 pub mod query;
 pub mod required;
 pub mod speaker_lens;
+pub mod structured_calibration;
 pub mod structured_content;
 pub mod style_lens;
 pub mod verdict;
@@ -76,6 +77,11 @@ pub use required::{
 pub use speaker_lens::{
     DEFAULT_WAVLM_MODEL_PATH, SpeakerEmbeddingBackend, SpeakerLens, SpeakerProviderPolicy,
     WAVLM_DIM, WAVLM_SAMPLE_RATE,
+};
+pub use structured_calibration::{
+    StructuredPanelCalibrationConfig, StructuredPanelCalibrationRow, StructuredPanelCalibrationRun,
+    StructuredPanelScoreSummary, StructuredPanelSlotCalibrationRow, calibrate_structured_panel,
+    read_structured_panel_calibration_at, structured_panel_calibration_key,
 };
 pub use structured_content::{
     StructuredContentGuardDecision, StructuredContentGuardInput, StructuredContentGuardRow,
