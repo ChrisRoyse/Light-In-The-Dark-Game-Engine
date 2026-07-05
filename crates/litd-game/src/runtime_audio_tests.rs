@@ -165,6 +165,7 @@ fn editor_emitter_package_value(
         source_bytes: 220_544,
     }];
     let document = json!({
+        "schema": "litd.lowered_document.v1",
         "calyx_document_id": "calyx://world/issue869-runtime-audio",
         "revision_id": "rev-issue869-runtime-audio",
         "objects": {

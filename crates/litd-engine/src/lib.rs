@@ -8,6 +8,7 @@ pub mod anneal_optimization;
 pub mod app;
 pub mod audio;
 pub mod calyx_json_store;
+pub mod determinism_boundary;
 pub mod diagnostics;
 pub mod ecs;
 pub mod error;

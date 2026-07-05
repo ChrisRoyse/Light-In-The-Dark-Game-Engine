@@ -2,6 +2,7 @@ use std::{sync::Arc, time::Instant};
 
 use litd_engine::{
     EngineError,
+    determinism_boundary::{HotPathPhase, enter_hot_path},
     game_package::RuntimePackageReadback,
     gpu::{GpuContext, engine_instance_descriptor},
     input::{ACTION_CAMERA_FORWARD, ACTION_CAMERA_LEFT, ACTION_CAMERA_RIGHT, InputState},
@@ -101,6 +102,7 @@ impl GameRuntimeRenderer {
         &mut self,
         input: &InputState,
     ) -> Result<(FrameStats, RendererInfo, EditorWorldRenderEvidence), EngineError> {
+        let _hot_path = enter_hot_path(HotPathPhase::RenderFrame);
         self.sync_window_size()?;
         self.update_camera_from_input(input);
         let started = Instant::now();

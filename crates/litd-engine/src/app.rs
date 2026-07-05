@@ -2,7 +2,10 @@
 
 use std::time::{Duration, Instant};
 
-use crate::EngineError;
+use crate::{
+    EngineError,
+    determinism_boundary::{HotPathPhase, enter_hot_path},
+};
 
 const SIXTY_HZ_FRAME: Duration = Duration::from_nanos(16_666_667);
 
@@ -254,6 +257,7 @@ impl AppRuntime {
             return Err(EngineError::AppRuntimeNotStarted);
         }
 
+        let _hot_path = enter_hot_path(HotPathPhase::SimTick);
         let tick = self.clock.tick(now);
         let module_fixed_updates = self.modules.run_fixed_updates(&tick)?;
         let module_updates = self.modules.run_updates(&tick)?;

@@ -4,6 +4,9 @@ use litd_engine::{
     EngineError,
     app::AppFrameStats,
     calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
+    determinism_boundary::{
+        DeterminismBoundarySnapshot, snapshot as determinism_boundary_snapshot,
+    },
     game_package::{RuntimePackageDocumentSummary, RuntimePackageReadback},
     input::InputStats,
     render::{
@@ -42,6 +45,7 @@ pub struct RuntimeHostState {
     pub input: RuntimeInputState,
     pub camera: Option<RuntimeCameraState>,
     pub counters: RuntimeCounterState,
+    pub determinism_boundary: DeterminismBoundarySnapshot,
     pub last_error: Option<String>,
 }
 
@@ -172,6 +176,7 @@ pub fn build_runtime_host_state(parts: RuntimeHostStateParts<'_>) -> RuntimeHost
         input: RuntimeInputState::from(parts.input),
         camera: parts.camera.map(RuntimeCameraState::from),
         counters: parts.counters,
+        determinism_boundary: determinism_boundary_snapshot(),
         last_error: parts.last_error,
     }
 }

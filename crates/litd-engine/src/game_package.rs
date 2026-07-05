@@ -15,6 +15,7 @@ pub const LITD_RUNTIME_ID: &str = "litd.engine.runtime.v1";
 pub const LITD_LOCK_IN_POLICY: &str = "litd-runtime-only";
 pub const LITD_QUICK_SHARE_SCHEMA: &str = "litd.quick_share.playtest_package.v1";
 pub const LITD_GAME_READBACK_SCHEMA: &str = "litd.game.runtime_package.readback.v1";
+pub const LITD_LOWERED_DOCUMENT_SCHEMA: &str = "litd.lowered_document.v1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -46,6 +47,7 @@ pub struct RuntimePackageDocumentSummary {
     pub document_schema: Option<String>,
     pub document_id: Option<String>,
     pub revision_id: Option<String>,
+    pub lowered_artifact_count: usize,
     pub object_count: usize,
     pub unit_count: usize,
     pub region_count: usize,
@@ -337,28 +339,35 @@ fn validate_asset_refs(assets: &[RuntimePackageAssetRef]) -> Result<(), EngineEr
     Ok(())
 }
 
-fn validate_document_payload_exists(value: &Value) -> Result<(), EngineError> {
-    match value.get("document") {
-        Some(Value::Object(_)) => Ok(()),
-        _ => invalid_game_package(
+fn validate_runtime_document_payload(value: &Value) -> Result<(), EngineError> {
+    let Some(document) = value.get("document").and_then(Value::as_object) else {
+        return invalid_game_package(
             "document",
             "runtime package must carry lowered document data",
-        ),
+        );
+    };
+    if document.get("schema").and_then(Value::as_str) != Some(LITD_LOWERED_DOCUMENT_SCHEMA) {
+        return invalid_game_package(
+            "document.schema",
+            format!("runtime package document schema must be {LITD_LOWERED_DOCUMENT_SCHEMA}"),
+        );
     }
+    Ok(())
 }
 
 fn summarize_runtime_document(value: &Value) -> Result<RuntimePackageDocumentSummary, EngineError> {
-    validate_document_payload_exists(value)?;
+    validate_runtime_document_payload(value)?;
     let document = value
         .get("document")
         .and_then(Value::as_object)
-        .expect("validate_document_payload_exists accepted only object documents");
+        .expect("validate_runtime_document_payload accepted only object documents");
     Ok(RuntimePackageDocumentSummary {
         top_level_key_count: document.len(),
         document_schema: string_field(document, "schema"),
         document_id: string_field(document, "calyx_document_id")
             .or_else(|| string_field(document, "document_id")),
         revision_id: string_field(document, "revision_id"),
+        lowered_artifact_count: object_field_len(document, "lowered_artifacts"),
         object_count: object_field_len(document, "objects"),
         unit_count: unit_object_count(document),
         region_count: object_field_len(document, "regions"),

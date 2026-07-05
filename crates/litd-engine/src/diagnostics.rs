@@ -47,6 +47,7 @@ impl EngineError {
             Self::DuplicateModule(_) => "LITD-APP-DUPLICATE-MODULE",
             Self::ModuleRegistrationClosed(_) => "LITD-APP-REGISTRATION-CLOSED",
             Self::AppRuntimeNotStarted => "LITD-APP-FRAME-BEFORE-START",
+            Self::DeterminismBoundaryViolation { .. } => "LITD-DETERMINISM-BOUNDARY-VIOLATION",
             Self::AudioInvalidConfig { .. } => "LITD-AUDIO-INVALID-CONFIG",
             Self::AudioBackendUnavailable { .. } => "LITD-AUDIO-BACKEND-UNAVAILABLE",
             Self::AudioOperationFailed { .. } => "LITD-AUDIO-OPERATION-FAILED",
@@ -191,6 +192,9 @@ impl EngineError {
             }
             Self::AppRuntimeNotStarted => {
                 "Call AppRuntime::start successfully before requesting frames."
+            }
+            Self::DeterminismBoundaryViolation { .. } => {
+                "Move the Calyx/Aster read or write to authoring/load time and pass a fingerprinted lowered artifact into the hot path."
             }
             Self::AudioInvalidConfig { .. } => {
                 "Reject the audio request, then provide a known bus, finite volume/pitch values, bounded tween durations, and readable local audio files."

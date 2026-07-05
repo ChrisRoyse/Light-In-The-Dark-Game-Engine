@@ -2,6 +2,7 @@
 
 use crate::{
     EngineError,
+    determinism_boundary::{HotPathPhase, enter_hot_path},
     math::{Fixed, FixedVec3},
 };
 use litd_hash::Fnv1a64;
@@ -344,6 +345,7 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
     }
 
     pub fn step(&mut self) -> Result<SimStepReport, EngineError> {
+        let _hot_path = enter_hot_path(HotPathPhase::SimTick);
         self.tick = self
             .tick
             .checked_add(1)
