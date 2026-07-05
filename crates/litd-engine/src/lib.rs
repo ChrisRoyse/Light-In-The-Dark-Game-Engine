@@ -12,6 +12,7 @@ pub mod calyx_backend;
 pub mod calyx_content;
 pub mod calyx_json_store;
 pub mod calyx_persistence;
+pub mod calyx_runtime;
 pub mod determinism_boundary;
 pub mod diagnostics;
 pub mod ecs;
@@ -49,6 +50,8 @@ mod calyx_backend_tests;
 mod calyx_content_tests;
 #[cfg(test)]
 mod calyx_persistence_tests;
+#[cfg(test)]
+mod calyx_runtime_tests;
 #[cfg(test)]
 mod ecs_slot_freelist_tests;
 #[cfg(test)]
