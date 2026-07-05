@@ -8,6 +8,8 @@ use crate::{
 
 use super::{ReferenceScenePlan, reference_canvas::Canvas};
 
+const CANONICAL_EDGE_HEIGHT_PX: f32 = 540.0;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReferenceSceneImage {
     pub width: u32,
@@ -434,9 +436,21 @@ fn measure(image: &ReferenceSceneImage) -> ReferenceSceneMetrics {
         warm_highlight_ratio: warm as f32 / total,
         cool_shadow_ratio: cool as f32 / total,
         emissive_ratio: emissive as f32 / total,
-        edge_contrast: edge_sum / edge_count.max(1) as f32,
+        edge_contrast: normalized_edge_contrast(
+            image.width,
+            image.height,
+            edge_sum / edge_count.max(1) as f32,
+        ),
         hud_gold_ratio: hud_gold as f32 / total,
     }
+}
+
+fn normalized_edge_contrast(width: u32, height: u32, raw_edge_mean: f32) -> f32 {
+    // Perimeter-like edge energy is spread over more sample points as output
+    // resolution rises, so normalize high-resolution targets back to the
+    // canonical 540px floor without penalizing smaller accepted test targets.
+    let shortest_axis = width.min(height).max(1) as f32;
+    raw_edge_mean * (shortest_axis / CANONICAL_EDGE_HEIGHT_PX).max(1.0)
 }
 
 fn band(name: &'static str, actual: f32, min: f32, max: f32) -> VisualMetricBand {
