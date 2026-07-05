@@ -3,6 +3,7 @@ use std::{collections::BTreeSet, fs, path::Path};
 
 use litd_engine::{EngineError, game_package::compute_runtime_manifest_fingerprint};
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
 use crate::{
     asset_products::AssetProduct,
@@ -12,7 +13,8 @@ use crate::{
 };
 
 pub use litd_engine::game_package::{
-    LITD_LOCK_IN_POLICY, LITD_QUICK_SHARE_SCHEMA as QUICK_SHARE_SCHEMA, LITD_RUNTIME_ID,
+    LITD_LOCK_IN_POLICY, LITD_LOWERED_DOCUMENT_SCHEMA,
+    LITD_QUICK_SHARE_SCHEMA as QUICK_SHARE_SCHEMA, LITD_RUNTIME_ID,
 };
 
 #[path = "quick_share_store.rs"]
@@ -61,6 +63,13 @@ pub struct QuickShareAssetRef {
     pub source_bytes: u64,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuickShareSourceProvenance {
+    pub calyx_document_id: String,
+    pub revision_id: String,
+    pub source_document_fingerprint: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QuickSharePackage {
     pub schema: String,
@@ -74,7 +83,8 @@ pub struct QuickSharePackage {
     pub readback_tool_name: String,
     pub endpoint: QuickShareEndpoint,
     pub host_uri: String,
-    pub document: EditorDocument,
+    pub document: Value,
+    pub source_provenance: QuickShareSourceProvenance,
     pub document_fingerprint: String,
     pub play_build_fingerprint: String,
     pub asset_count: usize,
@@ -172,8 +182,12 @@ pub fn build_quick_share_package(
     document.validate()?;
     let assets = collect_verified_assets(document)?;
     let session = PlaySession::start_from_document(document)?;
-    let document_fingerprint = stable_fingerprint(document)?;
     let play_build_fingerprint = stable_fingerprint(&session.build)?;
+    let source_provenance =
+        build_source_provenance(document, session.build.source_fingerprint.clone())?;
+    let lowered_document =
+        lower_document_for_runtime(document, &session, &assets, &play_build_fingerprint)?;
+    let document_fingerprint = stable_fingerprint(&lowered_document)?;
     let package_id = format!("litd.quick_share.{}", clean_segment(&request.share_id));
     let manifest_fingerprint = compute_manifest_fingerprint(
         &request.share_id,
@@ -196,7 +210,8 @@ pub fn build_quick_share_package(
         readback_tool_name: QUICK_SHARE_READBACK_TOOL.to_string(),
         endpoint: request.endpoint.clone(),
         host_uri: request.endpoint.uri(),
-        document: document.clone(),
+        document: lowered_document,
+        source_provenance,
         document_fingerprint,
         play_build_fingerprint,
         asset_count: assets.len(),
@@ -223,6 +238,73 @@ pub fn build_quick_share_package(
         );
     }
     Ok(package)
+}
+
+fn build_source_provenance(
+    document: &EditorDocument,
+    source_document_fingerprint: String,
+) -> Result<QuickShareSourceProvenance, EngineError> {
+    let provenance = QuickShareSourceProvenance {
+        calyx_document_id: document.calyx_document_id.clone(),
+        revision_id: document.revision_id.clone(),
+        source_document_fingerprint,
+    };
+    validate_source_provenance(&provenance)?;
+    Ok(provenance)
+}
+
+fn lower_document_for_runtime(
+    document: &EditorDocument,
+    session: &PlaySession,
+    assets: &[QuickShareAssetRef],
+    play_build_fingerprint: &str,
+) -> Result<Value, EngineError> {
+    let mut objects = serde_json::Map::new();
+    for binding in &session.build.spawned_bodies {
+        let Some(source_object) = document.objects.get(&binding.object_id) else {
+            return invalid_quick_share(
+                "lowered_document.objects",
+                format!("play build references missing object {}", binding.object_id),
+            );
+        };
+        objects.insert(
+            source_object.id.clone(),
+            json!({
+                "id": source_object.id,
+                "kind": source_object.kind,
+                "body_id": binding.body_id,
+                "transform": source_object.transform,
+                "properties": source_object.properties,
+            }),
+        );
+    }
+    let source_provenance =
+        build_source_provenance(document, session.build.source_fingerprint.clone())?;
+    let lowered_assets = lowered_asset_products(assets)?;
+    let lowered = json!({
+        "schema": LITD_LOWERED_DOCUMENT_SCHEMA,
+        "calyx_document_id": document.calyx_document_id,
+        "revision_id": document.revision_id,
+        "source_provenance": source_provenance,
+        "play_build_fingerprint": play_build_fingerprint,
+        "lowered_artifacts": {
+            "camera_rig": session.build.camera_rig,
+            "camera_config": session.build.camera_config,
+            "camera_pose": session.build.camera_pose,
+            "sim_seed": session.build.sim_seed,
+            "spawned_bodies": session.build.spawned_bodies,
+            "snapshot": session.build.snapshot,
+            "presentation": session.build.presentation,
+            "visible_instance_ids": session.build.visible_instance_ids,
+            "draw_batches": session.build.draw_batches,
+        },
+        "objects": objects,
+        "regions": document.regions,
+        "terrain_cells": document.terrain_cells,
+        "asset_products": lowered_assets,
+    });
+    validate_lowered_runtime_document(&lowered, play_build_fingerprint, assets)?;
+    Ok(lowered)
 }
 
 pub fn write_quick_share_package(
@@ -322,10 +404,9 @@ pub fn load_quick_share_package(
             ),
         );
     }
-    let resolution = resolve_quick_share_endpoint(&package.endpoint)?;
-    let session = PlaySession::start_from_document(&package.document)?;
     let document_fingerprint = stable_fingerprint(&package.document)?;
-    let play_build_fingerprint = stable_fingerprint(&session.build)?;
+    let play_build_fingerprint = lowered_play_build_fingerprint(&package.document)?;
+    let resolution = resolve_quick_share_endpoint(&package.endpoint)?;
     let world_hash_matches = document_fingerprint == package.document_fingerprint
         && play_build_fingerprint == package.play_build_fingerprint;
     if !world_hash_matches {
@@ -505,25 +586,40 @@ fn validate_package(package: &QuickSharePackage) -> Result<(), EngineError> {
         return invalid_quick_share("package.package_id", "package id does not match share id");
     }
     validate_endpoint(&package.endpoint)?;
-    package.document.validate()?;
+    validate_source_provenance(&package.source_provenance)?;
+    validate_lowered_runtime_document(
+        &package.document,
+        &package.play_build_fingerprint,
+        &package.assets,
+    )?;
+    if lowered_source_provenance(&package.document)? != package.source_provenance {
+        return invalid_quick_share(
+            "package.source_provenance",
+            "package source provenance does not match lowered document",
+        );
+    }
+    validate_stable_fingerprint(
+        "package.document_fingerprint",
+        &package.document_fingerprint,
+    )?;
+    validate_stable_fingerprint(
+        "package.play_build_fingerprint",
+        &package.play_build_fingerprint,
+    )?;
+    validate_stable_fingerprint(
+        "package.manifest_fingerprint",
+        &package.manifest_fingerprint,
+    )?;
     if stable_fingerprint(&package.document)? != package.document_fingerprint {
         return invalid_quick_share(
             "package.document_fingerprint",
             "document fingerprint drifted",
         );
     }
-    let session = PlaySession::start_from_document(&package.document)?;
-    if stable_fingerprint(&session.build)? != package.play_build_fingerprint {
+    if lowered_play_build_fingerprint(&package.document)? != package.play_build_fingerprint {
         return invalid_quick_share(
             "package.play_build_fingerprint",
             "play build fingerprint drifted",
-        );
-    }
-    let verified_assets = collect_verified_assets(&package.document)?;
-    if verified_assets != package.assets {
-        return invalid_quick_share(
-            "package.assets",
-            "package asset manifest does not match the real asset vault",
         );
     }
     let expected_manifest = compute_manifest_fingerprint(
@@ -542,6 +638,152 @@ fn validate_package(package: &QuickSharePackage) -> Result<(), EngineError> {
         );
     }
     validate_asset_refs(&package.assets)
+}
+
+fn validate_source_provenance(provenance: &QuickShareSourceProvenance) -> Result<(), EngineError> {
+    validate_token(
+        "source_provenance.calyx_document_id",
+        &provenance.calyx_document_id,
+    )?;
+    validate_token("source_provenance.revision_id", &provenance.revision_id)?;
+    validate_stable_fingerprint(
+        "source_provenance.source_document_fingerprint",
+        &provenance.source_document_fingerprint,
+    )
+}
+
+fn validate_lowered_runtime_document(
+    document: &Value,
+    expected_play_build_fingerprint: &str,
+    assets: &[QuickShareAssetRef],
+) -> Result<(), EngineError> {
+    let Some(document_object) = document.as_object() else {
+        return invalid_quick_share(
+            "document",
+            "quick-share package document must be a lowered runtime object",
+        );
+    };
+    if document_object.get("schema").and_then(Value::as_str) != Some(LITD_LOWERED_DOCUMENT_SCHEMA) {
+        return invalid_quick_share(
+            "document.schema",
+            format!("quick-share package document must use {LITD_LOWERED_DOCUMENT_SCHEMA}"),
+        );
+    }
+    if lowered_play_build_fingerprint(document)? != expected_play_build_fingerprint {
+        return invalid_quick_share(
+            "document.play_build_fingerprint",
+            "lowered document play build fingerprint does not match package",
+        );
+    }
+    let Some(provenance) = document_object
+        .get("source_provenance")
+        .and_then(Value::as_object)
+    else {
+        return invalid_quick_share(
+            "document.source_provenance",
+            "lowered document must preserve source provenance",
+        );
+    };
+    validate_token(
+        "document.source_provenance.calyx_document_id",
+        provenance
+            .get("calyx_document_id")
+            .and_then(Value::as_str)
+            .unwrap_or_default(),
+    )?;
+    validate_token(
+        "document.source_provenance.revision_id",
+        provenance
+            .get("revision_id")
+            .and_then(Value::as_str)
+            .unwrap_or_default(),
+    )?;
+    validate_stable_fingerprint(
+        "document.source_provenance.source_document_fingerprint",
+        provenance
+            .get("source_document_fingerprint")
+            .and_then(Value::as_str)
+            .unwrap_or_default(),
+    )?;
+    if document_object
+        .get("lowered_artifacts")
+        .and_then(Value::as_object)
+        .is_none_or(serde_json::Map::is_empty)
+    {
+        return invalid_quick_share(
+            "document.lowered_artifacts",
+            "lowered document must carry runtime artifacts",
+        );
+    }
+    if document_object
+        .get("objects")
+        .and_then(Value::as_object)
+        .is_none_or(serde_json::Map::is_empty)
+    {
+        return invalid_quick_share(
+            "document.objects",
+            "lowered document must carry runtime objects",
+        );
+    }
+    let expected_assets = lowered_asset_products(assets)?;
+    if document_object.get("asset_products") != Some(&expected_assets) {
+        return invalid_quick_share(
+            "document.asset_products",
+            "lowered document asset refs do not match package asset manifest",
+        );
+    }
+    Ok(())
+}
+
+fn lowered_asset_products(assets: &[QuickShareAssetRef]) -> Result<Value, EngineError> {
+    let mut map = serde_json::Map::new();
+    for asset in assets {
+        if map.contains_key(&asset.product_id) {
+            return invalid_quick_share("document.asset_products", "duplicate asset product id");
+        }
+        map.insert(
+            asset.product_id.clone(),
+            serde_json::to_value(asset).map_err(|error| {
+                quick_share_error(
+                    "document.asset_products",
+                    format!("serialize asset ref: {error}"),
+                )
+            })?,
+        );
+    }
+    Ok(Value::Object(map))
+}
+
+fn lowered_play_build_fingerprint(document: &Value) -> Result<String, EngineError> {
+    let Some(value) = document
+        .get("play_build_fingerprint")
+        .and_then(Value::as_str)
+    else {
+        return invalid_quick_share(
+            "document.play_build_fingerprint",
+            "lowered document is missing play build fingerprint",
+        );
+    };
+    validate_stable_fingerprint("document.play_build_fingerprint", value)?;
+    Ok(value.to_string())
+}
+
+fn lowered_source_provenance(document: &Value) -> Result<QuickShareSourceProvenance, EngineError> {
+    let value = document.get("source_provenance").cloned().ok_or_else(|| {
+        quick_share_error(
+            "document.source_provenance",
+            "lowered document is missing source provenance",
+        )
+    })?;
+    let provenance: QuickShareSourceProvenance =
+        serde_json::from_value(value).map_err(|error| {
+            quick_share_error(
+                "document.source_provenance",
+                format!("parse source provenance: {error}"),
+            )
+        })?;
+    validate_source_provenance(&provenance)?;
+    Ok(provenance)
 }
 
 fn validate_writeback(
@@ -705,6 +947,14 @@ fn validate_sha256_hex(field: &str, value: &str) -> Result<(), EngineError> {
             .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
     {
         return invalid_quick_share(field, "value must be 64 lowercase hex chars");
+    }
+    Ok(())
+}
+
+fn validate_stable_fingerprint(field: &str, value: &str) -> Result<(), EngineError> {
+    validate_token(field, value)?;
+    if value.len() != 16 || !value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return invalid_quick_share(field, "value must be a 16-char stable fingerprint");
     }
     Ok(())
 }

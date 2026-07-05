@@ -189,6 +189,8 @@ fn read_artifact(artifact: &FsvArtifactRequest) -> Result<FsvArtifactReadback, E
             let raw = fs::read(path).map_err(|error| invalid_mcp_fsv("artifact.read", error))?;
             let sha256 = sha256_hex(&raw);
             let package = parse_quick_share_package(&raw)?;
+            let runtime =
+                litd_engine::game_package::load_runtime_locked_package(path, "mcp.fsv.readback")?;
             (
                 raw.len() as u64,
                 sha256,
@@ -202,14 +204,11 @@ fn read_artifact(artifact: &FsvArtifactRequest) -> Result<FsvArtifactReadback, E
                     "host_uri": package.host_uri,
                     "document_fingerprint": package.document_fingerprint,
                     "play_build_fingerprint": package.play_build_fingerprint,
+                    "source_document_fingerprint": package.source_provenance.source_document_fingerprint,
                     "manifest_fingerprint": package.manifest_fingerprint,
-                    "object_count": package.document.objects.len(),
-                    "unit_count": package
-                        .document
-                        .objects
-                        .values()
-                        .filter(|object| object.kind == "Unit")
-                        .count(),
+                    "document_schema": runtime.document_summary.document_schema,
+                    "object_count": runtime.document_summary.object_count,
+                    "unit_count": runtime.document_summary.unit_count,
                     "asset_count": package.asset_count
                 }),
             )

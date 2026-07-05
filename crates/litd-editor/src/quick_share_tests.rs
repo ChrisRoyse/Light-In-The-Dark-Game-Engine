@@ -3,7 +3,7 @@ use std::{fs, path::PathBuf};
 use crate::{
     asset_products::{MODEL_SOURCE_SHA256_PROPERTY, assign_vault_model_to_unit},
     asset_vault::AssetVaultCatalog,
-    history::{EditorDocument, EditorObject},
+    history::{EditorDocument, EditorObject, stable_fingerprint},
 };
 use litd_engine::math::{Transform, Vec3};
 
@@ -32,6 +32,9 @@ fn issue1187_quick_share_source_of_truth_fsv() {
         write_quick_share_package(&package_path, &package, request.max_package_bytes).unwrap();
     let client =
         load_quick_share_package(&package_path, LITD_RUNTIME_ID, "human.client.two").unwrap();
+    let runtime =
+        litd_engine::game_package::load_runtime_locked_package(&package_path, "litd-game-cli")
+            .unwrap();
     let ledger = build_quick_share_ledger(
         "issue1187-quick-share-ledger",
         &package,
@@ -60,6 +63,21 @@ fn issue1187_quick_share_source_of_truth_fsv() {
         parsed.play_build_fingerprint,
         parsed.client_play_build_fingerprint
     );
+    assert_eq!(
+        package.document["schema"],
+        litd_engine::game_package::LITD_LOWERED_DOCUMENT_SCHEMA
+    );
+    assert_eq!(
+        package.source_provenance.source_document_fingerprint,
+        stable_fingerprint(&document).unwrap()
+    );
+    assert_eq!(
+        runtime.document_summary.document_schema.as_deref(),
+        Some(litd_engine::game_package::LITD_LOWERED_DOCUMENT_SCHEMA)
+    );
+    assert_eq!(runtime.document_fingerprint, package.document_fingerprint);
+    assert!(runtime.runtime_lock_verified);
+    assert!(runtime.manifest_integrity_verified);
     assert_eq!(client.host_resolution.resolved_host, "127.0.0.1");
     println!(
         "issue1187 happy after_aster share={} package_bytes={} package_sha={} seq={} graph_rows={} ledger_sha={} cell={} index={}",
