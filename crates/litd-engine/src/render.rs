@@ -17,6 +17,8 @@ pub mod shadow;
 pub mod skinning;
 pub mod stylized;
 pub mod text_shaping;
+pub mod two_d;
+mod two_d_image;
 pub mod ui;
 pub mod vfx;
 
