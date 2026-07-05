@@ -32,6 +32,7 @@ pub enum EngineCalyxRecordKind {
     SemanticIndex,
     AgentRuntimeLedger,
     WardGateLedger,
+    AssetPipelineLedger,
 }
 
 impl EngineCalyxRecordKind {
@@ -47,6 +48,7 @@ impl EngineCalyxRecordKind {
             Self::SemanticIndex => "semantic_index",
             Self::AgentRuntimeLedger => "agent_runtime_ledger",
             Self::WardGateLedger => "ward_gate_ledger",
+            Self::AssetPipelineLedger => "asset_pipeline_ledger",
         }
     }
 }

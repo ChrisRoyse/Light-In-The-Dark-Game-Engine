@@ -10,6 +10,8 @@ pub mod app;
 pub mod audio;
 pub mod calyx_agent_runtime;
 mod calyx_agent_runtime_support;
+pub mod calyx_asset_intelligence;
+pub mod calyx_asset_pipeline;
 pub mod calyx_backend;
 pub mod calyx_content;
 pub mod calyx_json_store;
@@ -52,6 +54,8 @@ mod audio_spatial_tests;
 mod audio_tests;
 #[cfg(test)]
 mod calyx_agent_runtime_tests;
+#[cfg(test)]
+mod calyx_asset_pipeline_tests;
 #[cfg(test)]
 mod calyx_backend_tests;
 #[cfg(test)]
