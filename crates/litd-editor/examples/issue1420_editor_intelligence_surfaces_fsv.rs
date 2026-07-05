@@ -74,9 +74,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         source_of_truth:
             "Calyx MCP tools/call over structured records and direct editor Aster Graph CF deck readback"
                 .to_string(),
-        visual_fsv_note:
-            "Synapse HWND-bound computer-control tools were unavailable in this Codex session; upstream Synapse #1514 tracks the missing FSV surface."
-                .to_string(),
+        visual_fsv_note: env::var("LITD_ISSUE1420_VISUAL_FSV_NOTE").unwrap_or_else(|_| {
+            "Aster/MCP source-of-truth report; Synapse/HWND visual FSV is recorded separately in the issue closeout."
+                .to_string()
+        }),
         manifest_fingerprint: stable_fingerprint(&manifest)?,
         happy_path: happy,
         deck: serde_json::to_value(&deck)?,

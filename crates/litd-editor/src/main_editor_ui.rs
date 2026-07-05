@@ -43,6 +43,8 @@ mod main_editor_evidence_model;
 mod main_editor_foliage_authoring;
 #[path = "main_editor_frame.rs"]
 mod main_editor_frame;
+#[path = "main_editor_intelligence.rs"]
+mod main_editor_intelligence;
 #[path = "main_editor_minimap.rs"]
 mod main_editor_minimap;
 #[path = "main_editor_model_previewer.rs"]
@@ -76,6 +78,7 @@ use main_editor_asset_entries::{AssetEntry, build_runtime_asset_entries};
 pub use main_editor_evidence::{logical_surface_size_from_physical, validate_pixels_per_point};
 pub use main_editor_evidence_model::EditorShellRuntimeEvidence;
 use main_editor_foliage_authoring::FoliageBrushUiState;
+use main_editor_intelligence::EditorIntelligenceUiRuntime;
 use main_editor_minimap::EditorMinimapModel;
 use main_editor_persistence::ShellStateStore;
 pub use main_editor_shell_stats::format_shell_stats;
@@ -162,6 +165,7 @@ pub struct EditorShellRuntime {
     last_command_id: String,
     last_command_source: String,
     vfx_editor: EditorVfxRuntime,
+    editor_intelligence: EditorIntelligenceUiRuntime,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -266,6 +270,7 @@ impl EditorShellRuntime {
             last_command_id: "none".to_string(),
             last_command_source: "none".to_string(),
             vfx_editor: EditorVfxRuntime::from_env()?,
+            editor_intelligence: EditorIntelligenceUiRuntime::from_env()?,
         };
         runtime.refresh_model_previewer();
         Ok(runtime)

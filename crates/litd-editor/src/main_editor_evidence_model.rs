@@ -2,6 +2,8 @@ use litd_editor::{
     asset_scene::EditorFoliageReport, shell::EditorMode, vfx_editor::EditorVfxEvidence,
 };
 
+use super::main_editor_intelligence::EditorIntelligenceUiEvidence;
+
 #[derive(Debug, Clone)]
 pub struct EditorShellRuntimeEvidence {
     pub frontend_kind: &'static str,
@@ -148,5 +150,6 @@ pub struct EditorShellRuntimeEvidence {
     pub ai_coauthor_store: String,
     pub ai_coauthor_aster: String,
     pub ai_coauthor_last_error: String,
+    pub editor_intelligence: EditorIntelligenceUiEvidence,
     pub vfx: EditorVfxEvidence,
 }

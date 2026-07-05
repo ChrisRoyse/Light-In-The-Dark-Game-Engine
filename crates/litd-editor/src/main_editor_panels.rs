@@ -251,6 +251,8 @@ impl EditorShellRuntime {
             });
         });
         ui.separator();
+        self.intelligence_surfaces_panel(ui);
+        ui.separator();
         match self.plan.active_mode {
             EditorMode::Terrain => self.terrain_controls(ui),
             EditorMode::AiCoAuthor => self.ai_controls(ui),
