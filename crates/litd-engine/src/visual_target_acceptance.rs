@@ -195,9 +195,9 @@ fn missing_reference_image_edge() -> Value {
 fn readme_reference_readback(relative_path: &str) -> Result<Value, EngineError> {
     let path = repo_root().join(relative_path);
     let bytes = fs::read(&path).map_err(|error| harness_error("readme_reference.read", error))?;
-    let dimensions = image_dimensions(&bytes).ok_or_else(|| EngineError::SerializationFailed {
+    let dimensions = png_dimensions(&bytes).ok_or_else(|| EngineError::SerializationFailed {
         format: "image",
-        reason: format!("{} is not a readable PNG/JPEG", path.display()),
+        reason: format!("{} is not a readable PNG", path.display()),
     })?;
     Ok(json!({
         "path": path.display().to_string(),
@@ -241,51 +241,14 @@ fn file_readback(path: &Path) -> Result<Value, EngineError> {
     }))
 }
 
-fn image_dimensions(bytes: &[u8]) -> Option<(&'static str, u32, u32)> {
+fn png_dimensions(bytes: &[u8]) -> Option<(&'static str, u32, u32)> {
     const PNG_SIGNATURE: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
     if bytes.len() < 24 || &bytes[0..8] != PNG_SIGNATURE {
-        return jpeg_dimensions(bytes).map(|(width, height)| ("jpeg", width, height));
+        return None;
     }
     let width = u32::from_be_bytes(bytes[16..20].try_into().ok()?);
     let height = u32::from_be_bytes(bytes[20..24].try_into().ok()?);
     Some(("png", width, height))
-}
-
-fn jpeg_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
-    if bytes.len() < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8 {
-        return None;
-    }
-    let mut index = 2;
-    while index + 4 < bytes.len() {
-        while index < bytes.len() && bytes[index] == 0xFF {
-            index += 1;
-        }
-        if index >= bytes.len() {
-            return None;
-        }
-        let marker = bytes[index];
-        index += 1;
-        if marker == 0xD9 || marker == 0xDA {
-            return None;
-        }
-        if index + 2 > bytes.len() {
-            return None;
-        }
-        let segment_len = u16::from_be_bytes(bytes[index..index + 2].try_into().ok()?) as usize;
-        if segment_len < 2 || index + segment_len > bytes.len() {
-            return None;
-        }
-        if matches!(marker, 0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF) {
-            if segment_len < 7 {
-                return None;
-            }
-            let height = u16::from_be_bytes(bytes[index + 3..index + 5].try_into().ok()?) as u32;
-            let width = u16::from_be_bytes(bytes[index + 5..index + 7].try_into().ok()?) as u32;
-            return Some((width, height));
-        }
-        index += segment_len;
-    }
-    None
 }
 
 fn repo_root() -> std::path::PathBuf {
