@@ -6,6 +6,10 @@ mod blend;
 mod blend_support;
 #[path = "animation/blend_types.rs"]
 mod blend_types;
+#[path = "animation/drive.rs"]
+mod drive;
+#[path = "animation/drive_types.rs"]
+mod drive_types;
 #[path = "animation/gltf_loader.rs"]
 mod gltf_loader;
 #[path = "animation/gpu.rs"]
@@ -40,6 +44,11 @@ pub use blend_types::{
     AnimationStateMachine, AnimationStateMachineInputs, AnimationStateMachineRuntime,
     AnimationStateMachineStep, AnimationStateTransition, AnimationTransitionCondition,
     AnimationTransitionRuntime,
+};
+pub use drive::drive_animation_from_sim_order_state;
+pub use drive_types::{
+    AnimationDriveRequest, AnimationDrivenClipBinding, AnimationDrivenClipMap, AnimationDrivenPose,
+    AnimationDrivenState, AnimationPresentationSignal, AnimationPresentationSignalKind,
 };
 pub use gltf_loader::load_gltf_skeletal_animation_asset;
 pub use gpu::{
@@ -87,3 +96,7 @@ mod morph_tests;
 #[cfg(test)]
 #[path = "animation/blend_tests.rs"]
 mod blend_tests;
+
+#[cfg(test)]
+#[path = "animation/drive_tests.rs"]
+mod drive_tests;
