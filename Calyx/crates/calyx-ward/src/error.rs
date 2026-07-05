@@ -25,6 +25,8 @@ pub const CALYX_WARD_RUNTIME_ERROR: &str = "CALYX_WARD_RUNTIME_ERROR";
 pub const CALYX_WARD_MISSING_FREQUENCY: &str = "CALYX_WARD_MISSING_FREQUENCY";
 pub const CALYX_WARD_INVALID_FREQUENCY: &str = "CALYX_WARD_INVALID_FREQUENCY";
 pub const CALYX_WARD_INVALID_DOMAIN: &str = "CALYX_WARD_INVALID_DOMAIN";
+pub const CALYX_WARD_STRUCTURED_GUARD_NOT_FOUND: &str = "CALYX_WARD_STRUCTURED_GUARD_NOT_FOUND";
+pub const CALYX_WARD_STRUCTURED_GUARD_CODEC: &str = "CALYX_WARD_STRUCTURED_GUARD_CODEC";
 
 /// Fail-closed errors emitted by Ward guard policy checks.
 #[derive(Clone, Debug, PartialEq)]
@@ -98,6 +100,12 @@ pub enum WardError {
     InvalidDomain {
         reason: String,
     },
+    StructuredGuardNotFound {
+        detail: String,
+    },
+    StructuredGuardCodec {
+        detail: String,
+    },
 }
 
 impl WardError {
@@ -125,6 +133,8 @@ impl WardError {
             Self::MissingFrequency { .. } => CALYX_WARD_MISSING_FREQUENCY,
             Self::InvalidFrequency { .. } => CALYX_WARD_INVALID_FREQUENCY,
             Self::InvalidDomain { .. } => CALYX_WARD_INVALID_DOMAIN,
+            Self::StructuredGuardNotFound { .. } => CALYX_WARD_STRUCTURED_GUARD_NOT_FOUND,
+            Self::StructuredGuardCodec { .. } => CALYX_WARD_STRUCTURED_GUARD_CODEC,
         }
     }
 }
@@ -216,6 +226,12 @@ impl fmt::Display for WardError {
             ),
             Self::InvalidDomain { reason } => {
                 write!(f, "{CALYX_WARD_INVALID_DOMAIN}: {reason}")
+            }
+            Self::StructuredGuardNotFound { detail } => {
+                write!(f, "{CALYX_WARD_STRUCTURED_GUARD_NOT_FOUND}: {detail}")
+            }
+            Self::StructuredGuardCodec { detail } => {
+                write!(f, "{CALYX_WARD_STRUCTURED_GUARD_CODEC}: {detail}")
             }
         }
     }
