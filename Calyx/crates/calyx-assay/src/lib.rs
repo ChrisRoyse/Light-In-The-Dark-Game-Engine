@@ -21,6 +21,7 @@ pub mod periodicity;
 pub mod projection;
 pub mod recurrence_anchor;
 pub mod recurrence_hazard;
+pub mod recurrence_schedule_materialization;
 pub mod resource_contract;
 mod samples;
 mod special_fn;
@@ -114,6 +115,12 @@ pub use recurrence_hazard::{
     InterEventHazardReport, MIN_CUSUM_GAPS, MIN_HAZARD_GAPS, RateShift, inter_event_hazard,
     inter_event_hazard_from_series, inter_event_hazard_with_alpha, recurrence_rate_cusum,
     recurrence_rate_cusum_from_series, recurrence_rate_cusum_with_config,
+};
+pub use recurrence_schedule_materialization::{
+    CALYX_RECURRENCE_SCHEDULE_INVALID_CONFIG, CALYX_RECURRENCE_SCHEDULE_VERIFY_FAILED,
+    StructuredRecurrenceScheduleConfig, StructuredRecurrenceScheduleRun,
+    StructuredRecurrenceScheduleSeries, StructuredRecurrenceScheduleSeriesRow,
+    materialize_structured_recurrence_schedule,
 };
 pub use resource_contract::{
     CALYX_ASSAY_INVALID_RESOURCE, CALYX_ASSAY_RESOURCE_BUDGET_EXCEEDED, PanelAdmissionCandidate,

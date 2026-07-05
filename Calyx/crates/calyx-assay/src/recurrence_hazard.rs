@@ -183,7 +183,9 @@ pub fn inter_event_hazard_with_alpha(
             // Perfectly regular renewal: a step survival at the mean cadence.
             let survival = if elapsed < mean_gap { 1.0 } else { 0.0 };
             let hazard = if elapsed < mean_gap { 0.0 } else { f64::MAX };
-            (f64::INFINITY, 0.0, true, survival, hazard, mean_gap)
+            // Use a finite asymptotic shape sentinel so durable JSON
+            // materializations can round-trip the deterministic branch.
+            (f64::MAX, 0.0, true, survival, hazard, mean_gap)
         } else {
             let shape = mean_gap * mean_gap / gap_variance;
             let scale = gap_variance / mean_gap;
