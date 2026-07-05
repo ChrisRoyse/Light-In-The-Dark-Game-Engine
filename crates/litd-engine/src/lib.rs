@@ -36,6 +36,7 @@ pub mod input;
 pub mod live_world_forecast;
 pub mod math;
 pub mod nav;
+pub mod net_authority;
 pub mod physics;
 pub mod presentation;
 pub mod profile;
@@ -88,6 +89,8 @@ mod game_package_tests;
 mod gpu_context_tests;
 #[cfg(test)]
 mod live_world_forecast_tests;
+#[cfg(test)]
+mod net_authority_tests;
 #[cfg(test)]
 mod physics_tests;
 #[cfg(test)]

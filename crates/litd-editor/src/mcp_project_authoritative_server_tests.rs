@@ -54,6 +54,36 @@ fn issue1038_authoritative_server_hosting_fsv() {
     assert_eq!(server.calyx_agent_budget_tier_count, 3);
     assert!(server.calyx_agent_budget_all_tiers_within_budget);
     assert_ne!(server.simulation_final_state_hash, 0);
+    let proof = server.net_authority_proof.as_ref().unwrap();
+    assert!(proof.proves_server_authority());
+    assert_eq!(proof.authority_mode, "server_authoritative");
+    assert_eq!(proof.client_contract, "inputs_only");
+    assert_eq!(proof.transport_contract, "snapshot_delta_stream");
+    assert_eq!(proof.accepted_inputs, 1);
+    assert_eq!(proof.rejected_inputs, 1);
+    assert_eq!(proof.corrected_forged_states, 1);
+    assert_eq!(proof.lockstep_divergence_rejections, 1);
+
+    let report = json!({
+        "issue": 1318,
+        "source_of_truth": "Calyx Aster multiplayer session state row with persisted net-authority proof",
+        "multiplayer_state_path": &readback.path,
+        "multiplayer_state_sha256": &readback.sha256,
+        "server_id": &server.server_id,
+        "net_authority_proof": proof
+    });
+    let report_readback = paths
+        .fsv_run
+        .write_json_file(
+            &paths.root.join("issue1318-net-authority-readback.json"),
+            &report,
+        )
+        .unwrap();
+    println!(
+        "issue1318 net_authority_readback path={} sha256={}",
+        report_readback.path.display(),
+        report_readback.sha256
+    );
 
     let after = server_summary(&paths);
     println!(

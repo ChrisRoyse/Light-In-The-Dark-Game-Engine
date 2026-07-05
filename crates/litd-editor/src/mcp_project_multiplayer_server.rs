@@ -3,6 +3,8 @@ use std::{fs, path::Path};
 use litd_engine::{
     EngineError,
     game_package::{build_runtime_game_run_report, load_runtime_locked_package},
+    net_authority::build_net_authority_proof,
+    sim::SimBodyId,
 };
 use litd_hash::sha256_hex;
 use serde_json::{Value, json};
@@ -132,6 +134,17 @@ pub fn start_authoritative_server(
             "engine play snapshot tick rate does not match requested server tick rate",
         ));
     }
+    let controlled_body = session.build.spawned_bodies.first().ok_or_else(|| {
+        multiplayer_error(
+            "server.net_authority.body",
+            "authoritative server requires a real Unit body for input ownership proof",
+        )
+    })?;
+    let net_authority_proof = build_net_authority_proof::<1024, 16>(
+        &session.build.snapshot,
+        1,
+        SimBodyId::from_raw(controlled_body.body_id),
+    )?;
     let initial_state_hash = session.build.snapshot.state_hash;
     let mut sim = session.build.snapshot.restore::<1024>()?;
     let sim_report = sim.run_ticks(probe_ticks)?;
@@ -182,6 +195,7 @@ pub fn start_authoritative_server(
         calyx_agent_budget_tier_count: budget_readback.tier_count,
         calyx_agent_budget_all_tiers_within_budget: budget_readback.all_tiers_within_budget,
         calyx_agent_budget_max_elapsed_micros: max_elapsed_micros,
+        net_authority_proof: Some(net_authority_proof),
         source_document_fingerprint: budget_readback.source_document_fingerprint.clone(),
         play_build_fingerprint,
         started_by: args.requested_by.clone(),

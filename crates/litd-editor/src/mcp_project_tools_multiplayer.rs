@@ -11,6 +11,8 @@ use crate::mcp_tools::McpDomainTool;
 
 #[path = "mcp_project_multiplayer_server.rs"]
 mod mcp_project_multiplayer_server;
+#[path = "mcp_project_multiplayer_server_validation.rs"]
+mod mcp_project_multiplayer_server_validation;
 #[path = "mcp_project_multiplayer_store.rs"]
 mod mcp_project_multiplayer_store;
 #[path = "mcp_project_multiplayer_types.rs"]

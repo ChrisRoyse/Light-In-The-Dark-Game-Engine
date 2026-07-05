@@ -5,10 +5,11 @@ use litd_engine::EngineError;
 use super::super::mcp_project_tools_validation::{
     validate_path, validate_request_identity, validate_single_line,
 };
+use super::mcp_project_multiplayer_server_validation::validate_server_record;
 use super::mcp_project_multiplayer_types::{
-    AuthoritativeServerRecord, AuthoritativeServerStatus, JoinRecord, MatchTicketRecord,
-    MultiplayerAction, MultiplayerEndpoint, MultiplayerLobbyRecord, MultiplayerLobbyStatus,
-    MultiplayerSessionArgs, MultiplayerSessionState, MultiplayerTransport, PartyRecord,
+    AuthoritativeServerStatus, JoinRecord, MatchTicketRecord, MultiplayerAction,
+    MultiplayerEndpoint, MultiplayerLobbyRecord, MultiplayerLobbyStatus, MultiplayerSessionArgs,
+    MultiplayerSessionState, MultiplayerTransport, PartyRecord,
 };
 
 pub fn validate_multiplayer_args(args: &MultiplayerSessionArgs) -> Result<(), EngineError> {
@@ -349,46 +350,6 @@ fn validate_lobby_record(record: &MultiplayerLobbyRecord) -> Result<(), EngineEr
     Ok(())
 }
 
-fn validate_server_record(record: &AuthoritativeServerRecord) -> Result<(), EngineError> {
-    validate_id("server.server_id", &record.server_id)?;
-    validate_id("server.lobby_id", &record.lobby_id)?;
-    validate_id("server.content_address", &record.content_address)?;
-    validate_id("server.project_id", &record.project_id)?;
-    validate_id("server.package_id", &record.package_id)?;
-    validate_id("server.host_player_id", &record.host_player_id)?;
-    validate_endpoint(&record.endpoint)?;
-    validate_capacity(record.max_players)?;
-    validate_tick_rate(record.deterministic_tick_rate_hz)?;
-    validate_probe_ticks(record.simulation_probe_ticks)?;
-    validate_agent_count(record.calyx_agent_count, record.max_players)?;
-    if record.fixed_step_nanos == 0
-        || record.simulation_final_tick
-            != record
-                .simulation_start_tick
-                .saturating_add(record.simulation_probe_ticks)
-        || record.simulation_final_state_hash == 0
-        || record.package_sha256.len() != 64
-        || record.installed_package_sha256 != record.package_sha256
-        || record.package_bytes == 0
-        || record.installed_package_bytes != record.package_bytes
-        || !record.runtime_lock_verified
-        || !record.playable_on_litd_runtime
-        || !record.calyx_agent_fleet_enabled
-        || !record.calyx_agent_budget_all_tiers_within_budget
-        || record.calyx_agent_budget_tier_count == 0
-        || record.calyx_agent_budget_max_elapsed_micros == 0
-        || record.source_document_fingerprint.trim().is_empty()
-        || record.play_build_fingerprint.trim().is_empty()
-        || record.started_by.trim().is_empty()
-    {
-        return Err(multiplayer_error(
-            "server",
-            "authoritative server runtime, sim, Calyx budget, or package readback is invalid",
-        ));
-    }
-    Ok(())
-}
-
 fn validate_party_record(record: &PartyRecord) -> Result<(), EngineError> {
     validate_id("party.party_id", &record.party_id)?;
     validate_id("party.leader_player_id", &record.leader_player_id)?;
@@ -452,14 +413,14 @@ fn require_id(field: &str, value: Option<&str>) -> Result<(), EngineError> {
     )
 }
 
-fn validate_capacity(value: usize) -> Result<(), EngineError> {
+pub(super) fn validate_capacity(value: usize) -> Result<(), EngineError> {
     if !(1..=500).contains(&value) {
         return Err(multiplayer_error("capacity", "capacity must be in 1..=500"));
     }
     Ok(())
 }
 
-fn validate_tick_rate(value: u16) -> Result<(), EngineError> {
+pub(super) fn validate_tick_rate(value: u16) -> Result<(), EngineError> {
     if value != 64 {
         return Err(multiplayer_error(
             "deterministic_tick_rate_hz",
@@ -469,7 +430,7 @@ fn validate_tick_rate(value: u16) -> Result<(), EngineError> {
     Ok(())
 }
 
-fn validate_probe_ticks(value: u64) -> Result<(), EngineError> {
+pub(super) fn validate_probe_ticks(value: u64) -> Result<(), EngineError> {
     if !(1..=1200).contains(&value) {
         return Err(multiplayer_error(
             "simulation_probe_ticks",
@@ -479,7 +440,7 @@ fn validate_probe_ticks(value: u64) -> Result<(), EngineError> {
     Ok(())
 }
 
-fn validate_agent_count(value: usize, max_players: usize) -> Result<(), EngineError> {
+pub(super) fn validate_agent_count(value: usize, max_players: usize) -> Result<(), EngineError> {
     if value == 0 || value > max_players {
         return Err(multiplayer_error(
             "calyx_agent_count",
