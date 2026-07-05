@@ -4,6 +4,7 @@ pub mod admission_record;
 pub mod candidate_synth;
 pub mod deficit_localize;
 pub mod differentiation_gate;
+pub mod lens_proposal;
 pub mod operator_synth;
 pub mod propose_lens;
 pub mod registry_hot_add;
@@ -29,6 +30,14 @@ pub use differentiation_gate::{
     CALYX_REGISTRY_PROFILE_TIMEOUT, DIFFERENTIATION_MAX_CORR, DIFFERENTIATION_MIN_BITS,
     DifferentiationGate, GateOutcome, LensProfiler, PROFILE_TIMEOUT_MS, PairNMI, RejectReason,
     describe_gate_outcome, gate,
+};
+pub use lens_proposal::{
+    ANNEAL_LENS_PROPOSAL_KEY_PREFIX, ANNEAL_LENS_PROPOSAL_SCHEMA, ANNEAL_LENS_PROPOSAL_TAG,
+    AutonomousLensProposalRecord, AutonomousLensProposalRun, AutonomousProposeLensRequest,
+    CALYX_ANNEAL_LENS_PROPOSAL_INVALID_RECORD, CALYX_ANNEAL_LENS_PROPOSAL_NO_DEFICIT,
+    autonomous_lens_proposal_key, decode_autonomous_lens_proposal,
+    decode_autonomous_lens_proposal_rows, encode_autonomous_lens_proposal,
+    materialize_autonomous_lens_proposal, read_autonomous_lens_proposal_at,
 };
 pub use operator_synth::{
     ANNEAL_OPERATOR_PROPOSAL_TAG, AsterOperatorProposalStorage,
