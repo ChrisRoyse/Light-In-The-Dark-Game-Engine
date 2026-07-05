@@ -2,9 +2,9 @@ use crate::{
     EngineError,
     math::Vec3,
     physics::{
-        PhysicsAabbQuery, PhysicsBodyHandle, PhysicsColliderDesc, PhysicsColliderShape,
-        PhysicsRaycast, PhysicsRigidBodyDesc, PhysicsRigidBodyKind, PhysicsWorld,
-        PhysicsWorldConfig,
+        PhysicsAabbQuery, PhysicsBodyHandle, PhysicsCharacterControllerConfig,
+        PhysicsCharacterMoveRequest, PhysicsColliderDesc, PhysicsColliderShape, PhysicsRaycast,
+        PhysicsRigidBodyDesc, PhysicsRigidBodyKind, PhysicsWorld, PhysicsWorldConfig,
     },
 };
 
@@ -78,6 +78,66 @@ fn rapier_world_steps_bodies_joints_raycast_and_scene_queries() {
 }
 
 #[test]
+fn kinematic_character_controller_reports_grounding_and_wall_collision() {
+    let mut world = PhysicsWorld::new(PhysicsWorldConfig::default()).unwrap();
+    let ground = world
+        .add_rigid_body(PhysicsRigidBodyDesc {
+            kind: PhysicsRigidBodyKind::Fixed,
+            translation: Vec3::new(0.0, -0.1, 0.0),
+            linear_velocity: Vec3::ZERO,
+        })
+        .unwrap();
+    world
+        .add_collider(cuboid(ground, Vec3::new(5.0, 0.1, 5.0)))
+        .unwrap();
+    let wall = world
+        .add_rigid_body(PhysicsRigidBodyDesc {
+            kind: PhysicsRigidBodyKind::Fixed,
+            translation: Vec3::new(1.2, 0.5, 0.0),
+            linear_velocity: Vec3::ZERO,
+        })
+        .unwrap();
+    world
+        .add_collider(cuboid(wall, Vec3::new(0.1, 0.5, 5.0)))
+        .unwrap();
+    world.step().unwrap();
+
+    let movement = world
+        .move_character(
+            PhysicsCharacterControllerConfig {
+                snap_to_ground: Some(0.3),
+                ..PhysicsCharacterControllerConfig::default()
+            },
+            PhysicsCharacterMoveRequest {
+                position: Vec3::new(0.0, 0.72, 0.0),
+                shape: PhysicsColliderShape::CapsuleY {
+                    half_height: 0.4,
+                    radius: 0.3,
+                },
+                desired_translation: Vec3::new(2.0, -0.1, 0.0),
+                delta_time_secs: 1.0 / 60.0,
+            },
+        )
+        .unwrap();
+
+    assert!(movement.grounded);
+    assert!(movement.collision_count > 0);
+    assert!(movement.effective_translation.x < movement.requested_translation.x);
+    assert_eq!(
+        movement.max_slope_climb_angle_radians,
+        std::f32::consts::FRAC_PI_4
+    );
+    println!(
+        "issue1111_character grounded={} collisions={} requested_x={:.3} effective_x={:.3} final_y={:.3}",
+        movement.grounded,
+        movement.collision_count,
+        movement.requested_translation.x,
+        movement.effective_translation.x,
+        movement.final_position.y
+    );
+}
+
+#[test]
 fn invalid_physics_inputs_fail_loud() {
     let bad_world = error_string(PhysicsWorld::new(PhysicsWorldConfig {
         gravity: Vec3::new(f32::NAN, 0.0, 0.0),
@@ -116,6 +176,23 @@ fn invalid_physics_inputs_fail_loud() {
         .unwrap_err()
         .to_string();
     assert!(bad_ray.contains("physics.raycast.direction"));
+
+    let bad_character = world
+        .move_character(
+            PhysicsCharacterControllerConfig {
+                up: Vec3::ZERO,
+                ..PhysicsCharacterControllerConfig::default()
+            },
+            PhysicsCharacterMoveRequest {
+                position: Vec3::ZERO,
+                shape: PhysicsColliderShape::Ball { radius: 0.5 },
+                desired_translation: Vec3::X,
+                delta_time_secs: 1.0 / 60.0,
+            },
+        )
+        .unwrap_err()
+        .to_string();
+    assert!(bad_character.contains("physics.character.up"));
 }
 
 fn cuboid(parent: PhysicsBodyHandle, half_extents: Vec3) -> PhysicsColliderDesc {

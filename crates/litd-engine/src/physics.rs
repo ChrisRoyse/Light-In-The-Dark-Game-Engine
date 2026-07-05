@@ -1,5 +1,8 @@
 //! Rapier-backed presentation/gameplay physics wrapper.
 
+#[path = "physics/character.rs"]
+mod character;
+
 use rapier3d::prelude::{
     Aabb, BroadPhaseBvh, CCDSolver, ColliderBuilder, ColliderHandle, ColliderSet,
     FixedJointBuilder, ImpulseJointHandle, ImpulseJointSet, IntegrationParameters, IslandManager,
@@ -11,6 +14,11 @@ use serde::{Deserialize, Serialize};
 use crate::{
     EngineError,
     math::{Transform, Vec3},
+};
+
+pub use character::{
+    PhysicsCharacterAutostep, PhysicsCharacterControllerConfig, PhysicsCharacterMove,
+    PhysicsCharacterMoveRequest,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
