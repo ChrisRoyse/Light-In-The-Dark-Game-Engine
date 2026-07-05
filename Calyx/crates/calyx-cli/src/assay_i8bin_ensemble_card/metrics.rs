@@ -258,6 +258,11 @@ fn subject_counts(rows: &[calyx_assay::AssayRow]) -> BTreeMap<String, usize> {
         let key = match &row.subject {
             AssaySubject::Lens { .. } => "lens",
             AssaySubject::Pair { .. } => "pair",
+            AssaySubject::TemporalPair { .. } => "temporal_pair",
+            AssaySubject::SlotTriple { .. } => "slot_triple",
+            AssaySubject::TemporalPeriodicity { .. } => "temporal_periodicity",
+            AssaySubject::TemporalHazard { .. } => "temporal_hazard",
+            AssaySubject::BayesianPosterior { .. } => "bayesian_posterior",
             AssaySubject::Panel => "panel",
             AssaySubject::OutcomeEntropy => "outcome_entropy",
             AssaySubject::EnsembleCard => "ensemble_card",
