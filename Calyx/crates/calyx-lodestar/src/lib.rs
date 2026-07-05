@@ -33,6 +33,7 @@ pub mod scope;
 pub mod scope_cache;
 pub mod scope_report;
 pub mod spectral_communities;
+pub mod structured_grounding_gap_report;
 pub mod structured_kernel_materialization;
 pub mod structured_world_qa;
 pub mod summarize;
@@ -164,6 +165,12 @@ pub use spectral_communities::{
     InterCommunityBridgeCandidate, SPECTRAL_COMMUNITY_SCHEMA_VERSION, SpectralCentralityCandidate,
     SpectralCommunityMember, SpectralCommunityParams, SpectralCommunityReport,
     SpectralCommunitySummary, spectral_community_report,
+};
+pub use structured_grounding_gap_report::{
+    StructuredGroundingGapConfig, StructuredGroundingGapEntity, StructuredGroundingGapRow,
+    StructuredGroundingGapRun, StructuredGroundingGapZone,
+    materialize_structured_grounding_gap_report, read_structured_grounding_gap_report_at,
+    structured_grounding_gap_report_key,
 };
 pub use structured_kernel_materialization::{
     StructuredGroundingKernelConfig, StructuredGroundingKernelIndex,

@@ -45,6 +45,8 @@ pub enum LodestarError {
     KernelScoreInvalid { detail: String },
     #[error("CALYX_KERNEL_WORLD_QA_NOT_FOUND: {detail}")]
     KernelWorldQaNotFound { detail: String },
+    #[error("CALYX_KERNEL_GROUNDING_GAP_REPORT_NOT_FOUND: {detail}")]
+    KernelGroundingGapReportNotFound { detail: String },
     #[error(
         "CALYX_KERNEL_DEFINE_FIELD_MISSING: node {cx_id} lacks required metadata field {field}"
     )]
@@ -121,6 +123,9 @@ impl LodestarError {
             Self::KernelAnswerLedgerMismatch { .. } => "CALYX_KERNEL_ANSWER_LEDGER_MISMATCH",
             Self::KernelScoreInvalid { .. } => "CALYX_KERNEL_SCORE_INVALID",
             Self::KernelWorldQaNotFound { .. } => "CALYX_KERNEL_WORLD_QA_NOT_FOUND",
+            Self::KernelGroundingGapReportNotFound { .. } => {
+                "CALYX_KERNEL_GROUNDING_GAP_REPORT_NOT_FOUND"
+            }
             Self::KernelDefineFieldMissing { .. } => "CALYX_KERNEL_DEFINE_FIELD_MISSING",
             Self::KernelLoomSlotMappingMissing { .. } => "CALYX_KERNEL_LOOM_SLOT_MAPPING_MISSING",
             Self::KernelLoomDirectionalConfidenceMissing { .. } => {
