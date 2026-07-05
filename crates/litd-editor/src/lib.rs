@@ -68,6 +68,7 @@ pub mod semantic_authoring_ops;
 pub mod shell;
 pub mod sound_editor;
 pub mod spatial_audio_emitters;
+pub mod structured_capability_coverage;
 pub mod temporal_content;
 pub mod terrain_advanced_tools;
 pub mod terrain_bulk_ops;
