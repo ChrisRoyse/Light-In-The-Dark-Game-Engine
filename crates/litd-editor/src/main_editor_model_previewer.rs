@@ -9,10 +9,21 @@ use super::*;
 
 impl EditorShellRuntime {
     pub(super) fn select_asset(&mut self, index: usize) {
+        if self.asset_entries.is_empty() {
+            self.model_previewer = None;
+            self.model_previewer_error =
+                "asset vault not loaded for Objects mode startup".to_string();
+            return;
+        }
         let next = index.min(self.asset_entries.len().saturating_sub(1));
         if self.selected_asset != next {
             self.selected_asset = next;
-            let relative_path = self.selected_asset_entry().relative_path.clone();
+            let Some(selected_asset) = self.selected_asset_entry() else {
+                self.model_previewer = None;
+                self.model_previewer_error = "selected asset is unavailable".to_string();
+                return;
+            };
+            let relative_path = selected_asset.relative_path.clone();
             let camera = self
                 .model_previewer
                 .as_ref()
@@ -30,7 +41,13 @@ impl EditorShellRuntime {
     }
 
     pub(super) fn refresh_model_previewer(&mut self) {
-        let relative_path = self.selected_asset_entry().relative_path.clone();
+        let Some(selected_asset) = self.selected_asset_entry() else {
+            self.model_previewer = None;
+            self.model_previewer_error =
+                "asset vault not loaded for Objects mode startup".to_string();
+            return;
+        };
+        let relative_path = selected_asset.relative_path.clone();
         let request = ModelPreviewRequest {
             selected_animation: None,
             playback_time_ms: 0,

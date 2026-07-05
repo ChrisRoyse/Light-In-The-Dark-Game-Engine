@@ -25,7 +25,14 @@ pub fn reload_editor_world_scene(
         surface_height,
         asset_scene.scene,
     )?;
-    if let Some(error) = pollster::block_on(device.pop_error_scope()) {
+    let validation = device.pop_error_scope();
+    device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .map_err(|error| EngineError::EditorWorldRendererInvalidConfig {
+            field: "editor_world.reload_wgpu_validation_poll".to_string(),
+            reason: format!("device poll failed: {error}"),
+        })?;
+    if let Some(error) = pollster::block_on(validation) {
         return Err(EngineError::EditorWorldRendererInvalidConfig {
             field: "editor_world.reload_wgpu_validation".to_string(),
             reason: error.to_string(),

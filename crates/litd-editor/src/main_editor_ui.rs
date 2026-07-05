@@ -1,6 +1,7 @@
 use egui::Color32;
 use litd_editor::asset_scene::{EditorAssetSceneReport, EditorFoliageReport};
 use litd_editor::asset_vault::AssetVaultCatalog;
+use litd_editor::history::EditorDocument;
 use litd_editor::play::{PlayCameraRig, PlaySession};
 use litd_editor::shell::{
     DockPanelKind, EditorMode, EditorShellPlan, WorldViewCameraControlInput,
@@ -18,6 +19,7 @@ use litd_engine::{
         ui::{UiRect, UiRenderSettings},
     },
 };
+use tracing::info;
 
 use crate::main_editor_thumbnails::ThumbnailCache;
 
@@ -166,6 +168,9 @@ pub struct EditorShellRuntime {
     last_command_source: String,
     vfx_editor: EditorVfxRuntime,
     editor_intelligence: EditorIntelligenceUiRuntime,
+    object_editor_document: EditorDocument,
+    object_editor_selected_object: String,
+    object_editor_last_action: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -173,6 +178,26 @@ enum PlacementMode {
     RandomRotation,
     AlignToNormal,
     GridSnap,
+}
+
+struct AssetRuntimeInit {
+    selected_asset: usize,
+    asset_entries: Vec<AssetEntry>,
+    asset_vault_record_count: usize,
+    asset_vault_usable_record_count: usize,
+    asset_vault_sources: String,
+    asset_vault_record_types: String,
+    asset_vault_asset_types: String,
+    asset_vault_licenses: String,
+    asset_vault_semantic_role_counts: String,
+    asset_vault_semantic_profile_count: usize,
+    asset_vault_semantic_classified_profile_count: usize,
+    asset_vault_semantic_unclassified_profile_count: usize,
+    asset_vault_semantic_tag_count: usize,
+    asset_vault_download_bytes_on_disk: u64,
+    asset_vault_extraction_bytes_on_disk: u64,
+    asset_vault_issue1242_p0_status: &'static str,
+    asset_vault_manifests: String,
 }
 
 impl EditorShellRuntime {
@@ -187,6 +212,7 @@ impl EditorShellRuntime {
         height: f32,
         scene_report: &EditorAssetSceneReport,
     ) -> Result<Self, EngineError> {
+        info!("editor shell runtime loading persisted shell state");
         let mut shell_state = ShellStateStore::from_env()?;
         let command_registry = litd_editor::editor_commands::default_editor_command_registry()?;
         let base = build_editor_shell_plan(UiRenderSettings {
@@ -194,11 +220,8 @@ impl EditorShellRuntime {
             viewport_height: height,
         })?;
         let plan = shell_state.load_or_initialize(base.settings, base)?;
-        let asset_vault = AssetVaultCatalog::load_default_cached()?;
-        let asset_vault_coverage = asset_vault.coverage_summary()?;
-        let asset_entries = build_runtime_asset_entries(&asset_vault)?;
-        let selected_asset =
-            main_editor_asset_entries::default_model_preview_asset_index(&asset_entries)?;
+        let asset_runtime = initialize_asset_runtime(&plan)?;
+        info!("editor shell runtime building minimap and editor subsystems");
         let minimap = EditorMinimapModel::from_scene_report(scene_report)?;
         let world_layers = shell_state.world_layers();
         let play_camera_rig = shell_state.play_camera_rig();
@@ -215,8 +238,8 @@ impl EditorShellRuntime {
             density: 50.0,
             placement: PlacementMode::RandomRotation,
             ai_coauthor: AiCoAuthorRuntime::from_env()?,
-            selected_asset,
-            asset_entries,
+            selected_asset: asset_runtime.selected_asset,
+            asset_entries: asset_runtime.asset_entries,
             asset_drop_preview: "none".to_string(),
             asset_drop_count: 0,
             last_asset_drop: "none".to_string(),
@@ -227,23 +250,24 @@ impl EditorShellRuntime {
             saved_edit_snapshot: None,
             play_transition_count: 0,
             play_rig_switch_count: 0,
-            asset_vault_record_count: asset_vault.record_count(),
-            asset_vault_usable_record_count: asset_vault.usable_record_count(),
-            asset_vault_sources: asset_vault.download_source_summary_line(),
-            asset_vault_record_types: asset_vault_coverage.record_types,
-            asset_vault_asset_types: asset_vault_coverage.asset_types,
-            asset_vault_licenses: asset_vault_coverage.licenses,
-            asset_vault_semantic_role_counts: asset_vault_coverage.semantic_role_counts,
-            asset_vault_semantic_profile_count: asset_vault_coverage.semantic_profile_count,
-            asset_vault_semantic_classified_profile_count: asset_vault_coverage
-                .semantic_classified_profile_count,
-            asset_vault_semantic_unclassified_profile_count: asset_vault_coverage
-                .semantic_unclassified_profile_count,
-            asset_vault_semantic_tag_count: asset_vault_coverage.semantic_tag_count,
-            asset_vault_download_bytes_on_disk: asset_vault_coverage.download_bytes_on_disk,
-            asset_vault_extraction_bytes_on_disk: asset_vault_coverage.extraction_bytes_on_disk,
-            asset_vault_issue1242_p0_status: asset_vault_coverage.issue1242_p0_status,
-            asset_vault_manifests: asset_vault.manifest_summary_line(),
+            asset_vault_record_count: asset_runtime.asset_vault_record_count,
+            asset_vault_usable_record_count: asset_runtime.asset_vault_usable_record_count,
+            asset_vault_sources: asset_runtime.asset_vault_sources,
+            asset_vault_record_types: asset_runtime.asset_vault_record_types,
+            asset_vault_asset_types: asset_runtime.asset_vault_asset_types,
+            asset_vault_licenses: asset_runtime.asset_vault_licenses,
+            asset_vault_semantic_role_counts: asset_runtime.asset_vault_semantic_role_counts,
+            asset_vault_semantic_profile_count: asset_runtime.asset_vault_semantic_profile_count,
+            asset_vault_semantic_classified_profile_count: asset_runtime
+                .asset_vault_semantic_classified_profile_count,
+            asset_vault_semantic_unclassified_profile_count: asset_runtime
+                .asset_vault_semantic_unclassified_profile_count,
+            asset_vault_semantic_tag_count: asset_runtime.asset_vault_semantic_tag_count,
+            asset_vault_download_bytes_on_disk: asset_runtime.asset_vault_download_bytes_on_disk,
+            asset_vault_extraction_bytes_on_disk: asset_runtime
+                .asset_vault_extraction_bytes_on_disk,
+            asset_vault_issue1242_p0_status: asset_runtime.asset_vault_issue1242_p0_status,
+            asset_vault_manifests: asset_runtime.asset_vault_manifests,
             world_scene_primitives: scene_report.triangle_count as u32,
             world_scene_degenerate_triangle_count: scene_report.degenerate_triangle_count,
             foliage: scene_report.foliage.clone(),
@@ -271,8 +295,13 @@ impl EditorShellRuntime {
             last_command_source: "none".to_string(),
             vfx_editor: EditorVfxRuntime::from_env()?,
             editor_intelligence: EditorIntelligenceUiRuntime::from_env()?,
+            object_editor_document: litd_editor::object_editor::issue732_base_document(),
+            object_editor_selected_object: "base.unit.footman".to_string(),
+            object_editor_last_action: "ready".to_string(),
         };
-        runtime.refresh_model_previewer();
+        if !runtime.asset_entries.is_empty() {
+            runtime.refresh_model_previewer();
+        }
         Ok(runtime)
     }
 
@@ -398,9 +427,67 @@ impl EditorShellRuntime {
             + self.plan.active_inspector.primary_controls.len() as u32
     }
 
-    fn selected_asset_entry(&self) -> &AssetEntry {
-        &self.asset_entries[self.selected_asset.min(self.asset_entries.len() - 1)]
+    fn selected_asset_entry(&self) -> Option<&AssetEntry> {
+        if self.asset_entries.is_empty() {
+            None
+        } else {
+            Some(&self.asset_entries[self.selected_asset.min(self.asset_entries.len() - 1)])
+        }
     }
+}
+
+fn initialize_asset_runtime(plan: &EditorShellPlan) -> Result<AssetRuntimeInit, EngineError> {
+    if plan.active_mode == EditorMode::Objects {
+        info!("editor shell runtime deferring asset vault catalog for Objects mode");
+        return Ok(AssetRuntimeInit {
+            selected_asset: 0,
+            asset_entries: Vec::new(),
+            asset_vault_record_count: 0,
+            asset_vault_usable_record_count: 0,
+            asset_vault_sources: "not_loaded_for_objects_mode".to_string(),
+            asset_vault_record_types: "not_loaded_for_objects_mode".to_string(),
+            asset_vault_asset_types: "not_loaded_for_objects_mode".to_string(),
+            asset_vault_licenses: "not_loaded_for_objects_mode".to_string(),
+            asset_vault_semantic_role_counts: "not_loaded_for_objects_mode".to_string(),
+            asset_vault_semantic_profile_count: 0,
+            asset_vault_semantic_classified_profile_count: 0,
+            asset_vault_semantic_unclassified_profile_count: 0,
+            asset_vault_semantic_tag_count: 0,
+            asset_vault_download_bytes_on_disk: 0,
+            asset_vault_extraction_bytes_on_disk: 0,
+            asset_vault_issue1242_p0_status: "not_loaded_for_objects_mode",
+            asset_vault_manifests: "not_loaded_for_objects_mode".to_string(),
+        });
+    }
+
+    info!("editor shell runtime loading asset vault catalog");
+    let asset_vault = AssetVaultCatalog::load_default_cached()?;
+    info!("editor shell runtime summarizing asset vault catalog");
+    let asset_vault_coverage = asset_vault.coverage_summary()?;
+    let asset_entries = build_runtime_asset_entries(&asset_vault)?;
+    let selected_asset =
+        main_editor_asset_entries::default_model_preview_asset_index(&asset_entries)?;
+    Ok(AssetRuntimeInit {
+        selected_asset,
+        asset_entries,
+        asset_vault_record_count: asset_vault.record_count(),
+        asset_vault_usable_record_count: asset_vault.usable_record_count(),
+        asset_vault_sources: asset_vault.download_source_summary_line(),
+        asset_vault_record_types: asset_vault_coverage.record_types,
+        asset_vault_asset_types: asset_vault_coverage.asset_types,
+        asset_vault_licenses: asset_vault_coverage.licenses,
+        asset_vault_semantic_role_counts: asset_vault_coverage.semantic_role_counts,
+        asset_vault_semantic_profile_count: asset_vault_coverage.semantic_profile_count,
+        asset_vault_semantic_classified_profile_count: asset_vault_coverage
+            .semantic_classified_profile_count,
+        asset_vault_semantic_unclassified_profile_count: asset_vault_coverage
+            .semantic_unclassified_profile_count,
+        asset_vault_semantic_tag_count: asset_vault_coverage.semantic_tag_count,
+        asset_vault_download_bytes_on_disk: asset_vault_coverage.download_bytes_on_disk,
+        asset_vault_extraction_bytes_on_disk: asset_vault_coverage.extraction_bytes_on_disk,
+        asset_vault_issue1242_p0_status: asset_vault_coverage.issue1242_p0_status,
+        asset_vault_manifests: asset_vault.manifest_summary_line(),
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

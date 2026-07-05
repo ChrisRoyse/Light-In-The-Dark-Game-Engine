@@ -53,6 +53,7 @@ pub mod mcp_trigger_tools;
 pub mod mcp_vfx_tools;
 pub mod mcp_world_tools;
 pub mod modules;
+pub mod object_editor;
 pub mod panels;
 pub mod placement_brush;
 pub mod play;

@@ -174,7 +174,10 @@ impl EditorShellRuntime {
         self.saved_edit_snapshot = Some(snapshot);
         self.play_session = Some(session);
         self.play_transition_count = self.play_transition_count.saturating_add(1);
-        let selected_asset = self.selected_asset_entry().label.clone();
+        let selected_asset = self
+            .selected_asset_entry()
+            .map(|asset| asset.label.clone())
+            .unwrap_or_else(|| "not_loaded_for_objects_mode".to_string());
         tracing::info!(
             rig = ?self.play_camera_rig,
             camera = %camera_summary(camera),

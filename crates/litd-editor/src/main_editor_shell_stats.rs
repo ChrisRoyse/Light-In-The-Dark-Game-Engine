@@ -21,6 +21,10 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_inspector_popout_count={}\n\
          shell_inspector_reattach_count={}\n\
          shell_operational_control_count={}\n\
+         shell_object_editor_object_count={}\n\
+         shell_object_editor_selected_object={}\n\
+         shell_object_editor_lower_unit_valid={}\n\
+         shell_object_editor_last_action={}\n\
          shell_world_scene_primitives={}\n\
          shell_world_scene_degenerate_triangle_count={}\n\
          shell_foliage_config_present={}\n\
@@ -216,6 +220,10 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.inspector_popout_count,
         evidence.inspector_reattach_count,
         evidence.operational_control_count,
+        evidence.object_editor_object_count,
+        evidence.object_editor_selected_object,
+        evidence.object_editor_lower_unit_valid,
+        evidence.object_editor_last_action,
         evidence.world_scene_primitives,
         evidence.world_scene_degenerate_triangle_count,
         foliage.present,

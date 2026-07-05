@@ -31,6 +31,11 @@ impl EditorShellRuntime {
         let ai_coauthor = self.ai_coauthor_evidence();
         let validation = self.world_validation_summary();
         let world_creation = self.world_creation_evidence();
+        let object_editor_validation = self
+            .object_editor_document
+            .objects
+            .get(&self.object_editor_selected_object)
+            .map(litd_editor::object_editor::validate_unit_object_for_lowering);
         Ok(EditorShellRuntimeEvidence {
             frontend_kind: "egui_wgpu_operational_editor",
             layout_units: "egui_points",
@@ -88,7 +93,11 @@ impl EditorShellRuntime {
             saved_edit_snapshot: self.saved_edit_snapshot_summary(),
             play_transition_count: self.play_transition_count,
             play_rig_switch_count: self.play_rig_switch_count,
-            selected_asset_index: self.selected_asset_index(),
+            selected_asset_index: if selected_asset.is_some() {
+                self.selected_asset_index()
+            } else {
+                0
+            },
             asset_drop_preview: self.asset_drop_preview.clone(),
             asset_drop_count: self.asset_drop_count,
             last_asset_drop: self.last_asset_drop.clone(),
@@ -98,17 +107,21 @@ impl EditorShellRuntime {
                 main_editor_content_browser::CONTENT_BROWSER_THUMBNAIL_WARM_TARGET,
             asset_thumbnail_loaded_count: self.thumbnail_cache.loaded_count(),
             asset_thumbnail_error_count: self.thumbnail_cache.error_count(),
-            selected_asset_thumbnail: self
-                .selected_asset_entry()
-                .thumbnail
-                .relative_path()
-                .to_string(),
+            selected_asset_thumbnail: selected_asset
+                .map(|asset| asset.thumbnail.relative_path().to_string())
+                .unwrap_or_else(|| "not_loaded_for_objects_mode".to_string()),
             reference_images: self.plan.reference_image_list(),
             mode_switch_count: self.mode_switch_count,
             inspector_docked: self.inspector_docked(),
             inspector_popout_count: self.inspector_popout_count,
             inspector_reattach_count: self.inspector_reattach_count,
             operational_control_count: self.operational_control_count(),
+            object_editor_object_count: self.object_editor_document.objects.len(),
+            object_editor_selected_object: self.object_editor_selected_object.clone(),
+            object_editor_lower_unit_valid: object_editor_validation
+                .map(|validation| validation.valid)
+                .unwrap_or(false),
+            object_editor_last_action: self.object_editor_last_action.clone(),
             world_scene_primitives: self.world_scene_primitives,
             world_scene_degenerate_triangle_count: self.world_scene_degenerate_triangle_count,
             foliage: self.foliage.clone(),
@@ -187,18 +200,42 @@ impl EditorShellRuntime {
                 camera.distance,
                 viewport_aspect,
             )?,
-            selected_asset_label: selected_asset.label.clone(),
-            selected_asset_source: selected_asset.source.clone(),
-            selected_asset_id: selected_asset.asset_id.clone(),
-            selected_asset_type: selected_asset.asset_type.clone(),
-            selected_asset_title: selected_asset.title.clone(),
-            selected_asset_license: selected_asset.license.clone(),
-            selected_asset_license_url: selected_asset.license_url.clone(),
-            selected_asset_source_url: selected_asset.source_url.clone(),
-            selected_asset_relative_path: selected_asset.relative_path.clone(),
-            selected_asset_bytes_on_disk: selected_asset.bytes_on_disk,
-            selected_asset_sha256: selected_asset.sha256.clone(),
-            selected_asset_status: selected_asset.status.clone(),
+            selected_asset_label: selected_asset
+                .map(|asset| asset.label.clone())
+                .unwrap_or_else(|| "not_loaded_for_objects_mode".to_string()),
+            selected_asset_source: selected_asset
+                .map(|asset| asset.source.clone())
+                .unwrap_or_else(|| "not_loaded_for_objects_mode".to_string()),
+            selected_asset_id: selected_asset
+                .map(|asset| asset.asset_id.clone())
+                .unwrap_or_else(|| "not_loaded_for_objects_mode".to_string()),
+            selected_asset_type: selected_asset
+                .map(|asset| asset.asset_type.clone())
+                .unwrap_or_else(|| "not_loaded_for_objects_mode".to_string()),
+            selected_asset_title: selected_asset
+                .map(|asset| asset.title.clone())
+                .unwrap_or_else(|| "not_loaded_for_objects_mode".to_string()),
+            selected_asset_license: selected_asset
+                .map(|asset| asset.license.clone())
+                .unwrap_or_else(|| "not_loaded_for_objects_mode".to_string()),
+            selected_asset_license_url: selected_asset
+                .map(|asset| asset.license_url.clone())
+                .unwrap_or_else(|| "not_loaded_for_objects_mode".to_string()),
+            selected_asset_source_url: selected_asset
+                .map(|asset| asset.source_url.clone())
+                .unwrap_or_else(|| "not_loaded_for_objects_mode".to_string()),
+            selected_asset_relative_path: selected_asset
+                .map(|asset| asset.relative_path.clone())
+                .unwrap_or_else(|| "not_loaded_for_objects_mode".to_string()),
+            selected_asset_bytes_on_disk: selected_asset
+                .map(|asset| asset.bytes_on_disk)
+                .unwrap_or(0),
+            selected_asset_sha256: selected_asset
+                .map(|asset| asset.sha256.clone())
+                .unwrap_or_else(|| "not_loaded_for_objects_mode".to_string()),
+            selected_asset_status: selected_asset
+                .map(|asset| asset.status.clone())
+                .unwrap_or_else(|| "not_loaded_for_objects_mode".to_string()),
             asset_vault_record_count: self.asset_vault_record_count,
             asset_vault_usable_record_count: self.asset_vault_usable_record_count,
             asset_vault_sources: self.asset_vault_sources.clone(),

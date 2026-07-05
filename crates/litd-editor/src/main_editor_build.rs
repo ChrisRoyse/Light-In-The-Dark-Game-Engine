@@ -89,7 +89,13 @@ impl EditorShellRuntime {
     }
 
     pub(super) fn active_map_build_document(&self) -> Result<EditorDocument, EngineError> {
-        let selected = self.selected_asset_entry();
+        let selected =
+            self.selected_asset_entry()
+                .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+                    field: "editor.map_build.shell.selected_asset".to_string(),
+                    reason: "asset vault is not loaded; map build requires a real selected asset"
+                        .to_string(),
+                })?;
         let catalog = AssetVaultCatalog::load_default_cached()?;
         let record = catalog
             .records()
