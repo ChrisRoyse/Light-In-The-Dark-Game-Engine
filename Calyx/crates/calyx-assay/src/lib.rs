@@ -29,6 +29,7 @@ pub mod stratified;
 pub mod sufficiency;
 pub mod total_correlation;
 pub mod transfer_entropy;
+pub mod transfer_entropy_materialization;
 
 pub use attribution::{
     BitsReport, CALYX_ASSAY_INVALID_COVERAGE, CoverageMask, SlotAttribution, bits_report,
@@ -139,6 +140,11 @@ pub use transfer_entropy::{
     DEFAULT_TE_K, DEFAULT_TE_LAGS, DEFAULT_TE_WINDOW, Direction, MIN_TE_QUORUM, RecurrenceStream,
     TEResult, Timestamp, TransferEntropyConfig, max_transfer_entropy_lag, transfer_entropy,
     transfer_entropy_sweep, transfer_entropy_sweep_with_config, transfer_entropy_with_config,
+};
+pub use transfer_entropy_materialization::{
+    CALYX_TE_INVALID_CONFIG, CALYX_TE_VERIFY_FAILED, StructuredTransferEntropyConfig,
+    StructuredTransferEntropyPair, StructuredTransferEntropyPairRow, StructuredTransferEntropyRun,
+    materialize_structured_transfer_entropy,
 };
 
 #[cfg(test)]

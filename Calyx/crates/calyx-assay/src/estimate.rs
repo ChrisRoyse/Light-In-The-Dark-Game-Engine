@@ -23,6 +23,7 @@ pub enum EstimatorKind {
     OutcomeEntropy,
     PairGain,
     TotalCorrelation,
+    TransferEntropy,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

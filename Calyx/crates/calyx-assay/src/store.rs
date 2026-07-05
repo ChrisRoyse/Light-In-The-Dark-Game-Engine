@@ -1,11 +1,10 @@
 //! In-memory Assay result CF/cache with provenance.
 
-use std::collections::BTreeMap;
-
 use calyx_aster::cf::{CfRouter, ColumnFamily};
 use calyx_aster::vault::AsterVault;
-use calyx_core::{AnchorKind, CalyxError, Clock, Result, SlotId, VaultId, VaultStore};
+use calyx_core::{AnchorKind, CalyxError, Clock, CxId, Result, SlotId, VaultId, VaultStore};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 use crate::estimate::MiEstimate;
 
@@ -62,6 +61,7 @@ impl AssayCacheKey {
 pub enum AssaySubject {
     Lens { slot: SlotId },
     Pair { a: SlotId, b: SlotId },
+    TemporalPair { a: CxId, b: CxId },
     Panel,
     OutcomeEntropy,
     EnsembleCard,
@@ -186,6 +186,10 @@ impl AssayStore {
         self.rows.is_empty()
     }
 
+    pub fn aster_rows_for_commit(&self) -> Result<Vec<AsterAssayRow>> {
+        self.aster_rows()
+    }
+
     fn aster_rows(&self) -> Result<Vec<AsterAssayRow>> {
         let mut out = Vec::with_capacity(self.rows.len());
         for row in self.rows.values() {
@@ -236,6 +240,11 @@ fn assay_key(cache_key: &AssayCacheKey, subject: &AssaySubject) -> Vec<u8> {
             key.push(1);
             key.extend_from_slice(&a.get().to_be_bytes());
             key.extend_from_slice(&b.get().to_be_bytes());
+        }
+        AssaySubject::TemporalPair { a, b } => {
+            key.push(5);
+            key.extend_from_slice(a.as_bytes());
+            key.extend_from_slice(b.as_bytes());
         }
         AssaySubject::Panel => key.push(2),
         AssaySubject::OutcomeEntropy => key.push(3),
