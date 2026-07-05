@@ -10,6 +10,7 @@ pub mod app;
 pub mod audio;
 pub mod calyx_backend;
 pub mod calyx_json_store;
+pub mod calyx_persistence;
 pub mod determinism_boundary;
 pub mod diagnostics;
 pub mod ecs;
@@ -43,6 +44,8 @@ mod audio_spatial_tests;
 mod audio_tests;
 #[cfg(test)]
 mod calyx_backend_tests;
+#[cfg(test)]
+mod calyx_persistence_tests;
 #[cfg(test)]
 mod ecs_slot_freelist_tests;
 #[cfg(test)]
