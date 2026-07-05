@@ -2,6 +2,7 @@
 
 mod butterfly;
 mod complete;
+mod completion_autofill;
 mod energy;
 mod error;
 mod honesty_gate;
@@ -24,6 +25,11 @@ pub use butterfly::{
 pub use complete::{
     COMPLETION_LEDGER_TAG, CompletionLedger, CompletionLedgerPayload, CompletionRegion,
     WardCompletionRegion, complete, complete_with_assay_and_region,
+};
+pub use completion_autofill::{
+    COMPLETION_AUTOFILL_KEY_PREFIX, COMPLETION_AUTOFILL_SCHEMA, CompletionAutofillRow,
+    CompletionAutofillRun, completion_autofill_key, materialize_completion_autofill,
+    materialize_completion_autofill_with_assay_and_region, read_completion_autofill_at,
 };
 pub use energy::{
     AnnealConfig, CALYX_ORACLE_ENERGY_EMPTY_REGION, CALYX_ORACLE_ENERGY_INVALID_INPUT,
