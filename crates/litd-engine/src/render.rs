@@ -41,7 +41,7 @@ pub struct FrameBudget {
 impl Default for FrameBudget {
     fn default() -> Self {
         Self {
-            max_draw_calls: 300,
+            max_draw_calls: crate::performance_quality::ULTRA_MAX_DRAW_CALLS,
             max_allocations: 0,
         }
     }
@@ -305,7 +305,10 @@ mod tests {
     #[test]
     fn default_budget_allows_empty_clear_pass_stats() {
         let budget = FrameBudget::default();
-        assert_eq!(budget.max_draw_calls, 300);
+        assert_eq!(
+            budget.max_draw_calls,
+            crate::performance_quality::ULTRA_MAX_DRAW_CALLS
+        );
         assert_eq!(budget.max_allocations, 0);
     }
 
