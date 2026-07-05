@@ -18,6 +18,9 @@ mod mcp_tools_builders;
 mod mcp_tools_calyx_surface;
 #[path = "mcp_tools_catalog.rs"]
 mod mcp_tools_catalog;
+#[cfg(feature = "calyx-surface")]
+#[path = "mcp_tools_structured_intelligence.rs"]
+mod mcp_tools_structured_intelligence;
 
 #[cfg(feature = "calyx-surface")]
 pub use mcp_tools_calyx_surface::{
@@ -28,6 +31,14 @@ pub use mcp_tools_calyx_surface::{
 #[cfg(feature = "calyx-live-calls")]
 pub use mcp_tools_calyx_surface::{
     call_engine_calyx_mcp_tool, readback_engine_calyx_mcp_tool_call,
+};
+#[cfg(feature = "calyx-surface")]
+pub use mcp_tools_structured_intelligence::{
+    STRUCTURED_INTELLIGENCE_MCP_ISSUE, StructuredIntelligenceMcpFamily,
+    StructuredIntelligenceMcpSurfaceManifest, StructuredIntelligenceMcpSurfaceReport,
+    build_structured_intelligence_mcp_surface_report,
+    default_structured_intelligence_mcp_surface_manifest,
+    validate_structured_intelligence_mcp_surface_manifest,
 };
 
 pub const REQUIRED_DOMAIN_IDS: [&str; 11] = [

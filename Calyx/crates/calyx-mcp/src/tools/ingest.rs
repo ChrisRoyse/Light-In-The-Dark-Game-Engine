@@ -5,6 +5,7 @@ mod derived_text;
 mod input_retention;
 mod media;
 mod report;
+mod structured;
 #[cfg(test)]
 mod tests;
 
@@ -38,6 +39,7 @@ const DEFAULT_ANCHOR_SOURCE: &str = "calyx-mcp";
 
 pub fn register(server: &mut McpServer) -> Result<(), CalyxError> {
     server.register(Box::new(IngestTool))?;
+    structured::register(server)?;
     media::register(server)?;
     server.register(Box::new(AnchorTool))?;
     server.register(Box::new(MeasureTool))?;

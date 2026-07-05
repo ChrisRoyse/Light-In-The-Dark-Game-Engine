@@ -159,7 +159,8 @@ pub use structured_assay::{
 };
 pub use structured_hot_reload::{StructuredEditReingestReport, reingest_structured_record_edit};
 pub use structured_ingest::{
-    STRUCTURED_INGEST_ACTOR, StructuredIngestCommit, ingest_structured_records,
+    STRUCTURED_INGEST_ACTOR, StructuredIngestCommit, StructuredMeasureReadout,
+    ingest_structured_records, measure_structured_records,
 };
 pub use structured_lens_maximizer::{
     LensCountCandidateReport, LensCountDdaReport, LensCountMaximizerConfig,
