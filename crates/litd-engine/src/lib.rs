@@ -37,6 +37,7 @@ pub mod live_world_forecast;
 pub mod math;
 pub mod nav;
 pub mod net_authority;
+pub mod performance_min_spec;
 pub mod performance_quality;
 pub mod physics;
 pub mod presentation;
@@ -96,6 +97,8 @@ mod gpu_context_tests;
 mod live_world_forecast_tests;
 #[cfg(test)]
 mod net_authority_tests;
+#[cfg(test)]
+mod performance_min_spec_tests;
 #[cfg(test)]
 mod performance_quality_tests;
 #[cfg(test)]
