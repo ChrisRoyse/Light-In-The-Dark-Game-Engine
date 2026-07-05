@@ -11,6 +11,7 @@ pub mod audio;
 pub mod calyx_backend;
 pub mod calyx_content;
 pub mod calyx_json_store;
+pub mod calyx_lowering;
 pub mod calyx_persistence;
 pub mod calyx_runtime;
 pub mod determinism_boundary;
@@ -48,6 +49,8 @@ mod audio_tests;
 mod calyx_backend_tests;
 #[cfg(test)]
 mod calyx_content_tests;
+#[cfg(test)]
+mod calyx_lowering_tests;
 #[cfg(test)]
 mod calyx_persistence_tests;
 #[cfg(test)]
