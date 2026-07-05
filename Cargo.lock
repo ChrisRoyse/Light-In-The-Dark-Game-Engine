@@ -587,6 +587,7 @@ dependencies = [
  "blake3",
  "calyx-aster",
  "calyx-core",
+ "calyx-ledger",
  "calyx-loom",
  "rand 0.8.6",
  "rand_chacha 0.3.1",

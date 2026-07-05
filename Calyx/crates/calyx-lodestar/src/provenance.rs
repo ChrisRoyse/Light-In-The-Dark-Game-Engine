@@ -139,7 +139,7 @@ fn kernel_build_payload(kernel: &Kernel, graph_seq: u64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn answer_hop_payload(
+pub(crate) fn answer_hop_payload(
     query_cx: CxId,
     anchor_kernel_node: CxId,
     hop: AnswerHopEvidence,
@@ -158,7 +158,7 @@ fn answer_hop_payload(
     Ok(bytes)
 }
 
-fn complete_answer_payload(
+pub(crate) fn complete_answer_payload(
     query_cx: CxId,
     anchor_kernel_node: CxId,
     kernel_id: CxId,

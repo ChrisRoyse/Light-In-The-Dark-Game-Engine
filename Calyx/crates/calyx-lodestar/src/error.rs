@@ -43,6 +43,15 @@ pub enum LodestarError {
     KernelAnswerLedgerMismatch { detail: String },
     #[error("CALYX_KERNEL_SCORE_INVALID: {detail}")]
     KernelScoreInvalid { detail: String },
+    #[error("CALYX_KERNEL_WORLD_QA_NOT_FOUND: {detail}")]
+    KernelWorldQaNotFound { detail: String },
+    #[error(
+        "CALYX_KERNEL_DEFINE_FIELD_MISSING: node {cx_id} lacks required metadata field {field}"
+    )]
+    KernelDefineFieldMissing {
+        cx_id: calyx_core::CxId,
+        field: &'static str,
+    },
     #[error("CALYX_KERNEL_LOOM_SLOT_MAPPING_MISSING: no CxId mapping for {xterm_cx}/{slot}")]
     KernelLoomSlotMappingMissing {
         xterm_cx: calyx_core::CxId,
@@ -111,6 +120,8 @@ impl LodestarError {
             Self::KernelAnswerLedgerRequired { .. } => "CALYX_KERNEL_ANSWER_LEDGER_REQUIRED",
             Self::KernelAnswerLedgerMismatch { .. } => "CALYX_KERNEL_ANSWER_LEDGER_MISMATCH",
             Self::KernelScoreInvalid { .. } => "CALYX_KERNEL_SCORE_INVALID",
+            Self::KernelWorldQaNotFound { .. } => "CALYX_KERNEL_WORLD_QA_NOT_FOUND",
+            Self::KernelDefineFieldMissing { .. } => "CALYX_KERNEL_DEFINE_FIELD_MISSING",
             Self::KernelLoomSlotMappingMissing { .. } => "CALYX_KERNEL_LOOM_SLOT_MAPPING_MISSING",
             Self::KernelLoomDirectionalConfidenceMissing { .. } => {
                 "CALYX_KERNEL_LOOM_DIRECTIONAL_CONFIDENCE_MISSING"

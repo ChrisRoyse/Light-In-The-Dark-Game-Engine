@@ -1,11 +1,13 @@
+use calyx_aster::cf::{ColumnFamily, ledger_key};
+use calyx_aster::vault::AsterVault;
 use calyx_core::{Clock, CxId, LedgerRef};
-use calyx_ledger::{EntryKind, LedgerAppender, LedgerCfStore, decode};
+use calyx_ledger::{ActorId, EntryKind, LedgerAppender, LedgerCfStore, SubjectId, decode};
 use calyx_paths::{AssocGraph, attenuate, reach};
 use serde::{Deserialize, Serialize};
 
 use crate::provenance::{
-    AnswerCompleteHopEvidence, AnswerHopEvidence, append_answer_complete_entry,
-    append_answer_hop_entry,
+    AnswerCompleteHopEvidence, AnswerHopEvidence, answer_hop_payload, append_answer_complete_entry,
+    append_answer_hop_entry, complete_answer_payload,
 };
 use crate::{KernelIndex, LodestarError, Result, kernel_search};
 
@@ -162,6 +164,81 @@ where
     Ok(answer)
 }
 
+pub fn kernel_answer_with_vault_ledger<C>(
+    vault: &AsterVault<C>,
+    kernel_index: &KernelIndex,
+    graph: &AssocGraph,
+    query_cx: CxId,
+    query_vec: &[f32],
+    anchored_kernel_nodes: &[CxId],
+    max_hops: usize,
+) -> Result<AnswerPath>
+where
+    C: Clock,
+{
+    let (anchor, path) = nearest_answerable_anchored_path(
+        kernel_index,
+        graph,
+        query_cx,
+        query_vec,
+        anchored_kernel_nodes,
+        max_hops,
+    )?;
+    let answer = if path.len() == 1 {
+        let complete_ref = append_answer_complete_to_vault(
+            vault,
+            query_cx,
+            anchor,
+            kernel_index.kernel_id,
+            &[],
+            1.0,
+        )?;
+        AnswerPath::checked_with_complete_ref(query_cx, anchor, Vec::new(), 1.0, complete_ref)
+    } else {
+        let hops = answer_hops_with(
+            graph,
+            &path,
+            |from, to, hop_index, edge_weight, hop_score| {
+                append_answer_hop_to_vault(
+                    vault,
+                    query_cx,
+                    anchor,
+                    AnswerHopEvidence {
+                        from,
+                        to,
+                        edge_weight,
+                        hop_index,
+                        hop_score,
+                    },
+                )
+            },
+        )?;
+        let total_score = hops.iter().map(|hop| hop.hop_score).sum();
+        let complete_hops = hops
+            .iter()
+            .map(|hop| AnswerCompleteHopEvidence {
+                from: hop.from,
+                to: hop.to,
+                edge_weight: hop.edge_weight,
+                hop_index: hop.hop_index,
+                hop_score: hop.hop_score,
+                ledger_ref: hop.ledger_ref.clone(),
+            })
+            .collect::<Vec<_>>();
+        let complete_ref = append_answer_complete_to_vault(
+            vault,
+            query_cx,
+            anchor,
+            kernel_index.kernel_id,
+            &complete_hops,
+            total_score,
+        )?;
+        AnswerPath::checked_with_complete_ref(query_cx, anchor, hops, total_score, complete_ref)
+    }?;
+    verify_answer_ledger_refs_in_vault(vault, &answer.provenance)?;
+    Ok(answer)
+}
+
 fn nearest_answerable_anchored_path(
     index: &KernelIndex,
     graph: &AssocGraph,
@@ -274,6 +351,81 @@ fn verify_answer_ledger_refs<S: LedgerCfStore>(store: &S, refs: &[LedgerRef]) ->
                 detail: format!(
                     "answer ledger ref seq {} read row key seq {} encoded seq {}",
                     reference.seq, row.seq, entry.seq
+                ),
+            });
+        }
+        if entry.kind != EntryKind::Answer {
+            return Err(LodestarError::KernelAnswerLedgerMismatch {
+                detail: format!(
+                    "answer ledger seq {} has kind {}, expected answer",
+                    reference.seq,
+                    entry.kind.as_str()
+                ),
+            });
+        }
+        if entry.entry_hash != reference.hash {
+            return Err(LodestarError::KernelAnswerLedgerMismatch {
+                detail: format!(
+                    "answer ledger seq {} hash does not match referenced entry hash",
+                    reference.seq
+                ),
+            });
+        }
+    }
+    Ok(())
+}
+
+fn append_answer_hop_to_vault<C: Clock>(
+    vault: &AsterVault<C>,
+    query_cx: CxId,
+    anchor_kernel_node: CxId,
+    hop: AnswerHopEvidence,
+) -> Result<LedgerRef> {
+    vault
+        .append_ledger_entry(
+            EntryKind::Answer,
+            SubjectId::Query(query_cx.as_bytes().to_vec()),
+            answer_hop_payload(query_cx, anchor_kernel_node, hop)?,
+            ActorId::Service("calyx-lodestar".to_string()),
+        )
+        .map_err(Into::into)
+}
+
+fn append_answer_complete_to_vault<C: Clock>(
+    vault: &AsterVault<C>,
+    query_cx: CxId,
+    anchor_kernel_node: CxId,
+    kernel_id: CxId,
+    hops: &[AnswerCompleteHopEvidence],
+    total_score: f32,
+) -> Result<LedgerRef> {
+    vault
+        .append_ledger_entry(
+            EntryKind::Answer,
+            SubjectId::Query(query_cx.as_bytes().to_vec()),
+            complete_answer_payload(query_cx, anchor_kernel_node, kernel_id, hops, total_score)?,
+            ActorId::Service("calyx-lodestar".to_string()),
+        )
+        .map_err(Into::into)
+}
+
+fn verify_answer_ledger_refs_in_vault<C: Clock>(
+    vault: &AsterVault<C>,
+    refs: &[LedgerRef],
+) -> Result<()> {
+    let snapshot = vault.latest_seq();
+    for reference in refs {
+        let bytes = vault
+            .read_cf_at(snapshot, ColumnFamily::Ledger, &ledger_key(reference.seq))?
+            .ok_or_else(|| LodestarError::KernelAnswerLedgerMismatch {
+                detail: format!("answer ledger seq {} is absent", reference.seq),
+            })?;
+        let entry = decode(&bytes)?;
+        if entry.seq != reference.seq {
+            return Err(LodestarError::KernelAnswerLedgerMismatch {
+                detail: format!(
+                    "answer ledger ref seq {} read encoded seq {}",
+                    reference.seq, entry.seq
                 ),
             });
         }
