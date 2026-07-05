@@ -35,6 +35,7 @@ pub mod scope_report;
 pub mod spectral_communities;
 pub mod structured_grounding_gap_report;
 pub mod structured_kernel_materialization;
+pub mod structured_multi_scope_kernel;
 pub mod structured_world_qa;
 pub mod summarize;
 pub mod temporal_kernel;
@@ -177,6 +178,12 @@ pub use structured_kernel_materialization::{
     StructuredGroundingKernelProbe, StructuredGroundingKernelRow, StructuredGroundingKernelRun,
     materialize_structured_grounding_kernel, read_structured_grounding_kernel_at,
     structured_grounding_kernel_key,
+};
+pub use structured_multi_scope_kernel::{
+    StructuredMultiScopeKernelConfig, StructuredMultiScopeKernelRow, StructuredMultiScopeKernelRun,
+    StructuredScopeKernelRequest, StructuredScopeKernelRow,
+    materialize_structured_multi_scope_kernels, read_structured_multi_scope_kernel_at,
+    structured_multi_scope_kernel_key,
 };
 pub use structured_world_qa::{
     StructuredWorldDefinition, StructuredWorldDefinitionTerm, StructuredWorldQaAnswer,
