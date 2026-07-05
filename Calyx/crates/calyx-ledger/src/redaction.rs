@@ -228,6 +228,7 @@ fn field_allows_stable_identifier(field: &str) -> bool {
         || field == "weights_sha256"
         || is_public_key_field(&field)
         || field.ends_with("_hash")
+        || field.ends_with("_blake3")
         || field.ends_with("_id")
         || field.ends_with("_sha256")
         || field.ends_with("_digest")
@@ -370,6 +371,7 @@ mod tests {
             "input_hash": INPUT_HASH,
             "cx_id": "0123456789abcdef0123456789abcdef",
             "lens_id": "abcdef0123456789abcdef0123456789",
+            "structured.canonical_blake3": INPUT_HASH,
         });
         let bytes = serde_json::to_vec(&payload).unwrap();
 
