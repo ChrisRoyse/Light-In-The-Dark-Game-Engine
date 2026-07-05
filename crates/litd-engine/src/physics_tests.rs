@@ -1,0 +1,148 @@
+use crate::{
+    EngineError,
+    math::Vec3,
+    physics::{
+        PhysicsAabbQuery, PhysicsBodyHandle, PhysicsColliderDesc, PhysicsColliderShape,
+        PhysicsRaycast, PhysicsRigidBodyDesc, PhysicsRigidBodyKind, PhysicsWorld,
+        PhysicsWorldConfig,
+    },
+};
+
+#[test]
+fn rapier_world_steps_bodies_joints_raycast_and_scene_queries() {
+    let mut world = PhysicsWorld::new(PhysicsWorldConfig::default()).unwrap();
+    let ground = world
+        .add_rigid_body(PhysicsRigidBodyDesc {
+            kind: PhysicsRigidBodyKind::Fixed,
+            translation: Vec3::new(0.0, -0.1, 0.0),
+            linear_velocity: Vec3::ZERO,
+        })
+        .unwrap();
+    let ground_collider = world
+        .add_collider(cuboid(ground, Vec3::new(5.0, 0.1, 5.0)))
+        .unwrap();
+    let ball = world
+        .add_rigid_body(PhysicsRigidBodyDesc {
+            kind: PhysicsRigidBodyKind::Dynamic,
+            translation: Vec3::new(0.0, 3.0, 0.0),
+            linear_velocity: Vec3::ZERO,
+        })
+        .unwrap();
+    let _ball_collider = world.add_collider(ball_shape(ball, 0.5)).unwrap();
+    let attached = world
+        .add_rigid_body(PhysicsRigidBodyDesc {
+            kind: PhysicsRigidBodyKind::Dynamic,
+            translation: Vec3::new(1.0, 3.0, 0.0),
+            linear_velocity: Vec3::ZERO,
+        })
+        .unwrap();
+    let _attached_collider = world.add_collider(ball_shape(attached, 0.25)).unwrap();
+    let joint = world.add_fixed_joint(ball, attached).unwrap();
+
+    let report = world.step().unwrap();
+    let ball_after = world.body_transform(ball).unwrap();
+    assert_eq!(report.body_count, 3);
+    assert_eq!(report.collider_count, 3);
+    assert_eq!(report.impulse_joint_count, 1);
+    assert!(ball_after.translation.y < 3.0);
+
+    let hit = world
+        .raycast(PhysicsRaycast {
+            origin: Vec3::new(3.0, 5.0, 0.0),
+            direction: Vec3::new(0.0, -1.0, 0.0),
+            max_toi: 10.0,
+            solid: true,
+        })
+        .unwrap()
+        .expect("ray should hit the ground collider");
+    assert_eq!(hit.collider, ground_collider);
+    assert!(hit.normal.y > 0.5);
+
+    let query_hits = world
+        .intersect_aabb(PhysicsAabbQuery {
+            center: Vec3::new(0.0, 1.5, 0.0),
+            half_extents: Vec3::new(6.0, 5.0, 6.0),
+        })
+        .unwrap();
+    assert_eq!(query_hits.len(), 3);
+    assert!(query_hits.contains(&ground_collider));
+    println!(
+        "issue1110_physics step={} bodies={} colliders={} joint={:?} ray_toi={:.3} aabb_hits={}",
+        report.step_index,
+        report.body_count,
+        report.collider_count,
+        joint,
+        hit.time_of_impact,
+        query_hits.len()
+    );
+}
+
+#[test]
+fn invalid_physics_inputs_fail_loud() {
+    let bad_world = error_string(PhysicsWorld::new(PhysicsWorldConfig {
+        gravity: Vec3::new(f32::NAN, 0.0, 0.0),
+        timestep_secs: 1.0 / 60.0,
+    }));
+    assert!(bad_world.contains("physics.config.gravity"));
+
+    let mut world = PhysicsWorld::new(PhysicsWorldConfig::default()).unwrap();
+    let body = world
+        .add_rigid_body(PhysicsRigidBodyDesc {
+            kind: PhysicsRigidBodyKind::Fixed,
+            translation: Vec3::ZERO,
+            linear_velocity: Vec3::ZERO,
+        })
+        .unwrap();
+    let bad_collider = world
+        .add_collider(PhysicsColliderDesc {
+            parent: Some(body),
+            shape: PhysicsColliderShape::Ball { radius: 0.0 },
+            translation: Vec3::ZERO,
+            sensor: false,
+            friction: 0.5,
+            restitution: 0.0,
+        })
+        .unwrap_err()
+        .to_string();
+    assert!(bad_collider.contains("physics.collider.shape.ball.radius"));
+
+    let bad_ray = world
+        .raycast(PhysicsRaycast {
+            origin: Vec3::ZERO,
+            direction: Vec3::ZERO,
+            max_toi: 1.0,
+            solid: true,
+        })
+        .unwrap_err()
+        .to_string();
+    assert!(bad_ray.contains("physics.raycast.direction"));
+}
+
+fn cuboid(parent: PhysicsBodyHandle, half_extents: Vec3) -> PhysicsColliderDesc {
+    PhysicsColliderDesc {
+        parent: Some(parent),
+        shape: PhysicsColliderShape::Cuboid { half_extents },
+        translation: Vec3::ZERO,
+        sensor: false,
+        friction: 0.8,
+        restitution: 0.0,
+    }
+}
+
+fn ball_shape(parent: PhysicsBodyHandle, radius: f32) -> PhysicsColliderDesc {
+    PhysicsColliderDesc {
+        parent: Some(parent),
+        shape: PhysicsColliderShape::Ball { radius },
+        translation: Vec3::ZERO,
+        sensor: false,
+        friction: 0.5,
+        restitution: 0.0,
+    }
+}
+
+fn error_string<T>(result: Result<T, EngineError>) -> String {
+    match result {
+        Ok(_) => panic!("expected physics operation to fail"),
+        Err(error) => error.to_string(),
+    }
+}

@@ -59,6 +59,7 @@ impl EngineError {
             Self::UnknownFailLoudProbe(_) => "LITD-FOUNDATION-UNKNOWN-FAIL-LOUD-PROBE",
             Self::LoggingInvalidConfig { .. } => "LITD-FOUNDATION-LOGGING-INVALID-CONFIG",
             Self::AnimationInvalidConfig { .. } => "LITD-ANIMATION-INVALID-CONFIG",
+            Self::PhysicsInvalidConfig { .. } => "LITD-PHYSICS-INVALID-CONFIG",
             Self::ForgeInvalidConfig { .. } => "LITD-FORGE-INVALID-CONFIG",
             Self::ForgeBackendUnavailable { .. } => "LITD-FORGE-BACKEND-UNAVAILABLE",
             Self::ForgeOperationFailed { .. } => "LITD-FORGE-OPERATION-FAILED",
@@ -229,6 +230,9 @@ impl EngineError {
             }
             Self::AnimationInvalidConfig { .. } => {
                 "Reject the animation asset or sample request, then reload real glTF skin, clip, joint, keyframe, and palette data from source of truth before submitting it to the renderer."
+            }
+            Self::PhysicsInvalidConfig { .. } => {
+                "Reject the physics request, then provide finite Rapier body, collider, joint, raycast, and scene-query inputs before stepping or querying the world."
             }
             Self::ForgeInvalidConfig { .. } => {
                 "Use explicit finite Forge tolerances, a supported quantization level, and a declared backend."

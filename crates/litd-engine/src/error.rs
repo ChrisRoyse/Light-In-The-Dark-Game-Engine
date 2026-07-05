@@ -92,6 +92,9 @@ pub enum EngineError {
     #[error("animation field {field} is invalid: {reason}")]
     AnimationInvalidConfig { field: String, reason: String },
 
+    #[error("physics field {field} is invalid: {reason}")]
+    PhysicsInvalidConfig { field: String, reason: String },
+
     #[error("forge compute config field {field} is invalid: {reason}")]
     ForgeInvalidConfig { field: String, reason: String },
 
