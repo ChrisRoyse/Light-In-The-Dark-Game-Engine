@@ -14,6 +14,8 @@ pub mod calyx_asset_intelligence;
 pub mod calyx_asset_pipeline;
 pub mod calyx_backend;
 pub mod calyx_content;
+pub mod calyx_editor_intelligence;
+mod calyx_editor_intelligence_types;
 pub mod calyx_json_store;
 pub mod calyx_lowering;
 pub mod calyx_persistence;
@@ -60,6 +62,8 @@ mod calyx_asset_pipeline_tests;
 mod calyx_backend_tests;
 #[cfg(test)]
 mod calyx_content_tests;
+#[cfg(test)]
+mod calyx_editor_intelligence_tests;
 #[cfg(test)]
 mod calyx_lowering_tests;
 #[cfg(test)]
