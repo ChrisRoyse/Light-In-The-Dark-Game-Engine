@@ -32,21 +32,42 @@ pub fn readback_cf(vault: &Path, cf_name: &str) -> crate::error::CliResult {
     let cf = parse_cf(cf_name)?;
     let files = list_sst_files(&vault.join("cf").join(cf.name()))?;
     for file in files {
-        let reader = SstReader::open(&file).map_err(|error| error.to_string())?;
-        for row in reader.iter().map_err(|error| error.to_string())? {
-            if print_line_result(&format!(
-                "CF\t{}\tFILE\t{}\tKEY\t{}\tVALUE\t{}",
-                cf.name(),
-                file.display(),
-                hex_bytes(&row.key),
-                hex_bytes(&row.value)
-            ))? == WriteLineResult::ClosedPipe
-            {
-                return Ok(());
-            }
+        if print_cf_file_rows(cf, &file)? == WriteLineResult::ClosedPipe {
+            return Ok(());
         }
     }
     Ok(())
+}
+
+pub fn readback_cf_at_seq(vault: &Path, cf_name: &str, seq: u64) -> crate::error::CliResult {
+    let cf = parse_cf(cf_name)?;
+    let files = list_sst_files(&vault.join("cf").join(cf.name()))?;
+    for file in files {
+        if crate::cf_read::sst_order(&file).0 != seq {
+            continue;
+        }
+        if print_cf_file_rows(cf, &file)? == WriteLineResult::ClosedPipe {
+            return Ok(());
+        }
+    }
+    Ok(())
+}
+
+fn print_cf_file_rows(cf: ColumnFamily, file: &Path) -> crate::error::CliResult<WriteLineResult> {
+    let reader = SstReader::open(file).map_err(|error| error.to_string())?;
+    for row in reader.iter().map_err(|error| error.to_string())? {
+        if print_line_result(&format!(
+            "CF\t{}\tFILE\t{}\tKEY\t{}\tVALUE\t{}",
+            cf.name(),
+            file.display(),
+            hex_bytes(&row.key),
+            hex_bytes(&row.value)
+        ))? == WriteLineResult::ClosedPipe
+        {
+            return Ok(WriteLineResult::ClosedPipe);
+        }
+    }
+    Ok(WriteLineResult::Written)
 }
 
 pub fn readback_wal(vault: &Path) -> crate::error::CliResult {

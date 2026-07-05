@@ -213,6 +213,14 @@ pub(crate) fn run(args: Vec<String>) -> CliResult {
         {
             verify::readback_ledger_seq(Path::new(vault), verify::parse_seq(seq)?)
         }
+        [command, flag, cf, vault_flag, vault, seq_flag, seq]
+            if command == "readback"
+                && flag == "--cf"
+                && vault_flag == "--vault"
+                && seq_flag == "--seq" =>
+        {
+            ops::readback_cf_at_seq(Path::new(vault), cf, verify::parse_seq(seq)?)
+        }
         [command, flag, vault_flag, vault]
             if command == "readback" && flag == "--wal" && vault_flag == "--vault" =>
         {
