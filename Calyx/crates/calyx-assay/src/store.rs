@@ -62,6 +62,7 @@ pub enum AssaySubject {
     Lens { slot: SlotId },
     Pair { a: SlotId, b: SlotId },
     TemporalPair { a: CxId, b: CxId },
+    SlotTriple { a: SlotId, b: SlotId, c: SlotId },
     Panel,
     OutcomeEntropy,
     EnsembleCard,
@@ -245,6 +246,12 @@ fn assay_key(cache_key: &AssayCacheKey, subject: &AssaySubject) -> Vec<u8> {
             key.push(5);
             key.extend_from_slice(a.as_bytes());
             key.extend_from_slice(b.as_bytes());
+        }
+        AssaySubject::SlotTriple { a, b, c } => {
+            key.push(6);
+            key.extend_from_slice(&a.get().to_be_bytes());
+            key.extend_from_slice(&b.get().to_be_bytes());
+            key.extend_from_slice(&c.get().to_be_bytes());
         }
         AssaySubject::Panel => key.push(2),
         AssaySubject::OutcomeEntropy => key.push(3),

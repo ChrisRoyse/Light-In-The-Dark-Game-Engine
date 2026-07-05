@@ -28,6 +28,7 @@ pub mod store;
 pub mod stratified;
 pub mod sufficiency;
 pub mod total_correlation;
+pub mod total_correlation_materialization;
 pub mod transfer_entropy;
 pub mod transfer_entropy_materialization;
 
@@ -134,6 +135,11 @@ pub use total_correlation::{
     MIN_QUORUM_TC_PER_SLOT, SlotVectors, TCResult, TotalCorrelationConfig, interaction_information,
     interaction_information_with_config, min_quorum_tc, n_eff_from_tc, total_correlation,
     total_correlation_with_config,
+};
+pub use total_correlation_materialization::{
+    CALYX_II_INVALID_CONFIG, CALYX_II_VERIFY_FAILED, StructuredInteractionInformationConfig,
+    StructuredInteractionInformationRun, StructuredInteractionInformationTriple,
+    materialize_structured_interaction_information,
 };
 pub use transfer_entropy::{
     CALYX_TE_INSUFFICIENT_SAMPLES, DEFAULT_TE_BOOTSTRAP_RESAMPLES, DEFAULT_TE_BOOTSTRAP_SEED,

@@ -21,7 +21,7 @@ pub const MIN_QUORUM_TC_PER_SLOT: usize = 50;
 pub const DEFAULT_TC_K: usize = 3;
 pub const DEFAULT_TC_BOOTSTRAP_RESAMPLES: usize = 500;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TotalCorrelationConfig {
     pub k: usize,
     pub bootstrap_resamples: usize,
