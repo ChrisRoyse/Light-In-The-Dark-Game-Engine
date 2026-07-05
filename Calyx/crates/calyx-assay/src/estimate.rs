@@ -27,6 +27,7 @@ pub enum EstimatorKind {
     InteractionInformation,
     Periodicity,
     RecurrenceHazard,
+    BayesianPosterior,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

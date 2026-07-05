@@ -65,6 +65,7 @@ pub enum AssaySubject {
     SlotTriple { a: SlotId, b: SlotId, c: SlotId },
     TemporalPeriodicity { event: CxId },
     TemporalHazard { event: CxId },
+    BayesianPosterior { domain_id: String },
     Panel,
     OutcomeEntropy,
     EnsembleCard,
@@ -262,6 +263,10 @@ fn assay_key(cache_key: &AssayCacheKey, subject: &AssaySubject) -> Vec<u8> {
         AssaySubject::TemporalHazard { event } => {
             key.push(8);
             key.extend_from_slice(event.as_bytes());
+        }
+        AssaySubject::BayesianPosterior { domain_id } => {
+            key.push(9);
+            push_len_prefixed(&mut key, domain_id.as_bytes());
         }
         AssaySubject::Panel => key.push(2),
         AssaySubject::OutcomeEntropy => key.push(3),

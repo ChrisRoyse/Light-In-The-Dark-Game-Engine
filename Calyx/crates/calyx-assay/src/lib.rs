@@ -2,6 +2,7 @@
 
 pub mod attribution;
 pub mod bayesian;
+pub mod bayesian_materialization;
 pub mod bootstrap;
 pub mod calibration;
 pub mod contract;
@@ -42,6 +43,13 @@ pub use bayesian::{
     CALYX_BAYES_INVALID_INTERVAL, DEFAULT_BAYES_PRIOR_ALPHA, DEFAULT_BAYES_PRIOR_BETA,
     GammaPoisson, bayesian_posterior_for_domain, bayesian_posterior_key, beta_bernoulli_for_domain,
     gamma_poisson_for_domain, persist_bayesian_posterior,
+};
+pub use bayesian_materialization::{
+    BAYES_EVENT_COUNT_SCALAR, BAYES_EXPOSURE_SCALAR, BAYES_FAILURE_COUNT_SCALAR,
+    BAYES_SUCCESS_COUNT_SCALAR, CALYX_BAYESIAN_POSTERIOR_INVALID_CONFIG,
+    CALYX_BAYESIAN_POSTERIOR_VERIFY_FAILED, StructuredBayesianObservations,
+    StructuredBayesianPosteriorConfig, StructuredBayesianPosteriorReport,
+    StructuredBayesianPosteriorRun, materialize_structured_bayesian_posterior,
 };
 pub use bootstrap::{
     BootstrapCi, BootstrapConfig, DEFAULT_BOOTSTRAP_RESAMPLES, DEFAULT_BOOTSTRAP_SEED,
