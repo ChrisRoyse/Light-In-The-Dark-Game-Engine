@@ -8,6 +8,7 @@ pub mod animation;
 pub mod anneal_optimization;
 pub mod app;
 pub mod audio;
+pub mod calyx_backend;
 pub mod calyx_json_store;
 pub mod determinism_boundary;
 pub mod diagnostics;
@@ -40,6 +41,8 @@ mod anneal_optimization_tests;
 mod audio_spatial_tests;
 #[cfg(test)]
 mod audio_tests;
+#[cfg(test)]
+mod calyx_backend_tests;
 #[cfg(test)]
 mod ecs_slot_freelist_tests;
 #[cfg(test)]
