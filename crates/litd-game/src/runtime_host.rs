@@ -12,11 +12,12 @@ use litd_engine::{
     app::{AppFrameStats, AppModule, AppRuntime},
     game_package::RuntimePackageReadback,
     input::{ACTION_CAMERA_FORWARD, ACTION_CONFIRM, InputState},
+    performance_quality::GraphicsQualitySettings,
     render::{FrameStats, RendererInfo, editor_world::EditorWorldRenderEvidence},
 };
 use winit::{
     application::ApplicationHandler,
-    dpi::LogicalSize,
+    dpi::{LogicalSize, PhysicalSize},
     event::WindowEvent,
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
     window::{Window, WindowId},
@@ -42,6 +43,7 @@ const MIN_HEIGHT: f64 = 360.0;
 pub struct RuntimeHostConfig {
     pub runtime_state_path: Option<PathBuf>,
     pub max_frames: Option<u64>,
+    pub quality: Option<GraphicsQualitySettings>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -87,6 +89,7 @@ struct RuntimeHostApp {
     counters: Arc<RuntimeCounters>,
     renderer: Option<GameRuntimeRenderer>,
     audio: GameRuntimeAudio,
+    quality: Option<GraphicsQualitySettings>,
     last_app_frame: Option<AppFrameStats>,
     last_render_frame: Option<FrameStats>,
     last_renderer_info: Option<RendererInfo>,
@@ -112,6 +115,9 @@ impl RuntimeHostApp {
             .runtime_state_path
             .map(normalize_state_path)
             .transpose()?;
+        if let Some(quality) = config.quality {
+            quality.validate()?;
+        }
         Ok(Self {
             package,
             runtime_state_path,
@@ -121,6 +127,7 @@ impl RuntimeHostApp {
             counters,
             renderer: None,
             audio,
+            quality: config.quality,
             last_app_frame: None,
             last_render_frame: None,
             last_renderer_info: None,
@@ -221,6 +228,7 @@ impl RuntimeHostApp {
             world: self.last_world.as_ref(),
             audio: Some(self.audio.state()),
             camera,
+            quality: self.quality,
             last_error,
         });
         if let Some(path) = &self.runtime_state_path {
@@ -253,9 +261,15 @@ impl ApplicationHandler for RuntimeHostApp {
         let title = format!("{WINDOW_PREFIX} - {}", self.package.package_id);
         let attrs = Window::default_attributes()
             .with_title(title)
-            .with_inner_size(LogicalSize::new(DEFAULT_WIDTH, DEFAULT_HEIGHT))
             .with_min_inner_size(LogicalSize::new(MIN_WIDTH, MIN_HEIGHT))
             .with_visible(false);
+        let attrs = match self.quality {
+            Some(quality) => attrs.with_inner_size(PhysicalSize::new(
+                quality.target_width,
+                quality.target_height,
+            )),
+            None => attrs.with_inner_size(LogicalSize::new(DEFAULT_WIDTH, DEFAULT_HEIGHT)),
+        };
         let window = match event_loop.create_window(attrs) {
             Ok(window) => Arc::new(window),
             Err(error) => {
@@ -264,7 +278,11 @@ impl ApplicationHandler for RuntimeHostApp {
             }
         };
         let visible_window = Arc::clone(&window);
-        match pollster::block_on(GameRuntimeRenderer::new(window, &self.package)) {
+        match pollster::block_on(GameRuntimeRenderer::new(
+            window,
+            &self.package,
+            self.quality,
+        )) {
             Ok(renderer) => {
                 self.last_renderer_info = Some(renderer.info());
                 if !self.start_runtime(event_loop) {

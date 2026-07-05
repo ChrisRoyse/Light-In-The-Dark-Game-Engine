@@ -41,6 +41,7 @@ impl GameRuntimeRenderer {
     pub async fn new(
         window: Arc<Window>,
         package: &RuntimePackageReadback,
+        quality: Option<litd_engine::performance_quality::GraphicsQualitySettings>,
     ) -> Result<Self, EngineError> {
         let size = non_zero_size(window.inner_size())?;
         let instance = wgpu::Instance::new(&engine_instance_descriptor());
@@ -70,6 +71,9 @@ impl GameRuntimeRenderer {
             });
         }
         let base_camera_distance = base_camera_distance(package);
+        let budget = quality
+            .map(|quality| quality.frame_budget())
+            .unwrap_or_default();
         Ok(Self {
             window,
             surface,
@@ -77,7 +81,7 @@ impl GameRuntimeRenderer {
             config,
             world_renderer,
             frame_index: 0,
-            budget: FrameBudget::default(),
+            budget,
             base_camera_distance,
             camera_distance: base_camera_distance,
             camera_yaw_degrees: package_yaw(package),
