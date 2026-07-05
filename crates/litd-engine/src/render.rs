@@ -8,6 +8,7 @@ pub mod editor_world;
 pub mod font;
 pub mod lighting;
 pub mod material;
+pub mod morphing;
 pub mod post;
 pub mod reference;
 pub mod screen_space;
