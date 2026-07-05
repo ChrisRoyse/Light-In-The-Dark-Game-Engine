@@ -148,10 +148,13 @@ pub use runtime::tei_http::{DEFAULT_TEI_ENDPOINT, TeiHttpLens};
 pub use spec::{FastembedBgem3Output, LensHealth, LensRuntime, LensSpec};
 pub use structured_assay::{
     CALYX_STRUCTURED_ASSAY_INVALID_METRIC, STRUCTURED_ASSAY_PROVENANCE,
-    STRUCTURED_ASSAY_SCHEMA_VERSION, STRUCTURED_PANEL_SUFFICIENCY_PROVENANCE,
+    STRUCTURED_ASSAY_SCHEMA_VERSION, STRUCTURED_PANEL_REDUNDANCY_PROVENANCE,
+    STRUCTURED_PANEL_REDUNDANCY_SCHEMA_VERSION, STRUCTURED_PANEL_SUFFICIENCY_PROVENANCE,
     STRUCTURED_PANEL_SUFFICIENCY_SCHEMA_VERSION, StructuredDeficitRoute, StructuredLensAssayRow,
     StructuredOutcomeSummary, StructuredOutcomeType, StructuredPanelAssayConfig,
-    StructuredPanelAssayGateRun, StructuredPanelSufficiencyRun, apply_structured_panel_assay_gates,
+    StructuredPanelAssayGateRun, StructuredPanelRedundancyConfig, StructuredPanelRedundancyRun,
+    StructuredPanelSufficiencyRun, StructuredRedundancyPair, StructuredRedundancySlotDecision,
+    apply_structured_panel_assay_gates, measure_structured_panel_redundancy,
     measure_structured_panel_sufficiency,
 };
 pub use structured_hot_reload::{StructuredEditReingestReport, reingest_structured_record_edit};

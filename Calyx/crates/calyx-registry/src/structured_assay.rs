@@ -1,20 +1,21 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use calyx_assay::{
-    DeficitRoutingContext, DeficitSuggestedAction, EstimatorKind, MIN_ASSAY_SAMPLES, MiEstimate,
-    ObservationScope, PanelSufficiency, SlotAttribution,
+    CALYX_TC_INSUFFICIENT_SAMPLES, DEFAULT_TC_BOOTSTRAP_RESAMPLES, DeficitRoutingContext,
+    DeficitSuggestedAction, EstimatorKind, MIN_ASSAY_SAMPLES, MiEstimate, NeffReport,
+    ObservationScope, PanelSufficiency, SlotAttribution, TCResult, TotalCorrelationConfig,
     contract::MIN_SIGNAL_BITS,
     entropy_bits as discrete_entropy_bits, ksg_mi_continuous_discrete_with_anchor,
     ksg_mi_continuous_with_anchor, panel_sufficiency_with_anchor_and_context,
-    per_sensor_attribution,
+    per_sensor_attribution, stable_rank,
     store::{AssayCacheKey, AssayStore, AssaySubject},
-    trust_for_anchor,
+    total_correlation_with_config, trust_for_anchor,
 };
 use calyx_aster::cf::ColumnFamily;
 use calyx_aster::vault::{AsterVault, encode::decode_constellation_base};
 use calyx_core::{
     Anchor, AnchorKind, AnchorValue, CALYX_RECORD_SCHEMA_VIOLATION, CalyxError, Clock, CxId,
-    Modality, Panel, Result, Slot, SlotId, SlotState, SlotVector, Ts, VaultStore,
+    FixedClock, Modality, Panel, Result, Slot, SlotId, SlotState, SlotVector, Ts, VaultStore,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -32,6 +33,9 @@ pub const STRUCTURED_ASSAY_PROVENANCE: &str = "calyx-registry-structured-assay";
 pub const STRUCTURED_PANEL_SUFFICIENCY_SCHEMA_VERSION: u32 = 1;
 pub const STRUCTURED_PANEL_SUFFICIENCY_PROVENANCE: &str =
     "calyx-registry-structured-panel-sufficiency";
+pub const STRUCTURED_PANEL_REDUNDANCY_SCHEMA_VERSION: u32 = 1;
+pub const STRUCTURED_PANEL_REDUNDANCY_PROVENANCE: &str =
+    "calyx-registry-structured-panel-redundancy";
 pub const CALYX_STRUCTURED_ASSAY_INVALID_METRIC: &str = "CALYX_STRUCTURED_ASSAY_INVALID_METRIC";
 const SUFFICIENCY_METRIC_EPSILON: f32 = 1e-6;
 
@@ -113,6 +117,79 @@ pub struct StructuredPanelSufficiencyRun {
     pub persisted_sufficiency_rows: usize,
     pub lens_rows: Vec<StructuredLensAssayRow>,
     pub deficit_routes: Vec<StructuredDeficitRoute>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct StructuredPanelRedundancyConfig {
+    pub assay: StructuredPanelAssayConfig,
+    #[serde(default = "default_tc_bootstrap_resamples")]
+    pub tc_bootstrap_resamples: usize,
+}
+
+impl StructuredPanelRedundancyConfig {
+    pub fn new(anchor: AnchorKind, corpus_shard: impl Into<String>) -> Self {
+        Self {
+            assay: StructuredPanelAssayConfig::new(anchor, corpus_shard),
+            tc_bootstrap_resamples: default_tc_bootstrap_resamples(),
+        }
+    }
+
+    pub fn with_tc_bootstrap_resamples(mut self, tc_bootstrap_resamples: usize) -> Self {
+        self.tc_bootstrap_resamples = tc_bootstrap_resamples;
+        self
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        self.assay.validate()?;
+        if self.tc_bootstrap_resamples == 0 {
+            return Err(CalyxError::assay_insufficient_samples(
+                "structured panel redundancy requires tc_bootstrap_resamples > 0",
+            ));
+        }
+        Ok(())
+    }
+
+    fn tc_config(&self) -> TotalCorrelationConfig {
+        TotalCorrelationConfig {
+            k: self.assay.k,
+            bootstrap_resamples: self.tc_bootstrap_resamples,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct StructuredPanelRedundancyRun {
+    pub cache_key: AssayCacheKey,
+    pub source_snapshot_seq: u64,
+    pub redundancy_write_seq: u64,
+    pub sample_count: usize,
+    pub slot_count: usize,
+    pub tc_result: TCResult,
+    pub n_eff_report: NeffReport,
+    pub redundancy_pairs: Vec<StructuredRedundancyPair>,
+    pub slot_decisions: Vec<StructuredRedundancySlotDecision>,
+    pub decision_counts: crate::panel_ops::PanelCapabilityGateDecisionCounts,
+    pub persisted_rows: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct StructuredRedundancyPair {
+    pub a: SlotId,
+    pub b: SlotId,
+    pub a_key: String,
+    pub b_key: String,
+    pub corr: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct StructuredRedundancySlotDecision {
+    pub slot_id: SlotId,
+    pub slot_key: String,
+    pub lens_id: calyx_core::LensId,
+    pub marginal_bits: f32,
+    pub max_pairwise_corr: f32,
+    pub decision: CapabilityGateDecision,
+    pub reason: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -424,6 +501,114 @@ where
         persisted_sufficiency_rows,
         lens_rows,
         deficit_routes,
+    })
+}
+
+pub fn measure_structured_panel_redundancy<C>(
+    vault: &AsterVault<C>,
+    panel: &Panel,
+    config: StructuredPanelRedundancyConfig,
+) -> Result<StructuredPanelRedundancyRun>
+where
+    C: Clock,
+{
+    config.validate()?;
+    let gate_slots = non_retired_slots(panel)?;
+    if gate_slots.len() < 2 {
+        return Err(CalyxError::assay_insufficient_samples(
+            "structured panel redundancy requires at least two non-retired panel slots",
+        ));
+    }
+    let source = read_structured_assay_samples(vault, panel, &gate_slots, &config.assay)?;
+    let plans = compute_lens_assay_plans(&gate_slots, &source, &config.assay)?;
+    let slot_series = slot_scalar_series(&gate_slots, &source)?;
+    let tc_clock = FixedClock::new(vault.latest_seq());
+    let tc_result = total_correlation_with_config(&slot_series, &tc_clock, &config.tc_config())
+        .map_err(|err| structured_panel_redundancy_error("compute total correlation", err))?;
+    validate_non_provisional_tc(&tc_result)?;
+    validate_tc_metrics(&tc_result)?;
+    let redundancy_pairs = redundancy_pairs(&gate_slots, &source)?;
+    let n_eff_report = stable_rank(&redundancy_matrix(&gate_slots, &redundancy_pairs)?);
+    validate_neff_report(&n_eff_report, gate_slots.len())?;
+    let slot_decisions = structured_redundancy_slot_decisions(
+        &gate_slots,
+        &plans,
+        &redundancy_pairs,
+        config.assay.thresholds,
+    )?;
+    let mut decision_counts = crate::panel_ops::PanelCapabilityGateDecisionCounts::default();
+    for decision in &slot_decisions {
+        record_decision(&mut decision_counts, decision.decision);
+    }
+
+    let cache_key = structured_redundancy_cache_key(vault, panel, &config);
+    let predicted_write_seq = vault.latest_seq().saturating_add(1);
+    let mut store = AssayStore::default();
+    store.put_with_payload(
+        cache_key.clone(),
+        AssaySubject::EnsembleCard,
+        tc_mi_estimate(&tc_result),
+        format!(
+            "{STRUCTURED_PANEL_REDUNDANCY_PROVENANCE} panel_redundancy anchor={} source_snapshot_seq={}",
+            config.assay.anchor.grounding_key(),
+            source.snapshot
+        ),
+        predicted_write_seq,
+        panel_redundancy_payload(
+            &source,
+            &config,
+            &tc_result,
+            &n_eff_report,
+            &redundancy_pairs,
+            &slot_decisions,
+            &decision_counts,
+        )?,
+    );
+    let persisted_rows = store.persist_to_vault(vault)?;
+    let redundancy_write_seq = vault.latest_seq();
+    let loaded = AssayStore::load_from_vault(vault)?;
+    let row = loaded
+        .get(&cache_key, &AssaySubject::EnsembleCard)
+        .ok_or_else(|| panel_assay_readback_missing(&cache_key, AssaySubject::EnsembleCard))?;
+    if row.estimate != tc_mi_estimate(&tc_result) {
+        return Err(CalyxError::aster_corrupt_shard(
+            "structured panel redundancy estimate readback differed from computed total correlation",
+        ));
+    }
+    let payload = row.payload.as_ref().ok_or_else(|| {
+        CalyxError::aster_corrupt_shard("structured panel redundancy payload missing on readback")
+    })?;
+    let loaded_tc = payload
+        .get("tc_result")
+        .cloned()
+        .ok_or_else(|| {
+            CalyxError::aster_corrupt_shard("structured panel redundancy payload lacks tc_result")
+        })
+        .and_then(|value| {
+            serde_json::from_value::<TCResult>(value).map_err(|err| {
+                CalyxError::aster_corrupt_shard(format!(
+                    "decode structured panel redundancy tc_result payload: {err}"
+                ))
+            })
+        })?;
+    if loaded_tc != tc_result {
+        return Err(CalyxError::aster_corrupt_shard(
+            "structured panel redundancy tc_result payload readback differed from computed TC",
+        ));
+    }
+
+    Ok(StructuredPanelRedundancyRun {
+        cache_key,
+        source_snapshot_seq: source.snapshot,
+        redundancy_write_seq,
+        sample_count: source.sample_count,
+        slot_count: gate_slots.len(),
+        tc_result: loaded_tc,
+        n_eff_report,
+        redundancy_pairs,
+        slot_decisions,
+        decision_counts,
+        persisted_rows,
     })
 }
 
@@ -979,6 +1164,344 @@ fn panel_sufficiency_payload(
     }))
 }
 
+fn panel_redundancy_payload(
+    source: &StructuredAssaySamples,
+    config: &StructuredPanelRedundancyConfig,
+    tc_result: &TCResult,
+    n_eff_report: &NeffReport,
+    redundancy_pairs: &[StructuredRedundancyPair],
+    slot_decisions: &[StructuredRedundancySlotDecision],
+    decision_counts: &crate::panel_ops::PanelCapabilityGateDecisionCounts,
+) -> Result<serde_json::Value> {
+    Ok(json!({
+        "schema_version": STRUCTURED_PANEL_REDUNDANCY_SCHEMA_VERSION,
+        "issue": 1394,
+        "source": STRUCTURED_PANEL_REDUNDANCY_PROVENANCE,
+        "phase": "panel_redundancy",
+        "source_snapshot_seq": source.snapshot,
+        "sample_count": source.sample_count,
+        "anchor_kind": config.assay.anchor.grounding_key(),
+        "tc_config": {
+            "k": config.assay.k,
+            "bootstrap_resamples": config.tc_bootstrap_resamples,
+        },
+        "thresholds": config.assay.thresholds,
+        "tc_result": tc_result,
+        "n_eff_report": n_eff_report,
+        "redundancy_pairs": redundancy_pairs,
+        "slot_decisions": slot_decisions,
+        "decision_counts": decision_counts,
+        "outcome": serde_json::to_value(source.outcome.summary()).map_err(|err| {
+            record_schema_error(format!(
+                "structured panel redundancy failed to serialize outcome summary: {err}"
+            ))
+        })?,
+    }))
+}
+
+fn slot_scalar_series(
+    gate_slots: &[Slot],
+    source: &StructuredAssaySamples,
+) -> Result<Vec<Vec<f32>>> {
+    let mut series = Vec::with_capacity(gate_slots.len());
+    for slot in gate_slots {
+        let samples = slot_samples(source, slot)?;
+        ensure_rectangular(samples)?;
+        let mut slot_series = Vec::with_capacity(samples.len());
+        for row in samples {
+            let value = row.iter().sum::<f32>() / row.len() as f32;
+            if !value.is_finite() {
+                return Err(structured_assay_slot_error(
+                    slot,
+                    "build total-correlation scalar series",
+                    CalyxError::lens_numerical_invariant(
+                        "structured panel redundancy scalar series contains non-finite value",
+                    ),
+                ));
+            }
+            slot_series.push(value);
+        }
+        series.push(slot_series);
+    }
+    Ok(series)
+}
+
+fn redundancy_pairs(
+    gate_slots: &[Slot],
+    source: &StructuredAssaySamples,
+) -> Result<Vec<StructuredRedundancyPair>> {
+    let mut signatures = BTreeMap::new();
+    for slot in gate_slots {
+        signatures.insert(
+            slot.slot_id,
+            distance_signature(slot_samples(source, slot)?)?,
+        );
+    }
+    let mut pairs = Vec::new();
+    for left in 0..gate_slots.len() {
+        for right in (left + 1)..gate_slots.len() {
+            let a = &gate_slots[left];
+            let b = &gate_slots[right];
+            let a_sig = signatures.get(&a.slot_id).ok_or_else(|| {
+                structured_assay_slot_error(
+                    a,
+                    "read redundancy signature",
+                    CalyxError::stale_derived("structured redundancy missing left signature"),
+                )
+            })?;
+            let b_sig = signatures.get(&b.slot_id).ok_or_else(|| {
+                structured_assay_slot_error(
+                    b,
+                    "read redundancy signature",
+                    CalyxError::stale_derived("structured redundancy missing right signature"),
+                )
+            })?;
+            pairs.push(StructuredRedundancyPair {
+                a: a.slot_id,
+                b: b.slot_id,
+                a_key: a.slot_key.key().to_string(),
+                b_key: b.slot_key.key().to_string(),
+                corr: pearson_abs(a_sig, b_sig)?,
+            });
+        }
+    }
+    Ok(pairs)
+}
+
+fn redundancy_matrix(
+    gate_slots: &[Slot],
+    pairs: &[StructuredRedundancyPair],
+) -> Result<Vec<Vec<f32>>> {
+    let mut positions = BTreeMap::new();
+    for (idx, slot) in gate_slots.iter().enumerate() {
+        positions.insert(slot.slot_id, idx);
+    }
+    let mut matrix = vec![vec![0.0_f32; gate_slots.len()]; gate_slots.len()];
+    for (idx, row) in matrix.iter_mut().enumerate() {
+        row[idx] = 1.0;
+    }
+    for pair in pairs {
+        validate_sufficiency_metric("redundancy pair corr", pair.corr)?;
+        if pair.corr > 1.0 + SUFFICIENCY_METRIC_EPSILON {
+            return Err(CalyxError {
+                code: CALYX_STRUCTURED_ASSAY_INVALID_METRIC,
+                message: format!(
+                    "structured panel redundancy pair corr must be <= 1; got {:.6}",
+                    pair.corr
+                ),
+                remediation: "recompute pairwise redundancy from finite structured slot signatures",
+            });
+        }
+        let a = *positions.get(&pair.a).ok_or_else(|| {
+            CalyxError::stale_derived("structured redundancy pair references unknown slot a")
+        })?;
+        let b = *positions.get(&pair.b).ok_or_else(|| {
+            CalyxError::stale_derived("structured redundancy pair references unknown slot b")
+        })?;
+        matrix[a][b] = pair.corr;
+        matrix[b][a] = pair.corr;
+    }
+    Ok(matrix)
+}
+
+fn structured_redundancy_slot_decisions(
+    gate_slots: &[Slot],
+    plans: &[LensAssayPlan],
+    pairs: &[StructuredRedundancyPair],
+    thresholds: CapabilityGateThresholds,
+) -> Result<Vec<StructuredRedundancySlotDecision>> {
+    let mut max_corr = BTreeMap::<SlotId, f32>::new();
+    for slot in gate_slots {
+        max_corr.insert(slot.slot_id, 0.0);
+    }
+    for pair in pairs {
+        if let Some(value) = max_corr.get_mut(&pair.a) {
+            *value = value.max(pair.corr);
+        }
+        if let Some(value) = max_corr.get_mut(&pair.b) {
+            *value = value.max(pair.corr);
+        }
+    }
+    let mut decisions = Vec::with_capacity(gate_slots.len());
+    for slot in gate_slots {
+        let plan = plans
+            .iter()
+            .find(|plan| plan.slot.slot_id == slot.slot_id)
+            .ok_or_else(|| {
+                structured_assay_slot_error(
+                    slot,
+                    "build redundancy decision",
+                    CalyxError::stale_derived(
+                        "structured panel redundancy missing lens assay plan",
+                    ),
+                )
+            })?;
+        let marginal_bits = plan.estimate.ci_low;
+        validate_sufficiency_metric("redundancy marginal bits", marginal_bits)?;
+        let slot_corr = max_corr.get(&slot.slot_id).copied().unwrap_or(0.0);
+        let redundant = slot_corr > thresholds.max_pairwise_corr;
+        let low_signal = marginal_bits < thresholds.min_signal_bits;
+        let (decision, reason) = match (redundant, low_signal) {
+            (true, true) => (
+                CapabilityGateDecision::Retire,
+                format!(
+                    "redundant corr {:.6} > {:.6} and marginal_bits {:.6} < {:.6}",
+                    slot_corr,
+                    thresholds.max_pairwise_corr,
+                    marginal_bits,
+                    thresholds.min_signal_bits
+                ),
+            ),
+            (true, false) => (
+                CapabilityGateDecision::Park,
+                format!(
+                    "signal present but redundant corr {:.6} > {:.6}",
+                    slot_corr, thresholds.max_pairwise_corr
+                ),
+            ),
+            (false, true) => (
+                CapabilityGateDecision::Park,
+                format!(
+                    "marginal_bits {:.6} < {:.6}; no redundancy retirement",
+                    marginal_bits, thresholds.min_signal_bits
+                ),
+            ),
+            (false, false) => (
+                CapabilityGateDecision::Admit,
+                format!(
+                    "marginal_bits {:.6} >= {:.6} and corr {:.6} <= {:.6}",
+                    marginal_bits,
+                    thresholds.min_signal_bits,
+                    slot_corr,
+                    thresholds.max_pairwise_corr
+                ),
+            ),
+        };
+        decisions.push(StructuredRedundancySlotDecision {
+            slot_id: slot.slot_id,
+            slot_key: slot.slot_key.key().to_string(),
+            lens_id: slot.lens_id,
+            marginal_bits,
+            max_pairwise_corr: slot_corr,
+            decision,
+            reason,
+        });
+    }
+    Ok(decisions)
+}
+
+fn tc_mi_estimate(tc_result: &TCResult) -> MiEstimate {
+    MiEstimate::new(
+        tc_result.tc,
+        tc_result.ci_95.0,
+        tc_result.ci_95.1,
+        tc_result.n_samples,
+        EstimatorKind::TotalCorrelation,
+        tc_result.trust,
+    )
+}
+
+fn validate_non_provisional_tc(tc_result: &TCResult) -> Result<()> {
+    if !tc_result.provisional && tc_result.error_code.is_none() {
+        return Ok(());
+    }
+    Err(CalyxError {
+        code: CALYX_TC_INSUFFICIENT_SAMPLES,
+        message: format!(
+            "structured panel redundancy total correlation underpowered for {} samples and {} slots",
+            tc_result.n_samples, tc_result.slot_count
+        ),
+        remediation: "ingest enough grounded structured rows to satisfy total-correlation quorum before pruning redundancy",
+    })
+}
+
+fn validate_tc_metrics(tc_result: &TCResult) -> Result<()> {
+    for (name, value) in [
+        ("tc", tc_result.tc),
+        ("tc ci_low", tc_result.ci_95.0),
+        ("tc ci_high", tc_result.ci_95.1),
+        ("tc n_eff", tc_result.n_eff),
+    ] {
+        validate_sufficiency_metric(name, value)?;
+    }
+    validate_finite_metric("tc sum_marginal_entropy", tc_result.sum_marginal_entropy)?;
+    validate_finite_metric("tc joint_entropy", tc_result.joint_entropy)?;
+    if tc_result.ci_95.0 > tc_result.tc + SUFFICIENCY_METRIC_EPSILON
+        || tc_result.ci_95.1 + SUFFICIENCY_METRIC_EPSILON < tc_result.tc
+    {
+        return Err(CalyxError {
+            code: CALYX_STRUCTURED_ASSAY_INVALID_METRIC,
+            message:
+                "structured panel redundancy TC confidence interval must contain point estimate"
+                    .to_string(),
+            remediation: "recompute total correlation bootstrap confidence interval from the same slot sample matrix",
+        });
+    }
+    if tc_result.n_eff < 1.0 - SUFFICIENCY_METRIC_EPSILON
+        || tc_result.n_eff > tc_result.slot_count as f32 + SUFFICIENCY_METRIC_EPSILON
+    {
+        return Err(CalyxError {
+            code: CALYX_STRUCTURED_ASSAY_INVALID_METRIC,
+            message: format!(
+                "structured panel redundancy n_eff {:.6} outside [1, {}]",
+                tc_result.n_eff, tc_result.slot_count
+            ),
+            remediation: "recompute n_eff from non-negative total correlation and marginal entropy",
+        });
+    }
+    Ok(())
+}
+
+fn validate_finite_metric(name: &'static str, value: f32) -> Result<()> {
+    if value.is_finite() {
+        return Ok(());
+    }
+    Err(CalyxError {
+        code: CALYX_STRUCTURED_ASSAY_INVALID_METRIC,
+        message: format!("structured panel metric {name} must be finite"),
+        remediation: "recompute structured Assay metrics from grounded finite samples",
+    })
+}
+
+fn validate_neff_report(report: &NeffReport, slot_count: usize) -> Result<()> {
+    for (name, value) in [
+        ("stable-rank n_eff", report.n_eff),
+        ("stable-rank trace", report.trace),
+        ("stable-rank frobenius_sq", report.frobenius_sq),
+    ] {
+        validate_sufficiency_metric(name, value)?;
+    }
+    if report.n_eff < 1.0 - SUFFICIENCY_METRIC_EPSILON
+        || report.n_eff > slot_count as f32 + SUFFICIENCY_METRIC_EPSILON
+    {
+        return Err(CalyxError {
+            code: CALYX_STRUCTURED_ASSAY_INVALID_METRIC,
+            message: format!(
+                "structured panel redundancy stable-rank n_eff {:.6} outside [1, {slot_count}]",
+                report.n_eff
+            ),
+            remediation: "recompute stable rank from the symmetric slot redundancy matrix",
+        });
+    }
+    Ok(())
+}
+
+fn structured_redundancy_cache_key<C>(
+    vault: &AsterVault<C>,
+    panel: &Panel,
+    config: &StructuredPanelRedundancyConfig,
+) -> AssayCacheKey
+where
+    C: Clock,
+{
+    AssayCacheKey::scoped(
+        panel.version,
+        format!("{}::panel_redundancy", config.assay.corpus_shard),
+        vault.vault_id(),
+        config.assay.anchor.clone(),
+    )
+}
+
 fn concatenated_panel_samples(
     gate_slots: &[Slot],
     source: &StructuredAssaySamples,
@@ -1466,6 +1989,17 @@ fn structured_panel_sufficiency_error(operation: &str, err: CalyxError) -> Calyx
     }
 }
 
+fn structured_panel_redundancy_error(operation: &str, err: CalyxError) -> CalyxError {
+    CalyxError {
+        code: err.code,
+        message: format!(
+            "structured panel redundancy {operation} failed: {}",
+            err.message
+        ),
+        remediation: err.remediation,
+    }
+}
+
 fn record_schema_error(message: impl Into<String>) -> CalyxError {
     CalyxError {
         code: CALYX_RECORD_SCHEMA_VIOLATION,
@@ -1487,6 +2021,10 @@ fn record_decision(
 
 fn default_ksg_k() -> usize {
     3
+}
+
+fn default_tc_bootstrap_resamples() -> usize {
+    DEFAULT_TC_BOOTSTRAP_RESAMPLES
 }
 
 impl OutcomeSamples {
