@@ -10,7 +10,10 @@ use crate::{
     EngineError,
     fsv_artifacts::{FsvReportReadback, begin_issue_run},
     performance_quality::{GraphicsQualitySettings, GraphicsQualityTier, evaluate_draw_budget},
-    render::reference::{ReferenceSceneSettings, render_reference_scene_gpu},
+    render::reference::{
+        ReferenceSceneComparison, ReferenceSceneSettings, build_reference_scene_plan,
+        compare_reference_scene_image, render_reference_scene_gpu, render_reference_scene_image,
+    },
 };
 
 pub const ISSUE1153_MIN_SPEC_SCHEMA: &str = "litd.engine.issue1153.player_min_spec.v1";
@@ -126,7 +129,7 @@ pub fn low_player_min_spec_profile() -> Result<PlayerMinSpecProfile, EngineError
             source_issue: 1152,
             technology: "FSR upscale-only or equivalent open-source spatial/temporal upscaler"
                 .to_string(),
-            mode: "balanced_quality_floor".to_string(),
+            mode: "performance_quality_floor".to_string(),
             open_source_required: true,
             required_when_render_scale_below_100: true,
             frame_generation_required_for_min_spec: false,
@@ -180,7 +183,11 @@ pub async fn run_issue1153_player_min_spec_harness() -> Result<FsvReportReadback
     let bmp_path = run
         .artifact_path("low-1080p-reference.bmp")
         .map_err(|error| harness_error("fsv.bmp_path", error))?;
+    let visual_bmp_path = run
+        .artifact_path("low-1080p-visual-floor.bmp")
+        .map_err(|error| harness_error("fsv.visual_bmp_path", error))?;
     let profile = low_player_min_spec_profile()?;
+    let visual = visual_floor_probe(&profile, &visual_bmp_path)?;
     let render = render_low_min_spec_probe(&profile, &bmp_path).await?;
     let edges = edge_proofs()?;
     let report = json!({
@@ -191,6 +198,7 @@ pub async fn run_issue1153_player_min_spec_harness() -> Result<FsvReportReadback
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "render_bmp_path": bmp_path.display().to_string(),
+            "visual_floor_bmp_path": visual_bmp_path.display().to_string(),
             "manual_gate": "supporting automated evidence only; manual Synapse player-runtime FSV on min-spec-class hardware is still required"
         },
         "research_basis": [
@@ -206,6 +214,7 @@ pub async fn run_issue1153_player_min_spec_harness() -> Result<FsvReportReadback
         ],
         "happy_path": {
             "profile": profile,
+            "low_visual_floor_probe": visual,
             "low_render_probe": render,
             "sufficiency": "smallest supporting proof: low tier, 1080p output, render-scale/upscaler contract, draw budget, visual comparison, and four fail-closed edge classes"
         },
@@ -213,6 +222,40 @@ pub async fn run_issue1153_player_min_spec_harness() -> Result<FsvReportReadback
     });
     run.write_report(&report)
         .map_err(|error| harness_error("fsv.write_report", error))
+}
+
+fn visual_floor_probe(
+    profile: &PlayerMinSpecProfile,
+    bmp_path: &Path,
+) -> Result<Value, EngineError> {
+    let settings = ReferenceSceneSettings {
+        width: profile.internal_render_width,
+        height: profile.internal_render_height,
+    };
+    let plan = build_reference_scene_plan(settings)?;
+    let image = render_reference_scene_image(&plan)?;
+    let comparison = compare_reference_scene_image(&image);
+    if !comparison.pass {
+        return Err(EngineError::ReferenceSceneInvalidConfig {
+            field: "performance_min_spec.visual_floor".to_string(),
+            reason: comparison.band_summary(),
+        });
+    }
+    image.write_bmp(bmp_path)?;
+    Ok(json!({
+        "before": {
+            "width": settings.width,
+            "height": settings.height,
+            "output_width": profile.target.output_width,
+            "output_height": profile.target.output_height,
+            "upscale_contract": profile.upscaler,
+            "reference_images": plan.reference_image_list(),
+        },
+        "after": {
+            "comparison": comparison_json(&comparison),
+            "bmp_readback": file_readback(bmp_path)?,
+        }
+    }))
 }
 
 async fn render_low_min_spec_probe(
@@ -251,6 +294,7 @@ async fn render_low_min_spec_probe(
             "wall_clock_ns": started.elapsed().as_nanos(),
             "comparison_pass": frame.comparison.pass,
             "comparison_checksum": frame.comparison.checksum,
+            "comparison_scope": "diagnostic only for this GPU budget probe; low_visual_floor_probe is the visual metric gate",
             "bmp_readback": file_readback(bmp_path)?,
         }
     }))
@@ -310,6 +354,28 @@ fn file_readback(path: &Path) -> Result<Value, EngineError> {
         "bytes": bytes.len(),
         "sha256": sha256_hex(&bytes),
     }))
+}
+
+fn comparison_json(comparison: &ReferenceSceneComparison) -> Value {
+    json!({
+        "pass": comparison.pass,
+        "checksum": comparison.checksum,
+        "metrics": {
+            "average_luma": comparison.metrics.average_luma,
+            "warm_highlight_ratio": comparison.metrics.warm_highlight_ratio,
+            "cool_shadow_ratio": comparison.metrics.cool_shadow_ratio,
+            "emissive_ratio": comparison.metrics.emissive_ratio,
+            "edge_contrast": comparison.metrics.edge_contrast,
+            "hud_gold_ratio": comparison.metrics.hud_gold_ratio,
+        },
+        "bands": comparison.bands.iter().map(|band| json!({
+            "name": band.name,
+            "actual": band.actual,
+            "min": band.min,
+            "max": band.max,
+            "pass": band.pass,
+        })).collect::<Vec<_>>(),
+    })
 }
 
 fn engine_error_report(error: &EngineError) -> Value {

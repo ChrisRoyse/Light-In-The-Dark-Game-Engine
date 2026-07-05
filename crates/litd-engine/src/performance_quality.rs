@@ -54,7 +54,7 @@ impl GraphicsQualityTier {
 
     pub fn settings(self) -> GraphicsQualitySettings {
         match self {
-            Self::Low => settings(self, 1920, 1080, 67, 60, 512, 5_000, 1024, 512, 8_192, 0),
+            Self::Low => settings(self, 1920, 1080, 50, 60, 512, 5_000, 1024, 512, 8_192, 0),
             Self::Medium => settings(
                 self, 1920, 1080, 85, 60, 1_024, 10_000, 2048, 1_024, 16_384, 1,
             ),

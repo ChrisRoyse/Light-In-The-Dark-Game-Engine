@@ -16,9 +16,9 @@ fn player_min_spec_profile_targets_1080p60_low_with_upscaling() {
     assert_eq!(profile.target.gpu_vram_floor_gb, 6);
     assert_eq!(profile.target.ram_gb, 16);
     assert_eq!(profile.settings.tier, GraphicsQualityTier::Low);
-    assert_eq!(profile.settings.render_scale_percent, 67);
-    assert_eq!(profile.internal_render_width, 1287);
-    assert_eq!(profile.internal_render_height, 724);
+    assert_eq!(profile.settings.render_scale_percent, 50);
+    assert_eq!(profile.internal_render_width, 960);
+    assert_eq!(profile.internal_render_height, 540);
     assert!(profile.internal_pixels < profile.output_pixels);
     assert!(profile.upscaler.open_source_required);
     assert!(profile.upscaler.required_when_render_scale_below_100);
@@ -57,11 +57,19 @@ fn issue1153_harness_persists_player_min_spec_readback() {
         true
     );
     assert_eq!(
+        report["happy_path"]["low_visual_floor_probe"]["after"]["comparison"]["pass"],
+        true
+    );
+    assert_eq!(
         report["happy_path"]["low_render_probe"]["after"]["draw_budget"]["draw_calls_within_budget"],
         true
     );
     assert_eq!(
         report["edges"]["invalid_ram_floor"]["after"]["error_code"],
+        "LITD-GAME-PACKAGE-INVALID-CONFIG"
+    );
+    assert_eq!(
+        report["edges"]["missing_upscaler_for_scaled_low"]["after"]["error_code"],
         "LITD-GAME-PACKAGE-INVALID-CONFIG"
     );
     assert_eq!(
@@ -72,10 +80,11 @@ fn issue1153_harness_persists_player_min_spec_readback() {
     assert_eq!(readback.manifest["report_sha256"], readback.sha256);
 
     println!(
-        "ISSUE1153_FSV_REPORT_READBACK path={} bytes={} sha256={} bmp_sha256={} draw_calls={} internal={}x{}",
+        "ISSUE1153_FSV_REPORT_READBACK path={} bytes={} sha256={} visual_bmp_sha256={} gpu_bmp_sha256={} draw_calls={} internal={}x{}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
+        report["happy_path"]["low_visual_floor_probe"]["after"]["bmp_readback"]["sha256"],
         report["happy_path"]["low_render_probe"]["after"]["bmp_readback"]["sha256"],
         report["happy_path"]["low_render_probe"]["after"]["draw_calls"],
         report["happy_path"]["profile"]["internal_render_width"],
