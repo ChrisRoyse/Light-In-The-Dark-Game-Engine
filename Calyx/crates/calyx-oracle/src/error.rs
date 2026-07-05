@@ -16,6 +16,7 @@ pub const CALYX_ORACLE_SLOT_CONFLICT: &str = "CALYX_ORACLE_SLOT_CONFLICT";
 pub const CALYX_ORACLE_MECHANIC_NOT_FOUND: &str = "CALYX_ORACLE_MECHANIC_NOT_FOUND";
 pub const CALYX_ORACLE_MECHANIC_GRAPH_INVALID: &str = "CALYX_ORACLE_MECHANIC_GRAPH_INVALID";
 pub const CALYX_ORACLE_ARTIFACT_CODEC: &str = "CALYX_ORACLE_ARTIFACT_CODEC";
+pub const CALYX_ORACLE_READINESS_INVALID_INPUT: &str = "CALYX_ORACLE_READINESS_INVALID_INPUT";
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum OracleError {
@@ -46,6 +47,9 @@ pub enum OracleError {
     ArtifactCodec {
         detail: String,
     },
+    ReadinessInvalidInput {
+        detail: String,
+    },
     AssayFailure {
         source: CalyxError,
     },
@@ -63,6 +67,7 @@ impl OracleError {
             Self::MechanicNotFound { .. } => CALYX_ORACLE_MECHANIC_NOT_FOUND,
             Self::MechanicGraphInvalid { .. } => CALYX_ORACLE_MECHANIC_GRAPH_INVALID,
             Self::ArtifactCodec { .. } => CALYX_ORACLE_ARTIFACT_CODEC,
+            Self::ReadinessInvalidInput { .. } => CALYX_ORACLE_READINESS_INVALID_INPUT,
             Self::AssayFailure { source } => source.code,
         }
     }
@@ -87,6 +92,9 @@ impl OracleError {
             }
             Self::ArtifactCodec { .. } => {
                 "quarantine the persisted oracle artifact and rebuild from source graph rows"
+            }
+            Self::ReadinessInvalidInput { .. } => {
+                "provide a non-empty unique game-domain set and a non-empty readiness gate id"
             }
             Self::AssayFailure { source } => source.remediation,
         }
@@ -126,6 +134,9 @@ impl OracleError {
             }
             Self::ArtifactCodec { detail } => {
                 format!("oracle artifact codec failure: {detail}")
+            }
+            Self::ReadinessInvalidInput { detail } => {
+                format!("super-intelligence readiness input is invalid: {detail}")
             }
             Self::AssayFailure { source } => {
                 format!("assay sufficiency evidence unavailable: {}", source.message)

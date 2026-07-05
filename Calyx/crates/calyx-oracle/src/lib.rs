@@ -15,6 +15,7 @@ mod self_consistency;
 mod super_intel;
 mod super_intel_full;
 mod super_intel_types;
+mod super_intelligence_readiness;
 mod time_prediction;
 mod time_prediction_artifact;
 mod types;
@@ -41,7 +42,8 @@ pub use error::{
     CALYX_ORACLE_ARTIFACT_CODEC, CALYX_ORACLE_DOMAIN_NOT_FOUND, CALYX_ORACLE_FLAKY_ANCHOR,
     CALYX_ORACLE_INSUFFICIENT, CALYX_ORACLE_LEDGER_WRITE_FAILURE,
     CALYX_ORACLE_MECHANIC_GRAPH_INVALID, CALYX_ORACLE_MECHANIC_NOT_FOUND,
-    CALYX_ORACLE_NO_RECURRENCE, CALYX_ORACLE_SLOT_CONFLICT, OracleError,
+    CALYX_ORACLE_NO_RECURRENCE, CALYX_ORACLE_READINESS_INVALID_INPUT, CALYX_ORACLE_SLOT_CONFLICT,
+    OracleError,
 };
 
 pub use honesty_gate::{
@@ -89,6 +91,13 @@ pub use super_intel_full::{
     super_intelligence, super_intelligence_with_ledger, write_super_intelligence_ledger,
 };
 pub use super_intel_types::{Cause, SuperIntelReport, Tier, TierResult};
+pub use super_intelligence_readiness::{
+    SUPER_INTELLIGENCE_READINESS_KEY_PREFIX, SUPER_INTELLIGENCE_READINESS_SCHEMA,
+    SuperIntelligenceDomainPlan, SuperIntelligenceDomainReadiness, SuperIntelligenceDomainRequest,
+    SuperIntelligenceReadinessRow, SuperIntelligenceReadinessRun,
+    materialize_super_intelligence_readiness, read_super_intelligence_readiness_at,
+    super_intelligence_readiness_key,
+};
 pub use time_prediction::{
     MIN_TIME_PREDICTION_OCCURRENCES, TimeBucket, TimePrediction, TimePredictionInterval,
     predict_next_occurrence, predict_next_occurrence_from_series,
