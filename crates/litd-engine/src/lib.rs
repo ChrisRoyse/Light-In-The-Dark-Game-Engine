@@ -48,6 +48,7 @@ pub mod sim;
 pub mod sim_order;
 pub mod sim_replay;
 pub mod stream;
+pub mod visual_target_acceptance;
 pub mod what_if_preview;
 
 pub mod fsv_artifacts;
@@ -109,6 +110,8 @@ mod sim_order_tests;
 mod sim_replay_tests;
 #[cfg(test)]
 mod sim_tests;
+#[cfg(test)]
+mod visual_target_acceptance_tests;
 #[cfg(test)]
 mod what_if_preview_tests;
 

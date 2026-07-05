@@ -24,6 +24,32 @@ impl ReferenceSceneImage {
         }
     }
 
+    pub fn from_rgba_pixels(
+        width: u32,
+        height: u32,
+        pixels: Vec<[u8; 4]>,
+    ) -> Result<Self, EngineError> {
+        if width == 0 || height == 0 {
+            return Err(EngineError::ReferenceSceneInvalidConfig {
+                field: "visual_target.pixels".to_string(),
+                reason: "width and height must be non-zero".to_string(),
+            });
+        }
+        let expected = (width as usize)
+            .checked_mul(height as usize)
+            .ok_or_else(|| EngineError::ReferenceSceneInvalidConfig {
+                field: "visual_target.pixels".to_string(),
+                reason: "pixel count overflowed usize".to_string(),
+            })?;
+        if pixels.len() != expected {
+            return Err(EngineError::ReferenceSceneInvalidConfig {
+                field: "visual_target.pixels".to_string(),
+                reason: format!("expected {expected} pixels, got {}", pixels.len()),
+            });
+        }
+        Ok(Self::from_pixels(width, height, pixels))
+    }
+
     pub fn pixels(&self) -> &[[u8; 4]] {
         &self.pixels
     }
