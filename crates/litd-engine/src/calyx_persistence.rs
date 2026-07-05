@@ -28,6 +28,7 @@ pub enum EngineCalyxRecordKind {
     AssetMetadata,
     Save,
     Provenance,
+    ContentConstellation,
 }
 
 impl EngineCalyxRecordKind {
@@ -39,6 +40,7 @@ impl EngineCalyxRecordKind {
             Self::AssetMetadata => "asset_metadata",
             Self::Save => "save",
             Self::Provenance => "provenance",
+            Self::ContentConstellation => "content_constellation",
         }
     }
 }
