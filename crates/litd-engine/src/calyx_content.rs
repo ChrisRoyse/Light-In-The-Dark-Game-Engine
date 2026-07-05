@@ -37,6 +37,7 @@ pub enum EngineContentKind {
     Story,
     Lore,
     Asset,
+    Agent,
 }
 
 impl EngineContentKind {
@@ -50,6 +51,7 @@ impl EngineContentKind {
             Self::Story => "story",
             Self::Lore => "lore",
             Self::Asset => "asset",
+            Self::Agent => "agent",
         }
     }
 }

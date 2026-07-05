@@ -30,6 +30,7 @@ pub enum EngineCalyxRecordKind {
     Provenance,
     ContentConstellation,
     SemanticIndex,
+    AgentRuntimeLedger,
 }
 
 impl EngineCalyxRecordKind {
@@ -43,6 +44,7 @@ impl EngineCalyxRecordKind {
             Self::Provenance => "provenance",
             Self::ContentConstellation => "content_constellation",
             Self::SemanticIndex => "semantic_index",
+            Self::AgentRuntimeLedger => "agent_runtime_ledger",
         }
     }
 }
