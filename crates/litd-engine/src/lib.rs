@@ -14,6 +14,8 @@ pub mod calyx_json_store;
 pub mod calyx_lowering;
 pub mod calyx_persistence;
 pub mod calyx_runtime;
+pub mod calyx_semantic;
+mod calyx_semantic_support;
 pub mod determinism_boundary;
 pub mod diagnostics;
 pub mod ecs;
@@ -55,6 +57,8 @@ mod calyx_lowering_tests;
 mod calyx_persistence_tests;
 #[cfg(test)]
 mod calyx_runtime_tests;
+#[cfg(test)]
+mod calyx_semantic_tests;
 #[cfg(test)]
 mod ecs_slot_freelist_tests;
 #[cfg(test)]

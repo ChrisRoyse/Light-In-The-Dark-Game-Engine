@@ -29,6 +29,7 @@ pub enum EngineCalyxRecordKind {
     Save,
     Provenance,
     ContentConstellation,
+    SemanticIndex,
 }
 
 impl EngineCalyxRecordKind {
@@ -41,6 +42,7 @@ impl EngineCalyxRecordKind {
             Self::Save => "save",
             Self::Provenance => "provenance",
             Self::ContentConstellation => "content_constellation",
+            Self::SemanticIndex => "semantic_index",
         }
     }
 }
