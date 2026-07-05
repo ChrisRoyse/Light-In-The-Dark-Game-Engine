@@ -16,6 +16,7 @@ mod super_intel;
 mod super_intel_full;
 mod super_intel_types;
 mod time_prediction;
+mod time_prediction_artifact;
 mod types;
 
 pub use butterfly::{
@@ -93,6 +94,10 @@ pub use time_prediction::{
     predict_next_occurrence, predict_next_occurrence_from_series,
     predict_next_occurrence_from_series_with_tz_offset, predict_next_occurrence_with_tz_offset,
     time_bucket,
+};
+pub use time_prediction_artifact::{
+    TIME_PREDICTION_KEY_PREFIX, TIME_PREDICTION_SCHEMA, TimePredictionRow, TimePredictionRun,
+    materialize_time_prediction, read_time_prediction_at, time_prediction_key,
 };
 pub use types::{
     CompletionResult, CompletionSlotPartition, Consequence, ConsequenceTree,
