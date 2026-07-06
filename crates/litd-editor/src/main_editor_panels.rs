@@ -404,6 +404,8 @@ impl EditorShellRuntime {
                 }
             });
         ui.separator();
+        self.object_manager_panel(ui);
+        ui.separator();
         let Some(object) = self
             .object_editor_document
             .objects

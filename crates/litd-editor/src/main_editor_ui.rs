@@ -51,6 +51,8 @@ mod main_editor_intelligence;
 mod main_editor_minimap;
 #[path = "main_editor_model_previewer.rs"]
 mod main_editor_model_previewer;
+#[path = "main_editor_object_manager.rs"]
+mod main_editor_object_manager;
 #[path = "main_editor_panels.rs"]
 mod main_editor_panels;
 #[path = "main_editor_persistence.rs"]
@@ -173,6 +175,9 @@ pub struct EditorShellRuntime {
     object_editor_document: EditorDocument,
     object_editor_selected_object: String,
     object_editor_last_action: String,
+    object_manager_project: litd_editor::object_manager::ObjectManagerProject,
+    object_manager_query: String,
+    object_manager_selected_id: String,
     trigger_editor_project: litd_editor::trigger_editor::TriggerEditorProject,
     trigger_editor_selected_graph: usize,
     trigger_editor_last_action: String,
@@ -303,6 +308,9 @@ impl EditorShellRuntime {
             object_editor_document: litd_editor::object_editor::issue732_base_document(),
             object_editor_selected_object: "base.unit.footman".to_string(),
             object_editor_last_action: "ready".to_string(),
+            object_manager_project: litd_editor::object_manager::issue736_sample_project()?,
+            object_manager_query: "guard".to_string(),
+            object_manager_selected_id: "unit.issue736.guard".to_string(),
             trigger_editor_project: litd_editor::trigger_editor::issue733_sample_project()?,
             trigger_editor_selected_graph: 0,
             trigger_editor_last_action: "ready".to_string(),

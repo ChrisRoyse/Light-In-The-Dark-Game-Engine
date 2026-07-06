@@ -41,6 +41,13 @@ impl EditorShellRuntime {
             .objects
             .get(&self.object_editor_selected_object)
             .map(litd_editor::object_editor::validate_unit_object_for_lowering);
+        let object_manager_index =
+            litd_editor::object_manager::build_object_manager_index(&self.object_manager_project)?;
+        let object_manager_selected_reference_count = litd_editor::object_manager::find_references(
+            &object_manager_index,
+            &self.object_manager_selected_id,
+        )
+        .len();
         Ok(EditorShellRuntimeEvidence {
             frontend_kind: "egui_wgpu_operational_editor",
             layout_units: "egui_points",
@@ -127,6 +134,12 @@ impl EditorShellRuntime {
                 .map(|validation| validation.valid)
                 .unwrap_or(false),
             object_editor_last_action: self.object_editor_last_action.clone(),
+            object_manager_entry_count: object_manager_index.entries.len(),
+            object_manager_counts: object_manager_counts(&object_manager_index.counts),
+            object_manager_selected_id: self.object_manager_selected_id.clone(),
+            object_manager_selected_reference_count,
+            object_manager_orphan_count: object_manager_index.orphan_ids.len(),
+            object_manager_fingerprint: object_manager_index.fingerprint,
             world_scene_primitives: self.world_scene_primitives,
             world_scene_degenerate_triangle_count: self.world_scene_degenerate_triangle_count,
             foliage: self.foliage.clone(),
@@ -325,6 +338,14 @@ impl EditorShellRuntime {
             .collect::<Result<Vec<_>, EngineError>>()
             .map(|panels| panels.join("|"))
     }
+}
+
+fn object_manager_counts(counts: &std::collections::BTreeMap<String, usize>) -> String {
+    ["unit", "ability", "triggers", "regions", "assets", "total"]
+        .into_iter()
+        .map(|key| format!("{key}:{}", counts.get(key).copied().unwrap_or(0)))
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 pub fn logical_surface_size_from_physical(

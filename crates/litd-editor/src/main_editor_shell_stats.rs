@@ -25,6 +25,12 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_object_editor_selected_object={}\n\
          shell_object_editor_lower_unit_valid={}\n\
          shell_object_editor_last_action={}\n\
+         shell_object_manager_entry_count={}\n\
+         shell_object_manager_counts={}\n\
+         shell_object_manager_selected_id={}\n\
+         shell_object_manager_selected_reference_count={}\n\
+         shell_object_manager_orphan_count={}\n\
+         shell_object_manager_fingerprint={}\n\
          shell_world_scene_primitives={}\n\
          shell_world_scene_degenerate_triangle_count={}\n\
          shell_foliage_config_present={}\n\
@@ -224,6 +230,12 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.object_editor_selected_object,
         evidence.object_editor_lower_unit_valid,
         evidence.object_editor_last_action,
+        evidence.object_manager_entry_count,
+        evidence.object_manager_counts,
+        evidence.object_manager_selected_id,
+        evidence.object_manager_selected_reference_count,
+        evidence.object_manager_orphan_count,
+        evidence.object_manager_fingerprint,
         evidence.world_scene_primitives,
         evidence.world_scene_degenerate_triangle_count,
         foliage.present,
