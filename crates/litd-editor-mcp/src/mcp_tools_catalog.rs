@@ -288,9 +288,15 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "egui://editor.render/set_primitive_gallery",
                     "litd.engine.render.read_render",
                 ),
+                mut_tool(
+                    "engine.render.set_sprite_billboard_library",
+                    "Set content-addressed sprite materials, sheets, and billboard placements",
+                    "egui://editor.render/set_sprite_billboard_library",
+                    "litd.engine.render.read_render",
+                ),
                 read_tool(
                     "engine.render.read_render",
-                    "Read render materials, lights, shaders, primitives, animation assignments, batches, and budgets",
+                    "Read render materials, lights, shaders, primitives, sprites, animation assignments, batches, and budgets",
                     "egui://editor.render/read_render",
                 ),
             ],

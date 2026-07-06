@@ -7,6 +7,10 @@ use litd_engine::{
     render::{
         primitive::{PrimitiveGallerySelection, build_primitive_gallery_readback},
         shader::ShaderSystemSettings,
+        sprite_billboard::{
+            SpriteBillboardLibraryReadback, SpriteBillboardLibrarySelection,
+            build_sprite_billboard_library_readback,
+        },
         stylized::{StylizedGallerySelection, build_stylized_shader_library},
     },
 };
@@ -55,6 +59,8 @@ pub struct McpRenderState {
     pub shader_gallery: Option<StylizedGallerySelection>,
     #[serde(default)]
     pub primitive_gallery: Option<PrimitiveGallerySelection>,
+    #[serde(default)]
+    pub sprite_billboard_library: Option<SpriteBillboardLibrarySelection>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -77,6 +83,7 @@ pub struct McpRenderStateReadback {
     pub primitive_gallery_topology_ids: Vec<String>,
     pub primitive_gallery_total_vertex_count: usize,
     pub primitive_gallery_total_index_count: usize,
+    pub sprite_billboard_library: Option<SpriteBillboardLibraryReadback>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -143,6 +150,7 @@ impl McpRenderState {
             scene: None,
             shader_gallery: None,
             primitive_gallery: None,
+            sprite_billboard_library: None,
         };
         validate_state_identity(&state)?;
         Ok(state)
@@ -189,6 +197,11 @@ impl McpRenderState {
 
     pub fn set_primitive_gallery(&mut self, gallery: PrimitiveGallerySelection) {
         self.primitive_gallery = Some(gallery);
+        self.update_count += 1;
+    }
+
+    pub fn set_sprite_billboard_library(&mut self, library: SpriteBillboardLibrarySelection) {
+        self.sprite_billboard_library = Some(library);
         self.update_count += 1;
     }
 }
@@ -274,6 +287,11 @@ pub fn read_mcp_render_state(
         .as_ref()
         .map(build_primitive_gallery_readback)
         .transpose()?;
+    let sprite_billboard_library = state
+        .sprite_billboard_library
+        .as_ref()
+        .map(build_sprite_billboard_library_readback)
+        .transpose()?;
     Ok(McpRenderStateReadback {
         path: path.display().to_string(),
         bytes: bytes.len() as u64,
@@ -337,6 +355,7 @@ pub fn read_mcp_render_state(
             .as_ref()
             .map(|gallery| gallery.total_index_count)
             .unwrap_or(0),
+        sprite_billboard_library,
         state,
     })
 }
@@ -443,6 +462,9 @@ pub fn validate_mcp_render_state(state: &McpRenderState) -> Result<(), EngineErr
     }
     if let Some(gallery) = &state.primitive_gallery {
         build_primitive_gallery_readback(gallery)?;
+    }
+    if let Some(library) = &state.sprite_billboard_library {
+        build_sprite_billboard_library_readback(library)?;
     }
     Ok(())
 }

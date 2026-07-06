@@ -27,6 +27,8 @@ mod mcp_render_tools_helpers;
 mod mcp_render_tools_primitives;
 #[path = "mcp_render_tools_shader_gallery.rs"]
 mod mcp_render_tools_shader_gallery;
+#[path = "mcp_render_tools_sprite_billboards.rs"]
+mod mcp_render_tools_sprite_billboards;
 #[path = "mcp_render_tools_store.rs"]
 mod mcp_render_tools_store;
 #[path = "mcp_render_tools_validation.rs"]
@@ -40,6 +42,10 @@ use mcp_render_tools_primitives::set_primitive_gallery;
 pub use mcp_render_tools_primitives::{SET_PRIMITIVE_GALLERY_TOOL, SetPrimitiveGalleryArgs};
 use mcp_render_tools_shader_gallery::set_shader_gallery;
 pub use mcp_render_tools_shader_gallery::{SET_SHADER_GALLERY_TOOL, SetShaderGalleryArgs};
+use mcp_render_tools_sprite_billboards::set_sprite_billboard_library;
+pub use mcp_render_tools_sprite_billboards::{
+    SET_SPRITE_BILLBOARD_LIBRARY_TOOL, SetSpriteBillboardLibraryArgs,
+};
 pub use mcp_render_tools_store::{
     MCP_RENDER_LEDGER_SCHEMA, MCP_RENDER_STATE_SCHEMA, McpRenderState, McpRenderStateReadback,
     McpRenderToolLedger, read_mcp_render_state, read_mcp_render_tool_ledger,
@@ -191,6 +197,7 @@ pub fn call_mcp_render_tool(
         COMPOSE_SCENE_TOOL => compose_scene(route, arguments),
         SET_SHADER_GALLERY_TOOL => set_shader_gallery(route, arguments),
         SET_PRIMITIVE_GALLERY_TOOL => set_primitive_gallery(route, arguments),
+        SET_SPRITE_BILLBOARD_LIBRARY_TOOL => set_sprite_billboard_library(route, arguments),
         READ_RENDER_TOOL => read_render(route, arguments),
         other => Err(invalid_mcp_render(
             "tool_name",
@@ -333,6 +340,7 @@ fn read_render(
     let args: ReadRenderArgs = parse_args(READ_RENDER_TOOL, arguments)?;
     validate_path("state_path", &args.state_path)?;
     let state_readback = read_mcp_render_state(&args.state_path)?;
+    let sprite_library = state_readback.sprite_billboard_library.as_ref();
     Ok(output(
         route,
         "MCP render state JSON",
@@ -358,7 +366,14 @@ fn read_render(
             "primitive_gallery_selected_id": state_readback.primitive_gallery_selected_id,
             "primitive_gallery_topology_ids": state_readback.primitive_gallery_topology_ids,
             "primitive_gallery_total_vertex_count": state_readback.primitive_gallery_total_vertex_count,
-            "primitive_gallery_total_index_count": state_readback.primitive_gallery_total_index_count
+            "primitive_gallery_total_index_count": state_readback.primitive_gallery_total_index_count,
+            "sprite_billboard_library_id": sprite_library.map(|library| library.library_id.clone()),
+            "sprite_billboard_texture_count": sprite_library.map(|library| library.texture_count).unwrap_or(0),
+            "sprite_billboard_material_count": sprite_library.map(|library| library.material_count).unwrap_or(0),
+            "sprite_billboard_sheet_count": sprite_library.map(|library| library.sheet_count).unwrap_or(0),
+            "sprite_billboard_billboard_count": sprite_library.map(|library| library.billboard_count).unwrap_or(0),
+            "sprite_billboard_search_row_count": sprite_library.map(|library| library.search_row_count).unwrap_or(0),
+            "sprite_billboard_texture_content_addresses": sprite_library.map(|library| library.texture_content_addresses.clone()).unwrap_or_default()
         }),
         Some(state_readback),
         None,
@@ -368,6 +383,10 @@ fn read_render(
 #[cfg(test)]
 #[path = "mcp_render_tools_primitive_tests.rs"]
 mod primitive_tests;
+
+#[cfg(test)]
+#[path = "mcp_render_tools_sprite_billboard_tests.rs"]
+mod sprite_billboard_tests;
 
 #[cfg(test)]
 #[path = "mcp_render_tools_tests.rs"]
