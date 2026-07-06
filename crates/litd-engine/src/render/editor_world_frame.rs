@@ -1,12 +1,19 @@
 use std::ops::Range;
 
-use crate::EngineError;
+use crate::{
+    EngineError,
+    render::lighting::{
+        DayNightLightingInput, DayNightLightingPlan, build_day_night_lighting_plan,
+    },
+};
 
 use super::{
     EditorViewportRect, EditorWorldCameraState, EditorWorldLayerVisibility,
     EditorWorldRenderEvidence, EditorWorldRenderer, EditorWorldSceneMetrics,
     editor_world_evidence::EditorWorldUniform,
-    editor_world_evidence::{ATMOSPHERE_MODEL, ATMOSPHERE_PROFILE},
+    editor_world_evidence::{
+        ATMOSPHERE_MODEL, ATMOSPHERE_PROFILE, default_editor_world_lighting_input,
+    },
     editor_world_layers::{hidden_index_count, hidden_layer_count, visible_index_ranges},
     editor_world_visual_preset::default_editor_world_visual_preset,
     world_error,
@@ -23,21 +30,46 @@ impl EditorWorldRenderer {
         camera: EditorWorldCameraState,
         layers: EditorWorldLayerVisibility,
     ) -> Result<EditorWorldRenderEvidence, EngineError> {
+        self.prepare_frame_with_lighting_environment(
+            device,
+            queue,
+            surface_width,
+            surface_height,
+            viewport,
+            camera,
+            layers,
+            default_editor_world_lighting_input(layers),
+        )
+    }
+
+    pub fn prepare_frame_with_lighting_environment(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        surface_width: u32,
+        surface_height: u32,
+        viewport: EditorViewportRect,
+        camera: EditorWorldCameraState,
+        layers: EditorWorldLayerVisibility,
+        lighting_input: DayNightLightingInput,
+    ) -> Result<EditorWorldRenderEvidence, EngineError> {
         camera.validate()?;
         if viewport.x + viewport.width > surface_width
             || viewport.y + viewport.height > surface_height
         {
             return world_error("viewport_rect", "viewport exceeds current surface size");
         }
+        let lighting_plan = build_day_night_lighting_plan(lighting_input, &[])?;
         self.depth
             .resize_if_needed(device, surface_width, surface_height);
         self.post
             .resize_if_needed(device, surface_width, surface_height, self.surface_format);
-        let uniform = EditorWorldUniform::new(camera, viewport.aspect_ratio(), layers);
+        let uniform =
+            EditorWorldUniform::new(camera, viewport.aspect_ratio(), layers, &lighting_plan);
         queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniform));
         self.post
             .update_uniform(queue, layers, self.visible_index_count(layers));
-        Ok(self.evidence(viewport, layers))
+        Ok(self.evidence(viewport, layers, &lighting_plan))
     }
 
     pub fn render(
@@ -191,6 +223,7 @@ impl EditorWorldRenderer {
         &self,
         viewport: EditorViewportRect,
         layers: EditorWorldLayerVisibility,
+        lighting: &DayNightLightingPlan,
     ) -> EditorWorldRenderEvidence {
         let visible_index_count = self.visible_index_count(layers);
         let hidden_indices = self.hidden_index_count(layers);
@@ -235,6 +268,25 @@ impl EditorWorldRenderer {
             post_shader_label: "litd-editor-world-post-shader",
             hdr_format: "Rgba16Float",
             additive_blend_mode: "one_plus_one_additive",
+            lighting_environment_summary: lighting.summary(),
+            lighting_time_of_day_hours: format!("{:.2}", lighting.input.time_of_day_hours),
+            lighting_phase: lighting.phase.label(),
+            lighting_weather_summary: lighting.input.weather.summary(),
+            lighting_primary_light: lighting.primary_light_name.clone(),
+            lighting_primary_direction_to_light: lighting.primary_direction_label(),
+            lighting_primary_intensity: format!("{:.3}", lighting.primary_intensity),
+            lighting_weather_attenuation: format!("{:.3}", lighting.weather_attenuation),
+            lighting_ambient: format!(
+                "color={:.3},{:.3},{:.3};intensity={:.3}",
+                lighting.ambient_color.x,
+                lighting.ambient_color.y,
+                lighting.ambient_color.z,
+                lighting.ambient_intensity
+            ),
+            lighting_fog: format!(
+                "color={:.3},{:.3},{:.3};max={:.3}",
+                lighting.fog_color.x, lighting.fog_color.y, lighting.fog_color.z, lighting.fog_max
+            ),
             atmosphere_model: ATMOSPHERE_MODEL,
             atmosphere_profile: ATMOSPHERE_PROFILE,
             bloom_passes: self.post.bloom_pass_count(),

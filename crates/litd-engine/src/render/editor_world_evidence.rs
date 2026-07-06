@@ -1,13 +1,14 @@
 use bytemuck::{Pod, Zeroable};
 
-use crate::math::Vec3;
+use crate::render::lighting::{
+    DEFAULT_TIME_OF_DAY_HOURS, DayNightLightingInput, DayNightLightingPlan, WeatherLightingState,
+};
 
 use super::{EditorWorldCameraState, EditorWorldLayerVisibility};
 
 pub(super) const ATMOSPHERE_MODEL: &str = "exponential_squared_distance_plus_height_fog";
 pub(super) const ATMOSPHERE_PROFILE: &str = "fog_color=0.018,0.032,0.052;distance_start=96;distance_range=150;fog_max=0.58;height_reference=-12;height_range=50;height_strength=0.26;aerial_strength=0.46;light_power=1.25";
 
-const FOG_COLOR: [f32; 4] = [0.018, 0.032, 0.052, 1.0];
 const FOG_START: f32 = 96.0;
 const FOG_RANGE: f32 = 150.0;
 const FOG_MAX: f32 = 0.58;
@@ -50,6 +51,16 @@ pub struct EditorWorldRenderEvidence {
     pub post_shader_label: &'static str,
     pub hdr_format: &'static str,
     pub additive_blend_mode: &'static str,
+    pub lighting_environment_summary: String,
+    pub lighting_time_of_day_hours: String,
+    pub lighting_phase: &'static str,
+    pub lighting_weather_summary: String,
+    pub lighting_primary_light: String,
+    pub lighting_primary_direction_to_light: String,
+    pub lighting_primary_intensity: String,
+    pub lighting_weather_attenuation: String,
+    pub lighting_ambient: String,
+    pub lighting_fog: String,
     pub atmosphere_model: &'static str,
     pub atmosphere_profile: &'static str,
     pub bloom_passes: u32,
@@ -115,27 +126,35 @@ impl EditorWorldUniform {
         camera: EditorWorldCameraState,
         aspect_ratio: f32,
         layers: EditorWorldLayerVisibility,
+        lighting: &DayNightLightingPlan,
     ) -> Self {
-        let fog_max = if layers.fog_effects { FOG_MAX } else { 0.0 };
-        let light_power = if layers.lighting { LIGHT_POWER } else { 0.0 };
+        let fog_max = if layers.fog_effects {
+            lighting.fog_max
+        } else {
+            0.0
+        };
+        let light_power = if layers.lighting {
+            lighting.primary_intensity
+        } else {
+            0.0
+        };
         let height_strength = if layers.fog_effects {
-            HEIGHT_STRENGTH
+            HEIGHT_STRENGTH * (1.0 + lighting.input.weather.fog_density * 0.35)
         } else {
             0.0
         };
         let aerial_strength = if layers.fog_effects {
-            AERIAL_STRENGTH
+            AERIAL_STRENGTH * (0.75 + lighting.day_factor * 0.35)
         } else {
             0.0
         };
         Self {
             view_proj: camera.view_projection(aspect_ratio).to_cols_array_2d(),
             camera_pos: camera.eye().extend(1.0).to_array(),
-            light_dir: Vec3::new(-0.45, -0.72, -0.32)
-                .normalize()
+            light_dir: (-lighting.primary_direction_to_light.normalize())
                 .extend(0.0)
                 .to_array(),
-            fog_color: FOG_COLOR,
+            fog_color: lighting.fog_color.extend(1.0).to_array(),
             params: [FOG_START, FOG_RANGE, fog_max, light_power],
             atmosphere: [
                 HEIGHT_REFERENCE,
@@ -144,5 +163,21 @@ impl EditorWorldUniform {
                 aerial_strength,
             ],
         }
+    }
+}
+
+pub(super) fn default_editor_world_lighting_input(
+    layers: EditorWorldLayerVisibility,
+) -> DayNightLightingInput {
+    DayNightLightingInput {
+        time_of_day_hours: DEFAULT_TIME_OF_DAY_HOURS,
+        weather: if layers.weather {
+            WeatherLightingState::AUTHORING_WEATHER
+        } else {
+            WeatherLightingState::CLEAR
+        },
+        sun_base_intensity: LIGHT_POWER,
+        fog_max_base: FOG_MAX,
+        ..DayNightLightingInput::default()
     }
 }
