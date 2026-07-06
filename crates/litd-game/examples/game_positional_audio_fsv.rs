@@ -6,6 +6,7 @@ use std::{
 };
 
 use litd_engine::{
+    calyx_json_store::{CalyxJsonStoreReadback, CalyxJsonStoreSpec, read_calyx_json_bytes},
     fsv_artifacts::begin_issue_run,
     game_package::{
         LITD_LOCK_IN_POLICY, LITD_QUICK_SHARE_SCHEMA, LITD_RUNTIME_ID, RuntimePackageAssetRef,
@@ -14,19 +15,25 @@ use litd_engine::{
 };
 use serde_json::json;
 
+const RUNTIME_STATE_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FCC";
+const RUNTIME_STATE_VAULT_PURPOSE: &[u8] = b"litd-game-runtime-state-issue1363";
+const RUNTIME_STATE_COLLECTION: &str = "litd_game_runtime_host";
+const RUNTIME_STATE_ROW: &[u8] = b"runtime/host_state/latest";
+const RUNTIME_STATE_COLUMN: &[u8] = b"state_json";
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let run = begin_issue_run("issue849_game_positional_audio")?;
+    let run = begin_issue_run("issue1443_game_positional_audio_aster")?;
     let assets = run.run_dir().join("assets/audio");
     fs::create_dir_all(&assets)?;
-    let wav_path = assets.join("issue849_spatial.wav");
+    let wav_path = assets.join("issue1443_spatial.wav");
     write_test_wav(&wav_path, 261.63, 2_200)?;
-    let package_path = run.run_dir().join("issue849-audio.litdgame.json");
-    let state_path = run.run_dir().join("runtime-state.json");
+    let package_path = run.run_dir().join("issue1443-audio.litdgame.json");
+    let state_path = run.run_dir().join("runtime-state-store");
     let report_path = run.run_dir().join("manual-fsv-report.json");
     fs::write(
         &package_path,
-        serde_json::to_vec_pretty(&package_value("issue849audio", &wav_path)?)?,
+        serde_json::to_vec_pretty(&package_value("issue1443audio", &wav_path)?)?,
     )?;
 
     let output = Command::new(litd_game_bin())
@@ -46,27 +53,61 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .into());
     }
-    let state_bytes = fs::read(&state_path)?;
-    let state: serde_json::Value = serde_json::from_slice(&state_bytes)?;
+    let state_readback = read_runtime_state_source(&state_path)?;
+    let state: serde_json::Value = serde_json::from_slice(&state_readback.bytes)?;
     let audio = state
         .get("audio")
         .ok_or("runtime state did not contain audio")?;
+    let positional = audio_cue(audio, "snd_gate_open")?;
+    let music = audio_cue(audio, "snd_low_music")?;
+    let ambience = audio_cue(audio, "snd_forest_ambience")?;
+    let assertions = json!({
+        "triggered_count": audio["triggered_count"],
+        "cue_count": audio["cue_count"],
+        "spatial_snapshot_present": audio["spatial_snapshot"].is_object(),
+        "positional_cue_position": positional["position"],
+        "positional_cue_kind": positional["kind"],
+        "music_cue_position": music["position"],
+        "ambience_cue_position": ambience["position"],
+        "presentation_state_only": true
+    });
+    if assertions["triggered_count"] != 3
+        || assertions["cue_count"] != 3
+        || assertions["spatial_snapshot_present"] != true
+        || assertions["positional_cue_position"] != json!([4.0, 0.0, -2.0])
+        || assertions["positional_cue_kind"] != "positional_sound"
+        || assertions["music_cue_position"] != json!([0.0, 0.0, -10.0])
+        || assertions["ambience_cue_position"] != json!([-8.0, 0.0, 3.0])
+    {
+        return Err("runtime audio state did not match expected positional data".into());
+    }
+    let edges = json!({
+        "flat_file_read_rejected": edge_flat_file_read_rejected(&state_path),
+        "missing_aster_row": edge_missing_aster_row(&run.run_dir().join("missing-runtime-state-store")),
+        "file_path_rejected_as_aster_vault": edge_file_path_rejected(&run.run_dir().join("runtime-state-file.json"))?,
+    });
     let report = json!({
         "schema_version": 1,
-        "issue": 849,
+        "issue": 1443,
+        "legacy_issue": 849,
         "source_of_truth": {
             "package_path": package_path,
             "runtime_state_path": state_path,
+            "runtime_state_aster": {
+                "sha256": state_readback.sha256,
+                "bytes": state_readback.byte_len,
+                "seq": state_readback.seq,
+                "graph_rows": state_readback.graph_rows,
+                "collection": state_readback.collection,
+                "row_key": state_readback.row_key,
+                "column": state_readback.column,
+            },
             "wav_path": wav_path,
             "litd_game_stdout": String::from_utf8_lossy(&output.stdout),
         },
         "observed_audio": audio,
-        "assertions": {
-            "triggered_count": audio["triggered_count"],
-            "cue_count": audio["cue_count"],
-            "spatial_snapshot_present": audio["spatial_snapshot"].is_object(),
-            "presentation_state_only": true
-        }
+        "assertions": assertions,
+        "edges": edges
     });
     let bytes = serde_json::to_vec_pretty(&report)?;
     fs::write(&report_path, &bytes)?;
@@ -75,11 +116,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("report readback mismatch".into());
     }
     println!(
-        "ISSUE849_GAME_AUDIO_FSV report={} bytes={} sha256={} state={} wav={} stdout={}",
+        "ISSUE1443_GAME_AUDIO_FSV report={} bytes={} sha256={} state={} state_sha256={} state_seq={} state_graph_rows={} wav={} stdout={}",
         report_path.display(),
         bytes.len(),
         litd_hash::sha256_hex(&bytes),
         state_path.display(),
+        state_readback.sha256,
+        state_readback.seq,
+        state_readback.graph_rows,
         wav_path.display(),
         String::from_utf8_lossy(&output.stdout).trim()
     );
@@ -134,7 +178,7 @@ fn package_value(
         "host_uri": host_uri,
         "document": {
             "schema": "litd.lowered_document.v1",
-            "document_id": "calyx://world/issue849-runtime-audio",
+            "document_id": "calyx://world/issue1443-runtime-audio",
             "runtime_audio": {
                 "listener": {
                     "position": [0.0, 0.0, 0.0],
@@ -153,6 +197,67 @@ fn package_value(
         "asset_count": assets.len(),
         "assets": assets,
         "manifest_fingerprint": manifest_fingerprint
+    }))
+}
+
+fn read_runtime_state_source(
+    path: &Path,
+) -> Result<CalyxJsonStoreReadback, Box<dyn std::error::Error>> {
+    read_calyx_json_bytes(&runtime_state_spec(path))
+        .map_err(|error| format!("read runtime state Aster row: {error}"))?
+        .ok_or_else(|| format!("missing runtime state Aster row at {}", path.display()).into())
+}
+
+fn runtime_state_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: RUNTIME_STATE_VAULT_ID,
+        purpose: RUNTIME_STATE_VAULT_PURPOSE,
+        collection: RUNTIME_STATE_COLLECTION,
+        row_key: RUNTIME_STATE_ROW,
+        column: RUNTIME_STATE_COLUMN,
+    }
+}
+
+fn audio_cue<'a>(
+    audio: &'a serde_json::Value,
+    cue_id: &str,
+) -> Result<&'a serde_json::Value, Box<dyn std::error::Error>> {
+    audio
+        .get("cues")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|cues| cues.iter().find(|cue| cue["cue_id"] == cue_id))
+        .ok_or_else(|| format!("missing runtime audio cue {cue_id}").into())
+}
+
+fn edge_flat_file_read_rejected(path: &Path) -> serde_json::Value {
+    let error = fs::read(path).unwrap_err();
+    json!({
+        "before": "runtime state exists as Calyx Aster vault directory",
+        "after": path.is_dir(),
+        "failed_closed": true,
+        "error": error.to_string()
+    })
+}
+
+fn edge_missing_aster_row(path: &Path) -> serde_json::Value {
+    let before_exists = path.exists();
+    let error = read_runtime_state_source(path).unwrap_err().to_string();
+    json!({
+        "before_exists": before_exists,
+        "after_exists": path.exists(),
+        "failed_closed": error.contains("missing runtime state Aster row"),
+        "error": error
+    })
+}
+
+fn edge_file_path_rejected(path: &Path) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
+    fs::write(path, b"not an Aster vault")?;
+    let error = read_runtime_state_source(path).unwrap_err().to_string();
+    Ok(json!({
+        "path": path,
+        "failed_closed": error.contains("expected a Calyx Aster vault directory"),
+        "error": error
     }))
 }
 
