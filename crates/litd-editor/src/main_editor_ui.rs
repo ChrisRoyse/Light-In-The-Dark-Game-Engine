@@ -66,6 +66,8 @@ mod main_editor_status;
 mod main_editor_test_scenes;
 #[path = "main_editor_top_bar.rs"]
 mod main_editor_top_bar;
+#[path = "main_editor_triggers.rs"]
+mod main_editor_triggers;
 #[path = "main_editor_validation.rs"]
 mod main_editor_validation;
 #[path = "main_editor_vfx.rs"]
@@ -171,6 +173,9 @@ pub struct EditorShellRuntime {
     object_editor_document: EditorDocument,
     object_editor_selected_object: String,
     object_editor_last_action: String,
+    trigger_editor_project: litd_editor::trigger_editor::TriggerEditorProject,
+    trigger_editor_selected_graph: usize,
+    trigger_editor_last_action: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -298,6 +303,9 @@ impl EditorShellRuntime {
             object_editor_document: litd_editor::object_editor::issue732_base_document(),
             object_editor_selected_object: "base.unit.footman".to_string(),
             object_editor_last_action: "ready".to_string(),
+            trigger_editor_project: litd_editor::trigger_editor::issue733_sample_project()?,
+            trigger_editor_selected_graph: 0,
+            trigger_editor_last_action: "ready".to_string(),
         };
         if !runtime.asset_entries.is_empty() {
             runtime.refresh_model_previewer();
@@ -437,26 +445,34 @@ impl EditorShellRuntime {
 }
 
 fn initialize_asset_runtime(plan: &EditorShellPlan) -> Result<AssetRuntimeInit, EngineError> {
-    if plan.active_mode == EditorMode::Objects {
-        info!("editor shell runtime deferring asset vault catalog for Objects mode");
+    if matches!(plan.active_mode, EditorMode::Objects | EditorMode::Triggers) {
+        let deferred_reason = match plan.active_mode {
+            EditorMode::Objects => "not_loaded_for_objects_mode",
+            EditorMode::Triggers => "not_loaded_for_triggers_mode",
+            _ => unreachable!(),
+        };
+        info!(
+            mode = ?plan.active_mode,
+            "editor shell runtime deferring asset vault catalog for mode"
+        );
         return Ok(AssetRuntimeInit {
             selected_asset: 0,
             asset_entries: Vec::new(),
             asset_vault_record_count: 0,
             asset_vault_usable_record_count: 0,
-            asset_vault_sources: "not_loaded_for_objects_mode".to_string(),
-            asset_vault_record_types: "not_loaded_for_objects_mode".to_string(),
-            asset_vault_asset_types: "not_loaded_for_objects_mode".to_string(),
-            asset_vault_licenses: "not_loaded_for_objects_mode".to_string(),
-            asset_vault_semantic_role_counts: "not_loaded_for_objects_mode".to_string(),
+            asset_vault_sources: deferred_reason.to_string(),
+            asset_vault_record_types: deferred_reason.to_string(),
+            asset_vault_asset_types: deferred_reason.to_string(),
+            asset_vault_licenses: deferred_reason.to_string(),
+            asset_vault_semantic_role_counts: deferred_reason.to_string(),
             asset_vault_semantic_profile_count: 0,
             asset_vault_semantic_classified_profile_count: 0,
             asset_vault_semantic_unclassified_profile_count: 0,
             asset_vault_semantic_tag_count: 0,
             asset_vault_download_bytes_on_disk: 0,
             asset_vault_extraction_bytes_on_disk: 0,
-            asset_vault_issue1242_p0_status: "not_loaded_for_objects_mode",
-            asset_vault_manifests: "not_loaded_for_objects_mode".to_string(),
+            asset_vault_issue1242_p0_status: deferred_reason,
+            asset_vault_manifests: deferred_reason.to_string(),
         });
     }
 
