@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use litd_engine::{
     EngineError,
     math::{FixedVec3, Vec2, Vec3},
-    presentation::{PresentationBodyStyle, PresentationFrame},
+    presentation::{PresentationBodyStyle, PresentationEntityKind, PresentationFrame},
     render::batching::ScreenRect,
     sim::{FixedTickSim, SimBodyId, SimConfig},
     sim_replay::SimSnapshot,
@@ -472,6 +472,7 @@ fn style_for(
     })?;
     Ok(PresentationBodyStyle {
         body_id,
+        entity_kind: PresentationEntityKind::Unit,
         mesh_id: product.product_id.clone(),
         material_id: object
             .properties

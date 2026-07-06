@@ -1,7 +1,10 @@
 use crate::{
     EngineError,
     math::{FixedVec3, Vec2, Vec3},
-    presentation::{PresentationBodyStyle, extract_presentation_frame},
+    presentation::{
+        PresentationBodyStyle, PresentationEntityKind, diff_presentation_frames,
+        extract_presentation_frame,
+    },
     render::batching::{BatchingSettings, Frustum, ScreenRect, build_batch_plan},
     sim::{FixedTickSim, SimConfig},
     sim_replay::SimSnapshot,
@@ -18,6 +21,7 @@ fn rect(min_x: f32, min_y: f32, max_x: f32, max_y: f32) -> ScreenRect {
 fn style(body_id: crate::sim::SimBodyId) -> PresentationBodyStyle {
     PresentationBodyStyle {
         body_id,
+        entity_kind: PresentationEntityKind::Unit,
         mesh_id: "unit_knight".to_string(),
         material_id: "steel_gold".to_string(),
         half_extents: Vec3::splat(0.5),
@@ -94,5 +98,55 @@ fn missing_or_duplicate_style_fails_loud() {
             assert!(reason.contains("unique"));
         }
         other => panic!("expected BatchingInvalidConfig, got {other:?}"),
+    }
+}
+
+#[test]
+fn lifecycle_diff_reports_created_updated_and_destroyed_bodies() {
+    let mut sim = FixedTickSim::<4>::new(SimConfig::new(64).unwrap(), 4).unwrap();
+    let unit = sim.spawn_body(v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
+    let doodad = sim.spawn_body(v(2, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
+    let previous = extract_presentation_frame(
+        &SimSnapshot::capture(&sim),
+        &[
+            style(unit),
+            style_with_kind(doodad, PresentationEntityKind::Doodad),
+        ],
+    )
+    .unwrap();
+
+    sim.set_body_velocity(unit, v(64, 0, 0)).unwrap();
+    sim.step().unwrap();
+    sim.despawn_body(doodad).unwrap();
+    let effect = sim.spawn_body(v(4, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
+    let current = extract_presentation_frame(
+        &SimSnapshot::capture(&sim),
+        &[
+            style(unit),
+            style_with_kind(effect, PresentationEntityKind::Effect),
+        ],
+    )
+    .unwrap();
+
+    let diff = diff_presentation_frames(Some(&previous), &current).unwrap();
+
+    assert_eq!(diff.summary(), "created=1;updated=1;destroyed=1");
+    assert_eq!(diff.created[0].body_id, effect);
+    assert_eq!(diff.created[0].entity_kind, PresentationEntityKind::Effect);
+    assert_eq!(diff.updated[0].body_id, unit);
+    assert_eq!(diff.destroyed[0].body_id, doodad);
+    assert_eq!(
+        diff.destroyed[0].entity_kind,
+        PresentationEntityKind::Doodad
+    );
+}
+
+fn style_with_kind(
+    body_id: crate::sim::SimBodyId,
+    entity_kind: PresentationEntityKind,
+) -> PresentationBodyStyle {
+    PresentationBodyStyle {
+        entity_kind,
+        ..style(body_id)
     }
 }

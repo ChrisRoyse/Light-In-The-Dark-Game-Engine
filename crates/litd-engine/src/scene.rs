@@ -97,6 +97,13 @@ impl SceneGraph {
         Ok(())
     }
 
+    pub fn remove(&mut self, entity: Entity) -> Result<usize, EngineError> {
+        self.require_node(entity)?;
+        let old_parent = self.nodes[&entity].parent;
+        self.detach_from_current_parent(entity, old_parent);
+        Ok(self.remove_subtree(entity))
+    }
+
     pub fn propagate(&mut self) -> Result<ScenePropagationStats, EngineError> {
         self.propagation_index = self.propagation_index.saturating_add(1);
         let mut stats = ScenePropagationStats {
@@ -202,6 +209,18 @@ impl SceneGraph {
         } else {
             self.roots.retain(|entity| *entity != child);
         }
+    }
+
+    fn remove_subtree(&mut self, entity: Entity) -> usize {
+        let Some(node) = self.nodes.remove(&entity) else {
+            return 0;
+        };
+        self.roots.retain(|root| *root != entity);
+        1 + node
+            .children
+            .into_iter()
+            .map(|child| self.remove_subtree(child))
+            .sum::<usize>()
     }
 
     fn mark_subtree_dirty(&mut self, entity: Entity) {
@@ -342,5 +361,28 @@ mod tests {
             }
             other => panic!("expected SceneParentCycle, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn removing_node_removes_descendants_and_detaches_parent() {
+        let mut world = World::default();
+        let root = entity(&mut world);
+        let child = entity(&mut world);
+        let grandchild = entity(&mut world);
+        let mut graph = SceneGraph::default();
+        graph.insert(root, Transform::IDENTITY).unwrap();
+        graph.insert(child, Transform::IDENTITY).unwrap();
+        graph.insert(grandchild, Transform::IDENTITY).unwrap();
+        graph.set_parent(child, Some(root)).unwrap();
+        graph.set_parent(grandchild, Some(child)).unwrap();
+
+        assert_eq!(graph.remove(child).unwrap(), 2);
+
+        assert_eq!(graph.len(), 1);
+        assert_eq!(graph.children(root).unwrap(), &[]);
+        assert!(matches!(
+            graph.local_transform(child),
+            Err(EngineError::SceneNodeMissing { .. })
+        ));
     }
 }
