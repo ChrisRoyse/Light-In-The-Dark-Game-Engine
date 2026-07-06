@@ -33,6 +33,11 @@ pub(super) fn render_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroup
             storage_layout(1, wgpu::ShaderStages::FRAGMENT, true),
             storage_layout(2, wgpu::ShaderStages::FRAGMENT, true),
             storage_layout(3, wgpu::ShaderStages::FRAGMENT, true),
+            buffer_layout(
+                4,
+                wgpu::ShaderStages::FRAGMENT,
+                wgpu::BufferBindingType::Uniform,
+            ),
         ],
     })
 }
@@ -64,6 +69,7 @@ pub(super) fn render_bind_group(
     layout: &wgpu::BindGroupLayout,
     params: &wgpu::Buffer,
     lights: &wgpu::Buffer,
+    ambient: &wgpu::Buffer,
     headers: &wgpu::Buffer,
     indices: &wgpu::Buffer,
 ) -> wgpu::BindGroup {
@@ -75,6 +81,7 @@ pub(super) fn render_bind_group(
             bind(1, lights),
             bind(2, headers),
             bind(3, indices),
+            bind(4, ambient),
         ],
     })
 }
@@ -162,9 +169,9 @@ pub(super) fn color_attachment(view: &wgpu::TextureView) -> wgpu::RenderPassColo
         resolve_target: None,
         ops: wgpu::Operations {
             load: wgpu::LoadOp::Clear(wgpu::Color {
-                r: 0.012,
-                g: 0.014,
-                b: 0.022,
+                r: 0.0,
+                g: 0.0,
+                b: 0.0,
                 a: 1.0,
             }),
             store: wgpu::StoreOp::Store,

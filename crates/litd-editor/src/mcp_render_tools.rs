@@ -6,7 +6,7 @@ use litd_engine::{
     EngineError,
     math::Vec3,
     render::{
-        lighting::{ClusterGrid, RenderLight},
+        lighting::{AmbientLight, ClusterGrid, RenderLight},
         material::PbrMaterial,
         post::{PostProcessSettings, build_post_process_plan},
     },
@@ -105,6 +105,7 @@ pub struct RenderMaterialBinding {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RenderLightingPlan {
     pub cluster_grid: ClusterGrid,
+    pub ambient: AmbientLight,
     pub lights: Vec<RenderLight>,
 }
 
@@ -253,6 +254,11 @@ fn set_lighting_animation_post(
             "state_path": state_readback.path,
             "state_sha256": state_readback.sha256,
             "light_count": state_readback.light_count,
+            "ambient_name": state_readback
+                .state
+                .lighting
+                .as_ref()
+                .map(|lighting| lighting.ambient.name.clone()),
             "directional_light_count": assignment.directional_count(),
             "cluster_count": assignment.cluster_count(),
             "non_empty_cluster_count": assignment.non_empty_cluster_count(),
@@ -320,6 +326,11 @@ fn read_render(
             "state": state_readback.state,
             "material_count": state_readback.material_count,
             "light_count": state_readback.light_count,
+            "ambient_name": state_readback
+                .state
+                .lighting
+                .as_ref()
+                .map(|lighting| lighting.ambient.name.clone()),
             "animation_clip_count": state_readback.animation_clip_count,
             "scene_layer_count": state_readback.scene_layer_count,
             "scene_placement_count": state_readback.scene_placement_count,

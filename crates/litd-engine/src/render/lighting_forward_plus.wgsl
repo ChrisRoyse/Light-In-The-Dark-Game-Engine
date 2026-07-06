@@ -33,6 +33,10 @@ struct ClusterHeader {
     offset_count_clipped_pad: vec4<u32>,
 };
 
+struct AmbientLight {
+    color_intensity: vec4<f32>,
+};
+
 @group(0) @binding(0) var<uniform> compute_params: ClusterParams;
 @group(0) @binding(1) var<storage, read> compute_clusters: array<ClusterBounds>;
 @group(0) @binding(2) var<storage, read> compute_lights: array<LightRecord>;
@@ -43,6 +47,7 @@ struct ClusterHeader {
 @group(1) @binding(1) var<storage, read> shade_lights: array<LightRecord>;
 @group(1) @binding(2) var<storage, read> shade_headers: array<ClusterHeader>;
 @group(1) @binding(3) var<storage, read> shade_light_indices: array<u32>;
+@group(1) @binding(4) var<uniform> shade_ambient: AmbientLight;
 
 fn litd_sphere_intersects_cluster(center: vec3<f32>, radius: f32, bounds: ClusterBounds) -> bool {
     let closest = clamp(center, bounds.min_pad.xyz, bounds.max_pad.xyz);
@@ -117,7 +122,7 @@ fn litd_cluster_index_from_uv(uv: vec2<f32>) -> u32 {
 
 @fragment
 fn litd_forward_plus_fs(input: VertexOut) -> @location(0) vec4<f32> {
-    var color = vec3<f32>(0.012, 0.014, 0.022);
+    var color = shade_ambient.color_intensity.rgb * shade_ambient.color_intensity.w;
 
     for (var light_index = 0u; light_index < shade_params.light_count; light_index = light_index + 1u) {
         let light = shade_lights[light_index];

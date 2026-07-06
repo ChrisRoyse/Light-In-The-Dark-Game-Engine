@@ -91,6 +91,8 @@ fn day_night_lighting_outputs_primary_sun_and_local_point_spot() {
     assert!(matches!(plan.lights[1].kind, LightKind::Point { .. }));
     assert!(matches!(plan.lights[2].kind, LightKind::Spot { .. }));
     assert!(plan.primary_intensity > 0.5);
+    assert_eq!(plan.ambient_light.name, "ambient_day");
+    assert_eq!(plan.lighting_rig().unwrap().ambient, plan.ambient_light);
     assert!(plan.fog_max >= 0.58);
 }
 
@@ -148,5 +150,27 @@ fn day_night_lighting_fails_loud_on_bad_inputs() {
             assert_eq!(field, "local_lights[0].kind");
         }
         other => panic!("expected local directional rejection, got {other:?}"),
+    }
+}
+
+#[test]
+fn ambient_light_fails_loud_on_invalid_fields() {
+    for (ambient, field) in [
+        (AmbientLight::new("", Vec3::ONE, 1.0), "ambient.name"),
+        (
+            AmbientLight::new("bad_color", Vec3::new(-0.1, 0.0, 0.0), 1.0),
+            "ambient.color",
+        ),
+        (
+            AmbientLight::new("bad_intensity", Vec3::ONE, -0.1),
+            "ambient.intensity",
+        ),
+    ] {
+        match LightingRig::new(ambient, Vec::new()) {
+            Err(EngineError::ClusteredLightingInvalidConfig { field: actual, .. }) => {
+                assert_eq!(actual, field);
+            }
+            other => panic!("expected invalid ambient {field}, got {other:?}"),
+        }
     }
 }

@@ -3,7 +3,7 @@ use std::{fs, path::Path};
 use litd_engine::{
     math::Vec3,
     render::{
-        lighting::{ClusterGrid, RenderLight},
+        lighting::{AmbientLight, ClusterGrid, RenderLight},
         post::PostProcessSettings,
     },
 };
@@ -62,6 +62,7 @@ fn issue923_render_mcp_tools_write_and_read_real_state() {
     )
     .unwrap();
     assert_eq!(lighting.result["light_count"], 3);
+    assert_eq!(lighting.result["ambient_name"], "ambient_moonlit_preview");
     assert_eq!(lighting.result["animation_clip_count"], 2);
 
     let scene = call_mcp_render_tool(
@@ -84,6 +85,7 @@ fn issue923_render_mcp_tools_write_and_read_real_state() {
     let read = call_mcp_render_tool(READ_RENDER_TOOL, json!({ "state_path": state_path })).unwrap();
     assert_eq!(read.result["material_count"], 1);
     assert_eq!(read.result["light_count"], 3);
+    assert_eq!(read.result["ambient_name"], "ambient_moonlit_preview");
     assert_eq!(read.result["scene_placement_count"], 2);
 
     let after = state(&state_path, &material_ledger);
@@ -186,6 +188,11 @@ fn sample_lighting() -> RenderLightingPlan {
             Vec3::new(-8.0, -4.0, 0.0),
             Vec3::new(8.0, 8.0, 12.0),
             8,
+        ),
+        ambient: AmbientLight::new(
+            "ambient_moonlit_preview",
+            Vec3::new(0.050, 0.076, 0.120),
+            0.22,
         ),
         lights: vec![
             RenderLight::directional("moon key", Vec3::new(-0.3, -0.8, -0.4), Vec3::ONE, 2.2),

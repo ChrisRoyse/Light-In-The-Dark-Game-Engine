@@ -9,7 +9,7 @@ use litd_editor::mcp_render_tools::{
 use litd_engine::{
     math::Vec3,
     render::{
-        lighting::{ClusterGrid, RenderLight},
+        lighting::{AmbientLight, ClusterGrid, RenderLight},
         post::PostProcessSettings,
     },
 };
@@ -206,6 +206,11 @@ fn sample_lighting() -> RenderLightingPlan {
             Vec3::new(-8.0, -4.0, 0.0),
             Vec3::new(8.0, 8.0, 12.0),
             8,
+        ),
+        ambient: AmbientLight::new(
+            "ambient_moonlit_preview",
+            Vec3::new(0.050, 0.076, 0.120),
+            0.22,
         ),
         lights: vec![
             RenderLight::directional("moon key", Vec3::new(-0.3, -0.8, -0.4), Vec3::ONE, 2.2),

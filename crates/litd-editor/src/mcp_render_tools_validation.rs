@@ -25,6 +25,7 @@ pub(super) fn validate_material_binding(
 pub(super) fn validate_lighting_plan(
     lighting: &RenderLightingPlan,
 ) -> Result<litd_engine::render::lighting::ClusteredLightAssignment, EngineError> {
+    lighting.ambient.validate()?;
     if lighting.lights.is_empty() {
         return Err(invalid_mcp_render(
             "lighting.lights",

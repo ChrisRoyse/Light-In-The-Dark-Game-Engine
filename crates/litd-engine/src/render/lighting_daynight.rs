@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{EngineError, math::Vec3};
 
-use super::{LightKind, RenderLight};
+use super::{AmbientLight, LightKind, LightingRig, RenderLight};
 
 pub const DEFAULT_TIME_OF_DAY_HOURS: f32 = 14.0;
 
@@ -120,6 +120,7 @@ pub struct DayNightLightingPlan {
     pub primary_direction_to_light: Vec3,
     pub primary_color: Vec3,
     pub primary_intensity: f32,
+    pub ambient_light: AmbientLight,
     pub ambient_color: Vec3,
     pub ambient_intensity: f32,
     pub fog_color: Vec3,
@@ -148,6 +149,10 @@ impl DayNightLightingPlan {
             self.primary_direction_to_light.y,
             self.primary_direction_to_light.z
         )
+    }
+
+    pub fn lighting_rig(&self) -> Result<LightingRig, EngineError> {
+        LightingRig::new(self.ambient_light.clone(), self.lights.clone())
     }
 }
 
@@ -201,6 +206,12 @@ pub fn build_day_night_lighting_plan(
         + input.weather.fog_density * 0.32
         + input.weather.precipitation * 0.10)
         .clamp(0.0, 0.92);
+    let ambient_light = AmbientLight::new(
+        format!("ambient_{}", phase.label()),
+        ambient_color,
+        ambient_intensity,
+    );
+    ambient_light.validate()?;
 
     let primary = RenderLight::directional(
         &primary_light_name,
@@ -225,6 +236,7 @@ pub fn build_day_night_lighting_plan(
         primary_direction_to_light,
         primary_color,
         primary_intensity,
+        ambient_light,
         ambient_color,
         ambient_intensity,
         fog_color,
