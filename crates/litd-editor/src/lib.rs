@@ -68,6 +68,7 @@ pub mod render_budget_governance;
 mod row_safe_ledger_id;
 pub mod scenario;
 pub mod scenario_availability;
+pub mod scene_composition;
 pub mod schema_forms;
 pub mod semantic_authoring_ops;
 pub mod shell;

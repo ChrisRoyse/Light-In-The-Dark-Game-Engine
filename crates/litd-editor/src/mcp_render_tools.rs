@@ -175,6 +175,8 @@ pub struct RenderScenePlacement {
     pub placement_id: String,
     pub asset_id: String,
     pub layer_id: String,
+    #[serde(default)]
+    pub parent_placement_id: Option<String>,
     pub translation: Vec3,
     pub rotation_y_rad: f32,
     pub scale: Vec3,
@@ -326,6 +328,7 @@ fn compose_scene(
             "scene_id": scene_id,
             "scene_layer_count": state_readback.scene_layer_count,
             "scene_placement_count": state_readback.scene_placement_count,
+            "scene_parented_placement_count": state_readback.scene_parented_placement_count,
             "material_assignment_count": state_readback.material_assignment_count
         }),
         Some(state_readback),
@@ -358,6 +361,7 @@ fn read_render(
             "animation_clip_count": state_readback.animation_clip_count,
             "scene_layer_count": state_readback.scene_layer_count,
             "scene_placement_count": state_readback.scene_placement_count,
+            "scene_parented_placement_count": state_readback.scene_parented_placement_count,
             "material_assignment_count": state_readback.material_assignment_count,
             "shader_gallery_material_count": state_readback.shader_gallery_material_count,
             "shader_gallery_selected_preset": state_readback.shader_gallery_selected_preset,

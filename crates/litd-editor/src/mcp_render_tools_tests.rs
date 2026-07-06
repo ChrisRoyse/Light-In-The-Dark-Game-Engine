@@ -117,6 +117,7 @@ fn issue923_render_mcp_tools_write_and_read_real_state() {
     assert_eq!(read.result["light_count"], 3);
     assert_eq!(read.result["ambient_name"], "ambient_moonlit_preview");
     assert_eq!(read.result["scene_placement_count"], 2);
+    assert_eq!(read.result["scene_parented_placement_count"], 1);
     assert_eq!(read.result["shader_gallery_selected_preset"], "force_field");
     assert_eq!(
         read.result["shader_gallery_custom_wgsl_id"],
@@ -196,6 +197,31 @@ fn issue923_render_mcp_tools_edges_fail_closed_without_writing() {
             .to_string()
             .contains("scene.assignment.material_id")
     );
+
+    let bad_parent_ledger = root.join("bad-scene-parent-ledger.json");
+    let before_parent = state(&state_path, &bad_parent_ledger);
+    let mut bad_parent_scene = sample_scene();
+    bad_parent_scene.placements[1].parent_placement_id =
+        Some("placement.issue923.rune_plinth".to_string());
+    let bad_parent = call_mcp_render_tool(
+        COMPOSE_SCENE_TOOL,
+        json!({
+            "state_path": state_path,
+            "state_id": "issue923-render-state",
+            "ledger_path": bad_parent_ledger,
+            "ledger_id": "issue923-bad-scene-parent",
+            "request_id": "issue923-bad-scene-parent",
+            "requested_by": "litd-editor-issue923-test",
+            "composition": bad_parent_scene
+        }),
+    )
+    .unwrap_err();
+    let after_parent = state(&state_path, &bad_parent_ledger);
+    println!(
+        "issue923 scene parent before={before_parent} after={after_parent} error={bad_parent}"
+    );
+    assert_eq!(before_parent, after_parent);
+    assert!(bad_parent.to_string().contains("scene.parent_placement_id"));
 
     let bad_shader_ledger = root.join("bad-shader-ledger.json");
     let before_shader = state(&state_path, &bad_shader_ledger);
@@ -317,6 +343,7 @@ fn sample_scene() -> RenderSceneComposition {
                 placement_id: "placement.issue923.hero_helm".to_string(),
                 asset_id: "asset.issue923.hero_helm".to_string(),
                 layer_id: "layer.preview.props".to_string(),
+                parent_placement_id: Some("placement.issue923.rune_plinth".to_string()),
                 translation: Vec3::new(0.0, 1.2, 0.0),
                 rotation_y_rad: 0.75,
                 scale: Vec3::splat(1.0),
@@ -325,6 +352,7 @@ fn sample_scene() -> RenderSceneComposition {
                 placement_id: "placement.issue923.rune_plinth".to_string(),
                 asset_id: "asset.issue923.rune_plinth".to_string(),
                 layer_id: "layer.preview.props".to_string(),
+                parent_placement_id: None,
                 translation: Vec3::new(0.0, 0.0, 0.0),
                 rotation_y_rad: 0.0,
                 scale: Vec3::new(1.4, 0.35, 1.4),

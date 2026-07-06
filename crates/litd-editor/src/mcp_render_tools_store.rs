@@ -74,6 +74,7 @@ pub struct McpRenderStateReadback {
     pub animation_clip_count: usize,
     pub scene_layer_count: usize,
     pub scene_placement_count: usize,
+    pub scene_parented_placement_count: usize,
     pub material_assignment_count: usize,
     pub shader_gallery_material_count: usize,
     pub shader_gallery_selected_preset: Option<String>,
@@ -316,6 +317,17 @@ pub fn read_mcp_render_state(
             .scene
             .as_ref()
             .map(|scene| scene.placements.len())
+            .unwrap_or(0),
+        scene_parented_placement_count: state
+            .scene
+            .as_ref()
+            .map(|scene| {
+                scene
+                    .placements
+                    .iter()
+                    .filter(|placement| placement.parent_placement_id.is_some())
+                    .count()
+            })
             .unwrap_or(0),
         material_assignment_count: state
             .scene
