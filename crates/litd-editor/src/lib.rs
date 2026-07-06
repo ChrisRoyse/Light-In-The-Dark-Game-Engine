@@ -72,6 +72,7 @@ pub mod spatial_audio_emitters;
 pub mod structured_capability_coverage;
 pub mod temporal_content;
 pub mod terrain_advanced_tools;
+pub mod terrain_authoring;
 pub mod terrain_bulk_ops;
 mod terrain_bulk_types;
 pub mod terrain_heightmap;
