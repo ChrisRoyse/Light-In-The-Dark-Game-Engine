@@ -60,11 +60,32 @@ fn bind_accepts_ipv6_loopback() {
 }
 
 #[test]
-fn from_config_requires_mtls_block() {
+fn plaintext_bind_refuses_non_loopback_address() {
+    let Err(error) =
+        CalyxMcpServer::bind_loopback_plaintext("0.0.0.0:7700".parse().unwrap(), dispatcher())
+    else {
+        panic!("non-loopback plaintext bind must fail");
+    };
+    assert_eq!(error.code(), "CALYX_DAEMON_BIND_FAILED");
+    assert!(error.to_string().contains("0.0.0.0:7700"));
+}
+
+#[test]
+fn plaintext_bind_accepts_ipv4_loopback() {
+    let server =
+        CalyxMcpServer::bind_loopback_plaintext("127.0.0.1:0".parse().unwrap(), dispatcher())
+            .unwrap();
+    assert!(server.local_addr().unwrap().ip().is_loopback());
+}
+
+#[test]
+fn from_config_requires_mcp_transport() {
     let cfg = CalyxConfig {
         bind_addr: "127.0.0.1:7700".parse().unwrap(),
         mcp_bind_addr: Some("127.0.0.1:0".parse().unwrap()),
+        mcp_loopback_plaintext: false,
         vault_path: "/v".into(),
+        registry_path: "/r".into(),
         vram_budget_mib: 8192,
         log_dir: "/l".into(),
         health_log_path: "/h".into(),
@@ -74,10 +95,11 @@ fn from_config_requires_mtls_block() {
         learner_origin: None,
     };
     let Err(error) = CalyxMcpServer::from_config(&cfg, dispatcher()) else {
-        panic!("from_config must require mcp_mtls");
+        panic!("from_config must require an MCP transport");
     };
     assert_eq!(error.code(), "CALYX_TLS_CONFIG_INVALID");
     assert!(error.to_string().contains("mcp_mtls"));
+    assert!(error.to_string().contains("mcp_loopback_plaintext"));
 }
 
 #[test]
@@ -85,7 +107,9 @@ fn from_config_requires_mcp_bind_addr() {
     let cfg = CalyxConfig {
         bind_addr: "127.0.0.1:7700".parse().unwrap(),
         mcp_bind_addr: None,
+        mcp_loopback_plaintext: false,
         vault_path: "/v".into(),
+        registry_path: "/r".into(),
         vram_budget_mib: 8192,
         log_dir: "/l".into(),
         health_log_path: "/h".into(),
@@ -106,7 +130,9 @@ fn from_config_binds_when_mtls_present() {
     let cfg = CalyxConfig {
         bind_addr: "127.0.0.1:7700".parse().unwrap(),
         mcp_bind_addr: Some("127.0.0.1:0".parse().unwrap()),
+        mcp_loopback_plaintext: false,
         vault_path: "/v".into(),
+        registry_path: "/r".into(),
         vram_budget_mib: 8192,
         log_dir: "/l".into(),
         health_log_path: "/h".into(),
@@ -117,6 +143,49 @@ fn from_config_binds_when_mtls_present() {
     };
     let server = CalyxMcpServer::from_config(&cfg, dispatcher()).unwrap();
     assert!(server.local_addr().unwrap().ip().is_loopback());
+}
+
+#[test]
+fn from_config_binds_when_loopback_plaintext_enabled() {
+    let cfg = CalyxConfig {
+        bind_addr: "127.0.0.1:7700".parse().unwrap(),
+        mcp_bind_addr: Some("127.0.0.1:0".parse().unwrap()),
+        mcp_loopback_plaintext: true,
+        vault_path: "/v".into(),
+        registry_path: "/r".into(),
+        vram_budget_mib: 8192,
+        log_dir: "/l".into(),
+        health_log_path: "/h".into(),
+        tei_endpoints: Vec::new(),
+        healthcheck_timeout_secs: 30,
+        mcp_mtls: None,
+        learner_origin: None,
+    };
+    let server = CalyxMcpServer::from_config(&cfg, dispatcher()).unwrap();
+    assert!(server.local_addr().unwrap().ip().is_loopback());
+}
+
+#[test]
+fn from_config_rejects_ambiguous_mtls_and_plaintext() {
+    let cfg = CalyxConfig {
+        bind_addr: "127.0.0.1:7700".parse().unwrap(),
+        mcp_bind_addr: Some("127.0.0.1:0".parse().unwrap()),
+        mcp_loopback_plaintext: true,
+        vault_path: "/v".into(),
+        registry_path: "/r".into(),
+        vram_budget_mib: 8192,
+        log_dir: "/l".into(),
+        health_log_path: "/h".into(),
+        tei_endpoints: Vec::new(),
+        healthcheck_timeout_secs: 30,
+        mcp_mtls: Some(mtls_config()),
+        learner_origin: None,
+    };
+    let Err(error) = CalyxMcpServer::from_config(&cfg, dispatcher()) else {
+        panic!("ambiguous MCP transport must fail closed");
+    };
+    assert_eq!(error.code(), "CALYX_DAEMON_CONFIG_INVALID");
+    assert!(error.to_string().contains("mutually exclusive"));
 }
 
 #[test]

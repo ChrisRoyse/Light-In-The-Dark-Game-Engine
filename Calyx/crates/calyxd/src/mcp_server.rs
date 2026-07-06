@@ -1,9 +1,11 @@
-//! Loopback-only mTLS MCP-over-socket transport for `calyxd` (PH65 · T05).
+//! Loopback-only MCP-over-socket transport for `calyxd` (PH65 · T05).
 //!
 //! This module is *transport*, not protocol: it owns the length-prefixed
-//! framing on a loopback TCP socket, requires a verified client certificate,
-//! then hands each decoded JSON-RPC request to a shared [`calyx_mcp::McpServer`]
-//! with an [`calyx_core::AuthN::MtlsToken`] identity.
+//! framing on a loopback TCP socket, then hands each decoded JSON-RPC request to
+//! a shared [`calyx_mcp::McpServer`] with a concrete caller identity. Production
+//! ingress uses mTLS and [`calyx_core::AuthN::MtlsToken`]. Explicit local-only
+//! loopback plaintext uses [`calyx_core::AuthN::InProcess`] so mutating tools
+//! still pass through the no-anonymous-write gate.
 //!
 //! ## Why std threads, not tokio
 //! The whole workspace is synchronous — there is no tokio dependency anywhere.
@@ -12,15 +14,17 @@
 //! same grain rather than dragging in an async runtime for one accept loop.
 //!
 //! ## Wire format
-//! After the TLS handshake, each message is a 4-byte big-endian `u32` length
-//! prefix followed by exactly that many bytes of UTF-8 JSON. A length over
+//! After the transport handshake, if any, each message is a 4-byte big-endian
+//! `u32` length prefix followed by exactly that many bytes of UTF-8 JSON. A length over
 //! [`MAX_FRAME_BYTES`] is refused before allocation and closes the connection.
 //!
 //! ## Fail-closed posture
 //! - Non-loopback bind → [`DaemonError::bind_failed`] (`CALYX_DAEMON_BIND_FAILED`);
 //!   the server never starts.
-//! - Missing/invalid `mcp_mtls` config or absent client cert →
-//!   [`CALYX_TLS_CONFIG_INVALID`] / TLS handshake failure before dispatch.
+//! - Missing/ambiguous MCP transport config → `CALYX_DAEMON_CONFIG_INVALID` or
+//!   [`CALYX_TLS_CONFIG_INVALID`] before bind.
+//! - Missing/invalid `mcp_mtls` config or absent client cert on the mTLS
+//!   transport → [`CALYX_TLS_CONFIG_INVALID`] / TLS handshake failure before dispatch.
 //! - Oversized/garbage frame prefix → [`CALYX_DAEMON_FRAME_INVALID`], connection
 //!   closed (the byte stream can no longer be trusted).
 //! - Malformed JSON inside a valid frame → a JSON-RPC error response is written
@@ -66,6 +70,8 @@ const IO_TIMEOUT: Duration = Duration::from_secs(5);
 /// accept thread returns and the process proceeds to exit.
 const DRAIN_TIMEOUT: Duration = Duration::from_secs(5);
 
+const LOCAL_LOOPBACK_HOST_APP_ID: &str = "calyxd-loopback-plaintext";
+
 /// One decoded frame, or a clean end-of-stream at a frame boundary.
 #[derive(Debug)]
 enum FrameRead {
@@ -85,9 +91,15 @@ enum FrameRead {
 pub struct CalyxMcpServer {
     listener: TcpListener,
     dispatcher: Arc<McpServer>,
-    tls_config: Arc<ServerConfig>,
+    transport: McpTransport,
     shutdown: Arc<AtomicBool>,
     active: Arc<AtomicUsize>,
+}
+
+#[derive(Clone)]
+enum McpTransport {
+    Mtls(Arc<ServerConfig>),
+    LoopbackPlaintext { authn: AuthN },
 }
 
 impl CalyxMcpServer {
@@ -99,18 +111,33 @@ impl CalyxMcpServer {
         dispatcher: Arc<McpServer>,
         mtls: MtlsConfig,
     ) -> Result<Self, DaemonError> {
-        if !addr.ip().is_loopback() {
-            return Err(DaemonError::bind_failed(format!(
-                "refused non-loopback bind address {addr}; calyxd MCP serves loopback only"
-            )));
-        }
         let tls_config = tls::build_server_config(&mtls)?;
-        let listener = TcpListener::bind(addr)
-            .map_err(|error| DaemonError::bind_failed(format!("bind {addr}: {error}")))?;
+        let listener = bind_loopback_listener(addr)?;
         Ok(Self {
             listener,
             dispatcher,
-            tls_config,
+            transport: McpTransport::Mtls(tls_config),
+            shutdown: Arc::new(AtomicBool::new(false)),
+            active: Arc::new(AtomicUsize::new(0)),
+        })
+    }
+
+    /// Binds a trusted local-only plaintext MCP socket. This is only valid for
+    /// loopback addresses and attaches an in-process daemon identity to every
+    /// request; it is not anonymous MCP.
+    pub fn bind_loopback_plaintext(
+        addr: SocketAddr,
+        dispatcher: Arc<McpServer>,
+    ) -> Result<Self, DaemonError> {
+        let listener = bind_loopback_listener(addr)?;
+        Ok(Self {
+            listener,
+            dispatcher,
+            transport: McpTransport::LoopbackPlaintext {
+                authn: AuthN::InProcess {
+                    host_app_id: LOCAL_LOOPBACK_HOST_APP_ID.to_string(),
+                },
+            },
             shutdown: Arc::new(AtomicBool::new(false)),
             active: Arc::new(AtomicUsize::new(0)),
         })
@@ -124,12 +151,16 @@ impl CalyxMcpServer {
                 "mcp_bind_addr is required before calyxd MCP can accept network connections",
             )
         })?;
-        let mtls = cfg.mcp_mtls.clone().ok_or_else(|| {
-            DaemonError::tls_config_invalid(
-                "mcp_mtls is required before calyxd MCP can accept network connections",
-            )
-        })?;
-        Self::bind(addr, dispatcher, mtls)
+        match (cfg.mcp_mtls.clone(), cfg.mcp_loopback_plaintext) {
+            (Some(_), true) => Err(DaemonError::config_invalid(
+                "mcp_loopback_plaintext and mcp_mtls are mutually exclusive; choose exactly one MCP transport",
+            )),
+            (Some(mtls), false) => Self::bind(addr, dispatcher, mtls),
+            (None, true) => Self::bind_loopback_plaintext(addr, dispatcher),
+            (None, false) => Err(DaemonError::tls_config_invalid(
+                "mcp_mtls or mcp_loopback_plaintext is required before calyxd MCP can accept network connections",
+            )),
+        }
     }
 
     /// The actually-bound address (resolves an OS-assigned port when `:0`).
@@ -164,11 +195,16 @@ impl CalyxMcpServer {
                     }
                     self.active.fetch_add(1, Ordering::SeqCst);
                     let dispatcher = Arc::clone(&self.dispatcher);
-                    let tls_config = Arc::clone(&self.tls_config);
+                    let transport = self.transport.clone();
                     let active = Arc::clone(&self.active);
                     std::thread::spawn(move || {
-                        let outcome = catch_unwind(AssertUnwindSafe(|| {
-                            tls::serve_connection(stream, &dispatcher, tls_config)
+                        let outcome = catch_unwind(AssertUnwindSafe(|| match transport {
+                            McpTransport::Mtls(tls_config) => {
+                                tls::serve_connection(stream, &dispatcher, tls_config)
+                            }
+                            McpTransport::LoopbackPlaintext { authn } => {
+                                serve_loopback_plaintext_connection(stream, &dispatcher, authn)
+                            }
                         }));
                         active.fetch_sub(1, Ordering::SeqCst);
                         match outcome {
@@ -200,6 +236,16 @@ impl CalyxMcpServer {
         }
         Ok(())
     }
+}
+
+fn bind_loopback_listener(addr: SocketAddr) -> Result<TcpListener, DaemonError> {
+    if !addr.ip().is_loopback() {
+        return Err(DaemonError::bind_failed(format!(
+            "refused non-loopback bind address {addr}; calyxd MCP serves loopback only"
+        )));
+    }
+    TcpListener::bind(addr)
+        .map_err(|error| DaemonError::bind_failed(format!("bind {addr}: {error}")))
 }
 
 /// Stops a running [`CalyxMcpServer`] and reports live connection count.
@@ -263,6 +309,20 @@ fn serve_stream(
             }
         }
     }
+}
+
+fn serve_loopback_plaintext_connection(
+    mut stream: TcpStream,
+    dispatcher: &McpServer,
+    authn: AuthN,
+) -> Result<(), String> {
+    stream
+        .set_read_timeout(Some(IO_TIMEOUT))
+        .map_err(|error| format!("set read timeout: {error}"))?;
+    stream
+        .set_write_timeout(Some(IO_TIMEOUT))
+        .map_err(|error| format!("set write timeout: {error}"))?;
+    serve_stream(&mut stream, dispatcher, Some(&authn))
 }
 
 trait ReadWrite: Read + Write {}
