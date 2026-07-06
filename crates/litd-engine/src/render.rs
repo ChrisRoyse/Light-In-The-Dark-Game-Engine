@@ -10,6 +10,7 @@ pub mod lighting;
 pub mod material;
 pub mod morphing;
 pub mod post;
+pub mod primitive;
 pub mod reference;
 pub mod screen_space;
 pub mod shader;

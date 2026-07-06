@@ -1,6 +1,6 @@
 //! Real render MCP tool dispatch over the shared Rust/wgpu render capability layer.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use litd_engine::{
     EngineError,
@@ -11,16 +11,20 @@ use litd_engine::{
         post::{PostProcessSettings, build_post_process_plan},
     },
 };
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::mcp_tools::{McpDomainTool, default_mcp_domain_toolset_manifest};
+use crate::mcp_tools::McpDomainTool;
 
 use self::mcp_render_tools_store::{
-    McpRenderToolLedgerReadback, McpRenderToolRecord, load_or_create_mcp_render_state,
-    write_mcp_render_state, write_mcp_render_tool_ledger,
+    McpRenderToolLedgerReadback, load_or_create_mcp_render_state, write_mcp_render_state,
+    write_mcp_render_tool_ledger,
 };
 
+#[path = "mcp_render_tools_helpers.rs"]
+mod mcp_render_tools_helpers;
+#[path = "mcp_render_tools_primitives.rs"]
+mod mcp_render_tools_primitives;
 #[path = "mcp_render_tools_shader_gallery.rs"]
 mod mcp_render_tools_shader_gallery;
 #[path = "mcp_render_tools_store.rs"]
@@ -28,6 +32,12 @@ mod mcp_render_tools_store;
 #[path = "mcp_render_tools_validation.rs"]
 mod mcp_render_tools_validation;
 
+use mcp_render_tools_helpers::{
+    invalid_mcp_render, output, parse_args, render_record, render_route, validate_mutating_route,
+    validate_mutation_paths, validate_path,
+};
+use mcp_render_tools_primitives::set_primitive_gallery;
+pub use mcp_render_tools_primitives::{SET_PRIMITIVE_GALLERY_TOOL, SetPrimitiveGalleryArgs};
 use mcp_render_tools_shader_gallery::set_shader_gallery;
 pub use mcp_render_tools_shader_gallery::{SET_SHADER_GALLERY_TOOL, SetShaderGalleryArgs};
 pub use mcp_render_tools_store::{
@@ -38,7 +48,7 @@ pub use mcp_render_tools_store::{
 pub use mcp_render_tools_validation::sample_issue923_material;
 use mcp_render_tools_validation::{
     validate_animation_binding, validate_lighting_plan, validate_material_binding,
-    validate_scene_composition, validate_single_line,
+    validate_scene_composition,
 };
 
 pub const SET_PBR_MATERIAL_TOOL: &str = "litd.engine.render.set_pbr_material";
@@ -180,6 +190,7 @@ pub fn call_mcp_render_tool(
         SET_LIGHTING_ANIMATION_POST_TOOL => set_lighting_animation_post(route, arguments),
         COMPOSE_SCENE_TOOL => compose_scene(route, arguments),
         SET_SHADER_GALLERY_TOOL => set_shader_gallery(route, arguments),
+        SET_PRIMITIVE_GALLERY_TOOL => set_primitive_gallery(route, arguments),
         READ_RENDER_TOOL => read_render(route, arguments),
         other => Err(invalid_mcp_render(
             "tool_name",
@@ -342,143 +353,21 @@ fn read_render(
             "material_assignment_count": state_readback.material_assignment_count,
             "shader_gallery_material_count": state_readback.shader_gallery_material_count,
             "shader_gallery_selected_preset": state_readback.shader_gallery_selected_preset,
-            "shader_gallery_custom_wgsl_id": state_readback.shader_gallery_custom_wgsl_id
+            "shader_gallery_custom_wgsl_id": state_readback.shader_gallery_custom_wgsl_id,
+            "primitive_gallery_count": state_readback.primitive_gallery_count,
+            "primitive_gallery_selected_id": state_readback.primitive_gallery_selected_id,
+            "primitive_gallery_topology_ids": state_readback.primitive_gallery_topology_ids,
+            "primitive_gallery_total_vertex_count": state_readback.primitive_gallery_total_vertex_count,
+            "primitive_gallery_total_index_count": state_readback.primitive_gallery_total_index_count
         }),
         Some(state_readback),
         None,
     ))
 }
 
-pub(super) fn output(
-    route: McpDomainTool,
-    source_of_truth: &str,
-    result: Value,
-    state_readback: Option<McpRenderStateReadback>,
-    ledger_readback: Option<McpRenderToolLedgerReadback>,
-) -> McpRenderToolCallOutput {
-    McpRenderToolCallOutput {
-        tool_name: route.tool_name,
-        operation_id: route.operation_id,
-        source_of_truth: source_of_truth.to_string(),
-        result,
-        state_readback,
-        ledger_readback,
-    }
-}
-
-pub(super) fn render_record(
-    request_id: &str,
-    requested_by: &str,
-    route: &McpDomainTool,
-    state_path: &Path,
-    state: &McpRenderStateReadback,
-    action_summary: &str,
-    affected_material_ids: Vec<String>,
-    post_pass_count: Option<usize>,
-) -> Result<McpRenderToolRecord, EngineError> {
-    validate_single_line("request_id", request_id)?;
-    validate_single_line("requested_by", requested_by)?;
-    Ok(McpRenderToolRecord {
-        request_id: request_id.to_string(),
-        requested_by: requested_by.to_string(),
-        tool_name: route.tool_name.clone(),
-        operation_id: route.operation_id.clone(),
-        state_path: state_path.display().to_string(),
-        state_sha256: state.sha256.clone(),
-        state_bytes: state.bytes,
-        state_update_count: state.state.update_count,
-        action_summary: action_summary.to_string(),
-        affected_material_ids,
-        light_count: state.light_count,
-        animation_clip_count: state.animation_clip_count,
-        scene_id: state
-            .state
-            .scene
-            .as_ref()
-            .map(|scene| scene.scene_id.clone()),
-        scene_placement_count: state.scene_placement_count,
-        post_pass_count,
-        shader_gallery_selected_preset: state.shader_gallery_selected_preset.clone(),
-        shader_gallery_material_count: state.shader_gallery_material_count,
-        custom_wgsl_shader_id: state.shader_gallery_custom_wgsl_id.clone(),
-    })
-}
-
-fn render_route(tool_name: &str) -> Result<McpDomainTool, EngineError> {
-    let manifest = default_mcp_domain_toolset_manifest()?;
-    let domain = manifest
-        .domains
-        .into_iter()
-        .find(|domain| domain.domain_id == "render_materials")
-        .ok_or_else(|| invalid_mcp_render("domain", "missing render_materials domain"))?;
-    domain
-        .tools
-        .into_iter()
-        .find(|tool| tool.tool_name == tool_name)
-        .ok_or_else(|| {
-            invalid_mcp_render(
-                "tool_name",
-                format!("{tool_name} is not registered in render_materials"),
-            )
-        })
-}
-
-pub(super) fn validate_mutating_route(route: &McpDomainTool) -> Result<(), EngineError> {
-    if !route.mutates_state
-        || !route.requires_lowering
-        || !route.requires_ward
-        || !route.records_ledger
-        || route.fsv_readback_tool_name != READ_RENDER_TOOL
-    {
-        return Err(invalid_mcp_render(
-            "route",
-            format!("{} is not a guarded render mutation route", route.tool_name),
-        ));
-    }
-    Ok(())
-}
-
-pub(super) fn validate_mutation_paths(
-    state_path: &Path,
-    ledger_path: &Path,
-) -> Result<(), EngineError> {
-    validate_path("state_path", state_path)?;
-    validate_path("ledger_path", ledger_path)
-}
-
-fn validate_path(field: &str, path: &Path) -> Result<(), EngineError> {
-    if path.as_os_str().is_empty() {
-        return Err(invalid_mcp_render(field, "path must be non-empty"));
-    }
-    Ok(())
-}
-
-pub(super) fn parse_args<T: DeserializeOwned>(
-    tool_name: &str,
-    value: Value,
-) -> Result<T, EngineError> {
-    serde_json::from_value(value).map_err(|error| {
-        invalid_mcp_render(
-            "arguments",
-            format!("decode arguments for {tool_name}: {error}"),
-        )
-    })
-}
-
-pub(super) fn invalid_mcp_render(
-    field: impl Into<String>,
-    reason: impl Into<String>,
-) -> EngineError {
-    let field = format!("editor.mcp_render_tools.{}", field.into());
-    let reason = reason.into();
-    tracing::error!(
-        target: "litd_editor::mcp_render_tools",
-        field = %field,
-        reason = %reason,
-        "invalid render MCP tool call"
-    );
-    EngineError::UiRenderInvalidConfig { field, reason }
-}
+#[cfg(test)]
+#[path = "mcp_render_tools_primitive_tests.rs"]
+mod primitive_tests;
 
 #[cfg(test)]
 #[path = "mcp_render_tools_tests.rs"]

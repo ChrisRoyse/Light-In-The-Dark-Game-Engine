@@ -5,6 +5,7 @@ use litd_engine::{
     EngineError,
     calyx_json_store::{read_calyx_json_bytes, write_calyx_json_bytes},
     render::{
+        primitive::{PrimitiveGallerySelection, build_primitive_gallery_readback},
         shader::ShaderSystemSettings,
         stylized::{StylizedGallerySelection, build_stylized_shader_library},
     },
@@ -19,10 +20,14 @@ use super::{
 
 #[path = "mcp_render_tools_store_helpers.rs"]
 mod mcp_render_tools_store_helpers;
+#[path = "mcp_render_tools_store_validate.rs"]
+mod mcp_render_tools_store_validate;
 
 use mcp_render_tools_store_helpers::{
     render_ledger_spec, render_state_spec, store_error, validate_path, validate_single_line,
 };
+pub use mcp_render_tools_store_validate::validate_mcp_render_tool_ledger;
+use mcp_render_tools_store_validate::{build_mcp_render_tool_ledger, validate_state_identity};
 
 pub const MCP_RENDER_STATE_SCHEMA: &str = "litd.mcp.render_tools.state.v1";
 pub const MCP_RENDER_LEDGER_SCHEMA: &str = "litd.mcp.render_tools.ledger.v1";
@@ -48,6 +53,8 @@ pub struct McpRenderState {
     pub scene: Option<RenderSceneComposition>,
     #[serde(default)]
     pub shader_gallery: Option<StylizedGallerySelection>,
+    #[serde(default)]
+    pub primitive_gallery: Option<PrimitiveGallerySelection>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -65,6 +72,11 @@ pub struct McpRenderStateReadback {
     pub shader_gallery_material_count: usize,
     pub shader_gallery_selected_preset: Option<String>,
     pub shader_gallery_custom_wgsl_id: Option<String>,
+    pub primitive_gallery_count: usize,
+    pub primitive_gallery_selected_id: Option<String>,
+    pub primitive_gallery_topology_ids: Vec<String>,
+    pub primitive_gallery_total_vertex_count: usize,
+    pub primitive_gallery_total_index_count: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -100,6 +112,12 @@ pub struct McpRenderToolRecord {
     pub shader_gallery_material_count: usize,
     #[serde(default)]
     pub custom_wgsl_shader_id: Option<String>,
+    #[serde(default)]
+    pub primitive_gallery_count: usize,
+    #[serde(default)]
+    pub primitive_gallery_selected_id: Option<String>,
+    #[serde(default)]
+    pub primitive_gallery_topology_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -124,6 +142,7 @@ impl McpRenderState {
             post_process: None,
             scene: None,
             shader_gallery: None,
+            primitive_gallery: None,
         };
         validate_state_identity(&state)?;
         Ok(state)
@@ -165,6 +184,11 @@ impl McpRenderState {
 
     pub fn set_shader_gallery(&mut self, gallery: StylizedGallerySelection) {
         self.shader_gallery = Some(gallery);
+        self.update_count += 1;
+    }
+
+    pub fn set_primitive_gallery(&mut self, gallery: PrimitiveGallerySelection) {
+        self.primitive_gallery = Some(gallery);
         self.update_count += 1;
     }
 }
@@ -245,6 +269,11 @@ pub fn read_mcp_render_state(
             reason: format!("parse render MCP state {}: {error}", path.display()),
         })?;
     validate_mcp_render_state(&state)?;
+    let primitive_gallery = state
+        .primitive_gallery
+        .as_ref()
+        .map(build_primitive_gallery_readback)
+        .transpose()?;
     Ok(McpRenderStateReadback {
         path: path.display().to_string(),
         bytes: bytes.len() as u64,
@@ -289,6 +318,25 @@ pub fn read_mcp_render_state(
             .as_ref()
             .and_then(|gallery| gallery.custom_wgsl.as_ref())
             .map(|custom| custom.shader_id.clone()),
+        primitive_gallery_count: primitive_gallery
+            .as_ref()
+            .map(|gallery| gallery.primitive_count)
+            .unwrap_or(0),
+        primitive_gallery_selected_id: primitive_gallery
+            .as_ref()
+            .map(|gallery| gallery.selected_primitive_id.clone()),
+        primitive_gallery_topology_ids: primitive_gallery
+            .as_ref()
+            .map(|gallery| gallery.topology_ids.clone())
+            .unwrap_or_default(),
+        primitive_gallery_total_vertex_count: primitive_gallery
+            .as_ref()
+            .map(|gallery| gallery.total_vertex_count)
+            .unwrap_or(0),
+        primitive_gallery_total_index_count: primitive_gallery
+            .as_ref()
+            .map(|gallery| gallery.total_index_count)
+            .unwrap_or(0),
         state,
     })
 }
@@ -393,84 +441,8 @@ pub fn validate_mcp_render_state(state: &McpRenderState) -> Result<(), EngineErr
             gallery,
         )?;
     }
-    Ok(())
-}
-
-pub fn validate_mcp_render_tool_ledger(ledger: &McpRenderToolLedger) -> Result<(), EngineError> {
-    validate_single_line("ledger_id", &ledger.ledger_id)?;
-    if ledger.schema != MCP_RENDER_LEDGER_SCHEMA
-        || ledger.issue != 923
-        || ledger.record_count == 0
-        || ledger.record_count != ledger.records.len()
-    {
-        return Err(store_error(
-            "ledger",
-            "schema, issue, and record count are invalid",
-        ));
-    }
-    for record in &ledger.records {
-        validate_record(record)?;
-    }
-    Ok(())
-}
-
-fn build_mcp_render_tool_ledger(
-    ledger_id: impl Into<String>,
-    records: Vec<McpRenderToolRecord>,
-) -> Result<McpRenderToolLedger, EngineError> {
-    let ledger = McpRenderToolLedger {
-        schema: MCP_RENDER_LEDGER_SCHEMA.to_string(),
-        issue: 923,
-        ledger_id: ledger_id.into(),
-        source_of_truth: "Calyx Aster MCP render tool ledger row + render state row".to_string(),
-        record_count: records.len(),
-        records,
-    };
-    validate_mcp_render_tool_ledger(&ledger)?;
-    Ok(ledger)
-}
-
-fn validate_state_identity(state: &McpRenderState) -> Result<(), EngineError> {
-    validate_single_line("state_id", &state.state_id)?;
-    if state.schema != MCP_RENDER_STATE_SCHEMA
-        || state.issue != 923
-        || state.source_of_truth.trim().is_empty()
-    {
-        return Err(store_error(
-            "state",
-            "schema, issue, and source_of_truth are invalid",
-        ));
-    }
-    Ok(())
-}
-
-fn validate_record(record: &McpRenderToolRecord) -> Result<(), EngineError> {
-    validate_single_line("record.request_id", &record.request_id)?;
-    validate_single_line("record.requested_by", &record.requested_by)?;
-    validate_single_line("record.state_path", &record.state_path)?;
-    validate_single_line("record.action_summary", &record.action_summary)?;
-    if !record.tool_name.starts_with("litd.engine.render.")
-        || !record.operation_id.starts_with("engine.render.")
-        || record.state_sha256.len() != 64
-        || record.state_bytes == 0
-        || record.state_update_count == 0
-    {
-        return Err(store_error(
-            "record",
-            "tool, state hash, bytes, and update count must be concrete",
-        ));
-    }
-    for material_id in &record.affected_material_ids {
-        validate_single_line("record.affected_material_id", material_id)?;
-    }
-    if let Some(scene_id) = &record.scene_id {
-        validate_single_line("record.scene_id", scene_id)?;
-    }
-    if let Some(preset) = &record.shader_gallery_selected_preset {
-        validate_single_line("record.shader_gallery_selected_preset", preset)?;
-    }
-    if let Some(shader_id) = &record.custom_wgsl_shader_id {
-        validate_single_line("record.custom_wgsl_shader_id", shader_id)?;
+    if let Some(gallery) = &state.primitive_gallery {
+        build_primitive_gallery_readback(gallery)?;
     }
     Ok(())
 }
