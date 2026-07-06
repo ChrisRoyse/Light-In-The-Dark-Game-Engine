@@ -276,9 +276,15 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "egui://editor.render/compose_scene",
                     "litd.engine.render.read_render",
                 ),
+                mut_tool(
+                    "engine.render.set_shader_gallery",
+                    "Pick curated stylized shaders and validate a WGSL escape",
+                    "egui://editor.render/set_shader_gallery",
+                    "litd.engine.render.read_render",
+                ),
                 read_tool(
                     "engine.render.read_render",
-                    "Read render materials, lights, animation assignments, batches, and budgets",
+                    "Read render materials, lights, shaders, animation assignments, batches, and budgets",
                     "egui://editor.render/read_render",
                 ),
             ],

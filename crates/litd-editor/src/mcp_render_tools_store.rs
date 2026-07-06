@@ -3,7 +3,11 @@ use std::path::Path;
 
 use litd_engine::{
     EngineError,
-    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
+    calyx_json_store::{read_calyx_json_bytes, write_calyx_json_bytes},
+    render::{
+        shader::ShaderSystemSettings,
+        stylized::{StylizedGallerySelection, build_stylized_shader_library},
+    },
 };
 use serde::{Deserialize, Serialize};
 
@@ -11,6 +15,13 @@ use super::{
     RenderAnimationBinding, RenderLightingPlan, RenderMaterialBinding, RenderSceneComposition,
     validate_animation_binding, validate_lighting_plan, validate_material_binding,
     validate_scene_composition,
+};
+
+#[path = "mcp_render_tools_store_helpers.rs"]
+mod mcp_render_tools_store_helpers;
+
+use mcp_render_tools_store_helpers::{
+    render_ledger_spec, render_state_spec, store_error, validate_path, validate_single_line,
 };
 
 pub const MCP_RENDER_STATE_SCHEMA: &str = "litd.mcp.render_tools.state.v1";
@@ -35,6 +46,8 @@ pub struct McpRenderState {
     pub animation: Option<RenderAnimationBinding>,
     pub post_process: Option<litd_engine::render::post::PostProcessSettings>,
     pub scene: Option<RenderSceneComposition>,
+    #[serde(default)]
+    pub shader_gallery: Option<StylizedGallerySelection>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -49,6 +62,9 @@ pub struct McpRenderStateReadback {
     pub scene_layer_count: usize,
     pub scene_placement_count: usize,
     pub material_assignment_count: usize,
+    pub shader_gallery_material_count: usize,
+    pub shader_gallery_selected_preset: Option<String>,
+    pub shader_gallery_custom_wgsl_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -78,6 +94,12 @@ pub struct McpRenderToolRecord {
     pub scene_id: Option<String>,
     pub scene_placement_count: usize,
     pub post_pass_count: Option<usize>,
+    #[serde(default)]
+    pub shader_gallery_selected_preset: Option<String>,
+    #[serde(default)]
+    pub shader_gallery_material_count: usize,
+    #[serde(default)]
+    pub custom_wgsl_shader_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -101,6 +123,7 @@ impl McpRenderState {
             animation: None,
             post_process: None,
             scene: None,
+            shader_gallery: None,
         };
         validate_state_identity(&state)?;
         Ok(state)
@@ -137,6 +160,11 @@ impl McpRenderState {
 
     pub fn set_scene_composition(&mut self, scene: RenderSceneComposition) {
         self.scene = Some(scene);
+        self.update_count += 1;
+    }
+
+    pub fn set_shader_gallery(&mut self, gallery: StylizedGallerySelection) {
+        self.shader_gallery = Some(gallery);
         self.update_count += 1;
     }
 }
@@ -247,6 +275,20 @@ pub fn read_mcp_render_state(
             .as_ref()
             .map(|scene| scene.material_assignments.len())
             .unwrap_or(0),
+        shader_gallery_material_count: state
+            .shader_gallery
+            .as_ref()
+            .map(|gallery| gallery.materials.len())
+            .unwrap_or(0),
+        shader_gallery_selected_preset: state
+            .shader_gallery
+            .as_ref()
+            .map(|gallery| gallery.selected_preset.id().to_string()),
+        shader_gallery_custom_wgsl_id: state
+            .shader_gallery
+            .as_ref()
+            .and_then(|gallery| gallery.custom_wgsl.as_ref())
+            .map(|custom| custom.shader_id.clone()),
         state,
     })
 }
@@ -343,6 +385,14 @@ pub fn validate_mcp_render_state(state: &McpRenderState) -> Result<(), EngineErr
     if let Some(scene) = &state.scene {
         validate_scene_composition(scene, state)?;
     }
+    if let Some(gallery) = &state.shader_gallery {
+        let library = build_stylized_shader_library(ShaderSystemSettings::default())?;
+        litd_engine::render::stylized::build_stylized_gallery_readback(
+            ShaderSystemSettings::default(),
+            &library,
+            gallery,
+        )?;
+    }
     Ok(())
 }
 
@@ -416,56 +466,11 @@ fn validate_record(record: &McpRenderToolRecord) -> Result<(), EngineError> {
     if let Some(scene_id) = &record.scene_id {
         validate_single_line("record.scene_id", scene_id)?;
     }
-    Ok(())
-}
-
-fn validate_single_line(field: &str, value: &str) -> Result<(), EngineError> {
-    if value.trim().is_empty() || value.contains(['\n', '\r', '\t']) {
-        return Err(store_error(
-            field,
-            "value must be non-empty single-line text",
-        ));
+    if let Some(preset) = &record.shader_gallery_selected_preset {
+        validate_single_line("record.shader_gallery_selected_preset", preset)?;
+    }
+    if let Some(shader_id) = &record.custom_wgsl_shader_id {
+        validate_single_line("record.custom_wgsl_shader_id", shader_id)?;
     }
     Ok(())
-}
-
-fn validate_path(field: &str, path: &Path) -> Result<(), EngineError> {
-    if path.as_os_str().is_empty() {
-        return Err(store_error(field, "path must be non-empty"));
-    }
-    Ok(())
-}
-
-fn render_state_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
-    CalyxJsonStoreSpec {
-        vault_dir: path,
-        vault_id: MCP_RENDER_VAULT_ID,
-        purpose: MCP_RENDER_VAULT_PURPOSE,
-        collection: MCP_RENDER_COLLECTION,
-        row_key: MCP_RENDER_STATE_ROW,
-        column: MCP_RENDER_STATE_COLUMN,
-    }
-}
-
-fn render_ledger_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
-    CalyxJsonStoreSpec {
-        vault_dir: path,
-        vault_id: MCP_RENDER_VAULT_ID,
-        purpose: MCP_RENDER_VAULT_PURPOSE,
-        collection: MCP_RENDER_COLLECTION,
-        row_key: MCP_RENDER_LEDGER_ROW,
-        column: MCP_RENDER_LEDGER_COLUMN,
-    }
-}
-
-fn store_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
-    let field = format!("editor.mcp_render_tools.store.{}", field.into());
-    let reason = reason.into();
-    tracing::error!(
-        target: "litd_editor::mcp_render_tools::store",
-        field = %field,
-        reason = %reason,
-        "invalid render MCP state or ledger"
-    );
-    EngineError::UiRenderInvalidConfig { field, reason }
 }

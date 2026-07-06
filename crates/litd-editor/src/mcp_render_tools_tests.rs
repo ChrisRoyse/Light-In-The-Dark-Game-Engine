@@ -5,6 +5,11 @@ use litd_engine::{
     render::{
         lighting::{AmbientLight, ClusterGrid, RenderLight},
         post::PostProcessSettings,
+        shader::{ShaderEntryPoints, ShaderSystemSettings},
+        stylized::{
+            StylizedGallerySelection, StylizedPresetKind, StylizedValue, WgslShaderEscape,
+            build_stylized_shader_library,
+        },
     },
 };
 use serde_json::json;
@@ -20,6 +25,7 @@ fn issue923_render_mcp_tools_write_and_read_real_state() {
     let material_ledger = root.join("material-ledger.json");
     let lighting_ledger = root.join("lighting-ledger.json");
     let scene_ledger = root.join("scene-ledger.json");
+    let shader_ledger = root.join("shader-gallery-ledger.json");
     let before = state(&state_path, &material_ledger);
     println!("issue923 before {before}");
 
@@ -82,16 +88,45 @@ fn issue923_render_mcp_tools_write_and_read_real_state() {
         scene.result["scene_id"],
         "scene.issue923.gothic_material_bay"
     );
+
+    let shader_gallery = call_mcp_render_tool(
+        SET_SHADER_GALLERY_TOOL,
+        json!({
+            "state_path": state_path,
+            "state_id": "issue923-render-state",
+            "ledger_path": shader_ledger,
+            "ledger_id": "issue923-shader-gallery-ledger",
+            "request_id": "issue923-set-shader-gallery",
+            "requested_by": "litd-editor-issue923-test",
+            "gallery": sample_shader_gallery()
+        }),
+    )
+    .unwrap();
+    assert_eq!(shader_gallery.tool_name, SET_SHADER_GALLERY_TOOL);
+    assert_eq!(
+        shader_gallery.result["shader_gallery_selected_preset"],
+        "force_field"
+    );
+    assert_eq!(shader_gallery.result["shader_gallery_material_count"], 6);
+    assert_eq!(
+        shader_gallery.result["shader_gallery_custom_wgsl_id"],
+        "issue923.custom_wgsl_escape"
+    );
     let read = call_mcp_render_tool(READ_RENDER_TOOL, json!({ "state_path": state_path })).unwrap();
     assert_eq!(read.result["material_count"], 1);
     assert_eq!(read.result["light_count"], 3);
     assert_eq!(read.result["ambient_name"], "ambient_moonlit_preview");
     assert_eq!(read.result["scene_placement_count"], 2);
+    assert_eq!(read.result["shader_gallery_selected_preset"], "force_field");
+    assert_eq!(
+        read.result["shader_gallery_custom_wgsl_id"],
+        "issue923.custom_wgsl_escape"
+    );
 
     let after = state(&state_path, &material_ledger);
     println!("issue923 after {after}");
     assert_eq!(after["state_exists"], true);
-    assert_eq!(after["state_update_count"], 3);
+    assert_eq!(after["state_update_count"], 4);
     assert_eq!(after["ledger_exists"], true);
 }
 
@@ -161,6 +196,30 @@ fn issue923_render_mcp_tools_edges_fail_closed_without_writing() {
             .to_string()
             .contains("scene.assignment.material_id")
     );
+
+    let bad_shader_ledger = root.join("bad-shader-ledger.json");
+    let before_shader = state(&state_path, &bad_shader_ledger);
+    let mut bad_gallery = sample_shader_gallery();
+    bad_gallery.materials[0]
+        .values
+        .insert("wave_strength".to_string(), StylizedValue::Scalar(9.0));
+    let bad_shader = call_mcp_render_tool(
+        SET_SHADER_GALLERY_TOOL,
+        json!({
+            "state_path": state_path,
+            "state_id": "issue923-render-state",
+            "ledger_path": bad_shader_ledger,
+            "ledger_id": "issue923-bad-shader-gallery",
+            "request_id": "issue923-bad-shader-gallery",
+            "requested_by": "litd-editor-issue923-test",
+            "gallery": bad_gallery
+        }),
+    )
+    .unwrap_err();
+    let after_shader = state(&state_path, &bad_shader_ledger);
+    println!("issue923 shader before={before_shader} after={after_shader} error={bad_shader}");
+    assert_eq!(before_shader, after_shader);
+    assert!(bad_shader.to_string().contains("wave_strength"));
 }
 
 fn seed_valid_material(state_path: &Path, root: &Path) {
@@ -276,6 +335,46 @@ fn sample_scene() -> RenderSceneComposition {
             material_id: "mat.issue923.rune_tempered_steel".to_string(),
         }],
     }
+}
+
+fn sample_shader_gallery() -> StylizedGallerySelection {
+    let library = build_stylized_shader_library(ShaderSystemSettings::default()).unwrap();
+    let mut gallery = StylizedGallerySelection::curated_defaults(&library).unwrap();
+    gallery.selected_preset = StylizedPresetKind::ForceField;
+    gallery.custom_wgsl = Some(WgslShaderEscape {
+        shader_id: "issue923.custom_wgsl_escape".to_string(),
+        source: custom_wgsl_escape(),
+        entry_points: ShaderEntryPoints::graphics("issue923_vs", "issue923_fs"),
+        bindings: Vec::new(),
+        variant_axes: Vec::new(),
+    });
+    gallery
+}
+
+fn custom_wgsl_escape() -> String {
+    r#"
+struct VertexOut {
+    @builtin(position) position: vec4<f32>,
+};
+
+@vertex
+fn issue923_vs(@builtin(vertex_index) vertex_index: u32) -> VertexOut {
+    var positions = array<vec2<f32>, 3>(
+        vec2<f32>(-1.0, -1.0),
+        vec2<f32>(3.0, -1.0),
+        vec2<f32>(-1.0, 3.0),
+    );
+    var out: VertexOut;
+    out.position = vec4<f32>(positions[vertex_index], 0.0, 1.0);
+    return out;
+}
+
+@fragment
+fn issue923_fs() -> @location(0) vec4<f32> {
+    return vec4<f32>(0.25, 0.85, 1.0, 1.0);
+}
+"#
+    .to_string()
 }
 
 fn state(state_path: &Path, ledger_path: &Path) -> serde_json::Value {

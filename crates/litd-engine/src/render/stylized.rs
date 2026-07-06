@@ -14,11 +14,17 @@ use crate::{
 
 pub const STYLIZED_EFFECTS_WGSL: &str = include_str!("stylized_effects.wgsl");
 
+#[path = "stylized_gallery.rs"]
+mod stylized_gallery;
 #[path = "stylized_gpu.rs"]
 mod stylized_gpu;
 #[path = "stylized_gpu_image.rs"]
 mod stylized_gpu_image;
 
+pub use stylized_gallery::{
+    StylizedGalleryReadback, StylizedGallerySelection, StylizedGalleryShaderReadback,
+    WgslShaderEscape, build_stylized_gallery_readback, validate_wgsl_escape_gpu,
+};
 pub use stylized_gpu::{
     StylizedGpuFrame, StylizedGpuMaterialReadback, StylizedGpuScene, StylizedGpuStats,
     render_stylized_materials_gpu, render_stylized_materials_gpu_with_context,

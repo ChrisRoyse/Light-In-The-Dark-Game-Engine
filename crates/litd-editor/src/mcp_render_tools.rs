@@ -21,11 +21,15 @@ use self::mcp_render_tools_store::{
     write_mcp_render_state, write_mcp_render_tool_ledger,
 };
 
+#[path = "mcp_render_tools_shader_gallery.rs"]
+mod mcp_render_tools_shader_gallery;
 #[path = "mcp_render_tools_store.rs"]
 mod mcp_render_tools_store;
 #[path = "mcp_render_tools_validation.rs"]
 mod mcp_render_tools_validation;
 
+use mcp_render_tools_shader_gallery::set_shader_gallery;
+pub use mcp_render_tools_shader_gallery::{SET_SHADER_GALLERY_TOOL, SetShaderGalleryArgs};
 pub use mcp_render_tools_store::{
     MCP_RENDER_LEDGER_SCHEMA, MCP_RENDER_STATE_SCHEMA, McpRenderState, McpRenderStateReadback,
     McpRenderToolLedger, read_mcp_render_state, read_mcp_render_tool_ledger,
@@ -175,6 +179,7 @@ pub fn call_mcp_render_tool(
         SET_PBR_MATERIAL_TOOL => set_pbr_material(route, arguments),
         SET_LIGHTING_ANIMATION_POST_TOOL => set_lighting_animation_post(route, arguments),
         COMPOSE_SCENE_TOOL => compose_scene(route, arguments),
+        SET_SHADER_GALLERY_TOOL => set_shader_gallery(route, arguments),
         READ_RENDER_TOOL => read_render(route, arguments),
         other => Err(invalid_mcp_render(
             "tool_name",
@@ -334,14 +339,17 @@ fn read_render(
             "animation_clip_count": state_readback.animation_clip_count,
             "scene_layer_count": state_readback.scene_layer_count,
             "scene_placement_count": state_readback.scene_placement_count,
-            "material_assignment_count": state_readback.material_assignment_count
+            "material_assignment_count": state_readback.material_assignment_count,
+            "shader_gallery_material_count": state_readback.shader_gallery_material_count,
+            "shader_gallery_selected_preset": state_readback.shader_gallery_selected_preset,
+            "shader_gallery_custom_wgsl_id": state_readback.shader_gallery_custom_wgsl_id
         }),
         Some(state_readback),
         None,
     ))
 }
 
-fn output(
+pub(super) fn output(
     route: McpDomainTool,
     source_of_truth: &str,
     result: Value,
@@ -358,7 +366,7 @@ fn output(
     }
 }
 
-fn render_record(
+pub(super) fn render_record(
     request_id: &str,
     requested_by: &str,
     route: &McpDomainTool,
@@ -390,6 +398,9 @@ fn render_record(
             .map(|scene| scene.scene_id.clone()),
         scene_placement_count: state.scene_placement_count,
         post_pass_count,
+        shader_gallery_selected_preset: state.shader_gallery_selected_preset.clone(),
+        shader_gallery_material_count: state.shader_gallery_material_count,
+        custom_wgsl_shader_id: state.shader_gallery_custom_wgsl_id.clone(),
     })
 }
 
@@ -412,7 +423,7 @@ fn render_route(tool_name: &str) -> Result<McpDomainTool, EngineError> {
         })
 }
 
-fn validate_mutating_route(route: &McpDomainTool) -> Result<(), EngineError> {
+pub(super) fn validate_mutating_route(route: &McpDomainTool) -> Result<(), EngineError> {
     if !route.mutates_state
         || !route.requires_lowering
         || !route.requires_ward
@@ -427,7 +438,10 @@ fn validate_mutating_route(route: &McpDomainTool) -> Result<(), EngineError> {
     Ok(())
 }
 
-fn validate_mutation_paths(state_path: &Path, ledger_path: &Path) -> Result<(), EngineError> {
+pub(super) fn validate_mutation_paths(
+    state_path: &Path,
+    ledger_path: &Path,
+) -> Result<(), EngineError> {
     validate_path("state_path", state_path)?;
     validate_path("ledger_path", ledger_path)
 }
@@ -439,7 +453,10 @@ fn validate_path(field: &str, path: &Path) -> Result<(), EngineError> {
     Ok(())
 }
 
-fn parse_args<T: DeserializeOwned>(tool_name: &str, value: Value) -> Result<T, EngineError> {
+pub(super) fn parse_args<T: DeserializeOwned>(
+    tool_name: &str,
+    value: Value,
+) -> Result<T, EngineError> {
     serde_json::from_value(value).map_err(|error| {
         invalid_mcp_render(
             "arguments",
