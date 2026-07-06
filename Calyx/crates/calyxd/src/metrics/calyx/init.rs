@@ -82,6 +82,40 @@ impl CalyxMetrics {
             )
             .expect("define calyx_search_total"),
         );
+        let bridge_duration = register(
+            &registry,
+            HistogramVec::new(
+                HistogramOpts::new(
+                    "calyx_bridge_latency_seconds",
+                    "Calyx daemon bridge dispatch latency in seconds by operation and status",
+                )
+                .buckets(LATENCY_BUCKETS.to_vec()),
+                &["operation", "status"],
+            )
+            .expect("define calyx_bridge_latency_seconds"),
+        );
+        let bridge_requests_total = register(
+            &registry,
+            IntCounterVec::new(
+                Opts::new(
+                    "calyx_bridge_requests_total",
+                    "Calyx daemon bridge requests by operation and outcome status",
+                ),
+                &["operation", "status"],
+            )
+            .expect("define calyx_bridge_requests_total"),
+        );
+        let bridge_errors_total = register(
+            &registry,
+            IntCounterVec::new(
+                Opts::new(
+                    "calyx_bridge_errors_total",
+                    "Calyx daemon bridge errors by operation and structured CALYX_* code",
+                ),
+                &["operation", "error_code"],
+            )
+            .expect("define calyx_bridge_errors_total"),
+        );
         let guard_far = register(
             &registry,
             GaugeVec::new(
@@ -293,6 +327,9 @@ impl CalyxMetrics {
             search_duration,
             search_recall_tripwire,
             search_total,
+            bridge_duration,
+            bridge_requests_total,
+            bridge_errors_total,
             guard_far,
             guard_frr,
             assay_n_eff,

@@ -104,7 +104,7 @@ pub(crate) async fn run_server(config_path: &Path, once: bool, audit_vram: bool)
         Ok(server) => server,
         Err(error) => return fatal(error),
     };
-    let mcp_server = match build_mcp_server(&cfg) {
+    let mcp_server = match build_mcp_server(&cfg, Some(Arc::clone(&surface))) {
         Ok(server) => server,
         Err(error) => return fatal(error),
     };
@@ -172,7 +172,10 @@ pub(crate) async fn run_server(config_path: &Path, once: bool, audit_vram: bool)
     }
 }
 
-fn build_mcp_server(cfg: &CalyxConfig) -> Result<Option<CalyxMcpServer>, DaemonError> {
+fn build_mcp_server(
+    cfg: &CalyxConfig,
+    metrics: Option<Arc<CalyxMetrics>>,
+) -> Result<Option<CalyxMcpServer>, DaemonError> {
     match (
         cfg.mcp_bind_addr,
         cfg.mcp_mtls.as_ref(),
@@ -203,7 +206,7 @@ fn build_mcp_server(cfg: &CalyxConfig) -> Result<Option<CalyxMcpServer>, DaemonE
         }
     }
     let dispatcher = production_mcp_dispatcher()?;
-    CalyxMcpServer::from_config(cfg, dispatcher).map(Some)
+    CalyxMcpServer::from_config_with_metrics(cfg, dispatcher, metrics).map(Some)
 }
 
 fn production_mcp_dispatcher() -> Result<Arc<McpServer>, DaemonError> {
@@ -486,20 +489,20 @@ mod tests {
     #[test]
     fn build_mcp_server_returns_none_when_unconfigured() {
         let cfg = config(None, None);
-        assert!(build_mcp_server(&cfg).unwrap().is_none());
+        assert!(build_mcp_server(&cfg, None).unwrap().is_none());
     }
 
     #[test]
     fn build_mcp_server_fails_closed_on_partial_config() {
         let missing_bind = config(None, Some(mtls_config("startup-missing-bind")));
-        let Err(error) = build_mcp_server(&missing_bind) else {
+        let Err(error) = build_mcp_server(&missing_bind, None) else {
             panic!("partial MCP config must fail closed when mcp_bind_addr is missing");
         };
         assert_eq!(error.code(), "CALYX_DAEMON_CONFIG_INVALID");
         assert!(error.to_string().contains("mcp_bind_addr"));
 
         let missing_mtls = config(Some("127.0.0.1:0".parse().unwrap()), None);
-        let Err(error) = build_mcp_server(&missing_mtls) else {
+        let Err(error) = build_mcp_server(&missing_mtls, None) else {
             panic!("partial MCP config must fail closed when mcp_mtls is missing");
         };
         assert_eq!(error.code(), "CALYX_TLS_CONFIG_INVALID");
@@ -511,7 +514,7 @@ mod tests {
     fn build_mcp_server_fails_closed_on_plaintext_without_bind() {
         let mut cfg = config(None, None);
         cfg.mcp_loopback_plaintext = true;
-        let Err(error) = build_mcp_server(&cfg) else {
+        let Err(error) = build_mcp_server(&cfg, None) else {
             panic!("plaintext MCP must require an explicit bind");
         };
         assert_eq!(error.code(), "CALYX_DAEMON_CONFIG_INVALID");
@@ -524,7 +527,7 @@ mod tests {
             Some("127.0.0.1:0".parse().unwrap()),
             Some(mtls_config("startup-bind")),
         );
-        let server = build_mcp_server(&cfg)
+        let server = build_mcp_server(&cfg, None)
             .expect("build MCP server")
             .expect("MCP configured");
         let addr = server.local_addr().unwrap();
@@ -536,7 +539,7 @@ mod tests {
     fn build_mcp_server_binds_loopback_plaintext_when_enabled() {
         let mut cfg = config(Some("127.0.0.1:0".parse().unwrap()), None);
         cfg.mcp_loopback_plaintext = true;
-        let server = build_mcp_server(&cfg)
+        let server = build_mcp_server(&cfg, None)
             .expect("build plaintext MCP server")
             .expect("MCP configured");
         let addr = server.local_addr().unwrap();

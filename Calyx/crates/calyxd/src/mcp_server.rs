@@ -41,11 +41,15 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use calyx_core::{AuthN, MtlsConfig};
-use calyx_mcp::{JsonRpcError, JsonRpcResponse, McpServer, decode_jsonrpc_request};
+use calyx_mcp::{
+    JSONRPC_CALYX_ERROR, JSONRPC_INTERNAL_ERROR, JSONRPC_INVALID_PARAMS, JSONRPC_METHOD_NOT_FOUND,
+    JsonRpcError, JsonRpcRequest, JsonRpcResponse, McpServer, decode_jsonrpc_request,
+};
 use rustls::ServerConfig;
 
 use crate::config::CalyxConfig;
 use crate::error::DaemonError;
+use crate::metrics::CalyxMetrics;
 
 mod tls;
 
@@ -57,6 +61,24 @@ pub const CALYX_DAEMON_FRAME_INVALID: &str = "CALYX_DAEMON_FRAME_INVALID";
 /// Daemon-local code logged when a connection handler panics. The accept loop
 /// isolates it; the connection is dropped, the server keeps serving.
 pub const CALYX_DAEMON_CONN_PANIC: &str = "CALYX_DAEMON_CONN_PANIC";
+
+/// Structured request log code for successful bridge dispatch.
+pub const CALYX_DAEMON_MCP_REQUEST_OK: &str = "CALYX_DAEMON_MCP_REQUEST_OK";
+
+/// Structured request log code for failed bridge dispatch.
+pub const CALYX_DAEMON_MCP_REQUEST_ERROR: &str = "CALYX_DAEMON_MCP_REQUEST_ERROR";
+
+/// Error-label code for JSON-RPC method/tool misses.
+pub const CALYX_DAEMON_MCP_METHOD_NOT_FOUND: &str = "CALYX_DAEMON_MCP_METHOD_NOT_FOUND";
+
+/// Error-label code for structurally invalid MCP parameters.
+pub const CALYX_DAEMON_MCP_INVALID_PARAMS: &str = "CALYX_DAEMON_MCP_INVALID_PARAMS";
+
+/// Error-label code for caught bridge/tool internals.
+pub const CALYX_DAEMON_MCP_INTERNAL_ERROR: &str = "CALYX_DAEMON_MCP_INTERNAL_ERROR";
+
+/// Error-label code for any unmapped JSON-RPC failure.
+pub const CALYX_DAEMON_MCP_JSONRPC_ERROR: &str = "CALYX_DAEMON_MCP_JSONRPC_ERROR";
 
 /// Hard ceiling on a single inbound frame, in bytes. A length prefix larger than
 /// this is refused before allocating — the mandatory "sanity check" that stops a
@@ -92,6 +114,7 @@ pub struct CalyxMcpServer {
     listener: TcpListener,
     dispatcher: Arc<McpServer>,
     transport: McpTransport,
+    metrics: Option<Arc<CalyxMetrics>>,
     shutdown: Arc<AtomicBool>,
     active: Arc<AtomicUsize>,
 }
@@ -111,12 +134,24 @@ impl CalyxMcpServer {
         dispatcher: Arc<McpServer>,
         mtls: MtlsConfig,
     ) -> Result<Self, DaemonError> {
+        Self::bind_with_metrics(addr, dispatcher, mtls, None)
+    }
+
+    /// Binds the mTLS transport with bridge observability attached to the shared
+    /// daemon `/metrics` surface.
+    pub fn bind_with_metrics(
+        addr: SocketAddr,
+        dispatcher: Arc<McpServer>,
+        mtls: MtlsConfig,
+        metrics: Option<Arc<CalyxMetrics>>,
+    ) -> Result<Self, DaemonError> {
         let tls_config = tls::build_server_config(&mtls)?;
         let listener = bind_loopback_listener(addr)?;
         Ok(Self {
             listener,
             dispatcher,
             transport: McpTransport::Mtls(tls_config),
+            metrics,
             shutdown: Arc::new(AtomicBool::new(false)),
             active: Arc::new(AtomicUsize::new(0)),
         })
@@ -129,6 +164,15 @@ impl CalyxMcpServer {
         addr: SocketAddr,
         dispatcher: Arc<McpServer>,
     ) -> Result<Self, DaemonError> {
+        Self::bind_loopback_plaintext_with_metrics(addr, dispatcher, None)
+    }
+
+    /// Binds the trusted loopback plaintext transport with bridge observability.
+    pub fn bind_loopback_plaintext_with_metrics(
+        addr: SocketAddr,
+        dispatcher: Arc<McpServer>,
+        metrics: Option<Arc<CalyxMetrics>>,
+    ) -> Result<Self, DaemonError> {
         let listener = bind_loopback_listener(addr)?;
         Ok(Self {
             listener,
@@ -138,6 +182,7 @@ impl CalyxMcpServer {
                     host_app_id: LOCAL_LOOPBACK_HOST_APP_ID.to_string(),
                 },
             },
+            metrics,
             shutdown: Arc::new(AtomicBool::new(false)),
             active: Arc::new(AtomicUsize::new(0)),
         })
@@ -146,6 +191,15 @@ impl CalyxMcpServer {
     /// Binds the configured `cfg.mcp_bind_addr` (validated loopback at config
     /// parse — this re-asserts it at the OS boundary per the card).
     pub fn from_config(cfg: &CalyxConfig, dispatcher: Arc<McpServer>) -> Result<Self, DaemonError> {
+        Self::from_config_with_metrics(cfg, dispatcher, None)
+    }
+
+    /// Binds from config with bridge observability attached.
+    pub fn from_config_with_metrics(
+        cfg: &CalyxConfig,
+        dispatcher: Arc<McpServer>,
+        metrics: Option<Arc<CalyxMetrics>>,
+    ) -> Result<Self, DaemonError> {
         let addr = cfg.mcp_bind_addr.ok_or_else(|| {
             DaemonError::config_invalid(
                 "mcp_bind_addr is required before calyxd MCP can accept network connections",
@@ -155,8 +209,8 @@ impl CalyxMcpServer {
             (Some(_), true) => Err(DaemonError::config_invalid(
                 "mcp_loopback_plaintext and mcp_mtls are mutually exclusive; choose exactly one MCP transport",
             )),
-            (Some(mtls), false) => Self::bind(addr, dispatcher, mtls),
-            (None, true) => Self::bind_loopback_plaintext(addr, dispatcher),
+            (Some(mtls), false) => Self::bind_with_metrics(addr, dispatcher, mtls, metrics),
+            (None, true) => Self::bind_loopback_plaintext_with_metrics(addr, dispatcher, metrics),
             (None, false) => Err(DaemonError::tls_config_invalid(
                 "mcp_mtls or mcp_loopback_plaintext is required before calyxd MCP can accept network connections",
             )),
@@ -196,14 +250,23 @@ impl CalyxMcpServer {
                     self.active.fetch_add(1, Ordering::SeqCst);
                     let dispatcher = Arc::clone(&self.dispatcher);
                     let transport = self.transport.clone();
+                    let metrics = self.metrics.as_ref().map(Arc::clone);
                     let active = Arc::clone(&self.active);
                     std::thread::spawn(move || {
                         let outcome = catch_unwind(AssertUnwindSafe(|| match transport {
-                            McpTransport::Mtls(tls_config) => {
-                                tls::serve_connection(stream, &dispatcher, tls_config)
-                            }
+                            McpTransport::Mtls(tls_config) => tls::serve_connection(
+                                stream,
+                                &dispatcher,
+                                tls_config,
+                                metrics.as_deref(),
+                            ),
                             McpTransport::LoopbackPlaintext { authn } => {
-                                serve_loopback_plaintext_connection(stream, &dispatcher, authn)
+                                serve_loopback_plaintext_connection(
+                                    stream,
+                                    &dispatcher,
+                                    authn,
+                                    metrics.as_deref(),
+                                )
                             }
                         }));
                         active.fetch_sub(1, Ordering::SeqCst);
@@ -284,8 +347,10 @@ fn serve_stream(
     stream: &mut impl ReadWrite,
     dispatcher: &McpServer,
     authn: Option<&AuthN>,
+    metrics: Option<&CalyxMetrics>,
 ) -> Result<(), String> {
     loop {
+        let started = Instant::now();
         let payload = match read_frame(stream)? {
             FrameRead::Payload(bytes) => bytes,
             FrameRead::Eof => return Ok(()),
@@ -294,7 +359,7 @@ fn serve_stream(
         match decode_jsonrpc_request(&payload) {
             Ok(request) => {
                 let is_notification = request.id.is_none();
-                let response = dispatcher.dispatch_with_authn(request, authn);
+                let response = dispatch_observed(dispatcher, request, authn, metrics, started);
                 if is_notification {
                     continue;
                 }
@@ -304,17 +369,123 @@ fn serve_stream(
                 // Malformed JSON in an otherwise valid frame is a per-message
                 // error, not a stream error: answer with a structured JSON-RPC
                 // error (id unknown → null) and keep serving the next frame.
-                let response = JsonRpcResponse::error(None, JsonRpcError::from_calyx(&calyx));
+                let error = JsonRpcError::from_calyx(&calyx);
+                let response = JsonRpcResponse::error(None, error.clone());
+                record_bridge_outcome(
+                    metrics,
+                    "decode_jsonrpc_request",
+                    started.elapsed(),
+                    Some(&error),
+                );
                 write_response(stream, &response)?;
             }
         }
     }
 }
 
+fn dispatch_observed(
+    dispatcher: &McpServer,
+    request: JsonRpcRequest,
+    authn: Option<&AuthN>,
+    metrics: Option<&CalyxMetrics>,
+    started: Instant,
+) -> JsonRpcResponse {
+    let operation = bridge_operation(&request);
+    let response = dispatcher.dispatch_with_authn(request, authn);
+    record_bridge_outcome(
+        metrics,
+        &operation,
+        started.elapsed(),
+        response.error.as_ref(),
+    );
+    response
+}
+
+fn bridge_operation(request: &JsonRpcRequest) -> String {
+    if request.method == "tools/call"
+        && let Some(name) = request
+            .params
+            .as_ref()
+            .and_then(|params| params.get("name"))
+            .and_then(serde_json::Value::as_str)
+        && !name.trim().is_empty()
+    {
+        return name.to_string();
+    }
+    request.method.clone()
+}
+
+fn record_bridge_outcome(
+    metrics: Option<&CalyxMetrics>,
+    operation: &str,
+    elapsed: Duration,
+    error: Option<&JsonRpcError>,
+) {
+    let ok = error.is_none();
+    let duration_secs = elapsed.as_secs_f64();
+    let error_code = error.map(structured_error_code);
+    if let Some(metrics) = metrics {
+        metrics.observe_bridge_request(operation, duration_secs, ok);
+        if let Some(error_code) = error_code.as_deref() {
+            metrics.observe_bridge_error(operation, error_code);
+        }
+    }
+    log_bridge_outcome(operation, elapsed, error, error_code.as_deref());
+}
+
+fn structured_error_code(error: &JsonRpcError) -> String {
+    if error.code == JSONRPC_CALYX_ERROR
+        && let Some(code) = error
+            .data
+            .as_ref()
+            .and_then(|data| data.get("calyx_code"))
+            .and_then(serde_json::Value::as_str)
+        && code.starts_with("CALYX_")
+    {
+        return code.to_string();
+    }
+    match error.code {
+        JSONRPC_METHOD_NOT_FOUND => CALYX_DAEMON_MCP_METHOD_NOT_FOUND.to_string(),
+        JSONRPC_INVALID_PARAMS => CALYX_DAEMON_MCP_INVALID_PARAMS.to_string(),
+        JSONRPC_INTERNAL_ERROR => CALYX_DAEMON_MCP_INTERNAL_ERROR.to_string(),
+        _ => CALYX_DAEMON_MCP_JSONRPC_ERROR.to_string(),
+    }
+}
+
+fn log_bridge_outcome(
+    operation: &str,
+    elapsed: Duration,
+    error: Option<&JsonRpcError>,
+    error_code: Option<&str>,
+) {
+    let operation = log_value(operation);
+    let latency_ms = elapsed.as_millis();
+    match error {
+        None => println!(
+            "INFO calyxd code={CALYX_DAEMON_MCP_REQUEST_OK} component=mcp_bridge \
+             operation=\"{operation}\" status=ok latency_ms={latency_ms}"
+        ),
+        Some(error) => {
+            let error_code = log_value(error_code.unwrap_or(CALYX_DAEMON_MCP_JSONRPC_ERROR));
+            eprintln!(
+                "WARN calyxd code={CALYX_DAEMON_MCP_REQUEST_ERROR} component=mcp_bridge \
+                 operation=\"{operation}\" status=err error_code=\"{error_code}\" \
+                 jsonrpc_code={} latency_ms={latency_ms}",
+                error.code
+            );
+        }
+    }
+}
+
+fn log_value(value: &str) -> String {
+    value.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
 fn serve_loopback_plaintext_connection(
     mut stream: TcpStream,
     dispatcher: &McpServer,
     authn: AuthN,
+    metrics: Option<&CalyxMetrics>,
 ) -> Result<(), String> {
     stream
         .set_read_timeout(Some(IO_TIMEOUT))
@@ -322,7 +493,7 @@ fn serve_loopback_plaintext_connection(
     stream
         .set_write_timeout(Some(IO_TIMEOUT))
         .map_err(|error| format!("set write timeout: {error}"))?;
-    serve_stream(&mut stream, dispatcher, Some(&authn))
+    serve_stream(&mut stream, dispatcher, Some(&authn), metrics)
 }
 
 trait ReadWrite: Read + Write {}

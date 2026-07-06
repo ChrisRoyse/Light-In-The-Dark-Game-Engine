@@ -5,6 +5,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use calyx_core::TlsConfig;
 use rcgen::{CertifiedKey, generate_simple_self_signed};
 
+use crate::metrics::{CalyxMetrics, ChainVerifyMetrics};
+
 static NEXT_MTLS_ID: AtomicU64 = AtomicU64::new(0);
 
 fn dispatcher() -> Arc<McpServer> {
@@ -240,4 +242,69 @@ fn read_frame_rejects_truncated_body() {
     let mut cursor = Cursor::new(bytes);
     let error = read_frame(&mut cursor).unwrap_err();
     assert!(error.contains("frame body"));
+}
+
+#[test]
+fn serve_stream_records_bridge_success_and_error_metrics() {
+    let metrics = metrics();
+    let dispatcher = dispatcher();
+    let authn = AuthN::InProcess {
+        host_app_id: "calyxd-mcp-observability-test".to_string(),
+    };
+
+    let mut ok_stream = Cursor::new(framed(br#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#));
+    serve_stream(
+        &mut ok_stream,
+        &dispatcher,
+        Some(&authn),
+        Some(metrics.as_ref()),
+    )
+    .expect("serve ok request");
+
+    let mut err_stream = Cursor::new(framed(
+        br#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"calyx.nope","arguments":{}}}"#,
+    ));
+    serve_stream(
+        &mut err_stream,
+        &dispatcher,
+        Some(&authn),
+        Some(metrics.as_ref()),
+    )
+    .expect("serve error request");
+
+    let text = metrics.encode_text().unwrap();
+    assert!(
+        text.contains("calyx_bridge_requests_total{operation=\"tools/list\",status=\"ok\"} 1"),
+        "{text}"
+    );
+    assert!(
+        text.contains("calyx_bridge_requests_total{operation=\"calyx.nope\",status=\"err\"} 1"),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "calyx_bridge_errors_total{error_code=\"CALYX_DAEMON_MCP_METHOD_NOT_FOUND\",operation=\"calyx.nope\"} 1"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "calyx_bridge_latency_seconds_count{operation=\"calyx.nope\",status=\"err\"} 1"
+        ),
+        "{text}"
+    );
+}
+
+fn framed(payload: &[u8]) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    write_frame(&mut bytes, payload).unwrap();
+    bytes
+}
+
+fn metrics() -> Arc<CalyxMetrics> {
+    let labels = vec!["/data/mcp-observability".to_string()];
+    Arc::new(CalyxMetrics::new(
+        Arc::new(ChainVerifyMetrics::new(&labels)),
+        &labels,
+    ))
 }

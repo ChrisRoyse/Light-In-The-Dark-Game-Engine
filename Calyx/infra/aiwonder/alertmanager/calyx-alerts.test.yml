@@ -55,6 +55,58 @@ tests:
         alertname: CalyxChainVerifyFail
         exp_alerts: []
 
+  # CalyxMetricsEndpointDown — fires when calyxd itself cannot be scraped.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="calyxd",instance="127.0.0.1:7700"}'
+        values: '0x2'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: CalyxMetricsEndpointDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: "calyxd", instance: "127.0.0.1:7700" }
+            exp_annotations:
+              summary: "Calyx metrics endpoint down"
+              description: "Prometheus cannot scrape calyxd /metrics at 127.0.0.1:7700"
+  - interval: 1m
+    input_series:
+      - series: 'up{job="calyxd",instance="127.0.0.1:7700"}'
+        values: '1x2'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: CalyxMetricsEndpointDown
+        exp_alerts: []
+
+  # CalyxBridgeErrorRateHigh — fires above 25% for 2m; silent at 5%.
+  - interval: 1m
+    input_series:
+      - series: 'calyx_bridge_requests_total{operation="calyx.search",status="ok"}'
+        values: '0+6x8'
+      - series: 'calyx_bridge_requests_total{operation="calyx.search",status="err"}'
+        values: '0+4x8'
+      - series: 'calyx_bridge_errors_total{operation="calyx.search",error_code="CALYX_DAEMON_MCP_METHOD_NOT_FOUND"}'
+        values: '0+4x8'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: CalyxBridgeErrorRateHigh
+        exp_alerts:
+          - exp_labels: { severity: critical, operation: "calyx.search" }
+            exp_annotations:
+              summary: "Calyx bridge error rate high"
+              description: "Bridge operation calyx.search has error rate 40%"
+  - interval: 1m
+    input_series:
+      - series: 'calyx_bridge_requests_total{operation="calyx.search",status="ok"}'
+        values: '0+19x8'
+      - series: 'calyx_bridge_requests_total{operation="calyx.search",status="err"}'
+        values: '0+1x8'
+      - series: 'calyx_bridge_errors_total{operation="calyx.search",error_code="CALYX_DAEMON_MCP_METHOD_NOT_FOUND"}'
+        values: '0+1x8'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: CalyxBridgeErrorRateHigh
+        exp_alerts: []
+
   # CalyxGuardFARDrift — fires above 0.05 for 5m; silent at 0.04.
   - interval: 1m
     input_series:
