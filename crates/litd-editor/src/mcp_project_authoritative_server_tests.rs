@@ -59,10 +59,18 @@ fn issue1038_authoritative_server_hosting_fsv() {
     assert_eq!(proof.authority_mode, "server_authoritative");
     assert_eq!(proof.client_contract, "inputs_only");
     assert_eq!(proof.transport_contract, "snapshot_delta_stream");
-    assert_eq!(proof.accepted_inputs, 1);
+    assert_eq!(proof.connected_clients, 2);
+    assert_eq!(proof.accepted_inputs, 2);
     assert_eq!(proof.rejected_inputs, 1);
     assert_eq!(proof.corrected_forged_states, 1);
+    assert_eq!(proof.rejected_forged_positions, 1);
+    assert_eq!(proof.rejected_forged_hit_points, 1);
+    assert_eq!(proof.rejected_forged_items, 1);
     assert_eq!(proof.lockstep_divergence_rejections, 1);
+    assert_eq!(proof.server_truth.len(), 2);
+    assert!(proof.forged_claim_rejections[0].position_rejected);
+    assert!(proof.forged_claim_rejections[0].hit_points_rejected);
+    assert!(proof.forged_claim_rejections[0].item_rejected);
 
     let report = json!({
         "issue": 1318,

@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use crate::{
     asset_products::assign_vault_model_to_unit,
-    asset_vault::AssetVaultCatalog,
+    asset_vault::{AssetVaultCatalog, AssetVaultRecord},
     history::{EditorDocument, EditorObject},
     mcp_project_tools::{
         DELIVERY_LITDGAME_TOOL, HUB_LAUNCHER_TOOL, MULTIPLAYER_SESSION_TOOL, NEW_OPEN_SAVE_TOOL,
@@ -48,10 +48,18 @@ pub(crate) fn prepare_multiplayer_fixture(label: &str) -> FixturePaths {
 pub(crate) fn prepare_multiplayer_fixture_for_issue(issue_root: &str, label: &str) -> FixturePaths {
     let fsv_run = begin_issue_run(issue_root).unwrap();
     let root = fsv_run.artifact_dir(label).unwrap();
-    prepare_multiplayer_fixture_at(root, fsv_run)
+    prepare_multiplayer_fixture_at(
+        root,
+        fsv_run,
+        issue_root == "issue1038_authoritative_server",
+    )
 }
 
-fn prepare_multiplayer_fixture_at(root: PathBuf, fsv_run: FsvRun) -> FixturePaths {
+fn prepare_multiplayer_fixture_at(
+    root: PathBuf,
+    fsv_run: FsvRun,
+    two_authority_clients: bool,
+) -> FixturePaths {
     clean_dir(&root);
     let paths = FixturePaths {
         fsv_run,
@@ -86,7 +94,7 @@ fn prepare_multiplayer_fixture_at(root: PathBuf, fsv_run: FsvRun) -> FixturePath
             "tags": ["dark_fantasy", "social", "local_first"],
             "project_path": paths.project_path,
             "snapshot_label": "social-ready",
-            "document": fixture_document()
+            "document": fixture_document(two_authority_clients)
         }),
     )
     .unwrap();
@@ -384,7 +392,7 @@ fn host_args(paths: &FixturePaths, content_address: &str) -> Value {
     })
 }
 
-fn fixture_document() -> EditorDocument {
+fn fixture_document(two_authority_clients: bool) -> EditorDocument {
     let mut document =
         EditorDocument::new("calyx://world/issue1160-project", "issue1160-rev-1").unwrap();
     document
@@ -403,7 +411,24 @@ fn fixture_document() -> EditorDocument {
             Transform::from_translation(Vec3::new(12.0, 0.0, -14.0)),
         ))
         .unwrap();
-    let record = AssetVaultCatalog::load_default_cached()
+    let record = default_unit_model_record();
+    assign_vault_model_to_unit(&mut document, "unit_social_hero", &record).unwrap();
+    if two_authority_clients {
+        document
+            .upsert_object(EditorObject::new(
+                "unit_authority_client_two",
+                "Unit",
+                Some("world".to_string()),
+                Transform::from_translation(Vec3::new(16.0, 0.0, -14.0)),
+            ))
+            .unwrap();
+        assign_vault_model_to_unit(&mut document, "unit_authority_client_two", &record).unwrap();
+    }
+    document
+}
+
+fn default_unit_model_record() -> AssetVaultRecord {
+    AssetVaultCatalog::load_default_cached()
         .unwrap()
         .records()
         .iter()
@@ -411,9 +436,7 @@ fn fixture_document() -> EditorDocument {
             record.relative_path == "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx"
         })
         .cloned()
-        .unwrap();
-    assign_vault_model_to_unit(&mut document, "unit_social_hero", &record).unwrap();
-    document
+        .unwrap()
 }
 
 fn published_content_address(catalog_path: &Path) -> String {

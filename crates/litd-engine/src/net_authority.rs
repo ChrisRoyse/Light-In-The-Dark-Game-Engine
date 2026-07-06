@@ -2,14 +2,16 @@
 
 use crate::{
     EngineError,
-    math::FixedVec3,
     sim::{FixedTickSim, SimBodyId},
-    sim_order::{SimOrder, SimOrderKind, SimOrderQueue, SimOrderSourceKind},
+    sim_order::{SimOrderQueue, SimOrderSourceKind},
     sim_replay::SimSnapshot,
 };
 
+#[path = "net_authority_proof.rs"]
+mod net_authority_proof;
 #[path = "net_authority_types.rs"]
 mod net_authority_types;
+pub use self::net_authority_proof::*;
 pub use self::net_authority_types::*;
 
 pub struct AuthoritativeSimServer<const MAX_BODIES: usize, const MAX_ORDERS: usize> {
@@ -293,94 +295,6 @@ impl SnapshotDelta {
     }
 }
 
-pub fn build_net_authority_proof<const MAX_BODIES: usize, const MAX_ORDERS: usize>(
-    snapshot: &SimSnapshot,
-    client_id: u32,
-    body_id: SimBodyId,
-) -> Result<NetAuthorityProof, EngineError> {
-    let sim = snapshot.restore::<MAX_BODIES>()?;
-    let mut server = AuthoritativeSimServer::<MAX_BODIES, MAX_ORDERS>::new(
-        AuthorityServerConfig::default(),
-        sim,
-        vec![AuthorityClientBinding { client_id, body_id }],
-    )?;
-    let ack = server.submit_input(ClientInput {
-        client_id,
-        sequence: 1,
-        order: SimOrder::new(
-            server.tick().saturating_add(1),
-            crate::sim_order::SimOrderSource::human(client_id),
-            1,
-            body_id,
-            SimOrderKind::SetVelocity(FixedVec3::from_i32s(64, 0, 0)),
-        ),
-    })?;
-    let tick = server.tick_once()?;
-    let before_reject_hash = server.state_hash();
-    let missing_body = missing_body_id(&server.snapshot());
-    let _ = server.submit_input(ClientInput {
-        client_id,
-        sequence: 2,
-        order: SimOrder::new(
-            server.tick().saturating_add(1),
-            crate::sim_order::SimOrderSource::human(client_id),
-            2,
-            missing_body,
-            SimOrderKind::SetVelocity(FixedVec3::from_i32s(1, 0, 0)),
-        ),
-    });
-    if server.state_hash() != before_reject_hash {
-        return Err(net_error(
-            "proof.rejected_state",
-            "rejected client input changed authoritative server state",
-        ));
-    }
-    let mut forged = server.snapshot();
-    let body = forged
-        .bodies
-        .iter_mut()
-        .find(|body| body.id == body_id)
-        .ok_or_else(|| net_error("proof.body", "controlled body missing from snapshot"))?;
-    body.position = FixedVec3::from_i32s(999, 0, 999);
-    let reconciliation = server.reconcile(ClientStateClaim {
-        client_id,
-        acknowledged_sequence: ack.sequence,
-        predicted_snapshot: forged,
-    })?;
-    if reconciliation.accepted || reconciliation.correction.is_none() {
-        return Err(net_error(
-            "proof.reconciliation",
-            "forged client state was not corrected by the authoritative server",
-        ));
-    }
-    let accepted_hash = server.validate_lockstep_hash(client_id, tick.tick, tick.state_hash)?;
-    let rejected_hash =
-        server.validate_lockstep_hash(client_id, tick.tick, tick.state_hash ^ 0xA5A5_A5A5_A5A5)?;
-    if !accepted_hash.accepted || rejected_hash.accepted {
-        return Err(net_error(
-            "proof.lockstep",
-            "lockstep hash validation did not accept exact hash and reject divergence",
-        ));
-    }
-    Ok(NetAuthorityProof {
-        schema: NET_AUTHORITY_SCHEMA.to_string(),
-        authority_mode: "server_authoritative".to_string(),
-        transport_contract: "snapshot_delta_stream".to_string(),
-        client_contract: "inputs_only".to_string(),
-        controlled_client_id: client_id,
-        controlled_body_id: body_id.index(),
-        server_tick: server.tick(),
-        server_state_hash: server.state_hash(),
-        accepted_inputs: server.accepted_input_count(),
-        rejected_inputs: server.rejected_input_count(),
-        corrected_forged_states: server.corrected_state_count(),
-        snapshot_deltas: server.snapshot_delta_count(),
-        snapshot_delta_changed_bodies: tick.snapshot_delta.changed_body_count,
-        lockstep_hash_checks: server.lockstep_hash_checks(),
-        lockstep_divergence_rejections: server.lockstep_divergence_rejections(),
-    })
-}
-
 fn validate_config(config: AuthorityServerConfig) -> Result<(), EngineError> {
     if config.input_delay_ticks == 0 {
         return Err(net_error("input_delay_ticks", "must be non-zero"));
@@ -435,7 +349,7 @@ fn validate_bindings<const MAX_BODIES: usize>(
     Ok(())
 }
 
-fn missing_body_id(snapshot: &SimSnapshot) -> SimBodyId {
+pub(crate) fn missing_body_id(snapshot: &SimSnapshot) -> SimBodyId {
     let next = snapshot
         .bodies
         .iter()
@@ -446,7 +360,7 @@ fn missing_body_id(snapshot: &SimSnapshot) -> SimBodyId {
     SimBodyId::from_raw(next)
 }
 
-fn net_error(field: impl Into<String>, reason: impl std::fmt::Display) -> EngineError {
+pub(crate) fn net_error(field: impl Into<String>, reason: impl std::fmt::Display) -> EngineError {
     EngineError::SimInvalidConfig {
         field: format!("net_authority.{}", field.into()),
         reason: reason.to_string(),

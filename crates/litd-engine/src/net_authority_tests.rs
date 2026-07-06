@@ -202,13 +202,29 @@ fn config_and_binding_edges_fail_loud() {
 fn proof_covers_inputs_reconciliation_delta_and_lockstep() {
     let mut sim = FixedTickSim::<2>::new(SimConfig::new(64).unwrap(), 9).unwrap();
     let body = sim.spawn_body(v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
+    sim.spawn_body(v(4, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
     let snapshot = SimSnapshot::capture(&sim);
 
     let proof = build_net_authority_proof::<2, 4>(&snapshot, 1, body).unwrap();
 
     assert!(proof.proves_server_authority());
+    assert_eq!(proof.connected_clients, 2);
     assert_eq!(proof.controlled_client_id, 1);
     assert_eq!(proof.controlled_body_id, body.index());
+    assert_eq!(proof.accepted_inputs, 2);
+    assert_eq!(proof.rejected_forged_positions, 1);
+    assert_eq!(proof.rejected_forged_hit_points, 1);
+    assert_eq!(proof.rejected_forged_items, 1);
+    assert_eq!(proof.server_truth.len(), 2);
+    let rejection = &proof.forged_claim_rejections[0];
+    assert!(rejection.position_rejected);
+    assert!(rejection.hit_points_rejected);
+    assert!(rejection.item_rejected);
+    assert!(
+        !rejection
+            .server_inventory_items
+            .contains(&"client_minted_legendary_1318".to_string())
+    );
 }
 
 #[test]
