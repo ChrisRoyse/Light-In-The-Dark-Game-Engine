@@ -166,6 +166,7 @@ impl DurableVault {
         fs::create_dir_all(root.join("cf"))
             .map_err(|error| storage_error("create durable CF root", error))?;
         if let Some(policy) = &options.tiering_policy {
+            policy.validate_roots()?;
             for tier_root in policy.tier_roots() {
                 fs::create_dir_all(tier_root.join("cf"))
                     .map_err(|error| storage_error("create tiered durable CF root", error))?;

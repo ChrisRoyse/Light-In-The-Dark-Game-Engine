@@ -1,4 +1,5 @@
 use super::*;
+use crate::compaction::TieringPolicy;
 use calyx_core::{
     AbsentReason, AnchorKind, AnchorValue, CxFlags, FixedClock, InputRef, LedgerRef,
     METADATA_CHUNK_ID, METADATA_DATABASE_NAME, Modality, SlotVector,
@@ -326,6 +327,26 @@ fn durable_vault_writes_wal_sst_manifest_and_cold_opens() {
     assert_eq!(reopened.snapshot(), 1);
     assert_eq!(stored_ledger, wal_rows[ledger_index].value);
     assert_eq!(reopened.get(id, reopened.snapshot()).unwrap(), expected);
+    cleanup(dir);
+}
+
+#[test]
+fn durable_tiered_open_requires_existing_cold_root() {
+    let dir = test_dir("durable-missing-cold-root");
+    let hot = dir.join("hot");
+    let cold = dir.join("archive");
+    fs::create_dir_all(&hot).unwrap();
+    let options = VaultOptions {
+        tiering_policy: Some(TieringPolicy::new(&hot, &cold, [SlotId::new(0)], 7)),
+        ..VaultOptions::default()
+    };
+
+    let error = AsterVault::new_durable(&dir.join("vault"), vault_id(), b"salt".to_vec(), options)
+        .expect_err("missing cold tier root must fail loud");
+
+    assert_eq!(error.code, "CALYX_DISK_PRESSURE");
+    assert!(error.message.contains("tier root"));
+    assert!(error.message.contains("missing"));
     cleanup(dir);
 }
 

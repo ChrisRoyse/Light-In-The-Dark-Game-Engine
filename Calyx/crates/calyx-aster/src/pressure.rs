@@ -282,7 +282,41 @@ fn os_disk_sample(path: &Path) -> Result<DiskSample> {
     })
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn os_disk_sample(path: &Path) -> Result<DiskSample> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+
+    let wide = path
+        .as_os_str()
+        .encode_wide()
+        .chain([0])
+        .collect::<Vec<_>>();
+    let mut available_bytes = 0_u64;
+    let mut total_bytes = 0_u64;
+    let mut total_free_bytes = 0_u64;
+    let ok = unsafe {
+        GetDiskFreeSpaceExW(
+            wide.as_ptr(),
+            &mut available_bytes,
+            &mut total_bytes,
+            &mut total_free_bytes,
+        )
+    };
+    if ok == 0 {
+        return Err(io_error(format!(
+            "GetDiskFreeSpaceExW {}: {}",
+            path.display(),
+            std::io::Error::last_os_error()
+        )));
+    }
+    Ok(DiskSample {
+        blocks: total_bytes,
+        blocks_available: available_bytes.min(total_bytes),
+    })
+}
+
+#[cfg(not(any(unix, windows)))]
 fn os_disk_sample(path: &Path) -> Result<DiskSample> {
     Err(io_error(format!(
         "statvfs unsupported on this platform for {}",
@@ -431,5 +465,16 @@ mod tests {
 
         let DiskStatus::Ok { used_ratio, .. } = guard.check().unwrap();
         assert_eq!(used_ratio, 0.0);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_os_probe_reads_existing_directory() {
+        let dir = std::env::temp_dir();
+
+        let sample = OsDiskSpaceProbe.sample(&dir).unwrap();
+
+        assert!(sample.blocks > 0);
+        assert!(sample.blocks_available <= sample.blocks);
     }
 }

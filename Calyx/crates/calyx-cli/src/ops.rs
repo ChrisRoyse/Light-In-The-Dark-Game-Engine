@@ -444,11 +444,18 @@ fn parse_slot_cf(value: &str) -> Result<ColumnFamily, String> {
 }
 
 fn tier_roots(vault: &Path) -> (PathBuf, PathBuf) {
-    let home = env::var_os("CALYX_HOME")
-        .map(PathBuf::from)
-        .or_else(|| vault.parent().map(Path::to_path_buf))
+    let (hot, archive) = TieringPolicy::environment_roots();
+    if env::var_os("CALYX_HOME").is_some()
+        || env::var_os(calyx_aster::compaction::CALYX_HOT_PATH_ENV).is_some()
+        || env::var_os(calyx_aster::compaction::CALYX_COLD_PATH_ENV).is_some()
+    {
+        return (hot, archive);
+    }
+    let home = vault
+        .parent()
+        .map(Path::to_path_buf)
         .unwrap_or_else(|| PathBuf::from("."));
-    (home.join("hot"), home.join("archive"))
+    (home.join("data"), home.join("archive"))
 }
 
 fn unix_millis() -> u128 {

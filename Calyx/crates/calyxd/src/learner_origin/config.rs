@@ -7,6 +7,8 @@ use crate::error::DaemonError;
 
 pub const DEFAULT_ORIGIN_SECRET_ENV: &str = "CALYX_ORIGIN_SHARED_SECRET";
 const CALYX_HOME_ENV: &str = "CALYX_HOME";
+const CALYX_HOT_PATH_ENV: &str = "CALYX_HOT_PATH";
+const CALYX_COLD_PATH_ENV: &str = "CALYX_COLD_PATH";
 const DEFAULT_MAX_BODY_BYTES: usize = 256 * 1024;
 const MAX_BODY_BYTES_CEILING: usize = 1024 * 1024;
 
@@ -69,14 +71,20 @@ fn default_max_body_bytes() -> usize {
 }
 
 fn resolve_home(path: &Path) -> PathBuf {
-    let Some(home) = std::env::var(CALYX_HOME_ENV).ok() else {
-        return path.to_path_buf();
-    };
-    PathBuf::from(
-        path.to_string_lossy()
-            .replace("${CALYX_HOME}", &home)
-            .replace("$CALYX_HOME", &home),
-    )
+    let vars = [
+        (CALYX_HOME_ENV, std::env::var(CALYX_HOME_ENV).ok()),
+        (CALYX_HOT_PATH_ENV, std::env::var(CALYX_HOT_PATH_ENV).ok()),
+        (CALYX_COLD_PATH_ENV, std::env::var(CALYX_COLD_PATH_ENV).ok()),
+    ];
+    let mut text = path.to_string_lossy().to_string();
+    for (name, value) in vars {
+        if let Some(value) = value {
+            text = text
+                .replace(&format!("${{{name}}}"), &value)
+                .replace(&format!("${name}"), &value);
+        }
+    }
+    PathBuf::from(text)
 }
 
 fn same_path(left: &Path, right: &Path) -> bool {

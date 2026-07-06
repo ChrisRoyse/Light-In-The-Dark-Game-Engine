@@ -1,7 +1,8 @@
 # Local Windows calyxd loopback config.
 #
-# `vault_path` and `registry_path` may use $CALYX_HOME interpolation. Other path
-# fields are literal paths in the current implementation.
+# `vault_path` and `registry_path` may use $CALYX_HOME, $CALYX_HOT_PATH, and
+# $CALYX_COLD_PATH interpolation. Other path fields are literal paths in the
+# current implementation.
 
 bind_addr = "127.0.0.1:7700"
 mcp_bind_addr = "127.0.0.1:7711"
@@ -9,7 +10,7 @@ mcp_loopback_plaintext = true
 
 # Choose a vault that passes:
 #   calyx verify-restore --vault <path> --json
-vault_path = "$CALYX_HOME/vaults/01KW55180E4DJ22F61AYQRNZS3"
+vault_path = "$CALYX_HOT_PATH/vaults/01KW55180E4DJ22F61AYQRNZS3"
 registry_path = "$CALYX_HOME/lenses/registry.json"
 
 # Keep below the daemon ceiling (30000 MiB) and below the local operator budget.

@@ -20,7 +20,10 @@ pub const DEFAULT_COMPACTION_TARGET_BYTES: u64 = 64 * 1024 * 1024;
 const WRITE_AMP_SCALE: u64 = 1_000;
 
 pub use scan::{catalog_from_vault_dir, catalog_from_vault_tiers};
-pub use tiering::{StorageTier, TierPlacement, TierWrite, TieringPolicy};
+pub use tiering::{
+    CALYX_COLD_PATH_ENV, CALYX_HOME_ENV, CALYX_HOT_PATH_ENV, StorageTier, TierPlacement, TierWrite,
+    TieringPolicy,
+};
 
 /// One immutable SST file in the active shard set.
 #[derive(Debug, Clone, PartialEq, Eq)]

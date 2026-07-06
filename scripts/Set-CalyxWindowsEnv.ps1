@@ -149,6 +149,8 @@ $nvidiaDllDirs = @(
 )
 
 $env:CALYX_HOME = $calyxHomeResolved
+$env:CALYX_HOT_PATH = Join-Path $calyxHomeResolved "data"
+$env:CALYX_COLD_PATH = Join-Path $calyxHomeResolved "archive"
 $env:HF_HOME = Join-Path $calyxHomeResolved ".hf-cache"
 $env:ORT_DYLIB_PATH = $ortDll
 $env:CALYX_ORT_LIB_DIR = $ortCapi
@@ -193,6 +195,8 @@ print(next(iter(locations)) if locations else spec.origin)
 
 $readback = [ordered]@{
     calyx_home = $env:CALYX_HOME
+    calyx_hot_path = $env:CALYX_HOT_PATH
+    calyx_cold_path = $env:CALYX_COLD_PATH
     hf_home = $env:HF_HOME
     ort_dylib_path = $env:ORT_DYLIB_PATH
     ort_dylib_sha256 = (Get-FileHash -LiteralPath $env:ORT_DYLIB_PATH -Algorithm SHA256).Hash.ToLowerInvariant()
