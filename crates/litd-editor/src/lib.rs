@@ -33,6 +33,7 @@ pub mod fsv_support;
 pub mod gltf_asset_import;
 pub mod gltf_validation;
 pub mod history;
+pub mod hud_ui_builder;
 pub mod human_loop;
 pub mod immersive_play;
 pub mod in_context_feedback;

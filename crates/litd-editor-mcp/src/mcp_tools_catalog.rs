@@ -246,7 +246,7 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
             "render_materials",
             "Custom Rust renderer, material, animation, and scene tools",
             923,
-            &[1085, 1098, 1104],
+            &[872, 1085, 1098, 1104],
             &["engine.render"],
             "egui://editor.render",
             &["litd.engine.render"],
@@ -292,6 +292,12 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "engine.render.set_sprite_billboard_library",
                     "Set content-addressed sprite materials, sheets, and billboard placements",
                     "egui://editor.render/set_sprite_billboard_library",
+                    "litd.engine.render.read_render",
+                ),
+                mut_tool(
+                    "engine.render.set_hud_ui_builder",
+                    "Set no-code HUD UI builder regions, widgets, labels, and minimap markers",
+                    "egui://editor.render/set_hud_ui_builder",
                     "litd.engine.render.read_render",
                 ),
                 read_tool(

@@ -23,6 +23,8 @@ use self::mcp_render_tools_store::{
 
 #[path = "mcp_render_tools_helpers.rs"]
 mod mcp_render_tools_helpers;
+#[path = "mcp_render_tools_hud_ui_builder.rs"]
+mod mcp_render_tools_hud_ui_builder;
 #[path = "mcp_render_tools_primitives.rs"]
 mod mcp_render_tools_primitives;
 #[path = "mcp_render_tools_shader_gallery.rs"]
@@ -38,6 +40,8 @@ use mcp_render_tools_helpers::{
     invalid_mcp_render, output, parse_args, render_record, render_route, validate_mutating_route,
     validate_mutation_paths, validate_path,
 };
+use mcp_render_tools_hud_ui_builder::set_hud_ui_builder;
+pub use mcp_render_tools_hud_ui_builder::{SET_HUD_UI_BUILDER_TOOL, SetHudUiBuilderArgs};
 use mcp_render_tools_primitives::set_primitive_gallery;
 pub use mcp_render_tools_primitives::{SET_PRIMITIVE_GALLERY_TOOL, SetPrimitiveGalleryArgs};
 use mcp_render_tools_shader_gallery::set_shader_gallery;
@@ -200,6 +204,7 @@ pub fn call_mcp_render_tool(
         SET_SHADER_GALLERY_TOOL => set_shader_gallery(route, arguments),
         SET_PRIMITIVE_GALLERY_TOOL => set_primitive_gallery(route, arguments),
         SET_SPRITE_BILLBOARD_LIBRARY_TOOL => set_sprite_billboard_library(route, arguments),
+        SET_HUD_UI_BUILDER_TOOL => set_hud_ui_builder(route, arguments),
         READ_RENDER_TOOL => read_render(route, arguments),
         other => Err(invalid_mcp_render(
             "tool_name",
@@ -344,6 +349,7 @@ fn read_render(
     validate_path("state_path", &args.state_path)?;
     let state_readback = read_mcp_render_state(&args.state_path)?;
     let sprite_library = state_readback.sprite_billboard_library.as_ref();
+    let hud_builder = state_readback.hud_ui_builder.as_ref();
     Ok(output(
         route,
         "MCP render state JSON",
@@ -377,7 +383,13 @@ fn read_render(
             "sprite_billboard_sheet_count": sprite_library.map(|library| library.sheet_count).unwrap_or(0),
             "sprite_billboard_billboard_count": sprite_library.map(|library| library.billboard_count).unwrap_or(0),
             "sprite_billboard_search_row_count": sprite_library.map(|library| library.search_row_count).unwrap_or(0),
-            "sprite_billboard_texture_content_addresses": sprite_library.map(|library| library.texture_content_addresses.clone()).unwrap_or_default()
+            "sprite_billboard_texture_content_addresses": sprite_library.map(|library| library.texture_content_addresses.clone()).unwrap_or_default(),
+            "hud_ui_builder_id": hud_builder.map(|builder| builder.builder_id.clone()),
+            "hud_ui_builder_widget_count": state_readback.hud_ui_builder_widget_count,
+            "hud_ui_builder_text_run_count": state_readback.hud_ui_builder_text_run_count,
+            "hud_ui_builder_pass_count": state_readback.hud_ui_builder_pass_count,
+            "hud_ui_builder_reference_images": hud_builder.map(|builder| builder.reference_images.clone()).unwrap_or_default(),
+            "hud_ui_builder_plan_sha256": hud_builder.map(|builder| builder.plan_sha256.clone())
         }),
         Some(state_readback),
         None,
@@ -391,6 +403,10 @@ mod primitive_tests;
 #[cfg(test)]
 #[path = "mcp_render_tools_sprite_billboard_tests.rs"]
 mod sprite_billboard_tests;
+
+#[cfg(test)]
+#[path = "mcp_render_tools_hud_ui_builder_tests.rs"]
+mod hud_ui_builder_tests;
 
 #[cfg(test)]
 #[path = "mcp_render_tools_tests.rs"]

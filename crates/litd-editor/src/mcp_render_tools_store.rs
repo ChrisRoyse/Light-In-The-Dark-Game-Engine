@@ -16,17 +16,26 @@ use litd_engine::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::hud_ui_builder::{
+    HudUiBuilderReadback, HudUiBuilderSelection, build_hud_ui_builder_readback,
+};
+
 use super::{
     RenderAnimationBinding, RenderLightingPlan, RenderMaterialBinding, RenderSceneComposition,
     validate_animation_binding, validate_lighting_plan, validate_material_binding,
     validate_scene_composition,
 };
 
+#[path = "mcp_render_tools_ledger_types.rs"]
+mod mcp_render_tools_ledger_types;
 #[path = "mcp_render_tools_store_helpers.rs"]
 mod mcp_render_tools_store_helpers;
 #[path = "mcp_render_tools_store_validate.rs"]
 mod mcp_render_tools_store_validate;
 
+pub use mcp_render_tools_ledger_types::{
+    McpRenderToolLedger, McpRenderToolLedgerReadback, McpRenderToolRecord,
+};
 use mcp_render_tools_store_helpers::{
     render_ledger_spec, render_state_spec, store_error, validate_path, validate_single_line,
 };
@@ -61,6 +70,8 @@ pub struct McpRenderState {
     pub primitive_gallery: Option<PrimitiveGallerySelection>,
     #[serde(default)]
     pub sprite_billboard_library: Option<SpriteBillboardLibrarySelection>,
+    #[serde(default)]
+    pub hud_ui_builder: Option<HudUiBuilderSelection>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -85,55 +96,10 @@ pub struct McpRenderStateReadback {
     pub primitive_gallery_total_vertex_count: usize,
     pub primitive_gallery_total_index_count: usize,
     pub sprite_billboard_library: Option<SpriteBillboardLibraryReadback>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct McpRenderToolLedger {
-    pub schema: String,
-    pub issue: u32,
-    pub ledger_id: String,
-    pub source_of_truth: String,
-    pub record_count: usize,
-    pub records: Vec<McpRenderToolRecord>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct McpRenderToolRecord {
-    pub request_id: String,
-    pub requested_by: String,
-    pub tool_name: String,
-    pub operation_id: String,
-    pub state_path: String,
-    pub state_sha256: String,
-    pub state_bytes: u64,
-    pub state_update_count: u64,
-    pub action_summary: String,
-    pub affected_material_ids: Vec<String>,
-    pub light_count: usize,
-    pub animation_clip_count: usize,
-    pub scene_id: Option<String>,
-    pub scene_placement_count: usize,
-    pub post_pass_count: Option<usize>,
-    #[serde(default)]
-    pub shader_gallery_selected_preset: Option<String>,
-    #[serde(default)]
-    pub shader_gallery_material_count: usize,
-    #[serde(default)]
-    pub custom_wgsl_shader_id: Option<String>,
-    #[serde(default)]
-    pub primitive_gallery_count: usize,
-    #[serde(default)]
-    pub primitive_gallery_selected_id: Option<String>,
-    #[serde(default)]
-    pub primitive_gallery_topology_ids: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct McpRenderToolLedgerReadback {
-    pub path: String,
-    pub bytes: u64,
-    pub sha256: String,
-    pub ledger: McpRenderToolLedger,
+    pub hud_ui_builder: Option<HudUiBuilderReadback>,
+    pub hud_ui_builder_widget_count: usize,
+    pub hud_ui_builder_text_run_count: usize,
+    pub hud_ui_builder_pass_count: usize,
 }
 
 impl McpRenderState {
@@ -152,6 +118,7 @@ impl McpRenderState {
             shader_gallery: None,
             primitive_gallery: None,
             sprite_billboard_library: None,
+            hud_ui_builder: None,
         };
         validate_state_identity(&state)?;
         Ok(state)
@@ -203,6 +170,11 @@ impl McpRenderState {
 
     pub fn set_sprite_billboard_library(&mut self, library: SpriteBillboardLibrarySelection) {
         self.sprite_billboard_library = Some(library);
+        self.update_count += 1;
+    }
+
+    pub fn set_hud_ui_builder(&mut self, selection: HudUiBuilderSelection) {
+        self.hud_ui_builder = Some(selection);
         self.update_count += 1;
     }
 }
@@ -293,6 +265,11 @@ pub fn read_mcp_render_state(
         .as_ref()
         .map(build_sprite_billboard_library_readback)
         .transpose()?;
+    let hud_ui_builder = state
+        .hud_ui_builder
+        .as_ref()
+        .map(build_hud_ui_builder_readback)
+        .transpose()?;
     Ok(McpRenderStateReadback {
         path: path.display().to_string(),
         bytes: bytes.len() as u64,
@@ -368,6 +345,19 @@ pub fn read_mcp_render_state(
             .map(|gallery| gallery.total_index_count)
             .unwrap_or(0),
         sprite_billboard_library,
+        hud_ui_builder_widget_count: hud_ui_builder
+            .as_ref()
+            .map(|readback| readback.widget_count)
+            .unwrap_or(0),
+        hud_ui_builder_text_run_count: hud_ui_builder
+            .as_ref()
+            .map(|readback| readback.text_run_count)
+            .unwrap_or(0),
+        hud_ui_builder_pass_count: hud_ui_builder
+            .as_ref()
+            .map(|readback| readback.pass_count)
+            .unwrap_or(0),
+        hud_ui_builder,
         state,
     })
 }
@@ -442,7 +432,8 @@ pub fn validate_mcp_render_state(state: &McpRenderState) -> Result<(), EngineErr
             || state.lighting.is_some()
             || state.animation.is_some()
             || state.post_process.is_some()
-            || state.scene.is_some())
+            || state.scene.is_some()
+            || state.hud_ui_builder.is_some())
     {
         return Err(store_error(
             "state.update_count",
@@ -477,6 +468,9 @@ pub fn validate_mcp_render_state(state: &McpRenderState) -> Result<(), EngineErr
     }
     if let Some(library) = &state.sprite_billboard_library {
         build_sprite_billboard_library_readback(library)?;
+    }
+    if let Some(selection) = &state.hud_ui_builder {
+        build_hud_ui_builder_readback(selection)?;
     }
     Ok(())
 }
