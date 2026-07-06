@@ -45,6 +45,7 @@ pub mod profile;
 pub mod reference_scene_quality;
 pub mod reflection;
 pub mod render;
+pub mod rpg;
 pub mod scene;
 pub mod sim;
 pub mod sim_order;
@@ -109,6 +110,11 @@ mod physics_tests;
 mod profile_tests;
 #[cfg(test)]
 mod reference_scene_quality_tests;
+#[cfg(test)]
+#[path = "rpg/attributes_tests.rs"]
+mod rpg_attributes_tests;
+#[cfg(test)]
+mod rpg_tests;
 #[cfg(test)]
 mod sim_order_pruning_tests;
 #[cfg(test)]
