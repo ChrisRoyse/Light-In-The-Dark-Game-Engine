@@ -56,6 +56,7 @@ pub mod mcp_world_tools;
 pub mod modules;
 pub mod object_editor;
 pub mod object_manager;
+pub mod offline_degradation;
 pub mod panels;
 pub mod placement_brush;
 pub mod play;

@@ -6,6 +6,7 @@ use litd_editor::{
         verify_lowered_ability_toml,
     },
     history::EditorDocument,
+    offline_degradation::{CalyxAvailabilityProbe, CalyxFeaturePanel, build_calyx_feature_panel},
 };
 use serde::{Deserialize, Serialize};
 use tracing::info;
@@ -54,6 +55,8 @@ pub(super) struct AiCoAuthorRuntime {
     last_aster_seq: u64,
     last_aster_graph_rows: usize,
     last_aster_verified: bool,
+    calyx_probe: CalyxAvailabilityProbe,
+    calyx_feature: CalyxFeaturePanel,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,12 +86,21 @@ impl AiCoAuthorRuntime {
 
     fn new(state_path: PathBuf, aster_dir: PathBuf) -> Result<Self, EngineError> {
         let (operation_id, readback_tool) = capability_route()?;
+        let calyx_probe = CalyxAvailabilityProbe::from_env("editor.ai_coauthor");
+        let calyx_feature = ai_calyx_panel(&calyx_probe)?;
         if let Some(readback) = read_aster_state(&aster_dir)? {
             let record = parse_state(&readback.bytes)?;
             validate_state_record(&record, &operation_id, &readback_tool)?;
             verify_json_mirror_if_present(&state_path, &readback.bytes)?;
             return Ok(Self::from_record(
-                state_path, aster_dir, record, true, 0, readback,
+                state_path,
+                aster_dir,
+                record,
+                true,
+                0,
+                readback,
+                calyx_probe,
+                calyx_feature,
             ));
         }
         if state_path.exists() {
@@ -118,6 +130,8 @@ impl AiCoAuthorRuntime {
             last_aster_seq: 0,
             last_aster_graph_rows: 0,
             last_aster_verified: false,
+            calyx_probe,
+            calyx_feature,
         };
         runtime.save_state()?;
         Ok(runtime)
@@ -130,6 +144,8 @@ impl AiCoAuthorRuntime {
         loaded_from_aster: bool,
         save_count: u32,
         readback: AsterReadback,
+        calyx_probe: CalyxAvailabilityProbe,
+        calyx_feature: CalyxFeaturePanel,
     ) -> Self {
         Self {
             state_path,
@@ -147,6 +163,8 @@ impl AiCoAuthorRuntime {
             last_aster_seq: readback.seq,
             last_aster_graph_rows: readback.graph_rows,
             last_aster_verified: true,
+            calyx_probe,
+            calyx_feature,
         }
     }
 
@@ -170,7 +188,21 @@ impl AiCoAuthorRuntime {
         }
     }
 
+    pub(super) fn refresh_calyx_feature(&mut self) -> Result<(), EngineError> {
+        self.calyx_feature = ai_calyx_panel(&self.calyx_probe)?;
+        Ok(())
+    }
+
+    pub(super) fn calyx_feature_enabled(&self) -> bool {
+        self.calyx_feature.enabled
+    }
+
+    pub(super) fn calyx_disabled_reason(&self) -> &str {
+        &self.calyx_feature.disabled_reason
+    }
+
     pub(super) fn generate_proposal(&mut self) -> Result<(), EngineError> {
+        self.require_calyx_feature()?;
         let request = GroundedAbilityRequest {
             request_id: "issue1230-ai-coauthor-request".to_string(),
             prompt: self.prompt.clone(),
@@ -191,6 +223,7 @@ impl AiCoAuthorRuntime {
     }
 
     pub(super) fn apply_to_world(&mut self) -> Result<(), EngineError> {
+        self.require_calyx_feature()?;
         let outcome = self
             .outcome
             .as_ref()
@@ -339,12 +372,13 @@ impl AiCoAuthorRuntime {
             .unwrap_or_else(|| "None".to_string());
         AiCoAuthorEvidence {
             state_summary: format!(
-                "status={status};admission={admission};objects={};last_object={};transactions={};last_status={}",
+                "status={status};admission={admission};objects={};last_object={};transactions={};last_status={};calyx={}",
                 self.document.objects.len(),
                 self.last_live_object_id()
                     .unwrap_or_else(|| "none".to_string()),
                 self.transactions.len(),
-                self.last_status
+                self.last_status,
+                self.calyx_feature.status
             ),
             store_summary: format!(
                 "legacy_json_path={};loaded_from_aster={};save_count={};operation={};readback_tool={}",
@@ -428,6 +462,15 @@ impl AiCoAuthorRuntime {
                 .then(|| object_id.clone())
         })
     }
+
+    fn require_calyx_feature(&mut self) -> Result<(), EngineError> {
+        self.refresh_calyx_feature()?;
+        self.calyx_feature.require_enabled()
+    }
+}
+
+fn ai_calyx_panel(probe: &CalyxAvailabilityProbe) -> Result<CalyxFeaturePanel, EngineError> {
+    build_calyx_feature_panel("ai_coauthor", "AI co-author", probe)
 }
 
 fn ai_error(field: impl Into<String>, reason: impl std::fmt::Display) -> EngineError {
