@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use litd_engine::{
     EngineError,
     math::{FixedVec3, Vec2, Vec3},
-    presentation::{PresentationBodyStyle, PresentationFrame, extract_presentation_frame},
-    render::batching::{BatchingSettings, Frustum, ScreenRect, build_batch_plan},
+    presentation::{PresentationBodyStyle, PresentationFrame},
+    render::batching::ScreenRect,
     sim::{FixedTickSim, SimBodyId, SimConfig},
     sim_replay::SimSnapshot,
 };
@@ -15,6 +15,11 @@ use crate::{
     asset_products::MODEL_PRODUCT_ID_PROPERTY,
     history::{EditorDocument, EditorObject, stable_fingerprint},
 };
+
+#[path = "play_runtime.rs"]
+mod play_runtime;
+
+use play_runtime::{apply_runtime_snapshot_to_build, presentation_readback};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PlaySessionState {
@@ -137,11 +142,41 @@ impl PlaySession {
             &document,
         );
         if plan.needs_reload {
-            self.build = build_play_artifact_from_document(&document)?;
+            let previous_snapshot = self.build.snapshot.clone();
+            let previous_bindings = self.build.spawned_bodies.clone();
+            let mut next_build = build_play_artifact_from_document(&document)?;
+            if previous_bindings == next_build.spawned_bodies {
+                apply_runtime_snapshot_to_build(&mut next_build, &document, previous_snapshot)?;
+            }
+            self.build = next_build;
             self.source_document = document.clone();
             self.generation = self.generation.saturating_add(1);
         }
         Ok(plan)
+    }
+
+    pub fn run_runtime_ticks_with_body_velocity(
+        &mut self,
+        body_id: SimBodyId,
+        velocity: FixedVec3,
+        ticks: u64,
+    ) -> Result<SimSnapshot, EngineError> {
+        let mut sim = self.build.snapshot.restore::<16>()?;
+        sim.set_body_velocity(body_id, velocity)?;
+        sim.run_ticks(ticks)?;
+        let snapshot = SimSnapshot::capture(&sim);
+        apply_runtime_snapshot_to_build(&mut self.build, &self.source_document, snapshot.clone())?;
+        Ok(snapshot)
+    }
+
+    pub fn require_save_allowed_during_tick(&self, mid_tick: bool) -> Result<(), EngineError> {
+        if self.state == PlaySessionState::Running && mid_tick {
+            return invalid_play(
+                "save.mid_tick",
+                "cannot save editor state during an active Playtest tick; pause or stop Playtest first",
+            );
+        }
+        Ok(())
     }
 
     pub fn set_camera_rig(&mut self, camera_rig: PlayCameraRig) -> Result<(), EngineError> {
@@ -211,17 +246,8 @@ fn build_play_artifact_from_document(
     let camera_pose = resolve_camera_pose(document, &camera_config)?;
 
     let snapshot = SimSnapshot::capture(&sim);
-    let presentation = extract_presentation_frame(&snapshot, &styles)?;
-    let frustum = Frustum::orthographic(litd_engine::math::Aabb::from_center_half_extents(
-        Vec3::ZERO,
-        Vec3::splat(256.0),
-    )?)?;
-    let plan = build_batch_plan(
-        BatchingSettings::default(),
-        &frustum,
-        &[],
-        &presentation.render_instances(),
-    )?;
+    let (presentation, visible_instance_ids, draw_batches) =
+        presentation_readback(&snapshot, &styles)?;
 
     Ok(PlayBuildArtifact {
         calyx_document_id: document.calyx_document_id.clone(),
@@ -234,8 +260,8 @@ fn build_play_artifact_from_document(
         spawned_bodies: bindings,
         snapshot,
         presentation,
-        visible_instance_ids: plan.visible_instance_ids,
-        draw_batches: plan.draw_batches.len(),
+        visible_instance_ids,
+        draw_batches,
     })
 }
 

@@ -110,6 +110,32 @@ fn publish_requires_playable_spawn_state() {
     assert!(require_editor_world_valid(&document, WorldValidationUseCase::Publish).is_err());
 }
 
+#[test]
+fn invalid_unit_damage_blocks_play_with_clear_reason() {
+    let mut document = clean_world();
+    document
+        .objects
+        .get_mut("unit_playtest_hero")
+        .unwrap()
+        .properties
+        .insert("stat.damage".to_string(), "0".to_string());
+
+    let report = validate_editor_world(&document, WorldValidationUseCase::Play);
+    println!(
+        "issue738 invalid_damage blocking={} errors={} summary={}",
+        report.blocking, report.error_count, report.summary
+    );
+
+    let codes = issue_codes(&report);
+    assert!(report.blocking);
+    assert!(has_code(&codes, "LITD-VAL-UNIT-DAMAGE-INVALID"));
+    let error = require_editor_world_valid(&document, WorldValidationUseCase::Play)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("stat.damage"));
+    assert!(error.contains("positive integer"));
+}
+
 fn clean_world() -> EditorDocument {
     let catalog = AssetVaultCatalog::load_default_cached().unwrap();
     let record = catalog

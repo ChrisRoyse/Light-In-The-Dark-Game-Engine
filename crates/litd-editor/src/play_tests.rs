@@ -4,7 +4,10 @@ use crate::{
     asset_vault::AssetVaultCatalog,
     history::{EditorDocument, EditorObject, stable_fingerprint},
 };
-use litd_engine::math::{Transform, Vec3};
+use litd_engine::{
+    math::{FixedVec3, Transform, Vec3},
+    sim::SimBodyId,
+};
 
 #[test]
 fn play_session_builds_sim_snapshot_and_presentation() {
@@ -62,6 +65,60 @@ fn hot_reload_rebuilds_when_document_fingerprint_changes() {
     assert_eq!(session.generation, 1);
     assert_eq!(session.source_document.revision_id, "calyx-rev-2");
     assert_eq!(session.build.source_revision_id, "calyx-rev-2");
+}
+
+#[test]
+fn hot_reload_preserves_live_runtime_snapshot_for_data_edits() {
+    let mut document = fixture_document();
+    let mut session = PlaySession::start(&document, PlayCameraRig::TopDown).unwrap();
+    let body_id = session.build.spawned_bodies[0].body_id;
+    let initial_position = session.build.snapshot.bodies[0].position;
+    let advanced = session
+        .run_runtime_ticks_with_body_velocity(
+            SimBodyId::from_raw(body_id),
+            FixedVec3::from_i32s(64, 0, 0),
+            64,
+        )
+        .unwrap();
+    document.revision_id = "calyx-rev-material".to_string();
+    document
+        .objects
+        .get_mut("unit_knight")
+        .unwrap()
+        .properties
+        .insert("faction".to_string(), "Dawnward_Reloaded".to_string());
+
+    let plan = session.hot_reload(&document).unwrap();
+
+    assert!(plan.needs_reload);
+    assert_eq!(session.generation, 1);
+    assert_eq!(session.build.snapshot.tick, advanced.tick);
+    assert_eq!(session.build.snapshot.state_hash, advanced.state_hash);
+    assert_ne!(session.build.snapshot.bodies[0].position, initial_position);
+    assert_eq!(
+        session.build.presentation.instances[0]
+            .render_instance
+            .material_id,
+        "Dawnward_Reloaded"
+    );
+    assert_eq!(
+        session.build.presentation.source_state_hash,
+        advanced.state_hash
+    );
+}
+
+#[test]
+fn save_during_active_play_tick_fails_loud() {
+    let document = fixture_document();
+    let session = PlaySession::start(&document, PlayCameraRig::TopDown).unwrap();
+
+    let error = session
+        .require_save_allowed_during_tick(true)
+        .unwrap_err()
+        .to_string();
+
+    assert!(error.contains("editor.play.save.mid_tick"));
+    assert!(session.require_save_allowed_during_tick(false).is_ok());
 }
 
 #[test]
