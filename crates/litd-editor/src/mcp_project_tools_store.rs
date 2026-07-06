@@ -11,6 +11,7 @@ use super::{
     mcp_project_aster_store::{
         AsterJsonSpec, read_json_record, read_json_record_optional, write_json_record,
     },
+    mcp_project_tools_litdworld_archive::{inspect_litdworld_archive, write_litdworld_archive},
     mcp_project_tools_validation::{validate_path, validate_project_file, validate_project_state},
 };
 
@@ -20,13 +21,6 @@ pub const ECOSYSTEM_PUBLISH_CATALOG_SCHEMA: &str = "litd.ecosystem.publish_catal
 const MCP_PROJECT_STATE_SOURCE_OF_TRUTH: &str = "Calyx Aster MCP project/playtest/package state";
 const MCP_PROJECT_LEDGER_SOURCE_OF_TRUTH: &str = "Calyx Aster MCP project tool ledger";
 const ECOSYSTEM_PUBLISH_CATALOG_SOURCE_OF_TRUTH: &str = "Calyx Aster ecosystem publish catalog";
-const LITDWORLD_PROJECT_SPEC: AsterJsonSpec = AsterJsonSpec {
-    label: "litdworld_project",
-    collection: "litd_project_document",
-    row: b"mcp_project/litdworld/current",
-    column: b"litdworld_project_json",
-    format: "litdworld-json",
-};
 const MCP_PROJECT_STATE_SPEC: AsterJsonSpec = AsterJsonSpec {
     label: "project_state",
     collection: "litd_mcp_project_state",
@@ -211,20 +205,15 @@ pub fn write_litdworld_project(
     validate_project_file(project)?;
     let path = path.as_ref();
     validate_path("project_path", path)?;
-    let readback = write_json_record(
-        path,
-        &LITDWORLD_PROJECT_SPEC,
-        project,
-        validate_project_file,
-    )?;
-    Ok(readback.value)
+    let readback = write_litdworld_archive(path, project)?;
+    Ok(readback.project)
 }
 
 pub fn read_litdworld_project(path: impl AsRef<Path>) -> Result<LitdWorldProject, EngineError> {
     let path = path.as_ref();
     validate_path("project_path", path)?;
-    let readback = read_json_record(path, &LITDWORLD_PROJECT_SPEC, validate_project_file)?;
-    Ok(readback.value)
+    let readback = inspect_litdworld_archive(path)?;
+    Ok(readback.project)
 }
 
 pub fn read_litdworld_project_readback(
@@ -232,14 +221,19 @@ pub fn read_litdworld_project_readback(
 ) -> Result<LitdWorldProjectReadback, EngineError> {
     let path = path.as_ref();
     validate_path("project_path", path)?;
-    let readback = read_json_record(path, &LITDWORLD_PROJECT_SPEC, validate_project_file)?;
+    let readback = inspect_litdworld_archive(path)?;
     Ok(LitdWorldProjectReadback {
         path: readback.path,
-        bytes: readback.bytes,
+        bytes: u64::try_from(readback.bytes).map_err(|error| {
+            store_error(
+                "litdworld_project.bytes",
+                format!("bytes overflow: {error}"),
+            )
+        })?,
         sha256: readback.sha256,
-        project: readback.value,
-        seq: readback.seq,
-        graph_rows: readback.graph_rows,
+        project: readback.project,
+        seq: 0,
+        graph_rows: readback.zip_entry_count,
     })
 }
 

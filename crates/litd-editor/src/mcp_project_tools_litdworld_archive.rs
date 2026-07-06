@@ -1,13 +1,13 @@
 use std::{
     fs,
-    io::{Cursor, Read},
+    io::{Cursor, Read, Write},
     path::Path,
 };
 
 use litd_engine::EngineError;
 use litd_hash::sha256_hex;
 use serde::{Deserialize, Serialize};
-use zip::{CompressionMethod, ZipArchive};
+use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use super::{
     LitdWorldProject, MCP_LITDWORLD_SOURCE_OF_TRUTH,
@@ -20,6 +20,7 @@ const PROJECT_ENTRY: &str = "project.json";
 const ARCHIVE_FORMAT: &str = "zip";
 const ARCHIVE_VERSION: &str = "1";
 const MIN_ENGINE_VERSION: &str = "0.0.1";
+const CURRENT_ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 const MAX_ENTRY_BYTES: usize = 16 * 1024 * 1024;
 
 pub const LITDWORLD_ARCHIVE_SCHEMA: &str = "litd.worldarchive.v1";
@@ -72,6 +73,108 @@ struct AggregateInput<'a> {
     project_bytes: usize,
     project_sha256: &'a str,
     document_fingerprint: &'a str,
+}
+
+pub fn write_litdworld_archive(
+    path: impl AsRef<Path>,
+    project: &LitdWorldProject,
+) -> Result<LitdWorldArchiveReadback, EngineError> {
+    validate_project_file(project)?;
+    let path = path.as_ref();
+    if path.exists() && path.is_dir() {
+        return Err(archive_error(
+            "archive.path",
+            format!(
+                "{} is a directory, expected a .litdworld file",
+                path.display()
+            ),
+        ));
+    }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|error| {
+            archive_error("archive.parent", format!("{}: {error}", parent.display()))
+        })?;
+    }
+
+    let project_bytes =
+        serde_json::to_vec_pretty(project).map_err(|error| EngineError::SerializationFailed {
+            format: "litdworld-project-json",
+            reason: format!("serialize archive project entry: {error}"),
+        })?;
+    let project_sha256 = sha256_hex(&project_bytes);
+    let document_fingerprint = stable_fingerprint(&project.document).map_err(|error| {
+        EngineError::SerializationFailed {
+            format: "litdworld-document-ron",
+            reason: format!("fingerprint archive project document: {error}"),
+        }
+    })?;
+    if project.document_fingerprint != document_fingerprint {
+        return Err(archive_error(
+            "project.document_fingerprint",
+            "project fingerprint does not match recomputed document fingerprint",
+        ));
+    }
+    let manifest = LitdWorldArchiveManifest {
+        schema: LITDWORLD_ARCHIVE_SCHEMA.to_string(),
+        issue: 1316,
+        archive_format: ARCHIVE_FORMAT.to_string(),
+        archive_version: ARCHIVE_VERSION.to_string(),
+        compression: "deflate".to_string(),
+        engine_version: CURRENT_ENGINE_VERSION.to_string(),
+        min_engine_version: MIN_ENGINE_VERSION.to_string(),
+        project_entry: PROJECT_ENTRY.to_string(),
+        project_bytes: project_bytes.len(),
+        project_sha256: project_sha256.clone(),
+        document_fingerprint,
+        aggregate_sha256: aggregate_sha256(
+            CURRENT_ENGINE_VERSION,
+            MIN_ENGINE_VERSION,
+            project_bytes.len(),
+            &project_sha256,
+            &project.document_fingerprint,
+        )?,
+        entries: vec![LitdWorldArchiveEntry {
+            path: PROJECT_ENTRY.to_string(),
+            bytes: project_bytes.len(),
+            sha256: project_sha256,
+            media_type: "application/json".to_string(),
+        }],
+    };
+    let manifest_bytes =
+        serde_json::to_vec_pretty(&manifest).map_err(|error| EngineError::SerializationFailed {
+            format: "litdworld-manifest-json",
+            reason: format!("serialize archive manifest: {error}"),
+        })?;
+
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+    writer
+        .start_file(MANIFEST_ENTRY, options)
+        .map_err(|error| archive_error("archive.write.manifest", error))?;
+    writer
+        .write_all(&manifest_bytes)
+        .map_err(|error| archive_error("archive.write.manifest", error))?;
+    writer
+        .start_file(PROJECT_ENTRY, options)
+        .map_err(|error| archive_error("archive.write.project", error))?;
+    writer
+        .write_all(&project_bytes)
+        .map_err(|error| archive_error("archive.write.project", error))?;
+    let archive_bytes = writer
+        .finish()
+        .map_err(|error| archive_error("archive.finish", error))?
+        .into_inner();
+    fs::write(path, &archive_bytes)
+        .map_err(|error| archive_error("archive.write", format!("{}: {error}", path.display())))?;
+
+    let readback = inspect_litdworld_archive(path)?;
+    if readback.project != *project {
+        return Err(archive_error(
+            "archive.readback",
+            "archive project differed immediately after write",
+        ));
+    }
+    Ok(readback)
 }
 
 pub fn inspect_litdworld_archive(
@@ -158,6 +261,7 @@ fn validate_manifest(
             "engine_version and min_engine_version must be stamped",
         ));
     }
+    validate_engine_version_range(&manifest.engine_version, &manifest.min_engine_version)?;
     let project_sha256 = sha256_hex(project_bytes);
     if manifest.project_sha256 != project_sha256
         || manifest.project_bytes != project_bytes.len()
@@ -179,6 +283,7 @@ fn validate_manifest(
     }
     let aggregate = aggregate_sha256(
         &manifest.engine_version,
+        &manifest.min_engine_version,
         project_bytes.len(),
         &project_sha256,
         &manifest.document_fingerprint,
@@ -268,6 +373,7 @@ fn read_zip_entry<R: Read + std::io::Seek>(
 
 fn aggregate_sha256(
     engine_version: &str,
+    min_engine_version: &str,
     project_bytes: usize,
     project_sha256: &str,
     document_fingerprint: &str,
@@ -277,7 +383,7 @@ fn aggregate_sha256(
         archive_format: ARCHIVE_FORMAT,
         archive_version: ARCHIVE_VERSION,
         engine_version,
-        min_engine_version: MIN_ENGINE_VERSION,
+        min_engine_version,
         project_entry: PROJECT_ENTRY,
         project_bytes,
         project_sha256,
@@ -288,6 +394,50 @@ fn aggregate_sha256(
         reason: format!("serialize aggregate input: {error}"),
     })?;
     Ok(sha256_hex(&bytes))
+}
+
+fn validate_engine_version_range(
+    engine_version: &str,
+    min_engine_version: &str,
+) -> Result<(), EngineError> {
+    let archive_engine = parse_semver_triplet("manifest.engine_version", engine_version)?;
+    let min_engine = parse_semver_triplet("manifest.min_engine_version", min_engine_version)?;
+    let current = parse_semver_triplet("current_engine_version", CURRENT_ENGINE_VERSION)?;
+    if current < min_engine {
+        return Err(archive_error(
+            "manifest.min_engine_version",
+            format!(
+                "archive requires engine >= {min_engine_version}, current engine is {CURRENT_ENGINE_VERSION}"
+            ),
+        ));
+    }
+    if archive_engine < min_engine {
+        return Err(archive_error(
+            "manifest.engine_version",
+            "engine_version must be greater than or equal to min_engine_version",
+        ));
+    }
+    Ok(())
+}
+
+fn parse_semver_triplet(field: &str, value: &str) -> Result<(u64, u64, u64), EngineError> {
+    let parts = value.split('.').collect::<Vec<_>>();
+    if parts.len() != 3 {
+        return Err(archive_error(field, "expected major.minor.patch"));
+    }
+    let major = parse_semver_part(field, parts[0])?;
+    let minor = parse_semver_part(field, parts[1])?;
+    let patch = parse_semver_part(field, parts[2])?;
+    Ok((major, minor, patch))
+}
+
+fn parse_semver_part(field: &str, value: &str) -> Result<u64, EngineError> {
+    if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(archive_error(field, "expected numeric semver components"));
+    }
+    value
+        .parse::<u64>()
+        .map_err(|error| archive_error(field, error))
 }
 
 fn archive_error(field: impl Into<String>, reason: impl ToString) -> EngineError {
