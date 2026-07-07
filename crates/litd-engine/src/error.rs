@@ -366,6 +366,9 @@ pub enum EngineError {
     #[error("RPG faction-leader field {field} is invalid: {reason}")]
     RpgFactionInvalidConfig { field: String, reason: String },
 
+    #[error("agent model tiering field {field} is invalid: {reason}")]
+    AgentModelTieringInvalidConfig { field: String, reason: String },
+
     #[error("PBR material factor {field}={value} is outside [{min}, {max}]")]
     PbrMaterialInvalidFactor {
         field: &'static str,

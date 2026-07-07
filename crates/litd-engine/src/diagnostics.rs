@@ -121,6 +121,9 @@ impl EngineError {
             Self::RpgThemeInvalidConfig { .. } => "LITD-RPG-THEME-INVALID-CONFIG",
             Self::RpgImmortalInvalidConfig { .. } => "LITD-RPG-IMMORTAL-INVALID-CONFIG",
             Self::RpgFactionInvalidConfig { .. } => "LITD-RPG-FACTION-INVALID-CONFIG",
+            Self::AgentModelTieringInvalidConfig { .. } => {
+                "LITD-AI-AGENT-MODEL-TIERING-INVALID-CONFIG"
+            }
             Self::PbrMaterialInvalidFactor { .. } => "LITD-RENDER-PBR-INVALID-FACTOR",
             Self::PbrInvalidVector { .. } => "LITD-RENDER-PBR-INVALID-VECTOR",
             Self::ClusteredLightingInvalidConfig { .. } => {
@@ -411,6 +414,9 @@ impl EngineError {
             | Self::RpgImmortalInvalidConfig { .. }
             | Self::RpgFactionInvalidConfig { .. } => {
                 "Reject invalid RPG data, then provide valid stats/abilities, gates, formulas, prerequisites, costs, timing, targets, and effects before runtime/editor/MCP use."
+            }
+            Self::AgentModelTieringInvalidConfig { .. } => {
+                "Fix the local agent model registry, role mapping, context budget, concurrency, warm-pool reservation, or VRAM budget before selecting an agent model."
             }
             Self::PbrMaterialInvalidFactor { .. } => {
                 "Clamp authoring UI controls to the valid PBR range before submitting material data."

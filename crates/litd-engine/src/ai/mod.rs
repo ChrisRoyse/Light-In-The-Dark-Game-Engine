@@ -12,6 +12,8 @@ mod controller;
 mod controller_hash;
 mod controller_store;
 mod controller_validate;
+mod model_tiering;
+mod model_tiering_types;
 mod npc_agents;
 mod npc_agents_hash;
 mod npc_agents_types;
@@ -49,6 +51,16 @@ pub use controller_store::{
     AiControllerRunFileReadback, load_ai_controller_run_json, write_ai_controller_run_json,
 };
 pub use controller_validate::verify_ai_controller_run_integrity;
+pub use model_tiering::{
+    default_agent_model_registry, select_agent_model, validate_agent_model_registry,
+    validate_agent_model_selection_readback,
+};
+pub use model_tiering_types::{
+    AI_AGENT_MODEL_HOT_PATH_POLICY, AI_AGENT_MODEL_REGISTRY_SCHEMA,
+    AI_AGENT_MODEL_SELECTION_SCHEMA, AgentModelBackend, AgentModelCandidateRejection,
+    AgentModelHardwareProfile, AgentModelRegistry, AgentModelRole, AgentModelSelectionReadback,
+    AgentModelSelectionRequest, AgentModelSpec, AgentModelTier,
+};
 pub use npc_agents::{
     compute_npc_agent_activation_fnv1a64, evaluate_npc_agent_activations,
     verify_npc_agent_activation_integrity,
@@ -75,6 +87,8 @@ pub use perception_store::{
 mod behavior_tree_tests;
 #[cfg(test)]
 mod controller_tests;
+#[cfg(test)]
+mod model_tiering_tests;
 #[cfg(test)]
 mod npc_agents_tests;
 #[cfg(test)]
