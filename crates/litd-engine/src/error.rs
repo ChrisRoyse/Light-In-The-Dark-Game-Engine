@@ -354,6 +354,9 @@ pub enum EngineError {
     #[error("RPG advancement field {field} is invalid: {reason}")]
     RpgAdvancementInvalidConfig { field: String, reason: String },
 
+    #[error("RPG combat field {field} is invalid: {reason}")]
+    RpgCombatInvalidConfig { field: String, reason: String },
+
     #[error("PBR material factor {field}={value} is outside [{min}, {max}]")]
     PbrMaterialInvalidFactor {
         field: &'static str,

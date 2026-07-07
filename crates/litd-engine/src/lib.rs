@@ -126,6 +126,12 @@ mod rpg_advancement_tests;
 #[path = "rpg/attributes_tests.rs"]
 mod rpg_attributes_tests;
 #[cfg(test)]
+#[path = "rpg/combat_test_fixture.rs"]
+mod rpg_combat_test_fixture;
+#[cfg(test)]
+#[path = "rpg/combat_tests.rs"]
+mod rpg_combat_tests;
+#[cfg(test)]
 mod rpg_tests;
 #[cfg(test)]
 mod sim_order_pruning_tests;

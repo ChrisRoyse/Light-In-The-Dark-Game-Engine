@@ -24,6 +24,16 @@ mod advancement_validate;
 mod attributes;
 #[path = "rpg/attributes_types.rs"]
 mod attributes_types;
+#[path = "rpg/combat.rs"]
+mod combat;
+#[path = "rpg/combat_readback.rs"]
+mod combat_readback;
+#[path = "rpg/combat_resolve.rs"]
+mod combat_resolve;
+#[path = "rpg/combat_types.rs"]
+mod combat_types;
+#[path = "rpg/combat_validate.rs"]
+mod combat_validate;
 
 pub use abilities::*;
 pub use abilities_types::*;
@@ -31,3 +41,5 @@ pub use advancement::*;
 pub use advancement_types::*;
 pub use attributes::*;
 pub use attributes_types::*;
+pub use combat::*;
+pub use combat_types::*;
