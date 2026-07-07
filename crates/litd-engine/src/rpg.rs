@@ -34,6 +34,14 @@ mod combat_resolve;
 mod combat_types;
 #[path = "rpg/combat_validate.rs"]
 mod combat_validate;
+#[path = "rpg/faction_leaders.rs"]
+mod faction_leaders;
+#[path = "rpg/faction_leaders_readback.rs"]
+mod faction_leaders_readback;
+#[path = "rpg/faction_leaders_types.rs"]
+mod faction_leaders_types;
+#[path = "rpg/faction_leaders_validate.rs"]
+mod faction_leaders_validate;
 #[path = "rpg/immortals.rs"]
 mod immortals;
 #[path = "rpg/immortals_types.rs"]
@@ -57,6 +65,8 @@ pub use attributes::*;
 pub use attributes_types::*;
 pub use combat::*;
 pub use combat_types::*;
+pub use faction_leaders::*;
+pub use faction_leaders_types::*;
 pub use immortals::*;
 pub use immortals_types::*;
 pub use themes::*;
