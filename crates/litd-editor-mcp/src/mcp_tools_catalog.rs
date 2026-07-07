@@ -323,6 +323,12 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
             ],
             vec![
                 mut_tool(
+                    "editor.agents.author_agent",
+                    "No-code prompt, model, object, visual, and Ward authoring in one guarded action",
+                    "egui://editor.agents/author_agent",
+                    "litd.editor.agents.read_agents",
+                ),
+                mut_tool(
                     "editor.agents.bind_agent",
                     "Bind an AI agent brain to a world object",
                     "egui://editor.agents/bind_agent",

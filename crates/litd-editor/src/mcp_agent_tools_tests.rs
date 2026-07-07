@@ -5,6 +5,110 @@ use serde_json::{Value, json};
 use super::*;
 
 #[test]
+fn issue860_author_agent_no_code_tool_wires_prompt_model_object_visual_and_ward() {
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue860_no_code_agent_authoring", "unit").unwrap();
+    reset_root(&root);
+    let state_path = root.join("agent-state.json");
+    let ledger_path = root.join("author-ledger.json");
+    let before = state(&state_path, &ledger_path);
+    println!("issue860 before {before}");
+
+    let authored = call_mcp_agent_tool(
+        AUTHOR_AGENT_TOOL,
+        sample_author_agent(&state_path, &ledger_path, "issue860-author"),
+    )
+    .unwrap();
+    assert_eq!(authored.tool_name, AUTHOR_AGENT_TOOL);
+    assert_eq!(authored.result["authored_agent"]["model_tier"], "tiny");
+    assert_eq!(
+        authored.result["authored_agent"]["model_id"],
+        "model.local.tiny_agent"
+    );
+    assert_eq!(authored.result["authored_agent"]["ward_auto_wired"], true);
+
+    let read = call_mcp_agent_tool(READ_AGENTS_TOOL, json!({ "state_path": state_path })).unwrap();
+    let agent_state = &read.state_readback.as_ref().unwrap().state;
+    assert_eq!(agent_state.bindings[0].object_id, "npc.friendly_warden");
+    assert_eq!(
+        agent_state.bindings[0].deterministic_order_sink,
+        "orders.friendly_warden"
+    );
+    assert_eq!(
+        agent_state.prompt_models[0].prompt,
+        "Guard the lane, greet travelers, and act only through deterministic game orders."
+    );
+    assert_eq!(
+        agent_state.prompt_models[0].model_id,
+        "model.local.tiny_agent"
+    );
+    assert_eq!(
+        agent_state.ward_envelopes[0].behavior.allowed_intents,
+        ["intent.attack", "intent.chase"]
+    );
+    assert!(
+        agent_state.ward_envelopes[0]
+            .behavior
+            .grounding_refs
+            .contains(&"vfx.agent_brain_binding".to_string())
+    );
+    let after = state(&state_path, &ledger_path);
+    println!("issue860 after {after}");
+    assert_eq!(after["binding_count"], 1);
+    assert_eq!(after["prompt_model_count"], 1);
+    assert_eq!(after["ward_envelope_count"], 1);
+    assert_eq!(after["ledger_exists"], true);
+}
+
+#[test]
+fn issue860_author_agent_edges_fail_closed_without_state_mutation() {
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue860_no_code_agent_authoring", "edges").unwrap();
+    reset_root(&root);
+    let state_path = root.join("agent-state.json");
+    let ledger_path = root.join("author-ledger.json");
+
+    let mut bad_model = sample_author_agent(&state_path, &ledger_path, "issue860-bad-model");
+    bad_model["model_tier"] = json!("huge");
+    let before_bad_model = state(&state_path, &ledger_path);
+    let bad_model_error = call_mcp_agent_tool(AUTHOR_AGENT_TOOL, bad_model).unwrap_err();
+    let after_bad_model = state(&state_path, &ledger_path);
+    assert_eq!(before_bad_model, after_bad_model);
+    assert!(
+        bad_model_error
+            .to_string()
+            .contains("unsupported model tier")
+    );
+
+    let mut bad_preset = sample_author_agent(&state_path, &ledger_path, "issue860-bad-preset");
+    bad_preset["behavior_preset"] = json!("teleport_assassin");
+    let before_bad_preset = state(&state_path, &ledger_path);
+    let bad_preset_error = call_mcp_agent_tool(AUTHOR_AGENT_TOOL, bad_preset).unwrap_err();
+    let after_bad_preset = state(&state_path, &ledger_path);
+    assert_eq!(before_bad_preset, after_bad_preset);
+    assert!(
+        bad_preset_error
+            .to_string()
+            .contains("unsupported behavior preset")
+    );
+
+    call_mcp_agent_tool(
+        AUTHOR_AGENT_TOOL,
+        sample_author_agent(&state_path, &ledger_path, "issue860-seed"),
+    )
+    .unwrap();
+    let before_duplicate = state(&state_path, &ledger_path);
+    let duplicate = call_mcp_agent_tool(
+        AUTHOR_AGENT_TOOL,
+        sample_author_agent(&state_path, &ledger_path, "issue860-duplicate"),
+    )
+    .unwrap_err();
+    let after_duplicate = state(&state_path, &ledger_path);
+    assert_eq!(before_duplicate, after_duplicate);
+    assert!(duplicate.to_string().contains("already authored"));
+}
+
+#[test]
 fn issue924_agent_mcp_tools_bind_prompt_ward_and_read_real_state() {
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue924_mcp_agent_tools", "unit").unwrap();
@@ -200,6 +304,35 @@ fn sample_ward_envelope() -> Value {
             "allowed_intents": ["intent.patrol", "intent.dialog", "intent.alert_guard"],
             "forbidden_intents": ["intent.attack_civilian"],
             "grounding_refs": ["ward.guardian_ember", "calyx.anchor.watchtower"]
+        }
+    })
+}
+
+fn sample_author_agent(state_path: &Path, ledger_path: &Path, request_id: &str) -> Value {
+    json!({
+        "state_path": state_path,
+        "ledger_path": ledger_path,
+        "state_id": "issue860-agent-state",
+        "ledger_id": format!("{request_id}-ledger"),
+        "request_id": request_id,
+        "requested_by": "noncoder.fsv",
+        "agent_id": "agent.friendly_warden",
+        "object_id": "npc.friendly_warden",
+        "display_name": "Friendly Warden",
+        "prompt": "Guard the lane, greet travelers, and act only through deterministic game orders.",
+        "model_tier": "tiny",
+        "behavior_preset": "guardian_lane",
+        "personality": "curious",
+        "region_id": "region.lane",
+        "activation": {
+            "mode": "manual",
+            "signal_refs": [],
+            "cooldown_ticks": 1
+        },
+        "visual": {
+            "character_ref": "character.friendly_warden",
+            "visual_ref": "vfx.agent_brain_binding",
+            "particle_ref": "particle.agent_spark"
         }
     })
 }
