@@ -13,6 +13,12 @@ fn no_code_hud_builder_lowers_to_real_ui_render_plan() {
     assert_eq!(readback.pass_count, 5);
     assert_eq!(readback.command_slot_count, 10);
     assert_eq!(readback.minimap_shape, MinimapShape::Circular);
+    assert_eq!(
+        readback.overlay_policy_mode,
+        MapOverlayPolicyMode::RuntimeStrategyMinimap
+    );
+    assert!(readback.map_surface_visible);
+    assert!(readback.player_position_indicator);
     assert!(readback.glyph_quad_count >= "Quest".len());
     assert!(readback.floating_glyph_quad_count > 0);
     assert!(readback.fog_visible > 0);
@@ -59,6 +65,65 @@ fn empty_widget_set_fails_closed() {
     selection.widgets.clear();
     let error = build_hud_ui_builder_readback(&selection).unwrap_err();
     assert!(error.to_string().contains("widgets"));
+}
+
+#[test]
+fn runtime_rpg_no_map_access_rejects_minimap_markers() {
+    let mut selection = sample_selection();
+    selection.overlay_policy = MapOverlayPolicy::runtime_rpg_no_map_access();
+    let error = build_hud_ui_builder_readback(&selection).unwrap_err();
+    assert!(error.to_string().contains("fresh RPG runtime"));
+}
+
+#[test]
+fn acquired_rpg_map_allows_scoped_landmarks_without_gps() {
+    let mut selection = sample_selection();
+    selection.overlay_policy = MapOverlayPolicy::runtime_rpg_diegetic_acquired(
+        "inventory.map.galdmere_route",
+        "region.galdmere",
+    );
+    selection.minimap_markers = vec![marker(
+        "broken_lantern_shrine",
+        MapOverlayMarkerKind::Landmark,
+        MapOverlayMarkerSource::InventoryMap,
+        MapOverlayPolicyMode::RuntimeRpgDiegeticAcquired,
+        Vec3::new(24.0, 0.0, -18.0),
+        Vec4::new(0.82, 0.68, 0.42, 1.0),
+    )];
+
+    let readback = build_hud_ui_builder_readback(&selection).unwrap();
+
+    assert_eq!(
+        readback.overlay_policy_mode,
+        MapOverlayPolicyMode::RuntimeRpgDiegeticAcquired
+    );
+    assert!(readback.map_surface_visible);
+    assert!(!readback.player_position_indicator);
+    assert!(!readback.viewport_indicator);
+    assert!(!readback.quest_markers);
+    assert!(!readback.route_lines);
+    assert_eq!(readback.minimap_marker_count, 1);
+}
+
+#[test]
+fn acquired_rpg_map_rejects_quest_marker_gps() {
+    let mut selection = sample_selection();
+    selection.overlay_policy = MapOverlayPolicy::runtime_rpg_diegetic_acquired(
+        "inventory.map.galdmere_route",
+        "region.galdmere",
+    );
+    selection.minimap_markers = vec![marker(
+        "quest_pin",
+        MapOverlayMarkerKind::QuestObjective,
+        MapOverlayMarkerSource::InventoryMap,
+        MapOverlayPolicyMode::RuntimeRpgDiegeticAcquired,
+        Vec3::new(10.0, 0.0, 0.0),
+        Vec4::new(1.0, 0.74, 0.18, 1.0),
+    )];
+
+    let error = build_hud_ui_builder_readback(&selection).unwrap_err();
+
+    assert!(error.to_string().contains("marker kind/source"));
 }
 
 fn sample_selection() -> HudUiBuilderSelection {
@@ -111,15 +176,29 @@ fn sample_selection() -> HudUiBuilderSelection {
                 color: Vec4::new(0.95, 0.91, 0.82, 1.0),
             },
         ],
+        overlay_policy: MapOverlayPolicy::runtime_strategy_minimap(),
         minimap_markers: vec![
-            marker("hero", Vec3::ZERO, Vec4::new(0.25, 0.85, 1.0, 1.0)),
+            marker(
+                "hero",
+                MapOverlayMarkerKind::PlayerPosition,
+                MapOverlayMarkerSource::StrategyRuntime,
+                MapOverlayPolicyMode::RuntimeStrategyMinimap,
+                Vec3::ZERO,
+                Vec4::new(0.25, 0.85, 1.0, 1.0),
+            ),
             marker(
                 "objective",
+                MapOverlayMarkerKind::QuestObjective,
+                MapOverlayMarkerSource::StrategyRuntime,
+                MapOverlayPolicyMode::RuntimeStrategyMinimap,
                 Vec3::new(42.0, 0.0, -18.0),
                 Vec4::new(1.0, 0.74, 0.18, 1.0),
             ),
             marker(
                 "threat",
+                MapOverlayMarkerKind::Danger,
+                MapOverlayMarkerSource::StrategyRuntime,
+                MapOverlayPolicyMode::RuntimeStrategyMinimap,
                 Vec3::new(-32.0, 0.0, 26.0),
                 Vec4::new(1.0, 0.14, 0.12, 1.0),
             ),
@@ -135,9 +214,19 @@ fn sample_selection() -> HudUiBuilderSelection {
     }
 }
 
-fn marker(id: &str, world_position: Vec3, color: Vec4) -> HudUiMinimapMarkerSpec {
+fn marker(
+    id: &str,
+    kind: MapOverlayMarkerKind,
+    source: MapOverlayMarkerSource,
+    allowed_policy: MapOverlayPolicyMode,
+    world_position: Vec3,
+    color: Vec4,
+) -> HudUiMinimapMarkerSpec {
     HudUiMinimapMarkerSpec {
         marker_id: id.to_string(),
+        kind,
+        source,
+        allowed_policy,
         world_position,
         color,
         radius_px: 4.0,

@@ -2,7 +2,10 @@ use std::{fs, path::Path};
 
 use litd_engine::{
     math::{Vec2, Vec3, Vec4},
-    render::ui::{FloatingText, HudLayoutPreset, HudRegionKind, HudWidgetKind},
+    render::ui::{
+        FloatingText, HudLayoutPreset, HudRegionKind, HudWidgetKind, MapOverlayMarkerKind,
+        MapOverlayMarkerSource, MapOverlayPolicy, MapOverlayPolicyMode,
+    },
 };
 use serde_json::json;
 
@@ -38,6 +41,14 @@ fn issue872_hud_ui_builder_mcp_writes_and_reads_real_state() {
     assert_eq!(output.result["hud_ui_builder_widget_count"], 3);
     assert_eq!(output.result["hud_ui_builder_text_run_count"], 2);
     assert_eq!(output.result["hud_ui_builder_pass_count"], 5);
+    assert_eq!(
+        output.result["hud_ui_builder_overlay_policy_mode"],
+        "runtime_strategy_minimap"
+    );
+    assert_eq!(
+        output.result["hud_ui_builder_player_position_indicator"],
+        true
+    );
 
     let state = read_mcp_render_state(&state_path).unwrap();
     assert_eq!(state.hud_ui_builder_widget_count, 3);
@@ -57,6 +68,10 @@ fn issue872_hud_ui_builder_mcp_writes_and_reads_real_state() {
     assert_eq!(read.result["hud_ui_builder_id"], "issue872.play_hud");
     assert_eq!(read.result["hud_ui_builder_widget_count"], 3);
     assert_eq!(read.result["hud_ui_builder_pass_count"], 5);
+    assert_eq!(
+        read.result["hud_ui_builder_overlay_policy_mode"],
+        "runtime_strategy_minimap"
+    );
     assert!(ledger_path.exists());
 }
 
@@ -87,6 +102,37 @@ fn issue872_hud_ui_builder_edges_fail_closed_without_writing() {
     let after = state_summary(&state_path, &ledger_path);
     assert_eq!(before, after);
     assert!(error.to_string().contains("region"));
+
+    let mut rpg_gps = sample_selection();
+    rpg_gps.overlay_policy = MapOverlayPolicy::runtime_rpg_diegetic_acquired(
+        "inventory.map.galdmere_route",
+        "region.galdmere",
+    );
+    rpg_gps.minimap_markers = vec![marker(
+        "gps_pin",
+        MapOverlayMarkerKind::QuestObjective,
+        MapOverlayMarkerSource::InventoryMap,
+        MapOverlayPolicyMode::RuntimeRpgDiegeticAcquired,
+        Vec3::new(12.0, 0.0, 4.0),
+        Vec4::new(1.0, 0.74, 0.18, 1.0),
+    )];
+    let before = state_summary(&state_path, &ledger_path);
+    let error = call_mcp_render_tool(
+        SET_HUD_UI_BUILDER_TOOL,
+        json!({
+            "state_path": state_path,
+            "state_id": "issue872-render-state",
+            "ledger_path": ledger_path,
+            "ledger_id": "issue872-rpg-gps",
+            "request_id": "issue872-rpg-gps",
+            "requested_by": "litd-editor-issue1446-test",
+            "selection": rpg_gps
+        }),
+    )
+    .unwrap_err();
+    let after = state_summary(&state_path, &ledger_path);
+    assert_eq!(before, after);
+    assert!(error.to_string().contains("marker kind/source"));
 }
 
 fn sample_selection() -> HudUiBuilderSelection {
@@ -132,15 +178,29 @@ fn sample_selection() -> HudUiBuilderSelection {
             ),
             text("resource_text", HudRegionKind::StatusStrip, "Gold 320"),
         ],
+        overlay_policy: MapOverlayPolicy::runtime_strategy_minimap(),
         minimap_markers: vec![
-            marker("hero", Vec3::ZERO, Vec4::new(0.25, 0.85, 1.0, 1.0)),
+            marker(
+                "hero",
+                MapOverlayMarkerKind::PlayerPosition,
+                MapOverlayMarkerSource::StrategyRuntime,
+                MapOverlayPolicyMode::RuntimeStrategyMinimap,
+                Vec3::ZERO,
+                Vec4::new(0.25, 0.85, 1.0, 1.0),
+            ),
             marker(
                 "objective",
+                MapOverlayMarkerKind::QuestObjective,
+                MapOverlayMarkerSource::StrategyRuntime,
+                MapOverlayPolicyMode::RuntimeStrategyMinimap,
                 Vec3::new(42.0, 0.0, -18.0),
                 Vec4::new(1.0, 0.74, 0.18, 1.0),
             ),
             marker(
                 "threat",
+                MapOverlayMarkerKind::Danger,
+                MapOverlayMarkerSource::StrategyRuntime,
+                MapOverlayPolicyMode::RuntimeStrategyMinimap,
                 Vec3::new(-32.0, 0.0, 26.0),
                 Vec4::new(1.0, 0.14, 0.12, 1.0),
             ),
@@ -185,9 +245,19 @@ fn text(id: &str, region: HudRegionKind, text: &str) -> HudUiTextSpec {
     }
 }
 
-fn marker(id: &str, world_position: Vec3, color: Vec4) -> HudUiMinimapMarkerSpec {
+fn marker(
+    id: &str,
+    kind: MapOverlayMarkerKind,
+    source: MapOverlayMarkerSource,
+    allowed_policy: MapOverlayPolicyMode,
+    world_position: Vec3,
+    color: Vec4,
+) -> HudUiMinimapMarkerSpec {
     HudUiMinimapMarkerSpec {
         marker_id: id.to_string(),
+        kind,
+        source,
+        allowed_policy,
         world_position,
         color,
         radius_px: 4.0,

@@ -332,7 +332,7 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                 ),
                 mut_tool(
                     "engine.render.set_hud_ui_builder",
-                    "Set no-code HUD UI builder regions, widgets, labels, and minimap markers",
+                    "Set no-code HUD UI builder regions, widgets, labels, and policy-checked minimap markers",
                     "egui://editor.render/set_hud_ui_builder",
                     "litd.engine.render.read_render",
                 ),

@@ -7,7 +7,8 @@ use litd_engine::{
         font::{FontAtlasBuildRequest, reference_windows_font_path},
         ui::{
             FloatingText, FogOfWarGrid, FontAtlas, HudLayoutPreset, HudRegionKind, HudWidget,
-            HudWidgetKind, MinimapConfig, MinimapMarker, MinimapShape, TextRun, UiRect,
+            HudWidgetKind, MapOverlayMarkerKind, MapOverlayMarkerSource, MapOverlayPolicy,
+            MapOverlayPolicyMode, MinimapConfig, MinimapMarker, MinimapShape, TextRun, UiRect,
             UiRenderInputs, UiRenderSettings, VisionSource, build_ui_render_plan,
             reference_hud_layout,
         },
@@ -26,6 +27,7 @@ pub struct HudUiBuilderSelection {
     pub viewport_height_px: u32,
     pub widgets: Vec<HudUiWidgetSpec>,
     pub text_runs: Vec<HudUiTextSpec>,
+    pub overlay_policy: MapOverlayPolicy,
     pub minimap_markers: Vec<HudUiMinimapMarkerSpec>,
     pub floating_texts: Vec<FloatingText>,
 }
@@ -57,6 +59,9 @@ pub struct HudUiTextSpec {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HudUiMinimapMarkerSpec {
     pub marker_id: String,
+    pub kind: MapOverlayMarkerKind,
+    pub source: MapOverlayMarkerSource,
+    pub allowed_policy: MapOverlayPolicyMode,
     pub world_position: Vec3,
     pub color: Vec4,
     pub radius_px: f32,
@@ -74,6 +79,12 @@ pub struct HudUiBuilderReadback {
     pub region_count: usize,
     pub command_slot_count: u32,
     pub minimap_shape: MinimapShape,
+    pub overlay_policy_mode: MapOverlayPolicyMode,
+    pub map_surface_visible: bool,
+    pub player_position_indicator: bool,
+    pub viewport_indicator: bool,
+    pub quest_markers: bool,
+    pub route_lines: bool,
     pub widget_count: usize,
     pub text_run_count: usize,
     pub minimap_marker_count: usize,
@@ -103,6 +114,7 @@ pub fn build_hud_ui_builder_readback(
             world_bounds: world,
             rect_px: layout.minimap_rect_px,
         },
+        overlay_policy: selection.overlay_policy.clone(),
         markers: build_markers(selection)?,
         viewport_world_bounds: Aabb::from_center_half_extents(Vec3::ZERO, Vec3::splat(24.0))?,
         fog: FogOfWarGrid::new(8, 8, world)?,
@@ -134,6 +146,12 @@ pub fn build_hud_ui_builder_readback(
         region_count: layout.regions.len(),
         command_slot_count: layout.command_slot_count,
         minimap_shape: layout.minimap_shape,
+        overlay_policy_mode: plan.minimap.policy.mode,
+        map_surface_visible: plan.minimap.policy.surface_visible,
+        player_position_indicator: plan.minimap.policy.player_position_indicator,
+        viewport_indicator: plan.minimap.policy.viewport_indicator,
+        quest_markers: plan.minimap.policy.quest_markers,
+        route_lines: plan.minimap.policy.route_lines,
         widget_count: selection.widgets.len(),
         text_run_count: selection.text_runs.len(),
         minimap_marker_count: selection.minimap_markers.len(),
@@ -171,8 +189,12 @@ fn validate_selection(selection: &HudUiBuilderSelection) -> Result<(), EngineErr
             return invalid_builder("text", "offset and font size must be finite and positive");
         }
     }
+    ids.clear();
     for marker in &selection.minimap_markers {
         validate_single_line("marker_id", &marker.marker_id)?;
+        if !ids.insert(marker.marker_id.as_str()) {
+            return invalid_builder("marker_id", format!("duplicate {}", marker.marker_id));
+        }
     }
     Ok(())
 }
@@ -222,6 +244,9 @@ fn build_markers(selection: &HudUiBuilderSelection) -> Result<Vec<MinimapMarker>
         .map(|marker| {
             Ok(MinimapMarker {
                 id: marker.marker_id.clone(),
+                kind: marker.kind,
+                source: marker.source,
+                allowed_policy: marker.allowed_policy,
                 world_position: marker.world_position,
                 color: marker.color,
                 radius_px: marker.radius_px,

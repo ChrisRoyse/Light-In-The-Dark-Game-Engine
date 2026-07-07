@@ -388,6 +388,12 @@ fn read_render(
             "hud_ui_builder_widget_count": state_readback.hud_ui_builder_widget_count,
             "hud_ui_builder_text_run_count": state_readback.hud_ui_builder_text_run_count,
             "hud_ui_builder_pass_count": state_readback.hud_ui_builder_pass_count,
+            "hud_ui_builder_overlay_policy_mode": hud_builder.map(|builder| builder.overlay_policy_mode),
+            "hud_ui_builder_map_surface_visible": hud_builder.map(|builder| builder.map_surface_visible),
+            "hud_ui_builder_player_position_indicator": hud_builder.map(|builder| builder.player_position_indicator),
+            "hud_ui_builder_viewport_indicator": hud_builder.map(|builder| builder.viewport_indicator),
+            "hud_ui_builder_quest_markers": hud_builder.map(|builder| builder.quest_markers),
+            "hud_ui_builder_route_lines": hud_builder.map(|builder| builder.route_lines),
             "hud_ui_builder_reference_images": hud_builder.map(|builder| builder.reference_images.clone()).unwrap_or_default(),
             "hud_ui_builder_plan_sha256": hud_builder.map(|builder| builder.plan_sha256.clone())
         }),
