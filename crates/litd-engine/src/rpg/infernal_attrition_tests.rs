@@ -1,0 +1,232 @@
+use crate::{
+    EngineError,
+    rpg::{
+        AttributeScores, InfernalAttritionPolicy, InfernalAttritionState, InfernalAttritionStep,
+        InfernalCircleId, InfernalHazardKind, MortalityCharacterState, MortalityPolicy,
+        RPG_INFERNAL_ATTRITION_SCHEMA, RPG_MORTALITY_SCHEMA, apply_infernal_attrition,
+        validate_infernal_attrition_policy, validate_infernal_attrition_state,
+        validate_infernal_attrition_step,
+    },
+};
+
+#[test]
+fn issue1070_ember_wastes_heat_drains_health_and_strain() {
+    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let state = state(InfernalCircleId::EmberWastes, 220, 16, 0);
+    let readback = apply_infernal_attrition(
+        &state,
+        &attrition,
+        &mortality,
+        &step("ember.5", InfernalCircleId::EmberWastes, 5, 0),
+    )
+    .unwrap();
+
+    assert_eq!(readback.hazard, InfernalHazardKind::Heat);
+    assert_eq!(readback.health_before, 220);
+    assert_eq!(readback.health_after, 175);
+    assert_eq!(readback.strain_after, 60);
+    assert_eq!(readback.constitution_after, 16);
+    assert!(readback.death.is_none());
+}
+
+#[test]
+fn issue1070_dark_pressure_respects_mitigation_without_fallback() {
+    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let state = state(InfernalCircleId::HungeringDark, 100, 16, 0);
+    let readback = apply_infernal_attrition(
+        &state,
+        &attrition,
+        &mortality,
+        &step("dark.10", InfernalCircleId::HungeringDark, 10, 50),
+    )
+    .unwrap();
+
+    assert_eq!(readback.hazard, InfernalHazardKind::DarkPressure);
+    assert_eq!(readback.health_after, 65);
+    assert_eq!(readback.strain_gained, 75);
+    assert_eq!(readback.strain_after, 75);
+    assert_eq!(readback.constitution_lost_to_strain, 0);
+}
+
+#[test]
+fn issue1070_soul_drain_directly_costs_constitution_over_time() {
+    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let state = state(InfernalCircleId::WailingTombs, 120, 16, 90);
+    let readback = apply_infernal_attrition(
+        &state,
+        &attrition,
+        &mortality,
+        &step("soul.1", InfernalCircleId::WailingTombs, 1, 0),
+    )
+    .unwrap();
+
+    assert_eq!(readback.hazard, InfernalHazardKind::SoulDrain);
+    assert_eq!(readback.health_after, 115);
+    assert_eq!(readback.strain_gained, 25);
+    assert_eq!(readback.strain_after, 15);
+    assert_eq!(readback.constitution_lost_to_strain, 1);
+    assert_eq!(readback.constitution_after, 15);
+}
+
+#[test]
+fn issue1070_attrition_crossing_hp_threshold_records_mortality_event() {
+    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let state = state(InfernalCircleId::EmberWastes, 0, 16, 0);
+    let readback = apply_infernal_attrition(
+        &state,
+        &attrition,
+        &mortality,
+        &step("ember.death", InfernalCircleId::EmberWastes, 5, 0),
+    )
+    .unwrap();
+    let death = readback.death.as_ref().unwrap();
+    let event = death.mortality_event.as_ref().unwrap();
+
+    assert_eq!(readback.health_after, -45);
+    assert_eq!(readback.death_threshold_hit_points, -44);
+    assert!(!death.permanent);
+    assert_eq!(death.reason, "infernal_death_threshold");
+    assert_eq!(
+        event.event_kind,
+        crate::rpg::MortalityEventKind::HollowAttrition
+    );
+    assert_eq!(event.total_deaths_after, 1);
+}
+
+#[test]
+fn issue1070_constitution_drain_to_three_is_permanent_death() {
+    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let state = state(InfernalCircleId::WailingTombs, 120, 4, 90);
+    let readback = apply_infernal_attrition(
+        &state,
+        &attrition,
+        &mortality,
+        &step("soul.final", InfernalCircleId::WailingTombs, 1, 0),
+    )
+    .unwrap();
+    let death = readback.death.as_ref().unwrap();
+    let entry = death.mourning_wall_entry.as_ref().unwrap();
+
+    assert_eq!(readback.constitution_after, 3);
+    assert!(death.permanent);
+    assert_eq!(death.reason, "infernal_constitution_drained");
+    assert_eq!(entry.final_constitution, 3);
+    assert_eq!(entry.source_issue, 1070);
+    assert_eq!(
+        readback
+            .state_after
+            .mortality_state
+            .mourning_wall_entry_id
+            .as_deref(),
+        Some("mourning.wall.char.hellrunner.1")
+    );
+}
+
+#[test]
+fn issue1070_infernal_attrition_fails_closed_on_invalid_edges() {
+    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+
+    let mut duplicate = attrition.clone();
+    duplicate.circles[1].circle_id = InfernalCircleId::Threshold;
+    assert_code(
+        validate_infernal_attrition_policy(&duplicate),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
+
+    assert_code(
+        validate_infernal_attrition_step(
+            &step("bad.zero", InfernalCircleId::EmberWastes, 0, 0),
+            &attrition,
+        ),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
+
+    assert_code(
+        validate_infernal_attrition_step(
+            &step("bad.mitigation", InfernalCircleId::EmberWastes, 1, 90),
+            &attrition,
+        ),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
+
+    let mut bad_state = state(InfernalCircleId::EmberWastes, 100, 16, 100);
+    assert_code(
+        validate_infernal_attrition_state(&bad_state, &attrition, &mortality),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
+
+    bad_state.constitution_strain = 0;
+    assert_code(
+        apply_infernal_attrition(
+            &bad_state,
+            &attrition,
+            &mortality,
+            &InfernalAttritionStep {
+                circle_id: InfernalCircleId::WailingTombs,
+                ..step("bad.circle", InfernalCircleId::EmberWastes, 1, 0)
+            },
+        ),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
+}
+
+fn state(
+    circle_id: InfernalCircleId,
+    hit_points: i32,
+    current_constitution: i16,
+    constitution_strain: i32,
+) -> InfernalAttritionState {
+    InfernalAttritionState {
+        schema: RPG_INFERNAL_ATTRITION_SCHEMA.to_string(),
+        run_id: "run.infernal.deeps.1".to_string(),
+        party_member_id: "party.vanguard".to_string(),
+        circle_id,
+        hit_points,
+        max_hit_points: 220,
+        constitution_strain,
+        total_exposure_ticks: 0,
+        mortality_state: mortality_state(current_constitution),
+    }
+}
+
+fn mortality_state(current_constitution: i16) -> MortalityCharacterState {
+    MortalityCharacterState {
+        schema: RPG_MORTALITY_SCHEMA.to_string(),
+        character_id: "char.hellrunner".to_string(),
+        character_name: "Ira Cindermark".to_string(),
+        race_id: "race.ashen_human".to_string(),
+        level: 51,
+        age_years: 39,
+        base_attributes: AttributeScores::new(16, 13, 12, 14, 16, 11),
+        current_constitution,
+        deaths_since_constitution_loss: 0,
+        total_deaths: 0,
+        permanently_dead: false,
+        mourning_wall_entry_id: None,
+    }
+}
+
+fn step(
+    step_id: &str,
+    circle_id: InfernalCircleId,
+    tick_count: u16,
+    mitigation_percent: u8,
+) -> InfernalAttritionStep {
+    InfernalAttritionStep {
+        step_id: step_id.to_string(),
+        circle_id,
+        tick_count,
+        mitigation_percent,
+    }
+}
+
+fn assert_code<T: std::fmt::Debug>(result: Result<T, EngineError>, code: &str) {
+    let error = result.unwrap_err();
+    assert_eq!(error.code(), code);
+}
