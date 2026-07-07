@@ -12,6 +12,10 @@ mod controller;
 mod controller_hash;
 mod controller_store;
 mod controller_validate;
+mod local_dialogue;
+mod local_dialogue_hash;
+mod local_dialogue_types;
+mod local_dialogue_validate;
 mod model_tiering;
 mod model_tiering_types;
 mod npc_agents;
@@ -51,6 +55,13 @@ pub use controller_store::{
     AiControllerRunFileReadback, load_ai_controller_run_json, write_ai_controller_run_json,
 };
 pub use controller_validate::verify_ai_controller_run_integrity;
+pub use local_dialogue::{build_local_npc_dialogue_prompt, lower_local_npc_dialogue_response};
+pub use local_dialogue_types::{
+    AI_LOCAL_NPC_DIALOGUE_HOT_PATH_POLICY, AI_LOCAL_NPC_DIALOGUE_SCHEMA, CalyxDialogueFact,
+    LocalNpcDialogueInput, LocalNpcDialogueIntent, LocalNpcDialogueLoweredOrder,
+    LocalNpcDialogueModelResponse, LocalNpcDialogueReadback, LocalNpcDialogueTelemetry,
+};
+pub use local_dialogue_validate::validate_local_npc_dialogue_readback;
 pub use model_tiering::{
     default_agent_model_registry, select_agent_model, validate_agent_model_registry,
     validate_agent_model_selection_readback,
@@ -87,6 +98,8 @@ pub use perception_store::{
 mod behavior_tree_tests;
 #[cfg(test)]
 mod controller_tests;
+#[cfg(test)]
+mod local_dialogue_tests;
 #[cfg(test)]
 mod model_tiering_tests;
 #[cfg(test)]
