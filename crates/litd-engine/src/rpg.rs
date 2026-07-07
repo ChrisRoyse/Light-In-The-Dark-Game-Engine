@@ -34,6 +34,14 @@ mod combat_resolve;
 mod combat_types;
 #[path = "rpg/combat_validate.rs"]
 mod combat_validate;
+#[path = "rpg/themes.rs"]
+mod themes;
+#[path = "rpg/themes_readback.rs"]
+mod themes_readback;
+#[path = "rpg/themes_types.rs"]
+mod themes_types;
+#[path = "rpg/themes_validate.rs"]
+mod themes_validate;
 
 pub use abilities::*;
 pub use abilities_types::*;
@@ -43,3 +51,5 @@ pub use attributes::*;
 pub use attributes_types::*;
 pub use combat::*;
 pub use combat_types::*;
+pub use themes::*;
+pub use themes_types::*;

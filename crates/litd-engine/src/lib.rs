@@ -134,6 +134,12 @@ mod rpg_combat_tests;
 #[cfg(test)]
 mod rpg_tests;
 #[cfg(test)]
+#[path = "rpg/themes_test_fixture.rs"]
+mod rpg_themes_test_fixture;
+#[cfg(test)]
+#[path = "rpg/themes_tests.rs"]
+mod rpg_themes_tests;
+#[cfg(test)]
 mod sim_order_pruning_tests;
 #[cfg(test)]
 mod sim_order_tests;
