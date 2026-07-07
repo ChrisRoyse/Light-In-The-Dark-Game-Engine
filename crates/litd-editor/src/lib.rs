@@ -119,6 +119,10 @@ mod issue1360_calyx_state_tests;
 mod issue1362_calyx_state_tests;
 
 #[cfg(test)]
+#[path = "ashen_reach_cartography_tests.rs"]
+mod ashen_reach_cartography_tests;
+
+#[cfg(test)]
 #[path = "issue1363_side_store_tests.rs"]
 mod issue1363_side_store_tests;
 
