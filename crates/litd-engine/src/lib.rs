@@ -117,6 +117,12 @@ mod rpg_abilities_test_fixture;
 #[path = "rpg/abilities_tests.rs"]
 mod rpg_abilities_tests;
 #[cfg(test)]
+#[path = "rpg/advancement_test_fixture.rs"]
+mod rpg_advancement_test_fixture;
+#[cfg(test)]
+#[path = "rpg/advancement_tests.rs"]
+mod rpg_advancement_tests;
+#[cfg(test)]
 #[path = "rpg/attributes_tests.rs"]
 mod rpg_attributes_tests;
 #[cfg(test)]

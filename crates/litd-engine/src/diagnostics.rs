@@ -116,6 +116,7 @@ impl EngineError {
             Self::GamePackageInvalidConfig { .. } => "LITD-GAME-PACKAGE-INVALID-CONFIG",
             Self::RpgStatsInvalidConfig { .. } => "LITD-RPG-STATS-INVALID-CONFIG",
             Self::RpgAbilityInvalidConfig { .. } => "LITD-RPG-ABILITY-INVALID-CONFIG",
+            Self::RpgAdvancementInvalidConfig { .. } => "LITD-RPG-ADVANCEMENT-INVALID-CONFIG",
             Self::PbrMaterialInvalidFactor { .. } => "LITD-RENDER-PBR-INVALID-FACTOR",
             Self::PbrInvalidVector { .. } => "LITD-RENDER-PBR-INVALID-VECTOR",
             Self::ClusteredLightingInvalidConfig { .. } => {
@@ -398,7 +399,9 @@ impl EngineError {
             Self::GamePackageInvalidConfig { .. } => {
                 "Reject the package, verify the .litdgame path, LitD runtime id, lock-in policy, manifest fingerprint, and asset hashes, then rebuild through the editor package tool."
             }
-            Self::RpgStatsInvalidConfig { .. } | Self::RpgAbilityInvalidConfig { .. } => {
+            Self::RpgStatsInvalidConfig { .. }
+            | Self::RpgAbilityInvalidConfig { .. }
+            | Self::RpgAdvancementInvalidConfig { .. } => {
                 "Reject invalid RPG data, then provide valid stats/abilities, gates, formulas, prerequisites, costs, timing, targets, and effects before runtime/editor/MCP use."
             }
             Self::PbrMaterialInvalidFactor { .. } => {
