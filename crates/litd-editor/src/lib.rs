@@ -96,6 +96,7 @@ pub mod vfx_editor;
 pub mod vfx_library;
 pub mod vfx_text_generation;
 pub mod viewport_transform;
+pub mod wayfinding_authoring;
 pub mod world_content_coverage;
 pub mod world_creation;
 pub mod world_graph_navigation;
