@@ -29,6 +29,9 @@ pub fn validate_multiplayer_args(args: &MultiplayerSessionArgs) -> Result<(), En
     for tag in &args.required_tags {
         validate_id("required_tags", tag)?;
     }
+    if let Some(team_id) = args.team_id.as_deref() {
+        validate_id("team_id", team_id)?;
+    }
     match args.action {
         MultiplayerAction::HostLobby => {
             require_id("lobby_id", args.lobby_id.as_deref())?;
@@ -315,6 +318,7 @@ fn validate_lobby_record(record: &MultiplayerLobbyRecord) -> Result<(), EngineEr
     validate_endpoint(&record.endpoint)?;
     validate_capacity(record.max_players)?;
     validate_member_ids(&record.member_ids)?;
+    validate_lobby_slots(record)?;
     if record.member_ids.len() > record.max_players {
         return Err(multiplayer_error(
             "lobby.capacity",
@@ -346,6 +350,40 @@ fn validate_lobby_record(record: &MultiplayerLobbyRecord) -> Result<(), EngineEr
             "lobby.package",
             "package and runtime readback fields are invalid",
         ));
+    }
+    Ok(())
+}
+
+fn validate_lobby_slots(record: &MultiplayerLobbyRecord) -> Result<(), EngineError> {
+    if record.slots.len() != record.member_ids.len() {
+        return Err(multiplayer_error(
+            "lobby.slots",
+            "slot count must match lobby member count",
+        ));
+    }
+    let mut slot_indexes = BTreeSet::new();
+    let mut slot_players = BTreeSet::new();
+    for (expected_index, slot) in record.slots.iter().enumerate() {
+        validate_id("lobby.slot.player_id", &slot.player_id)?;
+        validate_id("lobby.slot.team_id", &slot.team_id)?;
+        if slot.slot_index != expected_index {
+            return Err(multiplayer_error(
+                "lobby.slot.slot_index",
+                "slot indexes must be dense and zero-based",
+            ));
+        }
+        if !slot_indexes.insert(slot.slot_index) || !slot_players.insert(slot.player_id.as_str()) {
+            return Err(multiplayer_error(
+                "lobby.slots",
+                "slot indexes and players must be unique",
+            ));
+        }
+        if record.member_ids.get(expected_index) != Some(&slot.player_id) {
+            return Err(multiplayer_error(
+                "lobby.slots",
+                "slot player order must match lobby member order",
+            ));
+        }
     }
     Ok(())
 }
