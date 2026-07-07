@@ -15,6 +15,8 @@ use self::mcp_story_tools_store::{
 
 #[path = "mcp_story_tools_lore_canon.rs"]
 mod mcp_story_tools_lore_canon;
+#[path = "mcp_story_tools_lore_cowriter.rs"]
+mod mcp_story_tools_lore_cowriter;
 #[path = "mcp_story_tools_lore_graph.rs"]
 mod mcp_story_tools_lore_graph;
 #[path = "mcp_story_tools_lore_surface.rs"]
@@ -30,6 +32,10 @@ pub use mcp_story_tools_lore_canon::{
     LORE_CANON_QUERY_LEDGER_SCHEMA, LoreCanonQueryLedger, LoreCanonQueryLedgerReadback,
     read_lore_canon_query_ledger, validate_lore_canon_query_ledger,
 };
+pub use mcp_story_tools_lore_cowriter::{
+    LORE_COWRITER_LEDGER_SCHEMA, LoreCowriterLedger, LoreCowriterLedgerReadback,
+    read_lore_cowriter_ledger, validate_lore_cowriter_ledger,
+};
 use mcp_story_tools_lore_graph::{
     build_lore_relationship_graph, validate_lore_relationship_graph_queries,
 };
@@ -39,12 +45,12 @@ pub use mcp_story_tools_store::{
     read_mcp_story_tool_ledger, validate_mcp_story_state, validate_mcp_story_tool_ledger,
 };
 pub use mcp_story_tools_types::{
-    BuildLoreRelationshipGraphArgs, CinematicBeat, CinematicStage, DialogueChoice, DialogueNode,
-    DialogueTree, LoreCanonClaim, LoreCanonQuery, LoreCanonQueryKind, LoreContext, LoreEntry,
-    LoreEntryKind, LoreEntryLink, LoreSurface, LoreSurfaceKind, LoreTimelineMarker,
-    QueryLoreCanonArgs, QuestArc, QuestObjective, ReadStoryArgs, StageCinematicArgs,
-    StoryCharacter, UpsertDialogueQuestArgs, UpsertLoreContextArgs, UpsertLoreEntryArgs,
-    UpsertLoreSurfaceArgs,
+    BuildLoreRelationshipGraphArgs, CinematicBeat, CinematicStage, CoWriteLoreArgs, DialogueChoice,
+    DialogueNode, DialogueTree, LoreCanonClaim, LoreCanonQuery, LoreCanonQueryKind, LoreContext,
+    LoreCowriterDraft, LoreCowriterDraftKind, LoreCowriterWardPolicy, LoreEntry, LoreEntryKind,
+    LoreEntryLink, LoreSurface, LoreSurfaceKind, LoreTimelineMarker, QueryLoreCanonArgs, QuestArc,
+    QuestObjective, ReadStoryArgs, StageCinematicArgs, StoryCharacter, UpsertDialogueQuestArgs,
+    UpsertLoreContextArgs, UpsertLoreEntryArgs, UpsertLoreSurfaceArgs,
 };
 use mcp_story_tools_validation::{
     validate_character, validate_cinematic, validate_dialogue, validate_lore,
@@ -62,6 +68,7 @@ pub const UPSERT_LORE_ENTRY_TOOL: &str = "litd.editor.lore.upsert_lore_entry";
 pub const UPSERT_LORE_SURFACE_TOOL: &str = "litd.editor.lore.upsert_lore_surface";
 pub const BUILD_LORE_RELATIONSHIP_GRAPH_TOOL: &str = "litd.editor.lore.build_relationship_graph";
 pub const QUERY_LORE_CANON_TOOL: &str = "litd.editor.lore.query_canon";
+pub const CO_WRITE_LORE_TOOL: &str = "litd.editor.lore.co_write";
 pub const READ_STORY_TOOL: &str = "litd.editor.story.read_story";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -89,6 +96,7 @@ pub fn call_mcp_story_tool(
         QUERY_LORE_CANON_TOOL => {
             mcp_story_tools_lore_canon::query_lore_canon_tool(route, arguments)
         }
+        CO_WRITE_LORE_TOOL => mcp_story_tools_lore_cowriter::co_write_lore_tool(route, arguments),
         READ_STORY_TOOL => read_story(route, arguments),
         other => Err(invalid_mcp_story(
             "tool_name",

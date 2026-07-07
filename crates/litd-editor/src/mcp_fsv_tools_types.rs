@@ -15,6 +15,7 @@ pub enum FsvArtifactKind {
     StoryState,
     StoryLedger,
     LoreCanonQueryLedger,
+    LoreCowriterLedger,
     RenderState,
     RenderLedger,
     VfxLedger,

@@ -16,7 +16,8 @@ use crate::{
     },
     mcp_render_tools::{read_mcp_render_state, read_mcp_render_tool_ledger},
     mcp_story_tools::{
-        read_lore_canon_query_ledger, read_mcp_story_state, read_mcp_story_tool_ledger,
+        read_lore_canon_query_ledger, read_lore_cowriter_ledger, read_mcp_story_state,
+        read_mcp_story_tool_ledger,
     },
     mcp_tools::{McpDomainTool, default_mcp_domain_toolset_manifest},
     mcp_trigger_tools::{
@@ -79,6 +80,7 @@ pub fn call_mcp_fsv_tool(
                 FsvArtifactKind::StoryState,
                 FsvArtifactKind::StoryLedger,
                 FsvArtifactKind::LoreCanonQueryLedger,
+                FsvArtifactKind::LoreCowriterLedger,
                 FsvArtifactKind::RenderState,
                 FsvArtifactKind::RenderLedger,
                 FsvArtifactKind::VfxLedger,
@@ -249,6 +251,10 @@ fn read_artifact(artifact: &FsvArtifactRequest) -> Result<FsvArtifactReadback, E
         }
         FsvArtifactKind::LoreCanonQueryLedger => {
             let readback = read_lore_canon_query_ledger(path)?;
+            (readback.bytes, readback.sha256.clone(), summary(readback)?)
+        }
+        FsvArtifactKind::LoreCowriterLedger => {
+            let readback = read_lore_cowriter_ledger(path)?;
             (readback.bytes, readback.sha256.clone(), summary(readback)?)
         }
         FsvArtifactKind::RenderState => {

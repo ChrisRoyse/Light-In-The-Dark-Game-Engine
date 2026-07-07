@@ -168,7 +168,7 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
             "visual_story",
             "Visual-story and narrative tools",
             921,
-            &[886, 1048, 1049, 1050, 1051, 1052],
+            &[886, 1048, 1049, 1050, 1051, 1052, 1053],
             &["editor.story", "editor.lore"],
             "egui://editor.story",
             &["litd.editor.story", "litd.editor.lore"],
@@ -221,6 +221,12 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "editor.lore.query_canon",
                     "Search canon, flag contradictions, and answer grounded lore questions",
                     "egui://editor.story/query_lore_canon",
+                    "litd.editor.story.read_story",
+                ),
+                mut_tool(
+                    "editor.lore.co_write",
+                    "Draft original lore grounded in canon, Ward-gated, and lowered to data",
+                    "egui://editor.story/co_write_lore",
                     "litd.editor.story.read_story",
                 ),
                 read_tool(
