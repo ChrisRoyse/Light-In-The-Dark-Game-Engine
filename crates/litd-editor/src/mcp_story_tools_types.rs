@@ -2,6 +2,8 @@ use std::{collections::BTreeMap, path::PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::world_graph_navigation::WorldGraphTraverseQuery;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoryCharacter {
     pub character_id: String,
@@ -188,6 +190,18 @@ pub struct UpsertLoreEntryArgs {
     pub request_id: String,
     pub requested_by: String,
     pub entries: Vec<LoreEntry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BuildLoreRelationshipGraphArgs {
+    pub state_path: PathBuf,
+    pub graph_ledger_path: PathBuf,
+    pub state_id: String,
+    pub graph_id: String,
+    pub graph_ledger_id: String,
+    pub request_id: String,
+    pub requested_by: String,
+    pub queries: Vec<WorldGraphTraverseQuery>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

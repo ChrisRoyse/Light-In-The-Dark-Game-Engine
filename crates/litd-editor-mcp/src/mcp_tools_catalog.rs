@@ -168,7 +168,7 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
             "visual_story",
             "Visual-story and narrative tools",
             921,
-            &[886, 1048, 1049],
+            &[886, 1048, 1049, 1050],
             &["editor.story", "editor.lore"],
             "egui://editor.story",
             &["litd.editor.story", "litd.editor.lore"],
@@ -203,6 +203,12 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "editor.lore.upsert_lore_entry",
                     "Author structured world-bible entries with links, metadata, and timelines",
                     "egui://editor.story/upsert_lore_entry",
+                    "litd.editor.story.read_story",
+                ),
+                mut_tool(
+                    "editor.lore.build_relationship_graph",
+                    "Build a navigable lore relationship graph from world-bible links",
+                    "egui://editor.story/build_lore_relationship_graph",
                     "litd.editor.story.read_story",
                 ),
                 read_tool(

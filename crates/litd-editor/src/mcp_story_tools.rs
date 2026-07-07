@@ -13,6 +13,8 @@ use self::mcp_story_tools_store::{
     load_or_create_mcp_story_state, write_mcp_story_state, write_mcp_story_tool_ledger,
 };
 
+#[path = "mcp_story_tools_lore_graph.rs"]
+mod mcp_story_tools_lore_graph;
 #[path = "mcp_story_tools_store.rs"]
 pub(crate) mod mcp_story_tools_store;
 #[path = "mcp_story_tools_types.rs"]
@@ -20,25 +22,33 @@ mod mcp_story_tools_types;
 #[path = "mcp_story_tools_validation.rs"]
 mod mcp_story_tools_validation;
 
+use mcp_story_tools_lore_graph::{
+    build_lore_relationship_graph, validate_lore_relationship_graph_queries,
+};
 pub use mcp_story_tools_store::{
     MCP_STORY_LEDGER_SCHEMA, MCP_STORY_STATE_SCHEMA, McpStoryToolLedger, read_mcp_story_state,
     read_mcp_story_tool_ledger, validate_mcp_story_state, validate_mcp_story_tool_ledger,
 };
 pub use mcp_story_tools_types::{
-    CinematicBeat, CinematicStage, DialogueChoice, DialogueNode, DialogueTree, LoreContext,
-    LoreEntry, LoreEntryKind, LoreEntryLink, LoreTimelineMarker, QuestArc, QuestObjective,
-    ReadStoryArgs, StageCinematicArgs, StoryCharacter, UpsertDialogueQuestArgs,
-    UpsertLoreContextArgs, UpsertLoreEntryArgs,
+    BuildLoreRelationshipGraphArgs, CinematicBeat, CinematicStage, DialogueChoice, DialogueNode,
+    DialogueTree, LoreContext, LoreEntry, LoreEntryKind, LoreEntryLink, LoreTimelineMarker,
+    QuestArc, QuestObjective, ReadStoryArgs, StageCinematicArgs, StoryCharacter,
+    UpsertDialogueQuestArgs, UpsertLoreContextArgs, UpsertLoreEntryArgs,
 };
 use mcp_story_tools_validation::{
     validate_character, validate_cinematic, validate_dialogue, validate_lore,
     validate_lore_entry_batch, validate_quest, validate_request_identity,
 };
 
+use crate::world_graph_navigation::{
+    build_world_graph_navigation_ledger, traverse_world_graph, write_world_graph_navigation_ledger,
+};
+
 pub const UPSERT_DIALOGUE_QUEST_TOOL: &str = "litd.editor.story.upsert_dialogue_quest";
 pub const STAGE_CINEMATIC_TOOL: &str = "litd.editor.story.stage_cinematic";
 pub const UPSERT_LORE_CONTEXT_TOOL: &str = "litd.editor.lore.upsert_lore_context";
 pub const UPSERT_LORE_ENTRY_TOOL: &str = "litd.editor.lore.upsert_lore_entry";
+pub const BUILD_LORE_RELATIONSHIP_GRAPH_TOOL: &str = "litd.editor.lore.build_relationship_graph";
 pub const READ_STORY_TOOL: &str = "litd.editor.story.read_story";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -61,6 +71,7 @@ pub fn call_mcp_story_tool(
         STAGE_CINEMATIC_TOOL => stage_cinematic(route, arguments),
         UPSERT_LORE_CONTEXT_TOOL => upsert_lore_context(route, arguments),
         UPSERT_LORE_ENTRY_TOOL => upsert_lore_entry(route, arguments),
+        BUILD_LORE_RELATIONSHIP_GRAPH_TOOL => build_lore_relationship_graph_tool(route, arguments),
         READ_STORY_TOOL => read_story(route, arguments),
         other => Err(invalid_mcp_story(
             "tool_name",
@@ -213,6 +224,67 @@ fn upsert_lore_entry(
     )
 }
 
+fn build_lore_relationship_graph_tool(
+    route: McpDomainTool,
+    arguments: Value,
+) -> Result<McpStoryToolCallOutput, EngineError> {
+    validate_mutating_route(&route)?;
+    let args: BuildLoreRelationshipGraphArgs =
+        parse_args(BUILD_LORE_RELATIONSHIP_GRAPH_TOOL, arguments)?;
+    validate_request_identity(&args.request_id, &args.requested_by)?;
+    validate_lore_relationship_graph_queries(&args.queries, &args.requested_by)?;
+    let state_readback = read_mcp_story_state(&args.state_path)?;
+    if state_readback.state.state_id != args.state_id {
+        return Err(invalid_mcp_story(
+            "lore_relationship_graph.state_id",
+            "state_id mismatch",
+        ));
+    }
+    let source_of_truth = format!(
+        "Calyx Aster MCP story state {} sha256 {}",
+        state_readback.path, state_readback.sha256
+    );
+    let build =
+        build_lore_relationship_graph(&args.graph_id, source_of_truth, &state_readback.state)?;
+    let traversals = args
+        .queries
+        .iter()
+        .map(|query| traverse_world_graph(&build.graph, query))
+        .collect::<Result<Vec<_>, _>>()?;
+    let graph_ledger =
+        build_world_graph_navigation_ledger(args.graph_ledger_id.clone(), build.graph, traversals)?;
+    let graph_ledger_readback = write_world_graph_navigation_ledger(
+        &args.state_path,
+        &args.graph_ledger_path,
+        &graph_ledger,
+    )?;
+    let result = json!({
+        "request_id": args.request_id,
+        "relationship_graph": build.summary,
+        "graph_ledger_readback": {
+            "path": args.graph_ledger_path,
+            "ledger_id": args.graph_ledger_id,
+            "sha256": graph_ledger_readback.sha256,
+            "bytes": graph_ledger_readback.bytes.len(),
+            "seq": graph_ledger_readback.seq,
+            "graph_rows": graph_ledger_readback.graph_rows,
+            "cell_key": graph_ledger_readback.cell_key,
+            "index_key": graph_ledger_readback.index_key,
+            "node_count": graph_ledger_readback.node_count,
+            "edge_count": graph_ledger_readback.edge_count,
+            "traversal_count": graph_ledger_readback.traversal_count,
+        },
+        "traversals": graph_ledger.traversals,
+    });
+    Ok(output(
+        route,
+        "MCP story/lore state JSON + Calyx Aster lore relationship graph ledger",
+        result,
+        Some(state_readback),
+        None,
+    ))
+}
+
 fn read_story(
     route: McpDomainTool,
     arguments: Value,
@@ -362,3 +434,7 @@ mod tests;
 #[cfg(test)]
 #[path = "mcp_story_tools_lore_entry_tests.rs"]
 mod lore_entry_tests;
+
+#[cfg(test)]
+#[path = "mcp_story_tools_lore_graph_tests.rs"]
+mod lore_graph_tests;
