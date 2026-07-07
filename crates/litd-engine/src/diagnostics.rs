@@ -115,6 +115,7 @@ impl EngineError {
             Self::SerializedFingerprintMismatch { .. } => "LITD-REFLECT-FINGERPRINT-MISMATCH",
             Self::GamePackageInvalidConfig { .. } => "LITD-GAME-PACKAGE-INVALID-CONFIG",
             Self::RpgStatsInvalidConfig { .. } => "LITD-RPG-STATS-INVALID-CONFIG",
+            Self::RpgAbilityInvalidConfig { .. } => "LITD-RPG-ABILITY-INVALID-CONFIG",
             Self::PbrMaterialInvalidFactor { .. } => "LITD-RENDER-PBR-INVALID-FACTOR",
             Self::PbrInvalidVector { .. } => "LITD-RENDER-PBR-INVALID-VECTOR",
             Self::ClusteredLightingInvalidConfig { .. } => {
@@ -397,8 +398,8 @@ impl EngineError {
             Self::GamePackageInvalidConfig { .. } => {
                 "Reject the package, verify the .litdgame path, LitD runtime id, lock-in policy, manifest fingerprint, and asset hashes, then rebuild through the editor package tool."
             }
-            Self::RpgStatsInvalidConfig { .. } => {
-                "Reject the character stat build, then provide valid race caps, base attributes, modifier ids, formula bounds, and allowlisted resistance channels before deriving runtime stats."
+            Self::RpgStatsInvalidConfig { .. } | Self::RpgAbilityInvalidConfig { .. } => {
+                "Reject invalid RPG data, then provide valid stats/abilities, gates, formulas, prerequisites, costs, timing, targets, and effects before runtime/editor/MCP use."
             }
             Self::PbrMaterialInvalidFactor { .. } => {
                 "Clamp authoring UI controls to the valid PBR range before submitting material data."
