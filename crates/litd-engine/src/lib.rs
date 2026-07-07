@@ -161,6 +161,9 @@ mod rpg_themes_test_fixture;
 #[path = "rpg/themes_tests.rs"]
 mod rpg_themes_tests;
 #[cfg(test)]
+#[path = "rpg/undeath_tests.rs"]
+mod rpg_undeath_tests;
+#[cfg(test)]
 mod sim_order_pruning_tests;
 #[cfg(test)]
 mod sim_order_tests;

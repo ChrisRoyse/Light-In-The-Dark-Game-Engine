@@ -70,6 +70,10 @@ mod themes_readback;
 mod themes_types;
 #[path = "rpg/themes_validate.rs"]
 mod themes_validate;
+#[path = "rpg/undeath.rs"]
+mod undeath;
+#[path = "rpg/undeath_types.rs"]
+mod undeath_types;
 
 pub use abilities::*;
 pub use abilities_types::*;
@@ -92,3 +96,5 @@ pub use race_specs::*;
 pub use race_specs_types::*;
 pub use themes::*;
 pub use themes_types::*;
+pub use undeath::*;
+pub use undeath_types::*;

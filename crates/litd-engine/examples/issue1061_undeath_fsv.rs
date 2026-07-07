@@ -1,0 +1,350 @@
+use std::fs;
+
+use litd_engine::{
+    EngineError,
+    fsv_artifacts::begin_issue_run,
+    rpg::{
+        AttributeScores, MortalityCharacterState, MortalityEvent, MortalityEventKind,
+        MortalityPolicy, RPG_MORTALITY_SCHEMA, UndeadCharacterState, UndeadForm, UndeathPolicy,
+        WitheringRequest, apply_withering, evaluate_undead_aging, mortality_state_hash,
+        record_undead_physical_death, undeath_state_hash, validate_undeath_policy,
+        validate_withering_request,
+    },
+};
+use litd_hash::sha256_hex;
+use serde_json::{Value, json};
+
+const WORLD_BIBLE_PATH: &str = "docs/lore/ashen-reach-world-bible.md";
+const COSMOLOGY_PATH: &str = "docs/lore/ashen-reach-cosmology.md";
+const MOURNING_LORE_PATH: &str = "docs/lore/ashen-reach-peoples-mourning-legends.md";
+const WITHERING_REF_PATH: &str = "docs/readme/S03-withering.png";
+const NECROMANCER_REF_PATH: &str = "docs/readme/GP15-necromancer.png";
+const LICH_REF_PATH: &str = "docs/readme/B02-lichlord.png";
+const WRAITH_REF_PATH: &str = "docs/readme/B09-wraithking.png";
+const MUMMY_REF_PATH: &str = "docs/readme/B10-mummylord.png";
+const MOURNING_REF_PATH: &str = "docs/readme/S15-mourning.png";
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    litd_engine::init_logging();
+    let run = begin_issue_run("issue1061_undeath")?;
+    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let undeath = UndeathPolicy::ashen_reach_defaults();
+    let mortal = mortal_state(16, 95);
+    let lich = apply_withering(&mortal, &mortality, &undeath, &lich_request())?;
+    let lich_aging = evaluate_undead_aging(&lich.undead_state, &mortality, &undeath)?;
+    let mummy = apply_withering(
+        &mortal_state(16, 64),
+        &mortality,
+        &undeath,
+        &mummy_request(),
+    )?;
+    let wraith = apply_withering(
+        &mortal_state(16, 64),
+        &mortality,
+        &undeath,
+        &wraith_request(),
+    )?;
+    let final_physical_death = final_physical_death(&wraith.undead_state, &mortality, &undeath)?;
+    let edges = json!({
+        "low_level_rejected": low_level_edge(&undeath),
+        "missing_discovery_rejected": missing_discovery_edge(&undeath),
+        "wrong_focus_rejected": wrong_focus_edge(&mortality, &undeath),
+        "old_age_death_rejected": old_age_edge(&lich.undead_state, &mortality, &undeath),
+        "dead_source_resurrection_rejected": dead_source_edge(&mortality, &undeath),
+        "reversible_policy_rejected": reversible_policy_edge(&undeath),
+    });
+    require_all_edges_unchanged(&edges)?;
+
+    let report = json!({
+        "schema": "litd.issue1061.undeath_fsv.v1",
+        "issue": 1061,
+        "source_of_truth": {
+            "report_path": run.report_path().display().to_string(),
+            "latest_manifest_path": run.latest_manifest_path().display().to_string(),
+            "sources": [
+                source_readback(WORLD_BIBLE_PATH)?,
+                source_readback(COSMOLOGY_PATH)?,
+                source_readback(MOURNING_LORE_PATH)?,
+                source_readback(WITHERING_REF_PATH)?,
+                source_readback(NECROMANCER_REF_PATH)?,
+                source_readback(LICH_REF_PATH)?,
+                source_readback(WRAITH_REF_PATH)?,
+                source_readback(MUMMY_REF_PATH)?,
+                source_readback(MOURNING_REF_PATH)?,
+            ],
+            "manual_gate": "Open this JSON through Synapse/computer control, inspect the persisted source hashes and expected actuals, and manually inspect a saved bitmap from the same browser target."
+        },
+        "sufficiency_argument": "The minimal #1061 proof uses one old human dark-caster to prove the Withering reset, old-age suppression, hunger/thirst immunity, irreversible no-resurrection flags, and secret in-character refs; one mummy and one wraith probe prove all three forms grant distinct original rituals; one wraith physical-kill probe proves undead can still permanently die at CON 3. Six edge probes cover low level, missing discovery, wrong focus, old-age death fallback, dead-source resurrection, and reversible policy drift.",
+        "expected_actuals": {
+            "minimum_caster_level": 47,
+            "fixed_constitution_after_withering": 6,
+            "lich_constitution_before": 16,
+            "lich_constitution_after": 6,
+            "lich_ritual": "ritual.vessel_siphon",
+            "mummy_ritual": "ritual.flesh_memory_theft",
+            "wraith_ritual": "ritual.thin_veil_stride",
+            "old_age_death_suppressed": true,
+            "hunger_thirst_immune": true,
+            "physical_kill_only": true,
+            "normal_resurrection_forbidden": true,
+            "final_physical_death_con": 3,
+            "final_physical_death_reason": "constitution_depleted",
+            "edge_count": 6,
+            "edge_error_code": "LITD-RPG-STATS-INVALID-CONFIG"
+        },
+        "policy": {
+            "server_policy_id": undeath.server_policy_id,
+            "source_issue": undeath.source_issue,
+            "minimum_caster_level": undeath.minimum_caster_level,
+            "fixed_constitution_after_withering": undeath.fixed_constitution_after_withering,
+            "aging_death_immune": undeath.aging_death_immune,
+            "hunger_thirst_immune": undeath.hunger_thirst_immune,
+            "physical_kill_only": undeath.physical_kill_only,
+            "irreversible": undeath.irreversible,
+            "normal_resurrection_forbidden": undeath.normal_resurrection_forbidden,
+        },
+        "happy_path": {
+            "mortal_state_sha256": mortality_state_hash(&mortal)?,
+            "lich_withering": lich,
+            "lich_aging": lich_aging,
+            "mummy_withering": mummy,
+            "wraith_withering": wraith,
+            "final_physical_death": final_physical_death,
+        },
+        "edges": edges,
+    });
+    require_i64(
+        &report["happy_path"]["lich_withering"]["constitution_after"],
+        6,
+    )?;
+    require_bool(
+        &report["happy_path"]["lich_aging"]["old_age_death_suppressed"],
+        true,
+    )?;
+    require_str(
+        &report["happy_path"]["final_physical_death"]["mortality"]["permanent_death_reason"],
+        "constitution_depleted",
+    )?;
+    require_i64(
+        &report["happy_path"]["final_physical_death"]["mortality"]["constitution_after"],
+        3,
+    )?;
+    let readback = run.write_report(&report)?;
+    println!(
+        "ISSUE1061_UNDEATH_FSV report={} bytes={} sha256={} con_after={} old_age_suppressed={} final_con={} edges={}",
+        readback.path.display(),
+        readback.bytes.len(),
+        readback.sha256,
+        readback.json["happy_path"]["lich_withering"]["constitution_after"],
+        readback.json["happy_path"]["lich_aging"]["old_age_death_suppressed"],
+        readback.json["happy_path"]["final_physical_death"]["mortality"]["constitution_after"],
+        readback.json["edges"]
+            .as_object()
+            .map(|edges| edges.len())
+            .unwrap_or_default(),
+    );
+    Ok(())
+}
+
+fn final_physical_death(
+    state: &UndeadCharacterState,
+    mortality: &MortalityPolicy,
+    undeath: &UndeathPolicy,
+) -> Result<Value, EngineError> {
+    let mut hunted = state.clone();
+    hunted.mortality_state.current_constitution = 4;
+    hunted.mortality_state.total_deaths = 8;
+    hunted.mortality_state.deaths_since_constitution_loss = 2;
+    let readback = record_undead_physical_death(
+        &hunted,
+        mortality,
+        undeath,
+        &combat_event("death.combat.wraith_hunted"),
+    )?;
+    serde_json::to_value(readback).map_err(|error| EngineError::SerializationFailed {
+        format: "json",
+        reason: format!("serialize final physical death: {error}"),
+    })
+}
+
+fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {
+    let bytes = fs::read(path)?;
+    Ok(json!({"path": path, "bytes": bytes.len(), "sha256": sha256_hex(&bytes)}))
+}
+
+fn low_level_edge(policy: &UndeathPolicy) -> Value {
+    let mut request = lich_request();
+    request.caster_level = 46;
+    edge_from_result(
+        validate_withering_request(&request, policy).map(|_| ()),
+        true,
+    )
+}
+
+fn missing_discovery_edge(policy: &UndeathPolicy) -> Value {
+    let mut request = lich_request();
+    request.discovery_refs.pop();
+    edge_from_result(
+        validate_withering_request(&request, policy).map(|_| ()),
+        true,
+    )
+}
+
+fn wrong_focus_edge(mortality: &MortalityPolicy, undeath: &UndeathPolicy) -> Value {
+    let state = mortal_state(16, 64);
+    let before = mortality_state_hash(&state).unwrap();
+    let mut request = lich_request();
+    request.prepared_focus_id = "focus.borrowed_crown".to_string();
+    let result = apply_withering(&state, mortality, undeath, &request).map(|_| ());
+    edge_from_result(result, before == mortality_state_hash(&state).unwrap())
+}
+
+fn old_age_edge(
+    state: &UndeadCharacterState,
+    mortality: &MortalityPolicy,
+    undeath: &UndeathPolicy,
+) -> Value {
+    let before = undeath_state_hash(state).unwrap();
+    let result =
+        record_undead_physical_death(state, mortality, undeath, &old_age_event()).map(|_| ());
+    edge_from_result(result, before == undeath_state_hash(state).unwrap())
+}
+
+fn dead_source_edge(mortality: &MortalityPolicy, undeath: &UndeathPolicy) -> Value {
+    let mut state = mortal_state(3, 64);
+    state.permanently_dead = true;
+    state.mourning_wall_entry_id = Some("mourning.wall.char.varn_black.3".to_string());
+    let before = mortality_state_hash(&state).unwrap();
+    let result = apply_withering(&state, mortality, undeath, &lich_request()).map(|_| ());
+    edge_from_result(result, before == mortality_state_hash(&state).unwrap())
+}
+
+fn reversible_policy_edge(policy: &UndeathPolicy) -> Value {
+    let mut policy = policy.clone();
+    policy.irreversible = false;
+    edge_from_result(validate_undeath_policy(&policy).map(|_| ()), true)
+}
+
+fn edge_from_result(result: Result<(), EngineError>, state_unchanged: bool) -> Value {
+    match result {
+        Ok(()) => json!({"unexpected_success": true, "state_unchanged": state_unchanged}),
+        Err(error) => json!({
+            "error_code": error.code(),
+            "error": error.to_string(),
+            "state_unchanged": state_unchanged,
+        }),
+    }
+}
+
+fn mortal_state(current_constitution: i16, age_years: u16) -> MortalityCharacterState {
+    MortalityCharacterState {
+        schema: RPG_MORTALITY_SCHEMA.to_string(),
+        character_id: "char.varn_black".to_string(),
+        character_name: "Varn Black".to_string(),
+        race_id: "race.ashen_human".to_string(),
+        level: 47,
+        age_years,
+        base_attributes: AttributeScores::new(10, 19, 12, 12, 16, 8),
+        current_constitution,
+        deaths_since_constitution_loss: 0,
+        total_deaths: 0,
+        permanently_dead: false,
+        mourning_wall_entry_id: None,
+    }
+}
+
+fn lich_request() -> WitheringRequest {
+    request(UndeadForm::Lich, "focus.vessel_of_last_breath")
+}
+
+fn mummy_request() -> WitheringRequest {
+    request(UndeadForm::Mummy, "focus.grave_wrappings")
+}
+
+fn wraith_request() -> WitheringRequest {
+    request(UndeadForm::Wraith, "focus.veil_anchor")
+}
+
+fn request(chosen_form: UndeadForm, prepared_focus_id: &str) -> WitheringRequest {
+    WitheringRequest {
+        ritual_id: format!("ritual.withering.{}", chosen_form.label()),
+        chosen_form,
+        caster_class_id: "class.necromancer".to_string(),
+        caster_level: 47,
+        discovery_refs: vec![
+            "quest.secret_withering_path".to_string(),
+            "immortal.mphirae.last_veil_witness".to_string(),
+        ],
+        ritual_components: vec![
+            "component.name_ash".to_string(),
+            "component.black_candle".to_string(),
+            "component.last_breath_salt".to_string(),
+        ],
+        prepared_focus_id: prepared_focus_id.to_string(),
+        accepted_irreversible_cost: true,
+    }
+}
+
+fn combat_event(event_id: &str) -> MortalityEvent {
+    MortalityEvent::new(
+        event_id,
+        MortalityEventKind::CombatDeath,
+        "Hunted in the crypt and shattered under witness.",
+    )
+}
+
+fn old_age_event() -> MortalityEvent {
+    MortalityEvent::new(
+        "death.old_age.undead_forbidden",
+        MortalityEventKind::OldAge,
+        "This should never age-kill an undead character.",
+    )
+}
+
+fn require_bool(value: &Value, expected: bool) -> Result<(), EngineError> {
+    if value.as_bool() != Some(expected) {
+        return Err(EngineError::RpgStatsInvalidConfig {
+            field: "issue1061.report.bool".to_string(),
+            reason: format!("expected {expected}, got {value}"),
+        });
+    }
+    Ok(())
+}
+
+fn require_str(value: &Value, expected: &str) -> Result<(), EngineError> {
+    if value.as_str() != Some(expected) {
+        return Err(EngineError::RpgStatsInvalidConfig {
+            field: "issue1061.report.str".to_string(),
+            reason: format!("expected {expected}, got {value}"),
+        });
+    }
+    Ok(())
+}
+
+fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {
+    if value.as_i64() != Some(expected) {
+        return Err(EngineError::RpgStatsInvalidConfig {
+            field: "issue1061.report.i64".to_string(),
+            reason: format!("expected {expected}, got {value}"),
+        });
+    }
+    Ok(())
+}
+
+fn require_all_edges_unchanged(edges: &Value) -> Result<(), EngineError> {
+    for (name, edge) in edges.as_object().into_iter().flatten() {
+        if edge["state_unchanged"] != true {
+            return Err(EngineError::RpgStatsInvalidConfig {
+                field: format!("issue1061.edge.{name}"),
+                reason: "edge mutated source state".to_string(),
+            });
+        }
+        if edge["error_code"] != "LITD-RPG-STATS-INVALID-CONFIG" {
+            return Err(EngineError::RpgStatsInvalidConfig {
+                field: format!("issue1061.edge.{name}"),
+                reason: format!("expected RPG stats error, got {edge}"),
+            });
+        }
+    }
+    Ok(())
+}
