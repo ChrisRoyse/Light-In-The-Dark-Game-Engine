@@ -256,6 +256,47 @@ pub struct UpsertLoreSurfaceArgs {
     pub surfaces: Vec<LoreSurface>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LoreCanonQueryKind {
+    SemanticSearch,
+    ConsistencyCheck,
+    GroundedAnswer,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LoreCanonClaim {
+    pub claim_id: String,
+    pub subject_entry_id: String,
+    pub relation: Option<String>,
+    pub target_entry_id: Option<String>,
+    pub metadata_key: Option<String>,
+    pub metadata_value: Option<String>,
+    pub source_ref: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LoreCanonQuery {
+    pub query_id: String,
+    pub kind: LoreCanonQueryKind,
+    pub text: String,
+    pub limit: usize,
+    pub proposed_claims: Vec<LoreCanonClaim>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct QueryLoreCanonArgs {
+    pub state_path: PathBuf,
+    pub semantic_vault_path: PathBuf,
+    pub query_ledger_path: PathBuf,
+    pub state_id: String,
+    pub semantic_index_id: String,
+    pub query_ledger_id: String,
+    pub request_id: String,
+    pub requested_by: String,
+    pub queries: Vec<LoreCanonQuery>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReadStoryArgs {
     pub state_path: PathBuf,

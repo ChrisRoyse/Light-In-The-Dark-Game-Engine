@@ -13,6 +13,8 @@ use self::mcp_story_tools_store::{
     load_or_create_mcp_story_state, write_mcp_story_state, write_mcp_story_tool_ledger,
 };
 
+#[path = "mcp_story_tools_lore_canon.rs"]
+mod mcp_story_tools_lore_canon;
 #[path = "mcp_story_tools_lore_graph.rs"]
 mod mcp_story_tools_lore_graph;
 #[path = "mcp_story_tools_lore_surface.rs"]
@@ -24,6 +26,10 @@ mod mcp_story_tools_types;
 #[path = "mcp_story_tools_validation.rs"]
 mod mcp_story_tools_validation;
 
+pub use mcp_story_tools_lore_canon::{
+    LORE_CANON_QUERY_LEDGER_SCHEMA, LoreCanonQueryLedger, LoreCanonQueryLedgerReadback,
+    read_lore_canon_query_ledger, validate_lore_canon_query_ledger,
+};
 use mcp_story_tools_lore_graph::{
     build_lore_relationship_graph, validate_lore_relationship_graph_queries,
 };
@@ -34,10 +40,11 @@ pub use mcp_story_tools_store::{
 };
 pub use mcp_story_tools_types::{
     BuildLoreRelationshipGraphArgs, CinematicBeat, CinematicStage, DialogueChoice, DialogueNode,
-    DialogueTree, LoreContext, LoreEntry, LoreEntryKind, LoreEntryLink, LoreSurface,
-    LoreSurfaceKind, LoreTimelineMarker, QuestArc, QuestObjective, ReadStoryArgs,
-    StageCinematicArgs, StoryCharacter, UpsertDialogueQuestArgs, UpsertLoreContextArgs,
-    UpsertLoreEntryArgs, UpsertLoreSurfaceArgs,
+    DialogueTree, LoreCanonClaim, LoreCanonQuery, LoreCanonQueryKind, LoreContext, LoreEntry,
+    LoreEntryKind, LoreEntryLink, LoreSurface, LoreSurfaceKind, LoreTimelineMarker,
+    QueryLoreCanonArgs, QuestArc, QuestObjective, ReadStoryArgs, StageCinematicArgs,
+    StoryCharacter, UpsertDialogueQuestArgs, UpsertLoreContextArgs, UpsertLoreEntryArgs,
+    UpsertLoreSurfaceArgs,
 };
 use mcp_story_tools_validation::{
     validate_character, validate_cinematic, validate_dialogue, validate_lore,
@@ -54,6 +61,7 @@ pub const UPSERT_LORE_CONTEXT_TOOL: &str = "litd.editor.lore.upsert_lore_context
 pub const UPSERT_LORE_ENTRY_TOOL: &str = "litd.editor.lore.upsert_lore_entry";
 pub const UPSERT_LORE_SURFACE_TOOL: &str = "litd.editor.lore.upsert_lore_surface";
 pub const BUILD_LORE_RELATIONSHIP_GRAPH_TOOL: &str = "litd.editor.lore.build_relationship_graph";
+pub const QUERY_LORE_CANON_TOOL: &str = "litd.editor.lore.query_canon";
 pub const READ_STORY_TOOL: &str = "litd.editor.story.read_story";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -78,6 +86,9 @@ pub fn call_mcp_story_tool(
         UPSERT_LORE_ENTRY_TOOL => upsert_lore_entry(route, arguments),
         UPSERT_LORE_SURFACE_TOOL => upsert_lore_surface(route, arguments),
         BUILD_LORE_RELATIONSHIP_GRAPH_TOOL => build_lore_relationship_graph_tool(route, arguments),
+        QUERY_LORE_CANON_TOOL => {
+            mcp_story_tools_lore_canon::query_lore_canon_tool(route, arguments)
+        }
         READ_STORY_TOOL => read_story(route, arguments),
         other => Err(invalid_mcp_story(
             "tool_name",
