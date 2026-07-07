@@ -121,7 +121,25 @@ fn calyx_ward_gate_refuses_ood_ungrounded_and_envelope_violations() {
     )
     .unwrap();
     let fast = ward_subject_from_agent_activation(&runtime.activations[0]).unwrap();
-    let subjects = vec![ward_subject_from_content(&ood).unwrap(), ungrounded, fast];
+    let visual_overflow = EngineCalyxWardSubject {
+        subject_id: "manual/visual-overflow".to_string(),
+        kind: EngineCalyxWardSubjectKind::AgentActivation,
+        content_kind: Some(EngineContentKind::Agent),
+        text: "agent fire ward gate protect".to_string(),
+        grounding_refs: vec!["grounding://one".to_string(), "grounding://two".to_string()],
+        provenance_refs: vec!["provenance://visual-overflow".to_string()],
+        movement_units_per_tick: 1,
+        teleport_requested: false,
+        scale_milli: 2500,
+        emissive_milli: 2000,
+        source_fingerprint: "visual-overflow-fingerprint".to_string(),
+    };
+    let subjects = vec![
+        ward_subject_from_content(&ood).unwrap(),
+        ungrounded,
+        fast,
+        visual_overflow,
+    ];
 
     let gate = evaluate_calyx_ward_gate("issue1121-ward-refuse", policy(), &subjects).unwrap();
     let codes = gate
@@ -131,7 +149,7 @@ fn calyx_ward_gate_refuses_ood_ungrounded_and_envelope_violations() {
         .collect::<Vec<_>>();
 
     assert_eq!(gate.admitted_count, 0);
-    assert_eq!(gate.refused_count, 3);
+    assert_eq!(gate.refused_count, 4);
     assert!(gate.fail_closed);
     assert!(
         gate.verdicts
@@ -141,6 +159,14 @@ fn calyx_ward_gate_refuses_ood_ungrounded_and_envelope_violations() {
     assert!(codes.contains(&"LITD-WARD-REFUSED-OOD"));
     assert!(codes.contains(&"LITD-WARD-REFUSED-UNGROUNDED"));
     assert!(codes.contains(&"LITD-WARD-REFUSED-ENVELOPE"));
+    assert!(gate.verdicts.iter().any(|verdict| {
+        verdict.subject_id == "manual/visual-overflow"
+            && verdict.code == "LITD-WARD-REFUSED-ENVELOPE"
+            && verdict
+                .reasons
+                .iter()
+                .any(|reason| reason == "visual envelope exceeded")
+    }));
 }
 
 #[test]

@@ -210,7 +210,8 @@ pub fn store_calyx_ward_gate(
         gate.gate_id.clone(),
         serde_json::to_value(gate).map_err(codec_failed)?,
         json!({
-            "source_issue": 1121,
+            "source_schema": ENGINE_CALYX_WARD_GATE_SCHEMA,
+            "gate_id": gate.gate_id,
             "gate_fingerprint": gate.gate_fingerprint,
             "admitted_count": gate.admitted_count,
             "refused_count": gate.refused_count
@@ -304,6 +305,8 @@ fn evaluate_subject(
         "LITD-WARD-REFUSED-OOD"
     } else if subject.movement_units_per_tick > policy.max_move_units_per_tick
         || (subject.teleport_requested && !policy.allow_teleport)
+        || subject.scale_milli > policy.max_scale_milli
+        || subject.emissive_milli > policy.max_emissive_milli
     {
         "LITD-WARD-REFUSED-ENVELOPE"
     } else {
