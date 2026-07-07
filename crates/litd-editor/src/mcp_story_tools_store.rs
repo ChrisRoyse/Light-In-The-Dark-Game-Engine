@@ -1,5 +1,8 @@
 use litd_hash::sha256_hex;
-use std::{collections::BTreeSet, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 use litd_engine::{
     EngineError,
@@ -10,9 +13,11 @@ use serde::{Deserialize, Serialize};
 use crate::history::stable_fingerprint;
 
 use super::{
-    CinematicStage, DialogueTree, LoreContext, QuestArc, StoryCharacter, invalid_mcp_story,
+    CinematicStage, DialogueTree, LoreContext, LoreEntry, QuestArc, StoryCharacter,
+    invalid_mcp_story,
     mcp_story_tools_validation::{
-        validate_character, validate_cinematic, validate_dialogue, validate_lore, validate_quest,
+        validate_character, validate_cinematic, validate_dialogue, validate_lore,
+        validate_lore_entry_state, validate_quest,
     },
 };
 
@@ -38,6 +43,8 @@ pub struct McpStoryState {
     pub quests: Vec<QuestArc>,
     pub cinematics: Vec<CinematicStage>,
     pub lore_contexts: Vec<LoreContext>,
+    #[serde(default)]
+    pub lore_entries: Vec<LoreEntry>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -55,6 +62,10 @@ pub struct McpStoryStateReadback {
     pub cinematic_count: usize,
     pub cinematic_beat_count: usize,
     pub lore_context_count: usize,
+    pub lore_entry_count: usize,
+    pub lore_entry_link_count: usize,
+    pub lore_timeline_marker_count: usize,
+    pub lore_kind_counts: BTreeMap<String, usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -83,6 +94,12 @@ pub struct McpStoryToolRecord {
     pub quest_count: usize,
     pub cinematic_count: usize,
     pub lore_context_count: usize,
+    #[serde(default)]
+    pub lore_entry_count: usize,
+    #[serde(default)]
+    pub lore_entry_link_count: usize,
+    #[serde(default)]
+    pub lore_timeline_marker_count: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -106,6 +123,7 @@ impl McpStoryState {
             quests: Vec::new(),
             cinematics: Vec::new(),
             lore_contexts: Vec::new(),
+            lore_entries: Vec::new(),
         };
         validate_mcp_story_state(&state)?;
         Ok(state)
@@ -302,6 +320,7 @@ pub fn validate_mcp_story_state(state: &McpStoryState) -> Result<(), EngineError
             ));
         }
     }
+    validate_lore_entry_state(state)?;
     Ok(())
 }
 
@@ -358,8 +377,28 @@ fn readback_from_state(
         cinematic_count: state.cinematics.len(),
         cinematic_beat_count: state.cinematics.iter().map(|stage| stage.beats.len()).sum(),
         lore_context_count: state.lore_contexts.len(),
+        lore_entry_count: state.lore_entries.len(),
+        lore_entry_link_count: state
+            .lore_entries
+            .iter()
+            .map(|entry| entry.links.len())
+            .sum(),
+        lore_timeline_marker_count: state
+            .lore_entries
+            .iter()
+            .map(|entry| entry.timeline_markers.len())
+            .sum(),
+        lore_kind_counts: lore_kind_counts(&state),
         state,
     })
+}
+
+fn lore_kind_counts(state: &McpStoryState) -> BTreeMap<String, usize> {
+    let mut counts = BTreeMap::new();
+    for entry in &state.lore_entries {
+        *counts.entry(entry.kind.as_str().to_string()).or_insert(0) += 1;
+    }
+    counts
 }
 
 fn validate_path(field: &str, path: &Path) -> Result<(), EngineError> {

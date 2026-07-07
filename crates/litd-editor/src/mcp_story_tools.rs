@@ -26,17 +26,19 @@ pub use mcp_story_tools_store::{
 };
 pub use mcp_story_tools_types::{
     CinematicBeat, CinematicStage, DialogueChoice, DialogueNode, DialogueTree, LoreContext,
-    QuestArc, QuestObjective, ReadStoryArgs, StageCinematicArgs, StoryCharacter,
-    UpsertDialogueQuestArgs, UpsertLoreContextArgs,
+    LoreEntry, LoreEntryKind, LoreEntryLink, LoreTimelineMarker, QuestArc, QuestObjective,
+    ReadStoryArgs, StageCinematicArgs, StoryCharacter, UpsertDialogueQuestArgs,
+    UpsertLoreContextArgs, UpsertLoreEntryArgs,
 };
 use mcp_story_tools_validation::{
-    validate_character, validate_cinematic, validate_dialogue, validate_lore, validate_quest,
-    validate_request_identity,
+    validate_character, validate_cinematic, validate_dialogue, validate_lore,
+    validate_lore_entry_batch, validate_quest, validate_request_identity,
 };
 
 pub const UPSERT_DIALOGUE_QUEST_TOOL: &str = "litd.editor.story.upsert_dialogue_quest";
 pub const STAGE_CINEMATIC_TOOL: &str = "litd.editor.story.stage_cinematic";
 pub const UPSERT_LORE_CONTEXT_TOOL: &str = "litd.editor.lore.upsert_lore_context";
+pub const UPSERT_LORE_ENTRY_TOOL: &str = "litd.editor.lore.upsert_lore_entry";
 pub const READ_STORY_TOOL: &str = "litd.editor.story.read_story";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -58,6 +60,7 @@ pub fn call_mcp_story_tool(
         UPSERT_DIALOGUE_QUEST_TOOL => upsert_dialogue_quest(route, arguments),
         STAGE_CINEMATIC_TOOL => stage_cinematic(route, arguments),
         UPSERT_LORE_CONTEXT_TOOL => upsert_lore_context(route, arguments),
+        UPSERT_LORE_ENTRY_TOOL => upsert_lore_entry(route, arguments),
         READ_STORY_TOOL => read_story(route, arguments),
         other => Err(invalid_mcp_story(
             "tool_name",
@@ -175,6 +178,41 @@ fn upsert_lore_context(
     )
 }
 
+fn upsert_lore_entry(
+    route: McpDomainTool,
+    arguments: Value,
+) -> Result<McpStoryToolCallOutput, EngineError> {
+    validate_mutating_route(&route)?;
+    let args: UpsertLoreEntryArgs = parse_args(UPSERT_LORE_ENTRY_TOOL, arguments)?;
+    validate_request_identity(&args.request_id, &args.requested_by)?;
+    let mut state = load_or_create_mcp_story_state(&args.state_path, &args.state_id)?;
+    validate_lore_entry_batch(&state, &args.entries)?;
+    let affected_ids = args
+        .entries
+        .iter()
+        .map(|entry| entry.entry_id.clone())
+        .collect::<Vec<_>>();
+    for entry in &args.entries {
+        upsert_by(
+            &mut state.lore_entries,
+            |item| item.entry_id == entry.entry_id,
+            entry.clone(),
+        );
+    }
+    state.update_count += 1;
+    finish_story_mutation(
+        route,
+        &args.state_path,
+        &args.ledger_path,
+        args.ledger_id,
+        &args.request_id,
+        &args.requested_by,
+        "upserted structured world-bible lore entries",
+        state,
+        affected_ids,
+    )
+}
+
 fn read_story(
     route: McpDomainTool,
     arguments: Value,
@@ -217,6 +255,9 @@ fn finish_story_mutation(
         quest_count: state_readback.quest_count,
         cinematic_count: state_readback.cinematic_count,
         lore_context_count: state_readback.lore_context_count,
+        lore_entry_count: state_readback.lore_entry_count,
+        lore_entry_link_count: state_readback.lore_entry_link_count,
+        lore_timeline_marker_count: state_readback.lore_timeline_marker_count,
     };
     let ledger_readback = write_mcp_story_tool_ledger(ledger_path, ledger_id, record)?;
     Ok(output(
@@ -317,3 +358,7 @@ pub(super) fn invalid_mcp_story(
 #[cfg(test)]
 #[path = "mcp_story_tools_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "mcp_story_tools_lore_entry_tests.rs"]
+mod lore_entry_tests;

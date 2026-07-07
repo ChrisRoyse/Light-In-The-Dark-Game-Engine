@@ -3,11 +3,12 @@ use std::collections::BTreeSet;
 use litd_engine::EngineError;
 
 use super::{
-    CinematicStage, DialogueTree, LoreContext, QuestArc, StoryCharacter, invalid_mcp_story,
-    mcp_story_tools_store::McpStoryState,
+    CinematicStage, DialogueTree, LoreContext, LoreEntry, LoreEntryKind, QuestArc, StoryCharacter,
+    invalid_mcp_story, mcp_story_tools_store::McpStoryState,
 };
 
 const MAX_TEXT_LEN: usize = 4096;
+const MAX_RICH_TEXT_LEN: usize = 16384;
 const MAX_LIST_LEN: usize = 128;
 
 pub(super) fn validate_request_identity(
@@ -211,6 +212,184 @@ pub(super) fn validate_lore(lore: &LoreContext) -> Result<(), EngineError> {
     }
     validate_symbol_list("lore.source_refs", &lore.source_refs)?;
     validate_symbol_list("lore.tags", &lore.tags)
+}
+
+pub(super) fn validate_lore_entry_batch(
+    state: &McpStoryState,
+    entries: &[LoreEntry],
+) -> Result<(), EngineError> {
+    if entries.is_empty() {
+        return Err(invalid_mcp_story(
+            "lore_entry.entries",
+            "at least one lore entry is required",
+        ));
+    }
+    validate_lore_entry_collection(state, entries)
+}
+
+pub(super) fn validate_lore_entry_state(state: &McpStoryState) -> Result<(), EngineError> {
+    validate_lore_entry_collection(state, &state.lore_entries)
+}
+
+fn validate_lore_entry_collection(
+    state: &McpStoryState,
+    entries: &[LoreEntry],
+) -> Result<(), EngineError> {
+    if entries.len() > MAX_LIST_LEN {
+        return Err(invalid_mcp_story(
+            "lore_entry.entries",
+            format!("entry count must be <= {MAX_LIST_LEN}"),
+        ));
+    }
+    let mut batch_ids = BTreeSet::new();
+    for entry in entries {
+        validate_lore_entry_shape(entry)?;
+        if !batch_ids.insert(entry.entry_id.as_str()) {
+            return Err(invalid_mcp_story(
+                "lore_entry.entry_id",
+                format!("duplicate lore entry {}", entry.entry_id),
+            ));
+        }
+    }
+    let mut known_ids = state
+        .lore_entries
+        .iter()
+        .map(|entry| entry.entry_id.clone())
+        .collect::<BTreeSet<_>>();
+    known_ids.extend(batch_ids.iter().map(|entry_id| (*entry_id).to_string()));
+    for entry in entries {
+        for link in &entry.links {
+            if !known_ids.contains(&link.target_entry_id) {
+                return Err(invalid_mcp_story(
+                    "lore_entry.links",
+                    format!(
+                        "{} links to missing lore entry {}",
+                        entry.entry_id, link.target_entry_id
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn validate_lore_entry_shape(entry: &LoreEntry) -> Result<(), EngineError> {
+    validate_symbol("lore_entry.entry_id", &entry.entry_id)?;
+    validate_single_line("lore_entry.title", &entry.title)?;
+    validate_single_line("lore_entry.summary", &entry.summary)?;
+    validate_rich_text("lore_entry.body_rich_text", &entry.body_rich_text)?;
+    validate_lore_metadata(&entry.metadata)?;
+    if entry.source_refs.is_empty() {
+        return Err(invalid_mcp_story(
+            "lore_entry.source_refs",
+            "at least one source ref is required",
+        ));
+    }
+    validate_symbol_list("lore_entry.source_refs", &entry.source_refs)?;
+    validate_symbol_list("lore_entry.tags", &entry.tags)?;
+    validate_lore_links(entry)?;
+    validate_lore_timeline_markers(entry)?;
+    Ok(())
+}
+
+fn validate_lore_metadata(
+    metadata: &std::collections::BTreeMap<String, String>,
+) -> Result<(), EngineError> {
+    if metadata.is_empty() || metadata.len() > MAX_LIST_LEN {
+        return Err(invalid_mcp_story(
+            "lore_entry.metadata",
+            format!("metadata count must be in 1..={MAX_LIST_LEN}"),
+        ));
+    }
+    for (key, value) in metadata {
+        validate_symbol("lore_entry.metadata.key", key)?;
+        validate_single_line("lore_entry.metadata.value", value)?;
+    }
+    Ok(())
+}
+
+fn validate_lore_links(entry: &LoreEntry) -> Result<(), EngineError> {
+    if entry.links.len() > MAX_LIST_LEN {
+        return Err(invalid_mcp_story(
+            "lore_entry.links",
+            format!("link count must be <= {MAX_LIST_LEN}"),
+        ));
+    }
+    let mut links = BTreeSet::new();
+    for link in &entry.links {
+        validate_symbol("lore_entry.link.target_entry_id", &link.target_entry_id)?;
+        validate_symbol("lore_entry.link.relation", &link.relation)?;
+        validate_single_line("lore_entry.link.description", &link.description)?;
+        if !links.insert((link.target_entry_id.as_str(), link.relation.as_str())) {
+            return Err(invalid_mcp_story(
+                "lore_entry.links",
+                format!(
+                    "duplicate {} link to {}",
+                    link.relation, link.target_entry_id
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn validate_lore_timeline_markers(entry: &LoreEntry) -> Result<(), EngineError> {
+    if entry.timeline_markers.len() > MAX_LIST_LEN {
+        return Err(invalid_mcp_story(
+            "lore_entry.timeline_markers",
+            format!("timeline marker count must be <= {MAX_LIST_LEN}"),
+        ));
+    }
+    if matches!(entry.kind, LoreEntryKind::Timeline | LoreEntryKind::History)
+        && entry.timeline_markers.is_empty()
+    {
+        return Err(invalid_mcp_story(
+            "lore_entry.timeline_markers",
+            "timeline and history entries require at least one marker",
+        ));
+    }
+    let mut marker_ids = BTreeSet::new();
+    let mut orders = BTreeSet::new();
+    for marker in &entry.timeline_markers {
+        validate_symbol("lore_entry.timeline.marker_id", &marker.marker_id)?;
+        validate_single_line("lore_entry.timeline.label", &marker.label)?;
+        validate_single_line("lore_entry.timeline.description", &marker.description)?;
+        if !marker_ids.insert(marker.marker_id.as_str()) || !orders.insert(marker.order) {
+            return Err(invalid_mcp_story(
+                "lore_entry.timeline_markers",
+                "marker ids and order values must be unique per entry",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn validate_rich_text(field: &str, value: &str) -> Result<(), EngineError> {
+    if value.trim().is_empty() || value.len() > MAX_RICH_TEXT_LEN || value.contains('\0') {
+        return Err(invalid_mcp_story(
+            field,
+            "rich text must be bounded non-empty text",
+        ));
+    }
+    let lower = value.to_ascii_lowercase();
+    for denied in [
+        "<script",
+        "<iframe",
+        "<object",
+        "<embed",
+        "javascript:",
+        "data:text/html",
+        "onerror=",
+        "onload=",
+    ] {
+        if lower.contains(denied) {
+            return Err(invalid_mcp_story(
+                field,
+                format!("active rich-text content is not allowed: {denied}"),
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn validate_symbol_list(field: &str, values: &[String]) -> Result<(), EngineError> {

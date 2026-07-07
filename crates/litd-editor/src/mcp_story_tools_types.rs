@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{collections::BTreeMap, path::PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -81,6 +81,69 @@ pub struct LoreContext {
     pub tags: Vec<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LoreEntryKind {
+    Entity,
+    Deity,
+    Cabal,
+    Faction,
+    Race,
+    Place,
+    Event,
+    Artifact,
+    Timeline,
+    History,
+    Culture,
+}
+
+impl LoreEntryKind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Entity => "entity",
+            Self::Deity => "deity",
+            Self::Cabal => "cabal",
+            Self::Faction => "faction",
+            Self::Race => "race",
+            Self::Place => "place",
+            Self::Event => "event",
+            Self::Artifact => "artifact",
+            Self::Timeline => "timeline",
+            Self::History => "history",
+            Self::Culture => "culture",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LoreEntry {
+    pub entry_id: String,
+    pub kind: LoreEntryKind,
+    pub title: String,
+    pub summary: String,
+    pub body_rich_text: String,
+    pub metadata: BTreeMap<String, String>,
+    pub source_refs: Vec<String>,
+    pub tags: Vec<String>,
+    pub links: Vec<LoreEntryLink>,
+    pub timeline_markers: Vec<LoreTimelineMarker>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LoreEntryLink {
+    pub target_entry_id: String,
+    pub relation: String,
+    pub description: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LoreTimelineMarker {
+    pub marker_id: String,
+    pub label: String,
+    pub order: i32,
+    pub description: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UpsertDialogueQuestArgs {
     pub state_path: PathBuf,
@@ -114,6 +177,17 @@ pub struct UpsertLoreContextArgs {
     pub request_id: String,
     pub requested_by: String,
     pub lore: LoreContext,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UpsertLoreEntryArgs {
+    pub state_path: PathBuf,
+    pub ledger_path: PathBuf,
+    pub state_id: String,
+    pub ledger_id: String,
+    pub request_id: String,
+    pub requested_by: String,
+    pub entries: Vec<LoreEntry>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
