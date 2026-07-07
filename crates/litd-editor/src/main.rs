@@ -1,45 +1,68 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+#![cfg_attr(test, allow(dead_code))]
 
 //! `litd-editor` — the Light in the Dark editor entry point.
 //!
 //! The editor opens a real egui/wgpu shell so FSV can verify the visible UI and
 //! the persisted shell state directly.
 
+#[cfg(not(test))]
 mod fail_loud;
 mod main_build_identity;
+#[cfg(not(test))]
 mod main_editor_assets;
+#[cfg(not(test))]
 mod main_editor_thumbnails;
+#[cfg(not(test))]
 mod main_editor_ui;
+#[cfg(not(test))]
 mod main_egui_minimap;
+#[cfg(not(test))]
 mod main_egui_renderer;
+#[cfg(not(test))]
 mod main_egui_renderer_foliage;
+#[cfg(not(test))]
 mod main_egui_scale;
+#[cfg(not(test))]
 mod main_egui_style;
+#[cfg(not(test))]
 mod main_egui_surface;
+#[cfg(not(test))]
 mod main_egui_window;
+#[cfg(not(test))]
 mod main_egui_world_profile;
 mod main_fsv;
+#[cfg(not(test))]
 mod main_fsv_app;
 #[cfg(test)]
 mod main_fsv_tests;
 mod main_lifecycle;
 
+#[cfg(not(test))]
 use std::{process::ExitCode, sync::Arc, time::Instant};
 
+#[cfg(not(test))]
 use litd_engine::{
     EngineError,
     app::{AppModule, AppRuntime, LifecycleReport},
     diagnostics::log_engine_error,
     input::{ACTION_CAMERA_FORWARD, ACTION_CONFIRM, InputState},
 };
+#[cfg(not(test))]
 use main_build_identity::BuildIdentity;
+#[cfg(not(test))]
 use main_egui_renderer::{EguiEditorRenderer, SurfaceResizeState};
+#[cfg(not(test))]
 use main_egui_window::{MIN_EDITOR_LOGICAL_HEIGHT, MIN_EDITOR_LOGICAL_WIDTH};
+#[cfg(not(test))]
 use main_fsv::{FsvConfig, InputFsvSnapshot, OwnedEditorFsvSnapshot};
+#[cfg(not(test))]
 use main_lifecycle::{
     EditorExitReason, EditorLifecycleState, install_panic_hook, run_panic_probe_from_env,
 };
+#[cfg(not(test))]
 use tracing::{debug, error, info, warn};
+#[cfg(not(test))]
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
@@ -48,8 +71,10 @@ use winit::{
     window::{Window, WindowId},
 };
 
+#[cfg(not(test))]
 const WINDOW_TITLE: &str = "Light in the Dark Editor - world view";
 
+#[cfg(not(test))]
 struct EditorApp {
     renderer: Option<EguiEditorRenderer>,
     runtime: AppRuntime,
@@ -61,6 +86,7 @@ struct EditorApp {
     failed: bool,
 }
 
+#[cfg(not(test))]
 impl EditorApp {
     fn new(build_identity: BuildIdentity) -> Result<Self, EngineError> {
         let mut runtime = AppRuntime::default();
@@ -144,14 +170,17 @@ impl EditorApp {
     }
 }
 
+#[cfg(not(test))]
 struct EditorRuntimeModule;
 
+#[cfg(not(test))]
 impl AppModule for EditorRuntimeModule {
     fn name(&self) -> &'static str {
         "editor.runtime"
     }
 }
 
+#[cfg(not(test))]
 impl ApplicationHandler for EditorApp {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.renderer.is_some() {
@@ -377,6 +406,7 @@ impl ApplicationHandler for EditorApp {
     }
 }
 
+#[cfg(not(test))]
 fn main() -> ExitCode {
     let log_path = match litd_engine::init_file_logging("litd-editor") {
         Ok(path) => path,
