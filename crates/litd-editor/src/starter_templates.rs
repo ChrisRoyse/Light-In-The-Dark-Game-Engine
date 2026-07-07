@@ -29,7 +29,27 @@ pub enum StarterTemplateKind {
     TowerDefense,
     MeleeSkirmish,
     RpgArena,
+    Orpg,
+    MobaAos,
+    HeroDefenseSurvival,
+    HeroArena,
+    SurvivalChaosLineWars,
+    MiniGameParty,
+    MazeEscape,
 }
+
+pub const STARTER_TEMPLATE_KINDS: &[StarterTemplateKind] = &[
+    StarterTemplateKind::TowerDefense,
+    StarterTemplateKind::MeleeSkirmish,
+    StarterTemplateKind::RpgArena,
+    StarterTemplateKind::Orpg,
+    StarterTemplateKind::MobaAos,
+    StarterTemplateKind::HeroDefenseSurvival,
+    StarterTemplateKind::HeroArena,
+    StarterTemplateKind::SurvivalChaosLineWars,
+    StarterTemplateKind::MiniGameParty,
+    StarterTemplateKind::MazeEscape,
+];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GuidedFirstEditTooltip {
@@ -92,6 +112,13 @@ impl StarterTemplateKind {
             Self::TowerDefense => "starter.tower_defense.cinder_lane",
             Self::MeleeSkirmish => "starter.melee_skirmish.frost_crossing",
             Self::RpgArena => "starter.rpg_arena.crypt_ring",
+            Self::Orpg => "starter.orpg.silverleaf_chronicle",
+            Self::MobaAos => "starter.moba_aos.dawnward_crossing",
+            Self::HeroDefenseSurvival => "starter.hero_defense.last_brazier",
+            Self::HeroArena => "starter.hero_arena.sunspire_duel",
+            Self::SurvivalChaosLineWars => "starter.survival_chaos.obsidian_lanes",
+            Self::MiniGameParty => "starter.mini_game_party.crystal_dash",
+            Self::MazeEscape => "starter.maze_escape.gloomroot_path",
         }
     }
 
@@ -100,19 +127,23 @@ impl StarterTemplateKind {
             Self::TowerDefense => "Cinder Lane Tower Defense",
             Self::MeleeSkirmish => "Frost Crossing Melee",
             Self::RpgArena => "Crypt Ring RPG Arena",
+            Self::Orpg => "Silverleaf Chronicle ORPG",
+            Self::MobaAos => "Dawnward Crossing MOBA",
+            Self::HeroDefenseSurvival => "Last Brazier Hero Defense",
+            Self::HeroArena => "Sunspire Hero Arena",
+            Self::SurvivalChaosLineWars => "Obsidian Lanes Survival Chaos",
+            Self::MiniGameParty => "Crystal Dash Mini-Game",
+            Self::MazeEscape => "Gloomroot Maze Escape",
         }
     }
 }
 
 pub fn starter_template_catalog() -> Result<Vec<StarterTemplateDefinition>, EngineError> {
-    [
-        StarterTemplateKind::TowerDefense,
-        StarterTemplateKind::MeleeSkirmish,
-        StarterTemplateKind::RpgArena,
-    ]
-    .into_iter()
-    .map(starter_template)
-    .collect()
+    STARTER_TEMPLATE_KINDS
+        .iter()
+        .copied()
+        .map(starter_template)
+        .collect()
 }
 
 pub fn starter_template(
@@ -122,6 +153,13 @@ pub fn starter_template(
         StarterTemplateKind::TowerDefense => builders::tower_defense_template(),
         StarterTemplateKind::MeleeSkirmish => builders::melee_skirmish_template(),
         StarterTemplateKind::RpgArena => builders::rpg_arena_template(),
+        StarterTemplateKind::Orpg => builders::orpg_template(),
+        StarterTemplateKind::MobaAos => builders::moba_aos_template(),
+        StarterTemplateKind::HeroDefenseSurvival => builders::hero_defense_template(),
+        StarterTemplateKind::HeroArena => builders::hero_arena_template(),
+        StarterTemplateKind::SurvivalChaosLineWars => builders::survival_chaos_template(),
+        StarterTemplateKind::MiniGameParty => builders::mini_game_template(),
+        StarterTemplateKind::MazeEscape => builders::maze_escape_template(),
     }
 }
 

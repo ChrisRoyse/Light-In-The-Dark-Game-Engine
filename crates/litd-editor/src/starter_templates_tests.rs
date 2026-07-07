@@ -2,16 +2,16 @@ use crate::{
     history::stable_fingerprint,
     mcp_trigger_tools::LuaEscape,
     starter_templates::{
-        StarterTemplateKind, StarterTerminalResult, new_project_from_template,
-        run_starter_template_headless, starter_template, starter_template_catalog,
-        validate_starter_template,
+        STARTER_TEMPLATE_KINDS, StarterTemplateKind, StarterTerminalResult,
+        new_project_from_template, run_starter_template_headless, starter_template,
+        starter_template_catalog, validate_starter_template,
     },
 };
 
 #[test]
-fn catalog_contains_three_supported_templates() {
+fn catalog_contains_full_wc3_genre_range() {
     let catalog = starter_template_catalog().unwrap();
-    assert_eq!(catalog.len(), 3);
+    assert_eq!(catalog.len(), 10);
     let mut ids = catalog
         .iter()
         .map(|template| template.template_id.clone())
@@ -20,8 +20,15 @@ fn catalog_contains_three_supported_templates() {
     assert_eq!(
         ids,
         vec![
+            "starter.hero_arena.sunspire_duel",
+            "starter.hero_defense.last_brazier",
+            "starter.maze_escape.gloomroot_path",
             "starter.melee_skirmish.frost_crossing",
+            "starter.mini_game_party.crystal_dash",
+            "starter.moba_aos.dawnward_crossing",
+            "starter.orpg.silverleaf_chronicle",
             "starter.rpg_arena.crypt_ring",
+            "starter.survival_chaos.obsidian_lanes",
             "starter.tower_defense.cinder_lane",
         ]
     );
@@ -70,11 +77,7 @@ fn new_from_template_clone_is_independent() {
 
 #[test]
 fn every_template_runs_to_terminal_deterministically() {
-    for kind in [
-        StarterTemplateKind::TowerDefense,
-        StarterTemplateKind::MeleeSkirmish,
-        StarterTemplateKind::RpgArena,
-    ] {
+    for kind in STARTER_TEMPLATE_KINDS.iter().copied() {
         let clone = new_project_from_template(
             kind,
             &format!("issue741.run.{kind:?}").to_ascii_lowercase(),
@@ -83,7 +86,11 @@ fn every_template_runs_to_terminal_deterministically() {
         )
         .unwrap();
         let report = run_starter_template_headless(&clone, 512).unwrap();
-        assert_eq!(report.terminal_result, StarterTerminalResult::Win);
+        assert_eq!(
+            report.terminal_result,
+            StarterTerminalResult::Win,
+            "{kind:?}"
+        );
         assert!(report.deterministic);
         assert_eq!(report.final_state_hash, report.replay_state_hash);
         assert!(report.final_tick > 0);
