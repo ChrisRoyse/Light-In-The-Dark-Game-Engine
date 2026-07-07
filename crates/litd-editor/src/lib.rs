@@ -23,6 +23,7 @@ pub mod authoring;
 pub mod authoring_dedup_governance;
 pub mod capabilities;
 pub mod clipboard;
+pub mod computer_opponents;
 pub mod content_trust;
 pub mod edit_from_play;
 pub mod editor_commands;
