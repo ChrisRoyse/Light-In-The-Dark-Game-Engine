@@ -337,6 +337,46 @@ pub struct CoWriteLoreArgs {
     pub drafts: Vec<LoreCowriterDraft>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LoreTemplateKind {
+    Pantheon,
+    RivalCabalSet,
+    CreationMyth,
+    FallenEmpire,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LoreTemplateWardPolicy {
+    pub policy_id: String,
+    pub max_generated_entries: usize,
+    pub blocked_terms: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LoreTemplateRequest {
+    pub template_id: String,
+    pub kind: LoreTemplateKind,
+    pub theme: String,
+    pub count: usize,
+    pub prefix: String,
+    pub seed: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GenerateLoreTemplatesArgs {
+    pub state_path: PathBuf,
+    pub ledger_path: PathBuf,
+    pub template_ledger_path: PathBuf,
+    pub state_id: String,
+    pub ledger_id: String,
+    pub template_ledger_id: String,
+    pub request_id: String,
+    pub requested_by: String,
+    pub ward_policy: LoreTemplateWardPolicy,
+    pub templates: Vec<LoreTemplateRequest>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReadStoryArgs {
     pub state_path: PathBuf,
