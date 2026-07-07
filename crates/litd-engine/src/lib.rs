@@ -25,6 +25,10 @@ pub mod calyx_runtime;
 pub mod calyx_semantic;
 mod calyx_semantic_support;
 pub mod calyx_ward_gate;
+pub mod calyx_world_activation;
+mod calyx_world_activation_hash;
+mod calyx_world_activation_types;
+mod calyx_world_activation_validate;
 pub mod determinism_boundary;
 pub mod diagnostics;
 pub mod ecs;
@@ -86,6 +90,8 @@ mod calyx_runtime_tests;
 mod calyx_semantic_tests;
 #[cfg(test)]
 mod calyx_ward_gate_tests;
+#[cfg(test)]
+mod calyx_world_activation_tests;
 #[cfg(test)]
 mod ecs_slot_freelist_tests;
 #[cfg(test)]
