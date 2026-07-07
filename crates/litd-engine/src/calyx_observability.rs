@@ -39,7 +39,8 @@ pub fn evaluate_calyx_observability(
         readback.run_id.clone(),
         serde_json::to_value(&readback).map_err(codec_failed)?,
         json!({
-            "source_issue": 1124,
+            "source_schema": ENGINE_CALYX_OBSERVABILITY_SCHEMA,
+            "run_id": readback.run_id,
             "event_count": readback.event_count,
             "alert_count": readback.alert_count,
             "observability_fingerprint": readback.observability_fingerprint
@@ -212,7 +213,7 @@ fn agent_ood_alert(
 ) -> Option<EngineCalyxAlert> {
     let score = event.agent_ood_score_milli?;
     (score > policy.max_agent_ood_milli).then(|| {
-        alert(
+        let mut alert = alert(
             format!("agent-ood-{}", event.event_id),
             "LITD-CALYX-ALERT-AGENT-OOD",
             "critical",
@@ -222,7 +223,9 @@ fn agent_ood_alert(
             ),
             vec![event.event_id.clone()],
             "route the agent output through Ward review and quarantine the activation",
-        )
+        );
+        alert.quarantine_refs.push(quarantine_ref(event));
+        alert
     })
 }
 
@@ -277,7 +280,16 @@ fn alert(
         severity: severity.to_string(),
         message: message.into(),
         event_ids,
+        quarantine_refs: Vec::new(),
         remediation: remediation.to_string(),
+    }
+}
+
+fn quarantine_ref(event: &EngineTelemetryEvent) -> String {
+    if event.source.starts_with("agent://") {
+        event.source.clone()
+    } else {
+        format!("{}#{}", event.source, event.event_id)
     }
 }
 

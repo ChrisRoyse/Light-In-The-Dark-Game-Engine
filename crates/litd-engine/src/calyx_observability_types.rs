@@ -54,6 +54,7 @@ pub struct EngineCalyxAlert {
     pub severity: String,
     pub message: String,
     pub event_ids: Vec<String>,
+    pub quarantine_refs: Vec<String>,
     pub remediation: String,
 }
 

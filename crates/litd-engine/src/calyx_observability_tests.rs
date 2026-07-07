@@ -39,6 +39,16 @@ fn calyx_observability_alerts_on_seeded_anomalies() {
     assert!(codes.contains(&"LITD-CALYX-ALERT-AGENT-OOD"));
     assert!(codes.contains(&"LITD-CALYX-ALERT-PERF"));
     assert!(codes.contains(&"LITD-CALYX-ALERT-METRICS-DOWN"));
+    let agent_ood = stored
+        .observability
+        .alerts
+        .iter()
+        .find(|alert| alert.code == "LITD-CALYX-ALERT-AGENT-OOD")
+        .unwrap();
+    assert_eq!(
+        agent_ood.quarantine_refs,
+        vec!["calyx://metrics/issue1124#agent-ood"]
+    );
     assert_eq!(stored.observability.metrics.error_rate_milli, 500);
     assert_eq!(stored.observability.metrics.metrics_endpoint_failures, 1);
 
