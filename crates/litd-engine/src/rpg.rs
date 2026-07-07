@@ -48,6 +48,10 @@ mod immortals;
 mod immortals_types;
 #[path = "rpg/immortals_validate.rs"]
 mod immortals_validate;
+#[path = "rpg/race_specs.rs"]
+mod race_specs;
+#[path = "rpg/race_specs_types.rs"]
+mod race_specs_types;
 #[path = "rpg/themes.rs"]
 mod themes;
 #[path = "rpg/themes_readback.rs"]
@@ -69,5 +73,7 @@ pub use faction_leaders::*;
 pub use faction_leaders_types::*;
 pub use immortals::*;
 pub use immortals_types::*;
+pub use race_specs::*;
+pub use race_specs_types::*;
 pub use themes::*;
 pub use themes_types::*;

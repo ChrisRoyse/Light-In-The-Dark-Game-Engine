@@ -144,6 +144,9 @@ mod rpg_faction_leaders_tests;
 #[path = "rpg/immortals_tests.rs"]
 mod rpg_immortals_tests;
 #[cfg(test)]
+#[path = "rpg/race_specs_tests.rs"]
+mod rpg_race_specs_tests;
+#[cfg(test)]
 mod rpg_tests;
 #[cfg(test)]
 #[path = "rpg/themes_test_fixture.rs"]
