@@ -22,6 +22,10 @@ mod npc_agents;
 mod npc_agents_hash;
 mod npc_agents_types;
 mod npc_agents_validate;
+mod object_micro_agents;
+mod object_micro_agents_hash;
+mod object_micro_agents_types;
+mod object_micro_agents_validate;
 mod perception;
 mod perception_hash;
 mod perception_spatial;
@@ -82,6 +86,14 @@ pub use npc_agents_types::{
     NpcAgentDefinition, NpcAgentIntent, NpcAgentRules, NpcAgentRuntimeState, NpcAgentSignalKind,
     NpcWorldSignal,
 };
+pub use object_micro_agents::evaluate_object_micro_agents;
+pub use object_micro_agents_types::{
+    AI_OBJECT_MICRO_AGENT_HOT_PATH_POLICY, AI_OBJECT_MICRO_AGENT_SCHEMA, CalyxObjectVisualSignal,
+    ObjectMicroAgentActivationGrade, ObjectMicroAgentBudget, ObjectMicroAgentDecision,
+    ObjectMicroAgentDefinition, ObjectMicroAgentInput, ObjectMicroAgentLoweredEffect,
+    ObjectMicroAgentReadback, ObjectMicroAgentState, ObjectMicroAgentVisualIntent,
+};
+pub use object_micro_agents_validate::validate_object_micro_agent_readback;
 pub use perception::{
     AI_PERCEPTION_RUN_SCHEMA, AI_PERCEPTION_SNAPSHOT_SCHEMA, AgentPerception, PerceivedEnemy,
     PerceptionAgent, PerceptionAgentInput, PerceptionBlocker, PerceptionEntity,
@@ -104,5 +116,7 @@ mod local_dialogue_tests;
 mod model_tiering_tests;
 #[cfg(test)]
 mod npc_agents_tests;
+#[cfg(test)]
+mod object_micro_agents_tests;
 #[cfg(test)]
 mod perception_tests;
