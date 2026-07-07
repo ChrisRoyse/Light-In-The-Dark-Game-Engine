@@ -12,6 +12,10 @@ mod controller;
 mod controller_hash;
 mod controller_store;
 mod controller_validate;
+mod npc_agents;
+mod npc_agents_hash;
+mod npc_agents_types;
+mod npc_agents_validate;
 mod perception;
 mod perception_hash;
 mod perception_spatial;
@@ -45,6 +49,16 @@ pub use controller_store::{
     AiControllerRunFileReadback, load_ai_controller_run_json, write_ai_controller_run_json,
 };
 pub use controller_validate::verify_ai_controller_run_integrity;
+pub use npc_agents::{
+    compute_npc_agent_activation_fnv1a64, evaluate_npc_agent_activations,
+    verify_npc_agent_activation_integrity,
+};
+pub use npc_agents_types::{
+    AI_NPC_AGENT_ACTIVATION_SCHEMA, AI_NPC_AGENT_HOT_PATH_POLICY, NpcAgentActivationDecision,
+    NpcAgentActivationGrade, NpcAgentActivationInput, NpcAgentActivationReadback,
+    NpcAgentDefinition, NpcAgentIntent, NpcAgentRules, NpcAgentRuntimeState, NpcAgentSignalKind,
+    NpcWorldSignal,
+};
 pub use perception::{
     AI_PERCEPTION_RUN_SCHEMA, AI_PERCEPTION_SNAPSHOT_SCHEMA, AgentPerception, PerceivedEnemy,
     PerceptionAgent, PerceptionAgentInput, PerceptionBlocker, PerceptionEntity,
@@ -61,5 +75,7 @@ pub use perception_store::{
 mod behavior_tree_tests;
 #[cfg(test)]
 mod controller_tests;
+#[cfg(test)]
+mod npc_agents_tests;
 #[cfg(test)]
 mod perception_tests;
