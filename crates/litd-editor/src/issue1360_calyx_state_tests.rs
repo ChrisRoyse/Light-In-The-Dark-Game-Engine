@@ -116,6 +116,9 @@ fn issue1360_trigger_story_vfx_sound_defs_live_in_calyx_aster_fsv() {
             lore_entry_count: story_read.lore_entry_count,
             lore_entry_link_count: story_read.lore_entry_link_count,
             lore_timeline_marker_count: story_read.lore_timeline_marker_count,
+            lore_surface_count: story_read.lore_surface_count,
+            lore_surface_lore_ref_count: story_read.lore_surface_lore_ref_count,
+            lore_surface_codex_unlock_count: story_read.lore_surface_codex_unlock_count,
         },
     )
     .unwrap();

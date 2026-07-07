@@ -13,8 +13,9 @@ use serde::{Deserialize, Serialize};
 use crate::history::stable_fingerprint;
 
 use super::{
-    CinematicStage, DialogueTree, LoreContext, LoreEntry, QuestArc, StoryCharacter,
+    CinematicStage, DialogueTree, LoreContext, LoreEntry, LoreSurface, QuestArc, StoryCharacter,
     invalid_mcp_story,
+    mcp_story_tools_lore_surface::validate_lore_surface_state,
     mcp_story_tools_validation::{
         validate_character, validate_cinematic, validate_dialogue, validate_lore,
         validate_lore_entry_state, validate_quest,
@@ -45,6 +46,8 @@ pub struct McpStoryState {
     pub lore_contexts: Vec<LoreContext>,
     #[serde(default)]
     pub lore_entries: Vec<LoreEntry>,
+    #[serde(default)]
+    pub lore_surfaces: Vec<LoreSurface>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -66,6 +69,10 @@ pub struct McpStoryStateReadback {
     pub lore_entry_link_count: usize,
     pub lore_timeline_marker_count: usize,
     pub lore_kind_counts: BTreeMap<String, usize>,
+    pub lore_surface_count: usize,
+    pub lore_surface_lore_ref_count: usize,
+    pub lore_surface_codex_unlock_count: usize,
+    pub lore_surface_kind_counts: BTreeMap<String, usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -100,6 +107,12 @@ pub struct McpStoryToolRecord {
     pub lore_entry_link_count: usize,
     #[serde(default)]
     pub lore_timeline_marker_count: usize,
+    #[serde(default)]
+    pub lore_surface_count: usize,
+    #[serde(default)]
+    pub lore_surface_lore_ref_count: usize,
+    #[serde(default)]
+    pub lore_surface_codex_unlock_count: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -124,6 +137,7 @@ impl McpStoryState {
             cinematics: Vec::new(),
             lore_contexts: Vec::new(),
             lore_entries: Vec::new(),
+            lore_surfaces: Vec::new(),
         };
         validate_mcp_story_state(&state)?;
         Ok(state)
@@ -321,6 +335,7 @@ pub fn validate_mcp_story_state(state: &McpStoryState) -> Result<(), EngineError
         }
     }
     validate_lore_entry_state(state)?;
+    validate_lore_surface_state(state)?;
     Ok(())
 }
 
@@ -389,6 +404,18 @@ fn readback_from_state(
             .map(|entry| entry.timeline_markers.len())
             .sum(),
         lore_kind_counts: lore_kind_counts(&state),
+        lore_surface_count: state.lore_surfaces.len(),
+        lore_surface_lore_ref_count: state
+            .lore_surfaces
+            .iter()
+            .map(|surface| surface.lore_entry_ids.len())
+            .sum(),
+        lore_surface_codex_unlock_count: state
+            .lore_surfaces
+            .iter()
+            .filter(|surface| surface.codex_unlock_id.is_some())
+            .count(),
+        lore_surface_kind_counts: lore_surface_kind_counts(&state),
         state,
     })
 }
@@ -397,6 +424,14 @@ fn lore_kind_counts(state: &McpStoryState) -> BTreeMap<String, usize> {
     let mut counts = BTreeMap::new();
     for entry in &state.lore_entries {
         *counts.entry(entry.kind.as_str().to_string()).or_insert(0) += 1;
+    }
+    counts
+}
+
+fn lore_surface_kind_counts(state: &McpStoryState) -> BTreeMap<String, usize> {
+    let mut counts = BTreeMap::new();
+    for surface in &state.lore_surfaces {
+        *counts.entry(surface.kind.as_str().to_string()).or_insert(0) += 1;
     }
     counts
 }

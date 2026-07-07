@@ -146,6 +146,47 @@ pub struct LoreTimelineMarker {
     pub description: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LoreSurfaceKind {
+    Book,
+    Note,
+    Inscription,
+    NpcDialogue,
+    CodexEntry,
+    RegionDescription,
+    EnvironmentalProp,
+}
+
+impl LoreSurfaceKind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Book => "book",
+            Self::Note => "note",
+            Self::Inscription => "inscription",
+            Self::NpcDialogue => "npc_dialogue",
+            Self::CodexEntry => "codex_entry",
+            Self::RegionDescription => "region_description",
+            Self::EnvironmentalProp => "environmental_prop",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LoreSurface {
+    pub surface_id: String,
+    pub kind: LoreSurfaceKind,
+    pub title: String,
+    pub body_rich_text: String,
+    pub excerpt: String,
+    pub lore_entry_ids: Vec<String>,
+    pub world_ref: String,
+    pub codex_unlock_id: Option<String>,
+    pub discovery_trigger: String,
+    pub source_refs: Vec<String>,
+    pub tags: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UpsertDialogueQuestArgs {
     pub state_path: PathBuf,
@@ -202,6 +243,17 @@ pub struct BuildLoreRelationshipGraphArgs {
     pub request_id: String,
     pub requested_by: String,
     pub queries: Vec<WorldGraphTraverseQuery>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UpsertLoreSurfaceArgs {
+    pub state_path: PathBuf,
+    pub ledger_path: PathBuf,
+    pub state_id: String,
+    pub ledger_id: String,
+    pub request_id: String,
+    pub requested_by: String,
+    pub surfaces: Vec<LoreSurface>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

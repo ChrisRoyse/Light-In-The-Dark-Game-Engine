@@ -15,6 +15,8 @@ use self::mcp_story_tools_store::{
 
 #[path = "mcp_story_tools_lore_graph.rs"]
 mod mcp_story_tools_lore_graph;
+#[path = "mcp_story_tools_lore_surface.rs"]
+mod mcp_story_tools_lore_surface;
 #[path = "mcp_story_tools_store.rs"]
 pub(crate) mod mcp_story_tools_store;
 #[path = "mcp_story_tools_types.rs"]
@@ -25,15 +27,17 @@ mod mcp_story_tools_validation;
 use mcp_story_tools_lore_graph::{
     build_lore_relationship_graph, validate_lore_relationship_graph_queries,
 };
+use mcp_story_tools_lore_surface::validate_lore_surface_batch;
 pub use mcp_story_tools_store::{
     MCP_STORY_LEDGER_SCHEMA, MCP_STORY_STATE_SCHEMA, McpStoryToolLedger, read_mcp_story_state,
     read_mcp_story_tool_ledger, validate_mcp_story_state, validate_mcp_story_tool_ledger,
 };
 pub use mcp_story_tools_types::{
     BuildLoreRelationshipGraphArgs, CinematicBeat, CinematicStage, DialogueChoice, DialogueNode,
-    DialogueTree, LoreContext, LoreEntry, LoreEntryKind, LoreEntryLink, LoreTimelineMarker,
-    QuestArc, QuestObjective, ReadStoryArgs, StageCinematicArgs, StoryCharacter,
-    UpsertDialogueQuestArgs, UpsertLoreContextArgs, UpsertLoreEntryArgs,
+    DialogueTree, LoreContext, LoreEntry, LoreEntryKind, LoreEntryLink, LoreSurface,
+    LoreSurfaceKind, LoreTimelineMarker, QuestArc, QuestObjective, ReadStoryArgs,
+    StageCinematicArgs, StoryCharacter, UpsertDialogueQuestArgs, UpsertLoreContextArgs,
+    UpsertLoreEntryArgs, UpsertLoreSurfaceArgs,
 };
 use mcp_story_tools_validation::{
     validate_character, validate_cinematic, validate_dialogue, validate_lore,
@@ -48,6 +52,7 @@ pub const UPSERT_DIALOGUE_QUEST_TOOL: &str = "litd.editor.story.upsert_dialogue_
 pub const STAGE_CINEMATIC_TOOL: &str = "litd.editor.story.stage_cinematic";
 pub const UPSERT_LORE_CONTEXT_TOOL: &str = "litd.editor.lore.upsert_lore_context";
 pub const UPSERT_LORE_ENTRY_TOOL: &str = "litd.editor.lore.upsert_lore_entry";
+pub const UPSERT_LORE_SURFACE_TOOL: &str = "litd.editor.lore.upsert_lore_surface";
 pub const BUILD_LORE_RELATIONSHIP_GRAPH_TOOL: &str = "litd.editor.lore.build_relationship_graph";
 pub const READ_STORY_TOOL: &str = "litd.editor.story.read_story";
 
@@ -71,6 +76,7 @@ pub fn call_mcp_story_tool(
         STAGE_CINEMATIC_TOOL => stage_cinematic(route, arguments),
         UPSERT_LORE_CONTEXT_TOOL => upsert_lore_context(route, arguments),
         UPSERT_LORE_ENTRY_TOOL => upsert_lore_entry(route, arguments),
+        UPSERT_LORE_SURFACE_TOOL => upsert_lore_surface(route, arguments),
         BUILD_LORE_RELATIONSHIP_GRAPH_TOOL => build_lore_relationship_graph_tool(route, arguments),
         READ_STORY_TOOL => read_story(route, arguments),
         other => Err(invalid_mcp_story(
@@ -224,6 +230,41 @@ fn upsert_lore_entry(
     )
 }
 
+fn upsert_lore_surface(
+    route: McpDomainTool,
+    arguments: Value,
+) -> Result<McpStoryToolCallOutput, EngineError> {
+    validate_mutating_route(&route)?;
+    let args: UpsertLoreSurfaceArgs = parse_args(UPSERT_LORE_SURFACE_TOOL, arguments)?;
+    validate_request_identity(&args.request_id, &args.requested_by)?;
+    let mut state = load_or_create_mcp_story_state(&args.state_path, &args.state_id)?;
+    validate_lore_surface_batch(&state, &args.surfaces)?;
+    let affected_ids = args
+        .surfaces
+        .iter()
+        .map(|surface| surface.surface_id.clone())
+        .collect::<Vec<_>>();
+    for surface in &args.surfaces {
+        upsert_by(
+            &mut state.lore_surfaces,
+            |item| item.surface_id == surface.surface_id,
+            surface.clone(),
+        );
+    }
+    state.update_count += 1;
+    finish_story_mutation(
+        route,
+        &args.state_path,
+        &args.ledger_path,
+        args.ledger_id,
+        &args.request_id,
+        &args.requested_by,
+        "upserted in-world lore surfaces",
+        state,
+        affected_ids,
+    )
+}
+
 fn build_lore_relationship_graph_tool(
     route: McpDomainTool,
     arguments: Value,
@@ -330,6 +371,9 @@ fn finish_story_mutation(
         lore_entry_count: state_readback.lore_entry_count,
         lore_entry_link_count: state_readback.lore_entry_link_count,
         lore_timeline_marker_count: state_readback.lore_timeline_marker_count,
+        lore_surface_count: state_readback.lore_surface_count,
+        lore_surface_lore_ref_count: state_readback.lore_surface_lore_ref_count,
+        lore_surface_codex_unlock_count: state_readback.lore_surface_codex_unlock_count,
     };
     let ledger_readback = write_mcp_story_tool_ledger(ledger_path, ledger_id, record)?;
     Ok(output(
@@ -438,3 +482,7 @@ mod lore_entry_tests;
 #[cfg(test)]
 #[path = "mcp_story_tools_lore_graph_tests.rs"]
 mod lore_graph_tests;
+
+#[cfg(test)]
+#[path = "mcp_story_tools_lore_surface_tests.rs"]
+mod lore_surface_tests;
