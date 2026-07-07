@@ -54,6 +54,10 @@ mod map_access;
 mod map_access_store;
 #[path = "rpg/map_access_types.rs"]
 mod map_access_types;
+#[path = "rpg/mortality.rs"]
+mod mortality;
+#[path = "rpg/mortality_types.rs"]
+mod mortality_types;
 #[path = "rpg/race_specs.rs"]
 mod race_specs;
 #[path = "rpg/race_specs_types.rs"]
@@ -82,6 +86,8 @@ pub use immortals_types::*;
 pub use map_access::*;
 pub use map_access_store::*;
 pub use map_access_types::*;
+pub use mortality::*;
+pub use mortality_types::*;
 pub use race_specs::*;
 pub use race_specs_types::*;
 pub use themes::*;

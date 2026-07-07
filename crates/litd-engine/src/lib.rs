@@ -147,6 +147,9 @@ mod rpg_immortals_tests;
 #[path = "rpg/map_access_tests.rs"]
 mod rpg_map_access_tests;
 #[cfg(test)]
+#[path = "rpg/mortality_tests.rs"]
+mod rpg_mortality_tests;
+#[cfg(test)]
 #[path = "rpg/race_specs_tests.rs"]
 mod rpg_race_specs_tests;
 #[cfg(test)]
