@@ -144,6 +144,9 @@ mod rpg_faction_leaders_tests;
 #[path = "rpg/immortals_tests.rs"]
 mod rpg_immortals_tests;
 #[cfg(test)]
+#[path = "rpg/infernal_access_tests.rs"]
+mod rpg_infernal_access_tests;
+#[cfg(test)]
 #[path = "rpg/infernal_attrition_tests.rs"]
 mod rpg_infernal_attrition_tests;
 #[cfg(test)]

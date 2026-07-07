@@ -48,6 +48,10 @@ mod immortals;
 mod immortals_types;
 #[path = "rpg/immortals_validate.rs"]
 mod immortals_validate;
+#[path = "rpg/infernal_access.rs"]
+mod infernal_access;
+#[path = "rpg/infernal_access_types.rs"]
+mod infernal_access_types;
 #[path = "rpg/infernal_attrition.rs"]
 mod infernal_attrition;
 #[path = "rpg/infernal_attrition_types.rs"]
@@ -91,6 +95,8 @@ pub use faction_leaders::*;
 pub use faction_leaders_types::*;
 pub use immortals::*;
 pub use immortals_types::*;
+pub use infernal_access::*;
+pub use infernal_access_types::*;
 pub use infernal_attrition::*;
 pub use infernal_attrition_types::*;
 pub use map_access::*;
