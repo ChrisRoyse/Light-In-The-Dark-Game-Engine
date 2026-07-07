@@ -56,6 +56,10 @@ mod infernal_access_types;
 mod infernal_attrition;
 #[path = "rpg/infernal_attrition_types.rs"]
 mod infernal_attrition_types;
+#[path = "rpg/infernal_boss_agents.rs"]
+mod infernal_boss_agents;
+#[path = "rpg/infernal_boss_agents_types.rs"]
+mod infernal_boss_agents_types;
 #[path = "rpg/infernal_zones.rs"]
 mod infernal_zones;
 #[path = "rpg/infernal_zones_types.rs"]
@@ -103,6 +107,8 @@ pub use infernal_access::*;
 pub use infernal_access_types::*;
 pub use infernal_attrition::*;
 pub use infernal_attrition_types::*;
+pub use infernal_boss_agents::*;
+pub use infernal_boss_agents_types::*;
 pub use infernal_zones::*;
 pub use infernal_zones_types::*;
 pub use map_access::*;
