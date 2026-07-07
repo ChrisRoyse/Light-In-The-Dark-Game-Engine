@@ -34,6 +34,12 @@ mod combat_resolve;
 mod combat_types;
 #[path = "rpg/combat_validate.rs"]
 mod combat_validate;
+#[path = "rpg/immortals.rs"]
+mod immortals;
+#[path = "rpg/immortals_types.rs"]
+mod immortals_types;
+#[path = "rpg/immortals_validate.rs"]
+mod immortals_validate;
 #[path = "rpg/themes.rs"]
 mod themes;
 #[path = "rpg/themes_readback.rs"]
@@ -51,5 +57,7 @@ pub use attributes::*;
 pub use attributes_types::*;
 pub use combat::*;
 pub use combat_types::*;
+pub use immortals::*;
+pub use immortals_types::*;
 pub use themes::*;
 pub use themes_types::*;

@@ -119,6 +119,7 @@ impl EngineError {
             Self::RpgAdvancementInvalidConfig { .. } => "LITD-RPG-ADVANCEMENT-INVALID-CONFIG",
             Self::RpgCombatInvalidConfig { .. } => "LITD-RPG-COMBAT-INVALID-CONFIG",
             Self::RpgThemeInvalidConfig { .. } => "LITD-RPG-THEME-INVALID-CONFIG",
+            Self::RpgImmortalInvalidConfig { .. } => "LITD-RPG-IMMORTAL-INVALID-CONFIG",
             Self::PbrMaterialInvalidFactor { .. } => "LITD-RENDER-PBR-INVALID-FACTOR",
             Self::PbrInvalidVector { .. } => "LITD-RENDER-PBR-INVALID-VECTOR",
             Self::ClusteredLightingInvalidConfig { .. } => {
@@ -405,7 +406,8 @@ impl EngineError {
             | Self::RpgAbilityInvalidConfig { .. }
             | Self::RpgAdvancementInvalidConfig { .. }
             | Self::RpgCombatInvalidConfig { .. }
-            | Self::RpgThemeInvalidConfig { .. } => {
+            | Self::RpgThemeInvalidConfig { .. }
+            | Self::RpgImmortalInvalidConfig { .. } => {
                 "Reject invalid RPG data, then provide valid stats/abilities, gates, formulas, prerequisites, costs, timing, targets, and effects before runtime/editor/MCP use."
             }
             Self::PbrMaterialInvalidFactor { .. } => {

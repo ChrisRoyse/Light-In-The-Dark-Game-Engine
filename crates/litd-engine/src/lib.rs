@@ -132,6 +132,9 @@ mod rpg_combat_test_fixture;
 #[path = "rpg/combat_tests.rs"]
 mod rpg_combat_tests;
 #[cfg(test)]
+#[path = "rpg/immortals_tests.rs"]
+mod rpg_immortals_tests;
+#[cfg(test)]
 mod rpg_tests;
 #[cfg(test)]
 #[path = "rpg/themes_test_fixture.rs"]
