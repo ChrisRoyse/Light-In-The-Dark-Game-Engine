@@ -153,6 +153,9 @@ mod rpg_infernal_attrition_tests;
 #[path = "rpg/infernal_boss_agents_tests.rs"]
 mod rpg_infernal_boss_agents_tests;
 #[cfg(test)]
+#[path = "rpg/infernal_relic_vaults_tests.rs"]
+mod rpg_infernal_relic_vaults_tests;
+#[cfg(test)]
 #[path = "rpg/infernal_zones_tests.rs"]
 mod rpg_infernal_zones_tests;
 #[cfg(test)]
