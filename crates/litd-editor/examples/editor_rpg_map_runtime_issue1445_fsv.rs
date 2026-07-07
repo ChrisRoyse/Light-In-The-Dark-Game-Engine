@@ -5,8 +5,8 @@ use litd_engine::{
     fsv_artifacts::begin_issue_run,
     math::{Vec3, Vec4},
     render::ui::{
-        MapOverlayMarkerKind, MapOverlayMarkerSource, MapOverlayPolicyMode, MinimapMarker,
-        validate_map_overlay_policy,
+        MapOverlayMarkerKind, MapOverlayMarkerSource, MapOverlayPolicy, MapOverlayPolicyMode,
+        MinimapMarker, validate_map_overlay_policy,
     },
     rpg::{
         RPG_MAP_ACCESS_SCHEMA, RpgMapFeature, RpgMapFeatureKind, RpgMapFidelity, RpgMapOpenRequest,
@@ -59,12 +59,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &lost_state,
         &RpgMapOpenRequest::open_source("map.cartographer.old_ash_road"),
     )?;
+    let strategy = explicit_strategy_minimap()?;
+    let assisted = assisted_opt_in_map()?;
 
     let edges = json!({
         "unknown_source_rejected": unknown_source_edge(&acquired_state),
         "duplicate_source_rejected": duplicate_source_edge(),
         "empty_authored_content_rejected": empty_content_edge(),
         "manual_gps_marker_injection_rejected": gps_injection_edge(&cartographer_plan),
+        "missing_acquired_policy_source_rejected": missing_policy_edge(),
     });
 
     let report = json!({
@@ -83,7 +86,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "docs/readme/L03-ashen-reach.png"
             ]
         },
-        "sufficiency_argument": "The minimal #1445 proof is one fresh RPG player state, one state with a cartographer purchase plus a found map, and one lost-source state. That covers no free map access, cartographer source gating, found/looted incomplete map scope, source loss/degradation, and the render policy handoff that suppresses player dots, viewport rectangles, quest markers, and route lines. Four edge probes cover unknown source fallback, duplicate source IDs, empty authored content, and a manual GPS marker injection attempt.",
+        "sufficiency_argument": "The minimal #1445 proof is one fresh RPG player state, one state with a cartographer purchase plus a found map, one lost-source state, and explicit strategy/assisted policy readbacks. That covers no free map access, cartographer source gating, found/looted incomplete map scope, source loss/degradation, non-RPG marker opt-in, assisted-mode labeling, and the render policy handoff that suppresses player dots, viewport rectangles, quest markers, and route lines on RPG diegetic maps. Five edge probes cover unknown source fallback, duplicate source IDs, empty authored content, a manual GPS marker injection attempt, and missing acquired-map policy source.",
         "happy_path": {
             "fresh_rpg_session": {
                 "access": fresh_plan.readback.access,
@@ -117,6 +120,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "map_surface_visible": lost_plan.readback.map_surface_visible,
                 "degraded_reason": lost_plan.readback.degraded_reason,
                 "marker_count": lost_plan.markers.len(),
+            },
+            "explicit_strategy_minimap": {
+                "policy": strategy["mode"],
+                "surface_visible": strategy["surface_visible"],
+                "player_position_indicator": strategy["player_position_indicator"],
+                "marker_count": strategy["marker_count"],
+            },
+            "assisted_opt_in": {
+                "policy": assisted["mode"],
+                "assisted_label": assisted["assisted_label"],
+                "surface_visible": assisted["surface_visible"],
+                "quest_markers": assisted["quest_markers"],
+                "marker_count": assisted["marker_count"],
             }
         },
         "edges": edges
@@ -212,6 +228,64 @@ fn gps_injection_edge(plan: &litd_engine::rpg::RpgMapRenderPlan) -> Value {
         "error": error.to_string(),
         "state_unchanged": true
     })
+}
+
+fn missing_policy_edge() -> Value {
+    let policy = MapOverlayPolicy {
+        mode: MapOverlayPolicyMode::RuntimeRpgDiegeticAcquired,
+        source_id: None,
+        scope_id: Some("scope.galdmere.old_ash_road".to_string()),
+        assisted_label: None,
+        player_position_indicator: false,
+        viewport_indicator: false,
+        quest_markers: false,
+        route_lines: false,
+    };
+    let error = validate_map_overlay_policy(&policy, &[]).unwrap_err();
+    json!({
+        "error": error.to_string(),
+        "state_unchanged": true
+    })
+}
+
+fn explicit_strategy_minimap() -> Result<Value, EngineError> {
+    let policy = MapOverlayPolicy::runtime_strategy_minimap();
+    let marker = MinimapMarker {
+        id: "strategy.player_dot".to_string(),
+        kind: MapOverlayMarkerKind::PlayerPosition,
+        source: MapOverlayMarkerSource::StrategyRuntime,
+        allowed_policy: MapOverlayPolicyMode::RuntimeStrategyMinimap,
+        world_position: Vec3::ZERO,
+        color: Vec4::new(0.2, 0.8, 1.0, 1.0),
+        radius_px: 4.0,
+    };
+    let readback = validate_map_overlay_policy(&policy, &[marker])?;
+    Ok(
+        serde_json::to_value(readback).map_err(|error| EngineError::SerializationFailed {
+            format: "json",
+            reason: format!("serialize strategy readback: {error}"),
+        })?,
+    )
+}
+
+fn assisted_opt_in_map() -> Result<Value, EngineError> {
+    let policy = MapOverlayPolicy::runtime_assisted("Assistive navigation enabled by player");
+    let marker = MinimapMarker {
+        id: "assist.quest_hint".to_string(),
+        kind: MapOverlayMarkerKind::QuestObjective,
+        source: MapOverlayMarkerSource::AssistedOptIn,
+        allowed_policy: MapOverlayPolicyMode::RuntimeAssisted,
+        world_position: Vec3::new(4.0, 0.0, -4.0),
+        color: Vec4::new(1.0, 0.9, 0.1, 1.0),
+        radius_px: 4.0,
+    };
+    let readback = validate_map_overlay_policy(&policy, &[marker])?;
+    Ok(
+        serde_json::to_value(readback).map_err(|error| EngineError::SerializationFailed {
+            format: "json",
+            reason: format!("serialize assisted readback: {error}"),
+        })?,
+    )
 }
 
 fn state_with_sources(sources: Vec<RpgMapSource>) -> RpgMapRuntimeState {
