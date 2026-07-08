@@ -34,6 +34,8 @@ mod attributes_types;
 mod authored_content;
 #[path = "rpg/combat.rs"]
 mod combat;
+#[path = "rpg/combat_content.rs"]
+mod combat_content;
 #[path = "rpg/combat_readback.rs"]
 mod combat_readback;
 #[path = "rpg/combat_resolve.rs"]
@@ -176,6 +178,7 @@ pub use attributes_content::*;
 pub use attributes_types::*;
 pub use authored_content::*;
 pub use combat::*;
+pub use combat_content::*;
 pub use combat_types::*;
 pub use faction_leaders::*;
 pub use faction_leaders_types::*;

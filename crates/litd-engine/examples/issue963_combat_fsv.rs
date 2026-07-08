@@ -7,8 +7,14 @@ use issue963_combat_fixture::{
 };
 use litd_engine::{
     EngineError,
+    calyx_content::EngineCalyxContentStore,
+    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
-    rpg::{CombatInput, CombatReadback, CombatRules, resolve_combat_plan},
+    rpg::{
+        CombatInput, CombatReadback, CombatRules, combat_content_records,
+        persist_and_lower_rpg_authored_content, resolve_combat_plan,
+        validate_rpg_authored_content_records,
+    },
 };
 use serde_json::{Value, json};
 
@@ -18,13 +24,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let input = happy_input();
     let rules = happy_rules();
     let happy = resolve_combat_plan(&input, &rules)?;
+    let records = combat_content_records(&rules)?;
+    let validation = validate_rpg_authored_content_records(&records)?;
+    let vault_dir = run.artifact_dir("calyx-vault-combat")?;
+    let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
+    let store = EngineCalyxContentStore::new(database);
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
     let report = json!({
-        "schema": "litd.issue963.realtime_combat_fsv.v1",
+        "schema": "litd.issue963.realtime_combat_fsv.v2",
         "issue": 963,
         "source_of_truth": {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
-            "manual_gate": "Open this report through Synapse and inspect happy_path, expected_actuals, edges, and hashes against the saved source-of-truth file."
+            "calyx_vault": vault_dir.display().to_string(),
+            "manual_gate": "Open this report through Synapse and inspect happy_path, authored_validation, lowered_combat, expected_actuals, edges, and hashes against the saved source-of-truth file."
         },
         "research_sources": [
             "https://carrionfields.net/helpsearch.php?id=509",
@@ -37,10 +50,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "docs/readme/GP20-talents.png"
         ],
         "sufficiency_argument": "The fixture is the smallest known-roll combat loop that exercises every #963 mechanism: real-time 500ms ticks into 1500ms rounds, second/third/fourth multi-attack checks, hit vs AC with hitroll, damroll damage, ordered distance->spin->evade->parry->shield_block->dodge defense attempts, weapon matchup and weapon specialization modifiers, heavy-armor mitigation, a bash command with lag/wait-state, and >=3 fail-loud invalid classes. Larger class/weapon tables are deliberately excluded because this run proves the universal transition contract.",
-        "expected_actuals": expected_actuals(&happy),
+        "expected_actuals": expected_actuals(&happy, &validation, &lowered),
         "happy_input_sha256": hash_json(&input)?,
         "happy_rules_sha256": hash_json(&rules)?,
         "happy_path": happy,
+        "authored_validation": validation,
+        "lowered_combat": {
+            "package_fingerprint": lowered.package_fingerprint,
+            "entities": lowered.entities,
+        },
         "edges": [
             edge("duplicate_defender_skill", duplicate_defender_skill())?,
             edge("exhausted_roll_stream", exhausted_roll_stream())?,
@@ -49,15 +67,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             edge("command_out_of_range", command_out_of_range())?,
         ],
     });
+    require_i64(&report["expected_actuals"]["authored_record_count"], 26)?;
+    require_i64(&report["expected_actuals"]["lowered_row_count"], 26)?;
+    require_i64(&report["expected_actuals"]["acquired_map_record_count"], 0)?;
+    require_bool(
+        &report["expected_actuals"]["all_editor_authored_sources"],
+        true,
+    )?;
+    require_bool(&report["expected_actuals"]["no_builtin_map_runtime"], true)?;
+    require_bool(
+        &report["expected_actuals"]["calyx_live_query_allowed_in_hot_path"],
+        false,
+    )?;
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE963_COMBAT_FSV report={} bytes={} sha256={} damage={} defender_hp={} attacks={} edges={}",
+        "ISSUE963_COMBAT_FSV report={} bytes={} sha256={} damage={} defender_hp={} attacks={} rows={} no_builtin_map={} edges={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
         readback.json["expected_actuals"]["total_damage"],
         readback.json["expected_actuals"]["final_defender_hp"],
         readback.json["expected_actuals"]["attack_count"],
+        readback.json["expected_actuals"]["lowered_row_count"],
+        readback.json["expected_actuals"]["no_builtin_map_runtime"],
         readback.json["edges"]
             .as_array()
             .map(Vec::len)
@@ -66,7 +98,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn expected_actuals(readback: &CombatReadback) -> Value {
+fn expected_actuals(
+    readback: &CombatReadback,
+    validation: &litd_engine::rpg::RpgAuthoredContentValidationReadback,
+    lowered: &litd_engine::rpg::RpgAuthoredContentLoweringReadback,
+) -> Value {
     let attack_count: usize = readback
         .rounds
         .iter()
@@ -108,6 +144,12 @@ fn expected_actuals(readback: &CombatReadback) -> Value {
         "final_defender_hp": readback.final_defender.hit_points,
         "rolls_consumed": readback.rolls_consumed,
         "edge_count": 5,
+        "authored_record_count": validation.record_count,
+        "lowered_row_count": lowered.row_count,
+        "acquired_map_record_count": validation.acquired_map_record_count,
+        "all_editor_authored_sources": validation.all_editor_authored_sources,
+        "no_builtin_map_runtime": validation.no_builtin_map_runtime,
+        "calyx_live_query_allowed_in_hot_path": lowered.calyx_live_query_allowed_in_hot_path,
         "error_code": "LITD-RPG-COMBAT-INVALID-CONFIG"
     })
 }
@@ -143,4 +185,18 @@ fn hash_json<T: serde::Serialize>(value: &T) -> Result<String, EngineError> {
             format: "json",
             reason: format!("serialize issue963 combat FSV value: {error}"),
         })
+}
+
+fn require_i64(value: &Value, expected: i64) -> Result<(), Box<dyn std::error::Error>> {
+    match value.as_i64() {
+        Some(actual) if actual == expected => Ok(()),
+        actual => Err(format!("expected {expected}, got {actual:?}").into()),
+    }
+}
+
+fn require_bool(value: &Value, expected: bool) -> Result<(), Box<dyn std::error::Error>> {
+    match value.as_bool() {
+        Some(actual) if actual == expected => Ok(()),
+        actual => Err(format!("expected {expected}, got {actual:?}").into()),
+    }
 }
