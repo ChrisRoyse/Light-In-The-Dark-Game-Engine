@@ -88,6 +88,8 @@ mod infernal_access;
 mod infernal_access_content;
 #[path = "rpg/infernal_access_types.rs"]
 mod infernal_access_types;
+#[path = "rpg/infernal_access_validate.rs"]
+mod infernal_access_validate;
 #[path = "rpg/infernal_attrition.rs"]
 mod infernal_attrition;
 #[path = "rpg/infernal_attrition_content.rs"]
@@ -206,6 +208,10 @@ pub use immortals_types::*;
 pub use infernal_access::*;
 pub use infernal_access_content::*;
 pub use infernal_access_types::*;
+pub use infernal_access_validate::{
+    validate_infernal_access_policy, validate_infernal_access_state,
+    validate_infernal_entry_request, validate_infernal_escape_attempt,
+};
 pub use infernal_attrition::*;
 pub use infernal_attrition_content::*;
 pub use infernal_attrition_types::*;
