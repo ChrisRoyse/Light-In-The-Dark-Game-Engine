@@ -16,13 +16,14 @@ use crate::{
     rpg::{
         InfernalAccessPolicy, InfernalAttritionPolicy, InfernalBossAgentPolicy,
         InfernalDeepsPackagePolicy, InfernalRelicVaultPolicy, InfernalZonePolicy, UndeathPolicy,
-        WitheringRaidPathPolicy, derive_infernal_deeps_package, human_race_spec,
-        infernal_access_content_records, infernal_attrition_content_records,
+        WitheringRaidPathPolicy, ability_content_records, derive_infernal_deeps_package,
+        human_race_spec, infernal_access_content_records, infernal_attrition_content_records,
         infernal_deeps_content_records, infernal_zone_content_records,
         persist_and_lower_rpg_authored_content, race_spec_content_records,
         rpg_authored_payload_without_nulls, theme_content_records,
         validate_rpg_authored_content_records,
     },
+    rpg_abilities_test_fixture::happy_catalog as happy_ability_catalog,
     rpg_themes_test_fixture::{happy_catalog, happy_rules},
 };
 
@@ -169,6 +170,36 @@ fn issue1455_theme_catalog_records_are_authored() {
         row.source_path
             .starts_with("editor://rpg/ashen_reach/themes/religions/")
             && row.surface_kind == "religion_theme"
+    }));
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .all(|row| row.lowered_field_count > 0)
+    );
+}
+
+#[test]
+fn issue1455_ability_catalog_records_are_authored() {
+    let records = ability_content_records(&happy_ability_catalog()).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
+    let (store, _vault) = content_store("ability-catalog");
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
+
+    assert_eq!(validation.record_count, 8);
+    assert_eq!(lowered.row_count, 8);
+    assert!(validation.all_editor_authored_sources);
+    assert!(validation.no_builtin_map_runtime);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
+    assert!(lowered.entities.iter().any(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/abilities/catalog/")
+            && row.surface_kind == "ability_catalog"
+    }));
+    assert!(lowered.entities.iter().any(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/abilities/abilities/")
+            && row.surface_kind == "ability_definition"
     }));
     assert!(
         lowered

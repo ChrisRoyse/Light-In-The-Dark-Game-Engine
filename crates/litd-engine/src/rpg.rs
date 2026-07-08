@@ -2,6 +2,8 @@
 
 #[path = "rpg/abilities.rs"]
 mod abilities;
+#[path = "rpg/abilities_content.rs"]
+mod abilities_content;
 #[path = "rpg/abilities_readback.rs"]
 mod abilities_readback;
 #[path = "rpg/abilities_support.rs"]
@@ -160,6 +162,7 @@ mod withering_raid_path_content;
 mod withering_raid_path_types;
 
 pub use abilities::*;
+pub use abilities_content::*;
 pub use abilities_types::*;
 pub use advancement::*;
 pub use advancement_types::*;
