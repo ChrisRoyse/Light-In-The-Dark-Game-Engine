@@ -1,6 +1,7 @@
 use std::{fs, io, path::Path};
 
 use calyx_core::{Anchor, AnchorKind, AnchorValue};
+use calyx_ward::CALYX_GUARD_OOD;
 use litd_engine::{
     calyx_agent_runtime::{EngineWorldSignal, EngineWorldSignalKind, activate_calyx_agents},
     calyx_content::{
@@ -55,13 +56,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ward_subject_from_content(&ability)?,
         ward_subject_from_agent_activation(&runtime.activations[0])?,
     ];
-    let pass_gate = evaluate_calyx_ward_gate("issue1121-ward-pass", policy(), &pass_subjects)?;
+    let policy = policy_for(&pass_subjects);
+    let pass_gate =
+        evaluate_calyx_ward_gate("issue1121-ward-pass", policy.clone(), &pass_subjects)?;
     let pass_persisted = store_calyx_ward_gate(&database, &pass_gate)?;
     let pass_stored = read_calyx_ward_gate(&database, "issue1121-ward-pass")?;
 
-    let refuse_subjects = refusal_subjects(&store)?;
+    let refuse_subjects = refusal_subjects(&store, &pass_subjects)?;
     let refuse_gate =
-        evaluate_calyx_ward_gate("issue1121-ward-refuse", policy(), &refuse_subjects)?;
+        evaluate_calyx_ward_gate("issue1121-ward-refuse", policy.clone(), &refuse_subjects)?;
     let refuse_persisted = store_calyx_ward_gate(&database, &refuse_gate)?;
     let refuse_stored = read_calyx_ward_gate(&database, "issue1121-ward-refuse")?;
     let edges = edge_readbacks(&database, &pass_gate, &pass_subjects)?;
@@ -90,7 +93,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .verdicts
             .iter()
             .all(|verdict| !verdict.admitted && !verdict.lowering_allowed)
-        && refusal_codes.contains(&"LITD-WARD-REFUSED-OOD".to_string())
+        && refusal_codes.contains(&CALYX_GUARD_OOD.to_string())
         && refusal_codes.contains(&"LITD-WARD-REFUSED-UNGROUNDED".to_string())
         && refusal_codes.contains(&"LITD-WARD-REFUSED-ENVELOPE".to_string())
         && refuse_persisted.gate.gate_fingerprint == refuse_gate.gate_fingerprint
@@ -168,6 +171,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 fn refusal_subjects(
     store: &EngineCalyxContentStore,
+    trusted: &[EngineCalyxWardSubject],
 ) -> Result<Vec<EngineCalyxWardSubject>, Box<dyn std::error::Error>> {
     let ood = store.put_content(&content(
         EngineContentKind::Ability,
@@ -181,7 +185,7 @@ fn refusal_subjects(
     ))?;
     let mut ungrounded = ward_subject_from_content(&ood)?;
     ungrounded.subject_id = "manual/ungrounded".to_string();
-    ungrounded.text = "fire ward".to_string();
+    ungrounded.text = trusted[0].text.clone();
     ungrounded.grounding_refs = vec!["single-ref".to_string()];
     let fast_agent = store.put_content(&content(
         EngineContentKind::Agent,
@@ -212,7 +216,7 @@ fn edge_readbacks(
     gate: &EngineCalyxWardGateReadback,
     subjects: &[EngineCalyxWardSubject],
 ) -> Result<Vec<Value>, Box<dyn std::error::Error>> {
-    let mut bad_policy = policy();
+    let mut bad_policy = policy_for(subjects);
     bad_policy.allowed_terms.clear();
     let mut bad_counts = gate.clone();
     bad_counts.admitted_count += 1;
@@ -231,19 +235,19 @@ fn edge_readbacks(
         ),
         expect_invalid_input(
             "empty_gate_id_rejected",
-            evaluate_calyx_ward_gate("", policy(), subjects),
+            evaluate_calyx_ward_gate("", policy_for(subjects), subjects),
             "gate_id",
             "non-empty",
         ),
         expect_invalid_input(
             "empty_subjects_rejected",
-            evaluate_calyx_ward_gate("empty-subjects", policy(), &[]),
+            evaluate_calyx_ward_gate("empty-subjects", policy_for(subjects), &[]),
             "subjects",
             "at least one",
         ),
         expect_invalid_input(
             "empty_subject_text_rejected",
-            evaluate_calyx_ward_gate("bad-subject", policy(), &[bad_subject]),
+            evaluate_calyx_ward_gate("bad-subject", policy_for(subjects), &[bad_subject]),
             "subject",
             "required",
         ),
@@ -269,7 +273,7 @@ fn edge_readbacks(
     ])
 }
 
-fn policy() -> EngineCalyxWardPolicy {
+fn policy_for(trusted: &[EngineCalyxWardSubject]) -> EngineCalyxWardPolicy {
     EngineCalyxWardPolicy {
         policy_id: "ward-issue1121".to_string(),
         allowed_terms: vec![
@@ -285,6 +289,8 @@ fn policy() -> EngineCalyxWardPolicy {
             "teleport".to_string(),
             "exploit".to_string(),
         ],
+        trusted_texts: trusted.iter().map(|subject| subject.text.clone()).collect(),
+        calibration_ood_texts: calibration_ood_texts(),
         min_grounding_refs: 2,
         min_matched_terms: 2,
         max_move_units_per_tick: 2,
@@ -292,6 +298,21 @@ fn policy() -> EngineCalyxWardPolicy {
         max_scale_milli: 1500,
         max_emissive_milli: 1000,
     }
+}
+
+fn calibration_ood_texts() -> Vec<String> {
+    let mut rows = (0..calyx_ward::MIN_BAD_SCORES)
+        .map(|index| {
+            format!(
+                "fire ward gate protect enemy agent contradictory route {} void bargain cold ledger",
+                index
+            )
+        })
+        .collect::<Vec<_>>();
+    rows[0] =
+        "fire ward gate protect enemy agent protect gate enemy ward fire agent reversed bargain"
+            .to_string();
+    rows
 }
 
 fn content(

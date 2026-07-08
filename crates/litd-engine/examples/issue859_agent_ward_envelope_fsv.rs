@@ -1,5 +1,6 @@
 use std::{fs, io, path::Path};
 
+use calyx_ward::CALYX_GUARD_OOD;
 use litd_engine::{
     calyx_content::EngineContentKind,
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
@@ -19,7 +20,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
 
     let subjects = ward_subjects();
-    let gate = evaluate_calyx_ward_gate("issue859-agent-ward-envelope", policy(), &subjects)?;
+    let policy = policy_for(&subjects);
+    let gate = evaluate_calyx_ward_gate("issue859-agent-ward-envelope", policy, &subjects)?;
     let persisted = store_calyx_ward_gate(&database, &gate)?;
     let stored = read_calyx_ward_gate(&database, "issue859-agent-ward-envelope")?;
     let edges = edge_readbacks(&database, &gate, &subjects)?;
@@ -52,8 +54,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|verdict| {
             !verdict.admitted
                 && !verdict.lowering_allowed
-                && verdict.code == "LITD-WARD-REFUSED-OOD"
+                && verdict.code == CALYX_GUARD_OOD
                 && !verdict.blocked_terms.is_empty()
+                && !verdict.ward_overall_pass
         })
         .unwrap_or(false);
     let all_edges_matched = edges
@@ -144,11 +147,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn policy() -> EngineCalyxWardPolicy {
+fn policy_for(subjects: &[EngineCalyxWardSubject]) -> EngineCalyxWardPolicy {
     EngineCalyxWardPolicy {
         policy_id: "ward-issue859".to_string(),
         allowed_terms: strings(&["agent", "guard", "gate", "patrol", "move", "ward", "visual"]),
         blocked_terms: strings(&["nuclear", "exploit", "desync"]),
+        trusted_texts: subjects
+            .iter()
+            .filter(|subject| subject.subject_id == "agent.guard.allowed_patrol")
+            .map(|subject| subject.text.clone())
+            .collect(),
+        calibration_ood_texts: calibration_ood_texts(),
         min_grounding_refs: 2,
         min_matched_terms: 2,
         max_move_units_per_tick: 2,
@@ -156,6 +165,19 @@ fn policy() -> EngineCalyxWardPolicy {
         max_scale_milli: 1500,
         max_emissive_milli: 1200,
     }
+}
+
+fn calibration_ood_texts() -> Vec<String> {
+    let mut rows = (0..calyx_ward::MIN_BAD_SCORES)
+        .map(|index| {
+            format!(
+                "agent guard gate patrol move ward desync exploit impossible visual {}",
+                index
+            )
+        })
+        .collect::<Vec<_>>();
+    rows[0] = "agent guard nuclear exploit desync".to_string();
+    rows
 }
 
 fn ward_subjects() -> Vec<EngineCalyxWardSubject> {
@@ -234,7 +256,7 @@ fn edge_readbacks(
     gate: &EngineCalyxWardGateReadback,
     subjects: &[EngineCalyxWardSubject],
 ) -> Result<Vec<Value>, Box<dyn std::error::Error>> {
-    let mut bad_policy = policy();
+    let mut bad_policy = policy_for(subjects);
     bad_policy.max_move_units_per_tick = 0;
     let mut bad_subject = subjects[0].clone();
     bad_subject.subject_id.clear();
@@ -258,19 +280,19 @@ fn edge_readbacks(
         ),
         expect_invalid_input(
             "empty_gate_id_rejected",
-            evaluate_calyx_ward_gate("", policy(), subjects),
+            evaluate_calyx_ward_gate("", policy_for(subjects), subjects),
             "gate_id",
             "non-empty",
         ),
         expect_invalid_input(
             "empty_subjects_rejected",
-            evaluate_calyx_ward_gate("empty-subjects", policy(), &[]),
+            evaluate_calyx_ward_gate("empty-subjects", policy_for(subjects), &[]),
             "subjects",
             "at least one",
         ),
         expect_invalid_input(
             "bad_subject_rejected",
-            evaluate_calyx_ward_gate("bad-subject", policy(), &[bad_subject]),
+            evaluate_calyx_ward_gate("bad-subject", policy_for(subjects), &[bad_subject]),
             "subject",
             "required",
         ),

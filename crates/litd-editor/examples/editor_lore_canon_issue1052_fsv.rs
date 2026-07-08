@@ -140,7 +140,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "assertions": {
             "lore_entry_count": state.lore_entry_count,
             "lore_surface_count": state.lore_surface_count,
-            "semantic_lens_count": query_ledger.ledger.semantic_lens_count,
+            "semantic_perspective_count": query_ledger.ledger.semantic_perspective_count,
             "content_record_count": query_ledger.ledger.content_record_count,
             "query_count": query_ledger.ledger.query_count,
             "contradiction_count": query_ledger.ledger.contradiction_count,
@@ -189,7 +189,7 @@ fn assert_issue1052(
 ) -> Result<(), Box<dyn std::error::Error>> {
     if lore_entry_count != 4
         || lore_surface_count != 2
-        || ledger.ledger.semantic_lens_count != 50
+        || ledger.ledger.semantic_perspective_count != 50
         || ledger.ledger.content_record_count != 6
         || ledger.ledger.query_count != 4
         || ledger.ledger.contradiction_count != 1

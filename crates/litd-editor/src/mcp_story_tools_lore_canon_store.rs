@@ -3,7 +3,7 @@ use std::path::Path;
 use litd_engine::{
     EngineError,
     calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
-    calyx_semantic::ENGINE_CALYX_SEMANTIC_LENS_COUNT,
+    calyx_semantic::ENGINE_CALYX_KEYWORD_PERSPECTIVE_COUNT,
 };
 use litd_hash::sha256_hex;
 use serde::{Deserialize, Serialize};
@@ -29,7 +29,7 @@ pub struct LoreCanonQueryLedger {
     pub semantic_vault_path: String,
     pub semantic_index_id: String,
     pub semantic_index_fingerprint: String,
-    pub semantic_lens_count: usize,
+    pub semantic_perspective_count: usize,
     pub content_record_count: usize,
     pub query_count: usize,
     pub total_hit_count: usize,
@@ -69,7 +69,7 @@ pub(super) fn build_ledger(
         semantic_vault_path: args.semantic_vault_path.display().to_string(),
         semantic_index_id: args.semantic_index_id.clone(),
         semantic_index_fingerprint,
-        semantic_lens_count: ENGINE_CALYX_SEMANTIC_LENS_COUNT,
+        semantic_perspective_count: ENGINE_CALYX_KEYWORD_PERSPECTIVE_COUNT,
         content_record_count,
         query_count: results.len(),
         total_hit_count: results.iter().map(|result| result.hit_count).sum(),
@@ -145,7 +145,7 @@ pub fn validate_lore_canon_query_ledger(ledger: &LoreCanonQueryLedger) -> Result
         || ledger.issue != 1052
         || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
         || ledger.query_count != ledger.results.len()
-        || ledger.semantic_lens_count != ENGINE_CALYX_SEMANTIC_LENS_COUNT
+        || ledger.semantic_perspective_count != ENGINE_CALYX_KEYWORD_PERSPECTIVE_COUNT
         || ledger.content_record_count == 0
         || ledger.report_fingerprint != ledger_fingerprint(ledger)?
     {

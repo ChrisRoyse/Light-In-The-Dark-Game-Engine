@@ -7,7 +7,7 @@ use litd_engine::{
     },
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     calyx_semantic::{
-        ENGINE_CALYX_SEMANTIC_LENS_COUNT, EngineCalyxSemanticError,
+        ENGINE_CALYX_KEYWORD_PERSPECTIVE_COUNT, EngineCalyxSemanticError,
         build_engine_calyx_semantic_index, query_engine_calyx_semantic_index,
         read_engine_calyx_semantic_index, store_engine_calyx_semantic_index,
         validate_semantic_index,
@@ -37,9 +37,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let vault_files = vault_file_readbacks(&vault_dir)?;
     let families = stored
         .index
-        .lens_roster
+        .perspective_roster
         .iter()
-        .map(|lens| lens.family)
+        .map(|perspective| perspective.family)
         .collect::<BTreeSet<_>>();
 
     let top_hit = query.hits.first().ok_or_else(|| {
@@ -57,14 +57,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let persisted_index_matches = persisted.index.index_fingerprint == index.index_fingerprint
         && stored.index.index_fingerprint == index.index_fingerprint
         && stored.database.sha256 == persisted.database.sha256;
-    let lens_acceptance = stored.index.lens_count == ENGINE_CALYX_SEMANTIC_LENS_COUNT
-        && query.lens_roster.len() == ENGINE_CALYX_SEMANTIC_LENS_COUNT
-        && query.per_lens_bits.len() == ENGINE_CALYX_SEMANTIC_LENS_COUNT
-        && query.per_lens_bits.values().all(|bits| *bits > 0)
+    let perspective_acceptance = stored.index.perspective_count
+        == ENGINE_CALYX_KEYWORD_PERSPECTIVE_COUNT
+        && query.perspective_roster.len() == ENGINE_CALYX_KEYWORD_PERSPECTIVE_COUNT
+        && query.per_perspective_weighted_terms.len() == ENGINE_CALYX_KEYWORD_PERSPECTIVE_COUNT
+        && query
+            .per_perspective_weighted_terms
+            .values()
+            .all(|weighted_terms| *weighted_terms > 0)
         && families.len() == 10;
     let search_acceptance = query.hit_count == 3
         && top_hit.key == "ability/ability-firestorm-alpha"
-        && top_hit.lens_scores.len() >= 10
+        && top_hit.perspective_scores.len() >= 10
         && !top_hit.provenance_refs.is_empty()
         && top_hit.provenance_refs[0].source_path
             == "synthetic://issue1119/ability-firestorm-alpha"
@@ -74,14 +78,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         && duplicate_keys.contains(&"ability/ability-firestorm-beta".to_string());
     let zero_match_acceptance = zero_match.hit_count == 0
         && zero_match.hits.is_empty()
-        && zero_match.per_lens_bits.len() == ENGINE_CALYX_SEMANTIC_LENS_COUNT
+        && zero_match.per_perspective_weighted_terms.len()
+            == ENGINE_CALYX_KEYWORD_PERSPECTIVE_COUNT
         && zero_match.fused_result_fingerprint.len() >= 32;
 
     ensure(
         persisted_index_matches,
         "persisted semantic index did not match",
     )?;
-    ensure(lens_acceptance, "semantic lens acceptance failed")?;
+    ensure(
+        perspective_acceptance,
+        "semantic perspective acceptance failed",
+    )?;
     ensure(search_acceptance, "semantic search acceptance failed")?;
     ensure(dedup_acceptance, "semantic dedup acceptance failed")?;
     ensure(
@@ -125,13 +133,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "acceptance": {
             "persisted_index_matches": persisted_index_matches,
-            "lens_count": stored.index.lens_count,
+            "perspective_count": stored.index.perspective_count,
             "family_count": families.len(),
-            "per_lens_bits_count": query.per_lens_bits.len(),
-            "all_per_lens_bits_nonzero": query.per_lens_bits.values().all(|bits| *bits > 0),
+            "per_perspective_weighted_terms_count": query.per_perspective_weighted_terms.len(),
+            "all_per_perspective_weighted_terms_nonzero": query.per_perspective_weighted_terms.values().all(|weighted_terms| *weighted_terms > 0),
             "query_hit_count": query.hit_count,
             "top_hit_key": top_hit.key,
-            "top_hit_lens_score_count": top_hit.lens_scores.len(),
+            "top_hit_perspective_score_count": top_hit.perspective_scores.len(),
             "top_hit_provenance_source": top_hit.provenance_refs[0].source_path,
             "fused_result_fingerprint": query.fused_result_fingerprint,
             "duplicate_group_count": stored.index.duplicate_groups.len(),
@@ -145,12 +153,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1119_CALYX_SEMANTIC_FSV report={} sha256={} manifest={} run_id={} lenses={} families={} hits={} top={} dedup_groups={} edges={} index_fingerprint={}",
+        "ISSUE1119_CALYX_SEMANTIC_FSV report={} sha256={} manifest={} run_id={} perspectives={} families={} hits={} top={} dedup_groups={} edges={} index_fingerprint={}",
         readback.path.display(),
         readback.sha256,
         readback.latest_manifest_path.display(),
         run.run_id(),
-        stored.index.lens_count,
+        stored.index.perspective_count,
         families.len(),
         query.hit_count,
         top_hit.key,

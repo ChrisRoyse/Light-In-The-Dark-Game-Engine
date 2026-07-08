@@ -14,14 +14,14 @@ use crate::{
     },
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     calyx_semantic::{
-        ENGINE_CALYX_SEMANTIC_LENS_COUNT, EngineCalyxSemanticError,
+        ENGINE_CALYX_KEYWORD_PERSPECTIVE_COUNT, EngineCalyxSemanticError,
         build_engine_calyx_semantic_index, query_engine_calyx_semantic_index,
         read_engine_calyx_semantic_index, store_engine_calyx_semantic_index,
     },
 };
 
 #[test]
-fn calyx_semantic_search_dedup_and_provenance_use_fifty_lenses() {
+fn calyx_semantic_search_dedup_and_provenance_use_fifty_perspectives() {
     let (store, database, vault_dir) = content_store("happy");
     let readbacks = vec![
         store
@@ -86,13 +86,27 @@ fn calyx_semantic_search_dedup_and_provenance_use_fifty_lenses() {
         query_engine_calyx_semantic_index(&readback.index, "slow area fire nuke", 3).unwrap();
 
     assert_eq!(persisted.index.index_fingerprint, index.index_fingerprint);
-    assert_eq!(readback.index.lens_count, ENGINE_CALYX_SEMANTIC_LENS_COUNT);
-    assert_eq!(query.lens_roster.len(), ENGINE_CALYX_SEMANTIC_LENS_COUNT);
-    assert_eq!(query.per_lens_bits.len(), ENGINE_CALYX_SEMANTIC_LENS_COUNT);
-    assert!(query.per_lens_bits.values().all(|bits| *bits > 0));
+    assert_eq!(
+        readback.index.perspective_count,
+        ENGINE_CALYX_KEYWORD_PERSPECTIVE_COUNT
+    );
+    assert_eq!(
+        query.perspective_roster.len(),
+        ENGINE_CALYX_KEYWORD_PERSPECTIVE_COUNT
+    );
+    assert_eq!(
+        query.per_perspective_weighted_terms.len(),
+        ENGINE_CALYX_KEYWORD_PERSPECTIVE_COUNT
+    );
+    assert!(
+        query
+            .per_perspective_weighted_terms
+            .values()
+            .all(|weighted_terms| *weighted_terms > 0)
+    );
     assert!(query.fused_result_fingerprint.len() >= 32);
     assert_eq!(query.hits[0].id, "ability-firestorm-alpha");
-    assert!(query.hits[0].lens_scores.len() >= 10);
+    assert!(query.hits[0].perspective_scores.len() >= 10);
     assert!(!query.hits[0].provenance_refs.is_empty());
     assert_eq!(
         query.hits[0].provenance_refs[0].source_path,
@@ -111,15 +125,15 @@ fn calyx_semantic_search_dedup_and_provenance_use_fifty_lenses() {
     );
 
     let families = index
-        .lens_roster
+        .perspective_roster
         .iter()
-        .map(|lens| lens.family)
+        .map(|perspective| perspective.family)
         .collect::<BTreeSet<_>>();
     assert_eq!(families.len(), 10);
 
     println!(
-        "issue1119_semantic lenses={} families={} hits={} top={} dedup_groups={} index_sha={} vault={}",
-        index.lens_count,
+        "issue1119_semantic perspectives={} families={} hits={} top={} dedup_groups={} index_sha={} vault={}",
+        index.perspective_count,
         families.len(),
         query.hit_count,
         query.hits[0].key,
@@ -149,8 +163,14 @@ fn calyx_semantic_search_returns_grounded_zero_match_readback() {
 
     assert_eq!(query.hit_count, 0);
     assert!(query.hits.is_empty());
-    assert_eq!(query.lens_roster.len(), ENGINE_CALYX_SEMANTIC_LENS_COUNT);
-    assert_eq!(query.per_lens_bits.len(), ENGINE_CALYX_SEMANTIC_LENS_COUNT);
+    assert_eq!(
+        query.perspective_roster.len(),
+        ENGINE_CALYX_KEYWORD_PERSPECTIVE_COUNT
+    );
+    assert_eq!(
+        query.per_perspective_weighted_terms.len(),
+        ENGINE_CALYX_KEYWORD_PERSPECTIVE_COUNT
+    );
     assert!(query.fused_result_fingerprint.len() >= 32);
 }
 

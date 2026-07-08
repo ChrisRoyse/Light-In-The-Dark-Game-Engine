@@ -48,7 +48,7 @@ fn issue1052_lore_canon_search_checks_and_answers_from_real_state() {
     assert_eq!(output.tool_name, QUERY_LORE_CANON_TOOL);
 
     let ledger = read_lore_canon_query_ledger(&query_ledger).unwrap();
-    assert_eq!(ledger.ledger.semantic_lens_count, 50);
+    assert_eq!(ledger.ledger.semantic_perspective_count, 50);
     assert_eq!(ledger.ledger.content_record_count, 6);
     assert_eq!(ledger.ledger.query_count, 4);
     assert_eq!(ledger.ledger.contradiction_count, 1);

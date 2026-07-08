@@ -28,6 +28,7 @@ pub mod calyx_runtime;
 pub mod calyx_semantic;
 mod calyx_semantic_support;
 pub mod calyx_ward_gate;
+mod calyx_ward_gate_support;
 pub mod calyx_world_activation;
 mod calyx_world_activation_hash;
 mod calyx_world_activation_types;

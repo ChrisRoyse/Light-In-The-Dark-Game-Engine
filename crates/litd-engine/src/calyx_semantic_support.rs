@@ -6,20 +6,20 @@ use serde_json::{Value, json};
 use crate::{
     calyx_content::EngineContentConstellationReadback,
     calyx_semantic::{
-        EngineCalyxDuplicateGroup, EngineCalyxSemanticError, EngineCalyxSemanticHit,
-        EngineCalyxSemanticIndex, EngineCalyxSemanticLens, EngineCalyxSemanticLensFamily,
-        EngineCalyxSemanticRecord,
+        EngineCalyxDuplicateGroup, EngineCalyxKeywordPerspective,
+        EngineCalyxKeywordPerspectiveFamily, EngineCalyxSemanticError, EngineCalyxSemanticHit,
+        EngineCalyxSemanticIndex, EngineCalyxSemanticRecord,
     },
 };
 
-pub(crate) fn lens_text(
+pub(crate) fn perspective_text(
     readback: &EngineContentConstellationReadback,
-    lens: &EngineCalyxSemanticLens,
+    perspective: &EngineCalyxKeywordPerspective,
 ) -> String {
     let mut payload_text = String::new();
     append_json_text(&readback.payload, &mut payload_text, false);
-    match lens.family {
-        EngineCalyxSemanticLensFamily::Identity => {
+    match perspective.family {
+        EngineCalyxKeywordPerspectiveFamily::Identity => {
             format!(
                 "{} {} {}",
                 readback.id,
@@ -27,42 +27,42 @@ pub(crate) fn lens_text(
                 readback.kind.as_str()
             )
         }
-        EngineCalyxSemanticLensFamily::Taxonomy => {
+        EngineCalyxKeywordPerspectiveFamily::Taxonomy => {
             format!("{} {}", readback.kind.as_str(), payload_text)
         }
-        EngineCalyxSemanticLensFamily::Lexical => {
+        EngineCalyxKeywordPerspectiveFamily::Lexical => {
             format!("{} {}", readback.display_name, payload_text)
         }
-        EngineCalyxSemanticLensFamily::Structured => payload_text,
-        EngineCalyxSemanticLensFamily::Provenance => format!(
+        EngineCalyxKeywordPerspectiveFamily::Structured => payload_text,
+        EngineCalyxKeywordPerspectiveFamily::Provenance => format!(
             "{} {} {} {}",
             readback.source_path,
             readback.input_sha256,
             readback.database.sha256,
             readback.database.seq
         ),
-        EngineCalyxSemanticLensFamily::Gameplay => {
+        EngineCalyxKeywordPerspectiveFamily::Gameplay => {
             format!(
                 "ability unit item trigger terrain stats tags {}",
                 payload_text
             )
         }
-        EngineCalyxSemanticLensFamily::Narrative => {
+        EngineCalyxKeywordPerspectiveFamily::Narrative => {
             format!(
                 "story lore summary description role faction {}",
                 payload_text
             )
         }
-        EngineCalyxSemanticLensFamily::Asset => {
+        EngineCalyxKeywordPerspectiveFamily::Asset => {
             format!("asset mesh texture material audio media {}", payload_text)
         }
-        EngineCalyxSemanticLensFamily::Relationship => format!(
+        EngineCalyxKeywordPerspectiveFamily::Relationship => format!(
             "{} {} anchors {}",
             readback.cx_id,
             readback.constellation.provenance.seq,
             readback.constellation.anchors.len()
         ),
-        EngineCalyxSemanticLensFamily::Lowering => format!(
+        EngineCalyxKeywordPerspectiveFamily::Lowering => format!(
             "{} {} {}",
             readback.lowering.artifact_id,
             readback.lowering.fingerprint,
@@ -94,18 +94,20 @@ pub(crate) fn duplicate_groups(
         .collect()
 }
 
-pub(crate) fn per_lens_bits(index: &EngineCalyxSemanticIndex) -> BTreeMap<String, u32> {
+pub(crate) fn per_perspective_weighted_terms(
+    index: &EngineCalyxSemanticIndex,
+) -> BTreeMap<String, u32> {
     index
-        .lens_roster
+        .perspective_roster
         .iter()
-        .map(|lens| {
-            let bits = index
+        .map(|perspective| {
+            let weighted_terms = index
                 .records
                 .iter()
-                .filter_map(|record| record.lens_terms.get(&lens.name))
-                .map(|terms| terms.len() as u32 * lens.weight)
+                .filter_map(|record| record.perspective_terms.get(&perspective.name))
+                .map(|terms| terms.len() as u32 * perspective.weight)
                 .sum();
-            (lens.name.clone(), bits)
+            (perspective.name.clone(), weighted_terms)
         })
         .collect()
 }
@@ -128,8 +130,8 @@ pub(crate) fn index_fingerprint(
         "schema": index.schema,
         "index_id": index.index_id,
         "panel_template": index.panel_template,
-        "lens_count": index.lens_count,
-        "lens_roster": index.lens_roster,
+        "perspective_count": index.perspective_count,
+        "perspective_roster": index.perspective_roster,
         "records": index.records,
         "duplicate_groups": index.duplicate_groups,
     }))

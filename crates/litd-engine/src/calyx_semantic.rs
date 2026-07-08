@@ -1,4 +1,4 @@
-//! Engine-side Calyx semantic search, dedup, and provenance readbacks.
+//! Engine-side deterministic keyword search, dedup, and provenance readbacks.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::calyx_semantic_support::{
-    codec_failed, duplicate_groups, hex_bytes, index_fingerprint, lens_text, per_lens_bits,
-    query_fingerprint, semantic_signature, token_counts,
+    codec_failed, duplicate_groups, hex_bytes, index_fingerprint, per_perspective_weighted_terms,
+    perspective_text, query_fingerprint, semantic_signature, token_counts,
 };
 use crate::{
     calyx_content::{
@@ -19,16 +19,16 @@ use crate::{
     },
 };
 
-pub const ENGINE_CALYX_SEMANTIC_INDEX_SCHEMA: &str = "litd.engine.calyx_semantic_index.v1";
-pub const ENGINE_CALYX_SEMANTIC_QUERY_SCHEMA: &str = "litd.engine.calyx_semantic_query.v1";
+pub const ENGINE_CALYX_SEMANTIC_INDEX_SCHEMA: &str = "litd.engine.calyx_keyword_index.v2";
+pub const ENGINE_CALYX_SEMANTIC_QUERY_SCHEMA: &str = "litd.engine.calyx_keyword_query.v2";
 pub const ENGINE_CALYX_SEMANTIC_READBACK_SCHEMA: &str =
-    "litd.engine.calyx_semantic_index_readback.v1";
-pub const ENGINE_CALYX_SEMANTIC_LENS_COUNT: usize = 50;
-const LENS_VARIANTS_PER_FAMILY: usize = 5;
+    "litd.engine.calyx_keyword_index_readback.v2";
+pub const ENGINE_CALYX_KEYWORD_PERSPECTIVE_COUNT: usize = 50;
+const PERSPECTIVE_VARIANTS_PER_FAMILY: usize = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum EngineCalyxSemanticLensFamily {
+pub enum EngineCalyxKeywordPerspectiveFamily {
     Identity,
     Taxonomy,
     Lexical,
@@ -41,7 +41,7 @@ pub enum EngineCalyxSemanticLensFamily {
     Lowering,
 }
 
-impl EngineCalyxSemanticLensFamily {
+impl EngineCalyxKeywordPerspectiveFamily {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Identity => "identity",
@@ -59,10 +59,10 @@ impl EngineCalyxSemanticLensFamily {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct EngineCalyxSemanticLens {
+pub struct EngineCalyxKeywordPerspective {
     pub slot: u16,
     pub name: String,
-    pub family: EngineCalyxSemanticLensFamily,
+    pub family: EngineCalyxKeywordPerspectiveFamily,
     pub weight: u32,
 }
 
@@ -87,7 +87,7 @@ pub struct EngineCalyxSemanticRecord {
     pub source_fingerprint: String,
     pub semantic_signature: String,
     pub provenance_refs: Vec<EngineCalyxProvenanceRef>,
-    pub lens_terms: BTreeMap<String, BTreeMap<String, u32>>,
+    pub perspective_terms: BTreeMap<String, BTreeMap<String, u32>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -102,8 +102,8 @@ pub struct EngineCalyxSemanticIndex {
     pub schema: String,
     pub index_id: String,
     pub panel_template: String,
-    pub lens_count: usize,
-    pub lens_roster: Vec<EngineCalyxSemanticLens>,
+    pub perspective_count: usize,
+    pub perspective_roster: Vec<EngineCalyxKeywordPerspective>,
     pub records: Vec<EngineCalyxSemanticRecord>,
     pub duplicate_groups: Vec<EngineCalyxDuplicateGroup>,
     pub index_fingerprint: String,
@@ -118,7 +118,7 @@ pub struct EngineCalyxSemanticHit {
     pub display_name: String,
     pub score: u32,
     pub matched_terms: Vec<String>,
-    pub lens_scores: BTreeMap<String, u32>,
+    pub perspective_scores: BTreeMap<String, u32>,
     pub provenance_refs: Vec<EngineCalyxProvenanceRef>,
     pub source_fingerprint: String,
 }
@@ -129,8 +129,8 @@ pub struct EngineCalyxSemanticQueryReadback {
     pub query: String,
     pub hit_count: usize,
     pub hits: Vec<EngineCalyxSemanticHit>,
-    pub lens_roster: Vec<EngineCalyxSemanticLens>,
-    pub per_lens_bits: BTreeMap<String, u32>,
+    pub perspective_roster: Vec<EngineCalyxKeywordPerspective>,
+    pub per_perspective_weighted_terms: BTreeMap<String, u32>,
     pub fused_result_fingerprint: String,
 }
 
@@ -151,26 +151,26 @@ pub enum EngineCalyxSemanticError {
     Codec(String),
 }
 
-pub fn engine_calyx_semantic_lens_roster() -> Vec<EngineCalyxSemanticLens> {
+pub fn engine_calyx_keyword_perspective_roster() -> Vec<EngineCalyxKeywordPerspective> {
     let families = [
-        (EngineCalyxSemanticLensFamily::Identity, 11),
-        (EngineCalyxSemanticLensFamily::Taxonomy, 13),
-        (EngineCalyxSemanticLensFamily::Lexical, 17),
-        (EngineCalyxSemanticLensFamily::Structured, 19),
-        (EngineCalyxSemanticLensFamily::Provenance, 7),
-        (EngineCalyxSemanticLensFamily::Gameplay, 23),
-        (EngineCalyxSemanticLensFamily::Narrative, 21),
-        (EngineCalyxSemanticLensFamily::Asset, 15),
-        (EngineCalyxSemanticLensFamily::Relationship, 9),
-        (EngineCalyxSemanticLensFamily::Lowering, 25),
+        (EngineCalyxKeywordPerspectiveFamily::Identity, 11),
+        (EngineCalyxKeywordPerspectiveFamily::Taxonomy, 13),
+        (EngineCalyxKeywordPerspectiveFamily::Lexical, 17),
+        (EngineCalyxKeywordPerspectiveFamily::Structured, 19),
+        (EngineCalyxKeywordPerspectiveFamily::Provenance, 7),
+        (EngineCalyxKeywordPerspectiveFamily::Gameplay, 23),
+        (EngineCalyxKeywordPerspectiveFamily::Narrative, 21),
+        (EngineCalyxKeywordPerspectiveFamily::Asset, 15),
+        (EngineCalyxKeywordPerspectiveFamily::Relationship, 9),
+        (EngineCalyxKeywordPerspectiveFamily::Lowering, 25),
     ];
     families
         .iter()
         .enumerate()
         .flat_map(|(family_index, (family, base_weight))| {
-            (0..LENS_VARIANTS_PER_FAMILY).map(move |variant| {
-                let slot = (family_index * LENS_VARIANTS_PER_FAMILY + variant) as u16;
-                EngineCalyxSemanticLens {
+            (0..PERSPECTIVE_VARIANTS_PER_FAMILY).map(move |variant| {
+                let slot = (family_index * PERSPECTIVE_VARIANTS_PER_FAMILY + variant) as u16;
+                EngineCalyxKeywordPerspective {
                     slot,
                     name: format!("{}-{}", family.as_str(), variant + 1),
                     family: *family,
@@ -195,20 +195,20 @@ pub fn build_engine_calyx_semantic_index(
             "semantic index requires at least one content readback",
         );
     }
-    let lens_roster = engine_calyx_semantic_lens_roster();
-    validate_lens_roster(&lens_roster)?;
+    let perspective_roster = engine_calyx_keyword_perspective_roster();
+    validate_perspective_roster(&perspective_roster)?;
     let mut records = readbacks
         .iter()
-        .map(|readback| semantic_record(readback, &lens_roster))
+        .map(|readback| semantic_record(readback, &perspective_roster))
         .collect::<Result<Vec<_>, _>>()?;
     records.sort_by(|left, right| left.key.cmp(&right.key));
     let duplicate_groups = duplicate_groups(&records);
     let mut index = EngineCalyxSemanticIndex {
         schema: ENGINE_CALYX_SEMANTIC_INDEX_SCHEMA.to_string(),
         index_id,
-        panel_template: "constellation-50-engine-editor".to_string(),
-        lens_count: lens_roster.len(),
-        lens_roster,
+        panel_template: "deterministic-keyword-perspective-50-engine-editor".to_string(),
+        perspective_count: perspective_roster.len(),
+        perspective_roster,
         records,
         duplicate_groups,
         index_fingerprint: String::new(),
@@ -234,7 +234,7 @@ pub fn query_engine_calyx_semantic_index(
     let mut hits = index
         .records
         .iter()
-        .filter_map(|record| score_record(record, &index.lens_roster, &query_terms))
+        .filter_map(|record| score_record(record, &index.perspective_roster, &query_terms))
         .collect::<Vec<_>>();
     hits.sort_by(|left, right| {
         right
@@ -249,8 +249,8 @@ pub fn query_engine_calyx_semantic_index(
         query: query.trim().to_string(),
         hit_count: hits.len(),
         hits,
-        lens_roster: index.lens_roster.clone(),
-        per_lens_bits: per_lens_bits(index),
+        perspective_roster: index.perspective_roster.clone(),
+        per_perspective_weighted_terms: per_perspective_weighted_terms(index),
         fused_result_fingerprint,
     })
 }
@@ -267,7 +267,7 @@ pub fn store_engine_calyx_semantic_index(
         json!({
             "source_issue": 1119,
             "panel_template": index.panel_template,
-            "lens_count": index.lens_count,
+            "perspective_count": index.perspective_count,
             "index_fingerprint": index.index_fingerprint
         }),
     );
@@ -293,11 +293,14 @@ pub fn validate_semantic_index(
             format!("expected {ENGINE_CALYX_SEMANTIC_INDEX_SCHEMA}"),
         );
     }
-    validate_lens_roster(&index.lens_roster)?;
-    if index.lens_count != ENGINE_CALYX_SEMANTIC_LENS_COUNT
-        || index.lens_count != index.lens_roster.len()
+    validate_perspective_roster(&index.perspective_roster)?;
+    if index.perspective_count != ENGINE_CALYX_KEYWORD_PERSPECTIVE_COUNT
+        || index.perspective_count != index.perspective_roster.len()
     {
-        return invalid("lens_count", "semantic index must expose exactly 50 lenses");
+        return invalid(
+            "perspective_count",
+            "keyword index must expose exactly 50 deterministic perspectives",
+        );
     }
     if index.records.is_empty() {
         return invalid("records", "semantic index must contain records");
@@ -310,12 +313,15 @@ pub fn validate_semantic_index(
 
 fn semantic_record(
     readback: &EngineContentConstellationReadback,
-    lenses: &[EngineCalyxSemanticLens],
+    perspectives: &[EngineCalyxKeywordPerspective],
 ) -> Result<EngineCalyxSemanticRecord, EngineCalyxSemanticError> {
     validate_content_readback(readback)?;
-    let mut lens_terms = BTreeMap::new();
-    for lens in lenses {
-        lens_terms.insert(lens.name.clone(), token_counts(&lens_text(readback, lens)));
+    let mut perspective_terms = BTreeMap::new();
+    for perspective in perspectives {
+        perspective_terms.insert(
+            perspective.name.clone(),
+            token_counts(&perspective_text(readback, perspective)),
+        );
     }
     Ok(EngineCalyxSemanticRecord {
         key: format!("{}/{}", readback.kind.as_str(), readback.id),
@@ -326,7 +332,7 @@ fn semantic_record(
         source_fingerprint: readback.input_sha256.clone(),
         semantic_signature: semantic_signature(readback),
         provenance_refs: vec![provenance_ref(readback)],
-        lens_terms,
+        perspective_terms,
     })
 }
 
@@ -351,33 +357,36 @@ fn validate_content_readback(
     Ok(())
 }
 
-fn validate_lens_roster(
-    lenses: &[EngineCalyxSemanticLens],
+fn validate_perspective_roster(
+    perspectives: &[EngineCalyxKeywordPerspective],
 ) -> Result<(), EngineCalyxSemanticError> {
-    if lenses.len() != ENGINE_CALYX_SEMANTIC_LENS_COUNT {
+    if perspectives.len() != ENGINE_CALYX_KEYWORD_PERSPECTIVE_COUNT {
         return invalid(
-            "lens_roster",
-            "semantic panel must contain exactly 50 lenses",
+            "perspective_roster",
+            "keyword panel must contain exactly 50 deterministic perspectives",
         );
     }
     let mut names = BTreeSet::new();
     let mut families = BTreeSet::new();
-    for (expected_slot, lens) in lenses.iter().enumerate() {
-        if lens.slot as usize != expected_slot || lens.name.trim().is_empty() || lens.weight == 0 {
+    for (expected_slot, perspective) in perspectives.iter().enumerate() {
+        if perspective.slot as usize != expected_slot
+            || perspective.name.trim().is_empty()
+            || perspective.weight == 0
+        {
             return invalid(
-                "lens_roster",
-                "lens slots, names, and weights must be valid",
+                "perspective_roster",
+                "perspective slots, names, and weights must be valid",
             );
         }
-        if !names.insert(lens.name.as_str()) {
-            return invalid("lens_roster", "lens names must be unique");
+        if !names.insert(perspective.name.as_str()) {
+            return invalid("perspective_roster", "perspective names must be unique");
         }
-        families.insert(lens.family);
+        families.insert(perspective.family);
     }
     if families.len() < 10 {
         return invalid(
-            "lens_roster",
-            "semantic panel must span at least 10 families",
+            "perspective_roster",
+            "keyword panel must span at least 10 deterministic families",
         );
     }
     Ok(())
@@ -385,14 +394,14 @@ fn validate_lens_roster(
 
 fn score_record(
     record: &EngineCalyxSemanticRecord,
-    lenses: &[EngineCalyxSemanticLens],
+    perspectives: &[EngineCalyxKeywordPerspective],
     query_terms: &BTreeMap<String, u32>,
 ) -> Option<EngineCalyxSemanticHit> {
     let mut score = 0_u32;
-    let mut lens_scores = BTreeMap::new();
+    let mut perspective_scores = BTreeMap::new();
     let mut matched_terms = BTreeSet::new();
-    for lens in lenses {
-        let terms = record.lens_terms.get(&lens.name)?;
+    for perspective in perspectives {
+        let terms = record.perspective_terms.get(&perspective.name)?;
         let matches = query_terms
             .keys()
             .filter(|term| terms.contains_key(*term))
@@ -401,9 +410,9 @@ fn score_record(
         if matches.is_empty() {
             continue;
         }
-        let lens_score = matches.len() as u32 * lens.weight;
-        score = score.saturating_add(lens_score);
-        lens_scores.insert(lens.name.clone(), lens_score);
+        let perspective_score = matches.len() as u32 * perspective.weight;
+        score = score.saturating_add(perspective_score);
+        perspective_scores.insert(perspective.name.clone(), perspective_score);
         matched_terms.extend(matches);
     }
     (score > 0).then(|| EngineCalyxSemanticHit {
@@ -414,7 +423,7 @@ fn score_record(
         display_name: record.display_name.clone(),
         score,
         matched_terms: matched_terms.into_iter().collect(),
-        lens_scores,
+        perspective_scores,
         provenance_refs: record.provenance_refs.clone(),
         source_fingerprint: record.source_fingerprint.clone(),
     })

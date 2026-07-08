@@ -21,6 +21,7 @@ calyx-ledger = { path = "../../Calyx/crates/calyx-ledger" }
 calyx-loom = { path = "../../Calyx/crates/calyx-loom" }
 calyx-oracle = { path = "../../Calyx/crates/calyx-oracle" }
 calyx-registry = { path = "../../Calyx/crates/calyx-registry" }
+calyx-ward = { path = "../../Calyx/crates/calyx-ward" }
 fontdue.workspace = true
 glam.workspace = true
 gltf.workspace = true
