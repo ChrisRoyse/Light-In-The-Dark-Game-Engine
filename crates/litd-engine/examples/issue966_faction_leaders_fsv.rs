@@ -5,12 +5,16 @@ mod issue964_themes_fixture;
 use issue964_themes_fixture::{happy_catalog, happy_input, happy_rules};
 use litd_engine::{
     EngineError,
+    calyx_content::EngineCalyxContentStore,
+    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
     rpg::{
         FactionLeaderActionKind, FactionLeaderCatalog, FactionLeaderDecisionReadback,
         FactionLeaderEvaluationInput, FactionLeaderRules, FactionLeaderSignal,
         FactionLeaderSignalKind, FactionOrganizationDefinition, FactionOrganizationKind,
         FactionRankDefinition, RPG_FACTION_LEADER_SCHEMA, evaluate_faction_leader_signal,
+        faction_leader_content_records, persist_and_lower_rpg_authored_content,
+        validate_rpg_authored_content_records,
     },
 };
 use serde_json::{Value, json};
@@ -19,6 +23,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue966_faction_leaders")?;
     let rules = FactionLeaderRules::mud_defaults();
+    let content_input = base_input(signal(
+        "signal.content",
+        FactionLeaderSignalKind::Application,
+        FactionLeaderActionKind::Recruit,
+    ));
+    let records = faction_leader_content_records(&content_input.catalog, &rules)?;
+    let validation = validate_rpg_authored_content_records(&records)?;
+    let vault_dir = run.artifact_dir("calyx-vault-faction-leaders")?;
+    let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
+    let store = EngineCalyxContentStore::new(database);
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
     let decisions = accepted_decisions(&rules)?;
     let refused = refused_theme_mismatch(&rules)?;
     let edges = edge_readbacks(&rules)?;
@@ -44,12 +59,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let report = json!({
-        "schema": "litd.issue966.faction_leaders_fsv.v1",
+        "schema": "litd.issue966.faction_leaders_fsv.v2",
         "issue": 966,
         "source_of_truth": {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
-            "manual_gate": "Open this report through Synapse and inspect organization decisions, lowered orders, theme refusal, edge codes, and hashes."
+            "calyx_vault": vault_dir.display().to_string(),
+            "manual_gate": "Open this report through Synapse and inspect organization decisions, lowered orders, theme refusal, authored_validation, lowered_faction_leaders, edge codes, and hashes."
         },
         "research_sources": [
             "https://wiki.carrionfields.net/game/newbie-in-depth",
@@ -82,21 +98,46 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "refused_theme_grade": refused.grade,
             "refused_theme_effect_count": refused.effect_count,
             "edge_count": edges.len(),
+            "authored_record_count": validation.record_count,
+            "lowered_row_count": lowered.row_count,
+            "acquired_map_record_count": validation.acquired_map_record_count,
+            "all_editor_authored_sources": validation.all_editor_authored_sources,
+            "no_builtin_map_runtime": validation.no_builtin_map_runtime,
+            "calyx_live_query_allowed_in_hot_path": lowered.calyx_live_query_allowed_in_hot_path,
             "error_code": "LITD-RPG-FACTION-INVALID-CONFIG"
+        },
+        "authored_validation": validation,
+        "lowered_faction_leaders": {
+            "package_fingerprint": lowered.package_fingerprint,
+            "entities": lowered.entities,
         },
         "decisions": decisions,
         "refused_theme_mismatch": refused,
         "edges": edges
     });
+    require_i64(&report["expected_actuals"]["authored_record_count"], 20)?;
+    require_i64(&report["expected_actuals"]["lowered_row_count"], 20)?;
+    require_i64(&report["expected_actuals"]["acquired_map_record_count"], 0)?;
+    require_bool(
+        &report["expected_actuals"]["all_editor_authored_sources"],
+        true,
+    )?;
+    require_bool(&report["expected_actuals"]["no_builtin_map_runtime"], true)?;
+    require_bool(
+        &report["expected_actuals"]["calyx_live_query_allowed_in_hot_path"],
+        false,
+    )?;
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE966_FACTION_LEADERS_FSV report={} bytes={} sha256={} accepted={} effects={} advance_rank={} edges={}",
+        "ISSUE966_FACTION_LEADERS_FSV report={} bytes={} sha256={} accepted={} effects={} advance_rank={} rows={} no_builtin_map={} edges={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
         readback.json["expected_actuals"]["accepted_count"],
         readback.json["expected_actuals"]["effect_count"],
         readback.json["expected_actuals"]["advance_rank_after"],
+        readback.json["expected_actuals"]["lowered_row_count"],
+        readback.json["expected_actuals"]["no_builtin_map_runtime"],
         readback.json["expected_actuals"]["edge_count"],
     );
     Ok(())
@@ -382,4 +423,18 @@ fn hash_json<T: serde::Serialize>(value: &T) -> Result<String, EngineError> {
             format: "json",
             reason: format!("serialize issue966 faction-leader FSV value: {error}"),
         })
+}
+
+fn require_i64(value: &Value, expected: i64) -> Result<(), Box<dyn std::error::Error>> {
+    if value.as_i64() == Some(expected) {
+        return Ok(());
+    }
+    Err(format!("expected {expected}, got {value}").into())
+}
+
+fn require_bool(value: &Value, expected: bool) -> Result<(), Box<dyn std::error::Error>> {
+    if value.as_bool() == Some(expected) {
+        return Ok(());
+    }
+    Err(format!("expected {expected}, got {value}").into())
 }

@@ -1,10 +1,19 @@
+use std::{
+    fs,
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
 use crate::{
     EngineError,
+    calyx_content::{EngineCalyxContentStore, EngineContentKind},
+    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
         FactionLeaderActionKind, FactionLeaderCatalog, FactionLeaderEvaluationInput,
         FactionLeaderRules, FactionLeaderSignal, FactionLeaderSignalKind,
         FactionOrganizationDefinition, FactionOrganizationKind, FactionRankDefinition,
-        RPG_FACTION_LEADER_SCHEMA, evaluate_faction_leader_signal,
+        RPG_FACTION_LEADER_SCHEMA, evaluate_faction_leader_signal, faction_leader_content_records,
+        persist_and_lower_rpg_authored_content, validate_rpg_authored_content_records,
     },
     rpg_themes_test_fixture::{happy_catalog, happy_input, happy_rules},
 };
@@ -150,6 +159,147 @@ fn issue966_fails_closed_on_invalid_edges() {
         evaluate_faction_leader_signal(&disallowed, &FactionLeaderRules::mud_defaults()),
         "LITD-RPG-FACTION-INVALID-CONFIG",
     );
+}
+
+#[test]
+fn issue966_issue1455_persists_faction_leader_policy_as_authored_calyx_content() {
+    let input = base_input(signal(
+        "signal.application",
+        FactionLeaderSignalKind::Application,
+        FactionLeaderActionKind::Recruit,
+    ));
+    let rules = FactionLeaderRules::mud_defaults();
+    let records = faction_leader_content_records(&input.catalog, &rules).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
+    let (store, _vault) = content_store("faction-leaders");
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
+    let rules_row = store
+        .get_content_for_editor(
+            EngineContentKind::Trigger,
+            "faction_leader.rules.mud_defaults",
+        )
+        .unwrap();
+    let catalog_row = store
+        .get_content_for_editor(
+            EngineContentKind::Agent,
+            "catalog.issue966.faction_leaders.summary",
+        )
+        .unwrap();
+    let organization_row = store
+        .get_content_for_editor(EngineContentKind::Agent, "organization.dawnward")
+        .unwrap();
+    let rank_row = store
+        .get_content_for_editor(EngineContentKind::Lore, "organization.dawnward.rank.2")
+        .unwrap();
+    let action_row = store
+        .get_content_for_editor(
+            EngineContentKind::Trigger,
+            "organization.dawnward.action.wage_warfare",
+        )
+        .unwrap();
+    let payload_json = serde_json::to_string(&records).unwrap();
+
+    assert_eq!(records.len(), 20);
+    assert_eq!(validation.record_count, 20);
+    assert_eq!(validation.acquired_map_record_count, 0);
+    assert!(validation.all_editor_authored_sources);
+    assert!(validation.no_builtin_map_runtime);
+    assert!(validation.no_self_attesting_anchors);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
+    assert_eq!(rules_row.payload["surface_kind"], "faction_leader_rules");
+    assert_eq!(rules_row.payload["max_rank"], 5);
+    assert_eq!(
+        catalog_row.payload["surface_kind"],
+        "faction_leader_catalog"
+    );
+    assert_eq!(catalog_row.payload["organization_count"], 2);
+    assert_eq!(
+        organization_row.payload["surface_kind"],
+        "faction_leader_organization"
+    );
+    assert_eq!(organization_row.payload["leader_agent_id"], 966);
+    assert_eq!(rank_row.payload["surface_kind"], "faction_rank");
+    assert_eq!(rank_row.payload["rank"], 2);
+    assert_eq!(
+        rank_row
+            .payload
+            .get("power_ids")
+            .and_then(|value| value.as_array())
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(
+        action_row.payload["surface_kind"],
+        "faction_leader_action_policy"
+    );
+    assert_eq!(action_row.payload["action_kind"], "wage_warfare");
+    assert!(
+        action_row
+            .payload
+            .get("accepted_signal_kinds")
+            .and_then(|value| value.as_array())
+            .unwrap()
+            .iter()
+            .any(|value| value == "item_of_power_threat")
+    );
+    assert_ne!(rules_row.payload["built_in_map_required"], true);
+    assert_ne!(rules_row.payload["grants_map_or_minimap"], true);
+    assert_ne!(rules_row.payload["grants_gps_markers"], true);
+    assert_eq!(lowered.row_count, 20);
+    assert!(!lowered.calyx_live_query_allowed_in_hot_path);
+    assert_eq!(
+        lowered
+            .entities
+            .iter()
+            .filter(|row| row.kind == EngineContentKind::Trigger)
+            .count(),
+        13
+    );
+    assert_eq!(
+        lowered
+            .entities
+            .iter()
+            .filter(|row| row.kind == EngineContentKind::Agent)
+            .count(),
+        3
+    );
+    assert_eq!(
+        lowered
+            .entities
+            .iter()
+            .filter(|row| row.kind == EngineContentKind::Lore)
+            .count(),
+        4
+    );
+    assert!(lowered.entities.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/faction_leaders/")
+    }));
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .all(|row| row.lowered_field_count > 0)
+    );
+    for surface in [
+        "faction_leader_rules",
+        "faction_leader_catalog",
+        "faction_leader_organization",
+        "faction_rank",
+        "faction_leader_action_policy",
+    ] {
+        assert!(
+            lowered
+                .entities
+                .iter()
+                .any(|row| row.surface_kind == surface),
+            "missing {surface}"
+        );
+    }
+    assert!(!payload_json.contains("\"built_in_map_required\":true"));
+    assert!(!payload_json.contains("\"grants_map_or_minimap\":true"));
+    assert!(!payload_json.contains("\"grants_gps_markers\":true"));
 }
 
 fn eval(
@@ -301,4 +451,27 @@ fn ids(values: &[&str]) -> Vec<String> {
 fn assert_code<T: std::fmt::Debug>(result: Result<T, EngineError>, code: &str) {
     let error = result.unwrap_err();
     assert_eq!(error.code(), code);
+}
+
+fn content_store(label: &str) -> (EngineCalyxContentStore, PathBuf) {
+    let vault_dir = unique_vault_dir(label);
+    let database =
+        EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
+    (
+        crate::calyx_content_tests::default_fixture_content_store(database, label),
+        vault_dir,
+    )
+}
+
+fn unique_vault_dir(label: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!(
+        "litd-issue966-{label}-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let _ = fs::remove_dir_all(&root);
+    root
 }

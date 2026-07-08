@@ -46,6 +46,8 @@ mod combat_types;
 mod combat_validate;
 #[path = "rpg/faction_leaders.rs"]
 mod faction_leaders;
+#[path = "rpg/faction_leaders_content.rs"]
+mod faction_leaders_content;
 #[path = "rpg/faction_leaders_readback.rs"]
 mod faction_leaders_readback;
 #[path = "rpg/faction_leaders_types.rs"]
@@ -183,6 +185,7 @@ pub use combat::*;
 pub use combat_content::*;
 pub use combat_types::*;
 pub use faction_leaders::*;
+pub use faction_leaders_content::*;
 pub use faction_leaders_types::*;
 pub use hall_of_remembered::*;
 pub use hall_of_remembered_content::*;

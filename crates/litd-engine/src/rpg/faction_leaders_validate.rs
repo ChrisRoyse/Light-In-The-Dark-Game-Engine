@@ -102,7 +102,7 @@ pub(super) fn validate_faction_input<'a>(
     Ok(indexes)
 }
 
-fn validate_catalog(
+pub(super) fn validate_catalog(
     catalog: &FactionLeaderCatalog,
 ) -> Result<FactionLeaderIndexes<'_>, EngineError> {
     if catalog.schema != RPG_FACTION_LEADER_SCHEMA {
