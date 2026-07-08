@@ -2,12 +2,14 @@ use std::fs;
 
 use litd_engine::{
     EngineError,
+    calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
+    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
     rpg::{
         AttributeScores, MortalityCharacterState, MortalityEvent, MortalityEventKind,
         MortalityPolicy, RPG_MORTALITY_SCHEMA, derive_mortality_stats, evaluate_mortality_aging,
-        mortality_state_hash, record_mortality_event, validate_mortality_policy,
-        validate_mortality_state,
+        mortality_content_records, mortality_state_hash, persist_and_lower_rpg_authored_content,
+        record_mortality_event, validate_mortality_policy, validate_mortality_state,
     },
 };
 use litd_hash::sha256_hex;
@@ -18,12 +20,45 @@ const MOURNING_LORE_PATH: &str = "docs/lore/ashen-reach-peoples-mourning-legends
 const AGING_REF_PATH: &str = "docs/readme/S02-aging.png";
 const MOURNING_REF_PATH: &str = "docs/readme/S15-mourning.png";
 const CREATION_REF_PATH: &str = "docs/readme/12-character-creation.png";
+const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/mortality_content.rs";
+const TEST_PATH: &str = "crates/litd-engine/src/rpg/mortality_tests.rs";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1060_mortality")?;
     let policy = MortalityPolicy::ashen_reach_defaults();
     let stats = derive_mortality_stats(16, &policy)?;
+    let records = mortality_content_records(&policy)?;
+    let vault_dir = run.artifact_dir("calyx-vault")?;
+    let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
+    let store = EngineCalyxContentStore::new(database);
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
+    let persisted_rows = records
+        .iter()
+        .map(|record| store.get_content_for_editor(record.kind, &record.id))
+        .collect::<Result<Vec<_>, _>>()?;
+    let persisted_json = serde_json::to_string(&persisted_rows)?;
+    let content_has_map_true = persisted_json.contains("\"built_in_map_required\":true")
+        || persisted_json.contains("\"grants_map_or_minimap\":true")
+        || persisted_json.contains("\"grants_gps_markers\":true");
+    let source_anchor_count = records
+        .iter()
+        .map(|record| record.anchors.len())
+        .sum::<usize>();
+    let source_paths_are_editor_authored = persisted_rows.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/mortality/")
+    });
+    let content_has_compiled_source_path = persisted_rows
+        .iter()
+        .any(|row| row.source_path.starts_with("rpg://"));
+    let lowered_artifact_count = persisted_rows
+        .iter()
+        .filter(|row| {
+            row.lowering.hot_path_policy == "frozen_fingerprinted_data_only"
+                && !row.lowering.fingerprint.is_empty()
+        })
+        .count();
     let start = living_state(16);
     let first =
         record_mortality_event(&start, &policy, &combat_event("death.combat.ember_gate.1"))?;
@@ -75,16 +110,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "source_of_truth": {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
+            "calyx_vault_dir": vault_dir.display().to_string(),
             "sources": [
                 source_readback(WORLD_BIBLE_PATH)?,
                 source_readback(MOURNING_LORE_PATH)?,
                 source_readback(AGING_REF_PATH)?,
                 source_readback(MOURNING_REF_PATH)?,
                 source_readback(CREATION_REF_PATH)?,
+                source_readback(CONTENT_PATH)?,
+                source_readback(TEST_PATH)?,
             ],
             "manual_gate": "Open this persisted JSON through Synapse/computer control, inspect the source hashes and readbacks, and confirm the screenshot/DOM readback is complete."
         },
-        "sufficiency_argument": "The #1060 proof covers Constitution-derived durability, exact third-death permanent CON erosion, permanent death at CON 3 with a Mourning Wall handoff, race-dependent old-age death, and configurable server policy validation. Edge probes reject zero death-loss cadence, unknown race fallback, living CON-at-threshold state, death after permanent death, and early old-age death.",
+        "sufficiency_argument": "The #1060 proof covers Constitution-derived durability, exact third-death permanent CON erosion, permanent death at CON 3 with a Mourning Wall handoff, race-dependent old-age death, configurable server policy validation, and editor-authored Calyx persistence/lowering for one mortality policy row plus per-race lifespan rows. Edge probes reject zero death-loss cadence, unknown race fallback, living CON-at-threshold state, death after permanent death, and early old-age death.",
         "expected_actuals": {
             "deaths_per_constitution_loss": 3,
             "permanent_death_constitution_threshold": 3,
@@ -98,6 +136,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "human_max_lifespan": 95,
             "elf_max_lifespan": 560,
             "old_age_death_reason": "old_age",
+            "content_rows_written": lowered.row_count,
+            "content_rows_read_back": persisted_rows.len(),
+            "source_anchor_count": source_anchor_count,
+            "source_paths_are_editor_authored": source_paths_are_editor_authored,
+            "content_has_compiled_source_path": content_has_compiled_source_path,
+            "lowered_artifact_count": lowered_artifact_count,
+            "built_in_map_required": false,
+            "grants_map_or_minimap": false,
+            "grants_gps_markers": false,
+            "content_has_map_or_gps_true": content_has_map_true,
             "edge_count": 5,
             "edge_error_code": "LITD-RPG-STATS-INVALID-CONFIG"
         },
@@ -121,8 +169,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "elf_same_age": elf_aging,
             "old_age_death": old_age,
         },
+        "calyx": {
+            "persisted_rows": content_rows(&persisted_rows),
+            "lowered_entities": &lowered.entities,
+        },
         "edges": edges
     });
+    require_i64(&report["expected_actuals"]["content_rows_read_back"], 12)?;
+    require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
+    require_i64(&report["expected_actuals"]["lowered_artifact_count"], 12)?;
+    require_bool(
+        &report["expected_actuals"]["source_paths_are_editor_authored"],
+        true,
+    )?;
+    require_bool(
+        &report["expected_actuals"]["content_has_compiled_source_path"],
+        false,
+    )?;
+    require_bool(
+        &report["expected_actuals"]["content_has_map_or_gps_true"],
+        false,
+    )?;
     require_bool(
         &report["permanent_constitution_death"]["permanently_dead"],
         true,
@@ -146,14 +213,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1060_MORTALITY_FSV report={} bytes={} sha256={} con16_hp={} con16_regen={} final_con={} old_age_reason={} edges={}",
+        "ISSUE1060_MORTALITY_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} lowered={} con16_hp={} con16_regen={} final_con={} old_age_reason={} map_true={} edges={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
+        readback.json["expected_actuals"]["content_rows_read_back"],
+        readback.json["expected_actuals"]["source_anchor_count"],
+        readback.json["expected_actuals"]["source_paths_are_editor_authored"],
+        readback.json["expected_actuals"]["lowered_artifact_count"],
         readback.json["constitution_stats"]["constitution_hit_points"],
         readback.json["constitution_stats"]["regen_per_tick"],
         readback.json["permanent_constitution_death"]["constitution_after"],
         readback.json["aging"]["old_age_death"]["permanent_death_reason"],
+        readback.json["expected_actuals"]["content_has_map_or_gps_true"],
         readback.json["edges"]
             .as_object()
             .map(|edges| edges.len())
@@ -169,6 +241,27 @@ fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {
         "bytes": bytes.len(),
         "sha256": sha256_hex(&bytes),
     }))
+}
+
+fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
+    rows.iter()
+        .map(|row| {
+            json!({
+                "id": row.id,
+                "kind": row.kind,
+                "database_id": row.database.id,
+                "database_sha256": row.database.sha256,
+                "source_path": row.source_path,
+                "surface_kind": row.payload["surface_kind"],
+                "lowering_artifact_id": row.lowering.artifact_id,
+                "lowering_fingerprint": row.lowering.fingerprint,
+                "lowering_hot_path_policy": row.lowering.hot_path_policy,
+                "built_in_map_required": row.payload["built_in_map_required"],
+                "grants_map_or_minimap": row.payload["grants_map_or_minimap"],
+                "grants_gps_markers": row.payload["grants_gps_markers"],
+            })
+        })
+        .collect()
 }
 
 fn invalid_policy_edge(policy: &MortalityPolicy) -> Value {

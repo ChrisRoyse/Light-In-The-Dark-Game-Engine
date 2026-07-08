@@ -1,10 +1,19 @@
+use std::{
+    fs,
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
 use crate::{
     EngineError,
+    calyx_content::{EngineCalyxContentStore, EngineContentKind},
+    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
         AttributeScores, MortalityCharacterState, MortalityEvent, MortalityEventKind,
         MortalityPolicy, RPG_MORTALITY_SCHEMA, UndeadForm, UndeathPolicy, WitheringRequest,
-        apply_withering, evaluate_undead_aging, record_undead_physical_death,
-        validate_undeath_policy, validate_withering_request,
+        apply_withering, evaluate_undead_aging, persist_and_lower_rpg_authored_content,
+        record_undead_physical_death, undeath_content_records,
+        validate_rpg_authored_content_records, validate_undeath_policy, validate_withering_request,
     },
 };
 
@@ -31,6 +40,59 @@ fn issue1061_withering_resets_constitution_and_locks_undead_invariants() {
     );
     assert_eq!(readback.undead_state.source_issue, 1061);
     assert_eq!(readback.result_sha256.len(), 64);
+}
+
+#[test]
+fn issue1061_persists_undeath_policy_as_authored_calyx_content() {
+    let policy = UndeathPolicy::ashen_reach_defaults();
+    let records = undeath_content_records(&policy).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
+    let (store, _database, _vault) = content_store("undeath");
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
+
+    assert_eq!(validation.record_count, 5);
+    assert_eq!(lowered.row_count, 5);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
+    assert!(lowered.entities.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/undeath/")
+    }));
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .all(|row| row.lowered_field_count > 0)
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| row.kind == EngineContentKind::Trigger
+                && row.id == "server.ashen_reach.undeath.withering_requirements")
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .filter(|row| row.kind == EngineContentKind::Ability)
+            .count()
+            == 3
+    );
+    assert!(
+        records
+            .iter()
+            .all(|record| record.payload["built_in_map_required"] != true)
+    );
+    assert!(
+        records
+            .iter()
+            .all(|record| record.payload["grants_map_or_minimap"] != true)
+    );
+    assert!(
+        records
+            .iter()
+            .all(|record| record.payload["grants_gps_markers"] != true)
+    );
 }
 
 #[test]
@@ -235,6 +297,30 @@ fn old_age_event() -> MortalityEvent {
         MortalityEventKind::OldAge,
         "This should never age-kill an undead character.",
     )
+}
+
+fn content_store(label: &str) -> (EngineCalyxContentStore, EngineCalyxDatabase, PathBuf) {
+    let vault_dir = unique_vault_dir(label);
+    let database =
+        EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
+    (
+        crate::calyx_content_tests::default_fixture_content_store(database.clone(), label),
+        database,
+        vault_dir,
+    )
+}
+
+fn unique_vault_dir(label: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!(
+        "litd-issue1061-{label}-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let _ = fs::remove_dir_all(&root);
+    root
 }
 
 fn assert_code<T: std::fmt::Debug>(result: Result<T, EngineError>, code: &str) {

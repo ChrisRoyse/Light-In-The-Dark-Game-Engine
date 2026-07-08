@@ -104,6 +104,8 @@ mod map_access_store;
 mod map_access_types;
 #[path = "rpg/mortality.rs"]
 mod mortality;
+#[path = "rpg/mortality_content.rs"]
+mod mortality_content;
 #[path = "rpg/mortality_types.rs"]
 mod mortality_types;
 #[path = "rpg/race_specs.rs"]
@@ -126,6 +128,8 @@ mod themes_types;
 mod themes_validate;
 #[path = "rpg/undeath.rs"]
 mod undeath;
+#[path = "rpg/undeath_content.rs"]
+mod undeath_content;
 #[path = "rpg/undeath_types.rs"]
 mod undeath_types;
 #[path = "rpg/unhallowed_knight.rs"]
@@ -184,6 +188,7 @@ pub use map_access::*;
 pub use map_access_store::*;
 pub use map_access_types::*;
 pub use mortality::*;
+pub use mortality_content::*;
 pub use mortality_types::*;
 pub use race_specs::*;
 pub use race_specs_types::*;
@@ -193,6 +198,7 @@ pub use skilled_rewards_types::*;
 pub use themes::*;
 pub use themes_types::*;
 pub use undeath::*;
+pub use undeath_content::*;
 pub use undeath_types::*;
 pub use unhallowed_knight::*;
 pub use unhallowed_knight_abilities::*;

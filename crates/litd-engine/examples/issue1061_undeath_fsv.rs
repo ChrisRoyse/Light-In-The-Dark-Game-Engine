@@ -2,12 +2,15 @@ use std::fs;
 
 use litd_engine::{
     EngineError,
+    calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
+    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
     rpg::{
         AttributeScores, MortalityCharacterState, MortalityEvent, MortalityEventKind,
         MortalityPolicy, RPG_MORTALITY_SCHEMA, UndeadCharacterState, UndeadForm, UndeathPolicy,
         WitheringRequest, apply_withering, evaluate_undead_aging, mortality_state_hash,
-        record_undead_physical_death, undeath_state_hash, validate_undeath_policy,
+        persist_and_lower_rpg_authored_content, record_undead_physical_death,
+        undeath_content_records, undeath_state_hash, validate_undeath_policy,
         validate_withering_request,
     },
 };
@@ -23,12 +26,45 @@ const LICH_REF_PATH: &str = "docs/readme/B02-lichlord.png";
 const WRAITH_REF_PATH: &str = "docs/readme/B09-wraithking.png";
 const MUMMY_REF_PATH: &str = "docs/readme/B10-mummylord.png";
 const MOURNING_REF_PATH: &str = "docs/readme/S15-mourning.png";
+const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/undeath_content.rs";
+const TEST_PATH: &str = "crates/litd-engine/src/rpg/undeath_tests.rs";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1061_undeath")?;
     let mortality = MortalityPolicy::ashen_reach_defaults();
     let undeath = UndeathPolicy::ashen_reach_defaults();
+    let records = undeath_content_records(&undeath)?;
+    let vault_dir = run.artifact_dir("calyx-vault")?;
+    let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
+    let store = EngineCalyxContentStore::new(database);
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
+    let persisted_rows = records
+        .iter()
+        .map(|record| store.get_content_for_editor(record.kind, &record.id))
+        .collect::<Result<Vec<_>, _>>()?;
+    let persisted_json = serde_json::to_string(&persisted_rows)?;
+    let content_has_map_true = persisted_json.contains("\"built_in_map_required\":true")
+        || persisted_json.contains("\"grants_map_or_minimap\":true")
+        || persisted_json.contains("\"grants_gps_markers\":true");
+    let source_anchor_count = records
+        .iter()
+        .map(|record| record.anchors.len())
+        .sum::<usize>();
+    let source_paths_are_editor_authored = persisted_rows.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/undeath/")
+    });
+    let content_has_compiled_source_path = persisted_rows
+        .iter()
+        .any(|row| row.source_path.starts_with("rpg://"));
+    let lowered_artifact_count = persisted_rows
+        .iter()
+        .filter(|row| {
+            row.lowering.hot_path_policy == "frozen_fingerprinted_data_only"
+                && !row.lowering.fingerprint.is_empty()
+        })
+        .count();
     let mortal = mortal_state(16, 95);
     let lich = apply_withering(&mortal, &mortality, &undeath, &lich_request())?;
     let lich_aging = evaluate_undead_aging(&lich.undead_state, &mortality, &undeath)?;
@@ -61,6 +97,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "source_of_truth": {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
+            "calyx_vault_dir": vault_dir.display().to_string(),
             "sources": [
                 source_readback(WORLD_BIBLE_PATH)?,
                 source_readback(COSMOLOGY_PATH)?,
@@ -71,10 +108,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 source_readback(WRAITH_REF_PATH)?,
                 source_readback(MUMMY_REF_PATH)?,
                 source_readback(MOURNING_REF_PATH)?,
+                source_readback(CONTENT_PATH)?,
+                source_readback(TEST_PATH)?,
             ],
             "manual_gate": "Open this JSON through Synapse/computer control, inspect the persisted source hashes and expected actuals, and manually inspect a saved bitmap from the same browser target."
         },
-        "sufficiency_argument": "The minimal #1061 proof uses one old human dark-caster to prove the Withering reset, old-age suppression, hunger/thirst immunity, irreversible no-resurrection flags, and secret in-character refs; one mummy and one wraith probe prove all three forms grant distinct original rituals; one wraith physical-kill probe proves undead can still permanently die at CON 3. Six edge probes cover low level, missing discovery, wrong focus, old-age death fallback, dead-source resurrection, and reversible policy drift.",
+        "sufficiency_argument": "The minimal #1061 proof uses one old human dark-caster to prove the Withering reset, old-age suppression, hunger/thirst immunity, irreversible no-resurrection flags, and secret in-character refs; one mummy and one wraith probe prove all three forms grant distinct original rituals; one wraith physical-kill probe proves undead can still permanently die at CON 3. It also persists and lowers one policy row, one requirements row, and three form ritual rows as editor-authored Calyx content. Six edge probes cover low level, missing discovery, wrong focus, old-age death fallback, dead-source resurrection, and reversible policy drift.",
         "expected_actuals": {
             "minimum_caster_level": 47,
             "fixed_constitution_after_withering": 6,
@@ -89,6 +128,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "normal_resurrection_forbidden": true,
             "final_physical_death_con": 3,
             "final_physical_death_reason": "constitution_depleted",
+            "content_rows_written": lowered.row_count,
+            "content_rows_read_back": persisted_rows.len(),
+            "source_anchor_count": source_anchor_count,
+            "source_paths_are_editor_authored": source_paths_are_editor_authored,
+            "content_has_compiled_source_path": content_has_compiled_source_path,
+            "lowered_artifact_count": lowered_artifact_count,
+            "built_in_map_required": false,
+            "grants_map_or_minimap": false,
+            "grants_gps_markers": false,
+            "content_has_map_or_gps_true": content_has_map_true,
             "edge_count": 6,
             "edge_error_code": "LITD-RPG-STATS-INVALID-CONFIG"
         },
@@ -111,8 +160,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "wraith_withering": wraith,
             "final_physical_death": final_physical_death,
         },
+        "calyx": {
+            "persisted_rows": content_rows(&persisted_rows),
+            "lowered_entities": &lowered.entities,
+        },
         "edges": edges,
     });
+    require_i64(&report["expected_actuals"]["content_rows_read_back"], 5)?;
+    require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
+    require_i64(&report["expected_actuals"]["lowered_artifact_count"], 5)?;
+    require_bool(
+        &report["expected_actuals"]["source_paths_are_editor_authored"],
+        true,
+    )?;
+    require_bool(
+        &report["expected_actuals"]["content_has_compiled_source_path"],
+        false,
+    )?;
+    require_bool(
+        &report["expected_actuals"]["content_has_map_or_gps_true"],
+        false,
+    )?;
     require_i64(
         &report["happy_path"]["lich_withering"]["constitution_after"],
         6,
@@ -131,13 +199,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1061_UNDEATH_FSV report={} bytes={} sha256={} con_after={} old_age_suppressed={} final_con={} edges={}",
+        "ISSUE1061_UNDEATH_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} lowered={} con_after={} old_age_suppressed={} final_con={} map_true={} edges={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
+        readback.json["expected_actuals"]["content_rows_read_back"],
+        readback.json["expected_actuals"]["source_anchor_count"],
+        readback.json["expected_actuals"]["source_paths_are_editor_authored"],
+        readback.json["expected_actuals"]["lowered_artifact_count"],
         readback.json["happy_path"]["lich_withering"]["constitution_after"],
         readback.json["happy_path"]["lich_aging"]["old_age_death_suppressed"],
         readback.json["happy_path"]["final_physical_death"]["mortality"]["constitution_after"],
+        readback.json["expected_actuals"]["content_has_map_or_gps_true"],
         readback.json["edges"]
             .as_object()
             .map(|edges| edges.len())
@@ -170,6 +243,27 @@ fn final_physical_death(
 fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {
     let bytes = fs::read(path)?;
     Ok(json!({"path": path, "bytes": bytes.len(), "sha256": sha256_hex(&bytes)}))
+}
+
+fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
+    rows.iter()
+        .map(|row| {
+            json!({
+                "id": row.id,
+                "kind": row.kind,
+                "database_id": row.database.id,
+                "database_sha256": row.database.sha256,
+                "source_path": row.source_path,
+                "surface_kind": row.payload["surface_kind"],
+                "lowering_artifact_id": row.lowering.artifact_id,
+                "lowering_fingerprint": row.lowering.fingerprint,
+                "lowering_hot_path_policy": row.lowering.hot_path_policy,
+                "built_in_map_required": row.payload["built_in_map_required"],
+                "grants_map_or_minimap": row.payload["grants_map_or_minimap"],
+                "grants_gps_markers": row.payload["grants_gps_markers"],
+            })
+        })
+        .collect()
 }
 
 fn low_level_edge(policy: &UndeathPolicy) -> Value {

@@ -1,10 +1,19 @@
+use std::{
+    fs,
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
 use crate::{
     EngineError,
+    calyx_content::{EngineCalyxContentStore, EngineContentKind},
+    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
         AttributeScores, MortalityAgeBand, MortalityCharacterState, MortalityEvent,
         MortalityEventKind, MortalityPolicy, RPG_MORTALITY_SCHEMA, derive_mortality_stats,
-        evaluate_mortality_aging, record_mortality_event, validate_mortality_policy,
-        validate_mortality_state,
+        evaluate_mortality_aging, mortality_content_records,
+        persist_and_lower_rpg_authored_content, record_mortality_event, validate_mortality_policy,
+        validate_mortality_state, validate_rpg_authored_content_records,
     },
 };
 
@@ -19,6 +28,58 @@ fn issue1060_constitution_drives_durability_stats() {
     assert_eq!(stats.death_threshold_hit_points, -44);
     assert_eq!(aging.age_band, MortalityAgeBand::Adult);
     assert_eq!(aging.maximum_lifespan_years, 95);
+}
+
+#[test]
+fn issue1060_persists_mortality_policy_as_authored_calyx_content() {
+    let policy = MortalityPolicy::ashen_reach_defaults();
+    let records = mortality_content_records(&policy).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
+    let (store, _database, _vault) = content_store("mortality");
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
+
+    assert_eq!(validation.record_count, 12);
+    assert_eq!(lowered.row_count, 12);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
+    assert!(lowered.entities.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/mortality/")
+    }));
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .all(|row| row.lowered_field_count > 0)
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| row.kind == EngineContentKind::Lore
+                && row.id == "server.ashen_reach.mortality.default")
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| row.kind == EngineContentKind::Unit
+                && row.id == "mortality.lifespan.race.ashen_human")
+    );
+    assert!(
+        records
+            .iter()
+            .all(|record| record.payload["built_in_map_required"] != true)
+    );
+    assert!(
+        records
+            .iter()
+            .all(|record| record.payload["grants_map_or_minimap"] != true)
+    );
+    assert!(
+        records
+            .iter()
+            .all(|record| record.payload["grants_gps_markers"] != true)
+    );
 }
 
 #[test]
@@ -169,6 +230,30 @@ fn combat_event() -> MortalityEvent {
         MortalityEventKind::CombatDeath,
         "Held the Ember Gate while the caravan crossed.",
     )
+}
+
+fn content_store(label: &str) -> (EngineCalyxContentStore, EngineCalyxDatabase, PathBuf) {
+    let vault_dir = unique_vault_dir(label);
+    let database =
+        EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
+    (
+        crate::calyx_content_tests::default_fixture_content_store(database.clone(), label),
+        database,
+        vault_dir,
+    )
+}
+
+fn unique_vault_dir(label: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!(
+        "litd-issue1060-{label}-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let _ = fs::remove_dir_all(&root);
+    root
 }
 
 fn assert_code<T: std::fmt::Debug>(result: Result<T, EngineError>, code: &str) {
