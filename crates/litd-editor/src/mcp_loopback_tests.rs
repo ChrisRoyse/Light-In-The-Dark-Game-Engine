@@ -2,172 +2,165 @@ use std::{fs, path::Path};
 
 use serde_json::{Value, json};
 
+use crate::{
+    mcp_world_tools::{PAINT_TILES_TOOL, read_mcp_world_document, sample_issue918_document},
+    terrain_advanced_tools::{
+        TerrainBrushFalloff, TerrainBrushOperation, TerrainBrushShape, TerrainBrushSpec,
+    },
+};
+
 use super::*;
 
 #[test]
-fn issue917_loopback_lists_tools_and_records_real_capability_call() {
+fn loopback_lists_callable_tools_and_executes_real_world_mutation() {
     let (_fsv_run, root) =
-        crate::fsv_support::artifact_dir("issue917_mcp_loopback", "unit").unwrap();
+        crate::fsv_support::artifact_dir("issue1453_mcp_loopback", "unit").unwrap();
     reset_root(&root);
-    let ledger_path = root.join("loopback-ledger.json");
-    let before = state(&ledger_path);
-    println!("issue917 before {before}");
+    let document_path = root.join("world-document.json");
+    let ledger_path = root.join("world-ledger.json");
+    let before = world_state(&document_path, &ledger_path);
+    println!("issue1453 loopback before {before}");
 
     let list = handle_mcp_loopback_json(json!({
         "jsonrpc": "2.0",
-        "id": "issue917-list",
+        "id": "issue1453-list",
         "method": TOOLS_LIST_METHOD,
         "params": {}
     }));
-    assert!(list.error.is_none());
-    assert_eq!(list.result.as_ref().unwrap()["tool_count"], 9);
+    assert!(list.error.is_none(), "{list:?}");
+    let list_result = list.result.as_ref().unwrap();
+    assert_eq!(list_result["tool_count"], 80);
+    assert!(
+        list_result["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|tool| tool["name"] == PAINT_TILES_TOOL)
+    );
 
     let call = handle_mcp_loopback_json(json!({
         "jsonrpc": "2.0",
-        "id": "issue917-call",
+        "id": "issue1453-paint",
         "method": TOOLS_CALL_METHOD,
         "params": {
-            "name": "litd.editor.story.upsert_story_beat",
-            "arguments": {
-                "ledger_path": ledger_path,
-                "ledger_id": "issue917-loopback-ledger",
-                "request_id": "issue917-story-beat",
-                "requested_by": "litd-editor-issue917-test",
-                "payload": {
-                    "story_beat_id": "beat_opening_signal",
-                    "expected_readback": "litd.editor.story.readback"
-                }
-            }
+            "name": PAINT_TILES_TOOL,
+            "arguments": paint_args(&document_path, &ledger_path)
         }
     }));
     assert!(call.error.is_none(), "{call:?}");
+    assert_eq!(call.result.as_ref().unwrap()["isError"], false);
     assert_eq!(
-        call.result.as_ref().unwrap()["structuredContent"]["mutated_domain_state"],
-        false
+        call.result.as_ref().unwrap()["structuredContent"]["tool_name"],
+        PAINT_TILES_TOOL
     );
 
-    let after = state(&ledger_path);
-    println!("issue917 after {after}");
-    assert_eq!(after["record_count"], 1);
-    let readback = read_mcp_loopback_ledger(&ledger_path).unwrap();
+    let readback = read_mcp_world_document(&document_path).unwrap();
     assert_eq!(
-        readback.ledger.records[0].tool_name,
-        "litd.editor.story.upsert_story_beat"
+        readback.document.terrain_cells["terrain_cell_1_1"].tile_id,
+        "tile.ashen_path"
     );
-    assert_eq!(
-        readback.ledger.records[0].operation_id,
-        "editor.story.upsert_story_beat"
-    );
-    assert_eq!(
-        readback.ledger.records[0].payload["story_beat_id"],
-        "beat_opening_signal"
-    );
+    assert_eq!(readback.pathing_override_count, 2);
+    let after = world_state(&document_path, &ledger_path);
+    println!("issue1453 loopback after {after}");
+    assert_eq!(after["document_exists"], true);
+    assert_eq!(after["ledger_exists"], true);
+    assert_ne!(before, after);
 }
 
 #[test]
-fn issue917_loopback_edges_fail_closed_without_writing() {
+fn loopback_edges_fail_closed_without_domain_writes() {
     let (_fsv_run, root) =
-        crate::fsv_support::artifact_dir("issue917_mcp_loopback", "edges").unwrap();
+        crate::fsv_support::artifact_dir("issue1453_mcp_loopback", "edges").unwrap();
     reset_root(&root);
-    let ledger_path = root.join("edge-ledger.json");
+    let document_path = root.join("edge-world-document.json");
+    let ledger_path = root.join("edge-world-ledger.json");
 
-    let before_bad_version = state(&ledger_path);
+    let before_unknown = world_state(&document_path, &ledger_path);
+    let unknown = handle_mcp_loopback_json(json!({
+        "jsonrpc": "2.0",
+        "id": "issue1453-unknown",
+        "method": TOOLS_CALL_METHOD,
+        "params": {
+            "name": "litd.editor.world.not_registered",
+            "arguments": {}
+        }
+    }));
+    let after_unknown = world_state(&document_path, &ledger_path);
+    println!(
+        "issue1453 unknown before={before_unknown} after={after_unknown} response={unknown:?}"
+    );
+    assert_eq!(before_unknown, after_unknown);
+    assert_eq!(unknown.error.unwrap().code, -32602);
+
+    let before_bad_args = world_state(&document_path, &ledger_path);
+    let bad_args = handle_mcp_loopback_json(json!({
+        "jsonrpc": "2.0",
+        "id": "issue1453-bad-args",
+        "method": TOOLS_CALL_METHOD,
+        "params": {
+            "name": PAINT_TILES_TOOL,
+            "arguments": {}
+        }
+    }));
+    let after_bad_args = world_state(&document_path, &ledger_path);
+    println!(
+        "issue1453 bad_args before={before_bad_args} after={after_bad_args} response={bad_args:?}"
+    );
+    assert_eq!(before_bad_args, after_bad_args);
+    assert_eq!(bad_args.error.unwrap().code, -32000);
+
     let bad_version = handle_mcp_loopback_json(json!({
         "jsonrpc": "1.0",
-        "id": "issue917-bad-version",
+        "id": "issue1453-bad-version",
         "method": TOOLS_LIST_METHOD,
         "params": {}
     }));
-    let after_bad_version = state(&ledger_path);
-    println!(
-        "issue917 bad_version before={before_bad_version} after={after_bad_version} response={bad_version:?}"
-    );
-    assert_eq!(before_bad_version, after_bad_version);
     assert_eq!(bad_version.error.unwrap().code, -32600);
-
-    let before_unknown_tool = state(&ledger_path);
-    let unknown_tool = handle_mcp_loopback_json(call_request(
-        &ledger_path,
-        "issue917-unknown-tool",
-        "litd.editor.story.not_registered",
-        json!({ "story_beat_id": "beat_unknown" }),
-    ));
-    let after_unknown_tool = state(&ledger_path);
-    println!(
-        "issue917 unknown_tool before={before_unknown_tool} after={after_unknown_tool} response={unknown_tool:?}"
-    );
-    assert_eq!(before_unknown_tool, after_unknown_tool);
-    assert_eq!(unknown_tool.error.unwrap().code, -32602);
-
-    let before_empty_payload = state(&ledger_path);
-    let empty_payload = handle_mcp_loopback_json(call_request(
-        &ledger_path,
-        "issue917-empty-payload",
-        "litd.editor.story.upsert_story_beat",
-        json!({}),
-    ));
-    let after_empty_payload = state(&ledger_path);
-    println!(
-        "issue917 empty_payload before={before_empty_payload} after={after_empty_payload} response={empty_payload:?}"
-    );
-    assert_eq!(before_empty_payload, after_empty_payload);
-    assert_eq!(empty_payload.error.unwrap().code, -32602);
-
-    seed_loopback_ledger(&ledger_path);
-    let before_duplicate = state(&ledger_path);
-    let duplicate = handle_mcp_loopback_json(call_request(
-        &ledger_path,
-        "issue917-seed",
-        "litd.editor.story.upsert_story_beat",
-        json!({ "story_beat_id": "beat_duplicate" }),
-    ));
-    let after_duplicate = state(&ledger_path);
-    println!(
-        "issue917 duplicate before={before_duplicate} after={after_duplicate} response={duplicate:?}"
-    );
-    assert_eq!(before_duplicate, after_duplicate);
-    assert_eq!(duplicate.error.unwrap().code, -32000);
 }
 
-fn seed_loopback_ledger(ledger_path: &Path) {
-    let response = handle_mcp_loopback_json(call_request(
-        ledger_path,
-        "issue917-seed",
-        "litd.editor.story.upsert_story_beat",
-        json!({ "story_beat_id": "beat_seed" }),
-    ));
-    assert!(response.error.is_none(), "{response:?}");
-}
-
-fn call_request(ledger_path: &Path, request_id: &str, tool_name: &str, payload: Value) -> Value {
+fn paint_args(document_path: &Path, ledger_path: &Path) -> Value {
     json!({
-        "jsonrpc": "2.0",
-        "id": request_id,
-        "method": TOOLS_CALL_METHOD,
-        "params": {
-            "name": tool_name,
-            "arguments": {
-                "ledger_path": ledger_path,
-                "ledger_id": "issue917-loopback-ledger",
-                "request_id": request_id,
-                "requested_by": "litd-editor-issue917-test",
-                "payload": payload
-            }
+        "document_path": document_path,
+        "ledger_path": ledger_path,
+        "ledger_id": "issue1453-world-ledger",
+        "request_id": "issue1453-paint",
+        "requested_by": "litd-editor-issue1453-test",
+        "initial_document": sample_issue918_document(),
+        "brush": paint_brush(),
+        "pathing": {
+            "cell_ids": ["terrain_cell_1_1", "terrain_cell_1_2"],
+            "mode": "Blocked"
         }
     })
 }
 
-fn state(ledger_path: &Path) -> Value {
-    let readback = if ledger_path.exists() {
-        Some(read_mcp_loopback_ledger(ledger_path).unwrap())
+fn paint_brush() -> TerrainBrushSpec {
+    TerrainBrushSpec {
+        center_tile_x: 1,
+        center_tile_z: 1,
+        size_tiles: 2,
+        shape: TerrainBrushShape::Square,
+        falloff: TerrainBrushFalloff::Constant,
+        operation: TerrainBrushOperation::PaintTile {
+            tile_id: "tile.ashen_path".to_string(),
+        },
+    }
+}
+
+fn world_state(document_path: &Path, ledger_path: &Path) -> Value {
+    let readback = if document_path.exists() {
+        Some(read_mcp_world_document(document_path).unwrap())
     } else {
         None
     };
     json!({
+        "document_exists": document_path.exists(),
+        "document_bytes": fs::metadata(document_path).map(|metadata| metadata.len()).unwrap_or(0),
         "ledger_exists": ledger_path.exists(),
         "ledger_bytes": fs::metadata(ledger_path).map(|metadata| metadata.len()).unwrap_or(0),
-        "record_count": readback.as_ref().map(|readback| readback.record_count).unwrap_or(0),
-        "sha256": readback.as_ref().map(|readback| readback.sha256.clone()).unwrap_or_default()
+        "terrain_cell_count": readback.as_ref().map(|readback| readback.terrain_cell_count).unwrap_or(0),
+        "pathing_override_count": readback.as_ref().map(|readback| readback.pathing_override_count).unwrap_or(0),
+        "sha256": readback.as_ref().map(|readback| readback.sha256.clone()).unwrap_or_default(),
     })
 }
 

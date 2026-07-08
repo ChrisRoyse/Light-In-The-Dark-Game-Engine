@@ -1,14 +1,20 @@
-use std::fs;
+use std::{fs, path::Path};
 
-use litd_editor::mcp_loopback::{
-    TOOLS_CALL_METHOD, TOOLS_LIST_METHOD, handle_mcp_loopback_json, read_mcp_loopback_ledger,
+use litd_editor::{
+    mcp_loopback::{TOOLS_CALL_METHOD, TOOLS_LIST_METHOD, handle_mcp_loopback_json},
+    mcp_world_tools::{
+        PAINT_TILES_TOOL, read_mcp_world_document, read_mcp_world_tool_ledger,
+        sample_issue918_document,
+    },
+    terrain_advanced_tools::{
+        TerrainBrushFalloff, TerrainBrushOperation, TerrainBrushShape, TerrainBrushSpec,
+    },
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-struct Issue917Fsv {
+struct Issue1453Fsv {
     issue: u32,
     source_of_truth: Value,
     states: Value,
@@ -20,136 +26,126 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
         "LITD_MCP_LOOPBACK_FSV_ROOT",
-        "issue917_mcp_loopback",
+        "issue1453_mcp_loopback",
         "manual",
     )?;
-
-    let ledger_path = root.join("loopback-ledger.json");
+    reset_root(&root)?;
+    let document_path = root.join("world-document.json");
+    let ledger_path = root.join("world-ledger.json");
     let report_path = root.join("mcp-loopback-fsv-readback.json");
-    let before = state(&ledger_path);
+    let before = state(&document_path, &ledger_path);
 
     let list = handle_mcp_loopback_json(json!({
         "jsonrpc": "2.0",
-        "id": "issue917-list",
+        "id": "issue1453-list",
         "method": TOOLS_LIST_METHOD,
         "params": {}
     }));
     ensure_success("tools/list", &list)?;
 
-    let story_call = handle_mcp_loopback_json(call_request(
-        &ledger_path,
-        "issue917-story-call",
-        "litd.editor.story.upsert_story_beat",
-        json!({
-            "story_beat_id": "beat_opening_signal",
-            "expected_readback": "litd.editor.story.readback"
-        }),
+    let paint_call = handle_mcp_loopback_json(call_request(
+        "issue1453-paint",
+        PAINT_TILES_TOOL,
+        paint_args(&document_path, &ledger_path),
     ));
-    ensure_success("story tools/call", &story_call)?;
+    ensure_success("paint tiles tools/call", &paint_call)?;
 
-    let world_call = handle_mcp_loopback_json(call_request(
-        &ledger_path,
-        "issue917-world-call",
-        "litd.editor.world.apply_terrain_stamp",
-        json!({
-            "terrain_stamp_id": "stamp_river_crossing",
-            "expected_readback": "litd.editor.world.readback"
-        }),
-    ));
-    ensure_success("world tools/call", &world_call)?;
-
-    let after = state(&ledger_path);
+    let physical_readback = read_mcp_world_document(&document_path)?;
+    let after = state(&document_path, &ledger_path);
     let edges = vec![
-        edge_bad_version(&ledger_path)?,
-        edge_unknown_method(&ledger_path)?,
-        edge_unknown_tool(&ledger_path)?,
-        edge_empty_payload(&ledger_path)?,
-        edge_duplicate_request(&ledger_path)?,
+        edge_unknown_tool(&document_path, &ledger_path)?,
+        edge_bad_arguments(&document_path, &ledger_path)?,
+        edge_bad_version(&document_path, &ledger_path)?,
     ];
-    let fsv = Issue917Fsv {
-        issue: 917,
+    let fsv = Issue1453Fsv {
+        issue: 1453,
         source_of_truth: json!({
-            "loopback_ledger": ledger_path,
+            "world_document": document_path,
+            "world_ledger": ledger_path,
             "report": report_path
         }),
         states: json!({ "before": before, "after": after }),
         happy_path: json!({
-            "tools_list": list,
-            "story_call": story_call,
-            "world_call": world_call
+            "tools_list_count": list.result.as_ref().unwrap()["tool_count"],
+            "paint_call": paint_call,
+            "physical_world_document_readback": physical_readback,
+            "painted_cell_tile": physical_readback
+                .document
+                .terrain_cells
+                .get("terrain_cell_1_1")
+                .map(|cell| cell.tile_id.clone())
         }),
         edges,
     };
     let fsv = canonical_json_roundtrip(&fsv)?;
     write_json(&report_path, &fsv)?;
-    if read_json::<Issue917Fsv>(&report_path)? != fsv {
+    if read_json::<Issue1453Fsv>(&report_path)? != fsv {
         return Err(format!("report readback mismatch at {}", report_path.display()).into());
     }
     let report_readback = fsv_run.record_json_file(&report_path)?;
     println!(
-        "issue917 mcp_loopback_fsv report={} report_sha256={} ledger_sha256={}",
+        "issue1453 mcp_loopback_fsv report={} report_sha256={} world_sha256={} ledger_sha256={}",
         report_path.display(),
         report_readback.sha256,
-        sha256_file(&ledger_path)?,
+        read_mcp_world_document(&document_path)?.sha256,
+        read_mcp_world_tool_ledger(&ledger_path)?.sha256,
     );
     Ok(())
 }
 
-fn edge_bad_version(ledger_path: &std::path::Path) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = state(ledger_path);
+fn edge_unknown_tool(
+    document_path: &Path,
+    ledger_path: &Path,
+) -> Result<Value, Box<dyn std::error::Error>> {
+    let before = state(document_path, ledger_path);
+    let response = handle_mcp_loopback_json(call_request(
+        "issue1453-unknown-tool",
+        "litd.editor.world.not_registered",
+        json!({}),
+    ));
+    edge_report(
+        "unknown_tool",
+        before,
+        state(document_path, ledger_path),
+        response,
+    )
+}
+
+fn edge_bad_arguments(
+    document_path: &Path,
+    ledger_path: &Path,
+) -> Result<Value, Box<dyn std::error::Error>> {
+    let before = state(document_path, ledger_path);
+    let response = handle_mcp_loopback_json(call_request(
+        "issue1453-bad-arguments",
+        PAINT_TILES_TOOL,
+        json!({}),
+    ));
+    edge_report(
+        "bad_arguments",
+        before,
+        state(document_path, ledger_path),
+        response,
+    )
+}
+
+fn edge_bad_version(
+    document_path: &Path,
+    ledger_path: &Path,
+) -> Result<Value, Box<dyn std::error::Error>> {
+    let before = state(document_path, ledger_path);
     let response = handle_mcp_loopback_json(json!({
         "jsonrpc": "1.0",
-        "id": "issue917-bad-version",
+        "id": "issue1453-bad-version",
         "method": TOOLS_LIST_METHOD,
         "params": {}
     }));
-    edge_report("bad_jsonrpc_version", before, state(ledger_path), response)
-}
-
-fn edge_unknown_method(ledger_path: &std::path::Path) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = state(ledger_path);
-    let response = handle_mcp_loopback_json(json!({
-        "jsonrpc": "2.0",
-        "id": "issue917-unknown-method",
-        "method": "resources/list",
-        "params": {}
-    }));
-    edge_report("unknown_method", before, state(ledger_path), response)
-}
-
-fn edge_unknown_tool(ledger_path: &std::path::Path) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = state(ledger_path);
-    let response = handle_mcp_loopback_json(call_request(
-        ledger_path,
-        "issue917-unknown-tool",
-        "litd.editor.story.not_registered",
-        json!({ "story_beat_id": "beat_unknown" }),
-    ));
-    edge_report("unknown_tool", before, state(ledger_path), response)
-}
-
-fn edge_empty_payload(ledger_path: &std::path::Path) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = state(ledger_path);
-    let response = handle_mcp_loopback_json(call_request(
-        ledger_path,
-        "issue917-empty-payload",
-        "litd.editor.story.upsert_story_beat",
-        json!({}),
-    ));
-    edge_report("empty_payload", before, state(ledger_path), response)
-}
-
-fn edge_duplicate_request(
-    ledger_path: &std::path::Path,
-) -> Result<Value, Box<dyn std::error::Error>> {
-    let before = state(ledger_path);
-    let response = handle_mcp_loopback_json(call_request(
-        ledger_path,
-        "issue917-story-call",
-        "litd.editor.story.upsert_story_beat",
-        json!({ "story_beat_id": "beat_duplicate" }),
-    ));
-    edge_report("duplicate_request_id", before, state(ledger_path), response)
+    edge_report(
+        "bad_jsonrpc_version",
+        before,
+        state(document_path, ledger_path),
+        response,
+    )
 }
 
 fn edge_report(
@@ -162,7 +158,7 @@ fn edge_report(
         return Err(format!("edge {name} unexpectedly succeeded").into());
     }
     if before != after {
-        return Err(format!("edge {name} changed loopback ledger").into());
+        return Err(format!("edge {name} changed world state").into());
     }
     Ok(json!({
         "name": name,
@@ -173,47 +169,60 @@ fn edge_report(
     }))
 }
 
-fn call_request(
-    ledger_path: &std::path::Path,
-    request_id: &str,
-    tool_name: &str,
-    payload: Value,
-) -> Value {
+fn call_request(id: &str, tool_name: &str, arguments: Value) -> Value {
     json!({
         "jsonrpc": "2.0",
-        "id": request_id,
+        "id": id,
         "method": TOOLS_CALL_METHOD,
         "params": {
             "name": tool_name,
-            "arguments": {
-                "ledger_path": ledger_path,
-                "ledger_id": "issue917-loopback-ledger",
-                "request_id": request_id,
-                "requested_by": "litd-editor-issue917-fsv",
-                "payload": payload
-            }
+            "arguments": arguments
         }
     })
 }
 
-fn state(ledger_path: &std::path::Path) -> Value {
-    let readback = if ledger_path.exists() {
-        Some(read_mcp_loopback_ledger(ledger_path).unwrap())
+fn paint_args(document_path: &Path, ledger_path: &Path) -> Value {
+    json!({
+        "document_path": document_path,
+        "ledger_path": ledger_path,
+        "ledger_id": "issue1453-world-ledger",
+        "request_id": "issue1453-paint",
+        "requested_by": "litd-editor-issue1453-fsv",
+        "initial_document": sample_issue918_document(),
+        "brush": paint_brush(),
+        "pathing": {
+            "cell_ids": ["terrain_cell_1_1", "terrain_cell_1_2"],
+            "mode": "Blocked"
+        }
+    })
+}
+
+fn paint_brush() -> TerrainBrushSpec {
+    TerrainBrushSpec {
+        center_tile_x: 1,
+        center_tile_z: 1,
+        size_tiles: 2,
+        shape: TerrainBrushShape::Square,
+        falloff: TerrainBrushFalloff::Constant,
+        operation: TerrainBrushOperation::PaintTile {
+            tile_id: "tile.ashen_path".to_string(),
+        },
+    }
+}
+
+fn state(document_path: &Path, ledger_path: &Path) -> Value {
+    let readback = if document_path.exists() {
+        Some(read_mcp_world_document(document_path).unwrap())
     } else {
         None
     };
     json!({
+        "document_exists": document_path.exists(),
+        "document_bytes": fs::metadata(document_path).map(|metadata| metadata.len()).unwrap_or(0),
         "ledger_exists": ledger_path.exists(),
         "ledger_bytes": fs::metadata(ledger_path).map(|metadata| metadata.len()).unwrap_or(0),
-        "record_count": readback.as_ref().map(|readback| readback.record_count).unwrap_or(0),
-        "tool_names": readback
-            .as_ref()
-            .map(|readback| readback.ledger.records.iter().map(|record| record.tool_name.clone()).collect::<Vec<_>>())
-            .unwrap_or_default(),
-        "request_ids": readback
-            .as_ref()
-            .map(|readback| readback.ledger.records.iter().map(|record| record.request_id.clone()).collect::<Vec<_>>())
-            .unwrap_or_default(),
+        "terrain_cell_count": readback.as_ref().map(|readback| readback.terrain_cell_count).unwrap_or(0),
+        "pathing_override_count": readback.as_ref().map(|readback| readback.pathing_override_count).unwrap_or(0),
         "sha256": readback.as_ref().map(|readback| readback.sha256.clone()).unwrap_or_default()
     })
 }
@@ -236,10 +245,7 @@ where
     Ok(serde_json::from_slice(&bytes)?)
 }
 
-fn write_json<T: Serialize>(
-    path: &std::path::Path,
-    value: &T,
-) -> Result<(), Box<dyn std::error::Error>> {
+fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -247,13 +253,15 @@ fn write_json<T: Serialize>(
     Ok(())
 }
 
-fn read_json<T: DeserializeOwned>(path: &std::path::Path) -> Result<T, Box<dyn std::error::Error>> {
+fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T, Box<dyn std::error::Error>> {
     let bytes = fs::read(path)?;
     Ok(serde_json::from_slice(&bytes)?)
 }
 
-fn sha256_file(path: &std::path::Path) -> Result<String, Box<dyn std::error::Error>> {
-    let bytes = fs::read(path)?;
-    let digest = Sha256::digest(&bytes);
-    Ok(digest.iter().map(|byte| format!("{byte:02x}")).collect())
+fn reset_root(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    if root.exists() {
+        fs::remove_dir_all(root)?;
+    }
+    fs::create_dir_all(root)?;
+    Ok(())
 }

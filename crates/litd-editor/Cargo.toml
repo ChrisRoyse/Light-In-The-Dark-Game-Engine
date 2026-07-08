@@ -10,6 +10,10 @@ description = "Light in the Dark editor — the no-code creation tool, built on 
 name = "litd-editor"
 path = "src/main.rs"
 
+[[bin]]
+name = "litd-editor-mcp-stdio"
+path = "src/bin/litd-editor-mcp-stdio.rs"
+
 [dependencies]
 calyx-aster = { path = "../../Calyx/crates/calyx-aster" }
 calyx-core = { path = "../../Calyx/crates/calyx-core" }

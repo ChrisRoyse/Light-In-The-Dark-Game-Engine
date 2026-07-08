@@ -3,7 +3,7 @@ use std::{collections::BTreeSet, path::Path};
 
 use litd_engine::{
     EngineError,
-    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
+    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -52,63 +52,6 @@ pub struct McpLoopbackLedgerReadback {
     pub ledger_fingerprint: String,
     pub record_count: usize,
     pub ledger: McpLoopbackCallLedger,
-}
-
-pub fn write_mcp_loopback_ledger(
-    path: impl AsRef<Path>,
-    ledger_id: impl Into<String>,
-    record: McpLoopbackCallRecord,
-) -> Result<McpLoopbackLedgerReadback, EngineError> {
-    let path = path.as_ref();
-    validate_path(path)?;
-    let ledger_id = ledger_id.into();
-    let mut ledger = if path.exists() {
-        let existing = read_mcp_loopback_ledger(path)?.ledger;
-        if existing.ledger_id != ledger_id {
-            return invalid_loopback("ledger_id", "ledger_id mismatch");
-        }
-        existing
-    } else {
-        McpLoopbackCallLedger {
-            schema: MCP_LOOPBACK_LEDGER_SCHEMA.to_string(),
-            issue: 917,
-            ledger_id,
-            source_of_truth: "Calyx Aster MCP loopback call ledger row".to_string(),
-            record_count: 0,
-            records: Vec::new(),
-        }
-    };
-    if ledger
-        .records
-        .iter()
-        .any(|existing| existing.request_id == record.request_id)
-    {
-        return invalid_loopback(
-            "request_id",
-            format!("duplicate request_id {}", record.request_id),
-        );
-    }
-    ledger.records.push(record);
-    ledger.record_count = ledger.records.len();
-    validate_mcp_loopback_ledger(&ledger)?;
-    let bytes =
-        serde_json::to_vec_pretty(&ledger).map_err(|error| EngineError::SerializationFailed {
-            format: "mcp-loopback-ledger-json",
-            reason: format!("serialize loopback ledger: {error}"),
-        })?;
-    let stored = write_calyx_json_bytes(&loopback_ledger_spec(path), &bytes)
-        .map_err(|error| store_error("ledger.write", error))?;
-    if stored.bytes != bytes {
-        return invalid_loopback(
-            "ledger.write",
-            "Aster loopback ledger bytes did not match serialized bytes",
-        );
-    }
-    let readback = read_mcp_loopback_ledger(path)?;
-    if readback.ledger != ledger {
-        return invalid_loopback("ledger.readback", "ledger readback mismatch");
-    }
-    Ok(readback)
 }
 
 pub fn read_mcp_loopback_ledger(

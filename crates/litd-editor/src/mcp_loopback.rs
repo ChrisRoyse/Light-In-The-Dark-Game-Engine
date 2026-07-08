@@ -1,15 +1,11 @@
-//! Local JSON-RPC/MCP loopback scaffold over the shared capability layer.
+//! Local JSON-RPC/MCP loopback over the real editor tool registry.
 
 use litd_engine::EngineError;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::capabilities::{
-    CapabilityLayerManifest, CapabilityOperation, default_capability_layer_manifest,
-};
-
-use self::mcp_loopback_store::{
-    McpLoopbackCallRecord, McpLoopbackLedgerReadback, write_mcp_loopback_ledger,
+use crate::mcp_tool_registry::{
+    McpToolRegistry, default_mcp_tool_registry, dispatch_mcp_tool_call,
 };
 
 #[path = "mcp_loopback_store.rs"]
@@ -53,16 +49,8 @@ pub struct McpLoopbackJsonRpcError {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpLoopbackToolCallParams {
     pub name: String,
-    pub arguments: McpLoopbackToolCallArguments,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct McpLoopbackToolCallArguments {
-    pub ledger_path: std::path::PathBuf,
-    pub ledger_id: String,
-    pub request_id: String,
-    pub requested_by: String,
-    pub payload: Value,
+    #[serde(default = "default_tool_arguments")]
+    pub arguments: Value,
 }
 
 pub fn handle_mcp_loopback_request(
@@ -77,20 +65,20 @@ pub fn handle_mcp_loopback_request(
             json!({ "reason": "jsonrpc must equal 2.0" }),
         );
     }
-    let manifest = match default_capability_layer_manifest() {
-        Ok(manifest) => manifest,
+    let registry = match default_mcp_tool_registry() {
+        Ok(registry) => registry,
         Err(error) => {
             return jsonrpc_error(
                 id,
                 -32000,
-                "Capability manifest unavailable",
+                "MCP registry unavailable",
                 json!({ "error": error.to_string() }),
             );
         }
     };
     match request.method.as_str() {
-        TOOLS_LIST_METHOD => tools_list(id, &manifest),
-        TOOLS_CALL_METHOD => tools_call(id, &manifest, request.params),
+        TOOLS_LIST_METHOD => tools_list(id, &registry),
+        TOOLS_CALL_METHOD => tools_call(id, &registry, request.params),
         other => jsonrpc_error(id, -32601, "Method not found", json!({ "method": other })),
     }
 }
@@ -107,36 +95,45 @@ pub fn handle_mcp_loopback_json(value: Value) -> McpLoopbackJsonRpcResponse {
     }
 }
 
-fn tools_list(id: Value, manifest: &CapabilityLayerManifest) -> McpLoopbackJsonRpcResponse {
-    let tools = manifest
-        .loopback_server
-        .tools
+fn tools_list(id: Value, registry: &McpToolRegistry) -> McpLoopbackJsonRpcResponse {
+    let tools = registry
+        .entries
         .iter()
-        .map(|tool| {
+        .map(|entry| {
+            let tool = &entry.tool;
             json!({
                 "name": tool.tool_name,
-                "description": format!("LitD shared capability operation {}", tool.operation_id),
+                "description": tool.title,
                 "inputSchema": { "$ref": tool.input_schema_ref },
                 "outputSchema": { "$ref": tool.output_schema_ref },
-                "readbackToolName": tool.readback_tool_name,
+                "operationId": tool.operation_id,
+                "domainId": entry.domain_id,
+                "readbackToolName": tool.fsv_readback_tool_name,
+                "mutatesState": tool.mutates_state,
+                "recordsLedger": tool.records_ledger,
             })
         })
         .collect::<Vec<_>>();
     jsonrpc_result(
         id,
         json!({
-            "server": manifest.loopback_server,
+            "server": {
+                "server_name": "litd-engine-editor-mcp",
+                "bind_host": "127.0.0.1",
+                "stdio_binary": "litd-editor-mcp-stdio",
+                "protocol": "jsonrpc-2.0/mcp",
+                "transport": registry.manifest.transport,
+                "auth_scope": "local_loopback_only",
+                "domain_count": registry.manifest.domains.len(),
+                "domain_tool_counts": registry.domain_counts()
+            },
             "tools": tools,
             "tool_count": tools.len(),
         }),
     )
 }
 
-fn tools_call(
-    id: Value,
-    manifest: &CapabilityLayerManifest,
-    params: Value,
-) -> McpLoopbackJsonRpcResponse {
+fn tools_call(id: Value, registry: &McpToolRegistry, params: Value) -> McpLoopbackJsonRpcResponse {
     let params = match serde_json::from_value::<McpLoopbackToolCallParams>(params) {
         Ok(params) => params,
         Err(error) => {
@@ -148,109 +145,37 @@ fn tools_call(
             );
         }
     };
-    let operation = match operation_for_tool(manifest, &params.name) {
-        Ok(operation) => operation,
-        Err(error) => {
-            return jsonrpc_error(
-                id,
-                -32602,
-                "Invalid params",
-                json!({ "error": error.to_string() }),
-            );
-        }
-    };
-    if let Err(error) = validate_call_arguments(&params.arguments) {
+    if let Err(error) = registry.entry(&params.name) {
         return jsonrpc_error(
             id,
             -32602,
             "Invalid params",
-            json!({ "error": error.to_string() }),
+            json!({ "error": error.to_string(), "tool_name": params.name }),
         );
     }
-    let record = McpLoopbackCallRecord {
-        jsonrpc_id: id.clone(),
-        tool_name: params.name,
-        operation_id: operation.operation_id.clone(),
-        source_module_id: operation.source_module_id.clone(),
-        source_issue: operation.source_issue,
-        capability_namespace: operation.capability_namespace.clone(),
-        gui_route: operation.gui_route.clone(),
-        readback_tool_name: operation.readback_tool_name.clone(),
-        request_id: params.arguments.request_id,
-        requested_by: params.arguments.requested_by,
-        payload: params.arguments.payload,
-    };
-    match write_mcp_loopback_ledger(
-        &params.arguments.ledger_path,
-        params.arguments.ledger_id,
-        record,
-    ) {
-        Ok(readback) => call_success(id, readback),
+    match dispatch_mcp_tool_call(registry, &params.name, params.arguments) {
+        Ok(output) => call_success(id, &params.name, output),
         Err(error) => jsonrpc_error(
             id,
             -32000,
             "Tool execution failed",
-            json!({ "error": error.to_string() }),
+            json!({ "tool_name": params.name, "error": error.to_string() }),
         ),
     }
 }
 
-fn call_success(id: Value, readback: McpLoopbackLedgerReadback) -> McpLoopbackJsonRpcResponse {
+fn call_success(id: Value, tool_name: &str, output: Value) -> McpLoopbackJsonRpcResponse {
     jsonrpc_result(
         id,
         json!({
             "content": [{
                 "type": "text",
-                "text": "capability-layer loopback call recorded"
+                "text": format!("executed {tool_name}")
             }],
-            "structuredContent": {
-                "ledger_readback": readback,
-                "mutated_domain_state": false,
-                "source_of_truth": "Calyx Aster MCP loopback call ledger row"
-            },
+            "structuredContent": output,
             "isError": false
         }),
     )
-}
-
-fn operation_for_tool<'a>(
-    manifest: &'a CapabilityLayerManifest,
-    tool_name: &str,
-) -> Result<&'a CapabilityOperation, EngineError> {
-    manifest
-        .registry
-        .operations
-        .iter()
-        .find(|operation| operation.mcp_tool_name == tool_name)
-        .ok_or_else(|| {
-            loopback_error(
-                "tool_name",
-                format!("{tool_name} is not in the shared capability registry"),
-            )
-        })
-}
-
-fn validate_call_arguments(args: &McpLoopbackToolCallArguments) -> Result<(), EngineError> {
-    validate_single_line("ledger_id", &args.ledger_id)?;
-    validate_single_line("request_id", &args.request_id)?;
-    validate_single_line("requested_by", &args.requested_by)?;
-    if args.ledger_path.as_os_str().is_empty() {
-        return invalid_loopback("ledger_path", "ledger_path must be non-empty");
-    }
-    let Some(object) = args.payload.as_object() else {
-        return invalid_loopback("payload", "payload must be a JSON object");
-    };
-    if object.is_empty() {
-        return invalid_loopback("payload", "payload object must be non-empty");
-    }
-    Ok(())
-}
-
-fn validate_single_line(field: &str, value: &str) -> Result<(), EngineError> {
-    if value.trim().is_empty() || value.contains(['\n', '\r', '\t']) {
-        return invalid_loopback(field, "value must be non-empty single-line text");
-    }
-    Ok(())
 }
 
 fn jsonrpc_result(id: Value, result: Value) -> McpLoopbackJsonRpcResponse {
@@ -300,6 +225,10 @@ fn loopback_error(field: impl Into<String>, reason: impl Into<String>) -> Engine
         field: format!("editor.mcp_loopback.{}", field.into()),
         reason: reason.into(),
     }
+}
+
+fn default_tool_arguments() -> Value {
+    json!({})
 }
 
 #[cfg(test)]
