@@ -47,7 +47,7 @@ fn issue1065_permanent_death_creates_public_hall_memorial() {
 }
 
 #[test]
-fn issue1065_persists_memorial_surfaces_as_real_calyx_content() {
+fn issue1065_issue1455_persists_memorial_surfaces_as_authored_calyx_content() {
     let policy = HallOfRememberedPolicy::ashen_reach_defaults();
     let mortality = MortalityPolicy::ashen_reach_defaults();
     let death = permanent_death(&mortality);
@@ -60,6 +60,8 @@ fn issue1065_persists_memorial_surfaces_as_real_calyx_content() {
 
     assert_eq!(validation.record_count, 3);
     assert_eq!(lowered.row_count, 3);
+    assert!(validation.all_editor_authored_sources);
+    assert!(validation.no_builtin_map_runtime);
     assert!(records.iter().all(|record| record.anchors.is_empty()));
     assert!(lowered.entities.iter().all(|row| {
         row.source_path
@@ -88,6 +90,24 @@ fn issue1065_persists_memorial_surfaces_as_real_calyx_content() {
             .entities
             .iter()
             .any(|row| row.id == "surface.online.hall.char.aren_vael.3")
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| row.surface_kind == "hall_memorial_record")
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| row.surface_kind == "galdmere_mourning_wall_browser")
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| row.surface_kind == "online_hall_browser")
     );
     assert!(
         records

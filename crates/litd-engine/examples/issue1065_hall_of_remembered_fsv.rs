@@ -9,7 +9,8 @@ use litd_engine::{
         AttributeScores, HallDeed, HallDeedKind, HallMemorialDossier, HallOfRememberedPolicy,
         HallTribute, MortalityCharacterState, MortalityEvent, MortalityEventKind, MortalityPolicy,
         RPG_MORTALITY_SCHEMA, hall_memorial_content_records, hall_of_remembered_policy_hash,
-        record_hall_memorial, validate_hall_of_remembered_policy,
+        persist_and_lower_rpg_authored_content, record_hall_memorial,
+        validate_hall_of_remembered_policy,
     },
 };
 use litd_hash::sha256_hex;
@@ -41,10 +42,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let vault_dir = run.artifact_dir("calyx-vault")?;
     let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
     let store = EngineCalyxContentStore::new(database);
-    let written_rows = records
-        .iter()
-        .map(|record| store.put_content(record))
-        .collect::<Result<Vec<_>, _>>()?;
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
     let persisted_rows = records
         .iter()
         .map(|record| store.get_content_for_editor(record.kind, &record.id))
@@ -119,7 +117,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "title_count": 2,
             "tribute_count": 2,
             "memorable_quote_count": 2,
-            "content_rows_written": written_rows.len(),
+            "content_rows_written": lowered.row_count,
             "content_rows_read_back": persisted_rows.len(),
             "source_anchor_count": source_anchor_count,
             "source_paths_are_editor_authored": source_paths_are_editor_authored,
@@ -144,8 +142,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "mortality": death,
         "hall_readback": readback,
         "calyx": {
-            "written_rows": content_rows(&written_rows),
             "persisted_rows": content_rows(&persisted_rows),
+            "lowered_entities": &lowered.entities,
         },
         "edges": edges,
     });
