@@ -108,6 +108,8 @@ mod infernal_deeps_content;
 mod infernal_deeps_types;
 #[path = "rpg/infernal_relic_vaults.rs"]
 mod infernal_relic_vaults;
+#[path = "rpg/infernal_relic_vaults_content.rs"]
+mod infernal_relic_vaults_content;
 #[path = "rpg/infernal_relic_vaults_types.rs"]
 mod infernal_relic_vaults_types;
 #[path = "rpg/infernal_zones.rs"]
@@ -214,6 +216,7 @@ pub use infernal_deeps::*;
 pub use infernal_deeps_content::*;
 pub use infernal_deeps_types::*;
 pub use infernal_relic_vaults::*;
+pub use infernal_relic_vaults_content::*;
 pub use infernal_relic_vaults_types::*;
 pub use infernal_zones::*;
 pub use infernal_zones_content::*;
