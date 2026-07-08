@@ -95,7 +95,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ],
             "manual_gate": "Use Synapse/computer control to read this JSON and the Calyx WAL. Compare expected_actuals to the persisted parent package row and the access/escape readbacks."
         },
-        "sufficiency_argument": "The parent proof composes the already-verified child contracts through live validators instead of restating them: #1066 access/no-recall, #1070 attrition, #1067 seven-circle topology, #1068 Calyx boss hierarchy, #1069 world-finite relic vaults, and #1064 Withering raid path. One known-I/O entry request proves the Gate of Cinders path enters Threshold and one escape request proves recall is denied with unchanged state. Eight edge probes cover parent map drift, child issue drift, no-recall drift, missing circle, hot-path Calyx drift, relic map drift, Withering UI reveal drift, and escape outside the locked Deeps.",
+        "sufficiency_argument": "The parent proof composes the already-verified child contracts through live validators instead of restating them: #1066 access/no-recall, #1070 attrition, #1067 seven-circle topology, #1068 Calyx boss hierarchy, #1069 world-finite relic vaults, and #1064 Withering raid path. One known-I/O entry request proves the Gate of Cinders path enters Threshold and one escape request proves recall is denied with unchanged state. Content is persisted as six editor-authored Calyx rows instead of one opaque package blob: parent summary, access contract, zone topology, boss hierarchy, relic vaults, and Withering raid path. Eight edge probes cover parent map drift, child issue drift, no-recall drift, missing circle, hot-path Calyx drift, relic map drift, Withering UI reveal drift, and escape outside the locked Deeps.",
         "expected_actuals": {
             "source_issue": 1063,
             "package_id": readback.package_id,
@@ -146,7 +146,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "edges": edges,
     });
-    require_i64(&report["expected_actuals"]["content_rows_read_back"], 1)?;
+    require_i64(&report["expected_actuals"]["content_rows_read_back"], 6)?;
     require_i64(&report["expected_actuals"]["zone_count"], 7)?;
     require_i64(&report["expected_actuals"]["hellforged_item_count"], 6)?;
     require_i64(

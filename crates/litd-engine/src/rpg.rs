@@ -24,6 +24,8 @@ mod advancement_validate;
 mod attributes;
 #[path = "rpg/attributes_types.rs"]
 mod attributes_types;
+#[path = "rpg/authored_content.rs"]
+mod authored_content;
 #[path = "rpg/combat.rs"]
 mod combat;
 #[path = "rpg/combat_readback.rs"]
@@ -149,6 +151,7 @@ pub use advancement::*;
 pub use advancement_types::*;
 pub use attributes::*;
 pub use attributes_types::*;
+pub use authored_content::*;
 pub use combat::*;
 pub use combat_types::*;
 pub use faction_leaders::*;

@@ -64,14 +64,40 @@ fn issue1063_persists_parent_package_as_calyx_content() {
         .map(|record| store.put_content(record).unwrap())
         .collect::<Vec<_>>();
 
-    assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].kind, EngineContentKind::Lore);
-    assert_eq!(rows[0].id, "server.ashen_reach.infernal_deeps.package");
-    assert_eq!(rows[0].payload["readback"]["zone_count"], 7);
-    assert_eq!(rows[0].payload["readback"]["hellforged_item_count"], 6);
-    assert_ne!(rows[0].payload["built_in_map_required"], true);
-    assert_ne!(rows[0].payload["grants_map_or_minimap"], true);
-    assert_ne!(rows[0].payload["grants_gps_markers"], true);
+    assert_eq!(rows.len(), 6);
+    assert!(rows.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/infernal_deeps/")
+    }));
+    assert!(
+        rows.iter()
+            .all(|row| !row.payload.get("readback").is_some())
+    );
+    let parent = rows
+        .iter()
+        .find(|row| row.id == "server.ashen_reach.infernal_deeps.package")
+        .unwrap();
+    assert_eq!(parent.kind, EngineContentKind::Lore);
+    assert_eq!(
+        parent.payload["surface_kind"],
+        "infernal_deeps_parent_summary"
+    );
+    assert_eq!(parent.payload["child_hashes"].as_object().unwrap().len(), 6);
+    let zones = rows
+        .iter()
+        .find(|row| row.id == "server.ashen_reach.infernal_deeps.zone_topology")
+        .unwrap();
+    assert_eq!(zones.payload["zone_count"], 7);
+    let relics = rows
+        .iter()
+        .find(|row| row.id == "server.ashen_reach.infernal_deeps.relic_vaults")
+        .unwrap();
+    assert_eq!(relics.payload["hellforged_item_count"], 6);
+    assert!(rows.iter().all(|row| {
+        row.payload["built_in_map_required"] != true
+            && row.payload["grants_map_or_minimap"] != true
+            && row.payload["grants_gps_markers"] != true
+    }));
 }
 
 #[test]
