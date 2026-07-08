@@ -31,7 +31,7 @@ fn issue1060_constitution_drives_durability_stats() {
 }
 
 #[test]
-fn issue1060_persists_mortality_policy_as_authored_calyx_content() {
+fn issue1060_issue1455_persists_mortality_policy_as_authored_calyx_content() {
     let policy = MortalityPolicy::ashen_reach_defaults();
     let records = mortality_content_records(&policy).unwrap();
     let validation = validate_rpg_authored_content_records(&records).unwrap();
@@ -40,6 +40,9 @@ fn issue1060_persists_mortality_policy_as_authored_calyx_content() {
 
     assert_eq!(validation.record_count, 12);
     assert_eq!(lowered.row_count, 12);
+    assert!(validation.all_editor_authored_sources);
+    assert!(validation.no_builtin_map_runtime);
+    assert!(validation.no_self_attesting_anchors);
     assert!(records.iter().all(|record| record.anchors.is_empty()));
     assert!(lowered.entities.iter().all(|row| {
         row.source_path
@@ -56,6 +59,7 @@ fn issue1060_persists_mortality_policy_as_authored_calyx_content() {
             .entities
             .iter()
             .any(|row| row.kind == EngineContentKind::Lore
+                && row.surface_kind == "mortality_policy"
                 && row.id == "server.ashen_reach.mortality.default")
     );
     assert!(
@@ -63,6 +67,7 @@ fn issue1060_persists_mortality_policy_as_authored_calyx_content() {
             .entities
             .iter()
             .any(|row| row.kind == EngineContentKind::Unit
+                && row.surface_kind == "mortality_race_lifespan"
                 && row.id == "mortality.lifespan.race.ashen_human")
     );
     assert!(

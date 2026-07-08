@@ -43,7 +43,7 @@ fn issue1061_withering_resets_constitution_and_locks_undead_invariants() {
 }
 
 #[test]
-fn issue1061_persists_undeath_policy_as_authored_calyx_content() {
+fn issue1061_issue1455_persists_undeath_policy_as_authored_calyx_content() {
     let policy = UndeathPolicy::ashen_reach_defaults();
     let records = undeath_content_records(&policy).unwrap();
     let validation = validate_rpg_authored_content_records(&records).unwrap();
@@ -52,6 +52,9 @@ fn issue1061_persists_undeath_policy_as_authored_calyx_content() {
 
     assert_eq!(validation.record_count, 5);
     assert_eq!(lowered.row_count, 5);
+    assert!(validation.all_editor_authored_sources);
+    assert!(validation.no_builtin_map_runtime);
+    assert!(validation.no_self_attesting_anchors);
     assert!(records.iter().all(|record| record.anchors.is_empty()));
     assert!(lowered.entities.iter().all(|row| {
         row.source_path
@@ -68,13 +71,19 @@ fn issue1061_persists_undeath_policy_as_authored_calyx_content() {
             .entities
             .iter()
             .any(|row| row.kind == EngineContentKind::Trigger
+                && row.surface_kind == "withering_requirements"
                 && row.id == "server.ashen_reach.undeath.withering_requirements")
     );
+    assert!(lowered.entities.iter().any(|row| {
+        row.kind == EngineContentKind::Lore && row.surface_kind == "undeath_policy"
+    }));
     assert!(
         lowered
             .entities
             .iter()
-            .filter(|row| row.kind == EngineContentKind::Ability)
+            .filter(|row| {
+                row.kind == EngineContentKind::Ability && row.surface_kind == "undeath_form_ritual"
+            })
             .count()
             == 3
     );
