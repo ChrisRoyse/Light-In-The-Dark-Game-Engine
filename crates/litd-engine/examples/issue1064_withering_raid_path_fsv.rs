@@ -9,8 +9,9 @@ use litd_engine::{
         AttributeScores, InfernalAttritionPolicy, InfernalBossAgentPolicy, InfernalZonePolicy,
         MortalityCharacterState, MortalityPolicy, RPG_MORTALITY_SCHEMA, UndeadForm, UndeathPolicy,
         WitheringRaidPathPolicy, apply_withering, derive_withering_raid_path_readback,
-        validate_withering_raid_path_policy, withering_raid_content_records,
-        withering_raid_path_policy_hash, withering_request_from_raid_path,
+        persist_and_lower_rpg_authored_content, validate_withering_raid_path_policy,
+        withering_raid_content_records, withering_raid_path_policy_hash,
+        withering_request_from_raid_path,
     },
 };
 use litd_hash::sha256_hex;
@@ -50,10 +51,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let vault_dir = run.artifact_dir("calyx-vault")?;
     let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
     let store = EngineCalyxContentStore::new(database);
-    let written_rows = records
-        .iter()
-        .map(|record| store.put_content(record))
-        .collect::<Result<Vec<_>, _>>()?;
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
     let persisted_rows = records
         .iter()
         .map(|record| store.get_content_for_editor(record.kind, &record.id))
@@ -62,6 +60,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let content_has_map_true = persisted_json.contains("\"built_in_map_required\":true")
         || persisted_json.contains("\"grants_map_or_minimap\":true")
         || persisted_json.contains("\"grants_gps_markers\":true");
+    let source_anchor_count = records
+        .iter()
+        .map(|record| record.anchors.len())
+        .sum::<usize>();
+    let source_paths_are_editor_authored = persisted_rows.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/withering_raid_path/")
+    });
+    let content_has_compiled_source_path = persisted_rows
+        .iter()
+        .any(|row| row.source_path.starts_with("rpg://"));
+    let lowered_artifact_count = persisted_rows
+        .iter()
+        .filter(|row| {
+            row.lowering.hot_path_policy == "frozen_fingerprinted_data_only"
+                && !row.lowering.fingerprint.is_empty()
+        })
+        .count();
 
     let edges = json!({
         "built_in_map_rejected": built_in_map_edge(&path, &undeath, &zones, &bosses, &attrition),
@@ -108,8 +124,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "expected_actuals": {
             "source_issue": 1064,
             "phase_count": 6,
-            "content_rows_written": written_rows.len(),
+            "content_rows_written": lowered.row_count,
             "content_rows_read_back": persisted_rows.len(),
+            "source_anchor_count": source_anchor_count,
+            "source_paths_are_editor_authored": source_paths_are_editor_authored,
+            "content_has_compiled_source_path": content_has_compiled_source_path,
+            "lowered_artifact_count": lowered_artifact_count,
             "minimum_party_size": 8,
             "minimum_character_level": 47,
             "pressure_tier_milli": 1000,
@@ -135,13 +155,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "withering_request": request,
         "withering": withering,
         "calyx": {
-            "written_rows": content_rows(&written_rows),
             "persisted_rows": content_rows(&persisted_rows),
+            "lowered_entities": &lowered.entities,
         },
         "edges": edges,
     });
     require_i64(&report["readback"]["phase_count"], 6)?;
     require_i64(&report["expected_actuals"]["content_rows_read_back"], 9)?;
+    require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
+    require_i64(&report["expected_actuals"]["lowered_artifact_count"], 9)?;
+    require_bool(
+        &report["expected_actuals"]["source_paths_are_editor_authored"],
+        true,
+    )?;
+    require_bool(
+        &report["expected_actuals"]["content_has_compiled_source_path"],
+        false,
+    )?;
     require_bool(&report["readback"]["built_in_map_required"], false)?;
     require_bool(
         &report["expected_actuals"]["content_has_map_or_gps_true"],
@@ -155,12 +185,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1064_WITHERING_RAID_PATH_FSV report={} bytes={} sha256={} phases={} rows={} con_after={} map_true={} edges={}",
+        "ISSUE1064_WITHERING_RAID_PATH_FSV report={} bytes={} sha256={} phases={} rows={} anchors={} editor_sources={} con_after={} map_true={} edges={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
         readback.json["readback"]["phase_count"],
         readback.json["expected_actuals"]["content_rows_read_back"],
+        readback.json["expected_actuals"]["source_anchor_count"],
+        readback.json["expected_actuals"]["source_paths_are_editor_authored"],
         readback.json["withering"]["constitution_after"],
         readback.json["expected_actuals"]["content_has_map_or_gps_true"],
         readback.json["edges"]
@@ -185,10 +217,13 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
                 "database_id": row.database.id,
                 "database_sha256": row.database.sha256,
                 "source_path": row.source_path,
+                "surface_kind": row.payload["surface_kind"],
+                "lowering_artifact_id": row.lowering.artifact_id,
+                "lowering_fingerprint": row.lowering.fingerprint,
                 "lowering_hot_path_policy": row.lowering.hot_path_policy,
                 "built_in_map_required": row.payload["built_in_map_required"],
                 "grants_map_or_minimap": row.payload["grants_map_or_minimap"],
-                "grants_gps_markers": row.payload["phase"]["grants_gps_markers"],
+                "grants_gps_markers": row.payload["grants_gps_markers"],
             })
         })
         .collect()

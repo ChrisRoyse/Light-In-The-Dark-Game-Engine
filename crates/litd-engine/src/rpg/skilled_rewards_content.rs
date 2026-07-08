@@ -1,7 +1,6 @@
-use calyx_core::{Anchor, AnchorKind, AnchorValue};
 use litd_hash::sha256_hex;
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::{
     EngineError,
@@ -10,6 +9,7 @@ use crate::{
 
 use super::{
     RPG_SKILLED_REWARD_SCHEMA, SkilledRewardPolicy, SkilledRewardReadback,
+    rpg_authored_payload_without_nulls, validate_rpg_authored_content_records,
     validate_skilled_reward_readback,
 };
 
@@ -26,6 +26,7 @@ pub fn skilled_reward_content_records(
             json!({
                 "schema": RPG_SKILLED_REWARD_SCHEMA,
                 "source_issue": 1047,
+                "content_migration_issue": 1455,
                 "surface_kind": "reward_policy",
                 "policy": policy,
                 "built_in_map_required": false,
@@ -40,6 +41,7 @@ pub fn skilled_reward_content_records(
             json!({
                 "schema": RPG_SKILLED_REWARD_SCHEMA,
                 "source_issue": 1047,
+                "content_migration_issue": 1455,
                 "surface_kind": "reward_ledger",
                 "readback": readback,
                 "built_in_map_required": false,
@@ -56,6 +58,7 @@ pub fn skilled_reward_content_records(
             json!({
                 "schema": RPG_SKILLED_REWARD_SCHEMA,
                 "source_issue": 1047,
+                "content_migration_issue": 1455,
                 "surface_kind": "reward_effect",
                 "effect": effect,
                 "built_in_map_required": false,
@@ -64,6 +67,12 @@ pub fn skilled_reward_content_records(
             }),
         )?);
     }
+    validate_rpg_authored_content_records(&records).map_err(|error| {
+        EngineError::RpgStatsInvalidConfig {
+            field: "skilled_rewards.authored_content".to_string(),
+            reason: error.to_string(),
+        }
+    })?;
     Ok(records)
 }
 
@@ -71,25 +80,20 @@ fn content_record(
     kind: EngineContentKind,
     id: &str,
     display_name: &str,
-    payload: serde_json::Value,
+    payload: Value,
 ) -> Result<EngineContentRecord, EngineError> {
+    let payload = rpg_authored_payload_without_nulls(payload);
     Ok(EngineContentRecord {
         kind,
         id: id.to_string(),
         display_name: display_name.to_string(),
-        payload: payload.clone(),
         source: EngineContentSource {
-            path: format!("rpg://skilled_rewards/{id}"),
-            author: "issue1047_skilled_rewards".to_string(),
+            path: format!("editor://rpg/ashen_reach/skilled_rewards/{id}"),
+            author: "editor_authoring.issue1455.skilled_rewards".to_string(),
             source_hash: serialize_sha256(&payload)?,
         },
-        anchors: vec![Anchor {
-            kind: AnchorKind::TestPass,
-            value: AnchorValue::Bool(true),
-            source: "issue1047_skilled_rewards".to_string(),
-            observed_at: 1_786_000_000,
-            confidence: 1.0,
-        }],
+        payload,
+        anchors: Vec::new(),
     })
 }
 

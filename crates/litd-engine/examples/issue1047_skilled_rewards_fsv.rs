@@ -7,8 +7,8 @@ use litd_engine::{
     fsv_artifacts::begin_issue_run,
     rpg::{
         SkilledPlayEvidence, SkilledPlayEvidenceKind, SkilledRewardCandidate, SkilledRewardKind,
-        SkilledRewardPolicy, evaluate_skilled_reward, skilled_reward_content_records,
-        skilled_reward_policy_hash, validate_skilled_reward_policy,
+        SkilledRewardPolicy, evaluate_skilled_reward, persist_and_lower_rpg_authored_content,
+        skilled_reward_content_records, skilled_reward_policy_hash, validate_skilled_reward_policy,
     },
 };
 use litd_hash::sha256_hex;
@@ -36,10 +36,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let vault_dir = run.artifact_dir("calyx-vault")?;
     let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
     let store = EngineCalyxContentStore::new(database);
-    let written_rows = records
-        .iter()
-        .map(|record| store.put_content(record))
-        .collect::<Result<Vec<_>, _>>()?;
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
     let persisted_rows = records
         .iter()
         .map(|record| store.get_content_for_editor(record.kind, &record.id))
@@ -48,6 +45,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let content_has_map_true = persisted_json.contains("\"built_in_map_required\":true")
         || persisted_json.contains("\"grants_map_or_minimap\":true")
         || persisted_json.contains("\"grants_gps_markers\":true");
+    let source_anchor_count = records
+        .iter()
+        .map(|record| record.anchors.len())
+        .sum::<usize>();
+    let source_paths_are_editor_authored = persisted_rows.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/skilled_rewards/")
+    });
+    let content_has_compiled_source_path = persisted_rows
+        .iter()
+        .any(|row| row.source_path.starts_with("rpg://"));
+    let lowered_artifact_count = persisted_rows
+        .iter()
+        .filter(|row| {
+            row.lowering.hot_path_policy == "frozen_fingerprinted_data_only"
+                && !row.lowering.fingerprint.is_empty()
+        })
+        .count();
 
     let edges = json!({
         "built_in_map_rejected": built_in_map_edge(&policy),
@@ -96,8 +111,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "distinct_evidence_kind_count": 4,
             "effect_count": 1,
             "reward_tier": 4,
-            "content_rows_written": written_rows.len(),
+            "content_rows_written": lowered.row_count,
             "content_rows_read_back": persisted_rows.len(),
+            "source_anchor_count": source_anchor_count,
+            "source_paths_are_editor_authored": source_paths_are_editor_authored,
+            "content_has_compiled_source_path": content_has_compiled_source_path,
+            "lowered_artifact_count": lowered_artifact_count,
             "built_in_map_required": false,
             "grants_map_or_minimap": false,
             "grants_gps_markers": false,
@@ -117,12 +136,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "candidate": candidate,
         "reward_readback": readback,
         "calyx": {
-            "written_rows": content_rows(&written_rows),
             "persisted_rows": content_rows(&persisted_rows),
+            "lowered_entities": &lowered.entities,
         },
         "edges": edges,
     });
     require_i64(&report["expected_actuals"]["content_rows_read_back"], 3)?;
+    require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
+    require_i64(&report["expected_actuals"]["lowered_artifact_count"], 3)?;
+    require_bool(
+        &report["expected_actuals"]["source_paths_are_editor_authored"],
+        true,
+    )?;
+    require_bool(
+        &report["expected_actuals"]["content_has_compiled_source_path"],
+        false,
+    )?;
     require_i64(&report["expected_actuals"]["skill_score_milli"], 844)?;
     require_i64(&report["expected_actuals"]["combined_score_milli"], 818)?;
     require_i64(&report["expected_actuals"]["reward_tier"], 4)?;
@@ -134,11 +163,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let read = run.write_report(&report)?;
     println!(
-        "ISSUE1047_SKILLED_REWARDS_FSV report={} bytes={} sha256={} rows={} skill={} rp={} combined={} effects={} map_true={} edges={}",
+        "ISSUE1047_SKILLED_REWARDS_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} skill={} rp={} combined={} effects={} map_true={} edges={}",
         read.path.display(),
         read.bytes.len(),
         read.sha256,
         read.json["expected_actuals"]["content_rows_read_back"],
+        read.json["expected_actuals"]["source_anchor_count"],
+        read.json["expected_actuals"]["source_paths_are_editor_authored"],
         read.json["expected_actuals"]["skill_score_milli"],
         read.json["expected_actuals"]["rp_quality_milli"],
         read.json["expected_actuals"]["combined_score_milli"],
@@ -167,6 +198,9 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
                 "database_sha256": row.database.sha256,
                 "source_path": row.source_path,
                 "surface_kind": row.payload["surface_kind"],
+                "lowering_artifact_id": row.lowering.artifact_id,
+                "lowering_fingerprint": row.lowering.fingerprint,
+                "lowering_hot_path_policy": row.lowering.hot_path_policy,
                 "built_in_map_required": row.payload["built_in_map_required"],
                 "grants_map_or_minimap": row.payload["grants_map_or_minimap"],
                 "grants_gps_markers": row.payload["grants_gps_markers"],

@@ -1,7 +1,6 @@
-use calyx_core::{Anchor, AnchorKind, AnchorValue};
 use litd_hash::sha256_hex;
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::{
     EngineError,
@@ -11,6 +10,7 @@ use crate::{
 use super::{
     InfernalAttritionPolicy, InfernalBossAgentPolicy, InfernalZonePolicy,
     RPG_WITHERING_RAID_PATH_SCHEMA, UndeathPolicy, WitheringRaidPathPolicy,
+    rpg_authored_payload_without_nulls, validate_rpg_authored_content_records,
     validate_withering_raid_path_policy,
 };
 
@@ -30,8 +30,12 @@ pub fn withering_raid_content_records(
             json!({
                 "schema": RPG_WITHERING_RAID_PATH_SCHEMA,
                 "source_issue": 1064,
+                "content_migration_issue": 1455,
+                "surface_kind": "withering_questline",
                 "questline": &policy.questline,
                 "built_in_map_required": false,
+                "grants_map_or_minimap": false,
+                "grants_gps_markers": false,
             }),
         )?,
         content_record(
@@ -41,9 +45,13 @@ pub fn withering_raid_content_records(
             json!({
                 "schema": RPG_WITHERING_RAID_PATH_SCHEMA,
                 "source_issue": 1064,
+                "content_migration_issue": 1455,
+                "surface_kind": "withering_raid",
                 "raid": &policy.raid,
                 "requires_faction_leader_order": policy.raid.faction_leader_order_required,
                 "built_in_map_required": false,
+                "grants_map_or_minimap": false,
+                "grants_gps_markers": false,
             }),
         )?,
         content_record(
@@ -53,9 +61,13 @@ pub fn withering_raid_content_records(
             json!({
                 "schema": RPG_WITHERING_RAID_PATH_SCHEMA,
                 "source_issue": 1064,
+                "content_migration_issue": 1455,
+                "surface_kind": "withering_item_of_power",
                 "target_faction_id": &policy.raid.target_faction_id,
                 "item_of_power": true,
+                "built_in_map_required": false,
                 "grants_map_or_minimap": false,
+                "grants_gps_markers": false,
                 "bypasses_withering_requirements": false,
             }),
         )?,
@@ -68,12 +80,22 @@ pub fn withering_raid_content_records(
             json!({
                 "schema": RPG_WITHERING_RAID_PATH_SCHEMA,
                 "source_issue": 1064,
+                "content_migration_issue": 1455,
+                "surface_kind": "withering_raid_phase",
                 "raid_id": &policy.raid.raid_id,
                 "phase": phase,
                 "built_in_map_required": false,
+                "grants_map_or_minimap": false,
+                "grants_gps_markers": false,
             }),
         )?);
     }
+    validate_rpg_authored_content_records(&records).map_err(|error| {
+        EngineError::RpgStatsInvalidConfig {
+            field: "withering_raid_path.authored_content".to_string(),
+            reason: error.to_string(),
+        }
+    })?;
     Ok(records)
 }
 
@@ -81,25 +103,20 @@ fn content_record(
     kind: EngineContentKind,
     id: &str,
     display_name: &str,
-    payload: serde_json::Value,
+    payload: Value,
 ) -> Result<EngineContentRecord, EngineError> {
+    let payload = rpg_authored_payload_without_nulls(payload);
     Ok(EngineContentRecord {
         kind,
         id: id.to_string(),
         display_name: display_name.to_string(),
-        payload: payload.clone(),
         source: EngineContentSource {
-            path: format!("rpg://withering_raid_path/{id}"),
-            author: "issue1064_withering_raid_path".to_string(),
+            path: format!("editor://rpg/ashen_reach/withering_raid_path/{id}"),
+            author: "editor_authoring.issue1455.withering_raid_path".to_string(),
             source_hash: serialize_sha256(&payload)?,
         },
-        anchors: vec![Anchor {
-            kind: AnchorKind::TestPass,
-            value: AnchorValue::Bool(true),
-            source: "issue1064_withering_raid_path".to_string(),
-            observed_at: 1_786_000_000,
-            confidence: 1.0,
-        }],
+        payload,
+        anchors: Vec::new(),
     })
 }
 

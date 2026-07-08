@@ -10,7 +10,8 @@ use crate::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
         SkilledPlayEvidence, SkilledPlayEvidenceKind, SkilledRewardCandidate, SkilledRewardKind,
-        SkilledRewardPolicy, evaluate_skilled_reward, skilled_reward_content_records,
+        SkilledRewardPolicy, evaluate_skilled_reward, persist_and_lower_rpg_authored_content,
+        skilled_reward_content_records, validate_rpg_authored_content_records,
         validate_skilled_reward_policy,
     },
 };
@@ -45,29 +46,54 @@ fn issue1047_persists_skilled_rewards_as_real_calyx_content() {
     let policy = SkilledRewardPolicy::ashen_reach_defaults();
     let readback = evaluate_skilled_reward(&policy, &candidate()).unwrap();
     let records = skilled_reward_content_records(&policy, &readback).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
     let (store, _database, _vault) = content_store("skilled");
-    let rows = records
-        .iter()
-        .map(|record| store.put_content(record).unwrap())
-        .collect::<Vec<_>>();
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
 
-    assert_eq!(rows.len(), 3);
-    assert!(rows.iter().any(|row| row.kind == EngineContentKind::Lore));
-    assert!(rows.iter().any(|row| row.kind == EngineContentKind::Story));
+    assert_eq!(validation.record_count, 3);
+    assert_eq!(lowered.row_count, 3);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
+    assert!(lowered.entities.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/skilled_rewards/")
+    }));
     assert!(
-        rows.iter()
+        lowered
+            .entities
+            .iter()
+            .all(|row| row.lowered_field_count > 0)
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| row.kind == EngineContentKind::Lore)
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| row.kind == EngineContentKind::Story)
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
             .any(|row| row.id == "reward.skill.immortal_boon.candidate.skill.morvane.1")
     );
     assert!(
-        rows.iter()
+        records
+            .iter()
             .all(|row| row.payload["built_in_map_required"] != true)
     );
     assert!(
-        rows.iter()
+        records
+            .iter()
             .all(|row| row.payload["grants_map_or_minimap"] != true)
     );
     assert!(
-        rows.iter()
+        records
+            .iter()
             .all(|row| row.payload["grants_gps_markers"] != true)
     );
 

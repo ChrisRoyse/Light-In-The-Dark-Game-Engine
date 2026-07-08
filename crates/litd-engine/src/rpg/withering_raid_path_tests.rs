@@ -12,6 +12,7 @@ use crate::{
         AttributeScores, InfernalAttritionPolicy, InfernalBossAgentPolicy, InfernalZonePolicy,
         MortalityCharacterState, MortalityPolicy, RPG_MORTALITY_SCHEMA, UndeadForm, UndeathPolicy,
         WitheringRaidPathPolicy, apply_withering, derive_withering_raid_path_readback,
+        persist_and_lower_rpg_authored_content, validate_rpg_authored_content_records,
         validate_withering_raid_path_policy, withering_raid_content_records,
         withering_request_from_raid_path,
     },
@@ -54,25 +55,49 @@ fn issue1064_persists_raid_path_as_real_calyx_content() {
     let path = WitheringRaidPathPolicy::ashen_reach_defaults();
     let records =
         withering_raid_content_records(&path, &undeath, &zones, &bosses, &attrition).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
     let (store, _database, _vault) = content_store("path");
-    let rows = records
-        .iter()
-        .map(|record| store.put_content(record).unwrap())
-        .collect::<Vec<_>>();
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
 
-    assert_eq!(rows.len(), 9);
-    assert!(rows.iter().any(|row| row.kind == EngineContentKind::Story));
+    assert_eq!(validation.record_count, 9);
+    assert_eq!(lowered.row_count, 9);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
+    assert!(lowered.entities.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/withering_raid_path/")
+    }));
     assert!(
-        rows.iter()
+        lowered
+            .entities
+            .iter()
+            .all(|row| row.lowered_field_count > 0)
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| row.kind == EngineContentKind::Story)
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
             .any(|row| row.id == "item.hollow_pact.rift_shard")
     );
     assert!(
-        rows.iter()
+        records
+            .iter()
             .all(|row| row.payload["built_in_map_required"] != true)
     );
     assert!(
-        rows.iter()
+        records
+            .iter()
             .all(|row| row.payload["grants_map_or_minimap"] != true)
+    );
+    assert!(
+        records
+            .iter()
+            .all(|row| row.payload["grants_gps_markers"] != true)
     );
 }
 
