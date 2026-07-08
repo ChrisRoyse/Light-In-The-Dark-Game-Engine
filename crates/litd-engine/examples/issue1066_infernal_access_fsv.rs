@@ -2,11 +2,14 @@ use std::fs;
 
 use litd_engine::{
     EngineError,
+    calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
+    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
     rpg::{
         CindermarkSource, InfernalAccessPolicy, InfernalAccessState, InfernalEntryPath,
         InfernalEntryRequest, InfernalEscapeAttempt, InfernalEscapeKind,
-        RPG_INFERNAL_ACCESS_SCHEMA, infernal_access_state_hash, resolve_infernal_entry,
+        RPG_INFERNAL_ACCESS_SCHEMA, infernal_access_content_records, infernal_access_state_hash,
+        persist_and_lower_rpg_authored_content, resolve_infernal_entry,
         resolve_infernal_escape_attempt, validate_infernal_access_policy,
         validate_infernal_access_state, validate_infernal_entry_request,
     },
@@ -25,6 +28,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let run = begin_issue_run("issue1066_infernal_access")?;
     let policy = InfernalAccessPolicy::ashen_reach_defaults();
     validate_infernal_access_policy(&policy)?;
+    let records = infernal_access_content_records(&policy)?;
+    let vault_dir = run.artifact_dir("calyx-vault")?;
+    let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
+    let store = EngineCalyxContentStore::new(database);
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
+    let content_readbacks = records
+        .iter()
+        .map(|record| store.get_content_for_editor(record.kind, &record.id))
+        .collect::<Result<Vec<_>, _>>()?;
+    let persisted_json = serde_json::to_string(&content_readbacks)?;
+    let content_has_map_or_gps_true = persisted_json.contains("\"built_in_map_required\":true")
+        || persisted_json.contains("\"grants_map_or_minimap\":true")
+        || persisted_json.contains("\"grants_gps_markers\":true");
+    let source_anchor_count = records
+        .iter()
+        .map(|record| record.anchors.len())
+        .sum::<usize>();
+    let source_paths_are_editor_authored = content_readbacks.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/infernal_access/")
+    });
+    let content_has_compiled_source_path = content_readbacks
+        .iter()
+        .any(|row| row.source_path.starts_with("rpg://"));
+    let lowered_artifact_count = content_readbacks
+        .iter()
+        .filter(|row| {
+            row.lowering.hot_path_policy == "frozen_fingerprinted_data_only"
+                && !row.lowering.fingerprint.is_empty()
+        })
+        .count();
 
     let earned = resolve_infernal_entry(&outside_state(None), &policy, &earned_request())?;
     let devil_brand =
@@ -68,6 +102,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "source_of_truth": {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
+            "calyx_vault_dir": vault_dir.display().to_string(),
             "sources": [
                 source_readback(WORLD_BIBLE_PATH)?,
                 source_readback(COSMOLOGY_PATH)?,
@@ -81,6 +116,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "expected_actuals": {
             "source_issue": 1066,
             "entry_rule_count": 5,
+            "calyx_content_rows": lowered.row_count,
+            "calyx_content_rows_read_back": content_readbacks.len(),
+            "source_anchor_count": source_anchor_count,
+            "source_paths_are_editor_authored": source_paths_are_editor_authored,
+            "content_has_compiled_source_path": content_has_compiled_source_path,
+            "lowered_artifact_count": lowered_artifact_count,
+            "content_has_map_or_gps_true": content_has_map_or_gps_true,
             "destination_circle": "threshold",
             "no_recall_inside": true,
             "built_in_map_required": false,
@@ -122,8 +164,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "teleport": teleport,
             "gate_portal": gate_portal,
         },
+        "calyx": {
+            "content_rows": content_rows(&content_readbacks),
+            "lowered_entities": &lowered.entities,
+        },
         "edges": edges,
     });
+    require_i64(&report["expected_actuals"]["calyx_content_rows"], 7)?;
+    require_i64(
+        &report["expected_actuals"]["calyx_content_rows_read_back"],
+        7,
+    )?;
+    require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
+    require_i64(&report["expected_actuals"]["lowered_artifact_count"], 7)?;
+    require_bool(
+        &report["expected_actuals"]["source_paths_are_editor_authored"],
+        true,
+    )?;
+    require_bool(
+        &report["expected_actuals"]["content_has_compiled_source_path"],
+        false,
+    )?;
+    require_bool(
+        &report["expected_actuals"]["content_has_map_or_gps_true"],
+        false,
+    )?;
     require_bool(&report["happy_path"]["earned_cindermark"]["granted"], true)?;
     require_i64(
         &report["happy_path"]["earned_cindermark"]["infernal_debt_after"],
@@ -149,7 +214,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1066_INFERNAL_ACCESS_FSV report={} bytes={} sha256={} entries={} recall_denied={} teleport_unchanged={} edges={}",
+        "ISSUE1066_INFERNAL_ACCESS_FSV report={} bytes={} sha256={} entries={} rows={} anchors={} editor_sources={} lowered={} map_true={} recall_denied={} teleport_unchanged={} edges={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -157,6 +222,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .as_array()
             .map(|rules| rules.len())
             .unwrap_or_default(),
+        readback.json["expected_actuals"]["calyx_content_rows_read_back"],
+        readback.json["expected_actuals"]["source_anchor_count"],
+        readback.json["expected_actuals"]["source_paths_are_editor_authored"],
+        readback.json["expected_actuals"]["lowered_artifact_count"],
+        readback.json["expected_actuals"]["content_has_map_or_gps_true"],
         readback.json["escape_denials"]["recall"]["denied"],
         readback.json["escape_denials"]["teleport"]["state_unchanged"],
         readback.json["edges"]
@@ -170,6 +240,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {
     let bytes = fs::read(path)?;
     Ok(json!({"path": path, "bytes": bytes.len(), "sha256": sha256_hex(&bytes)}))
+}
+
+fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
+    rows.iter()
+        .map(|row| {
+            json!({
+                "id": row.id,
+                "display_name": row.display_name,
+                "kind": row.kind,
+                "cx_id": row.cx_id,
+                "database_id": row.database.id,
+                "database_sha256": row.database.sha256,
+                "source_path": row.source_path,
+                "input_sha256": row.input_sha256,
+                "lowering_hot_path_policy": row.lowering.hot_path_policy,
+                "surface_kind": row.payload["surface_kind"],
+                "built_in_map_required": row.payload["built_in_map_required"],
+                "grants_map_or_minimap": row.payload["grants_map_or_minimap"],
+                "grants_gps_markers": row.payload["grants_gps_markers"],
+            })
+        })
+        .collect()
 }
 
 fn duplicate_rule_edge(policy: &InfernalAccessPolicy) -> Value {

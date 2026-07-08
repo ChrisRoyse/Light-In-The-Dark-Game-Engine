@@ -16,9 +16,10 @@ use crate::{
     rpg::{
         InfernalAccessPolicy, InfernalAttritionPolicy, InfernalBossAgentPolicy,
         InfernalDeepsPackagePolicy, InfernalRelicVaultPolicy, InfernalZonePolicy, UndeathPolicy,
-        WitheringRaidPathPolicy, derive_infernal_deeps_package, infernal_deeps_content_records,
-        persist_and_lower_rpg_authored_content, rpg_authored_payload_without_nulls,
-        validate_rpg_authored_content_records,
+        WitheringRaidPathPolicy, derive_infernal_deeps_package, infernal_access_content_records,
+        infernal_attrition_content_records, infernal_deeps_content_records,
+        infernal_zone_content_records, persist_and_lower_rpg_authored_content,
+        rpg_authored_payload_without_nulls, validate_rpg_authored_content_records,
     },
 };
 
@@ -63,6 +64,53 @@ fn issue1455_infernal_deeps_authored_records_persist_and_lower_per_surface() {
     assert!(lowered.entities.iter().any(|row| {
         row.kind == EngineContentKind::Item && row.surface_kind == "infernal_deeps_relic_vaults"
     }));
+}
+
+#[test]
+fn issue1455_infernal_access_zones_and_attrition_records_are_authored() {
+    let access =
+        infernal_access_content_records(&InfernalAccessPolicy::ashen_reach_defaults()).unwrap();
+    let attrition_policy = InfernalAttritionPolicy::ashen_reach_defaults();
+    let attrition = infernal_attrition_content_records(&attrition_policy).unwrap();
+    let zones = infernal_zone_content_records(
+        &InfernalZonePolicy::ashen_reach_defaults(),
+        &attrition_policy,
+    )
+    .unwrap();
+    let mut records = Vec::new();
+    records.extend(access);
+    records.extend(attrition);
+    records.extend(zones);
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
+    let (store, _vault) = content_store("infernal-access-zones-attrition");
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
+
+    assert_eq!(validation.record_count, 23);
+    assert_eq!(lowered.row_count, 23);
+    assert!(validation.all_editor_authored_sources);
+    assert!(validation.no_builtin_map_runtime);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
+    assert!(lowered.entities.iter().any(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/infernal_access/")
+            && row.surface_kind == "infernal_access_entry_rule"
+    }));
+    assert!(lowered.entities.iter().any(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/infernal_zones/")
+            && row.surface_kind == "infernal_zone_node"
+    }));
+    assert!(lowered.entities.iter().any(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/infernal_attrition/")
+            && row.surface_kind == "infernal_attrition_circle_profile"
+    }));
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .all(|row| row.lowered_field_count > 0)
+    );
 }
 
 #[test]

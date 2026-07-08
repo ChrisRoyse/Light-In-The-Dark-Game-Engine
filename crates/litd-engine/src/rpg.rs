@@ -72,10 +72,14 @@ mod immortals_types;
 mod immortals_validate;
 #[path = "rpg/infernal_access.rs"]
 mod infernal_access;
+#[path = "rpg/infernal_access_content.rs"]
+mod infernal_access_content;
 #[path = "rpg/infernal_access_types.rs"]
 mod infernal_access_types;
 #[path = "rpg/infernal_attrition.rs"]
 mod infernal_attrition;
+#[path = "rpg/infernal_attrition_content.rs"]
+mod infernal_attrition_content;
 #[path = "rpg/infernal_attrition_types.rs"]
 mod infernal_attrition_types;
 #[path = "rpg/infernal_boss_agents.rs"]
@@ -94,6 +98,8 @@ mod infernal_relic_vaults;
 mod infernal_relic_vaults_types;
 #[path = "rpg/infernal_zones.rs"]
 mod infernal_zones;
+#[path = "rpg/infernal_zones_content.rs"]
+mod infernal_zones_content;
 #[path = "rpg/infernal_zones_types.rs"]
 mod infernal_zones_types;
 #[path = "rpg/map_access.rs"]
@@ -172,8 +178,10 @@ pub use immortal_coembodiment_types::*;
 pub use immortals::*;
 pub use immortals_types::*;
 pub use infernal_access::*;
+pub use infernal_access_content::*;
 pub use infernal_access_types::*;
 pub use infernal_attrition::*;
+pub use infernal_attrition_content::*;
 pub use infernal_attrition_types::*;
 pub use infernal_boss_agents::*;
 pub use infernal_boss_agents_types::*;
@@ -183,6 +191,7 @@ pub use infernal_deeps_types::*;
 pub use infernal_relic_vaults::*;
 pub use infernal_relic_vaults_types::*;
 pub use infernal_zones::*;
+pub use infernal_zones_content::*;
 pub use infernal_zones_types::*;
 pub use map_access::*;
 pub use map_access_store::*;

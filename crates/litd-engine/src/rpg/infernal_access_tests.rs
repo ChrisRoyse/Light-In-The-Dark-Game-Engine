@@ -1,11 +1,21 @@
+use std::{
+    fs,
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
 use crate::{
     EngineError,
+    calyx_content::{EngineCalyxContentStore, EngineContentKind},
+    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
         CindermarkSource, InfernalAccessCostKind, InfernalAccessPolicy, InfernalAccessState,
         InfernalCircleId, InfernalEntryPath, InfernalEntryRequest, InfernalEscapeAttempt,
-        InfernalEscapeKind, RPG_INFERNAL_ACCESS_SCHEMA, infernal_access_state_hash,
-        resolve_infernal_entry, resolve_infernal_escape_attempt, validate_infernal_access_policy,
+        InfernalEscapeKind, RPG_INFERNAL_ACCESS_SCHEMA, infernal_access_content_records,
+        infernal_access_state_hash, persist_and_lower_rpg_authored_content, resolve_infernal_entry,
+        resolve_infernal_escape_attempt, validate_infernal_access_policy,
         validate_infernal_access_state, validate_infernal_entry_request,
+        validate_rpg_authored_content_records,
     },
 };
 
@@ -101,6 +111,51 @@ fn issue1066_recall_and_teleport_are_denied_inside_without_mutation() {
     assert_eq!(before, infernal_access_state_hash(&inside).unwrap());
     assert!(teleport.denied);
     assert!(teleport.state_unchanged);
+}
+
+#[test]
+fn issue1066_access_policy_persists_as_authored_calyx_content() {
+    let policy = InfernalAccessPolicy::ashen_reach_defaults();
+    let records = infernal_access_content_records(&policy).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
+    let (store, _database, _vault_dir) = content_store("access");
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
+    let rows = records
+        .iter()
+        .map(|record| {
+            store
+                .get_content_for_editor(record.kind, &record.id)
+                .unwrap()
+        })
+        .collect::<Vec<_>>();
+
+    assert_eq!(validation.record_count, 7);
+    assert_eq!(lowered.row_count, 7);
+    assert_eq!(rows.len(), 7);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
+    assert!(
+        rows.iter()
+            .all(|row| row.kind == EngineContentKind::Trigger)
+    );
+    assert!(rows.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/infernal_access/")
+    }));
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .all(|entity| entity.lowered_field_count > 0)
+    );
+    assert!(
+        rows.iter()
+            .any(|row| row.payload["surface_kind"] == "infernal_access_escape_denials")
+    );
+    assert!(rows.iter().all(|row| {
+        row.payload["built_in_map_required"] != true
+            && row.payload["grants_map_or_minimap"] != true
+            && row.payload["grants_gps_markers"] != true
+    }));
 }
 
 #[test]
@@ -240,6 +295,30 @@ fn escape(attempt_id: &str, kind: InfernalEscapeKind) -> InfernalEscapeAttempt {
         kind,
         declared_destination_id: "zone.galdmere.square".to_string(),
     }
+}
+
+fn content_store(label: &str) -> (EngineCalyxContentStore, EngineCalyxDatabase, PathBuf) {
+    let vault_dir = unique_vault_dir(label);
+    let database =
+        EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
+    (
+        crate::calyx_content_tests::default_fixture_content_store(database.clone(), label),
+        database,
+        vault_dir,
+    )
+}
+
+fn unique_vault_dir(label: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!(
+        "litd-issue1066-{label}-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let _ = fs::remove_dir_all(&root);
+    root
 }
 
 fn assert_code<T: std::fmt::Debug>(result: Result<T, EngineError>, code: &str) {

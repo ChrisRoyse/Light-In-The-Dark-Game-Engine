@@ -1,9 +1,18 @@
+use std::{
+    fs,
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
 use crate::{
     EngineError,
+    calyx_content::{EngineCalyxContentStore, EngineContentKind},
+    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
         InfernalAttritionPolicy, InfernalCircleId, InfernalHazardKind, InfernalZonePolicy,
-        derive_infernal_zone_topology, infernal_zone_policy_hash, validate_infernal_zone_policy,
-        zone_for_circle,
+        derive_infernal_zone_topology, infernal_zone_content_records, infernal_zone_policy_hash,
+        persist_and_lower_rpg_authored_content, validate_infernal_zone_policy,
+        validate_rpg_authored_content_records, zone_for_circle,
     },
 };
 
@@ -55,6 +64,58 @@ fn issue1067_each_zone_binds_to_attrition_hazards_mobs_rulers_and_resets() {
         InfernalHazardKind::DarkPressure
     );
     assert_eq!(topology.chain[6].hazard_kind, InfernalHazardKind::SoulDrain);
+}
+
+#[test]
+fn issue1067_zones_persist_as_authored_calyx_terrain_content() {
+    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let policy = InfernalZonePolicy::ashen_reach_defaults();
+    let records = infernal_zone_content_records(&policy, &attrition).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
+    let (store, _database, _vault_dir) = content_store("zones");
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
+    let rows = records
+        .iter()
+        .map(|record| {
+            store
+                .get_content_for_editor(record.kind, &record.id)
+                .unwrap()
+        })
+        .collect::<Vec<_>>();
+
+    assert_eq!(validation.record_count, 8);
+    assert_eq!(lowered.row_count, 8);
+    assert_eq!(rows.len(), 8);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
+    assert!(
+        rows.iter()
+            .all(|row| row.kind == EngineContentKind::Terrain)
+    );
+    assert!(rows.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/infernal_zones/")
+    }));
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .all(|entity| entity.lowered_field_count > 0)
+    );
+    assert!(
+        rows.iter()
+            .filter(|row| row.payload["surface_kind"] == "infernal_zone_node")
+            .count()
+            == 7
+    );
+    assert!(
+        rows.iter()
+            .any(|row| row.payload["surface_kind"] == "infernal_zone_topology_summary")
+    );
+    assert!(rows.iter().all(|row| {
+        row.payload["built_in_map_required"] != true
+            && row.payload["grants_map_or_minimap"] != true
+            && row.payload["grants_gps_markers"] != true
+    }));
 }
 
 #[test]
@@ -154,4 +215,28 @@ fn issue1067_zone_lookup_fails_closed_for_missing_circle() {
 fn assert_code<T: std::fmt::Debug>(result: Result<T, EngineError>, code: &str) {
     let error = result.unwrap_err();
     assert_eq!(error.code(), code);
+}
+
+fn content_store(label: &str) -> (EngineCalyxContentStore, EngineCalyxDatabase, PathBuf) {
+    let vault_dir = unique_vault_dir(label);
+    let database =
+        EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
+    (
+        crate::calyx_content_tests::default_fixture_content_store(database.clone(), label),
+        database,
+        vault_dir,
+    )
+}
+
+fn unique_vault_dir(label: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!(
+        "litd-issue1067-{label}-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let _ = fs::remove_dir_all(&root);
+    root
 }

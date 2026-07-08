@@ -1,11 +1,20 @@
+use std::{
+    fs,
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
 use crate::{
     EngineError,
+    calyx_content::{EngineCalyxContentStore, EngineContentKind},
+    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
         AttributeScores, InfernalAttritionPolicy, InfernalAttritionState, InfernalAttritionStep,
         InfernalCircleId, InfernalHazardKind, MortalityCharacterState, MortalityPolicy,
         RPG_INFERNAL_ATTRITION_SCHEMA, RPG_MORTALITY_SCHEMA, apply_infernal_attrition,
+        infernal_attrition_content_records, persist_and_lower_rpg_authored_content,
         validate_infernal_attrition_policy, validate_infernal_attrition_state,
-        validate_infernal_attrition_step,
+        validate_infernal_attrition_step, validate_rpg_authored_content_records,
     },
 };
 
@@ -128,6 +137,53 @@ fn issue1070_constitution_drain_to_three_is_permanent_death() {
 }
 
 #[test]
+fn issue1070_attrition_policy_persists_as_authored_calyx_content() {
+    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let records = infernal_attrition_content_records(&attrition).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
+    let (store, _database, _vault_dir) = content_store("attrition");
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
+    let rows = records
+        .iter()
+        .map(|record| {
+            store
+                .get_content_for_editor(record.kind, &record.id)
+                .unwrap()
+        })
+        .collect::<Vec<_>>();
+
+    assert_eq!(validation.record_count, 8);
+    assert_eq!(lowered.row_count, 8);
+    assert_eq!(rows.len(), 8);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
+    assert!(
+        rows.iter()
+            .all(|row| row.kind == EngineContentKind::Trigger)
+    );
+    assert!(rows.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/infernal_attrition/")
+    }));
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .all(|entity| entity.lowered_field_count > 0)
+    );
+    assert!(
+        rows.iter()
+            .filter(|row| row.payload["surface_kind"] == "infernal_attrition_circle_profile")
+            .count()
+            == 7
+    );
+    assert!(rows.iter().all(|row| {
+        row.payload["built_in_map_required"] != true
+            && row.payload["grants_map_or_minimap"] != true
+            && row.payload["grants_gps_markers"] != true
+    }));
+}
+
+#[test]
 fn issue1070_infernal_attrition_fails_closed_on_invalid_edges() {
     let mortality = MortalityPolicy::ashen_reach_defaults();
     let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
@@ -224,6 +280,30 @@ fn step(
         tick_count,
         mitigation_percent,
     }
+}
+
+fn content_store(label: &str) -> (EngineCalyxContentStore, EngineCalyxDatabase, PathBuf) {
+    let vault_dir = unique_vault_dir(label);
+    let database =
+        EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
+    (
+        crate::calyx_content_tests::default_fixture_content_store(database.clone(), label),
+        database,
+        vault_dir,
+    )
+}
+
+fn unique_vault_dir(label: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!(
+        "litd-issue1070-{label}-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let _ = fs::remove_dir_all(&root);
+    root
 }
 
 fn assert_code<T: std::fmt::Debug>(result: Result<T, EngineError>, code: &str) {
