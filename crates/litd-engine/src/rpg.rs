@@ -128,6 +128,8 @@ mod skilled_rewards_content;
 mod skilled_rewards_types;
 #[path = "rpg/themes.rs"]
 mod themes;
+#[path = "rpg/themes_content.rs"]
+mod themes_content;
 #[path = "rpg/themes_readback.rs"]
 mod themes_readback;
 #[path = "rpg/themes_types.rs"]
@@ -208,6 +210,7 @@ pub use skilled_rewards::*;
 pub use skilled_rewards_content::*;
 pub use skilled_rewards_types::*;
 pub use themes::*;
+pub use themes_content::*;
 pub use themes_types::*;
 pub use undeath::*;
 pub use undeath_content::*;

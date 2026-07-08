@@ -20,8 +20,10 @@ use crate::{
         infernal_access_content_records, infernal_attrition_content_records,
         infernal_deeps_content_records, infernal_zone_content_records,
         persist_and_lower_rpg_authored_content, race_spec_content_records,
-        rpg_authored_payload_without_nulls, validate_rpg_authored_content_records,
+        rpg_authored_payload_without_nulls, theme_content_records,
+        validate_rpg_authored_content_records,
     },
+    rpg_themes_test_fixture::{happy_catalog, happy_rules},
 };
 
 #[test]
@@ -134,6 +136,46 @@ fn issue1455_human_race_spec_record_is_authored() {
     assert_eq!(lowered.entities[0].surface_kind, "race_spec");
     assert_eq!(lowered.entities[0].kind, EngineContentKind::Unit);
     assert!(lowered.entities[0].lowered_field_count > 0);
+}
+
+#[test]
+fn issue1455_theme_catalog_records_are_authored() {
+    let records = theme_content_records(&happy_catalog(), &happy_rules()).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
+    let (store, _vault) = content_store("theme-catalog");
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
+
+    assert_eq!(validation.record_count, 17);
+    assert_eq!(lowered.row_count, 17);
+    assert!(validation.all_editor_authored_sources);
+    assert!(validation.no_builtin_map_runtime);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
+    assert!(lowered.entities.iter().any(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/themes/rules/")
+            && row.surface_kind == "theme_rules"
+    }));
+    assert!(lowered.entities.iter().any(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/themes/spheres/")
+            && row.surface_kind == "theme_sphere"
+    }));
+    assert!(lowered.entities.iter().any(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/themes/roles/")
+            && row.surface_kind == "role_theme"
+    }));
+    assert!(lowered.entities.iter().any(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/themes/religions/")
+            && row.surface_kind == "religion_theme"
+    }));
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .all(|row| row.lowered_field_count > 0)
+    );
 }
 
 #[test]
