@@ -368,5 +368,3 @@ fn node(
 pub(crate) fn v(x: i32, y: i32, z: i32) -> FixedVec3 {
     FixedVec3::from_i32s(x, y, z)
 }
-
-fn main() {}

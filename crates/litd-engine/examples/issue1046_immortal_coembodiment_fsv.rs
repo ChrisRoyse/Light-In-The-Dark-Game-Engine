@@ -1,4 +1,4 @@
-#[path = "issue964_themes_fixture.rs"]
+#[path = "fixtures/issue964_themes_fixture.rs"]
 #[allow(dead_code)]
 mod issue964_themes_fixture;
 

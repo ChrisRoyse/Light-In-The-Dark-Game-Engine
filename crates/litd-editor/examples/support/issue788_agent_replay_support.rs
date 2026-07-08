@@ -26,9 +26,6 @@ use litd_engine::{
 };
 use serde_json::{Value, json};
 
-#[path = "issue788_agent_replay_world.rs"]
-mod issue788_agent_replay_world;
-
 use crate::issue788_agent_replay_world::{Issue788Unit, Issue788World};
 
 pub(crate) fn write_agent_state(
@@ -497,5 +494,3 @@ fn node(
 fn pos(value: [i32; 3]) -> FixedVec3 {
     FixedVec3::from_i32s(value[0], value[1], value[2])
 }
-
-fn main() {}

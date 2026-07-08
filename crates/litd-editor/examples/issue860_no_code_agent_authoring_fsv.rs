@@ -13,6 +13,7 @@ use litd_engine::{
 use litd_hash::sha256_hex;
 use serde_json::json;
 
+#[path = "support/issue860_no_code_agent_authoring_support.rs"]
 mod issue860_no_code_agent_authoring_support;
 use issue860_no_code_agent_authoring_support::{
     author_request, call_author_agent, controller_summary, duel_sim, edge_report, line_navmesh,

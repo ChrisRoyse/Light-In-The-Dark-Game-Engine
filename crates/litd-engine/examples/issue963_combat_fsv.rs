@@ -1,4 +1,4 @@
-#[path = "issue963_combat_fixture.rs"]
+#[path = "fixtures/issue963_combat_fixture.rs"]
 mod issue963_combat_fixture;
 
 use issue963_combat_fixture::{

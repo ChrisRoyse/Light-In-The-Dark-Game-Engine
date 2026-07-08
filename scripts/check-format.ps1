@@ -143,6 +143,12 @@ foreach ($packageName in $calyxPackages) {
     }
 }
 
+$steps += [PSCustomObject]@{
+    Name = "gameeditor-all-targets"
+    WorkingDirectory = $repoRoot
+    Args = @("check", "--workspace", "--all-targets")
+}
+
 Write-Host "FORMAT_GATE_SOURCE_OF_TRUTH manifests=$gameEditorManifest,$calyxManifest mode=$(if ($Write) { 'write' } else { 'check' })"
 Write-Host "FORMAT_GATE_CALYX_PACKAGES count=$($calyxPackages.Count) names=$($calyxPackages -join ',')"
 

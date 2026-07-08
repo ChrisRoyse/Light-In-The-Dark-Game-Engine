@@ -15,6 +15,7 @@ use litd_editor::{
 };
 use serde_json::{Value, json};
 
+#[path = "support/editor_starter_templates_issue858_fsv_support.rs"]
 mod editor_starter_templates_issue858_fsv_support;
 
 use editor_starter_templates_issue858_fsv_support::{

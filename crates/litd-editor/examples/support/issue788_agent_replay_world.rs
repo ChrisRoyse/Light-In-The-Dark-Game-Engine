@@ -133,5 +133,3 @@ fn read_world_source(path: &Path) -> Result<Issue788WorldReadback, Box<dyn std::
         world,
     })
 }
-
-fn main() {}

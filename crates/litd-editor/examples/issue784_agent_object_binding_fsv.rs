@@ -13,6 +13,7 @@ use litd_engine::{
 };
 use serde_json::json;
 
+#[path = "support/issue784_agent_object_binding_support.rs"]
 mod issue784_agent_object_binding_support;
 use issue784_agent_object_binding_support::{
     controller_summary, duel_sim, edge_agent_death, edge_illegal_order, edge_no_decision,

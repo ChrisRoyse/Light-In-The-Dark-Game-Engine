@@ -8,7 +8,8 @@ use litd_engine::{
         font::{FontAtlasBuildRequest, reference_windows_font_path},
         ui::{
             FloatingText, FogOfWarGrid, FontAtlas, HudLayoutPreset, HudRegionKind, HudWidget,
-            HudWidgetKind, MinimapConfig, MinimapMarker, TextRun, UI_RENDER_WGSL, UiRect,
+            HudWidgetKind, MapOverlayMarkerKind, MapOverlayMarkerSource, MapOverlayPolicy,
+            MapOverlayPolicyMode, MinimapConfig, MinimapMarker, TextRun, UI_RENDER_WGSL, UiRect,
             UiRenderInputs, UiRenderSettings, VisionSource, build_ui_render_plan,
             reference_hud_layout,
         },
@@ -90,19 +91,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             world_bounds: world,
             rect_px: layout.minimap_rect_px,
         },
+        overlay_policy: MapOverlayPolicy::runtime_strategy_minimap(),
         markers: vec![
             marker(
                 "hero",
+                MapOverlayMarkerKind::PlayerPosition,
                 Vec3::new(0.0, 0.0, 0.0),
                 Vec4::new(0.2, 0.8, 1.0, 1.0),
             ),
             marker(
                 "enemy",
+                MapOverlayMarkerKind::Danger,
                 Vec3::new(32.0, 0.0, -24.0),
                 Vec4::new(1.0, 0.1, 0.1, 1.0),
             ),
             marker(
                 "gold",
+                MapOverlayMarkerKind::Resource,
                 Vec3::new(-40.0, 0.0, 28.0),
                 Vec4::new(1.0, 0.8, 0.2, 1.0),
             ),
@@ -131,6 +136,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ))?
     .atlas;
     let plan = build_ui_render_plan(settings, &atlas, inputs)?;
+    let viewport_rect = plan
+        .minimap
+        .viewport_rect_px
+        .ok_or("strategy minimap should include a viewport rectangle")?;
     let invalid_config_code = match invalid_probe() {
         Err(err @ EngineError::UiRenderInvalidConfig { .. }) => err.code(),
         other => panic!("expected UiRenderInvalidConfig, got {other:?}"),
@@ -175,10 +184,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             command_bar.min.y,
             command_bar.max.x,
             command_bar.max.y,
-            plan.minimap.viewport_rect_px.min.x,
-            plan.minimap.viewport_rect_px.min.y,
-            plan.minimap.viewport_rect_px.max.x,
-            plan.minimap.viewport_rect_px.max.y,
+            viewport_rect.min.x,
+            viewport_rect.min.y,
+            viewport_rect.max.x,
+            viewport_rect.max.y,
             plan.fog.hidden,
             plan.fog.explored,
             plan.fog.visible,
@@ -192,9 +201,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn marker(id: &str, world_position: Vec3, color: Vec4) -> MinimapMarker {
+fn marker(
+    id: &str,
+    kind: MapOverlayMarkerKind,
+    world_position: Vec3,
+    color: Vec4,
+) -> MinimapMarker {
     MinimapMarker {
         id: id.to_string(),
+        kind,
+        source: MapOverlayMarkerSource::StrategyRuntime,
+        allowed_policy: MapOverlayPolicyMode::RuntimeStrategyMinimap,
         world_position,
         color,
         radius_px: 4.0,

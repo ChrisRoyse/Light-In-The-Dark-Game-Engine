@@ -1,4 +1,4 @@
-#[path = "issue961_ability_fixture.rs"]
+#[path = "fixtures/issue961_ability_fixture.rs"]
 mod issue961_ability_fixture;
 
 use issue961_ability_fixture::{

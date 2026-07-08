@@ -13,7 +13,9 @@ use litd_engine::{
 use litd_hash::sha256_hex;
 use serde_json::json;
 
+#[path = "support/issue788_agent_replay_support.rs"]
 mod issue788_agent_replay_support;
+#[path = "support/issue788_agent_replay_world.rs"]
 mod issue788_agent_replay_world;
 use issue788_agent_replay_support::{
     controller_summary, edge_agent_death, edge_illegal_order, edge_no_decision,

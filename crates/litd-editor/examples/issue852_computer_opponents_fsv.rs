@@ -6,6 +6,7 @@ use litd_engine::{
 };
 use serde_json::json;
 
+#[path = "support/issue852_computer_opponents_support.rs"]
 mod issue852_computer_opponents_support;
 use issue852_computer_opponents_support::{
     controller_summary, duel_sim, edge_dead_opponent, edge_duplicate_player, edge_forbidden_chase,

@@ -1,4 +1,4 @@
-#[path = "issue962_advancement_fixture.rs"]
+#[path = "fixtures/issue962_advancement_fixture.rs"]
 mod issue962_advancement_fixture;
 
 use issue962_advancement_fixture::{

@@ -1,4 +1,4 @@
-#[path = "issue964_themes_fixture.rs"]
+#[path = "fixtures/issue964_themes_fixture.rs"]
 mod issue964_themes_fixture;
 
 use issue964_themes_fixture::{
