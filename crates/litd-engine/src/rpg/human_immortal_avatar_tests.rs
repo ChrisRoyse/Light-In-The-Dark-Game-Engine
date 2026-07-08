@@ -17,7 +17,8 @@ use crate::{
         ImmortalEvaluationInput, ImmortalRules, ImmortalSignal, ImmortalSignalKind,
         RPG_IMMORTAL_SCHEMA, compose_immortal_coembodiment_session, evaluate_immortal_signal,
         human_immortal_avatar_content_records, lower_human_immortal_avatar_session,
-        validate_human_immortal_avatar_policy, validate_human_immortal_avatar_readback,
+        persist_and_lower_rpg_authored_content, validate_human_immortal_avatar_policy,
+        validate_human_immortal_avatar_readback, validate_rpg_authored_content_records,
     },
     rpg_themes_test_fixture::{happy_catalog, happy_input, happy_rules},
     sim_order::SimOrderSourceKind,
@@ -59,28 +60,44 @@ fn issue1045_persists_avatar_audit_and_effect_rows_without_map_hud() {
     let readback =
         lower_human_immortal_avatar_session(&policy, &avatar_session(), &coembodiment()).unwrap();
     let records = human_immortal_avatar_content_records(&policy, &readback).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
     let (store, _database, _vault) = content_store("human-immortal-avatar");
-    let rows = records
-        .iter()
-        .map(|record| store.put_content(record).unwrap())
-        .collect::<Vec<_>>();
-    let payload_json = serde_json::to_string(&rows).unwrap();
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
+    let payload_json = serde_json::to_string(&records).unwrap();
 
-    assert_eq!(rows.len(), 11);
+    assert_eq!(validation.record_count, 11);
+    assert_eq!(lowered.row_count, 11);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
+    assert!(lowered.entities.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/human_immortal_avatar/")
+    }));
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .all(|row| row.lowered_field_count > 0)
+    );
     assert_eq!(
-        rows.iter()
+        lowered
+            .entities
+            .iter()
             .filter(|row| row.kind == EngineContentKind::Agent)
             .count(),
         1
     );
     assert_eq!(
-        rows.iter()
+        lowered
+            .entities
+            .iter()
             .filter(|row| row.kind == EngineContentKind::Story)
             .count(),
         1
     );
     assert_eq!(
-        rows.iter()
+        lowered
+            .entities
+            .iter()
             .filter(|row| row.kind == EngineContentKind::Trigger)
             .count(),
         9

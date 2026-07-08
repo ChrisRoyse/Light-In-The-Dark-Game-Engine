@@ -1,7 +1,6 @@
-use calyx_core::{Anchor, AnchorKind, AnchorValue};
 use litd_hash::sha256_hex;
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::{
     EngineError,
@@ -10,7 +9,8 @@ use crate::{
 
 use super::{
     HumanImmortalAvatarEffect, HumanImmortalAvatarPolicy, HumanImmortalAvatarReadback,
-    RPG_HUMAN_IMMORTAL_AVATAR_SCHEMA, validate_human_immortal_avatar_readback,
+    RPG_HUMAN_IMMORTAL_AVATAR_SCHEMA, rpg_authored_payload_without_nulls,
+    validate_human_immortal_avatar_readback, validate_rpg_authored_content_records,
 };
 
 pub fn human_immortal_avatar_content_records(
@@ -26,6 +26,7 @@ pub fn human_immortal_avatar_content_records(
             json!({
                 "schema": RPG_HUMAN_IMMORTAL_AVATAR_SCHEMA,
                 "source_issue": 1045,
+                "content_migration_issue": 1455,
                 "surface_kind": "human_immortal_avatar_session",
                 "readback": readback,
                 "built_in_map_required": false,
@@ -40,6 +41,7 @@ pub fn human_immortal_avatar_content_records(
             json!({
                 "schema": RPG_HUMAN_IMMORTAL_AVATAR_SCHEMA,
                 "source_issue": 1045,
+                "content_migration_issue": 1455,
                 "surface_kind": "human_immortal_avatar_audit_ledger",
                 "session_id": readback.session_id,
                 "admin_id": readback.admin_id,
@@ -55,6 +57,12 @@ pub fn human_immortal_avatar_content_records(
     for effect in &readback.lowered_effects {
         records.push(effect_record(effect)?);
     }
+    validate_rpg_authored_content_records(&records).map_err(|error| {
+        EngineError::RpgImmortalInvalidConfig {
+            field: "human_immortal_avatar.authored_content".to_string(),
+            reason: error.to_string(),
+        }
+    })?;
     Ok(records)
 }
 
@@ -66,6 +74,7 @@ fn effect_record(effect: &HumanImmortalAvatarEffect) -> Result<EngineContentReco
         json!({
             "schema": RPG_HUMAN_IMMORTAL_AVATAR_SCHEMA,
             "source_issue": 1045,
+            "content_migration_issue": 1455,
             "surface_kind": "human_immortal_avatar_effect",
             "effect": effect,
             "built_in_map_required": false,
@@ -79,34 +88,20 @@ fn content_record(
     kind: EngineContentKind,
     id: &str,
     display_name: &str,
-    payload: serde_json::Value,
+    payload: Value,
 ) -> Result<EngineContentRecord, EngineError> {
+    let payload = rpg_authored_payload_without_nulls(payload);
     Ok(EngineContentRecord {
         kind,
         id: id.to_string(),
         display_name: display_name.to_string(),
-        payload: payload.clone(),
         source: EngineContentSource {
-            path: format!("rpg://human_immortal_avatar/{id}"),
-            author: "issue1045_human_immortal_avatar".to_string(),
+            path: format!("editor://rpg/ashen_reach/human_immortal_avatar/{id}"),
+            author: "editor_authoring.issue1455.human_immortal_avatar".to_string(),
             source_hash: serialize_sha256(&payload)?,
         },
-        anchors: vec![
-            Anchor {
-                kind: AnchorKind::TestPass,
-                value: AnchorValue::Bool(true),
-                source: "issue1045_human_immortal_avatar".to_string(),
-                observed_at: 1_786_000_000,
-                confidence: 1.0,
-            },
-            Anchor {
-                kind: AnchorKind::StyleHold,
-                value: AnchorValue::Text("acquired_maps_only".to_string()),
-                source: "issue944_acquired_maps_only".to_string(),
-                observed_at: 1_786_000_000,
-                confidence: 1.0,
-            },
-        ],
+        payload,
+        anchors: Vec::new(),
     })
 }
 

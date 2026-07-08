@@ -15,7 +15,8 @@ use crate::{
         ImmortalEmbodimentDriver, ImmortalEvaluationInput, ImmortalRules, ImmortalSignal,
         ImmortalSignalKind, RPG_IMMORTAL_SCHEMA, compose_immortal_coembodiment_session,
         evaluate_immortal_signal, immortal_coembodiment_content_records,
-        validate_immortal_coembodiment_policy,
+        persist_and_lower_rpg_authored_content, validate_immortal_coembodiment_policy,
+        validate_rpg_authored_content_records,
     },
     rpg_themes_test_fixture::{happy_catalog, happy_input, happy_rules},
 };
@@ -46,20 +47,32 @@ fn issue1046_persists_coembodiment_session_as_calyx_agent_content() {
     let policy = ImmortalCoembodimentPolicy::ashen_reach_defaults();
     let readback = compose_immortal_coembodiment_session(&policy, &session()).unwrap();
     let records = immortal_coembodiment_content_records(&policy, &readback).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
     let (store, _database, _vault) = content_store("immortal-coembodiment");
-    let rows = records
-        .iter()
-        .map(|record| store.put_content(record).unwrap())
-        .collect::<Vec<_>>();
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
 
-    assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].kind, EngineContentKind::Agent);
-    assert_eq!(rows[0].id, "session.immortal.luminara.coembody.1");
-    assert_eq!(rows[0].payload["readback"]["public_identity"], "Luminara");
-    assert_eq!(rows[0].payload["readback"]["handoff_count"], 1);
-    assert_ne!(rows[0].payload["built_in_map_required"], true);
-    assert_ne!(rows[0].payload["grants_map_or_minimap"], true);
-    assert_ne!(rows[0].payload["grants_gps_markers"], true);
+    assert_eq!(validation.record_count, 1);
+    assert_eq!(lowered.row_count, 1);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
+    assert_eq!(lowered.entities[0].kind, EngineContentKind::Agent);
+    assert_eq!(
+        lowered.entities[0].id,
+        "session.immortal.luminara.coembody.1"
+    );
+    assert!(
+        lowered.entities[0]
+            .source_path
+            .starts_with("editor://rpg/ashen_reach/immortal_coembodiment/")
+    );
+    assert!(lowered.entities[0].lowered_field_count > 0);
+    assert_eq!(
+        records[0].payload["readback"]["public_identity"],
+        "Luminara"
+    );
+    assert_eq!(records[0].payload["readback"]["handoff_count"], 1);
+    assert_ne!(records[0].payload["built_in_map_required"], true);
+    assert_ne!(records[0].payload["grants_map_or_minimap"], true);
+    assert_ne!(records[0].payload["grants_gps_markers"], true);
 }
 
 #[test]
