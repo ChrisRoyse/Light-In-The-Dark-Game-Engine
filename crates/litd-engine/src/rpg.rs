@@ -48,6 +48,14 @@ mod hall_of_remembered;
 mod hall_of_remembered_content;
 #[path = "rpg/hall_of_remembered_types.rs"]
 mod hall_of_remembered_types;
+#[path = "rpg/human_immortal_avatar.rs"]
+mod human_immortal_avatar;
+#[path = "rpg/human_immortal_avatar_content.rs"]
+mod human_immortal_avatar_content;
+#[path = "rpg/human_immortal_avatar_support.rs"]
+mod human_immortal_avatar_support;
+#[path = "rpg/human_immortal_avatar_types.rs"]
+mod human_immortal_avatar_types;
 #[path = "rpg/immortal_coembodiment.rs"]
 mod immortal_coembodiment;
 #[path = "rpg/immortal_coembodiment_content.rs"]
@@ -148,6 +156,9 @@ pub use faction_leaders_types::*;
 pub use hall_of_remembered::*;
 pub use hall_of_remembered_content::*;
 pub use hall_of_remembered_types::*;
+pub use human_immortal_avatar::*;
+pub use human_immortal_avatar_content::*;
+pub use human_immortal_avatar_types::*;
 pub use immortal_coembodiment::*;
 pub use immortal_coembodiment_content::*;
 pub use immortal_coembodiment_types::*;
