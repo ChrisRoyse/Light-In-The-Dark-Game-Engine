@@ -94,9 +94,10 @@ fn content_assay_measures_and_persists_sufficiency() {
     let database =
         EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
     let store = fixture_content_store(database.clone(), "assay", 10);
+    let sample_count = MIN_ASSAY_SAMPLES * 2;
     let mut readbacks = Vec::new();
     let mut labels = Vec::new();
-    for idx in 0..MIN_ASSAY_SAMPLES {
+    for idx in 0..sample_count {
         let positive = idx % 2 == 0;
         let mut record = content(EngineContentKind::Story, &format!("story-assay-{idx:02}"));
         record.payload = json!({
@@ -116,12 +117,18 @@ fn content_assay_measures_and_persists_sufficiency() {
             .unwrap();
     let loaded = read_engine_content_assay(&database, "issue1456-fixture-assay").unwrap();
 
-    assert_eq!(stored.report.sample_count, MIN_ASSAY_SAMPLES);
-    assert_eq!(stored.report.positive_count, MIN_ASSAY_SAMPLES / 2);
-    assert_eq!(stored.report.negative_count, MIN_ASSAY_SAMPLES / 2);
+    assert_eq!(stored.report.sample_count, sample_count);
+    assert_eq!(stored.report.positive_count, sample_count / 2);
+    assert_eq!(stored.report.negative_count, sample_count / 2);
     assert_eq!(stored.report.assayed_dense_lenses, 10);
     assert_eq!(stored.report.sufficiency_state, "measured");
-    assert_eq!(stored.report.ensemble.n_samples, MIN_ASSAY_SAMPLES);
+    assert_eq!(stored.report.ensemble.n_samples, sample_count);
+    assert_eq!(
+        stored.report.ensemble.a37_diversity.status,
+        calyx_assay::A37_DIVERSITY_GATE_PASSED
+    );
+    assert!(stored.report.ensemble.a37_diversity.no_collapse_pass);
+    assert_eq!(stored.report.ensemble.keep_count, 10);
     assert_eq!(
         loaded.report.ensemble.sufficiency,
         stored.report.ensemble.sufficiency
@@ -136,6 +143,48 @@ fn content_assay_measures_and_persists_sufficiency() {
         stored.report.ensemble.panel_bits,
         vault_dir.display(),
         loaded.database.sha256
+    );
+}
+
+#[test]
+fn content_assay_rejects_a37_diagnostic_only() {
+    let vault_dir = unique_vault_dir("assay-collapsed");
+    let database =
+        EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
+    let store = fixture_content_store(database.clone(), "assay-collapsed", 10);
+    let mut readbacks = Vec::new();
+    let mut labels = Vec::new();
+    for idx in 0..MIN_ASSAY_SAMPLES {
+        let positive = idx % 2 == 0;
+        let mut record = content(
+            EngineContentKind::Story,
+            &format!("story-collapsed-{idx:02}"),
+        );
+        record.payload = json!({
+            "id": record.id,
+            "kind": "story",
+            "known_value": if positive { 4 } else { 2 },
+            "expected_value": if positive { 4 } else { 2 },
+            "assay_positive": positive,
+            "assay_text": if positive { "same lens signal protects" } else { "same lens signal harms" }
+        });
+        labels.push(positive);
+        readbacks.push(store.put_content(&record).unwrap());
+    }
+
+    match store_engine_content_assay(&database, "issue1478-collapsed-assay", &readbacks, &labels) {
+        Err(EngineCalyxContentError::Measurement { phase, reason }) => {
+            assert_eq!(phase, "a37_gate");
+            assert!(reason.contains("status=diagnostic_only"));
+            assert!(reason.contains("no_collapse_pass=false"));
+        }
+        other => panic!("expected A37 diagnostic-only failure, got {other:?}"),
+    }
+
+    println!(
+        "issue1478_a37_diagnostic_only_rejected samples={} vault={}",
+        readbacks.len(),
+        vault_dir.display()
     );
 }
 
@@ -256,7 +305,16 @@ impl Lens for FixtureLearnedLens {
             .collect::<Vec<_>>();
         let text = std::str::from_utf8(&input.bytes).unwrap_or_default();
         let signal_dim = self.salt as usize % data.len();
-        if text.contains("\"assay_positive\":true") {
+        if let Some(sample_index) = assay_sample_index(text) {
+            data.fill(0.001);
+            if (sample_index / 2) % 10 == self.salt as usize % 10 {
+                data[signal_dim] = if text.contains("\"assay_positive\":true") {
+                    8.0
+                } else {
+                    -8.0
+                };
+            }
+        } else if text.contains("\"assay_positive\":true") {
             data[signal_dim] += 2.0;
         } else if text.contains("\"assay_positive\":false") {
             data[signal_dim] -= 2.0;
@@ -270,6 +328,12 @@ impl Lens for FixtureLearnedLens {
             data,
         })
     }
+}
+
+fn assay_sample_index(text: &str) -> Option<usize> {
+    let marker = "story-assay-";
+    let start = text.find(marker)? + marker.len();
+    text.get(start..start + 2)?.parse().ok()
 }
 
 fn fixture_panel_state(lens_count: usize) -> VaultPanelState {

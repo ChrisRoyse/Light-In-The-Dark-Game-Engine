@@ -1,6 +1,8 @@
 use std::collections::BTreeSet;
 
-use calyx_assay::{EnsembleCard, EnsembleConfig, EnsembleLensInput, ensemble_card};
+use calyx_assay::{
+    A37_DIVERSITY_GATE_PASSED, EnsembleCard, EnsembleConfig, EnsembleLensInput, ensemble_card,
+};
 use calyx_core::{Modality, SlotId, SlotVector};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -65,6 +67,7 @@ pub fn store_engine_content_assay(
             ),
         }
     })?;
+    validate_a37_gate(&ensemble)?;
     let first = &readbacks[0].measurement;
     let report = EngineContentAssayReport {
         schema: ENGINE_CALYX_CONTENT_ASSAY_SCHEMA.to_string(),
@@ -96,7 +99,11 @@ pub fn store_engine_content_assay(
             "assay_id": assay_id,
             "sample_count": report.sample_count,
             "assayed_dense_lenses": report.assayed_dense_lenses,
-            "sufficient": report.ensemble.sufficient
+            "sufficient": report.ensemble.sufficient,
+            "a37_status": report.ensemble.a37_diversity.status,
+            "a37_no_collapse_pass": report.ensemble.a37_diversity.no_collapse_pass,
+            "a37_keep_count": report.ensemble.keep_count,
+            "a37_park_count": report.ensemble.park_count
         }),
     );
     let database_readback = database.put_record(&record)?;
@@ -253,10 +260,43 @@ fn parse_assay_readback(
     if report.sufficiency_state != "measured" {
         return invalid_assay("sufficiency_state", "assay sufficiency was not measured");
     }
+    validate_a37_gate(&report.ensemble)?;
     Ok(EngineContentAssayReadback {
         schema: ENGINE_CALYX_CONTENT_ASSAY_SCHEMA.to_string(),
         database,
         report,
+    })
+}
+
+fn validate_a37_gate(ensemble: &EnsembleCard) -> Result<(), EngineCalyxContentError> {
+    let gate = &ensemble.a37_diversity;
+    if gate.status == A37_DIVERSITY_GATE_PASSED
+        && gate.family_span_pass
+        && gate.redundancy_bound_pass
+        && gate.no_collapse_pass
+    {
+        return Ok(());
+    }
+    Err(EngineCalyxContentError::Measurement {
+        phase: "a37_gate".to_string(),
+        reason: format!(
+            "A37 content assay refused: status={} family_span_pass={} redundancy_bound_pass={} no_collapse_pass={} content_lens_count={} association_family_count={} n_eff={:.6} n_eff_floor={:.6} mean_pairwise_corr={:.6} mean_pairwise_nmi={:.6} min_marginal_bits={:.6} sum_unique_pid_bits={:.6} keep_count={} park_count={} retire_count={}",
+            gate.status,
+            gate.family_span_pass,
+            gate.redundancy_bound_pass,
+            gate.no_collapse_pass,
+            gate.content_lens_count,
+            gate.association_family_count,
+            gate.n_eff,
+            gate.n_eff_floor,
+            gate.mean_pairwise_corr,
+            gate.mean_pairwise_nmi,
+            gate.min_marginal_bits,
+            gate.sum_unique_pid_bits,
+            ensemble.keep_count,
+            ensemble.park_count,
+            ensemble.retire_count
+        ),
     })
 }
 
