@@ -1,0 +1,172 @@
+use std::{
+    fs,
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use crate::{
+    EngineError,
+    calyx_content::{EngineCalyxContentStore, EngineContentKind},
+    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
+    rpg::{
+        InfernalAccessPolicy, InfernalAttritionPolicy, InfernalBossAgentPolicy,
+        InfernalDeepsPackagePolicy, InfernalRelicVaultPolicy, InfernalZonePolicy, UndeathPolicy,
+        WitheringRaidPathPolicy, derive_infernal_deeps_package, infernal_deeps_content_records,
+        validate_infernal_deeps_package_policy,
+    },
+};
+
+#[test]
+fn issue1063_aggregate_covers_infernal_deeps_parent_contract() {
+    let (package, access, attrition, zones, bosses, relics, withering, undeath) = policies();
+    let readback = derive_infernal_deeps_package(
+        &package, &access, &attrition, &zones, &bosses, &relics, &withering, &undeath,
+    )
+    .unwrap();
+
+    assert_eq!(readback.source_issue, 1063);
+    assert!(readback.ordered_hell_not_outer_dark);
+    assert!(readback.group_required);
+    assert!(readback.no_recall_inside);
+    assert_eq!(readback.access_path_count, 5);
+    assert_eq!(readback.denied_escape_kind_count, 5);
+    assert_eq!(readback.zone_count, 7);
+    assert_eq!(readback.hazard_kind_count, 3);
+    assert_eq!(readback.boss_count, 7);
+    assert_eq!(
+        readback.apex_agent_id,
+        "agent.infernal.obsidian_throne.maldrithax"
+    );
+    assert_eq!(readback.relic_vault_count, 2);
+    assert_eq!(readback.hellforged_item_count, 6);
+    assert_eq!(readback.world_finite_item_total, 6);
+    assert_eq!(readback.highest_power_rating_milli, 1000);
+    assert_eq!(readback.withering_raid_phase_count, 6);
+    assert_eq!(readback.withering_minimum_party_size, 8);
+    assert!(readback.wailing_tombs_reagent_source);
+    assert!(readback.throne_road_relic_vault_source);
+    assert!(!readback.built_in_map_required);
+    assert!(!readback.grants_map_or_minimap);
+    assert!(!readback.grants_gps_markers);
+}
+
+#[test]
+fn issue1063_persists_parent_package_as_calyx_content() {
+    let (package, access, attrition, zones, bosses, relics, withering, undeath) = policies();
+    let readback = derive_infernal_deeps_package(
+        &package, &access, &attrition, &zones, &bosses, &relics, &withering, &undeath,
+    )
+    .unwrap();
+    let records = infernal_deeps_content_records(&package, &readback).unwrap();
+    let (store, _database, _vault) = content_store("infernal-deeps");
+    let rows = records
+        .iter()
+        .map(|record| store.put_content(record).unwrap())
+        .collect::<Vec<_>>();
+
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].kind, EngineContentKind::Lore);
+    assert_eq!(rows[0].id, "server.ashen_reach.infernal_deeps.package");
+    assert_eq!(rows[0].payload["readback"]["zone_count"], 7);
+    assert_eq!(rows[0].payload["readback"]["hellforged_item_count"], 6);
+    assert_ne!(rows[0].payload["built_in_map_required"], true);
+    assert_ne!(rows[0].payload["grants_map_or_minimap"], true);
+    assert_ne!(rows[0].payload["grants_gps_markers"], true);
+}
+
+#[test]
+fn issue1063_rejects_parent_and_child_contract_drift() {
+    let mut package = InfernalDeepsPackagePolicy::ashen_reach_defaults();
+    package.built_in_map_required = true;
+    assert_code(
+        validate_infernal_deeps_package_policy(&package),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
+
+    let (package, mut access, attrition, zones, bosses, relics, withering, undeath) = policies();
+    access.no_recall_inside = false;
+    assert_code(
+        derive_infernal_deeps_package(
+            &package, &access, &attrition, &zones, &bosses, &relics, &withering, &undeath,
+        ),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
+
+    let (package, access, attrition, mut zones, bosses, relics, withering, undeath) = policies();
+    zones.built_in_map_required = true;
+    assert_code(
+        derive_infernal_deeps_package(
+            &package, &access, &attrition, &zones, &bosses, &relics, &withering, &undeath,
+        ),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
+
+    let (package, access, attrition, zones, bosses, mut relics, withering, undeath) = policies();
+    relics.item_set[0].grants_map_or_minimap = true;
+    assert_code(
+        derive_infernal_deeps_package(
+            &package, &access, &attrition, &zones, &bosses, &relics, &withering, &undeath,
+        ),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
+
+    let (package, access, attrition, zones, bosses, relics, mut withering, undeath) = policies();
+    withering.questline.revealed_by_default_ui = true;
+    assert_code(
+        derive_infernal_deeps_package(
+            &package, &access, &attrition, &zones, &bosses, &relics, &withering, &undeath,
+        ),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
+}
+
+fn policies() -> (
+    InfernalDeepsPackagePolicy,
+    InfernalAccessPolicy,
+    InfernalAttritionPolicy,
+    InfernalZonePolicy,
+    InfernalBossAgentPolicy,
+    InfernalRelicVaultPolicy,
+    WitheringRaidPathPolicy,
+    UndeathPolicy,
+) {
+    (
+        InfernalDeepsPackagePolicy::ashen_reach_defaults(),
+        InfernalAccessPolicy::ashen_reach_defaults(),
+        InfernalAttritionPolicy::ashen_reach_defaults(),
+        InfernalZonePolicy::ashen_reach_defaults(),
+        InfernalBossAgentPolicy::ashen_reach_defaults(),
+        InfernalRelicVaultPolicy::ashen_reach_defaults(),
+        WitheringRaidPathPolicy::ashen_reach_defaults(),
+        UndeathPolicy::ashen_reach_defaults(),
+    )
+}
+
+fn content_store(label: &str) -> (EngineCalyxContentStore, EngineCalyxDatabase, PathBuf) {
+    let vault_dir = unique_vault_dir(label);
+    let database =
+        EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
+    (
+        EngineCalyxContentStore::new(database.clone()),
+        database,
+        vault_dir,
+    )
+}
+
+fn unique_vault_dir(label: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!(
+        "litd-issue1063-{label}-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let _ = fs::remove_dir_all(&root);
+    root
+}
+
+fn assert_code<T: std::fmt::Debug>(result: Result<T, EngineError>, code: &str) {
+    let error = result.unwrap_err();
+    assert_eq!(error.code(), code);
+}
