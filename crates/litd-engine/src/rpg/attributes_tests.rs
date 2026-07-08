@@ -1,9 +1,18 @@
+use std::{
+    fs,
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
 use crate::{
     EngineError,
+    calyx_content::{EngineCalyxContentStore, EngineContentKind},
+    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
         AttributeBuildInput, AttributeScores, DerivedStatFormulaTable, DerivedStats,
         RPG_STATS_SCHEMA, RaceAttributeCaps, ResistanceModifier, ResistanceReadback, StatModifier,
-        StatModifierSource, derive_character_stats,
+        StatModifierSource, attribute_content_records, derive_character_stats,
+        persist_and_lower_rpg_authored_content, validate_rpg_authored_content_records,
     },
 };
 
@@ -100,6 +109,101 @@ fn issue960_attributes_fail_closed_on_invalid_edges() {
         derive_character_stats(&missing_race, &table),
         "LITD-RPG-STATS-INVALID-CONFIG",
     );
+}
+
+#[test]
+fn issue960_issue1455_persists_attribute_tuning_as_authored_calyx_content() {
+    let table = DerivedStatFormulaTable::mud_defaults();
+    let input = happy_input();
+    let records = attribute_content_records(&table, &input.race_caps).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
+    let (store, _vault) = content_store("attributes");
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
+    let formula_row = store
+        .get_content_for_editor(
+            EngineContentKind::Lore,
+            "attributes.formula_table.mud_defaults",
+        )
+        .unwrap();
+    let caps_row = store
+        .get_content_for_editor(
+            EngineContentKind::Unit,
+            "attributes.race_caps.race.ashen_human",
+        )
+        .unwrap();
+    let payload_json = serde_json::to_string(&records).unwrap();
+
+    assert_eq!(records.len(), 2);
+    assert_eq!(validation.record_count, 2);
+    assert_eq!(validation.acquired_map_record_count, 0);
+    assert!(validation.all_editor_authored_sources);
+    assert!(validation.no_builtin_map_runtime);
+    assert!(validation.no_self_attesting_anchors);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
+    assert_eq!(
+        formula_row.payload["surface_kind"],
+        "attribute_formula_table"
+    );
+    assert_eq!(formula_row.payload["formula_count"], 8);
+    assert_eq!(
+        formula_row.payload["formula_table"]["hit_points"]["base"],
+        20
+    );
+    assert_eq!(caps_row.payload["surface_kind"], "attribute_race_caps");
+    assert_eq!(caps_row.payload["race_id"], "race.ashen_human");
+    assert_eq!(
+        caps_row.payload["caps"],
+        serde_json::json!(AttributeScores::new(22, 22, 22, 22, 22, 22))
+    );
+    assert_ne!(formula_row.payload["built_in_map_required"], true);
+    assert_ne!(formula_row.payload["grants_map_or_minimap"], true);
+    assert_ne!(formula_row.payload["grants_gps_markers"], true);
+    assert_ne!(caps_row.payload["built_in_map_required"], true);
+    assert_ne!(caps_row.payload["grants_map_or_minimap"], true);
+    assert_ne!(caps_row.payload["grants_gps_markers"], true);
+    assert_eq!(lowered.row_count, 2);
+    assert!(!lowered.calyx_live_query_allowed_in_hot_path);
+    assert_eq!(
+        lowered
+            .entities
+            .iter()
+            .filter(|row| row.kind == EngineContentKind::Lore)
+            .count(),
+        1
+    );
+    assert_eq!(
+        lowered
+            .entities
+            .iter()
+            .filter(|row| row.kind == EngineContentKind::Unit)
+            .count(),
+        1
+    );
+    assert!(lowered.entities.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/attributes/")
+    }));
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .all(|row| row.lowered_field_count > 0)
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| row.surface_kind == "attribute_formula_table")
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| row.surface_kind == "attribute_race_caps")
+    );
+    assert!(!payload_json.contains("\"built_in_map_required\":true"));
+    assert!(!payload_json.contains("\"grants_map_or_minimap\":true"));
+    assert!(!payload_json.contains("\"grants_gps_markers\":true"));
 }
 
 pub(crate) fn happy_input() -> AttributeBuildInput {
@@ -229,4 +333,27 @@ fn resistance(values: &[ResistanceReadback], id: &str) -> i32 {
 fn assert_code<T: std::fmt::Debug>(result: Result<T, EngineError>, code: &str) {
     let error = result.unwrap_err();
     assert_eq!(error.code(), code);
+}
+
+fn content_store(label: &str) -> (EngineCalyxContentStore, PathBuf) {
+    let vault_dir = unique_vault_dir(label);
+    let database =
+        EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
+    (
+        crate::calyx_content_tests::default_fixture_content_store(database, label),
+        vault_dir,
+    )
+}
+
+fn unique_vault_dir(label: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!(
+        "litd-issue960-{label}-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let _ = fs::remove_dir_all(&root);
+    root
 }

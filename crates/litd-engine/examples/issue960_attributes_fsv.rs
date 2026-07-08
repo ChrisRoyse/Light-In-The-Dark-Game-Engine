@@ -1,10 +1,13 @@
 use litd_engine::{
     EngineError,
+    calyx_content::EngineCalyxContentStore,
+    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
     rpg::{
         AttributeBuildInput, AttributeScores, DerivedStatFormulaTable, DerivedStats,
         RaceAttributeCaps, ResistanceModifier, StatModifier, StatModifierSource,
-        derive_character_stats,
+        attribute_content_records, derive_character_stats, persist_and_lower_rpg_authored_content,
+        validate_rpg_authored_content_records,
     },
 };
 use serde_json::{Value, json};
@@ -13,16 +16,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue960_attributes_derived_stats")?;
     let table = DerivedStatFormulaTable::mud_defaults();
-    let happy_readback = derive_character_stats(&happy_input(), &table)?;
+    let happy_input = happy_input();
+    let happy_readback = derive_character_stats(&happy_input, &table)?;
+    let records = attribute_content_records(&table, &happy_input.race_caps)?;
+    let validation = validate_rpg_authored_content_records(&records)?;
+    let vault_dir = run.artifact_dir("calyx-vault-attributes")?;
+    let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
+    let store = EngineCalyxContentStore::new(database);
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
     let report = json!({
-        "schema": "litd.issue960.attributes_derived_stats_fsv.v1",
+        "schema": "litd.issue960.attributes_derived_stats_fsv.v2",
         "issue": 960,
         "source_of_truth": {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
-            "manual_gate": "Open this report through Synapse and inspect happy_path and edges against expected_actuals."
+            "calyx_vault": vault_dir.display().to_string(),
+            "manual_gate": "Open this report through Synapse and inspect happy_path, authored_validation, lowered_attributes, and edges against expected_actuals."
         },
-        "sufficiency_argument": "The fixture covers all six attributes, race caps, gear modifiers, affect modifiers, every derived stat requested by #960, all default resistance channels, and cap-clamp readback. Edges cover base-over-cap, duplicate modifier id, unknown resistance channel, and missing race cap row.",
+        "sufficiency_argument": "The fixture covers all six attributes, race caps, gear modifiers, affect modifiers, every derived stat requested by #960, all default resistance channels, and cap-clamp readback. The #1455 authored-content slice persists the formula table and race caps as editor-authored Calyx rows and lowers them through the existing valve with the no-built-in-map guardrails intact. Edges cover base-over-cap, duplicate modifier id, unknown resistance channel, and missing race cap row.",
         "expected_actuals": {
             "effective_strength": 20,
             "effective_intelligence": 13,
@@ -42,9 +53,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "resist_cold": 26,
             "resist_holy": 35,
             "edge_count": 4,
+            "authored_record_count": validation.record_count,
+            "lowered_row_count": lowered.row_count,
+            "acquired_map_record_count": validation.acquired_map_record_count,
+            "all_editor_authored_sources": validation.all_editor_authored_sources,
+            "no_builtin_map_runtime": validation.no_builtin_map_runtime,
+            "calyx_live_query_allowed_in_hot_path": lowered.calyx_live_query_allowed_in_hot_path,
             "error_code": "LITD-RPG-STATS-INVALID-CONFIG"
         },
         "happy_path": happy_readback,
+        "authored_validation": validation,
+        "lowered_attributes": {
+            "package_fingerprint": lowered.package_fingerprint,
+            "entities": lowered.entities,
+        },
         "cap_clamp_probe": cap_clamp_probe(&table)?,
         "edges": [
             edge("base_exceeds_race_cap", base_exceeds_cap_input(), &table)?,
@@ -53,9 +75,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             edge("missing_race_cap_row", missing_race_input(), &table)?,
         ],
     });
+    require_i64(&report["expected_actuals"]["authored_record_count"], 2)?;
+    require_i64(&report["expected_actuals"]["lowered_row_count"], 2)?;
+    require_i64(&report["expected_actuals"]["acquired_map_record_count"], 0)?;
+    require_bool(
+        &report["expected_actuals"]["all_editor_authored_sources"],
+        true,
+    )?;
+    require_bool(&report["expected_actuals"]["no_builtin_map_runtime"], true)?;
+    require_bool(
+        &report["expected_actuals"]["calyx_live_query_allowed_in_hot_path"],
+        false,
+    )?;
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE960_ATTRIBUTES_FSV report={} bytes={} sha256={} hp={} mana={} mv={} hitroll={} damroll={} ac={} carry={} wield={} edges={}",
+        "ISSUE960_ATTRIBUTES_FSV report={} bytes={} sha256={} hp={} mana={} mv={} hitroll={} damroll={} ac={} carry={} wield={} rows={} no_builtin_map={} edges={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -67,6 +101,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["happy_path"]["derived"]["armor_class"],
         readback.json["happy_path"]["derived"]["carry_weight"],
         readback.json["happy_path"]["derived"]["wield_weight"],
+        readback.json["expected_actuals"]["lowered_row_count"],
+        readback.json["expected_actuals"]["no_builtin_map_runtime"],
         readback.json["edges"]
             .as_array()
             .map(Vec::len)
@@ -187,6 +223,20 @@ fn happy_input() -> AttributeBuildInput {
                 &[("lightning", 4)],
             ),
         ],
+    }
+}
+
+fn require_i64(value: &Value, expected: i64) -> Result<(), Box<dyn std::error::Error>> {
+    match value.as_i64() {
+        Some(actual) if actual == expected => Ok(()),
+        actual => Err(format!("expected {expected}, got {actual:?}").into()),
+    }
+}
+
+fn require_bool(value: &Value, expected: bool) -> Result<(), Box<dyn std::error::Error>> {
+    match value.as_bool() {
+        Some(actual) if actual == expected => Ok(()),
+        actual => Err(format!("expected {expected}, got {actual:?}").into()),
     }
 }
 
