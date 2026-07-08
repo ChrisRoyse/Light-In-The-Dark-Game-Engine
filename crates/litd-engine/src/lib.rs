@@ -171,6 +171,9 @@ mod rpg_mortality_tests;
 #[path = "rpg/race_specs_tests.rs"]
 mod rpg_race_specs_tests;
 #[cfg(test)]
+#[path = "rpg/skilled_rewards_tests.rs"]
+mod rpg_skilled_rewards_tests;
+#[cfg(test)]
 mod rpg_tests;
 #[cfg(test)]
 #[path = "rpg/themes_test_fixture.rs"]

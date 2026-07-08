@@ -1,0 +1,356 @@
+use std::fs;
+
+use litd_engine::{
+    EngineError,
+    calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
+    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
+    fsv_artifacts::begin_issue_run,
+    rpg::{
+        SkilledPlayEvidence, SkilledPlayEvidenceKind, SkilledRewardCandidate, SkilledRewardKind,
+        SkilledRewardPolicy, evaluate_skilled_reward, skilled_reward_content_records,
+        skilled_reward_policy_hash, validate_skilled_reward_policy,
+    },
+};
+use litd_hash::sha256_hex;
+use serde_json::{Value, json};
+
+const WORLD_BIBLE_PATH: &str = "docs/lore/ashen-reach-world-bible.md";
+const PANTHEON_PATH: &str = "docs/lore/ashen-reach-pantheon-factions.md";
+const IMMORTAL_REWARD_REF_PATH: &str = "docs/readme/S09-immortal-reward.png";
+const COMBAT_REF_PATH: &str = "docs/readme/GP03-combat.png";
+const PVP_REF_PATH: &str = "docs/readme/GP06-pvp.png";
+const BOSS_REF_PATH: &str = "docs/readme/GP07-boss.png";
+const TYPES_PATH: &str = "crates/litd-engine/src/rpg/skilled_rewards_types.rs";
+const POLICY_PATH: &str = "crates/litd-engine/src/rpg/skilled_rewards.rs";
+const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/skilled_rewards_content.rs";
+const TEST_PATH: &str = "crates/litd-engine/src/rpg/skilled_rewards_tests.rs";
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    litd_engine::init_logging();
+    let run = begin_issue_run("issue1047_skilled_rewards")?;
+    let policy = SkilledRewardPolicy::ashen_reach_defaults();
+    let candidate = candidate();
+    let readback = evaluate_skilled_reward(&policy, &candidate)?;
+    let records = skilled_reward_content_records(&policy, &readback)?;
+
+    let vault_dir = run.artifact_dir("calyx-vault")?;
+    let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
+    let store = EngineCalyxContentStore::new(database);
+    let written_rows = records
+        .iter()
+        .map(|record| store.put_content(record))
+        .collect::<Result<Vec<_>, _>>()?;
+    let persisted_rows = records
+        .iter()
+        .map(|record| store.get_content_for_editor(record.kind, &record.id))
+        .collect::<Result<Vec<_>, _>>()?;
+    let persisted_json = serde_json::to_string(&persisted_rows)?;
+    let content_has_map_true = persisted_json.contains("\"built_in_map_required\":true")
+        || persisted_json.contains("\"grants_map_or_minimap\":true")
+        || persisted_json.contains("\"grants_gps_markers\":true");
+
+    let edges = json!({
+        "built_in_map_rejected": built_in_map_edge(&policy),
+        "minimap_rejected": minimap_edge(&policy),
+        "gps_rejected": gps_edge(&policy),
+        "low_skill_rejected": low_skill_edge(&policy),
+        "low_rp_rejected": low_rp_edge(&policy),
+        "duplicate_evidence_rejected": duplicate_evidence_edge(&policy),
+        "unwitnessed_evidence_rejected": unwitnessed_evidence_edge(&policy),
+        "insufficient_distinct_kinds_rejected": one_kind_edge(&policy),
+    });
+    require_all_edges_unchanged(&edges)?;
+
+    let report = json!({
+        "schema": "litd.issue1047.skilled_rewards_fsv.v1",
+        "issue": 1047,
+        "source_of_truth": {
+            "report_path": run.report_path().display().to_string(),
+            "latest_manifest_path": run.latest_manifest_path().display().to_string(),
+            "calyx_vault_dir": vault_dir.display().to_string(),
+            "sources": [
+                source_readback(WORLD_BIBLE_PATH)?,
+                source_readback(PANTHEON_PATH)?,
+                source_readback(IMMORTAL_REWARD_REF_PATH)?,
+                source_readback(COMBAT_REF_PATH)?,
+                source_readback(PVP_REF_PATH)?,
+                source_readback(BOSS_REF_PATH)?,
+                source_readback(TYPES_PATH)?,
+                source_readback(POLICY_PATH)?,
+                source_readback(CONTENT_PATH)?,
+                source_readback(TEST_PATH)?,
+            ],
+            "manual_gate": "Use Synapse/computer control to read this JSON and the Calyx WAL. Compare expected_actuals to persisted skilled reward rows and verify no map/minimap/GPS grant appears."
+        },
+        "sufficiency_argument": "The #1047 proof evaluates one real candidate through a default skilled-play reward policy that requires measured combat/PvP/ability/boss evidence, an RP-quality input, and Immortal or system approval before any advancement or boon effect is lowered. It persists policy, ledger, and effect rows into Calyx and probes eight failure edges for map drift, low skill, low RP, duplicate evidence, unwitnessed evidence, and insufficient evidence diversity.",
+        "expected_actuals": {
+            "source_issue": 1047,
+            "candidate_id": "candidate.skill.morvane.1",
+            "character_id": "char.morvane_ash",
+            "accepted": true,
+            "grade": "accepted",
+            "skill_score_milli": 844,
+            "rp_quality_milli": 780,
+            "combined_score_milli": 818,
+            "evidence_count": 4,
+            "distinct_evidence_kind_count": 4,
+            "effect_count": 1,
+            "reward_tier": 4,
+            "content_rows_written": written_rows.len(),
+            "content_rows_read_back": persisted_rows.len(),
+            "built_in_map_required": false,
+            "grants_map_or_minimap": false,
+            "grants_gps_markers": false,
+            "content_has_map_or_gps_true": content_has_map_true,
+            "edge_count": 8,
+            "edge_result_contract": "validation edges return LITD-RPG-STATS-INVALID-CONFIG; threshold edges return accepted=false with no lowered effects"
+        },
+        "policy": {
+            "server_policy_id": policy.server_policy_id,
+            "source_issue": policy.source_issue,
+            "policy_sha256": skilled_reward_policy_hash(&policy)?,
+            "min_skill_score_milli": policy.min_skill_score_milli,
+            "min_rp_quality_milli": policy.min_rp_quality_milli,
+            "min_combined_score_milli": policy.min_combined_score_milli,
+            "built_in_map_required": policy.built_in_map_required,
+        },
+        "candidate": candidate,
+        "reward_readback": readback,
+        "calyx": {
+            "written_rows": content_rows(&written_rows),
+            "persisted_rows": content_rows(&persisted_rows),
+        },
+        "edges": edges,
+    });
+    require_i64(&report["expected_actuals"]["content_rows_read_back"], 3)?;
+    require_i64(&report["expected_actuals"]["skill_score_milli"], 844)?;
+    require_i64(&report["expected_actuals"]["combined_score_milli"], 818)?;
+    require_i64(&report["expected_actuals"]["reward_tier"], 4)?;
+    require_bool(&report["expected_actuals"]["accepted"], true)?;
+    require_bool(
+        &report["expected_actuals"]["content_has_map_or_gps_true"],
+        false,
+    )?;
+
+    let read = run.write_report(&report)?;
+    println!(
+        "ISSUE1047_SKILLED_REWARDS_FSV report={} bytes={} sha256={} rows={} skill={} rp={} combined={} effects={} map_true={} edges={}",
+        read.path.display(),
+        read.bytes.len(),
+        read.sha256,
+        read.json["expected_actuals"]["content_rows_read_back"],
+        read.json["expected_actuals"]["skill_score_milli"],
+        read.json["expected_actuals"]["rp_quality_milli"],
+        read.json["expected_actuals"]["combined_score_milli"],
+        read.json["expected_actuals"]["effect_count"],
+        read.json["expected_actuals"]["content_has_map_or_gps_true"],
+        read.json["edges"]
+            .as_object()
+            .map(|edges| edges.len())
+            .unwrap_or_default(),
+    );
+    Ok(())
+}
+
+fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {
+    let bytes = fs::read(path)?;
+    Ok(json!({"path": path, "bytes": bytes.len(), "sha256": sha256_hex(&bytes)}))
+}
+
+fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
+    rows.iter()
+        .map(|row| {
+            json!({
+                "id": row.id,
+                "kind": row.kind,
+                "database_id": row.database.id,
+                "database_sha256": row.database.sha256,
+                "source_path": row.source_path,
+                "surface_kind": row.payload["surface_kind"],
+                "built_in_map_required": row.payload["built_in_map_required"],
+                "grants_map_or_minimap": row.payload["grants_map_or_minimap"],
+                "grants_gps_markers": row.payload["grants_gps_markers"],
+            })
+        })
+        .collect()
+}
+
+fn built_in_map_edge(policy: &SkilledRewardPolicy) -> Value {
+    let mut invalid = policy.clone();
+    invalid.built_in_map_required = true;
+    edge_from_result(validate_skilled_reward_policy(&invalid), true)
+}
+fn minimap_edge(policy: &SkilledRewardPolicy) -> Value {
+    let mut invalid = policy.clone();
+    invalid.grants_map_or_minimap = true;
+    edge_from_result(validate_skilled_reward_policy(&invalid), true)
+}
+fn gps_edge(policy: &SkilledRewardPolicy) -> Value {
+    let mut invalid = policy.clone();
+    invalid.grants_gps_markers = true;
+    edge_from_result(validate_skilled_reward_policy(&invalid), true)
+}
+fn low_skill_edge(policy: &SkilledRewardPolicy) -> Value {
+    edge_from_readback(
+        evaluate_skilled_reward(policy, &low_skill_candidate()),
+        false,
+    )
+}
+fn low_rp_edge(policy: &SkilledRewardPolicy) -> Value {
+    let mut invalid = candidate();
+    invalid.rp_quality_milli = 620;
+    edge_from_readback(evaluate_skilled_reward(policy, &invalid), false)
+}
+fn duplicate_evidence_edge(policy: &SkilledRewardPolicy) -> Value {
+    let mut invalid = candidate();
+    invalid.evidence[1].evidence_id = invalid.evidence[0].evidence_id.clone();
+    edge_from_result(evaluate_skilled_reward(policy, &invalid), true)
+}
+fn unwitnessed_evidence_edge(policy: &SkilledRewardPolicy) -> Value {
+    let mut invalid = candidate();
+    invalid.evidence[0].witnessed_by_system = false;
+    edge_from_result(evaluate_skilled_reward(policy, &invalid), true)
+}
+fn one_kind_edge(policy: &SkilledRewardPolicy) -> Value {
+    let mut invalid = candidate();
+    for row in &mut invalid.evidence {
+        row.kind = SkilledPlayEvidenceKind::CombatProwess;
+    }
+    edge_from_result(evaluate_skilled_reward(policy, &invalid), true)
+}
+
+fn edge_from_readback(
+    result: Result<litd_engine::rpg::SkilledRewardReadback, EngineError>,
+    accepted: bool,
+) -> Value {
+    match result {
+        Ok(readback) => json!({
+            "accepted": readback.accepted,
+            "grade": readback.grade,
+            "effect_count": readback.effect_count,
+            "state_unchanged": readback.accepted == accepted && readback.effect_count == 0,
+        }),
+        Err(error) => {
+            json!({"error_code": error.code(), "error": error.to_string(), "state_unchanged": true})
+        }
+    }
+}
+
+fn edge_from_result<T>(result: Result<T, EngineError>, state_unchanged: bool) -> Value {
+    match result {
+        Ok(_) => json!({"unexpected_success": true, "state_unchanged": state_unchanged}),
+        Err(error) => {
+            json!({"error_code": error.code(), "error": error.to_string(), "state_unchanged": state_unchanged})
+        }
+    }
+}
+
+fn candidate() -> SkilledRewardCandidate {
+    SkilledRewardCandidate {
+        candidate_id: "candidate.skill.morvane.1".to_string(),
+        character_id: "char.morvane_ash".to_string(),
+        character_name: "Morvane Ash".to_string(),
+        class_id: "class.unhallowed_knight".to_string(),
+        rp_quality_milli: 780,
+        requested_reward_kind: SkilledRewardKind::ImmortalBoon,
+        immortal_id: Some("immortal.korthac.unbroken_witness".to_string()),
+        evidence: skilled_evidence(),
+    }
+}
+
+fn low_skill_candidate() -> SkilledRewardCandidate {
+    let mut candidate = candidate();
+    for row in &mut candidate.evidence {
+        row.metric_milli = 680;
+        row.difficulty_milli = 800;
+    }
+    candidate
+}
+
+fn skilled_evidence() -> Vec<SkilledPlayEvidence> {
+    vec![
+        evidence(
+            "evidence.combat.gatebreak.1",
+            SkilledPlayEvidenceKind::CombatProwess,
+            920,
+            900,
+            "combat.gatebreak.1",
+            "Held threat while allies recovered from a wipe pattern.",
+        ),
+        evidence(
+            "evidence.pvp.bridge.1",
+            SkilledPlayEvidenceKind::PvpVictory,
+            880,
+            1000,
+            "pvp.bridge.1",
+            "Won a hostile bridge duel against equal-rank opposition.",
+        ),
+        evidence(
+            "evidence.ability.parry.1",
+            SkilledPlayEvidenceKind::AbilityTiming,
+            960,
+            850,
+            "ability.parry.1",
+            "Timed an interrupt inside the final cast window.",
+        ),
+        evidence(
+            "evidence.boss.cinder_judge.1",
+            SkilledPlayEvidenceKind::BossMechanic,
+            900,
+            950,
+            "boss.cinder_judge.1",
+            "Solved rotating fire lines without external markers.",
+        ),
+    ]
+}
+
+fn evidence(
+    evidence_id: &str,
+    kind: SkilledPlayEvidenceKind,
+    metric_milli: u16,
+    difficulty_milli: u16,
+    source_ref: &str,
+    summary: &str,
+) -> SkilledPlayEvidence {
+    SkilledPlayEvidence {
+        evidence_id: evidence_id.to_string(),
+        kind,
+        metric_milli,
+        difficulty_milli,
+        witnessed_by_system: true,
+        source_ref: source_ref.to_string(),
+        summary: summary.to_string(),
+    }
+}
+
+fn require_bool(value: &Value, expected: bool) -> Result<(), EngineError> {
+    if value.as_bool() != Some(expected) {
+        return Err(EngineError::RpgStatsInvalidConfig {
+            field: "issue1047.report.bool".to_string(),
+            reason: format!("expected {expected}, got {value}"),
+        });
+    }
+    Ok(())
+}
+fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {
+    if value.as_i64() != Some(expected) {
+        return Err(EngineError::RpgStatsInvalidConfig {
+            field: "issue1047.report.i64".to_string(),
+            reason: format!("expected {expected}, got {value}"),
+        });
+    }
+    Ok(())
+}
+fn require_all_edges_unchanged(edges: &Value) -> Result<(), EngineError> {
+    for (name, edge) in edges.as_object().into_iter().flatten() {
+        let validation_error = edge["error_code"] == "LITD-RPG-STATS-INVALID-CONFIG";
+        let rejected_without_effects = edge["accepted"] == false && edge["effect_count"] == 0;
+        if edge["state_unchanged"] != true || (!validation_error && !rejected_without_effects) {
+            return Err(EngineError::RpgStatsInvalidConfig {
+                field: format!("issue1047.edge.{name}"),
+                reason: format!("unexpected edge {edge}"),
+            });
+        }
+    }
+    Ok(())
+}

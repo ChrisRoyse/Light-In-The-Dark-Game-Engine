@@ -88,6 +88,12 @@ mod mortality_types;
 mod race_specs;
 #[path = "rpg/race_specs_types.rs"]
 mod race_specs_types;
+#[path = "rpg/skilled_rewards.rs"]
+mod skilled_rewards;
+#[path = "rpg/skilled_rewards_content.rs"]
+mod skilled_rewards_content;
+#[path = "rpg/skilled_rewards_types.rs"]
+mod skilled_rewards_types;
 #[path = "rpg/themes.rs"]
 mod themes;
 #[path = "rpg/themes_readback.rs"]
@@ -149,6 +155,9 @@ pub use mortality::*;
 pub use mortality_types::*;
 pub use race_specs::*;
 pub use race_specs_types::*;
+pub use skilled_rewards::*;
+pub use skilled_rewards_content::*;
+pub use skilled_rewards_types::*;
 pub use themes::*;
 pub use themes_types::*;
 pub use undeath::*;
