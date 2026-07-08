@@ -51,6 +51,8 @@ mod main_editor_intelligence;
 mod main_editor_minimap;
 #[path = "main_editor_model_previewer.rs"]
 mod main_editor_model_previewer;
+#[path = "main_editor_moderation.rs"]
+mod main_editor_moderation;
 #[path = "main_editor_object_manager.rs"]
 mod main_editor_object_manager;
 #[path = "main_editor_panels.rs"]
@@ -170,6 +172,10 @@ pub struct EditorShellRuntime {
     command_invocation_count: u32,
     last_command_id: String,
     last_command_source: String,
+    moderation_last_action: String,
+    moderation_report_count: usize,
+    moderation_state_path: String,
+    moderation_state_sha256: String,
     vfx_editor: EditorVfxRuntime,
     editor_intelligence: EditorIntelligenceUiRuntime,
     object_editor_document: EditorDocument,
@@ -303,6 +309,10 @@ impl EditorShellRuntime {
             command_invocation_count: 0,
             last_command_id: "none".to_string(),
             last_command_source: "none".to_string(),
+            moderation_last_action: "none".to_string(),
+            moderation_report_count: 0,
+            moderation_state_path: String::new(),
+            moderation_state_sha256: String::new(),
             vfx_editor: EditorVfxRuntime::from_env()?,
             editor_intelligence: EditorIntelligenceUiRuntime::from_env()?,
             object_editor_document: litd_editor::object_editor::issue732_base_document(),

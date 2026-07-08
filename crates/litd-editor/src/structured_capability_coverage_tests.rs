@@ -24,6 +24,30 @@ fn issue1421_covers_all_current_calyx_tools_and_subsystems() {
     assert!(audit.missing_tools.is_empty());
     assert!(audit.unknown_tools.is_empty());
     assert!(audit.idle_subsystems.is_empty());
+    assert_eq!(
+        audit.surface_parity.declaration_count,
+        crate::mcp_tool_registry::implemented_mcp_tool_names().len()
+    );
+    assert_eq!(audit.surface_parity.documented_exemption_count, 3);
+    assert!(
+        audit
+            .surface_parity
+            .missing_mcp_surface_declarations
+            .is_empty()
+    );
+    assert!(
+        audit
+            .surface_parity
+            .undeclared_single_surface_capabilities
+            .is_empty()
+    );
+    assert!(audit.surface_parity.declarations.iter().any(|declaration| {
+        declaration.mcp_tool_name.as_deref()
+            == Some(crate::mcp_project_tools::MODERATION_SAFETY_TOOL)
+            && declaration.gui_route.as_deref()
+                == Some("egui://editor.commands/editor.project.moderation.submit_report")
+            && declaration.exemption.is_none()
+    }));
     assert!(
         audit
             .tool_uses
@@ -31,6 +55,57 @@ fn issue1421_covers_all_current_calyx_tools_and_subsystems() {
             .any(|tool| tool.tool_name == "calyx.ingest")
     );
     validate_structured_capability_coverage_audit(&audit).unwrap();
+}
+
+#[test]
+fn issue1467_single_surface_capability_without_exemption_fails_validation() {
+    let mut audit = build_structured_capability_coverage_audit(
+        "issue1421-coverage",
+        "runtime tools/list",
+        current_tools(),
+    )
+    .unwrap();
+    let declaration = audit
+        .surface_parity
+        .declarations
+        .iter_mut()
+        .find(|declaration| {
+            declaration.mcp_tool_name.as_deref()
+                == Some(crate::mcp_project_tools::MULTIPLAYER_SESSION_TOOL)
+        })
+        .unwrap();
+    declaration.exemption = None;
+    audit.surface_parity.documented_exemption_count -= 1;
+    let error = validate_structured_capability_coverage_audit(&audit).unwrap_err();
+
+    assert_ui_error(
+        error,
+        "editor.structured_capability_coverage.surface_parity.exemption",
+        "needs an explicit exemption",
+    );
+}
+
+#[test]
+fn issue1467_missing_surface_declaration_fails_validation() {
+    let mut audit = build_structured_capability_coverage_audit(
+        "issue1421-coverage",
+        "runtime tools/list",
+        current_tools(),
+    )
+    .unwrap();
+    audit.surface_parity.declarations.retain(|declaration| {
+        declaration.mcp_tool_name.as_deref() != Some(crate::mcp_editor_session_tools::UNDO_TOOL)
+    });
+    audit.surface_parity.declaration_count = audit.surface_parity.declarations.len();
+    audit.surface_parity.missing_mcp_surface_declarations =
+        vec![crate::mcp_editor_session_tools::UNDO_TOOL.to_string()];
+    let error = validate_structured_capability_coverage_audit(&audit).unwrap_err();
+
+    assert_ui_error(
+        error,
+        "editor.structured_capability_coverage.coverage",
+        "surface declarations",
+    );
 }
 
 #[test]

@@ -1,5 +1,7 @@
 //! Default MCP domain tool catalog for issue #1145.
 
+#[path = "mcp_tools_catalog_editor_session.rs"]
+mod mcp_tools_catalog_editor_session;
 #[path = "mcp_tools_catalog_harness.rs"]
 mod mcp_tools_catalog_harness;
 #[path = "mcp_tools_catalog_project.rs"]
@@ -428,6 +430,7 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                 ),
             ],
         ),
+        mcp_tools_catalog_editor_session::editor_session_domain(),
         mcp_tools_catalog_project::project_playtest_domain(),
         mcp_tools_catalog_harness::fsv_introspection_domain(),
         mcp_tools_catalog_harness::agent_harness_domain(),

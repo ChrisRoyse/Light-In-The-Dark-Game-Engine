@@ -128,6 +128,10 @@ impl EditorShellRuntime {
             inspector_popout_count: self.inspector_popout_count,
             inspector_reattach_count: self.inspector_reattach_count,
             operational_control_count: self.operational_control_count(),
+            moderation_last_action: self.moderation_last_action.clone(),
+            moderation_report_count: self.moderation_report_count,
+            moderation_state_path: self.moderation_state_path.clone(),
+            moderation_state_sha256: self.moderation_state_sha256.clone(),
             object_editor_object_count: self.object_editor_document.objects.len(),
             object_editor_selected_object: self.object_editor_selected_object.clone(),
             object_editor_lower_unit_valid: object_editor_validation

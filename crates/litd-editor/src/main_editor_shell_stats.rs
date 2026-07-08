@@ -21,6 +21,10 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_inspector_popout_count={}\n\
          shell_inspector_reattach_count={}\n\
          shell_operational_control_count={}\n\
+         shell_moderation_last_action={}\n\
+         shell_moderation_report_count={}\n\
+         shell_moderation_state_path={}\n\
+         shell_moderation_state_sha256={}\n\
          shell_object_editor_object_count={}\n\
          shell_object_editor_selected_object={}\n\
          shell_object_editor_lower_unit_valid={}\n\
@@ -226,6 +230,10 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.inspector_popout_count,
         evidence.inspector_reattach_count,
         evidence.operational_control_count,
+        evidence.moderation_last_action,
+        evidence.moderation_report_count,
+        evidence.moderation_state_path,
+        evidence.moderation_state_sha256,
         evidence.object_editor_object_count,
         evidence.object_editor_selected_object,
         evidence.object_editor_lower_unit_valid,

@@ -42,7 +42,7 @@ pub use mcp_tools_structured_intelligence::{
     validate_structured_intelligence_mcp_surface_manifest,
 };
 
-pub const REQUIRED_DOMAIN_IDS: [&str; 11] = [
+pub const REQUIRED_DOMAIN_IDS: [&str; 12] = [
     "terrain_world",
     "object_game_data",
     "trigger_runtime",
@@ -51,13 +51,14 @@ pub const REQUIRED_DOMAIN_IDS: [&str; 11] = [
     "render_materials",
     "in_game_agents",
     "asset_pipeline",
+    "editor_session",
     "project_playtest",
     "fsv_introspection",
     "agent_harness",
 ];
 
-pub const REQUIRED_CHILD_ISSUES: [u32; 11] =
-    [918, 919, 920, 921, 922, 923, 924, 925, 926, 927, 1178];
+pub const REQUIRED_CHILD_ISSUES: [u32; 12] =
+    [918, 919, 920, 921, 922, 923, 924, 925, 1467, 926, 927, 1178];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

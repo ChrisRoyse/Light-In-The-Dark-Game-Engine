@@ -10,21 +10,21 @@ fn default_toolset_covers_mcp_child_domains() {
     assert_eq!(report.root_mcp_epic, 1143);
     assert_eq!(report.source_mcp_epic, 916);
     assert_eq!(report.capability_layer_issue, 1144);
-    assert_eq!(report.domain_count, 11);
-    assert_eq!(report.tool_count, 80);
-    assert_eq!(report.mutating_tool_count, 62);
-    assert_eq!(report.readback_tool_count, 18);
+    assert_eq!(report.domain_count, 12);
+    assert_eq!(report.tool_count, 88);
+    assert_eq!(report.mutating_tool_count, 69);
+    assert_eq!(report.readback_tool_count, 19);
     assert_eq!(report.fsv_tool_count, 5);
     assert_eq!(
         report.child_issues,
-        vec![918, 919, 920, 921, 922, 923, 924, 925, 926, 927, 1178]
+        vec![918, 919, 920, 921, 922, 923, 924, 925, 1467, 926, 927, 1178]
     );
     assert_eq!(report.shared_capability_coverage_count, 9);
-    assert_eq!(report.local_only_count, 80);
-    assert_eq!(report.structured_result_count, 80);
-    assert_eq!(report.lowering_guarded_mutation_count, 62);
-    assert_eq!(report.ward_guarded_mutation_count, 62);
-    assert_eq!(report.ledger_audited_count, 80);
+    assert_eq!(report.local_only_count, 88);
+    assert_eq!(report.structured_result_count, 88);
+    assert_eq!(report.lowering_guarded_mutation_count, 69);
+    assert_eq!(report.ward_guarded_mutation_count, 69);
+    assert_eq!(report.ledger_audited_count, 88);
 }
 
 #[test]

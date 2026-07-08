@@ -21,6 +21,7 @@ pub const COMMAND_MODE_VFX: &str = "editor.mode.vfx";
 pub const COMMAND_MODE_AI_COAUTHOR: &str = "editor.mode.ai_coauthor";
 pub const COMMAND_CREATE_WORLD: &str = "editor.world.create";
 pub const COMMAND_VALIDATE_WORLD: &str = "editor.world.validate";
+pub const COMMAND_MODERATION_SUBMIT_REPORT: &str = "editor.project.moderation.submit_report";
 pub const COMMAND_TOGGLE_PLAYTEST: &str = "editor.playtest.toggle";
 pub const COMMAND_FRAME_SELECTED: &str = "editor.camera.frame_selected";
 pub const COMMAND_SNAP_GAME_CAMERA: &str = "editor.camera.snap_to_game_camera";

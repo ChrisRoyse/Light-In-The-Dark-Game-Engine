@@ -24,6 +24,13 @@ pub fn default_editor_command_registry() -> Result<EditorCommandRegistry, Engine
             None,
         ),
         entry(
+            COMMAND_MODERATION_SUBMIT_REPORT,
+            "Submit Moderation Report",
+            &["moderation", "report", "safety", "server"],
+            true,
+            None,
+        ),
+        entry(
             COMMAND_TOGGLE_PLAYTEST,
             "Toggle Playtest",
             &["play", "test", "run", "stop"],
