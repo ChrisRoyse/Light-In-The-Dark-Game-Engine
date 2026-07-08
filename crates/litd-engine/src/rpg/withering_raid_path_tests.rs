@@ -47,7 +47,7 @@ fn issue1064_defaults_unlock_withering_through_elite_secret_raid() {
 }
 
 #[test]
-fn issue1064_persists_raid_path_as_real_calyx_content() {
+fn issue1064_issue1455_persists_raid_path_as_authored_calyx_content() {
     let undeath = UndeathPolicy::ashen_reach_defaults();
     let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
     let zones = InfernalZonePolicy::ashen_reach_defaults();
@@ -60,6 +60,9 @@ fn issue1064_persists_raid_path_as_real_calyx_content() {
     let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
 
     assert_eq!(validation.record_count, 9);
+    assert!(validation.all_editor_authored_sources);
+    assert!(validation.no_builtin_map_runtime);
+    assert!(validation.no_self_attesting_anchors);
     assert_eq!(lowered.row_count, 9);
     assert!(records.iter().all(|record| record.anchors.is_empty()));
     assert!(lowered.entities.iter().all(|row| {
@@ -83,6 +86,30 @@ fn issue1064_persists_raid_path_as_real_calyx_content() {
             .entities
             .iter()
             .any(|row| row.id == "item.hollow_pact.rift_shard")
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| row.surface_kind == "withering_questline")
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| row.surface_kind == "withering_raid")
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| { row.surface_kind == "withering_item_of_power" })
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| { row.surface_kind == "withering_raid_phase" })
     );
     assert!(
         records

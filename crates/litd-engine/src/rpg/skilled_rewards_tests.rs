@@ -42,7 +42,7 @@ fn issue1047_accepts_skilled_play_and_roleplay_for_immortal_reward() {
 }
 
 #[test]
-fn issue1047_persists_skilled_rewards_as_real_calyx_content() {
+fn issue1047_issue1455_persists_skilled_rewards_as_authored_calyx_content() {
     let policy = SkilledRewardPolicy::ashen_reach_defaults();
     let readback = evaluate_skilled_reward(&policy, &candidate()).unwrap();
     let records = skilled_reward_content_records(&policy, &readback).unwrap();
@@ -51,6 +51,9 @@ fn issue1047_persists_skilled_rewards_as_real_calyx_content() {
     let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
 
     assert_eq!(validation.record_count, 3);
+    assert!(validation.all_editor_authored_sources);
+    assert!(validation.no_builtin_map_runtime);
+    assert!(validation.no_self_attesting_anchors);
     assert_eq!(lowered.row_count, 3);
     assert!(records.iter().all(|record| record.anchors.is_empty()));
     assert!(lowered.entities.iter().all(|row| {
@@ -80,6 +83,24 @@ fn issue1047_persists_skilled_rewards_as_real_calyx_content() {
             .entities
             .iter()
             .any(|row| row.id == "reward.skill.immortal_boon.candidate.skill.morvane.1")
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| row.surface_kind == "reward_policy")
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| row.surface_kind == "reward_ledger")
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| row.surface_kind == "reward_effect")
     );
     assert!(
         records

@@ -45,7 +45,7 @@ fn issue1068_defaults_define_seven_calyx_boss_agents() {
 }
 
 #[test]
-fn issue1068_generated_records_activate_through_calyx_runtime() {
+fn issue1068_issue1455_generated_records_activate_through_calyx_runtime() {
     let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
     let zones = InfernalZonePolicy::ashen_reach_defaults();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();
@@ -76,6 +76,9 @@ fn issue1068_generated_records_activate_through_calyx_runtime() {
         .collect::<Vec<_>>();
 
     assert_eq!(validation.record_count, 7);
+    assert!(validation.all_editor_authored_sources);
+    assert!(validation.no_builtin_map_runtime);
+    assert!(validation.no_self_attesting_anchors);
     assert_eq!(lowered.row_count, 7);
     assert!(records.iter().all(|record| record.anchors.is_empty()));
     assert!(lowered.entities.iter().all(|row| {
@@ -87,6 +90,12 @@ fn issue1068_generated_records_activate_through_calyx_runtime() {
             .entities
             .iter()
             .all(|row| row.lowered_field_count > 0)
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .all(|row| { row.surface_kind == "infernal_boss_agent" })
     );
     assert!(
         content

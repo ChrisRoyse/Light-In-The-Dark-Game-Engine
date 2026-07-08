@@ -55,7 +55,7 @@ fn issue1045_lowers_full_human_admin_immortal_avatar_session() {
 }
 
 #[test]
-fn issue1045_persists_avatar_audit_and_effect_rows_without_map_hud() {
+fn issue1045_issue1455_persists_avatar_audit_and_effect_rows_without_map_hud() {
     let policy = HumanImmortalAvatarPolicy::ashen_reach_defaults();
     let readback =
         lower_human_immortal_avatar_session(&policy, &avatar_session(), &coembodiment()).unwrap();
@@ -66,6 +66,9 @@ fn issue1045_persists_avatar_audit_and_effect_rows_without_map_hud() {
     let payload_json = serde_json::to_string(&records).unwrap();
 
     assert_eq!(validation.record_count, 11);
+    assert!(validation.all_editor_authored_sources);
+    assert!(validation.no_builtin_map_runtime);
+    assert!(validation.no_self_attesting_anchors);
     assert_eq!(lowered.row_count, 11);
     assert!(records.iter().all(|record| record.anchors.is_empty()));
     assert!(lowered.entities.iter().all(|row| {
@@ -101,6 +104,24 @@ fn issue1045_persists_avatar_audit_and_effect_rows_without_map_hud() {
             .filter(|row| row.kind == EngineContentKind::Trigger)
             .count(),
         9
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| { row.surface_kind == "human_immortal_avatar_session" })
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| { row.surface_kind == "human_immortal_avatar_audit_ledger" })
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| { row.surface_kind == "human_immortal_avatar_effect" })
     );
     assert!(!payload_json.contains("\"built_in_map_required\":true"));
     assert!(!payload_json.contains("\"grants_map_or_minimap\":true"));

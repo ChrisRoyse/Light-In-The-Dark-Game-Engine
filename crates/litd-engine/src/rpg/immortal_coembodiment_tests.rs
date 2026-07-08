@@ -43,7 +43,7 @@ fn issue1046_composes_ai_and_human_into_one_public_immortal() {
 }
 
 #[test]
-fn issue1046_persists_coembodiment_session_as_calyx_agent_content() {
+fn issue1046_issue1455_persists_coembodiment_session_as_calyx_agent_content() {
     let policy = ImmortalCoembodimentPolicy::ashen_reach_defaults();
     let readback = compose_immortal_coembodiment_session(&policy, &session()).unwrap();
     let records = immortal_coembodiment_content_records(&policy, &readback).unwrap();
@@ -52,6 +52,9 @@ fn issue1046_persists_coembodiment_session_as_calyx_agent_content() {
     let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
 
     assert_eq!(validation.record_count, 1);
+    assert!(validation.all_editor_authored_sources);
+    assert!(validation.no_builtin_map_runtime);
+    assert!(validation.no_self_attesting_anchors);
     assert_eq!(lowered.row_count, 1);
     assert!(records.iter().all(|record| record.anchors.is_empty()));
     assert_eq!(lowered.entities[0].kind, EngineContentKind::Agent);
@@ -63,6 +66,10 @@ fn issue1046_persists_coembodiment_session_as_calyx_agent_content() {
         lowered.entities[0]
             .source_path
             .starts_with("editor://rpg/ashen_reach/immortal_coembodiment/")
+    );
+    assert_eq!(
+        lowered.entities[0].surface_kind,
+        "immortal_coembodiment_session"
     );
     assert!(lowered.entities[0].lowered_field_count > 0);
     assert_eq!(

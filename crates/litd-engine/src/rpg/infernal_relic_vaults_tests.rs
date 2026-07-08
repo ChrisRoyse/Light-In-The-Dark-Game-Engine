@@ -39,7 +39,7 @@ fn issue1069_defaults_define_world_finite_top_tier_relics() {
 }
 
 #[test]
-fn issue1069_items_persist_as_real_calyx_item_content() {
+fn issue1069_issue1455_items_persist_as_authored_calyx_item_content() {
     let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
     let zones = InfernalZonePolicy::ashen_reach_defaults();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();
@@ -59,6 +59,9 @@ fn issue1069_items_persist_as_real_calyx_item_content() {
         .collect::<Vec<_>>();
 
     assert_eq!(validation.record_count, 6);
+    assert!(validation.all_editor_authored_sources);
+    assert!(validation.no_builtin_map_runtime);
+    assert!(validation.no_self_attesting_anchors);
     assert_eq!(lowered.row_count, 6);
     assert_eq!(rows.len(), 6);
     assert!(records.iter().all(|record| record.anchors.is_empty()));
@@ -72,6 +75,12 @@ fn issue1069_items_persist_as_real_calyx_item_content() {
             .entities
             .iter()
             .all(|row| row.lowered_field_count > 0)
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .all(|row| { row.surface_kind == "infernal_relic_item" })
     );
     assert!(
         rows.iter()
