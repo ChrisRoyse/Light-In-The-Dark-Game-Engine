@@ -42,6 +42,12 @@ mod faction_leaders_readback;
 mod faction_leaders_types;
 #[path = "rpg/faction_leaders_validate.rs"]
 mod faction_leaders_validate;
+#[path = "rpg/hall_of_remembered.rs"]
+mod hall_of_remembered;
+#[path = "rpg/hall_of_remembered_content.rs"]
+mod hall_of_remembered_content;
+#[path = "rpg/hall_of_remembered_types.rs"]
+mod hall_of_remembered_types;
 #[path = "rpg/immortals.rs"]
 mod immortals;
 #[path = "rpg/immortals_types.rs"]
@@ -111,6 +117,9 @@ pub use combat::*;
 pub use combat_types::*;
 pub use faction_leaders::*;
 pub use faction_leaders_types::*;
+pub use hall_of_remembered::*;
+pub use hall_of_remembered_content::*;
+pub use hall_of_remembered_types::*;
 pub use immortals::*;
 pub use immortals_types::*;
 pub use infernal_access::*;

@@ -141,6 +141,9 @@ mod rpg_combat_tests;
 #[path = "rpg/faction_leaders_tests.rs"]
 mod rpg_faction_leaders_tests;
 #[cfg(test)]
+#[path = "rpg/hall_of_remembered_tests.rs"]
+mod rpg_hall_of_remembered_tests;
+#[cfg(test)]
 #[path = "rpg/immortals_tests.rs"]
 mod rpg_immortals_tests;
 #[cfg(test)]
