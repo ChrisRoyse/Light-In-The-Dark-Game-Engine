@@ -16,9 +16,10 @@ use crate::{
     rpg::{
         InfernalAccessPolicy, InfernalAttritionPolicy, InfernalBossAgentPolicy,
         InfernalDeepsPackagePolicy, InfernalRelicVaultPolicy, InfernalZonePolicy, UndeathPolicy,
-        WitheringRaidPathPolicy, derive_infernal_deeps_package, infernal_access_content_records,
-        infernal_attrition_content_records, infernal_deeps_content_records,
-        infernal_zone_content_records, persist_and_lower_rpg_authored_content,
+        WitheringRaidPathPolicy, derive_infernal_deeps_package, human_race_spec,
+        infernal_access_content_records, infernal_attrition_content_records,
+        infernal_deeps_content_records, infernal_zone_content_records,
+        persist_and_lower_rpg_authored_content, race_spec_content_records,
         rpg_authored_payload_without_nulls, validate_rpg_authored_content_records,
     },
 };
@@ -111,6 +112,28 @@ fn issue1455_infernal_access_zones_and_attrition_records_are_authored() {
             .iter()
             .all(|row| row.lowered_field_count > 0)
     );
+}
+
+#[test]
+fn issue1455_human_race_spec_record_is_authored() {
+    let records = race_spec_content_records(&human_race_spec()).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
+    let (store, _vault) = content_store("human-race-spec");
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
+
+    assert_eq!(validation.record_count, 1);
+    assert_eq!(lowered.row_count, 1);
+    assert!(validation.all_editor_authored_sources);
+    assert!(validation.no_builtin_map_runtime);
+    assert!(records[0].anchors.is_empty());
+    assert!(
+        lowered.entities[0]
+            .source_path
+            .starts_with("editor://rpg/ashen_reach/race_specs/")
+    );
+    assert_eq!(lowered.entities[0].surface_kind, "race_spec");
+    assert_eq!(lowered.entities[0].kind, EngineContentKind::Unit);
+    assert!(lowered.entities[0].lowered_field_count > 0);
 }
 
 #[test]

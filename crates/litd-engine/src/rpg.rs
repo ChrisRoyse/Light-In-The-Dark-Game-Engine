@@ -116,6 +116,8 @@ mod mortality_content;
 mod mortality_types;
 #[path = "rpg/race_specs.rs"]
 mod race_specs;
+#[path = "rpg/race_specs_content.rs"]
+mod race_specs_content;
 #[path = "rpg/race_specs_types.rs"]
 mod race_specs_types;
 #[path = "rpg/skilled_rewards.rs"]
@@ -200,6 +202,7 @@ pub use mortality::*;
 pub use mortality_content::*;
 pub use mortality_types::*;
 pub use race_specs::*;
+pub use race_specs_content::*;
 pub use race_specs_types::*;
 pub use skilled_rewards::*;
 pub use skilled_rewards_content::*;

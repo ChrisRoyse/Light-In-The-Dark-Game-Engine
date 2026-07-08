@@ -1,19 +1,62 @@
+use std::fs;
+
 use litd_engine::{
     EngineError,
+    calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
+    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
     rpg::{
         ASHEN_HUMAN_RACE_ID, AttributeBuildInput, AttributeScores, DerivedStatFormulaTable,
         RaceResistanceProfile, derive_character_stats, human_race_attribute_caps, human_race_spec,
-        race_spec_readback, validate_race_spec,
+        persist_and_lower_rpg_authored_content, race_spec_content_records, race_spec_readback,
+        validate_race_spec,
     },
 };
+use litd_hash::sha256_hex;
 use serde_json::{Value, json};
+
+const WORLD_BIBLE_PATH: &str = "docs/lore/ashen-reach-world-bible.md";
+const PEOPLE_LORE_PATH: &str = "docs/lore/ashen-reach-peoples-mourning-legends.md";
+const CHARACTER_REF_PATH: &str = "docs/readme/12-character-creation.png";
+const RACE_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/race_specs_content.rs";
+const RACE_TEST_PATH: &str = "crates/litd-engine/src/rpg/race_specs_tests.rs";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue999_human_race_spec")?;
     let spec = human_race_spec();
     let readback = race_spec_readback(&spec)?;
+    let records = race_spec_content_records(&spec)?;
+    let vault_dir = run.artifact_dir("calyx-vault")?;
+    let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
+    let store = EngineCalyxContentStore::new(database);
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
+    let persisted_rows = records
+        .iter()
+        .map(|record| store.get_content_for_editor(record.kind, &record.id))
+        .collect::<Result<Vec<_>, _>>()?;
+    let persisted_json = serde_json::to_string(&persisted_rows)?;
+    let content_has_map_or_gps_true = persisted_json.contains("\"built_in_map_required\":true")
+        || persisted_json.contains("\"grants_map_or_minimap\":true")
+        || persisted_json.contains("\"grants_gps_markers\":true");
+    let source_anchor_count = records
+        .iter()
+        .map(|record| record.anchors.len())
+        .sum::<usize>();
+    let source_paths_are_editor_authored = persisted_rows.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/race_specs/")
+    });
+    let content_has_compiled_source_path = persisted_rows
+        .iter()
+        .any(|row| row.source_path.starts_with("rpg://"));
+    let lowered_artifact_count = persisted_rows
+        .iter()
+        .filter(|row| {
+            row.lowering.hot_path_policy == "frozen_fingerprinted_data_only"
+                && !row.lowering.fingerprint.is_empty()
+        })
+        .count();
     let stats_probe = attribute_pipeline_probe()?;
     let edges = vec![
         edge("wrong_schema", wrong_schema())?,
@@ -28,14 +71,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "source_of_truth": {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
+            "calyx_vault_dir": vault_dir.display().to_string(),
             "mechanics_source_url": "https://wiki.carrionfields.net/race/human",
-            "canon_docs": [
-                "docs/lore/ashen-reach-world-bible.md",
-                "docs/lore/ashen-reach-peoples-mourning-legends.md"
+            "sources": [
+                source_readback(WORLD_BIBLE_PATH)?,
+                source_readback(PEOPLE_LORE_PATH)?,
+                source_readback(CHARACTER_REF_PATH)?,
+                source_readback(RACE_CONTENT_PATH)?,
+                source_readback(RACE_TEST_PATH)?
             ],
-            "manual_gate": "Open this report through Synapse and inspect happy_path, stats_probe, and edges against expected_actuals."
+            "manual_gate": "Open this report through Synapse and inspect happy_path, stats_probe, Calyx rows, lowered entities, and edge cases against expected_actuals."
         },
-        "sufficiency_argument": "The #999 slice is the Human race data row. A single exact row is sufficient because #999 does not require the other #985 race rows. The happy path proves Human source mechanics and Ashen Reach canon fields are persisted in code; the stats probe proves the row feeds the existing attribute pipeline; edge probes prove stale renderer, bad schema, invalid vision, duplicate resistance, and missing hometown fail closed.",
+        "sufficiency_argument": "The #999 slice is the Human race data row. A single exact row is sufficient because #999 does not require the other #985 race rows. The happy path proves Human source mechanics and Ashen Reach canon fields; the Calyx readback proves the row is editor-authored, persisted, and lowered; the stats probe proves the row feeds the existing attribute pipeline; edge probes prove stale renderer, bad schema, invalid vision, duplicate resistance, and missing hometown fail closed.",
         "expected_actuals": {
             "race_id": ASHEN_HUMAN_RACE_ID,
             "source_issue": 999,
@@ -52,20 +99,54 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "hometown_count": 3,
             "visual_renderer": "Rust/wgpu",
             "animation_count": 8,
+            "content_rows_written": lowered.row_count,
+            "content_rows_read_back": persisted_rows.len(),
+            "source_anchor_count": source_anchor_count,
+            "source_paths_are_editor_authored": source_paths_are_editor_authored,
+            "content_has_compiled_source_path": content_has_compiled_source_path,
+            "lowered_artifact_count": lowered_artifact_count,
+            "built_in_map_required": false,
+            "grants_map_or_minimap": false,
+            "grants_gps_markers": false,
+            "content_has_map_or_gps_true": content_has_map_or_gps_true,
             "edge_count": 5,
             "error_code": "LITD-RPG-STATS-INVALID-CONFIG"
         },
         "happy_path": readback,
+        "calyx": {
+            "content_rows": content_rows(&persisted_rows),
+            "lowered_entities": &lowered.entities,
+        },
         "stats_probe": stats_probe,
         "edges": edges,
     });
+    require_i64(&report["expected_actuals"]["content_rows_read_back"], 1)?;
+    require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
+    require_i64(&report["expected_actuals"]["lowered_artifact_count"], 1)?;
+    require_bool(
+        &report["expected_actuals"]["source_paths_are_editor_authored"],
+        true,
+    )?;
+    require_bool(
+        &report["expected_actuals"]["content_has_compiled_source_path"],
+        false,
+    )?;
+    require_bool(
+        &report["expected_actuals"]["content_has_map_or_gps_true"],
+        false,
+    )?;
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE999_HUMAN_RACE_FSV report={} bytes={} sha256={} race={} caps={} xp={} edges={}",
+        "ISSUE999_HUMAN_RACE_FSV report={} bytes={} sha256={} race={} rows={} anchors={} editor_sources={} lowered={} map_true={} caps={} xp={} edges={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
         readback.json["happy_path"]["race_id"],
+        readback.json["expected_actuals"]["content_rows_read_back"],
+        readback.json["expected_actuals"]["source_anchor_count"],
+        readback.json["expected_actuals"]["source_paths_are_editor_authored"],
+        readback.json["expected_actuals"]["lowered_artifact_count"],
+        readback.json["expected_actuals"]["content_has_map_or_gps_true"],
         readback.json["happy_path"]["stat_caps"],
         readback.json["happy_path"]["experience_penalty_percent"],
         readback.json["edges"]
@@ -74,6 +155,38 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .unwrap_or_default(),
     );
     Ok(())
+}
+
+fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {
+    let bytes = fs::read(path)?;
+    Ok(json!({
+        "path": path,
+        "bytes": bytes.len(),
+        "sha256": sha256_hex(&bytes),
+    }))
+}
+
+fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
+    rows.iter()
+        .map(|row| {
+            json!({
+                "id": row.id,
+                "kind": row.kind,
+                "database_id": row.database.id,
+                "database_sha256": row.database.sha256,
+                "source_path": row.source_path,
+                "surface_kind": row.payload["surface_kind"],
+                "race_id": row.payload["race_id"],
+                "race_spec_sha256": row.payload["race_spec_sha256"],
+                "lowering_artifact_id": row.lowering.artifact_id,
+                "lowering_fingerprint": row.lowering.fingerprint,
+                "lowering_hot_path_policy": row.lowering.hot_path_policy,
+                "built_in_map_required": row.payload["built_in_map_required"],
+                "grants_map_or_minimap": row.payload["grants_map_or_minimap"],
+                "grants_gps_markers": row.payload["grants_gps_markers"],
+            })
+        })
+        .collect()
 }
 
 fn attribute_pipeline_probe() -> Result<Value, EngineError> {
@@ -164,4 +277,24 @@ fn spec_hash(spec: &litd_engine::rpg::RaceSpec) -> Result<String, EngineError> {
             format: "json",
             reason: format!("serialize race spec edge: {error}"),
         })
+}
+
+fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {
+    if value.as_i64() == Some(expected) {
+        return Ok(());
+    }
+    Err(EngineError::RpgStatsInvalidConfig {
+        field: "issue999.fsv.require_i64".to_string(),
+        reason: format!("expected {expected}, got {value}"),
+    })
+}
+
+fn require_bool(value: &Value, expected: bool) -> Result<(), EngineError> {
+    if value.as_bool() == Some(expected) {
+        return Ok(());
+    }
+    Err(EngineError::RpgStatsInvalidConfig {
+        field: "issue999.fsv.require_bool".to_string(),
+        reason: format!("expected {expected}, got {value}"),
+    })
 }
