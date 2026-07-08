@@ -26,6 +26,28 @@ fn issue1445_fresh_rpg_session_has_no_map_surface() {
 }
 
 #[test]
+fn issue944_owned_maps_do_not_create_always_on_hud_map() {
+    let state = state_with_sources(vec![cartographer_map(), found_map()]);
+    let plan = resolve_rpg_map_access(&state, &RpgMapOpenRequest::no_map_screen()).unwrap();
+
+    assert_eq!(plan.readback.access, RpgMapAccessState::NoMapAccess);
+    assert_eq!(
+        plan.readback.policy.mode,
+        MapOverlayPolicyMode::RuntimeRpgNoMapAccess
+    );
+    assert_eq!(plan.readback.source_count, 2);
+    assert_eq!(plan.readback.available_source_count, 2);
+    assert!(!plan.readback.map_surface_visible);
+    assert!(plan.readback.active_source_id.is_none());
+    assert!(plan.readback.scope_id.is_none());
+    assert!(plan.readback.source_kind.is_none());
+    assert!(plan.readback.policy.source_id.is_none());
+    assert!(plan.readback.policy.scope_id.is_none());
+    assert!(plan.readback.gps_indicators_disabled);
+    assert!(plan.markers.is_empty());
+}
+
+#[test]
 fn issue1445_cartographer_purchase_grants_scoped_map_without_gps() {
     let state = state_with_sources(vec![cartographer_map()]);
     let plan = resolve_rpg_map_access(

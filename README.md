@@ -481,10 +481,10 @@ Every faction's power flows from a single **item-of-power**, guarded by Inner an
 
 ## 🎮 What it looks like in play
 
-*These are the **gameplay benchmark** — actual top-down/isometric real-time RPG play: full HUD, ability hotbars, floating damage, minimaps, party frames. This is the quality bar every game built in the editor should reach, and it runs on a $500–$1,000 PC.*
+*These are the **gameplay benchmark** — actual top-down/isometric real-time RPG play: full HUD, ability hotbars, floating damage, party frames, and map surfaces only when the player owns or learns an in-world source. This is the quality bar every game built in the editor should reach, and it runs on a $500–$1,000 PC.*
 
 ![Combat](docs/readme/GP03-combat.png)
-*Real-time party combat — a boss health bar, floating crits, a named ability hotbar, chat, and minimap. Deep, readable, fast.*
+*Real-time party combat — a boss health bar, floating crits, a named ability hotbar, and chat. The top-right map treatment is not a default RPG HUD promise; RPG maps unlock only from possessed or learned in-world sources. Deep, readable, fast.*
 
 <table>
 <tr>

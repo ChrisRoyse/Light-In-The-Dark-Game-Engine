@@ -21,6 +21,8 @@ creators build games. This ADR governs the player-runtime RPG experience.
 
 - A fresh RPG play session starts with no map/minimap/world-map HUD.
 - A map UI may open only from possessed/learned map sources.
+- Owning or learning a map source does not create an always-on HUD minimap; the
+  player must open a specific acquired source.
 - Map scope is limited to the authored source: region, route, dungeon, faction
   territory, or discovered knowledge.
 - Maps can be incomplete, stale, false, quality-tiered, faction-gated,
