@@ -13,7 +13,8 @@ use litd_engine::{
         InfernalAttritionPolicy, InfernalBossAgentPolicy, InfernalBossAgentRole, InfernalCircleId,
         InfernalZonePolicy, derive_infernal_boss_agent_hierarchy,
         infernal_boss_agent_content_records, infernal_boss_agent_policy_hash,
-        infernal_zone_policy_hash, validate_infernal_boss_agent_policy,
+        infernal_zone_policy_hash, persist_and_lower_rpg_authored_content,
+        validate_infernal_boss_agent_policy,
     },
 };
 use litd_hash::sha256_hex;
@@ -46,10 +47,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let vault_dir = run.artifact_dir("calyx-vault")?;
     let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
     let store = EngineCalyxContentStore::new(database.clone());
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
     let content_readbacks = records
         .iter()
-        .map(|record| store.put_content(record))
+        .map(|record| store.get_content_for_editor(record.kind, &record.id))
         .collect::<Result<Vec<_>, _>>()?;
+    let persisted_json = serde_json::to_string(&content_readbacks)?;
+    let content_has_map_or_gps_true = persisted_json.contains("\"built_in_map_required\":true")
+        || persisted_json.contains("\"grants_map_or_minimap\":true")
+        || persisted_json.contains("\"grants_gps_markers\":true");
+    let source_anchor_count = records
+        .iter()
+        .map(|record| record.anchors.len())
+        .sum::<usize>();
+    let source_paths_are_editor_authored = content_readbacks.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/infernal_boss_agents/")
+    });
+    let content_has_compiled_source_path = content_readbacks
+        .iter()
+        .any(|row| row.source_path.starts_with("rpg://"));
+    let lowered_artifact_count = content_readbacks
+        .iter()
+        .filter(|row| {
+            row.lowering.hot_path_policy == "frozen_fingerprinted_data_only"
+                && !row.lowering.fingerprint.is_empty()
+        })
+        .count();
     let signals = bosses
         .boss_agents
         .iter()
@@ -120,7 +144,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "runtime_order_count": 7,
             "hot_path_policy": "lowered_orders_only",
             "calyx_live_query_allowed_in_hot_path": false,
+            "source_anchor_count": source_anchor_count,
+            "source_paths_are_editor_authored": source_paths_are_editor_authored,
+            "content_has_compiled_source_path": content_has_compiled_source_path,
+            "lowered_artifact_count": lowered_artifact_count,
             "built_in_map_required": false,
+            "content_has_map_or_gps_true": content_has_map_or_gps_true,
             "apex_agent_id": "agent.infernal.obsidian_throne.maldrithax",
             "maldrithax_lethality_tier": 10,
             "edge_count": 10,
@@ -136,6 +165,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "hierarchy": hierarchy,
         "calyx": {
             "content_rows": content_rows(&content_readbacks),
+            "lowered_entities": &lowered.entities,
             "runtime_fingerprint": runtime.runtime_fingerprint,
             "stored_runtime_sha256": stored_runtime.database.sha256,
             "readback_runtime_sha256": runtime_readback.database.sha256,
@@ -145,6 +175,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     require_i64(&report["hierarchy"]["boss_count"], 7)?;
     require_bool(&report["hierarchy"]["built_in_map_required"], false)?;
+    require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
+    require_i64(&report["expected_actuals"]["lowered_artifact_count"], 7)?;
+    require_bool(
+        &report["expected_actuals"]["source_paths_are_editor_authored"],
+        true,
+    )?;
+    require_bool(
+        &report["expected_actuals"]["content_has_compiled_source_path"],
+        false,
+    )?;
+    require_bool(
+        &report["expected_actuals"]["content_has_map_or_gps_true"],
+        false,
+    )?;
     require_str(
         &report["hierarchy"]["apex_agent_id"],
         "agent.infernal.obsidian_throne.maldrithax",
@@ -157,7 +201,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1068_INFERNAL_BOSS_AGENTS_FSV report={} bytes={} sha256={} bosses={} content_rows={} activations={} orders={} apex={} edges={}",
+        "ISSUE1068_INFERNAL_BOSS_AGENTS_FSV report={} bytes={} sha256={} bosses={} content_rows={} anchors={} editor_sources={} lowered={} map_true={} activations={} orders={} apex={} edges={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -166,6 +210,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .as_array()
             .map(|rows| rows.len())
             .unwrap_or_default(),
+        readback.json["expected_actuals"]["source_anchor_count"],
+        readback.json["expected_actuals"]["source_paths_are_editor_authored"],
+        readback.json["expected_actuals"]["lowered_artifact_count"],
+        readback.json["expected_actuals"]["content_has_map_or_gps_true"],
         readback.json["calyx"]["runtime"]["activation_count"],
         readback.json["calyx"]["runtime"]["order_count"],
         readback.json["hierarchy"]["apex_agent_id"],
@@ -195,8 +243,12 @@ fn content_rows(readbacks: &[EngineContentConstellationReadback]) -> Vec<Value> 
                 "source_path": readback.source_path,
                 "input_sha256": readback.input_sha256,
                 "lowering_hot_path_policy": readback.lowering.hot_path_policy,
+                "surface_kind": readback.payload["surface_kind"],
                 "role": readback.payload["role"],
                 "lethality_tier": readback.payload["lethality_tier"],
+                "built_in_map_required": readback.payload["built_in_map_required"],
+                "grants_map_or_minimap": readback.payload["grants_map_or_minimap"],
+                "grants_gps_markers": readback.payload["grants_gps_markers"],
             })
         })
         .collect()

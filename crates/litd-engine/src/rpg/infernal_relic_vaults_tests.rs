@@ -6,12 +6,13 @@ use std::{
 
 use crate::{
     EngineError,
-    calyx_content::EngineCalyxContentStore,
+    calyx_content::{EngineCalyxContentStore, EngineContentKind},
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
         InfernalAttritionPolicy, InfernalBossAgentPolicy, InfernalRelicVaultPolicy,
         InfernalZonePolicy, derive_infernal_relic_vault_readback,
-        infernal_relic_item_content_records, validate_infernal_relic_vault_policy,
+        infernal_relic_item_content_records, persist_and_lower_rpg_authored_content,
+        validate_infernal_relic_vault_policy, validate_rpg_authored_content_records,
     },
 };
 
@@ -45,16 +46,32 @@ fn issue1069_items_persist_as_real_calyx_item_content() {
     let relics = InfernalRelicVaultPolicy::ashen_reach_defaults();
     let records =
         infernal_relic_item_content_records(&relics, &zones, &bosses, &attrition).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
     let (store, _database, _vault_dir) = content_store("items");
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
     let rows = records
         .iter()
-        .map(|record| store.put_content(record).unwrap())
+        .map(|record| {
+            store
+                .get_content_for_editor(record.kind, &record.id)
+                .unwrap()
+        })
         .collect::<Vec<_>>();
 
+    assert_eq!(validation.record_count, 6);
+    assert_eq!(lowered.row_count, 6);
     assert_eq!(rows.len(), 6);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
+    assert!(rows.iter().all(|row| row.kind == EngineContentKind::Item));
+    assert!(lowered.entities.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/infernal_relic_vaults/")
+    }));
     assert!(
-        rows.iter()
-            .all(|row| row.kind == crate::calyx_content::EngineContentKind::Item)
+        lowered
+            .entities
+            .iter()
+            .all(|row| row.lowered_field_count > 0)
     );
     assert!(
         rows.iter()

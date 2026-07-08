@@ -1,6 +1,5 @@
 use std::collections::BTreeSet;
 
-use calyx_core::{Anchor, AnchorKind, AnchorValue};
 use litd_hash::sha256_hex;
 use serde::Serialize;
 use serde_json::json;
@@ -15,7 +14,8 @@ use super::{
     InfernalAttritionPolicy, InfernalBossAgentHierarchyReadback, InfernalBossAgentPolicy,
     InfernalBossAgentReadback, InfernalBossAgentRole, InfernalBossAgentSpec, InfernalCircleId,
     InfernalZoneNode, InfernalZonePolicy, RPG_INFERNAL_BOSS_AGENTS_SCHEMA,
-    infernal_zone_policy_hash, validate_infernal_zone_policy, zone_for_circle,
+    infernal_zone_policy_hash, rpg_authored_payload_without_nulls, validate_infernal_zone_policy,
+    validate_rpg_authored_content_records, zone_for_circle,
 };
 
 const EXPECTED_BOSSES: [InfernalCircleId; 7] = [
@@ -86,7 +86,7 @@ pub fn infernal_boss_agent_content_records(
     attrition_policy: &InfernalAttritionPolicy,
 ) -> Result<Vec<EngineContentRecord>, EngineError> {
     validate_infernal_boss_agent_policy(policy, zone_policy, attrition_policy)?;
-    EXPECTED_BOSSES
+    let records = EXPECTED_BOSSES
         .iter()
         .copied()
         .map(|circle_id| {
@@ -94,7 +94,14 @@ pub fn infernal_boss_agent_content_records(
             let zone = zone_for_circle(zone_policy, circle_id)?;
             content_record(boss, zone)
         })
-        .collect()
+        .collect::<Result<Vec<_>, _>>()?;
+    validate_rpg_authored_content_records(&records).map_err(|error| {
+        EngineError::RpgStatsInvalidConfig {
+            field: "infernal_boss_agents.authored_content".to_string(),
+            reason: error.to_string(),
+        }
+    })?;
+    Ok(records)
 }
 
 pub fn validate_infernal_boss_agent_policy(
@@ -376,59 +383,51 @@ fn content_record(
     boss: &InfernalBossAgentSpec,
     zone: &InfernalZoneNode,
 ) -> Result<EngineContentRecord, EngineError> {
+    let payload = rpg_authored_payload_without_nulls(json!({
+        "schema": RPG_INFERNAL_BOSS_AGENTS_SCHEMA,
+        "source_issue": 1068,
+        "content_migration_issue": 1455,
+        "surface_kind": "infernal_boss_agent",
+        "agent_id": boss.calyx_agent_id,
+        "boss_id": boss.boss_id,
+        "circle_id": boss.circle_id,
+        "zone_id": zone.zone_id,
+        "ruler_ref": boss.ruler_ref,
+        "role": boss.role,
+        "lethality_tier": boss.lethality_tier,
+        "trigger_terms": boss.tactic_profile.trigger_terms,
+        "ability_ids": boss.tactic_profile.ability_ids,
+        "tactic_id": boss.tactic_profile.tactic_id,
+        "dialogue": boss.dialogue_profile,
+        "min_strength_milli": boss.tactic_profile.min_strength_milli,
+        "prompt_template": boss.tactic_profile.prompt_template,
+        "target_body": boss.target_body,
+        "order_velocity": boss.tactic_profile.order_velocity,
+        "hot_path_policy": ENGINE_CALYX_AGENT_RUNTIME_HOT_PATH_POLICY,
+        "calyx_live_query_allowed_in_hot_path": false,
+        "built_in_map_required": false,
+        "grants_map_or_minimap": false,
+        "grants_gps_markers": false,
+    }));
     Ok(EngineContentRecord {
         kind: EngineContentKind::Agent,
         id: boss.calyx_agent_id.clone(),
         display_name: boss.display_name.clone(),
-        payload: json!({
-            "schema": RPG_INFERNAL_BOSS_AGENTS_SCHEMA,
-            "source_issue": 1068,
-            "agent_id": boss.calyx_agent_id,
-            "boss_id": boss.boss_id,
-            "circle_id": boss.circle_id,
-            "zone_id": zone.zone_id,
-            "ruler_ref": boss.ruler_ref,
-            "role": boss.role,
-            "lethality_tier": boss.lethality_tier,
-            "trigger_terms": boss.tactic_profile.trigger_terms,
-            "ability_ids": boss.tactic_profile.ability_ids,
-            "tactic_id": boss.tactic_profile.tactic_id,
-            "dialogue": boss.dialogue_profile,
-            "min_strength_milli": boss.tactic_profile.min_strength_milli,
-            "prompt_template": boss.tactic_profile.prompt_template,
-            "target_body": boss.target_body,
-            "order_velocity": boss.tactic_profile.order_velocity,
-            "hot_path_policy": ENGINE_CALYX_AGENT_RUNTIME_HOT_PATH_POLICY,
-            "calyx_live_query_allowed_in_hot_path": false,
-        }),
         source: EngineContentSource {
-            path: format!("rpg://infernal/boss_agents/{}", boss.boss_id),
-            author: "issue1068_infernal_boss_agents".to_string(),
-            source_hash: serialize_sha256(boss)?,
+            path: format!(
+                "editor://rpg/ashen_reach/infernal_boss_agents/{}",
+                boss.boss_id
+            ),
+            author: "editor_authoring.issue1455.infernal_boss_agents".to_string(),
+            source_hash: serialize_sha256(&payload)?,
         },
-        anchors: vec![
-            Anchor {
-                kind: AnchorKind::TestPass,
-                value: AnchorValue::Bool(true),
-                source: "issue1068_infernal_boss_agents".to_string(),
-                observed_at: 1_786_000_000,
-                confidence: 1.0,
-            },
-            Anchor {
-                kind: AnchorKind::StyleHold,
-                value: AnchorValue::Text(boss.dialogue_profile.opening_line.clone()),
-                source: "issue1068_infernal_boss_agents".to_string(),
-                observed_at: 1_786_000_000,
-                confidence: 1.0,
-            },
-        ],
+        payload,
+        anchors: Vec::new(),
     })
 }
-
 fn dialogue_line_count(boss: &InfernalBossAgentSpec) -> usize {
     3 + boss.dialogue_profile.phase_lines.len()
 }
-
 fn validate_display_name(value: &str) -> Result<(), EngineError> {
     if value.is_empty() || value.len() > 128 {
         return invalid(
@@ -438,14 +437,12 @@ fn validate_display_name(value: &str) -> Result<(), EngineError> {
     }
     Ok(())
 }
-
 fn validate_line(field: &str, value: &str) -> Result<(), EngineError> {
     if value.trim().is_empty() || value.len() > 180 {
         return invalid(field, "must be non-empty and <= 180 bytes");
     }
     Ok(())
 }
-
 fn validate_token(field: &str, value: &str) -> Result<(), EngineError> {
     if value.is_empty() || value.len() > 96 {
         return invalid(field, "must be non-empty and <= 96 bytes");
@@ -461,14 +458,12 @@ fn validate_token(field: &str, value: &str) -> Result<(), EngineError> {
     }
     Ok(())
 }
-
 fn unique<T: Ord + Copy>(seen: &mut BTreeSet<T>, value: T, field: &str) -> Result<(), EngineError> {
     if !seen.insert(value) {
         return invalid(field, "duplicate value");
     }
     Ok(())
 }
-
 fn hierarchy_fingerprint(readback: &InfernalBossAgentHierarchyReadback) -> serde_json::Value {
     json!({
         "schema": readback.schema,
@@ -485,18 +480,15 @@ fn hierarchy_fingerprint(readback: &InfernalBossAgentHierarchyReadback) -> serde
         "zone_policy_sha256": readback.zone_policy_sha256,
     })
 }
-
 fn invalid<T>(field: impl Into<String>, reason: impl std::fmt::Display) -> Result<T, EngineError> {
     Err(invalid_error(field, reason))
 }
-
 fn invalid_error(field: impl Into<String>, reason: impl std::fmt::Display) -> EngineError {
     EngineError::RpgStatsInvalidConfig {
         field: format!("infernal_boss_agents.{}", field.into()),
         reason: reason.to_string(),
     }
 }
-
 fn serialize_sha256<T: Serialize>(value: &T) -> Result<String, EngineError> {
     serde_json::to_vec(value)
         .map(|bytes| sha256_hex(&bytes))

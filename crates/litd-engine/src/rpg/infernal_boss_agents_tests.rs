@@ -15,7 +15,8 @@ use crate::{
     rpg::{
         InfernalAttritionPolicy, InfernalBossAgentPolicy, InfernalCircleId, InfernalZonePolicy,
         derive_infernal_boss_agent_hierarchy, infernal_boss_agent_content_records,
-        validate_infernal_boss_agent_policy,
+        persist_and_lower_rpg_authored_content, validate_infernal_boss_agent_policy,
+        validate_rpg_authored_content_records,
     },
 };
 
@@ -49,10 +50,16 @@ fn issue1068_generated_records_activate_through_calyx_runtime() {
     let zones = InfernalZonePolicy::ashen_reach_defaults();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();
     let records = infernal_boss_agent_content_records(&bosses, &zones, &attrition).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
     let (store, database, _vault_dir) = content_store("runtime");
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
     let content = records
         .iter()
-        .map(|record| store.put_content(record).unwrap())
+        .map(|record| {
+            store
+                .get_content_for_editor(record.kind, &record.id)
+                .unwrap()
+        })
         .collect::<Vec<_>>();
     let signals = bosses
         .boss_agents
@@ -67,6 +74,35 @@ fn issue1068_generated_records_activate_through_calyx_runtime() {
             )
         })
         .collect::<Vec<_>>();
+
+    assert_eq!(validation.record_count, 7);
+    assert_eq!(lowered.row_count, 7);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
+    assert!(lowered.entities.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/infernal_boss_agents/")
+    }));
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .all(|row| row.lowered_field_count > 0)
+    );
+    assert!(
+        content
+            .iter()
+            .all(|row| row.payload["built_in_map_required"] == false)
+    );
+    assert!(
+        content
+            .iter()
+            .all(|row| row.payload["grants_map_or_minimap"] == false)
+    );
+    assert!(
+        content
+            .iter()
+            .all(|row| row.payload["grants_gps_markers"] == false)
+    );
 
     let runtime = activate_calyx_agents("issue1068-runtime", &content, &signals).unwrap();
     let stored = store_calyx_agent_runtime(&database, &runtime).unwrap();

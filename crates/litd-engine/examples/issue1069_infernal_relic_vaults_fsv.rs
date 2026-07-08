@@ -12,7 +12,7 @@ use litd_engine::{
         InfernalRelicVaultPolicy, InfernalZonePolicy, derive_infernal_relic_vault_readback,
         infernal_boss_agent_policy_hash, infernal_relic_item_content_records,
         infernal_relic_vault_policy_hash, infernal_zone_policy_hash,
-        validate_infernal_relic_vault_policy,
+        persist_and_lower_rpg_authored_content, validate_infernal_relic_vault_policy,
     },
 };
 use litd_hash::sha256_hex;
@@ -46,20 +46,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let vault_dir = run.artifact_dir("calyx-vault")?;
     let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
     let store = EngineCalyxContentStore::new(database);
-    let written_rows = records
-        .iter()
-        .map(|record| store.put_content(record))
-        .collect::<Result<Vec<_>, _>>()?;
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
     let persisted_rows = records
         .iter()
         .map(|record| store.get_content_for_editor(EngineContentKind::Item, &record.id))
         .collect::<Result<Vec<_>, _>>()?;
+    let persisted_json = serde_json::to_string(&persisted_rows)?;
     let any_item_grants_map_or_minimap = persisted_rows
         .iter()
         .any(|row| row.payload["grants_map_or_minimap"] == true);
     let any_item_bypasses_infernal_no_recall = persisted_rows
         .iter()
         .any(|row| row.payload["bypasses_infernal_no_recall"] == true);
+    let content_has_map_or_gps_true = persisted_json.contains("\"built_in_map_required\":true")
+        || persisted_json.contains("\"grants_map_or_minimap\":true")
+        || persisted_json.contains("\"grants_gps_markers\":true");
+    let source_anchor_count = records
+        .iter()
+        .map(|record| record.anchors.len())
+        .sum::<usize>();
+    let source_paths_are_editor_authored = persisted_rows.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/infernal_relic_vaults/")
+    });
+    let content_has_compiled_source_path = persisted_rows
+        .iter()
+        .any(|row| row.source_path.starts_with("rpg://"));
+    let lowered_artifact_count = persisted_rows
+        .iter()
+        .filter(|row| {
+            row.lowering.hot_path_policy == "frozen_fingerprinted_data_only"
+                && !row.lowering.fingerprint.is_empty()
+        })
+        .count();
 
     let edges = json!({
         "built_in_map_rejected": built_in_map_edge(&relics, &zones, &bosses, &attrition),
@@ -110,11 +129,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "set_bonus_count": 3,
             "world_finite_item_total": 6,
             "highest_power_rating_milli": 1000,
-            "calyx_item_rows_written": written_rows.len(),
+            "calyx_item_rows_written": lowered.row_count,
             "calyx_item_rows_read_back": persisted_rows.len(),
+            "source_anchor_count": source_anchor_count,
+            "source_paths_are_editor_authored": source_paths_are_editor_authored,
+            "content_has_compiled_source_path": content_has_compiled_source_path,
+            "lowered_artifact_count": lowered_artifact_count,
             "built_in_map_required": false,
             "any_item_grants_map_or_minimap": any_item_grants_map_or_minimap,
             "any_item_bypasses_infernal_no_recall": any_item_bypasses_infernal_no_recall,
+            "content_has_map_or_gps_true": content_has_map_or_gps_true,
             "molten_vault_guard": "lord.infernal.molten_throne_road.throne_warden",
             "obsidian_vault_guard": "lord.infernal.obsidian_throne.maldrithax",
             "edge_count": 13,
@@ -134,8 +158,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "readback": readback,
         "calyx": {
-            "written_rows": content_rows(&written_rows),
             "persisted_rows": content_rows(&persisted_rows),
+            "lowered_entities": &lowered.entities,
         },
         "edges": edges,
     });
@@ -145,6 +169,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     require_i64(&report["readback"]["highest_power_rating_milli"], 1000)?;
     require_bool(&report["readback"]["built_in_map_required"], false)?;
     require_bool(&report["policy"]["built_in_map_required"], false)?;
+    require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
+    require_i64(&report["expected_actuals"]["lowered_artifact_count"], 6)?;
+    require_bool(
+        &report["expected_actuals"]["source_paths_are_editor_authored"],
+        true,
+    )?;
+    require_bool(
+        &report["expected_actuals"]["content_has_compiled_source_path"],
+        false,
+    )?;
+    require_bool(
+        &report["expected_actuals"]["content_has_map_or_gps_true"],
+        false,
+    )?;
     require_i64(&report["expected_actuals"]["calyx_item_rows_read_back"], 6)?;
     require_bool(
         &report["expected_actuals"]["any_item_grants_map_or_minimap"],
@@ -161,13 +199,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1069_INFERNAL_RELIC_VAULTS_FSV report={} bytes={} sha256={} vaults={} items={} rows={} map_required={} max_power={} edges={}",
+        "ISSUE1069_INFERNAL_RELIC_VAULTS_FSV report={} bytes={} sha256={} vaults={} items={} rows={} anchors={} editor_sources={} lowered={} map_true={} map_required={} max_power={} edges={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
         readback.json["readback"]["vault_count"],
         readback.json["readback"]["item_count"],
         readback.json["expected_actuals"]["calyx_item_rows_read_back"],
+        readback.json["expected_actuals"]["source_anchor_count"],
+        readback.json["expected_actuals"]["source_paths_are_editor_authored"],
+        readback.json["expected_actuals"]["lowered_artifact_count"],
+        readback.json["expected_actuals"]["content_has_map_or_gps_true"],
         readback.json["readback"]["built_in_map_required"],
         readback.json["readback"]["highest_power_rating_milli"],
         readback.json["edges"]
@@ -196,12 +238,15 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
                 "source_path": row.source_path,
                 "input_sha256": row.input_sha256,
                 "lowering_hot_path_policy": row.lowering.hot_path_policy,
+                "surface_kind": row.payload["surface_kind"],
                 "rarity": row.payload["rarity"],
                 "source_vault_id": row.payload["source_vault_id"],
                 "source_circle_id": row.payload["source_circle_id"],
                 "world_finite_count": row.payload["world_finite_count"],
                 "power_rating_milli": row.payload["power_rating_milli"],
+                "built_in_map_required": row.payload["built_in_map_required"],
                 "grants_map_or_minimap": row.payload["grants_map_or_minimap"],
+                "grants_gps_markers": row.payload["grants_gps_markers"],
                 "bypasses_infernal_no_recall": row.payload["bypasses_infernal_no_recall"],
             })
         })
