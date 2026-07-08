@@ -92,12 +92,12 @@ pub fn build_structured_capability_coverage_audit(
     {
         return invalid("binding", "audit id and source of truth are required");
     }
-    let expected_tools = expected_tool_names();
+    let expected_tools = expected_tool_names()?;
     let live_tool_names = normalize_live_tools(live_tool_names)?;
     if live_tool_names != expected_tools {
         return invalid(
             "live_tools",
-            "runtime tools/list must exactly match calyx_mcp::surface::BUILTIN_TOOL_NAMES",
+            "runtime tools/list must exactly match the live calyx-mcp registry",
         );
     }
 
@@ -164,7 +164,7 @@ pub fn validate_structured_capability_coverage_audit(
             "all current Calyx MCP tools and required subsystems must be covered",
         );
     }
-    if audit.live_tool_names != expected_tool_names()
+    if audit.live_tool_names != expected_tool_names()?
         || audit.advertised_tool_count != audit.live_tool_names.len()
         || audit.mapped_tool_count != audit.tool_uses.len()
         || audit.subsystem_count != required_subsystems().len()
@@ -191,13 +191,10 @@ fn normalize_live_tools(mut names: Vec<String>) -> Result<Vec<String>, EngineErr
     Ok(names)
 }
 
-fn expected_tool_names() -> Vec<String> {
-    let mut names = calyx_mcp::surface::BUILTIN_TOOL_NAMES
-        .iter()
-        .map(|tool| (*tool).to_string())
-        .collect::<Vec<_>>();
+fn expected_tool_names() -> Result<Vec<String>, EngineError> {
+    let mut names = crate::mcp_tools::expected_calyx_mcp_tool_names()?;
     names.sort();
-    names
+    Ok(names)
 }
 
 fn tool_gaps(
@@ -288,7 +285,8 @@ fn validate_tool_uses(tool_uses: &[StructuredCapabilityToolUse]) -> Result<(), E
                 "tool coverage requires unique names, use text, and evidence refs",
             );
         }
-        if calyx_mcp::surface::requires_authn(&tool.tool_name) != Some(tool.requires_authn) {
+        if crate::mcp_tools::calyx_mcp_tool_requires_authn(&tool.tool_name)? != tool.requires_authn
+        {
             return invalid(
                 "tool_use.authn",
                 format!("{} authn metadata drifted", tool.tool_name),

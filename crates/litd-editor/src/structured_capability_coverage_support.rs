@@ -12,12 +12,7 @@ pub(super) struct ToolSpec {
 
 impl ToolSpec {
     pub(super) fn to_tool_use(&self) -> Result<StructuredCapabilityToolUse, EngineError> {
-        let Some(requires_authn) = calyx_mcp::surface::requires_authn(self.name) else {
-            return invalid(
-                "tool_spec",
-                format!("{} is not an advertised tool", self.name),
-            );
-        };
+        let requires_authn = crate::mcp_tools::calyx_mcp_tool_requires_authn(self.name)?;
         Ok(StructuredCapabilityToolUse {
             tool_name: self.name.to_string(),
             primary_subsystem: self.primary,
@@ -147,34 +142,6 @@ pub(super) fn tool_specs() -> Vec<ToolSpec> {
             &["issue:#1403", "issue:#1419"],
         ),
         tool(
-            "calyx.history.diff",
-            Aster,
-            &[Mcp],
-            "diffs structured project state across Aster-backed revisions",
-            &["issue:#1357", "issue:#1419"],
-        ),
-        tool(
-            "calyx.history.restore",
-            Aster,
-            &[Ledger],
-            "restores structured project state through versioned Aster history",
-            &["issue:#1357", "issue:#1419"],
-        ),
-        tool(
-            "calyx.history.state",
-            Aster,
-            &[Mcp],
-            "reads current structured project history state",
-            &["issue:#1357", "issue:#1419"],
-        ),
-        tool(
-            "calyx.history.timeline",
-            Aster,
-            &[Ledger],
-            "lists structured project revision timeline",
-            &["issue:#1357", "issue:#1419"],
-        ),
-        tool(
             "calyx.ingest",
             Aster,
             &[RegistryLenses, Ledger],
@@ -187,13 +154,6 @@ pub(super) fn tool_specs() -> Vec<ToolSpec> {
             &[Ledger],
             "ingests opaque asset bytes with structured metadata/provenance in Calyx",
             &["issue:#1122", "issue:#1419"],
-        ),
-        tool(
-            "calyx.ingest_structured",
-            Aster,
-            &[RegistryLenses, Ledger],
-            "durably ingests typed structured records as constellations",
-            &["issue:#1354", "issue:#1419"],
         ),
         tool(
             "calyx.kernel",
@@ -222,13 +182,6 @@ pub(super) fn tool_specs() -> Vec<ToolSpec> {
             &[Forge],
             "measures retained text projections for hybrid structured records",
             &["issue:#1370", "issue:#1419"],
-        ),
-        tool(
-            "calyx.measure_structured",
-            RegistryLenses,
-            &[Aster],
-            "previews typed structured-record slots without Base writes",
-            &["issue:#1354", "issue:#1419"],
         ),
         tool(
             "calyx.neighbors",
@@ -266,41 +219,6 @@ pub(super) fn tool_specs() -> Vec<ToolSpec> {
             &["issue:#1417", "issue:#1419"],
         ),
         tool(
-            "calyx.reactive.drain",
-            Aster,
-            &[LoomDda],
-            "drains structured ingest notifications from reactive triggers",
-            &["issue:#1390", "issue:#1419"],
-        ),
-        tool(
-            "calyx.reactive.evaluate",
-            Aster,
-            &[LoomDda],
-            "evaluates structured reactive trigger predicates",
-            &["issue:#1390", "issue:#1419"],
-        ),
-        tool(
-            "calyx.reactive.state",
-            Aster,
-            &[Mcp],
-            "reads structured reactive subscription state",
-            &["issue:#1390", "issue:#1419"],
-        ),
-        tool(
-            "calyx.reactive.subscribe",
-            Aster,
-            &[Mcp],
-            "subscribes editor surfaces to structured ingest events",
-            &["issue:#1390", "issue:#1419"],
-        ),
-        tool(
-            "calyx.reactive.unsubscribe",
-            Aster,
-            &[Mcp],
-            "removes structured reactive subscriptions",
-            &["issue:#1390", "issue:#1419"],
-        ),
-        tool(
             "calyx.reproduce",
             LoweringValve,
             &[Ledger],
@@ -334,20 +252,6 @@ pub(super) fn tool_specs() -> Vec<ToolSpec> {
             &[Sextant],
             "reads structured search/authoring skill tree",
             &["issue:#1413", "issue:#1419"],
-        ),
-        tool(
-            "calyx.transaction.apply",
-            Aster,
-            &[Ledger],
-            "applies atomic structured state mutations",
-            &["issue:#1356", "issue:#1419"],
-        ),
-        tool(
-            "calyx.transaction.state",
-            Aster,
-            &[Ledger],
-            "reads atomic structured transaction state",
-            &["issue:#1356", "issue:#1419"],
         ),
         tool(
             "calyx.traverse",

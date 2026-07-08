@@ -48,6 +48,7 @@ fn parses_probe_matrix_axes() {
         "3",
         "--time-budget-ms",
         "5000",
+        "--stale-ok",
     ])
     .unwrap();
 
@@ -61,6 +62,7 @@ fn parses_probe_matrix_axes() {
     assert_eq!(args.resident_addr, Some("127.0.0.1:8787".parse().unwrap()));
     assert_eq!(args.max_variants, Some(3));
     assert_eq!(args.time_budget_ms, Some(5000));
+    assert!(args.stale_ok);
 }
 
 #[test]
@@ -187,10 +189,13 @@ fn run_persists_matrix_then_reads_back_source_of_truth() {
             top_k: 1,
             guard: GuardChoice::Off,
             guard_tau: None,
+            stale_ok: false,
             out: None,
             resident_addr: None,
             max_variants: None,
             time_budget_ms: None,
+            search_miss_budget_ms: None,
+            search_hit_budget_ms: None,
         },
     )
     .unwrap();
@@ -199,7 +204,7 @@ fn run_persists_matrix_then_reads_back_source_of_truth() {
     let readback_bytes = fs::read(&matrix_path).unwrap();
     let artifact: ProbeMatrixArtifact = serde_json::from_slice(&readback_bytes).unwrap();
 
-    assert_eq!(artifact.schema_version, 6);
+    assert_eq!(artifact.schema_version, 7);
     assert_eq!(artifact.status, ProbeMatrixArtifactStatus::Ok);
     assert!(artifact.run.complete);
     assert_eq!(artifact.run.completed_variant_count, 6);
@@ -275,10 +280,13 @@ fn requested_missing_slot_fails_before_artifact_write() {
             top_k: 1,
             guard: GuardChoice::Off,
             guard_tau: None,
+            stale_ok: false,
             out: None,
             resident_addr: None,
             max_variants: None,
             time_budget_ms: None,
+            search_miss_budget_ms: None,
+            search_hit_budget_ms: None,
         },
     )
     .unwrap_err();

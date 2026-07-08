@@ -133,37 +133,51 @@ fn happy_path(fsv_root: &Path, calyx_home: &Path) -> Result<Value, Box<dyn std::
 
     let before_measure = vault_state(&vault_path, vault_id, vault_name)?;
     let measured = call_ok(
-        "calyx.measure_structured",
+        "calyx.measure",
         json!({
             "vault": vault_name,
-            "record": structured_record(0, true),
+            "input": structured_record_text(0, true),
         }),
     )?;
     let after_measure = vault_state(&vault_path, vault_id, vault_name)?;
     if before_measure["base"]["count"] != after_measure["base"]["count"] {
-        return Err("measure_structured wrote Base CF rows".into());
+        return Err("calyx.measure wrote Base CF rows".into());
     }
 
     let records = (0..60)
-        .map(|idx| structured_record(idx, idx < 30))
+        .map(|idx| structured_record_text(idx, idx < 30))
         .collect::<Vec<_>>();
     let ingested = call_ok(
-        "calyx.ingest_structured",
+        "calyx.ingest",
         json!({
             "vault": vault_name,
             "batch": records,
         }),
     )?;
-    let cx_ids = ingested["cx_ids"]
+    let cx_ids = ingested["results"]
         .as_array()
-        .ok_or("cx_ids missing")?
+        .ok_or("ingest results missing")?
         .iter()
-        .map(|id| {
-            id.as_str()
-                .ok_or("cx_id not string")
+        .map(|result| {
+            result["cx_id"]
+                .as_str()
+                .ok_or("ingest result cx_id not string")
                 .map(ToString::to_string)
         })
         .collect::<Result<Vec<_>, _>>()?;
+    for (index, cx_id) in cx_ids.iter().enumerate() {
+        call_ok(
+            "calyx.anchor",
+            json!({
+                "vault": vault_name,
+                "cx_id": cx_id,
+                "kind": "test_pass",
+                "value": index < 30,
+                "source": "issue1419",
+                "confidence": 1.0,
+            }),
+        )?;
+    }
     let after_ingest = vault_state(&vault_path, vault_id, vault_name)?;
     let first_base = first_base_readback(&vault_path, vault_id, vault_name, &cx_ids[0])?;
 
@@ -256,10 +270,9 @@ fn happy_path(fsv_root: &Path, calyx_home: &Path) -> Result<Value, Box<dyn std::
         "before_measure": before_measure,
         "after_measure": after_measure,
         "ingest": {
-            "status": ingested["status"],
             "cx_count": cx_ids.len(),
-            "ledger_ref": ingested["ledger_ref"],
-            "ledger_payload_blake3": ingested["ledger_payload_blake3"],
+            "result_count": ingested["results"].as_array().map(|items| items.len()),
+            "anchor_count": cx_ids.len(),
         },
         "first_base": first_base,
         "after_ingest": after_ingest,
@@ -291,20 +304,15 @@ fn edge_measure_missing_structured_field(
 ) -> Result<Value, Box<dyn std::error::Error>> {
     let before = vault_state_for_happy(calyx_home, happy)?;
     let response = call_error(
-        "calyx.measure_structured",
+        "calyx.measure",
         json!({
             "vault": happy["vault_name"],
-            "record": {
-                "entity_type": "game_unit",
-                "fields": {
-                    "unit_id": {"text": "missing-summary"}
-                }
-            }
+            "input": "",
         }),
     )?;
     let after = vault_state_for_happy(calyx_home, happy)?;
     Ok(json!({
-        "name": "measure_missing_summary_field",
+        "name": "measure_empty_input",
         "response": response,
         "before": before,
         "after": after,
@@ -318,16 +326,16 @@ fn edge_ingest_record_and_batch(
 ) -> Result<Value, Box<dyn std::error::Error>> {
     let before = vault_state_for_happy(calyx_home, happy)?;
     let response = call_error(
-        "calyx.ingest_structured",
+        "calyx.ingest",
         json!({
             "vault": happy["vault_name"],
-            "record": structured_record(100, true),
-            "batch": [structured_record(101, false)],
+            "input": structured_record_text(100, true),
+            "batch": [structured_record_text(101, false)],
         }),
     )?;
     let after = vault_state_for_happy(calyx_home, happy)?;
     Ok(json!({
-        "name": "ingest_record_and_batch_invalid_params",
+        "name": "ingest_input_and_batch_invalid_params",
         "response": response,
         "before": before,
         "after": after,
@@ -374,6 +382,11 @@ fn structured_record(index: usize, passed: bool) -> Value {
     })
 }
 
+fn structured_record_text(index: usize, passed: bool) -> String {
+    let record = structured_record(index, passed);
+    serde_json::to_string(&record).expect("structured record is JSON serializable")
+}
+
 fn tools_list_readback() -> Result<Value, Box<dyn std::error::Error>> {
     let mut server = McpServer::new();
     register_all(&mut server)?;
@@ -393,10 +406,7 @@ fn tools_list_readback() -> Result<Value, Box<dyn std::error::Error>> {
         .iter()
         .map(|tool| tool["name"].as_str().unwrap_or_default().to_string())
         .collect::<Vec<_>>();
-    let expected = calyx_mcp::surface::BUILTIN_TOOL_NAMES
-        .iter()
-        .map(|tool| (*tool).to_string())
-        .collect::<Vec<_>>();
+    let expected = litd_editor::mcp_tools::expected_calyx_mcp_tool_names()?;
     Ok(json!({
         "tool_count": tools.len(),
         "names": names,

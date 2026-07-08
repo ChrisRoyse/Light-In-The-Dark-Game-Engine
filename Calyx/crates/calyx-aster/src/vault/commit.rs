@@ -9,8 +9,7 @@ where
         let Some(durable) = &self.durable else {
             return f();
         };
-        let _commit_guard =
-            crate::file_lock::FileLockGuard::try_acquire(&durable.commit_lock_path())?;
+        let _commit_guard = crate::file_lock::FileLockGuard::acquire(&durable.commit_lock_path())?;
         if durable.durable_tip_seq()? > self.latest_seq() {
             self.refresh_from_durable()?;
         }
@@ -26,7 +25,7 @@ where
             .durable
             .as_ref()
             .map(|durable| {
-                crate::file_lock::FileLockGuard::try_acquire(&durable.recurrence_lock_path())
+                crate::file_lock::FileLockGuard::acquire(&durable.recurrence_lock_path())
             })
             .transpose()?;
         if self
@@ -57,6 +56,20 @@ where
             )?;
         }
         self.replace_retention_horizon(recovered.retention_horizon.clone())?;
+        self.rows
+            .advance_derived_content_seq_to_at_least(recovered.derived_content_floor_seq);
+        durable.advance_derived_content_watermark_to_at_least(recovered.derived_content_floor_seq);
+        // WAL-tail batches from a foreign writer have no durable-batch SSTs
+        // yet; stage them here so this handle's next checkpoint flush cannot
+        // advance the manifest past them if that writer dies (issue #1132).
+        durable.stage_recovered_wal_batches(
+            recovered
+                .batches
+                .iter()
+                .filter(|batch| batch.seq > recovered.wal_replay_floor_seq)
+                .map(|batch| (batch.seq, batch.rows.clone()))
+                .collect(),
+        )?;
         for batch in &recovered.batches {
             if batch.seq <= current {
                 continue;

@@ -12,7 +12,39 @@ use std::process::{Command, Stdio};
 
 use serde_json::{Value, json};
 
-const EXPECTED_TOOLS: &[&str] = &calyx_mcp::surface::BUILTIN_TOOL_NAMES;
+const EXPECTED_TOOLS: &[&str] = &[
+    "calyx.abundance",
+    "calyx.add_lens",
+    "calyx.agree",
+    "calyx.anchor",
+    "calyx.anneal.status",
+    "calyx.answer_trace",
+    "calyx.bits",
+    "calyx.create_vault",
+    "calyx.define",
+    "calyx.disagree",
+    "calyx.guard.calibrate",
+    "calyx.guard.check",
+    "calyx.guard_generate",
+    "calyx.ingest",
+    "calyx.ingest_media",
+    "calyx.kernel",
+    "calyx.kernel_answer",
+    "calyx.list_panel",
+    "calyx.measure",
+    "calyx.neighbors",
+    "calyx.park_lens",
+    "calyx.profile_lens",
+    "calyx.propose_lens",
+    "calyx.provenance",
+    "calyx.reproduce",
+    "calyx.retire_lens",
+    "calyx.search",
+    "calyx.search_skill",
+    "calyx.skills",
+    "calyx.traverse",
+    "calyx.verify_chain",
+];
 
 struct TestHome {
     path: PathBuf,

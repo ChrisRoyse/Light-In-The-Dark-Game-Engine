@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, fs, path::PathBuf};
 
-use calyx_core::{CxId, SlotId};
+use calyx_core::CxId;
 
 use super::*;
 use crate::world_memory::{
@@ -206,16 +206,18 @@ fn ledger_persists_to_aster_and_reads_back() {
 
 #[test]
 fn structured_calyx_authoring_ops_are_exported_from_editor_surface() {
-    let request = StructuredAuthoringRequest::new(
-        "issue1414-editor-surface",
-        StructuredAuthoringOperation::Neighbors,
-        CxId::from_bytes([0x14; 16]),
-    )
-    .with_lens(SlotId::new(31))
-    .with_k(3);
+    let request = SemanticAuthoringRequest {
+        query_id: "issue1414-editor-surface".to_string(),
+        operation: SemanticAuthoringOperation::Neighbors,
+        subject_constellation_id: CxId::from_bytes([0x14; 16]).to_string(),
+        lens: Some(WorldMemoryLensKind::Text),
+        slot_filter: Vec::new(),
+        k: 3,
+        requested_by: "litd-editor-issue1414-test".to_string(),
+    };
 
-    assert_eq!(request.operation, StructuredAuthoringOperation::Neighbors);
-    assert_eq!(request.lens, Some(SlotId::new(31)));
+    assert_eq!(request.operation, SemanticAuthoringOperation::Neighbors);
+    assert_eq!(request.lens, Some(WorldMemoryLensKind::Text));
     assert_eq!(request.k, 3);
 }
 

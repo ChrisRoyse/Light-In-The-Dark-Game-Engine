@@ -55,7 +55,7 @@ fn loom_cross_term_fail_closed_manual_fsv() {
         .unwrap();
     let persisted = store.persist_xterms_to_aster(&mut router).unwrap();
     let loaded = LoomStore::load_xterms_from_aster(&router, 8).unwrap();
-    let edge = loaded.agreement_graph().unwrap().pop().unwrap();
+    let edge = loaded.agreement_graph().pop().unwrap();
 
     let zero = agreement_scalar(&[0.0, 0.0], &[1.0, 0.0]).unwrap_err();
     let mismatch = delta_vec(&[1.0, 0.0], &[1.0]).unwrap_err();

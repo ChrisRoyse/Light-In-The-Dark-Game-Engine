@@ -159,7 +159,9 @@ fn persist_and_readback(
         "assay ensemble-card anchor entropy",
         2_001,
     );
-    let payload = serde_json::to_value(card).map_err(|error| error.to_string())?;
+    let payload = serde_json::to_value(card).map_err(|error| {
+        format!("CALYX_FSV_ASSAY_NONFINITE_METRIC: serialize ensemble card payload: {error}")
+    })?;
     store.put_with_payload(
         key.clone(),
         AssaySubject::EnsembleCard,
@@ -227,11 +229,6 @@ fn subject_counts(rows: &[calyx_assay::AssayRow]) -> BTreeMap<String, usize> {
         let key = match &row.subject {
             AssaySubject::Lens { .. } => "lens",
             AssaySubject::Pair { .. } => "pair",
-            AssaySubject::TemporalPair { .. } => "temporal_pair",
-            AssaySubject::SlotTriple { .. } => "slot_triple",
-            AssaySubject::TemporalPeriodicity { .. } => "temporal_periodicity",
-            AssaySubject::TemporalHazard { .. } => "temporal_hazard",
-            AssaySubject::BayesianPosterior { .. } => "bayesian_posterior",
             AssaySubject::Panel => "panel",
             AssaySubject::OutcomeEntropy => "outcome_entropy",
             AssaySubject::EnsembleCard => "ensemble_card",

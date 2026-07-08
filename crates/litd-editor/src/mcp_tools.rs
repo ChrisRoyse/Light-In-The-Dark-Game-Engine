@@ -5,10 +5,10 @@ use serde_json::Value;
 
 pub use litd_editor_mcp::capabilities::CapabilityLayerManifest;
 pub use litd_editor_mcp::mcp_tools::{
-    EXPECTED_CALYX_MCP_TOOLS, EngineCalyxMcpCallReadback, EngineCalyxMcpSurfaceManifest,
-    EngineCalyxMcpSurfaceReport, EngineCalyxMcpToolBridge, McpDomainTool, McpDomainToolsetManifest,
-    McpDomainToolsetReport, McpToolDomainGroup, McpToolKind, REQUIRED_CHILD_ISSUES,
-    REQUIRED_DOMAIN_IDS, STRUCTURED_INTELLIGENCE_MCP_ISSUE, StructuredIntelligenceMcpFamily,
+    EngineCalyxMcpCallReadback, EngineCalyxMcpSurfaceManifest, EngineCalyxMcpSurfaceReport,
+    EngineCalyxMcpToolBridge, McpDomainTool, McpDomainToolsetManifest, McpDomainToolsetReport,
+    McpToolDomainGroup, McpToolKind, REQUIRED_CHILD_ISSUES, REQUIRED_DOMAIN_IDS,
+    STRUCTURED_INTELLIGENCE_MCP_ISSUE, StructuredIntelligenceMcpFamily,
     StructuredIntelligenceMcpSurfaceManifest, StructuredIntelligenceMcpSurfaceReport,
 };
 
@@ -47,6 +47,14 @@ pub fn validate_engine_calyx_mcp_surface_manifest(
 ) -> Result<(), EngineError> {
     litd_editor_mcp::mcp_tools::validate_engine_calyx_mcp_surface_manifest(manifest)
         .map_err(map_mcp_error)
+}
+
+pub fn expected_calyx_mcp_tool_names() -> Result<Vec<String>, EngineError> {
+    litd_editor_mcp::mcp_tools::expected_calyx_mcp_tool_names().map_err(map_mcp_error)
+}
+
+pub fn calyx_mcp_tool_requires_authn(tool_name: &str) -> Result<bool, EngineError> {
+    litd_editor_mcp::mcp_tools::calyx_mcp_tool_requires_authn(tool_name).map_err(map_mcp_error)
 }
 
 pub fn default_structured_intelligence_mcp_surface_manifest()

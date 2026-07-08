@@ -4,12 +4,29 @@ use super::parse::parse_bool;
 use crate::error::{CliError, CliResult};
 
 pub(crate) fn parse_anchor_kind(value: &str) -> CliResult<AnchorKind> {
-    AnchorKind::from_grounding_token(value)
-        .ok_or_else(|| CliError::usage(format!("unknown anchor kind {value}")))
+    Ok(match value {
+        "test-pass" => AnchorKind::TestPass,
+        "thumbs-up" | "thumbs-down" => AnchorKind::Thumbs,
+        "speaker-match" => AnchorKind::SpeakerMatch,
+        "style-hold" => AnchorKind::StyleHold,
+        label if label.starts_with("label:") && label.len() > "label:".len() => {
+            AnchorKind::Label(label["label:".len()..].to_string())
+        }
+        other => return Err(CliError::usage(format!("unknown anchor kind {other}"))),
+    })
 }
 
 pub(super) fn anchor_kind_key(kind: &AnchorKind) -> String {
-    kind.grounding_key()
+    match kind {
+        AnchorKind::TestPass => "test_pass".to_string(),
+        AnchorKind::TieFormed => "tie_formed".to_string(),
+        AnchorKind::Thumbs => "thumbs".to_string(),
+        AnchorKind::Label(value) => format!("label:{value}"),
+        AnchorKind::Reward => "reward".to_string(),
+        AnchorKind::SpeakerMatch => "speaker_match".to_string(),
+        AnchorKind::StyleHold => "style_hold".to_string(),
+        AnchorKind::Recurrence => "recurrence".to_string(),
+    }
 }
 
 pub(super) fn parse_anchor_value(

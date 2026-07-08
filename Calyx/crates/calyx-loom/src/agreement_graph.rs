@@ -134,41 +134,6 @@ impl LoomStore {
         Ok(inserted)
     }
 
-    pub fn materialize_plan_all_entries(
-        &mut self,
-        cx: CxId,
-        slots: &BTreeMap<SlotId, Vec<f32>>,
-        plan: &MaterializationPlan,
-    ) -> Result<usize> {
-        let mut inserted = 0;
-        for slot in slots.keys() {
-            self.tag_measured(cx, *slot);
-        }
-        for entry in &plan.entries {
-            let (a, b) = canonical_pair(entry.a, entry.b);
-            let key = CrossTermKey {
-                cx_id: cx,
-                a,
-                b,
-                kind: entry.kind,
-            };
-            if self.xterm_cf.contains_key(&key) {
-                continue;
-            }
-            let value = compute_cross_term(a, b, entry.kind, slots)?;
-            self.xterm_cf.insert(
-                key,
-                XtermRow {
-                    key,
-                    value,
-                    tag: SignalProvenanceTag::Derived,
-                },
-            );
-            inserted += 1;
-        }
-        Ok(inserted)
-    }
-
     pub fn cross_term(
         &mut self,
         cx: CxId,
@@ -195,12 +160,10 @@ impl LoomStore {
         Ok(value)
     }
 
-    pub fn agreement_graph(&self) -> Result<Vec<AgreementEdge>> {
+    pub fn agreement_graph(&self) -> Vec<AgreementEdge> {
         let mut edges = BTreeMap::<(SlotId, SlotId), (f32, usize)>::new();
         for row in self.xterm_cf.values() {
-            if row.key.kind == CrossTermKind::Agreement
-                && let CrossTermValue::Scalar(value) = row.value
-            {
+            if let CrossTermValue::Scalar(value) = row.value {
                 let entry = edges.entry((row.key.a, row.key.b)).or_default();
                 entry.0 += value;
                 entry.1 += 1;
@@ -214,11 +177,11 @@ impl LoomStore {
                 b,
                 raw_mean_agreement: raw,
                 mean_agreement: raw,
-                agreement_weight: agreement_weight(raw)?,
+                agreement_weight: agreement_weight(raw).unwrap_or(0.0),
                 n,
             });
         }
-        Ok(out)
+        out
     }
 
     pub fn xterm_rows(&self) -> Vec<XtermRow> {
@@ -332,7 +295,7 @@ mod tests {
         let loaded = LoomStore::load_xterms_from_aster(&reopened, 8).unwrap();
 
         assert_eq!(loaded.xterm_count(), 1);
-        assert_eq!(loaded.agreement_graph().unwrap()[0].n, 1);
+        assert_eq!(loaded.agreement_graph()[0].n, 1);
         cleanup(dir);
     }
 

@@ -24,9 +24,10 @@ mod mcp_tools_structured_intelligence;
 
 #[cfg(feature = "calyx-surface")]
 pub use mcp_tools_calyx_surface::{
-    EXPECTED_CALYX_MCP_TOOLS, EngineCalyxMcpCallReadback, EngineCalyxMcpSurfaceManifest,
-    EngineCalyxMcpSurfaceReport, EngineCalyxMcpToolBridge, build_engine_calyx_mcp_surface_report,
-    default_engine_calyx_mcp_surface_manifest, validate_engine_calyx_mcp_surface_manifest,
+    EngineCalyxMcpCallReadback, EngineCalyxMcpSurfaceManifest, EngineCalyxMcpSurfaceReport,
+    EngineCalyxMcpToolBridge, build_engine_calyx_mcp_surface_report, calyx_mcp_tool_def,
+    calyx_mcp_tool_requires_authn, default_engine_calyx_mcp_surface_manifest,
+    expected_calyx_mcp_tool_names, validate_engine_calyx_mcp_surface_manifest,
 };
 #[cfg(feature = "calyx-live-calls")]
 pub use mcp_tools_calyx_surface::{

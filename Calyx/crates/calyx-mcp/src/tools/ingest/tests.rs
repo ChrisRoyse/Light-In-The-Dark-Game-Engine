@@ -138,32 +138,6 @@ fn vault_with_only_unreachable_tei(server: &McpServer, name: &str) {
     );
 }
 
-fn vault_with_structured_lens(server: &McpServer, name: &str) {
-    call_ok(server, 40, "calyx.create_vault", json!({"name": name}));
-    let panel = call_ok(server, 41, "calyx.list_panel", json!({"vault": name}));
-    for slot in panel["slots"].as_array().unwrap() {
-        if slot["state"] == "active" {
-            call_ok(
-                server,
-                42,
-                "calyx.park_lens",
-                json!({"vault": name, "slot": slot["slot"]}),
-            );
-        }
-    }
-    call_ok(
-        server,
-        43,
-        "calyx.add_lens",
-        json!({
-            "vault": name,
-            "name": "structured_bytes",
-            "runtime": "algorithmic",
-            "modality": "structured"
-        }),
-    );
-}
-
 #[test]
 fn ingest_twice_is_idempotent_and_returns_retry_ledger_seq() {
     let _env = TestEnv::new("idempotent");
@@ -247,48 +221,6 @@ fn measure_returns_slot_array_with_absent_vectors_not_zero_fill() {
 }
 
 #[test]
-fn structured_measure_and_ingest_use_real_structured_panel() {
-    let _env = TestEnv::new("structured");
-    let server = server();
-    vault_with_structured_lens(&server, "v");
-
-    let measured = call_ok(
-        &server,
-        44,
-        "calyx.measure_structured",
-        json!({"vault": "v", "record": structured_record("unit_alpha", true)}),
-    );
-    let ingested = call_ok(
-        &server,
-        45,
-        "calyx.ingest_structured",
-        json!({"vault": "v", "batch": [
-            structured_record("unit_alpha", true),
-            structured_record("unit_beta", false)
-        ]}),
-    );
-    let duplicate = call_ok(
-        &server,
-        46,
-        "calyx.ingest_structured",
-        json!({"vault": "v", "record": structured_record("unit_alpha", true)}),
-    );
-
-    assert_eq!(measured["status"], "measured_structured");
-    assert_eq!(measured["measured_slot_count"], 1);
-    assert_eq!(
-        measured["constellation"]["modality"],
-        serde_json::to_value(calyx_core::Modality::Structured).unwrap()
-    );
-    assert_eq!(ingested["status"], "ingested_structured");
-    assert_eq!(ingested["cx_ids"].as_array().unwrap().len(), 2);
-    assert_eq!(ingested["measured_slot_count"], 1);
-    assert!(ingested["ledger_ref"].is_object());
-    assert_eq!(duplicate["cx_ids"][0], ingested["cx_ids"][0]);
-    assert!(duplicate["ledger_ref"].is_null());
-}
-
-#[test]
 fn ingest_batch_returns_three_distinct_results() {
     let _env = TestEnv::new("batch");
     let server = server();
@@ -326,22 +258,6 @@ fn ingest_with_input_and_batch_is_invalid_params() {
 
     assert_eq!(error.code, -32602);
     assert!(error.message.contains("mutually exclusive"));
-}
-
-fn structured_record(unit_id: &str, passed: bool) -> Value {
-    json!({
-        "entity_type": "game_unit",
-        "fields": {
-            "unit_id": {"text": unit_id},
-            "hit_points": {"f64": if passed { 120.0 } else { 40.0 }},
-            "attack_damage": {"f64": if passed { 18.0 } else { 3.0 }},
-            "outcome.anchor_kind": {"text": "test_pass"},
-            "outcome.value": {"bool": passed},
-            "outcome.source": {"text": "issue1419"},
-            "outcome.confidence": {"f64": 1.0},
-            "outcome.observed_at": {"u64": 141900}
-        }
-    })
 }
 
 #[test]

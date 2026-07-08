@@ -1,11 +1,9 @@
 use calyx_core::{CalyxError, Input, Lens, LensId, Modality, Result, SlotShape, SlotVector};
 use serde::{Deserialize, Serialize};
 
-use crate::frozen::{FrozenLensContract, LensDType, NormPolicy, sha256_digest};
-
 use super::{
-    TEMPORAL_FLAGS, TemporalLensFlags, clamp01, parse_i64_timestamp, utc_day_of_week_monday0,
-    utc_hour,
+    TEMPORAL_FLAGS, TemporalLensFlags, clamp01, parse_i64_timestamp, temporal_lens_id,
+    utc_day_of_week_monday0, utc_hour,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -21,42 +19,19 @@ pub struct E3PeriodicConfig {
     pub reference_time: i64,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct E3PeriodicLens {
     id: LensId,
     config: E3PeriodicConfig,
-    contract: FrozenLensContract,
 }
 
 impl E3PeriodicLens {
     pub fn new(config: E3PeriodicConfig) -> Self {
-        Self::with_name("E3_periodic", config)
-    }
-
-    pub fn with_name(name: impl Into<String>, config: E3PeriodicConfig) -> Self {
-        let name = name.into();
-        let contract = temporal_contract(
-            name,
-            "structured-temporal-periodic-v1",
-            SlotShape::Dense(2),
-            &[
-                b"structured-temporal-periodic-v1".as_slice(),
-                config_fingerprint(&config).as_bytes(),
-            ],
-        );
+        let spec = format!("{:?}:{}", config.options, config.reference_time);
         Self {
-            id: contract.lens_id(),
+            id: temporal_lens_id(&["E3_Temporal_Periodic", &spec]),
             config,
-            contract,
         }
-    }
-
-    pub fn contract(&self) -> &FrozenLensContract {
-        &self.contract
-    }
-
-    pub const fn config(&self) -> E3PeriodicConfig {
-        self.config
     }
 
     pub const fn flags(&self) -> TemporalLensFlags {
@@ -124,33 +99,6 @@ fn circular_score(value: u8, target: u8, span: i16, max_distance: f32) -> f32 {
 
 fn invalid_target(field: &str, value: u8, max: u8) -> CalyxError {
     CalyxError::lens_dim_mismatch(format!("{field}={value} outside 0..={max}"))
-}
-
-fn temporal_contract(
-    name: String,
-    family: &'static str,
-    shape: SlotShape,
-    weight_parts: &[&[u8]],
-) -> FrozenLensContract {
-    FrozenLensContract::new(
-        name,
-        sha256_digest(weight_parts),
-        sha256_digest(&[family.as_bytes(), b"data-oblivious"]),
-        shape,
-        Modality::Structured,
-        LensDType::F32,
-        NormPolicy::Finite,
-    )
-}
-
-fn config_fingerprint(config: &E3PeriodicConfig) -> String {
-    format!(
-        "target_hour={:?};target_dow={:?};use_now={};reference_time={}",
-        config.options.target_hour,
-        config.options.target_day_of_week,
-        config.options.use_now,
-        config.reference_time
-    )
 }
 
 #[cfg(test)]

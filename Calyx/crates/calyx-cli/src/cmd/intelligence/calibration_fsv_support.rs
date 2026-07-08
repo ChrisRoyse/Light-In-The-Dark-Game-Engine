@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use calyx_assay::{AssayCacheKey, AssayStore, AssaySubject, EstimatorKind, MiEstimate, TrustTag};
+use calyx_assay::{
+    AssayCacheKey, AssayStore, AssaySubject, EstimatorKind, MiEstimate, PowerCalibration, TrustTag,
+};
 use calyx_aster::cf::ColumnFamily;
 use calyx_aster::vault::{AsterVault, VaultOptions};
 use calyx_core::{
@@ -14,7 +16,6 @@ use calyx_core::{
 pub(super) const KNOWN_PAIR_ANCHOR: &str = "metformin_type_2_diabetes";
 pub(super) const MEDLINEPLUS_URL: &str = "https://medlineplus.gov/druginfo/meds/a696005.html";
 pub(super) const DOMAIN: &str = "issue873_metformin_type_2_diabetes";
-pub(super) const HYBRID_MISMATCH_SEED: u8 = 49;
 
 pub(super) fn put_oracle_evidence(
     vault: &AsterVault,
@@ -28,7 +29,8 @@ pub(super) fn put_oracle_evidence(
     store.put(
         key.clone(),
         AssaySubject::Panel,
-        estimate(panel_bits, EstimatorKind::PanelSufficiency),
+        estimate(panel_bits, EstimatorKind::PanelSufficiency)
+            .with_power_calibration(passed_power_calibration(slot_bits.len())),
         "issue873 oracle panel bits",
         1,
     );
@@ -50,10 +52,7 @@ pub(super) fn put_oracle_evidence(
             1,
         );
     }
-    assert_eq!(
-        store.persist_to_vault(vault).expect("persist assay CF"),
-        2 + slot_bits.len()
-    );
+    assert_eq!(store.persist_to_vault(vault).expect("persist assay CF"), 4);
 }
 
 pub(super) fn planted_known_pair_corpus(vault_id: VaultId) -> Vec<calyx_core::Constellation> {
@@ -97,194 +96,6 @@ pub(super) fn planted_known_pair_corpus(vault_id: VaultId) -> Vec<calyx_core::Co
         .collect()
 }
 
-pub(super) fn planted_known_pair_corpus_ten_lenses(
-    vault_id: VaultId,
-) -> Vec<calyx_core::Constellation> {
-    (0..100)
-        .map(|idx| {
-            let positive = idx < 50;
-            let mut metadata = BTreeMap::new();
-            metadata.insert(
-                "drug".to_string(),
-                if positive { "metformin" } else { "control" }.to_string(),
-            );
-            metadata.insert(
-                "disease".to_string(),
-                if positive {
-                    "type_2_diabetes"
-                } else {
-                    "control_outcome"
-                }
-                .to_string(),
-            );
-            metadata.insert("source_url".to_string(), MEDLINEPLUS_URL.to_string());
-            let slots = (0..10)
-                .map(|slot| {
-                    (
-                        SlotId::new(slot),
-                        if positive {
-                            vec![1.0, 0.0]
-                        } else {
-                            vec![-1.0, 0.0]
-                        },
-                    )
-                })
-                .collect::<Vec<_>>();
-            constellation_with_slots(
-                idx as u8,
-                vault_id,
-                metadata,
-                vec![Anchor {
-                    kind: AnchorKind::Label(KNOWN_PAIR_ANCHOR.to_string()),
-                    value: AnchorValue::Bool(positive),
-                    source: MEDLINEPLUS_URL.to_string(),
-                    observed_at: 1_785_500_000,
-                    confidence: 1.0,
-                }],
-                slots,
-            )
-        })
-        .collect()
-}
-
-pub(super) fn planted_hybrid_fusion_corpus(vault_id: VaultId) -> Vec<calyx_core::Constellation> {
-    (0..100)
-        .map(|idx| {
-            let positive = idx < 50;
-            let mut metadata = BTreeMap::new();
-            metadata.insert(
-                "unit".to_string(),
-                if positive {
-                    "storm-medic"
-                } else {
-                    "control-scout"
-                }
-                .to_string(),
-            );
-            metadata.insert(
-                "structured_role".to_string(),
-                if positive { "healer" } else { "scout" }.to_string(),
-            );
-            metadata.insert(
-                "lore_role".to_string(),
-                if idx == usize::from(HYBRID_MISMATCH_SEED) {
-                    "scout"
-                } else if positive {
-                    "healer"
-                } else {
-                    "scout"
-                }
-                .to_string(),
-            );
-            metadata.insert("source_url".to_string(), MEDLINEPLUS_URL.to_string());
-            let structured = if positive {
-                vec![1.0, 0.0]
-            } else {
-                vec![-1.0, 0.0]
-            };
-            let text = if idx == usize::from(HYBRID_MISMATCH_SEED) || !positive {
-                vec![-1.0, 0.0]
-            } else {
-                vec![1.0, 0.0]
-            };
-            constellation_with_slots(
-                idx as u8,
-                vault_id,
-                metadata,
-                vec![Anchor {
-                    kind: AnchorKind::Label(KNOWN_PAIR_ANCHOR.to_string()),
-                    value: AnchorValue::Bool(positive),
-                    source: MEDLINEPLUS_URL.to_string(),
-                    observed_at: 1_785_500_000,
-                    confidence: 1.0,
-                }],
-                vec![(SlotId::new(0), structured), (SlotId::new(1), text)],
-            )
-        })
-        .collect()
-}
-
-pub(super) fn ashen_reach_readme_bytes() -> Vec<u8> {
-    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let readme = manifest_dir
-        .parent()
-        .and_then(Path::parent)
-        .and_then(Path::parent)
-        .expect("calyx-cli manifest has GameEditor ancestor")
-        .join("README.md");
-    fs::read(&readme).expect("read GameEditor README Ashen Reach source")
-}
-
-pub(super) fn planted_ashen_reach_acceptance_corpus(
-    vault_id: VaultId,
-    source_sha256: &str,
-) -> Vec<calyx_core::Constellation> {
-    (0..100)
-        .map(|idx| {
-            let positive = idx < 50;
-            let mut metadata = BTreeMap::new();
-            metadata.insert("game".to_string(), "Ashen Reach".to_string());
-            metadata.insert("source_sha256".to_string(), source_sha256.to_string());
-            metadata.insert(
-                "zone".to_string(),
-                if positive {
-                    "The Ashen Reach"
-                } else {
-                    "Control Lowlands"
-                }
-                .to_string(),
-            );
-            metadata.insert(
-                "faction".to_string(),
-                if positive { "Dawnward" } else { "Roadwardens" }.to_string(),
-            );
-            metadata.insert(
-                "mechanic".to_string(),
-                if positive {
-                    "legendary relic pressure"
-                } else {
-                    "routine patrol pressure"
-                }
-                .to_string(),
-            );
-            metadata.insert(
-                "source_excerpt".to_string(),
-                if positive {
-                    "The Ashen Reach is the grey, half-real scar of the Sundering."
-                } else {
-                    "Drakemarch is a highland lair outside the acceptance anchor."
-                }
-                .to_string(),
-            );
-            let slots = (0..10)
-                .map(|slot| {
-                    (
-                        SlotId::new(slot),
-                        if positive {
-                            vec![1.0, 0.0]
-                        } else {
-                            vec![-1.0, 0.0]
-                        },
-                    )
-                })
-                .collect::<Vec<_>>();
-            constellation_with_slots(
-                idx as u8,
-                vault_id,
-                metadata,
-                vec![Anchor {
-                    kind: AnchorKind::Label(KNOWN_PAIR_ANCHOR.to_string()),
-                    value: AnchorValue::Bool(positive),
-                    source: "README.md#ashen-reach".to_string(),
-                    observed_at: 1_785_500_000,
-                    confidence: 1.0,
-                }],
-                slots,
-            )
-        })
-        .collect()
-}
-
 pub(super) fn ungrounded_corpus(vault_id: VaultId) -> Vec<calyx_core::Constellation> {
     (0..5)
         .map(|idx| {
@@ -308,32 +119,21 @@ fn constellation(
     slot0: Vec<f32>,
     slot1: Vec<f32>,
 ) -> calyx_core::Constellation {
-    constellation_with_slots(
-        seed,
-        vault_id,
-        metadata,
-        anchors,
-        vec![(SlotId::new(0), slot0), (SlotId::new(1), slot1)],
-    )
-}
-
-fn constellation_with_slots(
-    seed: u8,
-    vault_id: VaultId,
-    metadata: BTreeMap<String, String>,
-    anchors: Vec<Anchor>,
-    slot_vectors: Vec<(SlotId, Vec<f32>)>,
-) -> calyx_core::Constellation {
     let mut slots = BTreeMap::new();
-    for (slot, data) in slot_vectors {
-        slots.insert(
-            slot,
-            SlotVector::Dense {
-                dim: data.len() as u32,
-                data,
-            },
-        );
-    }
+    slots.insert(
+        SlotId::new(0),
+        SlotVector::Dense {
+            dim: 2,
+            data: slot0,
+        },
+    );
+    slots.insert(
+        SlotId::new(1),
+        SlotVector::Dense {
+            dim: 2,
+            data: slot1,
+        },
+    );
     calyx_core::Constellation {
         cx_id: CxId::from_bytes([seed; 16]),
         vault_id,
@@ -372,41 +172,14 @@ pub(super) fn panel_two_active() -> Panel {
     }
 }
 
-pub(super) fn panel_ten_active() -> Panel {
-    Panel {
-        version: 873,
-        slots: (0..10).map(slot).collect(),
-        created_at: 1_785_500_000,
-        kernel_ref: None,
-        guard_ref: None,
-    }
-}
-
-pub(super) fn panel_hybrid_active() -> Panel {
-    Panel {
-        version: 873,
-        slots: vec![
-            slot_with_modality(0, Modality::Structured),
-            slot_with_modality(1, Modality::Text),
-        ],
-        created_at: 1_785_500_000,
-        kernel_ref: None,
-        guard_ref: None,
-    }
-}
-
 pub(super) fn slot(id: u16) -> Slot {
-    slot_with_modality(id, Modality::Text)
-}
-
-pub(super) fn slot_with_modality(id: u16, modality: Modality) -> Slot {
     let slot_id = SlotId::new(id);
     Slot {
         slot_id,
         slot_key: SlotKey::new(slot_id, format!("issue873-slot-{id}")),
         lens_id: LensId::from_bytes([id as u8; 16]),
         shape: SlotShape::Dense(2),
-        modality,
+        modality: Modality::Text,
         asymmetry: Asymmetry::None,
         quant: QuantPolicy::None,
         resource: Default::default(),
@@ -439,7 +212,11 @@ pub(super) fn scan_count(vault: &AsterVault, cf: ColumnFamily) -> usize {
 }
 
 fn estimate(bits: f32, estimator: EstimatorKind) -> MiEstimate {
-    MiEstimate::point(bits, 120, estimator, TrustTag::Trusted)
+    MiEstimate::new(bits, bits, bits, 120, estimator, TrustTag::Trusted)
+}
+
+fn passed_power_calibration(n_features: usize) -> PowerCalibration {
+    PowerCalibration::new(1.0, 1.0, 0.50, 120, n_features.max(1), 0).unwrap()
 }
 
 pub(super) fn vault_id() -> VaultId {

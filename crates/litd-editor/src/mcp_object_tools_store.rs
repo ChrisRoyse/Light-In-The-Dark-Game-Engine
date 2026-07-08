@@ -1,6 +1,6 @@
 use litd_hash::sha256_hex;
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
     sync::Arc,
 };
@@ -11,18 +11,13 @@ use calyx_aster::{
     vault::encode,
 };
 use calyx_core::{
-    LedgerRef, Panel, SlotId, SlotState, SlotVector, StructuredRecord, StructuredValue,
-    SystemClock, VaultId, engine_structured_schema_catalog,
+    CxId, Input, LedgerRef, Modality, Panel, SlotId, SlotShape, SlotState, SystemClock, VaultId,
 };
 use calyx_loom::{
-    AgreementDriftTracker, ReactiveEngine, ReactiveIngestNotificationReport, ReactiveRowKind,
-    ReactiveSignalSet, TriggerCondition, decode_audit_entry, decode_trigger_fired,
-    evaluate_post_ingest_notifications, reactive_row_key,
+    AgreementDriftTracker, ReactiveEngine, ReactiveRowKind, ReactiveSignalSet, TriggerCondition,
+    decode_audit_entry, decode_trigger_fired, reactive_row_key,
 };
-use calyx_registry::{
-    IngestMicrobatchController, construct_structured_domain_panel, ingest_structured_records,
-    materialize_panel_template,
-};
+use calyx_registry::{VaultPanelState, code_default, materialize_panel_template};
 use litd_engine::EngineError;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -363,30 +358,23 @@ fn count_kind(counts: &BTreeMap<String, usize>, kind: &str) -> usize {
     counts.get(kind).copied().unwrap_or(0)
 }
 
-fn editor_reactive_drift_slot(
-    panel: &Panel,
-    readout: &calyx_registry::IngestPanelReadout,
-) -> Result<SlotId, EngineError> {
-    for outcome in &readout.outcomes {
-        if !outcome
-            .vectors
-            .iter()
-            .all(|vector| matches!(vector, SlotVector::Dense { .. }))
-        {
-            continue;
-        }
-        if let Some(slot) = panel
-            .slots
-            .iter()
-            .find(|slot| slot.state == SlotState::Active && slot.lens_id == outcome.lens_id)
-        {
-            return Ok(slot.slot_id);
-        }
-    }
-    Err(store_error(
-        "document.reactive.slot",
-        "object structured ingest produced no active dense slot for DriftDetected notifications",
-    ))
+fn editor_reactive_drift_slot(panel: &Panel) -> Result<SlotId, EngineError> {
+    panel
+        .slots
+        .iter()
+        .find(|slot| {
+            slot.state == SlotState::Active
+                && slot.modality == Modality::Code
+                && matches!(slot.shape, SlotShape::Dense(_))
+                && !slot.retrieval_only
+        })
+        .map(|slot| slot.slot_id)
+        .ok_or_else(|| {
+            store_error(
+                "document.reactive.slot",
+                "object ingest panel has no active dense code slot for DriftDetected notifications",
+            )
+        })
 }
 
 fn validate_single_line(field: &str, value: &str) -> Result<(), EngineError> {
@@ -616,54 +604,66 @@ impl McpObjectAsterStore {
         document: &EditorDocument,
     ) -> Result<StructuredObjectIngestReadback, EngineError> {
         let records = object_records(document)?;
-        let catalog = engine_structured_schema_catalog();
-        let plan = construct_structured_domain_panel(&catalog, "object", 1_358)
+        let template = code_default();
+        let materialized = materialize_panel_template(&template, 1_358)
             .map_err(|error| store_error("document.structured_panel", error.to_string()))?;
-        let materialized = materialize_panel_template(&plan.template, 1_358)
-            .map_err(|error| store_error("document.structured_panel", error.to_string()))?;
+        let state = VaultPanelState {
+            panel: materialized.panel,
+            registry: materialized.registry,
+            registry_snapshot: None,
+        };
+        let drift_slot = editor_reactive_drift_slot(&state.panel)?;
         let vault = self.open_vault()?;
         let snapshot = vault.latest_seq();
         let mut document_ids = Vec::with_capacity(records.len());
-        let mut records_to_ingest = Vec::new();
+        let mut staged_ids = Vec::new();
+        let mut staged_seen = BTreeSet::new();
+        let mut staged = Vec::new();
         for record in records {
-            let input = record
-                .to_input()
-                .map_err(|error| store_error("document.structured_record", error.to_string()))?;
-            let cx_id = vault.cx_id_for_input(&input.bytes, materialized.panel.version);
+            let input = record.to_input()?;
+            let cx_id = vault.cx_id_for_input(&input.bytes, state.panel.version);
             let exists = vault
                 .read_cf_at(snapshot, ColumnFamily::Base, &base_key(cx_id))
                 .map_err(|error| store_error("document.aster.base_get", error.to_string()))?
                 .is_some();
             document_ids.push(cx_id);
-            if !exists {
-                records_to_ingest.push(record);
+            if exists || !staged_seen.insert(cx_id) {
+                continue;
             }
+            let constellation =
+                calyx_registry::measure::measure_constellation(&vault, &state, input, 1_358_000)
+                    .map_err(|error| {
+                        store_error("document.structured_ingest", error.to_string())
+                    })?;
+            if constellation
+                .slots
+                .values()
+                .all(|vector| vector.is_absent())
+            {
+                return Err(store_error(
+                    "document.structured_ingest",
+                    "object ingest panel produced only absent slot vectors",
+                ));
+            }
+            staged_ids.push(cx_id);
+            staged.push(constellation);
         }
-        if records_to_ingest.is_empty() {
-            return Ok(StructuredObjectIngestReadback {
-                cx_ids: document_ids.iter().map(ToString::to_string).collect(),
-                ledger_ref: self.latest_ledger_ref_for_cx_ids(&vault, snapshot, &document_ids)?,
-            });
+        if !staged.is_empty() {
+            vault
+                .put_batch(staged)
+                .map_err(|error| store_error("document.structured_ingest", error.to_string()))?;
         }
-        let commit = ingest_structured_records(
-            &vault,
-            &materialized.panel,
-            &materialized.registry,
-            &records_to_ingest,
-            &IngestMicrobatchController::default(),
-            1_358_000,
-        )
-        .map_err(|error| store_error("document.structured_ingest", error.to_string()))?;
-        if let Some(ledger_ref) = commit.ledger_ref.clone() {
-            let drift_slot = editor_reactive_drift_slot(&materialized.panel, &commit.readout)?;
-            self.evaluate_reactive_notifications(&vault, drift_slot, &commit.ids, ledger_ref)?;
+        let read_seq = vault.latest_seq();
+        let ledger_ref = self.latest_ledger_ref_for_cx_ids(&vault, read_seq, &document_ids)?;
+        if let Some(ledger_ref) = ledger_ref.clone().filter(|_| !staged_ids.is_empty()) {
+            self.evaluate_reactive_notifications(&vault, drift_slot, &staged_ids, ledger_ref)?;
         }
         vault
             .flush()
             .map_err(|error| store_error("document.aster.flush", error.to_string()))?;
         Ok(StructuredObjectIngestReadback {
             cx_ids: document_ids.iter().map(ToString::to_string).collect(),
-            ledger_ref: commit.ledger_ref,
+            ledger_ref,
         })
     }
 
@@ -701,9 +701,9 @@ impl McpObjectAsterStore {
         &self,
         vault: &AsterVault<SystemClock>,
         drift_slot: SlotId,
-        cx_ids: &[calyx_core::CxId],
+        cx_ids: &[CxId],
         ledger_ref: LedgerRef,
-    ) -> Result<ReactiveIngestNotificationReport, EngineError> {
+    ) -> Result<(), EngineError> {
         let tracker = AgreementDriftTracker::new();
         let mut engine = ReactiveEngine::new(Arc::new(SystemClock));
         engine
@@ -715,10 +715,13 @@ impl McpObjectAsterStore {
                 Some("litd-editor-object-tools".to_string()),
             )
             .map_err(|error| store_error("document.reactive.register", error.to_string()))?;
-        evaluate_post_ingest_notifications(vault, &mut engine, cx_ids, ledger_ref, |cx_id| {
-            Ok(ReactiveSignalSet::new(vault).with_agreement_drift(cx_id, &tracker))
-        })
-        .map_err(|error| store_error("document.reactive.evaluate", error.to_string()))
+        for cx_id in cx_ids {
+            let signals = ReactiveSignalSet::new(vault).with_agreement_drift(*cx_id, &tracker);
+            engine
+                .evaluate_post_ingest_durable(vault, *cx_id, ledger_ref.clone(), &signals)
+                .map_err(|error| store_error("document.reactive.evaluate", error.to_string()))?;
+        }
+        Ok(())
     }
 
     fn read_base_rows_at(
@@ -848,7 +851,66 @@ fn object_document_exists(path: &Path) -> Result<bool, EngineError> {
         .map_err(|error| store_error("document.aster.get", error.to_string()))
 }
 
-fn object_records(document: &EditorDocument) -> Result<Vec<StructuredRecord>, EngineError> {
+#[derive(Debug, Clone, PartialEq, Serialize)]
+struct ObjectStructuredRecord {
+    entity_type: String,
+    fields: BTreeMap<String, ObjectStructuredValue>,
+}
+
+impl ObjectStructuredRecord {
+    fn new(
+        entity_type: impl Into<String>,
+        fields: BTreeMap<String, ObjectStructuredValue>,
+    ) -> Result<Self, EngineError> {
+        let entity_type = entity_type.into();
+        validate_single_line("document.structured_record.entity_type", &entity_type)?;
+        if fields.is_empty() {
+            return Err(store_error(
+                "document.structured_record",
+                "object record must contain at least one field",
+            ));
+        }
+        if !matches!(
+            fields.get("object_id"),
+            Some(ObjectStructuredValue::Text(value)) if !value.trim().is_empty()
+        ) {
+            return Err(store_error(
+                "document.structured_record.object_id",
+                "object record must include a non-empty object_id text field",
+            ));
+        }
+        Ok(Self {
+            entity_type,
+            fields,
+        })
+    }
+
+    fn to_input(&self) -> Result<Input, EngineError> {
+        let bytes = serde_json::to_vec(self).map_err(|error| EngineError::SerializationFailed {
+            format: "mcp-object-calyx-record",
+            reason: format!("serialize object record for Calyx ingest: {error}"),
+        })?;
+        Ok(Input::new(Modality::Code, bytes)
+            .with_pointer(format!("litd://editor/object/{}", self.object_id())))
+    }
+
+    fn object_id(&self) -> &str {
+        match self.fields.get("object_id") {
+            Some(ObjectStructuredValue::Text(value)) => value,
+            _ => "unknown",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum ObjectStructuredValue {
+    Text(String),
+    F64(f64),
+    I64(i64),
+}
+
+fn object_records(document: &EditorDocument) -> Result<Vec<ObjectStructuredRecord>, EngineError> {
     if document.objects.is_empty() {
         return Err(store_error(
             "document.objects",
@@ -870,19 +932,19 @@ fn object_records(document: &EditorDocument) -> Result<Vec<StructuredRecord>, En
     Ok(records)
 }
 
-fn object_record_fields(object: &EditorObject) -> Result<StructuredRecord, EngineError> {
+fn object_record_fields(object: &EditorObject) -> Result<ObjectStructuredRecord, EngineError> {
     let mut fields = BTreeMap::new();
     fields.insert(
         "object_id".to_string(),
-        StructuredValue::Text(object.id.clone()),
+        ObjectStructuredValue::Text(object.id.clone()),
     );
     fields.insert(
         "kind".to_string(),
-        StructuredValue::Text(canonical_structured_object_kind(object)?),
+        ObjectStructuredValue::Text(canonical_structured_object_kind(object)?),
     );
     fields.insert(
         "display_name".to_string(),
-        StructuredValue::Text(
+        ObjectStructuredValue::Text(
             object
                 .properties
                 .get("object.display_name")
@@ -892,22 +954,21 @@ fn object_record_fields(object: &EditorObject) -> Result<StructuredRecord, Engin
     );
     fields.insert(
         "stats".to_string(),
-        StructuredValue::Text(stats_signature(object)),
+        ObjectStructuredValue::Text(stats_signature(object)),
     );
     fields.insert(
         "cost".to_string(),
-        StructuredValue::F64(object_cost(object)),
+        ObjectStructuredValue::F64(object_cost(object)),
     );
     fields.insert(
         "tech_tree_refs".to_string(),
-        StructuredValue::Text(tech_refs_signature(object)),
+        ObjectStructuredValue::Text(tech_refs_signature(object)),
     );
     fields.insert(
         "spawn_time".to_string(),
-        StructuredValue::I64(object_spawn_time(object)?),
+        ObjectStructuredValue::I64(object_spawn_time(object)?),
     );
-    StructuredRecord::new("game_object", fields)
-        .map_err(|error| store_error("document.structured_record", error.to_string()))
+    ObjectStructuredRecord::new("game_object", fields)
 }
 
 fn canonical_structured_object_kind(object: &EditorObject) -> Result<String, EngineError> {

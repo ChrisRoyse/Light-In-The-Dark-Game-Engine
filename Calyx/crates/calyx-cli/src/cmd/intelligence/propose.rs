@@ -6,7 +6,7 @@ use super::bits;
 use super::core::{
     active_slots, anchor_label, load_context, load_docs, parse_anchor, write_json_row,
 };
-use super::model::{ProposeLensOut, bits_report_key};
+use super::model::{ProposeLensOut, assay_key};
 use super::parse::ProposeLensArgs;
 use crate::error::{CliError, CliResult};
 use crate::output::print_json;
@@ -16,25 +16,10 @@ pub(super) fn command(args: ProposeLensArgs) -> CliResult {
     let docs = load_docs(&ctx.vault)?;
     let anchor = parse_anchor(&args.anchor)?;
     let label = anchor_label(&anchor);
-    let out = calculate(&ctx.state.panel, &docs, &anchor, &label)?;
-    write_json_row(
-        &ctx.vault,
-        ColumnFamily::AnnealOperators,
-        proposal_key(&label),
-        &out,
-    )?;
-    print_json(&out)
-}
-
-pub(super) fn calculate(
-    panel: &calyx_core::Panel,
-    docs: &std::collections::BTreeMap<calyx_core::CxId, calyx_core::Constellation>,
-    anchor: &calyx_core::AnchorKind,
-    label: &str,
-) -> CliResult<ProposeLensOut> {
     let corpus = docs.values().cloned().collect::<Vec<_>>();
-    let bits_key = bits_report_key(label);
-    let measured = bits::calculate(panel, docs, anchor, label, false, &bits_key).ok();
+    let assay_key = assay_key(&label);
+    let measured =
+        bits::calculate(&ctx.state.panel, &docs, &anchor, &label, false, &assay_key).ok();
     let mutual_info = measured
         .as_ref()
         .map(|report| report.per_slot.iter().map(|slot| slot.bits).sum::<f64>())
@@ -43,24 +28,31 @@ pub(super) fn calculate(
     let deficit = DeficitMap {
         computed_at: calyx_core::SystemClock.now(),
         top_gaps: vec![AnchorGap {
-            anchor_class: label.to_string(),
+            anchor_class: label.clone(),
             entropy_h: entropy,
             mutual_info_i: mutual_info.min(entropy),
             gap: (entropy - mutual_info).max(0.0),
         }],
-        underrepresented_modalities: underrepresented_modalities(panel, &corpus),
+        underrepresented_modalities: underrepresented_modalities(&ctx.state.panel, &corpus),
         total_bits_deficit: (entropy - mutual_info).max(0.0),
     };
     let candidate = synthesize(&deficit, &corpus)?;
     let candidate_json = serde_json::to_value(&candidate)
         .map_err(|error| CliError::usage(format!("serialize CandidateLens: {error}")))?;
-    Ok(ProposeLensOut {
+    let out = ProposeLensOut {
         name: candidate_name(&candidate),
         rationale: describe(&candidate),
         predicted_bits_gain: deficit.total_bits_deficit,
         runtime_hint: runtime_hint(&candidate).to_string(),
         candidate: candidate_json,
-    })
+    };
+    write_json_row(
+        &ctx.vault,
+        ColumnFamily::AnnealOperators,
+        proposal_key(&label),
+        &out,
+    )?;
+    print_json(&out)
 }
 
 fn entropy_bits(n: usize) -> f64 {
@@ -99,7 +91,7 @@ fn runtime_hint(candidate: &calyx_anneal::CandidateLens) -> &'static str {
     }
 }
 
-pub(super) fn proposal_key(anchor: &str) -> Vec<u8> {
+fn proposal_key(anchor: &str) -> Vec<u8> {
     let mut key = b"propose-lens\0".to_vec();
     key.extend_from_slice(anchor.as_bytes());
     key

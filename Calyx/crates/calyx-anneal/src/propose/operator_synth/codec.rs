@@ -55,9 +55,6 @@ pub fn decode_operator_proposal_rows(
 ) -> Result<Vec<OperatorProposalReadback>> {
     let mut out = Vec::with_capacity(rows.len());
     for (key, value) in rows {
-        if !key.starts_with(OPERATOR_PREFIX) {
-            continue;
-        }
         out.push(OperatorProposalReadback {
             record: decode_operator_proposal(&value)?,
             key,

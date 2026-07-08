@@ -37,10 +37,6 @@ pub const CALYX_SEXTANT_CONSENSUS_INSUFFICIENT_LENSES: &str =
 pub const CALYX_SEXTANT_ASSOC_GRAPH_MISSING: &str = "CALYX_SEXTANT_ASSOC_GRAPH_MISSING";
 pub const CALYX_SEXTANT_GRAPH_HOP_KIND_UNKNOWN: &str = "CALYX_SEXTANT_GRAPH_HOP_KIND_UNKNOWN";
 pub const CALYX_SEXTANT_VECTOR_FUSION_UNWIRED: &str = "CALYX_SEXTANT_VECTOR_FUSION_UNWIRED";
-pub const CALYX_SEXTANT_STRUCTURED_SEARCH_READBACK: &str =
-    "CALYX_SEXTANT_STRUCTURED_SEARCH_READBACK";
-pub const CALYX_SEXTANT_STRUCTURED_AUTHORING_READBACK: &str =
-    "CALYX_SEXTANT_STRUCTURED_AUTHORING_READBACK";
 pub const CALYX_SEXTANT_TRAVERSE_HOPS: &str = "CALYX_SEXTANT_TRAVERSE_HOPS";
 pub const CALYX_SEXTANT_SKILL_UNKNOWN: &str = "CALYX_SEXTANT_SKILL_UNKNOWN";
 pub const CALYX_SEXTANT_SKILL_PARAMS: &str = "CALYX_SEXTANT_SKILL_PARAMS";
@@ -49,6 +45,9 @@ pub const CALYX_SEXTANT_SKILL_PAIR_NO_OVERLAP: &str = "CALYX_SEXTANT_SKILL_PAIR_
 pub const CALYX_TEMPORAL_WINDOW_BUDGET_EXHAUSTED: &str = "CALYX_TEMPORAL_WINDOW_BUDGET_EXHAUSTED";
 pub const CALYX_INDEX_CORRUPT: &str = "CALYX_INDEX_CORRUPT";
 pub const CALYX_INDEX_IO: &str = "CALYX_INDEX_IO";
+pub const CALYX_INDEX_MANIFEST_DB_MISSING: &str = "CALYX_INDEX_MANIFEST_DB_MISSING";
+pub const CALYX_INDEX_MANIFEST_DB_INVALID: &str = "CALYX_INDEX_MANIFEST_DB_INVALID";
+pub const CALYX_INDEX_MANIFEST_DB_MISMATCH: &str = "CALYX_INDEX_MANIFEST_DB_MISMATCH";
 pub const CALYX_INDEX_DIM_MISMATCH: &str = "CALYX_INDEX_DIM_MISMATCH";
 pub const CALYX_INDEX_INVALID_PARAMS: &str = "CALYX_INDEX_INVALID_PARAMS";
 pub const CALYX_INDEX_DIRECTION_UNAVAILABLE: &str = "CALYX_INDEX_DIRECTION_UNAVAILABLE";
@@ -119,12 +118,6 @@ pub fn sextant_error(code: &'static str, message: impl Into<String>) -> CalyxErr
         CALYX_SEXTANT_VECTOR_FUSION_UNWIRED => {
             "wire PlanStep::VectorFusion to real slot indexes before serving vector fusion"
         }
-        CALYX_SEXTANT_STRUCTURED_SEARCH_READBACK => {
-            "inspect Aster Graph and Ledger CF bytes for the structured-search materialization"
-        }
-        CALYX_SEXTANT_STRUCTURED_AUTHORING_READBACK => {
-            "inspect Aster Graph and Ledger CF bytes for the structured-authoring materialization"
-        }
         CALYX_SEXTANT_TRAVERSE_HOPS => "set traverse hops within 1..=10",
         CALYX_SEXTANT_SKILL_UNKNOWN => "call skills() and use one of the returned skill names",
         CALYX_SEXTANT_SKILL_PARAMS => "set min_cluster_size >= 2 and min_samples >= 1",
@@ -141,6 +134,15 @@ pub fn sextant_error(code: &'static str, message: impl Into<String>) -> CalyxErr
             "rebuild the on-disk index from the vault; do not trust partial reads"
         }
         CALYX_INDEX_IO => "inspect disk/permissions on the index path, then rebuild",
+        CALYX_INDEX_MANIFEST_DB_MISSING => {
+            "rebuild or migrate the partitioned vault so the manifest is a Calyx/Aster Graph CF row"
+        }
+        CALYX_INDEX_MANIFEST_DB_INVALID => {
+            "discard the corrupt partitioned manifest row and rebuild the partitioned vault"
+        }
+        CALYX_INDEX_MANIFEST_DB_MISMATCH => {
+            "rebuild the partitioned vault; manifest DB readback changed after write"
+        }
         CALYX_INDEX_DIM_MISMATCH => "submit a query vector matching the DiskANN graph dimension",
         CALYX_INDEX_INVALID_PARAMS => {
             "supply non-empty vectors with dense ids and dim/m_max/ef/alpha within bounds"

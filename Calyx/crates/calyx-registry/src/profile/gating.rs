@@ -53,60 +53,6 @@ impl CapabilityGateThresholds {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CapabilityGatePolicy {
-    pub allow_learned_encoder: bool,
-    pub allow_deterministic_content_feature: bool,
-    pub allow_algorithmic: bool,
-}
-
-impl Default for CapabilityGatePolicy {
-    fn default() -> Self {
-        Self {
-            allow_learned_encoder: true,
-            allow_deterministic_content_feature: false,
-            allow_algorithmic: false,
-        }
-    }
-}
-
-impl CapabilityGatePolicy {
-    pub fn learned_encoder_only() -> Self {
-        Self::default()
-    }
-
-    pub fn structured_game_panel() -> Self {
-        Self {
-            allow_learned_encoder: true,
-            allow_deterministic_content_feature: true,
-            allow_algorithmic: false,
-        }
-    }
-
-    pub fn validate(&self) -> Result<()> {
-        if self.allow_learned_encoder
-            || self.allow_deterministic_content_feature
-            || self.allow_algorithmic
-        {
-            return Ok(());
-        }
-        Err(CalyxError::assay_low_signal(
-            "capability gate policy must allow at least one signal kind",
-        ))
-    }
-
-    pub fn allows_signal_kind(self, signal_kind: CapabilitySignalKind) -> bool {
-        match signal_kind {
-            CapabilitySignalKind::LearnedEncoder => self.allow_learned_encoder,
-            CapabilitySignalKind::DeterministicContentFeature => {
-                self.allow_deterministic_content_feature
-            }
-            CapabilitySignalKind::Algorithmic => self.allow_algorithmic,
-            CapabilitySignalKind::Unknown | CapabilitySignalKind::Placeholder => false,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CapabilityGateDecision {
     Admit,
@@ -131,22 +77,7 @@ pub fn evaluate_capability_gate(
     max_pairwise_corr: f32,
     thresholds: CapabilityGateThresholds,
 ) -> Result<CapabilityGateEvaluation> {
-    evaluate_capability_gate_with_policy(
-        card,
-        max_pairwise_corr,
-        thresholds,
-        CapabilityGatePolicy::default(),
-    )
-}
-
-pub fn evaluate_capability_gate_with_policy(
-    card: CapabilityCard,
-    max_pairwise_corr: f32,
-    thresholds: CapabilityGateThresholds,
-    policy: CapabilityGatePolicy,
-) -> Result<CapabilityGateEvaluation> {
     thresholds.validate()?;
-    policy.validate()?;
     if !max_pairwise_corr.is_finite() || max_pairwise_corr < 0.0 {
         return Err(CalyxError::assay_redundant(
             "capability max_pairwise_corr must be finite and non-negative",
@@ -175,11 +106,11 @@ pub fn evaluate_capability_gate_with_policy(
             CapabilityGateDecision::Park,
             "missing grounded assay signal bits".to_string(),
         )
-    } else if !policy.allows_signal_kind(card.signal_kind) {
+    } else if card.signal_kind != CapabilitySignalKind::LearnedEncoder {
         (
             CapabilityGateDecision::Park,
             format!(
-                "signal kind {} is not allowed by capability gate policy",
+                "signal kind {} cannot close a sufficiency deficit; need learned_encoder",
                 card.signal_kind.as_str()
             ),
         )
@@ -411,39 +342,6 @@ mod tests {
 
         assert_eq!(evaluation.decision, CapabilityGateDecision::Park);
         assert!(evaluation.reason.contains("placeholder"));
-    }
-
-    #[test]
-    fn structured_game_panel_policy_admits_deterministic_content_signal() {
-        let thresholds = CapabilityGateThresholds::default();
-        let mut candidate = card(Some(0.20), false);
-        candidate.signal_kind = CapabilitySignalKind::DeterministicContentFeature;
-
-        let evaluation = evaluate_capability_gate_with_policy(
-            candidate,
-            0.0,
-            thresholds,
-            CapabilityGatePolicy::structured_game_panel(),
-        )
-        .unwrap();
-
-        assert_eq!(evaluation.decision, CapabilityGateDecision::Admit);
-    }
-
-    #[test]
-    fn empty_policy_fails_closed() {
-        let thresholds = CapabilityGateThresholds::default();
-        let policy = CapabilityGatePolicy {
-            allow_learned_encoder: false,
-            allow_deterministic_content_feature: false,
-            allow_algorithmic: false,
-        };
-
-        let error =
-            evaluate_capability_gate_with_policy(card(Some(0.20), false), 0.0, thresholds, policy)
-                .unwrap_err();
-
-        assert_eq!(error.code, "CALYX_ASSAY_LOW_SIGNAL");
     }
 
     #[test]

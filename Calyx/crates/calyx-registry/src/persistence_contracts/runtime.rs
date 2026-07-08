@@ -4,12 +4,9 @@ use calyx_core::{CalyxError, Lens, Result, SlotShape};
 
 use crate::frozen::{FrozenLensContract, LensDType, NormPolicy, sha256_digest};
 use crate::{
-    AlgorithmicLens, BooleanLens, CandleLens, CategoricalOneHotLens,
-    CommissionedEntityEmbeddingLens, DerivedFeatureLens, E2RecencyLens, E3PeriodicLens,
-    E4PositionalLens, ExternalCmdLens, FastembedBgem3Lens, FastembedQwen3Lens,
-    FastembedRerankerLens, FastembedSparseLens, HashedFeatureLens, LensRuntime, LensSpec,
-    MultimodalAdapterLens, OnnxColbertLens, OnnxLens, OrdinalLens, RecordVectorLens,
-    ReferenceGraphLens, ScalarFieldLens, SetBagLens, StaticLookupLens, TeiHttpLens,
+    AlgorithmicLens, CandleLens, ExternalCmdLens, FastembedBgem3Lens, FastembedQwen3Lens,
+    FastembedRerankerLens, FastembedSparseLens, LensRuntime, LensSpec, MultimodalAdapterLens,
+    OnnxColbertLens, OnnxLens, StaticLookupLens, TeiHttpLens,
 };
 
 pub(crate) fn load_runtime_lens_from_spec(
@@ -23,87 +20,6 @@ pub(crate) fn load_runtime_lens_from_spec(
                     spec.name
                 ))
             })?;
-            let contract = lens.contract().clone();
-            Ok((Arc::new(lens), contract))
-        }
-        LensRuntime::StructuredScalarField {
-            field,
-            normalization,
-        } => {
-            let lens = ScalarFieldLens::new(&spec.name, field.clone(), normalization.clone())?;
-            let contract = lens.contract().clone();
-            Ok((Arc::new(lens), contract))
-        }
-        LensRuntime::StructuredCategoricalOneHot { field, buckets } => {
-            let lens = CategoricalOneHotLens::new(&spec.name, field.clone(), buckets.clone())?;
-            let contract = lens.contract().clone();
-            Ok((Arc::new(lens), contract))
-        }
-        LensRuntime::StructuredOrdinal { field, levels } => {
-            let lens = OrdinalLens::new(&spec.name, field.clone(), levels.clone())?;
-            let contract = lens.contract().clone();
-            Ok((Arc::new(lens), contract))
-        }
-        LensRuntime::StructuredBoolean { field } => {
-            let lens = BooleanLens::new(&spec.name, field.clone())?;
-            let contract = lens.contract().clone();
-            Ok((Arc::new(lens), contract))
-        }
-        LensRuntime::StructuredRecordVector { fields } => {
-            let lens = RecordVectorLens::new(&spec.name, fields.clone())?;
-            let contract = lens.contract().clone();
-            Ok((Arc::new(lens), contract))
-        }
-        LensRuntime::StructuredHashedFeature { field, dim, salt } => {
-            let lens = HashedFeatureLens::new(&spec.name, field.clone(), *dim, salt.clone())?;
-            let contract = lens.contract().clone();
-            Ok((Arc::new(lens), contract))
-        }
-        LensRuntime::StructuredReferenceGraph {
-            entity_field,
-            relation_fields,
-            edges,
-        } => {
-            let lens = ReferenceGraphLens::new(
-                &spec.name,
-                entity_field.clone(),
-                relation_fields.clone(),
-                edges.clone(),
-            )?;
-            let contract = lens.contract().clone();
-            Ok((Arc::new(lens), contract))
-        }
-        LensRuntime::StructuredSetBag {
-            fields,
-            vocabulary,
-            separator,
-        } => {
-            let lens = SetBagLens::new(
-                &spec.name,
-                fields.clone(),
-                vocabulary.clone(),
-                separator.clone(),
-            )?;
-            let contract = lens.contract().clone();
-            Ok((Arc::new(lens), contract))
-        }
-        LensRuntime::StructuredDerivedFeature { formula } => {
-            let lens = DerivedFeatureLens::new(&spec.name, formula.clone())?;
-            let contract = lens.contract().clone();
-            Ok((Arc::new(lens), contract))
-        }
-        LensRuntime::StructuredTemporalRecency { config } => {
-            let lens = E2RecencyLens::with_name(&spec.name, *config);
-            let contract = lens.contract().clone();
-            Ok((Arc::new(lens), contract))
-        }
-        LensRuntime::StructuredTemporalPeriodic { config } => {
-            let lens = E3PeriodicLens::with_name(&spec.name, *config);
-            let contract = lens.contract().clone();
-            Ok((Arc::new(lens), contract))
-        }
-        LensRuntime::StructuredTemporalPositional { config } => {
-            let lens = E4PositionalLens::with_name(&spec.name, *config);
             let contract = lens.contract().clone();
             Ok((Arc::new(lens), contract))
         }
@@ -178,11 +94,6 @@ pub(crate) fn load_runtime_lens_from_spec(
             let contract = lens.contract().clone();
             Ok((Arc::new(lens), contract))
         }
-        LensRuntime::CommissionedEntityEmbedding { .. } => {
-            let lens = CommissionedEntityEmbeddingLens::from_lens_spec(spec)?;
-            let contract = lens.contract().clone();
-            Ok((Arc::new(lens), contract))
-        }
         LensRuntime::MultimodalAdapter { .. } => {
             let lens = MultimodalAdapterLens::from_lens_spec(spec)?;
             let contract = lens.contract();
@@ -198,6 +109,46 @@ fn algorithmic_lens(spec: &LensSpec, kind: &str) -> Option<AlgorithmicLens> {
         }
         "scalar" => Some(AlgorithmicLens::scalar(&spec.name, spec.modality)),
         "ast_style" | "ast-style" => Some(AlgorithmicLens::ast_style(&spec.name, spec.modality)),
+        "gdelt_cameo" | "gdelt-cameo" => {
+            Some(AlgorithmicLens::gdelt_cameo(&spec.name, spec.modality))
+        }
+        "gdelt_actor_geo" | "gdelt-actor-geo" => Some(AlgorithmicLens::gdelt_actor_geo(
+            &spec.name,
+            spec.modality,
+            sparse_dim(spec.output)?,
+        )),
+        "gdelt_source_domain" | "gdelt-source-domain" => {
+            Some(AlgorithmicLens::gdelt_source_domain(
+                &spec.name,
+                spec.modality,
+                sparse_dim(spec.output)?,
+            ))
+        }
+        "gdelt_event_geo" | "gdelt-event-geo" => Some(AlgorithmicLens::gdelt_event_geo(
+            &spec.name,
+            spec.modality,
+            sparse_dim(spec.output)?,
+        )),
+        "gdelt_actor_pair" | "gdelt-actor-pair" => Some(AlgorithmicLens::gdelt_actor_pair(
+            &spec.name,
+            spec.modality,
+            sparse_dim(spec.output)?,
+        )),
+        "gdelt_event_actor" | "gdelt-event-actor" => Some(AlgorithmicLens::gdelt_event_actor(
+            &spec.name,
+            spec.modality,
+            sparse_dim(spec.output)?,
+        )),
+        "gdelt_tone_signal" | "gdelt-tone-signal" => Some(AlgorithmicLens::gdelt_tone_signal(
+            &spec.name,
+            spec.modality,
+            sparse_dim(spec.output)?,
+        )),
+        "gdelt_source_event" | "gdelt-source-event" => Some(AlgorithmicLens::gdelt_source_event(
+            &spec.name,
+            spec.modality,
+            sparse_dim(spec.output)?,
+        )),
         "sparse" | "sparse_keywords" | "sparse-keywords" => Some(AlgorithmicLens::sparse_keywords(
             &spec.name,
             spec.modality,

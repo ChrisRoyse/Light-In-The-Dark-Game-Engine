@@ -30,6 +30,7 @@ zeroize.workspace = true
 [dev-dependencies]
 calyx-fsv = { path = "../calyx-fsv" }
 calyx-ledger = { path = "../calyx-ledger" }
+calyx-mincut = { path = "../calyx-mincut" }
 criterion.workspace = true
 proptest.workspace = true
 ulid.workspace = true
@@ -40,6 +41,3 @@ harness = false
 
 [target.'cfg(unix)'.dependencies]
 nix.workspace = true
-
-[target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }

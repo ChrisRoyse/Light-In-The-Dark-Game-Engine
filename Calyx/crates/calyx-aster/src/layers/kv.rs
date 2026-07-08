@@ -143,36 +143,6 @@ impl<'a, C: Clock> KvLayer<'a, C> {
         Ok(Some(payload.to_vec()))
     }
 
-    /// Snapshot-pinned namespace scan used by history/state tooling.
-    pub fn kv_namespace_at(
-        &self,
-        snapshot: Seq,
-        col: &Collection,
-        ns: u64,
-        limit: usize,
-    ) -> Result<Vec<(Vec<u8>, Vec<u8>)>> {
-        require_kv_mode(col)?;
-        if limit == 0 {
-            return Ok(Vec::new());
-        }
-        let now = self.vault.clock_now();
-        let rows =
-            self.vault
-                .scan_cf_range_at(snapshot, ColumnFamily::Kv, &namespace_range(col, ns))?;
-        let mut out = Vec::new();
-        for (full_key, value) in rows {
-            let user_key = decode_user_key(col, ns, &full_key)?;
-            let (expires_at, payload) = decode_value(&value)?;
-            if is_expired(expires_at, now) {
-                continue;
-            }
-            out.push((user_key, payload.to_vec()));
-        }
-        out.sort_by(|left, right| left.0.cmp(&right.0));
-        out.truncate(limit);
-        Ok(out)
-    }
-
     /// Deletes `(ns, key)` by writing the native MVCC tombstone. A subsequent
     /// `kv_get` reads back as absent; the tombstone is reclaimed by the PH58
     /// janitor.

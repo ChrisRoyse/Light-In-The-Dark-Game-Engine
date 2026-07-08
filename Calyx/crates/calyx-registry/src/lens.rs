@@ -207,11 +207,6 @@ impl Registry {
         Ok(admission.panel_readout(inputs.len(), outcomes))
     }
 
-    /// Returns whether a lens id is registered without measuring it.
-    pub fn contains_lens(&self, lens_id: LensId) -> bool {
-        self.lenses.contains_key(&lens_id)
-    }
-
     /// Measures both directions of an asymmetric dual lens.
     pub fn measure_dual(&self, lens_id: LensId, input: &Input) -> Result<DualMeasurement> {
         let entry = self.lookup(lens_id)?;

@@ -141,14 +141,37 @@ fn live_structured_payloads(fsv_root: &Path) -> Result<Value, Box<dyn std::error
     let panel = call_ok("calyx.list_panel", json!({ "vault": vault_name }))?;
     let active_slot = active_slot(&panel)?;
     let records = (0..60)
-        .map(|idx| structured_record(idx, idx < 30))
+        .map(|idx| structured_record_text(idx, idx < 30))
         .collect::<Vec<_>>();
     let ingested = call_ok(
-        "calyx.ingest_structured",
+        "calyx.ingest",
         json!({ "vault": vault_name, "batch": records }),
     )?;
-    let cx_ids = ingested["cx_ids"].as_array().ok_or("cx_ids missing")?;
-    let first_cx = cx_ids[0].as_str().ok_or("first cx_id missing")?;
+    let cx_ids = ingested["results"]
+        .as_array()
+        .ok_or("ingest results missing")?
+        .iter()
+        .map(|result| {
+            result["cx_id"]
+                .as_str()
+                .ok_or("cx_id not string")
+                .map(ToString::to_string)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    for (index, cx_id) in cx_ids.iter().enumerate() {
+        call_ok(
+            "calyx.anchor",
+            json!({
+                "vault": vault_name,
+                "cx_id": cx_id,
+                "kind": "test_pass",
+                "value": index < 30,
+                "source": "issue1420",
+                "confidence": 1.0,
+            }),
+        )?;
+    }
+    let first_cx = cx_ids.first().ok_or("first cx_id missing")?;
     let abundance = call_ok("calyx.abundance", json!({ "vault": vault_name }))?;
     let bits = call_ok(
         "calyx.bits",
@@ -183,7 +206,8 @@ fn live_structured_payloads(fsv_root: &Path) -> Result<Value, Box<dyn std::error
             "input_count": ingested["input_count"],
             "cx_count": cx_ids.len(),
             "first_cx_id": first_cx,
-            "ledger_ref": ingested["ledger_ref"],
+            "result_count": ingested["results"].as_array().map(|items| items.len()),
+            "anchor_count": cx_ids.len(),
         },
         "abundance": abundance,
         "bits": bits,
@@ -317,6 +341,11 @@ fn structured_record(index: usize, passed: bool) -> Value {
             "outcome.observed_at": {"u64": 142000},
         }
     })
+}
+
+fn structured_record_text(index: usize, passed: bool) -> String {
+    let record = structured_record(index, passed);
+    serde_json::to_string(&record).expect("structured record is JSON serializable")
 }
 
 fn call_ok(tool: &str, arguments: Value) -> Result<Value, Box<dyn std::error::Error>> {

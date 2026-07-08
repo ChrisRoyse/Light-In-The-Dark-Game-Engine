@@ -32,7 +32,7 @@ use serde::Serialize;
 
 use super::super::PersistedSearchIndexes;
 use super::coverage::DenseSlotPreflight;
-use crate::error::CliResult;
+use crate::error::{CliError, CliResult};
 
 pub(super) const EDGE_TYPE: &str = "knn";
 const LOOM_CACHE_CAP: usize = 16;
@@ -178,12 +178,7 @@ pub(super) fn weave_within_doc<C: Clock>(
             knn_vectors.push((cx_id, knn_vec));
         }
 
-        for edge in loom
-            .agreement_graph()
-            .map_err(|error| LodestarError::KernelInvalidParams {
-                detail: format!("agreement graph aggregation failed: {error}"),
-            })?
-        {
+        for edge in loom.agreement_graph() {
             let entry = agreement_acc
                 .entry((edge.a.get(), edge.b.get()))
                 .or_default();
@@ -278,7 +273,8 @@ pub(super) fn build_between_doc_graph<C: Clock>(
             let value = serde_json::to_vec(&EdgeValue {
                 cosine: hit.score,
                 rank: hit.rank,
-            })?;
+            })
+            .map_err(|error| CliError::runtime(format!("serialize edge value: {error}")))?;
             edge_rows.push((ColumnFamily::Graph, out_key.clone(), value));
             edge_rows.push((ColumnFamily::Graph, in_key, out_key));
             builder

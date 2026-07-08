@@ -4,6 +4,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{EditorMcpError, fingerprint::stable_fingerprint};
 
+use super::mcp_tools_calyx_surface::{
+    calyx_mcp_tool_def, calyx_mcp_tool_requires_authn, expected_calyx_mcp_tool_names,
+};
+
 pub const STRUCTURED_INTELLIGENCE_MCP_ISSUE: u32 = 1419;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -47,25 +51,16 @@ pub fn default_structured_intelligence_mcp_surface_manifest()
                 .iter()
                 .map(|tool| (*tool).to_string())
                 .collect::<Vec<_>>();
-            let mutating_tools = required_tools
-                .iter()
-                .filter(|tool| requires_authn(tool) == Some(true))
-                .cloned()
-                .collect::<Vec<_>>();
-            let readback_tools = required_tools
-                .iter()
-                .filter(|tool| requires_authn(tool) == Some(false))
-                .cloned()
-                .collect::<Vec<_>>();
-            StructuredIntelligenceMcpFamily {
+            let (mutating_tools, readback_tools) = partition_by_authn(&required_tools)?;
+            Ok(StructuredIntelligenceMcpFamily {
                 family: spec.family.to_string(),
                 purpose: spec.purpose.to_string(),
                 required_tools,
                 mutating_tools,
                 readback_tools,
-            }
+            })
         })
-        .collect::<Vec<_>>();
+        .collect::<Result<Vec<_>, EditorMcpError>>()?;
     let manifest = StructuredIntelligenceMcpSurfaceManifest {
         schema_version: 1,
         parent_issue: STRUCTURED_INTELLIGENCE_MCP_ISSUE,
@@ -82,20 +77,16 @@ pub fn build_structured_intelligence_mcp_surface_report(
 ) -> Result<StructuredIntelligenceMcpSurfaceReport, EditorMcpError> {
     validate_structured_intelligence_mcp_surface_manifest(manifest)?;
     let required_tools = unique_required_tools(manifest);
+    let (mutating_tools, readback_tools) =
+        partition_by_authn(&required_tools.iter().cloned().collect::<Vec<_>>())?;
     Ok(StructuredIntelligenceMcpSurfaceReport {
         schema_version: manifest.schema_version,
         parent_issue: manifest.parent_issue,
         family_count: manifest.families.len(),
         required_tool_count: required_tools.len(),
-        mutating_tool_count: required_tools
-            .iter()
-            .filter(|tool| requires_authn(tool) == Some(true))
-            .count(),
-        readback_tool_count: required_tools
-            .iter()
-            .filter(|tool| requires_authn(tool) == Some(false))
-            .count(),
-        advertised_tool_count: calyx_mcp::surface::BUILTIN_TOOL_NAMES.len(),
+        mutating_tool_count: mutating_tools.len(),
+        readback_tool_count: readback_tools.len(),
+        advertised_tool_count: expected_calyx_mcp_tool_names()?.len(),
         family_fingerprint: stable_fingerprint(&manifest.families)?,
         surface_fingerprint: stable_fingerprint(manifest)?,
     })
@@ -114,9 +105,10 @@ pub fn validate_structured_intelligence_mcp_surface_manifest(
             "structured-intelligence MCP manifest binding drifted",
         );
     }
-    let advertised = calyx_mcp::surface::BUILTIN_TOOL_NAMES
+    let advertised_names = expected_calyx_mcp_tool_names()?;
+    let advertised = advertised_names
         .iter()
-        .copied()
+        .map(String::as_str)
         .collect::<BTreeSet<_>>();
     let expected_families = family_specs()
         .iter()
@@ -158,20 +150,13 @@ fn validate_family(
                 format!("{} missing advertised tool {tool}", family.family),
             );
         }
-        let Some(authn) = requires_authn(tool) else {
-            return invalid("tool", format!("{} has unknown authn metadata", tool));
-        };
+        let authn = calyx_mcp_tool_requires_authn(tool)?;
         let in_mutating = family.mutating_tools.contains(tool);
         let in_readback = family.readback_tools.contains(tool);
         if authn != in_mutating || authn == in_readback || in_mutating == in_readback {
             return invalid("tool", format!("{} authn partition is stale", tool));
         }
-        let def = calyx_mcp::surface::builtin_tool_def(tool).ok_or_else(|| {
-            EditorMcpError::InvalidConfig {
-                field: "editor.mcp_tools.structured_intelligence.tool".to_string(),
-                reason: format!("{tool} has no descriptor"),
-            }
-        })?;
+        let def = calyx_mcp_tool_def(tool)?;
         if def.description.trim().is_empty()
             || def.use_when.trim().is_empty()
             || !def.input_schema.is_object()
@@ -190,8 +175,19 @@ fn unique_required_tools(manifest: &StructuredIntelligenceMcpSurfaceManifest) ->
         .collect()
 }
 
-fn requires_authn(tool: &str) -> Option<bool> {
-    calyx_mcp::surface::requires_authn(tool)
+fn partition_by_authn(
+    required_tools: &[String],
+) -> Result<(Vec<String>, Vec<String>), EditorMcpError> {
+    let mut mutating_tools = Vec::new();
+    let mut readback_tools = Vec::new();
+    for tool in required_tools {
+        if calyx_mcp_tool_requires_authn(tool)? {
+            mutating_tools.push(tool.clone());
+        } else {
+            readback_tools.push(tool.clone());
+        }
+    }
+    Ok((mutating_tools, readback_tools))
 }
 
 struct FamilySpec {
@@ -205,16 +201,12 @@ fn family_specs() -> Vec<FamilySpec> {
         FamilySpec {
             family: "ingest",
             purpose: "durably store typed structured records and retained source inputs",
-            tools: &[
-                "calyx.ingest_structured",
-                "calyx.ingest",
-                "calyx.ingest_media",
-            ],
+            tools: &["calyx.ingest", "calyx.ingest_media"],
         },
         FamilySpec {
             family: "measure",
             purpose: "measure candidate records without durable Base CF writes",
-            tools: &["calyx.measure_structured", "calyx.measure"],
+            tools: &["calyx.measure"],
         },
         FamilySpec {
             family: "associate",
@@ -278,7 +270,7 @@ mod tests {
 
         assert_eq!(report.parent_issue, 1419);
         assert_eq!(report.family_count, 7);
-        assert!(report.required_tool_count >= 18);
+        assert!(report.required_tool_count >= 16);
         assert!(report.mutating_tool_count > 0);
         assert!(report.readback_tool_count > 0);
         assert_eq!(
@@ -297,15 +289,17 @@ mod tests {
                 "guard"
             ]
         );
-        assert!(manifest.families.iter().any(|family| {
-            family
-                .required_tools
-                .contains(&"calyx.ingest_structured".to_string())
-        }));
-        assert!(manifest.families.iter().any(|family| {
-            family
-                .required_tools
-                .contains(&"calyx.measure_structured".to_string())
-        }));
+        assert!(
+            manifest
+                .families
+                .iter()
+                .any(|family| { family.required_tools.contains(&"calyx.ingest".to_string()) })
+        );
+        assert!(
+            manifest
+                .families
+                .iter()
+                .any(|family| { family.required_tools.contains(&"calyx.measure".to_string()) })
+        );
     }
 }

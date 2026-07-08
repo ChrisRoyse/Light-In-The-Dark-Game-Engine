@@ -9,22 +9,13 @@ use calyx_core::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::runtime::structured_derived_feature::DerivedFeatureFormula;
-use crate::runtime::structured_record_vector::RecordVectorField;
-use crate::runtime::structured_reference_graph::ReferenceGraphEdge;
-use crate::runtime::structured_scalar::ScalarFieldNormalization;
-
 pub use defaults::{
-    bio_default, civic_default, code_default, game_ability_default, game_economy_default,
-    game_event_default, game_item_default, game_quest_default, game_terrain_default,
-    game_unit_default, legal_default, media_default, medical_default, text_default,
+    bio_default, civic_default, code_default, legal_default, media_default, medical_default,
+    text_default,
 };
-pub use materialize::{
-    MaterializedPanelTemplate, materialize_panel_template,
-    materialize_panel_template_with_registry_lenses,
-};
+pub use materialize::{MaterializedPanelTemplate, materialize_panel_template};
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PanelSlotSpec {
     pub name: String,
     pub runtime: PanelLensRuntime,
@@ -36,7 +27,7 @@ pub struct PanelSlotSpec {
     pub asymmetry: Asymmetry,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PanelLensRuntime {
     Registry { name: String },
@@ -46,7 +37,7 @@ pub enum PanelLensRuntime {
     Placeholder { name: String },
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AlgorithmicPanelLens {
     ByteFeatures,
@@ -56,45 +47,9 @@ pub enum AlgorithmicPanelLens {
     TemporalPeriodic,
     TemporalPositional,
     Scalar,
-    ScalarField {
-        field: String,
-        normalization: ScalarFieldNormalization,
-    },
-    CategoricalOneHot {
-        field: String,
-        buckets: Vec<String>,
-    },
-    Ordinal {
-        field: String,
-        levels: Vec<String>,
-    },
-    Boolean {
-        field: String,
-    },
-    RecordVector {
-        fields: Vec<RecordVectorField>,
-    },
-    HashedFeature {
-        field: String,
-        dim: u32,
-        salt: String,
-    },
-    ReferenceGraph {
-        entity_field: String,
-        relation_fields: Vec<String>,
-        edges: Vec<ReferenceGraphEdge>,
-    },
-    SetBag {
-        fields: Vec<String>,
-        vocabulary: Vec<String>,
-        separator: String,
-    },
-    DerivedFeature {
-        formula: DerivedFeatureFormula,
-    },
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PanelTemplate {
     pub name: String,
     pub slots: Vec<PanelSlotSpec>,
@@ -272,99 +227,8 @@ mod tests {
             assert!(names.ends_with(&["E2_recency", "E3_periodic", "E4_positional"]));
             assert_eq!(template.temporal_specs().count(), 3);
         }
-        let game_ability = game_ability_default();
-        let game_ability_names = game_ability
-            .slots
-            .iter()
-            .map(|slot| slot.name.as_str())
-            .collect::<Vec<_>>();
-        assert!(game_ability_names.ends_with(&[
-            "game_ability.activated_time.temporal_recency",
-            "game_ability.activated_time.temporal_periodic",
-            "game_ability.activated_time.temporal_position",
-        ]));
-        assert_eq!(game_ability.temporal_specs().count(), 3);
-        let game_terrain = game_terrain_default();
-        let game_terrain_names = game_terrain
-            .slots
-            .iter()
-            .map(|slot| slot.name.as_str())
-            .collect::<Vec<_>>();
-        assert!(game_terrain_names.ends_with(&[
-            "game_terrain.updated_time.temporal_recency",
-            "game_terrain.updated_time.temporal_periodic",
-            "game_terrain.updated_time.temporal_position",
-        ]));
-        assert_eq!(game_terrain.temporal_specs().count(), 3);
-        let game_event = game_event_default();
-        let game_event_names = game_event
-            .slots
-            .iter()
-            .map(|slot| slot.name.as_str())
-            .collect::<Vec<_>>();
-        assert!(game_event_names.ends_with(&[
-            "game_event.event_time.temporal_recency",
-            "game_event.event_time.temporal_periodic",
-            "game_event.event_time.temporal_position",
-        ]));
-        assert_eq!(game_event.temporal_specs().count(), 3);
-        let game_quest = game_quest_default();
-        let game_quest_names = game_quest
-            .slots
-            .iter()
-            .map(|slot| slot.name.as_str())
-            .collect::<Vec<_>>();
-        assert!(game_quest_names.ends_with(&[
-            "game_quest.updated_time.temporal_recency",
-            "game_quest.updated_time.temporal_periodic",
-            "game_quest.updated_time.temporal_position",
-        ]));
-        assert_eq!(game_quest.temporal_specs().count(), 3);
-        let game_economy = game_economy_default();
-        let game_economy_names = game_economy
-            .slots
-            .iter()
-            .map(|slot| slot.name.as_str())
-            .collect::<Vec<_>>();
-        assert!(game_economy_names.ends_with(&[
-            "game_economy.updated_time.temporal_recency",
-            "game_economy.updated_time.temporal_periodic",
-            "game_economy.updated_time.temporal_position",
-        ]));
-        assert_eq!(game_economy.temporal_specs().count(), 3);
-        let game_item = game_item_default();
-        let game_item_names = game_item
-            .slots
-            .iter()
-            .map(|slot| slot.name.as_str())
-            .collect::<Vec<_>>();
-        assert!(game_item_names.ends_with(&[
-            "game_item.acquired_time.temporal_recency",
-            "game_item.acquired_time.temporal_periodic",
-            "game_item.acquired_time.temporal_position",
-        ]));
-        assert_eq!(game_item.temporal_specs().count(), 3);
-        let game_unit = game_unit_default();
-        let game_unit_names = game_unit
-            .slots
-            .iter()
-            .map(|slot| slot.name.as_str())
-            .collect::<Vec<_>>();
-        assert!(game_unit_names.ends_with(&[
-            "game_unit.spawn_time.temporal_recency",
-            "game_unit.spawn_time.temporal_periodic",
-            "game_unit.spawn_time.temporal_position",
-        ]));
-        assert_eq!(game_unit.temporal_specs().count(), 3);
         assert!(code_default().slots.len() >= 15);
         assert!(civic_default().slots.len() >= 24);
-        assert!(game_ability_default().slots.len() >= 13);
-        assert!(game_economy_default().slots.len() >= 13);
-        assert!(game_event_default().slots.len() >= 13);
-        assert!(game_item_default().slots.len() >= 13);
-        assert!(game_quest_default().slots.len() >= 13);
-        assert!(game_terrain_default().slots.len() >= 13);
-        assert!(game_unit_default().slots.len() >= 13);
         assert!(media_default().slots.len() >= 10);
         assert!(legal_default().slots.len() >= 8);
         assert!(medical_default().slots.len() >= 6);

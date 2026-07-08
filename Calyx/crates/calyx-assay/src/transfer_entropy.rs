@@ -51,7 +51,7 @@ pub struct TEResult {
     pub computed_at: Ts,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TransferEntropyConfig {
     pub window_size: usize,
     pub k: usize,

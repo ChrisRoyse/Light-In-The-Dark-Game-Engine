@@ -61,6 +61,9 @@ pub(crate) fn parse_probe_matrix(rest: &[String]) -> CliResult<Subcommand> {
                 idx += 1;
                 args.guard_tau = Some(parse_guard_tau(value(rest, idx, "--guard-tau")?)?);
             }
+            "--stale-ok" => {
+                args.stale_ok = true;
+            }
             "--out" => {
                 idx += 1;
                 args.out = Some(value(rest, idx, "--out")?.into());
@@ -83,6 +86,20 @@ pub(crate) fn parse_probe_matrix(rest: &[String]) -> CliResult<Subcommand> {
                 args.time_budget_ms = Some(parse_nonzero_u64(
                     value(rest, idx, "--time-budget-ms")?,
                     "--time-budget-ms",
+                )?);
+            }
+            "--search-miss-budget-ms" => {
+                idx += 1;
+                args.search_miss_budget_ms = Some(parse_nonzero_u64(
+                    value(rest, idx, "--search-miss-budget-ms")?,
+                    "--search-miss-budget-ms",
+                )?);
+            }
+            "--search-hit-budget-ms" => {
+                idx += 1;
+                args.search_hit_budget_ms = Some(parse_nonzero_u64(
+                    value(rest, idx, "--search-hit-budget-ms")?,
+                    "--search-hit-budget-ms",
                 )?);
             }
             other => {

@@ -8,6 +8,7 @@ publish.workspace = true
 
 [features]
 default = []
+cuda = ["candle-cuda", "calyx-forge/cuda"]
 candle-cuda = ["candle-core/cuda", "candle-nn/cuda", "candle-transformers/cuda", "fastembed/cuda"]
 
 [dependencies]
@@ -16,8 +17,6 @@ calyx-aster = { path = "../calyx-aster" }
 calyx-core = { path = "../calyx-core" }
 calyx-forge = { path = "../calyx-forge" }
 calyx-ledger = { path = "../calyx-ledger" }
-calyx-mincut = { path = "../calyx-mincut" }
-calyx-paths = { path = "../calyx-paths" }
 blake3.workspace = true
 candle-core = "0.10.2"
 candle-nn = "0.10.2"
@@ -45,4 +44,3 @@ calyx-fsv = { path = "../calyx-fsv" }
 calyx-loom = { path = "../calyx-loom" }
 calyx-sextant = { path = "../calyx-sextant" }
 proptest.workspace = true
-ulid.workspace = true

@@ -10,7 +10,6 @@ publish.workspace = true
 blake3.workspace = true
 calyx-aster = { path = "../calyx-aster" }
 calyx-core = { path = "../calyx-core" }
-calyx-ledger = { path = "../calyx-ledger" }
 calyx-loom = { path = "../calyx-loom" }
 rand.workspace = true
 rand_chacha.workspace = true
@@ -20,6 +19,7 @@ serde_json.workspace = true
 [dev-dependencies]
 calyx-anneal = { path = "../calyx-anneal" }
 calyx-fsv = { path = "../calyx-fsv" }
+calyx-ledger = { path = "../calyx-ledger" }
 calyx-lodestar = { path = "../calyx-lodestar" }
 calyx-mincut = { path = "../calyx-mincut" }
 calyx-oracle = { path = "../calyx-oracle" }

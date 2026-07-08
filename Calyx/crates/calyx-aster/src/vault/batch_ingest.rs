@@ -18,12 +18,6 @@ pub struct MediaArtifactIngestCommit {
     pub artifact: DerivedMediaArtifactRecord,
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct BatchIngestLedgerCommit {
-    pub ids: Vec<CxId>,
-    pub ledger_ref: Option<LedgerRef>,
-}
-
 impl<C> AsterVault<C>
 where
     C: Clock,
@@ -49,42 +43,20 @@ where
     where
         I: IntoIterator<Item = Constellation>,
     {
-        self.put_batch_with_ingest_ledger_commit(constellations, subject, payload, actor)
-            .map(|commit| commit.ids)
-    }
-
-    pub fn put_batch_with_ingest_ledger_commit<I>(
-        &self,
-        constellations: I,
-        subject: SubjectId,
-        payload: Vec<u8>,
-        actor: ActorId,
-    ) -> Result<BatchIngestLedgerCommit>
-    where
-        I: IntoIterator<Item = Constellation>,
-    {
         RedactionPolicy::check_payload(&payload)?;
         let input = constellations.into_iter().collect::<Vec<_>>();
         if input.is_empty() {
-            return Ok(BatchIngestLedgerCommit {
-                ids: Vec::new(),
-                ledger_ref: None,
-            });
+            return Ok(Vec::new());
         }
         self.with_durable_commit_lock(|| {
-            self.put_batch_locked_with_options(
+            self.put_batch_locked_with_ledger(
                 input,
                 Some(BatchLedgerEntry {
                     subject,
                     payload,
                     actor,
                 }),
-                None,
             )
-            .map(|commit| BatchIngestLedgerCommit {
-                ids: commit.ids,
-                ledger_ref: commit.ledger_ref,
-            })
         })
     }
 
@@ -199,7 +171,6 @@ where
             }
             return Ok(BatchIngestCommit {
                 ids,
-                ledger_ref: None,
                 artifact: None,
             });
         }
@@ -266,7 +237,6 @@ where
         }
         Ok(BatchIngestCommit {
             ids,
-            ledger_ref: Some(ledger_ref),
             artifact: artifact_record,
         })
     }
@@ -274,7 +244,6 @@ where
 
 struct BatchIngestCommit {
     ids: Vec<CxId>,
-    ledger_ref: Option<LedgerRef>,
     artifact: Option<DerivedMediaArtifactRecord>,
 }
 

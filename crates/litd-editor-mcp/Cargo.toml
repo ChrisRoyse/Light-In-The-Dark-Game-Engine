@@ -9,7 +9,7 @@ description = "Light in the Dark lightweight editor MCP manifest and tool-surfac
 [features]
 default = []
 calyx-surface = ["dep:calyx-mcp", "dep:serde_json", "dep:tracing"]
-calyx-live-calls = ["calyx-surface", "calyx-mcp/runtime-tools", "dep:calyx-core"]
+calyx-live-calls = ["calyx-surface", "dep:calyx-core"]
 
 [dependencies]
 calyx-core = { path = "../../Calyx/crates/calyx-core", optional = true }

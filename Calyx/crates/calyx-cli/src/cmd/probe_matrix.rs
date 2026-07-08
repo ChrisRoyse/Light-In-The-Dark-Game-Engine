@@ -26,10 +26,12 @@ mod diagnostics;
 mod grounding;
 mod guard_summary;
 mod parse;
+mod perf_budget;
 mod persist;
 mod progress;
 mod resident;
 mod runner;
+mod slot_timings;
 mod support;
 mod trace;
 pub(super) use artifact::ProbeMatrixArtifact;
@@ -52,10 +54,13 @@ pub(crate) struct ProbeMatrixArgs {
     pub top_k: usize,
     pub guard: GuardChoice,
     pub guard_tau: Option<f32>,
+    pub stale_ok: bool,
     pub out: Option<PathBuf>,
     pub resident_addr: Option<SocketAddr>,
     pub max_variants: Option<usize>,
     pub time_budget_ms: Option<u64>,
+    pub search_miss_budget_ms: Option<u64>,
+    pub search_hit_budget_ms: Option<u64>,
 }
 
 impl Default for ProbeMatrixArgs {
@@ -70,10 +75,13 @@ impl Default for ProbeMatrixArgs {
             top_k: ProbeMatrixSpec::new("frontier", vec![SlotId::new(0)]).top_k,
             guard: GuardChoice::Off,
             guard_tau: None,
+            stale_ok: false,
             out: None,
             resident_addr: None,
             max_variants: None,
             time_budget_ms: None,
+            search_miss_budget_ms: None,
+            search_hit_budget_ms: None,
         }
     }
 }
@@ -89,7 +97,13 @@ fn probe_read_vault_options(panel: &Panel, guard: GuardChoice) -> VaultOptions {
     let mut selected_cfs = match guard {
         GuardChoice::Off => super::search::base_read_cfs(),
         GuardChoice::InRegion => {
-            super::search::panel_read_cfs(panel).expect("probe panel read cfs are always selected")
+            // Profile-backed guarding (#1094) reads the calibrated Ward
+            // profile from the Guard CF; an unselected CF silently reads as
+            // None, which would masquerade as a missing profile.
+            let mut cfs = super::search::panel_read_cfs(panel)
+                .expect("probe panel read cfs are always selected");
+            cfs.push(ColumnFamily::Guard);
+            cfs
         }
     };
     selected_cfs.push(ColumnFamily::Anchors);
@@ -112,6 +126,7 @@ struct ProbeVariantContext<'a> {
     vault_dir: &'a Path,
     guard: GuardChoice,
     guard_tau: Option<f32>,
+    stale_ok: bool,
     query_cache: &'a mut QueryVectorCache,
     search_cache: &'a mut calyx_search::SearchSlotCache,
     guard_diagnostics: &'a mut Vec<diagnostics::ProbeMatrixVariantDiagnostic>,
@@ -155,9 +170,14 @@ fn probe_variant(
         fusion_choice(variant),
         ctx.guard,
         ctx.guard_tau,
+        Some(u64::from(ctx.state.panel.version)),
         None,
         false,
-        SearchFreshness::Fresh,
+        if ctx.stale_ok {
+            SearchFreshness::StaleOk
+        } else {
+            SearchFreshness::Fresh
+        },
         SearchBudget::new(&mut budget_check),
         Some(ctx.search_cache),
         Some(&mut trace_sink),

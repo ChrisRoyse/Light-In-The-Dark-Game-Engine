@@ -7,10 +7,8 @@ use calyx_aster::vault::{AsterVault, VaultOptions};
 use calyx_core::{Asymmetry, CalyxError, Panel, SlotId, SlotState, VaultId};
 use calyx_registry::{
     PanelTemplate, Registry, SlotSpec, SwapController, bio_default, civic_default, code_default,
-    game_ability_default, game_economy_default, game_event_default, game_item_default,
-    game_quest_default, game_terrain_default, game_unit_default, legal_default, list_panel,
-    load_vault_panel_state, materialize_panel_template, media_default, medical_default,
-    persist_vault_panel_state, profile_lens, text_default,
+    legal_default, list_panel, load_vault_panel_state, materialize_panel_template, media_default,
+    medical_default, persist_vault_panel_state, profile_lens, text_default,
 };
 use serde::{Deserialize, Serialize};
 use ulid::Ulid;
@@ -303,13 +301,6 @@ fn builtin_panel_template(name: &str) -> CliResult<PanelTemplate> {
         "text-default" => text_default(),
         "code-default" => code_default(),
         "civic-default" => civic_default(),
-        "game-ability-default" => game_ability_default(),
-        "game-economy-default" => game_economy_default(),
-        "game-event-default" => game_event_default(),
-        "game-item-default" => game_item_default(),
-        "game-quest-default" => game_quest_default(),
-        "game-terrain-default" => game_terrain_default(),
-        "game-unit-default" => game_unit_default(),
         "legal-default" => legal_default(),
         "medical-default" => medical_default(),
         "bio-default" => bio_default(),
@@ -385,7 +376,9 @@ fn read_index(home: &Path) -> CliResult<VaultIndex> {
     if !path.exists() {
         return Ok(VaultIndex::default());
     }
-    Ok(serde_json::from_slice(&fs::read(path)?)?)
+    serde_json::from_slice(&fs::read(&path)?).map_err(|error| {
+        CliError::runtime(format!("parse vault index {}: {error}", path.display()))
+    })
 }
 
 fn write_index(home: &Path, index: &VaultIndex) -> CliResult {
@@ -393,7 +386,8 @@ fn write_index(home: &Path, index: &VaultIndex) -> CliResult {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    let value = serde_json::to_value(index)?;
+    let value = serde_json::to_value(index)
+        .map_err(|error| CliError::runtime(format!("serialize vault index: {error}")))?;
     crate::durable_write::write_json_value_atomic(&path, &value, "vault index")
 }
 

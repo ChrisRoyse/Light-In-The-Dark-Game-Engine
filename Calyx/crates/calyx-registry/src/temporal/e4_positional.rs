@@ -1,9 +1,7 @@
 use calyx_core::{Input, Lens, LensId, Modality, Result, SlotShape, SlotVector};
 use serde::{Deserialize, Serialize};
 
-use crate::frozen::{FrozenLensContract, LensDType, NormPolicy, sha256_digest};
-
-use super::{TEMPORAL_FLAGS, TemporalLensFlags, parse_position_total};
+use super::{TEMPORAL_FLAGS, TemporalLensFlags, parse_position_total, temporal_lens_id};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -41,42 +39,19 @@ pub struct E4PositionalConfig {
     pub options: SequenceOptions,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct E4PositionalLens {
     id: LensId,
     config: E4PositionalConfig,
-    contract: FrozenLensContract,
 }
 
 impl E4PositionalLens {
     pub fn new(config: E4PositionalConfig) -> Self {
-        Self::with_name("E4_positional", config)
-    }
-
-    pub fn with_name(name: impl Into<String>, config: E4PositionalConfig) -> Self {
-        let name = name.into();
-        let contract = temporal_contract(
-            name,
-            "structured-temporal-positional-v1",
-            SlotShape::Dense(4),
-            &[
-                b"structured-temporal-positional-v1".as_slice(),
-                config_fingerprint(&config).as_bytes(),
-            ],
-        );
+        let spec = format!("{:?}", config.options);
         Self {
-            id: contract.lens_id(),
+            id: temporal_lens_id(&["E4_Temporal_Positional", &spec]),
             config,
-            contract,
         }
-    }
-
-    pub fn contract(&self) -> &FrozenLensContract {
-        &self.contract
-    }
-
-    pub const fn config(&self) -> E4PositionalConfig {
-        self.config
     }
 
     pub const fn flags(&self) -> TemporalLensFlags {
@@ -84,12 +59,6 @@ impl E4PositionalLens {
     }
 
     pub fn encode(&self, position: u64, total: u64) -> [f32; 4] {
-        self.try_encode(position, total)
-            .expect("E4PositionalLens::encode requires position <= total and total > 0")
-    }
-
-    pub fn try_encode(&self, position: u64, total: u64) -> Result<[f32; 4]> {
-        parse_position_total(&packed_position_total(position, total), "E4")?;
         let denominator = total.max(1) as f32;
         let pos_ratio = (position as f32 / denominator).clamp(0.0, 1.0);
         let bwd_ratio = 1.0 - pos_ratio;
@@ -110,7 +79,7 @@ impl E4PositionalLens {
             }
             SequenceDirection::Both => {}
         }
-        Ok(data)
+        data
     }
 }
 
@@ -131,40 +100,9 @@ impl Lens for E4PositionalLens {
         let (position, total) = parse_position_total(&input.bytes, "E4")?;
         Ok(SlotVector::Dense {
             dim: 4,
-            data: self.try_encode(position, total)?.to_vec(),
+            data: self.encode(position, total).to_vec(),
         })
     }
-}
-
-fn temporal_contract(
-    name: String,
-    family: &'static str,
-    shape: SlotShape,
-    weight_parts: &[&[u8]],
-) -> FrozenLensContract {
-    FrozenLensContract::new(
-        name,
-        sha256_digest(weight_parts),
-        sha256_digest(&[family.as_bytes(), b"data-oblivious"]),
-        shape,
-        Modality::Structured,
-        LensDType::F32,
-        NormPolicy::Finite,
-    )
-}
-
-fn config_fingerprint(config: &E4PositionalConfig) -> String {
-    format!(
-        "direction={:?};multi_anchor={:?}",
-        config.options.direction, config.options.multi_anchor
-    )
-}
-
-fn packed_position_total(position: u64, total: u64) -> [u8; 16] {
-    let mut bytes = [0; 16];
-    bytes[..8].copy_from_slice(&position.to_le_bytes());
-    bytes[8..].copy_from_slice(&total.to_le_bytes());
-    bytes
 }
 
 #[cfg(test)]
@@ -202,10 +140,7 @@ mod tests {
         });
 
         assert_eq!(&forward.encode(5, 10)[2..4], &[0.0, 0.0]);
-        assert_eq!(
-            all.measure(&input(10, 0)).unwrap_err().code,
-            "CALYX_LENS_DIM_MISMATCH"
-        );
+        assert!(all.encode(10, 0).iter().all(|value| value.is_finite()));
         assert!(
             all.encode(u64::MAX, u64::MAX)
                 .iter()

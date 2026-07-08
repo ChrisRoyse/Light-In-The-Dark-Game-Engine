@@ -131,16 +131,17 @@ fn tools_list_readback() -> Result<Value, Box<dyn std::error::Error>> {
         .iter()
         .map(|tool| tool["name"].as_str().unwrap_or_default().to_string())
         .collect::<Vec<_>>();
+    let expected = litd_editor::mcp_tools::expected_calyx_mcp_tool_names()?;
     Ok(json!({
         "tool_count": names.len(),
         "names": names,
-        "expected_count": calyx_mcp::surface::BUILTIN_TOOL_NAMES.len(),
-        "matches_builtin": names == calyx_mcp::surface::BUILTIN_TOOL_NAMES,
+        "expected_count": expected.len(),
+        "matches_live_registry": names == expected,
     }))
 }
 
 fn edge_missing_tool() -> Result<Value, Box<dyn std::error::Error>> {
-    let names = current_tools()
+    let names = current_tools()?
         .into_iter()
         .filter(|tool| tool != "calyx.bits")
         .collect();
@@ -150,7 +151,7 @@ fn edge_missing_tool() -> Result<Value, Box<dyn std::error::Error>> {
 }
 
 fn edge_unknown_tool() -> Result<Value, Box<dyn std::error::Error>> {
-    let mut names = current_tools();
+    let mut names = current_tools()?;
     names.push("calyx.ghost".to_string());
     let error =
         build_structured_capability_coverage_audit("edge-unknown-tool", "edge", names).unwrap_err();
@@ -158,8 +159,8 @@ fn edge_unknown_tool() -> Result<Value, Box<dyn std::error::Error>> {
 }
 
 fn edge_invalid_audit_id() -> Result<Value, Box<dyn std::error::Error>> {
-    let error =
-        build_structured_capability_coverage_audit("bad\nid", "edge", current_tools()).unwrap_err();
+    let error = build_structured_capability_coverage_audit("bad\nid", "edge", current_tools()?)
+        .unwrap_err();
     Ok(edge("invalid_audit_id", error))
 }
 
@@ -172,11 +173,8 @@ fn edge(name: &str, error: litd_engine::EngineError) -> Value {
     }
 }
 
-fn current_tools() -> Vec<String> {
-    calyx_mcp::surface::BUILTIN_TOOL_NAMES
-        .iter()
-        .map(|tool| (*tool).to_string())
-        .collect()
+fn current_tools() -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    Ok(litd_editor::mcp_tools::expected_calyx_mcp_tool_names()?)
 }
 
 fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), Box<dyn std::error::Error>> {

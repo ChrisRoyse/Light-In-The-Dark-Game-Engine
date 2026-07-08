@@ -157,3 +157,5 @@ pub fn unknown_template_id_rejected_edge() -> Result<Value, Box<dyn std::error::
         "error": error
     }))
 }
+
+fn main() {}

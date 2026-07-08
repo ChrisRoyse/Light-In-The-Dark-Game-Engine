@@ -17,7 +17,7 @@ fn issue1421_covers_all_current_calyx_tools_and_subsystems() {
     .unwrap();
 
     assert_eq!(audit.issue, 1421);
-    assert_eq!(audit.advertised_tool_count, 44);
+    assert_eq!(audit.advertised_tool_count, 31);
     assert_eq!(audit.mapped_tool_count, audit.advertised_tool_count);
     assert_eq!(audit.subsystem_count, 13);
     assert_eq!(audit.covered_subsystem_count, audit.subsystem_count);
@@ -28,7 +28,7 @@ fn issue1421_covers_all_current_calyx_tools_and_subsystems() {
         audit
             .tool_uses
             .iter()
-            .any(|tool| tool.tool_name == "calyx.ingest_structured")
+            .any(|tool| tool.tool_name == "calyx.ingest")
     );
     validate_structured_capability_coverage_audit(&audit).unwrap();
 }
@@ -122,10 +122,7 @@ fn issue1421_store_round_trips_audit_bytes() {
 }
 
 fn current_tools() -> Vec<String> {
-    calyx_mcp::surface::BUILTIN_TOOL_NAMES
-        .iter()
-        .map(|tool| (*tool).to_string())
-        .collect()
+    crate::mcp_tools::expected_calyx_mcp_tool_names().unwrap()
 }
 
 fn assert_ui_error(error: EngineError, field: &str, reason_contains: &str) {

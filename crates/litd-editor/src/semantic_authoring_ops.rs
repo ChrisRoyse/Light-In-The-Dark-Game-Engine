@@ -1,12 +1,5 @@
 use std::collections::BTreeSet;
 
-pub use calyx_sextant::{
-    StructuredAuthoringArtifact, StructuredAuthoringDefinition, StructuredAuthoringDefinitionSlot,
-    StructuredAuthoringHit, StructuredAuthoringOperation, StructuredAuthoringRequest,
-    StructuredAuthoringRow, StructuredAuthoringRun, StructuredAuthoringSlotEvidence,
-    StructuredAuthoringStatus, materialize_structured_authoring_op, read_structured_authoring_at,
-    structured_authoring_key,
-};
 use litd_engine::EngineError;
 use serde::{Deserialize, Serialize};
 

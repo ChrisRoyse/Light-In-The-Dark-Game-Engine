@@ -9,11 +9,6 @@ use calyx_core::{
 use serde::{Deserialize, Serialize};
 
 use crate::frozen::{FrozenLensContract, LensDType, NormPolicy};
-use crate::runtime::structured_derived_feature::DerivedFeatureFormula;
-use crate::runtime::structured_record_vector::RecordVectorField;
-use crate::runtime::structured_reference_graph::ReferenceGraphEdge;
-use crate::runtime::structured_scalar::ScalarFieldNormalization;
-use crate::temporal::{E2RecencyConfig, E3PeriodicConfig, E4PositionalConfig};
 
 const LENS_UNREACHABLE: &str = "CALYX_LENS_UNREACHABLE";
 #[cfg(not(feature = "candle-cuda"))]
@@ -28,56 +23,11 @@ pub enum FastembedBgem3Output {
     Colbert,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LensRuntime {
     Algorithmic {
         kind: String,
-    },
-    StructuredScalarField {
-        field: String,
-        normalization: ScalarFieldNormalization,
-    },
-    StructuredCategoricalOneHot {
-        field: String,
-        buckets: Vec<String>,
-    },
-    StructuredOrdinal {
-        field: String,
-        levels: Vec<String>,
-    },
-    StructuredBoolean {
-        field: String,
-    },
-    StructuredRecordVector {
-        fields: Vec<RecordVectorField>,
-    },
-    StructuredHashedFeature {
-        field: String,
-        dim: u32,
-        salt: String,
-    },
-    StructuredReferenceGraph {
-        entity_field: String,
-        relation_fields: Vec<String>,
-        edges: Vec<ReferenceGraphEdge>,
-    },
-    StructuredSetBag {
-        fields: Vec<String>,
-        vocabulary: Vec<String>,
-        separator: String,
-    },
-    StructuredDerivedFeature {
-        formula: DerivedFeatureFormula,
-    },
-    StructuredTemporalRecency {
-        config: E2RecencyConfig,
-    },
-    StructuredTemporalPeriodic {
-        config: E3PeriodicConfig,
-    },
-    StructuredTemporalPositional {
-        config: E4PositionalConfig,
     },
     TeiHttp {
         endpoint: String,
@@ -120,11 +70,6 @@ pub enum LensRuntime {
     StaticLookup {
         embeddings_file: PathBuf,
         tokenizer: PathBuf,
-        dim: u32,
-    },
-    CommissionedEntityEmbedding {
-        embeddings_file: PathBuf,
-        entity_vocab: PathBuf,
         dim: u32,
     },
     MultimodalAdapter {
@@ -200,19 +145,7 @@ impl LensSpec {
 
     pub fn health(&self) -> LensHealth {
         match &self.runtime {
-            LensRuntime::Algorithmic { .. }
-            | LensRuntime::StructuredScalarField { .. }
-            | LensRuntime::StructuredCategoricalOneHot { .. }
-            | LensRuntime::StructuredOrdinal { .. }
-            | LensRuntime::StructuredBoolean { .. }
-            | LensRuntime::StructuredRecordVector { .. }
-            | LensRuntime::StructuredHashedFeature { .. }
-            | LensRuntime::StructuredReferenceGraph { .. }
-            | LensRuntime::StructuredSetBag { .. }
-            | LensRuntime::StructuredDerivedFeature { .. }
-            | LensRuntime::StructuredTemporalRecency { .. }
-            | LensRuntime::StructuredTemporalPeriodic { .. }
-            | LensRuntime::StructuredTemporalPositional { .. } => LensHealth::Loaded,
+            LensRuntime::Algorithmic { .. } => LensHealth::Loaded,
             LensRuntime::MultimodalAdapter {
                 adapter_config,
                 files,
@@ -232,17 +165,6 @@ impl LensSpec {
                 ..
             } => {
                 if embeddings_file.is_file() && tokenizer.is_file() {
-                    LensHealth::Loaded
-                } else {
-                    LensHealth::Cold
-                }
-            }
-            LensRuntime::CommissionedEntityEmbedding {
-                embeddings_file,
-                entity_vocab,
-                ..
-            } => {
-                if embeddings_file.is_file() && entity_vocab.is_file() {
                     LensHealth::Loaded
                 } else {
                     LensHealth::Cold
@@ -279,7 +201,7 @@ fn default_candle_pooling() -> String {
 }
 
 fn default_qwen3_dtype() -> String {
-    "bf16".to_string()
+    "f16".to_string()
 }
 
 pub const fn default_quant_default() -> QuantPolicy {
@@ -442,5 +364,10 @@ mod tests {
         let spec = candle_spec(vec![std::env::temp_dir().join("calyx-missing-candle-file")]);
 
         assert_eq!(spec.health(), LensHealth::Cold);
+    }
+
+    #[test]
+    fn qwen3_default_dtype_is_fp16_for_blackwell() {
+        assert_eq!(default_qwen3_dtype(), "f16");
     }
 }

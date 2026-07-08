@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -40,53 +40,6 @@ fn minimal_search_returns_provenanced_hits() {
     assert!(!hits.is_empty());
     assert!(hits.iter().all(|hit| hit["provenance"].is_object()));
     assert!(hits.iter().all(|hit| hit["per_lens"].is_null()));
-}
-
-#[test]
-fn search_accepts_verified_batch_ingest_provenance_for_each_hit() {
-    let _env = TestEnv::new("batch-provenance");
-    let server = server();
-    call_ok(&server, 1, "calyx.create_vault", json!({"name": "v"}));
-    call_ok(
-        &server,
-        2,
-        "calyx.add_lens",
-        json!({"vault": "v", "name": "byte_axis", "runtime": "algorithmic"}),
-    );
-    let ingested = call_ok(
-        &server,
-        3,
-        "calyx.ingest",
-        json!({"vault": "v", "batch": ["alpha", "beta", "gamma"]}),
-    );
-    let results = ingested["results"].as_array().unwrap();
-    let ledger_seq = results[0]["ledger_seq"].as_u64().unwrap();
-    assert!(
-        results
-            .iter()
-            .all(|result| result["ledger_seq"].as_u64() == Some(ledger_seq))
-    );
-
-    let search = call_ok(
-        &server,
-        4,
-        "calyx.search",
-        json!({"vault": "v", "query": "beta", "k": 10}),
-    );
-
-    let hits = search["hits"].as_array().unwrap();
-    assert_eq!(hits.len(), results.len());
-    assert!(
-        hits.iter()
-            .all(|hit| hit["provenance"]["ledger_seq"].as_u64() == Some(ledger_seq))
-    );
-    let hit_ids = hits
-        .iter()
-        .map(|hit| hit["cx_id"].as_str().unwrap())
-        .collect::<BTreeSet<_>>();
-    for result in results {
-        assert!(hit_ids.contains(result["cx_id"].as_str().unwrap()));
-    }
 }
 
 #[test]

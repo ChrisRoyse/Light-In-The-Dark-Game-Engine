@@ -4,8 +4,6 @@ pub mod cross_terms;
 mod periodic;
 mod series_store;
 pub mod signature;
-mod temporal_batch;
-mod temporal_batch_report;
 
 pub use calyx_aster::recurrence::{
     FREQUENCY_SCALAR, MAX_CONTEXT_BYTES, Occurrence, OccurrenceContext, RecurrenceReadStats,
@@ -26,11 +24,6 @@ pub use series_store::SeriesStore;
 pub use signature::{
     CALYX_RECURRENCE_SLOT_MISSING, SignatureResult, detect_recurrence_signature,
     temporal_slot_ids_for_panel,
-};
-pub use temporal_batch::{TemporalLeadLagPair, materialize_temporal_lead_lag_xterms};
-pub use temporal_batch_report::{
-    TemporalLeadLagCommit, TemporalLeadLagConfig, TemporalLeadLagPairReport, TemporalLeadLagReport,
-    decode_temporal_lead_lag_report, temporal_lead_lag_report_key,
 };
 
 #[cfg(test)]

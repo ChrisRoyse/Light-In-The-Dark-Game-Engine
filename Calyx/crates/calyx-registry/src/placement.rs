@@ -48,7 +48,7 @@ pub fn choose_placement(
     cost: LensCost,
     budget: PlacementBudget,
 ) -> Result<PlacementPlan, CalyxError> {
-    if cost.is_zero_cost() && runtime_is_zero_cost_local(runtime) {
+    if cost.is_zero_cost() && matches!(runtime, LensRuntime::Algorithmic { .. }) {
         return Ok(plan(cost, Placement::Cpu, budget, "zero-cost lens admits"));
     }
 
@@ -93,40 +93,9 @@ fn runtime_prefers_cpu(runtime: &LensRuntime) -> bool {
     matches!(
         runtime,
         LensRuntime::Algorithmic { .. }
-            | LensRuntime::StructuredScalarField { .. }
-            | LensRuntime::StructuredCategoricalOneHot { .. }
-            | LensRuntime::StructuredOrdinal { .. }
-            | LensRuntime::StructuredBoolean { .. }
-            | LensRuntime::StructuredRecordVector { .. }
-            | LensRuntime::StructuredHashedFeature { .. }
-            | LensRuntime::StructuredReferenceGraph { .. }
-            | LensRuntime::StructuredSetBag { .. }
-            | LensRuntime::StructuredDerivedFeature { .. }
-            | LensRuntime::StructuredTemporalRecency { .. }
-            | LensRuntime::StructuredTemporalPeriodic { .. }
-            | LensRuntime::StructuredTemporalPositional { .. }
             | LensRuntime::MultimodalAdapter { .. }
             | LensRuntime::StaticLookup { .. }
             | LensRuntime::ExternalCmd { .. }
-    )
-}
-
-fn runtime_is_zero_cost_local(runtime: &LensRuntime) -> bool {
-    matches!(
-        runtime,
-        LensRuntime::Algorithmic { .. }
-            | LensRuntime::StructuredScalarField { .. }
-            | LensRuntime::StructuredCategoricalOneHot { .. }
-            | LensRuntime::StructuredOrdinal { .. }
-            | LensRuntime::StructuredBoolean { .. }
-            | LensRuntime::StructuredRecordVector { .. }
-            | LensRuntime::StructuredHashedFeature { .. }
-            | LensRuntime::StructuredReferenceGraph { .. }
-            | LensRuntime::StructuredSetBag { .. }
-            | LensRuntime::StructuredDerivedFeature { .. }
-            | LensRuntime::StructuredTemporalRecency { .. }
-            | LensRuntime::StructuredTemporalPeriodic { .. }
-            | LensRuntime::StructuredTemporalPositional { .. }
     )
 }
 

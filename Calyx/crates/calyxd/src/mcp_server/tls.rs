@@ -10,7 +10,6 @@ use rustls_pki_types::{CertificateDer, PrivateKeyDer, pem::PemObject};
 use sha2::{Digest, Sha256};
 
 use crate::error::DaemonError;
-use crate::metrics::CalyxMetrics;
 
 pub(super) fn build_server_config(mtls: &MtlsConfig) -> Result<Arc<ServerConfig>, DaemonError> {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
@@ -57,7 +56,6 @@ pub(super) fn serve_connection(
     stream: TcpStream,
     dispatcher: &McpServer,
     config: Arc<ServerConfig>,
-    metrics: Option<&CalyxMetrics>,
 ) -> Result<(), String> {
     stream
         .set_read_timeout(Some(super::IO_TIMEOUT))
@@ -77,7 +75,7 @@ pub(super) fn serve_connection(
     let authn = AuthN::MtlsToken {
         fingerprint: client_fingerprint(&tls.conn)?,
     };
-    super::serve_stream(&mut tls, dispatcher, Some(&authn), metrics)
+    super::serve_stream(&mut tls, dispatcher, Some(&authn))
 }
 
 fn client_fingerprint(conn: &ServerConnection) -> Result<[u8; 32], String> {

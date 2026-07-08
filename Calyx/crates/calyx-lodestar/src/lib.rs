@@ -6,13 +6,16 @@ pub mod aster_bridge;
 pub mod blind_spot_sweep;
 pub mod chain_walks;
 pub mod corpus_weave_report;
+pub mod cross_vault_chain;
 pub mod dfvs;
 pub mod discovery_chain;
+pub mod discovery_run_manifest;
 pub mod domain_bridges;
 mod error;
 pub mod grounding_gaps;
 pub mod hierarchical;
 pub mod hypothesis_evaluation;
+pub mod hypothesis_evidence;
 pub mod incremental;
 pub mod kernel;
 pub mod kernel_answer;
@@ -33,10 +36,6 @@ pub mod scope;
 pub mod scope_cache;
 pub mod scope_report;
 pub mod spectral_communities;
-pub mod structured_grounding_gap_report;
-pub mod structured_kernel_materialization;
-pub mod structured_multi_scope_kernel;
-pub mod structured_world_qa;
 pub mod summarize;
 pub mod temporal_kernel;
 pub mod vault_kernel;
@@ -52,11 +51,17 @@ pub use blind_spot_sweep::{
 };
 pub use chain_walks::{
     AbcHypothesis, CHAIN_WALK_SCHEMA_VERSION, ChainWalkParams, ChainWalkReport, ChainWalkResult,
-    ChainWalkSeed, ChainWalkSeedKind, run_grounded_chain_walks,
+    ChainWalkSeed, ChainWalkSeedKind, run_chain_walks_with_gate, run_grounded_chain_walks,
 };
 pub use corpus_weave_report::{
     CORPUS_WEAVE_REPORT_SCHEMA_VERSION, CorpusWeaveReport, CorpusWeaveReportParams,
     corpus_weave_report,
+};
+pub use cross_vault_chain::{
+    CROSS_VAULT_CHAIN_SCHEMA_VERSION, ClinicalFrontier, CrossVaultChainCandidate,
+    CrossVaultChainParams, CrossVaultChainReport, CrossVaultDeficit, CrossVaultMolecularCandidate,
+    CrossVaultMolecularGateVerdict, MolecularEndpoint, MolecularKernelState,
+    run_cross_vault_grounded_chain,
 };
 pub use dfvs::{
     DfvsMethod, DfvsResult, bounded_genus_approx, dfvs_approx, genus_estimate, is_tournament,
@@ -65,7 +70,14 @@ pub use dfvs::{
 pub use discovery_chain::{
     DISCOVERY_CHAIN_SCHEMA_VERSION, DiscoveryAcceptedHop, DiscoveryCandidate,
     DiscoveryCandidateLog, DiscoveryChainLog, DiscoveryChainParams, DiscoveryGateVerdict,
-    DiscoveryTermination, run_discovery_chain_with_gate, run_grounded_discovery_chain,
+    DiscoveryTermination, reachability_prior_gate, run_discovery_chain_with_gate,
+    run_grounded_discovery_chain,
+};
+pub use discovery_run_manifest::{
+    DISCOVERY_RUN_MANIFEST_SCHEMA_VERSION, DiscoveryRunManifest, DiscoveryRunReproductionReport,
+    DiscoveryRunReproductionStatus, DiscoveryRunSeal, DiscoveryRunStage, ObservedStageOutput,
+    build_discovery_run_manifest, manifest_sha256, reproduce_discovery_run_manifest,
+    seal_discovery_run_manifest, validate_discovery_run_manifest,
 };
 pub use domain_bridges::{
     DOMAIN_BRIDGE_SCHEMA_VERSION, DomainBridgeCandidate, DomainBridgeGateVerdict,
@@ -86,15 +98,16 @@ pub use hypothesis_evaluation::{
     HypothesisEvaluationInput, HypothesisEvaluationParams, HypothesisEvaluationReport,
     HypothesisEvaluationVerdict, RetrievedEvidence, aggregate_hypothesis_evaluations,
 };
+pub use hypothesis_evidence::{
+    EvidenceSource, HYPOTHESIS_EVIDENCE_ASSEMBLER_VERSION, assemble_hypothesis_evaluation_inputs,
+    chain_report_evidence_cx_ids, hypothesis_evidence_cx_ids,
+};
 pub use incremental::{IncrementalKernelEval, IncrementalResult, NodeAddEdge};
 pub use kernel::{
     GroundednessReport, Kernel, KernelParams, RecallReport, build_kernel_pipeline,
     build_kernel_pipeline_with_frequency, refine_kernel_with_recall_support,
 };
-pub use kernel_answer::{
-    AnswerHop, AnswerPath, kernel_answer, kernel_answer_with_ledger,
-    kernel_answer_with_vault_ledger,
-};
+pub use kernel_answer::{AnswerHop, AnswerPath, kernel_answer, kernel_answer_with_ledger};
 pub use kernel_graph::{
     KernelGraph, KernelGraphParams, KernelNodeScore, LpRoundParams, NodeScore,
     groundedness_distance, lp_round_kernel_graph, lp_round_kernel_graph_from_solution,
@@ -166,29 +179,6 @@ pub use spectral_communities::{
     InterCommunityBridgeCandidate, SPECTRAL_COMMUNITY_SCHEMA_VERSION, SpectralCentralityCandidate,
     SpectralCommunityMember, SpectralCommunityParams, SpectralCommunityReport,
     SpectralCommunitySummary, spectral_community_report,
-};
-pub use structured_grounding_gap_report::{
-    StructuredGroundingGapConfig, StructuredGroundingGapEntity, StructuredGroundingGapRow,
-    StructuredGroundingGapRun, StructuredGroundingGapZone,
-    materialize_structured_grounding_gap_report, read_structured_grounding_gap_report_at,
-    structured_grounding_gap_report_key,
-};
-pub use structured_kernel_materialization::{
-    StructuredGroundingKernelConfig, StructuredGroundingKernelIndex,
-    StructuredGroundingKernelProbe, StructuredGroundingKernelRow, StructuredGroundingKernelRun,
-    materialize_structured_grounding_kernel, read_structured_grounding_kernel_at,
-    structured_grounding_kernel_key,
-};
-pub use structured_multi_scope_kernel::{
-    StructuredMultiScopeKernelConfig, StructuredMultiScopeKernelRow, StructuredMultiScopeKernelRun,
-    StructuredScopeKernelRequest, StructuredScopeKernelRow,
-    materialize_structured_multi_scope_kernels, read_structured_multi_scope_kernel_at,
-    structured_multi_scope_kernel_key,
-};
-pub use structured_world_qa::{
-    StructuredWorldDefinition, StructuredWorldDefinitionTerm, StructuredWorldQaAnswer,
-    StructuredWorldQaConfig, StructuredWorldQaRow, StructuredWorldQaRun,
-    materialize_structured_world_qa, read_structured_world_qa_at, structured_world_qa_key,
 };
 pub use summarize::{
     CALYX_SCOPE_INVALID_TIME_WINDOW, CALYX_SUMMARIZE_EMPTY_SCOPE,

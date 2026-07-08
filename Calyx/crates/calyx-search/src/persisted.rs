@@ -2,6 +2,8 @@
 mod dense;
 #[path = "persisted/filter.rs"]
 mod filter;
+#[path = "persisted/freshness.rs"]
+mod freshness;
 #[path = "persisted/marker.rs"]
 pub mod marker;
 #[cfg(test)]
@@ -9,6 +11,8 @@ pub mod marker;
 mod mixed_tests;
 #[path = "persisted/multi.rs"]
 mod multi;
+#[path = "persisted/pinned.rs"]
+mod pinned;
 #[path = "persisted/rebuild.rs"]
 mod rebuild;
 #[path = "persisted/rebuild_plan.rs"]
@@ -39,6 +43,7 @@ pub use marker::{
     RebuildRequiredMarker, clear_rebuild_required_marker, clear_rebuild_required_marker_if_owned,
     read_rebuild_required_marker, rebuild_required_marker_path, write_rebuild_required_marker,
 };
+pub(crate) use pinned::canonical_vault_dir as canonical_pin_vault_dir;
 pub(crate) use rebuild::load_docs_at;
 #[cfg(test)]
 use rebuild::rebuild_from_docs;
@@ -230,18 +235,6 @@ impl PersistedSearchIndexes {
 
     pub fn manifest_sha256(&self) -> &str {
         &self.manifest_sha256
-    }
-
-    pub fn ensure_fresh_at_snapshot(&self, pinned_seq: u64) -> CliResult {
-        if self.manifest.base_seq == pinned_seq {
-            return Ok(());
-        }
-        Err(CalyxError::stale_derived(format!(
-            "persistent search manifest base seq {} does not match pinned vault seq {pinned_seq}; rebuild the vault search indexes before search{}",
-            self.manifest.base_seq,
-            marker::marker_error_context(&self.vault_dir)
-        ))
-        .into())
     }
 
     pub fn max_len_for_slots(&self, allowed_slots: Option<&BTreeSet<SlotId>>) -> usize {

@@ -20,19 +20,6 @@ pub(crate) struct KernelArgs {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct KernelFirstArgs {
-    pub vault: String,
-    pub anchor: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct HybridFusionArgs {
-    pub vault: String,
-    pub anchor: String,
-    pub top_k: usize,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct AbundanceArgs {
     pub vault: String,
 }
@@ -112,66 +99,6 @@ pub(crate) fn parse_kernel(rest: &[String]) -> CliResult<Subcommand> {
         vault,
         anchor,
         rebuild,
-    }))
-}
-
-pub(crate) fn parse_kernel_first(rest: &[String]) -> CliResult<Subcommand> {
-    let vault = rest
-        .first()
-        .ok_or_else(|| CliError::usage("kernel-first requires <vault> --anchor <kind>"))?
-        .clone();
-    let mut anchor = None;
-    let mut idx = 1;
-    while idx < rest.len() {
-        match rest[idx].as_str() {
-            "--anchor" => {
-                idx += 1;
-                anchor = Some(value(rest, idx, "--anchor")?.to_string());
-            }
-            other => {
-                return Err(CliError::usage(format!(
-                    "unexpected kernel-first flag {other}"
-                )));
-            }
-        }
-        idx += 1;
-    }
-    Ok(Subcommand::KernelFirst(KernelFirstArgs {
-        vault,
-        anchor: anchor.ok_or_else(|| CliError::usage("kernel-first requires --anchor <kind>"))?,
-    }))
-}
-
-pub(crate) fn parse_hybrid_fusion(rest: &[String]) -> CliResult<Subcommand> {
-    let vault = rest
-        .first()
-        .ok_or_else(|| CliError::usage("hybrid-fusion requires <vault> --anchor <kind>"))?
-        .clone();
-    let mut anchor = None;
-    let mut top_k = 10usize;
-    let mut idx = 1;
-    while idx < rest.len() {
-        match rest[idx].as_str() {
-            "--anchor" => {
-                idx += 1;
-                anchor = Some(value(rest, idx, "--anchor")?.to_string());
-            }
-            "--top-k" => {
-                idx += 1;
-                top_k = parse_positive_usize(value(rest, idx, "--top-k")?, "--top-k")?;
-            }
-            other => {
-                return Err(CliError::usage(format!(
-                    "unexpected hybrid-fusion flag {other}"
-                )));
-            }
-        }
-        idx += 1;
-    }
-    Ok(Subcommand::HybridFusion(HybridFusionArgs {
-        vault,
-        anchor: anchor.ok_or_else(|| CliError::usage("hybrid-fusion requires --anchor <kind>"))?,
-        top_k,
     }))
 }
 
@@ -341,17 +268,6 @@ fn parse_f32(raw: &str, flag: &str) -> CliResult<f32> {
     }
 }
 
-fn parse_positive_usize(raw: &str, flag: &str) -> CliResult<usize> {
-    let value = raw
-        .parse::<usize>()
-        .map_err(|error| CliError::usage(format!("parse {flag} {raw}: {error}")))?;
-    if value == 0 {
-        Err(CliError::usage(format!("{flag} must be greater than zero")))
-    } else {
-        Ok(value)
-    }
-}
-
 fn is_guard_subcommand(value: &str) -> bool {
     matches!(value, "calibrate" | "check" | "generate")
 }
@@ -379,28 +295,6 @@ pub(crate) fn kernel_tokens(args: &KernelArgs) -> Vec<String> {
         out.push("--rebuild".to_string());
     }
     out
-}
-
-#[cfg(test)]
-pub(crate) fn kernel_first_tokens(args: &KernelFirstArgs) -> Vec<String> {
-    vec![
-        "kernel-first".to_string(),
-        args.vault.clone(),
-        "--anchor".to_string(),
-        args.anchor.clone(),
-    ]
-}
-
-#[cfg(test)]
-pub(crate) fn hybrid_fusion_tokens(args: &HybridFusionArgs) -> Vec<String> {
-    vec![
-        "hybrid-fusion".to_string(),
-        args.vault.clone(),
-        "--anchor".to_string(),
-        args.anchor.clone(),
-        "--top-k".to_string(),
-        args.top_k.to_string(),
-    ]
 }
 
 #[cfg(test)]

@@ -273,6 +273,7 @@ fn write_algorithmic_catalog(root: &Path, count: usize) {
                 truncate_dim: None,
                 recall_delta: calyx_registry::spec::default_recall_delta(),
                 max_batch: Some(4),
+                batch_policy: None,
             };
             fs::write(
                 &manifest_path,
@@ -296,7 +297,21 @@ fn write_algorithmic_catalog(root: &Path, count: usize) {
     let catalog = json!({ "lenses": entries });
     let catalog_path = root.join("lenses").join("registry.json");
     fs::create_dir_all(catalog_path.parent().unwrap()).expect("create catalog dir");
-    fs::write(catalog_path, serde_json::to_vec_pretty(&catalog).unwrap()).expect("write catalog");
+    fs::write(&catalog_path, serde_json::to_vec_pretty(&catalog).unwrap()).expect("write catalog");
+    let migrate = Command::new(calyx_exe())
+        .arg("lens")
+        .arg("migrate-catalog")
+        .arg("--home")
+        .arg(root)
+        .output()
+        .expect("migrate algorithmic catalog to DB");
+    assert!(
+        migrate.status.success(),
+        "migrate catalog failed: stdout={} stderr={}",
+        String::from_utf8_lossy(&migrate.stdout),
+        String::from_utf8_lossy(&migrate.stderr)
+    );
+    fs::remove_file(catalog_path).expect("remove legacy catalog after DB migration");
 }
 
 fn hex32(bytes: &[u8; 32]) -> String {
@@ -340,11 +355,40 @@ fn write_batch(root: &Path, name: &str, texts: &[&str]) -> PathBuf {
     let path = root.join(name);
     let mut body = String::new();
     for text in texts {
-        body.push_str(&serde_json::to_string(&json!({ "text": text })).unwrap());
+        body.push_str(
+            &serde_json::to_string(&json!({
+                "text": *text,
+                "metadata": provenance_metadata("resident-service-fsv", text),
+            }))
+            .unwrap(),
+        );
         body.push('\n');
     }
     fs::write(&path, body).expect("write batch jsonl");
     path
+}
+
+fn provenance_metadata(dataset: &str, text: &str) -> Value {
+    let slug = provenance_slug(text);
+    json!({
+        "source_dataset": dataset,
+        "source_sha256": format!("sha256-{slug}"),
+        "source_url": format!("https://example.test/{dataset}/{slug}"),
+        "license": "CC-BY-4.0",
+        "retrieval_ts": "2026-07-04T00:00:00Z",
+    })
+}
+
+fn provenance_slug(text: &str) -> String {
+    text.chars()
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() {
+                ch.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
+        .collect()
 }
 
 fn cf_state(vault_path: &Path, vault_id: VaultId, name: &str) -> Value {

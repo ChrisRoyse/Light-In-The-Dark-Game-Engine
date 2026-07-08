@@ -1,20 +1,46 @@
+mod artifact_hash;
+mod association_validation;
+mod biomedical_blindspot_audit;
+mod bridge_corpus;
+mod build_info;
+mod chain_walks;
+mod discovery_bridge;
 mod discovery_chain;
+mod discovery_gate;
+mod discovery_run;
+pub(crate) mod discovery_run_preflight;
 mod domain_bridges;
 mod erase;
+mod evidence_substrate;
+mod graph_csr;
+mod graph_lifecycle;
 mod healthcheck;
+mod hypothesis_evaluate;
+mod hypothesis_evaluator;
+mod hypothesis_evidence;
+mod hypothesis_falsification;
+mod hypothesis_rank;
 mod ingest;
 mod intelligence;
 mod kernel_build;
+mod known_commands;
 mod lens;
+mod lincs_reversal;
+pub(crate) mod mechanistic_direction;
+mod molecular_vault;
+mod novelty_split;
+mod panel_templates;
+mod parse_helpers;
 mod probe_matrix;
 mod provenance;
 mod readback;
 mod search;
 mod spectral_communities;
+mod typed_association_miner;
 pub(crate) mod vault;
 mod vault_retire;
 mod weave;
-
+use calyx_core::Modality;
 pub(crate) use ingest::run_lens_worker as run_ingest_lens_worker;
 use ingest::{IngestOutput, IngestStatusArgs};
 pub(crate) use ingest::{
@@ -24,30 +50,14 @@ pub(crate) use search::{
     PersistedSearchIndexes, load_docs as load_search_docs, measure_text_query_vectors,
     rebuild_persistent_indexes,
 };
-
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
-use calyx_core::Modality;
-
 use crate::error::{CliError, CliResult};
 
-pub(crate) const PANEL_TEMPLATES: &[&str] = &[
-    "text-default",
-    "code-default",
-    "civic-default",
-    "game-ability-default",
-    "game-economy-default",
-    "game-event-default",
-    "game-item-default",
-    "game-quest-default",
-    "game-terrain-default",
-    "game-unit-default",
-    "legal-default",
-    "medical-default",
-    "bio-default",
-    "media-default",
-];
+use known_commands::is_cmd;
+pub(crate) use panel_templates::PANEL_TEMPLATES;
+pub(crate) use parse_helpers::{validate_panel_template_name, validate_vault_name, value};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Subcommand {
@@ -67,8 +77,6 @@ pub(crate) enum Subcommand {
     KernelAnswer(search::KernelAnswerArgs),
     Bits(intelligence::BitsArgs),
     Kernel(intelligence::KernelArgs),
-    KernelFirst(intelligence::KernelFirstArgs),
-    HybridFusion(intelligence::HybridFusionArgs),
     Guard(intelligence::GuardArgs),
     Abundance(intelligence::AbundanceArgs),
     ProposeLens(intelligence::ProposeLensArgs),
@@ -80,9 +88,22 @@ pub(crate) enum Subcommand {
     KernelBuild(kernel_build::KernelBuildArgs),
     WeaveLoom(weave::WeaveLoomArgs),
     DomainBridges(domain_bridges::DomainBridgesArgs),
+    MaterializeBridgeCorpus(bridge_corpus::MaterializeBridgeCorpusArgs),
     DiscoveryChain(discovery_chain::DiscoveryChainArgs),
+    ChainWalks(chain_walks::ChainWalksArgs),
     ProbeMatrix(probe_matrix::ProbeMatrixArgs),
     SpectralCommunities(spectral_communities::SpectralCommunitiesArgs),
+    MaterializeGraphCsr(graph_csr::MaterializeGraphCsrArgs),
+    GraphCollectionGenerations(graph_lifecycle::GraphCollectionGenerationsArgs),
+    GraphCollectionState(graph_lifecycle::GraphCollectionStateArgs),
+    MaterializeMolecularVault(molecular_vault::MaterializeMolecularVaultArgs),
+    MaterializeEvidenceSubstrate(evidence_substrate::MaterializeEvidenceSubstrateArgs),
+    MaterializeLincsReversal(lincs_reversal::MaterializeLincsReversalArgs),
+    AssembleHypothesisEvidence(hypothesis_evidence::HypothesisEvidenceArgs),
+    AssociationValidationGates(association_validation::AssociationValidationArgs),
+    TypedAssociationMiner(typed_association_miner::TypedAssociationMinerArgs),
+    HypothesisFalsificationSweep(hypothesis_falsification::HypothesisFalsificationArgs),
+    BiomedicalBlindspotAudit(biomedical_blindspot_audit::BiomedicalBlindspotAuditArgs),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -123,6 +144,7 @@ pub(crate) struct IngestArgs {
     pub idempotent: bool,
     pub output: IngestOutput,
     pub resident_addr: Option<SocketAddr>,
+    pub allow_cold_gpu_workers: bool,
     pub session_id: Option<String>,
 }
 
@@ -154,32 +176,40 @@ pub(crate) struct ProfileLensArgs {
 }
 
 pub(crate) fn try_run(args: &[String]) -> Option<CliResult> {
-    if let Some(result) = readback::try_run(args) {
-        return Some(result);
-    }
-    if let Some(result) = healthcheck::try_run(args) {
-        return Some(result);
+    for direct in [
+        readback::try_run,
+        healthcheck::try_run,
+        build_info::try_run,
+        discovery_run::try_run,
+        discovery_bridge::try_run,
+        novelty_split::try_run,
+        hypothesis_evaluate::try_run,
+        hypothesis_evaluator::try_run,
+        hypothesis_rank::try_run,
+    ] {
+        if let Some(result) = direct(args) {
+            return Some(result);
+        }
     }
     if !args.first().is_some_and(|command| is_cmd(command)) {
         return None;
     }
     if let [command, flag] = args
-        && is_help_flag(flag)
+        && matches!(flag.as_str(), "--help" | "-h")
     {
         return Some(crate::usage::print_command_usage(command));
     }
-    if args
+    let verify_chain = args
         .first()
-        .is_some_and(|command| command == "verify-chain")
-        && args.get(1).is_some_and(|arg| arg.starts_with("--"))
-    {
+        .is_some_and(|command| command == "verify-chain");
+    let ledger_form = args.get(1).is_some_and(|arg| arg == "--ledger");
+    let vault_range_form =
+        args.get(1).is_some_and(|arg| arg == "--vault") && args.iter().any(|arg| arg == "--range");
+    let verify_chain_legacy = verify_chain && (ledger_form || vault_range_form);
+    if verify_chain_legacy {
         return None;
     }
     Some(parse(args).and_then(run))
-}
-
-fn is_help_flag(flag: &str) -> bool {
-    matches!(flag, "--help" | "-h")
 }
 
 fn run(command: Subcommand) -> CliResult {
@@ -201,8 +231,6 @@ fn run(command: Subcommand) -> CliResult {
         }
         Subcommand::Bits(_)
         | Subcommand::Kernel(_)
-        | Subcommand::KernelFirst(_)
-        | Subcommand::HybridFusion(_)
         | Subcommand::Guard(_)
         | Subcommand::Abundance(_)
         | Subcommand::ProposeLens(_) => intelligence::run(command),
@@ -213,9 +241,23 @@ fn run(command: Subcommand) -> CliResult {
         Subcommand::KernelBuild(_) => kernel_build::run(command),
         Subcommand::WeaveLoom(_) => weave::run(command),
         Subcommand::DomainBridges(_) => domain_bridges::run(command),
+        Subcommand::MaterializeBridgeCorpus(_) => bridge_corpus::run(command),
         Subcommand::DiscoveryChain(_) => discovery_chain::run(command),
+        Subcommand::ChainWalks(_) => chain_walks::run(command),
         Subcommand::ProbeMatrix(_) => probe_matrix::run(command),
         Subcommand::SpectralCommunities(_) => spectral_communities::run(command),
+        Subcommand::MaterializeGraphCsr(_) => graph_csr::run(command),
+        Subcommand::GraphCollectionGenerations(_) | Subcommand::GraphCollectionState(_) => {
+            graph_lifecycle::run(command)
+        }
+        Subcommand::MaterializeMolecularVault(_) => molecular_vault::run(command),
+        Subcommand::MaterializeEvidenceSubstrate(_) => evidence_substrate::run(command),
+        Subcommand::MaterializeLincsReversal(_) => lincs_reversal::run(command),
+        Subcommand::AssembleHypothesisEvidence(_) => hypothesis_evidence::run(command),
+        Subcommand::AssociationValidationGates(_) => association_validation::run(command),
+        Subcommand::TypedAssociationMiner(_) => typed_association_miner::run(command),
+        Subcommand::HypothesisFalsificationSweep(_) => hypothesis_falsification::run(command),
+        Subcommand::BiomedicalBlindspotAudit(_) => biomedical_blindspot_audit::run(command),
     }
 }
 
@@ -240,8 +282,6 @@ pub(crate) fn parse(args: &[String]) -> CliResult<Subcommand> {
         "kernel-answer" => search::parse_kernel_answer(rest),
         "bits" => intelligence::parse_bits(rest),
         "kernel" => intelligence::parse_kernel(rest),
-        "kernel-first" => intelligence::parse_kernel_first(rest),
-        "hybrid-fusion" => intelligence::parse_hybrid_fusion(rest),
         "guard" => intelligence::parse_guard(rest),
         "abundance" => intelligence::parse_abundance(rest),
         "propose-lens" => intelligence::parse_propose_lens(rest),
@@ -253,79 +293,33 @@ pub(crate) fn parse(args: &[String]) -> CliResult<Subcommand> {
         "kernel-build" => kernel_build::parse_kernel_build(rest),
         "weave-loom" => weave::parse_weave_loom(rest),
         "domain-bridges" => domain_bridges::parse_domain_bridges(rest),
+        "materialize-bridge-corpus" => bridge_corpus::parse_materialize_bridge_corpus(rest),
         "discovery-chain" => discovery_chain::parse_discovery_chain(rest),
+        "chain-walks" => chain_walks::parse_chain_walks(rest),
         "probe-matrix" => probe_matrix::parse_probe_matrix(rest),
         "spectral-communities" => spectral_communities::parse_spectral_communities(rest),
+        "materialize-graph-csr" => graph_csr::parse_materialize_graph_csr(rest),
+        "graph-collection-generations" => graph_lifecycle::parse_graph_collection_generations(rest),
+        "graph-collection-state" => graph_lifecycle::parse_graph_collection_state(rest),
+        "materialize-molecular-vault" => molecular_vault::parse_materialize_molecular_vault(rest),
+        "materialize-evidence-substrate" => {
+            evidence_substrate::parse_materialize_evidence_substrate(rest)
+        }
+        "materialize-lincs-reversal" => lincs_reversal::parse_materialize_lincs_reversal(rest),
+        "assemble-hypothesis-evidence" => {
+            hypothesis_evidence::parse_assemble_hypothesis_evidence(rest)
+        }
+        "association-validation-gates" => {
+            association_validation::parse_association_validation_gates(rest)
+        }
+        "typed-association-miner" => typed_association_miner::parse_typed_association_miner(rest),
+        "hypothesis-falsification-sweep" => {
+            hypothesis_falsification::parse_hypothesis_falsification_sweep(rest)
+        }
+        "biomedical-blindspot-audit" => {
+            biomedical_blindspot_audit::parse_biomedical_blindspot_audit(rest)
+        }
         other => Err(CliError::usage(format!("unknown PH62 command {other}"))),
-    }
-}
-
-fn is_cmd(command: &str) -> bool {
-    matches!(
-        command,
-        "create-vault"
-            | "add-lens"
-            | "retire-lens"
-            | "park-lens"
-            | "retire-vault"
-            | "list-panel"
-            | "profile-lens"
-            | "ingest"
-            | "ingest-status"
-            | "anchor"
-            | "measure"
-            | "erase"
-            | "search"
-            | "kernel-answer"
-            | "bits"
-            | "kernel"
-            | "kernel-first"
-            | "hybrid-fusion"
-            | "guard"
-            | "abundance"
-            | "propose-lens"
-            | "provenance"
-            | "verify-chain"
-            | "reproduce"
-            | "anneal-status"
-            | "rebuild-search-index"
-            | "kernel-build"
-            | "weave-loom"
-            | "domain-bridges"
-            | "discovery-chain"
-            | "probe-matrix"
-            | "spectral-communities"
-    )
-}
-
-pub(crate) fn validate_vault_name(name: &str) -> CliResult {
-    if name.is_empty() {
-        return Err(CliError::usage("vault name must not be empty"));
-    }
-    if name.contains(['/', '\\']) || name == "." || name == ".." {
-        return Err(CliError::usage(
-            "vault name must be a name, not a filesystem path",
-        ));
-    }
-    if name.chars().any(char::is_whitespace) {
-        return Err(CliError::usage("vault name must not contain spaces"));
-    }
-    Ok(())
-}
-
-pub(crate) fn validate_panel_template_name(value: &str) -> CliResult {
-    if value.is_empty()
-        || value.contains(['/', '\\'])
-        || value == "."
-        || value == ".."
-        || value.chars().any(char::is_whitespace)
-    {
-        Err(CliError::usage(format!(
-            "invalid --panel-template {value}; use a built-in template ({}) or a saved path-safe template name",
-            PANEL_TEMPLATES.join(", ")
-        )))
-    } else {
-        Ok(())
     }
 }
 
@@ -492,12 +486,6 @@ impl LensFlags {
         }
         Ok(())
     }
-}
-
-pub(super) fn value<'a>(args: &'a [String], index: usize, flag: &str) -> CliResult<&'a str> {
-    args.get(index)
-        .map(String::as_str)
-        .ok_or_else(|| CliError::usage(format!("{flag} requires a value")))
 }
 
 #[cfg(test)]

@@ -337,57 +337,6 @@ fn measure_algorithmic(
             dim: 1,
             data: vec![row.content.len() as f32],
         },
-        AlgorithmicPanelLens::ScalarField { field, .. } => {
-            return Err(errors::backfill_incomplete(format!(
-                "structured scalar field slot {field} cannot be measured from text chunk backfill"
-            )));
-        }
-        AlgorithmicPanelLens::CategoricalOneHot { field, .. } => {
-            return Err(errors::backfill_incomplete(format!(
-                "structured categorical field slot {field} cannot be measured from text chunk backfill"
-            )));
-        }
-        AlgorithmicPanelLens::Ordinal { field, .. } => {
-            return Err(errors::backfill_incomplete(format!(
-                "structured ordinal field slot {field} cannot be measured from text chunk backfill"
-            )));
-        }
-        AlgorithmicPanelLens::Boolean { field } => {
-            return Err(errors::backfill_incomplete(format!(
-                "structured boolean field slot {field} cannot be measured from text chunk backfill"
-            )));
-        }
-        AlgorithmicPanelLens::RecordVector { fields } => {
-            let names = fields
-                .iter()
-                .map(|field| field.field.as_str())
-                .collect::<Vec<_>>()
-                .join(",");
-            return Err(errors::backfill_incomplete(format!(
-                "structured record vector slot [{names}] cannot be measured from text chunk backfill"
-            )));
-        }
-        AlgorithmicPanelLens::HashedFeature { field, .. } => {
-            return Err(errors::backfill_incomplete(format!(
-                "structured hashed feature field slot {field} cannot be measured from text chunk backfill"
-            )));
-        }
-        AlgorithmicPanelLens::ReferenceGraph { entity_field, .. } => {
-            return Err(errors::backfill_incomplete(format!(
-                "structured reference graph entity field slot {entity_field} cannot be measured from text chunk backfill"
-            )));
-        }
-        AlgorithmicPanelLens::SetBag { fields, .. } => {
-            return Err(errors::backfill_incomplete(format!(
-                "structured set bag fields [{}] cannot be measured from text chunk backfill",
-                fields.join(",")
-            )));
-        }
-        AlgorithmicPanelLens::DerivedFeature { .. } => {
-            return Err(errors::backfill_incomplete(
-                "structured derived feature cannot be measured from text chunk backfill",
-            ));
-        }
     })
 }
 

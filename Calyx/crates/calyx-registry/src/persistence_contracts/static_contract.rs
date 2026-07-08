@@ -11,17 +11,12 @@ use fastembed_contract::{
     fastembed_bgem3_contract, fastembed_reranker_contract, fastembed_sparse_contract,
 };
 
-use crate::commission::validate_commissioned_entity_embedding_artifacts;
 use crate::frozen::{FrozenLensContract, LensDType, NormPolicy, sha256_digest};
 use crate::runtime::candle::{CandlePoolingPolicy, CandlePrecision};
 use crate::runtime::common::DEFAULT_MAX_TOKENS;
-use crate::{
-    AlgorithmicEncoder, BooleanLens, CategoricalOneHotLens, DerivedFeatureLens, E2RecencyLens,
-    E3PeriodicLens, E4PositionalLens, HashedFeatureLens, LensRuntime, LensSpec, OrdinalLens,
-    Qwen3ModelFiles, RecordVectorLens, ReferenceGraphLens, ScalarFieldLens, SetBagLens,
-};
+use crate::{AlgorithmicEncoder, LensRuntime, LensSpec, Qwen3ModelFiles};
 
-const DEFAULT_COLBERT_ONNX: &str = "onnx/model_int8.onnx";
+const DEFAULT_COLBERT_ONNX: &str = "onnx/model_fp16.onnx";
 const DEFAULT_QWEN3_MODEL: &str = "Qwen/Qwen3-Embedding-0.6B";
 const STATIC_LOOKUP_MAGIC: &[u8; 8] = b"CXLKUP1\0";
 const STATIC_LOOKUP_HEADER_LEN: usize = 24;
@@ -29,75 +24,6 @@ const STATIC_LOOKUP_HEADER_LEN: usize = 24;
 pub(crate) fn derive_runtime_contract_from_spec(spec: &LensSpec) -> Result<FrozenLensContract> {
     match &spec.runtime {
         LensRuntime::Algorithmic { kind } => algorithmic_contract(spec, kind),
-        LensRuntime::StructuredScalarField {
-            field,
-            normalization,
-        } => {
-            let lens = ScalarFieldLens::new(&spec.name, field.clone(), normalization.clone())?;
-            Ok(lens.contract().clone())
-        }
-        LensRuntime::StructuredCategoricalOneHot { field, buckets } => {
-            let lens = CategoricalOneHotLens::new(&spec.name, field.clone(), buckets.clone())?;
-            Ok(lens.contract().clone())
-        }
-        LensRuntime::StructuredOrdinal { field, levels } => {
-            let lens = OrdinalLens::new(&spec.name, field.clone(), levels.clone())?;
-            Ok(lens.contract().clone())
-        }
-        LensRuntime::StructuredBoolean { field } => {
-            let lens = BooleanLens::new(&spec.name, field.clone())?;
-            Ok(lens.contract().clone())
-        }
-        LensRuntime::StructuredRecordVector { fields } => {
-            let lens = RecordVectorLens::new(&spec.name, fields.clone())?;
-            Ok(lens.contract().clone())
-        }
-        LensRuntime::StructuredHashedFeature { field, dim, salt } => {
-            let lens = HashedFeatureLens::new(&spec.name, field.clone(), *dim, salt.clone())?;
-            Ok(lens.contract().clone())
-        }
-        LensRuntime::StructuredReferenceGraph {
-            entity_field,
-            relation_fields,
-            edges,
-        } => {
-            let lens = ReferenceGraphLens::new(
-                &spec.name,
-                entity_field.clone(),
-                relation_fields.clone(),
-                edges.clone(),
-            )?;
-            Ok(lens.contract().clone())
-        }
-        LensRuntime::StructuredSetBag {
-            fields,
-            vocabulary,
-            separator,
-        } => {
-            let lens = SetBagLens::new(
-                &spec.name,
-                fields.clone(),
-                vocabulary.clone(),
-                separator.clone(),
-            )?;
-            Ok(lens.contract().clone())
-        }
-        LensRuntime::StructuredDerivedFeature { formula } => {
-            let lens = DerivedFeatureLens::new(&spec.name, formula.clone())?;
-            Ok(lens.contract().clone())
-        }
-        LensRuntime::StructuredTemporalRecency { config } => {
-            let lens = E2RecencyLens::with_name(&spec.name, *config);
-            Ok(lens.contract().clone())
-        }
-        LensRuntime::StructuredTemporalPeriodic { config } => {
-            let lens = E3PeriodicLens::with_name(&spec.name, *config);
-            Ok(lens.contract().clone())
-        }
-        LensRuntime::StructuredTemporalPositional { config } => {
-            let lens = E4PositionalLens::with_name(&spec.name, *config);
-            Ok(lens.contract().clone())
-        }
         LensRuntime::TeiHttp { endpoint } => tei_contract(spec, endpoint),
         LensRuntime::ExternalCmd { cmd, args } => external_contract(spec, cmd, args),
         LensRuntime::CandleLocal {
@@ -131,11 +57,6 @@ pub(crate) fn derive_runtime_contract_from_spec(spec: &LensSpec) -> Result<Froze
             tokenizer,
             dim,
         } => static_lookup_contract(spec, embeddings_file, tokenizer, *dim),
-        LensRuntime::CommissionedEntityEmbedding {
-            embeddings_file,
-            entity_vocab,
-            dim,
-        } => commissioned_entity_embedding_contract(spec, embeddings_file, entity_vocab, *dim),
         LensRuntime::MultimodalAdapter { .. } => Ok(spec.declared_contract()),
     }
 }
@@ -170,6 +91,30 @@ fn algorithmic_encoder(kind: &str, shape: SlotShape) -> Option<AlgorithmicEncode
         "byte_features" | "byte-features" | "byte" => Some(AlgorithmicEncoder::ByteFeatures),
         "scalar" => Some(AlgorithmicEncoder::Scalar),
         "ast_style" | "ast-style" => Some(AlgorithmicEncoder::AstStyle),
+        "gdelt_cameo" | "gdelt-cameo" => Some(AlgorithmicEncoder::GdeltCameo),
+        "gdelt_actor_geo" | "gdelt-actor-geo" => Some(AlgorithmicEncoder::GdeltActorGeo {
+            dim: sparse_dim(shape)?,
+        }),
+        "gdelt_source_domain" | "gdelt-source-domain" => {
+            Some(AlgorithmicEncoder::GdeltSourceDomain {
+                dim: sparse_dim(shape)?,
+            })
+        }
+        "gdelt_event_geo" | "gdelt-event-geo" => Some(AlgorithmicEncoder::GdeltEventGeo {
+            dim: sparse_dim(shape)?,
+        }),
+        "gdelt_actor_pair" | "gdelt-actor-pair" => Some(AlgorithmicEncoder::GdeltActorPair {
+            dim: sparse_dim(shape)?,
+        }),
+        "gdelt_event_actor" | "gdelt-event-actor" => Some(AlgorithmicEncoder::GdeltEventActor {
+            dim: sparse_dim(shape)?,
+        }),
+        "gdelt_tone_signal" | "gdelt-tone-signal" => Some(AlgorithmicEncoder::GdeltToneSignal {
+            dim: sparse_dim(shape)?,
+        }),
+        "gdelt_source_event" | "gdelt-source-event" => Some(AlgorithmicEncoder::GdeltSourceEvent {
+            dim: sparse_dim(shape)?,
+        }),
         "sparse" | "sparse_keywords" | "sparse-keywords" => {
             Some(AlgorithmicEncoder::SparseKeywords {
                 dim: sparse_dim(shape)?,
@@ -402,29 +347,6 @@ fn static_lookup_contract(
     ))
 }
 
-fn commissioned_entity_embedding_contract(
-    spec: &LensSpec,
-    embeddings_file: &Path,
-    entity_vocab: &Path,
-    expected_dim: u32,
-) -> Result<FrozenLensContract> {
-    validate_commissioned_entity_embedding_artifacts(
-        embeddings_file,
-        entity_vocab,
-        expected_dim,
-        spec.corpus_hash,
-    )?;
-    Ok(FrozenLensContract::new(
-        spec.name.clone(),
-        spec.weights_sha256,
-        spec.corpus_hash,
-        SlotShape::Dense(expected_dim),
-        Modality::Text,
-        LensDType::F32,
-        spec.norm_policy,
-    ))
-}
-
 fn static_lookup_header(path: &Path) -> Result<(u32, &'static str)> {
     let mut file = File::open(path).map_err(|err| {
         lens_config_invalid(format!(
@@ -454,8 +376,8 @@ fn static_lookup_header(path: &Path) -> Result<(u32, &'static str)> {
             path.display()
         )));
     }
-    let rows = u32::from_le_bytes([header[8], header[9], header[10], header[11]]);
-    let dim = u32::from_le_bytes([header[12], header[13], header[14], header[15]]);
+    let rows = u32::from_le_bytes(header[8..12].try_into().expect("rows"));
+    let dim = u32::from_le_bytes(header[12..16].try_into().expect("dim"));
     let (dtype, width) = match header[16] {
         1 => ("int8", 1usize),
         2 => ("f16", 2usize),

@@ -1,5 +1,4 @@
 use super::*;
-use crate::compaction::TieringPolicy;
 use calyx_core::{
     AbsentReason, AnchorKind, AnchorValue, CxFlags, FixedClock, InputRef, LedgerRef,
     METADATA_CHUNK_ID, METADATA_DATABASE_NAME, Modality, SlotVector,
@@ -173,6 +172,7 @@ fn anchor_writes_anchor_cf_and_updates_get() {
         .expect("anchor row");
 
     assert_eq!(got.anchors.as_slice(), std::slice::from_ref(&anchor));
+    assert!(!got.flags.ungrounded);
     assert_eq!(encode::decode_anchor(&anchor_bytes).unwrap(), anchor);
 }
 
@@ -330,26 +330,6 @@ fn durable_vault_writes_wal_sst_manifest_and_cold_opens() {
     cleanup(dir);
 }
 
-#[test]
-fn durable_tiered_open_requires_existing_cold_root() {
-    let dir = test_dir("durable-missing-cold-root");
-    let hot = dir.join("hot");
-    let cold = dir.join("archive");
-    fs::create_dir_all(&hot).unwrap();
-    let options = VaultOptions {
-        tiering_policy: Some(TieringPolicy::new(&hot, &cold, [SlotId::new(0)], 7)),
-        ..VaultOptions::default()
-    };
-
-    let error = AsterVault::new_durable(&dir.join("vault"), vault_id(), b"salt".to_vec(), options)
-        .expect_err("missing cold tier root must fail loud");
-
-    assert_eq!(error.code, "CALYX_DISK_PRESSURE");
-    assert!(error.message.contains("tier root"));
-    assert!(error.message.contains("missing"));
-    cleanup(dir);
-}
-
 mod read_only;
 
 #[test]
@@ -501,6 +481,7 @@ fn ph35_ledger_group_commit_manual_fsv() {
     assert_eq!(after, wal_rows[ledger_index].value);
 }
 
+mod derived_content_watermark;
 mod read_leases;
 mod support;
 use support::{cleanup, fsv_root, hex, reset_dir, row_index, sst_count, test_dir, wal_bytes};

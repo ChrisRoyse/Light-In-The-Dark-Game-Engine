@@ -13,7 +13,10 @@ use litd_engine::{
     EngineError,
     fsv_artifacts::begin_issue_run,
     math::{Vec2, Vec3, Vec4},
-    render::ui::{FloatingText, HudLayoutPreset, HudRegionKind, HudWidgetKind},
+    render::ui::{
+        FloatingText, HudLayoutPreset, HudRegionKind, HudWidgetKind, MapOverlayMarkerKind,
+        MapOverlayMarkerSource, MapOverlayPolicy, MapOverlayPolicyMode,
+    },
 };
 use serde_json::{Value, json};
 
@@ -217,15 +220,29 @@ fn sample_selection() -> HudUiBuilderSelection {
             ),
             text("resource_text", HudRegionKind::StatusStrip, "Gold 320"),
         ],
+        overlay_policy: MapOverlayPolicy::runtime_strategy_minimap(),
         minimap_markers: vec![
-            marker("hero", Vec3::ZERO, Vec4::new(0.25, 0.85, 1.0, 1.0)),
+            marker(
+                "hero",
+                MapOverlayMarkerKind::PlayerPosition,
+                MapOverlayMarkerSource::StrategyRuntime,
+                MapOverlayPolicyMode::RuntimeStrategyMinimap,
+                Vec3::ZERO,
+                Vec4::new(0.25, 0.85, 1.0, 1.0),
+            ),
             marker(
                 "objective",
+                MapOverlayMarkerKind::QuestObjective,
+                MapOverlayMarkerSource::StrategyRuntime,
+                MapOverlayPolicyMode::RuntimeStrategyMinimap,
                 Vec3::new(42.0, 0.0, -18.0),
                 Vec4::new(1.0, 0.74, 0.18, 1.0),
             ),
             marker(
                 "threat",
+                MapOverlayMarkerKind::Danger,
+                MapOverlayMarkerSource::StrategyRuntime,
+                MapOverlayPolicyMode::RuntimeStrategyMinimap,
                 Vec3::new(-32.0, 0.0, 26.0),
                 Vec4::new(1.0, 0.14, 0.12, 1.0),
             ),
@@ -270,9 +287,19 @@ fn text(id: &str, region: HudRegionKind, text: &str) -> HudUiTextSpec {
     }
 }
 
-fn marker(id: &str, world_position: Vec3, color: Vec4) -> HudUiMinimapMarkerSpec {
+fn marker(
+    id: &str,
+    kind: MapOverlayMarkerKind,
+    source: MapOverlayMarkerSource,
+    allowed_policy: MapOverlayPolicyMode,
+    world_position: Vec3,
+    color: Vec4,
+) -> HudUiMinimapMarkerSpec {
     HudUiMinimapMarkerSpec {
         marker_id: id.to_string(),
+        kind,
+        source,
+        allowed_policy,
         world_position,
         color,
         radius_px: 4.0,

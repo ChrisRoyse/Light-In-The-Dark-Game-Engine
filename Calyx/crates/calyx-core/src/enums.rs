@@ -101,39 +101,6 @@ pub enum AnchorKind {
     Recurrence,
 }
 
-impl AnchorKind {
-    /// Parses the stable external token used by CLI, structured ingest, and reports.
-    pub fn from_grounding_token(value: &str) -> Option<Self> {
-        Some(match value {
-            "test-pass" | "test_pass" => Self::TestPass,
-            "tie-formed" | "tie_formed" => Self::TieFormed,
-            "thumbs" | "thumbs-up" | "thumbs-down" | "thumbs_up" | "thumbs_down" => Self::Thumbs,
-            "reward" => Self::Reward,
-            "speaker-match" | "speaker_match" => Self::SpeakerMatch,
-            "style-hold" | "style_hold" => Self::StyleHold,
-            "recurrence" => Self::Recurrence,
-            label if label.starts_with("label:") && label.len() > "label:".len() => {
-                Self::Label(label["label:".len()..].to_string())
-            }
-            _ => return None,
-        })
-    }
-
-    /// Stable snake-case key used in persisted payloads and issue/FSV evidence.
-    pub fn grounding_key(&self) -> String {
-        match self {
-            Self::TestPass => "test_pass".to_string(),
-            Self::TieFormed => "tie_formed".to_string(),
-            Self::Thumbs => "thumbs".to_string(),
-            Self::Label(value) => format!("label:{value}"),
-            Self::Reward => "reward".to_string(),
-            Self::SpeakerMatch => "speaker_match".to_string(),
-            Self::StyleHold => "style_hold".to_string(),
-            Self::Recurrence => "recurrence".to_string(),
-        }
-    }
-}
-
 /// Lifecycle state for a panel slot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

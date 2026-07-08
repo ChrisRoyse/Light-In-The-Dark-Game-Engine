@@ -3,8 +3,6 @@ mod gradient;
 mod growth_curve;
 mod intelligence_report;
 mod j_composite;
-mod self_optimize;
-mod self_optimize_support;
 
 pub use goodhart::{
     CALYX_ANNEAL_GOODHART_INVALID_CONFIG, CALYX_ANNEAL_GOODHART_INVALID_METRIC,
@@ -37,17 +35,4 @@ pub use j_composite::{
     CALYX_ANNEAL_J_SYNTHETIC_RECURSION, DEFAULT_J_DOMAIN, JGeneratedPositiveCredit, JMetricSources,
     JObjectiveContext, JTerms, JValue, JWeights, REDUNDANCY_PENALTY, UNIT_PENALTY, compute_j,
     j_weights_path, read_objective_weights_from_vault, set_objective_weights,
-};
-pub use self_optimize::{
-    ANNEAL_SELF_OPTIMIZATION_KEY_PREFIX, ANNEAL_SELF_OPTIMIZATION_SCHEMA,
-    ANNEAL_SELF_OPTIMIZATION_TAG, CALYX_ANNEAL_SELF_OPTIMIZE_INVALID_CONFIG,
-    CALYX_ANNEAL_SELF_OPTIMIZE_NO_GAIN, CALYX_ANNEAL_SELF_OPTIMIZE_VERIFY_FAILED,
-    StructuredPanelJMetrics, StructuredPanelSelfOptimizeRequest, StructuredPanelTuning,
-    StructuredSelfOptimizationRecord, StructuredSelfOptimizationRun,
-    materialize_structured_panel_self_optimization,
-};
-pub use self_optimize_support::{
-    decode_structured_self_optimization, decode_structured_self_optimization_rows,
-    encode_structured_self_optimization, read_structured_self_optimization_at,
-    structured_self_optimization_key,
 };

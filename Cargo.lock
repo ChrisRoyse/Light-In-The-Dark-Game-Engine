@@ -596,7 +596,6 @@ dependencies = [
  "blake3",
  "calyx-aster",
  "calyx-core",
- "calyx-ledger",
  "calyx-loom",
  "rand 0.8.6",
  "rand_chacha 0.3.1",
@@ -627,8 +626,14 @@ dependencies = [
  "toml",
  "tracing",
  "ulid",
- "windows-sys 0.61.2",
  "zeroize",
+]
+
+[[package]]
+name = "calyx-buildinfo"
+version = "0.1.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
@@ -649,6 +654,7 @@ name = "calyx-forge"
 version = "0.1.0"
 dependencies = [
  "calyx-core",
+ "calyx-ledger",
  "cudarc",
  "nvml-wrapper",
  "rand 0.8.6",
@@ -688,6 +694,7 @@ dependencies = [
  "rayon",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror 2.0.18",
 ]
 
@@ -713,6 +720,7 @@ dependencies = [
  "calyx-anneal",
  "calyx-assay",
  "calyx-aster",
+ "calyx-buildinfo",
  "calyx-core",
  "calyx-ledger",
  "calyx-loom",
@@ -773,8 +781,6 @@ dependencies = [
  "calyx-core",
  "calyx-forge",
  "calyx-ledger",
- "calyx-mincut",
- "calyx-paths",
  "candle-core",
  "candle-nn",
  "candle-transformers",
@@ -793,11 +799,11 @@ dependencies = [
 name = "calyx-sextant"
 version = "0.1.0"
 dependencies = [
+ "bincode_reloaded",
  "blake3",
  "calyx-anneal",
  "calyx-aster",
  "calyx-core",
- "calyx-ledger",
  "calyx-paths",
  "calyx-ward",
  "memmap2",
@@ -815,7 +821,6 @@ dependencies = [
 name = "calyx-ward"
 version = "0.1.0"
 dependencies = [
- "blake3",
  "calyx-aster",
  "calyx-core",
  "calyx-forge",

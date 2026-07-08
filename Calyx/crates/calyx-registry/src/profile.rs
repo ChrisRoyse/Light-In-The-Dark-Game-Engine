@@ -16,9 +16,8 @@ pub use assay::{apply_assay_metrics, profile_slot_with_assay};
 pub use cost::CostMetrics;
 pub use gating::{
     CAPABILITY_MAX_PAIRWISE_CORR_ENV, CAPABILITY_MIN_SIGNAL_BITS_ENV, CapabilityGateDecision,
-    CapabilityGateEvaluation, CapabilityGatePolicy, CapabilityGateThresholds,
-    append_capability_gate_ledger, capability_gate_json, evaluate_capability_gate,
-    evaluate_capability_gate_with_policy, max_panel_pairwise_correlation,
+    CapabilityGateEvaluation, CapabilityGateThresholds, append_capability_gate_ledger,
+    capability_gate_json, evaluate_capability_gate, max_panel_pairwise_correlation,
 };
 use signal_kind::registry_signal_kind;
 pub use signal_kind::{CapabilitySignalKind, signal_kind_from_spec};
@@ -188,7 +187,7 @@ impl Profiler {
                 * proxy_differentiation.clamp(0.0, 1.0),
         );
         let low_spread = spread.normalized_participation_ratio < self.options.low_spread_threshold
-            && spread.mean_pairwise_distance < self.options.low_distance_threshold;
+            || spread.mean_pairwise_distance < self.options.low_distance_threshold;
 
         Ok(CapabilityCard {
             lens_id,

@@ -4,19 +4,14 @@ use std::collections::BTreeSet;
 
 #[cfg(feature = "calyx-live-calls")]
 use calyx_core::AuthN;
-#[cfg(feature = "calyx-live-calls")]
 use calyx_mcp::{JsonRpcId, JsonRpcRequest, McpServer, tools::register_all};
 use calyx_mcp::{JsonRpcResponse, ToolDef};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
-#[cfg(feature = "calyx-live-calls")]
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::EditorMcpError;
 
 use crate::{fingerprint::stable_fingerprint, mcp_tools::McpToolKind};
-
-pub const EXPECTED_CALYX_MCP_TOOLS: &[&str] = &calyx_mcp::surface::BUILTIN_TOOL_NAMES;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EngineCalyxMcpSurfaceManifest {
@@ -69,11 +64,30 @@ pub struct EngineCalyxMcpCallReadback {
     pub response_fingerprint: String,
 }
 
+pub fn expected_calyx_mcp_tool_names() -> Result<Vec<String>, EditorMcpError> {
+    expected_tool_vec()
+}
+
+pub fn calyx_mcp_tool_requires_authn(tool_name: &str) -> Result<bool, EditorMcpError> {
+    requires_authn(tool_name)
+}
+
+pub fn calyx_mcp_tool_def(tool_name: &str) -> Result<ToolDef, EditorMcpError> {
+    source_tool_defs()?
+        .into_iter()
+        .find(|tool| tool.name == tool_name)
+        .ok_or_else(|| EditorMcpError::InvalidConfig {
+            field: "editor.mcp_tools.calyx_surface.tool.descriptor".to_string(),
+            reason: format!("{tool_name} is not advertised by calyx-mcp tools/list"),
+        })
+}
+
 pub fn default_engine_calyx_mcp_surface_manifest()
 -> Result<EngineCalyxMcpSurfaceManifest, EditorMcpError> {
     let source_tools = source_tool_defs()?;
     let actual = tool_names(&source_tools);
     validate_tool_name_set(&actual)?;
+    let expected_tools = expected_tool_vec()?;
     let tools = source_tools
         .into_iter()
         .map(|def| {
@@ -104,10 +118,7 @@ pub fn default_engine_calyx_mcp_surface_manifest()
         engine_surface: "litd-engine-calyx-mcp".to_string(),
         source_server_name: "calyx-mcp".to_string(),
         transport: "loopback_jsonrpc_mcp".to_string(),
-        expected_tools: EXPECTED_CALYX_MCP_TOOLS
-            .iter()
-            .map(|name| (*name).to_string())
-            .collect(),
+        expected_tools,
         tools,
     };
     validate_engine_calyx_mcp_surface_manifest(&manifest)?;
@@ -177,8 +188,8 @@ pub fn validate_engine_calyx_mcp_surface_manifest(
             .map(|tool| tool.tool_name.clone())
             .collect::<Vec<_>>(),
     )?;
-    if manifest.expected_tools != expected_tool_vec() {
-        return invalid_calyx_surface("expected_tools", "EXPECTED_CALYX_MCP_TOOLS drifted");
+    if manifest.expected_tools != expected_tool_vec()? {
+        return invalid_calyx_surface("expected_tools", "calyx-mcp tools/list drifted");
     }
     for tool in &manifest.tools {
         validate_bridge_tool(tool)?;
@@ -234,10 +245,29 @@ pub fn readback_engine_calyx_mcp_tool_call(
 }
 
 fn source_tool_defs() -> Result<Vec<ToolDef>, EditorMcpError> {
-    Ok(calyx_mcp::surface::builtin_tool_defs())
+    let server = source_server()?;
+    let response = server.dispatch(request(1201, "tools/list", None));
+    if let Some(error) = response.error {
+        return invalid_calyx_surface(
+            "tools_list",
+            format!(
+                "calyx-mcp tools/list failed: {} {}",
+                error.code, error.message
+            ),
+        );
+    }
+    let result = response
+        .result
+        .ok_or_else(|| EditorMcpError::InvalidConfig {
+            field: "editor.mcp_tools.calyx_surface.tools_list".to_string(),
+            reason: "calyx-mcp tools/list returned no result".to_string(),
+        })?;
+    serde_json::from_value(result["tools"].clone()).map_err(|error| EditorMcpError::InvalidConfig {
+        field: "editor.mcp_tools.calyx_surface.tools_list".to_string(),
+        reason: format!("decode calyx-mcp tools/list descriptors: {error}"),
+    })
 }
 
-#[cfg(feature = "calyx-live-calls")]
 fn source_server() -> Result<McpServer, EditorMcpError> {
     let mut server = McpServer::new();
     register_all(&mut server).map_err(|error| {
@@ -276,7 +306,6 @@ fn dispatch_call(
     )
 }
 
-#[cfg(feature = "calyx-live-calls")]
 fn request(id: i64, method: &str, params: Option<Value>) -> JsonRpcRequest {
     JsonRpcRequest {
         jsonrpc: "2.0".to_string(),
@@ -301,7 +330,7 @@ fn tool_names(source_tools: &[ToolDef]) -> Vec<String> {
 }
 
 fn validate_tool_name_set(actual: &[String]) -> Result<(), EditorMcpError> {
-    let expected = expected_tool_vec();
+    let expected = expected_tool_vec()?;
     let actual_set = actual.iter().cloned().collect::<BTreeSet<_>>();
     let expected_set = expected.iter().cloned().collect::<BTreeSet<_>>();
     if actual.len() != actual_set.len() {
@@ -364,25 +393,56 @@ fn validate_bridge_tool(tool: &EngineCalyxMcpToolBridge) -> Result<(), EditorMcp
     Ok(())
 }
 
-fn expected_tool_vec() -> Vec<String> {
-    EXPECTED_CALYX_MCP_TOOLS
-        .iter()
-        .map(|name| (*name).to_string())
-        .collect()
+fn expected_tool_vec() -> Result<Vec<String>, EditorMcpError> {
+    Ok(tool_names(&source_tool_defs()?))
 }
 
 fn requires_authn(tool_name: &str) -> Result<bool, EditorMcpError> {
-    calyx_mcp::surface::requires_authn(tool_name).ok_or_else(|| {
+    let expected = expected_tool_vec()?;
+    if !expected.iter().any(|name| name == tool_name) {
         tracing::error!(
             target: "litd_editor::mcp_tools::calyx_surface",
             tool_name,
             "unknown calyx MCP tool authn metadata"
         );
-        EditorMcpError::InvalidConfig {
+        return Err(EditorMcpError::InvalidConfig {
             field: "editor.mcp_tools.calyx_surface.tool.authn".to_string(),
             reason: format!("{tool_name} is not present in calyx-mcp surface authn metadata"),
-        }
-    })
+        });
+    }
+
+    let server = source_server()?;
+    let response = server.dispatch_with_authn(
+        request(
+            1201,
+            "tools/call",
+            Some(json!({
+                "name": tool_name,
+                "arguments": {},
+            })),
+        ),
+        None,
+    );
+    let Some(error) = response.error else {
+        return Ok(false);
+    };
+    if error.code == -32000
+        && error
+            .data
+            .as_ref()
+            .and_then(|data| data.get("calyx_code"))
+            .and_then(Value::as_str)
+            == Some("CALYX_AUTHN_REQUIRED")
+    {
+        return Ok(true);
+    }
+    if error.code == -32601 {
+        return invalid_calyx_surface(
+            "tool.authn",
+            format!("{tool_name} disappeared during authn metadata probe"),
+        );
+    }
+    Ok(false)
 }
 
 fn invalid_calyx_surface<T>(

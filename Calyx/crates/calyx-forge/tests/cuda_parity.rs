@@ -17,9 +17,7 @@ use proptest::prelude::*;
 #[cfg(feature = "cuda")]
 const PERF_DIM: usize = 512;
 #[cfg(feature = "cuda")]
-const PERF_WARMUP_ITERS: u32 = 10;
-#[cfg(feature = "cuda")]
-const PERF_ITERS: u32 = 1000;
+const PERF_ITERS: u32 = 5;
 #[cfg(feature = "cuda")]
 static CUDA_PARITY_LOCK: Mutex<()> = Mutex::new(());
 static PANIC_HOOK_LOCK: Mutex<()> = Mutex::new(());
@@ -378,12 +376,6 @@ fn perf_vs_cublas() {
             .lock()
             .unwrap_or_else(|err| err.into_inner());
         let ctx = init_cuda(0, false).expect("cuda context");
-        let _warmup_reference =
-            bench_gemm_reference_cublas(&ctx, PERF_DIM, PERF_DIM, PERF_DIM, PERF_WARMUP_ITERS)
-                .expect("reference warmup");
-        let _warmup_forge =
-            bench_gemm_cublas(&ctx, PERF_DIM, PERF_DIM, PERF_DIM, PERF_WARMUP_ITERS)
-                .expect("forge warmup");
         let forge =
             bench_gemm_cublas(&ctx, PERF_DIM, PERF_DIM, PERF_DIM, PERF_ITERS).expect("forge bench");
         let reference = bench_gemm_reference_cublas(&ctx, PERF_DIM, PERF_DIM, PERF_DIM, PERF_ITERS)

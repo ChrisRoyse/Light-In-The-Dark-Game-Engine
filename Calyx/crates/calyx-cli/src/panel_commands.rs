@@ -1,10 +1,10 @@
-use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 mod a38_bundle;
 mod batch_limit;
+mod manifest_restore;
 mod registry_contract;
 mod resident;
 mod template_cards;
@@ -14,6 +14,8 @@ mod templates;
 mod warm;
 
 pub(crate) use resident::measure_batch_at as measure_resident_batch_at;
+pub(crate) use resident::ready_value_at as resident_ready_value_at;
+pub(crate) use resident::{ResidentDiscovery, read_resident_discovery, resident_discovery_path};
 
 use calyx_assay::{PanelResourceBudget, ResourceDensity, ResourceUsage, pack_panel_by_density};
 use calyx_core::{CalyxError, Input, LensCost, LensId, Modality, Panel, Placement, SlotState};
@@ -23,32 +25,18 @@ use calyx_registry::{
     lens_spec_from_manifest_path, list_panel, load_vault_panel_state,
     measure_registry_snapshot_lens_batch_with_stats, set_vault_registry_batch_limits,
 };
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::error::{CliError, CliResult};
+use crate::lens_commands::catalog::{catalog_path, read_catalog};
 use crate::output::print_json;
 
+use manifest_restore::manifest_restore;
 use registry_contract::{registry_audit, registry_repair};
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-struct LensCatalog {
-    lenses: Vec<LensCatalogEntry>,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-struct LensCatalogEntry {
-    lens_id: String,
-    name: String,
-    modality: String,
-    runtime: String,
-    dim: u32,
-    weights_sha256: String,
-    manifest: PathBuf,
-    #[serde(default)]
-    cost: LensCost,
-    #[serde(default)]
-    placement: Placement,
-}
+#[cfg(test)]
+pub(crate) use crate::lens_commands::catalog::LensCatalog;
+pub(crate) use crate::lens_commands::catalog::LensCatalogEntry;
 
 #[derive(Serialize)]
 struct PanelStatusReport {
@@ -174,6 +162,7 @@ pub(crate) fn run(topic: &str, rest: &[String]) -> CliResult {
     match topic {
         "a38-bundle" => a38_bundle::run(rest),
         "batch-limit" => batch_limit::batch_limit(rest),
+        "manifest-restore" => manifest_restore(rest),
         "registry-audit" => registry_audit(rest),
         "registry-repair" => registry_repair(rest),
         "status" => status(rest),
@@ -181,7 +170,7 @@ pub(crate) fn run(topic: &str, rest: &[String]) -> CliResult {
         "resident" => resident::run(rest),
         "warm" => warm::run(rest),
         other => Err(CliError::usage(format!(
-            "unknown panel subcommand {other}; expected a38-bundle, batch-limit, registry-audit, registry-repair, status, template, resident, or warm"
+            "unknown panel subcommand {other}; expected a38-bundle, batch-limit, manifest-restore, registry-audit, registry-repair, status, template, resident, or warm"
         ))),
     }
 }
@@ -394,25 +383,6 @@ fn value<'a>(args: &'a [String], index: usize, flag: &str) -> CliResult<&'a str>
     args.get(index)
         .map(String::as_str)
         .ok_or_else(|| CliError::usage(format!("{flag} requires a value")))
-}
-
-fn catalog_path(home: Option<&Path>) -> CliResult<PathBuf> {
-    let root = match home {
-        Some(path) => path.to_path_buf(),
-        None => env::var_os("CALYX_HOME")
-            .map(PathBuf::from)
-            .ok_or_else(|| CliError::usage("CALYX_HOME is required or pass --home <dir>"))?,
-    };
-    Ok(root.join("lenses").join("registry.json"))
-}
-
-fn read_catalog(path: &Path) -> CliResult<LensCatalog> {
-    if !path.exists() {
-        return Ok(LensCatalog { lenses: Vec::new() });
-    }
-    let bytes = fs::read(path)?;
-    serde_json::from_slice(&bytes)
-        .map_err(|err| CliError::usage(format!("parse lens catalog {}: {err}", path.display())))
 }
 
 fn read_budget(path: &Path) -> CliResult<PanelResourceBudget> {

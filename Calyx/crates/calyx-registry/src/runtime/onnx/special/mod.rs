@@ -10,7 +10,7 @@ use fastembed::{
 use super::cuda_guard::CudaDropGuard;
 use super::{OnnxModelFiles, OnnxProviderPolicy};
 use crate::frozen::{FrozenLensContract, NormPolicy};
-use crate::spec::{FastembedBgem3Output, LensRuntime, LensSpec, default_recall_delta};
+use crate::spec::{FastembedBgem3Output, LensRuntime, LensSpec};
 
 mod models;
 mod vectors;
@@ -76,7 +76,7 @@ impl FastembedSparseLens {
                 .with_intra_threads(1)
                 .with_execution_providers(super::fastembed_runtime::execution_providers(
                     provider_policy,
-                )),
+                )?),
         )
         .map_err(|err| CalyxError::lens_unreachable(format!("sparse init failed: {err}")))?;
         let model = CudaDropGuard::new(model, provider_policy);
@@ -144,29 +144,6 @@ impl FastembedSparseLens {
     pub fn provider_policy(&self) -> &'static str {
         self.provider_policy.as_str()
     }
-
-    pub fn lens_spec(&self) -> LensSpec {
-        LensSpec {
-            name: self.contract.name().to_string(),
-            runtime: LensRuntime::FastembedSparse {
-                model_id: self.files.model_code.clone(),
-                files: self.files.artifact_paths(),
-            },
-            output: self.contract.shape(),
-            modality: self.contract.modality(),
-            weights_sha256: self.contract.weights_sha256(),
-            corpus_hash: self.contract.corpus_hash(),
-            norm_policy: self.contract.norm_policy(),
-            max_batch: None,
-            axis: None,
-            asymmetry: calyx_core::Asymmetry::None,
-            quant_default: calyx_core::QuantPolicy::turboquant_default(),
-            truncate_dim: None,
-            recall_delta: default_recall_delta(),
-            retrieval_only: false,
-            excluded_from_dedup: false,
-        }
-    }
 }
 
 impl FastembedBgem3Lens {
@@ -198,7 +175,7 @@ impl FastembedBgem3Lens {
                 .with_intra_threads(1)
                 .with_execution_providers(super::fastembed_runtime::execution_providers(
                     provider_policy,
-                )),
+                )?),
         )
         .map_err(|err| CalyxError::lens_unreachable(format!("BGE-M3 init failed: {err}")))?;
         let model = CudaDropGuard::new(model, provider_policy);
@@ -280,30 +257,6 @@ impl FastembedBgem3Lens {
     pub fn runtime_name(&self) -> &'static str {
         bgem3_runtime_name(self.output)
     }
-
-    pub fn lens_spec(&self) -> LensSpec {
-        LensSpec {
-            name: self.contract.name().to_string(),
-            runtime: LensRuntime::FastembedBgem3 {
-                model_id: self.files.model_code.clone(),
-                files: self.files.artifact_paths(),
-                output: self.output,
-            },
-            output: self.contract.shape(),
-            modality: self.contract.modality(),
-            weights_sha256: self.contract.weights_sha256(),
-            corpus_hash: self.contract.corpus_hash(),
-            norm_policy: self.contract.norm_policy(),
-            max_batch: None,
-            axis: None,
-            asymmetry: calyx_core::Asymmetry::None,
-            quant_default: calyx_core::QuantPolicy::turboquant_default(),
-            truncate_dim: None,
-            recall_delta: default_recall_delta(),
-            retrieval_only: false,
-            excluded_from_dedup: false,
-        }
-    }
 }
 
 impl FastembedRerankerLens {
@@ -333,7 +286,7 @@ impl FastembedRerankerLens {
                 .with_intra_threads(1)
                 .with_execution_providers(super::fastembed_runtime::execution_providers(
                     provider_policy,
-                )),
+                )?),
         )
         .map_err(|err| CalyxError::lens_unreachable(format!("reranker init failed: {err}")))?;
         let model = CudaDropGuard::new(model, provider_policy);
@@ -399,29 +352,6 @@ impl FastembedRerankerLens {
 
     pub fn provider_policy(&self) -> &'static str {
         self.provider_policy.as_str()
-    }
-
-    pub fn lens_spec(&self) -> LensSpec {
-        LensSpec {
-            name: self.contract.name().to_string(),
-            runtime: LensRuntime::FastembedReranker {
-                model_id: self.files.model_code.clone(),
-                files: self.files.artifact_paths(),
-            },
-            output: self.contract.shape(),
-            modality: self.contract.modality(),
-            weights_sha256: self.contract.weights_sha256(),
-            corpus_hash: self.contract.corpus_hash(),
-            norm_policy: self.contract.norm_policy(),
-            max_batch: None,
-            axis: None,
-            asymmetry: calyx_core::Asymmetry::None,
-            quant_default: calyx_core::QuantPolicy::turboquant_default(),
-            truncate_dim: None,
-            recall_delta: default_recall_delta(),
-            retrieval_only: false,
-            excluded_from_dedup: false,
-        }
     }
 }
 
@@ -550,98 +480,5 @@ impl Drop for FastembedBgem3Lens {
 impl Drop for FastembedRerankerLens {
     fn drop(&mut self) {
         leak_cuda_model(&mut self.model, self.provider_policy);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::path::PathBuf;
-
-    use crate::frozen::LensDType;
-
-    use super::*;
-
-    fn files(model_code: &str) -> OnnxModelFiles {
-        OnnxModelFiles {
-            cache_dir: PathBuf::from("cache"),
-            model_code: model_code.to_string(),
-            model_file: PathBuf::from("model.onnx"),
-            tokenizer: PathBuf::from("tokenizer.json"),
-            config: PathBuf::from("config.json"),
-            special_tokens_map: PathBuf::from("special_tokens_map.json"),
-            tokenizer_config: PathBuf::from("tokenizer_config.json"),
-            contract_paths: vec![PathBuf::from("contract-model.onnx")],
-        }
-    }
-
-    fn contract(name: &str, shape: SlotShape, norm_policy: NormPolicy) -> FrozenLensContract {
-        FrozenLensContract::new(
-            name.to_string(),
-            [0x11; 32],
-            [0x22; 32],
-            shape,
-            Modality::Text,
-            LensDType::F32,
-            norm_policy,
-        )
-    }
-
-    #[test]
-    fn fastembed_special_lens_specs_declare_runtime_contracts() {
-        let sparse_contract = contract("sparse", SlotShape::Sparse(30_522), NormPolicy::Finite);
-        let sparse = FastembedSparseLens {
-            id: sparse_contract.lens_id(),
-            contract: sparse_contract.clone(),
-            files: files("qdrant/splade_pp_en_v1"),
-            provider_policy: OnnxProviderPolicy::CpuExplicit,
-            model: None,
-        };
-        let sparse_spec = sparse.lens_spec();
-        assert_eq!(sparse_spec.declared_contract(), sparse_contract);
-        assert!(matches!(
-            sparse_spec.runtime,
-            LensRuntime::FastembedSparse { ref model_id, ref files }
-                if model_id == "qdrant/splade_pp_en_v1"
-                    && files == &vec![PathBuf::from("contract-model.onnx")]
-        ));
-
-        let bgem3_contract = contract("bgem3", SlotShape::Dense(1024), NormPolicy::unit());
-        let bgem3 = FastembedBgem3Lens {
-            id: bgem3_contract.lens_id(),
-            output: FastembedBgem3Output::Dense,
-            contract: bgem3_contract.clone(),
-            files: files("BAAI/bge-m3"),
-            provider_policy: OnnxProviderPolicy::CpuExplicit,
-            model: None,
-        };
-        let bgem3_spec = bgem3.lens_spec();
-        assert_eq!(bgem3_spec.declared_contract(), bgem3_contract);
-        assert!(matches!(
-            bgem3_spec.runtime,
-            LensRuntime::FastembedBgem3 {
-                ref model_id,
-                ref files,
-                output
-            } if model_id == "BAAI/bge-m3"
-                && files == &vec![PathBuf::from("contract-model.onnx")]
-                && output == FastembedBgem3Output::Dense
-        ));
-
-        let reranker_contract = contract("reranker", SlotShape::Dense(1), NormPolicy::Finite);
-        let reranker = FastembedRerankerLens {
-            id: reranker_contract.lens_id(),
-            contract: reranker_contract.clone(),
-            files: files("BAAI/bge-reranker-v2-m3"),
-            provider_policy: OnnxProviderPolicy::CpuExplicit,
-            model: None,
-        };
-        let reranker_spec = reranker.lens_spec();
-        assert_eq!(reranker_spec.declared_contract(), reranker_contract);
-        assert!(matches!(
-            reranker_spec.runtime,
-            LensRuntime::FastembedReranker { ref model_id, ref files }
-                if model_id == "BAAI/bge-reranker-v2-m3"
-                    && files == &vec![PathBuf::from("contract-model.onnx")]
-        ));
     }
 }

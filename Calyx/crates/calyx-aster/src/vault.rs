@@ -17,6 +17,7 @@ mod htap;
 mod key;
 pub mod keyspace;
 mod layer_commit;
+mod ledger_anchor_batch;
 mod ledger_append;
 mod ledger_hook;
 pub mod ledger_stub;
@@ -30,7 +31,6 @@ mod slot_backfill;
 mod slot_column;
 mod store;
 mod temporal_xterm;
-
 #[cfg(test)]
 use crate::cf::ledger_key;
 use crate::cf::{CfRouter, ColumnFamily, KeyRange, anchor_key, base_key, slot_key};
@@ -47,7 +47,6 @@ use calyx_core::{CalyxError, Clock, Constellation, CxId, Result, Seq, SystemCloc
 use std::path::Path;
 use std::sync::Mutex;
 
-pub use batch_ingest::BatchIngestLedgerCommit;
 pub use compaction_bridge::VaultCompactionScheduler;
 pub use context::VaultContext;
 pub use durable::VaultOptions;
@@ -226,6 +225,13 @@ where
     /// Returns the latest committed vault sequence.
     pub fn latest_seq(&self) -> Seq {
         self.rows.current_seq()
+    }
+
+    /// Latest committed seq whose batch wrote derived-search-content inputs
+    /// (issue #1100). Content-neutral commits (idempotency-ledger appends,
+    /// time-index sentinels) advance [`Self::latest_seq`] but not this.
+    pub fn derived_content_seq(&self) -> Seq {
+        self.rows.derived_content_seq()
     }
 
     pub fn recovery_report(&self) -> &VaultRecoveryReport {
@@ -466,6 +472,11 @@ where
 
 #[cfg(test)]
 mod compaction_tests;
+
+#[cfg(test)]
+mod recovery_stranding_tests;
+#[cfg(test)]
+mod seq_domain_tests;
 
 #[cfg(test)]
 mod recovery_tests;

@@ -10,16 +10,25 @@ use crate::frozen::{FrozenLensContract, NormPolicy};
 use crate::runtime::common::{normalize_unit, text_from_input};
 use crate::spec::{LensRuntime, LensSpec};
 
+mod arena;
+mod batch_scope;
 mod colbert;
 mod colbert_files;
 mod colbert_tokens;
+mod cpu_fallback_audit;
+mod cuda_graphs;
 mod cuda_guard;
 mod custom;
 mod dynamic_ort;
 mod fastembed_runtime;
+mod green_context;
+mod io_binding;
+mod session;
 mod special;
 mod windows_cuda_dlls;
 
+pub(in crate::runtime::onnx) use batch_scope::scoped_max_batch;
+pub(crate) use batch_scope::with_runtime_batch_limit;
 pub use colbert::{DEFAULT_ANSWERAI_COLBERT_MODEL, OnnxColbertFileSpec, OnnxColbertLens};
 pub use special::{FastembedBgem3Lens, FastembedRerankerLens, FastembedSparseLens};
 
@@ -37,8 +46,8 @@ pub struct OnnxLens {
 }
 
 enum OnnxBackend {
-    FastEmbed(Mutex<TextEmbedding>),
-    Custom(Mutex<custom::CustomOnnxRuntime>),
+    FastEmbed(Box<Mutex<TextEmbedding>>),
+    Custom(Box<Mutex<custom::CustomOnnxRuntime>>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -289,7 +298,7 @@ impl OnnxLens {
             files,
             provider_policy,
             max_batch: None,
-            backend: Some(OnnxBackend::FastEmbed(Mutex::new(model))),
+            backend: Some(OnnxBackend::FastEmbed(Box::new(Mutex::new(model)))),
         }
     }
 
@@ -307,7 +316,7 @@ impl OnnxLens {
             files,
             provider_policy,
             max_batch,
-            backend: Some(OnnxBackend::Custom(Mutex::new(runtime))),
+            backend: Some(OnnxBackend::Custom(Box::new(Mutex::new(runtime)))),
         }
     }
 
@@ -367,7 +376,7 @@ impl Lens for OnnxLens {
     }
 
     fn shape(&self) -> SlotShape {
-        SlotShape::Dense(self.dim)
+        self.contract.shape()
     }
 
     fn modality(&self) -> Modality {
@@ -391,7 +400,8 @@ impl Lens for OnnxLens {
                 let mut runtime = runtime.lock().map_err(|_| {
                     CalyxError::lens_unreachable("custom ONNX session mutex was poisoned")
                 })?;
-                runtime.measure_batch(self, inputs, self.max_batch)
+                let max_batch = scoped_max_batch(self.max_batch)?;
+                runtime.measure_batch(self, inputs, max_batch)
             }
         }
     }

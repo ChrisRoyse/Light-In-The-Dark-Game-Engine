@@ -217,7 +217,7 @@ mod tests {
         assert!(matches!(err, ForgeError::DeviceUnavailable { .. }));
         assert!(display.starts_with("CALYX_FORGE_DEVICE_UNAVAILABLE"));
         assert!(display.contains("Remediation:"));
-        assert!(display.contains(CUDA_REMEDIATION));
+        assert!(display.contains("/usr/local/cuda-13.3"));
     }
 
     #[test]

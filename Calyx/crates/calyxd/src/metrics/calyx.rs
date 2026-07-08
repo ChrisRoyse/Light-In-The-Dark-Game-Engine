@@ -75,9 +75,6 @@ pub struct CalyxMetrics {
     search_duration: HistogramVec,
     search_recall_tripwire: IntGaugeVec,
     search_total: IntCounterVec,
-    bridge_duration: HistogramVec,
-    bridge_requests_total: IntCounterVec,
-    bridge_errors_total: IntCounterVec,
     guard_far: GaugeVec,
     guard_frr: GaugeVec,
     assay_n_eff: GaugeVec,
@@ -169,23 +166,6 @@ impl CalyxMetrics {
             .observe(duration_secs);
         self.search_total
             .with_label_values(&[vault, strategy.label(), status_label(ok)])
-            .inc();
-    }
-
-    /// Records one daemon bridge dispatch: latency + outcome counter by Calyx operation.
-    pub fn observe_bridge_request(&self, operation: &str, duration_secs: f64, ok: bool) {
-        self.bridge_duration
-            .with_label_values(&[operation, status_label(ok)])
-            .observe(duration_secs);
-        self.bridge_requests_total
-            .with_label_values(&[operation, status_label(ok)])
-            .inc();
-    }
-
-    /// Records one daemon bridge error by Calyx operation and structured code.
-    pub fn observe_bridge_error(&self, operation: &str, error_code: &str) {
-        self.bridge_errors_total
-            .with_label_values(&[operation, error_code])
             .inc();
     }
 
