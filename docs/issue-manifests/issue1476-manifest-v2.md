@@ -6,12 +6,12 @@ Source of truth: live GitHub open issue inventory captured for #1476.
 - Open issue count: 295
 - Inventory SHA-256: 3bc2d3c1eb403fe3d8e8f6a2d8e6fc99dfa3f01db0f3f0c5bc53752e83732e55
 - Exact-once rule: every issue that was open in the captured inventory appears once in one phase below.
-- Pending rule after #1476 close: #1476 is the manifest seed row; after close, the next dependency-ready actionable issue is #1459.
+- Pending rule after #1476/#1459 close: #1476 is the manifest seed row and #1459 is FSV-closed; the next dependency-ready actionable issue is #1458.
 - Map doctrine: #944 is binding. #816/#881 may implement editor/loading-preview or diegetic map-item rendering only; the RPG runtime must not ship a built-in map, minimap, world-map screen, player dot, GPS marker layer, or free quest path.
 
 ## Next Dependency-Ready Issue
 
-After this manifest is accepted and #1476 is closed, start #1459, then #1458, then #1453 unless live issue state changes. #1459 comes first because broken example targets can invalidate FSV evidence before later trust/foundation work.
+After #1476 and #1459, start #1458, then #1453 unless live issue state changes. #1458 comes before deeper foundation work because false-green FSV evidence can invalidate later trust claims.
 
 ## Phase Summary
 
@@ -57,7 +57,7 @@ After this manifest is accepted and #1476 is closed, start #1459, then #1458, th
 
 ## Phase 01 - Build Health, Trust, And Backlog Hygiene
 
-- [#1459](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/1459) - [BUILD][P1] cargo check --workspace --all-targets fails: 12 broken example targets — FSV evidence examples bit-rot with no compile gate
+- [#1459](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/1459) - [BUILD][P1] cargo check --workspace --all-targets fails: 12 broken example targets (closed in 7e5c4881db9f028f2bf342265b2e975df5ba574f; not future-pending after acceptance)
 - [#1458](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/1458) - [P0][FSV] False-green sweep: net-authority proof fabricates server truth; combat validators validate nothing; allocation budget always green; hardcoded state_unchanged FSV edges; parity readback compares server to itself
 - [#1463](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/1463) - [P1][SIM] Sim integrity: unbounded attack_events makes per-tick hashing O(all attacks ever); past-due orders silently pruned; determinism boundary guards same-thread only
 - [#1464](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/1464) - [P2] Silent-fallback sweep: agent identity remap, poisoned-mutex device-loss mask, swallowed exit-state write, zeroed ledger hashes, VFX evidence zeros, neutral matchup fallback, unverified package asset hashes
