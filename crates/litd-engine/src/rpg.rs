@@ -100,6 +100,16 @@ mod themes_validate;
 mod undeath;
 #[path = "rpg/undeath_types.rs"]
 mod undeath_types;
+#[path = "rpg/unhallowed_knight.rs"]
+mod unhallowed_knight;
+#[path = "rpg/unhallowed_knight_abilities.rs"]
+mod unhallowed_knight_abilities;
+#[path = "rpg/unhallowed_knight_content.rs"]
+mod unhallowed_knight_content;
+#[path = "rpg/unhallowed_knight_types.rs"]
+mod unhallowed_knight_types;
+#[path = "rpg/unhallowed_knight_validate.rs"]
+mod unhallowed_knight_validate;
 #[path = "rpg/withering_raid_path.rs"]
 mod withering_raid_path;
 #[path = "rpg/withering_raid_path_content.rs"]
@@ -143,6 +153,11 @@ pub use themes::*;
 pub use themes_types::*;
 pub use undeath::*;
 pub use undeath_types::*;
+pub use unhallowed_knight::*;
+pub use unhallowed_knight_abilities::*;
+pub use unhallowed_knight_content::*;
+pub use unhallowed_knight_types::*;
+pub use unhallowed_knight_validate::*;
 pub use withering_raid_path::*;
 pub use withering_raid_path_content::*;
 pub use withering_raid_path_types::*;
