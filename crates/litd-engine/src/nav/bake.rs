@@ -44,6 +44,7 @@ pub fn bake_navmesh(input: &NavBakeInput) -> Result<BakedNavMesh, EngineError> {
         });
     }
 
+    let boundary_matches_input = boundary_matches_input(&cells, input, bounds);
     let mut mesh = BakedNavMesh {
         schema: NAVMESH_SCHEMA.to_string(),
         source_input_schema: input.schema.clone(),
@@ -53,7 +54,7 @@ pub fn bake_navmesh(input: &NavBakeInput) -> Result<BakedNavMesh, EngineError> {
         static_blocker_count: blockers.len(),
         walkable_cell_count,
         blocked_cell_count: cells.len() - walkable_cell_count,
-        boundary_matches_input: true,
+        boundary_matches_input,
         cells,
         fnv1a64: String::new(),
     };
@@ -301,6 +302,28 @@ fn validate_rectangular_serialized_coverage(
     Ok(())
 }
 
+fn boundary_matches_input(
+    cells: &[BakedNavCell],
+    input: &NavBakeInput,
+    bounds: BakedNavBounds,
+) -> bool {
+    let input_coords = input
+        .terrain_cells
+        .iter()
+        .map(|cell| (cell.x, cell.z))
+        .collect::<BTreeSet<_>>();
+    let baked_coords = cells
+        .iter()
+        .map(|cell| (cell.x, cell.z))
+        .collect::<BTreeSet<_>>();
+    let expected = u128::from(bounds.width) * u128::from(bounds.depth);
+    input_coords == baked_coords
+        && baked_coords.len() as u128 == expected
+        && baked_coords.iter().all(|(x, z)| {
+            *x >= bounds.min_x && *x <= bounds.max_x && *z >= bounds.min_z && *z <= bounds.max_z
+        })
+}
+
 fn validate_flags(flags: NavPathingFlags) -> Result<(), EngineError> {
     if flags.blocked && (flags.walkable || flags.buildable || flags.flyable) {
         return invalid_config(
@@ -365,4 +388,57 @@ fn invalid_navmesh<T>(
     reason: impl Into<String>,
 ) -> Result<T, EngineError> {
     invalid_config(field, reason)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn boundary_matches_input_is_derived_from_baked_cells() {
+        let input = NavBakeInput::new(
+            1024,
+            vec![input_cell("cell_0_0", 0, 0), input_cell("cell_1_0", 1, 0)],
+            Vec::new(),
+        );
+        let bounds = BakedNavBounds {
+            min_x: 0,
+            max_x: 1,
+            min_z: 0,
+            max_z: 0,
+            width: 2,
+            depth: 1,
+        };
+        let matching = vec![baked_cell("cell_0_0", 0, 0), baked_cell("cell_1_0", 1, 0)];
+        let missing = vec![baked_cell("cell_0_0", 0, 0)];
+        let shifted = vec![baked_cell("cell_0_0", 0, 0), baked_cell("cell_2_0", 2, 0)];
+
+        assert!(boundary_matches_input(&matching, &input, bounds));
+        assert!(!boundary_matches_input(&missing, &input, bounds));
+        assert!(!boundary_matches_input(&shifted, &input, bounds));
+    }
+
+    fn input_cell(id: &str, x: i32, z: i32) -> NavTerrainCellInput {
+        NavTerrainCellInput {
+            id: id.to_string(),
+            x,
+            z,
+            height_fp: 1024,
+            flags: NavPathingFlags::default(),
+        }
+    }
+
+    fn baked_cell(id: &str, x: i32, z: i32) -> BakedNavCell {
+        BakedNavCell {
+            id: id.to_string(),
+            x,
+            z,
+            height_fp: 1024,
+            walkable: true,
+            buildable: false,
+            flyable: true,
+            blocked_by_pathing: false,
+            static_blocker_ids: Vec::new(),
+        }
+    }
 }

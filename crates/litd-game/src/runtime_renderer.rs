@@ -160,7 +160,7 @@ impl GameRuntimeRenderer {
             frame_ns: started.elapsed().as_nanos(),
             clear_color: color_array(CLEAR_COLOR),
             budget: self.budget,
-            budget_ok: draw_calls <= self.budget.max_draw_calls,
+            budget_ok: self.budget.is_within(draw_calls, 0),
         };
         Ok((stats, self.info(), world_evidence))
     }

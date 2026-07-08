@@ -4,6 +4,7 @@ use crate::{
     rpg_combat_test_fixture::{
         command_out_of_range, duplicate_defender_skill, duplicate_defense_order,
         exhausted_roll_stream, happy_input, happy_rules, invalid_weapon_damage,
+        missing_armor_mitigation, missing_weapon_matchup,
     },
 };
 
@@ -78,6 +79,8 @@ fn issue963_combat_fails_closed_on_invalid_edges() {
     assert_code(exhausted_roll_stream(), "LITD-RPG-COMBAT-INVALID-CONFIG");
     assert_code(duplicate_defense_order(), "LITD-RPG-COMBAT-INVALID-CONFIG");
     assert_code(invalid_weapon_damage(), "LITD-RPG-COMBAT-INVALID-CONFIG");
+    assert_code(missing_weapon_matchup(), "LITD-RPG-COMBAT-INVALID-CONFIG");
+    assert_code(missing_armor_mitigation(), "LITD-RPG-COMBAT-INVALID-CONFIG");
     assert_code(command_out_of_range(), "LITD-RPG-COMBAT-INVALID-CONFIG");
 }
 

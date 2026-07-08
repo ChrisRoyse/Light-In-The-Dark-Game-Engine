@@ -51,6 +51,12 @@ impl Default for FrameBudget {
     }
 }
 
+impl FrameBudget {
+    pub const fn is_within(self, draw_calls: u32, allocations: u32) -> bool {
+        draw_calls <= self.max_draw_calls && allocations <= self.max_allocations
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct FrameStats {
     pub frame_index: u64,
@@ -243,8 +249,7 @@ impl ClearRenderer {
             frame_ns,
             clear_color: color_array(clear_color),
             budget: self.budget,
-            budget_ok: draw_calls <= self.budget.max_draw_calls
-                && allocations <= self.budget.max_allocations,
+            budget_ok: self.budget.is_within(draw_calls, allocations),
         })
     }
 
@@ -314,6 +319,8 @@ mod tests {
             crate::performance_quality::ULTRA_MAX_DRAW_CALLS
         );
         assert_eq!(budget.max_allocations, 0);
+        assert!(budget.is_within(0, 0));
+        assert!(!budget.is_within(0, 1));
     }
 
     #[test]

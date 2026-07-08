@@ -194,6 +194,8 @@ fn agent_source_code(mut human_order: SimOrder) -> &'static str {
         vec![AuthorityClientBinding {
             client_id: 1,
             body_id: body,
+            hit_points: 125,
+            inventory_items: vec!["server_owned_item_client_1".to_string()],
         }],
     )
     .expect("valid server");

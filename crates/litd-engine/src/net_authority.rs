@@ -101,7 +101,7 @@ impl<const MAX_BODIES: usize, const MAX_ORDERS: usize>
     }
 
     pub fn submit_input(&mut self, input: ClientInput) -> Result<AuthorityInputAck, EngineError> {
-        let binding = *self.binding(input.client_id)?;
+        let binding = self.binding(input.client_id)?.clone();
         if input.order.source.kind != SimOrderSourceKind::Human
             || input.order.source.id != input.client_id
         {
@@ -238,6 +238,23 @@ impl<const MAX_BODIES: usize, const MAX_ORDERS: usize>
         })
     }
 
+    pub fn client_truth(&self, client_id: u32) -> Result<NetAuthorityClientTruth, EngineError> {
+        let binding = self.binding(client_id)?;
+        let snapshot = self.snapshot();
+        let body = snapshot
+            .bodies
+            .iter()
+            .find(|body| body.id == binding.body_id)
+            .ok_or_else(|| net_error("truth.body", "bound body missing from server snapshot"))?;
+        Ok(NetAuthorityClientTruth {
+            client_id,
+            body_id: binding.body_id.index(),
+            position: body.position,
+            hit_points: binding.hit_points,
+            inventory_items: binding.inventory_items.clone(),
+        })
+    }
+
     fn binding(&self, client_id: u32) -> Result<&AuthorityClientBinding, EngineError> {
         self.bindings
             .iter()
@@ -334,6 +351,13 @@ fn validate_bindings<const MAX_BODIES: usize>(
                 ),
             ));
         }
+        if binding.hit_points <= 0 {
+            return Err(net_error(
+                "bindings.hit_points",
+                "server-owned hit points must be positive",
+            ));
+        }
+        validate_inventory_items(&binding.inventory_items)?;
         for previous in &bindings[..index] {
             if previous.client_id == binding.client_id {
                 return Err(net_error("bindings.client_id", "duplicate client_id"));
@@ -344,6 +368,31 @@ fn validate_bindings<const MAX_BODIES: usize>(
                     "a sim body cannot be controlled by multiple clients",
                 ));
             }
+        }
+    }
+    Ok(())
+}
+
+fn validate_inventory_items(items: &[String]) -> Result<(), EngineError> {
+    if items.is_empty() {
+        return Err(net_error(
+            "bindings.inventory_items",
+            "server-owned inventory item list must be non-empty",
+        ));
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for item in items {
+        if item.trim().is_empty() || item.bytes().any(|byte| byte.is_ascii_control()) {
+            return Err(net_error(
+                "bindings.inventory_items",
+                "server-owned inventory item ids must be non-empty single-line strings",
+            ));
+        }
+        if !seen.insert(item.as_str()) {
+            return Err(net_error(
+                "bindings.inventory_items",
+                "server-owned inventory item ids must be unique per binding",
+            ));
         }
     }
     Ok(())

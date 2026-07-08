@@ -101,7 +101,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let fsv = CalyxMcpSurfaceFsv {
         issue: 1201,
         source_of_truth:
-            "real calyx-mcp tools/list, engine tools/call, direct calyx-mcp tools/call, persisted Calyx vault files, and calyx CLI abundance stdout"
+            "real calyx-mcp tools/list, engine loopback tools/call, direct calyx-mcp loopback tools/call, persisted Calyx vault files, and independent calyx CLI abundance stdout"
                 .to_string(),
         manifest,
         report,
@@ -135,7 +135,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "mutating_tool_count": fsv.report.mutating_tool_count,
             "readback_tool_count": fsv.report.readback_tool_count,
             "happy_tool": fsv.happy_path.tool_name,
-            "engine_source_parity": fsv.happy_path.engine_source_readback.parity,
+            "loopback_engine_source_parity": fsv.happy_path.engine_source_readback.parity,
+            "loopback_transport_independent": fsv.happy_path.engine_source_readback.transport_independent,
             "cli_parity": fsv.happy_path.cli_parity,
             "edge_case_count": fsv.edge_cases.len(),
             "surface_fingerprint": fsv.report.surface_fingerprint,

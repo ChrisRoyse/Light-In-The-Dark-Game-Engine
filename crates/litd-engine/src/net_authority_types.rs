@@ -25,10 +25,12 @@ impl Default for AuthorityServerConfig {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AuthorityClientBinding {
     pub client_id: u32,
     pub body_id: SimBodyId,
+    pub hit_points: i64,
+    pub inventory_items: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

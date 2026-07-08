@@ -127,6 +127,22 @@ pub(crate) fn invalid_weapon_damage() -> Result<(), EngineError> {
     resolve_combat_plan(&input, &happy_rules()).map(|_| ())
 }
 
+pub(crate) fn missing_weapon_matchup() -> Result<(), EngineError> {
+    let input = happy_input();
+    let mut rules = happy_rules();
+    rules.weapon_matchups.clear();
+    resolve_combat_plan(&input, &rules).map(|_| ())
+}
+
+pub(crate) fn missing_armor_mitigation() -> Result<(), EngineError> {
+    let input = happy_input();
+    let mut rules = happy_rules();
+    rules
+        .armor_mitigations
+        .retain(|row| row.armor_type != input.defender.armor.armor_type);
+    resolve_combat_plan(&input, &rules).map(|_| ())
+}
+
 pub(crate) fn command_out_of_range() -> Result<(), EngineError> {
     let mut input = happy_input();
     input.commands[0].round_index = input.rounds;

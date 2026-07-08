@@ -101,6 +101,21 @@ pub enum CombatArmorType {
     Bone,
 }
 
+impl CombatArmorType {
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Unarmored => "unarmored",
+            Self::Cloth => "cloth",
+            Self::Leather => "leather",
+            Self::LightArmor => "light_armor",
+            Self::MetalArmor => "metal_armor",
+            Self::HeavyMail => "heavy_mail",
+            Self::Plate => "plate",
+            Self::Bone => "bone",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CombatRules {
     pub schema: String,

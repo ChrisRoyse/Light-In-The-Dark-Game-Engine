@@ -268,7 +268,7 @@ fn empty_navmesh() -> BakedNavMesh {
         static_blocker_count: 0,
         walkable_cell_count: 0,
         blocked_cell_count: 0,
-        boundary_matches_input: true,
+        boundary_matches_input: false,
         cells: Vec::new(),
         fnv1a64: String::new(),
     }

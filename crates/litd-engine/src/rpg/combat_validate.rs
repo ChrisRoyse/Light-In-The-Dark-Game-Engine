@@ -3,9 +3,8 @@ use std::collections::BTreeSet;
 use crate::EngineError;
 
 use super::{
-    ActionProfile, CombatActionCommand, CombatActionKind, CombatArmorSet, CombatArmorType,
-    CombatInput, CombatRules, CombatSkillRating, CombatWeapon, CombatWeaponType, CombatantState,
-    RPG_COMBAT_SCHEMA,
+    ActionProfile, CombatActionCommand, CombatActionKind, CombatArmorSet, CombatInput, CombatRules,
+    CombatSkillRating, CombatWeapon, CombatantState, RPG_COMBAT_SCHEMA,
 };
 
 pub(super) fn validate_combat_rules(rules: &CombatRules) -> Result<(), EngineError> {
@@ -50,6 +49,7 @@ pub(super) fn validate_combat_input(
     }
     validate_combatant("attacker", &input.attacker)?;
     validate_combatant("defender", &input.defender)?;
+    validate_combat_coverage(input, rules)?;
     validate_commands(&input.commands, input.rounds, rules)?;
     if input.roll_stream.is_empty() || input.roll_stream.len() > 512 {
         return invalid("roll_stream", "must contain 1..=512 deterministic rolls");
@@ -187,6 +187,38 @@ fn validate_combatant(field: &str, combatant: &CombatantState) -> Result<(), Eng
     validate_skill_rows(field, &combatant.skills)
 }
 
+fn validate_combat_coverage(input: &CombatInput, rules: &CombatRules) -> Result<(), EngineError> {
+    if !rules.weapon_matchups.iter().any(|row| {
+        row.attacker == input.attacker.weapon.weapon_type
+            && row.defender == input.defender.weapon.weapon_type
+    }) {
+        return invalid(
+            "rules.weapon_matchups",
+            format!(
+                "missing matchup for attacker {} vs defender {}",
+                input.attacker.weapon.weapon_type.label(),
+                input.defender.weapon.weapon_type.label()
+            ),
+        );
+    }
+    for (field, armor_type) in [
+        ("attacker.armor.armor_type", input.attacker.armor.armor_type),
+        ("defender.armor.armor_type", input.defender.armor.armor_type),
+    ] {
+        if !rules
+            .armor_mitigations
+            .iter()
+            .any(|row| row.armor_type == armor_type)
+        {
+            return invalid(
+                "rules.armor_mitigations",
+                format!("missing mitigation row for {field} {}", armor_type.label()),
+            );
+        }
+    }
+    Ok(())
+}
+
 fn validate_weapon(field: &str, weapon: &CombatWeapon) -> Result<(), EngineError> {
     validate_token(format!("{field}.weapon.weapon_id"), &weapon.weapon_id)?;
     if weapon.damage_min <= 0 || weapon.damage_max < weapon.damage_min || weapon.damage_max > 1000 {
@@ -195,13 +227,11 @@ fn validate_weapon(field: &str, weapon: &CombatWeapon) -> Result<(), EngineError
     if weapon.weight <= 0 || weapon.weight > 1000 {
         return invalid(format!("{field}.weapon.weight"), "must be inside 1..=1000");
     }
-    let _ = weapon.weapon_type == CombatWeaponType::HandToHand;
     Ok(())
 }
 
 fn validate_armor(field: &str, armor: &CombatArmorSet) -> Result<(), EngineError> {
     validate_token(format!("{field}.armor.armor_id"), &armor.armor_id)?;
-    let _ = armor.armor_type == CombatArmorType::Unarmored;
     Ok(())
 }
 

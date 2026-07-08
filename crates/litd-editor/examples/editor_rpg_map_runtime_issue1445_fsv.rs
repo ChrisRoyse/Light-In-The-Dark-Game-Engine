@@ -214,6 +214,10 @@ fn empty_content_edge() -> Value {
 
 fn gps_injection_edge(plan: &litd_engine::rpg::RpgMapRenderPlan) -> Value {
     let mut markers = plan.markers.clone();
+    let before = hash_json(&json!({
+        "policy": &plan.overlay_policy,
+        "markers": &markers,
+    }));
     markers.push(MinimapMarker {
         id: "gps.player_dot".to_string(),
         kind: MapOverlayMarkerKind::PlayerPosition,
@@ -224,9 +228,15 @@ fn gps_injection_edge(plan: &litd_engine::rpg::RpgMapRenderPlan) -> Value {
         radius_px: 5.0,
     });
     let error = validate_map_overlay_policy(&plan.overlay_policy, &markers).unwrap_err();
+    let after = hash_json(&json!({
+        "policy": &plan.overlay_policy,
+        "markers": &plan.markers,
+    }));
     json!({
         "error": error.to_string(),
-        "state_unchanged": true
+        "before": {"policy_marker_sha256": before},
+        "after": {"policy_marker_sha256": after},
+        "state_unchanged": before == after
     })
 }
 
@@ -241,11 +251,22 @@ fn missing_policy_edge() -> Value {
         quest_markers: false,
         route_lines: false,
     };
+    let before = hash_json(&json!({"policy": &policy, "markers": []}));
     let error = validate_map_overlay_policy(&policy, &[]).unwrap_err();
+    let after = hash_json(&json!({"policy": &policy, "markers": []}));
     json!({
         "error": error.to_string(),
-        "state_unchanged": true
+        "before": {"policy_marker_sha256": before},
+        "after": {"policy_marker_sha256": after},
+        "state_unchanged": before == after
     })
+}
+
+fn hash_json(value: &Value) -> String {
+    sha256_hex(
+        &serde_json::to_vec(value)
+            .expect("map runtime edge value must serialize for hash readback"),
+    )
 }
 
 fn explicit_strategy_minimap() -> Result<Value, EngineError> {

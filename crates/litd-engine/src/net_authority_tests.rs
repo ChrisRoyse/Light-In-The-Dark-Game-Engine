@@ -14,6 +14,15 @@ fn v(x: i32, y: i32, z: i32) -> FixedVec3 {
     FixedVec3::from_i32s(x, y, z)
 }
 
+fn binding(client_id: u32, body_id: SimBodyId) -> AuthorityClientBinding {
+    AuthorityClientBinding {
+        client_id,
+        body_id,
+        hit_points: 100 + i64::from(client_id) * 25,
+        inventory_items: vec![format!("server_owned_item_client_{client_id}")],
+    }
+}
+
 fn two_client_server() -> (AuthoritativeSimServer<4, 8>, SimBodyId, SimBodyId) {
     let mut sim = FixedTickSim::<4>::new(SimConfig::new(64).unwrap(), 42).unwrap();
     let first = sim.spawn_body(v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
@@ -21,16 +30,7 @@ fn two_client_server() -> (AuthoritativeSimServer<4, 8>, SimBodyId, SimBodyId) {
     let server = AuthoritativeSimServer::new(
         AuthorityServerConfig::default(),
         sim,
-        vec![
-            AuthorityClientBinding {
-                client_id: 1,
-                body_id: first,
-            },
-            AuthorityClientBinding {
-                client_id: 2,
-                body_id: second,
-            },
-        ],
+        vec![binding(1, first), binding(2, second)],
     )
     .unwrap();
     (server, first, second)
@@ -185,10 +185,7 @@ fn config_and_binding_edges_fail_loud() {
             ..AuthorityServerConfig::default()
         },
         second,
-        vec![AuthorityClientBinding {
-            client_id: 1,
-            body_id: body,
-        }],
+        vec![binding(1, body)],
     ) {
         Err(error) => error.to_string(),
         Ok(_) => panic!("expected zero snapshot interval to fail"),
@@ -233,10 +230,7 @@ fn missing_body_binding_reports_sim_config_error() {
     let error = match AuthoritativeSimServer::<1, 1>::new(
         AuthorityServerConfig::default(),
         sim,
-        vec![AuthorityClientBinding {
-            client_id: 1,
-            body_id: SimBodyId::from_raw(99),
-        }],
+        vec![binding(1, SimBodyId::from_raw(99))],
     ) {
         Err(error) => error,
         Ok(_) => panic!("expected missing body binding to fail"),
@@ -248,4 +242,39 @@ fn missing_body_binding_reports_sim_config_error() {
         }
         other => panic!("expected SimInvalidConfig, got {other:?}"),
     }
+}
+
+#[test]
+fn binding_truth_is_server_owned_and_validated() {
+    let (server, first, _) = two_client_server();
+    let truth = server.client_truth(1).unwrap();
+
+    assert_eq!(truth.client_id, 1);
+    assert_eq!(truth.body_id, first.index());
+    assert_eq!(truth.hit_points, 125);
+    assert_eq!(
+        truth.inventory_items,
+        vec!["server_owned_item_client_1".to_string()]
+    );
+}
+
+#[test]
+fn binding_truth_rejects_invalid_server_owned_inventory() {
+    let mut sim = FixedTickSim::<1>::new(SimConfig::new(64).unwrap(), 15).unwrap();
+    let body = sim.spawn_body(v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
+    let error = match AuthoritativeSimServer::<1, 1>::new(
+        AuthorityServerConfig::default(),
+        sim,
+        vec![AuthorityClientBinding {
+            client_id: 1,
+            body_id: body,
+            hit_points: 125,
+            inventory_items: Vec::new(),
+        }],
+    ) {
+        Err(error) => error.to_string(),
+        Ok(_) => panic!("expected invalid server-owned inventory to fail"),
+    };
+
+    assert!(error.contains("inventory_items"));
 }

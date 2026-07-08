@@ -1,7 +1,7 @@
 use crate::{
     EngineError,
     math::FixedVec3,
-    sim::{SimBodyId, SimBodyState},
+    sim::SimBodyId,
     sim_order::{SimOrder, SimOrderKind, SimOrderSource},
     sim_replay::SimSnapshot,
 };
@@ -24,11 +24,8 @@ pub fn build_net_authority_proof<const MAX_BODIES: usize, const MAX_ORDERS: usiz
         AuthorityServerConfig::default(),
         sim,
         vec![
-            AuthorityClientBinding { client_id, body_id },
-            AuthorityClientBinding {
-                client_id: second_client_id,
-                body_id: second_body_id,
-            },
+            proof_binding(client_id, body_id),
+            proof_binding(second_client_id, second_body_id),
         ],
     )?;
 
@@ -51,8 +48,9 @@ pub fn build_net_authority_proof<const MAX_BODIES: usize, const MAX_ORDERS: usiz
     let tick = server.tick_once()?;
 
     let before_reject_hash = server.state_hash();
+    let before_reject_count = server.rejected_input_count();
     let missing_body = missing_body_id(&server.snapshot());
-    let _ = submit_velocity(
+    let rejected_missing_body = submit_velocity(
         &mut server,
         client_id,
         2,
@@ -60,6 +58,14 @@ pub fn build_net_authority_proof<const MAX_BODIES: usize, const MAX_ORDERS: usiz
         missing_body,
         FixedVec3::from_i32s(1, 0, 0),
     );
+    if rejected_missing_body.is_ok()
+        || server.rejected_input_count() != before_reject_count.saturating_add(1)
+    {
+        return Err(net_error(
+            "proof.rejected_input",
+            "missing-body client input was not rejected by the authoritative server",
+        ));
+    }
     if server.state_hash() != before_reject_hash {
         return Err(net_error(
             "proof.rejected_state",
@@ -69,8 +75,8 @@ pub fn build_net_authority_proof<const MAX_BODIES: usize, const MAX_ORDERS: usiz
 
     let authoritative = server.snapshot();
     let server_truth = vec![
-        truth_for(client_id, body_id, &authoritative)?,
-        truth_for(second_client_id, second_body_id, &authoritative)?,
+        server.client_truth(client_id)?,
+        server.client_truth(second_client_id)?,
     ];
     let forged_claim = ClientForgedAuthorityClaim {
         client_id,
@@ -176,28 +182,13 @@ fn second_body_id(snapshot: &SimSnapshot, body_id: SimBodyId) -> Result<SimBodyI
         })
 }
 
-fn truth_for(
-    client_id: u32,
-    body_id: SimBodyId,
-    snapshot: &SimSnapshot,
-) -> Result<NetAuthorityClientTruth, EngineError> {
-    let body = snapshot_body(snapshot, body_id)?;
-    Ok(NetAuthorityClientTruth {
+fn proof_binding(client_id: u32, body_id: SimBodyId) -> AuthorityClientBinding {
+    AuthorityClientBinding {
         client_id,
-        body_id: body_id.index(),
-        position: body.position,
-        hit_points: if client_id == 1 { 125 } else { 95 },
+        body_id,
+        hit_points: 100 + i64::from(client_id) * 25,
         inventory_items: vec![format!("server_owned_item_client_{client_id}")],
-    })
-}
-
-fn snapshot_body(snapshot: &SimSnapshot, body_id: SimBodyId) -> Result<SimBodyState, EngineError> {
-    snapshot
-        .bodies
-        .iter()
-        .copied()
-        .find(|body| body.id == body_id)
-        .ok_or_else(|| net_error("proof.body", "body missing from authoritative snapshot"))
+    }
 }
 
 fn reject_forged_claim(

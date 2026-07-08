@@ -58,6 +58,9 @@ pub struct EngineCalyxMcpSurfaceReport {
 pub struct EngineCalyxMcpCallReadback {
     pub tool_name: String,
     pub arguments: Value,
+    pub engine_surface: String,
+    pub source_surface: String,
+    pub transport_independent: bool,
     pub engine_response: JsonRpcResponse,
     pub source_response: JsonRpcResponse,
     pub parity: bool,
@@ -217,14 +220,16 @@ pub fn readback_engine_calyx_mcp_tool_call(
             format!("{tool_name} mutates or authenticates state; use persisted readback instead"),
         );
     }
-    let engine_server = source_server()?;
     let source_server = source_server()?;
-    let engine_response = dispatch_call(&engine_server, 1201, tool_name, arguments.clone());
+    let engine_response = call_engine_calyx_mcp_tool(tool_name, arguments.clone())?;
     let source_response = dispatch_call(&source_server, 1201, tool_name, arguments.clone());
     let parity = engine_response == source_response;
     let readback = EngineCalyxMcpCallReadback {
         tool_name: tool_name.to_string(),
         arguments,
+        engine_surface: "litd-engine-calyx-mcp-loopback".to_string(),
+        source_surface: "direct-calyx-mcp-loopback".to_string(),
+        transport_independent: false,
         engine_response,
         source_response,
         parity,

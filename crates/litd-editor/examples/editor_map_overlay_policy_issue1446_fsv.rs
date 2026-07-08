@@ -178,11 +178,22 @@ fn edge_mcp(
 }
 
 fn edge_builder(selection: HudUiBuilderSelection) -> Value {
+    let before = selection_hash(&selection);
     let error = build_hud_ui_builder_readback(&selection).unwrap_err();
+    let after = selection_hash(&selection);
     json!({
-        "state_unchanged": true,
+        "before": {"selection_sha256": before},
+        "after": {"selection_sha256": after},
+        "state_unchanged": before == after,
         "error": error_report(&error)
     })
+}
+
+fn selection_hash(selection: &HudUiBuilderSelection) -> String {
+    sha256_hex(
+        &serde_json::to_vec(selection)
+            .expect("HUD UI builder selection must serialize for FSV edge hashing"),
+    )
 }
 
 fn strategy_selection() -> HudUiBuilderSelection {

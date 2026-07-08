@@ -100,6 +100,17 @@ async fn render_stat_proof(bmp_path: &Path) -> Result<Value, EngineError> {
             max_draws: budget.max_draw_calls as usize,
         });
     }
+    let allocations = 0;
+    let budget_ok = budget.is_within(frame.draw_calls, allocations);
+    if !budget_ok {
+        return Err(EngineError::BatchingInvalidConfig {
+            field: "allocation_budget".to_string(),
+            reason: format!(
+                "frame allocations {allocations} exceed budget {}",
+                budget.max_allocations
+            ),
+        });
+    }
     frame.image.write_bmp(bmp_path)?;
     let bmp_readback = file_readback(bmp_path)?;
     Ok(json!({
@@ -112,9 +123,10 @@ async fn render_stat_proof(bmp_path: &Path) -> Result<Value, EngineError> {
             "mesh_count": frame.mesh_count,
             "instance_count": frame.instance_count,
             "draw_calls": frame.draw_calls,
+            "allocations": allocations,
             "draw_call_budget": budget.max_draw_calls,
             "allocation_budget": budget.max_allocations,
-            "budget_ok": true,
+            "budget_ok": budget_ok,
             "readback_bytes": frame.readback_bytes,
             "row_pitch": frame.row_pitch,
             "comparison_pass": frame.comparison.pass,

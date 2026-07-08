@@ -143,6 +143,9 @@ fn abundance_call_matches_direct_source_readback() {
     .unwrap();
 
     assert!(readback.parity);
+    assert_eq!(readback.engine_surface, "litd-engine-calyx-mcp-loopback");
+    assert_eq!(readback.source_surface, "direct-calyx-mcp-loopback");
+    assert!(!readback.transport_independent);
     let payload = tool_payload(&readback.engine_response);
     assert_eq!(payload["n"], 0);
     assert_eq!(payload["materialized"], 0);
