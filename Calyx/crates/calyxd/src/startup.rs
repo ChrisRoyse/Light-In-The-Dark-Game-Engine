@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
@@ -58,6 +58,11 @@ pub(crate) async fn run_server(config_path: &Path, once: bool, audit_vram: bool)
         Ok(report) => report,
         Err(error) => return fatal(error),
     };
+    let registry_path = cfg.registry_path_resolved();
+    let registry_readback = match load_registry_for_startup(&registry_path) {
+        Ok(readback) => readback,
+        Err(error) => return fatal(error),
+    };
 
     let target = VerifyTarget {
         kind: TargetKind::Vault,
@@ -99,7 +104,7 @@ pub(crate) async fn run_server(config_path: &Path, once: bool, audit_vram: bool)
         Ok(server) => server,
         Err(error) => return fatal(error),
     };
-    let mcp_server = match build_mcp_server(&cfg) {
+    let mcp_server = match build_mcp_server(&cfg, Some(Arc::clone(&surface))) {
         Ok(server) => server,
         Err(error) => return fatal(error),
     };
@@ -131,13 +136,15 @@ pub(crate) async fn run_server(config_path: &Path, once: bool, audit_vram: bool)
     }
 
     println!(
-        "INFO calyxd {} starting device=\"{}\" vram_budget={}MiB metrics_bind={} mcp_bind={} vault={} learner_origin={}",
+        "INFO calyxd {} starting device=\"{}\" vram_budget={}MiB metrics_bind={} mcp_bind={} vault={} registry={} registry_lenses={} learner_origin={}",
         env!("CARGO_PKG_VERSION"),
         device.device_name,
         cfg.vram_budget_mib,
         metrics_addr,
         mcp_addr.as_deref().unwrap_or("disabled"),
         vault_path.display(),
+        registry_readback.path.display(),
+        registry_readback.lens_count,
         origin.is_some()
     );
     spawn_loop(
@@ -165,23 +172,41 @@ pub(crate) async fn run_server(config_path: &Path, once: bool, audit_vram: bool)
     }
 }
 
-fn build_mcp_server(cfg: &CalyxConfig) -> Result<Option<CalyxMcpServer>, DaemonError> {
-    match (cfg.mcp_bind_addr, cfg.mcp_mtls.as_ref()) {
-        (None, None) => return Ok(None),
-        (None, Some(_)) => {
+fn build_mcp_server(
+    cfg: &CalyxConfig,
+    metrics: Option<Arc<CalyxMetrics>>,
+) -> Result<Option<CalyxMcpServer>, DaemonError> {
+    match (
+        cfg.mcp_bind_addr,
+        cfg.mcp_mtls.as_ref(),
+        cfg.mcp_loopback_plaintext,
+    ) {
+        (None, None, false) => return Ok(None),
+        (None, None, true) => {
+            return Err(DaemonError::config_invalid(
+                "mcp_loopback_plaintext is enabled but mcp_bind_addr is missing; calyxd will not start MCP without an explicit loopback bind",
+            ));
+        }
+        (None, Some(_), _) => {
             return Err(DaemonError::config_invalid(
                 "mcp_mtls is configured but mcp_bind_addr is missing; calyxd will not start MCP without an explicit loopback bind",
             ));
         }
-        (Some(_), None) => {
+        (Some(_), None, false) => {
             return Err(DaemonError::tls_config_invalid(
-                "mcp_bind_addr is configured but mcp_mtls is missing; calyxd MCP requires mTLS",
+                "mcp_bind_addr is configured but neither mcp_mtls nor mcp_loopback_plaintext is enabled; choose exactly one MCP transport",
             ));
         }
-        (Some(_), Some(_)) => {}
+        (Some(_), None, true) => {}
+        (Some(_), Some(_), false) => {}
+        (Some(_), Some(_), true) => {
+            return Err(DaemonError::config_invalid(
+                "mcp_loopback_plaintext and mcp_mtls are mutually exclusive; choose exactly one MCP transport",
+            ));
+        }
     }
     let dispatcher = production_mcp_dispatcher()?;
-    CalyxMcpServer::from_config(cfg, dispatcher).map(Some)
+    CalyxMcpServer::from_config_with_metrics(cfg, dispatcher, metrics).map(Some)
 }
 
 fn production_mcp_dispatcher() -> Result<Arc<McpServer>, DaemonError> {
@@ -193,6 +218,54 @@ fn production_mcp_dispatcher() -> Result<Arc<McpServer>, DaemonError> {
         ))
     })?;
     Ok(Arc::new(dispatcher))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct RegistryStartupReadback {
+    path: PathBuf,
+    lens_count: usize,
+}
+
+fn load_registry_for_startup(path: &Path) -> Result<RegistryStartupReadback, DaemonError> {
+    let bytes = std::fs::read(path).map_err(|error| {
+        DaemonError::config_invalid(format!("read lens registry {}: {error}", path.display()))
+    })?;
+    let json: serde_json::Value = serde_json::from_slice(&bytes).map_err(|error| {
+        DaemonError::config_invalid(format!("parse lens registry {}: {error}", path.display()))
+    })?;
+    let lenses = json
+        .get("lenses")
+        .and_then(serde_json::Value::as_array)
+        .ok_or_else(|| {
+            DaemonError::config_invalid(format!(
+                "lens registry {} missing non-empty lenses array",
+                path.display()
+            ))
+        })?;
+    if lenses.is_empty() {
+        return Err(DaemonError::config_invalid(format!(
+            "lens registry {} has zero lenses",
+            path.display()
+        )));
+    }
+    for (index, lens) in lenses.iter().enumerate() {
+        for field in ["lens_id", "name", "runtime"] {
+            if !lens
+                .get(field)
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|value| !value.is_empty())
+            {
+                return Err(DaemonError::config_invalid(format!(
+                    "lens registry {} entry {index} missing non-empty {field}",
+                    path.display()
+                )));
+            }
+        }
+    }
+    Ok(RegistryStartupReadback {
+        path: path.to_path_buf(),
+        lens_count: lenses.len(),
+    })
 }
 
 fn run_servers(
@@ -257,6 +330,10 @@ pub(crate) fn validate_config(path: Option<&Path>) -> ExitCode {
             println!(
                 "calyxd: vault_path_resolved = {}",
                 config.vault_path_resolved().display()
+            );
+            println!(
+                "calyxd: registry_path_resolved = {}",
+                config.registry_path_resolved().display()
             );
             ExitCode::SUCCESS
         }
@@ -369,26 +446,79 @@ mod tests {
     }
 
     #[test]
+    fn load_registry_for_startup_counts_lenses() {
+        let dir = temp_dir("registry-counts-lenses");
+        let path = dir.join("registry.json");
+        std::fs::write(
+            &path,
+            r#"{"lenses":[{"lens_id":"a","name":"alpha","runtime":"onnx"},{"lens_id":"b","name":"beta","runtime":"algorithmic"}]}"#,
+        )
+        .unwrap();
+        let readback = load_registry_for_startup(&path).unwrap();
+        assert_eq!(readback.path, path);
+        assert_eq!(readback.lens_count, 2);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn load_registry_for_startup_fails_closed_on_missing_file() {
+        let dir = temp_dir("registry-missing");
+        let path = dir.join("missing.json");
+        let error = load_registry_for_startup(&path).unwrap_err();
+        assert_eq!(error.code(), "CALYX_DAEMON_CONFIG_INVALID");
+        assert!(error.to_string().contains("read lens registry"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn load_registry_for_startup_fails_closed_on_invalid_entry() {
+        let dir = temp_dir("registry-invalid-entry");
+        let path = dir.join("registry.json");
+        std::fs::write(
+            &path,
+            r#"{"lenses":[{"lens_id":"a","name":"","runtime":"onnx"}]}"#,
+        )
+        .unwrap();
+        let error = load_registry_for_startup(&path).unwrap_err();
+        assert_eq!(error.code(), "CALYX_DAEMON_CONFIG_INVALID");
+        assert!(error.to_string().contains("entry 0"));
+        assert!(error.to_string().contains("name"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn build_mcp_server_returns_none_when_unconfigured() {
         let cfg = config(None, None);
-        assert!(build_mcp_server(&cfg).unwrap().is_none());
+        assert!(build_mcp_server(&cfg, None).unwrap().is_none());
     }
 
     #[test]
     fn build_mcp_server_fails_closed_on_partial_config() {
         let missing_bind = config(None, Some(mtls_config("startup-missing-bind")));
-        let Err(error) = build_mcp_server(&missing_bind) else {
+        let Err(error) = build_mcp_server(&missing_bind, None) else {
             panic!("partial MCP config must fail closed when mcp_bind_addr is missing");
         };
         assert_eq!(error.code(), "CALYX_DAEMON_CONFIG_INVALID");
         assert!(error.to_string().contains("mcp_bind_addr"));
 
         let missing_mtls = config(Some("127.0.0.1:0".parse().unwrap()), None);
-        let Err(error) = build_mcp_server(&missing_mtls) else {
+        let Err(error) = build_mcp_server(&missing_mtls, None) else {
             panic!("partial MCP config must fail closed when mcp_mtls is missing");
         };
         assert_eq!(error.code(), "CALYX_TLS_CONFIG_INVALID");
         assert!(error.to_string().contains("mcp_mtls"));
+        assert!(error.to_string().contains("mcp_loopback_plaintext"));
+    }
+
+    #[test]
+    fn build_mcp_server_fails_closed_on_plaintext_without_bind() {
+        let mut cfg = config(None, None);
+        cfg.mcp_loopback_plaintext = true;
+        let Err(error) = build_mcp_server(&cfg, None) else {
+            panic!("plaintext MCP must require an explicit bind");
+        };
+        assert_eq!(error.code(), "CALYX_DAEMON_CONFIG_INVALID");
+        assert!(error.to_string().contains("mcp_bind_addr"));
     }
 
     #[test]
@@ -397,8 +527,20 @@ mod tests {
             Some("127.0.0.1:0".parse().unwrap()),
             Some(mtls_config("startup-bind")),
         );
-        let server = build_mcp_server(&cfg)
+        let server = build_mcp_server(&cfg, None)
             .expect("build MCP server")
+            .expect("MCP configured");
+        let addr = server.local_addr().unwrap();
+        assert!(addr.ip().is_loopback());
+        assert_ne!(addr.port(), 0);
+    }
+
+    #[test]
+    fn build_mcp_server_binds_loopback_plaintext_when_enabled() {
+        let mut cfg = config(Some("127.0.0.1:0".parse().unwrap()), None);
+        cfg.mcp_loopback_plaintext = true;
+        let server = build_mcp_server(&cfg, None)
+            .expect("build plaintext MCP server")
             .expect("MCP configured");
         let addr = server.local_addr().unwrap();
         assert!(addr.ip().is_loopback());
@@ -412,7 +554,9 @@ mod tests {
         CalyxConfig {
             bind_addr: "127.0.0.1:7700".parse().unwrap(),
             mcp_bind_addr,
+            mcp_loopback_plaintext: false,
             vault_path: "/v".into(),
+            registry_path: "/r".into(),
             vram_budget_mib: 8192,
             log_dir: "/l".into(),
             health_log_path: "/h".into(),
@@ -447,5 +591,14 @@ mod tests {
             },
             require_client_cert: true,
         }
+    }
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let id = NEXT_CERT.fetch_add(1, Ordering::SeqCst);
+        let dir =
+            std::env::temp_dir().join(format!("calyxd-startup-{name}-{}-{id}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
     }
 }

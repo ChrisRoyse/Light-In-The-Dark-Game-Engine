@@ -14,6 +14,7 @@ use litd_editor::{
     },
 };
 use litd_engine::{
+    calyx_json_store::{CalyxJsonStoreReadback, CalyxJsonStoreSpec, read_calyx_json_bytes},
     fsv_artifacts::begin_issue_run,
     game_package::{
         LITD_LOCK_IN_POLICY, LITD_QUICK_SHARE_SCHEMA, LITD_RUNTIME_ID, RuntimePackageEndpoint,
@@ -22,6 +23,12 @@ use litd_engine::{
 };
 use litd_hash::sha256_hex;
 use serde_json::json;
+
+const RUNTIME_STATE_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FCC";
+const RUNTIME_STATE_VAULT_PURPOSE: &[u8] = b"litd-game-runtime-state-issue1363";
+const RUNTIME_STATE_COLLECTION: &str = "litd_game_runtime_host";
+const RUNTIME_STATE_ROW: &[u8] = b"runtime/host_state/latest";
+const RUNTIME_STATE_COLUMN: &[u8] = b"state_json";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -59,9 +66,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             variable_name: "snd_unit_attack".to_string(),
         }],
     )?;
-    let record_path = run.run_dir().join("sound-assignment.ron");
+    let record_path = run.run_dir().join("sound-assignment-store");
     let runtime_path = run.run_dir().join("sound-assignment-runtime.ron");
     save_sound_editor_record(&record_path, &record)?;
+    let record_readback = litd_editor::sound_editor::load_sound_editor_record(&record_path)?;
+    if record_readback != record {
+        return Err("sound editor record Aster readback mismatch".into());
+    }
+    let record_readback_bytes = serde_json::to_vec_pretty(&record_readback)?;
     let sound_runtime = build_sound_editor_runtime(&record, Some("snd_unit_attack"), 0)?;
     fs::write(&runtime_path, to_stable_ron(&sound_runtime)?)?;
     let export = build_sound_editor_runtime_audio_export(&record, &package_root)?;
@@ -75,7 +87,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let edge_volume_clamp = edge_volume_clamp()?;
 
     let package_path = run.run_dir().join("issue737-audio.litdgame.json");
-    let state_path = run.run_dir().join("runtime-state.json");
+    let state_path = run.run_dir().join("runtime-state-store");
     let report_path = run.run_dir().join("manual-fsv-report.json");
     let package = package_value("issue737audio", &export)?;
     fs::write(&package_path, serde_json::to_vec_pretty(&package)?)?;
@@ -97,8 +109,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .into());
     }
-    let state_bytes = fs::read(&state_path)?;
-    let state: serde_json::Value = serde_json::from_slice(&state_bytes)?;
+    let state_readback = read_runtime_state_source(&state_path)?;
+    let state: serde_json::Value = serde_json::from_slice(&state_readback.bytes)?;
     let audio = state
         .get("audio")
         .ok_or("runtime state did not contain audio")?;
@@ -110,8 +122,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "sound_runtime_path": runtime_path,
             "package_path": package_path,
             "runtime_state_path": state_path,
+            "runtime_state_aster": {
+                "sha256": state_readback.sha256,
+                "bytes": state_readback.byte_len,
+                "seq": state_readback.seq,
+                "graph_rows": state_readback.graph_rows,
+                "collection": state_readback.collection,
+                "row_key": state_readback.row_key,
+                "column": state_readback.column,
+            },
             "wav_path": wav_path,
             "litd_game_stdout": String::from_utf8_lossy(&output.stdout),
+        },
+        "record_readback": {
+            "path": record_path,
+            "sha256": sha256_hex(&record_readback_bytes),
+            "bytes": record_readback_bytes.len(),
+            "matches_authored": record_readback == record,
         },
         "assignment": {
             "trigger_id": "trg_unit_attack",
@@ -151,7 +178,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         bytes.len(),
         sha256_hex(&bytes),
         state_path.display(),
-        sha256_hex(&state_bytes),
+        state_readback.sha256,
         wav_path.display(),
         file_sha256(&wav_path),
         String::from_utf8_lossy(&output.stdout).trim()
@@ -253,6 +280,29 @@ fn litd_game_bin() -> PathBuf {
         path.pop();
     }
     path.join(format!("litd-game{}", std::env::consts::EXE_SUFFIX))
+}
+
+fn read_runtime_state_source(
+    path: &Path,
+) -> Result<CalyxJsonStoreReadback, Box<dyn std::error::Error>> {
+    read_calyx_json_bytes(&runtime_state_spec(path))?.ok_or_else(|| {
+        format!(
+            "missing litd-game runtime state Aster row at {}",
+            path.display()
+        )
+        .into()
+    })
+}
+
+fn runtime_state_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir: path,
+        vault_id: RUNTIME_STATE_VAULT_ID,
+        purpose: RUNTIME_STATE_VAULT_PURPOSE,
+        collection: RUNTIME_STATE_COLLECTION,
+        row_key: RUNTIME_STATE_ROW,
+        column: RUNTIME_STATE_COLUMN,
+    }
 }
 
 fn file_sha256(path: &Path) -> String {

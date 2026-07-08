@@ -33,6 +33,10 @@ pub mod scope;
 pub mod scope_cache;
 pub mod scope_report;
 pub mod spectral_communities;
+pub mod structured_grounding_gap_report;
+pub mod structured_kernel_materialization;
+pub mod structured_multi_scope_kernel;
+pub mod structured_world_qa;
 pub mod summarize;
 pub mod temporal_kernel;
 pub mod vault_kernel;
@@ -87,7 +91,10 @@ pub use kernel::{
     GroundednessReport, Kernel, KernelParams, RecallReport, build_kernel_pipeline,
     build_kernel_pipeline_with_frequency, refine_kernel_with_recall_support,
 };
-pub use kernel_answer::{AnswerHop, AnswerPath, kernel_answer, kernel_answer_with_ledger};
+pub use kernel_answer::{
+    AnswerHop, AnswerPath, kernel_answer, kernel_answer_with_ledger,
+    kernel_answer_with_vault_ledger,
+};
 pub use kernel_graph::{
     KernelGraph, KernelGraphParams, KernelNodeScore, LpRoundParams, NodeScore,
     groundedness_distance, lp_round_kernel_graph, lp_round_kernel_graph_from_solution,
@@ -159,6 +166,29 @@ pub use spectral_communities::{
     InterCommunityBridgeCandidate, SPECTRAL_COMMUNITY_SCHEMA_VERSION, SpectralCentralityCandidate,
     SpectralCommunityMember, SpectralCommunityParams, SpectralCommunityReport,
     SpectralCommunitySummary, spectral_community_report,
+};
+pub use structured_grounding_gap_report::{
+    StructuredGroundingGapConfig, StructuredGroundingGapEntity, StructuredGroundingGapRow,
+    StructuredGroundingGapRun, StructuredGroundingGapZone,
+    materialize_structured_grounding_gap_report, read_structured_grounding_gap_report_at,
+    structured_grounding_gap_report_key,
+};
+pub use structured_kernel_materialization::{
+    StructuredGroundingKernelConfig, StructuredGroundingKernelIndex,
+    StructuredGroundingKernelProbe, StructuredGroundingKernelRow, StructuredGroundingKernelRun,
+    materialize_structured_grounding_kernel, read_structured_grounding_kernel_at,
+    structured_grounding_kernel_key,
+};
+pub use structured_multi_scope_kernel::{
+    StructuredMultiScopeKernelConfig, StructuredMultiScopeKernelRow, StructuredMultiScopeKernelRun,
+    StructuredScopeKernelRequest, StructuredScopeKernelRow,
+    materialize_structured_multi_scope_kernels, read_structured_multi_scope_kernel_at,
+    structured_multi_scope_kernel_key,
+};
+pub use structured_world_qa::{
+    StructuredWorldDefinition, StructuredWorldDefinitionTerm, StructuredWorldQaAnswer,
+    StructuredWorldQaConfig, StructuredWorldQaRow, StructuredWorldQaRun,
+    materialize_structured_world_qa, read_structured_world_qa_at, structured_world_qa_key,
 };
 pub use summarize::{
     CALYX_SCOPE_INVALID_TIME_WINDOW, CALYX_SUMMARIZE_EMPTY_SCOPE,

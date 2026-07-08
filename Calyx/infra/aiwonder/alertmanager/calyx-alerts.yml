@@ -13,6 +13,7 @@
 #   - guard FAR fires above 0.05, never at the 0.0 init value.
 #   - chain-verify fires immediately (for: 0m) — an unverifiable ledger is the
 #     alert, not a transient.
+#   - bridge error-rate fires only when real bridge requests and errors exist.
 groups:
   - name: calyx
     rules:
@@ -31,6 +32,29 @@ groups:
         annotations:
           summary: "Calyx ledger chain verification failed"
           description: "Ledger hash chain integrity check failed — possible data corruption"
+
+      - alert: CalyxMetricsEndpointDown
+        expr: up{job="calyxd"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "Calyx metrics endpoint down"
+          description: "Prometheus cannot scrape calyxd /metrics at {{ $labels.instance }}"
+
+      - alert: CalyxBridgeErrorRateHigh
+        expr: |
+          (
+            sum(rate(calyx_bridge_errors_total[5m])) by (operation)
+            /
+            sum(rate(calyx_bridge_requests_total[5m])) by (operation)
+          ) > 0.25
+          and on(operation)
+          sum(rate(calyx_bridge_requests_total[5m])) by (operation) > 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "Calyx bridge error rate high"
+          description: "Bridge operation {{ $labels.operation }} has error rate {{ $value | humanizePercentage }}"
 
       - alert: CalyxGuardFARDrift
         expr: calyx_guard_far > 0.05

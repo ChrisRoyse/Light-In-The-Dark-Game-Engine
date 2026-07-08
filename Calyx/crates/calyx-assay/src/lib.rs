@@ -2,6 +2,7 @@
 
 pub mod attribution;
 pub mod bayesian;
+pub mod bayesian_materialization;
 pub mod bootstrap;
 pub mod calibration;
 pub mod contract;
@@ -21,6 +22,7 @@ pub mod periodicity;
 pub mod projection;
 pub mod recurrence_anchor;
 pub mod recurrence_hazard;
+pub mod recurrence_schedule_materialization;
 pub mod resource_contract;
 mod samples;
 mod special_fn;
@@ -28,7 +30,9 @@ pub mod store;
 pub mod stratified;
 pub mod sufficiency;
 pub mod total_correlation;
+pub mod total_correlation_materialization;
 pub mod transfer_entropy;
+pub mod transfer_entropy_materialization;
 
 pub use attribution::{
     BitsReport, CALYX_ASSAY_INVALID_COVERAGE, CoverageMask, SlotAttribution, bits_report,
@@ -39,6 +43,13 @@ pub use bayesian::{
     CALYX_BAYES_INVALID_INTERVAL, DEFAULT_BAYES_PRIOR_ALPHA, DEFAULT_BAYES_PRIOR_BETA,
     GammaPoisson, bayesian_posterior_for_domain, bayesian_posterior_key, beta_bernoulli_for_domain,
     gamma_poisson_for_domain, persist_bayesian_posterior,
+};
+pub use bayesian_materialization::{
+    BAYES_EVENT_COUNT_SCALAR, BAYES_EXPOSURE_SCALAR, BAYES_FAILURE_COUNT_SCALAR,
+    BAYES_SUCCESS_COUNT_SCALAR, CALYX_BAYESIAN_POSTERIOR_INVALID_CONFIG,
+    CALYX_BAYESIAN_POSTERIOR_VERIFY_FAILED, StructuredBayesianObservations,
+    StructuredBayesianPosteriorConfig, StructuredBayesianPosteriorReport,
+    StructuredBayesianPosteriorRun, materialize_structured_bayesian_posterior,
 };
 pub use bootstrap::{
     BootstrapCi, BootstrapConfig, DEFAULT_BOOTSTRAP_RESAMPLES, DEFAULT_BOOTSTRAP_SEED,
@@ -113,6 +124,12 @@ pub use recurrence_hazard::{
     inter_event_hazard_from_series, inter_event_hazard_with_alpha, recurrence_rate_cusum,
     recurrence_rate_cusum_from_series, recurrence_rate_cusum_with_config,
 };
+pub use recurrence_schedule_materialization::{
+    CALYX_RECURRENCE_SCHEDULE_INVALID_CONFIG, CALYX_RECURRENCE_SCHEDULE_VERIFY_FAILED,
+    StructuredRecurrenceScheduleConfig, StructuredRecurrenceScheduleRun,
+    StructuredRecurrenceScheduleSeries, StructuredRecurrenceScheduleSeriesRow,
+    materialize_structured_recurrence_schedule,
+};
 pub use resource_contract::{
     CALYX_ASSAY_INVALID_RESOURCE, CALYX_ASSAY_RESOURCE_BUDGET_EXCEEDED, PanelAdmissionCandidate,
     PanelLensDecision, PanelPackingReport, PanelResourceBudget, ResourceAwareAdmissionDecision,
@@ -134,11 +151,21 @@ pub use total_correlation::{
     interaction_information_with_config, min_quorum_tc, n_eff_from_tc, total_correlation,
     total_correlation_with_config,
 };
+pub use total_correlation_materialization::{
+    CALYX_II_INVALID_CONFIG, CALYX_II_VERIFY_FAILED, StructuredInteractionInformationConfig,
+    StructuredInteractionInformationRun, StructuredInteractionInformationTriple,
+    materialize_structured_interaction_information,
+};
 pub use transfer_entropy::{
     CALYX_TE_INSUFFICIENT_SAMPLES, DEFAULT_TE_BOOTSTRAP_RESAMPLES, DEFAULT_TE_BOOTSTRAP_SEED,
     DEFAULT_TE_K, DEFAULT_TE_LAGS, DEFAULT_TE_WINDOW, Direction, MIN_TE_QUORUM, RecurrenceStream,
     TEResult, Timestamp, TransferEntropyConfig, max_transfer_entropy_lag, transfer_entropy,
     transfer_entropy_sweep, transfer_entropy_sweep_with_config, transfer_entropy_with_config,
+};
+pub use transfer_entropy_materialization::{
+    CALYX_TE_INVALID_CONFIG, CALYX_TE_VERIFY_FAILED, StructuredTransferEntropyConfig,
+    StructuredTransferEntropyPair, StructuredTransferEntropyPairRow, StructuredTransferEntropyRun,
+    materialize_structured_transfer_entropy,
 };
 
 #[cfg(test)]

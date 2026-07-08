@@ -61,6 +61,7 @@ impl EguiEditorRenderer {
         let instance = wgpu::Instance::new(&engine_instance_descriptor());
         let surface = instance.create_surface(window.clone())?;
         let context = GpuContext::new_for_surface(instance, &surface).await?;
+        info!("editor renderer configuring surface");
         let mut config = surface
             .get_default_config(context.adapter(), size.width, size.height)
             .ok_or(EngineError::NoSurfaceConfig {
@@ -69,6 +70,12 @@ impl EguiEditorRenderer {
             })?;
         config.format = preferred_egui_surface_format(&surface, context.adapter())?;
         surface.configure(context.device(), &config);
+        info!(
+            width = size.width,
+            height = size.height,
+            surface_format = ?config.format,
+            "editor renderer surface configured"
+        );
 
         let egui_ctx = egui::Context::default();
         apply_editor_style(&egui_ctx);
@@ -87,16 +94,19 @@ impl EguiEditorRenderer {
             logical_surface_size_from_physical(size.width, size.height, pixels_per_point)?;
         let egui_renderer =
             Renderer::new(context.device(), config.format, RendererOptions::default());
+        info!("editor renderer loading world profile");
         let foliage_brush_store =
             litd_editor::asset_scene_foliage_brush::FoliageBrushStore::from_env()?;
         let asset_scene =
             load_editor_world_profile_with_foliage_brush_path(Some(foliage_brush_store.path()))?;
         let shell_scene_report = editor_shell_scene_report(&asset_scene.report)?;
+        info!("editor renderer initializing shell runtime");
         let shell = EditorShellRuntime::new_with_world_scene_report(
             logical_width,
             logical_height,
             &shell_scene_report,
         )?;
+        info!("editor renderer creating world renderer");
         context
             .device()
             .push_error_scope(wgpu::ErrorFilter::Validation);
@@ -108,12 +118,22 @@ impl EguiEditorRenderer {
             size.height,
             asset_scene.scene,
         )?;
-        if let Some(error) = context.device().pop_error_scope().await {
+        info!("editor renderer polling world renderer validation");
+        let validation = context.device().pop_error_scope();
+        context
+            .device()
+            .poll(wgpu::PollType::wait_indefinitely())
+            .map_err(|error| EngineError::EditorWorldRendererInvalidConfig {
+                field: "editor_world.wgpu_validation_poll".to_string(),
+                reason: format!("device poll failed: {error}"),
+            })?;
+        if let Some(error) = validation.await {
             return Err(EngineError::EditorWorldRendererInvalidConfig {
                 field: "editor_world.wgpu_validation".to_string(),
                 reason: error.to_string(),
             });
         }
+        info!("editor renderer world renderer validation passed");
 
         Ok(Self {
             window,
@@ -319,7 +339,15 @@ impl EguiEditorRenderer {
         self.context
             .queue()
             .submit(user_commands.into_iter().chain([encoder.finish()]));
-        if let Some(error) = pollster::block_on(self.context.device().pop_error_scope()) {
+        let validation = self.context.device().pop_error_scope();
+        self.context
+            .device()
+            .poll(wgpu::PollType::wait_indefinitely())
+            .map_err(|error| EngineError::EditorWorldRendererInvalidConfig {
+                field: "editor_world.frame_wgpu_validation_poll".to_string(),
+                reason: format!("device poll failed: {error}"),
+            })?;
+        if let Some(error) = pollster::block_on(validation) {
             return Err(EngineError::EditorWorldRendererInvalidConfig {
                 field: "editor_world.frame_wgpu_validation".to_string(),
                 reason: error.to_string(),

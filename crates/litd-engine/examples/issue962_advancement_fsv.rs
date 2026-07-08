@@ -1,0 +1,121 @@
+#[path = "issue962_advancement_fixture.rs"]
+mod issue962_advancement_fixture;
+
+use issue962_advancement_fixture::{
+    duplicate_learning_state, happy_input, happy_rules, insufficient_practices,
+    study_insufficient_points, train_attribute_cap_exceeded, unknown_ability_use,
+};
+use litd_engine::{
+    EngineError,
+    fsv_artifacts::begin_issue_run,
+    rpg::{AdvancementInput, AdvancementRules, apply_advancement_plan},
+};
+use serde_json::{Value, json};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    litd_engine::init_logging();
+    let run = begin_issue_run("issue962_ability_advancement")?;
+    let input = happy_input();
+    let rules = happy_rules();
+    let happy = apply_advancement_plan(&input, &rules)?;
+    let report = json!({
+        "schema": "litd.issue962.ability_advancement_fsv.v1",
+        "issue": 962,
+        "source_of_truth": {
+            "report_path": run.report_path().display().to_string(),
+            "latest_manifest_path": run.latest_manifest_path().display().to_string(),
+            "manual_gate": "Open this report through Synapse and inspect happy_path, expected_actuals, edges, and hashes against the saved source-of-truth file."
+        },
+        "research_sources": [
+            "https://wiki.carrionfields.net/game/newbie-in-depth",
+            "https://carrionfields.net/helpsearch.php?id=2535",
+            "https://github.com/Yuffster/CircleMUD/blob/master/lib/text/help/commands.hlp"
+        ],
+        "readme_references_reviewed": [
+            "docs/readme/GP03-combat.png",
+            "docs/readme/GP19-spellbook.png",
+            "docs/readme/GP20-talents.png"
+        ],
+        "sufficiency_argument": "The fixture covers the smallest #962 advancement loop that exercises every requested mechanism: WIS-based practice awards over two level gains, train-session awards, thief-style study point awards, study unlocking, practice gain from INT, improve-through-use, focused skill-learn bonus, level proficiency cap, stat training, vital training, and >=3 fail-loud edge classes. It excludes large class tables because #961 already proves catalog shape; this run proves the advancement state transitions.",
+        "expected_actuals": {
+            "levels_gained": 2,
+            "practice_per_level": 4,
+            "practice_awarded": 8,
+            "trains_awarded": 2,
+            "study_points_awarded": 4,
+            "level_proficiency_cap": 66,
+            "final_practices": 7,
+            "final_trains": 0,
+            "final_study_points": 1,
+            "final_dexterity": 18,
+            "final_mana": 112,
+            "final_cinder_bash_proficiency": 66,
+            "focused_skill_learn_bonus": 2,
+            "action_count": 5,
+            "edge_count": 5,
+            "error_code": "LITD-RPG-ADVANCEMENT-INVALID-CONFIG"
+        },
+        "happy_input_sha256": hash_json(&input)?,
+        "happy_rules_sha256": hash_json(&rules)?,
+        "happy_path": happy,
+        "edges": [
+            edge("duplicate_learning_state", duplicate_learning_state())?,
+            edge("insufficient_practices", insufficient_practices())?,
+            edge("train_attribute_cap_exceeded", train_attribute_cap_exceeded())?,
+            edge("unknown_ability_use", unknown_ability_use())?,
+            edge("study_insufficient_points", study_insufficient_points())?,
+        ],
+    });
+    let readback = run.write_report(&report)?;
+    println!(
+        "ISSUE962_ADVANCEMENT_FSV report={} bytes={} sha256={} practices={} trains={} study={} proficiency={} edges={}",
+        readback.path.display(),
+        readback.bytes.len(),
+        readback.sha256,
+        readback.json["happy_path"]["final_state"]["pools"]["practices"],
+        readback.json["happy_path"]["final_state"]["pools"]["trains"],
+        readback.json["happy_path"]["final_state"]["pools"]["study_points"],
+        readback.json["expected_actuals"]["final_cinder_bash_proficiency"],
+        readback.json["edges"]
+            .as_array()
+            .map(Vec::len)
+            .unwrap_or_default(),
+    );
+    Ok(())
+}
+
+fn edge(
+    case: &str,
+    (input, rules): (AdvancementInput, AdvancementRules),
+) -> Result<Value, EngineError> {
+    let before_input = hash_json(&input)?;
+    let before_rules = hash_json(&rules)?;
+    let error = match apply_advancement_plan(&input, &rules) {
+        Ok(_) => {
+            return Err(EngineError::RpgAdvancementInvalidConfig {
+                field: format!("edge.{case}"),
+                reason: "expected invalid advancement input to fail".to_string(),
+            });
+        }
+        Err(error) => error,
+    };
+    Ok(json!({
+        "case": case,
+        "before_input_sha256": before_input,
+        "after_input_sha256": hash_json(&input)?,
+        "before_rules_sha256": before_rules,
+        "after_rules_sha256": hash_json(&rules)?,
+        "state_unchanged": before_input == hash_json(&input)? && before_rules == hash_json(&rules)?,
+        "error_code": error.code(),
+        "error": error.to_string(),
+    }))
+}
+
+fn hash_json<T: serde::Serialize>(value: &T) -> Result<String, EngineError> {
+    serde_json::to_vec(value)
+        .map(|bytes| litd_hash::sha256_hex(&bytes))
+        .map_err(|error| EngineError::SerializationFailed {
+            format: "json",
+            reason: format!("serialize issue962 advancement FSV value: {error}"),
+        })
+}

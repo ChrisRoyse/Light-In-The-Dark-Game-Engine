@@ -12,9 +12,29 @@ use crate::{
     sim_replay::SimSnapshot,
 };
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PresentationEntityKind {
+    Unit,
+    Doodad,
+    Destructible,
+    Effect,
+}
+
+impl PresentationEntityKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Unit => "unit",
+            Self::Doodad => "doodad",
+            Self::Destructible => "destructible",
+            Self::Effect => "effect",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PresentationBodyStyle {
     pub body_id: SimBodyId,
+    pub entity_kind: PresentationEntityKind,
     pub mesh_id: String,
     pub material_id: String,
     pub half_extents: Vec3,
@@ -77,6 +97,7 @@ impl PresentationBodyStyle {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PresentationInstance {
     pub body_id: SimBodyId,
+    pub entity_kind: PresentationEntityKind,
     pub transform: Transform,
     pub velocity: Vec3,
     pub render_instance: RenderInstance,
@@ -96,6 +117,99 @@ impl PresentationFrame {
             .map(|instance| instance.render_instance.clone())
             .collect()
     }
+
+    pub fn lifecycle_diff_from(
+        &self,
+        previous: Option<&PresentationFrame>,
+    ) -> Result<PresentationLifecycleDiff, EngineError> {
+        diff_presentation_frames(previous, self)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PresentationLifecycleEntry {
+    pub body_id: SimBodyId,
+    pub entity_kind: PresentationEntityKind,
+    pub render_instance_id: u64,
+    pub mesh_id: String,
+    pub material_id: String,
+    pub transform: Transform,
+}
+
+impl PresentationLifecycleEntry {
+    fn from_instance(instance: &PresentationInstance) -> Self {
+        Self {
+            body_id: instance.body_id,
+            entity_kind: instance.entity_kind,
+            render_instance_id: instance.render_instance.id,
+            mesh_id: instance.render_instance.mesh_id.clone(),
+            material_id: instance.render_instance.material_id.clone(),
+            transform: instance.transform,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PresentationLifecycleDiff {
+    pub previous_tick: Option<u64>,
+    pub current_tick: u64,
+    pub created: Vec<PresentationLifecycleEntry>,
+    pub updated: Vec<PresentationLifecycleEntry>,
+    pub destroyed: Vec<PresentationLifecycleEntry>,
+}
+
+impl PresentationLifecycleDiff {
+    pub fn is_empty(&self) -> bool {
+        self.created.is_empty() && self.updated.is_empty() && self.destroyed.is_empty()
+    }
+
+    pub fn summary(&self) -> String {
+        format!(
+            "created={};updated={};destroyed={}",
+            self.created.len(),
+            self.updated.len(),
+            self.destroyed.len()
+        )
+    }
+}
+
+pub fn diff_presentation_frames(
+    previous: Option<&PresentationFrame>,
+    current: &PresentationFrame,
+) -> Result<PresentationLifecycleDiff, EngineError> {
+    validate_unique_instances("current", &current.instances)?;
+    let previous_tick = previous.map(|frame| frame.source_tick);
+    let mut previous_by_body = BTreeMap::new();
+    if let Some(previous) = previous {
+        validate_unique_instances("previous", &previous.instances)?;
+        for instance in &previous.instances {
+            previous_by_body.insert(instance.body_id.index(), instance);
+        }
+    }
+
+    let mut created = Vec::new();
+    let mut updated = Vec::new();
+    for instance in &current.instances {
+        match previous_by_body.remove(&instance.body_id.index()) {
+            None => created.push(PresentationLifecycleEntry::from_instance(instance)),
+            Some(previous) if previous != instance => {
+                updated.push(PresentationLifecycleEntry::from_instance(instance));
+            }
+            Some(_) => {}
+        }
+    }
+    let destroyed = previous_by_body
+        .values()
+        .map(|instance| PresentationLifecycleEntry::from_instance(instance))
+        .collect();
+
+    Ok(PresentationLifecycleDiff {
+        previous_tick,
+        current_tick: current.source_tick,
+        created,
+        updated,
+        destroyed,
+    })
 }
 
 pub fn extract_presentation_frame(
@@ -139,6 +253,7 @@ pub fn extract_presentation_frame(
         render_instance.validate(instances.len())?;
         instances.push(PresentationInstance {
             body_id: body.id,
+            entity_kind: style.entity_kind,
             transform: Transform::from_translation(translation),
             velocity,
             render_instance,
@@ -158,6 +273,22 @@ fn fixed_vec3_to_vec3(value: FixedVec3) -> Vec3 {
         value.y.to_f64() as f32,
         value.z.to_f64() as f32,
     )
+}
+
+fn validate_unique_instances(
+    label: &'static str,
+    instances: &[PresentationInstance],
+) -> Result<(), EngineError> {
+    let mut seen = BTreeMap::new();
+    for (index, instance) in instances.iter().enumerate() {
+        if seen.insert(instance.body_id.index(), ()).is_some() {
+            return invalid_presentation(
+                format!("lifecycle.{label}[{index}].body_id"),
+                "must be unique per frame",
+            );
+        }
+    }
+    Ok(())
 }
 
 fn invalid_presentation<T>(

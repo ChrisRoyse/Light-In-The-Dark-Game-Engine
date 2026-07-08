@@ -445,11 +445,15 @@ fn playtest_supports_all_rigs_and_mid_play_perspective_swap() {
 
 #[test]
 fn play_camera_rig_selection_persists_to_shell_state_file() {
-    let state_path = std::env::temp_dir().join(format!(
-        "litd-editor-play-rig-persistence-{}.json",
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let state_path = std::path::Path::new("tmp").join(format!(
+        "litd-editor-play-rig-persistence-{}-{unique}-aster",
         std::process::id()
     ));
-    let _ = std::fs::remove_file(&state_path);
+    let _ = std::fs::remove_dir_all(&state_path);
     println!("edge=rig_persistence before_exists={}", state_path.exists());
 
     let settings = UiRenderSettings {
@@ -465,7 +469,13 @@ fn play_camera_rig_selection_persists_to_shell_state_file() {
             PlayCameraRig::FirstPerson,
         )
         .unwrap();
-    let saved = std::fs::read_to_string(&state_path).unwrap();
+    let saved = String::from_utf8(
+        litd_editor::editor_state_store::EditorStateStore::new(state_path.clone())
+            .read_shell_state()
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
     assert!(saved.contains("\"schema_version\": 12"));
     assert!(saved.contains("\"command_keybindings\""));
     assert!(saved.contains("\"play_camera_rig\": \"FirstPerson\""));
@@ -481,7 +491,7 @@ fn play_camera_rig_selection_persists_to_shell_state_file() {
         state_path.display(),
         reader.play_camera_rig()
     );
-    let _ = std::fs::remove_file(&state_path);
+    let _ = std::fs::remove_dir_all(&state_path);
 }
 
 #[test]

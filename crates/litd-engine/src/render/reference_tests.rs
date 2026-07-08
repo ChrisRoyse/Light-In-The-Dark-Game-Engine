@@ -34,6 +34,37 @@ fn reference_scene_image_passes_visual_target_bands() {
 }
 
 #[test]
+fn reference_scene_edge_metric_is_resolution_stable() {
+    let canonical = reference_image_comparison(960, 540);
+    let full_hd = reference_image_comparison(1920, 1080);
+    let delta = (canonical.metrics.edge_contrast - full_hd.metrics.edge_contrast).abs();
+
+    assert!(canonical.pass, "{}", canonical.band_summary());
+    assert!(full_hd.pass, "{}", full_hd.band_summary());
+    assert!(delta <= 0.008, "edge metric drifted by {delta}");
+}
+
+#[test]
+fn flat_reference_image_fails_edge_contrast_band() {
+    let image = ReferenceSceneImage::from_rgba_pixels(
+        960,
+        540,
+        vec![[52, 52, 52, 255]; 960_usize * 540_usize],
+    )
+    .unwrap();
+    let comparison = compare_reference_scene_image(&image);
+    let edge = comparison
+        .bands
+        .iter()
+        .find(|band| band.name == "edge_contrast")
+        .unwrap();
+
+    assert!(!comparison.pass);
+    assert_eq!(edge.actual, 0.0);
+    assert!(!edge.pass);
+}
+
+#[test]
 fn invalid_reference_scene_size_fails_loud() {
     match build_reference_scene_plan(ReferenceSceneSettings {
         width: 0,
@@ -44,6 +75,12 @@ fn invalid_reference_scene_size_fails_loud() {
         }
         other => panic!("expected ReferenceSceneInvalidConfig, got {other:?}"),
     }
+}
+
+fn reference_image_comparison(width: u32, height: u32) -> ReferenceSceneComparison {
+    let plan = build_reference_scene_plan(ReferenceSceneSettings { width, height }).unwrap();
+    let image = render_reference_scene_image(&plan).unwrap();
+    compare_reference_scene_image(&image)
 }
 
 #[test]

@@ -64,52 +64,62 @@ pub(crate) fn prepare_manifest_runtime(spec: LensSpec) -> Result<PreparedRuntime
         LensRuntime::Onnx { .. } => {
             let lens = OnnxLens::from_lens_spec(&spec)?;
             let contract = lens.contract().clone();
-            Ok(prepared(lens, contract, spec))
+            let runtime_spec = registered_runtime_spec(spec, lens.lens_spec());
+            Ok(prepared(lens, contract, runtime_spec))
         }
         LensRuntime::OnnxColbert { .. } => {
             let lens = OnnxColbertLens::from_lens_spec(&spec)?;
             let contract = lens.contract().clone();
-            Ok(prepared(lens, contract, spec))
+            let runtime_spec = registered_runtime_spec(spec, lens.lens_spec());
+            Ok(prepared(lens, contract, runtime_spec))
         }
         LensRuntime::FastembedSparse { .. } => {
             let lens = FastembedSparseLens::from_lens_spec(&spec)?;
             let contract = lens.contract().clone();
-            Ok(prepared(lens, contract, spec))
+            let runtime_spec = registered_runtime_spec(spec, lens.lens_spec());
+            Ok(prepared(lens, contract, runtime_spec))
         }
         LensRuntime::FastembedBgem3 { .. } => {
             let lens = FastembedBgem3Lens::from_lens_spec(&spec)?;
             let contract = lens.contract().clone();
-            Ok(prepared(lens, contract, spec))
+            let runtime_spec = registered_runtime_spec(spec, lens.lens_spec());
+            Ok(prepared(lens, contract, runtime_spec))
         }
         LensRuntime::FastembedReranker { .. } => {
             let lens = FastembedRerankerLens::from_lens_spec(&spec)?;
             let contract = lens.contract().clone();
-            Ok(prepared(lens, contract, spec))
+            let runtime_spec = registered_runtime_spec(spec, lens.lens_spec());
+            Ok(prepared(lens, contract, runtime_spec))
         }
         LensRuntime::FastembedQwen3 { .. } => {
             let lens = FastembedQwen3Lens::from_lens_spec(&spec)?;
             let contract = lens.contract().clone();
-            Ok(prepared(lens, contract, spec))
+            let runtime_spec = registered_runtime_spec(spec, lens.lens_spec());
+            Ok(prepared(lens, contract, runtime_spec))
         }
         LensRuntime::CandleLocal { .. } => {
             let lens = CandleLens::from_lens_spec(&spec)?;
             let contract = lens.contract().clone();
-            Ok(prepared(lens, contract, spec))
+            let runtime_spec = registered_runtime_spec(spec, lens.lens_spec());
+            Ok(prepared(lens, contract, runtime_spec))
         }
         LensRuntime::StaticLookup { .. } => {
             let lens = StaticLookupLens::from_lens_spec(&spec)?;
             let contract = lens.contract().clone();
-            Ok(prepared(lens, contract, spec))
+            let runtime_spec = registered_runtime_spec(spec, lens.lens_spec());
+            Ok(prepared(lens, contract, runtime_spec))
         }
         LensRuntime::CommissionedEntityEmbedding { .. } => {
             let lens = CommissionedEntityEmbeddingLens::from_lens_spec(&spec)?;
             let contract = lens.contract().clone();
-            Ok(prepared(lens, contract, spec))
+            let runtime_spec = registered_runtime_spec(spec, lens.lens_spec().clone());
+            Ok(prepared(lens, contract, runtime_spec))
         }
         LensRuntime::MultimodalAdapter { .. } => {
             let lens = MultimodalAdapterLens::from_lens_spec(&spec)?;
             let contract = lens.contract();
-            Ok(prepared(lens, contract, spec))
+            let runtime_spec = registered_runtime_spec(spec, lens.lens_spec());
+            Ok(prepared(lens, contract, runtime_spec))
         }
         LensRuntime::TeiHttp { endpoint } => {
             let lens = TeiHttpLens::new(&spec.name, endpoint, spec.modality, dim(spec.output));
@@ -209,6 +219,26 @@ pub(crate) fn prepare_manifest_runtime(spec: LensSpec) -> Result<PreparedRuntime
     }
 }
 
+fn registered_runtime_spec(manifest_spec: LensSpec, runtime_spec: LensSpec) -> LensSpec {
+    LensSpec {
+        name: runtime_spec.name,
+        runtime: runtime_spec.runtime,
+        output: runtime_spec.output,
+        modality: runtime_spec.modality,
+        weights_sha256: runtime_spec.weights_sha256,
+        corpus_hash: runtime_spec.corpus_hash,
+        norm_policy: runtime_spec.norm_policy,
+        max_batch: runtime_spec.max_batch.or(manifest_spec.max_batch),
+        axis: runtime_spec.axis.or(manifest_spec.axis),
+        asymmetry: manifest_spec.asymmetry,
+        quant_default: manifest_spec.quant_default,
+        truncate_dim: manifest_spec.truncate_dim,
+        recall_delta: manifest_spec.recall_delta,
+        retrieval_only: manifest_spec.retrieval_only,
+        excluded_from_dedup: manifest_spec.excluded_from_dedup,
+    }
+}
+
 fn prepared<L>(lens: L, contract: FrozenLensContract, spec: LensSpec) -> PreparedRuntimeLens
 where
     L: Lens + 'static,
@@ -275,6 +305,83 @@ pub(crate) fn slot_norm(vector: &SlotVector) -> f32 {
             .sum::<f32>()
             .sqrt(),
         SlotVector::Absent { .. } => 0.0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use calyx_core::{Asymmetry, QuantPolicy, SlotId};
+
+    use super::*;
+
+    #[test]
+    fn registered_runtime_spec_preserves_manifest_policy_metadata() {
+        let manifest_spec = LensSpec {
+            name: "manifest".to_string(),
+            runtime: LensRuntime::Onnx {
+                model_id: "manifest-model".to_string(),
+                files: vec![PathBuf::from("manifest.onnx")],
+            },
+            output: SlotShape::Dense(384),
+            modality: Modality::Text,
+            weights_sha256: [0x11; 32],
+            corpus_hash: [0x22; 32],
+            norm_policy: NormPolicy::Finite,
+            max_batch: Some(7),
+            axis: Some("manifest-axis".to_string()),
+            asymmetry: Asymmetry::Dual {
+                a: SlotId(1),
+                b: SlotId(2),
+            },
+            quant_default: QuantPolicy::Float8,
+            truncate_dim: Some(256),
+            recall_delta: 0.07,
+            retrieval_only: true,
+            excluded_from_dedup: true,
+        };
+        let runtime_spec = LensSpec {
+            name: "runtime".to_string(),
+            runtime: LensRuntime::Onnx {
+                model_id: "runtime-model".to_string(),
+                files: vec![PathBuf::from("runtime.onnx")],
+            },
+            output: SlotShape::Dense(768),
+            modality: Modality::Text,
+            weights_sha256: [0x33; 32],
+            corpus_hash: [0x44; 32],
+            norm_policy: NormPolicy::unit(),
+            max_batch: Some(11),
+            axis: None,
+            asymmetry: Asymmetry::None,
+            quant_default: QuantPolicy::turboquant_default(),
+            truncate_dim: None,
+            recall_delta: 0.02,
+            retrieval_only: false,
+            excluded_from_dedup: false,
+        };
+
+        let registered = registered_runtime_spec(manifest_spec, runtime_spec);
+
+        assert_eq!(registered.name, "runtime");
+        assert_eq!(registered.output, SlotShape::Dense(768));
+        assert_eq!(registered.weights_sha256, [0x33; 32]);
+        assert_eq!(registered.corpus_hash, [0x44; 32]);
+        assert_eq!(registered.norm_policy, NormPolicy::unit());
+        assert_eq!(registered.max_batch, Some(11));
+        assert_eq!(registered.axis.as_deref(), Some("manifest-axis"));
+        assert!(matches!(registered.asymmetry, Asymmetry::Dual { .. }));
+        assert_eq!(registered.quant_default, QuantPolicy::Float8);
+        assert_eq!(registered.truncate_dim, Some(256));
+        assert_eq!(registered.recall_delta, 0.07);
+        assert!(registered.retrieval_only);
+        assert!(registered.excluded_from_dedup);
+        assert!(matches!(
+            registered.runtime,
+            LensRuntime::Onnx { ref model_id, ref files }
+                if model_id == "runtime-model" && files == &vec![PathBuf::from("runtime.onnx")]
+        ));
     }
 }
 

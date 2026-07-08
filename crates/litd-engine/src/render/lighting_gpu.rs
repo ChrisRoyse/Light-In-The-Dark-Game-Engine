@@ -15,8 +15,8 @@ use lighting_gpu_wgpu::*;
 use crate::{EngineError, gpu::GpuContext, math::Vec3};
 
 use super::{
-    ClusterGrid, ClusteredLightAssignment, FORWARD_PLUS_WGSL, LightKind, RenderLight,
-    cluster_lights,
+    AmbientLight, ClusterGrid, ClusteredLightAssignment, FORWARD_PLUS_WGSL, LightKind, LightingRig,
+    RenderLight, cluster_lights,
 };
 
 const MIN_TARGET_WIDTH: u32 = 64;
@@ -54,6 +54,12 @@ struct LightRecordGpu {
     direction_kind: [f32; 4],
     color_intensity: [f32; 4],
     spot_angles: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Pod, Zeroable)]
+struct AmbientLightGpu {
+    color_intensity: [f32; 4],
 }
 
 #[repr(C)]
@@ -98,6 +104,10 @@ pub struct ForwardPlusGpuStats {
     pub cluster_count: usize,
     pub light_count: usize,
     pub directional_light_count: usize,
+    pub ambient_name: String,
+    pub ambient_color: Vec3,
+    pub ambient_intensity: f32,
+    pub ambient_contribution: Vec3,
     pub max_lights_per_cluster: usize,
     pub cpu_total_light_refs: usize,
     pub gpu_total_light_refs: usize,
@@ -121,9 +131,19 @@ pub async fn render_forward_plus_lighting_gpu(
     grid: ClusterGrid,
     lights: &[RenderLight],
 ) -> Result<ForwardPlusGpuFrame, EngineError> {
-    validate(settings, grid, lights)?;
+    let rig = LightingRig::from_lights(lights)?;
     let context = GpuContext::new_headless().await?;
-    render_forward_plus_lighting_gpu_with_context(&context, settings, grid, lights).await
+    render_forward_plus_lighting_rig_gpu_with_context(&context, settings, grid, &rig).await
+}
+
+pub async fn render_forward_plus_lighting_rig_gpu(
+    settings: ForwardPlusGpuSettings,
+    grid: ClusterGrid,
+    rig: &LightingRig,
+) -> Result<ForwardPlusGpuFrame, EngineError> {
+    validate(settings, grid, rig)?;
+    let context = GpuContext::new_headless().await?;
+    render_forward_plus_lighting_rig_gpu_with_context(&context, settings, grid, rig).await
 }
 
 pub async fn render_forward_plus_lighting_gpu_with_context(
@@ -132,7 +152,18 @@ pub async fn render_forward_plus_lighting_gpu_with_context(
     grid: ClusterGrid,
     lights: &[RenderLight],
 ) -> Result<ForwardPlusGpuFrame, EngineError> {
-    validate(settings, grid, lights)?;
+    let rig = LightingRig::from_lights(lights)?;
+    render_forward_plus_lighting_rig_gpu_with_context(context, settings, grid, &rig).await
+}
+
+pub async fn render_forward_plus_lighting_rig_gpu_with_context(
+    context: &GpuContext,
+    settings: ForwardPlusGpuSettings,
+    grid: ClusterGrid,
+    rig: &LightingRig,
+) -> Result<ForwardPlusGpuFrame, EngineError> {
+    validate(settings, grid, rig)?;
+    let lights = &rig.lights;
     let assignment = cluster_lights(grid, lights)?;
     let device = context.device();
     let queue = context.queue();
@@ -142,6 +173,7 @@ pub async fn render_forward_plus_lighting_gpu_with_context(
     let params = params(settings, grid, lights.len(), cluster_count)?;
     let bounds = cluster_bounds(grid, cluster_count)?;
     let light_records = light_records(lights);
+    let ambient_record = ambient_record(&rig.ambient);
 
     let params_buffer = buffer_init(
         device,
@@ -160,6 +192,12 @@ pub async fn render_forward_plus_lighting_gpu_with_context(
         "litd-forward-plus-lights",
         bytemuck::cast_slice(&light_records),
         wgpu::BufferUsages::STORAGE,
+    );
+    let ambient_buffer = buffer_init(
+        device,
+        "litd-forward-plus-ambient",
+        bytemuck::bytes_of(&ambient_record),
+        wgpu::BufferUsages::UNIFORM,
     );
     let headers_buffer = buffer_init(
         device,
@@ -208,6 +246,7 @@ pub async fn render_forward_plus_lighting_gpu_with_context(
         &render_layout,
         &params_buffer,
         &lights_buffer,
+        &ambient_buffer,
         &headers_buffer,
         &indices_buffer,
     );
@@ -292,6 +331,7 @@ pub async fn render_forward_plus_lighting_gpu_with_context(
         settings,
         format,
         &assignment,
+        &rig.ambient,
         lights.len(),
         &gpu_refs,
         gpu_refs_summary,

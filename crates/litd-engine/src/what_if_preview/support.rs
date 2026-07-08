@@ -78,6 +78,10 @@ pub(super) fn map_oracle_rejection(error: &OracleError) -> WhatIfPreviewRejectio
         OracleError::LedgerWriteFailure => WhatIfPreviewRejectionReason::LedgerWriteFailure,
         OracleError::FlakyAnchor { .. }
         | OracleError::SlotConflict { .. }
+        | OracleError::MechanicNotFound { .. }
+        | OracleError::MechanicGraphInvalid { .. }
+        | OracleError::ArtifactCodec { .. }
+        | OracleError::ReadinessInvalidInput { .. }
         | OracleError::AssayFailure { .. } => WhatIfPreviewRejectionReason::OracleOperationFailed,
     }
 }

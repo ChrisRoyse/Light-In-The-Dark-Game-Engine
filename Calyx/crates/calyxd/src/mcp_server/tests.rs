@@ -5,6 +5,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use calyx_core::TlsConfig;
 use rcgen::{CertifiedKey, generate_simple_self_signed};
 
+use crate::metrics::{CalyxMetrics, ChainVerifyMetrics};
+
 static NEXT_MTLS_ID: AtomicU64 = AtomicU64::new(0);
 
 fn dispatcher() -> Arc<McpServer> {
@@ -60,11 +62,32 @@ fn bind_accepts_ipv6_loopback() {
 }
 
 #[test]
-fn from_config_requires_mtls_block() {
+fn plaintext_bind_refuses_non_loopback_address() {
+    let Err(error) =
+        CalyxMcpServer::bind_loopback_plaintext("0.0.0.0:7700".parse().unwrap(), dispatcher())
+    else {
+        panic!("non-loopback plaintext bind must fail");
+    };
+    assert_eq!(error.code(), "CALYX_DAEMON_BIND_FAILED");
+    assert!(error.to_string().contains("0.0.0.0:7700"));
+}
+
+#[test]
+fn plaintext_bind_accepts_ipv4_loopback() {
+    let server =
+        CalyxMcpServer::bind_loopback_plaintext("127.0.0.1:0".parse().unwrap(), dispatcher())
+            .unwrap();
+    assert!(server.local_addr().unwrap().ip().is_loopback());
+}
+
+#[test]
+fn from_config_requires_mcp_transport() {
     let cfg = CalyxConfig {
         bind_addr: "127.0.0.1:7700".parse().unwrap(),
         mcp_bind_addr: Some("127.0.0.1:0".parse().unwrap()),
+        mcp_loopback_plaintext: false,
         vault_path: "/v".into(),
+        registry_path: "/r".into(),
         vram_budget_mib: 8192,
         log_dir: "/l".into(),
         health_log_path: "/h".into(),
@@ -74,10 +97,11 @@ fn from_config_requires_mtls_block() {
         learner_origin: None,
     };
     let Err(error) = CalyxMcpServer::from_config(&cfg, dispatcher()) else {
-        panic!("from_config must require mcp_mtls");
+        panic!("from_config must require an MCP transport");
     };
     assert_eq!(error.code(), "CALYX_TLS_CONFIG_INVALID");
     assert!(error.to_string().contains("mcp_mtls"));
+    assert!(error.to_string().contains("mcp_loopback_plaintext"));
 }
 
 #[test]
@@ -85,7 +109,9 @@ fn from_config_requires_mcp_bind_addr() {
     let cfg = CalyxConfig {
         bind_addr: "127.0.0.1:7700".parse().unwrap(),
         mcp_bind_addr: None,
+        mcp_loopback_plaintext: false,
         vault_path: "/v".into(),
+        registry_path: "/r".into(),
         vram_budget_mib: 8192,
         log_dir: "/l".into(),
         health_log_path: "/h".into(),
@@ -106,7 +132,9 @@ fn from_config_binds_when_mtls_present() {
     let cfg = CalyxConfig {
         bind_addr: "127.0.0.1:7700".parse().unwrap(),
         mcp_bind_addr: Some("127.0.0.1:0".parse().unwrap()),
+        mcp_loopback_plaintext: false,
         vault_path: "/v".into(),
+        registry_path: "/r".into(),
         vram_budget_mib: 8192,
         log_dir: "/l".into(),
         health_log_path: "/h".into(),
@@ -117,6 +145,49 @@ fn from_config_binds_when_mtls_present() {
     };
     let server = CalyxMcpServer::from_config(&cfg, dispatcher()).unwrap();
     assert!(server.local_addr().unwrap().ip().is_loopback());
+}
+
+#[test]
+fn from_config_binds_when_loopback_plaintext_enabled() {
+    let cfg = CalyxConfig {
+        bind_addr: "127.0.0.1:7700".parse().unwrap(),
+        mcp_bind_addr: Some("127.0.0.1:0".parse().unwrap()),
+        mcp_loopback_plaintext: true,
+        vault_path: "/v".into(),
+        registry_path: "/r".into(),
+        vram_budget_mib: 8192,
+        log_dir: "/l".into(),
+        health_log_path: "/h".into(),
+        tei_endpoints: Vec::new(),
+        healthcheck_timeout_secs: 30,
+        mcp_mtls: None,
+        learner_origin: None,
+    };
+    let server = CalyxMcpServer::from_config(&cfg, dispatcher()).unwrap();
+    assert!(server.local_addr().unwrap().ip().is_loopback());
+}
+
+#[test]
+fn from_config_rejects_ambiguous_mtls_and_plaintext() {
+    let cfg = CalyxConfig {
+        bind_addr: "127.0.0.1:7700".parse().unwrap(),
+        mcp_bind_addr: Some("127.0.0.1:0".parse().unwrap()),
+        mcp_loopback_plaintext: true,
+        vault_path: "/v".into(),
+        registry_path: "/r".into(),
+        vram_budget_mib: 8192,
+        log_dir: "/l".into(),
+        health_log_path: "/h".into(),
+        tei_endpoints: Vec::new(),
+        healthcheck_timeout_secs: 30,
+        mcp_mtls: Some(mtls_config()),
+        learner_origin: None,
+    };
+    let Err(error) = CalyxMcpServer::from_config(&cfg, dispatcher()) else {
+        panic!("ambiguous MCP transport must fail closed");
+    };
+    assert_eq!(error.code(), "CALYX_DAEMON_CONFIG_INVALID");
+    assert!(error.to_string().contains("mutually exclusive"));
 }
 
 #[test]
@@ -171,4 +242,69 @@ fn read_frame_rejects_truncated_body() {
     let mut cursor = Cursor::new(bytes);
     let error = read_frame(&mut cursor).unwrap_err();
     assert!(error.contains("frame body"));
+}
+
+#[test]
+fn serve_stream_records_bridge_success_and_error_metrics() {
+    let metrics = metrics();
+    let dispatcher = dispatcher();
+    let authn = AuthN::InProcess {
+        host_app_id: "calyxd-mcp-observability-test".to_string(),
+    };
+
+    let mut ok_stream = Cursor::new(framed(br#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#));
+    serve_stream(
+        &mut ok_stream,
+        &dispatcher,
+        Some(&authn),
+        Some(metrics.as_ref()),
+    )
+    .expect("serve ok request");
+
+    let mut err_stream = Cursor::new(framed(
+        br#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"calyx.nope","arguments":{}}}"#,
+    ));
+    serve_stream(
+        &mut err_stream,
+        &dispatcher,
+        Some(&authn),
+        Some(metrics.as_ref()),
+    )
+    .expect("serve error request");
+
+    let text = metrics.encode_text().unwrap();
+    assert!(
+        text.contains("calyx_bridge_requests_total{operation=\"tools/list\",status=\"ok\"} 1"),
+        "{text}"
+    );
+    assert!(
+        text.contains("calyx_bridge_requests_total{operation=\"calyx.nope\",status=\"err\"} 1"),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "calyx_bridge_errors_total{error_code=\"CALYX_DAEMON_MCP_METHOD_NOT_FOUND\",operation=\"calyx.nope\"} 1"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "calyx_bridge_latency_seconds_count{operation=\"calyx.nope\",status=\"err\"} 1"
+        ),
+        "{text}"
+    );
+}
+
+fn framed(payload: &[u8]) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    write_frame(&mut bytes, payload).unwrap();
+    bytes
+}
+
+fn metrics() -> Arc<CalyxMetrics> {
+    let labels = vec!["/data/mcp-observability".to_string()];
+    Arc::new(CalyxMetrics::new(
+        Arc::new(ChainVerifyMetrics::new(&labels)),
+        &labels,
+    ))
 }

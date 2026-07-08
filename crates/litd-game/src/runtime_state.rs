@@ -4,8 +4,12 @@ use litd_engine::{
     EngineError,
     app::AppFrameStats,
     calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
+    determinism_boundary::{
+        DeterminismBoundarySnapshot, snapshot as determinism_boundary_snapshot,
+    },
     game_package::{RuntimePackageDocumentSummary, RuntimePackageReadback},
     input::InputStats,
+    performance_quality::GraphicsQualitySettings,
     render::{
         FrameStats, RendererInfo,
         editor_world::{EditorWorldCameraState, EditorWorldRenderEvidence},
@@ -41,7 +45,9 @@ pub struct RuntimeHostState {
     pub audio: Option<RuntimeAudioState>,
     pub input: RuntimeInputState,
     pub camera: Option<RuntimeCameraState>,
+    pub quality: Option<GraphicsQualitySettings>,
     pub counters: RuntimeCounterState,
+    pub determinism_boundary: DeterminismBoundarySnapshot,
     pub last_error: Option<String>,
 }
 
@@ -81,6 +87,8 @@ pub struct RuntimeRenderFrameState {
     pub draw_calls: u32,
     pub frame_ns: u128,
     pub clear_color: [f64; 4],
+    pub budget_max_draw_calls: u32,
+    pub budget_max_allocations: u32,
     pub budget_ok: bool,
 }
 
@@ -95,6 +103,8 @@ pub struct RuntimeRendererState {
     pub width: u32,
     pub height: u32,
     pub render_graph_passes: u32,
+    pub budget_max_draw_calls: u32,
+    pub budget_max_allocations: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -150,6 +160,7 @@ pub struct RuntimeHostStateParts<'a> {
     pub world: Option<&'a EditorWorldRenderEvidence>,
     pub audio: Option<&'a RuntimeAudioState>,
     pub camera: Option<EditorWorldCameraState>,
+    pub quality: Option<GraphicsQualitySettings>,
     pub last_error: Option<String>,
 }
 
@@ -171,7 +182,9 @@ pub fn build_runtime_host_state(parts: RuntimeHostStateParts<'_>) -> RuntimeHost
         audio: parts.audio.cloned(),
         input: RuntimeInputState::from(parts.input),
         camera: parts.camera.map(RuntimeCameraState::from),
+        quality: parts.quality,
         counters: parts.counters,
+        determinism_boundary: determinism_boundary_snapshot(),
         last_error: parts.last_error,
     }
 }
@@ -258,6 +271,8 @@ impl From<&FrameStats> for RuntimeRenderFrameState {
             draw_calls: stats.draw_calls,
             frame_ns: stats.frame_ns,
             clear_color: stats.clear_color,
+            budget_max_draw_calls: stats.budget.max_draw_calls,
+            budget_max_allocations: stats.budget.max_allocations,
             budget_ok: stats.budget_ok,
         }
     }
@@ -275,6 +290,8 @@ impl From<&RendererInfo> for RuntimeRendererState {
             width: info.width,
             height: info.height,
             render_graph_passes: info.render_graph_passes,
+            budget_max_draw_calls: info.budget.max_draw_calls,
+            budget_max_allocations: info.budget.max_allocations,
         }
     }
 }

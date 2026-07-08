@@ -44,6 +44,11 @@ pub enum EngineError {
     #[error("app runtime frame requested before module startup completed")]
     AppRuntimeNotStarted,
 
+    #[error(
+        "non-deterministic operation '{operation}' attempted inside deterministic hot path phase '{phase}'"
+    )]
+    DeterminismBoundaryViolation { phase: String, operation: String },
+
     #[error("audio config field {field} is invalid: {reason}")]
     AudioInvalidConfig { field: String, reason: String },
 
@@ -85,6 +90,12 @@ pub enum EngineError {
 
     #[error("logging config field {field} is invalid: {reason}")]
     LoggingInvalidConfig { field: String, reason: String },
+
+    #[error("animation field {field} is invalid: {reason}")]
+    AnimationInvalidConfig { field: String, reason: String },
+
+    #[error("physics field {field} is invalid: {reason}")]
+    PhysicsInvalidConfig { field: String, reason: String },
 
     #[error("forge compute config field {field} is invalid: {reason}")]
     ForgeInvalidConfig { field: String, reason: String },
@@ -333,6 +344,30 @@ pub enum EngineError {
 
     #[error("game package field {field} is invalid: {reason}")]
     GamePackageInvalidConfig { field: String, reason: String },
+
+    #[error("RPG stats field {field} is invalid: {reason}")]
+    RpgStatsInvalidConfig { field: String, reason: String },
+
+    #[error("RPG ability field {field} is invalid: {reason}")]
+    RpgAbilityInvalidConfig { field: String, reason: String },
+
+    #[error("RPG advancement field {field} is invalid: {reason}")]
+    RpgAdvancementInvalidConfig { field: String, reason: String },
+
+    #[error("RPG combat field {field} is invalid: {reason}")]
+    RpgCombatInvalidConfig { field: String, reason: String },
+
+    #[error("RPG theme field {field} is invalid: {reason}")]
+    RpgThemeInvalidConfig { field: String, reason: String },
+
+    #[error("RPG immortal field {field} is invalid: {reason}")]
+    RpgImmortalInvalidConfig { field: String, reason: String },
+
+    #[error("RPG faction-leader field {field} is invalid: {reason}")]
+    RpgFactionInvalidConfig { field: String, reason: String },
+
+    #[error("agent model tiering field {field} is invalid: {reason}")]
+    AgentModelTieringInvalidConfig { field: String, reason: String },
 
     #[error("PBR material factor {field}={value} is outside [{min}, {max}]")]
     PbrMaterialInvalidFactor {

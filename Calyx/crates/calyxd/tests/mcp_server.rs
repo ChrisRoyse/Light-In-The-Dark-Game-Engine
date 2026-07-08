@@ -24,6 +24,7 @@ use serde_json::{Value, json};
 /// Genuine arithmetic — the transport carries actual computed output, not a
 /// canned fixture.
 struct AdderTool;
+struct MutatingTool;
 
 impl Tool for AdderTool {
     fn def(&self) -> ToolDef {
@@ -64,6 +65,25 @@ impl Tool for AdderTool {
     }
 }
 
+impl Tool for MutatingTool {
+    fn def(&self) -> ToolDef {
+        ToolDef {
+            name: "mutating.probe".into(),
+            description: "requires authn and returns a deterministic payload".into(),
+            use_when: "you need to prove the transport attached a caller identity".into(),
+            input_schema: json!({"type": "object"}),
+        }
+    }
+
+    fn call(&self, _params: Value) -> ToolResult<Value> {
+        Ok(json!({"accepted": true}))
+    }
+
+    fn requires_authn(&self) -> bool {
+        true
+    }
+}
+
 #[derive(Clone)]
 struct TestIdentity {
     mtls: MtlsConfig,
@@ -99,6 +119,24 @@ fn boot_server() -> (
         server.run().expect("server run");
     });
     (addr, handle, join, identity)
+}
+
+fn boot_plaintext_server() -> (SocketAddr, ShutdownHandle, std::thread::JoinHandle<()>) {
+    let mut dispatcher = McpServer::new();
+    dispatcher
+        .register(Box::new(MutatingTool))
+        .expect("register mutating probe tool");
+    let server = CalyxMcpServer::bind_loopback_plaintext(
+        "127.0.0.1:0".parse().unwrap(),
+        Arc::new(dispatcher),
+    )
+    .unwrap();
+    let addr = server.local_addr().unwrap();
+    let handle = server.shutdown_handle().unwrap();
+    let join = std::thread::spawn(move || {
+        server.run().expect("server run");
+    });
+    (addr, handle, join)
 }
 
 fn test_identity() -> TestIdentity {
@@ -180,7 +218,7 @@ fn recv_frame(stream: &mut impl Read) -> Vec<u8> {
     body
 }
 
-fn round_trip(stream: &mut TlsClient, request: &Value) -> Value {
+fn round_trip<S: Read + Write>(stream: &mut S, request: &Value) -> Value {
     let bytes = serde_json::to_vec(request).unwrap();
     send_frame(stream, &bytes);
     let response = recv_frame(stream);
@@ -220,6 +258,36 @@ fn search_style_tool_call_round_trips_with_hand_computed_result() {
     let payload: Value = serde_json::from_str(text).unwrap();
     assert_eq!(payload["sum"], 4, "2 + 2 must equal 4 over the wire");
 
+    handle.shutdown();
+    join.join().unwrap();
+}
+
+#[test]
+fn loopback_plaintext_attaches_local_identity_for_mutating_tools() {
+    let (addr, handle, join) = boot_plaintext_server();
+    let mut client = TcpStream::connect(addr).unwrap();
+    client
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+
+    let init = round_trip(
+        &mut client,
+        &json!({"jsonrpc":"2.0","id":1,"method":"initialize"}),
+    );
+    assert_eq!(init["result"]["serverInfo"]["name"], "calyx-mcp");
+
+    let called = round_trip(
+        &mut client,
+        &json!({
+            "jsonrpc":"2.0","id":2,"method":"tools/call",
+            "params":{"name":"mutating.probe","arguments":{}}
+        }),
+    );
+    let text = called["result"]["content"][0]["text"].as_str().unwrap();
+    let payload: Value = serde_json::from_str(text).unwrap();
+    assert_eq!(payload["accepted"], true);
+
+    drop(client);
     handle.shutdown();
     join.join().unwrap();
 }

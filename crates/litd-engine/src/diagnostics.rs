@@ -47,6 +47,7 @@ impl EngineError {
             Self::DuplicateModule(_) => "LITD-APP-DUPLICATE-MODULE",
             Self::ModuleRegistrationClosed(_) => "LITD-APP-REGISTRATION-CLOSED",
             Self::AppRuntimeNotStarted => "LITD-APP-FRAME-BEFORE-START",
+            Self::DeterminismBoundaryViolation { .. } => "LITD-DETERMINISM-BOUNDARY-VIOLATION",
             Self::AudioInvalidConfig { .. } => "LITD-AUDIO-INVALID-CONFIG",
             Self::AudioBackendUnavailable { .. } => "LITD-AUDIO-BACKEND-UNAVAILABLE",
             Self::AudioOperationFailed { .. } => "LITD-AUDIO-OPERATION-FAILED",
@@ -57,6 +58,8 @@ impl EngineError {
             Self::ProfileReadbackMismatch { .. } => "LITD-PROFILE-READBACK-MISMATCH",
             Self::UnknownFailLoudProbe(_) => "LITD-FOUNDATION-UNKNOWN-FAIL-LOUD-PROBE",
             Self::LoggingInvalidConfig { .. } => "LITD-FOUNDATION-LOGGING-INVALID-CONFIG",
+            Self::AnimationInvalidConfig { .. } => "LITD-ANIMATION-INVALID-CONFIG",
+            Self::PhysicsInvalidConfig { .. } => "LITD-PHYSICS-INVALID-CONFIG",
             Self::ForgeInvalidConfig { .. } => "LITD-FORGE-INVALID-CONFIG",
             Self::ForgeBackendUnavailable { .. } => "LITD-FORGE-BACKEND-UNAVAILABLE",
             Self::ForgeOperationFailed { .. } => "LITD-FORGE-OPERATION-FAILED",
@@ -111,6 +114,16 @@ impl EngineError {
             Self::SerializedTypeMismatch { .. } => "LITD-REFLECT-TYPE-MISMATCH",
             Self::SerializedFingerprintMismatch { .. } => "LITD-REFLECT-FINGERPRINT-MISMATCH",
             Self::GamePackageInvalidConfig { .. } => "LITD-GAME-PACKAGE-INVALID-CONFIG",
+            Self::RpgStatsInvalidConfig { .. } => "LITD-RPG-STATS-INVALID-CONFIG",
+            Self::RpgAbilityInvalidConfig { .. } => "LITD-RPG-ABILITY-INVALID-CONFIG",
+            Self::RpgAdvancementInvalidConfig { .. } => "LITD-RPG-ADVANCEMENT-INVALID-CONFIG",
+            Self::RpgCombatInvalidConfig { .. } => "LITD-RPG-COMBAT-INVALID-CONFIG",
+            Self::RpgThemeInvalidConfig { .. } => "LITD-RPG-THEME-INVALID-CONFIG",
+            Self::RpgImmortalInvalidConfig { .. } => "LITD-RPG-IMMORTAL-INVALID-CONFIG",
+            Self::RpgFactionInvalidConfig { .. } => "LITD-RPG-FACTION-INVALID-CONFIG",
+            Self::AgentModelTieringInvalidConfig { .. } => {
+                "LITD-AI-AGENT-MODEL-TIERING-INVALID-CONFIG"
+            }
             Self::PbrMaterialInvalidFactor { .. } => "LITD-RENDER-PBR-INVALID-FACTOR",
             Self::PbrInvalidVector { .. } => "LITD-RENDER-PBR-INVALID-VECTOR",
             Self::ClusteredLightingInvalidConfig { .. } => {
@@ -192,6 +205,9 @@ impl EngineError {
             Self::AppRuntimeNotStarted => {
                 "Call AppRuntime::start successfully before requesting frames."
             }
+            Self::DeterminismBoundaryViolation { .. } => {
+                "Move the non-deterministic operation out of the hashed hot path, then pass a fingerprinted lowered artifact or fixed-point deterministic result into sim/render."
+            }
             Self::AudioInvalidConfig { .. } => {
                 "Reject the audio request, then provide a known bus, finite volume/pitch values, bounded tween durations, and readable local audio files."
             }
@@ -221,6 +237,12 @@ impl EngineError {
             }
             Self::LoggingInvalidConfig { .. } => {
                 "Use a writable local log path, create its parent directory, and initialize tracing exactly once at process startup."
+            }
+            Self::AnimationInvalidConfig { .. } => {
+                "Reject the animation asset or sample request, then reload real glTF skin, clip, joint, keyframe, and palette data from source of truth before submitting it to the renderer."
+            }
+            Self::PhysicsInvalidConfig { .. } => {
+                "Reject the physics request, then provide finite Rapier body, collider, joint, raycast, and scene-query inputs before stepping or querying the world."
             }
             Self::ForgeInvalidConfig { .. } => {
                 "Use explicit finite Forge tolerances, a supported quantization level, and a declared backend."
@@ -383,6 +405,18 @@ impl EngineError {
             }
             Self::GamePackageInvalidConfig { .. } => {
                 "Reject the package, verify the .litdgame path, LitD runtime id, lock-in policy, manifest fingerprint, and asset hashes, then rebuild through the editor package tool."
+            }
+            Self::RpgStatsInvalidConfig { .. }
+            | Self::RpgAbilityInvalidConfig { .. }
+            | Self::RpgAdvancementInvalidConfig { .. }
+            | Self::RpgCombatInvalidConfig { .. }
+            | Self::RpgThemeInvalidConfig { .. }
+            | Self::RpgImmortalInvalidConfig { .. }
+            | Self::RpgFactionInvalidConfig { .. } => {
+                "Reject invalid RPG data, then provide valid stats/abilities, gates, formulas, prerequisites, costs, timing, targets, and effects before runtime/editor/MCP use."
+            }
+            Self::AgentModelTieringInvalidConfig { .. } => {
+                "Fix the local agent model registry, role mapping, context budget, concurrency, warm-pool reservation, or VRAM budget before selecting an agent model."
             }
             Self::PbrMaterialInvalidFactor { .. } => {
                 "Clamp authoring UI controls to the valid PBR range before submitting material data."

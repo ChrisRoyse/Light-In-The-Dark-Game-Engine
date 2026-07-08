@@ -26,6 +26,7 @@ use crate::error::{CALYX_REACTIVE_QUEUE_FULL, CALYX_REACTIVE_REGISTRY_FULL, loom
 
 mod durable;
 mod engine;
+mod notifications;
 mod signals;
 mod subscription;
 
@@ -34,6 +35,7 @@ pub use durable::{
     reactive_audit_prefix, reactive_fired_key, reactive_row_key,
 };
 pub use engine::ReactiveEngine;
+pub use notifications::{ReactiveIngestNotificationReport, evaluate_post_ingest_notifications};
 pub use signals::{
     AgreementDriftSignals, AgreementDriftTracker, ReactiveSignalSet, RecurrenceSignals,
     WardNoveltySignals,

@@ -2,10 +2,12 @@
 
 pub mod adaptive_story_audio;
 pub mod agent_latency_budget;
+pub mod agent_object_binding;
 pub mod agent_skills;
 pub mod animation_catalog;
 pub mod asset_constellations;
 pub mod asset_lod;
+pub mod asset_manifest;
 pub mod asset_placement;
 pub mod asset_previewer;
 pub mod asset_products;
@@ -21,9 +23,11 @@ pub mod authoring;
 pub mod authoring_dedup_governance;
 pub mod capabilities;
 pub mod clipboard;
+pub mod computer_opponents;
 pub mod content_trust;
 pub mod edit_from_play;
 pub mod editor_commands;
+pub mod editor_intelligence_surfaces;
 pub mod editor_performance;
 pub mod editor_preferences;
 pub mod editor_state_store;
@@ -31,6 +35,7 @@ pub mod fsv_support;
 pub mod gltf_asset_import;
 pub mod gltf_validation;
 pub mod history;
+pub mod hud_ui_builder;
 pub mod human_loop;
 pub mod immersive_play;
 pub mod in_context_feedback;
@@ -52,6 +57,9 @@ pub mod mcp_trigger_tools;
 pub mod mcp_vfx_tools;
 pub mod mcp_world_tools;
 pub mod modules;
+pub mod object_editor;
+pub mod object_manager;
+pub mod offline_degradation;
 pub mod panels;
 pub mod placement_brush;
 pub mod play;
@@ -63,25 +71,33 @@ pub mod render_budget_governance;
 mod row_safe_ledger_id;
 pub mod scenario;
 pub mod scenario_availability;
+pub mod scene_composition;
+pub mod schema_forms;
 pub mod semantic_authoring_ops;
 pub mod shell;
 pub mod sound_editor;
 pub mod spatial_audio_emitters;
+pub mod starter_templates;
+pub mod structured_capability_coverage;
 pub mod temporal_content;
 pub mod terrain_advanced_tools;
+pub mod terrain_authoring;
 pub mod terrain_bulk_ops;
 mod terrain_bulk_types;
 pub mod terrain_heightmap;
 pub mod terrain_pathing;
 pub mod terrain_variation;
 pub mod texture_import;
+pub mod tower_defense_fsv;
 pub mod trigger_action_library;
 pub mod trigger_condition_library;
+pub mod trigger_editor;
 pub mod trigger_event_catalog;
 pub mod vfx_editor;
 pub mod vfx_library;
 pub mod vfx_text_generation;
 pub mod viewport_transform;
+pub mod wayfinding_authoring;
 pub mod world_content_coverage;
 pub mod world_creation;
 pub mod world_graph_navigation;
@@ -102,6 +118,10 @@ mod issue1360_calyx_state_tests;
 #[cfg(test)]
 #[path = "issue1362_calyx_state_tests.rs"]
 mod issue1362_calyx_state_tests;
+
+#[cfg(test)]
+#[path = "ashen_reach_cartography_tests.rs"]
+mod ashen_reach_cartography_tests;
 
 #[cfg(test)]
 #[path = "issue1363_side_store_tests.rs"]

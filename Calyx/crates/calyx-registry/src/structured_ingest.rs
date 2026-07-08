@@ -10,6 +10,7 @@ use calyx_ledger::{ActorId, PayloadBuilder, RedactionPolicy, SubjectId};
 use serde::Serialize;
 use serde_json::json;
 
+use crate::structured_anchor::extract_structured_anchors;
 use crate::{IngestMicrobatchController, IngestPanelReadout, Registry};
 
 pub const STRUCTURED_INGEST_ACTOR: &str = "calyx-registry-structured-ingest";
@@ -21,7 +22,17 @@ pub struct StructuredIngestCommit {
     pub input_count: usize,
     pub panel_version: u32,
     pub measured_slot_count: usize,
+    pub ledger_ref: Option<LedgerRef>,
     pub ledger_payload_blake3: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct StructuredMeasureReadout {
+    pub constellations: Vec<Constellation>,
+    pub readout: IngestPanelReadout,
+    pub input_count: usize,
+    pub panel_version: u32,
+    pub measured_slot_count: usize,
 }
 
 pub fn ingest_structured_records<C>(
@@ -32,6 +43,36 @@ pub fn ingest_structured_records<C>(
     admission: &IngestMicrobatchController,
     now_ms: u64,
 ) -> Result<StructuredIngestCommit>
+where
+    C: Clock,
+{
+    let measured = measure_structured_records(vault, panel, registry, records, admission, now_ms)?;
+    let payload = ledger_payload(panel, records, &measured.constellations)?;
+    let batch_commit = vault.put_batch_with_ingest_ledger_commit(
+        measured.constellations,
+        SubjectId::Query(blake3::hash(b"structured-ingest").as_bytes().to_vec()),
+        payload.clone(),
+        ActorId::Service(STRUCTURED_INGEST_ACTOR.to_string()),
+    )?;
+    Ok(StructuredIngestCommit {
+        ids: batch_commit.ids,
+        readout: measured.readout,
+        input_count: measured.input_count,
+        panel_version: measured.panel_version,
+        measured_slot_count: measured.measured_slot_count,
+        ledger_ref: batch_commit.ledger_ref,
+        ledger_payload_blake3: blake3::hash(&payload).to_hex().to_string(),
+    })
+}
+
+pub fn measure_structured_records<C>(
+    vault: &AsterVault<C>,
+    panel: &Panel,
+    registry: &Registry,
+    records: &[StructuredRecord],
+    admission: &IngestMicrobatchController,
+    now_ms: u64,
+) -> Result<StructuredMeasureReadout>
 where
     C: Clock,
 {
@@ -91,6 +132,26 @@ where
             "structured.panel_version".to_string(),
             panel.version.to_string(),
         );
+        let anchor_extraction = extract_structured_anchors(record)?;
+        metadata.insert(
+            "structured.anchor_count".to_string(),
+            anchor_extraction.anchors.len().to_string(),
+        );
+        if !anchor_extraction.anchors.is_empty() {
+            metadata.insert(
+                "structured.anchor_kinds".to_string(),
+                anchor_extraction
+                    .anchors
+                    .iter()
+                    .map(|anchor| anchor.kind.grounding_key())
+                    .collect::<Vec<_>>()
+                    .join(","),
+            );
+            metadata.insert(
+                "structured.anchor_groups".to_string(),
+                anchor_extraction.groups.join(","),
+            );
+        }
         constellations.push(Constellation {
             cx_id,
             vault_id: vault.vault_id(),
@@ -114,34 +175,26 @@ where
                 ),
             ]),
             metadata,
-            anchors: Vec::new(),
-            provenance: LedgerRef {
-                seq: vault.latest_seq().saturating_add(1),
-                hash: [0; 32],
-            },
             flags: CxFlags {
-                ungrounded: true,
+                ungrounded: anchor_extraction.anchors.is_empty(),
                 degraded: false,
                 novel_region: false,
                 redacted_input: false,
             },
+            anchors: anchor_extraction.anchors,
+            provenance: LedgerRef {
+                seq: vault.latest_seq().saturating_add(1),
+                hash: [0; 32],
+            },
         });
     }
 
-    let payload = ledger_payload(panel, records, &constellations)?;
-    let ids = vault.put_batch_with_ingest_ledger(
+    Ok(StructuredMeasureReadout {
         constellations,
-        SubjectId::Query(blake3::hash(b"structured-ingest").as_bytes().to_vec()),
-        payload.clone(),
-        ActorId::Service(STRUCTURED_INGEST_ACTOR.to_string()),
-    )?;
-    Ok(StructuredIngestCommit {
-        ids,
         readout,
         input_count: records.len(),
         panel_version: panel.version,
         measured_slot_count: active_slots.len(),
-        ledger_payload_blake3: blake3::hash(&payload).to_hex().to_string(),
     })
 }
 
@@ -462,6 +515,23 @@ fn ledger_payload(
                 records
                     .iter()
                     .map(|record| record.entity_type.as_str())
+                    .collect::<Vec<_>>()
+            ),
+        )
+        .insert_u64(
+            "anchor_count",
+            constellations
+                .iter()
+                .map(|cx| cx.anchors.len() as u64)
+                .sum::<u64>(),
+        )
+        .insert_value(
+            "anchor_kind",
+            json!(
+                constellations
+                    .iter()
+                    .flat_map(|cx| cx.anchors.iter())
+                    .map(|anchor| anchor.kind.grounding_key())
                     .collect::<Vec<_>>()
             ),
         )

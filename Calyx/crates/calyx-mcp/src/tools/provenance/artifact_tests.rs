@@ -4,7 +4,8 @@ use std::path::PathBuf;
 use std::sync::MutexGuard;
 
 use calyx_aster::ledger_view::AsterLedgerCfStore;
-use calyx_core::{AuthN, FixedClock};
+use calyx_aster::structured_lowering::{StructuredLoweringDraft, StructuredLoweringKind};
+use calyx_core::{AuthN, CxId, FixedClock};
 use calyx_ledger::{
     ActorId, CheckpointConfig, DefaultLedgerHook, EntryKind, LedgerAppender, LedgerCfStore,
     MemoryLedgerStore, SubjectId, VerifyResult, decode, verify_chain,
@@ -143,6 +144,73 @@ fn authored_artifact_reproduces_from_ledger_and_edges_fail_closed() {
             "ledger_rows": ledger_rows,
             "tampered_edge": tamper,
             "checkpoint_boundary_edge": checkpoint,
+        }),
+    );
+}
+
+#[test]
+fn structured_lowered_artifact_reproduces_through_mcp_tool() {
+    let env = TestEnv::new("issue1417");
+    let server = server();
+    call_ok(&server, 1, "calyx.create_vault", json!({"name": "v"}));
+    let resolved = super::core::resolve_requested_vault("v").unwrap();
+    let vault = super::core::open_vault(&resolved).unwrap();
+    let source = CxId::from_bytes([0x17; 16]);
+    let commit = vault
+        .materialize_structured_lowered_artifact(StructuredLoweringDraft {
+            kind: StructuredLoweringKind::Prediction,
+            domain: "gameplay".to_string(),
+            producer: "issue1417_mcp".to_string(),
+            source_cx_ids: vec![source],
+            source_fingerprints: vec!["mcp-source-1417".to_string()],
+            payload: json!({"event":"oracle.tick","t_hat":42}),
+        })
+        .unwrap();
+    let artifact_id = commit.record.artifact_id.clone();
+    let ledger_ref = commit.record.ledger_ref.clone();
+    drop(vault);
+
+    let reproduced = call_ok(
+        &server,
+        2,
+        "calyx.reproduce",
+        json!({"vault": "v", "answer_id": artifact_id}),
+    );
+    let missing = call_err(
+        &server,
+        3,
+        "calyx.reproduce",
+        json!({"vault": "v", "answer_id": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"}),
+    );
+    let vault_dir = only_vault_dir(&env.home);
+    let ledger_rows = ledger_rows(&vault_dir);
+
+    assert_eq!(reproduced["bit_parity"], true);
+    assert_eq!(
+        reproduced["payload_type"],
+        "calyx.structured_lowered_artifact.reproduce.v1"
+    );
+    assert_eq!(reproduced["ledger_seq"], ledger_ref.seq);
+    assert_eq!(
+        missing.data.as_ref().unwrap()["calyx_code"],
+        "CALYX_VAULT_ACCESS_DENIED"
+    );
+    write_fsv(
+        "issue1417-mcp-structured-reproduce-readback.json",
+        &json!({
+            "source_of_truth": "calyx.reproduce MCP output plus Aster Ledger CF rows for a structured lowered artifact",
+            "artifact_id": commit.record.artifact_id,
+            "ledger_ref": {
+                "seq": ledger_ref.seq,
+                "hash": hex(&ledger_ref.hash),
+            },
+            "reproduce": reproduced,
+            "missing_id": {
+                "jsonrpc_code": missing.code,
+                "message": missing.message,
+                "calyx_code": missing.data.as_ref().unwrap()["calyx_code"],
+            },
+            "ledger_rows": ledger_rows,
         }),
     );
 }

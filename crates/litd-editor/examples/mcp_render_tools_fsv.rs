@@ -9,7 +9,7 @@ use litd_editor::mcp_render_tools::{
 use litd_engine::{
     math::Vec3,
     render::{
-        lighting::{ClusterGrid, RenderLight},
+        lighting::{AmbientLight, ClusterGrid, RenderLight},
         post::PostProcessSettings,
     },
 };
@@ -207,6 +207,11 @@ fn sample_lighting() -> RenderLightingPlan {
             Vec3::new(8.0, 8.0, 12.0),
             8,
         ),
+        ambient: AmbientLight::new(
+            "ambient_moonlit_preview",
+            Vec3::new(0.050, 0.076, 0.120),
+            0.22,
+        ),
         lights: vec![
             RenderLight::directional("moon key", Vec3::new(-0.3, -0.8, -0.4), Vec3::ONE, 2.2),
             RenderLight::point(
@@ -263,6 +268,7 @@ fn sample_scene() -> RenderSceneComposition {
             placement_id: "placement.issue923.hero_helm".to_string(),
             asset_id: "asset.issue923.hero_helm".to_string(),
             layer_id: "layer.preview.props".to_string(),
+            parent_placement_id: None,
             translation: Vec3::new(0.0, 1.2, 0.0),
             rotation_y_rad: 0.75,
             scale: Vec3::splat(1.0),

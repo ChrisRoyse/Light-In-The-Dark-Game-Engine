@@ -34,6 +34,18 @@ fn logging_invalid_config_report_is_structured() {
 }
 
 #[test]
+fn animation_invalid_config_report_is_structured() {
+    let report = EngineError::AnimationInvalidConfig {
+        field: "animation.gpu_palette.joint_count".to_string(),
+        reason: "outside palette budget".to_string(),
+    }
+    .report();
+    assert_eq!(report.code, "LITD-ANIMATION-INVALID-CONFIG");
+    assert!(report.message.contains("joint_count"));
+    assert!(report.remediation.contains("glTF skin"));
+}
+
+#[test]
 fn invalid_surface_size_report_preserves_dimensions() {
     let report = EngineError::InvalidSurfaceSize {
         width: 0,

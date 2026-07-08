@@ -91,6 +91,10 @@ impl KernelIndex {
         &self.rows
     }
 
+    pub fn from_vector_rows(kernel_id: CxId, rows: Vec<KernelVectorRow>) -> Result<Self> {
+        Self::from_rows(kernel_id, rows)
+    }
+
     pub fn filter_to_nodes(&self, allowed_nodes: &BTreeSet<CxId>) -> Result<Self> {
         let rows = self
             .rows

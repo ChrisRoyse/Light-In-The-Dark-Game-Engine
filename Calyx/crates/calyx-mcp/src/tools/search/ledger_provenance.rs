@@ -3,7 +3,7 @@ use std::path::Path;
 
 use calyx_aster::ledger_view::AsterLedgerCfStore;
 use calyx_core::{CalyxError, CxId, LedgerRef};
-use calyx_ledger::{LedgerCfStore, SubjectId, VerifyResult, decode, verify_chain};
+use calyx_ledger::{EntryKind, LedgerCfStore, SubjectId, VerifyResult, decode, verify_chain};
 use calyx_sextant::{CALYX_SEXTANT_PROVENANCE_MISSING, sextant_error};
 
 use crate::server::ToolResult;
@@ -60,14 +60,57 @@ impl VerifiedSearchLedger {
             ))
             .into());
         }
-        if entry.subject != SubjectId::Cx(cx_id) {
-            return Err(CalyxError::ledger_corrupt(format!(
-                "search hit {cx_id} ledger seq {} subject mismatch",
-                expected.seq
-            ))
-            .into());
+        if entry.subject == SubjectId::Cx(cx_id) {
+            return Ok(expected);
         }
-        Ok(expected)
+        if entry.kind == EntryKind::Ingest && ingest_payload_covers_cx(entry, cx_id)? {
+            return Ok(expected);
+        }
+        Err(CalyxError::ledger_corrupt(format!(
+            "search hit {cx_id} ledger seq {} subject mismatch",
+            expected.seq
+        ))
+        .into())
+    }
+}
+
+fn ingest_payload_covers_cx(entry: &calyx_ledger::LedgerEntry, cx_id: CxId) -> ToolResult<bool> {
+    let payload: serde_json::Value = serde_json::from_slice(&entry.payload).map_err(|error| {
+        CalyxError::ledger_corrupt(format!(
+            "search hit {cx_id} ledger seq {} ingest payload is not JSON: {error}",
+            entry.seq
+        ))
+    })?;
+    let Some(value) = payload.get("cx_id") else {
+        return Err(CalyxError::ledger_corrupt(format!(
+            "search hit {cx_id} ledger seq {} ingest payload lacks cx_id",
+            entry.seq
+        ))
+        .into());
+    };
+    let wanted = cx_id.to_string();
+    match value {
+        serde_json::Value::String(id) => Ok(id == &wanted),
+        serde_json::Value::Array(ids) => {
+            for id in ids {
+                let Some(id) = id.as_str() else {
+                    return Err(CalyxError::ledger_corrupt(format!(
+                        "search hit {cx_id} ledger seq {} ingest payload cx_id list has non-string item",
+                        entry.seq
+                    ))
+                    .into());
+                };
+                if id == wanted {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        }
+        _ => Err(CalyxError::ledger_corrupt(format!(
+            "search hit {cx_id} ledger seq {} ingest payload cx_id is not string or list",
+            entry.seq
+        ))
+        .into()),
     }
 }
 

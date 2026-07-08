@@ -9,7 +9,8 @@ where
         let Some(durable) = &self.durable else {
             return f();
         };
-        let _commit_guard = crate::file_lock::FileLockGuard::acquire(&durable.commit_lock_path())?;
+        let _commit_guard =
+            crate::file_lock::FileLockGuard::try_acquire(&durable.commit_lock_path())?;
         if durable.durable_tip_seq()? > self.latest_seq() {
             self.refresh_from_durable()?;
         }
@@ -25,7 +26,7 @@ where
             .durable
             .as_ref()
             .map(|durable| {
-                crate::file_lock::FileLockGuard::acquire(&durable.recurrence_lock_path())
+                crate::file_lock::FileLockGuard::try_acquire(&durable.recurrence_lock_path())
             })
             .transpose()?;
         if self

@@ -3,8 +3,13 @@ use crate::sst::write_sst;
 use calyx_core::{CalyxError, Result, SlotId};
 use std::collections::BTreeSet;
 use std::env;
+use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
+
+pub const CALYX_HOT_PATH_ENV: &str = "CALYX_HOT_PATH";
+pub const CALYX_COLD_PATH_ENV: &str = "CALYX_COLD_PATH";
+pub const CALYX_HOME_ENV: &str = "CALYX_HOME";
 
 /// Hot/cold physical storage tier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,10 +61,17 @@ impl TieringPolicy {
         current_panel_version: u32,
     ) -> Self {
         Self::new(
-            tier_root("/zfs/hot/calyx", "hot"),
-            tier_root("/zfs/archive/calyx", "archive"),
+            tier_root(CALYX_HOT_PATH_ENV, "/zfs/hot/calyx", "data"),
+            tier_root(CALYX_COLD_PATH_ENV, "/zfs/archive/calyx", "archive"),
             active_slots,
             current_panel_version,
+        )
+    }
+
+    pub fn environment_roots() -> (PathBuf, PathBuf) {
+        (
+            tier_root(CALYX_HOT_PATH_ENV, "/zfs/hot/calyx", "data"),
+            tier_root(CALYX_COLD_PATH_ENV, "/zfs/archive/calyx", "archive"),
         )
     }
 
@@ -77,6 +89,24 @@ impl TieringPolicy {
         } else {
             vec![self.hot_root.clone(), self.archive_root.clone()]
         }
+    }
+
+    pub fn validate_roots(&self) -> Result<()> {
+        for tier_root in self.tier_roots() {
+            let metadata = fs::metadata(&tier_root).map_err(|error| {
+                CalyxError::disk_pressure(format!(
+                    "tier root is missing or unreadable: {} ({error})",
+                    tier_root.display()
+                ))
+            })?;
+            if !metadata.is_dir() {
+                return Err(CalyxError::disk_pressure(format!(
+                    "tier root is not a directory: {}",
+                    tier_root.display()
+                )));
+            }
+        }
+        Ok(())
     }
 
     pub fn place_current_cf(&self, cf: ColumnFamily) -> TierPlacement {
@@ -162,12 +192,29 @@ impl TieringPolicy {
     }
 }
 
-fn tier_root(zfs_path: &str, fallback_dir: &str) -> PathBuf {
+fn tier_root(env_var: &str, zfs_path: &str, fallback_dir: &str) -> PathBuf {
+    tier_root_from(
+        env::var_os(env_var),
+        env::var_os(CALYX_HOME_ENV),
+        zfs_path,
+        fallback_dir,
+    )
+}
+
+fn tier_root_from(
+    explicit: Option<OsString>,
+    calyx_home: Option<OsString>,
+    zfs_path: &str,
+    fallback_dir: &str,
+) -> PathBuf {
+    if let Some(path) = explicit.filter(|value| !value.is_empty()) {
+        return PathBuf::from(path);
+    }
     let zfs = PathBuf::from(zfs_path);
     if zfs.exists() {
         return zfs;
     }
-    env::var_os("CALYX_HOME")
+    calyx_home
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("/var/lib/calyx"))
         .join(fallback_dir)
@@ -180,4 +227,33 @@ pub struct TierWrite {
     pub path: PathBuf,
     pub bytes: u64,
     pub staging_parent: PathBuf,
+}
+
+#[cfg(test)]
+mod env_tests {
+    use super::*;
+
+    #[test]
+    fn explicit_env_path_wins_over_home_and_zfs() {
+        let root = tier_root_from(
+            Some(OsString::from("C:/calyx/data")),
+            Some(OsString::from("C:/ignored")),
+            "Z:/missing/zfs",
+            "data",
+        );
+
+        assert_eq!(root, PathBuf::from("C:/calyx/data"));
+    }
+
+    #[test]
+    fn home_fallback_uses_windows_local_data_names() {
+        let root = tier_root_from(
+            None,
+            Some(OsString::from("C:/calyx")),
+            "Z:/missing/zfs",
+            "data",
+        );
+
+        assert_eq!(root, PathBuf::from("C:/calyx").join("data"));
+    }
 }

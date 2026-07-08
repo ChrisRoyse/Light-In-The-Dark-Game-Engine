@@ -163,6 +163,7 @@ fn invalid_schema_probe(config: SimConfig) -> &'static str {
         next_body_id: 0,
         rng_state: 1,
         bodies: Vec::new(),
+        attack_events: Vec::new(),
         state_hash: 0,
     };
     match snapshot.restore::<1>() {

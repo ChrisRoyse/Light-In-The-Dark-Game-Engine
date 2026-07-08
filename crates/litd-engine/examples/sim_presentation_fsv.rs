@@ -6,7 +6,10 @@ use std::{
 use litd_engine::{
     EngineError,
     math::{Aabb, FixedVec3, Vec2, Vec3},
-    presentation::{PresentationBodyStyle, PresentationFrame, extract_presentation_frame},
+    presentation::{
+        PresentationBodyStyle, PresentationEntityKind, PresentationFrame,
+        extract_presentation_frame,
+    },
     render::batching::{BatchingSettings, Frustum, ScreenRect, build_batch_plan},
     sim::{FixedTickSim, SimBodyId, SimConfig},
     sim_replay::SimSnapshot,
@@ -184,6 +187,7 @@ fn style(
 ) -> PresentationBodyStyle {
     PresentationBodyStyle {
         body_id,
+        entity_kind: PresentationEntityKind::Unit,
         mesh_id: mesh_id.to_string(),
         material_id: material_id.to_string(),
         half_extents,

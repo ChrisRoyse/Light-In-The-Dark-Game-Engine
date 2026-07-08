@@ -4,6 +4,7 @@ use calyx_aster::collection::{
     TemporalPolicy, TenantId, TxnPolicy,
 };
 use calyx_aster::layers::KvLayer;
+use calyx_aster::structured_lowering::STRUCTURED_LOWERING_REPRODUCE_PAYLOAD_TYPE;
 use calyx_aster::vault::AsterVault;
 use calyx_core::CalyxError;
 use calyx_ledger::{
@@ -37,10 +38,41 @@ pub(super) fn reproduce(vault: &str, artifact_id: &str) -> ToolResult<ReproduceO
     let vault = core::open_vault(&resolved)?;
     let entries = core::ledger_entries(&resolved.path)?;
     let artifact_id = parse_answer_id(artifact_id)?;
+    if let Some(report) = reproduce_structured_lowered_artifact(&vault, &artifact_id)? {
+        return Ok(report);
+    }
     if let Some(report) = reproduce_authored_artifact(&vault, &entries, &artifact_id)? {
         return Ok(report);
     }
     reproduce_report(&entries, &artifact_id)
+}
+
+fn reproduce_structured_lowered_artifact(
+    vault: &AsterVault,
+    artifact_id: &[u8],
+) -> ToolResult<Option<ReproduceOut>> {
+    if artifact_id.len() != 32 {
+        return Ok(None);
+    }
+    let artifact_id = hex(artifact_id);
+    if vault
+        .get_structured_lowered_artifact(vault.latest_seq(), &artifact_id)?
+        .is_none()
+    {
+        return Ok(None);
+    }
+    let report = vault.reproduce_structured_lowered_artifact(vault.latest_seq(), &artifact_id)?;
+    Ok(Some(ReproduceOut {
+        bit_parity: report.bit_parity,
+        original_hash: report.original_hash,
+        reproduced_hash: report.reproduced_hash,
+        payload_type: STRUCTURED_LOWERING_REPRODUCE_PAYLOAD_TYPE,
+        artifact_id: report.artifact_id,
+        ledger_status: "intact",
+        source_commit_seq: Some(report.source_commit_seq),
+        ledger_seq: Some(report.ledger_ref.seq),
+        source_of_truth: "Aster Ledger CF hash-chain plus Aster Graph CF structured lowered artifact row read at the ledger commit seq",
+    }))
 }
 
 pub(super) fn reproduce_report(

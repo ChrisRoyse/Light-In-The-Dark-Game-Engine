@@ -8,7 +8,8 @@ pub use litd_editor_mcp::mcp_tools::{
     EXPECTED_CALYX_MCP_TOOLS, EngineCalyxMcpCallReadback, EngineCalyxMcpSurfaceManifest,
     EngineCalyxMcpSurfaceReport, EngineCalyxMcpToolBridge, McpDomainTool, McpDomainToolsetManifest,
     McpDomainToolsetReport, McpToolDomainGroup, McpToolKind, REQUIRED_CHILD_ISSUES,
-    REQUIRED_DOMAIN_IDS,
+    REQUIRED_DOMAIN_IDS, STRUCTURED_INTELLIGENCE_MCP_ISSUE, StructuredIntelligenceMcpFamily,
+    StructuredIntelligenceMcpSurfaceManifest, StructuredIntelligenceMcpSurfaceReport,
 };
 
 pub fn default_mcp_domain_toolset_manifest() -> Result<McpDomainToolsetManifest, EngineError> {
@@ -45,6 +46,26 @@ pub fn validate_engine_calyx_mcp_surface_manifest(
     manifest: &EngineCalyxMcpSurfaceManifest,
 ) -> Result<(), EngineError> {
     litd_editor_mcp::mcp_tools::validate_engine_calyx_mcp_surface_manifest(manifest)
+        .map_err(map_mcp_error)
+}
+
+pub fn default_structured_intelligence_mcp_surface_manifest()
+-> Result<StructuredIntelligenceMcpSurfaceManifest, EngineError> {
+    litd_editor_mcp::mcp_tools::default_structured_intelligence_mcp_surface_manifest()
+        .map_err(map_mcp_error)
+}
+
+pub fn build_structured_intelligence_mcp_surface_report(
+    manifest: &StructuredIntelligenceMcpSurfaceManifest,
+) -> Result<StructuredIntelligenceMcpSurfaceReport, EngineError> {
+    litd_editor_mcp::mcp_tools::build_structured_intelligence_mcp_surface_report(manifest)
+        .map_err(map_mcp_error)
+}
+
+pub fn validate_structured_intelligence_mcp_surface_manifest(
+    manifest: &StructuredIntelligenceMcpSurfaceManifest,
+) -> Result<(), EngineError> {
+    litd_editor_mcp::mcp_tools::validate_structured_intelligence_mcp_surface_manifest(manifest)
         .map_err(map_mcp_error)
 }
 

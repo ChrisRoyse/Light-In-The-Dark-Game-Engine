@@ -22,6 +22,12 @@ pub enum EstimatorKind {
     PanelSufficiency,
     OutcomeEntropy,
     PairGain,
+    TotalCorrelation,
+    TransferEntropy,
+    InteractionInformation,
+    Periodicity,
+    RecurrenceHazard,
+    BayesianPosterior,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

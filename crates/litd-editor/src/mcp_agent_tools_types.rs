@@ -58,6 +58,33 @@ pub struct WardBehaviorEnvelope {
     pub grounding_refs: Vec<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentAuthoringVisualBinding {
+    pub character_ref: String,
+    pub visual_ref: String,
+    pub particle_ref: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AuthorAgentArgs {
+    pub state_path: PathBuf,
+    pub ledger_path: PathBuf,
+    pub state_id: String,
+    pub ledger_id: String,
+    pub request_id: String,
+    pub requested_by: String,
+    pub agent_id: String,
+    pub object_id: String,
+    pub display_name: String,
+    pub prompt: String,
+    pub model_tier: String,
+    pub behavior_preset: String,
+    pub personality: String,
+    pub region_id: String,
+    pub activation: AgentActivationPolicy,
+    pub visual: AgentAuthoringVisualBinding,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BindAgentArgs {
     pub state_path: PathBuf,

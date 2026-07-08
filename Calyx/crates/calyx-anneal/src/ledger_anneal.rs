@@ -356,6 +356,10 @@ pub fn decode_anneal_ledger_payload(payload: &[u8]) -> Result<AnnealLedgerEntry>
     decode_payload(payload)
 }
 
+pub fn encode_anneal_ledger_payload(entry: &AnnealLedgerEntry) -> Result<Vec<u8>> {
+    encode_payload(entry)
+}
+
 fn anneal_subject(change_id: ChangeId) -> SubjectId {
     let mut subject = Vec::with_capacity(15);
     subject.extend_from_slice(b"anneal\0");

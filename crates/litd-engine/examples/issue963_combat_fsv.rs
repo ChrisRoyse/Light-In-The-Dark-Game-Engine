@@ -1,0 +1,146 @@
+#[path = "issue963_combat_fixture.rs"]
+mod issue963_combat_fixture;
+
+use issue963_combat_fixture::{
+    command_out_of_range, duplicate_defender_skill, duplicate_defense_order, exhausted_roll_stream,
+    happy_input, happy_rules, invalid_weapon_damage,
+};
+use litd_engine::{
+    EngineError,
+    fsv_artifacts::begin_issue_run,
+    rpg::{CombatInput, CombatReadback, CombatRules, resolve_combat_plan},
+};
+use serde_json::{Value, json};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    litd_engine::init_logging();
+    let run = begin_issue_run("issue963_realtime_combat")?;
+    let input = happy_input();
+    let rules = happy_rules();
+    let happy = resolve_combat_plan(&input, &rules)?;
+    let report = json!({
+        "schema": "litd.issue963.realtime_combat_fsv.v1",
+        "issue": 963,
+        "source_of_truth": {
+            "report_path": run.report_path().display().to_string(),
+            "latest_manifest_path": run.latest_manifest_path().display().to_string(),
+            "manual_gate": "Open this report through Synapse and inspect happy_path, expected_actuals, edges, and hashes against the saved source-of-truth file."
+        },
+        "research_sources": [
+            "https://carrionfields.net/helpsearch.php?id=509",
+            "https://wiki.carrionfields.net/class/warrior",
+            "https://www.circlemud.org/cdp/wtfaq/level.html"
+        ],
+        "readme_references_reviewed": [
+            "docs/readme/GP03-combat.png",
+            "docs/readme/GP19-spellbook.png",
+            "docs/readme/GP20-talents.png"
+        ],
+        "sufficiency_argument": "The fixture is the smallest known-roll combat loop that exercises every #963 mechanism: real-time 500ms ticks into 1500ms rounds, second/third/fourth multi-attack checks, hit vs AC with hitroll, damroll damage, ordered distance->spin->evade->parry->shield_block->dodge defense attempts, weapon matchup and weapon specialization modifiers, heavy-armor mitigation, a bash command with lag/wait-state, and >=3 fail-loud invalid classes. Larger class/weapon tables are deliberately excluded because this run proves the universal transition contract.",
+        "expected_actuals": expected_actuals(&happy),
+        "happy_input_sha256": hash_json(&input)?,
+        "happy_rules_sha256": hash_json(&rules)?,
+        "happy_path": happy,
+        "edges": [
+            edge("duplicate_defender_skill", duplicate_defender_skill())?,
+            edge("exhausted_roll_stream", exhausted_roll_stream())?,
+            edge("duplicate_defense_order", duplicate_defense_order())?,
+            edge("invalid_weapon_damage", invalid_weapon_damage())?,
+            edge("command_out_of_range", command_out_of_range())?,
+        ],
+    });
+    let readback = run.write_report(&report)?;
+    println!(
+        "ISSUE963_COMBAT_FSV report={} bytes={} sha256={} damage={} defender_hp={} attacks={} edges={}",
+        readback.path.display(),
+        readback.bytes.len(),
+        readback.sha256,
+        readback.json["expected_actuals"]["total_damage"],
+        readback.json["expected_actuals"]["final_defender_hp"],
+        readback.json["expected_actuals"]["attack_count"],
+        readback.json["edges"]
+            .as_array()
+            .map(Vec::len)
+            .unwrap_or_default(),
+    );
+    Ok(())
+}
+
+fn expected_actuals(readback: &CombatReadback) -> Value {
+    let attack_count: usize = readback
+        .rounds
+        .iter()
+        .map(|round| round.attacks.len())
+        .sum();
+    let damaged_hit_count = readback
+        .rounds
+        .iter()
+        .flat_map(|round| round.attacks.iter())
+        .filter(|attack| attack.mitigated_damage > 0)
+        .count();
+    let defense_success_count = readback
+        .rounds
+        .iter()
+        .flat_map(|round| round.attacks.iter())
+        .filter(|attack| attack.defended_by.is_some())
+        .count();
+    let wait_skip_count = readback
+        .rounds
+        .iter()
+        .filter(|round| round.skipped_by_wait_state)
+        .count();
+    let multi_granted_count = readback
+        .multi_attack_checks
+        .iter()
+        .filter(|check| check.granted)
+        .count();
+    json!({
+        "round_millis": 1500,
+        "requested_rounds": 3,
+        "resolved_rounds": 3,
+        "attack_count": attack_count,
+        "multi_attack_check_count": readback.multi_attack_checks.len(),
+        "multi_granted_count": multi_granted_count,
+        "defense_success_count": defense_success_count,
+        "damaged_hit_count": damaged_hit_count,
+        "wait_skip_count": wait_skip_count,
+        "total_damage": readback.total_damage,
+        "final_defender_hp": readback.final_defender.hit_points,
+        "rolls_consumed": readback.rolls_consumed,
+        "edge_count": 5,
+        "error_code": "LITD-RPG-COMBAT-INVALID-CONFIG"
+    })
+}
+
+fn edge(case: &str, (input, rules): (CombatInput, CombatRules)) -> Result<Value, EngineError> {
+    let before_input = hash_json(&input)?;
+    let before_rules = hash_json(&rules)?;
+    let error = match resolve_combat_plan(&input, &rules) {
+        Ok(_) => {
+            return Err(EngineError::RpgCombatInvalidConfig {
+                field: format!("edge.{case}"),
+                reason: "expected invalid combat input to fail".to_string(),
+            });
+        }
+        Err(error) => error,
+    };
+    Ok(json!({
+        "case": case,
+        "before_input_sha256": before_input,
+        "after_input_sha256": hash_json(&input)?,
+        "before_rules_sha256": before_rules,
+        "after_rules_sha256": hash_json(&rules)?,
+        "state_unchanged": before_input == hash_json(&input)? && before_rules == hash_json(&rules)?,
+        "error_code": error.code(),
+        "error": error.to_string(),
+    }))
+}
+
+fn hash_json<T: serde::Serialize>(value: &T) -> Result<String, EngineError> {
+    serde_json::to_vec(value)
+        .map(|bytes| litd_hash::sha256_hex(&bytes))
+        .map_err(|error| EngineError::SerializationFailed {
+            format: "json",
+            reason: format!("serialize issue963 combat FSV value: {error}"),
+        })
+}

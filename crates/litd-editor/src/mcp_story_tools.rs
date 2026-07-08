@@ -3,16 +3,27 @@
 use std::path::Path;
 
 use litd_engine::EngineError;
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
-use crate::mcp_tools::{McpDomainTool, default_mcp_domain_toolset_manifest};
+use crate::mcp_tools::McpDomainTool;
 
 use self::mcp_story_tools_store::{
-    McpStoryState, McpStoryStateReadback, McpStoryToolLedgerReadback, McpStoryToolRecord,
-    load_or_create_mcp_story_state, write_mcp_story_state, write_mcp_story_tool_ledger,
+    McpStoryState, McpStoryToolRecord, load_or_create_mcp_story_state, write_mcp_story_state,
+    write_mcp_story_tool_ledger,
 };
 
+#[path = "mcp_story_tools_dispatch.rs"]
+mod mcp_story_tools_dispatch;
+#[path = "mcp_story_tools_lore_canon.rs"]
+mod mcp_story_tools_lore_canon;
+#[path = "mcp_story_tools_lore_cowriter.rs"]
+mod mcp_story_tools_lore_cowriter;
+#[path = "mcp_story_tools_lore_graph.rs"]
+mod mcp_story_tools_lore_graph;
+#[path = "mcp_story_tools_lore_surface.rs"]
+mod mcp_story_tools_lore_surface;
+#[path = "mcp_story_tools_lore_templates.rs"]
+mod mcp_story_tools_lore_templates;
 #[path = "mcp_story_tools_store.rs"]
 pub(crate) mod mcp_story_tools_store;
 #[path = "mcp_story_tools_types.rs"]
@@ -20,34 +31,59 @@ mod mcp_story_tools_types;
 #[path = "mcp_story_tools_validation.rs"]
 mod mcp_story_tools_validation;
 
+pub use mcp_story_tools_dispatch::McpStoryToolCallOutput;
+use mcp_story_tools_dispatch::{
+    invalid_mcp_story, output, parse_args, story_route, upsert_by, validate_mutating_route,
+};
+pub use mcp_story_tools_lore_canon::{
+    LORE_CANON_QUERY_LEDGER_SCHEMA, LoreCanonQueryLedger, LoreCanonQueryLedgerReadback,
+    read_lore_canon_query_ledger, validate_lore_canon_query_ledger,
+};
+pub use mcp_story_tools_lore_cowriter::{
+    LORE_COWRITER_LEDGER_SCHEMA, LoreCowriterLedger, LoreCowriterLedgerReadback,
+    read_lore_cowriter_ledger, validate_lore_cowriter_ledger,
+};
+use mcp_story_tools_lore_graph::{
+    build_lore_relationship_graph, validate_lore_relationship_graph_queries,
+};
+use mcp_story_tools_lore_surface::validate_lore_surface_batch;
+pub use mcp_story_tools_lore_templates::{
+    LORE_TEMPLATE_LEDGER_SCHEMA, LoreTemplateLedger, LoreTemplateLedgerReadback,
+    read_lore_template_ledger, validate_lore_template_ledger,
+};
 pub use mcp_story_tools_store::{
     MCP_STORY_LEDGER_SCHEMA, MCP_STORY_STATE_SCHEMA, McpStoryToolLedger, read_mcp_story_state,
     read_mcp_story_tool_ledger, validate_mcp_story_state, validate_mcp_story_tool_ledger,
 };
 pub use mcp_story_tools_types::{
-    CinematicBeat, CinematicStage, DialogueChoice, DialogueNode, DialogueTree, LoreContext,
-    QuestArc, QuestObjective, ReadStoryArgs, StageCinematicArgs, StoryCharacter,
-    UpsertDialogueQuestArgs, UpsertLoreContextArgs,
+    BuildLoreRelationshipGraphArgs, CinematicBeat, CinematicStage, CoWriteLoreArgs, DialogueChoice,
+    DialogueNode, DialogueTree, GenerateLoreTemplatesArgs, LoreCanonClaim, LoreCanonQuery,
+    LoreCanonQueryKind, LoreContext, LoreCowriterDraft, LoreCowriterDraftKind,
+    LoreCowriterWardPolicy, LoreEntry, LoreEntryKind, LoreEntryLink, LoreSurface, LoreSurfaceKind,
+    LoreTemplateKind, LoreTemplateRequest, LoreTemplateWardPolicy, LoreTimelineMarker,
+    QueryLoreCanonArgs, QuestArc, QuestObjective, ReadStoryArgs, StageCinematicArgs,
+    StoryCharacter, UpsertDialogueQuestArgs, UpsertLoreContextArgs, UpsertLoreEntryArgs,
+    UpsertLoreSurfaceArgs,
 };
 use mcp_story_tools_validation::{
-    validate_character, validate_cinematic, validate_dialogue, validate_lore, validate_quest,
-    validate_request_identity,
+    validate_character, validate_cinematic, validate_dialogue, validate_lore,
+    validate_lore_entry_batch, validate_quest, validate_request_identity,
+};
+
+use crate::world_graph_navigation::{
+    build_world_graph_navigation_ledger, traverse_world_graph, write_world_graph_navigation_ledger,
 };
 
 pub const UPSERT_DIALOGUE_QUEST_TOOL: &str = "litd.editor.story.upsert_dialogue_quest";
 pub const STAGE_CINEMATIC_TOOL: &str = "litd.editor.story.stage_cinematic";
 pub const UPSERT_LORE_CONTEXT_TOOL: &str = "litd.editor.lore.upsert_lore_context";
+pub const UPSERT_LORE_ENTRY_TOOL: &str = "litd.editor.lore.upsert_lore_entry";
+pub const UPSERT_LORE_SURFACE_TOOL: &str = "litd.editor.lore.upsert_lore_surface";
+pub const BUILD_LORE_RELATIONSHIP_GRAPH_TOOL: &str = "litd.editor.lore.build_relationship_graph";
+pub const QUERY_LORE_CANON_TOOL: &str = "litd.editor.lore.query_canon";
+pub const CO_WRITE_LORE_TOOL: &str = "litd.editor.lore.co_write";
+pub const GENERATE_LORE_TEMPLATES_TOOL: &str = "litd.editor.lore.generate_template";
 pub const READ_STORY_TOOL: &str = "litd.editor.story.read_story";
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct McpStoryToolCallOutput {
-    pub tool_name: String,
-    pub operation_id: String,
-    pub source_of_truth: String,
-    pub result: Value,
-    pub state_readback: Option<McpStoryStateReadback>,
-    pub ledger_readback: Option<McpStoryToolLedgerReadback>,
-}
 
 pub fn call_mcp_story_tool(
     tool_name: &str,
@@ -58,6 +94,16 @@ pub fn call_mcp_story_tool(
         UPSERT_DIALOGUE_QUEST_TOOL => upsert_dialogue_quest(route, arguments),
         STAGE_CINEMATIC_TOOL => stage_cinematic(route, arguments),
         UPSERT_LORE_CONTEXT_TOOL => upsert_lore_context(route, arguments),
+        UPSERT_LORE_ENTRY_TOOL => upsert_lore_entry(route, arguments),
+        UPSERT_LORE_SURFACE_TOOL => upsert_lore_surface(route, arguments),
+        BUILD_LORE_RELATIONSHIP_GRAPH_TOOL => build_lore_relationship_graph_tool(route, arguments),
+        QUERY_LORE_CANON_TOOL => {
+            mcp_story_tools_lore_canon::query_lore_canon_tool(route, arguments)
+        }
+        CO_WRITE_LORE_TOOL => mcp_story_tools_lore_cowriter::co_write_lore_tool(route, arguments),
+        GENERATE_LORE_TEMPLATES_TOOL => {
+            mcp_story_tools_lore_templates::generate_lore_templates_tool(route, arguments)
+        }
         READ_STORY_TOOL => read_story(route, arguments),
         other => Err(invalid_mcp_story(
             "tool_name",
@@ -175,6 +221,137 @@ fn upsert_lore_context(
     )
 }
 
+fn upsert_lore_entry(
+    route: McpDomainTool,
+    arguments: Value,
+) -> Result<McpStoryToolCallOutput, EngineError> {
+    validate_mutating_route(&route)?;
+    let args: UpsertLoreEntryArgs = parse_args(UPSERT_LORE_ENTRY_TOOL, arguments)?;
+    validate_request_identity(&args.request_id, &args.requested_by)?;
+    let mut state = load_or_create_mcp_story_state(&args.state_path, &args.state_id)?;
+    validate_lore_entry_batch(&state, &args.entries)?;
+    let affected_ids = args
+        .entries
+        .iter()
+        .map(|entry| entry.entry_id.clone())
+        .collect::<Vec<_>>();
+    for entry in &args.entries {
+        upsert_by(
+            &mut state.lore_entries,
+            |item| item.entry_id == entry.entry_id,
+            entry.clone(),
+        );
+    }
+    state.update_count += 1;
+    finish_story_mutation(
+        route,
+        &args.state_path,
+        &args.ledger_path,
+        args.ledger_id,
+        &args.request_id,
+        &args.requested_by,
+        "upserted structured world-bible lore entries",
+        state,
+        affected_ids,
+    )
+}
+
+fn upsert_lore_surface(
+    route: McpDomainTool,
+    arguments: Value,
+) -> Result<McpStoryToolCallOutput, EngineError> {
+    validate_mutating_route(&route)?;
+    let args: UpsertLoreSurfaceArgs = parse_args(UPSERT_LORE_SURFACE_TOOL, arguments)?;
+    validate_request_identity(&args.request_id, &args.requested_by)?;
+    let mut state = load_or_create_mcp_story_state(&args.state_path, &args.state_id)?;
+    validate_lore_surface_batch(&state, &args.surfaces)?;
+    let affected_ids = args
+        .surfaces
+        .iter()
+        .map(|surface| surface.surface_id.clone())
+        .collect::<Vec<_>>();
+    for surface in &args.surfaces {
+        upsert_by(
+            &mut state.lore_surfaces,
+            |item| item.surface_id == surface.surface_id,
+            surface.clone(),
+        );
+    }
+    state.update_count += 1;
+    finish_story_mutation(
+        route,
+        &args.state_path,
+        &args.ledger_path,
+        args.ledger_id,
+        &args.request_id,
+        &args.requested_by,
+        "upserted in-world lore surfaces",
+        state,
+        affected_ids,
+    )
+}
+
+fn build_lore_relationship_graph_tool(
+    route: McpDomainTool,
+    arguments: Value,
+) -> Result<McpStoryToolCallOutput, EngineError> {
+    validate_mutating_route(&route)?;
+    let args: BuildLoreRelationshipGraphArgs =
+        parse_args(BUILD_LORE_RELATIONSHIP_GRAPH_TOOL, arguments)?;
+    validate_request_identity(&args.request_id, &args.requested_by)?;
+    validate_lore_relationship_graph_queries(&args.queries, &args.requested_by)?;
+    let state_readback = read_mcp_story_state(&args.state_path)?;
+    if state_readback.state.state_id != args.state_id {
+        return Err(invalid_mcp_story(
+            "lore_relationship_graph.state_id",
+            "state_id mismatch",
+        ));
+    }
+    let source_of_truth = format!(
+        "Calyx Aster MCP story state {} sha256 {}",
+        state_readback.path, state_readback.sha256
+    );
+    let build =
+        build_lore_relationship_graph(&args.graph_id, source_of_truth, &state_readback.state)?;
+    let traversals = args
+        .queries
+        .iter()
+        .map(|query| traverse_world_graph(&build.graph, query))
+        .collect::<Result<Vec<_>, _>>()?;
+    let graph_ledger =
+        build_world_graph_navigation_ledger(args.graph_ledger_id.clone(), build.graph, traversals)?;
+    let graph_ledger_readback = write_world_graph_navigation_ledger(
+        &args.state_path,
+        &args.graph_ledger_path,
+        &graph_ledger,
+    )?;
+    let result = json!({
+        "request_id": args.request_id,
+        "relationship_graph": build.summary,
+        "graph_ledger_readback": {
+            "path": args.graph_ledger_path,
+            "ledger_id": args.graph_ledger_id,
+            "sha256": graph_ledger_readback.sha256,
+            "bytes": graph_ledger_readback.bytes.len(),
+            "seq": graph_ledger_readback.seq,
+            "graph_rows": graph_ledger_readback.graph_rows,
+            "cell_key": graph_ledger_readback.cell_key,
+            "index_key": graph_ledger_readback.index_key,
+            "node_count": graph_ledger_readback.node_count,
+            "edge_count": graph_ledger_readback.edge_count,
+            "traversal_count": graph_ledger_readback.traversal_count,
+        },
+        "traversals": graph_ledger.traversals,
+    });
+    Ok(output(
+        route,
+        "MCP story/lore state JSON + Calyx Aster lore relationship graph ledger",
+        result,
+        Some(state_readback),
+        None,
+    ))
+}
+
 fn read_story(
     route: McpDomainTool,
     arguments: Value,
@@ -217,6 +394,12 @@ fn finish_story_mutation(
         quest_count: state_readback.quest_count,
         cinematic_count: state_readback.cinematic_count,
         lore_context_count: state_readback.lore_context_count,
+        lore_entry_count: state_readback.lore_entry_count,
+        lore_entry_link_count: state_readback.lore_entry_link_count,
+        lore_timeline_marker_count: state_readback.lore_timeline_marker_count,
+        lore_surface_count: state_readback.lore_surface_count,
+        lore_surface_lore_ref_count: state_readback.lore_surface_lore_ref_count,
+        lore_surface_codex_unlock_count: state_readback.lore_surface_codex_unlock_count,
     };
     let ledger_readback = write_mcp_story_tool_ledger(ledger_path, ledger_id, record)?;
     Ok(output(
@@ -228,92 +411,18 @@ fn finish_story_mutation(
     ))
 }
 
-fn output(
-    route: McpDomainTool,
-    source_of_truth: &str,
-    result: Value,
-    state_readback: Option<McpStoryStateReadback>,
-    ledger_readback: Option<McpStoryToolLedgerReadback>,
-) -> McpStoryToolCallOutput {
-    McpStoryToolCallOutput {
-        tool_name: route.tool_name,
-        operation_id: route.operation_id,
-        source_of_truth: source_of_truth.to_string(),
-        result,
-        state_readback,
-        ledger_readback,
-    }
-}
-
-fn story_route(tool_name: &str) -> Result<McpDomainTool, EngineError> {
-    let manifest = default_mcp_domain_toolset_manifest()?;
-    let domain = manifest
-        .domains
-        .into_iter()
-        .find(|domain| domain.domain_id == "visual_story")
-        .ok_or_else(|| invalid_mcp_story("domain", "missing visual_story domain"))?;
-    domain
-        .tools
-        .into_iter()
-        .find(|tool| tool.tool_name == tool_name)
-        .ok_or_else(|| {
-            invalid_mcp_story(
-                "tool_name",
-                format!("{tool_name} is not registered in visual_story"),
-            )
-        })
-}
-
-fn validate_mutating_route(route: &McpDomainTool) -> Result<(), EngineError> {
-    if !route.mutates_state
-        || !route.requires_lowering
-        || !route.requires_ward
-        || !route.records_ledger
-        || route.fsv_readback_tool_name != READ_STORY_TOOL
-    {
-        return Err(invalid_mcp_story(
-            "route",
-            format!("{} is not a guarded story/lore route", route.tool_name),
-        ));
-    }
-    Ok(())
-}
-
-fn upsert_by<T, F>(values: &mut Vec<T>, mut predicate: F, value: T)
-where
-    F: FnMut(&T) -> bool,
-{
-    if let Some(existing) = values.iter_mut().find(|existing| predicate(existing)) {
-        *existing = value;
-    } else {
-        values.push(value);
-    }
-}
-
-fn parse_args<T: DeserializeOwned>(tool_name: &str, value: Value) -> Result<T, EngineError> {
-    serde_json::from_value(value).map_err(|error| {
-        invalid_mcp_story(
-            "arguments",
-            format!("decode arguments for {tool_name}: {error}"),
-        )
-    })
-}
-
-pub(super) fn invalid_mcp_story(
-    field: impl Into<String>,
-    reason: impl Into<String>,
-) -> EngineError {
-    let field = format!("editor.mcp_story_tools.{}", field.into());
-    let reason = reason.into();
-    tracing::error!(
-        target: "litd_editor::mcp_story_tools",
-        field = %field,
-        reason = %reason,
-        "invalid story/lore MCP tool call"
-    );
-    EngineError::UiRenderInvalidConfig { field, reason }
-}
-
 #[cfg(test)]
 #[path = "mcp_story_tools_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "mcp_story_tools_lore_entry_tests.rs"]
+mod lore_entry_tests;
+
+#[cfg(test)]
+#[path = "mcp_story_tools_lore_graph_tests.rs"]
+mod lore_graph_tests;
+
+#[cfg(test)]
+#[path = "mcp_story_tools_lore_surface_tests.rs"]
+mod lore_surface_tests;

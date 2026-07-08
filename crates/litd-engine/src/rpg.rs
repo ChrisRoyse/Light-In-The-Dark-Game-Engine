@@ -1,0 +1,190 @@
+//! RPG gameplay data contracts shared by editor authoring and runtime lowering.
+
+#[path = "rpg/abilities.rs"]
+mod abilities;
+#[path = "rpg/abilities_readback.rs"]
+mod abilities_readback;
+#[path = "rpg/abilities_support.rs"]
+mod abilities_support;
+#[path = "rpg/abilities_types.rs"]
+mod abilities_types;
+#[path = "rpg/abilities_validate.rs"]
+mod abilities_validate;
+#[path = "rpg/advancement.rs"]
+mod advancement;
+#[path = "rpg/advancement_apply.rs"]
+mod advancement_apply;
+#[path = "rpg/advancement_readback.rs"]
+mod advancement_readback;
+#[path = "rpg/advancement_types.rs"]
+mod advancement_types;
+#[path = "rpg/advancement_validate.rs"]
+mod advancement_validate;
+#[path = "rpg/attributes.rs"]
+mod attributes;
+#[path = "rpg/attributes_types.rs"]
+mod attributes_types;
+#[path = "rpg/combat.rs"]
+mod combat;
+#[path = "rpg/combat_readback.rs"]
+mod combat_readback;
+#[path = "rpg/combat_resolve.rs"]
+mod combat_resolve;
+#[path = "rpg/combat_types.rs"]
+mod combat_types;
+#[path = "rpg/combat_validate.rs"]
+mod combat_validate;
+#[path = "rpg/faction_leaders.rs"]
+mod faction_leaders;
+#[path = "rpg/faction_leaders_readback.rs"]
+mod faction_leaders_readback;
+#[path = "rpg/faction_leaders_types.rs"]
+mod faction_leaders_types;
+#[path = "rpg/faction_leaders_validate.rs"]
+mod faction_leaders_validate;
+#[path = "rpg/hall_of_remembered.rs"]
+mod hall_of_remembered;
+#[path = "rpg/hall_of_remembered_content.rs"]
+mod hall_of_remembered_content;
+#[path = "rpg/hall_of_remembered_types.rs"]
+mod hall_of_remembered_types;
+#[path = "rpg/immortal_coembodiment.rs"]
+mod immortal_coembodiment;
+#[path = "rpg/immortal_coembodiment_content.rs"]
+mod immortal_coembodiment_content;
+#[path = "rpg/immortal_coembodiment_types.rs"]
+mod immortal_coembodiment_types;
+#[path = "rpg/immortals.rs"]
+mod immortals;
+#[path = "rpg/immortals_types.rs"]
+mod immortals_types;
+#[path = "rpg/immortals_validate.rs"]
+mod immortals_validate;
+#[path = "rpg/infernal_access.rs"]
+mod infernal_access;
+#[path = "rpg/infernal_access_types.rs"]
+mod infernal_access_types;
+#[path = "rpg/infernal_attrition.rs"]
+mod infernal_attrition;
+#[path = "rpg/infernal_attrition_types.rs"]
+mod infernal_attrition_types;
+#[path = "rpg/infernal_boss_agents.rs"]
+mod infernal_boss_agents;
+#[path = "rpg/infernal_boss_agents_types.rs"]
+mod infernal_boss_agents_types;
+#[path = "rpg/infernal_deeps.rs"]
+mod infernal_deeps;
+#[path = "rpg/infernal_deeps_content.rs"]
+mod infernal_deeps_content;
+#[path = "rpg/infernal_deeps_types.rs"]
+mod infernal_deeps_types;
+#[path = "rpg/infernal_relic_vaults.rs"]
+mod infernal_relic_vaults;
+#[path = "rpg/infernal_relic_vaults_types.rs"]
+mod infernal_relic_vaults_types;
+#[path = "rpg/infernal_zones.rs"]
+mod infernal_zones;
+#[path = "rpg/infernal_zones_types.rs"]
+mod infernal_zones_types;
+#[path = "rpg/map_access.rs"]
+mod map_access;
+#[path = "rpg/map_access_store.rs"]
+mod map_access_store;
+#[path = "rpg/map_access_types.rs"]
+mod map_access_types;
+#[path = "rpg/mortality.rs"]
+mod mortality;
+#[path = "rpg/mortality_types.rs"]
+mod mortality_types;
+#[path = "rpg/race_specs.rs"]
+mod race_specs;
+#[path = "rpg/race_specs_types.rs"]
+mod race_specs_types;
+#[path = "rpg/skilled_rewards.rs"]
+mod skilled_rewards;
+#[path = "rpg/skilled_rewards_content.rs"]
+mod skilled_rewards_content;
+#[path = "rpg/skilled_rewards_types.rs"]
+mod skilled_rewards_types;
+#[path = "rpg/themes.rs"]
+mod themes;
+#[path = "rpg/themes_readback.rs"]
+mod themes_readback;
+#[path = "rpg/themes_types.rs"]
+mod themes_types;
+#[path = "rpg/themes_validate.rs"]
+mod themes_validate;
+#[path = "rpg/undeath.rs"]
+mod undeath;
+#[path = "rpg/undeath_types.rs"]
+mod undeath_types;
+#[path = "rpg/unhallowed_knight.rs"]
+mod unhallowed_knight;
+#[path = "rpg/unhallowed_knight_abilities.rs"]
+mod unhallowed_knight_abilities;
+#[path = "rpg/unhallowed_knight_content.rs"]
+mod unhallowed_knight_content;
+#[path = "rpg/unhallowed_knight_types.rs"]
+mod unhallowed_knight_types;
+#[path = "rpg/unhallowed_knight_validate.rs"]
+mod unhallowed_knight_validate;
+#[path = "rpg/withering_raid_path.rs"]
+mod withering_raid_path;
+#[path = "rpg/withering_raid_path_content.rs"]
+mod withering_raid_path_content;
+#[path = "rpg/withering_raid_path_types.rs"]
+mod withering_raid_path_types;
+
+pub use abilities::*;
+pub use abilities_types::*;
+pub use advancement::*;
+pub use advancement_types::*;
+pub use attributes::*;
+pub use attributes_types::*;
+pub use combat::*;
+pub use combat_types::*;
+pub use faction_leaders::*;
+pub use faction_leaders_types::*;
+pub use hall_of_remembered::*;
+pub use hall_of_remembered_content::*;
+pub use hall_of_remembered_types::*;
+pub use immortal_coembodiment::*;
+pub use immortal_coembodiment_content::*;
+pub use immortal_coembodiment_types::*;
+pub use immortals::*;
+pub use immortals_types::*;
+pub use infernal_access::*;
+pub use infernal_access_types::*;
+pub use infernal_attrition::*;
+pub use infernal_attrition_types::*;
+pub use infernal_boss_agents::*;
+pub use infernal_boss_agents_types::*;
+pub use infernal_deeps::*;
+pub use infernal_deeps_content::*;
+pub use infernal_deeps_types::*;
+pub use infernal_relic_vaults::*;
+pub use infernal_relic_vaults_types::*;
+pub use infernal_zones::*;
+pub use infernal_zones_types::*;
+pub use map_access::*;
+pub use map_access_store::*;
+pub use map_access_types::*;
+pub use mortality::*;
+pub use mortality_types::*;
+pub use race_specs::*;
+pub use race_specs_types::*;
+pub use skilled_rewards::*;
+pub use skilled_rewards_content::*;
+pub use skilled_rewards_types::*;
+pub use themes::*;
+pub use themes_types::*;
+pub use undeath::*;
+pub use undeath_types::*;
+pub use unhallowed_knight::*;
+pub use unhallowed_knight_abilities::*;
+pub use unhallowed_knight_content::*;
+pub use unhallowed_knight_types::*;
+pub use unhallowed_knight_validate::*;
+pub use withering_raid_path::*;
+pub use withering_raid_path_content::*;
+pub use withering_raid_path_types::*;

@@ -24,8 +24,9 @@ const DEFAULT_INGEST_ANCHOR_SOURCE: &str = "calyx-ingest";
 /// stays domain-agnostic and only validates + threads them onto the constellation.
 #[derive(Deserialize)]
 struct AnchorSpec {
-    /// Anchor kind token, parsed by `parse_anchor_kind` (`test-pass`, `thumbs-up`,
-    /// `thumbs-down`, `speaker-match`, `style-hold`, or `label:<axis>`).
+    /// Anchor kind token, parsed by `parse_anchor_kind` (`test-pass`, `reward`,
+    /// `thumbs-up`, `thumbs-down`, `recurrence`, `speaker-match`, `style-hold`,
+    /// or `label:<axis>`).
     kind: String,
     /// Observed value on the anchor axis (e.g. the answer `"B"` for `label:answer`).
     value: String,

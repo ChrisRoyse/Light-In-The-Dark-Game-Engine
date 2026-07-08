@@ -14,6 +14,11 @@ pub mod reranker;
 pub mod search;
 mod search_support;
 pub mod slot_index_map;
+pub mod structured_authoring;
+mod structured_authoring_store;
+mod structured_authoring_types;
+pub mod structured_search;
+mod structured_search_types;
 pub mod temporal;
 mod util;
 
@@ -32,6 +37,7 @@ pub use error::{
     CALYX_SEXTANT_RERANKER_TIMEOUT, CALYX_SEXTANT_SKILL_BUDGET_EXCEEDED,
     CALYX_SEXTANT_SKILL_PAIR_NO_OVERLAP, CALYX_SEXTANT_SKILL_PARAMS, CALYX_SEXTANT_SKILL_UNKNOWN,
     CALYX_SEXTANT_SLOT_ALREADY_REGISTERED, CALYX_SEXTANT_SLOT_INACTIVE, CALYX_SEXTANT_SLOT_MISSING,
+    CALYX_SEXTANT_STRUCTURED_AUTHORING_READBACK, CALYX_SEXTANT_STRUCTURED_SEARCH_READBACK,
     CALYX_SEXTANT_TRAVERSE_HOPS, CALYX_SEXTANT_VECTOR_FUSION_UNWIRED, CALYX_SEXTANT_VECTOR_SHAPE,
     CALYX_TEMPORAL_AP60_VIOLATION, CALYX_TEMPORAL_INVALID_BOOST_CONFIG,
     CALYX_TEMPORAL_INVALID_PERIOD, CALYX_TEMPORAL_INVALID_WINDOW, CALYX_TEMPORAL_WEIGHT_SUM,
@@ -73,6 +79,21 @@ pub use query_admission::{QueryAdmissionConfig, QueryAdmissionController, QueryA
 pub use reranker::{RerankCandidateText, RerankRequest, RerankResponse, RerankerClient};
 pub use search::SearchEngine;
 pub use slot_index_map::SlotIndexMap;
+pub use structured_authoring::materialize_structured_authoring_op;
+pub use structured_authoring_store::{read_structured_authoring_at, structured_authoring_key};
+pub use structured_authoring_types::{
+    STRUCTURED_AUTHORING_KEY_PREFIX, STRUCTURED_AUTHORING_SCHEMA, StructuredAuthoringArtifact,
+    StructuredAuthoringDefinition, StructuredAuthoringDefinitionSlot, StructuredAuthoringHit,
+    StructuredAuthoringOperation, StructuredAuthoringRequest, StructuredAuthoringRow,
+    StructuredAuthoringRun, StructuredAuthoringSlotEvidence, StructuredAuthoringStatus,
+};
+pub use structured_search::{
+    materialize_structured_search, read_structured_search_at, structured_search_key,
+};
+pub use structured_search_types::{
+    STRUCTURED_SEARCH_KEY_PREFIX, STRUCTURED_SEARCH_SCHEMA, StructuredSearchArtifact,
+    StructuredSearchRequest, StructuredSearchRow, StructuredSearchRun,
+};
 pub use temporal::{
     BoostConfig, CausalConfidence, CausalGateEvidence, DecayFunction,
     FixedClock as TemporalFixedClock, FusionWeights, MultiAnchorMode, PeriodicOptions,

@@ -15,6 +15,8 @@ pub const UI_RENDER_WGSL: &str = include_str!("ui_hud_minimap_fog.wgsl");
 mod ui_fog;
 #[path = "ui_layout.rs"]
 mod ui_layout;
+#[path = "ui_map_policy.rs"]
+mod ui_map_policy;
 #[path = "ui_perf_overlay.rs"]
 mod ui_perf_overlay;
 #[path = "ui_text.rs"]
@@ -24,6 +26,10 @@ pub use ui_fog::{FogCell, FogOfWarGrid, FogSummary, VisionSource, reveal_fog, su
 pub use ui_layout::{
     HudLayoutPreset, HudReferenceLayout, HudRegion, HudRegionKind, HudStyleTokens, MinimapShape,
     reference_hud_layout,
+};
+pub use ui_map_policy::{
+    MapOverlayMarkerKind, MapOverlayMarkerSource, MapOverlayPolicy, MapOverlayPolicyMode,
+    MapOverlayPolicyReadback, validate_map_overlay_policy,
 };
 pub use ui_perf_overlay::{
     InputLatencyRecord, PerformanceOverlayArtifactReadback, PerformanceOverlayBar,
@@ -144,6 +150,9 @@ pub struct MinimapConfig {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MinimapMarker {
     pub id: String,
+    pub kind: MapOverlayMarkerKind,
+    pub source: MapOverlayMarkerSource,
+    pub allowed_policy: MapOverlayPolicyMode,
     pub world_position: Vec3,
     pub color: Vec4,
     pub radius_px: f32,
@@ -159,7 +168,8 @@ pub struct MinimapMarkerDraw {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MinimapPlan {
     pub markers: Vec<MinimapMarkerDraw>,
-    pub viewport_rect_px: UiRect,
+    pub viewport_rect_px: Option<UiRect>,
+    pub policy: MapOverlayPolicyReadback,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -169,6 +179,7 @@ pub struct UiRenderInputs {
     pub widgets: Vec<HudWidget>,
     pub floating_texts: Vec<FloatingText>,
     pub minimap: MinimapConfig,
+    pub overlay_policy: MapOverlayPolicy,
     pub markers: Vec<MinimapMarker>,
     pub viewport_world_bounds: Aabb,
     pub fog: FogOfWarGrid,
@@ -219,20 +230,20 @@ pub fn build_ui_render_plan(
         }
     }
     let minimap = build_minimap_plan(
+        &inputs.overlay_policy,
         &inputs.minimap,
         &inputs.markers,
         inputs.viewport_world_bounds,
     )?;
     let fog_grid = reveal_fog(&inputs.fog, &inputs.vision_sources)?;
     let fog = summarize_fog(&fog_grid);
+    let mut passes = vec![UiPassKind::Hud, UiPassKind::Text, UiPassKind::FloatingText];
+    if minimap.policy.surface_visible {
+        passes.push(UiPassKind::Minimap);
+    }
+    passes.push(UiPassKind::FogOfWar);
     Ok(UiRenderPlan {
-        passes: vec![
-            UiPassKind::Hud,
-            UiPassKind::Text,
-            UiPassKind::FloatingText,
-            UiPassKind::Minimap,
-            UiPassKind::FogOfWar,
-        ],
+        passes,
         glyph_quads,
         floating_glyph_quads,
         widget_count: inputs.widgets.len(),
@@ -266,10 +277,19 @@ pub fn layout_text_run(atlas: &FontAtlas, run: &TextRun) -> Result<Vec<GlyphQuad
 }
 
 pub fn build_minimap_plan(
+    policy: &MapOverlayPolicy,
     config: &MinimapConfig,
     markers: &[MinimapMarker],
     viewport_world_bounds: Aabb,
 ) -> Result<MinimapPlan, EngineError> {
+    let policy_readback = validate_map_overlay_policy(policy, markers)?;
+    if !policy_readback.surface_visible {
+        return Ok(MinimapPlan {
+            markers: Vec::new(),
+            viewport_rect_px: None,
+            policy: policy_readback,
+        });
+    }
     validate_aabb("minimap.world_bounds", config.world_bounds)?;
     config.rect_px.validate("minimap.rect_px")?;
     validate_aabb("minimap.viewport_world_bounds", viewport_world_bounds)?;
@@ -288,12 +308,18 @@ pub fn build_minimap_plan(
             radius_px: marker.radius_px,
         });
     }
-    Ok(MinimapPlan {
-        markers: marker_draws,
-        viewport_rect_px: UiRect::new(
+    let viewport_rect_px = if policy_readback.viewport_indicator {
+        Some(UiRect::new(
             world_to_minimap(config, viewport_world_bounds.min),
             world_to_minimap(config, viewport_world_bounds.max),
-        )?,
+        )?)
+    } else {
+        None
+    };
+    Ok(MinimapPlan {
+        markers: marker_draws,
+        viewport_rect_px,
+        policy: policy_readback,
     })
 }
 

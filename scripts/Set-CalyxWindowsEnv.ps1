@@ -115,6 +115,7 @@ $ortVenvResolved = Resolve-RequiredPath -Path $OrtVenv -Label "OrtVenv" -Type Co
 $cudaRootResolved = Resolve-RequiredPath -Path $CudaRoot -Label "CudaRoot" -Type Container
 $ortCapi = Resolve-RequiredPath -Path (Join-Path $ortVenvResolved "Lib\site-packages\onnxruntime\capi") -Label "ONNX Runtime capi" -Type Container
 $ortDll = Resolve-RequiredPath -Path (Join-Path $ortCapi "onnxruntime.dll") -Label "ORT_DYLIB_PATH" -Type Leaf
+$ortDllVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($ortDll)
 $ortScripts = Resolve-RequiredPath -Path (Join-Path $ortVenvResolved "Scripts") -Label "ORT venv Scripts" -Type Container
 $cmake = Resolve-RequiredPath -Path (Join-Path $ortScripts "cmake.exe") -Label "CMake executable" -Type Leaf
 $nvcc = Resolve-RequiredPath -Path (Join-Path $cudaRootResolved "bin\nvcc.exe") -Label "nvcc" -Type Leaf
@@ -123,6 +124,10 @@ $nvccCcbin = Split-Path -Parent $cl
 $nvidiaRoot = Join-Path $ortVenvResolved "Lib\site-packages\nvidia"
 
 $nvidiaBins = @(
+    "cu13\bin",
+    "cu13\bin\x86_64",
+    "cu13\nvvm\bin",
+    "cu13\lib\x64",
     "cublas\bin",
     "cuda_cupti\bin",
     "cuda_nvcc\bin",
@@ -137,11 +142,20 @@ $nvidiaBins = @(
     "nvjitlink\bin",
     "nvrtc\bin"
 ) | ForEach-Object { Join-Path $nvidiaRoot $_ }
+$nvidiaDllDirs = @(
+    $nvidiaBins |
+        Where-Object { Test-Path -LiteralPath $_ -PathType Container } |
+        Select-Object -Unique
+)
 
 $env:CALYX_HOME = $calyxHomeResolved
+$env:CALYX_HOT_PATH = Join-Path $calyxHomeResolved "data"
+$env:CALYX_COLD_PATH = Join-Path $calyxHomeResolved "archive"
 $env:HF_HOME = Join-Path $calyxHomeResolved ".hf-cache"
 $env:ORT_DYLIB_PATH = $ortDll
 $env:CALYX_ORT_LIB_DIR = $ortCapi
+$env:CALYX_ORT_CAPI = $ortCapi
+$env:CALYX_NVIDIA_DLL_DIRS = ($nvidiaDllDirs -join [System.IO.Path]::PathSeparator)
 $env:CUDA_PATH = $cudaRootResolved
 $env:CUDA_ROOT = $cudaRootResolved
 $env:CUDA_ARCH = "sm_120"
@@ -181,10 +195,17 @@ print(next(iter(locations)) if locations else spec.origin)
 
 $readback = [ordered]@{
     calyx_home = $env:CALYX_HOME
+    calyx_hot_path = $env:CALYX_HOT_PATH
+    calyx_cold_path = $env:CALYX_COLD_PATH
     hf_home = $env:HF_HOME
     ort_dylib_path = $env:ORT_DYLIB_PATH
     ort_dylib_sha256 = (Get-FileHash -LiteralPath $env:ORT_DYLIB_PATH -Algorithm SHA256).Hash.ToLowerInvariant()
+    ort_dylib_file_version = $ortDllVersion.FileVersion
+    ort_dylib_product_version = $ortDllVersion.ProductVersion
     calyx_ort_lib_dir = $env:CALYX_ORT_LIB_DIR
+    calyx_ort_capi = $env:CALYX_ORT_CAPI
+    calyx_nvidia_dll_dirs = $env:CALYX_NVIDIA_DLL_DIRS
+    nvidia_dll_dir_count = $nvidiaDllDirs.Count
     cuda_path = $env:CUDA_PATH
     cuda_arch = $env:CUDA_ARCH
     cuda_compute_cap = $env:CUDA_COMPUTE_CAP

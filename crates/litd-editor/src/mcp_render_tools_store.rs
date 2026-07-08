@@ -3,15 +3,44 @@ use std::path::Path;
 
 use litd_engine::{
     EngineError,
-    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
+    calyx_json_store::{read_calyx_json_bytes, write_calyx_json_bytes},
+    render::{
+        primitive::{PrimitiveGallerySelection, build_primitive_gallery_readback},
+        shader::ShaderSystemSettings,
+        sprite_billboard::{
+            SpriteBillboardLibraryReadback, SpriteBillboardLibrarySelection,
+            build_sprite_billboard_library_readback,
+        },
+        stylized::{StylizedGallerySelection, build_stylized_shader_library},
+    },
 };
 use serde::{Deserialize, Serialize};
+
+use crate::hud_ui_builder::{
+    HudUiBuilderReadback, HudUiBuilderSelection, build_hud_ui_builder_readback,
+};
 
 use super::{
     RenderAnimationBinding, RenderLightingPlan, RenderMaterialBinding, RenderSceneComposition,
     validate_animation_binding, validate_lighting_plan, validate_material_binding,
     validate_scene_composition,
 };
+
+#[path = "mcp_render_tools_ledger_types.rs"]
+mod mcp_render_tools_ledger_types;
+#[path = "mcp_render_tools_store_helpers.rs"]
+mod mcp_render_tools_store_helpers;
+#[path = "mcp_render_tools_store_validate.rs"]
+mod mcp_render_tools_store_validate;
+
+pub use mcp_render_tools_ledger_types::{
+    McpRenderToolLedger, McpRenderToolLedgerReadback, McpRenderToolRecord,
+};
+use mcp_render_tools_store_helpers::{
+    render_ledger_spec, render_state_spec, store_error, validate_path, validate_single_line,
+};
+pub use mcp_render_tools_store_validate::validate_mcp_render_tool_ledger;
+use mcp_render_tools_store_validate::{build_mcp_render_tool_ledger, validate_state_identity};
 
 pub const MCP_RENDER_STATE_SCHEMA: &str = "litd.mcp.render_tools.state.v1";
 pub const MCP_RENDER_LEDGER_SCHEMA: &str = "litd.mcp.render_tools.ledger.v1";
@@ -35,6 +64,14 @@ pub struct McpRenderState {
     pub animation: Option<RenderAnimationBinding>,
     pub post_process: Option<litd_engine::render::post::PostProcessSettings>,
     pub scene: Option<RenderSceneComposition>,
+    #[serde(default)]
+    pub shader_gallery: Option<StylizedGallerySelection>,
+    #[serde(default)]
+    pub primitive_gallery: Option<PrimitiveGallerySelection>,
+    #[serde(default)]
+    pub sprite_billboard_library: Option<SpriteBillboardLibrarySelection>,
+    #[serde(default)]
+    pub hud_ui_builder: Option<HudUiBuilderSelection>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -48,44 +85,21 @@ pub struct McpRenderStateReadback {
     pub animation_clip_count: usize,
     pub scene_layer_count: usize,
     pub scene_placement_count: usize,
+    pub scene_parented_placement_count: usize,
     pub material_assignment_count: usize,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct McpRenderToolLedger {
-    pub schema: String,
-    pub issue: u32,
-    pub ledger_id: String,
-    pub source_of_truth: String,
-    pub record_count: usize,
-    pub records: Vec<McpRenderToolRecord>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct McpRenderToolRecord {
-    pub request_id: String,
-    pub requested_by: String,
-    pub tool_name: String,
-    pub operation_id: String,
-    pub state_path: String,
-    pub state_sha256: String,
-    pub state_bytes: u64,
-    pub state_update_count: u64,
-    pub action_summary: String,
-    pub affected_material_ids: Vec<String>,
-    pub light_count: usize,
-    pub animation_clip_count: usize,
-    pub scene_id: Option<String>,
-    pub scene_placement_count: usize,
-    pub post_pass_count: Option<usize>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct McpRenderToolLedgerReadback {
-    pub path: String,
-    pub bytes: u64,
-    pub sha256: String,
-    pub ledger: McpRenderToolLedger,
+    pub shader_gallery_material_count: usize,
+    pub shader_gallery_selected_preset: Option<String>,
+    pub shader_gallery_custom_wgsl_id: Option<String>,
+    pub primitive_gallery_count: usize,
+    pub primitive_gallery_selected_id: Option<String>,
+    pub primitive_gallery_topology_ids: Vec<String>,
+    pub primitive_gallery_total_vertex_count: usize,
+    pub primitive_gallery_total_index_count: usize,
+    pub sprite_billboard_library: Option<SpriteBillboardLibraryReadback>,
+    pub hud_ui_builder: Option<HudUiBuilderReadback>,
+    pub hud_ui_builder_widget_count: usize,
+    pub hud_ui_builder_text_run_count: usize,
+    pub hud_ui_builder_pass_count: usize,
 }
 
 impl McpRenderState {
@@ -101,6 +115,10 @@ impl McpRenderState {
             animation: None,
             post_process: None,
             scene: None,
+            shader_gallery: None,
+            primitive_gallery: None,
+            sprite_billboard_library: None,
+            hud_ui_builder: None,
         };
         validate_state_identity(&state)?;
         Ok(state)
@@ -137,6 +155,26 @@ impl McpRenderState {
 
     pub fn set_scene_composition(&mut self, scene: RenderSceneComposition) {
         self.scene = Some(scene);
+        self.update_count += 1;
+    }
+
+    pub fn set_shader_gallery(&mut self, gallery: StylizedGallerySelection) {
+        self.shader_gallery = Some(gallery);
+        self.update_count += 1;
+    }
+
+    pub fn set_primitive_gallery(&mut self, gallery: PrimitiveGallerySelection) {
+        self.primitive_gallery = Some(gallery);
+        self.update_count += 1;
+    }
+
+    pub fn set_sprite_billboard_library(&mut self, library: SpriteBillboardLibrarySelection) {
+        self.sprite_billboard_library = Some(library);
+        self.update_count += 1;
+    }
+
+    pub fn set_hud_ui_builder(&mut self, selection: HudUiBuilderSelection) {
+        self.hud_ui_builder = Some(selection);
         self.update_count += 1;
     }
 }
@@ -217,6 +255,21 @@ pub fn read_mcp_render_state(
             reason: format!("parse render MCP state {}: {error}", path.display()),
         })?;
     validate_mcp_render_state(&state)?;
+    let primitive_gallery = state
+        .primitive_gallery
+        .as_ref()
+        .map(build_primitive_gallery_readback)
+        .transpose()?;
+    let sprite_billboard_library = state
+        .sprite_billboard_library
+        .as_ref()
+        .map(build_sprite_billboard_library_readback)
+        .transpose()?;
+    let hud_ui_builder = state
+        .hud_ui_builder
+        .as_ref()
+        .map(build_hud_ui_builder_readback)
+        .transpose()?;
     Ok(McpRenderStateReadback {
         path: path.display().to_string(),
         bytes: bytes.len() as u64,
@@ -242,11 +295,69 @@ pub fn read_mcp_render_state(
             .as_ref()
             .map(|scene| scene.placements.len())
             .unwrap_or(0),
+        scene_parented_placement_count: state
+            .scene
+            .as_ref()
+            .map(|scene| {
+                scene
+                    .placements
+                    .iter()
+                    .filter(|placement| placement.parent_placement_id.is_some())
+                    .count()
+            })
+            .unwrap_or(0),
         material_assignment_count: state
             .scene
             .as_ref()
             .map(|scene| scene.material_assignments.len())
             .unwrap_or(0),
+        shader_gallery_material_count: state
+            .shader_gallery
+            .as_ref()
+            .map(|gallery| gallery.materials.len())
+            .unwrap_or(0),
+        shader_gallery_selected_preset: state
+            .shader_gallery
+            .as_ref()
+            .map(|gallery| gallery.selected_preset.id().to_string()),
+        shader_gallery_custom_wgsl_id: state
+            .shader_gallery
+            .as_ref()
+            .and_then(|gallery| gallery.custom_wgsl.as_ref())
+            .map(|custom| custom.shader_id.clone()),
+        primitive_gallery_count: primitive_gallery
+            .as_ref()
+            .map(|gallery| gallery.primitive_count)
+            .unwrap_or(0),
+        primitive_gallery_selected_id: primitive_gallery
+            .as_ref()
+            .map(|gallery| gallery.selected_primitive_id.clone()),
+        primitive_gallery_topology_ids: primitive_gallery
+            .as_ref()
+            .map(|gallery| gallery.topology_ids.clone())
+            .unwrap_or_default(),
+        primitive_gallery_total_vertex_count: primitive_gallery
+            .as_ref()
+            .map(|gallery| gallery.total_vertex_count)
+            .unwrap_or(0),
+        primitive_gallery_total_index_count: primitive_gallery
+            .as_ref()
+            .map(|gallery| gallery.total_index_count)
+            .unwrap_or(0),
+        sprite_billboard_library,
+        hud_ui_builder_widget_count: hud_ui_builder
+            .as_ref()
+            .map(|readback| readback.widget_count)
+            .unwrap_or(0),
+        hud_ui_builder_text_run_count: hud_ui_builder
+            .as_ref()
+            .map(|readback| readback.text_run_count)
+            .unwrap_or(0),
+        hud_ui_builder_pass_count: hud_ui_builder
+            .as_ref()
+            .map(|readback| readback.pass_count)
+            .unwrap_or(0),
+        hud_ui_builder,
         state,
     })
 }
@@ -321,7 +432,8 @@ pub fn validate_mcp_render_state(state: &McpRenderState) -> Result<(), EngineErr
             || state.lighting.is_some()
             || state.animation.is_some()
             || state.post_process.is_some()
-            || state.scene.is_some())
+            || state.scene.is_some()
+            || state.hud_ui_builder.is_some())
     {
         return Err(store_error(
             "state.update_count",
@@ -343,129 +455,22 @@ pub fn validate_mcp_render_state(state: &McpRenderState) -> Result<(), EngineErr
     if let Some(scene) = &state.scene {
         validate_scene_composition(scene, state)?;
     }
-    Ok(())
-}
-
-pub fn validate_mcp_render_tool_ledger(ledger: &McpRenderToolLedger) -> Result<(), EngineError> {
-    validate_single_line("ledger_id", &ledger.ledger_id)?;
-    if ledger.schema != MCP_RENDER_LEDGER_SCHEMA
-        || ledger.issue != 923
-        || ledger.record_count == 0
-        || ledger.record_count != ledger.records.len()
-    {
-        return Err(store_error(
-            "ledger",
-            "schema, issue, and record count are invalid",
-        ));
+    if let Some(gallery) = &state.shader_gallery {
+        let library = build_stylized_shader_library(ShaderSystemSettings::default())?;
+        litd_engine::render::stylized::build_stylized_gallery_readback(
+            ShaderSystemSettings::default(),
+            &library,
+            gallery,
+        )?;
     }
-    for record in &ledger.records {
-        validate_record(record)?;
+    if let Some(gallery) = &state.primitive_gallery {
+        build_primitive_gallery_readback(gallery)?;
     }
-    Ok(())
-}
-
-fn build_mcp_render_tool_ledger(
-    ledger_id: impl Into<String>,
-    records: Vec<McpRenderToolRecord>,
-) -> Result<McpRenderToolLedger, EngineError> {
-    let ledger = McpRenderToolLedger {
-        schema: MCP_RENDER_LEDGER_SCHEMA.to_string(),
-        issue: 923,
-        ledger_id: ledger_id.into(),
-        source_of_truth: "Calyx Aster MCP render tool ledger row + render state row".to_string(),
-        record_count: records.len(),
-        records,
-    };
-    validate_mcp_render_tool_ledger(&ledger)?;
-    Ok(ledger)
-}
-
-fn validate_state_identity(state: &McpRenderState) -> Result<(), EngineError> {
-    validate_single_line("state_id", &state.state_id)?;
-    if state.schema != MCP_RENDER_STATE_SCHEMA
-        || state.issue != 923
-        || state.source_of_truth.trim().is_empty()
-    {
-        return Err(store_error(
-            "state",
-            "schema, issue, and source_of_truth are invalid",
-        ));
+    if let Some(library) = &state.sprite_billboard_library {
+        build_sprite_billboard_library_readback(library)?;
+    }
+    if let Some(selection) = &state.hud_ui_builder {
+        build_hud_ui_builder_readback(selection)?;
     }
     Ok(())
-}
-
-fn validate_record(record: &McpRenderToolRecord) -> Result<(), EngineError> {
-    validate_single_line("record.request_id", &record.request_id)?;
-    validate_single_line("record.requested_by", &record.requested_by)?;
-    validate_single_line("record.state_path", &record.state_path)?;
-    validate_single_line("record.action_summary", &record.action_summary)?;
-    if !record.tool_name.starts_with("litd.engine.render.")
-        || !record.operation_id.starts_with("engine.render.")
-        || record.state_sha256.len() != 64
-        || record.state_bytes == 0
-        || record.state_update_count == 0
-    {
-        return Err(store_error(
-            "record",
-            "tool, state hash, bytes, and update count must be concrete",
-        ));
-    }
-    for material_id in &record.affected_material_ids {
-        validate_single_line("record.affected_material_id", material_id)?;
-    }
-    if let Some(scene_id) = &record.scene_id {
-        validate_single_line("record.scene_id", scene_id)?;
-    }
-    Ok(())
-}
-
-fn validate_single_line(field: &str, value: &str) -> Result<(), EngineError> {
-    if value.trim().is_empty() || value.contains(['\n', '\r', '\t']) {
-        return Err(store_error(
-            field,
-            "value must be non-empty single-line text",
-        ));
-    }
-    Ok(())
-}
-
-fn validate_path(field: &str, path: &Path) -> Result<(), EngineError> {
-    if path.as_os_str().is_empty() {
-        return Err(store_error(field, "path must be non-empty"));
-    }
-    Ok(())
-}
-
-fn render_state_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
-    CalyxJsonStoreSpec {
-        vault_dir: path,
-        vault_id: MCP_RENDER_VAULT_ID,
-        purpose: MCP_RENDER_VAULT_PURPOSE,
-        collection: MCP_RENDER_COLLECTION,
-        row_key: MCP_RENDER_STATE_ROW,
-        column: MCP_RENDER_STATE_COLUMN,
-    }
-}
-
-fn render_ledger_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
-    CalyxJsonStoreSpec {
-        vault_dir: path,
-        vault_id: MCP_RENDER_VAULT_ID,
-        purpose: MCP_RENDER_VAULT_PURPOSE,
-        collection: MCP_RENDER_COLLECTION,
-        row_key: MCP_RENDER_LEDGER_ROW,
-        column: MCP_RENDER_LEDGER_COLUMN,
-    }
-}
-
-fn store_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
-    let field = format!("editor.mcp_render_tools.store.{}", field.into());
-    let reason = reason.into();
-    tracing::error!(
-        target: "litd_editor::mcp_render_tools::store",
-        field = %field,
-        reason = %reason,
-        "invalid render MCP state or ledger"
-    );
-    EngineError::UiRenderInvalidConfig { field, reason }
 }

@@ -4,6 +4,8 @@ use calyx_aster::{cf::ColumnFamily, plain_column::PlainColumn, vault::AsterVault
 use calyx_core::{SystemClock, VaultId};
 use litd_hash::sha256_hex;
 
+use crate::determinism_boundary;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CalyxJsonStoreSpec<'a> {
     pub vault_dir: &'a Path,
@@ -33,6 +35,8 @@ pub fn write_calyx_json_bytes(
     spec: &CalyxJsonStoreSpec<'_>,
     bytes: &[u8],
 ) -> Result<CalyxJsonStoreReadback, String> {
+    determinism_boundary::record_calyx_access("calyx_json_store.write")
+        .map_err(|error| error.to_string())?;
     validate_spec(spec)?;
     if bytes.is_empty() {
         return Err("refusing to write an empty Calyx JSON payload".to_string());
@@ -76,6 +80,8 @@ pub fn write_calyx_json_bytes(
 pub fn read_calyx_json_bytes(
     spec: &CalyxJsonStoreSpec<'_>,
 ) -> Result<Option<CalyxJsonStoreReadback>, String> {
+    determinism_boundary::record_calyx_access("calyx_json_store.read")
+        .map_err(|error| error.to_string())?;
     validate_spec(spec)?;
     if !spec.vault_dir.exists() {
         return Ok(None);

@@ -3,7 +3,7 @@ use super::*;
 pub(super) fn validate(
     settings: ForwardPlusGpuSettings,
     grid: ClusterGrid,
-    lights: &[RenderLight],
+    rig: &LightingRig,
 ) -> Result<(), EngineError> {
     if settings.width < MIN_TARGET_WIDTH || settings.height < MIN_TARGET_HEIGHT {
         return invalid_lighting("forward_plus.target_size", "must be at least 64x64");
@@ -25,6 +25,8 @@ pub(super) fn validate(
             "must not exceed 4096 for one GPU dispatch",
         );
     }
+    rig.ambient.validate()?;
+    let lights = &rig.lights;
     if lights.len() > MAX_LIGHTS {
         return invalid_lighting("forward_plus.lights", "must not exceed 65535 lights");
     }
@@ -109,6 +111,17 @@ pub(super) fn light_records(lights: &[RenderLight]) -> Vec<LightRecordGpu> {
         .collect()
 }
 
+pub(super) fn ambient_record(ambient: &AmbientLight) -> AmbientLightGpu {
+    AmbientLightGpu {
+        color_intensity: [
+            ambient.color.x,
+            ambient.color.y,
+            ambient.color.z,
+            ambient.intensity,
+        ],
+    }
+}
+
 pub(super) fn gpu_refs(
     headers: &[ClusterHeaderGpu],
     indices: &[u32],
@@ -161,6 +174,7 @@ pub(super) fn stats(
     settings: ForwardPlusGpuSettings,
     format: wgpu::TextureFormat,
     assignment: &ClusteredLightAssignment,
+    ambient: &AmbientLight,
     light_count: usize,
     gpu_refs: &[Vec<usize>],
     gpu_refs_summary: String,
@@ -182,6 +196,10 @@ pub(super) fn stats(
         cluster_count: assignment.cluster_count(),
         light_count,
         directional_light_count: assignment.directional_count(),
+        ambient_name: ambient.name.clone(),
+        ambient_color: ambient.color,
+        ambient_intensity: ambient.intensity,
+        ambient_contribution: ambient.contribution(),
         max_lights_per_cluster: assignment.grid.max_lights_per_cluster,
         cpu_total_light_refs: assignment.total_light_refs(),
         gpu_total_light_refs: gpu_refs.iter().map(Vec::len).sum(),

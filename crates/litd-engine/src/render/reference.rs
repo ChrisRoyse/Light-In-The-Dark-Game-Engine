@@ -29,6 +29,7 @@ use super::{
     stylized::{StylizedShaderLibrary, build_stylized_shader_library},
     ui::{
         FloatingText, FogOfWarGrid, HudLayoutPreset, HudRegionKind, HudWidget, HudWidgetKind,
+        MapOverlayMarkerKind, MapOverlayMarkerSource, MapOverlayPolicy, MapOverlayPolicyMode,
         MinimapConfig, MinimapMarker, TextRun, UiRect, UiRenderInputs, UiRenderPlan,
         UiRenderSettings, VisionSource, build_ui_render_plan, reference_hud_layout,
     },
@@ -393,10 +394,17 @@ fn build_reference_ui_plan(
                 world_bounds: world,
                 rect_px: layout.minimap_rect_px,
             },
+            overlay_policy: MapOverlayPolicy::runtime_strategy_minimap(),
             markers: vec![
-                marker("hero", Vec3::ZERO, Vec4::new(0.2, 0.85, 1.0, 1.0)),
+                marker(
+                    "hero",
+                    MapOverlayMarkerKind::PlayerPosition,
+                    Vec3::ZERO,
+                    Vec4::new(0.2, 0.85, 1.0, 1.0),
+                ),
                 marker(
                     "fire",
+                    MapOverlayMarkerKind::Danger,
                     Vec3::new(-10.0, 0.0, 6.0),
                     Vec4::new(1.0, 0.3, 0.08, 1.0),
                 ),
@@ -412,9 +420,17 @@ fn build_reference_ui_plan(
     )
 }
 
-fn marker(id: &str, world_position: Vec3, color: Vec4) -> MinimapMarker {
+fn marker(
+    id: &str,
+    kind: MapOverlayMarkerKind,
+    world_position: Vec3,
+    color: Vec4,
+) -> MinimapMarker {
     MinimapMarker {
         id: id.to_string(),
+        kind,
+        source: MapOverlayMarkerSource::StrategyRuntime,
+        allowed_policy: MapOverlayPolicyMode::RuntimeStrategyMinimap,
         world_position,
         color,
         radius_px: 4.0,

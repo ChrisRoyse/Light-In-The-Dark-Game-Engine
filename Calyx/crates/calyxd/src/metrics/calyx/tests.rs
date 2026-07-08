@@ -11,7 +11,7 @@ fn metrics() -> CalyxMetrics {
 #[test]
 fn new_registers_at_least_30_preinitialized_families() {
     let metrics = metrics();
-    // 24 T03 families (2 ingest, 3 search, 2 guard*, 2 assay/kernel*,
+    // 27 T03 families (2 ingest, 3 search, 3 bridge, 2 guard*, 2 assay/kernel*,
     // 2 anneal*, 6 vram, 7 verify-restore) + 25 hazards. The
     // guard/assay/kernel/anneal/VRAM-audit Vec
     // families have no series until observed, so the live count after
@@ -44,6 +44,36 @@ fn ingest_observation_increments_counter_and_histogram() {
     );
     assert!(
         text.contains("calyx_ingest_duration_seconds_bucket{vault=\"/data/vault-a\",le=\"0.1\"} 0")
+    );
+}
+
+#[test]
+fn bridge_observation_increments_request_error_and_latency_metrics() {
+    let metrics = metrics();
+    metrics.observe_bridge_request("calyx.search", 0.042, true);
+    metrics.observe_bridge_request("calyx.search", 0.125, false);
+    metrics.observe_bridge_error("calyx.search", "CALYX_DAEMON_MCP_METHOD_NOT_FOUND");
+
+    let text = metrics.encode_text().unwrap();
+    assert!(
+        text.contains("calyx_bridge_requests_total{operation=\"calyx.search\",status=\"ok\"} 1"),
+        "{text}"
+    );
+    assert!(
+        text.contains("calyx_bridge_requests_total{operation=\"calyx.search\",status=\"err\"} 1"),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "calyx_bridge_errors_total{error_code=\"CALYX_DAEMON_MCP_METHOD_NOT_FOUND\",operation=\"calyx.search\"} 1"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "calyx_bridge_latency_seconds_count{operation=\"calyx.search\",status=\"err\"} 1"
+        ),
+        "{text}"
     );
 }
 

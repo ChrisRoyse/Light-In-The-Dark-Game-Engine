@@ -1,7 +1,7 @@
 # GameEditor DeepSeek Infisical Context
 
 Updated: 2026-07-04. Latest source-of-truth verification: 2026-07-04
-14:26 -05:00. Latest doctrine refresh: 2026-07-04 14:26 -05:00.
+14:26 -05:00. Latest routine-gate fix: 2026-07-04 16:22 -05:00.
 
 ## Source Of Truth
 
@@ -15,10 +15,10 @@ source of truth. Later operator-provided values, including explicit
 2026-07-04 refreshes, were written through the same wrapper and matched the
 stored Infisical hash. A 2026-07-04 14:26 -05:00 refresh verified the stored
 source of truth through direct Infisical readback, injected-process readback, a
-real DeepSeek provider request, and a local regression gate proving routine
-test/format paths do not call Infisical or DeepSeek verification. Treat
-Infisical storage/injection and provider acceptance as settled unless a future
-manual verification run regresses.
+real DeepSeek provider request, and a repository readback proving the normal
+format gate no longer runs any DeepSeek/Infisical audit. Treat Infisical
+storage/injection and provider acceptance as settled unless a future manual
+verification run regresses.
 
 Do not store the key in repo files, issue comments, screenshots, shell history,
 Codex memory, local env files, command transcripts, test fixtures, temporary
@@ -78,6 +78,8 @@ For any future GameEditor DeepSeek work, use this exact operating model:
    `infisical login`, `infisical run`, or `infisical secrets` from normal build,
    format, test, CI, or unrelated issue work. These are manual-only operations
    for explicit DeepSeek/Infisical verification or operator-requested rotation.
+   Do not add separate DeepSeek/Infisical audit tests to routine gates either;
+   `scripts\check-format.ps1` must remain free of DeepSeek/Infisical checks.
 4. When explicit DeepSeek/Infisical work is required, first confirm CLI auth
    with `infisical login status --silent` in an already-authenticated shell.
    If it fails, stop with a sanitized issue update; do not start browser login
@@ -108,8 +110,8 @@ when the behavior under test requires DeepSeek.
 
 1. Read this file and the `AI Provider Secrets` section in `AGENTS.md`.
 2. For normal repo work, do not run any DeepSeek/Infisical verification or
-   rotation script. The normal test/format gate has a local regression check
-   that prevents those scripts from being wired into routine test paths.
+   rotation script. Do not add DeepSeek/Infisical audit gates to normal test,
+   format, CI, or unrelated issue verification.
 3. For explicit DeepSeek/Infisical work, run `infisical login status --silent`
    first. If it reports unauthenticated, stop and update #1343 with sanitized
    evidence; do not trigger browser login from an agent shell.
@@ -198,18 +200,13 @@ Latest DeepSeek provider acceptance readback:
 - Interpretation: Infisical is settled, injection works, and DeepSeek accepts
   the stored operator-provided key.
 
-Latest fail-closed edge readbacks:
+Latest DeepSeek wrapper fail-closed edge readbacks:
 
 - Summary:
   `target\fsv\deepseek_rotation_20260704-user-key-refresh-20260704-141142\manual-deepseek-infisical-permanent-fix-summary.json`
 - SHA256:
   `da2d3a91bc1267c71d8d8e5f14201fe988c68ca4ba42380ec166f7a6c99ed742`
 - Status: `passed`, raw DeepSeek-key-shaped matches `0`
-- Safe synthetic routine gate input passed with finding count `0`.
-- Forbidden synthetic routine wiring to `scripts\verify-deepseek-api.ps1`
-  failed closed with `DEEPSEEK_MANUAL_GATE_FORBIDDEN_ROUTINE_WIRING`.
-- Missing synthetic routine path failed closed with a persisted path-missing
-  finding.
 - Missing rotation environment variable failed closed with
   `INFISICAL_SET_VALUE_MISSING`.
 - Legacy model id `deepseek-chat` failed closed with
@@ -231,10 +228,18 @@ Latest Synapse/source-of-truth readback:
   `da2d3a91bc1267c71d8d8e5f14201fe988c68ca4ba42380ec166f7a6c99ed742`.
 - The current verification tree is
   `target\fsv\deepseek_rotation_20260704-user-key-refresh-20260704-141142`.
-  It contains the direct/injected Infisical readbacks, provider reports, routine
-  manual-only gate reports, edge reports, and the consolidated summary.
-- `scripts\check-format.ps1` passed with `25` steps and ran the local-only
-  `deepseek-verification-manual-only` gate with finding count `0`.
+  It contains the direct/injected Infisical readbacks, provider reports, edge
+  reports, and the consolidated summary.
+- As of 2026-07-04 16:22 -05:00, `scripts\check-format.ps1` no longer runs any
+  DeepSeek/Infisical audit gate. Routine verification must remain independent
+  of the DeepSeek/Infisical workflow.
+- Routine-gate removal readback:
+  `target\fsv\deepseek_routine_gate_removed_20260704-1622\deepseek-routine-gate-removal-readback.json`,
+  SHA256
+  `b28c8f25ef81438ac930ac78fadf84dff026e883da3d9eece88ca57033043c55`.
+  Status `passed`: routine entrypoints had forbidden reference count `0`, the
+  obsolete audit script was absent, manual wrappers remained present but
+  unreferenced by `check-format.ps1`, and docs/AGENTS rules were present.
 
 ## API Contract
 

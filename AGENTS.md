@@ -52,6 +52,11 @@
   verification, or key rotation. Only run the DeepSeek/Infisical wrappers when
   the active task is explicitly about DeepSeek, Infisical, provider acceptance,
   or operator-requested key rotation. Do not ask the operator for the key again.
+- Do not add DeepSeek/Infisical audit gates, secret-manager checks, provider
+  probes, or wrapper-discovery tests to `scripts/check-format.ps1`, cargo test
+  suites, CI, or unrelated issue verification. Routine gates must stay
+  completely local to the code they are validating and must not mention or
+  exercise the DeepSeek/Infisical workflow.
 - Keep this section as policy doctrine; put refreshed source-of-truth evidence
   in `docs/deepseek-infisical-context.md` and #1343, not in duplicated notes.
 - When refreshing DeepSeek evidence, update only

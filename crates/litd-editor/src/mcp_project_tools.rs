@@ -89,9 +89,9 @@ use mcp_project_tools_multiplayer::manage_multiplayer_session;
 pub use mcp_project_tools_multiplayer::{
     AuthoritativeServerRecord, AuthoritativeServerStatus, MULTIPLAYER_SESSION_STATE_SCHEMA,
     MULTIPLAYER_SESSION_TOOL, MatchTicketRecord, MatchTicketStatus, MultiplayerAction,
-    MultiplayerEndpoint, MultiplayerLobbyRecord, MultiplayerLobbyStatus, MultiplayerSessionState,
-    MultiplayerSessionStateReadback, MultiplayerTransport, PartyRecord, ServerAuthorityMode,
-    read_multiplayer_session_state,
+    MultiplayerEndpoint, MultiplayerLobbyRecord, MultiplayerLobbySlotRecord,
+    MultiplayerLobbyStatus, MultiplayerSessionState, MultiplayerSessionStateReadback,
+    MultiplayerTransport, PartyRecord, ServerAuthorityMode, read_multiplayer_session_state,
 };
 use mcp_project_tools_publish::{package_project, publish_litdgame};
 use mcp_project_tools_server_browser::manage_server_browser;

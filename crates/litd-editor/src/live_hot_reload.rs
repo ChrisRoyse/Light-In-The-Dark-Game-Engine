@@ -1,17 +1,25 @@
-use litd_engine::{EngineError, math::FixedVec3, sim::SimBodyId, sim_replay::SimSnapshot};
+use litd_engine::{EngineError, math::FixedVec3, sim::SimBodyId};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    history::{EditorDocument, EditorObject, stable_fingerprint},
+    history::{EditorDocument, stable_fingerprint},
     play::{HotReloadPlan, PlayCameraRig, PlaySession, plan_hot_reload},
 };
 
+#[path = "live_hot_reload_patch.rs"]
+mod live_hot_reload_patch;
 #[path = "live_hot_reload_store.rs"]
 mod live_hot_reload_store;
+#[path = "live_hot_reload_support.rs"]
+mod live_hot_reload_support;
 
 pub use live_hot_reload_store::{
     LiveHotReloadAsterReadback, parse_live_hot_reload_ledger, read_live_hot_reload_ledger,
     write_live_hot_reload_ledger,
+};
+
+use live_hot_reload_support::{
+    apply_patch_to_document, patch_reflected, player_body_id, runtime_readback,
 };
 
 pub const LIVE_HOT_RELOAD_SCHEMA: &str = "litd.live_hot_reload.readback.v1";
@@ -154,16 +162,18 @@ pub fn build_live_hot_reload_ledger(
     let source_document = session.source_document.clone();
     let initial_play_build_fingerprint = stable_fingerprint(&session.build)?;
     let player_body_id = player_body_id(&session, &request.player_object_id)?;
-    let live_snapshot = advanced_runtime_snapshot(
-        &session.build.snapshot,
-        player_body_id,
+    session.run_runtime_ticks_with_body_velocity(
+        SimBodyId::from_raw(player_body_id),
         request.runtime_velocity,
         request.pre_reload_ticks,
     )?;
-    let initial_runtime =
-        runtime_readback(&request.player_object_id, player_body_id, &live_snapshot)?;
+    let initial_runtime = runtime_readback(
+        &request.player_object_id,
+        player_body_id,
+        &session.build.snapshot,
+    )?;
     let mut current_document = source_document.clone();
-    let current_runtime = initial_runtime.clone();
+    let mut current_runtime = initial_runtime.clone();
     let mut steps = Vec::with_capacity(request.patches.len());
 
     for (index, patch) in request.patches.iter().enumerate() {
@@ -198,7 +208,11 @@ pub fn build_live_hot_reload_ledger(
                 false,
             ),
         };
-        let runtime_after = current_runtime.clone();
+        let runtime_after = runtime_readback(
+            &request.player_object_id,
+            player_body_id,
+            &session.build.snapshot,
+        )?;
         let step = LiveHotReloadStep {
             sequence: index + 1,
             patch_id: patch.patch_id().to_string(),
@@ -211,10 +225,11 @@ pub fn build_live_hot_reload_ledger(
             player_position_preserved: runtime_before.player_position
                 == runtime_after.player_position,
             runtime_before,
-            runtime_after,
+            runtime_after: runtime_after.clone(),
             live_world_reflects_patch,
         };
         validate_step(&step)?;
+        current_runtime = runtime_after;
         steps.push(step);
     }
 
@@ -311,173 +326,6 @@ fn validate_request(request: &LiveHotReloadRequest) -> Result<(), EngineError> {
         patch.validate()?;
     }
     Ok(())
-}
-
-fn advanced_runtime_snapshot(
-    snapshot: &SimSnapshot,
-    player_body_id: u32,
-    velocity: FixedVec3,
-    ticks: u64,
-) -> Result<SimSnapshot, EngineError> {
-    let mut sim = snapshot.restore::<16>()?;
-    sim.set_body_velocity(SimBodyId::from_raw(player_body_id), velocity)?;
-    sim.run_ticks(ticks)?;
-    Ok(SimSnapshot::capture(&sim))
-}
-
-fn runtime_readback(
-    player_object_id: &str,
-    player_body_id: u32,
-    snapshot: &SimSnapshot,
-) -> Result<LiveRuntimeSnapshot, EngineError> {
-    let body = snapshot
-        .bodies
-        .iter()
-        .find(|body| body.id.index() == player_body_id)
-        .ok_or_else(|| live_hot_reload_error("runtime.player", "player body missing"))?;
-    Ok(LiveRuntimeSnapshot {
-        player_object_id: player_object_id.to_string(),
-        player_body_id,
-        tick: snapshot.tick,
-        state_hash: snapshot.state_hash,
-        player_position: body.position,
-        body_count: snapshot.bodies.len(),
-    })
-}
-
-fn player_body_id(session: &PlaySession, player_object_id: &str) -> Result<u32, EngineError> {
-    session
-        .build
-        .spawned_bodies
-        .iter()
-        .find(|binding| binding.object_id == player_object_id)
-        .map(|binding| binding.body_id)
-        .ok_or_else(|| {
-            live_hot_reload_error(
-                "player_object_id",
-                format!("missing spawned body for {player_object_id}"),
-            )
-        })
-}
-
-fn apply_patch_to_document(
-    document: &EditorDocument,
-    patch: &LiveHotReloadPatch,
-) -> Result<EditorDocument, EngineError> {
-    let mut next = document.clone();
-    match patch {
-        LiveHotReloadPatch::UnitStat {
-            object_id,
-            stat_key,
-            value,
-            ..
-        } => {
-            let object = unit_mut(&mut next, object_id)?;
-            object
-                .properties
-                .insert(format!("stat.{stat_key}"), value.clone());
-        }
-        LiveHotReloadPatch::TriggerFlag {
-            object_id,
-            trigger_id,
-            enabled,
-            ..
-        } => {
-            let object = next.objects.get_mut(object_id).ok_or_else(|| {
-                live_hot_reload_error("patch.trigger.object", format!("missing {object_id}"))
-            })?;
-            object
-                .properties
-                .insert(format!("trigger.{trigger_id}"), enabled.to_string());
-        }
-        LiveHotReloadPatch::TextureMaterial {
-            object_id,
-            material_id,
-            ..
-        } => {
-            let object = unit_mut(&mut next, object_id)?;
-            object
-                .properties
-                .insert("faction".to_string(), material_id.clone());
-        }
-        LiveHotReloadPatch::StructuralAddUnit {
-            object_id,
-            parent_id,
-            position,
-            ..
-        } => {
-            let mut object = EditorObject::new(
-                object_id,
-                "Unit",
-                parent_id.clone(),
-                litd_engine::math::Transform::from_translation(fixed_to_vec3(*position)),
-            );
-            object
-                .properties
-                .insert("structural_preview".to_string(), "true".to_string());
-            next.objects.insert(object_id.clone(), object);
-        }
-    }
-    next.validate()?;
-    Ok(next)
-}
-
-fn unit_mut<'a>(
-    document: &'a mut EditorDocument,
-    object_id: &str,
-) -> Result<&'a mut EditorObject, EngineError> {
-    let object = document.objects.get_mut(object_id).ok_or_else(|| {
-        live_hot_reload_error("patch.unit.object", format!("missing {object_id}"))
-    })?;
-    if object.kind != "Unit" {
-        return invalid_live_hot_reload("patch.unit.kind", "patch target must be a Unit");
-    }
-    Ok(object)
-}
-
-fn patch_reflected(
-    document: &EditorDocument,
-    session: &PlaySession,
-    player_body_id: u32,
-    patch: &LiveHotReloadPatch,
-) -> Result<bool, EngineError> {
-    Ok(match patch {
-        LiveHotReloadPatch::UnitStat {
-            object_id,
-            stat_key,
-            value,
-            ..
-        } => {
-            document
-                .objects
-                .get(object_id)
-                .and_then(|object| object.properties.get(&format!("stat.{stat_key}")))
-                == Some(value)
-        }
-        LiveHotReloadPatch::TriggerFlag {
-            object_id,
-            trigger_id,
-            enabled,
-            ..
-        } => {
-            document
-                .objects
-                .get(object_id)
-                .and_then(|object| object.properties.get(&format!("trigger.{trigger_id}")))
-                == Some(&enabled.to_string())
-        }
-        LiveHotReloadPatch::TextureMaterial { material_id, .. } => {
-            session
-                .build
-                .presentation
-                .instances
-                .iter()
-                .find(|instance| instance.body_id.index() == player_body_id)
-                .map(|instance| instance.render_instance.material_id.as_str())
-                == Some(material_id.as_str())
-        }
-        LiveHotReloadPatch::StructuralAddUnit { .. } => false,
-    })
 }
 
 fn validate_step(step: &LiveHotReloadStep) -> Result<(), EngineError> {
@@ -582,75 +430,11 @@ fn empty_readback() -> LiveHotReloadReadback {
     }
 }
 
-fn fixed_to_vec3(value: FixedVec3) -> litd_engine::math::Vec3 {
-    litd_engine::math::Vec3::new(
-        value.x.to_f64() as f32,
-        value.y.to_f64() as f32,
-        value.z.to_f64() as f32,
-    )
-}
-
 fn validate_single_line(field: &str, value: &str) -> Result<(), EngineError> {
     if value.trim().is_empty() || value.contains(['\n', '\r', '\t']) {
         return invalid_live_hot_reload(field, "value must be non-empty and single-line");
     }
     Ok(())
-}
-
-impl LiveHotReloadPatch {
-    fn patch_id(&self) -> &str {
-        match self {
-            Self::UnitStat { patch_id, .. }
-            | Self::TriggerFlag { patch_id, .. }
-            | Self::TextureMaterial { patch_id, .. }
-            | Self::StructuralAddUnit { patch_id, .. } => patch_id,
-        }
-    }
-
-    fn class(&self) -> LiveHotReloadChangeClass {
-        match self {
-            Self::UnitStat { .. } | Self::TriggerFlag { .. } | Self::TextureMaterial { .. } => {
-                LiveHotReloadChangeClass::SafeLivePatch
-            }
-            Self::StructuralAddUnit { .. } => LiveHotReloadChangeClass::StructuralRestartRequired,
-        }
-    }
-
-    fn validate(&self) -> Result<(), EngineError> {
-        validate_single_line("patch.patch_id", self.patch_id())?;
-        match self {
-            Self::UnitStat {
-                object_id,
-                stat_key,
-                value,
-                ..
-            } => {
-                validate_single_line("patch.object_id", object_id)?;
-                validate_single_line("patch.stat_key", stat_key)?;
-                validate_single_line("patch.value", value)?;
-            }
-            Self::TriggerFlag {
-                object_id,
-                trigger_id,
-                ..
-            } => {
-                validate_single_line("patch.object_id", object_id)?;
-                validate_single_line("patch.trigger_id", trigger_id)?;
-            }
-            Self::TextureMaterial {
-                object_id,
-                material_id,
-                ..
-            } => {
-                validate_single_line("patch.object_id", object_id)?;
-                validate_single_line("patch.material_id", material_id)?;
-            }
-            Self::StructuralAddUnit { object_id, .. } => {
-                validate_single_line("patch.object_id", object_id)?;
-            }
-        }
-        Ok(())
-    }
 }
 
 fn invalid_live_hot_reload<T>(

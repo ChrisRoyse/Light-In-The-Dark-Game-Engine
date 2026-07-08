@@ -12,6 +12,20 @@ mod controller;
 mod controller_hash;
 mod controller_store;
 mod controller_validate;
+mod local_dialogue;
+mod local_dialogue_hash;
+mod local_dialogue_types;
+mod local_dialogue_validate;
+mod model_tiering;
+mod model_tiering_types;
+mod npc_agents;
+mod npc_agents_hash;
+mod npc_agents_types;
+mod npc_agents_validate;
+mod object_micro_agents;
+mod object_micro_agents_hash;
+mod object_micro_agents_types;
+mod object_micro_agents_validate;
 mod perception;
 mod perception_hash;
 mod perception_spatial;
@@ -45,6 +59,41 @@ pub use controller_store::{
     AiControllerRunFileReadback, load_ai_controller_run_json, write_ai_controller_run_json,
 };
 pub use controller_validate::verify_ai_controller_run_integrity;
+pub use local_dialogue::{build_local_npc_dialogue_prompt, lower_local_npc_dialogue_response};
+pub use local_dialogue_types::{
+    AI_LOCAL_NPC_DIALOGUE_HOT_PATH_POLICY, AI_LOCAL_NPC_DIALOGUE_SCHEMA, CalyxDialogueFact,
+    LocalNpcDialogueInput, LocalNpcDialogueIntent, LocalNpcDialogueLoweredOrder,
+    LocalNpcDialogueModelResponse, LocalNpcDialogueReadback, LocalNpcDialogueTelemetry,
+};
+pub use local_dialogue_validate::validate_local_npc_dialogue_readback;
+pub use model_tiering::{
+    default_agent_model_registry, select_agent_model, validate_agent_model_registry,
+    validate_agent_model_selection_readback,
+};
+pub use model_tiering_types::{
+    AI_AGENT_MODEL_HOT_PATH_POLICY, AI_AGENT_MODEL_REGISTRY_SCHEMA,
+    AI_AGENT_MODEL_SELECTION_SCHEMA, AgentModelBackend, AgentModelCandidateRejection,
+    AgentModelHardwareProfile, AgentModelRegistry, AgentModelRole, AgentModelSelectionReadback,
+    AgentModelSelectionRequest, AgentModelSpec, AgentModelTier,
+};
+pub use npc_agents::{
+    compute_npc_agent_activation_fnv1a64, evaluate_npc_agent_activations,
+    verify_npc_agent_activation_integrity,
+};
+pub use npc_agents_types::{
+    AI_NPC_AGENT_ACTIVATION_SCHEMA, AI_NPC_AGENT_HOT_PATH_POLICY, NpcAgentActivationDecision,
+    NpcAgentActivationGrade, NpcAgentActivationInput, NpcAgentActivationReadback,
+    NpcAgentDefinition, NpcAgentIntent, NpcAgentRules, NpcAgentRuntimeState, NpcAgentSignalKind,
+    NpcWorldSignal,
+};
+pub use object_micro_agents::evaluate_object_micro_agents;
+pub use object_micro_agents_types::{
+    AI_OBJECT_MICRO_AGENT_HOT_PATH_POLICY, AI_OBJECT_MICRO_AGENT_SCHEMA, CalyxObjectVisualSignal,
+    ObjectMicroAgentActivationGrade, ObjectMicroAgentBudget, ObjectMicroAgentDecision,
+    ObjectMicroAgentDefinition, ObjectMicroAgentInput, ObjectMicroAgentLoweredEffect,
+    ObjectMicroAgentReadback, ObjectMicroAgentState, ObjectMicroAgentVisualIntent,
+};
+pub use object_micro_agents_validate::validate_object_micro_agent_readback;
 pub use perception::{
     AI_PERCEPTION_RUN_SCHEMA, AI_PERCEPTION_SNAPSHOT_SCHEMA, AgentPerception, PerceivedEnemy,
     PerceptionAgent, PerceptionAgentInput, PerceptionBlocker, PerceptionEntity,
@@ -61,5 +110,13 @@ pub use perception_store::{
 mod behavior_tree_tests;
 #[cfg(test)]
 mod controller_tests;
+#[cfg(test)]
+mod local_dialogue_tests;
+#[cfg(test)]
+mod model_tiering_tests;
+#[cfg(test)]
+mod npc_agents_tests;
+#[cfg(test)]
+mod object_micro_agents_tests;
 #[cfg(test)]
 mod perception_tests;

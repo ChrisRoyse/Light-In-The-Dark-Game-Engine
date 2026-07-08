@@ -4,10 +4,32 @@
 //! the game runner are thin binaries on top of it (dependency direction never reverses).
 
 pub mod ai;
+pub mod animation;
 pub mod anneal_optimization;
 pub mod app;
 pub mod audio;
+pub mod calyx_agent_runtime;
+mod calyx_agent_runtime_support;
+pub mod calyx_asset_intelligence;
+pub mod calyx_asset_pipeline;
+pub mod calyx_backend;
+pub mod calyx_content;
+pub mod calyx_editor_intelligence;
+mod calyx_editor_intelligence_types;
 pub mod calyx_json_store;
+pub mod calyx_lowering;
+pub mod calyx_observability;
+mod calyx_observability_types;
+pub mod calyx_persistence;
+pub mod calyx_runtime;
+pub mod calyx_semantic;
+mod calyx_semantic_support;
+pub mod calyx_ward_gate;
+pub mod calyx_world_activation;
+mod calyx_world_activation_hash;
+mod calyx_world_activation_types;
+mod calyx_world_activation_validate;
+pub mod determinism_boundary;
 pub mod diagnostics;
 pub mod ecs;
 pub mod error;
@@ -18,18 +40,27 @@ pub mod input;
 pub mod live_world_forecast;
 pub mod math;
 pub mod nav;
+pub mod net_authority;
+pub mod performance_min_spec;
+pub mod performance_quality;
+pub mod physics;
 pub mod presentation;
 pub mod profile;
+pub mod reference_scene_quality;
 pub mod reflection;
 pub mod render;
+pub mod rpg;
 pub mod scene;
 pub mod sim;
 pub mod sim_order;
 pub mod sim_replay;
 pub mod stream;
+pub mod two_d_pipeline;
+pub mod visual_target_acceptance;
 pub mod what_if_preview;
 
 pub mod fsv_artifacts;
+pub mod fsv_quality_harness;
 
 #[cfg(test)]
 mod anneal_optimization_tests;
@@ -38,9 +69,35 @@ mod audio_spatial_tests;
 #[cfg(test)]
 mod audio_tests;
 #[cfg(test)]
+mod calyx_agent_runtime_tests;
+#[cfg(test)]
+mod calyx_asset_pipeline_tests;
+#[cfg(test)]
+mod calyx_backend_tests;
+#[cfg(test)]
+mod calyx_content_tests;
+#[cfg(test)]
+mod calyx_editor_intelligence_tests;
+#[cfg(test)]
+mod calyx_lowering_tests;
+#[cfg(test)]
+mod calyx_observability_tests;
+#[cfg(test)]
+mod calyx_persistence_tests;
+#[cfg(test)]
+mod calyx_runtime_tests;
+#[cfg(test)]
+mod calyx_semantic_tests;
+#[cfg(test)]
+mod calyx_ward_gate_tests;
+#[cfg(test)]
+mod calyx_world_activation_tests;
+#[cfg(test)]
 mod ecs_slot_freelist_tests;
 #[cfg(test)]
 mod forge_compute_tests;
+#[cfg(test)]
+mod fsv_quality_harness_tests;
 #[cfg(test)]
 mod game_package_tests;
 #[cfg(test)]
@@ -48,7 +105,97 @@ mod gpu_context_tests;
 #[cfg(test)]
 mod live_world_forecast_tests;
 #[cfg(test)]
+mod net_authority_tests;
+#[cfg(test)]
+mod performance_min_spec_tests;
+#[cfg(test)]
+mod performance_quality_tests;
+#[cfg(test)]
+mod physics_tests;
+#[cfg(test)]
 mod profile_tests;
+#[cfg(test)]
+mod reference_scene_quality_tests;
+#[cfg(test)]
+#[path = "rpg/abilities_test_fixture.rs"]
+mod rpg_abilities_test_fixture;
+#[cfg(test)]
+#[path = "rpg/abilities_tests.rs"]
+mod rpg_abilities_tests;
+#[cfg(test)]
+#[path = "rpg/advancement_test_fixture.rs"]
+mod rpg_advancement_test_fixture;
+#[cfg(test)]
+#[path = "rpg/advancement_tests.rs"]
+mod rpg_advancement_tests;
+#[cfg(test)]
+#[path = "rpg/attributes_tests.rs"]
+mod rpg_attributes_tests;
+#[cfg(test)]
+#[path = "rpg/combat_test_fixture.rs"]
+mod rpg_combat_test_fixture;
+#[cfg(test)]
+#[path = "rpg/combat_tests.rs"]
+mod rpg_combat_tests;
+#[cfg(test)]
+#[path = "rpg/faction_leaders_tests.rs"]
+mod rpg_faction_leaders_tests;
+#[cfg(test)]
+#[path = "rpg/hall_of_remembered_tests.rs"]
+mod rpg_hall_of_remembered_tests;
+#[cfg(test)]
+#[path = "rpg/immortal_coembodiment_tests.rs"]
+mod rpg_immortal_coembodiment_tests;
+#[cfg(test)]
+#[path = "rpg/immortals_tests.rs"]
+mod rpg_immortals_tests;
+#[cfg(test)]
+#[path = "rpg/infernal_access_tests.rs"]
+mod rpg_infernal_access_tests;
+#[cfg(test)]
+#[path = "rpg/infernal_attrition_tests.rs"]
+mod rpg_infernal_attrition_tests;
+#[cfg(test)]
+#[path = "rpg/infernal_boss_agents_tests.rs"]
+mod rpg_infernal_boss_agents_tests;
+#[cfg(test)]
+#[path = "rpg/infernal_deeps_tests.rs"]
+mod rpg_infernal_deeps_tests;
+#[cfg(test)]
+#[path = "rpg/infernal_relic_vaults_tests.rs"]
+mod rpg_infernal_relic_vaults_tests;
+#[cfg(test)]
+#[path = "rpg/infernal_zones_tests.rs"]
+mod rpg_infernal_zones_tests;
+#[cfg(test)]
+#[path = "rpg/map_access_tests.rs"]
+mod rpg_map_access_tests;
+#[cfg(test)]
+#[path = "rpg/mortality_tests.rs"]
+mod rpg_mortality_tests;
+#[cfg(test)]
+#[path = "rpg/race_specs_tests.rs"]
+mod rpg_race_specs_tests;
+#[cfg(test)]
+#[path = "rpg/skilled_rewards_tests.rs"]
+mod rpg_skilled_rewards_tests;
+#[cfg(test)]
+mod rpg_tests;
+#[cfg(test)]
+#[path = "rpg/themes_test_fixture.rs"]
+mod rpg_themes_test_fixture;
+#[cfg(test)]
+#[path = "rpg/themes_tests.rs"]
+mod rpg_themes_tests;
+#[cfg(test)]
+#[path = "rpg/undeath_tests.rs"]
+mod rpg_undeath_tests;
+#[cfg(test)]
+#[path = "rpg/unhallowed_knight_tests.rs"]
+mod rpg_unhallowed_knight_tests;
+#[cfg(test)]
+#[path = "rpg/withering_raid_path_tests.rs"]
+mod rpg_withering_raid_path_tests;
 #[cfg(test)]
 mod sim_order_pruning_tests;
 #[cfg(test)]
@@ -57,6 +204,10 @@ mod sim_order_tests;
 mod sim_replay_tests;
 #[cfg(test)]
 mod sim_tests;
+#[cfg(test)]
+mod two_d_pipeline_tests;
+#[cfg(test)]
+mod visual_target_acceptance_tests;
 #[cfg(test)]
 mod what_if_preview_tests;
 

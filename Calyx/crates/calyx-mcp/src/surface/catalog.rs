@@ -9,7 +9,7 @@ use super::support::{
 const MAX_SEARCH_K: usize = 1000;
 const MAX_TRAVERSE_HOPS: usize = 10;
 
-pub const BUILTIN_TOOL_NAMES: [&str; 42] = [
+pub const BUILTIN_TOOL_NAMES: [&str; 44] = [
     "calyx.abundance",
     "calyx.add_lens",
     "calyx.agree",
@@ -29,10 +29,12 @@ pub const BUILTIN_TOOL_NAMES: [&str; 42] = [
     "calyx.history.timeline",
     "calyx.ingest",
     "calyx.ingest_media",
+    "calyx.ingest_structured",
     "calyx.kernel",
     "calyx.kernel_answer",
     "calyx.list_panel",
     "calyx.measure",
+    "calyx.measure_structured",
     "calyx.neighbors",
     "calyx.park_lens",
     "calyx.profile_lens",
@@ -54,7 +56,7 @@ pub const BUILTIN_TOOL_NAMES: [&str; 42] = [
     "calyx.verify_chain",
 ];
 
-pub const MUTATING_TOOL_NAMES: [&str; 19] = [
+pub const MUTATING_TOOL_NAMES: [&str; 20] = [
     "calyx.add_lens",
     "calyx.agree",
     "calyx.anchor",
@@ -64,6 +66,7 @@ pub const MUTATING_TOOL_NAMES: [&str; 19] = [
     "calyx.guard.calibrate",
     "calyx.ingest",
     "calyx.ingest_media",
+    "calyx.ingest_structured",
     "calyx.kernel",
     "calyx.park_lens",
     "calyx.propose_lens",
@@ -248,6 +251,16 @@ pub fn builtin_tool_def(name: &str) -> Option<ToolDef> {
                 ("modality", enum_string(&["image", "audio", "video"]), true),
             ]),
         ),
+        "calyx.ingest_structured" => def(
+            name,
+            "ingest structured records into a Calyx vault",
+            "store typed structured records through the active structured panel",
+            object_schema(&[
+                ("vault", string_schema(), true),
+                ("record", structured_record_schema(), false),
+                ("batch", array_schema(structured_record_schema()), false),
+            ]),
+        ),
         "calyx.kernel" => def(
             name,
             "build or read the grounding kernel",
@@ -282,6 +295,15 @@ pub fn builtin_tool_def(name: &str) -> Option<ToolDef> {
             object_schema(&[
                 ("vault", string_schema(), true),
                 ("input", string_schema(), true),
+            ]),
+        ),
+        "calyx.measure_structured" => def(
+            name,
+            "measure a structured record without storing it",
+            "preview typed structured-record slots before durable ingest",
+            object_schema(&[
+                ("vault", string_schema(), true),
+                ("record", structured_record_schema(), true),
             ]),
         ),
         "calyx.neighbors" => def(
@@ -418,6 +440,30 @@ pub fn builtin_tool_def(name: &str) -> Option<ToolDef> {
             ]),
         ),
         _ => return super::authoring::builtin_tool_def(name),
+    })
+}
+
+fn structured_record_schema() -> serde_json::Value {
+    json!({
+        "type": "object",
+        "required": ["entity_type", "fields"],
+        "properties": {
+            "entity_type": string_schema(),
+            "fields": {
+                "type": "object",
+                "additionalProperties": {
+                    "oneOf": [
+                        { "type": "object", "required": ["null"] },
+                        { "type": "object", "required": ["bool"] },
+                        { "type": "object", "required": ["i64"] },
+                        { "type": "object", "required": ["u64"] },
+                        { "type": "object", "required": ["f64"] },
+                        { "type": "object", "required": ["text"] },
+                        { "type": "object", "required": ["bytes"] }
+                    ]
+                }
+            }
+        }
     })
 }
 

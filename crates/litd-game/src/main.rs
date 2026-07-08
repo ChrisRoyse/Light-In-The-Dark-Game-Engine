@@ -20,6 +20,7 @@ use litd_engine::{
     game_package::{
         RuntimeGameRunReport, build_runtime_game_run_report, load_runtime_locked_package,
     },
+    performance_quality::{GraphicsQualitySettings, GraphicsQualityTier},
 };
 
 use runtime_host::{RuntimeHostConfig, RuntimeHostFinalReport, run_runtime_host};
@@ -64,6 +65,7 @@ where
         RuntimeHostConfig {
             runtime_state_path: cli.runtime_state_path,
             max_frames: cli.max_frames,
+            quality: cli.quality,
         },
     )?;
     Ok(RunnerOutcome::Ran(runtime_report))
@@ -82,6 +84,7 @@ struct CliArgs {
     runtime_state_path: Option<PathBuf>,
     validate_only: bool,
     max_frames: Option<u64>,
+    quality: Option<GraphicsQualitySettings>,
 }
 
 fn parse_args<I, S>(args: I) -> Result<CliArgs, EngineError>
@@ -95,6 +98,7 @@ where
     let mut runtime_state_path = None;
     let mut validate_only = false;
     let mut max_frames = None;
+    let mut quality = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--package" => {
@@ -151,6 +155,15 @@ where
                 }
                 max_frames = Some(parsed);
             }
+            "--quality" => {
+                if quality.is_some() {
+                    return invalid_cli("quality", "--quality was provided more than once");
+                }
+                let value = args
+                    .next()
+                    .ok_or_else(|| cli_error("quality", "--quality requires a tier"))?;
+                quality = Some(parse_quality_tier(&value)?.settings());
+            }
             "--help" | "-h" => {
                 return invalid_cli("help", usage());
             }
@@ -167,7 +180,21 @@ where
         runtime_state_path,
         validate_only,
         max_frames,
+        quality,
     })
+}
+
+fn parse_quality_tier(value: &str) -> Result<GraphicsQualityTier, EngineError> {
+    match value {
+        "low" => Ok(GraphicsQualityTier::Low),
+        "medium" => Ok(GraphicsQualityTier::Medium),
+        "high" => Ok(GraphicsQualityTier::High),
+        "ultra" => Ok(GraphicsQualityTier::Ultra),
+        other => invalid_cli(
+            "quality",
+            format!("unknown quality tier {other}; expected low, medium, high, or ultra"),
+        ),
+    }
 }
 
 fn write_report_with_readback(
@@ -205,7 +232,7 @@ fn write_report_with_readback(
 }
 
 fn usage() -> &'static str {
-    "usage: litd-game --package <path.litdgame[.json]> [--readback <package-report.json>] [--runtime-state <state.json>] [--max-frames <n>] [--validate-only]"
+    "usage: litd-game --package <path.litdgame[.json]> [--readback <package-report.json>] [--runtime-state <state.json>] [--max-frames <n>] [--quality <low|medium|high|ultra>] [--validate-only]"
 }
 
 fn invalid_cli<T>(field: impl Into<String>, reason: impl Into<String>) -> Result<T, EngineError> {
@@ -257,7 +284,7 @@ fn print_runtime_report(report: &RuntimeHostFinalReport) {
         .map(|readback| readback.path.as_str())
         .unwrap_or("<not-requested>");
     println!(
-        "litd-game ran package={} status={} frames={} fixed_ticks={} state={}",
+        "litd-game ran package={} status={} frames={} fixed_ticks={} quality={} state={}",
         state.package_id,
         state.status,
         state
@@ -266,6 +293,11 @@ fn print_runtime_report(report: &RuntimeHostFinalReport) {
             .map(|frame| frame.frame_index)
             .unwrap_or(0),
         state.counters.fixed_tick_total,
+        state
+            .quality
+            .as_ref()
+            .map(|quality| quality.tier.as_str())
+            .unwrap_or("default"),
         state_path
     );
 }
@@ -309,5 +341,21 @@ mod tests {
         assert!(cli.validate_only);
         assert_eq!(cli.package_path, PathBuf::from("game.litdgame"));
         assert_eq!(cli.readback_path, Some(PathBuf::from("package.json")));
+        assert_eq!(cli.quality, None);
+    }
+
+    #[test]
+    fn cli_accepts_explicit_low_quality_mode() {
+        let cli = parse_args(["--package", "game.litdgame", "--quality", "low"]).unwrap();
+
+        assert_eq!(cli.quality, Some(GraphicsQualityTier::Low.settings()));
+    }
+
+    #[test]
+    fn cli_rejects_unknown_quality_mode() {
+        let error = run_from_args(["--package", "game.litdgame", "--quality", "potato"])
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("unknown quality tier potato"));
     }
 }

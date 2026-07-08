@@ -7,8 +7,8 @@ use calyx_aster::ledger_view::AsterLedgerCfStore;
 use calyx_aster::vault::{AsterVault, VaultOptions};
 use calyx_core::{Anchor, AnchorKind, CalyxError, CxId, SlotId, SlotVector, VaultStore};
 use calyx_ledger::{
-    EntryKind, LedgerCfStore, LedgerEntry, REPRODUCE_PAYLOAD_TAG, SubjectId, VerifyResult, decode,
-    get_answer_trace, get_provenance, verify_chain,
+    EntryKind, LedgerCfStore, LedgerEntry, SubjectId, VerifyResult, decode, get_answer_trace,
+    get_provenance, verify_chain,
 };
 use calyx_registry::load_vault_panel_state;
 use serde::Serialize;
@@ -47,13 +47,6 @@ pub(super) struct VerifyChainOut {
     checked: u64,
     break_at: Option<u64>,
 }
-#[derive(Debug, Serialize)]
-pub(super) struct ReproduceOut {
-    pub(super) bit_parity: bool,
-    pub(super) original_hash: String,
-    pub(super) reproduced_hash: String,
-}
-
 #[derive(Debug, Serialize)]
 pub(super) struct AnswerTraceOut {
     answer_id: String,
@@ -116,12 +109,6 @@ pub(super) fn answer_trace(answer_id: &str) -> ToolResult<AnswerTraceOut> {
         }
     }
     Err(CalyxError::vault_access_denied(format!("answer_id {} not found", hex(&answer_id))).into())
-}
-
-pub(super) fn reproduce(vault: &str, answer_id: &str) -> ToolResult<ReproduceOut> {
-    let resolved = resolve_requested_vault(vault)?;
-    let entries = ledger_entries(&resolved.path)?;
-    reproduce_report(&entries, &parse_answer_id(answer_id)?)
 }
 
 pub(super) fn resolve_requested_vault(vault: &str) -> ToolResult<ResolvedVault> {
@@ -208,26 +195,6 @@ pub(super) fn verify_chain_for_store(
         ))
         .into()),
     }
-}
-
-pub(super) fn reproduce_report(
-    entries: &[LedgerEntry],
-    answer_id: &[u8],
-) -> ToolResult<ReproduceOut> {
-    if let Some(payload) = latest_reproduce_payload(entries, answer_id)? {
-        return reproduce_from_payload(&payload);
-    }
-    if entries.iter().any(|entry| {
-        entry.kind == EntryKind::Answer
-            && matches!(&entry.subject, SubjectId::Query(id) if id == answer_id)
-    }) {
-        return Err(CalyxError::reproduce_nondeterministic(format!(
-            "answer_id {} has no reproduce_v1 ledger row",
-            hex(answer_id)
-        ))
-        .into());
-    }
-    Err(CalyxError::vault_access_denied(format!("answer_id {} not found", hex(answer_id))).into())
 }
 
 fn answer_trace_out(
@@ -376,41 +343,6 @@ fn match_anchor_entry(
     .into())
 }
 
-fn latest_reproduce_payload(
-    entries: &[LedgerEntry],
-    answer_id: &[u8],
-) -> ToolResult<Option<Value>> {
-    for entry in entries.iter().rev() {
-        if !matches!(&entry.subject, SubjectId::Query(id) if id == answer_id) {
-            continue;
-        }
-        let payload = json_payload(entry);
-        if entry.kind == EntryKind::Admin
-            && payload.get("type").and_then(Value::as_str) == Some(REPRODUCE_PAYLOAD_TAG)
-        {
-            return Ok(Some(payload));
-        }
-    }
-    Ok(None)
-}
-
-fn reproduce_from_payload(payload: &Value) -> ToolResult<ReproduceOut> {
-    let original = payload
-        .get("original_hits")
-        .ok_or_else(|| CalyxError::ledger_corrupt("reproduce payload missing original_hits"))?;
-    let reproduced = payload
-        .get("reproduced_hits")
-        .ok_or_else(|| CalyxError::ledger_corrupt("reproduce payload missing reproduced_hits"))?;
-    let original_hash = hash_json(original)?;
-    let reproduced_hash = hash_json(reproduced)?;
-    Ok(ReproduceOut {
-        bit_parity: payload.get("reproduced").and_then(Value::as_bool) == Some(true)
-            && original_hash == reproduced_hash,
-        original_hash,
-        reproduced_hash,
-    })
-}
-
 pub(super) fn ledger_entries(path: &Path) -> ToolResult<Vec<LedgerEntry>> {
     let store = AsterLedgerCfStore::open(path)?;
     let mut entries = Vec::new();
@@ -461,12 +393,6 @@ fn measured_slot(slots: &BTreeMap<SlotId, SlotVector>, slot: SlotId) -> Option<(
 
 fn json_payload(entry: &LedgerEntry) -> Value {
     serde_json::from_slice(&entry.payload).unwrap_or_else(|_| json!({}))
-}
-
-fn hash_json(value: &Value) -> ToolResult<String> {
-    let bytes = serde_json::to_vec(value)
-        .map_err(|err| CalyxError::ledger_corrupt(format!("encode json hash: {err}")))?;
-    Ok(hex(blake3::hash(&bytes).as_bytes()))
 }
 
 fn parse_cx_id(raw: &str) -> ToolResult<CxId> {

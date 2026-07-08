@@ -544,6 +544,7 @@ dependencies = [
  "toml",
  "tracing",
  "ulid",
+ "windows-sys 0.61.2",
  "zeroize",
 ]
 
@@ -822,6 +823,7 @@ dependencies = [
  "calyx-aster",
  "calyx-core",
  "calyx-fsv",
+ "calyx-ledger",
  "calyx-loom",
  "calyx-oracle",
  "calyx-paths",

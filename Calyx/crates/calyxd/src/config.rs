@@ -25,8 +25,8 @@ use crate::learner_origin::LearnerOriginConfig;
 /// co-resident GPU services and CUDA context overhead.
 const VRAM_BUDGET_MIB_CEILING: u32 = 30_000;
 
-/// Environment variable interpolated into `vault_path` for portability.
-const VAULT_PATH_HOME_VAR: &str = "CALYX_HOME";
+/// Environment variables interpolated into path fields for portability.
+const CALYX_PATH_VARS: [&str; 3] = ["CALYX_HOME", "CALYX_HOT_PATH", "CALYX_COLD_PATH"];
 
 fn default_bind_addr() -> SocketAddr {
     SocketAddr::from(([127, 0, 0, 1], 7700))
@@ -34,6 +34,10 @@ fn default_bind_addr() -> SocketAddr {
 
 fn default_health_log_path() -> PathBuf {
     PathBuf::from("/zfs/hot/logs/calyx-health/latest.json")
+}
+
+fn default_registry_path() -> PathBuf {
+    PathBuf::from("$CALYX_HOME/lenses/registry.json")
 }
 
 fn default_healthcheck_timeout_secs() -> u32 {
@@ -56,9 +60,20 @@ pub struct CalyxConfig {
     /// [`bind_addr`] when both ports are fixed; `:0` is allowed for tests.
     #[serde(default)]
     pub mcp_bind_addr: Option<SocketAddr>,
-    /// Aster vault directory. May contain `$CALYX_HOME` — see
+    /// Enables trusted plaintext MCP framing on the loopback-only
+    /// [`mcp_bind_addr`]. This is for local daemon clients only; external MCP
+    /// ingress must use [`mcp_mtls`].
+    #[serde(default)]
+    pub mcp_loopback_plaintext: bool,
+    /// Aster vault directory. May contain `$CALYX_HOME`, `$CALYX_HOT_PATH`, or
+    /// `$CALYX_COLD_PATH` — see
     /// [`CalyxConfig::vault_path_resolved`]. Required (no default).
     pub vault_path: PathBuf,
+    /// Local lens registry catalog loaded at startup. May contain the same
+    /// `$CALYX_*` path variables as `vault_path`.
+    /// Default `$CALYX_HOME/lenses/registry.json`.
+    #[serde(default = "default_registry_path")]
+    pub registry_path: PathBuf,
     /// VRAM budget for Forge, in MiB. Required; must be `1..=30000`.
     pub vram_budget_mib: u32,
     /// Directory for daemon logs. Required (no default).
@@ -135,6 +150,16 @@ impl CalyxConfig {
                 self.vram_budget_mib
             )));
         }
+        if self.mcp_loopback_plaintext && self.mcp_bind_addr.is_none() {
+            return Err(DaemonError::config_invalid(
+                "mcp_loopback_plaintext is true but mcp_bind_addr is missing; set an explicit loopback MCP port",
+            ));
+        }
+        if self.mcp_loopback_plaintext && self.mcp_mtls.is_some() {
+            return Err(DaemonError::config_invalid(
+                "mcp_loopback_plaintext and mcp_mtls are mutually exclusive; choose exactly one MCP transport",
+            ));
+        }
         if let Some(mtls) = &self.mcp_mtls {
             validate_mcp_mtls(mtls)?;
             if self.mcp_bind_addr.is_none() {
@@ -142,9 +167,9 @@ impl CalyxConfig {
                     "mcp_mtls is configured but mcp_bind_addr is missing; set a distinct loopback MCP port",
                 ));
             }
-        } else if self.mcp_bind_addr.is_some() {
+        } else if self.mcp_bind_addr.is_some() && !self.mcp_loopback_plaintext {
             return Err(DaemonError::tls_config_invalid(
-                "mcp_bind_addr is configured but mcp_mtls is missing",
+                "mcp_bind_addr is configured but neither mcp_mtls nor mcp_loopback_plaintext is enabled",
             ));
         }
         if let Some(origin) = &self.learner_origin {
@@ -153,11 +178,18 @@ impl CalyxConfig {
         Ok(self)
     }
 
-    /// `vault_path` with `$CALYX_HOME` / `${CALYX_HOME}` expanded from the
-    /// environment. When the variable is unset the raw path is returned
-    /// unchanged, so config files stay portable across dev and production.
+    /// `vault_path` with `$CALYX_HOME`, `$CALYX_HOT_PATH`, and
+    /// `$CALYX_COLD_PATH` expanded from the environment. Unset variables are
+    /// left as literals, so config files fail closed later instead of expanding
+    /// to an empty path.
     pub fn vault_path_resolved(&self) -> PathBuf {
-        resolve_home(&self.vault_path, std::env::var(VAULT_PATH_HOME_VAR).ok())
+        resolve_calyx_path(&self.vault_path)
+    }
+
+    /// `registry_path` with the same `$CALYX_*` expansion semantics as
+    /// [`CalyxConfig::vault_path_resolved`].
+    pub fn registry_path_resolved(&self) -> PathBuf {
+        resolve_calyx_path(&self.registry_path)
     }
 }
 
@@ -177,19 +209,23 @@ fn validate_mcp_mtls(mtls: &MtlsConfig) -> Result<(), DaemonError> {
     })
 }
 
-/// Pure interpolation helper: substitute `home` for `$CALYX_HOME`/`${CALYX_HOME}`
-/// when `Some`, otherwise return the path unchanged. Separated from
-/// [`CalyxConfig::vault_path_resolved`] so it is testable without mutating the
-/// process environment (which is `unsafe` under edition 2024 and racy).
-fn resolve_home(path: &Path, home: Option<String>) -> PathBuf {
-    match home {
-        Some(home) => PathBuf::from(
-            path.to_string_lossy()
-                .replace("${CALYX_HOME}", &home)
-                .replace("$CALYX_HOME", &home),
-        ),
-        None => path.to_path_buf(),
+fn resolve_calyx_path(path: &Path) -> PathBuf {
+    let values = CALYX_PATH_VARS.map(|name| (name, std::env::var(name).ok()));
+    resolve_path_vars(path, &values)
+}
+
+/// Pure interpolation helper. Separated from runtime env reads so tests do not
+/// mutate process environment (which is `unsafe` under edition 2024 and racy).
+fn resolve_path_vars(path: &Path, vars: &[(&str, Option<String>)]) -> PathBuf {
+    let mut text = path.to_string_lossy().to_string();
+    for (name, value) in vars {
+        if let Some(value) = value {
+            text = text
+                .replace(&format!("${{{name}}}"), value)
+                .replace(&format!("${name}"), value);
+        }
     }
+    PathBuf::from(text)
 }
 
 #[cfg(test)]
@@ -219,8 +255,13 @@ log_dir = \"/data/logs\"
         assert_eq!(config.bind_addr, "127.0.0.1:7700".parse().unwrap());
         assert_eq!(config.vram_budget_mib, 8192);
         assert_eq!(config.vault_path, PathBuf::from("/data/vault"));
+        assert_eq!(
+            config.registry_path,
+            PathBuf::from("$CALYX_HOME/lenses/registry.json")
+        );
         assert_eq!(config.log_dir, PathBuf::from("/data/logs"));
         assert!(config.mcp_bind_addr.is_none());
+        assert!(!config.mcp_loopback_plaintext);
         // Defaults applied for omitted optional keys.
         assert_eq!(
             config.health_log_path,
@@ -236,6 +277,7 @@ log_dir = \"/data/logs\"
         assert_eq!(config.bind_addr, "127.0.0.1:7700".parse().unwrap());
         assert_eq!(config.vram_budget_mib, 8192);
         assert!(config.mcp_bind_addr.is_none());
+        assert!(!config.mcp_loopback_plaintext);
         assert_eq!(config.tei_endpoints.len(), 2);
         assert_eq!(config.tei_endpoints[0], "http://127.0.0.1:8088");
         assert_eq!(config.healthcheck_timeout_secs, 30);
@@ -323,23 +365,60 @@ log_dir = \"/data/logs\"
     #[test]
     fn vault_path_interpolates_home_when_set() {
         let path = PathBuf::from("$CALYX_HOME/vault");
-        let resolved = resolve_home(&path, Some("/zfs/hot/calyx".to_string()));
+        let resolved =
+            resolve_path_vars(&path, &[("CALYX_HOME", Some("/zfs/hot/calyx".to_string()))]);
         assert_eq!(resolved, PathBuf::from("/zfs/hot/calyx/vault"));
     }
 
     #[test]
     fn vault_path_interpolates_braced_home_when_set() {
         let path = PathBuf::from("${CALYX_HOME}/vault");
-        let resolved = resolve_home(&path, Some("/zfs/hot/calyx".to_string()));
+        let resolved =
+            resolve_path_vars(&path, &[("CALYX_HOME", Some("/zfs/hot/calyx".to_string()))]);
         assert_eq!(resolved, PathBuf::from("/zfs/hot/calyx/vault"));
     }
 
     #[test]
     fn vault_path_returns_raw_when_home_absent() {
         let path = PathBuf::from("$CALYX_HOME/vault");
-        let resolved = resolve_home(&path, None);
+        let resolved = resolve_path_vars(&path, &[("CALYX_HOME", None)]);
         // Unchanged literal path — no silent expansion to empty.
         assert_eq!(resolved, PathBuf::from("$CALYX_HOME/vault"));
+    }
+
+    #[test]
+    fn vault_path_interpolates_hot_and_cold_paths_when_set() {
+        let vars = [
+            ("CALYX_HOT_PATH", Some("C:/calyx/data".to_string())),
+            ("CALYX_COLD_PATH", Some("D:/calyx/archive".to_string())),
+        ];
+
+        assert_eq!(
+            resolve_path_vars(&PathBuf::from("$CALYX_HOT_PATH/vaults/a"), &vars),
+            PathBuf::from("C:/calyx/data/vaults/a")
+        );
+        assert_eq!(
+            resolve_path_vars(&PathBuf::from("${CALYX_COLD_PATH}/restic"), &vars),
+            PathBuf::from("D:/calyx/archive/restic")
+        );
+    }
+
+    #[test]
+    fn registry_path_interpolates_home_when_set() {
+        let config = CalyxConfig::from_toml_str(
+            "\
+vault_path = \"/data/vault\"
+registry_path = \"$CALYX_HOME/lenses/registry.json\"
+vram_budget_mib = 8192
+log_dir = \"/data/logs\"
+",
+        )
+        .unwrap();
+        let resolved = resolve_path_vars(
+            &config.registry_path,
+            &[("CALYX_HOME", Some("C:/calyx".to_string()))],
+        );
+        assert_eq!(resolved, PathBuf::from("C:/calyx/lenses/registry.json"));
     }
 
     #[test]
@@ -371,11 +450,60 @@ log_dir = \"/data/logs\"
     }
 
     #[test]
-    fn mcp_bind_addr_requires_mtls() {
+    fn mcp_bind_addr_requires_explicit_transport() {
         let toml = format!("{VALID_TOML}\nmcp_bind_addr = \"127.0.0.1:7755\"\n");
         let error = CalyxConfig::from_toml_str(&toml).unwrap_err();
         assert_eq!(error.code(), "CALYX_TLS_CONFIG_INVALID");
         assert!(error.to_string().contains("mcp_mtls"));
+        assert!(error.to_string().contains("mcp_loopback_plaintext"));
+    }
+
+    #[test]
+    fn mcp_loopback_plaintext_accepts_loopback_bind_without_mtls() {
+        let toml = format!(
+            "{VALID_TOML}\nmcp_bind_addr = \"127.0.0.1:7755\"\nmcp_loopback_plaintext = true\n"
+        );
+        let config = CalyxConfig::from_toml_str(&toml).unwrap();
+        assert_eq!(
+            config.mcp_bind_addr,
+            Some("127.0.0.1:7755".parse().unwrap())
+        );
+        assert!(config.mcp_loopback_plaintext);
+        assert!(config.mcp_mtls.is_none());
+    }
+
+    #[test]
+    fn mcp_loopback_plaintext_requires_mcp_bind_addr() {
+        let toml = format!("{VALID_TOML}\nmcp_loopback_plaintext = true\n");
+        let error = CalyxConfig::from_toml_str(&toml).unwrap_err();
+        assert_eq!(error.code(), "CALYX_DAEMON_CONFIG_INVALID");
+        assert!(error.to_string().contains("mcp_bind_addr"));
+    }
+
+    #[test]
+    fn mcp_loopback_plaintext_rejects_mtls_combo() {
+        let dir = std::env::temp_dir().join(format!(
+            "calyxd-config-loopback-plaintext-mtls-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let cert = dir.join("server.pem");
+        let key = dir.join("server.key");
+        let ca = dir.join("ca.pem");
+        std::fs::write(&cert, "not parsed by config validation").unwrap();
+        std::fs::write(&key, "not parsed by config validation").unwrap();
+        std::fs::write(&ca, "not parsed by config validation").unwrap();
+        let toml = format!(
+            "{VALID_TOML}\nmcp_bind_addr = \"127.0.0.1:7755\"\nmcp_loopback_plaintext = true\n\n[mcp_mtls]\nrequire_client_cert = true\n\n[mcp_mtls.tls]\ncert_pem_path = \"{}\"\nkey_pem_path = \"{}\"\nca_pem_path = \"{}\"\n",
+            cert.display().to_string().replace('\\', "\\\\"),
+            key.display().to_string().replace('\\', "\\\\"),
+            ca.display().to_string().replace('\\', "\\\\")
+        );
+        let error = CalyxConfig::from_toml_str(&toml).unwrap_err();
+        assert_eq!(error.code(), "CALYX_DAEMON_CONFIG_INVALID");
+        assert!(error.to_string().contains("mutually exclusive"));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

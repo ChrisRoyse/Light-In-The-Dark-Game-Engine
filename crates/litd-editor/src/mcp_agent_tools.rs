@@ -13,6 +13,8 @@ use self::mcp_agent_tools_store::{
     load_or_create_mcp_agent_state, write_mcp_agent_state, write_mcp_agent_tool_ledger,
 };
 
+#[path = "mcp_agent_tools_authoring.rs"]
+mod mcp_agent_tools_authoring;
 #[path = "mcp_agent_tools_store.rs"]
 pub(crate) mod mcp_agent_tools_store;
 #[path = "mcp_agent_tools_types.rs"]
@@ -20,19 +22,21 @@ mod mcp_agent_tools_types;
 #[path = "mcp_agent_tools_validation.rs"]
 mod mcp_agent_tools_validation;
 
+use mcp_agent_tools_authoring::author_agent;
 pub use mcp_agent_tools_store::{
     MCP_AGENT_LEDGER_SCHEMA, MCP_AGENT_STATE_SCHEMA, McpAgentToolLedger, read_mcp_agent_state,
     read_mcp_agent_tool_ledger, validate_mcp_agent_state, validate_mcp_agent_tool_ledger,
 };
 pub use mcp_agent_tools_types::{
-    AgentActivationPolicy, AgentBinding, AgentPromptModel, AgentWardEnvelope, BindAgentArgs,
-    ReadAgentsArgs, SetPromptModelArgs, SetWardEnvelopeArgs, WardBehaviorEnvelope,
-    WardPhysicsEnvelope, WardVisualEnvelope,
+    AgentActivationPolicy, AgentAuthoringVisualBinding, AgentBinding, AgentPromptModel,
+    AgentWardEnvelope, AuthorAgentArgs, BindAgentArgs, ReadAgentsArgs, SetPromptModelArgs,
+    SetWardEnvelopeArgs, WardBehaviorEnvelope, WardPhysicsEnvelope, WardVisualEnvelope,
 };
 use mcp_agent_tools_validation::{
     validate_binding, validate_prompt_model, validate_request_identity, validate_ward_envelope,
 };
 
+pub const AUTHOR_AGENT_TOOL: &str = "litd.editor.agents.author_agent";
 pub const BIND_AGENT_TOOL: &str = "litd.editor.agents.bind_agent";
 pub const SET_PROMPT_MODEL_TOOL: &str = "litd.editor.agents.set_prompt_model";
 pub const SET_WARD_ENVELOPE_TOOL: &str = "litd.editor.agents.set_ward_envelope";
@@ -54,6 +58,7 @@ pub fn call_mcp_agent_tool(
 ) -> Result<McpAgentToolCallOutput, EngineError> {
     let route = agent_route(tool_name)?;
     match tool_name {
+        AUTHOR_AGENT_TOOL => author_agent(route, arguments, AUTHOR_AGENT_TOOL),
         BIND_AGENT_TOOL => bind_agent(route, arguments),
         SET_PROMPT_MODEL_TOOL => set_prompt_model(route, arguments),
         SET_WARD_ENVELOPE_TOOL => set_ward_envelope(route, arguments),
@@ -246,7 +251,7 @@ fn agent_route(tool_name: &str) -> Result<McpDomainTool, EngineError> {
         })
 }
 
-fn validate_mutating_route(route: &McpDomainTool) -> Result<(), EngineError> {
+pub(super) fn validate_mutating_route(route: &McpDomainTool) -> Result<(), EngineError> {
     if !route.mutates_state
         || !route.requires_lowering
         || !route.requires_ward

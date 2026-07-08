@@ -31,6 +31,7 @@ pub mod sst;
 pub mod storage_names;
 pub mod stream;
 pub mod stride_fsv;
+pub mod structured_lowering;
 pub mod supply_chain;
 pub mod timetravel;
 pub mod txn;

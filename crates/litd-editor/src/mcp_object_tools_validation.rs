@@ -12,6 +12,10 @@ const MAX_PROPERTY_VALUE_LEN: usize = 4096;
 const MAX_PROPERTY_COUNT: usize = 512;
 const MAX_GAMEPLAY_TABLES: usize = 16;
 const MAX_GAMEPLAY_ROWS: usize = 256;
+const UNIT_MOVE_SPEED_MIN: u32 = 1;
+const UNIT_MOVE_SPEED_MAX: u32 = 522;
+const UNIT_HIT_POINTS_MAX: u32 = 1_000_000;
+const UNIT_MANA_MAX: u32 = 1_000_000;
 
 pub(super) fn validate_initial_document(
     document: Option<&EditorDocument>,
@@ -172,6 +176,79 @@ fn validate_property_map(
             reject_reserved_property(field, key)?;
         }
         validate_single_line(field, value)?;
+        validate_known_property_value(field, key, value)?;
+    }
+    Ok(())
+}
+
+fn validate_known_property_value(field: &str, key: &str, value: &str) -> Result<(), EngineError> {
+    match key {
+        "stats.move_speed" => {
+            validate_u32_range(field, key, value, UNIT_MOVE_SPEED_MIN, UNIT_MOVE_SPEED_MAX)
+        }
+        "stats.hit_points" => validate_u32_range(field, key, value, 1, UNIT_HIT_POINTS_MAX),
+        "stats.mana" => validate_u32_range(field, key, value, 0, UNIT_MANA_MAX),
+        "abilities.normal" | "abilities.hero" => validate_ability_list(field, key, value),
+        "ability.primary" => validate_identifier(key, value),
+        "art.model" => validate_model_path(field, key, value),
+        _ => Ok(()),
+    }
+}
+
+fn validate_u32_range(
+    field: &str,
+    key: &str,
+    value: &str,
+    min: u32,
+    max: u32,
+) -> Result<(), EngineError> {
+    let parsed = value.parse::<u32>().map_err(|_| {
+        invalid_mcp_object(
+            format!("{field}.{key}"),
+            format!("{key} must be an integer in {min}..={max}"),
+        )
+    })?;
+    if parsed < min || parsed > max {
+        return Err(invalid_mcp_object(
+            format!("{field}.{key}"),
+            format!("{key} must be in {min}..={max}; got {parsed}"),
+        ));
+    }
+    Ok(())
+}
+
+fn validate_ability_list(field: &str, key: &str, value: &str) -> Result<(), EngineError> {
+    let abilities = value
+        .split([',', '|'])
+        .map(str::trim)
+        .filter(|ability| !ability.is_empty())
+        .collect::<Vec<_>>();
+    if abilities.is_empty() {
+        return Err(invalid_mcp_object(
+            format!("{field}.{key}"),
+            "ability list must contain at least one ability id",
+        ));
+    }
+    let mut unique = BTreeSet::new();
+    for ability in abilities {
+        validate_identifier(key, ability)?;
+        if !unique.insert(ability) {
+            return Err(invalid_mcp_object(
+                format!("{field}.{key}"),
+                format!("duplicate ability id {ability}"),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn validate_model_path(field: &str, key: &str, value: &str) -> Result<(), EngineError> {
+    let lower = value.to_ascii_lowercase();
+    if !(lower.ends_with(".mdl") || lower.ends_with(".glb") || lower.ends_with(".gltf")) {
+        return Err(invalid_mcp_object(
+            format!("{field}.{key}"),
+            "model path must end in .mdl, .glb, or .gltf",
+        ));
     }
     Ok(())
 }

@@ -11,6 +11,8 @@ use crate::mcp_tools::McpDomainTool;
 
 #[path = "mcp_project_multiplayer_server.rs"]
 mod mcp_project_multiplayer_server;
+#[path = "mcp_project_multiplayer_server_validation.rs"]
+mod mcp_project_multiplayer_server_validation;
 #[path = "mcp_project_multiplayer_store.rs"]
 mod mcp_project_multiplayer_store;
 #[path = "mcp_project_multiplayer_types.rs"]
@@ -23,9 +25,9 @@ pub use self::{
     mcp_project_multiplayer_types::{
         AuthoritativeServerRecord, AuthoritativeServerStatus, MULTIPLAYER_SESSION_STATE_SCHEMA,
         MULTIPLAYER_SESSION_TOOL, MatchTicketRecord, MatchTicketStatus, MultiplayerAction,
-        MultiplayerEndpoint, MultiplayerLobbyRecord, MultiplayerLobbyStatus,
-        MultiplayerSessionState, MultiplayerSessionStateReadback, MultiplayerTransport,
-        PartyRecord, ServerAuthorityMode,
+        MultiplayerEndpoint, MultiplayerLobbyRecord, MultiplayerLobbySlotRecord,
+        MultiplayerLobbyStatus, MultiplayerSessionState, MultiplayerSessionStateReadback,
+        MultiplayerTransport, PartyRecord, ServerAuthorityMode,
     },
 };
 
@@ -197,6 +199,7 @@ fn host_lobby(
         .clone()
         .ok_or_else(|| multiplayer_error("host.endpoint", "endpoint is required for host_lobby"))?;
     let max_players = args.max_players.unwrap_or_default();
+    let host_team_id = team_id(args, "team.host");
     let lobby = MultiplayerLobbyRecord {
         lobby_id: lobby_id.to_string(),
         content_address: content_address.to_string(),
@@ -212,6 +215,7 @@ fn host_lobby(
         host_player_id: host_player_id.to_string(),
         max_players,
         member_ids: vec![host_player_id.to_string()],
+        slots: vec![slot_record(0, host_player_id, host_team_id)],
         status: if max_players == 1 {
             MultiplayerLobbyStatus::Full
         } else {
@@ -239,7 +243,7 @@ fn join_lobby(
         .iter_mut()
         .find(|lobby| lobby.lobby_id == lobby_id)
         .ok_or_else(|| multiplayer_error("join.lobby_id", "lobby does not exist"))?;
-    add_members_to_lobby(lobby, &[player_id.to_string()])?;
+    add_members_to_lobby(lobby, &[player_id.to_string()], team_id(args, "team.guest"))?;
     let join = JoinRecord {
         join_id: format!("join.{lobby_id}.{player_id}"),
         lobby_id: lobby_id.to_string(),
@@ -342,7 +346,7 @@ fn matchmake(
             )
         })?;
     let lobby = &mut state.lobbies[lobby_index];
-    add_members_to_lobby(lobby, &members)?;
+    add_members_to_lobby(lobby, &members, team_id(args, "team.matchmade"))?;
     let ticket = MatchTicketRecord {
         ticket_id: ticket_id.to_string(),
         queue_id: queue_id.to_string(),
@@ -361,6 +365,7 @@ fn matchmake(
 fn add_members_to_lobby(
     lobby: &mut MultiplayerLobbyRecord,
     members: &[String],
+    team_id: &str,
 ) -> Result<(), EngineError> {
     if lobby.status == MultiplayerLobbyStatus::Full {
         return Err(multiplayer_error("lobby.status", "lobby is full"));
@@ -380,13 +385,32 @@ fn add_members_to_lobby(
             "joining members would exceed lobby capacity",
         ));
     }
+    let first_slot = lobby.slots.len();
     lobby.member_ids.extend_from_slice(members);
+    lobby.slots.extend(
+        members
+            .iter()
+            .enumerate()
+            .map(|(offset, member)| slot_record(first_slot + offset, member, team_id)),
+    );
     lobby.status = if lobby.member_ids.len() == lobby.max_players {
         MultiplayerLobbyStatus::Full
     } else {
         MultiplayerLobbyStatus::Open
     };
     Ok(())
+}
+
+fn slot_record(slot_index: usize, player_id: &str, team_id: &str) -> MultiplayerLobbySlotRecord {
+    MultiplayerLobbySlotRecord {
+        slot_index,
+        player_id: player_id.to_string(),
+        team_id: team_id.to_string(),
+    }
+}
+
+fn team_id<'a>(args: &'a MultiplayerSessionArgs, default_team: &'static str) -> &'a str {
+    args.team_id.as_deref().unwrap_or(default_team)
 }
 
 fn lobby_has_tags(lobby: &MultiplayerLobbyRecord, required_tags: &[String]) -> bool {

@@ -1,5 +1,7 @@
 use std::{collections::BTreeMap, fs, path::PathBuf};
 
+use calyx_core::{CxId, SlotId};
+
 use super::*;
 use crate::world_memory::{
     WorldMemoryConstellation, WorldMemoryFeatureVector, WorldMemoryIndex, WorldMemoryLens,
@@ -200,6 +202,21 @@ fn ledger_persists_to_aster_and_reads_back() {
         readback.sha256,
         readback.bytes.len()
     );
+}
+
+#[test]
+fn structured_calyx_authoring_ops_are_exported_from_editor_surface() {
+    let request = StructuredAuthoringRequest::new(
+        "issue1414-editor-surface",
+        StructuredAuthoringOperation::Neighbors,
+        CxId::from_bytes([0x14; 16]),
+    )
+    .with_lens(SlotId::new(31))
+    .with_k(3);
+
+    assert_eq!(request.operation, StructuredAuthoringOperation::Neighbors);
+    assert_eq!(request.lens, Some(SlotId::new(31)));
+    assert_eq!(request.k, 3);
 }
 
 fn fixture_index() -> WorldMemoryIndex {

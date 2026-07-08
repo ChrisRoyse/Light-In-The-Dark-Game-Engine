@@ -9,7 +9,7 @@ use crate::{
     history::{EditorDocument, EditorObject},
     mcp_project_tools::{
         MCP_LITDWORLD_SOURCE_OF_TRUTH, NEW_OPEN_SAVE_TOOL, ProjectLifecycleAction,
-        call_mcp_project_tool, read_litdworld_project,
+        call_mcp_project_tool, inspect_litdworld_archive, read_litdworld_project,
     },
 };
 
@@ -18,7 +18,7 @@ fn issue1316_litdworld_paths_are_verified_archives() {
     let (run, root) =
         fsv_support::artifact_dir("issue1316_litdworld_archive", "manual/workspace").unwrap();
     let state_path = root.join("project-state.json");
-    let project_path = root.join("ashen-reach.litdworld-aster");
+    let project_path = root.join("ashen-reach.litdworld");
     let document = fixture_document();
     let expected_document_fingerprint = crate::history::stable_fingerprint(&document).unwrap();
 
@@ -49,6 +49,7 @@ fn issue1316_litdworld_paths_are_verified_archives() {
     )
     .unwrap();
     let read_project = read_litdworld_project(&project_path).unwrap();
+    let archive = inspect_litdworld_archive(&project_path).unwrap();
     let after = file_state(&state_path, &project_path);
     println!(
         "issue1316 happy after {} project_source={}",
@@ -60,33 +61,46 @@ fn issue1316_litdworld_paths_are_verified_archives() {
         read_project.document_fingerprint,
         expected_document_fingerprint
     );
+    assert_eq!(archive.zip_magic, "PK0304");
+    assert_eq!(archive.zip_entries, vec!["manifest.json", "project.json"]);
+    assert_eq!(archive.manifest.schema, "litd.worldarchive.v1");
+    assert_eq!(archive.manifest.archive_format, "zip");
+    assert_eq!(archive.manifest.compression, "deflate");
+    assert_eq!(
+        archive.manifest.document_fingerprint,
+        expected_document_fingerprint
+    );
+    assert!(!archive.manifest.engine_version.trim().is_empty());
+    assert!(!archive.manifest.min_engine_version.trim().is_empty());
     assert_eq!(saved.state_readback.project_count, 1);
     assert_eq!(opened.state_readback.project_count, 1);
-    assert!(project_path.is_dir());
-    assert!(!project_path.is_file());
+    assert!(project_path.is_file());
+    assert!(!project_path.is_dir());
 
     let plain_json_edge = run_edge(
         &root,
         "plain-json-dot-litdworld",
         |path| fs::write(path, b"{\"schema\":\"legacy-litdworld-json\"}").unwrap(),
-        "Aster vault directory",
+        "ZIP",
     );
     let missing_project_edge = run_edge(
         &root,
-        "missing-project-entry",
-        |path| fs::create_dir_all(path).unwrap(),
-        "record missing from Aster vault",
+        "missing-litdworld-archive",
+        |_path| {},
+        "archive.read",
     );
 
     let report = json!({
         "issue": 1316,
-        "source_of_truth": "Calyx Aster LitD project document plus MCP project state readback",
+        "source_of_truth": "physical .litdworld ZIP archive plus Calyx Aster MCP project state readback",
         "happy_path": {
             "before": before,
             "after": after,
             "project_path": project_path,
-            "project_path_is_dir": project_path.is_dir(),
             "project_path_is_file": project_path.is_file(),
+            "zip_magic": archive.zip_magic,
+            "zip_entries": archive.zip_entries,
+            "manifest": archive.manifest,
             "project_source_of_truth": read_project.source_of_truth,
             "saved_project_count": saved.state_readback.project_count,
             "opened_project_count": opened.state_readback.project_count,
@@ -104,7 +118,8 @@ fn issue1316_litdworld_paths_are_verified_archives() {
         readback.sha256,
         readback.latest_manifest_path.display()
     );
-    assert_eq!(readback.json["happy_path"]["project_path_is_dir"], true);
+    assert_eq!(readback.json["happy_path"]["project_path_is_file"], true);
+    assert_eq!(readback.json["happy_path"]["zip_magic"], "PK0304");
     assert_eq!(readback.manifest["report_sha256"], readback.sha256);
 }
 

@@ -9,13 +9,23 @@ use crate::{
 
 pub const FORWARD_PLUS_WGSL: &str = include_str!("lighting_forward_plus.wgsl");
 
+#[path = "lighting_ambient.rs"]
+mod lighting_ambient;
+#[path = "lighting_daynight.rs"]
+mod lighting_daynight;
 #[path = "lighting_gpu.rs"]
 mod lighting_gpu;
 
+pub use lighting_ambient::{AmbientLight, LightingRig};
+pub use lighting_daynight::{
+    DEFAULT_TIME_OF_DAY_HOURS, DayNightLightingInput, DayNightLightingPlan, TimeOfDayPhase,
+    WeatherLightingState, build_day_night_lighting_plan,
+};
 pub use lighting_gpu::{
     ForwardPlusGpuFrame, ForwardPlusGpuImage, ForwardPlusGpuMetrics, ForwardPlusGpuSettings,
     ForwardPlusGpuStats, render_forward_plus_lighting_gpu,
-    render_forward_plus_lighting_gpu_with_context,
+    render_forward_plus_lighting_gpu_with_context, render_forward_plus_lighting_rig_gpu,
+    render_forward_plus_lighting_rig_gpu_with_context,
 };
 
 pub const LIGHT_KIND_DIRECTIONAL: u32 = 0;

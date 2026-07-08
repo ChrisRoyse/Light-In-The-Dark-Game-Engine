@@ -1,0 +1,143 @@
+use egui::RichText;
+use litd_editor::{
+    mcp_trigger_tools::{EcaGraph, EcaNode},
+    trigger_editor::{fire_unit_dies, trigger_graph_stable_ron, trigger_graph_summary},
+};
+
+use super::main_editor_frame::panel_width;
+use super::*;
+
+impl EditorShellRuntime {
+    pub(super) fn trigger_controls(&mut self, ui: &mut egui::Ui) {
+        let compact = panel_width(ui) < 260.0;
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("Trigger Editor").strong().color(TEXT));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.button("Fire").clicked() {
+                    match fire_unit_dies(&self.trigger_editor_project, "unit_scout") {
+                        Ok(report) => {
+                            self.trigger_editor_last_action = format!(
+                                "fired {} actions; created {}",
+                                report.actions_executed.len(),
+                                report.created_unit_ids.join(",")
+                            );
+                        }
+                        Err(error) => {
+                            self.trigger_editor_last_action = error.to_string();
+                            tracing::error!(error = %error, "trigger editor fire failed");
+                        }
+                    }
+                }
+            });
+        });
+        let graph_count = self.trigger_editor_project.graphs.len();
+        if graph_count == 0 {
+            ui.label(RichText::new("No trigger graphs").color(ERROR));
+            return;
+        }
+        self.trigger_editor_selected_graph = self
+            .trigger_editor_selected_graph
+            .min(graph_count.saturating_sub(1));
+        graph_picker(ui, self);
+        ui.separator();
+        let graph = self.trigger_editor_project.graphs[self.trigger_editor_selected_graph].clone();
+        graph_summary(ui, &graph, compact);
+        ui.separator();
+        eca_nodes(ui, "Event", &graph.events, GOLD);
+        eca_nodes(ui, "Condition", &graph.conditions, GOOD);
+        eca_nodes(ui, "Action", &graph.actions, TEXT);
+        ui.separator();
+        ui.label(
+            RichText::new(format!("Action: {}", self.trigger_editor_last_action))
+                .size(11.0)
+                .color(TEXT_DIM),
+        );
+    }
+}
+
+fn graph_picker(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime) {
+    egui::ScrollArea::vertical()
+        .id_salt("trigger_editor_graph_list")
+        .max_height(70.0)
+        .show(ui, |ui| {
+            for (index, graph) in runtime.trigger_editor_project.graphs.iter().enumerate() {
+                let selected = runtime.trigger_editor_selected_graph == index;
+                if ui
+                    .selectable_label(selected, graph.display_name.clone())
+                    .clicked()
+                {
+                    runtime.trigger_editor_selected_graph = index;
+                    runtime.trigger_editor_last_action = format!("selected {}", graph.trigger_id);
+                }
+            }
+        });
+}
+
+fn graph_summary(ui: &mut egui::Ui, graph: &EcaGraph, compact: bool) {
+    ui.label(
+        RichText::new(if compact {
+            graph.display_name.clone()
+        } else {
+            trigger_graph_summary(graph)
+        })
+        .size(12.0)
+        .strong()
+        .color(GOLD),
+    );
+    ui.label(
+        RichText::new(format!(
+            "folder={} enabled={}",
+            graph.folder_path.as_deref().unwrap_or("root"),
+            graph.enabled
+        ))
+        .size(11.0)
+        .color(TEXT_DIM),
+    );
+    match trigger_graph_stable_ron(graph) {
+        Ok(ron) => ui.label(
+            RichText::new(format!("stable graph bytes={}", ron.len()))
+                .size(11.0)
+                .color(TEXT_DIM),
+        ),
+        Err(error) => ui.label(
+            RichText::new(format!("graph hash error: {error}"))
+                .size(11.0)
+                .color(ERROR),
+        ),
+    };
+}
+
+fn eca_nodes(ui: &mut egui::Ui, label: &str, nodes: &[EcaNode], color: egui::Color32) {
+    ui.label(RichText::new(label).size(12.0).strong().color(color));
+    for node in ordered(nodes) {
+        ui.group(|ui| {
+            ui.set_min_width(panel_width(ui).max(120.0));
+            ui.label(
+                RichText::new(format!("{}  /  {}", node.operation, node.node_id))
+                    .size(11.0)
+                    .strong()
+                    .color(TEXT),
+            );
+            let args = node
+                .args
+                .iter()
+                .map(|(key, value)| format!("{key}={value}"))
+                .collect::<Vec<_>>()
+                .join("; ");
+            ui.label(RichText::new(args).size(10.0).color(TEXT_DIM));
+            if !node.variable_refs.is_empty() {
+                ui.label(
+                    RichText::new(format!("refs={}", node.variable_refs.join(",")))
+                        .size(10.0)
+                        .color(GOLD),
+                );
+            }
+        });
+    }
+}
+
+fn ordered(nodes: &[EcaNode]) -> Vec<&EcaNode> {
+    let mut nodes = nodes.iter().collect::<Vec<_>>();
+    nodes.sort_by_key(|node| node.order);
+    nodes
+}

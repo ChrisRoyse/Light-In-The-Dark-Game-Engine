@@ -1,7 +1,8 @@
+use litd_engine::net_authority::NetAuthorityProof;
 use serde::{Deserialize, Serialize};
 
 pub const MULTIPLAYER_SESSION_TOOL: &str = "litd.editor.project.manage_multiplayer_session";
-pub const MULTIPLAYER_SESSION_STATE_SCHEMA: &str = "litd.ecosystem.multiplayer.state.v2";
+pub const MULTIPLAYER_SESSION_STATE_SCHEMA: &str = "litd.ecosystem.multiplayer.state.v3";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -90,6 +91,8 @@ pub struct MultiplayerSessionArgs {
     #[serde(default)]
     pub required_tags: Vec<String>,
     #[serde(default)]
+    pub team_id: Option<String>,
+    #[serde(default)]
     pub max_players: Option<usize>,
     #[serde(default)]
     pub endpoint: Option<MultiplayerEndpoint>,
@@ -117,6 +120,7 @@ pub struct MultiplayerLobbyRecord {
     pub host_player_id: String,
     pub max_players: usize,
     pub member_ids: Vec<String>,
+    pub slots: Vec<MultiplayerLobbySlotRecord>,
     pub status: MultiplayerLobbyStatus,
     pub installed_package_path: String,
     pub installed_package_sha256: String,
@@ -124,6 +128,13 @@ pub struct MultiplayerLobbyRecord {
     pub runtime_lock_verified: bool,
     pub playable_on_litd_runtime: bool,
     pub hosted_by: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MultiplayerLobbySlotRecord {
+    pub slot_index: usize,
+    pub player_id: String,
+    pub team_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -159,6 +170,8 @@ pub struct AuthoritativeServerRecord {
     pub calyx_agent_budget_tier_count: usize,
     pub calyx_agent_budget_all_tiers_within_budget: bool,
     pub calyx_agent_budget_max_elapsed_micros: u64,
+    #[serde(default)]
+    pub net_authority_proof: Option<NetAuthorityProof>,
     pub source_document_fingerprint: String,
     pub play_build_fingerprint: String,
     pub started_by: String,

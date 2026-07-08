@@ -7,11 +7,17 @@ use litd_engine::{
 };
 use tracing::warn;
 
-use crate::{
-    main_build_identity::BuildIdentity,
-    main_editor_ui::{EditorShellRuntimeEvidence, format_shell_stats},
-    main_lifecycle::EditorLifecycleEvidence,
-};
+use crate::{main_build_identity::BuildIdentity, main_lifecycle::EditorLifecycleEvidence};
+
+#[cfg(not(test))]
+use crate::main_editor_ui::{EditorShellRuntimeEvidence, format_shell_stats};
+
+#[cfg(test)]
+#[path = "main_fsv_test_shell.rs"]
+mod main_fsv_test_shell;
+
+#[cfg(test)]
+use main_fsv_test_shell::{EditorShellRuntimeEvidence, format_shell_stats};
 
 #[derive(Debug, Clone, Copy)]
 pub struct InputFsvSnapshot {

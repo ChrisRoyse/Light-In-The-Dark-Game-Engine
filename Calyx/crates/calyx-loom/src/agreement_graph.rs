@@ -195,10 +195,12 @@ impl LoomStore {
         Ok(value)
     }
 
-    pub fn agreement_graph(&self) -> Vec<AgreementEdge> {
+    pub fn agreement_graph(&self) -> Result<Vec<AgreementEdge>> {
         let mut edges = BTreeMap::<(SlotId, SlotId), (f32, usize)>::new();
         for row in self.xterm_cf.values() {
-            if let CrossTermValue::Scalar(value) = row.value {
+            if row.key.kind == CrossTermKind::Agreement
+                && let CrossTermValue::Scalar(value) = row.value
+            {
                 let entry = edges.entry((row.key.a, row.key.b)).or_default();
                 entry.0 += value;
                 entry.1 += 1;
@@ -212,11 +214,11 @@ impl LoomStore {
                 b,
                 raw_mean_agreement: raw,
                 mean_agreement: raw,
-                agreement_weight: agreement_weight(raw).unwrap_or(0.0),
+                agreement_weight: agreement_weight(raw)?,
                 n,
             });
         }
-        out
+        Ok(out)
     }
 
     pub fn xterm_rows(&self) -> Vec<XtermRow> {
@@ -330,7 +332,7 @@ mod tests {
         let loaded = LoomStore::load_xterms_from_aster(&reopened, 8).unwrap();
 
         assert_eq!(loaded.xterm_count(), 1);
-        assert_eq!(loaded.agreement_graph()[0].n, 1);
+        assert_eq!(loaded.agreement_graph().unwrap()[0].n, 1);
         cleanup(dir);
     }
 

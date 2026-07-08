@@ -113,6 +113,12 @@ fn issue1360_trigger_story_vfx_sound_defs_live_in_calyx_aster_fsv() {
             quest_count: story_read.quest_count,
             cinematic_count: story_read.cinematic_count,
             lore_context_count: story_read.lore_context_count,
+            lore_entry_count: story_read.lore_entry_count,
+            lore_entry_link_count: story_read.lore_entry_link_count,
+            lore_timeline_marker_count: story_read.lore_timeline_marker_count,
+            lore_surface_count: story_read.lore_surface_count,
+            lore_surface_lore_ref_count: story_read.lore_surface_lore_ref_count,
+            lore_surface_codex_unlock_count: story_read.lore_surface_codex_unlock_count,
         },
     )
     .unwrap();
@@ -341,6 +347,7 @@ fn issue1360_trigger_story_vfx_sound_defs_live_in_calyx_aster_fsv() {
                 "quest_count": story_read.quest_count,
                 "cinematic_count": story_read.cinematic_count,
                 "lore_context_count": story_read.lore_context_count,
+                "lore_entry_count": story_read.lore_entry_count,
                 "ledger_sha256": story_ledger.sha256,
             },
             "trigger": {

@@ -1,4 +1,5 @@
 use super::{CfRouter, ColumnFamily};
+use crate::compaction::TieringPolicy;
 use calyx_core::SlotId;
 use std::fs;
 use std::path::PathBuf;
@@ -89,6 +90,27 @@ fn selected_open_loads_only_requested_column_families() {
         Some(b"graph".to_vec())
     );
     assert_eq!(selected.get(ColumnFamily::Base, b"k").unwrap(), None);
+    cleanup(dir);
+}
+
+#[test]
+fn tiered_open_requires_existing_tier_roots() {
+    let dir = test_dir("tier-root-missing");
+    let hot = dir.join("hot");
+    let cold = dir.join("archive");
+    let vault = dir.join("vault");
+    fs::create_dir_all(&hot).unwrap();
+
+    let error = CfRouter::open_with_tiering(
+        &vault,
+        64,
+        Some(TieringPolicy::new(&hot, &cold, [SlotId::new(0)], 7)),
+    )
+    .expect_err("missing cold tier root must fail loud");
+
+    assert_eq!(error.code, "CALYX_DISK_PRESSURE");
+    assert!(error.message.contains("tier root"));
+    assert!(error.message.contains("missing"));
     cleanup(dir);
 }
 

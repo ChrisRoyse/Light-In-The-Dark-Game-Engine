@@ -2,6 +2,7 @@
 
 use crate::{
     EngineError,
+    determinism_boundary::{HotPathPhase, enter_hot_path},
     math::{Fixed, FixedVec3},
 };
 use litd_hash::Fnv1a64;
@@ -278,6 +279,22 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
             })
     }
 
+    pub fn despawn_body(&mut self, id: SimBodyId) -> Result<SimBodyState, EngineError> {
+        for slot in &mut self.bodies {
+            if slot.as_ref().is_some_and(|body| body.id == id) {
+                let body = slot.take().expect("checked slot contains body");
+                self.body_count -= 1;
+                return Ok(SimBodyState {
+                    id: body.id,
+                    position: body.position,
+                    velocity: body.velocity,
+                    acceleration: body.acceleration,
+                });
+            }
+        }
+        Err(EngineError::SimBodyMissing { id: id.index() })
+    }
+
     pub fn body_states(&self) -> impl Iterator<Item = SimBodyState> + '_ {
         self.bodies.iter().flatten().map(|body| SimBodyState {
             id: body.id,
@@ -344,6 +361,7 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
     }
 
     pub fn step(&mut self) -> Result<SimStepReport, EngineError> {
+        let _hot_path = enter_hot_path(HotPathPhase::SimTick);
         self.tick = self
             .tick
             .checked_add(1)

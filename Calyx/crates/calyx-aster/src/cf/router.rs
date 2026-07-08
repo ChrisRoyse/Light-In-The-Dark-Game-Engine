@@ -84,6 +84,7 @@ impl CfRouter {
         fs::create_dir_all(vault_dir.join("cf"))
             .map_err(|error| CalyxError::disk_pressure(format!("create CF root: {error}")))?;
         if let Some(policy) = &tiering_policy {
+            policy.validate_roots()?;
             for tier_root in policy.tier_roots() {
                 fs::create_dir_all(tier_root.join("cf")).map_err(|error| {
                     CalyxError::disk_pressure(format!("create tiered CF root: {error}"))

@@ -2,6 +2,8 @@ use litd_editor::{
     asset_scene::EditorFoliageReport, shell::EditorMode, vfx_editor::EditorVfxEvidence,
 };
 
+use super::main_editor_intelligence::EditorIntelligenceUiEvidence;
+
 #[derive(Debug, Clone)]
 pub struct EditorShellRuntimeEvidence {
     pub frontend_kind: &'static str,
@@ -49,6 +51,16 @@ pub struct EditorShellRuntimeEvidence {
     pub inspector_popout_count: u32,
     pub inspector_reattach_count: u32,
     pub operational_control_count: u32,
+    pub object_editor_object_count: usize,
+    pub object_editor_selected_object: String,
+    pub object_editor_lower_unit_valid: bool,
+    pub object_editor_last_action: String,
+    pub object_manager_entry_count: usize,
+    pub object_manager_counts: String,
+    pub object_manager_selected_id: String,
+    pub object_manager_selected_reference_count: usize,
+    pub object_manager_orphan_count: usize,
+    pub object_manager_fingerprint: String,
     pub world_scene_primitives: u32,
     pub world_scene_degenerate_triangle_count: usize,
     pub foliage: Option<EditorFoliageReport>,
@@ -148,5 +160,6 @@ pub struct EditorShellRuntimeEvidence {
     pub ai_coauthor_store: String,
     pub ai_coauthor_aster: String,
     pub ai_coauthor_last_error: String,
+    pub editor_intelligence: EditorIntelligenceUiEvidence,
     pub vfx: EditorVfxEvidence,
 }

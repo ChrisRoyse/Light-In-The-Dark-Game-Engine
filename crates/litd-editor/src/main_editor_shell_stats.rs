@@ -21,6 +21,16 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_inspector_popout_count={}\n\
          shell_inspector_reattach_count={}\n\
          shell_operational_control_count={}\n\
+         shell_object_editor_object_count={}\n\
+         shell_object_editor_selected_object={}\n\
+         shell_object_editor_lower_unit_valid={}\n\
+         shell_object_editor_last_action={}\n\
+         shell_object_manager_entry_count={}\n\
+         shell_object_manager_counts={}\n\
+         shell_object_manager_selected_id={}\n\
+         shell_object_manager_selected_reference_count={}\n\
+         shell_object_manager_orphan_count={}\n\
+         shell_object_manager_fingerprint={}\n\
          shell_world_scene_primitives={}\n\
          shell_world_scene_degenerate_triangle_count={}\n\
          shell_foliage_config_present={}\n\
@@ -143,6 +153,21 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
          shell_ai_coauthor_store={}\n\
          shell_ai_coauthor_aster={}\n\
          shell_ai_coauthor_last_error={}\n\
+         shell_editor_intelligence_status={}\n\
+         shell_editor_intelligence_configured={}\n\
+         shell_editor_intelligence_deck_id={}\n\
+         shell_editor_intelligence_aster_dir={}\n\
+         shell_editor_intelligence_readback_sha256={}\n\
+         shell_editor_intelligence_aster_seq={}\n\
+         shell_editor_intelligence_graph_rows={}\n\
+         shell_editor_intelligence_surface_count={}\n\
+         shell_editor_intelligence_observation_count={}\n\
+         shell_editor_intelligence_panel_ids={}\n\
+         shell_editor_intelligence_surface_titles={}\n\
+         shell_editor_intelligence_source_tools={}\n\
+         shell_editor_intelligence_metric_count={}\n\
+         shell_editor_intelligence_focus_cx_id_count={}\n\
+         shell_editor_intelligence_warning_count={}\n\
          shell_dock_panel_count={}\n\
          shell_dock_panels={}\n\
          shell_dock_panels_physical={}\n\
@@ -201,6 +226,16 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.inspector_popout_count,
         evidence.inspector_reattach_count,
         evidence.operational_control_count,
+        evidence.object_editor_object_count,
+        evidence.object_editor_selected_object,
+        evidence.object_editor_lower_unit_valid,
+        evidence.object_editor_last_action,
+        evidence.object_manager_entry_count,
+        evidence.object_manager_counts,
+        evidence.object_manager_selected_id,
+        evidence.object_manager_selected_reference_count,
+        evidence.object_manager_orphan_count,
+        evidence.object_manager_fingerprint,
         evidence.world_scene_primitives,
         evidence.world_scene_degenerate_triangle_count,
         foliage.present,
@@ -323,6 +358,21 @@ pub fn format_shell_stats(evidence: &EditorShellRuntimeEvidence) -> String {
         evidence.ai_coauthor_store,
         evidence.ai_coauthor_aster,
         evidence.ai_coauthor_last_error,
+        evidence.editor_intelligence.status,
+        evidence.editor_intelligence.configured,
+        evidence.editor_intelligence.deck_id,
+        evidence.editor_intelligence.aster_dir,
+        evidence.editor_intelligence.readback_sha256,
+        evidence.editor_intelligence.aster_seq,
+        evidence.editor_intelligence.graph_rows,
+        evidence.editor_intelligence.surface_count,
+        evidence.editor_intelligence.observation_count,
+        evidence.editor_intelligence.panel_ids,
+        evidence.editor_intelligence.surface_titles,
+        evidence.editor_intelligence.source_tools,
+        evidence.editor_intelligence.metric_count,
+        evidence.editor_intelligence.focus_cx_id_count,
+        evidence.editor_intelligence.warning_count,
         evidence.dock_panel_count,
         evidence.dock_panels,
         evidence.dock_panels_physical,

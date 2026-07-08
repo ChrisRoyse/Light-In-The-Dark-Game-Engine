@@ -242,6 +242,7 @@ fn validate_play_requirements(
     }
     for unit in units {
         validate_unit_model(document, &unit.id, &unit.properties, issues);
+        validate_unit_damage_stat(&unit.id, &unit.properties, issues);
     }
 }
 
@@ -289,6 +290,35 @@ fn validate_unit_model(
             unit_id,
             "unit model provenance does not match the assigned asset product",
             format!("refresh model provenance properties on {unit_id}"),
+        );
+    }
+}
+
+fn validate_unit_damage_stat(
+    unit_id: &str,
+    properties: &std::collections::BTreeMap<String, String>,
+    issues: &mut Vec<WorldValidationIssue>,
+) {
+    let Some(value) = properties.get("stat.damage") else {
+        return;
+    };
+    let Ok(damage) = value.parse::<i64>() else {
+        push_error(
+            issues,
+            "LITD-VAL-UNIT-DAMAGE-INVALID",
+            unit_id,
+            format!("unit stat.damage value {value:?} is not a positive integer"),
+            format!("set {unit_id}.stat.damage to a positive integer"),
+        );
+        return;
+    };
+    if damage <= 0 {
+        push_error(
+            issues,
+            "LITD-VAL-UNIT-DAMAGE-INVALID",
+            unit_id,
+            format!("unit stat.damage value {damage} is not a positive integer"),
+            format!("set {unit_id}.stat.damage to a positive integer"),
         );
     }
 }

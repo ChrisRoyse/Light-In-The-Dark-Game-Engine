@@ -1,6 +1,7 @@
 //! Ward guard profile types for per-slot cosine policy enforcement.
 
 pub mod calibrate;
+pub mod canonical_entity;
 pub mod drift;
 pub mod error;
 pub mod generate;
@@ -15,12 +16,18 @@ pub mod profile;
 pub mod query;
 pub mod required;
 pub mod speaker_lens;
+pub mod structured_calibration;
+pub mod structured_content;
 pub mod style_lens;
 pub mod verdict;
 
 pub use calibrate::{
     CalibrationInput, ESTIMATOR, MIN_BAD_SCORES, SlotKind, TAU_COLD_START, calibrate,
     calibrate_slot,
+};
+pub use canonical_entity::{
+    CanonicalEntityCandidate, CanonicalEntityIdentityLock, CanonicalEntityIdentityLockRun,
+    guard_canonical_entity_generation,
 };
 pub use drift::{
     AnnealHook, DEFAULT_DRIFT_CHANNEL_CAPACITY, DEFAULT_DRIFT_WINDOW, DriftEvent, DriftMonitor,
@@ -31,7 +38,8 @@ pub use error::{
     CALYX_GUARD_MISSING_SLOT, CALYX_GUARD_NOT_A_FAILURE, CALYX_GUARD_NOVELTY_SINK, CALYX_GUARD_OOD,
     CALYX_GUARD_POLICY_VIOLATION, CALYX_GUARD_PROVISIONAL, CALYX_WARD_INVALID_DOMAIN,
     CALYX_WARD_INVALID_FREQUENCY, CALYX_WARD_INVALID_INPUT, CALYX_WARD_MISSING_FREQUENCY,
-    CALYX_WARD_MODEL_DIM_MISMATCH, CALYX_WARD_MODEL_NOT_FOUND, CALYX_WARD_RUNTIME_ERROR, WardError,
+    CALYX_WARD_MODEL_DIM_MISMATCH, CALYX_WARD_MODEL_NOT_FOUND, CALYX_WARD_RUNTIME_ERROR,
+    CALYX_WARD_STRUCTURED_GUARD_CODEC, CALYX_WARD_STRUCTURED_GUARD_NOT_FOUND, WardError,
 };
 pub use generate::{
     GUARDED_PASS_TAG, GUARDED_REJECT_TAG, GUARDED_REJECT_UNPROVENANCED_TAG, GenerateInput,
@@ -74,6 +82,16 @@ pub use required::{
 pub use speaker_lens::{
     DEFAULT_WAVLM_MODEL_PATH, SpeakerEmbeddingBackend, SpeakerLens, SpeakerProviderPolicy,
     WAVLM_DIM, WAVLM_SAMPLE_RATE,
+};
+pub use structured_calibration::{
+    StructuredPanelCalibrationConfig, StructuredPanelCalibrationRow, StructuredPanelCalibrationRun,
+    StructuredPanelScoreSummary, StructuredPanelSlotCalibrationRow, calibrate_structured_panel,
+    read_structured_panel_calibration_at, structured_panel_calibration_key,
+};
+pub use structured_content::{
+    StructuredContentGuardDecision, StructuredContentGuardInput, StructuredContentGuardRow,
+    StructuredContentGuardRun, StructuredContentGuardTau, guard_structured_content,
+    read_structured_content_guard_at, structured_content_guard_key,
 };
 pub use style_lens::{
     DEFAULT_STYLE_MODEL_PATH, DEFAULT_STYLE_TOKENIZER_PATH, STYLE_DIM, STYLE_MAX_TOKENS,
