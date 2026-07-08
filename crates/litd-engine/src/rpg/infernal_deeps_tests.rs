@@ -12,7 +12,8 @@ use crate::{
         InfernalAccessPolicy, InfernalAttritionPolicy, InfernalBossAgentPolicy,
         InfernalDeepsPackagePolicy, InfernalRelicVaultPolicy, InfernalZonePolicy, UndeathPolicy,
         WitheringRaidPathPolicy, derive_infernal_deeps_package, infernal_deeps_content_records,
-        validate_infernal_deeps_package_policy,
+        persist_and_lower_rpg_authored_content, validate_infernal_deeps_package_policy,
+        validate_rpg_authored_content_records,
     },
 };
 
@@ -58,16 +59,30 @@ fn issue1063_persists_parent_package_as_calyx_content() {
     )
     .unwrap();
     let records = infernal_deeps_content_records(&package, &readback).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
     let (store, _database, _vault) = content_store("infernal-deeps");
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
     let rows = records
         .iter()
-        .map(|record| store.put_content(record).unwrap())
+        .map(|record| {
+            store
+                .get_content_for_editor(record.kind, &record.id)
+                .unwrap()
+        })
         .collect::<Vec<_>>();
 
+    assert_eq!(validation.record_count, 6);
+    assert_eq!(lowered.row_count, 6);
     assert_eq!(rows.len(), 6);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
     assert!(rows.iter().all(|row| {
         row.source_path
             .starts_with("editor://rpg/ashen_reach/infernal_deeps/")
+    }));
+    assert!(lowered.entities.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/infernal_deeps/")
+            && row.lowered_field_count > 0
     }));
     assert!(
         rows.iter()

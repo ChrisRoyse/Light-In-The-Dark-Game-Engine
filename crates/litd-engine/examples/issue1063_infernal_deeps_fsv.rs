@@ -11,8 +11,9 @@ use litd_engine::{
         InfernalEntryRequest, InfernalEscapeAttempt, InfernalEscapeKind, InfernalRelicVaultPolicy,
         InfernalZonePolicy, RPG_INFERNAL_ACCESS_SCHEMA, UndeathPolicy, WitheringRaidPathPolicy,
         derive_infernal_deeps_package, infernal_deeps_content_records,
-        infernal_deeps_package_policy_hash, resolve_infernal_entry,
-        resolve_infernal_escape_attempt, validate_infernal_deeps_package_policy,
+        infernal_deeps_package_policy_hash, persist_and_lower_rpg_authored_content,
+        resolve_infernal_entry, resolve_infernal_escape_attempt,
+        validate_infernal_deeps_package_policy,
     },
 };
 use litd_hash::sha256_hex;
@@ -51,10 +52,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let vault_dir = run.artifact_dir("calyx-vault")?;
     let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
     let store = EngineCalyxContentStore::new(database);
-    let written_rows = records
-        .iter()
-        .map(|record| store.put_content(record))
-        .collect::<Result<Vec<_>, _>>()?;
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
     let persisted_rows = records
         .iter()
         .map(|record| store.get_content_for_editor(record.kind, &record.id))
@@ -64,6 +62,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         || persisted_json.contains("\"grants_map_or_minimap\":true")
         || persisted_json.contains("\"grants_gps_markers\":true")
         || persisted_json.contains("\"bypasses_infernal_no_recall\":true");
+    let source_anchor_count = records
+        .iter()
+        .map(|record| record.anchors.len())
+        .sum::<usize>();
+    let source_paths_are_editor_authored = persisted_rows.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/infernal_deeps/")
+    });
+    let content_has_compiled_source_path = persisted_rows
+        .iter()
+        .any(|row| row.source_path.starts_with("rpg://"));
+    let lowered_artifact_count = persisted_rows
+        .iter()
+        .filter(|row| {
+            row.lowering.hot_path_policy == "frozen_fingerprinted_data_only"
+                && !row.lowering.fingerprint.is_empty()
+        })
+        .count();
 
     let edges = json!({
         "package_map_rejected": package_map_edge(),
@@ -121,8 +137,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "entry_granted": entry.granted,
             "escape_denied": escape.denied,
             "escape_state_unchanged": escape.state_unchanged,
-            "content_rows_written": written_rows.len(),
+            "content_rows_written": lowered.row_count,
             "content_rows_read_back": persisted_rows.len(),
+            "source_anchor_count": source_anchor_count,
+            "source_paths_are_editor_authored": source_paths_are_editor_authored,
+            "content_has_compiled_source_path": content_has_compiled_source_path,
+            "lowered_artifact_count": lowered_artifact_count,
             "built_in_map_required": false,
             "grants_map_or_minimap": false,
             "grants_gps_markers": false,
@@ -141,12 +161,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "escape": escape,
         },
         "calyx": {
-            "written_rows": content_rows(&written_rows),
             "persisted_rows": content_rows(&persisted_rows),
+            "lowered_entities": &lowered.entities,
         },
         "edges": edges,
     });
     require_i64(&report["expected_actuals"]["content_rows_read_back"], 6)?;
+    require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
+    require_i64(&report["expected_actuals"]["lowered_artifact_count"], 6)?;
+    require_bool(
+        &report["expected_actuals"]["source_paths_are_editor_authored"],
+        true,
+    )?;
+    require_bool(
+        &report["expected_actuals"]["content_has_compiled_source_path"],
+        false,
+    )?;
     require_i64(&report["expected_actuals"]["zone_count"], 7)?;
     require_i64(&report["expected_actuals"]["hellforged_item_count"], 6)?;
     require_i64(
@@ -161,11 +191,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let read = run.write_report(&report)?;
     println!(
-        "ISSUE1063_INFERNAL_DEEPS_FSV report={} bytes={} sha256={} rows={} zones={} bosses={} relics={} no_recall={} map_true={} edges={}",
+        "ISSUE1063_INFERNAL_DEEPS_FSV report={} bytes={} sha256={} rows={} anchors={} editor_sources={} lowered={} zones={} bosses={} relics={} no_recall={} map_true={} edges={}",
         read.path.display(),
         read.bytes.len(),
         read.sha256,
         read.json["expected_actuals"]["content_rows_read_back"],
+        read.json["expected_actuals"]["source_anchor_count"],
+        read.json["expected_actuals"]["source_paths_are_editor_authored"],
+        read.json["expected_actuals"]["lowered_artifact_count"],
         read.json["expected_actuals"]["zone_count"],
         read.json["expected_actuals"]["boss_count"],
         read.json["expected_actuals"]["hellforged_item_count"],
