@@ -16,6 +16,8 @@ mod abilities_validate;
 mod advancement;
 #[path = "rpg/advancement_apply.rs"]
 mod advancement_apply;
+#[path = "rpg/advancement_content.rs"]
+mod advancement_content;
 #[path = "rpg/advancement_readback.rs"]
 mod advancement_readback;
 #[path = "rpg/advancement_types.rs"]
@@ -167,6 +169,7 @@ pub use abilities::*;
 pub use abilities_content::*;
 pub use abilities_types::*;
 pub use advancement::*;
+pub use advancement_content::*;
 pub use advancement_types::*;
 pub use attributes::*;
 pub use attributes_content::*;

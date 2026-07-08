@@ -7,8 +7,13 @@ use issue962_advancement_fixture::{
 };
 use litd_engine::{
     EngineError,
+    calyx_content::EngineCalyxContentStore,
+    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
-    rpg::{AdvancementInput, AdvancementRules, apply_advancement_plan},
+    rpg::{
+        AdvancementInput, AdvancementRules, advancement_content_records, apply_advancement_plan,
+        persist_and_lower_rpg_authored_content, validate_rpg_authored_content_records,
+    },
 };
 use serde_json::{Value, json};
 
@@ -18,13 +23,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let input = happy_input();
     let rules = happy_rules();
     let happy = apply_advancement_plan(&input, &rules)?;
+    let records = advancement_content_records(&rules, &input.ability_catalog)?;
+    let validation = validate_rpg_authored_content_records(&records)?;
+    let vault_dir = run.artifact_dir("calyx-vault-advancement")?;
+    let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
+    let store = EngineCalyxContentStore::new(database);
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
     let report = json!({
-        "schema": "litd.issue962.ability_advancement_fsv.v1",
+        "schema": "litd.issue962.ability_advancement_fsv.v2",
         "issue": 962,
         "source_of_truth": {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
-            "manual_gate": "Open this report through Synapse and inspect happy_path, expected_actuals, edges, and hashes against the saved source-of-truth file."
+            "calyx_vault": vault_dir.display().to_string(),
+            "manual_gate": "Open this report through Synapse and inspect happy_path, authored_validation, lowered_advancement, expected_actuals, edges, and hashes against the saved source-of-truth file."
         },
         "research_sources": [
             "https://wiki.carrionfields.net/game/newbie-in-depth",
@@ -53,11 +65,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "focused_skill_learn_bonus": 2,
             "action_count": 5,
             "edge_count": 5,
+            "authored_record_count": validation.record_count,
+            "lowered_row_count": lowered.row_count,
+            "acquired_map_record_count": validation.acquired_map_record_count,
+            "all_editor_authored_sources": validation.all_editor_authored_sources,
+            "no_builtin_map_runtime": validation.no_builtin_map_runtime,
+            "calyx_live_query_allowed_in_hot_path": lowered.calyx_live_query_allowed_in_hot_path,
             "error_code": "LITD-RPG-ADVANCEMENT-INVALID-CONFIG"
         },
         "happy_input_sha256": hash_json(&input)?,
         "happy_rules_sha256": hash_json(&rules)?,
         "happy_path": happy,
+        "authored_validation": validation,
+        "lowered_advancement": {
+            "package_fingerprint": lowered.package_fingerprint,
+            "entities": lowered.entities,
+        },
         "edges": [
             edge("duplicate_learning_state", duplicate_learning_state())?,
             edge("insufficient_practices", insufficient_practices())?,
@@ -66,9 +89,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             edge("study_insufficient_points", study_insufficient_points())?,
         ],
     });
+    require_i64(&report["expected_actuals"]["authored_record_count"], 8)?;
+    require_i64(&report["expected_actuals"]["lowered_row_count"], 8)?;
+    require_i64(&report["expected_actuals"]["acquired_map_record_count"], 0)?;
+    require_bool(
+        &report["expected_actuals"]["all_editor_authored_sources"],
+        true,
+    )?;
+    require_bool(&report["expected_actuals"]["no_builtin_map_runtime"], true)?;
+    require_bool(
+        &report["expected_actuals"]["calyx_live_query_allowed_in_hot_path"],
+        false,
+    )?;
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE962_ADVANCEMENT_FSV report={} bytes={} sha256={} practices={} trains={} study={} proficiency={} edges={}",
+        "ISSUE962_ADVANCEMENT_FSV report={} bytes={} sha256={} practices={} trains={} study={} proficiency={} rows={} no_builtin_map={} edges={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -76,6 +111,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["happy_path"]["final_state"]["pools"]["trains"],
         readback.json["happy_path"]["final_state"]["pools"]["study_points"],
         readback.json["expected_actuals"]["final_cinder_bash_proficiency"],
+        readback.json["expected_actuals"]["lowered_row_count"],
+        readback.json["expected_actuals"]["no_builtin_map_runtime"],
         readback.json["edges"]
             .as_array()
             .map(Vec::len)
@@ -118,4 +155,18 @@ fn hash_json<T: serde::Serialize>(value: &T) -> Result<String, EngineError> {
             format: "json",
             reason: format!("serialize issue962 advancement FSV value: {error}"),
         })
+}
+
+fn require_i64(value: &Value, expected: i64) -> Result<(), Box<dyn std::error::Error>> {
+    match value.as_i64() {
+        Some(actual) if actual == expected => Ok(()),
+        actual => Err(format!("expected {expected}, got {actual:?}").into()),
+    }
+}
+
+fn require_bool(value: &Value, expected: bool) -> Result<(), Box<dyn std::error::Error>> {
+    match value.as_bool() {
+        Some(actual) if actual == expected => Ok(()),
+        actual => Err(format!("expected {expected}, got {actual:?}").into()),
+    }
 }
