@@ -1,9 +1,19 @@
+use std::{
+    fs,
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
 use crate::{
     EngineError,
+    calyx_content::{EngineCalyxContentStore, EngineContentKind},
+    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     math::FixedVec3,
     rpg::{
         ImmortalActionKind, ImmortalDefinition, ImmortalEvaluationInput, ImmortalRules,
         ImmortalSignal, ImmortalSignalKind, RPG_IMMORTAL_SCHEMA, evaluate_immortal_signal,
+        immortal_content_records, persist_and_lower_rpg_authored_content,
+        validate_rpg_authored_content_records,
     },
     rpg_themes_test_fixture::{happy_catalog, happy_input, happy_rules, mismatch_input},
     sim_order::SimOrderSourceKind,
@@ -120,6 +130,112 @@ fn issue965_fails_closed_on_invalid_edges() {
     );
 }
 
+#[test]
+fn issue965_issue1455_persists_immortal_policy_as_authored_calyx_content() {
+    let input = base_input(signal(
+        "signal.prayer",
+        ImmortalSignalKind::Prayer,
+        ImmortalActionKind::GrantEmpowerment,
+    ));
+    let rules = ImmortalRules::mud_defaults();
+    let records = immortal_content_records(&input.catalog, &rules).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
+    let (store, _vault) = content_store("immortals");
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
+    let rules_row = store
+        .get_content_for_editor(EngineContentKind::Trigger, "immortal.rules.mud_defaults")
+        .unwrap();
+    let catalog_row = store
+        .get_content_for_editor(
+            EngineContentKind::Agent,
+            "catalog.issue965.immortals.summary",
+        )
+        .unwrap();
+    let immortal_row = store
+        .get_content_for_editor(EngineContentKind::Agent, "immortal.luminara")
+        .unwrap();
+    let action_row = store
+        .get_content_for_editor(
+            EngineContentKind::Trigger,
+            "immortal.luminara.action.grant_empowerment",
+        )
+        .unwrap();
+    let payload_json = serde_json::to_string(&records).unwrap();
+
+    assert_eq!(records.len(), 8);
+    assert_eq!(validation.record_count, 8);
+    assert_eq!(validation.acquired_map_record_count, 0);
+    assert!(validation.all_editor_authored_sources);
+    assert!(validation.no_builtin_map_runtime);
+    assert!(validation.no_self_attesting_anchors);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
+    assert_eq!(rules_row.payload["surface_kind"], "immortal_rules");
+    assert_eq!(rules_row.payload["max_empowerment_tier"], 51);
+    assert_eq!(catalog_row.payload["surface_kind"], "immortal_catalog");
+    assert_eq!(catalog_row.payload["immortal_count"], 1);
+    assert_eq!(immortal_row.payload["surface_kind"], "immortal_definition");
+    assert_eq!(immortal_row.payload["lowered_agent_id"], 965);
+    assert_eq!(action_row.payload["surface_kind"], "immortal_action_policy");
+    assert_eq!(action_row.payload["action_kind"], "grant_empowerment");
+    assert!(
+        action_row
+            .payload
+            .get("accepted_signal_kinds")
+            .and_then(|value| value.as_array())
+            .unwrap()
+            .iter()
+            .any(|value| value == "prayer")
+    );
+    assert_ne!(rules_row.payload["built_in_map_required"], true);
+    assert_ne!(rules_row.payload["grants_map_or_minimap"], true);
+    assert_ne!(rules_row.payload["grants_gps_markers"], true);
+    assert_eq!(lowered.row_count, 8);
+    assert!(!lowered.calyx_live_query_allowed_in_hot_path);
+    assert_eq!(
+        lowered
+            .entities
+            .iter()
+            .filter(|row| row.kind == EngineContentKind::Trigger)
+            .count(),
+        6
+    );
+    assert_eq!(
+        lowered
+            .entities
+            .iter()
+            .filter(|row| row.kind == EngineContentKind::Agent)
+            .count(),
+        2
+    );
+    assert!(lowered.entities.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/immortals/")
+    }));
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .all(|row| row.lowered_field_count > 0)
+    );
+    for surface in [
+        "immortal_rules",
+        "immortal_catalog",
+        "immortal_definition",
+        "immortal_action_policy",
+    ] {
+        assert!(
+            lowered
+                .entities
+                .iter()
+                .any(|row| row.surface_kind == surface),
+            "missing {surface}"
+        );
+    }
+    assert!(!payload_json.contains("\"built_in_map_required\":true"));
+    assert!(!payload_json.contains("\"grants_map_or_minimap\":true"));
+    assert!(!payload_json.contains("\"grants_gps_markers\":true"));
+}
+
 fn eval(signal: ImmortalSignal) -> Result<crate::rpg::ImmortalDecisionReadback, EngineError> {
     evaluate_immortal_signal(&base_input(signal), &ImmortalRules::mud_defaults())
 }
@@ -192,4 +308,27 @@ fn signal(id: &str, kind: ImmortalSignalKind, action: ImmortalActionKind) -> Imm
 fn assert_code<T: std::fmt::Debug>(result: Result<T, EngineError>, code: &str) {
     let error = result.unwrap_err();
     assert_eq!(error.code(), code);
+}
+
+fn content_store(label: &str) -> (EngineCalyxContentStore, PathBuf) {
+    let vault_dir = unique_vault_dir(label);
+    let database =
+        EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
+    (
+        crate::calyx_content_tests::default_fixture_content_store(database, label),
+        vault_dir,
+    )
+}
+
+fn unique_vault_dir(label: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!(
+        "litd-issue965-{label}-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let _ = fs::remove_dir_all(&root);
+    root
 }

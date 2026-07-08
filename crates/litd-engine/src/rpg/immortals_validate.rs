@@ -64,7 +64,7 @@ pub(super) fn validate_immortal_input(
     Ok(indexes)
 }
 
-fn validate_immortal_catalog(
+pub(super) fn validate_immortal_catalog(
     catalog: &ImmortalCatalog,
 ) -> Result<ImmortalIndexes<'_>, EngineError> {
     if catalog.schema != RPG_IMMORTAL_SCHEMA {

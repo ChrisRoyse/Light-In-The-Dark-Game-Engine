@@ -74,6 +74,8 @@ mod immortal_coembodiment_content;
 mod immortal_coembodiment_types;
 #[path = "rpg/immortals.rs"]
 mod immortals;
+#[path = "rpg/immortals_content.rs"]
+mod immortals_content;
 #[path = "rpg/immortals_types.rs"]
 mod immortals_types;
 #[path = "rpg/immortals_validate.rs"]
@@ -192,6 +194,7 @@ pub use immortal_coembodiment::*;
 pub use immortal_coembodiment_content::*;
 pub use immortal_coembodiment_types::*;
 pub use immortals::*;
+pub use immortals_content::*;
 pub use immortals_types::*;
 pub use infernal_access::*;
 pub use infernal_access_content::*;

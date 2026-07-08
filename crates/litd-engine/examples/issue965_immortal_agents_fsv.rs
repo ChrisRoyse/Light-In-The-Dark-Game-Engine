@@ -5,12 +5,15 @@ mod issue964_themes_fixture;
 use issue964_themes_fixture::{happy_catalog, happy_input, happy_rules, mismatch_input};
 use litd_engine::{
     EngineError,
+    calyx_content::EngineCalyxContentStore,
+    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
     math::FixedVec3,
     rpg::{
         ImmortalActionKind, ImmortalCatalog, ImmortalDecisionReadback, ImmortalDefinition,
         ImmortalEvaluationInput, ImmortalRules, ImmortalSignal, ImmortalSignalKind,
-        RPG_IMMORTAL_SCHEMA, evaluate_immortal_signal,
+        RPG_IMMORTAL_SCHEMA, evaluate_immortal_signal, immortal_content_records,
+        persist_and_lower_rpg_authored_content, validate_rpg_authored_content_records,
     },
 };
 use serde_json::{Value, json};
@@ -19,6 +22,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue965_immortal_agents")?;
     let rules = ImmortalRules::mud_defaults();
+    let content_input = base_input(signal(
+        "signal.content",
+        ImmortalSignalKind::Prayer,
+        ImmortalActionKind::GrantEmpowerment,
+    ));
+    let records = immortal_content_records(&content_input.catalog, &rules)?;
+    let validation = validate_rpg_authored_content_records(&records)?;
+    let vault_dir = run.artifact_dir("calyx-vault-immortals")?;
+    let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
+    let store = EngineCalyxContentStore::new(database);
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
     let decisions = accepted_decisions(&rules)?;
     let refused = refused_mismatch(&rules)?;
     let edges = edge_readbacks(&rules)?;
@@ -49,12 +63,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let report = json!({
-        "schema": "litd.issue965.immortal_agents_fsv.v1",
+        "schema": "litd.issue965.immortal_agents_fsv.v2",
         "issue": 965,
         "source_of_truth": {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
-            "manual_gate": "Open this report through Synapse and inspect accepted decisions, refused mismatch, lowered possession order, edge codes, and hashes."
+            "calyx_vault": vault_dir.display().to_string(),
+            "manual_gate": "Open this report through Synapse and inspect accepted decisions, refused mismatch, authored_validation, lowered_immortals, lowered possession order, edge codes, and hashes."
         },
         "research_sources": [
             "https://wiki.carrionfields.net/game/newbie-in-depth",
@@ -82,21 +97,46 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "refused_mismatch_grade": refused.grade,
             "refused_mismatch_effect_count": refused.effect_count,
             "edge_count": edges.len(),
+            "authored_record_count": validation.record_count,
+            "lowered_row_count": lowered.row_count,
+            "acquired_map_record_count": validation.acquired_map_record_count,
+            "all_editor_authored_sources": validation.all_editor_authored_sources,
+            "no_builtin_map_runtime": validation.no_builtin_map_runtime,
+            "calyx_live_query_allowed_in_hot_path": lowered.calyx_live_query_allowed_in_hot_path,
             "error_code": "LITD-RPG-IMMORTAL-INVALID-CONFIG"
+        },
+        "authored_validation": validation,
+        "lowered_immortals": {
+            "package_fingerprint": lowered.package_fingerprint,
+            "entities": lowered.entities,
         },
         "decisions": decisions,
         "refused_mismatch": refused,
         "edges": edges
     });
+    require_i64(&report["expected_actuals"]["authored_record_count"], 8)?;
+    require_i64(&report["expected_actuals"]["lowered_row_count"], 8)?;
+    require_i64(&report["expected_actuals"]["acquired_map_record_count"], 0)?;
+    require_bool(
+        &report["expected_actuals"]["all_editor_authored_sources"],
+        true,
+    )?;
+    require_bool(&report["expected_actuals"]["no_builtin_map_runtime"], true)?;
+    require_bool(
+        &report["expected_actuals"]["calyx_live_query_allowed_in_hot_path"],
+        false,
+    )?;
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE965_IMMORTAL_AGENTS_FSV report={} bytes={} sha256={} accepted={} effects={} possess_agent={} edges={}",
+        "ISSUE965_IMMORTAL_AGENTS_FSV report={} bytes={} sha256={} accepted={} effects={} possess_agent={} rows={} no_builtin_map={} edges={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
         readback.json["expected_actuals"]["accepted_count"],
         readback.json["expected_actuals"]["effect_count"],
         readback.json["expected_actuals"]["possession_lowered_agent_id"],
+        readback.json["expected_actuals"]["lowered_row_count"],
+        readback.json["expected_actuals"]["no_builtin_map_runtime"],
         readback.json["expected_actuals"]["edge_count"],
     );
     Ok(())
@@ -292,4 +332,18 @@ fn hash_json<T: serde::Serialize>(value: &T) -> Result<String, EngineError> {
             format: "json",
             reason: format!("serialize issue965 Immortal FSV value: {error}"),
         })
+}
+
+fn require_i64(value: &Value, expected: i64) -> Result<(), Box<dyn std::error::Error>> {
+    match value.as_i64() {
+        Some(actual) if actual == expected => Ok(()),
+        actual => Err(format!("expected {expected}, got {actual:?}").into()),
+    }
+}
+
+fn require_bool(value: &Value, expected: bool) -> Result<(), Box<dyn std::error::Error>> {
+    match value.as_bool() {
+        Some(actual) if actual == expected => Ok(()),
+        actual => Err(format!("expected {expected}, got {actual:?}").into()),
+    }
 }
