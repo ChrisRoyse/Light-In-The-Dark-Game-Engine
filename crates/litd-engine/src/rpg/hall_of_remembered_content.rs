@@ -1,7 +1,6 @@
-use calyx_core::{Anchor, AnchorKind, AnchorValue};
 use litd_hash::sha256_hex;
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::{
     EngineError,
@@ -10,7 +9,8 @@ use crate::{
 
 use super::{
     HallMemorialReadback, HallOfRememberedPolicy, RPG_HALL_OF_REMEMBERED_SCHEMA,
-    validate_hall_memorial_readback,
+    rpg_authored_payload_without_nulls, validate_hall_memorial_readback,
+    validate_rpg_authored_content_records,
 };
 
 pub fn hall_memorial_content_records(
@@ -18,7 +18,7 @@ pub fn hall_memorial_content_records(
     readback: &HallMemorialReadback,
 ) -> Result<Vec<EngineContentRecord>, EngineError> {
     validate_hall_memorial_readback(policy, readback)?;
-    Ok(vec![
+    let records = vec![
         content_record(
             EngineContentKind::Story,
             &readback.memorial_id,
@@ -26,6 +26,7 @@ pub fn hall_memorial_content_records(
             json!({
                 "schema": RPG_HALL_OF_REMEMBERED_SCHEMA,
                 "source_issue": 1065,
+                "content_migration_issue": 1455,
                 "surface_kind": "hall_memorial_record",
                 "record": &readback.record,
                 "built_in_map_required": false,
@@ -43,6 +44,7 @@ pub fn hall_memorial_content_records(
             json!({
                 "schema": RPG_HALL_OF_REMEMBERED_SCHEMA,
                 "source_issue": 1065,
+                "content_migration_issue": 1455,
                 "surface_kind": "galdmere_mourning_wall_browser",
                 "surface_id": policy.galdmere_surface_id,
                 "memorial_id": readback.memorial_id,
@@ -63,6 +65,7 @@ pub fn hall_memorial_content_records(
             json!({
                 "schema": RPG_HALL_OF_REMEMBERED_SCHEMA,
                 "source_issue": 1065,
+                "content_migration_issue": 1455,
                 "surface_kind": "online_hall_browser",
                 "surface_id": policy.online_surface_id,
                 "memorial_id": readback.memorial_id,
@@ -73,32 +76,34 @@ pub fn hall_memorial_content_records(
                 "grants_gps_markers": false,
             }),
         )?,
-    ])
+    ];
+    validate_rpg_authored_content_records(&records).map_err(|error| {
+        EngineError::RpgStatsInvalidConfig {
+            field: "hall_of_remembered.authored_content".to_string(),
+            reason: error.to_string(),
+        }
+    })?;
+    Ok(records)
 }
 
 fn content_record(
     kind: EngineContentKind,
     id: &str,
     display_name: &str,
-    payload: serde_json::Value,
+    payload: Value,
 ) -> Result<EngineContentRecord, EngineError> {
+    let payload = rpg_authored_payload_without_nulls(payload);
     Ok(EngineContentRecord {
         kind,
         id: id.to_string(),
         display_name: display_name.to_string(),
-        payload: payload.clone(),
         source: EngineContentSource {
-            path: format!("rpg://hall_of_remembered/{id}"),
-            author: "issue1065_hall_of_remembered".to_string(),
+            path: format!("editor://rpg/ashen_reach/hall_of_remembered/{id}"),
+            author: "editor_authoring.issue1455.hall_of_remembered".to_string(),
             source_hash: serialize_sha256(&payload)?,
         },
-        anchors: vec![Anchor {
-            kind: AnchorKind::TestPass,
-            value: AnchorValue::Bool(true),
-            source: "issue1065_hall_of_remembered".to_string(),
-            observed_at: 1_786_000_000,
-            confidence: 1.0,
-        }],
+        payload,
+        anchors: Vec::new(),
     })
 }
 

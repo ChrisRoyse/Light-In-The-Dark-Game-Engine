@@ -130,6 +130,11 @@ pub fn persist_and_lower_rpg_authored_content(
     })
 }
 
+pub fn rpg_authored_payload_without_nulls(mut payload: Value) -> Value {
+    strip_object_nulls(&mut payload);
+    payload
+}
+
 fn validate_record(record: &EngineContentRecord) -> Result<(), RpgAuthoredContentError> {
     validate_editor_source(&record.source.path)?;
     if record.source.author.trim().is_empty() {
@@ -173,9 +178,46 @@ fn validate_payload(payload: &Value) -> Result<(), RpgAuthoredContentError> {
             "per-entity content cannot hide a whole package readback blob",
         );
     }
+    reject_nulls(payload, "")?;
     reject_forbidden_runtime_map_flags(payload, "")?;
     validate_acquired_map_source(object.get("acquired_map_source"))?;
     Ok(())
+}
+
+fn strip_object_nulls(value: &mut Value) {
+    match value {
+        Value::Object(object) => {
+            object.retain(|_, child| !child.is_null());
+            for child in object.values_mut() {
+                strip_object_nulls(child);
+            }
+        }
+        Value::Array(values) => {
+            for child in values {
+                strip_object_nulls(child);
+            }
+        }
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
+    }
+}
+
+fn reject_nulls(value: &Value, path: &str) -> Result<(), RpgAuthoredContentError> {
+    match value {
+        Value::Null => invalid(path, "null cannot be lowered into deterministic sim data"),
+        Value::Object(object) => {
+            for (key, child) in object {
+                reject_nulls(child, &format!("{path}/{key}"))?;
+            }
+            Ok(())
+        }
+        Value::Array(values) => {
+            for (index, child) in values.iter().enumerate() {
+                reject_nulls(child, &format!("{path}/{index}"))?;
+            }
+            Ok(())
+        }
+        Value::Bool(_) | Value::Number(_) | Value::String(_) => Ok(()),
+    }
 }
 
 fn validate_acquired_map_source(value: Option<&Value>) -> Result<(), RpgAuthoredContentError> {

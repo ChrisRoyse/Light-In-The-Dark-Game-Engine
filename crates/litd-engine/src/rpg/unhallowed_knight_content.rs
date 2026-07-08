@@ -1,7 +1,6 @@
-use calyx_core::{Anchor, AnchorKind, AnchorValue};
 use litd_hash::sha256_hex;
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::{
     EngineError,
@@ -10,7 +9,8 @@ use crate::{
 
 use super::{
     AbilityCatalog, RPG_UNHALLOWED_KNIGHT_SCHEMA, UnhallowedKnightPolicy,
-    derive_unhallowed_knight_readback, unhallowed_knight_ability_catalog,
+    derive_unhallowed_knight_readback, rpg_authored_payload_without_nulls,
+    unhallowed_knight_ability_catalog, validate_rpg_authored_content_records,
     validate_unhallowed_knight_policy,
 };
 
@@ -28,6 +28,7 @@ pub fn unhallowed_knight_content_records(
             json!({
                 "schema": RPG_UNHALLOWED_KNIGHT_SCHEMA,
                 "source_issue": 1062,
+                "content_migration_issue": 1455,
                 "surface_kind": "class_spec",
                 "class_id": policy.class_id,
                 "prime_stat": policy.prime_stat,
@@ -46,6 +47,7 @@ pub fn unhallowed_knight_content_records(
             json!({
                 "schema": RPG_UNHALLOWED_KNIGHT_SCHEMA,
                 "source_issue": 1062,
+                "content_migration_issue": 1455,
                 "surface_kind": "soul_weapon_rules",
                 "rules": policy.soul_weapon,
                 "built_in_map_required": false,
@@ -55,6 +57,12 @@ pub fn unhallowed_knight_content_records(
         )?,
     ];
     records.extend(ability_records(&catalog)?);
+    validate_rpg_authored_content_records(&records).map_err(|error| {
+        EngineError::RpgStatsInvalidConfig {
+            field: "unhallowed_knight.authored_content".to_string(),
+            reason: error.to_string(),
+        }
+    })?;
     Ok(records)
 }
 
@@ -68,11 +76,12 @@ fn ability_records(catalog: &AbilityCatalog) -> Result<Vec<EngineContentRecord>,
                 &ability.ability_id,
                 &ability.display_name,
                 json!({
-                    "schema": RPG_UNHALLOWED_KNIGHT_SCHEMA,
-                    "source_issue": 1062,
-                    "surface_kind": "ability",
-                    "ability": ability,
-                    "built_in_map_required": false,
+                "schema": RPG_UNHALLOWED_KNIGHT_SCHEMA,
+                "source_issue": 1062,
+                "content_migration_issue": 1455,
+                "surface_kind": "ability",
+                "ability": ability,
+                "built_in_map_required": false,
                     "grants_map_or_minimap": false,
                     "grants_gps_markers": false,
                 }),
@@ -85,25 +94,20 @@ fn content_record(
     kind: EngineContentKind,
     id: &str,
     display_name: &str,
-    payload: serde_json::Value,
+    payload: Value,
 ) -> Result<EngineContentRecord, EngineError> {
+    let payload = rpg_authored_payload_without_nulls(payload);
     Ok(EngineContentRecord {
         kind,
         id: id.to_string(),
         display_name: display_name.to_string(),
-        payload: payload.clone(),
         source: EngineContentSource {
-            path: format!("rpg://unhallowed_knight/{id}"),
-            author: "issue1062_unhallowed_knight".to_string(),
+            path: format!("editor://rpg/ashen_reach/unhallowed_knight/{id}"),
+            author: "editor_authoring.issue1455.unhallowed_knight".to_string(),
             source_hash: serialize_sha256(&payload)?,
         },
-        anchors: vec![Anchor {
-            kind: AnchorKind::TestPass,
-            value: AnchorValue::Bool(true),
-            source: "issue1062_unhallowed_knight".to_string(),
-            observed_at: 1_786_000_000,
-            confidence: 1.0,
-        }],
+        payload,
+        anchors: Vec::new(),
     })
 }
 

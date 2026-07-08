@@ -12,8 +12,9 @@ use crate::{
         SoulKillEvent, SoulVictimKind, SoulWeaponBindRequest, SoulWeaponTransferRequest,
         UNHALLOWED_KNIGHT_CLASS_ID, UnhallowedKnightCharacter, UnhallowedKnightPolicy,
         bind_soul_weapon, derive_unhallowed_knight_readback, destroy_soul_bound_weapon,
-        record_soul_weapon_kill, transfer_soul_weapon_power, unhallowed_knight_content_records,
-        validate_unhallowed_knight_policy,
+        persist_and_lower_rpg_authored_content, record_soul_weapon_kill,
+        transfer_soul_weapon_power, unhallowed_knight_content_records,
+        validate_rpg_authored_content_records, validate_unhallowed_knight_policy,
     },
 };
 
@@ -91,28 +92,59 @@ fn issue1062_destroying_bound_weapon_wounds_master() {
 fn issue1062_persists_class_weapon_and_abilities_as_calyx_content() {
     let policy = UnhallowedKnightPolicy::ashen_reach_defaults();
     let records = unhallowed_knight_content_records(&policy).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
     let (store, _database, _vault) = content_store("unhallowed");
-    let rows = records
-        .iter()
-        .map(|record| store.put_content(record).unwrap())
-        .collect::<Vec<_>>();
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
 
-    assert_eq!(rows.len(), 8);
-    assert!(rows.iter().any(|row| row.kind == EngineContentKind::Lore));
-    assert!(rows.iter().any(|row| row.kind == EngineContentKind::Item));
+    assert_eq!(validation.record_count, 8);
+    assert_eq!(lowered.row_count, 8);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
     assert_eq!(
-        rows.iter()
+        lowered
+            .entities
+            .iter()
             .filter(|row| row.kind == EngineContentKind::Ability)
             .count(),
         6
     );
     assert!(
-        rows.iter()
-            .all(|row| row.payload["built_in_map_required"] != true)
+        lowered
+            .entities
+            .iter()
+            .any(|row| row.kind == EngineContentKind::Lore)
     );
     assert!(
-        rows.iter()
-            .all(|row| row.payload["grants_gps_markers"] != true)
+        lowered
+            .entities
+            .iter()
+            .any(|row| row.kind == EngineContentKind::Item)
+    );
+    assert!(lowered.entities.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/unhallowed_knight/")
+    }));
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .all(|row| row.lowered_field_count > 0)
+    );
+    assert_eq!(
+        records
+            .iter()
+            .filter(|row| row.kind == EngineContentKind::Ability)
+            .count(),
+        6
+    );
+    assert!(
+        records
+            .iter()
+            .all(|record| record.payload["built_in_map_required"] != true)
+    );
+    assert!(
+        records
+            .iter()
+            .all(|record| record.payload["grants_gps_markers"] != true)
     );
 }
 

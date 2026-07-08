@@ -9,7 +9,8 @@ use crate::{
 
 use super::{
     InfernalDeepsPackagePolicy, InfernalDeepsPackageReadback, RPG_INFERNAL_DEEPS_SCHEMA,
-    validate_infernal_deeps_readback, validate_rpg_authored_content_records,
+    rpg_authored_payload_without_nulls, validate_infernal_deeps_readback,
+    validate_rpg_authored_content_records,
 };
 
 pub fn infernal_deeps_content_records(
@@ -150,6 +151,7 @@ fn content_record(
     display_name: &str,
     payload: Value,
 ) -> Result<EngineContentRecord, EngineError> {
+    let payload = rpg_authored_payload_without_nulls(payload);
     Ok(EngineContentRecord {
         kind,
         id: id.to_string(),

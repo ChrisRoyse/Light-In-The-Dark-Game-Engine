@@ -11,8 +11,9 @@ use crate::{
     rpg::{
         AttributeScores, HallDeed, HallDeedKind, HallMemorialDossier, HallOfRememberedPolicy,
         HallTribute, MortalityCharacterState, MortalityEvent, MortalityEventKind, MortalityPolicy,
-        RPG_MORTALITY_SCHEMA, hall_memorial_content_records, record_hall_memorial,
-        validate_hall_of_remembered_policy,
+        RPG_MORTALITY_SCHEMA, hall_memorial_content_records,
+        persist_and_lower_rpg_authored_content, record_hall_memorial,
+        validate_hall_of_remembered_policy, validate_rpg_authored_content_records,
     },
 };
 
@@ -53,33 +54,55 @@ fn issue1065_persists_memorial_surfaces_as_real_calyx_content() {
     let readback =
         record_hall_memorial(&policy, &mortality, &death, &dossier(), &tributes()).unwrap();
     let records = hall_memorial_content_records(&policy, &readback).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
     let (store, _database, _vault) = content_store("hall");
-    let rows = records
-        .iter()
-        .map(|record| store.put_content(record).unwrap())
-        .collect::<Vec<_>>();
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
 
-    assert_eq!(rows.len(), 3);
-    assert!(rows.iter().any(|row| row.kind == EngineContentKind::Story));
+    assert_eq!(validation.record_count, 3);
+    assert_eq!(lowered.row_count, 3);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
+    assert!(lowered.entities.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/hall_of_remembered/")
+    }));
     assert!(
-        rows.iter()
+        lowered
+            .entities
+            .iter()
+            .all(|row| row.lowered_field_count > 0)
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .any(|row| row.kind == EngineContentKind::Story)
+    );
+    assert!(
+        lowered
+            .entities
+            .iter()
             .any(|row| row.id == "surface.galdmere.hall.char.aren_vael.3")
     );
     assert!(
-        rows.iter()
+        lowered
+            .entities
+            .iter()
             .any(|row| row.id == "surface.online.hall.char.aren_vael.3")
     );
     assert!(
-        rows.iter()
-            .all(|row| row.payload["built_in_map_required"] != true)
+        records
+            .iter()
+            .all(|record| record.payload["built_in_map_required"] != true)
     );
     assert!(
-        rows.iter()
-            .all(|row| row.payload["grants_map_or_minimap"] != true)
+        records
+            .iter()
+            .all(|record| record.payload["grants_map_or_minimap"] != true)
     );
     assert!(
-        rows.iter()
-            .all(|row| row.payload["grants_gps_markers"] != true)
+        records
+            .iter()
+            .all(|record| record.payload["grants_gps_markers"] != true)
     );
 }
 

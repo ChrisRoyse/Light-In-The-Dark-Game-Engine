@@ -17,7 +17,8 @@ use crate::{
         InfernalAccessPolicy, InfernalAttritionPolicy, InfernalBossAgentPolicy,
         InfernalDeepsPackagePolicy, InfernalRelicVaultPolicy, InfernalZonePolicy, UndeathPolicy,
         WitheringRaidPathPolicy, derive_infernal_deeps_package, infernal_deeps_content_records,
-        persist_and_lower_rpg_authored_content, validate_rpg_authored_content_records,
+        persist_and_lower_rpg_authored_content, rpg_authored_payload_without_nulls,
+        validate_rpg_authored_content_records,
     },
 };
 
@@ -117,6 +118,34 @@ fn issue1455_authored_content_rejects_free_map_but_allows_acquired_map_source() 
     let validation = validate_rpg_authored_content_records(&[acquired]).unwrap();
     assert_eq!(validation.acquired_map_record_count, 1);
     assert!(validation.no_builtin_map_runtime);
+}
+
+#[test]
+fn issue1455_authored_content_rejects_null_and_sanitizes_absent_optional_fields() {
+    let raw_null = authored_record(
+        "lore.bad.null",
+        json!({
+            "known_value": 1,
+            "optional_absent": null,
+        }),
+    );
+    assert_invalid(
+        validate_rpg_authored_content_records(&[raw_null]),
+        "/optional_absent",
+    );
+
+    let mut sanitized = authored_record(
+        "lore.good.sanitized-null",
+        json!({
+            "known_value": 1,
+            "optional_absent": null,
+        }),
+    );
+    sanitized.payload = rpg_authored_payload_without_nulls(sanitized.payload);
+    sanitized.source.source_hash = payload_sha256(&sanitized.payload);
+
+    assert!(sanitized.payload.get("optional_absent").is_none());
+    validate_rpg_authored_content_records(&[sanitized]).unwrap();
 }
 
 #[test]
