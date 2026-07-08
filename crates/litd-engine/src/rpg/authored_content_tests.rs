@@ -16,12 +16,12 @@ use crate::{
     rpg::{
         InfernalAccessPolicy, InfernalAttritionPolicy, InfernalBossAgentPolicy,
         InfernalDeepsPackagePolicy, InfernalRelicVaultPolicy, InfernalZonePolicy, UndeathPolicy,
-        WitheringRaidPathPolicy, ability_content_records, derive_infernal_deeps_package,
-        human_race_spec, infernal_access_content_records, infernal_attrition_content_records,
-        infernal_deeps_content_records, infernal_zone_content_records,
-        persist_and_lower_rpg_authored_content, race_spec_content_records,
-        rpg_authored_payload_without_nulls, theme_content_records,
-        validate_rpg_authored_content_records,
+        UnhallowedKnightPolicy, WitheringRaidPathPolicy, ability_content_records,
+        derive_infernal_deeps_package, human_race_spec, infernal_access_content_records,
+        infernal_attrition_content_records, infernal_deeps_content_records,
+        infernal_zone_content_records, persist_and_lower_rpg_authored_content,
+        race_spec_content_records, rpg_authored_payload_without_nulls, theme_content_records,
+        unhallowed_knight_content_records, validate_rpg_authored_content_records,
     },
     rpg_abilities_test_fixture::happy_catalog as happy_ability_catalog,
     rpg_themes_test_fixture::{happy_catalog, happy_rules},
@@ -200,6 +200,45 @@ fn issue1455_ability_catalog_records_are_authored() {
         row.source_path
             .starts_with("editor://rpg/ashen_reach/abilities/abilities/")
             && row.surface_kind == "ability_definition"
+    }));
+    assert!(
+        lowered
+            .entities
+            .iter()
+            .all(|row| row.lowered_field_count > 0)
+    );
+}
+
+#[test]
+fn issue1455_unhallowed_knight_records_are_authored() {
+    let records =
+        unhallowed_knight_content_records(&UnhallowedKnightPolicy::ashen_reach_defaults()).unwrap();
+    let validation = validate_rpg_authored_content_records(&records).unwrap();
+    let (store, _vault) = content_store("unhallowed-knight");
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
+
+    assert_eq!(validation.record_count, 8);
+    assert_eq!(lowered.row_count, 8);
+    assert!(validation.all_editor_authored_sources);
+    assert!(validation.no_builtin_map_runtime);
+    assert!(records.iter().all(|record| record.anchors.is_empty()));
+    assert_eq!(
+        lowered
+            .entities
+            .iter()
+            .filter(|row| row.kind == EngineContentKind::Ability)
+            .count(),
+        6
+    );
+    assert!(lowered.entities.iter().any(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/unhallowed_knight/")
+            && row.surface_kind == "class_spec"
+    }));
+    assert!(lowered.entities.iter().any(|row| {
+        row.source_path
+            .starts_with("editor://rpg/ashen_reach/unhallowed_knight/")
+            && row.surface_kind == "soul_weapon_rules"
     }));
     assert!(
         lowered

@@ -9,7 +9,8 @@ use litd_engine::{
         SoulKillEvent, SoulVictimKind, SoulWeaponBindRequest, SoulWeaponTransferRequest,
         UNHALLOWED_KNIGHT_CLASS_ID, UnhallowedKnightCharacter, UnhallowedKnightPolicy,
         bind_soul_weapon, derive_unhallowed_knight_readback, destroy_soul_bound_weapon,
-        record_soul_weapon_kill, transfer_soul_weapon_power, unhallowed_knight_content_records,
+        persist_and_lower_rpg_authored_content, record_soul_weapon_kill,
+        transfer_soul_weapon_power, unhallowed_knight_content_records,
         unhallowed_knight_policy_hash, validate_unhallowed_knight_policy,
     },
 };
@@ -46,10 +47,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let vault_dir = run.artifact_dir("calyx-vault")?;
     let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
     let store = EngineCalyxContentStore::new(database);
-    let written_rows = records
-        .iter()
-        .map(|record| store.put_content(record))
-        .collect::<Result<Vec<_>, _>>()?;
+    let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
     let persisted_rows = records
         .iter()
         .map(|record| store.get_content_for_editor(record.kind, &record.id))
@@ -119,7 +117,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "prime_stat": "strength",
             "required_alignment": "evil",
             "ability_count": 6,
-            "content_rows_written": written_rows.len(),
+            "content_rows_written": lowered.row_count,
             "content_rows_read_back": persisted_rows.len(),
             "source_anchor_count": source_anchor_count,
             "source_paths_are_editor_authored": source_paths_are_editor_authored,
@@ -153,8 +151,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "destroy": destroyed,
         },
         "calyx": {
-            "written_rows": content_rows(&written_rows),
             "persisted_rows": content_rows(&persisted_rows),
+            "lowered_entities": &lowered.entities,
         },
         "edges": edges,
     });
