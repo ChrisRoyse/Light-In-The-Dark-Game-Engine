@@ -5,26 +5,32 @@
 
 use std::collections::BTreeMap;
 
-use calyx_core::{
-    Anchor, Constellation, CxFlags, CxId, InputRef, LedgerRef, Modality, VaultId, content_address,
-};
+use calyx_core::{Anchor, Constellation, Modality, SlotId};
 use litd_hash::sha256_hex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::calyx_persistence::{
-    EngineCalyxDatabase, EngineCalyxDatabaseReadback, EngineCalyxPersistenceError,
-    EngineCalyxRecord, EngineCalyxRecordKind,
+pub use crate::calyx_content_assay::{
+    ENGINE_CALYX_CONTENT_ASSAY_SCHEMA, EngineContentAssayReadback, EngineContentAssayReport,
+    read_engine_content_assay, store_engine_content_assay,
+};
+pub use crate::calyx_content_measurement::{
+    ENGINE_CALYX_CONTENT_MEASUREMENT_SCHEMA, EngineContentMeasurementConfig,
+    EngineContentMeasurementReadback,
+};
+use crate::{
+    calyx_content_measurement::measure_content_record,
+    calyx_persistence::{
+        EngineCalyxDatabase, EngineCalyxDatabaseReadback, EngineCalyxPersistenceError,
+        EngineCalyxRecord, EngineCalyxRecordKind,
+    },
 };
 
-pub const ENGINE_CALYX_CONTENT_SCHEMA: &str = "litd.engine.calyx_content_constellation.v1";
+pub const ENGINE_CALYX_CONTENT_SCHEMA: &str = "litd.engine.calyx_content_constellation.v2";
 pub const ENGINE_CALYX_CONTENT_READBACK_SCHEMA: &str =
     "litd.engine.calyx_content_constellation_readback.v1";
 pub const ENGINE_LOWERED_CONTENT_SCHEMA: &str = "litd.engine.lowered_content_artifact.v1";
-pub const ENGINE_CONTENT_PANEL_VERSION: u32 = 1_116;
-const ENGINE_CONTENT_CREATED_AT: u64 = 1_786_000_000;
-const ENGINE_CONTENT_VAULT_SALT: &[u8] = b"litd-engine-content-constellation-issue1116";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -82,6 +88,7 @@ pub struct EngineContentConstellationPayload {
     pub source: EngineContentSource,
     pub payload: Value,
     pub constellation: Constellation,
+    pub measurement: EngineContentMeasurementReadback,
     pub lowering: EngineLoweredContentArtifact,
 }
 
@@ -96,6 +103,7 @@ pub struct EngineContentConstellationReadback {
     pub source_path: String,
     pub input_sha256: String,
     pub lowering: EngineLoweredContentArtifact,
+    pub measurement: EngineContentMeasurementReadback,
     pub constellation: Constellation,
     pub payload: Value,
 }
@@ -114,11 +122,25 @@ pub struct EngineLoweredContentArtifact {
 #[derive(Debug, Clone)]
 pub struct EngineCalyxContentStore {
     database: EngineCalyxDatabase,
+    measurement: EngineContentMeasurementConfig,
 }
 
 impl EngineCalyxContentStore {
     pub fn new(database: EngineCalyxDatabase) -> Self {
-        Self { database }
+        Self::with_measurement_config(
+            database,
+            EngineContentMeasurementConfig::default_panel_vault(),
+        )
+    }
+
+    pub fn with_measurement_config(
+        database: EngineCalyxDatabase,
+        measurement: EngineContentMeasurementConfig,
+    ) -> Self {
+        Self {
+            database,
+            measurement,
+        }
     }
 
     pub fn put_content(
@@ -126,7 +148,7 @@ impl EngineCalyxContentStore {
         record: &EngineContentRecord,
     ) -> Result<EngineContentConstellationReadback, EngineCalyxContentError> {
         validate_content_record(record)?;
-        let payload = constellation_payload(&self.database, record)?;
+        let payload = constellation_payload(&self.database, &self.measurement, record)?;
         let db_record = EngineCalyxRecord::new(
             EngineCalyxRecordKind::ContentConstellation,
             content_row_id(record.kind, &record.id),
@@ -135,7 +157,7 @@ impl EngineCalyxContentStore {
                 "source_path": record.source.path,
                 "source_hash": record.source.source_hash,
                 "author": record.source.author,
-                "source_issue": 1116,
+                "source_issue": 1456,
                 "constellation_id": payload.constellation.cx_id.to_string()
             }),
         );
@@ -173,6 +195,8 @@ pub enum EngineCalyxContentError {
     Persistence(#[from] EngineCalyxPersistenceError),
     #[error("engine Calyx content codec failed: {0}")]
     Codec(String),
+    #[error("engine Calyx content measurement phase {phase} failed: {reason}")]
+    Measurement { phase: String, reason: String },
     #[error(
         "engine Calyx content readback mismatch for {field}: expected {expected}, actual {actual}"
     )]
@@ -185,22 +209,25 @@ pub enum EngineCalyxContentError {
 
 fn constellation_payload(
     database: &EngineCalyxDatabase,
+    measurement: &EngineContentMeasurementConfig,
     record: &EngineContentRecord,
 ) -> Result<EngineContentConstellationPayload, EngineCalyxContentError> {
     let input = canonical_input(record)?;
     let input_hash = sha256_bytes(&input);
     let input_sha256 = sha256_hex(&input);
-    let cx_id = CxId::from_bytes(content_address([
-        ENGINE_CONTENT_VAULT_SALT,
-        record.kind.as_str().as_bytes(),
-        record.id.as_bytes(),
-        input.as_slice(),
-    ]));
     let source_pointer = format!(
         "calyx://engine-content/{}/{}",
         record.kind.as_str(),
         record.id
     );
+    let (constellation, measurement_readback) = measure_content_record(
+        database,
+        measurement,
+        record,
+        input.clone(),
+        source_pointer,
+        input_hash,
+    )?;
     let mut metadata = BTreeMap::new();
     metadata.insert(
         "engine_content_kind".to_string(),
@@ -214,40 +241,8 @@ fn constellation_payload(
         "lowering_policy".to_string(),
         "frozen_fingerprinted".to_string(),
     );
-
-    let constellation = Constellation {
-        cx_id,
-        vault_id: database
-            .config()
-            .vault_id
-            .parse::<VaultId>()
-            .map_err(|error| EngineCalyxContentError::InvalidContent {
-                field: "vault_id".to_string(),
-                reason: error.to_string(),
-            })?,
-        panel_version: ENGINE_CONTENT_PANEL_VERSION,
-        created_at: ENGINE_CONTENT_CREATED_AT,
-        input_ref: InputRef {
-            hash: input_hash,
-            pointer: Some(source_pointer),
-            redacted: false,
-        },
-        modality: Modality::Structured,
-        slots: BTreeMap::new(),
-        scalars: BTreeMap::new(),
-        metadata,
-        anchors: record.anchors.clone(),
-        provenance: LedgerRef {
-            seq: 0,
-            hash: input_hash,
-        },
-        flags: CxFlags {
-            ungrounded: record.anchors.is_empty(),
-            degraded: false,
-            novel_region: false,
-            redacted_input: false,
-        },
-    };
+    let mut constellation = constellation;
+    constellation.metadata.extend(metadata);
     constellation
         .validate_schema()
         .map_err(|error| EngineCalyxContentError::InvalidContent {
@@ -259,9 +254,9 @@ fn constellation_payload(
         artifact_id: format!(
             "lowered://engine-content/{}/{}",
             record.kind.as_str(),
-            cx_id
+            constellation.cx_id
         ),
-        source_cx_id: cx_id.to_string(),
+        source_cx_id: constellation.cx_id.to_string(),
         source_kind: record.kind,
         source_id: record.id.clone(),
         fingerprint: input_sha256,
@@ -275,6 +270,7 @@ fn constellation_payload(
         source: record.source.clone(),
         payload: record.payload.clone(),
         constellation,
+        measurement: measurement_readback,
         lowering,
     })
 }
@@ -292,8 +288,61 @@ fn parse_content_readback(
             stored.schema.as_str(),
         );
     }
-    if stored.constellation.modality != Modality::Structured {
-        return mismatch("constellation.modality", "structured", "non_structured");
+    if stored.constellation.modality != Modality::Text {
+        return mismatch("constellation.modality", "text", "non_text");
+    }
+    if stored.measurement.schema != ENGINE_CALYX_CONTENT_MEASUREMENT_SCHEMA {
+        return mismatch(
+            "measurement.schema",
+            ENGINE_CALYX_CONTENT_MEASUREMENT_SCHEMA,
+            stored.measurement.schema.as_str(),
+        );
+    }
+    if stored.measurement.measured_learned_lenses < stored.measurement.min_learned_lenses {
+        return mismatch(
+            "measurement.measured_learned_lenses",
+            stored.measurement.min_learned_lenses.to_string().as_str(),
+            stored
+                .measurement
+                .measured_learned_lenses
+                .to_string()
+                .as_str(),
+        );
+    }
+    if stored.measurement.association_family_count < stored.measurement.min_association_families {
+        return mismatch(
+            "measurement.association_family_count",
+            stored
+                .measurement
+                .min_association_families
+                .to_string()
+                .as_str(),
+            stored
+                .measurement
+                .association_family_count
+                .to_string()
+                .as_str(),
+        );
+    }
+    for slot_id in &stored.measurement.measured_slot_ids {
+        let slot_id = SlotId::new(*slot_id);
+        match stored.constellation.slots.get(&slot_id) {
+            Some(vector) if !vector.is_absent() => {}
+            Some(_) => {
+                return mismatch(
+                    "measurement.slot_vector",
+                    "measured",
+                    format!("absent slot {}", slot_id.get()).as_str(),
+                );
+            }
+            None => {
+                return mismatch(
+                    "measurement.slot_vector",
+                    "present",
+                    format!("missing slot {}", slot_id.get()).as_str(),
+                );
+            }
+        }
     }
     let expected_row = content_row_id(stored.kind, &stored.id);
     if database.id != expected_row {
@@ -315,6 +364,7 @@ fn parse_content_readback(
         source_path: stored.source.path,
         input_sha256: stored.lowering.fingerprint.clone(),
         lowering: stored.lowering,
+        measurement: stored.measurement,
         constellation: stored.constellation,
         payload: stored.payload,
         database,

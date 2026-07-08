@@ -10,9 +10,7 @@ use calyx_core::{Anchor, AnchorKind, AnchorValue};
 use serde_json::{Value, json};
 
 use crate::{
-    calyx_content::{
-        EngineCalyxContentStore, EngineContentKind, EngineContentRecord, EngineContentSource,
-    },
+    calyx_content::{EngineContentKind, EngineContentRecord, EngineContentSource},
     calyx_editor_intelligence::{
         EngineEditorAuthoringRequest, EngineEditorBalanceReport, EngineEditorBalanceSample,
         EngineEditorDraft, EngineEditorDraftKind, EngineEditorIntelligenceError,
@@ -177,7 +175,7 @@ fn seeded_world(label: &str) -> (EngineCalyxDatabase, String, PathBuf) {
     let vault_dir = unique_vault_dir(label);
     let database =
         EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
-    let store = EngineCalyxContentStore::new(database.clone());
+    let store = crate::calyx_content_tests::default_fixture_content_store(database.clone(), label);
     let readbacks = vec![
         store
             .put_content(&content(

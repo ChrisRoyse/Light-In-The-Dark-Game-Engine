@@ -160,6 +160,8 @@ impl EngineCalyxDatabase {
                 reason: error.to_string(),
             }
         })?;
+        let expected_payload = json_roundtrip_value("payload", &record.payload)?;
+        let expected_provenance = json_roundtrip_value("provenance", &record.provenance)?;
         let row_key = row_key(record.kind, &record.id);
         let spec = self.spec(&row_key);
         let store_readback = write_calyx_json_bytes(&spec, &bytes).map_err(|reason| {
@@ -169,17 +171,17 @@ impl EngineCalyxDatabase {
             }
         })?;
         let readback = parse_readback(&self.config, record.kind, &record.id, store_readback)?;
-        if readback.payload != record.payload {
+        if readback.payload != expected_payload {
             return Err(EngineCalyxPersistenceError::ReadbackMismatch {
                 field: "payload".to_string(),
-                expected: record.payload.to_string(),
+                expected: expected_payload.to_string(),
                 actual: readback.payload.to_string(),
             });
         }
-        if readback.provenance != record.provenance {
+        if readback.provenance != expected_provenance {
             return Err(EngineCalyxPersistenceError::ReadbackMismatch {
                 field: "provenance".to_string(),
-                expected: record.provenance.to_string(),
+                expected: expected_provenance.to_string(),
                 actual: readback.provenance.to_string(),
             });
         }
@@ -285,6 +287,20 @@ fn validate_id(id: &str) -> Result<(), EngineCalyxPersistenceError> {
         return invalid_record("id", "id must not contain control characters");
     }
     Ok(())
+}
+
+fn json_roundtrip_value(
+    field: &'static str,
+    value: &Value,
+) -> Result<Value, EngineCalyxPersistenceError> {
+    let bytes = serde_json::to_vec(value).map_err(|error| EngineCalyxPersistenceError::Store {
+        op: format!("normalize_{field}"),
+        reason: error.to_string(),
+    })?;
+    serde_json::from_slice(&bytes).map_err(|error| EngineCalyxPersistenceError::Store {
+        op: format!("normalize_{field}"),
+        reason: error.to_string(),
+    })
 }
 
 fn parse_readback(

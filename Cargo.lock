@@ -3084,6 +3084,7 @@ dependencies = [
  "calyx-ledger",
  "calyx-loom",
  "calyx-oracle",
+ "calyx-registry",
  "fontdue",
  "glam 0.29.3",
  "gltf",

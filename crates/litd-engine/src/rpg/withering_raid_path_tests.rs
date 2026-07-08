@@ -206,7 +206,7 @@ fn content_store(label: &str) -> (EngineCalyxContentStore, EngineCalyxDatabase, 
     let database =
         EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
     (
-        EngineCalyxContentStore::new(database.clone()),
+        crate::calyx_content_tests::default_fixture_content_store(database.clone(), label),
         database,
         vault_dir,
     )

@@ -169,7 +169,10 @@ fn lowering_valve_rejects_hot_path_invocation() {
 fn content_store(label: &str) -> (EngineCalyxContentStore, PathBuf) {
     let vault_dir = unique_vault_dir(label);
     let db = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
-    (EngineCalyxContentStore::new(db), vault_dir)
+    (
+        crate::calyx_content_tests::default_fixture_content_store(db, label),
+        vault_dir,
+    )
 }
 
 fn content(id: &str, payload: Value) -> EngineContentRecord {
