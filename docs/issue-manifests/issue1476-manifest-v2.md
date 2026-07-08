@@ -53,7 +53,7 @@ After this manifest is accepted and #1476 is closed, start #1459, then #1458, th
 - [#298](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/298) - [CONTEXT] Master backlog roadmap: dependency-ordered execution phases for all open issues
 - [#691](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/691) - [EPIC][MASTER] LitD → no-code creation platform + UGC marketplace (Calyx-backed, Windows, RunPod)
 - [#1341](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/1341) - [MANIFEST][COMPLETION] Production-ready definition of done — atomic task set (all FSV-accepted ⇒ app complete)
-- [#1476](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/1476) - [P0][MANIFEST] #1341 execution queue is exhausted/stale — produce dependency-ordered manifest v2 for the remaining ~270 open issues (build-health -> Calyx foundation -> agent loop -> editor/UX -> story -> systems -> content -> MP hardening -> final gates)
+- [#1476](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/1476) - [P0][MANIFEST] #1341 execution queue is exhausted/stale — produce dependency-ordered manifest v2 for the remaining ~270 open issues (manifest seed row; not future-pending after acceptance)
 
 ## Phase 01 - Build Health, Trust, And Backlog Hygiene
 
