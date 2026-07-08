@@ -6,12 +6,12 @@ Source of truth: live GitHub open issue inventory captured for #1476.
 - Open issue count: 295
 - Inventory SHA-256: 3bc2d3c1eb403fe3d8e8f6a2d8e6fc99dfa3f01db0f3f0c5bc53752e83732e55
 - Exact-once rule: every issue that was open in the captured inventory appears once in one phase below.
-- Pending rule after #1476/#1459/#1458/#1453/#1467 close: #1476 is the manifest seed row, #1459, #1458, #1453, and #1467 are FSV-closed; the next dependency-ready actionable issue is #1456.
+- Pending rule after #1476/#1459/#1458/#1453/#1467/#1456 close: #1476 is the manifest seed row; #1459, #1458, #1453, #1467, and #1456 are FSV-closed; the next dependency-ready actionable issue is #1457 unless live issue state changes.
 - Map doctrine: #944 is binding. #816/#881 may implement editor/loading-preview or diegetic map-item rendering only; the RPG runtime must not ship a built-in map, minimap, world-map screen, player dot, GPS marker layer, or free quest path.
 
 ## Next Dependency-Ready Issue
 
-After #1476, #1459, #1458, #1453, and #1467, start #1456 unless live issue state changes.
+After #1476, #1459, #1458, #1453, #1467, and #1456, start #1457 unless live issue state changes.
 
 ## Phase Summary
 
@@ -74,7 +74,7 @@ After #1476, #1459, #1458, #1453, and #1467, start #1456 unless live issue state
 
 - [#1453](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/1453) - [P0][MCP] tools/call loopback executes nothing; advertised (9) vs implemented (72) tool surfaces disjoint; no external transport — #915 doctrine not real in code (closed in 6368cb8644b1af4f91619a3ffbf8fbe421061083; not future-pending after acceptance)
 - [#1467](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/1467) - [P1][MCP] Capability parity gaps: undo/redo/autosave/clipboard are GUI-only; moderation/multiplayer/server-browser/social are MCP-only — violates #915 'nothing human-only, nothing AI-only' (closed in 9400b7e591b3c50618f591fca8cdea4f30356666; not future-pending after acceptance)
-- [#1456](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/1456) - [P1][CALYX] Mandated measurement machinery has zero engine callers — empty-slot content ingest, TextEmbedding parked, no real embedder loaded, #778 panel gate unenforced, self-attesting anchors
+- [#1456](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/1456) - [P1][CALYX] Mandated measurement machinery has zero engine callers — empty-slot content ingest, TextEmbedding parked, no real embedder loaded, #778 panel gate unenforced, self-attesting anchors (closed in 1fa5cfee390a404acc0387acba5404c635d66d77 after measured ingest plus A37 diagnostic-only fail-closed readback; not future-pending after acceptance)
 - [#1457](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/1457) - [P1][CALYX] Grounding honesty: 50-'lens' semantic index computes 'bits' as token-count×weight; engine Ward gate is token overlap and never uses calyx-ward
 - [#1455](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/1455) - [P0][CALYX][CONTENT] Ashen Reach content is hardcoded Rust in litd-engine (Infernal Deeps, mortality, Hall of the Remembered, soul weapon…) — side-store violation of #1348; migrate to editor-authored, Calyx-ingested, lowered data
 - [#797](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/797) - authoring: Lodestar kernel / grounded "AGI search" in the editor (kernel_answer over the world corpus)
