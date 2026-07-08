@@ -60,6 +60,8 @@ mod hall_of_remembered;
 mod hall_of_remembered_content;
 #[path = "rpg/hall_of_remembered_types.rs"]
 mod hall_of_remembered_types;
+#[path = "rpg/hall_of_remembered_validate.rs"]
+mod hall_of_remembered_validate;
 #[path = "rpg/human_immortal_avatar.rs"]
 mod human_immortal_avatar;
 #[path = "rpg/human_immortal_avatar_content.rs"]
@@ -196,6 +198,10 @@ pub use faction_leaders_types::*;
 pub use hall_of_remembered::*;
 pub use hall_of_remembered_content::*;
 pub use hall_of_remembered_types::*;
+pub use hall_of_remembered_validate::{
+    validate_hall_memorial_readback, validate_hall_memorial_record,
+    validate_hall_of_remembered_policy,
+};
 pub use human_immortal_avatar::*;
 pub use human_immortal_avatar_content::*;
 pub use human_immortal_avatar_types::*;
