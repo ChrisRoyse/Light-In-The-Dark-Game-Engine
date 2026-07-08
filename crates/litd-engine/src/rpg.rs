@@ -94,6 +94,12 @@ mod themes_validate;
 mod undeath;
 #[path = "rpg/undeath_types.rs"]
 mod undeath_types;
+#[path = "rpg/withering_raid_path.rs"]
+mod withering_raid_path;
+#[path = "rpg/withering_raid_path_content.rs"]
+mod withering_raid_path_content;
+#[path = "rpg/withering_raid_path_types.rs"]
+mod withering_raid_path_types;
 
 pub use abilities::*;
 pub use abilities_types::*;
@@ -128,3 +134,6 @@ pub use themes::*;
 pub use themes_types::*;
 pub use undeath::*;
 pub use undeath_types::*;
+pub use withering_raid_path::*;
+pub use withering_raid_path_content::*;
+pub use withering_raid_path_types::*;

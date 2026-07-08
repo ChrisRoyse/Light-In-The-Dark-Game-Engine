@@ -179,6 +179,9 @@ mod rpg_themes_tests;
 #[path = "rpg/undeath_tests.rs"]
 mod rpg_undeath_tests;
 #[cfg(test)]
+#[path = "rpg/withering_raid_path_tests.rs"]
+mod rpg_withering_raid_path_tests;
+#[cfg(test)]
 mod sim_order_pruning_tests;
 #[cfg(test)]
 mod sim_order_tests;
