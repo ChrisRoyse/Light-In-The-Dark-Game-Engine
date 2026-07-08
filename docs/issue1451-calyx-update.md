@@ -6,10 +6,10 @@ Date: 2026-07-08
 
 - Calyx source repository: `ChrisRoyse/Calyx-Dev`
 - Imported ref: `origin/main`
-- Imported commit: `e1d2a62f91550195a14006accb6210bd1aae2539`
-- Imported subject: `Resolve historical gitleaks audit findings`
+- Imported commit: `9167683b02a12cc8492c99547df3b42ca4e8fbb3`
+- Imported subject: `Fail closed on propose-lens measurement errors`
 - Import method: clean `git archive` from `C:\code\Calyx-Dev` into the vendored `Calyx\` tree.
-- Remote readback: `git ls-remote https://github.com/ChrisRoyse/Calyx-Dev.git refs/heads/main` returned `e1d2a62f91550195a14006accb6210bd1aae2539`.
+- Remote readback: `git ls-remote https://github.com/ChrisRoyse/Calyx-Dev.git refs/heads/main` returned `9167683b02a12cc8492c99547df3b42ca4e8fbb3`.
 
 ## Integration Notes
 
@@ -28,12 +28,13 @@ Date: 2026-07-08
 - `cargo run -p litd-editor --example issue1390_editor_reactive_notifications_fsv` passed and produced source-of-truth Aster readback.
 - `scripts/check-format.ps1` passed: `FORMAT_GATE_OK all_steps=26`.
 - `cargo check -p litd-engine --lib` passed.
+- `cargo check --manifest-path Calyx\Cargo.toml -p calyx-cli` passed for the final `9167683b02a12cc8492c99547df3b42ca4e8fbb3` import.
 
 ## Artifact Readback
 
 - Side-store eradication gate:
-  - Path: `C:\code\GameEditor\target\fsv\calyx-side-store-eradication\side-store-eradication-20260707-234104-729.json`
-  - SHA256: `8454E17D46930B797F31C1613CB87C74D648DF042E10AA012C0DCC9AC3CFD3DD`
+  - Path: `C:\code\GameEditor\target\fsv\calyx-side-store-eradication\side-store-eradication-20260707-234805-557.json`
+  - SHA256: `8F1DF2E1B1BBEAA4242D481F7041CB06025471F8AB7D5460FB2EBE7633BD623E`
 - Issue 1358 object/gameplay Calyx FSV:
   - Path: `C:\code\GameEditor\target\fsv\issue1358_object_gameplay_calyx\runs\run-1783485119331756700-17420-1\fsv\issue1358-object-gameplay-calyx-readback.json`
   - SHA256: `ADB36C39B165978556AC4B7D97773B3FDB22287F358C2E76EEFC1D976ACEF3DD`
