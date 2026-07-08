@@ -144,6 +144,9 @@ mod rpg_faction_leaders_tests;
 #[path = "rpg/hall_of_remembered_tests.rs"]
 mod rpg_hall_of_remembered_tests;
 #[cfg(test)]
+#[path = "rpg/immortal_coembodiment_tests.rs"]
+mod rpg_immortal_coembodiment_tests;
+#[cfg(test)]
 #[path = "rpg/immortals_tests.rs"]
 mod rpg_immortals_tests;
 #[cfg(test)]
