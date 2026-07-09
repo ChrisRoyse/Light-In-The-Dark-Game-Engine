@@ -1,6 +1,8 @@
 #[path = "fixtures/issue962_advancement_fixture.rs"]
 mod issue962_advancement_fixture;
 
+use std::fs;
+
 use issue962_advancement_fixture::{
     duplicate_learning_state, happy_input, happy_rules, insufficient_practices,
     study_insufficient_points, train_attribute_cap_exceeded, unknown_ability_use,
@@ -16,6 +18,18 @@ use litd_engine::{
     },
 };
 use serde_json::{Value, json};
+
+const ADVANCEMENT_PATH: &str = "crates/litd-engine/src/rpg/advancement.rs";
+const APPLY_PATH: &str = "crates/litd-engine/src/rpg/advancement_apply.rs";
+const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/advancement_content.rs";
+const READBACK_PATH: &str = "crates/litd-engine/src/rpg/advancement_readback.rs";
+const TYPES_PATH: &str = "crates/litd-engine/src/rpg/advancement_types.rs";
+const VALIDATE_PATH: &str = "crates/litd-engine/src/rpg/advancement_validate.rs";
+const TEST_PATH: &str = "crates/litd-engine/src/rpg/advancement_tests.rs";
+const TEST_FIXTURE_PATH: &str = "crates/litd-engine/src/rpg/advancement_test_fixture.rs";
+const EXAMPLE_FIXTURE_PATH: &str =
+    "crates/litd-engine/examples/fixtures/issue962_advancement_fixture.rs";
+const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue962_advancement_fsv.rs";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -36,6 +50,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault": vault_dir.display().to_string(),
+            "sources": [
+                source_readback(ADVANCEMENT_PATH)?,
+                source_readback(APPLY_PATH)?,
+                source_readback(CONTENT_PATH)?,
+                source_readback(READBACK_PATH)?,
+                source_readback(TYPES_PATH)?,
+                source_readback(VALIDATE_PATH)?,
+                source_readback(TEST_PATH)?,
+                source_readback(TEST_FIXTURE_PATH)?,
+                source_readback(EXAMPLE_FIXTURE_PATH)?,
+                source_readback(EXAMPLE_PATH)?,
+            ],
             "manual_gate": "Open this report through Synapse and inspect happy_path, authored_validation, lowered_advancement, expected_actuals, edges, and hashes against the saved source-of-truth file."
         },
         "research_sources": [
@@ -119,6 +145,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .unwrap_or_default(),
     );
     Ok(())
+}
+
+fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {
+    let bytes = fs::read(path)?;
+    Ok(json!({
+        "path": path,
+        "bytes": bytes.len(),
+        "sha256": litd_hash::sha256_hex(&bytes),
+    }))
 }
 
 fn edge(
