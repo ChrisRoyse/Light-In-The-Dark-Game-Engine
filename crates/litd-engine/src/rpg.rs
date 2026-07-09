@@ -70,6 +70,8 @@ mod human_immortal_avatar_content;
 mod human_immortal_avatar_support;
 #[path = "rpg/human_immortal_avatar_types.rs"]
 mod human_immortal_avatar_types;
+#[path = "rpg/human_immortal_avatar_validate.rs"]
+mod human_immortal_avatar_validate;
 #[path = "rpg/immortal_coembodiment.rs"]
 mod immortal_coembodiment;
 #[path = "rpg/immortal_coembodiment_content.rs"]
@@ -205,6 +207,10 @@ pub use hall_of_remembered_validate::{
 pub use human_immortal_avatar::*;
 pub use human_immortal_avatar_content::*;
 pub use human_immortal_avatar_types::*;
+pub use human_immortal_avatar_validate::{
+    human_immortal_avatar_policy_hash, validate_human_immortal_avatar_policy,
+    validate_human_immortal_avatar_readback,
+};
 pub use immortal_coembodiment::*;
 pub use immortal_coembodiment_content::*;
 pub use immortal_coembodiment_types::*;
