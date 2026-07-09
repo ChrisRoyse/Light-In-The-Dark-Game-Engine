@@ -28,6 +28,21 @@ const VALIDATE_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_validate
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_tests.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1066_infernal_access_fsv.rs";
+const SOURCE_PATHS: [&str; 13] = [
+    WORLD_BIBLE_PATH,
+    COSMOLOGY_PATH,
+    GAZETTEER_PATH,
+    INFERNAL_REF_PATH,
+    GAMEPLAY_REF_PATH,
+    TYPES_PATH,
+    POLICY_PATH,
+    VALIDATE_PATH,
+    CONTENT_PATH,
+    TEST_PATH,
+    EXAMPLE_PATH,
+    "crates/litd-engine/src/rpg/map_access.rs",
+    "crates/litd-engine/src/rpg/map_access_tests.rs",
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -101,6 +116,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "outside_recall_lock_rejected": outside_recall_lock_edge(&policy),
     });
     require_all_edges_unchanged(&edges)?;
+    let source_readbacks = SOURCE_PATHS
+        .into_iter()
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
+    let source_readback_count = source_readbacks.len();
+    let source_count_for = |needle: &str| -> usize {
+        SOURCE_PATHS
+            .iter()
+            .filter(|path| path.contains(needle))
+            .count()
+    };
 
     let report = json!({
         "schema": "litd.issue1066.infernal_access_fsv.v1",
@@ -109,25 +135,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault_dir": vault_dir.display().to_string(),
-            "sources": [
-                source_readback(WORLD_BIBLE_PATH)?,
-                source_readback(COSMOLOGY_PATH)?,
-                source_readback(GAZETTEER_PATH)?,
-                source_readback(INFERNAL_REF_PATH)?,
-                source_readback(GAMEPLAY_REF_PATH)?,
-                source_readback(TYPES_PATH)?,
-                source_readback(POLICY_PATH)?,
-                source_readback(VALIDATE_PATH)?,
-                source_readback(CONTENT_PATH)?,
-                source_readback(TEST_PATH)?,
-                source_readback(EXAMPLE_PATH)?,
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Open this persisted JSON through Synapse/computer control, inspect source hashes and expected actuals, and separately inspect a saved bitmap from the same browser target."
         },
         "sufficiency_argument": "The #1066 proof covers every allowed Infernal Deeps entry family exactly once: earned Cindermark after the Long Descent at the Gate of Cinders, devil-branded Cindermark at a hidden cost, lesser-devil pact at a hidden cost, Hollow Pact seam by faction power, and dragged-under accident at a thin-place death. Escape probes deny recall, teleport, and portal from the entered state while preserving its hash. Six edge probes cover duplicate policy drift, disabled no-recall policy, missing Cindermark, wrong faction seam, player-chosen dragged-under travel, and an invalid outside no-recall lock.",
         "expected_actuals": {
             "source_issue": 1066,
             "entry_rule_count": 5,
+            "source_readback_count": source_readback_count,
+            "reference_source_count": source_count_for("docs/"),
+            "access_source_count": source_count_for("infernal_access"),
+            "map_access_source_count": source_count_for("map_access"),
             "calyx_content_rows": lowered.row_count,
             "calyx_content_rows_read_back": content_readbacks.len(),
             "source_anchor_count": source_anchor_count,
@@ -182,6 +200,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "edges": edges,
     });
+    require_i64(
+        &report["expected_actuals"]["source_readback_count"],
+        SOURCE_PATHS.len() as i64,
+    )?;
+    require_i64(&report["expected_actuals"]["reference_source_count"], 5)?;
+    require_i64(&report["expected_actuals"]["access_source_count"], 6)?;
+    require_i64(&report["expected_actuals"]["map_access_source_count"], 2)?;
     require_i64(&report["expected_actuals"]["calyx_content_rows"], 7)?;
     require_i64(
         &report["expected_actuals"]["calyx_content_rows_read_back"],
