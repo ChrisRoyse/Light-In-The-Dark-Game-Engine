@@ -34,6 +34,20 @@ const ABILITIES_EXAMPLE_FIXTURE_PATH: &str =
     "crates/litd-engine/examples/fixtures/issue961_ability_fixture.rs";
 const ABILITIES_EXAMPLE_PATH: &str =
     "crates/litd-engine/examples/issue961_ability_framework_fsv.rs";
+const SOURCE_PATHS: [&str; 12] = [
+    README_COMBAT_PATH,
+    README_SPELLBOOK_PATH,
+    README_TALENTS_PATH,
+    ABILITIES_IMPL_PATH,
+    ABILITIES_TYPES_PATH,
+    ABILITIES_VALIDATE_PATH,
+    ABILITIES_READBACK_PATH,
+    ABILITIES_CONTENT_PATH,
+    ABILITIES_TEST_PATH,
+    ABILITIES_FIXTURE_PATH,
+    ABILITIES_EXAMPLE_FIXTURE_PATH,
+    ABILITIES_EXAMPLE_PATH,
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -71,6 +85,57 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 && !row.lowering.fingerprint.is_empty()
         })
         .count();
+    let source_readbacks = SOURCE_PATHS
+        .into_iter()
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
+    let source_readback_count = source_readbacks.len();
+    let source_count_for = |needle: &str| -> usize {
+        SOURCE_PATHS
+            .iter()
+            .filter(|path| path.contains(needle))
+            .count()
+    };
+    let expected_actuals = json!({
+        "source_readback_count": source_readback_count,
+        "readme_reference_count": source_count_for("docs/readme/"),
+        "ability_source_count": source_count_for("crates/litd-engine/src/rpg/abilities"),
+        "example_source_count": source_count_for("crates/litd-engine/examples"),
+        "fixture_source_count": source_count_for("fixture"),
+        "ability_count": happy_readback.ability_count,
+        "skill_count": happy_readback.kind_counts["skill"],
+        "spell_count": happy_readback.kind_counts["spell"],
+        "supplication_count": happy_readback.kind_counts["supplication"],
+        "song_count": happy_readback.kind_counts["song"],
+        "cabal_power_count": happy_readback.kind_counts["cabal_power"],
+        "racial_innate_count": happy_readback.kind_counts["racial_innate"],
+        "active_count": happy_readback.activation_counts["active"],
+        "passive_count": happy_readback.activation_counts["passive"],
+        "automatic_count": happy_readback.activation_counts["automatic"],
+        "prerequisite_edge_count": happy_readback.prerequisite_edge_count,
+        "max_prerequisite_depth": happy_readback.max_prerequisite_depth,
+        "school_count": happy_readback.school_count,
+        "branch_count": happy_readback.branch_count,
+        "capstone_count": happy_readback.capstone_count,
+        "ui_slot_count": happy_readback.ui_slot_count,
+        "mana_cost_total": resource_total(&happy_readback.cost_resource_totals, "mana"),
+        "movement_cost_total": resource_total(&happy_readback.cost_resource_totals, "movement"),
+        "devotion_cost_total": resource_total(&happy_readback.cost_resource_totals, "devotion"),
+        "focus_cost_total": resource_total(&happy_readback.cost_resource_totals, "focus"),
+        "cabal_charge_cost_total": resource_total(&happy_readback.cost_resource_totals, "cabal_charge"),
+        "content_rows_written": lowered.row_count,
+        "content_rows_read_back": persisted_rows.len(),
+        "source_anchor_count": source_anchor_count,
+        "source_paths_are_editor_authored": source_paths_are_editor_authored,
+        "content_has_compiled_source_path": content_has_compiled_source_path,
+        "lowered_artifact_count": lowered_artifact_count,
+        "built_in_map_required": false,
+        "grants_map_or_minimap": false,
+        "grants_gps_markers": false,
+        "content_has_map_or_gps_true": content_has_map_or_gps_true,
+        "edge_count": 5,
+        "error_code": "LITD-RPG-ABILITY-INVALID-CONFIG"
+    });
     let report = json!({
         "schema": "litd.issue961.ability_framework_fsv.v1",
         "issue": 961,
@@ -78,20 +143,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault_dir": vault_dir.display().to_string(),
-            "sources": [
-                source_readback(README_COMBAT_PATH)?,
-                source_readback(README_SPELLBOOK_PATH)?,
-                source_readback(README_TALENTS_PATH)?,
-                source_readback(ABILITIES_IMPL_PATH)?,
-                source_readback(ABILITIES_TYPES_PATH)?,
-                source_readback(ABILITIES_VALIDATE_PATH)?,
-                source_readback(ABILITIES_READBACK_PATH)?,
-                source_readback(ABILITIES_CONTENT_PATH)?,
-                source_readback(ABILITIES_TEST_PATH)?,
-                source_readback(ABILITIES_FIXTURE_PATH)?,
-                source_readback(ABILITIES_EXAMPLE_FIXTURE_PATH)?,
-                source_readback(ABILITIES_EXAMPLE_PATH)?
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Open this report through Synapse and inspect happy_path, expected_actuals, calyx.content_rows, calyx.lowered_entities, edges, and hashes against the saved source-of-truth file."
         },
         "research_sources": [
@@ -104,41 +156,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "docs/readme/GP20-talents.png"
         ],
         "sufficiency_argument": "The minimal catalog has 7 synthetic Ashen Reach abilities covering all #961 ability kinds, active/passive/automatic activation, class/race/cabal/deity gates, school/path/branch grouping, rank/capstone, costs, cooldown/lag, target modes, effects, trigger tags, UI slots, and a two-deep prerequisite chain. Edge cases cover duplicate id, unknown prerequisite, passive cost mutation, automatic missing trigger, and active ability with no cost/lag/cooldown; each reads the catalog hash before and after to prove no mutation. The #1455 migration writes 8 editor-authored Calyx rows, one catalog summary plus one row per ability, with frozen lowered fingerprints and explicit false map/minimap/GPS flags.",
-        "expected_actuals": {
-            "ability_count": happy_readback.ability_count,
-            "skill_count": happy_readback.kind_counts["skill"],
-            "spell_count": happy_readback.kind_counts["spell"],
-            "supplication_count": happy_readback.kind_counts["supplication"],
-            "song_count": happy_readback.kind_counts["song"],
-            "cabal_power_count": happy_readback.kind_counts["cabal_power"],
-            "racial_innate_count": happy_readback.kind_counts["racial_innate"],
-            "active_count": happy_readback.activation_counts["active"],
-            "passive_count": happy_readback.activation_counts["passive"],
-            "automatic_count": happy_readback.activation_counts["automatic"],
-            "prerequisite_edge_count": happy_readback.prerequisite_edge_count,
-            "max_prerequisite_depth": happy_readback.max_prerequisite_depth,
-            "school_count": happy_readback.school_count,
-            "branch_count": happy_readback.branch_count,
-            "capstone_count": happy_readback.capstone_count,
-            "ui_slot_count": happy_readback.ui_slot_count,
-            "mana_cost_total": resource_total(&happy_readback.cost_resource_totals, "mana"),
-            "movement_cost_total": resource_total(&happy_readback.cost_resource_totals, "movement"),
-            "devotion_cost_total": resource_total(&happy_readback.cost_resource_totals, "devotion"),
-            "focus_cost_total": resource_total(&happy_readback.cost_resource_totals, "focus"),
-            "cabal_charge_cost_total": resource_total(&happy_readback.cost_resource_totals, "cabal_charge"),
-            "content_rows_written": lowered.row_count,
-            "content_rows_read_back": persisted_rows.len(),
-            "source_anchor_count": source_anchor_count,
-            "source_paths_are_editor_authored": source_paths_are_editor_authored,
-            "content_has_compiled_source_path": content_has_compiled_source_path,
-            "lowered_artifact_count": lowered_artifact_count,
-            "built_in_map_required": false,
-            "grants_map_or_minimap": false,
-            "grants_gps_markers": false,
-            "content_has_map_or_gps_true": content_has_map_or_gps_true,
-            "edge_count": 5,
-            "error_code": "LITD-RPG-ABILITY-INVALID-CONFIG"
-        },
+        "expected_actuals": expected_actuals,
         "happy_catalog_sha256": catalog_hash(&happy)?,
         "happy_path": happy_readback,
         "calyx": {
@@ -153,6 +171,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             edge("active_without_cost_or_wait", active_without_cost_or_wait())?,
         ],
     });
+    require_i64(
+        &report["expected_actuals"]["source_readback_count"],
+        SOURCE_PATHS.len() as i64,
+    )?;
+    require_i64(&report["expected_actuals"]["readme_reference_count"], 3)?;
+    require_i64(&report["expected_actuals"]["ability_source_count"], 7)?;
+    require_i64(&report["expected_actuals"]["example_source_count"], 2)?;
+    require_i64(&report["expected_actuals"]["fixture_source_count"], 2)?;
     require_i64(&report["expected_actuals"]["content_rows_read_back"], 8)?;
     require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
     require_i64(&report["expected_actuals"]["lowered_artifact_count"], 8)?;
