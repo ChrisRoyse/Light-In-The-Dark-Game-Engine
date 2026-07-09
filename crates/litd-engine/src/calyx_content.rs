@@ -14,10 +14,15 @@ use sha2::{Digest, Sha256};
 pub use crate::calyx_content_a37_admission::{
     EngineContentA37AdmissionReadback, EngineContentA37AdmissionRef,
     EngineContentA37AdmissionReport, read_engine_content_a37_admission,
+    write_engine_content_a37_admission,
+};
+pub use crate::calyx_content_a37_multi_anchor::{
+    EngineContentA37InputReport, EngineContentA37MultiAnchorConfig,
+    build_engine_content_a37_admission_report,
 };
 pub use crate::calyx_content_assay::{
     ENGINE_CALYX_CONTENT_ASSAY_SCHEMA, EngineContentAssayReadback, EngineContentAssayReport,
-    read_engine_content_assay, store_engine_content_assay,
+    measure_engine_content_assay_report, read_engine_content_assay, store_engine_content_assay,
     store_engine_content_assay_with_a37_admission,
 };
 pub use crate::calyx_content_measurement::{

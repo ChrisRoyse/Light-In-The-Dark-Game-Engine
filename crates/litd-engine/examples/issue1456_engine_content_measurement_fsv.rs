@@ -59,7 +59,17 @@ fn run_happy() -> Result<(), Box<dyn std::error::Error>> {
         readbacks.push(store.put_content(&record)?);
     }
     let first = store.get_content_for_editor(EngineContentKind::Story, "story-issue1456-00")?;
-    let admission_ref = issue1479::admission_ref_from_env();
+    let configured_admission_ref = issue1479::admission_ref_from_env();
+    let generated_admission = if configured_admission_ref.is_some() {
+        issue1479::skipped_generation("environment admission configured")
+    } else if !issue1479::generation_enabled() {
+        issue1479::skipped_generation(
+            "set LITD_ENGINE_CONTENT_A37_GENERATE_ADMISSION=1 to attempt live generation",
+        )
+    } else {
+        issue1479::generate_exact_a37_admission(&store, run.run_dir(), &readbacks)?
+    };
+    let admission_ref = configured_admission_ref.or(generated_admission.admission.clone());
     let assay_gate =
         content_assay_gate_summary(&database, &readbacks, &labels, admission_ref.as_ref())?;
     let assay_gate_satisfied = assay_gate["passed"].as_bool().unwrap_or(false);
@@ -91,6 +101,7 @@ fn run_happy() -> Result<(), Box<dyn std::error::Error>> {
             "diff_count": registry_audit.diffs.len()
         },
         "content_readback": roster::content_readback_summary(&first, &roster),
+        "a37_admission_generation": generated_admission.summary,
         "assay_gate": assay_gate,
         "edges": {
             "sub_ten_panel": sub_ten,

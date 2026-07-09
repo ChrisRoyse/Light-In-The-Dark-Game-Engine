@@ -91,13 +91,11 @@ pub fn store_engine_content_assay_with_a37_admission(
     store_engine_content_assay_inner(database, assay_id, readbacks, labels, Some(admission))
 }
 
-fn store_engine_content_assay_inner(
-    database: &EngineCalyxDatabase,
+pub fn measure_engine_content_assay_report(
     assay_id: &str,
     readbacks: &[EngineContentConstellationReadback],
     labels: &[bool],
-    admission: Option<&EngineContentA37AdmissionRef>,
-) -> Result<EngineContentAssayReadback, EngineCalyxContentError> {
+) -> Result<EngineContentAssayReport, EngineCalyxContentError> {
     validate_assay_id(assay_id)?;
     validate_samples(readbacks, labels)?;
     let assayed = ensemble_lenses(readbacks)?;
@@ -119,20 +117,6 @@ fn store_engine_content_assay_inner(
         }
     })?;
     let first = &readbacks[0].measurement;
-    let (a37_gate_source, a37_admission) = match validate_a37_gate(&ensemble) {
-        Ok(()) => ("single_anchor_ensemble".to_string(), None),
-        Err(error) => match admission {
-            Some(admission) => (
-                "db_native_multi_anchor_admission".to_string(),
-                Some(read_engine_content_a37_admission(
-                    admission,
-                    &first.measured_slot_ids,
-                    &first.measured_lens_names,
-                )?),
-            ),
-            None => return Err(error),
-        },
-    };
     let assayed_lenses = assayed
         .iter()
         .map(|lens| lens.report.clone())
@@ -141,7 +125,7 @@ fn store_engine_content_assay_inner(
         .iter()
         .filter(|lens| lens.source_vector_kind == "dense")
         .count();
-    let report = EngineContentAssayReport {
+    Ok(EngineContentAssayReport {
         schema: ENGINE_CALYX_CONTENT_ASSAY_SCHEMA.to_string(),
         assay_id: assay_id.to_string(),
         sample_count: readbacks.len(),
@@ -160,11 +144,37 @@ fn store_engine_content_assay_inner(
         assayed_slot_ids: lenses.iter().map(|lens| lens.slot.get()).collect(),
         assayed_lens_names: lenses.iter().map(|lens| lens.name.clone()).collect(),
         assayed_lenses,
-        a37_gate_source,
-        a37_admission,
+        a37_gate_source: "diagnostic_only".to_string(),
+        a37_admission: None,
         sufficiency_state: "measured".to_string(),
         ensemble,
+    })
+}
+
+fn store_engine_content_assay_inner(
+    database: &EngineCalyxDatabase,
+    assay_id: &str,
+    readbacks: &[EngineContentConstellationReadback],
+    labels: &[bool],
+    admission: Option<&EngineContentA37AdmissionRef>,
+) -> Result<EngineContentAssayReadback, EngineCalyxContentError> {
+    let mut report = measure_engine_content_assay_report(assay_id, readbacks, labels)?;
+    let (a37_gate_source, a37_admission) = match validate_a37_gate(&report.ensemble) {
+        Ok(()) => ("single_anchor_ensemble".to_string(), None),
+        Err(error) => match admission {
+            Some(admission) => (
+                "db_native_multi_anchor_admission".to_string(),
+                Some(read_engine_content_a37_admission(
+                    admission,
+                    &report.measured_slot_ids,
+                    &report.assayed_lens_names,
+                )?),
+            ),
+            None => return Err(error),
+        },
     };
+    report.a37_gate_source = a37_gate_source;
+    report.a37_admission = a37_admission;
     let row_id = assay_row_id(assay_id);
     let record = EngineCalyxRecord::new(
         EngineCalyxRecordKind::Provenance,

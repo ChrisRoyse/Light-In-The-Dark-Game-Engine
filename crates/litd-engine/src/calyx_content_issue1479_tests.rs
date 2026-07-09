@@ -1,14 +1,15 @@
 use std::collections::BTreeMap;
 
-use calyx_assay::MIN_ASSAY_SAMPLES;
+use calyx_assay::{EnsembleConfig, EnsembleLensInput, MIN_ASSAY_SAMPLES, ensemble_card};
 use calyx_core::{SlotId, SlotVector, SparseEntry};
 use serde_json::json;
 
 use crate::{
     calyx_content::{
-        EngineCalyxContentError, EngineContentA37AdmissionRef, EngineContentKind,
-        read_engine_content_assay, store_engine_content_assay,
-        store_engine_content_assay_with_a37_admission,
+        EngineCalyxContentError, EngineContentA37AdmissionRef, EngineContentA37InputReport,
+        EngineContentA37MultiAnchorConfig, EngineContentKind,
+        build_engine_content_a37_admission_report, read_engine_content_assay,
+        store_engine_content_assay, store_engine_content_assay_with_a37_admission,
     },
     calyx_content_a37_admission::{
         EngineContentA37AdmissionReport, EngineContentA37LensEvidence,
@@ -111,6 +112,57 @@ fn content_assay_refuses_stale_db_admission_roster() {
         read_engine_content_assay(&database, "issue1479-stale-admission-roster"),
         Err(EngineCalyxContentError::Persistence(_))
     ));
+}
+
+#[test]
+fn multi_anchor_builder_admits_exact_real_ensemble_cards() {
+    let names = fixture_roster_names();
+    let cards = (0..2)
+        .map(|target| {
+            let card = synthetic_multi_anchor_card(target, &names);
+            EngineContentA37InputReport {
+                target_class: target,
+                domain: format!("issue1479-target-{target}"),
+                source: format!("memory://issue1479-target-{target}"),
+                card,
+            }
+        })
+        .collect::<Vec<_>>();
+
+    let report = build_engine_content_a37_admission_report(
+        &cards,
+        &EngineContentA37MultiAnchorConfig::default(),
+    )
+    .unwrap();
+
+    assert!(report.gate_passed);
+    assert_eq!(report.status, "gate_passed");
+    assert_eq!(report.lens_count, names.len());
+    assert_eq!(report.passing_lens_count, names.len());
+    assert_eq!(report.report_count, 2);
+    assert!(report.association_family_count >= 3);
+    assert!(report.min_best_marginal_bits >= report.min_marginal_bits);
+}
+
+#[test]
+fn a37_admission_writer_refuses_diagnostic_report() {
+    let vault_dir = unique_vault_dir("a37-writer-refuses-diagnostic");
+    let admission_ref =
+        EngineContentA37AdmissionRef::new(vault_dir.join("a37-admission-cf"), "diagnostic");
+    let slots = (0..12).map(|slot| slot as u16).collect::<Vec<_>>();
+    let names = fixture_roster_names();
+    let mut report = passing_admission(&slots, &names);
+    report.status = "diagnostic_only".to_string();
+    report.gate_passed = false;
+    report.no_collapse_pass = false;
+
+    match write_engine_content_a37_admission(&admission_ref, &report) {
+        Err(EngineCalyxContentError::Measurement { phase, reason }) => {
+            assert_eq!(phase, "a37_admission");
+            assert!(reason.contains("A37 admission refused"));
+        }
+        other => panic!("expected diagnostic A37 admission write refusal, got {other:?}"),
+    }
 }
 
 fn non_dense_roster_fixture(
@@ -312,4 +364,63 @@ fn passing_admission(slots: &[u16], names: &[String]) -> EngineContentA37Admissi
             .collect(),
         source_reports: vec!["db://issue1479-fixture".to_string()],
     }
+}
+
+fn fixture_roster_names() -> Vec<String> {
+    [
+        "semantic-general-alpha",
+        "semantic-general-beta",
+        "legal-domain",
+        "medical-domain",
+        "splade-lexical",
+        "colbert-late-interaction",
+        "entity-graph",
+        "structural-style",
+        "scientific-domain",
+        "financial-domain",
+        "splade-issue1479-sparse",
+        "colbert-issue1479-late",
+    ]
+    .into_iter()
+    .map(str::to_string)
+    .collect()
+}
+
+fn synthetic_multi_anchor_card(target: usize, names: &[String]) -> calyx_assay::EnsembleCard {
+    let sample_count = MIN_ASSAY_SAMPLES * 6;
+    let labels = (0..sample_count)
+        .map(|idx| idx % 2 == 0)
+        .collect::<Vec<_>>();
+    let lenses = names
+        .iter()
+        .enumerate()
+        .map(|(slot, name)| {
+            let vectors = labels
+                .iter()
+                .enumerate()
+                .map(|(idx, positive)| {
+                    let active = ((idx / 2) + target) % names.len() == slot;
+                    let signal = if active && *positive {
+                        8.0
+                    } else if active {
+                        -8.0
+                    } else {
+                        0.001
+                    };
+                    vec![signal, slot as f32 * 0.01 + 0.001]
+                })
+                .collect();
+            EnsembleLensInput::new(name.clone(), SlotId::new(slot as u16), vectors)
+        })
+        .collect::<Vec<_>>();
+    ensemble_card(
+        &lenses,
+        &labels,
+        None,
+        &EnsembleConfig {
+            source: format!("issue1479-synthetic-target-{target}"),
+            ..EnsembleConfig::default()
+        },
+    )
+    .unwrap()
 }

@@ -119,11 +119,21 @@ pub fn read_engine_content_a37_admission(
     Ok(EngineContentA37AdmissionReadback { report, ..readback })
 }
 
-#[cfg(test)]
-pub(crate) fn write_engine_content_a37_admission(
+pub fn write_engine_content_a37_admission(
     admission: &EngineContentA37AdmissionRef,
     report: &EngineContentA37AdmissionReport,
 ) -> Result<EngineContentA37AdmissionReadback, EngineCalyxContentError> {
+    let expected_slots = report
+        .lenses
+        .iter()
+        .map(|lens| lens.slot)
+        .collect::<Vec<_>>();
+    let expected_names = report
+        .lenses
+        .iter()
+        .map(|lens| lens.name.clone())
+        .collect::<Vec<_>>();
+    validate_engine_content_a37_admission_report(report, &expected_slots, &expected_names)?;
     let readback = write_record(&admission.cf_root, &admission.association_key, report)?;
     Ok(EngineContentA37AdmissionReadback {
         report: report.clone(),
@@ -232,7 +242,6 @@ pub(crate) fn validate_engine_content_a37_admission_report(
     Ok(())
 }
 
-#[cfg(test)]
 fn write_record<T>(
     cf_root: &Path,
     association_key: &str,
@@ -298,7 +307,6 @@ fn row_key(association_key: &str) -> Result<Vec<u8>, EngineCalyxContentError> {
     Ok(key)
 }
 
-#[cfg(test)]
 fn encode<T>(record: &T) -> Result<Vec<u8>, EngineCalyxContentError>
 where
     T: Serialize,
