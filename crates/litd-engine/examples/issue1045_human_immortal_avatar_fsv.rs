@@ -30,6 +30,7 @@ const TYPES_PATH: &str = "crates/litd-engine/src/rpg/human_immortal_avatar_types
 const POLICY_PATH: &str = "crates/litd-engine/src/rpg/human_immortal_avatar.rs";
 const SUPPORT_PATH: &str = "crates/litd-engine/src/rpg/human_immortal_avatar_support.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/human_immortal_avatar_content.rs";
+const VALIDATE_PATH: &str = "crates/litd-engine/src/rpg/human_immortal_avatar_validate.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/human_immortal_avatar_tests.rs";
 const COEMBODIMENT_PATH: &str = "crates/litd-engine/src/rpg/immortal_coembodiment.rs";
 const AGENT_REF_PATH: &str = "docs/readme/06-living-agents.png";
@@ -100,6 +101,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 source_readback(POLICY_PATH)?,
                 source_readback(SUPPORT_PATH)?,
                 source_readback(CONTENT_PATH)?,
+                source_readback(VALIDATE_PATH)?,
                 source_readback(TEST_PATH)?,
                 source_readback(COEMBODIMENT_PATH)?,
                 source_readback(AGENT_REF_PATH)?,
