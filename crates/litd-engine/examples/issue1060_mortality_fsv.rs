@@ -20,8 +20,11 @@ const MOURNING_LORE_PATH: &str = "docs/lore/ashen-reach-peoples-mourning-legends
 const AGING_REF_PATH: &str = "docs/readme/S02-aging.png";
 const MOURNING_REF_PATH: &str = "docs/readme/S15-mourning.png";
 const CREATION_REF_PATH: &str = "docs/readme/12-character-creation.png";
+const TYPES_PATH: &str = "crates/litd-engine/src/rpg/mortality_types.rs";
+const POLICY_PATH: &str = "crates/litd-engine/src/rpg/mortality.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/mortality_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/mortality_tests.rs";
+const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1060_mortality_fsv.rs";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -117,8 +120,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 source_readback(AGING_REF_PATH)?,
                 source_readback(MOURNING_REF_PATH)?,
                 source_readback(CREATION_REF_PATH)?,
+                source_readback(TYPES_PATH)?,
+                source_readback(POLICY_PATH)?,
                 source_readback(CONTENT_PATH)?,
                 source_readback(TEST_PATH)?,
+                source_readback(EXAMPLE_PATH)?,
             ],
             "manual_gate": "Open this persisted JSON through Synapse/computer control, inspect the source hashes and readbacks, and confirm the screenshot/DOM readback is complete."
         },

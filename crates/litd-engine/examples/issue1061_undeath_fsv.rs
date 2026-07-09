@@ -26,8 +26,13 @@ const LICH_REF_PATH: &str = "docs/readme/B02-lichlord.png";
 const WRAITH_REF_PATH: &str = "docs/readme/B09-wraithking.png";
 const MUMMY_REF_PATH: &str = "docs/readme/B10-mummylord.png";
 const MOURNING_REF_PATH: &str = "docs/readme/S15-mourning.png";
+const MORTALITY_TYPES_PATH: &str = "crates/litd-engine/src/rpg/mortality_types.rs";
+const MORTALITY_POLICY_PATH: &str = "crates/litd-engine/src/rpg/mortality.rs";
+const TYPES_PATH: &str = "crates/litd-engine/src/rpg/undeath_types.rs";
+const POLICY_PATH: &str = "crates/litd-engine/src/rpg/undeath.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/undeath_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/undeath_tests.rs";
+const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1061_undeath_fsv.rs";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -108,8 +113,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 source_readback(WRAITH_REF_PATH)?,
                 source_readback(MUMMY_REF_PATH)?,
                 source_readback(MOURNING_REF_PATH)?,
+                source_readback(MORTALITY_TYPES_PATH)?,
+                source_readback(MORTALITY_POLICY_PATH)?,
+                source_readback(TYPES_PATH)?,
+                source_readback(POLICY_PATH)?,
                 source_readback(CONTENT_PATH)?,
                 source_readback(TEST_PATH)?,
+                source_readback(EXAMPLE_PATH)?,
             ],
             "manual_gate": "Open this JSON through Synapse/computer control, inspect the persisted source hashes and expected actuals, and manually inspect a saved bitmap from the same browser target."
         },
