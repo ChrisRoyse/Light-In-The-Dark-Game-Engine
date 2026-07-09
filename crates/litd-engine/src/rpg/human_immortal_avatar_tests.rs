@@ -10,16 +10,17 @@ use crate::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     math::FixedVec3,
     rpg::{
-        HumanImmortalAvatarCommand, HumanImmortalAvatarCommandKind, HumanImmortalAvatarPolicy,
-        HumanImmortalAvatarSession, ImmortalActionKind, ImmortalCatalog,
-        ImmortalCoembodimentReadback, ImmortalCoembodimentSession, ImmortalDefinition,
-        ImmortalEmbodiedDecision, ImmortalEmbodimentDriver, ImmortalEvaluationInput, ImmortalRules,
-        ImmortalSignal, ImmortalSignalKind, RPG_IMMORTAL_SCHEMA,
-        compose_immortal_coembodiment_session, evaluate_immortal_signal,
-        human_immortal_avatar_content_records, lower_human_immortal_avatar_session,
-        persist_and_lower_rpg_authored_content, validate_human_immortal_avatar_policy,
-        validate_human_immortal_avatar_readback, validate_rpg_authored_content_records,
+        HumanImmortalAvatarCommand, HumanImmortalAvatarCommandKind, HumanImmortalAvatarSession,
+        ImmortalActionKind, ImmortalCatalog, ImmortalCoembodimentReadback,
+        ImmortalCoembodimentSession, ImmortalDefinition, ImmortalEmbodiedDecision,
+        ImmortalEmbodimentDriver, ImmortalEvaluationInput, ImmortalRules, ImmortalSignal,
+        ImmortalSignalKind, RPG_IMMORTAL_SCHEMA, compose_immortal_coembodiment_session,
+        evaluate_immortal_signal, human_immortal_avatar_content_records,
+        lower_human_immortal_avatar_session, persist_and_lower_rpg_authored_content,
+        validate_human_immortal_avatar_policy, validate_human_immortal_avatar_readback,
+        validate_rpg_authored_content_records,
     },
+    rpg_human_immortal_avatar_test_fixture::ashen_reach_human_immortal_avatar_policy,
     rpg_immortal_coembodiment_test_fixture::ashen_reach_immortal_coembodiment_policy,
     rpg_themes_test_fixture::{happy_catalog, happy_input, happy_rules},
     sim_order::SimOrderSourceKind,
@@ -27,7 +28,7 @@ use crate::{
 
 #[test]
 fn issue1045_lowers_full_human_admin_immortal_avatar_session() {
-    let policy = HumanImmortalAvatarPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_human_immortal_avatar_policy();
     let readback =
         lower_human_immortal_avatar_session(&policy, &avatar_session(), &coembodiment()).unwrap();
 
@@ -57,7 +58,7 @@ fn issue1045_lowers_full_human_admin_immortal_avatar_session() {
 
 #[test]
 fn issue1045_issue1455_persists_avatar_audit_and_effect_rows_without_map_hud() {
-    let policy = HumanImmortalAvatarPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_human_immortal_avatar_policy();
     let readback =
         lower_human_immortal_avatar_session(&policy, &avatar_session(), &coembodiment()).unwrap();
     let records = human_immortal_avatar_content_records(&policy, &readback).unwrap();
@@ -131,14 +132,14 @@ fn issue1045_issue1455_persists_avatar_audit_and_effect_rows_without_map_hud() {
 
 #[test]
 fn issue1045_rejects_auth_identity_command_and_map_drift() {
-    let mut map = HumanImmortalAvatarPolicy::ashen_reach_defaults();
+    let mut map = ashen_reach_human_immortal_avatar_policy();
     map.grants_map_or_minimap = true;
     assert_code(
         validate_human_immortal_avatar_policy(&map),
         "LITD-RPG-IMMORTAL-INVALID-CONFIG",
     );
 
-    let policy = HumanImmortalAvatarPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_human_immortal_avatar_policy();
     let mut unauth = avatar_session();
     unauth.admin_authenticated = false;
     assert_code(

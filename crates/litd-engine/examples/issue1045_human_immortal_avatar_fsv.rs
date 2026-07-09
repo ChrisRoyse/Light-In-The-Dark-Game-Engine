@@ -6,23 +6,25 @@ mod issue1045_immortal_avatar_fixture;
 
 use std::fs;
 
-use issue1045_immortal_avatar_fixture::{avatar_session, coembodiment};
+use issue1045_immortal_avatar_fixture::{
+    ashen_reach_human_immortal_avatar_policy, avatar_session, coembodiment,
+};
 use litd_engine::{
     EngineError,
     calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
     rpg::{
-        HumanImmortalAvatarPolicy, HumanImmortalAvatarSession,
-        human_immortal_avatar_content_records, human_immortal_avatar_policy_hash,
-        lower_human_immortal_avatar_session, persist_and_lower_rpg_authored_content,
-        validate_human_immortal_avatar_policy, validate_human_immortal_avatar_readback,
+        HumanImmortalAvatarSession, human_immortal_avatar_content_records,
+        human_immortal_avatar_policy_hash, lower_human_immortal_avatar_session,
+        persist_and_lower_rpg_authored_content, validate_human_immortal_avatar_policy,
+        validate_human_immortal_avatar_readback,
     },
 };
 use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
-const SOURCE_PATHS: [&str; 32] = [
+const SOURCE_PATHS: [&str; 33] = [
     "docs/lore/ashen-reach-world-bible.md",
     "docs/lore/ashen-reach-pantheon-factions.md",
     "docs/readme/06-living-agents.png",
@@ -36,6 +38,7 @@ const SOURCE_PATHS: [&str; 32] = [
     "crates/litd-engine/src/rpg/human_immortal_avatar_support.rs",
     "crates/litd-engine/src/rpg/human_immortal_avatar_content.rs",
     "crates/litd-engine/src/rpg/human_immortal_avatar_validate.rs",
+    "crates/litd-engine/src/rpg/human_immortal_avatar_test_fixture.rs",
     "crates/litd-engine/src/rpg/human_immortal_avatar_tests.rs",
     "crates/litd-engine/src/rpg/immortal_coembodiment_types.rs",
     "crates/litd-engine/src/rpg/immortal_coembodiment.rs",
@@ -60,7 +63,7 @@ const SOURCE_PATHS: [&str; 32] = [
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1045_human_immortal_avatar")?;
-    let policy = HumanImmortalAvatarPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_human_immortal_avatar_policy();
     let session = avatar_session();
     let coembodiment = coembodiment();
     let readback = lower_human_immortal_avatar_session(&policy, &session, &coembodiment)?;
@@ -196,7 +199,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         SOURCE_PATHS.len() as i64,
     )?;
     require_i64(&report["expected_actuals"]["reference_source_count"], 5)?;
-    require_i64(&report["expected_actuals"]["avatar_source_count"], 8)?;
+    require_i64(&report["expected_actuals"]["avatar_source_count"], 9)?;
     require_i64(&report["expected_actuals"]["coembodiment_source_count"], 4)?;
     require_i64(
         &report["expected_actuals"]["immortal_decision_source_count"],
@@ -270,7 +273,7 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
 }
 
 fn policy_map_edge() -> Value {
-    let mut policy = HumanImmortalAvatarPolicy::ashen_reach_defaults();
+    let mut policy = ashen_reach_human_immortal_avatar_policy();
     policy.built_in_map_required = true;
     edge_from_result(validate_human_immortal_avatar_policy(&policy), true)
 }
@@ -289,7 +292,7 @@ fn coembodiment_identity_edge() -> Value {
     readback.public_identity = "AdminChris".to_string();
     edge_from_result(
         lower_human_immortal_avatar_session(
-            &HumanImmortalAvatarPolicy::ashen_reach_defaults(),
+            &ashen_reach_human_immortal_avatar_policy(),
             &avatar_session(),
             &readback,
         ),
@@ -307,7 +310,7 @@ fn duplicate_command_edge() -> Value {
     edge_from_session(&session)
 }
 fn tampered_map_readback_edge() -> Value {
-    let policy = HumanImmortalAvatarPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_human_immortal_avatar_policy();
     let mut readback =
         lower_human_immortal_avatar_session(&policy, &avatar_session(), &coembodiment()).unwrap();
     readback.grants_gps_markers = true;
@@ -317,7 +320,7 @@ fn tampered_map_readback_edge() -> Value {
     )
 }
 fn nonrevocable_grant_edge() -> Value {
-    let policy = HumanImmortalAvatarPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_human_immortal_avatar_policy();
     let mut readback =
         lower_human_immortal_avatar_session(&policy, &avatar_session(), &coembodiment()).unwrap();
     readback
@@ -335,7 +338,7 @@ fn nonrevocable_grant_edge() -> Value {
 fn edge_from_session(session: &HumanImmortalAvatarSession) -> Value {
     edge_from_result(
         lower_human_immortal_avatar_session(
-            &HumanImmortalAvatarPolicy::ashen_reach_defaults(),
+            &ashen_reach_human_immortal_avatar_policy(),
             session,
             &coembodiment(),
         ),

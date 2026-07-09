@@ -6,15 +6,35 @@ use issue964_themes_fixture::{happy_catalog, happy_input, happy_rules};
 use litd_engine::{
     math::FixedVec3,
     rpg::{
-        ASHEN_REACH_IMMORTAL_COEMBODIMENT_POLICY_ID, HumanImmortalAvatarCommand,
-        HumanImmortalAvatarCommandKind, HumanImmortalAvatarSession, ImmortalActionKind,
-        ImmortalCatalog, ImmortalCoembodimentPolicy, ImmortalCoembodimentReadback,
-        ImmortalCoembodimentSession, ImmortalDefinition, ImmortalEmbodiedDecision,
-        ImmortalEmbodimentDriver, ImmortalEvaluationInput, ImmortalRules, ImmortalSignal,
-        ImmortalSignalKind, RPG_IMMORTAL_COEMBODIMENT_SCHEMA, RPG_IMMORTAL_SCHEMA,
+        ASHEN_REACH_HUMAN_IMMORTAL_AVATAR_POLICY_ID, ASHEN_REACH_IMMORTAL_COEMBODIMENT_POLICY_ID,
+        HumanImmortalAvatarCommand, HumanImmortalAvatarCommandKind, HumanImmortalAvatarPolicy,
+        HumanImmortalAvatarSession, ImmortalActionKind, ImmortalCatalog,
+        ImmortalCoembodimentPolicy, ImmortalCoembodimentReadback, ImmortalCoembodimentSession,
+        ImmortalDefinition, ImmortalEmbodiedDecision, ImmortalEmbodimentDriver,
+        ImmortalEvaluationInput, ImmortalRules, ImmortalSignal, ImmortalSignalKind,
+        RPG_HUMAN_IMMORTAL_AVATAR_SCHEMA, RPG_IMMORTAL_COEMBODIMENT_SCHEMA, RPG_IMMORTAL_SCHEMA,
         compose_immortal_coembodiment_session, evaluate_immortal_signal,
     },
 };
+
+pub fn ashen_reach_human_immortal_avatar_policy() -> HumanImmortalAvatarPolicy {
+    HumanImmortalAvatarPolicy {
+        schema: RPG_HUMAN_IMMORTAL_AVATAR_SCHEMA.to_string(),
+        policy_id: ASHEN_REACH_HUMAN_IMMORTAL_AVATAR_POLICY_ID.to_string(),
+        source_issue: 1045,
+        admin_auth_required: true,
+        coembodiment_required: true,
+        human_override_authoritative: true,
+        deterministic_lowering_required: true,
+        audit_ledger_required: true,
+        revocable_grants_required: true,
+        player_visible_single_identity_required: true,
+        ai_hot_path_mutation_allowed: false,
+        built_in_map_required: false,
+        grants_map_or_minimap: false,
+        grants_gps_markers: false,
+    }
+}
 
 pub fn avatar_session() -> HumanImmortalAvatarSession {
     HumanImmortalAvatarSession {
