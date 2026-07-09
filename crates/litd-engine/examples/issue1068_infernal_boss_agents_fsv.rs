@@ -1,5 +1,9 @@
+#[path = "fixtures/issue1068_infernal_boss_agents_edges.rs"]
+mod issue1068_infernal_boss_agents_edges;
+
 use std::fs;
 
+use issue1068_infernal_boss_agents_edges::boss_agent_edges;
 use litd_engine::{
     EngineError,
     calyx_agent_runtime::{
@@ -10,11 +14,10 @@ use litd_engine::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
     rpg::{
-        InfernalAttritionPolicy, InfernalBossAgentPolicy, InfernalBossAgentRole, InfernalCircleId,
-        InfernalZonePolicy, derive_infernal_boss_agent_hierarchy,
-        infernal_boss_agent_content_records, infernal_boss_agent_policy_hash,
-        infernal_zone_policy_hash, persist_and_lower_rpg_authored_content,
-        validate_infernal_boss_agent_policy,
+        InfernalAttritionPolicy, InfernalBossAgentPolicy, InfernalZonePolicy,
+        derive_infernal_boss_agent_hierarchy, infernal_boss_agent_content_records,
+        infernal_boss_agent_policy_hash, infernal_zone_policy_hash,
+        persist_and_lower_rpg_authored_content, validate_infernal_boss_agent_policy,
     },
 };
 use litd_hash::sha256_hex;
@@ -46,6 +49,37 @@ const POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents_tests.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1068_infernal_boss_agents_fsv.rs";
+const EDGE_FIXTURE_PATH: &str =
+    "crates/litd-engine/examples/fixtures/issue1068_infernal_boss_agents_edges.rs";
+const SOURCE_PATHS: [&str; 27] = [
+    WORLD_BIBLE_PATH,
+    COSMOLOGY_PATH,
+    GAZETTEER_PATH,
+    INFERNAL_REF_PATH,
+    GAMEPLAY_REF_PATH,
+    ARCHDEVIL_REF_PATH,
+    GATE_REF_PATH,
+    EMBER_REF_PATH,
+    BASTION_REF_PATH,
+    DARK_REF_PATH,
+    TOMBS_REF_PATH,
+    THRONE_REF_PATH,
+    RELIC_REF_PATH,
+    ATTRITION_TYPES_PATH,
+    ATTRITION_POLICY_PATH,
+    ATTRITION_CONTENT_PATH,
+    ATTRITION_TEST_PATH,
+    ZONES_TYPES_PATH,
+    ZONES_POLICY_PATH,
+    ZONES_CONTENT_PATH,
+    ZONES_TEST_PATH,
+    TYPES_PATH,
+    POLICY_PATH,
+    CONTENT_PATH,
+    TEST_PATH,
+    EXAMPLE_PATH,
+    EDGE_FIXTURE_PATH,
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -108,19 +142,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let stored_runtime = store_calyx_agent_runtime(&database, &runtime)?;
     let runtime_readback = read_calyx_agent_runtime(&database, "issue1068.infernal_boss_agents")?;
 
-    let edges = json!({
-        "missing_boss_rejected": missing_boss_edge(&bosses, &zones, &attrition),
-        "duplicate_circle_rejected": duplicate_circle_edge(&bosses, &zones, &attrition),
-        "zone_ruler_drift_rejected": zone_ruler_drift_edge(&bosses, &zones, &attrition),
-        "calyx_required_false_rejected": calyx_required_edge(&bosses, &zones, &attrition),
-        "live_hot_path_query_rejected": live_hot_path_edge(&bosses, &zones, &attrition),
-        "low_lethality_rejected": low_lethality_edge(&bosses, &zones, &attrition),
-        "empty_trigger_terms_rejected": empty_terms_edge(&bosses, &zones, &attrition),
-        "empty_dialogue_rejected": empty_dialogue_edge(&bosses, &zones, &attrition),
-        "zero_velocity_rejected": zero_velocity_edge(&bosses, &zones, &attrition),
-        "wrong_apex_role_rejected": wrong_apex_edge(&bosses, &zones, &attrition),
-    });
+    let edges = boss_agent_edges(&bosses, &zones, &attrition);
     require_all_edges_unchanged(&edges)?;
+    let source_readbacks = SOURCE_PATHS
+        .into_iter()
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
+    let source_readback_count = source_readbacks.len();
+    let source_count_for = |needle: &str| -> usize {
+        SOURCE_PATHS
+            .iter()
+            .filter(|path| path.contains(needle))
+            .count()
+    };
 
     let report = json!({
         "schema": "litd.issue1068.infernal_boss_agents_fsv.v1",
@@ -129,40 +163,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault_dir": vault_dir.display().to_string(),
-            "sources": [
-                source_readback(WORLD_BIBLE_PATH)?,
-                source_readback(COSMOLOGY_PATH)?,
-                source_readback(GAZETTEER_PATH)?,
-                source_readback(INFERNAL_REF_PATH)?,
-                source_readback(GAMEPLAY_REF_PATH)?,
-                source_readback(ARCHDEVIL_REF_PATH)?,
-                source_readback(GATE_REF_PATH)?,
-                source_readback(EMBER_REF_PATH)?,
-                source_readback(BASTION_REF_PATH)?,
-                source_readback(DARK_REF_PATH)?,
-                source_readback(TOMBS_REF_PATH)?,
-                source_readback(THRONE_REF_PATH)?,
-                source_readback(RELIC_REF_PATH)?,
-                source_readback(ATTRITION_TYPES_PATH)?,
-                source_readback(ATTRITION_POLICY_PATH)?,
-                source_readback(ATTRITION_CONTENT_PATH)?,
-                source_readback(ATTRITION_TEST_PATH)?,
-                source_readback(ZONES_TYPES_PATH)?,
-                source_readback(ZONES_POLICY_PATH)?,
-                source_readback(ZONES_CONTENT_PATH)?,
-                source_readback(ZONES_TEST_PATH)?,
-                source_readback(TYPES_PATH)?,
-                source_readback(POLICY_PATH)?,
-                source_readback(CONTENT_PATH)?,
-                source_readback(TEST_PATH)?,
-                source_readback(EXAMPLE_PATH)?,
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Use Synapse/computer control to read this physical report and its Calyx vault row hashes from disk; compare expected_actuals to the persisted content/runtime readbacks."
         },
         "sufficiency_argument": "The #1068 proof covers all seven Infernal rulers from #1067, including Maldrithax as the apex tier-10 tyrant. Every boss-agent is persisted as real Calyx Agent content, then activated by synthetic known combat signals through the existing Calyx agent runtime, producing deterministic lowered orders and a persisted runtime ledger. Ten edge probes cover missing/duplicate hierarchy, zone ruler drift, disabled Calyx runtime, illegal live Calyx hot-path query, weak lethality, empty triggers, empty dialogue, zero deterministic order velocity, and wrong apex role.",
         "expected_actuals": {
             "source_issue": 1068,
             "boss_count": 7,
+            "source_readback_count": source_readback_count,
+            "reference_source_count": source_count_for("docs/"),
+            "attrition_source_count": source_count_for("infernal_attrition"),
+            "zone_source_count": source_count_for("infernal_zones"),
+            "boss_agent_source_count": source_count_for("infernal_boss_agents"),
             "calyx_content_rows": 7,
             "runtime_agent_count": 7,
             "runtime_signal_count": 7,
@@ -199,6 +211,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "edges": edges,
     });
+    require_i64(
+        &report["expected_actuals"]["source_readback_count"],
+        SOURCE_PATHS.len() as i64,
+    )?;
+    require_i64(&report["expected_actuals"]["reference_source_count"], 13)?;
+    require_i64(&report["expected_actuals"]["attrition_source_count"], 4)?;
+    require_i64(&report["expected_actuals"]["zone_source_count"], 4)?;
+    require_i64(&report["expected_actuals"]["boss_agent_source_count"], 6)?;
     require_i64(&report["hierarchy"]["boss_count"], 7)?;
     require_bool(&report["hierarchy"]["built_in_map_required"], false)?;
     require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
@@ -290,147 +310,6 @@ fn signal(signal_id: &str, tick: u64, trigger_term: &str, display_name: &str) ->
         terms: vec![trigger_term.to_string()],
         summary: format!("party challenges {display_name}"),
         provenance_refs: vec![format!("issue1068://signal/{signal_id}")],
-    }
-}
-
-fn missing_boss_edge(
-    policy: &InfernalBossAgentPolicy,
-    zones: &InfernalZonePolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.boss_agents.pop();
-    edge_from_result(
-        validate_infernal_boss_agent_policy(&invalid, zones, attrition),
-        true,
-    )
-}
-
-fn duplicate_circle_edge(
-    policy: &InfernalBossAgentPolicy,
-    zones: &InfernalZonePolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.boss_agents[1].circle_id = InfernalCircleId::Threshold;
-    edge_from_result(
-        validate_infernal_boss_agent_policy(&invalid, zones, attrition),
-        true,
-    )
-}
-
-fn zone_ruler_drift_edge(
-    policy: &InfernalBossAgentPolicy,
-    zones: &InfernalZonePolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid_zones = zones.clone();
-    invalid_zones.zones[2].ruler_ref = "lord.infernal.iron_bastion.false_praetor".to_string();
-    edge_from_result(
-        validate_infernal_boss_agent_policy(policy, &invalid_zones, attrition),
-        true,
-    )
-}
-
-fn calyx_required_edge(
-    policy: &InfernalBossAgentPolicy,
-    zones: &InfernalZonePolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.calyx_agent_runtime_required = false;
-    edge_from_result(
-        validate_infernal_boss_agent_policy(&invalid, zones, attrition),
-        true,
-    )
-}
-
-fn live_hot_path_edge(
-    policy: &InfernalBossAgentPolicy,
-    zones: &InfernalZonePolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.calyx_live_query_allowed_in_hot_path = true;
-    edge_from_result(
-        validate_infernal_boss_agent_policy(&invalid, zones, attrition),
-        true,
-    )
-}
-
-fn low_lethality_edge(
-    policy: &InfernalBossAgentPolicy,
-    zones: &InfernalZonePolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.boss_agents[0].lethality_tier = 6;
-    edge_from_result(
-        validate_infernal_boss_agent_policy(&invalid, zones, attrition),
-        true,
-    )
-}
-
-fn empty_terms_edge(
-    policy: &InfernalBossAgentPolicy,
-    zones: &InfernalZonePolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.boss_agents[0].tactic_profile.trigger_terms.clear();
-    edge_from_result(
-        validate_infernal_boss_agent_policy(&invalid, zones, attrition),
-        true,
-    )
-}
-
-fn empty_dialogue_edge(
-    policy: &InfernalBossAgentPolicy,
-    zones: &InfernalZonePolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.boss_agents[0].dialogue_profile.phase_lines.clear();
-    edge_from_result(
-        validate_infernal_boss_agent_policy(&invalid, zones, attrition),
-        true,
-    )
-}
-
-fn zero_velocity_edge(
-    policy: &InfernalBossAgentPolicy,
-    zones: &InfernalZonePolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.boss_agents[0].tactic_profile.order_velocity = [0, 0, 0];
-    edge_from_result(
-        validate_infernal_boss_agent_policy(&invalid, zones, attrition),
-        true,
-    )
-}
-
-fn wrong_apex_edge(
-    policy: &InfernalBossAgentPolicy,
-    zones: &InfernalZonePolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.boss_agents[6].role = InfernalBossAgentRole::CircleLord;
-    edge_from_result(
-        validate_infernal_boss_agent_policy(&invalid, zones, attrition),
-        true,
-    )
-}
-
-fn edge_from_result<T>(result: Result<T, EngineError>, state_unchanged: bool) -> Value {
-    match result {
-        Ok(_) => json!({"unexpected_success": true, "state_unchanged": state_unchanged}),
-        Err(error) => json!({
-            "error_code": error.code(),
-            "error": error.to_string(),
-            "state_unchanged": state_unchanged,
-        }),
     }
 }
 
