@@ -20,6 +20,14 @@ const TYPES_PATH: &str = "crates/litd-engine/src/rpg/attributes_types.rs";
 const VALIDATE_PATH: &str = "crates/litd-engine/src/rpg/attributes_validate.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/attributes_tests.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue960_attributes_fsv.rs";
+const SOURCE_PATHS: [&str; 6] = [
+    ATTRIBUTES_PATH,
+    CONTENT_PATH,
+    TYPES_PATH,
+    VALIDATE_PATH,
+    TEST_PATH,
+    EXAMPLE_PATH,
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -33,6 +41,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
     let store = EngineCalyxContentStore::new(database);
     let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
+    let source_readbacks = SOURCE_PATHS
+        .into_iter()
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
+    let source_readback_count = source_readbacks.len();
+    let source_count_for = |needle: &str| -> usize {
+        SOURCE_PATHS
+            .iter()
+            .filter(|path| path.contains(needle))
+            .count()
+    };
     let report = json!({
         "schema": "litd.issue960.attributes_derived_stats_fsv.v2",
         "issue": 960,
@@ -40,18 +59,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault": vault_dir.display().to_string(),
-            "sources": [
-                source_readback(ATTRIBUTES_PATH)?,
-                source_readback(CONTENT_PATH)?,
-                source_readback(TYPES_PATH)?,
-                source_readback(VALIDATE_PATH)?,
-                source_readback(TEST_PATH)?,
-                source_readback(EXAMPLE_PATH)?,
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Open this report through Synapse and inspect happy_path, authored_validation, lowered_attributes, and edges against expected_actuals."
         },
         "sufficiency_argument": "The fixture covers all six attributes, race caps, gear modifiers, affect modifiers, every derived stat requested by #960, all default resistance channels, and cap-clamp readback. The #1455 authored-content slice persists the formula table and race caps as editor-authored Calyx rows and lowers them through the existing valve with the no-built-in-map guardrails intact. Edges cover base-over-cap, duplicate modifier id, unknown resistance channel, and missing race cap row.",
         "expected_actuals": {
+            "source_readback_count": source_readback_count,
+            "attribute_source_count": source_count_for("crates/litd-engine/src/rpg/attributes"),
+            "example_source_count": source_count_for("examples/issue960_attributes_fsv.rs"),
             "effective_strength": 20,
             "effective_intelligence": 13,
             "effective_wisdom": 14,
@@ -92,6 +107,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             edge("missing_race_cap_row", missing_race_input(), &table)?,
         ],
     });
+    require_i64(
+        &report["expected_actuals"]["source_readback_count"],
+        SOURCE_PATHS.len() as i64,
+    )?;
+    require_i64(&report["expected_actuals"]["attribute_source_count"], 5)?;
+    require_i64(&report["expected_actuals"]["example_source_count"], 1)?;
     require_i64(&report["expected_actuals"]["authored_record_count"], 2)?;
     require_i64(&report["expected_actuals"]["lowered_row_count"], 2)?;
     require_i64(&report["expected_actuals"]["acquired_map_record_count"], 0)?;
