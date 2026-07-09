@@ -1,23 +1,19 @@
-#[path = "fixtures/issue964_themes_fixture.rs"]
+#![recursion_limit = "256"]
+
+#[path = "fixtures/issue1045_immortal_avatar_fixture.rs"]
 #[allow(dead_code)]
-mod issue964_themes_fixture;
+mod issue1045_immortal_avatar_fixture;
 
 use std::fs;
 
-use issue964_themes_fixture::{happy_catalog, happy_input, happy_rules};
+use issue1045_immortal_avatar_fixture::{avatar_session, coembodiment};
 use litd_engine::{
     EngineError,
     calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
-    math::FixedVec3,
     rpg::{
-        HumanImmortalAvatarCommand, HumanImmortalAvatarCommandKind, HumanImmortalAvatarPolicy,
-        HumanImmortalAvatarSession, ImmortalActionKind, ImmortalCatalog,
-        ImmortalCoembodimentPolicy, ImmortalCoembodimentReadback, ImmortalCoembodimentSession,
-        ImmortalDefinition, ImmortalEmbodiedDecision, ImmortalEmbodimentDriver,
-        ImmortalEvaluationInput, ImmortalRules, ImmortalSignal, ImmortalSignalKind,
-        RPG_IMMORTAL_SCHEMA, compose_immortal_coembodiment_session, evaluate_immortal_signal,
+        HumanImmortalAvatarPolicy, HumanImmortalAvatarSession,
         human_immortal_avatar_content_records, human_immortal_avatar_policy_hash,
         lower_human_immortal_avatar_session, persist_and_lower_rpg_authored_content,
         validate_human_immortal_avatar_policy, validate_human_immortal_avatar_readback,
@@ -26,16 +22,40 @@ use litd_engine::{
 use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
-const TYPES_PATH: &str = "crates/litd-engine/src/rpg/human_immortal_avatar_types.rs";
-const POLICY_PATH: &str = "crates/litd-engine/src/rpg/human_immortal_avatar.rs";
-const SUPPORT_PATH: &str = "crates/litd-engine/src/rpg/human_immortal_avatar_support.rs";
-const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/human_immortal_avatar_content.rs";
-const VALIDATE_PATH: &str = "crates/litd-engine/src/rpg/human_immortal_avatar_validate.rs";
-const TEST_PATH: &str = "crates/litd-engine/src/rpg/human_immortal_avatar_tests.rs";
-const COEMBODIMENT_PATH: &str = "crates/litd-engine/src/rpg/immortal_coembodiment.rs";
-const AGENT_REF_PATH: &str = "docs/readme/06-living-agents.png";
-const BINDING_REF_PATH: &str = "docs/readme/S17-agent-binding.png";
-const MCP_REF_PATH: &str = "docs/readme/03-mcp-agent.png";
+const SOURCE_PATHS: [&str; 32] = [
+    "docs/lore/ashen-reach-world-bible.md",
+    "docs/lore/ashen-reach-pantheon-factions.md",
+    "docs/readme/06-living-agents.png",
+    "docs/readme/S17-agent-binding.png",
+    "docs/readme/03-mcp-agent.png",
+    "crates/litd-engine/examples/issue1045_human_immortal_avatar_fsv.rs",
+    "crates/litd-engine/examples/fixtures/issue1045_immortal_avatar_fixture.rs",
+    "crates/litd-engine/examples/fixtures/issue964_themes_fixture.rs",
+    "crates/litd-engine/src/rpg/human_immortal_avatar_types.rs",
+    "crates/litd-engine/src/rpg/human_immortal_avatar.rs",
+    "crates/litd-engine/src/rpg/human_immortal_avatar_support.rs",
+    "crates/litd-engine/src/rpg/human_immortal_avatar_content.rs",
+    "crates/litd-engine/src/rpg/human_immortal_avatar_validate.rs",
+    "crates/litd-engine/src/rpg/human_immortal_avatar_tests.rs",
+    "crates/litd-engine/src/rpg/immortal_coembodiment_types.rs",
+    "crates/litd-engine/src/rpg/immortal_coembodiment.rs",
+    "crates/litd-engine/src/rpg/immortal_coembodiment_content.rs",
+    "crates/litd-engine/src/rpg/immortal_coembodiment_tests.rs",
+    "crates/litd-engine/src/rpg/immortals_types.rs",
+    "crates/litd-engine/src/rpg/immortals.rs",
+    "crates/litd-engine/src/rpg/immortals_validate.rs",
+    "crates/litd-engine/src/rpg/immortals_content.rs",
+    "crates/litd-engine/src/rpg/immortals_tests.rs",
+    "crates/litd-engine/src/rpg/themes_types.rs",
+    "crates/litd-engine/src/rpg/themes.rs",
+    "crates/litd-engine/src/rpg/themes_validate.rs",
+    "crates/litd-engine/src/rpg/themes_readback.rs",
+    "crates/litd-engine/src/rpg/themes_content.rs",
+    "crates/litd-engine/src/rpg/themes_tests.rs",
+    "crates/litd-engine/src/rpg/themes_test_fixture.rs",
+    "crates/litd-engine/src/rpg/map_access.rs",
+    "crates/litd-engine/src/rpg/map_access_tests.rs",
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -88,6 +108,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "nonrevocable_grant_rejected": nonrevocable_grant_edge(),
     });
     require_all_edges_unchanged(&edges)?;
+    let source_readbacks = SOURCE_PATHS
+        .into_iter()
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
+    let source_readback_count = source_readbacks.len();
+    let source_count_for = |needle: &str| -> usize {
+        SOURCE_PATHS
+            .iter()
+            .filter(|path| path.contains(needle))
+            .count()
+    };
+    let avatar_source_count = source_count_for("human_immortal_avatar")
+        + source_count_for("issue1045_immortal_avatar_fixture");
 
     let report = json!({
         "schema": "litd.issue1045.human_immortal_avatar_fsv.v1",
@@ -96,18 +129,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault_dir": vault_dir.display().to_string(),
-            "sources": [
-                source_readback(TYPES_PATH)?,
-                source_readback(POLICY_PATH)?,
-                source_readback(SUPPORT_PATH)?,
-                source_readback(CONTENT_PATH)?,
-                source_readback(VALIDATE_PATH)?,
-                source_readback(TEST_PATH)?,
-                source_readback(COEMBODIMENT_PATH)?,
-                source_readback(AGENT_REF_PATH)?,
-                source_readback(BINDING_REF_PATH)?,
-                source_readback(MCP_REF_PATH)?,
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Use Synapse/computer control to read this JSON and the Calyx WAL. Compare expected_actuals to persisted avatar session, audit ledger, effect rows, and map-doctrine flags."
         },
         "research_sources": [
@@ -136,6 +158,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "ruling_count": 1,
             "revocable_grant_count": 4,
             "lowered_effect_count": 9,
+            "source_readback_count": source_readback_count,
+            "reference_source_count": source_count_for("docs/"),
+            "avatar_source_count": avatar_source_count,
+            "coembodiment_source_count": source_count_for("immortal_coembodiment"),
+            "immortal_decision_source_count": source_count_for("immortals"),
+            "theme_source_count": source_count_for("themes"),
+            "map_access_source_count": source_count_for("map_access"),
             "content_rows_written": lowered.row_count,
             "content_rows_read_back": persisted_rows.len(),
             "source_anchor_count": source_anchor_count,
@@ -162,6 +191,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "edges": edges,
     });
+    require_i64(
+        &report["expected_actuals"]["source_readback_count"],
+        SOURCE_PATHS.len() as i64,
+    )?;
+    require_i64(&report["expected_actuals"]["reference_source_count"], 5)?;
+    require_i64(&report["expected_actuals"]["avatar_source_count"], 8)?;
+    require_i64(&report["expected_actuals"]["coembodiment_source_count"], 4)?;
+    require_i64(
+        &report["expected_actuals"]["immortal_decision_source_count"],
+        5,
+    )?;
+    require_i64(&report["expected_actuals"]["theme_source_count"], 8)?;
+    require_i64(&report["expected_actuals"]["map_access_source_count"], 2)?;
     require_i64(&report["expected_actuals"]["content_rows_read_back"], 11)?;
     require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
     require_i64(&report["expected_actuals"]["lowered_artifact_count"], 11)?;
@@ -308,217 +350,6 @@ fn edge_from_result<T>(result: Result<T, EngineError>, state_unchanged: bool) ->
             json!({"error_code": error.code(), "error": error.to_string(), "state_unchanged": state_unchanged})
         }
     }
-}
-
-fn avatar_session() -> HumanImmortalAvatarSession {
-    HumanImmortalAvatarSession {
-        session_id: "session.immortal.luminara.human_avatar.1".to_string(),
-        admin_id: "admin.chris.immortal".to_string(),
-        admin_role: "immortal_admin".to_string(),
-        immortal_id: "immortal.luminara".to_string(),
-        public_identity: "Luminara".to_string(),
-        coembodiment_session_id: "session.immortal.luminara.coembody.1".to_string(),
-        admin_authenticated: true,
-        commands: vec![
-            command(
-                "cmd.possess.npc",
-                HumanImmortalAvatarCommandKind::PossessNpc,
-                "npc.ashen_mender",
-                Some(42),
-                Some(FixedVec3::from_i32s(1, 0, 0)),
-                None,
-            ),
-            command(
-                "cmd.possess.boss",
-                HumanImmortalAvatarCommandKind::PossessBoss,
-                "boss.soot_crowned_judge",
-                Some(77),
-                Some(FixedVec3::from_i32s(0, 1, 0)),
-                None,
-            ),
-            command(
-                "cmd.event.dawn_trial",
-                HumanImmortalAvatarCommandKind::RunLiveEvent,
-                "scene.ashen_bridge",
-                None,
-                None,
-                Some("event.dawn_trial"),
-            ),
-            command(
-                "cmd.grant.boon",
-                HumanImmortalAvatarCommandKind::GrantBoon,
-                "char.ashen_mender",
-                None,
-                None,
-                Some("boon.luminara.mercy"),
-            ),
-            command(
-                "cmd.grant.tattoo",
-                HumanImmortalAvatarCommandKind::GrantTattoo,
-                "char.ashen_mender",
-                None,
-                None,
-                Some("tattoo.dawn.sigils"),
-            ),
-            command(
-                "cmd.grant.title",
-                HumanImmortalAvatarCommandKind::GrantTitle,
-                "char.ashen_mender",
-                None,
-                None,
-                Some("title.lightbearer"),
-            ),
-            command(
-                "cmd.grant.power",
-                HumanImmortalAvatarCommandKind::GrantSuperPower,
-                "char.ashen_mender",
-                None,
-                None,
-                Some("power.luminara.flame"),
-            ),
-            command(
-                "cmd.promote.rank",
-                HumanImmortalAvatarCommandKind::PromoteRank,
-                "char.ashen_mender",
-                None,
-                None,
-                Some("rank.dawn_court.initiate"),
-            ),
-            command(
-                "cmd.ruling.mercy",
-                HumanImmortalAvatarCommandKind::MakeRuling,
-                "char.ashen_mender",
-                None,
-                None,
-                Some("ruling.dawn_court.mercy"),
-            ),
-        ],
-    }
-}
-
-fn command(
-    command_id: &str,
-    kind: HumanImmortalAvatarCommandKind,
-    subject_ref: &str,
-    target_body_id: Option<u32>,
-    possession_velocity: Option<FixedVec3>,
-    artifact_ref: Option<&str>,
-) -> HumanImmortalAvatarCommand {
-    HumanImmortalAvatarCommand {
-        command_id: command_id.to_string(),
-        kind,
-        subject_ref: subject_ref.to_string(),
-        target_body_id,
-        possession_velocity,
-        artifact_ref: artifact_ref.map(str::to_string),
-        summary: format!("audit {command_id}"),
-        evidence_refs: vec![format!("evidence://issue1045/{command_id}")],
-    }
-}
-
-fn coembodiment() -> ImmortalCoembodimentReadback {
-    compose_immortal_coembodiment_session(
-        &ImmortalCoembodimentPolicy::ashen_reach_defaults(),
-        &ImmortalCoembodimentSession {
-            session_id: "session.immortal.luminara.coembody.1".to_string(),
-            immortal_id: "immortal.luminara".to_string(),
-            public_identity: "Luminara".to_string(),
-            embodied_decisions: vec![
-                ImmortalEmbodiedDecision {
-                    sequence: 1,
-                    driver: ImmortalEmbodimentDriver::CalyxAi,
-                    human_admin_id: None,
-                    override_ai_routine: false,
-                    decision: decision(
-                        "signal.ai.event",
-                        ImmortalSignalKind::EventOpportunity,
-                        ImmortalActionKind::RunEvent,
-                    ),
-                },
-                ImmortalEmbodiedDecision {
-                    sequence: 2,
-                    driver: ImmortalEmbodimentDriver::HumanAdmin,
-                    human_admin_id: Some("admin.chris.immortal".to_string()),
-                    override_ai_routine: true,
-                    decision: decision(
-                        "signal.human.prayer",
-                        ImmortalSignalKind::Prayer,
-                        ImmortalActionKind::GrantEmpowerment,
-                    ),
-                },
-            ],
-        },
-    )
-    .unwrap()
-}
-
-fn decision(
-    signal_id: &str,
-    kind: ImmortalSignalKind,
-    action: ImmortalActionKind,
-) -> litd_engine::rpg::ImmortalDecisionReadback {
-    evaluate_immortal_signal(
-        &ImmortalEvaluationInput {
-            catalog: ImmortalCatalog {
-                schema: RPG_IMMORTAL_SCHEMA.to_string(),
-                catalog_id: "catalog.issue1045.immortals".to_string(),
-                immortals: vec![immortal()],
-            },
-            theme_catalog: happy_catalog(),
-            theme_rules: happy_rules(),
-            theme_input: happy_input(),
-            signal: signal(signal_id, kind, action),
-        },
-        &ImmortalRules::mud_defaults(),
-    )
-    .unwrap()
-}
-
-fn immortal() -> ImmortalDefinition {
-    ImmortalDefinition {
-        immortal_id: "immortal.luminara".to_string(),
-        display_name: "Luminara".to_string(),
-        religion_id: "religion.dawn_court".to_string(),
-        allowed_actions: vec![
-            ImmortalActionKind::GrantEmpowerment,
-            ImmortalActionKind::IssueQuest,
-            ImmortalActionKind::RunEvent,
-            ImmortalActionKind::EnforceRoleplay,
-            ImmortalActionKind::PossessMob,
-        ],
-        ward_tags: ids(&["compassion", "oathbound", "event", "possession"]),
-        lowered_agent_id: 965,
-        max_empowerment_tier: 51,
-    }
-}
-
-fn signal(id: &str, kind: ImmortalSignalKind, action: ImmortalActionKind) -> ImmortalSignal {
-    let mut tags = ids(&["compassion", "oathbound"]);
-    if action == ImmortalActionKind::RunEvent {
-        tags.push("event".to_string());
-    }
-    if action == ImmortalActionKind::PossessMob {
-        tags.push("possession".to_string());
-    }
-    ImmortalSignal {
-        signal_id: id.to_string(),
-        immortal_id: "immortal.luminara".to_string(),
-        tick: 1045,
-        kind,
-        requested_action: action,
-        strength_milli: 900,
-        rp_quality_milli: 850,
-        source_cx_id: format!("cx.issue1045.{id}"),
-        target_character_id: "char.ashen_mender".to_string(),
-        target_body_id: Some(42),
-        possession_velocity: Some(FixedVec3::from_i32s(1, 0, 0)),
-        tags,
-        evidence_refs: vec![format!("evidence://issue1045/{id}")],
-    }
-}
-
-fn ids(values: &[&str]) -> Vec<String> {
-    values.iter().map(|value| (*value).to_string()).collect()
 }
 
 fn require_bool(value: &Value, expected: bool) -> Result<(), EngineError> {
