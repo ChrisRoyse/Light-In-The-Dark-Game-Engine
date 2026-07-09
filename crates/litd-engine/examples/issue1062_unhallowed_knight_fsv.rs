@@ -17,18 +17,28 @@ use litd_engine::{
 use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
-const WORLD_BIBLE_PATH: &str = "docs/lore/ashen-reach-world-bible.md";
-const COSMOLOGY_PATH: &str = "docs/lore/ashen-reach-cosmology.md";
-const MOURNING_PATH: &str = "docs/lore/ashen-reach-peoples-mourning-legends.md";
-const CLASS_REF_PATH: &str = "docs/readme/S04-unhallowed-knight.png";
-const WEAPON_REF_PATH: &str = "docs/readme/S05-soulweapon.png";
-const GAMEPLAY_REF_PATH: &str = "docs/readme/GP16-soulknight.png";
-const PVP_REF_PATH: &str = "docs/readme/GP06-pvp.png";
-const TYPES_PATH: &str = "crates/litd-engine/src/rpg/unhallowed_knight_types.rs";
-const ABILITIES_PATH: &str = "crates/litd-engine/src/rpg/unhallowed_knight_abilities.rs";
-const POLICY_PATH: &str = "crates/litd-engine/src/rpg/unhallowed_knight.rs";
-const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/unhallowed_knight_content.rs";
-const TEST_PATH: &str = "crates/litd-engine/src/rpg/unhallowed_knight_tests.rs";
+const SOURCE_PATHS: [&str; 20] = [
+    "docs/lore/ashen-reach-world-bible.md",
+    "docs/lore/ashen-reach-cosmology.md",
+    "docs/lore/ashen-reach-peoples-mourning-legends.md",
+    "docs/readme/S04-unhallowed-knight.png",
+    "docs/readme/S05-soulweapon.png",
+    "docs/readme/GP16-soulknight.png",
+    "docs/readme/GP06-pvp.png",
+    "crates/litd-engine/src/rpg/unhallowed_knight_types.rs",
+    "crates/litd-engine/src/rpg/unhallowed_knight_abilities.rs",
+    "crates/litd-engine/src/rpg/unhallowed_knight.rs",
+    "crates/litd-engine/src/rpg/unhallowed_knight_content.rs",
+    "crates/litd-engine/src/rpg/unhallowed_knight_tests.rs",
+    "crates/litd-engine/src/rpg/abilities_types.rs",
+    "crates/litd-engine/src/rpg/abilities.rs",
+    "crates/litd-engine/src/rpg/abilities_support.rs",
+    "crates/litd-engine/src/rpg/abilities_validate.rs",
+    "crates/litd-engine/src/rpg/abilities_readback.rs",
+    "crates/litd-engine/src/rpg/abilities_content.rs",
+    "crates/litd-engine/src/rpg/abilities_tests.rs",
+    "crates/litd-engine/src/rpg/abilities_test_fixture.rs",
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -86,6 +96,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "destroyed_weapon_kill_rejected": destroyed_kill_edge(&policy, &destroyed.after_state),
     });
     require_all_edges_unchanged(&edges)?;
+    let source_readbacks = SOURCE_PATHS
+        .into_iter()
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
 
     let report = json!({
         "schema": "litd.issue1062.unhallowed_knight_fsv.v1",
@@ -94,20 +108,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault_dir": vault_dir.display().to_string(),
-            "sources": [
-                source_readback(WORLD_BIBLE_PATH)?,
-                source_readback(COSMOLOGY_PATH)?,
-                source_readback(MOURNING_PATH)?,
-                source_readback(CLASS_REF_PATH)?,
-                source_readback(WEAPON_REF_PATH)?,
-                source_readback(GAMEPLAY_REF_PATH)?,
-                source_readback(PVP_REF_PATH)?,
-                source_readback(TYPES_PATH)?,
-                source_readback(ABILITIES_PATH)?,
-                source_readback(POLICY_PATH)?,
-                source_readback(CONTENT_PATH)?,
-                source_readback(TEST_PATH)?,
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Use Synapse/computer control to read this JSON and the Calyx WAL. Compare expected_actuals to persisted class, weapon, and ability rows."
         },
         "sufficiency_argument": "The #1062 proof covers the named class slice: STR-prime evil-only Unhallowed Knight policy, irreversible soul-weapon binding, witnessed kill siphons that permanently increase weapon power, transfer of accumulated power to a new weapon, destruction wound to the master, and six original dark battle-magic abilities covering binding, soul cleave, infernal fire, plague, despair aura, and fiend summoning. Eight Calyx content rows prove class, weapon, and ability persistence. Eight edge probes prove map drift, alignment/strength drift, wrong rite, duplicate/unwitnessed kills, unpaid transfer, and destroyed-weapon siphoning fail closed.",
