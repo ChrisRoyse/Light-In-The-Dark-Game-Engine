@@ -14,16 +14,48 @@ use litd_engine::{
 use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
-const WORLD_BIBLE_PATH: &str = "docs/lore/ashen-reach-world-bible.md";
-const PANTHEON_PATH: &str = "docs/lore/ashen-reach-pantheon-factions.md";
-const IMMORTAL_REWARD_REF_PATH: &str = "docs/readme/S09-immortal-reward.png";
-const COMBAT_REF_PATH: &str = "docs/readme/GP03-combat.png";
-const PVP_REF_PATH: &str = "docs/readme/GP06-pvp.png";
-const BOSS_REF_PATH: &str = "docs/readme/GP07-boss.png";
-const TYPES_PATH: &str = "crates/litd-engine/src/rpg/skilled_rewards_types.rs";
-const POLICY_PATH: &str = "crates/litd-engine/src/rpg/skilled_rewards.rs";
-const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/skilled_rewards_content.rs";
-const TEST_PATH: &str = "crates/litd-engine/src/rpg/skilled_rewards_tests.rs";
+const SOURCE_PATHS: [&str; 40] = [
+    "docs/lore/ashen-reach-world-bible.md",
+    "docs/lore/ashen-reach-pantheon-factions.md",
+    "docs/readme/S09-immortal-reward.png",
+    "docs/readme/GP03-combat.png",
+    "docs/readme/GP06-pvp.png",
+    "docs/readme/GP07-boss.png",
+    "crates/litd-engine/examples/issue1047_skilled_rewards_fsv.rs",
+    "crates/litd-engine/src/rpg/skilled_rewards_types.rs",
+    "crates/litd-engine/src/rpg/skilled_rewards.rs",
+    "crates/litd-engine/src/rpg/skilled_rewards_content.rs",
+    "crates/litd-engine/src/rpg/skilled_rewards_tests.rs",
+    "crates/litd-engine/src/rpg/immortals_types.rs",
+    "crates/litd-engine/src/rpg/immortals.rs",
+    "crates/litd-engine/src/rpg/immortals_validate.rs",
+    "crates/litd-engine/src/rpg/immortals_content.rs",
+    "crates/litd-engine/src/rpg/immortals_tests.rs",
+    "crates/litd-engine/src/rpg/unhallowed_knight_types.rs",
+    "crates/litd-engine/src/rpg/unhallowed_knight_abilities.rs",
+    "crates/litd-engine/src/rpg/unhallowed_knight.rs",
+    "crates/litd-engine/src/rpg/unhallowed_knight_content.rs",
+    "crates/litd-engine/src/rpg/unhallowed_knight_tests.rs",
+    "crates/litd-engine/src/rpg/abilities_types.rs",
+    "crates/litd-engine/src/rpg/abilities.rs",
+    "crates/litd-engine/src/rpg/abilities_support.rs",
+    "crates/litd-engine/src/rpg/abilities_validate.rs",
+    "crates/litd-engine/src/rpg/abilities_readback.rs",
+    "crates/litd-engine/src/rpg/abilities_content.rs",
+    "crates/litd-engine/src/rpg/abilities_tests.rs",
+    "crates/litd-engine/src/rpg/abilities_test_fixture.rs",
+    "crates/litd-engine/src/rpg/combat_types.rs",
+    "crates/litd-engine/src/rpg/combat.rs",
+    "crates/litd-engine/src/rpg/combat_validate.rs",
+    "crates/litd-engine/src/rpg/combat_resolve.rs",
+    "crates/litd-engine/src/rpg/combat_readback.rs",
+    "crates/litd-engine/src/rpg/combat_content.rs",
+    "crates/litd-engine/src/rpg/combat_tests.rs",
+    "crates/litd-engine/src/rpg/infernal_boss_agents_types.rs",
+    "crates/litd-engine/src/rpg/infernal_boss_agents.rs",
+    "crates/litd-engine/src/rpg/infernal_boss_agents_content.rs",
+    "crates/litd-engine/src/rpg/infernal_boss_agents_tests.rs",
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -75,6 +107,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "insufficient_distinct_kinds_rejected": one_kind_edge(&policy),
     });
     require_all_edges_unchanged(&edges)?;
+    let source_readbacks = SOURCE_PATHS
+        .into_iter()
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
+    let source_readback_count = source_readbacks.len();
+    let source_count_for = |needle: &str| -> usize {
+        SOURCE_PATHS
+            .iter()
+            .filter(|path| path.contains(needle))
+            .count()
+    };
 
     let report = json!({
         "schema": "litd.issue1047.skilled_rewards_fsv.v1",
@@ -83,23 +126,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault_dir": vault_dir.display().to_string(),
-            "sources": [
-                source_readback(WORLD_BIBLE_PATH)?,
-                source_readback(PANTHEON_PATH)?,
-                source_readback(IMMORTAL_REWARD_REF_PATH)?,
-                source_readback(COMBAT_REF_PATH)?,
-                source_readback(PVP_REF_PATH)?,
-                source_readback(BOSS_REF_PATH)?,
-                source_readback(TYPES_PATH)?,
-                source_readback(POLICY_PATH)?,
-                source_readback(CONTENT_PATH)?,
-                source_readback(TEST_PATH)?,
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Use Synapse/computer control to read this JSON and the Calyx WAL. Compare expected_actuals to persisted skilled reward rows and verify no map/minimap/GPS grant appears."
         },
         "sufficiency_argument": "The #1047 proof evaluates one real candidate through a default skilled-play reward policy that requires measured combat/PvP/ability/boss evidence, an RP-quality input, and Immortal or system approval before any advancement or boon effect is lowered. It persists policy, ledger, and effect rows into Calyx and probes eight failure edges for map drift, low skill, low RP, duplicate evidence, unwitnessed evidence, and insufficient evidence diversity.",
         "expected_actuals": {
             "source_issue": 1047,
+            "source_readback_count": source_readback_count,
+            "skilled_reward_source_count": source_count_for("skilled_rewards"),
+            "immortal_source_count": source_count_for("immortals"),
+            "unhallowed_source_count": source_count_for("unhallowed_knight"),
+            "ability_source_count": source_count_for("abilities"),
+            "combat_source_count": source_count_for("combat"),
+            "infernal_boss_source_count": source_count_for("infernal_boss_agents"),
             "candidate_id": "candidate.skill.morvane.1",
             "character_id": "char.morvane_ash",
             "accepted": true,
@@ -141,6 +180,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "edges": edges,
     });
+    require_i64(
+        &report["expected_actuals"]["source_readback_count"],
+        SOURCE_PATHS.len() as i64,
+    )?;
     require_i64(&report["expected_actuals"]["content_rows_read_back"], 3)?;
     require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
     require_i64(&report["expected_actuals"]["lowered_artifact_count"], 3)?;
