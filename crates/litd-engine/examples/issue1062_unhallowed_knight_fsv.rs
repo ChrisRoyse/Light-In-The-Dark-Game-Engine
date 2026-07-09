@@ -6,7 +6,8 @@ use litd_engine::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
     rpg::{
-        SoulKillEvent, SoulVictimKind, SoulWeaponBindRequest, SoulWeaponTransferRequest,
+        ASHEN_REACH_UNHALLOWED_KNIGHT_POLICY_ID, RPG_UNHALLOWED_KNIGHT_SCHEMA, SoulKillEvent,
+        SoulVictimKind, SoulWeaponBindRequest, SoulWeaponRules, SoulWeaponTransferRequest,
         UNHALLOWED_KNIGHT_CLASS_ID, UnhallowedKnightCharacter, UnhallowedKnightPolicy,
         bind_soul_weapon, derive_unhallowed_knight_readback, destroy_soul_bound_weapon,
         persist_and_lower_rpg_authored_content, record_soul_weapon_kill,
@@ -40,10 +41,41 @@ const SOURCE_PATHS: [&str; 20] = [
     "crates/litd-engine/src/rpg/abilities_test_fixture.rs",
 ];
 
+fn ashen_reach_unhallowed_knight_policy() -> UnhallowedKnightPolicy {
+    UnhallowedKnightPolicy {
+        schema: RPG_UNHALLOWED_KNIGHT_SCHEMA.to_string(),
+        server_policy_id: ASHEN_REACH_UNHALLOWED_KNIGHT_POLICY_ID.to_string(),
+        source_issue: 1062,
+        class_id: UNHALLOWED_KNIGHT_CLASS_ID.to_string(),
+        display_name: "Unhallowed Knight".to_string(),
+        prime_stat: "strength".to_string(),
+        required_alignment: "evil".to_string(),
+        minimum_strength: 16,
+        built_in_map_required: false,
+        grants_map_or_minimap: false,
+        grants_gps_markers: false,
+        soul_weapon: SoulWeaponRules {
+            binding_rite_id: "rite.unhallowed.black_oath_binding".to_string(),
+            transfer_rite_id: "rite.unhallowed.iron_to_iron_transfer".to_string(),
+            soul_resource_id: "resource.siphoned_souls".to_string(),
+            every_life_claimed_strengthens: true,
+            accumulated_power_transferable: true,
+            destroying_weapon_wounds_master: true,
+            initial_power_milli: 350,
+            power_per_soul_milli: 25,
+            maximum_power_milli: 1000,
+            transfer_efficiency_milli: 900,
+            destruction_wound_milli: 300,
+            grants_map_or_minimap: false,
+            grants_gps_markers: false,
+        },
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1062_unhallowed_knight")?;
-    let policy = UnhallowedKnightPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_unhallowed_knight_policy();
     let class_readback = derive_unhallowed_knight_readback(&policy)?;
     let bound = bind_soul_weapon(&policy, &character(), &bind_request())?;
     let first_kill = record_soul_weapon_kill(&policy, &bound.after_state, &kill("kill.pvp.1", 3))?;

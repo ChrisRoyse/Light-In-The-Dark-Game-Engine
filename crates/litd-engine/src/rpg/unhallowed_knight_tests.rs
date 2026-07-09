@@ -10,17 +10,18 @@ use crate::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
         SoulKillEvent, SoulVictimKind, SoulWeaponBindRequest, SoulWeaponTransferRequest,
-        UNHALLOWED_KNIGHT_CLASS_ID, UnhallowedKnightCharacter, UnhallowedKnightPolicy,
-        bind_soul_weapon, derive_unhallowed_knight_readback, destroy_soul_bound_weapon,
+        UNHALLOWED_KNIGHT_CLASS_ID, UnhallowedKnightCharacter, bind_soul_weapon,
+        derive_unhallowed_knight_readback, destroy_soul_bound_weapon,
         persist_and_lower_rpg_authored_content, record_soul_weapon_kill,
         transfer_soul_weapon_power, unhallowed_knight_content_records,
         validate_rpg_authored_content_records, validate_unhallowed_knight_policy,
     },
+    rpg_unhallowed_knight_test_fixture::ashen_reach_unhallowed_knight_policy,
 };
 
 #[test]
 fn issue1062_defaults_define_evil_strength_soul_weapon_class() {
-    let policy = UnhallowedKnightPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_unhallowed_knight_policy();
     let readback = derive_unhallowed_knight_readback(&policy).unwrap();
 
     assert_eq!(readback.class_id, UNHALLOWED_KNIGHT_CLASS_ID);
@@ -38,7 +39,7 @@ fn issue1062_defaults_define_evil_strength_soul_weapon_class() {
 
 #[test]
 fn issue1062_every_witnessed_kill_permanently_grows_bound_weapon() {
-    let policy = UnhallowedKnightPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_unhallowed_knight_policy();
     let bound = bind_soul_weapon(&policy, &character(), &bind_request()).unwrap();
     let first = record_soul_weapon_kill(&policy, &bound.after_state, &kill("kill.1", 3)).unwrap();
     let second = record_soul_weapon_kill(&policy, &first.after_state, &kill("kill.2", 1)).unwrap();
@@ -54,7 +55,7 @@ fn issue1062_every_witnessed_kill_permanently_grows_bound_weapon() {
 
 #[test]
 fn issue1062_accumulated_power_transfers_to_another_weapon() {
-    let policy = UnhallowedKnightPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_unhallowed_knight_policy();
     let bound = bind_soul_weapon(&policy, &character(), &bind_request()).unwrap();
     let grown = record_soul_weapon_kill(&policy, &bound.after_state, &kill("kill.1", 4)).unwrap();
     let transfer =
@@ -76,7 +77,7 @@ fn issue1062_accumulated_power_transfers_to_another_weapon() {
 
 #[test]
 fn issue1062_destroying_bound_weapon_wounds_master() {
-    let policy = UnhallowedKnightPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_unhallowed_knight_policy();
     let bound = bind_soul_weapon(&policy, &character(), &bind_request()).unwrap();
     let grown = record_soul_weapon_kill(&policy, &bound.after_state, &kill("kill.1", 5)).unwrap();
     let destroyed =
@@ -90,7 +91,7 @@ fn issue1062_destroying_bound_weapon_wounds_master() {
 
 #[test]
 fn issue1062_persists_class_weapon_and_abilities_as_calyx_content() {
-    let policy = UnhallowedKnightPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_unhallowed_knight_policy();
     let records = unhallowed_knight_content_records(&policy).unwrap();
     let validation = validate_rpg_authored_content_records(&records).unwrap();
     let (store, _database, _vault) = content_store("unhallowed");
@@ -150,7 +151,7 @@ fn issue1062_persists_class_weapon_and_abilities_as_calyx_content() {
 
 #[test]
 fn issue1062_fails_closed_on_alignment_strength_duplicate_and_map_drift() {
-    let policy = UnhallowedKnightPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_unhallowed_knight_policy();
 
     let mut good = character();
     good.alignment = "neutral".to_string();

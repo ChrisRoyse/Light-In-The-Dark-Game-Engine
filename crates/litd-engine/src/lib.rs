@@ -209,6 +209,9 @@ mod rpg_themes_tests;
 #[path = "rpg/undeath_tests.rs"]
 mod rpg_undeath_tests;
 #[cfg(test)]
+#[path = "rpg/unhallowed_knight_test_fixture.rs"]
+mod rpg_unhallowed_knight_test_fixture;
+#[cfg(test)]
 #[path = "rpg/unhallowed_knight_tests.rs"]
 mod rpg_unhallowed_knight_tests;
 #[cfg(test)]

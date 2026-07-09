@@ -16,16 +16,17 @@ use crate::{
     rpg::{
         InfernalAccessPolicy, InfernalAttritionPolicy, InfernalBossAgentPolicy,
         InfernalDeepsPackagePolicy, InfernalRelicVaultPolicy, InfernalZonePolicy, UndeathPolicy,
-        UnhallowedKnightPolicy, WitheringRaidPathPolicy, ability_content_records,
-        derive_infernal_deeps_package, infernal_access_content_records,
-        infernal_attrition_content_records, infernal_deeps_content_records,
-        infernal_zone_content_records, persist_and_lower_rpg_authored_content,
-        race_spec_content_records, rpg_authored_payload_without_nulls, theme_content_records,
+        WitheringRaidPathPolicy, ability_content_records, derive_infernal_deeps_package,
+        infernal_access_content_records, infernal_attrition_content_records,
+        infernal_deeps_content_records, infernal_zone_content_records,
+        persist_and_lower_rpg_authored_content, race_spec_content_records,
+        rpg_authored_payload_without_nulls, theme_content_records,
         unhallowed_knight_content_records, validate_rpg_authored_content_records,
     },
     rpg_abilities_test_fixture::happy_catalog as happy_ability_catalog,
     rpg_race_specs_test_fixture::human_race_spec,
     rpg_themes_test_fixture::{happy_catalog, happy_rules},
+    rpg_unhallowed_knight_test_fixture::ashen_reach_unhallowed_knight_policy,
 };
 
 #[test]
@@ -213,7 +214,7 @@ fn issue1455_ability_catalog_records_are_authored() {
 #[test]
 fn issue1455_unhallowed_knight_records_are_authored() {
     let records =
-        unhallowed_knight_content_records(&UnhallowedKnightPolicy::ashen_reach_defaults()).unwrap();
+        unhallowed_knight_content_records(&ashen_reach_unhallowed_knight_policy()).unwrap();
     let validation = validate_rpg_authored_content_records(&records).unwrap();
     let (store, _vault) = content_store("unhallowed-knight");
     let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
