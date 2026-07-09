@@ -3075,6 +3075,7 @@ dependencies = [
 name = "litd-engine"
 version = "0.0.1"
 dependencies = [
+ "bincode_reloaded",
  "bytemuck",
  "calyx-anneal",
  "calyx-assay",

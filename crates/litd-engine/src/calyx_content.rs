@@ -11,9 +11,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+pub use crate::calyx_content_a37_admission::{
+    EngineContentA37AdmissionReadback, EngineContentA37AdmissionRef,
+    EngineContentA37AdmissionReport, read_engine_content_a37_admission,
+};
 pub use crate::calyx_content_assay::{
     ENGINE_CALYX_CONTENT_ASSAY_SCHEMA, EngineContentAssayReadback, EngineContentAssayReport,
     read_engine_content_assay, store_engine_content_assay,
+    store_engine_content_assay_with_a37_admission,
 };
 pub use crate::calyx_content_measurement::{
     ENGINE_CALYX_CONTENT_MEASUREMENT_SCHEMA, EngineContentMeasurementConfig,

@@ -4,16 +4,14 @@ use std::{
 };
 
 use calyx_assay::{A37_DIVERSITY_GATE_PASSED, MIN_ASSAY_SAMPLES};
-use calyx_core::{Anchor, AnchorKind, AnchorValue, SlotId, SlotVector};
-use calyx_registry::{
-    CapabilitySignalKind, LensRuntime, audit_vault_registry_contracts, load_vault_panel_state,
-    signal_kind_from_spec,
-};
+use calyx_core::{Anchor, AnchorKind, AnchorValue};
+use calyx_registry::audit_vault_registry_contracts;
 use litd_engine::{
     calyx_content::{
-        EngineCalyxContentError, EngineCalyxContentStore, EngineContentKind,
-        EngineContentMeasurementConfig, EngineContentRecord, EngineContentSource,
-        read_engine_content_assay, store_engine_content_assay,
+        EngineCalyxContentError, EngineCalyxContentStore, EngineContentA37AdmissionRef,
+        EngineContentKind, EngineContentMeasurementConfig, EngineContentRecord,
+        EngineContentSource, read_engine_content_assay, store_engine_content_assay,
+        store_engine_content_assay_with_a37_admission,
     },
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
@@ -22,6 +20,10 @@ use serde_json::{Value, json};
 
 #[path = "issue1456_engine_content_measurement_fsv/fixture.rs"]
 mod fixture;
+#[path = "issue1456_engine_content_measurement_fsv/issue1479.rs"]
+mod issue1479;
+#[path = "issue1456_engine_content_measurement_fsv/roster.rs"]
+mod roster;
 
 const REAL_PANEL_VAULT: &str = r"C:\calyx\vaults\01KW55180E4DJ22F61AYQRNZS3";
 
@@ -57,9 +59,16 @@ fn run_happy() -> Result<(), Box<dyn std::error::Error>> {
         readbacks.push(store.put_content(&record)?);
     }
     let first = store.get_content_for_editor(EngineContentKind::Story, "story-issue1456-00")?;
-    let assay_gate = content_assay_gate_summary(&database, &readbacks, &labels)?;
+    let admission_ref = issue1479::admission_ref_from_env();
+    let assay_gate =
+        content_assay_gate_summary(&database, &readbacks, &labels, admission_ref.as_ref())?;
     let assay_gate_satisfied = assay_gate["passed"].as_bool().unwrap_or(false);
-    let roster = measured_real_roster(&real_panel_vault, &first)?;
+    let roster = roster::measured_real_roster(&real_panel_vault, &first)?;
+    let exact_roster_gate_passed = issue1479::exact_sparse_multi_roster_gate_passed(
+        &assay_gate,
+        &roster,
+        first.measurement.measured_learned_lenses,
+    );
     let sub_ten = sub_ten_edge(&database)?;
     let sub_ten_fails_closed = sub_ten_edge_passed(&sub_ten);
     let report = json!({
@@ -71,16 +80,17 @@ fn run_happy() -> Result<(), Box<dyn std::error::Error>> {
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "engine_vault_dir": vault_dir.display().to_string(),
             "real_panel_vault": real_panel_vault.display().to_string(),
-            "measurement_policy": "vault_cpu_explicit_dense_onnx",
+            "measurement_policy": "vault_cpu_explicit_text_learned_roster",
+            "a37_admission": issue1479::admission_config_summary(admission_ref.as_ref()),
             "manual_gate": "Manual Synapse FSV must read this report, the latest manifest, and the persisted Aster rows under engine_vault_dir; command success alone is not proof."
         },
-        "sufficiency_argument": "The minimal sufficient labeled corpus is MIN_ASSAY_SAMPLES=50 because Calyx ensemble_card fails closed below that count. The run uses 25 positive and 25 negative known-I/O records plus a real loaded constellation-24 panel derived from frozen vault artifacts. A37 phase-exit is satisfied only when the assay row persists with gate_passed or when diagnostic_only is refused before persistence.",
+        "sufficiency_argument": "The minimal sufficient labeled corpus is MIN_ASSAY_SAMPLES=50 because Calyx ensemble_card fails closed below that count. The run uses 25 positive and 25 negative known-I/O records plus a real loaded constellation-24 panel derived from frozen vault artifacts. A37 phase-exit is satisfied only when the exact measured sparse/multi roster is assayed with gate_passed or an exact-roster DB/template-native admission is read back.",
         "registry_contract_audit": {
             "checked_count": registry_audit.checked_count,
             "valid": registry_audit.valid,
             "diff_count": registry_audit.diffs.len()
         },
-        "content_readback": content_readback_summary(&first, &roster),
+        "content_readback": roster::content_readback_summary(&first, &roster),
         "assay_gate": assay_gate,
         "edges": {
             "sub_ten_panel": sub_ten,
@@ -94,12 +104,16 @@ fn run_happy() -> Result<(), Box<dyn std::error::Error>> {
             "all_measured_slots_non_absent": roster.iter().all(|row| row["vector"]["kind"] != "absent"),
             "synthetic_testpass_anchor_dropped": first.measurement.dropped_synthetic_anchor_count >= 1 && first.constellation.anchors.is_empty(),
             "a37_gate_satisfied": assay_gate_satisfied,
+            "exact_sparse_multi_roster_gate_passed": exact_roster_gate_passed,
             "sub_ten_fails_closed": sub_ten_fails_closed,
         }
     });
     let readback = run.write_report(&report)?;
     if !assay_gate_satisfied {
         return Err("A37 gate was neither persisted gate_passed nor refused fail-closed".into());
+    }
+    if !exact_roster_gate_passed {
+        return Err("exact sparse/multi A37 roster was not assayed with gate_passed".into());
     }
     println!(
         "ISSUE1456_CONTENT_MEASUREMENT_FSV report={} sha256={} samples={} measured_lenses={} a37_gate_satisfied={} vault={}",
@@ -153,9 +167,16 @@ fn content_assay_gate_summary(
     database: &EngineCalyxDatabase,
     readbacks: &[litd_engine::calyx_content::EngineContentConstellationReadback],
     labels: &[bool],
+    admission: Option<&EngineContentA37AdmissionRef>,
 ) -> Result<Value, EngineCalyxContentError> {
     let assay_id = "issue1456-real-panel-content-assay";
-    match store_engine_content_assay(database, assay_id, readbacks, labels) {
+    let result = match admission {
+        Some(admission) => store_engine_content_assay_with_a37_admission(
+            database, assay_id, readbacks, labels, admission,
+        ),
+        None => store_engine_content_assay(database, assay_id, readbacks, labels),
+    };
+    match result {
         Ok(stored) => {
             let assay = read_engine_content_assay(database, assay_id)?;
             let gate = &assay.report.ensemble.a37_diversity;
@@ -163,9 +184,20 @@ fn content_assay_gate_summary(
                 && gate.family_span_pass
                 && gate.redundancy_bound_pass
                 && gate.no_collapse_pass;
+            let db_admission_passed =
+                assay
+                    .report
+                    .a37_admission
+                    .as_ref()
+                    .is_some_and(|admission| {
+                        admission.readback_matches
+                            && admission.report.status == A37_DIVERSITY_GATE_PASSED
+                            && admission.report.gate_passed
+                    });
+            let accepted = gate_passed || db_admission_passed;
             Ok(json!({
-                "passed": gate_passed && stored.database.sha256 == assay.database.sha256,
-                "outcome": "gate_passed_persisted",
+                "passed": accepted && stored.database.sha256 == assay.database.sha256,
+                "outcome": if db_admission_passed { "db_native_a37_admission_persisted" } else { "gate_passed_persisted" },
                 "stored_row_sha256": stored.database.sha256,
                 "read_row_sha256": assay.database.sha256,
                 "row_id": assay.database.id,
@@ -175,6 +207,10 @@ fn content_assay_gate_summary(
                 "negative_count": assay.report.negative_count,
                 "measured_learned_lenses": assay.report.measured_learned_lenses,
                 "assayed_dense_lenses": assay.report.assayed_dense_lenses,
+                "assayed_lens_count": assay.report.assayed_lens_count,
+                "assayed_lenses": assay.report.assayed_lenses,
+                "a37_gate_source": assay.report.a37_gate_source,
+                "a37_admission": assay.report.a37_admission,
                 "sufficiency_state": assay.report.sufficiency_state,
                 "ensemble_sufficient": assay.report.ensemble.sufficient,
                 "panel_bits": assay.report.ensemble.panel_bits,
@@ -202,17 +238,14 @@ fn content_assay_gate_summary(
                 "row_absent_after_failure": row_absent_after_failure
             }))
         }
-        Err(EngineCalyxContentError::Measurement { phase, reason })
-            if phase == "assay" && reason.contains("dense-only surrogate") =>
-        {
+        Err(EngineCalyxContentError::Measurement { phase, reason }) if phase == "a37_admission" => {
             let row_absent_after_failure = matches!(
                 read_engine_content_assay(database, assay_id),
                 Err(EngineCalyxContentError::Persistence(_))
             );
             Ok(json!({
-                "passed": row_absent_after_failure
-                    && reason.contains("exact sparse/multi A37 admission is required"),
-                "outcome": "dense_only_surrogate_failed_closed",
+                "passed": row_absent_after_failure,
+                "outcome": "a37_admission_failed_closed",
                 "phase": phase,
                 "reason": reason,
                 "row_absent_after_failure": row_absent_after_failure
@@ -257,124 +290,6 @@ fn content_record(index: usize, positive: bool) -> EngineContentRecord {
             confidence: 1.0,
         }],
     }
-}
-
-fn content_readback_summary(
-    readback: &litd_engine::calyx_content::EngineContentConstellationReadback,
-    roster: &[Value],
-) -> Value {
-    json!({
-        "row_id": readback.database.id,
-        "row_key": readback.database.row_key,
-        "row_sha256": readback.database.sha256,
-        "graph_rows": readback.database.graph_rows,
-        "cx_id": readback.cx_id,
-        "modality": format!("{:?}", readback.constellation.modality),
-        "ungrounded": readback.constellation.flags.ungrounded,
-        "degraded": readback.constellation.flags.degraded,
-        "persisted_anchor_count": readback.constellation.anchors.len(),
-        "measurement": readback.measurement,
-        "measured_real_roster": roster,
-    })
-}
-
-fn measured_real_roster(
-    panel_vault: &Path,
-    readback: &litd_engine::calyx_content::EngineContentConstellationReadback,
-) -> Result<Vec<Value>, EngineCalyxContentError> {
-    let state = load_vault_panel_state(panel_vault).map_err(|error| {
-        EngineCalyxContentError::Measurement {
-            phase: "fsv.load_panel".to_string(),
-            reason: format!("{}: {}", error.code, error.message),
-        }
-    })?;
-    let mut roster = Vec::new();
-    for slot_id in &readback.measurement.measured_slot_ids {
-        let slot_id = SlotId::new(*slot_id);
-        let slot = state
-            .panel
-            .slots
-            .iter()
-            .find(|slot| slot.slot_id == slot_id)
-            .ok_or_else(|| EngineCalyxContentError::Measurement {
-                phase: "fsv.roster".to_string(),
-                reason: format!("missing measured slot {}", slot_id.get()),
-            })?;
-        let spec = state.registry.lens_spec(slot.lens_id).ok_or_else(|| {
-            EngineCalyxContentError::Measurement {
-                phase: "fsv.roster".to_string(),
-                reason: format!("missing LensSpec for slot {}", slot_id.get()),
-            }
-        })?;
-        roster.push(json!({
-            "slot_id": slot_id.get(),
-            "slot_key": slot.slot_key.key(),
-            "lens_id": slot.lens_id.to_string(),
-            "lens_name": spec.name,
-            "signal_kind": format!("{:?}", signal_kind_from_spec(spec)),
-            "is_learned_encoder": signal_kind_from_spec(spec) == CapabilitySignalKind::LearnedEncoder,
-            "runtime": runtime_label(&spec.runtime),
-            "shape": format!("{:?}", slot.shape),
-            "vector": readback.constellation.slots.get(&slot_id).map(slot_vector_summary).unwrap_or_else(|| json!({"kind": "missing"})),
-            "non_dense_full_vector": non_dense_full_vector_metadata(&readback.constellation.metadata, slot_id)
-        }));
-    }
-    Ok(roster)
-}
-
-fn non_dense_full_vector_metadata(
-    metadata: &std::collections::BTreeMap<String, String>,
-    slot_id: SlotId,
-) -> Value {
-    let prefix = format!("non_dense_slot_{}", slot_id.get());
-    let mut out = serde_json::Map::new();
-    for key in [
-        "kind",
-        "full_sha256",
-        "full_bytes",
-        "dim",
-        "full_entries",
-        "stored_preview_entries",
-        "token_dim",
-        "full_tokens",
-        "full_floats",
-        "stored_preview_tokens",
-    ] {
-        let metadata_key = format!("{prefix}_{key}");
-        if let Some(value) = metadata.get(&metadata_key) {
-            out.insert(key.to_string(), json!(value));
-        }
-    }
-    Value::Object(out)
-}
-
-fn slot_vector_summary(vector: &SlotVector) -> Value {
-    match vector {
-        SlotVector::Dense { dim, data } => json!({
-            "kind": "dense",
-            "dim": dim,
-            "len": data.len(),
-            "finite": data.iter().all(|value| value.is_finite()),
-            "l2": data.iter().map(|value| value * value).sum::<f32>().sqrt()
-        }),
-        SlotVector::Sparse { entries, .. } => json!({
-            "kind": "sparse",
-            "entries": entries.len()
-        }),
-        SlotVector::Multi { token_dim, tokens } => json!({
-            "kind": "multi",
-            "token_dim": token_dim,
-            "tokens": tokens.len()
-        }),
-        SlotVector::Absent { reason } => json!({
-            "kind": "absent",
-            "reason": format!("{:?}", reason)
-        }),
-    }
-}
-
-fn runtime_label(runtime: &LensRuntime) -> String {
-    format!("{runtime:?}")
 }
 
 fn sub_ten_edge(database: &EngineCalyxDatabase) -> Result<Value, EngineCalyxContentError> {

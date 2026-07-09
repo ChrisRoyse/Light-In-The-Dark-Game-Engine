@@ -14,6 +14,7 @@ pub mod calyx_asset_intelligence;
 pub mod calyx_asset_pipeline;
 pub mod calyx_backend;
 pub mod calyx_content;
+mod calyx_content_a37_admission;
 mod calyx_content_assay;
 mod calyx_content_measurement;
 mod calyx_content_measurement_panel;

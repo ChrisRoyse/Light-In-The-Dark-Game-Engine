@@ -12,6 +12,13 @@ use crate::{
         ENGINE_CALYX_CONTENT_MEASUREMENT_SCHEMA, EngineCalyxContentError,
         EngineContentConstellationReadback,
     },
+    calyx_content_a37_admission::{
+        EngineContentA37AdmissionReadback, EngineContentA37AdmissionRef,
+        read_engine_content_a37_admission, validate_engine_content_a37_admission_report,
+    },
+    calyx_content_vectors::{
+        ContentAssayVector, dense_assay_vector, non_dense_assay_vector_from_metadata,
+    },
     calyx_persistence::{
         EngineCalyxDatabase, EngineCalyxDatabaseReadback, EngineCalyxRecord, EngineCalyxRecordKind,
     },
@@ -31,11 +38,31 @@ pub struct EngineContentAssayReport {
     pub panel_version: u32,
     pub measured_learned_lenses: usize,
     pub assayed_dense_lenses: usize,
+    #[serde(default)]
+    pub assayed_lens_count: usize,
     pub measured_slot_ids: Vec<u16>,
     pub assayed_slot_ids: Vec<u16>,
     pub assayed_lens_names: Vec<String>,
+    #[serde(default)]
+    pub assayed_lenses: Vec<EngineContentAssayLensReport>,
+    #[serde(default)]
+    pub a37_gate_source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub a37_admission: Option<EngineContentA37AdmissionReadback>,
     pub sufficiency_state: String,
     pub ensemble: EnsembleCard,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EngineContentAssayLensReport {
+    pub slot_id: u16,
+    pub lens_name: String,
+    pub source_vector_kind: String,
+    pub source_dim: u32,
+    pub source_count: usize,
+    pub assay_projection: String,
+    pub assay_dim: usize,
+    pub assay_vector_sha256: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -51,9 +78,33 @@ pub fn store_engine_content_assay(
     readbacks: &[EngineContentConstellationReadback],
     labels: &[bool],
 ) -> Result<EngineContentAssayReadback, EngineCalyxContentError> {
+    store_engine_content_assay_inner(database, assay_id, readbacks, labels, None)
+}
+
+pub fn store_engine_content_assay_with_a37_admission(
+    database: &EngineCalyxDatabase,
+    assay_id: &str,
+    readbacks: &[EngineContentConstellationReadback],
+    labels: &[bool],
+    admission: &EngineContentA37AdmissionRef,
+) -> Result<EngineContentAssayReadback, EngineCalyxContentError> {
+    store_engine_content_assay_inner(database, assay_id, readbacks, labels, Some(admission))
+}
+
+fn store_engine_content_assay_inner(
+    database: &EngineCalyxDatabase,
+    assay_id: &str,
+    readbacks: &[EngineContentConstellationReadback],
+    labels: &[bool],
+    admission: Option<&EngineContentA37AdmissionRef>,
+) -> Result<EngineContentAssayReadback, EngineCalyxContentError> {
     validate_assay_id(assay_id)?;
     validate_samples(readbacks, labels)?;
-    let lenses = ensemble_lenses(readbacks)?;
+    let assayed = ensemble_lenses(readbacks)?;
+    let lenses = assayed
+        .iter()
+        .map(|lens| lens.input.clone())
+        .collect::<Vec<_>>();
     let config = EnsembleConfig {
         source: format!("engine_content_assay:{assay_id}"),
         ..EnsembleConfig::default()
@@ -67,8 +118,29 @@ pub fn store_engine_content_assay(
             ),
         }
     })?;
-    validate_a37_gate(&ensemble)?;
     let first = &readbacks[0].measurement;
+    let (a37_gate_source, a37_admission) = match validate_a37_gate(&ensemble) {
+        Ok(()) => ("single_anchor_ensemble".to_string(), None),
+        Err(error) => match admission {
+            Some(admission) => (
+                "db_native_multi_anchor_admission".to_string(),
+                Some(read_engine_content_a37_admission(
+                    admission,
+                    &first.measured_slot_ids,
+                    &first.measured_lens_names,
+                )?),
+            ),
+            None => return Err(error),
+        },
+    };
+    let assayed_lenses = assayed
+        .iter()
+        .map(|lens| lens.report.clone())
+        .collect::<Vec<_>>();
+    let assayed_dense_lenses = assayed_lenses
+        .iter()
+        .filter(|lens| lens.source_vector_kind == "dense")
+        .count();
     let report = EngineContentAssayReport {
         schema: ENGINE_CALYX_CONTENT_ASSAY_SCHEMA.to_string(),
         assay_id: assay_id.to_string(),
@@ -82,10 +154,14 @@ pub fn store_engine_content_assay(
         panel_source: first.panel_source.clone(),
         panel_version: first.panel_version,
         measured_learned_lenses: first.measured_learned_lenses,
-        assayed_dense_lenses: lenses.len(),
+        assayed_dense_lenses,
+        assayed_lens_count: lenses.len(),
         measured_slot_ids: first.measured_slot_ids.clone(),
         assayed_slot_ids: lenses.iter().map(|lens| lens.slot.get()).collect(),
         assayed_lens_names: lenses.iter().map(|lens| lens.name.clone()).collect(),
+        assayed_lenses,
+        a37_gate_source,
+        a37_admission,
         sufficiency_state: "measured".to_string(),
         ensemble,
     };
@@ -99,8 +175,11 @@ pub fn store_engine_content_assay(
             "assay_id": assay_id,
             "sample_count": report.sample_count,
             "assayed_dense_lenses": report.assayed_dense_lenses,
+            "assayed_lens_count": report.assayed_lens_count,
             "sufficient": report.ensemble.sufficient,
             "a37_status": report.ensemble.a37_diversity.status,
+            "a37_gate_source": report.a37_gate_source,
+            "a37_admission_row_sha256": report.a37_admission.as_ref().map(|admission| admission.value_sha256.clone()),
             "a37_no_collapse_pass": report.ensemble.a37_diversity.no_collapse_pass,
             "a37_keep_count": report.ensemble.keep_count,
             "a37_park_count": report.ensemble.park_count
@@ -122,7 +201,7 @@ pub fn read_engine_content_assay(
 
 fn ensemble_lenses(
     readbacks: &[EngineContentConstellationReadback],
-) -> Result<Vec<EnsembleLensInput>, EngineCalyxContentError> {
+) -> Result<Vec<AssayedLens>, EngineCalyxContentError> {
     let first = &readbacks[0];
     let measured = first
         .measurement
@@ -131,37 +210,42 @@ fn ensemble_lenses(
         .zip(first.measurement.measured_lens_names.iter())
         .collect::<Vec<_>>();
     let mut lenses = Vec::new();
-    let mut non_dense_slots = Vec::new();
     for (slot_id, lens_name) in measured {
         let slot = SlotId::new(*slot_id);
         let rows = readbacks
             .iter()
-            .map(|readback| dense_row(readback, slot))
+            .map(|readback| assay_row(readback, slot))
             .collect::<Result<Vec<_>, _>>()?;
-        if rows.iter().all(|row| row.is_some()) {
-            lenses.push(EnsembleLensInput::new(
+        let first_row = rows
+            .first()
+            .ok_or_else(|| EngineCalyxContentError::Measurement {
+                phase: "assay".to_string(),
+                reason: format!("slot {} has no assay rows", slot.get()),
+            })?;
+        let report = EngineContentAssayLensReport {
+            slot_id: slot.get(),
+            lens_name: lens_name.clone(),
+            source_vector_kind: first_row.source_vector_kind.clone(),
+            source_dim: first_row.source_dim,
+            source_count: first_row.source_count,
+            assay_projection: first_row.assay_projection.clone(),
+            assay_dim: first_row.assay_dim,
+            assay_vector_sha256: first_row.assay_vector_sha256.clone(),
+        };
+        lenses.push(AssayedLens {
+            input: EnsembleLensInput::new(
                 lens_name.clone(),
                 slot,
-                rows.into_iter().flatten().collect(),
-            ));
-        } else {
-            non_dense_slots.push(format!("{}:{lens_name}", slot.get()));
-        }
-    }
-    if !non_dense_slots.is_empty() {
-        return Err(EngineCalyxContentError::Measurement {
-            phase: "assay".to_string(),
-            reason: format!(
-                "A37 content assay refused dense-only surrogate: measured roster contains non-dense learned slots [{}]; exact sparse/multi A37 admission is required",
-                non_dense_slots.join(", ")
+                rows.into_iter().map(|row| row.vector).collect(),
             ),
+            report,
         });
     }
     if lenses.len() < first.measurement.min_learned_lenses {
         return Err(EngineCalyxContentError::Measurement {
             phase: "assay".to_string(),
             reason: format!(
-                "content assay requires at least {} dense measured learned lenses; got {}",
+                "content assay requires at least {} measured learned lenses; got {}",
                 first.measurement.min_learned_lenses,
                 lenses.len()
             ),
@@ -170,13 +254,21 @@ fn ensemble_lenses(
     Ok(lenses)
 }
 
-fn dense_row(
+#[derive(Clone)]
+struct AssayedLens {
+    input: EnsembleLensInput,
+    report: EngineContentAssayLensReport,
+}
+
+fn assay_row(
     readback: &EngineContentConstellationReadback,
     slot: SlotId,
-) -> Result<Option<Vec<f32>>, EngineCalyxContentError> {
+) -> Result<ContentAssayVector, EngineCalyxContentError> {
     match readback.constellation.slots.get(&slot) {
-        Some(SlotVector::Dense { data, .. }) => Ok(Some(data.clone())),
-        Some(SlotVector::Sparse { .. } | SlotVector::Multi { .. }) => Ok(None),
+        Some(SlotVector::Dense { dim, data }) => dense_assay_vector(*dim, data),
+        Some(SlotVector::Sparse { .. } | SlotVector::Multi { .. }) => {
+            non_dense_assay_vector_from_metadata(&readback.constellation.metadata, slot)
+        }
         Some(SlotVector::Absent { .. }) => Err(EngineCalyxContentError::Measurement {
             phase: "assay".to_string(),
             reason: format!("measured slot {} is absent in {}", slot.get(), readback.id),
@@ -272,12 +364,40 @@ fn parse_assay_readback(
     if report.sufficiency_state != "measured" {
         return invalid_assay("sufficiency_state", "assay sufficiency was not measured");
     }
-    validate_a37_gate(&report.ensemble)?;
+    validate_report_a37_gate(&report)?;
     Ok(EngineContentAssayReadback {
         schema: ENGINE_CALYX_CONTENT_ASSAY_SCHEMA.to_string(),
         database,
         report,
     })
+}
+
+fn validate_report_a37_gate(
+    report: &EngineContentAssayReport,
+) -> Result<(), EngineCalyxContentError> {
+    if report.a37_gate_source == "db_native_multi_anchor_admission" {
+        let admission =
+            report
+                .a37_admission
+                .as_ref()
+                .ok_or_else(|| EngineCalyxContentError::Measurement {
+                    phase: "a37_admission".to_string(),
+                    reason: "content assay declares DB-native A37 admission without readback"
+                        .to_string(),
+                })?;
+        if !admission.readback_matches {
+            return Err(EngineCalyxContentError::Measurement {
+                phase: "a37_admission".to_string(),
+                reason: "DB-native A37 admission readback did not match".to_string(),
+            });
+        }
+        return validate_engine_content_a37_admission_report(
+            &admission.report,
+            &report.measured_slot_ids,
+            &report.assayed_lens_names,
+        );
+    }
+    validate_a37_gate(&report.ensemble)
 }
 
 fn validate_a37_gate(ensemble: &EnsembleCard) -> Result<(), EngineCalyxContentError> {
