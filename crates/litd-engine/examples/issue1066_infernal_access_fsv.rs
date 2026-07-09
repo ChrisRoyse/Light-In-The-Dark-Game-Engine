@@ -1,5 +1,9 @@
+#[path = "fixtures/issue1066_infernal_access_fixture.rs"]
+mod issue1066_infernal_access_fixture;
+
 use std::fs;
 
+use issue1066_infernal_access_fixture::ashen_reach_infernal_access_policy;
 use litd_engine::{
     EngineError,
     calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
@@ -26,9 +30,12 @@ const TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_types.rs";
 const POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_access.rs";
 const VALIDATE_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_validate.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_content.rs";
+const TEST_FIXTURE_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_test_fixture.rs";
+const EXAMPLE_FIXTURE_PATH: &str =
+    "crates/litd-engine/examples/fixtures/issue1066_infernal_access_fixture.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_tests.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1066_infernal_access_fsv.rs";
-const SOURCE_PATHS: [&str; 13] = [
+const SOURCE_PATHS: [&str; 15] = [
     WORLD_BIBLE_PATH,
     COSMOLOGY_PATH,
     GAZETTEER_PATH,
@@ -38,6 +45,8 @@ const SOURCE_PATHS: [&str; 13] = [
     POLICY_PATH,
     VALIDATE_PATH,
     CONTENT_PATH,
+    TEST_FIXTURE_PATH,
+    EXAMPLE_FIXTURE_PATH,
     TEST_PATH,
     EXAMPLE_PATH,
     "crates/litd-engine/src/rpg/map_access.rs",
@@ -47,7 +56,7 @@ const SOURCE_PATHS: [&str; 13] = [
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1066_infernal_access")?;
-    let policy = InfernalAccessPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_infernal_access_policy();
     validate_infernal_access_policy(&policy)?;
     let records = infernal_access_content_records(&policy)?;
     let vault_dir = run.artifact_dir("calyx-vault")?;
@@ -200,53 +209,65 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "edges": edges,
     });
-    require_i64(
+    require_eq(
         &report["expected_actuals"]["source_readback_count"],
-        SOURCE_PATHS.len() as i64,
+        json!(SOURCE_PATHS.len()),
     )?;
-    require_i64(&report["expected_actuals"]["reference_source_count"], 5)?;
-    require_i64(&report["expected_actuals"]["access_source_count"], 6)?;
-    require_i64(&report["expected_actuals"]["map_access_source_count"], 2)?;
-    require_i64(&report["expected_actuals"]["calyx_content_rows"], 7)?;
-    require_i64(
+    require_eq(
+        &report["expected_actuals"]["reference_source_count"],
+        json!(5),
+    )?;
+    require_eq(&report["expected_actuals"]["access_source_count"], json!(8))?;
+    require_eq(
+        &report["expected_actuals"]["map_access_source_count"],
+        json!(2),
+    )?;
+    require_eq(&report["expected_actuals"]["calyx_content_rows"], json!(7))?;
+    require_eq(
         &report["expected_actuals"]["calyx_content_rows_read_back"],
-        7,
+        json!(7),
     )?;
-    require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
-    require_i64(&report["expected_actuals"]["lowered_artifact_count"], 7)?;
-    require_bool(
+    require_eq(&report["expected_actuals"]["source_anchor_count"], json!(0))?;
+    require_eq(
+        &report["expected_actuals"]["lowered_artifact_count"],
+        json!(7),
+    )?;
+    require_eq(
         &report["expected_actuals"]["source_paths_are_editor_authored"],
-        true,
+        json!(true),
     )?;
-    require_bool(
+    require_eq(
         &report["expected_actuals"]["content_has_compiled_source_path"],
-        false,
+        json!(false),
     )?;
-    require_bool(
+    require_eq(
         &report["expected_actuals"]["content_has_map_or_gps_true"],
-        false,
+        json!(false),
     )?;
-    require_bool(&report["happy_path"]["earned_cindermark"]["granted"], true)?;
-    require_i64(
+    require_eq(
+        &report["happy_path"]["earned_cindermark"]["granted"],
+        json!(true),
+    )?;
+    require_eq(
         &report["happy_path"]["earned_cindermark"]["infernal_debt_after"],
-        0,
+        json!(0),
     )?;
-    require_i64(
+    require_eq(
         &report["happy_path"]["devil_branded_cindermark"]["infernal_debt_after"],
-        1,
+        json!(1),
     )?;
-    require_i64(
+    require_eq(
         &report["happy_path"]["lesser_devil_pact"]["infernal_debt_after"],
-        1,
+        json!(1),
     )?;
-    require_bool(&report["escape_denials"]["recall"]["denied"], true)?;
-    require_bool(
+    require_eq(&report["escape_denials"]["recall"]["denied"], json!(true))?;
+    require_eq(
         &report["escape_denials"]["teleport"]["state_unchanged"],
-        true,
+        json!(true),
     )?;
-    require_str(
+    require_eq(
         &report["escape_denials"]["gate_portal"]["denial_reason"],
-        "infernal_no_recall_lock",
+        json!("infernal_no_recall_lock"),
     )?;
 
     let readback = run.write_report(&report)?;
@@ -444,30 +465,10 @@ fn escape(attempt_id: &str, kind: InfernalEscapeKind) -> InfernalEscapeAttempt {
     }
 }
 
-fn require_bool(value: &Value, expected: bool) -> Result<(), EngineError> {
-    if value.as_bool() != Some(expected) {
+fn require_eq(value: &Value, expected: Value) -> Result<(), EngineError> {
+    if value != &expected {
         return Err(EngineError::RpgStatsInvalidConfig {
-            field: "issue1066.report.bool".to_string(),
-            reason: format!("expected {expected}, got {value}"),
-        });
-    }
-    Ok(())
-}
-
-fn require_str(value: &Value, expected: &str) -> Result<(), EngineError> {
-    if value.as_str() != Some(expected) {
-        return Err(EngineError::RpgStatsInvalidConfig {
-            field: "issue1066.report.str".to_string(),
-            reason: format!("expected {expected}, got {value}"),
-        });
-    }
-    Ok(())
-}
-
-fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {
-    if value.as_i64() != Some(expected) {
-        return Err(EngineError::RpgStatsInvalidConfig {
-            field: "issue1066.report.i64".to_string(),
+            field: "issue1066.report.value".to_string(),
             reason: format!("expected {expected}, got {value}"),
         });
     }

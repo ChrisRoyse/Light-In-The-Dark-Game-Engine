@@ -174,6 +174,9 @@ mod rpg_immortal_coembodiment_tests;
 #[path = "rpg/immortals_tests.rs"]
 mod rpg_immortals_tests;
 #[cfg(test)]
+#[path = "rpg/infernal_access_test_fixture.rs"]
+mod rpg_infernal_access_test_fixture;
+#[cfg(test)]
 #[path = "rpg/infernal_access_tests.rs"]
 mod rpg_infernal_access_tests;
 #[cfg(test)]

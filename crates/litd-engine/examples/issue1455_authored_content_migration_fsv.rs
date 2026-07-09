@@ -2,9 +2,12 @@ use std::fs;
 
 #[path = "fixtures/issue1061_undeath_fixture.rs"]
 mod issue1061_undeath_fixture;
+#[path = "fixtures/issue1066_infernal_access_fixture.rs"]
+mod issue1066_infernal_access_fixture;
 
 use calyx_core::{Anchor, AnchorKind, AnchorValue};
 use issue1061_undeath_fixture::ashen_reach_undeath_policy;
+use issue1066_infernal_access_fixture::ashen_reach_infernal_access_policy;
 use litd_engine::{
     calyx_content::{
         EngineCalyxContentStore, EngineContentKind, EngineContentRecord, EngineContentSource,
@@ -12,13 +15,12 @@ use litd_engine::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
     rpg::{
-        InfernalAccessPolicy, InfernalAttritionPolicy, InfernalBossAgentPolicy,
-        InfernalDeepsPackagePolicy, InfernalRelicVaultPolicy, InfernalZonePolicy, RpgMapFeature,
-        RpgMapFeatureKind, RpgMapFidelity, RpgMapOpenRequest, RpgMapRuntimeState, RpgMapSource,
-        RpgMapSourceKind, RpgMapSourceStatus, WitheringRaidPathPolicy,
-        derive_infernal_deeps_package, infernal_deeps_content_records,
-        persist_and_lower_rpg_authored_content, remove_rpg_map_source, resolve_rpg_map_access,
-        validate_rpg_authored_content_records,
+        InfernalAttritionPolicy, InfernalBossAgentPolicy, InfernalDeepsPackagePolicy,
+        InfernalRelicVaultPolicy, InfernalZonePolicy, RpgMapFeature, RpgMapFeatureKind,
+        RpgMapFidelity, RpgMapOpenRequest, RpgMapRuntimeState, RpgMapSource, RpgMapSourceKind,
+        RpgMapSourceStatus, WitheringRaidPathPolicy, derive_infernal_deeps_package,
+        infernal_deeps_content_records, persist_and_lower_rpg_authored_content,
+        remove_rpg_map_source, resolve_rpg_map_access, validate_rpg_authored_content_records,
     },
 };
 use litd_hash::sha256_hex;
@@ -44,9 +46,11 @@ const CALYX_LOWERING_PATH: &str = "crates/litd-engine/src/calyx_lowering.rs";
 const CALYX_LOWERING_TEST_PATH: &str = "crates/litd-engine/src/calyx_lowering_tests.rs";
 const UNDEATH_EXAMPLE_FIXTURE_PATH: &str =
     "crates/litd-engine/examples/fixtures/issue1061_undeath_fixture.rs";
+const ACCESS_EXAMPLE_FIXTURE_PATH: &str =
+    "crates/litd-engine/examples/fixtures/issue1066_infernal_access_fixture.rs";
 const EXAMPLE_PATH: &str =
     "crates/litd-engine/examples/issue1455_authored_content_migration_fsv.rs";
-const SOURCE_PATHS: [&str; 20] = [
+const SOURCE_PATHS: [&str; 21] = [
     MAP_ADR_PATH,
     WORLD_BIBLE_PATH,
     COSMOLOGY_PATH,
@@ -67,6 +71,7 @@ const SOURCE_PATHS: [&str; 20] = [
     CALYX_LOWERING_PATH,
     CALYX_LOWERING_TEST_PATH,
     UNDEATH_EXAMPLE_FIXTURE_PATH,
+    ACCESS_EXAMPLE_FIXTURE_PATH,
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -153,6 +158,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "authored_guardrail_source_count": source_count_for("authored_content"),
             "infernal_deeps_source_count": source_count_for("infernal_deeps"),
             "undeath_fixture_source_count": source_count_for("issue1061_undeath_fixture"),
+            "access_fixture_source_count": source_count_for("issue1066_infernal_access_fixture"),
             "map_access_source_count": source_count_for("map_access"),
             "calyx_content_source_count": source_count_for("calyx_content"),
             "calyx_lowering_source_count": source_count_for("calyx_lowering"),
@@ -205,6 +211,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     require_i64(
         &report["expected_actuals"]["undeath_fixture_source_count"],
+        1,
+    )?;
+    require_i64(
+        &report["expected_actuals"]["access_fixture_source_count"],
         1,
     )?;
     require_i64(&report["expected_actuals"]["map_access_source_count"], 4)?;
@@ -270,7 +280,7 @@ fn infernal_deeps_records() -> Result<Vec<EngineContentRecord>, Box<dyn std::err
     let package = InfernalDeepsPackagePolicy::ashen_reach_defaults();
     let readback = derive_infernal_deeps_package(
         &package,
-        &InfernalAccessPolicy::ashen_reach_defaults(),
+        &ashen_reach_infernal_access_policy(),
         &InfernalAttritionPolicy::ashen_reach_defaults(),
         &InfernalZonePolicy::ashen_reach_defaults(),
         &InfernalBossAgentPolicy::ashen_reach_defaults(),

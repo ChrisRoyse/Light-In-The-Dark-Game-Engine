@@ -2,11 +2,14 @@
 mod issue1061_undeath_fixture;
 #[path = "fixtures/issue1063_infernal_deeps_edges.rs"]
 mod issue1063_infernal_deeps_edges;
+#[path = "fixtures/issue1066_infernal_access_fixture.rs"]
+mod issue1066_infernal_access_fixture;
 
 use std::fs;
 
 use issue1061_undeath_fixture::ashen_reach_undeath_policy;
 use issue1063_infernal_deeps_edges::infernal_deeps_edges;
+use issue1066_infernal_access_fixture::ashen_reach_infernal_access_policy;
 use litd_engine::{
     EngineError,
     calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
@@ -36,6 +39,9 @@ const ACCESS_TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_type
 const ACCESS_POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_access.rs";
 const ACCESS_VALIDATE_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_validate.rs";
 const ACCESS_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_content.rs";
+const ACCESS_TEST_FIXTURE_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_test_fixture.rs";
+const ACCESS_EXAMPLE_FIXTURE_PATH: &str =
+    "crates/litd-engine/examples/fixtures/issue1066_infernal_access_fixture.rs";
 const ACCESS_TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_tests.rs";
 const ATTRITION_TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_types.rs";
 const ATTRITION_POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition.rs";
@@ -67,7 +73,7 @@ const UNDEATH_TEST_PATH: &str = "crates/litd-engine/src/rpg/undeath_tests.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1063_infernal_deeps_fsv.rs";
 const EDGE_FIXTURE_PATH: &str =
     "crates/litd-engine/examples/fixtures/issue1063_infernal_deeps_edges.rs";
-const SOURCE_PATHS: [&str; 40] = [
+const SOURCE_PATHS: [&str; 42] = [
     WORLD_BIBLE_PATH,
     COSMOLOGY_PATH,
     PANTHEON_PATH,
@@ -79,6 +85,8 @@ const SOURCE_PATHS: [&str; 40] = [
     ACCESS_POLICY_PATH,
     ACCESS_VALIDATE_PATH,
     ACCESS_CONTENT_PATH,
+    ACCESS_TEST_FIXTURE_PATH,
+    ACCESS_EXAMPLE_FIXTURE_PATH,
     ACCESS_TEST_PATH,
     ATTRITION_TYPES_PATH,
     ATTRITION_POLICY_PATH,
@@ -282,7 +290,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     require_i64(&report["expected_actuals"]["reference_source_count"], 3)?;
     require_i64(&report["expected_actuals"]["parent_source_count"], 6)?;
-    require_i64(&report["expected_actuals"]["access_source_count"], 5)?;
+    require_i64(&report["expected_actuals"]["access_source_count"], 7)?;
     require_i64(&report["expected_actuals"]["attrition_source_count"], 4)?;
     require_i64(&report["expected_actuals"]["zone_source_count"], 4)?;
     require_i64(&report["expected_actuals"]["boss_agent_source_count"], 4)?;
@@ -349,7 +357,7 @@ struct Policies {
 fn policies() -> Policies {
     Policies {
         package: InfernalDeepsPackagePolicy::ashen_reach_defaults(),
-        access: InfernalAccessPolicy::ashen_reach_defaults(),
+        access: ashen_reach_infernal_access_policy(),
         attrition: InfernalAttritionPolicy::ashen_reach_defaults(),
         zones: InfernalZonePolicy::ashen_reach_defaults(),
         bosses: InfernalBossAgentPolicy::ashen_reach_defaults(),

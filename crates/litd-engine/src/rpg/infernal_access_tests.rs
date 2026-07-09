@@ -9,19 +9,20 @@ use crate::{
     calyx_content::{EngineCalyxContentStore, EngineContentKind},
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
-        CindermarkSource, InfernalAccessCostKind, InfernalAccessPolicy, InfernalAccessState,
-        InfernalCircleId, InfernalEntryPath, InfernalEntryRequest, InfernalEscapeAttempt,
-        InfernalEscapeKind, RPG_INFERNAL_ACCESS_SCHEMA, infernal_access_content_records,
-        infernal_access_state_hash, persist_and_lower_rpg_authored_content, resolve_infernal_entry,
+        CindermarkSource, InfernalAccessCostKind, InfernalAccessState, InfernalCircleId,
+        InfernalEntryPath, InfernalEntryRequest, InfernalEscapeAttempt, InfernalEscapeKind,
+        RPG_INFERNAL_ACCESS_SCHEMA, infernal_access_content_records, infernal_access_state_hash,
+        persist_and_lower_rpg_authored_content, resolve_infernal_entry,
         resolve_infernal_escape_attempt, validate_infernal_access_policy,
         validate_infernal_access_state, validate_infernal_entry_request,
         validate_rpg_authored_content_records,
     },
+    rpg_infernal_access_test_fixture::ashen_reach_infernal_access_policy,
 };
 
 #[test]
 fn issue1066_earned_cindermark_opens_gate_after_long_descent() {
-    let policy = InfernalAccessPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_infernal_access_policy();
     let state = outside_state(None);
     let readback = resolve_infernal_entry(&state, &policy, &earned_request()).unwrap();
 
@@ -47,7 +48,7 @@ fn issue1066_earned_cindermark_opens_gate_after_long_descent() {
 
 #[test]
 fn issue1066_devil_brand_and_pact_paths_apply_hidden_debt() {
-    let policy = InfernalAccessPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_infernal_access_policy();
     let devil =
         resolve_infernal_entry(&outside_state(None), &policy, &devil_brand_request()).unwrap();
     let pact = resolve_infernal_entry(&outside_state(None), &policy, &lesser_devil_pact_request())
@@ -61,7 +62,7 @@ fn issue1066_devil_brand_and_pact_paths_apply_hidden_debt() {
 
 #[test]
 fn issue1066_hollow_pact_seam_requires_faction_membership() {
-    let policy = InfernalAccessPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_infernal_access_policy();
     let state = outside_state(Some("faction.hollow_pact"));
     let readback = resolve_infernal_entry(&state, &policy, &hollow_pact_request()).unwrap();
 
@@ -73,7 +74,7 @@ fn issue1066_hollow_pact_seam_requires_faction_membership() {
 
 #[test]
 fn issue1066_dragged_under_is_accidental_only() {
-    let policy = InfernalAccessPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_infernal_access_policy();
     let readback =
         resolve_infernal_entry(&outside_state(None), &policy, &dragged_under_request()).unwrap();
 
@@ -87,7 +88,7 @@ fn issue1066_dragged_under_is_accidental_only() {
 
 #[test]
 fn issue1066_recall_and_teleport_are_denied_inside_without_mutation() {
-    let policy = InfernalAccessPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_infernal_access_policy();
     let inside = resolve_infernal_entry(&outside_state(None), &policy, &earned_request())
         .unwrap()
         .state_after;
@@ -115,7 +116,7 @@ fn issue1066_recall_and_teleport_are_denied_inside_without_mutation() {
 
 #[test]
 fn issue1066_access_policy_persists_as_authored_calyx_content() {
-    let policy = InfernalAccessPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_infernal_access_policy();
     let records = infernal_access_content_records(&policy).unwrap();
     let validation = validate_rpg_authored_content_records(&records).unwrap();
     let (store, _database, _vault_dir) = content_store("access");
@@ -160,7 +161,7 @@ fn issue1066_access_policy_persists_as_authored_calyx_content() {
 
 #[test]
 fn issue1066_access_fails_closed_on_invalid_edges() {
-    let policy = InfernalAccessPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_infernal_access_policy();
 
     let mut duplicate = policy.clone();
     duplicate.entry_rules[1].path = InfernalEntryPath::LongDescentEarnedCindermark;

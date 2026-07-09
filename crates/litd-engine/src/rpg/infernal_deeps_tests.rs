@@ -15,6 +15,7 @@ use crate::{
         persist_and_lower_rpg_authored_content, validate_infernal_deeps_package_policy,
         validate_rpg_authored_content_records,
     },
+    rpg_infernal_access_test_fixture::ashen_reach_infernal_access_policy,
     rpg_undeath_test_fixture::ashen_reach_undeath_policy,
 };
 
@@ -174,7 +175,7 @@ fn policies() -> (
 ) {
     (
         InfernalDeepsPackagePolicy::ashen_reach_defaults(),
-        InfernalAccessPolicy::ashen_reach_defaults(),
+        ashen_reach_infernal_access_policy(),
         InfernalAttritionPolicy::ashen_reach_defaults(),
         InfernalZonePolicy::ashen_reach_defaults(),
         InfernalBossAgentPolicy::ashen_reach_defaults(),
