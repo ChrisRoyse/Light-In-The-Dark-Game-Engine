@@ -33,6 +33,24 @@ const POLICY_PATH: &str = "crates/litd-engine/src/rpg/undeath.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/undeath_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/undeath_tests.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1061_undeath_fsv.rs";
+const SOURCE_PATHS: [&str; 16] = [
+    WORLD_BIBLE_PATH,
+    COSMOLOGY_PATH,
+    MOURNING_LORE_PATH,
+    WITHERING_REF_PATH,
+    NECROMANCER_REF_PATH,
+    LICH_REF_PATH,
+    WRAITH_REF_PATH,
+    MUMMY_REF_PATH,
+    MOURNING_REF_PATH,
+    MORTALITY_TYPES_PATH,
+    MORTALITY_POLICY_PATH,
+    TYPES_PATH,
+    POLICY_PATH,
+    CONTENT_PATH,
+    TEST_PATH,
+    EXAMPLE_PATH,
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -70,6 +88,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 && !row.lowering.fingerprint.is_empty()
         })
         .count();
+    let measured_learned_lenses = persisted_rows
+        .iter()
+        .map(|row| row.measurement.measured_learned_lenses)
+        .min()
+        .unwrap_or_default();
+    let measurement_panel_source_cpu_explicit = persisted_rows.iter().all(|row| {
+        row.measurement
+            .panel_source
+            .starts_with("vault_cpu_explicit:")
+    });
     let mortal = mortal_state(16, 95);
     let lich = apply_withering(&mortal, &mortality, &undeath, &lich_request())?;
     let lich_aging = evaluate_undead_aging(&lich.undead_state, &mortality, &undeath)?;
@@ -95,6 +123,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "reversible_policy_rejected": reversible_policy_edge(&undeath),
     });
     require_all_edges_unchanged(&edges)?;
+    let source_readbacks = SOURCE_PATHS
+        .into_iter()
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
+    let source_readback_count = source_readbacks.len();
+    let source_count_for = |needle: &str| -> usize {
+        SOURCE_PATHS
+            .iter()
+            .filter(|path| path.contains(needle))
+            .count()
+    };
 
     let report = json!({
         "schema": "litd.issue1061.undeath_fsv.v1",
@@ -103,24 +142,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault_dir": vault_dir.display().to_string(),
-            "sources": [
-                source_readback(WORLD_BIBLE_PATH)?,
-                source_readback(COSMOLOGY_PATH)?,
-                source_readback(MOURNING_LORE_PATH)?,
-                source_readback(WITHERING_REF_PATH)?,
-                source_readback(NECROMANCER_REF_PATH)?,
-                source_readback(LICH_REF_PATH)?,
-                source_readback(WRAITH_REF_PATH)?,
-                source_readback(MUMMY_REF_PATH)?,
-                source_readback(MOURNING_REF_PATH)?,
-                source_readback(MORTALITY_TYPES_PATH)?,
-                source_readback(MORTALITY_POLICY_PATH)?,
-                source_readback(TYPES_PATH)?,
-                source_readback(POLICY_PATH)?,
-                source_readback(CONTENT_PATH)?,
-                source_readback(TEST_PATH)?,
-                source_readback(EXAMPLE_PATH)?,
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Open this JSON through Synapse/computer control, inspect the persisted source hashes and expected actuals, and manually inspect a saved bitmap from the same browser target."
         },
         "sufficiency_argument": "The minimal #1061 proof uses one old human dark-caster to prove the Withering reset, old-age suppression, hunger/thirst immunity, irreversible no-resurrection flags, and secret in-character refs; one mummy and one wraith probe prove all three forms grant distinct original rituals; one wraith physical-kill probe proves undead can still permanently die at CON 3. It also persists and lowers one policy row, one requirements row, and three form ritual rows as editor-authored Calyx content. Six edge probes cover low level, missing discovery, wrong focus, old-age death fallback, dead-source resurrection, and reversible policy drift.",
@@ -138,6 +160,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "normal_resurrection_forbidden": true,
             "final_physical_death_con": 3,
             "final_physical_death_reason": "constitution_depleted",
+            "source_readback_count": source_readback_count,
+            "reference_source_count": source_count_for("docs/"),
+            "mortality_source_count": source_count_for("mortality"),
+            "undeath_source_count": source_count_for("undeath"),
+            "measured_learned_lenses": measured_learned_lenses,
+            "measurement_panel_source_cpu_explicit": measurement_panel_source_cpu_explicit,
             "content_rows_written": lowered.row_count,
             "content_rows_read_back": persisted_rows.len(),
             "source_anchor_count": source_anchor_count,
@@ -176,6 +204,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "edges": edges,
     });
+    require_i64(&report["expected_actuals"]["source_readback_count"], 16)?;
+    require_i64(&report["expected_actuals"]["reference_source_count"], 9)?;
+    require_i64(&report["expected_actuals"]["mortality_source_count"], 2)?;
+    require_i64(&report["expected_actuals"]["undeath_source_count"], 5)?;
+    require_i64(&report["expected_actuals"]["measured_learned_lenses"], 13)?;
+    require_bool(
+        &report["expected_actuals"]["measurement_panel_source_cpu_explicit"],
+        true,
+    )?;
     require_i64(&report["expected_actuals"]["content_rows_read_back"], 5)?;
     require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
     require_i64(&report["expected_actuals"]["lowered_artifact_count"], 5)?;
@@ -268,6 +305,11 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
                 "lowering_artifact_id": row.lowering.artifact_id,
                 "lowering_fingerprint": row.lowering.fingerprint,
                 "lowering_hot_path_policy": row.lowering.hot_path_policy,
+                "measurement_panel_source": row.measurement.panel_source,
+                "measurement_panel_version": row.measurement.panel_version,
+                "measured_learned_lenses": row.measurement.measured_learned_lenses,
+                "measured_lens_names": row.measurement.measured_lens_names,
+                "measurement_association_family_count": row.measurement.association_family_count,
                 "built_in_map_required": row.payload["built_in_map_required"],
                 "grants_map_or_minimap": row.payload["grants_map_or_minimap"],
                 "grants_gps_markers": row.payload["grants_gps_markers"],

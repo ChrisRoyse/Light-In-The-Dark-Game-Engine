@@ -43,7 +43,7 @@ pub(crate) fn load_cpu_explicit_panel_state(
     let mut loaded_learned = 0usize;
 
     for slot in &mut panel.slots {
-        if !content_text_slot(slot) {
+        if !cpu_explicit_text_candidate(slot) {
             continue;
         }
         let snapshot = snapshots.get(&slot.lens_id).ok_or_else(|| {
@@ -70,7 +70,11 @@ pub(crate) fn load_cpu_explicit_panel_state(
             slot.state = SlotState::Parked;
             continue;
         }
+        // The CPU-explicit content panel is a derived runtime view. A source
+        // slot parked for the default GPU/no-fallback runtime may be admitted
+        // here only after the explicit CPU lens actually loads.
         if register_cpu_explicit_text_lens(&mut registry, snapshot)? {
+            slot.state = SlotState::Active;
             loaded_learned += 1;
         } else {
             slot.state = SlotState::Parked;
@@ -264,8 +268,8 @@ fn cpu_explicit_text_runtime(spec: &LensSpec) -> Option<CpuExplicitTextRuntime> 
     }
 }
 
-fn content_text_slot(slot: &Slot) -> bool {
-    slot.state == SlotState::Active
+fn cpu_explicit_text_candidate(slot: &Slot) -> bool {
+    matches!(slot.state, SlotState::Active | SlotState::Parked)
         && slot.modality == Modality::Text
         && !slot.retrieval_only
         && !slot.excluded_from_dedup
@@ -285,7 +289,7 @@ fn measurement_failed(
 mod tests {
     use std::path::PathBuf;
 
-    use calyx_core::{Asymmetry, QuantPolicy};
+    use calyx_core::{Asymmetry, LensId, Placement, QuantPolicy, SlotId, SlotKey, SlotResource};
     use calyx_registry::{FastembedBgem3Output, NormPolicy};
 
     use super::*;
@@ -359,6 +363,46 @@ mod tests {
         );
     }
 
+    #[test]
+    fn cpu_explicit_text_candidate_accepts_active_and_parked_text_slots_only() {
+        assert!(cpu_explicit_text_candidate(&slot(
+            SlotState::Active,
+            Modality::Text,
+            false,
+            false
+        )));
+        assert!(cpu_explicit_text_candidate(&slot(
+            SlotState::Parked,
+            Modality::Text,
+            false,
+            false
+        )));
+        assert!(!cpu_explicit_text_candidate(&slot(
+            SlotState::Retired,
+            Modality::Text,
+            false,
+            false
+        )));
+        assert!(!cpu_explicit_text_candidate(&slot(
+            SlotState::Active,
+            Modality::Image,
+            false,
+            false
+        )));
+        assert!(!cpu_explicit_text_candidate(&slot(
+            SlotState::Active,
+            Modality::Text,
+            true,
+            false
+        )));
+        assert!(!cpu_explicit_text_candidate(&slot(
+            SlotState::Active,
+            Modality::Text,
+            false,
+            true
+        )));
+    }
+
     fn spec(output: SlotShape, runtime: LensRuntime) -> LensSpec {
         LensSpec {
             name: "unit-lens".to_string(),
@@ -385,5 +429,33 @@ mod tests {
             PathBuf::from("tokenizer.json"),
             PathBuf::from("config.json"),
         ]
+    }
+
+    fn slot(
+        state: SlotState,
+        modality: Modality,
+        retrieval_only: bool,
+        excluded_from_dedup: bool,
+    ) -> Slot {
+        let slot_id = SlotId::new(7);
+        Slot {
+            slot_id,
+            slot_key: SlotKey::new(slot_id, "unit-text"),
+            lens_id: LensId::from_bytes([7; 16]),
+            shape: SlotShape::Dense(768),
+            modality,
+            asymmetry: Asymmetry::None,
+            quant: QuantPolicy::None,
+            resource: SlotResource {
+                cost: Default::default(),
+                placement: Placement::Cpu,
+            },
+            axis: None,
+            retrieval_only,
+            excluded_from_dedup,
+            bits_about: Default::default(),
+            state,
+            added_at_panel_version: 1,
+        }
     }
 }
