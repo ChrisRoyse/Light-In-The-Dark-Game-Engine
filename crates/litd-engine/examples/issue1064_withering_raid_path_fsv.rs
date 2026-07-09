@@ -31,6 +31,28 @@ const TYPES_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path_types.r
 const POLICY_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path_tests.rs";
+const COMPOSED_POLICY_SOURCE_PATHS: [&str; 20] = [
+    "crates/litd-engine/src/rpg/mortality_types.rs",
+    "crates/litd-engine/src/rpg/mortality.rs",
+    "crates/litd-engine/src/rpg/mortality_content.rs",
+    "crates/litd-engine/src/rpg/mortality_tests.rs",
+    "crates/litd-engine/src/rpg/undeath_types.rs",
+    "crates/litd-engine/src/rpg/undeath.rs",
+    "crates/litd-engine/src/rpg/undeath_content.rs",
+    "crates/litd-engine/src/rpg/undeath_tests.rs",
+    "crates/litd-engine/src/rpg/infernal_attrition_types.rs",
+    "crates/litd-engine/src/rpg/infernal_attrition.rs",
+    "crates/litd-engine/src/rpg/infernal_attrition_content.rs",
+    "crates/litd-engine/src/rpg/infernal_attrition_tests.rs",
+    "crates/litd-engine/src/rpg/infernal_zones_types.rs",
+    "crates/litd-engine/src/rpg/infernal_zones.rs",
+    "crates/litd-engine/src/rpg/infernal_zones_content.rs",
+    "crates/litd-engine/src/rpg/infernal_zones_tests.rs",
+    "crates/litd-engine/src/rpg/infernal_boss_agents_types.rs",
+    "crates/litd-engine/src/rpg/infernal_boss_agents.rs",
+    "crates/litd-engine/src/rpg/infernal_boss_agents_content.rs",
+    "crates/litd-engine/src/rpg/infernal_boss_agents_tests.rs",
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -94,6 +116,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "phase_bypass_rejected": phase_bypass_edge(&path, &undeath, &zones, &bosses, &attrition),
     });
     require_all_edges_unchanged(&edges)?;
+    let source_readbacks = [
+        WORLD_BIBLE_PATH,
+        COSMOLOGY_PATH,
+        FACTIONS_PATH,
+        MOURNING_PATH,
+        INFERNAL_REF_PATH,
+        TOMBS_REF_PATH,
+        HOLLOW_REF_PATH,
+        RAID_REF_PATH,
+        FACTION_WAR_REF_PATH,
+        BOSS_REF_PATH,
+        TYPES_PATH,
+        POLICY_PATH,
+        CONTENT_PATH,
+        TEST_PATH,
+    ]
+    .into_iter()
+    .chain(COMPOSED_POLICY_SOURCE_PATHS)
+    .map(source_readback)
+    .collect::<Result<Vec<_>, _>>()?;
 
     let report = json!({
         "schema": "litd.issue1064.withering_raid_path_fsv.v1",
@@ -102,22 +144,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault_dir": vault_dir.display().to_string(),
-            "sources": [
-                source_readback(WORLD_BIBLE_PATH)?,
-                source_readback(COSMOLOGY_PATH)?,
-                source_readback(FACTIONS_PATH)?,
-                source_readback(MOURNING_PATH)?,
-                source_readback(INFERNAL_REF_PATH)?,
-                source_readback(TOMBS_REF_PATH)?,
-                source_readback(HOLLOW_REF_PATH)?,
-                source_readback(RAID_REF_PATH)?,
-                source_readback(FACTION_WAR_REF_PATH)?,
-                source_readback(BOSS_REF_PATH)?,
-                source_readback(TYPES_PATH)?,
-                source_readback(POLICY_PATH)?,
-                source_readback(CONTENT_PATH)?,
-                source_readback(TEST_PATH)?,
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Use Synapse/computer control to read this JSON and the Calyx WAL. Compare expected_actuals to persisted content rows and Withering readback."
         },
         "sufficiency_argument": "The #1064 proof uses one complete raid path because the issue names a single hardest faction raid and a single secret Withering acquisition route. Six phases cover cipher discovery, outer guardian, inner guardian, item-of-power seizure, Wailing Tombs reagent harvest, and the final rite. One Lich request proves the path feeds the existing #1061 Withering runtime; the policy separately requires all three forms/foci. Nine real Calyx content rows prove the raid, questline, item, and phases persist. Twelve edge probes cover map/UI shortcuts, weak raid gates, phase drift, wrong zone/guard, missing secrets/components, GPS, and Withering bypass.",
