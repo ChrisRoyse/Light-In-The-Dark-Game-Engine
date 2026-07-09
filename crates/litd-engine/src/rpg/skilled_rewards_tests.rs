@@ -10,15 +10,16 @@ use crate::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
         SkilledPlayEvidence, SkilledPlayEvidenceKind, SkilledRewardCandidate, SkilledRewardKind,
-        SkilledRewardPolicy, evaluate_skilled_reward, persist_and_lower_rpg_authored_content,
+        evaluate_skilled_reward, persist_and_lower_rpg_authored_content,
         skilled_reward_content_records, validate_rpg_authored_content_records,
         validate_skilled_reward_policy,
     },
+    rpg_skilled_rewards_test_fixture::ashen_reach_skilled_reward_policy,
 };
 
 #[test]
 fn issue1047_accepts_skilled_play_and_roleplay_for_immortal_reward() {
-    let policy = SkilledRewardPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_skilled_reward_policy();
     let readback = evaluate_skilled_reward(&policy, &candidate()).unwrap();
 
     assert!(readback.accepted);
@@ -43,7 +44,7 @@ fn issue1047_accepts_skilled_play_and_roleplay_for_immortal_reward() {
 
 #[test]
 fn issue1047_issue1455_persists_skilled_rewards_as_authored_calyx_content() {
-    let policy = SkilledRewardPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_skilled_reward_policy();
     let readback = evaluate_skilled_reward(&policy, &candidate()).unwrap();
     let records = skilled_reward_content_records(&policy, &readback).unwrap();
     let validation = validate_rpg_authored_content_records(&records).unwrap();
@@ -128,7 +129,7 @@ fn issue1047_issue1455_persists_skilled_rewards_as_authored_calyx_content() {
 
 #[test]
 fn issue1047_rejects_gameplay_only_roleplay_only_and_bad_evidence() {
-    let policy = SkilledRewardPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_skilled_reward_policy();
 
     let low_skill = evaluate_skilled_reward(&policy, &low_skill_candidate()).unwrap();
     assert!(!low_skill.accepted);
@@ -168,28 +169,28 @@ fn issue1047_rejects_gameplay_only_roleplay_only_and_bad_evidence() {
 
 #[test]
 fn issue1047_rejects_map_drift_and_unapproved_policy() {
-    let mut built_in_map = SkilledRewardPolicy::ashen_reach_defaults();
+    let mut built_in_map = ashen_reach_skilled_reward_policy();
     built_in_map.built_in_map_required = true;
     assert_code(
         validate_skilled_reward_policy(&built_in_map),
         "LITD-RPG-STATS-INVALID-CONFIG",
     );
 
-    let mut minimap = SkilledRewardPolicy::ashen_reach_defaults();
+    let mut minimap = ashen_reach_skilled_reward_policy();
     minimap.grants_map_or_minimap = true;
     assert_code(
         validate_skilled_reward_policy(&minimap),
         "LITD-RPG-STATS-INVALID-CONFIG",
     );
 
-    let mut gps = SkilledRewardPolicy::ashen_reach_defaults();
+    let mut gps = ashen_reach_skilled_reward_policy();
     gps.grants_gps_markers = true;
     assert_code(
         validate_skilled_reward_policy(&gps),
         "LITD-RPG-STATS-INVALID-CONFIG",
     );
 
-    let mut unapproved = SkilledRewardPolicy::ashen_reach_defaults();
+    let mut unapproved = ashen_reach_skilled_reward_policy();
     unapproved.immortal_or_system_approval_required = false;
     assert_code(
         validate_skilled_reward_policy(&unapproved),

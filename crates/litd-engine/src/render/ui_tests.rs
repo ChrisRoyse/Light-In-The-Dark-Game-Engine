@@ -179,3 +179,95 @@ fn invalid_viewport_fails_loud() {
         other => panic!("expected UiRenderInvalidConfig, got {other:?}"),
     }
 }
+
+#[test]
+fn issue1462_layout_uses_real_advances_not_fixed_width() {
+    let atlas = FontAtlas::from_font_file(FontAtlasBuildRequest::for_text(
+        reference_windows_font_path(),
+        "iW",
+        40.0,
+        64,
+        8,
+        8,
+    ))
+    .unwrap()
+    .atlas;
+    let adv_i = atlas.glyph('i' as u32).unwrap().advance_width_px;
+    let adv_w = atlas.glyph('W' as u32).unwrap().advance_width_px;
+    // Proportional font: 'W' must be wider than 'i'. A fixed 0.6em advance could
+    // never produce this inequality.
+    assert!(
+        adv_w > adv_i,
+        "expected proportional advances, got i={adv_i} W={adv_w}"
+    );
+
+    let run_i = TextRun {
+        id: "i".to_string(),
+        text: "iiii".to_string(),
+        origin_px: Vec2::new(0.0, 0.0),
+        font_px: 40.0,
+        color: Vec4::ONE,
+    };
+    let run_w = TextRun {
+        text: "WWWW".to_string(),
+        ..run_i.clone()
+    };
+    let quads_i = layout_text_run(&atlas, &run_i).unwrap();
+    let quads_w = layout_text_run(&atlas, &run_w).unwrap();
+    for quad in &quads_i {
+        assert!((quad.rect_px.size().x - adv_i).abs() <= 0.001);
+    }
+    for quad in &quads_w {
+        assert!((quad.rect_px.size().x - adv_w).abs() <= 0.001);
+    }
+    let width_i = quads_i.last().unwrap().rect_px.max.x - quads_i[0].rect_px.min.x;
+    let width_w = quads_w.last().unwrap().rect_px.max.x - quads_w[0].rect_px.min.x;
+    // The old code produced 4 * 40 * 0.6 = 96.0 for BOTH strings.
+    assert!(
+        (width_i - 96.0).abs() > 1.0,
+        "iiii must not reproduce old fixed width"
+    );
+    assert!(
+        width_w > width_i * 2.0,
+        "WWWW must render far wider than iiii"
+    );
+}
+
+#[test]
+fn issue1462_glyph_uv_is_off_hot_path_but_layout_fails_loud() {
+    let atlas = FontAtlas::from_font_file(FontAtlasBuildRequest::for_text(
+        reference_windows_font_path(),
+        "iW",
+        40.0,
+        64,
+        8,
+        8,
+    ))
+    .unwrap()
+    .atlas;
+    let mut tampered = atlas.clone();
+    // Corrupt a glyph advance WITHOUT recomputing the atlas fnv1a64.
+    tampered.glyphs[0].advance_width_px += 137.0;
+    // glyph_uv must not re-validate (it would catch the fnv mismatch if it did).
+    assert!(
+        tampered.glyph_uv('i').is_ok(),
+        "glyph_uv must not re-validate per lookup"
+    );
+    // The integrity boundary still catches the corruption.
+    assert!(
+        tampered.validate().is_err(),
+        "validate() must catch a tampered atlas"
+    );
+    // layout validates once up front and fails loud.
+    let run = TextRun {
+        id: "t".to_string(),
+        text: "iiii".to_string(),
+        origin_px: Vec2::new(0.0, 0.0),
+        font_px: 40.0,
+        color: Vec4::ONE,
+    };
+    assert!(
+        layout_text_run(&tampered, &run).is_err(),
+        "layout must fail loud on a corrupted atlas"
+    );
+}

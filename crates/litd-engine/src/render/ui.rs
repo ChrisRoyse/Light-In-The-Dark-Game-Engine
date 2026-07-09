@@ -254,7 +254,11 @@ pub fn build_ui_render_plan(
 
 pub fn layout_text_run(atlas: &FontAtlas, run: &TextRun) -> Result<Vec<GlyphQuad>, EngineError> {
     validate_text_run(run)?;
-    let advance = run.font_px * 0.6;
+    // Validate the atlas ONCE per layout pass instead of once per glyph lookup.
+    // `glyph_uv`/`glyph_cell_uv` below no longer re-validate, so a text run of N
+    // characters over an M-glyph atlas is now O(M + N) rather than O(N x M).
+    atlas.validate()?;
+    let font_scale = run.font_px / atlas.font_px;
     let mut cursor = run.origin_px;
     let mut quads = Vec::new();
     for ch in run.text.chars() {
@@ -263,10 +267,26 @@ pub fn layout_text_run(atlas: &FontAtlas, run: &TextRun) -> Result<Vec<GlyphQuad
             cursor.y += run.font_px;
             continue;
         }
+        let glyph = atlas
+            .glyph(ch as u32)
+            .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+                field: format!("text_run.glyph.U+{:04X}", ch as u32),
+                reason: "character is not present in the supplied font atlas".to_string(),
+            })?;
+        // Real per-glyph horizontal advance from the shaped/rasterized font
+        // metrics (proportional), scaled from the atlas font size to the run
+        // font size. Replaces the old fixed `font_px * 0.6` monospace guess.
+        let advance = glyph.advance_width_px * font_scale;
+        if !advance.is_finite() || advance <= 0.0 {
+            return invalid_ui(
+                format!("text_run.advance.U+{:04X}", ch as u32),
+                "glyph advance width must be finite and positive",
+            );
+        }
         let rect = UiRect::new(cursor, cursor + Vec2::new(advance, run.font_px))?;
         quads.push(GlyphQuad {
             rect_px: rect,
-            uv: atlas.glyph_uv(ch)?,
+            uv: atlas.glyph_cell_uv(glyph)?,
             color: run.color,
             codepoint: ch as u32,
             glyph_id: ch as u32,

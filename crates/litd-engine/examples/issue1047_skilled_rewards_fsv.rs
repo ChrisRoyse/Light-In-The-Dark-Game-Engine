@@ -6,15 +6,16 @@ use litd_engine::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
     rpg::{
-        SkilledPlayEvidence, SkilledPlayEvidenceKind, SkilledRewardCandidate, SkilledRewardKind,
-        SkilledRewardPolicy, evaluate_skilled_reward, persist_and_lower_rpg_authored_content,
+        ASHEN_REACH_SKILLED_REWARD_POLICY_ID, RPG_SKILLED_REWARD_SCHEMA, SkilledPlayEvidence,
+        SkilledPlayEvidenceKind, SkilledRewardCandidate, SkilledRewardKind, SkilledRewardPolicy,
+        evaluate_skilled_reward, persist_and_lower_rpg_authored_content,
         skilled_reward_content_records, skilled_reward_policy_hash, validate_skilled_reward_policy,
     },
 };
 use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
-const SOURCE_PATHS: [&str; 40] = [
+const SOURCE_PATHS: [&str; 41] = [
     "docs/lore/ashen-reach-world-bible.md",
     "docs/lore/ashen-reach-pantheon-factions.md",
     "docs/readme/S09-immortal-reward.png",
@@ -26,6 +27,7 @@ const SOURCE_PATHS: [&str; 40] = [
     "crates/litd-engine/src/rpg/skilled_rewards.rs",
     "crates/litd-engine/src/rpg/skilled_rewards_content.rs",
     "crates/litd-engine/src/rpg/skilled_rewards_tests.rs",
+    "crates/litd-engine/src/rpg/skilled_rewards_test_fixture.rs",
     "crates/litd-engine/src/rpg/immortals_types.rs",
     "crates/litd-engine/src/rpg/immortals.rs",
     "crates/litd-engine/src/rpg/immortals_validate.rs",
@@ -60,7 +62,7 @@ const SOURCE_PATHS: [&str; 40] = [
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1047_skilled_rewards")?;
-    let policy = SkilledRewardPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_skilled_reward_policy();
     let candidate = candidate();
     let readback = evaluate_skilled_reward(&policy, &candidate)?;
     let records = skilled_reward_content_records(&policy, &readback)?;
@@ -224,6 +226,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .unwrap_or_default(),
     );
     Ok(())
+}
+
+fn ashen_reach_skilled_reward_policy() -> SkilledRewardPolicy {
+    SkilledRewardPolicy {
+        schema: RPG_SKILLED_REWARD_SCHEMA.to_string(),
+        server_policy_id: ASHEN_REACH_SKILLED_REWARD_POLICY_ID.to_string(),
+        source_issue: 1047,
+        min_skill_score_milli: 750,
+        min_rp_quality_milli: 650,
+        min_combined_score_milli: 800,
+        skill_weight_milli: 600,
+        rp_weight_milli: 400,
+        max_reward_tier: 5,
+        evidence_rows_required: 3,
+        distinct_evidence_kinds_required: 3,
+        rewards_revocable: true,
+        immortal_or_system_approval_required: true,
+        built_in_map_required: false,
+        grants_map_or_minimap: false,
+        grants_gps_markers: false,
+    }
 }
 
 fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {

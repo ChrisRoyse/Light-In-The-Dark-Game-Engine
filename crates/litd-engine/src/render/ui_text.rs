@@ -100,8 +100,13 @@ impl ShapedTextAtlas {
             .map(|index| &self.glyphs[index])
     }
 
+    /// UV rect for a shaped glyph cell.
+    ///
+    /// Validated once at build and once in `validate_placement` before layout; this
+    /// hot-path lookup does not re-validate (per-glyph revalidation made shaped
+    /// layout O(glyphs x atlas_glyphs)). Callers using an atlas from an untrusted
+    /// boundary must call [`ShapedTextAtlas::validate`] once first.
     pub fn glyph_uv(&self, glyph_id: u32) -> Result<UiRect, EngineError> {
-        self.validate()?;
         let glyph = self.glyph(glyph_id).ok_or_else(|| {
             ui_error(
                 "shaped_text_atlas.glyph",

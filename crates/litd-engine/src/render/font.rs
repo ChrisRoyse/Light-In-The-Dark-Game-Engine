@@ -127,8 +127,15 @@ impl FontAtlas {
         verify_font_atlas_integrity(self)
     }
 
+    /// UV rect for a glyph cell.
+    ///
+    /// The atlas is validated once when it is built (`build_sdf_font_atlas`) and
+    /// once when it is loaded from disk (`load_font_atlas_json`/`_bmp`). This
+    /// hot-path lookup does NOT re-validate — text layout calls it once per glyph,
+    /// so re-scanning every glyph here made layout O(chars x glyphs). Call
+    /// [`FontAtlas::validate`] once before a layout pass if the atlas originated
+    /// from an untrusted boundary; `layout_text_run` already does.
     pub fn glyph_uv(&self, ch: char) -> Result<UiRect, EngineError> {
-        self.validate()?;
         let codepoint = ch as u32;
         let glyph = self.glyph(codepoint).ok_or_else(|| {
             invalid_ui_error(
@@ -136,6 +143,11 @@ impl FontAtlas {
                 format!("glyph U+{codepoint:04X} is not present in this atlas"),
             )
         })?;
+        self.glyph_cell_uv(glyph)
+    }
+
+    /// UV rect for an already-resolved glyph cell — no lookup, no validation.
+    pub fn glyph_cell_uv(&self, glyph: &FontGlyph) -> Result<UiRect, EngineError> {
         let min = Vec2::new(
             glyph.cell_x as f32 * self.glyph_size.x / self.atlas_size.x,
             glyph.cell_y as f32 * self.glyph_size.y / self.atlas_size.y,

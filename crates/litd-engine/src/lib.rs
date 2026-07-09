@@ -198,6 +198,9 @@ mod rpg_race_specs_test_fixture;
 #[path = "rpg/race_specs_tests.rs"]
 mod rpg_race_specs_tests;
 #[cfg(test)]
+#[path = "rpg/skilled_rewards_test_fixture.rs"]
+mod rpg_skilled_rewards_test_fixture;
+#[cfg(test)]
 #[path = "rpg/skilled_rewards_tests.rs"]
 mod rpg_skilled_rewards_tests;
 #[cfg(test)]
