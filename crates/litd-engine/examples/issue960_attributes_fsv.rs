@@ -1,3 +1,5 @@
+use std::fs;
+
 use litd_engine::{
     EngineError,
     calyx_content::EngineCalyxContentStore,
@@ -11,6 +13,13 @@ use litd_engine::{
     },
 };
 use serde_json::{Value, json};
+
+const ATTRIBUTES_PATH: &str = "crates/litd-engine/src/rpg/attributes.rs";
+const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/attributes_content.rs";
+const TYPES_PATH: &str = "crates/litd-engine/src/rpg/attributes_types.rs";
+const VALIDATE_PATH: &str = "crates/litd-engine/src/rpg/attributes_validate.rs";
+const TEST_PATH: &str = "crates/litd-engine/src/rpg/attributes_tests.rs";
+const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue960_attributes_fsv.rs";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -31,6 +40,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault": vault_dir.display().to_string(),
+            "sources": [
+                source_readback(ATTRIBUTES_PATH)?,
+                source_readback(CONTENT_PATH)?,
+                source_readback(TYPES_PATH)?,
+                source_readback(VALIDATE_PATH)?,
+                source_readback(TEST_PATH)?,
+                source_readback(EXAMPLE_PATH)?,
+            ],
             "manual_gate": "Open this report through Synapse and inspect happy_path, authored_validation, lowered_attributes, and edges against expected_actuals."
         },
         "sufficiency_argument": "The fixture covers all six attributes, race caps, gear modifiers, affect modifiers, every derived stat requested by #960, all default resistance channels, and cap-clamp readback. The #1455 authored-content slice persists the formula table and race caps as editor-authored Calyx rows and lowers them through the existing valve with the no-built-in-map guardrails intact. Edges cover base-over-cap, duplicate modifier id, unknown resistance channel, and missing race cap row.",
@@ -109,6 +126,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .unwrap_or_default(),
     );
     Ok(())
+}
+
+fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {
+    let bytes = fs::read(path)?;
+    Ok(json!({
+        "path": path,
+        "bytes": bytes.len(),
+        "sha256": litd_hash::sha256_hex(&bytes),
+    }))
 }
 
 fn cap_clamp_probe(table: &DerivedStatFormulaTable) -> Result<Value, EngineError> {

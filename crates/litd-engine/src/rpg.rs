@@ -30,6 +30,8 @@ mod attributes;
 mod attributes_content;
 #[path = "rpg/attributes_types.rs"]
 mod attributes_types;
+#[path = "rpg/attributes_validate.rs"]
+mod attributes_validate;
 #[path = "rpg/authored_content.rs"]
 mod authored_content;
 #[path = "rpg/combat.rs"]
