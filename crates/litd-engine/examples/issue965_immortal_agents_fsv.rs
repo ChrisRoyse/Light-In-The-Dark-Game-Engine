@@ -2,6 +2,8 @@
 #[allow(dead_code)]
 mod issue964_themes_fixture;
 
+use std::fs;
+
 use issue964_themes_fixture::{happy_catalog, happy_input, happy_rules, mismatch_input};
 use litd_engine::{
     EngineError,
@@ -17,6 +19,14 @@ use litd_engine::{
     },
 };
 use serde_json::{Value, json};
+
+const IMMORTALS_PATH: &str = "crates/litd-engine/src/rpg/immortals.rs";
+const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/immortals_content.rs";
+const TYPES_PATH: &str = "crates/litd-engine/src/rpg/immortals_types.rs";
+const VALIDATE_PATH: &str = "crates/litd-engine/src/rpg/immortals_validate.rs";
+const TEST_PATH: &str = "crates/litd-engine/src/rpg/immortals_tests.rs";
+const THEMES_FIXTURE_PATH: &str = "crates/litd-engine/examples/fixtures/issue964_themes_fixture.rs";
+const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue965_immortal_agents_fsv.rs";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -69,6 +79,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault": vault_dir.display().to_string(),
+            "sources": [
+                source_readback(IMMORTALS_PATH)?,
+                source_readback(CONTENT_PATH)?,
+                source_readback(TYPES_PATH)?,
+                source_readback(VALIDATE_PATH)?,
+                source_readback(TEST_PATH)?,
+                source_readback(THEMES_FIXTURE_PATH)?,
+                source_readback(EXAMPLE_PATH)?,
+            ],
             "manual_gate": "Open this report through Synapse and inspect accepted decisions, refused mismatch, authored_validation, lowered_immortals, lowered possession order, edge codes, and hashes."
         },
         "research_sources": [
@@ -140,6 +159,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["expected_actuals"]["edge_count"],
     );
     Ok(())
+}
+
+fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {
+    let bytes = fs::read(path)?;
+    Ok(json!({
+        "path": path,
+        "bytes": bytes.len(),
+        "sha256": litd_hash::sha256_hex(&bytes),
+    }))
 }
 
 fn accepted_decisions(rules: &ImmortalRules) -> Result<Vec<ImmortalDecisionReadback>, EngineError> {

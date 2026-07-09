@@ -2,6 +2,8 @@
 #[allow(dead_code)]
 mod issue964_themes_fixture;
 
+use std::fs;
+
 use issue964_themes_fixture::{happy_catalog, happy_input, happy_rules};
 use litd_engine::{
     EngineError,
@@ -18,6 +20,15 @@ use litd_engine::{
     },
 };
 use serde_json::{Value, json};
+
+const FACTION_LEADERS_PATH: &str = "crates/litd-engine/src/rpg/faction_leaders.rs";
+const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/faction_leaders_content.rs";
+const READBACK_PATH: &str = "crates/litd-engine/src/rpg/faction_leaders_readback.rs";
+const TYPES_PATH: &str = "crates/litd-engine/src/rpg/faction_leaders_types.rs";
+const VALIDATE_PATH: &str = "crates/litd-engine/src/rpg/faction_leaders_validate.rs";
+const TEST_PATH: &str = "crates/litd-engine/src/rpg/faction_leaders_tests.rs";
+const THEMES_FIXTURE_PATH: &str = "crates/litd-engine/examples/fixtures/issue964_themes_fixture.rs";
+const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue966_faction_leaders_fsv.rs";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -65,6 +76,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault": vault_dir.display().to_string(),
+            "sources": [
+                source_readback(FACTION_LEADERS_PATH)?,
+                source_readback(CONTENT_PATH)?,
+                source_readback(READBACK_PATH)?,
+                source_readback(TYPES_PATH)?,
+                source_readback(VALIDATE_PATH)?,
+                source_readback(TEST_PATH)?,
+                source_readback(THEMES_FIXTURE_PATH)?,
+                source_readback(EXAMPLE_PATH)?,
+            ],
             "manual_gate": "Open this report through Synapse and inspect organization decisions, lowered orders, theme refusal, authored_validation, lowered_faction_leaders, edge codes, and hashes."
         },
         "research_sources": [
@@ -141,6 +162,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["expected_actuals"]["edge_count"],
     );
     Ok(())
+}
+
+fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {
+    let bytes = fs::read(path)?;
+    Ok(json!({
+        "path": path,
+        "bytes": bytes.len(),
+        "sha256": litd_hash::sha256_hex(&bytes),
+    }))
 }
 
 fn accepted_decisions(
