@@ -35,6 +35,11 @@ pub struct GameRuntimeRenderer {
     base_camera_distance: f32,
     camera_distance: f32,
     camera_yaw_degrees: f32,
+    /// When true, wrap each frame's GPU work in a validation error scope and
+    /// block on `pop_error_scope`. This is a diagnostics aid (`--gpu-validation`)
+    /// only: the release frame path must not block on a GPU roundtrip per frame
+    /// (#1460). Construction-time validation always runs regardless.
+    gpu_validation_each_frame: bool,
 }
 
 impl GameRuntimeRenderer {
@@ -42,6 +47,7 @@ impl GameRuntimeRenderer {
         window: Arc<Window>,
         package: &RuntimePackageReadback,
         quality: Option<litd_engine::performance_quality::GraphicsQualitySettings>,
+        gpu_validation_each_frame: bool,
     ) -> Result<Self, EngineError> {
         let size = non_zero_size(window.inner_size())?;
         let instance = wgpu::Instance::new(&engine_instance_descriptor());
@@ -85,6 +91,7 @@ impl GameRuntimeRenderer {
             base_camera_distance,
             camera_distance: base_camera_distance,
             camera_yaw_degrees: package_yaw(package),
+            gpu_validation_each_frame,
         })
     }
 
@@ -122,9 +129,11 @@ impl GameRuntimeRenderer {
             camera,
             layers,
         )?;
-        self.context
-            .device()
-            .push_error_scope(wgpu::ErrorFilter::Validation);
+        if self.gpu_validation_each_frame {
+            self.context
+                .device()
+                .push_error_scope(wgpu::ErrorFilter::Validation);
+        }
         let mut encoder =
             self.context
                 .device()
@@ -138,7 +147,12 @@ impl GameRuntimeRenderer {
         self.world_renderer
             .render(&mut encoder, &view, viewport, CLEAR_COLOR, layers);
         self.context.queue().submit([encoder.finish()]);
-        if let Some(error) = pollster::block_on(self.context.device().pop_error_scope()) {
+        // Per-frame GPU validation is a blocking device roundtrip; keep it behind
+        // the `--gpu-validation` diagnostics flag so the release frame path never
+        // stalls on it (#1460). Construction-time validation still runs in `new`.
+        if self.gpu_validation_each_frame
+            && let Some(error) = pollster::block_on(self.context.device().pop_error_scope())
+        {
             return Err(EngineError::EditorWorldRendererInvalidConfig {
                 field: "runtime_world.frame_wgpu_validation".to_string(),
                 reason: error.to_string(),

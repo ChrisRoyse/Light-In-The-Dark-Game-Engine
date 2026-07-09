@@ -6,8 +6,9 @@ use litd_engine::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
     rpg::{
-        AttributeScores, HallDeed, HallDeedKind, HallMemorialDossier, HallOfRememberedPolicy,
-        HallTribute, MortalityCharacterState, MortalityEvent, MortalityEventKind, MortalityPolicy,
+        ASHEN_REACH_HALL_OF_REMEMBERED_POLICY_ID, AttributeScores, HallDeed, HallDeedKind,
+        HallMemorialDossier, HallOfRememberedPolicy, HallTribute, MortalityCharacterState,
+        MortalityEvent, MortalityEventKind, MortalityPolicy, RPG_HALL_OF_REMEMBERED_SCHEMA,
         RPG_MORTALITY_SCHEMA, hall_memorial_content_records, hall_of_remembered_policy_hash,
         persist_and_lower_rpg_authored_content, record_hall_memorial,
         validate_hall_of_remembered_policy,
@@ -16,7 +17,7 @@ use litd_engine::{
 use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
-const SOURCE_PATHS: [&str; 16] = [
+const SOURCE_PATHS: [&str; 17] = [
     "docs/lore/ashen-reach-world-bible.md",
     "docs/lore/ashen-reach-peoples-mourning-legends.md",
     "docs/lore/ashen-reach-pantheon-factions.md",
@@ -29,6 +30,7 @@ const SOURCE_PATHS: [&str; 16] = [
     "crates/litd-engine/src/rpg/hall_of_remembered_validate.rs",
     "crates/litd-engine/src/rpg/hall_of_remembered_content.rs",
     "crates/litd-engine/src/rpg/hall_of_remembered_tests.rs",
+    "crates/litd-engine/src/rpg/hall_of_remembered_test_fixture.rs",
     "crates/litd-engine/src/rpg/mortality_types.rs",
     "crates/litd-engine/src/rpg/mortality.rs",
     "crates/litd-engine/src/rpg/mortality_content.rs",
@@ -38,7 +40,7 @@ const SOURCE_PATHS: [&str; 16] = [
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1065_hall_of_remembered")?;
-    let policy = HallOfRememberedPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_hall_of_remembered_policy();
     let mortality = MortalityPolicy::ashen_reach_defaults();
     let death = permanent_death(&mortality)?;
     let dossier = dossier();
@@ -184,6 +186,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .unwrap_or_default(),
     );
     Ok(())
+}
+
+fn ashen_reach_hall_of_remembered_policy() -> HallOfRememberedPolicy {
+    HallOfRememberedPolicy {
+        schema: RPG_HALL_OF_REMEMBERED_SCHEMA.to_string(),
+        server_policy_id: ASHEN_REACH_HALL_OF_REMEMBERED_POLICY_ID.to_string(),
+        source_issue: 1065,
+        built_in_map_required: false,
+        persistent_across_server: true,
+        auto_populate_from_character_record: true,
+        opt_in_player_tributes_only: true,
+        browsable_in_galdmere: true,
+        browsable_online: true,
+        galdmere_surface_id: "surface.galdmere.mourning_wall".to_string(),
+        online_surface_id: "surface.online.hall_of_remembered".to_string(),
+        minimum_deed_count: 3,
+        maximum_tribute_count: 32,
+        grants_map_or_minimap: false,
+        grants_gps_markers: false,
+    }
 }
 
 fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {

@@ -340,7 +340,10 @@ impl From<EditorWorldCameraState> for RuntimeCameraState {
     }
 }
 
-fn runtime_state_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
+pub(crate) fn runtime_state_error(
+    field: impl Into<String>,
+    reason: impl Into<String>,
+) -> EngineError {
     let field = format!("litd_game.runtime.{}", field.into());
     let reason = reason.into();
     tracing::error!(

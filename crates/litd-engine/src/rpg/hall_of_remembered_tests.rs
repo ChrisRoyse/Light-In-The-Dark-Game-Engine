@@ -9,17 +9,18 @@ use crate::{
     calyx_content::{EngineCalyxContentStore, EngineContentKind},
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
-        AttributeScores, HallDeed, HallDeedKind, HallMemorialDossier, HallOfRememberedPolicy,
-        HallTribute, MortalityCharacterState, MortalityEvent, MortalityEventKind, MortalityPolicy,
+        AttributeScores, HallDeed, HallDeedKind, HallMemorialDossier, HallTribute,
+        MortalityCharacterState, MortalityEvent, MortalityEventKind, MortalityPolicy,
         RPG_MORTALITY_SCHEMA, hall_memorial_content_records,
         persist_and_lower_rpg_authored_content, record_hall_memorial,
         validate_hall_of_remembered_policy, validate_rpg_authored_content_records,
     },
+    rpg_hall_of_remembered_test_fixture::ashen_reach_hall_of_remembered_policy,
 };
 
 #[test]
 fn issue1065_permanent_death_creates_public_hall_memorial() {
-    let policy = HallOfRememberedPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_hall_of_remembered_policy();
     let mortality = MortalityPolicy::ashen_reach_defaults();
     let death = permanent_death(&mortality);
     let readback =
@@ -48,7 +49,7 @@ fn issue1065_permanent_death_creates_public_hall_memorial() {
 
 #[test]
 fn issue1065_issue1455_persists_memorial_surfaces_as_authored_calyx_content() {
-    let policy = HallOfRememberedPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_hall_of_remembered_policy();
     let mortality = MortalityPolicy::ashen_reach_defaults();
     let death = permanent_death(&mortality);
     let readback =
@@ -128,7 +129,7 @@ fn issue1065_issue1455_persists_memorial_surfaces_as_authored_calyx_content() {
 
 #[test]
 fn issue1065_rejects_non_permanent_or_mismatched_mortality() {
-    let policy = HallOfRememberedPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_hall_of_remembered_policy();
     let mortality = MortalityPolicy::ashen_reach_defaults();
     let living_death =
         crate::rpg::record_mortality_event(&living_state(16), &mortality, &combat_event()).unwrap();
@@ -153,21 +154,21 @@ fn issue1065_rejects_non_permanent_or_mismatched_mortality() {
 
 #[test]
 fn issue1065_rejects_map_drift_and_missing_browse_contracts() {
-    let mut map = HallOfRememberedPolicy::ashen_reach_defaults();
+    let mut map = ashen_reach_hall_of_remembered_policy();
     map.built_in_map_required = true;
     assert_code(
         validate_hall_of_remembered_policy(&map),
         "LITD-RPG-STATS-INVALID-CONFIG",
     );
 
-    let mut gps = HallOfRememberedPolicy::ashen_reach_defaults();
+    let mut gps = ashen_reach_hall_of_remembered_policy();
     gps.grants_gps_markers = true;
     assert_code(
         validate_hall_of_remembered_policy(&gps),
         "LITD-RPG-STATS-INVALID-CONFIG",
     );
 
-    let mut offline = HallOfRememberedPolicy::ashen_reach_defaults();
+    let mut offline = ashen_reach_hall_of_remembered_policy();
     offline.browsable_online = false;
     assert_code(
         validate_hall_of_remembered_policy(&offline),
@@ -177,7 +178,7 @@ fn issue1065_rejects_map_drift_and_missing_browse_contracts() {
 
 #[test]
 fn issue1065_rejects_bad_deeds_and_non_opt_in_tributes() {
-    let policy = HallOfRememberedPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_hall_of_remembered_policy();
     let mortality = MortalityPolicy::ashen_reach_defaults();
     let death = permanent_death(&mortality);
     let mut thin_dossier = dossier();

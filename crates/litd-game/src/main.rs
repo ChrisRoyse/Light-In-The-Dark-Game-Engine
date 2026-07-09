@@ -5,6 +5,7 @@ mod runtime_audio;
 mod runtime_host;
 mod runtime_renderer;
 mod runtime_state;
+mod runtime_state_writer;
 
 #[cfg(test)]
 mod runtime_audio_tests;
@@ -66,6 +67,7 @@ where
             runtime_state_path: cli.runtime_state_path,
             max_frames: cli.max_frames,
             quality: cli.quality,
+            gpu_validation: cli.gpu_validation,
         },
     )?;
     Ok(RunnerOutcome::Ran(runtime_report))
@@ -85,6 +87,7 @@ struct CliArgs {
     validate_only: bool,
     max_frames: Option<u64>,
     quality: Option<GraphicsQualitySettings>,
+    gpu_validation: bool,
 }
 
 fn parse_args<I, S>(args: I) -> Result<CliArgs, EngineError>
@@ -99,6 +102,7 @@ where
     let mut validate_only = false;
     let mut max_frames = None;
     let mut quality = None;
+    let mut gpu_validation = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--package" => {
@@ -136,6 +140,12 @@ where
                     return invalid_cli("validate_only", "--validate-only was provided twice");
                 }
                 validate_only = true;
+            }
+            "--gpu-validation" => {
+                if gpu_validation {
+                    return invalid_cli("gpu_validation", "--gpu-validation was provided twice");
+                }
+                gpu_validation = true;
             }
             "--max-frames" => {
                 if max_frames.is_some() {
@@ -181,6 +191,7 @@ where
         validate_only,
         max_frames,
         quality,
+        gpu_validation,
     })
 }
 
@@ -232,7 +243,7 @@ fn write_report_with_readback(
 }
 
 fn usage() -> &'static str {
-    "usage: litd-game --package <path.litdgame[.json]> [--readback <package-report.json>] [--runtime-state <state.json>] [--max-frames <n>] [--quality <low|medium|high|ultra>] [--validate-only]"
+    "usage: litd-game --package <path.litdgame[.json]> [--readback <package-report.json>] [--runtime-state <state.json>] [--max-frames <n>] [--quality <low|medium|high|ultra>] [--validate-only] [--gpu-validation]"
 }
 
 fn invalid_cli<T>(field: impl Into<String>, reason: impl Into<String>) -> Result<T, EngineError> {
@@ -349,6 +360,29 @@ mod tests {
         let cli = parse_args(["--package", "game.litdgame", "--quality", "low"]).unwrap();
 
         assert_eq!(cli.quality, Some(GraphicsQualityTier::Low.settings()));
+    }
+
+    #[test]
+    fn cli_gpu_validation_defaults_off_and_opts_in() {
+        // #1460: per-frame GPU validation is a diagnostics opt-in; the release
+        // frame path must not block on it by default.
+        let default_cli = parse_args(["--package", "game.litdgame"]).unwrap();
+        assert!(!default_cli.gpu_validation);
+        let opted_in = parse_args(["--package", "game.litdgame", "--gpu-validation"]).unwrap();
+        assert!(opted_in.gpu_validation);
+    }
+
+    #[test]
+    fn cli_rejects_duplicate_gpu_validation() {
+        let error = run_from_args([
+            "--package",
+            "game.litdgame",
+            "--gpu-validation",
+            "--gpu-validation",
+        ])
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("--gpu-validation was provided twice"));
     }
 
     #[test]

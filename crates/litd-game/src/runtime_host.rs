@@ -4,7 +4,7 @@ use std::{
         Arc,
         atomic::{AtomicU64, Ordering},
     },
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use litd_engine::{
@@ -29,8 +29,8 @@ use crate::{
     runtime_state::{
         RuntimeCounterState, RuntimeHostState, RuntimeHostStateParts, RuntimeHostStateReadback,
         RuntimeInputSnapshot, build_runtime_host_state, normalize_state_path,
-        write_runtime_state_with_readback,
     },
+    runtime_state_writer::RuntimeStateWriter,
 };
 
 const WINDOW_PREFIX: &str = "Light in the Dark Runtime";
@@ -38,12 +38,17 @@ const DEFAULT_WIDTH: f64 = 1280.0;
 const DEFAULT_HEIGHT: f64 = 720.0;
 const MIN_WIDTH: f64 = 640.0;
 const MIN_HEIGHT: f64 = 360.0;
+/// Cadence for the per-frame runtime-state heartbeat write. State transitions
+/// are always persisted immediately; between transitions the "running" state is
+/// persisted at most this often, off the render thread (#1460).
+const STATE_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeHostConfig {
     pub runtime_state_path: Option<PathBuf>,
     pub max_frames: Option<u64>,
     pub quality: Option<GraphicsQualitySettings>,
+    pub gpu_validation: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -64,7 +69,11 @@ pub fn run_runtime_host(
     }
     let event_loop = EventLoop::new()
         .map_err(|error| runtime_host_error("event_loop.create", error.to_string()))?;
-    event_loop.set_control_flow(ControlFlow::Poll);
+    // Frame pacing is driven by `ControlFlow::WaitUntil` from `about_to_wait`
+    // (#1460). Start in `Wait` so we idle until the window is created instead of
+    // spinning; `about_to_wait` arms the per-frame deadline once the renderer
+    // exists.
+    event_loop.set_control_flow(ControlFlow::Wait);
     let mut app = RuntimeHostApp::new(package, config)?;
     app.write_state("accepted", None)?;
     event_loop
@@ -82,7 +91,6 @@ pub fn run_runtime_host(
 
 struct RuntimeHostApp {
     package: RuntimePackageReadback,
-    runtime_state_path: Option<PathBuf>,
     max_frames: Option<u64>,
     runtime: AppRuntime,
     input: InputState,
@@ -96,6 +104,10 @@ struct RuntimeHostApp {
     last_world: Option<EditorWorldRenderEvidence>,
     last_state: Option<RuntimeHostState>,
     last_state_readback: Option<RuntimeHostStateReadback>,
+    state_writer: Option<RuntimeStateWriter>,
+    last_heartbeat: Instant,
+    next_frame_at: Instant,
+    gpu_validation: bool,
     failed: bool,
     failure_reason: Option<String>,
 }
@@ -118,9 +130,13 @@ impl RuntimeHostApp {
         if let Some(quality) = config.quality {
             quality.validate()?;
         }
+        let state_writer = match &runtime_state_path {
+            Some(path) => Some(RuntimeStateWriter::spawn(path.clone())?),
+            None => None,
+        };
+        let now = Instant::now();
         Ok(Self {
             package,
-            runtime_state_path,
             max_frames: config.max_frames,
             runtime,
             input: InputState::with_editor_defaults(),
@@ -134,6 +150,10 @@ impl RuntimeHostApp {
             last_world: None,
             last_state: None,
             last_state_readback: None,
+            state_writer,
+            last_heartbeat: now,
+            next_frame_at: now,
+            gpu_validation: config.gpu_validation,
             failed: false,
             failure_reason: None,
         })
@@ -189,6 +209,8 @@ impl RuntimeHostApp {
             self.failed = true;
             self.failure_reason = Some(error.to_string());
         }
+        // The writer is flushed and stopped in `exiting`, after the terminal
+        // "exited" transition is persisted.
         event_loop.exit();
     }
 
@@ -206,18 +228,14 @@ impl RuntimeHostApp {
         event_loop.exit();
     }
 
-    fn write_state(
-        &mut self,
-        status: &'static str,
-        last_error: Option<String>,
-    ) -> Result<(), EngineError> {
+    fn build_state(&self, status: &'static str, last_error: Option<String>) -> RuntimeHostState {
         let input = RuntimeInputSnapshot {
             stats: self.input.stats(),
             camera_forward_down: self.input.action_state(ACTION_CAMERA_FORWARD).down,
             confirm_down: self.input.action_state(ACTION_CONFIRM).down,
         };
         let camera = self.renderer.as_ref().map(GameRuntimeRenderer::camera);
-        let state = build_runtime_host_state(RuntimeHostStateParts {
+        build_runtime_host_state(RuntimeHostStateParts {
             status,
             package: &self.package,
             counters: self.counters.snapshot(),
@@ -230,13 +248,60 @@ impl RuntimeHostApp {
             camera,
             quality: self.quality,
             last_error,
-        });
-        if let Some(path) = &self.runtime_state_path {
-            let readback = write_runtime_state_with_readback(path, &state)?;
+        })
+    }
+
+    /// Persist a state TRANSITION synchronously (through the writer thread), with
+    /// the full write→readback→hash discipline, and capture the verified readback.
+    /// Transitions are rare (accepted/running/closed/failed/exited), so blocking
+    /// here does not touch the per-frame path.
+    fn write_state(
+        &mut self,
+        status: &'static str,
+        last_error: Option<String>,
+    ) -> Result<(), EngineError> {
+        let state = self.build_state(status, last_error);
+        if let Some(writer) = &self.state_writer {
+            let readback = writer.persist_blocking(state.clone())?;
             self.last_state_readback = Some(readback);
         }
         self.last_state = Some(state);
+        self.last_heartbeat = Instant::now();
         Ok(())
+    }
+
+    /// Per-frame heartbeat: surface any async-writer failure loudly, and persist a
+    /// "running" snapshot at most once per [`STATE_HEARTBEAT_INTERVAL`], off the
+    /// render thread. When no state path is configured this is a no-op.
+    fn heartbeat(&mut self) -> Result<(), EngineError> {
+        if let Some(writer) = &self.state_writer
+            && let Some(error) = writer.take_error()
+        {
+            return Err(error);
+        }
+        if self.state_writer.is_some() && self.last_heartbeat.elapsed() >= STATE_HEARTBEAT_INTERVAL
+        {
+            let state = self.build_state("running", None);
+            if let Some(writer) = &self.state_writer {
+                writer.persist_async(state.clone())?;
+            }
+            self.last_state = Some(state);
+            self.last_heartbeat = Instant::now();
+        }
+        Ok(())
+    }
+
+    fn frame_interval(&self, now: Instant) -> Duration {
+        self.runtime
+            .sleep_hint(now)
+            .min(GameRuntimeRenderer::frame_duration_hint())
+    }
+
+    fn shutdown_state_writer(&mut self) -> Result<(), EngineError> {
+        match self.state_writer.take() {
+            Some(mut writer) => writer.shutdown(),
+            None => Ok(()),
+        }
     }
 
     fn final_report(self) -> Result<RuntimeHostFinalReport, EngineError> {
@@ -282,6 +347,7 @@ impl ApplicationHandler for RuntimeHostApp {
             window,
             &self.package,
             self.quality,
+            self.gpu_validation,
         )) {
             Ok(renderer) => {
                 self.last_renderer_info = Some(renderer.info());
@@ -291,6 +357,7 @@ impl ApplicationHandler for RuntimeHostApp {
                 visible_window.set_visible(true);
                 renderer.request_redraw();
                 self.renderer = Some(renderer);
+                self.next_frame_at = Instant::now();
                 if let Err(error) = self.write_state("running", None) {
                     self.fail_and_exit(event_loop, error.to_string());
                 }
@@ -340,7 +407,9 @@ impl ApplicationHandler for RuntimeHostApp {
                 self.last_render_frame = Some(render_frame);
                 self.last_renderer_info = Some(renderer_info);
                 self.last_world = Some(world);
-                if let Err(error) = self.write_state("running", None) {
+                // Off-thread, cadenced state persistence — no synchronous vault
+                // write/readback/hash on the frame path (#1460).
+                if let Err(error) = self.heartbeat() {
                     self.fail_and_exit(event_loop, error.to_string());
                     return;
                 }
@@ -352,23 +421,38 @@ impl ApplicationHandler for RuntimeHostApp {
                     return;
                 }
                 self.input.finish_frame();
-                if let Some(renderer) = &self.renderer {
-                    renderer.request_redraw();
-                }
+                // Pacing/redraw scheduling is handled by `about_to_wait` via
+                // `ControlFlow::WaitUntil`, so input events wake the loop and are
+                // processed before the next frame deadline instead of queueing
+                // behind a blocking sleep.
             }
             _ => {}
         }
     }
 
-    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
-        if let Some(renderer) = &self.renderer {
-            std::thread::sleep(
-                self.runtime
-                    .sleep_hint(Instant::now())
-                    .min(GameRuntimeRenderer::frame_duration_hint()),
-            );
-            renderer.request_redraw();
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        if self.failed {
+            return;
         }
+        // Surface async writer failures loudly even on frames we do not draw.
+        if let Some(writer) = &self.state_writer
+            && let Some(error) = writer.take_error()
+        {
+            self.fail_and_exit(event_loop, error.to_string());
+            return;
+        }
+        if self.renderer.is_none() {
+            return;
+        }
+        let now = Instant::now();
+        if now >= self.next_frame_at {
+            if let Some(renderer) = &self.renderer {
+                renderer.request_redraw();
+            }
+            let interval = self.frame_interval(now);
+            self.next_frame_at = now + interval;
+        }
+        event_loop.set_control_flow(ControlFlow::WaitUntil(self.next_frame_at));
     }
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
@@ -377,6 +461,9 @@ impl ApplicationHandler for RuntimeHostApp {
         }
         let status = if self.failed { "failed" } else { "exited" };
         let _ = self.write_state(status, self.failure_reason.clone());
+        // Flush and stop the writer thread; the final transition above already
+        // persisted the terminal state synchronously.
+        let _ = self.shutdown_state_writer();
     }
 }
 
