@@ -36,6 +36,30 @@ const POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_tests.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1067_infernal_zones_fsv.rs";
+const SOURCE_PATHS: [&str; 22] = [
+    WORLD_BIBLE_PATH,
+    COSMOLOGY_PATH,
+    GAZETTEER_PATH,
+    INFERNAL_REF_PATH,
+    GAMEPLAY_REF_PATH,
+    GATE_REF_PATH,
+    DESCENT_REF_PATH,
+    EMBER_REF_PATH,
+    BASTION_REF_PATH,
+    DARK_REF_PATH,
+    TOMBS_REF_PATH,
+    THRONE_REF_PATH,
+    RELIC_REF_PATH,
+    ATTRITION_TYPES_PATH,
+    ATTRITION_POLICY_PATH,
+    ATTRITION_CONTENT_PATH,
+    ATTRITION_TEST_PATH,
+    TYPES_PATH,
+    POLICY_PATH,
+    CONTENT_PATH,
+    TEST_PATH,
+    EXAMPLE_PATH,
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -89,6 +113,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "missing_lookup_rejected": missing_lookup_edge(&policy),
     });
     require_all_edges_unchanged(&edges)?;
+    let source_readbacks = SOURCE_PATHS
+        .into_iter()
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
+    let source_readback_count = source_readbacks.len();
+    let source_count_for = |needle: &str| -> usize {
+        SOURCE_PATHS
+            .iter()
+            .filter(|path| path.contains(needle))
+            .count()
+    };
 
     let report = json!({
         "schema": "litd.issue1067.infernal_zones_fsv.v1",
@@ -97,36 +132,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault_dir": vault_dir.display().to_string(),
-            "sources": [
-                source_readback(WORLD_BIBLE_PATH)?,
-                source_readback(COSMOLOGY_PATH)?,
-                source_readback(GAZETTEER_PATH)?,
-                source_readback(INFERNAL_REF_PATH)?,
-                source_readback(GAMEPLAY_REF_PATH)?,
-                source_readback(GATE_REF_PATH)?,
-                source_readback(DESCENT_REF_PATH)?,
-                source_readback(EMBER_REF_PATH)?,
-                source_readback(BASTION_REF_PATH)?,
-                source_readback(DARK_REF_PATH)?,
-                source_readback(TOMBS_REF_PATH)?,
-                source_readback(THRONE_REF_PATH)?,
-                source_readback(RELIC_REF_PATH)?,
-                source_readback(ATTRITION_TYPES_PATH)?,
-                source_readback(ATTRITION_POLICY_PATH)?,
-                source_readback(ATTRITION_CONTENT_PATH)?,
-                source_readback(ATTRITION_TEST_PATH)?,
-                source_readback(TYPES_PATH)?,
-                source_readback(POLICY_PATH)?,
-                source_readback(CONTENT_PATH)?,
-                source_readback(TEST_PATH)?,
-                source_readback(EXAMPLE_PATH)?,
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Open this persisted JSON through Synapse/computer control and inspect the expected actuals against the physical report bytes. For visual work, separately inspect the referenced readme bitmaps."
         },
         "sufficiency_argument": "The #1067 proof fixes the Infernal Deeps as seven connected descending zone nodes, from Threshold to Obsidian Throne. Every node has a unique circle, depth, hazard profile, mob population list, ruling lord, reset profile, and repop profile. The topology is validated against the #1070 attrition policy so zone hazard kinds cannot drift from runtime environmental damage. The Wailing Tombs is the only rare undeath reagent source, the Molten Throne-road is the only relic-vault source, and built_in_map_required is false so the runtime contract does not add a built-in map or minimap.",
         "expected_actuals": {
             "source_issue": 1067,
             "zone_count": 7,
+            "source_readback_count": source_readback_count,
+            "reference_source_count": source_count_for("docs/"),
+            "attrition_source_count": source_count_for("infernal_attrition"),
+            "zone_source_count": source_count_for("infernal_zones"),
             "calyx_content_rows": lowered.row_count,
             "calyx_content_rows_read_back": content_readbacks.len(),
             "source_anchor_count": source_anchor_count,
@@ -164,6 +180,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "edges": edges,
     });
+    require_i64(
+        &report["expected_actuals"]["source_readback_count"],
+        SOURCE_PATHS.len() as i64,
+    )?;
+    require_i64(&report["expected_actuals"]["reference_source_count"], 13)?;
+    require_i64(&report["expected_actuals"]["attrition_source_count"], 4)?;
+    require_i64(&report["expected_actuals"]["zone_source_count"], 5)?;
     require_i64(&report["expected_actuals"]["calyx_content_rows"], 8)?;
     require_i64(
         &report["expected_actuals"]["calyx_content_rows_read_back"],
