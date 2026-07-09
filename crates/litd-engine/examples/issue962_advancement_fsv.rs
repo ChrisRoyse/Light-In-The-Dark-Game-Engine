@@ -30,6 +30,18 @@ const TEST_FIXTURE_PATH: &str = "crates/litd-engine/src/rpg/advancement_test_fix
 const EXAMPLE_FIXTURE_PATH: &str =
     "crates/litd-engine/examples/fixtures/issue962_advancement_fixture.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue962_advancement_fsv.rs";
+const SOURCE_PATHS: [&str; 10] = [
+    ADVANCEMENT_PATH,
+    APPLY_PATH,
+    CONTENT_PATH,
+    READBACK_PATH,
+    TYPES_PATH,
+    VALIDATE_PATH,
+    TEST_PATH,
+    TEST_FIXTURE_PATH,
+    EXAMPLE_FIXTURE_PATH,
+    EXAMPLE_PATH,
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -43,6 +55,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
     let store = EngineCalyxContentStore::new(database);
     let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
+    let source_readbacks = SOURCE_PATHS
+        .into_iter()
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
+    let source_readback_count = source_readbacks.len();
+    let source_count_for = |needle: &str| -> usize {
+        SOURCE_PATHS
+            .iter()
+            .filter(|path| path.contains(needle))
+            .count()
+    };
     let report = json!({
         "schema": "litd.issue962.ability_advancement_fsv.v2",
         "issue": 962,
@@ -50,18 +73,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault": vault_dir.display().to_string(),
-            "sources": [
-                source_readback(ADVANCEMENT_PATH)?,
-                source_readback(APPLY_PATH)?,
-                source_readback(CONTENT_PATH)?,
-                source_readback(READBACK_PATH)?,
-                source_readback(TYPES_PATH)?,
-                source_readback(VALIDATE_PATH)?,
-                source_readback(TEST_PATH)?,
-                source_readback(TEST_FIXTURE_PATH)?,
-                source_readback(EXAMPLE_FIXTURE_PATH)?,
-                source_readback(EXAMPLE_PATH)?,
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Open this report through Synapse and inspect happy_path, authored_validation, lowered_advancement, expected_actuals, edges, and hashes against the saved source-of-truth file."
         },
         "research_sources": [
@@ -76,6 +88,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ],
         "sufficiency_argument": "The fixture covers the smallest #962 advancement loop that exercises every requested mechanism: WIS-based practice awards over two level gains, train-session awards, thief-style study point awards, study unlocking, practice gain from INT, improve-through-use, focused skill-learn bonus, level proficiency cap, stat training, vital training, and >=3 fail-loud edge classes. It excludes large class tables because #961 already proves catalog shape; this run proves the advancement state transitions.",
         "expected_actuals": {
+            "source_readback_count": source_readback_count,
+            "advancement_source_count": source_count_for("crates/litd-engine/src/rpg/advancement"),
+            "example_source_count": source_count_for("crates/litd-engine/examples"),
+            "fixture_source_count": source_count_for("fixture"),
             "levels_gained": 2,
             "practice_per_level": 4,
             "practice_awarded": 8,
@@ -115,6 +131,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             edge("study_insufficient_points", study_insufficient_points())?,
         ],
     });
+    require_i64(
+        &report["expected_actuals"]["source_readback_count"],
+        SOURCE_PATHS.len() as i64,
+    )?;
+    require_i64(&report["expected_actuals"]["advancement_source_count"], 8)?;
+    require_i64(&report["expected_actuals"]["example_source_count"], 2)?;
+    require_i64(&report["expected_actuals"]["fixture_source_count"], 2)?;
     require_i64(&report["expected_actuals"]["authored_record_count"], 8)?;
     require_i64(&report["expected_actuals"]["lowered_row_count"], 8)?;
     require_i64(&report["expected_actuals"]["acquired_map_record_count"], 0)?;
