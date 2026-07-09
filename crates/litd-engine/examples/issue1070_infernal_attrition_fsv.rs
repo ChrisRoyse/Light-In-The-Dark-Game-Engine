@@ -26,6 +26,11 @@ const EMBER_REF_PATH: &str = "docs/readme/H03-ember-wastes.png";
 const DARK_REF_PATH: &str = "docs/readme/H05-hungering-dark.png";
 const TOMBS_REF_PATH: &str = "docs/readme/H06-bone-choir.png";
 const RELIC_REF_PATH: &str = "docs/readme/H08-relic-vault.png";
+const TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_types.rs";
+const POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition.rs";
+const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_content.rs";
+const TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_tests.rs";
+const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1070_infernal_attrition_fsv.rs";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -130,6 +135,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 source_readback(DARK_REF_PATH)?,
                 source_readback(TOMBS_REF_PATH)?,
                 source_readback(RELIC_REF_PATH)?,
+                source_readback(TYPES_PATH)?,
+                source_readback(POLICY_PATH)?,
+                source_readback(CONTENT_PATH)?,
+                source_readback(TEST_PATH)?,
+                source_readback(EXAMPLE_PATH)?,
             ],
             "manual_gate": "Open this persisted JSON through Synapse/computer control, inspect the source hashes and expected actuals, and separately inspect a saved bitmap from the same browser target."
         },
