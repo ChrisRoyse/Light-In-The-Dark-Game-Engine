@@ -1,5 +1,9 @@
+#[path = "fixtures/issue1070_infernal_attrition_edges.rs"]
+mod issue1070_infernal_attrition_edges;
+
 use std::fs;
 
+use issue1070_infernal_attrition_edges::attrition_edges;
 use litd_engine::{
     EngineError,
     calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
@@ -9,9 +13,7 @@ use litd_engine::{
         AttributeScores, InfernalAttritionPolicy, InfernalAttritionState, InfernalAttritionStep,
         InfernalCircleId, MortalityCharacterState, MortalityPolicy, RPG_INFERNAL_ATTRITION_SCHEMA,
         RPG_MORTALITY_SCHEMA, apply_infernal_attrition, infernal_attrition_content_records,
-        infernal_attrition_state_hash, persist_and_lower_rpg_authored_content,
-        validate_infernal_attrition_policy, validate_infernal_attrition_state,
-        validate_infernal_attrition_step,
+        persist_and_lower_rpg_authored_content, validate_infernal_attrition_policy,
     },
 };
 use litd_hash::sha256_hex;
@@ -30,7 +32,34 @@ const TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_types.rs
 const POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_tests.rs";
+const MORTALITY_TYPES_PATH: &str = "crates/litd-engine/src/rpg/mortality_types.rs";
+const MORTALITY_POLICY_PATH: &str = "crates/litd-engine/src/rpg/mortality.rs";
+const MORTALITY_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/mortality_content.rs";
+const MORTALITY_TEST_PATH: &str = "crates/litd-engine/src/rpg/mortality_tests.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1070_infernal_attrition_fsv.rs";
+const EDGE_FIXTURE_PATH: &str =
+    "crates/litd-engine/examples/fixtures/issue1070_infernal_attrition_edges.rs";
+const SOURCE_PATHS: [&str; 19] = [
+    WORLD_BIBLE_PATH,
+    COSMOLOGY_PATH,
+    GAZETTEER_PATH,
+    INFERNAL_REF_PATH,
+    GAMEPLAY_REF_PATH,
+    EMBER_REF_PATH,
+    DARK_REF_PATH,
+    TOMBS_REF_PATH,
+    RELIC_REF_PATH,
+    TYPES_PATH,
+    POLICY_PATH,
+    CONTENT_PATH,
+    TEST_PATH,
+    MORTALITY_TYPES_PATH,
+    MORTALITY_POLICY_PATH,
+    MORTALITY_CONTENT_PATH,
+    MORTALITY_TEST_PATH,
+    EXAMPLE_PATH,
+    EDGE_FIXTURE_PATH,
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -107,16 +136,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &step("ember.hp.third_death", InfernalCircleId::EmberWastes, 5, 0),
     )?;
 
-    let edges = json!({
-        "duplicate_circle_rejected": duplicate_circle_edge(&attrition),
-        "missing_circle_rejected": missing_circle_edge(&attrition),
-        "zero_tick_rejected": zero_tick_edge(&attrition),
-        "over_mitigation_rejected": over_mitigation_edge(&attrition),
-        "over_max_tick_rejected": over_max_tick_edge(&attrition),
-        "state_strain_boundary_rejected": state_strain_edge(&attrition, &mortality),
-        "circle_mismatch_rejected": circle_mismatch_edge(&attrition, &mortality),
-    });
+    let edges = attrition_edges(&attrition, &mortality);
     require_all_edges_unchanged(&edges)?;
+    let source_readbacks = SOURCE_PATHS
+        .into_iter()
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
+    let source_readback_count = source_readbacks.len();
+    let source_count_for = |needle: &str| -> usize {
+        SOURCE_PATHS
+            .iter()
+            .filter(|path| path.contains(needle))
+            .count()
+    };
 
     let report = json!({
         "schema": "litd.issue1070.infernal_attrition_fsv.v1",
@@ -125,28 +157,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault_dir": vault_dir.display().to_string(),
-            "sources": [
-                source_readback(WORLD_BIBLE_PATH)?,
-                source_readback(COSMOLOGY_PATH)?,
-                source_readback(GAZETTEER_PATH)?,
-                source_readback(INFERNAL_REF_PATH)?,
-                source_readback(GAMEPLAY_REF_PATH)?,
-                source_readback(EMBER_REF_PATH)?,
-                source_readback(DARK_REF_PATH)?,
-                source_readback(TOMBS_REF_PATH)?,
-                source_readback(RELIC_REF_PATH)?,
-                source_readback(TYPES_PATH)?,
-                source_readback(POLICY_PATH)?,
-                source_readback(CONTENT_PATH)?,
-                source_readback(TEST_PATH)?,
-                source_readback(EXAMPLE_PATH)?,
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Open this persisted JSON through Synapse/computer control, inspect the source hashes and expected actuals, and separately inspect a saved bitmap from the same browser target."
         },
         "sufficiency_argument": "The #1070 proof fixes a seven-circle Infernal Deeps attrition policy and exercises the required environmental lanes: Ember Wastes heat drains health and Constitution strain over time, Hungering Dark pressure honors bounded mitigation without a fallback, Wailing Tombs soul-drain converts accumulated strain into direct Constitution loss, health-threshold collapse records a HollowAttrition mortality event, direct Constitution drain at CON 3 creates a #1070 Mourning Wall handoff, and a same-system HP death can forward mortality's own permanent-death handoff. Seven edge probes prove invalid policy, step, state, and circle-mismatch inputs fail closed without mutating source state.",
         "expected_actuals": {
             "circle_count": 7,
             "source_issue": 1070,
+            "source_readback_count": source_readback_count,
+            "reference_source_count": source_count_for("docs/"),
+            "attrition_source_count": source_count_for("infernal_attrition"),
+            "mortality_source_count": source_count_for("mortality"),
             "calyx_content_rows": lowered.row_count,
             "calyx_content_rows_read_back": content_readbacks.len(),
             "source_anchor_count": source_anchor_count,
@@ -194,6 +215,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "edges": edges
     });
+    require_i64(
+        &report["expected_actuals"]["source_readback_count"],
+        SOURCE_PATHS.len() as i64,
+    )?;
+    require_i64(&report["expected_actuals"]["reference_source_count"], 9)?;
+    require_i64(&report["expected_actuals"]["attrition_source_count"], 6)?;
+    require_i64(&report["expected_actuals"]["mortality_source_count"], 4)?;
     require_i64(&report["expected_actuals"]["calyx_content_rows"], 8)?;
     require_i64(
         &report["expected_actuals"]["calyx_content_rows_read_back"],
@@ -294,81 +322,6 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
             })
         })
         .collect()
-}
-
-fn duplicate_circle_edge(policy: &InfernalAttritionPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.circles[1].circle_id = InfernalCircleId::Threshold;
-    edge_from_result(validate_infernal_attrition_policy(&invalid), true)
-}
-
-fn missing_circle_edge(policy: &InfernalAttritionPolicy) -> Value {
-    let mut invalid = policy.clone();
-    invalid.circles.pop();
-    edge_from_result(validate_infernal_attrition_policy(&invalid), true)
-}
-
-fn zero_tick_edge(policy: &InfernalAttritionPolicy) -> Value {
-    edge_from_result(
-        validate_infernal_attrition_step(
-            &step("edge.zero", InfernalCircleId::EmberWastes, 0, 0),
-            policy,
-        ),
-        true,
-    )
-}
-
-fn over_mitigation_edge(policy: &InfernalAttritionPolicy) -> Value {
-    edge_from_result(
-        validate_infernal_attrition_step(
-            &step("edge.mitigation", InfernalCircleId::EmberWastes, 1, 90),
-            policy,
-        ),
-        true,
-    )
-}
-
-fn over_max_tick_edge(policy: &InfernalAttritionPolicy) -> Value {
-    edge_from_result(
-        validate_infernal_attrition_step(
-            &step("edge.max_tick", InfernalCircleId::EmberWastes, 241, 0),
-            policy,
-        ),
-        true,
-    )
-}
-
-fn state_strain_edge(attrition: &InfernalAttritionPolicy, mortality: &MortalityPolicy) -> Value {
-    let state = state(InfernalCircleId::EmberWastes, 100, 16, 100);
-    let before = infernal_attrition_state_hash(&state).unwrap();
-    let result = validate_infernal_attrition_state(&state, attrition, mortality);
-    let after = infernal_attrition_state_hash(&state).unwrap();
-    edge_from_result(result, before == after)
-}
-
-fn circle_mismatch_edge(attrition: &InfernalAttritionPolicy, mortality: &MortalityPolicy) -> Value {
-    let state = state(InfernalCircleId::EmberWastes, 100, 16, 0);
-    let before = infernal_attrition_state_hash(&state).unwrap();
-    let result = apply_infernal_attrition(
-        &state,
-        attrition,
-        mortality,
-        &step("edge.circle", InfernalCircleId::WailingTombs, 1, 0),
-    )
-    .map(|_| ());
-    let after = infernal_attrition_state_hash(&state).unwrap();
-    edge_from_result(result, before == after)
-}
-
-fn edge_from_result<T>(result: Result<T, EngineError>, state_unchanged: bool) -> Value {
-    match result {
-        Ok(_) => json!({"unexpected_success": true, "state_unchanged": state_unchanged}),
-        Err(error) => json!({
-            "error_code": error.code(),
-            "error": error.to_string(),
-            "state_unchanged": state_unchanged,
-        }),
-    }
 }
 
 fn state(
