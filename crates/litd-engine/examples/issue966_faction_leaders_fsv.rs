@@ -29,6 +29,16 @@ const VALIDATE_PATH: &str = "crates/litd-engine/src/rpg/faction_leaders_validate
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/faction_leaders_tests.rs";
 const THEMES_FIXTURE_PATH: &str = "crates/litd-engine/examples/fixtures/issue964_themes_fixture.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue966_faction_leaders_fsv.rs";
+const SOURCE_PATHS: [&str; 8] = [
+    FACTION_LEADERS_PATH,
+    CONTENT_PATH,
+    READBACK_PATH,
+    TYPES_PATH,
+    VALIDATE_PATH,
+    TEST_PATH,
+    THEMES_FIXTURE_PATH,
+    EXAMPLE_PATH,
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -68,6 +78,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if accepted_count != 6 || refused.accepted || !all_orders_lowered || !all_edges_matched {
         return Err("issue966 faction-leader FSV acceptance failed".into());
     }
+    let source_readbacks = SOURCE_PATHS
+        .into_iter()
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
+    let source_readback_count = source_readbacks.len();
+    let source_count_for = |needle: &str| -> usize {
+        SOURCE_PATHS
+            .iter()
+            .filter(|path| path.contains(needle))
+            .count()
+    };
 
     let report = json!({
         "schema": "litd.issue966.faction_leaders_fsv.v2",
@@ -76,16 +97,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault": vault_dir.display().to_string(),
-            "sources": [
-                source_readback(FACTION_LEADERS_PATH)?,
-                source_readback(CONTENT_PATH)?,
-                source_readback(READBACK_PATH)?,
-                source_readback(TYPES_PATH)?,
-                source_readback(VALIDATE_PATH)?,
-                source_readback(TEST_PATH)?,
-                source_readback(THEMES_FIXTURE_PATH)?,
-                source_readback(EXAMPLE_PATH)?,
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Open this report through Synapse and inspect organization decisions, lowered orders, theme refusal, authored_validation, lowered_faction_leaders, edge codes, and hashes."
         },
         "research_sources": [
@@ -105,6 +117,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ],
         "sufficiency_argument": "The fixture uses two organizations and one role/religion-matched character because #966 is about leader decision classes and deterministic lowering, not content volume. The set proves all requested behaviors: recruit, induct, set objective, item-of-power warfare, reward loyalty, and rank advancement/power unlock. It also proves valid refusal for organization dogma mismatch and five fail-loud invalid classes.",
         "expected_actuals": {
+            "source_readback_count": source_readback_count,
+            "faction_leader_source_count": source_count_for("crates/litd-engine/src/rpg/faction_leaders"),
+            "example_source_count": source_count_for("crates/litd-engine/examples"),
+            "fixture_source_count": source_count_for("fixture"),
             "accepted_count": accepted_count,
             "action_count": decisions.len(),
             "effect_count": decisions.iter().map(|decision| decision.effect_count).sum::<usize>(),
@@ -136,6 +152,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "refused_theme_mismatch": refused,
         "edges": edges
     });
+    require_i64(
+        &report["expected_actuals"]["source_readback_count"],
+        SOURCE_PATHS.len() as i64,
+    )?;
+    require_i64(
+        &report["expected_actuals"]["faction_leader_source_count"],
+        6,
+    )?;
+    require_i64(&report["expected_actuals"]["example_source_count"], 2)?;
+    require_i64(&report["expected_actuals"]["fixture_source_count"], 1)?;
     require_i64(&report["expected_actuals"]["authored_record_count"], 20)?;
     require_i64(&report["expected_actuals"]["lowered_row_count"], 20)?;
     require_i64(&report["expected_actuals"]["acquired_map_record_count"], 0)?;
