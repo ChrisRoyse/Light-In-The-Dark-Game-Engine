@@ -1,9 +1,12 @@
 #[path = "fixtures/issue1060_mortality_fixture.rs"]
 mod issue1060_mortality_fixture;
+#[path = "fixtures/issue1061_undeath_fixture.rs"]
+mod issue1061_undeath_fixture;
 
 use std::fs;
 
 use issue1060_mortality_fixture::ashen_reach_mortality_policy;
+use issue1061_undeath_fixture::ashen_reach_undeath_policy;
 use litd_engine::{
     EngineError,
     calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
@@ -38,9 +41,12 @@ const MORTALITY_EXAMPLE_FIXTURE_PATH: &str =
 const TYPES_PATH: &str = "crates/litd-engine/src/rpg/undeath_types.rs";
 const POLICY_PATH: &str = "crates/litd-engine/src/rpg/undeath.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/undeath_content.rs";
+const UNDEATH_TEST_FIXTURE_PATH: &str = "crates/litd-engine/src/rpg/undeath_test_fixture.rs";
+const UNDEATH_EXAMPLE_FIXTURE_PATH: &str =
+    "crates/litd-engine/examples/fixtures/issue1061_undeath_fixture.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/undeath_tests.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1061_undeath_fsv.rs";
-const SOURCE_PATHS: [&str; 18] = [
+const SOURCE_PATHS: [&str; 20] = [
     WORLD_BIBLE_PATH,
     COSMOLOGY_PATH,
     MOURNING_LORE_PATH,
@@ -57,6 +63,8 @@ const SOURCE_PATHS: [&str; 18] = [
     TYPES_PATH,
     POLICY_PATH,
     CONTENT_PATH,
+    UNDEATH_TEST_FIXTURE_PATH,
+    UNDEATH_EXAMPLE_FIXTURE_PATH,
     TEST_PATH,
     EXAMPLE_PATH,
 ];
@@ -65,7 +73,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1061_undeath")?;
     let mortality = ashen_reach_mortality_policy();
-    let undeath = UndeathPolicy::ashen_reach_defaults();
+    let undeath = ashen_reach_undeath_policy();
     let records = undeath_content_records(&undeath)?;
     let vault_dir = run.artifact_dir("calyx-vault")?;
     let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
@@ -213,10 +221,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "edges": edges,
     });
-    require_i64(&report["expected_actuals"]["source_readback_count"], 16)?;
+    require_i64(&report["expected_actuals"]["source_readback_count"], 20)?;
     require_i64(&report["expected_actuals"]["reference_source_count"], 9)?;
-    require_i64(&report["expected_actuals"]["mortality_source_count"], 2)?;
-    require_i64(&report["expected_actuals"]["undeath_source_count"], 5)?;
+    require_i64(&report["expected_actuals"]["mortality_source_count"], 4)?;
+    require_i64(&report["expected_actuals"]["undeath_source_count"], 7)?;
     require_i64(&report["expected_actuals"]["measured_learned_lenses"], 13)?;
     require_bool(
         &report["expected_actuals"]["measurement_panel_source_cpu_explicit"],

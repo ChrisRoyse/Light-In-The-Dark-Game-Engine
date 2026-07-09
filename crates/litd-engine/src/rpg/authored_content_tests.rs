@@ -15,7 +15,7 @@ use crate::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
         InfernalAccessPolicy, InfernalAttritionPolicy, InfernalBossAgentPolicy,
-        InfernalDeepsPackagePolicy, InfernalRelicVaultPolicy, InfernalZonePolicy, UndeathPolicy,
+        InfernalDeepsPackagePolicy, InfernalRelicVaultPolicy, InfernalZonePolicy,
         WitheringRaidPathPolicy, ability_content_records, derive_infernal_deeps_package,
         infernal_access_content_records, infernal_attrition_content_records,
         infernal_deeps_content_records, infernal_zone_content_records,
@@ -26,6 +26,7 @@ use crate::{
     rpg_abilities_test_fixture::happy_catalog as happy_ability_catalog,
     rpg_race_specs_test_fixture::human_race_spec,
     rpg_themes_test_fixture::{happy_catalog, happy_rules},
+    rpg_undeath_test_fixture::ashen_reach_undeath_policy,
     rpg_unhallowed_knight_test_fixture::ashen_reach_unhallowed_knight_policy,
 };
 
@@ -367,7 +368,7 @@ fn infernal_deeps_records() -> Vec<EngineContentRecord> {
         &InfernalBossAgentPolicy::ashen_reach_defaults(),
         &InfernalRelicVaultPolicy::ashen_reach_defaults(),
         &WitheringRaidPathPolicy::ashen_reach_defaults(),
-        &UndeathPolicy::ashen_reach_defaults(),
+        &ashen_reach_undeath_policy(),
     )
     .unwrap();
     infernal_deeps_content_records(&package, &readback).unwrap()

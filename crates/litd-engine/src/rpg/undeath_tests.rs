@@ -10,18 +10,19 @@ use crate::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
         AttributeScores, MortalityCharacterState, MortalityEvent, MortalityEventKind,
-        RPG_MORTALITY_SCHEMA, UndeadForm, UndeathPolicy, WitheringRequest, apply_withering,
-        evaluate_undead_aging, persist_and_lower_rpg_authored_content,
-        record_undead_physical_death, undeath_content_records,
-        validate_rpg_authored_content_records, validate_undeath_policy, validate_withering_request,
+        RPG_MORTALITY_SCHEMA, UndeadForm, WitheringRequest, apply_withering, evaluate_undead_aging,
+        persist_and_lower_rpg_authored_content, record_undead_physical_death,
+        undeath_content_records, validate_rpg_authored_content_records, validate_undeath_policy,
+        validate_withering_request,
     },
     rpg_mortality_test_fixture::ashen_reach_mortality_policy,
+    rpg_undeath_test_fixture::ashen_reach_undeath_policy,
 };
 
 #[test]
 fn issue1061_withering_resets_constitution_and_locks_undead_invariants() {
     let mortality = ashen_reach_mortality_policy();
-    let undeath = UndeathPolicy::ashen_reach_defaults();
+    let undeath = ashen_reach_undeath_policy();
     let readback =
         apply_withering(&mortal_state(16, 64), &mortality, &undeath, &lich_request()).unwrap();
 
@@ -45,7 +46,7 @@ fn issue1061_withering_resets_constitution_and_locks_undead_invariants() {
 
 #[test]
 fn issue1061_issue1455_persists_undeath_policy_as_authored_calyx_content() {
-    let policy = UndeathPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_undeath_policy();
     let records = undeath_content_records(&policy).unwrap();
     let validation = validate_rpg_authored_content_records(&records).unwrap();
     let (store, _database, _vault) = content_store("undeath");
@@ -108,7 +109,7 @@ fn issue1061_issue1455_persists_undeath_policy_as_authored_calyx_content() {
 #[test]
 fn issue1061_undead_old_age_is_suppressed_not_resurrected() {
     let mortality = ashen_reach_mortality_policy();
-    let undeath = UndeathPolicy::ashen_reach_defaults();
+    let undeath = ashen_reach_undeath_policy();
     let mut mortal = mortal_state(16, 95);
     mortal.total_deaths = 2;
     let readback = apply_withering(&mortal, &mortality, &undeath, &lich_request()).unwrap();
@@ -131,7 +132,7 @@ fn issue1061_undead_old_age_is_suppressed_not_resurrected() {
 #[test]
 fn issue1061_physical_kill_still_erodes_constitution_to_final_death() {
     let mortality = ashen_reach_mortality_policy();
-    let undeath = UndeathPolicy::ashen_reach_defaults();
+    let undeath = ashen_reach_undeath_policy();
     let mut transformed = apply_withering(
         &mortal_state(16, 64),
         &mortality,
@@ -175,7 +176,7 @@ fn issue1061_physical_kill_still_erodes_constitution_to_final_death() {
 #[test]
 fn issue1061_forms_grant_distinct_original_rituals() {
     let mortality = ashen_reach_mortality_policy();
-    let undeath = UndeathPolicy::ashen_reach_defaults();
+    let undeath = ashen_reach_undeath_policy();
     let mummy = apply_withering(
         &mortal_state(16, 64),
         &mortality,
@@ -206,7 +207,7 @@ fn issue1061_forms_grant_distinct_original_rituals() {
 #[test]
 fn issue1061_undeath_fails_closed_on_invalid_edges() {
     let mortality = ashen_reach_mortality_policy();
-    let undeath = UndeathPolicy::ashen_reach_defaults();
+    let undeath = ashen_reach_undeath_policy();
 
     let mut low_level = lich_request();
     low_level.caster_level = 46;

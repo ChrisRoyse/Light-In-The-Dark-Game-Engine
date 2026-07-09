@@ -1,8 +1,11 @@
+#[path = "fixtures/issue1061_undeath_fixture.rs"]
+mod issue1061_undeath_fixture;
 #[path = "fixtures/issue1063_infernal_deeps_edges.rs"]
 mod issue1063_infernal_deeps_edges;
 
 use std::fs;
 
+use issue1061_undeath_fixture::ashen_reach_undeath_policy;
 use issue1063_infernal_deeps_edges::infernal_deeps_edges;
 use litd_engine::{
     EngineError,
@@ -57,11 +60,14 @@ const WITHERING_TEST_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_pat
 const UNDEATH_TYPES_PATH: &str = "crates/litd-engine/src/rpg/undeath_types.rs";
 const UNDEATH_POLICY_PATH: &str = "crates/litd-engine/src/rpg/undeath.rs";
 const UNDEATH_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/undeath_content.rs";
+const UNDEATH_TEST_FIXTURE_PATH: &str = "crates/litd-engine/src/rpg/undeath_test_fixture.rs";
+const UNDEATH_EXAMPLE_FIXTURE_PATH: &str =
+    "crates/litd-engine/examples/fixtures/issue1061_undeath_fixture.rs";
 const UNDEATH_TEST_PATH: &str = "crates/litd-engine/src/rpg/undeath_tests.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1063_infernal_deeps_fsv.rs";
 const EDGE_FIXTURE_PATH: &str =
     "crates/litd-engine/examples/fixtures/issue1063_infernal_deeps_edges.rs";
-const SOURCE_PATHS: [&str; 38] = [
+const SOURCE_PATHS: [&str; 40] = [
     WORLD_BIBLE_PATH,
     COSMOLOGY_PATH,
     PANTHEON_PATH,
@@ -97,6 +103,8 @@ const SOURCE_PATHS: [&str; 38] = [
     UNDEATH_TYPES_PATH,
     UNDEATH_POLICY_PATH,
     UNDEATH_CONTENT_PATH,
+    UNDEATH_TEST_FIXTURE_PATH,
+    UNDEATH_EXAMPLE_FIXTURE_PATH,
     UNDEATH_TEST_PATH,
     EXAMPLE_PATH,
     EDGE_FIXTURE_PATH,
@@ -280,7 +288,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     require_i64(&report["expected_actuals"]["boss_agent_source_count"], 4)?;
     require_i64(&report["expected_actuals"]["relic_vault_source_count"], 4)?;
     require_i64(&report["expected_actuals"]["withering_source_count"], 4)?;
-    require_i64(&report["expected_actuals"]["undeath_source_count"], 4)?;
+    require_i64(&report["expected_actuals"]["undeath_source_count"], 6)?;
     require_i64(&report["expected_actuals"]["content_rows_read_back"], 6)?;
     require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
     require_i64(&report["expected_actuals"]["lowered_artifact_count"], 6)?;
@@ -347,7 +355,7 @@ fn policies() -> Policies {
         bosses: InfernalBossAgentPolicy::ashen_reach_defaults(),
         relics: InfernalRelicVaultPolicy::ashen_reach_defaults(),
         withering: WitheringRaidPathPolicy::ashen_reach_defaults(),
-        undeath: UndeathPolicy::ashen_reach_defaults(),
+        undeath: ashen_reach_undeath_policy(),
     }
 }
 

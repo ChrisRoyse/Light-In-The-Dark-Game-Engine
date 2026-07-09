@@ -1,9 +1,12 @@
 #[path = "fixtures/issue1060_mortality_fixture.rs"]
 mod issue1060_mortality_fixture;
+#[path = "fixtures/issue1061_undeath_fixture.rs"]
+mod issue1061_undeath_fixture;
 
 use std::fs;
 
 use issue1060_mortality_fixture::ashen_reach_mortality_policy;
+use issue1061_undeath_fixture::ashen_reach_undeath_policy;
 use litd_engine::{
     EngineError,
     calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
@@ -35,7 +38,7 @@ const TYPES_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path_types.r
 const POLICY_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path_tests.rs";
-const COMPOSED_POLICY_SOURCE_PATHS: [&str; 22] = [
+const COMPOSED_POLICY_SOURCE_PATHS: [&str; 24] = [
     "crates/litd-engine/src/rpg/mortality_types.rs",
     "crates/litd-engine/src/rpg/mortality.rs",
     "crates/litd-engine/src/rpg/mortality_content.rs",
@@ -45,6 +48,8 @@ const COMPOSED_POLICY_SOURCE_PATHS: [&str; 22] = [
     "crates/litd-engine/src/rpg/undeath_types.rs",
     "crates/litd-engine/src/rpg/undeath.rs",
     "crates/litd-engine/src/rpg/undeath_content.rs",
+    "crates/litd-engine/src/rpg/undeath_test_fixture.rs",
+    "crates/litd-engine/examples/fixtures/issue1061_undeath_fixture.rs",
     "crates/litd-engine/src/rpg/undeath_tests.rs",
     "crates/litd-engine/src/rpg/infernal_attrition_types.rs",
     "crates/litd-engine/src/rpg/infernal_attrition.rs",
@@ -64,7 +69,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1064_withering_raid_path")?;
     let mortality = ashen_reach_mortality_policy();
-    let undeath = UndeathPolicy::ashen_reach_defaults();
+    let undeath = ashen_reach_undeath_policy();
     let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
     let zones = InfernalZonePolicy::ashen_reach_defaults();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();

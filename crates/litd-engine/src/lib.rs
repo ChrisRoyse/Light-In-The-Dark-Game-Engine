@@ -221,6 +221,9 @@ mod rpg_themes_test_fixture;
 #[path = "rpg/themes_tests.rs"]
 mod rpg_themes_tests;
 #[cfg(test)]
+#[path = "rpg/undeath_test_fixture.rs"]
+mod rpg_undeath_test_fixture;
+#[cfg(test)]
 #[path = "rpg/undeath_tests.rs"]
 mod rpg_undeath_tests;
 #[cfg(test)]

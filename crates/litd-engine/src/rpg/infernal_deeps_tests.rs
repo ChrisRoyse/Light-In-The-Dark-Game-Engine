@@ -15,6 +15,7 @@ use crate::{
         persist_and_lower_rpg_authored_content, validate_infernal_deeps_package_policy,
         validate_rpg_authored_content_records,
     },
+    rpg_undeath_test_fixture::ashen_reach_undeath_policy,
 };
 
 #[test]
@@ -179,7 +180,7 @@ fn policies() -> (
         InfernalBossAgentPolicy::ashen_reach_defaults(),
         InfernalRelicVaultPolicy::ashen_reach_defaults(),
         WitheringRaidPathPolicy::ashen_reach_defaults(),
-        UndeathPolicy::ashen_reach_defaults(),
+        ashen_reach_undeath_policy(),
     )
 }
 
