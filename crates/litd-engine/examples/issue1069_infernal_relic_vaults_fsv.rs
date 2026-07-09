@@ -45,6 +45,35 @@ const POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_relic_vaults.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_relic_vaults_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_relic_vaults_tests.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1069_infernal_relic_vaults_fsv.rs";
+const SOURCE_PATHS: [&str; 27] = [
+    WORLD_BIBLE_PATH,
+    COSMOLOGY_PATH,
+    GAZETTEER_PATH,
+    INFERNAL_REF_PATH,
+    GAMEPLAY_REF_PATH,
+    BOSS_REF_PATH,
+    INVENTORY_REF_PATH,
+    LEGENDARY_REF_PATH,
+    THRONE_REF_PATH,
+    RELIC_REF_PATH,
+    ATTRITION_TYPES_PATH,
+    ATTRITION_POLICY_PATH,
+    ATTRITION_CONTENT_PATH,
+    ATTRITION_TEST_PATH,
+    ZONES_TYPES_PATH,
+    ZONES_POLICY_PATH,
+    ZONES_CONTENT_PATH,
+    ZONES_TEST_PATH,
+    BOSS_TYPES_PATH,
+    BOSS_POLICY_PATH,
+    BOSS_CONTENT_PATH,
+    BOSS_TEST_PATH,
+    TYPES_PATH,
+    POLICY_PATH,
+    CONTENT_PATH,
+    TEST_PATH,
+    EXAMPLE_PATH,
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -113,6 +142,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "set_bonus_map_or_recall_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.set_bonuses[0].grants_map_or_minimap = true),
     });
     require_all_edges_unchanged(&edges)?;
+    let source_readbacks = SOURCE_PATHS
+        .into_iter()
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
+    let source_readback_count = source_readbacks.len();
+    let source_count_for = |needle: &str| -> usize {
+        SOURCE_PATHS
+            .iter()
+            .filter(|path| path.contains(needle))
+            .count()
+    };
 
     let report = json!({
         "schema": "litd.issue1069.infernal_relic_vaults_fsv.v1",
@@ -121,40 +161,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault_dir": vault_dir.display().to_string(),
-            "sources": [
-                source_readback(WORLD_BIBLE_PATH)?,
-                source_readback(COSMOLOGY_PATH)?,
-                source_readback(GAZETTEER_PATH)?,
-                source_readback(INFERNAL_REF_PATH)?,
-                source_readback(GAMEPLAY_REF_PATH)?,
-                source_readback(BOSS_REF_PATH)?,
-                source_readback(INVENTORY_REF_PATH)?,
-                source_readback(LEGENDARY_REF_PATH)?,
-                source_readback(THRONE_REF_PATH)?,
-                source_readback(RELIC_REF_PATH)?,
-                source_readback(ATTRITION_TYPES_PATH)?,
-                source_readback(ATTRITION_POLICY_PATH)?,
-                source_readback(ATTRITION_CONTENT_PATH)?,
-                source_readback(ATTRITION_TEST_PATH)?,
-                source_readback(ZONES_TYPES_PATH)?,
-                source_readback(ZONES_POLICY_PATH)?,
-                source_readback(ZONES_CONTENT_PATH)?,
-                source_readback(ZONES_TEST_PATH)?,
-                source_readback(BOSS_TYPES_PATH)?,
-                source_readback(BOSS_POLICY_PATH)?,
-                source_readback(BOSS_CONTENT_PATH)?,
-                source_readback(BOSS_TEST_PATH)?,
-                source_readback(TYPES_PATH)?,
-                source_readback(POLICY_PATH)?,
-                source_readback(CONTENT_PATH)?,
-                source_readback(TEST_PATH)?,
-                source_readback(EXAMPLE_PATH)?,
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Use Synapse/computer control to read this physical report and its Calyx vault item rows from disk; compare expected_actuals to persisted item readbacks. The policy intentionally keeps built_in_map_required=false and grants no map or minimap."
         },
         "sufficiency_argument": "The #1069 proof is the minimal complete dataset: two source vaults are the only vault classes named by the issue, six unique hell-forged legendary items cover each set slot and world-finite count, and three 2/4/6-piece bonuses cover the entire set ladder. Real Calyx Item rows are written and read back by id. Thirteen edge probes cover built-in map drift, disabled finite enforcement, missing vault, wrong guard, respawn behavior, vault capacity overflow, duplicate item id, duplicate slot, non-unique world count, weak top-tier power, item map grant, recall bypass, and set bonus map/recall drift.",
         "expected_actuals": {
             "source_issue": 1069,
+            "source_readback_count": source_readback_count,
+            "reference_source_count": source_count_for("docs/"),
+            "attrition_source_count": source_count_for("infernal_attrition"),
+            "zone_source_count": source_count_for("infernal_zones"),
+            "boss_agent_source_count": source_count_for("infernal_boss_agents"),
+            "relic_vault_source_count": source_count_for("infernal_relic_vaults"),
             "vault_count": 2,
             "item_count": 6,
             "set_bonus_count": 3,
@@ -194,6 +212,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "edges": edges,
     });
+    require_i64(
+        &report["expected_actuals"]["source_readback_count"],
+        SOURCE_PATHS.len() as i64,
+    )?;
+    require_i64(&report["expected_actuals"]["reference_source_count"], 10)?;
+    require_i64(&report["expected_actuals"]["attrition_source_count"], 4)?;
+    require_i64(&report["expected_actuals"]["zone_source_count"], 4)?;
+    require_i64(&report["expected_actuals"]["boss_agent_source_count"], 4)?;
+    require_i64(&report["expected_actuals"]["relic_vault_source_count"], 5)?;
     require_i64(&report["readback"]["vault_count"], 2)?;
     require_i64(&report["readback"]["item_count"], 6)?;
     require_i64(&report["readback"]["world_finite_item_total"], 6)?;
