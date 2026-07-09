@@ -24,15 +24,31 @@ use litd_engine::{
 use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
-const IMMORTAL_TYPES_PATH: &str = "crates/litd-engine/src/rpg/immortal_coembodiment_types.rs";
-const IMMORTAL_POLICY_PATH: &str = "crates/litd-engine/src/rpg/immortal_coembodiment.rs";
-const IMMORTAL_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/immortal_coembodiment_content.rs";
-const IMMORTAL_TEST_PATH: &str = "crates/litd-engine/src/rpg/immortal_coembodiment_tests.rs";
-const IMMORTALS_PATH: &str = "crates/litd-engine/src/rpg/immortals.rs";
-const IMMORTALS_TYPES_PATH: &str = "crates/litd-engine/src/rpg/immortals_types.rs";
-const AGENT_REF_PATH: &str = "docs/readme/06-living-agents.png";
-const BINDING_REF_PATH: &str = "docs/readme/S17-agent-binding.png";
-const MCP_REF_PATH: &str = "docs/readme/03-mcp-agent.png";
+const SOURCE_PATHS: [&str; 23] = [
+    "docs/lore/ashen-reach-world-bible.md",
+    "docs/lore/ashen-reach-pantheon-factions.md",
+    "docs/readme/06-living-agents.png",
+    "docs/readme/S17-agent-binding.png",
+    "docs/readme/03-mcp-agent.png",
+    "crates/litd-engine/examples/issue1046_immortal_coembodiment_fsv.rs",
+    "crates/litd-engine/examples/fixtures/issue964_themes_fixture.rs",
+    "crates/litd-engine/src/rpg/immortal_coembodiment_types.rs",
+    "crates/litd-engine/src/rpg/immortal_coembodiment.rs",
+    "crates/litd-engine/src/rpg/immortal_coembodiment_content.rs",
+    "crates/litd-engine/src/rpg/immortal_coembodiment_tests.rs",
+    "crates/litd-engine/src/rpg/immortals_types.rs",
+    "crates/litd-engine/src/rpg/immortals.rs",
+    "crates/litd-engine/src/rpg/immortals_validate.rs",
+    "crates/litd-engine/src/rpg/immortals_content.rs",
+    "crates/litd-engine/src/rpg/immortals_tests.rs",
+    "crates/litd-engine/src/rpg/themes_types.rs",
+    "crates/litd-engine/src/rpg/themes.rs",
+    "crates/litd-engine/src/rpg/themes_validate.rs",
+    "crates/litd-engine/src/rpg/themes_readback.rs",
+    "crates/litd-engine/src/rpg/themes_content.rs",
+    "crates/litd-engine/src/rpg/themes_tests.rs",
+    "crates/litd-engine/src/rpg/themes_test_fixture.rs",
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -84,6 +100,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "duplicate_sequence_rejected": duplicate_sequence_edge(),
     });
     require_all_edges_unchanged(&edges)?;
+    let source_readbacks = SOURCE_PATHS
+        .into_iter()
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
+    let source_readback_count = source_readbacks.len();
+    let source_count_for = |needle: &str| -> usize {
+        SOURCE_PATHS
+            .iter()
+            .filter(|path| path.contains(needle))
+            .count()
+    };
 
     let report = json!({
         "schema": "litd.issue1046.immortal_coembodiment_fsv.v1",
@@ -92,22 +119,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault_dir": vault_dir.display().to_string(),
-            "sources": [
-                source_readback(IMMORTAL_TYPES_PATH)?,
-                source_readback(IMMORTAL_POLICY_PATH)?,
-                source_readback(IMMORTAL_CONTENT_PATH)?,
-                source_readback(IMMORTAL_TEST_PATH)?,
-                source_readback(IMMORTALS_PATH)?,
-                source_readback(IMMORTALS_TYPES_PATH)?,
-                source_readback(AGENT_REF_PATH)?,
-                source_readback(BINDING_REF_PATH)?,
-                source_readback(MCP_REF_PATH)?,
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Use Synapse/computer control to read this JSON and the Calyx WAL. Compare expected_actuals to the persisted co-embodiment session and verify players see one public identity."
         },
         "sufficiency_argument": "The fixture uses one Immortal and two real #965 decisions because #1046 is about driver coherence and handoff, not content volume. A Calyx AI event decision establishes routine AI presence; a human-admin empowerment decision with override ledger establishes authoritative human takeover. Eight edge probes cover map drift, missing human driver, hidden identity, missing admin id, missing override marker, mismatched Immortal, rejected decision, and duplicate sequence.",
         "expected_actuals": {
             "source_issue": 1046,
+            "source_readback_count": source_readback_count,
+            "coembodiment_source_count": source_count_for("immortal_coembodiment"),
+            "immortal_decision_source_count": source_count_for("immortals"),
+            "theme_source_count": source_count_for("themes"),
+            "theme_fixture_source_count": source_count_for("issue964_themes_fixture"),
             "session_id": "session.immortal.luminara.coembody.1",
             "immortal_id": "immortal.luminara",
             "public_identity": "Luminara",
@@ -146,6 +168,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "edges": edges,
     });
+    require_i64(
+        &report["expected_actuals"]["source_readback_count"],
+        SOURCE_PATHS.len() as i64,
+    )?;
     require_i64(&report["expected_actuals"]["content_rows_read_back"], 1)?;
     require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
     require_i64(&report["expected_actuals"]["lowered_artifact_count"], 1)?;
