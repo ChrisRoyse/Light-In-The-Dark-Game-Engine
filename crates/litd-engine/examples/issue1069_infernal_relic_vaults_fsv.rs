@@ -28,9 +28,23 @@ const INVENTORY_REF_PATH: &str = "docs/readme/GP09-inventory.png";
 const LEGENDARY_REF_PATH: &str = "docs/readme/S07-legendary-loot.png";
 const THRONE_REF_PATH: &str = "docs/readme/H07-obsidian-throne.png";
 const RELIC_REF_PATH: &str = "docs/readme/H08-relic-vault.png";
+const ATTRITION_TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_types.rs";
+const ATTRITION_POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition.rs";
+const ATTRITION_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_content.rs";
+const ATTRITION_TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_tests.rs";
+const ZONES_TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_types.rs";
+const ZONES_POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones.rs";
+const ZONES_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_content.rs";
+const ZONES_TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_tests.rs";
+const BOSS_TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents_types.rs";
+const BOSS_POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents.rs";
+const BOSS_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents_content.rs";
+const BOSS_TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents_tests.rs";
 const TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_relic_vaults_types.rs";
 const POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_relic_vaults.rs";
+const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_relic_vaults_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_relic_vaults_tests.rs";
+const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1069_infernal_relic_vaults_fsv.rs";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -81,19 +95,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .count();
 
     let edges = json!({
-        "built_in_map_rejected": built_in_map_edge(&relics, &zones, &bosses, &attrition),
-        "world_finite_required_rejected": world_finite_edge(&relics, &zones, &bosses, &attrition),
-        "missing_vault_rejected": missing_vault_edge(&relics, &zones, &bosses, &attrition),
-        "guard_drift_rejected": guard_drift_edge(&relics, &zones, &bosses, &attrition),
-        "respawning_vault_rejected": respawn_edge(&relics, &zones, &bosses, &attrition),
-        "capacity_exceeded_rejected": capacity_edge(&relics, &zones, &bosses, &attrition),
-        "duplicate_item_id_rejected": duplicate_item_id_edge(&relics, &zones, &bosses, &attrition),
-        "duplicate_item_slot_rejected": duplicate_slot_edge(&relics, &zones, &bosses, &attrition),
-        "non_unique_world_count_rejected": world_count_edge(&relics, &zones, &bosses, &attrition),
-        "weak_power_rejected": weak_power_edge(&relics, &zones, &bosses, &attrition),
-        "item_map_grant_rejected": item_map_edge(&relics, &zones, &bosses, &attrition),
-        "item_recall_bypass_rejected": item_recall_edge(&relics, &zones, &bosses, &attrition),
-        "set_bonus_map_or_recall_rejected": set_bonus_edge(&relics, &zones, &bosses, &attrition),
+        "built_in_map_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.built_in_map_required = true),
+        "world_finite_required_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.world_finite_enforced = false),
+        "missing_vault_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| { invalid.vaults.pop(); }),
+        "guard_drift_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.vaults[0].guarded_by_agent_id = "agent.infernal.fake".to_string()),
+        "respawning_vault_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.vaults[0].respawns_world_finite_items = true),
+        "capacity_exceeded_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.vaults[0].world_finite_capacity = 3),
+        "duplicate_item_id_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| {
+            let duplicate_id = invalid.item_set[0].item_id.clone();
+            invalid.item_set[1].item_id = duplicate_id;
+        }),
+        "duplicate_item_slot_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.item_set[1].slot = InfernalRelicSlot::Weapon),
+        "non_unique_world_count_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.item_set[0].world_finite_count = 2),
+        "weak_power_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.item_set[0].power_rating_milli = 949),
+        "item_map_grant_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.item_set[0].grants_map_or_minimap = true),
+        "item_recall_bypass_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.item_set[0].bypasses_infernal_no_recall = true),
+        "set_bonus_map_or_recall_rejected": invalid_relic_edge(&relics, &zones, &bosses, &attrition, |invalid| invalid.set_bonuses[0].grants_map_or_minimap = true),
     });
     require_all_edges_unchanged(&edges)?;
 
@@ -115,9 +132,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 source_readback(LEGENDARY_REF_PATH)?,
                 source_readback(THRONE_REF_PATH)?,
                 source_readback(RELIC_REF_PATH)?,
+                source_readback(ATTRITION_TYPES_PATH)?,
+                source_readback(ATTRITION_POLICY_PATH)?,
+                source_readback(ATTRITION_CONTENT_PATH)?,
+                source_readback(ATTRITION_TEST_PATH)?,
+                source_readback(ZONES_TYPES_PATH)?,
+                source_readback(ZONES_POLICY_PATH)?,
+                source_readback(ZONES_CONTENT_PATH)?,
+                source_readback(ZONES_TEST_PATH)?,
+                source_readback(BOSS_TYPES_PATH)?,
+                source_readback(BOSS_POLICY_PATH)?,
+                source_readback(BOSS_CONTENT_PATH)?,
+                source_readback(BOSS_TEST_PATH)?,
                 source_readback(TYPES_PATH)?,
                 source_readback(POLICY_PATH)?,
+                source_readback(CONTENT_PATH)?,
                 source_readback(TEST_PATH)?,
+                source_readback(EXAMPLE_PATH)?,
             ],
             "manual_gate": "Use Synapse/computer control to read this physical report and its Calyx vault item rows from disk; compare expected_actuals to persisted item readbacks. The policy intentionally keeps built_in_map_required=false and grants no map or minimap."
         },
@@ -253,182 +284,15 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
         .collect()
 }
 
-fn built_in_map_edge(
+fn invalid_relic_edge(
     policy: &InfernalRelicVaultPolicy,
     zones: &InfernalZonePolicy,
     bosses: &InfernalBossAgentPolicy,
     attrition: &InfernalAttritionPolicy,
+    mutate: impl FnOnce(&mut InfernalRelicVaultPolicy),
 ) -> Value {
     let mut invalid = policy.clone();
-    invalid.built_in_map_required = true;
-    edge_from_result(
-        validate_infernal_relic_vault_policy(&invalid, zones, bosses, attrition),
-        true,
-    )
-}
-
-fn world_finite_edge(
-    policy: &InfernalRelicVaultPolicy,
-    zones: &InfernalZonePolicy,
-    bosses: &InfernalBossAgentPolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.world_finite_enforced = false;
-    edge_from_result(
-        validate_infernal_relic_vault_policy(&invalid, zones, bosses, attrition),
-        true,
-    )
-}
-
-fn missing_vault_edge(
-    policy: &InfernalRelicVaultPolicy,
-    zones: &InfernalZonePolicy,
-    bosses: &InfernalBossAgentPolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.vaults.pop();
-    edge_from_result(
-        validate_infernal_relic_vault_policy(&invalid, zones, bosses, attrition),
-        true,
-    )
-}
-
-fn guard_drift_edge(
-    policy: &InfernalRelicVaultPolicy,
-    zones: &InfernalZonePolicy,
-    bosses: &InfernalBossAgentPolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.vaults[0].guarded_by_agent_id = "agent.infernal.fake".to_string();
-    edge_from_result(
-        validate_infernal_relic_vault_policy(&invalid, zones, bosses, attrition),
-        true,
-    )
-}
-
-fn respawn_edge(
-    policy: &InfernalRelicVaultPolicy,
-    zones: &InfernalZonePolicy,
-    bosses: &InfernalBossAgentPolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.vaults[0].respawns_world_finite_items = true;
-    edge_from_result(
-        validate_infernal_relic_vault_policy(&invalid, zones, bosses, attrition),
-        true,
-    )
-}
-
-fn capacity_edge(
-    policy: &InfernalRelicVaultPolicy,
-    zones: &InfernalZonePolicy,
-    bosses: &InfernalBossAgentPolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.vaults[0].world_finite_capacity = 3;
-    edge_from_result(
-        validate_infernal_relic_vault_policy(&invalid, zones, bosses, attrition),
-        true,
-    )
-}
-
-fn duplicate_item_id_edge(
-    policy: &InfernalRelicVaultPolicy,
-    zones: &InfernalZonePolicy,
-    bosses: &InfernalBossAgentPolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.item_set[1].item_id = invalid.item_set[0].item_id.clone();
-    edge_from_result(
-        validate_infernal_relic_vault_policy(&invalid, zones, bosses, attrition),
-        true,
-    )
-}
-
-fn duplicate_slot_edge(
-    policy: &InfernalRelicVaultPolicy,
-    zones: &InfernalZonePolicy,
-    bosses: &InfernalBossAgentPolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.item_set[1].slot = InfernalRelicSlot::Weapon;
-    edge_from_result(
-        validate_infernal_relic_vault_policy(&invalid, zones, bosses, attrition),
-        true,
-    )
-}
-
-fn world_count_edge(
-    policy: &InfernalRelicVaultPolicy,
-    zones: &InfernalZonePolicy,
-    bosses: &InfernalBossAgentPolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.item_set[0].world_finite_count = 2;
-    edge_from_result(
-        validate_infernal_relic_vault_policy(&invalid, zones, bosses, attrition),
-        true,
-    )
-}
-
-fn weak_power_edge(
-    policy: &InfernalRelicVaultPolicy,
-    zones: &InfernalZonePolicy,
-    bosses: &InfernalBossAgentPolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.item_set[0].power_rating_milli = 949;
-    edge_from_result(
-        validate_infernal_relic_vault_policy(&invalid, zones, bosses, attrition),
-        true,
-    )
-}
-
-fn item_map_edge(
-    policy: &InfernalRelicVaultPolicy,
-    zones: &InfernalZonePolicy,
-    bosses: &InfernalBossAgentPolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.item_set[0].grants_map_or_minimap = true;
-    edge_from_result(
-        validate_infernal_relic_vault_policy(&invalid, zones, bosses, attrition),
-        true,
-    )
-}
-
-fn item_recall_edge(
-    policy: &InfernalRelicVaultPolicy,
-    zones: &InfernalZonePolicy,
-    bosses: &InfernalBossAgentPolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.item_set[0].bypasses_infernal_no_recall = true;
-    edge_from_result(
-        validate_infernal_relic_vault_policy(&invalid, zones, bosses, attrition),
-        true,
-    )
-}
-
-fn set_bonus_edge(
-    policy: &InfernalRelicVaultPolicy,
-    zones: &InfernalZonePolicy,
-    bosses: &InfernalBossAgentPolicy,
-    attrition: &InfernalAttritionPolicy,
-) -> Value {
-    let mut invalid = policy.clone();
-    invalid.set_bonuses[0].grants_map_or_minimap = true;
+    mutate(&mut invalid);
     edge_from_result(
         validate_infernal_relic_vault_policy(&invalid, zones, bosses, attrition),
         true,

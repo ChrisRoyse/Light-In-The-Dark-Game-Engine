@@ -33,6 +33,19 @@ const DARK_REF_PATH: &str = "docs/readme/H05-hungering-dark.png";
 const TOMBS_REF_PATH: &str = "docs/readme/H06-bone-choir.png";
 const THRONE_REF_PATH: &str = "docs/readme/H07-obsidian-throne.png";
 const RELIC_REF_PATH: &str = "docs/readme/H08-relic-vault.png";
+const ATTRITION_TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_types.rs";
+const ATTRITION_POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition.rs";
+const ATTRITION_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_content.rs";
+const ATTRITION_TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_tests.rs";
+const ZONES_TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_types.rs";
+const ZONES_POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones.rs";
+const ZONES_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_content.rs";
+const ZONES_TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_tests.rs";
+const TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents_types.rs";
+const POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents.rs";
+const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents_content.rs";
+const TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents_tests.rs";
+const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1068_infernal_boss_agents_fsv.rs";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -130,6 +143,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 source_readback(TOMBS_REF_PATH)?,
                 source_readback(THRONE_REF_PATH)?,
                 source_readback(RELIC_REF_PATH)?,
+                source_readback(ATTRITION_TYPES_PATH)?,
+                source_readback(ATTRITION_POLICY_PATH)?,
+                source_readback(ATTRITION_CONTENT_PATH)?,
+                source_readback(ATTRITION_TEST_PATH)?,
+                source_readback(ZONES_TYPES_PATH)?,
+                source_readback(ZONES_POLICY_PATH)?,
+                source_readback(ZONES_CONTENT_PATH)?,
+                source_readback(ZONES_TEST_PATH)?,
+                source_readback(TYPES_PATH)?,
+                source_readback(POLICY_PATH)?,
+                source_readback(CONTENT_PATH)?,
+                source_readback(TEST_PATH)?,
+                source_readback(EXAMPLE_PATH)?,
             ],
             "manual_gate": "Use Synapse/computer control to read this physical report and its Calyx vault row hashes from disk; compare expected_actuals to the persisted content/runtime readbacks."
         },
