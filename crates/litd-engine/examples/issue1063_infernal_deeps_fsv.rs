@@ -26,6 +26,35 @@ const TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_deeps_types.rs";
 const POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_deeps.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_deeps_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_deeps_tests.rs";
+const ACCESS_TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_types.rs";
+const ACCESS_POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_access.rs";
+const ACCESS_VALIDATE_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_validate.rs";
+const ACCESS_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_content.rs";
+const ACCESS_TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_tests.rs";
+const ATTRITION_TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_types.rs";
+const ATTRITION_POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition.rs";
+const ATTRITION_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_content.rs";
+const ATTRITION_TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_tests.rs";
+const ZONES_TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_types.rs";
+const ZONES_POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones.rs";
+const ZONES_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_content.rs";
+const ZONES_TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_tests.rs";
+const BOSS_TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents_types.rs";
+const BOSS_POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents.rs";
+const BOSS_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents_content.rs";
+const BOSS_TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents_tests.rs";
+const RELIC_TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_relic_vaults_types.rs";
+const RELIC_POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_relic_vaults.rs";
+const RELIC_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_relic_vaults_content.rs";
+const RELIC_TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_relic_vaults_tests.rs";
+const WITHERING_TYPES_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path_types.rs";
+const WITHERING_POLICY_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path.rs";
+const WITHERING_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path_content.rs";
+const WITHERING_TEST_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path_tests.rs";
+const UNDEATH_TYPES_PATH: &str = "crates/litd-engine/src/rpg/undeath_types.rs";
+const UNDEATH_POLICY_PATH: &str = "crates/litd-engine/src/rpg/undeath.rs";
+const UNDEATH_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/undeath_content.rs";
+const UNDEATH_TEST_PATH: &str = "crates/litd-engine/src/rpg/undeath_tests.rs";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -108,6 +137,35 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 source_readback(POLICY_PATH)?,
                 source_readback(CONTENT_PATH)?,
                 source_readback(TEST_PATH)?,
+                source_readback(ACCESS_TYPES_PATH)?,
+                source_readback(ACCESS_POLICY_PATH)?,
+                source_readback(ACCESS_VALIDATE_PATH)?,
+                source_readback(ACCESS_CONTENT_PATH)?,
+                source_readback(ACCESS_TEST_PATH)?,
+                source_readback(ATTRITION_TYPES_PATH)?,
+                source_readback(ATTRITION_POLICY_PATH)?,
+                source_readback(ATTRITION_CONTENT_PATH)?,
+                source_readback(ATTRITION_TEST_PATH)?,
+                source_readback(ZONES_TYPES_PATH)?,
+                source_readback(ZONES_POLICY_PATH)?,
+                source_readback(ZONES_CONTENT_PATH)?,
+                source_readback(ZONES_TEST_PATH)?,
+                source_readback(BOSS_TYPES_PATH)?,
+                source_readback(BOSS_POLICY_PATH)?,
+                source_readback(BOSS_CONTENT_PATH)?,
+                source_readback(BOSS_TEST_PATH)?,
+                source_readback(RELIC_TYPES_PATH)?,
+                source_readback(RELIC_POLICY_PATH)?,
+                source_readback(RELIC_CONTENT_PATH)?,
+                source_readback(RELIC_TEST_PATH)?,
+                source_readback(WITHERING_TYPES_PATH)?,
+                source_readback(WITHERING_POLICY_PATH)?,
+                source_readback(WITHERING_CONTENT_PATH)?,
+                source_readback(WITHERING_TEST_PATH)?,
+                source_readback(UNDEATH_TYPES_PATH)?,
+                source_readback(UNDEATH_POLICY_PATH)?,
+                source_readback(UNDEATH_CONTENT_PATH)?,
+                source_readback(UNDEATH_TEST_PATH)?,
             ],
             "manual_gate": "Use Synapse/computer control to read this JSON and the Calyx WAL. Compare expected_actuals to the persisted parent package row and the access/escape readbacks."
         },
