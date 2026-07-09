@@ -481,7 +481,7 @@ Every faction's power flows from a single **item-of-power**, guarded by Inner an
 
 ## 🎮 What it looks like in play
 
-*These are the **gameplay benchmark** — actual top-down/isometric real-time RPG play: full HUD, ability hotbars, floating damage, party frames, and map surfaces only when the player owns or learns an in-world source. This is the quality bar every game built in the editor should reach, and it runs on a $500–$1,000 PC.*
+*These are the **gameplay benchmark** — actual top-down/isometric real-time RPG play: full HUD, ability hotbars, floating damage, party frames, and map surfaces only when the player owns or learns an in-world source. Any mock-up that still shows a corner map, marker, route hint, or objective pin is a visual placeholder for acquired/in-world knowledge, not a default RPG HUD promise. Fresh RPG play starts with no built-in map, minimap, world-map screen, GPS/player dot, quest pin, or free route path. This is the quality bar every game built in the editor should reach, and it runs on a $500–$1,000 PC.*
 
 ![Combat](docs/readme/GP03-combat.png)
 *Real-time party combat — a boss health bar, floating crits, a named ability hotbar, and chat. The top-right map treatment is not a default RPG HUD promise; RPG maps unlock only from possessed or learned in-world sources. Deep, readable, fast.*
@@ -497,7 +497,7 @@ Every faction's power flows from a single **item-of-power**, guarded by Inner an
 <td width="50%">
 
 ![Exploration](docs/readme/GP02-exploration.png)
-**Exploration.** Venture the grey wilds with your party toward a glowing objective.
+**Exploration.** Venture the grey wilds by reading landmarks, signs, NPC directions, journal wording, and any map scraps you have actually acquired.
 
 </td>
 </tr>
@@ -618,7 +618,7 @@ Every faction's power flows from a single **item-of-power**, guarded by Inner an
 <td width="33%">
 
 ![Quests](docs/readme/GP11-quest.png)
-**Quests.** Trackers, markers, and epic questlines.
+**Quests.** Epic questlines driven by journal clues, NPC directions, signs, landmarks, and optional acquired-map knowledge instead of free GPS/minimap markers.
 
 </td>
 </tr>

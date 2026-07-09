@@ -52,6 +52,12 @@ which images matter for editor, game-view, renderer, MCP, and authoring work.
   [`GP10-dialogue.png`](GP10-dialogue.png), and [`GP11-quest.png`](GP11-quest.png)
   - story, dialogue, and quest authoring direction.
 
+Gameplay screenshots that visually include a corner map, quest pin, route hint,
+or marker are legacy composition references only. They are not permission to add
+a default RPG map/minimap/GPS surface. Runtime RPG map access is governed by
+#944 and must be source-gated through cartographer purchases, found/looted maps,
+quest/archive/NPC/exploration knowledge, or equivalent authored state.
+
 ## Usage Rules For Agents
 
 Before visual/editor/gameplay/render/MCP-surface work, inspect the relevant
