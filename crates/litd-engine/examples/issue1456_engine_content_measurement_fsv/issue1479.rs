@@ -8,11 +8,13 @@ use calyx_assay::A37_DIVERSITY_GATE_PASSED;
 use litd_engine::calyx_content::{
     EngineCalyxContentError, EngineCalyxContentStore, EngineContentA37AdmissionRef,
     EngineContentA37InputReport, EngineContentA37MultiAnchorConfig,
-    EngineContentConstellationReadback, EngineContentKind, EngineContentRecord,
-    EngineContentSource, build_engine_content_a37_admission_report,
+    EngineContentConstellationReadback, build_engine_content_a37_admission_report,
     measure_engine_content_assay_report, write_engine_content_a37_admission,
 };
 use serde_json::{Value, json};
+
+#[path = "issue1479_partitioned.rs"]
+mod issue1479_partitioned;
 
 const A37_ADMISSION_CF_ENV: &str = "LITD_ENGINE_CONTENT_A37_ADMISSION_CF_ROOT";
 const A37_ADMISSION_KEY_ENV: &str = "LITD_ENGINE_CONTENT_A37_ADMISSION_KEY";
@@ -76,15 +78,15 @@ pub(super) fn generate_exact_a37_admission(
     let input_dir = run_dir.join("issue1479-a37-inputs");
     fs::create_dir_all(&input_dir).map_err(content_store_failed)?;
     let mut inputs = Vec::new();
-    for (idx, domain) in candidate_domains().iter().enumerate() {
-        let (readbacks, labels) = measure_domain(store, domain)?;
+    let candidates = issue1479_partitioned::measure_partitioned_candidates(store, main_readbacks)?;
+    for candidate in candidates {
         push_card_input(
             &mut inputs,
             &input_dir,
-            idx + 1,
-            domain.id,
-            &readbacks,
-            &labels,
+            candidate.target_class,
+            &candidate.domain,
+            &candidate.readbacks,
+            &candidate.labels,
         )?;
     }
     validate_candidate_roster(main_readbacks, &inputs)?;
@@ -229,20 +231,6 @@ fn push_card_input(
     Ok(())
 }
 
-fn measure_domain(
-    store: &EngineCalyxContentStore,
-    domain: &DomainSpec,
-) -> Result<(Vec<EngineContentConstellationReadback>, Vec<bool>), EngineCalyxContentError> {
-    let mut readbacks = Vec::new();
-    let mut labels = Vec::new();
-    for idx in 0..calyx_assay::MIN_ASSAY_SAMPLES {
-        let positive = idx % 2 == 0;
-        labels.push(positive);
-        readbacks.push(store.put_content(&domain_record(domain, idx, positive))?);
-    }
-    Ok((readbacks, labels))
-}
-
 fn select_redundancy_bound_inputs(
     inputs: &[EngineContentA37InputReport],
     report: &litd_engine::calyx_content::EngineContentA37AdmissionReport,
@@ -261,131 +249,6 @@ fn select_redundancy_bound_inputs(
         .filter(|input| passing_sources.contains(input.source.as_str()))
         .cloned()
         .collect()
-}
-
-struct DomainSpec {
-    id: &'static str,
-}
-
-fn candidate_domains() -> Vec<DomainSpec> {
-    vec![
-        DomainSpec {
-            id: "legal_contract",
-        },
-        DomainSpec {
-            id: "biomedical_clinical",
-        },
-        DomainSpec {
-            id: "financial_market",
-        },
-        DomainSpec { id: "rust_code" },
-        DomainSpec { id: "rare_lexical" },
-    ]
-}
-
-fn domain_record(domain: &DomainSpec, index: usize, positive: bool) -> EngineContentRecord {
-    let text = domain_text(domain.id, index, positive);
-    let id = format!("story-issue1479-{}-{index:02}", domain.id);
-    EngineContentRecord {
-        kind: EngineContentKind::Story,
-        id: id.clone(),
-        display_name: format!("Issue 1479 {} {index:02}", domain.id),
-        payload: json!({
-            "id": id,
-            "domain": domain.id,
-            "scene_text": text
-        }),
-        source: EngineContentSource {
-            path: format!("synthetic://issue1479/{}/{index:02}", domain.id),
-            author: "issue1479-fsv".to_string(),
-            source_hash: litd_hash::sha256_hex(
-                format!("issue1479:{}:{index}:{positive}", domain.id).as_bytes(),
-            ),
-        },
-        anchors: Vec::new(),
-    }
-}
-
-fn domain_text(domain: &str, index: usize, positive: bool) -> String {
-    let flip = (index / 2) % 2 == 0;
-    let neutral = [
-        "amber ledger",
-        "silver archive",
-        "violet docket",
-        "green index",
-    ][index % 4];
-    match domain {
-        "legal_contract" => {
-            let (court, clause) =
-                relation_pair(positive, flip, "grants", "denies", "survives", "expires");
-            format!(
-                "legal memo {neutral}: court {court} injunction after indemnity clause {clause} on appeal"
-            )
-        }
-        "biomedical_clinical" => {
-            let (response, dose) = relation_pair(
-                positive,
-                flip,
-                "responds",
-                "resists",
-                "increases",
-                "decreases",
-            );
-            format!(
-                "clinical note {neutral}: receptor assay {response} when kinase inhibitor dose {dose}"
-            )
-        }
-        "financial_market" => {
-            let (curve, spread) =
-                relation_pair(positive, flip, "steepens", "flattens", "widens", "narrows");
-            format!(
-                "market brief {neutral}: treasury curve {curve} while credit spread {spread} after earnings"
-            )
-        }
-        "rust_code" => {
-            let (result, checker) = relation_pair(
-                positive,
-                flip,
-                "Ok(value)",
-                "Err(error)",
-                "validates",
-                "rejects",
-            );
-            format!(
-                "rust snippet {neutral}: fn parse_result returns {result} after borrow checker {checker} lifetime"
-            )
-        }
-        "rare_lexical" => {
-            let (first, second) = relation_pair(
-                positive,
-                flip,
-                "zygomorphic",
-                "mellifluous",
-                "quasar",
-                "basalt",
-            );
-            format!(
-                "lexical line {neutral}: {first} xylophone argentum pairs with {second} obelisk zephyr"
-            )
-        }
-        _ => format!("fallback relation sample {index} {positive}"),
-    }
-}
-
-fn relation_pair(
-    positive: bool,
-    flip: bool,
-    left_a: &'static str,
-    left_b: &'static str,
-    right_a: &'static str,
-    right_b: &'static str,
-) -> (&'static str, &'static str) {
-    match (positive, flip) {
-        (true, true) => (left_a, right_a),
-        (true, false) => (left_b, right_b),
-        (false, true) => (left_a, right_b),
-        (false, false) => (left_b, right_a),
-    }
 }
 
 fn write_json<T: serde::Serialize>(path: &Path, value: &T) -> Result<(), EngineCalyxContentError> {
