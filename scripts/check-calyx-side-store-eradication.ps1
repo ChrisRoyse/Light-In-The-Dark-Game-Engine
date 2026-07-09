@@ -151,9 +151,18 @@ if ($rustFiles.Count -eq 0) {
 $sourceTruthPattern = "source_of_truth.*(JSON|RON|SQLite|sqlite|\.json|\.ron|local store|side store)"
 $writePattern = "(fs::write|std::fs::write|OpenOptions::new|File::create)"
 $structuredStorePathPattern = "(_store\.rs$|main_editor_persistence\.rs$|editor_preferences_store\.rs$|scenario(_availability)?\.rs$|runtime_state\.rs$)"
+$rpgContentFactoryPathPattern = "\\rpg\\.*_content\.rs$"
+$rpgAuthoredContentGatePathPattern = "\\rpg\\authored_content\.rs$"
+$rpgContentRecordFactoryPattern = "pub\s+fn\s+\w*content_records"
 
 foreach ($file in $rustFiles) {
     $lines = Get-Content -LiteralPath $file.FullName
+    $isRpgContentFactoryFile =
+        ($file.Relative -match $rpgContentFactoryPathPattern) -and
+        ($file.Relative -notmatch $rpgAuthoredContentGatePathPattern)
+    $hasRpgContentRecordFactory = $false
+    $rpgContentRecordFactoryLine = 0
+    $hasRpgAuthoredValidator = $false
     for ($index = 0; $index -lt $lines.Count; $index++) {
         $line = [string]$lines[$index]
         $lineNumber = $index + 1
@@ -179,6 +188,50 @@ foreach ($file in $rustFiles) {
                     -Reason "production structured store writes directly to the filesystem"
             }
         }
+
+        if ($isRpgContentFactoryFile) {
+            if ($line -match $rpgContentRecordFactoryPattern) {
+                $hasRpgContentRecordFactory = $true
+                if ($rpgContentRecordFactoryLine -eq 0) {
+                    $rpgContentRecordFactoryLine = $lineNumber
+                }
+            }
+            if ($line -match "validate_rpg_authored_content_records") {
+                $hasRpgAuthoredValidator = $true
+            }
+            if ($line -match "rpg://") {
+                Add-Violation `
+                    -Violations $violations `
+                    -Category "rpg_content_compiled_source_literal" `
+                    -Path $file.Relative `
+                    -Line $lineNumber `
+                    -Evidence $line `
+                    -Reason "RPG content factory contains a compiled rpg:// source literal instead of editor-authored Calyx provenance"
+            }
+            if ($line -match "AnchorKind::TestPass") {
+                Add-Violation `
+                    -Violations $violations `
+                    -Category "rpg_content_testpass_anchor" `
+                    -Path $file.Relative `
+                    -Line $lineNumber `
+                    -Evidence $line `
+                    -Reason "RPG content factory uses a self-attesting TestPass anchor"
+            }
+        }
+    }
+
+    if (
+        $isRpgContentFactoryFile -and
+        $hasRpgContentRecordFactory -and
+        -not $hasRpgAuthoredValidator
+    ) {
+        Add-Violation `
+            -Violations $violations `
+            -Category "rpg_content_missing_authored_validator" `
+            -Path $file.Relative `
+            -Line $rpgContentRecordFactoryLine `
+            -Evidence "pub fn *content_records without validate_rpg_authored_content_records" `
+            -Reason "RPG content factories must fail closed through the shared authored-content validator"
     }
 }
 
