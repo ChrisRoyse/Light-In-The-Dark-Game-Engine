@@ -189,6 +189,9 @@ mod rpg_map_access_tests;
 #[path = "rpg/mortality_tests.rs"]
 mod rpg_mortality_tests;
 #[cfg(test)]
+#[path = "rpg/race_specs_test_fixture.rs"]
+mod rpg_race_specs_test_fixture;
+#[cfg(test)]
 #[path = "rpg/race_specs_tests.rs"]
 mod rpg_race_specs_tests;
 #[cfg(test)]

@@ -11,10 +11,10 @@ use crate::{
     rpg::{
         ASHEN_HUMAN_RACE_ID, AttributeBuildInput, AttributeScores, DerivedStatFormulaTable,
         RaceAccessRule, RaceClassAccess, RaceResistanceProfile, RaceSize, derive_character_stats,
-        human_race_attribute_caps, human_race_spec, persist_and_lower_rpg_authored_content,
-        race_spec_content_records, race_spec_readback, validate_race_spec,
-        validate_rpg_authored_content_records,
+        persist_and_lower_rpg_authored_content, race_spec_content_records, race_spec_readback,
+        validate_race_spec, validate_rpg_authored_content_records,
     },
+    rpg_race_specs_test_fixture::{human_race_attribute_caps, human_race_spec},
 };
 
 #[test]

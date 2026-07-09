@@ -17,13 +17,14 @@ use crate::{
         InfernalAccessPolicy, InfernalAttritionPolicy, InfernalBossAgentPolicy,
         InfernalDeepsPackagePolicy, InfernalRelicVaultPolicy, InfernalZonePolicy, UndeathPolicy,
         UnhallowedKnightPolicy, WitheringRaidPathPolicy, ability_content_records,
-        derive_infernal_deeps_package, human_race_spec, infernal_access_content_records,
+        derive_infernal_deeps_package, infernal_access_content_records,
         infernal_attrition_content_records, infernal_deeps_content_records,
         infernal_zone_content_records, persist_and_lower_rpg_authored_content,
         race_spec_content_records, rpg_authored_payload_without_nulls, theme_content_records,
         unhallowed_knight_content_records, validate_rpg_authored_content_records,
     },
     rpg_abilities_test_fixture::happy_catalog as happy_ability_catalog,
+    rpg_race_specs_test_fixture::human_race_spec,
     rpg_themes_test_fixture::{happy_catalog, happy_rules},
 };
 
