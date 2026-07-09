@@ -18,8 +18,13 @@ use serde_json::{Value, json};
 const WORLD_BIBLE_PATH: &str = "docs/lore/ashen-reach-world-bible.md";
 const PEOPLE_LORE_PATH: &str = "docs/lore/ashen-reach-peoples-mourning-legends.md";
 const CHARACTER_REF_PATH: &str = "docs/readme/12-character-creation.png";
+const RACE_IMPL_PATH: &str = "crates/litd-engine/src/rpg/race_specs.rs";
+const RACE_TYPES_PATH: &str = "crates/litd-engine/src/rpg/race_specs_types.rs";
 const RACE_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/race_specs_content.rs";
 const RACE_TEST_PATH: &str = "crates/litd-engine/src/rpg/race_specs_tests.rs";
+const ATTRIBUTES_IMPL_PATH: &str = "crates/litd-engine/src/rpg/attributes.rs";
+const ATTRIBUTES_TYPES_PATH: &str = "crates/litd-engine/src/rpg/attributes_types.rs";
+const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue999_human_race_fsv.rs";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -77,8 +82,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 source_readback(WORLD_BIBLE_PATH)?,
                 source_readback(PEOPLE_LORE_PATH)?,
                 source_readback(CHARACTER_REF_PATH)?,
+                source_readback(RACE_IMPL_PATH)?,
+                source_readback(RACE_TYPES_PATH)?,
                 source_readback(RACE_CONTENT_PATH)?,
-                source_readback(RACE_TEST_PATH)?
+                source_readback(RACE_TEST_PATH)?,
+                source_readback(ATTRIBUTES_IMPL_PATH)?,
+                source_readback(ATTRIBUTES_TYPES_PATH)?,
+                source_readback(EXAMPLE_PATH)?
             ],
             "manual_gate": "Open this report through Synapse and inspect happy_path, stats_probe, Calyx rows, lowered entities, and edge cases against expected_actuals."
         },

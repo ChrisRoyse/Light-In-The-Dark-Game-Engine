@@ -22,9 +22,15 @@ use serde_json::{Value, json};
 
 const README_SPELLBOOK_PATH: &str = "docs/readme/GP19-spellbook.png";
 const README_TALENTS_PATH: &str = "docs/readme/GP20-talents.png";
+const THEMES_IMPL_PATH: &str = "crates/litd-engine/src/rpg/themes.rs";
+const THEMES_TYPES_PATH: &str = "crates/litd-engine/src/rpg/themes_types.rs";
+const THEMES_VALIDATE_PATH: &str = "crates/litd-engine/src/rpg/themes_validate.rs";
+const THEMES_READBACK_PATH: &str = "crates/litd-engine/src/rpg/themes_readback.rs";
 const THEMES_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/themes_content.rs";
 const THEMES_TEST_PATH: &str = "crates/litd-engine/src/rpg/themes_tests.rs";
 const THEMES_FIXTURE_PATH: &str = "crates/litd-engine/src/rpg/themes_test_fixture.rs";
+const THEMES_EXAMPLE_FIXTURE_PATH: &str =
+    "crates/litd-engine/examples/fixtures/issue964_themes_fixture.rs";
 const THEMES_EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue964_themes_fsv.rs";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -77,9 +83,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "sources": [
                 source_readback(README_SPELLBOOK_PATH)?,
                 source_readback(README_TALENTS_PATH)?,
+                source_readback(THEMES_IMPL_PATH)?,
+                source_readback(THEMES_TYPES_PATH)?,
+                source_readback(THEMES_VALIDATE_PATH)?,
+                source_readback(THEMES_READBACK_PATH)?,
                 source_readback(THEMES_CONTENT_PATH)?,
                 source_readback(THEMES_TEST_PATH)?,
                 source_readback(THEMES_FIXTURE_PATH)?,
+                source_readback(THEMES_EXAMPLE_FIXTURE_PATH)?,
                 source_readback(THEMES_EXAMPLE_PATH)?
             ],
             "manual_gate": "Open this report through Synapse and inspect catalog, happy_match, mismatch_match, expected_actuals, edges, and hashes against the saved source-of-truth file."

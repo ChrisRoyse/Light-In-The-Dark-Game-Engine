@@ -23,9 +23,15 @@ use serde_json::{Value, json};
 const README_COMBAT_PATH: &str = "docs/readme/GP03-combat.png";
 const README_SPELLBOOK_PATH: &str = "docs/readme/GP19-spellbook.png";
 const README_TALENTS_PATH: &str = "docs/readme/GP20-talents.png";
+const ABILITIES_IMPL_PATH: &str = "crates/litd-engine/src/rpg/abilities.rs";
+const ABILITIES_TYPES_PATH: &str = "crates/litd-engine/src/rpg/abilities_types.rs";
+const ABILITIES_VALIDATE_PATH: &str = "crates/litd-engine/src/rpg/abilities_validate.rs";
+const ABILITIES_READBACK_PATH: &str = "crates/litd-engine/src/rpg/abilities_readback.rs";
 const ABILITIES_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/abilities_content.rs";
 const ABILITIES_TEST_PATH: &str = "crates/litd-engine/src/rpg/abilities_tests.rs";
 const ABILITIES_FIXTURE_PATH: &str = "crates/litd-engine/src/rpg/abilities_test_fixture.rs";
+const ABILITIES_EXAMPLE_FIXTURE_PATH: &str =
+    "crates/litd-engine/examples/fixtures/issue961_ability_fixture.rs";
 const ABILITIES_EXAMPLE_PATH: &str =
     "crates/litd-engine/examples/issue961_ability_framework_fsv.rs";
 
@@ -76,9 +82,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 source_readback(README_COMBAT_PATH)?,
                 source_readback(README_SPELLBOOK_PATH)?,
                 source_readback(README_TALENTS_PATH)?,
+                source_readback(ABILITIES_IMPL_PATH)?,
+                source_readback(ABILITIES_TYPES_PATH)?,
+                source_readback(ABILITIES_VALIDATE_PATH)?,
+                source_readback(ABILITIES_READBACK_PATH)?,
                 source_readback(ABILITIES_CONTENT_PATH)?,
                 source_readback(ABILITIES_TEST_PATH)?,
                 source_readback(ABILITIES_FIXTURE_PATH)?,
+                source_readback(ABILITIES_EXAMPLE_FIXTURE_PATH)?,
                 source_readback(ABILITIES_EXAMPLE_PATH)?
             ],
             "manual_gate": "Open this report through Synapse and inspect happy_path, expected_actuals, calyx.content_rows, calyx.lowered_entities, edges, and hashes against the saved source-of-truth file."
