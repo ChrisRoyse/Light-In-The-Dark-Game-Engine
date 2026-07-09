@@ -16,17 +16,24 @@ use litd_engine::{
 use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
-const WORLD_BIBLE_PATH: &str = "docs/lore/ashen-reach-world-bible.md";
-const MOURNING_LORE_PATH: &str = "docs/lore/ashen-reach-peoples-mourning-legends.md";
-const PANTHEON_PATH: &str = "docs/lore/ashen-reach-pantheon-factions.md";
-const MOURNING_REF_PATH: &str = "docs/readme/S15-mourning.png";
-const GRAVEYARD_REF_PATH: &str = "docs/readme/G01-graveyard.png";
-const MEMORIAL_REF_PATH: &str = "docs/readme/G02-memorial.png";
-const LIVING_WORLD_REF_PATH: &str = "docs/readme/S20-living-world.png";
-const TYPES_PATH: &str = "crates/litd-engine/src/rpg/hall_of_remembered_types.rs";
-const POLICY_PATH: &str = "crates/litd-engine/src/rpg/hall_of_remembered.rs";
-const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/hall_of_remembered_content.rs";
-const TEST_PATH: &str = "crates/litd-engine/src/rpg/hall_of_remembered_tests.rs";
+const SOURCE_PATHS: [&str; 16] = [
+    "docs/lore/ashen-reach-world-bible.md",
+    "docs/lore/ashen-reach-peoples-mourning-legends.md",
+    "docs/lore/ashen-reach-pantheon-factions.md",
+    "docs/readme/S15-mourning.png",
+    "docs/readme/G01-graveyard.png",
+    "docs/readme/G02-memorial.png",
+    "docs/readme/S20-living-world.png",
+    "crates/litd-engine/src/rpg/hall_of_remembered_types.rs",
+    "crates/litd-engine/src/rpg/hall_of_remembered.rs",
+    "crates/litd-engine/src/rpg/hall_of_remembered_validate.rs",
+    "crates/litd-engine/src/rpg/hall_of_remembered_content.rs",
+    "crates/litd-engine/src/rpg/hall_of_remembered_tests.rs",
+    "crates/litd-engine/src/rpg/mortality_types.rs",
+    "crates/litd-engine/src/rpg/mortality.rs",
+    "crates/litd-engine/src/rpg/mortality_content.rs",
+    "crates/litd-engine/src/rpg/mortality_tests.rs",
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -81,6 +88,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "private_tribute_rejected": private_tribute_edge(&policy, &mortality, &death, &dossier),
     });
     require_all_edges_unchanged(&edges)?;
+    let source_readbacks = SOURCE_PATHS
+        .into_iter()
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
 
     let report = json!({
         "schema": "litd.issue1065.hall_of_remembered_fsv.v1",
@@ -89,19 +100,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault_dir": vault_dir.display().to_string(),
-            "sources": [
-                source_readback(WORLD_BIBLE_PATH)?,
-                source_readback(MOURNING_LORE_PATH)?,
-                source_readback(PANTHEON_PATH)?,
-                source_readback(MOURNING_REF_PATH)?,
-                source_readback(GRAVEYARD_REF_PATH)?,
-                source_readback(MEMORIAL_REF_PATH)?,
-                source_readback(LIVING_WORLD_REF_PATH)?,
-                source_readback(TYPES_PATH)?,
-                source_readback(POLICY_PATH)?,
-                source_readback(CONTENT_PATH)?,
-                source_readback(TEST_PATH)?,
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Use Synapse/computer control to read this JSON and the Calyx WAL. Compare expected_actuals to persisted Hall rows and the mortality handoff."
         },
         "sufficiency_argument": "The #1065 proof starts from a real #1060 permanent-death readback with a Mourning Wall entry, binds a character dossier containing identity, lifespan, titles, four deed categories, memorable quotes, and two opt-in player tributes, then persists three real Calyx rows for the memorial record, Galdmere browser surface, and online browser surface. Eight edge probes prove no built-in map/minimap/GPS drift, missing persistence/browser drift, non-permanent deaths, identity mismatch, thin deeds, and private tributes fail closed.",
