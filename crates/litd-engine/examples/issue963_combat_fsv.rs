@@ -31,6 +31,18 @@ const TEST_FIXTURE_PATH: &str = "crates/litd-engine/src/rpg/combat_test_fixture.
 const EXAMPLE_FIXTURE_PATH: &str =
     "crates/litd-engine/examples/fixtures/issue963_combat_fixture.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue963_combat_fsv.rs";
+const SOURCE_PATHS: [&str; 10] = [
+    COMBAT_PATH,
+    CONTENT_PATH,
+    READBACK_PATH,
+    RESOLVE_PATH,
+    TYPES_PATH,
+    VALIDATE_PATH,
+    TEST_PATH,
+    TEST_FIXTURE_PATH,
+    EXAMPLE_FIXTURE_PATH,
+    EXAMPLE_PATH,
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -44,6 +56,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
     let store = EngineCalyxContentStore::new(database);
     let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
+    let source_readbacks = SOURCE_PATHS
+        .into_iter()
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
+    let source_readback_count = source_readbacks.len();
+    let source_count_for = |needle: &str| -> usize {
+        SOURCE_PATHS
+            .iter()
+            .filter(|path| path.contains(needle))
+            .count()
+    };
     let report = json!({
         "schema": "litd.issue963.realtime_combat_fsv.v2",
         "issue": 963,
@@ -51,18 +74,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault": vault_dir.display().to_string(),
-            "sources": [
-                source_readback(COMBAT_PATH)?,
-                source_readback(CONTENT_PATH)?,
-                source_readback(READBACK_PATH)?,
-                source_readback(RESOLVE_PATH)?,
-                source_readback(TYPES_PATH)?,
-                source_readback(VALIDATE_PATH)?,
-                source_readback(TEST_PATH)?,
-                source_readback(TEST_FIXTURE_PATH)?,
-                source_readback(EXAMPLE_FIXTURE_PATH)?,
-                source_readback(EXAMPLE_PATH)?,
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Open this report through Synapse and inspect happy_path, authored_validation, lowered_combat, expected_actuals, edges, and hashes against the saved source-of-truth file."
         },
         "research_sources": [
@@ -76,7 +88,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "docs/readme/GP20-talents.png"
         ],
         "sufficiency_argument": "The fixture is the smallest known-roll combat loop that exercises every #963 mechanism: real-time 500ms ticks into 1500ms rounds, second/third/fourth multi-attack checks, hit vs AC with hitroll, damroll damage, ordered distance->spin->evade->parry->shield_block->dodge defense attempts, weapon matchup and weapon specialization modifiers, heavy-armor mitigation, a bash command with lag/wait-state, and >=3 fail-loud invalid classes. Larger class/weapon tables are deliberately excluded because this run proves the universal transition contract.",
-        "expected_actuals": expected_actuals(&happy, &validation, &lowered),
+        "expected_actuals": expected_actuals(
+            &happy,
+            &validation,
+            &lowered,
+            source_readback_count,
+            source_count_for("crates/litd-engine/src/rpg/combat"),
+            source_count_for("crates/litd-engine/examples"),
+            source_count_for("fixture"),
+        ),
         "happy_input_sha256": hash_json(&input)?,
         "happy_rules_sha256": hash_json(&rules)?,
         "happy_path": happy,
@@ -93,6 +113,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             edge("command_out_of_range", command_out_of_range())?,
         ],
     });
+    require_i64(
+        &report["expected_actuals"]["source_readback_count"],
+        SOURCE_PATHS.len() as i64,
+    )?;
+    require_i64(&report["expected_actuals"]["combat_source_count"], 8)?;
+    require_i64(&report["expected_actuals"]["example_source_count"], 2)?;
+    require_i64(&report["expected_actuals"]["fixture_source_count"], 2)?;
     require_i64(&report["expected_actuals"]["authored_record_count"], 26)?;
     require_i64(&report["expected_actuals"]["lowered_row_count"], 26)?;
     require_i64(&report["expected_actuals"]["acquired_map_record_count"], 0)?;
@@ -137,6 +164,10 @@ fn expected_actuals(
     readback: &CombatReadback,
     validation: &litd_engine::rpg::RpgAuthoredContentValidationReadback,
     lowered: &litd_engine::rpg::RpgAuthoredContentLoweringReadback,
+    source_readback_count: usize,
+    combat_source_count: usize,
+    example_source_count: usize,
+    fixture_source_count: usize,
 ) -> Value {
     let attack_count: usize = readback
         .rounds
@@ -166,6 +197,10 @@ fn expected_actuals(
         .filter(|check| check.granted)
         .count();
     json!({
+        "source_readback_count": source_readback_count,
+        "combat_source_count": combat_source_count,
+        "example_source_count": example_source_count,
+        "fixture_source_count": fixture_source_count,
         "round_millis": 1500,
         "requested_rounds": 3,
         "resolved_rounds": 3,
