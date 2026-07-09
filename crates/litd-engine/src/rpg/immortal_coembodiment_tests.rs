@@ -10,20 +10,20 @@ use crate::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     math::FixedVec3,
     rpg::{
-        ImmortalActionKind, ImmortalCatalog, ImmortalCoembodimentPolicy,
-        ImmortalCoembodimentSession, ImmortalDefinition, ImmortalEmbodiedDecision,
-        ImmortalEmbodimentDriver, ImmortalEvaluationInput, ImmortalRules, ImmortalSignal,
-        ImmortalSignalKind, RPG_IMMORTAL_SCHEMA, compose_immortal_coembodiment_session,
-        evaluate_immortal_signal, immortal_coembodiment_content_records,
-        persist_and_lower_rpg_authored_content, validate_immortal_coembodiment_policy,
-        validate_rpg_authored_content_records,
+        ImmortalActionKind, ImmortalCatalog, ImmortalCoembodimentSession, ImmortalDefinition,
+        ImmortalEmbodiedDecision, ImmortalEmbodimentDriver, ImmortalEvaluationInput, ImmortalRules,
+        ImmortalSignal, ImmortalSignalKind, RPG_IMMORTAL_SCHEMA,
+        compose_immortal_coembodiment_session, evaluate_immortal_signal,
+        immortal_coembodiment_content_records, persist_and_lower_rpg_authored_content,
+        validate_immortal_coembodiment_policy, validate_rpg_authored_content_records,
     },
+    rpg_immortal_coembodiment_test_fixture::ashen_reach_immortal_coembodiment_policy,
     rpg_themes_test_fixture::{happy_catalog, happy_input, happy_rules},
 };
 
 #[test]
 fn issue1046_composes_ai_and_human_into_one_public_immortal() {
-    let policy = ImmortalCoembodimentPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_immortal_coembodiment_policy();
     let readback = compose_immortal_coembodiment_session(&policy, &session()).unwrap();
 
     assert_eq!(readback.source_issue, 1046);
@@ -44,7 +44,7 @@ fn issue1046_composes_ai_and_human_into_one_public_immortal() {
 
 #[test]
 fn issue1046_issue1455_persists_coembodiment_session_as_calyx_agent_content() {
-    let policy = ImmortalCoembodimentPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_immortal_coembodiment_policy();
     let readback = compose_immortal_coembodiment_session(&policy, &session()).unwrap();
     let records = immortal_coembodiment_content_records(&policy, &readback).unwrap();
     let validation = validate_rpg_authored_content_records(&records).unwrap();
@@ -84,14 +84,14 @@ fn issue1046_issue1455_persists_coembodiment_session_as_calyx_agent_content() {
 
 #[test]
 fn issue1046_rejects_identity_driver_override_and_map_drift() {
-    let mut map = ImmortalCoembodimentPolicy::ashen_reach_defaults();
+    let mut map = ashen_reach_immortal_coembodiment_policy();
     map.grants_gps_markers = true;
     assert_code(
         validate_immortal_coembodiment_policy(&map),
         "LITD-RPG-IMMORTAL-INVALID-CONFIG",
     );
 
-    let policy = ImmortalCoembodimentPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_immortal_coembodiment_policy();
     let mut only_ai = session();
     only_ai.embodied_decisions.truncate(1);
     assert_code(

@@ -12,13 +12,13 @@ use litd_engine::{
     fsv_artifacts::begin_issue_run,
     math::FixedVec3,
     rpg::{
-        ImmortalActionKind, ImmortalCatalog, ImmortalCoembodimentPolicy,
-        ImmortalCoembodimentSession, ImmortalDefinition, ImmortalEmbodiedDecision,
-        ImmortalEmbodimentDriver, ImmortalEvaluationInput, ImmortalRules, ImmortalSignal,
-        ImmortalSignalKind, RPG_IMMORTAL_SCHEMA, compose_immortal_coembodiment_session,
-        evaluate_immortal_signal, immortal_coembodiment_content_records,
-        immortal_coembodiment_policy_hash, persist_and_lower_rpg_authored_content,
-        validate_immortal_coembodiment_policy,
+        ASHEN_REACH_IMMORTAL_COEMBODIMENT_POLICY_ID, ImmortalActionKind, ImmortalCatalog,
+        ImmortalCoembodimentPolicy, ImmortalCoembodimentSession, ImmortalDefinition,
+        ImmortalEmbodiedDecision, ImmortalEmbodimentDriver, ImmortalEvaluationInput, ImmortalRules,
+        ImmortalSignal, ImmortalSignalKind, RPG_IMMORTAL_COEMBODIMENT_SCHEMA, RPG_IMMORTAL_SCHEMA,
+        compose_immortal_coembodiment_session, evaluate_immortal_signal,
+        immortal_coembodiment_content_records, immortal_coembodiment_policy_hash,
+        persist_and_lower_rpg_authored_content, validate_immortal_coembodiment_policy,
     },
 };
 use litd_hash::sha256_hex;
@@ -50,10 +50,27 @@ const SOURCE_PATHS: [&str; 23] = [
     "crates/litd-engine/src/rpg/themes_test_fixture.rs",
 ];
 
+fn ashen_reach_immortal_coembodiment_policy() -> ImmortalCoembodimentPolicy {
+    ImmortalCoembodimentPolicy {
+        schema: RPG_IMMORTAL_COEMBODIMENT_SCHEMA.to_string(),
+        policy_id: ASHEN_REACH_IMMORTAL_COEMBODIMENT_POLICY_ID.to_string(),
+        source_issue: 1046,
+        ai_driver_required: true,
+        human_driver_allowed: true,
+        human_override_authoritative: true,
+        player_visible_single_identity: true,
+        deterministic_lowering_required: true,
+        ai_hot_path_mutation_allowed: false,
+        built_in_map_required: false,
+        grants_map_or_minimap: false,
+        grants_gps_markers: false,
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1046_immortal_coembodiment")?;
-    let policy = ImmortalCoembodimentPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_immortal_coembodiment_policy();
     let session = session();
     let readback = compose_immortal_coembodiment_session(&policy, &session)?;
     let records = immortal_coembodiment_content_records(&policy, &readback)?;
@@ -243,7 +260,7 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
 }
 
 fn policy_map_edge() -> Value {
-    let mut policy = ImmortalCoembodimentPolicy::ashen_reach_defaults();
+    let mut policy = ashen_reach_immortal_coembodiment_policy();
     policy.built_in_map_required = true;
     edge_from_result(validate_immortal_coembodiment_policy(&policy), true)
 }
@@ -285,10 +302,7 @@ fn duplicate_sequence_edge() -> Value {
 
 fn edge_from_session(session: &ImmortalCoembodimentSession) -> Value {
     edge_from_result(
-        compose_immortal_coembodiment_session(
-            &ImmortalCoembodimentPolicy::ashen_reach_defaults(),
-            session,
-        ),
+        compose_immortal_coembodiment_session(&ashen_reach_immortal_coembodiment_policy(), session),
         true,
     )
 }

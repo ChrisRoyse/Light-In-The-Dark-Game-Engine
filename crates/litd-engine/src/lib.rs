@@ -159,6 +159,9 @@ mod rpg_hall_of_remembered_tests;
 #[path = "rpg/human_immortal_avatar_tests.rs"]
 mod rpg_human_immortal_avatar_tests;
 #[cfg(test)]
+#[path = "rpg/immortal_coembodiment_test_fixture.rs"]
+mod rpg_immortal_coembodiment_test_fixture;
+#[cfg(test)]
 #[path = "rpg/immortal_coembodiment_tests.rs"]
 mod rpg_immortal_coembodiment_tests;
 #[cfg(test)]

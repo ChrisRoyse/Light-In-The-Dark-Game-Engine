@@ -12,14 +12,15 @@ use crate::{
     rpg::{
         HumanImmortalAvatarCommand, HumanImmortalAvatarCommandKind, HumanImmortalAvatarPolicy,
         HumanImmortalAvatarSession, ImmortalActionKind, ImmortalCatalog,
-        ImmortalCoembodimentPolicy, ImmortalCoembodimentReadback, ImmortalCoembodimentSession,
-        ImmortalDefinition, ImmortalEmbodiedDecision, ImmortalEmbodimentDriver,
-        ImmortalEvaluationInput, ImmortalRules, ImmortalSignal, ImmortalSignalKind,
-        RPG_IMMORTAL_SCHEMA, compose_immortal_coembodiment_session, evaluate_immortal_signal,
+        ImmortalCoembodimentReadback, ImmortalCoembodimentSession, ImmortalDefinition,
+        ImmortalEmbodiedDecision, ImmortalEmbodimentDriver, ImmortalEvaluationInput, ImmortalRules,
+        ImmortalSignal, ImmortalSignalKind, RPG_IMMORTAL_SCHEMA,
+        compose_immortal_coembodiment_session, evaluate_immortal_signal,
         human_immortal_avatar_content_records, lower_human_immortal_avatar_session,
         persist_and_lower_rpg_authored_content, validate_human_immortal_avatar_policy,
         validate_human_immortal_avatar_readback, validate_rpg_authored_content_records,
     },
+    rpg_immortal_coembodiment_test_fixture::ashen_reach_immortal_coembodiment_policy,
     rpg_themes_test_fixture::{happy_catalog, happy_input, happy_rules},
     sim_order::SimOrderSourceKind,
 };
@@ -283,7 +284,7 @@ fn command(
 
 fn coembodiment() -> ImmortalCoembodimentReadback {
     compose_immortal_coembodiment_session(
-        &ImmortalCoembodimentPolicy::ashen_reach_defaults(),
+        &ashen_reach_immortal_coembodiment_policy(),
         &ImmortalCoembodimentSession {
             session_id: "session.immortal.luminara.coembody.1".to_string(),
             immortal_id: "immortal.luminara".to_string(),

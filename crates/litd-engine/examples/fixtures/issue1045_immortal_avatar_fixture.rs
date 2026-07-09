@@ -6,11 +6,12 @@ use issue964_themes_fixture::{happy_catalog, happy_input, happy_rules};
 use litd_engine::{
     math::FixedVec3,
     rpg::{
-        HumanImmortalAvatarCommand, HumanImmortalAvatarCommandKind, HumanImmortalAvatarSession,
-        ImmortalActionKind, ImmortalCatalog, ImmortalCoembodimentPolicy,
-        ImmortalCoembodimentReadback, ImmortalCoembodimentSession, ImmortalDefinition,
-        ImmortalEmbodiedDecision, ImmortalEmbodimentDriver, ImmortalEvaluationInput, ImmortalRules,
-        ImmortalSignal, ImmortalSignalKind, RPG_IMMORTAL_SCHEMA,
+        ASHEN_REACH_IMMORTAL_COEMBODIMENT_POLICY_ID, HumanImmortalAvatarCommand,
+        HumanImmortalAvatarCommandKind, HumanImmortalAvatarSession, ImmortalActionKind,
+        ImmortalCatalog, ImmortalCoembodimentPolicy, ImmortalCoembodimentReadback,
+        ImmortalCoembodimentSession, ImmortalDefinition, ImmortalEmbodiedDecision,
+        ImmortalEmbodimentDriver, ImmortalEvaluationInput, ImmortalRules, ImmortalSignal,
+        ImmortalSignalKind, RPG_IMMORTAL_COEMBODIMENT_SCHEMA, RPG_IMMORTAL_SCHEMA,
         compose_immortal_coembodiment_session, evaluate_immortal_signal,
     },
 };
@@ -103,7 +104,7 @@ pub fn avatar_session() -> HumanImmortalAvatarSession {
 
 pub fn coembodiment() -> ImmortalCoembodimentReadback {
     compose_immortal_coembodiment_session(
-        &ImmortalCoembodimentPolicy::ashen_reach_defaults(),
+        &ashen_reach_immortal_coembodiment_policy(),
         &ImmortalCoembodimentSession {
             session_id: "session.immortal.luminara.coembody.1".to_string(),
             immortal_id: "immortal.luminara".to_string(),
@@ -135,6 +136,23 @@ pub fn coembodiment() -> ImmortalCoembodimentReadback {
         },
     )
     .unwrap()
+}
+
+fn ashen_reach_immortal_coembodiment_policy() -> ImmortalCoembodimentPolicy {
+    ImmortalCoembodimentPolicy {
+        schema: RPG_IMMORTAL_COEMBODIMENT_SCHEMA.to_string(),
+        policy_id: ASHEN_REACH_IMMORTAL_COEMBODIMENT_POLICY_ID.to_string(),
+        source_issue: 1046,
+        ai_driver_required: true,
+        human_driver_allowed: true,
+        human_override_authoritative: true,
+        player_visible_single_identity: true,
+        deterministic_lowering_required: true,
+        ai_hot_path_mutation_allowed: false,
+        built_in_map_required: false,
+        grants_map_or_minimap: false,
+        grants_gps_markers: false,
+    }
 }
 
 fn command(
