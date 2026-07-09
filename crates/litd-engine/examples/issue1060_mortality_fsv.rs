@@ -24,7 +24,27 @@ const TYPES_PATH: &str = "crates/litd-engine/src/rpg/mortality_types.rs";
 const POLICY_PATH: &str = "crates/litd-engine/src/rpg/mortality.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/mortality_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/mortality_tests.rs";
+const ATTRIBUTES_TYPES_PATH: &str = "crates/litd-engine/src/rpg/attributes_types.rs";
+const ATTRIBUTES_PATH: &str = "crates/litd-engine/src/rpg/attributes.rs";
+const ATTRIBUTES_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/attributes_content.rs";
+const ATTRIBUTES_TEST_PATH: &str = "crates/litd-engine/src/rpg/attributes_tests.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1060_mortality_fsv.rs";
+const SOURCE_PATHS: [&str; 14] = [
+    WORLD_BIBLE_PATH,
+    MOURNING_LORE_PATH,
+    AGING_REF_PATH,
+    MOURNING_REF_PATH,
+    CREATION_REF_PATH,
+    TYPES_PATH,
+    POLICY_PATH,
+    CONTENT_PATH,
+    TEST_PATH,
+    ATTRIBUTES_TYPES_PATH,
+    ATTRIBUTES_PATH,
+    ATTRIBUTES_CONTENT_PATH,
+    ATTRIBUTES_TEST_PATH,
+    EXAMPLE_PATH,
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -106,6 +126,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "early_old_age_death_rejected": early_old_age_edge(&policy),
     });
     require_all_edges_unchanged(&edges)?;
+    let source_readbacks = SOURCE_PATHS
+        .into_iter()
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
+    let source_readback_count = source_readbacks.len();
+    let source_count_for = |needle: &str| -> usize {
+        SOURCE_PATHS
+            .iter()
+            .filter(|path| path.contains(needle))
+            .count()
+    };
 
     let report = json!({
         "schema": "litd.issue1060.mortality_fsv.v1",
@@ -114,18 +145,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault_dir": vault_dir.display().to_string(),
-            "sources": [
-                source_readback(WORLD_BIBLE_PATH)?,
-                source_readback(MOURNING_LORE_PATH)?,
-                source_readback(AGING_REF_PATH)?,
-                source_readback(MOURNING_REF_PATH)?,
-                source_readback(CREATION_REF_PATH)?,
-                source_readback(TYPES_PATH)?,
-                source_readback(POLICY_PATH)?,
-                source_readback(CONTENT_PATH)?,
-                source_readback(TEST_PATH)?,
-                source_readback(EXAMPLE_PATH)?,
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Open this persisted JSON through Synapse/computer control, inspect the source hashes and readbacks, and confirm the screenshot/DOM readback is complete."
         },
         "sufficiency_argument": "The #1060 proof covers Constitution-derived durability, exact third-death permanent CON erosion, permanent death at CON 3 with a Mourning Wall handoff, race-dependent old-age death, configurable server policy validation, and editor-authored Calyx persistence/lowering for one mortality policy row plus per-race lifespan rows. Edge probes reject zero death-loss cadence, unknown race fallback, living CON-at-threshold state, death after permanent death, and early old-age death.",
@@ -142,6 +162,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "human_max_lifespan": 95,
             "elf_max_lifespan": 560,
             "old_age_death_reason": "old_age",
+            "source_readback_count": source_readback_count,
+            "reference_source_count": source_count_for("docs/"),
+            "mortality_source_count": source_count_for("mortality"),
+            "attribute_source_count": source_count_for("attributes"),
             "content_rows_written": lowered.row_count,
             "content_rows_read_back": persisted_rows.len(),
             "source_anchor_count": source_anchor_count,
@@ -181,6 +205,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "edges": edges
     });
+    require_i64(&report["expected_actuals"]["source_readback_count"], 14)?;
+    require_i64(&report["expected_actuals"]["reference_source_count"], 5)?;
+    require_i64(&report["expected_actuals"]["mortality_source_count"], 5)?;
+    require_i64(&report["expected_actuals"]["attribute_source_count"], 4)?;
     require_i64(&report["expected_actuals"]["content_rows_read_back"], 12)?;
     require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
     require_i64(&report["expected_actuals"]["lowered_artifact_count"], 12)?;
