@@ -1,5 +1,9 @@
+#[path = "fixtures/issue1063_infernal_deeps_edges.rs"]
+mod issue1063_infernal_deeps_edges;
+
 use std::fs;
 
+use issue1063_infernal_deeps_edges::infernal_deeps_edges;
 use litd_engine::{
     EngineError,
     calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
@@ -13,7 +17,6 @@ use litd_engine::{
         derive_infernal_deeps_package, infernal_deeps_content_records,
         infernal_deeps_package_policy_hash, persist_and_lower_rpg_authored_content,
         resolve_infernal_entry, resolve_infernal_escape_attempt,
-        validate_infernal_deeps_package_policy,
     },
 };
 use litd_hash::sha256_hex;
@@ -55,6 +58,49 @@ const UNDEATH_TYPES_PATH: &str = "crates/litd-engine/src/rpg/undeath_types.rs";
 const UNDEATH_POLICY_PATH: &str = "crates/litd-engine/src/rpg/undeath.rs";
 const UNDEATH_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/undeath_content.rs";
 const UNDEATH_TEST_PATH: &str = "crates/litd-engine/src/rpg/undeath_tests.rs";
+const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1063_infernal_deeps_fsv.rs";
+const EDGE_FIXTURE_PATH: &str =
+    "crates/litd-engine/examples/fixtures/issue1063_infernal_deeps_edges.rs";
+const SOURCE_PATHS: [&str; 38] = [
+    WORLD_BIBLE_PATH,
+    COSMOLOGY_PATH,
+    PANTHEON_PATH,
+    TYPES_PATH,
+    POLICY_PATH,
+    CONTENT_PATH,
+    TEST_PATH,
+    ACCESS_TYPES_PATH,
+    ACCESS_POLICY_PATH,
+    ACCESS_VALIDATE_PATH,
+    ACCESS_CONTENT_PATH,
+    ACCESS_TEST_PATH,
+    ATTRITION_TYPES_PATH,
+    ATTRITION_POLICY_PATH,
+    ATTRITION_CONTENT_PATH,
+    ATTRITION_TEST_PATH,
+    ZONES_TYPES_PATH,
+    ZONES_POLICY_PATH,
+    ZONES_CONTENT_PATH,
+    ZONES_TEST_PATH,
+    BOSS_TYPES_PATH,
+    BOSS_POLICY_PATH,
+    BOSS_CONTENT_PATH,
+    BOSS_TEST_PATH,
+    RELIC_TYPES_PATH,
+    RELIC_POLICY_PATH,
+    RELIC_CONTENT_PATH,
+    RELIC_TEST_PATH,
+    WITHERING_TYPES_PATH,
+    WITHERING_POLICY_PATH,
+    WITHERING_CONTENT_PATH,
+    WITHERING_TEST_PATH,
+    UNDEATH_TYPES_PATH,
+    UNDEATH_POLICY_PATH,
+    UNDEATH_CONTENT_PATH,
+    UNDEATH_TEST_PATH,
+    EXAMPLE_PATH,
+    EDGE_FIXTURE_PATH,
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -110,17 +156,89 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .count();
 
-    let edges = json!({
-        "package_map_rejected": package_map_edge(),
-        "missing_child_issue_rejected": missing_child_issue_edge(),
-        "access_recall_drift_rejected": access_recall_edge(),
-        "zone_count_drift_rejected": zone_count_edge(),
-        "boss_hot_path_drift_rejected": boss_hot_path_edge(),
-        "relic_map_grant_rejected": relic_map_edge(),
-        "withering_ui_reveal_rejected": withering_ui_edge(),
-        "outside_escape_rejected": outside_escape_edge(),
-    });
+    let edges = infernal_deeps_edges(
+        &policies.package,
+        &policies.access,
+        &policies.attrition,
+        &policies.zones,
+        &policies.bosses,
+        &policies.relics,
+        &policies.withering,
+        &policies.undeath,
+    );
     require_all_edges_unchanged(&edges)?;
+    let source_readbacks = SOURCE_PATHS
+        .into_iter()
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
+    let source_readback_count = source_readbacks.len();
+    let source_count_for = |needle: &str| -> usize {
+        SOURCE_PATHS
+            .iter()
+            .filter(|path| path.contains(needle))
+            .count()
+    };
+
+    let source_expected_actuals = json!({
+        "source_issue": 1063,
+        "source_readback_count": source_readback_count,
+        "reference_source_count": source_count_for("docs/"),
+        "parent_source_count": source_count_for("infernal_deeps"),
+        "access_source_count": source_count_for("infernal_access"),
+        "attrition_source_count": source_count_for("infernal_attrition"),
+        "zone_source_count": source_count_for("infernal_zones"),
+        "boss_agent_source_count": source_count_for("infernal_boss_agents"),
+        "relic_vault_source_count": source_count_for("infernal_relic_vaults"),
+        "withering_source_count": source_count_for("withering_raid_path"),
+        "undeath_source_count": source_count_for("undeath"),
+    });
+    let mut expected_actuals = json!({
+        "package_id": readback.package_id,
+        "ordered_hell_not_outer_dark": true,
+        "group_required": true,
+        "no_recall_inside": true,
+        "entry_circle": "threshold",
+        "terminal_circle": "obsidian_throne",
+        "access_path_count": 5,
+        "denied_escape_kind_count": 5,
+        "zone_count": 7,
+        "hazard_kind_count": 3,
+        "boss_count": 7,
+        "apex_agent_id": "agent.infernal.obsidian_throne.maldrithax",
+        "relic_vault_count": 2,
+        "hellforged_item_count": 6,
+        "world_finite_item_total": 6,
+        "highest_power_rating_milli": 1000,
+        "withering_raid_phase_count": 6,
+        "withering_minimum_party_size": 8,
+        "wailing_tombs_reagent_source": true,
+        "throne_road_relic_vault_source": true,
+        "entry_granted": entry.granted,
+        "escape_denied": escape.denied,
+        "escape_state_unchanged": escape.state_unchanged,
+        "content_rows_written": lowered.row_count,
+        "content_rows_read_back": persisted_rows.len(),
+        "source_anchor_count": source_anchor_count,
+        "source_paths_are_editor_authored": source_paths_are_editor_authored,
+        "content_has_compiled_source_path": content_has_compiled_source_path,
+        "lowered_artifact_count": lowered_artifact_count,
+        "built_in_map_required": false,
+        "grants_map_or_minimap": false,
+        "grants_gps_markers": false,
+        "content_has_forbidden_true": content_has_forbidden_true,
+        "edge_count": 8,
+        "edge_error_code": "LITD-RPG-STATS-INVALID-CONFIG"
+    })
+    .as_object()
+    .cloned()
+    .expect("expected actuals must be a JSON object");
+    expected_actuals.extend(
+        source_expected_actuals
+            .as_object()
+            .cloned()
+            .expect("source expected actuals must be a JSON object"),
+    );
+    let expected_actuals = Value::Object(expected_actuals);
 
     let report = json!({
         "schema": "litd.issue1063.infernal_deeps_fsv.v1",
@@ -129,85 +247,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault_dir": vault_dir.display().to_string(),
-            "sources": [
-                source_readback(WORLD_BIBLE_PATH)?,
-                source_readback(COSMOLOGY_PATH)?,
-                source_readback(PANTHEON_PATH)?,
-                source_readback(TYPES_PATH)?,
-                source_readback(POLICY_PATH)?,
-                source_readback(CONTENT_PATH)?,
-                source_readback(TEST_PATH)?,
-                source_readback(ACCESS_TYPES_PATH)?,
-                source_readback(ACCESS_POLICY_PATH)?,
-                source_readback(ACCESS_VALIDATE_PATH)?,
-                source_readback(ACCESS_CONTENT_PATH)?,
-                source_readback(ACCESS_TEST_PATH)?,
-                source_readback(ATTRITION_TYPES_PATH)?,
-                source_readback(ATTRITION_POLICY_PATH)?,
-                source_readback(ATTRITION_CONTENT_PATH)?,
-                source_readback(ATTRITION_TEST_PATH)?,
-                source_readback(ZONES_TYPES_PATH)?,
-                source_readback(ZONES_POLICY_PATH)?,
-                source_readback(ZONES_CONTENT_PATH)?,
-                source_readback(ZONES_TEST_PATH)?,
-                source_readback(BOSS_TYPES_PATH)?,
-                source_readback(BOSS_POLICY_PATH)?,
-                source_readback(BOSS_CONTENT_PATH)?,
-                source_readback(BOSS_TEST_PATH)?,
-                source_readback(RELIC_TYPES_PATH)?,
-                source_readback(RELIC_POLICY_PATH)?,
-                source_readback(RELIC_CONTENT_PATH)?,
-                source_readback(RELIC_TEST_PATH)?,
-                source_readback(WITHERING_TYPES_PATH)?,
-                source_readback(WITHERING_POLICY_PATH)?,
-                source_readback(WITHERING_CONTENT_PATH)?,
-                source_readback(WITHERING_TEST_PATH)?,
-                source_readback(UNDEATH_TYPES_PATH)?,
-                source_readback(UNDEATH_POLICY_PATH)?,
-                source_readback(UNDEATH_CONTENT_PATH)?,
-                source_readback(UNDEATH_TEST_PATH)?,
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Use Synapse/computer control to read this JSON and the Calyx WAL. Compare expected_actuals to the persisted parent package row and the access/escape readbacks."
         },
         "sufficiency_argument": "The parent proof composes the already-verified child contracts through live validators instead of restating them: #1066 access/no-recall, #1070 attrition, #1067 seven-circle topology, #1068 Calyx boss hierarchy, #1069 world-finite relic vaults, and #1064 Withering raid path. One known-I/O entry request proves the Gate of Cinders path enters Threshold and one escape request proves recall is denied with unchanged state. Content is persisted as six editor-authored Calyx rows instead of one opaque package blob: parent summary, access contract, zone topology, boss hierarchy, relic vaults, and Withering raid path. Eight edge probes cover parent map drift, child issue drift, no-recall drift, missing circle, hot-path Calyx drift, relic map drift, Withering UI reveal drift, and escape outside the locked Deeps.",
-        "expected_actuals": {
-            "source_issue": 1063,
-            "package_id": readback.package_id,
-            "ordered_hell_not_outer_dark": true,
-            "group_required": true,
-            "no_recall_inside": true,
-            "entry_circle": "threshold",
-            "terminal_circle": "obsidian_throne",
-            "access_path_count": 5,
-            "denied_escape_kind_count": 5,
-            "zone_count": 7,
-            "hazard_kind_count": 3,
-            "boss_count": 7,
-            "apex_agent_id": "agent.infernal.obsidian_throne.maldrithax",
-            "relic_vault_count": 2,
-            "hellforged_item_count": 6,
-            "world_finite_item_total": 6,
-            "highest_power_rating_milli": 1000,
-            "withering_raid_phase_count": 6,
-            "withering_minimum_party_size": 8,
-            "wailing_tombs_reagent_source": true,
-            "throne_road_relic_vault_source": true,
-            "entry_granted": entry.granted,
-            "escape_denied": escape.denied,
-            "escape_state_unchanged": escape.state_unchanged,
-            "content_rows_written": lowered.row_count,
-            "content_rows_read_back": persisted_rows.len(),
-            "source_anchor_count": source_anchor_count,
-            "source_paths_are_editor_authored": source_paths_are_editor_authored,
-            "content_has_compiled_source_path": content_has_compiled_source_path,
-            "lowered_artifact_count": lowered_artifact_count,
-            "built_in_map_required": false,
-            "grants_map_or_minimap": false,
-            "grants_gps_markers": false,
-            "content_has_forbidden_true": content_has_forbidden_true,
-            "edge_count": 8,
-            "edge_error_code": "LITD-RPG-STATS-INVALID-CONFIG"
-        },
+        "expected_actuals": expected_actuals,
         "package_policy": {
             "package_id": policies.package.package_id,
             "policy_sha256": infernal_deeps_package_policy_hash(&policies.package)?,
@@ -224,6 +268,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "edges": edges,
     });
+    require_i64(
+        &report["expected_actuals"]["source_readback_count"],
+        SOURCE_PATHS.len() as i64,
+    )?;
+    require_i64(&report["expected_actuals"]["reference_source_count"], 3)?;
+    require_i64(&report["expected_actuals"]["parent_source_count"], 6)?;
+    require_i64(&report["expected_actuals"]["access_source_count"], 5)?;
+    require_i64(&report["expected_actuals"]["attrition_source_count"], 4)?;
+    require_i64(&report["expected_actuals"]["zone_source_count"], 4)?;
+    require_i64(&report["expected_actuals"]["boss_agent_source_count"], 4)?;
+    require_i64(&report["expected_actuals"]["relic_vault_source_count"], 4)?;
+    require_i64(&report["expected_actuals"]["withering_source_count"], 4)?;
+    require_i64(&report["expected_actuals"]["undeath_source_count"], 4)?;
     require_i64(&report["expected_actuals"]["content_rows_read_back"], 6)?;
     require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
     require_i64(&report["expected_actuals"]["lowered_artifact_count"], 6)?;
@@ -315,78 +372,6 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
             })
         })
         .collect()
-}
-
-fn package_map_edge() -> Value {
-    let mut package = InfernalDeepsPackagePolicy::ashen_reach_defaults();
-    package.grants_map_or_minimap = true;
-    edge_from_result(validate_infernal_deeps_package_policy(&package), true)
-}
-fn missing_child_issue_edge() -> Value {
-    let mut package = InfernalDeepsPackagePolicy::ashen_reach_defaults();
-    package.required_child_issues.pop();
-    edge_from_result(validate_infernal_deeps_package_policy(&package), true)
-}
-fn access_recall_edge() -> Value {
-    let mut policies = policies();
-    policies.access.no_recall_inside = false;
-    edge_from_package(&policies)
-}
-fn zone_count_edge() -> Value {
-    let mut policies = policies();
-    policies.zones.zones.pop();
-    edge_from_package(&policies)
-}
-fn boss_hot_path_edge() -> Value {
-    let mut policies = policies();
-    policies.bosses.calyx_live_query_allowed_in_hot_path = true;
-    edge_from_package(&policies)
-}
-fn relic_map_edge() -> Value {
-    let mut policies = policies();
-    policies.relics.item_set[0].grants_map_or_minimap = true;
-    edge_from_package(&policies)
-}
-fn withering_ui_edge() -> Value {
-    let mut policies = policies();
-    policies.withering.questline.revealed_by_default_ui = true;
-    edge_from_package(&policies)
-}
-fn outside_escape_edge() -> Value {
-    let policies = policies();
-    edge_from_result(
-        resolve_infernal_escape_attempt(
-            &outside_state(),
-            &policies.access,
-            &escape_attempt(InfernalEscapeKind::Recall),
-        ),
-        true,
-    )
-}
-
-fn edge_from_package(policies: &Policies) -> Value {
-    edge_from_result(
-        derive_infernal_deeps_package(
-            &policies.package,
-            &policies.access,
-            &policies.attrition,
-            &policies.zones,
-            &policies.bosses,
-            &policies.relics,
-            &policies.withering,
-            &policies.undeath,
-        ),
-        true,
-    )
-}
-
-fn edge_from_result<T>(result: Result<T, EngineError>, state_unchanged: bool) -> Value {
-    match result {
-        Ok(_) => json!({"unexpected_success": true, "state_unchanged": state_unchanged}),
-        Err(error) => {
-            json!({"error_code": error.code(), "error": error.to_string(), "state_unchanged": state_unchanged})
-        }
-    }
 }
 
 fn outside_state() -> InfernalAccessState {
