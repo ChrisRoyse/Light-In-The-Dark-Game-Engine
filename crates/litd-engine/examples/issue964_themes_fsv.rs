@@ -32,6 +32,19 @@ const THEMES_FIXTURE_PATH: &str = "crates/litd-engine/src/rpg/themes_test_fixtur
 const THEMES_EXAMPLE_FIXTURE_PATH: &str =
     "crates/litd-engine/examples/fixtures/issue964_themes_fixture.rs";
 const THEMES_EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue964_themes_fsv.rs";
+const SOURCE_PATHS: [&str; 11] = [
+    README_SPELLBOOK_PATH,
+    README_TALENTS_PATH,
+    THEMES_IMPL_PATH,
+    THEMES_TYPES_PATH,
+    THEMES_VALIDATE_PATH,
+    THEMES_READBACK_PATH,
+    THEMES_CONTENT_PATH,
+    THEMES_TEST_PATH,
+    THEMES_FIXTURE_PATH,
+    THEMES_EXAMPLE_FIXTURE_PATH,
+    THEMES_EXAMPLE_PATH,
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -73,6 +86,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .count();
     let happy = evaluate_character_theme(&input, &catalog, &rules)?;
     let mismatch = evaluate_character_theme(&mismatch_input(), &catalog, &rules)?;
+    let source_readbacks = SOURCE_PATHS
+        .into_iter()
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
+    let source_readback_count = source_readbacks.len();
+    let source_count_for = |needle: &str| -> usize {
+        SOURCE_PATHS
+            .iter()
+            .filter(|path| path.contains(needle))
+            .count()
+    };
     let report = json!({
         "schema": "litd.issue964.spheres_themes_fsv.v1",
         "issue": 964,
@@ -80,19 +104,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault_dir": vault_dir.display().to_string(),
-            "sources": [
-                source_readback(README_SPELLBOOK_PATH)?,
-                source_readback(README_TALENTS_PATH)?,
-                source_readback(THEMES_IMPL_PATH)?,
-                source_readback(THEMES_TYPES_PATH)?,
-                source_readback(THEMES_VALIDATE_PATH)?,
-                source_readback(THEMES_READBACK_PATH)?,
-                source_readback(THEMES_CONTENT_PATH)?,
-                source_readback(THEMES_TEST_PATH)?,
-                source_readback(THEMES_FIXTURE_PATH)?,
-                source_readback(THEMES_EXAMPLE_FIXTURE_PATH)?,
-                source_readback(THEMES_EXAMPLE_PATH)?
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Open this report through Synapse and inspect catalog, happy_match, mismatch_match, expected_actuals, edges, and hashes against the saved source-of-truth file."
         },
         "research_sources": [
@@ -106,6 +118,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ],
         "sufficiency_argument": "The fixture is the smallest original-content sphere/theme set that proves #964 and the #1455 migration slice: configurable spheres, role archetypes, deity/religion sphere sets, level-10 sphere deadline, accepted role+religion empowerment fit, explicit mismatch readback without fallback, deterministic hashes, 17 per-entity editor-authored Calyx rows, frozen lowered fingerprints, and >=3 fail-loud invalid classes. It deliberately uses 10 representative spheres instead of a full production sphere list because the universal matching, validation, and authored-lowering transitions are fully covered.",
         "expected_actuals": {
+            "source_readback_count": source_readback_count,
+            "readme_reference_count": source_count_for("docs/readme/"),
+            "theme_source_count": source_count_for("crates/litd-engine/src/rpg/themes"),
+            "example_source_count": source_count_for("crates/litd-engine/examples"),
+            "fixture_source_count": source_count_for("fixture"),
             "sphere_count": catalog_readback.sphere_count,
             "role_count": catalog_readback.role_count,
             "religion_count": catalog_readback.religion_count,
@@ -149,6 +166,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             edge("duplicate_declared_tag", duplicate_declared_tag())?,
         ],
     });
+    require_i64(
+        &report["expected_actuals"]["source_readback_count"],
+        SOURCE_PATHS.len() as i64,
+    )?;
+    require_i64(&report["expected_actuals"]["readme_reference_count"], 2)?;
+    require_i64(&report["expected_actuals"]["theme_source_count"], 7)?;
+    require_i64(&report["expected_actuals"]["example_source_count"], 2)?;
+    require_i64(&report["expected_actuals"]["fixture_source_count"], 2)?;
     require_i64(&report["expected_actuals"]["content_rows_read_back"], 17)?;
     require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
     require_i64(&report["expected_actuals"]["lowered_artifact_count"], 17)?;
