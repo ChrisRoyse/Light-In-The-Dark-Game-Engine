@@ -22,6 +22,12 @@ const COSMOLOGY_PATH: &str = "docs/lore/ashen-reach-cosmology.md";
 const GAZETTEER_PATH: &str = "docs/lore/ashen-reach-ages-gazetteer.md";
 const INFERNAL_REF_PATH: &str = "docs/readme/S06-infernal-deeps.png";
 const GAMEPLAY_REF_PATH: &str = "docs/readme/GP14-infernal.png";
+const TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_types.rs";
+const POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_access.rs";
+const VALIDATE_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_validate.rs";
+const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_content.rs";
+const TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_access_tests.rs";
+const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1066_infernal_access_fsv.rs";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -109,6 +115,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 source_readback(GAZETTEER_PATH)?,
                 source_readback(INFERNAL_REF_PATH)?,
                 source_readback(GAMEPLAY_REF_PATH)?,
+                source_readback(TYPES_PATH)?,
+                source_readback(POLICY_PATH)?,
+                source_readback(VALIDATE_PATH)?,
+                source_readback(CONTENT_PATH)?,
+                source_readback(TEST_PATH)?,
+                source_readback(EXAMPLE_PATH)?,
             ],
             "manual_gate": "Open this persisted JSON through Synapse/computer control, inspect source hashes and expected actuals, and separately inspect a saved bitmap from the same browser target."
         },
