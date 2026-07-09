@@ -21,12 +21,46 @@ use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
 const MAP_ADR_PATH: &str = "docs/adr/adr-944-diegetic-rpg-maps.md";
+const WORLD_BIBLE_PATH: &str = "docs/lore/ashen-reach-world-bible.md";
+const COSMOLOGY_PATH: &str = "docs/lore/ashen-reach-cosmology.md";
+const PANTHEON_PATH: &str = "docs/lore/ashen-reach-pantheon-factions.md";
 const AUTHORED_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/authored_content.rs";
+const AUTHORED_CONTENT_TEST_PATH: &str = "crates/litd-engine/src/rpg/authored_content_tests.rs";
+const INFERNAL_TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_deeps_types.rs";
+const INFERNAL_POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_deeps.rs";
 const INFERNAL_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_deeps_content.rs";
+const INFERNAL_TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_deeps_tests.rs";
+const MAP_ACCESS_TYPES_PATH: &str = "crates/litd-engine/src/rpg/map_access_types.rs";
 const MAP_ACCESS_PATH: &str = "crates/litd-engine/src/rpg/map_access.rs";
-const TEST_PATH: &str = "crates/litd-engine/src/rpg/authored_content_tests.rs";
+const MAP_ACCESS_STORE_PATH: &str = "crates/litd-engine/src/rpg/map_access_store.rs";
+const MAP_ACCESS_TEST_PATH: &str = "crates/litd-engine/src/rpg/map_access_tests.rs";
+const CALYX_CONTENT_PATH: &str = "crates/litd-engine/src/calyx_content.rs";
+const CALYX_CONTENT_TEST_PATH: &str = "crates/litd-engine/src/calyx_content_tests.rs";
+const CALYX_LOWERING_PATH: &str = "crates/litd-engine/src/calyx_lowering.rs";
+const CALYX_LOWERING_TEST_PATH: &str = "crates/litd-engine/src/calyx_lowering_tests.rs";
 const EXAMPLE_PATH: &str =
     "crates/litd-engine/examples/issue1455_authored_content_migration_fsv.rs";
+const SOURCE_PATHS: [&str; 19] = [
+    MAP_ADR_PATH,
+    WORLD_BIBLE_PATH,
+    COSMOLOGY_PATH,
+    PANTHEON_PATH,
+    EXAMPLE_PATH,
+    AUTHORED_CONTENT_PATH,
+    AUTHORED_CONTENT_TEST_PATH,
+    INFERNAL_TYPES_PATH,
+    INFERNAL_POLICY_PATH,
+    INFERNAL_CONTENT_PATH,
+    INFERNAL_TEST_PATH,
+    MAP_ACCESS_TYPES_PATH,
+    MAP_ACCESS_PATH,
+    MAP_ACCESS_STORE_PATH,
+    MAP_ACCESS_TEST_PATH,
+    CALYX_CONTENT_PATH,
+    CALYX_CONTENT_TEST_PATH,
+    CALYX_LOWERING_PATH,
+    CALYX_LOWERING_TEST_PATH,
+];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -83,6 +117,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     require_all_edges(&edges)?;
 
     let infernal_content_source = fs::read_to_string(INFERNAL_CONTENT_PATH)?;
+    let source_readbacks = SOURCE_PATHS
+        .into_iter()
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
+    let source_readback_count = source_readbacks.len();
+    let source_count_for = |needle: &str| -> usize {
+        SOURCE_PATHS
+            .iter()
+            .filter(|path| path.contains(needle))
+            .count()
+    };
     let report = json!({
         "schema": "litd.issue1455.authored_content_migration_fsv.v1",
         "issue": 1455,
@@ -92,18 +137,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "calyx_vault_original": vault_dir.display().to_string(),
             "calyx_vault_edited": edited_vault_dir.display().to_string(),
-            "sources": [
-                source_readback(MAP_ADR_PATH)?,
-                source_readback(AUTHORED_CONTENT_PATH)?,
-                source_readback(INFERNAL_CONTENT_PATH)?,
-                source_readback(MAP_ACCESS_PATH)?,
-                source_readback(TEST_PATH)?,
-                source_readback(EXAMPLE_PATH)?,
-            ],
+            "sources": source_readbacks,
             "manual_gate": "Use Synapse/computer control to read this JSON plus the two Calyx vault directories from disk. Confirm the six editor-authored rows, lowered fingerprints, no default map readback, cartographer acquired-map readback, and negative edge probes."
         },
         "sufficiency_argument": "This #1455 slice installs the migration guardrail before deleting remaining compiled content: RPG content must come from editor/MCP source paths, cannot use TestPass anchors, cannot lower a package readback blob as one row, and cannot grant default map/minimap/GPS behavior. Infernal Deeps now writes six authored Calyx rows and lowers each through the existing valve. A one-field authored edit changes the lowered relic fingerprint without recompilation. Runtime map access proves a fresh player has no map surface, a cartographer source opens only the acquired scoped map, and losing that source removes map access.",
         "expected_actuals": {
+            "source_readback_count": source_readback_count,
+            "authored_guardrail_source_count": source_count_for("authored_content"),
+            "infernal_deeps_source_count": source_count_for("infernal_deeps"),
+            "map_access_source_count": source_count_for("map_access"),
+            "calyx_content_source_count": source_count_for("calyx_content"),
+            "calyx_lowering_source_count": source_count_for("calyx_lowering"),
             "authored_record_count": validation.record_count,
             "lowered_row_count": lowered.row_count,
             "edited_lowered_row_count": edited_lowered.row_count,
@@ -139,6 +183,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "edges": edges,
     });
+    require_i64(
+        &report["expected_actuals"]["source_readback_count"],
+        SOURCE_PATHS.len() as i64,
+    )?;
+    require_i64(
+        &report["expected_actuals"]["authored_guardrail_source_count"],
+        3,
+    )?;
+    require_i64(
+        &report["expected_actuals"]["infernal_deeps_source_count"],
+        4,
+    )?;
+    require_i64(&report["expected_actuals"]["map_access_source_count"], 4)?;
+    require_i64(&report["expected_actuals"]["calyx_content_source_count"], 2)?;
+    require_i64(
+        &report["expected_actuals"]["calyx_lowering_source_count"],
+        2,
+    )?;
     require_i64(&report["expected_actuals"]["authored_record_count"], 6)?;
     require_i64(&report["expected_actuals"]["lowered_row_count"], 6)?;
     require_bool(
