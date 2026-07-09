@@ -432,7 +432,7 @@ fn fixture_lens_name(index: usize) -> String {
     }
 }
 
-fn content(kind: EngineContentKind, id: &str) -> EngineContentRecord {
+pub(crate) fn content(kind: EngineContentKind, id: &str) -> EngineContentRecord {
     EngineContentRecord {
         kind,
         id: id.to_string(),
@@ -469,7 +469,7 @@ fn sha32(bytes: &[u8]) -> [u8; 32] {
     out
 }
 
-fn unique_vault_dir(label: &str) -> PathBuf {
+pub(crate) fn unique_vault_dir(label: &str) -> PathBuf {
     let root = std::env::temp_dir().join(format!(
         "litd-issue1116-{label}-{}-{}",
         std::process::id(),

@@ -21,6 +21,7 @@ pub use crate::calyx_content_measurement::{
 };
 use crate::{
     calyx_content_measurement::measure_content_record,
+    calyx_content_vectors::compact_non_dense_vectors_for_content_row,
     calyx_persistence::{
         EngineCalyxDatabase, EngineCalyxDatabaseReadback, EngineCalyxPersistenceError,
         EngineCalyxRecord, EngineCalyxRecordKind,
@@ -243,6 +244,10 @@ fn constellation_payload(
     );
     let mut constellation = constellation;
     constellation.metadata.extend(metadata);
+    compact_non_dense_vectors_for_content_row(
+        &mut constellation.slots,
+        &mut constellation.metadata,
+    )?;
     constellation
         .validate_schema()
         .map_err(|error| EngineCalyxContentError::InvalidContent {

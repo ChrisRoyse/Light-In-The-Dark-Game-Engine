@@ -3,7 +3,8 @@ use std::{collections::BTreeMap, path::Path};
 use calyx_assay::DEFAULT_GATE_PANEL_LENSES;
 use calyx_core::{Modality, Slot, SlotShape, SlotState};
 use calyx_registry::{
-    CapabilitySignalKind, LensRuntime, OnnxFileSpec, OnnxLens, OnnxProviderPolicy, Registry,
+    CapabilitySignalKind, FastembedBgem3Lens, FastembedSparseLens, Lens, LensRuntime, LensSpec,
+    OnnxColbertFileSpec, OnnxColbertLens, OnnxFileSpec, OnnxLens, OnnxProviderPolicy, Registry,
     RegistryLensSnapshot, VaultPanelState, load_vault_panel_state, signal_kind_from_spec,
 };
 
@@ -69,7 +70,7 @@ pub(crate) fn load_cpu_explicit_panel_state(
             slot.state = SlotState::Parked;
             continue;
         }
-        if register_cpu_explicit_dense_onnx_lens(&mut registry, snapshot)? {
+        if register_cpu_explicit_text_lens(&mut registry, snapshot)? {
             loaded_learned += 1;
         } else {
             slot.state = SlotState::Parked;
@@ -80,7 +81,7 @@ pub(crate) fn load_cpu_explicit_panel_state(
         return Err(measurement_failed(
             "load_cpu_explicit_panel",
             format!(
-                "content ingest requires at least {DEFAULT_GATE_PANEL_LENSES} CPU-explicit dense ONNX text learned-encoder lenses; panel v{} loaded {loaded_learned}",
+                "content ingest requires at least {DEFAULT_GATE_PANEL_LENSES} CPU-explicit text learned-encoder lenses; panel v{} loaded {loaded_learned}",
                 panel.version
             ),
         ));
@@ -93,19 +94,38 @@ pub(crate) fn load_cpu_explicit_panel_state(
     })
 }
 
-fn register_cpu_explicit_dense_onnx_lens(
+fn register_cpu_explicit_text_lens(
     registry: &mut Registry,
     snapshot: &RegistryLensSnapshot,
 ) -> Result<bool, EngineCalyxContentError> {
     let Some(spec) = &snapshot.spec else {
         return Ok(false);
     };
-    if !matches!(spec.output, SlotShape::Dense(_)) {
-        return Ok(false);
-    }
-    let LensRuntime::Onnx { .. } = &spec.runtime else {
+    let Some(runtime) = cpu_explicit_text_runtime(spec) else {
         return Ok(false);
     };
+    match runtime {
+        CpuExplicitTextRuntime::DenseOnnx => {
+            register_cpu_explicit_dense_onnx_lens(registry, snapshot, spec)?
+        }
+        CpuExplicitTextRuntime::FastembedSparse => {
+            register_cpu_explicit_fastembed_sparse_lens(registry, snapshot, spec)?
+        }
+        CpuExplicitTextRuntime::FastembedBgem3 => {
+            register_cpu_explicit_fastembed_bgem3_lens(registry, snapshot, spec)?
+        }
+        CpuExplicitTextRuntime::OnnxColbert => {
+            register_cpu_explicit_onnx_colbert_lens(registry, snapshot, spec)?
+        }
+    }
+    Ok(true)
+}
+
+fn register_cpu_explicit_dense_onnx_lens(
+    registry: &mut Registry,
+    snapshot: &RegistryLensSnapshot,
+    spec: &LensSpec,
+) -> Result<(), EngineCalyxContentError> {
     let file_spec = OnnxFileSpec::from_lens_spec(spec)
         .map_err(|error| {
             measurement_failed(
@@ -126,18 +146,122 @@ fn register_cpu_explicit_dense_onnx_lens(
             ),
         )
     })?;
+    register_cpu_explicit_loaded_lens(registry, snapshot, spec, lens, "ONNX dense")
+}
+
+fn register_cpu_explicit_fastembed_sparse_lens(
+    registry: &mut Registry,
+    snapshot: &RegistryLensSnapshot,
+    spec: &LensSpec,
+) -> Result<(), EngineCalyxContentError> {
+    let lens =
+        FastembedSparseLens::from_lens_spec_with_policy(spec, OnnxProviderPolicy::CpuExplicit)
+            .map_err(|error| {
+                measurement_failed(
+                    "load_cpu_explicit_lens",
+                    format!(
+                        "load CPU-explicit fastembed sparse lens {} failed: {}: {}",
+                        spec.name, error.code, error.message
+                    ),
+                )
+            })?;
+    register_cpu_explicit_loaded_lens(registry, snapshot, spec, lens, "fastembed sparse")
+}
+
+fn register_cpu_explicit_fastembed_bgem3_lens(
+    registry: &mut Registry,
+    snapshot: &RegistryLensSnapshot,
+    spec: &LensSpec,
+) -> Result<(), EngineCalyxContentError> {
+    let lens =
+        FastembedBgem3Lens::from_lens_spec_with_policy(spec, OnnxProviderPolicy::CpuExplicit)
+            .map_err(|error| {
+                measurement_failed(
+                    "load_cpu_explicit_lens",
+                    format!(
+                        "load CPU-explicit fastembed BGE-M3 lens {} failed: {}: {}",
+                        spec.name, error.code, error.message
+                    ),
+                )
+            })?;
+    register_cpu_explicit_loaded_lens(registry, snapshot, spec, lens, "fastembed BGE-M3")
+}
+
+fn register_cpu_explicit_onnx_colbert_lens(
+    registry: &mut Registry,
+    snapshot: &RegistryLensSnapshot,
+    spec: &LensSpec,
+) -> Result<(), EngineCalyxContentError> {
+    let file_spec = OnnxColbertFileSpec::from_lens_spec(spec)
+        .map_err(|error| {
+            measurement_failed(
+                "load_cpu_explicit_lens",
+                format!(
+                    "prepare CPU-explicit ONNX ColBERT lens {} failed: {}: {}",
+                    spec.name, error.code, error.message
+                ),
+            )
+        })?
+        .with_provider_policy(OnnxProviderPolicy::CpuExplicit);
+    let lens = OnnxColbertLens::from_files(file_spec).map_err(|error| {
+        measurement_failed(
+            "load_cpu_explicit_lens",
+            format!(
+                "load CPU-explicit ONNX ColBERT lens {} failed: {}: {}",
+                spec.name, error.code, error.message
+            ),
+        )
+    })?;
+    register_cpu_explicit_loaded_lens(registry, snapshot, spec, lens, "ONNX ColBERT")
+}
+
+fn register_cpu_explicit_loaded_lens<L>(
+    registry: &mut Registry,
+    snapshot: &RegistryLensSnapshot,
+    spec: &LensSpec,
+    lens: L,
+    runtime_label: &str,
+) -> Result<(), EngineCalyxContentError>
+where
+    L: Lens + 'static,
+{
     registry
         .register_frozen_with_spec(lens, snapshot.contract.clone(), spec.clone())
         .map_err(|error| {
             measurement_failed(
                 "load_cpu_explicit_lens",
                 format!(
-                    "register CPU-explicit ONNX lens {} failed: {}: {}",
+                    "register CPU-explicit {runtime_label} lens {} failed: {}: {}",
                     spec.name, error.code, error.message
                 ),
             )
         })?;
-    Ok(true)
+    Ok(())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CpuExplicitTextRuntime {
+    DenseOnnx,
+    FastembedSparse,
+    FastembedBgem3,
+    OnnxColbert,
+}
+
+fn cpu_explicit_text_runtime(spec: &LensSpec) -> Option<CpuExplicitTextRuntime> {
+    match (&spec.output, &spec.runtime) {
+        (SlotShape::Dense(_), LensRuntime::Onnx { .. }) => Some(CpuExplicitTextRuntime::DenseOnnx),
+        (SlotShape::Sparse(_), LensRuntime::FastembedSparse { .. }) => {
+            Some(CpuExplicitTextRuntime::FastembedSparse)
+        }
+        (
+            SlotShape::Dense(_) | SlotShape::Sparse(_) | SlotShape::Multi { .. },
+            LensRuntime::FastembedBgem3 { .. },
+        ) => Some(CpuExplicitTextRuntime::FastembedBgem3),
+        (SlotShape::Multi { .. }, LensRuntime::OnnxColbert { .. }) => {
+            Some(CpuExplicitTextRuntime::OnnxColbert)
+        }
+        _ => None,
+    }
 }
 
 fn content_text_slot(slot: &Slot) -> bool {
@@ -154,5 +278,112 @@ fn measurement_failed(
     EngineCalyxContentError::Measurement {
         phase: phase.into(),
         reason: reason.into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use calyx_core::{Asymmetry, QuantPolicy};
+    use calyx_registry::{FastembedBgem3Output, NormPolicy};
+
+    use super::*;
+
+    #[test]
+    fn cpu_explicit_text_runtime_accepts_sparse_and_colbert_a37_families() {
+        assert_eq!(
+            cpu_explicit_text_runtime(&spec(
+                SlotShape::Dense(768),
+                LensRuntime::Onnx {
+                    model_id: "dense".to_string(),
+                    files: files()
+                }
+            )),
+            Some(CpuExplicitTextRuntime::DenseOnnx)
+        );
+        assert_eq!(
+            cpu_explicit_text_runtime(&spec(
+                SlotShape::Sparse(30_522),
+                LensRuntime::FastembedSparse {
+                    model_id: "splade_pp_en_v1".to_string(),
+                    files: files()
+                }
+            )),
+            Some(CpuExplicitTextRuntime::FastembedSparse)
+        );
+        assert_eq!(
+            cpu_explicit_text_runtime(&spec(
+                SlotShape::Multi { token_dim: 384 },
+                LensRuntime::OnnxColbert {
+                    model_id: "answerai-colbert-small-v1".to_string(),
+                    files: files()
+                }
+            )),
+            Some(CpuExplicitTextRuntime::OnnxColbert)
+        );
+        assert_eq!(
+            cpu_explicit_text_runtime(&spec(
+                SlotShape::Multi { token_dim: 1024 },
+                LensRuntime::FastembedBgem3 {
+                    model_id: "bge-m3".to_string(),
+                    files: files(),
+                    output: FastembedBgem3Output::Colbert
+                }
+            )),
+            Some(CpuExplicitTextRuntime::FastembedBgem3)
+        );
+    }
+
+    #[test]
+    fn cpu_explicit_text_runtime_rejects_shape_runtime_mismatches() {
+        assert_eq!(
+            cpu_explicit_text_runtime(&spec(
+                SlotShape::Sparse(30_522),
+                LensRuntime::Onnx {
+                    model_id: "dense".to_string(),
+                    files: files()
+                }
+            )),
+            None
+        );
+        assert_eq!(
+            cpu_explicit_text_runtime(&spec(
+                SlotShape::Dense(384),
+                LensRuntime::OnnxColbert {
+                    model_id: "answerai-colbert-small-v1".to_string(),
+                    files: files()
+                }
+            )),
+            None
+        );
+    }
+
+    fn spec(output: SlotShape, runtime: LensRuntime) -> LensSpec {
+        LensSpec {
+            name: "unit-lens".to_string(),
+            runtime,
+            output,
+            modality: Modality::Text,
+            weights_sha256: [1; 32],
+            corpus_hash: [2; 32],
+            norm_policy: NormPolicy::Finite,
+            max_batch: None,
+            axis: None,
+            asymmetry: Asymmetry::None,
+            quant_default: QuantPolicy::turboquant_default(),
+            truncate_dim: None,
+            recall_delta: 0.02,
+            retrieval_only: false,
+            excluded_from_dedup: false,
+        }
+    }
+
+    fn files() -> Vec<PathBuf> {
+        vec![
+            PathBuf::from("model.onnx"),
+            PathBuf::from("tokenizer.json"),
+            PathBuf::from("config.json"),
+        ]
     }
 }

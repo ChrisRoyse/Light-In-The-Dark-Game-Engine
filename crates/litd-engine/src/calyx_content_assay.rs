@@ -131,6 +131,7 @@ fn ensemble_lenses(
         .zip(first.measurement.measured_lens_names.iter())
         .collect::<Vec<_>>();
     let mut lenses = Vec::new();
+    let mut non_dense_slots = Vec::new();
     for (slot_id, lens_name) in measured {
         let slot = SlotId::new(*slot_id);
         let rows = readbacks
@@ -143,7 +144,18 @@ fn ensemble_lenses(
                 slot,
                 rows.into_iter().flatten().collect(),
             ));
+        } else {
+            non_dense_slots.push(format!("{}:{lens_name}", slot.get()));
         }
+    }
+    if !non_dense_slots.is_empty() {
+        return Err(EngineCalyxContentError::Measurement {
+            phase: "assay".to_string(),
+            reason: format!(
+                "A37 content assay refused dense-only surrogate: measured roster contains non-dense learned slots [{}]; exact sparse/multi A37 admission is required",
+                non_dense_slots.join(", ")
+            ),
+        });
     }
     if lenses.len() < first.measurement.min_learned_lenses {
         return Err(EngineCalyxContentError::Measurement {

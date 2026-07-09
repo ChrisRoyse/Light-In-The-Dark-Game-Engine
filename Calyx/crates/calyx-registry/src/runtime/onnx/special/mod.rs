@@ -102,7 +102,10 @@ impl FastembedSparseLens {
         ))
     }
 
-    pub fn from_lens_spec(spec: &LensSpec) -> Result<Self> {
+    pub fn from_lens_spec_with_policy(
+        spec: &LensSpec,
+        provider_policy: OnnxProviderPolicy,
+    ) -> Result<Self> {
         let LensRuntime::FastembedSparse { model_id, .. } = &spec.runtime else {
             return Err(super::config_invalid(
                 "LensSpec runtime is not fastembed-sparse",
@@ -112,10 +115,14 @@ impl FastembedSparseLens {
             spec.name.clone(),
             model_id,
             super::fastembed_runtime::default_cache_root(),
-            OnnxProviderPolicy::CudaFailLoud,
+            provider_policy,
         )?;
         ensure_spec_match(lens.shape(), lens.contract.weights_sha256(), spec)?;
         Ok(lens)
+    }
+
+    pub fn from_lens_spec(spec: &LensSpec) -> Result<Self> {
+        Self::from_lens_spec_with_policy(spec, OnnxProviderPolicy::CudaFailLoud)
     }
 
     fn new(
@@ -205,7 +212,10 @@ impl FastembedBgem3Lens {
         ))
     }
 
-    pub fn from_lens_spec(spec: &LensSpec) -> Result<Self> {
+    pub fn from_lens_spec_with_policy(
+        spec: &LensSpec,
+        provider_policy: OnnxProviderPolicy,
+    ) -> Result<Self> {
         let LensRuntime::FastembedBgem3 {
             model_id, output, ..
         } = &spec.runtime
@@ -219,10 +229,14 @@ impl FastembedBgem3Lens {
             model_id,
             *output,
             super::fastembed_runtime::default_cache_root(),
-            OnnxProviderPolicy::CudaFailLoud,
+            provider_policy,
         )?;
         ensure_spec_match(lens.shape(), lens.contract.weights_sha256(), spec)?;
         Ok(lens)
+    }
+
+    pub fn from_lens_spec(spec: &LensSpec) -> Result<Self> {
+        Self::from_lens_spec_with_policy(spec, OnnxProviderPolicy::CudaFailLoud)
     }
 
     fn new(

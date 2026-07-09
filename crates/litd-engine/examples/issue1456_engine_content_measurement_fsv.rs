@@ -202,6 +202,22 @@ fn content_assay_gate_summary(
                 "row_absent_after_failure": row_absent_after_failure
             }))
         }
+        Err(EngineCalyxContentError::Measurement { phase, reason })
+            if phase == "assay" && reason.contains("dense-only surrogate") =>
+        {
+            let row_absent_after_failure = matches!(
+                read_engine_content_assay(database, assay_id),
+                Err(EngineCalyxContentError::Persistence(_))
+            );
+            Ok(json!({
+                "passed": row_absent_after_failure
+                    && reason.contains("exact sparse/multi A37 admission is required"),
+                "outcome": "dense_only_surrogate_failed_closed",
+                "phase": phase,
+                "reason": reason,
+                "row_absent_after_failure": row_absent_after_failure
+            }))
+        }
         Err(error) => Ok(json!({
             "passed": false,
             "outcome": "unexpected_error",
@@ -299,10 +315,37 @@ fn measured_real_roster(
             "is_learned_encoder": signal_kind_from_spec(spec) == CapabilitySignalKind::LearnedEncoder,
             "runtime": runtime_label(&spec.runtime),
             "shape": format!("{:?}", slot.shape),
-            "vector": readback.constellation.slots.get(&slot_id).map(slot_vector_summary).unwrap_or_else(|| json!({"kind": "missing"}))
+            "vector": readback.constellation.slots.get(&slot_id).map(slot_vector_summary).unwrap_or_else(|| json!({"kind": "missing"})),
+            "non_dense_full_vector": non_dense_full_vector_metadata(&readback.constellation.metadata, slot_id)
         }));
     }
     Ok(roster)
+}
+
+fn non_dense_full_vector_metadata(
+    metadata: &std::collections::BTreeMap<String, String>,
+    slot_id: SlotId,
+) -> Value {
+    let prefix = format!("non_dense_slot_{}", slot_id.get());
+    let mut out = serde_json::Map::new();
+    for key in [
+        "kind",
+        "full_sha256",
+        "full_bytes",
+        "dim",
+        "full_entries",
+        "stored_preview_entries",
+        "token_dim",
+        "full_tokens",
+        "full_floats",
+        "stored_preview_tokens",
+    ] {
+        let metadata_key = format!("{prefix}_{key}");
+        if let Some(value) = metadata.get(&metadata_key) {
+            out.insert(key.to_string(), json!(value));
+        }
+    }
+    Value::Object(out)
 }
 
 fn slot_vector_summary(vector: &SlotVector) -> Value {

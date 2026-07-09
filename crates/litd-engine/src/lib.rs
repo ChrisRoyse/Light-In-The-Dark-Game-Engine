@@ -17,6 +17,7 @@ pub mod calyx_content;
 mod calyx_content_assay;
 mod calyx_content_measurement;
 mod calyx_content_measurement_panel;
+mod calyx_content_vectors;
 pub mod calyx_editor_intelligence;
 mod calyx_editor_intelligence_types;
 pub mod calyx_json_store;
@@ -78,6 +79,8 @@ mod calyx_agent_runtime_tests;
 mod calyx_asset_pipeline_tests;
 #[cfg(test)]
 mod calyx_backend_tests;
+#[cfg(test)]
+mod calyx_content_issue1479_tests;
 #[cfg(test)]
 mod calyx_content_tests;
 #[cfg(test)]
