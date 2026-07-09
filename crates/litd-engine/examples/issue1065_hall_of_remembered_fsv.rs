@@ -1,5 +1,9 @@
+#[path = "fixtures/issue1060_mortality_fixture.rs"]
+mod issue1060_mortality_fixture;
+
 use std::fs;
 
+use issue1060_mortality_fixture::ashen_reach_mortality_policy;
 use litd_engine::{
     EngineError,
     calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
@@ -17,7 +21,7 @@ use litd_engine::{
 use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
-const SOURCE_PATHS: [&str; 17] = [
+const SOURCE_PATHS: [&str; 19] = [
     "docs/lore/ashen-reach-world-bible.md",
     "docs/lore/ashen-reach-peoples-mourning-legends.md",
     "docs/lore/ashen-reach-pantheon-factions.md",
@@ -35,13 +39,15 @@ const SOURCE_PATHS: [&str; 17] = [
     "crates/litd-engine/src/rpg/mortality.rs",
     "crates/litd-engine/src/rpg/mortality_content.rs",
     "crates/litd-engine/src/rpg/mortality_tests.rs",
+    "crates/litd-engine/src/rpg/mortality_test_fixture.rs",
+    "crates/litd-engine/examples/fixtures/issue1060_mortality_fixture.rs",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1065_hall_of_remembered")?;
     let policy = ashen_reach_hall_of_remembered_policy();
-    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let mortality = ashen_reach_mortality_policy();
     let death = permanent_death(&mortality)?;
     let dossier = dossier();
     let tributes = tributes();

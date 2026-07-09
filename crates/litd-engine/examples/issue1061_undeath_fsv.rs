@@ -1,5 +1,9 @@
+#[path = "fixtures/issue1060_mortality_fixture.rs"]
+mod issue1060_mortality_fixture;
+
 use std::fs;
 
+use issue1060_mortality_fixture::ashen_reach_mortality_policy;
 use litd_engine::{
     EngineError,
     calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
@@ -28,12 +32,15 @@ const MUMMY_REF_PATH: &str = "docs/readme/B10-mummylord.png";
 const MOURNING_REF_PATH: &str = "docs/readme/S15-mourning.png";
 const MORTALITY_TYPES_PATH: &str = "crates/litd-engine/src/rpg/mortality_types.rs";
 const MORTALITY_POLICY_PATH: &str = "crates/litd-engine/src/rpg/mortality.rs";
+const MORTALITY_TEST_FIXTURE_PATH: &str = "crates/litd-engine/src/rpg/mortality_test_fixture.rs";
+const MORTALITY_EXAMPLE_FIXTURE_PATH: &str =
+    "crates/litd-engine/examples/fixtures/issue1060_mortality_fixture.rs";
 const TYPES_PATH: &str = "crates/litd-engine/src/rpg/undeath_types.rs";
 const POLICY_PATH: &str = "crates/litd-engine/src/rpg/undeath.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/undeath_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/undeath_tests.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1061_undeath_fsv.rs";
-const SOURCE_PATHS: [&str; 16] = [
+const SOURCE_PATHS: [&str; 18] = [
     WORLD_BIBLE_PATH,
     COSMOLOGY_PATH,
     MOURNING_LORE_PATH,
@@ -45,6 +52,8 @@ const SOURCE_PATHS: [&str; 16] = [
     MOURNING_REF_PATH,
     MORTALITY_TYPES_PATH,
     MORTALITY_POLICY_PATH,
+    MORTALITY_TEST_FIXTURE_PATH,
+    MORTALITY_EXAMPLE_FIXTURE_PATH,
     TYPES_PATH,
     POLICY_PATH,
     CONTENT_PATH,
@@ -55,7 +64,7 @@ const SOURCE_PATHS: [&str; 16] = [
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1061_undeath")?;
-    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let mortality = ashen_reach_mortality_policy();
     let undeath = UndeathPolicy::ashen_reach_defaults();
     let records = undeath_content_records(&undeath)?;
     let vault_dir = run.artifact_dir("calyx-vault")?;

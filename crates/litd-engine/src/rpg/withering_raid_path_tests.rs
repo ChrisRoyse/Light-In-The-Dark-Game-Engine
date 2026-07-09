@@ -10,17 +10,18 @@ use crate::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
         AttributeScores, InfernalAttritionPolicy, InfernalBossAgentPolicy, InfernalZonePolicy,
-        MortalityCharacterState, MortalityPolicy, RPG_MORTALITY_SCHEMA, UndeadForm, UndeathPolicy,
+        MortalityCharacterState, RPG_MORTALITY_SCHEMA, UndeadForm, UndeathPolicy,
         WitheringRaidPathPolicy, apply_withering, derive_withering_raid_path_readback,
         persist_and_lower_rpg_authored_content, validate_rpg_authored_content_records,
         validate_withering_raid_path_policy, withering_raid_content_records,
         withering_request_from_raid_path,
     },
+    rpg_mortality_test_fixture::ashen_reach_mortality_policy,
 };
 
 #[test]
 fn issue1064_defaults_unlock_withering_through_elite_secret_raid() {
-    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let mortality = ashen_reach_mortality_policy();
     let undeath = UndeathPolicy::ashen_reach_defaults();
     let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
     let zones = InfernalZonePolicy::ashen_reach_defaults();

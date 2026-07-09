@@ -10,16 +10,16 @@ use crate::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
         AttributeScores, MortalityAgeBand, MortalityCharacterState, MortalityEvent,
-        MortalityEventKind, MortalityPolicy, RPG_MORTALITY_SCHEMA, derive_mortality_stats,
-        evaluate_mortality_aging, mortality_content_records,
-        persist_and_lower_rpg_authored_content, record_mortality_event, validate_mortality_policy,
-        validate_mortality_state, validate_rpg_authored_content_records,
+        MortalityEventKind, RPG_MORTALITY_SCHEMA, derive_mortality_stats, evaluate_mortality_aging,
+        mortality_content_records, persist_and_lower_rpg_authored_content, record_mortality_event,
+        validate_mortality_policy, validate_mortality_state, validate_rpg_authored_content_records,
     },
+    rpg_mortality_test_fixture::ashen_reach_mortality_policy,
 };
 
 #[test]
 fn issue1060_constitution_drives_durability_stats() {
-    let policy = MortalityPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_mortality_policy();
     let stats = derive_mortality_stats(16, &policy).unwrap();
     let aging = evaluate_mortality_aging(&living_state(16), &policy).unwrap();
 
@@ -32,7 +32,7 @@ fn issue1060_constitution_drives_durability_stats() {
 
 #[test]
 fn issue1060_issue1455_persists_mortality_policy_as_authored_calyx_content() {
-    let policy = MortalityPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_mortality_policy();
     let records = mortality_content_records(&policy).unwrap();
     let validation = validate_rpg_authored_content_records(&records).unwrap();
     let (store, _database, _vault) = content_store("mortality");
@@ -89,7 +89,7 @@ fn issue1060_issue1455_persists_mortality_policy_as_authored_calyx_content() {
 
 #[test]
 fn issue1060_every_third_death_costs_permanent_constitution() {
-    let policy = MortalityPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_mortality_policy();
     let mut state = living_state(7);
     state.total_deaths = 5;
     state.deaths_since_constitution_loss = 2;
@@ -107,7 +107,7 @@ fn issue1060_every_third_death_costs_permanent_constitution() {
 
 #[test]
 fn issue1060_constitution_three_permanently_dies_and_carves_wall() {
-    let policy = MortalityPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_mortality_policy();
     let mut state = living_state(4);
     state.total_deaths = 2;
     state.deaths_since_constitution_loss = 2;
@@ -137,7 +137,7 @@ fn issue1060_constitution_three_permanently_dies_and_carves_wall() {
 
 #[test]
 fn issue1060_race_dependent_aging_can_permanently_end_a_life() {
-    let policy = MortalityPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_mortality_policy();
     let mut human = living_state(16);
     human.age_years = 95;
     let mut elf = human.clone();
@@ -162,7 +162,7 @@ fn issue1060_race_dependent_aging_can_permanently_end_a_life() {
 
 #[test]
 fn issue1060_mortality_fails_closed_on_invalid_edges() {
-    let policy = MortalityPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_mortality_policy();
 
     let mut bad_policy = policy.clone();
     bad_policy.deaths_per_constitution_loss = 0;

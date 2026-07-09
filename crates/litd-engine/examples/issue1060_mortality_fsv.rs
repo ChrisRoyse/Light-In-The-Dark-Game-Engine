@@ -1,5 +1,9 @@
+#[path = "fixtures/issue1060_mortality_fixture.rs"]
+mod issue1060_mortality_fixture;
+
 use std::fs;
 
+use issue1060_mortality_fixture::ashen_reach_mortality_policy;
 use litd_engine::{
     EngineError,
     calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
@@ -24,12 +28,15 @@ const TYPES_PATH: &str = "crates/litd-engine/src/rpg/mortality_types.rs";
 const POLICY_PATH: &str = "crates/litd-engine/src/rpg/mortality.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/mortality_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/mortality_tests.rs";
+const TEST_FIXTURE_PATH: &str = "crates/litd-engine/src/rpg/mortality_test_fixture.rs";
+const EXAMPLE_FIXTURE_PATH: &str =
+    "crates/litd-engine/examples/fixtures/issue1060_mortality_fixture.rs";
 const ATTRIBUTES_TYPES_PATH: &str = "crates/litd-engine/src/rpg/attributes_types.rs";
 const ATTRIBUTES_PATH: &str = "crates/litd-engine/src/rpg/attributes.rs";
 const ATTRIBUTES_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/attributes_content.rs";
 const ATTRIBUTES_TEST_PATH: &str = "crates/litd-engine/src/rpg/attributes_tests.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1060_mortality_fsv.rs";
-const SOURCE_PATHS: [&str; 14] = [
+const SOURCE_PATHS: [&str; 16] = [
     WORLD_BIBLE_PATH,
     MOURNING_LORE_PATH,
     AGING_REF_PATH,
@@ -39,17 +46,19 @@ const SOURCE_PATHS: [&str; 14] = [
     POLICY_PATH,
     CONTENT_PATH,
     TEST_PATH,
+    TEST_FIXTURE_PATH,
     ATTRIBUTES_TYPES_PATH,
     ATTRIBUTES_PATH,
     ATTRIBUTES_CONTENT_PATH,
     ATTRIBUTES_TEST_PATH,
     EXAMPLE_PATH,
+    EXAMPLE_FIXTURE_PATH,
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1060_mortality")?;
-    let policy = MortalityPolicy::ashen_reach_defaults();
+    let policy = ashen_reach_mortality_policy();
     let stats = derive_mortality_stats(16, &policy)?;
     let records = mortality_content_records(&policy)?;
     let vault_dir = run.artifact_dir("calyx-vault")?;
@@ -205,9 +214,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "edges": edges
     });
-    require_i64(&report["expected_actuals"]["source_readback_count"], 14)?;
+    require_i64(&report["expected_actuals"]["source_readback_count"], 16)?;
     require_i64(&report["expected_actuals"]["reference_source_count"], 5)?;
-    require_i64(&report["expected_actuals"]["mortality_source_count"], 5)?;
+    require_i64(&report["expected_actuals"]["mortality_source_count"], 7)?;
     require_i64(&report["expected_actuals"]["attribute_source_count"], 4)?;
     require_i64(&report["expected_actuals"]["content_rows_read_back"], 12)?;
     require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;

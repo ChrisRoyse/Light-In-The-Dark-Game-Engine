@@ -192,6 +192,9 @@ mod rpg_infernal_zones_tests;
 #[path = "rpg/map_access_tests.rs"]
 mod rpg_map_access_tests;
 #[cfg(test)]
+#[path = "rpg/mortality_test_fixture.rs"]
+mod rpg_mortality_test_fixture;
+#[cfg(test)]
 #[path = "rpg/mortality_tests.rs"]
 mod rpg_mortality_tests;
 #[cfg(test)]

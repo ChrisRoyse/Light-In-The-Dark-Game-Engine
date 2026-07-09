@@ -10,17 +10,18 @@ use crate::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
         AttributeScores, InfernalAttritionPolicy, InfernalAttritionState, InfernalAttritionStep,
-        InfernalCircleId, InfernalHazardKind, MortalityCharacterState, MortalityPolicy,
+        InfernalCircleId, InfernalHazardKind, MortalityCharacterState,
         RPG_INFERNAL_ATTRITION_SCHEMA, RPG_MORTALITY_SCHEMA, apply_infernal_attrition,
         infernal_attrition_content_records, persist_and_lower_rpg_authored_content,
         validate_infernal_attrition_policy, validate_infernal_attrition_state,
         validate_infernal_attrition_step, validate_rpg_authored_content_records,
     },
+    rpg_mortality_test_fixture::ashen_reach_mortality_policy,
 };
 
 #[test]
 fn issue1070_ember_wastes_heat_drains_health_and_strain() {
-    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let mortality = ashen_reach_mortality_policy();
     let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
     let state = state(InfernalCircleId::EmberWastes, 220, 16, 0);
     let readback = apply_infernal_attrition(
@@ -41,7 +42,7 @@ fn issue1070_ember_wastes_heat_drains_health_and_strain() {
 
 #[test]
 fn issue1070_dark_pressure_respects_mitigation_without_fallback() {
-    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let mortality = ashen_reach_mortality_policy();
     let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
     let state = state(InfernalCircleId::HungeringDark, 100, 16, 0);
     let readback = apply_infernal_attrition(
@@ -61,7 +62,7 @@ fn issue1070_dark_pressure_respects_mitigation_without_fallback() {
 
 #[test]
 fn issue1070_soul_drain_directly_costs_constitution_over_time() {
-    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let mortality = ashen_reach_mortality_policy();
     let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
     let state = state(InfernalCircleId::WailingTombs, 120, 16, 90);
     let readback = apply_infernal_attrition(
@@ -82,7 +83,7 @@ fn issue1070_soul_drain_directly_costs_constitution_over_time() {
 
 #[test]
 fn issue1070_attrition_crossing_hp_threshold_records_mortality_event() {
-    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let mortality = ashen_reach_mortality_policy();
     let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
     let state = state(InfernalCircleId::EmberWastes, 0, 16, 0);
     let readback = apply_infernal_attrition(
@@ -108,7 +109,7 @@ fn issue1070_attrition_crossing_hp_threshold_records_mortality_event() {
 
 #[test]
 fn issue1070_constitution_drain_to_three_is_permanent_death() {
-    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let mortality = ashen_reach_mortality_policy();
     let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
     let state = state(InfernalCircleId::WailingTombs, 120, 4, 90);
     let readback = apply_infernal_attrition(
@@ -185,7 +186,7 @@ fn issue1070_attrition_policy_persists_as_authored_calyx_content() {
 
 #[test]
 fn issue1070_infernal_attrition_fails_closed_on_invalid_edges() {
-    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let mortality = ashen_reach_mortality_policy();
     let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
 
     let mut duplicate = attrition.clone();

@@ -1,8 +1,11 @@
+#[path = "fixtures/issue1060_mortality_fixture.rs"]
+mod issue1060_mortality_fixture;
 #[path = "fixtures/issue1070_infernal_attrition_edges.rs"]
 mod issue1070_infernal_attrition_edges;
 
 use std::fs;
 
+use issue1060_mortality_fixture::ashen_reach_mortality_policy;
 use issue1070_infernal_attrition_edges::attrition_edges;
 use litd_engine::{
     EngineError,
@@ -11,7 +14,7 @@ use litd_engine::{
     fsv_artifacts::begin_issue_run,
     rpg::{
         AttributeScores, InfernalAttritionPolicy, InfernalAttritionState, InfernalAttritionStep,
-        InfernalCircleId, MortalityCharacterState, MortalityPolicy, RPG_INFERNAL_ATTRITION_SCHEMA,
+        InfernalCircleId, MortalityCharacterState, RPG_INFERNAL_ATTRITION_SCHEMA,
         RPG_MORTALITY_SCHEMA, apply_infernal_attrition, infernal_attrition_content_records,
         persist_and_lower_rpg_authored_content, validate_infernal_attrition_policy,
     },
@@ -36,10 +39,13 @@ const MORTALITY_TYPES_PATH: &str = "crates/litd-engine/src/rpg/mortality_types.r
 const MORTALITY_POLICY_PATH: &str = "crates/litd-engine/src/rpg/mortality.rs";
 const MORTALITY_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/mortality_content.rs";
 const MORTALITY_TEST_PATH: &str = "crates/litd-engine/src/rpg/mortality_tests.rs";
+const MORTALITY_TEST_FIXTURE_PATH: &str = "crates/litd-engine/src/rpg/mortality_test_fixture.rs";
+const MORTALITY_EXAMPLE_FIXTURE_PATH: &str =
+    "crates/litd-engine/examples/fixtures/issue1060_mortality_fixture.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1070_infernal_attrition_fsv.rs";
 const EDGE_FIXTURE_PATH: &str =
     "crates/litd-engine/examples/fixtures/issue1070_infernal_attrition_edges.rs";
-const SOURCE_PATHS: [&str; 19] = [
+const SOURCE_PATHS: [&str; 21] = [
     WORLD_BIBLE_PATH,
     COSMOLOGY_PATH,
     GAZETTEER_PATH,
@@ -57,6 +63,8 @@ const SOURCE_PATHS: [&str; 19] = [
     MORTALITY_POLICY_PATH,
     MORTALITY_CONTENT_PATH,
     MORTALITY_TEST_PATH,
+    MORTALITY_TEST_FIXTURE_PATH,
+    MORTALITY_EXAMPLE_FIXTURE_PATH,
     EXAMPLE_PATH,
     EDGE_FIXTURE_PATH,
 ];
@@ -64,7 +72,7 @@ const SOURCE_PATHS: [&str; 19] = [
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1070_infernal_attrition")?;
-    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let mortality = ashen_reach_mortality_policy();
     let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
     validate_infernal_attrition_policy(&attrition)?;
     let records = infernal_attrition_content_records(&attrition)?;

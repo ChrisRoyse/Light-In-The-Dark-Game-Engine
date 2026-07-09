@@ -16,12 +16,13 @@ use crate::{
         validate_hall_of_remembered_policy, validate_rpg_authored_content_records,
     },
     rpg_hall_of_remembered_test_fixture::ashen_reach_hall_of_remembered_policy,
+    rpg_mortality_test_fixture::ashen_reach_mortality_policy,
 };
 
 #[test]
 fn issue1065_permanent_death_creates_public_hall_memorial() {
     let policy = ashen_reach_hall_of_remembered_policy();
-    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let mortality = ashen_reach_mortality_policy();
     let death = permanent_death(&mortality);
     let readback =
         record_hall_memorial(&policy, &mortality, &death, &dossier(), &tributes()).unwrap();
@@ -50,7 +51,7 @@ fn issue1065_permanent_death_creates_public_hall_memorial() {
 #[test]
 fn issue1065_issue1455_persists_memorial_surfaces_as_authored_calyx_content() {
     let policy = ashen_reach_hall_of_remembered_policy();
-    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let mortality = ashen_reach_mortality_policy();
     let death = permanent_death(&mortality);
     let readback =
         record_hall_memorial(&policy, &mortality, &death, &dossier(), &tributes()).unwrap();
@@ -130,7 +131,7 @@ fn issue1065_issue1455_persists_memorial_surfaces_as_authored_calyx_content() {
 #[test]
 fn issue1065_rejects_non_permanent_or_mismatched_mortality() {
     let policy = ashen_reach_hall_of_remembered_policy();
-    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let mortality = ashen_reach_mortality_policy();
     let living_death =
         crate::rpg::record_mortality_event(&living_state(16), &mortality, &combat_event()).unwrap();
     assert_code(
@@ -179,7 +180,7 @@ fn issue1065_rejects_map_drift_and_missing_browse_contracts() {
 #[test]
 fn issue1065_rejects_bad_deeds_and_non_opt_in_tributes() {
     let policy = ashen_reach_hall_of_remembered_policy();
-    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let mortality = ashen_reach_mortality_policy();
     let death = permanent_death(&mortality);
     let mut thin_dossier = dossier();
     thin_dossier.deeds.truncate(2);

@@ -1,5 +1,9 @@
+#[path = "fixtures/issue1060_mortality_fixture.rs"]
+mod issue1060_mortality_fixture;
+
 use std::fs;
 
+use issue1060_mortality_fixture::ashen_reach_mortality_policy;
 use litd_engine::{
     EngineError,
     calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
@@ -7,7 +11,7 @@ use litd_engine::{
     fsv_artifacts::begin_issue_run,
     rpg::{
         AttributeScores, InfernalAttritionPolicy, InfernalBossAgentPolicy, InfernalZonePolicy,
-        MortalityCharacterState, MortalityPolicy, RPG_MORTALITY_SCHEMA, UndeadForm, UndeathPolicy,
+        MortalityCharacterState, RPG_MORTALITY_SCHEMA, UndeadForm, UndeathPolicy,
         WitheringRaidPathPolicy, apply_withering, derive_withering_raid_path_readback,
         persist_and_lower_rpg_authored_content, validate_withering_raid_path_policy,
         withering_raid_content_records, withering_raid_path_policy_hash,
@@ -31,11 +35,13 @@ const TYPES_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path_types.r
 const POLICY_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path_tests.rs";
-const COMPOSED_POLICY_SOURCE_PATHS: [&str; 20] = [
+const COMPOSED_POLICY_SOURCE_PATHS: [&str; 22] = [
     "crates/litd-engine/src/rpg/mortality_types.rs",
     "crates/litd-engine/src/rpg/mortality.rs",
     "crates/litd-engine/src/rpg/mortality_content.rs",
     "crates/litd-engine/src/rpg/mortality_tests.rs",
+    "crates/litd-engine/src/rpg/mortality_test_fixture.rs",
+    "crates/litd-engine/examples/fixtures/issue1060_mortality_fixture.rs",
     "crates/litd-engine/src/rpg/undeath_types.rs",
     "crates/litd-engine/src/rpg/undeath.rs",
     "crates/litd-engine/src/rpg/undeath_content.rs",
@@ -57,7 +63,7 @@ const COMPOSED_POLICY_SOURCE_PATHS: [&str; 20] = [
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1064_withering_raid_path")?;
-    let mortality = MortalityPolicy::ashen_reach_defaults();
+    let mortality = ashen_reach_mortality_policy();
     let undeath = UndeathPolicy::ashen_reach_defaults();
     let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
     let zones = InfernalZonePolicy::ashen_reach_defaults();
