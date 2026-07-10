@@ -1,5 +1,13 @@
 [build]
-# Keep default cargo test/build invocations from spawning one rustc per logical CPU.
-# litd-editor has many real FSV examples, and Windows/MSVC can exhaust paging
-# before tests start when Cargo uses the 32-core host default.
-jobs = 1
+# Cap parallel codegen units. The cargo default is one rustc per logical CPU (32 here);
+# that was the paging-exhaustion risk the previous `jobs = 1` guarded against — but jobs = 1
+# serialized ALL compilation on a 16-core / 125 GB host, which was the single biggest drag on
+# the build gate.
+#
+# Measured on this host (rustc 1.95.0, cold `cargo build -p litd-engine` = wgpu + naga +
+# rapier + 40 Calyx path crates): at jobs = 8, peak commit charge was 52.6 GB against the
+# 141.6 GB commit limit (125.6 GB RAM + 16 GB pagefile) — ~63% headroom, room for several
+# concurrent agents. jobs = 8 uses half the physical cores, leaving the rest for other agents
+# and keeping peak memory far from the paging cliff. Override per-invocation with
+# CARGO_BUILD_JOBS if a host has more/less headroom (#1496).
+jobs = 8
