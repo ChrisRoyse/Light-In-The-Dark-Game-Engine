@@ -376,10 +376,7 @@ fn state_summary(state_path: &Path, aster_dir: &Path) -> String {
 }
 
 fn test_root(name: &str) -> PathBuf {
-    Path::new("target")
-        .join("fsv")
-        .join("issue1174_virtual_player_bots")
-        .join(name)
+    crate::test_scratch::issue_scratch_dir("issue1174_virtual_player_bots", name)
 }
 
 fn clean_dir(path: &Path) {

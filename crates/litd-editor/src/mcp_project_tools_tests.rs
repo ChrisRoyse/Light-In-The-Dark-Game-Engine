@@ -481,10 +481,7 @@ fn state_summary(state_path: &Path, project_path: &Path, package_path: &Path) ->
 }
 
 fn test_root(label: &str) -> PathBuf {
-    PathBuf::from("target")
-        .join("fsv")
-        .join("issue926_mcp_project_tools")
-        .join(label)
+    crate::test_scratch::issue_scratch_dir("issue926_mcp_project_tools", label)
 }
 
 fn clean_dir(path: &Path) {

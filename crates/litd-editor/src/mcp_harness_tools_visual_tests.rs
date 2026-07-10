@@ -254,10 +254,7 @@ fn print_state_summary(label: &str, state_path: &Path, aster_dir: &Path) {
 }
 
 fn test_root(name: &str) -> PathBuf {
-    Path::new("target")
-        .join("fsv")
-        .join("issue1175_visual_screenshot_diff")
-        .join(name)
+    crate::test_scratch::issue_scratch_dir("issue1175_visual_screenshot_diff", name)
 }
 
 fn clean_dir(path: &Path) {

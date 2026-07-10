@@ -233,14 +233,7 @@ fn vfx_effect() -> VfxEffectAsset {
 }
 
 fn unique_fsv_root(label: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    PathBuf::from("target")
-        .join("fsv")
-        .join("issue1363_side_store_eradication")
-        .join(format!("{label}-{}-{nanos}", std::process::id()))
+    crate::test_scratch::issue_scratch_dir("issue1363_side_store_eradication", label)
 }
 
 fn path_state(path: &Path) -> Value {

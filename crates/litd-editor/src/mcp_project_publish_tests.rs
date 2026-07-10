@@ -343,10 +343,7 @@ fn publish_summary(
 }
 
 fn test_root(label: &str) -> PathBuf {
-    PathBuf::from("target")
-        .join("fsv")
-        .join("issue1156_publish_litdgame")
-        .join(label)
+    crate::test_scratch::issue_scratch_dir("issue1156_publish_litdgame", label)
 }
 
 fn clean_dir(path: &Path) {

@@ -301,10 +301,7 @@ fn state_summary(state_path: &Path, aster_dir: &Path) -> Value {
 }
 
 fn test_root(name: &str) -> PathBuf {
-    Path::new("target")
-        .join("fsv")
-        .join("issue1176_calyx_signals")
-        .join(name)
+    crate::test_scratch::issue_scratch_dir("issue1176_calyx_signals", name)
 }
 
 fn clean_dir(path: &Path) {

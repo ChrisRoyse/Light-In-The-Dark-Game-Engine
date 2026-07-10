@@ -363,10 +363,7 @@ fn state_summary(state_path: &Path) -> String {
 }
 
 fn test_root(name: &str) -> PathBuf {
-    Path::new("target")
-        .join("fsv")
-        .join("issue1177_pev_loop")
-        .join(name)
+    crate::test_scratch::issue_scratch_dir("issue1177_pev_loop", name)
 }
 
 fn clean_dir(path: &Path) {

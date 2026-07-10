@@ -310,11 +310,7 @@ fn state_summary(state_path: &Path, aster_dir: &Path) -> String {
 }
 
 fn test_root(name: &str) -> PathBuf {
-    Path::new("target")
-        .join("fsv")
-        .join("issue1172_feedback_stream")
-        .join(name)
-        .join(std::process::id().to_string())
+    crate::test_scratch::issue_scratch_dir("issue1172_feedback_stream", name)
 }
 
 fn clean_dir(path: &Path) {

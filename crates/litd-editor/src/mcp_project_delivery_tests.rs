@@ -170,10 +170,12 @@ fn issue1487_delivery_paths_confined_to_project_root() {
         escape_root.display()
     );
 
-    // --- EDGE 2: ..-traversal install_root_path ---
+    // --- EDGE 2: ..-traversal install_root_path. Use a literal RELATIVE string so the
+    // `..` components actually reach confine_path: joining `..` onto the canonicalized
+    // verbatim `paths.root` would silently collapse them at the PathBuf layer (#1487),
+    // which is a test-construction artifact, not real attacker input. ---
     let mut traversal_args = delivery_args(&paths, &content_address, None);
-    traversal_args["install_root_path"] =
-        json!(paths.root.join("..").join("litd-issue1487-traversal"));
+    traversal_args["install_root_path"] = json!("installed/../../litd-issue1487-traversal");
     let traversal_error = call_mcp_project_tool(DELIVERY_LITDGAME_TOOL, traversal_args)
         .unwrap_err()
         .to_string();
@@ -182,11 +184,11 @@ fn issue1487_delivery_paths_confined_to_project_root() {
         traversal_error.contains("parent-directory"),
         "expected traversal rejection, got: {traversal_error}"
     );
-    let traversal_target = paths.root.join("..").join("litd-issue1487-traversal");
+    // Rejected before any fs effect: the location the traversal would have reached
+    // (resolved from the working directory) was never created.
     assert!(
-        !traversal_target.exists(),
-        "confinement breach: traversal created {}",
-        traversal_target.display()
+        !PathBuf::from("../litd-issue1487-traversal").exists(),
+        "confinement breach: traversal created a directory outside the workspace"
     );
 
     // Both rejections must have left project state completely undrifted.
@@ -407,10 +409,7 @@ fn blob_path(root: &Path, sha256: &str) -> PathBuf {
 }
 
 fn test_root(label: &str) -> PathBuf {
-    PathBuf::from("target")
-        .join("fsv")
-        .join("issue1158_delivery_litdgame")
-        .join(label)
+    crate::test_scratch::issue_scratch_dir("issue1158_delivery_litdgame", label)
 }
 
 fn clean_dir(path: &Path) {

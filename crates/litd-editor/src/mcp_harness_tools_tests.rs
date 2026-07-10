@@ -445,10 +445,7 @@ fn state_summary(state_path: &Path, aster_dir: &Path) -> String {
 }
 
 fn test_root(name: &str) -> PathBuf {
-    Path::new("target")
-        .join("fsv")
-        .join("issue1178_mcp_harness_tools")
-        .join(name)
+    crate::test_scratch::issue_scratch_dir("issue1178_mcp_harness_tools", name)
 }
 
 fn real_png() -> PathBuf {

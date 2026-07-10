@@ -357,10 +357,7 @@ fn published_content_address(catalog_path: &Path) -> String {
 }
 
 fn test_root(label: &str) -> PathBuf {
-    PathBuf::from("target")
-        .join("fsv")
-        .join("issue1157_hub_launcher")
-        .join(label)
+    crate::test_scratch::issue_scratch_dir("issue1157_hub_launcher", label)
 }
 
 fn clean_dir(path: &Path) {

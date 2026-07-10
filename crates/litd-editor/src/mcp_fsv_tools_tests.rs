@@ -411,10 +411,7 @@ fn file_state(path: &Path) -> Value {
 }
 
 fn test_root(label: &str) -> PathBuf {
-    PathBuf::from("target")
-        .join("fsv")
-        .join("issue927_mcp_fsv_tools")
-        .join(label)
+    crate::test_scratch::issue_scratch_dir("issue927_mcp_fsv_tools", label)
 }
 
 fn reset_root(path: &Path) {

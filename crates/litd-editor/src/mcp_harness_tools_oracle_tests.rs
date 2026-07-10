@@ -472,10 +472,7 @@ fn with_context(
 }
 
 fn test_root(name: &str) -> PathBuf {
-    Path::new("target")
-        .join("fsv")
-        .join("issue1173_frame_oracles")
-        .join(name)
+    crate::test_scratch::issue_scratch_dir("issue1173_frame_oracles", name)
 }
 
 fn clean_dir(path: &Path) {
