@@ -16,9 +16,14 @@ $ErrorActionPreference = "Stop"
 # tool silently.
 
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
+# Each workspace is gated by cargo-deny. A workspace either ships its own in-tree
+# deny.toml (GameEditor root) OR is covered by an external policy file kept in tracked
+# scripts/ (Calyx — a vendored snapshot where an in-tree deny.toml would be clobbered on
+# re-vendor, #1517). There is NO third case: a workspace with neither fails loud below,
+# never a silent skip.
 $workspaces = @(
-    @{ Name = "GameEditor"; Root = $repoRoot },
-    @{ Name = "Calyx";      Root = (Join-Path $repoRoot "Calyx") }
+    @{ Name = "GameEditor"; Root = $repoRoot;                     DenyConfig = $null },
+    @{ Name = "Calyx";      Root = (Join-Path $repoRoot "Calyx"); DenyConfig = (Join-Path $PSScriptRoot "calyx-deny.toml") }
 )
 
 if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
@@ -50,15 +55,28 @@ foreach ($ws in $workspaces) {
             throw "LINT_GATE_FAILED: workspace=$($ws.Name) step=clippy exit_code=$LASTEXITCODE"
         }
 
-        # cargo-deny license policy (#1073) + advisories/bans (deny.toml).
-        if (Test-Path -LiteralPath (Join-Path $ws.Root "deny.toml") -PathType Leaf) {
-            Write-Host "== cargo-deny: $($ws.Name) =="
+        # cargo-deny license policy (#1073) + advisories/bans. Every workspace is gated:
+        # an in-tree deny.toml if present, else an external policy from scripts/, else
+        # fail loud. Never skip cargo-deny silently for a whole workspace (#1517).
+        $inTreeDeny = Join-Path $ws.Root "deny.toml"
+        if (Test-Path -LiteralPath $inTreeDeny -PathType Leaf) {
+            Write-Host "== cargo-deny: $($ws.Name) (in-tree deny.toml) =="
             & cargo-deny check
             if ($LASTEXITCODE -ne 0) {
                 throw "LINT_GATE_FAILED: workspace=$($ws.Name) step=cargo-deny exit_code=$LASTEXITCODE"
             }
+        } elseif ($ws.DenyConfig) {
+            if (-not (Test-Path -LiteralPath $ws.DenyConfig -PathType Leaf)) {
+                throw "LINT_GATE_FAILED: workspace=$($ws.Name) mapped cargo-deny policy not found at $($ws.DenyConfig)"
+            }
+            $wsManifest = Join-Path $ws.Root "Cargo.toml"
+            Write-Host "== cargo-deny: $($ws.Name) (external policy $($ws.DenyConfig)) =="
+            & cargo-deny --manifest-path $wsManifest --config $ws.DenyConfig check
+            if ($LASTEXITCODE -ne 0) {
+                throw "LINT_GATE_FAILED: workspace=$($ws.Name) step=cargo-deny exit_code=$LASTEXITCODE"
+            }
         } else {
-            Write-Host "== cargo-deny: $($ws.Name) skipped (no deny.toml) =="
+            throw "LINT_GATE_FAILED: workspace=$($ws.Name) has no in-tree deny.toml and no mapped policy file. Add scripts/$($ws.Name.ToLower())-deny.toml and wire it into `$workspaces. Refusing to skip cargo-deny silently (#1517)."
         }
     } finally {
         Pop-Location
