@@ -17,6 +17,7 @@ use crate::{
     },
     rpg_infernal_access_test_fixture::ashen_reach_infernal_access_policy,
     rpg_infernal_attrition_test_fixture::ashen_reach_infernal_attrition_policy,
+    rpg_infernal_zones_test_fixture::ashen_reach_infernal_zone_policy,
     rpg_undeath_test_fixture::ashen_reach_undeath_policy,
 };
 
@@ -178,7 +179,7 @@ fn policies() -> (
         InfernalDeepsPackagePolicy::ashen_reach_defaults(),
         ashen_reach_infernal_access_policy(),
         ashen_reach_infernal_attrition_policy(),
-        InfernalZonePolicy::ashen_reach_defaults(),
+        ashen_reach_infernal_zone_policy(),
         InfernalBossAgentPolicy::ashen_reach_defaults(),
         InfernalRelicVaultPolicy::ashen_reach_defaults(),
         WitheringRaidPathPolicy::ashen_reach_defaults(),

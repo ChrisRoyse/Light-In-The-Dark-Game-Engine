@@ -1,8 +1,11 @@
+#[path = "fixtures/issue1067_infernal_zones_fixture.rs"]
+mod issue1067_infernal_zones_fixture;
 #[path = "fixtures/issue1070_infernal_attrition_fixture.rs"]
 mod issue1070_infernal_attrition_fixture;
 
 use std::fs;
 
+use issue1067_infernal_zones_fixture::ashen_reach_infernal_zone_policy;
 use issue1070_infernal_attrition_fixture::ashen_reach_infernal_attrition_policy;
 use litd_engine::{
     EngineError,
@@ -44,6 +47,9 @@ const ZONES_TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_types.
 const ZONES_POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones.rs";
 const ZONES_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_content.rs";
 const ZONES_TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_tests.rs";
+const ZONES_TEST_FIXTURE_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_test_fixture.rs";
+const ZONES_EXAMPLE_FIXTURE_PATH: &str =
+    "crates/litd-engine/examples/fixtures/issue1067_infernal_zones_fixture.rs";
 const BOSS_TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents_types.rs";
 const BOSS_POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents.rs";
 const BOSS_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents_content.rs";
@@ -53,7 +59,7 @@ const POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_relic_vaults.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_relic_vaults_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_relic_vaults_tests.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1069_infernal_relic_vaults_fsv.rs";
-const SOURCE_PATHS: [&str; 29] = [
+const SOURCE_PATHS: [&str; 31] = [
     WORLD_BIBLE_PATH,
     COSMOLOGY_PATH,
     GAZETTEER_PATH,
@@ -74,6 +80,8 @@ const SOURCE_PATHS: [&str; 29] = [
     ZONES_POLICY_PATH,
     ZONES_CONTENT_PATH,
     ZONES_TEST_PATH,
+    ZONES_TEST_FIXTURE_PATH,
+    ZONES_EXAMPLE_FIXTURE_PATH,
     BOSS_TYPES_PATH,
     BOSS_POLICY_PATH,
     BOSS_CONTENT_PATH,
@@ -89,7 +97,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1069_infernal_relic_vaults")?;
     let attrition = ashen_reach_infernal_attrition_policy();
-    let zones = InfernalZonePolicy::ashen_reach_defaults();
+    let zones = ashen_reach_infernal_zone_policy();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();
     let relics = InfernalRelicVaultPolicy::ashen_reach_defaults();
     validate_infernal_relic_vault_policy(&relics, &zones, &bosses, &attrition)?;
@@ -228,7 +236,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     require_i64(&report["expected_actuals"]["reference_source_count"], 10)?;
     require_i64(&report["expected_actuals"]["attrition_source_count"], 6)?;
-    require_i64(&report["expected_actuals"]["zone_source_count"], 4)?;
+    require_i64(&report["expected_actuals"]["zone_source_count"], 6)?;
     require_i64(&report["expected_actuals"]["boss_agent_source_count"], 4)?;
     require_i64(&report["expected_actuals"]["relic_vault_source_count"], 5)?;
     require_i64(&report["readback"]["vault_count"], 2)?;

@@ -17,6 +17,7 @@ use crate::{
         withering_request_from_raid_path,
     },
     rpg_infernal_attrition_test_fixture::ashen_reach_infernal_attrition_policy,
+    rpg_infernal_zones_test_fixture::ashen_reach_infernal_zone_policy,
     rpg_mortality_test_fixture::ashen_reach_mortality_policy,
     rpg_undeath_test_fixture::ashen_reach_undeath_policy,
 };
@@ -26,7 +27,7 @@ fn issue1064_defaults_unlock_withering_through_elite_secret_raid() {
     let mortality = ashen_reach_mortality_policy();
     let undeath = ashen_reach_undeath_policy();
     let attrition = ashen_reach_infernal_attrition_policy();
-    let zones = InfernalZonePolicy::ashen_reach_defaults();
+    let zones = ashen_reach_infernal_zone_policy();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();
     let path = WitheringRaidPathPolicy::ashen_reach_defaults();
     let readback =
@@ -53,7 +54,7 @@ fn issue1064_defaults_unlock_withering_through_elite_secret_raid() {
 fn issue1064_issue1455_persists_raid_path_as_authored_calyx_content() {
     let undeath = ashen_reach_undeath_policy();
     let attrition = ashen_reach_infernal_attrition_policy();
-    let zones = InfernalZonePolicy::ashen_reach_defaults();
+    let zones = ashen_reach_infernal_zone_policy();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();
     let path = WitheringRaidPathPolicy::ashen_reach_defaults();
     let records =
@@ -233,7 +234,7 @@ fn deps() -> (
     (
         ashen_reach_undeath_policy(),
         ashen_reach_infernal_attrition_policy(),
-        InfernalZonePolicy::ashen_reach_defaults(),
+        ashen_reach_infernal_zone_policy(),
         InfernalBossAgentPolicy::ashen_reach_defaults(),
         WitheringRaidPathPolicy::ashen_reach_defaults(),
     )

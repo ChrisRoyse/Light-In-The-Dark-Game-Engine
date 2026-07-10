@@ -2,6 +2,8 @@
 mod issue1060_mortality_fixture;
 #[path = "fixtures/issue1061_undeath_fixture.rs"]
 mod issue1061_undeath_fixture;
+#[path = "fixtures/issue1067_infernal_zones_fixture.rs"]
+mod issue1067_infernal_zones_fixture;
 #[path = "fixtures/issue1070_infernal_attrition_fixture.rs"]
 mod issue1070_infernal_attrition_fixture;
 
@@ -9,6 +11,7 @@ use std::fs;
 
 use issue1060_mortality_fixture::ashen_reach_mortality_policy;
 use issue1061_undeath_fixture::ashen_reach_undeath_policy;
+use issue1067_infernal_zones_fixture::ashen_reach_infernal_zone_policy;
 use issue1070_infernal_attrition_fixture::ashen_reach_infernal_attrition_policy;
 use litd_engine::{
     EngineError,
@@ -41,7 +44,7 @@ const TYPES_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path_types.r
 const POLICY_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path_tests.rs";
-const COMPOSED_POLICY_SOURCE_PATHS: [&str; 26] = [
+const COMPOSED_POLICY_SOURCE_PATHS: [&str; 28] = [
     "crates/litd-engine/src/rpg/mortality_types.rs",
     "crates/litd-engine/src/rpg/mortality.rs",
     "crates/litd-engine/src/rpg/mortality_content.rs",
@@ -64,6 +67,8 @@ const COMPOSED_POLICY_SOURCE_PATHS: [&str; 26] = [
     "crates/litd-engine/src/rpg/infernal_zones.rs",
     "crates/litd-engine/src/rpg/infernal_zones_content.rs",
     "crates/litd-engine/src/rpg/infernal_zones_tests.rs",
+    "crates/litd-engine/src/rpg/infernal_zones_test_fixture.rs",
+    "crates/litd-engine/examples/fixtures/issue1067_infernal_zones_fixture.rs",
     "crates/litd-engine/src/rpg/infernal_boss_agents_types.rs",
     "crates/litd-engine/src/rpg/infernal_boss_agents.rs",
     "crates/litd-engine/src/rpg/infernal_boss_agents_content.rs",
@@ -76,7 +81,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mortality = ashen_reach_mortality_policy();
     let undeath = ashen_reach_undeath_policy();
     let attrition = ashen_reach_infernal_attrition_policy();
-    let zones = InfernalZonePolicy::ashen_reach_defaults();
+    let zones = ashen_reach_infernal_zone_policy();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();
     let path = WitheringRaidPathPolicy::ashen_reach_defaults();
     validate_withering_raid_path_policy(&path, &undeath, &zones, &bosses, &attrition)?;

@@ -4,12 +4,15 @@ use std::fs;
 mod issue1061_undeath_fixture;
 #[path = "fixtures/issue1066_infernal_access_fixture.rs"]
 mod issue1066_infernal_access_fixture;
+#[path = "fixtures/issue1067_infernal_zones_fixture.rs"]
+mod issue1067_infernal_zones_fixture;
 #[path = "fixtures/issue1070_infernal_attrition_fixture.rs"]
 mod issue1070_infernal_attrition_fixture;
 
 use calyx_core::{Anchor, AnchorKind, AnchorValue};
 use issue1061_undeath_fixture::ashen_reach_undeath_policy;
 use issue1066_infernal_access_fixture::ashen_reach_infernal_access_policy;
+use issue1067_infernal_zones_fixture::ashen_reach_infernal_zone_policy;
 use issue1070_infernal_attrition_fixture::ashen_reach_infernal_attrition_policy;
 use litd_engine::{
     calyx_content::{
@@ -19,9 +22,9 @@ use litd_engine::{
     fsv_artifacts::begin_issue_run,
     rpg::{
         InfernalBossAgentPolicy, InfernalDeepsPackagePolicy, InfernalRelicVaultPolicy,
-        InfernalZonePolicy, RpgMapFeature, RpgMapFeatureKind, RpgMapFidelity, RpgMapOpenRequest,
-        RpgMapRuntimeState, RpgMapSource, RpgMapSourceKind, RpgMapSourceStatus,
-        WitheringRaidPathPolicy, derive_infernal_deeps_package, infernal_deeps_content_records,
+        RpgMapFeature, RpgMapFeatureKind, RpgMapFidelity, RpgMapOpenRequest, RpgMapRuntimeState,
+        RpgMapSource, RpgMapSourceKind, RpgMapSourceStatus, WitheringRaidPathPolicy,
+        derive_infernal_deeps_package, infernal_deeps_content_records,
         persist_and_lower_rpg_authored_content, remove_rpg_map_source, resolve_rpg_map_access,
         validate_rpg_authored_content_records,
     },
@@ -53,9 +56,11 @@ const ACCESS_EXAMPLE_FIXTURE_PATH: &str =
     "crates/litd-engine/examples/fixtures/issue1066_infernal_access_fixture.rs";
 const ATTRITION_EXAMPLE_FIXTURE_PATH: &str =
     "crates/litd-engine/examples/fixtures/issue1070_infernal_attrition_fixture.rs";
+const ZONES_EXAMPLE_FIXTURE_PATH: &str =
+    "crates/litd-engine/examples/fixtures/issue1067_infernal_zones_fixture.rs";
 const EXAMPLE_PATH: &str =
     "crates/litd-engine/examples/issue1455_authored_content_migration_fsv.rs";
-const SOURCE_PATHS: [&str; 22] = [
+const SOURCE_PATHS: [&str; 23] = [
     MAP_ADR_PATH,
     WORLD_BIBLE_PATH,
     COSMOLOGY_PATH,
@@ -78,6 +83,7 @@ const SOURCE_PATHS: [&str; 22] = [
     UNDEATH_EXAMPLE_FIXTURE_PATH,
     ACCESS_EXAMPLE_FIXTURE_PATH,
     ATTRITION_EXAMPLE_FIXTURE_PATH,
+    ZONES_EXAMPLE_FIXTURE_PATH,
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -166,6 +172,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "undeath_fixture_source_count": source_count_for("issue1061_undeath_fixture"),
             "access_fixture_source_count": source_count_for("issue1066_infernal_access_fixture"),
             "attrition_fixture_source_count": source_count_for("issue1070_infernal_attrition_fixture"),
+            "zone_fixture_source_count": source_count_for("issue1067_infernal_zones_fixture"),
             "map_access_source_count": source_count_for("map_access"),
             "calyx_content_source_count": source_count_for("calyx_content"),
             "calyx_lowering_source_count": source_count_for("calyx_lowering"),
@@ -228,6 +235,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &report["expected_actuals"]["attrition_fixture_source_count"],
         1,
     )?;
+    require_i64(&report["expected_actuals"]["zone_fixture_source_count"], 1)?;
     require_i64(&report["expected_actuals"]["map_access_source_count"], 4)?;
     require_i64(&report["expected_actuals"]["calyx_content_source_count"], 2)?;
     require_i64(
@@ -293,7 +301,7 @@ fn infernal_deeps_records() -> Result<Vec<EngineContentRecord>, Box<dyn std::err
         &package,
         &ashen_reach_infernal_access_policy(),
         &ashen_reach_infernal_attrition_policy(),
-        &InfernalZonePolicy::ashen_reach_defaults(),
+        &ashen_reach_infernal_zone_policy(),
         &InfernalBossAgentPolicy::ashen_reach_defaults(),
         &InfernalRelicVaultPolicy::ashen_reach_defaults(),
         &WitheringRaidPathPolicy::ashen_reach_defaults(),

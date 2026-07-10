@@ -1,3 +1,5 @@
+#[path = "fixtures/issue1067_infernal_zones_fixture.rs"]
+mod issue1067_infernal_zones_fixture;
 #[path = "fixtures/issue1068_infernal_boss_agents_edges.rs"]
 mod issue1068_infernal_boss_agents_edges;
 #[path = "fixtures/issue1070_infernal_attrition_fixture.rs"]
@@ -5,6 +7,7 @@ mod issue1070_infernal_attrition_fixture;
 
 use std::fs;
 
+use issue1067_infernal_zones_fixture::ashen_reach_infernal_zone_policy;
 use issue1068_infernal_boss_agents_edges::boss_agent_edges;
 use issue1070_infernal_attrition_fixture::ashen_reach_infernal_attrition_policy;
 use litd_engine::{
@@ -17,7 +20,7 @@ use litd_engine::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
     rpg::{
-        InfernalBossAgentPolicy, InfernalZonePolicy, derive_infernal_boss_agent_hierarchy,
+        InfernalBossAgentPolicy, derive_infernal_boss_agent_hierarchy,
         infernal_boss_agent_content_records, infernal_boss_agent_policy_hash,
         infernal_zone_policy_hash, persist_and_lower_rpg_authored_content,
         validate_infernal_boss_agent_policy,
@@ -51,6 +54,9 @@ const ZONES_TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_types.
 const ZONES_POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones.rs";
 const ZONES_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_content.rs";
 const ZONES_TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_tests.rs";
+const ZONES_TEST_FIXTURE_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_test_fixture.rs";
+const ZONES_EXAMPLE_FIXTURE_PATH: &str =
+    "crates/litd-engine/examples/fixtures/issue1067_infernal_zones_fixture.rs";
 const TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents_types.rs";
 const POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents_content.rs";
@@ -58,7 +64,7 @@ const TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents_tests.r
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1068_infernal_boss_agents_fsv.rs";
 const EDGE_FIXTURE_PATH: &str =
     "crates/litd-engine/examples/fixtures/issue1068_infernal_boss_agents_edges.rs";
-const SOURCE_PATHS: [&str; 29] = [
+const SOURCE_PATHS: [&str; 31] = [
     WORLD_BIBLE_PATH,
     COSMOLOGY_PATH,
     GAZETTEER_PATH,
@@ -82,6 +88,8 @@ const SOURCE_PATHS: [&str; 29] = [
     ZONES_POLICY_PATH,
     ZONES_CONTENT_PATH,
     ZONES_TEST_PATH,
+    ZONES_TEST_FIXTURE_PATH,
+    ZONES_EXAMPLE_FIXTURE_PATH,
     TYPES_PATH,
     POLICY_PATH,
     CONTENT_PATH,
@@ -94,7 +102,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1068_infernal_boss_agents")?;
     let attrition = ashen_reach_infernal_attrition_policy();
-    let zones = InfernalZonePolicy::ashen_reach_defaults();
+    let zones = ashen_reach_infernal_zone_policy();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();
     validate_infernal_boss_agent_policy(&bosses, &zones, &attrition)?;
     let hierarchy = derive_infernal_boss_agent_hierarchy(&bosses, &zones, &attrition)?;
@@ -226,7 +234,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     require_i64(&report["expected_actuals"]["reference_source_count"], 13)?;
     require_i64(&report["expected_actuals"]["attrition_source_count"], 6)?;
-    require_i64(&report["expected_actuals"]["zone_source_count"], 4)?;
+    require_i64(&report["expected_actuals"]["zone_source_count"], 6)?;
     require_i64(&report["expected_actuals"]["boss_agent_source_count"], 6)?;
     require_i64(&report["hierarchy"]["boss_count"], 7)?;
     require_bool(&report["hierarchy"]["built_in_map_required"], false)?;

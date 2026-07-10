@@ -4,6 +4,8 @@ mod issue1061_undeath_fixture;
 mod issue1063_infernal_deeps_edges;
 #[path = "fixtures/issue1066_infernal_access_fixture.rs"]
 mod issue1066_infernal_access_fixture;
+#[path = "fixtures/issue1067_infernal_zones_fixture.rs"]
+mod issue1067_infernal_zones_fixture;
 #[path = "fixtures/issue1070_infernal_attrition_fixture.rs"]
 mod issue1070_infernal_attrition_fixture;
 
@@ -12,6 +14,7 @@ use std::fs;
 use issue1061_undeath_fixture::ashen_reach_undeath_policy;
 use issue1063_infernal_deeps_edges::infernal_deeps_edges;
 use issue1066_infernal_access_fixture::ashen_reach_infernal_access_policy;
+use issue1067_infernal_zones_fixture::ashen_reach_infernal_zone_policy;
 use issue1070_infernal_attrition_fixture::ashen_reach_infernal_attrition_policy;
 use litd_engine::{
     EngineError,
@@ -58,6 +61,9 @@ const ZONES_TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_types.
 const ZONES_POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones.rs";
 const ZONES_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_content.rs";
 const ZONES_TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_tests.rs";
+const ZONES_TEST_FIXTURE_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_test_fixture.rs";
+const ZONES_EXAMPLE_FIXTURE_PATH: &str =
+    "crates/litd-engine/examples/fixtures/issue1067_infernal_zones_fixture.rs";
 const BOSS_TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents_types.rs";
 const BOSS_POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents.rs";
 const BOSS_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_boss_agents_content.rs";
@@ -80,7 +86,7 @@ const UNDEATH_TEST_PATH: &str = "crates/litd-engine/src/rpg/undeath_tests.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1063_infernal_deeps_fsv.rs";
 const EDGE_FIXTURE_PATH: &str =
     "crates/litd-engine/examples/fixtures/issue1063_infernal_deeps_edges.rs";
-const SOURCE_PATHS: [&str; 44] = [
+const SOURCE_PATHS: [&str; 46] = [
     WORLD_BIBLE_PATH,
     COSMOLOGY_PATH,
     PANTHEON_PATH,
@@ -105,6 +111,8 @@ const SOURCE_PATHS: [&str; 44] = [
     ZONES_POLICY_PATH,
     ZONES_CONTENT_PATH,
     ZONES_TEST_PATH,
+    ZONES_TEST_FIXTURE_PATH,
+    ZONES_EXAMPLE_FIXTURE_PATH,
     BOSS_TYPES_PATH,
     BOSS_POLICY_PATH,
     BOSS_CONTENT_PATH,
@@ -301,7 +309,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     require_i64(&report["expected_actuals"]["parent_source_count"], 6)?;
     require_i64(&report["expected_actuals"]["access_source_count"], 7)?;
     require_i64(&report["expected_actuals"]["attrition_source_count"], 6)?;
-    require_i64(&report["expected_actuals"]["zone_source_count"], 4)?;
+    require_i64(&report["expected_actuals"]["zone_source_count"], 6)?;
     require_i64(&report["expected_actuals"]["boss_agent_source_count"], 4)?;
     require_i64(&report["expected_actuals"]["relic_vault_source_count"], 4)?;
     require_i64(&report["expected_actuals"]["withering_source_count"], 4)?;
@@ -368,7 +376,7 @@ fn policies() -> Policies {
         package: InfernalDeepsPackagePolicy::ashen_reach_defaults(),
         access: ashen_reach_infernal_access_policy(),
         attrition: ashen_reach_infernal_attrition_policy(),
-        zones: InfernalZonePolicy::ashen_reach_defaults(),
+        zones: ashen_reach_infernal_zone_policy(),
         bosses: InfernalBossAgentPolicy::ashen_reach_defaults(),
         relics: InfernalRelicVaultPolicy::ashen_reach_defaults(),
         withering: WitheringRaidPathPolicy::ashen_reach_defaults(),
