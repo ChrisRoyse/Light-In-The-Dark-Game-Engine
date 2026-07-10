@@ -7,7 +7,7 @@ use calyx_core::AuthN;
 use calyx_mcp::{JsonRpcId, JsonRpcRequest, McpServer, tools::register_all};
 use calyx_mcp::{JsonRpcResponse, ToolDef};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::EditorMcpError;
 
@@ -302,7 +302,7 @@ fn dispatch_call(
         request(
             id,
             "tools/call",
-            Some(json!({
+            Some(serde_json::json!({
                 "name": tool_name,
                 "arguments": arguments,
             })),
@@ -403,51 +403,40 @@ fn expected_tool_vec() -> Result<Vec<String>, EditorMcpError> {
 }
 
 fn requires_authn(tool_name: &str) -> Result<bool, EditorMcpError> {
-    let expected = expected_tool_vec()?;
-    if !expected.iter().any(|name| name == tool_name) {
-        tracing::error!(
-            target: "litd_editor::mcp_tools::calyx_surface",
-            tool_name,
-            "unknown calyx MCP tool authn metadata"
-        );
-        return Err(EditorMcpError::InvalidConfig {
-            field: "editor.mcp_tools.calyx_surface.tool.authn".to_string(),
-            reason: format!("{tool_name} is not present in calyx-mcp surface authn metadata"),
-        });
-    }
-
     let server = source_server()?;
-    let response = server.dispatch_with_authn(
-        request(
-            1201,
-            "tools/call",
-            Some(json!({
-                "name": tool_name,
-                "arguments": {},
-            })),
-        ),
-        None,
-    );
-    let Some(error) = response.error else {
-        return Ok(false);
-    };
-    if error.code == -32000
-        && error
-            .data
-            .as_ref()
-            .and_then(|data| data.get("calyx_code"))
-            .and_then(Value::as_str)
-            == Some("CALYX_AUTHN_REQUIRED")
-    {
-        return Ok(true);
+    requires_authn_on(&server, tool_name)
+}
+
+/// Classify whether `tool_name` mutates durable Calyx state by reading the tool's own
+/// STATIC [`Tool::requires_authn`] declaration via [`McpServer::tool_requires_authn`]
+/// (#1488).
+///
+/// This replaces the previous probe that *executed* the tool with empty arguments and
+/// no authn and pattern-matched the error shape. That probe (a) ran real read-only tool
+/// bodies against the live vault every time a descriptor was built — every AI-panel
+/// frame — and (b) FAILED OPEN: any error other than the exact `CALYX_AUTHN_REQUIRED`
+/// shape was swallowed as "no authn required", so a mutating tool whose error shape
+/// drifted (or that panicked → internal error) was silently classified read-only,
+/// defeating the mutation/replay guard.
+///
+/// The static declaration is authoritative and cannot fail open. An unregistered tool
+/// yields `None` → we fail CLOSED with a structured error (callers such as the replay
+/// guard must treat "cannot classify" as "do not replay / treat as mutating").
+fn requires_authn_on(server: &McpServer, tool_name: &str) -> Result<bool, EditorMcpError> {
+    match server.tool_requires_authn(tool_name) {
+        Some(value) => Ok(value),
+        None => {
+            tracing::error!(
+                target: "litd_editor::mcp_tools::calyx_surface",
+                tool_name,
+                "unknown calyx MCP tool authn metadata"
+            );
+            Err(EditorMcpError::InvalidConfig {
+                field: "editor.mcp_tools.calyx_surface.tool.authn".to_string(),
+                reason: format!("{tool_name} is not present in calyx-mcp surface authn metadata"),
+            })
+        }
     }
-    if error.code == -32601 {
-        return invalid_calyx_surface(
-            "tool.authn",
-            format!("{tool_name} disappeared during authn metadata probe"),
-        );
-    }
-    Ok(false)
 }
 
 fn invalid_calyx_surface<T>(
