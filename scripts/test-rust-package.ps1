@@ -55,7 +55,21 @@ $processMatchNeedle = if ($targetDir) { $targetDir } else { $repoRoot }
 $oldFsvRoot = $env:CALYX_FSV_ROOT
 $env:CALYX_FSV_ROOT = $reportRoot
 
-$mutexName = "Local\LightInTheDarkGameEditorCargoTestGate"
+# The gate mutex exists to stop two cargo builds from corrupting a SHARED target tree.
+# Scope it to the target dir, not the whole machine: post-#1498 the target dir is keyed on
+# the dependency set, so two gates that build into DIFFERENT trees cannot conflict and are
+# free to run concurrently — only gates sharing a tree serialize. A single machine-wide lock
+# turned every agent's gate into one serial queue even when their trees were independent
+# (#1499). Runs with no explicit target dir fall back to the repo root, preserving the old
+# whole-repo serialization for that case.
+$gateScope = if ($targetDir) { $targetDir } else { $repoRoot }
+$scopeSha = [System.Security.Cryptography.SHA256]::Create()
+try {
+    $scopeHash = ([BitConverter]::ToString($scopeSha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($gateScope.ToLowerInvariant())))).Replace("-", "").Substring(0, 16)
+} finally {
+    $scopeSha.Dispose()
+}
+$mutexName = "Local\LitdGameEditorCargoTestGate-$scopeHash"
 $mutex = New-Object System.Threading.Mutex($false, $mutexName)
 $lockStopwatch = [System.Diagnostics.Stopwatch]::new()
 $acquired = $false
