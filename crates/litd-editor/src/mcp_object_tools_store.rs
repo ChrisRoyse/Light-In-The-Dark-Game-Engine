@@ -193,16 +193,42 @@ pub fn write_mcp_object_tool_ledger(
     ledger_id: impl Into<String>,
     record: McpObjectToolRecord,
 ) -> Result<McpObjectToolLedgerReadback, EngineError> {
-    let ledger = build_mcp_object_tool_ledger(ledger_id, vec![record])?;
-    validate_mcp_object_tool_ledger(&ledger)?;
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
+    let ledger_id = ledger_id.into();
+    // Append to the existing ledger instead of overwriting it (#1521, same fix as #1490):
+    // read the current records, reject a ledger_id mismatch, push the new record, rebuild.
+    let store = McpObjectAsterStore::new(path);
+    let mut records = match store.read_latest_ledger_bytes_optional()? {
+        Some(read) => {
+            let existing: McpObjectToolLedger = serde_json::from_slice(&read.bytes).map_err(
+                |error| EngineError::SerializationFailed {
+                    format: "mcp-object-ledger-aster",
+                    reason: format!("parse object MCP ledger from Aster {}: {error}", path.display()),
+                },
+            )?;
+            validate_mcp_object_tool_ledger(&existing)?;
+            if existing.ledger_id != ledger_id {
+                return Err(store_error(
+                    "ledger.ledger_id",
+                    format!(
+                        "ledger_id mismatch: existing {}, requested {ledger_id}",
+                        existing.ledger_id
+                    ),
+                ));
+            }
+            existing.records
+        }
+        None => Vec::new(),
+    };
+    records.push(record);
+    let ledger = build_mcp_object_tool_ledger(ledger_id, records)?;
     let bytes =
         serde_json::to_vec_pretty(&ledger).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-object-ledger-aster",
             reason: format!("serialize object MCP ledger: {error}"),
         })?;
-    McpObjectAsterStore::new(path).put_ledger_bytes(&ledger.ledger_id, &bytes)?;
+    store.put_ledger_bytes(&ledger.ledger_id, &bytes)?;
     let readback = read_mcp_object_tool_ledger(path)?;
     if readback.ledger != ledger {
         return Err(store_error(
@@ -573,6 +599,31 @@ impl McpObjectAsterStore {
     fn read_latest_ledger_bytes(&self) -> Result<AsterLedgerRead, EngineError> {
         let vault = self.open_vault()?;
         self.read_latest_ledger_bytes_at(vault.latest_seq())
+    }
+
+    /// Read the latest ledger row, or `Ok(None)` when no ledger has been written yet.
+    /// Used by the append path (#1521) so the first write starts a fresh ledger and every
+    /// later write accumulates instead of overwriting.
+    fn read_latest_ledger_bytes_optional(&self) -> Result<Option<AsterLedgerRead>, EngineError> {
+        let vault = self.open_vault()?;
+        let seq = vault.latest_seq();
+        let value = vault
+            .read_cf_at(seq, ColumnFamily::Graph, LEDGER_LATEST_KEY)
+            .map_err(|error| store_error("ledger.aster.get", error.to_string()))?;
+        let Some(value) = value else {
+            return Ok(None);
+        };
+        let graph_rows = vault
+            .scan_cf_at(seq, ColumnFamily::Graph)
+            .map_err(|error| store_error("ledger.aster.graph_scan", error.to_string()))?;
+        Ok(Some(AsterLedgerRead {
+            vault_dir: self.vault_dir.display().to_string(),
+            cf: ColumnFamily::Graph.name().to_string(),
+            key_hex: hex(LEDGER_LATEST_KEY),
+            seq,
+            graph_rows: graph_rows.len(),
+            bytes: value,
+        }))
     }
 
     fn read_latest_ledger_bytes_at(&self, seq: u64) -> Result<AsterLedgerRead, EngineError> {

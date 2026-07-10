@@ -170,17 +170,48 @@ pub fn write_mcp_agent_tool_ledger(
     ledger_id: impl Into<String>,
     record: McpAgentToolRecord,
 ) -> Result<McpAgentToolLedgerReadback, EngineError> {
-    let ledger = McpAgentToolLedger {
-        schema: MCP_AGENT_LEDGER_SCHEMA.to_string(),
-        issue: 924,
-        ledger_id: ledger_id.into(),
-        source_of_truth: "Calyx Aster MCP agent tool ledger row + agent state row".to_string(),
-        record_count: 1,
-        records: vec![record],
-    };
-    validate_mcp_agent_tool_ledger(&ledger)?;
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
+    let ledger_id = ledger_id.into();
+    // Append to the existing ledger instead of overwriting it (#1521, same fix as #1490):
+    // the record_count/records Vec schema is an accumulating audit trail; the old
+    // record_count:1, records:vec![record] destroyed every prior mutation's audit record.
+    // Read the current ledger (if any), reject a ledger_id mismatch, push, persist history.
+    let mut ledger = match read_calyx_json_bytes(&agent_ledger_spec(path))
+        .map_err(|error| store_error("ledger.read", error))?
+    {
+        Some(readback) => {
+            let existing: McpAgentToolLedger = serde_json::from_slice(&readback.bytes).map_err(
+                |error| EngineError::SerializationFailed {
+                    format: "mcp-agent-ledger-json",
+                    reason: format!("parse agent ledger {}: {error}", path.display()),
+                },
+            )?;
+            validate_mcp_agent_tool_ledger(&existing)?;
+            if existing.ledger_id != ledger_id {
+                return Err(store_error(
+                    "ledger.ledger_id",
+                    format!(
+                        "ledger_id mismatch: existing {}, requested {ledger_id}",
+                        existing.ledger_id
+                    ),
+                ));
+            }
+            existing
+        }
+        None => McpAgentToolLedger {
+            schema: MCP_AGENT_LEDGER_SCHEMA.to_string(),
+            issue: 924,
+            ledger_id,
+            source_of_truth: "Calyx Aster MCP agent tool ledger row + agent state row"
+                .to_string(),
+            record_count: 0,
+            records: Vec::new(),
+        },
+    };
+    ledger.records.push(record);
+    ledger.record_count = ledger.records.len();
+    validate_mcp_agent_tool_ledger(&ledger)?;
     let bytes =
         serde_json::to_vec_pretty(&ledger).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-agent-ledger-json",

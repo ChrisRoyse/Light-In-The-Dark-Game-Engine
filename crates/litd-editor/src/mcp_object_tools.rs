@@ -20,7 +20,7 @@ use self::mcp_object_tools_store::{
 };
 
 #[path = "mcp_object_tools_store.rs"]
-mod mcp_object_tools_store;
+pub(crate) mod mcp_object_tools_store;
 #[path = "mcp_object_tools_types.rs"]
 mod mcp_object_tools_types;
 #[path = "mcp_object_tools_validation.rs"]

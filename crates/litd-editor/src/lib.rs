@@ -145,5 +145,9 @@ mod issue1490_project_ledger_append_tests;
 mod issue1490_publish_atomicity_tests;
 
 #[cfg(test)]
+#[path = "issue1521_sibling_ledger_append_tests.rs"]
+mod issue1521_sibling_ledger_append_tests;
+
+#[cfg(test)]
 #[path = "vfx_end_to_end_tests.rs"]
 mod vfx_end_to_end_tests;

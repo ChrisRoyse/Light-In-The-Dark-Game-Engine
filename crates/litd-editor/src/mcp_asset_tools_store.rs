@@ -169,18 +169,46 @@ pub fn write_mcp_asset_tool_ledger(
     ledger_id: impl Into<String>,
     record: McpAssetToolRecord,
 ) -> Result<McpAssetToolLedgerReadback, EngineError> {
-    let ledger = McpAssetToolLedger {
-        schema: MCP_ASSET_LEDGER_SCHEMA.to_string(),
-        issue: 925,
-        ledger_id: ledger_id.into(),
-        source_of_truth: "Calyx Aster MCP asset tool ledger row + asset-pipeline state row"
-            .to_string(),
-        record_count: 1,
-        records: vec![record],
-    };
-    validate_mcp_asset_tool_ledger(&ledger)?;
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
+    let ledger_id = ledger_id.into();
+    // Append to the existing ledger instead of overwriting it (#1521, same fix as #1490):
+    // record_count:1, records:vec![record] destroyed every prior mutation's audit record.
+    let mut ledger = match read_calyx_json_bytes(&asset_ledger_spec(path))
+        .map_err(|error| store_error("ledger.read", error))?
+    {
+        Some(readback) => {
+            let existing: McpAssetToolLedger = serde_json::from_slice(&readback.bytes).map_err(
+                |error| EngineError::SerializationFailed {
+                    format: "mcp-asset-ledger-json",
+                    reason: format!("parse asset ledger {}: {error}", path.display()),
+                },
+            )?;
+            validate_mcp_asset_tool_ledger(&existing)?;
+            if existing.ledger_id != ledger_id {
+                return Err(store_error(
+                    "ledger.ledger_id",
+                    format!(
+                        "ledger_id mismatch: existing {}, requested {ledger_id}",
+                        existing.ledger_id
+                    ),
+                ));
+            }
+            existing
+        }
+        None => McpAssetToolLedger {
+            schema: MCP_ASSET_LEDGER_SCHEMA.to_string(),
+            issue: 925,
+            ledger_id,
+            source_of_truth: "Calyx Aster MCP asset tool ledger row + asset-pipeline state row"
+                .to_string(),
+            record_count: 0,
+            records: Vec::new(),
+        },
+    };
+    ledger.records.push(record);
+    ledger.record_count = ledger.records.len();
+    validate_mcp_asset_tool_ledger(&ledger)?;
     let bytes =
         serde_json::to_vec_pretty(&ledger).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-asset-ledger-json",

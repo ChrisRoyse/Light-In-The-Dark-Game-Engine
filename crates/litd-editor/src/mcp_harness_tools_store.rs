@@ -211,26 +211,56 @@ pub fn write_mcp_harness_ledger(
     state_readback: &McpHarnessStateReadback,
     transcript_turns: Vec<HarnessPevTranscriptTurn>,
 ) -> Result<McpHarnessLedgerReadback, EngineError> {
+    let path = path.as_ref();
+    validate_path("ledger_path", path)?;
+    let ledger_id = ledger_id.into();
+    let new_record = McpHarnessLedgerRecord {
+        event,
+        state_path: state_readback.path.clone(),
+        state_sha256: state_readback.sha256.clone(),
+        state_bytes: state_readback.bytes,
+        state_fingerprint: state_readback.state_fingerprint.clone(),
+        transcript_turns,
+    };
+    // Append to the existing ledger instead of overwriting it (#1521, same fix as #1490):
+    // read the current records from the latest-ledger row, reject a ledger_id mismatch,
+    // push the new record, rebuild. Both Aster stores then persist the full history.
+    let mut records = match read_calyx_json_bytes(&harness_ledger_spec(path))
+        .map_err(|error| store_error("ledger.read", error))?
+    {
+        Some(readback) => {
+            let existing: McpHarnessLedger = serde_json::from_slice(&readback.bytes).map_err(
+                |error| EngineError::SerializationFailed {
+                    format: "mcp-harness-ledger-json",
+                    reason: format!("parse harness ledger {}: {error}", path.display()),
+                },
+            )?;
+            validate_mcp_harness_ledger(&existing)?;
+            if existing.ledger_id != ledger_id {
+                return Err(store_error(
+                    "ledger.ledger_id",
+                    format!(
+                        "ledger_id mismatch: existing {}, requested {ledger_id}",
+                        existing.ledger_id
+                    ),
+                ));
+            }
+            existing.records
+        }
+        None => Vec::new(),
+    };
+    records.push(new_record);
     let ledger = McpHarnessLedger {
         schema: MCP_HARNESS_LEDGER_SCHEMA.to_string(),
         issue: 1178,
-        ledger_id: ledger_id.into(),
+        ledger_id,
         source_of_truth: "Calyx Aster agent harness ledger row + latest ledger row".to_string(),
-        record_count: 1,
-        records: vec![McpHarnessLedgerRecord {
-            event,
-            state_path: state_readback.path.clone(),
-            state_sha256: state_readback.sha256.clone(),
-            state_bytes: state_readback.bytes,
-            state_fingerprint: state_readback.state_fingerprint.clone(),
-            transcript_turns,
-        }],
+        record_count: records.len(),
+        records,
     };
     validate_mcp_harness_ledger(&ledger)?;
     let bytes = serialize(&ledger, "mcp-harness-ledger-json")?;
     let aster = write_aster_ledger(aster_dir.as_ref(), &ledger.ledger_id, &bytes)?;
-    let path = path.as_ref();
-    validate_path("ledger_path", path)?;
     let stored = write_calyx_json_bytes(&harness_ledger_spec(path), &bytes)
         .map_err(|error| store_error("ledger.write", error))?;
     if stored.bytes != bytes {

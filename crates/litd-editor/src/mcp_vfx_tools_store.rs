@@ -78,6 +78,47 @@ pub fn write_mcp_vfx_tool_ledger(
     Ok(readback)
 }
 
+/// Append a record to the VFX tool ledger at `path` (#1521). Reads the current ledger
+/// (if any), rejects a `ledger_id` mismatch, pushes the record, and persists the full
+/// history. Callers must use this instead of `build_mcp_vfx_tool_ledger(id, vec![record])`
+/// + `write_mcp_vfx_tool_ledger`, which overwrote the row and kept only the latest record.
+pub fn append_mcp_vfx_tool_ledger(
+    path: impl AsRef<Path>,
+    ledger_id: impl Into<String>,
+    record: McpVfxToolRecord,
+) -> Result<McpVfxToolLedgerReadback, EngineError> {
+    let path = path.as_ref();
+    validate_path("ledger_path", path)?;
+    let ledger_id = ledger_id.into();
+    let mut records = match read_calyx_json_bytes(&vfx_mcp_ledger_spec(path))
+        .map_err(|error| store_error("ledger.read", error))?
+    {
+        Some(readback) => {
+            let existing: McpVfxToolLedger = serde_json::from_slice(&readback.bytes).map_err(
+                |error| EngineError::SerializationFailed {
+                    format: "mcp-vfx-ledger-json",
+                    reason: format!("parse VFX MCP ledger {}: {error}", path.display()),
+                },
+            )?;
+            validate_mcp_vfx_tool_ledger(&existing)?;
+            if existing.ledger_id != ledger_id {
+                return Err(store_error(
+                    "ledger.ledger_id",
+                    format!(
+                        "ledger_id mismatch: existing {}, requested {ledger_id}",
+                        existing.ledger_id
+                    ),
+                ));
+            }
+            existing.records
+        }
+        None => Vec::new(),
+    };
+    records.push(record);
+    let ledger = build_mcp_vfx_tool_ledger(ledger_id, records)?;
+    write_mcp_vfx_tool_ledger(path, &ledger)
+}
+
 pub fn read_mcp_vfx_tool_ledger(
     path: impl AsRef<Path>,
 ) -> Result<McpVfxToolLedgerReadback, EngineError> {

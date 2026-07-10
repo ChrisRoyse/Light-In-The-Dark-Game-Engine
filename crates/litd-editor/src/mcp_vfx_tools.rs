@@ -19,8 +19,7 @@ use crate::{
 };
 
 use self::mcp_vfx_tools_store::{
-    McpVfxToolLedgerReadback, McpVfxToolRecord, build_mcp_vfx_tool_ledger,
-    write_mcp_vfx_tool_ledger,
+    McpVfxToolLedgerReadback, McpVfxToolRecord, append_mcp_vfx_tool_ledger,
 };
 
 #[path = "mcp_vfx_tools_store.rs"]
@@ -232,8 +231,9 @@ fn write_ledger(
     ledger_id: String,
     record: McpVfxToolRecord,
 ) -> Result<McpVfxToolLedgerReadback, EngineError> {
-    let ledger = build_mcp_vfx_tool_ledger(ledger_id, vec![record])?;
-    write_mcp_vfx_tool_ledger(ledger_path, &ledger)
+    // Append to the ledger row rather than overwriting it with a single-record ledger
+    // (#1521): every attach/generate mutation now accumulates in the audit trail.
+    append_mcp_vfx_tool_ledger(ledger_path, ledger_id, record)
 }
 
 fn output(
