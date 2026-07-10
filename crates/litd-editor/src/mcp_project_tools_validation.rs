@@ -330,10 +330,10 @@ fn validate_id_list(field: &str, values: &[String]) -> Result<(), EngineError> {
 
 fn validate_sha256(field: &str, value: &str) -> Result<(), EngineError> {
     validate_single_line(field, value)?;
-    if value.len() != 64 || !value.chars().all(|ch| ch.is_ascii_hexdigit()) {
+    if !litd_hash::is_sha256_hex(value) {
         return Err(invalid_mcp_project(
             field,
-            "value must be a 64-character SHA-256 hex",
+            "value must be a 64-character lowercase SHA-256 hex",
         ));
     }
     Ok(())

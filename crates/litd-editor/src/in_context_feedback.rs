@@ -1098,8 +1098,8 @@ pub(crate) fn screenshot_blob_ref(
 }
 
 fn validate_sha256(field: &str, value: &str) -> Result<(), EngineError> {
-    if value.len() != 64 || !value.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return invalid_context_feedback(field, "sha256 must be 64 hex characters");
+    if !litd_hash::is_sha256_hex(value) {
+        return invalid_context_feedback(field, "sha256 must be 64 lowercase hex characters");
     }
     Ok(())
 }

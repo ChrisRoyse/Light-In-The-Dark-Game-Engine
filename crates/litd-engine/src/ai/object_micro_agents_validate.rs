@@ -250,8 +250,8 @@ fn validate_ref_list(field: &str, refs: &[String]) -> Result<(), EngineError> {
 }
 
 fn validate_sha256(value: &str) -> Result<(), EngineError> {
-    if value.len() != 64 || !value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        return invalid("sha256", "must be a 64 character hex digest");
+    if !litd_hash::is_sha256_hex(value) {
+        return invalid("sha256", "must be a 64 character lowercase hex digest");
     }
     Ok(())
 }
@@ -268,4 +268,29 @@ fn invalid<T>(field: &str, reason: impl Into<String>) -> Result<T, EngineError> 
         field: format!("object_micro_agent.{field}"),
         reason: reason.into(),
     })
+}
+
+#[cfg(test)]
+mod issue1514_tests {
+    use super::*;
+
+    #[test]
+    fn validate_sha256_rejects_uppercase_accepts_canonical_lowercase() {
+        // A real canonical digest (lowercase, as sha256_hex always emits).
+        let digest = litd_hash::sha256_hex(b"object-micro-agent-model");
+        assert_eq!(digest.len(), 64);
+        assert!(digest.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
+        // Canonical lowercase is accepted.
+        assert!(
+            validate_sha256(&digest).is_ok(),
+            "canonical lowercase digest must pass: {digest}"
+        );
+        // The SAME digest uppercased is now rejected (was wrongly accepted before
+        // #1514 when this used is_ascii_hexdigit()).
+        let upper = digest.to_ascii_uppercase();
+        assert!(
+            validate_sha256(&upper).is_err(),
+            "uppercase digest must be rejected: {upper}"
+        );
+    }
 }
