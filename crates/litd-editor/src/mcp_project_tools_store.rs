@@ -242,17 +242,43 @@ pub fn write_mcp_project_tool_ledger(
     ledger_id: impl Into<String>,
     record: McpProjectToolRecord,
 ) -> Result<McpProjectToolLedgerReadback, EngineError> {
-    let ledger = McpProjectToolLedger {
-        schema: MCP_PROJECT_LEDGER_SCHEMA.to_string(),
-        issue: 926,
-        ledger_id: ledger_id.into(),
-        source_of_truth: MCP_PROJECT_LEDGER_SOURCE_OF_TRUTH.to_string(),
-        record_count: 1,
-        records: vec![record],
-    };
-    validate_mcp_project_tool_ledger(&ledger)?;
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
+    let ledger_id = ledger_id.into();
+    // Append to the existing ledger instead of overwriting it: the record_count/records
+    // Vec schema is an accumulating audit trail, and overwriting left it at a depth of
+    // one — every project mutation replaced the prior audit record (#1490). Read the
+    // current ledger (if any), push the new record, and persist the full history.
+    let mut ledger = match read_json_record_optional(
+        path,
+        &MCP_PROJECT_LEDGER_SPEC,
+        validate_mcp_project_tool_ledger,
+    )? {
+        Some(readback) => {
+            let existing = readback.value;
+            if existing.ledger_id != ledger_id {
+                return Err(store_error(
+                    "project_tool_ledger.ledger_id",
+                    format!(
+                        "ledger_id mismatch: existing {}, requested {ledger_id}",
+                        existing.ledger_id
+                    ),
+                ));
+            }
+            existing
+        }
+        None => McpProjectToolLedger {
+            schema: MCP_PROJECT_LEDGER_SCHEMA.to_string(),
+            issue: 926,
+            ledger_id,
+            source_of_truth: MCP_PROJECT_LEDGER_SOURCE_OF_TRUTH.to_string(),
+            record_count: 0,
+            records: Vec::new(),
+        },
+    };
+    ledger.records.push(record);
+    ledger.record_count = ledger.records.len();
+    validate_mcp_project_tool_ledger(&ledger)?;
     let readback = write_json_record(
         path,
         &MCP_PROJECT_LEDGER_SPEC,
