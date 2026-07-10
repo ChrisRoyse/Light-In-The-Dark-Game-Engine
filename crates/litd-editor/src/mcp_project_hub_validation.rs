@@ -157,10 +157,7 @@ pub fn validate_content_address(value: &str) -> Result<(), EngineError> {
 }
 
 pub fn validate_sha256(value: &str) -> Result<(), EngineError> {
-    if value.len() != 64
-        || !value
-            .bytes()
-            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+    if !litd_hash::is_sha256_hex(value)
     {
         return Err(hub_error("sha256", "SHA-256 must be 64 lowercase hex"));
     }

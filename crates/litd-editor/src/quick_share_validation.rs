@@ -410,10 +410,7 @@ pub(crate) fn validate_token(field: &str, value: &str) -> Result<(), EngineError
 
 fn validate_sha256_hex(field: &str, value: &str) -> Result<(), EngineError> {
     validate_token(field, value)?;
-    if value.len() != 64
-        || !value
-            .bytes()
-            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+    if !litd_hash::is_sha256_hex(value)
     {
         return invalid_quick_share(field, "value must be 64 lowercase hex chars");
     }

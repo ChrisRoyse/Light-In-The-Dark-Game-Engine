@@ -210,10 +210,7 @@ pub fn content_address_sha256(content_address: &str) -> Result<String, EngineErr
 }
 
 pub fn validate_sha256_hex(value: &str) -> Result<(), EngineError> {
-    if value.len() != 64
-        || !value
-            .bytes()
-            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+    if !litd_hash::is_sha256_hex(value)
     {
         return Err(delivery_error(
             "sha256",

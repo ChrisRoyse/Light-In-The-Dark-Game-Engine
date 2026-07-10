@@ -306,10 +306,7 @@ fn validate_record_matches_product(
 }
 
 fn validate_sha256(field: &'static str, value: &str) -> Result<(), EngineError> {
-    if value.len() == 64
-        && value
-            .bytes()
-            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+    if litd_hash::is_sha256_hex(value)
     {
         return Ok(());
     }
