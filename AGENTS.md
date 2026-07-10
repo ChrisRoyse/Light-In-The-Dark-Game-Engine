@@ -64,6 +64,15 @@
   root `cargo fmt --all -- --check` as the gate; it includes local Calyx path
   dependencies in one oversized rustfmt invocation and can fail with Windows
   `os error 206` before formatting is checked.
+- Use `scripts/lint.ps1` as the local clippy + cargo-deny gate (both the
+  GameEditor and Calyx workspaces). `cargo-deny check` enforces the license
+  policy (#1073) via `deny.toml`; it requires `cargo install --locked cargo-deny`
+  (the script fails loud if it is missing). Pass `-Deny` to fail on clippy
+  warnings (`-D warnings`) as a strict pre-commit gate; a full clippy cleanup to
+  reach a green `-Deny` run is tracked separately.
+- Runtime environment variables are documented in `docs/env-vars.md`
+  (name → reader file → effect → default). Keep it in sync when adding an
+  `env::var` read.
 - ONNX Runtime is a hard dependency for editor tests that load the real Calyx
   content panel. Before a direct `cargo test -p litd-editor --lib`, dot-source
   `scripts/Set-GameEditorCalyxRuntimeEnv.ps1`; `scripts/test-gameeditor.ps1`
