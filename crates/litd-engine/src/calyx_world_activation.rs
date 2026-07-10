@@ -168,11 +168,13 @@ fn association_for_agent(
     all_fact_tags.sort();
     let support_milli = matched
         .iter()
-        .map(|fact| {
-            fact.measure_milli
-                .unwrap_or(fact.weight_milli)
-                .max(fact.weight_milli)
-        })
+        // Grounding honesty (#1348/#1457): a measured strength is authoritative
+        // when present, so weak measurement can *reduce* support below the
+        // authored weight. The prior `.max(weight_milli)` floored support at the
+        // author's intent, letting an agent activate on evidence the measurement
+        // calls weak — a silent fail-open against the measurement (#1484-4).
+        // Absent a measurement we fall back to the authored weight.
+        .map(|fact| fact.measure_milli.unwrap_or(fact.weight_milli))
         .fold(0_u16, |acc, value| acc.saturating_add(value))
         .min(1000);
     let max_tick = matched.iter().map(|fact| fact.tick).max().unwrap_or(0);

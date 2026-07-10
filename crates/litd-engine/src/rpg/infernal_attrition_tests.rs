@@ -139,6 +139,35 @@ fn issue1070_constitution_drain_to_three_is_permanent_death() {
 }
 
 #[test]
+fn issue1484_reports_applied_constitution_delta_not_quotient() {
+    // Clamp case: the strain quotient exceeds the constitution actually on hand,
+    // so `.max(1)` clamps the applied loss. strain 99 + 13*25 = 424 -> con_loss 4,
+    // but constitution 4 can only fall to 1 (delta 3). Before #1484-3 the readback
+    // reported the quotient (4), making constitution_before - constitution_after
+    // disagree with the field and poisoning result_sha256.
+    let mortality = ashen_reach_mortality_policy();
+    let attrition = ashen_reach_infernal_attrition_policy();
+    let state = state(InfernalCircleId::WailingTombs, 120, 4, 99);
+    let readback = apply_infernal_attrition(
+        &state,
+        &attrition,
+        &mortality,
+        &step("soul.clamp", InfernalCircleId::WailingTombs, 13, 0),
+    )
+    .unwrap();
+
+    assert_eq!(readback.constitution_before, 4);
+    assert_eq!(readback.constitution_after, 1);
+    assert_eq!(readback.constitution_lost_to_strain, 3);
+    // The reported strain loss now reconciles with the before/after readback.
+    assert_eq!(
+        readback.constitution_lost_to_strain,
+        readback.constitution_before - readback.constitution_after
+    );
+    assert!(readback.death.as_ref().unwrap().permanent);
+}
+
+#[test]
 fn issue1070_attrition_policy_persists_as_authored_calyx_content() {
     let attrition = ashen_reach_infernal_attrition_policy();
     let records = infernal_attrition_content_records(&attrition).unwrap();

@@ -5,8 +5,8 @@ use bytemuck::{Pod, Zeroable};
 use crate::{EngineError, gpu::GpuContext};
 
 use super::super::{
-    SpriteBillboardLibraryReadback, SpriteBillboardLibrarySelection, SpriteTextureRecord,
-    sprite_billboard_error,
+    ATLAS_ROW_ALIGNMENT, SpriteBillboardLibraryReadback, SpriteBillboardLibrarySelection,
+    SpriteTextureRecord, sprite_billboard_error,
 };
 
 pub const SPRITE_BILLBOARD_WGSL: &str = include_str!("sprite_billboard.wgsl");
@@ -15,7 +15,7 @@ pub const SPRITE_BILLBOARD_WGSL: &str = include_str!("sprite_billboard.wgsl");
 mod sprite_billboard_gpu_wgpu_readback;
 
 use sprite_billboard_gpu_wgpu_readback::{
-    align_to, buffer, copy_target_to_readback, extent, map_image_readback, target_texture,
+    buffer, copy_target_to_readback, extent, map_image_readback, target_texture,
 };
 
 #[repr(C)]
@@ -168,14 +168,33 @@ pub(super) fn render_sprite_billboards(
 }
 
 fn build_atlas(textures: &[SpriteTextureRecord]) -> Result<SpriteAtlas, EngineError> {
-    let source_width = textures.iter().map(|texture| texture.width).sum::<u32>();
-    let width = align_to(source_width.max(1), 64);
+    // Checked throughout: the combined atlas of individually-valid textures can
+    // exceed u32 (see `validate_combined_atlas`); a raw sum/mul here wraps in
+    // release and panics on the undersized `copy_from_slice`. Fail loud instead.
+    let mut source_width = 0_u32;
+    for texture in textures {
+        source_width = source_width.checked_add(texture.width).ok_or_else(|| {
+            sprite_billboard_error("atlas.width", "combined atlas width overflows u32")
+        })?;
+    }
+    let width = source_width
+        .max(1)
+        .checked_next_multiple_of(ATLAS_ROW_ALIGNMENT)
+        .ok_or_else(|| {
+            sprite_billboard_error("atlas.width", "row-aligned atlas width overflows u32")
+        })?;
     let height = textures
         .iter()
         .map(|texture| texture.height)
         .max()
         .unwrap_or(1);
-    let mut pixels = vec![0_u8; (width * height * 4) as usize];
+    let byte_len = width
+        .checked_mul(height)
+        .and_then(|pixels| pixels.checked_mul(4))
+        .ok_or_else(|| {
+            sprite_billboard_error("atlas.bytes", "combined atlas byte length overflows u32")
+        })? as usize;
+    let mut pixels = vec![0_u8; byte_len];
     let mut regions = BTreeMap::new();
     let mut x0 = 0_u32;
     for texture in textures {
@@ -189,7 +208,9 @@ fn build_atlas(textures: &[SpriteTextureRecord]) -> Result<SpriteAtlas, EngineEr
             texture.texture_id.clone(),
             [x0, 0, texture.width, texture.height],
         );
-        x0 += texture.width;
+        x0 = x0.checked_add(texture.width).ok_or_else(|| {
+            sprite_billboard_error("atlas.width", "combined atlas width overflows u32")
+        })?;
     }
     Ok(SpriteAtlas {
         width,

@@ -5,9 +5,10 @@ use litd_hash::sha256_hex;
 use crate::EngineError;
 
 use super::{
-    MAX_BILLBOARDS, MAX_MATERIALS, MAX_SHEETS, MAX_TEXTURES, SPRITE_BILLBOARD_SCHEMA,
-    SpriteBillboardInstance, SpriteBillboardLibrarySelection, SpriteMaterialRecord,
-    SpriteSheetRecord, SpriteTextureRecord, invalid_sprite_billboard, sprite_billboard_error,
+    ATLAS_ROW_ALIGNMENT, MAX_ATLAS_DIMENSION, MAX_BILLBOARDS, MAX_MATERIALS, MAX_SHEETS,
+    MAX_TEXTURES, SPRITE_BILLBOARD_SCHEMA, SpriteBillboardInstance,
+    SpriteBillboardLibrarySelection, SpriteMaterialRecord, SpriteSheetRecord, SpriteTextureRecord,
+    invalid_sprite_billboard, sprite_billboard_error,
 };
 
 pub(super) struct ValidatedSpriteBillboardLibrary<'a> {
@@ -21,6 +22,7 @@ pub(super) fn validate_library<'a>(
 ) -> Result<ValidatedSpriteBillboardLibrary<'a>, EngineError> {
     validate_library_identity(library)?;
     let textures = validate_textures(&library.textures)?;
+    validate_combined_atlas(&library.textures)?;
     let materials = validate_materials(&library.materials, &textures)?;
     let sheets = validate_sheets(&library.sheets, &textures)?;
     validate_billboards(library, &materials, &sheets)?;
@@ -118,6 +120,49 @@ fn validate_textures<'a>(
         }
     }
     Ok(by_id)
+}
+
+/// Bound the *combined* horizontal atlas that `build_atlas` packs from every
+/// library texture. Per-texture validation only bounds each texture's own
+/// `width*height*4` to u32; without this check a set of individually-valid
+/// textures (e.g. a 1_000_000x1 beside a 1x4096) sums to a combined atlas whose
+/// `width*height*4` wraps u32 in release, producing an undersized buffer and a
+/// `copy_from_slice` panic instead of a structured error (#1484-1). All checked
+/// arithmetic; the dimension bound also guarantees the atlas fits a GPU 2D
+/// texture on the #928 min-spec target.
+fn validate_combined_atlas(records: &[SpriteTextureRecord]) -> Result<(), EngineError> {
+    let mut source_width: u32 = 0;
+    let mut max_height: u32 = 0;
+    for texture in records {
+        source_width = source_width.checked_add(texture.width).ok_or_else(|| {
+            sprite_billboard_error("atlas.width", "combined atlas width overflows u32")
+        })?;
+        max_height = max_height.max(texture.height);
+    }
+    let atlas_width = source_width
+        .max(1)
+        .checked_next_multiple_of(ATLAS_ROW_ALIGNMENT)
+        .ok_or_else(|| {
+            sprite_billboard_error("atlas.width", "row-aligned atlas width overflows u32")
+        })?;
+    let atlas_height = max_height.max(1);
+    if atlas_width > MAX_ATLAS_DIMENSION || atlas_height > MAX_ATLAS_DIMENSION {
+        return invalid_sprite_billboard(
+            "atlas.dimensions",
+            format!(
+                "combined atlas {atlas_width}x{atlas_height} exceeds max GPU 2D texture dimension {MAX_ATLAS_DIMENSION}"
+            ),
+        );
+    }
+    // Guaranteed to fit by the dimension bound above; assert it explicitly so a
+    // future bump to MAX_ATLAS_DIMENSION can never silently reintroduce the wrap.
+    atlas_width
+        .checked_mul(atlas_height)
+        .and_then(|pixels| pixels.checked_mul(4))
+        .ok_or_else(|| {
+            sprite_billboard_error("atlas.bytes", "combined atlas byte length overflows u32")
+        })?;
+    Ok(())
 }
 
 fn validate_materials<'a>(

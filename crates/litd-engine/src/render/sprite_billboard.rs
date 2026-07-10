@@ -27,6 +27,14 @@ const MAX_TEXTURES: usize = 128;
 const MAX_MATERIALS: usize = 256;
 const MAX_SHEETS: usize = 128;
 const MAX_BILLBOARDS: usize = 2048;
+/// Row alignment (px) the GPU atlas builder rounds the combined width up to.
+/// Must match the alignment used by `build_atlas`.
+const ATLAS_ROW_ALIGNMENT: u32 = 64;
+/// Maximum allowed combined-atlas dimension (px). Bounded to the wgpu/WebGPU
+/// baseline `max_texture_dimension_2d` (8192) so a validated library always
+/// fits a 2D texture on the #928 min-spec target and can never overflow the
+/// u32 arithmetic in `build_atlas`.
+const MAX_ATLAS_DIMENSION: u32 = 8192;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SpriteTextureRecord {

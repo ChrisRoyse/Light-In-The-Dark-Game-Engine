@@ -211,28 +211,34 @@ impl SceneGraph {
         }
     }
 
+    // Iterative traversal over an explicit heap worklist rather than native-stack
+    // recursion: a deep parent chain (procedural nesting, long bone rigs) would
+    // otherwise overflow the stack and panic instead of failing loud (#1484).
     fn remove_subtree(&mut self, entity: Entity) -> usize {
-        let Some(node) = self.nodes.remove(&entity) else {
-            return 0;
-        };
-        self.roots.retain(|root| *root != entity);
-        1 + node
-            .children
-            .into_iter()
-            .map(|child| self.remove_subtree(child))
-            .sum::<usize>()
+        let mut removed = 0;
+        let mut stack = vec![entity];
+        while let Some(current) = stack.pop() {
+            let Some(node) = self.nodes.remove(&current) else {
+                continue;
+            };
+            self.roots.retain(|root| *root != current);
+            removed += 1;
+            stack.extend(node.children);
+        }
+        removed
     }
 
     fn mark_subtree_dirty(&mut self, entity: Entity) {
-        let children = match self.nodes.get_mut(&entity) {
-            Some(node) => {
-                node.dirty = true;
-                node.children.clone()
-            }
-            None => return,
-        };
-        for child in children {
-            self.mark_subtree_dirty(child);
+        let mut stack = vec![entity];
+        while let Some(current) = stack.pop() {
+            let children = match self.nodes.get_mut(&current) {
+                Some(node) => {
+                    node.dirty = true;
+                    node.children.clone()
+                }
+                None => continue,
+            };
+            stack.extend(children);
         }
     }
 
@@ -384,5 +390,43 @@ mod tests {
             graph.local_transform(child),
             Err(EngineError::SceneNodeMissing { .. })
         ));
+    }
+
+    #[test]
+    fn deep_chain_subtree_ops_do_not_overflow_the_stack() {
+        // Run on a deliberately small (512 KiB) stack so a chain this deep would
+        // overflow under per-child recursion; the iterative traversal keeps its
+        // worklist on the heap and survives (#1484). If anyone reverts to
+        // recursion this test faults instead of silently regressing.
+        std::thread::Builder::new()
+            .stack_size(512 * 1024)
+            .spawn(|| {
+                let mut world = World::default();
+                let mut graph = SceneGraph::default();
+                const DEPTH: usize = 12_000;
+
+                let mut chain = Vec::with_capacity(DEPTH);
+                for depth in 0..DEPTH {
+                    let node = entity(&mut world);
+                    graph.insert(node, Transform::IDENTITY).unwrap();
+                    if depth > 0 {
+                        graph.set_parent(node, Some(chain[depth - 1])).unwrap();
+                    }
+                    chain.push(node);
+                }
+
+                // mark_subtree_dirty over the full depth (via set_local_transform).
+                graph
+                    .set_local_transform(chain[0], Transform::from_translation(Vec3::Y))
+                    .unwrap();
+                assert_eq!(graph.dirty_count(), DEPTH);
+
+                // remove_subtree over the full depth returns the exact node count.
+                assert_eq!(graph.remove(chain[0]).unwrap(), DEPTH);
+                assert_eq!(graph.len(), 0);
+            })
+            .unwrap()
+            .join()
+            .unwrap();
     }
 }

@@ -99,6 +99,18 @@ pub(super) fn validate_faction_input<'a>(
             "rank review requires requested rank",
         );
     }
+    // A loyalty report drives `RewardLoyalty`, whose target rank is the member's
+    // *current* rank. Without this guard `target_rank` fabricates rank 1 for an
+    // unranked member and grants rank-1 powers from invented state (#1484-2) —
+    // symmetric to the RankReview/requested_rank guard above.
+    if input.signal.kind == FactionLeaderSignalKind::LoyaltyReport
+        && input.signal.current_rank.is_none()
+    {
+        return invalid(
+            "signal.current_rank",
+            "loyalty report requires the member's current rank",
+        );
+    }
     Ok(indexes)
 }
 

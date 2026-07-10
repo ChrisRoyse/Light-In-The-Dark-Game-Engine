@@ -162,6 +162,32 @@ fn issue966_fails_closed_on_invalid_edges() {
 }
 
 #[test]
+fn issue1484_loyalty_report_without_current_rank_fails_closed() {
+    // Before #1484-2 a loyalty report with no current_rank resolved a fabricated
+    // rank 1 and granted rank-1 powers from invented state. It must now fail loud.
+    let mut unranked = signal(
+        "signal.unranked_loyalty",
+        FactionLeaderSignalKind::LoyaltyReport,
+        FactionLeaderActionKind::RewardLoyalty,
+    );
+    unranked.current_rank = None;
+    assert_code(eval(unranked), "LITD-RPG-FACTION-INVALID-CONFIG");
+
+    // With a real current rank the reward resolves that exact rank (rank 2 here),
+    // never rank 1 by default — proving the value comes from state, not a fallback.
+    let mut ranked = signal(
+        "signal.ranked_loyalty",
+        FactionLeaderSignalKind::LoyaltyReport,
+        FactionLeaderActionKind::RewardLoyalty,
+    );
+    ranked.current_rank = Some(2);
+    let decision = eval(ranked).unwrap();
+    assert_eq!(decision.target_rank, Some(2));
+    assert_eq!(decision.lowered_effects[0].rank_after, Some(2));
+    assert_eq!(decision.lowered_effects[0].unlocked_power_ids.len(), 2);
+}
+
+#[test]
 fn issue966_issue1455_persists_faction_leader_policy_as_authored_calyx_content() {
     let input = base_input(signal(
         "signal.application",

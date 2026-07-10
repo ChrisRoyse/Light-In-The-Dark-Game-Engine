@@ -59,6 +59,12 @@ pub fn apply_infernal_attrition(
         .ok_or_else(|| invalid_error("state.total_exposure_ticks", "overflowed u32"))?;
     let con_loss = after.constitution_strain / attrition_policy.constitution_strain_per_loss;
     after.constitution_strain %= attrition_policy.constitution_strain_per_loss;
+    // Snapshot before applying strain loss so the readback reports the actually
+    // applied constitution delta, not the raw quotient. The quotient is clamped
+    // twice (`saturating_sub(..).max(1)` and the `i16::MAX` conversion cap), so
+    // reporting it makes `constitution_before - constitution_after` disagree with
+    // `constitution_lost_to_strain` and poisons the committed hash (#1484-3).
+    let constitution_before_strain = after.mortality_state.current_constitution;
     if con_loss > 0 {
         after.mortality_state.current_constitution = after
             .mortality_state
@@ -66,6 +72,8 @@ pub fn apply_infernal_attrition(
             .saturating_sub(i16::try_from(con_loss).unwrap_or(i16::MAX))
             .max(1);
     }
+    let constitution_lost_to_strain =
+        constitution_before_strain - after.mortality_state.current_constitution;
     let derived_after_attrition =
         derive_mortality_stats(after.mortality_state.current_constitution, mortality_policy)?;
     let mut death = None;
@@ -111,7 +119,7 @@ pub fn apply_infernal_attrition(
         strain_before: state.constitution_strain,
         strain_after: after.constitution_strain,
         strain_gained,
-        constitution_lost_to_strain: i16::try_from(con_loss).unwrap_or(i16::MAX),
+        constitution_lost_to_strain,
         death_threshold_hit_points: derived_after_attrition.death_threshold_hit_points,
         death,
         state_after: after,

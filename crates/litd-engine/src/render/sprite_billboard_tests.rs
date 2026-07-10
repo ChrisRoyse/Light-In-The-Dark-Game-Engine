@@ -1,10 +1,28 @@
+use litd_hash::sha256_hex;
+
 use crate::{
     gpu::GpuContext,
     render::sprite_billboard::{
-        SpriteBillboardGpuScene, SpriteBillboardLibrarySelection,
+        SpriteBillboardGpuScene, SpriteBillboardLibrarySelection, SpriteTextureRecord,
         build_sprite_billboard_library_readback, render_sprite_billboard_library_gpu_with_context,
     },
 };
+
+/// A solid `fill`-colored `width`x1 texture whose manifest hash matches its
+/// pixels, so it passes per-texture validation (distinct `fill` avoids the
+/// duplicate-content-address guard) and only the *combined* atlas can reject it.
+fn wide_texture(texture_id: &str, width: u32, fill: u8) -> SpriteTextureRecord {
+    let rgba8 = vec![fill; (width * 4) as usize];
+    SpriteTextureRecord {
+        texture_id: texture_id.to_string(),
+        source_relative_path: format!("generated/issue1484/{texture_id}.rgba8"),
+        width,
+        height: 1,
+        rgba8_sha256: sha256_hex(&rgba8),
+        rgba8,
+        tags: vec!["issue1484".to_string()],
+    }
+}
 
 #[test]
 fn issue868_defaults_are_content_addressed_searchable_billboards() {
@@ -86,6 +104,37 @@ fn issue868_sprite_billboard_edges_fail_closed() {
             .to_string()
             .contains("billboard.size")
     );
+}
+
+#[test]
+fn issue1484_combined_atlas_overflow_fails_closed() {
+    // Individually-valid textures whose combined width exceeds the GPU 2D
+    // texture dimension. Before #1484 the atlas byte length wrapped u32 and
+    // panicked on `copy_from_slice`; now it must fail loud with a structured
+    // error before any GPU work.
+    let mut oversized = SpriteBillboardLibrarySelection::issue868_defaults().unwrap();
+    oversized
+        .textures
+        .push(wide_texture("texture.issue1484.wide_a", 5_000, 0x11));
+    oversized
+        .textures
+        .push(wide_texture("texture.issue1484.wide_b", 5_000, 0x22));
+
+    let err = build_sprite_billboard_library_readback(&oversized)
+        .expect_err("combined atlas 10048px wide must be rejected, not packed");
+    let message = err.to_string();
+    assert!(
+        message.contains("exceeds max GPU 2D texture dimension"),
+        "unexpected error: {message}"
+    );
+
+    // A combined atlas that still fits the bound continues to succeed.
+    let mut within_bound = SpriteBillboardLibrarySelection::issue868_defaults().unwrap();
+    within_bound
+        .textures
+        .push(wide_texture("texture.issue1484.fits", 4_000, 0x33));
+    build_sprite_billboard_library_readback(&within_bound)
+        .expect("a combined atlas within the dimension bound must validate");
 }
 
 #[test]

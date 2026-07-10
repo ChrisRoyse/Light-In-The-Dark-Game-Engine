@@ -312,7 +312,15 @@ fn target_rank(
 ) -> Result<Option<u16>, EngineError> {
     match signal.requested_action {
         FactionLeaderActionKind::Induct => Ok(Some(1)),
-        FactionLeaderActionKind::RewardLoyalty => Ok(Some(signal.current_rank.unwrap_or(1))),
+        // Validation guarantees `current_rank` is present for loyalty reports
+        // (#1484-2); fail loud rather than fabricate rank 1 if that ever regresses.
+        FactionLeaderActionKind::RewardLoyalty => match signal.current_rank {
+            Some(rank) => Ok(Some(rank)),
+            None => invalid(
+                "signal.current_rank",
+                "reward loyalty requires the member's current rank",
+            ),
+        },
         FactionLeaderActionKind::AdvanceRank => Ok(signal.requested_rank),
         FactionLeaderActionKind::Recruit
         | FactionLeaderActionKind::SetObjective

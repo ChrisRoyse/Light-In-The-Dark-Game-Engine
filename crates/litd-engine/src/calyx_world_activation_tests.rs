@@ -97,6 +97,43 @@ fn issue968_skips_low_support_and_cooldown_without_effects() {
 }
 
 #[test]
+fn issue1484_weak_measurement_reduces_support_below_authored_weight() {
+    // A fact the measurement calls weak (measure 10) must not activate an agent
+    // just because its authored weight (800) clears the 500 support floor. Before
+    // #1484-4 support was floored at the authored weight (silent fail-open vs the
+    // measurement); the measured strength is now authoritative.
+    let mut weak = issue968_input();
+    let supply = weak
+        .facts
+        .iter_mut()
+        .find(|fact| fact.fact_id == "fact.measure.supply")
+        .expect("barkeep supply fact present");
+    supply.weight_milli = 800;
+    supply.measure_milli = Some(10);
+    let readback = evaluate_calyx_world_activation(&weak).unwrap();
+    assert_eq!(
+        grade(&readback, "agent.barkeep"),
+        EngineWorldActivationGrade::InsufficientSupport
+    );
+
+    // Control: with no measurement the authored weight (800) still supports
+    // activation, so the change only bites when a measurement is actually present.
+    let mut authored = issue968_input();
+    let supply = authored
+        .facts
+        .iter_mut()
+        .find(|fact| fact.fact_id == "fact.measure.supply")
+        .expect("barkeep supply fact present");
+    supply.weight_milli = 800;
+    supply.measure_milli = None;
+    let readback = evaluate_calyx_world_activation(&authored).unwrap();
+    assert_ne!(
+        grade(&readback, "agent.barkeep"),
+        EngineWorldActivationGrade::InsufficientSupport
+    );
+}
+
+#[test]
 fn issue968_invalid_inputs_fail_loud() {
     let mut duplicate = issue968_input();
     duplicate.facts[1].fact_id = duplicate.facts[0].fact_id.clone();
