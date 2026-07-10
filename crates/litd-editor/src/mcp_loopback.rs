@@ -17,13 +17,14 @@ pub const INITIALIZE_METHOD: &str = "initialize";
 /// the sibling calyx-mcp server so off-the-shelf MCP clients complete the handshake.
 pub const MCP_PROTOCOL_VERSION: &str = "2024-11-05";
 
-#[path = "mcp_loopback_store.rs"]
-mod mcp_loopback_store;
-
-pub use mcp_loopback_store::{
-    MCP_LOOPBACK_LEDGER_SCHEMA, McpLoopbackCallLedger, read_mcp_loopback_ledger,
-    validate_mcp_loopback_ledger,
-};
+// The loopback-level call ledger (read/validate/types in the former mcp_loopback_store)
+// was advertised via a public read API but never had a writer, and could not be
+// populated from the loopback protocol (which carries only {name, arguments}, not the
+// per-record request identity/routes its schema required). It had zero consumers and was
+// redundant with the domain-level ledgers each tool already writes. Removed as the
+// issue's "stop advertising it" fix (#1490) — see git history for the schema if a real
+// loopback audit ledger is later implemented (it needs the protocol to carry request
+// identity first).
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpLoopbackJsonRpcRequest {
@@ -279,20 +280,6 @@ fn jsonrpc_error(
             message,
             data,
         }),
-    }
-}
-
-pub(super) fn invalid_loopback<T>(
-    field: impl Into<String>,
-    reason: impl Into<String>,
-) -> Result<T, EngineError> {
-    Err(loopback_error(field, reason))
-}
-
-fn loopback_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
-    EngineError::UiRenderInvalidConfig {
-        field: format!("editor.mcp_loopback.{}", field.into()),
-        reason: reason.into(),
     }
 }
 
