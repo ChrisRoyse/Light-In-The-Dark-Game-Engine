@@ -114,14 +114,16 @@ pub(crate) fn build_saved_template_panel(
     home: &Path,
     selector: &str,
     now_ms: u64,
+    cpu_explicit: bool,
 ) -> CliResult<SavedTemplatePanelBuild> {
-    build_saved_template_panel_with_progress(home, selector, now_ms, None)
+    build_saved_template_panel_with_progress(home, selector, now_ms, cpu_explicit, None)
 }
 
 fn build_saved_template_panel_with_progress(
     home: &Path,
     selector: &str,
     now_ms: u64,
+    cpu_explicit: bool,
     progress: Option<&mut dyn FnMut(template_store::TemplateLensProgress) -> CliResult<()>>,
 ) -> CliResult<SavedTemplatePanelBuild> {
     let store = template_store::TemplateStore::open(home);
@@ -133,9 +135,18 @@ fn build_saved_template_panel_with_progress(
     let registered_lenses_added = template_store::register_template_lenses_with_progress(
         &mut registry,
         &mut template,
+        cpu_explicit,
         progress,
     )?;
-    let panel = template.to_target_panel(now_ms);
+    let mut panel = template.to_target_panel(now_ms);
+    if cpu_explicit {
+        for slot in &mut panel.slots {
+            if !slot.retrieval_only && !slot.excluded_from_dedup {
+                slot.resource.cost.vram_bytes = 0;
+                slot.resource.placement = Placement::Cpu;
+            }
+        }
+    }
     let content_lens_count = a37.content_lens_count.max(panel_content_lens_count(&panel));
     Ok(SavedTemplatePanelBuild {
         template_id,

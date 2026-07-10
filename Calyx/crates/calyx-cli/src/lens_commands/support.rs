@@ -4,8 +4,8 @@ use calyx_core::{CalyxError, Lens, LensId, Modality, Result, SlotShape, SlotVect
 use calyx_registry::{
     AlgorithmicLens, CandleLens, FastembedBgem3Lens, FastembedQwen3Lens, FastembedRerankerLens,
     FastembedSparseLens, FrozenLensContract, LensRuntime, LensSpec, MultimodalAdapterLens,
-    NormPolicy, OnnxColbertLens, OnnxLens, Registry, StaticLookupLens, TeiHttpLens,
-    lens_spec_with_frozen_contract,
+    NormPolicy, OnnxColbertFileSpec, OnnxColbertLens, OnnxFileSpec, OnnxLens, OnnxProviderPolicy,
+    Registry, StaticLookupLens, TeiHttpLens, lens_spec_with_frozen_contract,
 };
 
 use crate::error::{CliError, CliResult};
@@ -105,6 +105,56 @@ pub(crate) fn prepare_manifest_runtime(spec: LensSpec) -> Result<PreparedRuntime
         LensRuntime::ExternalCmd { .. } => Err(CalyxError::lens_unreachable(
             "manifest runtime registration does not load external-cmd lenses",
         )),
+    }
+}
+
+pub(crate) fn prepare_manifest_runtime_cpu_explicit(spec: LensSpec) -> Result<PreparedRuntimeLens> {
+    match &spec.runtime {
+        LensRuntime::Onnx { .. } => {
+            let files = OnnxFileSpec::from_lens_spec(&spec)?
+                .with_provider_policy(OnnxProviderPolicy::CpuExplicit);
+            let lens = OnnxLens::from_files(files)?;
+            let contract = lens.contract().clone();
+            Ok(prepared(lens, contract, spec))
+        }
+        LensRuntime::OnnxColbert { .. } => {
+            let files = OnnxColbertFileSpec::from_lens_spec(&spec)?
+                .with_provider_policy(OnnxProviderPolicy::CpuExplicit);
+            let lens = OnnxColbertLens::from_files(files)?;
+            let contract = lens.contract().clone();
+            Ok(prepared(lens, contract, spec))
+        }
+        LensRuntime::FastembedSparse { .. } => {
+            let lens = FastembedSparseLens::from_lens_spec_with_policy(
+                &spec,
+                OnnxProviderPolicy::CpuExplicit,
+            )?;
+            let contract = lens.contract().clone();
+            Ok(prepared(lens, contract, spec))
+        }
+        LensRuntime::FastembedBgem3 { .. } => {
+            let lens = FastembedBgem3Lens::from_lens_spec_with_policy(
+                &spec,
+                OnnxProviderPolicy::CpuExplicit,
+            )?;
+            let contract = lens.contract().clone();
+            Ok(prepared(lens, contract, spec))
+        }
+        other => Err(CalyxError::lens_unreachable(format!(
+            "explicit CPU template materialization does not support {} runtime",
+            runtime_name(other)
+        ))),
+    }
+}
+
+pub(crate) fn prepare_manifest_runtime_for_template(
+    spec: LensSpec,
+    cpu_explicit: bool,
+) -> Result<PreparedRuntimeLens> {
+    if cpu_explicit {
+        prepare_manifest_runtime_cpu_explicit(spec)
+    } else {
+        prepare_manifest_runtime(spec)
     }
 }
 

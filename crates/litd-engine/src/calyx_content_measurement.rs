@@ -1,6 +1,6 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
-    env, fmt,
+    fmt,
     path::{Path, PathBuf},
     sync::Arc,
 };
@@ -18,19 +18,17 @@ use serde::{Deserialize, Serialize};
 use crate::{
     calyx_content::{EngineCalyxContentError, EngineContentRecord},
     calyx_content_measurement_panel::load_cpu_explicit_panel_state,
+    calyx_paths::{ENGINE_CONTENT_PANEL_VAULT_NAME, resolve_engine_content_panel_vault},
     calyx_persistence::EngineCalyxDatabase,
 };
 
 pub const ENGINE_CALYX_CONTENT_MEASUREMENT_SCHEMA: &str =
     "litd.engine.calyx_content_measurement.v1";
-pub const ENGINE_CONTENT_MEASUREMENT_VAULT_ENV: &str = "LITD_ENGINE_CALYX_CONTENT_PANEL_VAULT";
 pub const ENGINE_CONTENT_PANEL_TEMPLATE: &str = "constellation-24";
 pub const ENGINE_CONTENT_MIN_ASSOCIATION_FAMILIES: usize = 2;
 
 const ENGINE_CONTENT_CREATED_AT: u64 = 1_786_000_000;
 const ENGINE_CONTENT_VAULT_SALT: &[u8] = b"litd-engine-content-constellation-issue1116";
-const ENGINE_CONTENT_DEFAULT_PANEL_VAULT: &str = r"C:\calyx\vaults\01KW55180E4DJ22F61AYQRNZS3";
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EngineContentMeasurementReadback {
     pub schema: String,
@@ -59,6 +57,7 @@ pub struct EngineContentMeasurementConfig {
 
 #[derive(Clone)]
 enum EngineContentMeasurementSource {
+    CanonicalCpuExplicitVault,
     Vault(PathBuf),
     CpuExplicitVault(PathBuf),
     Preloaded {
@@ -80,10 +79,11 @@ impl fmt::Debug for EngineContentMeasurementConfig {
 
 impl EngineContentMeasurementConfig {
     pub fn default_panel_vault() -> Self {
-        let vault_dir = env::var_os(ENGINE_CONTENT_MEASUREMENT_VAULT_ENV)
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from(ENGINE_CONTENT_DEFAULT_PANEL_VAULT));
-        Self::from_cpu_explicit_panel_vault(vault_dir)
+        Self {
+            source: EngineContentMeasurementSource::CanonicalCpuExplicitVault,
+            min_learned_lenses: DEFAULT_GATE_PANEL_LENSES,
+            min_association_families: ENGINE_CONTENT_MIN_ASSOCIATION_FAMILIES,
+        }
     }
 
     pub fn from_panel_vault(vault_dir: impl Into<PathBuf>) -> Self {
@@ -160,6 +160,16 @@ impl EngineContentMeasurementConfig {
 
     fn load_state(&self) -> Result<(Arc<VaultPanelState>, String), EngineCalyxContentError> {
         match &self.source {
+            EngineContentMeasurementSource::CanonicalCpuExplicitVault => {
+                let vault_dir = resolve_engine_content_panel_vault().map_err(|error| {
+                    measurement_failed("canonical_calyx_path", error.to_string())
+                })?;
+                let state = load_cpu_explicit_panel_state(&vault_dir)?;
+                Ok((
+                    Arc::new(state),
+                    format!("vault_cpu_explicit:{}", normalized_path(&vault_dir)),
+                ))
+            }
             EngineContentMeasurementSource::Vault(vault_dir) => {
                 let state = load_vault_panel_state(vault_dir).map_err(|error| {
                     measurement_failed(
@@ -192,6 +202,9 @@ impl EngineContentMeasurementConfig {
 
     fn source_label(&self) -> String {
         match &self.source {
+            EngineContentMeasurementSource::CanonicalCpuExplicitVault => {
+                format!("canonical_vault_index:{ENGINE_CONTENT_PANEL_VAULT_NAME}")
+            }
             EngineContentMeasurementSource::Vault(vault_dir) => {
                 format!("vault:{}", normalized_path(vault_dir))
             }

@@ -1,9 +1,9 @@
 [CmdletBinding()]
 param(
     [string]$RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path,
-    [string]$CalyxHome = "C:\calyx",
-    [string]$VaultPath = "C:\calyx\vaults\01KW55180E4DJ22F61AYQRNZS3",
-    [string]$RegistryPath = "C:\calyx\lenses\registry.json",
+    [string]$CalyxHome = (Join-Path $PSScriptRoot "..\Calyx"),
+    [string]$VaultPath = "",
+    [string]$RegistryPath = "",
     [int]$VramBudgetMiB = 28672
 )
 
@@ -11,8 +11,18 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 . (Join-Path $PSScriptRoot "Set-CalyxWindowsEnv.ps1") -CalyxHome $CalyxHome | Out-Host
+$CalyxHome = $env:CALYX_HOME
+if (-not $VaultPath) {
+    $VaultPath = Resolve-GameEditorEngineContentVault -CalyxHome $CalyxHome
+} else {
+    $VaultPath = Resolve-GameEditorCalyxPath -Path $VaultPath -Label "VaultPath" -Type Container
+}
+if (-not $RegistryPath) {
+    $RegistryPath = Join-Path $CalyxHome "lenses\registry.json"
+}
+$RegistryPath = Resolve-GameEditorCalyxPath -Path $RegistryPath -Label "RegistryPath" -Type Leaf
 
-$calyxDir = Join-Path $RepoRoot "Calyx"
+$calyxDir = $env:CALYX_HOME
 $exe = Join-Path $calyxDir "target\debug\calyxd.exe"
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
     throw "ISSUE771_FSV_MISSING_BINARY: build calyxd first at $exe"
@@ -455,7 +465,7 @@ $stderrText = $daemonOutput.Stderr
 $report = [ordered]@{
     issue = 771
     timestamp = (Get-Date).ToUniversalTime().ToString("o")
-    source_of_truth = "live Windows calyxd.exe process on loopback, length-prefixed MCP TCP frames, C:\calyx vault/index bytes, C:\calyx\lenses\registry.json bytes, health JSON, and /metrics HTTP readback"
+    source_of_truth = "live Windows calyxd.exe process on loopback, length-prefixed MCP TCP frames, $CalyxHome vault/index and lens registry bytes, health JSON, and /metrics HTTP readback"
     fsv_root = $fsvRoot
     happy = $happy
     edges = [ordered]@{

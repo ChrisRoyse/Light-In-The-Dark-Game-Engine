@@ -9,6 +9,7 @@ use litd_editor::{
     history::stable_fingerprint,
     mcp_tools::{call_engine_calyx_mcp_tool, default_structured_intelligence_mcp_surface_manifest},
 };
+use litd_engine::calyx_paths::canonical_gameeditor_calyx_root;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -38,7 +39,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         fs::create_dir_all(parent)?;
     }
 
-    let calyx_home = fsv_root.join("calyx-home");
+    let calyx_home =
+        canonical_gameeditor_calyx_root()?.join("tmp/fsv/issue1420-editor-intelligence-surfaces");
     let aster_dir = fsv_root.join("editor-intelligence-aster");
     let _ = fs::remove_dir_all(&calyx_home);
     let _ = fs::remove_dir_all(&aster_dir);
@@ -98,6 +100,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err(format!("artifact readback mismatch at {}", artifact_path.display()).into());
     }
     let recorded = fsv_run.record_json_file(&artifact_path)?;
+    drop(_home);
+    fs::remove_dir_all(&calyx_home)?;
     println!(
         "{}",
         json!({

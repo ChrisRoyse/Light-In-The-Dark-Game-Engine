@@ -1,5 +1,7 @@
 # Calyx Doctrine — the canonical, binding charter
 
+> **GameEditor integration override (binding 2026-07-09):** this vendored Calyx source and all GameEditor Calyx runtime state are operated only beneath `C:\code\GameEditor\Calyx`. Instructions below that select or mutate `C:\code\Calyx-Dev`, another checkout/home, or aiwonder are upstream historical context and MUST NOT be followed for GameEditor. aiwonder is read-only reference material. GameEditor authority is #780, #800, and #1503.
+
 > **This document overrides every other doc in this project.** If any PRD, code comment, agent, or instruction conflicts with it, this wins. Read it first, every session. It is the backbone.
 
 ## §0 — The cardinal rule

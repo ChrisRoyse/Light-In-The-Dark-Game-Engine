@@ -228,6 +228,7 @@ fn tool_payload(response: &JsonRpcResponse) -> Value {
 #[cfg(feature = "calyx-live-calls")]
 struct EnvGuard {
     old: Option<std::ffi::OsString>,
+    home: std::path::PathBuf,
     _lock: std::sync::MutexGuard<'static, ()>,
 }
 
@@ -238,8 +239,11 @@ impl EnvGuard {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let old = std::env::var_os("CALYX_HOME");
-        let home =
-            std::env::temp_dir().join(format!("litd-calyx-surface-{name}-{}", std::process::id()));
+        let home = litd_engine::calyx_paths::canonical_gameeditor_calyx_root()
+            .unwrap()
+            .join("tmp")
+            .join("tests")
+            .join(format!("litd-calyx-surface-{name}-{}", std::process::id()));
         if home.exists() {
             std::fs::remove_dir_all(&home).unwrap();
         }
@@ -247,7 +251,11 @@ impl EnvGuard {
         unsafe {
             std::env::set_var("CALYX_HOME", &home);
         }
-        Self { old, _lock: lock }
+        Self {
+            old,
+            home,
+            _lock: lock,
+        }
     }
 }
 
@@ -260,6 +268,7 @@ impl Drop for EnvGuard {
                 None => std::env::remove_var("CALYX_HOME"),
             }
         }
+        std::fs::remove_dir_all(&self.home).ok();
     }
 }
 

@@ -21,6 +21,7 @@ use litd_editor::{
         call_calyx_mcp_tool_when_available, probe_calyx_availability,
     },
 };
+use litd_engine::calyx_paths::canonical_gameeditor_calyx_root;
 use serde_json::{Value, json};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -31,8 +32,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "manual",
     )?;
     reset_root(&root)?;
+    let calyx_fsv_root =
+        canonical_gameeditor_calyx_root()?.join("tmp/fsv/issue701-offline-degradation");
+    if calyx_fsv_root.exists() {
+        fs::remove_dir_all(&calyx_fsv_root)?;
+    }
+    fs::create_dir_all(&calyx_fsv_root)?;
 
-    let missing_home = root.join("missing-calyx-home");
+    let missing_home = calyx_fsv_root.join("missing-calyx-home");
     let offline_probe = CalyxAvailabilityProbe::local_home("issue701-offline", &missing_home);
     let offline_panel = build_calyx_feature_panel("issue701.ai", "Issue 701 AI", &offline_probe)?;
     if offline_panel.enabled || offline_panel.reason_code != CALYX_HOME_NOT_DIRECTORY {
@@ -55,10 +62,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("offline AI action did not fail closed without document mutation".into());
     }
 
-    let flap = flap_edge(&root)?;
-    let hard_down = hard_down_edge(&root)?;
-    let timeout = timeout_edge(&root)?;
-    let reconnect = reconnect_edge(&root)?;
+    let flap = flap_edge(&calyx_fsv_root)?;
+    let hard_down = hard_down_edge(&calyx_fsv_root)?;
+    let timeout = timeout_edge(&calyx_fsv_root)?;
+    let reconnect = reconnect_edge(&calyx_fsv_root)?;
 
     let report_path = root.join("issue701-offline-degradation-fsv.json");
     let report = json!({
@@ -93,6 +100,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if disk != report {
         return Err("issue701 report readback mismatch".into());
     }
+    fs::remove_dir_all(&calyx_fsv_root)?;
     println!(
         "ISSUE701_OFFLINE_DEGRADATION_FSV report={} sha256={} unit_toml_sha256={} document_fingerprint={}",
         written.path.display(),

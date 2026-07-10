@@ -1,5 +1,7 @@
 # THE CALYX AI CODING AGENT DOCTRINE
 
+> **GameEditor integration override (binding 2026-07-09):** use only `C:\code\GameEditor\Calyx` for this vendored source and all local Calyx state. Do not select, create, sync, or mutate `C:\code\Calyx-Dev`, another Calyx checkout/home, or aiwonder while working in GameEditor; aiwonder is read-only reference material. Conflicting paths and repo-control instructions below are upstream historical context. GameEditor authority is #780, #800, and #1503.
+
 **For:** any AI agent (including Synapse-driven Claude `cldy` / Codex `codex --yolo` workers) writing, reviewing, debugging, hardening, verifying, or shipping **Calyx** — the universal, association-native, self-optimizing database that bakes in the Royse Calculus of Association.
 **Reading mode:** reference — grep the section, then act. Density beats brevity.
 **Status:** this doc **operationalizes** `docs/dbprdplans/DOCTRINE.md`; it never overrides it. Binding order: **`DOCTRINE.md` (canonical charter) → this doc → the PRD set (`docs/dbprdplans/`) → the implementation plan (`docs/implementation/`)**. Where this conflicts with `DOCTRINE.md`, the charter wins; where it conflicts with any *other* instruction, this wins. Companion protocols: `docs2/modulateprompt.md` (≤500-line modularization) and `docs2/compressionprompt.md` (writing density).

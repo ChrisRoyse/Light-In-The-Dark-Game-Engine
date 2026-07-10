@@ -5,8 +5,9 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "CalyxCanonicalPaths.ps1")
 
-$calyxDir = Join-Path $RepoRoot "Calyx"
+$calyxDir = Get-GameEditorCanonicalCalyxHome
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $fsvRoot = Join-Path $RepoRoot "target\fsv\issue703_calyx_observability\$stamp"
 New-Item -ItemType Directory -Force -Path $fsvRoot | Out-Null
@@ -109,8 +110,8 @@ if ($completed.Stderr -notmatch "CALYX_DAEMON_MCP_REQUEST_ERROR" -or
     throw "ISSUE703_FSV_MISSING_ERROR_LOG_CODE"
 }
 
-$alertsPath = Join-Path $RepoRoot "Calyx\infra\aiwonder\alertmanager\calyx-alerts.yml"
-$alertTestPath = Join-Path $RepoRoot "Calyx\infra\aiwonder\alertmanager\calyx-alerts.test.yml"
+$alertsPath = Join-Path $calyxDir "infra\aiwonder\alertmanager\calyx-alerts.yml"
+$alertTestPath = Join-Path $calyxDir "infra\aiwonder\alertmanager\calyx-alerts.test.yml"
 $alertsText = Get-Content -LiteralPath $alertsPath -Raw
 $alertTestText = Get-Content -LiteralPath $alertTestPath -Raw
 foreach ($required in @(

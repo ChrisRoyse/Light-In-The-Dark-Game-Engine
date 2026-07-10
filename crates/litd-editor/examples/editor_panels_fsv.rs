@@ -6,6 +6,7 @@ use litd_editor::panels::{
 };
 use litd_engine::{
     EngineError,
+    calyx_paths::{canonical_gameeditor_calyx_root, validate_existing_gameeditor_calyx_path},
     ecs::{Entity, World},
     math::{Transform, Vec3},
     reflection::{FieldDescriptor, ReflectType, ReflectedTypeKind, TypeDescriptor},
@@ -78,7 +79,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         faction: "Dawnward".to_string(),
     };
     let inspector = build_reflection_inspector(knight, "Unit_Knight_Captain", &unit)?;
-    let calyx_paths = calyx_object_paths();
+    let calyx_paths = calyx_object_paths()?;
     let content_browser =
         build_calyx_content_browser_from_paths("knight fire blade", &calyx_paths)?;
 
@@ -190,16 +191,24 @@ fn env_path(name: &str, default_path: &str) -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from(default_path))
 }
 
-fn calyx_object_paths() -> Vec<PathBuf> {
-    env::var("LITD_EDITOR_PANELS_CALYX_OBJECTS")
-        .ok()
-        .map(|value| value.split(';').map(PathBuf::from).collect())
-        .unwrap_or_else(|| {
+fn calyx_object_paths() -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
+    let paths = match env::var("LITD_EDITOR_PANELS_CALYX_OBJECTS") {
+        Ok(value) => value.split(';').map(PathBuf::from).collect(),
+        Err(_) => {
+            let root = canonical_gameeditor_calyx_root()?;
             vec![
-                PathBuf::from("C:/calyx/panels/a38-bundles/objects/c59a0b53aaf0d1b8c8908381c112eb135515fb75f3f737caf080e51f37edf7a1.json"),
-                PathBuf::from("C:/calyx/panels/a38-bundles/objects/9763af8e7bd84ed4530eda20c095379147c5c9ffe5e1e1c544544fdd264e7dbf.json"),
+                root.join("panels/a38-bundles/objects/c59a0b53aaf0d1b8c8908381c112eb135515fb75f3f737caf080e51f37edf7a1.json"),
+                root.join("panels/a38-bundles/objects/9763af8e7bd84ed4530eda20c095379147c5c9ffe5e1e1c544544fdd264e7dbf.json"),
             ]
+        }
+    };
+    paths
+        .into_iter()
+        .map(|path| {
+            validate_existing_gameeditor_calyx_path(&path, "editor panel Calyx object")
+                .map_err(Into::into)
         })
+        .collect()
 }
 
 fn hierarchy_order(snapshot: &EditorPanelsSnapshot) -> String {

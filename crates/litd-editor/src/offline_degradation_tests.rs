@@ -47,6 +47,26 @@ fn readable_local_home_reenables_calyx_features() {
     assert!(readback.home_is_dir);
     assert!(readback.home_readable);
     assert!(readback.tool_count >= 3);
+    std::fs::remove_dir_all(home).unwrap();
+}
+
+#[test]
+fn outside_calyx_home_fails_closed_before_tool_dispatch() {
+    let outside = std::path::Path::new(r"C:\code\GameEditor\scripts");
+    let probe = CalyxAvailabilityProbe::local_home("issue1503-outside-home", outside);
+
+    let readback = probe_calyx_availability(&probe).unwrap();
+
+    assert!(!readback.available);
+    assert_eq!(
+        readback.reason_code,
+        litd_engine::calyx_paths::CALYX_PATH_OUTSIDE_ROOT
+    );
+    assert!(
+        readback
+            .reason
+            .contains("outside canonical GameEditor Calyx root")
+    );
 }
 
 #[test]
@@ -88,17 +108,21 @@ fn endpoint_probe_distinguishes_hard_down_from_timeout() {
     assert!(!timeout_readback.available);
     assert_eq!(timeout_readback.reason_code, CALYX_ENDPOINT_TIMEOUT);
     assert_eq!(timeout_readback.endpoint.as_ref().unwrap().connected, true);
+    std::fs::remove_dir_all(home).unwrap();
 }
 
 fn temp_path(name: &str) -> std::path::PathBuf {
-    std::env::temp_dir().join(format!(
-        "litd-{name}-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ))
+    litd_engine::calyx_paths::canonical_gameeditor_calyx_root()
+        .unwrap()
+        .join("tmp")
+        .join(format!(
+            "litd-{name}-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ))
 }
 
 struct EnvGuard {

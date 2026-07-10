@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$CalyxHome = "C:\calyx",
+    [string]$CalyxHome = (Join-Path $PSScriptRoot "..\Calyx"),
 
     [string]$CudaRoot = "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.3",
 
@@ -13,6 +13,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "CalyxCanonicalPaths.ps1")
 $isNativeWindows = [System.Runtime.InteropServices.RuntimeInformation]::IsOSPlatform(
     [System.Runtime.InteropServices.OSPlatform]::Windows
 )
@@ -107,11 +108,11 @@ function Add-MsvcClOption {
     }
 }
 
-$calyxHomeResolved = Resolve-RequiredPath -Path $CalyxHome -Label "CalyxHome" -Type Container
+$calyxHomeResolved = Resolve-GameEditorCalyxHome -Path $CalyxHome
 if (-not $OrtVenv) {
     $OrtVenv = Join-Path $calyxHomeResolved "ort-gpu-venv"
 }
-$ortVenvResolved = Resolve-RequiredPath -Path $OrtVenv -Label "OrtVenv" -Type Container
+$ortVenvResolved = Resolve-GameEditorCalyxPath -Path $OrtVenv -Label "OrtVenv" -Type Container
 $cudaRootResolved = Resolve-RequiredPath -Path $CudaRoot -Label "CudaRoot" -Type Container
 $ortCapi = Resolve-RequiredPath -Path (Join-Path $ortVenvResolved "Lib\site-packages\onnxruntime\capi") -Label "ONNX Runtime capi" -Type Container
 $ortDll = Resolve-RequiredPath -Path (Join-Path $ortCapi "onnxruntime.dll") -Label "ORT_DYLIB_PATH" -Type Leaf

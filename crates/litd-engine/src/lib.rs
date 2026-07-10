@@ -26,6 +26,7 @@ pub mod calyx_json_store;
 pub mod calyx_lowering;
 pub mod calyx_observability;
 mod calyx_observability_types;
+pub mod calyx_paths;
 pub mod calyx_persistence;
 pub mod calyx_runtime;
 pub mod calyx_semantic;

@@ -1,7 +1,4 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{fs, path::Path};
 
 use calyx_assay::{A37_DIVERSITY_GATE_PASSED, MIN_ASSAY_SAMPLES};
 use calyx_core::{Anchor, AnchorKind, AnchorValue};
@@ -10,8 +7,8 @@ use litd_engine::{
     calyx_content::{
         EngineCalyxContentError, EngineCalyxContentStore, EngineContentA37AdmissionRef,
         EngineContentKind, EngineContentMeasurementConfig, EngineContentRecord,
-        EngineContentSource, read_engine_content_assay, store_engine_content_assay,
-        store_engine_content_assay_with_a37_admission,
+        EngineContentSource, read_engine_content_assay, resolve_engine_content_panel_vault,
+        store_engine_content_assay, store_engine_content_assay_with_a37_admission,
     },
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
@@ -24,8 +21,6 @@ mod fixture;
 mod issue1479;
 #[path = "issue1456_engine_content_measurement_fsv/roster.rs"]
 mod roster;
-
-const REAL_PANEL_VAULT: &str = r"C:\calyx\vaults\01KW55180E4DJ22F61AYQRNZS3";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -41,7 +36,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn run_happy() -> Result<(), Box<dyn std::error::Error>> {
     let run = begin_issue_run("issue1456_engine_content_measurement")?;
     let vault_dir = run.run_dir().join("engine-aster-vault");
-    let real_panel_vault = PathBuf::from(REAL_PANEL_VAULT);
+    let real_panel_vault = resolve_engine_content_panel_vault()?;
     let registry_audit = audit_vault_registry_contracts(&real_panel_vault)?;
     if !registry_audit.valid {
         return Err("real panel registry contract audit failed".into());

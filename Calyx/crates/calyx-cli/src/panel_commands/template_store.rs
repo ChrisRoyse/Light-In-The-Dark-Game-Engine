@@ -16,7 +16,9 @@ pub(super) use super::template_model::{
     default_time_controls, id_for_loaded, lens_ref_from_catalog, object_bytes, template_error,
 };
 use crate::error::{CliError, CliResult};
-use crate::lens_commands::support::{prepare_manifest_runtime, register_prepared_manifest_runtime};
+use crate::lens_commands::support::{
+    prepare_manifest_runtime_for_template, register_prepared_manifest_runtime,
+};
 
 #[derive(Clone, Debug)]
 pub(super) struct TemplateLensProgress {
@@ -365,12 +367,13 @@ pub(super) fn register_template_lenses(
     registry: &mut Registry,
     template: &mut SavedPanelTemplate,
 ) -> CliResult<usize> {
-    register_template_lenses_with_progress(registry, template, None)
+    register_template_lenses_with_progress(registry, template, false, None)
 }
 
 pub(super) fn register_template_lenses_with_progress(
     registry: &mut Registry,
     template: &mut SavedPanelTemplate,
+    cpu_explicit: bool,
     progress: Option<&mut dyn FnMut(TemplateLensProgress) -> CliResult<()>>,
 ) -> CliResult<usize> {
     let mut progress = progress;
@@ -397,7 +400,7 @@ pub(super) fn register_template_lenses_with_progress(
                 "rebuild the template from the current frozen lens manifest",
             ));
         }
-        let prepared = prepare_manifest_runtime(spec)?;
+        let prepared = prepare_manifest_runtime_for_template(spec, cpu_explicit)?;
         let runtime_spec_lens_id = prepared.spec.lens_id();
         let runtime_lens_id = prepared.contract.lens_id();
         if let Some(existing) = registry.find_lens_by_spec_id(runtime_spec_lens_id) {

@@ -13,6 +13,27 @@ fn parse_create_vault_without_template() {
         Subcommand::CreateVault(CreateVaultArgs {
             name: "mydb".to_string(),
             panel_template: None,
+            cpu_explicit: false,
+        })
+    );
+}
+
+#[test]
+fn parse_create_vault_with_explicit_cpu_runtime() {
+    let parsed = parse(&tokens([
+        "create-vault",
+        "mydb",
+        "--panel-template",
+        "constellation-24",
+        "--cpu-explicit",
+    ]))
+    .unwrap();
+    assert_eq!(
+        parsed,
+        Subcommand::CreateVault(CreateVaultArgs {
+            name: "mydb".to_string(),
+            panel_template: Some("constellation-24".to_string()),
+            cpu_explicit: true,
         })
     );
 }
@@ -197,6 +218,7 @@ fn arb_subcommand() -> impl Strategy<Value = Subcommand> {
             Subcommand::CreateVault(CreateVaultArgs {
                 name,
                 panel_template: None,
+                cpu_explicit: false,
             })
         }),
         (safe_name(), safe_name()).prop_map(|(vault, name)| {

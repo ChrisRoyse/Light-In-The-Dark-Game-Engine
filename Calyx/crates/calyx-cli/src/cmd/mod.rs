@@ -110,6 +110,7 @@ pub(crate) enum Subcommand {
 pub(crate) struct CreateVaultArgs {
     pub name: String,
     pub panel_template: Option<String>,
+    pub cpu_explicit: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -330,6 +331,7 @@ fn parse_create_vault(rest: &[String]) -> CliResult<Subcommand> {
         .clone();
     validate_vault_name(&name)?;
     let mut panel_template = None;
+    let mut cpu_explicit = false;
     let mut idx = 1;
     while idx < rest.len() {
         match rest[idx].as_str() {
@@ -339,6 +341,7 @@ fn parse_create_vault(rest: &[String]) -> CliResult<Subcommand> {
                 validate_panel_template_name(value)?;
                 panel_template = Some(value.to_string());
             }
+            "--cpu-explicit" => cpu_explicit = true,
             other => {
                 return Err(CliError::usage(format!(
                     "unexpected create-vault flag {other}"
@@ -350,6 +353,7 @@ fn parse_create_vault(rest: &[String]) -> CliResult<Subcommand> {
     Ok(Subcommand::CreateVault(CreateVaultArgs {
         name,
         panel_template,
+        cpu_explicit,
     }))
 }
 

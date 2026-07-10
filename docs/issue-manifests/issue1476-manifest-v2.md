@@ -36,7 +36,7 @@ After #1476, #1459, #1458, #1453, #1467, #1456, and #1457, start #1455 unless li
 - [#800](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/800) - [DOCTRINE] Engineering & coding standards for AI agents — FSV-against-reality, no-workarounds, <500-line files, Synapse, research-first
 - [#777](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/777) - [DOCTRINE] Calyx usage in LitD — embedder diversity, provenance, grounding, FSV (READ FIRST, mirrors Calyx-Dev #863)
 - [#778](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/778) - [MANDATE] Multi-embedder testing is binding — ≥10 diverse lenses (A35/A36/A37); <10 or redundant fails closed (mirrors Calyx-Dev #787)
-- [#779](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/779) - [CONTEXT] Environment & ops — local Windows + RTX 5090, Calyx at C:\calyx, aiwonder source-of-truth
+- [#779](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/779) - [CONTEXT] Environment & ops - canonical Calyx root C:\code\GameEditor\Calyx
 - [#884](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/884) - [DOCTRINE] Storytelling is the #1 goal — build games that tell amazing stories and bring worlds to life
 - [#885](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/885) - [DOCTRINE] End-user experience — most fun/approachable builder ever; WC3-simple surface, deep underneath
 - [#915](https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues/915) - [DOCTRINE] The engine IS an MCP server — every capability is an agent-controllable MCP tool (CORE)

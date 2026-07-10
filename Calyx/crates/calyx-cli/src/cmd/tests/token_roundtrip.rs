@@ -15,7 +15,6 @@ mod typed_miner_tokens;
 use typed_miner_tokens::typed_association_miner_tokens;
 mod biomedical_tokens;
 use biomedical_tokens::biomedical_blindspot_audit_tokens;
-
 pub(super) fn subcommand_tokens(command: &Subcommand) -> Vec<String> {
     match command {
         Subcommand::CreateVault(args) => {
@@ -23,6 +22,7 @@ pub(super) fn subcommand_tokens(command: &Subcommand) -> Vec<String> {
             if let Some(template) = &args.panel_template {
                 out.extend(["--panel-template".to_string(), template.clone()]);
             }
+            out.extend(args.cpu_explicit.then(|| "--cpu-explicit".to_string()));
             out
         }
         Subcommand::AddLens(args) => {

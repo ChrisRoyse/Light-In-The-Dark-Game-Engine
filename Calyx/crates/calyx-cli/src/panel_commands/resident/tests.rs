@@ -15,7 +15,7 @@ fn resident_env_lock() -> std::sync::MutexGuard<'static, ()> {
 
 #[test]
 fn provided_home_does_not_evaluate_env_fallback() {
-    let home = PathBuf::from(r"C:\calyx");
+    let home = PathBuf::from(r"C:\code\GameEditor\Calyx");
     let resolved = resolve_home_with(Some(home.clone()), || {
         panic!("explicit --home must not read CALYX_HOME")
     })

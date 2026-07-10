@@ -12,6 +12,7 @@ use litd_editor::{
         default_engine_calyx_mcp_surface_manifest, readback_engine_calyx_mcp_tool_call,
     },
 };
+use litd_engine::calyx_paths::canonical_gameeditor_calyx_root;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -49,7 +50,7 @@ struct EdgeCase {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let (fsv_run, fsv_root) = litd_editor::fsv_support::artifact_dir_from_env(
+    let (fsv_run, _fsv_root) = litd_editor::fsv_support::artifact_dir_from_env(
         "LITD_CALYX_MCP_SURFACE_FSV_ROOT",
         "issue1201_calyx_mcp_surface",
         "manual",
@@ -63,7 +64,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let manifest = default_engine_calyx_mcp_surface_manifest()?;
     let report = build_engine_calyx_mcp_surface_report(&manifest)?;
-    let happy_home = fsv_root.join("happy-calyx-home");
+    let calyx_fsv_root =
+        canonical_gameeditor_calyx_root()?.join("tmp/fsv/issue1201-calyx-mcp-surface");
+    if calyx_fsv_root.exists() {
+        fs::remove_dir_all(&calyx_fsv_root)?;
+    }
+    fs::create_dir_all(&calyx_fsv_root)?;
+    let happy_home = calyx_fsv_root.join("happy-calyx-home");
     if happy_home.exists() {
         fs::remove_dir_all(&happy_home)?;
     }
@@ -95,7 +102,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let edge_cases = vec![
         invalid_arguments_edge()?,
-        missing_vault_edge(&fsv_root)?,
+        missing_vault_edge(&calyx_fsv_root)?,
         unknown_tool_edge()?,
     ];
     let fsv = CalyxMcpSurfaceFsv {
@@ -125,6 +132,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err(format!("artifact readback mismatch at {}", artifact_path.display()).into());
     }
     let report_readback = fsv_run.record_json_file(&artifact_path)?;
+    drop(_happy_env);
+    fs::remove_dir_all(&calyx_fsv_root)?;
     println!(
         "{}",
         json!({

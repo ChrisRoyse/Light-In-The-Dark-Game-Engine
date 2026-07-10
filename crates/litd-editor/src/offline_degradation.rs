@@ -9,7 +9,10 @@ use std::{
 };
 
 use calyx_mcp::JsonRpcResponse;
-use litd_engine::EngineError;
+use litd_engine::{
+    EngineError,
+    calyx_paths::{CALYX_PATH_MISSING, validate_gameeditor_calyx_home},
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -164,6 +167,24 @@ pub fn probe_calyx_availability(
     let home_exists = home.exists();
     let home_is_dir = home.is_dir();
     let home_readable = home_is_dir && fs::read_dir(&home).is_ok();
+    let home = match validate_gameeditor_calyx_home(&home) {
+        Ok(resolved) => resolved,
+        Err(error) if error.code == CALYX_PATH_MISSING => home,
+        Err(error) => {
+            return Ok(readback(
+                probe,
+                Some(home),
+                home_exists,
+                home_is_dir,
+                home_readable,
+                None,
+                manifest.tools.len(),
+                present,
+                error.code,
+                &format!("{error}; Calyx features are disabled"),
+            ));
+        }
+    };
     if !home_exists || !home_is_dir {
         return Ok(readback(
             probe,

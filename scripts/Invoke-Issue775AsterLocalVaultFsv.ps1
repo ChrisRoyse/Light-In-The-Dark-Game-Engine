@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path,
-    [string]$CalyxHome = "C:\calyx"
+    [string]$CalyxHome = (Join-Path $PSScriptRoot "..\Calyx")
 )
 
 Set-StrictMode -Version Latest
@@ -25,7 +25,7 @@ $env:CALYX_COLD_PATH = $runCold
 $env:CALYX_FSV_ROOT = $fsvRoot
 
 $env:CALYX_ISSUE775_MISSING_COLD_PATH = Join-Path $fsvRoot "missing-cold-root"
-$calyxDir = Join-Path $RepoRoot "Calyx"
+$calyxDir = $env:CALYX_HOME
 
 function Invoke-CapturedCommand {
     param(

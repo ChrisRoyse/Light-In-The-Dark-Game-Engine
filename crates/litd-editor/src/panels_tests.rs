@@ -117,7 +117,7 @@ fn label(entity: Entity, label: &str) -> EntityLabel {
 
 fn calyx_panel(name: &str, lens_count: usize) -> CalyxPanelObject {
     CalyxPanelObject {
-        source_path: format!("C:/calyx/{name}.json"),
+        source_path: format!("C:/code/GameEditor/Calyx/test-fixtures/{name}.json"),
         schema_version: 1,
         name: name.to_string(),
         base_template: CalyxBaseTemplate {
@@ -128,7 +128,7 @@ fn calyx_panel(name: &str, lens_count: usize) -> CalyxPanelObject {
             a37_status: "gate_passed".to_string(),
         },
         registry_ref: CalyxRegistryRef {
-            path: "/home/croyse/calyx/lenses/registry.json".to_string(),
+            path: "C:/code/GameEditor/Calyx/lenses/registry.json".to_string(),
             sha256_hex: "abc123".to_string(),
             size_bytes: 123,
             lens_count,

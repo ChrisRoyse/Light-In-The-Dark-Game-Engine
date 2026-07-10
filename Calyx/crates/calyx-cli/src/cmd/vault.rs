@@ -42,6 +42,7 @@ struct CreateVaultReport {
     vault_id: String,
     name: String,
     panel_template: String,
+    runtime_provider: &'static str,
     template_source: String,
     content_lens_count: usize,
     registered_lenses_added: usize,
@@ -116,7 +117,7 @@ fn create_vault(args: CreateVaultArgs) -> CliResult {
         )));
     }
 
-    let prepared = prepare_vault_panel(&home, template)?;
+    let prepared = prepare_vault_panel(&home, template, args.cpu_explicit)?;
     let vault_id = VaultId::from_ulid(Ulid::new());
     let relative = format!("vaults/{vault_id}");
     let vault_dir = home.join(&relative);
@@ -152,6 +153,11 @@ fn create_vault(args: CreateVaultArgs) -> CliResult {
         vault_id: vault_id.to_string(),
         name: args.name,
         panel_template: template.to_string(),
+        runtime_provider: if args.cpu_explicit {
+            "cpu_explicit,no_cuda"
+        } else {
+            "template_default"
+        },
         template_source: prepared.template_source,
         content_lens_count: prepared.content_lens_count,
         registered_lenses_added: prepared.registered_lenses_added,
@@ -314,7 +320,11 @@ fn builtin_panel_template(name: &str) -> CliResult<PanelTemplate> {
     })
 }
 
-fn prepare_vault_panel(home: &Path, template: &str) -> CliResult<PreparedVaultPanel> {
+fn prepare_vault_panel(
+    home: &Path,
+    template: &str,
+    cpu_explicit: bool,
+) -> CliResult<PreparedVaultPanel> {
     if super::PANEL_TEMPLATES.contains(&template) {
         let materialized =
             materialize_panel_template(&builtin_panel_template(template)?, now_ms())?;
@@ -330,7 +340,7 @@ fn prepare_vault_panel(home: &Path, template: &str) -> CliResult<PreparedVaultPa
         });
     }
 
-    match build_saved_template_panel(home, template, now_ms()) {
+    match build_saved_template_panel(home, template, now_ms(), cpu_explicit) {
         Ok(saved) => Ok(PreparedVaultPanel {
             panel: saved.panel,
             registry: saved.registry,
