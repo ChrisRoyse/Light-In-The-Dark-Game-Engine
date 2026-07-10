@@ -68,6 +68,9 @@ mod main_editor_status;
 #[cfg(test)]
 #[path = "main_editor_test_scenes.rs"]
 mod main_editor_test_scenes;
+#[cfg(test)]
+#[path = "main_editor_save_failure_fsv_tests.rs"]
+mod main_editor_save_failure_fsv_tests;
 #[path = "main_editor_top_bar.rs"]
 mod main_editor_top_bar;
 #[path = "main_editor_triggers.rs"]
@@ -83,6 +86,9 @@ mod main_editor_world_layers;
 
 use main_editor_ai_coauthor::AiCoAuthorRuntime;
 use main_editor_asset_entries::{AssetEntry, build_runtime_asset_entries};
+// validate_pixels_per_point is consumed by the (cfg(not(test))) egui renderer; the
+// re-export is unused only in the test build, so silence the test-only warning.
+#[cfg_attr(test, allow(unused_imports))]
 pub use main_editor_evidence::{logical_surface_size_from_physical, validate_pixels_per_point};
 pub use main_editor_evidence_model::EditorShellRuntimeEvidence;
 use main_editor_foliage_authoring::FoliageBrushUiState;
@@ -172,6 +178,10 @@ pub struct EditorShellRuntime {
     command_invocation_count: u32,
     last_command_id: String,
     last_command_source: String,
+    // Most recent command/action failure, surfaced to the status bar. Empty = no
+    // pending error. Cleared on the next successful command (#1489).
+    last_command_error: String,
+    command_error_count: u32,
     moderation_last_action: String,
     moderation_report_count: usize,
     moderation_state_path: String,
@@ -221,6 +231,27 @@ impl EditorShellRuntime {
     pub fn new(width: u32, height: u32) -> Result<Self, EngineError> {
         let report = default_scene_report_for_tests()?;
         Self::new_with_world_scene_report(width as f32, height as f32, &report)
+    }
+
+    /// Read the persisted shell-state JSON bytes back from the Calyx Aster vault that
+    /// backs this runtime. The shell state migrated from a flat JSON file to an Aster
+    /// vault directory; tests must read it through the vault API, not `fs::read_to_string`
+    /// on the directory (which fails with PermissionDenied). Source-of-truth reader for
+    /// editor UI FSV tests.
+    #[cfg(test)]
+    pub(crate) fn persisted_shell_state_bytes(&self) -> Vec<u8> {
+        litd_editor::editor_state_store::EditorStateStore::new(std::path::PathBuf::from(
+            self.shell_state.path_display(),
+        ))
+        .read_shell_state()
+        .expect("read shell state from Aster vault")
+        .expect("shell state must exist in the Aster vault")
+    }
+
+    #[cfg(test)]
+    pub(crate) fn persisted_shell_state_json(&self) -> serde_json::Value {
+        serde_json::from_slice(&self.persisted_shell_state_bytes())
+            .expect("persisted shell state must parse as JSON")
     }
 
     pub fn new_with_world_scene_report(
@@ -309,6 +340,8 @@ impl EditorShellRuntime {
             command_invocation_count: 0,
             last_command_id: "none".to_string(),
             last_command_source: "none".to_string(),
+            last_command_error: String::new(),
+            command_error_count: 0,
             moderation_last_action: "none".to_string(),
             moderation_report_count: 0,
             moderation_state_path: String::new(),

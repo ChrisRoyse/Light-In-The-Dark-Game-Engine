@@ -197,22 +197,61 @@ impl EditorShellRuntime {
         source: &'static str,
     ) -> Result<EditorCommandOutcome, EngineError> {
         let Some(command) = self.command_registry.get(command_id).cloned() else {
+            // A hotkey/palette binding that resolves to no registered command is a real
+            // misconfiguration, not user typo noise: surface it so a stale binding does
+            // not silently no-op (#1489). The `known: false` return is preserved for
+            // callers that branch on it.
             tracing::warn!(command_id, source, "unknown editor command ignored");
+            self.record_command_error(
+                command_id,
+                source,
+                format_args!("no command is registered for id '{command_id}'"),
+            );
             return Ok(EditorCommandOutcome {
                 known: false,
                 command_id: command_id.to_string(),
                 source: source.to_string(),
             });
         };
-        self.execute_known_command(command_id)?;
+        if let Err(error) = self.execute_known_command(command_id) {
+            self.record_command_error(command_id, source, format_args!("{error}"));
+            return Err(error);
+        }
         self.command_invocation_count = self.command_invocation_count.saturating_add(1);
         self.last_command_id = command.command_id;
         self.last_command_source = source.to_string();
+        self.clear_command_error();
         Ok(EditorCommandOutcome {
             known: true,
             command_id: command_id.to_string(),
             source: source.to_string(),
         })
+    }
+
+    /// Record a command/action failure for the status bar. `source` names the entry
+    /// point (hotkey, palette, top_bar, panel, ...). Kept alongside `tracing::error!`
+    /// so the failure is both logged and user-visible (#1489, #800 §4).
+    pub(crate) fn record_command_error(
+        &mut self,
+        command_id: &str,
+        source: &str,
+        reason: std::fmt::Arguments<'_>,
+    ) {
+        self.last_command_error = format!("{command_id} ({source}): {reason}");
+        self.command_error_count = self.command_error_count.saturating_add(1);
+    }
+
+    pub(crate) fn clear_command_error(&mut self) {
+        self.last_command_error.clear();
+    }
+
+    pub(crate) fn last_command_error_message(&self) -> Option<&str> {
+        let trimmed = self.last_command_error.trim();
+        if trimmed.is_empty() {
+            None
+        } else {
+            Some(self.last_command_error.as_str())
+        }
     }
 
     #[cfg(test)]

@@ -244,9 +244,15 @@ impl EditorShellRuntime {
         if toggle == WorldLayerToggle::LockToGameCamera && visible {
             self.snap_to_game_camera()?;
         }
-        self.world_layers.set_enabled(toggle, visible);
+        // Save-then-commit (#1489): persist the target layers first and only flip the
+        // in-memory copy once the durable write succeeds, so a failed save leaves the
+        // UI checkbox and disk agreeing on the old value instead of silently diverging.
+        let mut next_layers = self.world_layers;
+        next_layers.set_enabled(toggle, visible);
         self.shell_state
-            .save_plan_with_world_layers(&self.plan, self.world_layers)
+            .save_plan_with_world_layers(&self.plan, next_layers)?;
+        self.world_layers = next_layers;
+        Ok(())
     }
 
     #[cfg(test)]

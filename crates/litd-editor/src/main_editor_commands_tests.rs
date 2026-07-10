@@ -13,13 +13,12 @@ fn state_path(runtime: &EditorShellRuntime) -> PathBuf {
 }
 
 fn read_state(runtime: &EditorShellRuntime) -> serde_json::Value {
-    let path = state_path(runtime);
-    let text = fs::read_to_string(&path).expect("shell-state source of truth must exist");
-    serde_json::from_str(&text).expect("shell-state source of truth must parse")
+    runtime.persisted_shell_state_json()
 }
 
 fn read_state_text(runtime: &EditorShellRuntime) -> String {
-    fs::read_to_string(state_path(runtime)).expect("shell-state source of truth must exist")
+    String::from_utf8(runtime.persisted_shell_state_bytes())
+        .expect("shell-state source of truth must be valid UTF-8")
 }
 
 fn active_mode(state: &serde_json::Value) -> &serde_json::Value {
@@ -255,7 +254,7 @@ fn issue1296_palette_enter_fsv_writes_physical_readback() {
 fn unknown_command_is_noop_with_identical_state_file() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
     let path = state_path(&runtime);
-    let before = fs::read_to_string(&path).unwrap();
+    let before = runtime.persisted_shell_state_bytes();
     println!(
         "issue1217 unknown before path={} bytes={}",
         path.display(),
@@ -265,7 +264,7 @@ fn unknown_command_is_noop_with_identical_state_file() {
     let outcome = runtime
         .invoke_editor_command_by_id("editor.command.missing", "palette")
         .unwrap();
-    let after = fs::read_to_string(&path).unwrap();
+    let after = runtime.persisted_shell_state_bytes();
     println!(
         "issue1217 unknown after known={} bytes={} invocations={}",
         outcome.known,
@@ -345,7 +344,11 @@ fn conflicting_persisted_keybindings_fail_loud_before_load() {
         .expect("default VFX keybinding must exist");
     vfx["key_chord"] =
         serde_json::json!({"key": "F", "command": false, "shift": false, "alt": false});
-    fs::write(&path, serde_json::to_string_pretty(&state).unwrap()).unwrap();
+    // Write the mutated state back through the Aster vault (the shell state is a vault
+    // directory, not a flat file), then reload to prove the conflict fails loud (#1489).
+    litd_editor::editor_state_store::EditorStateStore::new(path.clone())
+        .put_shell_state(serde_json::to_string_pretty(&state).unwrap().as_bytes())
+        .unwrap();
     println!(
         "issue1217 conflict before_load path={} bindings={}",
         path.display(),
@@ -365,19 +368,18 @@ fn conflicting_persisted_keybindings_fail_loud_before_load() {
         }
         other => panic!("expected keybinding conflict failure, got {other:?}"),
     }
-    let _ = fs::remove_file(path);
+    let _ = fs::remove_dir_all(path);
 }
 
 #[test]
 fn palette_open_command_is_registered_and_does_not_write_shell_state() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
-    let path = state_path(&runtime);
-    let before = fs::read_to_string(&path).unwrap();
+    let before = runtime.persisted_shell_state_bytes();
 
     let outcome = runtime
         .invoke_editor_keybinding(&EditorKeyChord::command("K"))
         .unwrap();
-    let after = fs::read_to_string(&path).unwrap();
+    let after = runtime.persisted_shell_state_bytes();
     println!(
         "issue1217 open_palette command={} open={} bytes_before={} bytes_after={}",
         outcome.command_id,

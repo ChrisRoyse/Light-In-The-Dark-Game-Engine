@@ -150,15 +150,29 @@ impl EditorShellRuntime {
             return Ok(false);
         }
         self.plan.viewport.camera = next;
-        self.plan.validate()?;
-        self.shell_state.save_plan(&self.plan)?;
+        if let Err(error) = self.plan.validate() {
+            self.plan.viewport.camera = before;
+            return Err(error);
+        }
+        if let Err(error) = self.shell_state.save_plan(&self.plan) {
+            self.plan.viewport.camera = before;
+            return Err(error);
+        }
         Ok(true)
     }
 
     pub(super) fn save_world_view_camera_bookmark(&mut self, slot: u8) -> Result<(), EngineError> {
+        // Optimistically insert the bookmark (save_plan serializes the in-memory store),
+        // then roll it back if the persist fails so a "saved" bookmark can't linger in
+        // memory while disk keeps the old value and vanish on restart (#1489).
+        let snapshot = self.shell_state.camera_bookmarks_snapshot();
         self.shell_state
             .save_camera_bookmark(slot, self.plan.viewport.camera)?;
-        self.shell_state.save_plan(&self.plan)
+        if let Err(error) = self.shell_state.save_plan(&self.plan) {
+            self.shell_state.restore_camera_bookmarks(snapshot);
+            return Err(error);
+        }
+        Ok(())
     }
 
     pub(super) fn restore_world_view_camera_bookmark(
@@ -180,12 +194,19 @@ impl EditorShellRuntime {
                 "saved bookmark is outside the current world camera profile",
             );
         }
-        if self.plan.viewport.camera == bookmarked {
+        let before = self.plan.viewport.camera;
+        if before == bookmarked {
             return Ok(false);
         }
         self.plan.viewport.camera = bookmarked;
-        self.plan.validate()?;
-        self.shell_state.save_plan(&self.plan)?;
+        if let Err(error) = self.plan.validate() {
+            self.plan.viewport.camera = before;
+            return Err(error);
+        }
+        if let Err(error) = self.shell_state.save_plan(&self.plan) {
+            self.plan.viewport.camera = before;
+            return Err(error);
+        }
         Ok(true)
     }
 }

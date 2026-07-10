@@ -1,6 +1,6 @@
 use super::*;
 use std::time::{SystemTime, UNIX_EPOCH};
-use std::{env, fs, path::PathBuf};
+use std::{env, path::PathBuf};
 
 #[test]
 fn happy_path_generates_applies_reads_back_from_aster_and_supports_edit_undo() {
@@ -68,7 +68,13 @@ fn happy_path_generates_applies_reads_back_from_aster_and_supports_edit_undo() {
         undone.transactions.len()
     );
     assert!(undone.document.objects.is_empty());
-    assert!(fs::read(&state_path).unwrap().starts_with(b"{"));
+    // ai co-author state persists to the Aster vault only (save_state writes just the
+    // vault); the legacy JSON mirror is never written, so it must be absent -- proving
+    // the Aster source of truth with no side-store leak (#1489).
+    assert!(
+        !state_path.exists(),
+        "legacy JSON mirror must not be written; ai co-author state lives in the Aster vault"
+    );
 }
 
 #[test]

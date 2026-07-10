@@ -1,4 +1,4 @@
-use std::{fs, path::PathBuf};
+use std::path::PathBuf;
 
 use litd_engine::math::Vec3;
 
@@ -9,9 +9,7 @@ fn state_path(runtime: &EditorShellRuntime) -> PathBuf {
 }
 
 fn read_state(runtime: &EditorShellRuntime) -> serde_json::Value {
-    let path = state_path(runtime);
-    let text = fs::read_to_string(&path).expect("shell-state source of truth must exist");
-    serde_json::from_str(&text).expect("shell-state source of truth must parse")
+    runtime.persisted_shell_state_json()
 }
 
 fn camera_from_state(state: &serde_json::Value) -> &serde_json::Value {
@@ -166,7 +164,7 @@ fn empty_selection_frame_is_noop_with_identical_file_readback() {
     runtime.plan.gizmo.selected_entities = 0;
     runtime.plan.gizmo.pivot_world = Vec3::new(90.0, 0.0, 90.0);
     let path = state_path(&runtime);
-    let before = fs::read_to_string(&path).unwrap();
+    let before = runtime.persisted_shell_state_bytes();
     let before_camera = runtime.evidence().camera;
     println!(
         "issue1216 empty_frame before path={} camera={} bytes={}",
@@ -176,7 +174,7 @@ fn empty_selection_frame_is_noop_with_identical_file_readback() {
     );
 
     let changed = runtime.frame_selected_world_view_camera().unwrap();
-    let after = fs::read_to_string(&path).unwrap();
+    let after = runtime.persisted_shell_state_bytes();
     println!(
         "issue1216 empty_frame after changed={} camera={} bytes={}",
         changed,
@@ -193,7 +191,7 @@ fn empty_selection_frame_is_noop_with_identical_file_readback() {
 fn missing_bookmark_restore_fails_loud_without_mutating_shell_state() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
     let path = state_path(&runtime);
-    let before = fs::read_to_string(&path).unwrap();
+    let before = runtime.persisted_shell_state_bytes();
     let before_camera = runtime.plan.viewport.camera;
     println!(
         "issue1216 missing_bookmark before path={} camera={:?} bookmarks={}",
@@ -206,7 +204,7 @@ fn missing_bookmark_restore_fails_loud_without_mutating_shell_state() {
         .restore_world_view_camera_bookmark(4)
         .expect_err("missing bookmark restore must fail loud")
         .to_string();
-    let after = fs::read_to_string(&path).unwrap();
+    let after = runtime.persisted_shell_state_bytes();
     println!(
         "issue1216 missing_bookmark after error={} camera={:?} bytes={}",
         error,

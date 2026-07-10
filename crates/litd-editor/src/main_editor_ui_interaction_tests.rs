@@ -1,6 +1,19 @@
 use super::main_editor_world_layers::WorldLayerToggle;
 use super::*;
 
+/// Read the shell-state JSON back from the Aster vault at `vault_dir` (the
+/// `evidence().state_path`). The shell state is an Aster vault directory, not a flat
+/// file, so `fs::read_to_string` on it fails with PermissionDenied (#1489).
+fn read_shell_state_json(vault_dir: &str) -> serde_json::Value {
+    let bytes = litd_editor::editor_state_store::EditorStateStore::new(std::path::PathBuf::from(
+        vault_dir,
+    ))
+    .read_shell_state()
+    .expect("read shell state from Aster vault")
+    .expect("shell state must exist in the Aster vault");
+    serde_json::from_slice(&bytes).expect("shell state must parse as JSON")
+}
+
 #[test]
 fn minimap_center_click_recenters_camera_and_records_evidence() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
@@ -26,8 +39,7 @@ fn minimap_center_click_recenters_camera_and_records_evidence() {
             .camera
             .contains(&format!("target={:.1},0.0,{:.1}", expected[0], expected[1]))
     );
-    let state_text = std::fs::read_to_string(&evidence.state_path).unwrap();
-    let state_json: serde_json::Value = serde_json::from_str(&state_text).unwrap();
+    let state_json = read_shell_state_json(&evidence.state_path);
     println!(
         "minimap_click source_of_truth path={} camera={}",
         evidence.state_path, state_json["persistence"]["camera"]
@@ -42,8 +54,7 @@ fn minimap_center_click_recenters_camera_and_records_evidence() {
 fn world_view_camera_controls_clamp_and_persist_source_of_truth() {
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
     let before = runtime.evidence();
-    let before_text = std::fs::read_to_string(&before.state_path).unwrap();
-    let before_json: serde_json::Value = serde_json::from_str(&before_text).unwrap();
+    let before_json = read_shell_state_json(&before.state_path);
     println!(
         "camera_control before path={} camera={}",
         before.state_path, before_json["persistence"]["camera"]
@@ -57,8 +68,7 @@ fn world_view_camera_controls_clamp_and_persist_source_of_truth() {
         })
         .unwrap();
     let after = runtime.evidence();
-    let after_text = std::fs::read_to_string(&after.state_path).unwrap();
-    let after_json: serde_json::Value = serde_json::from_str(&after_text).unwrap();
+    let after_json = read_shell_state_json(&after.state_path);
     println!(
         "camera_control after path={} camera={}",
         after.state_path, after_json["persistence"]["camera"]
@@ -99,13 +109,23 @@ fn content_browser_asset_drop_persists_world_record_and_evidence() {
         .drop_content_browser_assets(&[selected], pos)
         .unwrap();
     let evidence = runtime.evidence();
-    let world_state_path = evidence
+    // The world-creation record migrated from a flat JSON file to an Aster vault; read
+    // it back through the vault API keyed by the document id (#1489).
+    let world_aster_dir = evidence
         .world_creation_store
-        .strip_prefix("json=")
-        .unwrap()
+        .strip_prefix("aster=")
+        .expect("world creation store must be an Aster vault")
         .to_string();
-    let state_text = std::fs::read_to_string(&world_state_path).unwrap();
-    let state_json: serde_json::Value = serde_json::from_str(&state_text).unwrap();
+    let record_readback = litd_editor::world_creation::read_world_record(
+        std::path::Path::new(&world_aster_dir),
+        &evidence.world_creation_document_id,
+    )
+    .unwrap()
+    .expect("world record must exist in the Aster vault");
+    let record =
+        litd_editor::world_creation::parse_world_record(&record_readback.bytes).unwrap();
+    let state_json = serde_json::to_value(&record).unwrap();
+    let state_text = serde_json::to_string(&state_json).unwrap();
     let shell_stats = format_shell_stats(&evidence);
     let placed = state_json["document"]["objects"]
         .as_object()
@@ -141,7 +161,7 @@ fn content_browser_asset_drop_persists_world_record_and_evidence() {
         evidence.asset_drop_count,
         evidence.asset_drop_preview,
         evidence.last_asset_drop,
-        world_state_path
+        world_aster_dir
     );
 }
 

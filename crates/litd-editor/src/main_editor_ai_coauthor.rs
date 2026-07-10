@@ -332,12 +332,19 @@ impl AiCoAuthorRuntime {
                 format!("applied object {object_id} disappeared before edit"),
             )
         })?;
-        let revision = object
-            .properties
-            .get("hand_edit_revision")
-            .and_then(|value| value.parse::<u32>().ok())
-            .unwrap_or(0)
-            .saturating_add(1);
+        // Absent revision = a fresh object (start at 0). A PRESENT but unparseable
+        // value is data corruption: fail loud instead of silently resetting the
+        // counter to 0 and losing edit-revision continuity (#1489, #800 §4).
+        let revision = match object.properties.get("hand_edit_revision") {
+            None => 0,
+            Some(value) => value.parse::<u32>().map_err(|error| {
+                ai_error(
+                    "hand_edit.revision",
+                    format!("hand_edit_revision property is corrupt ('{value}'): {error}"),
+                )
+            })?,
+        }
+        .saturating_add(1);
         object
             .properties
             .insert("display_name".to_string(), label.trim().to_string());

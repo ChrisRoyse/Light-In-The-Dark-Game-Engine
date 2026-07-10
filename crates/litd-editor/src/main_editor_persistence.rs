@@ -137,8 +137,10 @@ impl ShellStateStore {
         world_layers: WorldLayerVisibility,
         play_camera_rig: PlayCameraRig,
     ) -> Result<(), EngineError> {
-        self.world_layers = world_layers;
-        self.play_camera_rig = play_camera_rig;
+        // Persist FIRST, commit the in-memory copies only after the durable write
+        // succeeds (#1489). Assigning self.world_layers/play_camera_rig before the
+        // put_shell_state below meant a failed save left in-memory state ahead of disk
+        // with no rollback — the exact silent desync #800 §4 forbids.
         let persistence = persist_shell_state(plan)?;
         let record = ShellStateFile {
             schema_version: STATE_SCHEMA_VERSION,
@@ -156,6 +158,8 @@ impl ShellStateStore {
             }
         })?;
         self.state_store().put_shell_state(json.as_bytes())?;
+        self.world_layers = world_layers;
+        self.play_camera_rig = play_camera_rig;
         self.save_count = self.save_count.saturating_add(1);
         Ok(())
     }
@@ -199,6 +203,17 @@ impl ShellStateStore {
         camera: WorldViewCameraState,
     ) -> Result<(), EngineError> {
         save_world_view_camera_bookmark(&mut self.camera_bookmarks, slot, camera)
+    }
+
+    /// Snapshot the in-memory bookmark store so a caller can roll back an optimistic
+    /// mutation if the subsequent persist fails (#1489). `save_plan` serializes these
+    /// bookmarks, so they must be mutated before the save and reverted on failure.
+    pub fn camera_bookmarks_snapshot(&self) -> Vec<WorldViewCameraBookmark> {
+        self.camera_bookmarks.clone()
+    }
+
+    pub fn restore_camera_bookmarks(&mut self, snapshot: Vec<WorldViewCameraBookmark>) {
+        self.camera_bookmarks = snapshot;
     }
 
     pub fn restore_camera_bookmark(&self, slot: u8) -> Result<WorldViewCameraState, EngineError> {

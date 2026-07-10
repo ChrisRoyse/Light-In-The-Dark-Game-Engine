@@ -469,9 +469,13 @@ fn build_readback(
     let live_change_visible = resume
         .map(|value| value.live_change_visible)
         .unwrap_or(false);
+    // No resume readback means the play->editor->play round trip has not been
+    // exercised, so preservation is UNVERIFIED, not proven. Defaulting to true made
+    // the flag vacuously green and let assertions on it pass without a real round trip
+    // (#1489, #800 §4). Report false until a resume actually confirms the hash.
     let round_trip_preserves_play_state = resume
         .map(|value| value.preserved_paused_snapshot_hash == target.paused_snapshot_hash)
-        .unwrap_or(true)
+        .unwrap_or(false)
         && focus.selected_object_ids == [target.target_object_id.clone()];
     Ok(EditFromPlayReadback {
         schema: EDIT_FROM_PLAY_SCHEMA.to_string(),

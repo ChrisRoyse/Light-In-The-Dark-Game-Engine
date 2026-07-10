@@ -65,6 +65,9 @@ impl EditorShellRuntime {
                 compact_status_text(&vfx.last_error, 180)
             ));
         }
+        if let Some(error) = self.last_command_error_message() {
+            errors.push(format!("Command: {}", compact_status_text(error, 180)));
+        }
 
         if errors.is_empty() {
             return EditorStatusSummary {

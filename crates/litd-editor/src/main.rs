@@ -9,11 +9,8 @@
 #[cfg(not(test))]
 mod fail_loud;
 mod main_build_identity;
-#[cfg(not(test))]
 mod main_editor_assets;
-#[cfg(not(test))]
 mod main_editor_thumbnails;
-#[cfg(not(test))]
 mod main_editor_ui;
 #[cfg(not(test))]
 mod main_egui_minimap;
@@ -410,7 +407,13 @@ impl ApplicationHandler for EditorApp {
 fn main() -> ExitCode {
     let log_path = match litd_engine::init_file_logging("litd-editor") {
         Ok(path) => path,
-        Err(_) => return ExitCode::FAILURE,
+        Err(error) => {
+            // File logging is not up yet, so the tracing subscriber cannot carry this;
+            // stderr is the only channel left. Exiting silently here left operators with
+            // a FAILURE code and no cause (#1489, #800 §4).
+            eprintln!("litd-editor: failed to initialize file logging: {error}");
+            return ExitCode::FAILURE;
+        }
     };
     let build_identity = match BuildIdentity::current() {
         Ok(identity) => identity,
