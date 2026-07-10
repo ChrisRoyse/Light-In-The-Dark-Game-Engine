@@ -12,7 +12,6 @@ use litd_editor::{
 };
 use litd_engine::math::{Transform, Vec3};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let root = Path::new("target")
@@ -323,8 +322,5 @@ fn clean_dir(path: &Path) -> Result<(), Box<dyn Error>> {
 }
 
 fn sha256_file(path: &Path) -> Result<String, Box<dyn Error>> {
-    let bytes = fs::read(path)?;
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    Ok(format!("{:x}", hasher.finalize()))
+    Ok(litd_hash::sha256_hex(&fs::read(path)?))
 }

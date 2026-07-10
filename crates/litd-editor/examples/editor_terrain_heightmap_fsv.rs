@@ -13,7 +13,6 @@ use litd_editor::{
     },
 };
 use serde_json::json;
-use sha2::{Digest, Sha256};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -395,8 +394,5 @@ fn write_document_with_final_state(
 }
 
 fn file_sha256(path: &PathBuf) -> Result<String, Box<dyn std::error::Error>> {
-    let bytes = fs::read(path)?;
-    let mut hasher = Sha256::new();
-    hasher.update(&bytes);
-    Ok(format!("{:x}", hasher.finalize()))
+    Ok(litd_hash::sha256_hex(&fs::read(path)?))
 }

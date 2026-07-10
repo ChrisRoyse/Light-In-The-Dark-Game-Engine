@@ -416,8 +416,5 @@ fn reset_root(path: &Path) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn sha256(bytes: &[u8]) -> String {
-    use sha2::{Digest, Sha256};
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
+    litd_hash::sha256_hex(bytes)
 }

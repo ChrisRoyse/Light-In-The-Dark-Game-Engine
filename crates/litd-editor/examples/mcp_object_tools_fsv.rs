@@ -7,7 +7,6 @@ use litd_editor::mcp_object_tools::{
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct Issue919Fsv {
@@ -296,7 +295,5 @@ where
 }
 
 fn sha256_file(path: &std::path::Path) -> Result<String, Box<dyn std::error::Error>> {
-    let bytes = fs::read(path)?;
-    let digest = Sha256::digest(&bytes);
-    Ok(digest.iter().map(|byte| format!("{byte:02x}")).collect())
+    Ok(litd_hash::sha256_hex(&fs::read(path)?))
 }

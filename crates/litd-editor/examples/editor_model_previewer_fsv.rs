@@ -12,7 +12,6 @@ use litd_editor::{
     asset_vault::{AssetVaultCatalog, AssetVaultRecord},
     history::{stable_fingerprint, to_stable_ron},
 };
-use sha2::{Digest, Sha256};
 
 const ANIMATED_GLB: &str = "extracted/kenney/game-kit/mini-dungeon/Models/GLB_format/gate.glb";
 const REAL_AUDIO: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg";
@@ -391,10 +390,7 @@ fn validation_error_code(
 }
 
 fn file_sha256(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
-    let bytes = fs::read(path)?;
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    Ok(format!("{:x}", hasher.finalize()))
+    Ok(litd_hash::sha256_hex(&fs::read(path)?))
 }
 
 fn env_path(name: &str, default_path: &str) -> PathBuf {

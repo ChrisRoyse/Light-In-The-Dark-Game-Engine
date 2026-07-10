@@ -291,8 +291,5 @@ fn summary(
 }
 
 fn sha256(bytes: &[u8]) -> String {
-    use sha2::{Digest, Sha256};
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    format!("{:x}", hasher.finalize())
+    litd_hash::sha256_hex(bytes)
 }

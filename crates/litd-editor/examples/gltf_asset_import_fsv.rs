@@ -6,7 +6,6 @@ use litd_editor::{
     gltf_asset_import::{GltfAssetImportReceipt, import_gltf_asset_receipt},
 };
 use serde_json::json;
-use sha2::{Digest, Sha256};
 
 const MOUNTAINSIDE_GLTF: &str = "sources/polyhaven/models/mountainside/2k/mountainside_2k.gltf";
 const STAN_GLTF: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
@@ -296,8 +295,5 @@ fn write_document_with_final_state(
 }
 
 fn file_sha256(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
-    let bytes = fs::read(path)?;
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    Ok(format!("{:x}", hasher.finalize()))
+    Ok(litd_hash::sha256_hex(&fs::read(path)?))
 }

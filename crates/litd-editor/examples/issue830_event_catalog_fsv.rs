@@ -6,7 +6,6 @@ use litd_editor::trigger_event_catalog::{
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct Issue830Fsv {
@@ -169,6 +168,5 @@ fn file_state(path: &std::path::Path) -> Result<Value, Box<dyn std::error::Error
 }
 
 fn sha256_file(path: &std::path::Path) -> Result<String, Box<dyn std::error::Error>> {
-    let digest = Sha256::digest(fs::read(path)?);
-    Ok(digest.iter().map(|byte| format!("{byte:02x}")).collect())
+    Ok(litd_hash::sha256_hex(&fs::read(path)?))
 }

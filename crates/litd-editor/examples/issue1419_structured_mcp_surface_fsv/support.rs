@@ -8,7 +8,6 @@ use calyx_core::{CxId, VaultId, VaultStore};
 use litd_editor::history::stable_fingerprint;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 
 pub(super) fn first_base_readback(
     vault_path: &Path,
@@ -115,7 +114,7 @@ pub(super) fn read_json<T: for<'de> Deserialize<'de>>(
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
-    hex(&Sha256::digest(bytes))
+    litd_hash::sha256_hex(bytes)
 }
 
 fn hex(bytes: &[u8]) -> String {

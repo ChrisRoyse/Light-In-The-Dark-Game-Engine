@@ -6,7 +6,6 @@ use litd_editor::mcp_asset_tools::{
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 
 const SHA_A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
@@ -300,7 +299,5 @@ fn read_json<T: DeserializeOwned>(path: &std::path::Path) -> Result<T, Box<dyn s
 }
 
 fn sha256_file(path: &std::path::Path) -> Result<String, Box<dyn std::error::Error>> {
-    let bytes = fs::read(path)?;
-    let digest = Sha256::digest(&bytes);
-    Ok(digest.iter().map(|byte| format!("{byte:02x}")).collect())
+    Ok(litd_hash::sha256_hex(&fs::read(path)?))
 }
