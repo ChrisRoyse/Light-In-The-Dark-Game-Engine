@@ -9,16 +9,17 @@ use crate::{
     calyx_content::{EngineCalyxContentStore, EngineContentKind},
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
-        InfernalAttritionPolicy, InfernalBossAgentPolicy, InfernalRelicVaultPolicy,
-        InfernalZonePolicy, derive_infernal_relic_vault_readback,
-        infernal_relic_item_content_records, persist_and_lower_rpg_authored_content,
-        validate_infernal_relic_vault_policy, validate_rpg_authored_content_records,
+        InfernalBossAgentPolicy, InfernalRelicVaultPolicy, InfernalZonePolicy,
+        derive_infernal_relic_vault_readback, infernal_relic_item_content_records,
+        persist_and_lower_rpg_authored_content, validate_infernal_relic_vault_policy,
+        validate_rpg_authored_content_records,
     },
+    rpg_infernal_attrition_test_fixture::ashen_reach_infernal_attrition_policy,
 };
 
 #[test]
 fn issue1069_defaults_define_world_finite_top_tier_relics() {
-    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let attrition = ashen_reach_infernal_attrition_policy();
     let zones = InfernalZonePolicy::ashen_reach_defaults();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();
     let relics = InfernalRelicVaultPolicy::ashen_reach_defaults();
@@ -40,7 +41,7 @@ fn issue1069_defaults_define_world_finite_top_tier_relics() {
 
 #[test]
 fn issue1069_issue1455_items_persist_as_authored_calyx_item_content() {
-    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let attrition = ashen_reach_infernal_attrition_policy();
     let zones = InfernalZonePolicy::ashen_reach_defaults();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();
     let relics = InfernalRelicVaultPolicy::ashen_reach_defaults();
@@ -98,7 +99,7 @@ fn issue1069_issue1455_items_persist_as_authored_calyx_item_content() {
 
 #[test]
 fn issue1069_rejects_vault_and_guard_drift() {
-    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let attrition = ashen_reach_infernal_attrition_policy();
     let zones = InfernalZonePolicy::ashen_reach_defaults();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();
     let relics = InfernalRelicVaultPolicy::ashen_reach_defaults();
@@ -127,7 +128,7 @@ fn issue1069_rejects_vault_and_guard_drift() {
 
 #[test]
 fn issue1069_rejects_non_finite_low_power_or_missing_perks() {
-    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let attrition = ashen_reach_infernal_attrition_policy();
     let zones = InfernalZonePolicy::ashen_reach_defaults();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();
     let relics = InfernalRelicVaultPolicy::ashen_reach_defaults();
@@ -156,7 +157,7 @@ fn issue1069_rejects_non_finite_low_power_or_missing_perks() {
 
 #[test]
 fn issue1069_rejects_map_or_no_recall_bypass_drift() {
-    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let attrition = ashen_reach_infernal_attrition_policy();
     let zones = InfernalZonePolicy::ashen_reach_defaults();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();
     let relics = InfernalRelicVaultPolicy::ashen_reach_defaults();

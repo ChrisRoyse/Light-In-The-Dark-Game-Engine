@@ -2,11 +2,14 @@
 mod issue1060_mortality_fixture;
 #[path = "fixtures/issue1061_undeath_fixture.rs"]
 mod issue1061_undeath_fixture;
+#[path = "fixtures/issue1070_infernal_attrition_fixture.rs"]
+mod issue1070_infernal_attrition_fixture;
 
 use std::fs;
 
 use issue1060_mortality_fixture::ashen_reach_mortality_policy;
 use issue1061_undeath_fixture::ashen_reach_undeath_policy;
+use issue1070_infernal_attrition_fixture::ashen_reach_infernal_attrition_policy;
 use litd_engine::{
     EngineError,
     calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
@@ -38,7 +41,7 @@ const TYPES_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path_types.r
 const POLICY_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/withering_raid_path_tests.rs";
-const COMPOSED_POLICY_SOURCE_PATHS: [&str; 24] = [
+const COMPOSED_POLICY_SOURCE_PATHS: [&str; 26] = [
     "crates/litd-engine/src/rpg/mortality_types.rs",
     "crates/litd-engine/src/rpg/mortality.rs",
     "crates/litd-engine/src/rpg/mortality_content.rs",
@@ -55,6 +58,8 @@ const COMPOSED_POLICY_SOURCE_PATHS: [&str; 24] = [
     "crates/litd-engine/src/rpg/infernal_attrition.rs",
     "crates/litd-engine/src/rpg/infernal_attrition_content.rs",
     "crates/litd-engine/src/rpg/infernal_attrition_tests.rs",
+    "crates/litd-engine/src/rpg/infernal_attrition_test_fixture.rs",
+    "crates/litd-engine/examples/fixtures/issue1070_infernal_attrition_fixture.rs",
     "crates/litd-engine/src/rpg/infernal_zones_types.rs",
     "crates/litd-engine/src/rpg/infernal_zones.rs",
     "crates/litd-engine/src/rpg/infernal_zones_content.rs",
@@ -70,7 +75,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let run = begin_issue_run("issue1064_withering_raid_path")?;
     let mortality = ashen_reach_mortality_policy();
     let undeath = ashen_reach_undeath_policy();
-    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let attrition = ashen_reach_infernal_attrition_policy();
     let zones = InfernalZonePolicy::ashen_reach_defaults();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();
     let path = WitheringRaidPathPolicy::ashen_reach_defaults();
@@ -198,27 +203,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "edges": edges,
     });
-    require_i64(&report["readback"]["phase_count"], 6)?;
-    require_i64(&report["expected_actuals"]["content_rows_read_back"], 9)?;
-    require_i64(&report["expected_actuals"]["source_anchor_count"], 0)?;
-    require_i64(&report["expected_actuals"]["lowered_artifact_count"], 9)?;
-    require_bool(
+    require_eq(&report["readback"]["phase_count"], json!(6))?;
+    require_eq(
+        &report["expected_actuals"]["content_rows_read_back"],
+        json!(9),
+    )?;
+    require_eq(&report["expected_actuals"]["source_anchor_count"], json!(0))?;
+    require_eq(
+        &report["expected_actuals"]["lowered_artifact_count"],
+        json!(9),
+    )?;
+    require_eq(
         &report["expected_actuals"]["source_paths_are_editor_authored"],
-        true,
+        json!(true),
     )?;
-    require_bool(
+    require_eq(
         &report["expected_actuals"]["content_has_compiled_source_path"],
-        false,
+        json!(false),
     )?;
-    require_bool(&report["readback"]["built_in_map_required"], false)?;
-    require_bool(
+    require_eq(&report["readback"]["built_in_map_required"], json!(false))?;
+    require_eq(
         &report["expected_actuals"]["content_has_map_or_gps_true"],
-        false,
+        json!(false),
     )?;
-    require_i64(&report["withering"]["constitution_after"], 6)?;
-    require_str(
+    require_eq(&report["withering"]["constitution_after"], json!(6))?;
+    require_eq(
         &report["readback"]["final_guard_agent_id"],
-        "agent.infernal.wailing_tombs.choirmaster",
+        json!("agent.infernal.wailing_tombs.choirmaster"),
     )?;
 
     let readback = run.write_report(&report)?;
@@ -462,33 +473,16 @@ fn mortal_state() -> MortalityCharacterState {
     }
 }
 
-fn require_bool(value: &Value, expected: bool) -> Result<(), EngineError> {
-    if value.as_bool() != Some(expected) {
+fn require_eq(value: &Value, expected: Value) -> Result<(), EngineError> {
+    if value != &expected {
         return Err(EngineError::RpgStatsInvalidConfig {
-            field: "issue1064.report.bool".to_string(),
+            field: "issue1064.report.value".to_string(),
             reason: format!("expected {expected}, got {value}"),
         });
     }
     Ok(())
 }
-fn require_str(value: &Value, expected: &str) -> Result<(), EngineError> {
-    if value.as_str() != Some(expected) {
-        return Err(EngineError::RpgStatsInvalidConfig {
-            field: "issue1064.report.str".to_string(),
-            reason: format!("expected {expected}, got {value}"),
-        });
-    }
-    Ok(())
-}
-fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {
-    if value.as_i64() != Some(expected) {
-        return Err(EngineError::RpgStatsInvalidConfig {
-            field: "issue1064.report.i64".to_string(),
-            reason: format!("expected {expected}, got {value}"),
-        });
-    }
-    Ok(())
-}
+
 fn require_all_edges_unchanged(edges: &Value) -> Result<(), EngineError> {
     for (name, edge) in edges.as_object().into_iter().flatten() {
         if edge["state_unchanged"] != true || edge["error_code"] != "LITD-RPG-STATS-INVALID-CONFIG"

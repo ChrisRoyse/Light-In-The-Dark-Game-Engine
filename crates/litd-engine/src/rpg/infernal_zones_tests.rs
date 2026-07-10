@@ -9,16 +9,17 @@ use crate::{
     calyx_content::{EngineCalyxContentStore, EngineContentKind},
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
-        InfernalAttritionPolicy, InfernalCircleId, InfernalHazardKind, InfernalZonePolicy,
-        derive_infernal_zone_topology, infernal_zone_content_records, infernal_zone_policy_hash,
+        InfernalCircleId, InfernalHazardKind, InfernalZonePolicy, derive_infernal_zone_topology,
+        infernal_zone_content_records, infernal_zone_policy_hash,
         persist_and_lower_rpg_authored_content, validate_infernal_zone_policy,
         validate_rpg_authored_content_records, zone_for_circle,
     },
+    rpg_infernal_attrition_test_fixture::ashen_reach_infernal_attrition_policy,
 };
 
 #[test]
 fn issue1067_defaults_define_seven_descending_circles_without_builtin_maps() {
-    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let attrition = ashen_reach_infernal_attrition_policy();
     let policy = InfernalZonePolicy::ashen_reach_defaults();
     let topology = derive_infernal_zone_topology(&policy, &attrition).unwrap();
 
@@ -46,7 +47,7 @@ fn issue1067_defaults_define_seven_descending_circles_without_builtin_maps() {
 
 #[test]
 fn issue1067_each_zone_binds_to_attrition_hazards_mobs_rulers_and_resets() {
-    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let attrition = ashen_reach_infernal_attrition_policy();
     let policy = InfernalZonePolicy::ashen_reach_defaults();
     let topology = derive_infernal_zone_topology(&policy, &attrition).unwrap();
 
@@ -68,7 +69,7 @@ fn issue1067_each_zone_binds_to_attrition_hazards_mobs_rulers_and_resets() {
 
 #[test]
 fn issue1067_zones_persist_as_authored_calyx_terrain_content() {
-    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let attrition = ashen_reach_infernal_attrition_policy();
     let policy = InfernalZonePolicy::ashen_reach_defaults();
     let records = infernal_zone_content_records(&policy, &attrition).unwrap();
     let validation = validate_rpg_authored_content_records(&records).unwrap();
@@ -120,7 +121,7 @@ fn issue1067_zones_persist_as_authored_calyx_terrain_content() {
 
 #[test]
 fn issue1067_zone_policy_fails_closed_on_invalid_edges() {
-    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let attrition = ashen_reach_infernal_attrition_policy();
     let policy = InfernalZonePolicy::ashen_reach_defaults();
 
     let mut map_required = policy.clone();
@@ -161,7 +162,7 @@ fn issue1067_zone_policy_fails_closed_on_invalid_edges() {
 
 #[test]
 fn issue1067_zone_policy_rejects_content_drift_without_fallbacks() {
-    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let attrition = ashen_reach_infernal_attrition_policy();
     let policy = InfernalZonePolicy::ashen_reach_defaults();
 
     let mut empty_mobs = policy.clone();

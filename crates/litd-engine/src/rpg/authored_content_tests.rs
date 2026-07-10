@@ -14,9 +14,9 @@ use crate::{
     },
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
-        InfernalAttritionPolicy, InfernalBossAgentPolicy, InfernalDeepsPackagePolicy,
-        InfernalRelicVaultPolicy, InfernalZonePolicy, WitheringRaidPathPolicy,
-        ability_content_records, derive_infernal_deeps_package, infernal_access_content_records,
+        InfernalBossAgentPolicy, InfernalDeepsPackagePolicy, InfernalRelicVaultPolicy,
+        InfernalZonePolicy, WitheringRaidPathPolicy, ability_content_records,
+        derive_infernal_deeps_package, infernal_access_content_records,
         infernal_attrition_content_records, infernal_deeps_content_records,
         infernal_zone_content_records, persist_and_lower_rpg_authored_content,
         race_spec_content_records, rpg_authored_payload_without_nulls, theme_content_records,
@@ -24,6 +24,7 @@ use crate::{
     },
     rpg_abilities_test_fixture::happy_catalog as happy_ability_catalog,
     rpg_infernal_access_test_fixture::ashen_reach_infernal_access_policy,
+    rpg_infernal_attrition_test_fixture::ashen_reach_infernal_attrition_policy,
     rpg_race_specs_test_fixture::human_race_spec,
     rpg_themes_test_fixture::{happy_catalog, happy_rules},
     rpg_undeath_test_fixture::ashen_reach_undeath_policy,
@@ -76,7 +77,7 @@ fn issue1455_infernal_deeps_authored_records_persist_and_lower_per_surface() {
 #[test]
 fn issue1455_infernal_access_zones_and_attrition_records_are_authored() {
     let access = infernal_access_content_records(&ashen_reach_infernal_access_policy()).unwrap();
-    let attrition_policy = InfernalAttritionPolicy::ashen_reach_defaults();
+    let attrition_policy = ashen_reach_infernal_attrition_policy();
     let attrition = infernal_attrition_content_records(&attrition_policy).unwrap();
     let zones = infernal_zone_content_records(
         &InfernalZonePolicy::ashen_reach_defaults(),
@@ -362,7 +363,7 @@ fn infernal_deeps_records() -> Vec<EngineContentRecord> {
     let readback = derive_infernal_deeps_package(
         &package,
         &ashen_reach_infernal_access_policy(),
-        &InfernalAttritionPolicy::ashen_reach_defaults(),
+        &ashen_reach_infernal_attrition_policy(),
         &InfernalZonePolicy::ashen_reach_defaults(),
         &InfernalBossAgentPolicy::ashen_reach_defaults(),
         &InfernalRelicVaultPolicy::ashen_reach_defaults(),

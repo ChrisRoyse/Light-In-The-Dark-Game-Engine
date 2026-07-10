@@ -1,5 +1,9 @@
+#[path = "fixtures/issue1070_infernal_attrition_fixture.rs"]
+mod issue1070_infernal_attrition_fixture;
+
 use std::fs;
 
+use issue1070_infernal_attrition_fixture::ashen_reach_infernal_attrition_policy;
 use litd_engine::{
     EngineError,
     calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
@@ -31,12 +35,16 @@ const ATTRITION_TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_attritio
 const ATTRITION_POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition.rs";
 const ATTRITION_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_content.rs";
 const ATTRITION_TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_tests.rs";
+const ATTRITION_TEST_FIXTURE_PATH: &str =
+    "crates/litd-engine/src/rpg/infernal_attrition_test_fixture.rs";
+const ATTRITION_EXAMPLE_FIXTURE_PATH: &str =
+    "crates/litd-engine/examples/fixtures/issue1070_infernal_attrition_fixture.rs";
 const TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_types.rs";
 const POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_zones_tests.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1067_infernal_zones_fsv.rs";
-const SOURCE_PATHS: [&str; 22] = [
+const SOURCE_PATHS: [&str; 24] = [
     WORLD_BIBLE_PATH,
     COSMOLOGY_PATH,
     GAZETTEER_PATH,
@@ -54,6 +62,8 @@ const SOURCE_PATHS: [&str; 22] = [
     ATTRITION_POLICY_PATH,
     ATTRITION_CONTENT_PATH,
     ATTRITION_TEST_PATH,
+    ATTRITION_TEST_FIXTURE_PATH,
+    ATTRITION_EXAMPLE_FIXTURE_PATH,
     TYPES_PATH,
     POLICY_PATH,
     CONTENT_PATH,
@@ -64,7 +74,7 @@ const SOURCE_PATHS: [&str; 22] = [
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1067_infernal_zones")?;
-    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let attrition = ashen_reach_infernal_attrition_policy();
     let policy = InfernalZonePolicy::ashen_reach_defaults();
     validate_infernal_zone_policy(&policy, &attrition)?;
     let topology = derive_infernal_zone_topology(&policy, &attrition)?;
@@ -185,7 +195,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         SOURCE_PATHS.len() as i64,
     )?;
     require_i64(&report["expected_actuals"]["reference_source_count"], 13)?;
-    require_i64(&report["expected_actuals"]["attrition_source_count"], 4)?;
+    require_i64(&report["expected_actuals"]["attrition_source_count"], 6)?;
     require_i64(&report["expected_actuals"]["zone_source_count"], 5)?;
     require_i64(&report["expected_actuals"]["calyx_content_rows"], 8)?;
     require_i64(

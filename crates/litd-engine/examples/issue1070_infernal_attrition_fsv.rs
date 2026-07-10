@@ -2,20 +2,23 @@
 mod issue1060_mortality_fixture;
 #[path = "fixtures/issue1070_infernal_attrition_edges.rs"]
 mod issue1070_infernal_attrition_edges;
+#[path = "fixtures/issue1070_infernal_attrition_fixture.rs"]
+mod issue1070_infernal_attrition_fixture;
 
 use std::fs;
 
 use issue1060_mortality_fixture::ashen_reach_mortality_policy;
 use issue1070_infernal_attrition_edges::attrition_edges;
+use issue1070_infernal_attrition_fixture::ashen_reach_infernal_attrition_policy;
 use litd_engine::{
     EngineError,
     calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
     rpg::{
-        AttributeScores, InfernalAttritionPolicy, InfernalAttritionState, InfernalAttritionStep,
-        InfernalCircleId, MortalityCharacterState, RPG_INFERNAL_ATTRITION_SCHEMA,
-        RPG_MORTALITY_SCHEMA, apply_infernal_attrition, infernal_attrition_content_records,
+        AttributeScores, InfernalAttritionState, InfernalAttritionStep, InfernalCircleId,
+        MortalityCharacterState, RPG_INFERNAL_ATTRITION_SCHEMA, RPG_MORTALITY_SCHEMA,
+        apply_infernal_attrition, infernal_attrition_content_records,
         persist_and_lower_rpg_authored_content, validate_infernal_attrition_policy,
     },
 };
@@ -35,6 +38,9 @@ const TYPES_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_types.rs
 const POLICY_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_content.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_tests.rs";
+const TEST_FIXTURE_PATH: &str = "crates/litd-engine/src/rpg/infernal_attrition_test_fixture.rs";
+const EXAMPLE_FIXTURE_PATH: &str =
+    "crates/litd-engine/examples/fixtures/issue1070_infernal_attrition_fixture.rs";
 const MORTALITY_TYPES_PATH: &str = "crates/litd-engine/src/rpg/mortality_types.rs";
 const MORTALITY_POLICY_PATH: &str = "crates/litd-engine/src/rpg/mortality.rs";
 const MORTALITY_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/mortality_content.rs";
@@ -45,7 +51,7 @@ const MORTALITY_EXAMPLE_FIXTURE_PATH: &str =
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1070_infernal_attrition_fsv.rs";
 const EDGE_FIXTURE_PATH: &str =
     "crates/litd-engine/examples/fixtures/issue1070_infernal_attrition_edges.rs";
-const SOURCE_PATHS: [&str; 21] = [
+const SOURCE_PATHS: [&str; 23] = [
     WORLD_BIBLE_PATH,
     COSMOLOGY_PATH,
     GAZETTEER_PATH,
@@ -59,6 +65,8 @@ const SOURCE_PATHS: [&str; 21] = [
     POLICY_PATH,
     CONTENT_PATH,
     TEST_PATH,
+    TEST_FIXTURE_PATH,
+    EXAMPLE_FIXTURE_PATH,
     MORTALITY_TYPES_PATH,
     MORTALITY_POLICY_PATH,
     MORTALITY_CONTENT_PATH,
@@ -73,7 +81,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1070_infernal_attrition")?;
     let mortality = ashen_reach_mortality_policy();
-    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let attrition = ashen_reach_infernal_attrition_policy();
     validate_infernal_attrition_policy(&attrition)?;
     let records = infernal_attrition_content_records(&attrition)?;
     let vault_dir = run.artifact_dir("calyx-vault")?;
@@ -228,8 +236,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         SOURCE_PATHS.len() as i64,
     )?;
     require_i64(&report["expected_actuals"]["reference_source_count"], 9)?;
-    require_i64(&report["expected_actuals"]["attrition_source_count"], 6)?;
-    require_i64(&report["expected_actuals"]["mortality_source_count"], 4)?;
+    require_i64(&report["expected_actuals"]["attrition_source_count"], 8)?;
+    require_i64(&report["expected_actuals"]["mortality_source_count"], 6)?;
     require_i64(&report["expected_actuals"]["calyx_content_rows"], 8)?;
     require_i64(
         &report["expected_actuals"]["calyx_content_rows_read_back"],

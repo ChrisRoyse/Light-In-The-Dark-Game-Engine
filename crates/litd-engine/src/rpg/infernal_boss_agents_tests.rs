@@ -13,16 +13,17 @@ use crate::{
     calyx_content::EngineCalyxContentStore,
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
-        InfernalAttritionPolicy, InfernalBossAgentPolicy, InfernalCircleId, InfernalZonePolicy,
+        InfernalBossAgentPolicy, InfernalCircleId, InfernalZonePolicy,
         derive_infernal_boss_agent_hierarchy, infernal_boss_agent_content_records,
         persist_and_lower_rpg_authored_content, validate_infernal_boss_agent_policy,
         validate_rpg_authored_content_records,
     },
+    rpg_infernal_attrition_test_fixture::ashen_reach_infernal_attrition_policy,
 };
 
 #[test]
 fn issue1068_defaults_define_seven_calyx_boss_agents() {
-    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let attrition = ashen_reach_infernal_attrition_policy();
     let zones = InfernalZonePolicy::ashen_reach_defaults();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();
     let readback = derive_infernal_boss_agent_hierarchy(&bosses, &zones, &attrition).unwrap();
@@ -46,7 +47,7 @@ fn issue1068_defaults_define_seven_calyx_boss_agents() {
 
 #[test]
 fn issue1068_issue1455_generated_records_activate_through_calyx_runtime() {
-    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let attrition = ashen_reach_infernal_attrition_policy();
     let zones = InfernalZonePolicy::ashen_reach_defaults();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();
     let records = infernal_boss_agent_content_records(&bosses, &zones, &attrition).unwrap();
@@ -137,7 +138,7 @@ fn issue1068_issue1455_generated_records_activate_through_calyx_runtime() {
 
 #[test]
 fn issue1068_policy_fails_closed_on_hierarchy_and_zone_drift() {
-    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let attrition = ashen_reach_infernal_attrition_policy();
     let zones = InfernalZonePolicy::ashen_reach_defaults();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();
 
@@ -165,7 +166,7 @@ fn issue1068_policy_fails_closed_on_hierarchy_and_zone_drift() {
 
 #[test]
 fn issue1068_policy_rejects_non_calyx_or_weak_bosses() {
-    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let attrition = ashen_reach_infernal_attrition_policy();
     let zones = InfernalZonePolicy::ashen_reach_defaults();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();
 
@@ -193,7 +194,7 @@ fn issue1068_policy_rejects_non_calyx_or_weak_bosses() {
 
 #[test]
 fn issue1068_policy_rejects_tactic_and_dialogue_drift() {
-    let attrition = InfernalAttritionPolicy::ashen_reach_defaults();
+    let attrition = ashen_reach_infernal_attrition_policy();
     let zones = InfernalZonePolicy::ashen_reach_defaults();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();
 

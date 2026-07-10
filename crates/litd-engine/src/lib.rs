@@ -180,6 +180,9 @@ mod rpg_infernal_access_test_fixture;
 #[path = "rpg/infernal_access_tests.rs"]
 mod rpg_infernal_access_tests;
 #[cfg(test)]
+#[path = "rpg/infernal_attrition_test_fixture.rs"]
+mod rpg_infernal_attrition_test_fixture;
+#[cfg(test)]
 #[path = "rpg/infernal_attrition_tests.rs"]
 mod rpg_infernal_attrition_tests;
 #[cfg(test)]
