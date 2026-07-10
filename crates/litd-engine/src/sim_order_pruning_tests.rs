@@ -207,7 +207,9 @@ fn all_future_edge(config: SimConfig) -> Value {
         ))
         .unwrap();
     let before = queue_snapshot("future_before", &queue, &sim, body);
-    let report = queue.step(&mut sim).expect("future orders do not fail loud");
+    let report = queue
+        .step(&mut sim)
+        .expect("future orders do not fail loud");
     let after = queue_snapshot("future_after", &queue, &sim, body);
     assert_eq!(report.orders_applied, 0);
     assert_eq!(queue.pending_order_ticks(), vec![8]);
@@ -263,7 +265,9 @@ fn exact_boundary_edge(config: SimConfig) -> Value {
         ))
         .unwrap();
     let before = queue_snapshot("boundary_before", &queue, &sim, body);
-    let report = queue.step(&mut sim).expect("exact-boundary order is not past-due");
+    let report = queue
+        .step(&mut sim)
+        .expect("exact-boundary order is not past-due");
     let after = queue_snapshot("boundary_after", &queue, &sim, body);
     assert_eq!(report.orders_applied, 1);
     assert_eq!(sim.tick(), 6);
