@@ -1002,7 +1002,7 @@ This is the most ambitious no-code game creator ever attempted: **the depth of a
 - **#884** Visual storytelling is the #1 goal · **#885** End-user experience (WC3-simple)
 - **#915** The engine IS an MCP server (every capability is an agent tool) · **#995** Core game design — multiplayer, PvP, full-loot, roleplay-enforced
 - **#777** Calyx usage · **#778** ≥10-diverse-embedder mandate · **#800** Engineering & FSV-against-reality standards · **#1268** Codex Bad Request interruption guardrail
-- **#959** END GOAL — build *Ashen Reach* to classic-MUD depth · **#1055** Original world bible (canonical) · **#928** Performance target (the workstation, maxed; no min-spec)
+- **#959** END GOAL — build *Ashen Reach* to classic-MUD depth · **#1055** Original world bible (canonical) · **#928** Performance target — DUAL: the editor maxes the workstation; produced *games* scale down to a $500–$1,000 player PC (the "no min-spec" phrasing applied only to the editor/dev box, now corrected)
 
 ### 📦 The Engine — pillar epics
 - **#730** WC3-style visual editor → WC3-parity sub-epics **#801–805**, atomic children **#806–858**
@@ -1010,7 +1010,7 @@ This is the most ambitious no-code game creator ever attempted: **the depth of a
 - **#886** Visual storytelling & narrative → directorial layer **#909–914**, children **#887–897**
 - **#898** End-user UX & onboarding → **#899–906**
 - **#916** MCP control surface → tool-groups **#917–927**
-- **#1072** Custom proprietary Rust engine (BUILD PRIORITY #1) → subsystem epics: foundation #1074 · core/ECS #1080 · renderer(wgpu) #1085 · assets #1098 · animation #1104 · physics #1109 · **Calyx backend #1113** · audio #1125 · VFX #1128 · deterministic sim #1132 · editor(egui) #1137 · MCP #1143 · quality/acceptance #1146 (engine doctrine #1071; dep policy #1073). *(g3n #861/#873 dropped/superseded.)*
+- **#1072** Custom proprietary Rust engine (BUILD PRIORITY #1) → subsystem epics: foundation #1074 · core/ECS #1080 · renderer(wgpu) #1085 · assets #1098 · animation #1104 · physics #1109 · **Calyx backend #1113** · audio #1125 · VFX #1128 · deterministic sim #1132 · editor(egui) #1137 · MCP #1143 · quality/acceptance #1146 (engine doctrine #1071; dep policy #1073). *Most subsystems are delivered/closed as of 2026-07; #1072/#1085/#1098/#1146 remain open. (g3n #861/#873 dropped/superseded.)*
 - **#744** Particle & VFX editor → **#745–753**
 - **#781** In-game AI agents (every NPC/object a Calyx agent) → **#783–788, #859–860, #965–971**
 - **#782** AI asset-generation pipeline → **#789–796**
