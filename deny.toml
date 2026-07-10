@@ -14,6 +14,13 @@ allow = [
     "MPL-2.0",
     "CC0-1.0",
     "BSL-1.0",
+    # Permissive licenses actually present in the dependency tree (all non-copyleft,
+    # consistent with the permissive-only mandate #1073). Surfaced by the lint gate
+    # (#1492 item 3):
+    "OFL-1.1",            # SIL Open Font License — egui default fonts (epaint_default_fonts)
+    "Ubuntu-font-1.0",    # Ubuntu Font License — egui default fonts (epaint_default_fonts)
+    "NCSA",               # U. of Illinois/NCSA (BSD/MIT-style) — libfuzzer-sys
+    "CDLA-Permissive-2.0", # Community Data License Agreement Permissive — webpki-roots (Mozilla CA roots)
 ]
 # Our own crates are proprietary; they carry a LicenseRef and are not published.
 private = { ignore = true }
