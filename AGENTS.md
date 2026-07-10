@@ -38,6 +38,17 @@
   structured logging to identify the failing source of truth.
 - Keep the worktree clean. Commit and push verified slices, then update the
   related issue with evidence paths, hashes, and source-of-truth readback.
+- Keep `target/` clean. Treat Cargo build output, FSV output, verification
+  logs, and isolated `CARGO_TARGET_DIR` trees as ephemeral scratch space, not
+  durable state. Every agent-owned build/test/verification run must clean up
+  its generated target directories after the needed readback is captured and
+  issue state is updated. Do not leave `target/codex-*`, `target/fsv/*`,
+  `target/verification-logs/*`, or other generated build artifacts piling up.
+  If evidence must persist, record the relevant hashes/actuals in GitHub issues
+  or committed docs before deleting the scratch artifact. Before any recursive
+  target cleanup, resolve absolute paths and prove they are inside this repo's
+  `target` directory; do not delete target paths currently used by unrelated
+  live processes.
 - Use `scripts/check-format.ps1` as the repo format gate on Windows. Do not use
   root `cargo fmt --all -- --check` as the gate; it includes local Calyx path
   dependencies in one oversized rustfmt invocation and can fail with Windows
