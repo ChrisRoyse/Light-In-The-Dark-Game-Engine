@@ -1,4 +1,4 @@
-use crate::rpg::{
+use litd_engine::rpg::{
     ASHEN_REACH_INFERNAL_ACCESS_POLICY_ID, InfernalAccessCostKind, InfernalAccessPolicy,
     InfernalCircleId, InfernalEntryPath, InfernalEntryRule, InfernalEscapeKind,
     RPG_INFERNAL_ACCESS_SCHEMA,

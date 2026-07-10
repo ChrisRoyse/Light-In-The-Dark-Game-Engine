@@ -1,4 +1,4 @@
-use crate::rpg::{
+use litd_engine::rpg::{
     ASHEN_REACH_INFERNAL_ZONES_POLICY_ID, InfernalCircleId, InfernalHazardKind,
     InfernalRepopProfile, InfernalResetProfile, InfernalZoneExit, InfernalZoneExitKind,
     InfernalZoneNode, InfernalZonePolicy, RPG_INFERNAL_ZONES_SCHEMA,

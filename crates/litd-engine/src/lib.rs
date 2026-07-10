@@ -3,6 +3,13 @@
 //! This is the reusable engine library: rendering, sim, assets, etc. The editor and
 //! the game runner are thin binaries on top of it (dependency direction never reverses).
 
+// Let this crate refer to itself as `litd_engine`, so a single authoritative RPG test
+// fixture can `use litd_engine::rpg::...` and resolve identically whether it is compiled
+// as part of the lib's test build OR textually `include!`d into an external FSV example.
+// This is what lets `examples/fixtures/*` be one-line `include!` shims of the one source
+// in `src/rpg/*_test_fixture.rs` instead of hand-synced byte-for-byte copies (#1502).
+extern crate self as litd_engine;
+
 pub mod ai;
 pub mod animation;
 pub mod anneal_optimization;

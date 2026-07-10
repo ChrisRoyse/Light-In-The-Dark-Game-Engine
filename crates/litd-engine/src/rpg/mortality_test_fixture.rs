@@ -1,4 +1,4 @@
-use crate::rpg::{
+use litd_engine::rpg::{
     ASHEN_REACH_MORTALITY_POLICY_ID, MortalityPolicy, RPG_MORTALITY_SCHEMA, RaceLifespan,
 };
 

@@ -1,4 +1,4 @@
-use crate::rpg::{
+use litd_engine::rpg::{
     ASHEN_REACH_UNDEATH_POLICY_ID, RPG_UNDEATH_SCHEMA, UndeadForm, UndeadFormSpec, UndeathPolicy,
 };
 
