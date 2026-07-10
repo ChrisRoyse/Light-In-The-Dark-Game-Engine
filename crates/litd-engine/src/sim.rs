@@ -126,6 +126,16 @@ pub struct FixedTickSim<const MAX_BODIES: usize> {
     body_count: usize,
     bodies: Vec<Option<SimBody>>,
     attack_events: Vec<SimAttackEvent>,
+    /// Persistent order-dependent digest of EVERY attack ever recorded, folded
+    /// incrementally on each push. `state_hash` mixes this digest instead of
+    /// re-hashing the whole `attack_events` log every tick, so per-tick hashing
+    /// is O(1) in the attack count rather than O(total attacks ever) — the
+    /// #1463 quadratic-per-session growth. Full-history coverage is preserved,
+    /// so lockstep replay verification is not weakened.
+    attack_events_digest: u64,
+    /// Persistent count of every attack ever recorded (independent of how many
+    /// are retained in `attack_events`).
+    attack_events_total: u64,
     rng: DeterministicRng,
 }
 
@@ -141,6 +151,8 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
             body_count: 0,
             bodies,
             attack_events: Vec::new(),
+            attack_events_digest: 0,
+            attack_events_total: 0,
             rng: DeterministicRng::new(seed),
         })
     }
@@ -261,7 +273,7 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
                 });
             }
             sim.validate_attack_event(*event)?;
-            sim.attack_events.push(*event);
+            sim.push_attack_event(*event)?;
         }
         Ok(sim)
     }
@@ -308,8 +320,15 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
         self.attack_events.iter().copied()
     }
 
+    /// Total attacks recorded over the whole session, independent of how many
+    /// events are retained in the `attack_events` log.
     pub fn attack_event_count(&self) -> usize {
-        self.attack_events.len()
+        self.attack_events_total as usize
+    }
+
+    /// Persistent order-dependent digest of every attack ever recorded.
+    pub fn attack_events_digest(&self) -> u64 {
+        self.attack_events_digest
     }
 
     pub fn set_body_velocity(
@@ -356,6 +375,20 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
             damage_fp,
         };
         self.validate_attack_event(event)?;
+        self.push_attack_event(event)?;
+        Ok(())
+    }
+
+    /// Record an attack into the retained log, fold it into the persistent
+    /// digest, and bump the persistent total. The digest is the determinism
+    /// source of truth for attacks; `attack_events` is a retained log for the
+    /// animation system and evidence readback.
+    fn push_attack_event(&mut self, event: SimAttackEvent) -> Result<(), EngineError> {
+        self.attack_events_digest = fold_attack_event(self.attack_events_digest, event);
+        self.attack_events_total = self
+            .attack_events_total
+            .checked_add(1)
+            .ok_or(EngineError::SimTickOverflow)?;
         self.attack_events.push(event);
         Ok(())
     }
@@ -439,13 +472,11 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
             hash_vec3(&mut hasher, body.velocity);
             hash_vec3(&mut hasher, body.acceleration);
         }
-        hash_u64(&mut hasher, self.attack_events.len() as u64);
-        for event in &self.attack_events {
-            hash_u64(&mut hasher, event.tick);
-            hash_u64(&mut hasher, u64::from(event.attacker.index()));
-            hash_u64(&mut hasher, u64::from(event.target.index()));
-            hash_i64(&mut hasher, event.damage_fp);
-        }
+        // O(1) in the attack count: mix the persistent total + digest rather than
+        // re-hashing the whole retained log every tick (#1463). The digest folds
+        // every attack ever recorded, so full-history determinism is preserved.
+        hash_u64(&mut hasher, self.attack_events_total);
+        hash_u64(&mut hasher, self.attack_events_digest);
         hasher.finish()
     }
 
@@ -482,6 +513,20 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
         }
         Ok(())
     }
+}
+
+/// Fold one attack event into the running attack digest. Order-dependent and
+/// deterministic: chaining the prior digest as the first word makes the result
+/// depend on the exact sequence of attacks, matching the previous per-event
+/// hash contribution's ordering guarantee in O(1) space.
+fn fold_attack_event(digest: u64, event: SimAttackEvent) -> u64 {
+    let mut hasher = Fnv1a64::new();
+    hasher.update_u64_le(digest);
+    hasher.update_u64_le(event.tick);
+    hasher.update_u64_le(u64::from(event.attacker.index()));
+    hasher.update_u64_le(u64::from(event.target.index()));
+    hasher.update_i64_le(event.damage_fp);
+    hasher.finish()
 }
 
 fn hash_vec3(hasher: &mut Fnv1a64, value: FixedVec3) {
