@@ -29,6 +29,14 @@ pub use quick_share_store::{
     write_quick_share_ledger,
 };
 
+/// Hard cap on the size of a `.litdgame` package accepted by the load/readback path
+/// (#1487). The write path already bounds output via a caller-supplied
+/// `max_package_bytes`; the load path had no equivalent, so an attacker-chosen path
+/// to a multi-GB file was an OOM/abort primitive. 64 MiB is far above any legitimate
+/// single-world package (test fixtures are a few hundred KiB) while still bounding the
+/// allocation.
+const MAX_LOADED_PACKAGE_BYTES: u64 = 64 * 1024 * 1024;
+
 use quick_share_lowering::{
     build_source_provenance, collect_verified_assets, lower_document_for_runtime,
 };
@@ -182,6 +190,33 @@ pub fn load_quick_share_package(
     validate_token("client.expected_runtime_id", expected_runtime_id)?;
     let loaded_by = loaded_by.into();
     validate_token("client.loaded_by", &loaded_by)?;
+    // Cap the load/readback path the same way the write path caps output (#1487):
+    // paths here can be attacker-chosen, and an unbounded `fs::read` of a multi-GB
+    // file is a process-OOM/abort primitive. Check the size via metadata before
+    // reading a single byte into memory.
+    let metadata = fs::metadata(path).map_err(|error| {
+        quick_share_error(
+            "package.load.metadata",
+            format!("stat {}: {error}", path.display()),
+        )
+    })?;
+    if metadata.len() > MAX_LOADED_PACKAGE_BYTES {
+        tracing::error!(
+            path = %path.display(),
+            bytes = metadata.len(),
+            max_loaded_package_bytes = MAX_LOADED_PACKAGE_BYTES,
+            code = "LITD-QUICK-SHARE-LOAD-LIMIT",
+            "quick-share package load rejected by size limit"
+        );
+        return invalid_quick_share(
+            "package.load.size",
+            format!(
+                "package file {} is {} bytes, exceeding the load limit {MAX_LOADED_PACKAGE_BYTES}",
+                path.display(),
+                metadata.len()
+            ),
+        );
+    }
     let bytes = fs::read(path).map_err(|error| {
         quick_share_error("package.load", format!("read {}: {error}", path.display()))
     })?;

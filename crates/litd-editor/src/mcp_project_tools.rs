@@ -49,6 +49,11 @@ mod mcp_project_tools_updates;
 #[path = "mcp_project_tools_validation.rs"]
 mod mcp_project_tools_validation;
 
+// Test-only: let delivery/social fixtures set the confinement root (#1487) via a
+// stable path without reaching into the private validation submodule.
+#[cfg(test)]
+pub(crate) use mcp_project_tools_validation::ensure_project_root_env_for_tests;
+
 use mcp_project_tools_competition::manage_leaderboards_reviews;
 pub use mcp_project_tools_competition::{
     LeaderboardEntryRecord, LeaderboardRecord, LeaderboardSort, RANKINGS_REVIEWS_STATE_SCHEMA,

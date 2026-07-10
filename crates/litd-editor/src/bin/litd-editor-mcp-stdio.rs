@@ -1,3 +1,14 @@
+//! Stdio JSON-RPC transport for the editor MCP tool surface.
+//!
+//! SECURITY REQUIREMENT (#1487): filesystem-mutating tools (e.g.
+//! `litd.editor.project.deliver_litdgame`) confine every tool-supplied path to a
+//! trusted project root named by the `LITD_EDITOR_PROJECT_ROOT` environment variable.
+//! Whatever launches this server MUST set `LITD_EDITOR_PROJECT_ROOT` to the absolute
+//! path of the project/workspace directory it is serving. If it is unset, those tools
+//! fail loud (they do NOT silently fall back to an unconfined path) — set the variable
+//! and re-run. This is deliberate: the confinement boundary must be configured
+//! explicitly, never guessed from the process working directory.
+
 use std::io::{self, BufRead, Write};
 
 use litd_editor::mcp_loopback::{

@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 
 use litd_engine::EngineError;
 
@@ -293,6 +293,162 @@ pub fn validate_path(field: &str, path: &Path) -> Result<(), EngineError> {
     validate_single_line(field, &value)
 }
 
+/// Environment variable naming the trusted project/workspace root that every
+/// filesystem-path argument to editor MCP tools must resolve within (#1487).
+///
+/// The MCP surface is a stateless local-loopback deputy: `litd-editor-mcp-stdio`
+/// reads line-delimited JSON-RPC and dispatches with no per-session state, and the
+/// OS-process boundary is the intended trust boundary. The agent driving the editor
+/// is the deputy — poisoned tool arguments (from a malicious catalog/package it was
+/// asked to open) must NOT become an arbitrary-filesystem primitive. The confinement
+/// anchor therefore cannot be derived from the (untrusted) request; it is supplied
+/// out-of-band by whoever launches the editor / stdio MCP server, via this variable.
+pub const PROJECT_ROOT_ENV: &str = "LITD_EDITOR_PROJECT_ROOT";
+
+/// Resolve the canonicalized trusted project root from [`PROJECT_ROOT_ENV`].
+///
+/// Fails loud (no fallback) when the variable is unset or does not name an existing
+/// directory. An unconfigured root must never silently degrade into "any path is
+/// allowed" — that is exactly the confused-deputy hole #1487 closes (#800 §4).
+pub fn resolve_project_root() -> Result<PathBuf, EngineError> {
+    let Some(raw) = std::env::var_os(PROJECT_ROOT_ENV) else {
+        return Err(invalid_mcp_project(
+            PROJECT_ROOT_ENV,
+            format!(
+                "{PROJECT_ROOT_ENV} is not set; editor MCP filesystem tools require a configured project root to confine tool-supplied paths"
+            ),
+        ));
+    };
+    let raw = PathBuf::from(raw);
+    let canonical = std::fs::canonicalize(&raw).map_err(|error| {
+        invalid_mcp_project(
+            PROJECT_ROOT_ENV,
+            format!(
+                "canonicalize project root {} ({PROJECT_ROOT_ENV}): {error}",
+                raw.display()
+            ),
+        )
+    })?;
+    if !canonical.is_dir() {
+        return Err(invalid_mcp_project(
+            PROJECT_ROOT_ENV,
+            format!(
+                "project root {} ({PROJECT_ROOT_ENV}) is not a directory",
+                canonical.display()
+            ),
+        ));
+    }
+    Ok(canonical)
+}
+
+/// Confine a tool-supplied path within `root`, returning the resolved absolute path.
+///
+/// Standard directory-traversal defense (verified best practice, #1487):
+///  1. Reject any parent-directory (`..`) component outright — legitimate editor
+///     paths never need `..`, and removing it eliminates every traversal escape
+///     before resolution.
+///  2. Resolve a relative candidate against the process working directory, matching
+///     how the filesystem sinks (`fs::read`/`fs::write`) interpret it.
+///  3. Canonicalize the deepest EXISTING ancestor (the target file/dir may be created
+///     later) and prove it stays within the canonicalized `root`. Because no `..`
+///     remains, the not-yet-existing suffix cannot escape either.
+///
+/// `root` must already be canonical (see [`resolve_project_root`]). Note: a symlink
+/// created between this check and a later write is a classic TOCTOU that this string
+/// gate does not close; hardening the sinks against reparse points is tracked
+/// separately.
+pub fn confine_path(field: &str, candidate: &Path, root: &Path) -> Result<PathBuf, EngineError> {
+    for component in candidate.components() {
+        // Reject a real ParentDir component, and also a literal ".." NORMAL component:
+        // on Windows a verbatim (\\?\) prefix disables path normalization, so `..`
+        // surfaces as Component::Normal("..") rather than Component::ParentDir. ".." is
+        // never a legitimate filename, so rejecting both is safe and closes the gap.
+        let is_parent = matches!(component, Component::ParentDir)
+            || matches!(component, Component::Normal(part) if part == "..");
+        if is_parent {
+            return Err(invalid_mcp_project(
+                field,
+                format!(
+                    "path {} contains a parent-directory (..) component; traversal outside the project root is not allowed",
+                    candidate.display()
+                ),
+            ));
+        }
+    }
+    let absolute = if candidate.is_absolute() {
+        candidate.to_path_buf()
+    } else {
+        let cwd = std::env::current_dir().map_err(|error| {
+            invalid_mcp_project(field, format!("resolve working directory: {error}"))
+        })?;
+        cwd.join(candidate)
+    };
+    let existing = deepest_existing_ancestor(&absolute);
+    let canonical_existing = std::fs::canonicalize(&existing).map_err(|error| {
+        invalid_mcp_project(
+            field,
+            format!("canonicalize {}: {error}", existing.display()),
+        )
+    })?;
+    if !canonical_existing.starts_with(root) {
+        return Err(invalid_mcp_project(
+            field,
+            format!(
+                "path {} resolves to {} which is outside the project root {}",
+                candidate.display(),
+                canonical_existing.display(),
+                root.display()
+            ),
+        ));
+    }
+    let suffix = absolute.strip_prefix(&existing).unwrap_or(Path::new(""));
+    Ok(canonical_existing.join(suffix))
+}
+
+/// Walk up from `path` (always absolute here) until an existing ancestor is found.
+/// On Windows the drive root always exists, so this always terminates with a real
+/// directory to canonicalize.
+fn deepest_existing_ancestor(path: &Path) -> PathBuf {
+    let mut current = path;
+    loop {
+        if current.exists() {
+            return current.to_path_buf();
+        }
+        match current.parent() {
+            Some(parent) if !parent.as_os_str().is_empty() => current = parent,
+            _ => return current.to_path_buf(),
+        }
+    }
+}
+
+/// Set [`PROJECT_ROOT_ENV`] to the canonical workspace root exactly once for the test
+/// process. Delivery fixtures write under the cwd-relative `target/` and the social
+/// fixtures write under the workspace `target/fsv/` (via `fsv_artifacts::issue_root`);
+/// both live under the workspace root, so a single broad root confines every fixture
+/// while the rejection logic is proven separately by pure unit tests over
+/// [`confine_path`]. `get_or_init` serializes the one `set_var`, so delivery tests
+/// never race to write different values.
+#[cfg(test)]
+pub(crate) fn ensure_project_root_env_for_tests() {
+    use std::sync::OnceLock;
+    static INIT: OnceLock<()> = OnceLock::new();
+    INIT.get_or_init(|| {
+        // Workspace root = <crate>/../.. (crates/litd-editor -> workspace). Matches the
+        // crate's other workspace_root() helpers and fsv_artifacts::issue_root.
+        let workspace_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(2)
+            .expect("litd-editor must live under the workspace crates directory")
+            .to_path_buf();
+        let canonical = std::fs::canonicalize(&workspace_root).unwrap_or(workspace_root);
+        // SAFETY: run exactly once via OnceLock before any delivery tool dispatch;
+        // consistent with the crate's existing env-var test convention (EnvGuard).
+        unsafe {
+            std::env::set_var(PROJECT_ROOT_ENV, &canonical);
+        }
+    });
+}
+
 pub fn validate_single_line(field: &str, value: &str) -> Result<(), EngineError> {
     let value = value.trim();
     if value.is_empty() || value.chars().any(|ch| ch == '\r' || ch == '\n') {
@@ -353,4 +509,80 @@ fn ensure_unique<'a>(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod confinement_tests {
+    use super::*;
+    use std::fs;
+
+    fn temp_root(label: &str) -> PathBuf {
+        // Confinement roots must be canonical (resolve_project_root canonicalizes),
+        // so canonicalize the created directory before use.
+        let root = std::env::temp_dir().join(format!(
+            "litd-confine-{label}-{}",
+            std::process::id()
+        ));
+        if root.exists() {
+            fs::remove_dir_all(&root).unwrap();
+        }
+        fs::create_dir_all(&root).unwrap();
+        fs::canonicalize(&root).unwrap()
+    }
+
+    #[test]
+    fn issue1487_in_root_existing_path_accepted() {
+        let root = temp_root("in-root-existing");
+        let target = root.join("project-state.json");
+        fs::write(&target, b"{}").unwrap();
+        let confined = confine_path("state_path", &target, &root).unwrap();
+        assert!(
+            confined.starts_with(&root),
+            "confined {} must stay within root {}",
+            confined.display(),
+            root.display()
+        );
+    }
+
+    #[test]
+    fn issue1487_in_root_not_yet_existing_descendant_accepted() {
+        let root = temp_root("in-root-new");
+        // install_root_path/publish_id/pkg.json — the leaf and its parents do not
+        // exist yet; confinement must still accept it because no `..` escapes root.
+        let target = root.join("installed").join("pub-1").join("game.litdgame.json");
+        let confined = confine_path("install_root_path", &target, &root).unwrap();
+        assert!(confined.starts_with(&root));
+    }
+
+    #[test]
+    fn issue1487_parent_dir_traversal_rejected() {
+        let root = temp_root("traversal");
+        // A tool argument carrying `..` as a plain (non-verbatim) string — the shape a
+        // poisoned catalog/agent actually sends. The `..` component must be rejected
+        // before any resolution.
+        let target = Path::new("installed/../../escape.json");
+        let error = confine_path("install_root_path", target, &root)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("parent-directory") && error.contains(".."),
+            "expected traversal rejection, got: {error}"
+        );
+        // Prove no side effect: nothing was created at any escape target.
+        assert!(!root.join("escape.json").exists());
+    }
+
+    #[test]
+    fn issue1487_absolute_path_outside_root_rejected() {
+        let root = temp_root("abs-escape");
+        let sibling = temp_root("abs-escape-sibling");
+        let target = sibling.join("startup.litdgame.json");
+        let error = confine_path("install_root_path", &target, &root)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("outside the project root"),
+            "expected outside-root rejection, got: {error}"
+        );
+    }
 }

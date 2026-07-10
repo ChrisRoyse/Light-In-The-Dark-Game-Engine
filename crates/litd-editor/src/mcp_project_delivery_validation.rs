@@ -6,7 +6,7 @@ use litd_hash::sha256_hex;
 use crate::quick_share::{LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID};
 
 use super::super::mcp_project_tools_validation::{
-    validate_path, validate_request_identity, validate_single_line,
+    confine_path, validate_path, validate_request_identity, validate_single_line,
 };
 use super::mcp_project_delivery_types::{
     DELIVERY_STORE_SCHEMA, DeliverLitdGameArgs, DeliveredGameRecord, DeliveryStoreManifest,
@@ -47,6 +47,35 @@ pub fn validate_delivery_args(args: &DeliverLitdGameArgs) -> Result<(), EngineEr
         ));
     }
     content_address_sha256(&args.content_address)?;
+    Ok(())
+}
+
+/// Confine every filesystem path the delivery tool will read, write, create, or
+/// remove within the trusted project `root` (#1487). `deliver_litdgame` performs
+/// `create_dir_all` + `write` + `remove_file` at `blob_root_path`/`install_root_path`
+/// and reads at `catalog_path`/`state_path`/manifests — all taken straight from tool
+/// arguments. Without this gate a poisoned catalog turns the delivery tool into an
+/// arbitrary local write/clobber/read primitive outside the project directory. Runs
+/// BEFORE any filesystem effect, so a rejected path leaves the disk untouched.
+pub fn confine_delivery_paths(
+    args: &DeliverLitdGameArgs,
+    root: &std::path::Path,
+) -> Result<(), EngineError> {
+    confine_path("state_path", Path::new(&args.state_path), root)?;
+    confine_path("ledger_path", Path::new(&args.ledger_path), root)?;
+    confine_path("catalog_path", Path::new(&args.catalog_path), root)?;
+    confine_path(
+        "delivery_manifest_path",
+        Path::new(&args.delivery_manifest_path),
+        root,
+    )?;
+    confine_path("blob_root_path", Path::new(&args.blob_root_path), root)?;
+    confine_path(
+        "install_manifest_path",
+        Path::new(&args.install_manifest_path),
+        root,
+    )?;
+    confine_path("install_root_path", Path::new(&args.install_root_path), root)?;
     Ok(())
 }
 

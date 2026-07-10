@@ -25,10 +25,12 @@ use self::{
         DeliverLitdGameArgs, DeliveredGameRecord, LITDGAME_PACKAGE_MEDIA_TYPE,
     },
     mcp_project_delivery_validation::{
-        content_address_sha256, delivery_error, validate_delivery_args, validate_delivery_record,
-        validate_litdgame_package_path, verify_package_bytes,
+        confine_delivery_paths, content_address_sha256, delivery_error, validate_delivery_args,
+        validate_delivery_record, validate_litdgame_package_path, verify_package_bytes,
     },
 };
+
+use super::mcp_project_tools_validation::{confine_path, resolve_project_root};
 
 pub use self::{
     mcp_project_delivery_store::{read_delivery_store_manifest, read_litdgame_install_manifest},
@@ -56,6 +58,13 @@ pub(super) fn deliver_litdgame(
     let args: DeliverLitdGameArgs = parse_args(&route.tool_name, arguments)?;
     validate_delivery_args(&args)?;
 
+    // Confine every tool-supplied path to the trusted project root BEFORE any
+    // filesystem read/write/remove. A poisoned catalog cannot escape the project
+    // directory (#1487). Fail loud if the root is unconfigured — no arbitrary-path
+    // fallback.
+    let project_root = resolve_project_root()?;
+    confine_delivery_paths(&args, &project_root)?;
+
     let catalog = read_publish_catalog(&args.catalog_path)?.catalog;
     let published = catalog
         .entries
@@ -75,8 +84,12 @@ pub(super) fn deliver_litdgame(
         ));
     }
 
+    // The package path comes from the (untrusted) catalog record — confine it to the
+    // project root before reading, so a poisoned catalog cannot exfiltrate arbitrary
+    // local files through the delivery readback (#1487).
     let package_path = Path::new(&published.package_path);
     validate_litdgame_package_path(package_path)?;
+    confine_path("package_path", package_path, &project_root)?;
     let package_bytes = fs::read(package_path).map_err(|error| {
         delivery_error(
             "package.read",

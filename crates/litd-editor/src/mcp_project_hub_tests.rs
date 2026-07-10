@@ -159,6 +159,8 @@ fn issue1157_hub_launcher_edges_fail_closed_without_state_drift() {
 }
 
 fn prepare_delivered_fixture(label: &str) -> FixturePaths {
+    // Confine delivery paths to the workspace root (#1487); target/ is within it.
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let root = test_root(label);
     clean_dir(&root);
     let paths = FixturePaths {

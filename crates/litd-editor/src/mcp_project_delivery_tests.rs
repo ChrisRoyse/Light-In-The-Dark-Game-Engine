@@ -129,7 +129,99 @@ fn issue1158_delivery_edges_fail_closed_without_state_drift() {
     );
 }
 
+#[test]
+fn issue1487_delivery_paths_confined_to_project_root() {
+    // FSV close gate for #1487: a poisoned install_root_path outside the project
+    // root (both absolute-escape and ..-traversal) is rejected with a structured
+    // error and leaves the filesystem untouched, while legitimate in-root delivery
+    // still succeeds and its outputs verify against the source of truth on disk.
+    let paths = prepare_published_fixture("issue1487_confinement");
+    let content_address = published_content_address(&paths.catalog_path);
+    let package_sha256 = content_sha256(&content_address);
+
+    // --- EDGE 1: absolute install_root_path OUTSIDE the workspace root ---
+    let escape_root = std::env::temp_dir().join(format!(
+        "litd-issue1487-escape-{}",
+        std::process::id()
+    ));
+    if escape_root.exists() {
+        fs::remove_dir_all(&escape_root).unwrap();
+    }
+    // Source of truth BEFORE: escape target absent, state not yet delivered.
+    assert!(!escape_root.exists(), "precondition: escape root must not exist");
+    let before_state = read_mcp_project_state(&paths.state_path)
+        .map(|readback| readback.state.update_count)
+        .unwrap_or(0);
+
+    let mut escape_args = delivery_args(&paths, &content_address, None);
+    escape_args["install_root_path"] = json!(escape_root.join("installed"));
+    let escape_error = call_mcp_project_tool(DELIVERY_LITDGAME_TOOL, escape_args)
+        .unwrap_err()
+        .to_string();
+    println!("issue1487 absolute-escape rejected: {escape_error}");
+    assert!(
+        escape_error.contains("outside the project root"),
+        "expected outside-root rejection, got: {escape_error}"
+    );
+    // Source of truth AFTER: NOTHING was written outside the root.
+    assert!(
+        !escape_root.exists(),
+        "confinement breach: delivery created {} outside the project root",
+        escape_root.display()
+    );
+
+    // --- EDGE 2: ..-traversal install_root_path ---
+    let mut traversal_args = delivery_args(&paths, &content_address, None);
+    traversal_args["install_root_path"] =
+        json!(paths.root.join("..").join("litd-issue1487-traversal"));
+    let traversal_error = call_mcp_project_tool(DELIVERY_LITDGAME_TOOL, traversal_args)
+        .unwrap_err()
+        .to_string();
+    println!("issue1487 traversal rejected: {traversal_error}");
+    assert!(
+        traversal_error.contains("parent-directory"),
+        "expected traversal rejection, got: {traversal_error}"
+    );
+    let traversal_target = paths.root.join("..").join("litd-issue1487-traversal");
+    assert!(
+        !traversal_target.exists(),
+        "confinement breach: traversal created {}",
+        traversal_target.display()
+    );
+
+    // Both rejections must have left project state completely undrifted.
+    let after_state = read_mcp_project_state(&paths.state_path)
+        .map(|readback| readback.state.update_count)
+        .unwrap_or(0);
+    assert_eq!(
+        before_state, after_state,
+        "rejected deliveries must not drift project state"
+    );
+
+    // --- HAPPY PATH: legitimate in-root delivery still succeeds and persists ---
+    call_mcp_project_tool(
+        DELIVERY_LITDGAME_TOOL,
+        delivery_args(&paths, &content_address, None),
+    )
+    .unwrap();
+    let install = read_litdgame_install_manifest(&paths.install_manifest_path).unwrap();
+    let installed_record = &install.manifest.records[0];
+    let installed_bytes = fs::read(&installed_record.installed_package_path).unwrap();
+    assert_eq!(
+        installed_record.installed_package_sha256,
+        sha256_hex(&installed_bytes)
+    );
+    assert_eq!(installed_record.installed_package_sha256, package_sha256);
+    assert!(
+        PathBuf::from(&installed_record.installed_package_path).starts_with(&paths.install_root_path),
+        "in-root install must land under install_root_path"
+    );
+}
+
 fn prepare_published_fixture(label: &str) -> FixturePaths {
+    // Confine delivery paths to the working directory (#1487); all fixtures live
+    // under target/ which is within it.
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let root = test_root(label);
     clean_dir(&root);
     let paths = FixturePaths {

@@ -63,6 +63,9 @@ fn prepare_multiplayer_fixture_at(
     fsv_run: FsvRun,
     two_authority_clients: bool,
 ) -> FixturePaths {
+    // Confine delivery paths to the workspace root (#1487); fixtures live under
+    // target/fsv which is within it.
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     clean_dir(&root);
     let paths = FixturePaths {
         fsv_run,
