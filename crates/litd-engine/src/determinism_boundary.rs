@@ -1,3 +1,31 @@
+//! Deterministic hot-path boundary.
+//!
+//! # Single-threaded-tick contract (#1463)
+//!
+//! A deterministic sim tick is a **single-threaded, closed computation**. This
+//! is not an implementation detail — it is required for determinism: fanning a
+//! tick out to worker threads introduces thread-scheduling-dependent ordering
+//! (reduction order, map iteration, RNG draw order), which breaks lockstep
+//! replay across machines regardless of any I/O. See Gaffer On Games,
+//! "Deterministic Lockstep". `FixedTickSim::step` and `AppRuntime::frame`
+//! therefore run the whole tick on the calling thread.
+//!
+//! Because the tick is single-threaded, the hot-path guard stack is
+//! `thread_local!`: every nondeterministic access (Calyx query, Rapier physics)
+//! that is *part of the tick* runs on the tick thread and is caught by
+//! [`record_calyx_access`] / [`record_physics_access`]. Work on other threads is
+//! by definition **not** part of the tick and must not feed it.
+//!
+//! A process-wide "any Calyx access on any thread during a tick is a violation"
+//! flag was considered and rejected: the editor and the test harness both run
+//! legitimate, tick-independent Calyx work concurrently with sim ticks on other
+//! threads, so a global flag produces false violations on correct code. The
+//! forward-looking guard against a future tick that *does* fan out is that such
+//! a tick would first have to break this documented contract; if the hot path is
+//! ever parallelized, the spawned workers must inherit the phase explicitly
+//! (a scoped `enter_hot_path` that propagates to child threads) rather than
+//! relying on the global flag.
+
 use std::{
     cell::RefCell,
     sync::atomic::{AtomicU64, Ordering},

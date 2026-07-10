@@ -91,6 +91,8 @@ mod calyx_editor_intelligence_tests;
 #[cfg(test)]
 mod calyx_lowering_tests;
 #[cfg(test)]
+mod determinism_boundary_tests;
+#[cfg(test)]
 mod calyx_observability_tests;
 #[cfg(test)]
 mod calyx_persistence_tests;

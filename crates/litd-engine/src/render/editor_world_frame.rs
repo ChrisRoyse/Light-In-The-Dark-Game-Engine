@@ -2,6 +2,7 @@ use std::ops::Range;
 
 use crate::{
     EngineError,
+    determinism_boundary::{HotPathPhase, enter_hot_path},
     render::lighting::{
         DayNightLightingInput, DayNightLightingPlan, build_day_night_lighting_plan,
     },
@@ -80,6 +81,11 @@ impl EditorWorldRenderer {
         clear_color: wgpu::Color,
         layers: EditorWorldLayerVisibility,
     ) {
+        // Engine render dispatch is a deterministic-render hot path: guard it so
+        // any Calyx/physics access on this thread during the frame is caught
+        // (#1463). litd-game guards its runtime renderer the same way; the engine
+        // world-frame renderer was previously unguarded.
+        let _hot_path = enter_hot_path(HotPathPhase::RenderFrame);
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("litd-editor-world-hdr-opaque-pass"),
