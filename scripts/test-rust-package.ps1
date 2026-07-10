@@ -28,6 +28,67 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
+# Windows Job Object: the cargo process is assigned to a kill-on-close job so the ENTIRE
+# process tree (cargo -> rustc -> link.exe -> ...) is killed atomically by one
+# TerminateJobObject call on timeout, and any straggler dies when the job handle closes.
+# This replaces the old watchdog, which snapshotted every process on the machine
+# (Get-CimInstance Win32_Process) every 500 ms for the whole test run just to track cargo's
+# children — a constant WMI load on a busy host. Now the wait is a single WaitForExit and
+# there is no polling (#1499).
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+namespace LitdGate {
+  [StructLayout(LayoutKind.Sequential)]
+  public struct JOBOBJECT_BASIC_LIMIT_INFORMATION {
+    public long PerProcessUserTimeLimit; public long PerJobUserTimeLimit; public uint LimitFlags;
+    public UIntPtr MinimumWorkingSetSize; public UIntPtr MaximumWorkingSetSize; public uint ActiveProcessLimit;
+    public UIntPtr Affinity; public uint PriorityClass; public uint SchedulingClass;
+  }
+  [StructLayout(LayoutKind.Sequential)]
+  public struct IO_COUNTERS {
+    public ulong ReadOperationCount; public ulong WriteOperationCount; public ulong OtherOperationCount;
+    public ulong ReadTransferCount; public ulong WriteTransferCount; public ulong OtherTransferCount;
+  }
+  [StructLayout(LayoutKind.Sequential)]
+  public struct JOBOBJECT_EXTENDED_LIMIT_INFORMATION {
+    public JOBOBJECT_BASIC_LIMIT_INFORMATION BasicLimitInformation; public IO_COUNTERS IoInfo;
+    public UIntPtr ProcessMemoryLimit; public UIntPtr JobMemoryLimit;
+    public UIntPtr PeakProcessMemoryUsed; public UIntPtr PeakJobMemoryUsed;
+  }
+  public static class JobNative {
+    public const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000;
+    public const int JobObjectExtendedLimitInformation = 9;
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+    public static extern IntPtr CreateJobObject(IntPtr a, string name);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    public static extern bool SetInformationJobObject(IntPtr hJob, int infoClass, ref JOBOBJECT_EXTENDED_LIMIT_INFORMATION info, uint len);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    public static extern bool AssignProcessToJobObject(IntPtr hJob, IntPtr hProcess);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    public static extern bool TerminateJobObject(IntPtr hJob, uint exitCode);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    public static extern bool CloseHandle(IntPtr h);
+  }
+}
+'@
+
+function New-KillOnCloseJob {
+    $hJob = [LitdGate.JobNative]::CreateJobObject([IntPtr]::Zero, $null)
+    if ($hJob -eq [IntPtr]::Zero) {
+        throw "TEST_GATE_JOB_CREATE_FAILED: CreateJobObject win32=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
+    }
+    $info = New-Object 'LitdGate.JOBOBJECT_EXTENDED_LIMIT_INFORMATION'
+    $info.BasicLimitInformation.LimitFlags = [LitdGate.JobNative]::JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    $len = [Runtime.InteropServices.Marshal]::SizeOf([type]'LitdGate.JOBOBJECT_EXTENDED_LIMIT_INFORMATION')
+    if (-not [LitdGate.JobNative]::SetInformationJobObject($hJob, [LitdGate.JobNative]::JobObjectExtendedLimitInformation, [ref]$info, $len)) {
+        $err = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+        [LitdGate.JobNative]::CloseHandle($hJob) | Out-Null
+        throw "TEST_GATE_JOB_LIMIT_FAILED: SetInformationJobObject win32=$err"
+    }
+    return $hJob
+}
+
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $manifest = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ManifestPath)
 $targetDir = if ($TargetDir) {
@@ -83,6 +144,7 @@ $processTreeBeforeStop = @()
 $processTreeAfterStop = @()
 $processStopErrors = @()
 $knownProcessIds = New-Object "System.Collections.Generic.HashSet[int]"
+$jobHandle = [IntPtr]::Zero
 $startedAtUtc = [DateTimeOffset]::UtcNow
 $commandArgs = @("test")
 if ($Locked) {
@@ -381,6 +443,7 @@ try {
     Write-Host "TEST_GATE_LOGS stdout=$stdoutPath stderr=$stderrPath"
 
     try {
+        $jobHandle = New-KillOnCloseJob
         $testStopwatch.Start()
         $process = Start-Process `
             -FilePath "cargo" `
@@ -392,44 +455,43 @@ try {
             -PassThru
         $processId = [int]$process.Id
         [void]$knownProcessIds.Add($processId)
-        Write-Host "TEST_GATE_PROCESS_STARTED pid=$processId"
+        # Assign cargo to the job immediately. cargo parses args and reads Cargo.toml before it
+        # ever spawns rustc, so the assignment lands before any child exists; every child
+        # thereafter is born inside the job and cannot escape it.
+        if (-not [LitdGate.JobNative]::AssignProcessToJobObject($jobHandle, $process.Handle)) {
+            $errorCode = "TEST_GATE_JOB_ASSIGN_FAILED"
+            throw "$($errorCode): AssignProcessToJobObject win32=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
+        }
+        Write-Host "TEST_GATE_PROCESS_STARTED pid=$processId job=assigned"
     } catch {
         if ($testStopwatch.IsRunning) {
             $testStopwatch.Stop()
         }
-        $errorCode = "TEST_GATE_CARGO_LAUNCH_FAILED"
+        if (-not $errorCode) { $errorCode = "TEST_GATE_CARGO_LAUNCH_FAILED" }
         throw "$($errorCode): $($_.Exception.Message)"
     }
 
-    while ($true) {
-        $process.Refresh()
-        $tree = @(Get-TrackedProcessTree -RootIds @($processId) -KnownIds $knownProcessIds)
-        Add-KnownProcessIds -Tree $tree -KnownIds $knownProcessIds
-
-        if ($process.HasExited -and $tree.Count -eq 0) {
-            break
+    # Single blocking wait — no polling. WaitForExit returns false on timeout.
+    $completed = $process.WaitForExit([int]([Math]::Min([long]$TestTimeoutSeconds * 1000, [int]::MaxValue)))
+    if (-not $completed) {
+        $timedOut = $true
+        $errorCode = "TEST_GATE_CARGO_TIMEOUT"
+        # One-shot snapshot of the surviving tree for the report, THEN kill the whole job atomically.
+        $processTreeBeforeStop = @(Get-TrackedProcessTree -RootIds @($processId) -KnownIds $knownProcessIds)
+        if (-not [LitdGate.JobNative]::TerminateJobObject($jobHandle, 1)) {
+            $processStopErrors = @([pscustomobject]@{ error = "TerminateJobObject win32=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())" })
         }
-        if ($testStopwatch.Elapsed.TotalSeconds -ge $TestTimeoutSeconds) {
-            $timedOut = $true
-            $errorCode = "TEST_GATE_CARGO_TIMEOUT"
-            if ($process.HasExited) {
-                $exitCode = $process.ExitCode
-            }
-            $cleanup = Stop-TrackedProcessTree -RootIds @($processId) -KnownIds $knownProcessIds
-            $processTreeBeforeStop = @($cleanup.before)
-            $processTreeAfterStop = @($cleanup.after)
-            $processStopErrors = @($cleanup.errors)
-            if ($testStopwatch.IsRunning) {
-                $testStopwatch.Stop()
-            }
-            if ($processTreeAfterStop.Count -gt 0) {
-                $errorCode = "TEST_GATE_CARGO_TIMEOUT_CLEANUP_FAILED"
-                throw "$($errorCode): timeout after ${TestTimeoutSeconds}s; remaining_processes=$($processTreeAfterStop.Count) stop_errors=$($processStopErrors.Count) report=$reportPath"
-            }
-            throw "$($errorCode): timeout after ${TestTimeoutSeconds}s; stopped_processes=$($processTreeBeforeStop.Count) report=$reportPath"
-        }
-
+        $process.WaitForExit(5000) | Out-Null
         Start-Sleep -Milliseconds 500
+        $processTreeAfterStop = @(Get-TrackedProcessTree -RootIds @($processId) -KnownIds $knownProcessIds)
+        if ($testStopwatch.IsRunning) {
+            $testStopwatch.Stop()
+        }
+        if ($processTreeAfterStop.Count -gt 0) {
+            $errorCode = "TEST_GATE_CARGO_TIMEOUT_CLEANUP_FAILED"
+            throw "$($errorCode): timeout after ${TestTimeoutSeconds}s; remaining_processes=$($processTreeAfterStop.Count) report=$reportPath"
+        }
+        throw "$($errorCode): timeout after ${TestTimeoutSeconds}s; stopped_processes=$($processTreeBeforeStop.Count) report=$reportPath"
     }
 
     $process.Refresh()
@@ -465,6 +527,12 @@ try {
         Write-Host "TEST_GATE_LOCK_RELEASED name=$mutexName"
     }
     $mutex.Dispose()
+    # Closing the kill-on-close job handle reaps any process still inside it — the belt-and-braces
+    # guarantee that nothing cargo spawned outlives the gate, even on an unexpected throw.
+    if ($jobHandle -ne [IntPtr]::Zero) {
+        [LitdGate.JobNative]::CloseHandle($jobHandle) | Out-Null
+        $jobHandle = [IntPtr]::Zero
+    }
     if ($null -eq $oldFsvRoot) {
         Remove-Item Env:\CALYX_FSV_ROOT -ErrorAction SilentlyContinue
     } else {
