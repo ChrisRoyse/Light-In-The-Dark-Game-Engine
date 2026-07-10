@@ -56,3 +56,16 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 opt-level = 3          # always optimize dependencies (wgpu/naga) for usable debug perf
+debug = false          # deps are never stepped into by the gate; strip their debuginfo.
+                       # Mirrors Calyx/Cargo.toml — biggest target-size/link-time cut with
+                       # zero loss of first-party debuggability (#1500).
+
+# Build scripts and proc-macros run at build time and are never debugged or shipped;
+# building them unoptimized with no debuginfo is a pure compile-time win (#1500).
+[profile.dev.build-override]
+opt-level = 0
+debug = false
+
+[profile.test.build-override]
+opt-level = 0
+debug = false
