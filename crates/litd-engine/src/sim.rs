@@ -1,6 +1,6 @@
 //! Deterministic fixed-point simulation loop for replay/netplay and headless FSV.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 
 use crate::{
     EngineError,
@@ -136,6 +136,13 @@ pub struct FixedTickSim<const MAX_BODIES: usize> {
     next_body_id: u32,
     body_count: usize,
     bodies: Vec<Option<SimBody>>,
+    /// Index from body id to its slot in `bodies`, for O(1) `body_state` /
+    /// `body_mut` lookups instead of an O(MAX_BODIES) linear scan per applied
+    /// order (#1463). Used only for point lookups — `state_hash` still iterates
+    /// `bodies` in slot order, so this map's iteration order never affects
+    /// determinism. Slot assignment is unchanged (lowest free slot), so hashes
+    /// are unaffected.
+    body_slots: HashMap<u32, usize>,
     /// Bounded window of the most recent attack events (see
     /// [`ATTACK_EVENT_RETENTION`]). NOT the determinism source of truth — that
     /// is `attack_events_digest`.
@@ -164,6 +171,7 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
             next_body_id: 0,
             body_count: 0,
             bodies,
+            body_slots: HashMap::new(),
             attack_events: VecDeque::new(),
             attack_events_digest: 0,
             attack_events_total: 0,
@@ -219,9 +227,10 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
             velocity,
             acceleration,
         };
-        for slot in &mut self.bodies {
+        for (index, slot) in self.bodies.iter_mut().enumerate() {
             if slot.is_none() {
                 *slot = Some(body);
+                self.body_slots.insert(id.index(), index);
                 self.body_count += 1;
                 return Ok(id);
             }
@@ -295,7 +304,7 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
                     reason: "must be greater than every restored body id".to_string(),
                 });
             }
-            for slot in &mut sim.bodies {
+            for (index, slot) in sim.bodies.iter_mut().enumerate() {
                 if slot.is_none() {
                     *slot = Some(SimBody {
                         id: body.id,
@@ -303,6 +312,7 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
                         velocity: body.velocity,
                         acceleration: body.acceleration,
                     });
+                    sim.body_slots.insert(body.id.index(), index);
                     sim.body_count += 1;
                     break;
                 }
@@ -323,32 +333,30 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
     }
 
     pub fn body_state(&self, id: SimBodyId) -> Option<SimBodyState> {
-        self.bodies
-            .iter()
-            .flatten()
-            .find(|body| body.id == id)
-            .map(|body| SimBodyState {
-                id: body.id,
-                position: body.position,
-                velocity: body.velocity,
-                acceleration: body.acceleration,
-            })
+        let slot_index = *self.body_slots.get(&id.index())?;
+        self.bodies[slot_index].as_ref().map(|body| SimBodyState {
+            id: body.id,
+            position: body.position,
+            velocity: body.velocity,
+            acceleration: body.acceleration,
+        })
     }
 
     pub fn despawn_body(&mut self, id: SimBodyId) -> Result<SimBodyState, EngineError> {
-        for slot in &mut self.bodies {
-            if slot.as_ref().is_some_and(|body| body.id == id) {
-                let body = slot.take().expect("checked slot contains body");
-                self.body_count -= 1;
-                return Ok(SimBodyState {
-                    id: body.id,
-                    position: body.position,
-                    velocity: body.velocity,
-                    acceleration: body.acceleration,
-                });
-            }
-        }
-        Err(EngineError::SimBodyMissing { id: id.index() })
+        let slot_index = self
+            .body_slots
+            .remove(&id.index())
+            .ok_or(EngineError::SimBodyMissing { id: id.index() })?;
+        let body = self.bodies[slot_index]
+            .take()
+            .ok_or(EngineError::SimBodyMissing { id: id.index() })?;
+        self.body_count -= 1;
+        Ok(SimBodyState {
+            id: body.id,
+            position: body.position,
+            velocity: body.velocity,
+            acceleration: body.acceleration,
+        })
     }
 
     pub fn body_states(&self) -> impl Iterator<Item = SimBodyState> + '_ {
@@ -545,10 +553,12 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
     }
 
     fn body_mut(&mut self, id: SimBodyId) -> Result<&mut SimBody, EngineError> {
-        self.bodies
-            .iter_mut()
-            .flatten()
-            .find(|body| body.id == id)
+        let slot_index = *self
+            .body_slots
+            .get(&id.index())
+            .ok_or(EngineError::SimBodyMissing { id: id.index() })?;
+        self.bodies[slot_index]
+            .as_mut()
             .ok_or(EngineError::SimBodyMissing { id: id.index() })
     }
 

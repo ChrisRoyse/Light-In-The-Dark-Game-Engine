@@ -75,6 +75,60 @@ fn zero_tick_run_preserves_state() {
 }
 
 #[test]
+fn issue1463_body_slot_index_stays_correct_across_spawn_despawn_respawn() {
+    // The O(1) body_slots index must return the right body after slot churn, and
+    // freeing a slot must let a later spawn reuse it — with the sim's state_hash
+    // matching a sim built the same way (index never affects determinism).
+    let config = SimConfig::new(64).unwrap();
+    let mut sim = FixedTickSim::<3>::new(config, 1463).unwrap();
+    let a = sim.spawn_body(v(1, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
+    let b = sim.spawn_body(v(2, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
+    let c = sim.spawn_body(v(3, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
+
+    // Lookups resolve to the correct bodies.
+    assert_eq!(sim.body_state(a).unwrap().position.x, Fixed::from_i32(1));
+    assert_eq!(sim.body_state(b).unwrap().position.x, Fixed::from_i32(2));
+    assert_eq!(sim.body_state(c).unwrap().position.x, Fixed::from_i32(3));
+
+    // Despawn the middle body: its lookup fails loud, others still resolve.
+    let removed = sim.despawn_body(b).unwrap();
+    assert_eq!(removed.position.x, Fixed::from_i32(2));
+    assert!(sim.body_state(b).is_none());
+    assert!(matches!(
+        sim.set_body_velocity(b, v(9, 0, 0)),
+        Err(EngineError::SimBodyMissing { .. })
+    ));
+    assert_eq!(sim.body_state(a).unwrap().position.x, Fixed::from_i32(1));
+    assert_eq!(sim.body_state(c).unwrap().position.x, Fixed::from_i32(3));
+
+    // Respawn: a new id reuses the freed slot and is looked up correctly.
+    let d = sim.spawn_body(v(4, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
+    assert_ne!(d.index(), b.index());
+    assert_eq!(sim.body_state(d).unwrap().position.x, Fixed::from_i32(4));
+    sim.set_body_velocity(d, v(7, 0, 0)).unwrap();
+    assert_eq!(sim.body_state(d).unwrap().velocity.x, Fixed::from_i32(7));
+
+    // Determinism: an independent sim built with the same spawn/despawn/respawn
+    // sequence produces the identical state_hash (index is lookup-only).
+    let mut mirror = FixedTickSim::<3>::new(config, 1463).unwrap();
+    mirror
+        .spawn_body(v(1, 0, 0), v(0, 0, 0), v(0, 0, 0))
+        .unwrap();
+    let mb = mirror
+        .spawn_body(v(2, 0, 0), v(0, 0, 0), v(0, 0, 0))
+        .unwrap();
+    mirror
+        .spawn_body(v(3, 0, 0), v(0, 0, 0), v(0, 0, 0))
+        .unwrap();
+    mirror.despawn_body(mb).unwrap();
+    let md = mirror
+        .spawn_body(v(4, 0, 0), v(0, 0, 0), v(0, 0, 0))
+        .unwrap();
+    mirror.set_body_velocity(md, v(7, 0, 0)).unwrap();
+    assert_eq!(sim.state_hash(), mirror.state_hash());
+}
+
+#[test]
 fn invalid_tick_rate_and_capacity_fail_loud() {
     match SimConfig::new(0) {
         Err(EngineError::SimInvalidConfig { field, reason }) => {
