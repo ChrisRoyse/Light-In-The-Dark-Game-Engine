@@ -9,7 +9,6 @@ pub(super) const WORLD_ASTER_CHUNK_COLUMN_PREFIX: &str = "world_record_chunk";
 pub(super) const WORLD_ASTER_CHUNK_SCHEMA: &str = "litd.editor.world_record.chunks.v1";
 pub(super) const WORLD_ASTER_LEGACY_SCHEMA: &str = "litd.editor.world_record.legacy_single_cell.v1";
 pub(super) const WORLD_ASTER_CHUNK_SIZE: usize = 256 * 1024;
-const SHA256_HEX_LEN: usize = 64;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct WorldRecordChunkManifest {
@@ -239,9 +238,4 @@ impl WorldRecordChunkManifest {
     }
 }
 
-fn is_sha256_hex(value: &str) -> bool {
-    value.len() == SHA256_HEX_LEN
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-}
+use litd_hash::is_sha256_hex;

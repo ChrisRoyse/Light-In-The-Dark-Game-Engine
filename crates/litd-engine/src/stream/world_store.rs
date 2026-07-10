@@ -341,9 +341,4 @@ pub(super) fn chunk_column_name(sha256: &str, index: usize) -> String {
     format!("{WORLD_ASTER_CHUNK_PREFIX}/{sha256}/{index:08}")
 }
 
-fn is_sha256_hex(value: &str) -> bool {
-    value.len() == 64
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-}
+use litd_hash::is_sha256_hex;

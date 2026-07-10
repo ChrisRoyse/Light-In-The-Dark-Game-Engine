@@ -73,6 +73,15 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     format!("{:x}", hasher.finalize())
 }
 
+/// Returns true iff `value` is a canonical lowercase hex SHA-256 digest
+/// (exactly 64 characters, each `0-9`/`a-f`). Uppercase is intentionally
+/// rejected — `sha256_hex` above always emits lowercase, so callers compare
+/// against that canonical form. Shared here to replace ~9 identical private
+/// copies across litd-engine/litd-editor (#1491).
+pub fn is_sha256_hex(value: &str) -> bool {
+    value.len() == 64 && value.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+}
+
 pub fn to_stable_ron<T: Serialize>(value: &T) -> Result<String, ron::Error> {
     ron::ser::to_string_pretty(
         value,
@@ -124,5 +133,21 @@ mod tests {
             digest,
             "0b27a6025921f1219f98238d8e0c3644789e8fe2d8d8271ed3e0fe607032eaad"
         );
+    }
+
+    #[test]
+    fn is_sha256_hex_accepts_only_canonical_lowercase_64() {
+        // A real digest produced by sha256_hex validates true (round-trip).
+        let digest = sha256_hex(b"litd");
+        assert!(is_sha256_hex(&digest));
+        // Uppercased form of the same digest is rejected (canonical is lowercase).
+        assert!(!is_sha256_hex(&digest.to_ascii_uppercase()));
+        // Wrong length (63 and 65) rejected.
+        assert!(!is_sha256_hex(&digest[..63]));
+        assert!(!is_sha256_hex(&format!("{digest}0")));
+        // Non-hex character in an otherwise-64-char string rejected.
+        assert!(!is_sha256_hex(&("g".to_string() + &digest[1..])));
+        // Empty rejected.
+        assert!(!is_sha256_hex(""));
     }
 }

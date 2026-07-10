@@ -453,12 +453,7 @@ fn extension(path: &Path) -> Option<String> {
         .map(|value| value.to_ascii_lowercase())
 }
 
-fn is_sha256_hex(value: &str) -> bool {
-    value.len() == 64
-        && value
-            .bytes()
-            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
-}
+use litd_hash::is_sha256_hex;
 
 fn io_sound_error(field: &str, path: &Path, error: std::io::Error) -> EngineError {
     EngineError::UiRenderInvalidConfig {

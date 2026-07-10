@@ -194,9 +194,4 @@ fn resolve_mip_path(manifest_dir: &Path, mip_path: &str) -> PathBuf {
     }
 }
 
-fn is_sha256_hex(value: &str) -> bool {
-    value.len() == 64
-        && value
-            .bytes()
-            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
-}
+use litd_hash::is_sha256_hex;

@@ -450,9 +450,7 @@ fn invalid_shape_error(field: impl Into<String>, reason: impl Into<String>) -> E
     }
 }
 
-fn is_sha256_hex(value: &str) -> bool {
-    value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
-}
+use litd_hash::is_sha256_hex;
 
 fn approx_eq(left: f32, right: f32) -> bool {
     (left - right).abs() <= 0.001

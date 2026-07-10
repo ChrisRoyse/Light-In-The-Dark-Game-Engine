@@ -11,7 +11,6 @@ name = "litd-game"
 path = "src/main.rs"
 
 [dependencies]
-hound.workspace = true
 litd-hash.workspace = true
 litd-engine.workspace = true
 pollster.workspace = true
@@ -20,3 +19,7 @@ serde_json.workspace = true
 tracing.workspace = true
 wgpu.workspace = true
 winit.workspace = true
+
+[dev-dependencies]
+# hound is used only by examples (positional-audio / frame-loop FSV), not by src/. (#1491)
+hound.workspace = true

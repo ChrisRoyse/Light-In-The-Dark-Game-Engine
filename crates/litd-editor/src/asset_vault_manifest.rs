@@ -315,9 +315,7 @@ fn required(
     }
 }
 
-fn is_sha256_hex(value: &str) -> bool {
-    value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
-}
+use litd_hash::is_sha256_hex;
 
 pub(super) fn is_verified_download_status(status: Option<&str>) -> bool {
     status
