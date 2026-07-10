@@ -69,3 +69,16 @@ debug = false
 [profile.test.build-override]
 opt-level = 0
 debug = false
+
+[profile.release]
+# Shipped binaries (packaging/package-windows.ps1 builds --release). The cargo
+# default leaves debuginfo in and codegen-units=16, producing a larger, less
+# optimized .exe than a shipped engine warrants (#1492). thin LTO gives most of
+# the size/perf win at far lower link cost than fat LTO across this 40+-crate
+# graph; codegen-units=1 maximizes optimization; strip drops debug symbols from
+# the shipped binary. panic stays the default `unwind` — the engine's panic hook
+# + FSV-stats readback (main_lifecycle.rs) depend on unwinding, so it is NOT set
+# to abort here.
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
