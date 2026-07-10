@@ -8,8 +8,8 @@ use crate::{
 
 use super::{
     AuthoritativeSimServer, AuthorityClientBinding, AuthorityServerConfig,
-    ClientForgedAuthorityClaim, ClientInput, ClientStateClaim, ForgedAuthorityRejection,
-    NET_AUTHORITY_SCHEMA, NetAuthorityClientTruth, NetAuthorityProof, missing_body_id, net_error,
+    ClientForgedAuthorityClaim, ClientInput, ClientStateClaim, NET_AUTHORITY_SCHEMA,
+    NetAuthorityProof, missing_body_id, net_error,
 };
 
 pub fn build_net_authority_proof<const MAX_BODIES: usize, const MAX_ORDERS: usize>(
@@ -84,7 +84,17 @@ pub fn build_net_authority_proof<const MAX_BODIES: usize, const MAX_ORDERS: usiz
         forged_hit_points: 9999,
         forged_item_id: "client_minted_legendary_1318".to_string(),
     };
-    let forged_rejection = reject_forged_claim(&server_truth[0], &forged_claim)?;
+    let before_claim_hash = server.state_hash();
+    let before_claim_truth = server.client_truth(client_id)?;
+    let forged_rejection = server.reject_authority_claim(forged_claim.clone())?;
+    if server.state_hash() != before_claim_hash
+        || server.client_truth(client_id)? != before_claim_truth
+    {
+        return Err(net_error(
+            "proof.forged_claim.state",
+            "rejected client authority claim changed server-owned state",
+        ));
+    }
 
     let mut forged = authoritative.clone();
     let body = forged
@@ -115,15 +125,18 @@ pub fn build_net_authority_proof<const MAX_BODIES: usize, const MAX_ORDERS: usiz
         ));
     }
 
-    let rejected_forged_positions = u64::from(forged_rejection.position_rejected);
-    let rejected_forged_hit_points = u64::from(forged_rejection.hit_points_rejected);
-    let rejected_forged_items = u64::from(forged_rejection.item_rejected);
+    let connected_clients = u32::try_from(server.connected_client_count()).map_err(|_| {
+        net_error(
+            "proof.connected_clients",
+            "connected client count exceeded u32 proof capacity",
+        )
+    })?;
     Ok(NetAuthorityProof {
         schema: NET_AUTHORITY_SCHEMA.to_string(),
         authority_mode: "server_authoritative".to_string(),
         transport_contract: "snapshot_delta_stream".to_string(),
         client_contract: "inputs_only".to_string(),
-        connected_clients: 2,
+        connected_clients,
         controlled_client_id: client_id,
         controlled_body_id: body_id.index(),
         server_tick: server.tick(),
@@ -131,9 +144,9 @@ pub fn build_net_authority_proof<const MAX_BODIES: usize, const MAX_ORDERS: usiz
         accepted_inputs: server.accepted_input_count(),
         rejected_inputs: server.rejected_input_count(),
         corrected_forged_states: server.corrected_state_count(),
-        rejected_forged_positions,
-        rejected_forged_hit_points,
-        rejected_forged_items,
+        rejected_forged_positions: server.rejected_forged_position_count(),
+        rejected_forged_hit_points: server.rejected_forged_hit_points_count(),
+        rejected_forged_items: server.rejected_forged_item_count(),
         snapshot_deltas: server.snapshot_delta_count(),
         snapshot_delta_changed_bodies: tick.snapshot_delta.changed_body_count,
         lockstep_hash_checks: server.lockstep_hash_checks(),
@@ -189,35 +202,4 @@ fn proof_binding(client_id: u32, body_id: SimBodyId) -> AuthorityClientBinding {
         hit_points: 100 + i64::from(client_id) * 25,
         inventory_items: vec![format!("server_owned_item_client_{client_id}")],
     }
-}
-
-fn reject_forged_claim(
-    truth: &NetAuthorityClientTruth,
-    claim: &ClientForgedAuthorityClaim,
-) -> Result<ForgedAuthorityRejection, EngineError> {
-    if truth.client_id != claim.client_id {
-        return Err(net_error(
-            "proof.forged_claim.client_id",
-            "forged claim must target the controlled client truth row",
-        ));
-    }
-    let rejection = ForgedAuthorityRejection {
-        client_id: claim.client_id,
-        position_rejected: claim.forged_position != truth.position,
-        hit_points_rejected: claim.forged_hit_points != truth.hit_points,
-        item_rejected: !truth.inventory_items.contains(&claim.forged_item_id),
-        server_position: truth.position,
-        server_hit_points: truth.hit_points,
-        server_inventory_items: truth.inventory_items.clone(),
-        forged_position: claim.forged_position,
-        forged_hit_points: claim.forged_hit_points,
-        forged_item_id: claim.forged_item_id.clone(),
-    };
-    if !rejection.position_rejected || !rejection.hit_points_rejected || !rejection.item_rejected {
-        return Err(net_error(
-            "proof.forged_claim",
-            "server truth accepted at least one client-forged authority field",
-        ));
-    }
-    Ok(rejection)
 }

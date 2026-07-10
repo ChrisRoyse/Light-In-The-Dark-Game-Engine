@@ -9,6 +9,7 @@ use crate::{
         MorphSampleRequest, build_morph_weight_upload, load_gltf_morph_target_animation_asset,
         sample_morph_target_weights,
     },
+    fsv_artifacts::begin_issue_run,
     render::{morphing::build_morphing_shader_plan, shader::ShaderSystemSettings},
 };
 
@@ -111,13 +112,10 @@ fn sample_error(
 }
 
 fn write_minimal_morph_gltf(label: &str) -> (PathBuf, String) {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("target")
-        .join("test-data")
-        .join(format!("issue1106-morph-{label}-{}", std::process::id()));
-    fs::create_dir_all(&root).unwrap();
+    let root = begin_issue_run("issue1106_morph_animation")
+        .unwrap()
+        .artifact_dir(label)
+        .unwrap();
     let mut bytes = Vec::new();
     let position_offset = push_f32s(&mut bytes, &[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0]);
     let morph_offset = push_f32s(&mut bytes, &[0.0, 0.0, 0.0, 0.0, 0.25, 0.0, 0.0, 0.0, 0.0]);
@@ -151,10 +149,7 @@ fn write_minimal_morph_gltf(label: &str) -> (PathBuf, String) {
     );
     let gltf_path = root.join("morph.gltf");
     fs::write(&gltf_path, gltf).unwrap();
-    (
-        gltf_path,
-        format!("target/test-data/issue1106-morph-{label}/morph.gltf"),
-    )
+    (gltf_path, format!("issue1106/morph-{label}.gltf"))
 }
 
 fn push_f32s(bytes: &mut Vec<u8>, values: &[f32]) -> usize {

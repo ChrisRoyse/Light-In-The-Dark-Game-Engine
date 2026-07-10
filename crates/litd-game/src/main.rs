@@ -3,6 +3,7 @@
 
 mod runtime_audio;
 mod runtime_host;
+mod runtime_host_module;
 mod runtime_renderer;
 mod runtime_state;
 mod runtime_state_writer;
@@ -68,6 +69,7 @@ where
             max_frames: cli.max_frames,
             quality: cli.quality,
             gpu_validation: cli.gpu_validation,
+            window_visible: !cli.hidden_window,
         },
     )?;
     Ok(RunnerOutcome::Ran(runtime_report))
@@ -88,6 +90,7 @@ struct CliArgs {
     max_frames: Option<u64>,
     quality: Option<GraphicsQualitySettings>,
     gpu_validation: bool,
+    hidden_window: bool,
 }
 
 fn parse_args<I, S>(args: I) -> Result<CliArgs, EngineError>
@@ -103,6 +106,7 @@ where
     let mut max_frames = None;
     let mut quality = None;
     let mut gpu_validation = false;
+    let mut hidden_window = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--package" => {
@@ -146,6 +150,12 @@ where
                     return invalid_cli("gpu_validation", "--gpu-validation was provided twice");
                 }
                 gpu_validation = true;
+            }
+            "--hidden-window" => {
+                if hidden_window {
+                    return invalid_cli("hidden_window", "--hidden-window was provided twice");
+                }
+                hidden_window = true;
             }
             "--max-frames" => {
                 if max_frames.is_some() {
@@ -192,6 +202,7 @@ where
         max_frames,
         quality,
         gpu_validation,
+        hidden_window,
     })
 }
 
@@ -243,7 +254,7 @@ fn write_report_with_readback(
 }
 
 fn usage() -> &'static str {
-    "usage: litd-game --package <path.litdgame[.json]> [--readback <package-report.json>] [--runtime-state <state.json>] [--max-frames <n>] [--quality <low|medium|high|ultra>] [--validate-only] [--gpu-validation]"
+    "usage: litd-game --package <path.litdgame[.json]> [--readback <package-report.json>] [--runtime-state <state.json>] [--max-frames <n>] [--quality <low|medium|high|ultra>] [--validate-only] [--gpu-validation] [--hidden-window]"
 }
 
 fn invalid_cli<T>(field: impl Into<String>, reason: impl Into<String>) -> Result<T, EngineError> {
@@ -383,6 +394,27 @@ mod tests {
         .unwrap_err()
         .to_string();
         assert!(error.contains("--gpu-validation was provided twice"));
+    }
+
+    #[test]
+    fn cli_hidden_window_defaults_off_and_opts_in() {
+        let default_cli = parse_args(["--package", "game.litdgame"]).unwrap();
+        assert!(!default_cli.hidden_window);
+        let opted_in = parse_args(["--package", "game.litdgame", "--hidden-window"]).unwrap();
+        assert!(opted_in.hidden_window);
+    }
+
+    #[test]
+    fn cli_rejects_duplicate_hidden_window() {
+        let error = run_from_args([
+            "--package",
+            "game.litdgame",
+            "--hidden-window",
+            "--hidden-window",
+        ])
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("--hidden-window was provided twice"));
     }
 
     #[test]

@@ -1,14 +1,14 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{fs, path::PathBuf};
 
 use serde_json::json;
 
-use crate::game_package::{
-    LITD_LOCK_IN_POLICY, LITD_QUICK_SHARE_SCHEMA, LITD_RUNTIME_ID, RuntimePackageAssetRef,
-    RuntimePackageEndpoint, RuntimePackageHostMode, compute_runtime_manifest_fingerprint,
-    load_runtime_locked_package,
+use crate::{
+    fsv_artifacts::begin_issue_run,
+    game_package::{
+        LITD_LOCK_IN_POLICY, LITD_QUICK_SHARE_SCHEMA, LITD_RUNTIME_ID, RuntimePackageAssetRef,
+        RuntimePackageEndpoint, RuntimePackageHostMode, compute_runtime_manifest_fingerprint,
+        load_runtime_locked_package,
+    },
 };
 
 #[test]
@@ -169,8 +169,8 @@ fn package_value(
 }
 
 fn test_root(label: &str) -> PathBuf {
-    Path::new("target").join("test-data").join(format!(
-        "issue1165-game-package-{label}-{}",
-        std::process::id()
-    ))
+    begin_issue_run("issue1165_game_package")
+        .unwrap()
+        .artifact_dir(label)
+        .unwrap()
 }

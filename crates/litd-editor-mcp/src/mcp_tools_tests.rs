@@ -35,13 +35,19 @@ fn mutations_have_matching_readback_tools() {
         .iter()
         .flat_map(|domain| domain.tools.iter().map(|tool| tool.tool_name.as_str()))
         .collect::<BTreeSet<_>>();
-
-    for tool in manifest
+    let mutating_tools = manifest
         .domains
         .iter()
         .flat_map(|domain| domain.tools.iter())
         .filter(|tool| tool.mutates_state)
-    {
+        .collect::<Vec<_>>();
+    assert_eq!(
+        mutating_tools.len(),
+        69,
+        "mutating tool set must be non-vacuous"
+    );
+
+    for tool in mutating_tools {
         assert!(tools.contains(tool.fsv_readback_tool_name.as_str()));
         assert!(tool.requires_lowering);
         assert!(tool.requires_ward);

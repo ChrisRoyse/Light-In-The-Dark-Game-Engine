@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use super::*;
 use crate::{
     EngineError,
+    fsv_artifacts::begin_issue_run,
     math::{Aabb, FixedVec3, Vec3},
     sim::{FixedTickSim, SimConfig},
     sim_replay::SimSnapshot,
@@ -222,13 +223,8 @@ fn v(x: i32, y: i32, z: i32) -> FixedVec3 {
 }
 
 fn unique_target_root(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    begin_issue_run("issue751_vfx_render_events")
         .unwrap()
-        .as_nanos();
-    PathBuf::from("target")
-        .join("fsv")
-        .join("issue751_vfx_render_events")
-        .join("unit")
-        .join(format!("{name}-{}-{nanos}", std::process::id()))
+        .artifact_dir(name)
+        .unwrap()
 }

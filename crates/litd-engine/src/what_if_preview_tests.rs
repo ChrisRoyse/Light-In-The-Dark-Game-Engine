@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::PathBuf;
 
-use calyx_assay::{AssayCacheKey, AssayStore, AssaySubject, EstimatorKind, MiEstimate, TrustTag};
+use calyx_assay::{
+    AssayCacheKey, AssayStore, AssaySubject, EstimatorKind, MiEstimate, PowerCalibration, TrustTag,
+};
 use calyx_aster::cf::{ColumnFamily, base_key, recurrence_key};
 use calyx_aster::dedup::{EpochSecs, OccurrenceId};
 use calyx_aster::recurrence::{
@@ -16,11 +17,11 @@ use calyx_core::{
 };
 use serde_json::json;
 
-use crate::EngineError;
 use crate::what_if_preview::{
     WhatIfPreviewOutcome, WhatIfPreviewRequest, WhatIfPreviewService,
     WhatIfPreviewServiceConfig as Config,
 };
+use crate::{EngineError, fsv_artifacts::begin_issue_run};
 
 const DOMAIN: &str = "issue1197";
 const TEST_TS: u64 = 1_785_599_197;
@@ -221,10 +222,13 @@ fn put_sufficiency(
 ) {
     let key = AssayCacheKey::scoped(panel.version, DOMAIN, vault_id(), AnchorKind::Reward);
     let mut store = AssayStore::default();
+    let passing_calibration =
+        PowerCalibration::new(1.0, 1.0, 0.5, 120, panel.slots.len(), 0).unwrap();
     store.put(
         key.clone(),
         AssaySubject::Panel,
-        estimate(panel_bits, EstimatorKind::PanelSufficiency),
+        estimate(panel_bits, EstimatorKind::PanelSufficiency)
+            .with_power_calibration(passing_calibration),
         "issue1197 panel bits",
         1,
     );
@@ -462,11 +466,8 @@ fn vault_id() -> VaultId {
 }
 
 fn test_root(name: &str) -> PathBuf {
-    let root = PathBuf::from("target")
-        .join("test-state")
-        .join("issue1197")
-        .join(name);
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
-    root
+    begin_issue_run(&format!("issue1197_what_if_preview_{name}"))
+        .unwrap()
+        .run_dir()
+        .to_path_buf()
 }

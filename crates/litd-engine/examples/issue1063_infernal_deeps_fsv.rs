@@ -8,8 +8,8 @@ mod issue1066_infernal_access_fixture;
 mod issue1067_infernal_zones_fixture;
 #[path = "fixtures/issue1070_infernal_attrition_fixture.rs"]
 mod issue1070_infernal_attrition_fixture;
-
-use std::fs;
+#[path = "fixtures/workspace_source_readback.rs"]
+mod workspace_source_readback;
 
 use issue1061_undeath_fixture::ashen_reach_undeath_policy;
 use issue1063_infernal_deeps_edges::infernal_deeps_edges;
@@ -31,8 +31,8 @@ use litd_engine::{
         resolve_infernal_entry, resolve_infernal_escape_attempt,
     },
 };
-use litd_hash::sha256_hex;
 use serde_json::{Value, json};
+use workspace_source_readback::source_readback;
 
 const WORLD_BIBLE_PATH: &str = "docs/lore/ashen-reach-world-bible.md";
 const COSMOLOGY_PATH: &str = "docs/lore/ashen-reach-cosmology.md";
@@ -382,11 +382,6 @@ fn policies() -> Policies {
         withering: WitheringRaidPathPolicy::ashen_reach_defaults(),
         undeath: ashen_reach_undeath_policy(),
     }
-}
-
-fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {
-    let bytes = fs::read(path)?;
-    Ok(json!({"path": path, "bytes": bytes.len(), "sha256": sha256_hex(&bytes)}))
 }
 
 fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {

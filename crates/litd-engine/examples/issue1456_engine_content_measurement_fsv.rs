@@ -67,7 +67,7 @@ fn run_happy() -> Result<(), Box<dyn std::error::Error>> {
     let admission_ref = configured_admission_ref.or(generated_admission.admission.clone());
     let assay_gate =
         content_assay_gate_summary(&database, &readbacks, &labels, admission_ref.as_ref())?;
-    let assay_gate_satisfied = assay_gate["passed"].as_bool().unwrap_or(false);
+    let assay_gate_satisfied = assay_gate["accepted"].as_bool().unwrap_or(false);
     let roster = roster::measured_real_roster(&real_panel_vault, &first)?;
     let exact_roster_gate_passed = issue1479::exact_sparse_multi_roster_gate_passed(
         &assay_gate,
@@ -115,11 +115,23 @@ fn run_happy() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     let readback = run.write_report(&report)?;
-    if !assay_gate_satisfied {
-        return Err("A37 gate was neither persisted gate_passed nor refused fail-closed".into());
-    }
-    if !exact_roster_gate_passed {
-        return Err("exact sparse/multi A37 roster was not assayed with gate_passed".into());
+    for field in [
+        "real_panel_registry_contracts_valid",
+        "measured_learned_lenses_at_least_10",
+        "association_families_at_least_2",
+        "all_measured_slots_non_absent",
+        "synthetic_testpass_anchor_dropped",
+        "a37_gate_satisfied",
+        "exact_sparse_multi_roster_gate_passed",
+        "sub_ten_fails_closed",
+    ] {
+        if readback.json["acceptance"][field] != true {
+            return Err(format!(
+                "persisted engine content measurement acceptance {field} was false: {}",
+                readback.json["acceptance"]
+            )
+            .into());
+        }
     }
     println!(
         "ISSUE1456_CONTENT_MEASUREMENT_FSV report={} sha256={} samples={} measured_lenses={} a37_gate_satisfied={} vault={}",
@@ -201,8 +213,11 @@ fn content_assay_gate_summary(
                             && admission.report.gate_passed
                     });
             let accepted = gate_passed || db_admission_passed;
+            let accepted = accepted && stored.database.sha256 == assay.database.sha256;
             Ok(json!({
-                "passed": accepted && stored.database.sha256 == assay.database.sha256,
+                "passed": accepted,
+                "accepted": accepted,
+                "failed_closed": false,
                 "outcome": if db_admission_passed { "db_native_a37_admission_persisted" } else { "gate_passed_persisted" },
                 "stored_row_sha256": stored.database.sha256,
                 "read_row_sha256": assay.database.sha256,
@@ -235,7 +250,9 @@ fn content_assay_gate_summary(
                 Err(EngineCalyxContentError::Persistence(_))
             );
             Ok(json!({
-                "passed": row_absent_after_failure
+                "passed": false,
+                "accepted": false,
+                "failed_closed": row_absent_after_failure
                     && reason.contains("status=diagnostic_only")
                     && reason.contains("no_collapse_pass=false"),
                 "outcome": "diagnostic_only_failed_closed",
@@ -250,7 +267,9 @@ fn content_assay_gate_summary(
                 Err(EngineCalyxContentError::Persistence(_))
             );
             Ok(json!({
-                "passed": row_absent_after_failure,
+                "passed": false,
+                "accepted": false,
+                "failed_closed": row_absent_after_failure,
                 "outcome": "a37_admission_failed_closed",
                 "phase": phase,
                 "reason": reason,
@@ -259,6 +278,8 @@ fn content_assay_gate_summary(
         }
         Err(error) => Ok(json!({
             "passed": false,
+            "accepted": false,
+            "failed_closed": false,
             "outcome": "unexpected_error",
             "message": error.to_string()
         })),

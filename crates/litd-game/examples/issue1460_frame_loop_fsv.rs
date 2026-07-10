@@ -24,7 +24,10 @@ use std::{
 };
 
 use litd_engine::{
-    calyx_json_store::{CalyxJsonStoreReadback, CalyxJsonStoreSpec, read_calyx_json_bytes},
+    calyx_json_store::{
+        CalyxJsonStoreReadback, CalyxJsonStoreSpec, read_calyx_json_bytes,
+        read_calyx_json_wal_write,
+    },
     fsv_artifacts::begin_issue_run,
     game_package::{
         LITD_LOCK_IN_POLICY, LITD_QUICK_SHARE_SCHEMA, LITD_RUNTIME_ID, RuntimePackageAssetRef,
@@ -65,7 +68,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .and_then(serde_json::Value::as_str)
         .ok_or("runtime state missing status")?
         .to_string();
-    let independent_sha = litd_hash::sha256_hex(&state_readback.bytes);
+    let state_wal = read_calyx_json_wal_write(&state_path, state_readback.seq)
+        .map_err(|error| format!("read runtime state physical Aster WAL: {error}"))?;
+    let independent_sha = state_wal.sha256.clone();
     let state_hash_matches = independent_sha == state_readback.sha256;
     let persisted = terminal_status == "exited" || terminal_status == "closed";
     // Enabling persistence must not multiply frame time — the per-frame vault I/O
@@ -77,9 +82,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let gpu_state_path = run.run_dir().join("runtime-state-store-gpuvalidate");
     let (gpu_ms, _) = run_host(&package_path, Some(&gpu_state_path), true, FRAMES)?;
     let gpu_readback = read_runtime_state_source(&gpu_state_path)?;
+    let gpu_wal = read_calyx_json_wal_write(&gpu_state_path, gpu_readback.seq)
+        .map_err(|error| format!("read GPU-validation state physical Aster WAL: {error}"))?;
     let gpu_state: serde_json::Value = serde_json::from_slice(&gpu_readback.bytes)?;
     let gpu_persisted = gpu_state.get("status").and_then(|s| s.as_str()) == Some("exited")
         || gpu_state.get("status").and_then(|s| s.as_str()) == Some("closed");
+    let gpu_hash_matches = gpu_wal.sha256 == gpu_readback.sha256;
 
     // (4) Edge: a regular file where a vault directory is expected must fail loud.
     let bad_vault = run.run_dir().join("runtime-state-not-a-vault");
@@ -103,6 +111,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "--gpu-validation run must still persist terminal state"
     );
     assert!(
+        gpu_hash_matches,
+        "--gpu-validation Aster row must match its physical WAL write"
+    );
+    assert!(
         edge.failed_closed,
         "unavailable vault must fail the run loud: {}",
         edge.detail
@@ -118,14 +130,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "runtime_state_aster": {
                 "sha256": state_readback.sha256,
                 "independent_sha256": independent_sha,
+                "independent_source": "physical Aster WAL frame decoded at committed seq",
                 "bytes": state_readback.byte_len,
                 "seq": state_readback.seq,
                 "graph_rows": state_readback.graph_rows,
                 "collection": state_readback.collection,
                 "row_key": state_readback.row_key,
                 "column": state_readback.column,
+                "wal": {
+                    "wal_row_count": state_wal.wal_row_count,
+                    "graph_row_count": state_wal.graph_row_count,
+                    "time_index_row_count": state_wal.time_index_row_count,
+                    "graph_keys": state_wal.graph_keys,
+                    "graph_key_sha256": state_wal.graph_key_sha256,
+                    "segment_path": state_wal.segment_path,
+                    "segment_sha256": state_wal.segment_sha256,
+                    "frame_sha256": state_wal.frame_sha256,
+                    "start_offset": state_wal.start_offset,
+                    "end_offset": state_wal.end_offset,
+                },
             },
-            "manual_gate": "Read this JSON via Synapse; the Aster row sha256 must equal independent_sha256, terminal status persisted, and state-on wall clock must be within noise of state-off."
+            "manual_gate": "Read this JSON via Synapse; the Aster row sha256 must equal the independently decoded physical WAL-row sha256, terminal status persisted, and state-on wall clock must be within noise of state-off."
         },
         "research_sources": [
             "https://docs.rs/winit/latest/winit/event_loop/enum.ControlFlow.html",
@@ -149,7 +174,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "part_3_gpu_validation": {
             "gpu_validation_ms": gpu_ms,
-            "gpu_state_persisted": gpu_persisted
+            "gpu_state_persisted": gpu_persisted,
+            "aster_sha256": gpu_readback.sha256,
+            "physical_wal_sha256": gpu_wal.sha256,
+            "hash_matches": gpu_hash_matches,
+            "wal_frame_sha256": gpu_wal.frame_sha256,
+            "wal_row_count": gpu_wal.wal_row_count,
+            "wal_graph_row_count": gpu_wal.graph_row_count,
+            "wal_time_index_row_count": gpu_wal.time_index_row_count,
+            "wal_graph_key_sha256": gpu_wal.graph_key_sha256,
         },
         "part_4_edge_unavailable_vault": {
             "failed_closed": edge.failed_closed,
@@ -196,6 +229,7 @@ fn run_host(
     if gpu_validation {
         command.arg("--gpu-validation");
     }
+    command.arg("--hidden-window");
     command.arg("--max-frames").arg(frames.to_string());
     let started = Instant::now();
     let output = command.output()?;
@@ -225,6 +259,7 @@ fn run_host_expect_failure(
         .arg(package_path)
         .arg("--runtime-state")
         .arg(bad_vault)
+        .arg("--hidden-window")
         .arg("--max-frames")
         .arg(frames.to_string())
         .output()?;

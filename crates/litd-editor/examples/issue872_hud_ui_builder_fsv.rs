@@ -18,6 +18,7 @@ use litd_engine::{
         MapOverlayMarkerSource, MapOverlayPolicy, MapOverlayPolicyMode,
     },
 };
+use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -136,13 +137,21 @@ fn edge_direct(
     case: &str,
     selection: HudUiBuilderSelection,
 ) -> Result<Value, Box<dyn std::error::Error>> {
+    let before = selection_hash(&selection)?;
     let error = build_hud_ui_builder_readback(&selection).unwrap_err();
+    let after = selection_hash(&selection)?;
     Ok(json!({
         "case": case,
         "error_code": error.code(),
         "error": error.to_string(),
-        "state_unchanged": true
+        "before_sha256": before,
+        "after_sha256": after,
+        "state_unchanged": before == after
     }))
+}
+
+fn selection_hash(selection: &HudUiBuilderSelection) -> Result<String, Box<dyn std::error::Error>> {
+    Ok(sha256_hex(&serde_json::to_vec(selection)?))
 }
 
 fn edge_mcp_missing_region(

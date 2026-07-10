@@ -45,3 +45,27 @@ tracing.workspace = true
 wgpu.workspace = true
 winit.workspace = true
 zip.workspace = true
+
+[[example]]
+name = "issue1467_surface_parity_readback"
+path = "examples/issue1467_surface_parity_readback.rs"
+test = false
+harness = false
+
+[[example]]
+name = "issue870_scene_composition_fsv"
+path = "examples/issue870_scene_composition_fsv.rs"
+test = false
+harness = false
+
+[[example]]
+name = "issue872_hud_ui_builder_fsv"
+path = "examples/issue872_hud_ui_builder_fsv.rs"
+test = false
+harness = false
+
+[[example]]
+name = "editor_rpg_map_runtime_issue1445_fsv"
+path = "examples/editor_rpg_map_runtime_issue1445_fsv.rs"
+test = false
+harness = false

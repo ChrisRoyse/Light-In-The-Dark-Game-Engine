@@ -1,14 +1,13 @@
-use std::fs;
 use std::path::PathBuf;
 
 use calyx_anneal::{ShadowRevertReason, TripwireMetric};
 use calyx_core::FixedClock;
 
-use crate::EngineError;
 use crate::anneal_optimization::{
     EngineAnnealOutcome, EngineAnnealRevertReason, EngineAnnealService, EngineAnnealServiceConfig,
     EngineTuneConfig, EngineTuneDomain, EngineTuneMetrics, EngineTuneParams,
 };
+use crate::{EngineError, fsv_artifacts::begin_issue_run};
 
 const TEST_TS: u64 = 1_785_599_001;
 
@@ -134,11 +133,8 @@ fn metrics(
 }
 
 fn test_root(name: &str) -> PathBuf {
-    let root = PathBuf::from("target")
-        .join("test-state")
-        .join("issue1199")
-        .join(name);
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
-    root
+    begin_issue_run("issue1199_anneal_optimization")
+        .unwrap()
+        .artifact_dir(name)
+        .unwrap()
 }

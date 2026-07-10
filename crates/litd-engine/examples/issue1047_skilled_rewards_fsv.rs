@@ -1,4 +1,5 @@
-use std::fs;
+#[path = "fixtures/workspace_source_readback.rs"]
+mod workspace_source_readback;
 
 use litd_engine::{
     EngineError,
@@ -14,6 +15,7 @@ use litd_engine::{
 };
 use litd_hash::sha256_hex;
 use serde_json::{Value, json};
+use workspace_source_readback::source_readback;
 
 const SOURCE_PATHS: [&str; 41] = [
     "docs/lore/ashen-reach-world-bible.md",
@@ -249,11 +251,6 @@ fn ashen_reach_skilled_reward_policy() -> SkilledRewardPolicy {
     }
 }
 
-fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {
-    let bytes = fs::read(path)?;
-    Ok(json!({"path": path, "bytes": bytes.len(), "sha256": sha256_hex(&bytes)}))
-}
-
 fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
     rows.iter()
         .map(|row| {
@@ -278,71 +275,101 @@ fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {
 fn built_in_map_edge(policy: &SkilledRewardPolicy) -> Value {
     let mut invalid = policy.clone();
     invalid.built_in_map_required = true;
-    edge_from_result(validate_skilled_reward_policy(&invalid), true)
+    let before = value_hash(&invalid);
+    let result = validate_skilled_reward_policy(&invalid);
+    edge_from_result(result, before, value_hash(&invalid))
 }
 fn minimap_edge(policy: &SkilledRewardPolicy) -> Value {
     let mut invalid = policy.clone();
     invalid.grants_map_or_minimap = true;
-    edge_from_result(validate_skilled_reward_policy(&invalid), true)
+    let before = value_hash(&invalid);
+    let result = validate_skilled_reward_policy(&invalid);
+    edge_from_result(result, before, value_hash(&invalid))
 }
 fn gps_edge(policy: &SkilledRewardPolicy) -> Value {
     let mut invalid = policy.clone();
     invalid.grants_gps_markers = true;
-    edge_from_result(validate_skilled_reward_policy(&invalid), true)
+    let before = value_hash(&invalid);
+    let result = validate_skilled_reward_policy(&invalid);
+    edge_from_result(result, before, value_hash(&invalid))
 }
 fn low_skill_edge(policy: &SkilledRewardPolicy) -> Value {
-    edge_from_readback(
-        evaluate_skilled_reward(policy, &low_skill_candidate()),
-        false,
-    )
+    let invalid = low_skill_candidate();
+    let before = reward_inputs_hash(policy, &invalid);
+    let result = evaluate_skilled_reward(policy, &invalid);
+    edge_from_readback(result, false, before, reward_inputs_hash(policy, &invalid))
 }
 fn low_rp_edge(policy: &SkilledRewardPolicy) -> Value {
     let mut invalid = candidate();
     invalid.rp_quality_milli = 620;
-    edge_from_readback(evaluate_skilled_reward(policy, &invalid), false)
+    let before = reward_inputs_hash(policy, &invalid);
+    let result = evaluate_skilled_reward(policy, &invalid);
+    edge_from_readback(result, false, before, reward_inputs_hash(policy, &invalid))
 }
 fn duplicate_evidence_edge(policy: &SkilledRewardPolicy) -> Value {
     let mut invalid = candidate();
     invalid.evidence[1].evidence_id = invalid.evidence[0].evidence_id.clone();
-    edge_from_result(evaluate_skilled_reward(policy, &invalid), true)
+    let before = reward_inputs_hash(policy, &invalid);
+    let result = evaluate_skilled_reward(policy, &invalid);
+    edge_from_result(result, before, reward_inputs_hash(policy, &invalid))
 }
 fn unwitnessed_evidence_edge(policy: &SkilledRewardPolicy) -> Value {
     let mut invalid = candidate();
     invalid.evidence[0].witnessed_by_system = false;
-    edge_from_result(evaluate_skilled_reward(policy, &invalid), true)
+    let before = reward_inputs_hash(policy, &invalid);
+    let result = evaluate_skilled_reward(policy, &invalid);
+    edge_from_result(result, before, reward_inputs_hash(policy, &invalid))
 }
 fn one_kind_edge(policy: &SkilledRewardPolicy) -> Value {
     let mut invalid = candidate();
     for row in &mut invalid.evidence {
         row.kind = SkilledPlayEvidenceKind::CombatProwess;
     }
-    edge_from_result(evaluate_skilled_reward(policy, &invalid), true)
+    let before = reward_inputs_hash(policy, &invalid);
+    let result = evaluate_skilled_reward(policy, &invalid);
+    edge_from_result(result, before, reward_inputs_hash(policy, &invalid))
 }
 
 fn edge_from_readback(
     result: Result<litd_engine::rpg::SkilledRewardReadback, EngineError>,
     accepted: bool,
+    before: String,
+    after: String,
 ) -> Value {
+    let inputs_unchanged = before == after;
     match result {
         Ok(readback) => json!({
             "accepted": readback.accepted,
             "grade": readback.grade,
             "effect_count": readback.effect_count,
-            "state_unchanged": readback.accepted == accepted && readback.effect_count == 0,
+            "before_sha256": before,
+            "after_sha256": after,
+            "state_unchanged": inputs_unchanged && readback.accepted == accepted && readback.effect_count == 0,
         }),
         Err(error) => {
-            json!({"error_code": error.code(), "error": error.to_string(), "state_unchanged": true})
+            json!({"error_code": error.code(), "error": error.to_string(), "before_sha256": before, "after_sha256": after, "state_unchanged": inputs_unchanged})
         }
     }
 }
 
-fn edge_from_result<T>(result: Result<T, EngineError>, state_unchanged: bool) -> Value {
+fn edge_from_result<T>(result: Result<T, EngineError>, before: String, after: String) -> Value {
+    let state_unchanged = before == after;
     match result {
-        Ok(_) => json!({"unexpected_success": true, "state_unchanged": state_unchanged}),
+        Ok(_) => {
+            json!({"unexpected_success": true, "before_sha256": before, "after_sha256": after, "state_unchanged": state_unchanged})
+        }
         Err(error) => {
-            json!({"error_code": error.code(), "error": error.to_string(), "state_unchanged": state_unchanged})
+            json!({"error_code": error.code(), "error": error.to_string(), "before_sha256": before, "after_sha256": after, "state_unchanged": state_unchanged})
         }
     }
+}
+
+fn reward_inputs_hash(policy: &SkilledRewardPolicy, candidate: &SkilledRewardCandidate) -> String {
+    value_hash(&json!({"policy": policy, "candidate": candidate}))
+}
+
+fn value_hash(value: &impl serde::Serialize) -> String {
+    sha256_hex(&serde_json::to_vec(value).expect("edge input must serialize"))
 }
 
 fn candidate() -> SkilledRewardCandidate {

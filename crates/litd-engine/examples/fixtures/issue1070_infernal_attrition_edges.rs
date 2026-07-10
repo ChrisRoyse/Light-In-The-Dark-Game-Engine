@@ -25,43 +25,41 @@ pub fn attrition_edges(attrition: &InfernalAttritionPolicy, mortality: &Mortalit
 fn duplicate_circle_edge(policy: &InfernalAttritionPolicy) -> Value {
     let mut invalid = policy.clone();
     invalid.circles[1].circle_id = InfernalCircleId::Threshold;
-    edge_from_result(validate_infernal_attrition_policy(&invalid), true)
+    let before = value_hash(&invalid);
+    let result = validate_infernal_attrition_policy(&invalid);
+    edge_from_result(result, before, value_hash(&invalid))
 }
 
 fn missing_circle_edge(policy: &InfernalAttritionPolicy) -> Value {
     let mut invalid = policy.clone();
     invalid.circles.pop();
-    edge_from_result(validate_infernal_attrition_policy(&invalid), true)
+    let before = value_hash(&invalid);
+    let result = validate_infernal_attrition_policy(&invalid);
+    edge_from_result(result, before, value_hash(&invalid))
 }
 
 fn zero_tick_edge(policy: &InfernalAttritionPolicy) -> Value {
-    edge_from_result(
-        validate_infernal_attrition_step(
-            &step("edge.zero", InfernalCircleId::EmberWastes, 0, 0),
-            policy,
-        ),
-        true,
-    )
+    let invalid = step("edge.zero", InfernalCircleId::EmberWastes, 0, 0);
+    let before = value_hash(&json!({"policy": policy, "step": &invalid}));
+    let result = validate_infernal_attrition_step(&invalid, policy);
+    let after = value_hash(&json!({"policy": policy, "step": &invalid}));
+    edge_from_result(result, before, after)
 }
 
 fn over_mitigation_edge(policy: &InfernalAttritionPolicy) -> Value {
-    edge_from_result(
-        validate_infernal_attrition_step(
-            &step("edge.mitigation", InfernalCircleId::EmberWastes, 1, 90),
-            policy,
-        ),
-        true,
-    )
+    let invalid = step("edge.mitigation", InfernalCircleId::EmberWastes, 1, 90);
+    let before = value_hash(&json!({"policy": policy, "step": &invalid}));
+    let result = validate_infernal_attrition_step(&invalid, policy);
+    let after = value_hash(&json!({"policy": policy, "step": &invalid}));
+    edge_from_result(result, before, after)
 }
 
 fn over_max_tick_edge(policy: &InfernalAttritionPolicy) -> Value {
-    edge_from_result(
-        validate_infernal_attrition_step(
-            &step("edge.max_tick", InfernalCircleId::EmberWastes, 241, 0),
-            policy,
-        ),
-        true,
-    )
+    let invalid = step("edge.max_tick", InfernalCircleId::EmberWastes, 241, 0);
+    let before = value_hash(&json!({"policy": policy, "step": &invalid}));
+    let result = validate_infernal_attrition_step(&invalid, policy);
+    let after = value_hash(&json!({"policy": policy, "step": &invalid}));
+    edge_from_result(result, before, after)
 }
 
 fn state_strain_edge(attrition: &InfernalAttritionPolicy, mortality: &MortalityPolicy) -> Value {
@@ -69,7 +67,7 @@ fn state_strain_edge(attrition: &InfernalAttritionPolicy, mortality: &MortalityP
     let before = infernal_attrition_state_hash(&state).unwrap();
     let result = validate_infernal_attrition_state(&state, attrition, mortality);
     let after = infernal_attrition_state_hash(&state).unwrap();
-    edge_from_result(result, before == after)
+    edge_from_result(result, before, after)
 }
 
 fn circle_mismatch_edge(attrition: &InfernalAttritionPolicy, mortality: &MortalityPolicy) -> Value {
@@ -83,18 +81,27 @@ fn circle_mismatch_edge(attrition: &InfernalAttritionPolicy, mortality: &Mortali
     )
     .map(|_| ());
     let after = infernal_attrition_state_hash(&state).unwrap();
-    edge_from_result(result, before == after)
+    edge_from_result(result, before, after)
 }
 
-fn edge_from_result<T>(result: Result<T, EngineError>, state_unchanged: bool) -> Value {
+fn edge_from_result<T>(result: Result<T, EngineError>, before: String, after: String) -> Value {
+    let state_unchanged = before == after;
     match result {
-        Ok(_) => json!({"unexpected_success": true, "state_unchanged": state_unchanged}),
+        Ok(_) => {
+            json!({"unexpected_success": true, "before_sha256": before, "after_sha256": after, "state_unchanged": state_unchanged})
+        }
         Err(error) => json!({
             "error_code": error.code(),
             "error": error.to_string(),
+            "before_sha256": before,
+            "after_sha256": after,
             "state_unchanged": state_unchanged,
         }),
     }
+}
+
+fn value_hash(value: &impl serde::Serialize) -> String {
+    litd_hash::sha256_hex(&serde_json::to_vec(value).expect("edge input must serialize"))
 }
 
 fn state(

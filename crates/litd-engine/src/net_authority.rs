@@ -27,6 +27,10 @@ pub struct AuthoritativeSimServer<const MAX_BODIES: usize, const MAX_ORDERS: usi
     snapshot_delta_count: u64,
     lockstep_hash_checks: u64,
     lockstep_divergence_rejections: u64,
+    rejected_authority_claim_count: u64,
+    rejected_forged_position_count: u64,
+    rejected_forged_hit_points_count: u64,
+    rejected_forged_item_count: u64,
 }
 
 impl<const MAX_BODIES: usize, const MAX_ORDERS: usize>
@@ -57,6 +61,10 @@ impl<const MAX_BODIES: usize, const MAX_ORDERS: usize>
             snapshot_delta_count: 0,
             lockstep_hash_checks: 0,
             lockstep_divergence_rejections: 0,
+            rejected_authority_claim_count: 0,
+            rejected_forged_position_count: 0,
+            rejected_forged_hit_points_count: 0,
+            rejected_forged_item_count: 0,
         })
     }
 
@@ -98,6 +106,26 @@ impl<const MAX_BODIES: usize, const MAX_ORDERS: usize>
 
     pub const fn lockstep_divergence_rejections(&self) -> u64 {
         self.lockstep_divergence_rejections
+    }
+
+    pub fn connected_client_count(&self) -> usize {
+        self.bindings.len()
+    }
+
+    pub const fn rejected_authority_claim_count(&self) -> u64 {
+        self.rejected_authority_claim_count
+    }
+
+    pub const fn rejected_forged_position_count(&self) -> u64 {
+        self.rejected_forged_position_count
+    }
+
+    pub const fn rejected_forged_hit_points_count(&self) -> u64 {
+        self.rejected_forged_hit_points_count
+    }
+
+    pub const fn rejected_forged_item_count(&self) -> u64 {
+        self.rejected_forged_item_count
     }
 
     pub fn submit_input(&mut self, input: ClientInput) -> Result<AuthorityInputAck, EngineError> {
@@ -252,6 +280,35 @@ impl<const MAX_BODIES: usize, const MAX_ORDERS: usize>
             position: body.position,
             hit_points: binding.hit_points,
             inventory_items: binding.inventory_items.clone(),
+        })
+    }
+
+    pub fn reject_authority_claim(
+        &mut self,
+        claim: ClientForgedAuthorityClaim,
+    ) -> Result<ForgedAuthorityRejection, EngineError> {
+        let truth = self.client_truth(claim.client_id)?;
+        self.rejected_authority_claim_count = self.rejected_authority_claim_count.saturating_add(1);
+        self.rejected_forged_position_count = self.rejected_forged_position_count.saturating_add(1);
+        self.rejected_forged_hit_points_count =
+            self.rejected_forged_hit_points_count.saturating_add(1);
+        self.rejected_forged_item_count = self.rejected_forged_item_count.saturating_add(1);
+        tracing::warn!(
+            client_id = claim.client_id,
+            code = "LITD-NET-AUTHORITY-CLAIM-REJECTED",
+            "server rejected client-authored position, hit points, and inventory authority claim"
+        );
+        Ok(ForgedAuthorityRejection {
+            client_id: claim.client_id,
+            position_rejected: true,
+            hit_points_rejected: true,
+            item_rejected: true,
+            server_position: truth.position,
+            server_hit_points: truth.hit_points,
+            server_inventory_items: truth.inventory_items,
+            forged_position: claim.forged_position,
+            forged_hit_points: claim.forged_hit_points,
+            forged_item_id: claim.forged_item_id,
         })
     }
 

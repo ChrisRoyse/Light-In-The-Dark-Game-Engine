@@ -1,13 +1,12 @@
-use std::fs;
 use std::path::PathBuf;
 
 use calyx_core::FixedClock;
 
-use crate::EngineError;
 use crate::live_world_forecast::{
     EngineOracleService, EngineOracleServiceConfig, ForecastOutcome, ForecastRejectionReason,
     ForecastRequest, LiveWorldMetricKind, LiveWorldObservation,
 };
+use crate::{EngineError, fsv_artifacts::begin_issue_run};
 
 const TEST_TS: u64 = 1_785_599_198;
 const DAY: i64 = 86_400;
@@ -191,11 +190,8 @@ fn open_service(root: &PathBuf) -> EngineOracleService<FixedClock> {
 }
 
 fn test_root(name: &str) -> PathBuf {
-    let root = PathBuf::from("target")
-        .join("test-state")
-        .join("issue1198")
-        .join(name);
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
-    root
+    begin_issue_run("issue1198_live_world_forecast")
+        .unwrap()
+        .artifact_dir(name)
+        .unwrap()
 }

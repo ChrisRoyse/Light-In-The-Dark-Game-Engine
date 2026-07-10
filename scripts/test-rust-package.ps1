@@ -10,6 +10,8 @@ param(
 
     [string]$TestFilter,
 
+    [string[]]$Examples,
+
     [string[]]$Features,
 
     [string]$FsvRoot,
@@ -29,6 +31,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "TestRustPackageJob.ps1")
 . (Join-Path $PSScriptRoot "LitdOwnedTarget.ps1")
+. (Join-Path $PSScriptRoot "TestRustPackageOutput.ps1")
 
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $manifest = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ManifestPath)
@@ -95,19 +98,17 @@ $jobHandle = [IntPtr]::Zero
 $startedAtUtc = [DateTimeOffset]::UtcNow
 $targetCleanup = $null
 $targetCleanupError = $null
+$testExecutionCount = $null
 $commandArgs = @("test")
 if ($Locked) {
     $commandArgs += "--locked"
 }
-# --tests restricts the gate to real test targets (lib/bin unit tests + integration tests)
-# and deliberately excludes EXAMPLE targets. Plain `cargo test` compiles (to verify they
-# build) every one of this repo's ~230 FSV example binaries on every gate run — each a full
-# link of the engine/editor + wgpu — even though the gate never runs them. Skipping that is
-# the single biggest per-gate compile-time cut. Verified safe: the workspace has zero
-# doctests (no `///` code fences), so --tests drops no coverage. Examples stay fully
-# buildable on demand (`cargo run --example <name>`, `cargo build --examples`) and are
-# compile-checked out of band by scripts/check-examples.ps1 (#1497).
-$commandArgs += "--tests"
+if ($Examples -and $Examples.Count -gt 0) {
+    foreach ($example in $Examples) { $commandArgs += @("--example", $example) }
+} else {
+    # Normal gates exclude examples; the explicit example gate supplies harnessless mains.
+    $commandArgs += "--tests"
+}
 $commandArgs += @("--manifest-path", $manifest, "-p", $Package)
 if ($Features -and $Features.Count -gt 0) {
     $commandArgs += @("--features", ($Features -join ","))
@@ -274,6 +275,8 @@ function Write-TestGateReport {
     $report = [ordered]@{
         package = $Package
         test_filter = if ($TestFilter) { $TestFilter } else { $null }
+        examples = @($Examples)
+        test_execution_count = $testExecutionCount
         features = @($Features)
         command = "cargo " + ($commandArgs -join " ")
         cargo_args = $commandArgs
@@ -335,6 +338,10 @@ try {
     if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) {
         $errorCode = "TEST_GATE_MANIFEST_NOT_FOUND"
         throw "$($errorCode): manifest not found: $manifest"
+    }
+    if ($Examples -and $Examples.Count -gt 0 -and $TestFilter) {
+        $errorCode = "TEST_GATE_INVALID_TARGET_SELECTION"
+        throw "$($errorCode): Examples and TestFilter cannot be combined"
     }
     if ($LockTimeoutSeconds -lt 1) {
         $errorCode = "TEST_GATE_INVALID_LOCK_TIMEOUT"
@@ -426,6 +433,14 @@ try {
         $errorCode = "TEST_GATE_CARGO_FAILED"
         Write-TestGateReport -Status "failed" -ExitCode $exitCode -ErrorCode $errorCode -ErrorMessage "cargo exited with $exitCode"
         throw "TEST_GATE_FAILED: exit_code=$exitCode report=$reportPath"
+    }
+    if (-not ($Examples -and $Examples.Count -gt 0)) {
+        $testExecutionCount = Get-RustTestExecutionCount -Path $stdoutPath
+    }
+    if ($TestFilter -and $testExecutionCount -eq 0) {
+        $errorCode = "TEST_GATE_ZERO_TESTS"
+        Write-TestGateReport -Status "failed" -ExitCode $exitCode -ErrorCode $errorCode -ErrorMessage "test filter matched zero tests"
+        throw "$($errorCode): filter=$TestFilter report=$reportPath"
     }
     Write-TestGateReport -Status "passed" -ExitCode $exitCode -ErrorCode $null -ErrorMessage $null
     Write-Host "TEST_GATE_OK report=$reportPath"

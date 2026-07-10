@@ -2,8 +2,9 @@ use crate::{
     EngineError,
     math::FixedVec3,
     net_authority::{
-        AuthoritativeSimServer, AuthorityClientBinding, AuthorityServerConfig, ClientInput,
-        ClientStateClaim, LockstepHashAction, build_net_authority_proof,
+        AuthoritativeSimServer, AuthorityClientBinding, AuthorityServerConfig,
+        ClientForgedAuthorityClaim, ClientInput, ClientStateClaim, LockstepHashAction,
+        build_net_authority_proof,
     },
     sim::{FixedTickSim, SimBodyId, SimConfig},
     sim_order::{SimOrder, SimOrderKind, SimOrderSource},
@@ -256,6 +257,32 @@ fn binding_truth_is_server_owned_and_validated() {
         truth.inventory_items,
         vec!["server_owned_item_client_1".to_string()]
     );
+}
+
+#[test]
+fn authority_claim_path_rejects_matching_truth_without_mutating_server() {
+    let (mut server, _, _) = two_client_server();
+    let truth = server.client_truth(1).unwrap();
+    let before_hash = server.state_hash();
+    let rejection = server
+        .reject_authority_claim(ClientForgedAuthorityClaim {
+            client_id: truth.client_id,
+            forged_position: truth.position,
+            forged_hit_points: truth.hit_points,
+            forged_item_id: truth.inventory_items[0].clone(),
+        })
+        .unwrap();
+
+    assert!(rejection.position_rejected);
+    assert!(rejection.hit_points_rejected);
+    assert!(rejection.item_rejected);
+    assert_eq!(server.connected_client_count(), 2);
+    assert_eq!(server.rejected_authority_claim_count(), 1);
+    assert_eq!(server.rejected_forged_position_count(), 1);
+    assert_eq!(server.rejected_forged_hit_points_count(), 1);
+    assert_eq!(server.rejected_forged_item_count(), 1);
+    assert_eq!(server.state_hash(), before_hash);
+    assert_eq!(server.client_truth(1).unwrap(), truth);
 }
 
 #[test]

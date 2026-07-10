@@ -10,7 +10,6 @@ use crate::{
     render::font::reference_windows_font_path,
 };
 
-#[test]
 fn issue1326_unicode_text_shaping_manual_fsv() {
     let run = begin_issue_run("issue1326_text_shaping").unwrap();
     let font_path = reference_windows_font_path();
@@ -86,6 +85,8 @@ fn issue1326_unicode_text_shaping_manual_fsv() {
         "AV kerning delta must be non-zero, got {kerning_delta}"
     );
     assert_eq!(max.run.glyphs.len(), MAX_TEXT_SHAPING_CHARS);
+    assert_eq!(max.storage_schema, "litd.render.text_shaping.chunks.v1");
+    assert!(max.chunk_count > 1);
 
     let empty_edge = failed_shape_edge(
         "empty_text",
@@ -141,6 +142,9 @@ fn issue1326_unicode_text_shaping_manual_fsv() {
             "kerning_av_json_sha256": av.sha256,
             "max_json_path": max.path,
             "max_json_sha256": max.sha256,
+            "max_json_bytes": max.bytes,
+            "max_storage_schema": max.storage_schema,
+            "max_chunk_count": max.chunk_count,
             "latest_manifest_path": run.latest_manifest_path(),
         },
         "happy_path": {
@@ -153,6 +157,8 @@ fn issue1326_unicode_text_shaping_manual_fsv() {
                 "grapheme_clusters": ["C", "a", "f", "e\u{0301}"],
                 "kerning_delta_abs_min": 0.01,
                 "max_glyph_count": MAX_TEXT_SHAPING_CHARS,
+                "max_storage_schema": "litd.render.text_shaping.chunks.v1",
+                "max_chunk_count_min": 2,
             },
             "actual": {
                 "latin_visual_text": latin.run.visual_text,
@@ -167,6 +173,8 @@ fn issue1326_unicode_text_shaping_manual_fsv() {
                 "kerned_av_advance_x_px": av.run.total_advance_x_px,
                 "kerning_delta_x_px": kerning_delta,
                 "max_glyph_count": max.run.glyphs.len(),
+                "max_storage_schema": max.storage_schema,
+                "max_chunk_count": max.chunk_count,
             }
         },
         "edges": {
@@ -191,6 +199,12 @@ fn issue1326_unicode_text_shaping_manual_fsv() {
     assert_eq!(
         report_readback.json["edges"]["invalid_font"]["error"]["code"],
         "LITD-RENDER-TEXT-SHAPING-INVALID-CONFIG"
+    );
+    assert!(
+        report_readback.json["happy_path"]["actual"]["max_chunk_count"]
+            .as_u64()
+            .unwrap_or_default()
+            > 1
     );
     println!(
         "ISSUE1326_TEXT_SHAPING_FSV report={} report_sha256={} latin={} latin_sha256={} latin_fnv={} arabic={} arabic_sha256={} arabic_fnv={} arabic_order={:?} cluster_sha256={} kerning_delta={} max_glyphs={} empty_code={} invalid_font_code={} missing_glyph_code={} over_limit_code={}",
@@ -266,11 +280,9 @@ fn error_report(error: &EngineError) -> Value {
 
 #[test]
 fn issue1326_latest_fsv_manifest_points_at_real_report() {
+    issue1326_unicode_text_shaping_manual_fsv();
     let root = issue_root("issue1326_text_shaping");
     let manifest_path = root.join("latest-manifest.json");
-    if !manifest_path.exists() {
-        return;
-    }
     let bytes = fs::read(&manifest_path).unwrap();
     let manifest: Value = serde_json::from_slice(&bytes).unwrap();
     let report_path = Path::new(manifest["report_path"].as_str().unwrap());

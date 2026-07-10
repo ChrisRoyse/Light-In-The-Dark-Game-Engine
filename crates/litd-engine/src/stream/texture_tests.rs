@@ -14,7 +14,6 @@ use crate::{
 
 use super::*;
 
-#[test]
 fn issue1330_texture_mip_streaming_source_truth_fsv() {
     let run = begin_issue_run("issue1330_texture_mip_streaming").unwrap();
     let texture_dir = run.artifact_dir("texture-mip-source").unwrap();
@@ -138,11 +137,9 @@ fn issue1330_texture_mip_streaming_source_truth_fsv() {
 
 #[test]
 fn issue1330_latest_fsv_manifest_points_at_real_report() {
+    issue1330_texture_mip_streaming_source_truth_fsv();
     let root = issue_root("issue1330_texture_mip_streaming");
     let manifest_path = root.join("latest-manifest.json");
-    if !manifest_path.exists() {
-        return;
-    }
     let manifest: Value =
         serde_json::from_slice(&fs::read(&manifest_path).unwrap()).expect("manifest json");
     let report_path = manifest["report_path"].as_str().expect("report path");

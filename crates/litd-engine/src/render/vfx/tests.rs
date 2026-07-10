@@ -3,6 +3,7 @@ use std::{fs, path::PathBuf};
 use super::*;
 use crate::{
     EngineError,
+    fsv_artifacts::begin_issue_run,
     math::{Aabb, FixedVec3, Vec3},
     sim::{FixedTickSim, SimConfig},
 };
@@ -17,11 +18,12 @@ fn fireball_effect_validates_and_round_trips_from_physical_file() {
     assert_eq!(report.light_output_count, 1);
     assert_eq!(report.draw_group_count, 2);
 
-    let legacy_path = target_root().join("fireball-effect.json");
+    let root = target_root();
+    let legacy_path = root.join("fireball-effect.json");
     if legacy_path.exists() {
         fs::remove_file(&legacy_path).unwrap();
     }
-    let path = target_root().join("fireball-effect-aster");
+    let path = root.join("fireball-effect-aster");
     let writeback = write_effect_json(&path, &effect).unwrap();
     let readback = read_effect_json(&path).unwrap();
     assert_eq!(writeback.sha256, readback.sha256);
@@ -367,20 +369,15 @@ fn fade_curve() -> VfxCurve {
 }
 
 fn target_root() -> PathBuf {
-    PathBuf::from("target")
-        .join("fsv")
-        .join("issue745_vfx_effect_model")
-        .join("unit")
+    begin_issue_run("issue745_vfx_effect_model")
+        .unwrap()
+        .run_dir()
+        .to_path_buf()
 }
 
 fn unique_target_root(name: &str) -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    begin_issue_run("issue747_vfx_effect_store")
         .unwrap()
-        .as_nanos();
-    PathBuf::from("target")
-        .join("fsv")
-        .join("issue747_vfx_effect_store")
-        .join("unit")
-        .join(format!("{name}-{}-{nanos}", std::process::id()))
+        .artifact_dir(name)
+        .unwrap()
 }

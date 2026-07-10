@@ -3,16 +3,16 @@ use std::{f32::consts::PI, path::Path};
 use serde_json::json;
 
 use crate::{
-    audio::{AudioBus, AudioMixerSnapshot, AudioPlaybackRequest, AudioTween, write_audio_snapshot},
+    audio::{AudioBus, AudioPlaybackRequest, AudioTween, EngineAudio, write_audio_snapshot},
     fsv_artifacts::begin_issue_run,
 };
 
 #[test]
-fn issue1126_audio_request_validation_and_snapshot_readback() {
+fn issue1126_real_kira_mixer_routing_and_snapshot_readback() {
     let run = begin_issue_run("issue1126_kira_audio_core").unwrap();
     let snapshot_path = run.run_dir().join("audio-mixer-snapshot.json");
     let wav_path = run.run_dir().join("synthetic_440hz.wav");
-    write_test_wav(&wav_path, 440.0, 160).unwrap();
+    write_test_wav(&wav_path, 440.0, 800).unwrap();
 
     let happy_request = AudioPlaybackRequest {
         sound_id: "snd_synthetic_chime".to_string(),
@@ -24,8 +24,29 @@ fn issue1126_audio_request_validation_and_snapshot_readback() {
     };
     happy_request.validate().unwrap();
 
-    let before = synthetic_snapshot(Vec::new());
-    let after = synthetic_snapshot(vec![happy_request.clone()]);
+    let mut audio = EngineAudio::new().unwrap();
+    let before = audio.snapshot();
+    audio
+        .set_bus_volume(AudioBus::Sfx, -9.0, AudioTween::immediate())
+        .unwrap();
+    let _sound = audio.play_static(happy_request.clone()).unwrap();
+    let after = audio.snapshot();
+    let sfx = after
+        .buses
+        .iter()
+        .find(|bus| bus.bus == AudioBus::Sfx)
+        .unwrap();
+    assert_eq!(before.played_sounds.len(), 0);
+    assert_eq!(after.played_sounds.len(), 1);
+    assert_eq!(sfx.volume_db, -9.0);
+    assert_eq!(sfx.active_sounds, 1);
+    assert!(
+        after
+            .buses
+            .iter()
+            .filter(|bus| bus.bus != AudioBus::Sfx)
+            .all(|bus| bus.active_sounds == 0)
+    );
     let readback = write_audio_snapshot(&snapshot_path, &after).unwrap();
     assert_eq!(readback, after);
 
@@ -97,34 +118,6 @@ fn invalid_request(
         volume_db,
         playback_rate,
         fade_in: None,
-    }
-}
-
-fn synthetic_snapshot(requests: Vec<AudioPlaybackRequest>) -> AudioMixerSnapshot {
-    AudioMixerSnapshot {
-        schema_version: 1,
-        backend: "kira.default.cpal".to_string(),
-        buses: AudioBus::ALL
-            .into_iter()
-            .map(|bus| crate::audio::AudioBusSnapshot {
-                bus,
-                volume_db: 0.0,
-                active_sounds: requests.iter().filter(|request| request.bus == bus).count(),
-                sound_capacity: 128,
-            })
-            .collect(),
-        played_sounds: requests
-            .into_iter()
-            .map(|request| crate::audio::PlayedSoundSnapshot {
-                sound_id: request.sound_id,
-                bus: request.bus,
-                path: request.path,
-                volume_db: request.volume_db,
-                playback_rate: request.playback_rate,
-                fade_in_ms: request.fade_in.map(|tween| tween.duration_ms),
-            })
-            .collect(),
-        captured_at_unix_ms: 1126,
     }
 }
 

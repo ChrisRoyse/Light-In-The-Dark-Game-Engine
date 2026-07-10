@@ -3,6 +3,7 @@ use std::{env, fs, path::PathBuf};
 use litd_engine::{
     EngineError,
     ecs::{Entity, Schedule, World},
+    fsv_artifacts::begin_issue_run,
     math::Vec3,
 };
 
@@ -22,9 +23,12 @@ struct Damage {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
-    let path = env::var("LITD_ECS_FSV_STATS")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("tmp/issue1082-ecs-fsv.txt"));
+    let path = match env::var("LITD_ECS_FSV_STATS") {
+        Ok(path) => PathBuf::from(path),
+        Err(_) => begin_issue_run("issue1082_ecs")?
+            .run_dir()
+            .join("ecs-fsv-stats.txt"),
+    };
 
     let mut world = World::default();
     let unit = world.spawn((
@@ -63,14 +67,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Err(err @ EngineError::EcsEntityNotAlive { .. }) => err.code(),
         other => panic!("expected EcsEntityNotAlive, got {other:?}"),
     };
+    let position_changed = world.component_changed_since::<Position>(unit, baseline_tick)?;
+    let velocity_changed = world.component_changed_since::<Velocity>(unit, baseline_tick)?;
+    let pending_damage_events = world.pending_event_count::<Damage>();
 
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::write(
-        &path,
-        format!(
-            "entity_count={}\n\
+    let stats = format!(
+        "entity_count={}\n\
              archetype_count={}\n\
              schedule_systems={}\n\
              schedule_system_runs={}\n\
@@ -80,20 +85,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              velocity_changed_since_baseline={}\n\
              damage_events_after_drain={}\n\
              stale_entity_error_code={}\n",
-            world.len(),
-            world.archetype_count(),
-            report.system_count,
-            report.system_runs,
-            moved.x,
-            moved.y,
-            moved.z,
-            health,
-            world.component_changed_since::<Position>(unit, baseline_tick)?,
-            world.component_changed_since::<Velocity>(unit, baseline_tick)?,
-            world.pending_event_count::<Damage>(),
-            stale_code,
-        ),
-    )?;
+        world.len(),
+        world.archetype_count(),
+        report.system_count,
+        report.system_runs,
+        moved.x,
+        moved.y,
+        moved.z,
+        health,
+        position_changed,
+        velocity_changed,
+        pending_damage_events,
+        stale_code,
+    );
+    fs::write(&path, &stats)?;
+    let persisted = fs::read_to_string(&path)?;
+    if persisted != stats {
+        return Err("ECS FSV stats changed after physical write".into());
+    }
+    for expected in [
+        "entity_count=2",
+        "schedule_systems=2",
+        "schedule_system_runs=2",
+        "moved_position=1.500,2.000,4.500",
+        "health_after_damage=7",
+        "position_changed_since_baseline=true",
+        "velocity_changed_since_baseline=false",
+        "damage_events_after_drain=0",
+        "stale_entity_error_code=LITD-ECS-ENTITY-NOT-ALIVE",
+    ] {
+        if !persisted.lines().any(|line| line.trim() == expected) {
+            return Err(format!("ECS FSV persisted readback missing {expected:?}").into());
+        }
+    }
     println!("wrote ECS FSV stats to {}", path.display());
     Ok(())
 }

@@ -9,7 +9,6 @@ use crate::{
     fsv_artifacts::{begin_issue_run, issue_root},
 };
 
-#[test]
 fn issue1320_astar_path_source_truth_fsv() {
     let run = begin_issue_run("issue1320_astar_path").unwrap();
     let navmesh_path = run.run_dir().join("astar-wall-navmesh-aster");
@@ -312,11 +311,9 @@ fn error_report(error: &EngineError) -> Value {
 
 #[test]
 fn issue1320_latest_fsv_manifest_points_at_real_report() {
+    issue1320_astar_path_source_truth_fsv();
     let root = issue_root("issue1320_astar_path");
     let manifest_path = root.join("latest-manifest.json");
-    if !manifest_path.exists() {
-        return;
-    }
     let bytes = fs::read(&manifest_path).unwrap();
     let manifest: Value = serde_json::from_slice(&bytes).unwrap();
     let report_path = Path::new(manifest["report_path"].as_str().unwrap());

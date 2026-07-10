@@ -28,6 +28,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "hash_boundary": hash_boundary()?,
     });
     let readback = run.write_report(&report)?;
+    assert_report(&readback.json)?;
     println!(
         "ISSUE1112_PHYSICS_DETERMINISM_FSV report={} bytes={} sha256={} hot_path_physics={} total_physics={} before_hash={} after_hash={} hash_equal={}",
         readback.path.display(),
@@ -39,6 +40,53 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["hash_boundary"]["after_hash_hex"],
         readback.json["hash_boundary"]["hash_equal"],
     );
+    Ok(())
+}
+
+fn assert_report(report: &Value) -> Result<(), EngineError> {
+    let hot = &report["hot_path_boundary"];
+    let checks = [
+        (
+            "guarded_operation_count",
+            hot["guarded_operation_count"] == 10,
+        ),
+        (
+            "inside_phase",
+            hot["acceptance"]["inside_phase"] == "sim_tick",
+        ),
+        ("inside_depth", hot["acceptance"]["inside_depth"] == 1),
+        ("after_phase", hot["acceptance"]["after_phase"].is_null()),
+        ("after_depth", hot["acceptance"]["after_depth"] == 0),
+        (
+            "hot_path_physics_access_total",
+            hot["acceptance"]["hot_path_physics_access_total"] == 10,
+        ),
+        (
+            "physics_access_total",
+            hot["acceptance"]["physics_access_total"] == 14,
+        ),
+        (
+            "hash_physics_step_index",
+            report["hash_boundary"]["acceptance"]["physics_step_index"] == 1,
+        ),
+        (
+            "hash_hot_path_physics_access_total",
+            report["hash_boundary"]["acceptance"]["hot_path_physics_access_total"] == 0,
+        ),
+        (
+            "hash_physics_access_total",
+            report["hash_boundary"]["acceptance"]["physics_access_total"] == 4,
+        ),
+        ("hash_equal", report["hash_boundary"]["hash_equal"] == true),
+    ];
+    for (field, passed) in checks {
+        if !passed {
+            return Err(EngineError::PhysicsInvalidConfig {
+                field: format!("physics.fsv.acceptance.{field}"),
+                reason: "persisted physics determinism verdict was false".to_string(),
+            });
+        }
+    }
     Ok(())
 }
 

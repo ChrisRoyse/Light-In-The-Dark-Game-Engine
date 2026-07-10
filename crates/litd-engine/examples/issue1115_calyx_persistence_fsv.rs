@@ -1,6 +1,7 @@
 use std::fs;
 
 use litd_engine::{
+    calyx_json_store::read_calyx_json_wal_write,
     calyx_persistence::{
         EngineCalyxDatabase, EngineCalyxDatabaseConfig, EngineCalyxPersistenceError,
         EngineCalyxRecord, EngineCalyxRecordKind,
@@ -19,6 +20,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for record in &records {
         let write = db.put_record(record)?;
         let read = db.get_record(record.kind, &record.id)?;
+        let wal = read_calyx_json_wal_write(&vault_dir, read.seq).map_err(|reason| {
+            EngineCalyxPersistenceError::Store {
+                op: "physical_wal_readback".to_string(),
+                reason,
+            }
+        })?;
         readbacks.push(json!({
             "kind": record.kind,
             "id": record.id,
@@ -32,12 +39,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "payload_match": read.payload == record.payload,
             "provenance_match": read.provenance == record.provenance,
             "write_read_sha_match": read.sha256 == write.sha256,
+            "read_wal_sha_match": read.sha256 == wal.sha256,
+            "wal": {
+                "sha256": wal.sha256,
+                "bytes": wal.byte_len,
+                "seq": wal.seq,
+                "wal_row_count": wal.wal_row_count,
+                "graph_row_count": wal.graph_row_count,
+                "time_index_row_count": wal.time_index_row_count,
+                "graph_keys": wal.graph_keys,
+                "graph_key_sha256": wal.graph_key_sha256,
+                "segment_path": wal.segment_path,
+                "segment_sha256": wal.segment_sha256,
+                "frame_sha256": wal.frame_sha256,
+                "start_offset": wal.start_offset,
+                "end_offset": wal.end_offset,
+            },
         }));
     }
     let seqs = readbacks
         .iter()
         .map(|readback| readback["seq"].as_u64().unwrap_or_default())
         .collect::<Vec<_>>();
+    let seqs_strictly_increasing = seqs.windows(2).all(|pair| pair[1] > pair[0]);
+    let all_payloads_match = readbacks.iter().all(|row| row["payload_match"] == true);
+    let all_provenance_matches = readbacks.iter().all(|row| row["provenance_match"] == true);
+    let all_write_read_sha_match = readbacks
+        .iter()
+        .all(|row| row["write_read_sha_match"] == true);
+    let all_read_wal_sha_match = readbacks
+        .iter()
+        .all(|row| row["read_wal_sha_match"] == true);
+    let all_graph_rows_present = readbacks
+        .iter()
+        .all(|row| row["graph_rows"].as_u64().unwrap_or_default() >= 2);
     let report = json!({
         "schema": "litd.engine.issue1115.calyx_persistence.v1",
         "schema_version": 1,
@@ -46,7 +81,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),
             "vault_dir": vault_dir.display().to_string(),
-            "manual_gate": "supporting generated report; manual readback must inspect this persisted JSON, manifest, vault rows, and hashes"
+            "manual_gate": "supporting generated report; manual readback must inspect this persisted JSON, manifest, decoded physical WAL frames, vault rows, and hashes"
         },
         "happy_path": {
             "record_count": records.len(),
@@ -57,10 +92,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "acceptance": {
             "record_count": records.len(),
-            "all_payloads_match": readbacks.iter().all(|row| row["payload_match"] == true),
-            "all_provenance_matches": readbacks.iter().all(|row| row["provenance_match"] == true),
-            "all_write_read_sha_match": readbacks.iter().all(|row| row["write_read_sha_match"] == true),
-            "all_graph_rows_present": readbacks.iter().all(|row| row["graph_rows"].as_u64().unwrap_or_default() >= 2),
+            "all_payloads_match": all_payloads_match,
+            "all_provenance_matches": all_provenance_matches,
+            "all_write_read_sha_match": all_write_read_sha_match,
+            "all_read_wal_sha_match": all_read_wal_sha_match,
+            "all_graph_rows_present": all_graph_rows_present,
+            "seqs_strictly_increasing": seqs_strictly_increasing,
             "seqs": seqs,
         },
         "edges": {
@@ -72,6 +109,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     let readback = run.write_report(&report)?;
+    assert_acceptance(&readback.json)?;
     println!(
         "ISSUE1115_CALYX_PERSISTENCE_FSV report={} bytes={} sha256={} records={} first_sha={} vault={}",
         readback.path.display(),
@@ -81,6 +119,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["happy_path"]["first_sha256"],
         readback.json["source_of_truth"]["vault_dir"],
     );
+    Ok(())
+}
+
+fn assert_acceptance(report: &Value) -> Result<(), EngineCalyxPersistenceError> {
+    if report["acceptance"]["record_count"] != 6 {
+        return Err(EngineCalyxPersistenceError::InvalidRecord {
+            field: "fsv.acceptance.record_count".to_string(),
+            reason: format!("expected 6, got {}", report["acceptance"]["record_count"]),
+        });
+    }
+    for field in [
+        "all_payloads_match",
+        "all_provenance_matches",
+        "all_write_read_sha_match",
+        "all_read_wal_sha_match",
+        "all_graph_rows_present",
+        "seqs_strictly_increasing",
+    ] {
+        if report["acceptance"][field] != true {
+            return Err(EngineCalyxPersistenceError::InvalidRecord {
+                field: format!("fsv.acceptance.{field}"),
+                reason: "persisted acceptance verdict was false".to_string(),
+            });
+        }
+    }
     Ok(())
 }
 

@@ -36,13 +36,17 @@ pub fn infernal_deeps_edges(
 fn package_map_edge(package: &InfernalDeepsPackagePolicy) -> Value {
     let mut invalid = package.clone();
     invalid.grants_map_or_minimap = true;
-    edge_from_result(validate_infernal_deeps_package_policy(&invalid), true)
+    let before = value_hash(&invalid);
+    let result = validate_infernal_deeps_package_policy(&invalid);
+    edge_from_result(result, before, value_hash(&invalid))
 }
 
 fn missing_child_issue_edge(package: &InfernalDeepsPackagePolicy) -> Value {
     let mut invalid = package.clone();
     invalid.required_child_issues.pop();
-    edge_from_result(validate_infernal_deeps_package_policy(&invalid), true)
+    let before = value_hash(&invalid);
+    let result = validate_infernal_deeps_package_policy(&invalid);
+    edge_from_result(result, before, value_hash(&invalid))
 }
 
 fn access_recall_edge(
@@ -166,14 +170,12 @@ fn withering_ui_edge(
 }
 
 fn outside_escape_edge(access: &InfernalAccessPolicy) -> Value {
-    edge_from_result(
-        resolve_infernal_escape_attempt(
-            &outside_state(),
-            access,
-            &escape_attempt(InfernalEscapeKind::Recall),
-        ),
-        true,
-    )
+    let state = outside_state();
+    let attempt = escape_attempt(InfernalEscapeKind::Recall);
+    let before = value_hash(&json!({"state": &state, "access": access, "attempt": &attempt}));
+    let result = resolve_infernal_escape_attempt(&state, access, &attempt);
+    let after = value_hash(&json!({"state": &state, "access": access, "attempt": &attempt}));
+    edge_from_result(result, before, after)
 }
 
 fn edge_from_package(
@@ -186,21 +188,54 @@ fn edge_from_package(
     withering: &WitheringRaidPathPolicy,
     undeath: &UndeathPolicy,
 ) -> Value {
-    edge_from_result(
-        derive_infernal_deeps_package(
-            package, access, attrition, zones, bosses, relics, withering, undeath,
-        ),
-        true,
-    )
+    let before = package_input_hash(
+        package, access, attrition, zones, bosses, relics, withering, undeath,
+    );
+    let result = derive_infernal_deeps_package(
+        package, access, attrition, zones, bosses, relics, withering, undeath,
+    );
+    let after = package_input_hash(
+        package, access, attrition, zones, bosses, relics, withering, undeath,
+    );
+    edge_from_result(result, before, after)
 }
 
-fn edge_from_result<T>(result: Result<T, EngineError>, state_unchanged: bool) -> Value {
+fn edge_from_result<T>(result: Result<T, EngineError>, before: String, after: String) -> Value {
+    let state_unchanged = before == after;
     match result {
-        Ok(_) => json!({"unexpected_success": true, "state_unchanged": state_unchanged}),
+        Ok(_) => {
+            json!({"unexpected_success": true, "before_sha256": before, "after_sha256": after, "state_unchanged": state_unchanged})
+        }
         Err(error) => {
-            json!({"error_code": error.code(), "error": error.to_string(), "state_unchanged": state_unchanged})
+            json!({"error_code": error.code(), "error": error.to_string(), "before_sha256": before, "after_sha256": after, "state_unchanged": state_unchanged})
         }
     }
+}
+
+fn package_input_hash(
+    package: &InfernalDeepsPackagePolicy,
+    access: &InfernalAccessPolicy,
+    attrition: &InfernalAttritionPolicy,
+    zones: &InfernalZonePolicy,
+    bosses: &InfernalBossAgentPolicy,
+    relics: &InfernalRelicVaultPolicy,
+    withering: &WitheringRaidPathPolicy,
+    undeath: &UndeathPolicy,
+) -> String {
+    value_hash(&json!({
+        "package": package,
+        "access": access,
+        "attrition": attrition,
+        "zones": zones,
+        "bosses": bosses,
+        "relics": relics,
+        "withering": withering,
+        "undeath": undeath,
+    }))
+}
+
+fn value_hash(value: &impl serde::Serialize) -> String {
+    litd_hash::sha256_hex(&serde_json::to_vec(value).expect("edge input must serialize"))
 }
 
 fn outside_state() -> InfernalAccessState {

@@ -6,6 +6,8 @@ param(
 
     [string]$TestFilter,
 
+    [string[]]$Examples,
+
     [string[]]$Features,
 
     [string]$FsvRoot,
@@ -47,6 +49,9 @@ $runnerArgs = @{
 }
 if ($TestFilter) {
     $runnerArgs.TestFilter = $TestFilter
+}
+if ($Examples -and $Examples.Count -gt 0) {
+    $runnerArgs.Examples = $Examples
 }
 if ($Features -and $Features.Count -gt 0) {
     $runnerArgs.Features = $Features

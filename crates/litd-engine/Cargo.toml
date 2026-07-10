@@ -44,3 +44,45 @@ winit.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+
+[[example]]
+name = "issue1112_physics_determinism_fsv"
+path = "examples/issue1112_physics_determinism_fsv.rs"
+test = false
+harness = false
+
+[[example]]
+name = "issue1115_calyx_persistence_fsv"
+path = "examples/issue1115_calyx_persistence_fsv.rs"
+test = false
+harness = false
+
+[[example]]
+name = "issue1110_rapier_physics_fsv"
+path = "examples/issue1110_rapier_physics_fsv.rs"
+test = false
+harness = false
+
+[[example]]
+name = "ecs_fsv"
+path = "examples/ecs_fsv.rs"
+test = false
+harness = false
+
+[[example]]
+name = "issue1047_skilled_rewards_fsv"
+path = "examples/issue1047_skilled_rewards_fsv.rs"
+test = false
+harness = false
+
+[[example]]
+name = "issue1063_infernal_deeps_fsv"
+path = "examples/issue1063_infernal_deeps_fsv.rs"
+test = false
+harness = false
+
+[[example]]
+name = "issue1070_infernal_attrition_fsv"
+path = "examples/issue1070_infernal_attrition_fsv.rs"
+test = false
+harness = false

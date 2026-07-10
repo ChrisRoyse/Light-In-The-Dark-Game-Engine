@@ -1,15 +1,12 @@
 use std::{
     path::PathBuf,
-    sync::{
-        Arc,
-        atomic::{AtomicU64, Ordering},
-    },
+    sync::Arc,
     time::{Duration, Instant},
 };
 
 use litd_engine::{
     EngineError,
-    app::{AppFrameStats, AppModule, AppRuntime},
+    app::{AppFrameStats, AppRuntime},
     game_package::RuntimePackageReadback,
     input::{ACTION_CAMERA_FORWARD, ACTION_CONFIRM, InputState},
     performance_quality::GraphicsQualitySettings,
@@ -25,10 +22,11 @@ use winit::{
 
 use crate::{
     runtime_audio::GameRuntimeAudio,
+    runtime_host_module::{GameRuntimeModule, RuntimeCounters, runtime_host_error},
     runtime_renderer::GameRuntimeRenderer,
     runtime_state::{
-        RuntimeCounterState, RuntimeHostState, RuntimeHostStateParts, RuntimeHostStateReadback,
-        RuntimeInputSnapshot, build_runtime_host_state, normalize_state_path,
+        RuntimeHostState, RuntimeHostStateParts, RuntimeHostStateReadback, RuntimeInputSnapshot,
+        build_runtime_host_state, normalize_state_path,
     },
     runtime_state_writer::RuntimeStateWriter,
 };
@@ -49,6 +47,7 @@ pub struct RuntimeHostConfig {
     pub max_frames: Option<u64>,
     pub quality: Option<GraphicsQualitySettings>,
     pub gpu_validation: bool,
+    pub window_visible: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -108,6 +107,8 @@ struct RuntimeHostApp {
     last_heartbeat: Instant,
     next_frame_at: Instant,
     gpu_validation: bool,
+    window_visible: bool,
+    exit_requested: bool,
     failed: bool,
     failure_reason: Option<String>,
 }
@@ -154,6 +155,8 @@ impl RuntimeHostApp {
             last_heartbeat: now,
             next_frame_at: now,
             gpu_validation: config.gpu_validation,
+            window_visible: config.window_visible,
+            exit_requested: false,
             failed: false,
             failure_reason: None,
         })
@@ -204,6 +207,10 @@ impl RuntimeHostApp {
     }
 
     fn exit_cleanly(&mut self, event_loop: &ActiveEventLoop) {
+        if self.exit_requested {
+            return;
+        }
+        self.exit_requested = true;
         self.shutdown_runtime();
         if let Err(error) = self.write_state("closed", None) {
             self.failed = true;
@@ -215,6 +222,10 @@ impl RuntimeHostApp {
     }
 
     fn fail_and_exit(&mut self, event_loop: &ActiveEventLoop, reason: String) {
+        if self.exit_requested {
+            return;
+        }
+        self.exit_requested = true;
         tracing::error!(
             package_id = %self.package.package_id,
             reason = %reason,
@@ -297,6 +308,44 @@ impl RuntimeHostApp {
             .min(GameRuntimeRenderer::frame_duration_hint())
     }
 
+    fn draw_frame(&mut self, event_loop: &ActiveEventLoop) -> bool {
+        let app_frame = match self.runtime.frame(Instant::now()) {
+            Ok(stats) => stats,
+            Err(error) => {
+                self.fail_and_exit(event_loop, format!("runtime frame failed: {error}"));
+                return false;
+            }
+        };
+        let Some(renderer) = self.renderer.as_mut() else {
+            self.fail_and_exit(event_loop, "renderer missing during redraw".to_string());
+            return false;
+        };
+        let (render_frame, renderer_info, world) = match renderer.render_frame(&self.input) {
+            Ok(frame) => frame,
+            Err(error) => {
+                self.fail_and_exit(event_loop, format!("render frame failed: {error}"));
+                return false;
+            }
+        };
+        self.last_app_frame = Some(app_frame);
+        self.last_render_frame = Some(render_frame);
+        self.last_renderer_info = Some(renderer_info);
+        self.last_world = Some(world);
+        if let Err(error) = self.heartbeat() {
+            self.fail_and_exit(event_loop, error.to_string());
+            return false;
+        }
+        if self
+            .max_frames
+            .is_some_and(|max_frames| app_frame.frame_index >= max_frames)
+        {
+            self.exit_cleanly(event_loop);
+            return false;
+        }
+        self.input.finish_frame();
+        true
+    }
+
     fn shutdown_state_writer(&mut self) -> Result<(), EngineError> {
         match self.state_writer.take() {
             Some(mut writer) => writer.shutdown(),
@@ -354,8 +403,15 @@ impl ApplicationHandler for RuntimeHostApp {
                 if !self.start_runtime(event_loop) {
                     return;
                 }
-                visible_window.set_visible(true);
-                renderer.request_redraw();
+                if self.window_visible {
+                    visible_window.set_visible(true);
+                    renderer.request_redraw();
+                }
+                tracing::info!(
+                    code = "LITD-RUNTIME-WINDOW-VISIBILITY",
+                    visible = self.window_visible,
+                    "Runtime window visibility applied"
+                );
                 self.renderer = Some(renderer);
                 self.next_frame_at = Instant::now();
                 if let Err(error) = self.write_state("running", None) {
@@ -372,6 +428,9 @@ impl ApplicationHandler for RuntimeHostApp {
         _window_id: WindowId,
         event: WindowEvent,
     ) {
+        if self.exit_requested {
+            return;
+        }
         self.input.handle_window_event(&event);
         match event {
             WindowEvent::CloseRequested => self.exit_cleanly(event_loop),
@@ -383,55 +442,16 @@ impl ApplicationHandler for RuntimeHostApp {
                     self.fail_and_exit(event_loop, format!("resize failed: {error}"));
                 }
             }
-            WindowEvent::RedrawRequested => {
-                let app_frame = match self.runtime.frame(Instant::now()) {
-                    Ok(stats) => stats,
-                    Err(error) => {
-                        self.fail_and_exit(event_loop, format!("runtime frame failed: {error}"));
-                        return;
-                    }
-                };
-                let Some(renderer) = self.renderer.as_mut() else {
-                    self.fail_and_exit(event_loop, "renderer missing during redraw".to_string());
-                    return;
-                };
-                let (render_frame, renderer_info, world) = match renderer.render_frame(&self.input)
-                {
-                    Ok(frame) => frame,
-                    Err(error) => {
-                        self.fail_and_exit(event_loop, format!("render frame failed: {error}"));
-                        return;
-                    }
-                };
-                self.last_app_frame = Some(app_frame);
-                self.last_render_frame = Some(render_frame);
-                self.last_renderer_info = Some(renderer_info);
-                self.last_world = Some(world);
-                // Off-thread, cadenced state persistence — no synchronous vault
-                // write/readback/hash on the frame path (#1460).
-                if let Err(error) = self.heartbeat() {
-                    self.fail_and_exit(event_loop, error.to_string());
-                    return;
-                }
-                if self
-                    .max_frames
-                    .is_some_and(|max_frames| app_frame.frame_index >= max_frames)
-                {
-                    self.exit_cleanly(event_loop);
-                    return;
-                }
-                self.input.finish_frame();
-                // Pacing/redraw scheduling is handled by `about_to_wait` via
-                // `ControlFlow::WaitUntil`, so input events wake the loop and are
-                // processed before the next frame deadline instead of queueing
-                // behind a blocking sleep.
+            WindowEvent::RedrawRequested if self.window_visible => {
+                self.draw_frame(event_loop);
             }
+            WindowEvent::RedrawRequested => {}
             _ => {}
         }
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        if self.failed {
+        if self.failed || self.exit_requested {
             return;
         }
         // Surface async writer failures loudly even on frames we do not draw.
@@ -446,8 +466,12 @@ impl ApplicationHandler for RuntimeHostApp {
         }
         let now = Instant::now();
         if now >= self.next_frame_at {
-            if let Some(renderer) = &self.renderer {
-                renderer.request_redraw();
+            if self.window_visible {
+                if let Some(renderer) = &self.renderer {
+                    renderer.request_redraw();
+                }
+            } else if !self.draw_frame(event_loop) {
+                return;
             }
             let interval = self.frame_interval(now);
             self.next_frame_at = now + interval;
@@ -465,71 +489,4 @@ impl ApplicationHandler for RuntimeHostApp {
         // persisted the terminal state synchronously.
         let _ = self.shutdown_state_writer();
     }
-}
-
-#[derive(Default)]
-struct RuntimeCounters {
-    starts: AtomicU64,
-    fixed_ticks: AtomicU64,
-    updates: AtomicU64,
-    shutdowns: AtomicU64,
-}
-
-impl RuntimeCounters {
-    fn snapshot(&self) -> RuntimeCounterState {
-        RuntimeCounterState {
-            runtime_start_calls: self.starts.load(Ordering::Relaxed),
-            fixed_tick_total: self.fixed_ticks.load(Ordering::Relaxed),
-            update_total: self.updates.load(Ordering::Relaxed),
-            runtime_shutdown_calls: self.shutdowns.load(Ordering::Relaxed),
-        }
-    }
-}
-
-struct GameRuntimeModule {
-    counters: Arc<RuntimeCounters>,
-}
-
-impl GameRuntimeModule {
-    fn new(counters: Arc<RuntimeCounters>) -> Self {
-        Self { counters }
-    }
-}
-
-impl AppModule for GameRuntimeModule {
-    fn name(&self) -> &'static str {
-        "game.runtime"
-    }
-
-    fn on_start(&mut self) -> Result<(), EngineError> {
-        self.counters.starts.fetch_add(1, Ordering::Relaxed);
-        Ok(())
-    }
-
-    fn on_fixed_update(&mut self, _tick: &litd_engine::app::FrameTick) -> Result<(), EngineError> {
-        self.counters.fixed_ticks.fetch_add(1, Ordering::Relaxed);
-        Ok(())
-    }
-
-    fn on_update(&mut self, _tick: &litd_engine::app::FrameTick) -> Result<(), EngineError> {
-        self.counters.updates.fetch_add(1, Ordering::Relaxed);
-        Ok(())
-    }
-
-    fn on_shutdown(&mut self) -> Result<(), EngineError> {
-        self.counters.shutdowns.fetch_add(1, Ordering::Relaxed);
-        Ok(())
-    }
-}
-
-fn runtime_host_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
-    let field = format!("litd_game.runtime.{}", field.into());
-    let reason = reason.into();
-    tracing::error!(
-        field = %field,
-        reason = %reason,
-        code = "LITD-GAME-RUNTIME-HOST",
-        "litd-game runtime host failed"
-    );
-    EngineError::GamePackageInvalidConfig { field, reason }
 }

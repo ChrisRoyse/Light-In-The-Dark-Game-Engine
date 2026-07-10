@@ -1,4 +1,7 @@
-use std::fs;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use litd_engine::{
     EngineError,
@@ -22,7 +25,8 @@ const MAP_ADR_PATH: &str = "docs/adr/adr-944-diegetic-rpg-maps.md";
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1445_rpg_map_runtime")?;
-    let map_adr = fs::read(MAP_ADR_PATH)?;
+    let map_adr_path = fs::canonicalize(workspace_path(MAP_ADR_PATH))?;
+    let map_adr = fs::read(&map_adr_path)?;
 
     let fresh_state = RpgMapRuntimeState::fresh("player.ashen.fresh");
     let fresh_state_readback = write_rpg_map_runtime_state(
@@ -74,7 +78,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "schema": "litd.issue1445.rpg_map_runtime_fsv.v1",
         "issue": 1445,
         "source_of_truth": {
-            "map_adr_path": MAP_ADR_PATH,
+            "map_adr_path": map_adr_path,
             "map_adr_sha256": sha256_hex(&map_adr),
             "fresh_state": fresh_state_readback,
             "acquired_state": acquired_state_readback,
@@ -169,6 +173,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+fn workspace_path(relative_path: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join(relative_path)
+}
+
 fn unknown_source_edge(state: &RpgMapRuntimeState) -> Value {
     let before = state_hash(state).unwrap();
     let error = resolve_rpg_map_access(
@@ -214,9 +225,9 @@ fn empty_content_edge() -> Value {
 
 fn gps_injection_edge(plan: &litd_engine::rpg::RpgMapRenderPlan) -> Value {
     let mut markers = plan.markers.clone();
-    let before = hash_json(&json!({
+    let source_before = hash_json(&json!({
         "policy": &plan.overlay_policy,
-        "markers": &markers,
+        "markers": &plan.markers,
     }));
     markers.push(MinimapMarker {
         id: "gps.player_dot".to_string(),
@@ -227,16 +238,30 @@ fn gps_injection_edge(plan: &litd_engine::rpg::RpgMapRenderPlan) -> Value {
         color: Vec4::new(1.0, 0.0, 0.0, 1.0),
         radius_px: 5.0,
     });
+    let candidate_before = hash_json(&json!({
+        "policy": &plan.overlay_policy,
+        "markers": &markers,
+    }));
     let error = validate_map_overlay_policy(&plan.overlay_policy, &markers).unwrap_err();
-    let after = hash_json(&json!({
+    let candidate_after = hash_json(&json!({
+        "policy": &plan.overlay_policy,
+        "markers": &markers,
+    }));
+    let source_after = hash_json(&json!({
         "policy": &plan.overlay_policy,
         "markers": &plan.markers,
     }));
     json!({
         "error": error.to_string(),
-        "before": {"policy_marker_sha256": before},
-        "after": {"policy_marker_sha256": after},
-        "state_unchanged": before == after
+        "before": {
+            "source_policy_marker_sha256": source_before,
+            "injected_candidate_sha256": candidate_before,
+        },
+        "after": {
+            "source_policy_marker_sha256": source_after,
+            "injected_candidate_sha256": candidate_after,
+        },
+        "state_unchanged": source_before == source_after && candidate_before == candidate_after
     })
 }
 

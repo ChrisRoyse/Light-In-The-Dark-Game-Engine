@@ -68,6 +68,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "snapped_yaw_degrees": 45.0,
             "snapped_scale": [1.25, 1.25, 1.25],
             "parent_after_reparent": "doodad.castle",
+            "local_translation_after_reparent": [3.0, 0.0, 1.5],
             "preserved_global_translation": [13.0, 0.0, 1.5],
             "mcp_parented_placements": 1,
             "edge_count": 4
@@ -426,8 +427,43 @@ fn round4(value: f32) -> f32 {
 fn assert_report(report: &Value) -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(report["issue"], 870);
     assert_eq!(
+        report["happy_path"]["after"]["move_report"]["readback"][0]["translation"],
+        report["expected_actuals"]["snapped_translation"]
+    );
+    let actual_yaw = report["happy_path"]["after"]["rotate_report"]["readback"][0]["yaw_y_degrees"]
+        .as_f64()
+        .ok_or("rotate readback yaw_y_degrees was not numeric")?;
+    let expected_yaw = report["expected_actuals"]["snapped_yaw_degrees"]
+        .as_f64()
+        .ok_or("expected snapped_yaw_degrees was not numeric")?;
+    if (actual_yaw - expected_yaw).abs() > 1.0e-4 {
+        return Err(
+            format!("snapped yaw mismatch: expected {expected_yaw}, got {actual_yaw}").into(),
+        );
+    }
+    assert_eq!(
+        report["happy_path"]["after"]["scale_report"]["readback"][0]["scale"],
+        report["expected_actuals"]["snapped_scale"]
+    );
+    assert_eq!(
         report["happy_path"]["after"]["readback_object"]["parent"],
-        "doodad.castle"
+        report["expected_actuals"]["parent_after_reparent"]
+    );
+    assert_eq!(
+        report["happy_path"]["after"]["readback_object"]["translation"],
+        report["expected_actuals"]["local_translation_after_reparent"]
+    );
+    assert_eq!(
+        report["happy_path"]["after"]["readback_object"]["yaw_y_degrees"],
+        report["expected_actuals"]["snapped_yaw_degrees"]
+    );
+    assert_eq!(
+        report["happy_path"]["after"]["readback_object"]["scale"],
+        report["expected_actuals"]["snapped_scale"]
+    );
+    assert_eq!(
+        report["happy_path"]["after"]["graph_object"]["global_translation"],
+        report["expected_actuals"]["preserved_global_translation"]
     );
     assert_eq!(
         report["mcp_shared_capability"]["read_result"]["scene_parented_placement_count"],

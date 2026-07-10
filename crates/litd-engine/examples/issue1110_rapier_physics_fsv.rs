@@ -31,6 +31,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
     });
     let readback = run.write_report(&report)?;
+    assert_report(&readback.json)?;
     println!(
         "ISSUE1110_RAPIER_PHYSICS_FSV report={} bytes={} sha256={} bodies={} colliders={} joints={} ray_toi={} aabb_hits={}",
         readback.path.display(),
@@ -42,6 +43,43 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["happy_path"]["after"]["raycast"]["time_of_impact"],
         readback.json["happy_path"]["after"]["aabb_hit_count"],
     );
+    Ok(())
+}
+
+fn assert_report(report: &Value) -> Result<(), EngineError> {
+    let after = &report["happy_path"]["after"];
+    let actual_toi = after["raycast"]["time_of_impact"].as_f64().ok_or_else(|| {
+        EngineError::PhysicsInvalidConfig {
+            field: "physics.fsv.acceptance.ray_toi".to_string(),
+            reason: "persisted raycast time_of_impact was not numeric".to_string(),
+        }
+    })?;
+    let checks = [
+        ("ball_fell", after["ball_fell"] == true),
+        ("ray_hit_ground", after["ray_hit_ground"] == true),
+        ("ray_toi", (actual_toi - 5.0).abs() <= 1.0e-5),
+        (
+            "aabb_contains_ground",
+            after["aabb_contains_ground"] == true,
+        ),
+        ("body_count", after["step_report"]["body_count"] == 3),
+        (
+            "collider_count",
+            after["step_report"]["collider_count"] == 3,
+        ),
+        (
+            "impulse_joint_count",
+            after["step_report"]["impulse_joint_count"] == 1,
+        ),
+    ];
+    for (field, passed) in checks {
+        if !passed {
+            return Err(EngineError::PhysicsInvalidConfig {
+                field: format!("physics.fsv.acceptance.{field}"),
+                reason: format!("persisted Rapier verdict was false; after={after}"),
+            });
+        }
+    }
     Ok(())
 }
 

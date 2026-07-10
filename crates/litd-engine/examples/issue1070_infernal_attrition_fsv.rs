@@ -4,8 +4,8 @@ mod issue1060_mortality_fixture;
 mod issue1070_infernal_attrition_edges;
 #[path = "fixtures/issue1070_infernal_attrition_fixture.rs"]
 mod issue1070_infernal_attrition_fixture;
-
-use std::fs;
+#[path = "fixtures/workspace_source_readback.rs"]
+mod workspace_source_readback;
 
 use issue1060_mortality_fixture::ashen_reach_mortality_policy;
 use issue1070_infernal_attrition_edges::attrition_edges;
@@ -22,8 +22,8 @@ use litd_engine::{
         persist_and_lower_rpg_authored_content, validate_infernal_attrition_policy,
     },
 };
-use litd_hash::sha256_hex;
 use serde_json::{Value, json};
+use workspace_source_readback::source_readback;
 
 const WORLD_BIBLE_PATH: &str = "docs/lore/ashen-reach-world-bible.md";
 const COSMOLOGY_PATH: &str = "docs/lore/ashen-reach-cosmology.md";
@@ -309,11 +309,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .unwrap_or_default(),
     );
     Ok(())
-}
-
-fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {
-    let bytes = fs::read(path)?;
-    Ok(json!({"path": path, "bytes": bytes.len(), "sha256": sha256_hex(&bytes)}))
 }
 
 fn content_rows(rows: &[EngineContentConstellationReadback]) -> Vec<Value> {

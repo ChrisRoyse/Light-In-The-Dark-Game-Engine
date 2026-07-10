@@ -32,6 +32,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let boundary = state
         .get("determinism_boundary")
         .ok_or("runtime state missing determinism_boundary")?;
+    let render_frame_recorded = boundary["render_frame_entries"].as_u64().unwrap_or(0) >= 1;
+    let hot_path_calyx_access_zero = boundary["hot_path_calyx_access_total"] == 0;
+    let runtime_exited = state["status"] == "exited";
+    let runtime_started_once = state["counters"]["runtime_start_calls"] == 1;
+    let runtime_shutdown_once = state["counters"]["runtime_shutdown_calls"] == 1;
+    let renderer_recorded = state["renderer"]["gpu_context_id"].as_u64().unwrap_or(0) >= 1
+        && state["renderer"]["width"].as_u64().unwrap_or(0) >= 1
+        && state["renderer"]["height"].as_u64().unwrap_or(0) >= 1;
+    let rendered_world_nonblank = state["world"]["scene_is_blank"] == false
+        && state["world"]["visible_triangle_count"]
+            .as_u64()
+            .unwrap_or(0)
+            >= 1;
     let report = json!({
         "schema_version": 1,
         "issue": 1418,
@@ -46,11 +59,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "package_id": state["package_id"],
         "app_frame": state["app_frame"],
         "render_frame": state["render_frame"],
+        "renderer": state["renderer"],
+        "world": state["world"],
+        "counters": state["counters"],
         "determinism_boundary": boundary,
         "assertions": {
-            "render_frame_recorded": boundary["render_frame_entries"].as_u64().unwrap_or(0) >= 1,
-            "hot_path_calyx_access_zero": boundary["hot_path_calyx_access_total"] == 0,
-            "runtime_exited": state["status"] == "exited",
+            "render_frame_recorded": render_frame_recorded,
+            "hot_path_calyx_access_zero": hot_path_calyx_access_zero,
+            "runtime_exited": runtime_exited,
+            "runtime_started_once": runtime_started_once,
+            "runtime_shutdown_once": runtime_shutdown_once,
+            "renderer_recorded": renderer_recorded,
+            "rendered_world_nonblank": rendered_world_nonblank,
         }
     });
     let bytes = serde_json::to_vec_pretty(&report)?;
@@ -61,6 +81,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let persisted = fs::read(&report_path)?;
     if persisted != bytes {
         return Err("runtime state readback report changed after write".into());
+    }
+    let persisted_report: serde_json::Value = serde_json::from_slice(&persisted)?;
+    for field in [
+        "render_frame_recorded",
+        "hot_path_calyx_access_zero",
+        "runtime_exited",
+        "runtime_started_once",
+        "runtime_shutdown_once",
+        "renderer_recorded",
+        "rendered_world_nonblank",
+    ] {
+        if persisted_report["assertions"][field] != true {
+            return Err(format!(
+                "runtime state persisted assertion {field} was false: {}",
+                persisted_report["assertions"]
+            )
+            .into());
+        }
     }
     println!(
         "ISSUE1418_RUNTIME_STATE_READBACK report={} sha256={} state_sha256={} render_entries={} hot_path_calyx={}",
