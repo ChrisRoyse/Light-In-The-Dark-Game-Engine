@@ -1,4 +1,5 @@
-use std::{env, fs, path::PathBuf};
+use litd_engine::fsv_artifacts::env_path;
+use std::{fs, path::PathBuf};
 
 use litd_editor::{
     asset_products::{
@@ -167,11 +168,6 @@ fn fixture_document(revision: &str, x: f32) -> Result<EditorDocument, EngineErro
     Ok(document)
 }
 
-fn env_path(name: &str, default_path: &str) -> PathBuf {
-    env::var(name)
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(default_path))
-}
 
 fn write_text(path: &PathBuf, text: &str) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(parent) = path.parent() {

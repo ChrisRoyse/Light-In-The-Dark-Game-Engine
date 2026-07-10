@@ -70,6 +70,16 @@ pub fn issue_root(issue_slug: &str) -> PathBuf {
         .join(issue_slug)
 }
 
+/// Resolve a filesystem path from environment variable `name`, falling back to
+/// `default` when the variable is unset. Shared by the FSV example harnesses (#1515),
+/// which each copy-pasted this helper. Uses `var_os` so a set-but-non-UTF-8 path is
+/// honored rather than silently dropped in favor of the default.
+pub fn env_path(name: &str, default: &str) -> PathBuf {
+    std::env::var_os(name)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(default))
+}
+
 impl FsvRun {
     pub fn run_id(&self) -> &str {
         &self.run_id
@@ -305,6 +315,31 @@ fn unix_nanos() -> u128 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos()
+}
+
+#[test]
+fn issue1515_env_path_falls_back_to_default_when_unset() {
+    // Source of truth: an env var that is definitely not set -> the default is used.
+    let resolved = env_path(
+        "LITD_ISSUE1515_ENV_PATH_DEFINITELY_UNSET_9x7z",
+        "some/fallback/dir",
+    );
+    assert_eq!(resolved, PathBuf::from("some/fallback/dir"));
+}
+
+#[test]
+fn issue1515_env_path_uses_env_override_when_set() {
+    let name = "LITD_ISSUE1515_ENV_PATH_OVERRIDE_UNIQUE_42";
+    // SAFETY: a unique test-only variable name; this crate's tests already manipulate
+    // process env. Set an override, resolve, then restore.
+    unsafe {
+        std::env::set_var(name, "custom/override/dir");
+    }
+    let resolved = env_path(name, "the/default/dir");
+    unsafe {
+        std::env::remove_var(name);
+    }
+    assert_eq!(resolved, PathBuf::from("custom/override/dir"));
 }
 
 #[test]

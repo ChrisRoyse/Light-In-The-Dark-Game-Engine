@@ -1,3 +1,4 @@
+use litd_engine::fsv_artifacts::env_path;
 use std::{
     env, fs, io,
     path::{Path, PathBuf},
@@ -397,11 +398,6 @@ fn stable_hash_sha256(bytes: &[u8]) -> String {
     litd_hash::sha256_hex(bytes)
 }
 
-fn env_path(name: &str, default_path: &str) -> PathBuf {
-    env::var(name)
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(default_path))
-}
 
 fn write_text(path: &Path, text: &str) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(parent) = path.parent() {

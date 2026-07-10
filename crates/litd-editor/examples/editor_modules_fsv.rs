@@ -1,4 +1,5 @@
-use std::{env, fs, path::PathBuf};
+use litd_engine::fsv_artifacts::env_path;
+use std::{fs, path::PathBuf};
 
 use litd_editor::{
     history::to_stable_ron,
@@ -112,11 +113,6 @@ fn invalid_namespace_code() -> Result<&'static str, EngineError> {
     }
 }
 
-fn env_path(name: &str, default_path: &str) -> PathBuf {
-    env::var(name)
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(default_path))
-}
 
 fn write_text(path: &PathBuf, text: &str) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(parent) = path.parent() {

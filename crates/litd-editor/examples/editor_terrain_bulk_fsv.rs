@@ -1,8 +1,5 @@
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    env, fs, io,
-    path::{Path, PathBuf},
-};
+use litd_engine::fsv_artifacts::env_path;
+use std::{collections::{BTreeMap, BTreeSet}, fs, io, path::Path};
 
 use litd_editor::{
     history::{EditorDocument, EditorObject, UndoRedoStack, stable_fingerprint, to_stable_ron},
@@ -416,11 +413,6 @@ fn sha256_file(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
     Ok(sha256_hex(&fs::read(path)?))
 }
 
-fn env_path(name: &str, default_path: &str) -> PathBuf {
-    env::var(name)
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(default_path))
-}
 
 fn write_text(path: &Path, text: &str) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(parent) = path.parent() {

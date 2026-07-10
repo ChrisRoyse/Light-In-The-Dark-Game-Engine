@@ -1,4 +1,5 @@
-use std::{env, fs, path::PathBuf};
+use litd_engine::fsv_artifacts::env_path;
+use std::{fs};
 
 use litd_engine::{
     EngineError,
@@ -147,11 +148,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn env_path(name: &str, default_path: &str) -> PathBuf {
-    env::var(name)
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(default_path))
-}
 
 fn invalid_probe() -> Result<(), EngineError> {
     build_reference_scene_plan(ReferenceSceneSettings {

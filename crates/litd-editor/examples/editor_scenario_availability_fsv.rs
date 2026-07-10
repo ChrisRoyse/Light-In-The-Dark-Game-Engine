@@ -1,4 +1,5 @@
-use std::{env, fs, io, path::PathBuf};
+use litd_engine::fsv_artifacts::env_path;
+use std::{fs, io, path::PathBuf};
 
 use litd_editor::{
     history::{stable_fingerprint, to_stable_ron},
@@ -328,11 +329,6 @@ fn clamp_summary(clamps: &[litd_editor::scenario_availability::ClampedUpgradeLev
         .join("|")
 }
 
-fn env_path(name: &str, default_path: &str) -> PathBuf {
-    env::var(name)
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(default_path))
-}
 
 fn player_one(record: &ScenarioAvailabilityRecord) -> &PlayerAvailabilityOverrides {
     record

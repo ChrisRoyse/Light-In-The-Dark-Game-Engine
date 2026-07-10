@@ -1,7 +1,5 @@
-use std::{
-    env, fs, io,
-    path::{Path, PathBuf},
-};
+use litd_engine::fsv_artifacts::env_path;
+use std::{fs, io, path::Path};
 
 use litd_editor::{
     asset_previewer::{
@@ -393,11 +391,6 @@ fn file_sha256(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
     Ok(litd_hash::sha256_hex(&fs::read(path)?))
 }
 
-fn env_path(name: &str, default_path: &str) -> PathBuf {
-    env::var(name)
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(default_path))
-}
 
 fn write_text(path: &Path, text: &str) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(parent) = path.parent() {

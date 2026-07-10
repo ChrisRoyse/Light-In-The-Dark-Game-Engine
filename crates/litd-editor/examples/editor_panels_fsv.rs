@@ -1,3 +1,4 @@
+use litd_engine::fsv_artifacts::env_path;
 use std::{env, fs, path::PathBuf};
 
 use litd_editor::panels::{
@@ -185,11 +186,6 @@ fn label(entity: Entity, label: &str) -> EntityLabel {
     }
 }
 
-fn env_path(name: &str, default_path: &str) -> PathBuf {
-    env::var(name)
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(default_path))
-}
 
 fn calyx_object_paths() -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
     let paths = match env::var("LITD_EDITOR_PANELS_CALYX_OBJECTS") {

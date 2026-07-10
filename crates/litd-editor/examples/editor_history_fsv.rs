@@ -1,3 +1,4 @@
+use litd_engine::fsv_artifacts::env_path;
 use std::{env, fs, path::PathBuf};
 
 use litd_editor::{
@@ -412,11 +413,6 @@ fn read_document(path: &PathBuf) -> Result<EditorDocument, Box<dyn std::error::E
     Ok(document)
 }
 
-fn env_path(name: &str, default_path: &str) -> PathBuf {
-    env::var(name)
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from(default_path))
-}
 
 fn write_text(path: &PathBuf, text: &str) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(parent) = path.parent() {

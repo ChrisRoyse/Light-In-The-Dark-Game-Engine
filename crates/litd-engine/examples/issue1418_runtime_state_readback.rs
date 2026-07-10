@@ -1,4 +1,5 @@
-use std::{env, fs, path::PathBuf};
+use litd_engine::fsv_artifacts::env_path;
+use std::{fs};
 
 use litd_engine::calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes};
 use serde_json::json;
@@ -113,8 +114,3 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn env_path(name: &str, default: &str) -> PathBuf {
-    env::var_os(name)
-        .map(PathBuf::from)
-        .unwrap_or_else(|| default.into())
-}
