@@ -212,7 +212,7 @@ fn edge_missing_style(frame: &PresentationFrame) -> Value {
         json!({"body_id": body_id.index(), "style_count": 0}),
         extract_presentation_frame(
             &SimSnapshot {
-                schema_version: 2,
+                schema_version: 3,
                 config: SimConfig::new(64).unwrap(),
                 tick: frame.source_tick,
                 next_body_id: body_id.index() + 1,
@@ -224,6 +224,8 @@ fn edge_missing_style(frame: &PresentationFrame) -> Value {
                     acceleration: FixedVec3::ZERO,
                 }],
                 attack_events: vec![],
+                attack_events_digest: 0,
+                attack_events_total: 0,
                 state_hash: frame.source_state_hash,
             },
             &[],
@@ -239,7 +241,7 @@ fn edge_duplicate_style(body_id: SimBodyId) -> Value {
         ..first.clone()
     };
     let snapshot = SimSnapshot {
-        schema_version: 2,
+        schema_version: 3,
         config: SimConfig::new(64).unwrap(),
         tick: 0,
         next_body_id: body_id.index() + 1,
@@ -251,6 +253,8 @@ fn edge_duplicate_style(body_id: SimBodyId) -> Value {
             acceleration: FixedVec3::ZERO,
         }],
         attack_events: vec![],
+        attack_events_digest: 0,
+        attack_events_total: 0,
         state_hash: 0,
     };
     edge_result(

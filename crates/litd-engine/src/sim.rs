@@ -1,5 +1,7 @@
 //! Deterministic fixed-point simulation loop for replay/netplay and headless FSV.
 
+use std::collections::VecDeque;
+
 use crate::{
     EngineError,
     determinism_boundary::{HotPathPhase, enter_hot_path},
@@ -7,6 +9,15 @@ use crate::{
 };
 use litd_hash::Fnv1a64;
 use serde::{Deserialize, Serialize};
+
+/// Maximum number of recent attack events retained in memory for the animation
+/// system and evidence readback. The determinism source of truth for attacks is
+/// the persistent `attack_events_digest` (full history, O(1) space), so the
+/// retained log can be a bounded window without weakening replay verification
+/// (#1463). Must exceed the maximum attacks recordable in a single tick so the
+/// animation system (which reads current-tick attacks) never loses one; a sim
+/// order queue applies at most its capacity of orders per tick, far below this.
+pub const ATTACK_EVENT_RETENTION: usize = 4096;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SimConfig {
@@ -125,7 +136,10 @@ pub struct FixedTickSim<const MAX_BODIES: usize> {
     next_body_id: u32,
     body_count: usize,
     bodies: Vec<Option<SimBody>>,
-    attack_events: Vec<SimAttackEvent>,
+    /// Bounded window of the most recent attack events (see
+    /// [`ATTACK_EVENT_RETENTION`]). NOT the determinism source of truth — that
+    /// is `attack_events_digest`.
+    attack_events: VecDeque<SimAttackEvent>,
     /// Persistent order-dependent digest of EVERY attack ever recorded, folded
     /// incrementally on each push. `state_hash` mixes this digest instead of
     /// re-hashing the whole `attack_events` log every tick, so per-tick hashing
@@ -150,7 +164,7 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
             next_body_id: 0,
             body_count: 0,
             bodies,
-            attack_events: Vec::new(),
+            attack_events: VecDeque::new(),
             attack_events_digest: 0,
             attack_events_total: 0,
             rng: DeterministicRng::new(seed),
@@ -224,9 +238,23 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
         rng_state: u64,
         bodies: &[SimBodyState],
     ) -> Result<Self, EngineError> {
-        Self::from_snapshot_parts_with_attacks(config, tick, next_body_id, rng_state, bodies, &[])
+        Self::from_snapshot_parts_with_attacks(
+            config,
+            tick,
+            next_body_id,
+            rng_state,
+            bodies,
+            &[],
+            0,
+            0,
+        )
     }
 
+    /// Restore a sim from snapshot parts. `attack_events_digest` and
+    /// `attack_events_total` are the persistent determinism state (set directly
+    /// from the snapshot); `attack_events` is the retained window (a snapshot of
+    /// a long-running sim may hold fewer events than `attack_events_total`).
+    #[allow(clippy::too_many_arguments)]
     pub fn from_snapshot_parts_with_attacks(
         config: SimConfig,
         tick: u64,
@@ -234,16 +262,32 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
         rng_state: u64,
         bodies: &[SimBodyState],
         attack_events: &[SimAttackEvent],
+        attack_events_digest: u64,
+        attack_events_total: u64,
     ) -> Result<Self, EngineError> {
         if bodies.len() > MAX_BODIES {
             return Err(EngineError::SimCapacityExceeded {
                 capacity: MAX_BODIES,
             });
         }
+        if (attack_events.len() as u64) > attack_events_total {
+            return Err(EngineError::SimInvalidConfig {
+                field: "attack_events".to_string(),
+                reason: "retained attack window cannot exceed the total attack count".to_string(),
+            });
+        }
+        if attack_events.len() > ATTACK_EVENT_RETENTION {
+            return Err(EngineError::SimInvalidConfig {
+                field: "attack_events".to_string(),
+                reason: "retained attack window exceeds retention capacity".to_string(),
+            });
+        }
         let mut sim = Self::new(config, 1)?;
         sim.tick = tick;
         sim.next_body_id = next_body_id;
         sim.rng = DeterministicRng::from_state(rng_state);
+        sim.attack_events_digest = attack_events_digest;
+        sim.attack_events_total = attack_events_total;
         for body in bodies {
             if body.id.index() >= next_body_id {
                 return Err(EngineError::SimInvalidConfig {
@@ -273,7 +317,7 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
                 });
             }
             sim.validate_attack_event(*event)?;
-            sim.push_attack_event(*event)?;
+            sim.retain_attack_event(*event);
         }
         Ok(sim)
     }
@@ -316,8 +360,17 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
         })
     }
 
+    /// The retained window of recent attack events (bounded by
+    /// [`ATTACK_EVENT_RETENTION`]); for sessions with more than that many
+    /// attacks this is a suffix of the full history, not all of it. Use
+    /// [`Self::attack_event_count`] for the full total.
     pub fn attack_events(&self) -> impl Iterator<Item = SimAttackEvent> + '_ {
         self.attack_events.iter().copied()
+    }
+
+    /// The full attack total as a `u64` (for snapshot capture).
+    pub fn attack_events_total(&self) -> u64 {
+        self.attack_events_total
     }
 
     /// Total attacks recorded over the whole session, independent of how many
@@ -379,18 +432,29 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
         Ok(())
     }
 
-    /// Record an attack into the retained log, fold it into the persistent
-    /// digest, and bump the persistent total. The digest is the determinism
-    /// source of truth for attacks; `attack_events` is a retained log for the
-    /// animation system and evidence readback.
+    /// Record a live attack: fold it into the persistent digest, bump the
+    /// persistent total, and retain it in the bounded window. The digest is the
+    /// determinism source of truth for attacks; `attack_events` is a bounded
+    /// log for the animation system and evidence readback.
     fn push_attack_event(&mut self, event: SimAttackEvent) -> Result<(), EngineError> {
         self.attack_events_digest = fold_attack_event(self.attack_events_digest, event);
         self.attack_events_total = self
             .attack_events_total
             .checked_add(1)
             .ok_or(EngineError::SimTickOverflow)?;
-        self.attack_events.push(event);
+        self.retain_attack_event(event);
         Ok(())
+    }
+
+    /// Append an attack to the bounded retention window, evicting the oldest if
+    /// over capacity. Does NOT touch the digest or total — used both by the live
+    /// path (after folding) and by snapshot restore (which sets digest/total
+    /// directly from the snapshot).
+    fn retain_attack_event(&mut self, event: SimAttackEvent) {
+        self.attack_events.push_back(event);
+        while self.attack_events.len() > ATTACK_EVENT_RETENTION {
+            self.attack_events.pop_front();
+        }
     }
 
     pub fn step(&mut self) -> Result<SimStepReport, EngineError> {

@@ -7,7 +7,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 
-pub const SIM_REPLAY_SCHEMA_VERSION: u32 = 2;
+pub const SIM_REPLAY_SCHEMA_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SimSnapshot {
@@ -17,7 +17,15 @@ pub struct SimSnapshot {
     pub next_body_id: u32,
     pub rng_state: u64,
     pub bodies: Vec<SimBodyState>,
+    /// Bounded window of recent attack events (evidence). For a long-running sim
+    /// this is a suffix of history — `attack_events_total`, not this list's len,
+    /// is the true count.
     pub attack_events: Vec<SimAttackEvent>,
+    /// Persistent order-dependent digest of every attack ever recorded — the
+    /// determinism source of truth for attacks (#1463).
+    pub attack_events_digest: u64,
+    /// Total attacks recorded over the session.
+    pub attack_events_total: u64,
     pub state_hash: u64,
 }
 
@@ -36,6 +44,8 @@ impl SimSnapshot {
             rng_state: sim.rng_state(),
             bodies: sim.body_states().collect(),
             attack_events: sim.attack_events().collect(),
+            attack_events_digest: sim.attack_events_digest(),
+            attack_events_total: sim.attack_events_total(),
             state_hash: sim.state_hash(),
         }
     }
@@ -51,6 +61,8 @@ impl SimSnapshot {
             self.rng_state,
             &self.bodies,
             &self.attack_events,
+            self.attack_events_digest,
+            self.attack_events_total,
         )?;
         let actual = sim.state_hash();
         if actual != self.state_hash {

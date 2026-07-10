@@ -248,6 +248,8 @@ mod rpg_unhallowed_knight_tests;
 #[path = "rpg/withering_raid_path_tests.rs"]
 mod rpg_withering_raid_path_tests;
 #[cfg(test)]
+mod sim_attack_retention_tests;
+#[cfg(test)]
 mod sim_order_pruning_tests;
 #[cfg(test)]
 mod sim_order_tests;
