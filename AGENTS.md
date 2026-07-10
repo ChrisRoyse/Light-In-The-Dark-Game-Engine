@@ -49,6 +49,17 @@
   target cleanup, resolve absolute paths and prove they are inside this repo's
   `target` directory; do not delete target paths currently used by unrelated
   live processes.
+- Canonical scratch locations: agent-owned build/verification scratch goes under
+  `target\fsv\<issue-slug>\` (bounded per-issue by the scheduled GC) or the repo
+  `tmp\` dir — never loose in `target\` root. Do not invent per-attempt siblings
+  (`tmp_issueNNNN_converted`, `...-v2`, `...-v3`); reuse one path. Isolated
+  `CARGO_TARGET_DIR` trees for one-off checks must be removed after readback — a
+  workspace build uses the ONE shared workspace target.
+- Backstop (not a substitute for cleanup): `scripts/prune-build-artifacts.ps1`
+  runs daily via the `LITD-GameEditor-BuildArtifactGC` scheduled task and bounds
+  superseded source trees, FSV runs (newest N per issue, manifest-protected),
+  loose isolated build trees in `target\` root, and aged `%TEMP%` test scratch.
+  Install/inspect with `scripts/install-build-artifact-gc-task.ps1`.
 - Use `scripts/check-format.ps1` as the repo format gate on Windows. Do not use
   root `cargo fmt --all -- --check` as the gate; it includes local Calyx path
   dependencies in one oversized rustfmt invocation and can fail with Windows
