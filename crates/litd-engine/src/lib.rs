@@ -275,7 +275,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 use std::{
     env, fs,
     fs::OpenOptions,
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::Mutex,
 };
 
@@ -325,13 +325,35 @@ pub fn init_file_logging(app_name: &str) -> Result<PathBuf, EngineError> {
 }
 
 fn log_file_path(app_name: &str) -> Result<PathBuf, EngineError> {
+    resolve_log_file_path(
+        app_name,
+        env::var("LITD_LOG_FILE").ok(),
+        env::var("LOCALAPPDATA").ok(),
+    )
+}
+
+/// Pure resolution of the log-file path from its inputs, split out from the
+/// process environment so it is deterministically testable (#1492).
+///
+/// Precedence: explicit `LITD_LOG_FILE` override → per-user `%LOCALAPPDATA%`
+/// default. There is deliberately **no** current-working-directory fallback:
+/// the previous default (`tmp/logs/...`) was CWD-relative, which breaks a
+/// packaged `.exe` launched from Program Files or any non-repo working
+/// directory (it fails to create `tmp\logs` there or scatters logs beside the
+/// caller's cwd). If neither input is usable we fail loud so a misconfigured
+/// host is diagnosable instead of silently writing logs somewhere unexpected.
+fn resolve_log_file_path(
+    app_name: &str,
+    litd_log_file: Option<String>,
+    local_app_data: Option<String>,
+) -> Result<PathBuf, EngineError> {
     if app_name.trim().is_empty() {
         return Err(EngineError::LoggingInvalidConfig {
             field: "app_name".to_string(),
             reason: "app_name must be non-empty".to_string(),
         });
     }
-    if let Ok(path) = env::var("LITD_LOG_FILE") {
+    if let Some(path) = litd_log_file {
         let path = PathBuf::from(path);
         if path.as_os_str().is_empty() {
             return Err(EngineError::LoggingInvalidConfig {
@@ -341,7 +363,90 @@ fn log_file_path(app_name: &str) -> Result<PathBuf, EngineError> {
         }
         return Ok(path);
     }
-    Ok(Path::new("tmp")
+    // Default: the per-user local app-data directory (Windows-only, #713),
+    // e.g. %LOCALAPPDATA%\LitD\logs\<app>.log.
+    let local_app_data = local_app_data.ok_or_else(|| EngineError::LoggingInvalidConfig {
+        field: "LOCALAPPDATA".to_string(),
+        reason: "LOCALAPPDATA is not set; cannot resolve the per-user log directory. \
+                 It is standard on Windows; set it, or set LITD_LOG_FILE to an explicit \
+                 absolute log path."
+            .to_string(),
+    })?;
+    if local_app_data.trim().is_empty() {
+        return Err(EngineError::LoggingInvalidConfig {
+            field: "LOCALAPPDATA".to_string(),
+            reason: "LOCALAPPDATA is empty; cannot resolve the per-user log directory. \
+                     Set it to a valid path, or set LITD_LOG_FILE to an explicit absolute \
+                     log path."
+                .to_string(),
+        });
+    }
+    Ok(PathBuf::from(local_app_data)
+        .join("LitD")
         .join("logs")
         .join(format!("{app_name}.log")))
+}
+
+#[cfg(test)]
+mod issue1492_log_path_tests {
+    use super::resolve_log_file_path;
+    use std::path::PathBuf;
+
+    #[test]
+    fn defaults_to_localappdata_never_cwd_relative() {
+        let path = resolve_log_file_path(
+            "litd-editor",
+            None,
+            Some(r"C:\Users\tester\AppData\Local".to_string()),
+        )
+        .expect("resolves under LOCALAPPDATA");
+        assert_eq!(
+            path,
+            PathBuf::from(r"C:\Users\tester\AppData\Local\LitD\logs\litd-editor.log")
+        );
+        // The regression guard: the default must be absolute, never the old
+        // CWD-relative tmp\logs path.
+        assert!(path.is_absolute(), "default log path must be absolute: {path:?}");
+        assert!(
+            !path.starts_with("tmp"),
+            "default must not be the old CWD-relative tmp/logs path: {path:?}"
+        );
+    }
+
+    #[test]
+    fn litd_log_file_override_wins_over_localappdata() {
+        let path = resolve_log_file_path(
+            "litd-editor",
+            Some(r"D:\explicit\my.log".to_string()),
+            Some(r"C:\Users\tester\AppData\Local".to_string()),
+        )
+        .expect("explicit override is honored");
+        assert_eq!(path, PathBuf::from(r"D:\explicit\my.log"));
+    }
+
+    #[test]
+    fn fails_loud_when_no_override_and_no_localappdata() {
+        let err = resolve_log_file_path("litd-editor", None, None)
+            .expect_err("must fail loud, not fall back to cwd");
+        let msg = format!("{err}");
+        assert!(msg.contains("LOCALAPPDATA"), "error names the missing var: {msg}");
+    }
+
+    #[test]
+    fn empty_localappdata_fails_loud() {
+        resolve_log_file_path("litd-editor", None, Some("   ".to_string()))
+            .expect_err("empty LOCALAPPDATA must fail loud");
+    }
+
+    #[test]
+    fn empty_litd_log_file_fails_loud() {
+        resolve_log_file_path("litd-editor", Some(String::new()), None)
+            .expect_err("empty LITD_LOG_FILE must fail loud");
+    }
+
+    #[test]
+    fn empty_app_name_fails_loud() {
+        resolve_log_file_path("  ", None, Some(r"C:\x".to_string()))
+            .expect_err("empty app_name must fail loud");
+    }
 }
