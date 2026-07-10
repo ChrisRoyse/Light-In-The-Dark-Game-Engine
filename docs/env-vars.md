@@ -1,0 +1,86 @@
+# Environment variables — runtime & authoring contract
+
+The GameEditor runtime and editor read the environment variables below. This table
+is the single documented source of the env contract (#1492 item 4). Each row cites
+the source file that reads it so the entry is verifiable — grep the file to confirm
+the exact semantics.
+
+Conventions:
+- **Unset default** — behavior when the variable is not set.
+- Most `LITD_EDITOR_*` path/state variables are optional *overrides*; when unset the
+  editor uses its built-in default location. They exist primarily so the headless
+  FSV harnesses (#800) and agents can point subsystems at scratch directories.
+- Windows-only (#713): path defaults resolve under the per-user profile.
+
+## Logging & diagnostics
+
+| Variable | Read by | Effect | Unset default |
+|---|---|---|---|
+| `LITD_LOG_FILE` | `litd-engine/src/lib.rs` | Absolute path of the editor's log file (overrides the default location entirely). Empty value fails loud. | `%LOCALAPPDATA%\LitD\logs\<app>.log` |
+| `LOCALAPPDATA` | `litd-engine/src/lib.rs` | Base dir for the default log path when `LITD_LOG_FILE` is unset (Windows-standard). | **Required** if `LITD_LOG_FILE` is unset — fails loud if missing/empty (no CWD fallback, #1492). |
+| `RUST_LOG` | `litd-engine/src/lib.rs` (`EnvFilter::try_from_default_env`) | Standard `tracing` filter directive. | `warn,litd_engine=info,litd_editor=info,litd_game=info` (file) / `info,*=debug` (console). |
+
+## FSV / determinism harness (headless verification)
+
+| Variable | Read by | Effect | Unset default |
+|---|---|---|---|
+| `LITD_FSV_STATS` | `litd-editor/src/main_fsv.rs`, `main_lifecycle.rs` | Enables FSV stats readback output for headless verification. | off |
+| `LITD_FSV_FRAMES` | `litd-editor/src/main_fsv.rs` | Number of frames the headless FSV run renders. | subsystem default |
+| `LITD_FSV_STATS_EVERY_FRAMES` | `litd-editor/src/main_fsv.rs` | Cadence (in frames) of FSV stats emission. | subsystem default |
+| `LITD_FAIL_LOUD_PROBE` | `litd-editor/src/fail_loud.rs` | Fail-loud probe hook for verifying error surfacing. | off |
+| `LITD_FAIL_LOUD_STATS` | `litd-editor/src/fail_loud.rs` | Fail-loud stats hook. | off |
+| `LITD_EDITOR_PANIC_PROBE` | `litd-editor/src/main_lifecycle.rs` | Synthetic panic trigger to verify the panic hook + FSV-stats readback. | off |
+
+## Editor mode & persistence
+
+| Variable | Read by | Effect | Unset default |
+|---|---|---|---|
+| `LITD_EDITOR_MODE` | `litd-editor/src/main_editor_persistence.rs` | Selects the editor run mode. | built-in default mode |
+| `LITD_EDITOR_SHELL_STATE` | `litd-editor/src/main_editor_persistence.rs` | Path to the editor shell-state store. | built-in default |
+| `LITD_EDITOR_PREFERENCES` | `litd-editor/src/editor_preferences.rs` | Path to the editor preferences store. | built-in default |
+| `LITD_EDITOR_AUTOSAVE_ASTER` | `litd-editor/src/editor_preferences.rs` | Path to the autosave Aster store. | built-in default |
+
+## Editor world / asset state paths
+
+| Variable | Read by | Effect | Unset default |
+|---|---|---|---|
+| `LITD_EDITOR_WORLD_ASTER` | `litd-editor/src/world_creation_store.rs` | Path to the world Aster (chunked persistence) store. | built-in default |
+| `LITD_EDITOR_WORLD_PROFILE` | `litd-editor/src/main_egui_world_profile.rs` | World-profile selector/path. | built-in default |
+| `LITD_EDITOR_MAP_BUILD_DIR` | `litd-editor/src/main_editor_build.rs` | Output dir for map builds. | built-in default |
+| `LITD_EDITOR_MINIMAP_PROFILE` | `litd-editor/src/main_egui_minimap.rs` | Minimap profile selector/path. | built-in default |
+| `LITD_EDITOR_VFX_STORE_ROOT` | `litd-editor/src/vfx_editor.rs` | Root dir for the VFX content store. | built-in default |
+| `LITD_EDITOR_FOLIAGE_BRUSH_STATE` | `litd-editor/src/asset_scene_foliage_brush.rs` | Path to foliage-brush state. | built-in default |
+| `LITD_EDITOR_FOLIAGE_CONFIG` | `litd-editor/src/asset_scene_foliage_config.rs` | Path to foliage config. | built-in default |
+
+## AI co-author & authoring intelligence
+
+| Variable | Read by | Effect | Unset default |
+|---|---|---|---|
+| `LITD_EDITOR_AI_COAUTHOR_ASTER` | `litd-editor/src/main_editor_ai_coauthor.rs` | Path to the AI co-author Aster store. | built-in default |
+| `LITD_EDITOR_AI_COAUTHOR_STATE` | `litd-editor/src/main_editor_ai_coauthor.rs` | Path to the AI co-author state store. | built-in default |
+| `LITD_EDITOR_INTELLIGENCE_ASTER_DIR` | `litd-editor/src/main_editor_intelligence.rs` | Dir for the authoring-intelligence Aster. | built-in default |
+| `LITD_EDITOR_INTELLIGENCE_DECK_ID` | `litd-editor/src/main_editor_intelligence.rs` | Deck id for the authoring-intelligence panel. | built-in default |
+
+## GUI moderation action inputs
+
+Read by `litd-editor/src/main_editor_moderation.rs`. These feed a moderation action's
+fields for headless/scripted invocation; when unset the corresponding field is empty
+and the action validates/fails loud accordingly.
+
+| Variable | Effect | Unset default |
+|---|---|---|
+| `LITD_GUI_MODERATION_SEVERITY` | Severity for a moderation action. | empty |
+| `LITD_GUI_MODERATION_CONTENT_ADDRESS` | SHA-256 content address the action targets. | empty |
+| `LITD_GUI_MODERATION_EVIDENCE_TEXT` | Evidence text attached to the action. | empty |
+
+## Calyx / ONNX Runtime
+
+| Variable | Read by | Effect | Unset default |
+|---|---|---|---|
+| `CALYX_HOME` | `litd-editor/src/offline_degradation.rs` | Calyx home dir. | built-in default |
+| `LITD_ENGINE_CALYX_CONTENT_PANEL_VAULT` | `litd-engine/src/calyx_paths.rs` | Vault path for the engine Calyx content-measurement panel. | built-in default |
+| `ORT_DYLIB_PATH` | Calyx (ORT `load-dynamic`) | Absolute path to a compatible ONNX Runtime dynamic library. **Required** to load the CPU-explicit lens the editor test gate needs (#1493). | none — fails loud (`CALYX_LENS_UNREACHABLE`) if the lens is loaded without it |
+| `CALYX_ORT_CAPI` | Calyx | Directory of the ONNX Runtime C API (alternative to `ORT_DYLIB_PATH`). | none |
+
+> Kept in sync with source. To verify any row: `grep -rn "\"<VAR>\"" crates/*/src`.
+> ORT setup is also covered in `AGENTS.md` (#1493).
