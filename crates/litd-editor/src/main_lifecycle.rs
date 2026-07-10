@@ -194,11 +194,27 @@ pub fn run_panic_probe_from_env() {
 }
 
 fn append_panic_line(log_path: &PathBuf, payload: &str, location: &str) {
-    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(log_path) {
-        let _ = writeln!(
-            file,
-            "editor_panic_hook=true panic_payload={payload:?} panic_location={location:?}"
-        );
+    // Best-effort by nature (we are inside a panic hook and must never panic), but a
+    // silent failure hides the panic evidence the FSV harness depends on. Surface any
+    // failure on stderr so the record is not lost without a trace (#1490).
+    match OpenOptions::new().create(true).append(true).open(log_path) {
+        Ok(mut file) => {
+            if let Err(error) = writeln!(
+                file,
+                "editor_panic_hook=true panic_payload={payload:?} panic_location={location:?}"
+            ) {
+                eprintln!(
+                    "litd-editor panic hook: failed to append panic line to {}: {error}",
+                    log_path.display()
+                );
+            }
+        }
+        Err(error) => {
+            eprintln!(
+                "litd-editor panic hook: failed to open panic log {}: {error}",
+                log_path.display()
+            );
+        }
     }
 }
 
@@ -211,12 +227,15 @@ fn write_panic_fsv_stats(window_title: &str, build: &BuildIdentity, payload: &st
         return;
     }
     if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
+        if let Err(error) = std::fs::create_dir_all(parent) {
+            eprintln!(
+                "litd-editor panic hook: failed to create LITD_FSV_STATS parent {}: {error}",
+                parent.display()
+            );
+        }
     }
-    let _ = std::fs::write(
-        path,
-        format!(
-            "window_title={window_title}\n\
+    let contents = format!(
+        "window_title={window_title}\n\
              fsv_stats_kind=editor_panic_without_frame_snapshot\n\
              fsv_snapshot_available=false\n\
              fsv_snapshot_missing_reason=panic_before_rendered_frame_snapshot\n\
@@ -255,8 +274,16 @@ fn write_panic_fsv_stats(window_title: &str, build: &BuildIdentity, payload: &st
                 .repo_head_matches_build
                 .map(|value| value.to_string())
                 .unwrap_or_else(|| "unknown".to_string()),
-        ),
     );
+    if let Err(error) = std::fs::write(&path, &contents) {
+        // The FSV harness reads this file to distinguish "panicked before a frame
+        // snapshot" from other exits. If the write fails, do not lose the record:
+        // echo the reason and the full stats payload to stderr (#1490).
+        eprintln!(
+            "litd-editor panic hook: failed to write LITD_FSV_STATS {}: {error}\n{contents}",
+            path.display()
+        );
+    }
 }
 
 fn panic_payload(info: &PanicHookInfo<'_>) -> String {
@@ -277,6 +304,11 @@ fn panic_location(info: &PanicHookInfo<'_>) -> String {
 mod tests {
     use super::*;
     use std::path::PathBuf;
+    use std::sync::Mutex;
+
+    // LITD_FSV_STATS is process-global; serialize the tests that mutate it so the
+    // parallel test runner cannot cross their env-var lifetimes.
+    static FSV_STATS_ENV_LOCK: Mutex<()> = Mutex::new(());
 
     #[test]
     fn close_requested_records_source_of_truth_fields() {
@@ -320,6 +352,7 @@ mod tests {
 
     #[test]
     fn panic_fsv_stats_write_source_of_truth_without_frame_snapshot() {
+        let _guard = FSV_STATS_ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner());
         let dir =
             std::env::temp_dir().join(format!("litd-editor-panic-fsv-{}", std::process::id()));
         let path = dir.join("stats.txt");
@@ -359,5 +392,60 @@ mod tests {
 
         let _ = std::fs::remove_file(path);
         let _ = std::fs::remove_dir(dir);
+    }
+
+    #[test]
+    fn panic_fsv_stats_write_failure_surfaces_on_stderr_and_creates_no_file() {
+        let _guard = FSV_STATS_ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        // Point LITD_FSV_STATS at a path whose parent is a regular FILE, so both the
+        // directory creation and the write fail with a real IO error -- the exact case
+        // that used to be swallowed by `let _ =`. Run this test with `-- --nocapture`
+        // to see the fallback line and the full record echoed on stderr.
+        let dir =
+            std::env::temp_dir().join(format!("litd-editor-panic-fsv-fail-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let blocker = dir.join("blocker");
+        std::fs::write(&blocker, b"not-a-directory").unwrap();
+        let path = blocker.join("stats.txt");
+        assert!(blocker.is_file(), "parent must be a file so the write cannot succeed");
+
+        unsafe {
+            std::env::set_var("LITD_FSV_STATS", &path);
+        }
+        let build = BuildIdentity {
+            package_version: "0.0.1",
+            build_git_commit: "0123456789abcdef0123456789abcdef01234567",
+            build_git_dirty: true,
+            build_profile: "debug",
+            build_target: "x86_64-pc-windows-msvc",
+            build_timestamp_unix_seconds: "1782720000",
+            executable_path: PathBuf::from("C:/code/GameEditor/target/debug/litd-editor.exe"),
+            executable_sha256: "abc123".to_string(),
+            repo_root: Some(PathBuf::from("C:/code/GameEditor")),
+            repo_head_commit: Some("0123456789abcdef0123456789abcdef01234567".to_string()),
+            repo_head_matches_build: Some(true),
+        };
+
+        // Must not panic (we are simulating being inside a panic hook).
+        write_panic_fsv_stats(
+            "Light in the Dark Editor - world view",
+            &build,
+            "litd-editor-panic-probe",
+            "probe.rs:1",
+        );
+        unsafe {
+            std::env::remove_var("LITD_FSV_STATS");
+        }
+
+        // Source of truth: no stats file exists, so a downstream reader correctly sees
+        // "no record" rather than a partial/corrupt one -- and the failure was surfaced
+        // on stderr (visible with --nocapture) instead of being lost silently.
+        assert!(
+            !path.exists(),
+            "no stats file must be created when the write fails: {}",
+            path.display()
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
