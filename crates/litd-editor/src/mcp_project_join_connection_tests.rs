@@ -300,7 +300,9 @@ fn join_connection_args_for_account(
         "state_path": paths.state_path,
         "state_id": "issue1160-project-state",
         "ledger_path": paths.root.join("social-ledger.json"),
-        "ledger_id": "issue1039-social-ledger",
+        // Shared social ledger established by the fixture uses this stable id; the
+        // project tool ledger now appends, so the id must match to accumulate (#1490).
+        "ledger_id": "issue1160-social-ledger",
         "social_state_path": paths.social_state_path,
         "social_state_id": "issue1160-social-state",
         "multiplayer_state_path": paths.multiplayer_state_path,

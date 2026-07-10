@@ -237,7 +237,10 @@ fn args_value(
         state_path: paths.state_path.display().to_string(),
         state_id: "issue1317-project-state".to_string(),
         ledger_path: paths.ledger_path.display().to_string(),
-        ledger_id: format!("{request_id}-project-ledger"),
+        // Stable per-ledger id (like state_id): the project tool ledger now appends,
+        // so every write to one ledger_path must share one ledger_id (#1490). The
+        // request_id varies per call and is recorded inside the appended record.
+        ledger_id: "issue1317-project-ledger".to_string(),
         trust_state_path: paths.trust_state_path.display().to_string(),
         trust_aster_dir: paths.aster_dir.display().to_string(),
         trust_ledger_id: trust_ledger_id.to_string(),
