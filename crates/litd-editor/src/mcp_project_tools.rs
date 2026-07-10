@@ -368,6 +368,43 @@ pub(super) fn write_with_ledger(
     state: mcp_project_tools_store::McpProjectState,
     result: Value,
 ) -> Result<McpProjectToolCallReadback, EngineError> {
+    let (state_readback, ledger_readback) = write_state_and_ledger(
+        route,
+        state_path,
+        ledger_path,
+        ledger_id,
+        request_id,
+        requested_by,
+        action_summary,
+        affected_ids,
+        state,
+    )?;
+    Ok(call_readback(
+        route,
+        "Calyx Aster MCP project state + tool ledger",
+        result,
+        state_readback,
+        Some(ledger_readback),
+    ))
+}
+
+/// Write the local authoritative project state and then its audit-ledger record,
+/// returning both readbacks. The ledger record embeds the state's sha256, so state
+/// is necessarily committed before the ledger. Split out of `write_with_ledger` so
+/// the publish path can interleave a later store write (the outward-facing ecosystem
+/// catalog) that must commit LAST — see `publish_litdgame` (#1490).
+#[allow(clippy::too_many_arguments)]
+pub(super) fn write_state_and_ledger(
+    route: &McpDomainTool,
+    state_path: &str,
+    ledger_path: &str,
+    ledger_id: &str,
+    request_id: &str,
+    requested_by: &str,
+    action_summary: &str,
+    affected_ids: Vec<String>,
+    state: mcp_project_tools_store::McpProjectState,
+) -> Result<(McpProjectStateReadback, McpProjectToolLedgerReadback), EngineError> {
     let state_readback = write_mcp_project_state(state_path, &state)?;
     let ledger_record = McpProjectToolRecord {
         request_id: request_id.to_string(),
@@ -385,13 +422,7 @@ pub(super) fn write_with_ledger(
         published_count: state_readback.published_count,
     };
     let ledger_readback = write_mcp_project_tool_ledger(ledger_path, ledger_id, ledger_record)?;
-    Ok(call_readback(
-        route,
-        "Calyx Aster MCP project state + tool ledger",
-        result,
-        state_readback,
-        Some(ledger_readback),
-    ))
+    Ok((state_readback, ledger_readback))
 }
 
 fn project_record(project: &LitdWorldProject, path: &Path) -> ProjectLifecycleRecord {
@@ -414,7 +445,7 @@ fn project_record(project: &LitdWorldProject, path: &Path) -> ProjectLifecycleRe
     }
 }
 
-fn call_readback(
+pub(super) fn call_readback(
     route: &McpDomainTool,
     source_of_truth: &str,
     result: Value,

@@ -22,7 +22,7 @@ use super::{
         validate_package_record, validate_path, validate_publish_metadata,
         validate_published_record, validate_request_identity,
     },
-    parse_args, upsert_by, validate_mutating_route, write_with_ledger,
+    parse_args, upsert_by, validate_mutating_route,
 };
 
 const MAX_PUBLISH_THUMBNAIL_BYTES: usize = 8 * 1024 * 1024;
@@ -43,7 +43,6 @@ pub(super) fn publish_litdgame(
     )?;
     let project = super::read_litdworld_project(&args.project_path)?;
     let thumbnail = read_publish_thumbnail(&args.thumbnail_path)?;
-    let mut catalog = load_or_create_publish_catalog(&args.catalog_path, "local-litd-ecosystem")?;
     let package_record = package_project(
         &project,
         &args.package_path,
@@ -75,13 +74,16 @@ pub(super) fn publish_litdgame(
         published_by: args.created_by.clone(),
     };
     validate_published_record(&publish_record)?;
-    upsert_by(
-        &mut catalog.entries,
-        |existing| existing.publish_id == publish_record.publish_id,
-        publish_record.clone(),
-    );
-    catalog.entry_count = catalog.entries.len();
-    let catalog_readback = write_publish_catalog(&args.catalog_path, &catalog)?;
+
+    // Cross-store write ordering (#1490): these are four independent Calyx Aster
+    // vaults with no shared transaction, so a mid-publish crash can leave them out
+    // of step. Commit the outward-facing ecosystem CATALOG *last*, after the local
+    // authoritative project state and its audit ledger. That way a failure can only
+    // ever leave a game published locally-but-not-yet-discoverable (a re-publish
+    // idempotently completes it via the `upsert_by` keyed on stable publish_id) —
+    // never the reverse, where the catalog advertises a game absent from state with
+    // nothing to reconcile it. (Best practice: commit the derived/visible index last
+    // when a true distributed transaction is unavailable.)
     let mut state = load_or_create_mcp_project_state(&args.state_path, &args.state_id)?;
     upsert_by(
         &mut state.packages,
@@ -94,7 +96,8 @@ pub(super) fn publish_litdgame(
         publish_record.clone(),
     );
     state.update_count = state.update_count.saturating_add(1);
-    write_with_ledger(
+    // 1 + 2: local authoritative state, then its audit ledger.
+    let (state_readback, ledger_readback) = super::write_state_and_ledger(
         &route,
         &args.state_path,
         &args.ledger_path,
@@ -108,12 +111,27 @@ pub(super) fn publish_litdgame(
             publish_record.publish_id.clone(),
         ],
         state,
+    )?;
+    // 3: outward-facing discoverable catalog, committed LAST.
+    let mut catalog = load_or_create_publish_catalog(&args.catalog_path, "local-litd-ecosystem")?;
+    upsert_by(
+        &mut catalog.entries,
+        |existing| existing.publish_id == publish_record.publish_id,
+        publish_record.clone(),
+    );
+    catalog.entry_count = catalog.entries.len();
+    let catalog_readback = write_publish_catalog(&args.catalog_path, &catalog)?;
+    Ok(super::call_readback(
+        &route,
+        "Calyx Aster MCP project state + tool ledger + ecosystem publish catalog",
         json!({
             "package": package_record,
             "published_game": publish_record,
             "publish_catalog_readback": catalog_readback
         }),
-    )
+        state_readback,
+        Some(ledger_readback),
+    ))
 }
 
 pub(super) fn package_project(
