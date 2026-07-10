@@ -1,5 +1,4 @@
-use litd_hash::sha256_hex;
-use serde::Serialize;
+use super::serialize_sha256;
 
 use crate::EngineError;
 
@@ -123,14 +122,6 @@ fn study_points_for_level(level: u16, class_id: &str, rules: &AdvancementRules) 
         .sum()
 }
 
-fn serialize_sha256<T: Serialize>(value: &T) -> Result<String, EngineError> {
-    serde_json::to_vec(value)
-        .map(|bytes| sha256_hex(&bytes))
-        .map_err(|error| EngineError::SerializationFailed {
-            format: "json",
-            reason: format!("serialize RPG advancement readback: {error}"),
-        })
-}
 
 fn result_payload(readback: &AdvancementReadback) -> serde_json::Value {
     serde_json::json!({

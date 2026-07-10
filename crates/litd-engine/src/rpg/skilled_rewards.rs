@@ -1,7 +1,6 @@
 use std::collections::BTreeSet;
 
-use litd_hash::sha256_hex;
-use serde::Serialize;
+use super::serialize_sha256;
 use serde_json::json;
 
 use crate::EngineError;
@@ -401,11 +400,3 @@ fn invalid<T>(field: impl Into<String>, reason: impl std::fmt::Display) -> Resul
     })
 }
 
-fn serialize_sha256<T: Serialize>(value: &T) -> Result<String, EngineError> {
-    serde_json::to_vec(value)
-        .map(|bytes| sha256_hex(&bytes))
-        .map_err(|error| EngineError::SerializationFailed {
-            format: "json",
-            reason: format!("serialize skilled rewards: {error}"),
-        })
-}

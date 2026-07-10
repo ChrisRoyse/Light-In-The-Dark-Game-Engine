@@ -1,7 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use litd_hash::sha256_hex;
-use serde::Serialize;
+use super::serialize_sha256;
 
 use crate::EngineError;
 
@@ -119,14 +118,6 @@ impl ReadbackTotals {
     }
 }
 
-fn serialize_sha256<T: Serialize>(value: &T) -> Result<String, EngineError> {
-    serde_json::to_vec(value)
-        .map(|bytes| sha256_hex(&bytes))
-        .map_err(|error| EngineError::SerializationFailed {
-            format: "json",
-            reason: format!("serialize RPG ability catalog readback: {error}"),
-        })
-}
 
 fn result_fingerprint_payload(readback: &AbilityCatalogReadback) -> serde_json::Value {
     serde_json::json!({

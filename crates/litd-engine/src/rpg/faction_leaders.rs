@@ -10,9 +10,8 @@ use super::{
     FactionLeaderOrderSourceKind, FactionLeaderRules, FactionLeaderSignal, FactionLeaderSignalKind,
     FactionOrganizationDefinition, FactionRankDefinition, FactionThemeFitReadback,
     RPG_FACTION_LEADER_SCHEMA, evaluate_character_theme,
-    faction_leaders_readback::{
-        decision_payload, effect_payload, ledger_payload, serialize_sha256,
-    },
+    faction_leaders_readback::{decision_payload, effect_payload, ledger_payload},
+    serialize_sha256,
     faction_leaders_validate::{
         FactionLeaderIndexes, invalid, validate_faction_input, validate_faction_rules,
     },

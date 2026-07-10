@@ -1,19 +1,7 @@
-use litd_hash::sha256_hex;
-use serde::Serialize;
 use serde_json::json;
-
-use crate::EngineError;
 
 use super::{FactionLeaderDecisionReadback, FactionLeaderLoweredEffect};
 
-pub(super) fn serialize_sha256<T: Serialize>(value: &T) -> Result<String, EngineError> {
-    serde_json::to_vec(value)
-        .map(|bytes| sha256_hex(&bytes))
-        .map_err(|error| EngineError::SerializationFailed {
-            format: "json",
-            reason: format!("serialize RPG faction-leader readback: {error}"),
-        })
-}
 
 pub(super) fn ledger_payload(readback: &FactionLeaderDecisionReadback) -> serde_json::Value {
     json!({

@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 
-use litd_hash::sha256_hex;
-use serde::Serialize;
+use super::serialize_sha256;
 
 use crate::EngineError;
 
@@ -237,14 +236,6 @@ fn add_i32(lhs: i32, rhs: i32, field: &str, name: &str) -> Result<i32, EngineErr
         })
 }
 
-fn serialize_sha256<T: Serialize>(value: &T) -> Result<String, EngineError> {
-    serde_json::to_vec(value)
-        .map(|bytes| sha256_hex(&bytes))
-        .map_err(|error| EngineError::SerializationFailed {
-            format: "json",
-            reason: format!("serialize RPG stats readback: {error}"),
-        })
-}
 
 fn result_fingerprint_payload(readback: &AttributeDerivedReadback) -> serde_json::Value {
     serde_json::json!({

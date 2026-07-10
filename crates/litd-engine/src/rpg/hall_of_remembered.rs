@@ -1,5 +1,4 @@
-use litd_hash::sha256_hex;
-use serde::Serialize;
+use super::serialize_sha256;
 use serde_json::json;
 
 use crate::EngineError;
@@ -156,11 +155,3 @@ fn readback_fingerprint(readback: &HallMemorialReadback) -> serde_json::Value {
     })
 }
 
-fn serialize_sha256<T: Serialize>(value: &T) -> Result<String, EngineError> {
-    serde_json::to_vec(value)
-        .map(|bytes| sha256_hex(&bytes))
-        .map_err(|error| EngineError::SerializationFailed {
-            format: "json",
-            reason: format!("serialize Hall of the Remembered: {error}"),
-        })
-}

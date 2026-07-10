@@ -1,5 +1,3 @@
-use litd_hash::sha256_hex;
-use serde::Serialize;
 use serde_json::json;
 
 use crate::EngineError;
@@ -118,11 +116,3 @@ pub(super) fn invalid<T>(
     })
 }
 
-pub(super) fn serialize_sha256<T: Serialize>(value: &T) -> Result<String, EngineError> {
-    serde_json::to_vec(value)
-        .map(|bytes| sha256_hex(&bytes))
-        .map_err(|error| EngineError::SerializationFailed {
-            format: "json",
-            reason: format!("serialize human Immortal avatar: {error}"),
-        })
-}

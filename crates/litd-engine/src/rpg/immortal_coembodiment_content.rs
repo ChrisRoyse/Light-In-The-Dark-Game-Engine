@@ -1,5 +1,4 @@
-use litd_hash::sha256_hex;
-use serde::Serialize;
+use super::serialize_sha256;
 use serde_json::json;
 
 use crate::{
@@ -52,11 +51,3 @@ pub fn immortal_coembodiment_content_records(
     Ok(vec![record])
 }
 
-fn serialize_sha256<T: Serialize>(value: &T) -> Result<String, EngineError> {
-    serde_json::to_vec(value)
-        .map(|bytes| sha256_hex(&bytes))
-        .map_err(|error| EngineError::SerializationFailed {
-            format: "json",
-            reason: format!("serialize Immortal co-embodiment content: {error}"),
-        })
-}
