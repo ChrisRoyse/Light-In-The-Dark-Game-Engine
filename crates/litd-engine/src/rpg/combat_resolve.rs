@@ -307,10 +307,13 @@ fn weapon_matchup(
     attacker: CombatWeaponType,
     defender: CombatWeaponType,
 ) -> WeaponMatchup {
+    // Sparse-table design (#1464): an unlisted pairing is intentionally neutral,
+    // not a swallowed error. `validate_weapon_matchups` accepts a non-exhaustive
+    // table on purpose; the explicit `neutral` constructor documents the default.
     rows.iter()
         .find(|row| row.attacker == attacker && row.defender == defender)
         .cloned()
-        .unwrap_or_else(|| WeaponMatchup::new(attacker, defender, 0, 0))
+        .unwrap_or_else(|| WeaponMatchup::neutral(attacker, defender))
 }
 
 struct RollCursor<'a> {

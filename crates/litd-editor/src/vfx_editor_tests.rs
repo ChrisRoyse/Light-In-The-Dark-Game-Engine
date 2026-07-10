@@ -4,6 +4,41 @@ use litd_engine::render::vfx::{
 };
 
 #[test]
+fn issue1464_invalid_effect_is_reported_loud_not_as_zero_counts() {
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue1464_vfx_evidence", "unit").unwrap();
+    let _ = fs::remove_dir_all(&root);
+    let mut runtime = EditorVfxRuntime::with_store_root(&root).unwrap();
+
+    // Valid effect: evidence reports it valid with real module counts.
+    let valid = runtime.evidence();
+    assert!(valid.effect_valid, "default fireball must validate");
+    assert!(valid.validation_error.is_empty());
+    assert!(
+        valid.spawn_module_count > 0,
+        "a valid effect has non-zero module counts"
+    );
+
+    // Corrupt the in-editor effect, then read the evidence panel. Before #1464
+    // it showed zero counts indistinguishable from an empty effect; now it must
+    // report effect_valid=false with the validation error.
+    runtime.set_invalid_size_curve_for_fsv().unwrap();
+    let invalid = runtime.evidence();
+    assert!(
+        !invalid.effect_valid,
+        "a corrupt effect must be reported invalid, not as an empty effect"
+    );
+    assert!(
+        !invalid.validation_error.is_empty(),
+        "the validation error must be surfaced"
+    );
+    assert_eq!(
+        invalid.spawn_module_count, 0,
+        "counts are 0 because the effect is invalid — disambiguated by effect_valid=false"
+    );
+}
+
+#[test]
 fn vfx_editor_saves_and_renders_real_preview_artifacts() {
     let (_fsv_run, root) = crate::fsv_support::artifact_dir("issue748_vfx_editor", "unit").unwrap();
     let _ = fs::remove_dir_all(&root);

@@ -309,8 +309,22 @@ where
             action,
             change_id: readback.snapshot.change_id,
             artifact_id: artifact_id(&readback.snapshot.key),
-            prior_ptr_hash: ptr_hash(&readback.snapshot.prior_ptr).unwrap_or([0; 32]),
-            candidate_ptr_hash: ptr_hash(&readback.snapshot.candidate_ptr).unwrap_or([0; 32]),
+            // #1464: never write a zeroed hash into the tamper-evident ledger.
+            // `ptr_hash` is total today, but a future ArtifactPtr variant that
+            // can't be hashed must fail loud rather than silently corrupt audit
+            // integrity with all-zero pointer hashes.
+            prior_ptr_hash: ptr_hash(&readback.snapshot.prior_ptr).ok_or_else(|| {
+                persistence_failed(
+                    "anneal.ledger.prior_ptr_hash",
+                    "artifact pointer produced no hash; refusing to write a zeroed ledger hash",
+                )
+            })?,
+            candidate_ptr_hash: ptr_hash(&readback.snapshot.candidate_ptr).ok_or_else(|| {
+                persistence_failed(
+                    "anneal.ledger.candidate_ptr_hash",
+                    "artifact pointer produced no hash; refusing to write a zeroed ledger hash",
+                )
+            })?,
             metrics,
             ts: readback.snapshot.ts,
             description,

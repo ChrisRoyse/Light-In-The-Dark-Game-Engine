@@ -84,6 +84,13 @@ pub struct EditorVfxEvidence {
     pub last_preview_lit_ratio: f32,
     pub last_preview_draw_calls: u32,
     pub last_error: String,
+    /// Whether the current in-editor effect passes `validate_effect`. When
+    /// false, the module counts are 0 because the effect is *invalid*, not
+    /// because it is empty (#1464) — read `validation_error` for the cause.
+    pub effect_valid: bool,
+    /// The `validate_effect` error message when `effect_valid` is false, else
+    /// empty.
+    pub validation_error: String,
 }
 
 impl EditorVfxRuntime {
@@ -115,7 +122,20 @@ impl EditorVfxRuntime {
     }
 
     pub fn evidence(&self) -> EditorVfxEvidence {
-        let report = validate_effect(&self.effect).ok();
+        // #1464: surface an invalid effect loudly instead of rendering its
+        // module counts as zeros indistinguishable from an empty effect.
+        let (report, effect_valid, validation_error) = match validate_effect(&self.effect) {
+            Ok(report) => (Some(report), true, String::new()),
+            Err(error) => {
+                tracing::error!(
+                    code = "EDITOR_VFX_EVIDENCE_INVALID_EFFECT",
+                    effect_id = %self.effect.effect_id,
+                    %error,
+                    "VFX evidence panel is reporting an invalid effect"
+                );
+                (None, false, error.to_string())
+            }
+        };
         let selected = self
             .effect
             .emitters
@@ -176,6 +196,8 @@ impl EditorVfxRuntime {
                 .map(|preview| preview.draw_calls)
                 .unwrap_or(0),
             last_error: self.last_error.clone(),
+            effect_valid,
+            validation_error,
         }
     }
 

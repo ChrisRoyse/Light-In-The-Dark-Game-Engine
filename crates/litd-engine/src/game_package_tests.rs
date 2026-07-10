@@ -121,19 +121,30 @@ fn package_value(
     share_id: &str,
     runtime_id: &str,
 ) -> Result<serde_json::Value, crate::EngineError> {
+    package_value_with_assets(
+        share_id,
+        runtime_id,
+        vec![RuntimePackageAssetRef {
+            product_id: "litd.asset.issue1165.locked.mesh".to_string(),
+            source_relative_path: "assets/issue1165/locked.mesh".to_string(),
+            source_sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+                .to_string(),
+            source_bytes: 2048,
+        }],
+    )
+}
+
+fn package_value_with_assets(
+    share_id: &str,
+    runtime_id: &str,
+    assets: Vec<RuntimePackageAssetRef>,
+) -> Result<serde_json::Value, crate::EngineError> {
     let endpoint = RuntimePackageEndpoint {
         mode: RuntimePackageHostMode::Loopback,
         host: "127.0.0.1".to_string(),
         port: 11650,
         path: format!("/share/{share_id}"),
     };
-    let assets = vec![RuntimePackageAssetRef {
-        product_id: "litd.asset.issue1165.locked.mesh".to_string(),
-        source_relative_path: "assets/issue1165/locked.mesh".to_string(),
-        source_sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-            .to_string(),
-        source_bytes: 2048,
-    }];
     let document_fingerprint = "1165ad0c1165ad0c";
     let play_build_fingerprint = "1165beef1165beef";
     let manifest_fingerprint = compute_runtime_manifest_fingerprint(
@@ -166,6 +177,58 @@ fn package_value(
         "assets": assets,
         "manifest_fingerprint": manifest_fingerprint
     }))
+}
+
+#[test]
+fn issue1464_tampered_asset_bytes_fail_loud_and_matching_assets_verify() {
+    let root = test_root("asset-verify");
+    fs::create_dir_all(&root).unwrap();
+    let path = root.join("with-asset.litdgame.json");
+
+    // A real asset file co-located with the package.
+    let asset_bytes = b"issue1464 real asset bytes for package verification".to_vec();
+    let asset_rel = "assets/issue1464/real.bin";
+    let asset_path = root.join(asset_rel);
+    fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+    fs::write(&asset_path, &asset_bytes).unwrap();
+
+    let asset = RuntimePackageAssetRef {
+        product_id: "litd.asset.issue1464.real".to_string(),
+        source_relative_path: asset_rel.to_string(),
+        source_sha256: litd_hash::sha256_hex(&asset_bytes),
+        source_bytes: asset_bytes.len() as u64,
+    };
+    let package =
+        package_value_with_assets("issue1464assetverify", LITD_RUNTIME_ID, vec![asset.clone()])
+            .unwrap();
+    fs::write(&path, serde_json::to_vec_pretty(&package).unwrap()).unwrap();
+
+    // Happy path: the co-located asset hashes to its declared source_sha256.
+    let readback = load_runtime_locked_package(&path, "litd-game-cli").unwrap();
+    assert!(
+        readback.asset_bytes_verified,
+        "a matching co-located asset must set asset_bytes_verified true"
+    );
+    // Source of truth: re-hash the file on disk independently.
+    assert_eq!(
+        litd_hash::sha256_hex(&fs::read(&asset_path).unwrap()),
+        asset.source_sha256
+    );
+
+    // Substitute the asset with same-length but different bytes (preserving the
+    // byte count so the sha256 check, not the length check, is what fails).
+    // Before #1464 load still reported the package integrity-verified and
+    // playable; now it must fail loud on the content-hash mismatch.
+    let substituted = vec![0xAB_u8; asset_bytes.len()];
+    fs::write(&asset_path, &substituted).unwrap();
+    let error = load_runtime_locked_package(&path, "litd-game-cli")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("source_sha256") && error.contains("substituted"),
+        "substituted asset must fail loud on hash mismatch, got: {error}"
+    );
+    println!("issue1464 asset_tamper fail_loud error={error}");
 }
 
 fn test_root(label: &str) -> PathBuf {

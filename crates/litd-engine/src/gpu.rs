@@ -127,7 +127,7 @@ impl GpuContext {
     }
 
     pub fn device_lost_report(&self) -> Option<GpuDeviceLostReport> {
-        self.device_lost.lock().ok().and_then(|guard| guard.clone())
+        read_device_lost_report(&self.device_lost)
     }
 
     async fn request(
@@ -279,9 +279,57 @@ pub fn primary_adapter() -> Result<AdapterReport, EngineError> {
     primary_on(wgpu::Backends::PRIMARY)
 }
 
+/// Read the device-lost report, recovering the guarded state even if the mutex
+/// was poisoned. #1464: a poisoned mutex means a thread panicked while holding
+/// this lock — most likely *around* the device-loss callback — so returning
+/// `None` ("no device lost") there masks the loss exactly when it matters.
+/// Recover the guarded state instead, and log the poison so the prior panic is
+/// observable.
+fn read_device_lost_report(
+    lock: &Mutex<Option<GpuDeviceLostReport>>,
+) -> Option<GpuDeviceLostReport> {
+    match lock.lock() {
+        Ok(guard) => guard.clone(),
+        Err(poisoned) => {
+            tracing::error!(
+                code = "GPU_DEVICE_LOST_LOCK_POISONED",
+                "device-lost mutex was poisoned by a prior panic; recovering the guarded state"
+            );
+            poisoned.into_inner().clone()
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::*;
+
+    /// EDGE / FAIL-LOUD (#1464): a poisoned device-lost mutex must still surface
+    /// a recorded device-loss report, not mask it as "no device lost".
+    #[test]
+    fn poisoned_device_lost_mutex_still_reports_the_loss() {
+        let report = GpuDeviceLostReport {
+            context_id: 42,
+            reason: "synthetic-device-loss".to_string(),
+            message: "gpu removed under test".to_string(),
+        };
+        let lock = Arc::new(Mutex::new(Some(report.clone())));
+
+        // Poison the mutex by panicking while holding the guard.
+        let poisoner = Arc::clone(&lock);
+        let joined = std::thread::spawn(move || {
+            let _guard = poisoner.lock().unwrap();
+            panic!("intentional panic to poison the device-lost mutex");
+        })
+        .join();
+        assert!(joined.is_err(), "the poisoner thread must have panicked");
+        assert!(lock.is_poisoned(), "the mutex must be poisoned");
+
+        // Before #1464 this returned None (lock().ok() -> None); now it recovers.
+        assert_eq!(read_device_lost_report(&lock), Some(report));
+    }
 
     /// HAPPY PATH: this workstation has a real GPU, so PRIMARY must yield one,
     /// and the chosen primary must be a discrete GPU.

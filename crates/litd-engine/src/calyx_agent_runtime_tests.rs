@@ -213,6 +213,47 @@ fn calyx_agent_runtime_invalid_inputs_fail_loud() {
         }
         other => panic!("expected signal rejection, got {other:?}"),
     }
+
+    // #1464: a missing agent_id must fail loud, not silently remap to the
+    // content id (which would activate the agent under a different identity).
+    let missing_id_agent = store
+        .put_content(&agent(
+            "agent-missing-id",
+            "Missing Id",
+            json!({
+                "trigger_terms": ["enemy"],
+                "prompt_template": "Agent {agent}: {signal}",
+                "target_body": 1
+            }),
+        ))
+        .unwrap();
+    match activate_calyx_agents("missing-id", &[missing_id_agent], &[]) {
+        Err(EngineCalyxAgentRuntimeError::InvalidInput { field, reason }) => {
+            assert_eq!(field, "agent_id");
+            assert!(reason.contains("non-empty"));
+        }
+        other => panic!("expected agent_id rejection, got {other:?}"),
+    }
+
+    // A malformed (non-string) agent_id must also fail loud.
+    let malformed_id_agent = store
+        .put_content(&agent(
+            "agent-malformed-id",
+            "Malformed Id",
+            json!({
+                "agent_id": 42,
+                "trigger_terms": ["enemy"],
+                "prompt_template": "Agent {agent}: {signal}",
+                "target_body": 1
+            }),
+        ))
+        .unwrap();
+    match activate_calyx_agents("malformed-id", &[malformed_id_agent], &[]) {
+        Err(EngineCalyxAgentRuntimeError::InvalidInput { field, .. }) => {
+            assert_eq!(field, "agent_id");
+        }
+        other => panic!("expected agent_id rejection, got {other:?}"),
+    }
 }
 
 fn content_store(label: &str) -> (EngineCalyxContentStore, EngineCalyxDatabase, PathBuf) {

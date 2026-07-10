@@ -75,9 +75,18 @@ pub struct RuntimePackageReadback {
     pub document_summary: RuntimePackageDocumentSummary,
     pub asset_count: usize,
     pub assets: Vec<RuntimePackageAssetRef>,
+    /// Manifest STRUCTURE + envelope fingerprint verified. This does NOT imply
+    /// asset-byte integrity — see `asset_bytes_verified` (#1464).
     pub manifest_integrity_verified: bool,
     pub runtime_lock_verified: bool,
     pub playable_on_litd_runtime: bool,
+    /// True only when every declared asset was present next to the package and
+    /// its bytes hashed to the declared `source_sha256` (#1464). False when the
+    /// asset bytes are not co-located with the package (e.g. a manifest-only
+    /// bytes inspection, or an installed package that ships no asset bytes — see
+    /// the follow-up architecture issue for bundling). A present-but-mismatched
+    /// asset fails the load loudly rather than setting this false.
+    pub asset_bytes_verified: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -95,6 +104,7 @@ pub struct RuntimeGameRunReport {
     pub manifest_integrity_verified: bool,
     pub runtime_lock_verified: bool,
     pub playable_on_litd_runtime: bool,
+    pub asset_bytes_verified: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -138,7 +148,65 @@ pub fn load_runtime_locked_package(
     let bytes = fs::read(path).map_err(|error| {
         game_package_error("package.read", format!("read {}: {error}", path.display()))
     })?;
-    inspect_runtime_locked_package_bytes(path, &bytes, LITD_RUNTIME_ID, loaded_by)
+    let mut readback =
+        inspect_runtime_locked_package_bytes(path, &bytes, LITD_RUNTIME_ID, loaded_by)?;
+    // #1464: verify asset bytes against their declared source_sha256 when they
+    // are co-located with the package. A present-but-mismatched asset (corrupted
+    // or substituted) fails the load loudly; an asset that ships no bytes here
+    // leaves asset_bytes_verified false rather than silently claiming integrity.
+    let package_dir = path.parent().unwrap_or_else(|| Path::new("."));
+    let verified = verify_package_assets(package_dir, &readback.assets)?;
+    readback.asset_bytes_verified =
+        !readback.assets.is_empty() && verified == readback.assets.len();
+    Ok(readback)
+}
+
+/// Hash each co-located asset file against its declared `source_sha256` and byte
+/// count. Returns how many declared assets were present AND verified. A missing
+/// asset file is skipped (its bytes are not co-located with the package — the
+/// current install ships a manifest only); a present asset whose bytes do not
+/// match is a corrupted/substituted asset and fails loud (#1464).
+fn verify_package_assets(
+    package_dir: &Path,
+    assets: &[RuntimePackageAssetRef],
+) -> Result<usize, EngineError> {
+    let mut verified = 0_usize;
+    for asset in assets {
+        let asset_path = package_dir.join(&asset.source_relative_path);
+        let bytes = match fs::read(&asset_path) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => {
+                return Err(game_package_error(
+                    "asset.read",
+                    format!("read {}: {error}", asset_path.display()),
+                ));
+            }
+        };
+        if bytes.len() as u64 != asset.source_bytes {
+            return Err(game_package_error(
+                "asset.source_bytes",
+                format!(
+                    "{} byte length {} does not match declared {}",
+                    asset.product_id,
+                    bytes.len(),
+                    asset.source_bytes
+                ),
+            ));
+        }
+        let actual = sha256_hex(&bytes);
+        if actual != asset.source_sha256 {
+            return Err(game_package_error(
+                "asset.source_sha256",
+                format!(
+                    "{} content hash {} does not match declared {} (corrupted or substituted asset)",
+                    asset.product_id, actual, asset.source_sha256
+                ),
+            ));
+        }
+        verified += 1;
+    }
+    Ok(verified)
 }
 
 pub fn inspect_runtime_locked_package_bytes(
@@ -190,6 +258,10 @@ pub fn inspect_runtime_locked_package_bytes(
         manifest_integrity_verified: true,
         runtime_lock_verified: true,
         playable_on_litd_runtime: true,
+        // Byte-only inspection has no filesystem access to the asset files, so it
+        // cannot verify asset bytes. `load_runtime_locked_package` upgrades this
+        // when the assets are co-located with the package (#1464).
+        asset_bytes_verified: false,
     })
 }
 
@@ -208,6 +280,7 @@ pub fn build_runtime_game_run_report(readback: &RuntimePackageReadback) -> Runti
         manifest_integrity_verified: readback.manifest_integrity_verified,
         runtime_lock_verified: readback.runtime_lock_verified,
         playable_on_litd_runtime: readback.playable_on_litd_runtime,
+        asset_bytes_verified: readback.asset_bytes_verified,
     }
 }
 

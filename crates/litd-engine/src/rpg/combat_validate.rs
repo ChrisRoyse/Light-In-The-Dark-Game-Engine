@@ -89,6 +89,10 @@ fn validate_multi_attack_slots(rules: &CombatRules) -> Result<(), EngineError> {
     Ok(())
 }
 
+// The weapon matchup table is sparse by design (#1464): authors list only the
+// pairings with a non-neutral modifier, and every unlisted pairing resolves to
+// `WeaponMatchup::neutral`. Completeness is intentionally NOT required here; we
+// validate only that listed rows are unique and in range.
 fn validate_weapon_matchups(rules: &CombatRules) -> Result<(), EngineError> {
     let mut seen = BTreeSet::new();
     for row in &rules.weapon_matchups {

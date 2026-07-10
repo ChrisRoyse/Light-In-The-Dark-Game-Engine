@@ -484,9 +484,28 @@ impl ApplicationHandler for RuntimeHostApp {
             self.shutdown_runtime();
         }
         let status = if self.failed { "failed" } else { "exited" };
-        let _ = self.write_state(status, self.failure_reason.clone());
+        // #1464: this is the authoritative terminal-state persist. `exiting()`
+        // is a winit trait method returning `()`, so we cannot propagate — but a
+        // swallowed error leaves the on-disk runtime state stale (e.g. still
+        // "running") while the process claims a clean exit. Surface it loudly so
+        // the failure is observable via the log artifact.
+        if let Err(error) = self.write_state(status, self.failure_reason.clone()) {
+            self.failed = true;
+            tracing::error!(
+                code = "RUNTIME_HOST_TERMINAL_STATE_WRITE_FAILED",
+                status,
+                %error,
+                "failed to persist terminal runtime state on exit; on-disk state is stale"
+            );
+        }
         // Flush and stop the writer thread; the final transition above already
         // persisted the terminal state synchronously.
-        let _ = self.shutdown_state_writer();
+        if let Err(error) = self.shutdown_state_writer() {
+            tracing::error!(
+                code = "RUNTIME_HOST_STATE_WRITER_SHUTDOWN_FAILED",
+                %error,
+                "failed to flush/stop the runtime state writer on exit"
+            );
+        }
     }
 }

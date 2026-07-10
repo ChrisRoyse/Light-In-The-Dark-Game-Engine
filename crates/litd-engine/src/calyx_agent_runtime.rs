@@ -30,6 +30,11 @@ pub const ENGINE_CALYX_AGENT_RUNTIME_SCHEMA: &str = "litd.engine.calyx_agent_run
 pub const ENGINE_CALYX_AGENT_RUNTIME_READBACK_SCHEMA: &str =
     "litd.engine.calyx_agent_runtime_readback.v1";
 pub const ENGINE_CALYX_AGENT_RUNTIME_HOT_PATH_POLICY: &str = "lowered_orders_only";
+/// Default agent activation strength (milli) applied when a profile omits the
+/// optional `min_strength_milli` field. Documented, explicitly-labeled default
+/// per #1464 — absence is intended (authoring often omits it); a present but
+/// malformed value still fails loud.
+pub const DEFAULT_MIN_AGENT_ACTIVATION_STRENGTH_MILLI: u16 = 500;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -270,17 +275,23 @@ fn agent_profile(
     let trigger_terms = string_array(payload.get("trigger_terms"), "trigger_terms")?;
     let prompt_template = string_field(payload.get("prompt_template"), "prompt_template")?;
     let target_body = u32_field(payload.get("target_body"), "target_body")?;
+    // `min_strength_milli` is an optional activation-threshold tuning field.
+    // Authoring commonly omits it (mcp_agent_tools_authoring never sets it), so
+    // absence is a deliberate, documented default — NOT a silent fallback. A
+    // *present but malformed* value still fails loud via `u16_field`.
     let min_strength_milli = payload
         .get("min_strength_milli")
         .map(|value| u16_field(Some(value), "min_strength_milli"))
         .transpose()?
-        .unwrap_or(500);
+        .unwrap_or(DEFAULT_MIN_AGENT_ACTIVATION_STRENGTH_MILLI);
     if min_strength_milli == 0 || min_strength_milli > 1000 {
         return invalid("min_strength_milli", "must be within 1..=1000");
     }
     Ok(EngineCalyxAgentProfile {
-        agent_id: string_field(payload.get("agent_id"), "agent_id")
-            .unwrap_or_else(|_| readback.id.clone()),
+        // #1464: the agent's identity is fundamental — a missing or malformed
+        // `agent_id` must fail loud, never silently remap to the content id
+        // (which would activate the agent under a different identity).
+        agent_id: string_field(payload.get("agent_id"), "agent_id")?,
         display_name: readback.display_name.clone(),
         source_cx_id: readback.cx_id.clone(),
         source_fingerprint: readback.input_sha256.clone(),

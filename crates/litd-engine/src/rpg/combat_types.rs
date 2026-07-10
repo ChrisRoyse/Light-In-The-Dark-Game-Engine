@@ -230,6 +230,17 @@ impl WeaponMatchup {
             parry_modifier,
         }
     }
+
+    /// The neutral (zero-modifier) matchup for a weapon pairing. The weapon
+    /// matchup table is **sparse by design** (#1464): authors list only the
+    /// pairings that grant an advantage or penalty, and every unlisted pairing
+    /// is intentionally neutral. `validate_weapon_matchups` therefore checks the
+    /// listed rows for duplicates/ranges but does not require the table to be
+    /// exhaustive. This named constructor makes that default explicit rather
+    /// than an anonymous fallback.
+    pub const fn neutral(attacker: CombatWeaponType, defender: CombatWeaponType) -> Self {
+        Self::new(attacker, defender, 0, 0)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
