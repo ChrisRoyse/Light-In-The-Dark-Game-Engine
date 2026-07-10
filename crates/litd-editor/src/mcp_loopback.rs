@@ -1,5 +1,7 @@
 //! Local JSON-RPC/MCP loopback over the real editor tool registry.
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
 use litd_engine::EngineError;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -7,6 +9,13 @@ use serde_json::{Value, json};
 use crate::mcp_tool_registry::{
     McpToolRegistry, default_mcp_tool_registry, dispatch_mcp_tool_call,
 };
+
+pub const TOOLS_LIST_METHOD: &str = "tools/list";
+pub const TOOLS_CALL_METHOD: &str = "tools/call";
+pub const INITIALIZE_METHOD: &str = "initialize";
+/// MCP protocol revision spoken by this loopback (echoed in `initialize`), matching
+/// the sibling calyx-mcp server so off-the-shelf MCP clients complete the handshake.
+pub const MCP_PROTOCOL_VERSION: &str = "2024-11-05";
 
 #[path = "mcp_loopback_store.rs"]
 mod mcp_loopback_store;
@@ -16,14 +25,13 @@ pub use mcp_loopback_store::{
     validate_mcp_loopback_ledger,
 };
 
-pub const TOOLS_LIST_METHOD: &str = "tools/list";
-pub const TOOLS_CALL_METHOD: &str = "tools/call";
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpLoopbackJsonRpcRequest {
     pub jsonrpc: String,
+    /// Absent for JSON-RPC notifications. `None` (missing or explicit null) => the
+    /// request gets NO response, per JSON-RPC 2.0 (#1490).
     #[serde(default)]
-    pub id: Value,
+    pub id: Option<Value>,
     pub method: String,
     #[serde(default)]
     pub params: Value,
@@ -53,46 +61,70 @@ pub struct McpLoopbackToolCallParams {
     pub arguments: Value,
 }
 
+/// Dispatch a decoded loopback request. Returns `None` for a JSON-RPC notification
+/// (no `id`): notifications — e.g. an MCP client's `notifications/initialized` — are
+/// accepted silently and MUST NOT receive a response (#1490).
 pub fn handle_mcp_loopback_request(
     request: McpLoopbackJsonRpcRequest,
-) -> McpLoopbackJsonRpcResponse {
-    let id = request.id.clone();
+) -> Option<McpLoopbackJsonRpcResponse> {
+    // No id => notification: accept without replying (JSON-RPC 2.0).
+    let id = request.id.clone()?;
     if request.jsonrpc != "2.0" {
-        return jsonrpc_error(
+        return Some(jsonrpc_error(
             id,
             -32600,
             "Invalid Request",
             json!({ "reason": "jsonrpc must equal 2.0" }),
-        );
+        ));
+    }
+    if request.method == INITIALIZE_METHOD {
+        return Some(initialize_result(id));
     }
     let registry = match default_mcp_tool_registry() {
         Ok(registry) => registry,
         Err(error) => {
-            return jsonrpc_error(
+            return Some(jsonrpc_error(
                 id,
                 -32000,
                 "MCP registry unavailable",
                 json!({ "error": error.to_string() }),
-            );
+            ));
         }
     };
-    match request.method.as_str() {
+    Some(match request.method.as_str() {
         TOOLS_LIST_METHOD => tools_list(id, &registry),
         TOOLS_CALL_METHOD => tools_call(id, &registry, request.params),
         other => jsonrpc_error(id, -32601, "Method not found", json!({ "method": other })),
-    }
+    })
 }
 
-pub fn handle_mcp_loopback_json(value: Value) -> McpLoopbackJsonRpcResponse {
+/// Decode and dispatch one JSON-RPC value. Returns `None` for a notification (no
+/// response). A malformed request cannot carry an id, so it replies with a null-id
+/// error, per JSON-RPC 2.0.
+pub fn handle_mcp_loopback_json(value: Value) -> Option<McpLoopbackJsonRpcResponse> {
     match serde_json::from_value::<McpLoopbackJsonRpcRequest>(value) {
         Ok(request) => handle_mcp_loopback_request(request),
-        Err(error) => jsonrpc_error(
+        Err(error) => Some(jsonrpc_error(
             Value::Null,
             -32600,
             "Invalid Request",
             json!({ "reason": format!("decode JSON-RPC request: {error}") }),
-        ),
+        )),
     }
+}
+
+fn initialize_result(id: Value) -> McpLoopbackJsonRpcResponse {
+    jsonrpc_result(
+        id,
+        json!({
+            "protocolVersion": MCP_PROTOCOL_VERSION,
+            "capabilities": { "tools": {} },
+            "serverInfo": {
+                "name": "litd-editor-mcp",
+                "version": env!("CARGO_PKG_VERSION"),
+            },
+        }),
+    )
 }
 
 fn tools_list(id: Value, registry: &McpToolRegistry) -> McpLoopbackJsonRpcResponse {
@@ -153,14 +185,51 @@ fn tools_call(id: Value, registry: &McpToolRegistry, params: Value) -> McpLoopba
             json!({ "error": error.to_string(), "tool_name": params.name }),
         );
     }
-    match dispatch_mcp_tool_call(registry, &params.name, params.arguments) {
-        Ok(output) => call_success(id, &params.name, output),
-        Err(error) => jsonrpc_error(
+    let McpLoopbackToolCallParams { name, arguments } = params;
+    run_tool_dispatch(id, &name, || {
+        dispatch_mcp_tool_call(registry, &name, arguments)
+    })
+}
+
+/// Run a tool dispatch with panic isolation. One of the ~90 tools panicking (e.g. a
+/// validated-elsewhere `.unwrap()` whose paired validation drifted) must NOT abort the
+/// whole stdio process mid-request. Catch the unwind and return a JSON-RPC internal
+/// error so the loop stays alive and the client gets a structured failure (#1490).
+/// `AssertUnwindSafe` is sound: on panic we build a fresh error and touch no tool-owned
+/// state afterward.
+pub(crate) fn run_tool_dispatch(
+    id: Value,
+    tool_name: &str,
+    dispatch: impl FnOnce() -> Result<Value, EngineError>,
+) -> McpLoopbackJsonRpcResponse {
+    match catch_unwind(AssertUnwindSafe(dispatch)) {
+        Ok(Ok(output)) => call_success(id, tool_name, output),
+        Ok(Err(error)) => jsonrpc_error(
             id,
             -32000,
             "Tool execution failed",
-            json!({ "tool_name": params.name, "error": error.to_string() }),
+            json!({ "tool_name": tool_name, "error": error.to_string() }),
         ),
+        Err(panic) => jsonrpc_error(
+            id,
+            -32603,
+            "Internal error",
+            json!({
+                "tool_name": tool_name,
+                "reason": format!("tool panicked: {}", panic_message(&*panic)),
+            }),
+        ),
+    }
+}
+
+/// Extract a human-readable message from a caught panic payload.
+fn panic_message(panic: &(dyn std::any::Any + Send)) -> String {
+    if let Some(message) = panic.downcast_ref::<&str>() {
+        (*message).to_string()
+    } else if let Some(message) = panic.downcast_ref::<String>() {
+        message.clone()
+    } else {
+        "unknown panic payload".to_string()
     }
 }
 

@@ -26,7 +26,7 @@ fn loopback_lists_callable_tools_and_executes_real_world_mutation() {
         "id": "issue1453-list",
         "method": TOOLS_LIST_METHOD,
         "params": {}
-    }));
+    })).unwrap();
     assert!(list.error.is_none(), "{list:?}");
     let list_result = list.result.as_ref().unwrap();
     let registry = default_mcp_tool_registry().unwrap();
@@ -56,7 +56,7 @@ fn loopback_lists_callable_tools_and_executes_real_world_mutation() {
             "name": PAINT_TILES_TOOL,
             "arguments": paint_args(&document_path, &ledger_path)
         }
-    }));
+    })).unwrap();
     assert!(call.error.is_none(), "{call:?}");
     assert_eq!(call.result.as_ref().unwrap()["isError"], false);
     assert_eq!(
@@ -94,7 +94,7 @@ fn loopback_edges_fail_closed_without_domain_writes() {
             "name": "litd.editor.world.not_registered",
             "arguments": {}
         }
-    }));
+    })).unwrap();
     let after_unknown = world_state(&document_path, &ledger_path);
     println!(
         "issue1453 unknown before={before_unknown} after={after_unknown} response={unknown:?}"
@@ -111,7 +111,7 @@ fn loopback_edges_fail_closed_without_domain_writes() {
             "name": PAINT_TILES_TOOL,
             "arguments": {}
         }
-    }));
+    })).unwrap();
     let after_bad_args = world_state(&document_path, &ledger_path);
     println!(
         "issue1453 bad_args before={before_bad_args} after={after_bad_args} response={bad_args:?}"
@@ -124,7 +124,7 @@ fn loopback_edges_fail_closed_without_domain_writes() {
         "id": "issue1453-bad-version",
         "method": TOOLS_LIST_METHOD,
         "params": {}
-    }));
+    })).unwrap();
     assert_eq!(bad_version.error.unwrap().code, -32600);
 }
 
@@ -179,4 +179,97 @@ fn reset_root(root: &Path) {
         fs::remove_dir_all(root).unwrap();
     }
     fs::create_dir_all(root).unwrap();
+}
+
+#[test]
+fn issue1490_run_tool_dispatch_isolates_panics() {
+    // A panicking tool must become a JSON-RPC internal error, not a process abort. The
+    // fact that this test runs to completion after the panic is caught proves the loop
+    // (process) stays alive — the whole point of the isolation (#1490).
+    let response = run_tool_dispatch(json!("issue1490-panic"), "probe.panic", || {
+        panic!("simulated tool panic boom")
+    });
+    let error = response.error.expect("panic must map to a JSON-RPC error");
+    assert_eq!(error.code, -32603);
+    assert_eq!(error.message, "Internal error");
+    assert_eq!(error.data["tool_name"], "probe.panic");
+    assert!(
+        error.data["reason"]
+            .as_str()
+            .unwrap()
+            .contains("simulated tool panic boom"),
+        "reason must carry the panic payload: {error:?}"
+    );
+    assert!(response.result.is_none());
+    assert_eq!(response.id, json!("issue1490-panic"));
+
+    // String panic payload is also extracted (not just &str literals).
+    let string_panic = run_tool_dispatch(json!(1), "probe.panic_string", || {
+        panic!("{}", String::from("string-payload-panic"))
+    });
+    assert!(
+        string_panic.error.unwrap().data["reason"]
+            .as_str()
+            .unwrap()
+            .contains("string-payload-panic")
+    );
+}
+
+#[test]
+fn issue1490_run_tool_dispatch_maps_tool_error_and_success() {
+    let ok = run_tool_dispatch(json!(1), "probe.ok", || Ok(json!({ "did": "work" })));
+    assert!(ok.error.is_none());
+    assert_eq!(
+        ok.result.as_ref().unwrap()["structuredContent"],
+        json!({ "did": "work" })
+    );
+
+    let err = run_tool_dispatch(json!(2), "probe.err", || {
+        Err(EngineError::UiRenderInvalidConfig {
+            field: "probe".into(),
+            reason: "bad".into(),
+        })
+    });
+    let error = err.error.unwrap();
+    assert_eq!(error.code, -32000);
+    assert_eq!(error.message, "Tool execution failed");
+}
+
+#[test]
+fn issue1490_initialize_handshake_returns_protocol_and_server_info() {
+    let response = handle_mcp_loopback_json(json!({
+        "jsonrpc": "2.0",
+        "id": "issue1490-init",
+        "method": INITIALIZE_METHOD,
+        "params": {}
+    }))
+    .expect("initialize must produce a response");
+    assert!(response.error.is_none(), "{response:?}");
+    let result = response.result.unwrap();
+    assert_eq!(result["protocolVersion"], MCP_PROTOCOL_VERSION);
+    assert_eq!(result["serverInfo"]["name"], "litd-editor-mcp");
+    assert!(result["capabilities"].get("tools").is_some());
+}
+
+#[test]
+fn issue1490_notification_without_id_gets_no_response() {
+    // A JSON-RPC notification (no id) must not be answered.
+    let notification = handle_mcp_loopback_json(json!({
+        "jsonrpc": "2.0",
+        "method": "notifications/initialized",
+        "params": {}
+    }));
+    assert!(
+        notification.is_none(),
+        "notification must not be answered: {notification:?}"
+    );
+
+    // A normal request (with id) still gets a response.
+    let answered = handle_mcp_loopback_json(json!({
+        "jsonrpc": "2.0",
+        "id": "issue1490-tools-list",
+        "method": TOOLS_LIST_METHOD,
+        "params": {}
+    }));
+    assert!(answered.is_some());
 }
