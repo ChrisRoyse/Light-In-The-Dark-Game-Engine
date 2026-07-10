@@ -212,6 +212,17 @@ pub enum EngineError {
     #[error("sim order capacity exceeded: capacity is {capacity}")]
     SimOrderCapacityExceeded { capacity: usize },
 
+    #[error(
+        "sim order past due: {orders_past_due} order(s) were scheduled before execute_tick \
+         {execute_tick} (earliest at {earliest_execute_tick}); a past-due order is a scheduler \
+         bug and cannot be silently dropped without risking cross-machine desync"
+    )]
+    SimOrderPastDue {
+        execute_tick: u64,
+        earliest_execute_tick: u64,
+        orders_past_due: usize,
+    },
+
     #[error("sim body {id} does not exist")]
     SimBodyMissing { id: u32 },
 

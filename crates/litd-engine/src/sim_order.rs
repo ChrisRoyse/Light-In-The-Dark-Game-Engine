@@ -128,7 +128,6 @@ struct OrderSortKey {
 pub struct SimOrderStepReport {
     pub tick: u64,
     pub orders_applied: usize,
-    pub orders_pruned: usize,
     pub bodies_updated: usize,
     pub state_hash: u64,
     pub pending_orders: usize,
@@ -138,7 +137,6 @@ pub struct SimOrderQueue<const MAX_ORDERS: usize> {
     orders: [Option<SimOrder>; MAX_ORDERS],
     order_count: usize,
     applied_total: u64,
-    pruned_total: u64,
 }
 
 impl<const MAX_ORDERS: usize> Default for SimOrderQueue<MAX_ORDERS> {
@@ -147,7 +145,6 @@ impl<const MAX_ORDERS: usize> Default for SimOrderQueue<MAX_ORDERS> {
             orders: [None; MAX_ORDERS],
             order_count: 0,
             applied_total: 0,
-            pruned_total: 0,
         }
     }
 }
@@ -163,10 +160,6 @@ impl<const MAX_ORDERS: usize> SimOrderQueue<MAX_ORDERS> {
 
     pub const fn applied_total(&self) -> u64 {
         self.applied_total
-    }
-
-    pub const fn pruned_total(&self) -> u64 {
-        self.pruned_total
     }
 
     pub fn pending_order_ticks(&self) -> Vec<u64> {
@@ -218,13 +211,12 @@ impl<const MAX_ORDERS: usize> SimOrderQueue<MAX_ORDERS> {
             .tick()
             .checked_add(1)
             .ok_or(EngineError::SimTickOverflow)?;
-        let orders_pruned = self.prune_past_due_orders(execute_tick)?;
+        self.reject_past_due_orders(execute_tick)?;
         let orders_applied = self.apply_for_tick(sim, execute_tick)?;
         let step = sim.step()?;
         Ok(SimOrderStepReport {
             tick: step.tick,
             orders_applied,
-            orders_pruned,
             bodies_updated: step.bodies_updated,
             state_hash: step.state_hash,
             pending_orders: self.order_count,
@@ -268,34 +260,31 @@ impl<const MAX_ORDERS: usize> SimOrderQueue<MAX_ORDERS> {
         Ok(applied)
     }
 
-    fn prune_past_due_orders(&mut self, execute_tick: u64) -> Result<usize, EngineError> {
-        let mut pruned = 0_usize;
-        for slot in &mut self.orders {
-            let Some(order) = slot else {
-                continue;
-            };
-            if order.execute_tick >= execute_tick {
-                continue;
+    /// Fail loud on any order whose `execute_tick` already elapsed. #1340 pruned
+    /// these silently (warn-only); #1463 supersedes that: a past-due order is a
+    /// scheduler bug, and under lockstep netplay dropping a late order on one
+    /// peer while another applied it on time diverges their state hashes
+    /// (#800 §4). The caller must see it and decide how to recover — never a
+    /// warn-and-drop. `net_authority` future-dates every order by
+    /// `input_delay_ticks`, so in the authoritative path this can only fire on a
+    /// genuine scheduler bug; it is reachable only through raw-API misuse.
+    fn reject_past_due_orders(&self, execute_tick: u64) -> Result<(), EngineError> {
+        let mut orders_past_due = 0_usize;
+        let mut earliest_execute_tick = u64::MAX;
+        for order in self.orders.iter().flatten() {
+            if order.execute_tick < execute_tick {
+                orders_past_due += 1;
+                earliest_execute_tick = earliest_execute_tick.min(order.execute_tick);
             }
-            *slot = None;
-            self.order_count -= 1;
-            pruned += 1;
         }
-        if pruned == 0 {
-            return Ok(0);
+        if orders_past_due == 0 {
+            return Ok(());
         }
-        self.pruned_total = self
-            .pruned_total
-            .checked_add(pruned as u64)
-            .ok_or(EngineError::SimTickOverflow)?;
-        tracing::warn!(
-            code = "LITD-SIM-ORDER-PAST-DUE-PRUNED",
+        Err(EngineError::SimOrderPastDue {
             execute_tick,
-            orders_pruned = pruned,
-            pending_orders = self.order_count,
-            "pruned past-due sim orders before deterministic tick"
-        );
-        Ok(pruned)
+            earliest_execute_tick,
+            orders_past_due,
+        })
     }
 
     fn next_order_index(&self, execute_tick: u64) -> Option<usize> {

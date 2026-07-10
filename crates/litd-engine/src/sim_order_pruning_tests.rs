@@ -1,4 +1,11 @@
+//! #1463 supersedes #1340: a past-due sim order (one whose `execute_tick`
+//! already elapsed) is a scheduler bug, not something to silently prune. Under
+//! lockstep netplay, dropping a late order on one peer while another applied it
+//! on time diverges their state hashes, so `SimOrderQueue::step` now fails loud
+//! with a structured `EngineError::SimOrderPastDue` and mutates nothing.
+
 use crate::{
+    EngineError,
     fsv_artifacts::begin_issue_run,
     math::FixedVec3,
     sim::{FixedTickSim, SimBodyId, SimBodyState, SimConfig},
@@ -36,7 +43,6 @@ fn queue_snapshot<const MAX_ORDERS: usize, const MAX_BODIES: usize>(
         "pending_order_ticks": queue.pending_order_ticks(),
         "pending_order_fingerprints": queue.pending_order_fingerprints(),
         "applied_total": queue.applied_total(),
-        "pruned_total": queue.pruned_total(),
         "state_hash": sim.state_hash(),
         "body": body_state_json(sim.body_state(body).unwrap()),
     })
@@ -52,16 +58,31 @@ fn order(
     SimOrder::new(execute_tick, source, sequence, target, kind)
 }
 
+fn past_due_details(result: Result<crate::sim_order::SimOrderStepReport, EngineError>) -> Value {
+    match result {
+        Ok(report) => panic!("expected SimOrderPastDue, got Ok({report:?})"),
+        Err(EngineError::SimOrderPastDue {
+            execute_tick,
+            earliest_execute_tick,
+            orders_past_due,
+        }) => json!({
+            "code": "SimOrderPastDue",
+            "execute_tick": execute_tick,
+            "earliest_execute_tick": earliest_execute_tick,
+            "orders_past_due": orders_past_due,
+        }),
+        Err(other) => panic!("expected SimOrderPastDue, got {other:?}"),
+    }
+}
+
 #[test]
-fn issue1340_prunes_past_due_orders_without_changing_deterministic_state() {
+fn issue1463_past_due_orders_fail_loud_and_mutate_nothing() {
     let config = SimConfig::new(64).unwrap();
-    let mut sim = FixedTickSim::<1>::new(config, 1340).unwrap();
+    let mut sim = FixedTickSim::<1>::new(config, 1463).unwrap();
     let body = sim.spawn_body(v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
     sim.run_ticks(8).unwrap();
-    let snapshot = [sim.body_state(body).unwrap()];
-    let mut baseline =
-        FixedTickSim::<1>::from_snapshot_parts(config, sim.tick(), 1, sim.rng_state(), &snapshot)
-            .unwrap();
+
+    // A stale order for tick 3 alongside legitimately-future orders (ticks 9, 11).
     let mut queue = SimOrderQueue::<4>::default();
     queue
         .enqueue(order(
@@ -91,152 +112,89 @@ fn issue1340_prunes_past_due_orders_without_changing_deterministic_state() {
         ))
         .unwrap();
 
-    let mut baseline_queue = SimOrderQueue::<4>::default();
-    baseline_queue
-        .enqueue(order(
-            9,
-            SimOrderSource::human(1),
-            2,
-            body,
-            SimOrderKind::SetVelocity(v(64, 0, 0)),
-        ))
-        .unwrap();
-    baseline_queue
-        .enqueue(order(
-            11,
-            SimOrderSource::lowered_agent(7),
-            1,
-            body,
-            SimOrderKind::AddVelocity(v(0, 64, 0)),
-        ))
-        .unwrap();
+    let before = queue_snapshot("past_due_before", &queue, &sim, body);
+    let tick_before = sim.tick();
+    let hash_before = sim.state_hash();
+    let pending_before = queue.pending_orders();
 
-    let happy_before = queue_snapshot("happy_before", &queue, &sim, body);
-    let first = queue.step(&mut sim).unwrap();
-    let first_baseline = baseline_queue.step(&mut baseline).unwrap();
-    let second = queue.step(&mut sim).unwrap();
-    let second_baseline = baseline_queue.step(&mut baseline).unwrap();
-    let third = queue.step(&mut sim).unwrap();
-    let third_baseline = baseline_queue.step(&mut baseline).unwrap();
-    let fourth = queue.step(&mut sim).unwrap();
-    let fourth_baseline = baseline_queue.step(&mut baseline).unwrap();
-    let happy_after = queue_snapshot("happy_after", &queue, &sim, body);
+    // step() must fail loud: next execute_tick is 9, order for tick 3 is past-due.
+    let details = past_due_details(queue.step(&mut sim));
 
-    assert_eq!(first.orders_pruned, 1);
-    assert_eq!(first.orders_applied, first_baseline.orders_applied);
-    assert_eq!(second.orders_applied, second_baseline.orders_applied);
-    assert_eq!(third.orders_applied, third_baseline.orders_applied);
-    assert_eq!(fourth.orders_applied, fourth_baseline.orders_applied);
-    assert_eq!(queue.pending_orders(), 0);
-    assert_eq!(queue.pruned_total(), 1);
-    assert_eq!(queue.applied_total(), 2);
-    assert_eq!(sim.state_hash(), baseline.state_hash());
-    assert_eq!(sim.body_state(body), baseline.body_state(body));
+    let after = queue_snapshot("past_due_after", &queue, &sim, body);
 
-    let (empty_before, empty_after, empty_pruned, empty_applied) = empty_queue_edge(config);
-    let (future_before, future_after, future_pruned, future_applied) = all_future_edge(config);
-    let (duplicate_before, duplicate_after, duplicate_pruned, duplicate_applied) =
-        duplicate_execute_tick_edge(config);
-    let (capacity_before, capacity_after, capacity_reclaimed, capacity_pruned, capacity_applied) =
-        capacity_pressure_edge(config);
+    // Fail-loud contract: nothing mutated. Same tick, same hash, same pending set
+    // (the stale order was NOT silently dropped — the caller still holds it).
+    assert_eq!(details["execute_tick"], 9);
+    assert_eq!(details["earliest_execute_tick"], 3);
+    assert_eq!(details["orders_past_due"], 1);
+    assert_eq!(sim.tick(), tick_before);
+    assert_eq!(sim.state_hash(), hash_before);
+    assert_eq!(queue.pending_orders(), pending_before);
+    assert_eq!(queue.applied_total(), 0);
+    assert_eq!(queue.pending_order_ticks(), vec![3, 9, 11]);
+
+    // Edge cases.
+    let empty = empty_queue_edge(config);
+    let future = all_future_edge(config);
+    let duplicate = duplicate_execute_tick_edge(config);
+    let boundary = exact_boundary_edge(config);
 
     let report = json!({
-        "schema_version": 1,
-        "issue": 1340,
+        "schema_version": 2,
+        "issue": 1463,
+        "supersedes": 1340,
         "status": "passed",
-        "source_of_truth": "SimOrderQueue memory readback plus this physical JSON report",
-        "happy_path": {
+        "source_of_truth": "SimOrderQueue + FixedTickSim memory readback plus this physical JSON report",
+        "past_due": {
             "expected": {
-                "past_due_orders_pruned": 1,
-                "orders_applied": 2,
-                "pending_orders_after": 0,
-                "state_hash_matches_baseline_without_stale_order": true
+                "structured_error": "SimOrderPastDue",
+                "sim_mutated": false,
+                "stale_order_dropped": false
             },
-            "before": happy_before,
-            "after": happy_after,
-            "step_reports": [
-                step_json(first),
-                step_json(second),
-                step_json(third),
-                step_json(fourth)
-            ],
-            "baseline_final_state_hash": baseline.state_hash(),
-            "actual_final_state_hash": sim.state_hash()
+            "before": before,
+            "after": after,
+            "error": details
         },
         "edge_cases": {
-            "empty_queue": {
-                "before": empty_before,
-                "after": empty_after,
-                "orders_pruned": empty_pruned,
-                "orders_applied": empty_applied
-            },
-            "all_future_orders": {
-                "before": future_before,
-                "after": future_after,
-                "orders_pruned": future_pruned,
-                "orders_applied": future_applied
-            },
-            "duplicate_execute_tick": {
-                "before": duplicate_before,
-                "after": duplicate_after,
-                "orders_pruned": duplicate_pruned,
-                "orders_applied": duplicate_applied
-            },
-            "max_capacity_past_due_pressure": {
-                "before": capacity_before,
-                "after": capacity_after,
-                "reclaimed": capacity_reclaimed,
-                "orders_pruned": capacity_pruned,
-                "orders_applied": capacity_applied
-            }
+            "empty_queue": empty,
+            "all_future_orders": future,
+            "duplicate_execute_tick": duplicate,
+            "exact_boundary_not_past_due": boundary
         }
     });
-    let run = begin_issue_run("issue1340_sim_order_pruning").unwrap();
+    let run = begin_issue_run("issue1463_sim_order_past_due").unwrap();
     let report_path = run.report_path().to_path_buf();
     let report_readback = run.write_report(&report).unwrap();
     let report_json = report_readback.json;
     assert_eq!(report_json["status"], "passed");
-    assert_eq!(report_json["happy_path"]["after"]["pending_orders"], 0);
-    assert_eq!(report_json["happy_path"]["after"]["pruned_total"], 1);
-    assert_eq!(
-        report_json["edge_cases"]["max_capacity_past_due_pressure"]["after"]["pending_orders"],
-        0
-    );
+    assert_eq!(report_json["past_due"]["error"]["orders_past_due"], 1);
+    assert_eq!(report_json["past_due"]["after"]["tick"], tick_before);
     println!(
-        "ISSUE1340_FSV_REPORT_READBACK path={} bytes={} sha256={} happy_hash={} capacity_pruned={}",
+        "ISSUE1463_FSV_REPORT_READBACK path={} bytes={} sha256={} hash_before={} hash_after={}",
         report_path.display(),
         report_readback.bytes.len(),
         report_readback.sha256,
-        sim.state_hash(),
-        capacity_pruned
+        hash_before,
+        sim.state_hash()
     );
 }
 
-fn step_json(report: crate::sim_order::SimOrderStepReport) -> Value {
-    json!({
-        "tick": report.tick,
-        "orders_pruned": report.orders_pruned,
-        "orders_applied": report.orders_applied,
-        "pending_orders": report.pending_orders,
-        "state_hash": report.state_hash
-    })
-}
-
-fn empty_queue_edge(config: SimConfig) -> (Value, Value, usize, usize) {
-    let mut sim = FixedTickSim::<1>::new(config, 1341).unwrap();
+/// Empty queue: no orders, no past-due, step advances cleanly.
+fn empty_queue_edge(config: SimConfig) -> Value {
+    let mut sim = FixedTickSim::<1>::new(config, 1464).unwrap();
     let body = sim.spawn_body(v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
     let mut queue = SimOrderQueue::<4>::default();
     let before = queue_snapshot("empty_before", &queue, &sim, body);
-    let report = queue.step(&mut sim).unwrap();
+    let report = queue.step(&mut sim).expect("empty queue steps cleanly");
     let after = queue_snapshot("empty_after", &queue, &sim, body);
-    assert_eq!(report.orders_pruned, 0);
     assert_eq!(report.orders_applied, 0);
-    assert_eq!(queue.pending_orders(), 0);
-    (before, after, report.orders_pruned, report.orders_applied)
+    assert_eq!(sim.tick(), 1);
+    json!({ "before": before, "after": after, "orders_applied": report.orders_applied })
 }
 
-fn all_future_edge(config: SimConfig) -> (Value, Value, usize, usize) {
-    let mut sim = FixedTickSim::<1>::new(config, 1342).unwrap();
+/// All-future orders: nothing is due yet, no past-due error, orders retained.
+fn all_future_edge(config: SimConfig) -> Value {
+    let mut sim = FixedTickSim::<1>::new(config, 1465).unwrap();
     let body = sim.spawn_body(v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
     let mut queue = SimOrderQueue::<4>::default();
     queue
@@ -249,16 +207,16 @@ fn all_future_edge(config: SimConfig) -> (Value, Value, usize, usize) {
         ))
         .unwrap();
     let before = queue_snapshot("future_before", &queue, &sim, body);
-    let report = queue.step(&mut sim).unwrap();
+    let report = queue.step(&mut sim).expect("future orders do not fail loud");
     let after = queue_snapshot("future_after", &queue, &sim, body);
-    assert_eq!(report.orders_pruned, 0);
     assert_eq!(report.orders_applied, 0);
     assert_eq!(queue.pending_order_ticks(), vec![8]);
-    (before, after, report.orders_pruned, report.orders_applied)
+    json!({ "before": before, "after": after, "orders_applied": report.orders_applied })
 }
 
-fn duplicate_execute_tick_edge(config: SimConfig) -> (Value, Value, usize, usize) {
-    let mut sim = FixedTickSim::<1>::new(config, 1343).unwrap();
+/// Duplicate execute_tick at the current boundary: both apply, no past-due.
+fn duplicate_execute_tick_edge(config: SimConfig) -> Value {
+    let mut sim = FixedTickSim::<1>::new(config, 1466).unwrap();
     let body = sim.spawn_body(v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
     let mut queue = SimOrderQueue::<4>::default();
     queue
@@ -280,53 +238,34 @@ fn duplicate_execute_tick_edge(config: SimConfig) -> (Value, Value, usize, usize
         ))
         .unwrap();
     let before = queue_snapshot("duplicate_before", &queue, &sim, body);
-    let report = queue.step(&mut sim).unwrap();
+    let report = queue.step(&mut sim).expect("current-tick orders apply");
     let after = queue_snapshot("duplicate_after", &queue, &sim, body);
-    assert_eq!(report.orders_pruned, 0);
     assert_eq!(report.orders_applied, 2);
     assert_eq!(queue.pending_orders(), 0);
     assert_eq!(sim.body_state(body).unwrap().velocity, v(64, 64, 0));
-    (before, after, report.orders_pruned, report.orders_applied)
+    json!({ "before": before, "after": after, "orders_applied": report.orders_applied })
 }
 
-fn capacity_pressure_edge(config: SimConfig) -> (Value, Value, Value, usize, usize) {
-    let mut sim = FixedTickSim::<1>::new(config, 1344).unwrap();
+/// Boundary: an order for exactly the next execute_tick is NOT past-due.
+fn exact_boundary_edge(config: SimConfig) -> Value {
+    let mut sim = FixedTickSim::<1>::new(config, 1467).unwrap();
     let body = sim.spawn_body(v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)).unwrap();
-    sim.run_ticks(128).unwrap();
-    let mut queue = SimOrderQueue::<8>::default();
-    for sequence in 0..8 {
-        queue
-            .enqueue(order(
-                sequence + 1,
-                SimOrderSource::human(9),
-                sequence,
-                body,
-                SimOrderKind::AddVelocity(v(1, 0, 0)),
-            ))
-            .unwrap();
-    }
-    let before = queue_snapshot("capacity_before", &queue, &sim, body);
-    let report = queue.step(&mut sim).unwrap();
-    let after = queue_snapshot("capacity_after", &queue, &sim, body);
-    assert_eq!(report.orders_pruned, 8);
-    assert_eq!(report.orders_applied, 0);
-    assert_eq!(queue.pending_orders(), 0);
+    sim.run_ticks(5).unwrap();
+    let mut queue = SimOrderQueue::<2>::default();
+    // sim.tick() == 5, next execute_tick == 6; an order for 6 is exactly current.
     queue
         .enqueue(order(
-            130,
-            SimOrderSource::human(9),
-            99,
+            6,
+            SimOrderSource::human(1),
+            1,
             body,
-            SimOrderKind::SetVelocity(v(1, 0, 0)),
+            SimOrderKind::SetVelocity(v(64, 0, 0)),
         ))
         .unwrap();
-    let reclaimed = queue_snapshot("capacity_reclaimed", &queue, &sim, body);
-    assert_eq!(queue.pending_order_ticks(), vec![130]);
-    (
-        before,
-        after,
-        reclaimed,
-        report.orders_pruned,
-        report.orders_applied,
-    )
+    let before = queue_snapshot("boundary_before", &queue, &sim, body);
+    let report = queue.step(&mut sim).expect("exact-boundary order is not past-due");
+    let after = queue_snapshot("boundary_after", &queue, &sim, body);
+    assert_eq!(report.orders_applied, 1);
+    assert_eq!(sim.tick(), 6);
+    json!({ "before": before, "after": after, "orders_applied": report.orders_applied })
 }

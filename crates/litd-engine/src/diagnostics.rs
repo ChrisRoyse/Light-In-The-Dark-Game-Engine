@@ -82,6 +82,7 @@ impl EngineError {
             Self::SimInvalidConfig { .. } => "LITD-SIM-INVALID-CONFIG",
             Self::SimCapacityExceeded { .. } => "LITD-SIM-CAPACITY-EXCEEDED",
             Self::SimOrderCapacityExceeded { .. } => "LITD-SIM-ORDER-CAPACITY-EXCEEDED",
+            Self::SimOrderPastDue { .. } => "LITD-SIM-ORDER-PAST-DUE",
             Self::SimBodyMissing { .. } => "LITD-SIM-BODY-MISSING",
             Self::SimTickOverflow => "LITD-SIM-TICK-OVERFLOW",
             Self::NavInvalidConfig { .. } => "LITD-NAV-INVALID-CONFIG",
@@ -309,6 +310,9 @@ impl EngineError {
             }
             Self::SimOrderCapacityExceeded { .. } => {
                 "Raise the fixed order capacity for the lockstep frame or split the authored input into more deterministic ticks."
+            }
+            Self::SimOrderPastDue { .. } => {
+                "Submit sim orders at or after the next execute_tick (net_authority enforces input_delay_ticks); a past-due order signals a scheduler bug — stall, roll back, or drop the offending peer rather than dropping the order and desyncing peers."
             }
             Self::SimBodyMissing { .. } => {
                 "Reject orders for stale or unknown sim bodies before the deterministic frame is executed."

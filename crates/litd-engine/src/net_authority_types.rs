@@ -62,7 +62,6 @@ pub struct SnapshotDelta {
 pub struct AuthorityTickReport {
     pub tick: u64,
     pub orders_applied: usize,
-    pub orders_pruned: usize,
     pub bodies_updated: usize,
     pub state_hash: u64,
     pub pending_orders: usize,

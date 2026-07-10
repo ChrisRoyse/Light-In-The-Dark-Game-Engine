@@ -270,7 +270,6 @@ pub(crate) fn step_json(step: litd_engine::sim_order::SimOrderStepReport) -> Val
     json!({
         "tick": step.tick,
         "orders_applied": step.orders_applied,
-        "orders_pruned": step.orders_pruned,
         "bodies_updated": step.bodies_updated,
         "state_hash": step.state_hash,
         "pending_orders": step.pending_orders
