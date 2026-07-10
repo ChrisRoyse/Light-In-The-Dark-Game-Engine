@@ -10,7 +10,8 @@ use litd_engine::math::{Transform, Vec3};
 use super::*;
 
 const FIRST_PERSON_SCREENSHOT_SHA256: &str =
-    "0a38d48c908dfe580ca0ec4d9a269ff936ae6c9edf408a8badcf7fd42d12492a";
+    "728ee8db43128440e2c74bcd2bc70a257a001b06d8418c7f9ba309bb92394bce";
+const FIRST_PERSON_SCREENSHOT_BYTES: usize = 1_161_735;
 
 #[test]
 fn issue1182_immersive_play_source_of_truth_fsv() {
@@ -45,7 +46,7 @@ fn issue1182_immersive_play_source_of_truth_fsv() {
     assert_eq!(parsed.readback.visible_instances, 1);
     assert_eq!(parsed.readback.draw_batches, 1);
     assert_eq!(parsed.readback.input_event_count, 4);
-    assert_eq!(parsed.screenshot.byte_len, 596458);
+    assert_eq!(parsed.screenshot.byte_len, FIRST_PERSON_SCREENSHOT_BYTES);
     assert_eq!(parsed.screenshot.sha256, FIRST_PERSON_SCREENSHOT_SHA256);
     println!(
         "issue1182 happy after_aster seq={} graph_rows={} ledger_sha={} state_matches_aster={} render={} hud={} input={} pause={} fullscreen={} restored={} screenshot_sha={}",

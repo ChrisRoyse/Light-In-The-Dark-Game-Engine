@@ -13,9 +13,10 @@ use crate::{
     },
     mcp_project_tools::{
         MODERATION_SAFETY_TOOL, SOCIAL_GRAPH_TOOL, call_mcp_project_tool,
-        read_delivery_store_manifest, read_hub_launcher_state, read_litdgame_install_manifest,
-        read_litdworld_project, read_mcp_project_state, read_moderation_safety_state,
-        read_multiplayer_session_state, read_publish_catalog, read_social_graph_state,
+        inspect_litdworld_archive, read_delivery_store_manifest, read_hub_launcher_state,
+        read_litdgame_install_manifest, read_litdworld_project, read_mcp_project_state,
+        read_moderation_safety_state, read_multiplayer_session_state, read_publish_catalog,
+        read_social_graph_state,
     },
     quick_share::{
         LITD_RUNTIME_ID, QuickShareLedger, QuickSharePackage, QuickSharePackageWriteback,
@@ -52,6 +53,7 @@ fn issue1362_project_ecosystem_stores_live_in_calyx_aster_fsv() {
     let quick = write_quick_ledger(&paths.package_path, &quick_legacy, &quick_aster);
 
     let project = read_litdworld_project(&paths.project_path).unwrap();
+    let project_archive = inspect_litdworld_archive(&paths.project_path).unwrap();
     let state = read_mcp_project_state(&paths.state_path).unwrap();
     let catalog = read_publish_catalog(&paths.catalog_path).unwrap();
     let delivery = read_delivery_store_manifest(&paths.delivery_manifest_path).unwrap();
@@ -68,6 +70,10 @@ fn issue1362_project_ecosystem_stores_live_in_calyx_aster_fsv() {
         .unwrap();
 
     assert_eq!(project.project_id, "project.ashen_reach_issue1160");
+    assert_eq!(project_archive.zip_magic, "PK0304");
+    assert_eq!(project_archive.manifest.schema, "litd.worldarchive.v1");
+    assert_eq!(project_archive.project, project);
+    assert!(paths.project_path.is_file());
     assert_eq!(state.project_count, 1);
     assert_eq!(catalog.catalog.entry_count, 1);
     assert_eq!(delivery.manifest.entry_count, 1);
@@ -82,7 +88,6 @@ fn issue1362_project_ecosystem_stores_live_in_calyx_aster_fsv() {
     assert_eq!(quick_read.sha256, quick.sha256);
     assert_no_legacy_files(&[
         &paths.state_path,
-        &paths.project_path,
         &paths.catalog_path,
         &paths.delivery_manifest_path,
         &paths.install_manifest_path,
@@ -115,7 +120,6 @@ fn issue1362_project_ecosystem_stores_live_in_calyx_aster_fsv() {
     ]);
     let legacy = legacy_file_states(&[
         paths.state_path.clone(),
-        paths.project_path.clone(),
         paths.catalog_path.clone(),
         paths.delivery_manifest_path.clone(),
         paths.install_manifest_path.clone(),
@@ -129,11 +133,15 @@ fn issue1362_project_ecosystem_stores_live_in_calyx_aster_fsv() {
     let report = json!({
         "schema_version": 1,
         "issue": 1362,
-        "source_of_truth": "Calyx Aster vault rows for project/social/multiplayer/moderation/content-trust/quick-share structured records",
+        "source_of_truth": "verified LitD world ZIP archive plus Calyx Aster vault rows for project/social/multiplayer/moderation/content-trust/quick-share structured records",
         "before": before,
         "after": after,
         "happy_path": {
             "project_id": project.project_id,
+            "project_archive_path": project_archive.path,
+            "project_archive_sha256": project_archive.sha256,
+            "project_archive_zip_magic": project_archive.zip_magic,
+            "project_archive_manifest_schema": project_archive.manifest.schema,
             "project_state_sha256": state.sha256,
             "catalog_sha256": catalog.sha256,
             "delivery_sha256": delivery.sha256,
@@ -363,6 +371,14 @@ fn physical_summary(stores: &[(&str, PathBuf)]) -> Value {
 }
 
 fn physical_files(root: &Path) -> Vec<String> {
+    if root.is_file() {
+        return vec![
+            root.file_name()
+                .unwrap_or(root.as_os_str())
+                .to_string_lossy()
+                .replace('\\', "/"),
+        ];
+    }
     let mut files = Vec::new();
     if root.exists() {
         collect_files(root, root, &mut files);

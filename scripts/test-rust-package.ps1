@@ -27,72 +27,13 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
-
-# Windows Job Object: the cargo process is assigned to a kill-on-close job so the ENTIRE
-# process tree (cargo -> rustc -> link.exe -> ...) is killed atomically by one
-# TerminateJobObject call on timeout, and any straggler dies when the job handle closes.
-# This replaces the old watchdog, which snapshotted every process on the machine
-# (Get-CimInstance Win32_Process) every 500 ms for the whole test run just to track cargo's
-# children — a constant WMI load on a busy host. Now the wait is a single WaitForExit and
-# there is no polling (#1499).
-Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-namespace LitdGate {
-  [StructLayout(LayoutKind.Sequential)]
-  public struct JOBOBJECT_BASIC_LIMIT_INFORMATION {
-    public long PerProcessUserTimeLimit; public long PerJobUserTimeLimit; public uint LimitFlags;
-    public UIntPtr MinimumWorkingSetSize; public UIntPtr MaximumWorkingSetSize; public uint ActiveProcessLimit;
-    public UIntPtr Affinity; public uint PriorityClass; public uint SchedulingClass;
-  }
-  [StructLayout(LayoutKind.Sequential)]
-  public struct IO_COUNTERS {
-    public ulong ReadOperationCount; public ulong WriteOperationCount; public ulong OtherOperationCount;
-    public ulong ReadTransferCount; public ulong WriteTransferCount; public ulong OtherTransferCount;
-  }
-  [StructLayout(LayoutKind.Sequential)]
-  public struct JOBOBJECT_EXTENDED_LIMIT_INFORMATION {
-    public JOBOBJECT_BASIC_LIMIT_INFORMATION BasicLimitInformation; public IO_COUNTERS IoInfo;
-    public UIntPtr ProcessMemoryLimit; public UIntPtr JobMemoryLimit;
-    public UIntPtr PeakProcessMemoryUsed; public UIntPtr PeakJobMemoryUsed;
-  }
-  public static class JobNative {
-    public const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000;
-    public const int JobObjectExtendedLimitInformation = 9;
-    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
-    public static extern IntPtr CreateJobObject(IntPtr a, string name);
-    [DllImport("kernel32.dll", SetLastError=true)]
-    public static extern bool SetInformationJobObject(IntPtr hJob, int infoClass, ref JOBOBJECT_EXTENDED_LIMIT_INFORMATION info, uint len);
-    [DllImport("kernel32.dll", SetLastError=true)]
-    public static extern bool AssignProcessToJobObject(IntPtr hJob, IntPtr hProcess);
-    [DllImport("kernel32.dll", SetLastError=true)]
-    public static extern bool TerminateJobObject(IntPtr hJob, uint exitCode);
-    [DllImport("kernel32.dll", SetLastError=true)]
-    public static extern bool CloseHandle(IntPtr h);
-  }
-}
-'@
-
-function New-KillOnCloseJob {
-    $hJob = [LitdGate.JobNative]::CreateJobObject([IntPtr]::Zero, $null)
-    if ($hJob -eq [IntPtr]::Zero) {
-        throw "TEST_GATE_JOB_CREATE_FAILED: CreateJobObject win32=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
-    }
-    $info = New-Object 'LitdGate.JOBOBJECT_EXTENDED_LIMIT_INFORMATION'
-    $info.BasicLimitInformation.LimitFlags = [LitdGate.JobNative]::JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-    $len = [Runtime.InteropServices.Marshal]::SizeOf([type]'LitdGate.JOBOBJECT_EXTENDED_LIMIT_INFORMATION')
-    if (-not [LitdGate.JobNative]::SetInformationJobObject($hJob, [LitdGate.JobNative]::JobObjectExtendedLimitInformation, [ref]$info, $len)) {
-        $err = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
-        [LitdGate.JobNative]::CloseHandle($hJob) | Out-Null
-        throw "TEST_GATE_JOB_LIMIT_FAILED: SetInformationJobObject win32=$err"
-    }
-    return $hJob
-}
+. (Join-Path $PSScriptRoot "TestRustPackageJob.ps1")
+. (Join-Path $PSScriptRoot "LitdOwnedTarget.ps1")
 
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $manifest = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ManifestPath)
 $targetDir = if ($TargetDir) {
-    $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($TargetDir)
+    Resolve-LitdOwnedTargetPath -RepoRoot $repoRoot -TargetDir $TargetDir
 } else {
     $null
 }
@@ -105,6 +46,12 @@ $reportRoot = if ($FsvRoot) {
     $defaultRoot = Join-Path $repoRoot "target\fsv\test-rust-package"
     New-Item -ItemType Directory -Force -Path $defaultRoot | Out-Null
     $defaultRoot
+}
+if ($targetDir) {
+    Assert-LitdTargetDoesNotContainPath `
+        -TargetDir $targetDir `
+        -ProtectedPath $reportRoot `
+        -Label "test report root"
 }
 
 $reportPackage = $Package -replace "[^A-Za-z0-9_.-]", "_"
@@ -146,6 +93,8 @@ $processStopErrors = @()
 $knownProcessIds = New-Object "System.Collections.Generic.HashSet[int]"
 $jobHandle = [IntPtr]::Zero
 $startedAtUtc = [DateTimeOffset]::UtcNow
+$targetCleanup = $null
+$targetCleanupError = $null
 $commandArgs = @("test")
 if ($Locked) {
     $commandArgs += "--locked"
@@ -307,53 +256,6 @@ function Get-TrackedProcessTree {
     return @($result | Sort-Object depth, process_id)
 }
 
-function Add-KnownProcessIds {
-    param(
-        [object[]]$Tree,
-
-        [Parameter(Mandatory = $true)]
-        [System.Collections.Generic.HashSet[int]]$KnownIds
-    )
-
-    foreach ($item in @($Tree)) {
-        [void]$KnownIds.Add([int]$item.process_id)
-    }
-}
-
-function Stop-TrackedProcessTree {
-    param(
-        [int[]]$RootIds,
-
-        [Parameter(Mandatory = $true)]
-        [System.Collections.Generic.HashSet[int]]$KnownIds
-    )
-
-    $before = @(Get-TrackedProcessTree -RootIds $RootIds -KnownIds $KnownIds)
-    Add-KnownProcessIds -Tree $before -KnownIds $KnownIds
-
-    $errors = New-Object System.Collections.ArrayList
-    $stopOrder = @($before | Sort-Object @{ Expression = "depth"; Descending = $true }, @{ Expression = "process_id"; Descending = $true })
-    foreach ($item in $stopOrder) {
-        try {
-            Stop-Process -Id ([int]$item.process_id) -Force -ErrorAction Stop
-        } catch {
-            [void]$errors.Add([pscustomobject]@{
-                    process_id = [int]$item.process_id
-                    name = $item.name
-                    error = $_.Exception.Message
-                })
-        }
-    }
-
-    Start-Sleep -Milliseconds 500
-    $after = @(Get-TrackedProcessTree -RootIds $RootIds -KnownIds $KnownIds)
-    return [pscustomobject]@{
-        before = $before
-        after = $after
-        errors = @($errors)
-    }
-}
-
 function Write-TestGateReport {
     param(
         [Parameter(Mandatory = $true)]
@@ -396,6 +298,17 @@ function Write-TestGateReport {
         process_tree_before_stop = @($processTreeBeforeStop)
         process_tree_after_stop = @($processTreeAfterStop)
         process_stop_errors = @($processStopErrors)
+        runtime_environment = [ordered]@{
+            calyx_home = $env:CALYX_HOME
+            ort_dylib_path = $env:ORT_DYLIB_PATH
+            ort_dylib_sha256 = if ($env:ORT_DYLIB_PATH -and (Test-Path -LiteralPath $env:ORT_DYLIB_PATH -PathType Leaf)) {
+                (Get-FileHash -LiteralPath $env:ORT_DYLIB_PATH -Algorithm SHA256).Hash.ToLowerInvariant()
+            } else {
+                $null
+            }
+        }
+        target_cleanup = $targetCleanup
+        target_cleanup_error = $targetCleanupError
         started_at_utc = $startedAtUtc.ToString("O")
         ended_at_utc = ([DateTimeOffset]::UtcNow).ToString("O")
     }
@@ -403,6 +316,15 @@ function Write-TestGateReport {
     $readback = Get-Content -Raw -LiteralPath $reportPath | ConvertFrom-Json
     Write-Host "TEST_GATE_REPORT_READBACK path=$reportPath status=$($readback.status) exit_code=$($readback.exit_code) error_code=$($readback.error_code) timed_out=$($readback.timed_out) elapsed_ms=$($readback.elapsed_ms)"
     $script:reportWritten = $true
+}
+
+function Update-TestGateCleanupReport {
+    $report = Get-Content -Raw -LiteralPath $reportPath | ConvertFrom-Json
+    $report.target_cleanup = $targetCleanup
+    $report.target_cleanup_error = $targetCleanupError
+    $report | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $reportPath -Encoding UTF8
+    $readback = Get-Content -Raw -LiteralPath $reportPath | ConvertFrom-Json
+    Write-Host "TEST_GATE_TARGET_CLEANUP_READBACK path=$($readback.target_cleanup.path) existed=$($readback.target_cleanup.existed) removed=$($readback.target_cleanup.removed) exists_after=$($readback.target_cleanup.exists_after) bytes=$($readback.target_cleanup.bytes)"
 }
 
 try {
@@ -516,26 +438,45 @@ try {
     }
     throw
 } finally {
+    $cleanupFailure = $null
     if ($lockStopwatch.IsRunning) {
         $lockStopwatch.Stop()
     }
     if ($testStopwatch.IsRunning) {
         $testStopwatch.Stop()
     }
+    if ($jobHandle -ne [IntPtr]::Zero) {
+        [LitdGate.JobNative]::CloseHandle($jobHandle) | Out-Null
+        $jobHandle = [IntPtr]::Zero
+    }
+    if ($acquired -and $targetDir) {
+        try {
+            $targetCleanup = Remove-LitdOwnedTargetTree -RepoRoot $repoRoot -TargetDir $targetDir
+        } catch {
+            $targetCleanupError = $_.Exception.Message
+            $cleanupFailure = $_.Exception
+        }
+    }
+    if ($reportWritten) {
+        try {
+            Update-TestGateCleanupReport
+        } catch {
+            if (-not $cleanupFailure) {
+                $cleanupFailure = $_.Exception
+            }
+        }
+    }
     if ($acquired) {
         $mutex.ReleaseMutex()
         Write-Host "TEST_GATE_LOCK_RELEASED name=$mutexName"
     }
     $mutex.Dispose()
-    # Closing the kill-on-close job handle reaps any process still inside it — the belt-and-braces
-    # guarantee that nothing cargo spawned outlives the gate, even on an unexpected throw.
-    if ($jobHandle -ne [IntPtr]::Zero) {
-        [LitdGate.JobNative]::CloseHandle($jobHandle) | Out-Null
-        $jobHandle = [IntPtr]::Zero
-    }
     if ($null -eq $oldFsvRoot) {
         Remove-Item Env:\CALYX_FSV_ROOT -ErrorAction SilentlyContinue
     } else {
         $env:CALYX_FSV_ROOT = $oldFsvRoot
+    }
+    if ($cleanupFailure) {
+        throw "TEST_GATE_TARGET_CLEANUP_ERROR: $($cleanupFailure.Message) report=$reportPath"
     }
 }

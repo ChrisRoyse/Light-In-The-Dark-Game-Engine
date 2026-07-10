@@ -26,90 +26,23 @@ $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $manifest = Join-Path $repoRoot "Calyx\Cargo.toml"
 $runner = Join-Path $PSScriptRoot "test-rust-package.ps1"
 
-# Each distinct Calyx source state gets its own multi-GB `target\test-calyx\source-<hash>`
-# build tree for isolation/reproducibility. Cargo never reclaims superseded trees, and on
-# a high-churn multi-agent host these accumulate until the disk fills. Bound them here at
-# the point of creation: keep the newest N (default 3, override LITD_KEEP_SOURCE_TARGETS)
-# plus the tree we are about to build into. Worst case a pruned revision recompiles from
-# scratch on its next run — never a correctness issue. Best-effort: a GC hiccup must never
-# fail the test gate.
-function Invoke-SourceTargetRetention {
-    param(
-        [Parameter(Mandatory = $true)][string]$Parent,
-        [Parameter(Mandatory = $true)][string]$KeepCurrent
-    )
-    $keep = 3
-    $override = $env:LITD_KEEP_SOURCE_TARGETS
-    if ($override) {
-        $parsed = 0
-        if ([int]::TryParse($override, [ref]$parsed) -and $parsed -ge 1) { $keep = $parsed }
-    }
-    if (-not (Test-Path -LiteralPath $Parent -PathType Container)) { return }
-    try {
-        $currentFull = try { (Resolve-Path -LiteralPath $KeepCurrent -ErrorAction Stop).Path } catch { $KeepCurrent }
-        $others = @(Get-ChildItem -LiteralPath $Parent -Directory -Filter "source-*" -ErrorAction Stop |
-            Where-Object { $_.FullName -ine $currentFull } |
-            Sort-Object LastWriteTimeUtc -Descending)
-        foreach ($d in ($others | Select-Object -Skip ([Math]::Max(0, $keep - 1)))) {
-            Remove-Item -LiteralPath $d.FullName -Recurse -Force -ErrorAction Stop
-            Write-Host "TEST_GATE_TARGET_GC removed=$($d.FullName)"
-        }
-    } catch {
-        Write-Warning "source-target retention skipped for ${Parent}: $($_.Exception.Message)"
-    }
+$effectiveFsvRoot = if ($FsvRoot) {
+    $FsvRoot
+} else {
+    Join-Path $repoRoot "target\fsv\test-calyx"
 }
-
-function Get-SourceTargetKey {
-    # Key ONLY on inputs that change the Calyx DEPENDENCY graph — every Calyx Cargo.toml, the
-    # lock file, and the toolchain. First-party .rs edits deliberately do NOT change the key,
-    # so all source revisions sharing a dependency set reuse ONE warm target tree and Cargo's
-    # fingerprinting rebuilds just the changed first-party crates — instead of cold-building
-    # the whole Calyx dependency graph from scratch on every edit. The gate's machine-wide
-    # mutex guarantees no concurrent writer into the shared tree (#1498).
-    $manifestFiles = New-Object System.Collections.Generic.List[string]
-    foreach ($rel in @("Calyx\Cargo.toml", "Calyx\Cargo.lock", "rust-toolchain.toml")) {
-        $p = Join-Path $repoRoot $rel
-        if (Test-Path -LiteralPath $p -PathType Leaf) { $manifestFiles.Add($p) }
-    }
-    $cratesDir = Join-Path $repoRoot "Calyx\crates"
-    if (Test-Path -LiteralPath $cratesDir -PathType Container) {
-        foreach ($crate in (Get-ChildItem -LiteralPath $cratesDir -Directory -ErrorAction SilentlyContinue)) {
-            $cm = Join-Path $crate.FullName "Cargo.toml"
-            if (Test-Path -LiteralPath $cm -PathType Leaf) { $manifestFiles.Add($cm) }
-        }
-    }
-    $sha = [System.Security.Cryptography.SHA256]::Create()
-    try {
-        $entries = foreach ($f in ($manifestFiles | Sort-Object)) {
-            $fileHash = [BitConverter]::ToString($sha.ComputeHash([System.IO.File]::ReadAllBytes($f))).Replace("-", "")
-            $rel = $f.Substring($repoRoot.Length).TrimStart('\')
-            "$rel=$fileHash"
-        }
-        $payload = [System.Text.Encoding]::UTF8.GetBytes(($entries -join "`n"))
-        return ([BitConverter]::ToString($sha.ComputeHash($payload))).Replace("-", "").ToLowerInvariant().Substring(0, 12)
-    } finally {
-        $sha.Dispose()
-    }
-}
+$effectiveTargetDir = if ($TargetDir) { $TargetDir } else { Join-Path $effectiveFsvRoot "cargo-target" }
 
 $runnerArgs = @{
     ManifestPath = $manifest
     Package = $Package
     LockTimeoutSeconds = $LockTimeoutSeconds
     TestTimeoutSeconds = $TestTimeoutSeconds
+    FsvRoot = $effectiveFsvRoot
+    TargetDir = $effectiveTargetDir
 }
 if ($TestFilter) {
     $runnerArgs.TestFilter = $TestFilter
-}
-if ($FsvRoot) {
-    $runnerArgs.FsvRoot = $FsvRoot
-}
-if ($TargetDir) {
-    $runnerArgs.TargetDir = $TargetDir
-} else {
-    $sourceTargetParent = Join-Path $repoRoot "target\test-calyx"
-    $runnerArgs.TargetDir = Join-Path $sourceTargetParent ("source-" + (Get-SourceTargetKey))
-    Invoke-SourceTargetRetention -Parent $sourceTargetParent -KeepCurrent $runnerArgs.TargetDir
 }
 if ($NoCapture) {
     $runnerArgs.NoCapture = $true

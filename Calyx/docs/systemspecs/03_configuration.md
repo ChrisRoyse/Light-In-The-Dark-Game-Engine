@@ -83,6 +83,24 @@ read by any `std::env::var` call in `crates/` — they are consumed by deploymen
 scripts, not the Rust binaries. The Rust code reads only `CALYX_HOME`, `HF_HOME`,
 `HF_HUB_TOKEN`, `HF_TOKEN`, and `ORT_DYLIB_PATH` from this set (see §4).
 
+### GameEditor local ORT bootstrap
+
+The real CPU-explicit Calyx panel makes ONNX Runtime a hard editor-test
+dependency. Direct Cargo runs must configure the exact canonical DLL in the
+current process first:
+
+```powershell
+. C:\code\GameEditor\scripts\Set-GameEditorCalyxRuntimeEnv.ps1
+cargo test -p litd-editor --lib
+```
+
+`scripts\test-gameeditor.ps1` performs this bootstrap automatically. The
+bootstrap validates resolved-path containment beneath
+`C:\code\GameEditor\Calyx`, sets `ORT_DYLIB_PATH` and `CALYX_ORT_CAPI` only for
+the current process, records the DLL SHA-256, and fails loud for missing,
+outside-root, or link/junction paths. There is no bundled, system, or alternate
+Calyx fallback.
+
 ### 1.2 `infra/aiwonder/calyx.toml` — the daemon config (TOML)
 
 This is the single authoritative runtime config for `calyxd`, parsed into

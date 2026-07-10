@@ -108,14 +108,19 @@ function Add-MsvcClOption {
     }
 }
 
-$calyxHomeResolved = Resolve-GameEditorCalyxHome -Path $CalyxHome
-if (-not $OrtVenv) {
-    $OrtVenv = Join-Path $calyxHomeResolved "ort-gpu-venv"
+$runtimeArgs = @{
+    CalyxHome = $CalyxHome
+    PassThru = $true
 }
-$ortVenvResolved = Resolve-GameEditorCalyxPath -Path $OrtVenv -Label "OrtVenv" -Type Container
+if ($OrtVenv) {
+    $runtimeArgs.OrtVenv = $OrtVenv
+}
+$runtime = & (Join-Path $PSScriptRoot "Set-GameEditorCalyxRuntimeEnv.ps1") @runtimeArgs
+$calyxHomeResolved = $runtime.calyx_home
+$ortVenvResolved = $runtime.ort_venv
 $cudaRootResolved = Resolve-RequiredPath -Path $CudaRoot -Label "CudaRoot" -Type Container
-$ortCapi = Resolve-RequiredPath -Path (Join-Path $ortVenvResolved "Lib\site-packages\onnxruntime\capi") -Label "ONNX Runtime capi" -Type Container
-$ortDll = Resolve-RequiredPath -Path (Join-Path $ortCapi "onnxruntime.dll") -Label "ORT_DYLIB_PATH" -Type Leaf
+$ortCapi = $runtime.calyx_ort_capi
+$ortDll = $runtime.ort_dylib_path
 $ortDllVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($ortDll)
 $ortScripts = Resolve-RequiredPath -Path (Join-Path $ortVenvResolved "Scripts") -Label "ORT venv Scripts" -Type Container
 $cmake = Resolve-RequiredPath -Path (Join-Path $ortScripts "cmake.exe") -Label "CMake executable" -Type Leaf
@@ -149,13 +154,6 @@ $nvidiaDllDirs = @(
         Select-Object -Unique
 )
 
-$env:CALYX_HOME = $calyxHomeResolved
-$env:CALYX_HOT_PATH = Join-Path $calyxHomeResolved "data"
-$env:CALYX_COLD_PATH = Join-Path $calyxHomeResolved "archive"
-$env:HF_HOME = Join-Path $calyxHomeResolved ".hf-cache"
-$env:ORT_DYLIB_PATH = $ortDll
-$env:CALYX_ORT_LIB_DIR = $ortCapi
-$env:CALYX_ORT_CAPI = $ortCapi
 $env:CALYX_NVIDIA_DLL_DIRS = ($nvidiaDllDirs -join [System.IO.Path]::PathSeparator)
 $env:CUDA_PATH = $cudaRootResolved
 $env:CUDA_ROOT = $cudaRootResolved

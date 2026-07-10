@@ -51,7 +51,10 @@ pub(crate) fn prepare_multiplayer_fixture_for_issue(issue_root: &str, label: &st
     prepare_multiplayer_fixture_at(
         root,
         fsv_run,
-        issue_root == "issue1038_authoritative_server",
+        matches!(
+            issue_root,
+            "issue1038_authoritative_server" | "issue1042_server_browser"
+        ),
     )
 }
 
@@ -65,7 +68,7 @@ fn prepare_multiplayer_fixture_at(
         fsv_run,
         root: root.clone(),
         state_path: root.join("project-state.json"),
-        project_path: root.join("ashen-reach.litdworld.json"),
+        project_path: root.join("ashen-reach.litdworld"),
         package_path: root.join("ashen-reach.litdgame.json"),
         catalog_path: root.join("publish-catalog.json"),
         thumbnail_path: root.join("thumbnail.png"),

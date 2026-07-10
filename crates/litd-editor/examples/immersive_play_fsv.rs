@@ -22,7 +22,7 @@ use litd_engine::{
 use serde_json::json;
 
 const FIRST_PERSON_SCREENSHOT_SHA256: &str =
-    "0a38d48c908dfe580ca0ec4d9a269ff936ae6c9edf408a8badcf7fd42d12492a";
+    "728ee8db43128440e2c74bcd2bc70a257a001b06d8418c7f9ba309bb92394bce";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();

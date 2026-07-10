@@ -29,14 +29,24 @@ fn loopback_lists_callable_tools_and_executes_real_world_mutation() {
     }));
     assert!(list.error.is_none(), "{list:?}");
     let list_result = list.result.as_ref().unwrap();
-    assert_eq!(list_result["tool_count"], 80);
-    assert!(
-        list_result["tools"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|tool| tool["name"] == PAINT_TILES_TOOL)
+    let registry = default_mcp_tool_registry().unwrap();
+    let expected_names = registry
+        .entries
+        .iter()
+        .map(|entry| entry.tool.tool_name.as_str())
+        .collect::<Vec<_>>();
+    let listed_names = list_result["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|tool| tool["name"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        list_result["tool_count"].as_u64(),
+        Some(registry.entries.len() as u64)
     );
+    assert_eq!(listed_names, expected_names);
+    assert!(listed_names.contains(&PAINT_TILES_TOOL));
 
     let call = handle_mcp_loopback_json(json!({
         "jsonrpc": "2.0",

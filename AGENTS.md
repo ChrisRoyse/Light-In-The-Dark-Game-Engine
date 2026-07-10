@@ -64,6 +64,12 @@
   root `cargo fmt --all -- --check` as the gate; it includes local Calyx path
   dependencies in one oversized rustfmt invocation and can fail with Windows
   `os error 206` before formatting is checked.
+- ONNX Runtime is a hard dependency for editor tests that load the real Calyx
+  content panel. Before a direct `cargo test -p litd-editor --lib`, dot-source
+  `scripts/Set-GameEditorCalyxRuntimeEnv.ps1`; `scripts/test-gameeditor.ps1`
+  performs the same fail-loud bootstrap automatically. The bootstrap accepts
+  only the canonical Calyx root and sets the exact process-scoped
+  `ORT_DYLIB_PATH`/`CALYX_ORT_CAPI`; do not use a system or alternate fallback.
 
 ## AI Provider Secrets
 
