@@ -74,6 +74,15 @@ $commandArgs = @("test")
 if ($Locked) {
     $commandArgs += "--locked"
 }
+# --tests restricts the gate to real test targets (lib/bin unit tests + integration tests)
+# and deliberately excludes EXAMPLE targets. Plain `cargo test` compiles (to verify they
+# build) every one of this repo's ~230 FSV example binaries on every gate run — each a full
+# link of the engine/editor + wgpu — even though the gate never runs them. Skipping that is
+# the single biggest per-gate compile-time cut. Verified safe: the workspace has zero
+# doctests (no `///` code fences), so --tests drops no coverage. Examples stay fully
+# buildable on demand (`cargo run --example <name>`, `cargo build --examples`) and are
+# compile-checked out of band by scripts/check-examples.ps1 (#1497).
+$commandArgs += "--tests"
 $commandArgs += @("--manifest-path", $manifest, "-p", $Package)
 if ($Features -and $Features.Count -gt 0) {
     $commandArgs += @("--features", ($Features -join ","))
