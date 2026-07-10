@@ -71,9 +71,7 @@ fn issue869_rejects_invalid_audio_emitter_without_mutating_document() {
 }
 
 fn test_document(label: &str) -> EditorDocument {
-    let root = Path::new("target")
-        .join("test-data")
-        .join(format!("issue869-editor-{label}-{}", std::process::id()));
+    let root = crate::test_scratch::issue_scratch_dir("issue869_editor", label);
     fs::create_dir_all(root.join("assets/audio")).unwrap();
     let wav_path = root.join("assets/audio/chime.wav");
     write_wav(&wav_path).unwrap();

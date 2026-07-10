@@ -280,10 +280,7 @@ fn fixture_document() -> EditorDocument {
 }
 
 fn test_root(label: &str) -> PathBuf {
-    workspace_root()
-        .join("target")
-        .join("test-data")
-        .join(format!("issue1182-{label}-{}", std::process::id()))
+    crate::test_scratch::issue_scratch_dir("issue1182", label)
 }
 
 fn workspace_root() -> PathBuf {

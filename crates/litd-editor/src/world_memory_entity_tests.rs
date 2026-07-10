@@ -284,11 +284,5 @@ fn assert_populated(constellation: &WorldMemoryConstellation, kind: WorldMemoryS
 }
 
 fn test_root(label: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(2)
-        .expect("litd-editor is under workspace crates")
-        .join("target")
-        .join("test-data")
-        .join(format!("issue1209-{label}-{}", std::process::id()))
+    crate::test_scratch::issue_scratch_dir("issue1209", label)
 }

@@ -104,10 +104,7 @@ fn issue737_export_fails_closed_when_audio_is_outside_package_root() {
 }
 
 fn test_root(label: &str) -> std::path::PathBuf {
-    Path::new("target").join("test-data").join(format!(
-        "issue737-sound-assignment-{label}-{}",
-        std::process::id()
-    ))
+    crate::test_scratch::issue_scratch_dir("issue737_sound_assignment", label)
 }
 
 fn write_wav(path: &Path) -> hound::Result<()> {

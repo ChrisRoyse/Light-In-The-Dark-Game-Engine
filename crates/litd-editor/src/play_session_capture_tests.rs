@@ -220,11 +220,5 @@ fn fixture_document(revision_id: &str, x: f32, faction: &str) -> EditorDocument 
 }
 
 fn test_root(label: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(2)
-        .expect("litd-editor is under workspace crates")
-        .join("target")
-        .join("test-data")
-        .join(format!("issue1186-{label}-{}", std::process::id()))
+    crate::test_scratch::issue_scratch_dir("issue1186", label)
 }

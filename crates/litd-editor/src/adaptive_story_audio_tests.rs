@@ -139,10 +139,7 @@ fn write_import(
 }
 
 fn test_root(label: &str) -> std::path::PathBuf {
-    Path::new("target").join("test-data").join(format!(
-        "issue913-adaptive-story-audio-{label}-{}",
-        std::process::id()
-    ))
+    crate::test_scratch::issue_scratch_dir("issue913_adaptive_story_audio", label)
 }
 
 fn write_wav(path: &Path) -> hound::Result<()> {
