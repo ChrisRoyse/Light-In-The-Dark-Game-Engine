@@ -23,11 +23,14 @@ pub mod shadow;
 pub mod skinning;
 pub mod sprite_billboard;
 pub mod stylized;
+mod surface_info;
 pub mod text_shaping;
 pub mod two_d;
 mod two_d_image;
 pub mod ui;
 pub mod vfx;
+
+pub use surface_info::SurfaceRendererInfo;
 
 use std::{
     sync::Arc,

@@ -8,7 +8,7 @@ use litd_engine::{
     input::{ACTION_CAMERA_FORWARD, ACTION_CAMERA_LEFT, ACTION_CAMERA_RIGHT, InputState},
     math::Vec3,
     render::{
-        FrameBudget, FrameStats, RendererInfo,
+        FrameBudget, FrameStats, RendererInfo, SurfaceRendererInfo,
         editor_world::{
             EditorViewportRect, EditorWorldCameraState, EditorWorldLayerVisibility,
             EditorWorldRenderEvidence, EditorWorldRenderer,
@@ -35,6 +35,10 @@ pub struct GameRuntimeRenderer {
     base_camera_distance: f32,
     camera_distance: f32,
     camera_yaw_degrees: f32,
+    // #1485 finding 5 (game-side residual): adapter report + surface-format/present-mode strings
+    // change only on (re)configure, never per frame. Cache them so `info()` (called every frame,
+    // folded into the FSV snapshot) never re-clones the adapter nor re-runs `format!("{:?}", …)`.
+    surface_info: SurfaceRendererInfo,
     /// When true, wrap each frame's GPU work in a validation error scope and
     /// block on `pop_error_scope`. This is a diagnostics aid (`--gpu-validation`)
     /// only: the release frame path must not block on a GPU roundtrip per frame
@@ -80,6 +84,7 @@ impl GameRuntimeRenderer {
         let budget = quality
             .map(|quality| quality.frame_budget())
             .unwrap_or_default();
+        let surface_info = SurfaceRendererInfo::from_surface(&context, &config);
         Ok(Self {
             window,
             surface,
@@ -92,15 +97,18 @@ impl GameRuntimeRenderer {
             camera_distance: base_camera_distance,
             camera_yaw_degrees: package_yaw(package),
             gpu_validation_each_frame,
+            surface_info,
         })
     }
 
     pub fn info(&self) -> RendererInfo {
         RendererInfo {
             gpu_context_id: self.context.context_id(),
-            adapter: self.context.adapter_report().clone(),
-            surface_format: format!("{:?}", self.config.format),
-            present_mode: format!("{:?}", self.config.present_mode),
+            // #1485 finding 5: read the cached, surface-derived allocations instead of re-cloning
+            // the adapter report and re-running `format!("{:?}", …)` every frame.
+            adapter: self.surface_info.adapter.clone(),
+            surface_format: self.surface_info.surface_format.clone(),
+            present_mode: self.surface_info.present_mode.clone(),
             width: self.config.width,
             height: self.config.height,
             render_graph_passes: self.world_renderer.render_graph_passes(),
@@ -191,6 +199,8 @@ impl GameRuntimeRenderer {
         self.config.width = size.width;
         self.config.height = size.height;
         self.surface.configure(self.context.device(), &self.config);
+        // Keep the cached surface-derived info in lockstep with every reconfigure (#1485 f5).
+        self.surface_info = SurfaceRendererInfo::from_surface(&self.context, &self.config);
         Ok(())
     }
 

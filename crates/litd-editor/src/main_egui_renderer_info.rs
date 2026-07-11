@@ -1,30 +1,9 @@
-use litd_engine::gpu::{AdapterReport, GpuContext};
+//! #1485 finding 5a: the surface-derived, allocation-heavy fields of `RendererInfo` are cached so
+//! the per-frame `info()` never re-clones the adapter report nor re-runs the `format!("{:?}", …)`
+//! Debug formatting for the surface format / present mode.
+//!
+//! The cache type itself was promoted to `litd_engine::render::SurfaceRendererInfo` (finding 5) so
+//! the shipping game runtime renderer shares exactly the same fix instead of duplicating it. This
+//! module re-exports it under the editor-crate path the existing call sites already use.
 
-/// #1485 finding 5a: the allocation-heavy, surface-derived fields of `RendererInfo` — the
-/// adapter report clone plus the two `format!("{:?}", ...)` strings for the surface format and
-/// present mode — change ONLY when the surface is (re)configured, never per frame. They are
-/// cached here so `EguiEditorRenderer::info` (called every frame, then folded into the FSV
-/// snapshot) never re-clones the adapter report nor re-runs the Debug formatting each frame.
-///
-/// The cheap `Copy` fields of `RendererInfo` (gpu_context_id, width, height,
-/// render_graph_passes, clear_color, budget) are deliberately NOT cached — `info` reads them
-/// live so they can never go stale; only the fields that require heap allocation are memoized.
-#[derive(Debug, Clone)]
-pub(crate) struct SurfaceRendererInfo {
-    pub adapter: AdapterReport,
-    pub surface_format: String,
-    pub present_mode: String,
-}
-
-impl SurfaceRendererInfo {
-    /// Rebuild the cache from the live GPU context and surface configuration. Call this from
-    /// EVERY path that (re)configures the surface (initial construction and resize), so the
-    /// cached format/present-mode strings can never lag `self.config`.
-    pub(crate) fn from_surface(context: &GpuContext, config: &wgpu::SurfaceConfiguration) -> Self {
-        Self {
-            adapter: context.adapter_report().clone(),
-            surface_format: format!("{:?}", config.format),
-            present_mode: format!("{:?}", config.present_mode),
-        }
-    }
-}
+pub(crate) use litd_engine::render::SurfaceRendererInfo;
