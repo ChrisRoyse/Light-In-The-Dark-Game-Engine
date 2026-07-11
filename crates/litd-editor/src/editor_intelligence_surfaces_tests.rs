@@ -1,6 +1,5 @@
 use std::{
     fs,
-    time::{SystemTime, UNIX_EPOCH},
 };
 
 use litd_engine::EngineError;
@@ -238,10 +237,6 @@ fn assert_ui_error(error: EngineError, field: &str, reason_contains: &str) {
     }
 }
 
-fn temp_root(label: &str) -> std::path::PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    std::env::temp_dir().join(format!("{label}-{}-{nanos}", std::process::id()))
+fn temp_root(label: &str) -> litd_engine::test_temp::TestTempDir {
+    litd_engine::test_temp::TestTempDir::new(label)
 }

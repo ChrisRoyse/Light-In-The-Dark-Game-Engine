@@ -11,8 +11,6 @@ use crate::{
 use litd_engine::math::{Transform, Vec3};
 use std::{
     fs,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
 };
 
 #[test]
@@ -222,7 +220,7 @@ fn undo_and_redo_restore_document_mementos() {
 #[test]
 fn undo_and_redo_restore_document_from_mvcc_snapshots() {
     let root = test_root("mvcc-history");
-    let store = EditorStateStore::new(root.clone());
+    let store = EditorStateStore::new(&root);
     let before = fixture_document();
     let mut after = before.clone();
     after.revision_id = "calyx-rev-2".to_string();
@@ -431,10 +429,6 @@ fn fixture_asset_product(name: &str) -> AssetProduct {
     product
 }
 
-fn test_root(name: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    std::env::temp_dir().join(format!("litd-history-{name}-{nanos}"))
+fn test_root(name: &str) -> litd_engine::test_temp::TestTempDir {
+    litd_engine::test_temp::TestTempDir::new(&format!("history-{name}"))
 }

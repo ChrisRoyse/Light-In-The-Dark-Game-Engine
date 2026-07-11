@@ -427,11 +427,7 @@ mod tests {
         }
     }
 
-    fn temp_root(label: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        env::temp_dir().join(format!("{label}-{}-{nanos}", std::process::id()))
+    fn temp_root(label: &str) -> litd_engine::test_temp::TestTempDir {
+        litd_engine::test_temp::TestTempDir::new(label)
     }
 }

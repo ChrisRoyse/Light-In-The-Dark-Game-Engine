@@ -1,8 +1,3 @@
-use std::{
-    env,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
 
 use crate::world_creation::{
     EditorPlayableBounds, EditorWorldCreationSpec, EditorWorldProperties,
@@ -131,13 +126,6 @@ fn known_spec(document_id: &str) -> EditorWorldCreationSpec {
     }
 }
 
-fn temp_root(label: &str) -> PathBuf {
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    env::temp_dir().join(format!(
-        "litd-world-store-{label}-{}-{nonce}",
-        std::process::id()
-    ))
+fn temp_root(label: &str) -> litd_engine::test_temp::TestTempDir {
+    litd_engine::test_temp::TestTempDir::new(&format!("world-store-{label}"))
 }

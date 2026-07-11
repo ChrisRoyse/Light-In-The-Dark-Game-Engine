@@ -1,7 +1,6 @@
 use std::{
     fs,
     path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
 };
 
 use super::*;
@@ -150,20 +149,13 @@ fn world_spec(id: &str, object_count: usize, grid_width: usize) -> EditorPerform
     }
 }
 
-fn write_record(root: &PathBuf, record: &EditorWorldRecord) -> PathBuf {
+fn write_record(root: &std::path::Path, record: &EditorWorldRecord) -> PathBuf {
     fs::create_dir_all(root).unwrap();
     let aster_dir = root.join("aster");
     write_world_record(&aster_dir, record).unwrap();
     aster_dir
 }
 
-fn temp_root(label: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    std::env::temp_dir().join(format!(
-        "litd-editor-performance-{label}-{}-{nanos}",
-        std::process::id()
-    ))
+fn temp_root(label: &str) -> litd_engine::test_temp::TestTempDir {
+    litd_engine::test_temp::TestTempDir::new(&format!("editor-performance-{label}"))
 }

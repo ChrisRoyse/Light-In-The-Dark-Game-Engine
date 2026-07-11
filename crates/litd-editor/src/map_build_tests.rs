@@ -1,7 +1,5 @@
 use std::{
     fs,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
 };
 
 use crate::{
@@ -314,10 +312,6 @@ fn fixture_document(revision: &str) -> EditorDocument {
     document
 }
 
-fn temp_root(label: &str) -> PathBuf {
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    std::env::temp_dir().join(format!("litd-map-build-{label}-{nonce}"))
+fn temp_root(label: &str) -> litd_engine::test_temp::TestTempDir {
+    litd_engine::test_temp::TestTempDir::new(&format!("map-build-{label}"))
 }
