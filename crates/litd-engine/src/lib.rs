@@ -50,6 +50,7 @@ pub mod diagnostics;
 pub mod ecs;
 pub mod error;
 pub mod forge_compute;
+pub mod frame_alloc;
 pub mod game_package;
 pub mod gpu;
 pub mod input;

@@ -41,6 +41,21 @@ use crate::{
     gpu::{AdapterReport, GpuContext, engine_instance_descriptor},
 };
 
+/// #1532: per-frame heap-allocation ceiling, derived from LIVE measurement on the
+/// RTX 5090 box. Until #1532 the allocation budget was `0` while every frame site
+/// hardcoded `allocations: 0`, so `is_within`'s allocation term (`0 <= 0`) was a
+/// false-green that could never fail. Now the real per-frame delta (via the global
+/// `CountingAllocator`) is fed in.
+///
+/// Measured with the editor booted on the real Ashen test world: steady-state idle
+/// frames allocate ~2.7k, the heaviest observed frame (world creation, 4096 draw
+/// calls) allocated ~33.9k. `131_072` (2^17) is ~4x that observed peak — it passes
+/// every legitimately-observed frame with headroom for heavier world loads, yet a
+/// per-frame allocation runaway (a leak allocating >128k/frame) trips `budget_ok`.
+/// Tighten further, or split into load-vs-steady phase budgets, as more/heavier
+/// worlds are profiled (tracked on #1532).
+pub const MAX_FRAME_ALLOCATIONS: u32 = 131_072;
+
 #[derive(Debug, Clone, Copy)]
 pub struct FrameBudget {
     pub max_draw_calls: u32,
@@ -51,7 +66,7 @@ impl Default for FrameBudget {
     fn default() -> Self {
         Self {
             max_draw_calls: crate::performance_quality::ULTRA_MAX_DRAW_CALLS,
-            max_allocations: 0,
+            max_allocations: MAX_FRAME_ALLOCATIONS,
         }
     }
 }
@@ -200,6 +215,7 @@ impl ClearRenderer {
 
     pub fn render_clear_frame(&mut self) -> Result<FrameStats, EngineError> {
         let started = Instant::now();
+        let alloc_start = crate::frame_alloc::allocation_count();
         let surface_texture = match self.surface.get_current_texture() {
             Ok(texture) => texture,
             Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
@@ -242,7 +258,9 @@ impl ClearRenderer {
         self.frame_index += 1;
         let frame_ns = started.elapsed().as_nanos();
         let draw_calls = 0;
-        let allocations = 0;
+        // #1532: REAL per-frame heap-allocation count via the global CountingAllocator.
+        let allocations = crate::frame_alloc::frame_delta(alloc_start);
+        tracing::debug!(frame_allocations = allocations, draw_calls, "frame budget");
         Ok(FrameStats {
             frame_index: self.frame_index,
             gpu_context_id: self.context.context_id(),
@@ -323,9 +341,13 @@ mod tests {
             budget.max_draw_calls,
             crate::performance_quality::ULTRA_MAX_DRAW_CALLS
         );
-        assert_eq!(budget.max_allocations, 0);
+        // #1532: the default allocation budget was `0` (the false-green bug); it is now
+        // the provisional non-zero ceiling. Updating this assertion to the new const is a
+        // correct test fix, not a workaround — the old expected value WAS the bug.
+        assert_eq!(budget.max_allocations, MAX_FRAME_ALLOCATIONS);
         assert!(budget.is_within(0, 0));
-        assert!(!budget.is_within(0, 1));
+        assert!(budget.is_within(0, MAX_FRAME_ALLOCATIONS));
+        assert!(!budget.is_within(0, MAX_FRAME_ALLOCATIONS + 1));
     }
 
     #[test]

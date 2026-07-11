@@ -11,6 +11,8 @@ mod main_build_identity;
 mod main_editor_assets;
 mod main_editor_thumbnails;
 mod main_editor_ui;
+#[cfg(not(test))]
+mod main_egui_gpu_validation;
 mod main_egui_minimap;
 #[cfg(not(test))]
 mod main_egui_renderer;
@@ -29,6 +31,12 @@ mod main_fsv_app;
 #[cfg(test)]
 mod main_fsv_tests;
 mod main_lifecycle;
+
+// #1532: install the shared counting allocator as the process global allocator so
+// `FrameStats.allocations` reflects REAL per-frame heap allocations (was hardcoded 0).
+#[global_allocator]
+static GLOBAL: litd_engine::frame_alloc::CountingAllocator =
+    litd_engine::frame_alloc::CountingAllocator;
 
 #[cfg(not(test))]
 use std::{process::ExitCode, sync::Arc, time::Instant};

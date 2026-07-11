@@ -27,6 +27,12 @@ use litd_engine::{
 
 use runtime_host::{RuntimeHostConfig, RuntimeHostFinalReport, run_runtime_host};
 
+// #1532: install the shared counting allocator as the process global allocator so
+// `FrameStats.allocations` reflects REAL per-frame heap allocations (was hardcoded 0).
+#[global_allocator]
+static GLOBAL: litd_engine::frame_alloc::CountingAllocator =
+    litd_engine::frame_alloc::CountingAllocator;
+
 fn main() {
     litd_engine::init_logging();
     match run_from_env() {

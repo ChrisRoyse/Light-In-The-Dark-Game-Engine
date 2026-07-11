@@ -117,6 +117,7 @@ impl GameRuntimeRenderer {
         self.sync_window_size()?;
         self.update_camera_from_input(input);
         let started = Instant::now();
+        let alloc_start = litd_engine::frame_alloc::allocation_count();
         let viewport = EditorViewportRect::new(0, 0, self.config.width, self.config.height)?;
         let camera = self.camera();
         let layers = EditorWorldLayerVisibility::default();
@@ -163,6 +164,9 @@ impl GameRuntimeRenderer {
 
         self.frame_index += 1;
         let draw_calls = world_evidence.draw_calls;
+        // #1532: REAL per-frame heap-allocation count via the global CountingAllocator.
+        let allocations = litd_engine::frame_alloc::frame_delta(alloc_start);
+        tracing::debug!(frame_allocations = allocations, draw_calls, "frame budget");
         let stats = FrameStats {
             frame_index: self.frame_index,
             gpu_context_id: self.context.context_id(),
@@ -170,11 +174,11 @@ impl GameRuntimeRenderer {
             height: self.config.height,
             render_graph_passes: self.world_renderer.render_graph_passes(),
             draw_calls,
-            allocations: 0,
+            allocations,
             frame_ns: started.elapsed().as_nanos(),
             clear_color: color_array(CLEAR_COLOR),
             budget: self.budget,
-            budget_ok: self.budget.is_within(draw_calls, 0),
+            budget_ok: self.budget.is_within(draw_calls, allocations),
         };
         Ok((stats, self.info(), world_evidence))
     }

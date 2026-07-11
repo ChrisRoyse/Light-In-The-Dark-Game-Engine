@@ -155,7 +155,8 @@ impl EguiEditorRenderer {
             egui_pixels_per_point: pixels_per_point,
             budget: FrameBudget::default(),
             frame_index: 0,
-            gpu_validation_each_frame: gpu_validation_each_frame_from_env(),
+            gpu_validation_each_frame:
+                crate::main_egui_gpu_validation::gpu_validation_each_frame_from_env(),
         })
     }
 
@@ -244,6 +245,7 @@ impl EguiEditorRenderer {
     > {
         self.sync_window_size()?;
         let started = Instant::now();
+        let alloc_start = litd_engine::frame_alloc::allocation_count();
         let raw_input = self.egui_state.take_egui_input(&self.window);
         let egui_ctx = self.egui_ctx.clone();
         let full_output = egui_ctx.run(raw_input, |ctx| {
@@ -371,6 +373,9 @@ impl EguiEditorRenderer {
 
         self.frame_index += 1;
         let draw_calls = world_evidence.draw_calls + u32::from(!paint_jobs.is_empty());
+        // #1532: REAL per-frame heap-allocation count via the global CountingAllocator.
+        let allocations = litd_engine::frame_alloc::frame_delta(alloc_start);
+        tracing::debug!(frame_allocations = allocations, draw_calls, "frame budget");
         let stats = FrameStats {
             frame_index: self.frame_index,
             gpu_context_id: self.context.context_id(),
@@ -378,11 +383,11 @@ impl EguiEditorRenderer {
             height: self.config.height,
             render_graph_passes: self.render_graph_passes(),
             draw_calls,
-            allocations: 0,
+            allocations,
             frame_ns: started.elapsed().as_nanos(),
             clear_color: color_array(CLEAR_COLOR),
             budget: self.budget,
-            budget_ok: self.budget.is_within(draw_calls, 0),
+            budget_ok: self.budget.is_within(draw_calls, allocations),
         };
         let shell_evidence = self.shell.evidence_for_render_target(
             self.config.width,
@@ -518,24 +523,4 @@ fn target_pixels_per_point(window: &Window, chrome_zoom_factor: f32) -> Result<f
     let pixels_per_point = window.scale_factor() as f32 * chrome_zoom_factor;
     validate_pixels_per_point(pixels_per_point)?;
     Ok(pixels_per_point)
-}
-
-/// #1485 finding 1: per-frame GPU validation is a diagnostics aid, OFF by default so the release
-/// frame never serializes CPU/GPU on a full device drain. Enable by setting
-/// `LITD_EDITOR_GPU_VALIDATION` to `1`/`true` (case-insensitive) — the editor analogue of
-/// litd-game's `--gpu-validation` flag (#1460). Any other value (or unset) keeps it off.
-pub const EDITOR_GPU_VALIDATION_ENV: &str = "LITD_EDITOR_GPU_VALIDATION";
-
-fn gpu_validation_each_frame_from_env() -> bool {
-    // Note: main_egui_renderer is `#[cfg(not(test))]` (it links wgpu/winit), so this cannot carry
-    // a unit test. Finding 1's fix is verified structurally — `cargo build -p litd-editor --bin
-    // litd-editor` compiles the gated release path (no push/pop/poll when the flag is off) — and
-    // the frame-time/GPU-drain profile FSV runs on the RTX box per #1485's FSV gate.
-    match std::env::var(EDITOR_GPU_VALIDATION_ENV) {
-        Ok(value) => {
-            let value = value.trim();
-            value == "1" || value.eq_ignore_ascii_case("true")
-        }
-        Err(_) => false,
-    }
 }
