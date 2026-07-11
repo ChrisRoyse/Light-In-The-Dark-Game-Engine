@@ -182,6 +182,15 @@ $tempDirGate = Join-Path $PSScriptRoot "check-temp-dir-hygiene.ps1"
 Invoke-PowerShellGateStep -Name "temp-dir-hygiene-ratchet" -ScriptPath $tempDirGate
 $totalSteps += 1
 
+# #1465: doc-reference gate. Runs on EVERY gate invocation (fast, git ls-files + regex) so no
+# commit can leave a tracked .md referencing a docs2/docs/prompts path that is not itself
+# GIT-TRACKED (existence on disk does not count - that was the #1465 loss mode). Fix a failure
+# by committing the referenced file or correcting the reference; intentional external refs go
+# in scripts\doc-refs-allowlist.txt.
+$docRefsGate = Join-Path $PSScriptRoot "check-doc-refs.ps1"
+Invoke-PowerShellGateStep -Name "doc-refs" -ScriptPath $docRefsGate
+$totalSteps += 1
+
 if (-not $FormatOnly) {
     $sideStoreGate = Join-Path $PSScriptRoot "check-calyx-side-store-eradication.ps1"
     Invoke-PowerShellGateStep -Name "calyx-side-store-eradication" -ScriptPath $sideStoreGate
