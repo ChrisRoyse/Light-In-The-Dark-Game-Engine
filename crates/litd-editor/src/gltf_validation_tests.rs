@@ -70,7 +70,7 @@ fn real_degenerate_glb_fails_loud_with_source_context() {
 
 #[test]
 fn missing_external_resource_fails_loud() {
-    let path = temp_path("missing-resource");
+    let (_temp_root, path) = temp_path("missing-resource");
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::copy(
         r"C:\code\GameEditor\local-asset-vault\sources\polyhaven\models\mountainside\2k\mountainside_2k.gltf",
@@ -97,7 +97,7 @@ fn missing_external_resource_fails_loud() {
 
 #[test]
 fn invalid_gltf_json_fails_loud() {
-    let path = temp_path("invalid-json");
+    let (_temp_root, path) = temp_path("invalid-json");
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(&path, "{not-json}\n").unwrap();
     println!("edge=invalid_json before_exists={}", path.exists());
@@ -118,7 +118,7 @@ fn invalid_gltf_json_fails_loud() {
 
 #[test]
 fn escaping_dependency_uri_fails_before_import() {
-    let path = temp_path("escaping-dependency");
+    let (_temp_root, path) = temp_path("escaping-dependency");
     let mut text = fs::read_to_string(
         r"C:\code\GameEditor\local-asset-vault\sources\polyhaven\models\mountainside\2k\mountainside_2k.gltf",
     )
@@ -150,7 +150,7 @@ fn escaping_dependency_uri_fails_before_import() {
 
 #[test]
 fn required_extension_fails_loud() {
-    let path = temp_path("required-extension");
+    let (_temp_root, path) = temp_path("required-extension");
     let mut text = fs::read_to_string(
         r"C:\code\GameEditor\local-asset-vault\sources\polyhaven\models\mountainside\2k\mountainside_2k.gltf",
     )
@@ -184,8 +184,11 @@ fn required_extension_fails_loud() {
     fs::remove_file(path).unwrap();
 }
 
-fn temp_path(name: &str) -> PathBuf {
-    std::env::temp_dir()
-        .join("litd-editor-gltf-validation-tests")
-        .join(format!("{name}-{}.gltf", std::process::id()))
+// #1535: own a `TestTempDir` guard for the parent dir so it is removed on Drop. The old raw
+// `env::temp_dir().join("litd-editor-gltf-validation-tests")` parent leaked forever (callers
+// remove the .gltf file but never the dir). Callers MUST bind the returned guard.
+fn temp_path(name: &str) -> (litd_engine::test_temp::TestTempDir, PathBuf) {
+    let root = litd_engine::test_temp::TestTempDir::new(&format!("editor-gltf-validation-{name}"));
+    let path = root.path().join(format!("{name}.gltf"));
+    (root, path)
 }

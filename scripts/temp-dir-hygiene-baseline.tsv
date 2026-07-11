@@ -6,7 +6,6 @@
 crates/litd-editor/examples/asset_constellations_fsv.rs	1
 crates/litd-editor/src/asset_constellations_tests.rs	1
 crates/litd-editor/src/asset_vault_tests.rs	2
-crates/litd-editor/src/gltf_validation_tests.rs	1
 crates/litd-editor/src/localization_tests.rs	1
 crates/litd-editor/src/main_build_identity.rs	3
 crates/litd-editor/src/main_editor_world_creation_tests.rs	1
