@@ -182,6 +182,14 @@ $tempDirGate = Join-Path $PSScriptRoot "check-temp-dir-hygiene.ps1"
 Invoke-PowerShellGateStep -Name "temp-dir-hygiene-ratchet" -ScriptPath $tempDirGate
 $totalSteps += 1
 
+# #1465: doctrine-reference integrity. Runs on EVERY gate invocation (fast, git-only) so no
+# commit can leave a doctrine-cited binding file (prompts/fsv.md, the docs2 handbooks, etc.)
+# untracked -- the exact drift that silently deleted fsv.md while #800 still cited it. Fix a
+# failure by committing the file, or retire the reference in scripts/doctrine-refs-manifest.tsv.
+$doctrineRefsGate = Join-Path $PSScriptRoot "check-doctrine-refs.ps1"
+Invoke-PowerShellGateStep -Name "doctrine-refs-integrity" -ScriptPath $doctrineRefsGate
+$totalSteps += 1
+
 if (-not $FormatOnly) {
     $sideStoreGate = Join-Path $PSScriptRoot "check-calyx-side-store-eradication.ps1"
     Invoke-PowerShellGateStep -Name "calyx-side-store-eradication" -ScriptPath $sideStoreGate
