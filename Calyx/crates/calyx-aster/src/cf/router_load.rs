@@ -6,7 +6,8 @@ use super::ColumnFamily;
 use super::router::CfRouter;
 use crate::sst::level::SstLevel;
 use crate::storage_names::{
-    SstName, classify_sst, ensure_unambiguous_sst_order, parse_cf_dir_name, sst_order_key,
+    SstName, classify_sst, ensure_unambiguous_sst_order, migrate_legacy_flush_names,
+    parse_cf_dir_name, sst_order_key,
 };
 use calyx_core::{CalyxError, Result};
 use std::collections::HashMap;
@@ -39,6 +40,10 @@ impl CfRouter {
                         ))
                     })?;
                 let cf = parse_cf_dir_name(&name)?;
+                // Issue #1138: fold any pre-#1138 legacy `{ordinal:020}.sst`
+                // flush files into the commit-anchored shape before ordering,
+                // so the CF has a single total SST order by construction.
+                migrate_legacy_flush_names(&path)?;
                 by_cf.entry(cf).or_default().extend(list_sst_files(&path)?);
             }
         }
@@ -54,6 +59,9 @@ impl CfRouter {
             for cf in cfs {
                 let cf_dir = cf_root.join(cf.name());
                 if cf_dir.exists() {
+                    // Issue #1138: migrate legacy flush names before ordering
+                    // (see `load_existing`).
+                    migrate_legacy_flush_names(&cf_dir)?;
                     by_cf
                         .entry(*cf)
                         .or_default()

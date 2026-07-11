@@ -42,6 +42,9 @@ use crate::cf::ColumnFamily;
 use calyx_core::{CalyxError, Result, SlotId};
 use std::path::Path;
 
+mod migrate;
+pub use migrate::migrate_legacy_flush_names;
+
 #[cfg(test)]
 mod tests;
 

@@ -120,10 +120,12 @@ fn latest_only_read_prefers_newer_durable_batch_over_older_flush() {
 }
 
 /// A vault whose CF holds legacy flush files with ordinals numerically above
-/// a commit-domain seq must refuse latest-only opens with the typed #1138
-/// error instead of guessing an order.
+/// a commit-domain seq is repaired by the #1138 migration on open: the legacy
+/// `{ordinal:020}.sst` becomes a watermark-0 commit-anchored flush (which
+/// sorts oldest), so the layout has a single total order and the newer durable
+/// batch wins deterministically instead of the open failing closed.
 #[test]
-fn latest_only_open_fails_closed_on_ambiguous_legacy_layout() {
+fn latest_only_open_migrates_ambiguous_legacy_layout_and_serves_newest() {
     let dir = test_dir("ambiguous-legacy");
     let vault = AsterVault::new_durable(&dir, vault_id(), b"salt", VaultOptions::default())
         .expect("open durable");
@@ -142,9 +144,19 @@ fn latest_only_open_fails_closed_on_ambiguous_legacy_layout() {
     )
     .expect("plant legacy flush");
 
-    let error = AsterVault::open(&dir, vault_id(), b"salt", latest_only_options())
-        .expect_err("ambiguous layout must fail closed");
-    assert_eq!(error.code, "CALYX_ASTER_SST_ORDER_AMBIGUOUS");
+    let reader = AsterVault::open(&dir, vault_id(), b"salt", latest_only_options())
+        .expect("legacy layout migrates and opens");
+    // The legacy file was upgraded to the commit-anchored watermark-0 shape.
+    assert!(kv_dir.join("flush-00000000000000000000-0099.sst").exists());
+    assert!(!kv_dir.join("00000000000000000099.sst").exists());
+    // Newest-wins is well-defined: the durable batch (seq 1) beats the
+    // migrated legacy flush (watermark 0, oldest).
+    let got = reader
+        .read_cf_at(reader.snapshot(), ColumnFamily::Kv, b"k")
+        .expect("latest read")
+        .expect("key visible");
+    assert_eq!(got, b"v");
+    drop(reader);
     cleanup(dir);
 }
 
