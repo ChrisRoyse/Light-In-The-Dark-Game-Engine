@@ -164,4 +164,3 @@ fn content_record(
         anchors: Vec::new(),
     })
 }
-

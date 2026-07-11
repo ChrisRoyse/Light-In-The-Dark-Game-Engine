@@ -40,7 +40,6 @@ pub(super) fn build_combat_readback(
     Ok(readback)
 }
 
-
 fn result_payload(readback: &CombatReadback) -> serde_json::Value {
     serde_json::json!({
         "schema": readback.schema,

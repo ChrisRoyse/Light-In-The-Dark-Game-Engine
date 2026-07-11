@@ -2,7 +2,6 @@ use serde_json::json;
 
 use super::{FactionLeaderDecisionReadback, FactionLeaderLoweredEffect};
 
-
 pub(super) fn ledger_payload(readback: &FactionLeaderDecisionReadback) -> serde_json::Value {
     json!({
         "decision_id": readback.decision_id,

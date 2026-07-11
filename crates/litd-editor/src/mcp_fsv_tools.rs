@@ -395,7 +395,10 @@ fn validate_token(field: &str, value: &str) -> Result<(), EngineError> {
 /// path to a huge file cannot OOM/abort the process.
 fn read_fsv_artifact_capped(path: &Path) -> Result<Vec<u8>, EngineError> {
     let metadata = fs::metadata(path).map_err(|error| {
-        invalid_mcp_fsv("artifact.metadata", format!("stat {}: {error}", path.display()))
+        invalid_mcp_fsv(
+            "artifact.metadata",
+            format!("stat {}: {error}", path.display()),
+        )
     })?;
     if metadata.len() > MAX_FSV_ARTIFACT_BYTES {
         tracing::error!(

@@ -94,12 +94,13 @@ pub fn append_mcp_vfx_tool_ledger(
         .map_err(|error| store_error("ledger.read", error))?
     {
         Some(readback) => {
-            let existing: McpVfxToolLedger = serde_json::from_slice(&readback.bytes).map_err(
-                |error| EngineError::SerializationFailed {
-                    format: "mcp-vfx-ledger-json",
-                    reason: format!("parse VFX MCP ledger {}: {error}", path.display()),
-                },
-            )?;
+            let existing: McpVfxToolLedger =
+                serde_json::from_slice(&readback.bytes).map_err(|error| {
+                    EngineError::SerializationFailed {
+                        format: "mcp-vfx-ledger-json",
+                        reason: format!("parse VFX MCP ledger {}: {error}", path.display()),
+                    }
+                })?;
             validate_mcp_vfx_tool_ledger(&existing)?;
             if existing.ledger_id != ledger_id {
                 return Err(store_error(

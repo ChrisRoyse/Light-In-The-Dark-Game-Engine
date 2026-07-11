@@ -33,8 +33,6 @@ pub mod editor_preferences;
 pub mod editor_state_store;
 pub mod fsv_support;
 // Test-only canonical scratch-dir helper shared across the editor test suite (#1520).
-#[cfg(test)]
-mod test_scratch;
 pub mod gltf_asset_import;
 pub mod gltf_validation;
 pub mod history;
@@ -92,6 +90,8 @@ mod terrain_bulk_types;
 pub mod terrain_heightmap;
 pub mod terrain_pathing;
 pub mod terrain_variation;
+#[cfg(test)]
+mod test_scratch;
 pub mod texture_import;
 pub mod tower_defense_fsv;
 pub mod trigger_action_library;

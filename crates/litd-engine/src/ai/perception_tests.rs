@@ -362,7 +362,5 @@ fn issue1486_perception_blocker_grid_area_cap_fails_loud() {
     sense_perception(&ok_snapshot, sim.state_hash())
         .expect("a small blocker must build the occupancy grid and sense without error");
 
-    println!(
-        "ISSUE1486_LOS_GRID area_cap_rejects_10000_cell_blocker=true small_blocker_ok=true"
-    );
+    println!("ISSUE1486_LOS_GRID area_cap_rejects_10000_cell_blocker=true small_blocker_ok=true");
 }

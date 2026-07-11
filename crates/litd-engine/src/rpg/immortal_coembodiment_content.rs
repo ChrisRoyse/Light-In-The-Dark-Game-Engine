@@ -50,4 +50,3 @@ pub fn immortal_coembodiment_content_records(
     })?;
     Ok(vec![record])
 }
-

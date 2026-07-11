@@ -45,7 +45,10 @@ fn issue1489_forced_save_failure_reverts_ui_to_match_disk_and_surfaces_error() {
     copy_dir_all(&vault_dir, &backup);
     fs::remove_dir_all(&vault_dir).unwrap();
     fs::write(&vault_dir, b"not-an-aster-vault").unwrap();
-    assert!(vault_dir.is_file(), "vault path is now a file so writes fail");
+    assert!(
+        vault_dir.is_file(),
+        "vault path is now a file so writes fail"
+    );
 
     // Toggle foliage ON via the real command path. The save fails; the fix keeps the
     // in-memory layer matching disk (save-then-commit) instead of flipping optimistically.

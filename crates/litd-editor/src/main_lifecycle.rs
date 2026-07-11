@@ -256,24 +256,24 @@ fn write_panic_fsv_stats(window_title: &str, build: &BuildIdentity, payload: &st
              editor_process_exit_code=panic_unwinding\n\
              panic_payload={payload:?}\n\
              panic_location={location:?}\n",
-            build.package_version,
-            build.build_git_commit,
-            build.build_git_dirty,
-            build.build_profile,
-            build.build_target,
-            build.build_timestamp_unix_seconds,
-            build.executable_path.display(),
-            build.executable_sha256,
-            build
-                .repo_root
-                .as_ref()
-                .map(|path| path.display().to_string())
-                .unwrap_or_else(|| "not_found".to_string()),
-            build.repo_head_commit.as_deref().unwrap_or("not_found"),
-            build
-                .repo_head_matches_build
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "unknown".to_string()),
+        build.package_version,
+        build.build_git_commit,
+        build.build_git_dirty,
+        build.build_profile,
+        build.build_target,
+        build.build_timestamp_unix_seconds,
+        build.executable_path.display(),
+        build.executable_sha256,
+        build
+            .repo_root
+            .as_ref()
+            .map(|path| path.display().to_string())
+            .unwrap_or_else(|| "not_found".to_string()),
+        build.repo_head_commit.as_deref().unwrap_or("not_found"),
+        build
+            .repo_head_matches_build
+            .map(|value| value.to_string())
+            .unwrap_or_else(|| "unknown".to_string()),
     );
     if let Err(error) = std::fs::write(&path, &contents) {
         // The FSV harness reads this file to distinguish "panicked before a frame
@@ -352,7 +352,9 @@ mod tests {
 
     #[test]
     fn panic_fsv_stats_write_source_of_truth_without_frame_snapshot() {
-        let _guard = FSV_STATS_ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        let _guard = FSV_STATS_ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         let dir =
             std::env::temp_dir().join(format!("litd-editor-panic-fsv-{}", std::process::id()));
         let path = dir.join("stats.txt");
@@ -396,7 +398,9 @@ mod tests {
 
     #[test]
     fn panic_fsv_stats_write_failure_surfaces_on_stderr_and_creates_no_file() {
-        let _guard = FSV_STATS_ENV_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        let _guard = FSV_STATS_ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
         // Point LITD_FSV_STATS at a path whose parent is a regular FILE, so both the
         // directory creation and the write fail with a real IO error -- the exact case
         // that used to be swallowed by `let _ =`. Run this test with `-- --nocapture`
@@ -408,7 +412,10 @@ mod tests {
         let blocker = dir.join("blocker");
         std::fs::write(&blocker, b"not-a-directory").unwrap();
         let path = blocker.join("stats.txt");
-        assert!(blocker.is_file(), "parent must be a file so the write cannot succeed");
+        assert!(
+            blocker.is_file(),
+            "parent must be a file so the write cannot succeed"
+        );
 
         unsafe {
             std::env::set_var("LITD_FSV_STATS", &path);

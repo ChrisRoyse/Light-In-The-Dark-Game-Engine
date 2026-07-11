@@ -40,14 +40,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "id": "issue1453-list",
         "method": TOOLS_LIST_METHOD,
         "params": {}
-    })).unwrap();
+    }))
+    .unwrap();
     ensure_success("tools/list", &list)?;
 
     let paint_call = handle_mcp_loopback_json(call_request(
         "issue1453-paint",
         PAINT_TILES_TOOL,
         paint_args(&document_path, &ledger_path),
-    )).unwrap();
+    ))
+    .unwrap();
     ensure_success("paint tiles tools/call", &paint_call)?;
 
     let physical_readback = read_mcp_world_document(&document_path)?;
@@ -102,7 +104,8 @@ fn edge_unknown_tool(
         "issue1453-unknown-tool",
         "litd.editor.world.not_registered",
         json!({}),
-    )).unwrap();
+    ))
+    .unwrap();
     edge_report(
         "unknown_tool",
         before,
@@ -120,7 +123,8 @@ fn edge_bad_arguments(
         "issue1453-bad-arguments",
         PAINT_TILES_TOOL,
         json!({}),
-    )).unwrap();
+    ))
+    .unwrap();
     edge_report(
         "bad_arguments",
         before,
@@ -139,7 +143,8 @@ fn edge_bad_version(
         "id": "issue1453-bad-version",
         "method": TOOLS_LIST_METHOD,
         "params": {}
-    })).unwrap();
+    }))
+    .unwrap();
     edge_report(
         "bad_jsonrpc_version",
         before,

@@ -5,9 +5,7 @@ use calyx_aster::{
     vault::AsterVault,
     vault::encode,
 };
-use calyx_core::{
-    CxId, LedgerRef, Modality, Panel, SlotId, SlotShape, SlotState, SystemClock,
-};
+use calyx_core::{CxId, LedgerRef, Modality, Panel, SlotId, SlotShape, SlotState, SystemClock};
 use calyx_loom::{
     AgreementDriftTracker, ReactiveEngine, ReactiveRowKind, ReactiveSignalSet, TriggerCondition,
     decode_audit_entry, decode_trigger_fired, reactive_row_key,

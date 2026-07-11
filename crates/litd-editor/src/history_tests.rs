@@ -9,9 +9,7 @@ use crate::{
     play::{PlayCameraConfig, PlayCameraRig},
 };
 use litd_engine::math::{Transform, Vec3};
-use std::{
-    fs,
-};
+use std::fs;
 
 #[test]
 fn selection_copy_and_paste_are_stable() {

@@ -155,4 +155,3 @@ fn escape_fingerprint(readback: &InfernalEscapeReadback) -> serde_json::Value {
         "attempt_sha256": readback.attempt_sha256,
     })
 }
-

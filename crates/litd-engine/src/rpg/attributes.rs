@@ -236,7 +236,6 @@ fn add_i32(lhs: i32, rhs: i32, field: &str, name: &str) -> Result<i32, EngineErr
         })
 }
 
-
 fn result_fingerprint_payload(readback: &AttributeDerivedReadback) -> serde_json::Value {
     serde_json::json!({
         "schema": readback.schema,

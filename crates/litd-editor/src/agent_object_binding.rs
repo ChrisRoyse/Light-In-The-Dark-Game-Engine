@@ -360,7 +360,11 @@ fn validate_args(args: &AgentObjectBindingRunArgs) -> Result<(), EngineError> {
     // primitive outside the project directory. Same policy as `confine_delivery_paths`.
     let project_root = resolve_project_root()?;
     confine_path("state_path", &args.state_path, &project_root)?;
-    confine_path("controller_run_path", &args.controller_run_path, &project_root)?;
+    confine_path(
+        "controller_run_path",
+        &args.controller_run_path,
+        &project_root,
+    )?;
     confine_path("ledger_path", &args.ledger_path, &project_root)?;
     if args.path_max_expansions == 0 {
         return Err(invalid_binding(

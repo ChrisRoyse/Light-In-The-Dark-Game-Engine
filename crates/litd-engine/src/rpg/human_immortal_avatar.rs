@@ -10,15 +10,13 @@ use super::{
     HumanImmortalAvatarCommand, HumanImmortalAvatarCommandKind, HumanImmortalAvatarEffect,
     HumanImmortalAvatarPolicy, HumanImmortalAvatarReadback, HumanImmortalAvatarSession,
     ImmortalCoembodimentReadback, RPG_HUMAN_IMMORTAL_AVATAR_SCHEMA,
-    human_immortal_avatar_support::{
-        audit_ledger_payload, effect_payload, readback_fingerprint,
-    },
-    serialize_sha256,
+    human_immortal_avatar_support::{audit_ledger_payload, effect_payload, readback_fingerprint},
     human_immortal_avatar_validate::{
         human_immortal_avatar_policy_hash, validate_coembodiment,
         validate_human_immortal_avatar_policy, validate_human_immortal_avatar_readback,
         validate_session,
     },
+    serialize_sha256,
 };
 
 pub fn lower_human_immortal_avatar_session(

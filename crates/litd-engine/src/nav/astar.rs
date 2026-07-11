@@ -111,12 +111,11 @@ impl NavIndex {
                 return invalid_config("navmesh.cells", "duplicate cell id in navmesh");
             }
             previous_id = Some(id);
-            cell_id_rank[cell_index] = u32::try_from(rank).map_err(|_| {
-                EngineError::NavInvalidConfig {
+            cell_id_rank[cell_index] =
+                u32::try_from(rank).map_err(|_| EngineError::NavInvalidConfig {
                     field: "navmesh.cells".to_string(),
                     reason: "navmesh has more cells than u32 can rank".to_string(),
-                }
-            })?;
+                })?;
         }
         Ok(Self {
             coord_to_cell,

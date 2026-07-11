@@ -1,5 +1,5 @@
 use litd_engine::fsv_artifacts::env_path;
-use std::{fs};
+use std::fs;
 
 use litd_engine::{
     EngineError,
@@ -147,7 +147,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     Ok(())
 }
-
 
 fn invalid_probe() -> Result<(), EngineError> {
     build_reference_scene_plan(ReferenceSceneSettings {

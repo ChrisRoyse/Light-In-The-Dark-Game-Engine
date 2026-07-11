@@ -181,12 +181,13 @@ pub fn write_mcp_agent_tool_ledger(
         .map_err(|error| store_error("ledger.read", error))?
     {
         Some(readback) => {
-            let existing: McpAgentToolLedger = serde_json::from_slice(&readback.bytes).map_err(
-                |error| EngineError::SerializationFailed {
-                    format: "mcp-agent-ledger-json",
-                    reason: format!("parse agent ledger {}: {error}", path.display()),
-                },
-            )?;
+            let existing: McpAgentToolLedger =
+                serde_json::from_slice(&readback.bytes).map_err(|error| {
+                    EngineError::SerializationFailed {
+                        format: "mcp-agent-ledger-json",
+                        reason: format!("parse agent ledger {}: {error}", path.display()),
+                    }
+                })?;
             validate_mcp_agent_tool_ledger(&existing)?;
             if existing.ledger_id != ledger_id {
                 return Err(store_error(
@@ -203,8 +204,7 @@ pub fn write_mcp_agent_tool_ledger(
             schema: MCP_AGENT_LEDGER_SCHEMA.to_string(),
             issue: 924,
             ledger_id,
-            source_of_truth: "Calyx Aster MCP agent tool ledger row + agent state row"
-                .to_string(),
+            source_of_truth: "Calyx Aster MCP agent tool ledger row + agent state row".to_string(),
             record_count: 0,
             records: Vec::new(),
         },

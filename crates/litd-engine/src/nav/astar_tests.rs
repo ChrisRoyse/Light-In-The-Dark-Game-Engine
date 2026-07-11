@@ -345,8 +345,14 @@ fn issue1486_navindex_verifies_once_and_preserves_determinism_fsv() {
         let via_index = find_path_with_index(&navmesh, &index, query).unwrap();
         let via_budget = find_path_with_budget(&navmesh, query).unwrap();
         let via_budget_again = find_path_with_budget(&navmesh, query).unwrap();
-        assert_eq!(via_index, via_budget, "prebuilt-index path must equal the one-off path");
-        assert_eq!(via_budget, via_budget_again, "repeated query must be byte-identical");
+        assert_eq!(
+            via_index, via_budget,
+            "prebuilt-index path must equal the one-off path"
+        );
+        assert_eq!(
+            via_budget, via_budget_again,
+            "repeated query must be byte-identical"
+        );
     }
 
     // (a) Verify + index happen ONCE (at NavIndex::build), NOT per query. Corrupt the

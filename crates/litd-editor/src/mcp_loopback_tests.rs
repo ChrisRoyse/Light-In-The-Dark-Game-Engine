@@ -26,7 +26,8 @@ fn loopback_lists_callable_tools_and_executes_real_world_mutation() {
         "id": "issue1453-list",
         "method": TOOLS_LIST_METHOD,
         "params": {}
-    })).unwrap();
+    }))
+    .unwrap();
     assert!(list.error.is_none(), "{list:?}");
     let list_result = list.result.as_ref().unwrap();
     let registry = default_mcp_tool_registry().unwrap();
@@ -56,7 +57,8 @@ fn loopback_lists_callable_tools_and_executes_real_world_mutation() {
             "name": PAINT_TILES_TOOL,
             "arguments": paint_args(&document_path, &ledger_path)
         }
-    })).unwrap();
+    }))
+    .unwrap();
     assert!(call.error.is_none(), "{call:?}");
     assert_eq!(call.result.as_ref().unwrap()["isError"], false);
     assert_eq!(
@@ -94,7 +96,8 @@ fn loopback_edges_fail_closed_without_domain_writes() {
             "name": "litd.editor.world.not_registered",
             "arguments": {}
         }
-    })).unwrap();
+    }))
+    .unwrap();
     let after_unknown = world_state(&document_path, &ledger_path);
     println!(
         "issue1453 unknown before={before_unknown} after={after_unknown} response={unknown:?}"
@@ -111,7 +114,8 @@ fn loopback_edges_fail_closed_without_domain_writes() {
             "name": PAINT_TILES_TOOL,
             "arguments": {}
         }
-    })).unwrap();
+    }))
+    .unwrap();
     let after_bad_args = world_state(&document_path, &ledger_path);
     println!(
         "issue1453 bad_args before={before_bad_args} after={after_bad_args} response={bad_args:?}"
@@ -124,7 +128,8 @@ fn loopback_edges_fail_closed_without_domain_writes() {
         "id": "issue1453-bad-version",
         "method": TOOLS_LIST_METHOD,
         "params": {}
-    })).unwrap();
+    }))
+    .unwrap();
     assert_eq!(bad_version.error.unwrap().code, -32600);
 }
 

@@ -79,7 +79,10 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 /// against that canonical form. Shared here to replace ~9 identical private
 /// copies across litd-engine/litd-editor (#1491).
 pub fn is_sha256_hex(value: &str) -> bool {
-    value.len() == 64 && value.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 pub fn to_stable_ron<T: Serialize>(value: &T) -> Result<String, ron::Error> {

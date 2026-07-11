@@ -1,4 +1,3 @@
-
 use calyx_core::{Anchor, AnchorKind, AnchorValue};
 use serde_json::{Value, json};
 
@@ -251,7 +250,13 @@ fn calyx_agent_runtime_invalid_inputs_fail_loud() {
     }
 }
 
-fn content_store(label: &str) -> (EngineCalyxContentStore, EngineCalyxDatabase, crate::test_temp::TestTempDir) {
+fn content_store(
+    label: &str,
+) -> (
+    EngineCalyxContentStore,
+    EngineCalyxDatabase,
+    crate::test_temp::TestTempDir,
+) {
     let vault_dir = unique_vault_dir(label);
     let database =
         EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();

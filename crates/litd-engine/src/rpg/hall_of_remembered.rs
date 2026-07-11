@@ -154,4 +154,3 @@ fn readback_fingerprint(readback: &HallMemorialReadback) -> serde_json::Value {
         "tributes_sha256": readback.tributes_sha256,
     })
 }
-

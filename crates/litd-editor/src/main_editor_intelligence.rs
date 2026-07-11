@@ -318,9 +318,11 @@ mod tests {
         let deck = test_deck();
         let writeback = write_editor_intelligence_surface_deck(&root, &root, &deck).unwrap();
 
-        let runtime =
-            EditorIntelligenceUiRuntime::from_env_values(Some(root.to_path_buf()), Some(deck.deck_id))
-                .unwrap();
+        let runtime = EditorIntelligenceUiRuntime::from_env_values(
+            Some(root.to_path_buf()),
+            Some(deck.deck_id),
+        )
+        .unwrap();
         let evidence = runtime.evidence();
 
         assert_eq!(evidence.status, "loaded");

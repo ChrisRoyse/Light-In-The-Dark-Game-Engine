@@ -61,6 +61,9 @@ mod main_editor_panels;
 mod main_editor_persistence;
 #[path = "main_editor_play.rs"]
 mod main_editor_play;
+#[cfg(test)]
+#[path = "main_editor_save_failure_fsv_tests.rs"]
+mod main_editor_save_failure_fsv_tests;
 #[path = "main_editor_shell_stats.rs"]
 mod main_editor_shell_stats;
 #[path = "main_editor_status.rs"]
@@ -68,9 +71,6 @@ mod main_editor_status;
 #[cfg(test)]
 #[path = "main_editor_test_scenes.rs"]
 mod main_editor_test_scenes;
-#[cfg(test)]
-#[path = "main_editor_save_failure_fsv_tests.rs"]
-mod main_editor_save_failure_fsv_tests;
 #[path = "main_editor_top_bar.rs"]
 mod main_editor_top_bar;
 #[path = "main_editor_triggers.rs"]

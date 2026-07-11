@@ -1,5 +1,5 @@
 use litd_engine::fsv_artifacts::env_path;
-use std::{fs};
+use std::fs;
 
 use litd_engine::calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes};
 use serde_json::json;
@@ -113,4 +113,3 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     Ok(())
 }
-

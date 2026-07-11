@@ -118,4 +118,3 @@ fn content_record(
 fn applies_hidden_debt(cost_kind: InfernalAccessCostKind) -> bool {
     !matches!(cost_kind, InfernalAccessCostKind::CindermarkTrialScar)
 }
-

@@ -115,12 +115,16 @@ pub fn write_mcp_object_tool_ledger(
     let store = McpObjectAsterStore::new(path);
     let mut records = match store.read_latest_ledger_bytes_optional()? {
         Some(read) => {
-            let existing: McpObjectToolLedger = serde_json::from_slice(&read.bytes).map_err(
-                |error| EngineError::SerializationFailed {
-                    format: "mcp-object-ledger-aster",
-                    reason: format!("parse object MCP ledger from Aster {}: {error}", path.display()),
-                },
-            )?;
+            let existing: McpObjectToolLedger =
+                serde_json::from_slice(&read.bytes).map_err(|error| {
+                    EngineError::SerializationFailed {
+                        format: "mcp-object-ledger-aster",
+                        reason: format!(
+                            "parse object MCP ledger from Aster {}: {error}",
+                            path.display()
+                        ),
+                    }
+                })?;
             validate_mcp_object_tool_ledger(&existing)?;
             if existing.ledger_id != ledger_id {
                 return Err(store_error(

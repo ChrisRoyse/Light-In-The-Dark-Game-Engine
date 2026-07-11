@@ -229,12 +229,13 @@ pub fn write_mcp_harness_ledger(
         .map_err(|error| store_error("ledger.read", error))?
     {
         Some(readback) => {
-            let existing: McpHarnessLedger = serde_json::from_slice(&readback.bytes).map_err(
-                |error| EngineError::SerializationFailed {
-                    format: "mcp-harness-ledger-json",
-                    reason: format!("parse harness ledger {}: {error}", path.display()),
-                },
-            )?;
+            let existing: McpHarnessLedger =
+                serde_json::from_slice(&readback.bytes).map_err(|error| {
+                    EngineError::SerializationFailed {
+                        format: "mcp-harness-ledger-json",
+                        reason: format!("parse harness ledger {}: {error}", path.display()),
+                    }
+                })?;
             validate_mcp_harness_ledger(&existing)?;
             if existing.ledger_id != ledger_id {
                 return Err(store_error(

@@ -332,8 +332,7 @@ fn validate_tags(field: &str, tags: &[String]) -> Result<(), EngineError> {
 }
 
 fn validate_sha256(field: &str, value: &str) -> Result<(), EngineError> {
-    if !litd_hash::is_sha256_hex(value)
-    {
+    if !litd_hash::is_sha256_hex(value) {
         return invalid_sprite_billboard(field, "sha256 must be 64 lowercase hex characters");
     }
     Ok(())

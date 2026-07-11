@@ -7,8 +7,8 @@ use super::{
     HumanImmortalAvatarReadback, HumanImmortalAvatarSession, ImmortalCoembodimentReadback,
     RPG_HUMAN_IMMORTAL_AVATAR_SCHEMA, RPG_IMMORTAL_COEMBODIMENT_SCHEMA,
     human_immortal_avatar_support::{
-        audit_ledger_payload, effect_payload, invalid, readback_fingerprint,
-        validate_display, validate_hash, validate_ref, validate_text, validate_token,
+        audit_ledger_payload, effect_payload, invalid, readback_fingerprint, validate_display,
+        validate_hash, validate_ref, validate_text, validate_token,
     },
     serialize_sha256,
 };

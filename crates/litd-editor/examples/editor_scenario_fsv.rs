@@ -186,7 +186,6 @@ fn edge_long_recommended_players(base: &ScenarioWorldInfo) -> String {
     candidate.validate().unwrap_err().code().to_string()
 }
 
-
 fn write_text(path: &PathBuf, text: &str) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;

@@ -186,7 +186,6 @@ fn label(entity: Entity, label: &str) -> EntityLabel {
     }
 }
 
-
 fn calyx_object_paths() -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
     let paths = match env::var("LITD_EDITOR_PANELS_CALYX_OBJECTS") {
         Ok(value) => value.split(';').map(PathBuf::from).collect(),

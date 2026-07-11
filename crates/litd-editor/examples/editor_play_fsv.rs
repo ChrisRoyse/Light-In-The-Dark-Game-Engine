@@ -168,7 +168,6 @@ fn fixture_document(revision: &str, x: f32) -> Result<EditorDocument, EngineErro
     Ok(document)
 }
 
-
 fn write_text(path: &PathBuf, text: &str) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;

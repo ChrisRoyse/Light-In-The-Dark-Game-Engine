@@ -50,8 +50,11 @@ fn issue1490_publish_commits_catalog_last_cross_store_atomicity_fsv() {
     fs::write(&thumbnail_path, PNG_1X1_RGBA).unwrap();
 
     // Save the project so a packageable document exists.
-    call_mcp_project_tool(NEW_OPEN_SAVE_TOOL, save_args(&state_path, &ledger_path, &project_path))
-        .unwrap();
+    call_mcp_project_tool(
+        NEW_OPEN_SAVE_TOOL,
+        save_args(&state_path, &ledger_path, &project_path),
+    )
+    .unwrap();
 
     // ---- Phase A: injected catalog-write failure (real IO error) ----
     // Place a regular file where the catalog Aster vault DIRECTORY must be created.
@@ -107,7 +110,10 @@ fn issue1490_publish_commits_catalog_last_cross_store_atomicity_fsv() {
         ),
     )
     .unwrap();
-    assert_eq!(recover.state_readback.published_count, 1, "no duplicate published game");
+    assert_eq!(
+        recover.state_readback.published_count, 1,
+        "no duplicate published game"
+    );
     assert_eq!(recover.state_readback.package_count, 1);
 
     // ---- Full-state cross-store consistency after recovery ----
@@ -116,12 +122,24 @@ fn issue1490_publish_commits_catalog_last_cross_store_atomicity_fsv() {
     let package_bytes = fs::read(&package_path).unwrap();
     let package_sha256 = sha256_hex(&package_bytes);
 
-    assert_eq!(catalog_final.catalog.entry_count, 1, "catalog holds exactly one entry");
+    assert_eq!(
+        catalog_final.catalog.entry_count, 1,
+        "catalog holds exactly one entry"
+    );
     let catalog_entry = &catalog_final.catalog.entries[0];
     let state_entry = &state_final.state.published_games[0];
-    assert_eq!(catalog_entry, state_entry, "catalog entry must equal the state entry");
-    assert_eq!(catalog_entry.publish_id, published_id, "same game as the half-published one");
-    assert_eq!(state_entry.package_sha256, package_sha256, "state references the real package bytes");
+    assert_eq!(
+        catalog_entry, state_entry,
+        "catalog entry must equal the state entry"
+    );
+    assert_eq!(
+        catalog_entry.publish_id, published_id,
+        "same game as the half-published one"
+    );
+    assert_eq!(
+        state_entry.package_sha256, package_sha256,
+        "state references the real package bytes"
+    );
     assert_eq!(state_final.state.packages[0].package_sha256, package_sha256);
 
     // Invariant proven directly: every publish_id in the catalog is present in state.
@@ -237,7 +255,12 @@ fn fixture_document() -> EditorDocument {
     let mut document =
         EditorDocument::new("calyx://world/issue1490-project", "issue1490-rev-1").unwrap();
     document
-        .upsert_object(EditorObject::new("world", "World", None, Transform::IDENTITY))
+        .upsert_object(EditorObject::new(
+            "world",
+            "World",
+            None,
+            Transform::IDENTITY,
+        ))
         .unwrap();
     document
         .upsert_object(

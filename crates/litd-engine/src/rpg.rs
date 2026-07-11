@@ -275,7 +275,9 @@ pub use withering_raid_path_types::*;
 /// The success path is byte-for-byte identical to the removed copies
 /// (`serde_json::to_vec` → `litd_hash::sha256_hex`), so all existing hashes are
 /// preserved.
-pub(crate) fn serialize_sha256<T: serde::Serialize>(value: &T) -> Result<String, crate::EngineError> {
+pub(crate) fn serialize_sha256<T: serde::Serialize>(
+    value: &T,
+) -> Result<String, crate::EngineError> {
     serde_json::to_vec(value)
         .map(|bytes| litd_hash::sha256_hex(&bytes))
         .map_err(|error| crate::EngineError::SerializationFailed {

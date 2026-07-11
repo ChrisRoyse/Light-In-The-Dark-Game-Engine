@@ -1,6 +1,4 @@
-use std::{
-    collections::BTreeMap,
-};
+use std::collections::BTreeMap;
 
 use calyx_assay::MIN_ASSAY_SAMPLES;
 use calyx_core::{Anchor, AnchorKind, AnchorValue};

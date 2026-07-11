@@ -249,7 +249,6 @@ fn ward() -> WardPolicy {
     }
 }
 
-
 fn write_text(path: &PathBuf, text: &str) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;

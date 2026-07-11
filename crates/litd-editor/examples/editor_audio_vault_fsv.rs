@@ -398,7 +398,6 @@ fn stable_hash_sha256(bytes: &[u8]) -> String {
     litd_hash::sha256_hex(bytes)
 }
 
-
 fn write_text(path: &Path, text: &str) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;

@@ -1,5 +1,5 @@
 use litd_engine::fsv_artifacts::env_path;
-use std::{fs};
+use std::fs;
 
 use litd_engine::{
     EngineError,
@@ -111,7 +111,6 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     );
     Ok(())
 }
-
 
 async fn invalid_probe() -> Result<(), EngineError> {
     render_reference_scene_gpu(ReferenceSceneSettings {

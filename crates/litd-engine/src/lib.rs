@@ -280,12 +280,7 @@ mod presentation_tests;
 /// Engine version, sourced from this crate's Cargo manifest.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-use std::{
-    env, fs,
-    fs::OpenOptions,
-    path::PathBuf,
-    sync::Mutex,
-};
+use std::{env, fs, fs::OpenOptions, path::PathBuf, sync::Mutex};
 
 /// Initialize structured console logging for command-line FSV tools.
 pub fn init_logging() {
@@ -414,7 +409,10 @@ mod issue1492_log_path_tests {
         );
         // The regression guard: the default must be absolute, never the old
         // CWD-relative tmp\logs path.
-        assert!(path.is_absolute(), "default log path must be absolute: {path:?}");
+        assert!(
+            path.is_absolute(),
+            "default log path must be absolute: {path:?}"
+        );
         assert!(
             !path.starts_with("tmp"),
             "default must not be the old CWD-relative tmp/logs path: {path:?}"
@@ -437,7 +435,10 @@ mod issue1492_log_path_tests {
         let err = resolve_log_file_path("litd-editor", None, None)
             .expect_err("must fail loud, not fall back to cwd");
         let msg = format!("{err}");
-        assert!(msg.contains("LOCALAPPDATA"), "error names the missing var: {msg}");
+        assert!(
+            msg.contains("LOCALAPPDATA"),
+            "error names the missing var: {msg}"
+        );
     }
 
     #[test]

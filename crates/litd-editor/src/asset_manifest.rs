@@ -306,8 +306,7 @@ fn validate_record_matches_product(
 }
 
 fn validate_sha256(field: &'static str, value: &str) -> Result<(), EngineError> {
-    if litd_hash::is_sha256_hex(value)
-    {
+    if litd_hash::is_sha256_hex(value) {
         return Ok(());
     }
     asset_manifest_error(field, "expected lowercase SHA-256 hex")

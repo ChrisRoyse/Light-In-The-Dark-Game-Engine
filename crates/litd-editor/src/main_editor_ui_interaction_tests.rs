@@ -5,12 +5,11 @@ use super::*;
 /// `evidence().state_path`). The shell state is an Aster vault directory, not a flat
 /// file, so `fs::read_to_string` on it fails with PermissionDenied (#1489).
 fn read_shell_state_json(vault_dir: &str) -> serde_json::Value {
-    let bytes = litd_editor::editor_state_store::EditorStateStore::new(std::path::PathBuf::from(
-        vault_dir,
-    ))
-    .read_shell_state()
-    .expect("read shell state from Aster vault")
-    .expect("shell state must exist in the Aster vault");
+    let bytes =
+        litd_editor::editor_state_store::EditorStateStore::new(std::path::PathBuf::from(vault_dir))
+            .read_shell_state()
+            .expect("read shell state from Aster vault")
+            .expect("shell state must exist in the Aster vault");
     serde_json::from_slice(&bytes).expect("shell state must parse as JSON")
 }
 
@@ -122,8 +121,7 @@ fn content_browser_asset_drop_persists_world_record_and_evidence() {
     )
     .unwrap()
     .expect("world record must exist in the Aster vault");
-    let record =
-        litd_editor::world_creation::parse_world_record(&record_readback.bytes).unwrap();
+    let record = litd_editor::world_creation::parse_world_record(&record_readback.bytes).unwrap();
     let state_json = serde_json::to_value(&record).unwrap();
     let state_text = serde_json::to_string(&state_json).unwrap();
     let shell_stats = format_shell_stats(&evidence);

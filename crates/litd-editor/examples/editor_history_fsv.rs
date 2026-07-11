@@ -413,7 +413,6 @@ fn read_document(path: &PathBuf) -> Result<EditorDocument, Box<dyn std::error::E
     Ok(document)
 }
 
-
 fn write_text(path: &PathBuf, text: &str) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;

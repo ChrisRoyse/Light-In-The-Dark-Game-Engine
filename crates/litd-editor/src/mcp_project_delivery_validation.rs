@@ -75,7 +75,11 @@ pub fn confine_delivery_paths(
         Path::new(&args.install_manifest_path),
         root,
     )?;
-    confine_path("install_root_path", Path::new(&args.install_root_path), root)?;
+    confine_path(
+        "install_root_path",
+        Path::new(&args.install_root_path),
+        root,
+    )?;
     Ok(())
 }
 
@@ -242,8 +246,7 @@ pub fn content_address_sha256(content_address: &str) -> Result<String, EngineErr
 }
 
 pub fn validate_sha256_hex(value: &str) -> Result<(), EngineError> {
-    if !litd_hash::is_sha256_hex(value)
-    {
+    if !litd_hash::is_sha256_hex(value) {
         return Err(delivery_error(
             "sha256",
             "SHA-256 must be 64 lowercase hex characters",

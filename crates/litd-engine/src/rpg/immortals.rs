@@ -1,5 +1,5 @@
-use litd_hash::sha256_hex;
 use super::serialize_sha256;
+use litd_hash::sha256_hex;
 use serde_json::json;
 
 use crate::{
@@ -302,7 +302,6 @@ fn possession_order(
         SimOrderKind::SetVelocity(velocity),
     ))
 }
-
 
 fn ledger_payload(readback: &ImmortalDecisionReadback) -> serde_json::Value {
     json!({

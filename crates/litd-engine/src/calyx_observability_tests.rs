@@ -1,4 +1,3 @@
-
 use crate::{
     calyx_observability::{
         EngineCalyxObservabilityError, EngineCalyxObservabilityPolicy, EngineTelemetryEvent,

@@ -6,8 +6,8 @@ use crate::{
     EngineError,
     math::{Fixed, FixedVec3},
     nav::{
-        BakedNavMesh, NavAvoidanceAgent, NavAvoidanceResolution, NavCellCoord, NavPath,
-        NavIndex, NavPathQuery, find_path_with_index, resolve_local_avoidance,
+        BakedNavMesh, NavAvoidanceAgent, NavAvoidanceResolution, NavCellCoord, NavIndex, NavPath,
+        NavPathQuery, find_path_with_index, resolve_local_avoidance,
     },
     sim::SimBodyId,
     sim_order::{SimOrder, SimOrderKind, SimOrderSource},

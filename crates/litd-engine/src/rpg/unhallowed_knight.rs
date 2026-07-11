@@ -266,4 +266,3 @@ fn action_fingerprint(readback: &SoulWeaponActionReadback) -> serde_json::Value 
         "state_sha256": readback.state_sha256,
     })
 }
-

@@ -519,10 +519,8 @@ mod confinement_tests {
     fn temp_root(label: &str) -> PathBuf {
         // Confinement roots must be canonical (resolve_project_root canonicalizes),
         // so canonicalize the created directory before use.
-        let root = std::env::temp_dir().join(format!(
-            "litd-confine-{label}-{}",
-            std::process::id()
-        ));
+        let root =
+            std::env::temp_dir().join(format!("litd-confine-{label}-{}", std::process::id()));
         if root.exists() {
             fs::remove_dir_all(&root).unwrap();
         }
@@ -549,7 +547,10 @@ mod confinement_tests {
         let root = temp_root("in-root-new");
         // install_root_path/publish_id/pkg.json — the leaf and its parents do not
         // exist yet; confinement must still accept it because no `..` escapes root.
-        let target = root.join("installed").join("pub-1").join("game.litdgame.json");
+        let target = root
+            .join("installed")
+            .join("pub-1")
+            .join("game.litdgame.json");
         let confined = confine_path("install_root_path", &target, &root).unwrap();
         assert!(confined.starts_with(&root));
     }

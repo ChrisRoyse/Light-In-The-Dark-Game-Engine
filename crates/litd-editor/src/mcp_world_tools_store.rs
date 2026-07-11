@@ -166,30 +166,30 @@ pub fn write_mcp_world_tool_ledger(
     let ledger_id = ledger_id.into();
     // Append to the existing ledger instead of overwriting it (#1521, same fix as #1490):
     // read the current records, reject a ledger_id mismatch, push the new record, rebuild.
-    let mut records = match read_calyx_json_bytes(&world_ledger_spec(path))
-        .map_err(|error| store_error("ledger.read", error))?
-    {
-        Some(readback) => {
-            let existing: McpWorldToolLedger = serde_json::from_slice(&readback.bytes).map_err(
-                |error| EngineError::SerializationFailed {
-                    format: "mcp-world-ledger-json",
-                    reason: format!("parse world MCP ledger {}: {error}", path.display()),
-                },
-            )?;
-            validate_mcp_world_tool_ledger(&existing)?;
-            if existing.ledger_id != ledger_id {
-                return Err(store_error(
-                    "ledger.ledger_id",
-                    format!(
-                        "ledger_id mismatch: existing {}, requested {ledger_id}",
-                        existing.ledger_id
-                    ),
-                ));
+    let mut records =
+        match read_calyx_json_bytes(&world_ledger_spec(path))
+            .map_err(|error| store_error("ledger.read", error))?
+        {
+            Some(readback) => {
+                let existing: McpWorldToolLedger = serde_json::from_slice(&readback.bytes)
+                    .map_err(|error| EngineError::SerializationFailed {
+                        format: "mcp-world-ledger-json",
+                        reason: format!("parse world MCP ledger {}: {error}", path.display()),
+                    })?;
+                validate_mcp_world_tool_ledger(&existing)?;
+                if existing.ledger_id != ledger_id {
+                    return Err(store_error(
+                        "ledger.ledger_id",
+                        format!(
+                            "ledger_id mismatch: existing {}, requested {ledger_id}",
+                            existing.ledger_id
+                        ),
+                    ));
+                }
+                existing.records
             }
-            existing.records
-        }
-        None => Vec::new(),
-    };
+            None => Vec::new(),
+        };
     records.push(record);
     let ledger = build_mcp_world_tool_ledger(ledger_id, records)?;
     let bytes =

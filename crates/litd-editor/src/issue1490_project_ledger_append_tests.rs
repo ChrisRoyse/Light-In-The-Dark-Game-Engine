@@ -30,7 +30,11 @@ fn issue1490_project_tool_ledger_appends_across_writes_fsv() {
     assert!(!ledger_path.exists());
 
     // --- Happy path: first write -> depth 1 ---
-    let record_a = project_record("issue1490-request-a", "new_open_save", "project.ashen_reach");
+    let record_a = project_record(
+        "issue1490-request-a",
+        "new_open_save",
+        "project.ashen_reach",
+    );
     let write_a = write_mcp_project_tool_ledger(&ledger_path, LEDGER_ID, record_a.clone()).unwrap();
     let read_a = read_mcp_project_tool_ledger(&ledger_path).unwrap();
     assert_eq!(read_a.sha256, write_a.sha256);
@@ -40,15 +44,25 @@ fn issue1490_project_tool_ledger_appends_across_writes_fsv() {
     assert_eq!(read_a.ledger.ledger_id, LEDGER_ID);
 
     // --- Happy path: second write to the SAME row -> depth 2, appended in order ---
-    let record_b = project_record("issue1490-request-b", "package_litdgame", "package.ashen_reach");
+    let record_b = project_record(
+        "issue1490-request-b",
+        "package_litdgame",
+        "package.ashen_reach",
+    );
     let write_b = write_mcp_project_tool_ledger(&ledger_path, LEDGER_ID, record_b.clone()).unwrap();
     let read_b = read_mcp_project_tool_ledger(&ledger_path).unwrap();
     assert_eq!(read_b.sha256, write_b.sha256);
     // The append is the whole point: overwrite would leave this at 1.
     assert_eq!(read_b.ledger.record_count, 2);
     assert_eq!(read_b.ledger.records.len(), 2);
-    assert_eq!(read_b.ledger.records[0], record_a, "first record must survive the second write");
-    assert_eq!(read_b.ledger.records[1], record_b, "second record must be appended after the first");
+    assert_eq!(
+        read_b.ledger.records[0], record_a,
+        "first record must survive the second write"
+    );
+    assert_eq!(
+        read_b.ledger.records[1], record_b,
+        "second record must be appended after the first"
+    );
     // Content actually changed on disk between the two writes.
     assert_ne!(read_a.sha256, read_b.sha256);
 
@@ -57,21 +71,37 @@ fn issue1490_project_tool_ledger_appends_across_writes_fsv() {
     let mismatch = write_mcp_project_tool_ledger(
         &ledger_path,
         "issue1490-different-ledger",
-        project_record("issue1490-request-c", "publish_litdgame", "publish.ashen_reach"),
+        project_record(
+            "issue1490-request-c",
+            "publish_litdgame",
+            "publish.ashen_reach",
+        ),
     );
     let mismatch_err = mismatch.unwrap_err().report();
     let after_mismatch = read_mcp_project_tool_ledger(&ledger_path).unwrap();
-    assert_eq!(after_mismatch.ledger.record_count, 2, "mismatch must not append");
-    assert_eq!(after_mismatch.sha256, sha_before_edges, "mismatch must not mutate the row");
+    assert_eq!(
+        after_mismatch.ledger.record_count, 2,
+        "mismatch must not append"
+    );
+    assert_eq!(
+        after_mismatch.sha256, sha_before_edges,
+        "mismatch must not mutate the row"
+    );
 
     // --- Edge 2: invalid record (empty affected_ids) is rejected, store unchanged ---
-    let mut bad_record =
-        project_record("issue1490-request-d", "new_open_save", "project.ashen_reach");
+    let mut bad_record = project_record(
+        "issue1490-request-d",
+        "new_open_save",
+        "project.ashen_reach",
+    );
     bad_record.affected_ids.clear();
     let invalid_record = write_mcp_project_tool_ledger(&ledger_path, LEDGER_ID, bad_record);
     let invalid_record_err = invalid_record.unwrap_err().report();
     let after_invalid_record = read_mcp_project_tool_ledger(&ledger_path).unwrap();
-    assert_eq!(after_invalid_record.ledger.record_count, 2, "invalid record must not append");
+    assert_eq!(
+        after_invalid_record.ledger.record_count, 2,
+        "invalid record must not append"
+    );
     assert_eq!(after_invalid_record.sha256, sha_before_edges);
 
     // --- Edge 3: invalid ledger_id (newline) is rejected on a fresh row ---
@@ -79,10 +109,17 @@ fn issue1490_project_tool_ledger_appends_across_writes_fsv() {
     let invalid_id = write_mcp_project_tool_ledger(
         &fresh_path,
         "bad\nledger",
-        project_record("issue1490-request-e", "new_open_save", "project.ashen_reach"),
+        project_record(
+            "issue1490-request-e",
+            "new_open_save",
+            "project.ashen_reach",
+        ),
     );
     let invalid_id_err = invalid_id.unwrap_err().report();
-    assert!(!fresh_path.exists(), "invalid ledger_id must not create a row");
+    assert!(
+        !fresh_path.exists(),
+        "invalid ledger_id must not create a row"
+    );
 
     let after = file_state(&ledger_path);
     let report = json!({
@@ -126,7 +163,12 @@ fn issue1490_project_tool_ledger_appends_across_writes_fsv() {
         readback.sha256,
         read_a.sha256,
         read_b.sha256,
-        read_b.ledger.records.iter().map(|r| r.request_id.clone()).collect::<Vec<_>>(),
+        read_b
+            .ledger
+            .records
+            .iter()
+            .map(|r| r.request_id.clone())
+            .collect::<Vec<_>>(),
     );
 }
 

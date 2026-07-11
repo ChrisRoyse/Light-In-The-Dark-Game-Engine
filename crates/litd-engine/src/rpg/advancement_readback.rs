@@ -122,7 +122,6 @@ fn study_points_for_level(level: u16, class_id: &str, rules: &AdvancementRules) 
         .sum()
 }
 
-
 fn result_payload(readback: &AdvancementReadback) -> serde_json::Value {
     serde_json::json!({
         "schema": readback.schema,

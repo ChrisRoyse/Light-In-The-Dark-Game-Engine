@@ -118,7 +118,6 @@ impl ReadbackTotals {
     }
 }
 
-
 fn result_fingerprint_payload(readback: &AbilityCatalogReadback) -> serde_json::Value {
     serde_json::json!({
         "schema": readback.schema,

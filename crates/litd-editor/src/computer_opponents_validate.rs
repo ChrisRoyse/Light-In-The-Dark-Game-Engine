@@ -38,7 +38,11 @@ pub(crate) fn validate_runtime_args(args: &ComputerOpponentRuntimeArgs) -> Resul
     // (#1518): runtime reads `state_path` and writes `controller_run_path` + `ledger_path`.
     let project_root = resolve_project_root()?;
     confine_path("state_path", &args.state_path, &project_root)?;
-    confine_path("controller_run_path", &args.controller_run_path, &project_root)?;
+    confine_path(
+        "controller_run_path",
+        &args.controller_run_path,
+        &project_root,
+    )?;
     confine_path("ledger_path", &args.ledger_path, &project_root)?;
     validate_opponents(&args.opponents)?;
     if args.objects.is_empty() {

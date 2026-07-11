@@ -329,7 +329,6 @@ fn clamp_summary(clamps: &[litd_editor::scenario_availability::ClampedUpgradeLev
         .join("|")
 }
 
-
 fn player_one(record: &ScenarioAvailabilityRecord) -> &PlayerAvailabilityOverrides {
     record
         .player_overrides

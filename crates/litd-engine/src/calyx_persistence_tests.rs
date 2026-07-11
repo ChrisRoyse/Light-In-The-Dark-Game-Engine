@@ -1,6 +1,4 @@
-use std::{
-    fs,
-};
+use std::fs;
 
 use serde_json::json;
 

@@ -369,4 +369,3 @@ fn invalid<T>(field: impl Into<String>, reason: impl std::fmt::Display) -> Resul
         reason: reason.to_string(),
     })
 }
-

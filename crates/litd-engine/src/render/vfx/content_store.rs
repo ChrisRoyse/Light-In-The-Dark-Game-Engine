@@ -397,8 +397,7 @@ fn digest_sha256(digest: &str) -> Result<String, EngineError> {
 }
 
 fn validate_sha256_hex(value: &str) -> Result<(), EngineError> {
-    if !litd_hash::is_sha256_hex(value)
-    {
+    if !litd_hash::is_sha256_hex(value) {
         return invalid_vfx("content_store.sha256", "SHA-256 must be 64 lowercase hex");
     }
     Ok(())

@@ -108,8 +108,16 @@ fn issue1158_deliver_litdgame_source_of_truth_fsv() {
                 materialized.display()
             )
         });
-        assert_eq!(bytes.len() as u64, declared_len, "materialized {rel} byte count");
-        assert_eq!(sha256_hex(&bytes), declared_sha, "materialized {rel} sha256");
+        assert_eq!(
+            bytes.len() as u64,
+            declared_len,
+            "materialized {rel} byte count"
+        );
+        assert_eq!(
+            sha256_hex(&bytes),
+            declared_sha,
+            "materialized {rel} sha256"
+        );
         println!(
             "issue1513 co-located asset {} bytes={} sha256={} VERIFIED",
             rel,
@@ -197,15 +205,16 @@ fn issue1487_delivery_paths_confined_to_project_root() {
     let package_sha256 = content_sha256(&content_address);
 
     // --- EDGE 1: absolute install_root_path OUTSIDE the workspace root ---
-    let escape_root = std::env::temp_dir().join(format!(
-        "litd-issue1487-escape-{}",
-        std::process::id()
-    ));
+    let escape_root =
+        std::env::temp_dir().join(format!("litd-issue1487-escape-{}", std::process::id()));
     if escape_root.exists() {
         fs::remove_dir_all(&escape_root).unwrap();
     }
     // Source of truth BEFORE: escape target absent, state not yet delivered.
-    assert!(!escape_root.exists(), "precondition: escape root must not exist");
+    assert!(
+        !escape_root.exists(),
+        "precondition: escape root must not exist"
+    );
     let before_state = read_mcp_project_state(&paths.state_path)
         .map(|readback| readback.state.update_count)
         .unwrap_or(0);
@@ -272,7 +281,8 @@ fn issue1487_delivery_paths_confined_to_project_root() {
     );
     assert_eq!(installed_record.installed_package_sha256, package_sha256);
     assert!(
-        PathBuf::from(&installed_record.installed_package_path).starts_with(&paths.install_root_path),
+        PathBuf::from(&installed_record.installed_package_path)
+            .starts_with(&paths.install_root_path),
         "in-root install must land under install_root_path"
     );
 }

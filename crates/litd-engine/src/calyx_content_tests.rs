@@ -1,6 +1,4 @@
-use std::{
-    path::PathBuf,
-};
+use std::path::PathBuf;
 
 use calyx_assay::MIN_ASSAY_SAMPLES;
 use calyx_core::{

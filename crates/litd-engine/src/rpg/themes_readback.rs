@@ -267,7 +267,6 @@ fn component(
     }
 }
 
-
 fn catalog_payload(readback: &ThemeCatalogReadback) -> serde_json::Value {
     serde_json::json!({
         "schema": readback.schema,

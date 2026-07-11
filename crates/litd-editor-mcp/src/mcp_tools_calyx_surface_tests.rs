@@ -295,5 +295,8 @@ fn issue1461_source_server_is_built_once_per_thread() {
         std::rc::Rc::ptr_eq(&first, &second),
         "source_server() must return the cached instance, not a freshly registered server"
     );
-    assert!(first.tool_count() > 0, "the cached server must have registered tools");
+    assert!(
+        first.tool_count() > 0,
+        "the cached server must have registered tools"
+    );
 }

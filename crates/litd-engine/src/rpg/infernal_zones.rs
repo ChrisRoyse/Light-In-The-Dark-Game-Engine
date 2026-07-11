@@ -420,4 +420,3 @@ fn invalid_error(field: impl Into<String>, reason: impl std::fmt::Display) -> En
         reason: reason.to_string(),
     }
 }
-

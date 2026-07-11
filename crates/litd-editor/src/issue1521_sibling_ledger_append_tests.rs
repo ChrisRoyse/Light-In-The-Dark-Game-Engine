@@ -42,8 +42,14 @@ fn issue1521_agent_ledger_appends_across_writes_fsv() {
     let write_b = write_mcp_agent_tool_ledger(&ledger_path, LEDGER_ID, record_b.clone()).unwrap();
     let read_b = read_mcp_agent_tool_ledger(&ledger_path).unwrap();
     assert_eq!(read_b.sha256, write_b.sha256);
-    assert_eq!(read_b.ledger.record_count, 2, "second write must APPEND, not overwrite");
-    assert_eq!(read_b.ledger.records[0], record_a, "first record must survive the second write");
+    assert_eq!(
+        read_b.ledger.record_count, 2,
+        "second write must APPEND, not overwrite"
+    );
+    assert_eq!(
+        read_b.ledger.records[0], record_a,
+        "first record must survive the second write"
+    );
     assert_eq!(read_b.ledger.records[1], record_b);
     assert_ne!(read_a.sha256, read_b.sha256);
 
@@ -63,7 +69,9 @@ fn issue1521_agent_ledger_appends_across_writes_fsv() {
     // Edge: invalid record (empty affected_ids) is rejected, row unchanged.
     let mut bad = agent_record("issue1521-agent-d", "bind_agent", "agent.delta");
     bad.affected_ids.clear();
-    let invalid = write_mcp_agent_tool_ledger(&ledger_path, LEDGER_ID, bad).unwrap_err().report();
+    let invalid = write_mcp_agent_tool_ledger(&ledger_path, LEDGER_ID, bad)
+        .unwrap_err()
+        .report();
     let after_invalid = read_mcp_agent_tool_ledger(&ledger_path).unwrap();
     assert_eq!(after_invalid.ledger.record_count, 2);
     assert_eq!(after_invalid.sha256, sha_before_edges);
@@ -90,7 +98,10 @@ fn issue1521_agent_ledger_appends_across_writes_fsv() {
     let readback = run.write_report(&report).unwrap();
     println!(
         "ISSUE1521_AGENT_APPEND_FSV path={} depth1_sha={} depth2_sha={} count={} wal_a={} wal_b={}",
-        readback.path.display(), read_a.sha256, read_b.sha256, read_b.ledger.record_count,
+        readback.path.display(),
+        read_a.sha256,
+        read_b.sha256,
+        read_b.ledger.record_count,
         wal_ids.get("issue1521-agent-a").copied().unwrap_or(0),
         wal_ids.get("issue1521-agent-b").copied().unwrap_or(0),
     );
@@ -115,7 +126,10 @@ fn issue1521_object_ledger_appends_across_writes_fsv() {
     let write_b = write_mcp_object_tool_ledger(&ledger_path, LEDGER_ID, record_b.clone()).unwrap();
     let read_b = read_mcp_object_tool_ledger(&ledger_path).unwrap();
     assert_eq!(read_b.sha256, write_b.sha256);
-    assert_eq!(read_b.ledger.record_count, 2, "second write must APPEND via read_latest_ledger_bytes_optional");
+    assert_eq!(
+        read_b.ledger.record_count, 2,
+        "second write must APPEND via read_latest_ledger_bytes_optional"
+    );
     assert_eq!(read_b.ledger.records[0], record_a);
     assert_eq!(read_b.ledger.records[1], record_b);
 
@@ -135,7 +149,9 @@ fn issue1521_object_ledger_appends_across_writes_fsv() {
     // Edge: invalid record (empty affected_object_ids) rejected, row unchanged.
     let mut bad = object_record("issue1521-object-d", "object.delta");
     bad.affected_object_ids.clear();
-    let invalid = write_mcp_object_tool_ledger(&ledger_path, LEDGER_ID, bad).unwrap_err().report();
+    let invalid = write_mcp_object_tool_ledger(&ledger_path, LEDGER_ID, bad)
+        .unwrap_err()
+        .report();
     let after_invalid = read_mcp_object_tool_ledger(&ledger_path).unwrap();
     assert_eq!(after_invalid.ledger.record_count, 2);
     assert_eq!(after_invalid.sha256, sha_before_edges);
@@ -161,7 +177,10 @@ fn issue1521_object_ledger_appends_across_writes_fsv() {
     let readback = run.write_report(&report).unwrap();
     println!(
         "ISSUE1521_OBJECT_APPEND_FSV path={} depth1_sha={} depth2_sha={} count={} wal_a={} wal_b={}",
-        readback.path.display(), read_a.sha256, read_b.sha256, read_b.ledger.record_count,
+        readback.path.display(),
+        read_a.sha256,
+        read_b.sha256,
+        read_b.ledger.record_count,
         wal_ids.get("issue1521-object-a").copied().unwrap_or(0),
         wal_ids.get("issue1521-object-b").copied().unwrap_or(0),
     );
@@ -210,7 +229,10 @@ fn object_record(request_id: &str, affected_id: &str) -> McpObjectToolRecord {
 
 /// Count how many times each expected request id physically appears in the durable WAL
 /// files under the Aster vault directory (source-of-truth check, not just the readback).
-fn wal_request_ids(vault_dir: &std::path::Path, ids: &[&str]) -> std::collections::BTreeMap<String, usize> {
+fn wal_request_ids(
+    vault_dir: &std::path::Path,
+    ids: &[&str],
+) -> std::collections::BTreeMap<String, usize> {
     let mut counts = std::collections::BTreeMap::new();
     let mut stack = vec![vault_dir.to_path_buf()];
     let mut blob = Vec::new();

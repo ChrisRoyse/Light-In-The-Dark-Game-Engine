@@ -279,7 +279,11 @@ mod issue1514_tests {
         // A real canonical digest (lowercase, as sha256_hex always emits).
         let digest = litd_hash::sha256_hex(b"object-micro-agent-model");
         assert_eq!(digest.len(), 64);
-        assert!(digest.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
+        assert!(
+            digest
+                .bytes()
+                .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        );
         // Canonical lowercase is accepted.
         assert!(
             validate_sha256(&digest).is_ok(),
