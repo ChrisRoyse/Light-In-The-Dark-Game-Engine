@@ -5,7 +5,7 @@ use crate::{
         run_issue1148_performance_quality_harness, validate_quality_scale,
         workstation_performance_target,
     },
-    render::FrameBudget,
+    render::{FrameBudget, MAX_FRAME_ALLOCATIONS},
 };
 
 #[test]
@@ -23,6 +23,33 @@ fn quality_scale_defaults_to_ultra_and_is_monotonic() {
     assert_eq!(ultra.target_fps, 120);
     assert_eq!(FrameBudget::default().max_draw_calls, ULTRA_MAX_DRAW_CALLS);
     assert_eq!(ultra.frame_budget().max_draw_calls, ULTRA_MAX_DRAW_CALLS);
+}
+
+#[test]
+fn every_quality_tier_frame_budget_uses_the_real_allocation_ceiling() {
+    // #1532 residual: `frame_budget()` hardcoded `max_allocations: 0` for every quality tier.
+    // While `FrameStats.allocations` was itself hardcoded `0`, `0 <= 0` was a decorative
+    // false-green; once #1532 fed the REAL per-frame allocation delta, a `0` ceiling here made
+    // `budget_ok` FALSE on EVERY `--quality` game frame (measured ~163 allocs/frame at quality
+    // low >> 0) — a false-RED regression on the shipping min-spec path. Every tier must now
+    // share the same real, failable ceiling as `FrameBudget::default()`.
+    for tier in GraphicsQualityTier::ordered() {
+        let budget = tier.settings().frame_budget();
+        assert_eq!(
+            budget.max_allocations, MAX_FRAME_ALLOCATIONS,
+            "{tier:?} frame_budget must use the real allocation ceiling, not 0"
+        );
+        // A realistic steady-state frame (quality-low measured ~163 allocs) stays green...
+        assert!(
+            budget.is_within(1, 163),
+            "{tier:?} legit steady-state frame must pass the allocation budget"
+        );
+        // ...but a real per-frame allocation runaway above the ceiling trips it (failable).
+        assert!(
+            !budget.is_within(1, MAX_FRAME_ALLOCATIONS + 1),
+            "{tier:?} allocation budget must be able to go red"
+        );
+    }
 }
 
 #[test]

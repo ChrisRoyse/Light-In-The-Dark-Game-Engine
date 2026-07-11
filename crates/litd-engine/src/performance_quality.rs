@@ -137,7 +137,16 @@ impl GraphicsQualitySettings {
     pub const fn frame_budget(self) -> FrameBudget {
         FrameBudget {
             max_draw_calls: self.max_draw_calls_per_frame,
-            max_allocations: 0,
+            // #1532: use the SAME real per-frame allocation ceiling as `FrameBudget::default()`
+            // (measured MAX_FRAME_ALLOCATIONS) instead of the old hardcoded `0`. While allocations
+            // were hardcoded `0` at every frame site, `0 <= 0` was a decorative false-green; once
+            // #1532 fed the REAL per-frame allocation delta into `FrameStats.allocations`, a `0`
+            // ceiling here made `budget_ok` FALSE on EVERY `--quality` game frame (measured ~163
+            // allocs/frame at quality low >> 0) — a false-RED regression on the shipping min-spec
+            // path. The default budget and every quality tier now share one real, failable ceiling.
+            // Per-tier allocation budgets can follow if/when real min-spec measurements justify
+            // them (#1470); until then a single measured ceiling is the honest, non-fabricated value.
+            max_allocations: crate::render::MAX_FRAME_ALLOCATIONS,
         }
     }
 }
