@@ -131,17 +131,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err(format!("report readback mismatch at {}", report_path.display()).into());
     }
     let report_readback = fsv_run.record_json_file(&report_path)?;
+    // document_path and every *_ledger path are Calyx Aster VAULT DIRECTORIES, not files
+    // (the world tools persist via write_calyx_json_bytes(vault_dir: path)). Hashing them
+    // with fs::read would open a directory, which on Windows fails with `Os error 5,
+    // PermissionDenied` (#1529). Use the SHA-256 the store computed over the canonical
+    // stored bytes — the real source of truth — read back through the store instead.
+    let document_sha256 = read_mcp_world_document(&document_path)?.sha256;
     println!(
         "issue918 mcp_world_tools_fsv report={} report_sha256={} document_sha256={} paint_ledger_sha256={} bulk_ledger_sha256={} place_ledger_sha256={} starts_ledger_sha256={}",
         report_path.display(),
         report_readback.sha256,
-        sha256_file(&document_path)?,
-        sha256_file(&paint_ledger)?,
-        sha256_file(&bulk_ledger)?,
-        sha256_file(&place_ledger)?,
-        sha256_file(&starts_ledger)?,
+        document_sha256,
+        ledger_sha256(&paint, "paint")?,
+        ledger_sha256(&bulk, "bulk")?,
+        ledger_sha256(&place, "place")?,
+        ledger_sha256(&starts, "starts")?,
     );
     Ok(())
+}
+
+/// Pull the store-computed ledger SHA-256 out of a tool call output. The ledger, like the
+/// world document, lives in a Calyx Aster vault directory, so the canonical hash is the
+/// one the store returned over the stored bytes — never `fs::read` of the vault path.
+/// Fails loud (naming which tool) if a mutating call returned no ledger readback.
+fn ledger_sha256(
+    output: &litd_editor::mcp_world_tools::McpWorldToolCallOutput,
+    label: &str,
+) -> Result<String, Box<dyn std::error::Error>> {
+    Ok(output
+        .ledger_readback
+        .as_ref()
+        .ok_or_else(|| format!("{label} tool call returned no ledger readback"))?
+        .sha256
+        .clone())
 }
 
 fn edge_empty_brush(
@@ -311,8 +333,4 @@ where
     T: Serialize + DeserializeOwned,
 {
     Ok(serde_json::from_slice(&serde_json::to_vec_pretty(value)?)?)
-}
-
-fn sha256_file(path: &std::path::Path) -> Result<String, Box<dyn std::error::Error>> {
-    Ok(litd_hash::sha256_hex(&fs::read(path)?))
 }

@@ -134,14 +134,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err(format!("report readback mismatch at {}", report_path.display()).into());
     }
     let report_readback = fsv_run.record_json_file(&report_path)?;
+    // document_path and every *_ledger path are Calyx Aster VAULT DIRECTORIES, not files.
+    // Hashing them with fs::read would open a directory, which on Windows fails with
+    // `Os error 5, PermissionDenied` (#1529). Use the SHA-256 the store computed over the
+    // canonical stored bytes — read the document back through the store, and take each
+    // ledger hash from its tool call readback.
+    let document_sha256 = read_mcp_object_document(&document_path)?.sha256;
     println!(
         "issue919 mcp_object_tools_fsv report={} report_sha256={} document_sha256={} copy_ledger_sha256={} delta_ledger_sha256={} gameplay_ledger_sha256={}",
         report_path.display(),
         report_readback.sha256,
-        sha256_file(&document_path)?,
-        sha256_file(&copy_ledger)?,
-        sha256_file(&delta_ledger)?,
-        sha256_file(&gameplay_ledger)?,
+        document_sha256,
+        ledger_sha256(&copy, "copy")?,
+        ledger_sha256(&delta, "delta")?,
+        ledger_sha256(&gameplay, "gameplay")?,
     );
     Ok(())
 }
@@ -295,6 +301,18 @@ where
     Ok(serde_json::from_slice(&serde_json::to_vec_pretty(value)?)?)
 }
 
-fn sha256_file(path: &std::path::Path) -> Result<String, Box<dyn std::error::Error>> {
-    Ok(litd_hash::sha256_hex(&fs::read(path)?))
+/// Pull the store-computed ledger SHA-256 out of a tool call output. The ledger, like the
+/// object document, lives in a Calyx Aster vault directory, so the canonical hash is the
+/// one the store returned over the stored bytes — never `fs::read` of the vault path.
+/// Fails loud (naming which tool) if a mutating call returned no ledger readback.
+fn ledger_sha256(
+    output: &litd_editor::mcp_object_tools::McpObjectToolCallOutput,
+    label: &str,
+) -> Result<String, Box<dyn std::error::Error>> {
+    Ok(output
+        .ledger_readback
+        .as_ref()
+        .ok_or_else(|| format!("{label} tool call returned no ledger readback"))?
+        .sha256
+        .clone())
 }
