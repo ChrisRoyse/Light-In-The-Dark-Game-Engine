@@ -8,6 +8,7 @@ const SHA_A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 #[test]
 fn issue925_asset_mcp_tools_generate_prepare_budget_and_read_real_state() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue925_mcp_asset_tools", "unit").unwrap();
     reset_root(&root);
@@ -72,7 +73,83 @@ fn issue925_asset_mcp_tools_generate_prepare_budget_and_read_real_state() {
 }
 
 #[test]
+fn issue1518_asset_tool_rejects_out_of_root_paths_without_writing() {
+    // #1518 confinement close gate for the asset family: a poisoned state_path outside the
+    // project root (absolute-escape) and a ..-traversal ledger_path are both rejected at
+    // confine_tool_paths BEFORE load_or_create_mcp_asset_state (which would otherwise create
+    // state_path) or any ledger write, leaving the filesystem untouched.
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue1518_mcp_asset_tools", "confine").unwrap();
+    reset_root(&root);
+    let ledger_path = root.join("issue1518-asset-ledger.json");
+
+    // --- EDGE 1: absolute state_path OUTSIDE the workspace root ---
+    let escape_dir =
+        std::env::temp_dir().join(format!("litd-issue1518-asset-{}", std::process::id()));
+    if escape_dir.exists() {
+        fs::remove_dir_all(&escape_dir).unwrap();
+    }
+    let escape_state = escape_dir.join("asset-state.json");
+    let escape_error = call_mcp_asset_tool(
+        GENERATE_IMPORT_ASSET_TOOL,
+        json!({
+            "state_path": escape_state,
+            "ledger_path": ledger_path,
+            "state_id": "issue1518-asset-state",
+            "ledger_id": "issue1518-asset-ledger",
+            "request_id": "issue1518-escape",
+            "requested_by": "litd-editor-issue1518-test",
+            "asset": sample_asset()
+        }),
+    )
+    .unwrap_err()
+    .to_string();
+    println!("issue1518 asset absolute-escape rejected: {escape_error}");
+    assert!(
+        escape_error.contains("outside the project root"),
+        "expected outside-root rejection, got: {escape_error}"
+    );
+    assert!(
+        !escape_dir.exists(),
+        "confinement breach: asset tool created {} outside the project root",
+        escape_dir.display()
+    );
+
+    // --- EDGE 2: ..-traversal ledger_path ---
+    let traversal_error = call_mcp_asset_tool(
+        GENERATE_IMPORT_ASSET_TOOL,
+        json!({
+            "state_path": root.join("asset-state.json"),
+            "ledger_path": "issue1518-led/../../litd-issue1518-asset-traversal",
+            "state_id": "issue1518-asset-state",
+            "ledger_id": "issue1518-asset-ledger",
+            "request_id": "issue1518-traversal",
+            "requested_by": "litd-editor-issue1518-test",
+            "asset": sample_asset()
+        }),
+    )
+    .unwrap_err()
+    .to_string();
+    println!("issue1518 asset traversal rejected: {traversal_error}");
+    assert!(
+        traversal_error.contains("parent-directory"),
+        "expected traversal rejection, got: {traversal_error}"
+    );
+    assert!(
+        !Path::new("../litd-issue1518-asset-traversal").exists(),
+        "confinement breach: traversal created a directory outside the workspace"
+    );
+    // The traversal was rejected before state_path was touched: no asset-state.json written.
+    assert!(
+        !root.join("asset-state.json").exists(),
+        "confinement breach: state written despite a rejected ledger_path"
+    );
+}
+
+#[test]
 fn issue925_asset_mcp_tools_edges_fail_closed_without_writing() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue925_mcp_asset_tools", "edges").unwrap();
     reset_root(&root);

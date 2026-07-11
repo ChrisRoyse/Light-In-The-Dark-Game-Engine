@@ -70,6 +70,12 @@ fn generate_import_asset(
 ) -> Result<McpAssetToolCallOutput, EngineError> {
     validate_mutating_route(&route)?;
     let args: GenerateImportAssetArgs = parse_args(GENERATE_IMPORT_ASSET_TOOL, arguments)?;
+    // #1518: confine both write sinks to the project root BEFORE load_or_create (which can
+    // create state_path) or any other fs effect.
+    crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths(&[
+        ("state_path", &args.state_path),
+        ("ledger_path", &args.ledger_path),
+    ])?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     validate_asset(&args.asset)?;
     let mut state = load_or_create_mcp_asset_state(&args.state_path, &args.state_id)?;
@@ -98,6 +104,11 @@ fn rig_texture_animate(
 ) -> Result<McpAssetToolCallOutput, EngineError> {
     validate_mutating_route(&route)?;
     let args: RigTextureAnimateArgs = parse_args(RIG_TEXTURE_ANIMATE_TOOL, arguments)?;
+    // #1518: confine both write sinks to the project root before any fs effect.
+    crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths(&[
+        ("state_path", &args.state_path),
+        ("ledger_path", &args.ledger_path),
+    ])?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     let mut state = load_or_create_mcp_asset_state(&args.state_path, &args.state_id)?;
     validate_preparation(&state, &args.preparation)?;
@@ -126,6 +137,11 @@ fn conform_ingest_budget(
 ) -> Result<McpAssetToolCallOutput, EngineError> {
     validate_mutating_route(&route)?;
     let args: ConformIngestBudgetArgs = parse_args(CONFORM_INGEST_BUDGET_TOOL, arguments)?;
+    // #1518: confine both write sinks to the project root before any fs effect.
+    crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths(&[
+        ("state_path", &args.state_path),
+        ("ledger_path", &args.ledger_path),
+    ])?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     let mut state = load_or_create_mcp_asset_state(&args.state_path, &args.state_id)?;
     validate_budget(&state, &args.budget)?;
@@ -153,6 +169,11 @@ fn read_assets(
     arguments: Value,
 ) -> Result<McpAssetToolCallOutput, EngineError> {
     let args: ReadAssetsArgs = parse_args(READ_ASSETS_TOOL, arguments)?;
+    // #1518: confine the read path to the project root before reading from disk.
+    crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths(&[(
+        "state_path",
+        &args.state_path,
+    )])?;
     let state_readback = read_mcp_asset_state(&args.state_path)?;
     Ok(output(
         route,
