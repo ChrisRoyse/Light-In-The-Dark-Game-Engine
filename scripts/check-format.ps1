@@ -174,6 +174,14 @@ $lineCountGate = Join-Path $PSScriptRoot "check-line-count.ps1"
 Invoke-PowerShellGateStep -Name "line-count-ratchet" -ScriptPath $lineCountGate
 $totalSteps += 1
 
+# #1535: raw std::env::temp_dir() ratchet. Runs on EVERY gate invocation (fast, grep-only) so no
+# commit can add a new uncleaned temp-dir helper (which leaks %TEMP%/litd-* dirs forever). Fix a
+# failure by using litd_engine::test_temp::TestTempDir, then run
+# scripts\check-temp-dir-hygiene.ps1 -Update to re-baseline.
+$tempDirGate = Join-Path $PSScriptRoot "check-temp-dir-hygiene.ps1"
+Invoke-PowerShellGateStep -Name "temp-dir-hygiene-ratchet" -ScriptPath $tempDirGate
+$totalSteps += 1
+
 if (-not $FormatOnly) {
     $sideStoreGate = Join-Path $PSScriptRoot "check-calyx-side-store-eradication.ps1"
     Invoke-PowerShellGateStep -Name "calyx-side-store-eradication" -ScriptPath $sideStoreGate

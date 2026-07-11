@@ -1,0 +1,56 @@
+﻿# Raw env::temp_dir() ratchet baseline (#1535). One row per .rs file still calling raw
+# std::env::temp_dir() (test_temp.rs, the sanctioned TestTempDir home, is excluded). Format:
+# <repo-relative-path>\t<occurrence_count>. The gate (scripts/check-temp-dir-hygiene.ps1)
+# fails if a NON-listed file gains a call, or a LISTED file's count GROWS. When a file is
+# migrated to TestTempDir (0 calls), DELETE its row to lock the win. Goal: empty (#1535).
+crates/litd-editor/examples/asset_constellations_fsv.rs	1
+crates/litd-editor/src/asset_constellations_tests.rs	1
+crates/litd-editor/src/asset_vault_tests.rs	2
+crates/litd-editor/src/gltf_validation_tests.rs	1
+crates/litd-editor/src/localization_tests.rs	1
+crates/litd-editor/src/main_build_identity.rs	3
+crates/litd-editor/src/main_editor_world_creation_tests.rs	1
+crates/litd-editor/src/main_fsv_tests.rs	1
+crates/litd-editor/src/main_lifecycle.rs	2
+crates/litd-editor/src/mcp_asset_tools_tests.rs	1
+crates/litd-editor/src/mcp_editor_session_tools_tests.rs	1
+crates/litd-editor/src/mcp_harness_tools_tests.rs	1
+crates/litd-editor/src/mcp_object_tools_tests.rs	1
+crates/litd-editor/src/mcp_project_content_trust_tests.rs	1
+crates/litd-editor/src/mcp_project_delivery_tests.rs	1
+crates/litd-editor/src/mcp_project_tools_path_confinement.rs	1
+crates/litd-editor/src/mcp_project_tools_tests.rs	2
+crates/litd-editor/src/mcp_story_tools_tests.rs	1
+crates/litd-editor/src/mcp_trigger_tools_tests.rs	1
+crates/litd-editor/src/semantic_authoring_ops_tests.rs	1
+crates/litd-editor/src/sound_editor_audio_tests.rs	1
+crates/litd-editor/src/sound_editor_tests.rs	2
+crates/litd-editor/src/temporal_content_tests.rs	1
+crates/litd-editor/src/wayfinding_authoring_tests.rs	1
+crates/litd-editor/src/world_creation_tests.rs	1
+crates/litd-editor/src/world_graph_navigation_tests.rs	1
+crates/litd-engine/src/render/editor_world_visual_preset_tests.rs	1
+crates/litd-engine/src/rpg/abilities_tests.rs	1
+crates/litd-engine/src/rpg/advancement_tests.rs	1
+crates/litd-engine/src/rpg/attributes_tests.rs	1
+crates/litd-engine/src/rpg/authored_content_tests.rs	1
+crates/litd-engine/src/rpg/combat_tests.rs	1
+crates/litd-engine/src/rpg/faction_leaders_tests.rs	1
+crates/litd-engine/src/rpg/hall_of_remembered_tests.rs	1
+crates/litd-engine/src/rpg/human_immortal_avatar_tests.rs	1
+crates/litd-engine/src/rpg/immortal_coembodiment_tests.rs	1
+crates/litd-engine/src/rpg/immortals_tests.rs	1
+crates/litd-engine/src/rpg/infernal_access_tests.rs	1
+crates/litd-engine/src/rpg/infernal_attrition_tests.rs	1
+crates/litd-engine/src/rpg/infernal_boss_agents_tests.rs	1
+crates/litd-engine/src/rpg/infernal_deeps_tests.rs	1
+crates/litd-engine/src/rpg/infernal_relic_vaults_tests.rs	1
+crates/litd-engine/src/rpg/infernal_zones_tests.rs	1
+crates/litd-engine/src/rpg/map_access_tests.rs	1
+crates/litd-engine/src/rpg/mortality_tests.rs	1
+crates/litd-engine/src/rpg/race_specs_tests.rs	1
+crates/litd-engine/src/rpg/skilled_rewards_tests.rs	1
+crates/litd-engine/src/rpg/themes_tests.rs	1
+crates/litd-engine/src/rpg/undeath_tests.rs	1
+crates/litd-engine/src/rpg/unhallowed_knight_tests.rs	1
+crates/litd-engine/src/rpg/withering_raid_path_tests.rs	1
