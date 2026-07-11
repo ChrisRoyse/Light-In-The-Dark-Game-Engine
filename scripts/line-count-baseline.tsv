@@ -24,7 +24,6 @@ crates/litd-editor/src/mcp_project_delivery_store.rs	522
 crates/litd-editor/src/mcp_project_delivery_tests.rs	500
 crates/litd-editor/src/mcp_project_moderation_validation.rs	513
 crates/litd-editor/src/mcp_project_tools_tests.rs	650
-crates/litd-editor/src/mcp_project_tools_validation.rs	687
 crates/litd-editor/src/mcp_project_tools.rs	563
 crates/litd-editor/src/mcp_trigger_tools_store.rs	535
 crates/litd-editor/src/mcp_trigger_tools_tests.rs	564
