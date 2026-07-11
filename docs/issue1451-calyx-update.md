@@ -25,7 +25,7 @@ Date: 2026-07-08
 - `cargo test -p litd-editor-mcp --features calyx-live-calls calyx_surface -- --nocapture` passed: 10 passed, 0 failed.
 - `cargo test -p litd-editor structured_capability_coverage -- --nocapture` passed: 5 passed, 0 failed.
 - `cargo test -p litd-editor mcp_object_tools -- --nocapture` passed: 3 passed, 0 failed.
-- `cargo run -p litd-editor --example issue1390_editor_reactive_notifications_fsv` passed and produced source-of-truth Aster readback.
+- `cargo run -p litd-editor --features fsv --example issue1390_editor_reactive_notifications_fsv` passed and produced source-of-truth Aster readback.
 - `scripts/check-format.ps1` passed: `FORMAT_GATE_OK all_steps=26`.
 - `cargo check -p litd-engine --lib` passed.
 - `cargo check --manifest-path Calyx\Cargo.toml -p calyx-cli` passed for the final `9167683b02a12cc8492c99547df3b42ca4e8fbb3` import.

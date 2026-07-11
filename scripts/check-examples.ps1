@@ -47,9 +47,30 @@ foreach ($pkg in $examplePackages) {
         Write-Host "skip $pkg (no examples/ dir)"
         continue
     }
-    $count = @(Get-ChildItem -LiteralPath $exDir -Filter *.rs -File -ErrorAction SilentlyContinue).Count
-    Write-Host "== cargo check --examples -p $pkg  ($count example files) =="
-    $cargoArgs = @("check", "--examples", "--manifest-path", $manifest, "-p", $pkg)
+    $exampleFiles = @(Get-ChildItem -LiteralPath $exDir -Filter *.rs -File -ErrorAction SilentlyContinue)
+    $count = $exampleFiles.Count
+
+    # Coverage lint (#1497): every example file MUST be declared as an [[example]] block that is
+    # gated behind the `fsv` feature. With autoexamples=false a file without a block is an
+    # invisible target (never compiled, silently rots); a block without required-features=["fsv"]
+    # would leak back into the routine test gate. Fail loud on either drift.
+    $pkgManifest = Join-Path $repoRoot "crates\$pkg\Cargo.toml"
+    $manifestText = Get-Content -LiteralPath $pkgManifest -Raw
+    $gatedExamples = [System.Collections.Generic.HashSet[string]]::new()
+    foreach ($block in ($manifestText -split '(?m)^\[\[example\]\]')) {
+        $nameMatch = [regex]::Match($block, '(?m)^\s*name\s*=\s*"([^"]+)"')
+        if (-not $nameMatch.Success) { continue }
+        if ($block -match 'required-features\s*=\s*\[\s*"fsv"\s*\]') {
+            [void]$gatedExamples.Add($nameMatch.Groups[1].Value)
+        }
+    }
+    $ungated = @($exampleFiles | Where-Object { -not $gatedExamples.Contains($_.BaseName) } | ForEach-Object { $_.Name })
+    if ($ungated.Count -gt 0) {
+        throw "EXAMPLE_NOT_GATED ($pkg): these example files lack an [[example]] block with required-features=[""fsv""] in crates/$pkg/Cargo.toml: $($ungated -join ', ')"
+    }
+
+    Write-Host "== cargo check --features fsv --examples -p $pkg  ($count example files, all gated) =="
+    $cargoArgs = @("check", "--features", "fsv", "--examples", "--manifest-path", $manifest, "-p", $pkg)
     if ($TargetDir) { $cargoArgs += @("--target-dir", $TargetDir) }
     & cargo @cargoArgs
     if ($LASTEXITCODE -ne 0) { $failed += $pkg }

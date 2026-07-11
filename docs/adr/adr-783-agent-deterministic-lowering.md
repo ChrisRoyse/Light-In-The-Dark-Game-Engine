@@ -52,7 +52,7 @@ server/order valve.
 Run:
 
 ```powershell
-cargo run --locked -p litd-engine --example issue783_agent_lowering_boundary_fsv --quiet
+cargo run --locked -p litd-engine --features fsv --example issue783_agent_lowering_boundary_fsv --quiet
 ```
 
 The run writes `target/fsv/issue783_agent_lowering_boundary/runs/<run>/manual-fsv-report.json`

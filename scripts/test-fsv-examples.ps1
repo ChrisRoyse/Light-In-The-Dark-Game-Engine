@@ -40,6 +40,10 @@ if ($Package -eq "litd-engine") {
 $args = @{
     Package = $Package
     Examples = $examples
+    # FSV example binaries are gated behind the `fsv` feature (#1497) so routine `cargo test`
+    # gates never build them; the example gate must opt back in or every --example resolves to
+    # "no such target".
+    Features = @("fsv")
     FsvRoot = $effectiveFsvRoot
     TargetDir = $effectiveTargetDir
     TestTimeoutSeconds = $TestTimeoutSeconds

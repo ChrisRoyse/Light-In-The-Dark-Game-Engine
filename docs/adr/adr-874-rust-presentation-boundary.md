@@ -31,7 +31,7 @@ Render batching consumes `PresentationFrame::render_instances()` and does not re
 Run:
 
 ```powershell
-cargo run --locked -p litd-engine --example issue874_presentation_boundary_fsv --quiet
+cargo run --locked -p litd-engine --features fsv --example issue874_presentation_boundary_fsv --quiet
 ```
 
 The run writes `target/fsv/issue874_presentation_boundary/runs/<run>/manual-fsv-report.json` plus `latest-manifest.json`. Manual FSV must inspect the persisted report and hashes before #874 is closed.
