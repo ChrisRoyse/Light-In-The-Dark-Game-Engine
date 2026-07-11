@@ -6,7 +6,6 @@
 crates/litd-editor/examples/editor_asset_import_issue735_fsv.rs	527
 crates/litd-editor/src/asset_scene_foliage_brush.rs	516
 crates/litd-editor/src/asset_scene_foliage_config.rs	515
-crates/litd-editor/src/edit_from_play.rs	707
 crates/litd-editor/src/immersive_play.rs	584
 crates/litd-editor/src/main_editor_ai_coauthor.rs	513
 crates/litd-editor/src/main_editor_panels.rs	602
