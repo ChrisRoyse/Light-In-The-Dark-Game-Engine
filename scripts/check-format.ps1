@@ -165,6 +165,15 @@ foreach ($step in $steps) {
 }
 
 $totalSteps = $steps.Count
+
+# #1466: <500-line ratchet. Runs on EVERY gate invocation — including the fast pre-commit
+# -FormatOnly path — so no commit can add a new oversized .rs file or grow a baselined one
+# (#800 §6). Fast (line counts only, no build). Fix a failure by splitting the file, then run
+# scripts\check-line-count.ps1 -Update to re-baseline.
+$lineCountGate = Join-Path $PSScriptRoot "check-line-count.ps1"
+Invoke-PowerShellGateStep -Name "line-count-ratchet" -ScriptPath $lineCountGate
+$totalSteps += 1
+
 if (-not $FormatOnly) {
     $sideStoreGate = Join-Path $PSScriptRoot "check-calyx-side-store-eradication.ps1"
     Invoke-PowerShellGateStep -Name "calyx-side-store-eradication" -ScriptPath $sideStoreGate

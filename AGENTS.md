@@ -109,6 +109,15 @@
   `powershell -File scripts/install-git-hooks.ps1` (sets `core.hooksPath
   .githooks`). The hook runs `check-format.ps1 -FormatOnly` and blocks any commit
   that is not rustfmt-clean; fix with `check-format.ps1 -Write` then re-commit.
+- **`check-format.ps1` also runs the `<500`-line ratchet** (`scripts/check-line-count.ps1`,
+  #1466/#800 §6) on every invocation, including the fast `-FormatOnly` pre-commit path. Cargo
+  cannot enforce a per-file line budget, so files silently crept over 500 (audit: 33; scan: 44).
+  The ratchet (best-practice pattern, imbue-ai/ratchets, Notion) keeps a committed baseline
+  (`scripts/line-count-baseline.tsv`) of the current violators and enforces the set only
+  DECREASES: a NEW non-baselined `.rs` file at `>=500` lines, or GROWTH of a baselined one, FAILS
+  the gate. Write modular (`<500`-line) files from the start. When you legitimately split a
+  baselined file below 500, run `pwsh -File scripts/check-line-count.ps1 -Update` to drop its row
+  and lock the win in (it can then never regress). Goal: shrink the baseline to empty.
 - Use `scripts/lint.ps1` as the local clippy + cargo-deny gate (both the
   GameEditor and Calyx workspaces). `cargo-deny check` enforces the license
   policy (#1073) via `deny.toml`; it requires `cargo install --locked cargo-deny`
