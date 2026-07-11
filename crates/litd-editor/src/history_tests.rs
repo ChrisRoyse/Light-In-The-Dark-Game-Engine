@@ -30,7 +30,8 @@ fn selection_copy_and_paste_are_stable() {
 
 #[test]
 fn cross_project_paste_imports_dependencies_and_reconciles_ids() {
-    let product = fixture_asset_product("cross-project");
+    // Keep `_root` bound for the whole test so the on-disk fixture model survives validate/paste.
+    let (_root, product) = fixture_asset_product("cross-project");
     let source = fixture_document_with_clipboard_data(product.clone());
     let mut destination = EditorDocument::new("calyx://world/destination", "calyx-rev-b").unwrap();
     destination
@@ -93,7 +94,7 @@ fn cross_project_paste_imports_dependencies_and_reconciles_ids() {
 
 #[test]
 fn paste_is_atomic_when_clipboard_references_missing_product() {
-    let product = fixture_asset_product("missing-product");
+    let (_root, product) = fixture_asset_product("missing-product");
     let source = fixture_document_with_clipboard_data(product);
     let mut selection = SelectionSet::default();
     selection.select_many(["unit_knight"]);
@@ -120,7 +121,7 @@ fn paste_is_atomic_when_clipboard_references_missing_product() {
 
 #[test]
 fn paste_transforms_cover_mirror_and_counter_rotation_edges() {
-    let product = fixture_asset_product("paste-transforms");
+    let (_root, product) = fixture_asset_product("paste-transforms");
     let source = fixture_document_with_clipboard_data(product);
     let mut selection = SelectionSet::default();
     selection.select_many(["unit_knight"]);
@@ -390,7 +391,11 @@ fn fixture_document_with_clipboard_data(product: AssetProduct) -> EditorDocument
     document
 }
 
-fn fixture_asset_product(name: &str) -> AssetProduct {
+// Returns the TestTempDir guard ALONGSIDE the product: `TestTempDir` deletes its directory on
+// Drop (#1495), so the caller MUST keep the returned guard alive for the whole test — otherwise
+// the on-disk `models/knight.glb` this product points at is removed the instant this fn returns,
+// and the later `document.validate()` (which inspects the model file) fails with os error 3 (#1534).
+fn fixture_asset_product(name: &str) -> (litd_engine::test_temp::TestTempDir, AssetProduct) {
     let root = test_root(name);
     let model_dir = root.join("models");
     let texture_dir = root.join("textures");
@@ -424,7 +429,7 @@ fn fixture_asset_product(name: &str) -> AssetProduct {
         ],
     };
     product.validate().unwrap();
-    product
+    (root, product)
 }
 
 fn test_root(name: &str) -> litd_engine::test_temp::TestTempDir {
