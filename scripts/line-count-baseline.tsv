@@ -42,5 +42,4 @@ crates/litd-engine/src/render/screen_space_gpu_wgpu.rs	515
 crates/litd-engine/src/render/shadow_gpu.rs	510
 crates/litd-engine/src/render/ui_text.rs	505
 crates/litd-engine/src/rpg/faction_leaders_tests.rs	503
-crates/litd-engine/src/sim.rs	618
 crates/litd-game/src/runtime_host.rs	510
