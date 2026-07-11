@@ -76,6 +76,10 @@ struct EditorApp {
     lifecycle: EditorLifecycleState,
     last_snapshot: Option<OwnedEditorFsvSnapshot>,
     failed: bool,
+    // #1485 finding 2: next scheduled redraw time for ControlFlow::WaitUntil pacing. The editor
+    // previously blocked the UI thread with thread::sleep each wait, queuing input behind it
+    // (~16 ms added latency, stutter under load). Mirrors litd-game runtime_host (#1460).
+    next_frame_at: Instant,
 }
 
 #[cfg(not(test))]
@@ -92,6 +96,7 @@ impl EditorApp {
             lifecycle: EditorLifecycleState::default(),
             last_snapshot: None,
             failed: false,
+            next_frame_at: Instant::now(),
         })
     }
 
@@ -377,13 +382,22 @@ impl ApplicationHandler for EditorApp {
             event_loop.exit();
             return;
         }
+        // #1485 finding 2: pace with ControlFlow::WaitUntil instead of blocking the UI thread on
+        // thread::sleep. winit sleeps until next_frame_at but wakes IMMEDIATELY on input, so
+        // events are handled without queuing behind a sleep (removes ~16 ms input latency and
+        // stutter). Redraw cadence is unchanged — the same sleep_hint/frame_duration_hint bound
+        // now sets the wake deadline. Mirrors litd-game runtime_host (#1460).
         if let Some(renderer) = &self.renderer {
-            std::thread::sleep(
-                self.runtime
-                    .sleep_hint(Instant::now())
-                    .min(EguiEditorRenderer::frame_duration_hint()),
-            );
-            renderer.request_redraw();
+            let now = Instant::now();
+            if now >= self.next_frame_at {
+                renderer.request_redraw();
+                let interval = self
+                    .runtime
+                    .sleep_hint(now)
+                    .min(EguiEditorRenderer::frame_duration_hint());
+                self.next_frame_at = now + interval;
+            }
+            event_loop.set_control_flow(ControlFlow::WaitUntil(self.next_frame_at));
         }
     }
 
