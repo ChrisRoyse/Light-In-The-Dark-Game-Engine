@@ -435,7 +435,20 @@ try {
         Write-TestGateReport -Status "failed" -ExitCode $exitCode -ErrorCode $errorCode -ErrorMessage "cargo exited with $exitCode"
         throw "TEST_GATE_FAILED: exit_code=$exitCode report=$reportPath"
     }
-    if (-not ($Examples -and $Examples.Count -gt 0)) {
+    if ($Examples -and $Examples.Count -gt 0) {
+        # FSV examples are declared `harness = false`, so `cargo test --example` runs each
+        # example's `main()` directly and never emits a libtest "running N tests" line. If one
+        # appears, `harness = false` was dropped (the #1497 regression, #1527): the example ran
+        # under the libtest harness, executed zero assertions, and exited 0 hollow. A green exit
+        # code alone cannot catch this, so fail loud on the harness signature instead of
+        # green-lighting a no-op FSV run.
+        $harnessInvocations = Get-RustHarnessInvocationCount -Path $stdoutPath
+        if ($harnessInvocations -gt 0) {
+            $errorCode = "TEST_GATE_HOLLOW_EXAMPLE"
+            Write-TestGateReport -Status "failed" -ExitCode $exitCode -ErrorCode $errorCode -ErrorMessage "example(s) ran under the libtest harness ($harnessInvocations 'running N tests' line(s)); harness=false is missing so main() did not execute"
+            throw "$($errorCode): examples=$($Examples -join ',') harness_invocations=$harnessInvocations report=$reportPath"
+        }
+    } else {
         $testExecutionCount = Get-RustTestExecutionCount -Path $stdoutPath
     }
     if ($TestFilter -and $testExecutionCount -eq 0) {
