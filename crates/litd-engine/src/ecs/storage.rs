@@ -182,25 +182,43 @@ impl Archetype {
         self.columns[index].as_any_mut().downcast_mut::<Column<T>>()
     }
 
-    pub fn two_columns_mut<A: Component, B: Component>(
+    /// Borrows the entity row slice together with one mutable component column.
+    ///
+    /// `entities` and `columns` are disjoint struct fields, so the borrow checker
+    /// permits holding `&self.entities` alongside `&mut self.columns[index]`. This
+    /// lets mutable queries iterate rows without cloning `entities` per call
+    /// (issue #1524 item 1).
+    pub fn entities_and_column_mut<T: Component>(&mut self) -> Option<(&[Entity], &mut Column<T>)> {
+        let index = self.column_index(TypeId::of::<T>())?;
+        let column = self.columns[index]
+            .as_any_mut()
+            .downcast_mut::<Column<T>>()?;
+        Some((&self.entities, column))
+    }
+
+    /// Borrows the entity row slice together with two disjoint component columns
+    /// (`A` mutable, `B` shared). Same rationale as [`Self::entities_and_column_mut`]:
+    /// no per-call `entities` clone (issue #1524 item 1).
+    pub fn entities_and_two_columns_mut<A: Component, B: Component>(
         &mut self,
-    ) -> Option<(&mut Column<A>, &Column<B>)> {
+    ) -> Option<(&[Entity], &mut Column<A>, &Column<B>)> {
         let a_index = self.column_index(TypeId::of::<A>())?;
         let b_index = self.column_index(TypeId::of::<B>())?;
         if a_index == b_index {
             return None;
         }
-        if a_index < b_index {
+        let (a, b) = if a_index < b_index {
             let (left, right) = self.columns.split_at_mut(b_index);
             let a = left[a_index].as_any_mut().downcast_mut::<Column<A>>()?;
             let b = right[0].as_any().downcast_ref::<Column<B>>()?;
-            Some((a, b))
+            (a, b)
         } else {
             let (left, right) = self.columns.split_at_mut(a_index);
             let b = left[b_index].as_any().downcast_ref::<Column<B>>()?;
             let a = right[0].as_any_mut().downcast_mut::<Column<A>>()?;
-            Some((a, b))
-        }
+            (a, b)
+        };
+        Some((&self.entities, a, b))
     }
 
     fn column_index(&self, type_id: TypeId) -> Option<usize> {

@@ -77,7 +77,7 @@ impl RenderInstance {
             );
         }
         self.screen_rect
-            .validate(format!("instances[{index}].screen_rect"))?;
+            .validate(|| format!("instances[{index}].screen_rect"))?;
         if !self.nearest_depth.is_finite() || !(0.0..=1.0).contains(&self.nearest_depth) {
             return invalid_batching(
                 format!("instances[{index}].nearest_depth"),
@@ -92,13 +92,6 @@ impl RenderInstance {
         }
         Ok(())
     }
-
-    fn key(&self) -> BatchKey {
-        BatchKey {
-            mesh_id: self.mesh_id.clone(),
-            material_id: self.material_id.clone(),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -110,7 +103,7 @@ pub struct ScreenRect {
 impl ScreenRect {
     pub fn new(min: Vec2, max: Vec2) -> Result<Self, EngineError> {
         let rect = Self { min, max };
-        rect.validate("screen_rect")?;
+        rect.validate(|| "screen_rect".to_string())?;
         Ok(rect)
     }
 
@@ -121,7 +114,10 @@ impl ScreenRect {
             && self.max.y >= other.max.y
     }
 
-    fn validate(&self, field: impl Into<String>) -> Result<(), EngineError> {
+    /// Validates the rect. `field` is a lazy label builder invoked **only** on the
+    /// error path, so the per-instance `format!` allocation never runs when
+    /// validation passes (issue #1524 item 2).
+    fn validate(&self, field: impl FnOnce() -> String) -> Result<(), EngineError> {
         if !self.min.is_finite()
             || !self.max.is_finite()
             || self.min.x < 0.0
@@ -132,7 +128,7 @@ impl ScreenRect {
             || self.min.y > self.max.y
         {
             return invalid_batching(
-                field,
+                field(),
                 "must be finite, normalized, and ordered inside 0..=1",
             );
         }
@@ -243,7 +239,7 @@ impl HzbOccluder {
 
     fn validate(&self, index: usize) -> Result<(), EngineError> {
         self.screen_rect
-            .validate(format!("occluders[{index}].screen_rect"))?;
+            .validate(|| format!("occluders[{index}].screen_rect"))?;
         if !self.depth.is_finite() || !(0.0..=1.0).contains(&self.depth) {
             return invalid_batching(
                 format!("occluders[{index}].depth"),
@@ -304,7 +300,12 @@ pub fn build_batch_plan(
     let mut visible_instance_ids = Vec::new();
     let mut frustum_culled_ids = Vec::new();
     let mut occlusion_culled_ids = Vec::new();
-    let mut batches = BTreeMap::<BatchKey, BatchAccumulator>::new();
+    // Key by borrowed `(mesh_id, material_id)` string slices so grouping does not
+    // clone mesh/material Strings per instance; the owned `BatchKey` is built once
+    // per emitted batch below. `(&str, &str)` sorts identically to `BatchKey`'s
+    // derived `Ord` (mesh_id then material_id), preserving deterministic order
+    // (issue #1524 item 2).
+    let mut batches = BTreeMap::<(&str, &str), BatchAccumulator>::new();
 
     for instance in instances {
         if !frustum.contains_aabb(instance.world_bounds) {
@@ -317,7 +318,7 @@ pub fn build_batch_plan(
         }
 
         visible_instance_ids.push(instance.id);
-        let key = instance.key();
+        let key = (instance.mesh_id.as_str(), instance.material_id.as_str());
         let batch = batches.entry(key).or_insert_with(|| BatchAccumulator {
             instance_ids: Vec::new(),
             index_count: instance.index_count,
@@ -341,11 +342,14 @@ pub fn build_batch_plan(
     let mut draw_batches = Vec::with_capacity(batches.len());
     let mut indirect_commands = Vec::with_capacity(batches.len());
     let mut first_instance = 0_u32;
-    for (key, batch) in batches {
+    for ((mesh_id, material_id), batch) in batches {
         let instance_count = u32::try_from(batch.instance_ids.len())
             .map_err(|_| invalid_batching_error("batch.instance_count", "does not fit in u32"))?;
         draw_batches.push(DrawBatch {
-            key,
+            key: BatchKey {
+                mesh_id: mesh_id.to_string(),
+                material_id: material_id.to_string(),
+            },
             instance_ids: batch.instance_ids,
             index_count: batch.index_count,
             first_instance,

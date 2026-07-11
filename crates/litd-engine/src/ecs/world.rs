@@ -119,9 +119,8 @@ impl World {
         let tick = self.bump_tick();
         let mut count = 0;
         for archetype in &mut self.archetypes {
-            let entities = archetype.entities.clone();
-            if let Some(column) = archetype.column_mut::<T>() {
-                for (row, entity) in entities.into_iter().enumerate() {
+            if let Some((entities, column)) = archetype.entities_and_column_mut::<T>() {
+                for (row, entity) in entities.iter().copied().enumerate() {
                     column.set_changed_tick(row, tick);
                     f(entity, column.value_mut(row));
                     count += 1;
@@ -156,9 +155,8 @@ impl World {
         let tick = self.bump_tick();
         let mut count = 0;
         for archetype in &mut self.archetypes {
-            let entities = archetype.entities.clone();
-            if let Some((a, b)) = archetype.two_columns_mut::<A, B>() {
-                count += run_query2_mut(&entities, a, b, tick, &mut f);
+            if let Some((entities, a, b)) = archetype.entities_and_two_columns_mut::<A, B>() {
+                count += run_query2_mut(entities, a, b, tick, &mut f);
             }
         }
         Ok(count)
@@ -178,10 +176,10 @@ impl World {
             for archetype in &mut self.archetypes {
                 let total = &total;
                 scope.spawn(move || {
-                    let entities = archetype.entities.clone();
-                    if let Some((a, b)) = archetype.two_columns_mut::<A, B>() {
+                    if let Some((entities, a, b)) = archetype.entities_and_two_columns_mut::<A, B>()
+                    {
                         total.fetch_add(
-                            run_query2_mut(&entities, a, b, tick, &mut |entity, a, b| {
+                            run_query2_mut(entities, a, b, tick, &mut |entity, a, b| {
                                 f(entity, a, b);
                             }),
                             Ordering::Relaxed,
