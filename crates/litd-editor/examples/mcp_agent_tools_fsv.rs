@@ -69,6 +69,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }),
     )?;
     let read = call_mcp_agent_tool(READ_AGENTS_TOOL, json!({ "state_path": state_path }))?;
+    // The state/ledger paths are Aster vault DIRECTORIES (CalyxJsonStoreSpec.vault_dir), so a
+    // flat fs::read of them fails with PermissionDenied on Windows (#1525). The store already
+    // computes the sha256 of the real persisted+re-read row bytes and returns it in each
+    // readback — that IS the physical source-of-truth hash, so use it directly.
+    let state_sha256 = read
+        .state_readback
+        .as_ref()
+        .ok_or("READ_AGENTS must return a state readback")?
+        .sha256
+        .clone();
+    let bind_ledger_sha256 = bind
+        .ledger_readback
+        .as_ref()
+        .ok_or("BIND_AGENT must return a ledger readback")?
+        .sha256
+        .clone();
+    let prompt_ledger_sha256 = prompt
+        .ledger_readback
+        .as_ref()
+        .ok_or("SET_PROMPT_MODEL must return a ledger readback")?
+        .sha256
+        .clone();
+    let ward_ledger_sha256 = ward
+        .ledger_readback
+        .as_ref()
+        .ok_or("SET_WARD_ENVELOPE must return a ledger readback")?
+        .sha256
+        .clone();
     let after = state(&state_path, &bind_ledger);
     let edges = vec![
         edge_missing_agent(&root)?,
@@ -103,10 +131,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "issue924 mcp_agent_tools_fsv report={} report_sha256={} state_sha256={} bind_ledger_sha256={} prompt_ledger_sha256={} ward_ledger_sha256={}",
         report_path.display(),
         report_readback.sha256,
-        sha256_file(&state_path)?,
-        sha256_file(&bind_ledger)?,
-        sha256_file(&prompt_ledger)?,
-        sha256_file(&ward_ledger)?,
+        state_sha256,
+        bind_ledger_sha256,
+        prompt_ledger_sha256,
+        ward_ledger_sha256,
     );
     Ok(())
 }
@@ -337,8 +365,4 @@ fn write_json<T: Serialize>(
 fn read_json<T: DeserializeOwned>(path: &std::path::Path) -> Result<T, Box<dyn std::error::Error>> {
     let bytes = fs::read(path)?;
     Ok(serde_json::from_slice(&bytes)?)
-}
-
-fn sha256_file(path: &std::path::Path) -> Result<String, Box<dyn std::error::Error>> {
-    Ok(litd_hash::sha256_hex(&fs::read(path)?))
 }

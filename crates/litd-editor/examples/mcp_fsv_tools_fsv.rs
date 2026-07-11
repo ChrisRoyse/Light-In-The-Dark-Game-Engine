@@ -10,7 +10,7 @@ use litd_editor::{
         READ_OBJECT_STATE_TOOL, READ_PROJECT_ARTIFACTS_TOOL, READ_STORY_RENDER_STATE_TOOL,
         READ_TRIGGER_RUNTIME_STATE_TOOL, READ_WORLD_STATE_TOOL, call_mcp_fsv_tool,
     },
-    mcp_object_tools::read_mcp_object_document,
+    mcp_object_tools::{APPLY_OBJECT_DELTA_TOOL, call_mcp_object_tool, read_mcp_object_document},
     mcp_project_tools::{
         NEW_OPEN_SAVE_TOOL, PACKAGE_LITDGAME_TOOL, RUN_HEADLESS_PLAYTEST_TOOL,
         call_mcp_project_tool,
@@ -18,7 +18,7 @@ use litd_editor::{
     mcp_render_tools::{SET_PBR_MATERIAL_TOOL, call_mcp_render_tool},
     mcp_story_tools::{UPSERT_LORE_CONTEXT_TOOL, call_mcp_story_tool},
     mcp_trigger_tools::{UPSERT_VARIABLE_TOOL, call_mcp_trigger_tool},
-    mcp_world_tools::read_mcp_world_document,
+    mcp_world_tools::{read_mcp_world_document, write_mcp_world_document},
 };
 use litd_engine::{
     math::{Transform, Vec3, Vec4},
@@ -67,6 +67,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ] }),
     )?;
 
+    // world/object/project_state are Aster vault DIRECTORIES, so hash the real persisted bytes
+    // via the FSV tool readbacks (FsvArtifactReadback.sha256) instead of a flat fs::read of the
+    // directory, which fails with PermissionDenied on Windows (#1525). litdgame is a flat
+    // package file; take it from the same project readback for consistency.
+    let world_sha256 = world.artifacts[0].sha256.clone();
+    let object_sha256 = object.artifacts[0].sha256.clone();
+    let project_state_sha256 = project.artifacts[0].sha256.clone();
+    let litdgame_sha256 = project.artifacts[2].sha256.clone();
+
     let edges = vec![
         edge_wrong_kind(&paths)?,
         edge_missing(&root, &paths)?,
@@ -93,10 +102,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "issue927 mcp_fsv_tools_fsv report={} report_sha256={} world_sha256={} object_sha256={} project_sha256={} package_sha256={}",
         report_path.display(),
         report_readback.sha256,
-        sha256(&fs::read(&paths.world)?),
-        sha256(&fs::read(&paths.object)?),
-        sha256(&fs::read(&paths.project_state)?),
-        sha256(&fs::read(&paths.litdgame)?)
+        world_sha256,
+        object_sha256,
+        project_state_sha256,
+        litdgame_sha256
     );
     Ok(())
 }
@@ -133,11 +142,31 @@ impl ArtifactPaths {
 
 fn write_artifacts(root: &Path) -> Result<ArtifactPaths, Box<dyn std::error::Error>> {
     let document = fixture_document()?;
-    let world = root.join("world-document.json");
-    let object = root.join("object-document.json");
-    fs::write(&world, serde_json::to_vec_pretty(&document)?)?;
-    fs::write(&object, serde_json::to_vec_pretty(&document)?)?;
+    // The world/object stores are Calyx Aster vault DIRECTORIES, not flat JSON files. Write
+    // through the Aster-aware MCP tools (matching the unit fixture), not fs::write — a flat
+    // file makes read_mcp_world_document fail loud with "is a file; expected a Calyx Aster
+    // vault directory" (#1525).
+    let world = root.join("world-document-aster");
+    let object = root.join("object-document-aster");
+    write_mcp_world_document(&world, &document)?;
     read_mcp_world_document(&world)?;
+    call_mcp_object_tool(
+        APPLY_OBJECT_DELTA_TOOL,
+        json!({
+            "document_path": object,
+            "ledger_path": root.join("object-ledger-aster"),
+            "ledger_id": "issue927-object-ledger",
+            "request_id": "issue927-object",
+            "requested_by": "litd-editor-issue927-fsv",
+            "initial_document": document,
+            "object_id": "unit_playtest_hero",
+            "delta": {
+                "set_kind": null,
+                "upsert_properties": { "stats.hit_points": "927" },
+                "remove_properties": []
+            }
+        }),
+    )?;
     read_mcp_object_document(&object)?;
 
     let trigger_state = root.join("trigger-state.json");
@@ -414,8 +443,4 @@ fn reset_root(path: &Path) -> Result<(), Box<dyn std::error::Error>> {
     }
     fs::create_dir_all(path)?;
     Ok(())
-}
-
-fn sha256(bytes: &[u8]) -> String {
-    litd_hash::sha256_hex(bytes)
 }
