@@ -282,3 +282,18 @@ fn invalid_parts<T>(result: Result<T, EditorMcpError>) -> (String, String) {
         other => panic!("expected InvalidConfig, got {other:?}"),
     }
 }
+
+#[test]
+fn issue1461_source_server_is_built_once_per_thread() {
+    // The calyx-mcp source server used to be rebuilt (full register_all) on every
+    // source_server() call — twice per parity readback. It is now a thread_local Rc cache
+    // (#1461 item 5). Two calls on the same thread must hand back the SAME instance, proving
+    // register_all ran once, not per call.
+    let first = source_server().expect("source server builds");
+    let second = source_server().expect("cached source server");
+    assert!(
+        std::rc::Rc::ptr_eq(&first, &second),
+        "source_server() must return the cached instance, not a freshly registered server"
+    );
+    assert!(first.tool_count() > 0, "the cached server must have registered tools");
+}

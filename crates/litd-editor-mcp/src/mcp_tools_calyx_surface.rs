@@ -1,6 +1,8 @@
 //! Engine-facing bridge for Calyx's own `calyx.*` MCP tools.
 
+use std::cell::RefCell;
 use std::collections::BTreeSet;
+use std::rc::Rc;
 
 #[cfg(feature = "calyx-live-calls")]
 use calyx_core::AuthN;
@@ -273,22 +275,40 @@ fn source_tool_defs() -> Result<Vec<ToolDef>, EditorMcpError> {
     })
 }
 
-fn source_server() -> Result<McpServer, EditorMcpError> {
-    let mut server = McpServer::new();
-    register_all(&mut server).map_err(|error| {
-        tracing::error!(
-            target: "litd_editor::mcp_tools::calyx_surface",
-            calyx_code = error.code,
-            remediation = error.remediation,
-            message = error.message,
-            "register calyx-mcp tools"
-        );
-        EditorMcpError::InvalidConfig {
-            field: "editor.mcp_tools.calyx_surface.register_all".to_string(),
-            reason: format!("{}: {}", error.code, error.message),
+thread_local! {
+    /// Per-thread cache of the fully-registered calyx-mcp source server (#1461 item 5).
+    /// `register_all` builds a fixed, deterministic tool set, and `McpServer::dispatch` is
+    /// `&self`, so the server is safe to build once and reuse for every subsequent call on
+    /// the thread. It holds `Box<dyn Tool>` (not `Send + Sync`), so a process-global
+    /// `OnceLock` is not possible — a thread_local `Rc` gives effectively-once construction
+    /// on the loopback handler thread instead of a fresh `register_all` per call (which ran
+    /// twice per parity readback).
+    static SOURCE_SERVER: RefCell<Option<Rc<McpServer>>> = const { RefCell::new(None) };
+}
+
+fn source_server() -> Result<Rc<McpServer>, EditorMcpError> {
+    SOURCE_SERVER.with(|cell| {
+        if let Some(server) = cell.borrow().as_ref() {
+            return Ok(Rc::clone(server));
         }
-    })?;
-    Ok(server)
+        let mut server = McpServer::new();
+        register_all(&mut server).map_err(|error| {
+            tracing::error!(
+                target: "litd_editor::mcp_tools::calyx_surface",
+                calyx_code = error.code,
+                remediation = error.remediation,
+                message = error.message,
+                "register calyx-mcp tools"
+            );
+            EditorMcpError::InvalidConfig {
+                field: "editor.mcp_tools.calyx_surface.register_all".to_string(),
+                reason: format!("{}: {}", error.code, error.message),
+            }
+        })?;
+        let server = Rc::new(server);
+        *cell.borrow_mut() = Some(Rc::clone(&server));
+        Ok(server)
+    })
 }
 
 #[cfg(feature = "calyx-live-calls")]
