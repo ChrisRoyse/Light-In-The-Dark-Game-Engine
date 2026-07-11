@@ -30,10 +30,10 @@ pub use mcp_trigger_tools_store::{
     read_mcp_trigger_tool_ledger, validate_mcp_trigger_state, validate_mcp_trigger_tool_ledger,
 };
 pub use mcp_trigger_tools_types::{
-    EcaGraph, EcaNode, ImportSoundArgs, LuaEscape, PreviewSoundArgs, ReadSoundEditorArgs,
+    EcaGraph, EcaNode, ImportSoundArgs, PreviewSoundArgs, ReadSoundEditorArgs,
     ReadTriggerRuntimeArgs, RuntimeCue, RuntimeCueKind, TriggerValueType, TriggerVariable,
     TriggerVariableScope, UpsertEcaGraphArgs, UpsertRuntimeCueArgs, UpsertSoundVariableArgs,
-    UpsertVariableArgs,
+    UpsertVariableArgs, WasmEscape,
 };
 use mcp_trigger_tools_validation::{
     validate_eca_graph, validate_request_identity, validate_runtime_cue, validate_trigger_variable,
@@ -130,14 +130,18 @@ fn upsert_eca_graph(
     ])?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     let mut state = load_or_create_mcp_trigger_state(&args.state_path, &args.state_id)?;
-    validate_eca_graph(&state, &args.graph)?;
+    let mut graph = args.graph;
+    if let Some(escape) = graph.wasm_escape.as_mut() {
+        crate::trigger_wasm_authoring::materialize_wasm_escape(escape)?;
+    }
+    validate_eca_graph(&state, &graph)?;
     upsert_by(
         &mut state.graphs,
-        |graph| graph.trigger_id == args.graph.trigger_id,
-        args.graph.clone(),
+        |existing| existing.trigger_id == graph.trigger_id,
+        graph.clone(),
     );
     state.update_count += 1;
-    let trigger_id = args.graph.trigger_id;
+    let trigger_id = graph.trigger_id;
     finish_trigger_mutation(
         route,
         &args.state_path,
@@ -362,7 +366,7 @@ pub(super) fn empty_trigger_counts() -> McpTriggerStateReadback {
         graph_count: 0,
         enabled_graph_count: 0,
         runtime_cue_count: 0,
-        lua_escape_count: 0,
+        wasm_escape_count: 0,
     }
 }
 

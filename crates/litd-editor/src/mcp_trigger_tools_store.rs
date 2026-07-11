@@ -17,7 +17,7 @@ use crate::{
 
 use super::{EcaGraph, RuntimeCue, TriggerVariable, invalid_mcp_trigger};
 
-pub const MCP_TRIGGER_STATE_SCHEMA: &str = "litd.mcp.trigger_tools.state.v1";
+pub const MCP_TRIGGER_STATE_SCHEMA: &str = "litd.mcp.trigger_tools.state.v2";
 pub const MCP_TRIGGER_LEDGER_SCHEMA: &str = "litd.mcp.trigger_tools.ledger.v1";
 const MCP_TRIGGER_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FC2";
 const MCP_TRIGGER_VAULT_PURPOSE: &[u8] = b"litd-mcp-trigger-tools-issue1360";
@@ -52,7 +52,7 @@ pub struct McpTriggerStateReadback {
     pub graph_count: usize,
     pub enabled_graph_count: usize,
     pub runtime_cue_count: usize,
-    pub lua_escape_count: usize,
+    pub wasm_escape_count: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -330,8 +330,7 @@ pub fn write_mcp_trigger_tool_ledger(
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
     let ledger_id = ledger_id.into();
-    // Append to the existing ledger instead of overwriting it (#1521, same fix as #1490):
-    // read the current records, reject a ledger_id mismatch, push the new record, rebuild.
+    // Append existing records, reject a ledger_id mismatch, then rebuild (#1521/#1490).
     let mut records =
         match read_calyx_json_bytes(&trigger_ledger_spec(path))
             .map_err(|error| store_error("ledger.read", error))?
@@ -420,6 +419,7 @@ pub fn validate_mcp_trigger_state(state: &McpTriggerRuntimeState) -> Result<(), 
             "schema, issue, and identity are invalid",
         ));
     }
+    crate::trigger_wasm_authoring::validate_state_wasm_escapes(&state.graphs)?;
     Ok(())
 }
 
@@ -466,10 +466,10 @@ fn readback_from_state(
         graph_count: state.graphs.len(),
         enabled_graph_count: state.graphs.iter().filter(|graph| graph.enabled).count(),
         runtime_cue_count: state.runtime_cues.len(),
-        lua_escape_count: state
+        wasm_escape_count: state
             .graphs
             .iter()
-            .filter(|graph| graph.lua_escape.is_some())
+            .filter(|graph| graph.wasm_escape.is_some())
             .count(),
         state,
     })

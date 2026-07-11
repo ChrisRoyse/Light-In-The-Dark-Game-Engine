@@ -303,7 +303,7 @@ fn boss_graph() -> Value {
         "events": [{ "node_id": "evt_enter_crypt", "operation": "unit_enters_region", "order": 1, "args": { "region": "crypt_entrance" }, "variable_refs": [] }],
         "conditions": [{ "node_id": "cond_level_gate", "operation": "integer_greater_equal", "order": 1, "args": { "left": "player_level", "right": "10" }, "variable_refs": ["player_level"] }],
         "actions": [{ "node_id": "act_spawn_boss", "operation": "spawn_unit", "order": 1, "args": { "unit_id": "unit_wraith_king", "region": "crypt_entrance" }, "variable_refs": ["boss_spawned"] }],
-        "lua_escape": { "script_id": "lua_boss_bark", "script_body": "litd.emit_text('The ancient king awakens')", "approved_reason": "uses litd text API only for encounter bark", "allowed_api_scope": ["litd"] }
+        "wasm_escape": { "script_id": "wasm_boss_bark", "wat_source": "(module (func (export \"run\")))", "wat_source_sha256": null, "entry_point": "run", "fuel_budget": 1000, "approved_reason": "uses deterministic trigger WASM for encounter bark", "gui_metadata_json": null, "artifact": null }
     })
 }
 

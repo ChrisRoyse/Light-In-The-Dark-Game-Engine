@@ -1,5 +1,6 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
+use litd_engine::wasm_script::WasmScriptArtifact;
 use serde::{Deserialize, Serialize};
 
 use crate::sound_editor::{
@@ -33,6 +34,7 @@ pub struct TriggerVariable {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct EcaGraph {
     pub trigger_id: String,
     pub display_name: String,
@@ -41,7 +43,7 @@ pub struct EcaGraph {
     pub events: Vec<EcaNode>,
     pub conditions: Vec<EcaNode>,
     pub actions: Vec<EcaNode>,
-    pub lua_escape: Option<LuaEscape>,
+    pub wasm_escape: Option<WasmEscape>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -54,11 +56,16 @@ pub struct EcaNode {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct LuaEscape {
+#[serde(deny_unknown_fields)]
+pub struct WasmEscape {
     pub script_id: String,
-    pub script_body: String,
+    pub wat_source: String,
+    pub wat_source_sha256: Option<String>,
+    pub entry_point: String,
+    pub fuel_budget: u64,
     pub approved_reason: String,
-    pub allowed_api_scope: Vec<String>,
+    pub gui_metadata_json: Option<String>,
+    pub artifact: Option<WasmScriptArtifact>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

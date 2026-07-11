@@ -1,10 +1,12 @@
 use crate::{
     history::stable_fingerprint,
-    mcp_trigger_tools::LuaEscape,
     starter_templates::{
         STARTER_TEMPLATE_KINDS, StarterTemplateKind, StarterTerminalResult,
         new_project_from_template, run_starter_template_headless, starter_template,
         starter_template_catalog, validate_starter_template,
+    },
+    trigger_wasm_authoring::{
+        WASM_GUI_SCHEMA, WasmGuiOperation, WasmGuiProgram, lower_gui_program,
     },
 };
 
@@ -35,7 +37,7 @@ fn catalog_contains_full_wc3_genre_range() {
     for template in catalog {
         let validation = validate_starter_template(&template).unwrap();
         assert!(validation.supported_data_only);
-        assert!(validation.no_lua_escape);
+        assert!(validation.no_wasm_escape);
         assert_eq!(validation.world_validation.error_count, 0);
         assert!(validation.object_count >= 6);
         assert!(validation.unit_count >= 4);
@@ -107,16 +109,21 @@ fn every_template_runs_to_terminal_deterministically() {
 }
 
 #[test]
-fn lua_escape_template_fails_closed() {
+fn wasm_escape_template_fails_closed() {
     let mut template = starter_template(StarterTemplateKind::TowerDefense).unwrap();
-    template.trigger_project.graphs[0].lua_escape = Some(LuaEscape {
-        script_id: "bad_escape".to_string(),
-        script_body: "return true".to_string(),
-        approved_reason: "not allowed for starters".to_string(),
-        allowed_api_scope: vec!["starter".to_string()],
-    });
+    template.trigger_project.graphs[0].wasm_escape = Some(
+        lower_gui_program(&WasmGuiProgram {
+            schema: WASM_GUI_SCHEMA.to_string(),
+            script_id: "bad_escape".to_string(),
+            entry_point: "run".to_string(),
+            fuel_budget: 1_000,
+            approved_reason: "not allowed for starters".to_string(),
+            operations: vec![WasmGuiOperation::SetFixed { slot: 0, raw: 1 }],
+        })
+        .unwrap(),
+    );
     let error = validate_starter_template(&template)
         .unwrap_err()
         .to_string();
-    assert!(error.contains("editor.starter_templates.eca.lua_escape"));
+    assert!(error.contains("editor.starter_templates.eca.wasm_escape"));
 }

@@ -252,7 +252,7 @@ fn sample_starts() -> Vec<WorldStartLocation> {
             player_id: "player_2".to_string(),
             object_id: "start.issue918.player_2".to_string(),
             position: Vec3::new(3.5, 0.0, 3.5),
-            yaw_radians: 3.14,
+            yaw_radians: std::f32::consts::PI,
         },
     ]
 }

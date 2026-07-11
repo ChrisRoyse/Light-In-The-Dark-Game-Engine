@@ -46,6 +46,10 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 zip = { version = "7.2.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 rapier3d = "0.34.0"
+wasm-encoder = { version = "=0.251.0", default-features = false, features = ["std"] }
+wasmparser = { version = "=0.251.0", default-features = false, features = ["features", "std", "validate"] }
+wasmtime = { version = "=46.0.1", default-features = false, features = ["anyhow", "cranelift", "pooling-allocator", "runtime", "std"] }
+wat = { version = "=1.251.0", default-features = false }
 
 litd-engine = { path = "crates/litd-engine" }
 litd-hash = { path = "crates/litd-hash" }

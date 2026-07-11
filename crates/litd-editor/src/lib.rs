@@ -101,6 +101,7 @@ pub mod trigger_condition_library;
 pub mod trigger_editor;
 pub mod trigger_event_catalog;
 pub mod trigger_graph_ron_cache;
+pub mod trigger_wasm_authoring;
 pub mod vfx_editor;
 pub mod vfx_library;
 pub mod vfx_text_generation;
@@ -154,3 +155,6 @@ mod issue1521_sibling_ledger_append_tests;
 #[cfg(test)]
 #[path = "vfx_end_to_end_tests.rs"]
 mod vfx_end_to_end_tests;
+
+#[cfg(test)]
+mod trigger_wasm_authoring_tests;

@@ -23,8 +23,7 @@ use support::{
     validate_unit,
 };
 
-pub const TRIGGER_EDITOR_SCHEMA: &str = "litd.editor.trigger_editor.v1";
-
+pub const TRIGGER_EDITOR_SCHEMA: &str = "litd.editor.trigger_editor.v2";
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TriggerEditorProject {
     pub schema: String,
@@ -239,7 +238,7 @@ pub fn unit_dies_create_unit_graph(_condition_true: bool, include_sleep: bool) -
         )],
         conditions,
         actions,
-        lua_escape: None,
+        wasm_escape: None,
     }
 }
 
@@ -429,6 +428,7 @@ fn validate_graph(project: &TriggerEditorProject, graph: &EcaGraph) -> Result<()
     for action in &graph.actions {
         validate_action(project, action)?;
     }
+    crate::trigger_wasm_authoring::validate_graph_wasm_escape(graph)?;
     Ok(())
 }
 

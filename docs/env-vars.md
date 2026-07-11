@@ -24,6 +24,7 @@ Conventions:
 
 | Variable | Read by | Effect | Unset default |
 |---|---|---|---|
+| `CALYX_FSV_ROOT` | `litd-editor/src/main_editor_persistence_tests_part2.rs` | Root for bounded Calyx/editor FSV artifacts produced by the persistence verification harness. The local test wrappers set it to their owned report root. | `<workspace>\target\fsv` |
 | `LITD_FSV_STATS` | `litd-editor/src/main_fsv.rs`, `main_lifecycle.rs` | Enables FSV stats readback output for headless verification. | off |
 | `LITD_FSV_FRAMES` | `litd-editor/src/main_fsv.rs` | Number of frames the headless FSV run renders. | subsystem default |
 | `LITD_FSV_STATS_EVERY_FRAMES` | `litd-editor/src/main_fsv.rs` | Cadence (in frames) of FSV stats emission. | subsystem default |

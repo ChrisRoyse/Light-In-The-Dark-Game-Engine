@@ -256,7 +256,7 @@ fn inspect_acceptance(
         .trigger_project
         .graphs
         .iter()
-        .all(|graph| graph.lua_escape.is_none())
+        .all(|graph| graph.wasm_escape.is_none())
         && clone.project.document.objects.values().all(|object| {
             object
                 .properties
@@ -359,7 +359,7 @@ fn add_defeat_trigger(clone: &mut StarterTemplateClone) -> Result<(), EngineErro
             1,
             &[("duration_ms", "250"), ("reason", "show defeat banner")],
         )],
-        lua_escape: None,
+        wasm_escape: None,
     });
     clone.trigger_project.validate()
 }

@@ -747,6 +747,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue834_wasm_escape_fsv"
+path = "examples/issue834_wasm_escape_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "play_responsiveness_fsv"
 path = "examples/play_responsiveness_fsv.rs"
 required-features = ["fsv"]

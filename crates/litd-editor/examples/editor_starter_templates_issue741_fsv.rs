@@ -147,7 +147,7 @@ fn verify_template(
         "template_id": template.template_id,
         "validation": {
             "supported_data_only": validation.supported_data_only,
-            "no_lua_escape": validation.no_lua_escape,
+            "no_wasm_escape": validation.no_wasm_escape,
             "object_count": validation.object_count,
             "unit_count": validation.unit_count,
             "region_count": validation.region_count,

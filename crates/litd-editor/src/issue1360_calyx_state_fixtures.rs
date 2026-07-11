@@ -135,7 +135,7 @@ pub(crate) fn eca_graph() -> EcaGraph {
             args: BTreeMap::from([("value".to_string(), "true".to_string())]),
             variable_refs: vec!["gate_open".to_string()],
         }],
-        lua_escape: None,
+        wasm_escape: None,
     }
 }
 

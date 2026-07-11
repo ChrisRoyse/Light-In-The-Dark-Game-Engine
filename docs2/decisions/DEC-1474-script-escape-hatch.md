@@ -12,13 +12,14 @@ WC3's power ceiling came from the JASS (later Lua) escape below GUI triggers. Th
 trigger system is GUI/ECA only; advanced creators and AI agents (#717) have no down-shift
 when ECA blocks are insufficient.
 
-No scripting runtime exists in the workspace today. Verified 2026-07-11 in-worktree:
+At decision time, no scripting runtime existed in the workspace. The 2026-07-11
+pre-implementation baseline was:
 
 ```
 grep mlua|rlua|rhai|wasmtime|wasmer across **/Cargo.toml  ->  zero hits
 ```
 
-and (prior FSV on #1474) `Cargo.lock` contains none of
+and the prior #1474 FSV confirmed `Cargo.lock` contained none of
 `mlua/rlua/lua/hlua/wasmtime/wasmer/wasmi/rhai/extism/deno_core`; source grep for
 `lua_State/script_engine/ScriptRuntime/gopher-lua` returns nothing.
 
@@ -138,7 +139,38 @@ GUI trigger editor (ECA blocks)                    "custom script" leaf
 | **#803** (Trigger/ECA epic) | Retitled: "Lua escape" → "WASM escape" (already done). ECA core is implemented; the escape leaf tracks via #834. |
 | **#834** (GUI<->Lua convert) | REPURPOSED (already done) as the WASM escape-hatch **implementation tracker**: wasmtime host with the §3 binding config, GUI→text lowering via an authoring DSL that compiles to `.wasm`, FSV gate = identical replay hashes across two runs + loud rejection of nondeterministic/over-fuel/denied-import modules. #1474 closes when #834's FSV lands. |
 
-## 6. Sources
+## 6. Implemented Contract
+
+The #834 implementation uses exact workspace pins: `wasmtime = 46.0.1`,
+`wasmparser = 0.251.0`, `wasm-encoder = 0.251.0`, and `wat = 1.251.0`.
+Exact-commit manual FSV evidence and close state remain authoritative on #834.
+
+- `litd-engine::wasm_script` owns ABI v1. Artifacts persist physical `.wasm` bytes,
+  SHA-256, ABI version, pinned Wasmtime version, module id, entry point, and fuel
+  budget. Those fields plus fixed host state and any guest-memory bytes feed replay
+  identity/state hashing.
+- Validation is strict MVP with floats removed. WASI and every ambient import are
+  denied; only `litd.get_fixed`, `litd.set_fixed`, and `litd.add_fixed` function
+  imports are accepted. Tables, start functions, shared/memory64/custom-page memory,
+  mutable globals, and `memory.grow` are denied.
+- ABI v1 permits at most one fixed linear memory of at most 64 KiB. It must be
+  exported exactly as `memory` so every byte is replay-hashed and restored from a
+  preallocated snapshot after any trap. This prevents hidden guest state from
+  surviving a failed transaction.
+- Runtime preparation compiles, pre-links, and instantiates through Wasmtime's pooling
+  allocator. Invocation resets deterministic fuel, rolls host and guest state back on
+  failure, and performs no heap allocation on the measured fixed-API or fixed-memory
+  invoke paths.
+- `litd-editor::trigger_wasm_authoring` lowers bounded GUI fixed-point set/add
+  operations to canonical human-readable WAT and embeds canonical reversible GUI
+  metadata in `litd.trigger.wasm-gui.v1`. Source, metadata, and generated artifact
+  hashes are revalidated before execution and on persisted-state readback.
+- Trigger state/editor schemas are v2 and carry `WasmEscape`; stale `lua_escape`
+  fields fail deserialization instead of being ignored. Guarded MCP upsert materializes
+  and persists the compiled artifact in the canonical Calyx Aster state beneath
+  `C:\code\GameEditor\Calyx`.
+
+## 7. Sources
 
 - Wasmtime — Deterministic Wasm Execution: https://docs.wasmtime.dev/examples-deterministic-wasm-execution.html
   (fuel interruption "completely deterministic ... interrupted at the same location"; NaN canonicalization for "entirely deterministic WebAssembly computation")

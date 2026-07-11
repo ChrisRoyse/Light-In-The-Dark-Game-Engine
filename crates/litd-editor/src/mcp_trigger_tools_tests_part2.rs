@@ -153,6 +153,14 @@ fn issue920_trigger_mcp_tools_author_graph_sound_and_read_real_state() {
     assert_eq!(trigger_read.result["trigger_readback"]["variable_count"], 2);
     assert_eq!(trigger_read.result["trigger_readback"]["graph_count"], 1);
     assert_eq!(
+        trigger_read.result["trigger_readback"]["wasm_escape_count"],
+        1
+    );
+    let wasm = &trigger_read.result["trigger_readback"]["state"]["graphs"][0]["wasm_escape"];
+    assert_eq!(wasm["artifact"]["module_id"], "wasm_boss_bark");
+    assert_eq!(wasm["artifact"]["wasm_sha256"].as_str().unwrap().len(), 64);
+    assert_eq!(wasm["wat_source_sha256"].as_str().unwrap().len(), 64);
+    assert_eq!(
         trigger_read.result["trigger_readback"]["runtime_cue_count"],
         1
     );

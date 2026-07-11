@@ -52,6 +52,10 @@ winit.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+wasm-encoder.workspace = true
+wasmparser.workspace = true
+wasmtime.workspace = true
+wat.workspace = true
 
 [[example]]
 name = "anneal_self_optimization_fsv"

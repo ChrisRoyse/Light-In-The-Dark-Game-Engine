@@ -257,11 +257,15 @@ fn boss_graph() -> serde_json::Value {
             "args": { "unit_id": "unit_wraith_king", "region": "crypt_entrance" },
             "variable_refs": ["boss_spawned"]
         }],
-        "lua_escape": {
-            "script_id": "lua_boss_bark",
-            "script_body": "litd.emit_text('The ancient king awakens')",
-            "approved_reason": "uses litd text API only for encounter bark",
-            "allowed_api_scope": ["litd"]
+        "wasm_escape": {
+            "script_id": "wasm_boss_bark",
+            "wat_source": r#"(module (func (export "run")))"#,
+            "wat_source_sha256": null,
+            "entry_point": "run",
+            "fuel_budget": 1000,
+            "approved_reason": "uses deterministic trigger WASM for encounter bark",
+            "gui_metadata_json": null,
+            "artifact": null
         }
     })
 }
@@ -287,7 +291,7 @@ fn simple_graph() -> serde_json::Value {
             "args": { "text": "ready" },
             "variable_refs": []
         }],
-        "lua_escape": null
+        "wasm_escape": null
     })
 }
 

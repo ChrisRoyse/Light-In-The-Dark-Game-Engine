@@ -19,9 +19,8 @@ use serde_json::{Value, json};
 mod editor_starter_templates_issue858_fsv_support;
 
 use editor_starter_templates_issue858_fsv_support::{
-    Paths, clone_independence_edge, file_sha256, invalid_stat_rejected_edge,
-    lua_escape_rejected_edge, safe_kind, unknown_template_id_rejected_edge,
-    unsupported_object_rejected_edge,
+    Paths, clone_independence_edge, file_sha256, invalid_stat_rejected_edge, safe_kind,
+    unknown_template_id_rejected_edge, unsupported_object_rejected_edge, wasm_escape_rejected_edge,
 };
 
 const EXPECTED_TEMPLATE_IDS: &[&str] = &[
@@ -59,7 +58,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let edges = vec![
         clone_independence_edge()?,
-        lua_escape_rejected_edge()?,
+        wasm_escape_rejected_edge()?,
         unsupported_object_rejected_edge()?,
         invalid_stat_rejected_edge()?,
         unknown_template_id_rejected_edge()?,
@@ -187,7 +186,7 @@ fn verify_template(
         "copy_tweak_summary": template.copy_tweak_summary,
         "validation": {
             "supported_data_only": validation.supported_data_only,
-            "no_lua_escape": validation.no_lua_escape,
+            "no_wasm_escape": validation.no_wasm_escape,
             "object_count": validation.object_count,
             "unit_count": validation.unit_count,
             "region_count": validation.region_count,
@@ -241,7 +240,7 @@ fn acceptance(
 ) -> Value {
     let all_supported = template_reports.iter().all(|report| {
         report["validation"]["supported_data_only"] == true
-            && report["validation"]["no_lua_escape"] == true
+            && report["validation"]["no_wasm_escape"] == true
             && report["validation"]["world_validation_errors"] == 0
     });
     let all_archives = template_reports.iter().all(|report| {

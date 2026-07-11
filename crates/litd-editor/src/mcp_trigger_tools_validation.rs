@@ -3,13 +3,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use litd_engine::EngineError;
 
 use super::{
-    EcaGraph, EcaNode, LuaEscape, RuntimeCue, TriggerValueType, TriggerVariable,
-    invalid_mcp_trigger, mcp_trigger_tools_store::McpTriggerRuntimeState,
+    EcaGraph, EcaNode, RuntimeCue, TriggerValueType, TriggerVariable, invalid_mcp_trigger,
+    mcp_trigger_tools_store::McpTriggerRuntimeState,
 };
 
 const MAX_SYMBOL_LEN: usize = 96;
 const MAX_TEXT_LEN: usize = 2048;
-const MAX_LUA_BYTES: usize = 4096;
 const MAX_NODES_PER_GROUP: usize = 128;
 
 pub(super) fn validate_trigger_variable(variable: &TriggerVariable) -> Result<(), EngineError> {
@@ -49,8 +48,8 @@ pub(super) fn validate_eca_graph(
         &mut node_ids,
     )?;
     validate_nodes("actions", &graph.actions, &variable_names, &mut node_ids)?;
-    if let Some(lua) = &graph.lua_escape {
-        validate_lua_escape(lua)?;
+    if let Some(wasm) = &graph.wasm_escape {
+        crate::trigger_wasm_authoring::validate_materialized_wasm_escape(wasm)?;
     }
     Ok(())
 }
@@ -161,43 +160,6 @@ fn validate_nodes(
                     ),
                 ));
             }
-        }
-    }
-    Ok(())
-}
-
-fn validate_lua_escape(lua: &LuaEscape) -> Result<(), EngineError> {
-    validate_symbol("lua.script_id", &lua.script_id)?;
-    validate_single_line("lua.approved_reason", &lua.approved_reason)?;
-    if lua.script_body.trim().is_empty() || lua.script_body.len() > MAX_LUA_BYTES {
-        return Err(invalid_mcp_trigger(
-            "lua.script_body",
-            format!("Lua body must be in 1..={MAX_LUA_BYTES} bytes"),
-        ));
-    }
-    let lower = lua.script_body.to_ascii_lowercase();
-    for disallowed in ["os.", "io.", "debug.", "package.", "require(", "dofile("] {
-        if lower.contains(disallowed) {
-            return Err(invalid_mcp_trigger(
-                "lua.script_body",
-                format!("disallowed Lua API token {disallowed}"),
-            ));
-        }
-    }
-    if lua.allowed_api_scope.is_empty() {
-        return Err(invalid_mcp_trigger(
-            "lua.allowed_api_scope",
-            "Lua escape requires an explicit API scope",
-        ));
-    }
-    let mut scopes = BTreeSet::new();
-    for scope in &lua.allowed_api_scope {
-        validate_symbol("lua.allowed_api_scope", scope)?;
-        if !scopes.insert(scope.as_str()) {
-            return Err(invalid_mcp_trigger(
-                "lua.allowed_api_scope",
-                format!("duplicate API scope {scope}"),
-            ));
         }
     }
     Ok(())

@@ -288,7 +288,7 @@ pub(super) fn graph(
         events,
         conditions,
         actions,
-        lua_escape: None,
+        wasm_escape: None,
     }
 }
 

@@ -2,10 +2,12 @@ use std::{fs, path::PathBuf};
 
 use litd_editor::{
     history::stable_fingerprint,
-    mcp_trigger_tools::LuaEscape,
     starter_templates::{
         StarterTemplateKind, new_project_from_template, run_starter_template_headless,
         starter_template, validate_starter_template,
+    },
+    trigger_wasm_authoring::{
+        WASM_GUI_SCHEMA, WasmGuiOperation, WasmGuiProgram, lower_gui_program,
     },
 };
 use serde_json::{Value, json};
@@ -79,20 +81,22 @@ pub fn clone_independence_edge() -> Result<Value, Box<dyn std::error::Error>> {
     }))
 }
 
-pub fn lua_escape_rejected_edge() -> Result<Value, Box<dyn std::error::Error>> {
+pub fn wasm_escape_rejected_edge() -> Result<Value, Box<dyn std::error::Error>> {
     let mut template = starter_template(StarterTemplateKind::MobaAos)?;
-    template.trigger_project.graphs[0].lua_escape = Some(LuaEscape {
+    template.trigger_project.graphs[0].wasm_escape = Some(lower_gui_program(&WasmGuiProgram {
+        schema: WASM_GUI_SCHEMA.to_string(),
         script_id: "issue858_bad_escape".to_string(),
-        script_body: "return true".to_string(),
+        entry_point: "run".to_string(),
+        fuel_budget: 1_000,
         approved_reason: "starter templates must stay no-code".to_string(),
-        allowed_api_scope: vec!["starter".to_string()],
-    });
+        operations: vec![WasmGuiOperation::SetFixed { slot: 0, raw: 1 }],
+    })?);
     let error = validate_starter_template(&template)
         .unwrap_err()
         .to_string();
     Ok(json!({
-        "edge": "lua_escape_rejected",
-        "passed": error.contains("editor.starter_templates.eca.lua_escape"),
+        "edge": "wasm_escape_rejected",
+        "passed": error.contains("editor.starter_templates.eca.wasm_escape"),
         "error": error
     }))
 }

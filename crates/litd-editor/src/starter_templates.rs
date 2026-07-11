@@ -90,7 +90,7 @@ pub struct StarterTemplateClone {
 pub struct StarterTemplateValidation {
     pub template_id: String,
     pub supported_data_only: bool,
-    pub no_lua_escape: bool,
+    pub no_wasm_escape: bool,
     pub object_count: usize,
     pub unit_count: usize,
     pub region_count: usize,
@@ -240,10 +240,10 @@ pub fn validate_starter_template(
     let mut condition_count = 0;
     let mut action_count = 0;
     for graph in &definition.trigger_project.graphs {
-        if graph.lua_escape.is_some() {
+        if graph.wasm_escape.is_some() {
             return starter_error(
-                "eca.lua_escape",
-                "starter templates must not use Lua escapes",
+                "eca.wasm_escape",
+                "starter templates must not use WASM escapes",
             );
         }
         event_count += graph.events.len();
@@ -270,7 +270,7 @@ pub fn validate_starter_template(
     Ok(StarterTemplateValidation {
         template_id: definition.template_id.clone(),
         supported_data_only: true,
-        no_lua_escape: true,
+        no_wasm_escape: true,
         object_count: definition.document.objects.len(),
         unit_count,
         region_count: definition.document.regions.len(),
