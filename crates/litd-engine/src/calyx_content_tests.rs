@@ -1,7 +1,5 @@
 use std::{
-    fs,
     path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
 };
 
 use calyx_assay::MIN_ASSAY_SAMPLES;
@@ -241,14 +239,14 @@ fn invalid_calyx_content_fails_loud() {
     }
 }
 
-fn content_store(label: &str) -> (EngineCalyxContentStore, PathBuf) {
+fn content_store(label: &str) -> (EngineCalyxContentStore, crate::test_temp::TestTempDir) {
     content_store_with_lens_count(label, 10)
 }
 
 fn content_store_with_lens_count(
     label: &str,
     lens_count: usize,
-) -> (EngineCalyxContentStore, PathBuf) {
+) -> (EngineCalyxContentStore, crate::test_temp::TestTempDir) {
     let vault_dir = unique_vault_dir(label);
     let db = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
     (fixture_content_store(db, label, lens_count), vault_dir)
@@ -469,15 +467,6 @@ fn sha32(bytes: &[u8]) -> [u8; 32] {
     out
 }
 
-pub(crate) fn unique_vault_dir(label: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!(
-        "litd-issue1116-{label}-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    let _ = fs::remove_dir_all(&root);
-    root
+pub(crate) fn unique_vault_dir(label: &str) -> crate::test_temp::TestTempDir {
+    crate::test_temp::TestTempDir::new(&format!("issue1116-{label}"))
 }

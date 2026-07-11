@@ -173,7 +173,7 @@ fn non_dense_roster_fixture(
     Vec<bool>,
     SlotId,
     SlotId,
-    std::path::PathBuf,
+    crate::test_temp::TestTempDir,
 ) {
     let vault_dir = unique_vault_dir(label);
     let database =

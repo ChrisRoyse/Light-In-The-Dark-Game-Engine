@@ -1,7 +1,5 @@
 use std::{
     fs,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
 };
 
 use serde_json::json;
@@ -123,13 +121,6 @@ fn provenance() -> serde_json::Value {
     })
 }
 
-fn unique_vault_dir(label: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    std::env::temp_dir().join(format!(
-        "litd-issue1115-{label}-{}-{nanos}",
-        std::process::id()
-    ))
+fn unique_vault_dir(label: &str) -> crate::test_temp::TestTempDir {
+    crate::test_temp::TestTempDir::new(&format!("issue1115-{label}"))
 }

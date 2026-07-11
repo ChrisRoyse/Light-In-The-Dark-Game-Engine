@@ -1,8 +1,3 @@
-use std::{
-    fs,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
 
 use crate::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
@@ -378,7 +373,7 @@ fn expect_invalid<T: std::fmt::Debug>(
     }
 }
 
-fn database(label: &str) -> (EngineCalyxDatabase, PathBuf) {
+fn database(label: &str) -> (EngineCalyxDatabase, crate::test_temp::TestTempDir) {
     let vault_dir = unique_vault_dir(label);
     (
         EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap(),
@@ -386,17 +381,8 @@ fn database(label: &str) -> (EngineCalyxDatabase, PathBuf) {
     )
 }
 
-fn unique_vault_dir(label: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!(
-        "litd-issue968-{label}-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    let _ = fs::remove_dir_all(&root);
-    root
+fn unique_vault_dir(label: &str) -> crate::test_temp::TestTempDir {
+    crate::test_temp::TestTempDir::new(&format!("issue968-{label}"))
 }
 
 fn strings(values: &[&str]) -> Vec<String> {

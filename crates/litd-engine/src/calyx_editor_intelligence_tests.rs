@@ -1,8 +1,5 @@
 use std::{
     collections::BTreeMap,
-    fs,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
 };
 
 use calyx_assay::MIN_ASSAY_SAMPLES;
@@ -171,7 +168,7 @@ fn editor_intelligence_fail_loud_and_refuses_ungrounded() {
     );
 }
 
-fn seeded_world(label: &str) -> (EngineCalyxDatabase, String, PathBuf) {
+fn seeded_world(label: &str) -> (EngineCalyxDatabase, String, crate::test_temp::TestTempDir) {
     let vault_dir = unique_vault_dir(label);
     let database =
         EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
@@ -274,15 +271,6 @@ where
     serde_json::from_value(value.clone()).unwrap()
 }
 
-fn unique_vault_dir(label: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!(
-        "litd-issue1123-{label}-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    let _ = fs::remove_dir_all(&root);
-    root
+fn unique_vault_dir(label: &str) -> crate::test_temp::TestTempDir {
+    crate::test_temp::TestTempDir::new(&format!("issue1123-{label}"))
 }

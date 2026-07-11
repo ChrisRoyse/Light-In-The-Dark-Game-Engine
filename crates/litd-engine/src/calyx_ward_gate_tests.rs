@@ -1,8 +1,3 @@
-use std::{
-    fs,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
 
 use calyx_core::{Anchor, AnchorKind, AnchorValue};
 use calyx_ward::CALYX_GUARD_OOD;
@@ -283,7 +278,7 @@ fn adversarial_overlap_text() -> String {
         .to_string()
 }
 
-fn content_store(label: &str) -> (EngineCalyxContentStore, EngineCalyxDatabase, PathBuf) {
+fn content_store(label: &str) -> (EngineCalyxContentStore, EngineCalyxDatabase, crate::test_temp::TestTempDir) {
     let vault_dir = unique_vault_dir(label);
     let database =
         EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
@@ -336,15 +331,6 @@ fn signal(signal_id: &str, terms: &[&str], summary: &str) -> EngineWorldSignal {
     }
 }
 
-fn unique_vault_dir(label: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!(
-        "litd-issue1121-{label}-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    let _ = fs::remove_dir_all(&root);
-    root
+fn unique_vault_dir(label: &str) -> crate::test_temp::TestTempDir {
+    crate::test_temp::TestTempDir::new(&format!("issue1121-{label}"))
 }

@@ -1,8 +1,3 @@
-use std::{
-    fs,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
 
 use crate::{
     calyx_asset_intelligence::{find_similar_calyx_assets, search_calyx_assets},
@@ -184,7 +179,7 @@ fn asset(
     }
 }
 
-fn database(label: &str) -> (EngineCalyxDatabase, PathBuf) {
+fn database(label: &str) -> (EngineCalyxDatabase, crate::test_temp::TestTempDir) {
     let vault_dir = unique_vault_dir(label);
     (
         EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap(),
@@ -192,15 +187,6 @@ fn database(label: &str) -> (EngineCalyxDatabase, PathBuf) {
     )
 }
 
-fn unique_vault_dir(label: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!(
-        "litd-issue1122-{label}-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    let _ = fs::remove_dir_all(&root);
-    root
+fn unique_vault_dir(label: &str) -> crate::test_temp::TestTempDir {
+    crate::test_temp::TestTempDir::new(&format!("issue1122-{label}"))
 }
