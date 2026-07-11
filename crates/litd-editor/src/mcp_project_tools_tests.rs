@@ -440,6 +440,101 @@ fn issue1518_project_tool_rejects_out_of_root_paths_without_writing() {
     assert_eq!(before_trav, after_trav, "no fs effect on traversal reject");
 }
 
+/// Create a real directory reparse point on disk: a junction on Windows (no admin
+/// required, unlike symlinks) or a directory symlink on POSIX. Panics loudly on
+/// failure — a skipped setup would silently pass the security test.
+fn make_dir_reparse_point(link: &Path, target: &Path) {
+    #[cfg(windows)]
+    {
+        let status = std::process::Command::new("cmd")
+            .arg("/C")
+            .arg("mklink")
+            .arg("/J")
+            .arg(link)
+            .arg(target)
+            .status()
+            .expect("spawn `cmd /C mklink /J`");
+        assert!(
+            status.success(),
+            "mklink /J {} {} failed",
+            link.display(),
+            target.display()
+        );
+    }
+    #[cfg(not(windows))]
+    {
+        std::os::unix::fs::symlink(target, link).expect("create directory symlink");
+    }
+}
+
+#[test]
+fn issue1518_store_reverify_rejects_reparse_point_toctou_without_writing() {
+    // #1518 part 3 bullet 3: the store write functions re-verify confinement IMMEDIATELY
+    // before the Aster/archive write, closing the symlink/junction TOCTOU window a handler
+    // check leaves open. Proven against a REAL on-disk reparse point (junction/symlink).
+    use crate::mcp_project_tools::mcp_project_tools_validation::reverify_confined_before_write;
+
+    let root = test_root("issue1518-toctou");
+    clean_dir(&root);
+
+    // Source of truth: an out-of-root directory a planted reparse point would redirect
+    // writes into. It must stay empty — nothing may be written through the escape.
+    let outside =
+        std::env::temp_dir().join(format!("litd-issue1518-toctou-{}", std::process::id()));
+    if outside.exists() {
+        fs::remove_dir_all(&outside).ok();
+    }
+    fs::create_dir_all(&outside).unwrap();
+    let outside_before: Vec<_> = fs::read_dir(&outside).unwrap().collect();
+    assert!(outside_before.is_empty(), "escape target starts empty");
+
+    // --- EDGE A: reparse point INSIDE root pointing OUT of root (the real escape) ---
+    let escape_link = root.join("escape_junction");
+    make_dir_reparse_point(&escape_link, &outside);
+    let through_escape = escape_link.join("project-state.dir");
+    let e_escape = reverify_confined_before_write("state_path", &through_escape)
+        .expect_err("write through an out-of-root reparse point must be rejected");
+    let e_escape = e_escape.to_string();
+    println!("issue1518 toctou out-of-root reparse rejected: {e_escape}");
+    assert!(
+        e_escape.contains("outside the project root") || e_escape.contains("reparse point"),
+        "expected confinement/reparse rejection, got: {e_escape}"
+    );
+
+    // --- EDGE B: reparse point INSIDE root pointing to another IN-root dir (policy) ---
+    // canonicalize keeps it in-root, so confine_path alone would pass; the explicit
+    // reparse-point rejection is what refuses it — confined tool writes never traverse a
+    // reparse point at all.
+    let in_root_target = root.join("real_dir");
+    fs::create_dir_all(&in_root_target).unwrap();
+    let in_root_link = root.join("in_root_junction");
+    make_dir_reparse_point(&in_root_link, &in_root_target);
+    let through_in_root = in_root_link.join("project-state.dir");
+    let e_policy = reverify_confined_before_write("state_path", &through_in_root)
+        .expect_err("write traversing an in-root reparse point must be rejected");
+    let e_policy = e_policy.to_string();
+    println!("issue1518 toctou in-root reparse rejected: {e_policy}");
+    assert!(
+        e_policy.contains("reparse point"),
+        "expected reparse-point rejection, got: {e_policy}"
+    );
+
+    // --- EDGE C: a normal in-root path with no reparse component is accepted ---
+    let clean = root.join("clean_state.dir");
+    reverify_confined_before_write("state_path", &clean)
+        .expect("a clean in-root path must pass the store re-verification");
+    println!("issue1518 toctou clean in-root path accepted");
+
+    // Source-of-truth check: the out-of-root escape target received nothing.
+    let outside_after: Vec<_> = fs::read_dir(&outside).unwrap().collect();
+    assert!(
+        outside_after.is_empty(),
+        "no bytes were written through the reparse point into {}",
+        outside.display()
+    );
+    fs::remove_dir_all(&outside).ok();
+}
+
 fn save_args(
     state_path: &Path,
     root: &Path,

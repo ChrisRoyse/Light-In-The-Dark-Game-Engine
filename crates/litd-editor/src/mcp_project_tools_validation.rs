@@ -375,14 +375,7 @@ pub fn confine_path(field: &str, candidate: &Path, root: &Path) -> Result<PathBu
             ));
         }
     }
-    let absolute = if candidate.is_absolute() {
-        candidate.to_path_buf()
-    } else {
-        let cwd = std::env::current_dir().map_err(|error| {
-            invalid_mcp_project(field, format!("resolve working directory: {error}"))
-        })?;
-        cwd.join(candidate)
-    };
+    let absolute = absolutize(field, candidate)?;
     let existing = deepest_existing_ancestor(&absolute);
     let canonical_existing = std::fs::canonicalize(&existing).map_err(|error| {
         invalid_mcp_project(
@@ -418,6 +411,94 @@ pub fn confine_tool_paths(fields: &[(&str, &Path)]) -> Result<(), EngineError> {
     let root = resolve_project_root()?;
     for (field, path) in fields {
         confine_path(field, path, &root)?;
+    }
+    Ok(())
+}
+
+/// Resolve `candidate` to an absolute path the way the filesystem sinks interpret it:
+/// a relative candidate is joined onto the process working directory. Shared by
+/// [`confine_path`] and [`reverify_confined_before_write`] so both observe the same
+/// absolute form.
+fn absolutize(field: &str, candidate: &Path) -> Result<PathBuf, EngineError> {
+    if candidate.is_absolute() {
+        Ok(candidate.to_path_buf())
+    } else {
+        let cwd = std::env::current_dir().map_err(|error| {
+            invalid_mcp_project(field, format!("resolve working directory: {error}"))
+        })?;
+        Ok(cwd.join(candidate))
+    }
+}
+
+/// True when `path` (which must exist) is a reparse point: a POSIX symlink, or a Windows
+/// symlink OR junction (mount point). `symlink_metadata` inspects the entry itself with
+/// no target follow.
+///
+/// Rust's `FileType::is_symlink()` reports POSIX symlinks and Windows symlinks but NOT
+/// Windows junctions (`IO_REPARSE_TAG_MOUNT_POINT`) — the more common (non-privileged)
+/// escape primitive — so on Windows we test `FILE_ATTRIBUTE_REPARSE_POINT` (0x400)
+/// directly, which covers symlinks and junctions alike.
+fn is_reparse_point(path: &Path) -> Result<bool, EngineError> {
+    let meta = std::fs::symlink_metadata(path).map_err(|error| {
+        invalid_mcp_project(
+            "reparse_check",
+            format!("inspect {} for reparse point: {error}", path.display()),
+        )
+    })?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0000_0400;
+        Ok(meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0)
+    }
+    #[cfg(not(windows))]
+    {
+        Ok(meta.file_type().is_symlink())
+    }
+}
+
+/// Re-verify path confinement IMMEDIATELY before a store filesystem effect (#1518,
+/// part 3 bullet 3 — symlink/reparse-point TOCTOU).
+///
+/// The handler-layer [`confine_tool_paths`] runs once, early in the tool call, then the
+/// handler does more work (identity/metadata validation, record building, state load)
+/// before the store finally opens the vault. A symlink or junction planted in that gap
+/// can still redirect the write outside the project root — the classic time-of-check /
+/// time-of-use race called out in #1487's `confine_path` doc. Each store write function
+/// calls this right before its `AsterVault::open` / archive write, so the LAST
+/// observation of the path is the one the write acts on: the window shrinks to the few
+/// lines between here and the open, and
+///  - a reparse point swapped onto the target's existing parent is rejected outright, and
+///  - `confine_path` re-canonicalizes, so a reparse point pointing OUT of the root is
+///    caught even if it is planted between the two checks.
+///
+/// Active only when a trusted root is configured (`PROJECT_ROOT_ENV`). Every editor MCP
+/// dispatch sets it, so confined tools always re-verify; a non-MCP embedder that never
+/// configures a root keeps the store's prior contract. This is not a silent downgrade of
+/// the mandatory handler gate (which still errors loudly when a confined tool runs with
+/// no root) — it is a second, tighter gate that only engages once confinement is in use.
+pub fn reverify_confined_before_write(field: &str, path: &Path) -> Result<(), EngineError> {
+    if std::env::var_os(PROJECT_ROOT_ENV).is_none() {
+        return Ok(());
+    }
+    let root = resolve_project_root()?;
+    confine_path(field, path, &root)?;
+    // Reject a reparse point at the exact directory the write attaches to — the deepest
+    // real component before the not-yet-existing suffix (e.g. the vault dir's parent).
+    // confine_path's canonicalize already rejects one pointing OUT of root; this also
+    // rejects an in-root symlink/junction so confined tool writes never traverse a
+    // reparse point at all.
+    let existing = deepest_existing_ancestor(&absolutize(field, path)?);
+    if is_reparse_point(&existing)? {
+        return Err(invalid_mcp_project(
+            field,
+            format!(
+                "path {} attaches to {}, which is a symlink/reparse point; confined \
+                 editor tools reject reparse points to close symlink/junction TOCTOU",
+                path.display(),
+                existing.display()
+            ),
+        ));
     }
     Ok(())
 }

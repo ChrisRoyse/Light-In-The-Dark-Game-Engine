@@ -12,7 +12,10 @@ use super::{
         AsterJsonSpec, read_json_record, read_json_record_optional, write_json_record,
     },
     mcp_project_tools_litdworld_archive::{inspect_litdworld_archive, write_litdworld_archive},
-    mcp_project_tools_validation::{validate_path, validate_project_file, validate_project_state},
+    mcp_project_tools_validation::{
+        reverify_confined_before_write, validate_path, validate_project_file,
+        validate_project_state,
+    },
 };
 
 pub const MCP_PROJECT_STATE_SCHEMA: &str = "litd.mcp.project_tools.state.v1";
@@ -170,6 +173,9 @@ pub fn write_mcp_project_state(
     validate_mcp_project_state(state)?;
     let path = path.as_ref();
     validate_path("state_path", path)?;
+    // #1518: last confinement check before the Aster vault open closes the symlink/junction
+    // TOCTOU window left open between the handler's confine_tool_paths and this write.
+    reverify_confined_before_write("state_path", path)?;
     let readback = write_json_record(
         path,
         &MCP_PROJECT_STATE_SPEC,
@@ -205,6 +211,9 @@ pub fn write_litdworld_project(
     validate_project_file(project)?;
     let path = path.as_ref();
     validate_path("project_path", path)?;
+    // #1518: last confinement check before the archive write closes the symlink/junction
+    // TOCTOU window left open between the handler's confine_tool_paths and this write.
+    reverify_confined_before_write("project_path", path)?;
     let readback = write_litdworld_archive(path, project)?;
     Ok(readback.project)
 }
@@ -244,6 +253,9 @@ pub fn write_mcp_project_tool_ledger(
 ) -> Result<McpProjectToolLedgerReadback, EngineError> {
     let path = path.as_ref();
     validate_path("ledger_path", path)?;
+    // #1518: last confinement check before the ledger read-modify-write closes the
+    // symlink/junction TOCTOU window left open between confine_tool_paths and this write.
+    reverify_confined_before_write("ledger_path", path)?;
     let ledger_id = ledger_id.into();
     // Append to the existing ledger instead of overwriting it: the record_count/records
     // Vec schema is an accumulating audit trail, and overwriting left it at a depth of

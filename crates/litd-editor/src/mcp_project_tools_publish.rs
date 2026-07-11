@@ -19,8 +19,8 @@ use super::{
         load_or_create_mcp_project_state, load_or_create_publish_catalog, write_publish_catalog,
     },
     mcp_project_tools_validation::{
-        validate_package_record, validate_path, validate_publish_metadata,
-        validate_published_record, validate_request_identity,
+        reverify_confined_before_write, validate_package_record, validate_path,
+        validate_publish_metadata, validate_published_record, validate_request_identity,
     },
     parse_args, upsert_by, validate_mutating_route,
 };
@@ -158,6 +158,9 @@ pub(super) fn package_project(
         max_package_bytes,
     );
     let package = build_quick_share_package(&project.document, &request)?;
+    // #1518: last confinement check before the quick-share package write closes the
+    // symlink/junction TOCTOU window between the handler's confine_tool_paths and here.
+    reverify_confined_before_write("package_path", Path::new(package_path))?;
     let writeback =
         write_quick_share_package(Path::new(package_path), &package, max_package_bytes)?;
     let client = load_quick_share_package(
