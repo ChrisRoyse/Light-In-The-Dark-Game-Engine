@@ -68,9 +68,16 @@ impl EditorWorldRenderer {
         let uniform =
             EditorWorldUniform::new(camera, viewport.aspect_ratio(), layers, &lighting_plan);
         queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniform));
-        self.post
-            .update_uniform(queue, layers, self.visible_index_count(layers));
-        Ok(self.evidence(viewport, layers, &lighting_plan))
+        // Compute the frame-stable visible index ranges ONCE for this prepare entry point
+        // and thread the slice into the uniform update and evidence build, instead of each
+        // helper reallocating the same Vec (#1485 finding 4).
+        let visible_ranges = self.visible_ranges(layers);
+        self.post.update_uniform(
+            queue,
+            layers,
+            self.visible_index_count(&visible_ranges, layers),
+        );
+        Ok(self.evidence(viewport, &visible_ranges, layers, &lighting_plan))
     }
 
     pub fn render(
@@ -86,6 +93,10 @@ impl EditorWorldRenderer {
         // (#1463). litd-game guards its runtime renderer the same way; the engine
         // world-frame renderer was previously unguarded.
         let _hot_path = enter_hot_path(HotPathPhase::RenderFrame);
+        // Compute the frame-stable visible index ranges ONCE for this render entry point
+        // and thread the slice into both opaque and additive pipeline draws, instead of
+        // reallocating a fresh Vec inside each draw_with_pipeline call (#1485 finding 4).
+        let visible_ranges = self.visible_ranges(layers);
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("litd-editor-world-hdr-opaque-pass"),
@@ -102,7 +113,7 @@ impl EditorWorldRenderer {
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
-            self.draw_with_pipeline(&mut pass, viewport, &self.pipeline, layers);
+            self.draw_with_pipeline(&mut pass, viewport, &self.pipeline, &visible_ranges);
             self.draw_instanced_foliage(&mut pass, viewport, layers);
         }
         {
@@ -121,7 +132,12 @@ impl EditorWorldRenderer {
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
-            self.draw_with_pipeline(&mut pass, viewport, &self.additive_pipeline, layers);
+            self.draw_with_pipeline(
+                &mut pass,
+                viewport,
+                &self.additive_pipeline,
+                &visible_ranges,
+            );
         }
         self.post.run_postprocess(encoder, output, clear_color);
     }
@@ -153,7 +169,7 @@ impl EditorWorldRenderer {
         pass: &mut wgpu::RenderPass<'a>,
         viewport: EditorViewportRect,
         pipeline: &'a wgpu::RenderPipeline,
-        layers: EditorWorldLayerVisibility,
+        visible_ranges: &[Range<u32>],
     ) {
         pass.set_viewport(
             viewport.x as f32,
@@ -164,7 +180,6 @@ impl EditorWorldRenderer {
             1.0,
         );
         pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
-        let visible_ranges = self.visible_ranges(layers);
         if visible_ranges.is_empty() {
             return;
         }
@@ -173,7 +188,7 @@ impl EditorWorldRenderer {
         pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
         pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
         for range in visible_ranges {
-            pass.draw_indexed(range, 0, 0..1);
+            pass.draw_indexed(range.clone(), 0, 0..1);
         }
     }
 
@@ -228,10 +243,11 @@ impl EditorWorldRenderer {
     fn evidence(
         &self,
         viewport: EditorViewportRect,
+        visible_ranges: &[Range<u32>],
         layers: EditorWorldLayerVisibility,
         lighting: &DayNightLightingPlan,
     ) -> EditorWorldRenderEvidence {
-        let visible_index_count = self.visible_index_count(layers);
+        let visible_index_count = self.visible_index_count(visible_ranges, layers);
         let hidden_indices = self.hidden_index_count(layers);
         let visual_preset = default_editor_world_visual_preset();
         EditorWorldRenderEvidence {
@@ -249,7 +265,7 @@ impl EditorWorldRenderer {
             scene_texture_count: self.scene_metadata.texture_count,
             scene_image_count: self.scene_metadata.image_count,
             scene_is_blank: !self.has_geometry(),
-            blank_grid_visible: self.grid_strength(layers) > 0.0,
+            blank_grid_visible: self.grid_strength(visible_ranges, layers) > 0.0,
             base_color_texture_source_path: self
                 .scene_metadata
                 .base_color_texture_source_path
@@ -345,7 +361,7 @@ impl EditorWorldRenderer {
             visible_triangle_count: visible_index_count / 3,
             hidden_index_count: hidden_indices,
             hidden_triangle_count: hidden_indices / 3,
-            draw_calls: self.render_draw_calls(layers),
+            draw_calls: self.render_draw_calls(visible_ranges, layers),
         }
     }
 
@@ -353,13 +369,19 @@ impl EditorWorldRenderer {
         self.scene.index_count > 0
     }
 
+    // The single per-entry-point compute of the frame-stable visible index ranges.
+    // Callers (render / prepare_frame*) compute this ONCE and thread the slice into the
+    // private helpers below, which previously each recomputed it ~6x/frame (#1485 finding 4).
     fn visible_ranges(&self, layers: EditorWorldLayerVisibility) -> Vec<Range<u32>> {
         visible_index_ranges(self.scene.index_count, &self.scene_layers, layers)
     }
 
-    fn visible_index_count(&self, layers: EditorWorldLayerVisibility) -> u32 {
-        let scene_indices: u32 = self
-            .visible_ranges(layers)
+    fn visible_index_count(
+        &self,
+        visible_ranges: &[Range<u32>],
+        layers: EditorWorldLayerVisibility,
+    ) -> u32 {
+        let scene_indices: u32 = visible_ranges
             .iter()
             .map(|range| range.end - range.start)
             .sum();
@@ -370,19 +392,27 @@ impl EditorWorldRenderer {
         }
     }
 
-    fn grid_strength(&self, layers: EditorWorldLayerVisibility) -> f32 {
+    fn grid_strength(
+        &self,
+        visible_ranges: &[Range<u32>],
+        layers: EditorWorldLayerVisibility,
+    ) -> f32 {
         if !layers.grid {
             0.0
-        } else if self.visible_index_count(layers) == 0 {
+        } else if self.visible_index_count(visible_ranges, layers) == 0 {
             0.42
         } else {
             0.055
         }
     }
 
-    fn render_draw_calls(&self, layers: EditorWorldLayerVisibility) -> u32 {
+    fn render_draw_calls(
+        &self,
+        visible_ranges: &[Range<u32>],
+        layers: EditorWorldLayerVisibility,
+    ) -> u32 {
         self.post.postprocess_pass_count()
-            + self.visible_ranges(layers).len() as u32 * 2
+            + visible_ranges.len() as u32 * 2
             + self.foliage_draw_calls(layers)
     }
 
