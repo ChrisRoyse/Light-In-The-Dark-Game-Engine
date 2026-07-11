@@ -192,6 +192,12 @@ pub struct EditorShellRuntime {
     object_editor_selected_object: String,
     object_editor_last_action: String,
     object_manager_project: litd_editor::object_manager::ObjectManagerProject,
+    // #1461: the Object Manager panel is immediate-mode and redraws every frame;
+    // build_object_manager_index is O(project), so it is memoized here and rebuilt only
+    // when object_manager_generation advances (bumped by mark_object_manager_dirty on any
+    // mutation of object_manager_project).
+    object_manager_generation: u64,
+    object_manager_index_cache: litd_editor::object_manager::ObjectManagerIndexCache,
     object_manager_query: String,
     object_manager_selected_id: String,
     trigger_editor_project: litd_editor::trigger_editor::TriggerEditorProject,
@@ -352,6 +358,9 @@ impl EditorShellRuntime {
             object_editor_selected_object: "base.unit.footman".to_string(),
             object_editor_last_action: "ready".to_string(),
             object_manager_project: litd_editor::object_manager::issue736_sample_project()?,
+            object_manager_generation: 0,
+            object_manager_index_cache:
+                litd_editor::object_manager::ObjectManagerIndexCache::default(),
             object_manager_query: "guard".to_string(),
             object_manager_selected_id: "unit.issue736.guard".to_string(),
             trigger_editor_project: litd_editor::trigger_editor::issue733_sample_project()?,

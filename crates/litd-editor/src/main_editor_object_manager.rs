@@ -1,15 +1,33 @@
 use egui::RichText;
-use litd_editor::object_manager::{
-    ObjectManagerEntry, build_object_manager_index, find_references, search_entries,
-};
+use litd_editor::object_manager::{ObjectManagerEntry, find_references, search_entries};
 
 use super::main_editor_frame::panel_width;
 use super::*;
 
 impl EditorShellRuntime {
+    /// Invalidate the memoized Object Manager index. Call after ANY mutation of
+    /// `object_manager_project` so the next draw rebuilds it. O(1) — the actual rebuild is
+    /// deferred to the next `object_manager_panel` call (#1461).
+    ///
+    /// `object_manager_project` has no edit path in the current editor (it is a fixed
+    /// sample), so this invalidation hook is wired but not yet called — the day an edit
+    /// path is added it must call this, or the panel would serve a stale index. Kept
+    /// `pub(super)` and allowed as the explicit contract for that future mutation site.
+    #[allow(dead_code)]
+    pub(super) fn mark_object_manager_dirty(&mut self) {
+        self.object_manager_generation = self.object_manager_generation.wrapping_add(1);
+    }
+
     pub(super) fn object_manager_panel(&mut self, ui: &mut egui::Ui) {
-        let index = match build_object_manager_index(&self.object_manager_project) {
-            Ok(index) => index,
+        // #1461: memoized — rebuilds only when object_manager_generation advances, not every
+        // frame. The clone hands the panel body an owned index so it can still mutate other
+        // `self` fields (selection); it is a shallow copy of already-built vectors, far
+        // cheaper than the O(project) rebuild + fingerprint serialization it replaces.
+        let index = match self
+            .object_manager_index_cache
+            .get_or_build(self.object_manager_generation, &self.object_manager_project)
+        {
+            Ok(index) => index.clone(),
             Err(error) => {
                 ui.label(RichText::new(format!("Object Manager error: {error}")).color(ERROR));
                 return;

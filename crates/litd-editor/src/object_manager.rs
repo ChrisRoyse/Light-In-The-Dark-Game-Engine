@@ -222,6 +222,59 @@ pub fn build_object_manager_index(
     })
 }
 
+/// Generation-keyed memoization of [`build_object_manager_index`] (#1461).
+///
+/// `build_object_manager_index` is O(project): it materializes three `BTreeSet`s of every
+/// object/region/asset id, walks every object and trigger to collect references, detects
+/// orphans, and RON-serializes the whole project for the fingerprint. The Object Manager
+/// panel is immediate-mode and redraws every frame, so calling it unconditionally churned
+/// thousands of allocations at 60 fps just to show eight rows — the classic immediate-mode
+/// "recompute derived data every frame" waste.
+///
+/// The fix is the standard memoize-and-invalidate pattern: the owner holds a monotonically
+/// increasing generation that it bumps on any mutation of the project, and the cache
+/// rebuilds only when that generation advances. The generation is an O(1) key — unlike the
+/// project fingerprint, which would re-serialize the whole project every frame (the very
+/// cost being removed here, and #1461's separate item 3). A never-mutated project therefore
+/// builds its index exactly once; a future edit path stays correct by bumping the
+/// generation, so the cache can never silently serve stale rows.
+#[derive(Debug, Default)]
+pub struct ObjectManagerIndexCache {
+    cached: Option<(u64, ObjectManagerIndex)>,
+}
+
+impl ObjectManagerIndexCache {
+    /// Return the index for `project` at `generation`, rebuilding only when the cached
+    /// generation differs (or nothing is cached yet). When the generation is unchanged the
+    /// stored index is returned without touching the project — no rebuild, no fingerprint
+    /// serialization, no allocations.
+    pub fn get_or_build(
+        &mut self,
+        generation: u64,
+        project: &ObjectManagerProject,
+    ) -> Result<&ObjectManagerIndex, EngineError> {
+        let stale = match &self.cached {
+            Some((cached_generation, _)) => *cached_generation != generation,
+            None => true,
+        };
+        if stale {
+            let index = build_object_manager_index(project)?;
+            self.cached = Some((generation, index));
+        }
+        Ok(&self
+            .cached
+            .as_ref()
+            .expect("cache populated above when stale")
+            .1)
+    }
+
+    /// The generation whose index is currently cached, or `None` if nothing is cached.
+    /// Exposed for verification/tests that need to prove a rebuild did or did not happen.
+    pub fn cached_generation(&self) -> Option<u64> {
+        self.cached.as_ref().map(|(generation, _)| *generation)
+    }
+}
+
 pub fn find_references(index: &ObjectManagerIndex, target_id: &str) -> Vec<ObjectManagerReference> {
     index
         .references
@@ -479,3 +532,7 @@ fn object_manager_error_value(field: impl Into<String>, reason: impl Into<String
         reason: reason.into(),
     }
 }
+
+#[cfg(test)]
+#[path = "object_manager_tests.rs"]
+mod tests;
