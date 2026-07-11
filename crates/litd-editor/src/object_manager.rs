@@ -238,7 +238,7 @@ pub fn build_object_manager_index(
 /// cost being removed here, and #1461's separate item 3). A never-mutated project therefore
 /// builds its index exactly once; a future edit path stays correct by bumping the
 /// generation, so the cache can never silently serve stale rows.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct ObjectManagerIndexCache {
     cached: Option<(u64, ObjectManagerIndex)>,
 }
