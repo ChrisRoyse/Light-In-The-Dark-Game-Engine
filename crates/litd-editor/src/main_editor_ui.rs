@@ -53,10 +53,15 @@ mod main_editor_minimap;
 mod main_editor_model_previewer;
 #[path = "main_editor_moderation.rs"]
 mod main_editor_moderation;
+#[path = "main_editor_object_editor.rs"]
+mod main_editor_object_editor;
 #[path = "main_editor_object_manager.rs"]
 mod main_editor_object_manager;
 #[path = "main_editor_panels.rs"]
 mod main_editor_panels;
+#[cfg(test)]
+#[path = "main_editor_persisted_state.rs"]
+mod main_editor_persisted_state;
 #[path = "main_editor_persistence.rs"]
 mod main_editor_persistence;
 #[path = "main_editor_play.rs"]
@@ -191,6 +196,10 @@ pub struct EditorShellRuntime {
     object_editor_document: EditorDocument,
     object_editor_selected_object: String,
     object_editor_last_action: String,
+    // #1485 finding 6: bumped by mark_object_editor_dirty (see main_editor_object_editor.rs)
+    // to invalidate the memoized inspector view; rebuilt lazily in object_controls.
+    object_editor_generation: u64,
+    object_editor_inspector_cache: litd_editor::object_editor_inspector::ObjectEditorInspectorCache,
     object_manager_project: litd_editor::object_manager::ObjectManagerProject,
     // #1461: the Object Manager panel is immediate-mode and redraws every frame;
     // build_object_manager_index is O(project), so it is memoized here and rebuilt only
@@ -243,27 +252,6 @@ impl EditorShellRuntime {
     pub fn new(width: u32, height: u32) -> Result<Self, EngineError> {
         let report = default_scene_report_for_tests()?;
         Self::new_with_world_scene_report(width as f32, height as f32, &report)
-    }
-
-    /// Read the persisted shell-state JSON bytes back from the Calyx Aster vault that
-    /// backs this runtime. The shell state migrated from a flat JSON file to an Aster
-    /// vault directory; tests must read it through the vault API, not `fs::read_to_string`
-    /// on the directory (which fails with PermissionDenied). Source-of-truth reader for
-    /// editor UI FSV tests.
-    #[cfg(test)]
-    pub(crate) fn persisted_shell_state_bytes(&self) -> Vec<u8> {
-        litd_editor::editor_state_store::EditorStateStore::new(std::path::PathBuf::from(
-            self.shell_state.path_display(),
-        ))
-        .read_shell_state()
-        .expect("read shell state from Aster vault")
-        .expect("shell state must exist in the Aster vault")
-    }
-
-    #[cfg(test)]
-    pub(crate) fn persisted_shell_state_json(&self) -> serde_json::Value {
-        serde_json::from_slice(&self.persisted_shell_state_bytes())
-            .expect("persisted shell state must parse as JSON")
     }
 
     pub fn new_with_world_scene_report(
@@ -363,6 +351,9 @@ impl EditorShellRuntime {
             object_editor_document: litd_editor::object_editor::issue732_base_document(),
             object_editor_selected_object: "base.unit.footman".to_string(),
             object_editor_last_action: "ready".to_string(),
+            object_editor_generation: 0,
+            object_editor_inspector_cache:
+                litd_editor::object_editor_inspector::ObjectEditorInspectorCache::default(),
             object_manager_project: litd_editor::object_manager::issue736_sample_project()?,
             object_manager_generation: 0,
             object_manager_index_cache:

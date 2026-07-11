@@ -18,6 +18,8 @@ mod main_egui_minimap;
 mod main_egui_renderer;
 #[cfg(not(test))]
 mod main_egui_renderer_foliage;
+#[cfg(not(test))]
+mod main_egui_renderer_info;
 mod main_egui_scale;
 #[cfg(not(test))]
 mod main_egui_style;
@@ -363,17 +365,22 @@ impl ApplicationHandler for EditorApp {
                     camera_forward_down: self.input.action_state(ACTION_CAMERA_FORWARD).down,
                     confirm_down: self.input.action_state(ACTION_CONFIRM).down,
                 };
-                let snapshot = OwnedEditorFsvSnapshot {
+                // #1485 finding 5b: MOVE the snapshot into `last_snapshot` instead of cloning
+                // it in — the old `snapshot.clone()` deep-copied RendererInfo + shell + world
+                // evidence (dozens of heap strings) every frame. `last_snapshot` still holds the
+                // latest rendered frame, so the periodic/exit writers below (which now read
+                // `self.last_snapshot`) see current data; `handle_fsv_exit` only inspects the
+                // frame index, so exit detection is unaffected.
+                self.last_snapshot = Some(OwnedEditorFsvSnapshot {
                     info: renderer_info,
                     render_stats: stats,
                     app_stats,
                     input,
                     shell: shell_evidence,
                     world: world_evidence,
-                };
-                self.last_snapshot = Some(snapshot.clone());
-                self.write_periodic_fsv_stats(&snapshot);
-                if self.handle_fsv_exit(event_loop, &snapshot) {
+                });
+                self.write_periodic_fsv_stats();
+                if self.handle_fsv_exit(event_loop) {
                     return;
                 }
                 self.input.finish_frame();

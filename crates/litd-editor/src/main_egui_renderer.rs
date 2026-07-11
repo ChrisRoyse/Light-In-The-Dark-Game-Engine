@@ -21,6 +21,7 @@ use crate::main_editor_ui::{
 };
 use crate::main_egui_minimap::editor_shell_scene_report;
 use crate::main_egui_renderer_foliage::reload_editor_world_scene;
+use crate::main_egui_renderer_info::SurfaceRendererInfo;
 use crate::main_egui_scale::{drawable_size, editor_chrome_zoom_factor, non_zero_size};
 use crate::main_egui_style::apply_editor_style;
 use crate::main_egui_surface::{color_array, preferred_egui_surface_format};
@@ -43,6 +44,10 @@ pub struct EguiEditorRenderer {
     egui_renderer: Renderer,
     world_renderer: EditorWorldRenderer,
     shell: EditorShellRuntime,
+    // #1485 finding 5a: cached surface-derived RendererInfo fields (adapter/format/present_mode).
+    // Refreshed only on surface (re)configure; `info()` reads this instead of re-cloning the
+    // adapter report and re-running two `format!("{:?}", ...)` every frame.
+    surface_info: SurfaceRendererInfo,
     egui_chrome_zoom_factor: f32,
     egui_pixels_per_point: f32,
     budget: FrameBudget,
@@ -141,6 +146,7 @@ impl EguiEditorRenderer {
         }
         info!("editor renderer world renderer validation passed");
 
+        let surface_info = SurfaceRendererInfo::from_surface(&context, &config);
         Ok(Self {
             window,
             surface,
@@ -151,6 +157,7 @@ impl EguiEditorRenderer {
             egui_renderer,
             world_renderer,
             shell,
+            surface_info,
             egui_chrome_zoom_factor: chrome_zoom_factor,
             egui_pixels_per_point: pixels_per_point,
             budget: FrameBudget::default(),
@@ -163,9 +170,9 @@ impl EguiEditorRenderer {
     pub fn info(&self) -> RendererInfo {
         RendererInfo {
             gpu_context_id: self.context.context_id(),
-            adapter: self.context.adapter_report().clone(),
-            surface_format: format!("{:?}", self.config.format),
-            present_mode: format!("{:?}", self.config.present_mode),
+            adapter: self.surface_info.adapter.clone(),
+            surface_format: self.surface_info.surface_format.clone(),
+            present_mode: self.surface_info.present_mode.clone(),
             width: self.config.width,
             height: self.config.height,
             render_graph_passes: self.render_graph_passes(),
@@ -221,6 +228,11 @@ impl EguiEditorRenderer {
         self.config.width = size.width;
         self.config.height = size.height;
         self.surface.configure(self.context.device(), &self.config);
+        // #1485 finding 5a: refresh the cached surface-derived RendererInfo fields on every
+        // surface reconfigure. Width/height only change here (format/present_mode do not), but
+        // rebuilding unconditionally keeps the cache correct even if a future edit alters the
+        // surface format on resize — conservative over aggressive.
+        self.surface_info = SurfaceRendererInfo::from_surface(&self.context, &self.config);
         self.egui_pixels_per_point = pixels_per_point;
         let (logical_width, logical_height) =
             logical_surface_size_from_physical(size.width, size.height, pixels_per_point)?;

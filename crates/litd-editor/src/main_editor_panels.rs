@@ -361,117 +361,7 @@ impl EditorShellRuntime {
         }
     }
 
-    fn object_controls(&mut self, ui: &mut egui::Ui) {
-        let compact = panel_width(ui) < 260.0;
-        ui.horizontal(|ui| {
-            ui.label(RichText::new("Object Browser").strong().color(TEXT));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Duplicate").clicked() {
-                    self.duplicate_object_editor_selection();
-                }
-            });
-        });
-        egui::ScrollArea::vertical()
-            .id_salt("object_editor_browser")
-            .max_height(if compact { 88.0 } else { 116.0 })
-            .show(ui, |ui| {
-                let objects = self
-                    .object_editor_document
-                    .objects
-                    .values()
-                    .map(|object| {
-                        (
-                            object.id.clone(),
-                            object
-                                .properties
-                                .get("object.display_name")
-                                .cloned()
-                                .unwrap_or_else(|| object.id.clone()),
-                            object.kind.clone(),
-                        )
-                    })
-                    .collect::<Vec<_>>();
-                for (id, label, kind) in objects {
-                    let selected = self.object_editor_selected_object == id;
-                    let text = if compact {
-                        format!("{label}  {kind}")
-                    } else {
-                        format!("{label}  /  {kind}")
-                    };
-                    if ui.selectable_label(selected, text).clicked() {
-                        self.object_editor_selected_object = id;
-                    }
-                }
-            });
-        ui.separator();
-        self.object_manager_panel(ui);
-        ui.separator();
-        let Some(object) = self
-            .object_editor_document
-            .objects
-            .get(&self.object_editor_selected_object)
-            .cloned()
-        else {
-            ui.label(RichText::new("Missing selection").color(ERROR));
-            return;
-        };
-        ui.label(
-            RichText::new(
-                object
-                    .properties
-                    .get("object.display_name")
-                    .cloned()
-                    .unwrap_or_else(|| object.id.clone()),
-            )
-            .size(13.0)
-            .strong()
-            .color(GOLD),
-        );
-        let validation = litd_editor::object_editor::validate_unit_object_for_lowering(&object);
-        let status = if validation.valid {
-            ("LowerUnit valid", GOOD)
-        } else {
-            ("LowerUnit blocked", ERROR)
-        };
-        ui.label(RichText::new(status.0).color(status.1).size(12.0));
-        egui::Grid::new("object_editor_fields")
-            .num_columns(3)
-            .spacing([8.0, 4.0])
-            .show(ui, |ui| {
-                for field in validation.fields {
-                    ui.label(RichText::new(field.field).size(11.0).color(TEXT_DIM));
-                    ui.label(RichText::new(field.value).size(11.0).color(TEXT));
-                    ui.label(
-                        RichText::new(if field.valid { "ok" } else { "bad" })
-                            .size(11.0)
-                            .color(if field.valid { GOOD } else { ERROR }),
-                    );
-                    ui.end_row();
-                }
-            });
-        ui.separator();
-        ui.horizontal_wrapped(|ui| {
-            if ui.button("Move 310").clicked() {
-                self.set_object_editor_property("stats.move_speed", "310");
-            }
-            if ui.button("Add Leap").clicked() {
-                self.set_object_editor_property(
-                    "abilities.normal",
-                    "ability.issue732.defend,ability.issue732.guardian_leap",
-                );
-            }
-            if ui.button("Revert").clicked() {
-                self.revert_object_editor_selection();
-            }
-        });
-        ui.label(
-            RichText::new(format!("Action: {}", self.object_editor_last_action))
-                .size(11.0)
-                .color(TEXT_DIM),
-        );
-    }
-
-    fn duplicate_object_editor_selection(&mut self) {
+    pub(super) fn duplicate_object_editor_selection(&mut self) {
         let Some(source) = self
             .object_editor_document
             .objects
@@ -489,6 +379,7 @@ impl EditorShellRuntime {
         if self.object_editor_document.objects.contains_key(new_id) {
             self.object_editor_selected_object = new_id.to_string();
             self.object_editor_last_action = "collision handled".to_string();
+            self.mark_object_editor_dirty();
             return;
         }
         let mut duplicate = source.clone();
@@ -518,6 +409,7 @@ impl EditorShellRuntime {
             Ok(()) => {
                 self.object_editor_selected_object = new_id.to_string();
                 self.object_editor_last_action = "duplicated".to_string();
+                self.mark_object_editor_dirty();
             }
             Err(error) => {
                 self.object_editor_last_action = error.to_string();
@@ -525,7 +417,7 @@ impl EditorShellRuntime {
         }
     }
 
-    fn set_object_editor_property(&mut self, key: &str, value: &str) {
+    pub(super) fn set_object_editor_property(&mut self, key: &str, value: &str) {
         let Some(object) = self
             .object_editor_document
             .objects
@@ -536,15 +428,17 @@ impl EditorShellRuntime {
         };
         object.properties.insert(key.to_string(), value.to_string());
         self.object_editor_last_action = format!("{key} updated");
+        self.mark_object_editor_dirty();
     }
 
-    fn revert_object_editor_selection(&mut self) {
+    pub(super) fn revert_object_editor_selection(&mut self) {
         if self.object_editor_selected_object == "unit.issue732.guardian_footman" {
             self.object_editor_document
                 .objects
                 .remove("unit.issue732.guardian_footman");
             self.object_editor_selected_object = "base.unit.footman".to_string();
             self.object_editor_last_action = "reverted".to_string();
+            self.mark_object_editor_dirty();
         } else {
             self.object_editor_last_action = "base unchanged".to_string();
         }

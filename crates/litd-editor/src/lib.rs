@@ -62,6 +62,7 @@ pub mod mcp_vfx_tools;
 pub mod mcp_world_tools;
 pub mod modules;
 pub mod object_editor;
+pub mod object_editor_inspector;
 pub mod object_manager;
 pub mod offline_degradation;
 pub mod panels;
