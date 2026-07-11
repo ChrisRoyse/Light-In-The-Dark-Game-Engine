@@ -124,6 +124,53 @@ fn issue927_fsv_edges_fail_loud_without_mutation() {
     println!("issue927 empty before={before} after={after_empty} error={empty}");
 }
 
+#[test]
+fn issue1518_fsv_artifact_size_cap_rejects_oversized_without_read() {
+    let root = test_root("size-cap");
+    reset_root(&root);
+
+    // Happy path: a valid, under-cap FSV report reads back byte-for-byte.
+    let report_path = root.join("fsv-report.json");
+    let report = json!({
+        "schema": "litd.editor.fsv.report.v1",
+        "issue": 1518,
+        "verdict": "pass"
+    });
+    fs::write(&report_path, serde_json::to_vec(&report).unwrap()).unwrap();
+    let ok = call_mcp_fsv_tool(
+        READ_PROJECT_ARTIFACTS_TOOL,
+        json!({ "artifacts": [artifact("report", "fsv_report", &report_path)] }),
+    )
+    .unwrap();
+    assert_eq!(ok.artifact_count, 1);
+    assert_eq!(ok.artifacts[0].summary["verdict"], "pass");
+    assert_eq!(ok.artifacts[0].summary["issue"], 1518);
+
+    // Oversize path: a real on-disk file whose reported length exceeds the cap must be
+    // rejected on the metadata() check BEFORE a single byte is read into memory. `set_len`
+    // gives us a genuine >64 MiB length without materialising 64 MiB of data.
+    let big_path = root.join("oversized-report.json");
+    let file = fs::File::create(&big_path).unwrap();
+    file.set_len(MAX_FSV_ARTIFACT_BYTES + 1).unwrap();
+    drop(file);
+    let before = file_state(&big_path);
+    assert_eq!(before["bytes"], MAX_FSV_ARTIFACT_BYTES + 1);
+
+    let error = call_mcp_fsv_tool(
+        READ_PROJECT_ARTIFACTS_TOOL,
+        json!({ "artifacts": [artifact("oversized", "fsv_report", &big_path)] }),
+    )
+    .unwrap_err()
+    .to_string();
+    let after = file_state(&big_path);
+    assert_eq!(before, after, "oversized artifact must not be mutated");
+    assert!(
+        error.contains("artifact.read.size") && error.contains("exceeding the read limit"),
+        "expected size-limit rejection, got: {error}"
+    );
+    println!("issue1518 size-cap before={before} after={after} error={error}");
+}
+
 struct ArtifactPaths {
     world: PathBuf,
     object: PathBuf,

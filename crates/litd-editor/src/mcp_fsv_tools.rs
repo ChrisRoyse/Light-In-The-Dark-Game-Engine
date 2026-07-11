@@ -37,6 +37,13 @@ pub use mcp_fsv_tools_types::{
 };
 
 pub const FSV_READBACK_SCHEMA: &str = "litd.mcp.fsv_tools.readback.v1";
+
+/// FSV artifacts are read via a size-capped `fs::read`: the path is tool-supplied, and an
+/// unbounded read of a multi-GB file is a process-OOM/abort primitive — the same hole
+/// #1487 closed on the quick-share load path. Check the size via `metadata` before reading
+/// a single byte (#1518). 64 MiB matches the quick-share package load limit; a `.litdgame`
+/// package or an FSV JSON report far larger than that is malformed and rejected loud.
+const MAX_FSV_ARTIFACT_BYTES: u64 = 64 * 1024 * 1024;
 pub const READ_WORLD_STATE_TOOL: &str = "litd.editor.fsv.read_world_state";
 pub const READ_OBJECT_STATE_TOOL: &str = "litd.editor.fsv.read_object_state";
 pub const READ_TRIGGER_RUNTIME_STATE_TOOL: &str = "litd.editor.fsv.read_trigger_runtime_state";
@@ -192,7 +199,7 @@ fn read_artifact(artifact: &FsvArtifactRequest) -> Result<FsvArtifactReadback, E
             )
         }
         FsvArtifactKind::LitdGame => {
-            let raw = fs::read(path).map_err(|error| invalid_mcp_fsv("artifact.read", error))?;
+            let raw = read_fsv_artifact_capped(path)?;
             let sha256 = sha256_hex(&raw);
             let package = parse_quick_share_package(&raw)?;
             let runtime =
@@ -220,7 +227,7 @@ fn read_artifact(artifact: &FsvArtifactRequest) -> Result<FsvArtifactReadback, E
             )
         }
         FsvArtifactKind::FsvReport => {
-            let raw = fs::read(path).map_err(|error| invalid_mcp_fsv("artifact.read", error))?;
+            let raw = read_fsv_artifact_capped(path)?;
             let sha256 = sha256_hex(&raw);
             let value = serde_json::from_slice(&raw)
                 .map_err(|error| invalid_mcp_fsv("report.parse", error))?;
@@ -381,6 +388,33 @@ fn validate_token(field: &str, value: &str) -> Result<(), EngineError> {
         ));
     }
     Ok(())
+}
+
+/// Read an FSV artifact into memory with a size cap (#1518). Fails loud if the file is
+/// larger than [`MAX_FSV_ARTIFACT_BYTES`] BEFORE reading any bytes, so a tool-supplied
+/// path to a huge file cannot OOM/abort the process.
+fn read_fsv_artifact_capped(path: &Path) -> Result<Vec<u8>, EngineError> {
+    let metadata = fs::metadata(path).map_err(|error| {
+        invalid_mcp_fsv("artifact.metadata", format!("stat {}: {error}", path.display()))
+    })?;
+    if metadata.len() > MAX_FSV_ARTIFACT_BYTES {
+        tracing::error!(
+            path = %path.display(),
+            bytes = metadata.len(),
+            max_fsv_artifact_bytes = MAX_FSV_ARTIFACT_BYTES,
+            code = "LITD-MCP-FSV-READ-LIMIT",
+            "FSV artifact read rejected by size limit"
+        );
+        return Err(invalid_mcp_fsv(
+            "artifact.read.size",
+            format!(
+                "artifact {} is {} bytes, exceeding the read limit {MAX_FSV_ARTIFACT_BYTES}",
+                path.display(),
+                metadata.len()
+            ),
+        ));
+    }
+    fs::read(path).map_err(|error| invalid_mcp_fsv("artifact.read", error))
 }
 
 pub(super) fn invalid_mcp_fsv(
