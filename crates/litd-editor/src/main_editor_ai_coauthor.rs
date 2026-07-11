@@ -1,17 +1,25 @@
 use std::path::PathBuf;
+use std::time::Duration;
 
 use litd_editor::{
     authoring::{
         AuthoringOutcome, AuthoringStatus, GroundedAbilityRequest, generate_grounded_ability,
         verify_lowered_ability_toml,
     },
+    calyx_probe_cache::CalyxProbeCache,
     history::EditorDocument,
-    offline_degradation::{CalyxAvailabilityProbe, CalyxFeaturePanel, build_calyx_feature_panel},
+    offline_degradation::CalyxAvailabilityProbe,
 };
 use serde::{Deserialize, Serialize};
 use tracing::info;
 
 use super::*;
+
+/// #1461: how long a cached Calyx availability panel is served before the draw path kicks off a
+/// fresh BACKGROUND probe. Short enough that an offline→online transition surfaces within a
+/// couple seconds (the #701 status codes), long enough that the probe runs ~once every few
+/// seconds instead of every frame.
+const CALYX_PROBE_TTL: Duration = Duration::from_secs(2);
 
 #[path = "main_editor_ai_coauthor_store.rs"]
 mod main_editor_ai_coauthor_store;
@@ -56,7 +64,7 @@ pub(super) struct AiCoAuthorRuntime {
     last_aster_graph_rows: usize,
     last_aster_verified: bool,
     calyx_probe: CalyxAvailabilityProbe,
-    calyx_feature: CalyxFeaturePanel,
+    calyx_probe_cache: CalyxProbeCache,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,7 +95,8 @@ impl AiCoAuthorRuntime {
     fn new(state_path: PathBuf, aster_dir: PathBuf) -> Result<Self, EngineError> {
         let (operation_id, readback_tool) = capability_route()?;
         let calyx_probe = CalyxAvailabilityProbe::from_env("editor.ai_coauthor");
-        let calyx_feature = ai_calyx_panel(&calyx_probe)?;
+        let calyx_probe_cache =
+            CalyxProbeCache::new("ai_coauthor", "AI co-author", &calyx_probe, CALYX_PROBE_TTL)?;
         if let Some(readback) = read_aster_state(&aster_dir)? {
             let record = parse_state(&readback.bytes)?;
             validate_state_record(&record, &operation_id, &readback_tool)?;
@@ -100,7 +109,7 @@ impl AiCoAuthorRuntime {
                 0,
                 readback,
                 calyx_probe,
-                calyx_feature,
+                calyx_probe_cache,
             ));
         }
         if state_path.exists() {
@@ -131,7 +140,7 @@ impl AiCoAuthorRuntime {
             last_aster_graph_rows: 0,
             last_aster_verified: false,
             calyx_probe,
-            calyx_feature,
+            calyx_probe_cache,
         };
         runtime.save_state()?;
         Ok(runtime)
@@ -145,7 +154,7 @@ impl AiCoAuthorRuntime {
         save_count: u32,
         readback: AsterReadback,
         calyx_probe: CalyxAvailabilityProbe,
-        calyx_feature: CalyxFeaturePanel,
+        calyx_probe_cache: CalyxProbeCache,
     ) -> Self {
         Self {
             state_path,
@@ -164,7 +173,7 @@ impl AiCoAuthorRuntime {
             last_aster_graph_rows: readback.graph_rows,
             last_aster_verified: true,
             calyx_probe,
-            calyx_feature,
+            calyx_probe_cache,
         }
     }
 
@@ -188,17 +197,23 @@ impl AiCoAuthorRuntime {
         }
     }
 
+    /// Draw-path refresh (#1461): NON-BLOCKING. Picks up any finished background probe and, if the
+    /// cached panel is stale, kicks off a fresh background probe. Never touches the network on the
+    /// UI thread — replaces the per-frame blocking probe that stalled the editor up to the probe
+    /// timeout every frame while Calyx was unreachable.
     pub(super) fn refresh_calyx_feature(&mut self) -> Result<(), EngineError> {
-        self.calyx_feature = ai_calyx_panel(&self.calyx_probe)?;
+        if let Some(message) = self.calyx_probe_cache.poll(&self.calyx_probe) {
+            self.last_error = message;
+        }
         Ok(())
     }
 
     pub(super) fn calyx_feature_enabled(&self) -> bool {
-        self.calyx_feature.enabled
+        self.calyx_probe_cache.panel().enabled
     }
 
     pub(super) fn calyx_disabled_reason(&self) -> &str {
-        &self.calyx_feature.disabled_reason
+        &self.calyx_probe_cache.panel().disabled_reason
     }
 
     pub(super) fn generate_proposal(&mut self) -> Result<(), EngineError> {
@@ -385,7 +400,7 @@ impl AiCoAuthorRuntime {
                     .unwrap_or_else(|| "none".to_string()),
                 self.transactions.len(),
                 self.last_status,
-                self.calyx_feature.status
+                self.calyx_probe_cache.panel().status
             ),
             store_summary: format!(
                 "legacy_json_path={};loaded_from_aster={};save_count={};operation={};readback_tool={}",
@@ -470,14 +485,13 @@ impl AiCoAuthorRuntime {
         })
     }
 
+    /// User-action gate (Generate/Apply): verify live availability SYNCHRONOUSLY. Unlike the
+    /// per-frame draw path, an explicit action must not dispatch against a Calyx that just went
+    /// down, so a one-off blocking probe here is correct — this is not the hot path.
     fn require_calyx_feature(&mut self) -> Result<(), EngineError> {
-        self.refresh_calyx_feature()?;
-        self.calyx_feature.require_enabled()
+        self.calyx_probe_cache.refresh_blocking(&self.calyx_probe)?;
+        self.calyx_probe_cache.panel().require_enabled()
     }
-}
-
-fn ai_calyx_panel(probe: &CalyxAvailabilityProbe) -> Result<CalyxFeaturePanel, EngineError> {
-    build_calyx_feature_panel("ai_coauthor", "AI co-author", probe)
 }
 
 fn ai_error(field: impl Into<String>, reason: impl std::fmt::Display) -> EngineError {

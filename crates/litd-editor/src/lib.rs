@@ -21,6 +21,7 @@ pub mod asset_store;
 pub mod asset_vault;
 pub mod authoring;
 pub mod authoring_dedup_governance;
+pub mod calyx_probe_cache;
 pub mod capabilities;
 pub mod clipboard;
 pub mod computer_opponents;
