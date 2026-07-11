@@ -13,6 +13,7 @@ use crate::{
         ClipboardPasteOptions, SelectionSet, autosave_record, copy_selection,
         paste_clipboard_with_options, stable_fingerprint,
     },
+    mcp_project_tools::mcp_project_tools_validation::confine_tool_paths,
     mcp_tools::McpDomainTool,
     mcp_world_tools::{
         McpWorldDocumentReadback, read_mcp_world_document, write_mcp_world_document,
@@ -76,6 +77,12 @@ fn apply_document_edit(
 ) -> Result<McpEditorSessionToolCallOutput, EngineError> {
     validate_mutating_route(&route)?;
     let args: ApplyDocumentEditArgs = parse_args(&route.tool_name, arguments)?;
+    // #1518: confine every write sink to the project root before any fs effect.
+    confine_tool_paths(&[
+        ("session_state_path", args.session_state_path.as_path()),
+        ("document_path", args.document_path.as_path()),
+        ("history_store_path", args.history_store_path.as_path()),
+    ])?;
     validate_common(&args.request_id, &args.requested_by, &args.session_id)?;
     validate_path("document_path", &args.document_path)?;
     validate_path("history_store_path", &args.history_store_path)?;
@@ -131,6 +138,12 @@ fn undo_or_redo(
 ) -> Result<McpEditorSessionToolCallOutput, EngineError> {
     validate_mutating_route(&route)?;
     let args: HistoryCommandArgs = parse_args(&route.tool_name, arguments)?;
+    // #1518: confine every write sink to the project root before any fs effect.
+    confine_tool_paths(&[
+        ("session_state_path", args.session_state_path.as_path()),
+        ("document_path", args.document_path.as_path()),
+        ("history_store_path", args.history_store_path.as_path()),
+    ])?;
     validate_common(&args.request_id, &args.requested_by, &args.session_id)?;
     let mut session = load_existing_session(&args.session_state_path, &args.session_id)?;
     assert_paths_match(&session, &args.document_path, &args.history_store_path)?;
@@ -177,6 +190,11 @@ fn autosave(
 ) -> Result<McpEditorSessionToolCallOutput, EngineError> {
     validate_mutating_route(&route)?;
     let args: AutosaveArgs = parse_args(&route.tool_name, arguments)?;
+    // #1518: confine every write sink to the project root before any fs effect.
+    confine_tool_paths(&[
+        ("session_state_path", args.session_state_path.as_path()),
+        ("document_path", args.document_path.as_path()),
+    ])?;
     validate_common(&args.request_id, &args.requested_by, &args.session_id)?;
     let mut session = load_existing_session(&args.session_state_path, &args.session_id)?;
     let document_readback = read_mcp_world_document(&args.document_path)?;
@@ -208,6 +226,11 @@ fn copy_selection_tool(
 ) -> Result<McpEditorSessionToolCallOutput, EngineError> {
     validate_mutating_route(&route)?;
     let args: ClipboardCopyArgs = parse_args(&route.tool_name, arguments)?;
+    // #1518: confine every write sink to the project root before any fs effect.
+    confine_tool_paths(&[
+        ("session_state_path", args.session_state_path.as_path()),
+        ("document_path", args.document_path.as_path()),
+    ])?;
     validate_common(&args.request_id, &args.requested_by, &args.session_id)?;
     let mut session = load_existing_session(&args.session_state_path, &args.session_id)?;
     let document_readback = read_mcp_world_document(&args.document_path)?;
@@ -238,6 +261,12 @@ fn paste_clipboard_tool(
 ) -> Result<McpEditorSessionToolCallOutput, EngineError> {
     validate_mutating_route(&route)?;
     let args: ClipboardPasteArgs = parse_args(&route.tool_name, arguments)?;
+    // #1518: confine every write sink to the project root before any fs effect.
+    confine_tool_paths(&[
+        ("session_state_path", args.session_state_path.as_path()),
+        ("document_path", args.document_path.as_path()),
+        ("history_store_path", args.history_store_path.as_path()),
+    ])?;
     validate_common(&args.request_id, &args.requested_by, &args.session_id)?;
     validate_single_line("next_revision_id", &args.next_revision_id)?;
     let mut session = load_existing_session(&args.session_state_path, &args.session_id)?;
@@ -287,6 +316,8 @@ fn execute_command(
 ) -> Result<McpEditorSessionToolCallOutput, EngineError> {
     validate_mutating_route(&route)?;
     let args: ExecuteCommandArgs = parse_args(&route.tool_name, arguments)?;
+    // #1518: confine the session state sink to the project root before any fs effect.
+    confine_tool_paths(&[("session_state_path", args.session_state_path.as_path())])?;
     validate_common(&args.request_id, &args.requested_by, &args.session_id)?;
     let registry = default_editor_command_registry()?;
     if registry.get(&args.command_id).is_none() {
@@ -330,6 +361,12 @@ fn read_session(
     arguments: Value,
 ) -> Result<McpEditorSessionToolCallOutput, EngineError> {
     let args: ReadSessionArgs = parse_args(&route.tool_name, arguments)?;
+    // #1518: confine every read path to the project root before reading from disk.
+    let mut confined = vec![("session_state_path", args.session_state_path.as_path())];
+    if let Some(document_path) = args.document_path.as_ref() {
+        confined.push(("document_path", document_path.as_path()));
+    }
+    confine_tool_paths(&confined)?;
     let session_readback = read_mcp_editor_session_state(&args.session_state_path)?;
     let document_readback = args
         .document_path
