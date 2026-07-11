@@ -32,13 +32,20 @@ impl EditorShellRuntime {
             });
             let available_height = ui.available_height().max(0.0);
             let tile = content_browser_tile_metrics(available_height);
+            // #1461: the click is collected here and applied AFTER the draw loop so each tile can
+            // BORROW its AssetEntry instead of cloning the whole struct (8+ Strings) every frame —
+            // select_asset needs &mut self, which would otherwise conflict with the borrow.
+            let mut clicked_index: Option<usize> = None;
             egui::ScrollArea::horizontal()
                 .auto_shrink([false, false])
                 .max_height(available_height)
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
                         for index in 0..self.asset_entries.len() {
-                            let asset = self.asset_entries[index].clone();
+                            // Borrow, not clone (#1461). thumbnail_cache is a disjoint &mut field.
+                            let asset = &self.asset_entries[index];
+                            let selected = self.selected_asset == index;
+                            let thumbnail_cache = &mut self.thumbnail_cache;
                             ui.vertical(|ui| {
                                 ui.set_width(tile.item_width);
                                 let (rect, response) = ui.allocate_exact_size(
@@ -48,26 +55,30 @@ impl EditorShellRuntime {
                                 response.dnd_set_drag_payload(ContentBrowserDragPayload {
                                     asset_indices: vec![index],
                                 });
-                                self.thumbnail_cache.draw_thumbnail_or_error(
+                                thumbnail_cache.draw_thumbnail_or_error(
                                     ctx,
                                     ui.painter(),
                                     rect,
                                     &asset.thumbnail,
                                     asset.icon,
-                                    self.selected_asset == index,
+                                    selected,
                                 );
-                                let response = response.on_hover_text(format!(
-                                    "{}\n{}\n{}\nlicense: {}\nstatus: {}\nsha256: {}\nthumbnail: {}",
-                                    asset.source,
-                                    asset.asset_type,
-                                    asset.relative_path,
-                                    asset.license,
-                                    asset.status,
-                                    asset.sha256,
-                                    asset.thumbnail.relative_path(),
-                                ));
+                                // #1461: build the 7-line detail string ONLY when hovered, via a
+                                // lazy closure — not eagerly for every tile every frame.
+                                let response = response.on_hover_ui(|ui| {
+                                    ui.label(format!(
+                                        "{}\n{}\n{}\nlicense: {}\nstatus: {}\nsha256: {}\nthumbnail: {}",
+                                        asset.source,
+                                        asset.asset_type,
+                                        asset.relative_path,
+                                        asset.license,
+                                        asset.status,
+                                        asset.sha256,
+                                        asset.thumbnail.relative_path(),
+                                    ));
+                                });
                                 if response.clicked() {
-                                    self.select_asset(index);
+                                    clicked_index = Some(index);
                                 }
                                 if tile.label_height > 0.0 {
                                     ui.add_sized(
@@ -85,6 +96,9 @@ impl EditorShellRuntime {
                         }
                     });
                 });
+            if let Some(index) = clicked_index {
+                self.select_asset(index);
+            }
         });
     }
 }
