@@ -202,7 +202,10 @@ pub fn snapshot_from_sim_states(
         fnv1a64: String::new(),
     };
     snapshot.fnv1a64 = compute_snapshot_fnv1a64(&snapshot);
-    verify_perception_snapshot_integrity(&snapshot)?;
+    // Do NOT re-verify here (#1486 #4): the snapshot is well-formed by construction
+    // (validate_inputs above + a freshly-computed hash), and its only consumer,
+    // sense_perception, re-verifies it at that trust boundary. Re-hashing the snapshot we
+    // just hashed was pure O(agents+entities) waste.
     Ok(snapshot)
 }
 
@@ -238,7 +241,10 @@ pub fn sense_perception(
         fnv1a64: String::new(),
     };
     report.fnv1a64 = compute_perception_run_fnv1a64(&report);
-    verify_perception_run_integrity(&report)?;
+    // As above (#1486 #4): the run is well-formed by construction. The controller
+    // (verify_perception_run_integrity) and write_perception_run_json both verify it at
+    // their boundaries, so re-hashing + re-running verify_run_semantics on the run we just
+    // built here was redundant with those checks.
     Ok(report)
 }
 
