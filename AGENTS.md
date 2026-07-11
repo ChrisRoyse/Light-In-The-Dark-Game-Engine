@@ -77,7 +77,16 @@
 - Use `scripts/check-format.ps1` as the repo format gate on Windows. Do not use
   root `cargo fmt --all -- --check` as the gate; it includes local Calyx path
   dependencies in one oversized rustfmt invocation and can fail with Windows
-  `os error 206` before formatting is checked.
+  `os error 206` before formatting is checked. Pass `-FormatOnly` for the fast
+  rustfmt-only path (no `cargo check --all-targets`, no side-store gate) used by
+  the pre-commit hook; `-Write` to apply `cargo fmt` across both workspaces.
+- The format gate is enforced at commit time by a tracked pre-commit hook
+  (`.githooks/pre-commit`, #1528). There is no CI, so this hook is what keeps
+  formatting drift from silently accumulating (it went red on main once because
+  nothing ran the gate before commits). Activate it once per clone with
+  `powershell -File scripts/install-git-hooks.ps1` (sets `core.hooksPath
+  .githooks`). The hook runs `check-format.ps1 -FormatOnly` and blocks any commit
+  that is not rustfmt-clean; fix with `check-format.ps1 -Write` then re-commit.
 - Use `scripts/lint.ps1` as the local clippy + cargo-deny gate (both the
   GameEditor and Calyx workspaces). `cargo-deny check` enforces the license
   policy (#1073) via `deny.toml`; it requires `cargo install --locked cargo-deny`

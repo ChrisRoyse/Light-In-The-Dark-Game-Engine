@@ -1,6 +1,12 @@
 [CmdletBinding()]
 param(
-    [switch]$Write
+    [switch]$Write,
+    # Fast path for the git pre-commit hook (#1528): run ONLY the rustfmt steps
+    # (GameEditor workspace + every Calyx package) and skip the heavy
+    # `cargo check --all-targets` compile and the side-store-eradication gate.
+    # This keeps the per-commit gate to a couple of seconds so formatting drift
+    # is blocked at commit time without paying a full type-check on every commit.
+    [switch]$FormatOnly
 )
 
 Set-StrictMode -Version Latest
@@ -143,20 +149,26 @@ foreach ($packageName in $calyxPackages) {
     }
 }
 
-$steps += [PSCustomObject]@{
-    Name = "gameeditor-all-targets"
-    WorkingDirectory = $repoRoot
-    Args = @("check", "--workspace", "--all-targets")
+if (-not $FormatOnly) {
+    $steps += [PSCustomObject]@{
+        Name = "gameeditor-all-targets"
+        WorkingDirectory = $repoRoot
+        Args = @("check", "--workspace", "--all-targets")
+    }
 }
 
-Write-Host "FORMAT_GATE_SOURCE_OF_TRUTH manifests=$gameEditorManifest,$calyxManifest mode=$(if ($Write) { 'write' } else { 'check' })"
+Write-Host "FORMAT_GATE_SOURCE_OF_TRUTH manifests=$gameEditorManifest,$calyxManifest mode=$(if ($Write) { 'write' } else { 'check' }) format_only=$FormatOnly"
 Write-Host "FORMAT_GATE_CALYX_PACKAGES count=$($calyxPackages.Count) names=$($calyxPackages -join ',')"
 
 foreach ($step in $steps) {
     Invoke-CargoFormatStep -Name $step.Name -WorkingDirectory $step.WorkingDirectory -Args $step.Args
 }
 
-$sideStoreGate = Join-Path $PSScriptRoot "check-calyx-side-store-eradication.ps1"
-Invoke-PowerShellGateStep -Name "calyx-side-store-eradication" -ScriptPath $sideStoreGate
+$totalSteps = $steps.Count
+if (-not $FormatOnly) {
+    $sideStoreGate = Join-Path $PSScriptRoot "check-calyx-side-store-eradication.ps1"
+    Invoke-PowerShellGateStep -Name "calyx-side-store-eradication" -ScriptPath $sideStoreGate
+    $totalSteps += 1
+}
 
-Write-Host "FORMAT_GATE_OK all_steps=$($steps.Count + 1)"
+Write-Host "FORMAT_GATE_OK all_steps=$totalSteps"
