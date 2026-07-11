@@ -30,6 +30,7 @@ Conventions:
 | `LITD_FAIL_LOUD_PROBE` | `litd-editor/src/fail_loud.rs` | Fail-loud probe hook for verifying error surfacing. | off |
 | `LITD_FAIL_LOUD_STATS` | `litd-editor/src/fail_loud.rs` | Fail-loud stats hook. | off |
 | `LITD_EDITOR_PANIC_PROBE` | `litd-editor/src/main_lifecycle.rs` | Synthetic panic trigger to verify the panic hook + FSV-stats readback. | off |
+| `LITD_EDITOR_GPU_VALIDATION` | `litd-editor/src/main_egui_renderer.rs` | Diagnostics: when `1`/`true`, push+drain a GPU validation error scope every frame (serializes CPU/GPU). Off by default so the steady-state frame never blocks on a full device drain (#1485). Editor analogue of litd-game's `--gpu-validation` (#1460). | off |
 
 ## Editor mode & persistence
 

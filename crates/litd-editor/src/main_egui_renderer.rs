@@ -47,6 +47,12 @@ pub struct EguiEditorRenderer {
     egui_pixels_per_point: f32,
     budget: FrameBudget,
     frame_index: u64,
+    // #1485 finding 1: when false (default), the steady-state frame never pushes a GPU error
+    // scope nor blocks draining the device — the CPU proceeds without waiting for all submitted
+    // GPU work. `poll(wait_indefinitely)` every frame serialized CPU/GPU and capped FPS at one
+    // full pipeline latency. Enabled only as a diagnostics aid via LITD_EDITOR_GPU_VALIDATION,
+    // mirroring litd-game's `--gpu-validation` gate (#1460).
+    gpu_validation_each_frame: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -149,6 +155,7 @@ impl EguiEditorRenderer {
             egui_pixels_per_point: pixels_per_point,
             budget: FrameBudget::default(),
             frame_index: 0,
+            gpu_validation_each_frame: gpu_validation_each_frame_from_env(),
         })
     }
 
@@ -279,9 +286,13 @@ impl EguiEditorRenderer {
             world_camera,
             world_layers,
         )?;
-        self.context
-            .device()
-            .push_error_scope(wgpu::ErrorFilter::Validation);
+        // #1485 finding 1: only scope-check GPU validation when the diagnostics flag is on; the
+        // release frame path never pushes a scope (and never drains the device below).
+        if self.gpu_validation_each_frame {
+            self.context
+                .device()
+                .push_error_scope(wgpu::ErrorFilter::Validation);
+        }
         let mut encoder =
             self.context
                 .device()
@@ -339,15 +350,14 @@ impl EguiEditorRenderer {
         self.context
             .queue()
             .submit(user_commands.into_iter().chain([encoder.finish()]));
-        let validation = self.context.device().pop_error_scope();
-        self.context
-            .device()
-            .poll(wgpu::PollType::wait_indefinitely())
-            .map_err(|error| EngineError::EditorWorldRendererInvalidConfig {
-                field: "editor_world.frame_wgpu_validation_poll".to_string(),
-                reason: format!("device poll failed: {error}"),
-            })?;
-        if let Some(error) = pollster::block_on(validation) {
+        // #1485 finding 1: the release steady-state frame does NOT block draining the GPU
+        // (`poll(wait_indefinitely)` serialized CPU/GPU every frame, capping FPS at one pipeline
+        // latency). Only when the diagnostics flag is on do we pop the scope and surface any
+        // validation error — matching litd-game's gated path (#1460), which likewise does not
+        // force a full device drain.
+        if self.gpu_validation_each_frame
+            && let Some(error) = pollster::block_on(self.context.device().pop_error_scope())
+        {
             return Err(EngineError::EditorWorldRendererInvalidConfig {
                 field: "editor_world.frame_wgpu_validation".to_string(),
                 reason: error.to_string(),
@@ -508,4 +518,24 @@ fn target_pixels_per_point(window: &Window, chrome_zoom_factor: f32) -> Result<f
     let pixels_per_point = window.scale_factor() as f32 * chrome_zoom_factor;
     validate_pixels_per_point(pixels_per_point)?;
     Ok(pixels_per_point)
+}
+
+/// #1485 finding 1: per-frame GPU validation is a diagnostics aid, OFF by default so the release
+/// frame never serializes CPU/GPU on a full device drain. Enable by setting
+/// `LITD_EDITOR_GPU_VALIDATION` to `1`/`true` (case-insensitive) — the editor analogue of
+/// litd-game's `--gpu-validation` flag (#1460). Any other value (or unset) keeps it off.
+pub const EDITOR_GPU_VALIDATION_ENV: &str = "LITD_EDITOR_GPU_VALIDATION";
+
+fn gpu_validation_each_frame_from_env() -> bool {
+    // Note: main_egui_renderer is `#[cfg(not(test))]` (it links wgpu/winit), so this cannot carry
+    // a unit test. Finding 1's fix is verified structurally — `cargo build -p litd-editor --bin
+    // litd-editor` compiles the gated release path (no push/pop/poll when the flag is off) — and
+    // the frame-time/GPU-drain profile FSV runs on the RTX box per #1485's FSV gate.
+    match std::env::var(EDITOR_GPU_VALIDATION_ENV) {
+        Ok(value) => {
+            let value = value.trim();
+            value == "1" || value.eq_ignore_ascii_case("true")
+        }
+        Err(_) => false,
+    }
 }
