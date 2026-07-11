@@ -5,6 +5,7 @@ mod issue1061_undeath_fixture;
 
 use std::fs;
 
+use calyx_assay::DEFAULT_GATE_PANEL_LENSES;
 use issue1060_mortality_fixture::ashen_reach_mortality_policy;
 use issue1061_undeath_fixture::ashen_reach_undeath_policy;
 use litd_engine::{
@@ -225,7 +226,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     require_i64(&report["expected_actuals"]["reference_source_count"], 9)?;
     require_i64(&report["expected_actuals"]["mortality_source_count"], 4)?;
     require_i64(&report["expected_actuals"]["undeath_source_count"], 7)?;
-    require_i64(&report["expected_actuals"]["measured_learned_lenses"], 13)?;
+    // Derive the expected learned-lens count from the authoritative gate roster
+    // (`calyx_assay::DEFAULT_GATE_PANEL_LENSES`) rather than a magic literal so a roster
+    // change can never silently strand this FSV assertion again (#1523). The default
+    // CPU-explicit content panel loads exactly this many learned lenses, matching the gate
+    // constant and the `calyx_content_tests` unit assertion.
+    require_i64(
+        &report["expected_actuals"]["measured_learned_lenses"],
+        DEFAULT_GATE_PANEL_LENSES as i64,
+    )?;
     require_bool(
         &report["expected_actuals"]["measurement_panel_source_cpu_explicit"],
         true,

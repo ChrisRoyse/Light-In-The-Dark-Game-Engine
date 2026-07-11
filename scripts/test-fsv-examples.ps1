@@ -22,7 +22,11 @@ $examples = if ($Package -eq "litd-engine") {
         "ecs_fsv",
         "issue1047_skilled_rewards_fsv",
         "issue1063_infernal_deeps_fsv",
-        "issue1070_infernal_attrition_fsv"
+        "issue1070_infernal_attrition_fsv",
+        # RPG-content FSV example: asserts the Calyx learned-lens roster count. `check-examples.ps1`
+        # only `cargo check`s examples, so a runtime assertion drift (roster 13->10) went undetected
+        # until manually run (#1523). Running it here fails loud on roster/measurement drift.
+        "issue1061_undeath_fsv"
     )
 } else {
     @(
