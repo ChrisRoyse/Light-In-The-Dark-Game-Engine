@@ -2,7 +2,8 @@ use std::{fs, path::PathBuf};
 
 use litd_editor::{
     mcp_trigger_tools::{
-        EcaGraph, EcaNode, UPSERT_ECA_GRAPH_TOOL, call_mcp_trigger_tool, read_mcp_trigger_state,
+        EcaGraph, EcaNode, McpTriggerRuntimeState, UPSERT_ECA_GRAPH_TOOL, call_mcp_trigger_tool,
+        read_mcp_trigger_state,
     },
     trigger_wasm_authoring::{
         WASM_GUI_SCHEMA, WasmGuiOperation, WasmGuiProgram, lower_gui_program, prepare_wasm_escape,
@@ -10,6 +11,7 @@ use litd_editor::{
     },
 };
 use litd_engine::{
+    calyx_json_store::read_calyx_json_wal_write,
     frame_alloc::{CountingAllocator, allocation_count},
     math::Fixed,
     wasm_script::{
@@ -25,6 +27,12 @@ static GLOBAL: CountingAllocator = CountingAllocator;
 const ROOT: &str = "target/fsv/issue834";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let args = std::env::args().skip(1).collect::<Vec<_>>();
+    match args.as_slice() {
+        [] => {}
+        [mode] if mode == "--read-only" => return read_only_persisted_state(),
+        _ => return Err(format!("expected no arguments or --read-only, got {args:?}").into()),
+    }
     let root = PathBuf::from(ROOT);
     fs::create_dir_all(&root)?;
     let artifact_path = root.join("fixed-mutation.wasm");
@@ -148,6 +156,53 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+fn read_only_persisted_state() -> Result<(), Box<dyn std::error::Error>> {
+    litd_editor::fsv_support::ensure_project_root_env();
+    let state_path = PathBuf::from("Calyx/target/fsv/issue834/trigger-state-aster");
+    let logical = read_mcp_trigger_state(&state_path)?;
+    let wal = read_calyx_json_wal_write(&state_path, logical.seq)?;
+    let physical: McpTriggerRuntimeState = serde_json::from_slice(&wal.bytes)?;
+    let escape = physical
+        .graphs
+        .iter()
+        .find(|graph| graph.trigger_id == "issue834_wasm_trigger")
+        .and_then(|graph| graph.wasm_escape.as_ref())
+        .ok_or("physical WAL omitted issue834 WASM escape")?;
+    let artifact = escape
+        .artifact
+        .as_ref()
+        .ok_or("physical WAL omitted issue834 WASM artifact")?;
+    let passed = physical == logical.state && wal.sha256 == logical.sha256;
+    let output = json!({
+        "source_of_truth": "read-only logical Aster row + independently decoded physical WAL frame",
+        "passed": passed,
+        "canonical_calyx_root": fs::canonicalize("Calyx")?,
+        "state_path": state_path,
+        "state_seq": logical.seq,
+        "state_bytes": logical.bytes,
+        "state_sha256": logical.sha256,
+        "physical_wal_payload_sha256": wal.sha256,
+        "physical_wal_segment_path": wal.segment_path,
+        "physical_wal_segment_sha256": wal.segment_sha256,
+        "physical_wal_frame_sha256": wal.frame_sha256,
+        "physical_wal_frame_offsets": [wal.start_offset, wal.end_offset],
+        "physical_wal_rows": wal.wal_row_count,
+        "physical_graph_rows": wal.graph_row_count,
+        "physical_time_index_rows": wal.time_index_row_count,
+        "module_sha256": artifact.wasm_sha256,
+        "wat_source_sha256": escape.wat_source_sha256,
+        "wasm_escape_count": logical.wasm_escape_count,
+    });
+    if !passed {
+        return Err("logical Aster row and physical WAL payload diverged".into());
+    }
+    println!(
+        "ISSUE834_WASM_READ_ONLY {}",
+        serde_json::to_string(&output)?
+    );
+    Ok(())
+}
+
 fn measure_fixed_memory_invocation_allocations() -> Result<u64, Box<dyn std::error::Error>> {
     let binding = WasmScriptBinding {
         artifact: WasmScriptArtifact::from_wat(
@@ -204,6 +259,8 @@ fn persist_wasm_content(
         .trigger_readback
         .ok_or("WASM graph upsert omitted trigger readback")?;
     let readback = read_mcp_trigger_state(&state_path)?;
+    let wal = read_calyx_json_wal_write(&state_path, readback.seq)?;
+    let wal_state: McpTriggerRuntimeState = serde_json::from_slice(&wal.bytes)?;
     let persisted = readback
         .state
         .graphs
@@ -216,6 +273,8 @@ fn persist_wasm_content(
         .as_ref()
         .ok_or("persisted WASM artifact missing")?;
     let passed = writeback.sha256 == readback.sha256
+        && wal.sha256 == readback.sha256
+        && wal_state == readback.state
         && artifact.wasm_sha256
             == escape
                 .artifact
@@ -230,9 +289,19 @@ fn persist_wasm_content(
         "ledger_path": ledger_path,
         "state_sha256": readback.sha256,
         "state_bytes": readback.bytes,
+        "state_seq": readback.seq,
         "wasm_escape_count": readback.wasm_escape_count,
         "persisted_module_sha256": artifact.wasm_sha256,
         "persisted_wat_source_sha256": persisted.wat_source_sha256,
+        "physical_wal": {
+            "payload_sha256": wal.sha256,
+            "payload_bytes": wal.byte_len,
+            "segment_path": wal.segment_path,
+            "frame_offsets": [wal.start_offset, wal.end_offset],
+            "rows": wal.wal_row_count,
+            "graph_rows": wal.graph_row_count,
+            "time_index_rows": wal.time_index_row_count,
+        },
     }))
 }
 

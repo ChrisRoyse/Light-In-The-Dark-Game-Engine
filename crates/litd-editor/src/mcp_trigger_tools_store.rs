@@ -45,6 +45,7 @@ pub struct McpTriggerRuntimeState {
 pub struct McpTriggerStateReadback {
     pub path: String,
     pub bytes: u64,
+    pub seq: u64,
     pub sha256: String,
     pub state_fingerprint: String,
     pub state: McpTriggerRuntimeState,
@@ -190,19 +191,16 @@ pub fn read_mcp_trigger_state(
         .ok_or_else(|| {
             store_error(
                 "state.read",
-                format!(
-                    "missing Calyx Aster trigger state row at {}",
-                    path.display()
-                ),
+                format!("missing Aster trigger state row: {}", path.display()),
             )
         })?;
-    let bytes = readback.bytes;
+    let (seq, bytes) = (readback.seq, readback.bytes);
     let state: McpTriggerRuntimeState =
         serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
             format: "mcp-trigger-state-json",
             reason: format!("parse trigger MCP state {}: {error}", path.display()),
         })?;
-    readback_from_state(path, bytes.len() as u64, sha256_hex(&bytes), state)
+    readback_from_state(path, bytes.len() as u64, seq, sha256_hex(&bytes), state)
 }
 
 pub fn load_mcp_sound_record_for_mutation(
@@ -453,6 +451,7 @@ pub fn validate_mcp_trigger_tool_ledger(ledger: &McpTriggerToolLedger) -> Result
 fn readback_from_state(
     path: &Path,
     bytes: u64,
+    seq: u64,
     sha256: String,
     state: McpTriggerRuntimeState,
 ) -> Result<McpTriggerStateReadback, EngineError> {
@@ -460,6 +459,7 @@ fn readback_from_state(
     Ok(McpTriggerStateReadback {
         path: path.display().to_string(),
         bytes,
+        seq,
         sha256,
         state_fingerprint: stable_fingerprint(&state)?,
         variable_count: state.variables.len(),

@@ -350,6 +350,7 @@ pub(super) fn empty_trigger_counts() -> McpTriggerStateReadback {
     McpTriggerStateReadback {
         path: String::new(),
         bytes: 1,
+        seq: 0,
         sha256: "0".repeat(64),
         state_fingerprint: String::new(),
         state: McpTriggerRuntimeState {
