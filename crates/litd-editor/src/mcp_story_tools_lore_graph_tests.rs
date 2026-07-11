@@ -11,6 +11,7 @@ use super::*;
 
 #[test]
 fn issue1050_lore_relationship_graph_builds_and_traverses_real_state() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue1050_lore_relationship_graph", "unit").unwrap();
     reset_root(&root);
@@ -78,6 +79,7 @@ fn issue1050_lore_relationship_graph_builds_and_traverses_real_state() {
 
 #[test]
 fn issue1050_lore_relationship_graph_edges_fail_without_graph_write() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue1050_lore_relationship_graph", "edges").unwrap();
     reset_root(&root);

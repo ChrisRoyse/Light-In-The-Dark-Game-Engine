@@ -77,6 +77,13 @@ pub(super) fn query_lore_canon_tool(
 ) -> Result<McpStoryToolCallOutput, EngineError> {
     super::validate_mutating_route(&route)?;
     let args: QueryLoreCanonArgs = super::parse_args(super::QUERY_LORE_CANON_TOOL, arguments)?;
+    // #1518: confine the state read + semantic-vault read + query-ledger write sinks to the
+    // project root before any fs effect.
+    crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths(&[
+        ("state_path", args.state_path.as_path()),
+        ("semantic_vault_path", args.semantic_vault_path.as_path()),
+        ("query_ledger_path", args.query_ledger_path.as_path()),
+    ])?;
     validate_single_line("lore_canon.request_id", &args.request_id)?;
     validate_single_line("lore_canon.requested_by", &args.requested_by)?;
     validate_args(&args)?;

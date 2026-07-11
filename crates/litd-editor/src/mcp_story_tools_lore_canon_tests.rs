@@ -9,6 +9,7 @@ use crate::mcp_story_tools::{
 
 #[test]
 fn issue1052_lore_canon_search_checks_and_answers_from_real_state() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue1052_lore_canon", "unit").unwrap();
     reset_root(&root);
@@ -79,6 +80,7 @@ fn issue1052_lore_canon_search_checks_and_answers_from_real_state() {
 
 #[test]
 fn issue1052_lore_canon_edges_fail_closed_without_query_ledger() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue1052_lore_canon", "edges").unwrap();
     reset_root(&root);

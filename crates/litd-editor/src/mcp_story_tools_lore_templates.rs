@@ -59,6 +59,12 @@ pub(super) fn generate_lore_templates_tool(
     super::validate_mutating_route(&route)?;
     let args: GenerateLoreTemplatesArgs =
         super::parse_args(super::GENERATE_LORE_TEMPLATES_TOOL, arguments)?;
+    // #1518: confine all three write sinks to the project root before any fs effect.
+    crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths(&[
+        ("state_path", args.state_path.as_path()),
+        ("ledger_path", args.ledger_path.as_path()),
+        ("template_ledger_path", args.template_ledger_path.as_path()),
+    ])?;
     super::validate_request_identity(&args.request_id, &args.requested_by)?;
     validate_args(&args)?;
 

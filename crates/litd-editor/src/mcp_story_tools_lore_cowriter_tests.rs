@@ -9,6 +9,7 @@ use crate::mcp_story_tools::{
 
 #[test]
 fn issue1053_lore_cowriter_generates_original_grounded_lore() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue1053_lore_cowriter", "unit").unwrap();
     reset_root(&root);
@@ -73,6 +74,7 @@ fn issue1053_lore_cowriter_generates_original_grounded_lore() {
 
 #[test]
 fn issue1053_lore_cowriter_edges_fail_closed_without_mutation() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue1053_lore_cowriter", "edges").unwrap();
     reset_root(&root);

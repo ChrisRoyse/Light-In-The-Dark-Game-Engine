@@ -6,6 +6,7 @@ use super::*;
 
 #[test]
 fn issue1051_lore_surfaces_cover_world_codex_and_dialogue_readback() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue1051_lore_surface", "unit").unwrap();
     reset_root(&root);
@@ -65,6 +66,7 @@ fn issue1051_lore_surfaces_cover_world_codex_and_dialogue_readback() {
 
 #[test]
 fn issue1051_lore_surface_edges_fail_closed_without_writing() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue1051_lore_surface", "edges").unwrap();
     reset_root(&root);

@@ -17,6 +17,7 @@ struct Issue921Fsv {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    litd_editor::fsv_support::ensure_project_root_env();
     litd_engine::init_logging();
     let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
         "LITD_MCP_STORY_TOOLS_FSV_ROOT",

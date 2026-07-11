@@ -5,6 +5,7 @@ use std::path::Path;
 use litd_engine::EngineError;
 use serde_json::{Value, json};
 
+use crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths;
 use crate::mcp_tools::McpDomainTool;
 
 use self::mcp_story_tools_store::{
@@ -118,6 +119,11 @@ fn upsert_dialogue_quest(
 ) -> Result<McpStoryToolCallOutput, EngineError> {
     validate_mutating_route(&route)?;
     let args: UpsertDialogueQuestArgs = parse_args(UPSERT_DIALOGUE_QUEST_TOOL, arguments)?;
+    // #1518: confine both write sinks to the project root before any fs effect.
+    confine_tool_paths(&[
+        ("state_path", args.state_path.as_path()),
+        ("ledger_path", args.ledger_path.as_path()),
+    ])?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     let has_dialogue = args.dialogue.is_some();
     if args.characters.is_empty() && !has_dialogue && args.quests.is_empty() {
@@ -171,6 +177,11 @@ fn stage_cinematic(
 ) -> Result<McpStoryToolCallOutput, EngineError> {
     validate_mutating_route(&route)?;
     let args: StageCinematicArgs = parse_args(STAGE_CINEMATIC_TOOL, arguments)?;
+    // #1518: confine both write sinks to the project root before any fs effect.
+    confine_tool_paths(&[
+        ("state_path", args.state_path.as_path()),
+        ("ledger_path", args.ledger_path.as_path()),
+    ])?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     let mut state = load_or_create_mcp_story_state(&args.state_path, &args.state_id)?;
     validate_cinematic(&state, &args.cinematic)?;
@@ -199,6 +210,11 @@ fn upsert_lore_context(
 ) -> Result<McpStoryToolCallOutput, EngineError> {
     validate_mutating_route(&route)?;
     let args: UpsertLoreContextArgs = parse_args(UPSERT_LORE_CONTEXT_TOOL, arguments)?;
+    // #1518: confine both write sinks to the project root before any fs effect.
+    confine_tool_paths(&[
+        ("state_path", args.state_path.as_path()),
+        ("ledger_path", args.ledger_path.as_path()),
+    ])?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     validate_lore(&args.lore)?;
     let mut state = load_or_create_mcp_story_state(&args.state_path, &args.state_id)?;
@@ -227,6 +243,11 @@ fn upsert_lore_entry(
 ) -> Result<McpStoryToolCallOutput, EngineError> {
     validate_mutating_route(&route)?;
     let args: UpsertLoreEntryArgs = parse_args(UPSERT_LORE_ENTRY_TOOL, arguments)?;
+    // #1518: confine both write sinks to the project root before any fs effect.
+    confine_tool_paths(&[
+        ("state_path", args.state_path.as_path()),
+        ("ledger_path", args.ledger_path.as_path()),
+    ])?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     let mut state = load_or_create_mcp_story_state(&args.state_path, &args.state_id)?;
     validate_lore_entry_batch(&state, &args.entries)?;
@@ -262,6 +283,11 @@ fn upsert_lore_surface(
 ) -> Result<McpStoryToolCallOutput, EngineError> {
     validate_mutating_route(&route)?;
     let args: UpsertLoreSurfaceArgs = parse_args(UPSERT_LORE_SURFACE_TOOL, arguments)?;
+    // #1518: confine both write sinks to the project root before any fs effect.
+    confine_tool_paths(&[
+        ("state_path", args.state_path.as_path()),
+        ("ledger_path", args.ledger_path.as_path()),
+    ])?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     let mut state = load_or_create_mcp_story_state(&args.state_path, &args.state_id)?;
     validate_lore_surface_batch(&state, &args.surfaces)?;
@@ -298,6 +324,11 @@ fn build_lore_relationship_graph_tool(
     validate_mutating_route(&route)?;
     let args: BuildLoreRelationshipGraphArgs =
         parse_args(BUILD_LORE_RELATIONSHIP_GRAPH_TOOL, arguments)?;
+    // #1518: confine both write sinks to the project root before any fs effect.
+    confine_tool_paths(&[
+        ("state_path", args.state_path.as_path()),
+        ("graph_ledger_path", args.graph_ledger_path.as_path()),
+    ])?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     validate_lore_relationship_graph_queries(&args.queries, &args.requested_by)?;
     let state_readback = read_mcp_story_state(&args.state_path)?;
@@ -357,6 +388,8 @@ fn read_story(
     arguments: Value,
 ) -> Result<McpStoryToolCallOutput, EngineError> {
     let args: ReadStoryArgs = parse_args(READ_STORY_TOOL, arguments)?;
+    // #1518: confine the read path to the project root before reading from disk.
+    confine_tool_paths(&[("state_path", args.state_path.as_path())])?;
     let state_readback = read_mcp_story_state(&args.state_path)?;
     Ok(output(
         route,

@@ -6,6 +6,7 @@ use super::*;
 
 #[test]
 fn issue921_story_mcp_tools_author_story_and_read_real_state() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue921_mcp_story_tools", "unit").unwrap();
     reset_root(&root);
@@ -77,6 +78,7 @@ fn issue921_story_mcp_tools_author_story_and_read_real_state() {
 
 #[test]
 fn issue921_story_mcp_tools_edges_fail_closed_without_writing() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue921_mcp_story_tools", "edges").unwrap();
     reset_root(&root);
@@ -170,6 +172,75 @@ fn seed_story_state(root: &Path, state_path: &Path) {
         }),
     )
     .unwrap();
+}
+
+#[test]
+fn issue1518_story_tool_rejects_out_of_root_paths_without_writing() {
+    // #1518 confinement close gate for the story family (non-ORT tool): a poisoned state_path
+    // (absolute-escape) and a ..-traversal ledger_path are both rejected before any fs effect.
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue1518_mcp_story_tools", "confine").unwrap();
+    reset_root(&root);
+    let ledger_path = root.join("issue1518-ledger.json");
+
+    // --- EDGE 1: absolute state_path OUTSIDE the workspace root ---
+    let escape_dir =
+        std::env::temp_dir().join(format!("litd-issue1518-story-{}", std::process::id()));
+    if escape_dir.exists() {
+        fs::remove_dir_all(&escape_dir).ok();
+    }
+    let escape_state = escape_dir.join("story-state.json");
+    let e1 = call_mcp_story_tool(
+        UPSERT_DIALOGUE_QUEST_TOOL,
+        json!({
+            "state_path": escape_state,
+            "ledger_path": ledger_path,
+            "state_id": "issue1518-story-state",
+            "ledger_id": "issue1518-ledger",
+            "request_id": "issue1518-escape",
+            "requested_by": "litd-editor-issue1518-test",
+            "characters": sample_characters(),
+            "dialogue": sample_dialogue(),
+            "quests": [sample_quest()]
+        }),
+    )
+    .unwrap_err()
+    .to_string();
+    println!("issue1518 story absolute-escape rejected: {e1}");
+    assert!(
+        e1.contains("outside the project root"),
+        "expected outside-root rejection, got: {e1}"
+    );
+    assert!(!escape_dir.exists());
+
+    // --- EDGE 2: ..-traversal ledger_path ---
+    let e2 = call_mcp_story_tool(
+        UPSERT_DIALOGUE_QUEST_TOOL,
+        json!({
+            "state_path": root.join("story-state.json"),
+            "ledger_path": "led/../../litd-issue1518-story-traversal",
+            "state_id": "issue1518-story-state",
+            "ledger_id": "issue1518-ledger",
+            "request_id": "issue1518-traversal",
+            "requested_by": "litd-editor-issue1518-test",
+            "characters": sample_characters(),
+            "dialogue": sample_dialogue(),
+            "quests": [sample_quest()]
+        }),
+    )
+    .unwrap_err()
+    .to_string();
+    println!("issue1518 story traversal rejected: {e2}");
+    assert!(
+        e2.contains("parent-directory"),
+        "expected traversal rejection, got: {e2}"
+    );
+    assert!(!Path::new("../litd-issue1518-story-traversal").exists());
+    assert!(
+        !root.join("story-state.json").exists(),
+        "confinement breach: state written despite a rejected ledger_path"
+    );
 }
 
 fn sample_characters() -> serde_json::Value {

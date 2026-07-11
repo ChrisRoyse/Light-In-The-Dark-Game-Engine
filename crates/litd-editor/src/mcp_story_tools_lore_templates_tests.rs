@@ -9,6 +9,7 @@ use crate::mcp_story_tools::{
 
 #[test]
 fn issue1054_lore_templates_generate_original_starting_points() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue1054_lore_templates", "unit").unwrap();
     reset_root(&root);
@@ -76,6 +77,7 @@ fn issue1054_lore_templates_generate_original_starting_points() {
 
 #[test]
 fn issue1054_lore_templates_edges_fail_closed_without_mutation() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue1054_lore_templates", "edges").unwrap();
     reset_root(&root);
