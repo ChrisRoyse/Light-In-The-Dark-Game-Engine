@@ -16,7 +16,13 @@ which images matter for editor, game-view, renderer, MCP, and authoring work.
 - [`ED09-test-in-editor.png`](ED09-test-in-editor.png) - play-in-editor loop,
   HUD, hot reload, and live debug expectations.
 - [`ED12-play-topdown.png`](ED12-play-topdown.png) - top-down/ARPG play camera
-  target when Playtest snaps from edit view into the game.
+  target when Playtest snaps from edit view into the game. BINDING (#1510):
+  reference ONLY for render quality, top-down framing, scene readability, and HUD
+  craft (health/mana orbs, action bar). The circular **Minimap**, the **Quest
+  Tracker** panels, and the player **"Here"** marker visible in this artifact are
+  OBSOLETE omniscient-navigation surfaces forbidden by the acquired-map doctrine
+  (#944, #1510) and MUST NOT be implemented in packaged player runtime. A map UI
+  is permitted only while a concrete acquired map artifact is being viewed.
 - [`ED13-play-firstperson.png`](ED13-play-firstperson.png) - first-person play
   camera target for the same world and same playtest loop.
 
@@ -57,6 +63,14 @@ or marker are legacy composition references only. They are not permission to add
 a default RPG map/minimap/GPS surface. Runtime RPG map access is governed by
 #944 and must be source-gated through cartographer purchases, found/looted maps,
 quest/archive/NPC/exploration knowledge, or equivalent authored state.
+
+Concretely, `ED12-play-topdown.png` is the current worst offender: its pixels
+carry a live circular minimap with markers, two quest-tracker panels, and a
+player-position marker. Per the binding note on that entry (#1510), none of those
+player-runtime elements may be reintroduced. The **editor-only** bird-eye world
+overview (e.g. the minimap element described for `ED11-world-view.png`) is an
+authoring affordance and is explicitly separate from — and must never leak into —
+the packaged player runtime, where navigation is acquired-map-gated only.
 
 ## Usage Rules For Agents
 
