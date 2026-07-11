@@ -14,7 +14,10 @@ use crate::{
     },
     calyx_content_a37_admission::{
         EngineContentA37AdmissionReadback, EngineContentA37AdmissionRef,
-        read_engine_content_a37_admission, validate_engine_content_a37_admission_report,
+        read_engine_content_a37_admission,
+    },
+    calyx_content_a37_identity::{
+        EngineContentA37FrozenRoster, verify_admission_against_measured_roster,
     },
     calyx_content_vectors::{
         ContentAssayVector, dense_assay_vector, non_dense_assay_vector_from_metadata,
@@ -41,6 +44,8 @@ pub struct EngineContentAssayReport {
     #[serde(default)]
     pub assayed_lens_count: usize,
     pub measured_slot_ids: Vec<u16>,
+    /// Exact measured frozen roster the admission must bind to (#1511).
+    pub measured_frozen_roster: EngineContentA37FrozenRoster,
     pub assayed_slot_ids: Vec<u16>,
     pub assayed_lens_names: Vec<String>,
     #[serde(default)]
@@ -141,6 +146,7 @@ pub fn measure_engine_content_assay_report(
         assayed_dense_lenses,
         assayed_lens_count: lenses.len(),
         measured_slot_ids: first.measured_slot_ids.clone(),
+        measured_frozen_roster: first.frozen_roster.clone(),
         assayed_slot_ids: lenses.iter().map(|lens| lens.slot.get()).collect(),
         assayed_lens_names: lenses.iter().map(|lens| lens.name.clone()).collect(),
         assayed_lenses,
@@ -166,8 +172,7 @@ fn store_engine_content_assay_inner(
                 "db_native_multi_anchor_admission".to_string(),
                 Some(read_engine_content_a37_admission(
                     admission,
-                    &report.measured_slot_ids,
-                    &report.assayed_lens_names,
+                    &report.measured_frozen_roster,
                 )?),
             ),
             None => return Err(error),
@@ -314,6 +319,7 @@ fn validate_samples(
             reason: "at least one measured content readback is required".to_string(),
         })?;
     let expected_slots = &first.measurement.measured_slot_ids;
+    let expected_roster = &first.measurement.frozen_roster;
     let expected_source = &first.measurement.panel_source;
     let expected_version = first.measurement.panel_version;
     let mut seen = BTreeSet::new();
@@ -334,6 +340,12 @@ fn validate_samples(
             return invalid_assay(
                 "readback.measurement.measured_slot_ids",
                 "all samples must share the same measured slot roster",
+            );
+        }
+        if &readback.measurement.frozen_roster != expected_roster {
+            return invalid_assay(
+                "readback.measurement.frozen_roster",
+                "all samples must share the same measured frozen roster identity",
             );
         }
         if &readback.measurement.panel_source != expected_source
@@ -401,10 +413,9 @@ fn validate_report_a37_gate(
                 reason: "DB-native A37 admission readback did not match".to_string(),
             });
         }
-        return validate_engine_content_a37_admission_report(
+        return verify_admission_against_measured_roster(
             &admission.report,
-            &report.measured_slot_ids,
-            &report.assayed_lens_names,
+            &report.measured_frozen_roster,
         );
     }
     validate_a37_gate(&report.ensemble)

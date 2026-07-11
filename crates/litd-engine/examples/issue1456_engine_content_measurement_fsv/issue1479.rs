@@ -90,11 +90,17 @@ pub(super) fn generate_exact_a37_admission(
         )?;
     }
     validate_candidate_roster(main_readbacks, &inputs)?;
+    let roster = main_readbacks
+        .first()
+        .ok_or_else(|| a37_generation_error_value("main content readbacks are empty"))?
+        .measurement
+        .frozen_roster
+        .clone();
     let config = EngineContentA37MultiAnchorConfig::default();
-    let initial = build_engine_content_a37_admission_report(&inputs, &config)?;
+    let initial = build_engine_content_a37_admission_report(&inputs, &config, &roster)?;
     let selected = select_redundancy_bound_inputs(&inputs, &initial);
     let report = if selected.len() >= 2 && selected.len() != inputs.len() {
-        build_engine_content_a37_admission_report(&selected, &config)?
+        build_engine_content_a37_admission_report(&selected, &config, &roster)?
     } else {
         initial
     };
@@ -261,8 +267,12 @@ fn content_store_failed(error: impl std::fmt::Display) -> EngineCalyxContentErro
 }
 
 fn a37_generation_error<T>(reason: impl ToString) -> Result<T, EngineCalyxContentError> {
-    Err(EngineCalyxContentError::Measurement {
+    Err(a37_generation_error_value(reason))
+}
+
+fn a37_generation_error_value(reason: impl ToString) -> EngineCalyxContentError {
+    EngineCalyxContentError::Measurement {
         phase: "a37_admission".to_string(),
         reason: reason.to_string(),
-    })
+    }
 }

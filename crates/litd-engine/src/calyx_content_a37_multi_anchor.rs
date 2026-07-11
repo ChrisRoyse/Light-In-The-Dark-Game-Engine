@@ -6,12 +6,15 @@ use calyx_assay::{
 };
 use serde::{Deserialize, Serialize};
 
+use litd_hash::sha256_hex;
+
 use crate::{
     calyx_content::EngineCalyxContentError,
     calyx_content_a37_admission::{
         EngineContentA37AdmissionReport, EngineContentA37LensEvidence,
         EngineContentA37TargetLensValue, EngineContentA37TargetSummary,
     },
+    calyx_content_a37_identity::{EngineContentA37FrozenRoster, roster_hash_from_evidence},
     calyx_content_assay::EngineContentAssayReport,
 };
 
@@ -61,9 +64,11 @@ impl Default for EngineContentA37MultiAnchorConfig {
 pub fn build_engine_content_a37_admission_report(
     inputs: &[EngineContentA37InputReport],
     config: &EngineContentA37MultiAnchorConfig,
+    roster: &EngineContentA37FrozenRoster,
 ) -> Result<EngineContentA37AdmissionReport, EngineCalyxContentError> {
     validate_config(config)?;
     validate_inputs(inputs, config.min_lenses)?;
+    bind_frozen_roster(inputs, roster)?;
     let lens_count = inputs[0].card.lenses.len();
     let target_summaries = inputs
         .iter()
@@ -73,7 +78,14 @@ pub fn build_engine_content_a37_admission_report(
         .iter()
         .all(|target| target.redundancy_bound_pass);
     let (families, family_span_pass) = association_families(&inputs[0].card);
-    let lenses = lens_evidence(inputs, config.min_marginal_bits)?;
+    let lenses = lens_evidence(inputs, config.min_marginal_bits, roster)?;
+    let evidence_hash = roster_hash_from_evidence(&lenses);
+    if evidence_hash != roster.registry_roster_sha256 {
+        return a37_error(format!(
+            "built A37 admission roster hash {evidence_hash} does not match measured roster {}",
+            roster.registry_roster_sha256
+        ));
+    }
     let passing_lens_count = lenses.iter().filter(|lens| lens.passed).count();
     let no_collapse_pass = passing_lens_count == lens_count;
     let min_best_marginal_bits = lenses
@@ -100,6 +112,15 @@ pub fn build_engine_content_a37_admission_report(
         }
         .to_string(),
         mode: config.mode.clone(),
+        panel_template: roster.panel_template.clone(),
+        panel_version: roster.panel_version,
+        panel_state_sha256: roster.panel_state_sha256.clone(),
+        registry_roster_sha256: roster.registry_roster_sha256.clone(),
+        source_card_sha256: source_card_hash(inputs),
+        source_of_truth: format!(
+            "panel:{}@v{}#{}",
+            roster.panel_template, roster.panel_version, roster.registry_roster_sha256
+        ),
         gate_passed,
         report_count: inputs.len(),
         lens_count,
@@ -139,6 +160,55 @@ fn validate_config(
         return a37_error("multi-anchor admission mode must be non-empty");
     }
     Ok(())
+}
+
+/// Fails closed unless the ensemble roster is exactly the measured frozen roster
+/// (same order, same slot ids, same names). This binds the card the builder emits
+/// to the trusted local roster before any frozen identity is copied in.
+fn bind_frozen_roster(
+    inputs: &[EngineContentA37InputReport],
+    roster: &EngineContentA37FrozenRoster,
+) -> Result<(), EngineCalyxContentError> {
+    let card = &inputs[0].card;
+    if roster.lenses.len() != card.lenses.len() {
+        return a37_error(format!(
+            "measured frozen roster has {} lenses; ensemble cards have {}",
+            roster.lenses.len(),
+            card.lenses.len()
+        ));
+    }
+    for (lens, frozen) in card.lenses.iter().zip(roster.lenses.iter()) {
+        if lens.slot.get() != frozen.slot || lens.name != frozen.name {
+            return a37_error(format!(
+                "ensemble lens {}:{} does not match measured frozen roster entry {}:{}",
+                lens.slot.get(),
+                lens.name,
+                frozen.slot,
+                frozen.name
+            ));
+        }
+        if frozen.frozen_lens_id.trim().is_empty()
+            || frozen.weights_sha256.trim().is_empty()
+            || frozen.runtime_fingerprint.trim().is_empty()
+        {
+            return a37_error(format!(
+                "measured frozen roster entry {}:{} is missing frozen identity",
+                frozen.slot, frozen.name
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn source_card_hash(inputs: &[EngineContentA37InputReport]) -> String {
+    let mut canonical = String::new();
+    for input in inputs {
+        canonical.push_str(&format!(
+            "{}|{}|{}|{:.6}|{:.6}\n",
+            input.target_class, input.domain, input.source, input.card.panel_bits, input.card.n_eff
+        ));
+    }
+    sha256_hex(canonical.as_bytes())
 }
 
 fn validate_inputs(
@@ -252,10 +322,12 @@ fn association_families(card: &EnsembleCard) -> (BTreeMap<String, Vec<u16>>, boo
 fn lens_evidence(
     inputs: &[EngineContentA37InputReport],
     min_marginal_bits: f32,
+    roster: &EngineContentA37FrozenRoster,
 ) -> Result<Vec<EngineContentA37LensEvidence>, EngineCalyxContentError> {
     let mut out = Vec::new();
     for lens_idx in 0..inputs[0].card.lenses.len() {
         let first = &inputs[0].card.lenses[lens_idx];
+        let frozen = &roster.lenses[lens_idx];
         let target_values = inputs
             .iter()
             .map(|input| {
@@ -276,6 +348,9 @@ fn lens_evidence(
         out.push(EngineContentA37LensEvidence {
             slot: first.slot.get(),
             name: first.name.clone(),
+            frozen_lens_id: frozen.frozen_lens_id.clone(),
+            weights_sha256: frozen.weights_sha256.clone(),
+            runtime_fingerprint: frozen.runtime_fingerprint.clone(),
             association_family: a37_association_family(&first.name).to_string(),
             passed: best.marginal_bits >= min_marginal_bits,
             best_target_class: best.target_class,

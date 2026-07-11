@@ -1,21 +1,18 @@
 use std::collections::BTreeMap;
 
-use calyx_assay::{EnsembleConfig, EnsembleLensInput, MIN_ASSAY_SAMPLES, ensemble_card};
+use calyx_assay::MIN_ASSAY_SAMPLES;
 use calyx_core::{SlotId, SlotVector, SparseEntry};
 use serde_json::json;
 
 use crate::{
     calyx_content::{
-        EngineCalyxContentError, EngineContentA37AdmissionRef, EngineContentA37InputReport,
-        EngineContentA37MultiAnchorConfig, EngineContentKind,
-        build_engine_content_a37_admission_report, read_engine_content_assay,
+        EngineCalyxContentError, EngineContentA37AdmissionRef, EngineContentA37FrozenLens,
+        EngineContentKind, frozen_roster_hash, read_engine_content_assay,
         store_engine_content_assay, store_engine_content_assay_with_a37_admission,
-    },
-    calyx_content_a37_admission::{
-        EngineContentA37AdmissionReport, EngineContentA37LensEvidence,
-        EngineContentA37TargetLensValue, EngineContentA37TargetSummary,
         write_engine_content_a37_admission,
     },
+    calyx_content_a37_identity::roster_hash_from_evidence,
+    calyx_content_issue1511_tests::passing_admission,
     calyx_content_tests::{content, fixture_content_store, unique_vault_dir},
     calyx_content_vectors::compact_non_dense_vectors_for_content_row,
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
@@ -42,11 +39,8 @@ fn content_assay_consumes_exact_db_admission_for_sparse_multi_roster() {
     let admission_ref =
         EngineContentA37AdmissionRef::new(vault_dir.join("a37-admission-cf"), "issue1479-exact");
     let first = &readbacks[0].measurement;
-    write_engine_content_a37_admission(
-        &admission_ref,
-        &passing_admission(&first.measured_slot_ids, &first.measured_lens_names),
-    )
-    .unwrap();
+    let admission_report = passing_admission(&first.frozen_roster);
+    write_engine_content_a37_admission(&admission_ref, &admission_report).unwrap();
     let stored = store_engine_content_assay_with_a37_admission(
         &database,
         "issue1479-exact-non-dense-roster",
@@ -69,13 +63,42 @@ fn content_assay_consumes_exact_db_admission_for_sparse_multi_roster() {
     );
     assert_non_dense_lenses(&stored, sparse_slot, multi_slot);
 
+    // FSV: the persisted admission binds the exact frozen roster identity, and it
+    // matches the measured roster read back from the assay row.
+    let admission = &stored.report.a37_admission.as_ref().unwrap().report;
+    assert_eq!(
+        admission.panel_state_sha256,
+        first.frozen_roster.panel_state_sha256
+    );
+    assert_eq!(
+        admission.registry_roster_sha256,
+        stored.report.measured_frozen_roster.registry_roster_sha256
+    );
+    assert_eq!(admission.lenses.len(), first.frozen_roster.lenses.len());
+    for (lens, frozen) in admission
+        .lenses
+        .iter()
+        .zip(first.frozen_roster.lenses.iter())
+    {
+        assert!(!lens.frozen_lens_id.is_empty());
+        assert!(!lens.weights_sha256.is_empty());
+        assert!(!lens.runtime_fingerprint.is_empty());
+        assert_eq!(lens.frozen_lens_id, frozen.frozen_lens_id);
+        assert_eq!(lens.weights_sha256, frozen.weights_sha256);
+        assert_eq!(lens.runtime_fingerprint, frozen.runtime_fingerprint);
+    }
+
     println!(
-        "issue1479_exact_db_admission samples={} sparse_slot={} multi_slot={} row_sha={} admission_sha={} vault={}",
+        "issue1479_exact_db_admission samples={} sparse_slot={} multi_slot={} row_sha={} admission_sha={} panel_state_sha={} registry_roster_sha={} first_lens_id={} first_weights={} vault={}",
         readbacks.len(),
         sparse_slot.get(),
         multi_slot.get(),
         stored.database.sha256,
         stored.report.a37_admission.as_ref().unwrap().value_sha256,
+        admission.panel_state_sha256,
+        admission.registry_roster_sha256,
+        admission.lenses[0].frozen_lens_id,
+        admission.lenses[0].weights_sha256,
         vault_dir.display()
     );
 }
@@ -85,15 +108,17 @@ fn content_assay_refuses_stale_db_admission_roster() {
     let (database, readbacks, labels, _sparse_slot, _multi_slot, vault_dir) =
         non_dense_roster_fixture("assay-stale-admission");
     let first = &readbacks[0].measurement;
-    let mut stale_names = first.measured_lens_names.clone();
-    stale_names[11] = "stale-colbert-roster".to_string();
+    // A card from a different runtime/weights roster: rename lens 11 and give it a
+    // different frozen identity, then re-seal the roster hash so the card is
+    // internally self-consistent (passes the write gate) but no longer matches the
+    // measured local roster.
+    let mut stale = passing_admission(&first.frozen_roster);
+    stale.lenses[11].name = "stale-colbert-roster".to_string();
+    stale.lenses[11].weights_sha256 = litd_hash::sha256_hex(b"weights:stale-colbert-roster");
+    stale.registry_roster_sha256 = roster_hash_from_evidence(&stale.lenses);
     let admission_ref =
         EngineContentA37AdmissionRef::new(vault_dir.join("a37-admission-cf"), "issue1479-stale");
-    write_engine_content_a37_admission(
-        &admission_ref,
-        &passing_admission(&first.measured_slot_ids, &stale_names),
-    )
-    .unwrap();
+    write_engine_content_a37_admission(&admission_ref, &stale).unwrap();
 
     match store_engine_content_assay_with_a37_admission(
         &database,
@@ -112,57 +137,6 @@ fn content_assay_refuses_stale_db_admission_roster() {
         read_engine_content_assay(&database, "issue1479-stale-admission-roster"),
         Err(EngineCalyxContentError::Persistence(_))
     ));
-}
-
-#[test]
-fn multi_anchor_builder_admits_exact_real_ensemble_cards() {
-    let names = fixture_roster_names();
-    let cards = (0..2)
-        .map(|target| {
-            let card = synthetic_multi_anchor_card(target, &names);
-            EngineContentA37InputReport {
-                target_class: target,
-                domain: format!("issue1479-target-{target}"),
-                source: format!("memory://issue1479-target-{target}"),
-                card,
-            }
-        })
-        .collect::<Vec<_>>();
-
-    let report = build_engine_content_a37_admission_report(
-        &cards,
-        &EngineContentA37MultiAnchorConfig::default(),
-    )
-    .unwrap();
-
-    assert!(report.gate_passed);
-    assert_eq!(report.status, "gate_passed");
-    assert_eq!(report.lens_count, names.len());
-    assert_eq!(report.passing_lens_count, names.len());
-    assert_eq!(report.report_count, 2);
-    assert!(report.association_family_count >= 3);
-    assert!(report.min_best_marginal_bits >= report.min_marginal_bits);
-}
-
-#[test]
-fn a37_admission_writer_refuses_diagnostic_report() {
-    let vault_dir = unique_vault_dir("a37-writer-refuses-diagnostic");
-    let admission_ref =
-        EngineContentA37AdmissionRef::new(vault_dir.join("a37-admission-cf"), "diagnostic");
-    let slots = (0..12).map(|slot| slot as u16).collect::<Vec<_>>();
-    let names = fixture_roster_names();
-    let mut report = passing_admission(&slots, &names);
-    report.status = "diagnostic_only".to_string();
-    report.gate_passed = false;
-    report.no_collapse_pass = false;
-
-    match write_engine_content_a37_admission(&admission_ref, &report) {
-        Err(EngineCalyxContentError::Measurement { phase, reason }) => {
-            assert_eq!(phase, "a37_admission");
-            assert!(reason.contains("A37 admission refused"));
-        }
-        other => panic!("expected diagnostic A37 admission write refusal, got {other:?}"),
-    }
 }
 
 fn non_dense_roster_fixture(
@@ -211,6 +185,35 @@ fn non_dense_roster_fixture(
             .measured_lens_names
             .push("a38_answerai_colbert_small_v1".to_string());
         readback.measurement.measured_learned_lenses += 2;
+        // Keep the frozen roster identity in lockstep with the measured roster:
+        // the non-dense a38 lenses are real frozen instruments, so their identity
+        // must be captured too (#1511).
+        readback
+            .measurement
+            .frozen_roster
+            .lenses
+            .push(EngineContentA37FrozenLens {
+                slot: sparse_slot.get(),
+                name: "a38_spladepp_v1_sparse".to_string(),
+                frozen_lens_id: litd_hash::sha256_hex(b"lens-id:a38_spladepp_v1_sparse"),
+                weights_sha256: litd_hash::sha256_hex(b"weights:a38_spladepp_v1_sparse"),
+                runtime_fingerprint: litd_hash::sha256_hex(b"runtime:a38_spladepp_v1_sparse"),
+            });
+        readback
+            .measurement
+            .frozen_roster
+            .lenses
+            .push(EngineContentA37FrozenLens {
+                slot: multi_slot.get(),
+                name: "a38_answerai_colbert_small_v1".to_string(),
+                frozen_lens_id: litd_hash::sha256_hex(b"lens-id:a38_answerai_colbert_small_v1"),
+                weights_sha256: litd_hash::sha256_hex(b"weights:a38_answerai_colbert_small_v1"),
+                runtime_fingerprint: litd_hash::sha256_hex(
+                    b"runtime:a38_answerai_colbert_small_v1",
+                ),
+            });
+        readback.measurement.frozen_roster.registry_roster_sha256 =
+            frozen_roster_hash(&readback.measurement.frozen_roster.lenses);
 
         let mut non_dense_slots = BTreeMap::new();
         non_dense_slots.insert(
@@ -296,131 +299,4 @@ fn multi_signal_tokens(idx: usize, positive: bool) -> Vec<Vec<f32>> {
         vec![signal, 0.001, 0.001, 0.001],
         vec![signal, -0.001, 0.001, -0.001],
     ]
-}
-
-fn passing_admission(slots: &[u16], names: &[String]) -> EngineContentA37AdmissionReport {
-    EngineContentA37AdmissionReport {
-        schema_version: 1,
-        role: "a37_multi_anchor_admission_card".to_string(),
-        status: "gate_passed".to_string(),
-        mode: "gate".to_string(),
-        gate_passed: true,
-        report_count: 2,
-        lens_count: slots.len(),
-        passing_lens_count: slots.len(),
-        min_lenses: 10,
-        min_marginal_bits: 0.05,
-        max_redundancy: 0.6,
-        family_span_pass: true,
-        redundancy_bound_pass: true,
-        no_collapse_pass: true,
-        association_family_count: 3,
-        association_families: BTreeMap::new(),
-        min_best_marginal_bits: 0.07,
-        max_best_marginal_bits: 0.09,
-        weakest_lens: names[0].clone(),
-        target_summaries: vec![EngineContentA37TargetSummary {
-            target_class: 1,
-            domain: "issue1479-fixture".to_string(),
-            report_path: "db://issue1479-fixture".to_string(),
-            status: "diagnostic_only".to_string(),
-            no_collapse_pass: false,
-            family_span_pass: true,
-            redundancy_bound_pass: true,
-            n_eff: slots.len() as f32,
-            panel_bits: 1.0,
-            max_marginal_bits: 0.09,
-            keep_count: slots.len(),
-            park_count: 0,
-        }],
-        lenses: slots
-            .iter()
-            .zip(names.iter())
-            .enumerate()
-            .map(|(idx, (slot, name))| EngineContentA37LensEvidence {
-                slot: *slot,
-                name: name.clone(),
-                association_family: if name.contains("splade") {
-                    "lexical_sparse"
-                } else if name.contains("colbert") {
-                    "late_interaction_token"
-                } else {
-                    "dense_semantic_general"
-                }
-                .to_string(),
-                passed: true,
-                best_target_class: 1,
-                best_domain: "issue1479-fixture".to_string(),
-                best_marginal_bits: 0.07 + idx as f32 * 0.001,
-                best_solo_bits: 0.1,
-                target_values: vec![EngineContentA37TargetLensValue {
-                    target_class: 1,
-                    domain: "issue1479-fixture".to_string(),
-                    marginal_bits: 0.07 + idx as f32 * 0.001,
-                    solo_bits: 0.1,
-                    decision: "Keep".to_string(),
-                }],
-            })
-            .collect(),
-        source_reports: vec!["db://issue1479-fixture".to_string()],
-    }
-}
-
-fn fixture_roster_names() -> Vec<String> {
-    [
-        "semantic-general-alpha",
-        "semantic-general-beta",
-        "legal-domain",
-        "medical-domain",
-        "splade-lexical",
-        "colbert-late-interaction",
-        "entity-graph",
-        "structural-style",
-        "scientific-domain",
-        "financial-domain",
-        "splade-issue1479-sparse",
-        "colbert-issue1479-late",
-    ]
-    .into_iter()
-    .map(str::to_string)
-    .collect()
-}
-
-fn synthetic_multi_anchor_card(target: usize, names: &[String]) -> calyx_assay::EnsembleCard {
-    let sample_count = MIN_ASSAY_SAMPLES * 6;
-    let labels = (0..sample_count)
-        .map(|idx| idx % 2 == 0)
-        .collect::<Vec<_>>();
-    let lenses = names
-        .iter()
-        .enumerate()
-        .map(|(slot, name)| {
-            let vectors = labels
-                .iter()
-                .enumerate()
-                .map(|(idx, positive)| {
-                    let active = ((idx / 2) + target) % names.len() == slot;
-                    let signal = if active && *positive {
-                        8.0
-                    } else if active {
-                        -8.0
-                    } else {
-                        0.001
-                    };
-                    vec![signal, slot as f32 * 0.01 + 0.001]
-                })
-                .collect();
-            EnsembleLensInput::new(name.clone(), SlotId::new(slot as u16), vectors)
-        })
-        .collect::<Vec<_>>();
-    ensemble_card(
-        &lenses,
-        &labels,
-        None,
-        &EnsembleConfig {
-            source: format!("issue1479-synthetic-target-{target}"),
-            ..EnsembleConfig::default()
-        },
-    )
-    .unwrap()
 }

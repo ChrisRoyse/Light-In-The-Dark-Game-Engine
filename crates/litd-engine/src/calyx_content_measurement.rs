@@ -13,10 +13,10 @@ use calyx_core::{
 use calyx_registry::{
     CapabilitySignalKind, VaultPanelState, load_vault_panel_state, signal_kind_from_spec,
 };
-use serde::{Deserialize, Serialize};
 
 use crate::{
     calyx_content::{EngineCalyxContentError, EngineContentRecord},
+    calyx_content_a37_identity::{EngineContentMeasurementReadback, measured_frozen_roster},
     calyx_content_measurement_panel::load_cpu_explicit_panel_state,
     calyx_paths::{ENGINE_CONTENT_PANEL_VAULT_NAME, resolve_engine_content_panel_vault},
     calyx_persistence::EngineCalyxDatabase,
@@ -29,24 +29,6 @@ pub const ENGINE_CONTENT_MIN_ASSOCIATION_FAMILIES: usize = 2;
 
 const ENGINE_CONTENT_CREATED_AT: u64 = 1_786_000_000;
 const ENGINE_CONTENT_VAULT_SALT: &[u8] = b"litd-engine-content-constellation-issue1116";
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct EngineContentMeasurementReadback {
-    pub schema: String,
-    pub panel_template: String,
-    pub panel_source: String,
-    pub panel_version: u32,
-    pub input_modality: String,
-    pub min_learned_lenses: usize,
-    pub measured_learned_lenses: usize,
-    pub min_association_families: usize,
-    pub association_family_count: usize,
-    pub association_families: Vec<String>,
-    pub measured_slot_ids: Vec<u16>,
-    pub measured_lens_names: Vec<String>,
-    pub dropped_synthetic_anchor_count: usize,
-    pub sufficiency_state: String,
-    pub sufficiency_reason: String,
-}
 
 #[derive(Clone)]
 pub struct EngineContentMeasurementConfig {
@@ -374,6 +356,13 @@ fn measure_content_constellation(
             field: "vault_id".to_string(),
             reason: error.to_string(),
         })?;
+    let learned_slot_ids = gate
+        .learned_slots
+        .iter()
+        .map(|slot| slot.slot_id)
+        .collect::<Vec<_>>();
+    let frozen_roster =
+        measured_frozen_roster(state, ENGINE_CONTENT_PANEL_TEMPLATE, &learned_slot_ids)?;
     let measurement_readback = EngineContentMeasurementReadback {
         schema: ENGINE_CALYX_CONTENT_MEASUREMENT_SCHEMA.to_string(),
         panel_template: ENGINE_CONTENT_PANEL_TEMPLATE.to_string(),
@@ -395,6 +384,7 @@ fn measure_content_constellation(
             .iter()
             .map(|slot| slot.name.clone())
             .collect(),
+        frozen_roster,
         dropped_synthetic_anchor_count,
         sufficiency_state: "not_measured_single_entity".to_string(),
         sufficiency_reason: "Assay ensemble sufficiency requires a labeled anchor corpus; single-entity content ingest persists measurement provenance and remains ungrounded until real outcome anchors exist".to_string(),

@@ -9,7 +9,13 @@ use calyx_aster::cf::{CfRouter, ColumnFamily};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
 
-use crate::calyx_content::EngineCalyxContentError;
+use crate::{
+    calyx_content::EngineCalyxContentError,
+    calyx_content_a37_identity::{
+        EngineContentA37FrozenRoster, roster_hash_from_evidence,
+        verify_admission_against_measured_roster,
+    },
+};
 
 const KEY_PREFIX: &[u8] = b"calyx/a37/admission/v1/";
 const VALUE_MAGIC: &[u8] = b"CA37ADM1\0";
@@ -48,6 +54,18 @@ pub struct EngineContentA37AdmissionReport {
     pub role: String,
     pub status: String,
     pub mode: String,
+    /// Panel template the roster was measured against (#1511).
+    pub panel_template: String,
+    /// Panel version the roster was measured against (#1511).
+    pub panel_version: u32,
+    /// Hash over the full panel slot layout the roster was measured against (#1511).
+    pub panel_state_sha256: String,
+    /// Hash over the ordered learned frozen roster (#1511).
+    pub registry_roster_sha256: String,
+    /// Hash over the source assay cards this admission was built from (#1511).
+    pub source_card_sha256: String,
+    /// Source-of-truth identity for the admission (panel path/row) (#1511).
+    pub source_of_truth: String,
     pub gate_passed: bool,
     pub report_count: usize,
     pub lens_count: usize,
@@ -88,6 +106,12 @@ pub struct EngineContentA37TargetSummary {
 pub struct EngineContentA37LensEvidence {
     pub slot: u16,
     pub name: String,
+    /// Content-addressed frozen lens id (hex) — bound to the measured roster (#1511).
+    pub frozen_lens_id: String,
+    /// Declared weights hash (hex) for the measured lens (#1511).
+    pub weights_sha256: String,
+    /// Runtime/shape fingerprint (hex) for the measured lens (#1511).
+    pub runtime_fingerprint: String,
     pub association_family: String,
     pub passed: bool,
     pub best_target_class: usize,
@@ -108,14 +132,13 @@ pub struct EngineContentA37TargetLensValue {
 
 pub fn read_engine_content_a37_admission(
     admission: &EngineContentA37AdmissionRef,
-    expected_slots: &[u16],
-    expected_names: &[String],
+    expected_roster: &EngineContentA37FrozenRoster,
 ) -> Result<EngineContentA37AdmissionReadback, EngineCalyxContentError> {
     let (report, readback) = read_record::<EngineContentA37AdmissionReport>(
         &admission.cf_root,
         &admission.association_key,
     )?;
-    validate_engine_content_a37_admission_report(&report, expected_slots, expected_names)?;
+    verify_admission_against_measured_roster(&report, expected_roster)?;
     Ok(EngineContentA37AdmissionReadback { report, ..readback })
 }
 
@@ -123,17 +146,7 @@ pub fn write_engine_content_a37_admission(
     admission: &EngineContentA37AdmissionRef,
     report: &EngineContentA37AdmissionReport,
 ) -> Result<EngineContentA37AdmissionReadback, EngineCalyxContentError> {
-    let expected_slots = report
-        .lenses
-        .iter()
-        .map(|lens| lens.slot)
-        .collect::<Vec<_>>();
-    let expected_names = report
-        .lenses
-        .iter()
-        .map(|lens| lens.name.clone())
-        .collect::<Vec<_>>();
-    validate_engine_content_a37_admission_report(report, &expected_slots, &expected_names)?;
+    validate_engine_content_a37_admission_report(report)?;
     let readback = write_record(&admission.cf_root, &admission.association_key, report)?;
     Ok(EngineContentA37AdmissionReadback {
         report: report.clone(),
@@ -141,15 +154,16 @@ pub fn write_engine_content_a37_admission(
     })
 }
 
+/// Structural + self-consistency gate for an admission card.
+///
+/// This proves a card is well-formed and carries a complete, internally
+/// consistent frozen roster (no name-only legacy cards, no tampered roster hash).
+/// The exact identity match against the measured local roster is enforced
+/// separately by [`verify_admission_against_measured_roster`].
 pub(crate) fn validate_engine_content_a37_admission_report(
     report: &EngineContentA37AdmissionReport,
-    expected_slots: &[u16],
-    expected_names: &[String],
 ) -> Result<(), EngineCalyxContentError> {
-    if expected_slots.len() != expected_names.len() {
-        return admission_invalid("expected measured slot/name roster is internally inconsistent");
-    }
-    let lens_count = expected_slots.len();
+    let lens_count = report.lenses.len();
     let min_bits = report.min_marginal_bits;
     let header_passed = report.schema_version == 1
         && report.role == ADMISSION_ROLE
@@ -170,19 +184,15 @@ pub(crate) fn validate_engine_content_a37_admission_report(
         ));
     }
     if report.lens_count != lens_count
-        || report.lenses.len() != lens_count
         || report.passing_lens_count != lens_count
         || lens_count < report.min_lenses.max(DEFAULT_GATE_PANEL_LENSES)
     {
         return admission_invalid(format!(
-            "A37 admission roster count mismatch: expected={} lens_count={} lenses={} passing={} min_lenses={}",
-            lens_count,
-            report.lens_count,
-            report.lenses.len(),
-            report.passing_lens_count,
-            report.min_lenses
+            "A37 admission roster count mismatch: lens_count={} lenses={} passing={} min_lenses={}",
+            report.lens_count, lens_count, report.passing_lens_count, report.min_lenses
         ));
     }
+    validate_admission_frozen_identity(report)?;
     if report.report_count == 0
         || report.target_summaries.is_empty()
         || report.source_reports.is_empty()
@@ -207,11 +217,15 @@ pub(crate) fn validate_engine_content_a37_admission_report(
         }
     }
     let mut seen_slots = BTreeSet::new();
-    for (idx, lens) in report.lenses.iter().enumerate() {
-        if lens.slot != expected_slots[idx] || lens.name != expected_names[idx] {
+    for lens in &report.lenses {
+        if lens.name.trim().is_empty()
+            || lens.frozen_lens_id.trim().is_empty()
+            || lens.weights_sha256.trim().is_empty()
+            || lens.runtime_fingerprint.trim().is_empty()
+        {
             return admission_invalid(format!(
-                "A37 admission roster mismatch at index {idx}: expected {}:{} actual {}:{}",
-                expected_slots[idx], expected_names[idx], lens.slot, lens.name
+                "A37 admission lens slot {} is missing frozen identity (name-only cards are rejected)",
+                lens.slot
             ));
         }
         if !seen_slots.insert(lens.slot)
@@ -238,6 +252,32 @@ pub(crate) fn validate_engine_content_a37_admission_report(
                 ));
             }
         }
+    }
+    Ok(())
+}
+
+/// Rejects cards whose panel/source identity is missing or whose carried roster
+/// hash does not recompute from the card's own lens evidence (tamper-evident).
+fn validate_admission_frozen_identity(
+    report: &EngineContentA37AdmissionReport,
+) -> Result<(), EngineCalyxContentError> {
+    if report.panel_template.trim().is_empty()
+        || report.panel_state_sha256.trim().is_empty()
+        || report.registry_roster_sha256.trim().is_empty()
+        || report.source_card_sha256.trim().is_empty()
+        || report.source_of_truth.trim().is_empty()
+        || report.panel_version == 0
+    {
+        return admission_invalid(
+            "A37 admission is missing panel/source identity (panel-changed or name-only card)",
+        );
+    }
+    let recomputed = roster_hash_from_evidence(&report.lenses);
+    if recomputed != report.registry_roster_sha256 {
+        return admission_invalid(format!(
+            "A37 admission registry roster hash is not self-consistent: carried {} recomputed {}",
+            report.registry_roster_sha256, recomputed
+        ));
     }
     Ok(())
 }
@@ -357,6 +397,12 @@ fn placeholder_report() -> EngineContentA37AdmissionReport {
         role: String::new(),
         status: String::new(),
         mode: String::new(),
+        panel_template: String::new(),
+        panel_version: 0,
+        panel_state_sha256: String::new(),
+        registry_roster_sha256: String::new(),
+        source_card_sha256: String::new(),
+        source_of_truth: String::new(),
         gate_passed: false,
         report_count: 0,
         lens_count: 0,

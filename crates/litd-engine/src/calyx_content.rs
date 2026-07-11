@@ -16,6 +16,11 @@ pub use crate::calyx_content_a37_admission::{
     EngineContentA37AdmissionReport, read_engine_content_a37_admission,
     write_engine_content_a37_admission,
 };
+pub use crate::calyx_content_a37_identity::{
+    ENGINE_CONTENT_A37_ROSTER_SCHEMA, EngineContentA37FrozenLens, EngineContentA37FrozenRoster,
+    EngineContentMeasurementReadback, frozen_roster_hash, measured_frozen_roster,
+    verify_admission_against_measured_roster,
+};
 pub use crate::calyx_content_a37_multi_anchor::{
     EngineContentA37InputReport, EngineContentA37MultiAnchorConfig,
     build_engine_content_a37_admission_report,
@@ -27,7 +32,6 @@ pub use crate::calyx_content_assay::{
 };
 pub use crate::calyx_content_measurement::{
     ENGINE_CALYX_CONTENT_MEASUREMENT_SCHEMA, EngineContentMeasurementConfig,
-    EngineContentMeasurementReadback,
 };
 pub use crate::calyx_paths::{
     ENGINE_CONTENT_MEASUREMENT_VAULT_ENV, ENGINE_CONTENT_PANEL_VAULT_NAME, GAMEEDITOR_CALYX_ROOT,

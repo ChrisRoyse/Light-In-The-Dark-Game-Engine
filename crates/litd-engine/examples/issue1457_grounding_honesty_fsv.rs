@@ -5,7 +5,8 @@ use calyx_ward::CALYX_GUARD_OOD;
 use litd_engine::{
     calyx_content::{
         ENGINE_CALYX_CONTENT_MEASUREMENT_SCHEMA, ENGINE_CALYX_CONTENT_READBACK_SCHEMA,
-        ENGINE_LOWERED_CONTENT_SCHEMA, EngineContentConstellationReadback, EngineContentKind,
+        ENGINE_CONTENT_A37_ROSTER_SCHEMA, ENGINE_LOWERED_CONTENT_SCHEMA,
+        EngineContentA37FrozenRoster, EngineContentConstellationReadback, EngineContentKind,
         EngineContentMeasurementReadback, EngineLoweredContentArtifact,
     },
     calyx_persistence::{
@@ -285,6 +286,14 @@ fn synthetic_measurement() -> EngineContentMeasurementReadback {
         association_families: Vec::new(),
         measured_slot_ids: Vec::new(),
         measured_lens_names: Vec::new(),
+        frozen_roster: EngineContentA37FrozenRoster {
+            schema: ENGINE_CONTENT_A37_ROSTER_SCHEMA.to_string(),
+            panel_template: "synthetic-keyword-readback".to_string(),
+            panel_version: 1,
+            panel_state_sha256: String::new(),
+            registry_roster_sha256: String::new(),
+            lenses: Vec::new(),
+        },
         dropped_synthetic_anchor_count: 0,
         sufficiency_state: "not_required_for_keyword_index_fsv".to_string(),
         sufficiency_reason: "issue1457 verifies keyword naming and Ward admission readbacks"
