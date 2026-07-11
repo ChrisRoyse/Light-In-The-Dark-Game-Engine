@@ -137,8 +137,13 @@ git log --all --oneline -- renderevidence               # FSV: MUST be empty
 ### 3.6 LFS migrate (second half of the same rewrite)
 ```powershell
 git lfs install
-git lfs migrate import --include="docs/readme/*.png" --everything
+git lfs migrate import --include="docs/readme/*.png,g3nd/**/*.png" --everything
 # --everything rewrites all local refs; writes .gitattributes with the LFS filter
+# g3nd/ is a DELETED directory whose 44 historical PNG blobs (6,001,120 B) are still in
+# the pack (verified: git rev-list --objects --all | grep '\.png$' -> 223 docs/ + 44 g3nd/
+# paths). Migrating them to LFS strips them from the pack; alternatively purge them
+# outright in 3.5 with: git filter-repo --invert-paths --path g3nd --path renderevidence
+# (they are dead content — purge is the smaller end-state; LFS-migrate keeps history intact).
 git lfs ls-files | Measure-Object -Line                 # FSV: expect 111 (current) tracked files
 git count-objects -vH                                   # FSV: size-pack ~65-75 MiB (record exact)
 # byte-hash check (migrate must not alter content): Get-FileHash on all docs/readme/*.png
@@ -190,8 +195,14 @@ a week.
 
 ## 4. Edge cases audited
 - **Empty/no-op input**: `git lfs migrate import` with a pattern matching nothing rewrites
-  nothing but still churns refs — the `--include="docs/readme/*.png"` pattern was checked
-  against the 111 live files and the 267 historical blob paths (all under `docs/readme/`).
+  nothing but still churns refs — the include pattern was checked against the 111 live
+  files and the 267 historical blob paths. CORRECTION (adversarial verify, 2026-07-11):
+  the historical blobs are NOT all under `docs/readme/` — 223 blobs (241,654,619 B) are
+  `docs/readme/`, 44 blobs (6,001,120 B) are under the deleted `g3nd/` tree. A
+  `docs/readme/*.png`-only pattern strands ~6 MiB in the pack, and the earlier
+  "~89.1 MiB stale" figure mixed the two scopes (correct: ~83.1 MiB stale under
+  docs/readme). §3.6 now includes `g3nd/**/*.png` (or purge g3nd in §3.5). The ≤80 MiB
+  post-rewrite gate and the overall recommendation are unchanged.
 - **Boundary**: largest file GP01-town.png (1.83 MB) is far under GitHub's 100 MB hard
   limit either way; the 3.5 MB ELF is the only non-PNG blob >1 MB besides the intentional
   api-manifest.json (per #542's sweep).
