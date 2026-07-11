@@ -13,7 +13,7 @@ use crate::{
 
 pub const NAV_PATH_SCHEMA: &str = "litd.navmesh.path.v1";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct NavCellCoord {
     pub x: i32,
     pub z: i32,

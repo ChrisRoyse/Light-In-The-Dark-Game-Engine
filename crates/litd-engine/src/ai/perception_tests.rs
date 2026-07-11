@@ -317,3 +317,52 @@ fn error_code<T>(result: Result<T, EngineError>) -> String {
         Ok(_) => panic!("expected error"),
     }
 }
+
+#[test]
+fn issue1486_perception_blocker_grid_area_cap_fails_loud() {
+    let sim = known_world();
+
+    // A blocker AABB spanning 100x100 = 10,000 cells exceeds MAX_BLOCKER_CELLS (4096):
+    // rasterising it into the occupancy grid would allocate an unbounded region, so the
+    // grid build must fail loud rather than OOM (#1486 #3). The snapshot itself is valid
+    // (min <= max), so this surfaces only when sense_perception builds the grid.
+    let huge_blocker = PerceptionBlocker {
+        id: "wall.pathological".to_string(),
+        min: NavCellCoord::new(0, 0),
+        max: NavCellCoord::new(99, 99),
+    };
+    let snapshot = snapshot_from_sim(
+        &sim,
+        &[guard_input()],
+        &[entity("enemy.near", 1, "player", 1, 0, true)],
+        std::slice::from_ref(&huge_blocker),
+    )
+    .unwrap();
+    let result = sense_perception(&snapshot, sim.state_hash());
+    assert_error_code(&result, "LITD-AI-INVALID-CONFIG");
+    let error = result.unwrap_err();
+    assert!(
+        error.to_string().contains("perception.blocker.area"),
+        "expected the blocker-area cap error, got: {error}"
+    );
+
+    // A normal single-cell blocker still rasterises and senses fine.
+    let ok_blocker = PerceptionBlocker {
+        id: "pillar".to_string(),
+        min: NavCellCoord::new(2, 2),
+        max: NavCellCoord::new(2, 2),
+    };
+    let ok_snapshot = snapshot_from_sim(
+        &sim,
+        &[guard_input()],
+        &[entity("enemy.near", 1, "player", 1, 0, true)],
+        std::slice::from_ref(&ok_blocker),
+    )
+    .unwrap();
+    sense_perception(&ok_snapshot, sim.state_hash())
+        .expect("a small blocker must build the occupancy grid and sense without error");
+
+    println!(
+        "ISSUE1486_LOS_GRID area_cap_rejects_10000_cell_blocker=true small_blocker_ok=true"
+    );
+}

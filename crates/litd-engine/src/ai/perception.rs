@@ -13,7 +13,7 @@ use super::{
     AgentBlackboard, BehaviorLeafState, BehaviorStatus, BlackboardValue,
     blackboard::invalid_config,
     perception_hash::{compute_perception_run_fnv1a64, compute_snapshot_fnv1a64},
-    perception_spatial::{line_of_sight, manhattan_xz_fp},
+    perception_spatial::{PerceptionBlockerGrid, line_of_sight, manhattan_xz_fp},
     perception_validate::{body_state_index, validate_inputs},
     perception_verify::verify_run_semantics,
     verify_blackboard_integrity,
@@ -217,9 +217,12 @@ pub fn sense_perception(
             "perception sensing must read the sim snapshot without mutation",
         );
     }
+    // Rasterise the blockers into an occupancy grid ONCE per run instead of scanning every
+    // blocker AABB per line-of-sight cell for every agent x entity pair (#1486 #3).
+    let blocker_grid = PerceptionBlockerGrid::build(&snapshot.blockers)?;
     let mut agents = Vec::with_capacity(snapshot.agents.len());
     for agent in &snapshot.agents {
-        agents.push(sense_agent(snapshot, agent)?);
+        agents.push(sense_agent(snapshot, &blocker_grid, agent)?);
     }
     let mut report = PerceptionRunReport {
         schema: AI_PERCEPTION_RUN_SCHEMA.to_string(),
@@ -304,6 +307,7 @@ pub fn verify_perception_run_integrity(report: &PerceptionRunReport) -> Result<(
 
 fn sense_agent(
     snapshot: &PerceptionSnapshot,
+    blocker_grid: &PerceptionBlockerGrid,
     agent: &PerceptionAgent,
 ) -> Result<AgentPerception, EngineError> {
     let mut enemies = Vec::new();
@@ -315,7 +319,7 @@ fn sense_agent(
         let in_sight_range = distance_fp <= agent.sight_range_fp;
         let in_attack_range = distance_fp <= agent.attack_range_fp;
         let has_line_of_sight =
-            in_sight_range && line_of_sight(agent.nav_cell, entity.nav_cell, &snapshot.blockers)?;
+            in_sight_range && line_of_sight(agent.nav_cell, entity.nav_cell, blocker_grid)?;
         let threat = distance_fp <= agent.threat_range_fp;
         enemies.push(PerceivedEnemy {
             id: entity.id.clone(),
