@@ -1,10 +1,9 @@
 use super::*;
-use std::time::{SystemTime, UNIX_EPOCH};
-use std::{env, path::PathBuf};
+use std::path::PathBuf;
 
 #[test]
 fn happy_path_generates_applies_reads_back_from_aster_and_supports_edit_undo() {
-    let (state_path, aster_dir) = test_paths("happy");
+    let (_temp_root, state_path, aster_dir) = test_paths("happy");
     let mut runtime = AiCoAuthorRuntime::new(state_path.clone(), aster_dir.clone()).unwrap();
     println!("before happy: {}", runtime.evidence().state_summary);
 
@@ -79,7 +78,7 @@ fn happy_path_generates_applies_reads_back_from_aster_and_supports_edit_undo() {
 
 #[test]
 fn edge_empty_prompt_is_refused_and_does_not_mutate_aster_document() {
-    let (state_path, aster_dir) = test_paths("empty");
+    let (_temp_root, state_path, aster_dir) = test_paths("empty");
     let mut runtime = AiCoAuthorRuntime::new(state_path, aster_dir.clone()).unwrap();
     runtime.prompt.clear();
     let before = parse_state(&read_aster_state(&aster_dir).unwrap().unwrap().bytes).unwrap();
@@ -102,7 +101,7 @@ fn edge_empty_prompt_is_refused_and_does_not_mutate_aster_document() {
 
 #[test]
 fn edge_out_of_domain_prompt_is_refused_by_ward_without_mutation() {
-    let (state_path, aster_dir) = test_paths("ood");
+    let (_temp_root, state_path, aster_dir) = test_paths("ood");
     let mut runtime = AiCoAuthorRuntime::new(state_path, aster_dir.clone()).unwrap();
     runtime.prompt = "make a spaceship laser stock market ability".to_string();
     let before = parse_state(&read_aster_state(&aster_dir).unwrap().unwrap().bytes).unwrap();
@@ -128,7 +127,7 @@ fn edge_out_of_domain_prompt_is_refused_by_ward_without_mutation() {
 
 #[test]
 fn edge_apply_failures_are_transactional_and_leave_aster_state_unchanged() {
-    let (state_path, aster_dir) = test_paths("transactional");
+    let (_temp_root, state_path, aster_dir) = test_paths("transactional");
     let mut runtime = AiCoAuthorRuntime::new(state_path, aster_dir.clone()).unwrap();
     let before = read_aster_state(&aster_dir).unwrap().unwrap();
     println!(
@@ -167,14 +166,12 @@ fn edge_apply_failures_are_transactional_and_leave_aster_state_unchanged() {
     assert_eq!(after_tamper.bytes, before_tamper.bytes);
 }
 
-fn test_paths(label: &str) -> (PathBuf, PathBuf) {
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let root = env::temp_dir().join(format!(
-        "litd-ai-coauthor-{label}-{}-{nonce}",
-        std::process::id()
-    ));
-    (root.join("state.json"), root.join("aster"))
+// #1535: own a `TestTempDir` guard so the temp root is `remove_dir_all`'d on Drop instead of
+// leaking under `%TEMP%/litd-ai-coauthor-*` forever (the raw `env::temp_dir().join(...)` this
+// replaced had no cleanup). Callers MUST bind the returned guard for the whole test.
+fn test_paths(label: &str) -> (litd_engine::test_temp::TestTempDir, PathBuf, PathBuf) {
+    let root = litd_engine::test_temp::TestTempDir::new(&format!("ai-coauthor-{label}"));
+    let state_path = root.path().join("state.json");
+    let aster_dir = root.path().join("aster");
+    (root, state_path, aster_dir)
 }
