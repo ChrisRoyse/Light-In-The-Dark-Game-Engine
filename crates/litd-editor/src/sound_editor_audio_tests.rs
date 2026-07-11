@@ -4,7 +4,7 @@ use super::{SoundCategory, import_sound_file};
 
 #[test]
 fn malformed_ogg_page_with_fake_vorbis_header_fails_decoder_validation() {
-    let path = temp_audio_path("fake_ident_only", "ogg");
+    let (_temp_root, path) = temp_audio_path("fake_ident_only", "ogg");
     fs::write(&path, fake_ident_only_ogg_page()).unwrap();
 
     let error = import_sound_file(&path, SoundCategory::Imported, "snd_fake_ogg")
@@ -35,11 +35,12 @@ fn fake_ident_only_ogg_page() -> Vec<u8> {
     bytes
 }
 
-fn temp_audio_path(label: &str, extension: &str) -> PathBuf {
-    std::env::temp_dir().join(format!(
-        "litd_issue1103_audio_import_{}_{}.{}",
-        label,
-        std::process::id(),
-        extension
-    ))
+// #1535: TestTempDir auto-cleans on Drop (was a leaking raw env::temp_dir()).
+fn temp_audio_path(label: &str, extension: &str) -> (litd_engine::test_temp::TestTempDir, PathBuf) {
+    let temp = litd_engine::test_temp::TestTempDir::new(&format!("issue1103-audio-{label}"));
+    fs::create_dir_all(temp.path()).unwrap();
+    let path = temp
+        .path()
+        .join(format!("litd_issue1103_audio_import.{extension}"));
+    (temp, path)
 }

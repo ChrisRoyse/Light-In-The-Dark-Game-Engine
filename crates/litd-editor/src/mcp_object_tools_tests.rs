@@ -215,8 +215,8 @@ fn issue1518_object_tool_rejects_out_of_root_document_path_without_writing() {
     let ledger_path = root.join("issue1518-ledger-aster");
 
     // --- EDGE 1: absolute document_path OUTSIDE the workspace root ---
-    let escape_dir =
-        std::env::temp_dir().join(format!("litd-issue1518-escape-{}", std::process::id()));
+    let _temp_root = litd_engine::test_temp::TestTempDir::new("issue1518-escape");
+    let escape_dir = _temp_root.path().to_path_buf();
     if escape_dir.exists() {
         fs::remove_dir_all(&escape_dir).unwrap();
     }

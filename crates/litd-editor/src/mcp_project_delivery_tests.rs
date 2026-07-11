@@ -205,8 +205,8 @@ fn issue1487_delivery_paths_confined_to_project_root() {
     let package_sha256 = content_sha256(&content_address);
 
     // --- EDGE 1: absolute install_root_path OUTSIDE the workspace root ---
-    let escape_root =
-        std::env::temp_dir().join(format!("litd-issue1487-escape-{}", std::process::id()));
+    let _temp_root = litd_engine::test_temp::TestTempDir::new("issue1487-escape");
+    let escape_root = _temp_root.path().to_path_buf();
     if escape_root.exists() {
         fs::remove_dir_all(&escape_root).unwrap();
     }

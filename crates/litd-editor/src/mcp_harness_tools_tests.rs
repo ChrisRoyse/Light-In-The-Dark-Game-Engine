@@ -356,8 +356,8 @@ fn issue1518_harness_tool_rejects_out_of_root_paths_without_writing() {
     let good_state = root.join("harness-state.json");
 
     // --- EDGE 1: READ_HARNESS_TOOL with an absolute state_path OUTSIDE the workspace root ---
-    let escape_dir =
-        std::env::temp_dir().join(format!("litd-issue1518-harness-{}", std::process::id()));
+    let _temp_root = litd_engine::test_temp::TestTempDir::new("issue1518-harness");
+    let escape_dir = _temp_root.path().to_path_buf();
     if escape_dir.exists() {
         fs::remove_dir_all(&escape_dir).ok();
     }

@@ -396,8 +396,8 @@ fn issue1518_project_tool_rejects_out_of_root_paths_without_writing() {
     let package_path = root.join("unused.litdgame.json");
 
     // --- EDGE 1: absolute state_path OUTSIDE the workspace root ---
-    let escape_dir =
-        std::env::temp_dir().join(format!("litd-issue1518-proj-{}", std::process::id()));
+    let _temp_root = litd_engine::test_temp::TestTempDir::new("issue1518-proj");
+    let escape_dir = _temp_root.path().to_path_buf();
     if escape_dir.exists() {
         fs::remove_dir_all(&escape_dir).ok();
     }
@@ -479,8 +479,8 @@ fn issue1518_store_reverify_rejects_reparse_point_toctou_without_writing() {
 
     // Source of truth: an out-of-root directory a planted reparse point would redirect
     // writes into. It must stay empty — nothing may be written through the escape.
-    let outside =
-        std::env::temp_dir().join(format!("litd-issue1518-toctou-{}", std::process::id()));
+    let _outside_temp = litd_engine::test_temp::TestTempDir::new("issue1518-toctou");
+    let outside = _outside_temp.path().to_path_buf();
     if outside.exists() {
         fs::remove_dir_all(&outside).ok();
     }

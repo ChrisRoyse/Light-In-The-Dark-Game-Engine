@@ -1,4 +1,4 @@
-use std::{env, fs};
+use std::fs;
 
 use super::*;
 
@@ -82,10 +82,9 @@ fn audio_only_asset_populates_audio_and_text_without_fake_visual_slots() {
 #[test]
 fn corrupt_mesh_is_rejected_before_constellation_success() {
     let mut record = real_record(GATE_GLB);
-    let dir = env::temp_dir().join(format!(
-        "litd-issue1233-corrupt-mesh-{}",
-        std::process::id()
-    ));
+    // #1535: TestTempDir auto-cleans on Drop (was a leaking raw env::temp_dir()).
+    let _temp_root = litd_engine::test_temp::TestTempDir::new("issue1233-corrupt-mesh");
+    let dir = _temp_root.path().to_path_buf();
     fs::create_dir_all(&dir).unwrap();
     let corrupt_path = dir.join("gate.glb");
     fs::write(&corrupt_path, vec![b'{'; record.bytes_on_disk as usize]).unwrap();

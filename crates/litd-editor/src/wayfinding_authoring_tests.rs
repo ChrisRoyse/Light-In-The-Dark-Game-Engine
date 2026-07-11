@@ -1,4 +1,4 @@
-use std::{fs, path::PathBuf};
+use std::fs;
 
 use litd_engine::fsv_artifacts::begin_issue_run;
 use litd_hash::sha256_hex;
@@ -478,14 +478,7 @@ fn edge(
     )
 }
 
-fn test_root(name: &str) -> PathBuf {
-    let mut root = std::env::temp_dir();
-    root.push(format!(
-        "litd-wayfinding-authoring-{name}-{}",
-        std::process::id()
-    ));
-    if root.exists() {
-        fs::remove_dir_all(&root).unwrap();
-    }
-    root
+// #1535: TestTempDir auto-cleans on Drop (was a leaking raw env::temp_dir()).
+fn test_root(name: &str) -> litd_engine::test_temp::TestTempDir {
+    litd_engine::test_temp::TestTempDir::new(&format!("wayfinding-authoring-{name}"))
 }

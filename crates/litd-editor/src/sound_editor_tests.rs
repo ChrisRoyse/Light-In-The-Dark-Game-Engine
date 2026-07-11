@@ -5,7 +5,7 @@ use crate::{asset_vault::AssetVaultCatalog, history::to_stable_ron};
 
 #[test]
 fn sound_editor_imports_real_wav_resolves_trigger_and_preview() {
-    let wav_path = temp_wav_path("happy");
+    let (_temp_root, wav_path) = temp_wav_path("happy");
     write_pcm_wav(&wav_path, 44_100, 1, 16, 4_410);
     let entry =
         import_sound_file(&wav_path, SoundCategory::Imported, "snd_ashen_bell_asset").unwrap();
@@ -134,7 +134,9 @@ fn three_d_sound_carries_position_params_into_trigger_resolution() {
 
 #[test]
 fn missing_file_invalid_variable_and_seek_edges_fail_loud() {
-    let missing = std::env::temp_dir().join("litd_issue1277_missing.wav");
+    // #1535: TestTempDir auto-cleans on Drop (was a leaking raw env::temp_dir()).
+    let _temp_root = litd_engine::test_temp::TestTempDir::new("issue1277-missing");
+    let missing = _temp_root.path().join("litd_issue1277_missing.wav");
     let error = import_sound_file(&missing, SoundCategory::Imported, "snd_missing")
         .unwrap_err()
         .to_string();
@@ -163,7 +165,7 @@ fn missing_file_invalid_variable_and_seek_edges_fail_loud() {
 }
 
 fn fixture_record(label: &str) -> SoundEditorRecord {
-    let wav_path = temp_wav_path(label);
+    let (_temp_root, wav_path) = temp_wav_path(label);
     write_pcm_wav(&wav_path, 44_100, 1, 16, 4_410);
     let entry =
         import_sound_file(&wav_path, SoundCategory::Imported, "snd_ashen_bell_asset").unwrap();
@@ -225,12 +227,11 @@ fn three_d_params() -> SoundPlaybackParams {
     }
 }
 
-fn temp_wav_path(label: &str) -> PathBuf {
-    std::env::temp_dir().join(format!(
-        "litd_issue1277_sound_editor_{}_{}.wav",
-        label,
-        std::process::id()
-    ))
+// #1535: TestTempDir auto-cleans on Drop (was a leaking raw env::temp_dir()).
+fn temp_wav_path(label: &str) -> (litd_engine::test_temp::TestTempDir, PathBuf) {
+    let temp = litd_engine::test_temp::TestTempDir::new(&format!("issue1277-sound-{label}"));
+    let path = temp.path().join("litd_issue1277_sound_editor.wav");
+    (temp, path)
 }
 
 fn write_pcm_wav(

@@ -240,7 +240,9 @@ fn issue1518_content_trust_rejects_out_of_root_paths_without_writing() {
     let paths = Paths::new(&work);
 
     // --- EDGE 1: absolute state_path OUTSIDE the workspace root ---
-    let escape_dir = std::env::temp_dir().join(format!("litd-issue1518-ct-{}", std::process::id()));
+    // #1535: TestTempDir auto-cleans on Drop (was a leaking raw env::temp_dir()).
+    let _temp_root = litd_engine::test_temp::TestTempDir::new("issue1518-ct");
+    let escape_dir = _temp_root.path().to_path_buf();
     if escape_dir.exists() {
         fs::remove_dir_all(&escape_dir).ok();
     }

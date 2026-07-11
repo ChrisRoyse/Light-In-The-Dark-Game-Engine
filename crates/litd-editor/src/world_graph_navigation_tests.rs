@@ -1,4 +1,4 @@
-use std::{fs, path::PathBuf};
+use std::fs;
 
 use super::*;
 
@@ -255,11 +255,7 @@ fn empty_test_report() -> WorldGraphTraversalReport {
     }
 }
 
-fn test_root(name: &str) -> PathBuf {
-    let mut root = std::env::temp_dir();
-    root.push(format!("litd-editor-{name}-{}", std::process::id()));
-    if root.exists() {
-        fs::remove_dir_all(&root).unwrap();
-    }
-    root
+// #1535: TestTempDir auto-cleans on Drop (was a leaking raw env::temp_dir()).
+fn test_root(name: &str) -> litd_engine::test_temp::TestTempDir {
+    litd_engine::test_temp::TestTempDir::new(&format!("editor-{name}"))
 }

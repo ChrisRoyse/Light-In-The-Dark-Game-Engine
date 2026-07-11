@@ -157,7 +157,7 @@ fn editor_palette_contains_real_kaykit_and_quaternius_files() {
 
 #[test]
 fn missing_manifest_path_fails_loud() {
-    let path = temp_manifest_path("missing");
+    let (_temp_root, path) = temp_manifest_path("missing");
     println!("edge=missing before_exists={}", path.exists());
     let error = AssetVaultCatalog::load_from_manifest(&path, "download")
         .unwrap_err()
@@ -174,7 +174,7 @@ fn missing_manifest_path_fails_loud() {
 
 #[test]
 fn empty_manifest_fails_loud() {
-    let path = temp_manifest_path("empty");
+    let (_temp_root, path) = temp_manifest_path("empty");
     println!("edge=empty before_exists={}", path.exists());
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(&path, "").unwrap();
@@ -196,7 +196,7 @@ fn empty_manifest_fails_loud() {
 
 #[test]
 fn bad_json_manifest_fails_loud_with_line_number() {
-    let path = temp_manifest_path("bad-json");
+    let (_temp_root, path) = temp_manifest_path("bad-json");
     println!("edge=bad_json before_exists={}", path.exists());
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(&path, "{not-json}\n").unwrap();
@@ -219,7 +219,8 @@ fn bad_json_manifest_fails_loud_with_line_number() {
 #[test]
 fn same_size_corrupted_file_fails_loud_with_sha_readback() {
     let record = small_real_download_record();
-    let (manifest, copied_file) = copied_record_manifest("same-size-corrupt", &record, None);
+    let (_temp_root, manifest, copied_file) =
+        copied_record_manifest("same-size-corrupt", &record, None);
     let before_hash = file_sha256(&copied_file);
     let before_len = fs::metadata(&copied_file).unwrap().len();
     println!(
@@ -256,7 +257,7 @@ fn same_size_corrupted_file_fails_loud_with_sha_readback() {
 fn manifest_sha_mismatch_fails_loud_for_real_copied_file() {
     let record = small_real_download_record();
     let bad_hash = "0".repeat(64);
-    let (manifest, copied_file) =
+    let (_temp_root, manifest, copied_file) =
         copied_record_manifest("manifest-sha-mismatch", &record, Some(&bad_hash));
     let actual_hash = file_sha256(&copied_file);
     println!(
@@ -285,7 +286,8 @@ fn manifest_sha_mismatch_fails_loud_for_real_copied_file() {
 #[test]
 fn manifest_file_missing_fails_loud_after_real_record_copy_removed() {
     let record = small_real_download_record();
-    let (manifest, copied_file) = copied_record_manifest("missing-copied-file", &record, None);
+    let (_temp_root, manifest, copied_file) =
+        copied_record_manifest("missing-copied-file", &record, None);
     println!(
         "edge=missing_file before_exists={} len={}",
         copied_file.exists(),
@@ -306,11 +308,11 @@ fn manifest_file_missing_fails_loud_after_real_record_copy_removed() {
     );
 }
 
-fn temp_manifest_path(name: &str) -> PathBuf {
-    std::env::temp_dir()
-        .join("litd-editor-asset-vault-tests")
-        .join("manifests")
-        .join(format!("{name}-{}.jsonl", std::process::id()))
+// #1535: TestTempDir auto-cleans on Drop (was a leaking raw env::temp_dir()).
+fn temp_manifest_path(name: &str) -> (litd_engine::test_temp::TestTempDir, PathBuf) {
+    let root = litd_engine::test_temp::TestTempDir::new(&format!("editor-asset-vault-{name}"));
+    let path = root.path().join("manifests").join(format!("{name}.jsonl"));
+    (root, path)
 }
 
 fn small_real_download_record() -> AssetVaultRecord {
@@ -332,10 +334,9 @@ fn copied_record_manifest(
     name: &str,
     source_record: &AssetVaultRecord,
     sha_override: Option<&str>,
-) -> (PathBuf, PathBuf) {
-    let root = std::env::temp_dir()
-        .join("litd-editor-asset-vault-tests")
-        .join(format!("{name}-{}", std::process::id()));
+) -> (litd_engine::test_temp::TestTempDir, PathBuf, PathBuf) {
+    // #1535: TestTempDir auto-cleans on Drop (was a leaking raw env::temp_dir()).
+    let root = litd_engine::test_temp::TestTempDir::new(&format!("editor-asset-vault-{name}"));
     let relative_path = format!(
         "sources/hash-edge/{}",
         source_record
@@ -344,10 +345,10 @@ fn copied_record_manifest(
             .and_then(|value| value.to_str())
             .unwrap_or("asset.bin")
     );
-    let copied_file = root.join(&relative_path);
+    let copied_file = root.path().join(&relative_path);
     fs::create_dir_all(copied_file.parent().unwrap()).unwrap();
     fs::copy(&source_record.absolute_path, &copied_file).unwrap();
-    let manifest = root.join("manifests").join("download.jsonl");
+    let manifest = root.path().join("manifests").join("download.jsonl");
     fs::create_dir_all(manifest.parent().unwrap()).unwrap();
     let line = json!({
         "record_type": "download",
@@ -365,7 +366,7 @@ fn copied_record_manifest(
         "status": source_record.status.as_deref().unwrap_or("downloaded"),
     });
     fs::write(&manifest, format!("{line}\n")).unwrap();
-    (manifest, copied_file)
+    (root, manifest, copied_file)
 }
 
 fn file_sha256(path: &Path) -> String {

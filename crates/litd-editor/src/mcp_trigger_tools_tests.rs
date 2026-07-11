@@ -312,8 +312,8 @@ fn issue1518_trigger_tool_rejects_out_of_root_paths_without_writing() {
     let ledger_path = root.join("issue1518-ledger.json");
 
     // --- EDGE 1: absolute state_path OUTSIDE the workspace root (UPSERT_VARIABLE) ---
-    let escape_dir =
-        std::env::temp_dir().join(format!("litd-issue1518-trigger-{}", std::process::id()));
+    let _temp_root = litd_engine::test_temp::TestTempDir::new("issue1518-trigger");
+    let escape_dir = _temp_root.path().to_path_buf();
     if escape_dir.exists() {
         fs::remove_dir_all(&escape_dir).ok();
     }

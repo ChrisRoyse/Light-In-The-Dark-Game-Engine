@@ -4,30 +4,9 @@
 # fails if a NON-listed file gains a call, or a LISTED file's count GROWS. When a file is
 # migrated to TestTempDir (0 calls), DELETE its row to lock the win. Goal: empty (#1535).
 crates/litd-editor/examples/asset_constellations_fsv.rs	1
-crates/litd-editor/src/asset_constellations_tests.rs	1
-crates/litd-editor/src/asset_vault_tests.rs	2
-crates/litd-editor/src/localization_tests.rs	1
 crates/litd-editor/src/main_build_identity.rs	3
-crates/litd-editor/src/main_editor_world_creation_tests.rs	1
-crates/litd-editor/src/main_fsv_tests.rs	1
 crates/litd-editor/src/main_lifecycle.rs	2
-crates/litd-editor/src/mcp_asset_tools_tests.rs	1
-crates/litd-editor/src/mcp_editor_session_tools_tests.rs	1
-crates/litd-editor/src/mcp_harness_tools_tests.rs	1
-crates/litd-editor/src/mcp_object_tools_tests.rs	1
-crates/litd-editor/src/mcp_project_content_trust_tests.rs	1
-crates/litd-editor/src/mcp_project_delivery_tests.rs	1
 crates/litd-editor/src/mcp_project_tools_path_confinement.rs	1
-crates/litd-editor/src/mcp_project_tools_tests.rs	2
-crates/litd-editor/src/mcp_story_tools_tests.rs	1
-crates/litd-editor/src/mcp_trigger_tools_tests.rs	1
-crates/litd-editor/src/semantic_authoring_ops_tests.rs	1
-crates/litd-editor/src/sound_editor_audio_tests.rs	1
-crates/litd-editor/src/sound_editor_tests.rs	2
-crates/litd-editor/src/temporal_content_tests.rs	1
-crates/litd-editor/src/wayfinding_authoring_tests.rs	1
-crates/litd-editor/src/world_creation_tests.rs	1
-crates/litd-editor/src/world_graph_navigation_tests.rs	1
 crates/litd-engine/src/render/editor_world_visual_preset_tests.rs	1
 crates/litd-engine/src/rpg/abilities_tests.rs	1
 crates/litd-engine/src/rpg/advancement_tests.rs	1

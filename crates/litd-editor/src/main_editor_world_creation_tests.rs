@@ -1,8 +1,4 @@
-use std::{
-    env,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::path::PathBuf;
 
 use litd_editor::world_creation::{parse_world_record, read_world_record};
 
@@ -10,7 +6,7 @@ use super::*;
 
 #[test]
 fn create_world_command_records_evidence_and_persists_aster() {
-    let (state_path, aster_dir) = test_paths("runtime-happy");
+    let (_temp_root, state_path, aster_dir) = test_paths("runtime-happy");
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
     runtime.world_creation = WorldCreationRuntime::new(aster_dir.clone()).unwrap();
     runtime.world_creation.draft.display_name = "Issue 1210 Runtime World".to_string();
@@ -62,7 +58,7 @@ fn create_world_command_records_evidence_and_persists_aster() {
 
 #[test]
 fn invalid_runtime_world_settings_do_not_write_state() {
-    let (state_path, aster_dir) = test_paths("runtime-invalid");
+    let (_temp_root, state_path, aster_dir) = test_paths("runtime-invalid");
     let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
     runtime.world_creation = WorldCreationRuntime::new(aster_dir.clone()).unwrap();
     runtime.world_creation.draft.width_tiles = 3;
@@ -94,14 +90,10 @@ fn invalid_runtime_world_settings_do_not_write_state() {
     assert!(!aster_dir.exists());
 }
 
-fn test_paths(label: &str) -> (PathBuf, PathBuf) {
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let root = env::temp_dir().join(format!(
-        "litd-editor-world-runtime-{label}-{}-{nonce}",
-        std::process::id()
-    ));
-    (root.join("world.json"), root.join("aster"))
+// #1535: TestTempDir auto-cleans on Drop (was a leaking raw env::temp_dir()).
+fn test_paths(label: &str) -> (litd_engine::test_temp::TestTempDir, PathBuf, PathBuf) {
+    let root = litd_engine::test_temp::TestTempDir::new(&format!("editor-world-runtime-{label}"));
+    let state_path = root.path().join("world.json");
+    let aster_dir = root.path().join("aster");
+    (root, state_path, aster_dir)
 }

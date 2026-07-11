@@ -72,10 +72,9 @@ fn export_import_translation_round_trips_placeholders_and_file_readback() {
 
     let report = import_translation_bundle(&mut imported, &exported).unwrap();
     imported.set_active_locale("es-ES").unwrap();
-    let path = std::env::temp_dir().join(format!(
-        "litd-editor-issue1219-string-table-{}.json",
-        std::process::id()
-    ));
+    // #1535: TestTempDir auto-cleans on Drop (was a leaking raw env::temp_dir()).
+    let _temp_root = litd_engine::test_temp::TestTempDir::new("editor-issue1219-string-table");
+    let path = _temp_root.path().join("string-table.json");
     let write = write_string_table(&path, &imported).unwrap();
     let loaded = load_string_table(&path).unwrap();
 

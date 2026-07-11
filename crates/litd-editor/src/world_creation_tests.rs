@@ -1,14 +1,10 @@
-use std::{
-    env,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::path::PathBuf;
 
 use super::*;
 
 #[test]
 fn known_world_persists_to_aster_without_json_mirror() {
-    let (legacy_state_path, aster_dir) = test_paths("known");
+    let (_temp_root, legacy_state_path, aster_dir) = test_paths("known");
     let spec = known_spec("calyx://world/issue1210-known", 6, 4);
     println!(
         "issue1210 known before legacy_exists={} aster_exists={} dims={}x{}",
@@ -56,7 +52,7 @@ fn known_world_persists_to_aster_without_json_mirror() {
 
 #[test]
 fn max_world_persists_as_chunked_aster_manifest() {
-    let (legacy_state_path, aster_dir) = test_paths("chunked-large");
+    let (_temp_root, legacy_state_path, aster_dir) = test_paths("chunked-large");
     let spec = known_spec(
         "calyx://world/issue1286-large-chunked",
         MAX_WORLD_DIMENSION_TILES,
@@ -119,7 +115,7 @@ fn min_and_max_dimensions_create_expected_field_sizes() {
 
 #[test]
 fn invalid_world_settings_fail_loud_before_persistence() {
-    let (legacy_state_path, aster_dir) = test_paths("invalid");
+    let (_temp_root, legacy_state_path, aster_dir) = test_paths("invalid");
     let mut spec = known_spec("calyx://world/issue1210-invalid", 8, 8);
     spec.properties.playable_bounds.max_tile_x_exclusive = 99;
     let before = (legacy_state_path.exists(), aster_dir.exists());
@@ -180,14 +176,10 @@ fn known_spec(document_id: &str, width: u32, height: u32) -> EditorWorldCreation
     }
 }
 
-fn test_paths(label: &str) -> (PathBuf, PathBuf) {
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let root = env::temp_dir().join(format!(
-        "litd-world-creation-{label}-{}-{nonce}",
-        std::process::id()
-    ));
-    (root.join("world.json"), root.join("aster"))
+// #1535: TestTempDir auto-cleans on Drop (was a leaking raw env::temp_dir()).
+fn test_paths(label: &str) -> (litd_engine::test_temp::TestTempDir, PathBuf, PathBuf) {
+    let root = litd_engine::test_temp::TestTempDir::new(&format!("world-creation-{label}"));
+    let world = root.path().join("world.json");
+    let aster = root.path().join("aster");
+    (root, world, aster)
 }

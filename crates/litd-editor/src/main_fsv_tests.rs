@@ -9,8 +9,9 @@ use crate::{
 
 #[test]
 fn lifecycle_stats_without_snapshot_write_failure_source_of_truth() {
-    let dir =
-        std::env::temp_dir().join(format!("litd-editor-lifecycle-fsv-{}", std::process::id()));
+    // #1535: TestTempDir auto-cleans on Drop (was a leaking raw env::temp_dir()).
+    let _temp_root = litd_engine::test_temp::TestTempDir::new("editor-lifecycle-fsv");
+    let dir = _temp_root.path().to_path_buf();
     let path = dir.join("stats.txt");
     let _ = fs::remove_file(&path);
 
