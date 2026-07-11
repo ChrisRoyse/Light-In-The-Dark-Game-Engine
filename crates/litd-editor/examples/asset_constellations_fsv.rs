@@ -1,4 +1,4 @@
-use std::{env, fs, path::PathBuf};
+use std::{fs, path::PathBuf};
 
 use litd_editor::{
     asset_constellations::{
@@ -128,10 +128,9 @@ fn asset<'a>(index: &'a AssetConstellationIndex, path: &str) -> &'a AssetMultimo
 
 fn corrupt_mesh_edge() -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let mut record = real_record(GATE_GLB)?;
-    let dir = env::temp_dir().join(format!(
-        "litd-issue1233-fsv-corrupt-mesh-{}",
-        std::process::id()
-    ));
+    // #1535: TestTempDir auto-cleans on Drop (guard lives to end of this fn, which owns the dir).
+    let _temp_root = litd_engine::test_temp::TestTempDir::new("issue1233-fsv-corrupt-mesh");
+    let dir = _temp_root.path().to_path_buf();
     fs::create_dir_all(&dir)?;
     let corrupt_path = dir.join("gate.glb");
     fs::write(&corrupt_path, vec![b'{'; record.bytes_on_disk as usize])?;

@@ -355,8 +355,9 @@ mod tests {
         let _guard = FSV_STATS_ENV_LOCK
             .lock()
             .unwrap_or_else(|error| error.into_inner());
-        let dir =
-            std::env::temp_dir().join(format!("litd-editor-panic-fsv-{}", std::process::id()));
+        // #1535: TestTempDir auto-cleans on Drop.
+        let _temp_root = litd_engine::test_temp::TestTempDir::new("editor-panic-fsv");
+        let dir = _temp_root.path().to_path_buf();
         let path = dir.join("stats.txt");
         let _ = std::fs::remove_file(&path);
         unsafe {
@@ -405,9 +406,9 @@ mod tests {
         // directory creation and the write fail with a real IO error -- the exact case
         // that used to be swallowed by `let _ =`. Run this test with `-- --nocapture`
         // to see the fallback line and the full record echoed on stderr.
-        let dir =
-            std::env::temp_dir().join(format!("litd-editor-panic-fsv-fail-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        // #1535: TestTempDir auto-cleans on Drop.
+        let _temp_root = litd_engine::test_temp::TestTempDir::new("editor-panic-fsv-fail");
+        let dir = _temp_root.path().to_path_buf();
         std::fs::create_dir_all(&dir).unwrap();
         let blocker = dir.join("blocker");
         std::fs::write(&blocker, b"not-a-directory").unwrap();

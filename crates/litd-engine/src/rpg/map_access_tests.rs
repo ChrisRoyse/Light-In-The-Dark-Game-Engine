@@ -1,5 +1,3 @@
-use std::{env, fs, path::PathBuf};
-
 use crate::{
     render::ui::MapOverlayPolicyMode,
     rpg::{
@@ -175,7 +173,7 @@ fn issue1445_persisted_player_map_state_round_trips_from_file() {
         read.state.sources[0].source_id,
         "map.cartographer.old_ash_road"
     );
-    fs::remove_dir_all(path).ok();
+    // #1535: `path` (TestTempDir) removes its dir on Drop; no manual cleanup needed.
 }
 
 fn state_with_sources(sources: Vec<RpgMapSource>) -> RpgMapRuntimeState {
@@ -246,10 +244,7 @@ fn feature(
     }
 }
 
-fn temp_state_path() -> PathBuf {
-    env::temp_dir().join(format!(
-        "litd-issue1445-map-state-vault-{}-{}",
-        std::process::id(),
-        1
-    ))
+// #1535: TestTempDir auto-cleans on Drop.
+fn temp_state_path() -> crate::test_temp::TestTempDir {
+    crate::test_temp::TestTempDir::new("issue1445-map-state-vault")
 }

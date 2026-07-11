@@ -3,32 +3,3 @@
 # <repo-relative-path>\t<occurrence_count>. The gate (scripts/check-temp-dir-hygiene.ps1)
 # fails if a NON-listed file gains a call, or a LISTED file's count GROWS. When a file is
 # migrated to TestTempDir (0 calls), DELETE its row to lock the win. Goal: empty (#1535).
-crates/litd-editor/examples/asset_constellations_fsv.rs	1
-crates/litd-editor/src/main_build_identity.rs	3
-crates/litd-editor/src/main_lifecycle.rs	2
-crates/litd-editor/src/mcp_project_tools_path_confinement.rs	1
-crates/litd-engine/src/render/editor_world_visual_preset_tests.rs	1
-crates/litd-engine/src/rpg/abilities_tests.rs	1
-crates/litd-engine/src/rpg/advancement_tests.rs	1
-crates/litd-engine/src/rpg/attributes_tests.rs	1
-crates/litd-engine/src/rpg/authored_content_tests.rs	1
-crates/litd-engine/src/rpg/combat_tests.rs	1
-crates/litd-engine/src/rpg/faction_leaders_tests.rs	1
-crates/litd-engine/src/rpg/hall_of_remembered_tests.rs	1
-crates/litd-engine/src/rpg/human_immortal_avatar_tests.rs	1
-crates/litd-engine/src/rpg/immortal_coembodiment_tests.rs	1
-crates/litd-engine/src/rpg/immortals_tests.rs	1
-crates/litd-engine/src/rpg/infernal_access_tests.rs	1
-crates/litd-engine/src/rpg/infernal_attrition_tests.rs	1
-crates/litd-engine/src/rpg/infernal_boss_agents_tests.rs	1
-crates/litd-engine/src/rpg/infernal_deeps_tests.rs	1
-crates/litd-engine/src/rpg/infernal_relic_vaults_tests.rs	1
-crates/litd-engine/src/rpg/infernal_zones_tests.rs	1
-crates/litd-engine/src/rpg/map_access_tests.rs	1
-crates/litd-engine/src/rpg/mortality_tests.rs	1
-crates/litd-engine/src/rpg/race_specs_tests.rs	1
-crates/litd-engine/src/rpg/skilled_rewards_tests.rs	1
-crates/litd-engine/src/rpg/themes_tests.rs	1
-crates/litd-engine/src/rpg/undeath_tests.rs	1
-crates/litd-engine/src/rpg/unhallowed_knight_tests.rs	1
-crates/litd-engine/src/rpg/withering_raid_path_tests.rs	1

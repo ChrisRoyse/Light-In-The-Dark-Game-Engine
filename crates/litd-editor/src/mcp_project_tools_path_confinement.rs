@@ -272,21 +272,19 @@ mod confinement_tests {
     use super::*;
     use std::fs;
 
-    fn temp_root(label: &str) -> PathBuf {
-        // Confinement roots must be canonical (resolve_project_root canonicalizes),
-        // so canonicalize the created directory before use.
-        let root =
-            std::env::temp_dir().join(format!("litd-confine-{label}-{}", std::process::id()));
-        if root.exists() {
-            fs::remove_dir_all(&root).unwrap();
-        }
-        fs::create_dir_all(&root).unwrap();
-        fs::canonicalize(&root).unwrap()
+    // Confinement roots must be canonical (resolve_project_root canonicalizes), so canonicalize
+    // the created directory before use. #1535: returns a TestTempDir guard (auto-cleans on Drop);
+    // callers MUST bind it (`let (_g, root) = temp_root(..)`) so the dir survives the test.
+    fn temp_root(label: &str) -> (litd_engine::test_temp::TestTempDir, PathBuf) {
+        let guard = litd_engine::test_temp::TestTempDir::new(&format!("confine-{label}"));
+        fs::create_dir_all(guard.path()).unwrap();
+        let canonical = fs::canonicalize(guard.path()).unwrap();
+        (guard, canonical)
     }
 
     #[test]
     fn issue1487_in_root_existing_path_accepted() {
-        let root = temp_root("in-root-existing");
+        let (_temp_root, root) = temp_root("in-root-existing");
         let target = root.join("project-state.json");
         fs::write(&target, b"{}").unwrap();
         let confined = confine_path("state_path", &target, &root).unwrap();
@@ -300,7 +298,7 @@ mod confinement_tests {
 
     #[test]
     fn issue1487_in_root_not_yet_existing_descendant_accepted() {
-        let root = temp_root("in-root-new");
+        let (_temp_root, root) = temp_root("in-root-new");
         // install_root_path/publish_id/pkg.json — the leaf and its parents do not
         // exist yet; confinement must still accept it because no `..` escapes root.
         let target = root
@@ -313,7 +311,7 @@ mod confinement_tests {
 
     #[test]
     fn issue1487_parent_dir_traversal_rejected() {
-        let root = temp_root("traversal");
+        let (_temp_root, root) = temp_root("traversal");
         // A tool argument carrying `..` as a plain (non-verbatim) string — the shape a
         // poisoned catalog/agent actually sends. The `..` component must be rejected
         // before any resolution.
@@ -331,8 +329,8 @@ mod confinement_tests {
 
     #[test]
     fn issue1487_absolute_path_outside_root_rejected() {
-        let root = temp_root("abs-escape");
-        let sibling = temp_root("abs-escape-sibling");
+        let (_temp_root, root) = temp_root("abs-escape");
+        let (_temp_sibling, sibling) = temp_root("abs-escape-sibling");
         let target = sibling.join("startup.litdgame.json");
         let error = confine_path("install_root_path", &target, &root)
             .unwrap_err()

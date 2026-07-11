@@ -78,11 +78,9 @@ fn visual_preset_without_reference_images_fails_loud() {
 #[test]
 fn visual_preset_missing_reference_file_fails_loud() {
     let preset = default_editor_world_visual_preset();
-    let root = std::env::temp_dir().join(format!(
-        "litd-missing-reference-root-{}",
-        std::process::id()
-    ));
-    let _ = fs::remove_dir_all(&root);
+    // #1535: TestTempDir auto-cleans on Drop; the dir is never created, so it stays absent.
+    let _temp_root = crate::test_temp::TestTempDir::new("missing-reference-root");
+    let root = _temp_root.path().to_path_buf();
     println!(
         "issue1164 missing_reference before root={} exists={}",
         root.display(),

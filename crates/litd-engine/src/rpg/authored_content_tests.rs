@@ -1,9 +1,3 @@
-use std::{
-    fs,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
-
 use calyx_core::{Anchor, AnchorKind, AnchorValue};
 use litd_hash::sha256_hex;
 use serde_json::{Value, json};
@@ -426,7 +420,7 @@ fn payload_sha256(payload: &Value) -> String {
     sha256_hex(&serde_json::to_vec(payload).unwrap())
 }
 
-fn content_store(label: &str) -> (EngineCalyxContentStore, PathBuf) {
+fn content_store(label: &str) -> (EngineCalyxContentStore, crate::test_temp::TestTempDir) {
     let vault_dir = unique_vault_dir(label);
     let database =
         EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
@@ -436,15 +430,7 @@ fn content_store(label: &str) -> (EngineCalyxContentStore, PathBuf) {
     )
 }
 
-fn unique_vault_dir(label: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!(
-        "litd-issue1455-{label}-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    let _ = fs::remove_dir_all(&root);
-    root
+// #1535: TestTempDir auto-cleans on Drop.
+fn unique_vault_dir(label: &str) -> crate::test_temp::TestTempDir {
+    crate::test_temp::TestTempDir::new(&format!("issue1455-{label}"))
 }

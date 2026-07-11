@@ -259,7 +259,9 @@ mod tests {
 
     #[test]
     fn sha256_file_reads_physical_file_bytes() {
-        let dir = env::temp_dir().join("litd-editor-build-identity-tests");
+        // #1535: TestTempDir auto-cleans on Drop.
+        let _temp_root = litd_engine::test_temp::TestTempDir::new("editor-build-identity");
+        let dir = _temp_root.path().to_path_buf();
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("hash.txt");
         fs::write(&path, b"abc").unwrap();
@@ -272,10 +274,9 @@ mod tests {
 
     #[test]
     fn repo_head_reader_resolves_loose_ref() {
-        let root = env::temp_dir().join(format!(
-            "litd-editor-build-identity-loose-{}",
-            std::process::id()
-        ));
+        // #1535: TestTempDir auto-cleans on Drop.
+        let _temp_root = litd_engine::test_temp::TestTempDir::new("editor-build-identity-loose");
+        let root = _temp_root.path().to_path_buf();
         let git = root.join(".git");
         fs::create_dir_all(git.join("refs/heads")).unwrap();
         fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
@@ -293,10 +294,9 @@ mod tests {
 
     #[test]
     fn repo_head_reader_resolves_packed_ref() {
-        let root = env::temp_dir().join(format!(
-            "litd-editor-build-identity-packed-{}",
-            std::process::id()
-        ));
+        // #1535: TestTempDir auto-cleans on Drop.
+        let _temp_root = litd_engine::test_temp::TestTempDir::new("editor-build-identity-packed");
+        let root = _temp_root.path().to_path_buf();
         let git = root.join(".git");
         fs::create_dir_all(&git).unwrap();
         fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();

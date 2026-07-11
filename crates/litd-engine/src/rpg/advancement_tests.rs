@@ -1,9 +1,3 @@
-use std::{
-    fs,
-    path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
-};
-
 use crate::{
     EngineError,
     calyx_content::{EngineCalyxContentStore, EngineContentKind},
@@ -174,7 +168,7 @@ fn assert_code(result: Result<(), EngineError>, code: &str) {
     assert_eq!(error.code(), code);
 }
 
-fn content_store(label: &str) -> (EngineCalyxContentStore, PathBuf) {
+fn content_store(label: &str) -> (EngineCalyxContentStore, crate::test_temp::TestTempDir) {
     let vault_dir = unique_vault_dir(label);
     let database =
         EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
@@ -184,15 +178,7 @@ fn content_store(label: &str) -> (EngineCalyxContentStore, PathBuf) {
     )
 }
 
-fn unique_vault_dir(label: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!(
-        "litd-issue962-{label}-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    let _ = fs::remove_dir_all(&root);
-    root
+// #1535: TestTempDir auto-cleans on Drop.
+fn unique_vault_dir(label: &str) -> crate::test_temp::TestTempDir {
+    crate::test_temp::TestTempDir::new(&format!("issue962-{label}"))
 }
