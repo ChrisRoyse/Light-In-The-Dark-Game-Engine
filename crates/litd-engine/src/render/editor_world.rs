@@ -182,7 +182,13 @@ pub struct EditorWorldRenderer {
     depth: DepthTarget,
     post: EditorWorldPost,
     surface_format: wgpu::TextureFormat,
+    // #1485 finding 3: inputs from the last `prepare_frame_metrics`, so the allocation-heavy
+    // `EditorWorldRenderEvidence` is rebuilt on demand (`last_frame_evidence`) at snapshot cadence
+    // instead of every frame. `None` until the first frame is prepared.
+    last_frame: Option<editor_world_frame::LastFramePrep>,
 }
+
+pub use editor_world_frame::EditorWorldFrameMetrics;
 
 impl EditorWorldRenderer {
     pub fn new(
@@ -315,6 +321,7 @@ impl EditorWorldRenderer {
             depth: DepthTarget::new(device, surface_width, surface_height),
             post,
             surface_format,
+            last_frame: None,
         })
     }
 }

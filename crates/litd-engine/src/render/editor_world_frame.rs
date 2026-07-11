@@ -3,9 +3,7 @@ use std::ops::Range;
 use crate::{
     EngineError,
     determinism_boundary::{HotPathPhase, enter_hot_path},
-    render::lighting::{
-        DayNightLightingInput, DayNightLightingPlan, build_day_night_lighting_plan,
-    },
+    render::lighting::{DayNightLightingPlan, build_day_night_lighting_plan},
 };
 
 use super::{
@@ -19,8 +17,32 @@ use super::{
     editor_world_visual_preset::default_editor_world_visual_preset,
     world_error,
 };
+/// #1485 finding 3: the cheap, all-`Copy` per-frame result the shipping frame loop consumes (game
+/// uses `draw_calls`) so the steady-state frame does NOT build the ~25 heap strings of
+/// [`EditorWorldRenderEvidence`] — that is rebuilt on demand via `last_frame_evidence`.
+#[derive(Debug, Clone, Copy)]
+pub struct EditorWorldFrameMetrics {
+    pub renderer_kind: &'static str,
+    pub draw_calls: u32,
+    pub visible_index_count: u32,
+    pub visible_triangle_count: u32,
+    pub triangle_count: u32,
+    pub viewport: EditorViewportRect,
+}
+
+/// Inputs captured from the last `prepare_frame_metrics` so [`EditorWorldRenderer::last_frame_evidence`]
+/// can rebuild the full evidence byte-identically at snapshot cadence. The lighting PLAN (not the
+/// raw input) is stored so the rebuild never re-runs the fallible `build_day_night_lighting_plan`.
+pub(crate) struct LastFramePrep {
+    viewport: EditorViewportRect,
+    layers: EditorWorldLayerVisibility,
+    lighting_plan: DayNightLightingPlan,
+}
 
 impl EditorWorldRenderer {
+    /// Editor entry point — returns the full [`EditorWorldRenderEvidence`]. Thin wrapper over
+    /// [`prepare_frame_metrics`](Self::prepare_frame_metrics) + [`last_frame_evidence`](Self::last_frame_evidence):
+    /// the per-frame GPU work is identical; this variant additionally materializes the evidence.
     pub fn prepare_frame(
         &mut self,
         device: &wgpu::Device,
@@ -31,7 +53,7 @@ impl EditorWorldRenderer {
         camera: EditorWorldCameraState,
         layers: EditorWorldLayerVisibility,
     ) -> Result<EditorWorldRenderEvidence, EngineError> {
-        self.prepare_frame_with_lighting_environment(
+        self.prepare_frame_metrics(
             device,
             queue,
             surface_width,
@@ -39,11 +61,18 @@ impl EditorWorldRenderer {
             viewport,
             camera,
             layers,
-            default_editor_world_lighting_input(layers),
-        )
+        )?;
+        Ok(self.last_frame_evidence().expect(
+            "last_frame_evidence is Some immediately after a successful prepare_frame_metrics",
+        ))
     }
 
-    pub fn prepare_frame_with_lighting_environment(
+    /// Shipping/game entry point (#1485 finding 3) — does the per-frame GPU work but returns only
+    /// the cheap [`EditorWorldFrameMetrics`] the frame loop consumes, storing the frame inputs so
+    /// the allocation-heavy [`EditorWorldRenderEvidence`] can be rebuilt on demand at snapshot
+    /// cadence via [`last_frame_evidence`](Self::last_frame_evidence) — instead of building ~25
+    /// heap strings + several `format!`s every frame.
+    pub fn prepare_frame_metrics(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -52,15 +81,15 @@ impl EditorWorldRenderer {
         viewport: EditorViewportRect,
         camera: EditorWorldCameraState,
         layers: EditorWorldLayerVisibility,
-        lighting_input: DayNightLightingInput,
-    ) -> Result<EditorWorldRenderEvidence, EngineError> {
+    ) -> Result<EditorWorldFrameMetrics, EngineError> {
         camera.validate()?;
         if viewport.x + viewport.width > surface_width
             || viewport.y + viewport.height > surface_height
         {
             return world_error("viewport_rect", "viewport exceeds current surface size");
         }
-        let lighting_plan = build_day_night_lighting_plan(lighting_input, &[])?;
+        let lighting_plan =
+            build_day_night_lighting_plan(default_editor_world_lighting_input(layers), &[])?;
         self.depth
             .resize_if_needed(device, surface_width, surface_height);
         self.post
@@ -68,16 +97,41 @@ impl EditorWorldRenderer {
         let uniform =
             EditorWorldUniform::new(camera, viewport.aspect_ratio(), layers, &lighting_plan);
         queue.write_buffer(&self.uniform_buffer, 0, bytemuck::bytes_of(&uniform));
-        // Compute the frame-stable visible index ranges ONCE for this prepare entry point
-        // and thread the slice into the uniform update and evidence build, instead of each
-        // helper reallocating the same Vec (#1485 finding 4).
+        // Compute the frame-stable visible index ranges ONCE (#1485 finding 4) and reuse for the
+        // post uniform update and the metrics.
         let visible_ranges = self.visible_ranges(layers);
-        self.post.update_uniform(
-            queue,
+        let visible_index_count = self.visible_index_count(&visible_ranges, layers);
+        self.post.update_uniform(queue, layers, visible_index_count);
+        let metrics = EditorWorldFrameMetrics {
+            renderer_kind: "litd_engine_wgpu_editor_world_view",
+            draw_calls: self.render_draw_calls(&visible_ranges, layers),
+            visible_index_count,
+            visible_triangle_count: visible_index_count / 3,
+            triangle_count: self.scene.triangle_count,
+            viewport,
+        };
+        // Capture the inputs so `last_frame_evidence` rebuilds the full evidence byte-identically
+        // at snapshot cadence without redoing GPU work or the fallible lighting-plan build.
+        self.last_frame = Some(LastFramePrep {
+            viewport,
             layers,
-            self.visible_index_count(&visible_ranges, layers),
-        );
-        Ok(self.evidence(viewport, &visible_ranges, layers, &lighting_plan))
+            lighting_plan,
+        });
+        Ok(metrics)
+    }
+
+    /// Rebuild the full [`EditorWorldRenderEvidence`] from the last prepared frame's stored inputs
+    /// + current renderer state (#1485 finding 3). Byte-identical to the old per-frame build, but
+    /// paid only when a snapshot/heartbeat actually consumes it. `None` before the first frame.
+    pub fn last_frame_evidence(&self) -> Option<EditorWorldRenderEvidence> {
+        let prep = self.last_frame.as_ref()?;
+        let visible_ranges = self.visible_ranges(prep.layers);
+        Some(self.evidence(
+            prep.viewport,
+            &visible_ranges,
+            prep.layers,
+            &prep.lighting_plan,
+        ))
     }
 
     pub fn render(

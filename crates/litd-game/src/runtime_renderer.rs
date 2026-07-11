@@ -120,7 +120,7 @@ impl GameRuntimeRenderer {
     pub fn render_frame(
         &mut self,
         input: &InputState,
-    ) -> Result<(FrameStats, RendererInfo, EditorWorldRenderEvidence), EngineError> {
+    ) -> Result<(FrameStats, RendererInfo), EngineError> {
         let _hot_path = enter_hot_path(HotPathPhase::RenderFrame);
         self.sync_window_size()?;
         self.update_camera_from_input(input);
@@ -129,7 +129,10 @@ impl GameRuntimeRenderer {
         let viewport = EditorViewportRect::new(0, 0, self.config.width, self.config.height)?;
         let camera = self.camera();
         let layers = EditorWorldLayerVisibility::default();
-        let world_evidence = self.world_renderer.prepare_frame(
+        // #1485 finding 3: the per-frame loop only needs `draw_calls`; the allocation-heavy
+        // EditorWorldRenderEvidence is rebuilt on demand at heartbeat/transition cadence via
+        // `frame_evidence()` (below), NOT every frame.
+        let metrics = self.world_renderer.prepare_frame_metrics(
             self.context.device(),
             self.context.queue(),
             self.config.width,
@@ -171,7 +174,7 @@ impl GameRuntimeRenderer {
         surface_texture.present();
 
         self.frame_index += 1;
-        let draw_calls = world_evidence.draw_calls;
+        let draw_calls = metrics.draw_calls;
         // #1532: REAL per-frame heap-allocation count via the global CountingAllocator.
         let allocations = litd_engine::frame_alloc::frame_delta(alloc_start);
         tracing::debug!(frame_allocations = allocations, draw_calls, "frame budget");
@@ -188,7 +191,15 @@ impl GameRuntimeRenderer {
             budget: self.budget,
             budget_ok: self.budget.is_within(draw_calls, allocations),
         };
-        Ok((stats, self.info(), world_evidence))
+        Ok((stats, self.info()))
+    }
+
+    /// #1485 finding 3: rebuild the full world-render evidence on demand (at heartbeat/transition
+    /// cadence), from the last `prepare_frame_metrics` inputs + current renderer state. `None`
+    /// before the first frame. This replaces the per-frame evidence that `render_frame` used to
+    /// return and the host stashed every frame.
+    pub fn frame_evidence(&self) -> Option<EditorWorldRenderEvidence> {
+        self.world_renderer.last_frame_evidence()
     }
 
     pub fn resize(&mut self, size: PhysicalSize<u32>) -> Result<(), EngineError> {

@@ -10,7 +10,7 @@ use litd_engine::{
     game_package::RuntimePackageReadback,
     input::{ACTION_CAMERA_FORWARD, ACTION_CONFIRM, InputState},
     performance_quality::GraphicsQualitySettings,
-    render::{FrameStats, RendererInfo, editor_world::EditorWorldRenderEvidence},
+    render::{FrameStats, RendererInfo},
 };
 use winit::{
     application::ApplicationHandler,
@@ -100,7 +100,6 @@ struct RuntimeHostApp {
     last_app_frame: Option<AppFrameStats>,
     last_render_frame: Option<FrameStats>,
     last_renderer_info: Option<RendererInfo>,
-    last_world: Option<EditorWorldRenderEvidence>,
     last_state: Option<RuntimeHostState>,
     last_state_readback: Option<RuntimeHostStateReadback>,
     state_writer: Option<RuntimeStateWriter>,
@@ -148,7 +147,6 @@ impl RuntimeHostApp {
             last_app_frame: None,
             last_render_frame: None,
             last_renderer_info: None,
-            last_world: None,
             last_state: None,
             last_state_readback: None,
             state_writer,
@@ -246,6 +244,8 @@ impl RuntimeHostApp {
             confirm_down: self.input.action_state(ACTION_CONFIRM).down,
         };
         let camera = self.renderer.as_ref().map(GameRuntimeRenderer::camera);
+        // #1485 finding 3: build world evidence ON DEMAND (heartbeat/transition cadence), not per frame.
+        let world_evidence = self.renderer.as_ref().and_then(|r| r.frame_evidence());
         build_runtime_host_state(RuntimeHostStateParts {
             status,
             package: &self.package,
@@ -254,7 +254,7 @@ impl RuntimeHostApp {
             app_frame: self.last_app_frame.as_ref(),
             render_frame: self.last_render_frame.as_ref(),
             renderer: self.last_renderer_info.as_ref(),
-            world: self.last_world.as_ref(),
+            world: world_evidence.as_ref(),
             audio: Some(self.audio.state()),
             camera,
             quality: self.quality,
@@ -320,7 +320,7 @@ impl RuntimeHostApp {
             self.fail_and_exit(event_loop, "renderer missing during redraw".to_string());
             return false;
         };
-        let (render_frame, renderer_info, world) = match renderer.render_frame(&self.input) {
+        let (render_frame, renderer_info) = match renderer.render_frame(&self.input) {
             Ok(frame) => frame,
             Err(error) => {
                 self.fail_and_exit(event_loop, format!("render frame failed: {error}"));
@@ -330,7 +330,6 @@ impl RuntimeHostApp {
         self.last_app_frame = Some(app_frame);
         self.last_render_frame = Some(render_frame);
         self.last_renderer_info = Some(renderer_info);
-        self.last_world = Some(world);
         if let Err(error) = self.heartbeat() {
             self.fail_and_exit(event_loop, error.to_string());
             return false;
