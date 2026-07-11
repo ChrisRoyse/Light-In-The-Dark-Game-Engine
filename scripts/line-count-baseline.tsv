@@ -29,7 +29,6 @@ crates/litd-editor/src/mcp_trigger_tools_store.rs	535
 crates/litd-editor/src/mcp_trigger_tools_tests.rs	564
 crates/litd-editor/src/object_editor.rs	720
 crates/litd-editor/src/object_manager.rs	538
-crates/litd-editor/src/play_session_capture.rs	921
 crates/litd-editor/src/trigger_editor.rs	512
 crates/litd-editor/src/wayfinding_authoring_validate.rs	507
 crates/litd-engine/examples/issue1061_undeath_fsv.rs	533
