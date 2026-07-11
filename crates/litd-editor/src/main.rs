@@ -6,27 +6,22 @@
 //! The editor opens a real egui/wgpu shell so FSV can verify the visible UI and
 //! the persisted shell state directly.
 
-#[cfg(not(test))]
 mod fail_loud;
 mod main_build_identity;
 mod main_editor_assets;
 mod main_editor_thumbnails;
 mod main_editor_ui;
-#[cfg(not(test))]
 mod main_egui_minimap;
 #[cfg(not(test))]
 mod main_egui_renderer;
 #[cfg(not(test))]
 mod main_egui_renderer_foliage;
-#[cfg(not(test))]
 mod main_egui_scale;
 #[cfg(not(test))]
 mod main_egui_style;
 #[cfg(not(test))]
 mod main_egui_surface;
-#[cfg(not(test))]
 mod main_egui_window;
-#[cfg(not(test))]
 mod main_egui_world_profile;
 mod main_fsv;
 #[cfg(not(test))]
