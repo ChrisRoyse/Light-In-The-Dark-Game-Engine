@@ -70,6 +70,24 @@ pub fn issue_root(issue_slug: &str) -> PathBuf {
         .join(issue_slug)
 }
 
+/// Resolve a workspace-root-relative path (e.g. `docs/lore/…`, `crates/litd-engine/src/…`)
+/// to an absolute path that is independent of the process working directory.
+///
+/// This matters because the two ways FSV examples are launched set different working
+/// directories: `cargo test --example` (the run gate in `test-fsv-examples.ps1`) runs the
+/// binary with CWD = the package root (`crates/litd-engine`), while `cargo run --example`
+/// inherits the caller's CWD (typically the workspace root). Any example that reads
+/// repository sources with a plain relative path therefore fails with a bare `NotFound`
+/// under the gate. Anchoring to `CARGO_MANIFEST_DIR` (always `<workspace>/crates/litd-engine`)
+/// makes source readbacks run identically under both launch modes (#1527). Mirrors the
+/// anchor used by [`issue_root`].
+pub fn workspace_path(relative: impl AsRef<Path>) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join(relative)
+}
+
 /// Resolve a filesystem path from environment variable `name`, falling back to
 /// `default` when the variable is unset. Shared by the FSV example harnesses (#1515),
 /// which each copy-pasted this helper. Uses `var_os` so a set-but-non-UTF-8 path is

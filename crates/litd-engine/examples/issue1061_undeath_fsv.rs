@@ -12,7 +12,7 @@ use litd_engine::{
     EngineError,
     calyx_content::{EngineCalyxContentStore, EngineContentConstellationReadback},
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
-    fsv_artifacts::begin_issue_run,
+    fsv_artifacts::{begin_issue_run, workspace_path},
     rpg::{
         AttributeScores, MortalityCharacterState, MortalityEvent, MortalityEventKind,
         MortalityPolicy, RPG_MORTALITY_SCHEMA, UndeadCharacterState, UndeadForm, UndeathPolicy,
@@ -314,7 +314,18 @@ fn final_physical_death(
 }
 
 fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {
-    let bytes = fs::read(path)?;
+    // Anchor to the workspace root so the readback is independent of the process working
+    // directory: `cargo test --example` (the run gate) sets CWD to the package root, where a
+    // bare relative `docs/…` path does not exist. The recorded `path` stays workspace-relative
+    // for report stability; only the read is anchored. Fail loud with the resolved path so a
+    // genuinely missing source is diagnosable instead of a bare `NotFound` (#1527).
+    let resolved = workspace_path(path);
+    let bytes = fs::read(&resolved).map_err(|error| {
+        format!(
+            "source_readback: cannot read FSV source '{path}' (resolved to '{}'): {error}",
+            resolved.display()
+        )
+    })?;
     Ok(json!({"path": path, "bytes": bytes.len(), "sha256": sha256_hex(&bytes)}))
 }
 
