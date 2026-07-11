@@ -8,7 +8,7 @@ use litd_engine::math::{Transform, Vec3};
 
 #[test]
 fn preferences_persist_across_restart_with_known_autosave_interval() {
-    let (prefs_path, aster_dir) = test_paths("persist");
+    let (_temp_root, prefs_path, aster_dir) = test_paths("persist");
     let store = EditorPreferencesStore::new(prefs_path.clone(), aster_dir.clone());
     let mut prefs = EditorPreferences::default();
     prefs.units = EditorUnitsPreference::Meters;
@@ -33,7 +33,7 @@ fn preferences_persist_across_restart_with_known_autosave_interval() {
 
 #[test]
 fn autosave_crash_recovery_restores_last_document_from_aster() {
-    let (prefs_path, aster_dir) = test_paths("recover");
+    let (_temp_root, prefs_path, aster_dir) = test_paths("recover");
     let store = EditorPreferencesStore::new(prefs_path, aster_dir);
     let prefs = EditorPreferences::default();
     let document = fixture_document();
@@ -54,7 +54,7 @@ fn autosave_crash_recovery_restores_last_document_from_aster() {
 
 #[test]
 fn corrupt_preferences_are_reported_while_ux_defaults_are_explicit() {
-    let (prefs_path, aster_dir) = test_paths("corrupt");
+    let (_temp_root, prefs_path, aster_dir) = test_paths("corrupt");
     reset_state_store(&prefs_path);
     EditorStateStore::new(prefs_path.clone())
         .put_preferences(b"{ not valid json")
@@ -73,7 +73,7 @@ fn corrupt_preferences_are_reported_while_ux_defaults_are_explicit() {
 
 #[test]
 fn recovery_declined_and_interval_off_do_not_restore_or_write_snapshot() {
-    let (prefs_path, aster_dir) = test_paths("decline-off");
+    let (_temp_root, prefs_path, aster_dir) = test_paths("decline-off");
     let store = EditorPreferencesStore::new(prefs_path, aster_dir);
     let document = fixture_document();
     let mut prefs = EditorPreferences::default();
@@ -115,12 +115,13 @@ fn fixture_document() -> EditorDocument {
     document
 }
 
-fn test_paths(name: &str) -> (PathBuf, PathBuf) {
-    let root = std::env::temp_dir().join(format!(
-        "litd-editor-issue1221-{name}-{}",
-        std::process::id()
-    ));
-    (root.join("preferences-aster"), root.join("autosave-aster"))
+// #1535: own a `TestTempDir` guard (deletes on Drop) instead of leaking `%TEMP%/litd-editor-
+// issue1221-*` via a raw `env::temp_dir().join(...)` with no cleanup. Callers MUST bind the guard.
+fn test_paths(name: &str) -> (litd_engine::test_temp::TestTempDir, PathBuf, PathBuf) {
+    let root = litd_engine::test_temp::TestTempDir::new(&format!("editor-issue1221-{name}"));
+    let prefs = root.path().join("preferences-aster");
+    let autosave = root.path().join("autosave-aster");
+    (root, prefs, autosave)
 }
 
 fn reset_state_store(path: &std::path::Path) {
