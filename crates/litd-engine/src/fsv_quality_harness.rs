@@ -13,11 +13,8 @@ use crate::{
     },
     fsv_artifacts::{FsvReportReadback, begin_issue_run},
     math::FixedVec3,
-    render::{
-        FrameBudget,
-        reference::{
-            ReferenceSceneSettings, build_reference_scene_plan, render_reference_scene_gpu,
-        },
+    render::reference::{
+        ReferenceSceneSettings, build_reference_scene_plan, render_reference_scene_gpu,
     },
     sim::{FixedTickSim, SimConfig},
     sim_order::{SimOrder, SimOrderKind, SimOrderQueue, SimOrderSource},
@@ -83,34 +80,29 @@ async fn render_stat_proof(bmp_path: &Path) -> Result<Value, EngineError> {
         width: 320,
         height: 180,
     };
-    let budget = FrameBudget {
-        max_draw_calls: REFERENCE_RENDER_DRAW_BUDGET,
-        max_allocations: 0,
-    };
+    // #1532: the real per-frame ALLOCATION budget is enforced at the shipping render
+    // sites (litd-editor / litd-game main.rs), where `CountingAllocator` is installed
+    // as the process `#[global_allocator]` and frames are steady-state. This harness
+    // runs in the litd-engine LIB-TEST binary (no global allocator installed) and each
+    // call does a COLD `GpuContext::new_headless()` — cold wgpu/Vulkan device+adapter
+    // creation allocates a large, driver-version-variable amount with no stable
+    // per-frame invariant. Asserting an allocation `budget_ok` here would be either a
+    // false-green (budget 0<=0, the #1458/#1532 defect) or a fragile false-red. So this
+    // proof asserts ONLY the deterministic, genuinely-failable DRAW-CALL budget (the
+    // reference scene emits exactly REFERENCE_RENDER_DRAW_BUDGET draws).
     let before = json!({
         "settings": settings,
-        "draw_call_budget": budget.max_draw_calls,
-        "allocation_budget": budget.max_allocations,
+        "draw_call_budget": REFERENCE_RENDER_DRAW_BUDGET,
         "expected_draw_calls": REFERENCE_RENDER_DRAW_BUDGET,
     });
     let frame = render_reference_scene_gpu(settings).await?;
-    if frame.draw_calls > budget.max_draw_calls {
+    if frame.draw_calls > REFERENCE_RENDER_DRAW_BUDGET {
         return Err(EngineError::BatchingDrawLimitExceeded {
             draw_count: frame.draw_calls as usize,
-            max_draws: budget.max_draw_calls as usize,
+            max_draws: REFERENCE_RENDER_DRAW_BUDGET as usize,
         });
     }
-    let allocations = 0;
-    let budget_ok = budget.is_within(frame.draw_calls, allocations);
-    if !budget_ok {
-        return Err(EngineError::BatchingInvalidConfig {
-            field: "allocation_budget".to_string(),
-            reason: format!(
-                "frame allocations {allocations} exceed budget {}",
-                budget.max_allocations
-            ),
-        });
-    }
+    let draw_budget_ok = frame.draw_calls <= REFERENCE_RENDER_DRAW_BUDGET;
     frame.image.write_bmp(bmp_path)?;
     let bmp_readback = file_readback(bmp_path)?;
     Ok(json!({
@@ -123,10 +115,8 @@ async fn render_stat_proof(bmp_path: &Path) -> Result<Value, EngineError> {
             "mesh_count": frame.mesh_count,
             "instance_count": frame.instance_count,
             "draw_calls": frame.draw_calls,
-            "allocations": allocations,
-            "draw_call_budget": budget.max_draw_calls,
-            "allocation_budget": budget.max_allocations,
-            "budget_ok": budget_ok,
+            "draw_call_budget": REFERENCE_RENDER_DRAW_BUDGET,
+            "draw_budget_ok": draw_budget_ok,
             "readback_bytes": frame.readback_bytes,
             "row_pitch": frame.row_pitch,
             "comparison_pass": frame.comparison.pass,
@@ -243,7 +233,7 @@ fn calyx_round_trip_proof(
         "issue1149-render-determinism-calyx",
         json!({
             "render_draw_calls": render["after"]["draw_calls"],
-            "render_budget_ok": render["after"]["budget_ok"],
+            "render_draw_budget_ok": render["after"]["draw_budget_ok"],
             "render_bmp_sha256": render["after"]["bmp_readback"]["sha256"],
             "determinism_final_hash": determinism["after"]["first_final_hash"],
             "determinism_orders_applied": determinism["after"]["orders_applied"],

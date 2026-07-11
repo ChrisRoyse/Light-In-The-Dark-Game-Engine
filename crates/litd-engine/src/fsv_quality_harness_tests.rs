@@ -14,7 +14,7 @@ fn issue1149_harness_persists_render_replay_and_calyx_readback() {
         2
     );
     assert_eq!(
-        report["happy_path"]["render_stat_readback"]["after"]["budget_ok"],
+        report["happy_path"]["render_stat_readback"]["after"]["draw_budget_ok"],
         true
     );
     assert_eq!(
@@ -26,7 +26,7 @@ fn issue1149_harness_persists_render_replay_and_calyx_readback() {
         3
     );
     assert_eq!(
-        report["happy_path"]["calyx_round_trip"]["after"]["payload"]["render_budget_ok"],
+        report["happy_path"]["calyx_round_trip"]["after"]["payload"]["render_draw_budget_ok"],
         true
     );
     assert_eq!(
