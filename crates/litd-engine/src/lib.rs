@@ -36,6 +36,10 @@ pub mod calyx_observability;
 mod calyx_observability_types;
 pub mod calyx_paths;
 pub mod calyx_persistence;
+pub mod calyx_replay_analytics;
+pub mod calyx_replay_analytics_assay;
+pub mod calyx_replay_analytics_desync;
+pub mod calyx_replay_analytics_oracle;
 pub mod calyx_runtime;
 pub mod calyx_semantic;
 mod calyx_semantic_support;
@@ -109,6 +113,8 @@ mod calyx_lowering_tests;
 mod calyx_observability_tests;
 #[cfg(test)]
 mod calyx_persistence_tests;
+#[cfg(test)]
+mod calyx_replay_analytics_tests;
 #[cfg(test)]
 mod calyx_runtime_tests;
 #[cfg(test)]

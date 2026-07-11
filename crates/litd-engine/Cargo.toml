@@ -358,6 +358,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue907_replay_analytics_fsv"
+path = "examples/issue907_replay_analytics_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue960_attributes_fsv"
 path = "examples/issue960_attributes_fsv.rs"
 required-features = ["fsv"]
