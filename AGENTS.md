@@ -68,12 +68,34 @@
 - Backstop (not a substitute for cleanup): `scripts/prune-build-artifacts.ps1`
   runs daily via the `LITD-GameEditor-BuildArtifactGC` scheduled task and bounds
   superseded source trees, FSV runs (newest N per issue, manifest-protected),
-  loose isolated build trees in `target\` root, aged `%TEMP%` test scratch, and
+  loose isolated build trees in `target\` root, aged `%TEMP%` test scratch,
   abandoned persistent gate caches (`…\cargo-target` untouched for `-GateCacheMaxAgeDays`,
   default 14; an active gate touches its cache every run so it never ages out, and
-  an in-use cache is never evicted). This is the layer that bounds the warm gate
-  caches — the gate itself must NOT wipe them per-run.
-  Install/inspect with `scripts/install-build-artifact-gc-task.ps1`.
+  an in-use cache is never evicted), and — the one Cargo NEVER bounds itself — the
+  per-crate **incremental compilation cache** (`target\debug\incremental`), hard-capped
+  at `-IncrementalMaxSizeGB` (default 10) and removed wholesale above it. This last cap
+  is unconditional, NOT gated on `cargo-sweep` being installed: it grew to **58 GB /
+  97k files** unnoticed precisely because the only prior bound was the optional
+  `cargo-sweep --maxsize` pass, which silently no-ops when the tool is absent (#1530).
+  An oversized incremental cache is not just disk — on Windows it slows fingerprinting,
+  linking, and AV scanning on *every* build (rust-lang/rust#137560), so bounding it
+  protects agent feedback-loop speed. This is the layer that bounds the warm gate
+  caches AND the incremental cache — the gate itself must NOT wipe them per-run.
+  Install/inspect with `scripts/install-build-artifact-gc-task.ps1`; run on demand with
+  `pwsh -File scripts/prune-build-artifacts.ps1` (add `-DryRun` to preview).
+- **Fast agent feedback loops are load-bearing.** A slow `cargo test -p <crate>` edit→result
+  cycle compounds across every agent on every task. Never let regenerable build output
+  accumulate unbounded; keep the daily GC installed and the incremental cache capped. If a
+  build feels slow, first check `target\debug\incremental` size before assuming a compiler
+  problem — a bloated cache is the usual cause on this host.
+- **Do NOT disable incremental compilation** (`CARGO_INCREMENTAL=0` / `incremental = false`).
+  Measured on this host (#1530): a one-line change to `litd-editor --lib` rebuilds in **20 s
+  with incremental vs 93 s without** — a 4.6× penalty, because `litd-editor` is one giant crate
+  whose full recompile dwarfs any Windows incremental-copy overhead (#137560). Incremental is
+  the single biggest lever on edit→result latency and MUST stay on; the correct fix for its
+  cache growth is the size cap + daily GC above, NOT switching it off. The deeper structural win
+  is splitting the `litd-editor` mega-crate so a change recompiles less of it (tracked with the
+  #1466 modularization debt) — until then, incremental is what keeps the loop fast.
 - Use `scripts/check-format.ps1` as the repo format gate on Windows. Do not use
   root `cargo fmt --all -- --check` as the gate; it includes local Calyx path
   dependencies in one oversized rustfmt invocation and can fail with Windows

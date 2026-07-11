@@ -70,6 +70,17 @@
     Prune this repo's aged test scratch dirs in %TEMP% (litd-*/calyx-*) older than this many
     hours. Default 24 — long enough to never touch an in-flight test run.
 
+.PARAMETER IncrementalMaxSizeGB
+    Hard size cap for each main target's `debug\incremental` / `release\incremental` cache.
+    Cargo NEVER bounds the incremental cache itself: every rebuild adds a new session and old
+    ones are not aggressively GC'd, so on a high-churn agent host it grows without limit (it
+    hit 58 GB / 97k files here — #1530). Above this cap the whole `incremental` dir is removed;
+    it is pure regenerable per-crate cache (NOT deps/, which stay), so the only cost is that the
+    next build for that crate is non-incremental once. Independent of cargo-sweep (which is
+    optional and was not installed, the reason the cache grew unbounded). On Windows an oversized
+    incremental cache also slows fingerprinting/linking/AV scanning every build — see
+    rust-lang/rust#137560 — so bounding it protects feedback-loop speed, not just disk. Default 10.
+
 .PARAMETER SweepMaxSize
     cargo-sweep size cap for the main targets (e.g. "40GB"). Default: env
     CALYX_TARGET_MAXSIZE or "40GB". Ignored if cargo-sweep is absent or -NoSweep is set.
@@ -95,6 +106,7 @@ param(
     [int]$LooseTargetMaxAgeDays = 3,
     [int]$GateCacheMaxAgeDays = 14,
     [int]$TempMaxAgeHours = 24,
+    [int]$IncrementalMaxSizeGB = 10,
     [string]$SweepMaxSize,
     [switch]$NoSweep,
     [switch]$DryRun
@@ -376,6 +388,29 @@ if (Test-Path -LiteralPath $tempRoot -PathType Container) {
         Remove-Tree -Path $d.FullName -Reason "aged test temp dir (older than ${TempMaxAgeHours}h)"
     }
     if ($tempDirs.Count -eq 0) { Write-Host "  none older than ${TempMaxAgeHours}h" }
+}
+
+# ── 11. Bound the incremental compilation cache in each main target ──
+# Cargo NEVER bounds debug\incremental / release\incremental: every rebuild adds a session and
+# old ones are not GC'd, so on this high-churn agent host it grew to 58 GB / 97k files (#1530) —
+# the single biggest target-size and feedback-loop drag on Windows (fingerprint/link/AV overhead,
+# rust-lang/rust#137560). Above the cap, remove the whole incremental dir: it is pure regenerable
+# per-crate cache (deps\ is untouched), so the only cost is one non-incremental build for the
+# affected crate. Runs unconditionally — NOT gated on cargo-sweep being installed (its absence is
+# exactly why the cache grew unbounded).
+Write-Host "-- incremental cache size cap (${IncrementalMaxSizeGB} GB) --"
+$incCapBytes = [long]$IncrementalMaxSizeGB * 1GB
+foreach ($ws in $workspaceRoots) {
+    foreach ($buildProfile in @("debug", "release")) {
+        $incDir = Join-Path (Join-Path $ws "target") (Join-Path $buildProfile "incremental")
+        if (-not (Test-Path -LiteralPath $incDir -PathType Container)) { continue }
+        $bytes = Get-TreeBytes -Path $incDir
+        if ($bytes -gt $incCapBytes) {
+            Remove-Tree -Path $incDir -Reason ("incremental cache {0:N1} GB over {1} GB cap" -f ($bytes / 1GB), $IncrementalMaxSizeGB)
+        } else {
+            "  ok  {0,7:N2} GB  {1}" -f ($bytes / 1GB), $incDir | Write-Host
+        }
+    }
 }
 
 # ── 7. cargo-sweep the main targets (best-effort) ──
