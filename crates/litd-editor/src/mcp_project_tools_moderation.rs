@@ -61,6 +61,24 @@ pub(super) fn manage_moderation_safety(
 ) -> Result<McpProjectToolCallReadback, EngineError> {
     validate_mutating_route(&route, READ_PROJECT_TOOL)?;
     let args: ModerationSafetyArgs = parse_args(&route.tool_name, arguments)?;
+    // #1518: confine every tool-supplied path to the project root before any fs effect.
+    crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths(&[
+        ("state_path", std::path::Path::new(&args.state_path)),
+        ("ledger_path", std::path::Path::new(&args.ledger_path)),
+        (
+            "moderation_state_path",
+            std::path::Path::new(&args.moderation_state_path),
+        ),
+        (
+            "social_state_path",
+            std::path::Path::new(&args.social_state_path),
+        ),
+        ("catalog_path", std::path::Path::new(&args.catalog_path)),
+        (
+            "multiplayer_state_path",
+            std::path::Path::new(&args.multiplayer_state_path),
+        ),
+    ])?;
     validate_moderation_args(&args)?;
     let mut moderation_state = load_or_create_moderation_state(
         &args.moderation_state_path,

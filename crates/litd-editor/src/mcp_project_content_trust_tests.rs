@@ -17,6 +17,7 @@ use crate::{
 
 #[test]
 fn issue1317_content_trust_dispatch_persists_real_aster_rows() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (fsv_run, root) =
         crate::fsv_support::artifact_dir("issue1317_content_trust_dispatch", "manual").unwrap();
     let work = root.join("workspace");
@@ -223,6 +224,60 @@ impl Paths {
             aster_dir: root.join("content-trust-aster"),
         }
     }
+}
+
+#[test]
+fn issue1518_content_trust_rejects_out_of_root_paths_without_writing() {
+    // #1518 confinement close gate for the mcp_project_tools sub-tools (content_trust
+    // representative): a poisoned state_path (absolute-escape) and a ..-traversal
+    // trust_aster_dir are both rejected before any fs effect, leaving the filesystem
+    // untouched.
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
+    let (_run, root) =
+        crate::fsv_support::artifact_dir("issue1518_content_trust", "confine").unwrap();
+    let work = root.join("workspace");
+    clean_dir(&work);
+    let paths = Paths::new(&work);
+
+    // --- EDGE 1: absolute state_path OUTSIDE the workspace root ---
+    let escape_dir = std::env::temp_dir().join(format!("litd-issue1518-ct-{}", std::process::id()));
+    if escape_dir.exists() {
+        fs::remove_dir_all(&escape_dir).ok();
+    }
+    let mut poisoned = args_value(
+        &paths,
+        "issue1518-escape",
+        "issue1518-ledger",
+        trusted_import(),
+    );
+    poisoned["state_path"] = json!(escape_dir.join("project-state.json").display().to_string());
+    let e1 = call_mcp_project_tool(CONTENT_TRUST_TOOL, poisoned)
+        .unwrap_err()
+        .to_string();
+    println!("issue1518 content_trust absolute-escape rejected: {e1}");
+    assert!(
+        e1.contains("outside the project root"),
+        "expected outside-root rejection, got: {e1}"
+    );
+    assert!(!escape_dir.exists());
+
+    // --- EDGE 2: ..-traversal trust_aster_dir ---
+    let mut poisoned2 = args_value(
+        &paths,
+        "issue1518-traversal",
+        "issue1518-ledger",
+        trusted_import(),
+    );
+    poisoned2["trust_aster_dir"] = json!("ct/../../litd-issue1518-ct-traversal");
+    let e2 = call_mcp_project_tool(CONTENT_TRUST_TOOL, poisoned2)
+        .unwrap_err()
+        .to_string();
+    println!("issue1518 content_trust traversal rejected: {e2}");
+    assert!(
+        e2.contains("parent-directory"),
+        "expected traversal rejection, got: {e2}"
+    );
+    assert!(!std::path::Path::new("../litd-issue1518-ct-traversal").exists());
 }
 
 fn args_value(

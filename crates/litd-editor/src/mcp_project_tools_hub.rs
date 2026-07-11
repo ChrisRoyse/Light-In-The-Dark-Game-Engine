@@ -44,6 +44,17 @@ pub(super) fn open_hub_launcher(
 ) -> Result<McpProjectToolCallReadback, EngineError> {
     validate_mutating_route(&route, READ_PROJECT_TOOL)?;
     let args: HubLauncherArgs = parse_args(&route.tool_name, arguments)?;
+    // #1518: confine every tool-supplied path to the project root before any fs effect.
+    crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths(&[
+        ("state_path", std::path::Path::new(&args.state_path)),
+        ("ledger_path", std::path::Path::new(&args.ledger_path)),
+        ("catalog_path", std::path::Path::new(&args.catalog_path)),
+        (
+            "install_manifest_path",
+            std::path::Path::new(&args.install_manifest_path),
+        ),
+        ("hub_state_path", std::path::Path::new(&args.hub_state_path)),
+    ])?;
     validate_hub_args(&args)?;
 
     let catalog = read_publish_catalog(&args.catalog_path)?.catalog;

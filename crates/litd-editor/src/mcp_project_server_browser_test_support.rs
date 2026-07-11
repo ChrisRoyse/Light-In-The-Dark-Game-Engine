@@ -37,6 +37,7 @@ pub(crate) fn prepare_browser_fixture(
     start_servers: bool,
     invite: bool,
 ) -> BrowserPaths {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let base = prepare_multiplayer_fixture_for_issue("issue1042_server_browser", label);
     create_host(&base);
     create_friend(&base);

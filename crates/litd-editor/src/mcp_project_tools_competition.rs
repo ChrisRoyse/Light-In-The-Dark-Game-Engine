@@ -46,6 +46,30 @@ pub(super) fn manage_leaderboards_reviews(
 ) -> Result<McpProjectToolCallReadback, EngineError> {
     validate_mutating_route(&route, READ_PROJECT_TOOL)?;
     let args: RankingsReviewsArgs = parse_args(&route.tool_name, arguments)?;
+    // #1518: confine every filesystem-sink path to the project root before any fs effect.
+    // score_proof_path IS confined (when present): submit_score does fs::read(score_proof_path),
+    // so a poisoned value would be an arbitrary out-of-root file-read primitive.
+    let mut confined: Vec<(&str, &std::path::Path)> = vec![
+        ("state_path", std::path::Path::new(&args.state_path)),
+        ("ledger_path", std::path::Path::new(&args.ledger_path)),
+        (
+            "rankings_state_path",
+            std::path::Path::new(&args.rankings_state_path),
+        ),
+        ("catalog_path", std::path::Path::new(&args.catalog_path)),
+        (
+            "install_manifest_path",
+            std::path::Path::new(&args.install_manifest_path),
+        ),
+        (
+            "social_state_path",
+            std::path::Path::new(&args.social_state_path),
+        ),
+    ];
+    if let Some(p) = args.score_proof_path.as_deref() {
+        confined.push(("score_proof_path", std::path::Path::new(p)));
+    }
+    crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths(&confined)?;
     validate_rankings_args(&args)?;
     let mut rankings_state = load_or_create_rankings_reviews_state(
         &args.rankings_state_path,

@@ -55,6 +55,19 @@ pub(super) fn run_content_trust_gate(
 ) -> Result<McpProjectToolCallReadback, EngineError> {
     validate_mutating_route(&route, READ_CONTENT_TRUST_TOOL)?;
     let args: ContentTrustToolArgs = parse_args(&route.tool_name, arguments)?;
+    // #1518: confine every tool-supplied path to the project root before any fs effect.
+    crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths(&[
+        ("state_path", std::path::Path::new(&args.state_path)),
+        ("ledger_path", std::path::Path::new(&args.ledger_path)),
+        (
+            "trust_state_path",
+            std::path::Path::new(&args.trust_state_path),
+        ),
+        (
+            "trust_aster_dir",
+            std::path::Path::new(&args.trust_aster_dir),
+        ),
+    ])?;
     validate_content_trust_args(&args)?;
 
     let decision = evaluate_content_trust(&args.import, &args.policy)?;
@@ -132,6 +145,11 @@ pub(super) fn read_content_trust_gate(
         ));
     }
     let args: ReadContentTrustArgs = parse_args(&route.tool_name, arguments)?;
+    // #1518: confine every read path to the project root before reading from disk.
+    crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths(&[
+        ("state_path", Path::new(&args.state_path)),
+        ("trust_aster_dir", Path::new(&args.trust_aster_dir)),
+    ])?;
     validate_path("trust_aster_dir", Path::new(&args.trust_aster_dir))?;
     let state_readback = read_mcp_project_state(&args.state_path)?;
     let readback =

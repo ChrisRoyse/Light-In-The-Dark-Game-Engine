@@ -45,6 +45,24 @@ pub(super) fn manage_social_graph(
 ) -> Result<McpProjectToolCallReadback, EngineError> {
     validate_mutating_route(&route, READ_PROJECT_TOOL)?;
     let args: SocialGraphArgs = parse_args(&route.tool_name, arguments)?;
+    // #1518: confine the filesystem-sink paths to the project root before any fs effect.
+    // NOTE: avatar_asset_path and connect_path are deliberately NOT confined — they are not
+    // filesystem sinks in this handler. `connect_path` is a network lobby connect string
+    // (e.g. "/lobby/lobby.social") and `avatar_asset_path` is a stored avatar reference; both
+    // are persisted as opaque strings, never opened/read/written here, so confining them
+    // would wrongly reject legitimate non-filesystem values.
+    crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths(&[
+        ("state_path", std::path::Path::new(&args.state_path)),
+        ("ledger_path", std::path::Path::new(&args.ledger_path)),
+        (
+            "social_state_path",
+            std::path::Path::new(&args.social_state_path),
+        ),
+        (
+            "multiplayer_state_path",
+            std::path::Path::new(&args.multiplayer_state_path),
+        ),
+    ])?;
     validate_social_args(&args)?;
     let mut social_state = load_or_create_social_graph_state(
         &args.social_state_path,

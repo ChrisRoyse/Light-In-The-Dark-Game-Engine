@@ -41,6 +41,27 @@ pub(super) fn manage_server_browser(
 ) -> Result<McpProjectToolCallReadback, EngineError> {
     validate_mutating_route(&route, READ_PROJECT_TOOL)?;
     let args: ServerBrowserArgs = parse_args(&route.tool_name, arguments)?;
+    // #1518: confine every tool-supplied path to the project root before any fs effect.
+    crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths(&[
+        ("state_path", std::path::Path::new(&args.state_path)),
+        ("ledger_path", std::path::Path::new(&args.ledger_path)),
+        (
+            "server_browser_state_path",
+            std::path::Path::new(&args.server_browser_state_path),
+        ),
+        (
+            "multiplayer_state_path",
+            std::path::Path::new(&args.multiplayer_state_path),
+        ),
+        (
+            "moderation_state_path",
+            std::path::Path::new(&args.moderation_state_path),
+        ),
+        (
+            "social_state_path",
+            std::path::Path::new(&args.social_state_path),
+        ),
+    ])?;
     validate_server_browser_args(&args)?;
 
     let mut browser_state = load_or_create_server_browser_state(

@@ -39,6 +39,7 @@ const PNG_1X1_RGBA: &[u8] = &[
 
 #[test]
 fn issue1490_publish_commits_catalog_last_cross_store_atomicity_fsv() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (run, root) = artifact_dir("issue1490_publish_atomicity", "stores").unwrap();
     let state_path = root.join("project-state-aster");
     let ledger_path = root.join("project-ledger-aster");

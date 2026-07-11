@@ -9,6 +9,7 @@ use litd_editor::content_trust::{
 use serde_json::json;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    litd_editor::fsv_support::ensure_project_root_env();
     litd_engine::init_logging();
     let (fsv_run, output_path) = litd_editor::fsv_support::artifact_path_from_env(
         "LITD_CONTENT_TRUST_FSV",

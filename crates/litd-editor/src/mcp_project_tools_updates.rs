@@ -43,6 +43,24 @@ pub(super) fn manage_game_updates(
 ) -> Result<McpProjectToolCallReadback, EngineError> {
     validate_mutating_route(&route, READ_PROJECT_TOOL)?;
     let args: GameUpdatesArgs = parse_args(&route.tool_name, arguments)?;
+    // #1518: confine every tool-supplied path to the project root before any fs effect.
+    crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths(&[
+        ("state_path", std::path::Path::new(&args.state_path)),
+        ("ledger_path", std::path::Path::new(&args.ledger_path)),
+        (
+            "updates_state_path",
+            std::path::Path::new(&args.updates_state_path),
+        ),
+        ("catalog_path", std::path::Path::new(&args.catalog_path)),
+        (
+            "install_manifest_path",
+            std::path::Path::new(&args.install_manifest_path),
+        ),
+        (
+            "social_state_path",
+            std::path::Path::new(&args.social_state_path),
+        ),
+    ])?;
     validate_update_args(&args)?;
     let mut updates_state = load_or_create_game_updates_state(
         &args.updates_state_path,

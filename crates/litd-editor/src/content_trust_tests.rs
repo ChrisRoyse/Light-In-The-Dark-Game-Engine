@@ -182,5 +182,6 @@ fn trusted_import(import_id: &str) -> SharedContentImport {
 }
 
 fn test_root(label: &str) -> PathBuf {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     crate::test_scratch::issue_scratch_dir("issue1208", label)
 }
