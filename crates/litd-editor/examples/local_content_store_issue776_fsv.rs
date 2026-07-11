@@ -26,6 +26,7 @@ const PNG_1X1_RGBA: &[u8] = &[
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
+    litd_editor::fsv_support::ensure_project_root_env();
     let (run, root) = litd_editor::fsv_support::artifact_dir_from_env(
         "LITD_ISSUE776_FSV_ROOT",
         "issue776_local_content_store",

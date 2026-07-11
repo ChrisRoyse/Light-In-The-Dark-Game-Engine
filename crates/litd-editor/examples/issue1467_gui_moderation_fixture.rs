@@ -42,6 +42,7 @@ struct FixturePaths {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
+    litd_editor::fsv_support::ensure_project_root_env();
     let paths = prepare_fixture()?;
     let content_address = read_publish_catalog(&paths.catalog_path)?.catalog.entries[0]
         .content_address

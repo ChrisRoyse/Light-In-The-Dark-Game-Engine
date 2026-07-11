@@ -3,6 +3,7 @@ use std::{collections::BTreeSet, path::Path};
 use litd_engine::EngineError;
 
 use crate::history::stable_fingerprint;
+use crate::mcp_project_tools::mcp_project_tools_validation::{confine_path, resolve_project_root};
 
 use super::super::computer_opponents_types::{
     COMPUTER_OPPONENT_ISSUE, COMPUTER_OPPONENT_LEDGER_SCHEMA, ComputerOpponentAuthoringArgs,
@@ -17,6 +18,12 @@ pub(crate) fn validate_authoring_args(
 ) -> Result<(), EngineError> {
     validate_path("state_path", &args.state_path)?;
     validate_path("ledger_dir", &args.ledger_dir)?;
+    // Confine tool-supplied paths within the trusted project root before any fs effect
+    // (#1518): authoring writes `state_path` and a ledger under `ledger_dir`, both from
+    // arguments. Same policy as `confine_delivery_paths`.
+    let project_root = resolve_project_root()?;
+    confine_path("state_path", &args.state_path, &project_root)?;
+    confine_path("ledger_dir", &args.ledger_dir, &project_root)?;
     validate_id("state_id", &args.state_id)?;
     validate_id("requested_by", &args.requested_by)?;
     validate_opponents(&args.opponents)
@@ -27,6 +34,12 @@ pub(crate) fn validate_runtime_args(args: &ComputerOpponentRuntimeArgs) -> Resul
     validate_path("state_path", &args.state_path)?;
     validate_path("controller_run_path", &args.controller_run_path)?;
     validate_path("ledger_path", &args.ledger_path)?;
+    // Confine tool-supplied paths within the trusted project root before any fs effect
+    // (#1518): runtime reads `state_path` and writes `controller_run_path` + `ledger_path`.
+    let project_root = resolve_project_root()?;
+    confine_path("state_path", &args.state_path, &project_root)?;
+    confine_path("controller_run_path", &args.controller_run_path, &project_root)?;
+    confine_path("ledger_path", &args.ledger_path, &project_root)?;
     validate_opponents(&args.opponents)?;
     if args.objects.is_empty() {
         return Err(invalid_opponent(

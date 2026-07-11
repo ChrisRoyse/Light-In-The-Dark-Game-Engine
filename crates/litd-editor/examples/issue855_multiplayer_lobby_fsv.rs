@@ -17,6 +17,7 @@ use support::{
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
+    litd_editor::fsv_support::ensure_project_root_env();
     let run_root = run_root()?;
     fs::create_dir_all(&run_root)?;
     let paths = prepare_fixture(&run_root)?;

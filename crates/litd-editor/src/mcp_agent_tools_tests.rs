@@ -362,6 +362,11 @@ fn state(state_path: &Path, ledger_path: &Path) -> Value {
 }
 
 fn reset_root(root: &Path) {
+    // Agent MCP handlers now confine every tool-supplied path within LITD_EDITOR_PROJECT_ROOT
+    // (#1518). Fixtures write under the workspace `target/fsv/` tree, which lives inside the
+    // workspace root, so pointing the confinement root at the workspace admits every fixture
+    // while the rejection path is proven separately by the confinement FSV harness.
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     if root.exists() {
         fs::remove_dir_all(root).unwrap();
     }

@@ -7,7 +7,7 @@ use crate::mcp_tools::McpDomainTool;
 use super::{
     AgentAuthoringVisualBinding, AgentBinding, AgentPromptModel, AgentWardEnvelope,
     AuthorAgentArgs, McpAgentToolCallOutput, WardBehaviorEnvelope, WardPhysicsEnvelope,
-    WardVisualEnvelope, invalid_mcp_agent,
+    WardVisualEnvelope, confine_agent_paths, invalid_mcp_agent,
     mcp_agent_tools_store::{
         McpAgentToolRecord, load_or_create_mcp_agent_state, write_mcp_agent_state,
         write_mcp_agent_tool_ledger,
@@ -30,6 +30,7 @@ pub(super) fn author_agent(
     validate_mutating_route(&route)?;
     let args: AuthorAgentArgs = parse_args(tool_name, arguments)?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
+    confine_agent_paths(&args.state_path, Some(&args.ledger_path))?;
     let model_id = model_for_tier(&args.model_tier)?;
     let suffix = agent_suffix(&args.agent_id)?;
     let binding = AgentBinding {

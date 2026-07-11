@@ -27,6 +27,7 @@ use issue788_agent_replay_world::write_world_source;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
+    litd_editor::fsv_support::ensure_project_root_env();
     let run = begin_issue_run("issue788_agent_replay")?;
     let root = run.run_dir();
     let world_path = run.artifact_path("world-source-of-truth.json")?;

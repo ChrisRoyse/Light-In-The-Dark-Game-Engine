@@ -78,6 +78,7 @@ fn bind_agent(
     let args: BindAgentArgs = parse_args(BIND_AGENT_TOOL, arguments)?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     validate_binding(&args.binding)?;
+    confine_agent_paths(&args.state_path, Some(&args.ledger_path))?;
     let mut state = load_or_create_mcp_agent_state(&args.state_path, &args.state_id)?;
     if state
         .bindings
@@ -115,6 +116,7 @@ fn set_prompt_model(
     validate_mutating_route(&route)?;
     let args: SetPromptModelArgs = parse_args(SET_PROMPT_MODEL_TOOL, arguments)?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
+    confine_agent_paths(&args.state_path, Some(&args.ledger_path))?;
     let mut state = load_or_create_mcp_agent_state(&args.state_path, &args.state_id)?;
     validate_prompt_model(&state, &args.prompt_model)?;
     upsert_by(
@@ -143,6 +145,7 @@ fn set_ward_envelope(
     validate_mutating_route(&route)?;
     let args: SetWardEnvelopeArgs = parse_args(SET_WARD_ENVELOPE_TOOL, arguments)?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
+    confine_agent_paths(&args.state_path, Some(&args.ledger_path))?;
     let mut state = load_or_create_mcp_agent_state(&args.state_path, &args.state_id)?;
     validate_ward_envelope(&state, &args.envelope)?;
     upsert_by(
@@ -169,6 +172,7 @@ fn read_agents(
     arguments: Value,
 ) -> Result<McpAgentToolCallOutput, EngineError> {
     let args: ReadAgentsArgs = parse_args(READ_AGENTS_TOOL, arguments)?;
+    confine_agent_paths(&args.state_path, None)?;
     let state_readback = read_mcp_agent_state(&args.state_path)?;
     Ok(output(
         route,
@@ -284,6 +288,26 @@ fn parse_args<T: DeserializeOwned>(tool_name: &str, value: Value) -> Result<T, E
             format!("decode arguments for {tool_name}: {error}"),
         )
     })
+}
+
+/// Confine the tool-supplied `state_path` (and optional `ledger_path`) within the trusted
+/// project root BEFORE any filesystem effect (#1518). Every agent MCP handler takes these
+/// paths straight from arguments and then reads/writes them via the store; without this
+/// gate a poisoned request turns the agent tools into an arbitrary read/write primitive
+/// outside the project directory. Same policy as `confine_delivery_paths` (#1487).
+pub(super) fn confine_agent_paths(
+    state_path: &Path,
+    ledger_path: Option<&Path>,
+) -> Result<(), EngineError> {
+    use crate::mcp_project_tools::mcp_project_tools_validation::{
+        confine_path, resolve_project_root,
+    };
+    let project_root = resolve_project_root()?;
+    confine_path("state_path", state_path, &project_root)?;
+    if let Some(ledger_path) = ledger_path {
+        confine_path("ledger_path", ledger_path, &project_root)?;
+    }
+    Ok(())
 }
 
 pub(super) fn invalid_mcp_agent(

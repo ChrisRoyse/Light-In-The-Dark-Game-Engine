@@ -47,7 +47,7 @@ mod mcp_project_tools_types;
 #[path = "mcp_project_tools_updates.rs"]
 mod mcp_project_tools_updates;
 #[path = "mcp_project_tools_validation.rs"]
-mod mcp_project_tools_validation;
+pub(crate) mod mcp_project_tools_validation;
 
 // Test-only: let delivery/social fixtures set the confinement root (#1487) via a
 // stable path without reaching into the private validation submodule.

@@ -22,6 +22,7 @@ use issue784_agent_object_binding_support::{
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
+    litd_editor::fsv_support::ensure_project_root_env();
     let run = begin_issue_run("issue784_agent_object_binding")?;
     let root = run.run_dir();
     let state_path = root.join("agent-state-aster");

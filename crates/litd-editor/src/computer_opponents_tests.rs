@@ -10,6 +10,7 @@ use super::*;
 
 #[test]
 fn computer_opponent_authors_and_lowers_chase_order() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let run = begin_issue_run("issue852_computer_opponents_unit").unwrap();
     let root = run.run_dir();
     let state_path = root.join("agent-state-aster");
@@ -67,6 +68,7 @@ fn computer_opponent_authors_and_lowers_chase_order() {
 
 #[test]
 fn duplicate_computer_player_fails_loud_before_write() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let run = begin_issue_run("issue852_computer_opponents_duplicate").unwrap();
     let root = run.run_dir();
     let mut opponents = vec![

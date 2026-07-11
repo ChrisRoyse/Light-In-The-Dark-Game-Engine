@@ -16,6 +16,7 @@ use issue852_computer_opponents_support::{
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
+    litd_editor::fsv_support::ensure_project_root_env();
     let run = begin_issue_run("issue852_computer_opponents")?;
     let root = run.run_dir();
     let state_path = root.join("computer-agent-state-aster");

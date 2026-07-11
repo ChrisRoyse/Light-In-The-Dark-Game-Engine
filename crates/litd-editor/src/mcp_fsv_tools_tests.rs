@@ -462,6 +462,10 @@ fn test_root(label: &str) -> PathBuf {
 }
 
 fn reset_root(path: &Path) {
+    // write_artifacts drives BIND_AGENT_TOOL, which now confines tool-supplied paths within
+    // LITD_EDITOR_PROJECT_ROOT (#1518). Fixtures live under the workspace `target/fsv/` tree,
+    // so point the confinement root at the workspace root.
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     if path.exists() {
         fs::remove_dir_all(path).unwrap();
     }

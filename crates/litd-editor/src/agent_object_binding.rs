@@ -23,6 +23,7 @@ use crate::{
         AgentBinding, AgentWardEnvelope, MCP_AGENT_STATE_SCHEMA,
         mcp_agent_tools_store::McpAgentState, read_mcp_agent_state,
     },
+    mcp_project_tools::mcp_project_tools_validation::{confine_path, resolve_project_root},
 };
 
 #[path = "agent_object_binding_types.rs"]
@@ -352,6 +353,15 @@ fn validate_args(args: &AgentObjectBindingRunArgs) -> Result<(), EngineError> {
     validate_path("state_path", &args.state_path)?;
     validate_path("controller_run_path", &args.controller_run_path)?;
     validate_path("ledger_path", &args.ledger_path)?;
+    // Confine every tool-supplied path within the trusted project root BEFORE any fs
+    // effect (#1518). `lower_bound_agent_orders` reads `state_path` and writes
+    // `controller_run_path` + `ledger_path`, all taken straight from arguments; without
+    // this gate a poisoned run turns the binding tool into an arbitrary read/write
+    // primitive outside the project directory. Same policy as `confine_delivery_paths`.
+    let project_root = resolve_project_root()?;
+    confine_path("state_path", &args.state_path, &project_root)?;
+    confine_path("controller_run_path", &args.controller_run_path, &project_root)?;
+    confine_path("ledger_path", &args.ledger_path, &project_root)?;
     if args.path_max_expansions == 0 {
         return Err(invalid_binding(
             "path_max_expansions",

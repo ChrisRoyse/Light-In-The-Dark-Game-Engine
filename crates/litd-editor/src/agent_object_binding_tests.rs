@@ -30,6 +30,7 @@ use crate::{
 
 #[test]
 fn agent_object_binding_lowers_from_persisted_state_and_ledgers() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let run = begin_issue_run("issue784_agent_object_binding_unit").unwrap();
     let root = run.run_dir();
     let state_path = root.join("agent-state-aster");
@@ -70,6 +71,7 @@ fn agent_object_binding_lowers_from_persisted_state_and_ledgers() {
 
 #[test]
 fn agent_object_binding_edges_fail_loud() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let run = begin_issue_run("issue784_agent_object_binding_edges").unwrap();
     let root = run.run_dir();
     let state_path = root.join("agent-state-aster");
