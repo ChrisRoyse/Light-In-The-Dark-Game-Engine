@@ -61,6 +61,63 @@ fn issue1158_deliver_litdgame_source_of_truth_fsv() {
     assert!(installed_record.runtime_lock_verified);
     assert!(installed_record.world_hash_matches);
 
+    // #1513 regression guard: the delivery fixture assigns a real asset-vault FBX to the
+    // unit, so the published package declares assets. Prove the self-contained pipeline
+    // actually bundled and materialized those bytes rather than silently shipping a
+    // manifest-only package (which would still pass every assertion above).
+    let package: Value = serde_json::from_slice(&package_bytes).unwrap();
+    let declared_assets = package["assets"].as_array().cloned().unwrap_or_default();
+    assert!(
+        !declared_assets.is_empty(),
+        "fixture must declare at least one asset to exercise #1513 bundling"
+    );
+    let declared_bytes: u64 = declared_assets
+        .iter()
+        .map(|asset| asset["source_bytes"].as_u64().unwrap())
+        .sum();
+    assert_eq!(
+        delivered_record.bundled_asset_count,
+        declared_assets.len(),
+        "every declared asset must be bundled into the delivery store"
+    );
+    assert_eq!(delivered_record.bundled_asset_bytes as u64, declared_bytes);
+    assert_eq!(
+        installed_record.materialized_asset_count,
+        declared_assets.len(),
+        "every declared asset must be materialized co-located with the install"
+    );
+    assert!(
+        installed_record.asset_bytes_verified,
+        "#1513: installed package must be byte-verified self-contained"
+    );
+
+    // Full state verification against reality: each declared asset's bytes physically
+    // exist co-located under the install dir and hash to the declared source_sha256.
+    let install_dir = Path::new(&installed_record.installed_package_path)
+        .parent()
+        .unwrap();
+    for asset in &declared_assets {
+        let rel = asset["source_relative_path"].as_str().unwrap();
+        let declared_sha = asset["source_sha256"].as_str().unwrap();
+        let declared_len = asset["source_bytes"].as_u64().unwrap();
+        let materialized = install_dir.join(rel);
+        let bytes = fs::read(&materialized).unwrap_or_else(|error| {
+            panic!(
+                "#1513: declared asset {} not materialized co-located at {}: {error}",
+                rel,
+                materialized.display()
+            )
+        });
+        assert_eq!(bytes.len() as u64, declared_len, "materialized {rel} byte count");
+        assert_eq!(sha256_hex(&bytes), declared_sha, "materialized {rel} sha256");
+        println!(
+            "issue1513 co-located asset {} bytes={} sha256={} VERIFIED",
+            rel,
+            bytes.len(),
+            declared_sha
+        );
+    }
+
     let after = delivery_summary(&paths, &package_sha256);
     println!(
         "issue1158 delivery after {}",

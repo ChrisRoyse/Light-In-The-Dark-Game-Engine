@@ -172,10 +172,13 @@ pub fn validate_installed_record(record: &InstalledGameRecord) -> Result<(), Eng
         || record.lock_in_policy != LITD_LOCK_IN_POLICY
         || !record.world_hash_matches
         || !record.runtime_lock_verified
+        // #1513: an installed package must be self-contained — every declared asset byte
+        // materialized co-located and verified (true for a zero-asset package).
+        || !record.asset_bytes_verified
     {
         return Err(delivery_error(
             "install.record",
-            "installed package digest, bytes, or runtime readback are invalid",
+            "installed package digest, bytes, runtime readback, or asset-byte verification are invalid",
         ));
     }
     validate_single_line("install.project_id", &record.project_id)?;

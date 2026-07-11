@@ -1,9 +1,13 @@
 use std::{fs, io::Write, path::Path, process};
 
 use litd_engine::EngineError;
+use litd_engine::game_package::load_runtime_locked_package;
 use litd_hash::sha256_hex;
 
-use crate::quick_share::{LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID, load_quick_share_package};
+use crate::asset_vault::AssetVaultCatalog;
+use crate::quick_share::{
+    LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID, load_quick_share_package, parse_quick_share_package,
+};
 
 use super::super::mcp_project_aster_store::{
     AsterJsonSpec, read_json_record, read_json_record_optional, write_json_record,
@@ -211,6 +215,115 @@ pub fn write_or_verify_blob(
     })
 }
 
+/// #1513: bundle each declared asset's real bytes into the content-addressed blob store so
+/// an installed package can be materialized self-contained. The bytes are read from the
+/// editor asset vault (the content-addressed source of truth), re-verified against the
+/// package's declared `source_sha256`/`source_bytes`, and stored keyed by `source_sha256`
+/// (dedup). Any missing vault record, provenance mismatch, or byte mismatch fails loud — no
+/// fallback that ships an unverifiable package. Returns (asset count, total declared bytes).
+pub(crate) fn bundle_delivery_assets(
+    blob_root: &Path,
+    package_bytes: &[u8],
+) -> Result<(usize, usize), EngineError> {
+    let package = parse_quick_share_package(package_bytes)?;
+    if package.assets.is_empty() {
+        return Ok((0, 0));
+    }
+    let vault = AssetVaultCatalog::load_default_cached()?;
+    let mut count = 0_usize;
+    let mut total_bytes = 0_usize;
+    for asset in &package.assets {
+        let record = vault
+            .records()
+            .iter()
+            .find(|record| record.relative_path == asset.source_relative_path)
+            .ok_or_else(|| {
+                delivery_error(
+                    "bundle.asset.vault_record",
+                    format!(
+                        "declared asset {} ({}) has no asset-vault record to bundle",
+                        asset.product_id, asset.source_relative_path
+                    ),
+                )
+            })?;
+        if record.sha256 != asset.source_sha256 || record.bytes_on_disk != asset.source_bytes {
+            return Err(delivery_error(
+                "bundle.asset.provenance",
+                format!(
+                    "asset {} vault provenance sha256={} bytes={} does not match declared sha256={} bytes={}",
+                    asset.product_id,
+                    record.sha256,
+                    record.bytes_on_disk,
+                    asset.source_sha256,
+                    asset.source_bytes
+                ),
+            ));
+        }
+        let bytes = fs::read(&record.absolute_path).map_err(|error| {
+            delivery_error(
+                "bundle.asset.read",
+                format!("read {}: {error}", record.absolute_path.display()),
+            )
+        })?;
+        if bytes.len() as u64 != asset.source_bytes || sha256_hex(&bytes) != asset.source_sha256 {
+            return Err(delivery_error(
+                "bundle.asset.bytes",
+                format!(
+                    "asset {} bytes at {} do not match declared sha256/bytes",
+                    asset.product_id,
+                    record.absolute_path.display()
+                ),
+            ));
+        }
+        write_or_verify_blob(blob_root, &asset.source_sha256, &bytes)?;
+        count += 1;
+        total_bytes += bytes.len();
+    }
+    Ok((count, total_bytes))
+}
+
+/// #1513: materialize each declared asset's bundled bytes co-located with the installed
+/// package (at `source_relative_path` under the install dir), reading from the
+/// content-addressed blob store and re-verifying against `source_sha256`/`source_bytes`
+/// before and after the atomic write. This makes the installed package self-contained so
+/// the runtime's own `verify_package_assets` can byte-verify it and fail loud on tampering.
+/// Returns the number of asset payloads materialized.
+fn materialize_installed_assets(
+    blob_root: &Path,
+    install_dir: &Path,
+    package_bytes: &[u8],
+) -> Result<usize, EngineError> {
+    let package = parse_quick_share_package(package_bytes)?;
+    let mut count = 0_usize;
+    for asset in &package.assets {
+        let blob_rel = blob_relative_path(&asset.source_sha256)?;
+        let blob_path = blob_root.join(&blob_rel);
+        let bytes = fs::read(&blob_path).map_err(|error| {
+            delivery_error(
+                "install.asset.blob_read",
+                format!(
+                    "read bundled asset blob {} for {}: {error}",
+                    blob_path.display(),
+                    asset.product_id
+                ),
+            )
+        })?;
+        if bytes.len() as u64 != asset.source_bytes || sha256_hex(&bytes) != asset.source_sha256 {
+            return Err(delivery_error(
+                "install.asset.blob_bytes",
+                format!(
+                    "bundled asset blob for {} does not match declared sha256/bytes",
+                    asset.product_id
+                ),
+            ));
+        }
+        let dest = install_dir.join(&asset.source_relative_path);
+        write_bytes_replace(&dest, &bytes, "install_asset")?;
+        count += 1;
+    }
+    Ok(count)
+}
+
 pub fn install_litdgame_from_blob(
     args: &DeliverLitdGameArgs,
     delivered: &DeliveredGameRecord,
@@ -241,6 +354,36 @@ pub fn install_litdgame_from_blob(
         delivered.package_bytes,
         &delivered.package_sha256,
     )?;
+    // #1513: materialize the bundled asset bytes co-located with the installed package so it
+    // is self-contained, then independently load it through the runtime verifier and REQUIRE
+    // every declared asset byte to be present and verified. A package that cannot be made
+    // self-contained (a missing/mismatched bundled asset) fails the install loud rather than
+    // installing an unverifiable game.
+    let install_dir = install_path.parent().ok_or_else(|| {
+        delivery_error(
+            "install.dir",
+            format!("{} has no parent directory", install_path.display()),
+        )
+    })?;
+    let materialized_asset_count = materialize_installed_assets(
+        Path::new(&args.blob_root_path),
+        install_dir,
+        &installed_bytes,
+    )?;
+    let verified =
+        load_runtime_locked_package(&install_path, "mcp.project.delivery.install_asset_verify")?;
+    let asset_bytes_verified = verified.assets.is_empty() || verified.asset_bytes_verified;
+    if !asset_bytes_verified {
+        return Err(delivery_error(
+            "install.asset_bytes_verified",
+            format!(
+                "installed package {} declares {} assets but is not byte-verified after materializing {} — refusing to install an unverifiable game",
+                install_path.display(),
+                verified.assets.len(),
+                materialized_asset_count
+            ),
+        ));
+    }
     let client = load_quick_share_package(
         &install_path,
         LITD_RUNTIME_ID,
@@ -260,6 +403,8 @@ pub fn install_litdgame_from_blob(
         world_hash_matches: client.world_hash_matches,
         runtime_lock_verified: client.runtime_lock_verified,
         installed_by: args.installed_by.clone(),
+        asset_bytes_verified,
+        materialized_asset_count,
     };
     validate_installed_record(&record)?;
     Ok(record)

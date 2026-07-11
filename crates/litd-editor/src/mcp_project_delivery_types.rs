@@ -45,6 +45,12 @@ pub struct DeliveredGameRecord {
     pub runtime_id: String,
     pub lock_in_policy: String,
     pub delivered_by: String,
+    /// #1513: number of declared assets whose bytes were bundled (content-addressed by
+    /// `source_sha256`) into the delivery store alongside the package JSON, so an
+    /// installed package can be made self-contained and byte-verifiable.
+    pub bundled_asset_count: usize,
+    /// #1513: total declared bytes of the bundled asset payloads.
+    pub bundled_asset_bytes: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,6 +68,12 @@ pub struct InstalledGameRecord {
     pub world_hash_matches: bool,
     pub runtime_lock_verified: bool,
     pub installed_by: String,
+    /// #1513: every declared asset's bytes were materialized co-located with the
+    /// installed package and verified against its `source_sha256` at load. When true the
+    /// installed package is self-contained and byte-integrity-verified.
+    pub asset_bytes_verified: bool,
+    /// #1513: number of declared asset byte payloads materialized next to the package.
+    pub materialized_asset_count: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

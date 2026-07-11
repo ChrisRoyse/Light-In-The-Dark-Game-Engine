@@ -231,6 +231,57 @@ fn issue1464_tampered_asset_bytes_fail_loud_and_matching_assets_verify() {
     println!("issue1464 asset_tamper fail_loud error={error}");
 }
 
+#[test]
+fn issue1513_declared_asset_without_colocated_bytes_is_not_byte_verified() {
+    let root = test_root("asset-gate-1513");
+    fs::create_dir_all(&root).unwrap();
+    let path = root.join("missing-asset.litdgame.json");
+
+    // Declare an asset but DO NOT write its co-located bytes — this models the pre-#1513
+    // installed package that ships a manifest only. The load is not an error (the bytes
+    // may simply not be co-located), but the package is NOT byte-verified. A self-contained
+    // install (#1513) MUST materialize these bytes and refuse to finish if it cannot, so
+    // that this readback state can never be trusted as a verified installed package.
+    let asset_bytes = b"issue1513 declared-but-unshipped asset payload".to_vec();
+    let asset = RuntimePackageAssetRef {
+        product_id: "litd.asset.issue1513.gate".to_string(),
+        source_relative_path: "assets/issue1513/gate.bin".to_string(),
+        source_sha256: litd_hash::sha256_hex(&asset_bytes),
+        source_bytes: asset_bytes.len() as u64,
+    };
+    let package =
+        package_value_with_assets("issue1513assetgate", LITD_RUNTIME_ID, vec![asset.clone()])
+            .unwrap();
+    fs::write(&path, serde_json::to_vec_pretty(&package).unwrap()).unwrap();
+
+    // Source of truth = the readback state: a declared-but-absent asset leaves
+    // asset_bytes_verified false.
+    let readback = load_runtime_locked_package(&path, "litd-game-cli").unwrap();
+    assert!(
+        !readback.asset_bytes_verified,
+        "a declared asset with no co-located bytes must leave asset_bytes_verified false"
+    );
+
+    // Materialize the co-located bytes (what a self-contained install does): the package
+    // becomes byte-verified. Independently re-hash the file on disk.
+    let asset_path = root.join(&asset.source_relative_path);
+    fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+    fs::write(&asset_path, &asset_bytes).unwrap();
+    assert_eq!(
+        litd_hash::sha256_hex(&fs::read(&asset_path).unwrap()),
+        asset.source_sha256
+    );
+    let readback = load_runtime_locked_package(&path, "litd-game-cli").unwrap();
+    assert!(
+        readback.asset_bytes_verified,
+        "#1513: once every declared asset byte is present and verified the package is self-contained"
+    );
+    println!(
+        "issue1513 gate: absent_bytes asset_bytes_verified=false -> materialized asset_bytes_verified={}",
+        readback.asset_bytes_verified
+    );
+}
+
 fn test_root(label: &str) -> PathBuf {
     begin_issue_run("issue1165_game_package")
         .unwrap()

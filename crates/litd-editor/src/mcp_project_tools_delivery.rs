@@ -17,7 +17,7 @@ mod mcp_project_delivery_validation;
 
 use self::{
     mcp_project_delivery_store::{
-        install_litdgame_from_blob, load_or_create_delivery_store_manifest,
+        bundle_delivery_assets, install_litdgame_from_blob, load_or_create_delivery_store_manifest,
         load_or_create_install_manifest, write_delivery_store_manifest,
         write_litdgame_install_manifest, write_or_verify_blob,
     },
@@ -122,6 +122,10 @@ pub(super) fn deliver_litdgame(
         &published.package_sha256,
         &package_bytes,
     )?;
+    // #1513: bundle the declared asset bytes (content-addressed) into the delivery store so
+    // the subsequent install can materialize a self-contained, byte-verifiable package.
+    let (bundled_asset_count, bundled_asset_bytes) =
+        bundle_delivery_assets(Path::new(&args.blob_root_path), &package_bytes)?;
     let delivered = DeliveredGameRecord {
         project_id: published.project_id.clone(),
         package_id: published.package_id.clone(),
@@ -139,6 +143,8 @@ pub(super) fn deliver_litdgame(
         runtime_id: LITD_RUNTIME_ID.to_string(),
         lock_in_policy: LITD_LOCK_IN_POLICY.to_string(),
         delivered_by: args.delivered_by.clone(),
+        bundled_asset_count,
+        bundled_asset_bytes,
     };
     validate_delivery_record(&delivered)?;
     let installed = install_litdgame_from_blob(&args, &delivered)?;
