@@ -85,8 +85,11 @@
   warnings (`-D warnings`) as a strict pre-commit gate; a full clippy cleanup to
   reach a green `-Deny` run is tracked separately.
 - Runtime environment variables are documented in `docs/env-vars.md`
-  (name → reader file → effect → default). Keep it in sync when adding an
-  `env::var` read.
+  (name → reader file → effect → default). This is enforced: `scripts/lint.ps1`
+  runs `scripts/check-env-vars.ps1`, which fails loud if any production env var
+  read in `crates/*/src` (literal `env::var` **or** a `*_ENV: &str` constant) is
+  missing from the doc. A var read only from a `*_tests.rs` file is treated as
+  test-only and needs no entry.
 - ONNX Runtime is a hard dependency for editor tests that load the real Calyx
   content panel. Before a direct `cargo test -p litd-editor --lib`, dot-source
   `scripts/Set-GameEditorCalyxRuntimeEnv.ps1`; `scripts/test-gameeditor.ps1`

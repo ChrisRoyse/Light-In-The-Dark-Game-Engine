@@ -73,6 +73,17 @@ and the action validates/fails loud accordingly.
 | `LITD_GUI_MODERATION_CONTENT_ADDRESS` | SHA-256 content address the action targets. | empty |
 | `LITD_GUI_MODERATION_EVIDENCE_TEXT` | Evidence text attached to the action. | empty |
 
+## MCP server — path confinement (security)
+
+Unlike the optional `LITD_EDITOR_*` overrides above, this is a **required** trust
+boundary for the loopback MCP deputy: it anchors path confinement so a poisoned tool
+argument cannot become an arbitrary-filesystem primitive (#1487, #1518). It fails loud
+when unset — there is deliberately no fallback.
+
+| Variable | Read by | Effect | Unset default |
+|---|---|---|---|
+| `LITD_EDITOR_PROJECT_ROOT` | `litd-editor/src/mcp_project_tools_validation.rs` (`resolve_project_root`); `litd-editor/src/bin/litd-editor-mcp-stdio.rs` | Absolute path of the trusted project root that **every** filesystem-path argument to the editor MCP tools must resolve within. Whatever launches `litd-editor-mcp-stdio` MUST set it. | **Required** for editor MCP filesystem tools — fails loud (canonicalized + must be an existing directory; no CWD/implicit fallback). |
+
 ## Calyx / ONNX Runtime
 
 | Variable | Read by | Effect | Unset default |
