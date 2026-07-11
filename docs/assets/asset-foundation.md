@@ -29,6 +29,11 @@ The asset library must support the README-grade editor and gameplay references:
 `ED06-material-assets.png`, `ED12-play-topdown.png`, `ED13-play-firstperson.png`,
 and gameplay references such as `GP01-town.png` and `GP05-dungeon.png`.
 
+> Caveat (ADR-944 / #944, #1510): `ED12-play-topdown.png` is a **legacy composite** whose
+> always-on minimap, quest trackers, and player-position marker are OBSOLETE and forbidden in
+> packaged RPG runtime (map access is diegetic/acquired). Reproduce its camera/framing/combat-HUD
+> craft ONLY — never its omniscient-navigation surfaces.
+
 The first library pass prioritizes:
 
 - game-ready environment kits for medieval/fantasy towns, ruins, dungeons,

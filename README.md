@@ -62,7 +62,7 @@ The Warcraft III World Editor was legendary because it was **opinionated and eff
 <td width="50%">
 
 ![Play — top-down](docs/readme/ED12-play-topdown.png)
-**Top-down / ARPG.** Snap into the action camera with the full game HUD.
+**Top-down / ARPG.** Snap into the action camera with the combat HUD (health/mana, action bar). Camera/framing/HUD-craft reference only — the on-screen minimap, quest trackers, and player-position marker in this legacy composite are OBSOLETE per the acquired-map doctrine (ADR-944 / #944, #800 §17) and MUST NOT ship in packaged RPG runtime; map access is diegetic and acquired.
 
 </td>
 <td width="50%">
