@@ -203,6 +203,12 @@ pub struct EditorShellRuntime {
     trigger_editor_project: litd_editor::trigger_editor::TriggerEditorProject,
     trigger_editor_selected_graph: usize,
     trigger_editor_last_action: String,
+    // #1461: the trigger panel showed a `stable graph bytes=N` label by RON-serializing the
+    // whole selected graph every frame. Memoize the byte count keyed by
+    // (trigger_editor_generation, trigger_editor_selected_graph); the generation is bumped by
+    // mark_trigger_editor_dirty on any trigger-graph mutation.
+    trigger_editor_generation: u64,
+    trigger_editor_ron_cache: litd_editor::trigger_graph_ron_cache::TriggerGraphRonBytesCache,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -366,6 +372,9 @@ impl EditorShellRuntime {
             trigger_editor_project: litd_editor::trigger_editor::issue733_sample_project()?,
             trigger_editor_selected_graph: 0,
             trigger_editor_last_action: "ready".to_string(),
+            trigger_editor_generation: 0,
+            trigger_editor_ron_cache:
+                litd_editor::trigger_graph_ron_cache::TriggerGraphRonBytesCache::default(),
         };
         if !runtime.asset_entries.is_empty() {
             runtime.refresh_model_previewer();

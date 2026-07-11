@@ -1,13 +1,22 @@
 use egui::RichText;
 use litd_editor::{
     mcp_trigger_tools::{EcaGraph, EcaNode},
-    trigger_editor::{fire_unit_dies, trigger_graph_stable_ron, trigger_graph_summary},
+    trigger_editor::{fire_unit_dies, trigger_graph_summary},
 };
 
 use super::main_editor_frame::panel_width;
 use super::*;
 
 impl EditorShellRuntime {
+    /// Invalidate the memoized trigger-graph RON byte count. Call after ANY mutation of
+    /// `trigger_editor_project` so the next draw re-serializes (#1461). O(1). The current editor
+    /// has no trigger-graph edit path (the project is a fixed sample and Fire takes `&self`), so
+    /// this hook is wired but not yet called — the invalidation contract for a future edit path.
+    #[allow(dead_code)]
+    pub(super) fn mark_trigger_editor_dirty(&mut self) {
+        self.trigger_editor_generation = self.trigger_editor_generation.wrapping_add(1);
+    }
+
     pub(super) fn trigger_controls(&mut self, ui: &mut egui::Ui) {
         let compact = panel_width(ui) < 260.0;
         ui.horizontal(|ui| {
@@ -41,7 +50,14 @@ impl EditorShellRuntime {
         graph_picker(ui, self);
         ui.separator();
         let graph = self.trigger_editor_project.graphs[self.trigger_editor_selected_graph].clone();
-        graph_summary(ui, &graph, compact);
+        // #1461: memoized byte count — RON-serialize the graph only when it (or the selection)
+        // changes, not every frame.
+        let ron_bytes = self.trigger_editor_ron_cache.bytes(
+            self.trigger_editor_generation,
+            self.trigger_editor_selected_graph,
+            &graph,
+        );
+        graph_summary(ui, &graph, compact, &ron_bytes);
         ui.separator();
         eca_nodes(ui, "Event", &graph.events, GOLD);
         eca_nodes(ui, "Condition", &graph.conditions, GOOD);
@@ -73,7 +89,12 @@ fn graph_picker(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime) {
         });
 }
 
-fn graph_summary(ui: &mut egui::Ui, graph: &EcaGraph, compact: bool) {
+fn graph_summary(
+    ui: &mut egui::Ui,
+    graph: &EcaGraph,
+    compact: bool,
+    ron_bytes: &Result<usize, String>,
+) {
     ui.label(
         RichText::new(if compact {
             graph.display_name.clone()
@@ -93,9 +114,9 @@ fn graph_summary(ui: &mut egui::Ui, graph: &EcaGraph, compact: bool) {
         .size(11.0)
         .color(TEXT_DIM),
     );
-    match trigger_graph_stable_ron(graph) {
-        Ok(ron) => ui.label(
-            RichText::new(format!("stable graph bytes={}", ron.len()))
+    match ron_bytes {
+        Ok(bytes) => ui.label(
+            RichText::new(format!("stable graph bytes={bytes}"))
                 .size(11.0)
                 .color(TEXT_DIM),
         ),

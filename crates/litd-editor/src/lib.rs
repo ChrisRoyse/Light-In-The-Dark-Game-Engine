@@ -99,6 +99,7 @@ pub mod trigger_action_library;
 pub mod trigger_condition_library;
 pub mod trigger_editor;
 pub mod trigger_event_catalog;
+pub mod trigger_graph_ron_cache;
 pub mod vfx_editor;
 pub mod vfx_library;
 pub mod vfx_text_generation;
