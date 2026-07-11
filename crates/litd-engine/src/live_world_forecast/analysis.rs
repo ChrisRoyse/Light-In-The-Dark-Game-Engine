@@ -50,7 +50,9 @@ pub(super) fn rolling_validation(
     if errors.is_empty() {
         return Err(EngineError::OracleOperationFailed {
             op: "oracle.validation.rolling_origin".to_string(),
-            source: calyx_insufficient("rolling validation needs at least five observations"),
+            source: Box::new(calyx_insufficient(
+                "rolling validation needs at least five observations",
+            )),
         });
     }
     let rmse = (errors.iter().map(|err| err * err).sum::<f64>() / errors.len() as f64).sqrt();
@@ -88,7 +90,9 @@ fn observation_values(
         let context: ObservationContext = serde_json::from_slice(&occurrence.context.bytes)
             .map_err(|error| EngineError::OracleOperationFailed {
                 op: "oracle.recurrence.context.decode".to_string(),
-                source: calyx_insufficient(format!("decode observation context: {error}")),
+                source: Box::new(calyx_insufficient(format!(
+                    "decode observation context: {error}"
+                ))),
             })?;
         values.push((occurrence.t_k.0, context.value));
     }
@@ -107,7 +111,7 @@ fn fit_line(values: &[(i64, f64)]) -> Result<(f64, f64), EngineError> {
     if denom <= 0.0 {
         return Err(EngineError::OracleOperationFailed {
             op: "oracle.trend.fit".to_string(),
-            source: calyx_insufficient("trend requires distinct timestamps"),
+            source: Box::new(calyx_insufficient("trend requires distinct timestamps")),
         });
     }
     let slope = values

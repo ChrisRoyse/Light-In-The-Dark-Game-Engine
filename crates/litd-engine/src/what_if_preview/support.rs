@@ -106,7 +106,7 @@ pub(super) fn oracle_to_engine_error(
     }
     EngineError::OracleOperationFailed {
         op: "oracle.what_if_preview".to_string(),
-        source: CalyxError::from(error),
+        source: Box::new(CalyxError::from(error)),
     }
 }
 
@@ -152,7 +152,7 @@ pub(super) fn calyx_failed(op: &'static str, source: CalyxError) -> EngineError 
     );
     EngineError::OracleOperationFailed {
         op: op.to_string(),
-        source,
+        source: Box::new(source),
     }
 }
 

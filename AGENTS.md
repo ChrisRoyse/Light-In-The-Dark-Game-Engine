@@ -96,6 +96,16 @@
   performs the same fail-loud bootstrap automatically. The bootstrap accepts
   only the canonical Calyx root and sets the exact process-scoped
   `ORT_DYLIB_PATH`/`CALYX_ORT_CAPI`; do not use a system or alternate fallback.
+- **GPU/CUDA kernel gate (#1480 item 3).** Default `cargo` builds compile NO CUDA
+  kernels — `calyx-forge` prints `cuda feature not enabled, skipping kernel
+  compilation`, so the routine gate exercises only the CPU path. The GPU kernel
+  path (sm_120, validated in closed #694) is behind the `cuda` feature
+  (`litd-engine/Cargo.toml: cuda = ["calyx-forge/cuda"]`). Policy: the routine
+  per-edit gate stays CPU-only (fast, no toolkit); a **CUDA regression cannot be
+  caught by default builds**, so validating a change that touches Forge kernels or
+  the GPU path REQUIRES an explicit `cargo test -p litd-engine --features cuda` run
+  on a CUDA-capable host (RTX 5090 target) — mandatory before a release and after
+  any Forge/kernel edit. Do not assume a green default gate covers the GPU path.
 
 ## AI Provider Secrets
 

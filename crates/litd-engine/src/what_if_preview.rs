@@ -286,7 +286,7 @@ where
             let entry =
                 decode_ledger(&bytes).map_err(|error| EngineError::OracleOperationFailed {
                     op: "oracle.what_if.ledger.decode".to_string(),
-                    source: error,
+                    source: Box::new(error),
                 })?;
             let payload_json: serde_json::Value =
                 serde_json::from_slice(&entry.payload).map_err(|error| {

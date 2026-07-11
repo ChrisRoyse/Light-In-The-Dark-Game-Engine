@@ -106,8 +106,13 @@ pub enum EngineError {
     #[error("forge operation '{op}' failed: {source}")]
     ForgeOperationFailed {
         op: String,
+        // Boxed: ForgeError is ~104 B and, embedded by value, made EngineError exactly 128 B —
+        // clippy's result_large_err threshold — so every Result<_, EngineError> in the workspace
+        // tripped the lint and moved a 128 B payload on its Ok path (incl. per-tick AI). Boxing
+        // the embedded external error decouples EngineError's size from the Calyx error crates
+        // (#1480 item 1).
         #[source]
-        source: calyx_forge::ForgeError,
+        source: Box<calyx_forge::ForgeError>,
     },
 
     #[error("forge parity check '{op}' failed: {detail}")]
@@ -128,8 +133,10 @@ pub enum EngineError {
     #[error("anneal operation '{op}' failed: {source}")]
     AnnealOperationFailed {
         op: String,
+        // Boxed for the same reason as ForgeOperationFailed: keep EngineError's size independent
+        // of the embedded Calyx error type (#1480 item 1).
         #[source]
-        source: calyx_core::CalyxError,
+        source: Box<calyx_core::CalyxError>,
     },
 
     #[error("anneal persistence operation '{op}' failed: {reason}")]
@@ -150,8 +157,10 @@ pub enum EngineError {
     #[error("oracle forecast operation '{op}' failed: {source}")]
     OracleOperationFailed {
         op: String,
+        // Boxed for the same reason as ForgeOperationFailed: keep EngineError's size independent
+        // of the embedded Calyx error type (#1480 item 1).
         #[source]
-        source: calyx_core::CalyxError,
+        source: Box<calyx_core::CalyxError>,
     },
 
     #[error("oracle forecast persistence operation '{op}' failed: {reason}")]
@@ -496,4 +505,25 @@ pub enum EngineError {
 
     #[error("VFX effect field {field} is invalid: {reason}")]
     VfxInvalidConfig { field: String, reason: String },
+}
+
+#[cfg(test)]
+mod issue1480_error_size {
+    use super::EngineError;
+
+    /// Regression guard (#1480 item 1): `EngineError` must stay under clippy's
+    /// `result_large_err` threshold (128 bytes) so no `Result<_, EngineError>` in the
+    /// workspace trips the lint and no Ok path — including per-tick AI — moves a large
+    /// payload. The embedded external errors (ForgeError ~104 B, CalyxError ~56 B) are
+    /// boxed to keep this size independent of the Calyx error crates; if a new variant or
+    /// an unboxed embedded error pushes it back to 128, this fails loud with the number.
+    #[test]
+    fn engine_error_stays_below_result_large_err_threshold() {
+        let size = std::mem::size_of::<EngineError>();
+        assert!(
+            size < 128,
+            "EngineError is {size} bytes, at/over clippy's result_large_err threshold (128); \
+             box the largest variant's payload (see ForgeOperationFailed) to shrink it"
+        );
+    }
 }

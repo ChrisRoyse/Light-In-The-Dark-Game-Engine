@@ -9,9 +9,10 @@ use serde::{Deserialize, Serialize};
 use crate::{EngineError, math::Vec2};
 
 use super::ui::UiRect;
+// Single crate-level font_sdf module (declared in render.rs), shared with ui::ui_text
+// (#1480 item 2).
+use super::font_sdf;
 
-#[path = "font_sdf.rs"]
-mod font_sdf;
 #[path = "font_store.rs"]
 mod font_store;
 

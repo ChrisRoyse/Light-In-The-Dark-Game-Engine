@@ -367,7 +367,10 @@ fn run_forge<T>(
             source_error = %source,
             "forge operation failed"
         );
-        EngineError::ForgeOperationFailed { op, source }
+        EngineError::ForgeOperationFailed {
+            op,
+            source: Box::new(source),
+        }
     })
 }
 

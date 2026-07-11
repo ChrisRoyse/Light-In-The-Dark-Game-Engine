@@ -243,7 +243,7 @@ pub(super) fn ledger_row_from_bytes(
         log_calyx_failure("anneal.ledger.decode", &error);
         EngineError::AnnealOperationFailed {
             op: "anneal.ledger.decode".to_string(),
-            source: error,
+            source: Box::new(error),
         }
     })?;
     if entry.kind != EntryKind::Anneal || key != ledger_key(entry.seq) {
@@ -281,7 +281,7 @@ pub(super) fn run_calyx<T>(
         log_calyx_failure(op, &source);
         EngineError::AnnealOperationFailed {
             op: op.to_string(),
-            source,
+            source: Box::new(source),
         }
     })
 }

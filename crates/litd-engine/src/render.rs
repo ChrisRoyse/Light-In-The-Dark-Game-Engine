@@ -6,6 +6,11 @@ pub mod camera;
 pub mod catalog;
 pub mod editor_world;
 pub mod font;
+// Shared SDF coverage helper for `font` and `ui::ui_text`. Declared ONCE here so the
+// crate holds a single `font_sdf` module; both consumers import it via
+// `crate::render::font_sdf`. Previously each `#[path]`-included the file as its own
+// module, compiling two incompatible copies of every item (#1480 item 2).
+pub(crate) mod font_sdf;
 pub mod lighting;
 pub mod material;
 pub mod morphing;

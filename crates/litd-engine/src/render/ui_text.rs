@@ -13,9 +13,10 @@ use crate::{
 };
 
 use super::{GlyphQuad, UiRect};
+// Single crate-level font_sdf module (declared in render.rs), shared with render::font
+// (#1480 item 2).
+use crate::render::font_sdf;
 
-#[path = "font_sdf.rs"]
-mod font_sdf;
 #[path = "ui_text_preview.rs"]
 mod ui_text_preview;
 

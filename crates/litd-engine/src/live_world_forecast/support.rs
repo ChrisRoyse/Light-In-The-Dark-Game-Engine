@@ -113,7 +113,7 @@ pub(super) fn run_calyx<T>(
         );
         EngineError::OracleOperationFailed {
             op: op.to_string(),
-            source,
+            source: Box::new(source),
         }
     })
 }
