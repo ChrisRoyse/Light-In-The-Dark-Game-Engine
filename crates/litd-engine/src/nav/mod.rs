@@ -11,8 +11,8 @@ mod path_store;
 mod store;
 
 pub use astar::{
-    NAV_PATH_SCHEMA, NavCellCoord, NavPath, NavPathNode, NavPathQuery, find_path,
-    find_path_with_budget, verify_nav_path_integrity,
+    NAV_PATH_SCHEMA, NavCellCoord, NavIndex, NavPath, NavPathNode, NavPathQuery, find_path,
+    find_path_with_budget, find_path_with_index, verify_nav_path_integrity,
 };
 pub use avoidance::{
     NAV_AVOIDANCE_SCHEMA, NavAvoidanceAgent, NavAvoidanceAgentResolution, NavAvoidanceResolution,

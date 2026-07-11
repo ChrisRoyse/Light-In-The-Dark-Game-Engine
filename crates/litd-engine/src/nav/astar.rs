@@ -1,4 +1,7 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    cmp::Reverse,
+    collections::{BTreeMap, BTreeSet, BinaryHeap},
+};
 
 use litd_hash::Fnv1a64;
 use serde::{Deserialize, Serialize};
@@ -62,13 +65,72 @@ pub struct NavPath {
     pub fnv1a64: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+// Ordering is (f, h, cell_id_rank, g, coord). `cell_id_rank` is the cell's position in
+// cell_id-sorted order (see NavIndex) — an integer that compares IDENTICALLY to the cell
+// id string it replaces, so the A* tie-break is byte-for-byte the same as the old
+// String-keyed open set, with no per-insertion String clone (#1486 #2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct OpenEntry {
     f_cost_fp: i64,
     h_cost_fp: i64,
-    cell_id: String,
+    cell_id_rank: u32,
     g_cost_fp: i64,
     coord: NavCellCoord,
+}
+
+/// Prebuilt, verified navmesh lookup structure (#1486 #1). Building it runs the O(cells)
+/// integrity verification + FNV re-hash and the coordinate index ONCE; path queries then
+/// take a `&NavIndex` and never re-verify or re-index the immutable navmesh. `cell_id_rank`
+/// gives each cell an integer rank matching cell-id lexical order so the A* tie-breaks stay
+/// deterministic without cloning cell-id strings.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NavIndex {
+    coord_to_cell: BTreeMap<NavCellCoord, usize>,
+    cell_id_rank: Vec<u32>,
+}
+
+impl NavIndex {
+    /// Verify the navmesh and build the coordinate index + cell-id ranks once.
+    pub fn build(navmesh: &BakedNavMesh) -> Result<Self, EngineError> {
+        verify_navmesh_integrity(navmesh)?;
+        let mut coord_to_cell = BTreeMap::new();
+        for (cell_index, cell) in navmesh.cells.iter().enumerate() {
+            let coord = NavCellCoord::new(cell.x, cell.z);
+            if coord_to_cell.insert(coord, cell_index).is_some() {
+                return invalid_config("navmesh.cells", "duplicate coordinate in navmesh");
+            }
+        }
+        // Rank cells by their (unique) id so an integer rank orders identically to the id.
+        let mut order: Vec<usize> = (0..navmesh.cells.len()).collect();
+        order.sort_by(|&a, &b| navmesh.cells[a].id.cmp(&navmesh.cells[b].id));
+        let mut cell_id_rank = vec![0_u32; navmesh.cells.len()];
+        let mut previous_id: Option<&str> = None;
+        for (rank, &cell_index) in order.iter().enumerate() {
+            let id = navmesh.cells[cell_index].id.as_str();
+            if previous_id == Some(id) {
+                return invalid_config("navmesh.cells", "duplicate cell id in navmesh");
+            }
+            previous_id = Some(id);
+            cell_id_rank[cell_index] = u32::try_from(rank).map_err(|_| {
+                EngineError::NavInvalidConfig {
+                    field: "navmesh.cells".to_string(),
+                    reason: "navmesh has more cells than u32 can rank".to_string(),
+                }
+            })?;
+        }
+        Ok(Self {
+            coord_to_cell,
+            cell_id_rank,
+        })
+    }
+
+    fn cell_index(&self, coord: NavCellCoord) -> Option<usize> {
+        self.coord_to_cell.get(&coord).copied()
+    }
+
+    fn rank(&self, cell_index: usize) -> u32 {
+        self.cell_id_rank[cell_index]
+    }
 }
 
 pub fn find_path(
@@ -86,35 +148,58 @@ pub fn find_path_with_budget(
     navmesh: &BakedNavMesh,
     query: NavPathQuery,
 ) -> Result<NavPath, EngineError> {
-    verify_navmesh_integrity(navmesh)?;
+    // Convenience/one-off path: build the verified index for this single query. Callers
+    // that issue many queries against an immutable navmesh (e.g. the AI controller, once
+    // per chasing agent per decision tick) build the NavIndex ONCE and call
+    // find_path_with_index — the index build is where the per-query re-verify/re-hash/
+    // re-index cost was concentrated (#1486 #1).
+    let index = NavIndex::build(navmesh)?;
+    find_path_with_index(navmesh, &index, query)
+}
+
+/// A* over a navmesh with a prebuilt [`NavIndex`]. Does NOT re-verify or re-index the
+/// navmesh — that happened once when the index was built. Deterministic: given the same
+/// navmesh + query it returns a byte-identical [`NavPath`].
+pub fn find_path_with_index(
+    navmesh: &BakedNavMesh,
+    index: &NavIndex,
+    query: NavPathQuery,
+) -> Result<NavPath, EngineError> {
     validate_query(query)?;
-    let index = nav_index(navmesh)?;
-    let start = query_cell(navmesh, &index, query.from, "query.from")?;
-    let goal = query_cell(navmesh, &index, query.to, "query.to")?;
+    let start = query_cell(navmesh, index, query.from, "query.from")?;
+    let goal = query_cell(navmesh, index, query.to, "query.to")?;
     if !start.walkable || !goal.walkable {
         return Err(not_found(query, 0));
     }
     if query.from == query.to {
-        return build_path(navmesh, query, &index, &BTreeMap::new(), 0, 0);
+        return build_path(navmesh, query, index, &BTreeMap::new(), 0, 0);
     }
 
-    let mut open = BTreeSet::new();
+    // Min-priority queue via Reverse (BinaryHeap is a max-heap). Ordering key holds the
+    // integer cell-id rank, not a cloned String (#1486 #2). We push a new entry only when
+    // a strictly-shorter g is found or a coord is first reached; a same-g tie only rewrites
+    // came_from, and the coord's existing open entry (guaranteed still queued — a popped
+    // coord is closed and skipped) already carries that priority. This reproduces exactly
+    // the old BTreeSet's dedup of identical entries, so frontier_peak and the whole path
+    // stay byte-identical.
+    let mut open: BinaryHeap<Reverse<OpenEntry>> = BinaryHeap::new();
     let mut g_score = BTreeMap::new();
     let mut came_from = BTreeMap::new();
     let start_h = heuristic_cost(navmesh, query.from, query.to)?;
-    open.insert(OpenEntry {
+    let start_index = index.cell_index(query.from).unwrap();
+    open.push(Reverse(OpenEntry {
         f_cost_fp: start_h,
         h_cost_fp: start_h,
-        cell_id: start.id.clone(),
+        cell_id_rank: index.rank(start_index),
         g_cost_fp: 0,
         coord: query.from,
-    });
+    }));
     g_score.insert(query.from, 0_i64);
     let mut closed = BTreeSet::new();
     let mut expanded = 0_usize;
     let mut frontier_peak = open.len();
 
-    while let Some(entry) = open.pop_first() {
+    while let Some(Reverse(entry)) = open.pop() {
         if g_score.get(&entry.coord).copied() != Some(entry.g_cost_fp) {
             continue;
         }
@@ -122,7 +207,7 @@ pub fn find_path_with_budget(
             continue;
         }
         if entry.coord == query.to {
-            return build_path(navmesh, query, &index, &came_from, expanded, frontier_peak);
+            return build_path(navmesh, query, index, &came_from, expanded, frontier_peak);
         }
         if expanded == query.max_expansions {
             return Err(EngineError::NavPathBudgetExceeded {
@@ -131,37 +216,43 @@ pub fn find_path_with_budget(
             });
         }
         expanded += 1;
-        for neighbor in walkable_neighbors(navmesh, &index, entry.coord) {
+        for neighbor in walkable_neighbors(navmesh, index, entry.coord) {
             if closed.contains(&neighbor) {
                 continue;
             }
             let tentative_g = checked_add_cost(
                 entry.g_cost_fp,
-                step_cost(navmesh, &index, entry.coord, neighbor)?,
+                step_cost(navmesh, index, entry.coord, neighbor)?,
                 "nav_path.g_cost",
             )?;
-            let should_update = match g_score.get(&neighbor).copied() {
+            let existing_g = g_score.get(&neighbor).copied();
+            let should_update = match existing_g {
                 None => true,
                 Some(existing) if tentative_g < existing => true,
                 Some(existing) if tentative_g == existing => {
-                    predecessor_is_lower(navmesh, &index, &came_from, neighbor, entry.coord)
+                    predecessor_is_lower(index, &came_from, neighbor, entry.coord)
                 }
                 _ => false,
             };
             if should_update {
                 came_from.insert(neighbor, entry.coord);
                 g_score.insert(neighbor, tentative_g);
-                let h_cost = heuristic_cost(navmesh, neighbor, query.to)?;
-                let f_cost = checked_add_cost(tentative_g, h_cost, "nav_path.f_cost")?;
-                let neighbor_cell = cell(navmesh, &index, neighbor).unwrap();
-                open.insert(OpenEntry {
-                    f_cost_fp: f_cost,
-                    h_cost_fp: h_cost,
-                    cell_id: neighbor_cell.id.clone(),
-                    g_cost_fp: tentative_g,
-                    coord: neighbor,
-                });
-                frontier_peak = frontier_peak.max(open.len());
+                // Re-queue only on a first visit or a strictly-shorter path; a same-g
+                // parent swap leaves the already-queued entry's priority unchanged.
+                let requeue = existing_g != Some(tentative_g);
+                if requeue {
+                    let h_cost = heuristic_cost(navmesh, neighbor, query.to)?;
+                    let f_cost = checked_add_cost(tentative_g, h_cost, "nav_path.f_cost")?;
+                    let neighbor_index = index.cell_index(neighbor).unwrap();
+                    open.push(Reverse(OpenEntry {
+                        f_cost_fp: f_cost,
+                        h_cost_fp: h_cost,
+                        cell_id_rank: index.rank(neighbor_index),
+                        g_cost_fp: tentative_g,
+                        coord: neighbor,
+                    }));
+                    frontier_peak = frontier_peak.max(open.len());
+                }
             }
         }
     }
@@ -208,7 +299,7 @@ pub fn verify_nav_path_integrity(nav_path: &NavPath) -> Result<(), EngineError> 
 fn build_path(
     navmesh: &BakedNavMesh,
     query: NavPathQuery,
-    index: &BTreeMap<NavCellCoord, usize>,
+    index: &NavIndex,
     came_from: &BTreeMap<NavCellCoord, NavCellCoord>,
     expanded_nodes: usize,
     frontier_peak: usize,
@@ -283,20 +374,9 @@ fn compute_nav_path_fnv1a64(path: &NavPath) -> String {
     hasher.finish_hex()
 }
 
-fn nav_index(navmesh: &BakedNavMesh) -> Result<BTreeMap<NavCellCoord, usize>, EngineError> {
-    let mut index = BTreeMap::new();
-    for (cell_index, cell) in navmesh.cells.iter().enumerate() {
-        let coord = NavCellCoord::new(cell.x, cell.z);
-        if index.insert(coord, cell_index).is_some() {
-            return invalid_config("navmesh.cells", "duplicate coordinate in navmesh");
-        }
-    }
-    Ok(index)
-}
-
 fn query_cell<'a>(
     navmesh: &'a BakedNavMesh,
-    index: &BTreeMap<NavCellCoord, usize>,
+    index: &NavIndex,
     coord: NavCellCoord,
     field: &str,
 ) -> Result<&'a BakedNavCell, EngineError> {
@@ -308,28 +388,30 @@ fn query_cell<'a>(
 
 fn cell<'a>(
     navmesh: &'a BakedNavMesh,
-    index: &BTreeMap<NavCellCoord, usize>,
+    index: &NavIndex,
     coord: NavCellCoord,
 ) -> Option<&'a BakedNavCell> {
     index
-        .get(&coord)
-        .map(|cell_index| &navmesh.cells[*cell_index])
+        .cell_index(coord)
+        .map(|cell_index| &navmesh.cells[cell_index])
 }
 
 fn walkable_neighbors(
     navmesh: &BakedNavMesh,
-    index: &BTreeMap<NavCellCoord, usize>,
+    index: &NavIndex,
     coord: NavCellCoord,
 ) -> Vec<NavCellCoord> {
+    // Sort neighbours by cell-id rank — the same order the old `cell_id` string sort
+    // produced, but with an integer key and no string comparisons (#1486 #2).
     let mut neighbors = Vec::new();
     for candidate in neighbor_coords(coord) {
-        if let Some(candidate_cell) = cell(navmesh, index, candidate) {
-            if candidate_cell.walkable {
-                neighbors.push((candidate_cell.id.as_str(), candidate));
+        if let Some(cell_index) = index.cell_index(candidate) {
+            if navmesh.cells[cell_index].walkable {
+                neighbors.push((index.rank(cell_index), candidate));
             }
         }
     }
-    neighbors.sort_by_key(|(cell_id, _)| *cell_id);
+    neighbors.sort_by_key(|(rank, _)| *rank);
     neighbors.into_iter().map(|(_, coord)| coord).collect()
 }
 
@@ -351,8 +433,7 @@ fn neighbor_coords(coord: NavCellCoord) -> Vec<NavCellCoord> {
 }
 
 fn predecessor_is_lower(
-    navmesh: &BakedNavMesh,
-    index: &BTreeMap<NavCellCoord, usize>,
+    index: &NavIndex,
     came_from: &BTreeMap<NavCellCoord, NavCellCoord>,
     neighbor: NavCellCoord,
     candidate_parent: NavCellCoord,
@@ -360,9 +441,11 @@ fn predecessor_is_lower(
     let Some(existing_parent) = came_from.get(&neighbor).copied() else {
         return true;
     };
-    let candidate_id = cell(navmesh, index, candidate_parent).unwrap().id.as_str();
-    let existing_id = cell(navmesh, index, existing_parent).unwrap().id.as_str();
-    candidate_id < existing_id
+    // Rank order equals cell-id order, so this is the same tie-break as comparing the
+    // parents' cell-id strings (#1486 #2).
+    let candidate_rank = index.rank(index.cell_index(candidate_parent).unwrap());
+    let existing_rank = index.rank(index.cell_index(existing_parent).unwrap());
+    candidate_rank < existing_rank
 }
 
 fn heuristic_cost(
@@ -380,7 +463,7 @@ fn heuristic_cost(
 
 fn step_cost(
     navmesh: &BakedNavMesh,
-    index: &BTreeMap<NavCellCoord, usize>,
+    index: &NavIndex,
     from: NavCellCoord,
     to: NavCellCoord,
 ) -> Result<i64, EngineError> {

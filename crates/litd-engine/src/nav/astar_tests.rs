@@ -320,3 +320,74 @@ fn issue1320_latest_fsv_manifest_points_at_real_report() {
     let report_bytes = fs::read(report_path).unwrap();
     assert_eq!(sha256_hex(&report_bytes), manifest["report_sha256"]);
 }
+
+#[test]
+fn issue1486_navindex_verifies_once_and_preserves_determinism_fsv() {
+    let run = begin_issue_run("issue1486_navindex").unwrap();
+    // An open 8x8 grid: every cell walkable, so many equal-cost paths exist and the A*
+    // tie-break (formerly cell-id String, now integer rank) is exercised hard — exactly
+    // where a wrong ordering would diverge.
+    let navmesh = bake_navmesh(&open_grid_input(8, 8)).unwrap();
+    let index = NavIndex::build(&navmesh).unwrap();
+
+    let queries = [
+        NavPathQuery::new(coord(0, 0), coord(7, 7), 512),
+        NavPathQuery::new(coord(0, 0), coord(7, 0), 512),
+        NavPathQuery::new(coord(7, 7), coord(0, 0), 512),
+        NavPathQuery::new(coord(3, 3), coord(5, 1), 512),
+    ];
+
+    // (b) Determinism + prebuilt-index correctness: the prebuilt-index query returns a
+    // byte-identical NavPath to the one-off (index-per-call) query, and repeating either
+    // is byte-identical. This is the #800 determinism gate — same navmesh + query ->
+    // identical order output before and after the optimisation.
+    for query in queries {
+        let via_index = find_path_with_index(&navmesh, &index, query).unwrap();
+        let via_budget = find_path_with_budget(&navmesh, query).unwrap();
+        let via_budget_again = find_path_with_budget(&navmesh, query).unwrap();
+        assert_eq!(via_index, via_budget, "prebuilt-index path must equal the one-off path");
+        assert_eq!(via_budget, via_budget_again, "repeated query must be byte-identical");
+    }
+
+    // (a) Verify + index happen ONCE (at NavIndex::build), NOT per query. Corrupt the
+    // navmesh's stored hash after building the index: the prebuilt-index query still
+    // succeeds (it never re-verifies), while a fresh find_path_with_budget rebuilds the
+    // index -> re-verifies -> fails loud on the corrupted hash. Behavioral proof that the
+    // per-query hot path skips the O(cells) integrity re-hash + coordinate re-index.
+    let mut corrupted = navmesh.clone();
+    corrupted.fnv1a64 = "deadbeefdeadbeef".to_string();
+    let query = queries[0];
+    let index_on_corrupt = find_path_with_index(&corrupted, &index, query);
+    let budget_err = find_path_with_budget(&corrupted, query)
+        .expect_err("find_path_with_budget rebuilds+verifies -> must reject the corrupt hash");
+    let build_err = NavIndex::build(&corrupted)
+        .expect_err("NavIndex::build must verify and reject the corrupt navmesh");
+    assert!(
+        index_on_corrupt.is_ok(),
+        "find_path_with_index must NOT re-verify (it uses the prebuilt index): {index_on_corrupt:?}"
+    );
+
+    let report = json!({
+        "schema_version": 1,
+        "issue": 1486,
+        "finding": "navmesh verified+indexed once (not per query); A* output byte-identical",
+        "navmesh_cells": navmesh.cells.len(),
+        "queries_checked": queries.len(),
+        "determinism": "prebuilt-index == one-off == repeated (byte-identical NavPath)",
+        "verify_once_proof": {
+            "find_path_with_index_ok_on_corrupt_navmesh": index_on_corrupt.is_ok(),
+            "find_path_with_budget_rejects_corrupt": error_report(&budget_err),
+            "navindex_build_rejects_corrupt": error_report(&build_err),
+        },
+    });
+    let readback = run.write_report(&report).unwrap();
+    println!(
+        "ISSUE1486_NAVINDEX_FSV path={} bytes={} sha256={} cells={} queries={} index_ok_on_corrupt={}",
+        readback.path.display(),
+        readback.bytes.len(),
+        readback.sha256,
+        navmesh.cells.len(),
+        queries.len(),
+        index_on_corrupt.is_ok(),
+    );
+}

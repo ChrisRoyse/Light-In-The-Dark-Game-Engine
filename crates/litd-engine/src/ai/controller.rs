@@ -7,7 +7,7 @@ use crate::{
     math::{Fixed, FixedVec3},
     nav::{
         BakedNavMesh, NavAvoidanceAgent, NavAvoidanceResolution, NavCellCoord, NavPath,
-        NavPathQuery, find_path_with_budget, resolve_local_avoidance, verify_navmesh_integrity,
+        NavIndex, NavPathQuery, find_path_with_index, resolve_local_avoidance,
     },
     sim::SimBodyId,
     sim_order::{SimOrder, SimOrderKind, SimOrderSource},
@@ -105,7 +105,9 @@ pub fn lower_ai_controller_orders(
     perception: &PerceptionRunReport,
     agents: &[AiControllerAgentInput],
 ) -> Result<AiControllerRunReport, EngineError> {
-    verify_navmesh_integrity(navmesh)?;
+    // Verify + index the immutable navmesh ONCE per controller run instead of re-verifying
+    // and rebuilding the coordinate index inside every per-agent path query (#1486 #1).
+    let nav_index = NavIndex::build(navmesh)?;
     verify_perception_run_integrity(perception)?;
     validate_controller_inputs(navmesh, perception, agents)?;
 
@@ -142,8 +144,9 @@ pub fn lower_ai_controller_orders(
         };
         let path = if action == AiControllerAction::Chase {
             let target = target.as_ref().expect("chase target exists");
-            let path = find_path_with_budget(
+            let path = find_path_with_index(
                 navmesh,
+                &nav_index,
                 NavPathQuery::new(input.nav_cell, target.nav_cell, input.path_max_expansions),
             )?;
             avoidance_agents.push(NavAvoidanceAgent {
