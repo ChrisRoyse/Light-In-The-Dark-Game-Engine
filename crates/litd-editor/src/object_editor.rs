@@ -1,120 +1,38 @@
 //! Object-editor unit lowering and runtime readback for copy/edit workflows.
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fs,
-    path::Path,
-};
+use std::{collections::BTreeMap, fs, path::Path};
 
 use litd_engine::{
     EngineError,
     calyx_content::{
         EngineCalyxContentStore, EngineContentKind, EngineContentRecord, EngineContentSource,
     },
-    calyx_lowering::{EngineLoweredSimPackage, EngineLoweredSimReadback, EngineLoweringValve},
+    calyx_lowering::EngineLoweringValve,
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     math::{Fixed, FixedVec3, Transform},
     sim::{FixedTickSim, SimConfig},
 };
-use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::{
     history::{EditorDocument, EditorObject},
     mcp_object_tools::{
-        APPLY_OBJECT_DELTA_TOOL, ObjectBaseTemplate, ObjectDataKind, ObjectPropertyDelta,
-        call_mcp_object_tool, read_mcp_object_document,
+        APPLY_OBJECT_DELTA_TOOL, ObjectBaseTemplate, ObjectPropertyDelta, call_mcp_object_tool,
+        read_mcp_object_document,
     },
 };
 
-pub const OBJECT_EDITOR_UNIT_TOML_SCHEMA_VERSION: u32 = 1;
-pub const OBJECT_EDITOR_LOWERING_VERSION: &str = "litd-editor.object_editor.v1";
-pub const UNIT_MOVE_SPEED_MIN: u32 = 1;
-pub const UNIT_MOVE_SPEED_MAX: u32 = 522;
+#[path = "object_editor_document.rs"]
+mod document;
+#[path = "object_editor_validation.rs"]
+mod validation;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ObjectEditorLoweredUnitDocument {
-    pub schema_version: u32,
-    pub lowering_fingerprint: String,
-    pub unit: ObjectEditorLoweredUnit,
-    pub validation: ObjectEditorLoweringValidation,
-    pub provenance: ObjectEditorLoweringProvenance,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ObjectEditorLoweredUnit {
-    pub object_id: String,
-    pub rawcode: String,
-    pub base_object_id: String,
-    pub display_name: String,
-    pub hit_points: u32,
-    pub move_speed: u32,
-    pub model: String,
-    pub abilities: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ObjectEditorLoweringValidation {
-    pub lower_unit_valid: bool,
-    pub range_checked: bool,
-    pub ability_count: usize,
-    pub field_count: usize,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ObjectEditorLoweringProvenance {
-    pub source_document_id: String,
-    pub source_revision_id: String,
-    pub source_object_id: String,
-    pub lowering_version: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ObjectEditorLoweredUnitToml {
-    pub canonical_toml: String,
-    pub fingerprint: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ObjectEditorFieldValidation {
-    pub field: String,
-    pub value: String,
-    pub valid: bool,
-    pub message: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ObjectEditorLiveValidation {
-    pub object_id: String,
-    pub valid: bool,
-    pub fields: Vec<ObjectEditorFieldValidation>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ObjectEditorTomlReadback {
-    pub path: String,
-    pub bytes: u64,
-    pub sha256: String,
-    pub fingerprint: String,
-    pub document: ObjectEditorLoweredUnitDocument,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ObjectEditorSimReadback {
-    pub runtime_vault_dir: String,
-    pub unit_object_id: String,
-    pub move_speed: u32,
-    pub move_speed_fp: i64,
-    pub abilities: Vec<String>,
-    pub content_cx_id: String,
-    pub content_input_sha256: String,
-    pub lowered_package: EngineLoweredSimPackage,
-    pub lowered_readback: EngineLoweredSimReadback,
-    pub sim_body_id: u32,
-    pub sim_body_count: usize,
-    pub sim_velocity_x_raw: i64,
-    pub sim_state_hash: u64,
-}
+// #1466: data model + version constants live in `document`; validation/property/lowering helpers
+// live in `validation`. Re-export the data model so every existing `object_editor::ObjectEditor*`
+// path is unchanged; bring the crate-private helpers into scope so the public API below calls them
+// by name exactly as before.
+pub use document::*;
+use validation::*;
 
 pub fn issue732_base_document() -> EditorDocument {
     let mut document = EditorDocument::new(
@@ -455,263 +373,6 @@ pub fn validate_unit_object_for_lowering(object: &EditorObject) -> ObjectEditorL
         object_id: object.id.clone(),
         valid,
         fields,
-    }
-}
-
-fn lowered_unit_from_object(object: &EditorObject) -> Result<ObjectEditorLoweredUnit, EngineError> {
-    Ok(ObjectEditorLoweredUnit {
-        object_id: object.id.clone(),
-        rawcode: required_property(object, "object.rawcode")?,
-        base_object_id: required_property(object, "object.base_id")?,
-        display_name: required_property(object, "object.display_name")?,
-        hit_points: parse_u32_property(object, "stats.hit_points", 1, 1_000_000)?,
-        move_speed: parse_u32_property(
-            object,
-            "stats.move_speed",
-            UNIT_MOVE_SPEED_MIN,
-            UNIT_MOVE_SPEED_MAX,
-        )?,
-        model: required_property(object, "art.model")?,
-        abilities: ability_list(
-            object
-                .properties
-                .get("abilities.normal")
-                .map(String::as_str),
-        )?,
-    })
-}
-
-fn validate_lowered_unit_document(
-    document: &ObjectEditorLoweredUnitDocument,
-) -> Result<(), EngineError> {
-    if document.schema_version != OBJECT_EDITOR_UNIT_TOML_SCHEMA_VERSION {
-        return invalid_object_editor("toml.schema_version", "expected schema version 1");
-    }
-    if document.lowering_fingerprint.trim().is_empty()
-        || document.unit.object_id.trim().is_empty()
-        || document.unit.rawcode.len() != 4
-        || document.unit.base_object_id.trim().is_empty()
-        || document.unit.display_name.trim().is_empty()
-        || document.unit.model.trim().is_empty()
-        || !document.validation.lower_unit_valid
-        || !document.validation.range_checked
-        || document.provenance.lowering_version != OBJECT_EDITOR_LOWERING_VERSION
-    {
-        return invalid_object_editor(
-            "toml.required",
-            "lowered unit TOML is missing required data",
-        );
-    }
-    validate_range(
-        "toml.unit.move_speed",
-        document.unit.move_speed,
-        UNIT_MOVE_SPEED_MIN,
-        UNIT_MOVE_SPEED_MAX,
-    )?;
-    validate_range(
-        "toml.unit.hit_points",
-        document.unit.hit_points,
-        1,
-        1_000_000,
-    )?;
-    validate_ability_uniqueness(&document.unit.abilities)?;
-    Ok(())
-}
-
-fn lowered_unit_fingerprint(
-    document: &ObjectEditorLoweredUnitDocument,
-) -> Result<String, EngineError> {
-    let mut preimage = document.clone();
-    preimage.lowering_fingerprint.clear();
-    let text = toml::to_string(&preimage).map_err(|error| EngineError::SerializationFailed {
-        format: "toml",
-        reason: format!("encode lowered unit fingerprint preimage failed: {error}"),
-    })?;
-    Ok(litd_hash::fnv1a64_hex(text.as_bytes()))
-}
-
-fn object_data_kind(kind: &str) -> Option<ObjectDataKind> {
-    Some(match kind {
-        "Unit" => ObjectDataKind::Unit,
-        "Hero" => ObjectDataKind::Hero,
-        "Ability" => ObjectDataKind::Ability,
-        "Item" => ObjectDataKind::Item,
-        "Buff" => ObjectDataKind::Buff,
-        "Upgrade" => ObjectDataKind::Upgrade,
-        _ => return None,
-    })
-}
-
-fn editable_properties(object: &EditorObject) -> BTreeMap<String, String> {
-    object
-        .properties
-        .iter()
-        .filter(|(key, _)| !key.starts_with("object."))
-        .map(|(key, value)| (key.clone(), value.clone()))
-        .collect()
-}
-
-fn required_property(object: &EditorObject, key: &str) -> Result<String, EngineError> {
-    object
-        .properties
-        .get(key)
-        .filter(|value| !value.trim().is_empty())
-        .cloned()
-        .ok_or_else(|| object_editor_error(key, "required unit property is missing"))
-}
-
-fn parse_u32_property(
-    object: &EditorObject,
-    key: &str,
-    min: u32,
-    max: u32,
-) -> Result<u32, EngineError> {
-    let value = required_property(object, key)?;
-    let parsed = value
-        .parse::<u32>()
-        .map_err(|_| object_editor_error(key, format!("must be an integer in {min}..={max}")))?;
-    validate_range(key, parsed, min, max)?;
-    Ok(parsed)
-}
-
-fn validate_range(field: &str, value: u32, min: u32, max: u32) -> Result<(), EngineError> {
-    if value < min || value > max {
-        return invalid_object_editor(field, format!("must be in {min}..={max}; got {value}"));
-    }
-    Ok(())
-}
-
-fn ability_list(value: Option<&str>) -> Result<Vec<String>, EngineError> {
-    let Some(value) = value else {
-        return Ok(Vec::new());
-    };
-    let abilities = value
-        .split([',', '|'])
-        .map(str::trim)
-        .filter(|ability| !ability.is_empty())
-        .map(str::to_string)
-        .collect::<Vec<_>>();
-    validate_ability_uniqueness(&abilities)?;
-    Ok(abilities)
-}
-
-fn validate_ability_uniqueness(abilities: &[String]) -> Result<(), EngineError> {
-    let mut unique = BTreeSet::new();
-    for ability in abilities {
-        if ability.trim().is_empty() {
-            return invalid_object_editor("unit.abilities", "ability id must be non-empty");
-        }
-        if !unique.insert(ability.as_str()) {
-            return invalid_object_editor(
-                "unit.abilities",
-                format!("duplicate ability id {ability}"),
-            );
-        }
-    }
-    Ok(())
-}
-
-fn push_required(
-    fields: &mut Vec<ObjectEditorFieldValidation>,
-    field: &str,
-    value: &str,
-    valid: bool,
-) {
-    fields.push(ObjectEditorFieldValidation {
-        field: field.to_string(),
-        value: value.to_string(),
-        valid,
-        message: if valid {
-            "ok".to_string()
-        } else {
-            "required value failed LowerUnit validation".to_string()
-        },
-    });
-}
-
-fn push_required_property(
-    fields: &mut Vec<ObjectEditorFieldValidation>,
-    object: &EditorObject,
-    key: &str,
-) {
-    let value = object.properties.get(key).cloned().unwrap_or_default();
-    push_required(fields, key, &value, !value.trim().is_empty());
-}
-
-fn push_u32_property(
-    fields: &mut Vec<ObjectEditorFieldValidation>,
-    object: &EditorObject,
-    key: &str,
-    min: u32,
-    max: u32,
-) {
-    let value = object.properties.get(key).cloned().unwrap_or_default();
-    let valid = value
-        .parse::<u32>()
-        .map(|parsed| parsed >= min && parsed <= max)
-        .unwrap_or(false);
-    fields.push(ObjectEditorFieldValidation {
-        field: key.to_string(),
-        value,
-        valid,
-        message: if valid {
-            format!("ok {min}..={max}")
-        } else {
-            format!("must be an integer in {min}..={max}")
-        },
-    });
-}
-
-fn push_model_property(
-    fields: &mut Vec<ObjectEditorFieldValidation>,
-    object: &EditorObject,
-    key: &str,
-) {
-    let value = object.properties.get(key).cloned().unwrap_or_default();
-    let lower = value.to_ascii_lowercase();
-    let valid = lower.ends_with(".mdl") || lower.ends_with(".glb") || lower.ends_with(".gltf");
-    fields.push(ObjectEditorFieldValidation {
-        field: key.to_string(),
-        value,
-        valid,
-        message: if valid {
-            "ok".to_string()
-        } else {
-            "model path must end in .mdl, .glb, or .gltf".to_string()
-        },
-    });
-}
-
-fn push_abilities_property(
-    fields: &mut Vec<ObjectEditorFieldValidation>,
-    object: &EditorObject,
-    key: &str,
-) {
-    let value = object.properties.get(key).cloned().unwrap_or_default();
-    let valid = ability_list(Some(&value)).is_ok();
-    fields.push(ObjectEditorFieldValidation {
-        field: key.to_string(),
-        value,
-        valid,
-        message: if valid {
-            "ok".to_string()
-        } else {
-            "ability ids must be non-empty and unique".to_string()
-        },
-    });
-}
-
-fn invalid_object_editor<T>(
-    field: impl Into<String>,
-    reason: impl Into<String>,
-) -> Result<T, EngineError> {
-    Err(object_editor_error(field, reason))
-}
-
-fn object_editor_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
-    EngineError::UiRenderInvalidConfig {
-        field: format!("editor.object_editor.{}", field.into()),
-        reason: reason.into(),
     }
 }
 

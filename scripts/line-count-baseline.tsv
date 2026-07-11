@@ -1,4 +1,4 @@
-# Line-count ratchet baseline (#1466). One row per .rs file currently >=500 lines (violates
+﻿# Line-count ratchet baseline (#1466). One row per .rs file currently >=500 lines (violates
 # #800 sec.6 <500-line doctrine). Format: <repo-relative-path>\t<current_line_count>. The gate
 # (scripts/check-line-count.ps1) fails if a NON-listed file reaches 500 lines, or a LISTED file
 # GROWS beyond its recorded count. When a listed file is split below 500, DELETE its row to lock
@@ -11,23 +11,22 @@ crates/litd-editor/src/history.rs	568
 crates/litd-editor/src/immersive_play.rs	584
 crates/litd-editor/src/issue1360_calyx_state_tests.rs	788
 crates/litd-editor/src/main_editor_ai_coauthor.rs	513
-crates/litd-editor/src/main_editor_panels.rs	708
+crates/litd-editor/src/main_editor_panels.rs	602
 crates/litd-editor/src/main_editor_persistence_tests.rs	758
+crates/litd-editor/src/main_editor_ui.rs	620
 crates/litd-editor/src/main_editor_ui_tests.rs	510
-crates/litd-editor/src/main_editor_ui.rs	629
-crates/litd-editor/src/main_egui_renderer.rs	541
+crates/litd-editor/src/main_egui_renderer.rs	538
+crates/litd-editor/src/mcp_harness_tools.rs	507
 crates/litd-editor/src/mcp_harness_tools_store.rs	598
 crates/litd-editor/src/mcp_harness_tools_tests.rs	548
-crates/litd-editor/src/mcp_harness_tools.rs	507
 crates/litd-editor/src/mcp_object_tools_tests.rs	612
 crates/litd-editor/src/mcp_project_delivery_store.rs	522
 crates/litd-editor/src/mcp_project_delivery_tests.rs	500
 crates/litd-editor/src/mcp_project_moderation_validation.rs	513
-crates/litd-editor/src/mcp_project_tools_tests.rs	650
 crates/litd-editor/src/mcp_project_tools.rs	563
+crates/litd-editor/src/mcp_project_tools_tests.rs	650
 crates/litd-editor/src/mcp_trigger_tools_store.rs	535
 crates/litd-editor/src/mcp_trigger_tools_tests.rs	564
-crates/litd-editor/src/object_editor.rs	720
 crates/litd-editor/src/object_manager.rs	538
 crates/litd-editor/src/trigger_editor.rs	512
 crates/litd-editor/src/wayfinding_authoring_validate.rs	507
@@ -44,4 +43,4 @@ crates/litd-engine/src/render/shadow_gpu.rs	510
 crates/litd-engine/src/render/ui_text.rs	505
 crates/litd-engine/src/rpg/faction_leaders_tests.rs	503
 crates/litd-engine/src/sim.rs	618
-crates/litd-game/src/runtime_host.rs	511
+crates/litd-game/src/runtime_host.rs	510
