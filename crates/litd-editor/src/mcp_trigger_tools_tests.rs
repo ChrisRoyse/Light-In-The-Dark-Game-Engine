@@ -10,6 +10,7 @@ use super::*;
 
 #[test]
 fn issue920_trigger_mcp_tools_author_graph_sound_and_read_real_state() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue920_mcp_trigger_tools", "unit").unwrap();
     reset_root(&root);
@@ -177,6 +178,7 @@ fn issue920_trigger_mcp_tools_author_graph_sound_and_read_real_state() {
 
 #[test]
 fn issue920_trigger_mcp_tools_edges_fail_closed_without_writing() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue920_mcp_trigger_tools", "edges").unwrap();
     reset_root(&root);
@@ -297,6 +299,80 @@ fn seed_trigger_state(root: &Path, state_path: &Path) {
         }),
     )
     .unwrap();
+}
+
+#[test]
+fn issue1518_trigger_tool_rejects_out_of_root_paths_without_writing() {
+    // #1518 confinement close gate for the trigger family: a poisoned state_path
+    // (absolute-escape write sink) and a ..-traversal source_path (the sound-import source
+    // read sink) are both rejected before any fs effect, leaving the filesystem untouched.
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
+    let (_run, root) =
+        crate::fsv_support::artifact_dir("issue1518_mcp_trigger_tools", "confine").unwrap();
+    let ledger_path = root.join("issue1518-ledger.json");
+
+    // --- EDGE 1: absolute state_path OUTSIDE the workspace root (UPSERT_VARIABLE) ---
+    let escape_dir =
+        std::env::temp_dir().join(format!("litd-issue1518-trigger-{}", std::process::id()));
+    if escape_dir.exists() {
+        fs::remove_dir_all(&escape_dir).ok();
+    }
+    let escape_state = escape_dir.join("trigger-state.json");
+    let e1 = call_mcp_trigger_tool(
+        UPSERT_VARIABLE_TOOL,
+        json!({
+            "state_path": escape_state,
+            "ledger_path": ledger_path,
+            "state_id": "issue1518-trigger-state",
+            "ledger_id": "issue1518-ledger",
+            "request_id": "issue1518-escape",
+            "requested_by": "litd-editor-issue1518-test",
+            "variable": {
+                "name": "player_level",
+                "value_type": "Integer",
+                "scope": "Global",
+                "is_array": false,
+                "initial_value": "1"
+            }
+        }),
+    )
+    .unwrap_err()
+    .to_string();
+    println!("issue1518 trigger absolute-escape rejected: {e1}");
+    assert!(
+        e1.contains("outside the project root"),
+        "expected outside-root rejection, got: {e1}"
+    );
+    assert!(!escape_dir.exists());
+
+    // --- EDGE 2: ..-traversal source_path on IMPORT_SOUND (the source-file read sink) ---
+    let record_path = root.join("issue1518-rec.ron");
+    let e2 = call_mcp_trigger_tool(
+        IMPORT_SOUND_TOOL,
+        json!({
+            "record_path": record_path,
+            "ledger_path": ledger_path,
+            "ledger_id": "issue1518-ledger",
+            "request_id": "issue1518-traversal",
+            "requested_by": "litd-editor-issue1518-test",
+            "initial_record": empty_sound_record(),
+            "source_path": "snd/../../litd-issue1518-trigger-traversal.wav",
+            "category": "Imported",
+            "asset_id": "snd_issue1518_asset"
+        }),
+    )
+    .unwrap_err()
+    .to_string();
+    println!("issue1518 trigger traversal rejected: {e2}");
+    assert!(
+        e2.contains("parent-directory"),
+        "expected traversal rejection, got: {e2}"
+    );
+    assert!(!Path::new("../litd-issue1518-trigger-traversal.wav").exists());
+    assert!(
+        !record_path.exists(),
+        "confinement breach: sound record written despite a rejected source_path"
+    );
 }
 
 fn seed_sound_record(root: &Path, record_path: &Path) {

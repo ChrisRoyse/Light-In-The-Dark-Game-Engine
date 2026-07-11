@@ -4,6 +4,7 @@ use litd_engine::EngineError;
 use serde_json::{Value, json};
 
 use crate::{
+    mcp_project_tools::mcp_project_tools_validation::confine_tool_paths,
     mcp_tools::McpDomainTool,
     sound_editor::{
         SoundEditorRecord, TriggerSoundBinding, build_sound_editor_runtime, import_sound_file,
@@ -30,6 +31,13 @@ pub(super) fn import_sound(
 ) -> Result<McpTriggerToolCallOutput, EngineError> {
     validate_mutating_route(&route)?;
     let args: ImportSoundArgs = parse_args(IMPORT_SOUND_TOOL, arguments)?;
+    // #1518: confine the record/ledger write sinks AND the source sound file read path to
+    // the project root before any fs effect (import_sound_file reads source_path).
+    confine_tool_paths(&[
+        ("record_path", args.record_path.as_path()),
+        ("ledger_path", args.ledger_path.as_path()),
+        ("source_path", args.source_path.as_path()),
+    ])?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     validate_symbol("sound.asset_id", &args.asset_id)?;
     let mut record = load_mcp_sound_record_for_mutation(&args.record_path, args.initial_record)?;
@@ -76,6 +84,11 @@ pub(super) fn upsert_sound_variable(
 ) -> Result<McpTriggerToolCallOutput, EngineError> {
     validate_mutating_route(&route)?;
     let args: UpsertSoundVariableArgs = parse_args(UPSERT_SOUND_VARIABLE_TOOL, arguments)?;
+    // #1518: confine both write sinks to the project root before any fs effect.
+    confine_tool_paths(&[
+        ("record_path", args.record_path.as_path()),
+        ("ledger_path", args.ledger_path.as_path()),
+    ])?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     args.sound.validate()?;
     if let Some(binding) = &args.trigger_binding {
@@ -118,6 +131,12 @@ pub(super) fn preview_sound(
 ) -> Result<McpTriggerToolCallOutput, EngineError> {
     validate_mutating_route(&route)?;
     let args: PreviewSoundArgs = parse_args(super::PREVIEW_SOUND_TOOL, arguments)?;
+    // #1518: confine the record read + runtime/ledger write sinks before any fs effect.
+    confine_tool_paths(&[
+        ("record_path", args.record_path.as_path()),
+        ("runtime_path", args.runtime_path.as_path()),
+        ("ledger_path", args.ledger_path.as_path()),
+    ])?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     validate_symbol("preview.variable_name", &args.variable_name)?;
     let sound_readback = read_mcp_sound_record(&args.record_path)?;
@@ -146,6 +165,12 @@ pub(super) fn read_sound_editor(
     arguments: Value,
 ) -> Result<McpTriggerToolCallOutput, EngineError> {
     let args: ReadSoundEditorArgs = parse_args(READ_SOUND_EDITOR_TOOL, arguments)?;
+    // #1518: confine every read path to the project root before reading from disk.
+    let mut confined = vec![("record_path", args.record_path.as_path())];
+    if let Some(runtime_path) = args.runtime_path.as_ref() {
+        confined.push(("runtime_path", runtime_path.as_path()));
+    }
+    confine_tool_paths(&confined)?;
     let sound_readback = read_mcp_sound_record(&args.record_path)?;
     let runtime_readback = if let Some(path) = args.runtime_path {
         Some(read_mcp_sound_runtime(path)?)

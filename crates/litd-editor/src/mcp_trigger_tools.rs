@@ -6,6 +6,7 @@ use litd_engine::EngineError;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
+use crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths;
 use crate::mcp_tools::{McpDomainTool, default_mcp_domain_toolset_manifest};
 
 use self::mcp_trigger_tools_store::{
@@ -88,6 +89,11 @@ fn upsert_variable(
 ) -> Result<McpTriggerToolCallOutput, EngineError> {
     validate_mutating_route(&route)?;
     let args: UpsertVariableArgs = parse_args(UPSERT_VARIABLE_TOOL, arguments)?;
+    // #1518: confine both write sinks to the project root before any fs effect.
+    confine_tool_paths(&[
+        ("state_path", args.state_path.as_path()),
+        ("ledger_path", args.ledger_path.as_path()),
+    ])?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     validate_trigger_variable(&args.variable)?;
     let mut state = load_or_create_mcp_trigger_state(&args.state_path, &args.state_id)?;
@@ -117,6 +123,11 @@ fn upsert_eca_graph(
 ) -> Result<McpTriggerToolCallOutput, EngineError> {
     validate_mutating_route(&route)?;
     let args: UpsertEcaGraphArgs = parse_args(UPSERT_ECA_GRAPH_TOOL, arguments)?;
+    // #1518: confine both write sinks to the project root before any fs effect.
+    confine_tool_paths(&[
+        ("state_path", args.state_path.as_path()),
+        ("ledger_path", args.ledger_path.as_path()),
+    ])?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     let mut state = load_or_create_mcp_trigger_state(&args.state_path, &args.state_id)?;
     validate_eca_graph(&state, &args.graph)?;
@@ -146,6 +157,11 @@ fn upsert_runtime_cue(
 ) -> Result<McpTriggerToolCallOutput, EngineError> {
     validate_mutating_route(&route)?;
     let args: UpsertRuntimeCueArgs = parse_args(UPSERT_RUNTIME_CUE_TOOL, arguments)?;
+    // #1518: confine both write sinks to the project root before any fs effect.
+    confine_tool_paths(&[
+        ("state_path", args.state_path.as_path()),
+        ("ledger_path", args.ledger_path.as_path()),
+    ])?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     let mut state = load_or_create_mcp_trigger_state(&args.state_path, &args.state_id)?;
     validate_runtime_cue(&state, &args.cue)?;
@@ -174,6 +190,8 @@ fn read_trigger_runtime(
     arguments: Value,
 ) -> Result<McpTriggerToolCallOutput, EngineError> {
     let args: ReadTriggerRuntimeArgs = parse_args(READ_TRIGGER_RUNTIME_TOOL, arguments)?;
+    // #1518: confine the read path to the project root before reading from disk.
+    confine_tool_paths(&[("state_path", args.state_path.as_path())])?;
     let trigger_readback = read_mcp_trigger_state(&args.state_path)?;
     Ok(output(
         route,
