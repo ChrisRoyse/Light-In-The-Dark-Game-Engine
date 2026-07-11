@@ -56,16 +56,22 @@ pub struct EngineCalyxMcpSurfaceReport {
     pub surface_fingerprint: String,
 }
 
+/// Readback of a single read-only `calyx.*` tool call over the engine's in-process
+/// loopback to the local calyx-mcp server.
+///
+/// This is a SINGLE in-process surface: the "engine loopback" dispatches against the
+/// exact same thread-local calyx-mcp [`McpServer`] as any direct call would (see
+/// [`source_server`]). It therefore CANNOT, on its own, prove cross-implementation
+/// parity — there is no independent second implementation to diverge from in-process.
+/// Real cross-implementation parity is the CALLER's job against a genuinely independent
+/// source (e.g. the `calyx-cli` binary in `calyx_mcp_surface_fsv`), never a vacuous
+/// self-comparison here (#1533, residual false-green from #1458 finding 7).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EngineCalyxMcpCallReadback {
     pub tool_name: String,
     pub arguments: Value,
-    pub engine_surface: String,
-    pub source_surface: String,
-    pub transport_independent: bool,
+    pub surface: String,
     pub engine_response: JsonRpcResponse,
-    pub source_response: JsonRpcResponse,
-    pub parity: bool,
     pub response_fingerprint: String,
 }
 
@@ -222,33 +228,19 @@ pub fn readback_engine_calyx_mcp_tool_call(
             format!("{tool_name} mutates or authenticates state; use persisted readback instead"),
         );
     }
-    let source_server = source_server()?;
     let engine_response = call_engine_calyx_mcp_tool(tool_name, arguments.clone())?;
-    let source_response = dispatch_call(&source_server, 1201, tool_name, arguments.clone());
-    let parity = engine_response == source_response;
     let readback = EngineCalyxMcpCallReadback {
         tool_name: tool_name.to_string(),
         arguments,
-        engine_surface: "litd-engine-calyx-mcp-loopback".to_string(),
-        source_surface: "direct-calyx-mcp-loopback".to_string(),
-        transport_independent: false,
+        surface: "calyx-mcp-loopback".to_string(),
         engine_response,
-        source_response,
-        parity,
         response_fingerprint: String::new(),
     };
     let response_fingerprint = stable_fingerprint(&readback)?;
-    let readback = EngineCalyxMcpCallReadback {
+    Ok(EngineCalyxMcpCallReadback {
         response_fingerprint,
         ..readback
-    };
-    if !readback.parity {
-        return invalid_calyx_surface(
-            "parity",
-            format!("{tool_name} engine response differed from direct calyx-mcp response"),
-        );
-    }
-    Ok(readback)
+    })
 }
 
 fn source_tool_defs() -> Result<Vec<ToolDef>, EditorMcpError> {

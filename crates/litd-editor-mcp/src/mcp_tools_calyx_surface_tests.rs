@@ -123,7 +123,11 @@ fn calyx_surface_authn_metadata_rejects_unknown_tool() {
 
 #[test]
 #[cfg(feature = "calyx-live-calls")]
-fn abundance_call_matches_direct_source_readback() {
+fn abundance_readback_returns_real_engine_response() {
+    // This is a SINGLE in-process loopback surface, so there is no vacuous self-parity to
+    // assert here (#1533). We prove the readback carries the genuine engine response and a
+    // real fingerprint; cross-implementation parity is exercised against the independent
+    // calyx-cli in the calyx_mcp_surface_fsv example, not here.
     let _guard = EnvGuard::set_calyx_home("abundance-parity");
     let created = call_engine_calyx_mcp_tool(
         "calyx.create_vault",
@@ -142,15 +146,11 @@ fn abundance_call_matches_direct_source_readback() {
     )
     .unwrap();
 
-    assert!(readback.parity);
-    assert_eq!(readback.engine_surface, "litd-engine-calyx-mcp-loopback");
-    assert_eq!(readback.source_surface, "direct-calyx-mcp-loopback");
-    assert!(!readback.transport_independent);
+    assert_eq!(readback.surface, "calyx-mcp-loopback");
     let payload = tool_payload(&readback.engine_response);
     assert_eq!(payload["n"], 0);
     assert_eq!(payload["materialized"], 0);
     assert!(payload["panel_size"].as_u64().unwrap_or(0) > 0);
-    assert_eq!(readback.engine_response, readback.source_response);
     assert!(!readback.response_fingerprint.is_empty());
 }
 
