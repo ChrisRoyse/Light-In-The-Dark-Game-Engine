@@ -44,13 +44,20 @@ foreach ($line in (Get-Content -LiteralPath $manifestPath)) {
     $paths.Add($trimmed)
 }
 
+$trackedPaths = @(& git -C $repoRoot ls-files)
+if ($LASTEXITCODE -ne 0) {
+    throw "DOCTRINE_REFS_GATE_FAILED: step=git-ls-files exit_code=$LASTEXITCODE"
+}
+$trackedSet = New-Object 'System.Collections.Generic.HashSet[string]'
+foreach ($path in $trackedPaths) {
+    [void]$trackedSet.Add(($path -replace '\\', '/'))
+}
+
 $failures = New-Object System.Collections.Generic.List[string]
 
 foreach ($rel in $paths) {
-    # `git ls-files --error-unmatch` exits non-zero if the path is NOT tracked (staged or
-    # committed). Working-tree presence is not enough -- an un-added file is the #1465 defect.
-    & git -C $repoRoot ls-files --error-unmatch -- $rel > $null 2>&1
-    if ($LASTEXITCODE -ne 0) {
+    # Working-tree presence is not enough -- an un-added file is the #1465 defect.
+    if (-not $trackedSet.Contains(($rel -replace '\\', '/'))) {
         $failures.Add("UNTRACKED $rel is cited as binding doctrine but is NOT tracked by git. Commit it (git add $rel) or, if the reference is retired, remove its row from scripts/doctrine-refs-manifest.tsv.")
     }
 }
