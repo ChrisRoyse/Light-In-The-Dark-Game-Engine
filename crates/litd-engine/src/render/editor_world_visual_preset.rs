@@ -7,6 +7,9 @@ use super::EditorWorldSceneMetadata;
 pub const DEFAULT_VISUAL_PRESET_ID: &str = "litd.visual_preset.ed11_cinematic_default.v1";
 pub const DEFAULT_CAMERA_PROFILE_ID: &str = "ed11_gothic_showcase_authoring_v3";
 
+// Composition/quality references ONLY — never a HUD/behavior spec. ED12's
+// minimap/quest-tracker/player-marker surfaces are OBSOLETE per ADR-944 /
+// #944 / #1510 and must not be implemented in packaged player runtime.
 const DEFAULT_REFERENCE_IMAGES: &[&str] = &[
     "docs/readme/ED11-world-view.png",
     "docs/readme/ED06-material-assets.png",

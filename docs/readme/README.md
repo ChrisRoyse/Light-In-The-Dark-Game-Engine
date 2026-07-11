@@ -72,6 +72,26 @@ overview (e.g. the minimap element described for `ED11-world-view.png`) is an
 authoring affordance and is explicitly separate from — and must never leak into —
 the packaged player runtime, where navigation is acquired-map-gated only.
 
+### MUST-NOT list — packaged player runtime (BINDING, #944 / ADR-944 / #1510)
+
+Regardless of what any legacy reference image in this directory depicts, the
+packaged RPG player runtime MUST NOT implement:
+
+- a built-in map, minimap, or world-map screen of any kind;
+- a GPS-style live player-position dot/indicator ("Here" marker);
+- quest pins, quest-tracker waypoint markers, or objective map markers;
+- a route ribbon, path line, or turn-by-turn navigation overlay;
+- automatic exploration-unlocked map coverage (free fog-of-war reveal into a
+  player-facing map surface).
+
+The ONLY permitted player-facing map UI is one shown while a concrete acquired
+map artifact (cartographer purchase, found/looted map, quest/archive/NPC/
+exploration knowledge) is actively being viewed, limited to that artifact's
+authored scope and quality. Editor authoring overviews are creator tooling and
+never ship as player HUD. Any reference image contradicting this list — ED12
+foremost — is OBSOLETE on those elements and is a reference ONLY for render
+quality, top-down framing, scene readability, and combat-HUD craft.
+
 ## Usage Rules For Agents
 
 Before visual/editor/gameplay/render/MCP-surface work, inspect the relevant

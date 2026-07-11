@@ -91,6 +91,11 @@ pub struct McpToolDomainGroup {
     pub gui_surface: String,
     pub mcp_prefixes: Vec<String>,
     pub default_readback_tool_name: String,
+    /// Documentation pointers into `docs/readme/*.png` for composition/quality
+    /// context ONLY. These are never a behavioral spec: HUD elements visible in
+    /// legacy composites (notably `ED12-play-topdown.png`'s minimap, quest
+    /// trackers, and player-position marker) are OBSOLETE and MUST NOT be
+    /// implemented in packaged player runtime per ADR-944 / #944 / #1510.
     pub readme_refs: Vec<String>,
     pub tools: Vec<McpDomainTool>,
     pub status: String,

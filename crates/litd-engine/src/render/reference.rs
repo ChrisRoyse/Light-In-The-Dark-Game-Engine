@@ -144,6 +144,9 @@ pub fn build_reference_scene_plan(
     let shade_results = shade_reference_materials(&materials, &lights, &camera)?;
     Ok(ReferenceScenePlan {
         settings,
+        // Composition/quality references ONLY — never a HUD/behavior spec.
+        // ED12's minimap, quest trackers, and player marker are OBSOLETE per
+        // ADR-944 / #944 / #1510 and must not ship in packaged player runtime.
         reference_images: vec![
             "docs/readme/GP03-combat.png".to_string(),
             "docs/readme/ED12-play-topdown.png".to_string(),
@@ -390,6 +393,13 @@ fn build_reference_ui_plan(
                 rise_px_per_second: 34.0,
                 color: Vec4::new(1.0, 0.82, 0.12, 1.0),
             }],
+            // NOTE (#944 / #1510 / #1537): this golden-target render still
+            // models a minimap + player marker because it is pixel-coupled to
+            // the legacy docs/readme/ED12-play-topdown.png reference. It is
+            // NOT a packaged-RPG-runtime spec. #1537 tracks replacing the PNG
+            // and either switching this target to runtime_rpg_no_map_access /
+            // runtime_rpg_diegetic_acquired or reclassifying it as a strategy
+            // (RTS) reference where a minimap is legitimate.
             minimap: MinimapConfig {
                 world_bounds: world,
                 rect_px: layout.minimap_rect_px,

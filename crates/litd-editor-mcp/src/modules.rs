@@ -78,6 +78,11 @@ pub struct EditorModuleRebase {
     pub engine_bindings: Vec<EngineBinding>,
     pub calyx_bindings: Vec<CalyxBinding>,
     pub lowered_outputs: Vec<String>,
+    /// Documentation pointers into `docs/readme/*.png` for composition/quality
+    /// context ONLY — never a behavioral spec. Legacy-composite HUD elements
+    /// (e.g. `ED12-play-topdown.png` minimap/quest trackers/player marker) are
+    /// OBSOLETE per ADR-944 / #944 / #1510 and must not be implemented in
+    /// packaged player runtime.
     pub readme_refs: Vec<String>,
     pub status: String,
 }
