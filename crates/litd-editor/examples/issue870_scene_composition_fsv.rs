@@ -26,6 +26,7 @@ use litd_engine::{
 use serde_json::{Value, json};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    litd_editor::fsv_support::ensure_project_root_env();
     litd_engine::init_logging();
     let run = begin_issue_run("issue870_scene_composition")?;
     let report_path = run.report_path();

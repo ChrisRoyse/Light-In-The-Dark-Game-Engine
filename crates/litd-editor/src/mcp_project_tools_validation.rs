@@ -405,6 +405,23 @@ pub fn confine_path(field: &str, candidate: &Path, root: &Path) -> Result<PathBu
     Ok(canonical_existing.join(suffix))
 }
 
+/// Confine a batch of tool-supplied paths within the configured project root before any
+/// filesystem effect (#1487/#1518).
+///
+/// Resolves [`resolve_project_root`] once and rejects the whole tool call if ANY path
+/// escapes. Every editor MCP tool family that persists arg-supplied paths calls this at
+/// its mutation-path validation choke point, so the entire surface shares one confinement
+/// policy instead of each family re-implementing it (and some silently forgetting — the
+/// gap #1518 closes). A family with no path arguments never calls it and so never forces
+/// the root to be configured.
+pub fn confine_tool_paths(fields: &[(&str, &Path)]) -> Result<(), EngineError> {
+    let root = resolve_project_root()?;
+    for (field, path) in fields {
+        confine_path(field, path, &root)?;
+    }
+    Ok(())
+}
+
 /// Walk up from `path` (always absolute here) until an existing ancestor is found.
 /// On Windows the drive root always exists, so this always terminates with a real
 /// directory to canonicalize.

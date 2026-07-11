@@ -14,6 +14,7 @@ use litd_editor::{
 use serde_json::{Value, json};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    litd_editor::fsv_support::ensure_project_root_env();
     litd_engine::init_logging();
     let (fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
         "LITD_OBJECT_EDITOR_ISSUE732_FSV_ROOT",

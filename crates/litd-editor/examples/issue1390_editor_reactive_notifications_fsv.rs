@@ -16,6 +16,7 @@ const OBJECT_STORE_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAY";
 const OBJECT_STORE_VAULT_PURPOSE: &[u8] = b"litd-editor-object-tools-issue1358";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    litd_editor::fsv_support::ensure_project_root_env();
     litd_engine::init_logging();
     let (_fsv_run, root) = litd_editor::fsv_support::artifact_dir_from_env(
         "LITD_ISSUE1390_REACTIVE_FSV_ROOT",

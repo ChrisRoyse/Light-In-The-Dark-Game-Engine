@@ -17,6 +17,7 @@ use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    litd_editor::fsv_support::ensure_project_root_env();
     litd_engine::init_logging();
     pollster::block_on(run())
 }

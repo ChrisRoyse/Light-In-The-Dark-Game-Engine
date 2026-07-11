@@ -6,6 +6,7 @@ use super::*;
 
 #[test]
 fn issue919_object_mcp_tools_build_edit_tables_and_read_real_document() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue919_mcp_object_tools", "unit").unwrap();
     reset_root(&root);
@@ -120,6 +121,7 @@ fn issue919_object_mcp_tools_build_edit_tables_and_read_real_document() {
 
 #[test]
 fn issue919_object_mcp_tools_edges_fail_closed_without_writing() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue919_mcp_object_tools", "edges").unwrap();
     reset_root(&root);
@@ -202,7 +204,85 @@ fn issue919_object_mcp_tools_edges_fail_closed_without_writing() {
 }
 
 #[test]
+fn issue1518_object_tool_rejects_out_of_root_document_path_without_writing() {
+    // #1518 confinement close gate: a poisoned document_path outside the configured
+    // project root (both absolute-escape and ..-traversal) is rejected at
+    // validate_mutation_paths BEFORE any filesystem effect, and the fs is left untouched.
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue1518_mcp_object_tools", "confine").unwrap();
+    reset_root(&root);
+    let ledger_path = root.join("issue1518-ledger-aster");
+
+    // --- EDGE 1: absolute document_path OUTSIDE the workspace root ---
+    let escape_dir =
+        std::env::temp_dir().join(format!("litd-issue1518-escape-{}", std::process::id()));
+    if escape_dir.exists() {
+        fs::remove_dir_all(&escape_dir).unwrap();
+    }
+    let escape_doc = escape_dir.join("object-document-aster");
+    let escape_error = call_mcp_object_tool(
+        COPY_BASE_OBJECT_TOOL,
+        json!({
+            "document_path": escape_doc,
+            "ledger_path": ledger_path,
+            "ledger_id": "issue1518-escape",
+            "request_id": "issue1518-escape",
+            "requested_by": "litd-editor-issue1518-test",
+            "initial_document": null,
+            "new_object_id": "ability.issue1518.escape",
+            "rawcode": "A518",
+            "base": sample_ability_base_json(),
+            "overrides": {}
+        }),
+    )
+    .unwrap_err()
+    .to_string();
+    println!("issue1518 absolute-escape rejected: {escape_error}");
+    assert!(
+        escape_error.contains("outside the project root"),
+        "expected outside-root rejection, got: {escape_error}"
+    );
+    // Source of truth: NOTHING was written outside the root.
+    assert!(
+        !escape_dir.exists(),
+        "confinement breach: object tool created {} outside the project root",
+        escape_dir.display()
+    );
+
+    // --- EDGE 2: ..-traversal document_path (literal relative string so the `..`
+    // components actually reach confine_path). ---
+    let traversal_error = call_mcp_object_tool(
+        COPY_BASE_OBJECT_TOOL,
+        json!({
+            "document_path": "issue1518-doc/../../litd-issue1518-object-traversal",
+            "ledger_path": ledger_path,
+            "ledger_id": "issue1518-traversal",
+            "request_id": "issue1518-traversal",
+            "requested_by": "litd-editor-issue1518-test",
+            "initial_document": null,
+            "new_object_id": "ability.issue1518.traversal",
+            "rawcode": "A519",
+            "base": sample_ability_base_json(),
+            "overrides": {}
+        }),
+    )
+    .unwrap_err()
+    .to_string();
+    println!("issue1518 traversal rejected: {traversal_error}");
+    assert!(
+        traversal_error.contains("parent-directory"),
+        "expected traversal rejection, got: {traversal_error}"
+    );
+    assert!(
+        !std::path::Path::new("../litd-issue1518-object-traversal").exists(),
+        "confinement breach: traversal created a directory outside the workspace"
+    );
+}
+
+#[test]
 fn issue1358_object_gameplay_lives_in_calyx_aster_fsv() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue1358_object_gameplay_calyx", "fsv").unwrap();
     reset_root(&root);

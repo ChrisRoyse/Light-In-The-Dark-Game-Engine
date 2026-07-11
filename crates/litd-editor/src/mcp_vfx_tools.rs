@@ -310,7 +310,14 @@ fn validate_mutating_route(route: &McpDomainTool) -> Result<(), EngineError> {
 
 fn validate_mutation_paths(ledger_path: &Path, store_root: &Path) -> Result<(), EngineError> {
     validate_path("ledger_path", ledger_path)?;
-    validate_path("store_root", store_root)
+    validate_path("store_root", store_root)?;
+    // #1518: confine both write sinks to the configured project root before any fs effect.
+    // `store_root` does not follow the `_path` naming convention, so an explicit list (not a
+    // field-name heuristic) is required to confine it.
+    crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths(&[
+        ("ledger_path", ledger_path),
+        ("store_root", store_root),
+    ])
 }
 
 fn parse_args<T: DeserializeOwned>(tool_name: &str, value: Value) -> Result<T, EngineError> {

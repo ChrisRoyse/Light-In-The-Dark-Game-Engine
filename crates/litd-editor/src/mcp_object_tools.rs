@@ -392,7 +392,13 @@ fn validate_mutating_route(route: &McpDomainTool) -> Result<(), EngineError> {
 
 fn validate_mutation_paths(document_path: &Path, ledger_path: &Path) -> Result<(), EngineError> {
     validate_path("document_path", document_path)?;
-    validate_path("ledger_path", ledger_path)
+    validate_path("ledger_path", ledger_path)?;
+    // #1518: confine both write sinks to the configured project root before any fs effect,
+    // so a poisoned document_path/ledger_path cannot become an arbitrary-write primitive.
+    crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths(&[
+        ("document_path", document_path),
+        ("ledger_path", ledger_path),
+    ])
 }
 
 fn validate_path(field: &str, path: &Path) -> Result<(), EngineError> {

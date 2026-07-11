@@ -25,6 +25,7 @@ use serde_json::{Value, json};
 const MAP_ADR_PATH: &str = "docs/adr/adr-944-diegetic-rpg-maps.md";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    litd_editor::fsv_support::ensure_project_root_env();
     litd_engine::init_logging();
     let run = begin_issue_run("issue1446_map_overlay_policy")?;
     let state_path = run.run_dir().join("render-state.json");

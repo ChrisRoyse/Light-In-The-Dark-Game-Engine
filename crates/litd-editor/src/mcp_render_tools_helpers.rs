@@ -110,7 +110,12 @@ pub(super) fn validate_mutation_paths(
     ledger_path: &Path,
 ) -> Result<(), EngineError> {
     validate_path("state_path", state_path)?;
-    validate_path("ledger_path", ledger_path)
+    validate_path("ledger_path", ledger_path)?;
+    // #1518: confine both write sinks to the configured project root before any fs effect.
+    crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths(&[
+        ("state_path", state_path),
+        ("ledger_path", ledger_path),
+    ])
 }
 
 pub(super) fn validate_path(field: &str, path: &Path) -> Result<(), EngineError> {

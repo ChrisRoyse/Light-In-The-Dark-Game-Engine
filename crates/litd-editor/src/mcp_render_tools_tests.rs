@@ -18,6 +18,7 @@ use super::*;
 
 #[test]
 fn issue923_render_mcp_tools_write_and_read_real_state() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue923_mcp_render_tools", "unit").unwrap();
     reset_root(&root);
@@ -133,6 +134,7 @@ fn issue923_render_mcp_tools_write_and_read_real_state() {
 
 #[test]
 fn issue923_render_mcp_tools_edges_fail_closed_without_writing() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let (_fsv_run, root) =
         crate::fsv_support::artifact_dir("issue923_mcp_render_tools", "edges").unwrap();
     reset_root(&root);
