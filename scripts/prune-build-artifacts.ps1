@@ -26,6 +26,13 @@
                                               or .fingerprint (regenerable), older than N days.
       9. Aged test temp dirs in %TEMP%: litd-*/calyx-* scratch older than N hours (the test
                                               gate hard-kills hung runs, so RAII cannot bound these).
+     10. Abandoned persistent gate caches:   target\...\cargo-target trees untouched for N days.
+                                              These are the test gate's WARM incremental build
+                                              trees (kept on purpose post-#1498 so runs are
+                                              incremental, not cold). Active gates touch theirs
+                                              every run so they never age out; only a dead
+                                              lineage (one-off -TargetDir, retired gate) does.
+                                              An in-use cache is never evicted regardless of age.
 
     The main workspace targets themselves (target\, Calyx\target\) and any other genuine
     workspace target (e.g. Calyx\fuzz\target) are kept — only their superseded CONTENTS are
@@ -47,6 +54,17 @@
 .PARAMETER LooseTargetMaxAgeDays
     Prune loose isolated build trees in target\ root (CACHEDIR.TAG/.fingerprint carriers)
     older than this many days. Default 3.
+
+.PARAMETER GateCacheMaxAgeDays
+    Evict a whole persistent gate build cache (target\...\cargo-target) that has not been
+    touched in this many days. These caches are the test gate's WARM incremental build trees
+    (test-calyx / test-gameeditor pass target\fsv\test-*\cargo-target); they are deliberately
+    REUSED across runs so cargo can fingerprint-skip the expensive 95% of the graph (wgpu,
+    naga, rapier, 40+ Calyx crates at O3) instead of a full cold rebuild every run — see #1498
+    and scripts/test-rust-package.ps1. An active gate touches its cache on every run, so it
+    never ages out; only a genuinely abandoned lineage (a one-off -TargetDir, a retired gate)
+    does. Default 14 — a full cold rebuild is expensive, so retain caches longer than loose
+    scratch. An in-use cache (a live process holding its path) is never evicted regardless of age.
 
 .PARAMETER TempMaxAgeHours
     Prune this repo's aged test scratch dirs in %TEMP% (litd-*/calyx-*) older than this many
@@ -75,6 +93,7 @@ param(
     [int]$FsvKeepPerIssue = 2,
     [int]$ReportMaxAgeDays = 14,
     [int]$LooseTargetMaxAgeDays = 3,
+    [int]$GateCacheMaxAgeDays = 14,
     [int]$TempMaxAgeHours = 24,
     [string]$SweepMaxSize,
     [switch]$NoSweep,
@@ -293,6 +312,45 @@ foreach ($ws in $workspaceRoots) {
         if ($isBuildTree -and $child.LastWriteTime -lt $looseCutoff) {
             Remove-Tree -Path $child.FullName -Reason "loose isolated build tree in target\ root (older than ${LooseTargetMaxAgeDays}d)"
         }
+    }
+}
+
+# ── 10. Abandoned persistent gate caches: target\...\cargo-target untouched for N days ──
+# Post-#1498 the test gate KEEPS its target tree instead of wiping it after every run, so the
+# next run of the same gate is incremental (cargo fingerprint-skips wgpu/naga/rapier/40+ Calyx
+# crates) instead of a full cold rebuild. The trade is that these warm caches must be bounded
+# out-of-band HERE rather than on the hot path. An active gate rewrites artifacts in its cache
+# on every run (LastWriteTime stays fresh) so it is never a candidate; only an abandoned lineage
+# — a one-off -TargetDir, a retired gate — ages past the cutoff. Evicting one just makes that
+# gate's next run cold once. An in-use cache (a live process holding its path, i.e. a gate
+# building into it right now) is skipped regardless of age so we never race a running build.
+Write-Host "-- abandoned persistent gate caches (cargo-target) --"
+$gateCacheCutoff = (Get-Date).AddDays(-$GateCacheMaxAgeDays)
+foreach ($ws in $workspaceRoots) {
+    $mainTarget = Join-Path $ws "target"
+    if (-not (Test-Path -LiteralPath $mainTarget -PathType Container)) { continue }
+    $caches = @(Get-ChildItem -LiteralPath $mainTarget -Directory -Recurse -Filter "cargo-target" -Force -ErrorAction SilentlyContinue)
+    foreach ($cache in $caches) {
+        if (-not (Test-Path -LiteralPath $cache.FullName)) { continue }  # ancestor already pruned
+        # Freshness = newest artifact mtime in the tree, not just the dir stamp, so a cache that
+        # is actively built into (but whose top dir stamp lags) is correctly seen as recent.
+        $newest = $cache.LastWriteTimeUtc
+        $newestChild = Get-ChildItem -LiteralPath $cache.FullName -Recurse -File -Force -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+        if ($newestChild -and $newestChild.LastWriteTimeUtc -gt $newest) { $newest = $newestChild.LastWriteTimeUtc }
+        if ($newest -ge $gateCacheCutoff.ToUniversalTime()) { continue }  # still warm — keep
+        # In-use guard: never evict a cache a live process is building into.
+        $inUse = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+            $_.ProcessId -ne $PID -and (
+                ($_.CommandLine -and $_.CommandLine.IndexOf($cache.FullName, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) -or
+                ($_.ExecutablePath -and $_.ExecutablePath.StartsWith($cache.FullName + "\", [System.StringComparison]::OrdinalIgnoreCase))
+            )
+        })
+        if ($inUse.Count -gt 0) {
+            Write-Host "  in-use (skipped): $($cache.FullName)  <- $($inUse.Count) live process(es)"
+            continue
+        }
+        Remove-Tree -Path $cache.FullName -Reason "abandoned gate cache (no artifact touched in ${GateCacheMaxAgeDays}d)"
     }
 }
 

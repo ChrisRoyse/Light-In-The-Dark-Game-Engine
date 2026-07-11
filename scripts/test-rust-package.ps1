@@ -67,12 +67,13 @@ $oldFsvRoot = $env:CALYX_FSV_ROOT
 $env:CALYX_FSV_ROOT = $reportRoot
 
 # The gate mutex exists to stop two cargo builds from corrupting a SHARED target tree.
-# Scope it to the target dir, not the whole machine: post-#1498 the target dir is keyed on
-# the dependency set, so two gates that build into DIFFERENT trees cannot conflict and are
-# free to run concurrently — only gates sharing a tree serialize. A single machine-wide lock
-# turned every agent's gate into one serial queue even when their trees were independent
-# (#1499). Runs with no explicit target dir fall back to the repo root, preserving the old
-# whole-repo serialization for that case.
+# Scope it to the target dir, not the whole machine: each gate builds into its own STABLE,
+# reused warm cache (test-calyx/test-gameeditor pass target\fsv\test-*\cargo-target), so two
+# gates that build into DIFFERENT trees cannot conflict and are free to run concurrently —
+# only gates sharing a tree serialize on that tree's mutex. A single machine-wide lock turned
+# every agent's gate into one serial queue even when their trees were independent (#1499).
+# Runs with no explicit target dir fall back to the repo root, preserving the old whole-repo
+# serialization for that case.
 $gateScope = if ($targetDir) { $targetDir } else { $repoRoot }
 $scopeSha = [System.Security.Cryptography.SHA256]::Create()
 try {
@@ -96,8 +97,8 @@ $processStopErrors = @()
 $knownProcessIds = New-Object "System.Collections.Generic.HashSet[int]"
 $jobHandle = [IntPtr]::Zero
 $startedAtUtc = [DateTimeOffset]::UtcNow
-$targetCleanup = $null
-$targetCleanupError = $null
+$targetCache = $null
+$targetCacheError = $null
 $testExecutionCount = $null
 $commandArgs = @("test")
 if ($Locked) {
@@ -310,8 +311,8 @@ function Write-TestGateReport {
                 $null
             }
         }
-        target_cleanup = $targetCleanup
-        target_cleanup_error = $targetCleanupError
+        target_cache = $targetCache
+        target_cache_error = $targetCacheError
         started_at_utc = $startedAtUtc.ToString("O")
         ended_at_utc = ([DateTimeOffset]::UtcNow).ToString("O")
     }
@@ -321,13 +322,13 @@ function Write-TestGateReport {
     $script:reportWritten = $true
 }
 
-function Update-TestGateCleanupReport {
+function Update-TestGateCacheReport {
     $report = Get-Content -Raw -LiteralPath $reportPath | ConvertFrom-Json
-    $report.target_cleanup = $targetCleanup
-    $report.target_cleanup_error = $targetCleanupError
+    $report.target_cache = $targetCache
+    $report.target_cache_error = $targetCacheError
     $report | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $reportPath -Encoding UTF8
     $readback = Get-Content -Raw -LiteralPath $reportPath | ConvertFrom-Json
-    Write-Host "TEST_GATE_TARGET_CLEANUP_READBACK path=$($readback.target_cleanup.path) existed=$($readback.target_cleanup.existed) removed=$($readback.target_cleanup.removed) exists_after=$($readback.target_cleanup.exists_after) bytes=$($readback.target_cleanup.bytes)"
+    Write-Host "TEST_GATE_TARGET_CACHE_READBACK path=$($readback.target_cache.path) existed=$($readback.target_cache.existed) retained=$($readback.target_cache.retained) removed=$($readback.target_cache.removed) exists_after=$($readback.target_cache.exists_after)"
 }
 
 try {
@@ -464,17 +465,23 @@ try {
         [LitdGate.JobNative]::CloseHandle($jobHandle) | Out-Null
         $jobHandle = [IntPtr]::Zero
     }
+    # RETAIN the target tree — it is a stable, shared, warm incremental build cache, NOT
+    # per-run scratch. Wiping it on exit (as the gate did through #1498) forced a full cold
+    # rebuild of wgpu + naga + rapier + 40+ Calyx crates at O3 on EVERY run; keeping it lets
+    # cargo fingerprint-skip the unchanged 95% of the graph so the next run is incremental.
+    # Disk is bounded out-of-band by scripts/prune-build-artifacts.ps1 (cargo-sweep --maxsize),
+    # which is the correct layer for build-cache hygiene — not the hot path. Recording the
+    # retained cache status is a cheap Test-Path; it never fails a gate whose tests passed.
     if ($acquired -and $targetDir) {
         try {
-            $targetCleanup = Remove-LitdOwnedTargetTree -RepoRoot $repoRoot -TargetDir $targetDir
+            $targetCache = Get-LitdOwnedTargetCacheStatus -RepoRoot $repoRoot -TargetDir $targetDir
         } catch {
-            $targetCleanupError = $_.Exception.Message
-            $cleanupFailure = $_.Exception
+            $targetCacheError = $_.Exception.Message
         }
     }
     if ($reportWritten) {
         try {
-            Update-TestGateCleanupReport
+            Update-TestGateCacheReport
         } catch {
             if (-not $cleanupFailure) {
                 $cleanupFailure = $_.Exception
@@ -492,6 +499,6 @@ try {
         $env:CALYX_FSV_ROOT = $oldFsvRoot
     }
     if ($cleanupFailure) {
-        throw "TEST_GATE_TARGET_CLEANUP_ERROR: $($cleanupFailure.Message) report=$reportPath"
+        throw "TEST_GATE_CACHE_REPORT_ERROR: $($cleanupFailure.Message) report=$reportPath"
     }
 }

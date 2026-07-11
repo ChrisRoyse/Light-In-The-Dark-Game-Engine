@@ -38,17 +38,27 @@
   structured logging to identify the failing source of truth.
 - Keep the worktree clean. Commit and push verified slices, then update the
   related issue with evidence paths, hashes, and source-of-truth readback.
-- Keep `target/` clean. Treat Cargo build output, FSV output, verification
-  logs, and isolated `CARGO_TARGET_DIR` trees as ephemeral scratch space, not
-  durable state. Every agent-owned build/test/verification run must clean up
-  its generated target directories after the needed readback is captured and
-  issue state is updated. Do not leave `target/codex-*`, `target/fsv/*`,
-  `target/verification-logs/*`, or other generated build artifacts piling up.
-  If evidence must persist, record the relevant hashes/actuals in GitHub issues
-  or committed docs before deleting the scratch artifact. Before any recursive
-  target cleanup, resolve absolute paths and prove they are inside this repo's
-  `target` directory; do not delete target paths currently used by unrelated
-  live processes.
+- Keep `target/` clean, but distinguish two kinds of build output — the rule is
+  NOT "delete every target tree after every run":
+  - **Ephemeral per-attempt scratch** — one-off isolated `CARGO_TARGET_DIR`
+    trees for a single check, `target/codex-*`, `target/verification-logs/*`,
+    and other generated artifacts tied to ONE run. Clean these up after the
+    needed readback is captured and issue state is updated; if evidence must
+    persist, record the hashes/actuals in GitHub issues or committed docs first.
+  - **The persistent shared gate build cache** — the STABLE `cargo-target` trees
+    the test gate reuses (`target\fsv\test-calyx\cargo-target`,
+    `target\fsv\test-gameeditor\cargo-target`, and any `…\cargo-target` a gate is
+    invoked with). These are a WARM incremental cache, not scratch: their entire
+    value is being reused across runs so cargo fingerprint-skips the expensive
+    95% of the graph (wgpu, naga, rapier, 40+ Calyx crates at O3) instead of a
+    full cold rebuild every run. DO NOT wipe them after a run — that is exactly
+    the #1498 regression that made every gate cold. `test-rust-package.ps1`
+    retains its target tree on exit and only records its status; disk is bounded
+    out-of-band by the scheduled GC (below), which is the correct layer.
+  Before any recursive target cleanup, resolve absolute paths and prove they are
+  inside this repo's `target` directory; do not delete target paths currently
+  used by live processes, and never add per-run deletion of a `cargo-target`
+  gate cache.
 - Canonical scratch locations: agent-owned build/verification scratch goes under
   `target\fsv\<issue-slug>\` (bounded per-issue by the scheduled GC) or the repo
   `tmp\` dir — never loose in `target\` root. Do not invent per-attempt siblings
@@ -58,7 +68,11 @@
 - Backstop (not a substitute for cleanup): `scripts/prune-build-artifacts.ps1`
   runs daily via the `LITD-GameEditor-BuildArtifactGC` scheduled task and bounds
   superseded source trees, FSV runs (newest N per issue, manifest-protected),
-  loose isolated build trees in `target\` root, and aged `%TEMP%` test scratch.
+  loose isolated build trees in `target\` root, aged `%TEMP%` test scratch, and
+  abandoned persistent gate caches (`…\cargo-target` untouched for `-GateCacheMaxAgeDays`,
+  default 14; an active gate touches its cache every run so it never ages out, and
+  an in-use cache is never evicted). This is the layer that bounds the warm gate
+  caches — the gate itself must NOT wipe them per-run.
   Install/inspect with `scripts/install-build-artifact-gc-task.ps1`.
 - Use `scripts/check-format.ps1` as the repo format gate on Windows. Do not use
   root `cargo fmt --all -- --check` as the gate; it includes local Calyx path
