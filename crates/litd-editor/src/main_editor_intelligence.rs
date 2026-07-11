@@ -272,10 +272,7 @@ fn intelligence_error(field: impl Into<String>, reason: impl Into<String>) -> En
 
 #[cfg(test)]
 mod tests {
-    use std::{
-        fs,
-        time::{SystemTime, UNIX_EPOCH},
-    };
+    use std::fs;
 
     use litd_editor::{
         editor_intelligence_surfaces::{
@@ -322,7 +319,7 @@ mod tests {
         let writeback = write_editor_intelligence_surface_deck(&root, &root, &deck).unwrap();
 
         let runtime =
-            EditorIntelligenceUiRuntime::from_env_values(Some(root.clone()), Some(deck.deck_id))
+            EditorIntelligenceUiRuntime::from_env_values(Some(root.to_path_buf()), Some(deck.deck_id))
                 .unwrap();
         let evidence = runtime.evidence();
 
@@ -344,7 +341,7 @@ mod tests {
         let root = temp_root("issue1420-editor-ui-missing");
         fs::create_dir_all(&root).unwrap();
         let error = EditorIntelligenceUiRuntime::from_env_values(
-            Some(root.clone()),
+            Some(root.to_path_buf()),
             Some("issue1420-missing".to_string()),
         )
         .unwrap_err();
