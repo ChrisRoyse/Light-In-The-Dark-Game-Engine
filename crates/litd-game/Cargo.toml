@@ -38,8 +38,10 @@ hound.workspace = true
 name = "game_positional_audio_fsv"
 path = "examples/game_positional_audio_fsv.rs"
 required-features = ["fsv"]
+harness = false
 
 [[example]]
 name = "issue1460_frame_loop_fsv"
 path = "examples/issue1460_frame_loop_fsv.rs"
 required-features = ["fsv"]
+harness = false
