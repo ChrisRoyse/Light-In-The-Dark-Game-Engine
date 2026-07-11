@@ -8,10 +8,8 @@ crates/litd-editor/src/asset_scene_foliage_brush.rs	516
 crates/litd-editor/src/asset_scene_foliage_config.rs	515
 crates/litd-editor/src/edit_from_play.rs	707
 crates/litd-editor/src/immersive_play.rs	584
-crates/litd-editor/src/issue1360_calyx_state_tests.rs	788
 crates/litd-editor/src/main_editor_ai_coauthor.rs	513
 crates/litd-editor/src/main_editor_panels.rs	602
-crates/litd-editor/src/main_editor_persistence_tests.rs	758
 crates/litd-editor/src/main_editor_ui.rs	620
 crates/litd-editor/src/main_editor_ui_tests.rs	510
 crates/litd-editor/src/main_egui_renderer.rs	538
@@ -23,7 +21,6 @@ crates/litd-editor/src/mcp_project_delivery_store.rs	522
 crates/litd-editor/src/mcp_project_delivery_tests.rs	500
 crates/litd-editor/src/mcp_project_moderation_validation.rs	513
 crates/litd-editor/src/mcp_project_tools.rs	563
-crates/litd-editor/src/mcp_project_tools_tests.rs	650
 crates/litd-editor/src/mcp_trigger_tools_store.rs	535
 crates/litd-editor/src/mcp_trigger_tools_tests.rs	564
 crates/litd-editor/src/object_manager.rs	538
