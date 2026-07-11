@@ -186,6 +186,12 @@ fn new_open_save_project(
 ) -> Result<McpProjectToolCallReadback, EngineError> {
     validate_mutating_route(&route, READ_PROJECT_TOOL)?;
     let args: NewOpenSaveProjectArgs = parse_args(&route.tool_name, arguments)?;
+    // #1518: confine every tool-supplied path to the project root before any fs effect.
+    mcp_project_tools_validation::confine_tool_paths(&[
+        ("state_path", Path::new(&args.state_path)),
+        ("ledger_path", Path::new(&args.ledger_path)),
+        ("project_path", Path::new(&args.project_path)),
+    ])?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     validate_project_metadata(
         &args.project_id,
@@ -245,6 +251,12 @@ fn run_headless_playtest(
 ) -> Result<McpProjectToolCallReadback, EngineError> {
     validate_mutating_route(&route, READ_PROJECT_TOOL)?;
     let args: RunHeadlessPlaytestArgs = parse_args(&route.tool_name, arguments)?;
+    // #1518: confine every tool-supplied path to the project root before any fs effect.
+    mcp_project_tools_validation::confine_tool_paths(&[
+        ("state_path", Path::new(&args.state_path)),
+        ("ledger_path", Path::new(&args.ledger_path)),
+        ("project_path", Path::new(&args.project_path)),
+    ])?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     validate_playtest_ticks(args.ticks)?;
     let run_id = format!("{}-run", args.request_id);
@@ -303,6 +315,13 @@ fn package_litdgame(
 ) -> Result<McpProjectToolCallReadback, EngineError> {
     validate_mutating_route(&route, READ_PROJECT_TOOL)?;
     let args: PackageLitdGameArgs = parse_args(&route.tool_name, arguments)?;
+    // #1518: confine every tool-supplied path to the project root before any fs effect.
+    mcp_project_tools_validation::confine_tool_paths(&[
+        ("state_path", Path::new(&args.state_path)),
+        ("ledger_path", Path::new(&args.ledger_path)),
+        ("project_path", Path::new(&args.project_path)),
+        ("package_path", Path::new(&args.package_path)),
+    ])?;
     validate_request_identity(&args.request_id, &args.requested_by)?;
     let project = read_litdworld_project(&args.project_path)?;
     let record = package_project(
@@ -345,6 +364,11 @@ fn read_project(
         ));
     }
     let args: ReadProjectArgs = parse_args(&route.tool_name, arguments)?;
+    // #1518: confine the read path to the project root before reading from disk.
+    mcp_project_tools_validation::confine_tool_paths(&[(
+        "state_path",
+        Path::new(&args.state_path),
+    )])?;
     let state_readback = read_mcp_project_state(&args.state_path)?;
     Ok(McpProjectToolCallReadback {
         tool_name: route.tool_name,

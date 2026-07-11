@@ -382,6 +382,64 @@ fn issue1315_invalid_oracle_config_fails_without_playtest_write() {
     );
 }
 
+#[test]
+fn issue1518_project_tool_rejects_out_of_root_paths_without_writing() {
+    // #1518 confinement close gate for the core mcp_project_tools handlers
+    // (new/open/save representative): a poisoned state_path (absolute-escape) and a
+    // ..-traversal project_path are both rejected before any fs effect, leaving the
+    // filesystem untouched. Delivery (#1487) and the ecosystem sub-tools (parts 4-9)
+    // were already confined; this closes new/open/save, playtest, package, and read.
+    let root = test_root("issue1518-confine");
+    clean_dir(&root);
+    let state_path = root.join("project-state.json");
+    let project_path = root.join("ashen-reach.litdworld.json");
+    let package_path = root.join("unused.litdgame.json");
+
+    // --- EDGE 1: absolute state_path OUTSIDE the workspace root ---
+    let escape_dir =
+        std::env::temp_dir().join(format!("litd-issue1518-proj-{}", std::process::id()));
+    if escape_dir.exists() {
+        fs::remove_dir_all(&escape_dir).ok();
+    }
+    let before_escape = state_summary(&state_path, &project_path, &package_path);
+    let mut poisoned = save_args(&state_path, &root, &project_path, fixture_document());
+    poisoned["state_path"] = json!(escape_dir.join("project-state.json").display().to_string());
+    let e1 = call_mcp_project_tool(NEW_OPEN_SAVE_TOOL, poisoned)
+        .unwrap_err()
+        .to_string();
+    let after_escape = state_summary(&state_path, &project_path, &package_path);
+    println!("issue1518 project absolute-escape rejected: {e1}");
+    println!("issue1518 escape before={before_escape} after={after_escape}");
+    assert!(
+        e1.contains("outside the project root"),
+        "expected outside-root rejection, got: {e1}"
+    );
+    assert!(
+        !escape_dir.exists(),
+        "no directory created outside the root"
+    );
+    assert_eq!(before_escape, after_escape, "no fs effect on escape reject");
+
+    // --- EDGE 2: ..-traversal project_path ---
+    let before_trav = state_summary(&state_path, &project_path, &package_path);
+    let mut poisoned2 = save_args(&state_path, &root, &project_path, fixture_document());
+    poisoned2["project_path"] = json!("worlds/../../litd-issue1518-proj-traversal.litdworld.json");
+    let e2 = call_mcp_project_tool(NEW_OPEN_SAVE_TOOL, poisoned2)
+        .unwrap_err()
+        .to_string();
+    let after_trav = state_summary(&state_path, &project_path, &package_path);
+    println!("issue1518 project traversal rejected: {e2}");
+    assert!(
+        e2.contains("parent-directory"),
+        "expected traversal rejection, got: {e2}"
+    );
+    assert!(
+        !Path::new("../litd-issue1518-proj-traversal.litdworld.json").exists(),
+        "no file created outside the root via traversal"
+    );
+    assert_eq!(before_trav, after_trav, "no fs effect on traversal reject");
+}
+
 fn save_args(
     state_path: &Path,
     root: &Path,
@@ -481,6 +539,11 @@ fn state_summary(state_path: &Path, project_path: &Path, package_path: &Path) ->
 }
 
 fn test_root(label: &str) -> PathBuf {
+    // #1518: the core project handlers (new/open/save, playtest, package, read) now
+    // confine every tool-supplied path to LITD_EDITOR_PROJECT_ROOT. Wire the trusted
+    // root (the workspace) into each test's own setup so it passes in isolation rather
+    // than only when another parallel test set the process-global root first.
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     crate::test_scratch::issue_scratch_dir("issue926_mcp_project_tools", label)
 }
 
