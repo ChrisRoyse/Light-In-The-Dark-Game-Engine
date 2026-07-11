@@ -314,6 +314,7 @@ fn state_summary(state_path: &Path) -> String {
 }
 
 fn test_root(name: &str) -> PathBuf {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     crate::test_scratch::issue_scratch_dir("issue1171_assertion_api", name)
 }
 

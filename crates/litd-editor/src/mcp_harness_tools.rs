@@ -1,9 +1,12 @@
 //! Agent harness MCP tools over deterministic playtest state.
 
+use std::path::Path;
+
 use litd_engine::EngineError;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths;
 use crate::mcp_tools::McpDomainTool;
 
 use self::{
@@ -147,6 +150,8 @@ fn run_headless(
     validate_mutating_route(&route)?;
     let args: RunHeadlessHarnessArgs = parse_args(&route.tool_name, arguments)?;
     validate_run_args(&args)?;
+    // #1518: confine the extra project source path (read by the headless run) to the root.
+    confine_tool_paths(&[("project_path", Path::new(&args.project_path))])?;
     let mut state = load_state(&args.context)?;
     let record = build_run_record(
         &args.run_id,
@@ -229,6 +234,8 @@ fn read_events(
 ) -> Result<McpHarnessToolCallReadback, EngineError> {
     let args: ReadHarnessEventsArgs = parse_args(&route.tool_name, arguments)?;
     validate_read_events_args(&args)?;
+    // #1518: confine the read path to the project root before reading from disk.
+    confine_tool_paths(&[("state_path", Path::new(&args.state_path))])?;
     let readback = read_mcp_harness_state(&args.state_path)?;
     let after = args.after_event_index.unwrap_or_default() as u64;
     let limit = args.limit.unwrap_or(100);
@@ -310,6 +317,11 @@ fn screenshot_diff(
     validate_mutating_route(&route)?;
     let args: ScreenshotDiffHarnessArgs = parse_args(&route.tool_name, arguments)?;
     validate_screenshot_args(&args)?;
+    // #1518: confine the baseline/candidate PNG read paths to the project root.
+    confine_tool_paths(&[
+        ("baseline_path", Path::new(&args.baseline_path)),
+        ("candidate_path", Path::new(&args.candidate_path)),
+    ])?;
     let mut state = load_state(&args.context)?;
     let record = build_screenshot_diff_record(&args)?;
     upsert_by(
@@ -366,6 +378,8 @@ fn run_pev(
     validate_mutating_route(&route)?;
     let args: RunPevHarnessArgs = parse_args(&route.tool_name, arguments)?;
     validate_pev_args(&args)?;
+    // #1518: confine the extra project source path used by the single-shot PEV run.
+    confine_tool_paths(&[("project_path", Path::new(&args.project_path))])?;
     let mut state = load_state(&args.context)?;
     if args.turns.is_some() {
         let outcome = build_pev_loop_transcript(&args, state)?;
@@ -450,6 +464,8 @@ fn read_harness(
     arguments: Value,
 ) -> Result<McpHarnessToolCallReadback, EngineError> {
     let args: ReadHarnessArgs = parse_args(&route.tool_name, arguments)?;
+    // #1518: confine the read path to the project root before reading from disk.
+    confine_tool_paths(&[("state_path", Path::new(&args.state_path))])?;
     let readback = read_mcp_harness_state(&args.state_path)?;
     Ok(output(
         route,
@@ -461,6 +477,15 @@ fn read_harness(
 }
 
 pub(super) fn load_state(context: &HarnessMutationContext) -> Result<McpHarnessState, EngineError> {
+    // #1518: confine all three context write sinks — state_path, ledger_path, and the aster
+    // ledger dir — to the project root before any fs effect. Every mutation handler funnels
+    // through load_state, so this is the single choke point for the shared context paths;
+    // finish_mutation writes all three, and confining here runs before that write.
+    confine_tool_paths(&[
+        ("state_path", Path::new(&context.state_path)),
+        ("ledger_path", Path::new(&context.ledger_path)),
+        ("aster_dir", Path::new(&context.aster_dir)),
+    ])?;
     load_or_create_mcp_harness_state(&context.state_path, &context.state_id)
 }
 

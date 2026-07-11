@@ -376,6 +376,7 @@ fn state_summary(state_path: &Path, aster_dir: &Path) -> String {
 }
 
 fn test_root(name: &str) -> PathBuf {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     crate::test_scratch::issue_scratch_dir("issue1174_virtual_player_bots", name)
 }
 

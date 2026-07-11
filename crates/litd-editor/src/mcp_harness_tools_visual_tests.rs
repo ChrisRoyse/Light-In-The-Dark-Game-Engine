@@ -254,6 +254,7 @@ fn print_state_summary(label: &str, state_path: &Path, aster_dir: &Path) {
 }
 
 fn test_root(name: &str) -> PathBuf {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     crate::test_scratch::issue_scratch_dir("issue1175_visual_screenshot_diff", name)
 }
 

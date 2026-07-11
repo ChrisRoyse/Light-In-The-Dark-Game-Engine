@@ -344,6 +344,79 @@ fn issue1178_agent_harness_edges_fail_closed_without_partial_writes() {
     println!("issue1178 read_limit_error={read_limit}");
 }
 
+#[test]
+fn issue1518_harness_tool_rejects_out_of_root_paths_without_writing() {
+    // #1518 confinement close gate for the harness family: poisoned paths outside the
+    // project root are rejected at the read-handler confinement AND at load_state (the
+    // shared choke point for every mutation handler's context paths), before any fs effect.
+    let root = test_root("issue1518-confine");
+    let project_path = root.join("harness-project.litdworld.json");
+    create_project(&root, &project_path);
+    let aster_dir = root.join("aster");
+    let good_state = root.join("harness-state.json");
+
+    // --- EDGE 1: READ_HARNESS_TOOL with an absolute state_path OUTSIDE the workspace root ---
+    let escape_dir =
+        std::env::temp_dir().join(format!("litd-issue1518-harness-{}", std::process::id()));
+    if escape_dir.exists() {
+        fs::remove_dir_all(&escape_dir).ok();
+    }
+    let escape_state = escape_dir.join("harness-state.json");
+    let e1 = call_mcp_harness_tool(READ_HARNESS_TOOL, json!({ "state_path": escape_state }))
+        .unwrap_err()
+        .to_string();
+    println!("issue1518 harness read absolute-escape rejected: {e1}");
+    assert!(
+        e1.contains("outside the project root"),
+        "expected outside-root rejection, got: {e1}"
+    );
+    assert!(!escape_dir.exists());
+
+    // --- EDGE 2: READ_HARNESS_TOOL with a ..-traversal state_path ---
+    let e2 = call_mcp_harness_tool(
+        READ_HARNESS_TOOL,
+        json!({ "state_path": "hs/../../litd-issue1518-harness-traversal" }),
+    )
+    .unwrap_err()
+    .to_string();
+    println!("issue1518 harness read traversal rejected: {e2}");
+    assert!(
+        e2.contains("parent-directory"),
+        "expected traversal rejection, got: {e2}"
+    );
+
+    // --- EDGE 3: a mutation (RUN_HEADLESS) whose context state_path escapes the root is
+    // rejected at load_state before any state is written ---
+    let run_args = json_with_context(
+        &root,
+        &escape_state,
+        &aster_dir,
+        "run-ledger",
+        json!({
+            "run_id": "issue1518-run",
+            "project_path": project_path,
+            "camera_rig": "TopDown",
+            "ticks": 4
+        }),
+    );
+    let e3 = call_mcp_harness_tool(RUN_HEADLESS_TOOL, run_args)
+        .unwrap_err()
+        .to_string();
+    println!("issue1518 harness run write-sink escape rejected: {e3}");
+    assert!(
+        e3.contains("outside the project root"),
+        "expected outside-root rejection at load_state, got: {e3}"
+    );
+    assert!(
+        !escape_dir.exists(),
+        "confinement breach: harness wrote state outside the project root"
+    );
+    assert!(
+        !good_state.exists(),
+        "no in-root state should be written by a rejected mutation"
+    );
+}
+
 fn json_with_context(
     root: &Path,
     state_path: &Path,
@@ -445,13 +518,19 @@ fn state_summary(state_path: &Path, aster_dir: &Path) -> String {
 }
 
 fn test_root(name: &str) -> PathBuf {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     crate::test_scratch::issue_scratch_dir("issue1178_mcp_harness_tools", name)
 }
 
 fn real_png() -> PathBuf {
+    // Build from the workspace-root ancestor WITHOUT `..` components: the #1518 path
+    // confinement rejects any parent-directory component (traversal defense), and a real MCP
+    // caller passes a clean in-root path. CARGO_MANIFEST_DIR is <workspace>/crates/litd-editor,
+    // so nth(2) is the workspace root.
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
+        .ancestors()
+        .nth(2)
+        .expect("litd-editor lives under <workspace>/crates/litd-editor")
         .join("local-asset-vault")
         .join("extracted")
         .join("ambientcg")

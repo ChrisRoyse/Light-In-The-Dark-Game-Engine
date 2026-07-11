@@ -14,6 +14,7 @@ use litd_engine::math::{Transform, Vec3};
 use serde_json::{Value, json};
 
 fn main() -> Result<(), Box<dyn Error>> {
+    litd_editor::fsv_support::ensure_project_root_env();
     let root = Path::new("target")
         .join("fsv")
         .join("issue1169_headless_runner")

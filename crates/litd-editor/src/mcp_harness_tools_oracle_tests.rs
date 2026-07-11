@@ -472,6 +472,7 @@ fn with_context(
 }
 
 fn test_root(name: &str) -> PathBuf {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
     crate::test_scratch::issue_scratch_dir("issue1173_frame_oracles", name)
 }
 

@@ -11,6 +11,7 @@ use litd_editor::mcp_harness_tools::{
 use serde_json::{Value, json};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    litd_editor::fsv_support::ensure_project_root_env();
     litd_engine::init_logging();
     let root = Path::new("target")
         .join("fsv")
