@@ -11,6 +11,8 @@ pub mod font;
 // `crate::render::font_sdf`. Previously each `#[path]`-included the file as its own
 // module, compiling two incompatible copies of every item (#1480 item 2).
 pub(crate) mod font_sdf;
+// Hierarchical-Z depth pyramid + two-phase GPU-driven occlusion culling (#1740).
+pub mod hiz_pyramid;
 pub mod lighting;
 pub mod material;
 pub mod morphing;
@@ -30,6 +32,10 @@ mod surface_info;
 pub mod text_shaping;
 pub mod two_d;
 mod two_d_image;
+// Two-phase Hi-Z occlusion culling + GPU-driven multi-draw-indirect submission (#1740),
+// with an explicit CPU-culled non-indirect alternate path.
+pub mod two_phase_occlusion;
+pub mod two_phase_raster;
 pub mod ui;
 pub mod vfx;
 
