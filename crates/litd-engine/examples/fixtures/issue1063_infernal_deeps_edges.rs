@@ -1,9 +1,9 @@
 use litd_engine::{
     EngineError,
     rpg::{
-        InfernalAccessPolicy, InfernalAccessState, InfernalAttritionPolicy,
-        InfernalBossAgentPolicy, InfernalDeepsPackagePolicy, InfernalEscapeAttempt,
-        InfernalEscapeKind, InfernalRelicVaultPolicy, InfernalZonePolicy,
+        DeriveInfernalDeepsPackageArgs, InfernalAccessPolicy, InfernalAccessState,
+        InfernalAttritionPolicy, InfernalBossAgentPolicy, InfernalDeepsPackagePolicy,
+        InfernalEscapeAttempt, InfernalEscapeKind, InfernalRelicVaultPolicy, InfernalZonePolicy,
         RPG_INFERNAL_ACCESS_SCHEMA, UndeathPolicy, WitheringRaidPathPolicy,
         derive_infernal_deeps_package, resolve_infernal_escape_attempt,
         validate_infernal_deeps_package_policy,

@@ -54,6 +54,7 @@ Conventions:
 | `LITD_EDITOR_FOLIAGE_BRUSH_STATE` | `litd-editor/src/asset_scene_foliage_brush.rs` | Path to foliage-brush state. | built-in default |
 | `LITD_EDITOR_FOLIAGE_CONFIG` | `litd-editor/src/asset_scene_foliage_config.rs` | Path to foliage config. | built-in default |
 | `LITD_LOCAL_ASSET_VAULT` | `litd-engine/src/asset_vault_root.rs` (`LOCAL_ASSET_VAULT_ENV`) | Authoritative override for the local-asset-vault root (the large, gitignored asset directory). When set it wins over the auto-resolved primary-checkout location; used to point linked git worktrees / CI at a real vault (#1543). Surfaced in `diagnostics_remediation.rs` remediation text when the vault is missing. | auto-resolved to the primary checkout's `local-asset-vault` (via `git rev-parse --git-common-dir`) |
+| `LITD_REPO_ROOT` | `litd-engine/src/asset_vault_root.rs` (`REPO_ROOT_ENV`, read by `resolve_repo_root`) | Authoritative override for the PRIMARY GameEditor checkout root that tests/tooling resolve exe paths, scripts dirs, and the asset vault against (#1559). When set it wins over the auto-resolved primary checkout; must be an existing directory (a set-but-empty value or a non-directory path fails loud). Lets exported (no-git) checkouts or unusual layouts name their own root without hardcoding a machine-specific path. | auto-resolved to the primary checkout via `git rev-parse --path-format=absolute --git-common-dir`, then the cargo workspace root; fails loud if no candidate exists |
 
 ## AI co-author & authoring intelligence
 

@@ -69,4 +69,13 @@ ignore = [
     # Transitive across the egui + fontdue text stack; no first-party fix without forking the
     # UI stack. Re-evaluate when egui/fontdue migrate to skrifa. Tracked: #1516.
     { id = "RUSTSEC-2026-0192", reason = "ttf-parser unmaintained (0.21.1 fontdue, 0.25.1 egui/rustybuzz); transitive UI-text dep, upstreams not yet migrated to skrifa. Re-evaluate on egui/fontdue skrifa migration. Tracked in #1516." },
+    # rustybuzz 0.20.1 — unmaintained (RUSTSEC-2026-0206). Maintainer has declared the crate
+    # unmaintained (harfbuzz/rustybuzz#166). It is the pure-Rust harfbuzz shaping port used by
+    # litd-engine's text-shaping stack (crates/litd-engine/src/render/text_shaping.rs); it shapes
+    # only first-party, in-app authored strings — no untrusted/network input. No first-party fix
+    # short of migrating shaping to a maintained successor (e.g. swash/cosmic-text or a maintained
+    # rustybuzz fork), which is a UI-stack change, not a drop-in bump. It also anchors the already-
+    # ignored ttf-parser 0.25.1 (RUSTSEC-2026-0192). Re-evaluate on the text-shaping migration.
+    # Tracked: #1583.
+    { id = "RUSTSEC-2026-0206", reason = "rustybuzz unmaintained (harfbuzz/rustybuzz#166); harfbuzz shaping port used by litd-engine text_shaping over first-party authored text only, no untrusted input. No first-party fix short of migrating shaping to a maintained successor (swash/cosmic-text). Re-evaluate on text-shaping migration. Tracked in #1583." },
 ]

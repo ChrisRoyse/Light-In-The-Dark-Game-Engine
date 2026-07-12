@@ -10,9 +10,9 @@ use litd_editor::{
     history::{EditorDocument, EditorObject, stable_fingerprint},
     play::{PlayCameraRig, PlaySession},
     play_session_capture::{
-        PlaySessionCaptureRequest, PlaySessionVariantInput, capture_play_session,
-        parse_play_session_capture_ledger, read_play_session_capture_ledger, restart_session_again,
-        write_play_session_capture_ledger,
+        PlaySessionCaptureRequest, PlaySessionCaptureRequestArgs, PlaySessionVariantInput,
+        capture_play_session, parse_play_session_capture_ledger, read_play_session_capture_ledger,
+        restart_session_again, write_play_session_capture_ledger,
     },
 };
 use litd_engine::{

@@ -7,9 +7,9 @@ use litd_editor::{
     history::{EditorDocument, EditorObject},
     play::{PlayCameraRig, PlaySession},
     play_session_capture::{
-        PlaySessionCaptureRequest, PlaySessionVariantInput, capture_play_session,
-        parse_play_session_capture_ledger, read_play_session_capture_ledger, restart_session_again,
-        toggle_ab_variant, write_play_session_capture_ledger,
+        PlaySessionCaptureRequest, PlaySessionCaptureRequestArgs, PlaySessionVariantInput,
+        capture_play_session, parse_play_session_capture_ledger, read_play_session_capture_ledger,
+        restart_session_again, toggle_ab_variant, write_play_session_capture_ledger,
     },
 };
 use litd_engine::{
