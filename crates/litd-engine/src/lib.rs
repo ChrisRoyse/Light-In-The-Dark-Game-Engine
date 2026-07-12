@@ -177,6 +177,12 @@ mod rpg_advancement_test_fixture;
 #[path = "rpg/advancement_tests.rs"]
 mod rpg_advancement_tests;
 #[cfg(test)]
+#[path = "rpg/area_registry_corpus_tests.rs"]
+mod rpg_area_registry_corpus_tests;
+#[cfg(test)]
+#[path = "rpg/area_specs_galadon_satellites.rs"]
+mod rpg_area_specs_galadon_satellites;
+#[cfg(test)]
 #[path = "rpg/area_specs_test_fixture.rs"]
 mod rpg_area_specs_test_fixture;
 #[cfg(test)]
@@ -330,6 +336,12 @@ mod rpg_mortality_test_fixture;
 #[path = "rpg/mortality_tests.rs"]
 mod rpg_mortality_tests;
 #[cfg(test)]
+#[path = "rpg/overworld_roads_thera_tests.rs"]
+mod rpg_overworld_roads_thera_tests;
+#[cfg(test)]
+#[path = "rpg/overworld_topology_thera_fixture.rs"]
+mod rpg_overworld_topology_thera_fixture;
+#[cfg(test)]
 #[path = "rpg/race_specs_batch_1001_1018.rs"]
 mod rpg_race_specs_batch_1001_1018;
 #[cfg(test)]
@@ -344,6 +356,9 @@ mod rpg_racial_stealth_tests;
 #[cfg(test)]
 #[path = "rpg/regions_thera_batch_1649_1660.rs"]
 mod rpg_regions_thera_batch_1649_1660;
+#[cfg(test)]
+#[path = "rpg/road_network_thera_fixture.rs"]
+mod rpg_road_network_thera_fixture;
 #[cfg(test)]
 #[path = "rpg/skilled_rewards_test_fixture.rs"]
 mod rpg_skilled_rewards_test_fixture;

@@ -50,3 +50,9 @@ mod regions_thera_tests_persist;
 mod regions_thera_tests_readback;
 #[path = "regions_thera_tests_registry.rs"]
 mod regions_thera_tests_registry;
+
+/// Every AreaSpec authored by the #1649-1660 wilderness/region batch (~57
+/// places), for the full-corpus registry (#1704).
+pub(crate) fn all_region_area_specs() -> Vec<litd_engine::rpg::AreaSpec> {
+    regions_thera_registry::all_region_specs()
+}
