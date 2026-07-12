@@ -20,6 +20,7 @@ pub(crate) mod occlusion_grid;
 pub mod post;
 pub mod primitive;
 pub mod reference;
+pub mod runtime_camera;
 pub mod screen_space;
 pub mod shader;
 pub mod shadow;
