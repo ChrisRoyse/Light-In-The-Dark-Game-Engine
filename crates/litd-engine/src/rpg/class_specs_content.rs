@@ -9,7 +9,7 @@ use crate::{
 };
 
 use super::{
-    ClassLeveledAbility, ClassLegacy, ClassSpec, RPG_CLASS_SPEC_SCHEMA, class_spec_readback,
+    ClassLegacy, ClassLeveledAbility, ClassSpec, RPG_CLASS_SPEC_SCHEMA, class_spec_readback,
     rpg_authored_payload_without_nulls, validate_class_spec, validate_rpg_authored_content_records,
 };
 

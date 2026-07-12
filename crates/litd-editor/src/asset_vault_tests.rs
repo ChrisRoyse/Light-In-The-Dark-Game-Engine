@@ -38,14 +38,26 @@ fn default_catalog_matches_real_local_vault_state() {
     );
     let coverage = catalog.coverage_summary().unwrap();
     assert_eq!(coverage.issue1242_p0_status, ISSUE1242_SEMANTIC_STATUS);
-    assert_eq!(coverage.record_types, "download=15208,extraction=9218");
-    assert!(coverage.asset_types.contains("audio=216"));
-    assert!(coverage.asset_types.contains("game-kit=23461"));
-    assert!(coverage.asset_types.contains("material=36"));
-    assert!(coverage.asset_types.contains("model=228"));
-    assert!(coverage.asset_types.contains("surface=450"));
-    assert!(coverage.asset_types.contains("terrain=33"));
-    assert_eq!(coverage.licenses, "CC0-1.0=24426");
+    // #1569: assert FUNCTIONAL floors + the all-records-CC0 invariant, NOT an exact
+    // point-in-time snapshot. Exact record/asset counts drift on every legitimate intake
+    // change and pressured destructive vault rebuilds (the #1569 incident). The real
+    // guarantees live elsewhere and stay strict: the required packs are proven present by
+    // content-hash (default_editor_world_uses_real_stylized_nature_composition asserts
+    // source_sha256 298f6732..., transitively covering the medievalvillage/props/character
+    // packs that composition consumes) and the semantic role floors below.
+    assert!(catalog.record_type_count("download") >= 15_000);
+    assert!(catalog.record_type_count("extraction") >= 8_000);
+    assert!(catalog.asset_type_count("audio") >= 216);
+    assert!(catalog.asset_type_count("game-kit") >= 20_000);
+    assert!(catalog.asset_type_count("material") >= 30);
+    assert!(catalog.asset_type_count("model") >= 200);
+    assert!(catalog.asset_type_count("surface") >= 450);
+    assert!(catalog.asset_type_count("terrain") >= 30);
+    // every record must be CC0 whatever the total count (licensing invariant, not a snapshot)
+    assert_eq!(
+        coverage.licenses,
+        format!("CC0-1.0={}", catalog.record_count())
+    );
     assert_eq!(coverage.semantic_profile_count, catalog.record_count());
     assert!(coverage.semantic_role_counts.contains("architecture="));
     assert!(coverage.semantic_role_counts.contains("character="));

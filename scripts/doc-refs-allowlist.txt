@@ -16,3 +16,7 @@ docs/implementation/03_PHASE_MAP.md
 # docs2/compressionprompt.md section 4.20 uses this as an ILLUSTRATIVE EXAMPLE path
 # ("Follow FSV protocol per ...") - it never existed and is not meant to resolve.
 docs/futurebuild/specs/FSV-PROTOCOL.md
+
+# .claude/skills/issueflow/references/issue-template.md uses this as an ILLUSTRATIVE
+# EXAMPLE deliverable-doc path ("e.g. docs2/MUD_TO_3D.md") in prose; not a real file.
+docs2/MUD_TO_3D.md
