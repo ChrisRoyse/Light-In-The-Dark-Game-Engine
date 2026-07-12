@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     The test gate (test-rust-package.ps1) runs `cargo test --tests`, which deliberately does
-    NOT build the ~230 FSV example binaries — that is the single biggest per-gate compile-time
+    NOT build the ~230 FSV example binaries - that is the single biggest per-gate compile-time
     saving (#1497). Examples therefore need an out-of-band compile check so they cannot silently
     rot. This runs `cargo check --examples` for the crates that own examples. It is a CHECK
     (no codegen/link), so it is fast and never runs the examples.

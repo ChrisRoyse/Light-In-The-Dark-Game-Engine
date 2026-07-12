@@ -9,8 +9,8 @@
     table drifts the moment a new var is added (exactly what happened when LITD_EDITOR_PROJECT_ROOT
     was introduced for MCP path confinement and went undocumented). This makes the contract
     self-enforcing: it scans non-test engine/editor sources for every environment variable that is
-    actually read — both literal `env::var("NAME")` calls AND `*_ENV: &str = "NAME"` constants
-    (the const indirection is what a naive literal grep misses) — and asserts each appears in
+    actually read - both literal `env::var("NAME")` calls AND `*_ENV: &str = "NAME"` constants
+    (the const indirection is what a naive literal grep misses) - and asserts each appears in
     docs/env-vars.md. A new undocumented production var fails the gate.
 
     Test-only variables are excluded by construction: `*_tests.rs` files are not scanned, so a var
@@ -40,7 +40,7 @@ $docText = Get-Content -LiteralPath $docPath -Raw
 $srcFiles = Get-ChildItem -LiteralPath (Join-Path $repoRoot "crates") -Recurse -File -Filter *.rs |
     Where-Object { $_.FullName -match '\\src\\' -and $_.Name -notlike '*_tests.rs' }
 
-# A var name is "ours" — a LITD_/CALYX_/ORT_ namespaced var or a known OS var we document.
+# A var name is "ours" - a LITD_/CALYX_/ORT_ namespaced var or a known OS var we document.
 $knownOsVars = @("LOCALAPPDATA", "RUST_LOG")
 function Test-OwnedVar([string]$name) {
     return ($name -match '^(LITD|CALYX|ORT)_') -or ($knownOsVars -contains $name)
@@ -62,7 +62,7 @@ foreach ($file in $srcFiles) {
 }
 
 if ($found.Count -eq 0) {
-    throw "ENV_DOC_CHECK_FAILED: scanned sources but found no environment variables — the scan regex is likely broken."
+    throw "ENV_DOC_CHECK_FAILED: scanned sources but found no environment variables - the scan regex is likely broken."
 }
 
 $missing = @()

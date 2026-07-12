@@ -35,8 +35,8 @@ $examples = if ($Package -eq "litd-engine") {
         "issue872_hud_ui_builder_fsv",
         "editor_rpg_map_runtime_issue1445_fsv",
         # MCP world/object tool FSV harnesses. `check-examples.ps1` only `cargo check`s
-        # examples, so a runtime failure — these fs::read a Calyx Aster VAULT DIRECTORY,
-        # which on Windows aborts with `Os error 5 PermissionDenied` — went undetected on
+        # examples, so a runtime failure - these fs::read a Calyx Aster VAULT DIRECTORY,
+        # which on Windows aborts with `Os error 5 PermissionDenied` - went undetected on
         # main (#1529). Running them here fails loud on any such regression.
         "mcp_world_tools_fsv",
         "mcp_object_tools_fsv"

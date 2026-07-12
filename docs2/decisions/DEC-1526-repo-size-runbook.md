@@ -144,7 +144,7 @@ git lfs migrate import --include="docs/readme/*.png,g3nd/**/*.png" --everything
 # paths). Migrating them to LFS strips them from the pack; alternatively purge them
 # outright in 3.5 with: git filter-repo --invert-paths --path g3nd --path renderevidence
 # (they are dead content — purge is the smaller end-state; LFS-migrate keeps history intact).
-git lfs ls-files | Measure-Object -Line                 # FSV: expect 111 (current) tracked files
+@(git lfs ls-files).Count                              # FSV: tracked LFS file count (122 as of 2026-07). DERIVE it - do not trust a stale literal, and never count rows with a blank-line-blind counter that silently undercounts (#1556).
 git count-objects -vH                                   # FSV: size-pack ~65-75 MiB (record exact)
 # byte-hash check (migrate must not alter content): Get-FileHash on all docs/readme/*.png
 # must equal the same hashes taken right after 3.4's commit.

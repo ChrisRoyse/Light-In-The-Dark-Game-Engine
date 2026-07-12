@@ -6,7 +6,7 @@ $ErrorActionPreference = "Stop"
 
 # #1528: install the repo git hooks by pointing core.hooksPath at the tracked
 # .githooks directory. Git does not clone hooks, so every clone runs this once to
-# activate the pre-commit format gate. Fails loud on any error — never silently
+# activate the pre-commit format gate. Fails loud on any error - never silently
 # leaves the repo without an enforced gate.
 
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path

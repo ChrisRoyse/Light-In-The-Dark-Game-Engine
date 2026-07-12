@@ -166,9 +166,9 @@ foreach ($step in $steps) {
 
 $totalSteps = $steps.Count
 
-# #1466: <500-line ratchet. Runs on EVERY gate invocation — including the fast pre-commit
-# -FormatOnly path — so no commit can add a new oversized .rs file or grow a baselined one
-# (#800 §6). Fast (line counts only, no build). Fix a failure by splitting the file, then run
+# #1466: <500-line ratchet. Runs on EVERY gate invocation - including the fast pre-commit
+# -FormatOnly path - so no commit can add a new oversized .rs file or grow a baselined one
+# (#800 sec.6). Fast (line counts only, no build). Fix a failure by splitting the file, then run
 # scripts\check-line-count.ps1 -Update to re-baseline.
 $lineCountGate = Join-Path $PSScriptRoot "check-line-count.ps1"
 Invoke-PowerShellGateStep -Name "line-count-ratchet" -ScriptPath $lineCountGate
@@ -182,7 +182,7 @@ $tempDirGate = Join-Path $PSScriptRoot "check-temp-dir-hygiene.ps1"
 Invoke-PowerShellGateStep -Name "temp-dir-hygiene-ratchet" -ScriptPath $tempDirGate
 $totalSteps += 1
 
-# #1465: doctrine-reference integrity — TWO complementary layers, both fast and git-only.
+# #1465: doctrine-reference integrity - TWO complementary layers, both fast and git-only.
 # Layer 1 (manifest): files cited as binding by GITHUB ISSUE BODIES cannot be discovered by
 # scanning the repo, so scripts/doctrine-refs-manifest.tsv curates them; each listed path must
 # be git-tracked. Fix a failure by committing the file, or retire the reference in the manifest.
@@ -208,6 +208,24 @@ $totalSteps += 1
 # in tracked markdown without its obsolescence annotation. Fast (git + text only).
 $referenceArtifactsGate = Join-Path $PSScriptRoot "check-reference-artifacts.ps1"
 Invoke-PowerShellGateStep -Name "reference-artifact-doctrine" -ScriptPath $referenceArtifactsGate
+$totalSteps += 1
+
+# #1570: ASCII-only gate scripts. Gate scripts are stored without a BOM, so any non-ASCII
+# byte (em-dash, smart quote, arrow) makes Windows PowerShell 5.1 die with a MISLEADING
+# parse error instead of its real diagnostic when the pre-commit hook falls back from pwsh
+# (#800 sec.6). This step is the enforcement that was missing. Fast (git + text only). Fix a
+# failure by replacing the flagged non-ASCII character with its ASCII equivalent.
+$asciiGate = Join-Path $PSScriptRoot "check-ascii-gate-scripts.ps1"
+Invoke-PowerShellGateStep -Name "ascii-gate-scripts" -ScriptPath $asciiGate
+$totalSteps += 1
+
+# #1556: FSV-idiom gate. An FSV instruction is itself code and must itself be verified. Bans
+# two blind-measurement idioms in tracked docs/scripts: a blank-line-blind line counter that
+# silently undercounts, and a native command whose exit code is read after a pipeline
+# short-circuit (which corrupts the exit code every gate decides on). Fast (git + text only).
+# Fix a failure per the message, or mark a genuinely-benign line with the allow comment it names.
+$fsvIdiomGate = Join-Path $PSScriptRoot "check-fsv-idioms.ps1"
+Invoke-PowerShellGateStep -Name "fsv-idioms" -ScriptPath $fsvIdiomGate
 $totalSteps += 1
 
 if (-not $FormatOnly) {

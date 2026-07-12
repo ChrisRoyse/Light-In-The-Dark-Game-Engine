@@ -25,7 +25,7 @@ function Get-RustHarnessInvocationCount {
         example's `main()` directly and NEVER emits a "running N tests" line. If one appears in
         an --example run, `harness = false` was dropped (the #1497 regression fixed by ad1ee0af /
         tracked in #1527): the example ran under libtest, executed zero `#[test]` functions, and
-        "passed" with exit 0 having run none of its FSV assertions — a false-green. The gate uses
+        "passed" with exit 0 having run none of its FSV assertions - a false-green. The gate uses
         this count to fail loud instead of green-lighting a no-op FSV run. Unlike
         Get-RustTestExecutionCount (which sums N and so cannot tell a harnessless main() apart
         from a hollow "running 0 tests"), this counts the presence of the harness line itself.

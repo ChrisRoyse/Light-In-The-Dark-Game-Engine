@@ -7,18 +7,18 @@
     Cargo never garbage-collects superseded artifacts, and this repo's verified-build /
     test gates deliberately give each source revision and each verified issue its OWN
     isolated target tree (target\test-*\source-<hash>, target\fsv\<issue>\..., target-issue*).
-    On a busy host those multiply until the disk fills — this is what grew C:\code to >1 TB.
+    On a busy host those multiply until the disk fills - this is what grew C:\code to >1 TB.
 
     The existing Calyx/scripts/target-gc.sh only bounds ONE main target dir and only runs
     from cron on the Linux build host. This script is the Windows-native, whole-repo
     equivalent. It is SAFE: it only ever removes regenerable build output, never source.
 
     What it removes:
-      1. Stray isolated verified-build dirs:  target-*  (target-issue97, target-clippy-*, …)
+      1. Stray isolated verified-build dirs:  target-*  (target-issue97, target-clippy-*, ...)
       2. Per-crate stray targets:             crates\<crate>\target  (a workspace build must
-                                              use the ONE workspace target — these are strays)
-      3. Superseded keyed build trees:        target\test-*\source-<hash>  — keep newest N
-      4. Old FSV run dirs:                    target\fsv\<issue>\<timestamp>  — keep newest N
+                                              use the ONE workspace target - these are strays)
+      3. Superseded keyed build trees:        target\test-*\source-<hash>  - keep newest N
+      4. Old FSV run dirs:                    target\fsv\<issue>\<timestamp>  - keep newest N
       5. Aged FSV report files:               target\fsv\test-rust-package\*  older than N days
       6. Nested target-in-target build trees: target\...\<sub>\target
       7. (optional) cargo-sweep --maxsize on the two main workspace targets, if installed.
@@ -35,7 +35,7 @@
                                               An in-use cache is never evicted regardless of age.
 
     The main workspace targets themselves (target\, Calyx\target\) and any other genuine
-    workspace target (e.g. Calyx\fuzz\target) are kept — only their superseded CONTENTS are
+    workspace target (e.g. Calyx\fuzz\target) are kept - only their superseded CONTENTS are
     pruned.
 
 .PARAMETER RepoRoot
@@ -60,26 +60,26 @@
     touched in this many days. These caches are the test gate's WARM incremental build trees
     (test-calyx / test-gameeditor pass target\fsv\test-*\cargo-target); they are deliberately
     REUSED across runs so cargo can fingerprint-skip the expensive 95% of the graph (wgpu,
-    naga, rapier, 40+ Calyx crates at O3) instead of a full cold rebuild every run — see #1498
+    naga, rapier, 40+ Calyx crates at O3) instead of a full cold rebuild every run - see #1498
     and scripts/test-rust-package.ps1. An active gate touches its cache on every run, so it
     never ages out; only a genuinely abandoned lineage (a one-off -TargetDir, a retired gate)
-    does. Default 14 — a full cold rebuild is expensive, so retain caches longer than loose
+    does. Default 14 - a full cold rebuild is expensive, so retain caches longer than loose
     scratch. An in-use cache (a live process holding its path) is never evicted regardless of age.
 
 .PARAMETER TempMaxAgeHours
     Prune this repo's aged test scratch dirs in %TEMP% (litd-*/calyx-*) older than this many
-    hours. Default 24 — long enough to never touch an in-flight test run.
+    hours. Default 24 - long enough to never touch an in-flight test run.
 
 .PARAMETER IncrementalMaxSizeGB
     Hard size cap for each main target's `debug\incremental` / `release\incremental` cache.
     Cargo NEVER bounds the incremental cache itself: every rebuild adds a new session and old
     ones are not aggressively GC'd, so on a high-churn agent host it grows without limit (it
-    hit 58 GB / 97k files here — #1530). Above this cap the whole `incremental` dir is removed;
+    hit 58 GB / 97k files here - #1530). Above this cap the whole `incremental` dir is removed;
     it is pure regenerable per-crate cache (NOT deps/, which stay), so the only cost is that the
     next build for that crate is non-incremental once. Independent of cargo-sweep (which is
     optional and was not installed, the reason the cache grew unbounded). On Windows an oversized
-    incremental cache also slows fingerprinting/linking/AV scanning every build — see
-    rust-lang/rust#137560 — so bounding it protects feedback-loop speed, not just disk. Default 10.
+    incremental cache also slows fingerprinting/linking/AV scanning every build - see
+    rust-lang/rust#137560 - so bounding it protects feedback-loop speed, not just disk. Default 10.
 
 .PARAMETER SweepMaxSize
     cargo-sweep size cap for the main targets (e.g. "40GB"). Default: env
@@ -156,7 +156,7 @@ function Remove-Tree {
     }
     # Measure before deleting so the summary reports what THIS script actually reclaimed,
     # not the drive's free-space delta (which is contaminated by concurrent builds/agents
-    # on this multi-agent host and can read wildly high or negative — #1494).
+    # on this multi-agent host and can read wildly high or negative - #1494).
     $bytes = Get-TreeBytes -Path $Path
     try {
         Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction Stop
@@ -200,7 +200,7 @@ Write-Host ""
 $workspaceRoots = @($RepoRoot, (Join-Path $RepoRoot "Calyx")) |
     Where-Object { Test-Path -LiteralPath (Join-Path $_ "Cargo.toml") }
 
-# ── 1. Stray isolated verified-build dirs: <workspace>\target-* and <crate>\target-* ──
+# -- 1. Stray isolated verified-build dirs: <workspace>\target-* and <crate>\target-* --
 Write-Host "-- stray target-* (isolated verified builds) --"
 foreach ($ws in $workspaceRoots) {
     foreach ($d in (Get-Children -Parent $ws -Filter "target-*")) {
@@ -213,7 +213,7 @@ foreach ($ws in $workspaceRoots) {
     }
 }
 
-# ── 2. Per-crate stray targets: <workspace>\crates\<crate>\target ──
+# -- 2. Per-crate stray targets: <workspace>\crates\<crate>\target --
 Write-Host "-- per-crate stray target dirs --"
 foreach ($ws in $workspaceRoots) {
     foreach ($crate in (Get-Children -Parent (Join-Path $ws "crates"))) {
@@ -224,7 +224,7 @@ foreach ($ws in $workspaceRoots) {
     }
 }
 
-# ── 3/4/5/6. Content retention inside each MAIN workspace target ──
+# -- 3/4/5/6. Content retention inside each MAIN workspace target --
 Write-Host "-- keyed source-* retention / fsv retention / nested targets --"
 foreach ($ws in $workspaceRoots) {
     $mainTarget = Join-Path $ws "target"
@@ -262,7 +262,7 @@ foreach ($ws in $workspaceRoots) {
                 [void]$candidates.Add($r)
             }
             # Never delete the run the immutable latest-manifest.json still points at, regardless
-            # of its age — that is the live source-of-truth an open issue may cite.
+            # of its age - that is the live source-of-truth an open issue may cite.
             $protectedRunId = $null
             $manifestPath = Join-Path $issue.FullName "latest-manifest.json"
             if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
@@ -302,13 +302,13 @@ foreach ($ws in $workspaceRoots) {
     }
 }
 
-# ── 8. Loose isolated build trees dumped in the main target\ root ──
+# -- 8. Loose isolated build trees dumped in the main target\ root --
 # Agents have historically dropped one-off isolated build/check trees straight into
 # target\ (e.g. target\issue1307-litd-check, target\codex-1045). These match none of the
 # managed layouts above and so accumulated forever. Identify them SAFELY: a loose child of
 # target\ that is itself a Cargo build tree (carries CACHEDIR.TAG or a .fingerprint dir) is
 # regenerable output, never source or evidence. Only prune ones older than N days, and never
-# the managed dirs. Evidence files (*.md/*.png/*.log) are deliberately left untouched — see
+# the managed dirs. Evidence files (*.md/*.png/*.log) are deliberately left untouched - see
 # AGENTS.md for the target\ artifact convention that stops this at the source (#1501).
 Write-Host "-- loose isolated build trees in target\ root --"
 $managedTargetChildren = @("debug", "release", "doc", "package", "tmp", "fsv",
@@ -327,13 +327,13 @@ foreach ($ws in $workspaceRoots) {
     }
 }
 
-# ── 10. Abandoned persistent gate caches: target\...\cargo-target untouched for N days ──
+# -- 10. Abandoned persistent gate caches: target\...\cargo-target untouched for N days --
 # Post-#1498 the test gate KEEPS its target tree instead of wiping it after every run, so the
 # next run of the same gate is incremental (cargo fingerprint-skips wgpu/naga/rapier/40+ Calyx
 # crates) instead of a full cold rebuild. The trade is that these warm caches must be bounded
 # out-of-band HERE rather than on the hot path. An active gate rewrites artifacts in its cache
 # on every run (LastWriteTime stays fresh) so it is never a candidate; only an abandoned lineage
-# — a one-off -TargetDir, a retired gate — ages past the cutoff. Evicting one just makes that
+# - a one-off -TargetDir, a retired gate - ages past the cutoff. Evicting one just makes that
 # gate's next run cold once. An in-use cache (a live process holding its path, i.e. a gate
 # building into it right now) is skipped regardless of age so we never race a running build.
 Write-Host "-- abandoned persistent gate caches (cargo-target) --"
@@ -350,7 +350,7 @@ foreach ($ws in $workspaceRoots) {
         $newestChild = Get-ChildItem -LiteralPath $cache.FullName -Recurse -File -Force -ErrorAction SilentlyContinue |
             Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
         if ($newestChild -and $newestChild.LastWriteTimeUtc -gt $newest) { $newest = $newestChild.LastWriteTimeUtc }
-        if ($newest -ge $gateCacheCutoff.ToUniversalTime()) { continue }  # still warm — keep
+        if ($newest -ge $gateCacheCutoff.ToUniversalTime()) { continue }  # still warm - keep
         # In-use guard: never evict a cache a live process is building into.
         $inUse = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
             $_.ProcessId -ne $PID -and (
@@ -366,9 +366,9 @@ foreach ($ws in $workspaceRoots) {
     }
 }
 
-# ── 9. Aged test temp dirs in %TEMP% ──
+# -- 9. Aged test temp dirs in %TEMP% --
 # This repo's test helpers create per-run scratch dirs under %TEMP% (litd-*, and Calyx
-# litd_/calyx_ prefixes) and never clean them up — and because the test gate hard-kills
+# litd_/calyx_ prefixes) and never clean them up - and because the test gate hard-kills
 # hung runs with Stop-Process -Force, no in-process RAII cleanup can be guaranteed. This
 # out-of-band sweep is the robust bound: remove test scratch dirs older than N hours (long
 # enough to never touch an in-flight run). Prefixes are anchored so only this repo's test
@@ -390,13 +390,13 @@ if (Test-Path -LiteralPath $tempRoot -PathType Container) {
     if ($tempDirs.Count -eq 0) { Write-Host "  none older than ${TempMaxAgeHours}h" }
 }
 
-# ── 11. Bound the incremental compilation cache in each main target ──
+# -- 11. Bound the incremental compilation cache in each main target --
 # Cargo NEVER bounds debug\incremental / release\incremental: every rebuild adds a session and
-# old ones are not GC'd, so on this high-churn agent host it grew to 58 GB / 97k files (#1530) —
+# old ones are not GC'd, so on this high-churn agent host it grew to 58 GB / 97k files (#1530) -
 # the single biggest target-size and feedback-loop drag on Windows (fingerprint/link/AV overhead,
 # rust-lang/rust#137560). Above the cap, remove the whole incremental dir: it is pure regenerable
 # per-crate cache (deps\ is untouched), so the only cost is one non-incremental build for the
-# affected crate. Runs unconditionally — NOT gated on cargo-sweep being installed (its absence is
+# affected crate. Runs unconditionally - NOT gated on cargo-sweep being installed (its absence is
 # exactly why the cache grew unbounded).
 Write-Host "-- incremental cache size cap (${IncrementalMaxSizeGB} GB) --"
 $incCapBytes = [long]$IncrementalMaxSizeGB * 1GB
@@ -413,7 +413,7 @@ foreach ($ws in $workspaceRoots) {
     }
 }
 
-# ── 7. cargo-sweep the main targets (best-effort) ──
+# -- 7. cargo-sweep the main targets (best-effort) --
 if (-not $NoSweep -and -not $DryRun) {
     Write-Host "-- cargo-sweep main targets (cap $SweepMaxSize) --"
     if (Get-Command cargo-sweep -ErrorAction SilentlyContinue) {
@@ -430,11 +430,11 @@ if (-not $NoSweep -and -not $DryRun) {
             }
         }
     } else {
-        Write-Host "  cargo-sweep not on PATH — skipping (install: cargo install cargo-sweep)"
+        Write-Host "  cargo-sweep not on PATH - skipping (install: cargo install cargo-sweep)"
     }
 }
 
-# ── Summary ──
+# -- Summary --
 Write-Host ""
 Write-Host "=== summary ==="
 if ($DryRun) {

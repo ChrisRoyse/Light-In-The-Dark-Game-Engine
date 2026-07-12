@@ -10,22 +10,22 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 # Local lint gate (#1492): runs clippy + cargo-deny over both the GameEditor and
-# the vendored Calyx workspaces. There is no CI at the GameEditor root — local FSV
-# is the gate (#800) — so this is the pre-commit quality gate that check-format.ps1
+# the vendored Calyx workspaces. There is no CI at the GameEditor root - local FSV
+# is the gate (#800) - so this is the pre-commit quality gate that check-format.ps1
 # does not cover. Fail loud on any missing tool or any gate violation; never skip a
 # tool silently.
 
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 
 # Env-contract drift gate (#1492 item 4): every production env var read in crates/*/src must be
-# in docs/env-vars.md. Runs first — it needs no toolchain, so the contract is checked even on a
+# in docs/env-vars.md. Runs first - it needs no toolchain, so the contract is checked even on a
 # host without clippy/cargo-deny installed.
 Write-Host "== env-vars doc coverage =="
 & (Join-Path $PSScriptRoot "check-env-vars.ps1")
 
 # Each workspace is gated by cargo-deny. A workspace either ships its own in-tree
 # deny.toml (GameEditor root) OR is covered by an external policy file kept in tracked
-# scripts/ (Calyx — a vendored snapshot where an in-tree deny.toml would be clobbered on
+# scripts/ (Calyx - a vendored snapshot where an in-tree deny.toml would be clobbered on
 # re-vendor, #1517). There is NO third case: a workspace with neither fails loud below,
 # never a silent skip.
 $workspaces = @(

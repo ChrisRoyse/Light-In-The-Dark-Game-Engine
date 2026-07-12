@@ -94,7 +94,7 @@ function Get-LitdOwnedTargetCacheStatus {
         STABLE, shared, warm incremental build cache (target\fsv\test-*\cargo-target), not
         per-run scratch: its entire value is being REUSED across runs so cargo can fingerprint-
         skip the 95% of the graph (wgpu, naga, rapier, 40+ Calyx crates at O3) that did not
-        change. Wiping it on exit — as the gate did through #1498 — turned every run into a full
+        change. Wiping it on exit - as the gate did through #1498 - turned every run into a full
         cold rebuild. This records that the cache was retained (cheap Test-Path only; it does NOT
         recursively size the multi-GB tree on the hot path) so the report proves reuse, not
         removal. Disk is bounded out-of-band by scripts/prune-build-artifacts.ps1 (cargo-sweep
