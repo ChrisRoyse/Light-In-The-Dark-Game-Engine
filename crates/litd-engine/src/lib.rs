@@ -198,6 +198,9 @@ mod rpg_authored_content_tests;
 #[path = "rpg/cities_thera_batch_1637_1643.rs"]
 mod rpg_cities_thera_batch_1637_1643;
 #[cfg(test)]
+#[path = "rpg/class_access_corpus_tests.rs"]
+mod rpg_class_access_corpus_tests;
+#[cfg(test)]
 #[path = "rpg/class_specs_fixture_anti_paladin.rs"]
 mod rpg_class_specs_fixture_anti_paladin;
 #[cfg(test)]

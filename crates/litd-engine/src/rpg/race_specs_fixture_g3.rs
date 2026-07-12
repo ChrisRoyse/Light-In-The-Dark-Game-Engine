@@ -22,10 +22,10 @@ pub(crate) fn gnome_race_spec() -> RaceSpec {
         ethos: RaceAccessRule::Any,
         size: RaceSize::Small,
         resistances: vec![RaceResistanceProfile { resistance_id: "poison".to_string(), amount: 25 }],
-        vulnerabilities: Vec::new(),
+        vulnerabilities: vec![RaceResistanceProfile { resistance_id: "bash".to_string(), amount: 25 }],
         innate_abilities: Vec::new(),
         vision: RaceVision { infravision: true, infravision_tiles: 15 },
-        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.warrior".to_string(), "class.thief".to_string(), "class.transmuter".to_string(), "class.invoker".to_string(), "class.conjurer".to_string(), "class.druid".to_string(), "class.shapeshifter".to_string(), "class.ranger".to_string(), "class.healer".to_string()] },
+        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.ashen_warrior".to_string(), "class.galdmere_shade".to_string(), "class.sinewright".to_string(), "class.currentbraider".to_string(), "class.circlebinder".to_string(), "class.wildbinder".to_string(), "class.shapeshifter".to_string(), "class.thornwarden".to_string(), "class.lifewarden".to_string()] },
         experience_penalty_percent: 300,
         hometowns: vec![home("origin.gnome.galdmere_archive", "Archive Warren", "The guild archives of Galdmere")],
         visual: RaceVisualContract {
@@ -36,7 +36,7 @@ pub(crate) fn gnome_race_spec() -> RaceSpec {
             silhouette: "small, compact biped with nimble hands".to_string(),
             material_notes: "Vhael-original guild-scribe robes, lens and gear ornament; no copied race iconography.".to_string(),
         },
-        implementation_notes: vec!["CF 'Vulnerable: Bash' (blunt attacks, from small size) is narrower than the framework 'physical' channel and has no exact channel; captured here, left unencoded (blocked on #1631).".to_string(), "CF grants Lore and Identify at 100% (skill grants, not race-spec fields); captured here pending a skill-grant surface.".to_string(), "CF has no Inherent Abilities section for gnomes; innate_abilities left empty.".to_string(), "CF states 'Resistant: Poison' qualitatively with no numeric magnitude; the poison channel uses the framework default magnitude of 25.".to_string(), "CF gives no explicit size tier; prose is the smallest race, averaging 3'. Small is the nearest framework tier.".to_string(), "CF lists infravision explicitly but no numeric range; infravision_tiles set to the framework default of 15.".to_string()],
+        implementation_notes: vec!["CF 'Vulnerable: Bash' (blunt attacks, from small size) is encoded as the 'bash' affinity vulnerability via the #1631 RaceAffinity vocabulary (a narrower channel than the combat 'physical').".to_string(), "CF grants Lore and Identify at 100% (skill grants, not race-spec fields); captured here pending a skill-grant surface.".to_string(), "CF has no Inherent Abilities section for gnomes; innate_abilities left empty.".to_string(), "CF states 'Resistant: Poison' qualitatively with no numeric magnitude; the poison channel uses the framework default magnitude of 25.".to_string(), "CF gives no explicit size tier; prose is the smallest race, averaging 3'. Small is the nearest framework tier.".to_string(), "CF lists infravision explicitly but no numeric range; infravision_tiles set to the framework default of 15.".to_string()],
     }
 }
 
@@ -61,11 +61,11 @@ pub(crate) fn deep_kin_race_spec() -> RaceSpec {
         alignment: RaceAccessRule::Restricted { values: vec!["neutral".to_string()] },
         ethos: RaceAccessRule::Any,
         size: RaceSize::Small,
-        resistances: vec![RaceResistanceProfile { resistance_id: "poison".to_string(), amount: 25 }, RaceResistanceProfile { resistance_id: "disease".to_string(), amount: 25 }],
-        vulnerabilities: Vec::new(),
+        resistances: vec![RaceResistanceProfile { resistance_id: "poison".to_string(), amount: 25 }, RaceResistanceProfile { resistance_id: "disease".to_string(), amount: 25 }, RaceResistanceProfile { resistance_id: "magic".to_string(), amount: 25 }],
+        vulnerabilities: vec![RaceResistanceProfile { resistance_id: "bash".to_string(), amount: 25 }],
         innate_abilities: vec![RaceInnateAbility { ability_id: "stoneskin".to_string(), display_name: "Stoneskin".to_string(), description: "Skin hardens like stone, blunting incoming blows.".to_string() }, RaceInnateAbility { ability_id: "detect_invis".to_string(), display_name: "Detect Invis".to_string(), description: "Passively sees invisible creatures.".to_string() }],
         vision: RaceVision { infravision: false, infravision_tiles: 0 },
-        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.conjurer".to_string(), "class.healer".to_string(), "class.invoker".to_string(), "class.ranger".to_string(), "class.shapeshifter".to_string(), "class.thief".to_string(), "class.transmuter".to_string(), "class.warrior".to_string()] },
+        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.circlebinder".to_string(), "class.lifewarden".to_string(), "class.currentbraider".to_string(), "class.thornwarden".to_string(), "class.shapeshifter".to_string(), "class.galdmere_shade".to_string(), "class.sinewright".to_string(), "class.ashen_warrior".to_string()] },
         experience_penalty_percent: 250,
         hometowns: vec![home("origin.deep_kin.hollowgate", "Hollowgate Roots", "The stone warrens near the Hollowgate Deeps")],
         visual: RaceVisualContract {
@@ -76,7 +76,7 @@ pub(crate) fn deep_kin_race_spec() -> RaceSpec {
             silhouette: "small, stone-grey deep-gnome biped".to_string(),
             material_notes: "Vhael-original stone-warren garb and pale cavern greys; no copied race iconography.".to_string(),
         },
-        implementation_notes: vec!["CF 'Resistant: Magic' has no framework resistance channel; captured here, left unencoded (blocked on #1631).".to_string(), "CF 'Vulnerable: Bash' is narrower than the framework 'physical' channel and has no exact channel; captured here, left unencoded (blocked on #1631).".to_string(), "CF states 'Resistant' qualitatively with no numeric magnitude; encodable channels use the framework default magnitude of 25.".to_string(), "CF never states infravision (only 'have learned to see the invisible', captured as the Detect Invis innate); infravision left false.".to_string(), "CF gives no explicit size tier; prose is approximately 3'6\", slightly taller than surface gnomes. Small is the nearest framework tier.".to_string(), "Name/lore originalized per #984: player-facing category is the original Deep-Kin; CF Svirfneblin is the mechanics source only and is not shipped as a name. Mechanics unchanged.".to_string()],
+        implementation_notes: vec!["CF 'Resistant: Magic' is encoded as the 'magic' affinity resistance via the #1631 RaceAffinity vocabulary.".to_string(), "CF 'Vulnerable: Bash' is encoded as the 'bash' affinity vulnerability via the #1631 RaceAffinity vocabulary (narrower than the combat 'physical').".to_string(), "CF states 'Resistant' qualitatively with no numeric magnitude; encodable channels use the framework default magnitude of 25.".to_string(), "CF never states infravision (only 'have learned to see the invisible', captured as the Detect Invis innate); infravision left false.".to_string(), "CF gives no explicit size tier; prose is approximately 3'6\", slightly taller than surface gnomes. Small is the nearest framework tier.".to_string(), "Name/lore originalized per #984: player-facing category is the original Deep-Kin; CF Svirfneblin is the mechanics source only and is not shipped as a name. Mechanics unchanged.".to_string()],
     }
 }
 
@@ -101,11 +101,11 @@ pub(crate) fn orc_race_spec() -> RaceSpec {
         alignment: RaceAccessRule::Restricted { values: vec!["evil".to_string()] },
         ethos: RaceAccessRule::Any,
         size: RaceSize::Medium,
-        resistances: vec![RaceResistanceProfile { resistance_id: "disease".to_string(), amount: 25 }],
-        vulnerabilities: Vec::new(),
+        resistances: vec![RaceResistanceProfile { resistance_id: "disease".to_string(), amount: 25 }, RaceResistanceProfile { resistance_id: "acid".to_string(), amount: 25 }],
+        vulnerabilities: vec![RaceResistanceProfile { resistance_id: "light".to_string(), amount: 25 }],
         innate_abilities: Vec::new(),
         vision: RaceVision { infravision: false, infravision_tiles: 0 },
-        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.berserker".to_string()] },
+        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.reach_ravager".to_string()] },
         experience_penalty_percent: 100,
         hometowns: vec![home("origin.orc.reach_warband", "Reach Warband Camp", "The clan war-camps at the thin-Weave edge of the Reach")],
         visual: RaceVisualContract {
@@ -116,7 +116,7 @@ pub(crate) fn orc_race_spec() -> RaceSpec {
             silhouette: "tall, heavy, often mis-shapen biped".to_string(),
             material_notes: "Vhael-original warband hides, bone and iron ornament; no copied race iconography.".to_string(),
         },
-        implementation_notes: vec!["CF Experience Penalty is inconsistent on the source: the race page Classes section lists 0 while the race index lists 100. The index value 100 is used here; the discrepancy is captured verbatim, not reconciled.".to_string(), "CF 'Resistant: Acid' has no framework resistance channel; captured here, left unencoded (blocked on #1631). Only the Disease resistance maps to a framework channel.".to_string(), "CF 'Vulnerable: Light' has no framework resistance channel; captured here, left unencoded (blocked on #1631).".to_string(), "CF has no Inherent Abilities section for orcs; prose-only traits (strong immune system / eat poisonous food, hide in caves and swamps and clan villages, steal from one another, automatic Berserker, berserk-attack elves and wood-elves on sight) are captured here, innate_abilities left empty.".to_string(), "CF states orcs 'can see clearly without light' in prose but never lists an infravision ability, and pairs it with the Light vulnerability; infravision left false.".to_string(), "CF: orcs are automatically of the Berserker class; encoded as the sole allowed class. CF also states orcs are too quarrelsome to ever be orderly (an ethos note, not enforced).".to_string(), "CF states 'Resistant: Disease' qualitatively with no numeric magnitude; the disease channel uses the framework default magnitude of 25.".to_string(), "CF gives no explicit size tier; prose says taller than humans and often deformed. Medium is the nearest framework tier.".to_string()],
+        implementation_notes: vec!["CF Experience Penalty is inconsistent on the source: the race page Classes section lists 0 while the race index lists 100. The index value 100 is used here; the discrepancy is captured verbatim, not reconciled.".to_string(), "CF 'Resistant: Acid' is encoded as the 'acid' affinity resistance via the #1631 RaceAffinity vocabulary; the Disease resistance uses the combat channel.".to_string(), "CF 'Vulnerable: Light' is encoded as the 'light' affinity vulnerability via the #1631 RaceAffinity vocabulary.".to_string(), "CF has no Inherent Abilities section for orcs; prose-only traits (strong immune system / eat poisonous food, hide in caves and swamps and clan villages, steal from one another, automatic Berserker, berserk-attack elves and wood-elves on sight) are captured here, innate_abilities left empty.".to_string(), "CF states orcs 'can see clearly without light' in prose but never lists an infravision ability, and pairs it with the Light vulnerability; infravision left false.".to_string(), "CF: orcs are automatically of the Berserker class; encoded as the sole allowed class. CF also states orcs are too quarrelsome to ever be orderly (an ethos note, not enforced).".to_string(), "CF states 'Resistant: Disease' qualitatively with no numeric magnitude; the disease channel uses the framework default magnitude of 25.".to_string(), "CF gives no explicit size tier; prose says taller than humans and often deformed. Medium is the nearest framework tier.".to_string()],
     }
 }
 

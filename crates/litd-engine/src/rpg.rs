@@ -46,6 +46,8 @@ mod attributes_types;
 mod attributes_validate;
 #[path = "rpg/authored_content.rs"]
 mod authored_content;
+#[path = "rpg/class_registry.rs"]
+mod class_registry;
 #[path = "rpg/class_specs.rs"]
 mod class_specs;
 #[path = "rpg/class_specs_content.rs"]
@@ -244,6 +246,7 @@ pub use attributes::*;
 pub use attributes_content::*;
 pub use attributes_types::*;
 pub use authored_content::*;
+pub use class_registry::*;
 pub use class_specs::*;
 pub use class_specs_content::*;
 pub use class_specs_types::*;
