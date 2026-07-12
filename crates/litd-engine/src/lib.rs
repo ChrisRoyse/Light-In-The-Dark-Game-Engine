@@ -88,6 +88,13 @@ pub mod visual_target_acceptance;
 pub mod wasm_script;
 mod wasm_script_runtime;
 mod wasm_script_validation;
+pub mod wc3_dialogs;
+pub mod wc3_environment;
+pub mod wc3_floating_text;
+pub mod wc3_leaderboards;
+pub mod wc3_quests;
+pub mod wc3_resources;
+pub mod wc3_timers;
 pub mod what_if_preview;
 
 pub mod fsv_artifacts;

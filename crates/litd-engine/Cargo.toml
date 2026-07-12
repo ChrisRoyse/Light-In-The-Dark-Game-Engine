@@ -810,3 +810,45 @@ name = "vfx_render_workload_fsv"
 path = "examples/vfx_render_workload_fsv.rs"
 required-features = ["fsv"]
 harness = false
+
+[[example]]
+name = "issue837_wc3_resources_fsv"
+path = "examples/issue837_wc3_resources_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue841_wc3_timers_fsv"
+path = "examples/issue841_wc3_timers_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue839_wc3_quests_fsv"
+path = "examples/issue839_wc3_quests_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue840_wc3_leaderboards_fsv"
+path = "examples/issue840_wc3_leaderboards_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue842_wc3_dialogs_fsv"
+path = "examples/issue842_wc3_dialogs_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue843_wc3_floating_text_fsv"
+path = "examples/issue843_wc3_floating_text_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue848_wc3_environment_fsv"
+path = "examples/issue848_wc3_environment_fsv.rs"
+required-features = ["fsv"]
+harness = false
