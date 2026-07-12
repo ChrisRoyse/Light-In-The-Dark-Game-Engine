@@ -73,6 +73,7 @@ pub mod performance_min_spec;
 pub mod performance_quality;
 pub mod physics;
 pub mod presentation;
+pub mod procgen;
 pub mod profile;
 pub mod reference_scene_quality;
 pub mod reflection;
