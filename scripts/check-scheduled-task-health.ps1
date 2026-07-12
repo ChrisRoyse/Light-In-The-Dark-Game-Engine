@@ -22,12 +22,28 @@
     run self-reports whether its OWN previous run succeeded, straight into the log a human
     reads. A missing task is itself a failure (someone deleted the GC) unless -AllowMissing.
 
+    KEEP-ALIVE-DAEMON EXCEPTION (issue #1572). A minority of tasks are "run forever, one
+    instance only" daemons: a logon trigger starts one long-lived process, a short
+    repeating trigger re-fires every minute, and MultipleInstances=IgnoreNew makes every
+    re-fire while the daemon is alive get REFUSED by Task Scheduler, which records
+    0x800710E0 ("The operator or administrator has refused the request" == Event 322
+    "Launch request ignored, instance already running"). For such a task that code is PROOF
+    the single instance is alive, NOT a failure. It is still a REAL failure on any ordinary
+    one-shot task, so it must not be globally benign. The per-task benign table below (and
+    -TaskBenignResult) scope that exception to exactly the tasks that earn it; a genuine
+    crash of that same daemon surfaces a DIFFERENT code and still fails loud.
+
 .PARAMETER TaskName
     One or more scheduled task names to check. Default: the build-artifact GC task.
 
+.PARAMETER TaskBenignResult
+    Optional hashtable mapping a task name to one or more LastTaskResult codes that are
+    benign FOR THAT TASK ONLY (e.g. @{ 'MyDaemon' = 0x800710E0 } or an array of codes).
+    Merges with the built-in keep-alive-daemon table; other tasks still fail on those codes.
+
 .PARAMETER AllowMissing
     Treat a task that does not exist as OK (skipped) instead of a failure. Use when a task
-    is optional on some hosts.
+    is optional on some hosts (e.g. a vendor daemon that may not be installed).
 
 .PARAMETER Quiet
     Suppress the per-task OK lines; still prints the loud banner and still sets the exit code
@@ -42,10 +58,16 @@
 
 .EXAMPLE
     pwsh -File scripts\check-scheduled-task-health.ps1 -TaskName LITD-GameEditor-BuildArtifactGC, SomeOtherTask
+
+.EXAMPLE
+    # Check the external Leapable keep-alive daemon; 0x800710E0 is benign for it (built in),
+    # and -AllowMissing keeps it green on hosts where Leapable is not installed.
+    pwsh -File scripts\check-scheduled-task-health.ps1 -TaskName LeapableSidecarSupervisor -AllowMissing
 #>
 [CmdletBinding()]
 param(
     [string[]]$TaskName = @("LITD-GameEditor-BuildArtifactGC"),
+    [hashtable]$TaskBenignResult = @{},
     [switch]$AllowMissing,
     [switch]$Quiet
 )
@@ -73,6 +95,48 @@ $benign[[uint32]267011] = "HAS NOT RUN YET"
 $benign[[uint32]267013] = "NO MORE RUNS SCHEDULED"
 $benign[[uint32]267014] = "NOT SCHEDULED"
 
+# Per-task benign results (issue #1572). Some tasks legitimately report a specific
+# non-zero LastTaskResult as their NORMAL, healthy steady state. Keying these by task
+# name scopes the exception to the ONE task that earns it: every OTHER task still fails
+# loud on the same code, and a genuine crash of THIS task surfaces a different code that
+# is not listed here and so still fails loud.
+#
+# LeapableSidecarSupervisor is the canonical keep-alive daemon: an external, third-party
+# task (C:\Users\...\Local\Leapable Installer\leapable-installer.exe --leapable-scheduled
+# -sidecar-supervisor). A logon trigger starts one long-lived supervisor, a ~1-minute
+# repeating trigger re-fires forever, and MultipleInstances=IgnoreNew makes Task Scheduler
+# REFUSE every re-fire while the daemon is alive, recording 0x800710E0 (Event 322 "Launch
+# request ignored, instance already running"). Proven benign in #1572 by demand-starting
+# the task and observing the daemon PID unchanged (no second instance spawned) with the
+# result re-recorded as 0x800710E0. It is external code we do not own, so the fix lives
+# here (recognise its healthy signal) rather than in the vendor's task definition.
+# NOTE on literals: PowerShell parses an 8-hex-digit literal like 0x800710E0 as a NEGATIVE
+# Int32 (-2147020576), which then throws on [uint32] conversion. So codes are written as
+# positive decimals (with the hex in a comment), matching the global $benign table above.
+$taskBenign = @{}
+$taskBenign["LeapableSidecarSupervisor"] = @{
+    [uint32]2147946720 = "keep-alive daemon alive; duplicate launch refused (Event 322)"  # 0x800710E0
+}
+
+# Return a reason string if $Code is benign for the task named $Name, else $null.
+# Checks the built-in $taskBenign table first, then caller-supplied -TaskBenignResult.
+function Get-TaskBenignReason {
+    param([string]$Name, [uint32]$Code)
+    if ($taskBenign.ContainsKey($Name) -and $taskBenign[$Name].ContainsKey($Code)) {
+        return $taskBenign[$Name][$Code]
+    }
+    if ($TaskBenignResult.ContainsKey($Name)) {
+        # Mask with 0xFFFFFFFFL (positive Int64) so a caller-supplied negative-Int32 hex
+        # literal such as 0x800710E0 normalises to its unsigned 32-bit value.
+        foreach ($c in @($TaskBenignResult[$Name])) {
+            if (([uint32]([int64]$c -band 0xFFFFFFFFL)) -eq $Code) {
+                return "declared benign for this task (-TaskBenignResult)"
+            }
+        }
+    }
+    return $null
+}
+
 $failures = New-Object System.Collections.ArrayList
 
 foreach ($name in $TaskName) {
@@ -95,6 +159,14 @@ foreach ($name in $TaskName) {
     if ($benign.ContainsKey($u32)) {
         if (-not $Quiet) {
             Write-Host ("  [ ok ] {0,-34} {1} {2}  (last run {3})" -f $name, $hex, $benign[$u32], $info.LastRunTime)
+        }
+        continue
+    }
+
+    $taskReason = Get-TaskBenignReason -Name $name -Code $u32
+    if ($taskReason) {
+        if (-not $Quiet) {
+            Write-Host ("  [ ok ] {0,-34} {1} {2}  (last run {3})" -f $name, $hex, $taskReason, $info.LastRunTime)
         }
         continue
     }
