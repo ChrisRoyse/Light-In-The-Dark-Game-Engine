@@ -22,6 +22,8 @@ mod gallery;
 mod gallery_gpu;
 mod library;
 mod params;
+mod render_gpu;
+mod render_gpu_image;
 mod state;
 
 pub const CONCEALMENT_EFFECTS_WGSL: &str = include_str!("concealment_effects.wgsl");
@@ -32,16 +34,20 @@ pub use gallery::{
 };
 pub use gallery_gpu::{ConcealmentShaderGpuReadback, validate_concealment_shaders_gpu};
 pub use library::{
-    ConcealmentVfxLibrary, ConcealmentVfxPlan, build_concealment_vfx_library,
-    concealment_bindings, variant_axes_for,
+    ConcealmentVfxLibrary, ConcealmentVfxPlan, build_concealment_vfx_library, concealment_bindings,
+    variant_axes_for,
 };
 pub use params::{
-    ConcealmentMaterial, ConcealmentParam, ConcealmentParamKind, default_material,
-    parameters_for, validate_material,
+    ConcealmentMaterial, ConcealmentParam, ConcealmentParamKind, default_material, parameters_for,
+    validate_material,
 };
-pub use state::{
-    CONCEALMENT_VFX_STATES, ConcealmentPass, ConcealmentVfxState,
+pub use render_gpu::{
+    ConcealmentGpuFrame, ConcealmentGpuStats, ConcealmentStateReadback,
+    render_concealment_gallery_gpu, render_concealment_gallery_gpu_with_context,
+    render_concealment_materials_gpu,
 };
+pub use render_gpu_image::{ConcealmentGpuImage, ConcealmentRegionMetrics};
+pub use state::{CONCEALMENT_VFX_STATES, ConcealmentPass, ConcealmentVfxState};
 
 /// A concealment tweak-parameter value. Mirrors the stylized value model so the
 /// editor parameter UI can treat both libraries identically.
@@ -74,3 +80,6 @@ pub(crate) fn invalid_concealment<T>(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod render_gpu_tests;

@@ -72,8 +72,11 @@ fn state_ids_round_trip_through_from_id() {
 #[test]
 fn each_state_has_a_distinct_pipeline_fingerprint() {
     let library = library();
-    let mut fingerprints: Vec<String> =
-        library.plans.iter().map(|plan| plan.pipeline_fingerprint()).collect();
+    let mut fingerprints: Vec<String> = library
+        .plans
+        .iter()
+        .map(|plan| plan.pipeline_fingerprint())
+        .collect();
     let count = fingerprints.len();
     fingerprints.sort();
     fingerprints.dedup();
@@ -96,9 +99,10 @@ fn all_states_share_one_wgsl_module_hash() {
 #[test]
 fn scalar_out_of_range_fails_loud() {
     let mut material = default_material(ConcealmentVfxState::CamouflageBlend);
-    material
-        .values
-        .insert("blend_strength".to_string(), ConcealmentParamValue::Scalar(9.0));
+    material.values.insert(
+        "blend_strength".to_string(),
+        ConcealmentParamValue::Scalar(9.0),
+    );
     match validate_material(&material) {
         Err(EngineError::ConcealmentVfxInvalidConfig { state, field, .. }) => {
             assert_eq!(state, "camouflage_blend");
@@ -115,7 +119,11 @@ fn unknown_parameter_fails_loud() {
         .values
         .insert("not_real".to_string(), ConcealmentParamValue::Scalar(1.0));
     match validate_material(&material) {
-        Err(EngineError::ConcealmentVfxInvalidConfig { state, field, reason }) => {
+        Err(EngineError::ConcealmentVfxInvalidConfig {
+            state,
+            field,
+            reason,
+        }) => {
             assert_eq!(state, "detected_shimmer");
             assert_eq!(field, "not_real");
             assert!(reason.contains("unknown"));
@@ -127,9 +135,10 @@ fn unknown_parameter_fails_loud() {
 #[test]
 fn color_channel_out_of_range_fails_loud() {
     let mut material = default_material(ConcealmentVfxState::FaerieFireOutline);
-    material
-        .values
-        .insert("rim_color".to_string(), ConcealmentParamValue::Color([2.0, 0.0, 0.0, 1.0]));
+    material.values.insert(
+        "rim_color".to_string(),
+        ConcealmentParamValue::Color([2.0, 0.0, 0.0, 1.0]),
+    );
     match validate_material(&material) {
         Err(EngineError::ConcealmentVfxInvalidConfig { field, .. }) => {
             assert_eq!(field, "rim_color");
@@ -142,9 +151,10 @@ fn color_channel_out_of_range_fails_loud() {
 fn value_type_mismatch_fails_loud() {
     let mut material = default_material(ConcealmentVfxState::TrackTrail);
     // `age` is a scalar; feeding a color must be rejected.
-    material
-        .values
-        .insert("age".to_string(), ConcealmentParamValue::Color([0.0, 0.0, 0.0, 1.0]));
+    material.values.insert(
+        "age".to_string(),
+        ConcealmentParamValue::Color([0.0, 0.0, 0.0, 1.0]),
+    );
     match validate_material(&material) {
         Err(EngineError::ConcealmentVfxInvalidConfig { field, reason, .. }) => {
             assert_eq!(field, "age");
@@ -176,7 +186,12 @@ fn whole_layer_fits_min_spec_budget_and_is_alloc_free() {
 fn refraction_and_volumetric_carry_feature_variant_axes() {
     let library = library();
     let shimmer = library.find(ConcealmentVfxState::DetectedShimmer).unwrap();
-    assert!(shimmer.variant_axes.iter().any(|axis| axis.name == "CHROMA"));
+    assert!(
+        shimmer
+            .variant_axes
+            .iter()
+            .any(|axis| axis.name == "CHROMA")
+    );
     let fog = library.find(ConcealmentVfxState::FaerieFogBurst).unwrap();
     assert!(fog.variant_axes.iter().any(|axis| axis.name == "SOFT_EDGE"));
     // Every state has the min-spec QUALITY scale axis.
@@ -187,8 +202,7 @@ fn refraction_and_volumetric_carry_feature_variant_axes() {
 
 #[test]
 fn gallery_readback_reports_one_pipeline_per_state() {
-    let readback =
-        build_concealment_gallery_readback(ShaderSystemSettings::default()).unwrap();
+    let readback = build_concealment_gallery_readback(ShaderSystemSettings::default()).unwrap();
     assert_eq!(readback.state_count, 10);
     assert_eq!(readback.entries.len(), 10);
     assert_eq!(readback.distinct_pipeline_count, 10);
@@ -198,13 +212,24 @@ fn gallery_readback_reports_one_pipeline_per_state() {
     assert!(readback.all_alloc_free);
     assert!(readback.wgsl_source_bytes > 0);
     // Faerie fire adds a stencil re-draw; base states are a single draw.
-    let fire = readback.entry(ConcealmentVfxState::FaerieFireOutline).unwrap();
+    let fire = readback
+        .entry(ConcealmentVfxState::FaerieFireOutline)
+        .unwrap();
     assert_eq!(fire.draw_calls, 2);
-    let camo = readback.entry(ConcealmentVfxState::CamouflageBlend).unwrap();
+    let camo = readback
+        .entry(ConcealmentVfxState::CamouflageBlend)
+        .unwrap();
     assert_eq!(camo.draw_calls, 1);
     // Shimmer needs a shared grab-pass copy.
-    let shimmer = readback.entry(ConcealmentVfxState::DetectedShimmer).unwrap();
+    let shimmer = readback
+        .entry(ConcealmentVfxState::DetectedShimmer)
+        .unwrap();
     assert_eq!(shimmer.full_screen_passes, 1);
     // Every entry validated its default material.
-    assert!(readback.entries.iter().all(|entry| entry.default_material_valid));
+    assert!(
+        readback
+            .entries
+            .iter()
+            .all(|entry| entry.default_material_valid)
+    );
 }

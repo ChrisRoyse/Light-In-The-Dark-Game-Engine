@@ -89,7 +89,10 @@ impl ConcealmentVfxLibrary {
     /// Sum of every state's single-instance min-spec cost estimate (worst case:
     /// each concealment effect rendered once in a frame).
     pub fn total_est_cost_us(&self) -> f32 {
-        self.plans.iter().map(|plan| plan.cost.est_min_spec_cost_us).sum()
+        self.plans
+            .iter()
+            .map(|plan| plan.cost.est_min_spec_cost_us)
+            .sum()
     }
 
     /// True iff the whole layer fits its min-spec frame-budget slice (#928).

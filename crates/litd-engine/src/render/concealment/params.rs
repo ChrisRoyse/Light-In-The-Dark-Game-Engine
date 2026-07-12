@@ -56,15 +56,6 @@ pub(super) fn color(name: &str, default: [f32; 4]) -> ConcealmentParam {
     }
 }
 
-pub(super) fn toggle(name: &str, default: bool) -> ConcealmentParam {
-    ConcealmentParam {
-        name: name.to_string(),
-        kind: ConcealmentParamKind::Toggle,
-        default: ConcealmentParamValue::Toggle(default),
-        range: None,
-    }
-}
-
 /// The tweak parameters for a concealment state, in declaration order.
 pub fn parameters_for(state: ConcealmentVfxState) -> Vec<ConcealmentParam> {
     match state {

@@ -132,15 +132,13 @@ impl ConcealmentVfxState {
     /// The render technique this state is drawn with.
     pub fn pass(self) -> ConcealmentPass {
         match self {
-            Self::CamouflageBlend
-            | Self::DuoDimensionFlatten
-            | Self::ShadowCrouchDarken => ConcealmentPass::ForwardMaterialOverride,
+            Self::CamouflageBlend | Self::DuoDimensionFlatten | Self::ShadowCrouchDarken => {
+                ConcealmentPass::ForwardMaterialOverride
+            }
             Self::DetectedShimmer => ConcealmentPass::ScreenSpaceRefraction,
             Self::FaerieFireOutline => ConcealmentPass::StencilOutline,
             Self::FaerieFogBurst | Self::DenialVolume => ConcealmentPass::VolumetricBillboard,
-            Self::TreeformSwap | Self::MaterializeTransition => {
-                ConcealmentPass::TransitionDissolve
-            }
+            Self::TreeformSwap | Self::MaterializeTransition => ConcealmentPass::TransitionDissolve,
             Self::TrackTrail => ConcealmentPass::DecalTrail,
         }
     }
