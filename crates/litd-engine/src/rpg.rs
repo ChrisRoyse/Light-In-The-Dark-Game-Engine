@@ -24,6 +24,12 @@ mod advancement_readback;
 mod advancement_types;
 #[path = "rpg/advancement_validate.rs"]
 mod advancement_validate;
+#[path = "rpg/area_specs.rs"]
+mod area_specs;
+#[path = "rpg/area_specs_content.rs"]
+mod area_specs_content;
+#[path = "rpg/area_specs_types.rs"]
+mod area_specs_types;
 #[path = "rpg/attributes.rs"]
 mod attributes;
 #[path = "rpg/attributes_content.rs"]
@@ -195,6 +201,9 @@ pub use abilities_types::*;
 pub use advancement::*;
 pub use advancement_content::*;
 pub use advancement_types::*;
+pub use area_specs::*;
+pub use area_specs_content::*;
+pub use area_specs_types::*;
 pub use attributes::*;
 pub use attributes_content::*;
 pub use attributes_types::*;
