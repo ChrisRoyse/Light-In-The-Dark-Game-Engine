@@ -338,6 +338,9 @@ mod rpg_race_specs_test_fixture;
 #[path = "rpg/race_specs_tests.rs"]
 mod rpg_race_specs_tests;
 #[cfg(test)]
+#[path = "rpg/racial_stealth_tests.rs"]
+mod rpg_racial_stealth_tests;
+#[cfg(test)]
 #[path = "rpg/regions_thera_batch_1649_1660.rs"]
 mod rpg_regions_thera_batch_1649_1660;
 #[cfg(test)]
@@ -346,6 +349,9 @@ mod rpg_skilled_rewards_test_fixture;
 #[cfg(test)]
 #[path = "rpg/skilled_rewards_tests.rs"]
 mod rpg_skilled_rewards_tests;
+#[cfg(test)]
+#[path = "rpg/stealth_acquisition_tests.rs"]
+mod rpg_stealth_acquisition_tests;
 #[cfg(test)]
 mod rpg_tests;
 #[cfg(test)]
