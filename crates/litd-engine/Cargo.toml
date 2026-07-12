@@ -224,6 +224,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue1657_graveyard_area_fsv"
+path = "examples/issue1657_graveyard_area_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue1068_infernal_boss_agents_fsv"
 path = "examples/issue1068_infernal_boss_agents_fsv.rs"
 required-features = ["fsv"]

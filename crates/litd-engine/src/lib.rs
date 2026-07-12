@@ -266,6 +266,9 @@ mod rpg_combat_test_fixture;
 #[path = "rpg/combat_tests.rs"]
 mod rpg_combat_tests;
 #[cfg(test)]
+#[path = "rpg/dungeons_thera_batch_1657_1659.rs"]
+mod rpg_dungeons_thera_batch_1657_1659;
+#[cfg(test)]
 #[path = "rpg/faction_leaders_tests.rs"]
 mod rpg_faction_leaders_tests;
 #[cfg(test)]
