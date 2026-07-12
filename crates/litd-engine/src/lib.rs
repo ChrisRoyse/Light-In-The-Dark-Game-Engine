@@ -169,6 +169,12 @@ mod rpg_attributes_tests;
 #[path = "rpg/authored_content_tests.rs"]
 mod rpg_authored_content_tests;
 #[cfg(test)]
+#[path = "rpg/class_specs_test_fixture.rs"]
+mod rpg_class_specs_test_fixture;
+#[cfg(test)]
+#[path = "rpg/class_specs_tests.rs"]
+mod rpg_class_specs_tests;
+#[cfg(test)]
 #[path = "rpg/combat_test_fixture.rs"]
 mod rpg_combat_test_fixture;
 #[cfg(test)]

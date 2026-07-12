@@ -34,6 +34,12 @@ mod attributes_types;
 mod attributes_validate;
 #[path = "rpg/authored_content.rs"]
 mod authored_content;
+#[path = "rpg/class_specs.rs"]
+mod class_specs;
+#[path = "rpg/class_specs_content.rs"]
+mod class_specs_content;
+#[path = "rpg/class_specs_types.rs"]
+mod class_specs_types;
 #[path = "rpg/combat.rs"]
 mod combat;
 #[path = "rpg/combat_content.rs"]
@@ -193,6 +199,9 @@ pub use attributes::*;
 pub use attributes_content::*;
 pub use attributes_types::*;
 pub use authored_content::*;
+pub use class_specs::*;
+pub use class_specs_content::*;
+pub use class_specs_types::*;
 pub use combat::*;
 pub use combat_content::*;
 pub use combat_types::*;
