@@ -111,9 +111,9 @@ $gate = Start-Job { pwsh -NoProfile -File C:\code\GameEditor\scripts\check-forma
 Receive-Job $gate -Wait -AutoRemoveJob   # drains the pipeline; safe for $LASTEXITCODE
 ```
 
-Measurement traps that silently LIE (#1556): `... | Select-Object -First N` corrupts
+Measurement traps that silently LIE (#1556): `... | Select-Object -First N` corrupts <!-- fsv-idioms:allow (teaching the trap) -->
 `$LASTEXITCODE` (use `-Last`, or capture `$out = & cmd 2>&1 | Out-String; $code = $LASTEXITCODE`);
-`Measure-Object -Line` skips blank lines (use `@(Get-Content $f).Count` or `wc -l`). An FSV
+`Measure-Object -Line` skips blank lines (use `@(Get-Content $f).Count` or `wc -l`). An FSV <!-- fsv-idioms:allow (teaching the trap) -->
 command is itself code and must be verified.
 
 ## 5. When the loop stalls

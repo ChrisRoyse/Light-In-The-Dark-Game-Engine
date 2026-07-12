@@ -23,7 +23,7 @@ if ($LASTEXITCODE -ne 0) {
     # gh may have created the issue before a gateway error; check before declaring failure.
     $probe = gh issue list --state open --search ("in:title " + '"' + $Title + '"') --json number,title --limit 5 | ConvertFrom-Json
     if ($probe -and ($probe | Where-Object { $_.title -eq $Title })) {
-        $n = ($probe | Where-Object { $_.title -eq $Title } | Select-Object -First 1).number
+        $n = ($probe | Where-Object { $_.title -eq $Title } | Select-Object -First 1).number  # fsv-idioms:allow (in-memory JSON array; nearby $LASTEXITCODE is the gh-create exit, unrelated to this Select)
         Write-Error "new-issue: gh exited nonzero BUT issue #$n exists with this exact title. Verify #$n manually; do NOT blind-retry." -ErrorAction Stop
     }
     throw "new-issue: gh issue create failed (exit $LASTEXITCODE): $url"

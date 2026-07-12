@@ -117,10 +117,10 @@ security), NOT the editor's repo/world root. A bad value does NOT fail boot.
 Two idioms silently produce WRONG results (#1556). `scripts\check-fsv-idioms.ps1`
 bans them. A verification you have never watched fail is not a verification.
 
-- `| Select-Object -First N` short-circuits the pipeline and corrupts
+- `| Select-Object -First N` short-circuits the pipeline and corrupts <!-- fsv-idioms:allow (teaching the trap) -->
   `$LASTEXITCODE`: a FAILING native command reads as exit 0. `-Last N` is safe.
   Correct: `$out = & cmd 2>&1 | Out-String; $code = $LASTEXITCODE`
-- `Measure-Object -Line` does NOT count blank lines (undercounts). Correct:
+- `Measure-Object -Line` does NOT count blank lines (undercounts). Correct: <!-- fsv-idioms:allow (teaching the trap) -->
   `@(Get-Content $f).Count`, or `wc -l` via the Bash tool.
 
 ## 7. Evidence to paste when closing an issue

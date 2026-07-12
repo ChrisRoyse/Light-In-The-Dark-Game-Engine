@@ -53,7 +53,7 @@ pre-commit path. Steps 3 and 11 run ONLY in full mode (skipped by `-FormatOnly`)
 | `temp-dir-hygiene` fail | use `litd_engine::test_temp::TestTempDir` instead of raw `std::env::temp_dir()`; then `pwsh -File scripts/check-temp-dir-hygiene.ps1 -Update` |
 | `DOC_REFS_GATE_FAILED` / doctrine-refs | commit the referenced file (on-disk existence does NOT count -- being git-tracked does), fix the reference, or allowlist in `scripts/doc-refs-allowlist.txt` |
 | `ASCII_GATE_FAILED` | replace the flagged non-ASCII char: em-dash -> `-`/`--`, smart quotes -> `'`/`"`, arrow -> `->`, ellipsis -> `...`, section -> `sec.` |
-| `FSV_IDIOM_GATE_FAILED` -- `BLIND_COUNT` | replace `Measure-Object -Line` (skips blank lines) with `@(...).Count` or `wc -l` |
+| `FSV_IDIOM_GATE_FAILED` -- `BLIND_COUNT` | replace `Measure-Object -Line` (skips blank lines) with `@(...).Count` or `wc -l` | <!-- fsv-idioms:allow (teaching the trap) -->
 | `FSV_IDIOM_GATE_FAILED` -- `EXITCODE_CORRUPT` | capture first: `$out = & cmd 2>&1 \| Out-String; $code = $LASTEXITCODE`. If the `Select-Object -First` is on in-memory data, add `# fsv-idioms:allow` on that line |
 | `CALYX_SIDE_STORE_VIOLATION` | route prod structured data through Calyx Aster; do not `fs::write`/`File::create` a JSON/RON/SQLite store or name one as `source_of_truth` |
 | `PRE_PUSH_GATE_FAILED: step=*` | run the exact reproduce command the gate prints (cargo check / `scripts/check-examples.ps1` / `scripts/test-gameeditor.ps1 -Package <p>` / `scripts/lint.ps1 -Deny`) |
