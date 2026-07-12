@@ -26,6 +26,10 @@ mod object_micro_agents;
 mod object_micro_agents_hash;
 mod object_micro_agents_types;
 mod object_micro_agents_validate;
+mod percept_hash;
+mod percept_resolve;
+mod percept_store;
+mod percept_types;
 mod perception;
 mod perception_hash;
 mod perception_spatial;
@@ -94,6 +98,22 @@ pub use object_micro_agents_types::{
     ObjectMicroAgentReadback, ObjectMicroAgentState, ObjectMicroAgentVisualIntent,
 };
 pub use object_micro_agents_validate::validate_object_micro_agent_readback;
+pub use percept_hash::{compute_gauntlet_fnv1a64, compute_observer_context_fnv1a64};
+pub use percept_resolve::{
+    aggro_decision, build_agent_perception_context, direction_of, resolve_observer_context,
+    rough_distance, run_perception_gauntlet, sight_concealed, verify_gauntlet_integrity,
+    verify_observer_context_integrity,
+};
+pub use percept_store::{
+    PerceptGauntletFileReadback, load_percept_gauntlet_json, write_percept_gauntlet_json,
+};
+pub use percept_types::{
+    AI_AGENT_PERCEPTION_CONTEXT_SCHEMA, AI_PERCEPT_CONTEXT_SCHEMA, AI_PERCEPT_GAUNTLET_SCHEMA,
+    AgentPerceptionContext, AggroDecision, AggroReason, ConcealmentState, MagicAura, MagicPercept,
+    ObserverPerceptContext, ObserverSenses, PerceptDirection, PerceptObserverInput,
+    PerceptTargetInput, PerceptionGauntletReport, RoughDistance, SenseChannel, SightPercept,
+    SoundKind, SoundPercept,
+};
 pub use perception::{
     AI_PERCEPTION_RUN_SCHEMA, AI_PERCEPTION_SNAPSHOT_SCHEMA, AgentPerception, PerceivedEnemy,
     PerceptionAgent, PerceptionAgentInput, PerceptionBlocker, PerceptionEntity,
