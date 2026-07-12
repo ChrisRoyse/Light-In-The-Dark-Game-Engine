@@ -500,6 +500,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue1021_1036_class_specs_fsv"
+path = "examples/issue1021_1036_class_specs_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue1001_half_elf_race_fsv"
 path = "examples/issue1001_half_elf_race_fsv.rs"
 required-features = ["fsv"]

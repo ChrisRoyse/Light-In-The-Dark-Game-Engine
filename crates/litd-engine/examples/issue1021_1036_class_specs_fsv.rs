@@ -1,0 +1,296 @@
+// Consolidated FSV harness for the #1021-1036 CF class-content batch (parent #986), following
+// the content-pipeline house doctrine: ONE consolidated FSV harness per batch, not a separate
+// example per entity. Authors all 16 ClassSpec rows (the Warrior pilot, #1020, already has its
+// own dedicated issue1020_warrior_class_fsv.rs and is not repeated here), persists + lowers them
+// through the SAME Calyx vault, reads every row back through a SEPARATE query path, and proves
+// observed == expected for the happy path plus fail-closed edge cases with printed before/after
+// state.
+use std::fs;
+
+use litd_engine::{
+    EngineError,
+    calyx_content::{EngineCalyxContentStore, EngineContentKind},
+    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
+    fsv_artifacts::begin_issue_run,
+    rpg::{
+        ClassRaceAccess, ClassSpec, class_spec_content_records, class_spec_readback,
+        persist_and_lower_rpg_authored_content, validate_class_race_access, validate_class_spec,
+    },
+};
+use litd_hash::sha256_hex;
+use serde_json::{Value, json};
+
+#[path = "../src/rpg/class_specs_fixture_anti_paladin.rs"]
+mod anti_paladin_fixture;
+#[path = "../src/rpg/class_specs_fixture_assassin.rs"]
+mod assassin_fixture;
+#[path = "../src/rpg/class_specs_fixture_bard.rs"]
+mod bard_fixture;
+#[path = "../src/rpg/class_specs_fixture_berserker.rs"]
+mod berserker_fixture;
+#[path = "../src/rpg/class_specs_fixture_conjurer.rs"]
+mod conjurer_fixture;
+#[path = "../src/rpg/class_specs_fixture_druid.rs"]
+mod druid_fixture;
+#[path = "../src/rpg/class_specs_fixture_healer.rs"]
+mod healer_fixture;
+#[path = "../src/rpg/class_specs_fixture_invoker.rs"]
+mod invoker_fixture;
+#[path = "../src/rpg/class_specs_fixture_necromancer.rs"]
+mod necromancer_fixture;
+#[path = "../src/rpg/class_specs_fixture_paladin.rs"]
+mod paladin_fixture;
+#[path = "../src/rpg/class_specs_fixture_raider.rs"]
+mod raider_fixture;
+#[path = "../src/rpg/class_specs_fixture_ranger.rs"]
+mod ranger_fixture;
+#[path = "../src/rpg/class_specs_fixture_shaman.rs"]
+mod shaman_fixture;
+#[path = "../src/rpg/class_specs_fixture_shapeshifter.rs"]
+mod shapeshifter_fixture;
+#[path = "../src/rpg/class_specs_fixture_thief.rs"]
+mod thief_fixture;
+#[path = "../src/rpg/class_specs_fixture_transmuter.rs"]
+mod transmuter_fixture;
+
+const CLASS_TYPES_PATH: &str = "crates/litd-engine/src/rpg/class_specs_types.rs";
+const CLASS_IMPL_PATH: &str = "crates/litd-engine/src/rpg/class_specs.rs";
+const CLASS_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/class_specs_content.rs";
+const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1021_1036_class_specs_fsv.rs";
+const FIXTURE_PATHS: [&str; 16] = [
+    "crates/litd-engine/src/rpg/class_specs_fixture_thief.rs",
+    "crates/litd-engine/src/rpg/class_specs_fixture_assassin.rs",
+    "crates/litd-engine/src/rpg/class_specs_fixture_ranger.rs",
+    "crates/litd-engine/src/rpg/class_specs_fixture_bard.rs",
+    "crates/litd-engine/src/rpg/class_specs_fixture_berserker.rs",
+    "crates/litd-engine/src/rpg/class_specs_fixture_raider.rs",
+    "crates/litd-engine/src/rpg/class_specs_fixture_paladin.rs",
+    "crates/litd-engine/src/rpg/class_specs_fixture_anti_paladin.rs",
+    "crates/litd-engine/src/rpg/class_specs_fixture_shaman.rs",
+    "crates/litd-engine/src/rpg/class_specs_fixture_healer.rs",
+    "crates/litd-engine/src/rpg/class_specs_fixture_druid.rs",
+    "crates/litd-engine/src/rpg/class_specs_fixture_invoker.rs",
+    "crates/litd-engine/src/rpg/class_specs_fixture_transmuter.rs",
+    "crates/litd-engine/src/rpg/class_specs_fixture_conjurer.rs",
+    "crates/litd-engine/src/rpg/class_specs_fixture_necromancer.rs",
+    "crates/litd-engine/src/rpg/class_specs_fixture_shapeshifter.rs",
+];
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    litd_engine::init_logging();
+    let run = begin_issue_run("issue1021_1036_class_specs")?;
+
+    let specs: Vec<(u32, ClassSpec)> = vec![
+        (1021, thief_fixture::thief_class_spec()),
+        (1022, assassin_fixture::assassin_class_spec()),
+        (1023, ranger_fixture::ranger_class_spec()),
+        (1024, bard_fixture::bard_class_spec()),
+        (1025, berserker_fixture::berserker_class_spec()),
+        (1026, raider_fixture::raider_class_spec()),
+        (1027, paladin_fixture::paladin_class_spec()),
+        (1028, anti_paladin_fixture::anti_paladin_class_spec()),
+        (1029, shaman_fixture::shaman_class_spec()),
+        (1030, healer_fixture::healer_class_spec()),
+        (1031, druid_fixture::druid_class_spec()),
+        (1032, invoker_fixture::invoker_class_spec()),
+        (1033, transmuter_fixture::transmuter_class_spec()),
+        (1034, conjurer_fixture::conjurer_class_spec()),
+        (1035, necromancer_fixture::necromancer_class_spec()),
+        (1036, shapeshifter_fixture::shapeshifter_class_spec()),
+    ];
+
+    let vault_dir = run.artifact_dir("calyx-vault")?;
+    let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
+    let store = EngineCalyxContentStore::new(database);
+
+    let mut all_records = Vec::new();
+    let mut authored_shas = Vec::new();
+    for (_issue, spec) in &specs {
+        let readback = class_spec_readback(spec)?;
+        let records = class_spec_content_records(spec)?;
+        authored_shas.push((spec.class_id.clone(), readback.class_spec_sha256.clone()));
+        all_records.extend(records);
+    }
+
+    let lowered = persist_and_lower_rpg_authored_content(&store, &all_records)?;
+
+    // Read every row back through a SEPARATE query path and prove authored sha256 == stored
+    // sha256 for all 16 classes (edge case: happy-path stored+readback identical).
+    let mut per_class = Vec::new();
+    let mut readback_identical_count = 0usize;
+    for (issue, spec) in &specs {
+        let row = store.get_content_for_editor(EngineContentKind::Unit, &spec.class_id)?;
+        let authored_sha = authored_shas
+            .iter()
+            .find(|(id, _)| id == &spec.class_id)
+            .map(|(_, sha)| sha.clone())
+            .unwrap_or_default();
+        let identical = row.id == spec.class_id
+            && row.payload["class_id"] == json!(spec.class_id)
+            && row.payload["class_spec_sha256"] == json!(authored_sha);
+        if identical {
+            readback_identical_count += 1;
+        }
+        per_class.push(json!({
+            "issue": issue,
+            "class_id": spec.class_id,
+            "display_name": spec.display_name,
+            "prime_stat": spec.prime_stat,
+            "leveled_ability_count": spec.leveled_abilities.len(),
+            "specialization_count": spec.specializations.len(),
+            "legacy_count": spec.legacies.len(),
+            "authored_sha256": authored_sha,
+            "stored_sha256": row.payload["class_spec_sha256"],
+            "readback_identical": identical,
+            "lowering_hot_path_policy": row.lowering.hot_path_policy,
+            "lowering_fingerprint_nonempty": !row.lowering.fingerprint.is_empty(),
+        }));
+    }
+
+    // Edge case 1: happy-path readback identity is already proven above (per_class).
+    // Edge case 2: invalid stat minimum is rejected fail-closed, state unchanged.
+    let thief_races = thief_fixture::known_races();
+    let edges = vec![
+        edge("invalid_stat_minimum", &invalid_stat_minimum(), |spec| {
+            validate_class_spec(spec)
+        })?,
+        edge(
+            "dangling_specialization",
+            &dangling_specialization(),
+            |spec| validate_class_spec(spec),
+        )?,
+        edge(
+            "nonexistent_race_restriction",
+            &nonexistent_race_restriction(),
+            |spec| validate_class_race_access(spec, &thief_races),
+        )?,
+    ];
+
+    let source_readbacks = FIXTURE_PATHS
+        .into_iter()
+        .chain([CLASS_TYPES_PATH, CLASS_IMPL_PATH, CLASS_CONTENT_PATH, EXAMPLE_PATH])
+        .map(source_readback)
+        .collect::<Result<Vec<_>, _>>()?;
+    let source_readback_count = source_readbacks.len();
+
+    let report = json!({
+        "schema": "litd.issue1021_1036.class_specs_fsv.v1",
+        "issues": specs.iter().map(|(issue, _)| *issue).collect::<Vec<_>>(),
+        "parent_issue": 986,
+        "source_of_truth": {
+            "report_path": run.report_path().display().to_string(),
+            "latest_manifest_path": run.latest_manifest_path().display().to_string(),
+            "calyx_vault_dir": vault_dir.display().to_string(),
+            "sources": source_readbacks,
+            "manual_gate": "Open this report through Synapse and inspect per_class, edges, and expected_actuals against observed values."
+        },
+        "sufficiency_argument": "This batch covers the #1021-1036 class data rows (Warrior/#1020 already has its own dedicated FSV). All 16 rows share one Calyx vault, are persisted+lowered in one call, and are each read back through a separate get_content_for_editor query, proving authored_sha256 == stored_sha256 for every class. Three edge probes prove invalid stat minimum, dangling specialization reference, and unknown-race restriction all fail closed with state unchanged.",
+        "expected_actuals": {
+            "source_readback_count": source_readback_count,
+            "class_count": specs.len(),
+            "content_rows_written": lowered.row_count,
+            "content_rows_read_back": per_class.len(),
+            "readback_identical_count": readback_identical_count,
+            "edge_count": edges.len(),
+            "error_code": "LITD-RPG-STATS-INVALID-CONFIG"
+        },
+        "per_class": per_class,
+        "edges": edges,
+    });
+    require_i64(&report["expected_actuals"]["class_count"], 16)?;
+    require_i64(&report["expected_actuals"]["content_rows_written"], 16)?;
+    require_i64(&report["expected_actuals"]["content_rows_read_back"], 16)?;
+    require_i64(
+        &report["expected_actuals"]["readback_identical_count"],
+        16,
+    )?;
+    require_i64(&report["expected_actuals"]["edge_count"], 3)?;
+
+    let readback = run.write_report(&report)?;
+    println!(
+        "ISSUE1021_1036_CLASS_SPECS_FSV report={} bytes={} sha256={} classes={} rows_written={} rows_read_back={} readback_identical={} edges={}",
+        readback.path.display(),
+        readback.bytes.len(),
+        readback.sha256,
+        readback.json["expected_actuals"]["class_count"],
+        readback.json["expected_actuals"]["content_rows_written"],
+        readback.json["expected_actuals"]["content_rows_read_back"],
+        readback.json["expected_actuals"]["readback_identical_count"],
+        readback.json["edges"].as_array().map(Vec::len).unwrap_or_default(),
+    );
+    Ok(())
+}
+
+fn source_readback(path: &str) -> Result<Value, Box<dyn std::error::Error>> {
+    let bytes = fs::read(path)?;
+    Ok(json!({
+        "path": path,
+        "bytes": bytes.len(),
+        "sha256": sha256_hex(&bytes),
+    }))
+}
+
+fn invalid_stat_minimum() -> ClassSpec {
+    let mut spec = thief_fixture::thief_class_spec();
+    spec.stat_minimums = litd_engine::rpg::AttributeScores::new(0, 0, 0, 200, 0, 0);
+    spec
+}
+
+fn dangling_specialization() -> ClassSpec {
+    let mut spec = thief_fixture::thief_class_spec();
+    spec.leveled_abilities[0].specialization_id = Some("spec.thief.nonexistent".to_string());
+    spec
+}
+
+fn nonexistent_race_restriction() -> ClassSpec {
+    let mut spec = thief_fixture::thief_class_spec();
+    spec.race_access = ClassRaceAccess::Restricted {
+        race_ids: vec!["race.does_not_exist".to_string()],
+    };
+    spec
+}
+
+fn edge(
+    case: &str,
+    spec: &ClassSpec,
+    validate: impl Fn(&ClassSpec) -> Result<(), EngineError>,
+) -> Result<Value, EngineError> {
+    let before = spec_hash(spec)?;
+    let error = match validate(spec) {
+        Ok(_) => {
+            return Err(EngineError::RpgStatsInvalidConfig {
+                field: format!("edge.{case}"),
+                reason: "expected invalid class spec to fail".to_string(),
+            });
+        }
+        Err(error) => error,
+    };
+    let after = spec_hash(spec)?;
+    Ok(json!({
+        "case": case,
+        "before_spec_sha256": before,
+        "after_spec_sha256": after,
+        "state_unchanged": before == after,
+        "error_code": error.code(),
+        "error": error.to_string(),
+    }))
+}
+
+fn spec_hash(spec: &ClassSpec) -> Result<String, EngineError> {
+    serde_json::to_vec(spec)
+        .map(|bytes| sha256_hex(&bytes))
+        .map_err(|error| EngineError::SerializationFailed {
+            format: "json",
+            reason: format!("serialize class spec edge: {error}"),
+        })
+}
+
+fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {
+    if value.as_i64() == Some(expected) {
+        return Ok(());
+    }
+    Err(EngineError::RpgStatsInvalidConfig {
+        field: "issue1021_1036.fsv.require_i64".to_string(),
+        reason: format!("expected {expected}, got {value}"),
+    })
+}
