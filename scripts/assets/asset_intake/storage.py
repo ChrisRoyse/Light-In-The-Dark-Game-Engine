@@ -13,9 +13,24 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+from . import net
 from .config import ASSET_TYPE_PRIORITY
 from .models import Candidate, DownloadItem, DownloadResult
 from .utils import safe_rel_path, utc_now_iso
+
+
+def _open_source_stream(url: str, user_agent: str, timeout: int = 120):
+    """Open a streaming response for a download URL.
+
+    Google Drive URLs are routed through the confirm-token resolver so large
+    packs (which serve an HTML virus-scan interstitial on the first request)
+    download correctly; all other URLs use a plain request.
+    """
+    file_id = net.google_drive_file_id_from_url(url)
+    if file_id is not None:
+        return net.open_google_drive_stream(file_id, user_agent, timeout=timeout, context=url)
+    request = urllib.request.Request(url, headers={"User-Agent": user_agent})
+    return urllib.request.urlopen(request, timeout=timeout)
 
 
 def _filesystem_path(path: Path) -> str | Path:
@@ -156,8 +171,7 @@ def download_item(vault_root: Path, item: DownloadItem, user_agent: str, retries
         md5 = hashlib.md5() if item.md5 is not None else None
         bytes_written = 0
         try:
-            request = urllib.request.Request(item.url, headers={"User-Agent": user_agent})
-            with urllib.request.urlopen(request, timeout=120) as response, open(
+            with _open_source_stream(item.url, user_agent, timeout=120) as response, open(
                 _filesystem_path(part), "wb"
             ) as output:
                 while True:
