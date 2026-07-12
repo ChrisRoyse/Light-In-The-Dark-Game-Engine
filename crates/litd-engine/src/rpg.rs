@@ -6,6 +6,10 @@ mod abilities;
 mod abilities_content;
 #[path = "rpg/abilities_readback.rs"]
 mod abilities_readback;
+#[path = "rpg/abilities_stealth.rs"]
+mod abilities_stealth;
+#[path = "rpg/abilities_stealth_kits.rs"]
+mod abilities_stealth_kits;
 #[path = "rpg/abilities_support.rs"]
 mod abilities_support;
 #[path = "rpg/abilities_types.rs"]
@@ -197,6 +201,7 @@ mod withering_raid_path_types;
 
 pub use abilities::*;
 pub use abilities_content::*;
+pub use abilities_stealth::*;
 pub use abilities_types::*;
 pub use advancement::*;
 pub use advancement_content::*;

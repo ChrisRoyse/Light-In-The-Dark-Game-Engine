@@ -160,6 +160,9 @@ mod profile_tests;
 #[cfg(test)]
 mod reference_scene_quality_tests;
 #[cfg(test)]
+#[path = "rpg/abilities_stealth_tests.rs"]
+mod rpg_abilities_stealth_tests;
+#[cfg(test)]
 #[path = "rpg/abilities_test_fixture.rs"]
 mod rpg_abilities_test_fixture;
 #[cfg(test)]
