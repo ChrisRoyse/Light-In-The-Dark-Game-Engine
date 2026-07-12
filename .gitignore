@@ -39,3 +39,4 @@ __pycache__/
 
 # ── Model caches (downloaded weights, multi-GB — never track) ───────────
 .hf-cache/
+target-area-cities/

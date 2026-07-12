@@ -188,6 +188,9 @@ mod rpg_attributes_tests;
 #[path = "rpg/authored_content_tests.rs"]
 mod rpg_authored_content_tests;
 #[cfg(test)]
+#[path = "rpg/cities_thera_batch_1637_1643.rs"]
+mod rpg_cities_thera_batch_1637_1643;
+#[cfg(test)]
 #[path = "rpg/class_specs_test_fixture.rs"]
 mod rpg_class_specs_test_fixture;
 #[cfg(test)]

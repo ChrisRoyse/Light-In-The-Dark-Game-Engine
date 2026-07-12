@@ -206,6 +206,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue1637_voralian_area_fsv"
+path = "examples/issue1637_voralian_area_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue1068_infernal_boss_agents_fsv"
 path = "examples/issue1068_infernal_boss_agents_fsv.rs"
 required-features = ["fsv"]
