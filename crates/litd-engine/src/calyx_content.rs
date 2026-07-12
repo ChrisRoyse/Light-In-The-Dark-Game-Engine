@@ -33,6 +33,7 @@ pub use crate::calyx_content_assay::{
 pub use crate::calyx_content_measurement::{
     ENGINE_CALYX_CONTENT_MEASUREMENT_SCHEMA, EngineContentMeasurementConfig,
 };
+pub use crate::calyx_content_vectors::compact_non_dense_vectors_for_content_row;
 pub use crate::calyx_paths::{
     ENGINE_CONTENT_MEASUREMENT_VAULT_ENV, ENGINE_CONTENT_PANEL_VAULT_NAME, GAMEEDITOR_CALYX_ROOT,
     canonical_gameeditor_calyx_root, resolve_engine_content_panel_vault,
@@ -40,7 +41,6 @@ pub use crate::calyx_paths::{
 };
 use crate::{
     calyx_content_measurement::measure_content_record,
-    calyx_content_vectors::compact_non_dense_vectors_for_content_row,
     calyx_persistence::{
         EngineCalyxDatabase, EngineCalyxDatabaseReadback, EngineCalyxPersistenceError,
         EngineCalyxRecord, EngineCalyxRecordKind,

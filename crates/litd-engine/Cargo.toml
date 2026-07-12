@@ -374,6 +374,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue1479_a37_admission_fsv"
+path = "examples/issue1479_a37_admission_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue1457_grounding_honesty_fsv"
 path = "examples/issue1457_grounding_honesty_fsv.rs"
 required-features = ["fsv"]

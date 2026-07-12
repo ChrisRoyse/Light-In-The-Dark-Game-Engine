@@ -21,7 +21,7 @@ pub(crate) struct ContentAssayVector {
     pub(crate) vector: Vec<f32>,
 }
 
-pub(crate) fn compact_non_dense_vectors_for_content_row(
+pub fn compact_non_dense_vectors_for_content_row(
     slots: &mut BTreeMap<SlotId, SlotVector>,
     metadata: &mut BTreeMap<String, String>,
 ) -> Result<(), EngineCalyxContentError> {
