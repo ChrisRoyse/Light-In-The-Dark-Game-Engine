@@ -59,6 +59,21 @@
   inside this repo's `target` directory; do not delete target paths currently
   used by live processes, and never add per-run deletion of a `cargo-target`
   gate cache.
+- **NEVER `robocopy /MIR` (or recursively purge) a git worktree or any tree that
+  may contain directory JUNCTIONS (#1569, reparse-point class of #1518).**
+  `robocopy /MIR` follows directory junctions and purges THROUGH them by default
+  (no `/XJ`), so mirroring an empty dir over a worktree deletes the junction
+  TARGET. This is exactly how the gitignored `local-asset-vault` was emptied to 0
+  files: a worktree held a junction into the real vault, and a long-path-delete
+  workaround mirrored empty over it - wiping the vault for every checkout. SAFE
+  worktree/junction deletion: unlink the junction LINKS first
+  (`[System.IO.Directory]::Delete($junction, $false)` no-recurse, or
+  `cmd /c rmdir <junction>` WITHOUT `/S`), THEN delete the tree. As a tripwire,
+  capture `(Get-ChildItem local-asset-vault | Measure-Object).Count` before and
+  after ANY worktree cleanup and confirm it is unchanged; a drop to 0 means a
+  junction was purged through. `local-asset-vault` is gitignored and NOT
+  recoverable from git - re-materialize per
+  `docs/assets/asset-vault-runbook.md`.
 - Canonical scratch locations: agent-owned build/verification scratch goes under
   `target\fsv\<issue-slug>\` (bounded per-issue by the scheduled GC) or the repo
   `tmp\` dir — never loose in `target\` root. Do not invent per-attempt siblings
