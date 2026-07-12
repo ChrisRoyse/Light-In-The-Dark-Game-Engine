@@ -17,14 +17,28 @@
     security) but to make a bypassed / broken main VISIBLE and DETECTED shortly after it happens.
     This script is that detection backstop. On a schedule (install-main-health-task.ps1) it:
 
-      1. `git fetch origin`, resolves origin/main, and checks it out into a throwaway detached
-         worktree (target\main-health\worktree).
+      1. `git fetch origin`, resolves origin/main, and hard-syncs a STABLE, REUSED detached
+         worktree (target\main-health\worktree) to it: created once, then on every later run
+         reset --hard to origin/main plus a targeted `git clean` that PRESERVES the worktree's own
+         untracked target\ (the warm cargo cache -- see below), never a throwaway re-clone.
       2. Runs scripts\pre-push-gate.ps1 (cargo check + test gate + FSV examples + strict clippy +
-         cargo-deny) against that origin/main checkout, building into the SHARED warm cache
-         target\fsv\test-gameeditor\cargo-target (#1498) so a run is INCREMENTAL, never a cold
-         rebuild, and NEVER wiping that retained cache.
+         cargo-deny) against that origin/main checkout, building into a warm cache that lives
+         INSIDE the worktree (target\main-health\worktree\target\fsv\test-gameeditor\cargo-target).
+         It MUST be in-worktree: LitdOwnedTarget.ps1 (#1520) rightly rejects any -TargetDir that is
+         not a child of the checkout-under-test's own target\, so the OUTER repo's shared cache
+         cannot be passed in (that was the #1567 bug). TRADEOFF: this main-health cache is separate
+         from the outer repo's dev cache, so it does not share fingerprints with local dev builds;
+         but because the detection worktree is STABLE and reset (not deleted) each run, the cache
+         stays warm across scheduled runs -- a run is still INCREMENTAL, not a cold rebuild, and
+         the cache is NEVER wiped. Only deleting the whole detection worktree cools it.
       3. Writes a Source-of-Truth result file (target\main-health\last-run.json): UTC timestamp,
          main commit sha, PASS/FAIL, and on fail the failing step + first error lines.
+
+    RED vs INFRA is decided by MainHealthClassification.ps1, NOT by the inner exit code alone: the
+    test gate exits 1 both for a real correctness failure AND for a setup/guard throw (LitdOwnedTarget
+    #1520, Calyx/ORT runtime env #1493). Keying RED on "gate exit != 0" would announce an infra
+    misconfiguration as a broken main -- a false-RED alarm. So a run whose output carries a setup
+    marker is INFRA (exit 4), and only a gate failure WITHOUT such a marker is RED (exit 3).
 
     LOUD, on THREE independent always-on channels (no silent fallback anywhere):
       * exit code -- 0 GREEN, 3 RED (gate ran, main broken), 4 INFRA (gate could NOT be run). The
@@ -45,7 +59,7 @@
     run-build-artifact-gc.ps1 / #1555) and the Event Log message. Default "LITD-GameEditor-MainHealth".
 
 .PARAMETER ResultDir
-    Where the Source-of-Truth result + alarm files and the throwaway worktree live.
+    Where the Source-of-Truth result + alarm files and the stable detection worktree live.
     Default <repo>\target\main-health.
 
 .PARAMETER LogFile
@@ -53,8 +67,9 @@
 
 .OUTPUTS
     exit 0  main is GREEN (gate passed on origin/main).
-    exit 3  gate RAN and main is RED (a correctness regression reached main -- LOUD).
-    exit 4  gate could NOT be run (fetch/worktree/setup failure -- ALSO loud, distinct code).
+    exit 3  gate RAN and main is RED (a correctness regression reached main, NO setup marker -- LOUD).
+    exit 4  gate could NOT be run to an honest verdict (fetch/worktree/checkout failure, OR a
+            setup/guard marker in the gate output -- LitdOwnedTarget/Calyx/ORT; ALSO loud).
 
 .EXAMPLE
     pwsh -File scripts\run-main-health-gate.ps1
@@ -68,6 +83,9 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+
+# Pure GREEN/RED/INFRA classifier (#1567) -- the single source of the RED-vs-INFRA decision.
+. (Join-Path $PSScriptRoot "MainHealthClassification.ps1")
 
 # Distinct exit codes -- see .OUTPUTS. Kept non-zero-and-non-benign for RED/INFRA so
 # check-scheduled-task-health.ps1 surfaces them (it treats any non-benign LastTaskResult as a fail).
@@ -87,9 +105,13 @@ $resultFile   = Join-Path $ResultDir "last-run.json"
 $alarmFile    = Join-Path $ResultDir "ALARM-main-red.txt"
 $gateOutFile  = Join-Path $ResultDir "last-gate-output.txt"
 $worktreeDir  = Join-Path $ResultDir "worktree"
-# The STABLE shared warm cache (AGENTS.md; #1498) -- RETAIN, never wiped. The gate builds here so a
-# main-health run is incremental, not a cold rebuild inside the throwaway worktree.
-$warmTarget   = Join-Path $repoRoot "target\fsv\test-gameeditor\cargo-target"
+# Warm cache that lives INSIDE the detection worktree. It MUST be a child of the worktree's own
+# target\: LitdOwnedTarget.ps1 (#1520) rejects any -TargetDir outside the checkout-under-test's
+# target\, so the OUTER repo's shared cache cannot be passed here -- doing so was the #1567 bug
+# (TEST_GATE_TARGET_OUTSIDE_REPO -> the gate never ran). RETAINED across scheduled runs because the
+# worktree is stable + reset (Sync-Worktree), not deleted; NEVER wiped. See the file header for the
+# separate-from-dev-cache tradeoff.
+$warmTarget   = Join-Path $worktreeDir "target\fsv\test-gameeditor\cargo-target"
 $gateRelPath  = "scripts\pre-push-gate.ps1"
 
 New-Item -ItemType Directory -Force -Path $ResultDir | Out-Null
@@ -127,7 +149,11 @@ function Invoke-Git {
 }
 
 function Sync-Worktree {
-    # Point the throwaway detached worktree at $Sha. Fail-loud (throw) on any git error.
+    # Point the STABLE, REUSED detached worktree at $Sha. Fail-loud (throw) on any git error.
+    # Created once; on later runs hard-synced (checkout --force --detach + reset --hard) then given
+    # a targeted `git clean` that drops stray untracked SOURCE files but PRESERVES the worktree's
+    # own untracked target\ (the warm cargo cache). The worktree is never deleted just to re-sync,
+    # so the in-worktree cache stays warm across scheduled runs (#1567).
     param([Parameter(Mandatory = $true)][string]$Sha)
 
     # Drop any stale worktree registration a previous crashed run may have left behind.
@@ -153,6 +179,14 @@ function Sync-Worktree {
         }
         if ((Invoke-Git -GitArgs @("-C", $worktreeDir, "reset", "--hard", $Sha)) -ne 0) {
             throw "worktree reset --hard $Sha failed"
+        }
+        # Targeted clean: remove stray untracked SOURCE files a previous run left behind so the
+        # checkout is a faithful origin/main, but KEEP the warm cache. No -x (so gitignored files,
+        # including target\ per '**/target/', are left alone) plus an explicit -e target belt so
+        # the cache survives even if -x is ever added. Single -f (not -ff): never recurse into a
+        # nested git repo. This is the "does NOT remove the untracked in-worktree target\" step.
+        if ((Invoke-Git -GitArgs @("-C", $worktreeDir, "clean", "-fd", "-e", "target")) -ne 0) {
+            throw "worktree targeted clean failed"
         }
     } else {
         if (Test-Path -LiteralPath $worktreeDir) {
@@ -294,24 +328,35 @@ try {
     }
     Write-Log "origin/main = $mainCommit"
 
-    # 3. Sync the throwaway detached worktree to origin/main.
+    # 3. Sync the STABLE, REUSED detached worktree to origin/main (warm in-worktree cache retained).
     Sync-Worktree -Sha $mainCommit
 
-    # 4. Run the gate FROM the worktree (origin/main's own gate logic), into the shared warm cache.
+    # 4. Run the gate FROM the worktree (origin/main's own gate logic), into the in-worktree cache.
     $gate = Join-Path $worktreeDir $gateRelPath
     if (-not (Test-Path -LiteralPath $gate -PathType Leaf)) {
         throw "correctness gate not found in origin/main worktree at $gate"
     }
+    # The asset vault (local-asset-vault) is a large gitignored directory that exists only beside the
+    # PRIMARY checkout; a linked worktree gets no copy. Point editor asset tests at the REAL repo
+    # root so they resolve the real vault instead of failing setup inside the worktree (#1543/#1569).
+    # NEVER copy the vault into the worktree -- a robocopy /MIR through a junction is data-loss #1569.
+    $env:LITD_REPO_ROOT = $repoRoot
     $engineExe = Resolve-PwshEngine
-    Write-Log "running gate: $engineExe -NoProfile -File $gate -TargetDir $warmTarget"
+    Write-Log "running gate: $engineExe -NoProfile -File $gate -TargetDir $warmTarget (LITD_REPO_ROOT=$repoRoot)"
     & $engineExe -NoProfile -ExecutionPolicy Bypass -File $gate -TargetDir $warmTarget *> $gateOutFile
     $gateExit = $LASTEXITCODE
-    foreach ($o in @(Get-Content -LiteralPath $gateOutFile -ErrorAction SilentlyContinue)) { Write-Log "  gate> $o" }
+    $gateLines = @(Get-Content -LiteralPath $gateOutFile -ErrorAction SilentlyContinue)
+    foreach ($o in $gateLines) { Write-Log "  gate> $o" }
 
     $stopwatch.Stop()
     $elapsed = [Math]::Round($stopwatch.Elapsed.TotalSeconds, 1)
 
-    if ($gateExit -eq 0) {
+    # 5. Classify: GREEN / RED / INFRA. RED vs INFRA is decided by MainHealthClassification.ps1 on
+    #    the gate output, NOT by exit code alone -- a setup/guard marker (LitdOwnedTarget/Calyx/ORT)
+    #    is INFRA, never a false-RED alarm about main's correctness.
+    $classification = Get-MainHealthClassification -GateExit $gateExit -GateLines $gateLines
+
+    if ($classification.Kind -eq "GREEN") {
         Write-Log "MAIN HEALTH GREEN: origin/main $mainCommit passed the correctness gate in $elapsed s"
         Write-Result -Status "GREEN" -ExitCode $EXIT_GREEN -MainCommit $mainCommit `
             -FailingStep $null -ErrorLines @() -GateElapsedSeconds $elapsed -Reason "gate passed"
@@ -323,8 +368,22 @@ try {
         exit $EXIT_GREEN
     }
 
-    # Gate RAN and failed -> main is RED.
     $parsed = Get-GateFailure -OutputFile $gateOutFile
+
+    if ($classification.Kind -eq "INFRA") {
+        # The gate ran but a setup/guard marker means it could NOT reach an honest correctness
+        # verdict. Announce INFRA (exit 4), NOT RED -- an infra misconfiguration is not a broken main.
+        $reason = "correctness gate could NOT run to an honest verdict on origin/main: setup/guard marker '$($classification.InfraMarker)' in gate output (gate exit $gateExit)"
+        Write-Log "MAIN HEALTH INFRA: $reason"
+        Write-Result -Status "INFRA_ERROR" -ExitCode $EXIT_INFRA -MainCommit $mainCommit `
+            -FailingStep ("infra: " + $classification.InfraMarker) -ErrorLines $parsed.Lines `
+            -GateElapsedSeconds $elapsed -Reason $reason
+        Invoke-Alarm -Status "INFRA_ERROR" -ExitCode $EXIT_INFRA -MainCommit $mainCommit `
+            -FailingStep ("infra: " + $classification.InfraMarker) -ErrorLines $parsed.Lines -Reason $reason
+        exit $EXIT_INFRA
+    }
+
+    # Gate RAN and failed with NO setup marker -> main is genuinely RED.
     $reason = "correctness gate FAILED on origin/main (gate exit $gateExit)"
     Write-Result -Status "RED" -ExitCode $EXIT_RED -MainCommit $mainCommit `
         -FailingStep $parsed.Step -ErrorLines $parsed.Lines -GateElapsedSeconds $elapsed -Reason $reason
