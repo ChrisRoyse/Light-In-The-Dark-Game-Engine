@@ -8,6 +8,8 @@ mod abilities_content;
 mod abilities_readback;
 #[path = "rpg/abilities_stealth.rs"]
 mod abilities_stealth;
+#[path = "rpg/abilities_stealth_extra.rs"]
+mod abilities_stealth_extra;
 #[path = "rpg/abilities_stealth_kits.rs"]
 mod abilities_stealth_kits;
 #[path = "rpg/abilities_support.rs"]
@@ -204,6 +206,8 @@ mod stealth_acquisition;
 mod stealth_acquisition_content;
 #[path = "rpg/stealth_acquisition_types.rs"]
 mod stealth_acquisition_types;
+#[path = "rpg/stealth_acquisition_validate.rs"]
+mod stealth_acquisition_validate;
 #[path = "rpg/themes.rs"]
 mod themes;
 #[path = "rpg/themes_content.rs"]
@@ -331,6 +335,7 @@ pub use skilled_rewards_types::*;
 pub use stealth_acquisition::*;
 pub use stealth_acquisition_content::*;
 pub use stealth_acquisition_types::*;
+pub use stealth_acquisition_validate::*;
 pub use themes::*;
 pub use themes_content::*;
 pub use themes_types::*;
