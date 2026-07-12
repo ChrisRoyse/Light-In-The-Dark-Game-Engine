@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use crate::{
     EngineError,
@@ -123,10 +123,8 @@ fn sample_error(
     }
 }
 
+// #1543: RUNTIME vault resolution. `env!("CARGO_MANIFEST_DIR")` is a compile-time literal and
+// resolved to a nonexistent path inside linked git worktrees.
 fn workspace_path(relative_path: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("local-asset-vault")
-        .join(relative_path)
+    crate::asset_vault_root::local_asset_vault_path(relative_path).unwrap()
 }

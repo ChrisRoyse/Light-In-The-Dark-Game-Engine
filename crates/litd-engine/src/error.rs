@@ -94,6 +94,11 @@ pub enum EngineError {
     #[error("animation field {field} is invalid: {reason}")]
     AnimationInvalidConfig { field: String, reason: String },
 
+    // #1543: one structured failure when the out-of-git-tree `local-asset-vault` cannot be
+    // resolved, instead of a scatter of `os error 3` import failures from every asset call site.
+    #[error("{0}")]
+    AssetVaultUnavailable(String),
+
     #[error("physics field {field} is invalid: {reason}")]
     PhysicsInvalidConfig { field: String, reason: String },
 
@@ -508,22 +513,5 @@ pub enum EngineError {
 }
 
 #[cfg(test)]
-mod issue1480_error_size {
-    use super::EngineError;
-
-    /// Regression guard (#1480 item 1): `EngineError` must stay under clippy's
-    /// `result_large_err` threshold (128 bytes) so no `Result<_, EngineError>` in the
-    /// workspace trips the lint and no Ok path — including per-tick AI — moves a large
-    /// payload. The embedded external errors (ForgeError ~104 B, CalyxError ~56 B) are
-    /// boxed to keep this size independent of the Calyx error crates; if a new variant or
-    /// an unboxed embedded error pushes it back to 128, this fails loud with the number.
-    #[test]
-    fn engine_error_stays_below_result_large_err_threshold() {
-        let size = std::mem::size_of::<EngineError>();
-        assert!(
-            size < 128,
-            "EngineError is {size} bytes, at/over clippy's result_large_err threshold (128); \
-             box the largest variant's payload (see ForgeOperationFailed) to shrink it"
-        );
-    }
-}
+#[path = "error_size_tests.rs"]
+mod issue1480_error_size;

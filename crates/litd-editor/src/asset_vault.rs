@@ -81,7 +81,7 @@ impl AssetVaultCatalog {
     }
 
     pub fn load_default() -> Result<Self, EngineError> {
-        let paths = Self::default_manifest_paths();
+        let paths = Self::default_manifest_paths()?;
         let mut records = load_manifest_records(&paths[0], "download")?;
         records.extend(load_manifest_records(&paths[1], "extraction")?);
         Self::from_records(paths, records)
@@ -96,16 +96,17 @@ impl AssetVaultCatalog {
         Self::from_records(vec![path], records)
     }
 
-    pub fn default_manifest_paths() -> Vec<PathBuf> {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("..")
-            .join("local-asset-vault")
+    // #1543: the vault root is resolved at RUNTIME through the one authoritative resolver.
+    // The old `env!("CARGO_MANIFEST_DIR")` arithmetic baked the compiling checkout's path into
+    // the binary, so linked git worktrees looked for a vault that does not exist there.
+    pub fn default_manifest_paths() -> Result<Vec<PathBuf>, EngineError> {
+        let root = litd_engine::asset_vault_root::local_asset_vault_root()
+            .map_err(|error| EngineError::AssetVaultUnavailable(error.to_string()))?
             .join("manifests");
-        vec![
+        Ok(vec![
             root.join("asset_intake_manifest.jsonl"),
             root.join("asset_extraction_manifest.jsonl"),
-        ]
+        ])
     }
 
     pub fn record_count(&self) -> usize {

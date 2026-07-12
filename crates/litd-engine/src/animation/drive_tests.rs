@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use crate::{
     animation::{
@@ -223,10 +223,7 @@ fn v(x: i32, y: i32, z: i32) -> FixedVec3 {
     FixedVec3::from_i32s(x, y, z)
 }
 
+// #1543: RUNTIME vault resolution; see `crate::asset_vault_root`.
 fn workspace_path(relative_path: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("local-asset-vault")
-        .join(relative_path)
+    crate::asset_vault_root::local_asset_vault_path(relative_path).unwrap()
 }

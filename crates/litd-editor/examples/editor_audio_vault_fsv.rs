@@ -1,6 +1,6 @@
 use litd_engine::fsv_artifacts::env_path;
 use std::{
-    env, fs, io,
+    fs, io,
     path::{Path, PathBuf},
 };
 
@@ -381,12 +381,9 @@ fn ambient_params() -> SoundPlaybackParams {
     }
 }
 
+// #1543: RUNTIME vault resolution; see `litd_engine::asset_vault_root`.
 fn manifest_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("local-asset-vault")
-        .join("manifests")
+    litd_engine::asset_vault_root::local_asset_vault_path("manifests").unwrap()
 }
 
 fn file_sha256(path: &Path) -> Result<String, Box<dyn std::error::Error>> {

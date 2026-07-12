@@ -318,15 +318,11 @@ fn test_root(name: &str) -> PathBuf {
 }
 
 fn real_png() -> PathBuf {
-    // Build from the workspace-root ancestor WITHOUT `..` components: the #1518 path
-    // confinement rejects any parent-directory component (traversal defense), and a real MCP
-    // caller passes a clean in-root path. CARGO_MANIFEST_DIR is <workspace>/crates/litd-editor,
-    // so nth(2) is the workspace root.
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(2)
-        .expect("litd-editor lives under <workspace>/crates/litd-editor")
-        .join("local-asset-vault")
+    // #1543: RUNTIME vault resolution; see `litd_engine::asset_vault_root`. The resolver
+    // canonicalizes, so the result carries NO `..` components — which the #1518 path confinement
+    // (traversal defense) requires, exactly as the old hand-rolled `ancestors().nth(2)` did.
+    litd_engine::asset_vault_root::local_asset_vault_root()
+        .unwrap()
         .join("extracted")
         .join("ambientcg")
         .join("material")

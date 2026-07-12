@@ -272,12 +272,9 @@ fn expect_invalid_input<T>(
     }
 }
 
+// #1543: RUNTIME vault resolution; see `litd_engine::asset_vault_root`.
 fn workspace_asset_path(relative_path: &str) -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("local-asset-vault")
-        .join(relative_path)
+    litd_engine::asset_vault_root::local_asset_vault_path(relative_path).unwrap()
 }
 
 fn file_sha256(path: &Path) -> io::Result<String> {

@@ -275,11 +275,11 @@ fn json_array_len(json: &Option<Value>, key: &str) -> usize {
         .unwrap_or_default()
 }
 
+// #1543: RUNTIME vault resolution; see `litd_engine::asset_vault_root`. Canonicalized, so it
+// carries no `..` components for the #1518 path confinement.
 fn real_png() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("local-asset-vault")
+    litd_engine::asset_vault_root::local_asset_vault_root()
+        .unwrap()
         .join("extracted")
         .join("ambientcg")
         .join("material")

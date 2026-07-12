@@ -1,7 +1,4 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{fs, path::PathBuf};
 
 use crate::{
     EngineError,
@@ -160,10 +157,7 @@ fn push_f32s(bytes: &mut Vec<u8>, values: &[f32]) -> usize {
     offset
 }
 
+// #1543: RUNTIME vault resolution; see `crate::asset_vault_root`.
 fn workspace_path(relative_path: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("local-asset-vault")
-        .join(relative_path)
+    crate::asset_vault_root::local_asset_vault_path(relative_path).unwrap()
 }

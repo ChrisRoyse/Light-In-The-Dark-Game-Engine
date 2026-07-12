@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$CalyxHome = (Join-Path $PSScriptRoot "..\Calyx"),
+    [string]$CalyxHome = "",
 
     [string]$OrtVenv = "",
 
@@ -10,6 +10,15 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "CalyxCanonicalPaths.ps1")
+
+# #1543: default to the CANONICAL Calyx root, not "$PSScriptRoot\..\Calyx". A linked git worktree
+# has its own tracked Calyx/ copy, but the canonical-root policy in CalyxCanonicalPaths.ps1
+# (rightly) forbids alternate roots -- so the old relative default made this script throw
+# LITD_CALYX_PATH_OUTSIDE_CANONICAL_ROOT for every agent working in a worktree, which blocked the
+# test gate there. The runtime env must point at the one canonical Calyx regardless of checkout.
+if (-not $CalyxHome) {
+    $CalyxHome = Get-GameEditorCanonicalCalyxHome
+}
 
 $calyxHomeResolved = Resolve-GameEditorCalyxHome -Path $CalyxHome
 if (-not $OrtVenv) {

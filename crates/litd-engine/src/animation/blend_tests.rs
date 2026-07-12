@@ -1,7 +1,4 @@
-use std::{
-    collections::BTreeMap,
-    path::{Path, PathBuf},
-};
+use std::{collections::BTreeMap, path::PathBuf};
 
 use crate::{
     animation::{
@@ -289,10 +286,7 @@ fn load_stan() -> crate::animation::SkeletalAnimationAsset {
     load_gltf_skeletal_animation_asset(workspace_path(STAN_GLTF), STAN_GLTF).unwrap()
 }
 
+// #1543: RUNTIME vault resolution; see `crate::asset_vault_root`.
 fn workspace_path(relative_path: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("local-asset-vault")
-        .join(relative_path)
+    crate::asset_vault_root::local_asset_vault_path(relative_path).unwrap()
 }

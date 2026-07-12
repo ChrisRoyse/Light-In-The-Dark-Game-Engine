@@ -2,11 +2,20 @@ use std::{fs, path::PathBuf};
 
 use super::*;
 
+// #1543: these were five HARDCODED `C:\code\GameEditor\...` absolute paths — machine- and
+// checkout-specific knowledge scattered through the tree. They now go through the one
+// authoritative RUNTIME resolver, so they work from the primary checkout, from any linked git
+// worktree, and from any clone on any machine.
+const MOUNTAINSIDE_GLTF: &str = "sources/polyhaven/models/mountainside/2k/mountainside_2k.gltf";
+const CASTLE_WALL_GLB: &str = "extracted/kenney/game-kit/castle-kit/Models/GLB_format/wall.glb";
+
+fn vault_path(relative: &str) -> PathBuf {
+    litd_engine::asset_vault_root::local_asset_vault_path(relative).unwrap()
+}
+
 #[test]
 fn validates_real_polyhaven_gltf_and_dependencies() {
-    let path = PathBuf::from(
-        r"C:\code\GameEditor\local-asset-vault\sources\polyhaven\models\mountainside\2k\mountainside_2k.gltf",
-    );
+    let path = vault_path(MOUNTAINSIDE_GLTF);
     let report = validate_gltf_source(
         &path,
         "sources/polyhaven/models/mountainside/2k/mountainside_2k.gltf",
@@ -41,9 +50,7 @@ fn validates_real_polyhaven_gltf_and_dependencies() {
 
 #[test]
 fn real_degenerate_glb_fails_loud_with_source_context() {
-    let path = PathBuf::from(
-        r"C:\code\GameEditor\local-asset-vault\extracted\kenney\game-kit\castle-kit\Models\GLB_format\wall.glb",
-    );
+    let path = vault_path(CASTLE_WALL_GLB);
     println!(
         "edge=real_degenerate_glb before_exists={} path={}",
         path.exists(),
@@ -72,11 +79,7 @@ fn real_degenerate_glb_fails_loud_with_source_context() {
 fn missing_external_resource_fails_loud() {
     let (_temp_root, path) = temp_path("missing-resource");
     fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::copy(
-        r"C:\code\GameEditor\local-asset-vault\sources\polyhaven\models\mountainside\2k\mountainside_2k.gltf",
-        &path,
-    )
-    .unwrap();
+    fs::copy(vault_path(MOUNTAINSIDE_GLTF), &path).unwrap();
     println!("edge=missing_resource before_exists={}", path.exists());
 
     let error = validate_gltf_source(
@@ -119,10 +122,7 @@ fn invalid_gltf_json_fails_loud() {
 #[test]
 fn escaping_dependency_uri_fails_before_import() {
     let (_temp_root, path) = temp_path("escaping-dependency");
-    let mut text = fs::read_to_string(
-        r"C:\code\GameEditor\local-asset-vault\sources\polyhaven\models\mountainside\2k\mountainside_2k.gltf",
-    )
-    .unwrap();
+    let mut text = fs::read_to_string(vault_path(MOUNTAINSIDE_GLTF)).unwrap();
     text = text.replacen(
         "\"uri\": \"mountainside.bin\"",
         "\"uri\": \"../mountainside.bin\"",
@@ -151,10 +151,7 @@ fn escaping_dependency_uri_fails_before_import() {
 #[test]
 fn required_extension_fails_loud() {
     let (_temp_root, path) = temp_path("required-extension");
-    let mut text = fs::read_to_string(
-        r"C:\code\GameEditor\local-asset-vault\sources\polyhaven\models\mountainside\2k\mountainside_2k.gltf",
-    )
-    .unwrap();
+    let mut text = fs::read_to_string(vault_path(MOUNTAINSIDE_GLTF)).unwrap();
     text = text.replacen(
         "\"asset\": {",
         "\"extensionsRequired\": [\"KHR_draco_mesh_compression\"],\n  \"asset\": {",

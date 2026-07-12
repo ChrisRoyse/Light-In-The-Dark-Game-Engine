@@ -9,11 +9,11 @@ crates/litd-editor/src/asset_scene_foliage_config.rs	515
 crates/litd-editor/src/immersive_play.rs	584
 crates/litd-editor/src/main_editor_ai_coauthor.rs	513
 crates/litd-editor/src/main_editor_panels.rs	602
-crates/litd-editor/src/main_editor_ui_tests.rs	510
 crates/litd-editor/src/main_editor_ui.rs	620
+crates/litd-editor/src/main_editor_ui_tests.rs	510
 crates/litd-editor/src/main_egui_renderer.rs	538
-crates/litd-editor/src/mcp_harness_tools_store.rs	598
 crates/litd-editor/src/mcp_harness_tools.rs	507
+crates/litd-editor/src/mcp_harness_tools_store.rs	598
 crates/litd-editor/src/mcp_project_delivery_store.rs	522
 crates/litd-editor/src/mcp_project_delivery_tests.rs	500
 crates/litd-editor/src/mcp_project_moderation_validation.rs	513
@@ -25,8 +25,7 @@ crates/litd-editor/src/wayfinding_authoring_validate.rs	507
 crates/litd-engine/examples/issue1061_undeath_fsv.rs	533
 crates/litd-engine/examples/issue1064_withering_raid_path_fsv.rs	502
 crates/litd-engine/src/audio/audio_spatial.rs	538
-crates/litd-engine/src/diagnostics.rs	519
-crates/litd-engine/src/error.rs	529
+crates/litd-engine/src/error.rs	517
 crates/litd-engine/src/game_package.rs	547
 crates/litd-engine/src/nav/astar.rs	531
 crates/litd-engine/src/render/screen_space_gpu_wgpu.rs	515

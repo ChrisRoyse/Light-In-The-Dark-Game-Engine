@@ -14,6 +14,7 @@ pub mod ai;
 pub mod animation;
 pub mod anneal_optimization;
 pub mod app;
+pub mod asset_vault_root;
 pub mod audio;
 pub mod calyx_agent_runtime;
 mod calyx_agent_runtime_support;

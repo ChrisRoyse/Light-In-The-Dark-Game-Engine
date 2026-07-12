@@ -335,9 +335,7 @@ fn file_sha256(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
     Ok(sha256_hex(&fs::read(path)?))
 }
 
+// #1543: RUNTIME vault resolution; see `litd_engine::asset_vault_root`.
 pub(super) fn vault_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("local-asset-vault")
+    litd_engine::asset_vault_root::local_asset_vault_root().unwrap()
 }
