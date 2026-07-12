@@ -134,6 +134,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue1624_perception_parity_fsv"
+path = "examples/issue1624_perception_parity_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue1045_human_immortal_avatar_fsv"
 path = "examples/issue1045_human_immortal_avatar_fsv.rs"
 required-features = ["fsv"]

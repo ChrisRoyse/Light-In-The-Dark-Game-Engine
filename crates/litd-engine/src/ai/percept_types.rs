@@ -103,6 +103,33 @@ pub struct ConcealmentState {
     pub faerie_fire: bool,
 }
 
+/// Terrain class at a target's location, governing DETECT HIDDEN efficacy. This
+/// is the CF-factual "terrain-profiled efficacy" design note of #1600: DETECT
+/// HIDDEN is "sharpest in cities and open roads, weaker in the wilds" (helpfile,
+/// transcribed in `abilities_stealth_kits.rs` #1618), while ACUTE VISION is the
+/// wilderness counter-sense that pierces `hidden`/`camouflaged` regardless of
+/// terrain (helpfile "acute vision" #1618). Modeled as a deterministic efficacy
+/// gate (no RNG) so the verdict stays replayable for desync forensics (#907).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TerrainProfile {
+    /// Cities, roads, dungeons, underground, indoors — structured terrain where
+    /// plain DETECT HIDDEN is at full strength.
+    #[default]
+    Structured,
+    /// Open wilderness (field, forest, hills, desert) — plain DETECT HIDDEN is
+    /// too weak to reveal a hidden target here; ACUTE VISION is the counter.
+    Wilderness,
+}
+
+impl TerrainProfile {
+    /// Whether plain DETECT HIDDEN (without ACUTE VISION) can reveal a `hidden`
+    /// target here. Effective only in structured terrain (#1600).
+    pub fn detect_hidden_effective(self) -> bool {
+        matches!(self, TerrainProfile::Structured)
+    }
+}
+
 /// The sense channels an observer possesses. Names mirror the detection suite in
 /// `abilities_stealth_kits.rs` (#1618).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -124,6 +151,8 @@ pub struct PerceptTargetInput {
     pub nav_cell: NavCellCoord,
     pub alive: bool,
     pub concealment: ConcealmentState,
+    /// Terrain class the target occupies, gating DETECT HIDDEN efficacy (#1600).
+    pub terrain: TerrainProfile,
     /// Whether the target is producing audible noise this tick. Sneaking / quiet
     /// movement set this false AT THE SOURCE (that is where silence is decided).
     pub emits_sound: bool,

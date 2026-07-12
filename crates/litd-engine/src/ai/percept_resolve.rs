@@ -20,6 +20,7 @@ use super::{
         AgentPerceptionContext, AggroDecision, AggroReason, ConcealmentState, MagicPercept,
         ObserverPerceptContext, ObserverSenses, PerceptDirection, PerceptObserverInput,
         PerceptTargetInput, PerceptionGauntletReport, RoughDistance, SightPercept, SoundPercept,
+        TerrainProfile,
     },
     perception::PerceptionBlocker,
     perception_spatial::{PerceptionBlockerGrid, line_of_sight, manhattan_xz_fp},
@@ -55,7 +56,7 @@ pub fn resolve_observer_context(
         let direction = direction_of(observer.position, target.position);
 
         // --- Sight channel: full identity when visible ---
-        if !sight_concealed(&target.concealment, &observer.senses)
+        if !sight_concealed(&target.concealment, &observer.senses, target.terrain)
             && distance_fp <= observer.sight_range_fp
             && line_of_sight(observer.nav_cell, target.nav_cell, &grid)?
         {
@@ -240,7 +241,15 @@ pub fn build_agent_perception_context(context: &ObserverPerceptContext) -> Agent
 /// A target is visually concealed from this observer when a concealment layer
 /// defeats the observer's senses. Order matters: faerie fire reveals over every
 /// other layer; sneaking alone never conceals physical presence (#1599/#1600).
-pub fn sight_concealed(concealment: &ConcealmentState, senses: &ObserverSenses) -> bool {
+///
+/// `terrain` gates DETECT HIDDEN efficacy (#1600): plain DETECT HIDDEN reveals a
+/// `hidden` target only in structured terrain; in the wilderness only ACUTE
+/// VISION pierces it. ACUTE VISION also beats `camouflaged` anywhere.
+pub fn sight_concealed(
+    concealment: &ConcealmentState,
+    senses: &ObserverSenses,
+    terrain: TerrainProfile,
+) -> bool {
     if concealment.duo_dimension {
         return true; // flat: visually undetectable regardless of senses
     }
@@ -250,8 +259,14 @@ pub fn sight_concealed(concealment: &ConcealmentState, senses: &ObserverSenses) 
     if concealment.invisible && !senses.detect_invisibility {
         return true;
     }
-    if concealment.hidden && !(senses.detect_hidden || senses.acute_vision) {
-        return true;
+    if concealment.hidden {
+        // ACUTE VISION pierces hidden anywhere; plain DETECT HIDDEN only in
+        // structured terrain (cities/roads/underground), never in the wilds.
+        let reveals_hidden =
+            senses.acute_vision || (senses.detect_hidden && terrain.detect_hidden_effective());
+        if !reveals_hidden {
+            return true;
+        }
     }
     if concealment.camouflaged && !senses.acute_vision {
         return true;

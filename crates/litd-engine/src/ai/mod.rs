@@ -26,6 +26,7 @@ mod object_micro_agents;
 mod object_micro_agents_hash;
 mod object_micro_agents_types;
 mod object_micro_agents_validate;
+mod percept_cache;
 mod percept_hash;
 mod percept_resolve;
 mod percept_store;
@@ -98,6 +99,7 @@ pub use object_micro_agents_types::{
     ObjectMicroAgentReadback, ObjectMicroAgentState, ObjectMicroAgentVisualIntent,
 };
 pub use object_micro_agents_validate::validate_object_micro_agent_readback;
+pub use percept_cache::PerceptionVerdictCache;
 pub use percept_hash::{compute_gauntlet_fnv1a64, compute_observer_context_fnv1a64};
 pub use percept_resolve::{
     aggro_decision, build_agent_perception_context, direction_of, resolve_observer_context,
@@ -112,7 +114,7 @@ pub use percept_types::{
     AgentPerceptionContext, AggroDecision, AggroReason, ConcealmentState, MagicAura, MagicPercept,
     ObserverPerceptContext, ObserverSenses, PerceptDirection, PerceptObserverInput,
     PerceptTargetInput, PerceptionGauntletReport, RoughDistance, SenseChannel, SightPercept,
-    SoundKind, SoundPercept,
+    SoundKind, SoundPercept, TerrainProfile,
 };
 pub use perception::{
     AI_PERCEPTION_RUN_SCHEMA, AI_PERCEPTION_SNAPSHOT_SCHEMA, AgentPerception, PerceivedEnemy,
@@ -138,5 +140,7 @@ mod model_tiering_tests;
 mod npc_agents_tests;
 #[cfg(test)]
 mod object_micro_agents_tests;
+#[cfg(test)]
+mod percept_tests;
 #[cfg(test)]
 mod perception_tests;
