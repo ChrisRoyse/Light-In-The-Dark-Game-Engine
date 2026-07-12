@@ -197,10 +197,17 @@ def download_item(vault_root: Path, item: DownloadItem, user_agent: str, retries
             last_error = exc
             if _path_exists(part):
                 os.unlink(_filesystem_path(part))
+            transient, _status = net._classify_transient(exc)
+            if isinstance(exc, urllib.error.HTTPError) and not transient:
+                # Permanent client error (e.g. 404/403): no wasted retries, fail loud now.
+                raise RuntimeError(
+                    f"Failed to download {item.url}: permanent HTTP {exc.code} {exc.reason}"
+                ) from exc
             logging.warning("download attempt %s/%s failed for %s: %s", attempt, retries, item.url, exc)
             if attempt < retries:
-                time.sleep(1.5 * attempt)
-    raise RuntimeError(f"Failed to download {item.url}: {last_error}")
+                delay = net._backoff_delay(attempt, net._retry_after_from_exc(exc))
+                time.sleep(delay)
+    raise RuntimeError(f"Failed to download {item.url} after {retries} attempts: {last_error}")
 
 def write_jsonl(path: Path, records: list[dict[str, Any]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
