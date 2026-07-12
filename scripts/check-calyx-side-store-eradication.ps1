@@ -253,7 +253,22 @@ $report = [ordered]@{
 $reportJson = $report | ConvertTo-Json -Depth 10
 $reportJson | Set-Content -LiteralPath $reportPath -Encoding UTF8
 $readback = Get-Content -Raw -LiteralPath $reportPath | ConvertFrom-Json
-$reportSha256 = (Get-FileHash -LiteralPath $reportPath -Algorithm SHA256).Hash.ToLowerInvariant()
+
+# Compute the report SHA-256 with the .NET crypto primitive directly instead of the
+# Get-FileHash cmdlet. Get-FileHash lives in Microsoft.PowerShell.Utility, which does not
+# reliably autoload under Windows PowerShell 5.1 on every host (issue #1574: the cmdlet was
+# reported as "not recognized" under powershell 5.1 while resolving fine under pwsh 7). The
+# .NET primitive is interpreter-independent and produces a byte-identical SHA-256 to
+# Get-FileHash, so the gate hashes identically under PS 5.1 and pwsh 7. No fallback: any read
+# or hash failure surfaces as a terminating error (ErrorActionPreference = Stop).
+$reportBytes = [System.IO.File]::ReadAllBytes($reportPath)
+$sha256Provider = [System.Security.Cryptography.SHA256]::Create()
+try {
+    $reportHashBytes = $sha256Provider.ComputeHash($reportBytes)
+} finally {
+    $sha256Provider.Dispose()
+}
+$reportSha256 = ([System.BitConverter]::ToString($reportHashBytes) -replace '-', '').ToLowerInvariant()
 
 Write-Host "CALYX_SIDE_STORE_GATE_READBACK path=$reportPath status=$($readback.status) scanned_files=$($readback.scanned_rust_file_count) violations=$($readback.violation_count) sha256=$reportSha256"
 if ($readback.violation_count -gt 0) {
