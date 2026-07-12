@@ -19,6 +19,9 @@ pub mod morphing;
 pub(crate) mod occlusion_grid;
 pub mod post;
 pub mod primitive;
+// Baked probe-grid GI (DDGI-style irradiance + visibility volumes); the grid doubles as
+// the stealth light-level query (#1742/#1601).
+pub mod probe_gi;
 pub mod reference;
 pub mod screen_space;
 pub mod shader;
