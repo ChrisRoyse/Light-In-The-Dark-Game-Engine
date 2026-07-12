@@ -351,10 +351,9 @@ fn base_url_authority(base_url: &str) -> &str {
 
 /// The host of an authority, dropping any `:port` and IPv6 brackets.
 fn host_of_authority(authority: &str) -> &str {
+    // IPv6 literal `[::1]:port` -> `::1` (everything between the brackets).
     if let Some(rest) = authority.strip_prefix('[') {
-        if let Some(end) = rest.find(']') {
-            return &rest[..end];
-        }
+        return rest.split(']').next().unwrap_or(rest);
     }
     match authority.rfind(':') {
         Some(index) => &authority[..index],
