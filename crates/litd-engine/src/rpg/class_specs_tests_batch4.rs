@@ -53,7 +53,10 @@ fn issue1033_transmuter_class_spec_matches_source_facts_and_persists() {
 fn issue1033_transmuter_class_spec_fail_closed_edges() {
     let mut wrong_schema = transmuter_class_spec();
     wrong_schema.schema = "litd.rpg.class_spec.bad".to_string();
-    assert_code(validate_class_spec(&wrong_schema), "LITD-RPG-STATS-INVALID-CONFIG");
+    assert_code(
+        validate_class_spec(&wrong_schema),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
 
     let mut dangling_race = transmuter_class_spec();
     dangling_race.race_access = ClassRaceAccess::Restricted {
@@ -98,12 +101,17 @@ fn issue1034_conjurer_class_spec_matches_source_facts_and_persists() {
 fn issue1034_conjurer_class_spec_fail_closed_edges() {
     let mut wrong_schema = conjurer_class_spec();
     wrong_schema.schema = "litd.rpg.class_spec.bad".to_string();
-    assert_code(validate_class_spec(&wrong_schema), "LITD-RPG-STATS-INVALID-CONFIG");
+    assert_code(
+        validate_class_spec(&wrong_schema),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
 
     let mut dangling = conjurer_class_spec();
-    dangling.leveled_abilities[0].specialization_id =
-        Some("spec.conjurer.nonexistent".to_string());
-    assert_code(validate_class_spec(&dangling), "LITD-RPG-STATS-INVALID-CONFIG");
+    dangling.leveled_abilities[0].specialization_id = Some("spec.conjurer.nonexistent".to_string());
+    assert_code(
+        validate_class_spec(&dangling),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
 
     let mut dangling_race = conjurer_class_spec();
     dangling_race.race_access = ClassRaceAccess::Restricted {
@@ -153,7 +161,10 @@ fn issue1035_necromancer_class_spec_matches_source_facts_and_persists() {
 fn issue1035_necromancer_class_spec_fail_closed_edges() {
     let mut wrong_schema = necromancer_class_spec();
     wrong_schema.schema = "litd.rpg.class_spec.bad".to_string();
-    assert_code(validate_class_spec(&wrong_schema), "LITD-RPG-STATS-INVALID-CONFIG");
+    assert_code(
+        validate_class_spec(&wrong_schema),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
 
     let mut dangling_race = necromancer_class_spec();
     dangling_race.race_access = ClassRaceAccess::Restricted {
@@ -198,12 +209,18 @@ fn issue1036_shapeshifter_class_spec_matches_source_facts_and_persists() {
 fn issue1036_shapeshifter_class_spec_fail_closed_edges() {
     let mut wrong_schema = shapeshifter_class_spec();
     wrong_schema.schema = "litd.rpg.class_spec.bad".to_string();
-    assert_code(validate_class_spec(&wrong_schema), "LITD-RPG-STATS-INVALID-CONFIG");
+    assert_code(
+        validate_class_spec(&wrong_schema),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
 
     let mut dangling = shapeshifter_class_spec();
     dangling.leveled_abilities[0].specialization_id =
         Some("spec.shapeshifter.nonexistent".to_string());
-    assert_code(validate_class_spec(&dangling), "LITD-RPG-STATS-INVALID-CONFIG");
+    assert_code(
+        validate_class_spec(&dangling),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
 
     let mut dangling_race = shapeshifter_class_spec();
     dangling_race.race_access = ClassRaceAccess::Restricted {

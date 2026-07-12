@@ -168,7 +168,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let source_readbacks = FIXTURE_PATHS
         .into_iter()
-        .chain([CLASS_TYPES_PATH, CLASS_IMPL_PATH, CLASS_CONTENT_PATH, EXAMPLE_PATH])
+        .chain([
+            CLASS_TYPES_PATH,
+            CLASS_IMPL_PATH,
+            CLASS_CONTENT_PATH,
+            EXAMPLE_PATH,
+        ])
         .map(source_readback)
         .collect::<Result<Vec<_>, _>>()?;
     let source_readback_count = source_readbacks.len();
@@ -200,10 +205,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     require_i64(&report["expected_actuals"]["class_count"], 16)?;
     require_i64(&report["expected_actuals"]["content_rows_written"], 16)?;
     require_i64(&report["expected_actuals"]["content_rows_read_back"], 16)?;
-    require_i64(
-        &report["expected_actuals"]["readback_identical_count"],
-        16,
-    )?;
+    require_i64(&report["expected_actuals"]["readback_identical_count"], 16)?;
     require_i64(&report["expected_actuals"]["edge_count"], 3)?;
 
     let readback = run.write_report(&report)?;
@@ -216,7 +218,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["expected_actuals"]["content_rows_written"],
         readback.json["expected_actuals"]["content_rows_read_back"],
         readback.json["expected_actuals"]["readback_identical_count"],
-        readback.json["edges"].as_array().map(Vec::len).unwrap_or_default(),
+        readback.json["edges"]
+            .as_array()
+            .map(Vec::len)
+            .unwrap_or_default(),
     );
     Ok(())
 }

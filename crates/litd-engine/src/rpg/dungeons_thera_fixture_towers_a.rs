@@ -39,10 +39,18 @@ pub(crate) fn tower_of_high_sorcery_area_spec() -> AreaSpec {
             "Warded floor is an anti-magic zone (FLAT/blink fail per CF certain-exceptions); the \
                 reliquary door is a puzzle lock; glyph passage is a trap-warded hidden way (#1644/#944).",
         ],
-        rooms: tower_rooms("tower_of_high_sorcery", "npc.tower_of_high_sorcery.apprentice",
-            "npc.tower_of_high_sorcery.ward_keeper", "npc.tower_of_high_sorcery.magister"),
-        connections: tower_connections("tower_of_high_sorcery", a, WESTERN_REACHES_AREA_ID,
-            ConnectionDirection::West),
+        rooms: tower_rooms(
+            "tower_of_high_sorcery",
+            "npc.tower_of_high_sorcery.apprentice",
+            "npc.tower_of_high_sorcery.ward_keeper",
+            "npc.tower_of_high_sorcery.magister",
+        ),
+        connections: tower_connections(
+            "tower_of_high_sorcery",
+            a,
+            WESTERN_REACHES_AREA_ID,
+            ConnectionDirection::West,
+        ),
     })
 }
 
@@ -67,10 +75,18 @@ pub(crate) fn tower_of_dragons_area_spec() -> AreaSpec {
             "Warded tier is an anti-magic zone (FLAT/blink fail); puzzle-locked roost; hidden \
                 glyph passage (#1644/#944).",
         ],
-        rooms: tower_rooms("tower_of_dragons", "npc.tower_of_dragons.draconian",
-            "npc.tower_of_dragons.dragon_ghost", "npc.tower_of_dragons.ancient_wyrm"),
-        connections: tower_connections("tower_of_dragons", a, DRAGON_SEA_AREA_ID,
-            ConnectionDirection::East),
+        rooms: tower_rooms(
+            "tower_of_dragons",
+            "npc.tower_of_dragons.draconian",
+            "npc.tower_of_dragons.dragon_ghost",
+            "npc.tower_of_dragons.ancient_wyrm",
+        ),
+        connections: tower_connections(
+            "tower_of_dragons",
+            a,
+            DRAGON_SEA_AREA_ID,
+            ConnectionDirection::East,
+        ),
     })
 }
 
@@ -94,10 +110,18 @@ pub(crate) fn octagonal_tower_area_spec() -> AreaSpec {
             "Warded floor is an anti-magic zone (FLAT/blink fail); reliquary is a puzzle lock; \
                 hidden glyph passage (#1644/#944).",
         ],
-        rooms: tower_rooms("octagonal_tower", "npc.octagonal_tower.warden",
-            "npc.octagonal_tower.construct", "npc.octagonal_tower.tower_master"),
-        connections: tower_connections("octagonal_tower", a, NORTHWEST_REACHES_AREA_ID,
-            ConnectionDirection::North),
+        rooms: tower_rooms(
+            "octagonal_tower",
+            "npc.octagonal_tower.warden",
+            "npc.octagonal_tower.construct",
+            "npc.octagonal_tower.tower_master",
+        ),
+        connections: tower_connections(
+            "octagonal_tower",
+            a,
+            NORTHWEST_REACHES_AREA_ID,
+            ConnectionDirection::North,
+        ),
     })
 }
 
@@ -121,10 +145,18 @@ pub(crate) fn tower_of_trothon_area_spec() -> AreaSpec {
             "Glyph-trapped warded floor is an anti-magic zone (FLAT/blink fail); puzzle-locked \
                 reliquary; hidden glyph passage (trapper parity #1644/#944).",
         ],
-        rooms: tower_rooms("tower_of_trothon", "npc.tower_of_trothon.acolyte",
-            "npc.tower_of_trothon.glyph_warden", "npc.tower_of_trothon.trothon"),
-        connections: tower_connections("tower_of_trothon", a, EASTERN_ROAD_AREA_ID,
-            ConnectionDirection::West),
+        rooms: tower_rooms(
+            "tower_of_trothon",
+            "npc.tower_of_trothon.acolyte",
+            "npc.tower_of_trothon.glyph_warden",
+            "npc.tower_of_trothon.trothon",
+        ),
+        connections: tower_connections(
+            "tower_of_trothon",
+            a,
+            EASTERN_ROAD_AREA_ID,
+            ConnectionDirection::West,
+        ),
     })
 }
 
@@ -132,24 +164,54 @@ pub(crate) fn tower_of_trothon_area_spec() -> AreaSpec {
 // summit sanctum, plus a puzzle-locked reliquary and a hidden glyph passage (#944).
 fn tower_rooms(slug: &str, mook: &str, elite: &str, boss: &str) -> Vec<AreaRoom> {
     vec![
-        room(&room_id(slug, "base"), "Tower Base", RoomKind::Gate,
+        room(
+            &room_id(slug, "base"),
+            "Tower Base",
+            RoomKind::Gate,
             "The warded threshold where the climb begins under a watchful guardian.",
-            RoomConcealment::GateChokepoint, &[mook]),
-        room(&room_id(slug, "antechamber"), "Antechamber", RoomKind::Chamber,
+            RoomConcealment::GateChokepoint,
+            &[mook],
+        ),
+        room(
+            &room_id(slug, "antechamber"),
+            "Antechamber",
+            RoomKind::Chamber,
             "A pillared antechamber of dormant wards at the tower's foot.",
-            RoomConcealment::None, &[mook]),
-        room(&room_id(slug, "warded_floor"), "Warded Floor", RoomKind::Chamber,
+            RoomConcealment::None,
+            &[mook],
+        ),
+        room(
+            &room_id(slug, "warded_floor"),
+            "Warded Floor",
+            RoomKind::Chamber,
             "A scry- and teleport-warded floor where blink and dimension-walk simply fail.",
-            RoomConcealment::HiddenLayer, &[elite]),
-        room(&room_id(slug, "upper_hall"), "Upper Hall", RoomKind::Chamber,
+            RoomConcealment::HiddenLayer,
+            &[elite],
+        ),
+        room(
+            &room_id(slug, "upper_hall"),
+            "Upper Hall",
+            RoomKind::Chamber,
             "The upper hall, its glyph-etched floor climbing toward the sanctum.",
-            RoomConcealment::None, &[elite]),
-        room(&room_id(slug, "summit"), "Summit Sanctum", RoomKind::Chamber,
+            RoomConcealment::None,
+            &[elite],
+        ),
+        room(
+            &room_id(slug, "summit"),
+            "Summit Sanctum",
+            RoomKind::Chamber,
             "The sanctum at the tower's crown, where its master keeps the arcane heart.",
-            RoomConcealment::None, &[boss]),
-        room(&room_id(slug, "reliquary"), "Sealed Reliquary", RoomKind::Landmark,
+            RoomConcealment::None,
+            &[boss],
+        ),
+        room(
+            &room_id(slug, "reliquary"),
+            "Sealed Reliquary",
+            RoomKind::Landmark,
             "A puzzle-locked reliquary of the tower's oldest workings.",
-            RoomConcealment::HiddenLayer, &[]),
+            RoomConcealment::HiddenLayer,
+            &[],
+        ),
     ]
 }
 
@@ -160,21 +222,63 @@ fn tower_connections(
     approach_dir: ConnectionDirection,
 ) -> Vec<AreaConnection> {
     vec![
-        external(&conn_id(slug, "approach"), &room_id(slug, "base"), approach, approach_dir,
-            TravelKind::Road, ConnectionDiscovery::Visible),
-        internal(&conn_id(slug, "climb_1"), area_id, &room_id(slug, "base"),
-            &room_id(slug, "antechamber"), ConnectionDirection::Up, TravelKind::Stair),
-        internal(&conn_id(slug, "climb_2"), area_id, &room_id(slug, "antechamber"),
-            &room_id(slug, "warded_floor"), ConnectionDirection::Up, TravelKind::Stair),
-        internal(&conn_id(slug, "climb_3"), area_id, &room_id(slug, "warded_floor"),
-            &room_id(slug, "upper_hall"), ConnectionDirection::Up, TravelKind::Stair),
-        internal(&conn_id(slug, "climb_4"), area_id, &room_id(slug, "upper_hall"),
-            &room_id(slug, "summit"), ConnectionDirection::Up, TravelKind::Stair),
-        locked_internal(&conn_id(slug, "reliquary_door"), area_id, &room_id(slug, "summit"),
-            &room_id(slug, "reliquary"), ConnectionDirection::In, TravelKind::Stair,
-            &format!("lock.{slug}.reliquary")),
-        hidden_internal(&conn_id(slug, "glyph_passage"), area_id, &room_id(slug, "warded_floor"),
-            &room_id(slug, "reliquary"), ConnectionDirection::Up, TravelKind::Portal,
-            ConnectionDiscovery::Hidden),
+        external(
+            &conn_id(slug, "approach"),
+            &room_id(slug, "base"),
+            approach,
+            approach_dir,
+            TravelKind::Road,
+            ConnectionDiscovery::Visible,
+        ),
+        internal(
+            &conn_id(slug, "climb_1"),
+            area_id,
+            &room_id(slug, "base"),
+            &room_id(slug, "antechamber"),
+            ConnectionDirection::Up,
+            TravelKind::Stair,
+        ),
+        internal(
+            &conn_id(slug, "climb_2"),
+            area_id,
+            &room_id(slug, "antechamber"),
+            &room_id(slug, "warded_floor"),
+            ConnectionDirection::Up,
+            TravelKind::Stair,
+        ),
+        internal(
+            &conn_id(slug, "climb_3"),
+            area_id,
+            &room_id(slug, "warded_floor"),
+            &room_id(slug, "upper_hall"),
+            ConnectionDirection::Up,
+            TravelKind::Stair,
+        ),
+        internal(
+            &conn_id(slug, "climb_4"),
+            area_id,
+            &room_id(slug, "upper_hall"),
+            &room_id(slug, "summit"),
+            ConnectionDirection::Up,
+            TravelKind::Stair,
+        ),
+        locked_internal(
+            &conn_id(slug, "reliquary_door"),
+            area_id,
+            &room_id(slug, "summit"),
+            &room_id(slug, "reliquary"),
+            ConnectionDirection::In,
+            TravelKind::Stair,
+            &format!("lock.{slug}.reliquary"),
+        ),
+        hidden_internal(
+            &conn_id(slug, "glyph_passage"),
+            area_id,
+            &room_id(slug, "warded_floor"),
+            &room_id(slug, "reliquary"),
+            ConnectionDirection::Up,
+            TravelKind::Portal,
+            ConnectionDiscovery::Hidden,
+        ),
     ]
 }

@@ -5,10 +5,6 @@
 // sec.6); the per-group fixtures, shared support, test support, and per-group tests
 // live in sibling files here. #[path] resolves relative to this file's directory
 // (crates/litd-engine/src/rpg/).
-#[path = "dungeons_thera_support.rs"]
-mod rpg_dungeons_thera_support;
-#[path = "dungeons_thera_test_support.rs"]
-mod rpg_dungeons_thera_test_support;
 #[path = "dungeons_thera_fixture_crypts.rs"]
 mod rpg_dungeons_thera_fixture_crypts;
 #[path = "dungeons_thera_fixture_keeps_a.rs"]
@@ -19,6 +15,10 @@ mod rpg_dungeons_thera_fixture_keeps_b;
 mod rpg_dungeons_thera_fixture_towers_a;
 #[path = "dungeons_thera_fixture_towers_b.rs"]
 mod rpg_dungeons_thera_fixture_towers_b;
+#[path = "dungeons_thera_support.rs"]
+mod rpg_dungeons_thera_support;
+#[path = "dungeons_thera_test_support.rs"]
+mod rpg_dungeons_thera_test_support;
 #[path = "dungeons_thera_tests_crypts.rs"]
 mod rpg_dungeons_thera_tests_crypts;
 #[path = "dungeons_thera_tests_keeps.rs"]

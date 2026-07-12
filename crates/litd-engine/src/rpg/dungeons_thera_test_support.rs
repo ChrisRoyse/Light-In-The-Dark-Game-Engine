@@ -17,9 +17,7 @@ use crate::{
     },
 };
 
-use super::rpg_dungeons_thera_support::{
-    INVALID_CONFIG_CODE, dungeon_known_area_ids, external,
-};
+use super::rpg_dungeons_thera_support::{INVALID_CONFIG_CODE, dungeon_known_area_ids, external};
 
 pub(crate) fn content_store(
     label: &str,
@@ -73,7 +71,10 @@ pub(crate) fn assert_dungeon_roundtrip(spec: &AreaSpec, label: &str) {
     assert_eq!(summary.kind, EngineContentKind::Terrain);
     assert_eq!(summary.id, spec.area_id);
     assert_eq!(summary.payload["surface_kind"], "area_spec");
-    assert_eq!(summary.payload["area_id"].as_str(), Some(spec.area_id.as_str()));
+    assert_eq!(
+        summary.payload["area_id"].as_str(),
+        Some(spec.area_id.as_str())
+    );
     assert_eq!(summary.payload["area_kind"], "dungeon");
     assert_eq!(
         summary.payload["area_spec_sha256"].as_str(),

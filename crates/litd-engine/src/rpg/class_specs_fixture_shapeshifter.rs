@@ -137,7 +137,14 @@ fn shapeshifter_abilities() -> Vec<ClassLeveledAbility> {
     a.extend(g(
         1,
         &[
-            "Dagger", "Staff", "Whip", "Scrolls", "Talismans", "Wands", "Recall", "Spellcraft",
+            "Dagger",
+            "Staff",
+            "Whip",
+            "Scrolls",
+            "Talismans",
+            "Wands",
+            "Recall",
+            "Spellcraft",
         ],
     ));
     a.extend(g(5, &["Meditation"]));
@@ -159,7 +166,11 @@ fn shapeshifter_abilities() -> Vec<ClassLeveledAbility> {
     a.extend(sp(2, &["Detect Magic", "Chitin of the Crab"]));
     a.extend(sp(
         3,
-        &["Detect Invis", "Hooves of the Gazelle", "Scales of the Crocodile"],
+        &[
+            "Detect Invis",
+            "Hooves of the Gazelle",
+            "Scales of the Crocodile",
+        ],
     ));
     a.extend(sp(4, &["Invis", "Tail of the Lizard"]));
     a.extend(sp(5, &["Hide of the Rhino"]));
@@ -172,7 +183,12 @@ fn shapeshifter_abilities() -> Vec<ClassLeveledAbility> {
     a.extend(sp(13, &["Faerie Fog"]));
     a.extend(sp(
         14,
-        &["Teleport", "Water Breathing", "Shapeshift", "Ears of the Bat"],
+        &[
+            "Teleport",
+            "Water Breathing",
+            "Shapeshift",
+            "Ears of the Bat",
+        ],
     ));
     a.extend(sp(15, &["Haste"]));
     a.extend(sp(17, &["Dispel Magic"]));

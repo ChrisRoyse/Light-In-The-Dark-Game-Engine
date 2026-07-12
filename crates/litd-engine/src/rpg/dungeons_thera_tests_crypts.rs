@@ -29,7 +29,11 @@ fn issue1657_graveyard_reuses_galadon_edge_id_and_roundtrips() {
     assert_eq!(readback.level_band_min, 1);
     assert_eq!(readback.level_band_max, 10);
     // Graveyard's external edge returns to the Galadon hub (#1632).
-    assert!(spec.connections.iter().any(|c| c.to_area_id == "area.thera.galadon"));
+    assert!(
+        spec.connections
+            .iter()
+            .any(|c| c.to_area_id == "area.thera.galadon")
+    );
     assert_dungeon_roundtrip(&spec, "graveyard");
 }
 

@@ -7,10 +7,6 @@
 #[path = "towns_thera_support.rs"]
 mod towns_thera_support;
 
-#[path = "towns_thera_fixture_nw_a.rs"]
-mod towns_thera_fixture_nw_a;
-#[path = "towns_thera_fixture_nw_b.rs"]
-mod towns_thera_fixture_nw_b;
 #[path = "towns_thera_fixture_central_a.rs"]
 mod towns_thera_fixture_central_a;
 #[path = "towns_thera_fixture_central_b.rs"]
@@ -23,10 +19,14 @@ mod towns_thera_fixture_east_b;
 mod towns_thera_fixture_homelands_a;
 #[path = "towns_thera_fixture_homelands_b.rs"]
 mod towns_thera_fixture_homelands_b;
+#[path = "towns_thera_fixture_nw_a.rs"]
+mod towns_thera_fixture_nw_a;
+#[path = "towns_thera_fixture_nw_b.rs"]
+mod towns_thera_fixture_nw_b;
 
-#[path = "towns_thera_tests_readback.rs"]
-mod towns_thera_tests_readback;
 #[path = "towns_thera_tests_persist.rs"]
 mod towns_thera_tests_persist;
+#[path = "towns_thera_tests_readback.rs"]
+mod towns_thera_tests_readback;
 #[path = "towns_thera_tests_registry.rs"]
 mod towns_thera_tests_registry;

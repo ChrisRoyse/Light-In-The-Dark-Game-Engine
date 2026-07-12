@@ -119,7 +119,14 @@ fn transmuter_abilities() -> Vec<ClassLeveledAbility> {
     a.extend(g(
         1,
         &[
-            "Dagger", "Staff", "Whip", "Scrolls", "Talismans", "Wands", "Recall", "Spellcraft",
+            "Dagger",
+            "Staff",
+            "Whip",
+            "Scrolls",
+            "Talismans",
+            "Wands",
+            "Recall",
+            "Spellcraft",
         ],
     ));
     a.extend(g(5, &["Meditation"]));

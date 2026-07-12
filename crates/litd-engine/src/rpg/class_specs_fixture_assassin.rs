@@ -154,10 +154,7 @@ fn assassin_abilities() -> Vec<ClassLeveledAbility> {
     a.extend(g(16, &["Vanish", "Scissor Kick"]));
     a.extend(g(17, &["Haggle", "Throw"]));
     a.extend(g(18, &["Blindness Dust"]));
-    a.extend(g(
-        20,
-        &["Poison Smoke", "Nerve", "Strangle", "Locate Mark"],
-    ));
+    a.extend(g(20, &["Poison Smoke", "Nerve", "Strangle", "Locate Mark"]));
     a.extend(g(21, &["Enhanced Damage", "Mule Kick"]));
     a.extend(g(22, &["Kotegaeshi"]));
     a.extend(g(23, &["Dual Wield"]));

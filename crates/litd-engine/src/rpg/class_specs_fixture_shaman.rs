@@ -162,7 +162,13 @@ fn shaman_abilities() -> Vec<ClassLeveledAbility> {
     a.extend(sup(11, &["Summon"]));
     a.extend(sup(
         12,
-        &["Cure Poison", "Dispel", "Dispel Evil", "Dispel Good", "Famish"],
+        &[
+            "Cure Poison",
+            "Dispel",
+            "Dispel Evil",
+            "Dispel Good",
+            "Famish",
+        ],
     ));
     a.extend(sup(13, &["Haven"]));
     a.extend(sup(15, &["Cure Blindness", "Curse", "Plague"]));
@@ -221,7 +227,11 @@ fn shaman_abilities() -> Vec<ClassLeveledAbility> {
         "spec.shaman.divine_anger",
         &["Shield of Retributive Rage"],
     ));
-    a.extend(ps(27, "spec.shaman.divine_anger", &["Amplified Affliction"]));
+    a.extend(ps(
+        27,
+        "spec.shaman.divine_anger",
+        &["Amplified Affliction"],
+    ));
     a.extend(ps(
         32,
         "spec.shaman.divine_anger",
@@ -268,7 +278,11 @@ fn shaman_abilities() -> Vec<ClassLeveledAbility> {
     a.extend(ps(39, "spec.shaman.revelation", &["Miraculous Foresight"]));
     a.extend(ps(48, "spec.shaman.revelation", &["Seal Fate"]));
 
-    a.extend(ps(21, "spec.shaman.seraphs_wing", &["Soldier of the Light"]));
+    a.extend(ps(
+        21,
+        "spec.shaman.seraphs_wing",
+        &["Soldier of the Light"],
+    ));
     a.extend(ps(28, "spec.shaman.seraphs_wing", &["Shadowbane"]));
     a.extend(ps(34, "spec.shaman.seraphs_wing", &["Celestial Choir"]));
     a.extend(ps(37, "spec.shaman.seraphs_wing", &["Aspect of the Angel"]));

@@ -9,8 +9,14 @@ fn towns_thera_readback_matches_authored_facts_and_canon() {
         let readback = area_spec_readback(&spec).unwrap();
         let where_ = exp.area_id;
         assert_eq!(readback.area_id, exp.area_id, "area_id at {where_}");
-        assert_eq!(readback.display_name, spec.display_name, "display_name at {where_}");
-        assert_eq!(readback.source_issue, exp.source_issue, "source_issue at {where_}");
+        assert_eq!(
+            readback.display_name, spec.display_name,
+            "display_name at {where_}"
+        );
+        assert_eq!(
+            readback.source_issue, exp.source_issue,
+            "source_issue at {where_}"
+        );
         assert_eq!(readback.area_kind, exp.area_kind, "area_kind at {where_}");
         assert!(
             readback.room_count >= exp.min_rooms,
@@ -26,9 +32,16 @@ fn towns_thera_readback_matches_authored_facts_and_canon() {
             readback.has_recall_point, exp.has_recall_point,
             "has_recall_point at {where_}"
         );
-        assert_eq!(readback.visual_renderer, "Rust/wgpu", "renderer at {where_}");
+        assert_eq!(
+            readback.visual_renderer, "Rust/wgpu",
+            "renderer at {where_}"
+        );
         assert!(readback.prop_count >= 3, "prop_count at {where_}");
-        assert_eq!(readback.area_spec_sha256.len(), 64, "sha256 len at {where_}");
+        assert_eq!(
+            readback.area_spec_sha256.len(),
+            64,
+            "sha256 len at {where_}"
+        );
         assert!(
             readback.connection_count > 0,
             "connection_count at {where_}"

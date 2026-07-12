@@ -56,12 +56,17 @@ fn issue1021_thief_class_spec_matches_source_facts_and_persists() {
 fn issue1021_thief_class_spec_fail_closed_edges() {
     let mut wrong_schema = thief_class_spec();
     wrong_schema.schema = "litd.rpg.class_spec.bad".to_string();
-    assert_code(validate_class_spec(&wrong_schema), "LITD-RPG-STATS-INVALID-CONFIG");
+    assert_code(
+        validate_class_spec(&wrong_schema),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
 
     let mut dangling = thief_class_spec();
-    dangling.leveled_abilities[0].specialization_id =
-        Some("spec.thief.nonexistent".to_string());
-    assert_code(validate_class_spec(&dangling), "LITD-RPG-STATS-INVALID-CONFIG");
+    dangling.leveled_abilities[0].specialization_id = Some("spec.thief.nonexistent".to_string());
+    assert_code(
+        validate_class_spec(&dangling),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
 
     let mut dangling_race = thief_class_spec();
     dangling_race.race_access = ClassRaceAccess::Restricted {
@@ -106,7 +111,10 @@ fn issue1022_assassin_class_spec_matches_source_facts_and_persists() {
 fn issue1022_assassin_class_spec_fail_closed_edges() {
     let mut wrong_schema = assassin_class_spec();
     wrong_schema.schema = "litd.rpg.class_spec.bad".to_string();
-    assert_code(validate_class_spec(&wrong_schema), "LITD-RPG-STATS-INVALID-CONFIG");
+    assert_code(
+        validate_class_spec(&wrong_schema),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
 
     let mut dangling_race = assassin_class_spec();
     dangling_race.race_access = ClassRaceAccess::Restricted {
@@ -152,12 +160,17 @@ fn issue1023_ranger_class_spec_matches_source_facts_and_persists() {
 fn issue1023_ranger_class_spec_fail_closed_edges() {
     let mut wrong_schema = ranger_class_spec();
     wrong_schema.schema = "litd.rpg.class_spec.bad".to_string();
-    assert_code(validate_class_spec(&wrong_schema), "LITD-RPG-STATS-INVALID-CONFIG");
+    assert_code(
+        validate_class_spec(&wrong_schema),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
 
     let mut dangling = ranger_class_spec();
-    dangling.leveled_abilities[0].specialization_id =
-        Some("spec.ranger.nonexistent".to_string());
-    assert_code(validate_class_spec(&dangling), "LITD-RPG-STATS-INVALID-CONFIG");
+    dangling.leveled_abilities[0].specialization_id = Some("spec.ranger.nonexistent".to_string());
+    assert_code(
+        validate_class_spec(&dangling),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
 
     let mut dangling_race = ranger_class_spec();
     dangling_race.race_access = ClassRaceAccess::Restricted {
@@ -202,7 +215,10 @@ fn issue1024_bard_class_spec_matches_source_facts_and_persists() {
 fn issue1024_bard_class_spec_fail_closed_edges() {
     let mut wrong_schema = bard_class_spec();
     wrong_schema.schema = "litd.rpg.class_spec.bad".to_string();
-    assert_code(validate_class_spec(&wrong_schema), "LITD-RPG-STATS-INVALID-CONFIG");
+    assert_code(
+        validate_class_spec(&wrong_schema),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
 
     let mut dangling_race = bard_class_spec();
     dangling_race.race_access = ClassRaceAccess::Restricted {

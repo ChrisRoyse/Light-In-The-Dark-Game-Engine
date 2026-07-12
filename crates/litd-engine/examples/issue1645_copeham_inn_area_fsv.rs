@@ -57,29 +57,71 @@ fn copeham_inn_area_spec() -> AreaSpec {
             max_level: 30,
         },
         rooms: vec![
-            room("room.copeham_inn.yard", "Inn Yard", RoomKind::Gate,
+            room(
+                "room.copeham_inn.yard",
+                "Inn Yard",
+                RoomKind::Gate,
                 "The roadside yard and hitching post before the door.",
-                RoomConcealment::GateChokepoint, &["npc.copeham_inn.stablehand"]),
-            room("room.copeham_inn.common_room", "Common Room", RoomKind::Inn,
+                RoomConcealment::GateChokepoint,
+                &["npc.copeham_inn.stablehand"],
+            ),
+            room(
+                "room.copeham_inn.common_room",
+                "Common Room",
+                RoomKind::Inn,
                 "A hearth-lit common room of travellers, twins, and locals (evil ranking 1-5).",
-                RoomConcealment::CrowdCover, &["npc.copeham_inn.twin", "npc.copeham_inn.local"]),
-            room("room.copeham_inn.kitchen", "Inn Kitchen", RoomKind::Chamber,
+                RoomConcealment::CrowdCover,
+                &["npc.copeham_inn.twin", "npc.copeham_inn.local"],
+            ),
+            room(
+                "room.copeham_inn.kitchen",
+                "Inn Kitchen",
+                RoomKind::Chamber,
                 "A busy kitchen of servants and steaming pots.",
-                RoomConcealment::None, &["npc.copeham_inn.servant"]),
-            room("room.copeham_inn.guest_rooms", "Guest Rooms", RoomKind::Inn,
+                RoomConcealment::None,
+                &["npc.copeham_inn.servant"],
+            ),
+            room(
+                "room.copeham_inn.guest_rooms",
+                "Guest Rooms",
+                RoomKind::Inn,
                 "Quiet upstairs rooms for the night.",
-                RoomConcealment::None, &["npc.copeham_inn.innkeeper"]),
+                RoomConcealment::None,
+                &["npc.copeham_inn.innkeeper"],
+            ),
         ],
         connections: vec![
-            internal("conn.copeham_inn.yard_to_common", "room.copeham_inn.yard",
-                "room.copeham_inn.common_room", ConnectionDirection::In, TravelKind::Gate),
-            internal("conn.copeham_inn.common_to_kitchen", "room.copeham_inn.common_room",
-                "room.copeham_inn.kitchen", ConnectionDirection::North, TravelKind::Road),
-            hidden("conn.copeham_inn.common_to_guest", "room.copeham_inn.common_room",
-                Some("room.copeham_inn.guest_rooms"), COPEHAM_INN_AREA_ID, ConnectionDirection::Up,
-                TravelKind::Stair, ConnectionDiscovery::Visible),
-            external("conn.copeham_inn.to_galadon", "room.copeham_inn.yard", GALADON_AREA_ID,
-                ConnectionDirection::East, TravelKind::Road, ConnectionDiscovery::Visible),
+            internal(
+                "conn.copeham_inn.yard_to_common",
+                "room.copeham_inn.yard",
+                "room.copeham_inn.common_room",
+                ConnectionDirection::In,
+                TravelKind::Gate,
+            ),
+            internal(
+                "conn.copeham_inn.common_to_kitchen",
+                "room.copeham_inn.common_room",
+                "room.copeham_inn.kitchen",
+                ConnectionDirection::North,
+                TravelKind::Road,
+            ),
+            hidden(
+                "conn.copeham_inn.common_to_guest",
+                "room.copeham_inn.common_room",
+                Some("room.copeham_inn.guest_rooms"),
+                COPEHAM_INN_AREA_ID,
+                ConnectionDirection::Up,
+                TravelKind::Stair,
+                ConnectionDiscovery::Visible,
+            ),
+            external(
+                "conn.copeham_inn.to_galadon",
+                "room.copeham_inn.yard",
+                GALADON_AREA_ID,
+                ConnectionDirection::East,
+                TravelKind::Road,
+                ConnectionDiscovery::Visible,
+            ),
         ],
         resets: AreaResetProfile {
             reset_id: "reset.copeham_inn.cycle".to_string(),
@@ -149,9 +191,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let content_has_map_or_gps_true = persisted_json.contains("\"built_in_map_required\":true")
         || persisted_json.contains("\"grants_map_or_minimap\":true")
         || persisted_json.contains("\"grants_gps_markers\":true");
-    let source_paths_are_editor_authored = persisted_rows
-        .iter()
-        .all(|row| row.source_path.starts_with("editor://rpg/thera/area_specs/"));
+    let source_paths_are_editor_authored = persisted_rows.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/thera/area_specs/")
+    });
 
     let edges = vec![
         edge_registry_dangling()?,
@@ -447,12 +490,4 @@ fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {
     })
 }
 
-fn require_bool(value: &Value, expected: bool) -> Result<(), EngineError> {
-    if value.as_bool() == Some(expected) {
-        return Ok(());
-    }
-    Err(EngineError::RpgStatsInvalidConfig {
-        field: "issue1645.fsv.require_bool".to_string(),
-        reason: format!("expected {expected}, got {value}"),
-    })
-}
+include!("issue1645_copeham_inn_area_fsv/require_bool.rs");

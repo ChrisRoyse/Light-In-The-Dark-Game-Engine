@@ -161,9 +161,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let content_has_map_or_gps_true = persisted_json.contains("\"built_in_map_required\":true")
         || persisted_json.contains("\"grants_map_or_minimap\":true")
         || persisted_json.contains("\"grants_gps_markers\":true");
-    let source_paths_are_editor_authored = persisted_rows
-        .iter()
-        .all(|row| row.source_path.starts_with("editor://rpg/thera/area_specs/"));
+    let source_paths_are_editor_authored = persisted_rows.iter().all(|row| {
+        row.source_path
+            .starts_with("editor://rpg/thera/area_specs/")
+    });
 
     let edges = vec![
         edge_registry_dangling()?,
@@ -351,8 +352,16 @@ fn internal(
     direction: ConnectionDirection,
     travel_kind: TravelKind,
 ) -> AreaConnection {
-    conn(connection_id, from_room_id, GRAVEYARD, Some(to_room_id), direction, travel_kind,
-        ConnectionDiscovery::Visible, None)
+    conn(
+        connection_id,
+        from_room_id,
+        GRAVEYARD,
+        Some(to_room_id),
+        direction,
+        travel_kind,
+        ConnectionDiscovery::Visible,
+        None,
+    )
 }
 
 fn hidden(
@@ -363,8 +372,16 @@ fn hidden(
     travel_kind: TravelKind,
     discovery: ConnectionDiscovery,
 ) -> AreaConnection {
-    conn(connection_id, from_room_id, GRAVEYARD, Some(to_room_id), direction, travel_kind,
-        discovery, None)
+    conn(
+        connection_id,
+        from_room_id,
+        GRAVEYARD,
+        Some(to_room_id),
+        direction,
+        travel_kind,
+        discovery,
+        None,
+    )
 }
 
 fn locked(
@@ -375,8 +392,16 @@ fn locked(
     travel_kind: TravelKind,
     lock_ref: &str,
 ) -> AreaConnection {
-    conn(connection_id, from_room_id, GRAVEYARD, Some(to_room_id), direction, travel_kind,
-        ConnectionDiscovery::Visible, Some(lock_ref))
+    conn(
+        connection_id,
+        from_room_id,
+        GRAVEYARD,
+        Some(to_room_id),
+        direction,
+        travel_kind,
+        ConnectionDiscovery::Visible,
+        Some(lock_ref),
+    )
 }
 
 fn external(
@@ -387,7 +412,16 @@ fn external(
     travel_kind: TravelKind,
     discovery: ConnectionDiscovery,
 ) -> AreaConnection {
-    conn(connection_id, from_room_id, to_area_id, None, direction, travel_kind, discovery, None)
+    conn(
+        connection_id,
+        from_room_id,
+        to_area_id,
+        None,
+        direction,
+        travel_kind,
+        discovery,
+        None,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]

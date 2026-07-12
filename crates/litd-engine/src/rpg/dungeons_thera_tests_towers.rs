@@ -128,6 +128,10 @@ fn issue1657_1659_all_dungeons_pass_registry_integrity() {
     for spec in &specs {
         validate_area_connections_against_registry(spec, &known).unwrap();
         assert!(known.contains(spec.area_id.as_str()));
-        assert!(seen.insert(spec.area_id.clone()), "duplicate area id {}", spec.area_id);
+        assert!(
+            seen.insert(spec.area_id.clone()),
+            "duplicate area id {}",
+            spec.area_id
+        );
     }
 }

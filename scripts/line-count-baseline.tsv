@@ -17,5 +17,4 @@ crates/litd-editor/src/mcp_project_tools.rs	535
 crates/litd-engine/examples/issue1061_undeath_fsv.rs	533
 crates/litd-engine/examples/issue1064_withering_raid_path_fsv.rs	502
 crates/litd-engine/src/error.rs	517
-crates/litd-engine/src/lib.rs	507
 crates/litd-game/src/runtime_host.rs	510

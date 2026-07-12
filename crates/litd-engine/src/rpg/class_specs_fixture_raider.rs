@@ -115,7 +115,10 @@ pub(crate) fn raider_class_spec() -> ClassSpec {
 
 fn raider_abilities() -> Vec<ClassLeveledAbility> {
     let mut a = Vec::new();
-    a.extend(g(1, &["Axe", "Dagger", "Spear", "Sword", "Haggle", "Recall"]));
+    a.extend(g(
+        1,
+        &["Axe", "Dagger", "Spear", "Sword", "Haggle", "Recall"],
+    ));
     a.extend(g(2, &["Elbow", "Light Armor Use", "Scavenging"]));
     a.extend(g(3, &["Dirt Kicking", "Knee"]));
     a.extend(g(4, &["Kick"]));

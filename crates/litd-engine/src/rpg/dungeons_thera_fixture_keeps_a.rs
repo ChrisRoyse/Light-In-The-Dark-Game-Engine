@@ -35,10 +35,18 @@ pub(crate) fn keep_of_fhalaugash_area_spec() -> AreaSpec {
             "Patrolling orcs detect hidden (counter-stealth gauntlet); cell door is locked \
                 (locksmith/pass-door parity #1617); captives feed the rescue chain (#1622).",
         ],
-        rooms: keep_rooms("keep_of_fhalaugash", "npc.keep_of_fhalaugash.orc",
-            "npc.keep_of_fhalaugash.orc_captain", "npc.keep_of_fhalaugash.warlord"),
-        connections: keep_connections("keep_of_fhalaugash", a, NORTHWEST_REACHES_AREA_ID,
-            ConnectionDirection::North),
+        rooms: keep_rooms(
+            "keep_of_fhalaugash",
+            "npc.keep_of_fhalaugash.orc",
+            "npc.keep_of_fhalaugash.orc_captain",
+            "npc.keep_of_fhalaugash.warlord",
+        ),
+        connections: keep_connections(
+            "keep_of_fhalaugash",
+            a,
+            NORTHWEST_REACHES_AREA_ID,
+            ConnectionDirection::North,
+        ),
     })
 }
 
@@ -62,10 +70,18 @@ pub(crate) fn keep_of_the_righteous_area_spec() -> AreaSpec {
             "Guards detect hidden; locked cell door (#1617); captive students feed the rescue \
                 chain (#1622).",
         ],
-        rooms: keep_rooms("keep_of_the_righteous", "npc.keep_of_the_righteous.guard",
-            "npc.keep_of_the_righteous.knight", "npc.keep_of_the_righteous.lord_commander"),
-        connections: keep_connections("keep_of_the_righteous", a, BASILICA_AREA_ID,
-            ConnectionDirection::East),
+        rooms: keep_rooms(
+            "keep_of_the_righteous",
+            "npc.keep_of_the_righteous.guard",
+            "npc.keep_of_the_righteous.knight",
+            "npc.keep_of_the_righteous.lord_commander",
+        ),
+        connections: keep_connections(
+            "keep_of_the_righteous",
+            a,
+            BASILICA_AREA_ID,
+            ConnectionDirection::East,
+        ),
     })
 }
 
@@ -89,10 +105,18 @@ pub(crate) fn ruined_keep_area_spec() -> AreaSpec {
             "Brigand pickets detect hidden; locked strongroom (#1617); prisoners feed the rescue \
                 chain (#1622).",
         ],
-        rooms: keep_rooms("ruined_keep", "npc.ruined_keep.brigand",
-            "npc.ruined_keep.brigand_sergeant", "npc.ruined_keep.brigand_chief"),
-        connections: keep_connections("ruined_keep", a, NORTHWEST_REACHES_AREA_ID,
-            ConnectionDirection::West),
+        rooms: keep_rooms(
+            "ruined_keep",
+            "npc.ruined_keep.brigand",
+            "npc.ruined_keep.brigand_sergeant",
+            "npc.ruined_keep.brigand_chief",
+        ),
+        connections: keep_connections(
+            "ruined_keep",
+            a,
+            NORTHWEST_REACHES_AREA_ID,
+            ConnectionDirection::West,
+        ),
     })
 }
 
@@ -116,9 +140,17 @@ pub(crate) fn lord_tabershaw_keep_area_spec() -> AreaSpec {
             "House guards detect hidden; locked treasury (#1617); held servants feed the rescue \
                 chain (#1622).",
         ],
-        rooms: keep_rooms("lord_tabershaw_keep", "npc.lord_tabershaw_keep.guard",
-            "npc.lord_tabershaw_keep.sergeant", "npc.lord_tabershaw_keep.lord_tabershaw"),
-        connections: keep_connections("lord_tabershaw_keep", a, NORTHWEST_REACHES_AREA_ID,
-            ConnectionDirection::West),
+        rooms: keep_rooms(
+            "lord_tabershaw_keep",
+            "npc.lord_tabershaw_keep.guard",
+            "npc.lord_tabershaw_keep.sergeant",
+            "npc.lord_tabershaw_keep.lord_tabershaw",
+        ),
+        connections: keep_connections(
+            "lord_tabershaw_keep",
+            a,
+            NORTHWEST_REACHES_AREA_ID,
+            ConnectionDirection::West,
+        ),
     })
 }

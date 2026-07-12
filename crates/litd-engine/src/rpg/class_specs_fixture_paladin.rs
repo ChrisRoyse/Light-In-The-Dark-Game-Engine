@@ -148,7 +148,10 @@ fn paladin_abilities() -> Vec<ClassLeveledAbility> {
     a.extend(g(6, &["Second Attack"]));
     a.extend(g(7, &["Fast Healing"]));
     a.extend(g(9, &["Aim", "Light Armor Use"]));
-    a.extend(g(10, &["Charge", "Disarm", "Shield Bash", "Lay Hands", "Pen"]));
+    a.extend(g(
+        10,
+        &["Charge", "Disarm", "Shield Bash", "Lay Hands", "Pen"],
+    ));
     a.extend(d(10, "spec.paladin.shield", &["Shield Mastery"]));
     a.extend(d(10, "spec.paladin.two_hand", &["Strike of Faith"]));
     a.extend(d(10, "spec.paladin.monk", &["Avoid"]));

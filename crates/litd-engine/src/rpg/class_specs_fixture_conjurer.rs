@@ -128,7 +128,14 @@ fn conjurer_abilities() -> Vec<ClassLeveledAbility> {
     a.extend(g(
         1,
         &[
-            "Axe", "Dagger", "Staff", "Whip", "Scrolls", "Talismans", "Wands", "Recall",
+            "Axe",
+            "Dagger",
+            "Staff",
+            "Whip",
+            "Scrolls",
+            "Talismans",
+            "Wands",
+            "Recall",
         ],
     ));
     a.extend(g(7, &["Meditation"]));
@@ -155,15 +162,27 @@ fn conjurer_abilities() -> Vec<ClassLeveledAbility> {
     a.extend(sp(15, &["Locate Object"]));
     a.extend(sp(16, &["Flash"]));
     a.extend(sp(17, &["Familiar"]));
-    a.extend(sp(18, &["Cancellation", "Resist Negative", "Resist Positive"]));
+    a.extend(sp(
+        18,
+        &["Cancellation", "Resist Negative", "Resist Positive"],
+    ));
     a.extend(sp(19, &["Conjure Smoke Mephit"]));
-    a.extend(sp(20, &["Pass Door", "Conjure Elemental", "Bind Elemental"]));
+    a.extend(sp(
+        20,
+        &["Pass Door", "Conjure Elemental", "Bind Elemental"],
+    ));
     a.extend(sp(21, &["Deny Summoning"]));
     a.extend(sp(22, &["Celestial Circle"]));
     a.extend(sp(23, &["Conjure Will-o-Wisp", "Dismissal"]));
     a.extend(sp(
         25,
-        &["Planar Ward", "Conjure Angel", "Conjure Demon", "Lightbind", "Darkbind"],
+        &[
+            "Planar Ward",
+            "Conjure Angel",
+            "Conjure Demon",
+            "Lightbind",
+            "Darkbind",
+        ],
     ));
     a.extend(sp(26, &["Sending"]));
     a.extend(sp(27, &["Thaumaturgic Circle"]));

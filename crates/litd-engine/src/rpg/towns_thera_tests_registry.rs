@@ -13,8 +13,9 @@ const CONFIG_ERR: &str = "LITD-RPG-STATS-INVALID-CONFIG";
 fn towns_thera_connections_pass_registry_referential_integrity() {
     let known = known_area_ids();
     for (spec, exp) in all_town_specs() {
-        validate_area_connections_against_registry(&spec, &known)
-            .unwrap_or_else(|error| panic!("registry integrity failed for {}: {error}", exp.area_id));
+        validate_area_connections_against_registry(&spec, &known).unwrap_or_else(|error| {
+            panic!("registry integrity failed for {}: {error}", exp.area_id)
+        });
     }
 }
 

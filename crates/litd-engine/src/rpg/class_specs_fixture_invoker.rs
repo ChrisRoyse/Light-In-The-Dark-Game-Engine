@@ -132,7 +132,14 @@ fn invoker_abilities() -> Vec<ClassLeveledAbility> {
     a.extend(g(
         1,
         &[
-            "Dagger", "Mace", "Whip", "Hand to Hand", "Scrolls", "Talismans", "Wands", "Recall",
+            "Dagger",
+            "Mace",
+            "Whip",
+            "Hand to Hand",
+            "Scrolls",
+            "Talismans",
+            "Wands",
+            "Recall",
             "Spellcraft",
         ],
     ));

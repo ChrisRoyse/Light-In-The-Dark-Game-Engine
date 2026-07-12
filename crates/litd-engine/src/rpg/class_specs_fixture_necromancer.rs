@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use litd_engine::rpg::{
-    AbilityKind, AttributeScores, ClassLeveledAbility, ClassLegacy, ClassRaceAccess, ClassSpec,
+    AbilityKind, AttributeScores, ClassLegacy, ClassLeveledAbility, ClassRaceAccess, ClassSpec,
     ClassVisualContract, PrimeStat, RPG_CLASS_SPEC_SCHEMA, RaceAccessRule,
 };
 
@@ -136,7 +136,14 @@ fn necromancer_abilities() -> Vec<ClassLeveledAbility> {
     a.extend(g(
         1,
         &[
-            "Dagger", "Sword", "Whip", "Scrolls", "Talismans", "Wands", "Recall", "Spellcraft",
+            "Dagger",
+            "Sword",
+            "Whip",
+            "Scrolls",
+            "Talismans",
+            "Wands",
+            "Recall",
+            "Spellcraft",
         ],
     ));
     a.extend(g(7, &["Meditation"]));

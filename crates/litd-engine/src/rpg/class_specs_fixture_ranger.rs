@@ -140,7 +140,15 @@ fn ranger_abilities() -> Vec<ClassLeveledAbility> {
     a.extend(g(
         1,
         &[
-            "Axe", "Dagger", "Spear", "Sword", "Staff", "Whip", "Parry", "Scrolls", "Talismans",
+            "Axe",
+            "Dagger",
+            "Spear",
+            "Sword",
+            "Staff",
+            "Whip",
+            "Parry",
+            "Scrolls",
+            "Talismans",
             "Recall",
         ],
     ));
@@ -177,7 +185,11 @@ fn ranger_abilities() -> Vec<ClassLeveledAbility> {
         &["Shield Cleave", "Pugil", "Warcry", "Serpent Strike"],
     ));
     a.extend(t(20, "spec.ranger.terrain.bedouin", &["Sandswirl"]));
-    a.extend(t(20, "spec.ranger.terrain.plainsrunner", &["Plainsrunning"]));
+    a.extend(t(
+        20,
+        "spec.ranger.terrain.plainsrunner",
+        &["Plainsrunning"],
+    ));
     a.extend(t(20, "spec.ranger.expertise.savage", &["Brutal Rush"]));
     a.extend(g(21, &["Thrust"]));
     a.extend(t(21, "spec.ranger.expertise.explorer", &["Avoidance"]));
@@ -199,11 +211,7 @@ fn ranger_abilities() -> Vec<ClassLeveledAbility> {
         &["Rapid Shot", "Bait"],
     ));
     a.extend(t(25, "spec.ranger.terrain.bedouin", &["Stash"]));
-    a.extend(t(
-        25,
-        "spec.ranger.expertise.savage",
-        &["Improvise Weapon"],
-    ));
+    a.extend(t(25, "spec.ranger.expertise.savage", &["Improvise Weapon"]));
     a.extend(g(26, &["Evade"]));
     a.extend(g(28, &["Survivalist"]));
     a.extend(t(28, "spec.ranger.expertise.explorer", &["Watchful Eye"]));
@@ -237,7 +245,11 @@ fn ranger_abilities() -> Vec<ClassLeveledAbility> {
         &["Bear Kinship"],
     ));
     a.extend(t(36, "spec.ranger.expertise.hunter", &["Aerial Shot"]));
-    a.extend(t(37, "spec.ranger.terrain.caverndweller", &["Shadowstride"]));
+    a.extend(t(
+        37,
+        "spec.ranger.terrain.caverndweller",
+        &["Shadowstride"],
+    ));
     a.extend(t(
         38,
         "spec.ranger.expertise.hunter",
@@ -256,11 +268,7 @@ fn ranger_abilities() -> Vec<ClassLeveledAbility> {
     ));
     a.extend(g(40, &["Snare"]));
     a.extend(t(40, "spec.ranger.expertise.hunter", &["Precision"]));
-    a.extend(t(
-        40,
-        "spec.ranger.terrain.caverndweller",
-        &["Smokescreen"],
-    ));
+    a.extend(t(40, "spec.ranger.terrain.caverndweller", &["Smokescreen"]));
     a.extend(t(42, "spec.ranger.terrain.bedouin", &["Dervish Dance"]));
     a.extend(t(42, "spec.ranger.expertise.savage", &["Savage Blow"]));
     a.extend(t(44, "spec.ranger.expertise.hunter", &["Timed Attack"]));

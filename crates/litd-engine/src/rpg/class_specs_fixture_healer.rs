@@ -130,7 +130,10 @@ pub(crate) fn healer_class_spec() -> ClassSpec {
 
 fn healer_abilities() -> Vec<ClassLeveledAbility> {
     let mut a = Vec::new();
-    a.extend(g(1, &["Flail", "Mace", "Staff", "Whip", "Recall", "First Aid"]));
+    a.extend(g(
+        1,
+        &["Flail", "Mace", "Staff", "Whip", "Recall", "First Aid"],
+    ));
     a.extend(g(6, &["Meditation"]));
     a.extend(g(7, &["Shield Block"]));
     a.extend(g(10, &["Fast Healing", "Pen"]));

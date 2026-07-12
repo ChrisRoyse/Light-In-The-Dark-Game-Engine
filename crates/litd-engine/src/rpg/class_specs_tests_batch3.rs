@@ -57,12 +57,17 @@ fn issue1029_shaman_class_spec_matches_source_facts_and_persists() {
 fn issue1029_shaman_class_spec_fail_closed_edges() {
     let mut wrong_schema = shaman_class_spec();
     wrong_schema.schema = "litd.rpg.class_spec.bad".to_string();
-    assert_code(validate_class_spec(&wrong_schema), "LITD-RPG-STATS-INVALID-CONFIG");
+    assert_code(
+        validate_class_spec(&wrong_schema),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
 
     let mut dangling = shaman_class_spec();
-    dangling.leveled_abilities[0].specialization_id =
-        Some("spec.shaman.nonexistent".to_string());
-    assert_code(validate_class_spec(&dangling), "LITD-RPG-STATS-INVALID-CONFIG");
+    dangling.leveled_abilities[0].specialization_id = Some("spec.shaman.nonexistent".to_string());
+    assert_code(
+        validate_class_spec(&dangling),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
 
     let mut dangling_race = shaman_class_spec();
     dangling_race.race_access = ClassRaceAccess::Restricted {
@@ -106,7 +111,10 @@ fn issue1030_healer_class_spec_matches_source_facts_and_persists() {
 fn issue1030_healer_class_spec_fail_closed_edges() {
     let mut wrong_schema = healer_class_spec();
     wrong_schema.schema = "litd.rpg.class_spec.bad".to_string();
-    assert_code(validate_class_spec(&wrong_schema), "LITD-RPG-STATS-INVALID-CONFIG");
+    assert_code(
+        validate_class_spec(&wrong_schema),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
 
     let mut dangling_race = healer_class_spec();
     dangling_race.race_access = ClassRaceAccess::Restricted {
@@ -155,7 +163,10 @@ fn issue1031_druid_class_spec_matches_source_facts_and_persists() {
 fn issue1031_druid_class_spec_fail_closed_edges() {
     let mut wrong_schema = druid_class_spec();
     wrong_schema.schema = "litd.rpg.class_spec.bad".to_string();
-    assert_code(validate_class_spec(&wrong_schema), "LITD-RPG-STATS-INVALID-CONFIG");
+    assert_code(
+        validate_class_spec(&wrong_schema),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
 
     let mut dangling_race = druid_class_spec();
     dangling_race.race_access = ClassRaceAccess::Restricted {
@@ -200,12 +211,17 @@ fn issue1032_invoker_class_spec_matches_source_facts_and_persists() {
 fn issue1032_invoker_class_spec_fail_closed_edges() {
     let mut wrong_schema = invoker_class_spec();
     wrong_schema.schema = "litd.rpg.class_spec.bad".to_string();
-    assert_code(validate_class_spec(&wrong_schema), "LITD-RPG-STATS-INVALID-CONFIG");
+    assert_code(
+        validate_class_spec(&wrong_schema),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
 
     let mut dangling = invoker_class_spec();
-    dangling.leveled_abilities[0].specialization_id =
-        Some("spec.invoker.nonexistent".to_string());
-    assert_code(validate_class_spec(&dangling), "LITD-RPG-STATS-INVALID-CONFIG");
+    dangling.leveled_abilities[0].specialization_id = Some("spec.invoker.nonexistent".to_string());
+    assert_code(
+        validate_class_spec(&dangling),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
 
     let mut dangling_race = invoker_class_spec();
     dangling_race.race_access = ClassRaceAccess::Restricted {

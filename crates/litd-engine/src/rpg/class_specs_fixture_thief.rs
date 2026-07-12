@@ -210,7 +210,11 @@ fn thief_abilities() -> Vec<ClassLeveledAbility> {
     abilities.extend(p(19, "spec.thief.pickpocket", &["Eye of Avarice"]));
     abilities.extend(p(21, "spec.thief.pickpocket", &["Deft Touch"]));
     abilities.extend(p(23, "spec.thief.pickpocket", &["Cutpurse"]));
-    abilities.extend(p(25, "spec.thief.pickpocket", &["Appraise", "Combat Steal"]));
+    abilities.extend(p(
+        25,
+        "spec.thief.pickpocket",
+        &["Appraise", "Combat Steal"],
+    ));
     abilities.extend(p(26, "spec.thief.pickpocket", &["Warning Skill"]));
     abilities.extend(p(29, "spec.thief.pickpocket", &["Container Stealing"]));
     abilities.extend(p(33, "spec.thief.pickpocket", &["Acrobatics"]));

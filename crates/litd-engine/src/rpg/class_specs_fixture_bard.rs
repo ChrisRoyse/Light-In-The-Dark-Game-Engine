@@ -121,7 +121,14 @@ fn bard_abilities() -> Vec<ClassLeveledAbility> {
     a.extend(g(
         1,
         &[
-            "Dagger", "Mace", "Sword", "Staff", "Haggle", "Scrolls", "Talismans", "Recall",
+            "Dagger",
+            "Mace",
+            "Sword",
+            "Staff",
+            "Haggle",
+            "Scrolls",
+            "Talismans",
+            "Recall",
             "Sing",
         ],
     ));

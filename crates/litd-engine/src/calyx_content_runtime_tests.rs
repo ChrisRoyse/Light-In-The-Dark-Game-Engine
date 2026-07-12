@@ -5,7 +5,7 @@
 //! These unit tests pin the guard/error contracts: an empty request and a missing row must both
 //! error loudly with a structured code, never degrade to an empty-ok table.
 
-use std::path::PathBuf;
+use crate::test_temp::TestTempDir;
 
 use super::{CONTENT_RUNTIME_EMPTY_REQUEST, FrozenContentTable, load_frozen_content_for_sim};
 use crate::calyx_content::{EngineCalyxContentError, EngineCalyxContentStore, EngineContentKind};
@@ -15,10 +15,7 @@ fn empty_vault_store(label: &str) -> EngineCalyxContentStore {
     // A vault directory that does not exist yet: opening validates config only, and a read against
     // a non-existent vault resolves to a missing row (not an error at open time). No measurement
     // panel / ONNX is touched because these tests never write.
-    let vault_dir: PathBuf = std::env::temp_dir().join(format!(
-        "litd-issue1455-runtime-{label}-{}",
-        std::process::id()
-    ));
+    let vault_dir = TestTempDir::new(&format!("issue1455-runtime-{label}"));
     let database =
         EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
     EngineCalyxContentStore::new(database)

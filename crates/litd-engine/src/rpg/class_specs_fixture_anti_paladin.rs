@@ -77,10 +77,12 @@ pub(crate) fn anti_paladin_class_spec() -> ClassSpec {
             .map(str::to_string)
             .collect(),
         },
-        allowed_weapons: ["axe", "dagger", "flail", "mace", "polearm", "spear", "sword", "whip"]
-            .into_iter()
-            .map(|w| format!("weapon.{w}"))
-            .collect(),
+        allowed_weapons: [
+            "axe", "dagger", "flail", "mace", "polearm", "spear", "sword", "whip",
+        ]
+        .into_iter()
+        .map(|w| format!("weapon.{w}"))
+        .collect(),
         allowed_armor: vec![
             "armor.metal".to_string(),
             "armor.light".to_string(),
@@ -129,8 +131,20 @@ fn anti_paladin_abilities() -> Vec<ClassLeveledAbility> {
     a.extend(g(
         1,
         &[
-            "Axe", "Dagger", "Flail", "Mace", "Polearm", "Spear", "Sword", "Whip",
-            "Enhanced Damage", "Parry", "Scrolls", "Wands", "Recall", "Shield Block",
+            "Axe",
+            "Dagger",
+            "Flail",
+            "Mace",
+            "Polearm",
+            "Spear",
+            "Sword",
+            "Whip",
+            "Enhanced Damage",
+            "Parry",
+            "Scrolls",
+            "Wands",
+            "Recall",
+            "Shield Block",
         ],
     ));
     a.extend(g(3, &["Dirt Kicking"]));
