@@ -17,6 +17,17 @@ $gameEditorManifest = Join-Path $repoRoot "Cargo.toml"
 $calyxManifest = Join-Path $repoRoot "Calyx\Cargo.toml"
 $calyxRoot = Split-Path -Parent $calyxManifest
 
+# #1563: transient-vs-real discrimination + bounded retry for the `cargo check` step.
+# The heavy `cargo check --workspace --all-targets` step shares the warm target cache with
+# other agents; a concurrent aborted build can surface a bare exit=-1 (no diagnostics) that
+# must NOT read as a compile regression. This helper retries the transient signature and
+# fails a REAL compile error (diagnostics present) immediately. Dot-sourced (functions only).
+$cargoCheckRetryHelper = Join-Path $PSScriptRoot "gate-cargo-check-retry.ps1"
+if (-not (Test-Path -LiteralPath $cargoCheckRetryHelper -PathType Leaf)) {
+    throw "FORMAT_GATE_FAILED: helper not found: $cargoCheckRetryHelper"
+}
+. $cargoCheckRetryHelper
+
 if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
     throw "FORMAT_GATE_FAILED: cargo was not found on PATH"
 }
@@ -154,6 +165,8 @@ if (-not $FormatOnly) {
         Name = "gameeditor-all-targets"
         WorkingDirectory = $repoRoot
         Args = @("check", "--workspace", "--all-targets")
+        # #1563: route this step through the transient-vs-real retry helper (below).
+        TransientRetry = $true
     }
 }
 
@@ -161,7 +174,14 @@ Write-Host "FORMAT_GATE_SOURCE_OF_TRUTH manifests=$gameEditorManifest,$calyxMani
 Write-Host "FORMAT_GATE_CALYX_PACKAGES count=$($calyxPackages.Count) names=$($calyxPackages -join ',')"
 
 foreach ($step in $steps) {
-    Invoke-CargoFormatStep -Name $step.Name -WorkingDirectory $step.WorkingDirectory -Args $step.Args
+    $isTransientRetry = ($step.PSObject.Properties.Name -contains 'TransientRetry') -and $step.TransientRetry
+    if ($isTransientRetry) {
+        # #1563: capture output, discriminate a real compile error (diagnostics -> fail
+        # immediately) from a transient abort (no diagnostics -> bounded retry).
+        Invoke-CargoCheckStepWithRetry -Name $step.Name -WorkingDirectory $step.WorkingDirectory -CargoArgs $step.Args
+    } else {
+        Invoke-CargoFormatStep -Name $step.Name -WorkingDirectory $step.WorkingDirectory -Args $step.Args
+    }
 }
 
 $totalSteps = $steps.Count
