@@ -56,6 +56,10 @@ fn easu_set(dir: &mut [f32; 2], len: &mut f32, pp: [f32; 2], w: f32, l: [f32; 5]
 }
 
 /// Lanczos(2)-approximation window applied to one colour tap.
+// Mirrors AMD `FsrEasuTapF`: accumulator, weight, offset, edge direction,
+// anisotropic length, lobe, clip, and colour are all distinct inputs to the
+// kernel; the arity lint does not improve this faithful port.
+#[allow(clippy::too_many_arguments)]
 fn easu_tap(
     ac: &mut [f32; 3],
     aw: &mut f32,

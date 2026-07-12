@@ -92,6 +92,10 @@ pub fn object_motion_vector(
 /// current joint palettes, then project both through the matching
 /// view-projection. Without a distinct previous pose a rigged mover ghosts, so
 /// this is the skinned equivalent of `object_motion_vector`.
+// A skinned motion vector inherently needs both poses (bind vertex, joints,
+// weights), both joint palettes, and both view-projections -- there is no
+// smaller faithful signature, so the arity lint does not apply here.
+#[allow(clippy::too_many_arguments)]
 pub fn skinned_motion_vector(
     bind_position: crate::math::Vec3,
     joints: [usize; 4],
