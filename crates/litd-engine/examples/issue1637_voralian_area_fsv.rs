@@ -230,6 +230,9 @@ fn voralian_area_spec() -> AreaSpec {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
+    // Wall-clock fail-fast: self-abort loud if any blocking op wedges (#1712).
+    let _deadline =
+        litd_engine::fsv_deadline::FsvDeadlineGuard::install("issue1637_voralian_area_fsv");
     let run = begin_issue_run("issue1637_voralian_area_spec")?;
     let spec = voralian_area_spec();
     let readback = area_spec_readback(&spec)?;

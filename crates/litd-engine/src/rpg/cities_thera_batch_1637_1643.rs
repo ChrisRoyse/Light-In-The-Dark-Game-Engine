@@ -25,3 +25,17 @@ mod rpg_cities_thera_fixture_voralian;
 mod rpg_cities_thera_tests_g1;
 #[path = "cities_thera_tests_g2.rs"]
 mod rpg_cities_thera_tests_g2;
+
+/// Every AreaSpec authored by the #1637-1643 city batch (7 cities), for the
+/// full-corpus registry (#1704).
+pub(crate) fn all_city_area_specs() -> Vec<litd_engine::rpg::AreaSpec> {
+    vec![
+        rpg_cities_thera_fixture_voralian::voralian_area_spec(),
+        rpg_cities_thera_fixture_hamsah::hamsah_area_spec(),
+        rpg_cities_thera_fixture_udgaard::udgaard_area_spec(),
+        rpg_cities_thera_fixture_seantryn::seantryn_area_spec(),
+        rpg_cities_thera_fixture_arkham::arkham_area_spec(),
+        rpg_cities_thera_fixture_tirtalath::tir_talath_area_spec(),
+        rpg_cities_thera_fixture_darsylon::darsylon_area_spec(),
+    ]
+}

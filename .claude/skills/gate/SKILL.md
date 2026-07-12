@@ -28,7 +28,7 @@ pre-commit path. Steps 3 and 11 run ONLY in full mode (skipped by `-FormatOnly`)
 
 | # | Step | What it enforces |
 |---|------|------------------|
-| 1 | `cargo fmt -- --check` (GameEditor ws) | rustfmt-clean |
+| 1 | `cargo fmt -p <pkg> -- --check` (each GameEditor pkg) | rustfmt-clean (per-package; #1720 avoids the deep-worktree os error 206) |
 | 2 | `cargo fmt -p <pkg> -- --check` (each Calyx pkg) | rustfmt-clean |
 | 3 | `cargo check --workspace --all-targets` | compiles (full mode only; via retry helper) |
 | 4 | line-count-ratchet | no .rs file >=500 lines (#1466/#800 sec.6) |
@@ -44,7 +44,7 @@ pre-commit path. Steps 3 and 11 run ONLY in full mode (skipped by `-FormatOnly`)
 
 | Message | Fix |
 |---------|-----|
-| `FORMAT_GATE_FAILED: step=gameeditor-workspace` / `step=calyx-package:*` | `pwsh -File scripts/check-format.ps1 -Write` (runs cargo fmt), then re-stage |
+| `FORMAT_GATE_FAILED: step=gameeditor-package:*` / `step=calyx-package:*` | `pwsh -File scripts/check-format.ps1 -Write` (runs cargo fmt), then re-stage |
 | `FORMAT_GATE_FAILED: step=gameeditor-all-targets` with `error[...]`/`could not compile` | real compile error -- fix the code shown in diagnostics |
 | same step, exit!=0 but NO diagnostics | transient target-lock; auto-retried. If it persists, a hung cargo/rustc holds `target\.cargo-lock` -- kill it, re-run |
 | `LINE_COUNT_GATE_FAILED` -- `NEW` | file reached >=500 lines: split into cohesive submodules (keep tests in a `_tests.rs`). Do NOT line-shave to 499 |

@@ -30,3 +30,12 @@ mod towns_thera_tests_persist;
 mod towns_thera_tests_readback;
 #[path = "towns_thera_tests_registry.rs"]
 mod towns_thera_tests_registry;
+
+/// Every AreaSpec authored by the #1644-1647 town batch (27 places), for the
+/// full-corpus registry (#1704).
+pub(crate) fn all_town_area_specs() -> Vec<litd_engine::rpg::AreaSpec> {
+    towns_thera_support::all_town_specs()
+        .into_iter()
+        .map(|(spec, _)| spec)
+        .collect()
+}
