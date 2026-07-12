@@ -4,6 +4,32 @@ use litd_editor::asset_scene::{EditorAssetSceneReport, EditorWorldMapReport};
 use super::main_editor_frame::{fixed_panel, panel_width};
 use super::*;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct MinimapLayerVisibility {
+    pub(super) areas: bool,
+    pub(super) markers: bool,
+    pub(super) rings: bool,
+}
+
+impl Default for MinimapLayerVisibility {
+    fn default() -> Self {
+        Self {
+            areas: true,
+            markers: true,
+            rings: true,
+        }
+    }
+}
+
+impl MinimapLayerVisibility {
+    pub(super) fn summary(self) -> String {
+        format!(
+            "areas={};markers={};rings={}",
+            self.areas, self.markers, self.rings
+        )
+    }
+}
+
 #[derive(Debug, Clone)]
 pub(super) struct EditorMinimapModel {
     source_id: String,

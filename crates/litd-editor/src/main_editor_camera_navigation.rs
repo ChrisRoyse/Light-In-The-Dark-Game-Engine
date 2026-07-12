@@ -9,6 +9,40 @@ use super::main_editor_commands::{restore_bookmark_command_id, save_bookmark_com
 use super::main_editor_frame::panel_width;
 use super::*;
 
+impl EditorShellRuntime {
+    pub(super) fn apply_world_view_camera_control(
+        &mut self,
+        input: WorldViewCameraControlInput,
+    ) -> Result<bool, EngineError> {
+        if !input.has_motion() {
+            return Ok(false);
+        }
+        let before = self.plan.viewport.camera;
+        let next = apply_shell_camera_control(before, self.plan.viewport.world_bounds, input)?;
+        if next == before {
+            return Ok(false);
+        }
+        self.plan.viewport.camera = next;
+        self.plan.validate()?;
+        self.shell_state.save_plan(&self.plan)?;
+        Ok(true)
+    }
+
+    pub(super) fn set_world_view_camera_target_xz(
+        &mut self,
+        target_xz: [f32; 2],
+    ) -> Result<(), EngineError> {
+        let next = shell_set_world_view_camera_target_xz(
+            self.plan.viewport.camera,
+            self.plan.viewport.world_bounds,
+            target_xz,
+        )?;
+        self.plan.viewport.camera = next;
+        self.plan.validate()?;
+        self.shell_state.save_plan(&self.plan)
+    }
+}
+
 const FRAME_SELECTED_RADIUS: f32 = 24.0;
 const NAV_ORBIT_STEP_PX: f32 = 120.0;
 const NAV_PAN_STEP_PX: f32 = 96.0;

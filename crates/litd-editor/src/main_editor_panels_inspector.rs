@@ -15,6 +15,16 @@ use super::super::main_editor_frame::panel_width;
 use super::super::*;
 use crate::main_editor_assets::draw_asset_icon;
 
+impl PlacementMode {
+    fn label(self) -> &'static str {
+        match self {
+            Self::RandomRotation => "Random Rotation",
+            Self::AlignToNormal => "Align To Normal",
+            Self::GridSnap => "Grid Snap",
+        }
+    }
+}
+
 impl EditorShellRuntime {
     pub(super) fn inspector_contents(&mut self, ui: &mut egui::Ui, docked: bool) {
         let compact = panel_width(ui) < 260.0;

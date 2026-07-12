@@ -25,6 +25,15 @@ use super::{
     mcp_harness_tools_visual::validate_screenshot_diff_record,
 };
 
+#[path = "mcp_harness_tools_store_aster.rs"]
+mod aster;
+#[path = "mcp_harness_tools_store_validation.rs"]
+mod validation;
+
+pub use aster::read_mcp_harness_aster_ledger;
+use aster::write_aster_ledger;
+pub use validation::{validate_mcp_harness_ledger, validate_mcp_harness_state};
+
 pub const MCP_HARNESS_STATE_SCHEMA: &str = "litd.mcp.agent_harness.state.v9";
 pub const MCP_HARNESS_LEDGER_SCHEMA: &str = "litd.mcp.agent_harness.ledger.v9";
 
@@ -222,9 +231,6 @@ pub fn write_mcp_harness_ledger(
         state_fingerprint: state_readback.state_fingerprint.clone(),
         transcript_turns,
     };
-    // Append to the existing ledger instead of overwriting it (#1521, same fix as #1490):
-    // read the current records from the latest-ledger row, reject a ledger_id mismatch,
-    // push the new record, rebuild. Both Aster stores then persist the full history.
     let mut records = match read_calyx_json_bytes(&harness_ledger_spec(path))
         .map_err(|error| store_error("ledger.read", error))?
     {
@@ -316,187 +322,6 @@ pub fn read_mcp_harness_ledger(
     })
 }
 
-pub fn read_mcp_harness_aster_ledger(
-    aster_dir: impl AsRef<Path>,
-    ledger_id: &str,
-) -> Result<Option<HarnessAsterReadback>, EngineError> {
-    validate_token("ledger_id", ledger_id)?;
-    let aster_dir = aster_dir.as_ref();
-    if !aster_dir.exists() {
-        return Ok(None);
-    }
-    let vault = open_aster(aster_dir)?;
-    let column = PlainColumn::new(&vault, HARNESS_ASTER_COLLECTION)
-        .map_err(|error| store_error("aster.column", error))?;
-    let seq = vault.latest_seq();
-    let row = ledger_row(ledger_id);
-    let Some(bytes) = column
-        .get(seq, &row, HARNESS_LEDGER_COLUMN)
-        .map_err(|error| store_error("aster.get", error))?
-    else {
-        return Ok(None);
-    };
-    let raw = vault
-        .scan_cf_at(seq, ColumnFamily::Graph)
-        .map_err(|error| store_error("aster.graph_scan", error))?;
-    Ok(Some(HarnessAsterReadback {
-        seq,
-        graph_rows: raw.len(),
-        cell_key: "loaded".to_string(),
-        index_key: "loaded".to_string(),
-        sha256: sha256_hex(&bytes),
-        bytes: bytes.len() as u64,
-    }))
-}
-
-pub fn validate_mcp_harness_state(state: &McpHarnessState) -> Result<(), EngineError> {
-    if state.schema != MCP_HARNESS_STATE_SCHEMA
-        || state.issue != 1178
-        || state.state_id.trim().is_empty()
-        || state.source_of_truth.trim().is_empty()
-        || state.events.len() != state.update_count as usize
-    {
-        return Err(store_error(
-            "state",
-            "schema, issue, identity, or event count is invalid",
-        ));
-    }
-    for signal in &state.calyx_signals {
-        validate_calyx_signals_record(signal)?;
-    }
-    for run in &state.runs {
-        validate_run_record(run)?;
-    }
-    for batch in &state.sandbox_batches {
-        validate_sandbox_batch_record(batch)?;
-    }
-    for assertion in &state.assertions {
-        validate_assertion_verdict(assertion)?;
-    }
-    for oracle in &state.oracle_runs {
-        validate_oracle_run_record(oracle)?;
-    }
-    for bot_run in &state.bot_runs {
-        validate_bot_drive_record(bot_run)?;
-    }
-    for diff in &state.screenshot_diffs {
-        validate_screenshot_diff_record(diff)?;
-    }
-    for event in &state.events {
-        validate_feedback_stream(&event.feedback)?;
-    }
-    Ok(())
-}
-
-fn validate_assertion_verdict(verdict: &HarnessAssertionVerdict) -> Result<(), EngineError> {
-    if verdict.verdict_id.trim().is_empty()
-        || verdict.run_id.trim().is_empty()
-        || verdict.check_count != verdict.checks.len()
-        || verdict.passed_count + verdict.failed_count != verdict.check_count
-    {
-        return Err(store_error(
-            "assertions",
-            "assertion verdict identity or counts are invalid",
-        ));
-    }
-    let expected = if verdict.failed_count == 0 {
-        "passed"
-    } else {
-        "failed"
-    };
-    if verdict.verdict != expected {
-        return Err(store_error(
-            "assertions",
-            "assertion verdict status is invalid",
-        ));
-    }
-    for check in &verdict.checks {
-        if check.assertion_id.trim().is_empty()
-            || check.expected.trim().is_empty()
-            || check.actual.trim().is_empty()
-            || check.reason.trim().is_empty()
-        {
-            return Err(store_error(
-                "assertions.check",
-                "assertion check details are invalid",
-            ));
-        }
-    }
-    Ok(())
-}
-
-pub fn validate_mcp_harness_ledger(ledger: &McpHarnessLedger) -> Result<(), EngineError> {
-    if ledger.schema != MCP_HARNESS_LEDGER_SCHEMA
-        || ledger.issue != 1178
-        || !crate::row_safe_ledger_id::is_row_safe_ledger_id(&ledger.ledger_id)
-        || ledger.record_count != ledger.records.len()
-        || ledger.records.is_empty()
-    {
-        return Err(store_error(
-            "ledger",
-            "schema, issue, and count are invalid",
-        ));
-    }
-    for record in &ledger.records {
-        if record.state_sha256.len() != 64
-            || record.state_bytes == 0
-            || record.state_fingerprint.trim().is_empty()
-            || record.event.affected_ids.is_empty()
-        {
-            return Err(store_error("record", "required record fields are invalid"));
-        }
-        validate_feedback_stream(&record.event.feedback)?;
-    }
-    Ok(())
-}
-
-fn write_aster_ledger(
-    dir: &Path,
-    ledger_id: &str,
-    bytes: &[u8],
-) -> Result<HarnessAsterReadback, EngineError> {
-    let vault = open_aster(dir)?;
-    let column = PlainColumn::new(&vault, HARNESS_ASTER_COLLECTION)
-        .map_err(|error| store_error("aster.column", error))?;
-    let row = ledger_row(ledger_id);
-    let commit = column
-        .put(&row, HARNESS_LEDGER_COLUMN, bytes)
-        .map_err(|error| store_error("aster.put", error))?;
-    let value = column
-        .get(commit.seq, &row, HARNESS_LEDGER_COLUMN)
-        .map_err(|error| store_error("aster.get", error))?
-        .ok_or_else(|| store_error("aster.get", "ledger missing immediately after put"))?;
-    if value != bytes {
-        return Err(store_error(
-            "aster.readback",
-            "ledger bytes differed after put",
-        ));
-    }
-    let raw = vault
-        .scan_cf_at(commit.seq, ColumnFamily::Graph)
-        .map_err(|error| store_error("aster.graph_scan", error))?;
-    let cell_ok = raw
-        .iter()
-        .any(|(key, value)| key == &commit.cell_key && value.as_slice() == bytes);
-    let index_ok = raw
-        .iter()
-        .any(|(key, value)| key == &commit.index_key && value.as_slice() == bytes);
-    if !cell_ok || !index_ok {
-        return Err(store_error(
-            "aster.graph_cf",
-            "Aster Graph CF did not contain both harness ledger rows",
-        ));
-    }
-    Ok(HarnessAsterReadback {
-        seq: commit.seq,
-        graph_rows: raw.len(),
-        cell_key: hex_preview(&commit.cell_key),
-        index_key: hex_preview(&commit.index_key),
-        sha256: sha256_hex(bytes),
-        bytes: bytes.len() as u64,
-    })
-}
-
 fn readback_from_state(
     path: &Path,
     bytes: u64,
@@ -523,23 +348,6 @@ fn serialize<T: Serialize>(value: &T, format: &'static str) -> Result<Vec<u8>, E
         format,
         reason: format!("serialize harness artifact: {error}"),
     })
-}
-
-fn open_aster(dir: &Path) -> Result<AsterVault<SystemClock>, EngineError> {
-    let vault_id = HARNESS_VAULT_ID
-        .parse::<VaultId>()
-        .map_err(|error| store_error("aster.vault_id", error))?;
-    AsterVault::open(
-        dir,
-        vault_id,
-        HARNESS_VAULT_PURPOSE.to_vec(),
-        Default::default(),
-    )
-    .map_err(|error| store_error("aster.open", error))
-}
-
-fn ledger_row(ledger_id: &str) -> Vec<u8> {
-    format!("{HARNESS_ROW_PREFIX}{ledger_id}").into_bytes()
 }
 
 fn validate_path(field: &str, path: &Path) -> Result<(), EngineError> {
@@ -586,13 +394,4 @@ fn store_error(field: impl Into<String>, reason: impl ToString) -> EngineError {
         field: format!("editor.mcp_harness_tools.store.{}", field.into()),
         reason: reason.to_string(),
     }
-}
-
-fn hex_preview(bytes: &[u8]) -> String {
-    bytes
-        .iter()
-        .take(18)
-        .map(|byte| format!("{byte:02x}"))
-        .collect::<Vec<_>>()
-        .join("")
 }

@@ -7,9 +7,8 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
 use crate::{
-    history::stable_fingerprint,
-    mcp_harness_tools::build_project_headless_playtest_verdict,
-    mcp_tools::{McpDomainTool, default_mcp_domain_toolset_manifest},
+    history::stable_fingerprint, mcp_harness_tools::build_project_headless_playtest_verdict,
+    mcp_tools::McpDomainTool,
 };
 
 use self::mcp_project_tools_store::{
@@ -36,6 +35,12 @@ mod mcp_project_tools_moderation;
 mod mcp_project_tools_multiplayer;
 #[path = "mcp_project_tools_publish.rs"]
 mod mcp_project_tools_publish;
+#[path = "mcp_project_tools_readback.rs"]
+mod mcp_project_tools_readback;
+#[path = "mcp_project_tools_record.rs"]
+mod mcp_project_tools_record;
+#[path = "mcp_project_tools_route.rs"]
+mod mcp_project_tools_route;
 #[path = "mcp_project_tools_server_browser.rs"]
 mod mcp_project_tools_server_browser;
 #[path = "mcp_project_tools_social.rs"]
@@ -103,6 +108,9 @@ pub use mcp_project_tools_multiplayer::{
     MultiplayerTransport, PartyRecord, ServerAuthorityMode, read_multiplayer_session_state,
 };
 use mcp_project_tools_publish::{package_project, publish_litdgame};
+use mcp_project_tools_readback::{call_readback, validate_mutating_route, write_state_and_ledger};
+use mcp_project_tools_record::project_record;
+use mcp_project_tools_route::project_route;
 use mcp_project_tools_server_browser::manage_server_browser;
 pub use mcp_project_tools_server_browser::{
     SERVER_BROWSER_STATE_SCHEMA, SERVER_BROWSER_TOOL, ServerBrowserAction,
@@ -382,117 +390,6 @@ fn read_project(
         state_readback,
         ledger_readback: None,
     })
-}
-
-/// Write the local authoritative project state and then its audit-ledger record,
-/// returning both readbacks. The ledger record embeds the state's sha256, so state
-/// is necessarily committed before the ledger. Split out of `write_with_ledger` so
-/// the publish path can interleave a later store write (the outward-facing ecosystem
-/// catalog) that must commit LAST — see `publish_litdgame` (#1490).
-#[allow(clippy::too_many_arguments)]
-pub(super) fn write_state_and_ledger(
-    route: &McpDomainTool,
-    state_path: &str,
-    ledger_path: &str,
-    ledger_id: &str,
-    request_id: &str,
-    requested_by: &str,
-    action_summary: &str,
-    affected_ids: Vec<String>,
-    state: mcp_project_tools_store::McpProjectState,
-) -> Result<(McpProjectStateReadback, McpProjectToolLedgerReadback), EngineError> {
-    let state_readback = write_mcp_project_state(state_path, &state)?;
-    let ledger_record = McpProjectToolRecord {
-        request_id: request_id.to_string(),
-        requested_by: requested_by.to_string(),
-        tool_name: route.tool_name.clone(),
-        operation_id: route.operation_id.clone(),
-        state_path: state_readback.path.clone(),
-        state_sha256: state_readback.sha256.clone(),
-        state_bytes: state_readback.bytes,
-        action_summary: action_summary.to_string(),
-        affected_ids,
-        project_count: state_readback.project_count,
-        playtest_count: state_readback.playtest_count,
-        package_count: state_readback.package_count,
-        published_count: state_readback.published_count,
-    };
-    let ledger_readback = write_mcp_project_tool_ledger(ledger_path, ledger_id, ledger_record)?;
-    Ok((state_readback, ledger_readback))
-}
-
-fn project_record(project: &LitdWorldProject, path: &Path) -> ProjectLifecycleRecord {
-    ProjectLifecycleRecord {
-        project_id: project.project_id.clone(),
-        title: project.title.clone(),
-        version: project.version.clone(),
-        tags: project.tags.clone(),
-        project_path: path.display().to_string(),
-        document_fingerprint: project.document_fingerprint.clone(),
-        revision_id: project.document.revision_id.clone(),
-        object_count: project.document.objects.len(),
-        unit_count: project
-            .document
-            .objects
-            .values()
-            .filter(|object| object.kind == "Unit")
-            .count(),
-        snapshot_label: project.snapshot_label.clone(),
-    }
-}
-
-pub(super) fn call_readback(
-    route: &McpDomainTool,
-    source_of_truth: &str,
-    result: Value,
-    state_readback: McpProjectStateReadback,
-    ledger_readback: Option<McpProjectToolLedgerReadback>,
-) -> McpProjectToolCallReadback {
-    McpProjectToolCallReadback {
-        tool_name: route.tool_name.clone(),
-        operation_id: route.operation_id.clone(),
-        source_of_truth: source_of_truth.to_string(),
-        result,
-        state_readback,
-        ledger_readback,
-    }
-}
-
-fn project_route(tool_name: &str) -> Result<McpDomainTool, EngineError> {
-    let manifest = default_mcp_domain_toolset_manifest()?;
-    let domain = manifest
-        .domains
-        .into_iter()
-        .find(|domain| domain.domain_id == "project_playtest")
-        .ok_or_else(|| invalid_mcp_project("domain", "missing project_playtest domain"))?;
-    domain
-        .tools
-        .into_iter()
-        .find(|tool| tool.tool_name == tool_name)
-        .ok_or_else(|| {
-            invalid_mcp_project(
-                "tool_name",
-                format!("{tool_name} is not registered in project_playtest"),
-            )
-        })
-}
-
-pub(super) fn validate_mutating_route(
-    route: &McpDomainTool,
-    readback_tool_name: &str,
-) -> Result<(), EngineError> {
-    if !route.mutates_state
-        || !route.requires_lowering
-        || !route.requires_ward
-        || !route.records_ledger
-        || route.fsv_readback_tool_name != readback_tool_name
-    {
-        return Err(invalid_mcp_project(
-            "route",
-            format!("{} is not a guarded project route", route.tool_name),
-        ));
-    }
-    Ok(())
 }
 
 pub(super) fn parse_args<T: DeserializeOwned>(

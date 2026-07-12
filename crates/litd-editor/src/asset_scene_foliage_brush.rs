@@ -457,59 +457,9 @@ fn point_in_brush(xz: [f32; 2], center_xz: [f32; 2], radius: f32) -> bool {
     dx * dx + dz * dz <= radius * radius
 }
 
-fn default_brush_state_path() -> PathBuf {
-    workspace_root()
-        .join("tmp")
-        .join("litd-editor-foliage-brush-aster")
-}
-
-fn brush_spec(path: &Path) -> CalyxJsonStoreSpec<'_> {
-    CalyxJsonStoreSpec {
-        vault_dir: path,
-        vault_id: BRUSH_VAULT_ID,
-        purpose: BRUSH_VAULT_PURPOSE,
-        collection: BRUSH_COLLECTION,
-        row_key: BRUSH_ROW_KEY,
-        column: BRUSH_COLUMN,
-    }
-}
-
-fn absolute_or_workspace_relative(path: PathBuf) -> PathBuf {
-    if path.is_absolute() {
-        path
-    } else {
-        workspace_root().join(path)
-    }
-}
-
-fn relative_to_workspace(path: &Path) -> String {
-    path.strip_prefix(workspace_root())
-        .map(|relative| relative.display().to_string())
-        .unwrap_or_else(|_| path.display().to_string())
-        .replace('\\', "/")
-}
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(2)
-        .expect("litd-editor must live under the workspace crates directory")
-        .to_path_buf()
-}
-
-fn persistence_error(field: &'static str, reason: String) -> EngineError {
-    EngineError::UiRenderInvalidConfig {
-        field: format!("editor.asset_scene.foliage_brush.io.{field}"),
-        reason,
-    }
-}
-
-fn brush_error<T>(field: impl Into<String>, reason: impl Into<String>) -> Result<T, EngineError> {
-    Err(EngineError::UiRenderInvalidConfig {
-        field: format!("editor.asset_scene.foliage_brush.{}", field.into()),
-        reason: reason.into(),
-    })
-}
+#[path = "asset_scene_foliage_brush_support.rs"]
+mod foliage_brush_support;
+use foliage_brush_support::*;
 
 #[cfg(test)]
 #[path = "asset_scene_foliage_brush_tests.rs"]

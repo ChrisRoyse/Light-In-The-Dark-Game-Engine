@@ -2,19 +2,8 @@
 # #800 sec.6 <500-line doctrine). Format: <repo-relative-path>\t<current_line_count>. The gate
 # (scripts/check-line-count.ps1) fails if a NON-listed file reaches 500 lines, or a LISTED file
 # GROWS beyond its recorded count. When a listed file is split below 500, DELETE its row to lock
-# the win in (it can then never regress). Goal: shrink this file to empty (#1466 accept gate).
-crates/litd-editor/examples/editor_asset_import_issue735_fsv.rs	527
-crates/litd-editor/src/asset_scene_foliage_brush.rs	516
-crates/litd-editor/src/asset_scene_foliage_config.rs	515
-crates/litd-editor/src/main_editor_ai_coauthor.rs	511
-crates/litd-editor/src/main_editor_ui_tests.rs	510
-crates/litd-editor/src/main_editor_ui.rs	620
-crates/litd-editor/src/mcp_harness_tools_store.rs	598
-crates/litd-editor/src/mcp_harness_tools.rs	507
-crates/litd-editor/src/mcp_project_delivery_tests.rs	500
-crates/litd-editor/src/mcp_project_moderation_validation.rs	513
-crates/litd-editor/src/mcp_project_tools.rs	535
-crates/litd-engine/examples/issue1061_undeath_fsv.rs	533
-crates/litd-engine/examples/issue1064_withering_raid_path_fsv.rs	502
+# the win in (it can then never regress). Goal: shrink this file to empty except for documented
+# indivisible syntax exceptions (#1466 accept gate).
+# EngineError is one public 130-variant enum. Rust cannot split one enum across modules; changing
+# its shape would break the public API and hundreds of exhaustive variant call sites.
 crates/litd-engine/src/error.rs	517
-crates/litd-game/src/runtime_host.rs	510

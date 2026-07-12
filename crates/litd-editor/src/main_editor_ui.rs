@@ -29,6 +29,8 @@ mod main_editor_ai_coauthor;
 mod main_editor_asset_drop;
 #[path = "main_editor_asset_entries.rs"]
 mod main_editor_asset_entries;
+#[path = "main_editor_asset_runtime.rs"]
+mod main_editor_asset_runtime;
 #[path = "main_editor_build.rs"]
 mod main_editor_build;
 #[path = "main_editor_camera_navigation.rs"]
@@ -91,6 +93,7 @@ mod main_editor_world_layers;
 
 use main_editor_ai_coauthor::AiCoAuthorRuntime;
 use main_editor_asset_entries::{AssetEntry, build_runtime_asset_entries};
+use main_editor_asset_runtime::initialize_asset_runtime;
 // validate_pixels_per_point is consumed by the (cfg(not(test))) egui renderer; the
 // re-export is unused only in the test build, so silence the test-only warning.
 #[cfg_attr(test, allow(unused_imports))]
@@ -98,7 +101,8 @@ pub use main_editor_evidence::{logical_surface_size_from_physical, validate_pixe
 pub use main_editor_evidence_model::EditorShellRuntimeEvidence;
 use main_editor_foliage_authoring::FoliageBrushUiState;
 use main_editor_intelligence::EditorIntelligenceUiRuntime;
-use main_editor_minimap::EditorMinimapModel;
+use main_editor_minimap::{EditorMinimapModel, MinimapLayerVisibility};
+use main_editor_panels::PlacementMode;
 use main_editor_persistence::ShellStateStore;
 pub use main_editor_shell_stats::format_shell_stats;
 #[cfg(test)]
@@ -218,33 +222,6 @@ pub struct EditorShellRuntime {
     // mark_trigger_editor_dirty on any trigger-graph mutation.
     trigger_editor_generation: u64,
     trigger_editor_ron_cache: litd_editor::trigger_graph_ron_cache::TriggerGraphRonBytesCache,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum PlacementMode {
-    RandomRotation,
-    AlignToNormal,
-    GridSnap,
-}
-
-struct AssetRuntimeInit {
-    selected_asset: usize,
-    asset_entries: Vec<AssetEntry>,
-    asset_vault_record_count: usize,
-    asset_vault_usable_record_count: usize,
-    asset_vault_sources: String,
-    asset_vault_record_types: String,
-    asset_vault_asset_types: String,
-    asset_vault_licenses: String,
-    asset_vault_semantic_role_counts: String,
-    asset_vault_semantic_profile_count: usize,
-    asset_vault_semantic_classified_profile_count: usize,
-    asset_vault_semantic_unclassified_profile_count: usize,
-    asset_vault_semantic_tag_count: usize,
-    asset_vault_download_bytes_on_disk: u64,
-    asset_vault_extraction_bytes_on_disk: u64,
-    asset_vault_issue1242_p0_status: &'static str,
-    asset_vault_manifests: String,
 }
 
 impl EditorShellRuntime {
@@ -446,160 +423,6 @@ impl EditorShellRuntime {
             pitch_degrees: camera.pitch_degrees,
         }
     }
-
-    pub(super) fn apply_world_view_camera_control(
-        &mut self,
-        input: WorldViewCameraControlInput,
-    ) -> Result<bool, EngineError> {
-        if !input.has_motion() {
-            return Ok(false);
-        }
-        let before = self.plan.viewport.camera;
-        let next = apply_shell_camera_control(before, self.plan.viewport.world_bounds, input)?;
-        if next == before {
-            return Ok(false);
-        }
-        self.plan.viewport.camera = next;
-        self.plan.validate()?;
-        self.shell_state.save_plan(&self.plan)?;
-        Ok(true)
-    }
-
-    pub(super) fn set_world_view_camera_target_xz(
-        &mut self,
-        target_xz: [f32; 2],
-    ) -> Result<(), EngineError> {
-        let next = shell_set_world_view_camera_target_xz(
-            self.plan.viewport.camera,
-            self.plan.viewport.world_bounds,
-            target_xz,
-        )?;
-        self.plan.viewport.camera = next;
-        self.plan.validate()?;
-        self.shell_state.save_plan(&self.plan)
-    }
-
-    fn inspector_docked(&self) -> bool {
-        self.plan
-            .panel(DockPanelKind::RightInspector)
-            .map(|panel| panel.docked)
-            .unwrap_or(false)
-    }
-
-    fn panel_rect(&self, kind: DockPanelKind) -> Option<UiRect> {
-        self.plan.panel(kind).map(|panel| panel.rect_px)
-    }
-
-    fn operational_control_count(&self) -> u32 {
-        7 + self.plan.mode_tabs.len() as u32
-            + self.plan.active_inspector.primary_controls.len() as u32
-    }
-
-    fn selected_asset_entry(&self) -> Option<&AssetEntry> {
-        if self.asset_entries.is_empty() {
-            None
-        } else {
-            Some(&self.asset_entries[self.selected_asset.min(self.asset_entries.len() - 1)])
-        }
-    }
-}
-
-fn initialize_asset_runtime(plan: &EditorShellPlan) -> Result<AssetRuntimeInit, EngineError> {
-    if matches!(plan.active_mode, EditorMode::Objects | EditorMode::Triggers) {
-        let deferred_reason = match plan.active_mode {
-            EditorMode::Objects => "not_loaded_for_objects_mode",
-            EditorMode::Triggers => "not_loaded_for_triggers_mode",
-            _ => unreachable!(),
-        };
-        info!(
-            mode = ?plan.active_mode,
-            "editor shell runtime deferring asset vault catalog for mode"
-        );
-        return Ok(AssetRuntimeInit {
-            selected_asset: 0,
-            asset_entries: Vec::new(),
-            asset_vault_record_count: 0,
-            asset_vault_usable_record_count: 0,
-            asset_vault_sources: deferred_reason.to_string(),
-            asset_vault_record_types: deferred_reason.to_string(),
-            asset_vault_asset_types: deferred_reason.to_string(),
-            asset_vault_licenses: deferred_reason.to_string(),
-            asset_vault_semantic_role_counts: deferred_reason.to_string(),
-            asset_vault_semantic_profile_count: 0,
-            asset_vault_semantic_classified_profile_count: 0,
-            asset_vault_semantic_unclassified_profile_count: 0,
-            asset_vault_semantic_tag_count: 0,
-            asset_vault_download_bytes_on_disk: 0,
-            asset_vault_extraction_bytes_on_disk: 0,
-            asset_vault_issue1242_p0_status: deferred_reason,
-            asset_vault_manifests: deferred_reason.to_string(),
-        });
-    }
-
-    info!("editor shell runtime loading asset vault catalog");
-    let asset_vault = AssetVaultCatalog::load_default_cached()?;
-    info!("editor shell runtime summarizing asset vault catalog");
-    let asset_vault_coverage = asset_vault.coverage_summary()?;
-    let asset_entries = build_runtime_asset_entries(&asset_vault)?;
-    let selected_asset =
-        main_editor_asset_entries::default_model_preview_asset_index(&asset_entries)?;
-    Ok(AssetRuntimeInit {
-        selected_asset,
-        asset_entries,
-        asset_vault_record_count: asset_vault.record_count(),
-        asset_vault_usable_record_count: asset_vault.usable_record_count(),
-        asset_vault_sources: asset_vault.download_source_summary_line(),
-        asset_vault_record_types: asset_vault_coverage.record_types,
-        asset_vault_asset_types: asset_vault_coverage.asset_types,
-        asset_vault_licenses: asset_vault_coverage.licenses,
-        asset_vault_semantic_role_counts: asset_vault_coverage.semantic_role_counts,
-        asset_vault_semantic_profile_count: asset_vault_coverage.semantic_profile_count,
-        asset_vault_semantic_classified_profile_count: asset_vault_coverage
-            .semantic_classified_profile_count,
-        asset_vault_semantic_unclassified_profile_count: asset_vault_coverage
-            .semantic_unclassified_profile_count,
-        asset_vault_semantic_tag_count: asset_vault_coverage.semantic_tag_count,
-        asset_vault_download_bytes_on_disk: asset_vault_coverage.download_bytes_on_disk,
-        asset_vault_extraction_bytes_on_disk: asset_vault_coverage.extraction_bytes_on_disk,
-        asset_vault_issue1242_p0_status: asset_vault_coverage.issue1242_p0_status,
-        asset_vault_manifests: asset_vault.manifest_summary_line(),
-    })
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct MinimapLayerVisibility {
-    areas: bool,
-    markers: bool,
-    rings: bool,
-}
-
-impl Default for MinimapLayerVisibility {
-    fn default() -> Self {
-        Self {
-            areas: true,
-            markers: true,
-            rings: true,
-        }
-    }
-}
-
-impl MinimapLayerVisibility {
-    fn summary(self) -> String {
-        format!(
-            "areas={};markers={};rings={}",
-            self.areas, self.markers, self.rings
-        )
-    }
-}
-
-impl PlacementMode {
-    fn label(self) -> &'static str {
-        match self {
-            Self::RandomRotation => "Random Rotation",
-            Self::AlignToNormal => "Align To Normal",
-            Self::GridSnap => "Grid Snap",
-        }
-    }
 }
 
 fn invalid_shell_runtime<T>(
@@ -615,6 +438,9 @@ fn invalid_shell_runtime<T>(
 #[cfg(test)]
 #[path = "main_editor_ui_interaction_tests.rs"]
 mod interaction_tests;
+#[cfg(test)]
+#[path = "main_editor_ui_mode_tests.rs"]
+mod mode_tests;
 #[cfg(test)]
 #[path = "main_editor_ui_tests.rs"]
 mod tests;

@@ -4,6 +4,31 @@ use litd_editor::editor_commands::COMMAND_INSPECTOR_REATTACH;
 use super::main_editor_frame::{fixed_panel, fixed_vscroll_panel, panel_width, pos, size};
 use super::*;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum PlacementMode {
+    RandomRotation,
+    AlignToNormal,
+    GridSnap,
+}
+
+impl EditorShellRuntime {
+    pub(super) fn inspector_docked(&self) -> bool {
+        self.plan
+            .panel(DockPanelKind::RightInspector)
+            .map(|panel| panel.docked)
+            .unwrap_or(false)
+    }
+
+    pub(super) fn panel_rect(&self, kind: DockPanelKind) -> Option<UiRect> {
+        self.plan.panel(kind).map(|panel| panel.rect_px)
+    }
+
+    pub(super) fn operational_control_count(&self) -> u32 {
+        7 + self.plan.mode_tabs.len() as u32
+            + self.plan.active_inspector.primary_controls.len() as u32
+    }
+}
+
 #[path = "main_editor_panels_inspector.rs"]
 mod main_editor_panels_inspector;
 
