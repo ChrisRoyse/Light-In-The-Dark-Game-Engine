@@ -11,6 +11,7 @@ pub mod font;
 // `crate::render::font_sdf`. Previously each `#[path]`-included the file as its own
 // module, compiling two incompatible copies of every item (#1480 item 2).
 pub(crate) mod font_sdf;
+pub mod fsr_upscale;
 pub mod lighting;
 pub mod material;
 pub mod morphing;

@@ -290,6 +290,9 @@ impl EngineError {
             Self::ScreenSpaceInvalidConfig { .. } => {
                 "Use valid SSAO kernels, supported MSAA sample counts, finite TAA settings, and bounded SSR controls."
             }
+            Self::FsrUpscaleInvalidConfig { .. } => {
+                "Use a non-zero render/display resolution, a render size no larger than display, finite linear-HDR pixels, and sharpness inside 0..=1."
+            }
             Self::BatchingInvalidConfig { .. } => {
                 "Submit finite instance bounds, normalized screen rectangles, valid HZB depths, and non-empty mesh/material keys."
             }

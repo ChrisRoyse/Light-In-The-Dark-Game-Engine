@@ -443,6 +443,9 @@ pub enum EngineError {
     #[error("screen-space config field {field} is invalid: {reason}")]
     ScreenSpaceInvalidConfig { field: String, reason: String },
 
+    #[error("FSR upscale config field {field} is invalid: {reason}")]
+    FsrUpscaleInvalidConfig { field: String, reason: String },
+
     #[error("batching config field {field} is invalid: {reason}")]
     BatchingInvalidConfig { field: String, reason: String },
 
