@@ -142,15 +142,28 @@ if (-not $Write) {
     $rustfmtArgs = @("--", "--check")
 }
 
+$gameEditorPackages = @(Get-WorkspacePackageNames -WorkspaceRoot $repoRoot -WorkspaceName "gameeditor-workspace")
 $calyxPackages = @(Get-WorkspacePackageNames -WorkspaceRoot $calyxRoot -WorkspaceName "calyx-workspace")
 
-$steps = @(
-    [PSCustomObject]@{
-        Name = "gameeditor-workspace"
+# #1720: format the GameEditor workspace PACKAGE-SCOPED (one `cargo fmt -p <pkg>` per
+# workspace member) instead of a single workspace-wide `cargo fmt`. A workspace-wide invocation
+# concatenates the absolute path of every target root across ALL packages into ONE rustfmt
+# command line; from a deep worktree base (e.g. .claude\worktrees\<id>\...) that aggregate
+# command line overflows the Windows command-line limit and cargo aborts with os error 206
+# ("The filename or extension is too long"). That failure is environmental (not a formatting
+# defect) and forced every worktree agent onto --no-verify, hollowing out the gate. Partitioning
+# by package keeps each rustfmt command line short while still failing LOUD on any real
+# formatting drift - every per-package step throws on a non-zero exit. This mirrors the Calyx
+# per-package loop below and Calyx\scripts\cargo-fmt-workspace.ps1, which adopted it for the
+# same reason.
+$steps = @()
+foreach ($packageName in $gameEditorPackages) {
+    $steps += [PSCustomObject]@{
+        Name = "gameeditor-package:$packageName"
         WorkingDirectory = $repoRoot
-        Args = @("fmt") + $rustfmtArgs
+        Args = @("fmt", "-p", $packageName) + $rustfmtArgs
     }
-)
+}
 
 foreach ($packageName in $calyxPackages) {
     $steps += [PSCustomObject]@{
@@ -171,6 +184,7 @@ if (-not $FormatOnly) {
 }
 
 Write-Host "FORMAT_GATE_SOURCE_OF_TRUTH manifests=$gameEditorManifest,$calyxManifest mode=$(if ($Write) { 'write' } else { 'check' }) format_only=$FormatOnly"
+Write-Host "FORMAT_GATE_GAMEEDITOR_PACKAGES count=$($gameEditorPackages.Count) names=$($gameEditorPackages -join ',')"
 Write-Host "FORMAT_GATE_CALYX_PACKAGES count=$($calyxPackages.Count) names=$($calyxPackages -join ',')"
 
 foreach ($step in $steps) {

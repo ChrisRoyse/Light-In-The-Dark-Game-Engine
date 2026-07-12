@@ -24,6 +24,10 @@ path = "src/main.rs"
 name = "litd-editor-mcp-stdio"
 path = "src/bin/litd-editor-mcp-stdio.rs"
 
+[[bin]]
+name = "litd-editor-asset-floor-select"
+path = "src/bin/litd-editor-asset-floor-select.rs"
+
 [dependencies]
 calyx-aster = { path = "../../Calyx/crates/calyx-aster" }
 calyx-core = { path = "../../Calyx/crates/calyx-core" }

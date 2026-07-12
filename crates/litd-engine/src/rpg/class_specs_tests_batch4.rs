@@ -107,7 +107,8 @@ fn issue1034_conjurer_class_spec_fail_closed_edges() {
     );
 
     let mut dangling = conjurer_class_spec();
-    dangling.leveled_abilities[0].specialization_id = Some("spec.conjurer.nonexistent".to_string());
+    dangling.leveled_abilities[0].specialization_ids =
+        vec!["spec.conjurer.nonexistent".to_string()];
     assert_code(
         validate_class_spec(&dangling),
         "LITD-RPG-STATS-INVALID-CONFIG",
@@ -215,8 +216,8 @@ fn issue1036_shapeshifter_class_spec_fail_closed_edges() {
     );
 
     let mut dangling = shapeshifter_class_spec();
-    dangling.leveled_abilities[0].specialization_id =
-        Some("spec.shapeshifter.nonexistent".to_string());
+    dangling.leveled_abilities[0].specialization_ids =
+        vec!["spec.shapeshifter.nonexistent".to_string()];
     assert_code(
         validate_class_spec(&dangling),
         "LITD-RPG-STATS-INVALID-CONFIG",

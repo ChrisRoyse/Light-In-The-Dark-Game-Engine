@@ -16,8 +16,12 @@ use litd_engine::rpg::{
 use super::rpg_cities_thera_fixture_support::{external, hidden_internal, internal, room};
 
 pub(crate) const ARKHAM_AREA_ID: &str = "area.thera.arkham";
+// #1704 registry fix: the Forgotten Crypts are authored top-level by the #1657
+// dungeon batch. The Dragon Port, Outlying Villages, Ranger Woods, and the
+// Village of Azuremain remain deferred anchors (tracked in the registry's
+// known-deferred ledger).
 const THE_DRAGON_PORT: &str = "area.thera.arkham.the_dragon_port";
-const FORGOTTEN_CRYPTS: &str = "area.thera.arkham.forgotten_crypts";
+const FORGOTTEN_CRYPTS: &str = "area.thera.forgotten_crypts";
 const OUTLYING_VILLAGES: &str = "area.thera.arkham.outlying_villages";
 const RANGER_WOODS: &str = "area.thera.arkham.ranger_woods";
 const VILLAGE_OF_AZUREMAIN: &str = "area.thera.arkham.village_of_azuremain";

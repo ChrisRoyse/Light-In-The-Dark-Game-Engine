@@ -28,6 +28,8 @@ mod advancement_readback;
 mod advancement_types;
 #[path = "rpg/advancement_validate.rs"]
 mod advancement_validate;
+#[path = "rpg/area_registry.rs"]
+mod area_registry;
 #[path = "rpg/area_specs.rs"]
 mod area_specs;
 #[path = "rpg/area_specs_content.rs"]
@@ -44,12 +46,18 @@ mod attributes_types;
 mod attributes_validate;
 #[path = "rpg/authored_content.rs"]
 mod authored_content;
+#[path = "rpg/class_registry.rs"]
+mod class_registry;
 #[path = "rpg/class_specs.rs"]
 mod class_specs;
 #[path = "rpg/class_specs_content.rs"]
 mod class_specs_content;
+#[path = "rpg/class_specs_primitives.rs"]
+mod class_specs_primitives;
 #[path = "rpg/class_specs_types.rs"]
 mod class_specs_types;
+#[path = "rpg/class_specs_validate_v2.rs"]
+mod class_specs_validate_v2;
 #[path = "rpg/combat.rs"]
 mod combat;
 #[path = "rpg/combat_content.rs"]
@@ -154,18 +162,46 @@ mod mortality;
 mod mortality_content;
 #[path = "rpg/mortality_types.rs"]
 mod mortality_types;
+#[path = "rpg/overworld_topology.rs"]
+mod overworld_topology;
+#[path = "rpg/overworld_topology_content.rs"]
+mod overworld_topology_content;
+#[path = "rpg/overworld_topology_doc.rs"]
+mod overworld_topology_doc;
+#[path = "rpg/overworld_topology_types.rs"]
+mod overworld_topology_types;
 #[path = "rpg/race_specs.rs"]
 mod race_specs;
 #[path = "rpg/race_specs_content.rs"]
 mod race_specs_content;
 #[path = "rpg/race_specs_types.rs"]
 mod race_specs_types;
+#[path = "rpg/racial_stealth.rs"]
+mod racial_stealth;
+#[path = "rpg/racial_stealth_content.rs"]
+mod racial_stealth_content;
+#[path = "rpg/racial_stealth_types.rs"]
+mod racial_stealth_types;
+#[path = "rpg/racial_stealth_validate.rs"]
+mod racial_stealth_validate;
+#[path = "rpg/road_network.rs"]
+mod road_network;
+#[path = "rpg/road_network_content.rs"]
+mod road_network_content;
+#[path = "rpg/road_network_types.rs"]
+mod road_network_types;
 #[path = "rpg/skilled_rewards.rs"]
 mod skilled_rewards;
 #[path = "rpg/skilled_rewards_content.rs"]
 mod skilled_rewards_content;
 #[path = "rpg/skilled_rewards_types.rs"]
 mod skilled_rewards_types;
+#[path = "rpg/stealth_acquisition.rs"]
+mod stealth_acquisition;
+#[path = "rpg/stealth_acquisition_content.rs"]
+mod stealth_acquisition_content;
+#[path = "rpg/stealth_acquisition_types.rs"]
+mod stealth_acquisition_types;
 #[path = "rpg/themes.rs"]
 mod themes;
 #[path = "rpg/themes_content.rs"]
@@ -206,6 +242,7 @@ pub use abilities_types::*;
 pub use advancement::*;
 pub use advancement_content::*;
 pub use advancement_types::*;
+pub use area_registry::*;
 pub use area_specs::*;
 pub use area_specs_content::*;
 pub use area_specs_types::*;
@@ -213,6 +250,7 @@ pub use attributes::*;
 pub use attributes_content::*;
 pub use attributes_types::*;
 pub use authored_content::*;
+pub use class_registry::*;
 pub use class_specs::*;
 pub use class_specs_content::*;
 pub use class_specs_types::*;
@@ -270,12 +308,26 @@ pub use map_access_types::*;
 pub use mortality::*;
 pub use mortality_content::*;
 pub use mortality_types::*;
+pub use overworld_topology::*;
+pub use overworld_topology_content::*;
+pub use overworld_topology_doc::*;
+pub use overworld_topology_types::*;
 pub use race_specs::*;
 pub use race_specs_content::*;
 pub use race_specs_types::*;
+pub use racial_stealth::*;
+pub use racial_stealth_content::*;
+pub use racial_stealth_types::*;
+pub use racial_stealth_validate::*;
+pub use road_network::*;
+pub use road_network_content::*;
+pub use road_network_types::*;
 pub use skilled_rewards::*;
 pub use skilled_rewards_content::*;
 pub use skilled_rewards_types::*;
+pub use stealth_acquisition::*;
+pub use stealth_acquisition_content::*;
+pub use stealth_acquisition_types::*;
 pub use themes::*;
 pub use themes_content::*;
 pub use themes_types::*;

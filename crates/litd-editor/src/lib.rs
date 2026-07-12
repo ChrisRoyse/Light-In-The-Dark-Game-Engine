@@ -6,6 +6,7 @@ pub mod agent_object_binding;
 pub mod agent_skills;
 pub mod animation_catalog;
 pub mod asset_constellations;
+pub mod asset_floor_selection;
 pub mod asset_lod;
 pub mod asset_manifest;
 pub mod asset_placement;

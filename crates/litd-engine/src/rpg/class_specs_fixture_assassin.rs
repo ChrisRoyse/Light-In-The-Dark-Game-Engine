@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use litd_engine::rpg::{
-    AbilityKind, AttributeScores, ClassLeveledAbility, ClassRaceAccess, ClassSpec,
+    AbilityKind, AttributeScores, ClassFount, ClassLeveledAbility, ClassRaceAccess, ClassSpec,
     ClassVisualContract, PrimeStat, RPG_CLASS_SPEC_SCHEMA, RaceAccessRule,
 };
 
@@ -57,6 +57,8 @@ pub(crate) fn assassin_class_spec() -> ClassSpec {
         stat_minimums: AttributeScores::new(0, 0, 0, 13, 0, 0),
         alignment: RaceAccessRule::Any,
         ethos: RaceAccessRule::Any,
+        alignment_exceptions: vec![],
+        fount: ClassFount::Martial,
         empowerment: false,
         race_access: ClassRaceAccess::Restricted {
             race_ids: [
@@ -190,7 +192,8 @@ fn g(level: u16, names: &[&str]) -> Vec<ClassLeveledAbility> {
             ability_id: slug(name),
             display_name: name.to_string(),
             kind: AbilityKind::Skill,
-            specialization_id: None,
+            specialization_ids: vec![],
+            acquisition: None,
         })
         .collect()
 }

@@ -1,7 +1,7 @@
 use crate::rpg::{
     ASHEN_HUMAN_RACE_ID, AttributeScores, ELF_RACE_ID, RPG_RACE_SPEC_SCHEMA, RaceAccessRule,
-    RaceAttributeCaps, RaceClassAccess, RaceHometown, RaceInnateAbility, RaceSize, RaceSpec,
-    RaceVision, RaceVisualContract, race_attribute_caps,
+    RaceAttributeCaps, RaceClassAccess, RaceHometown, RaceInnateAbility, RaceResistanceProfile,
+    RaceSize, RaceSpec, RaceVision, RaceVisualContract, race_attribute_caps,
 };
 
 pub(crate) fn human_race_spec() -> RaceSpec {
@@ -98,12 +98,17 @@ pub(crate) fn elf_race_spec() -> RaceSpec {
         // CF has no explicit size tier; described as taller than humans (avg 6'3") and slender.
         // Medium is the nearest framework tier (see implementation_notes).
         size: RaceSize::Medium,
-        // CF "Resistant: Curse" and "Vulnerable: Iron" cannot be encoded: the framework's
-        // resistance vocabulary (attributes_types::DEFAULT_RESISTANCE_IDS) only covers the nine
-        // combat damage channels and has no curse/iron affinity. Captured in implementation_notes;
-        // tracked as a framework gap. Left empty rather than distorted onto a wrong channel.
-        resistances: Vec::new(),
-        vulnerabilities: Vec::new(),
+        // CF "Resistant: Curse" and "Vulnerable: Iron" are encoded as the 'curse' and 'iron'
+        // affinities via the #1631 RaceAffinity vocabulary, which decouples race affinity
+        // channels from the nine combat damage channels (DEFAULT_RESISTANCE_IDS).
+        resistances: vec![RaceResistanceProfile {
+            resistance_id: "curse".to_string(),
+            amount: 25,
+        }],
+        vulnerabilities: vec![RaceResistanceProfile {
+            resistance_id: "iron".to_string(),
+            amount: 25,
+        }],
         innate_abilities: vec![RaceInnateAbility {
             // CF Inherent Abilities: "Swiftstrike".
             ability_id: "swiftstrike".to_string(),
@@ -122,11 +127,11 @@ pub(crate) fn elf_race_spec() -> RaceSpec {
         // In addition ... they cannot train as Assassins or Shamans."
         class_access: RaceClassAccess::AllExcept {
             class_ids: vec![
-                "class.druid".to_string(),
-                "class.anti_paladin".to_string(),
-                "class.necromancer".to_string(),
-                "class.assassin".to_string(),
-                "class.shaman".to_string(),
+                "class.wildbinder".to_string(),
+                "class.blackoath_knight".to_string(),
+                "class.gravebinder".to_string(),
+                "class.hushblade".to_string(),
+                "class.scourge_priest".to_string(),
             ],
         },
         // CF Experience Penalty: 400.
@@ -162,9 +167,9 @@ pub(crate) fn elf_race_spec() -> RaceSpec {
             "CF stat caps captured verbatim: STR Strong(18), INT Genius(25), WIS Sagacious(21), \
              DEX Quick(23), CON Average(16), CHA Disarming(21)."
                 .to_string(),
-            "CF 'Resistant: Curse' and 'Vulnerable: Iron' are NOT yet encodable: the resistance \
-             vocabulary (DEFAULT_RESISTANCE_IDS) has only the nine combat damage channels. \
-             Captured here as facts pending a framework fix; not mapped onto a wrong channel."
+            "CF 'Resistant: Curse' and 'Vulnerable: Iron' are encoded as the 'curse' and 'iron' \
+             affinities via the #1631 RaceAffinity vocabulary, a race-affinity channel set \
+             decoupled from the nine combat damage channels (DEFAULT_RESISTANCE_IDS)."
                 .to_string(),
             "CF has no explicit Size field; descriptive only (taller than humans, avg 6'3\", \
              slender, least hardy). Medium is the nearest framework tier."

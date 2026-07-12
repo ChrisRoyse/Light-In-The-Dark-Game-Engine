@@ -173,9 +173,9 @@ fn issue1000_elf_race_spec_matches_source_facts_and_canon() {
     );
     assert_eq!(readback.ethos, RaceAccessRule::Any);
     assert_eq!(readback.size, RaceSize::Medium);
-    // Curse/Iron affinities have no framework channel yet: captured in notes, not encoded.
-    assert_eq!(readback.resistance_count, 0);
-    assert_eq!(readback.vulnerability_count, 0);
+    // CF Resistant: Curse / Vulnerable: Iron, encoded via the #1631 RaceAffinity vocabulary.
+    assert_eq!(readback.resistance_count, 1);
+    assert_eq!(readback.vulnerability_count, 1);
     // CF Inherent Abilities: Swiftstrike.
     assert_eq!(readback.innate_ability_count, 1);
     // CF: no infravision entry (surface-dwellers).
@@ -185,11 +185,11 @@ fn issue1000_elf_race_spec_matches_source_facts_and_canon() {
         readback.class_access,
         RaceClassAccess::AllExcept {
             class_ids: vec![
-                "class.druid".to_string(),
-                "class.anti_paladin".to_string(),
-                "class.necromancer".to_string(),
-                "class.assassin".to_string(),
-                "class.shaman".to_string(),
+                "class.wildbinder".to_string(),
+                "class.blackoath_knight".to_string(),
+                "class.gravebinder".to_string(),
+                "class.hushblade".to_string(),
+                "class.scourge_priest".to_string(),
             ],
         }
     );
@@ -266,7 +266,7 @@ fn issue1000_elf_race_spec_persists_and_reads_back_from_calyx_store() {
     // The denylist survives the round-trip through the store intact.
     assert_eq!(
         row.payload["class_access"]["all_except"]["class_ids"][0],
-        "class.druid"
+        "class.wildbinder"
     );
     assert_ne!(row.payload["built_in_map_required"], true);
     assert_ne!(row.payload["grants_map_or_minimap"], true);
@@ -318,16 +318,18 @@ fn issue1000_elf_class_access_integrity_edges() {
     };
     assert_code(validate_race_spec(&empty), "LITD-RPG-STATS-INVALID-CONFIG");
 
-    // GAP (flagged, #1000): a well-formed but NON-EXISTENT class id is NOT rejected,
-    // because no ClassSpec registry exists yet (#1019-1037). This test pins the current
-    // (permissive) behavior so the gap is visible and a future registry check will flip it.
+    // #1631: per-spec validation stays FORM-only by design (mirrors the #1704 area
+    // pattern, where referential integrity is a CORPUS-level check, not per-spec). A
+    // well-formed but non-existent class id passes validate_race_spec here; existence
+    // is enforced separately by validate_race_class_access_against_registry over the
+    // whole authored corpus (see class_access_corpus_tests.rs).
     let mut ghost_class = elf_race_spec();
     ghost_class.class_access = RaceClassAccess::Restricted {
         class_ids: vec!["class.does_not_exist_anywhere".to_string()],
     };
     assert!(
         validate_race_spec(&ghost_class).is_ok(),
-        "documents the missing class-registry referential-integrity check"
+        "per-spec validation is form-only; existence is a corpus-level check (#1631)"
     );
 }
 
@@ -349,7 +351,7 @@ fn issue1000_elf_race_spec_fail_closed_edges() {
 
     let mut unknown_resistance = elf_race_spec();
     unknown_resistance.resistances = vec![RaceResistanceProfile {
-        resistance_id: "curse".to_string(),
+        resistance_id: "not_a_valid_channel".to_string(),
         amount: 10,
     }];
     // Confirms WHY curse is unencodable today: "curse" is not in the resistance vocabulary.

@@ -1,30 +1,40 @@
 from __future__ import annotations
 
 import concurrent.futures
+import email.utils
 import html as html_lib
 import http.cookiejar
 import json
+import random
 import re
+import socket
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any
+from datetime import datetime, timezone
+from typing import Any, Callable, TypeVar
 
 from .models import DriveEntry, DriveFile
 from .utils import sanitize_component
 
 
-def fetch_json(url: str, user_agent: str, timeout: int = 60) -> Any:
-    request = urllib.request.Request(url, headers={"User-Agent": user_agent})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        data = response.read()
+def fetch_json(url: str, user_agent: str, timeout: int = 60, max_attempts: int = 4) -> Any:
+    def _op() -> bytes:
+        request = urllib.request.Request(url, headers={"User-Agent": user_agent})
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.read()
+
+    data = retry_transient(_op, description=f"GET {url}", max_attempts=max_attempts)
     return json.loads(data.decode("utf-8"))
 
-def fetch_text(url: str, user_agent: str, timeout: int = 60) -> str:
-    request = urllib.request.Request(url, headers={"User-Agent": user_agent})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        data = response.read()
+def fetch_text(url: str, user_agent: str, timeout: int = 60, max_attempts: int = 4) -> str:
+    def _op() -> bytes:
+        request = urllib.request.Request(url, headers={"User-Agent": user_agent})
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.read()
+
+    data = retry_transient(_op, description=f"GET {url}", max_attempts=max_attempts)
     return data.decode("utf-8", errors="replace")
 
 class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -52,10 +62,13 @@ def resolve_single_redirect(url: str, user_agent: str, timeout: int = 60) -> str
             return encode_url_path(redirected)
         raise
 
-def declared_content_length(url: str, user_agent: str, timeout: int = 60) -> int:
-    request = urllib.request.Request(url, headers={"User-Agent": user_agent}, method="HEAD")
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        value = response.headers.get("Content-Length")
+def declared_content_length(url: str, user_agent: str, timeout: int = 60, max_attempts: int = 4) -> int:
+    def _op() -> str | None:
+        request = urllib.request.Request(url, headers={"User-Agent": user_agent}, method="HEAD")
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.headers.get("Content-Length")
+
+    value = retry_transient(_op, description=f"HEAD {url}", max_attempts=max_attempts)
     if value is None:
         raise ValueError(f"Server did not provide Content-Length for {url}")
     length = int(value)
@@ -90,13 +103,102 @@ def google_drive_file_id_from_url(url: str) -> str | None:
         return ids[0]
     return None
 
-def _parse_retry_after(value: str | None) -> float:
+# Transient failure classes worth retrying (RFC 9110 + real network faults).
+# 4xx other than these are permanent client errors and must hard-fail immediately.
+TRANSIENT_HTTP_STATUSES = frozenset({408, 429, 500, 502, 503, 504})
+_RETRY_BASE_DELAY = 0.5
+_RETRY_MAX_DELAY = 30.0
+_RETRY_AFTER_CAP = 60.0
+
+T = TypeVar("T")
+
+
+def _parse_retry_after(value: str | None) -> float | None:
+    """Parse a Retry-After header value (delay-seconds OR HTTP-date), else None.
+
+    Per RFC 9110 the server may send either an integer number of seconds or an
+    absolute HTTP-date. Returns the delay in seconds (>= 0), or None when the
+    header is absent/unparseable so the caller falls back to computed backoff.
+    """
     if not value:
-        return 0.0
+        return None
+    text = value.strip()
     try:
-        return float(int(value.strip()))
+        return max(0.0, float(int(text)))
     except ValueError:
-        return 5.0
+        pass
+    try:
+        when = email.utils.parsedate_to_datetime(text)
+    except (TypeError, ValueError):
+        return None
+    if when is None:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return max(0.0, (when - datetime.now(timezone.utc)).total_seconds())
+
+
+def _retry_after_from_exc(exc: BaseException) -> float | None:
+    if isinstance(exc, urllib.error.HTTPError) and exc.headers is not None:
+        return _parse_retry_after(exc.headers.get("Retry-After"))
+    return None
+
+
+def _classify_transient(exc: BaseException) -> tuple[bool, int | None]:
+    """Return (is_transient, http_status_if_any) for a raised exception."""
+    if isinstance(exc, urllib.error.HTTPError):
+        return exc.code in TRANSIENT_HTTP_STATUSES, exc.code
+    # Connection resets, DNS blips, read timeouts: transient at the socket layer.
+    if isinstance(exc, (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError)):
+        return True, None
+    return False, None
+
+
+def _backoff_delay(attempt: int, retry_after: float | None) -> float:
+    """Exponential backoff with full jitter; honor Retry-After when present."""
+    if retry_after is not None:
+        return min(retry_after, _RETRY_AFTER_CAP)
+    ceiling = min(_RETRY_BASE_DELAY * (2 ** (attempt - 1)), _RETRY_MAX_DELAY)
+    return random.uniform(0.0, ceiling)
+
+
+def retry_transient(
+    operation: Callable[[], T],
+    *,
+    description: str,
+    max_attempts: int = 4,
+    sleep: Callable[[float], None] = time.sleep,
+) -> T:
+    """Run `operation`, retrying only transient failures with bounded backoff.
+
+    Transient failures (HTTP 408/429/5xx, connection/timeout errors) are retried
+    up to `max_attempts` with exponential backoff + jitter, honoring Retry-After.
+    Permanent failures (any other exception, e.g. HTTP 404/403) are re-raised
+    immediately -- no wasted retries. On exhaustion we raise LOUD naming the
+    resource, the attempt count, and the last status/error.
+    """
+    if max_attempts < 1:
+        raise ValueError(f"max_attempts must be >= 1, got {max_attempts}")
+    last_exc: BaseException | None = None
+    last_status: int | None = None
+    for attempt in range(1, max_attempts + 1):
+        try:
+            return operation()
+        except Exception as exc:  # noqa: BLE001 -- classified below, re-raised if permanent
+            transient, status = _classify_transient(exc)
+            last_exc = exc
+            if status is not None:
+                last_status = status
+            if not transient:
+                raise
+            if attempt >= max_attempts:
+                break
+            sleep(_backoff_delay(attempt, _retry_after_from_exc(exc)))
+    status_text = f"HTTP {last_status}" if last_status is not None else type(last_exc).__name__
+    raise RuntimeError(
+        f"Transient request failed after {max_attempts} attempts: {description} "
+        f"(last status: {status_text}; last error: {last_exc})"
+    ) from last_exc
 
 def _extract_download_form_url(contents: str) -> str | None:
     """Rebuild the large-file download URL from Drive's #download-form.
@@ -156,25 +258,29 @@ def _open_drive_request(
     url: str,
     user_agent: str,
     timeout: int,
-    max_attempts: int = 3,
+    max_attempts: int = 4,
 ):
-    last_error: Exception | None = None
-    for attempt in range(1, max_attempts + 1):
+    """Open a Drive URL with bounded transient-retry; permanent HTTP fails LOUD.
+
+    Transient statuses (429/5xx/408) and socket faults are retried with backoff
+    by retry_transient. A permanent HTTP error (e.g. 404 private/removed file) is
+    converted to a loud ValueError immediately -- no wasted retries.
+    """
+
+    def _op():
         request = urllib.request.Request(url, headers={"User-Agent": user_agent})
         try:
             return opener.open(request, timeout=timeout)
         except urllib.error.HTTPError as exc:
-            last_error = exc
+            if exc.code in TRANSIENT_HTTP_STATUSES:
+                raise
             retry_after = exc.headers.get("Retry-After") if exc.headers else None
-            if exc.code in (429, 500, 502, 503) and attempt < max_attempts:
-                delay = _parse_retry_after(retry_after) if retry_after else 1.5 * attempt
-                time.sleep(min(delay, 30.0))
-                continue
             suffix = f" Retry-After={retry_after}" if retry_after else ""
             raise ValueError(
                 f"Google Drive request failed for {url}: HTTP {exc.code} {exc.reason}.{suffix}"
             ) from exc
-    raise ValueError(f"Google Drive request failed for {url}: {last_error}")
+
+    return retry_transient(_op, description=f"Google Drive request {url}", max_attempts=max_attempts)
 
 def open_google_drive_stream(file_id: str, user_agent: str, timeout: int = 120, context: str = ""):
     """Open a streaming response for a Drive file, completing the large-file
@@ -214,11 +320,19 @@ def open_google_drive_stream(file_id: str, user_agent: str, timeout: int = 120, 
 
 def google_drive_file_metadata(file_id: str, fallback_name: str, user_agent: str, timeout: int = 60) -> DriveFile:
     url = google_drive_download_url(file_id)
-    request = urllib.request.Request(url, headers={"User-Agent": user_agent}, method="HEAD")
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        disposition = response.headers.get("Content-Disposition", "")
-        content_type = response.headers.get("Content-Type", "")
-        value = response.headers.get("Content-Length")
+
+    def _head() -> tuple[str, str, str | None]:
+        request = urllib.request.Request(url, headers={"User-Agent": user_agent}, method="HEAD")
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return (
+                response.headers.get("Content-Disposition", ""),
+                response.headers.get("Content-Type", ""),
+                response.headers.get("Content-Length"),
+            )
+
+    disposition, content_type, value = retry_transient(
+        _head, description=f"Google Drive HEAD {url} ({fallback_name})"
+    )
     is_small_file = (
         "attachment" in disposition.lower()
         and "text/html" not in content_type.lower()

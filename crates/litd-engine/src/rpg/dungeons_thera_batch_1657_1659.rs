@@ -25,3 +25,30 @@ mod rpg_dungeons_thera_tests_crypts;
 mod rpg_dungeons_thera_tests_keeps;
 #[path = "dungeons_thera_tests_towers.rs"]
 mod rpg_dungeons_thera_tests_towers;
+
+/// Every AreaSpec authored by the #1657-1659 dungeon batch (20 places), for the
+/// full-corpus registry (#1704).
+pub(crate) fn all_dungeon_area_specs() -> Vec<litd_engine::rpg::AreaSpec> {
+    vec![
+        rpg_dungeons_thera_fixture_crypts::graveyard_area_spec(),
+        rpg_dungeons_thera_fixture_crypts::mausoleum_area_spec(),
+        rpg_dungeons_thera_fixture_crypts::forgotten_crypts_area_spec(),
+        rpg_dungeons_thera_fixture_crypts::eil_shaeria_area_spec(),
+        rpg_dungeons_thera_fixture_crypts::ruins_of_maethien_area_spec(),
+        rpg_dungeons_thera_fixture_keeps_a::keep_of_fhalaugash_area_spec(),
+        rpg_dungeons_thera_fixture_keeps_a::keep_of_the_righteous_area_spec(),
+        rpg_dungeons_thera_fixture_keeps_a::ruined_keep_area_spec(),
+        rpg_dungeons_thera_fixture_keeps_a::lord_tabershaw_keep_area_spec(),
+        rpg_dungeons_thera_fixture_keeps_b::keep_of_ceawlin_area_spec(),
+        rpg_dungeons_thera_fixture_keeps_b::moudrilar_monastery_area_spec(),
+        rpg_dungeons_thera_fixture_keeps_b::high_lords_keep_area_spec(),
+        rpg_dungeons_thera_fixture_keeps_b::imperial_lands_sewers_area_spec(),
+        rpg_dungeons_thera_fixture_towers_a::tower_of_high_sorcery_area_spec(),
+        rpg_dungeons_thera_fixture_towers_a::tower_of_dragons_area_spec(),
+        rpg_dungeons_thera_fixture_towers_a::octagonal_tower_area_spec(),
+        rpg_dungeons_thera_fixture_towers_a::tower_of_trothon_area_spec(),
+        rpg_dungeons_thera_fixture_towers_b::elemental_temple_area_spec(),
+        rpg_dungeons_thera_fixture_towers_b::mines_of_zakiim_area_spec(),
+        rpg_dungeons_thera_fixture_towers_b::ruins_of_delar_tol_area_spec(),
+    ]
+}
