@@ -9,5 +9,6 @@
 # are merely mentioned; list files a clean checkout must contain for doctrine to hold.
 prompts/fsv.md
 docs2/BUILDING_ON_CALYX.md
+docs2/decisions/DEC-1519-calyx-is-a-blueprint.md
 docs2/compressionprompt.md
 docs2/modulateprompt.md

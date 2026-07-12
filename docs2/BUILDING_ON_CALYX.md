@@ -376,7 +376,7 @@ The pattern is invariant: **structured fields → deterministic encoders + bits;
 - **Differentiation contract** — a bit floor and a correlation ceiling govern admission. **Never sell derived `C(N,2)` signal past the data‑processing‑inequality ceiling.**
 - **Kernel at any scope** · **guard wherever generation touches the store** · **fail closed** (a structured error, never a silent fallback/mock) · **measured compression**.
 - **The backbone rule** — *plug‑in lenses is THE key*: a new lens is one call, its value one number, the kernel one call at any scope. Reject anything that makes this harder.
-- **Single source of truth** — structured data lives in Calyx and nowhere else; extend Calyx rather than adding a side store.
+- **Single source of truth** — structured data lives in Calyx and nowhere else; extend Calyx rather than adding a side store. In THIS repo, Calyx is a blueprint to be fully customized in-app: editing `C:\code\GameEditor\Calyx` is expected, and problems are fixed at the right layer (often inside Calyx) rather than worked around above it - the "clean vendored snapshot / preserve on re-vendor" rule is retired, while the #1517 cargo-deny advisory/license gate still binds. See docs2/decisions/DEC-1519-calyx-is-a-blueprint.md.
 - **Provenance always** · **one change at a time** · **verify against the bytes** (no green‑checkmark stand‑ins).
 
 **Anti‑patterns (refuse):** flattening the panel · embedding an already‑explicit value · selling associations past the ceiling · labeling ungrounded output "trusted" · mutating a frozen lens · making lens plug‑in harder · bolting on a separate search/graph/vector DB · a side store as a source of truth · a harness standing in for real verification.
