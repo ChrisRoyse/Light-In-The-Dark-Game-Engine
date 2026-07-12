@@ -256,6 +256,9 @@ mod rpg_mortality_test_fixture;
 #[path = "rpg/mortality_tests.rs"]
 mod rpg_mortality_tests;
 #[cfg(test)]
+#[path = "rpg/race_specs_batch_1001_1018.rs"]
+mod rpg_race_specs_batch_1001_1018;
+#[cfg(test)]
 #[path = "rpg/race_specs_test_fixture.rs"]
 mod rpg_race_specs_test_fixture;
 #[cfg(test)]

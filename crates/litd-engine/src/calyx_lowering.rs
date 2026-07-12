@@ -105,6 +105,12 @@ impl EngineLoweringValve {
 
         let mut fields = Vec::new();
         flatten_payload(&readback.payload, "", &mut fields)?;
+        // Canonicalize to the lexical order that validate_package requires. Sorted-key object
+        // traversal is already lexical, but numeric array indices are emitted in insertion order
+        // (".../9" before ".../10"), which is NOT lexical once an array has 10+ elements. Sorting
+        // here is a no-op for every already-lexical payload and fixes 10+ element arrays (e.g. a
+        // race class allowlist of 11+ classes) that would otherwise fail the sorted-unique check.
+        fields.sort_by(|a, b| a.path.cmp(&b.path));
         if fields.is_empty() {
             return invalid("payload", "payload must lower into at least one sim field");
         }

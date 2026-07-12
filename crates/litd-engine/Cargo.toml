@@ -488,6 +488,114 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue1001_half_elf_race_fsv"
+path = "examples/issue1001_half_elf_race_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1002_ashkin_mixed_race_fsv"
+path = "examples/issue1002_ashkin_mixed_race_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1003_ashkin_deep_race_fsv"
+path = "examples/issue1003_ashkin_deep_race_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1004_wood_elf_race_fsv"
+path = "examples/issue1004_wood_elf_race_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1005_dwarf_race_fsv"
+path = "examples/issue1005_dwarf_race_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1006_onyx_kin_race_fsv"
+path = "examples/issue1006_onyx_kin_race_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1007_gnome_race_fsv"
+path = "examples/issue1007_gnome_race_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1008_deep_kin_race_fsv"
+path = "examples/issue1008_deep_kin_race_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1009_orc_race_fsv"
+path = "examples/issue1009_orc_race_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1010_goblin_race_fsv"
+path = "examples/issue1010_goblin_race_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1011_minotaur_race_fsv"
+path = "examples/issue1011_minotaur_race_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1012_storm_giant_race_fsv"
+path = "examples/issue1012_storm_giant_race_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1013_fire_giant_race_fsv"
+path = "examples/issue1013_fire_giant_race_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1014_frost_giant_race_fsv"
+path = "examples/issue1014_frost_giant_race_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1015_cloud_giant_race_fsv"
+path = "examples/issue1015_cloud_giant_race_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1016_sylphkin_race_fsv"
+path = "examples/issue1016_sylphkin_race_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1017_felisar_race_fsv"
+path = "examples/issue1017_felisar_race_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1018_saur_race_fsv"
+path = "examples/issue1018_saur_race_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "math_fsv"
 path = "examples/math_fsv.rs"
 required-features = ["fsv"]

@@ -5,6 +5,25 @@ use super::attributes_types::AttributeScores;
 pub const RPG_RACE_SPEC_SCHEMA: &str = "litd.rpg.race_spec.v1";
 pub const ASHEN_HUMAN_RACE_ID: &str = "race.ashen_human";
 pub const ELF_RACE_ID: &str = "race.elf";
+// #1001-#1018 race ids (Carrion Fields factual mechanics; names/lore originalized per #984).
+pub const HALF_ELF_RACE_ID: &str = "race.half_elf";
+pub const ASHKIN_MIXED_RACE_ID: &str = "race.ashkin_mixed";
+pub const ASHKIN_DEEP_RACE_ID: &str = "race.ashkin_deep";
+pub const WOOD_ELF_RACE_ID: &str = "race.wood_elf";
+pub const DWARF_RACE_ID: &str = "race.dwarf";
+pub const ONYX_KIN_RACE_ID: &str = "race.onyx_kin";
+pub const GNOME_RACE_ID: &str = "race.gnome";
+pub const DEEP_KIN_RACE_ID: &str = "race.deep_kin";
+pub const ORC_RACE_ID: &str = "race.orc";
+pub const GOBLIN_RACE_ID: &str = "race.goblin";
+pub const MINOTAUR_RACE_ID: &str = "race.minotaur";
+pub const STORM_GIANT_RACE_ID: &str = "race.storm_giant";
+pub const FIRE_GIANT_RACE_ID: &str = "race.fire_giant";
+pub const FROST_GIANT_RACE_ID: &str = "race.frost_giant";
+pub const CLOUD_GIANT_RACE_ID: &str = "race.cloud_giant";
+pub const SYLPHKIN_RACE_ID: &str = "race.sylphkin";
+pub const FELISAR_RACE_ID: &str = "race.felisar";
+pub const SAUR_RACE_ID: &str = "race.saur";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RaceSpec {
