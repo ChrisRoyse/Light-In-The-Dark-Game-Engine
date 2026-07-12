@@ -4,6 +4,7 @@
 pub mod batching;
 pub mod camera;
 pub mod catalog;
+pub mod concealment;
 pub mod editor_world;
 pub mod font;
 // Shared SDF coverage helper for `font` and `ui::ui_text`. Declared ONCE here so the

@@ -338,6 +338,9 @@ impl EngineError {
             Self::VfxInvalidConfig { .. } => {
                 "Fix the VFX effect asset schema, content-store descriptor, render cue reference, emitter lifecycle modules, particle caps, curves, gradients, or render outputs before saving or playing the effect."
             }
+            Self::ConcealmentVfxInvalidConfig { .. } => {
+                "Use a known concealment VFX state, complete tweak parameters, finite values inside each parameter range, and keep the per-state and total render-cost estimates within the min-spec concealment budget."
+            }
         }
     }
 }

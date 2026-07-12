@@ -510,6 +510,13 @@ pub enum EngineError {
 
     #[error("VFX effect field {field} is invalid: {reason}")]
     VfxInvalidConfig { field: String, reason: String },
+
+    #[error("concealment VFX state '{state}' field {field} is invalid: {reason}")]
+    ConcealmentVfxInvalidConfig {
+        state: String,
+        field: String,
+        reason: String,
+    },
 }
 
 #[cfg(test)]

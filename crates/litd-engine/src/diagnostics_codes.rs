@@ -143,6 +143,9 @@ impl EngineError {
                 "LITD-RENDER-EDITOR-WORLD-INVALID-CONFIG"
             }
             Self::VfxInvalidConfig { .. } => "LITD-RENDER-VFX-INVALID-CONFIG",
+            Self::ConcealmentVfxInvalidConfig { .. } => {
+                "LITD-RENDER-CONCEALMENT-VFX-INVALID-CONFIG"
+            }
         }
     }
 }
