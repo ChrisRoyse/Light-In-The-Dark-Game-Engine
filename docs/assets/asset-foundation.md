@@ -29,10 +29,14 @@ The asset library must support the README-grade editor and gameplay references:
 `ED06-material-assets.png`, `ED12-play-topdown.png`, `ED13-play-firstperson.png`,
 and gameplay references such as `GP01-town.png` and `GP05-dungeon.png`.
 
-> Caveat (ADR-944 / #944, #1510): `ED12-play-topdown.png` is a **legacy composite** whose
-> always-on minimap, quest trackers, and player-position marker are OBSOLETE and forbidden in
-> packaged RPG runtime (map access is diegetic/acquired). Reproduce its camera/framing/combat-HUD
-> craft ONLY — never its omniscient-navigation surfaces.
+> **`DOCTRINE-OBSOLETE-NAV(#944)`** (ADR-944 / #944, #1510, #1537): `ED12-play-topdown.png`,
+> `GP01-town.png` and `GP05-dungeon.png` are **legacy composites**. Their always-on minimaps,
+> quest trackers, and player-position markers are OBSOLETE and forbidden in packaged RPG
+> runtime (map access is diegetic/acquired). Reproduce their environment art, camera/framing
+> and combat-HUD craft ONLY — never their omniscient-navigation surfaces. 19 of the 111
+> reference images carry forbidden navigation; the authoritative list is
+> `scripts/reference-artifact-doctrine.tsv`, enforced on every commit by
+> `scripts/check-reference-artifacts.ps1`.
 
 The first library pass prioritizes:
 

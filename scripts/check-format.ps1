@@ -198,6 +198,18 @@ $docRefsGate = Join-Path $PSScriptRoot "check-doc-refs.ps1"
 Invoke-PowerShellGateStep -Name "doc-refs" -ScriptPath $docRefsGate
 $totalSteps += 1
 
+# #1510: reference-artifact doctrine integrity. The #1465 gates above prove a doctrine-cited
+# file EXISTS; they say nothing about whether its CONTENT still agrees with doctrine. ED12-
+# play-topdown.png was a blessed #780/#800 quality floor whose pixels carried a minimap, quest
+# trackers and a player-position marker -- every one forbidden in packaged player runtime by
+# the acquired-map doctrine (#944). Nothing checked the two still agreed. This gate makes the
+# agreement machine-checkable: every docs/readme/*.png must carry a doctrine verdict in
+# scripts/reference-artifact-doctrine.tsv, and a FORBIDDEN_NAV artifact may not be presented
+# in tracked markdown without its obsolescence annotation. Fast (git + text only).
+$referenceArtifactsGate = Join-Path $PSScriptRoot "check-reference-artifacts.ps1"
+Invoke-PowerShellGateStep -Name "reference-artifact-doctrine" -ScriptPath $referenceArtifactsGate
+$totalSteps += 1
+
 if (-not $FormatOnly) {
     $sideStoreGate = Join-Path $PSScriptRoot "check-calyx-side-store-eradication.ps1"
     Invoke-PowerShellGateStep -Name "calyx-side-store-eradication" -ScriptPath $sideStoreGate

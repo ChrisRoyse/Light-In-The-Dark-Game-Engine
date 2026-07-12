@@ -62,7 +62,7 @@ The Warcraft III World Editor was legendary because it was **opinionated and eff
 <td width="50%">
 
 ![Play — top-down](docs/readme/ED12-play-topdown.png)
-**Top-down / ARPG.** Snap into the action camera with the combat HUD (health/mana, action bar). Camera/framing/HUD-craft reference only — the on-screen minimap, quest trackers, and player-position marker in this legacy composite are OBSOLETE per the acquired-map doctrine (ADR-944 / #944, #800 §17) and MUST NOT ship in packaged RPG runtime; map access is diegetic and acquired.
+**Top-down / ARPG.** Snap into the action camera with the combat HUD (health/mana, action bar). Camera/framing/HUD-craft reference only — `DOCTRINE-OBSOLETE-NAV(#944)`: the on-screen minimap, quest trackers, and player-position marker in this legacy composite are OBSOLETE per the acquired-map doctrine (ADR-944 / #944, #800 §17) and MUST NOT ship in packaged RPG runtime; map access is diegetic and acquired. Replacement capture tracked in #1537.
 
 </td>
 <td width="50%">
@@ -132,7 +132,7 @@ The Warcraft III World Editor was legendary because it was **opinionated and eff
 <td width="50%">
 
 ![Test in editor](docs/readme/ED09-test-in-editor.png)
-**Play it instantly.** Hit Play and your world runs *inside* the editor — full HUD, hot-reload, live debug — no export, no waiting.
+**Play it instantly.** Hit Play and your world runs *inside* the editor — full HUD, hot-reload, live debug — no export, no waiting. `DOCTRINE-OBSOLETE-NAV(#944)`: the minimap inside this composite's play viewport is OBSOLETE and MUST NOT ship — play-in-editor previews the *packaged player runtime*, which has no built-in map (#1510, #1537).
 
 </td>
 <td width="50%">
@@ -484,20 +484,20 @@ Every faction's power flows from a single **item-of-power**, guarded by Inner an
 *These are the **gameplay benchmark** — actual top-down/isometric real-time RPG play: full HUD, ability hotbars, floating damage, party frames, and map surfaces only when the player owns or learns an in-world source. Any mock-up that still shows a corner map, marker, route hint, or objective pin is a visual placeholder for acquired/in-world knowledge, not a default RPG HUD promise. Fresh RPG play starts with no built-in map, minimap, world-map screen, GPS/player dot, quest pin, or free route path. This is the quality bar every game built in the editor should reach, and it runs on a $500–$1,000 PC.*
 
 ![Combat](docs/readme/GP03-combat.png)
-*Real-time party combat — a boss health bar, floating crits, a named ability hotbar, and chat. The top-right map treatment is not a default RPG HUD promise; RPG maps unlock only from possessed or learned in-world sources. Deep, readable, fast.*
+*Real-time party combat — a boss health bar, floating crits, a named ability hotbar, and chat. Deep, readable, fast. `DOCTRINE-OBSOLETE-NAV(#944)`: the top-right minimap is OBSOLETE and MUST NOT ship; RPG map access is diegetic and acquired (#1510, #1537).*
 
 <table>
 <tr>
 <td width="50%">
 
 ![Town](docs/readme/GP01-town.png)
-**The world.** Bustling towns, merchants, questgivers — a living hub.
+**The world.** Bustling towns, merchants, questgivers — a living hub. `DOCTRINE-OBSOLETE-NAV(#944)`: its corner minimap is OBSOLETE and MUST NOT ship (#1510, #1537).
 
 </td>
 <td width="50%">
 
 ![Exploration](docs/readme/GP02-exploration.png)
-**Exploration.** Venture the grey wilds by reading landmarks, signs, NPC directions, journal wording, and any map scraps you have actually acquired.
+**Exploration.** Venture the grey wilds by reading landmarks, signs, NPC directions, journal wording, and any map scraps you have actually acquired. `DOCTRINE-OBSOLETE-NAV(#944)`: the composite's minimap and "Quest Objective" banner are OBSOLETE and MUST NOT ship — they are the exact opposite of this caption (#1510, #1537).
 
 </td>
 </tr>
@@ -505,13 +505,13 @@ Every faction's power flows from a single **item-of-power**, guarded by Inner an
 <td width="50%">
 
 ![Dungeon](docs/readme/GP05-dungeon.png)
-**Dungeons.** Torch-lit delves full of undead, traps, and treasure.
+**Dungeons.** Torch-lit delves full of undead, traps, and treasure. `DOCTRINE-OBSOLETE-NAV(#944)`: its minimap and quest-tracker panel are OBSOLETE and MUST NOT ship (#1510, #1537).
 
 </td>
 <td width="50%">
 
 ![Party](docs/readme/GP08-party.png)
-**Party play.** Tank, healer, mage, archer — coordinate or die.
+**Party play.** Tank, healer, mage, archer — coordinate or die. `DOCTRINE-OBSOLETE-NAV(#944)`: its corner minimap is OBSOLETE and MUST NOT ship (#1510, #1537).
 
 </td>
 </tr>
@@ -540,13 +540,13 @@ Every faction's power flows from a single **item-of-power**, guarded by Inner an
 <td width="50%">
 
 ![Mage](docs/readme/GP04-mage-spell.png)
-**Spellcasting.** Ground-targeted AoE, vivid particles, real consequences.
+**Spellcasting.** Ground-targeted AoE, vivid particles, real consequences. `DOCTRINE-OBSOLETE-NAV(#944)`: its corner minimap is OBSOLETE and MUST NOT ship (#1510, #1537).
 
 </td>
 <td width="50%">
 
 ![Necromancer](docs/readme/GP15-necromancer.png)
-**Summoners.** Raise an undead host and overwhelm your foes.
+**Summoners.** Raise an undead host and overwhelm your foes. `DOCTRINE-OBSOLETE-NAV(#944)`: its corner minimap is OBSOLETE and MUST NOT ship (#1510, #1537).
 
 </td>
 </tr>
@@ -559,13 +559,13 @@ Every faction's power flows from a single **item-of-power**, guarded by Inner an
 <td width="50%">
 
 ![PvP](docs/readme/GP06-pvp.png)
-**Full-loot PvP.** Kill anyone, loot everything. No safe ground.
+**Full-loot PvP.** Kill anyone, loot everything. No safe ground. `DOCTRINE-OBSOLETE-NAV(#944)`: its corner minimap (with live player blips) is OBSOLETE and MUST NOT ship (#1510, #1537).
 
 </td>
 <td width="50%">
 
 ![Full loot](docs/readme/GP13-full-loot.png)
-**The spoils.** A fallen player drops it all — grab what you can.
+**The spoils.** A fallen player drops it all — grab what you can. `DOCTRINE-OBSOLETE-NAV(#944)`: its corner minimap is OBSOLETE and MUST NOT ship (#1510, #1537).
 
 </td>
 </tr>
@@ -573,13 +573,13 @@ Every faction's power flows from a single **item-of-power**, guarded by Inner an
 <td width="50%">
 
 ![Soul-knight](docs/readme/GP16-soulknight.png)
-**The Unhallowed Knight.** A soul-bound blade that grows with every kill.
+**The Unhallowed Knight.** A soul-bound blade that grows with every kill. `DOCTRINE-OBSOLETE-NAV(#944)`: its corner minimap is OBSOLETE and MUST NOT ship (#1510, #1537).
 
 </td>
 <td width="50%">
 
 ![Faction war](docs/readme/GP18-faction-war.png)
-**Faction war.** Dozens of players clash over an item-of-power.
+**Faction war.** Dozens of players clash over an item-of-power. `DOCTRINE-OBSOLETE-NAV(#944)`: its labelled "Minimap" panel with faction blips is OBSOLETE and MUST NOT ship (#1510, #1537).
 
 </td>
 </tr>
@@ -587,13 +587,13 @@ Every faction's power flows from a single **item-of-power**, guarded by Inner an
 <td width="50%">
 
 ![Boss](docs/readme/GP07-boss.png)
-**Boss raids.** Bring a party and a plan for the Ashen Dragons.
+**Boss raids.** Bring a party and a plan for the Ashen Dragons. `DOCTRINE-OBSOLETE-NAV(#944)`: its corner minimap is OBSOLETE and MUST NOT ship (#1510, #1537).
 
 </td>
 <td width="50%">
 
 ![Infernal Deeps](docs/readme/GP14-infernal.png)
-**The Infernal Deeps.** Hell's end-game, where the best loot — and worst deaths — live.
+**The Infernal Deeps.** Hell's end-game, where the best loot — and worst deaths — live. `DOCTRINE-OBSOLETE-NAV(#944)`: its corner minimap is OBSOLETE and MUST NOT ship (#1510, #1537).
 
 </td>
 </tr>
@@ -618,7 +618,7 @@ Every faction's power flows from a single **item-of-power**, guarded by Inner an
 <td width="33%">
 
 ![Quests](docs/readme/GP11-quest.png)
-**Quests.** Epic questlines driven by journal clues, NPC directions, signs, landmarks, and optional acquired-map knowledge instead of free GPS/minimap markers.
+**Quests.** Epic questlines driven by journal clues, NPC directions, signs, landmarks, and optional acquired-map knowledge instead of free GPS/minimap markers. `DOCTRINE-OBSOLETE-NAV(#944)`: this composite is the WORST offender in the set — a quest-tracker panel, a quest pin on a minimap, AND a glowing route ribbon to the objective. All three are OBSOLETE and MUST NOT ship; the caption above, not the pixels, is the doctrine (#1510, #1537).
 
 </td>
 </tr>
@@ -626,13 +626,13 @@ Every faction's power flows from a single **item-of-power**, guarded by Inner an
 <td width="33%">
 
 ![Tavern](docs/readme/GP17-tavern.png)
-**Roleplay.** Gather, scheme, and tell stories in-character.
+**Roleplay.** Gather, scheme, and tell stories in-character. `DOCTRINE-OBSOLETE-NAV(#944)`: its corner minimap is OBSOLETE and MUST NOT ship (#1510, #1537).
 
 </td>
 <td width="33%">
 
 ![Hideout](docs/readme/GP12-faction-hideout.png)
-**Faction halls.** Your order's hideout and item-of-power.
+**Faction halls.** Your order's hideout and item-of-power. `DOCTRINE-OBSOLETE-NAV(#944)`: its labelled "Minimap" panel is OBSOLETE and MUST NOT ship (#1510, #1537).
 
 </td>
 <td width="33%">
@@ -751,7 +751,7 @@ Every faction's power flows from a single **item-of-power**, guarded by Inner an
 <td width="50%">
 
 ![PvP duel](docs/readme/16-pvp-duel.png)
-**PvP, full loot.** Multiplayer from day one. You can kill anyone — and killing a player lets you **loot everything they carry.**
+**PvP, full loot.** Multiplayer from day one. You can kill anyone — and killing a player lets you **loot everything they carry.** `DOCTRINE-OBSOLETE-NAV(#944)`: its corner minimap with live unit dots is OBSOLETE and MUST NOT ship (#1510, #1537).
 
 </td>
 <td width="50%">
