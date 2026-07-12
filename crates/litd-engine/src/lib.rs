@@ -349,6 +349,9 @@ mod rpg_themes_test_fixture;
 #[path = "rpg/themes_tests.rs"]
 mod rpg_themes_tests;
 #[cfg(test)]
+#[path = "rpg/towns_thera_batch_1644_1647.rs"]
+mod rpg_towns_thera_batch_1644_1647;
+#[cfg(test)]
 #[path = "rpg/undeath_test_fixture.rs"]
 mod rpg_undeath_test_fixture;
 #[cfg(test)]
