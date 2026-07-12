@@ -38,6 +38,21 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
+# Legacy ghost tasks this one supersedes. CalyxTargetGC (issue #1555) pointed at an untracked
+# script (~\.calyx-maint\target-gc.ps1) that did not exist on this machine, so it failed every
+# day with 0xFFFD0000 while its job -- bounding Calyx\target -- was already done by
+# prune-build-artifacts.ps1 (which treats Calyx\target as a first-class workspace root). We
+# unregister it here so re-installing on any host eliminates the ghost and leaves ONE working GC.
+$legacyGhostTasks = @("CalyxTargetGC")
+function Remove-LegacyGhostTasks {
+    foreach ($ghost in $legacyGhostTasks) {
+        if (Get-ScheduledTask -TaskName $ghost -ErrorAction SilentlyContinue) {
+            Unregister-ScheduledTask -TaskName $ghost -Confirm:$false
+            Write-Host "Removed redundant legacy ghost task '$ghost' (#1555; its job is done by prune-build-artifacts.ps1)."
+        }
+    }
+}
+
 if ($Uninstall) {
     if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
         Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
@@ -47,6 +62,8 @@ if ($Uninstall) {
     }
     return
 }
+
+Remove-LegacyGhostTasks
 
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $wrapper = Join-Path $PSScriptRoot "run-build-artifact-gc.ps1"
