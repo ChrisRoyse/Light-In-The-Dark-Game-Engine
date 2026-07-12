@@ -81,6 +81,28 @@
     incremental cache also slows fingerprinting/linking/AV scanning every build - see
     rust-lang/rust#137560 - so bounding it protects feedback-loop speed, not just disk. Default 10.
 
+    #1554: this cap is ALSO enforced continuously on the hot path (scripts\test-rust-package.ps1
+    checks it under the gate mutex before every build), because a daily sweep let the cache reach
+    50 GB / 476 dirs intraday. This script is now the out-of-band BACKSTOP for growth from raw
+    cargo runs that never touch the gate; run it on a tight cadence via
+    install-build-artifact-gc-task.ps1 -RepeatMinutes. The prune here SKIPS any target tree a live
+    cargo/rustc is building into (so a frequent run never wipes a cache mid-build and induces the
+    #1536 corruption it exists to reduce) and emits the same LOUD INCREMENTAL_CACHE_PRUNED log.
+
+.PARAMETER IncrementalMaxDirCount
+    Hard cap on the NUMBER of crate dirs under each `incremental` cache. Cargo never GCs target\
+    (rust-lang/cargo#12633) and rustc only GCs WITHIN a crate's own incremental dir when that crate
+    is rebuilt -- orphaned crate dirs from other source-path hashes (multi-worktree agent churn, 476
+    dirs observed in #1554) are never revisited and never collected, a hazard the byte cap can miss
+    when the dirs are individually small. Above this count the whole `incremental` dir is removed,
+    same as the byte cap. 0 disables the count check. Default 400.
+
+.PARAMETER IncrementalOnly
+    Run ONLY step 11 (the incremental cache cap) and skip every other prune stage. This is the cheap
+    tight-cadence backstop the scheduled task uses (install-build-artifact-gc-task.ps1
+    -RepeatMinutes): a full prune recurses the whole target tree, which is wasteful to repeat every
+    few minutes, whereas the incremental cap is what actually needs sub-daily enforcement.
+
 .PARAMETER SweepMaxSize
     cargo-sweep size cap for the main targets (e.g. "40GB"). Default: env
     CALYX_TARGET_MAXSIZE or "40GB". Ignored if cargo-sweep is absent or -NoSweep is set.
@@ -107,6 +129,8 @@ param(
     [int]$GateCacheMaxAgeDays = 14,
     [int]$TempMaxAgeHours = 24,
     [int]$IncrementalMaxSizeGB = 10,
+    [int]$IncrementalMaxDirCount = 400,
+    [switch]$IncrementalOnly,
     [string]$SweepMaxSize,
     [switch]$NoSweep,
     [switch]$DryRun
@@ -114,6 +138,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "IncrementalCacheCap.ps1")
 
 if (-not $RepoRoot) {
     $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
@@ -192,13 +217,20 @@ $freeBefore = Get-FreeBytes
 Write-Host "=== prune-build-artifacts ==="
 Write-Host "repo            : $RepoRoot"
 Write-Host "keep per key    : $KeepPerKey   fsv keep/issue: $FsvKeepPerIssue   report age: ${ReportMaxAgeDays}d"
-Write-Host ("mode            : {0}" -f ($(if ($DryRun) { "DRY-RUN (no deletions)" } else { "DELETE" })))
+$modeLabel = if ($DryRun) { "DRY-RUN (no deletions)" } else { "DELETE" }
+if ($IncrementalOnly) { $modeLabel += "  [INCREMENTAL-ONLY: step 11 cap only]" }
+Write-Host "mode            : $modeLabel"
 Write-Host ("free before     : {0:N2} GB on {1}:" -f ($freeBefore / 1GB), $driveLetter)
 Write-Host ""
 
 # Workspace roots we understand (root + vendored Calyx). Others are left untouched.
 $workspaceRoots = @($RepoRoot, (Join-Path $RepoRoot "Calyx")) |
     Where-Object { Test-Path -LiteralPath (Join-Path $_ "Cargo.toml") }
+
+# #1554: -IncrementalOnly runs ONLY the incremental cap (step 11). The full recursive prune below
+# (steps 1-10) is wasteful to repeat on the tight sub-daily cadence the incremental cap needs, so
+# the scheduled task's frequent run passes -IncrementalOnly and the daily run does the full sweep.
+if (-not $IncrementalOnly) {
 
 # -- 1. Stray isolated verified-build dirs: <workspace>\target-* and <crate>\target-* --
 Write-Host "-- stray target-* (isolated verified builds) --"
@@ -390,6 +422,8 @@ if (Test-Path -LiteralPath $tempRoot -PathType Container) {
     if ($tempDirs.Count -eq 0) { Write-Host "  none older than ${TempMaxAgeHours}h" }
 }
 
+} # end if (-not $IncrementalOnly) -- steps 1-10; step 11 (incremental cap) always runs below
+
 # -- 11. Bound the incremental compilation cache in each main target --
 # Cargo NEVER bounds debug\incremental / release\incremental: every rebuild adds a session and
 # old ones are not GC'd, so on this high-churn agent host it grew to 58 GB / 97k files (#1530) -
@@ -398,23 +432,34 @@ if (Test-Path -LiteralPath $tempRoot -PathType Container) {
 # per-crate cache (deps\ is untouched), so the only cost is one non-incremental build for the
 # affected crate. Runs unconditionally - NOT gated on cargo-sweep being installed (its absence is
 # exactly why the cache grew unbounded).
-Write-Host "-- incremental cache size cap (${IncrementalMaxSizeGB} GB) --"
+Write-Host "-- incremental cache cap (${IncrementalMaxSizeGB} GB / ${IncrementalMaxDirCount} dirs) --"
 $incCapBytes = [long]$IncrementalMaxSizeGB * 1GB
 foreach ($ws in $workspaceRoots) {
-    foreach ($buildProfile in @("debug", "release")) {
-        $incDir = Join-Path (Join-Path $ws "target") (Join-Path $buildProfile "incremental")
-        if (-not (Test-Path -LiteralPath $incDir -PathType Container)) { continue }
-        $bytes = Get-TreeBytes -Path $incDir
-        if ($bytes -gt $incCapBytes) {
-            Remove-Tree -Path $incDir -Reason ("incremental cache {0:N1} GB over {1} GB cap" -f ($bytes / 1GB), $IncrementalMaxSizeGB)
-        } else {
-            "  ok  {0,7:N2} GB  {1}" -f ($bytes / 1GB), $incDir | Write-Host
+    $targetRoot = Join-Path $ws "target"
+    if (-not (Test-Path -LiteralPath $targetRoot -PathType Container)) { continue }
+    # -SkipIfInUse: this is the out-of-band backstop, which does NOT hold the gate mutex, so it must
+    # never wipe an incremental tree a live cargo/rustc is building into (#1554). The shared helper
+    # emits the LOUD INCREMENTAL_CACHE_PRUNED log and, above cap, removes ONLY <profile>\incremental
+    # (deps\ stays -> one non-incremental build). Reported reclaimed bytes feed this run's summary.
+    $capRecords = @(Invoke-LitdIncrementalCacheCap `
+            -TargetDir $targetRoot `
+            -MaxBytes $incCapBytes `
+            -MaxDirCount $IncrementalMaxDirCount `
+            -SkipIfInUse `
+            -DryRun:$DryRun `
+            -Trigger "prune-build-artifacts")
+    foreach ($rec in $capRecords) {
+        if ($rec.over_cap -and $DryRun) {
+            $script:dryBytes += [long]$rec.bytes
+        } elseif ($rec.pruned) {
+            $script:removedCount++
+            $script:removedBytes += [long]$rec.bytes
         }
     }
 }
 
 # -- 7. cargo-sweep the main targets (best-effort) --
-if (-not $NoSweep -and -not $DryRun) {
+if (-not $NoSweep -and -not $DryRun -and -not $IncrementalOnly) {
     Write-Host "-- cargo-sweep main targets (cap $SweepMaxSize) --"
     if (Get-Command cargo-sweep -ErrorAction SilentlyContinue) {
         foreach ($ws in $workspaceRoots) {

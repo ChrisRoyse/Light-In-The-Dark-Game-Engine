@@ -24,7 +24,15 @@ param(
 
     [int]$LockTimeoutSeconds = 600,
 
-    [int]$TestTimeoutSeconds = 900
+    [int]$TestTimeoutSeconds = 900,
+
+    # #1554: continuous incremental-cache cap, enforced under the gate mutex before each build so
+    # target\<profile>\incremental cannot grow unbounded intraday (the once-daily GC let it hit
+    # 50 GB / 476 dirs). Above EITHER cap the whole incremental dir is pruned (deps\ untouched ->
+    # one non-incremental build). Matches prune-build-artifacts.ps1's defaults.
+    [int]$IncrementalMaxSizeGB = 10,
+
+    [int]$IncrementalMaxDirCount = 400
 )
 
 Set-StrictMode -Version Latest
@@ -33,6 +41,7 @@ $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "LitdOwnedTarget.ps1")
 . (Join-Path $PSScriptRoot "TestRustPackageOutput.ps1")
 . (Join-Path $PSScriptRoot "IncrementalCacheRecovery.ps1")
+. (Join-Path $PSScriptRoot "IncrementalCacheCap.ps1")
 
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $manifest = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ManifestPath)
@@ -105,6 +114,8 @@ $testExecutionCount = $null
 # corruption surviving a cache clear is a real bug (or a sick host) and must go red, not spin.
 $maxCargoAttempts = 2
 $incrementalRecovery = $null
+# #1554: records from the pre-build incremental-cache cap enforcement (one per profile evaluated).
+$incrementalCap = $null
 $attempts = New-Object System.Collections.ArrayList
 $commandArgs = @("test")
 if ($Locked) {
@@ -302,6 +313,11 @@ function Write-TestGateReport {
         # detected and its crate's cache was cleared -- a RECOVERED false-red, which must stay
         # visible in the evidence rather than vanishing into a silent green.
         incremental_recovery = $incrementalRecovery
+        # #1554: per-profile records from the pre-build incremental-cache cap enforcement. null on a
+        # run that never reached the enforcement point (early validation failure); [] when no
+        # incremental dir existed yet. A record with pruned=true is a continuous-cap prune, the
+        # intraday enforcement the once-daily GC could not provide.
+        incremental_cap = $incrementalCap
         attempts = @($attempts)
         fsv_root = $reportRoot
         manifest = $manifest
@@ -394,6 +410,39 @@ try {
 
     # The cache cargo will actually READ, which is what recovery must clear (#1536).
     $effectiveTargetDir = Resolve-LitdCargoTargetDir -RepoRoot $repoRoot -TargetDir $targetDir
+
+    # #1554: enforce the incremental-cache cap HERE, on the hot path, BEFORE launching cargo. This is
+    # the point of growth and the only place the cap can hold intraday -- the once-daily GC let
+    # target\<profile>\incremental reach 50 GB / 476 dirs between runs. We hold the gate mutex for this
+    # target tree, so pruning now cannot race the build we are about to start; above EITHER cap the
+    # whole incremental dir is removed (deps\ untouched -> one non-incremental build) with a LOUD
+    # INCREMENTAL_CACHE_PRUNED log so the prune is visible and counted, never silent. Composes with --
+    # never replaces -- the #1536 surgical per-crate recovery that runs AFTER a failed build.
+    #
+    # -SkipIfInUse ONLY when no explicit -TargetDir was given. With -TargetDir the gate mutex is scoped
+    # to THAT tree (see $gateScope above), so we already have exclusive ownership and the guard is
+    # redundant -- worse, the explicit -TargetDir <path> sits on this process's and its launcher's
+    # command lines, which the in-use check would match and then wrongly skip EVERY run. Without
+    # -TargetDir the effective tree is the shared <repo>\target (or CARGO_TARGET_DIR) that raw,
+    # non-gated cargo runs also write and the mutex does not fence, so there the guard is real
+    # protection against wiping a tree mid-build (and the path is NOT on our command line, so it does
+    # not false-match).
+    $incCapBytes = [long]$IncrementalMaxSizeGB * 1GB
+    $capParams = @{
+        TargetDir      = $effectiveTargetDir
+        MaxBytes       = $incCapBytes
+        MaxDirCount    = $IncrementalMaxDirCount
+        Trigger        = "test-gate:$Package"
+    }
+    if (-not $targetDir) { $capParams["SkipIfInUse"] = $true }
+    try {
+        $incrementalCap = @(Invoke-LitdIncrementalCacheCap @capParams)
+    } catch {
+        # The cap is a hygiene guard, not a correctness gate: a failure to measure/prune it must
+        # never turn a passing test run red. Record and continue to the build.
+        Write-Host "INCREMENTAL_CACHE_CAP_ERROR package=$Package target_dir=$effectiveTargetDir message=$($_.Exception.Message)"
+        $incrementalCap = @()
+    }
 
     # #1536: run cargo, and if -- and ONLY if -- it dies with the rustc stale-incremental-work-product
     # link signature (an undefined symbol carrying an LLVM `.llvm.<n>` ThinLTO discriminator), clear

@@ -6,11 +6,16 @@
     quoting. Safe to run by hand too.
 .PARAMETER LogFile
     Where to append output. Default <repo>\tmp\build-artifact-gc.log.
+.PARAMETER IncrementalOnly
+    Pass -IncrementalOnly to the pruner: run ONLY the incremental cache cap, not the full sweep.
+    The scheduled task's frequent (sub-daily) trigger uses this so the tight-cadence backstop that
+    bounds incremental growth intraday (#1554) stays cheap; the daily trigger runs the full prune.
 #>
 [CmdletBinding()]
 param(
     [string]$LogFile,
-    [string]$TaskName = "LITD-GameEditor-BuildArtifactGC"
+    [string]$TaskName = "LITD-GameEditor-BuildArtifactGC",
+    [switch]$IncrementalOnly
 )
 
 $ErrorActionPreference = "Continue"
@@ -24,8 +29,12 @@ if (-not $LogFile) {
     $LogFile = Join-Path $logDir "build-artifact-gc.log"
 }
 
+$prunerArgs = @()
+if ($IncrementalOnly) { $prunerArgs += "-IncrementalOnly" }
+
 $ts = Get-Date -Format o
-Add-Content -LiteralPath $LogFile -Value "`n===== $ts ====="
+$mode = if ($IncrementalOnly) { "incremental-only" } else { "full" }
+Add-Content -LiteralPath $LogFile -Value "`n===== $ts  mode=$mode ====="
 
 # Self-report: did THIS GC task's PREVIOUS run succeed? While this wrapper runs, the task's
 # LastTaskResult still reflects the last completed run, so we surface it into the log a human
@@ -36,4 +45,4 @@ if (Test-Path -LiteralPath $healthCheck) {
     & $healthCheck -TaskName $TaskName *>> $LogFile
 }
 
-& $pruner *>> $LogFile
+& $pruner @prunerArgs *>> $LogFile
