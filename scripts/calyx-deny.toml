@@ -1,13 +1,14 @@
-# cargo-deny policy for the VENDORED Calyx workspace (Calyx/).  (#1517)
+# cargo-deny policy for the Calyx workspace (Calyx/).  (#1517)
 #
 # WHY THIS FILE LIVES IN scripts/ AND NOT Calyx/:
-#   Calyx/ is a clean `calyx-dev` vendored snapshot. Any deny.toml placed INSIDE
-#   Calyx/ would be overwritten on the next re-vendor, silently disabling the gate.
-#   Keeping the policy here in GameEditor's tracked scripts/ makes it immune to
-#   re-vendoring. scripts/lint.ps1 invokes:
+#   Calyx/ is GameEditor's own, permanently-customized copy of Calyx (DEC-1519). Its
+#   advisory/license posture is enforced by THIS repo, so the policy lives here in
+#   GameEditor's tracked scripts/ - owned and versioned alongside the rest of the repo's
+#   gates rather than as a loose file inside the customized Calyx subtree.
+#   scripts/lint.ps1 invokes:
 #       cargo-deny --manifest-path Calyx/Cargo.toml --config scripts/calyx-deny.toml check
 #   so Calyx's dependency tree (licenses AND advisories) is gated exactly like the
-#   GameEditor root workspace — no more "skipped (no deny.toml)" silent pass.
+#   GameEditor root workspace - no more "skipped (no deny.toml)" silent pass.
 #
 # Mirrors the intent of the root deny.toml (#1073 permissive-only licenses,
 # #1516 documented advisory ignores) but the allow-list and ignores are scoped to
@@ -64,10 +65,10 @@ yanked = "deny"
 #   * RUSTSEC-2026-0186 (memmap2 unchecked pointer offset, UNSOUND) — FIXED, not ignored:
 #     Calyx's lock was bumped 0.9.10 -> 0.9.11 (`cargo update -p memmap2 --precise 0.9.11`).
 #
-#   Both bumps live in Calyx/Cargo.lock. They are preserve-on-re-vendor local edits (see
-#   repo memory). If a re-vendor reverts either, THIS GATE FAILS LOUD (the advisory fires
-#   again) — that is by design and forces the bump to be re-applied. The gate, not the lock,
-#   is the durable enforcement (#1517).
+#   Both bumps live in Calyx/Cargo.lock. They are permanent GameEditor customizations of
+#   Calyx (DEC-1519). If either bump is ever reverted, THIS GATE FAILS LOUD (the advisory
+#   fires again) - that is by design and forces the bump to be re-applied. The gate, not the
+#   lock, is the durable enforcement (#1517).
 #
 # The single remaining advisory is UNMAINTAINED (not an exploitable CVE) with no
 # first-party fix, ignored with a documented rationale + re-evaluation trigger (no silent

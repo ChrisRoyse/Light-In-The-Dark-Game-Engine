@@ -21,7 +21,7 @@
     doctrine is mechanically checked instead of remembered.
 
     Scope is exactly the doctrine scope: tracked scripts/*.ps1 and .githooks/* (NOT
-    Calyx/scripts, which is a vendored snapshot with its own conventions).
+    Calyx/scripts, which follows its own conventions inside GameEditor's Calyx copy).
 
 .EXAMPLE
     powershell -NoProfile -File scripts\check-ascii-gate-scripts.ps1

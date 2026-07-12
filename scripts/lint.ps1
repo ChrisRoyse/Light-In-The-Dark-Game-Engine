@@ -25,8 +25,8 @@ Write-Host "== env-vars doc coverage =="
 
 # Each workspace is gated by cargo-deny. A workspace either ships its own in-tree
 # deny.toml (GameEditor root) OR is covered by an external policy file kept in tracked
-# scripts/ (Calyx - a vendored snapshot where an in-tree deny.toml would be clobbered on
-# re-vendor, #1517). There is NO third case: a workspace with neither fails loud below,
+# scripts/ (Calyx - GameEditor's own permanently-customized copy whose advisory/license gate
+# this repo owns, #1517). There is NO third case: a workspace with neither fails loud below,
 # never a silent skip.
 $workspaces = @(
     @{ Name = "GameEditor"; Root = $repoRoot;                     DenyConfig = $null },

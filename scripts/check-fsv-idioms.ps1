@@ -59,7 +59,7 @@ try {
     Pop-Location
 }
 
-# Calyx/ is a vendored snapshot with its own conventions and tracker; not policed here.
+# Calyx/ is GameEditor's customized Calyx copy with its own conventions and tracker; not policed here.
 $targets = @($tracked | Where-Object {
     $_ -notlike 'Calyx/*' -and ($selfExclude -notcontains (Split-Path -Leaf $_))
 })
