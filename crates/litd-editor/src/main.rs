@@ -121,6 +121,7 @@ impl EditorApp {
                     started = report.started,
                     "app runtime started"
                 );
+                litd_editor::mcp_content_tools::load_and_log_authored_race_content_at_boot();
                 true
             }
             Err(err) => {

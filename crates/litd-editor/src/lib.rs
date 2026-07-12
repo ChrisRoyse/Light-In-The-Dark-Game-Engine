@@ -47,6 +47,7 @@ pub mod localization;
 pub mod map_build;
 pub mod mcp_agent_tools;
 pub mod mcp_asset_tools;
+pub mod mcp_content_tools;
 pub mod mcp_editor_session_tools;
 pub mod mcp_fsv_tools;
 pub mod mcp_harness_tools;

@@ -11,8 +11,10 @@ fn default_toolset_covers_mcp_child_domains() {
     assert_eq!(report.source_mcp_epic, 916);
     assert_eq!(report.capability_layer_issue, 1144);
     assert_eq!(report.domain_count, 12);
-    assert_eq!(report.tool_count, 88);
-    assert_eq!(report.mutating_tool_count, 69);
+    // #1455 added the object_game_data domain tool editor.rpg.author_race (88 -> 89, mutating
+    // 69 -> 70).
+    assert_eq!(report.tool_count, 89);
+    assert_eq!(report.mutating_tool_count, 70);
     assert_eq!(report.readback_tool_count, 19);
     assert_eq!(report.fsv_tool_count, 5);
     assert_eq!(
@@ -20,11 +22,11 @@ fn default_toolset_covers_mcp_child_domains() {
         vec![918, 919, 920, 921, 922, 923, 924, 925, 1467, 926, 927, 1178]
     );
     assert_eq!(report.shared_capability_coverage_count, 9);
-    assert_eq!(report.local_only_count, 88);
-    assert_eq!(report.structured_result_count, 88);
-    assert_eq!(report.lowering_guarded_mutation_count, 69);
-    assert_eq!(report.ward_guarded_mutation_count, 69);
-    assert_eq!(report.ledger_audited_count, 88);
+    assert_eq!(report.local_only_count, 89);
+    assert_eq!(report.structured_result_count, 89);
+    assert_eq!(report.lowering_guarded_mutation_count, 70);
+    assert_eq!(report.ward_guarded_mutation_count, 70);
+    assert_eq!(report.ledger_audited_count, 89);
 }
 
 #[test]
@@ -43,7 +45,7 @@ fn mutations_have_matching_readback_tools() {
         .collect::<Vec<_>>();
     assert_eq!(
         mutating_tools.len(),
-        69,
+        70,
         "mutating tool set must be non-vacuous"
     );
 

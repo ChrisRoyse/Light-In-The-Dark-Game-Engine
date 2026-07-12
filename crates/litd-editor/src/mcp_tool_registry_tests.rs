@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn callable_registry_matches_domain_catalog() {
     let registry = default_mcp_tool_registry().unwrap();
-    assert_eq!(registry.entries.len(), 88);
+    assert_eq!(registry.entries.len(), 89);
     assert!(registry.entry(PAINT_TILES_TOOL).is_ok());
     assert!(registry.entry(UNDO_TOOL).is_ok());
     assert!(registry.entry(READ_HARNESS_TOOL).is_ok());

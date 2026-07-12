@@ -32,6 +32,7 @@ mod calyx_content_a37_multi_anchor;
 mod calyx_content_assay;
 mod calyx_content_measurement;
 mod calyx_content_measurement_panel;
+pub mod calyx_content_runtime;
 mod calyx_content_vectors;
 pub mod calyx_editor_intelligence;
 mod calyx_editor_intelligence_types;

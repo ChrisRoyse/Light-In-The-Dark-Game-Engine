@@ -338,6 +338,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue1455_elf_runtime_slice_fsv"
+path = "examples/issue1455_elf_runtime_slice_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue1456_engine_content_measurement_fsv"
 path = "examples/issue1456_engine_content_measurement_fsv.rs"
 required-features = ["fsv"]

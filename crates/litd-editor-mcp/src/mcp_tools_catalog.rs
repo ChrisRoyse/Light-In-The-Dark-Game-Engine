@@ -97,6 +97,12 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "egui://editor.objects/upsert_gameplay_tables",
                     "litd.editor.objects.read_object_data",
                 ),
+                mut_tool(
+                    "editor.rpg.author_race",
+                    "Author a race straight into the canonical Calyx content vault so it loads at runtime (#1455)",
+                    "egui://editor.objects/author_race",
+                    "litd.editor.objects.read_object_data",
+                ),
                 read_tool(
                     "editor.objects.read_object_data",
                     "Read object definitions, RPG tables, and economy rules",

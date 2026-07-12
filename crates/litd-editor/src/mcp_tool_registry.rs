@@ -15,6 +15,7 @@ use crate::{
         CONFORM_INGEST_BUDGET_TOOL, GENERATE_IMPORT_ASSET_TOOL, READ_ASSETS_TOOL,
         RIG_TEXTURE_ANIMATE_TOOL, call_mcp_asset_tool,
     },
+    mcp_content_tools::{AUTHOR_RACE_TOOL, call_mcp_content_tool},
     mcp_editor_session_tools::{
         APPLY_DOCUMENT_EDIT_TOOL, AUTOSAVE_TOOL, COPY_SELECTION_TOOL, EXECUTE_COMMAND_TOOL,
         PASTE_CLIPBOARD_TOOL, READ_SESSION_TOOL, REDO_TOOL, UNDO_TOOL,
@@ -106,6 +107,12 @@ pub fn dispatch_mcp_tool_call(
     arguments: Value,
 ) -> Result<Value, EngineError> {
     let entry = registry.entry(tool_name)?;
+    // The #1455 content-authoring tool lives in the object_game_data domain (capability namespace
+    // editor.rpg) but has its own handler that writes the canonical Calyx content vault, so it is
+    // routed before the generic per-domain fan-out.
+    if tool_name == AUTHOR_RACE_TOOL {
+        return serialize_dispatch(call_mcp_content_tool(tool_name, arguments)?);
+    }
     match entry.domain_id.as_str() {
         "terrain_world" => serialize_dispatch(call_mcp_world_tool(tool_name, arguments)?),
         "object_game_data" => serialize_dispatch(call_mcp_object_tool(tool_name, arguments)?),
@@ -182,6 +189,7 @@ pub fn implemented_mcp_tool_names() -> Vec<String> {
         COPY_BASE_OBJECT_TOOL,
         APPLY_OBJECT_DELTA_TOOL,
         UPSERT_GAMEPLAY_TABLES_TOOL,
+        AUTHOR_RACE_TOOL,
         READ_OBJECT_DATA_TOOL,
         UPSERT_VARIABLE_TOOL,
         UPSERT_ECA_GRAPH_TOOL,
