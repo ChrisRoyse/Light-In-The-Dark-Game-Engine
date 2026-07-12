@@ -19,6 +19,7 @@ from .config import (
     POLICIES,
 )
 from .models import Candidate, DownloadResult
+from .restore import build_targeted_candidates, parse_targeted_list, verify_restore_on_disk
 from .source_ambientcg import ambientcg_candidates
 from .source_game_kits import kaykit_candidates, kenney_candidates, quaternius_candidates
 from .source_polyhaven import polyhaven_candidates
@@ -32,6 +33,11 @@ from .storage import (
     verify_zip_and_extract,
 )
 from .utils import setup_logging, source_policy, utc_now_iso
+
+# Default backstop cap. A full-corpus pull (~25GB+) must be explicitly opted into
+# with --full-corpus; the default stays far below the old 300 GiB (issue #1596).
+FULL_CORPUS_BACKSTOP_GB = 8.0
+FULL_CORPUS_CAP_GB = 300.0
 
 
 def build_candidates(args: argparse.Namespace) -> tuple[list[Candidate], list[dict[str, Any]]]:
@@ -113,7 +119,23 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--vault-root", type=Path, default=DEFAULT_VAULT_ROOT)
     parser.add_argument("--source", action="append", choices=sorted(POLICIES), help="Allowed source to use; repeatable.")
-    parser.add_argument("--max-gb", type=float, default=300.0, help="Maximum declared download bytes for this run.")
+    parser.add_argument(
+        "--max-gb",
+        type=float,
+        default=FULL_CORPUS_BACKSTOP_GB,
+        help="Maximum declared download bytes for this run (backstop cap).",
+    )
+    parser.add_argument(
+        "--full-corpus",
+        action="store_true",
+        help="Explicit opt-in to a full-corpus pull (raises the default cap far above the backstop).",
+    )
+    parser.add_argument(
+        "--targeted-list",
+        type=Path,
+        default=None,
+        help="Path to a JSON list of 'source:asset_id' targets for a minimal-sufficient restore.",
+    )
     parser.add_argument("--min-free-gb", type=float, default=50.0, help="Minimum free disk space to preserve.")
     parser.add_argument("--download-workers", type=int, default=8)
     parser.add_argument("--retries", type=int, default=3)
@@ -150,6 +172,16 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if args.max_gb <= 0:
         parser.error("--max-gb must be greater than zero")
+    if args.targeted_list is not None and args.full_corpus:
+        parser.error("--targeted-list and --full-corpus are mutually exclusive")
+    if args.full_corpus and args.max_gb <= FULL_CORPUS_BACKSTOP_GB:
+        # Opt-in raises the effective cap; an explicit larger --max-gb is respected as-is.
+        args.max_gb = FULL_CORPUS_CAP_GB
+    if not args.full_corpus and args.targeted_list is None and args.max_gb > FULL_CORPUS_BACKSTOP_GB:
+        parser.error(
+            f"--max-gb {args.max_gb} exceeds the {FULL_CORPUS_BACKSTOP_GB} GiB backstop; "
+            "pass --full-corpus to opt into a large pull or use --targeted-list for a minimal restore"
+        )
     if args.download_workers < 1:
         parser.error("--download-workers must be at least 1")
     if args.retries < 1:
@@ -188,12 +220,22 @@ def main(argv: list[str]) -> int:
             f"minimum is {int(args.min_free_gb * BYTES_PER_GB)}"
         )
 
-    candidates, source_rejections = build_candidates(args)
-    if not candidates:
-        raise RuntimeError("No candidates were produced from the allowed sources")
-    selected, selection_rejections = select_candidates(candidates, int(args.max_gb * BYTES_PER_GB))
-    if not selected:
-        raise RuntimeError("No assets selected; byte cap or filters rejected every candidate")
+    targeted = args.targeted_list is not None
+    if targeted:
+        targets = parse_targeted_list(args.targeted_list)
+        logging.info("targeted restore: %s requested item(s) from %s", len(targets), args.targeted_list)
+        selected = build_targeted_candidates(targets, args.user_agent)
+        selection_rejections = []
+        source_rejections = []
+        if not selected:
+            raise RuntimeError(f"Targeted restore produced no candidates from {args.targeted_list}")
+    else:
+        candidates, source_rejections = build_candidates(args)
+        if not candidates:
+            raise RuntimeError("No candidates were produced from the allowed sources")
+        selected, selection_rejections = select_candidates(candidates, int(args.max_gb * BYTES_PER_GB))
+        if not selected:
+            raise RuntimeError("No assets selected; byte cap or filters rejected every candidate")
 
     selected_declared = sum(sum(item.declared_size for item in candidate.items) for candidate in selected)
     if selected_declared > usage.free - int(args.min_free_gb * BYTES_PER_GB):
@@ -232,6 +274,16 @@ def main(argv: list[str]) -> int:
         error_path = manifest_dir / f"asset_intake_errors_{dt.datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
         error_path.write_text(json.dumps({"timestamp_utc": utc_now_iso(), "errors": download_errors}, indent=2), encoding="utf-8")
         raise RuntimeError(f"{len(download_errors)} downloads failed; details written to {error_path}")
+
+    if targeted:
+        total_items = sum(len(candidate.items) for candidate in selected)
+        verified = verify_restore_on_disk(vault_root, selected, download_records)
+        logging.info(
+            "targeted restore complete: %s candidate(s), %s of %s file(s) verified on disk",
+            len(selected),
+            verified,
+            total_items,
+        )
 
     extraction_records: list[dict[str, Any]] = []
     if args.extract_zips:

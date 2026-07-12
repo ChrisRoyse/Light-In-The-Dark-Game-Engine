@@ -24,6 +24,8 @@ pub const CLOUD_GIANT_RACE_ID: &str = "race.cloud_giant";
 pub const SYLPHKIN_RACE_ID: &str = "race.sylphkin";
 pub const FELISAR_RACE_ID: &str = "race.felisar";
 pub const SAUR_RACE_ID: &str = "race.saur";
+// #1019 Centaur (Carrion Fields factual mechanics; names/lore originalized per #984).
+pub const CENTAUR_RACE_ID: &str = "race.centaur";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RaceSpec {
