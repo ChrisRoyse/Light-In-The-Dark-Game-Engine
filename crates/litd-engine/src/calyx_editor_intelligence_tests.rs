@@ -76,6 +76,13 @@ fn editor_intelligence_surfaces_authoring_balance_lodestar_and_oracle() {
     assert_eq!(balance.top_stat, "damage_fp");
     assert!(balance.total_bits >= balance.target_entropy_bits);
     assert!(!lodestar.refused);
+    assert!(!lodestar.kernel_id.is_empty());
+    assert_eq!(lodestar.corpus_record_count, 3);
+    assert!(lodestar.kernel_member_count > 0);
+    assert_eq!(lodestar.kernel_target_basis_points, 100);
+    assert!(!lodestar.association_path.is_empty());
+    assert!(!lodestar.lodestar_ledger_refs.is_empty());
+    assert!(lodestar.answer.contains("["));
     assert!(
         lodestar
             .kernel_content_ids
@@ -145,6 +152,8 @@ fn editor_intelligence_fail_loud_and_refuses_ungrounded() {
         lodestar.refusal_code.as_deref(),
         Some("CALYX_KERNEL_UNGROUNDED")
     );
+    assert!(lodestar.association_path.is_empty());
+    assert!(lodestar.lodestar_ledger_refs.is_empty());
 
     let insufficient_oracle = forecast_editor_oracle(
         &database,

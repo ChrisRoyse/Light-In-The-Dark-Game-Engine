@@ -128,31 +128,7 @@ pub fn answer_editor_lodestar(
         );
     }
     let index = read_engine_calyx_semantic_index(database, &request.semantic_index_id)?.index;
-    let semantic_query =
-        query_engine_calyx_semantic_index(&index, &request.query, request.max_kernel_hits)?;
-    let answer = if semantic_query.hits.len() < request.min_grounding_hits {
-        EngineEditorKernelAnswer {
-            refused: true,
-            refusal_code: Some("CALYX_KERNEL_UNGROUNDED".to_string()),
-            answer: String::new(),
-            kernel_hit_count: semantic_query.hits.len(),
-            kernel_content_ids: hit_ids(&semantic_query.hits),
-            provenance_refs: Vec::new(),
-        }
-    } else {
-        EngineEditorKernelAnswer {
-            refused: false,
-            refusal_code: None,
-            answer: format!(
-                "grounded editor answer for '{}' via {} Calyx kernel hits",
-                request.query.trim(),
-                semantic_query.hits.len()
-            ),
-            kernel_hit_count: semantic_query.hits.len(),
-            kernel_content_ids: hit_ids(&semantic_query.hits),
-            provenance_refs: provenance_refs(&semantic_query.hits)?,
-        }
-    };
+    let answer = crate::calyx_editor_lodestar::answer_from_world_kernel(&index, &request)?;
     store_editor_intelligence(
         database,
         &request.action_id,
@@ -386,20 +362,6 @@ fn ledger_fingerprint(
     }))
     .map(|bytes| sha256_hex(&bytes))
     .map_err(codec_failed)
-}
-
-fn hit_ids(hits: &[EngineCalyxSemanticHit]) -> Vec<String> {
-    hits.iter().map(|hit| hit.key.clone()).collect()
-}
-
-fn provenance_refs(
-    hits: &[EngineCalyxSemanticHit],
-) -> Result<Vec<String>, EngineEditorIntelligenceError> {
-    normalize_strings(
-        hits.iter()
-            .flat_map(|hit| hit.provenance_refs.iter())
-            .map(|reference| format!("{}#{}", reference.source_path, reference.input_sha256)),
-    )
 }
 
 fn prompt_terms(prompt: &str) -> Vec<String> {

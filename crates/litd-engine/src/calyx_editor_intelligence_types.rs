@@ -102,6 +102,20 @@ pub struct EngineEditorKernelAnswer {
     pub kernel_hit_count: usize,
     pub kernel_content_ids: Vec<String>,
     pub provenance_refs: Vec<String>,
+    #[serde(default)]
+    pub kernel_id: String,
+    #[serde(default)]
+    pub corpus_record_count: usize,
+    #[serde(default)]
+    pub kernel_member_count: usize,
+    #[serde(default)]
+    pub kernel_target_basis_points: u16,
+    #[serde(default)]
+    pub query_content_id: String,
+    #[serde(default)]
+    pub association_path: Vec<String>,
+    #[serde(default)]
+    pub lodestar_ledger_refs: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -150,6 +164,8 @@ pub enum EngineEditorIntelligenceError {
     Semantic(#[from] EngineCalyxSemanticError),
     #[error("engine Calyx editor intelligence Assay failed {code}: {reason}")]
     Assay { code: String, reason: String },
+    #[error("engine Calyx editor intelligence Lodestar failed {code}: {reason}")]
+    Lodestar { code: String, reason: String },
     #[error("engine Calyx editor intelligence codec failed: {0}")]
     Codec(String),
 }

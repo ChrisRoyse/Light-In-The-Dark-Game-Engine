@@ -34,8 +34,10 @@ calyx-aster = { path = "../../Calyx/crates/calyx-aster" }
 calyx-core = { path = "../../Calyx/crates/calyx-core" }
 calyx-forge = { path = "../../Calyx/crates/calyx-forge", default-features = false }
 calyx-ledger = { path = "../../Calyx/crates/calyx-ledger" }
+calyx-lodestar = { path = "../../Calyx/crates/calyx-lodestar" }
 calyx-loom = { path = "../../Calyx/crates/calyx-loom" }
 calyx-oracle = { path = "../../Calyx/crates/calyx-oracle" }
+calyx-paths = { path = "../../Calyx/crates/calyx-paths" }
 calyx-registry = { path = "../../Calyx/crates/calyx-registry" }
 calyx-ward = { path = "../../Calyx/crates/calyx-ward" }
 fontdue.workspace = true
@@ -328,6 +330,12 @@ harness = false
 [[example]]
 name = "issue1123_calyx_editor_intelligence_fsv"
 path = "examples/issue1123_calyx_editor_intelligence_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue797_lodestar_world_kernel_fsv"
+path = "examples/issue797_lodestar_world_kernel_fsv.rs"
 required-features = ["fsv"]
 harness = false
 

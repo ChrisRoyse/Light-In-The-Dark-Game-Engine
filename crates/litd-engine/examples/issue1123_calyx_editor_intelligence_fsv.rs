@@ -87,7 +87,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         && lodestar
             .kernel_content_ids
             .contains(&"ability/ability-fireball".to_string())
-        && !lodestar.provenance_refs.is_empty();
+        && !lodestar.provenance_refs.is_empty()
+        && !lodestar.kernel_id.is_empty()
+        && lodestar.kernel_member_count > 0
+        && !lodestar.association_path.is_empty()
+        && !lodestar.lodestar_ledger_refs.is_empty();
     let oracle_acceptance = oracle.status == "predicted"
         && oracle.refusal_code.is_none()
         && oracle.reverse_causes == vec!["damage_fp".to_string()];
