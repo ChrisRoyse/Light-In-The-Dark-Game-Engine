@@ -219,7 +219,7 @@ pub fn validate_asset_lod_product(product: &AssetLodProduct) -> Result<(), Engin
         || product.source_sha256.len() != 64
         || product.source_vertex_count == 0
         || product.source_index_count == 0
-        || product.source_index_count % 3 != 0
+        || !product.source_index_count.is_multiple_of(3)
         || product.levels.is_empty()
     {
         return invalid_lod("product", "required LOD product fields are invalid");
@@ -241,10 +241,10 @@ fn validate_level(
         || level.target_index_ratio <= 0.0
         || level.target_index_ratio > 1.0
         || level.target_index_count == 0
-        || level.target_index_count % 3 != 0
+        || !level.target_index_count.is_multiple_of(3)
         || level.target_index_count > product.source_index_count
         || level.output_index_count == 0
-        || level.output_index_count % 3 != 0
+        || !level.output_index_count.is_multiple_of(3)
         || level.output_index_count > product.source_index_count
         || level.output_index_count > level.target_index_count
         || level.output_triangle_count != level.output_index_count / 3
@@ -300,7 +300,7 @@ fn validate_settings(settings: &AssetLodSettings) -> Result<(), EngineError> {
 }
 
 fn validate_source_mesh(vertex_count: usize, indices: &[u32]) -> Result<(), EngineError> {
-    if vertex_count == 0 || indices.is_empty() || indices.len() % 3 != 0 {
+    if vertex_count == 0 || indices.is_empty() || !indices.len().is_multiple_of(3) {
         return invalid_lod("source", "source mesh must contain indexed triangles");
     }
     if indices.iter().any(|index| *index as usize >= vertex_count) {
@@ -316,7 +316,7 @@ fn validate_level_indices(
     ratio: f32,
     indices: &[u32],
 ) -> Result<(), EngineError> {
-    if indices.is_empty() || indices.len() % 3 != 0 {
+    if indices.is_empty() || !indices.len().is_multiple_of(3) {
         return invalid_lod(stage, "LOD index buffer must contain complete triangles");
     }
     if indices.len() > source_index_count

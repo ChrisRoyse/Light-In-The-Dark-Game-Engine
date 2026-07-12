@@ -32,10 +32,17 @@ pub(super) fn object_refs(
     }
     for (key, value) in &object.properties {
         for token in ref_tokens(value) {
-            push_ref(
-                &object.id, "Object", key, &token, object_ids, region_ids, asset_ids, references,
-                None,
-            );
+            push_ref(PushRefArgs {
+                source_id: &object.id,
+                source_kind: "Object",
+                field: key,
+                token: &token,
+                object_ids,
+                region_ids,
+                asset_ids,
+                references,
+                trigger_id: None,
+            });
         }
     }
 }
@@ -68,32 +75,45 @@ pub(super) fn node_refs(
     for (key, value) in &node.args {
         for token in ref_tokens(value) {
             let field = format!("{}.{}", node.operation, key);
-            push_ref(
-                &graph.trigger_id,
-                "Trigger",
-                &field,
-                &token,
+            push_ref(PushRefArgs {
+                source_id: &graph.trigger_id,
+                source_kind: "Trigger",
+                field: &field,
+                token: &token,
                 object_ids,
                 region_ids,
                 asset_ids,
                 references,
-                Some(graph.trigger_id.clone()),
-            );
+                trigger_id: Some(graph.trigger_id.clone()),
+            });
         }
     }
 }
 
-pub(super) fn push_ref(
-    source_id: &str,
-    source_kind: &str,
-    field: &str,
-    token: &str,
-    object_ids: &BTreeSet<String>,
-    region_ids: &BTreeSet<String>,
-    asset_ids: &BTreeSet<String>,
-    references: &mut Vec<ObjectManagerReference>,
-    trigger_id: Option<String>,
-) {
+pub(super) struct PushRefArgs<'a> {
+    pub(super) source_id: &'a str,
+    pub(super) source_kind: &'a str,
+    pub(super) field: &'a str,
+    pub(super) token: &'a str,
+    pub(super) object_ids: &'a BTreeSet<String>,
+    pub(super) region_ids: &'a BTreeSet<String>,
+    pub(super) asset_ids: &'a BTreeSet<String>,
+    pub(super) references: &'a mut Vec<ObjectManagerReference>,
+    pub(super) trigger_id: Option<String>,
+}
+
+pub(super) fn push_ref(args: PushRefArgs<'_>) {
+    let PushRefArgs {
+        source_id,
+        source_kind,
+        field,
+        token,
+        object_ids,
+        region_ids,
+        asset_ids,
+        references,
+        trigger_id,
+    } = args;
     if object_ids.contains(token) {
         references.push(reference(
             source_id,

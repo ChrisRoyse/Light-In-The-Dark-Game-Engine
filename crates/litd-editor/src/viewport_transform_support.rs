@@ -284,10 +284,10 @@ fn duplicate_objects(
     for id in ids {
         let mut object = document.objects[id].clone();
         object.id = id_map[id].clone();
-        if let Some(parent) = &object.parent {
-            if let Some(mapped_parent) = id_map.get(parent) {
-                object.parent = Some(mapped_parent.clone());
-            }
+        if let Some(parent) = &object.parent
+            && let Some(mapped_parent) = id_map.get(parent)
+        {
+            object.parent = Some(mapped_parent.clone());
         }
         object.transform.translation += offset;
         document.upsert_object(object.clone())?;

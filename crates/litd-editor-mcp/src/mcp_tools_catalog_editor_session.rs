@@ -2,29 +2,29 @@
 
 use super::super::{
     McpToolDomainGroup,
-    mcp_tools_builders::{domain, mut_tool, read_tool},
+    mcp_tools_builders::{DomainSpec, domain, mut_tool, read_tool},
 };
 
 pub(super) fn editor_session_domain() -> McpToolDomainGroup {
-    domain(
-        "editor_session",
-        "Editor command, history, autosave, clipboard, mode, and playtest session tools",
-        1467,
-        &[915, 1166, 1167, 1217],
-        &["editor.commands", "editor.history", "editor.clipboard"],
-        "egui://editor.commands",
-        &[
+    domain(DomainSpec {
+        domain_id: "editor_session",
+        title: "Editor command, history, autosave, clipboard, mode, and playtest session tools",
+        child_issue: 1467,
+        source_issues: &[915, 1166, 1167, 1217],
+        capability_namespaces: &["editor.commands", "editor.history", "editor.clipboard"],
+        gui_surface: "egui://editor.commands",
+        mcp_prefixes: &[
             "litd.editor.commands",
             "litd.editor.history",
             "litd.editor.clipboard",
         ],
-        "litd.editor.commands.read_session",
-        &[
+        default_readback_tool_name: "litd.editor.commands.read_session",
+        readme_refs: &[
             "docs/readme/ED01-editor-shell.png",
             "docs/readme/ED09-test-in-editor.png",
             "docs/readme/ED11-world-view.png",
         ],
-        vec![
+        tools: vec![
             mut_tool(
                 "editor.history.apply_document_edit",
                 "Apply a source-tracked editor document edit and record undo history",
@@ -73,5 +73,5 @@ pub(super) fn editor_session_domain() -> McpToolDomainGroup {
                 "egui://editor.commands/read_session",
             ),
         ],
-    )
+    })
 }

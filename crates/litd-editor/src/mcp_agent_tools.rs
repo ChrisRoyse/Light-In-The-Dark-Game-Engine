@@ -96,17 +96,17 @@ fn bind_agent(
         args.binding.clone(),
     );
     state.update_count += 1;
-    finish_agent_mutation(
+    finish_agent_mutation(FinishAgentMutationArgs {
         route,
-        &args.state_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "bound agent brain to deterministic object/order sink",
+        state_path: &args.state_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "bound agent brain to deterministic object/order sink",
         state,
-        vec![args.binding.agent_id],
-    )
+        affected_ids: vec![args.binding.agent_id],
+    })
 }
 
 fn set_prompt_model(
@@ -125,17 +125,17 @@ fn set_prompt_model(
         args.prompt_model.clone(),
     );
     state.update_count += 1;
-    finish_agent_mutation(
+    finish_agent_mutation(FinishAgentMutationArgs {
         route,
-        &args.state_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "set agent prompt, model, personality, and memory scopes",
+        state_path: &args.state_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "set agent prompt, model, personality, and memory scopes",
         state,
-        vec![args.prompt_model.agent_id],
-    )
+        affected_ids: vec![args.prompt_model.agent_id],
+    })
 }
 
 fn set_ward_envelope(
@@ -154,17 +154,17 @@ fn set_ward_envelope(
         args.envelope.clone(),
     );
     state.update_count += 1;
-    finish_agent_mutation(
+    finish_agent_mutation(FinishAgentMutationArgs {
         route,
-        &args.state_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "set Ward physics, visual, and behavior envelope",
+        state_path: &args.state_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "set Ward physics, visual, and behavior envelope",
         state,
-        vec![args.envelope.agent_id],
-    )
+        affected_ids: vec![args.envelope.agent_id],
+    })
 }
 
 fn read_agents(
@@ -183,17 +183,32 @@ fn read_agents(
     ))
 }
 
-fn finish_agent_mutation(
+struct FinishAgentMutationArgs<'a> {
     route: McpDomainTool,
-    state_path: &Path,
-    ledger_path: &Path,
+    state_path: &'a Path,
+    ledger_path: &'a Path,
     ledger_id: String,
-    request_id: &str,
-    requested_by: &str,
-    action_summary: &str,
+    request_id: &'a str,
+    requested_by: &'a str,
+    action_summary: &'a str,
     state: McpAgentState,
     affected_ids: Vec<String>,
+}
+
+fn finish_agent_mutation(
+    args: FinishAgentMutationArgs<'_>,
 ) -> Result<McpAgentToolCallOutput, EngineError> {
+    let FinishAgentMutationArgs {
+        route,
+        state_path,
+        ledger_path,
+        ledger_id,
+        request_id,
+        requested_by,
+        action_summary,
+        state,
+        affected_ids,
+    } = args;
     let state_readback = write_mcp_agent_state(state_path, &state)?;
     let record = McpAgentToolRecord {
         request_id: request_id.to_string(),

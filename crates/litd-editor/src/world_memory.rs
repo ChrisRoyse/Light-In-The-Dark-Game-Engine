@@ -25,8 +25,8 @@ use crate::{
 };
 
 use world_memory_build::{
-    detect_conflicts, invalid_world_memory, invalid_world_memory_error, make_constellation,
-    optional_property_values, push_unique, score_constellation, token_counts,
+    MakeConstellationArgs, detect_conflicts, invalid_world_memory, invalid_world_memory_error,
+    make_constellation, optional_property_values, push_unique, score_constellation, token_counts,
 };
 pub use world_memory_search_guard::{
     GUARDED_WORLD_MEMORY_SEARCH_SCHEMA, GuardedWorldMemoryQuery, GuardedWorldMemorySearchLedger,
@@ -299,16 +299,16 @@ fn world_constellation(
 ) -> Result<WorldMemoryConstellation, EngineError> {
     let world = &input.world;
     let properties = &world.spec.properties;
-    make_constellation(
-        world.spec.calyx_document_id.clone(),
-        world.spec.calyx_document_id.clone(),
-        WorldMemorySourceKind::World,
-        world.spec.calyx_document_id.clone(),
-        properties.display_name.clone(),
-        world.document_fingerprint.clone(),
-        vec![world.summary.clone()],
-        None,
-        [
+    make_constellation(MakeConstellationArgs {
+        constellation_id: world.spec.calyx_document_id.clone(),
+        world_id: world.spec.calyx_document_id.clone(),
+        source_kind: WorldMemorySourceKind::World,
+        source_id: world.spec.calyx_document_id.clone(),
+        title: properties.display_name.clone(),
+        source_fingerprint: world.document_fingerprint.clone(),
+        provenance_refs: vec![world.summary.clone()],
+        reuse_prompt: None,
+        lenses: [
             (
                 WorldMemoryLensKind::Text,
                 format!(
@@ -330,7 +330,7 @@ fn world_constellation(
             ),
             (WorldMemoryLensKind::Code, to_stable_ron(world)?),
         ],
-    )
+    })
 }
 
 fn ability_constellation(
@@ -338,18 +338,18 @@ fn ability_constellation(
     ability: &LoweredAbilityDocument,
 ) -> Result<WorldMemoryConstellation, EngineError> {
     let ability_data = &ability.ability;
-    make_constellation(
-        format!(
+    make_constellation(MakeConstellationArgs {
+        constellation_id: format!(
             "{}::ability::{}::{}",
             world_id, ability_data.id, ability.provenance.request_id
         ),
-        world_id.to_string(),
-        WorldMemorySourceKind::Ability,
-        ability_data.id.clone(),
-        ability_data.name.clone(),
-        stable_fingerprint(ability)?,
-        ability.provenance.source_refs.clone(),
-        Some(format!(
+        world_id: world_id.to_string(),
+        source_kind: WorldMemorySourceKind::Ability,
+        source_id: ability_data.id.clone(),
+        title: ability_data.name.clone(),
+        source_fingerprint: stable_fingerprint(ability)?,
+        provenance_refs: ability.provenance.source_refs.clone(),
+        reuse_prompt: Some(format!(
             "Create a {} {} {} ability for {} {}.",
             ability_data.faction,
             ability_data.summary,
@@ -357,7 +357,7 @@ fn ability_constellation(
             ability_data.region,
             ability.provenance.matched_terms.join(" ")
         )),
-        [
+        lenses: [
             (
                 WorldMemoryLensKind::Text,
                 format!(
@@ -382,7 +382,7 @@ fn ability_constellation(
             ),
             (WorldMemoryLensKind::Code, to_stable_ron(ability)?),
         ],
-    )
+    })
 }
 
 fn object_constellation(
@@ -443,33 +443,33 @@ fn object_constellation(
     {
         lenses.push((WorldMemoryLensKind::Code, code.clone()));
     }
-    make_constellation(
-        format!("{}::{:?}::{}", world_id, kind, object.id),
-        world_id.to_string(),
-        kind,
-        object.id.clone(),
+    make_constellation(MakeConstellationArgs {
+        constellation_id: format!("{}::{:?}::{}", world_id, kind, object.id),
+        world_id: world_id.to_string(),
+        source_kind: kind,
+        source_id: object.id.clone(),
         title,
-        stable_fingerprint(object)?,
-        optional_property_values(object, "source_ref"),
-        None,
+        source_fingerprint: stable_fingerprint(object)?,
+        provenance_refs: optional_property_values(object, "source_ref"),
+        reuse_prompt: None,
         lenses,
-    )
+    })
 }
 
 fn script_constellation(
     world_id: &str,
     script: &WorldMemoryScript,
 ) -> Result<WorldMemoryConstellation, EngineError> {
-    make_constellation(
-        format!("{}::script::{}", world_id, script.script_id),
-        world_id.to_string(),
-        WorldMemorySourceKind::Script,
-        script.script_id.clone(),
-        script.script_id.clone(),
-        stable_fingerprint(script)?,
-        vec![format!("script://{world_id}/{}", script.script_id)],
-        None,
-        [
+    make_constellation(MakeConstellationArgs {
+        constellation_id: format!("{}::script::{}", world_id, script.script_id),
+        world_id: world_id.to_string(),
+        source_kind: WorldMemorySourceKind::Script,
+        source_id: script.script_id.clone(),
+        title: script.script_id.clone(),
+        source_fingerprint: stable_fingerprint(script)?,
+        provenance_refs: vec![format!("script://{world_id}/{}", script.script_id)],
+        reuse_prompt: None,
+        lenses: [
             (WorldMemoryLensKind::Text, script.script_id.clone()),
             (
                 WorldMemoryLensKind::Structured,
@@ -477,7 +477,7 @@ fn script_constellation(
             ),
             (WorldMemoryLensKind::Code, script.source.clone()),
         ],
-    )
+    })
 }
 
 #[cfg(test)]

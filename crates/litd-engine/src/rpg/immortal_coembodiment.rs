@@ -283,13 +283,13 @@ fn validate_driver_row(
     if policy.deterministic_lowering_required {
         for effect in &row.decision.lowered_effects {
             validate_hash("effect.effect_sha256", &effect.effect_sha256)?;
-            if let Some(order) = effect.sim_order {
-                if order.source.kind != SimOrderSourceKind::LoweredAgent {
-                    return invalid(
-                        "effect.sim_order.source",
-                        "sim orders must be lowered-agent orders",
-                    );
-                }
+            if let Some(order) = effect.sim_order
+                && order.source.kind != SimOrderSourceKind::LoweredAgent
+            {
+                return invalid(
+                    "effect.sim_order.source",
+                    "sim orders must be lowered-agent orders",
+                );
             }
         }
     }

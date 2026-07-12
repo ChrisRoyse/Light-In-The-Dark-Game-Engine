@@ -324,15 +324,16 @@ fn availability(
     initial_occupancy: &BTreeMap<NavCellCoord, String>,
     processed: &BTreeSet<String>,
 ) -> Result<(), String> {
-    if let Some(blocker) = reserved.get(&coord) {
-        if blocker != agent_id {
-            return Err(blocker.clone());
-        }
+    if let Some(blocker) = reserved.get(&coord)
+        && blocker != agent_id
+    {
+        return Err(blocker.clone());
     }
-    if let Some(blocker) = initial_occupancy.get(&coord) {
-        if blocker != agent_id && !processed.contains(blocker) {
-            return Err(blocker.clone());
-        }
+    if let Some(blocker) = initial_occupancy.get(&coord)
+        && blocker != agent_id
+        && !processed.contains(blocker)
+    {
+        return Err(blocker.clone());
     }
     Ok(())
 }
@@ -389,10 +390,10 @@ fn walkable_neighbors(
 ) -> Vec<NavCellCoord> {
     let mut neighbors = Vec::new();
     for candidate in neighbor_coords(coord) {
-        if let Some(candidate_cell) = cell(navmesh, nav_index, candidate) {
-            if candidate_cell.walkable {
-                neighbors.push((candidate_cell.id.as_str(), candidate));
-            }
+        if let Some(candidate_cell) = cell(navmesh, nav_index, candidate)
+            && candidate_cell.walkable
+        {
+            neighbors.push((candidate_cell.id.as_str(), candidate));
         }
     }
     neighbors.sort_by_key(|(cell_id, _)| *cell_id);

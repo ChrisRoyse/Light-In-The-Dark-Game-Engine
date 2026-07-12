@@ -6,6 +6,10 @@ use litd_engine::{
 
 use super::{geometry::CompositionBuild, invalid_composition};
 
+#[path = "asset_scene_composition_terrain_args.rs"]
+mod asset_scene_composition_terrain_args;
+use asset_scene_composition_terrain_args::*;
+
 const RINGS: u32 = 30;
 const SECTORS: u32 = 112;
 pub(super) const ISLAND_X_RADIUS: f32 = 88.0;
@@ -104,16 +108,16 @@ pub(super) fn add_island_terrain(build: &mut CompositionBuild) -> Result<(), Eng
 
 pub(super) fn add_path(build: &mut CompositionBuild) -> Result<(), EngineError> {
     for surface in PATH_SURFACES {
-        add_surface_quad(
+        add_surface_quad(AddSurfaceQuadArgs {
             build,
-            surface.center_vec3(),
-            surface.half_length,
-            surface.half_width,
-            surface.yaw_degrees,
-            [0.075, 0.070, 0.072, 0.0],
-            [0.0, 0.76, 0.0, 0.0],
-            0.22,
-        )?;
+            center: surface.center_vec3(),
+            half_length: surface.half_length,
+            half_width: surface.half_width,
+            yaw_degrees: surface.yaw_degrees,
+            color: [0.075, 0.070, 0.072, 0.0],
+            pbr: [0.0, 0.76, 0.0, 0.0],
+            y_offset: 0.22,
+        })?;
     }
     Ok(())
 }
@@ -203,16 +207,16 @@ fn add_cliff_skirt(build: &mut CompositionBuild) -> Result<(), EngineError> {
 
 fn add_energy_rifts(build: &mut CompositionBuild) -> Result<(), EngineError> {
     for rift in RIFT_SURFACES {
-        add_surface_quad(
+        add_surface_quad(AddSurfaceQuadArgs {
             build,
-            rift.surface.center_vec3(),
-            rift.surface.half_length,
-            rift.surface.half_width,
-            rift.surface.yaw_degrees,
-            rift.color,
-            [0.0, 0.34, 0.0, 0.0],
-            0.18,
-        )?;
+            center: rift.surface.center_vec3(),
+            half_length: rift.surface.half_length,
+            half_width: rift.surface.half_width,
+            yaw_degrees: rift.surface.yaw_degrees,
+            color: rift.color,
+            pbr: [0.0, 0.34, 0.0, 0.0],
+            y_offset: 0.18,
+        })?;
     }
     Ok(())
 }
@@ -289,16 +293,17 @@ fn add_ring(
     Ok(())
 }
 
-fn add_surface_quad(
-    build: &mut CompositionBuild,
-    center: Vec3,
-    half_length: f32,
-    half_width: f32,
-    yaw_degrees: f32,
-    color: [f32; 4],
-    pbr: [f32; 4],
-    y_offset: f32,
-) -> Result<(), EngineError> {
+fn add_surface_quad(args: AddSurfaceQuadArgs<'_>) -> Result<(), EngineError> {
+    let AddSurfaceQuadArgs {
+        build,
+        center,
+        half_length,
+        half_width,
+        yaw_degrees,
+        color,
+        pbr,
+        y_offset,
+    } = args;
     let yaw = yaw_degrees.to_radians();
     let forward = Vec3::new(yaw.sin(), 0.0, yaw.cos());
     let side = Vec3::new(forward.z, 0.0, -forward.x);

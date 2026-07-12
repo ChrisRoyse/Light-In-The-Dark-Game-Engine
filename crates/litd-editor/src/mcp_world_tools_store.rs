@@ -148,12 +148,7 @@ pub fn read_mcp_world_document(
             reason: format!("parse world MCP document {}: {error}", path.display()),
         })?;
     document.validate()?;
-    Ok(readback_from_document(
-        path,
-        bytes.len() as u64,
-        sha256_hex(&bytes),
-        document,
-    )?)
+    readback_from_document(path, bytes.len() as u64, sha256_hex(&bytes), document)
 }
 
 pub fn write_mcp_world_tool_ledger(

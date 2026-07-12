@@ -158,17 +158,17 @@ fn upsert_dialogue_quest(
         );
     }
     state.update_count += 1;
-    finish_story_mutation(
+    finish_story_mutation(FinishStoryMutationArgs {
         route,
-        &args.state_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "upserted dialogue, characters, and quests",
+        state_path: &args.state_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "upserted dialogue, characters, and quests",
         state,
-        vec!["dialogue_quest".to_string()],
-    )
+        affected_ids: vec!["dialogue_quest".to_string()],
+    })
 }
 
 fn stage_cinematic(
@@ -191,17 +191,17 @@ fn stage_cinematic(
         args.cinematic.clone(),
     );
     state.update_count += 1;
-    finish_story_mutation(
+    finish_story_mutation(FinishStoryMutationArgs {
         route,
-        &args.state_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "staged validated cinematic timeline",
+        state_path: &args.state_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "staged validated cinematic timeline",
         state,
-        vec![args.cinematic.cinematic_id],
-    )
+        affected_ids: vec![args.cinematic.cinematic_id],
+    })
 }
 
 fn upsert_lore_context(
@@ -224,17 +224,17 @@ fn upsert_lore_context(
         args.lore.clone(),
     );
     state.update_count += 1;
-    finish_story_mutation(
+    finish_story_mutation(FinishStoryMutationArgs {
         route,
-        &args.state_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "upserted grounded lore context",
+        state_path: &args.state_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "upserted grounded lore context",
         state,
-        vec![args.lore.lore_id],
-    )
+        affected_ids: vec![args.lore.lore_id],
+    })
 }
 
 fn upsert_lore_entry(
@@ -264,17 +264,17 @@ fn upsert_lore_entry(
         );
     }
     state.update_count += 1;
-    finish_story_mutation(
+    finish_story_mutation(FinishStoryMutationArgs {
         route,
-        &args.state_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "upserted structured world-bible lore entries",
+        state_path: &args.state_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "upserted structured world-bible lore entries",
         state,
         affected_ids,
-    )
+    })
 }
 
 fn upsert_lore_surface(
@@ -304,17 +304,17 @@ fn upsert_lore_surface(
         );
     }
     state.update_count += 1;
-    finish_story_mutation(
+    finish_story_mutation(FinishStoryMutationArgs {
         route,
-        &args.state_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "upserted in-world lore surfaces",
+        state_path: &args.state_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "upserted in-world lore surfaces",
         state,
         affected_ids,
-    )
+    })
 }
 
 fn build_lore_relationship_graph_tool(
@@ -400,17 +400,32 @@ fn read_story(
     ))
 }
 
-fn finish_story_mutation(
+struct FinishStoryMutationArgs<'a> {
     route: McpDomainTool,
-    state_path: &Path,
-    ledger_path: &Path,
+    state_path: &'a Path,
+    ledger_path: &'a Path,
     ledger_id: String,
-    request_id: &str,
-    requested_by: &str,
-    action_summary: &str,
+    request_id: &'a str,
+    requested_by: &'a str,
+    action_summary: &'a str,
     state: McpStoryState,
     affected_ids: Vec<String>,
+}
+
+fn finish_story_mutation(
+    args: FinishStoryMutationArgs<'_>,
 ) -> Result<McpStoryToolCallOutput, EngineError> {
+    let FinishStoryMutationArgs {
+        route,
+        state_path,
+        ledger_path,
+        ledger_id,
+        request_id,
+        requested_by,
+        action_summary,
+        state,
+        affected_ids,
+    } = args;
     let state_readback = write_mcp_story_state(state_path, &state)?;
     let record = McpStoryToolRecord {
         request_id: request_id.to_string(),

@@ -38,9 +38,9 @@ fn validate_catalog_shape(catalog: &AbilityCatalog) -> Result<(), EngineError> {
     Ok(())
 }
 
-fn index_abilities<'a>(
-    catalog: &'a AbilityCatalog,
-) -> Result<BTreeMap<&'a str, &'a AbilityDefinition>, EngineError> {
+fn index_abilities(
+    catalog: &AbilityCatalog,
+) -> Result<BTreeMap<&str, &AbilityDefinition>, EngineError> {
     let mut by_id = BTreeMap::new();
     for ability in &catalog.abilities {
         validate_token("ability_id", &ability.ability_id)?;
@@ -323,10 +323,8 @@ fn numeric_effect_is_zero(effect: &AbilityEffect) -> bool {
 
 fn validate_stacking(effect: &AbilityEffect) -> Result<(), EngineError> {
     match effect.stacking_policy {
-        AbilityStackingPolicy::StackUpToCap => {
-            if effect.stack_cap < 2 || effect.stack_cap > 100 {
-                return invalid("effect.stack_cap", "stacking cap must be inside 2..=100");
-            }
+        AbilityStackingPolicy::StackUpToCap if (effect.stack_cap < 2 || effect.stack_cap > 100) => {
+            return invalid("effect.stack_cap", "stacking cap must be inside 2..=100");
         }
         _ if effect.stack_cap != 0 => {
             return invalid(

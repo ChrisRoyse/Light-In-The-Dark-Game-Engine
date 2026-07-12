@@ -191,9 +191,16 @@ fn edge_from_package(
     let before = package_input_hash(
         package, access, attrition, zones, bosses, relics, withering, undeath,
     );
-    let result = derive_infernal_deeps_package(
-        package, access, attrition, zones, bosses, relics, withering, undeath,
-    );
+    let result = derive_infernal_deeps_package(DeriveInfernalDeepsPackageArgs {
+        package,
+        access,
+        attrition,
+        zones,
+        bosses,
+        relics,
+        withering,
+        undeath,
+    });
     let after = package_input_hash(
         package, access, attrition, zones, bosses, relics, withering, undeath,
     );

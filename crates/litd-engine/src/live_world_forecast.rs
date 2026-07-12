@@ -195,7 +195,7 @@ where
             kind: request.kind,
             stream_cx_id: cx_id.to_string(),
             computed_at_ms: self.clock.now(),
-            outcome: ForecastOutcome::Predicted(ForecastPrediction {
+            outcome: ForecastOutcome::Predicted(Box::new(ForecastPrediction {
                 source_support: support,
                 oracle_time: time_prediction,
                 periodic_fit: read.periodic_fit,
@@ -206,7 +206,7 @@ where
                     cusum,
                 },
                 predicted_value,
-            }),
+            })),
             read_stats: Some(read.read_stats),
         };
         self.persist_record(&record)?;

@@ -1,25 +1,27 @@
 //! Default module catalog for issue #1142.
 
-use super::{CalyxBinding, EditorModuleFamily, EditorModuleRebase, EngineBinding, module};
+use super::{
+    CalyxBinding, EditorModuleFamily, EditorModuleRebase, EngineBinding, ModuleSpec, module,
+};
 
 pub(super) fn default_modules() -> Vec<EditorModuleRebase> {
     vec![
-        module(
-            "wc3.terrain_world",
-            EditorModuleFamily::Wc3TerrainWorld,
-            801,
-            "[EPIC] WC3-parity: Terrain & World building",
-            "Terrain mode in the world view: brushes, water, doodads, regions, cameras, weather",
-            "editor.world",
-            "editor.world.*",
-            &[
+        module(ModuleSpec {
+            id: "wc3.terrain_world",
+            family: EditorModuleFamily::Wc3TerrainWorld,
+            source_issue: 801,
+            source_title: "[EPIC] WC3-parity: Terrain & World building",
+            gui_surface: "Terrain mode in the world view: brushes, water, doodads, regions, cameras, weather",
+            capability_namespace: "editor.world",
+            mcp_tool_group: "editor.world.*",
+            engine_bindings: &[
                 EngineBinding::EditorDocument,
                 EngineBinding::SceneGraph,
                 EngineBinding::RendererBatches,
                 EngineBinding::AssetPipeline,
                 EngineBinding::CameraSystem,
             ],
-            &[
+            calyx_bindings: &[
                 CalyxBinding::AsterStorage,
                 CalyxBinding::LedgerProvenance,
                 CalyxBinding::SemanticSearch,
@@ -27,25 +29,25 @@ pub(super) fn default_modules() -> Vec<EditorModuleRebase> {
                 CalyxBinding::WardGrounding,
                 CalyxBinding::LoweringValve,
             ],
-            &[
+            lowered_outputs: &[
                 "lowered terrain stamps",
                 "height/pathing grids",
                 "world-view camera bookmarks",
             ],
-            &[
+            readme_refs: &[
                 "docs/readme/ED02-terrain-editor.png",
                 "docs/readme/ED11-world-view.png",
             ],
-        ),
-        module(
-            "wc3.object_data",
-            EditorModuleFamily::Wc3ObjectData,
-            802,
-            "[EPIC] WC3-parity: Object/Game-data Editor",
-            "Object editor for units, heroes, items, abilities, buffs, upgrades, and constants",
-            "editor.objects",
-            "editor.objects.*",
-            &[
+        }),
+        module(ModuleSpec {
+            id: "wc3.object_data",
+            family: EditorModuleFamily::Wc3ObjectData,
+            source_issue: 802,
+            source_title: "[EPIC] WC3-parity: Object/Game-data Editor",
+            gui_surface: "Object editor for units, heroes, items, abilities, buffs, upgrades, and constants",
+            capability_namespace: "editor.objects",
+            mcp_tool_group: "editor.objects.*",
+            engine_bindings: &[
                 EngineBinding::EditorDocument,
                 EngineBinding::Ecs,
                 EngineBinding::DeterministicSim,
@@ -53,7 +55,7 @@ pub(super) fn default_modules() -> Vec<EditorModuleRebase> {
                 EngineBinding::AssetPipeline,
                 EngineBinding::Serialization,
             ],
-            &[
+            calyx_bindings: &[
                 CalyxBinding::AsterStorage,
                 CalyxBinding::LedgerProvenance,
                 CalyxBinding::SemanticSearch,
@@ -61,31 +63,31 @@ pub(super) fn default_modules() -> Vec<EditorModuleRebase> {
                 CalyxBinding::WardGrounding,
                 CalyxBinding::LoweringValve,
             ],
-            &[
+            lowered_outputs: &[
                 "lowered unit definitions",
                 "lowered ability/item data",
                 "validated gameplay constants",
             ],
-            &[
+            readme_refs: &[
                 "docs/readme/ED03-object-editor.png",
                 "docs/readme/GP09-inventory.png",
             ],
-        ),
-        module(
-            "wc3.trigger_eca",
-            EditorModuleFamily::Wc3TriggerEca,
-            803,
-            "[EPIC] WC3-parity: Trigger / ECA system",
-            "Trigger editor with no-code event, condition, action blocks and typed variables",
-            "editor.triggers",
-            "editor.triggers.*",
-            &[
+        }),
+        module(ModuleSpec {
+            id: "wc3.trigger_eca",
+            family: EditorModuleFamily::Wc3TriggerEca,
+            source_issue: 803,
+            source_title: "[EPIC] WC3-parity: Trigger / ECA system",
+            gui_surface: "Trigger editor with no-code event, condition, action blocks and typed variables",
+            capability_namespace: "editor.triggers",
+            mcp_tool_group: "editor.triggers.*",
+            engine_bindings: &[
                 EngineBinding::EditorDocument,
                 EngineBinding::DeterministicSim,
                 EngineBinding::RuntimeSystems,
                 EngineBinding::Serialization,
             ],
-            &[
+            calyx_bindings: &[
                 CalyxBinding::AsterStorage,
                 CalyxBinding::LedgerProvenance,
                 CalyxBinding::SemanticSearch,
@@ -93,87 +95,87 @@ pub(super) fn default_modules() -> Vec<EditorModuleRebase> {
                 CalyxBinding::WardGrounding,
                 CalyxBinding::LoweringValve,
             ],
-            &[
+            lowered_outputs: &[
                 "lowered ECA graph",
                 "typed trigger variables",
                 "deterministic action schedule",
             ],
-            &["docs/readme/ED04-trigger-editor.png"],
-        ),
-        module(
-            "wc3.runtime_systems",
-            EditorModuleFamily::Wc3RuntimeSystems,
-            804,
-            "[EPIC] WC3-parity: Runtime game systems",
-            "Runtime authoring for quests, timers, dialogs, fog, cameras, audio, and effects",
-            "editor.runtime",
-            "editor.runtime.*",
-            &[
+            readme_refs: &["docs/readme/ED04-trigger-editor.png"],
+        }),
+        module(ModuleSpec {
+            id: "wc3.runtime_systems",
+            family: EditorModuleFamily::Wc3RuntimeSystems,
+            source_issue: 804,
+            source_title: "[EPIC] WC3-parity: Runtime game systems",
+            gui_surface: "Runtime authoring for quests, timers, dialogs, fog, cameras, audio, and effects",
+            capability_namespace: "editor.runtime",
+            mcp_tool_group: "editor.runtime.*",
+            engine_bindings: &[
                 EngineBinding::AppRuntime,
                 EngineBinding::DeterministicSim,
                 EngineBinding::PresentationFrame,
                 EngineBinding::RuntimeSystems,
                 EngineBinding::CameraSystem,
             ],
-            &[
+            calyx_bindings: &[
                 CalyxBinding::AsterStorage,
                 CalyxBinding::LedgerProvenance,
                 CalyxBinding::LoomReactive,
                 CalyxBinding::AssayOracle,
                 CalyxBinding::LoweringValve,
             ],
-            &[
+            lowered_outputs: &[
                 "lowered quest/dialog state",
                 "presentation event stream",
                 "runtime camera/fog/weather cues",
             ],
-            &[
+            readme_refs: &[
                 "docs/readme/ED07-cinematic-director.png",
                 "docs/readme/GP11-quest.png",
             ],
-        ),
-        module(
-            "wc3.play_distribute",
-            EditorModuleFamily::Wc3PlayDistribute,
-            805,
-            "[EPIC] WC3-parity: Play, AI opponents & distribute",
-            "Play-in-editor, deterministic replays, starter templates, lobby, and sealed world format",
-            "editor.play",
-            "editor.play.*",
-            &[
+        }),
+        module(ModuleSpec {
+            id: "wc3.play_distribute",
+            family: EditorModuleFamily::Wc3PlayDistribute,
+            source_issue: 805,
+            source_title: "[EPIC] WC3-parity: Play, AI opponents & distribute",
+            gui_surface: "Play-in-editor, deterministic replays, starter templates, lobby, and sealed world format",
+            capability_namespace: "editor.play",
+            mcp_tool_group: "editor.play.*",
+            engine_bindings: &[
                 EngineBinding::AppRuntime,
                 EngineBinding::DeterministicSim,
                 EngineBinding::PresentationFrame,
                 EngineBinding::RendererBatches,
                 EngineBinding::Serialization,
             ],
-            &[
+            calyx_bindings: &[
                 CalyxBinding::AsterStorage,
                 CalyxBinding::LedgerProvenance,
                 CalyxBinding::LoomReactive,
                 CalyxBinding::AgentRuntime,
                 CalyxBinding::LoweringValve,
             ],
-            &[
+            lowered_outputs: &[
                 "play session build artifact",
                 "fixed-seed replay snapshot",
                 "sealed world package manifest",
             ],
-            &[
+            readme_refs: &[
                 "docs/readme/ED09-test-in-editor.png",
                 "docs/readme/ED12-play-topdown.png",
                 "docs/readme/ED13-play-firstperson.png",
             ],
-        ),
-        module(
-            "story.visual_director",
-            EditorModuleFamily::VisualStorytelling,
-            886,
-            "[EPIC] Visual storytelling & narrative",
-            "Visual director for staging, mood, camera, expression, dialogue, cinematics, and story beats",
-            "editor.story",
-            "editor.story.*",
-            &[
+        }),
+        module(ModuleSpec {
+            id: "story.visual_director",
+            family: EditorModuleFamily::VisualStorytelling,
+            source_issue: 886,
+            source_title: "[EPIC] Visual storytelling & narrative",
+            gui_surface: "Visual director for staging, mood, camera, expression, dialogue, cinematics, and story beats",
+            capability_namespace: "editor.story",
+            mcp_tool_group: "editor.story.*",
+            engine_bindings: &[
                 EngineBinding::EditorDocument,
                 EngineBinding::SceneGraph,
                 EngineBinding::PresentationFrame,
@@ -181,7 +183,7 @@ pub(super) fn default_modules() -> Vec<EditorModuleRebase> {
                 EngineBinding::CameraSystem,
                 EngineBinding::RuntimeSystems,
             ],
-            &[
+            calyx_bindings: &[
                 CalyxBinding::AsterStorage,
                 CalyxBinding::LedgerProvenance,
                 CalyxBinding::SemanticSearch,
@@ -190,26 +192,26 @@ pub(super) fn default_modules() -> Vec<EditorModuleRebase> {
                 CalyxBinding::WardGrounding,
                 CalyxBinding::LoweringValve,
             ],
-            &[
+            lowered_outputs: &[
                 "lowered cinematic beat graph",
                 "camera and mood cue tracks",
                 "dialogue choice state",
             ],
-            &[
+            readme_refs: &[
                 "docs/readme/ED07-cinematic-director.png",
                 "docs/readme/GP10-dialogue.png",
                 "docs/readme/S16-quest-designer.png",
             ],
-        ),
-        module(
-            "rpg.flagship_systems",
-            EditorModuleFamily::RpgSystems,
-            933,
-            "[EPIC] Ultimate RPG creator",
-            "RPG systems for classes, talents, equipment, quests, parties, factions, and progression",
-            "editor.rpg",
-            "editor.rpg.*",
-            &[
+        }),
+        module(ModuleSpec {
+            id: "rpg.flagship_systems",
+            family: EditorModuleFamily::RpgSystems,
+            source_issue: 933,
+            source_title: "[EPIC] Ultimate RPG creator",
+            gui_surface: "RPG systems for classes, talents, equipment, quests, parties, factions, and progression",
+            capability_namespace: "editor.rpg",
+            mcp_tool_group: "editor.rpg.*",
+            engine_bindings: &[
                 EngineBinding::EditorDocument,
                 EngineBinding::Ecs,
                 EngineBinding::DeterministicSim,
@@ -217,7 +219,7 @@ pub(super) fn default_modules() -> Vec<EditorModuleRebase> {
                 EngineBinding::PresentationFrame,
                 EngineBinding::Serialization,
             ],
-            &[
+            calyx_bindings: &[
                 CalyxBinding::AsterStorage,
                 CalyxBinding::LedgerProvenance,
                 CalyxBinding::SemanticSearch,
@@ -226,60 +228,60 @@ pub(super) fn default_modules() -> Vec<EditorModuleRebase> {
                 CalyxBinding::WardGrounding,
                 CalyxBinding::LoweringValve,
             ],
-            &[
+            lowered_outputs: &[
                 "lowered class/talent tables",
                 "equipment and itemization definitions",
                 "quest/faction progression state",
             ],
-            &[
+            readme_refs: &[
                 "docs/readme/GP09-inventory.png",
                 "docs/readme/GP10-dialogue.png",
                 "docs/readme/GP11-quest.png",
             ],
-        ),
-        module(
-            "economy.scarcity_full_loot",
-            EditorModuleFamily::ScarcityEconomy,
-            972,
-            "[EPIC] Scarcity economy & full-loot PvP",
-            "Scarcity economy authoring for finite items, source-bound drops, full loot, and anti-hoard decay",
-            "editor.economy",
-            "editor.economy.*",
-            &[
+        }),
+        module(ModuleSpec {
+            id: "economy.scarcity_full_loot",
+            family: EditorModuleFamily::ScarcityEconomy,
+            source_issue: 972,
+            source_title: "[EPIC] Scarcity economy & full-loot PvP",
+            gui_surface: "Scarcity economy authoring for finite items, source-bound drops, full loot, and anti-hoard decay",
+            capability_namespace: "editor.economy",
+            mcp_tool_group: "editor.economy.*",
+            engine_bindings: &[
                 EngineBinding::EditorDocument,
                 EngineBinding::DeterministicSim,
                 EngineBinding::RuntimeSystems,
                 EngineBinding::Serialization,
             ],
-            &[
+            calyx_bindings: &[
                 CalyxBinding::AsterStorage,
                 CalyxBinding::LedgerProvenance,
                 CalyxBinding::AssayOracle,
                 CalyxBinding::WardGrounding,
                 CalyxBinding::LoweringValve,
             ],
-            &[
+            lowered_outputs: &[
                 "lowered rarity and finite-stock tables",
                 "source-bound drop rules",
                 "decay and loot-rights schedule",
             ],
-            &["docs/readme/GP09-inventory.png"],
-        ),
-        module(
-            "lore.worldbuilding",
-            EditorModuleFamily::LoreWorldbuilding,
-            1048,
-            "[EPIC] Lore and worldbuilding system",
-            "Lore graph authoring for places, factions, gods, histories, codex entries, and surfaced story context",
-            "editor.lore",
-            "editor.lore.*",
-            &[
+            readme_refs: &["docs/readme/GP09-inventory.png"],
+        }),
+        module(ModuleSpec {
+            id: "lore.worldbuilding",
+            family: EditorModuleFamily::LoreWorldbuilding,
+            source_issue: 1048,
+            source_title: "[EPIC] Lore and worldbuilding system",
+            gui_surface: "Lore graph authoring for places, factions, gods, histories, codex entries, and surfaced story context",
+            capability_namespace: "editor.lore",
+            mcp_tool_group: "editor.lore.*",
+            engine_bindings: &[
                 EngineBinding::EditorDocument,
                 EngineBinding::SceneGraph,
                 EngineBinding::RuntimeSystems,
                 EngineBinding::Serialization,
             ],
-            &[
+            calyx_bindings: &[
                 CalyxBinding::AsterStorage,
                 CalyxBinding::LedgerProvenance,
                 CalyxBinding::SemanticSearch,
@@ -288,15 +290,15 @@ pub(super) fn default_modules() -> Vec<EditorModuleRebase> {
                 CalyxBinding::WardGrounding,
                 CalyxBinding::LoweringValve,
             ],
-            &[
+            lowered_outputs: &[
                 "grounded lore constellations",
                 "lowered codex/callout entries",
                 "world-state lore gates",
             ],
-            &[
+            readme_refs: &[
                 "docs/readme/S18-lore-authoring.png",
                 "docs/readme/GP10-dialogue.png",
             ],
-        ),
+        }),
     ]
 }

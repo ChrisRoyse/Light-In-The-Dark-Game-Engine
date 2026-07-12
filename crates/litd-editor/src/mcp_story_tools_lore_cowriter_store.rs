@@ -49,16 +49,28 @@ pub struct LoreCowriterLedgerReadback {
     pub ledger: LoreCowriterLedger,
 }
 
-pub(super) fn build_ledger(
-    ledger_id: String,
-    request_id: String,
-    requested_by: String,
-    source_of_truth: String,
-    state_sha256_before: String,
-    state_sha256_after: String,
-    ward_policy: LoreCowriterWardPolicy,
-    results: Vec<LoreCowriterDraftResult>,
-) -> Result<LoreCowriterLedger, EngineError> {
+pub(crate) struct CowriterLedgerArgs {
+    pub(crate) ledger_id: String,
+    pub(crate) request_id: String,
+    pub(crate) requested_by: String,
+    pub(crate) source_of_truth: String,
+    pub(crate) state_sha256_before: String,
+    pub(crate) state_sha256_after: String,
+    pub(crate) ward_policy: LoreCowriterWardPolicy,
+    pub(crate) results: Vec<LoreCowriterDraftResult>,
+}
+
+pub(super) fn build_ledger(args: CowriterLedgerArgs) -> Result<LoreCowriterLedger, EngineError> {
+    let CowriterLedgerArgs {
+        ledger_id,
+        request_id,
+        requested_by,
+        source_of_truth,
+        state_sha256_before,
+        state_sha256_after,
+        ward_policy,
+        results,
+    } = args;
     let source_anchor_count = results
         .iter()
         .flat_map(|result| result.grounding.matched_anchor_ids.iter())

@@ -177,5 +177,5 @@ fn issue_codes(report: &WorldValidationReport) -> Vec<&str> {
 }
 
 fn has_code(codes: &[&str], expected: &str) -> bool {
-    codes.iter().any(|code| *code == expected)
+    codes.contains(&expected)
 }

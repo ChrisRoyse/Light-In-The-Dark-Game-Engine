@@ -217,17 +217,17 @@ const fn fire(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> DressingPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "fire",
+        map_kind: "fire",
         map_radius,
-        [1.55, 0.72, 0.28, 2.15],
-    )
+        color_tint: [1.55, 0.72, 0.28, 2.15],
+    })
 }
 
 const fn crystal(
@@ -239,17 +239,17 @@ const fn crystal(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> DressingPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "crystal",
+        map_kind: "crystal",
         map_radius,
-        [0.42, 0.86, 1.85, 2.35],
-    )
+        color_tint: [0.42, 0.86, 1.85, 2.35],
+    })
 }
 
 const fn bone(
@@ -261,17 +261,17 @@ const fn bone(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> DressingPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "bones",
+        map_kind: "bones",
         map_radius,
-        [0.70, 0.66, 0.58, 0.0],
-    )
+        color_tint: [0.70, 0.66, 0.58, 0.0],
+    })
 }
 
 const fn cliff(
@@ -283,17 +283,17 @@ const fn cliff(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> DressingPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "cliff",
+        map_kind: "cliff",
         map_radius,
-        [0.23, 0.29, 0.33, 0.0],
-    )
+        color_tint: [0.23, 0.29, 0.33, 0.0],
+    })
 }
 
 const fn spire(
@@ -305,17 +305,17 @@ const fn spire(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> DressingPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "spire",
+        map_kind: "spire",
         map_radius,
-        [0.42, 0.46, 0.54, 0.0],
-    )
+        color_tint: [0.42, 0.46, 0.54, 0.0],
+    })
 }
 
 const fn gate(
@@ -327,17 +327,17 @@ const fn gate(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> DressingPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "kaykit_gate",
+        map_kind: "kaykit_gate",
         map_radius,
-        [0.22, 0.20, 0.18, 0.0],
-    )
+        color_tint: [0.22, 0.20, 0.18, 0.0],
+    })
 }
 
 const fn grave(
@@ -349,17 +349,17 @@ const fn grave(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> DressingPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "kaykit_grave",
+        map_kind: "kaykit_grave",
         map_radius,
-        [0.32, 0.34, 0.38, 0.0],
-    )
+        color_tint: [0.32, 0.34, 0.38, 0.0],
+    })
 }
 
 const fn lantern(
@@ -371,17 +371,17 @@ const fn lantern(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> DressingPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "kaykit_lantern",
+        map_kind: "kaykit_lantern",
         map_radius,
-        [1.45, 0.68, 0.27, 2.30],
-    )
+        color_tint: [1.45, 0.68, 0.27, 2.30],
+    })
 }
 
 const fn pillar(
@@ -393,20 +393,20 @@ const fn pillar(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> DressingPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "kaykit_pillar",
+        map_kind: "kaykit_pillar",
         map_radius,
-        [0.24, 0.24, 0.27, 0.0],
-    )
+        color_tint: [0.24, 0.24, 0.27, 0.0],
+    })
 }
 
-const fn placement(
+struct PlacementArgs {
     relative_path: &'static str,
     x: f32,
     y: f32,
@@ -416,7 +416,20 @@ const fn placement(
     map_kind: &'static str,
     map_radius: f32,
     color_tint: [f32; 4],
-) -> DressingPlacement {
+}
+
+const fn placement(args: PlacementArgs) -> DressingPlacement {
+    let PlacementArgs {
+        relative_path,
+        x,
+        y,
+        z,
+        scale,
+        yaw_degrees,
+        map_kind,
+        map_radius,
+        color_tint,
+    } = args;
     DressingPlacement {
         relative_path,
         translation: [x, y, z],

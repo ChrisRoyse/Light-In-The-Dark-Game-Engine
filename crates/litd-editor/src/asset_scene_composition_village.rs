@@ -191,7 +191,16 @@ const fn tower(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> VillagePlacement {
-    placement(file_name, x, y, z, scale, yaw_degrees, "tower", map_radius)
+    placement(PlacementArgs {
+        file_name,
+        x,
+        y,
+        z,
+        scale,
+        yaw_degrees,
+        map_kind: "tower",
+        map_radius,
+    })
 }
 
 const fn wall(
@@ -203,7 +212,16 @@ const fn wall(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> VillagePlacement {
-    placement(file_name, x, y, z, scale, yaw_degrees, "wall", map_radius)
+    placement(PlacementArgs {
+        file_name,
+        x,
+        y,
+        z,
+        scale,
+        yaw_degrees,
+        map_kind: "wall",
+        map_radius,
+    })
 }
 
 const fn roof(
@@ -215,7 +233,16 @@ const fn roof(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> VillagePlacement {
-    placement(file_name, x, y, z, scale, yaw_degrees, "roof", map_radius)
+    placement(PlacementArgs {
+        file_name,
+        x,
+        y,
+        z,
+        scale,
+        yaw_degrees,
+        map_kind: "roof",
+        map_radius,
+    })
 }
 
 const fn stair(
@@ -227,7 +254,16 @@ const fn stair(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> VillagePlacement {
-    placement(file_name, x, y, z, scale, yaw_degrees, "stair", map_radius)
+    placement(PlacementArgs {
+        file_name,
+        x,
+        y,
+        z,
+        scale,
+        yaw_degrees,
+        map_kind: "stair",
+        map_radius,
+    })
 }
 
 const fn prop(
@@ -239,10 +275,19 @@ const fn prop(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> VillagePlacement {
-    placement(file_name, x, y, z, scale, yaw_degrees, "prop", map_radius)
+    placement(PlacementArgs {
+        file_name,
+        x,
+        y,
+        z,
+        scale,
+        yaw_degrees,
+        map_kind: "prop",
+        map_radius,
+    })
 }
 
-const fn placement(
+struct PlacementArgs {
     file_name: &'static str,
     x: f32,
     y: f32,
@@ -251,7 +296,19 @@ const fn placement(
     yaw_degrees: f32,
     map_kind: &'static str,
     map_radius: f32,
-) -> VillagePlacement {
+}
+
+const fn placement(args: PlacementArgs) -> VillagePlacement {
+    let PlacementArgs {
+        file_name,
+        x,
+        y,
+        z,
+        scale,
+        yaw_degrees,
+        map_kind,
+        map_radius,
+    } = args;
     VillagePlacement {
         file_name,
         translation: [x, y, z],

@@ -131,12 +131,12 @@ where
             domain_id: request.domain_id.clone(),
             action_id: request.action_id.clone(),
             computed_at_ms: self.clock.now(),
-            outcome: WhatIfPreviewOutcome::Previewed(WhatIfPreviewResult {
+            outcome: WhatIfPreviewOutcome::Previewed(Box::new(WhatIfPreviewResult {
                 prediction,
                 tree,
                 selected_terminal,
                 diagnostics,
-            }),
+            })),
         };
         self.persist_record(&record)?;
         let source_truth = self.read_source_truth(&request.domain_id, &request.action_id)?;

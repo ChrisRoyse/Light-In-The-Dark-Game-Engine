@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::mcp_tools::McpDomainTool;
 
 use super::{
-    McpRenderToolCallOutput, invalid_mcp_render,
+    McpRenderToolCallOutput, RenderRecordArgs, invalid_mcp_render,
     mcp_render_tools_store::{
         load_or_create_mcp_render_state, write_mcp_render_state, write_mcp_render_tool_ledger,
     },
@@ -49,16 +49,16 @@ pub(super) fn set_primitive_gallery(
     let mut state = load_or_create_mcp_render_state(&args.state_path, args.state_id)?;
     state.set_primitive_gallery(args.gallery);
     let state_readback = write_mcp_render_state(&args.state_path, &state)?;
-    let record = render_record(
-        &args.request_id,
-        &args.requested_by,
-        &route,
-        &args.state_path,
-        &state_readback,
-        "set procedural blockout primitive gallery selection",
-        Vec::new(),
-        None,
-    )?;
+    let record = render_record(RenderRecordArgs {
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        route: &route,
+        state_path: &args.state_path,
+        state: &state_readback,
+        action_summary: "set procedural blockout primitive gallery selection",
+        affected_material_ids: Vec::new(),
+        post_pass_count: None,
+    })?;
     let ledger_readback = write_mcp_render_tool_ledger(&args.ledger_path, args.ledger_id, record)?;
     Ok(output(
         route,

@@ -339,7 +339,7 @@ fn push_sample(
 }
 
 fn should_sample(elapsed: u64, tick_budget: u64, interval: u64, completed: bool) -> bool {
-    completed || elapsed == tick_budget || elapsed % interval == 0
+    completed || elapsed == tick_budget || elapsed.is_multiple_of(interval)
 }
 
 fn objective_satisfied(

@@ -2,25 +2,25 @@
 
 use super::super::{
     McpToolDomainGroup,
-    mcp_tools_builders::{domain, mut_tool, read_tool},
+    mcp_tools_builders::{DomainSpec, domain, mut_tool, read_tool},
 };
 
 pub(super) fn agent_harness_domain() -> McpToolDomainGroup {
-    domain(
-        "agent_harness",
-        "Agent playtest harness tools",
-        1178,
-        &[1167, 1169, 1170, 1171, 1172, 1173, 1174, 1175, 1176, 1177],
-        &["editor.play", "editor.fsv", "editor.agents"],
-        "egui://editor.harness",
-        &["litd.editor.harness"],
-        "litd.editor.harness.read_harness",
-        &[
+    domain(DomainSpec {
+        domain_id: "agent_harness",
+        title: "Agent playtest harness tools",
+        child_issue: 1178,
+        source_issues: &[1167, 1169, 1170, 1171, 1172, 1173, 1174, 1175, 1176, 1177],
+        capability_namespaces: &["editor.play", "editor.fsv", "editor.agents"],
+        gui_surface: "egui://editor.harness",
+        mcp_prefixes: &["litd.editor.harness"],
+        default_readback_tool_name: "litd.editor.harness.read_harness",
+        readme_refs: &[
             "docs/readme/03-mcp-agent.png",
             "docs/readme/10-architecture.png",
             "docs/readme/ED09-test-in-editor.png",
         ],
-        vec![
+        tools: vec![
             mut_tool(
                 "editor.harness.run_headless",
                 "Run a deterministic no-render fixed-tick or until-condition harness simulation",
@@ -92,25 +92,25 @@ pub(super) fn agent_harness_domain() -> McpToolDomainGroup {
                 "egui://editor.harness/read_harness",
             ),
         ],
-    )
+    })
 }
 
 pub(super) fn fsv_introspection_domain() -> McpToolDomainGroup {
-    domain(
-        "fsv_introspection",
-        "FSV and introspection readback tools",
-        927,
-        &[800, 927],
-        &["editor.fsv"],
-        "egui://editor.fsv",
-        &["litd.editor.fsv"],
-        "litd.editor.fsv.read_project_artifacts",
-        &[
+    domain(DomainSpec {
+        domain_id: "fsv_introspection",
+        title: "FSV and introspection readback tools",
+        child_issue: 927,
+        source_issues: &[800, 927],
+        capability_namespaces: &["editor.fsv"],
+        gui_surface: "egui://editor.fsv",
+        mcp_prefixes: &["litd.editor.fsv"],
+        default_readback_tool_name: "litd.editor.fsv.read_project_artifacts",
+        readme_refs: &[
             "docs/readme/03-mcp-agent.png",
             "docs/readme/10-architecture.png",
             "docs/readme/ED09-test-in-editor.png",
         ],
-        vec![
+        tools: vec![
             read_tool(
                 "editor.fsv.read_world_state",
                 "Read the real world-state source of truth",
@@ -137,5 +137,5 @@ pub(super) fn fsv_introspection_domain() -> McpToolDomainGroup {
                 "egui://editor.fsv/read_project_artifacts",
             ),
         ],
-    )
+    })
 }

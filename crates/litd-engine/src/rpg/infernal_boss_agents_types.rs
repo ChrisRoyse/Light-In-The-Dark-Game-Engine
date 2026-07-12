@@ -34,24 +34,24 @@ impl InfernalBossAgentPolicy {
             hot_path_policy: "lowered_orders_only".to_string(),
             calyx_live_query_allowed_in_hot_path: false,
             boss_agents: vec![
-                boss(
-                    InfernalCircleId::Threshold,
-                    InfernalBossAgentRole::CircleLord,
-                    "lord.infernal.threshold.ashgate_warden",
-                    "boss.infernal.threshold.ashgate_warden",
-                    "agent.infernal.threshold.ashgate_warden",
-                    "Ashgate Warden",
-                    106801,
-                    7,
-                    &["ashgate", "threshold", "intruder", "cindermark"],
-                    &[
+                boss(BossArgs {
+                    circle_id: InfernalCircleId::Threshold,
+                    role: InfernalBossAgentRole::CircleLord,
+                    ruler_ref: "lord.infernal.threshold.ashgate_warden",
+                    boss_id: "boss.infernal.threshold.ashgate_warden",
+                    calyx_agent_id: "agent.infernal.threshold.ashgate_warden",
+                    display_name: "Ashgate Warden",
+                    target_body: 106801,
+                    lethality_tier: 7,
+                    trigger_terms: &["ashgate", "threshold", "intruder", "cindermark"],
+                    ability_ids: &[
                         "ability.infernal.ashgate.brand_check",
                         "ability.infernal.ashgate.chain_sweep",
                         "ability.infernal.ashgate.cinder_alarm",
                     ],
-                    [2, 0, 0],
-                    650,
-                    dialogue(
+                    order_velocity: [2, 0, 0],
+                    min_strength_milli: 650,
+                    dialogue_profile: dialogue(
                         "Your mark bought entry, not mercy.",
                         "The Gate remembers every unpaid step.",
                         &[
@@ -60,25 +60,25 @@ impl InfernalBossAgentPolicy {
                         ],
                         "The gate opens deeper, but it does not forgive.",
                     ),
-                ),
-                boss(
-                    InfernalCircleId::EmberWastes,
-                    InfernalBossAgentRole::CircleLord,
-                    "lord.infernal.ember_wastes.cinder_baron",
-                    "boss.infernal.ember_wastes.cinder_baron",
-                    "agent.infernal.ember_wastes.cinder_baron",
-                    "Cinder Baron",
-                    106802,
-                    7,
-                    &["ember", "lava", "behemoth", "heat"],
-                    &[
+                }),
+                boss(BossArgs {
+                    circle_id: InfernalCircleId::EmberWastes,
+                    role: InfernalBossAgentRole::CircleLord,
+                    ruler_ref: "lord.infernal.ember_wastes.cinder_baron",
+                    boss_id: "boss.infernal.ember_wastes.cinder_baron",
+                    calyx_agent_id: "agent.infernal.ember_wastes.cinder_baron",
+                    display_name: "Cinder Baron",
+                    target_body: 106802,
+                    lethality_tier: 7,
+                    trigger_terms: &["ember", "lava", "behemoth", "heat"],
+                    ability_ids: &[
                         "ability.infernal.ember_wastes.lava_surge",
                         "ability.infernal.ember_wastes.behemoth_call",
                         "ability.infernal.ember_wastes.cinder_maw",
                     ],
-                    [3, 0, 1],
-                    700,
-                    dialogue(
+                    order_velocity: [3, 0, 1],
+                    min_strength_milli: 700,
+                    dialogue_profile: dialogue(
                         "The waste crowns only what survives the fire.",
                         "Every breath you steal belongs to my furnaces.",
                         &[
@@ -87,25 +87,25 @@ impl InfernalBossAgentPolicy {
                         ],
                         "The embers remember my tithe.",
                     ),
-                ),
-                boss(
-                    InfernalCircleId::IronBastion,
-                    InfernalBossAgentRole::CircleLord,
-                    "lord.infernal.iron_bastion.iron_praetor",
-                    "boss.infernal.iron_bastion.iron_praetor",
-                    "agent.infernal.iron_bastion.iron_praetor",
-                    "Iron Praetor",
-                    106803,
-                    8,
-                    &["bastion", "legion", "siege", "chain"],
-                    &[
+                }),
+                boss(BossArgs {
+                    circle_id: InfernalCircleId::IronBastion,
+                    role: InfernalBossAgentRole::CircleLord,
+                    ruler_ref: "lord.infernal.iron_bastion.iron_praetor",
+                    boss_id: "boss.infernal.iron_bastion.iron_praetor",
+                    calyx_agent_id: "agent.infernal.iron_bastion.iron_praetor",
+                    display_name: "Iron Praetor",
+                    target_body: 106803,
+                    lethality_tier: 8,
+                    trigger_terms: &["bastion", "legion", "siege", "chain"],
+                    ability_ids: &[
                         "ability.infernal.iron_bastion.legion_command",
                         "ability.infernal.iron_bastion.siege_lock",
                         "ability.infernal.iron_bastion.furnace_march",
                     ],
-                    [0, 0, 3],
-                    750,
-                    dialogue(
+                    order_velocity: [0, 0, 3],
+                    min_strength_milli: 750,
+                    dialogue_profile: dialogue(
                         "Order is the only mercy the Deeps allow.",
                         "Ranks close. Shields high. Let them break on law.",
                         &[
@@ -114,25 +114,25 @@ impl InfernalBossAgentPolicy {
                         ],
                         "Discipline outlives its commander.",
                     ),
-                ),
-                boss(
-                    InfernalCircleId::HungeringDark,
-                    InfernalBossAgentRole::CircleLord,
-                    "lord.infernal.hungering_dark.the_maw",
-                    "boss.infernal.hungering_dark.the_maw",
-                    "agent.infernal.hungering_dark.the_maw",
-                    "The Maw",
-                    106804,
-                    8,
-                    &["dark", "hunger", "torch", "fear"],
-                    &[
+                }),
+                boss(BossArgs {
+                    circle_id: InfernalCircleId::HungeringDark,
+                    role: InfernalBossAgentRole::CircleLord,
+                    ruler_ref: "lord.infernal.hungering_dark.the_maw",
+                    boss_id: "boss.infernal.hungering_dark.the_maw",
+                    calyx_agent_id: "agent.infernal.hungering_dark.the_maw",
+                    display_name: "The Maw",
+                    target_body: 106804,
+                    lethality_tier: 8,
+                    trigger_terms: &["dark", "hunger", "torch", "fear"],
+                    ability_ids: &[
                         "ability.infernal.hungering_dark.light_eater",
                         "ability.infernal.hungering_dark.fear_tongue",
                         "ability.infernal.hungering_dark.maw_pull",
                     ],
-                    [-2, 0, 2],
-                    800,
-                    dialogue(
+                    order_velocity: [-2, 0, 2],
+                    min_strength_milli: 800,
+                    dialogue_profile: dialogue(
                         "Bring the light closer. It tastes better afraid.",
                         "Your names are warm in my teeth.",
                         &[
@@ -141,25 +141,25 @@ impl InfernalBossAgentPolicy {
                         ],
                         "Hunger is older than victory.",
                     ),
-                ),
-                boss(
-                    InfernalCircleId::WailingTombs,
-                    InfernalBossAgentRole::CircleLord,
-                    "lord.infernal.wailing_tombs.choirmaster",
-                    "boss.infernal.wailing_tombs.choirmaster",
-                    "agent.infernal.wailing_tombs.choirmaster",
-                    "The Choirmaster",
-                    106805,
-                    9,
-                    &["dirge", "tombs", "bone", "soul"],
-                    &[
+                }),
+                boss(BossArgs {
+                    circle_id: InfernalCircleId::WailingTombs,
+                    role: InfernalBossAgentRole::CircleLord,
+                    ruler_ref: "lord.infernal.wailing_tombs.choirmaster",
+                    boss_id: "boss.infernal.wailing_tombs.choirmaster",
+                    calyx_agent_id: "agent.infernal.wailing_tombs.choirmaster",
+                    display_name: "The Choirmaster",
+                    target_body: 106805,
+                    lethality_tier: 9,
+                    trigger_terms: &["dirge", "tombs", "bone", "soul"],
+                    ability_ids: &[
                         "ability.infernal.wailing_tombs.soul_refrain",
                         "ability.infernal.wailing_tombs.bone_chorus",
                         "ability.infernal.wailing_tombs.withering_note",
                     ],
-                    [0, 0, -3],
-                    850,
-                    dialogue(
+                    order_velocity: [0, 0, -3],
+                    min_strength_milli: 850,
+                    dialogue_profile: dialogue(
                         "Every death is a note. Yours arrives on time.",
                         "Choir, take the marrow and leave the memory.",
                         &[
@@ -168,25 +168,25 @@ impl InfernalBossAgentPolicy {
                         ],
                         "The song continues under your skin.",
                     ),
-                ),
-                boss(
-                    InfernalCircleId::MoltenThroneRoad,
-                    InfernalBossAgentRole::CircleLord,
-                    "lord.infernal.molten_throne_road.throne_warden",
-                    "boss.infernal.molten_throne_road.throne_warden",
-                    "agent.infernal.molten_throne_road.throne_warden",
-                    "Throne Warden",
-                    106806,
-                    9,
-                    &["vault", "relic", "chain", "throne_road"],
-                    &[
+                }),
+                boss(BossArgs {
+                    circle_id: InfernalCircleId::MoltenThroneRoad,
+                    role: InfernalBossAgentRole::CircleLord,
+                    ruler_ref: "lord.infernal.molten_throne_road.throne_warden",
+                    boss_id: "boss.infernal.molten_throne_road.throne_warden",
+                    calyx_agent_id: "agent.infernal.molten_throne_road.throne_warden",
+                    display_name: "Throne Warden",
+                    target_body: 106806,
+                    lethality_tier: 9,
+                    trigger_terms: &["vault", "relic", "chain", "throne_road"],
+                    ability_ids: &[
                         "ability.infernal.molten_throne_road.vault_seal",
                         "ability.infernal.molten_throne_road.relic_brand",
                         "ability.infernal.molten_throne_road.chain_judgment",
                     ],
-                    [1, 0, -3],
-                    900,
-                    dialogue(
+                    order_velocity: [1, 0, -3],
+                    min_strength_milli: 900,
+                    dialogue_profile: dialogue(
                         "No hand reaches the vault while I still judge it.",
                         "Relics choose ruin before thieves.",
                         &[
@@ -195,25 +195,25 @@ impl InfernalBossAgentPolicy {
                         ],
                         "The vault is closed by blood, not death.",
                     ),
-                ),
-                boss(
-                    InfernalCircleId::ObsidianThrone,
-                    InfernalBossAgentRole::ApexTyrant,
-                    "lord.infernal.obsidian_throne.maldrithax",
-                    "boss.infernal.obsidian_throne.maldrithax",
-                    "agent.infernal.obsidian_throne.maldrithax",
-                    "Maldrithax the Ashen Tyrant",
-                    106807,
-                    10,
-                    &["apex", "obsidian", "tyrant", "name_burn"],
-                    &[
+                }),
+                boss(BossArgs {
+                    circle_id: InfernalCircleId::ObsidianThrone,
+                    role: InfernalBossAgentRole::ApexTyrant,
+                    ruler_ref: "lord.infernal.obsidian_throne.maldrithax",
+                    boss_id: "boss.infernal.obsidian_throne.maldrithax",
+                    calyx_agent_id: "agent.infernal.obsidian_throne.maldrithax",
+                    display_name: "Maldrithax the Ashen Tyrant",
+                    target_body: 106807,
+                    lethality_tier: 10,
+                    trigger_terms: &["apex", "obsidian", "tyrant", "name_burn"],
+                    ability_ids: &[
                         "ability.infernal.obsidian_throne.name_burn",
                         "ability.infernal.obsidian_throne.ashen_decree",
                         "ability.infernal.obsidian_throne.throne_cleave",
                     ],
-                    [0, 0, 4],
-                    950,
-                    dialogue(
+                    order_velocity: [0, 0, 4],
+                    min_strength_milli: 950,
+                    dialogue_profile: dialogue(
                         "Kneel, and I may leave enough name for mourning.",
                         "The throne does not bargain with surviving things.",
                         &[
@@ -222,7 +222,7 @@ impl InfernalBossAgentPolicy {
                         ],
                         "A tyrant falls only after the realm learns fear.",
                     ),
-                ),
+                }),
             ],
         }
     }
@@ -296,21 +296,38 @@ pub struct InfernalBossAgentReadback {
     pub target_body: u32,
 }
 
-fn boss(
+struct BossArgs<'a> {
     circle_id: InfernalCircleId,
     role: InfernalBossAgentRole,
-    ruler_ref: &str,
-    boss_id: &str,
-    calyx_agent_id: &str,
-    display_name: &str,
+    ruler_ref: &'a str,
+    boss_id: &'a str,
+    calyx_agent_id: &'a str,
+    display_name: &'a str,
     target_body: u32,
     lethality_tier: u8,
-    trigger_terms: &[&str],
-    ability_ids: &[&str],
+    trigger_terms: &'a [&'a str],
+    ability_ids: &'a [&'a str],
     order_velocity: [i32; 3],
     min_strength_milli: u16,
     dialogue_profile: InfernalBossDialogueProfile,
-) -> InfernalBossAgentSpec {
+}
+
+fn boss(args: BossArgs<'_>) -> InfernalBossAgentSpec {
+    let BossArgs {
+        circle_id,
+        role,
+        ruler_ref,
+        boss_id,
+        calyx_agent_id,
+        display_name,
+        target_body,
+        lethality_tier,
+        trigger_terms,
+        ability_ids,
+        order_velocity,
+        min_strength_milli,
+        dialogue_profile,
+    } = args;
     InfernalBossAgentSpec {
         circle_id,
         role,

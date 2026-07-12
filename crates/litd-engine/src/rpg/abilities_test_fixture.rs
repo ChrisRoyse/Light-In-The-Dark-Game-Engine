@@ -34,7 +34,16 @@ fn iron_guard() -> AbilityDefinition {
     );
     ability.description =
         "Hold a practiced defensive stance that improves block order.".to_string();
-    ability.requirements = requirements(1, &["class.warrior"], &[], &[], &[], &[], &[], &[]);
+    ability.requirements = requirements(RequirementsArgs {
+        min_level: 1,
+        classes: &["class.warrior"],
+        races: &[],
+        cabals: &[],
+        alignments: &[],
+        ethos: &[],
+        domains: &[],
+        prerequisites: &[],
+    });
     ability.targeting = target(AbilityTargetMode::None, 0, 0);
     ability.effects = vec![effect(
         "effect.guard_order",
@@ -130,16 +139,16 @@ fn ember_sanctuary() -> AbilityDefinition {
         "faith.dawnward",
         AbilityTargetMode::Ally,
     );
-    ability.requirements = requirements(
-        10,
-        &[],
-        &[],
-        &[],
-        &[],
-        &[],
-        &["domain.dawn"],
-        &[prereq("ability.iron_guard", 1)],
-    );
+    ability.requirements = requirements(RequirementsArgs {
+        min_level: 10,
+        classes: &[],
+        races: &[],
+        cabals: &[],
+        alignments: &[],
+        ethos: &[],
+        domains: &["domain.dawn"],
+        prerequisites: &[prereq("ability.iron_guard", 1)],
+    });
     set_category(
         &mut ability,
         "school.holy",
@@ -211,16 +220,16 @@ fn bastion_seal() -> AbilityDefinition {
         "cabal.verdict",
         AbilityTargetMode::Enemy,
     );
-    ability.requirements = requirements(
-        20,
-        &[],
-        &[],
-        &["cabal.verdict"],
-        &[],
-        &[],
-        &[],
-        &[prereq("ability.iron_guard", 1)],
-    );
+    ability.requirements = requirements(RequirementsArgs {
+        min_level: 20,
+        classes: &[],
+        races: &[],
+        cabals: &["cabal.verdict"],
+        alignments: &[],
+        ethos: &[],
+        domains: &[],
+        prerequisites: &[prereq("ability.iron_guard", 1)],
+    });
     set_category(
         &mut ability,
         "school.cabal",
@@ -259,7 +268,16 @@ fn ash_blood_reflex() -> AbilityDefinition {
         AbilityActivation::Automatic,
         "race.ashen_human",
     );
-    ability.requirements = requirements(1, &[], &["race.ashen_human"], &[], &[], &[], &[], &[]);
+    ability.requirements = requirements(RequirementsArgs {
+        min_level: 1,
+        classes: &[],
+        races: &["race.ashen_human"],
+        cabals: &[],
+        alignments: &[],
+        ethos: &[],
+        domains: &[],
+        prerequisites: &[],
+    });
     ability.targeting = target(AbilityTargetMode::SelfOnly, 1, 0);
     ability.timing.cooldown_ticks = 20;
     ability.timing.cooldown_group = Some("cooldown.racial_reflex".to_string());
@@ -309,7 +327,16 @@ fn base(
             max_rank: 5,
             capstone: false,
         },
-        requirements: requirements(1, &[family], &[], &[], &[], &[], &[], &[]),
+        requirements: requirements(RequirementsArgs {
+            min_level: 1,
+            classes: &[family],
+            races: &[],
+            cabals: &[],
+            alignments: &[],
+            ethos: &[],
+            domains: &[],
+            prerequisites: &[],
+        }),
         costs: Vec::new(),
         timing: AbilityTiming {
             cast_ticks: 0,
@@ -328,16 +355,28 @@ fn base(
     }
 }
 
-fn requirements(
+struct RequirementsArgs<'a> {
     min_level: u16,
-    classes: &[&str],
-    races: &[&str],
-    cabals: &[&str],
-    alignments: &[&str],
-    ethos: &[&str],
-    domains: &[&str],
-    prerequisites: &[AbilityPrerequisite],
-) -> AbilityRequirements {
+    classes: &'a [&'a str],
+    races: &'a [&'a str],
+    cabals: &'a [&'a str],
+    alignments: &'a [&'a str],
+    ethos: &'a [&'a str],
+    domains: &'a [&'a str],
+    prerequisites: &'a [AbilityPrerequisite],
+}
+
+fn requirements(args: RequirementsArgs<'_>) -> AbilityRequirements {
+    let RequirementsArgs {
+        min_level,
+        classes,
+        races,
+        cabals,
+        alignments,
+        ethos,
+        domains,
+        prerequisites,
+    } = args;
     AbilityRequirements {
         min_level,
         class_ids: ids(classes),

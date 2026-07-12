@@ -9,26 +9,26 @@ mod mcp_tools_catalog_project;
 
 use super::{
     McpToolDomainGroup,
-    mcp_tools_builders::{domain, mut_tool, read_tool},
+    mcp_tools_builders::{DomainSpec, domain, mut_tool, read_tool},
 };
 
 pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
     vec![
-        domain(
-            "terrain_world",
-            "Terrain and world-building tools",
-            918,
-            &[801],
-            &["editor.world"],
-            "egui://editor.world",
-            &["litd.editor.world"],
-            "litd.editor.world.read_world",
-            &[
+        domain(DomainSpec {
+            domain_id: "terrain_world",
+            title: "Terrain and world-building tools",
+            child_issue: 918,
+            source_issues: &[801],
+            capability_namespaces: &["editor.world"],
+            gui_surface: "egui://editor.world",
+            mcp_prefixes: &["litd.editor.world"],
+            default_readback_tool_name: "litd.editor.world.read_world",
+            readme_refs: &[
                 "docs/readme/04-editor.png",
                 "docs/readme/ED02-terrain-editor.png",
                 "docs/readme/ED11-world-view.png",
             ],
-            vec![
+            tools: vec![
                 mut_tool(
                     "editor.world.paint_tiles",
                     "Paint tiles, cliffs, water, and pathing",
@@ -59,26 +59,26 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "egui://editor.world/read_world",
                 ),
             ],
-        ),
-        domain(
-            "object_game_data",
-            "Object and gameplay-data tools",
-            919,
-            &[802, 933, 972],
-            &["editor.objects", "editor.rpg", "editor.economy"],
-            "egui://editor.objects",
-            &[
+        }),
+        domain(DomainSpec {
+            domain_id: "object_game_data",
+            title: "Object and gameplay-data tools",
+            child_issue: 919,
+            source_issues: &[802, 933, 972],
+            capability_namespaces: &["editor.objects", "editor.rpg", "editor.economy"],
+            gui_surface: "egui://editor.objects",
+            mcp_prefixes: &[
                 "litd.editor.objects",
                 "litd.editor.rpg",
                 "litd.editor.economy",
             ],
-            "litd.editor.objects.read_object_data",
-            &[
+            default_readback_tool_name: "litd.editor.objects.read_object_data",
+            readme_refs: &[
                 "docs/readme/04-editor.png",
                 "docs/readme/ED03-object-editor.png",
                 "docs/readme/GP09-inventory.png",
             ],
-            vec![
+            tools: vec![
                 mut_tool(
                     "editor.objects.copy_base_object",
                     "Copy units, abilities, heroes, items, buffs, and upgrades from base data",
@@ -103,21 +103,21 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "egui://editor.objects/read_object_data",
                 ),
             ],
-        ),
-        domain(
-            "trigger_runtime",
-            "Trigger, ECA, and runtime-system tools",
-            920,
-            &[803, 804],
-            &["editor.triggers", "editor.runtime"],
-            "egui://editor.triggers",
-            &["litd.editor.triggers", "litd.editor.runtime"],
-            "litd.editor.triggers.read_trigger_runtime",
-            &[
+        }),
+        domain(DomainSpec {
+            domain_id: "trigger_runtime",
+            title: "Trigger, ECA, and runtime-system tools",
+            child_issue: 920,
+            source_issues: &[803, 804],
+            capability_namespaces: &["editor.triggers", "editor.runtime"],
+            gui_surface: "egui://editor.triggers",
+            mcp_prefixes: &["litd.editor.triggers", "litd.editor.runtime"],
+            default_readback_tool_name: "litd.editor.triggers.read_trigger_runtime",
+            readme_refs: &[
                 "docs/readme/04-editor.png",
                 "docs/readme/ED04-trigger-editor.png",
             ],
-            vec![
+            tools: vec![
                 mut_tool(
                     "editor.triggers.upsert_variable",
                     "Create or update typed trigger variables",
@@ -165,24 +165,24 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "egui://editor.triggers/read_sound_editor",
                 ),
             ],
-        ),
-        domain(
-            "visual_story",
-            "Visual-story and narrative tools",
-            921,
-            &[886, 1048, 1049, 1050, 1051, 1052, 1053, 1054],
-            &["editor.story", "editor.lore"],
-            "egui://editor.story",
-            &["litd.editor.story", "litd.editor.lore"],
-            "litd.editor.story.read_story",
-            &[
+        }),
+        domain(DomainSpec {
+            domain_id: "visual_story",
+            title: "Visual-story and narrative tools",
+            child_issue: 921,
+            source_issues: &[886, 1048, 1049, 1050, 1051, 1052, 1053, 1054],
+            capability_namespaces: &["editor.story", "editor.lore"],
+            gui_surface: "egui://editor.story",
+            mcp_prefixes: &["litd.editor.story", "litd.editor.lore"],
+            default_readback_tool_name: "litd.editor.story.read_story",
+            readme_refs: &[
                 "docs/readme/02-storytelling.png",
                 "docs/readme/ED07-cinematic-director.png",
                 "docs/readme/GP10-dialogue.png",
                 "docs/readme/GP11-quest.png",
                 "docs/readme/S16-quest-designer.png",
             ],
-            vec![
+            tools: vec![
                 mut_tool(
                     "editor.story.upsert_dialogue_quest",
                     "Author branching dialogue, quests, and character relationships",
@@ -243,18 +243,18 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "egui://editor.story/read_story",
                 ),
             ],
-        ),
-        domain(
-            "vfx_particles",
-            "VFX and particle-authoring tools",
-            922,
-            &[744, 1128],
-            &["engine.vfx"],
-            "egui://editor.vfx",
-            &["litd.engine.vfx"],
-            "litd.engine.vfx.read_vfx",
-            &["docs/readme/09-vfx.png", "docs/readme/ED08-vfx-editor.png"],
-            vec![
+        }),
+        domain(DomainSpec {
+            domain_id: "vfx_particles",
+            title: "VFX and particle-authoring tools",
+            child_issue: 922,
+            source_issues: &[744, 1128],
+            capability_namespaces: &["engine.vfx"],
+            gui_surface: "egui://editor.vfx",
+            mcp_prefixes: &["litd.engine.vfx"],
+            default_readback_tool_name: "litd.engine.vfx.read_vfx",
+            readme_refs: &["docs/readme/09-vfx.png", "docs/readme/ED08-vfx-editor.png"],
+            tools: vec![
                 mut_tool(
                     "engine.vfx.describe_effect_asset",
                     "Create an effect asset from a textual description",
@@ -279,23 +279,23 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "egui://editor.vfx/read_vfx",
                 ),
             ],
-        ),
-        domain(
-            "render_materials",
-            "Custom Rust renderer, material, animation, and scene tools",
-            923,
-            &[872, 1085, 1098, 1104],
-            &["engine.render"],
-            "egui://editor.render",
-            &["litd.engine.render"],
-            "litd.engine.render.read_render",
-            &[
+        }),
+        domain(DomainSpec {
+            domain_id: "render_materials",
+            title: "Custom Rust renderer, material, animation, and scene tools",
+            child_issue: 923,
+            source_issues: &[872, 1085, 1098, 1104],
+            capability_namespaces: &["engine.render"],
+            gui_surface: "egui://editor.render",
+            mcp_prefixes: &["litd.engine.render"],
+            default_readback_tool_name: "litd.engine.render.read_render",
+            readme_refs: &[
                 "docs/readme/ED06-material-assets.png",
                 "docs/readme/ED11-world-view.png",
                 "docs/readme/ED12-play-topdown.png",
                 "docs/readme/ED13-play-firstperson.png",
             ],
-            vec![
+            tools: vec![
                 mut_tool(
                     "engine.render.set_pbr_material",
                     "Set stylized PBR material channels",
@@ -344,22 +344,22 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "egui://editor.render/read_render",
                 ),
             ],
-        ),
-        domain(
-            "in_game_agents",
-            "In-game agent binding tools",
-            924,
-            &[781, 860],
-            &["editor.agents"],
-            "egui://editor.agents",
-            &["litd.editor.agents"],
-            "litd.editor.agents.read_agents",
-            &[
+        }),
+        domain(DomainSpec {
+            domain_id: "in_game_agents",
+            title: "In-game agent binding tools",
+            child_issue: 924,
+            source_issues: &[781, 860],
+            capability_namespaces: &["editor.agents"],
+            gui_surface: "egui://editor.agents",
+            mcp_prefixes: &["litd.editor.agents"],
+            default_readback_tool_name: "litd.editor.agents.read_agents",
+            readme_refs: &[
                 "docs/readme/03-mcp-agent.png",
                 "docs/readme/06-living-agents.png",
                 "docs/readme/S17-agent-binding.png",
             ],
-            vec![
+            tools: vec![
                 mut_tool(
                     "editor.agents.author_agent",
                     "No-code prompt, model, object, visual, and Ward authoring in one guarded action",
@@ -390,21 +390,21 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "egui://editor.agents/read_agents",
                 ),
             ],
-        ),
-        domain(
-            "asset_pipeline",
-            "AI asset-generation and ingest tools",
-            925,
-            &[782, 1098, 1104],
-            &["editor.assets"],
-            "egui://editor.assets",
-            &["litd.editor.assets"],
-            "litd.editor.assets.read_assets",
-            &[
+        }),
+        domain(DomainSpec {
+            domain_id: "asset_pipeline",
+            title: "AI asset-generation and ingest tools",
+            child_issue: 925,
+            source_issues: &[782, 1098, 1104],
+            capability_namespaces: &["editor.assets"],
+            gui_surface: "egui://editor.assets",
+            mcp_prefixes: &["litd.editor.assets"],
+            default_readback_tool_name: "litd.editor.assets.read_assets",
+            readme_refs: &[
                 "docs/readme/07-asset-pipeline.png",
                 "docs/readme/ED06-material-assets.png",
             ],
-            vec![
+            tools: vec![
                 mut_tool(
                     "editor.assets.generate_import_asset",
                     "Generate or import source art, models, textures, and rigs",
@@ -429,7 +429,7 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "egui://editor.assets/read_assets",
                 ),
             ],
-        ),
+        }),
         mcp_tools_catalog_editor_session::editor_session_domain(),
         mcp_tools_catalog_project::project_playtest_domain(),
         mcp_tools_catalog_harness::fsv_introspection_domain(),

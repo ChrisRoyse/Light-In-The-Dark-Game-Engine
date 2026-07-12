@@ -303,16 +303,18 @@ fn item_record(id: &str, name: &str, description: &str) -> EditorObject {
 }
 
 fn world_record(id: &str, name: &str) -> crate::world_creation::EditorWorldRecord {
-    let mut properties = EditorWorldProperties::default();
-    properties.display_name = name.to_string();
-    properties.description = "Known near-duplicate dedup governance world".to_string();
-    properties.width_tiles = 8;
-    properties.height_tiles = 8;
-    properties.playable_bounds = EditorPlayableBounds {
-        min_tile_x: 0,
-        min_tile_z: 0,
-        max_tile_x_exclusive: 8,
-        max_tile_z_exclusive: 8,
+    let properties = EditorWorldProperties {
+        display_name: name.to_string(),
+        description: "Known near-duplicate dedup governance world".to_string(),
+        width_tiles: 8,
+        height_tiles: 8,
+        playable_bounds: EditorPlayableBounds {
+            min_tile_x: 0,
+            min_tile_z: 0,
+            max_tile_x_exclusive: 8,
+            max_tile_z_exclusive: 8,
+        },
+        ..Default::default()
     };
     create_editor_world_record(EditorWorldCreationSpec {
         calyx_document_id: id.to_string(),

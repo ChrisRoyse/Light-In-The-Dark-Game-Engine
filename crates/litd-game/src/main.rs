@@ -66,7 +66,7 @@ where
         write_report_with_readback(&path, &report)?;
     }
     if cli.validate_only {
-        return Ok(RunnerOutcome::Validated(report));
+        return Ok(RunnerOutcome::Validated(Box::new(report)));
     }
     let runtime_report = run_runtime_host(
         readback,
@@ -78,13 +78,13 @@ where
             window_visible: !cli.hidden_window,
         },
     )?;
-    Ok(RunnerOutcome::Ran(runtime_report))
+    Ok(RunnerOutcome::Ran(Box::new(runtime_report)))
 }
 
 #[derive(Debug)]
 enum RunnerOutcome {
-    Validated(RuntimeGameRunReport),
-    Ran(RuntimeHostFinalReport),
+    Validated(Box<RuntimeGameRunReport>),
+    Ran(Box<RuntimeHostFinalReport>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

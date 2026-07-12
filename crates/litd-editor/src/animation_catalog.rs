@@ -128,15 +128,15 @@ pub fn search_animation_clips(
         let Some(retargetable) = rig_matches(clip, query.rig.as_ref()) else {
             continue;
         };
-        if let Some(min) = query.min_frame_count {
-            if clip.frame_count < min {
-                continue;
-            }
+        if let Some(min) = query.min_frame_count
+            && clip.frame_count < min
+        {
+            continue;
         }
-        if let Some(max) = query.max_frame_count {
-            if clip.frame_count > max {
-                continue;
-            }
+        if let Some(max) = query.max_frame_count
+            && clip.frame_count > max
+        {
+            continue;
         }
         let matched_terms = matched_terms(clip, &terms);
         if !terms.is_empty() && matched_terms.len() != terms.len() {
@@ -350,15 +350,15 @@ fn validate_query(query: &AnimationClipQuery) -> Result<(), EngineError> {
             "must include text, frame bounds, or rig filter",
         );
     }
-    if let (Some(min), Some(max)) = (query.min_frame_count, query.max_frame_count) {
-        if min > max {
-            return invalid_animation_catalog("query.frame_count", "min must be <= max");
-        }
+    if let (Some(min), Some(max)) = (query.min_frame_count, query.max_frame_count)
+        && min > max
+    {
+        return invalid_animation_catalog("query.frame_count", "min must be <= max");
     }
-    if let Some(rig) = &query.rig {
-        if rig.compatibility_key.trim().is_empty() {
-            return invalid_animation_catalog("query.rig", "compatibility_key must be non-empty");
-        }
+    if let Some(rig) = &query.rig
+        && rig.compatibility_key.trim().is_empty()
+    {
+        return invalid_animation_catalog("query.rig", "compatibility_key must be non-empty");
     }
     Ok(())
 }

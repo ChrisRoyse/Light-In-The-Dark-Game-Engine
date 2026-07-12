@@ -297,19 +297,37 @@ fn validate_module(module: &EditorModuleRebase) -> Result<(), EditorMcpError> {
     Ok(())
 }
 
-fn module(
-    id: &str,
+/// Cohesive descriptor for one editor-module rebase catalog entry (#1545). Groups
+/// the eleven fields `module()` previously took positionally so catalog call sites
+/// read as named fields and the builder stays under the clippy argument threshold.
+struct ModuleSpec<'a> {
+    id: &'a str,
     family: EditorModuleFamily,
     source_issue: u32,
-    source_title: &str,
-    gui_surface: &str,
-    capability_namespace: &str,
-    mcp_tool_group: &str,
-    engine_bindings: &[EngineBinding],
-    calyx_bindings: &[CalyxBinding],
-    lowered_outputs: &[&str],
-    readme_refs: &[&str],
-) -> EditorModuleRebase {
+    source_title: &'a str,
+    gui_surface: &'a str,
+    capability_namespace: &'a str,
+    mcp_tool_group: &'a str,
+    engine_bindings: &'a [EngineBinding],
+    calyx_bindings: &'a [CalyxBinding],
+    lowered_outputs: &'a [&'a str],
+    readme_refs: &'a [&'a str],
+}
+
+fn module(spec: ModuleSpec) -> EditorModuleRebase {
+    let ModuleSpec {
+        id,
+        family,
+        source_issue,
+        source_title,
+        gui_surface,
+        capability_namespace,
+        mcp_tool_group,
+        engine_bindings,
+        calyx_bindings,
+        lowered_outputs,
+        readme_refs,
+    } = spec;
     EditorModuleRebase {
         id: id.to_string(),
         family,

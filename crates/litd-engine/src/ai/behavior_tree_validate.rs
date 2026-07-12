@@ -4,9 +4,7 @@ use crate::EngineError;
 
 use super::{BEHAVIOR_TREE_SCHEMA, BehaviorNode, BehaviorNodeKind, BehaviorTree};
 
-pub fn validate_tree<'a>(
-    tree: &'a BehaviorTree,
-) -> Result<BTreeMap<&'a str, &'a BehaviorNode>, EngineError> {
+pub fn validate_tree(tree: &BehaviorTree) -> Result<BTreeMap<&str, &BehaviorNode>, EngineError> {
     if tree.schema != BEHAVIOR_TREE_SCHEMA {
         return invalid_config("tree.schema", "unsupported behavior-tree schema");
     }

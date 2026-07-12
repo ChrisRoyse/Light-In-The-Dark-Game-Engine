@@ -119,21 +119,21 @@ fn copy_base_object(
         properties,
     };
     document.upsert_object(object)?;
-    finish_object_mutation(
+    finish_object_mutation(FinishObjectMutationArgs {
         route,
-        &args.document_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "copied base object into validated object data",
+        document_path: &args.document_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "copied base object into validated object data",
         document,
-        vec![args.new_object_id],
-        json!({
+        affected_object_ids: vec![args.new_object_id],
+        operation_report: json!({
             "base_object_id": args.base.base_object_id,
             "rawcode": args.rawcode
         }),
-    )
+    })
 }
 
 fn apply_object_delta(
@@ -186,18 +186,18 @@ fn apply_object_delta(
         ));
     }
     document.upsert_object(object)?;
-    finish_object_mutation(
+    finish_object_mutation(FinishObjectMutationArgs {
         route,
-        &args.document_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "applied validated object property delta",
+        document_path: &args.document_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "applied validated object property delta",
         document,
-        vec![args.object_id],
-        json!({ "delta_applied": true }),
-    )
+        affected_object_ids: vec![args.object_id],
+        operation_report: json!({ "delta_applied": true }),
+    })
 }
 
 fn upsert_gameplay_tables(
@@ -236,18 +236,18 @@ fn upsert_gameplay_tables(
         document.upsert_object(object)?;
         affected_object_ids.push(object_id);
     }
-    finish_object_mutation(
+    finish_object_mutation(FinishObjectMutationArgs {
         route,
-        &args.document_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "upserted validated gameplay tables",
+        document_path: &args.document_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "upserted validated gameplay tables",
         document,
         affected_object_ids,
-        json!({ "gameplay_tables_upserted": true }),
-    )
+        operation_report: json!({ "gameplay_tables_upserted": true }),
+    })
 }
 
 fn read_object_data(
@@ -266,18 +266,34 @@ fn read_object_data(
     ))
 }
 
-fn finish_object_mutation(
+struct FinishObjectMutationArgs<'a> {
     route: McpDomainTool,
-    document_path: &Path,
-    ledger_path: &Path,
+    document_path: &'a Path,
+    ledger_path: &'a Path,
     ledger_id: String,
-    request_id: &str,
-    requested_by: &str,
-    action_summary: &str,
+    request_id: &'a str,
+    requested_by: &'a str,
+    action_summary: &'a str,
     document: EditorDocument,
     affected_object_ids: Vec<String>,
     operation_report: Value,
+}
+
+fn finish_object_mutation(
+    args: FinishObjectMutationArgs<'_>,
 ) -> Result<McpObjectToolCallOutput, EngineError> {
+    let FinishObjectMutationArgs {
+        route,
+        document_path,
+        ledger_path,
+        ledger_id,
+        request_id,
+        requested_by,
+        action_summary,
+        document,
+        affected_object_ids,
+        operation_report,
+    } = args;
     validate_affected_object_ids(&affected_object_ids)?;
     let document_readback = write_mcp_object_document(document_path, &document)?;
     let record = object_record(

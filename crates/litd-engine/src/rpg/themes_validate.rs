@@ -89,9 +89,9 @@ pub(super) fn validate_character_theme_input(
     validate_tag_rows("declared_theme_tags", &input.declared_theme_tags)
 }
 
-fn index_spheres<'a>(
-    spheres: &'a [SphereDefinition],
-) -> Result<BTreeMap<&'a str, &'a SphereDefinition>, EngineError> {
+fn index_spheres(
+    spheres: &[SphereDefinition],
+) -> Result<BTreeMap<&str, &SphereDefinition>, EngineError> {
     let mut index = BTreeMap::new();
     for sphere in spheres {
         validate_token("spheres.sphere_id", &sphere.sphere_id)?;

@@ -139,16 +139,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1063_infernal_deeps")?;
     let policies = policies();
-    let readback = derive_infernal_deeps_package(
-        &policies.package,
-        &policies.access,
-        &policies.attrition,
-        &policies.zones,
-        &policies.bosses,
-        &policies.relics,
-        &policies.withering,
-        &policies.undeath,
-    )?;
+    let readback = derive_infernal_deeps_package(DeriveInfernalDeepsPackageArgs {
+        package: &policies.package,
+        access: &policies.access,
+        attrition: &policies.attrition,
+        zones: &policies.zones,
+        bosses: &policies.bosses,
+        relics: &policies.relics,
+        withering: &policies.withering,
+        undeath: &policies.undeath,
+    })?;
     let entry = resolve_infernal_entry(&outside_state(), &policies.access, &entry_request())?;
     let escape = resolve_infernal_escape_attempt(
         &entry.state_after,

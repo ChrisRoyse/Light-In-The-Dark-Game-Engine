@@ -116,16 +116,16 @@ pub(super) fn append_asset_tinted(
         })?;
     let mut degenerate_triangle_count = 0;
     for node in scene.nodes() {
-        degenerate_triangle_count += append_node(
+        degenerate_triangle_count += append_node(AppendNodeArgs {
             node,
-            transform,
-            &buffers,
-            &images,
+            parent_transform: transform,
+            buffers: &buffers,
+            images: &images,
             build,
             texture_atlas,
-            &record.relative_path,
+            source_relative_path: &record.relative_path,
             color_tint,
-        )?;
+        })?;
     }
 
     Ok(CompositionStats {
@@ -154,21 +154,33 @@ pub(super) fn bounds(vertices: &[EditorWorldVertex]) -> Result<(Vec3, Vec3), Eng
     Ok((min, max))
 }
 
-fn append_node(
-    node: gltf::Node<'_>,
+struct AppendNodeArgs<'a> {
+    node: gltf::Node<'a>,
     parent_transform: Mat4,
-    buffers: &[gltf::buffer::Data],
-    images: &[gltf::image::Data],
-    build: &mut CompositionBuild,
-    texture_atlas: &mut TextureAtlasBuilder,
-    source_relative_path: &str,
+    buffers: &'a [gltf::buffer::Data],
+    images: &'a [gltf::image::Data],
+    build: &'a mut CompositionBuild,
+    texture_atlas: &'a mut TextureAtlasBuilder,
+    source_relative_path: &'a str,
     color_tint: [f32; 4],
-) -> Result<usize, EngineError> {
+}
+
+fn append_node(args: AppendNodeArgs<'_>) -> Result<usize, EngineError> {
+    let AppendNodeArgs {
+        node,
+        parent_transform,
+        buffers,
+        images,
+        build,
+        texture_atlas,
+        source_relative_path,
+        color_tint,
+    } = args;
     let transform = parent_transform * Mat4::from_cols_array_2d(&node.transform().matrix());
     let mut degenerate_triangle_count = 0;
     if let Some(mesh) = node.mesh() {
         for primitive in mesh.primitives() {
-            degenerate_triangle_count += append_primitive(
+            degenerate_triangle_count += append_primitive(AppendPrimitiveArgs {
                 primitive,
                 transform,
                 buffers,
@@ -177,34 +189,46 @@ fn append_node(
                 texture_atlas,
                 source_relative_path,
                 color_tint,
-            )?;
+            })?;
         }
     }
     for child in node.children() {
-        degenerate_triangle_count += append_node(
-            child,
-            transform,
+        degenerate_triangle_count += append_node(AppendNodeArgs {
+            node: child,
+            parent_transform: transform,
             buffers,
             images,
             build,
             texture_atlas,
             source_relative_path,
             color_tint,
-        )?;
+        })?;
     }
     Ok(degenerate_triangle_count)
 }
 
-fn append_primitive(
-    primitive: gltf::Primitive<'_>,
+struct AppendPrimitiveArgs<'a> {
+    primitive: gltf::Primitive<'a>,
     transform: Mat4,
-    buffers: &[gltf::buffer::Data],
-    images: &[gltf::image::Data],
-    build: &mut CompositionBuild,
-    texture_atlas: &mut TextureAtlasBuilder,
-    source_relative_path: &str,
+    buffers: &'a [gltf::buffer::Data],
+    images: &'a [gltf::image::Data],
+    build: &'a mut CompositionBuild,
+    texture_atlas: &'a mut TextureAtlasBuilder,
+    source_relative_path: &'a str,
     color_tint: [f32; 4],
-) -> Result<usize, EngineError> {
+}
+
+fn append_primitive(args: AppendPrimitiveArgs<'_>) -> Result<usize, EngineError> {
+    let AppendPrimitiveArgs {
+        primitive,
+        transform,
+        buffers,
+        images,
+        build,
+        texture_atlas,
+        source_relative_path,
+        color_tint,
+    } = args;
     if primitive.mode() != gltf::mesh::Mode::Triangles {
         return invalid_composition(
             "gltf.primitive.mode",

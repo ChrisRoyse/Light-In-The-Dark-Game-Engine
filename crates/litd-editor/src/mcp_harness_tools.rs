@@ -20,7 +20,7 @@ use self::{
         feedback_from_calyx_signals, feedback_from_oracle_run, feedback_from_pev_transcript,
     },
     mcp_harness_tools_finish::{
-        finish_mutation, finish_mutation_with_feedback,
+        FinishMutationArgs, finish_mutation, finish_mutation_with_feedback,
         finish_mutation_with_transcript_and_feedback,
     },
     mcp_harness_tools_helpers::{
@@ -384,16 +384,16 @@ fn run_pev(
     if args.turns.is_some() {
         let outcome = build_pev_loop_transcript(&args, state)?;
         let feedback = feedback_from_pev_transcript(&outcome.transcript)?;
-        return finish_mutation_with_transcript_and_feedback(
+        return finish_mutation_with_transcript_and_feedback(FinishMutationArgs {
             route,
-            args.context,
-            outcome.state,
-            "orchestrated a multi-turn plan-execute-verify loop transcript",
-            vec![outcome.transcript.transcript_id.clone()],
-            json!({ "pev_transcript": outcome.transcript }),
-            outcome.transcript_turns,
+            context: args.context,
+            state: outcome.state,
+            summary: "orchestrated a multi-turn plan-execute-verify loop transcript",
+            affected_ids: vec![outcome.transcript.transcript_id.clone()],
+            result: json!({ "pev_transcript": outcome.transcript }),
+            transcript_turns: outcome.transcript_turns,
             feedback,
-        );
+        });
     }
     let run = build_run_record(
         &args.run_id,

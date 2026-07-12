@@ -103,10 +103,10 @@ fn acceptance(
             "signal kind does not authorize requested Immortal action",
         );
     }
-    if !theme
+    if theme
         .desired_religion_id
         .as_deref()
-        .is_some_and(|religion_id| religion_id == immortal.religion_id)
+        .is_none_or(|religion_id| religion_id != immortal.religion_id)
     {
         return reject(
             "religion_mismatch",

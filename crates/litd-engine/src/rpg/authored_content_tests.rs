@@ -8,12 +8,12 @@ use crate::{
     },
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
-        InfernalBossAgentPolicy, InfernalDeepsPackagePolicy, InfernalRelicVaultPolicy,
-        WitheringRaidPathPolicy, ability_content_records, derive_infernal_deeps_package,
-        infernal_access_content_records, infernal_attrition_content_records,
-        infernal_deeps_content_records, infernal_zone_content_records,
-        persist_and_lower_rpg_authored_content, race_spec_content_records,
-        rpg_authored_payload_without_nulls, theme_content_records,
+        DeriveInfernalDeepsPackageArgs, InfernalBossAgentPolicy, InfernalDeepsPackagePolicy,
+        InfernalRelicVaultPolicy, WitheringRaidPathPolicy, ability_content_records,
+        derive_infernal_deeps_package, infernal_access_content_records,
+        infernal_attrition_content_records, infernal_deeps_content_records,
+        infernal_zone_content_records, persist_and_lower_rpg_authored_content,
+        race_spec_content_records, rpg_authored_payload_without_nulls, theme_content_records,
         unhallowed_knight_content_records, validate_rpg_authored_content_records,
     },
     rpg_abilities_test_fixture::happy_catalog as happy_ability_catalog,
@@ -38,7 +38,7 @@ fn issue1455_infernal_deeps_authored_records_persist_and_lower_per_surface() {
     assert!(
         records
             .iter()
-            .all(|record| !record.payload.get("readback").is_some())
+            .all(|record| record.payload.get("readback").is_none())
     );
 
     let (store, _vault) = content_store("infernal-deeps-authored");
@@ -353,16 +353,16 @@ fn issue1455_authored_field_edit_changes_lowered_fingerprint_without_recompile()
 
 fn infernal_deeps_records() -> Vec<EngineContentRecord> {
     let package = InfernalDeepsPackagePolicy::ashen_reach_defaults();
-    let readback = derive_infernal_deeps_package(
-        &package,
-        &ashen_reach_infernal_access_policy(),
-        &ashen_reach_infernal_attrition_policy(),
-        &ashen_reach_infernal_zone_policy(),
-        &InfernalBossAgentPolicy::ashen_reach_defaults(),
-        &InfernalRelicVaultPolicy::ashen_reach_defaults(),
-        &WitheringRaidPathPolicy::ashen_reach_defaults(),
-        &ashen_reach_undeath_policy(),
-    )
+    let readback = derive_infernal_deeps_package(DeriveInfernalDeepsPackageArgs {
+        package: &package,
+        access: &ashen_reach_infernal_access_policy(),
+        attrition: &ashen_reach_infernal_attrition_policy(),
+        zones: &ashen_reach_infernal_zone_policy(),
+        bosses: &InfernalBossAgentPolicy::ashen_reach_defaults(),
+        relics: &InfernalRelicVaultPolicy::ashen_reach_defaults(),
+        withering: &WitheringRaidPathPolicy::ashen_reach_defaults(),
+        undeath: &ashen_reach_undeath_policy(),
+    })
     .unwrap();
     infernal_deeps_content_records(&package, &readback).unwrap()
 }

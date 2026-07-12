@@ -326,22 +326,24 @@ pub async fn render_forward_plus_lighting_rig_gpu_with_context(
     let image = ForwardPlusGpuImage::from_pixels(settings.width, settings.height, pixels);
     let metrics = lighting_gpu_image::measure(&image);
     let gpu_cluster_counts = gpu_refs.iter().map(|refs| refs.len() as u32).collect();
-    let stats = stats(
+    let stats = stats(LightingStatsArgs {
         context,
         settings,
         format,
-        &assignment,
-        &rig.ambient,
-        lights.len(),
-        &gpu_refs,
+        assignment: &assignment,
+        ambient: &rig.ambient,
+        light_count: lights.len(),
+        gpu_refs: &gpu_refs,
         gpu_refs_summary,
         gpu_cluster_counts,
         compute_workgroups,
         row_pitch,
-        image_bytes + headers_readback.size() as usize + indices_readback.size() as usize,
-        &image,
+        readback_bytes: image_bytes
+            + headers_readback.size() as usize
+            + indices_readback.size() as usize,
+        image: &image,
         metrics,
-    );
+    });
     Ok(ForwardPlusGpuFrame {
         image,
         stats,

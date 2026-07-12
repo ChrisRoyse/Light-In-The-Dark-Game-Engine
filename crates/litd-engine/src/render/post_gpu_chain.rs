@@ -1,18 +1,32 @@
 use super::super::super::PostProcessPlan;
 use super::{PostPipelines, bind_group, texture_extent};
 
-pub(in super::super) fn render_post_chain(
-    device: &wgpu::Device,
-    encoder: &mut wgpu::CommandEncoder,
-    bind_layout: &wgpu::BindGroupLayout,
-    pipelines: &PostPipelines,
-    source_view: &wgpu::TextureView,
-    target_view: &wgpu::TextureView,
-    settings: &wgpu::Buffer,
-    grade: &wgpu::Buffer,
-    plan: &PostProcessPlan,
-    bloom_format: wgpu::TextureFormat,
-) -> Vec<String> {
+pub(crate) struct RenderPostChainArgs<'a> {
+    pub(crate) device: &'a wgpu::Device,
+    pub(crate) encoder: &'a mut wgpu::CommandEncoder,
+    pub(crate) bind_layout: &'a wgpu::BindGroupLayout,
+    pub(crate) pipelines: &'a PostPipelines,
+    pub(crate) source_view: &'a wgpu::TextureView,
+    pub(crate) target_view: &'a wgpu::TextureView,
+    pub(crate) settings: &'a wgpu::Buffer,
+    pub(crate) grade: &'a wgpu::Buffer,
+    pub(crate) plan: &'a PostProcessPlan,
+    pub(crate) bloom_format: wgpu::TextureFormat,
+}
+
+pub(in super::super) fn render_post_chain(args: RenderPostChainArgs<'_>) -> Vec<String> {
+    let RenderPostChainArgs {
+        device,
+        encoder,
+        bind_layout,
+        pipelines,
+        source_view,
+        target_view,
+        settings,
+        grade,
+        plan,
+        bloom_format,
+    } = args;
     let mut labels = Vec::new();
     if plan.settings.bloom.enabled {
         let (_down_textures, down_views) = bloom_views(

@@ -6,6 +6,10 @@ use litd_engine::{
 
 use crate::asset_scene_texture::{PbrTextureSetRef, resolve_pbr_texture_set_ref};
 
+#[path = "asset_scene_geometry_args.rs"]
+mod asset_scene_geometry_args;
+use asset_scene_geometry_args::*;
+
 #[derive(Default)]
 pub(super) struct SceneBuild {
     pub(super) vertices: Vec<EditorWorldVertex>,
@@ -116,7 +120,7 @@ fn append_primitive(
     let pbr = material_pbr(&material)?;
     let tangents = reader.read_tangents().map(|read| read.collect::<Vec<_>>());
     if let Some(normals) = reader.read_normals().map(|read| read.collect::<Vec<_>>()) {
-        append_with_normals(
+        append_with_normals(AppendWithNormalsArgs {
             positions,
             normals,
             tangents,
@@ -125,44 +129,45 @@ fn append_primitive(
             transform,
             color,
             pbr,
-            uses_imported_normal_texture,
+            requires_tangent_space: uses_imported_normal_texture,
             build,
-        )?;
+        })?;
     } else {
-        append_with_flat_normals(
+        append_with_flat_normals(AppendWithFlatNormalsArgs {
             positions,
             uvs,
             indices,
             transform,
             color,
             pbr,
-            uses_imported_normal_texture,
+            requires_tangent_space: uses_imported_normal_texture,
             build,
-        )?;
+        })?;
     }
     build.mesh_primitives += 1;
     Ok(())
 }
 
-fn append_with_normals(
-    positions: Vec<[f32; 3]>,
-    normals: Vec<[f32; 3]>,
-    tangents: Option<Vec<[f32; 4]>>,
-    uvs: Vec<[f32; 2]>,
-    indices: Vec<u32>,
-    transform: Mat4,
-    color: [f32; 4],
-    pbr: [f32; 4],
-    requires_tangent_space: bool,
-    build: &mut SceneBuild,
-) -> Result<(), EngineError> {
+fn append_with_normals(args: AppendWithNormalsArgs<'_>) -> Result<(), EngineError> {
+    let AppendWithNormalsArgs {
+        positions,
+        normals,
+        tangents,
+        uvs,
+        indices,
+        transform,
+        color,
+        pbr,
+        requires_tangent_space,
+        build,
+    } = args;
     if normals.len() != positions.len() {
         return invalid_asset_scene("gltf.normals", "NORMAL count must match POSITION count");
     }
-    if let Some(tangents) = &tangents {
-        if tangents.len() != positions.len() {
-            return invalid_asset_scene("gltf.tangents", "TANGENT count must match POSITION count");
-        }
+    if let Some(tangents) = &tangents
+        && tangents.len() != positions.len()
+    {
+        return invalid_asset_scene("gltf.tangents", "TANGENT count must match POSITION count");
     }
     let base = checked_vertex_base(build.vertices.len())?;
     let index_start = build.indices.len();
@@ -210,17 +215,18 @@ fn append_with_normals(
     Ok(())
 }
 
-fn append_with_flat_normals(
-    positions: Vec<[f32; 3]>,
-    uvs: Vec<[f32; 2]>,
-    indices: Vec<u32>,
-    transform: Mat4,
-    color: [f32; 4],
-    pbr: [f32; 4],
-    requires_tangent_space: bool,
-    build: &mut SceneBuild,
-) -> Result<(), EngineError> {
-    if indices.len() % 3 != 0 {
+fn append_with_flat_normals(args: AppendWithFlatNormalsArgs<'_>) -> Result<(), EngineError> {
+    let AppendWithFlatNormalsArgs {
+        positions,
+        uvs,
+        indices,
+        transform,
+        color,
+        pbr,
+        requires_tangent_space,
+        build,
+    } = args;
+    if !indices.len().is_multiple_of(3) {
         return invalid_asset_scene(
             "gltf.indices",
             "triangle primitive index count is not divisible by 3",
@@ -279,7 +285,7 @@ fn compute_tangents(
     indices: &[u32],
     vertex_base: usize,
 ) -> Result<(), EngineError> {
-    if indices.len() % 3 != 0 {
+    if !indices.len().is_multiple_of(3) {
         return invalid_asset_scene(
             "gltf.indices",
             "triangle index count must be divisible by 3",

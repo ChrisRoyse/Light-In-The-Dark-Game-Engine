@@ -7,9 +7,16 @@ pub const HUB_LAUNCHER_STATE_SCHEMA: &str = "litd.ecosystem.hub_launcher.state.v
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HubSortMode {
-    TitleAsc,
-    VersionAsc,
-    ContentAddressAsc,
+    // Explicit serde renames pin the persisted `*_asc` wire strings (this is a
+    // versioned state schema, HUB_LAUNCHER_STATE_SCHEMA .v1) so dropping the
+    // redundant Rust-side `Asc` postfix (clippy::enum_variant_names) does not
+    // change the serialized form.
+    #[serde(rename = "title_asc")]
+    Title,
+    #[serde(rename = "version_asc")]
+    Version,
+    #[serde(rename = "content_address_asc")]
+    ContentAddress,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

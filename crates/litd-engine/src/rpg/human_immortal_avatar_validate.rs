@@ -297,13 +297,13 @@ fn validate_counts(
         if effect.effect_sha256 != serialize_sha256(&effect_payload(effect))? {
             return invalid("effect.effect_sha256", "does not match effect payload");
         }
-        if let Some(order) = effect.sim_order {
-            if order.source.kind != SimOrderSourceKind::LoweredAgent || order.source.id != 1045 {
-                return invalid(
-                    "effect.sim_order.source",
-                    "avatar possession must lower through issue 1045 agent source",
-                );
-            }
+        if let Some(order) = effect.sim_order
+            && (order.source.kind != SimOrderSourceKind::LoweredAgent || order.source.id != 1045)
+        {
+            return invalid(
+                "effect.sim_order.source",
+                "avatar possession must lower through issue 1045 agent source",
+            );
         }
     }
     Ok(())

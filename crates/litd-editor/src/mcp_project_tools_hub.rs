@@ -271,17 +271,17 @@ fn matches_query(args: &HubLauncherArgs, entry: &super::PublishedGameRecord) -> 
 
 fn sort_cards(cards: &mut [HubGameCard], sort: HubSortMode) {
     match sort {
-        HubSortMode::TitleAsc => cards.sort_by(|left, right| {
+        HubSortMode::Title => cards.sort_by(|left, right| {
             left.title
                 .cmp(&right.title)
                 .then(left.content_address.cmp(&right.content_address))
         }),
-        HubSortMode::VersionAsc => cards.sort_by(|left, right| {
+        HubSortMode::Version => cards.sort_by(|left, right| {
             left.version
                 .cmp(&right.version)
                 .then(left.content_address.cmp(&right.content_address))
         }),
-        HubSortMode::ContentAddressAsc => {
+        HubSortMode::ContentAddress => {
             cards.sort_by(|left, right| left.content_address.cmp(&right.content_address));
         }
     }

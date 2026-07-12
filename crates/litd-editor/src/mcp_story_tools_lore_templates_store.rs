@@ -48,17 +48,30 @@ pub struct LoreTemplateLedgerReadback {
     pub ledger: LoreTemplateLedger,
 }
 
-pub(super) fn build_ledger(
-    ledger_id: String,
-    request_id: String,
-    requested_by: String,
-    source_of_truth: String,
-    state_sha256_before: String,
-    state_sha256_after: String,
-    ward_policy: LoreTemplateWardPolicy,
-    generated_link_count: usize,
-    results: Vec<LoreTemplateResult>,
-) -> Result<LoreTemplateLedger, EngineError> {
+pub(crate) struct TemplatesLedgerArgs {
+    pub(crate) ledger_id: String,
+    pub(crate) request_id: String,
+    pub(crate) requested_by: String,
+    pub(crate) source_of_truth: String,
+    pub(crate) state_sha256_before: String,
+    pub(crate) state_sha256_after: String,
+    pub(crate) ward_policy: LoreTemplateWardPolicy,
+    pub(crate) generated_link_count: usize,
+    pub(crate) results: Vec<LoreTemplateResult>,
+}
+
+pub(super) fn build_ledger(args: TemplatesLedgerArgs) -> Result<LoreTemplateLedger, EngineError> {
+    let TemplatesLedgerArgs {
+        ledger_id,
+        request_id,
+        requested_by,
+        source_of_truth,
+        state_sha256_before,
+        state_sha256_after,
+        ward_policy,
+        generated_link_count,
+        results,
+    } = args;
     let template_kinds = results
         .iter()
         .map(|result| result.kind.clone())

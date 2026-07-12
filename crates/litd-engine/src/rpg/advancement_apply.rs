@@ -48,16 +48,16 @@ pub(super) fn apply_advancement_action(
         AdvancementAction::Practice {
             ability_id,
             sessions,
-        } => apply_practice(
+        } => apply_practice(ApplyPracticeArgs {
             index,
             ability_id,
-            *sessions,
+            sessions: *sessions,
             state,
             input,
             rules,
             ability_index,
             cap,
-        ),
+        }),
         AdvancementAction::TrainAttribute {
             attribute,
             sessions,
@@ -68,16 +68,16 @@ pub(super) fn apply_advancement_action(
         AdvancementAction::UseAbility {
             ability_id,
             successful_uses,
-        } => apply_use(
+        } => apply_use(ApplyUseArgs {
             index,
             ability_id,
-            *successful_uses,
+            successful_uses: *successful_uses,
             state,
             input,
             rules,
             ability_index,
             cap,
-        ),
+        }),
     }
 }
 
@@ -97,28 +97,40 @@ fn apply_study(
     let entry = learning_entry(state, ability_id);
     let before = i32::from(entry.proficiency);
     entry.studied = true;
-    action_readback(
-        index,
-        "study",
-        ability_id,
+    action_readback(ActionReadbackArgs {
+        action_index: index,
+        action_kind: "study",
+        target_id: ability_id,
         before,
-        before,
+        after: before,
         before_pool,
-        &state.pools,
-        false,
-    )
+        after_pool: &state.pools,
+        cap_applied: false,
+    })
 }
 
-fn apply_practice(
+struct ApplyPracticeArgs<'a> {
     index: usize,
-    ability_id: &str,
+    ability_id: &'a str,
     sessions: u16,
-    state: &mut AdvancementState,
-    input: &AdvancementInput,
-    rules: &AdvancementRules,
-    ability_index: &BTreeMap<&str, &AbilityDefinition>,
+    state: &'a mut AdvancementState,
+    input: &'a AdvancementInput,
+    rules: &'a AdvancementRules,
+    ability_index: &'a BTreeMap<&'a str, &'a AbilityDefinition>,
     cap: u16,
-) -> Result<AdvancementActionReadback, EngineError> {
+}
+
+fn apply_practice(args: ApplyPracticeArgs<'_>) -> Result<AdvancementActionReadback, EngineError> {
+    let ApplyPracticeArgs {
+        index,
+        ability_id,
+        sessions,
+        state,
+        input,
+        rules,
+        ability_index,
+        cap,
+    } = args;
     require_ability_available(ability_id, ability_index, input.to_level)?;
     require_prerequisites(ability_id, state, ability_index)?;
     require_studied_if_needed(ability_id, state, rules)?;
@@ -131,28 +143,40 @@ fn apply_practice(
     let raw = before.saturating_add(gain);
     entry.proficiency = raw.min(practice_cap);
     entry.practiced = true;
-    action_readback(
-        index,
-        "practice",
-        ability_id,
-        i32::from(before),
-        i32::from(entry.proficiency),
+    action_readback(ActionReadbackArgs {
+        action_index: index,
+        action_kind: "practice",
+        target_id: ability_id,
+        before: i32::from(before),
+        after: i32::from(entry.proficiency),
         before_pool,
-        &state.pools,
-        raw > practice_cap,
-    )
+        after_pool: &state.pools,
+        cap_applied: raw > practice_cap,
+    })
 }
 
-fn apply_use(
+struct ApplyUseArgs<'a> {
     index: usize,
-    ability_id: &str,
+    ability_id: &'a str,
     successful_uses: u16,
-    state: &mut AdvancementState,
-    input: &AdvancementInput,
-    rules: &AdvancementRules,
-    ability_index: &BTreeMap<&str, &AbilityDefinition>,
+    state: &'a mut AdvancementState,
+    input: &'a AdvancementInput,
+    rules: &'a AdvancementRules,
+    ability_index: &'a BTreeMap<&'a str, &'a AbilityDefinition>,
     cap: u16,
-) -> Result<AdvancementActionReadback, EngineError> {
+}
+
+fn apply_use(args: ApplyUseArgs<'_>) -> Result<AdvancementActionReadback, EngineError> {
+    let ApplyUseArgs {
+        index,
+        ability_id,
+        successful_uses,
+        state,
+        input,
+        rules,
+        ability_index,
+        cap,
+    } = args;
     if successful_uses == 0 || successful_uses > 10_000 {
         return invalid("action.use.successful_uses", "must be inside 1..=10000");
     }
@@ -175,16 +199,16 @@ fn apply_use(
     let before = entry.proficiency;
     let raw = before.saturating_add(gain);
     entry.proficiency = raw.min(cap).min(100);
-    action_readback(
-        index,
-        "use_ability",
-        ability_id,
-        i32::from(before),
-        i32::from(entry.proficiency),
+    action_readback(ActionReadbackArgs {
+        action_index: index,
+        action_kind: "use_ability",
+        target_id: ability_id,
+        before: i32::from(before),
+        after: i32::from(entry.proficiency),
         before_pool,
-        &state.pools,
-        raw > cap,
-    )
+        after_pool: &state.pools,
+        cap_applied: raw > cap,
+    })
 }
 
 fn apply_train_attribute(
@@ -204,16 +228,16 @@ fn apply_train_attribute(
         return invalid("action.train_attribute.cap", "train would exceed race cap");
     }
     set_attribute(&mut state.attributes, attribute, after);
-    action_readback(
-        index,
-        "train_attribute",
-        attribute.label(),
-        i32::from(before),
-        i32::from(after),
+    action_readback(ActionReadbackArgs {
+        action_index: index,
+        action_kind: "train_attribute",
+        target_id: attribute.label(),
+        before: i32::from(before),
+        after: i32::from(after),
         before_pool,
-        &state.pools,
-        false,
-    )
+        after_pool: &state.pools,
+        cap_applied: false,
+    })
 }
 
 fn apply_train_vital(
@@ -228,16 +252,16 @@ fn apply_train_vital(
     let before = vital_value(&state.vitals, vital);
     let delta = vital_increment(vital, rules) * i32::from(sessions);
     set_vital(&mut state.vitals, vital, before + delta)?;
-    action_readback(
-        index,
-        "train_vital",
-        vital.label(),
+    action_readback(ActionReadbackArgs {
+        action_index: index,
+        action_kind: "train_vital",
+        target_id: vital.label(),
         before,
-        before + delta,
+        after: before + delta,
         before_pool,
-        &state.pools,
-        false,
-    )
+        after_pool: &state.pools,
+        cap_applied: false,
+    })
 }
 
 fn require_ability_available(
@@ -324,16 +348,28 @@ fn learning_entry<'a>(
     &mut state.abilities[index]
 }
 
-fn action_readback(
+struct ActionReadbackArgs<'a> {
     action_index: usize,
-    action_kind: &str,
-    target_id: &str,
+    action_kind: &'a str,
+    target_id: &'a str,
     before: i32,
     after: i32,
     before_pool: AdvancementPools,
-    after_pool: &AdvancementPools,
+    after_pool: &'a AdvancementPools,
     cap_applied: bool,
-) -> Result<AdvancementActionReadback, EngineError> {
+}
+
+fn action_readback(args: ActionReadbackArgs<'_>) -> Result<AdvancementActionReadback, EngineError> {
+    let ActionReadbackArgs {
+        action_index,
+        action_kind,
+        target_id,
+        before,
+        after,
+        before_pool,
+        after_pool,
+        cap_applied,
+    } = args;
     Ok(AdvancementActionReadback {
         action_index,
         action_kind: action_kind.to_string(),

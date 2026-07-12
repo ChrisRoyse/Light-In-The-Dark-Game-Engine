@@ -253,17 +253,17 @@ const fn arch(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> GothicPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "gothic_arch",
+        map_kind: "gothic_arch",
         map_radius,
-        [0.13, 0.17, 0.24, 0.0],
-    )
+        color_tint: [0.13, 0.17, 0.24, 0.0],
+    })
 }
 
 const fn column(
@@ -275,17 +275,17 @@ const fn column(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> GothicPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "gothic_column",
+        map_kind: "gothic_column",
         map_radius,
-        [0.12, 0.15, 0.22, 0.0],
-    )
+        color_tint: [0.12, 0.15, 0.22, 0.0],
+    })
 }
 
 const fn bridge(
@@ -297,17 +297,17 @@ const fn bridge(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> GothicPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "gothic_bridge",
+        map_kind: "gothic_bridge",
         map_radius,
-        [0.12, 0.14, 0.20, 0.0],
-    )
+        color_tint: [0.12, 0.14, 0.20, 0.0],
+    })
 }
 
 const fn candle(
@@ -319,17 +319,17 @@ const fn candle(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> GothicPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "gothic_fire",
+        map_kind: "gothic_fire",
         map_radius,
-        [1.45, 0.66, 0.30, 2.85],
-    )
+        color_tint: [1.45, 0.66, 0.30, 2.85],
+    })
 }
 
 const fn tower(
@@ -341,17 +341,17 @@ const fn tower(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> GothicPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "gothic_tower",
+        map_kind: "gothic_tower",
         map_radius,
-        [0.09, 0.11, 0.16, 0.0],
-    )
+        color_tint: [0.09, 0.11, 0.16, 0.0],
+    })
 }
 
 const fn wall(
@@ -363,20 +363,20 @@ const fn wall(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> GothicPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "gothic_wall",
+        map_kind: "gothic_wall",
         map_radius,
-        [0.09, 0.11, 0.16, 0.0],
-    )
+        color_tint: [0.09, 0.11, 0.16, 0.0],
+    })
 }
 
-const fn placement(
+struct PlacementArgs {
     relative_path: &'static str,
     x: f32,
     y: f32,
@@ -386,7 +386,20 @@ const fn placement(
     map_kind: &'static str,
     map_radius: f32,
     color_tint: [f32; 4],
-) -> GothicPlacement {
+}
+
+const fn placement(args: PlacementArgs) -> GothicPlacement {
+    let PlacementArgs {
+        relative_path,
+        x,
+        y,
+        z,
+        scale,
+        yaw_degrees,
+        map_kind,
+        map_radius,
+        color_tint,
+    } = args;
     GothicPlacement {
         relative_path,
         translation: [x, y, z],

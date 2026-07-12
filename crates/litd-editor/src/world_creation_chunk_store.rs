@@ -160,16 +160,16 @@ pub(super) fn verify_world_record_bytes(
             ),
         );
     }
-    if let Some(expected) = expected_fingerprint {
-        if record.document_fingerprint != expected {
-            return invalid_world_creation(
-                "aster.readback.fingerprint",
-                format!(
-                    "record fingerprint {} != manifest {}",
-                    record.document_fingerprint, expected
-                ),
-            );
-        }
+    if let Some(expected) = expected_fingerprint
+        && record.document_fingerprint != expected
+    {
+        return invalid_world_creation(
+            "aster.readback.fingerprint",
+            format!(
+                "record fingerprint {} != manifest {}",
+                record.document_fingerprint, expected
+            ),
+        );
     }
     Ok(record.document_fingerprint)
 }

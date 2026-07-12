@@ -75,32 +75,32 @@ pub fn build_adaptive_story_audio_export(
                 )
             })?;
             if let Some(variable_name) = &binding.music_variable_name {
-                push_cue(
-                    &mut cues,
-                    &mut assets,
-                    &mut used_assets,
+                push_cue(PushCueArgs {
+                    cues: &mut cues,
+                    assets: &mut assets,
+                    used_assets: &mut used_assets,
                     package_root,
-                    &named,
-                    &library,
-                    beat.beat_id.as_str(),
+                    named: &named,
+                    library: &library,
+                    beat_id: beat.beat_id.as_str(),
                     variable_name,
-                    "music",
-                    binding.intensity,
-                )?;
+                    layer: "music",
+                    intensity: binding.intensity,
+                })?;
             }
             if let Some(variable_name) = &binding.ambience_variable_name {
-                push_cue(
-                    &mut cues,
-                    &mut assets,
-                    &mut used_assets,
+                push_cue(PushCueArgs {
+                    cues: &mut cues,
+                    assets: &mut assets,
+                    used_assets: &mut used_assets,
                     package_root,
-                    &named,
-                    &library,
-                    beat.beat_id.as_str(),
+                    named: &named,
+                    library: &library,
+                    beat_id: beat.beat_id.as_str(),
                     variable_name,
-                    "ambience",
-                    binding.intensity,
-                )?;
+                    layer: "ambience",
+                    intensity: binding.intensity,
+                })?;
             }
         }
     }
@@ -143,18 +143,32 @@ impl AdaptiveMoodAudioBinding {
     }
 }
 
-fn push_cue(
-    cues: &mut Vec<serde_json::Value>,
-    assets: &mut Vec<RuntimePackageAssetRef>,
-    used_assets: &mut BTreeSet<String>,
-    package_root: &Path,
-    named: &BTreeMap<&str, &crate::sound_editor::NamedSoundVariable>,
-    library: &BTreeMap<&str, &SoundLibraryEntry>,
-    beat_id: &str,
-    variable_name: &str,
-    layer: &str,
+struct PushCueArgs<'a> {
+    cues: &'a mut Vec<serde_json::Value>,
+    assets: &'a mut Vec<RuntimePackageAssetRef>,
+    used_assets: &'a mut BTreeSet<String>,
+    package_root: &'a Path,
+    named: &'a BTreeMap<&'a str, &'a crate::sound_editor::NamedSoundVariable>,
+    library: &'a BTreeMap<&'a str, &'a SoundLibraryEntry>,
+    beat_id: &'a str,
+    variable_name: &'a str,
+    layer: &'a str,
     intensity: f32,
-) -> Result<(), EngineError> {
+}
+
+fn push_cue(args: PushCueArgs<'_>) -> Result<(), EngineError> {
+    let PushCueArgs {
+        cues,
+        assets,
+        used_assets,
+        package_root,
+        named,
+        library,
+        beat_id,
+        variable_name,
+        layer,
+        intensity,
+    } = args;
     let sound = named
         .get(variable_name)
         .ok_or_else(|| adaptive_audio_error("variable_name", format!("missing {variable_name}")))?;

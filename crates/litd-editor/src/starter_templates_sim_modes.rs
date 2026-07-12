@@ -32,10 +32,10 @@ fn tick_tower_defense(
     let tower_ids = ids_by_role(state, "tower", true);
     for tower_id in tower_ids {
         let period = state.units[&tower_id].attack_period_ticks;
-        if state.tick % period == 0 {
-            if let Some(creep_id) = ids_by_role(state, "creep", true).first().cloned() {
-                damage_unit(state, clone, &creep_id, state.units[&tower_id].damage)?;
-            }
+        if state.tick.is_multiple_of(period)
+            && let Some(creep_id) = ids_by_role(state, "creep", true).first().cloned()
+        {
+            damage_unit(state, clone, &creep_id, state.units[&tower_id].damage)?;
         }
     }
     for creep_id in ids_by_role(state, "creep", true) {
@@ -73,7 +73,7 @@ fn tick_melee(
 ) -> Result<(), EngineError> {
     for attacker_id in ids_by_role(state, "army", true) {
         let attacker = state.units[&attacker_id].clone();
-        if state.tick % attacker.attack_period_ticks != 0 {
+        if !state.tick.is_multiple_of(attacker.attack_period_ticks) {
             continue;
         }
         let Some(target_id) = ids_by_owner(state, &attacker.owner, false).first().cloned() else {
@@ -111,10 +111,10 @@ fn tick_arena(
 ) -> Result<(), EngineError> {
     if let Some(hero_id) = ids_by_role(state, "hero", true).first().cloned() {
         let hero = state.units[&hero_id].clone();
-        if state.tick % hero.attack_period_ticks == 0 {
-            if let Some(target_id) = arena_target(state) {
-                damage_unit(state, clone, &target_id, hero.damage)?;
-            }
+        if state.tick.is_multiple_of(hero.attack_period_ticks)
+            && let Some(target_id) = arena_target(state)
+        {
+            damage_unit(state, clone, &target_id, hero.damage)?;
         }
     }
     for enemy_id in ids_by_role(state, "monster", true)
@@ -123,10 +123,10 @@ fn tick_arena(
         .collect::<Vec<_>>()
     {
         let enemy = state.units[&enemy_id].clone();
-        if state.tick % enemy.attack_period_ticks == 0 {
-            if let Some(hero_id) = ids_by_role(state, "hero", true).first().cloned() {
-                damage_unit(state, clone, &hero_id, enemy.damage)?;
-            }
+        if state.tick.is_multiple_of(enemy.attack_period_ticks)
+            && let Some(hero_id) = ids_by_role(state, "hero", true).first().cloned()
+        {
+            damage_unit(state, clone, &hero_id, enemy.damage)?;
         }
     }
     if ids_by_role(state, "hero", true).is_empty() {

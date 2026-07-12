@@ -53,6 +53,7 @@ Conventions:
 | `LITD_EDITOR_VFX_STORE_ROOT` | `litd-editor/src/vfx_editor.rs` | Root dir for the VFX content store. | built-in default |
 | `LITD_EDITOR_FOLIAGE_BRUSH_STATE` | `litd-editor/src/asset_scene_foliage_brush.rs` | Path to foliage-brush state. | built-in default |
 | `LITD_EDITOR_FOLIAGE_CONFIG` | `litd-editor/src/asset_scene_foliage_config.rs` | Path to foliage config. | built-in default |
+| `LITD_LOCAL_ASSET_VAULT` | `litd-engine/src/asset_vault_root.rs` (`LOCAL_ASSET_VAULT_ENV`) | Authoritative override for the local-asset-vault root (the large, gitignored asset directory). When set it wins over the auto-resolved primary-checkout location; used to point linked git worktrees / CI at a real vault (#1543). Surfaced in `diagnostics_remediation.rs` remediation text when the vault is missing. | auto-resolved to the primary checkout's `local-asset-vault` (via `git rev-parse --git-common-dir`) |
 
 ## AI co-author & authoring intelligence
 

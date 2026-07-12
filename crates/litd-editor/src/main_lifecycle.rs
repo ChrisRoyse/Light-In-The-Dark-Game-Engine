@@ -226,13 +226,13 @@ fn write_panic_fsv_stats(window_title: &str, build: &BuildIdentity, payload: &st
     if path.as_os_str().is_empty() {
         return;
     }
-    if let Some(parent) = path.parent() {
-        if let Err(error) = std::fs::create_dir_all(parent) {
-            eprintln!(
-                "litd-editor panic hook: failed to create LITD_FSV_STATS parent {}: {error}",
-                parent.display()
-            );
-        }
+    if let Some(parent) = path.parent()
+        && let Err(error) = std::fs::create_dir_all(parent)
+    {
+        eprintln!(
+            "litd-editor panic hook: failed to create LITD_FSV_STATS parent {}: {error}",
+            parent.display()
+        );
     }
     let contents = format!(
         "window_title={window_title}\n\

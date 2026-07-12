@@ -459,7 +459,7 @@ fn validate_event(event: &PlayResponsivenessInputEvent) -> Result<(), EngineErro
 }
 
 fn validate_ms(field: impl Into<String>, value: f64) -> Result<(), EngineError> {
-    if !value.is_finite() || value < 0.0 || value > 60_000.0 {
+    if !value.is_finite() || !(0.0..=60_000.0).contains(&value) {
         return invalid_responsiveness(field, "millisecond value must be finite and bounded");
     }
     Ok(())

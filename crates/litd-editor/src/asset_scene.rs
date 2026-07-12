@@ -3,7 +3,9 @@ use std::path::Path;
 use litd_engine::{
     EngineError,
     math::{Mat4, Vec3},
-    render::editor_world::{EditorWorldSceneBuffers, EditorWorldVertex},
+    render::editor_world::{
+        EditorWorldSceneBuffers, EditorWorldSceneBuffersNewArgs, EditorWorldVertex,
+    },
 };
 
 use crate::{
@@ -312,21 +314,21 @@ pub fn load_editor_world_asset_scene(
     let material_count = document.materials().count();
     let texture_count = document.textures().count();
     let image_count = images.len();
-    let scene = EditorWorldSceneBuffers::new(
-        format!("gltf_asset.{}", clean_scene_segment(&product.title)),
-        product.product_id.clone(),
-        product.source_relative_path.clone(),
-        product.dependencies.len() as u32,
-        material_count as u32,
-        texture_count as u32,
-        image_count as u32,
-        build.vertices,
-        build.indices,
-        build.mesh_primitives,
-        pbr_textures.base_color,
-        pbr_textures.normal,
-        pbr_textures.metallic_roughness,
-    )?;
+    let scene = EditorWorldSceneBuffers::new(EditorWorldSceneBuffersNewArgs {
+        scene_name: format!("gltf_asset.{}", clean_scene_segment(&product.title)),
+        source_id: product.product_id.clone(),
+        source_path: product.source_relative_path.clone(),
+        dependency_count: product.dependencies.len() as u32,
+        material_count: material_count as u32,
+        texture_count: texture_count as u32,
+        image_count: image_count as u32,
+        vertices: build.vertices,
+        indices: build.indices,
+        mesh_primitives: build.mesh_primitives,
+        base_color_texture: pbr_textures.base_color,
+        normal_texture: pbr_textures.normal,
+        metallic_roughness_texture: pbr_textures.metallic_roughness,
+    })?;
     let world_map = EditorWorldMapReport::from_fitted_bounds(
         "gltf_fitted_bounds",
         bounds_min.to_array(),

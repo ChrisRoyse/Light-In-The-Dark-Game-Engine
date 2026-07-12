@@ -25,17 +25,13 @@ pub const ULTRA_MAX_DRAW_CALLS: u32 = 4_096;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum GraphicsQualityTier {
     Low,
     Medium,
     High,
+    #[default]
     Ultra,
-}
-
-impl Default for GraphicsQualityTier {
-    fn default() -> Self {
-        Self::Ultra
-    }
 }
 
 impl GraphicsQualityTier {
@@ -53,16 +49,22 @@ impl GraphicsQualityTier {
     }
 
     pub fn settings(self) -> GraphicsQualitySettings {
-        match self {
-            Self::Low => settings(self, 1920, 1080, 50, 60, 512, 5_000, 1024, 512, 8_192, 0),
-            Self::Medium => settings(
-                self, 1920, 1080, 85, 60, 1_024, 10_000, 2048, 1_024, 16_384, 1,
-            ),
-            Self::High => settings(
-                self, 2560, 1440, 100, 90, 2_048, 25_000, 4096, 2_048, 65_536, 2,
-            ),
-            Self::Ultra => settings(
-                self,
+        let (
+            target_width,
+            target_height,
+            render_scale_percent,
+            target_fps,
+            max_draw_calls_per_frame,
+            max_visible_instances,
+            shadow_map_size,
+            max_texture_mebibytes_per_scene,
+            vfx_particle_budget,
+            bloom_passes,
+        ) = match self {
+            Self::Low => (1920, 1080, 50, 60, 512, 5_000, 1024, 512, 8_192, 0),
+            Self::Medium => (1920, 1080, 85, 60, 1_024, 10_000, 2048, 1_024, 16_384, 1),
+            Self::High => (2560, 1440, 100, 90, 2_048, 25_000, 4096, 2_048, 65_536, 2),
+            Self::Ultra => (
                 3840,
                 2160,
                 100,
@@ -74,7 +76,20 @@ impl GraphicsQualityTier {
                 262_144,
                 3,
             ),
-        }
+        };
+        settings(SettingsArgs {
+            tier: self,
+            target_width,
+            target_height,
+            render_scale_percent,
+            target_fps,
+            max_draw_calls_per_frame,
+            max_visible_instances,
+            shadow_map_size,
+            max_texture_mebibytes_per_scene,
+            vfx_particle_budget,
+            bloom_passes,
+        })
     }
 }
 
@@ -386,7 +401,10 @@ fn over_draw_budget_edge() -> Result<Value, EngineError> {
     }))
 }
 
-fn settings(
+/// Cohesive per-tier graphics-quality inputs (#1545). Groups the eleven values
+/// that `settings()` previously took positionally so each tier's call site reads
+/// as named fields and the builder stays under the clippy argument threshold.
+struct SettingsArgs {
     tier: GraphicsQualityTier,
     target_width: u32,
     target_height: u32,
@@ -398,7 +416,22 @@ fn settings(
     max_texture_mebibytes_per_scene: u32,
     vfx_particle_budget: u32,
     bloom_passes: u32,
-) -> GraphicsQualitySettings {
+}
+
+fn settings(args: SettingsArgs) -> GraphicsQualitySettings {
+    let SettingsArgs {
+        tier,
+        target_width,
+        target_height,
+        render_scale_percent,
+        target_fps,
+        max_draw_calls_per_frame,
+        max_visible_instances,
+        shadow_map_size,
+        max_texture_mebibytes_per_scene,
+        vfx_particle_budget,
+        bloom_passes,
+    } = args;
     GraphicsQualitySettings {
         tier,
         target_width,

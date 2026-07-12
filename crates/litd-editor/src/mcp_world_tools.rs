@@ -99,17 +99,17 @@ fn paint_tiles(
     } else {
         None
     };
-    finish_world_mutation(
+    finish_world_mutation(FinishWorldMutationArgs {
         route,
-        &args.document_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "painted terrain tiles/heights and optional pathing",
+        document_path: &args.document_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "painted terrain tiles/heights and optional pathing",
         document,
-        json!({ "terrain": terrain_report, "pathing": pathing_report }),
-    )
+        operation_report: json!({ "terrain": terrain_report, "pathing": pathing_report }),
+    })
 }
 
 fn bulk_edit_terrain(
@@ -161,17 +161,17 @@ fn bulk_edit_terrain(
             json!(set_global_tile_pathing(&mut document, &tile_id, flags)?)
         }
     };
-    finish_world_mutation(
+    finish_world_mutation(FinishWorldMutationArgs {
         route,
-        &args.document_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "applied validated terrain/world bulk edit",
+        document_path: &args.document_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "applied validated terrain/world bulk edit",
         document,
-        json!({ "bulk_edit": report }),
-    )
+        operation_report: json!({ "bulk_edit": report }),
+    })
 }
 
 fn place_actor_region_camera(
@@ -202,21 +202,21 @@ fn place_actor_region_camera(
     if let Some(camera) = args.camera {
         document.set_play_camera_config(camera)?;
     }
-    finish_world_mutation(
+    finish_world_mutation(FinishWorldMutationArgs {
         route,
-        &args.document_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "placed actors/regions and optional camera config",
+        document_path: &args.document_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "placed actors/regions and optional camera config",
         document,
-        json!({
+        operation_report: json!({
             "object_count": object_count,
             "region_count": region_count,
             "camera_updated": camera_updated
         }),
-    )
+    })
 }
 
 fn set_start_locations(
@@ -236,17 +236,17 @@ fn set_start_locations(
         object_ids.push(object.id.clone());
         document.upsert_object(object)?;
     }
-    finish_world_mutation(
+    finish_world_mutation(FinishWorldMutationArgs {
         route,
-        &args.document_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "set explicit player start-location objects",
+        document_path: &args.document_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "set explicit player start-location objects",
         document,
-        json!({ "start_location_object_ids": object_ids }),
-    )
+        operation_report: json!({ "start_location_object_ids": object_ids }),
+    })
 }
 
 fn read_world(
@@ -265,17 +265,32 @@ fn read_world(
     ))
 }
 
-fn finish_world_mutation(
+struct FinishWorldMutationArgs<'a> {
     route: McpDomainTool,
-    document_path: &Path,
-    ledger_path: &Path,
+    document_path: &'a Path,
+    ledger_path: &'a Path,
     ledger_id: String,
-    request_id: &str,
-    requested_by: &str,
-    action_summary: &str,
+    request_id: &'a str,
+    requested_by: &'a str,
+    action_summary: &'a str,
     document: EditorDocument,
     operation_report: Value,
+}
+
+fn finish_world_mutation(
+    args: FinishWorldMutationArgs<'_>,
 ) -> Result<McpWorldToolCallOutput, EngineError> {
+    let FinishWorldMutationArgs {
+        route,
+        document_path,
+        ledger_path,
+        ledger_id,
+        request_id,
+        requested_by,
+        action_summary,
+        document,
+        operation_report,
+    } = args;
     let document_readback = write_mcp_world_document(document_path, &document)?;
     let record = world_record(
         request_id,

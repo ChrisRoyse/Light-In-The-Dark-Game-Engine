@@ -82,10 +82,10 @@ impl EditorShellRuntime {
             1.0,
             if selected { GOLD } else { Color32::BLACK },
         ));
-        if ui.add_sized([width, height], button).clicked() {
-            if let Err(err) = self.invoke_editor_command_by_id(mode_command_id(mode), "top_bar") {
-                tracing::error!(error = %err, "mode switch failed");
-            }
+        if ui.add_sized([width, height], button).clicked()
+            && let Err(err) = self.invoke_editor_command_by_id(mode_command_id(mode), "top_bar")
+        {
+            tracing::error!(error = %err, "mode switch failed");
         }
     }
 
@@ -106,12 +106,14 @@ impl EditorShellRuntime {
             .selected_text(play_camera_rig_label(self.play_camera_rig()))
             .show_ui(ui, |ui| {
                 for rig in PLAY_CAMERA_RIGS {
-                    let changed =
-                        ui.selectable_label(self.play_camera_rig() == rig, play_camera_rig_label(rig));
-                    if changed.clicked() {
-                        if let Err(err) = self.set_play_camera_rig(rig) {
-                            tracing::error!(error = %err, rig = ?rig, "play camera rig switch failed");
-                        }
+                    let changed = ui.selectable_label(
+                        self.play_camera_rig() == rig,
+                        play_camera_rig_label(rig),
+                    );
+                    if changed.clicked()
+                        && let Err(err) = self.set_play_camera_rig(rig)
+                    {
+                        tracing::error!(error = %err, rig = ?rig, "play camera rig switch failed");
                     }
                 }
             });
@@ -133,12 +135,11 @@ impl EditorShellRuntime {
                         ui.separator();
                         self.show_view_toggle_group(ui, "Display", DISPLAY_VIEW_TOGGLES);
                         ui.separator();
-                        if ui.button("Snap to Game Camera").clicked() {
-                            if let Err(err) = self
+                        if ui.button("Snap to Game Camera").clicked()
+                            && let Err(err) = self
                                 .invoke_editor_command_by_id(COMMAND_SNAP_GAME_CAMERA, "top_bar")
-                            {
-                                tracing::error!(error = %err, "game camera snap failed");
-                            }
+                        {
+                            tracing::error!(error = %err, "game camera snap failed");
                         }
                     });
             },
@@ -154,16 +155,15 @@ impl EditorShellRuntime {
         ui.label(RichText::new(heading).color(GOLD).strong());
         for toggle in toggles {
             let mut checked = self.world_layers.is_enabled(*toggle);
-            if ui.checkbox(&mut checked, toggle.label()).changed() {
-                if let Err(err) =
+            if ui.checkbox(&mut checked, toggle.label()).changed()
+                && let Err(err) =
                     self.invoke_editor_command_by_id(world_layer_command_id(*toggle), "top_bar")
-                {
-                    tracing::error!(
-                        error = %err,
-                        toggle = ?toggle,
-                        "world view layer visibility save failed"
-                    );
-                }
+            {
+                tracing::error!(
+                    error = %err,
+                    toggle = ?toggle,
+                    "world view layer visibility save failed"
+                );
             }
         }
     }
@@ -187,10 +187,10 @@ impl EditorShellRuntime {
             Color32::from_rgb(143, 107, 48)
         })
         .stroke(Stroke::new(1.0, GOLD));
-        if ui.add_sized([width, height], button).clicked() {
-            if let Err(err) = self.invoke_editor_command_by_id(COMMAND_TOGGLE_PLAYTEST, "top_bar") {
-                tracing::error!(error = %err, "playtest toggle failed");
-            }
+        if ui.add_sized([width, height], button).clicked()
+            && let Err(err) = self.invoke_editor_command_by_id(COMMAND_TOGGLE_PLAYTEST, "top_bar")
+        {
+            tracing::error!(error = %err, "playtest toggle failed");
         }
     }
 }

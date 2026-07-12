@@ -234,16 +234,18 @@ fn entity_object<const N: usize>(
 }
 
 fn world_record(world_id: &str) -> crate::world_creation::EditorWorldRecord {
-    let mut properties = EditorWorldProperties::default();
-    properties.display_name = format!("Issue 1209 {world_id}");
-    properties.description = "Known no-flatten entity constellation world".to_string();
-    properties.width_tiles = 8;
-    properties.height_tiles = 8;
-    properties.playable_bounds = EditorPlayableBounds {
-        min_tile_x: 0,
-        min_tile_z: 0,
-        max_tile_x_exclusive: 8,
-        max_tile_z_exclusive: 8,
+    let properties = EditorWorldProperties {
+        display_name: format!("Issue 1209 {world_id}"),
+        description: "Known no-flatten entity constellation world".to_string(),
+        width_tiles: 8,
+        height_tiles: 8,
+        playable_bounds: EditorPlayableBounds {
+            min_tile_x: 0,
+            min_tile_z: 0,
+            max_tile_x_exclusive: 8,
+            max_tile_z_exclusive: 8,
+        },
+        ..Default::default()
     };
     create_editor_world_record(EditorWorldCreationSpec {
         calyx_document_id: format!("calyx://world/{world_id}"),

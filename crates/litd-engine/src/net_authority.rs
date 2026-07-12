@@ -178,7 +178,10 @@ impl<const MAX_BODIES: usize, const MAX_ORDERS: usize>
         let step = self.queue.step(&mut self.sim)?;
         let after = SimSnapshot::capture(&self.sim);
         let delta = SnapshotDelta::between(&before, &after)?;
-        if after.tick % self.config.snapshot_interval_ticks == 0 {
+        if after
+            .tick
+            .is_multiple_of(self.config.snapshot_interval_ticks)
+        {
             self.snapshot_history.push(after);
             self.snapshot_delta_count = self.snapshot_delta_count.saturating_add(1);
         }

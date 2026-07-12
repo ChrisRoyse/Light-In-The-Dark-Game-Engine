@@ -2,29 +2,29 @@
 
 use super::super::{
     McpToolDomainGroup,
-    mcp_tools_builders::{domain, mut_tool, read_tool},
+    mcp_tools_builders::{DomainSpec, domain, mut_tool, read_tool},
 };
 
 pub(super) fn project_playtest_domain() -> McpToolDomainGroup {
-    domain(
-        "project_playtest",
-        "Project lifecycle, playtest, package, delivery, multiplayer, social, ranking, update, moderation, and server browser tools",
-        926,
-        &[
+    domain(DomainSpec {
+        domain_id: "project_playtest",
+        title: "Project lifecycle, playtest, package, delivery, multiplayer, social, ranking, update, moderation, and server browser tools",
+        child_issue: 926,
+        source_issues: &[
             738, 805, 1042, 1156, 1157, 1158, 1159, 1160, 1161, 1162, 1163,
         ],
-        &["editor.play", "editor.project"],
-        "egui://editor.project",
-        &["litd.editor.play", "litd.editor.project"],
-        "litd.editor.project.read_project",
-        &[
+        capability_namespaces: &["editor.play", "editor.project"],
+        gui_surface: "egui://editor.project",
+        mcp_prefixes: &["litd.editor.play", "litd.editor.project"],
+        default_readback_tool_name: "litd.editor.project.read_project",
+        readme_refs: &[
             "docs/readme/ED09-test-in-editor.png",
             "docs/readme/ED10-publish-ecosystem.png",
             "docs/readme/ED12-play-topdown.png",
             "docs/readme/ED13-play-firstperson.png",
             "docs/readme/S13-multiplayer-host.png",
         ],
-        vec![
+        tools: vec![
             mut_tool(
                 "editor.project.new_open_save",
                 "Create, open, save, and snapshot LitD world projects",
@@ -114,5 +114,5 @@ pub(super) fn project_playtest_domain() -> McpToolDomainGroup {
                 "egui://editor.project/read_project",
             ),
         ],
-    )
+    })
 }

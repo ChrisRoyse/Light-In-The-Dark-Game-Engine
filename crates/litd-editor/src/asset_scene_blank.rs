@@ -1,6 +1,8 @@
 use litd_engine::{
     EngineError,
-    render::editor_world::{EditorWorldSceneBuffers, EditorWorldTextureData},
+    render::editor_world::{
+        EditorWorldSceneBuffers, EditorWorldSceneBuffersNewArgs, EditorWorldTextureData,
+    },
 };
 
 use super::{EditorAssetSceneReport, EditorWorldMapReport, LoadedEditorAssetScene};
@@ -27,21 +29,21 @@ pub(super) fn load_blank_editor_world_asset_scene_impl()
         "generated://editor/blank-world/default-metallic-roughness",
         [0, 128, 255, 255],
     )?;
-    let scene = EditorWorldSceneBuffers::new(
-        "blank_world.authoring_v1",
-        BLANK_WORLD_SOURCE_ID,
-        BLANK_WORLD_SOURCE_PATH,
-        0,
-        0,
-        0,
-        0,
-        Vec::new(),
-        Vec::new(),
-        0,
+    let scene = EditorWorldSceneBuffers::new(EditorWorldSceneBuffersNewArgs {
+        scene_name: "blank_world.authoring_v1",
+        source_id: BLANK_WORLD_SOURCE_ID,
+        source_path: BLANK_WORLD_SOURCE_PATH,
+        dependency_count: 0,
+        material_count: 0,
+        texture_count: 0,
+        image_count: 0,
+        vertices: Vec::new(),
+        indices: Vec::new(),
+        mesh_primitives: 0,
         base_color_texture,
         normal_texture,
         metallic_roughness_texture,
-    )?;
+    })?;
     let bounds_min = [-BLANK_WORLD_EXTENT * 0.5, 0.0, -BLANK_WORLD_EXTENT * 0.5];
     let bounds_max = [BLANK_WORLD_EXTENT * 0.5, 0.0, BLANK_WORLD_EXTENT * 0.5];
     let world_map =

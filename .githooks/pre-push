@@ -1,3 +1,53 @@
 #!/bin/sh
+# #1545: the strict clippy + cargo-deny gate runs here, at PRE-PUSH.
+#
+# WHY PRE-PUSH AND NOT PRE-COMMIT (deviation from AGENTS.md line ~125, which said
+# "-Deny ... as a strict pre-commit gate"):
+#   `scripts/lint.ps1 -Deny` runs `cargo clippy --workspace --all-targets --locked
+#   -D warnings` over BOTH the GameEditor and vendored Calyx workspaces plus
+#   cargo-deny. On a fully warm shared cache with NO changes that is ~46s; after a
+#   real edit it recompiles the touched crates and is routinely 1-2+ minutes. The
+#   pre-commit hook is deliberately fast (rustfmt-only, no compile) so nobody
+#   reaches for `--no-verify`. A multi-minute compile on EVERY commit would be
+#   bypassed reflexively by humans and agents alike -- the same failure mode as
+#   having no gate at all. Pushing is far less frequent than committing, so the
+#   cost amortizes, and pre-push still blocks unclean code from reaching the shared
+#   remote (the real hazard). Before this hook, pre-push ran ONLY git-lfs -- there
+#   was no correctness gate anywhere in the push path; this is the first one.
+#   (#1545 clears the backlog that made `-Deny` unrunnable.)
+#
+# Install once per clone: powershell -File scripts/install-git-hooks.ps1
+
+# Git LFS (must run first: it consumes the ref list on stdin that git passes the hook).
 command -v git-lfs >/dev/null 2>&1 || { printf >&2 "\n%s\n\n" "This repository is configured for Git LFS but 'git-lfs' was not found on your path. If you no longer wish to use Git LFS, remove this hook by deleting the 'pre-push' file in the hooks directory (set by 'core.hookspath'; usually '.git/hooks')."; exit 2; }
-git lfs pre-push "$@"
+git lfs pre-push "$@" || exit $?
+
+repo_root=$(git rev-parse --show-toplevel) || exit 1
+gate="$repo_root/scripts/lint.ps1"
+if [ ! -f "$gate" ]; then
+  echo "PRE_PUSH_LINT_GATE_FAILED: lint gate not found at $gate" >&2
+  exit 1
+fi
+
+# Prefer pwsh (cross-platform PowerShell 7+); fall back to Windows powershell.
+if command -v pwsh >/dev/null 2>&1; then
+  ps=pwsh
+elif command -v powershell >/dev/null 2>&1; then
+  ps=powershell
+else
+  echo "PRE_PUSH_LINT_GATE_FAILED: neither pwsh nor powershell on PATH -- cannot run the lint gate" >&2
+  exit 1
+fi
+
+echo "== pre-push: strict clippy + cargo-deny gate (scripts/lint.ps1 -Deny) =="
+"$ps" -NoProfile -ExecutionPolicy Bypass -File "$gate" -Deny
+status=$?
+if [ "$status" -ne 0 ]; then
+  echo "" >&2
+  echo "PRE_PUSH_LINT_GATE_FAILED: push blocked -- clippy (-D warnings) or cargo-deny failed." >&2
+  echo "  Reproduce: powershell -File scripts/lint.ps1 -Deny" >&2
+  echo "  Fix the reported findings and push again." >&2
+  exit "$status"
+fi
+
+exit 0

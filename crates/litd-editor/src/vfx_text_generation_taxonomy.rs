@@ -34,7 +34,7 @@ pub(super) fn particle_budget(
     tokens: &BTreeSet<String>,
     taxonomy: &VfxTextTaxonomy,
 ) -> VfxParticleBudget {
-    let requested = explicit_particle_count(tokens).unwrap_or_else(|| match taxonomy.pattern {
+    let requested = explicit_particle_count(tokens).unwrap_or(match taxonomy.pattern {
         VfxTextPattern::Explosion => 65_536,
         VfxTextPattern::Aura => 32_768,
         VfxTextPattern::Bolt | VfxTextPattern::Trail => 16_384,

@@ -23,23 +23,23 @@ impl EditorShellRuntime {
             .width(width)
             .selected_text("Build")
             .show_ui(ui, |ui| {
-                if ui.button("Validate World").clicked() {
-                    if let Err(err) = self.validate_active_world_command() {
-                        self.record_map_build_error(&err);
-                        tracing::error!(error = %err, "world validation command failed");
-                    }
+                if ui.button("Validate World").clicked()
+                    && let Err(err) = self.validate_active_world_command()
+                {
+                    self.record_map_build_error(&err);
+                    tracing::error!(error = %err, "world validation command failed");
                 }
-                if ui.button("Export Script").clicked() {
-                    if let Err(err) = self.export_active_map_script() {
-                        self.record_map_build_error(&err);
-                        tracing::error!(error = %err, "map script export failed");
-                    }
+                if ui.button("Export Script").clicked()
+                    && let Err(err) = self.export_active_map_script()
+                {
+                    self.record_map_build_error(&err);
+                    tracing::error!(error = %err, "map script export failed");
                 }
-                if ui.button("Bake Shadows").clicked() {
-                    if let Err(err) = self.calculate_shadows_and_save_active_map() {
-                        self.record_map_build_error(&err);
-                        tracing::error!(error = %err, "static shadow bake/save failed");
-                    }
+                if ui.button("Bake Shadows").clicked()
+                    && let Err(err) = self.calculate_shadows_and_save_active_map()
+                {
+                    self.record_map_build_error(&err);
+                    tracing::error!(error = %err, "static shadow bake/save failed");
                 }
                 ui.label(self.map_build_status.as_str());
             });

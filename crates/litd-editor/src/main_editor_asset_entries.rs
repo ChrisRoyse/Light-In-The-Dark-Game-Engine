@@ -123,12 +123,16 @@ pub(super) fn build_runtime_asset_entries(
     }
 }
 
+/// Memoized per-catalog asset-entry build results for the test path, keyed by catalog
+/// cache key. `Result<_, String>` because the cached error is stringified for reuse.
+#[cfg(test)]
+type AssetEntriesCache = OnceLock<Mutex<BTreeMap<String, Result<Vec<AssetEntry>, String>>>>;
+
 #[cfg(test)]
 fn build_asset_entries_cached_for_tests(
     catalog: &AssetVaultCatalog,
 ) -> Result<Vec<AssetEntry>, EngineError> {
-    static ENTRIES: OnceLock<Mutex<BTreeMap<String, Result<Vec<AssetEntry>, String>>>> =
-        OnceLock::new();
+    static ENTRIES: AssetEntriesCache = OnceLock::new();
 
     let catalog_key = catalog_cache_key_for_tests(catalog);
     let cache = ENTRIES.get_or_init(|| Mutex::new(BTreeMap::new()));

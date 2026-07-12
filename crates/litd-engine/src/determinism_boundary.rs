@@ -63,7 +63,7 @@ pub struct HotPathGuard {
 }
 
 thread_local! {
-    static HOT_PATH_STACK: RefCell<Vec<HotPathPhase>> = RefCell::new(Vec::new());
+    static HOT_PATH_STACK: RefCell<Vec<HotPathPhase>> = const { RefCell::new(Vec::new()) };
 }
 
 static SIM_TICK_ENTRIES: AtomicU64 = AtomicU64::new(0);

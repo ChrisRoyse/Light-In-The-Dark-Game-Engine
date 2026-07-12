@@ -75,21 +75,21 @@ pub(super) fn validate_faction_input<'a>(
         }
         require_rank(&indexes, organization.organization_id.as_str(), rank)?;
     }
-    if let Some(target) = &input.signal.target_organization_id {
-        if !indexes.organizations.contains_key(target.as_str()) {
-            return invalid(
-                "signal.target_organization_id",
-                "unknown target organization",
-            );
-        }
+    if let Some(target) = &input.signal.target_organization_id
+        && !indexes.organizations.contains_key(target.as_str())
+    {
+        return invalid(
+            "signal.target_organization_id",
+            "unknown target organization",
+        );
     }
-    if input.signal.kind == FactionLeaderSignalKind::ItemOfPowerThreat {
-        if input.signal.target_organization_id.is_none() || input.signal.target_item_id.is_none() {
-            return invalid(
-                "signal.item_of_power",
-                "warfare requires target organization and item-of-power id",
-            );
-        }
+    if input.signal.kind == FactionLeaderSignalKind::ItemOfPowerThreat
+        && (input.signal.target_organization_id.is_none() || input.signal.target_item_id.is_none())
+    {
+        return invalid(
+            "signal.item_of_power",
+            "warfare requires target organization and item-of-power id",
+        );
     }
     if input.signal.kind == FactionLeaderSignalKind::RankReview
         && input.signal.requested_rank.is_none()

@@ -136,16 +136,16 @@ fn request(
     ledger_id: &str,
     active_variant_id: &str,
 ) -> PlaySessionCaptureRequest {
-    PlaySessionCaptureRequest::new(
+    PlaySessionCaptureRequest::new(PlaySessionCaptureRequestArgs {
         ledger_id,
-        "issue1186-session",
-        "human.qa.ember",
+        session_id: "issue1186-session",
+        actor_id: "human.qa.ember",
         active_variant_id,
-        PlayCameraRig::TopDown,
-        4,
-        2,
-        orders(document),
-    )
+        camera_rig: PlayCameraRig::TopDown,
+        run_ticks: 4,
+        checkpoint_tick: 2,
+        orders: orders(document),
+    })
 }
 
 fn orders(document: &EditorDocument) -> Vec<SimOrder> {

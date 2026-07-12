@@ -18,6 +18,10 @@ use serde_json::{Value, json};
 
 use crate::mcp_tools::{call_engine_calyx_mcp_tool, default_engine_calyx_mcp_surface_manifest};
 
+#[path = "offline_degradation_args.rs"]
+mod offline_degradation_args;
+use offline_degradation_args::*;
+
 pub const OFFLINE_DEGRADATION_SCHEMA: &str = "litd.editor.offline_degradation.v1";
 pub const CALYX_ONLINE: &str = "LITD-CALYX-ONLINE";
 pub const CALYX_MISSING_HOME: &str = "LITD-CALYX-OFFLINE-MISSING-HOME";
@@ -151,18 +155,18 @@ pub fn probe_calyx_availability(
         .clone()
         .or_else(|| env::var_os("CALYX_HOME").map(PathBuf::from));
     let Some(home) = home else {
-        return Ok(readback(
+        return Ok(readback(ReadbackArgs {
             probe,
-            None,
-            false,
-            false,
-            false,
-            None,
-            manifest.tools.len(),
-            present,
-            CALYX_MISSING_HOME,
-            "CALYX_HOME is not set; Calyx-backed AI/search/dedup features are disabled",
-        ));
+            home: None,
+            home_exists: false,
+            home_is_dir: false,
+            home_readable: false,
+            endpoint: None,
+            tool_count: manifest.tools.len(),
+            required_tools_present: present,
+            reason_code: CALYX_MISSING_HOME,
+            reason: "CALYX_HOME is not set; Calyx-backed AI/search/dedup features are disabled",
+        }));
     };
     let home_exists = home.exists();
     let home_is_dir = home.is_dir();
@@ -171,83 +175,83 @@ pub fn probe_calyx_availability(
         Ok(resolved) => resolved,
         Err(error) if error.code == CALYX_PATH_MISSING => home,
         Err(error) => {
-            return Ok(readback(
+            return Ok(readback(ReadbackArgs {
                 probe,
-                Some(home),
+                home: Some(home),
                 home_exists,
                 home_is_dir,
                 home_readable,
-                None,
-                manifest.tools.len(),
-                present,
-                error.code,
-                &format!("{error}; Calyx features are disabled"),
-            ));
+                endpoint: None,
+                tool_count: manifest.tools.len(),
+                required_tools_present: present,
+                reason_code: error.code,
+                reason: format!("{error}; Calyx features are disabled"),
+            }));
         }
     };
     if !home_exists || !home_is_dir {
-        return Ok(readback(
+        return Ok(readback(ReadbackArgs {
             probe,
-            Some(home),
+            home: Some(home),
             home_exists,
             home_is_dir,
             home_readable,
-            None,
-            manifest.tools.len(),
-            present,
-            CALYX_HOME_NOT_DIRECTORY,
-            "configured CALYX_HOME does not exist as a directory; Calyx features are disabled",
-        ));
+            endpoint: None,
+            tool_count: manifest.tools.len(),
+            required_tools_present: present,
+            reason_code: CALYX_HOME_NOT_DIRECTORY,
+            reason: "configured CALYX_HOME does not exist as a directory; Calyx features are disabled",
+        }));
     }
     if !home_readable {
-        return Ok(readback(
+        return Ok(readback(ReadbackArgs {
             probe,
-            Some(home),
+            home: Some(home),
             home_exists,
             home_is_dir,
-            false,
-            None,
-            manifest.tools.len(),
-            present,
-            CALYX_HOME_UNREADABLE,
-            "configured CALYX_HOME cannot be read; Calyx features are disabled",
-        ));
+            home_readable: false,
+            endpoint: None,
+            tool_count: manifest.tools.len(),
+            required_tools_present: present,
+            reason_code: CALYX_HOME_UNREADABLE,
+            reason: "configured CALYX_HOME cannot be read; Calyx features are disabled",
+        }));
     }
 
     let endpoint = match &probe.endpoint {
         Some(endpoint) => {
             let observed = probe_endpoint(endpoint, probe.timeout_ms)?;
             if !observed.connected || (endpoint.require_initialize && !observed.initialized) {
-                return Ok(readback(
+                return Ok(readback(ReadbackArgs {
                     probe,
-                    Some(home),
-                    true,
-                    true,
-                    true,
-                    Some(observed.clone()),
-                    manifest.tools.len(),
-                    present,
-                    &observed.reason_code,
-                    &observed.reason,
-                ));
+                    home: Some(home),
+                    home_exists: true,
+                    home_is_dir: true,
+                    home_readable: true,
+                    endpoint: Some(observed.clone()),
+                    tool_count: manifest.tools.len(),
+                    required_tools_present: present,
+                    reason_code: &observed.reason_code,
+                    reason: &observed.reason,
+                }));
             }
             Some(observed)
         }
         None => None,
     };
 
-    Ok(readback(
+    Ok(readback(ReadbackArgs {
         probe,
-        Some(home),
-        true,
-        true,
-        true,
+        home: Some(home),
+        home_exists: true,
+        home_is_dir: true,
+        home_readable: true,
         endpoint,
-        manifest.tools.len(),
-        present,
-        CALYX_ONLINE,
-        "Calyx local feature gate is online",
-    ))
+        tool_count: manifest.tools.len(),
+        required_tools_present: present,
+        reason_code: CALYX_ONLINE,
+        reason: "Calyx local feature gate is online",
+    }))
 }
 
 pub fn build_calyx_feature_panel(
@@ -412,18 +416,19 @@ fn invoke_initialize(stream: &mut TcpStream) -> Result<(), Box<dyn std::error::E
     Ok(())
 }
 
-fn readback(
-    probe: &CalyxAvailabilityProbe,
-    home: Option<PathBuf>,
-    home_exists: bool,
-    home_is_dir: bool,
-    home_readable: bool,
-    endpoint: Option<CalyxEndpointReadback>,
-    tool_count: usize,
-    required_tools_present: Vec<String>,
-    reason_code: &str,
-    reason: impl Into<String>,
-) -> CalyxAvailabilityReadback {
+fn readback(args: ReadbackArgs<'_, impl Into<String>>) -> CalyxAvailabilityReadback {
+    let ReadbackArgs {
+        probe,
+        home,
+        home_exists,
+        home_is_dir,
+        home_readable,
+        endpoint,
+        tool_count,
+        required_tools_present,
+        reason_code,
+        reason,
+    } = args;
     CalyxAvailabilityReadback {
         schema: OFFLINE_DEGRADATION_SCHEMA.to_string(),
         probe_id: probe.probe_id.clone(),

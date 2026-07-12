@@ -149,13 +149,13 @@ impl PlacementBrushSnap {
     }
 
     fn validate(&self) -> Result<(), EngineError> {
-        if let Some(grid) = self.grid_size() {
-            if !grid.is_finite() || grid <= 0.0 {
-                return invalid_placement_brush(
-                    "snap.grid_size",
-                    "grid size must be positive and finite",
-                );
-            }
+        if let Some(grid) = self.grid_size()
+            && (!grid.is_finite() || grid <= 0.0)
+        {
+            return invalid_placement_brush(
+                "snap.grid_size",
+                "grid size must be positive and finite",
+            );
         }
         Ok(())
     }

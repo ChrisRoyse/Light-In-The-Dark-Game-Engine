@@ -64,7 +64,7 @@ pub fn new_hub_launcher_state(
         query: None,
         required_tags: Vec::new(),
         installed_only: false,
-        sort: super::mcp_project_hub_types::HubSortMode::TitleAsc,
+        sort: super::mcp_project_hub_types::HubSortMode::Title,
         result_count: 0,
         cards: Vec::new(),
         launch_count: 0,

@@ -209,16 +209,16 @@ pub(crate) fn measure_content_record(
     let input = Input::new(Modality::Text, input_bytes).with_pointer(&source_pointer);
     let (panel_state, panel_source) = measurement.load_state()?;
     let gate = validate_measurement_gate(&panel_state, measurement)?;
-    measure_content_constellation(
+    measure_content_constellation(MeasureContentConstellationArgs {
         database,
         record,
-        &panel_state,
-        &panel_source,
-        &gate,
+        state: &panel_state,
+        panel_source: &panel_source,
+        gate: &gate,
         measurement,
         input,
         input_hash,
-    )
+    })
 }
 
 #[derive(Clone, Debug)]
@@ -283,16 +283,30 @@ fn validate_measurement_gate(
     })
 }
 
-fn measure_content_constellation(
-    database: &EngineCalyxDatabase,
-    record: &EngineContentRecord,
-    state: &VaultPanelState,
-    panel_source: &str,
-    gate: &MeasurementGate,
-    measurement: &EngineContentMeasurementConfig,
+struct MeasureContentConstellationArgs<'a> {
+    database: &'a EngineCalyxDatabase,
+    record: &'a EngineContentRecord,
+    state: &'a VaultPanelState,
+    panel_source: &'a str,
+    gate: &'a MeasurementGate,
+    measurement: &'a EngineContentMeasurementConfig,
     input: Input,
     input_hash: [u8; 32],
+}
+
+fn measure_content_constellation(
+    args: MeasureContentConstellationArgs<'_>,
 ) -> Result<(Constellation, EngineContentMeasurementReadback), EngineCalyxContentError> {
+    let MeasureContentConstellationArgs {
+        database,
+        record,
+        state,
+        panel_source,
+        gate,
+        measurement,
+        input,
+        input_hash,
+    } = args;
     let measured_slot_ids = gate
         .learned_slots
         .iter()

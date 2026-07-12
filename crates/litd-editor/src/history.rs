@@ -206,13 +206,13 @@ impl EditorDocument {
         for object in self.objects.values() {
             object.validate()?;
             validate_model_assignment(&object.id, &object.properties, &self.asset_products)?;
-            if let Some(parent) = &object.parent {
-                if !self.objects.contains_key(parent) {
-                    return invalid_history(
-                        "document.parent",
-                        format!("object {} references missing parent {parent}", object.id),
-                    );
-                }
+            if let Some(parent) = &object.parent
+                && !self.objects.contains_key(parent)
+            {
+                return invalid_history(
+                    "document.parent",
+                    format!("object {} references missing parent {parent}", object.id),
+                );
             }
         }
         for region in self.regions.values() {

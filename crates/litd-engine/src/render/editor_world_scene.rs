@@ -136,23 +136,70 @@ pub struct EditorWorldSceneBuffers {
     pub(super) metallic_roughness_texture: EditorWorldTextureData,
 }
 
+pub struct EditorWorldSceneBuffersFullArgs<T0: Into<String>, T1: Into<String>, T2: Into<String>> {
+    pub scene_name: T0,
+    pub source_id: T1,
+    pub source_path: T2,
+    pub dependency_count: u32,
+    pub material_count: u32,
+    pub texture_count: u32,
+    pub image_count: u32,
+    pub vertices: Vec<EditorWorldVertex>,
+    pub indices: Vec<u32>,
+    pub layers: Vec<EditorWorldSceneLayer>,
+    pub foliage: EditorWorldFoliageBuffers,
+    pub mesh_primitives: u32,
+    pub base_color_texture: EditorWorldTextureData,
+    pub normal_texture: EditorWorldTextureData,
+    pub metallic_roughness_texture: EditorWorldTextureData,
+}
+
+pub struct EditorWorldSceneBuffersWithLayersArgs<
+    T0: Into<String>,
+    T1: Into<String>,
+    T2: Into<String>,
+> {
+    pub scene_name: T0,
+    pub source_id: T1,
+    pub source_path: T2,
+    pub dependency_count: u32,
+    pub material_count: u32,
+    pub texture_count: u32,
+    pub image_count: u32,
+    pub vertices: Vec<EditorWorldVertex>,
+    pub indices: Vec<u32>,
+    pub layers: Vec<EditorWorldSceneLayer>,
+    pub mesh_primitives: u32,
+    pub base_color_texture: EditorWorldTextureData,
+    pub normal_texture: EditorWorldTextureData,
+    pub metallic_roughness_texture: EditorWorldTextureData,
+}
+
+pub struct EditorWorldSceneBuffersNewArgs<T0: Into<String>, T1: Into<String>, T2: Into<String>> {
+    pub scene_name: T0,
+    pub source_id: T1,
+    pub source_path: T2,
+    pub dependency_count: u32,
+    pub material_count: u32,
+    pub texture_count: u32,
+    pub image_count: u32,
+    pub vertices: Vec<EditorWorldVertex>,
+    pub indices: Vec<u32>,
+    pub mesh_primitives: u32,
+    pub base_color_texture: EditorWorldTextureData,
+    pub normal_texture: EditorWorldTextureData,
+    pub metallic_roughness_texture: EditorWorldTextureData,
+}
+
 impl EditorWorldSceneBuffers {
     pub fn new(
-        scene_name: impl Into<String>,
-        source_id: impl Into<String>,
-        source_path: impl Into<String>,
-        dependency_count: u32,
-        material_count: u32,
-        texture_count: u32,
-        image_count: u32,
-        vertices: Vec<EditorWorldVertex>,
-        indices: Vec<u32>,
-        mesh_primitives: u32,
-        base_color_texture: EditorWorldTextureData,
-        normal_texture: EditorWorldTextureData,
-        metallic_roughness_texture: EditorWorldTextureData,
+        args: EditorWorldSceneBuffersNewArgs<
+            impl Into<String>,
+            impl Into<String>,
+            impl Into<String>,
+        >,
     ) -> Result<Self, crate::EngineError> {
-        Self::new_with_layers(
+        let EditorWorldSceneBuffersNewArgs {
             scene_name,
             source_id,
             source_path,
@@ -162,31 +209,37 @@ impl EditorWorldSceneBuffers {
             image_count,
             vertices,
             indices,
-            Vec::new(),
             mesh_primitives,
             base_color_texture,
             normal_texture,
             metallic_roughness_texture,
-        )
+        } = args;
+        Self::new_with_layers(EditorWorldSceneBuffersWithLayersArgs {
+            scene_name,
+            source_id,
+            source_path,
+            dependency_count,
+            material_count,
+            texture_count,
+            image_count,
+            vertices,
+            indices,
+            layers: Vec::new(),
+            mesh_primitives,
+            base_color_texture,
+            normal_texture,
+            metallic_roughness_texture,
+        })
     }
 
     pub fn new_with_layers(
-        scene_name: impl Into<String>,
-        source_id: impl Into<String>,
-        source_path: impl Into<String>,
-        dependency_count: u32,
-        material_count: u32,
-        texture_count: u32,
-        image_count: u32,
-        vertices: Vec<EditorWorldVertex>,
-        indices: Vec<u32>,
-        layers: Vec<EditorWorldSceneLayer>,
-        mesh_primitives: u32,
-        base_color_texture: EditorWorldTextureData,
-        normal_texture: EditorWorldTextureData,
-        metallic_roughness_texture: EditorWorldTextureData,
+        args: EditorWorldSceneBuffersWithLayersArgs<
+            impl Into<String>,
+            impl Into<String>,
+            impl Into<String>,
+        >,
     ) -> Result<Self, crate::EngineError> {
-        Self::new_with_layers_and_foliage(
+        let EditorWorldSceneBuffersWithLayersArgs {
             scene_name,
             source_id,
             source_path,
@@ -197,31 +250,54 @@ impl EditorWorldSceneBuffers {
             vertices,
             indices,
             layers,
-            EditorWorldFoliageBuffers::empty(),
             mesh_primitives,
             base_color_texture,
             normal_texture,
             metallic_roughness_texture,
-        )
+        } = args;
+        Self::new_with_layers_and_foliage(EditorWorldSceneBuffersFullArgs {
+            scene_name,
+            source_id,
+            source_path,
+            dependency_count,
+            material_count,
+            texture_count,
+            image_count,
+            vertices,
+            indices,
+            layers,
+            foliage: EditorWorldFoliageBuffers::empty(),
+            mesh_primitives,
+            base_color_texture,
+            normal_texture,
+            metallic_roughness_texture,
+        })
     }
 
     pub fn new_with_layers_and_foliage(
-        scene_name: impl Into<String>,
-        source_id: impl Into<String>,
-        source_path: impl Into<String>,
-        dependency_count: u32,
-        material_count: u32,
-        texture_count: u32,
-        image_count: u32,
-        vertices: Vec<EditorWorldVertex>,
-        indices: Vec<u32>,
-        layers: Vec<EditorWorldSceneLayer>,
-        foliage: EditorWorldFoliageBuffers,
-        mesh_primitives: u32,
-        base_color_texture: EditorWorldTextureData,
-        normal_texture: EditorWorldTextureData,
-        metallic_roughness_texture: EditorWorldTextureData,
+        args: EditorWorldSceneBuffersFullArgs<
+            impl Into<String>,
+            impl Into<String>,
+            impl Into<String>,
+        >,
     ) -> Result<Self, crate::EngineError> {
+        let EditorWorldSceneBuffersFullArgs {
+            scene_name,
+            source_id,
+            source_path,
+            dependency_count,
+            material_count,
+            texture_count,
+            image_count,
+            vertices,
+            indices,
+            layers,
+            foliage,
+            mesh_primitives,
+            base_color_texture,
+            normal_texture,
+            metallic_roughness_texture,
+        } = args;
         let base_color_texture_bytes = texture_byte_count(&base_color_texture)?;
         let normal_texture_bytes = texture_byte_count(&normal_texture)?;
         let metallic_roughness_texture_bytes = texture_byte_count(&metallic_roughness_texture)?;
@@ -297,7 +373,7 @@ impl EditorWorldSceneBuffers {
                 "empty scene requires zero vertices, zero indices, and zero mesh primitives",
             );
         }
-        if self.indices.len() % 3 != 0 || self.mesh_primitives == 0 {
+        if !self.indices.len().is_multiple_of(3) || self.mesh_primitives == 0 {
             return world_error(
                 "reference_scene",
                 "non-empty scene buffers must contain indexed triangles and mesh primitives",

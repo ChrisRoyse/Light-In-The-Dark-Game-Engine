@@ -1,4 +1,7 @@
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use crate::{
     asset_products::assign_vault_model_to_unit,
@@ -196,7 +199,7 @@ fn issue1184_edges_fail_closed_without_state_mutation() {
 fn request(
     feedback_id: &str,
     note: &str,
-    screenshot_path: &PathBuf,
+    screenshot_path: &Path,
     screenshot_sha: &str,
 ) -> ContextFeedbackCaptureRequest {
     ContextFeedbackCaptureRequest {

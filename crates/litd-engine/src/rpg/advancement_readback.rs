@@ -97,7 +97,7 @@ fn practice_per_level(wisdom: i16, rules: &AdvancementRules) -> u16 {
         .iter()
         .filter(|band| wisdom >= band.min_wisdom)
         .map(|band| band.practices_per_level)
-        .last()
+        .next_back()
         .unwrap_or(0)
 }
 

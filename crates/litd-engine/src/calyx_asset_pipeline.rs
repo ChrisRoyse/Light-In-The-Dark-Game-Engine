@@ -310,7 +310,7 @@ fn dedup_groups(
                 .into_iter()
                 .filter(|asset_id| asset_id != &canonical_asset_id)
                 .collect::<Vec<_>>();
-            (!duplicate_asset_ids.is_empty()).then(|| EngineCalyxAssetDedupGroup {
+            (!duplicate_asset_ids.is_empty()).then_some(EngineCalyxAssetDedupGroup {
                 bytes_sha256,
                 canonical_asset_id,
                 duplicate_asset_ids,

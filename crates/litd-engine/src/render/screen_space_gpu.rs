@@ -113,16 +113,16 @@ pub async fn render_screen_space_gpu_with_context(
     let mut taa_readback = None;
     let mut executed_pass_labels = Vec::with_capacity(plan.passes.len());
     for pass in &plan.passes {
-        current = render_pass(
+        current = render_pass(RenderPassArgs {
             device,
-            &mut encoder,
-            &bind_layout,
-            &pipelines,
-            &textures,
-            &uniform,
-            pass.kind,
+            encoder: &mut encoder,
+            layout: &bind_layout,
+            pipelines: &pipelines,
+            textures: &textures,
+            uniform: &uniform,
+            pass_kind: pass.kind,
             current,
-        );
+        });
         executed_pass_labels.push(label_for_pass(pass.kind).to_string());
         if pass.kind == ScreenSpacePassKind::SsaoBlur {
             ssao_readback = Some(copy_slot_to_readback(
@@ -192,22 +192,22 @@ pub async fn render_screen_space_gpu_with_context(
             .as_ref()
             .map(|_| aligned_readback_bytes(input.width, input.height))
             .unwrap_or(0);
-    let stats = stats(
+    let stats = stats(StatsArgs {
         context,
-        &plan,
+        plan: &plan,
         settings,
         jitter,
         format,
         executed_pass_labels,
-        output_row_pitch,
+        row_pitch: output_row_pitch,
         readback_bytes,
-        &ssao_image,
-        &taa_image,
-        &output_image,
+        ssao_image: &ssao_image,
+        taa_image: &taa_image,
+        output_image: &output_image,
         ssao_metrics,
         taa_metrics,
         output_metrics,
-    );
+    });
     Ok(ScreenSpaceGpuFrame {
         ssao_image,
         taa_image,
@@ -354,22 +354,40 @@ fn read_pixels(
     Ok((pixels, row_pitch, readback_bytes))
 }
 
-fn stats(
-    context: &GpuContext,
-    plan: &ScreenSpacePlan,
+struct StatsArgs<'a> {
+    context: &'a GpuContext,
+    plan: &'a ScreenSpacePlan,
     settings: ScreenSpaceSettings,
     jitter: super::FrameJitter,
     format: wgpu::TextureFormat,
     executed_pass_labels: Vec<String>,
     row_pitch: u32,
     readback_bytes: usize,
-    ssao_image: &Option<ScreenSpaceGpuImage>,
-    taa_image: &Option<ScreenSpaceGpuImage>,
-    output_image: &ScreenSpaceGpuImage,
+    ssao_image: &'a Option<ScreenSpaceGpuImage>,
+    taa_image: &'a Option<ScreenSpaceGpuImage>,
+    output_image: &'a ScreenSpaceGpuImage,
     ssao_metrics: Option<ScreenSpaceGpuMetrics>,
     taa_metrics: Option<ScreenSpaceGpuMetrics>,
     output_metrics: ScreenSpaceGpuMetrics,
-) -> ScreenSpaceGpuStats {
+}
+
+fn stats(args: StatsArgs<'_>) -> ScreenSpaceGpuStats {
+    let StatsArgs {
+        context,
+        plan,
+        settings,
+        jitter,
+        format,
+        executed_pass_labels,
+        row_pitch,
+        readback_bytes,
+        ssao_image,
+        taa_image,
+        output_image,
+        ssao_metrics,
+        taa_metrics,
+        output_metrics,
+    } = args;
     ScreenSpaceGpuStats {
         gpu_context_id: context.context_id(),
         adapter_name: context.adapter_report().name.clone(),

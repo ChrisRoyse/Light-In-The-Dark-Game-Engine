@@ -4,6 +4,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{EngineError, render::reference::ReferenceSceneImage};
 
+/// UV rect of one sprite-sheet frame: (top-left uv, bottom-right uv). Named so the
+/// per-sprite UV list reads as a list of frame rects rather than a nested array pair.
+pub type SpriteFrameUv = ([f32; 2], [f32; 2]);
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SpriteSheet2d {
     pub id: String,
@@ -148,7 +152,7 @@ impl Render2dPipelinePlan {
         Ok(())
     }
 
-    pub fn sprite_frame_uvs(&self) -> Result<Vec<([f32; 2], [f32; 2])>, EngineError> {
+    pub fn sprite_frame_uvs(&self) -> Result<Vec<SpriteFrameUv>, EngineError> {
         self.sprites
             .iter()
             .map(|sprite| self.sprite_sheet.frame_uv(sprite.frame_index))
@@ -276,7 +280,7 @@ fn reference_tilemap() -> TileMap2d {
                     TileMaterial2d::Basalt
                 };
                 Tile2d {
-                    frame_index: ((x + y * 2) % 12) as u32,
+                    frame_index: ((x + y * 2) % 12),
                     material,
                     normal: match (x + y) % 4 {
                         0 => [0.12, -0.04, 0.99],

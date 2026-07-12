@@ -13,7 +13,7 @@ use crate::{
 
 use super::{
     IMPORT_SOUND_TOOL, ImportSoundArgs, McpTriggerToolCallOutput, PreviewSoundArgs,
-    READ_SOUND_EDITOR_TOOL, ReadSoundEditorArgs, UPSERT_SOUND_VARIABLE_TOOL,
+    READ_SOUND_EDITOR_TOOL, ReadSoundEditorArgs, TriggerRecordArgs, UPSERT_SOUND_VARIABLE_TOOL,
     UpsertSoundVariableArgs, empty_trigger_counts, invalid_mcp_trigger, output, parse_args,
     read_mcp_sound_record, read_mcp_sound_runtime, trigger_record, validate_mutating_route,
 };
@@ -64,18 +64,18 @@ pub(super) fn import_sound(
     }
     record.library.push(entry);
     let sound_readback = write_mcp_sound_record(&args.record_path, &record)?;
-    finish_sound_mutation(
+    finish_sound_mutation(FinishSoundMutationArgs {
         route,
-        &args.record_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "imported decoded sound asset",
+        primary_path: &args.record_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "imported decoded sound asset",
         sound_readback,
-        None,
-        vec![args.asset_id],
-    )
+        runtime_readback: None,
+        affected_ids: vec![args.asset_id],
+    })
 }
 
 pub(super) fn upsert_sound_variable(
@@ -111,18 +111,18 @@ pub(super) fn upsert_sound_variable(
     }
     record.validate()?;
     let sound_readback = write_mcp_sound_record(&args.record_path, &record)?;
-    finish_sound_mutation(
+    finish_sound_mutation(FinishSoundMutationArgs {
         route,
-        &args.record_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "upserted named sound variable and optional trigger binding",
+        primary_path: &args.record_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "upserted named sound variable and optional trigger binding",
         sound_readback,
-        None,
-        vec![args.sound.variable_name],
-    )
+        runtime_readback: None,
+        affected_ids: vec![args.sound.variable_name],
+    })
 }
 
 pub(super) fn preview_sound(
@@ -146,18 +146,18 @@ pub(super) fn preview_sound(
         args.cursor_ms,
     )?;
     let runtime_readback = write_mcp_sound_runtime(&args.runtime_path, &runtime)?;
-    finish_sound_mutation(
+    finish_sound_mutation(FinishSoundMutationArgs {
         route,
-        &args.runtime_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "wrote sound preview runtime readback",
+        primary_path: &args.runtime_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "wrote sound preview runtime readback",
         sound_readback,
-        Some(runtime_readback),
-        vec![args.variable_name],
-    )
+        runtime_readback: Some(runtime_readback),
+        affected_ids: vec![args.variable_name],
+    })
 }
 
 pub(super) fn read_sound_editor(
@@ -191,34 +191,50 @@ pub(super) fn read_sound_editor(
     ))
 }
 
-fn finish_sound_mutation(
+struct FinishSoundMutationArgs<'a> {
     route: McpDomainTool,
-    primary_path: &Path,
-    ledger_path: &Path,
+    primary_path: &'a Path,
+    ledger_path: &'a Path,
     ledger_id: String,
-    request_id: &str,
-    requested_by: &str,
-    action_summary: &str,
+    request_id: &'a str,
+    requested_by: &'a str,
+    action_summary: &'a str,
     sound_readback: McpSoundRecordReadback,
     runtime_readback: Option<McpSoundRuntimeReadback>,
     affected_ids: Vec<String>,
+}
+
+fn finish_sound_mutation(
+    args: FinishSoundMutationArgs<'_>,
 ) -> Result<McpTriggerToolCallOutput, EngineError> {
+    let FinishSoundMutationArgs {
+        route,
+        primary_path,
+        ledger_path,
+        ledger_id,
+        request_id,
+        requested_by,
+        action_summary,
+        sound_readback,
+        runtime_readback,
+        affected_ids,
+    } = args;
     let (primary_sha256, primary_bytes) = runtime_readback
         .as_ref()
         .map(|readback| (readback.sha256.clone(), readback.bytes))
         .unwrap_or_else(|| (sound_readback.sha256.clone(), sound_readback.bytes));
-    let record = trigger_record(
+    let record = trigger_record(TriggerRecordArgs {
         request_id,
         requested_by,
-        &route,
+        route: &route,
         primary_path,
-        &primary_sha256,
+        primary_sha256: &primary_sha256,
         primary_bytes,
         action_summary,
         affected_ids,
-        &empty_trigger_counts(),
-        Some(&sound_readback),
-    );
+        trigger_counts: &empty_trigger_counts(),
+        sound_counts: Some(&sound_readback),
+    });
     let ledger_readback = write_mcp_trigger_tool_ledger(ledger_path, ledger_id, record)?;
     Ok(output(
         route,

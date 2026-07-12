@@ -176,9 +176,36 @@ fn editor_emitter_package_value(
                 "transform": transform([0.0, 0.0, 0.0]),
                 "properties": {}
             },
-            "audio.crypt_gate": emitter("audio.crypt_gate", "trg_crypt_gate", "snd_crypt_gate", "positional_sound", "sfx", [4.0, 0.0, -2.0], [0.0, 0.0, -6.0], 0.2),
-            "audio.low_score": emitter("audio.low_score", "trg_score", "snd_score", "music", "music", [0.0, 0.0, -12.0], [0.0, 0.0, 0.0], 0.0),
-            "audio.damp_cavern": emitter("audio.damp_cavern", "trg_cavern", "snd_cavern", "ambience", "sfx", [-7.0, 0.0, 3.0], [0.0, 0.0, 0.0], 0.35)
+            "audio.crypt_gate": emitter(EmitterArgs {
+        object_id: "audio.crypt_gate",
+        trigger_id: "trg_crypt_gate",
+        cue_id: "snd_crypt_gate",
+        kind: "positional_sound",
+        bus: "sfx",
+        position: [4.0, 0.0, -2.0],
+        velocity: [0.0, 0.0, -6.0],
+        occlusion: 0.2,
+    }),
+            "audio.low_score": emitter(EmitterArgs {
+        object_id: "audio.low_score",
+        trigger_id: "trg_score",
+        cue_id: "snd_score",
+        kind: "music",
+        bus: "music",
+        position: [0.0, 0.0, -12.0],
+        velocity: [0.0, 0.0, 0.0],
+        occlusion: 0.0,
+    }),
+            "audio.damp_cavern": emitter(EmitterArgs {
+        object_id: "audio.damp_cavern",
+        trigger_id: "trg_cavern",
+        cue_id: "snd_cavern",
+        kind: "ambience",
+        bus: "sfx",
+        position: [-7.0, 0.0, 3.0],
+        velocity: [0.0, 0.0, 0.0],
+        occlusion: 0.35,
+    })
         }
     });
     let document_fingerprint = "0869ad0c0869ad0c";
@@ -245,16 +272,28 @@ fn cue(
     })
 }
 
-fn emitter(
-    object_id: &str,
-    trigger_id: &str,
-    cue_id: &str,
-    kind: &str,
-    bus: &str,
+struct EmitterArgs<'a> {
+    object_id: &'a str,
+    trigger_id: &'a str,
+    cue_id: &'a str,
+    kind: &'a str,
+    bus: &'a str,
     position: [f32; 3],
     velocity: [f32; 3],
     occlusion: f32,
-) -> serde_json::Value {
+}
+
+fn emitter(args: EmitterArgs<'_>) -> serde_json::Value {
+    let EmitterArgs {
+        object_id,
+        trigger_id,
+        cue_id,
+        kind,
+        bus,
+        position,
+        velocity,
+        occlusion,
+    } = args;
     json!({
         "id": object_id,
         "kind": "SoundEmitter",

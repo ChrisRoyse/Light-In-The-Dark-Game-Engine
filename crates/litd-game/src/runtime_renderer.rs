@@ -11,7 +11,7 @@ use litd_engine::{
         FrameBudget, FrameStats, RendererInfo, SurfaceRendererInfo,
         editor_world::{
             EditorViewportRect, EditorWorldCameraState, EditorWorldLayerVisibility,
-            EditorWorldRenderEvidence, EditorWorldRenderer,
+            EditorWorldRenderEvidence, EditorWorldRenderer, PrepareFrameMetricsArgs,
         },
     },
 };
@@ -132,15 +132,17 @@ impl GameRuntimeRenderer {
         // #1485 finding 3: the per-frame loop only needs `draw_calls`; the allocation-heavy
         // EditorWorldRenderEvidence is rebuilt on demand at heartbeat/transition cadence via
         // `frame_evidence()` (below), NOT every frame.
-        let metrics = self.world_renderer.prepare_frame_metrics(
-            self.context.device(),
-            self.context.queue(),
-            self.config.width,
-            self.config.height,
-            viewport,
-            camera,
-            layers,
-        )?;
+        let metrics = self
+            .world_renderer
+            .prepare_frame_metrics(PrepareFrameMetricsArgs {
+                device: self.context.device(),
+                queue: self.context.queue(),
+                surface_width: self.config.width,
+                surface_height: self.config.height,
+                viewport,
+                camera,
+                layers,
+            })?;
         if self.gpu_validation_each_frame {
             self.context
                 .device()

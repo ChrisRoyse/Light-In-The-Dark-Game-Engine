@@ -103,13 +103,10 @@ impl AssetDropRequest {
         if !self.drop_world.is_finite() {
             return invalid_asset_placement("drop_world", "drop position must be finite");
         }
-        if let Some(grid) = self.snap_grid {
-            if !grid.is_finite() || grid <= 0.0 {
-                return invalid_asset_placement(
-                    "snap_grid",
-                    "snap grid must be positive and finite",
-                );
-            }
+        if let Some(grid) = self.snap_grid
+            && (!grid.is_finite() || grid <= 0.0)
+        {
+            return invalid_asset_placement("snap_grid", "snap grid must be positive and finite");
         }
         if !self.multi_asset_spacing.is_finite() || self.multi_asset_spacing <= 0.0 {
             return invalid_asset_placement(

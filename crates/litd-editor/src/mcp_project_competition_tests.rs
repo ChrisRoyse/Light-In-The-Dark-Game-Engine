@@ -1,4 +1,7 @@
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use litd_hash::sha256_hex;
 
@@ -239,7 +242,7 @@ fn score_args(
     account_id: &str,
     score: i64,
     tie_breaker: i64,
-    proof_path: &PathBuf,
+    proof_path: &Path,
 ) -> Value {
     rankings_args(
         paths,

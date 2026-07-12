@@ -62,28 +62,28 @@ impl InfernalRelicVaultPolicy {
             built_in_map_required: false,
             world_finite_enforced: true,
             vaults: vec![
-                vault(
-                    InfernalRelicVaultKind::MoltenThroneRoad,
-                    "vault.infernal.molten_throne_road.crown_lock",
-                    "Crown-lock Relic Vault",
-                    InfernalCircleId::MoltenThroneRoad,
-                    "zone.infernal.molten_throne_road.relic_vault",
-                    "lord.infernal.molten_throne_road.throne_warden",
-                    "agent.infernal.molten_throne_road.throne_warden",
-                    "gate.infernal.obsidian_crown",
-                    4,
-                ),
-                vault(
-                    InfernalRelicVaultKind::ObsidianThrone,
-                    "vault.infernal.obsidian_throne.tyrant_cache",
-                    "Tyrant's Obsidian Cache",
-                    InfernalCircleId::ObsidianThrone,
-                    "zone.infernal.obsidian_throne.crown_chamber",
-                    "lord.infernal.obsidian_throne.maldrithax",
-                    "agent.infernal.obsidian_throne.maldrithax",
-                    "seal.infernal.maldrithax_namebrand",
-                    2,
-                ),
+                vault(VaultArgs {
+                    kind: InfernalRelicVaultKind::MoltenThroneRoad,
+                    vault_id: "vault.infernal.molten_throne_road.crown_lock",
+                    display_name: "Crown-lock Relic Vault",
+                    circle_id: InfernalCircleId::MoltenThroneRoad,
+                    zone_id: "zone.infernal.molten_throne_road.relic_vault",
+                    guarded_by_ruler_ref: "lord.infernal.molten_throne_road.throne_warden",
+                    guarded_by_agent_id: "agent.infernal.molten_throne_road.throne_warden",
+                    access_lock_ref: "gate.infernal.obsidian_crown",
+                    world_finite_capacity: 4,
+                }),
+                vault(VaultArgs {
+                    kind: InfernalRelicVaultKind::ObsidianThrone,
+                    vault_id: "vault.infernal.obsidian_throne.tyrant_cache",
+                    display_name: "Tyrant's Obsidian Cache",
+                    circle_id: InfernalCircleId::ObsidianThrone,
+                    zone_id: "zone.infernal.obsidian_throne.crown_chamber",
+                    guarded_by_ruler_ref: "lord.infernal.obsidian_throne.maldrithax",
+                    guarded_by_agent_id: "agent.infernal.obsidian_throne.maldrithax",
+                    access_lock_ref: "seal.infernal.maldrithax_namebrand",
+                    world_finite_capacity: 2,
+                }),
             ],
             item_set: vec![
                 item(
@@ -310,17 +310,30 @@ pub struct InfernalRelicItemReadback {
     pub guarded_by_ruler_ref: String,
 }
 
-fn vault(
+struct VaultArgs<'a> {
     kind: InfernalRelicVaultKind,
-    vault_id: &str,
-    display_name: &str,
+    vault_id: &'a str,
+    display_name: &'a str,
     circle_id: InfernalCircleId,
-    zone_id: &str,
-    guarded_by_ruler_ref: &str,
-    guarded_by_agent_id: &str,
-    access_lock_ref: &str,
+    zone_id: &'a str,
+    guarded_by_ruler_ref: &'a str,
+    guarded_by_agent_id: &'a str,
+    access_lock_ref: &'a str,
     world_finite_capacity: u16,
-) -> InfernalRelicVault {
+}
+
+fn vault(args: VaultArgs<'_>) -> InfernalRelicVault {
+    let VaultArgs {
+        kind,
+        vault_id,
+        display_name,
+        circle_id,
+        zone_id,
+        guarded_by_ruler_ref,
+        guarded_by_agent_id,
+        access_lock_ref,
+        world_finite_capacity,
+    } = args;
     InfernalRelicVault {
         kind,
         vault_id: vault_id.to_string(),

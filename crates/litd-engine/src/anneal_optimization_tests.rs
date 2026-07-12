@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use calyx_anneal::{ShadowRevertReason, TripwireMetric};
 use calyx_core::FixedClock;
@@ -99,7 +99,7 @@ fn anneal_tuning_fails_closed_when_live_pointer_is_missing() {
     assert!(state.ledger_rows.is_empty());
 }
 
-fn service(root: &PathBuf) -> EngineAnnealService<FixedClock> {
+fn service(root: &Path) -> EngineAnnealService<FixedClock> {
     EngineAnnealService::open_with_clock(
         EngineAnnealServiceConfig::for_vault(root.join("vault")),
         FixedClock::new(TEST_TS),

@@ -219,7 +219,7 @@ pub(super) fn scored_path(
     let Some(best_target) = best
         .values()
         .filter(|state| state.node_id == target_node && state.hops > 0)
-        .max_by(|left, right| score_order(left, right))
+        .max_by(score_order)
     else {
         return Ok(None);
     };

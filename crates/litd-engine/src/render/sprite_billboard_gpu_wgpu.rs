@@ -220,13 +220,18 @@ fn build_atlas(textures: &[SpriteTextureRecord]) -> Result<SpriteAtlas, EngineEr
     })
 }
 
+/// Interleaved CPU-side geometry for one sprite-billboard preview draw:
+/// (vertices, indices, per-sprite atlas regions). Named so the builder's return
+/// type stays legible instead of a bare 3-tuple of vectors.
+type PreviewGeometry = (Vec<GpuSpriteVertex>, Vec<u32>, Vec<[u32; 4]>);
+
 fn preview_geometry(
     width: u32,
     height: u32,
     library: &SpriteBillboardLibrarySelection,
     readback: &SpriteBillboardLibraryReadback,
     atlas: &SpriteAtlas,
-) -> Result<(Vec<GpuSpriteVertex>, Vec<u32>, Vec<[u32; 4]>), EngineError> {
+) -> Result<PreviewGeometry, EngineError> {
     let mut vertices = Vec::with_capacity(readback.meshes.len() * 4);
     let mut indices = Vec::with_capacity(readback.meshes.len() * 6);
     let mut regions = Vec::with_capacity(readback.meshes.len());

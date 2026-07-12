@@ -292,21 +292,19 @@ impl ApplicationHandler for EditorApp {
                     }
                     Err(err) => {
                         warn!(error = %err, width = size.width, height = size.height, "resize ignored");
-                        return;
                     }
                 }
             }
             WindowEvent::RedrawRequested => {
-                if let Some(renderer) = self.renderer.as_ref() {
-                    if let SurfaceResizeState::Suspended { width, height } =
+                if let Some(renderer) = self.renderer.as_ref()
+                    && let SurfaceResizeState::Suspended { width, height } =
                         renderer.surface_resize_state()
-                    {
-                        debug!(
-                            width,
-                            height, "editor redraw skipped while surface has no drawable area"
-                        );
-                        return;
-                    }
+                {
+                    debug!(
+                        width,
+                        height, "editor redraw skipped while surface has no drawable area"
+                    );
+                    return;
                 }
                 let app_stats = match self.runtime.frame(Instant::now()) {
                     Ok(stats) => stats,

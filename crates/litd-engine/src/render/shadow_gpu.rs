@@ -8,8 +8,9 @@ mod shadow_gpu_render;
 
 pub use shadow_gpu_image::ShadowGpuImage;
 use shadow_gpu_render::{
-    bind_group, bind_group_layout, copy_depth_to_readback, depth_atlas, depth_attachment,
-    depth_param_buffer, map_depth_readback, pipeline, stats, validate_plan_for_gpu,
+    StatsArgs, bind_group, bind_group_layout, copy_depth_to_readback, depth_atlas,
+    depth_attachment, depth_param_buffer, map_depth_readback, pipeline, stats,
+    validate_plan_for_gpu,
 };
 
 use crate::{EngineError, gpu::GpuContext, render::lighting::RenderLight};
@@ -135,15 +136,15 @@ pub async fn render_shadow_maps_gpu_with_context(
     queue.submit([encoder.finish()]);
     let depths = map_depth_readback(device, &readback, settings, row_pitch)?;
     let image = ShadowGpuImage::from_depths(settings.atlas_size, settings.atlas_size, &depths);
-    let stats = stats(
+    let stats = stats(StatsArgs {
         context,
         settings,
         format,
-        &plan,
-        &depths,
+        plan: &plan,
+        depths: &depths,
         row_pitch,
         readback_bytes,
-        &image,
-    )?;
+        image: &image,
+    })?;
     Ok(ShadowGpuFrame { image, stats })
 }

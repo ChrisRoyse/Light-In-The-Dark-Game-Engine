@@ -121,169 +121,182 @@ fn assert_edge_no_write(
 
 fn sample_world_bible_entries() -> serde_json::Value {
     json!([
-        entry(
-            "deity_vhael",
-            "deity",
-            "Vhael",
-            "Star-deity of ember oaths.",
-            "## Vhael\nA quiet star-deity whose ember laws shape oaths in the Ashen Reach.",
-            "domain",
-            "embers",
-            [link(
+        entry(EntryArgs {
+            entry_id: "deity_vhael",
+            kind: "deity",
+            title: "Vhael",
+            summary: "Star-deity of ember oaths.",
+            body_rich_text: "## Vhael\nA quiet star-deity whose ember laws shape oaths in the Ashen Reach.",
+            meta_key: "domain",
+            meta_value: "embers",
+            links: [link(
                 "place_ashen_reach",
                 "watches",
                 "Vhael watches the Reach through ash-stars."
             )],
-            json!([])
-        ),
-        entry(
-            "cabal_sable_choir",
-            "cabal",
-            "Sable Choir",
-            "A hidden cabal of ash-singers.",
-            "## Sable Choir\nThe Choir records forbidden hymns in smoke-glass vaults.",
-            "agenda",
-            "memory",
-            [link(
+            timeline_markers: json!([]),
+        }),
+        entry(EntryArgs {
+            entry_id: "cabal_sable_choir",
+            kind: "cabal",
+            title: "Sable Choir",
+            summary: "A hidden cabal of ash-singers.",
+            body_rich_text: "## Sable Choir\nThe Choir records forbidden hymns in smoke-glass vaults.",
+            meta_key: "agenda",
+            meta_value: "memory",
+            links: [link(
                 "deity_vhael",
                 "serves",
                 "The Choir claims its songs preserve Vhael's law."
             )],
-            json!([])
-        ),
-        entry(
-            "faction_ember_crown",
-            "faction",
-            "Ember Crown",
-            "A claimant faction seeking ancient regalia.",
-            "## Ember Crown\nCrownward houses gather relic taxes from road settlements.",
-            "stance",
-            "claimant",
-            [link(
+            timeline_markers: json!([]),
+        }),
+        entry(EntryArgs {
+            entry_id: "faction_ember_crown",
+            kind: "faction",
+            title: "Ember Crown",
+            summary: "A claimant faction seeking ancient regalia.",
+            body_rich_text: "## Ember Crown\nCrownward houses gather relic taxes from road settlements.",
+            meta_key: "stance",
+            meta_value: "claimant",
+            links: [link(
                 "artifact_cinder_astrolabe",
                 "seeks",
                 "The Crown wants the astrolabe as proof of mandate."
             )],
-            json!([])
-        ),
-        entry(
-            "race_glassborn",
-            "race",
-            "Glassborn",
-            "A people marked by translucent ash-veins.",
-            "## Glassborn\nGlassborn artisans read stormlight trapped inside cinder panes.",
-            "origin",
-            "ashfall",
-            [link(
+            timeline_markers: json!([]),
+        }),
+        entry(EntryArgs {
+            entry_id: "race_glassborn",
+            kind: "race",
+            title: "Glassborn",
+            summary: "A people marked by translucent ash-veins.",
+            body_rich_text: "## Glassborn\nGlassborn artisans read stormlight trapped inside cinder panes.",
+            meta_key: "origin",
+            meta_value: "ashfall",
+            links: [link(
                 "place_ashen_reach",
                 "inhabits",
                 "Glassborn enclaves sit along the Reach's broken roads."
             )],
-            json!([])
-        ),
-        entry(
-            "place_ashen_reach",
-            "place",
-            "Ashen Reach",
-            "A wind-scoured frontier of cinder roads.",
-            "## Ashen Reach\nBlack rain and ember roads divide the last bright settlements.",
-            "region",
-            "frontier",
-            json!([]),
-            json!([])
-        ),
-        entry(
-            "event_first_ashen_rain",
-            "event",
-            "First Ashen Rain",
-            "The first skyfall that changed the Reach.",
-            "## First Ashen Rain\nThe rain made maps unreliable and turned temple bells black.",
-            "era",
-            "rainfall",
-            [link(
+            timeline_markers: json!([]),
+        }),
+        entry(EntryArgs {
+            entry_id: "place_ashen_reach",
+            kind: "place",
+            title: "Ashen Reach",
+            summary: "A wind-scoured frontier of cinder roads.",
+            body_rich_text: "## Ashen Reach\nBlack rain and ember roads divide the last bright settlements.",
+            meta_key: "region",
+            meta_value: "frontier",
+            links: json!([]),
+            timeline_markers: json!([]),
+        }),
+        entry(EntryArgs {
+            entry_id: "event_first_ashen_rain",
+            kind: "event",
+            title: "First Ashen Rain",
+            summary: "The first skyfall that changed the Reach.",
+            body_rich_text: "## First Ashen Rain\nThe rain made maps unreliable and turned temple bells black.",
+            meta_key: "era",
+            meta_value: "rainfall",
+            links: [link(
                 "culture_roadwake",
                 "shaped",
                 "Roadwake rites began after the first black rain."
             )],
-            json!([])
-        ),
-        entry(
-            "artifact_cinder_astrolabe",
-            "artifact",
-            "Cinder Astrolabe",
-            "A relic that maps ember constellations.",
-            "## Cinder Astrolabe\nIts rings click only when a sworn oath is broken nearby.",
-            "material",
-            "smoke_bronze",
-            [link(
+            timeline_markers: json!([]),
+        }),
+        entry(EntryArgs {
+            entry_id: "artifact_cinder_astrolabe",
+            kind: "artifact",
+            title: "Cinder Astrolabe",
+            summary: "A relic that maps ember constellations.",
+            body_rich_text: "## Cinder Astrolabe\nIts rings click only when a sworn oath is broken nearby.",
+            meta_key: "material",
+            meta_value: "smoke_bronze",
+            links: [link(
                 "deity_vhael",
                 "attuned_to",
                 "The astrolabe answers Vhael's ember laws."
             )],
-            json!([])
-        ),
-        entry(
-            "culture_roadwake",
-            "culture",
-            "Roadwake",
-            "Funerary road culture of caravan kin.",
-            "## Roadwake\nRoadwake families burn cedar wheels for the dead at dawn.",
-            "rite",
-            "wheel_pyres",
-            [link(
+            timeline_markers: json!([]),
+        }),
+        entry(EntryArgs {
+            entry_id: "culture_roadwake",
+            kind: "culture",
+            title: "Roadwake",
+            summary: "Funerary road culture of caravan kin.",
+            body_rich_text: "## Roadwake\nRoadwake families burn cedar wheels for the dead at dawn.",
+            meta_key: "rite",
+            meta_value: "wheel_pyres",
+            links: [link(
                 "place_ashen_reach",
                 "belongs_to",
                 "Roadwake rites mark safe paths through the Reach."
             )],
-            json!([])
-        ),
-        entry(
-            "timeline_fall_of_day",
-            "timeline",
-            "Fall of Day",
-            "Timeline of the Reach's dimming.",
-            "## Fall of Day\nA living chronology used by scribes to align ruins and reigns.",
-            "span",
-            "three_eras",
-            [link(
+            timeline_markers: json!([]),
+        }),
+        entry(EntryArgs {
+            entry_id: "timeline_fall_of_day",
+            kind: "timeline",
+            title: "Fall of Day",
+            summary: "Timeline of the Reach's dimming.",
+            body_rich_text: "## Fall of Day\nA living chronology used by scribes to align ruins and reigns.",
+            meta_key: "span",
+            meta_value: "three_eras",
+            links: [link(
                 "event_first_ashen_rain",
                 "contains",
                 "The first ash rain begins the dimming calendar."
             )],
-            [
+            timeline_markers: [
                 marker("marker_rain", "First Ashen Rain", 1),
                 marker("marker_crown", "Ember Crown Rises", 2)
-            ]
-        ),
-        entry(
-            "entity_orren_mapless",
-            "entity",
-            "Orren Mapless",
-            "A guide who remembers roads by scent.",
-            "## Orren Mapless\nOrren carries no charts and refuses Crown coin.",
-            "profession",
-            "guide",
-            [link(
+            ],
+        }),
+        entry(EntryArgs {
+            entry_id: "entity_orren_mapless",
+            kind: "entity",
+            title: "Orren Mapless",
+            summary: "A guide who remembers roads by scent.",
+            body_rich_text: "## Orren Mapless\nOrren carries no charts and refuses Crown coin.",
+            meta_key: "profession",
+            meta_value: "guide",
+            links: [link(
                 "culture_roadwake",
                 "raised_by",
                 "Roadwake caravans taught Orren the mourning roads."
             )],
-            json!([])
-        )
+            timeline_markers: json!([]),
+        })
     ])
 }
 
-fn entry(
-    entry_id: &str,
-    kind: &str,
-    title: &str,
-    summary: &str,
-    body_rich_text: &str,
-    meta_key: &str,
-    meta_value: &str,
-    links: impl serde::Serialize,
-    timeline_markers: impl serde::Serialize,
-) -> serde_json::Value {
+struct EntryArgs<'a, T0: serde::Serialize, T1: serde::Serialize> {
+    entry_id: &'a str,
+    kind: &'a str,
+    title: &'a str,
+    summary: &'a str,
+    body_rich_text: &'a str,
+    meta_key: &'a str,
+    meta_value: &'a str,
+    links: T0,
+    timeline_markers: T1,
+}
+
+fn entry(args: EntryArgs<'_, impl serde::Serialize, impl serde::Serialize>) -> serde_json::Value {
+    let EntryArgs {
+        entry_id,
+        kind,
+        title,
+        summary,
+        body_rich_text,
+        meta_key,
+        meta_value,
+        links,
+        timeline_markers,
+    } = args;
     json!({
         "entry_id": entry_id,
         "kind": kind,

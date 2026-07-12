@@ -40,17 +40,17 @@ pub fn capture_play_session(
             ),
         ),
     ];
-    build_ledger(
-        request.ledger_id,
-        request.session_id,
-        request.actor_id,
-        request.active_variant_id,
-        variant_snapshots,
+    build_ledger(BuildLedgerArgs {
+        ledger_id: request.ledger_id,
+        session_id: request.session_id,
+        actor_id: request.actor_id,
+        active_variant_id: request.active_variant_id,
+        variants: variant_snapshots,
         replay,
         checkpoint,
         restart,
         events,
-    )
+    })
 }
 
 pub fn restart_session_again(
@@ -71,17 +71,17 @@ pub fn restart_session_again(
             PLAY_SESSION_RESTART_COMMAND, ledger.checkpoint.checkpoint_id
         ),
     ));
-    build_ledger(
-        ledger.ledger_id.clone(),
-        ledger.session_id.clone(),
-        ledger.actor_id.clone(),
-        ledger.active_variant_id.clone(),
-        ledger.variants.clone(),
-        ledger.replay.clone(),
-        ledger.checkpoint.clone(),
+    build_ledger(BuildLedgerArgs {
+        ledger_id: ledger.ledger_id.clone(),
+        session_id: ledger.session_id.clone(),
+        actor_id: ledger.actor_id.clone(),
+        active_variant_id: ledger.active_variant_id.clone(),
+        variants: ledger.variants.clone(),
+        replay: ledger.replay.clone(),
+        checkpoint: ledger.checkpoint.clone(),
         restart,
         events,
-    )
+    })
 }
 
 pub fn toggle_ab_variant(
@@ -107,17 +107,17 @@ pub fn toggle_ab_variant(
             ledger.active_variant_id, target_variant_id
         ),
     ));
-    build_ledger(
-        ledger.ledger_id.clone(),
-        ledger.session_id.clone(),
-        ledger.actor_id.clone(),
-        target_variant_id.to_string(),
-        ledger.variants.clone(),
-        ledger.replay.clone(),
-        ledger.checkpoint.clone(),
-        ledger.restart.clone(),
+    build_ledger(BuildLedgerArgs {
+        ledger_id: ledger.ledger_id.clone(),
+        session_id: ledger.session_id.clone(),
+        actor_id: ledger.actor_id.clone(),
+        active_variant_id: target_variant_id.to_string(),
+        variants: ledger.variants.clone(),
+        replay: ledger.replay.clone(),
+        checkpoint: ledger.checkpoint.clone(),
+        restart: ledger.restart.clone(),
         events,
-    )
+    })
 }
 
 pub fn validate_play_session_capture_ledger(
@@ -163,7 +163,7 @@ pub fn validate_play_session_capture_ledger(
     Ok(())
 }
 
-fn build_ledger(
+struct BuildLedgerArgs {
     ledger_id: String,
     session_id: String,
     actor_id: String,
@@ -173,7 +173,20 @@ fn build_ledger(
     checkpoint: PlaySessionCheckpoint,
     restart: PlaySessionRestartReadback,
     events: Vec<PlaySessionCaptureEvent>,
-) -> Result<PlaySessionCaptureLedger, EngineError> {
+}
+
+fn build_ledger(args: BuildLedgerArgs) -> Result<PlaySessionCaptureLedger, EngineError> {
+    let BuildLedgerArgs {
+        ledger_id,
+        session_id,
+        actor_id,
+        active_variant_id,
+        variants,
+        replay,
+        checkpoint,
+        restart,
+        events,
+    } = args;
     let readback = build_readback(
         &session_id,
         &active_variant_id,

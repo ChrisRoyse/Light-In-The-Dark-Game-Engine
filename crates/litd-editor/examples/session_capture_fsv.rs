@@ -222,14 +222,16 @@ fn request(
     active_variant_id: &str,
 ) -> Result<PlaySessionCaptureRequest, EngineError> {
     Ok(PlaySessionCaptureRequest::new(
-        ledger_id,
-        "issue1186-manual-session",
-        "human.qa.ember",
-        active_variant_id,
-        PlayCameraRig::TopDown,
-        4,
-        2,
-        orders(document)?,
+        PlaySessionCaptureRequestArgs {
+            ledger_id,
+            session_id: "issue1186-manual-session",
+            actor_id: "human.qa.ember",
+            active_variant_id,
+            camera_rig: PlayCameraRig::TopDown,
+            run_ticks: 4,
+            checkpoint_tick: 2,
+            orders: orders(document)?,
+        },
     ))
 }
 

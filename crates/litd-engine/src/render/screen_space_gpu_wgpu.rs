@@ -142,16 +142,28 @@ pub(super) fn pipelines(
     }
 }
 
-pub(super) fn render_pass(
-    device: &wgpu::Device,
-    encoder: &mut wgpu::CommandEncoder,
-    layout: &wgpu::BindGroupLayout,
-    pipelines: &ScreenSpacePipelines,
-    textures: &ScreenSpaceTextures,
-    uniform: &wgpu::Buffer,
-    pass_kind: ScreenSpacePassKind,
-    current: TextureSlot,
-) -> TextureSlot {
+pub(super) struct RenderPassArgs<'a> {
+    pub(super) device: &'a wgpu::Device,
+    pub(super) encoder: &'a mut wgpu::CommandEncoder,
+    pub(super) layout: &'a wgpu::BindGroupLayout,
+    pub(super) pipelines: &'a ScreenSpacePipelines,
+    pub(super) textures: &'a ScreenSpaceTextures,
+    pub(super) uniform: &'a wgpu::Buffer,
+    pub(super) pass_kind: ScreenSpacePassKind,
+    pub(super) current: TextureSlot,
+}
+
+pub(super) fn render_pass(args: RenderPassArgs<'_>) -> TextureSlot {
+    let RenderPassArgs {
+        device,
+        encoder,
+        layout,
+        pipelines,
+        textures,
+        uniform,
+        pass_kind,
+        current,
+    } = args;
     let target_slot = match current {
         TextureSlot::Pong => TextureSlot::Ping,
         _ => TextureSlot::Pong,

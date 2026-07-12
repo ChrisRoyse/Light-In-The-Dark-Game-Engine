@@ -88,19 +88,19 @@ const fn ruins_floor(
     half_width: f32,
     uv_scale: [f32; 2],
 ) -> SurfaceDecal {
-    decal(
-        "sources/polyhaven/surfaces/rabdentse_ruins_wall/4k/textures/rabdentse_ruins_wall_diff_4k.jpg",
-        "sources/polyhaven/surfaces/rabdentse_ruins_wall/4k/textures/rabdentse_ruins_wall_nor_gl_4k.jpg",
-        "sources/polyhaven/surfaces/rabdentse_ruins_wall/4k/textures/rabdentse_ruins_wall_arm_4k.jpg",
-        MetallicRoughnessSource::Arm,
+    decal(DecalArgs {
+        base_color_path: "sources/polyhaven/surfaces/rabdentse_ruins_wall/4k/textures/rabdentse_ruins_wall_diff_4k.jpg",
+        normal_path: "sources/polyhaven/surfaces/rabdentse_ruins_wall/4k/textures/rabdentse_ruins_wall_nor_gl_4k.jpg",
+        metallic_roughness_path: "sources/polyhaven/surfaces/rabdentse_ruins_wall/4k/textures/rabdentse_ruins_wall_arm_4k.jpg",
+        metallic_roughness_source: MetallicRoughnessSource::Arm,
         center_xz,
         yaw_degrees,
         half_length,
         half_width,
         uv_scale,
-        [0.46, 0.52, 0.60, 0.0],
-        "polyhaven_ruins_surface",
-    )
+        color_tint: [0.46, 0.52, 0.60, 0.0],
+        map_kind: "polyhaven_ruins_surface",
+    })
 }
 
 const fn rocky_ground(
@@ -110,19 +110,19 @@ const fn rocky_ground(
     half_width: f32,
     uv_scale: [f32; 2],
 ) -> SurfaceDecal {
-    decal(
-        "sources/polyhaven/surfaces/rocks_ground_04/4k/textures/rocks_ground_04_diff_4k.jpg",
-        "sources/polyhaven/surfaces/rocks_ground_04/4k/textures/rocks_ground_04_nor_gl_4k.jpg",
-        "sources/polyhaven/surfaces/rocks_ground_04/4k/textures/rocks_ground_04_rough_4k.jpg",
-        MetallicRoughnessSource::RoughnessOnly,
+    decal(DecalArgs {
+        base_color_path: "sources/polyhaven/surfaces/rocks_ground_04/4k/textures/rocks_ground_04_diff_4k.jpg",
+        normal_path: "sources/polyhaven/surfaces/rocks_ground_04/4k/textures/rocks_ground_04_nor_gl_4k.jpg",
+        metallic_roughness_path: "sources/polyhaven/surfaces/rocks_ground_04/4k/textures/rocks_ground_04_rough_4k.jpg",
+        metallic_roughness_source: MetallicRoughnessSource::RoughnessOnly,
         center_xz,
         yaw_degrees,
         half_length,
         half_width,
         uv_scale,
-        [0.43, 0.49, 0.55, 0.0],
-        "polyhaven_rocky_surface",
-    )
+        color_tint: [0.43, 0.49, 0.55, 0.0],
+        map_kind: "polyhaven_rocky_surface",
+    })
 }
 
 const fn aerial_rock(
@@ -132,19 +132,19 @@ const fn aerial_rock(
     half_width: f32,
     uv_scale: [f32; 2],
 ) -> SurfaceDecal {
-    decal(
-        "sources/polyhaven/surfaces/aerial_ground_rock/4k/textures/aerial_ground_rock_diff_4k.jpg",
-        "sources/polyhaven/surfaces/aerial_ground_rock/4k/textures/aerial_ground_rock_nor_gl_4k.jpg",
-        "sources/polyhaven/surfaces/aerial_ground_rock/4k/textures/aerial_ground_rock_rough_4k.jpg",
-        MetallicRoughnessSource::RoughnessOnly,
+    decal(DecalArgs {
+        base_color_path: "sources/polyhaven/surfaces/aerial_ground_rock/4k/textures/aerial_ground_rock_diff_4k.jpg",
+        normal_path: "sources/polyhaven/surfaces/aerial_ground_rock/4k/textures/aerial_ground_rock_nor_gl_4k.jpg",
+        metallic_roughness_path: "sources/polyhaven/surfaces/aerial_ground_rock/4k/textures/aerial_ground_rock_rough_4k.jpg",
+        metallic_roughness_source: MetallicRoughnessSource::RoughnessOnly,
         center_xz,
         yaw_degrees,
         half_length,
         half_width,
         uv_scale,
-        [0.47, 0.53, 0.61, 0.0],
-        "polyhaven_rocky_surface",
-    )
+        color_tint: [0.47, 0.53, 0.61, 0.0],
+        map_kind: "polyhaven_rocky_surface",
+    })
 }
 
 const fn mossy_stone(
@@ -154,22 +154,22 @@ const fn mossy_stone(
     half_width: f32,
     uv_scale: [f32; 2],
 ) -> SurfaceDecal {
-    decal(
-        "sources/polyhaven/surfaces/mossy_stone_wall/4k/textures/mossy_stone_wall_diff_4k.jpg",
-        "sources/polyhaven/surfaces/mossy_stone_wall/4k/textures/mossy_stone_wall_nor_gl_4k.jpg",
-        "sources/polyhaven/surfaces/mossy_stone_wall/4k/textures/mossy_stone_wall_arm_4k.jpg",
-        MetallicRoughnessSource::Arm,
+    decal(DecalArgs {
+        base_color_path: "sources/polyhaven/surfaces/mossy_stone_wall/4k/textures/mossy_stone_wall_diff_4k.jpg",
+        normal_path: "sources/polyhaven/surfaces/mossy_stone_wall/4k/textures/mossy_stone_wall_nor_gl_4k.jpg",
+        metallic_roughness_path: "sources/polyhaven/surfaces/mossy_stone_wall/4k/textures/mossy_stone_wall_arm_4k.jpg",
+        metallic_roughness_source: MetallicRoughnessSource::Arm,
         center_xz,
         yaw_degrees,
         half_length,
         half_width,
         uv_scale,
-        [0.34, 0.42, 0.40, 0.0],
-        "polyhaven_mossy_surface",
-    )
+        color_tint: [0.34, 0.42, 0.40, 0.0],
+        map_kind: "polyhaven_mossy_surface",
+    })
 }
 
-const fn decal(
+struct DecalArgs {
     base_color_path: &'static str,
     normal_path: &'static str,
     metallic_roughness_path: &'static str,
@@ -181,7 +181,22 @@ const fn decal(
     uv_scale: [f32; 2],
     color_tint: [f32; 4],
     map_kind: &'static str,
-) -> SurfaceDecal {
+}
+
+const fn decal(args: DecalArgs) -> SurfaceDecal {
+    let DecalArgs {
+        base_color_path,
+        normal_path,
+        metallic_roughness_path,
+        metallic_roughness_source,
+        center_xz,
+        yaw_degrees,
+        half_length,
+        half_width,
+        uv_scale,
+        color_tint,
+        map_kind,
+    } = args;
     SurfaceDecal {
         base_color_path,
         normal_path,

@@ -10,7 +10,7 @@ use super::{PostGpuInputImage, post_gpu_error};
 #[path = "post_gpu_chain.rs"]
 mod post_gpu_chain;
 
-pub(super) use post_gpu_chain::render_post_chain;
+pub(super) use post_gpu_chain::{RenderPostChainArgs, render_post_chain};
 
 pub(super) struct PostPipelines {
     bloom_prefilter: wgpu::RenderPipeline,

@@ -44,16 +44,16 @@ fn issue1156_publish_litdgame_source_of_truth_fsv() {
     .unwrap();
     let published = call_mcp_project_tool(
         PUBLISH_LITDGAME_TOOL,
-        publish_args(
-            &state_path,
-            &root,
-            &project_path,
-            &package_path,
-            &catalog_path,
-            &thumbnail_path,
-            "1.2.3",
-            262_144,
-        ),
+        publish_args(PublishArgsArgs {
+            state_path: &state_path,
+            root: &root,
+            project_path: &project_path,
+            package_path: &package_path,
+            catalog_path: &catalog_path,
+            thumbnail_path: &thumbnail_path,
+            version: "1.2.3",
+            max_package_bytes: 262_144,
+        }),
     )
     .unwrap();
     assert_eq!(published.state_readback.package_count, 1);
@@ -113,16 +113,16 @@ fn issue1156_publish_edges_fail_closed_without_partial_catalog_state() {
     );
     let empty_error = call_mcp_project_tool(
         PUBLISH_LITDGAME_TOOL,
-        publish_args(
-            &state_path,
-            &root,
-            &project_path,
-            &empty_version_package,
-            &empty_version_catalog,
-            &good_thumbnail,
-            "",
-            262_144,
-        ),
+        publish_args(PublishArgsArgs {
+            state_path: &state_path,
+            root: &root,
+            project_path: &project_path,
+            package_path: &empty_version_package,
+            catalog_path: &empty_version_catalog,
+            thumbnail_path: &good_thumbnail,
+            version: "",
+            max_package_bytes: 262_144,
+        }),
     )
     .unwrap_err()
     .to_string();
@@ -149,16 +149,16 @@ fn issue1156_publish_edges_fail_closed_without_partial_catalog_state() {
     );
     let missing_error = call_mcp_project_tool(
         PUBLISH_LITDGAME_TOOL,
-        publish_args(
-            &state_path,
-            &root,
-            &project_path,
-            &missing_package,
-            &missing_catalog,
-            &missing_thumb,
-            "1.2.3",
-            262_144,
-        ),
+        publish_args(PublishArgsArgs {
+            state_path: &state_path,
+            root: &root,
+            project_path: &project_path,
+            package_path: &missing_package,
+            catalog_path: &missing_catalog,
+            thumbnail_path: &missing_thumb,
+            version: "1.2.3",
+            max_package_bytes: 262_144,
+        }),
     )
     .unwrap_err()
     .to_string();
@@ -181,16 +181,16 @@ fn issue1156_publish_edges_fail_closed_without_partial_catalog_state() {
     let bad_before = publish_summary(&state_path, &bad_package, &bad_catalog, &bad_thumbnail);
     let bad_error = call_mcp_project_tool(
         PUBLISH_LITDGAME_TOOL,
-        publish_args(
-            &state_path,
-            &root,
-            &project_path,
-            &bad_package,
-            &bad_catalog,
-            &bad_thumbnail,
-            "1.2.3",
-            262_144,
-        ),
+        publish_args(PublishArgsArgs {
+            state_path: &state_path,
+            root: &root,
+            project_path: &project_path,
+            package_path: &bad_package,
+            catalog_path: &bad_catalog,
+            thumbnail_path: &bad_thumbnail,
+            version: "1.2.3",
+            max_package_bytes: 262_144,
+        }),
     )
     .unwrap_err()
     .to_string();
@@ -206,16 +206,16 @@ fn issue1156_publish_edges_fail_closed_without_partial_catalog_state() {
     let tiny_before = publish_summary(&state_path, &tiny_package, &tiny_catalog, &good_thumbnail);
     let tiny_error = call_mcp_project_tool(
         PUBLISH_LITDGAME_TOOL,
-        publish_args(
-            &state_path,
-            &root,
-            &project_path,
-            &tiny_package,
-            &tiny_catalog,
-            &good_thumbnail,
-            "1.2.3",
-            256,
-        ),
+        publish_args(PublishArgsArgs {
+            state_path: &state_path,
+            root: &root,
+            project_path: &project_path,
+            package_path: &tiny_package,
+            catalog_path: &tiny_catalog,
+            thumbnail_path: &good_thumbnail,
+            version: "1.2.3",
+            max_package_bytes: 256,
+        }),
     )
     .unwrap_err()
     .to_string();
@@ -251,16 +251,28 @@ fn save_args(
     })
 }
 
-fn publish_args(
-    state_path: &Path,
-    root: &Path,
-    project_path: &Path,
-    package_path: &Path,
-    catalog_path: &Path,
-    thumbnail_path: &Path,
-    version: &str,
+struct PublishArgsArgs<'a> {
+    state_path: &'a Path,
+    root: &'a Path,
+    project_path: &'a Path,
+    package_path: &'a Path,
+    catalog_path: &'a Path,
+    thumbnail_path: &'a Path,
+    version: &'a str,
     max_package_bytes: usize,
-) -> Value {
+}
+
+fn publish_args(args: PublishArgsArgs<'_>) -> Value {
+    let PublishArgsArgs {
+        state_path,
+        root,
+        project_path,
+        package_path,
+        catalog_path,
+        thumbnail_path,
+        version,
+        max_package_bytes,
+    } = args;
     json!({
         "request_id": format!("issue1156-publish-{version}-{max_package_bytes}"),
         "requested_by": "litd-editor-issue1156-test",

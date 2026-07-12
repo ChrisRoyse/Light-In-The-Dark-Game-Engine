@@ -87,16 +87,16 @@ const fn foundation(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> CitadelPlacement {
-    placement(
+    placement(PlacementArgs {
         file_name,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "foundation",
+        map_kind: "foundation",
         map_radius,
-    )
+    })
 }
 
 const fn structure(
@@ -108,16 +108,16 @@ const fn structure(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> CitadelPlacement {
-    placement(
+    placement(PlacementArgs {
         file_name,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "structure",
+        map_kind: "structure",
         map_radius,
-    )
+    })
 }
 
 const fn wall(
@@ -129,10 +129,19 @@ const fn wall(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> CitadelPlacement {
-    placement(file_name, x, y, z, scale, yaw_degrees, "wall", map_radius)
+    placement(PlacementArgs {
+        file_name,
+        x,
+        y,
+        z,
+        scale,
+        yaw_degrees,
+        map_kind: "wall",
+        map_radius,
+    })
 }
 
-const fn placement(
+struct PlacementArgs {
     file_name: &'static str,
     x: f32,
     y: f32,
@@ -141,7 +150,19 @@ const fn placement(
     yaw_degrees: f32,
     map_kind: &'static str,
     map_radius: f32,
-) -> CitadelPlacement {
+}
+
+const fn placement(args: PlacementArgs) -> CitadelPlacement {
+    let PlacementArgs {
+        file_name,
+        x,
+        y,
+        z,
+        scale,
+        yaw_degrees,
+        map_kind,
+        map_radius,
+    } = args;
     CitadelPlacement {
         file_name,
         translation: [x, y, z],

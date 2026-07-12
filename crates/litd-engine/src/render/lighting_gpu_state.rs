@@ -169,22 +169,40 @@ pub(super) fn gpu_refs(
     Ok(refs)
 }
 
-pub(super) fn stats(
-    context: &GpuContext,
-    settings: ForwardPlusGpuSettings,
-    format: wgpu::TextureFormat,
-    assignment: &ClusteredLightAssignment,
-    ambient: &AmbientLight,
-    light_count: usize,
-    gpu_refs: &[Vec<usize>],
-    gpu_refs_summary: String,
-    gpu_cluster_counts: Vec<u32>,
-    compute_workgroups: u32,
-    row_pitch: u32,
-    readback_bytes: usize,
-    image: &ForwardPlusGpuImage,
-    metrics: ForwardPlusGpuMetrics,
-) -> ForwardPlusGpuStats {
+pub(crate) struct LightingStatsArgs<'a> {
+    pub(crate) context: &'a GpuContext,
+    pub(crate) settings: ForwardPlusGpuSettings,
+    pub(crate) format: wgpu::TextureFormat,
+    pub(crate) assignment: &'a ClusteredLightAssignment,
+    pub(crate) ambient: &'a AmbientLight,
+    pub(crate) light_count: usize,
+    pub(crate) gpu_refs: &'a [Vec<usize>],
+    pub(crate) gpu_refs_summary: String,
+    pub(crate) gpu_cluster_counts: Vec<u32>,
+    pub(crate) compute_workgroups: u32,
+    pub(crate) row_pitch: u32,
+    pub(crate) readback_bytes: usize,
+    pub(crate) image: &'a ForwardPlusGpuImage,
+    pub(crate) metrics: ForwardPlusGpuMetrics,
+}
+
+pub(super) fn stats(args: LightingStatsArgs<'_>) -> ForwardPlusGpuStats {
+    let LightingStatsArgs {
+        context,
+        settings,
+        format,
+        assignment,
+        ambient,
+        light_count,
+        gpu_refs,
+        gpu_refs_summary,
+        gpu_cluster_counts,
+        compute_workgroups,
+        row_pitch,
+        readback_bytes,
+        image,
+        metrics,
+    } = args;
     ForwardPlusGpuStats {
         gpu_context_id: context.context_id(),
         adapter_name: context.adapter_report().name.clone(),

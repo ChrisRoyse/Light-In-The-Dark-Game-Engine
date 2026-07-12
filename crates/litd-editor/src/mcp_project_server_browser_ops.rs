@@ -107,20 +107,20 @@ pub(super) fn publish_listing(
         ));
     }
 
-    let listing = listing_from_sources(
+    let listing = listing_from_sources(ListingFromSourcesArgs {
         listing_id,
         args,
         visibility,
         lobby,
-        &server.server_id,
+        server_id: &server.server_id,
         policy,
         private_invite_count,
         allowlist_enabled,
         ban_rule_count,
-        &multiplayer.sha256,
-        &moderation.sha256,
-        &social.sha256,
-    )?;
+        multiplayer_sha256: &multiplayer.sha256,
+        moderation_sha256: &moderation.sha256,
+        social_sha256: &social.sha256,
+    })?;
     state.listings.push(listing.clone());
     Ok(json!({ "server_listing": listing }))
 }
@@ -246,20 +246,38 @@ pub(super) fn query_listings(
     Ok(json!({ "server_browser_query": query }))
 }
 
-fn listing_from_sources(
-    listing_id: &str,
-    args: &ServerBrowserArgs,
+struct ListingFromSourcesArgs<'a> {
+    listing_id: &'a str,
+    args: &'a ServerBrowserArgs,
     visibility: ServerVisibility,
-    lobby: &MultiplayerLobbyRecord,
-    server_id: &str,
-    policy: &RoleplayPolicyRecord,
+    lobby: &'a MultiplayerLobbyRecord,
+    server_id: &'a str,
+    policy: &'a RoleplayPolicyRecord,
     private_invite_count: usize,
     allowlist_enabled: bool,
     ban_rule_count: usize,
-    multiplayer_sha256: &str,
-    moderation_sha256: &str,
-    social_sha256: &str,
+    multiplayer_sha256: &'a str,
+    moderation_sha256: &'a str,
+    social_sha256: &'a str,
+}
+
+fn listing_from_sources(
+    args: ListingFromSourcesArgs<'_>,
 ) -> Result<ServerBrowserListingRecord, EngineError> {
+    let ListingFromSourcesArgs {
+        listing_id,
+        args,
+        visibility,
+        lobby,
+        server_id,
+        policy,
+        private_invite_count,
+        allowlist_enabled,
+        ban_rule_count,
+        multiplayer_sha256,
+        moderation_sha256,
+        social_sha256,
+    } = args;
     let current_players = lobby.member_ids.len();
     let open_slots = lobby.max_players.saturating_sub(current_players);
     let public_connect_string = match visibility {

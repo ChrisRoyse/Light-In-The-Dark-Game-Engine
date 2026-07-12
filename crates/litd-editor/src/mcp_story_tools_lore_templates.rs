@@ -26,6 +26,10 @@ pub use store::{
 };
 use support::{generated_entry_count, symbol_prefix, template_kind_name, validate_args};
 
+#[path = "mcp_story_tools_lore_templates_args.rs"]
+mod mcp_story_tools_lore_templates_args;
+use mcp_story_tools_lore_templates_args::*;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LoreTemplateWardDecision {
     pub passed: bool,
@@ -89,17 +93,17 @@ pub(super) fn generate_lore_templates_tool(
         "Calyx Aster story state {} sha256 {} -> {}",
         state_after.path, state_sha256_before, state_after.sha256
     );
-    let template_ledger = store::build_ledger(
-        args.template_ledger_id.clone(),
-        args.request_id.clone(),
-        args.requested_by.clone(),
+    let template_ledger = store::build_ledger(store::TemplatesLedgerArgs {
+        ledger_id: args.template_ledger_id.clone(),
+        request_id: args.request_id.clone(),
+        requested_by: args.requested_by.clone(),
         source_of_truth,
         state_sha256_before,
-        state_after.sha256.clone(),
-        args.ward_policy.clone(),
+        state_sha256_after: state_after.sha256.clone(),
+        ward_policy: args.ward_policy.clone(),
         generated_link_count,
         results,
-    )?;
+    })?;
     let template_readback =
         store::write_lore_template_ledger(&args.template_ledger_path, template_ledger)?;
     let affected_ids = generated
@@ -199,17 +203,17 @@ fn pantheon_entries(
             let domain = domains[(template.seed as usize + index) % domains.len()];
             let title = format!("{name}, Warden of {domain}");
             let suffix = format!("deity_{index}_{}", slug(&name));
-            entry(
-                template,
-                ward,
-                suffix,
-                LoreEntryKind::Deity,
-                title,
-                format!("Original pantheon deity of {domain} shaped by {}.", template.theme),
-                format!("## {name}\n{name} is an original deity from the {} pantheon. Shrines keep {domain} vows, festivals, taboos, and story hooks ready for remixing into quests.", template.theme),
-                index,
-                Vec::new(),
-            )
+            entry(EntryArgs {
+        template,
+        ward,
+        suffix,
+        kind: LoreEntryKind::Deity,
+        title,
+        summary: format!("Original pantheon deity of {domain} shaped by {}.", template.theme),
+        body_rich_text: format!("## {name}\n{name} is an original deity from the {} pantheon. Shrines keep {domain} vows, festivals, taboos, and story hooks ready for remixing into quests.", template.theme),
+        ordinal: index,
+        timeline_markers: Vec::new(),
+    })
         })
         .collect()
 }
@@ -222,17 +226,17 @@ fn cabal_entries(template: &LoreTemplateRequest, ward: &LoreTemplateWardPolicy) 
             let tactic = tactics[(template.seed as usize + index) % tactics.len()];
             let title = format!("The {name} Cabal");
             let suffix = format!("cabal_{index}_{}", slug(&name));
-            entry(
-                template,
-                ward,
-                suffix,
-                LoreEntryKind::Cabal,
-                title,
-                format!("Original rival cabal using {tactic} in {}.", template.theme),
-                format!("## The {name} Cabal\nThe cabal contests {} through {tactic}, hidden patrons, public masks, and betrayal hooks a creator can reassign during remix.", template.theme),
-                index,
-                Vec::new(),
-            )
+            entry(EntryArgs {
+        template,
+        ward,
+        suffix,
+        kind: LoreEntryKind::Cabal,
+        title,
+        summary: format!("Original rival cabal using {tactic} in {}.", template.theme),
+        body_rich_text: format!("## The {name} Cabal\nThe cabal contests {} through {tactic}, hidden patrons, public masks, and betrayal hooks a creator can reassign during remix.", template.theme),
+        ordinal: index,
+        timeline_markers: Vec::new(),
+    })
         })
         .collect()
 }
@@ -253,33 +257,34 @@ fn history_entry(
         order: ((template.seed + offset as u64) % 10_000) as i32,
         description: format!("{title_prefix} timeline marker for {}", template.theme),
     };
-    entry(
+    entry(EntryArgs {
         template,
         ward,
-        suffix.to_string(),
-        LoreEntryKind::History,
+        suffix: suffix.to_string(),
+        kind: LoreEntryKind::History,
         title,
-        format!("Original {title_prefix} timeline for {}.", template.theme),
-        format!(
+        summary: format!("Original {title_prefix} timeline for {}.", template.theme),
+        body_rich_text: format!(
             "## {title_prefix}\n{name} gives {} a mythic origin, unresolved cost, surviving rite, and playable contradiction for future canon checks.",
             template.theme
         ),
-        offset,
-        vec![marker],
-    )
+        ordinal: offset,
+        timeline_markers: vec![marker],
+    })
 }
 
-fn entry(
-    template: &LoreTemplateRequest,
-    ward: &LoreTemplateWardPolicy,
-    suffix: String,
-    kind: LoreEntryKind,
-    title: String,
-    summary: String,
-    body_rich_text: String,
-    ordinal: usize,
-    timeline_markers: Vec<LoreTimelineMarker>,
-) -> LoreEntry {
+fn entry(args: EntryArgs<'_>) -> LoreEntry {
+    let EntryArgs {
+        template,
+        ward,
+        suffix,
+        kind,
+        title,
+        summary,
+        body_rich_text,
+        ordinal,
+        timeline_markers,
+    } = args;
     let mut metadata = BTreeMap::new();
     metadata.insert(
         "generated_by".to_string(),

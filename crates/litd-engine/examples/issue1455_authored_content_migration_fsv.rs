@@ -297,16 +297,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 fn infernal_deeps_records() -> Result<Vec<EngineContentRecord>, Box<dyn std::error::Error>> {
     let package = InfernalDeepsPackagePolicy::ashen_reach_defaults();
-    let readback = derive_infernal_deeps_package(
-        &package,
-        &ashen_reach_infernal_access_policy(),
-        &ashen_reach_infernal_attrition_policy(),
-        &ashen_reach_infernal_zone_policy(),
-        &InfernalBossAgentPolicy::ashen_reach_defaults(),
-        &InfernalRelicVaultPolicy::ashen_reach_defaults(),
-        &WitheringRaidPathPolicy::ashen_reach_defaults(),
-        &ashen_reach_undeath_policy(),
-    )?;
+    let readback = derive_infernal_deeps_package(DeriveInfernalDeepsPackageArgs {
+        package: &package,
+        access: &ashen_reach_infernal_access_policy(),
+        attrition: &ashen_reach_infernal_attrition_policy(),
+        zones: &ashen_reach_infernal_zone_policy(),
+        bosses: &InfernalBossAgentPolicy::ashen_reach_defaults(),
+        relics: &InfernalRelicVaultPolicy::ashen_reach_defaults(),
+        withering: &WitheringRaidPathPolicy::ashen_reach_defaults(),
+        undeath: &ashen_reach_undeath_policy(),
+    })?;
     Ok(infernal_deeps_content_records(&package, &readback)?)
 }
 

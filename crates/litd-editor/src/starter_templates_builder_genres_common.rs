@@ -56,7 +56,16 @@ pub(super) fn hero(
     damage: &str,
     period: &str,
 ) -> EditorObject {
-    combat_unit(id, "hero", owner, x, z, hp, damage, period)
+    combat_unit(CombatUnitArgs {
+        id,
+        role: "hero",
+        owner,
+        x,
+        z,
+        hp,
+        damage,
+        period,
+    })
 }
 
 pub(super) fn monster(
@@ -68,7 +77,16 @@ pub(super) fn monster(
     damage: &str,
     period: &str,
 ) -> EditorObject {
-    combat_unit(id, "monster", owner, x, z, hp, damage, period)
+    combat_unit(CombatUnitArgs {
+        id,
+        role: "monster",
+        owner,
+        x,
+        z,
+        hp,
+        damage,
+        period,
+    })
 }
 
 pub(super) fn boss(
@@ -80,7 +98,16 @@ pub(super) fn boss(
     damage: &str,
     period: &str,
 ) -> EditorObject {
-    combat_unit(id, "boss", owner, x, z, hp, damage, period)
+    combat_unit(CombatUnitArgs {
+        id,
+        role: "boss",
+        owner,
+        x,
+        z,
+        hp,
+        damage,
+        period,
+    })
 }
 
 pub(super) fn graphs(prefix: &str, unit_down_id: &str, spawn_region: &str) -> Vec<EcaGraph> {
@@ -159,16 +186,28 @@ pub(super) fn tips(
     ]
 }
 
-fn combat_unit(
-    id: &str,
-    role: &str,
-    owner: &str,
+struct CombatUnitArgs<'a> {
+    id: &'a str,
+    role: &'a str,
+    owner: &'a str,
     x: f32,
     z: f32,
-    hp: &str,
-    damage: &str,
-    period: &str,
-) -> EditorObject {
+    hp: &'a str,
+    damage: &'a str,
+    period: &'a str,
+}
+
+fn combat_unit(args: CombatUnitArgs<'_>) -> EditorObject {
+    let CombatUnitArgs {
+        id,
+        role,
+        owner,
+        x,
+        z,
+        hp,
+        damage,
+        period,
+    } = args;
     unit(
         id,
         role,

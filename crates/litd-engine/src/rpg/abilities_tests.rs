@@ -129,7 +129,7 @@ fn issue961_ability_catalog_persists_as_authored_calyx_content() {
         .unwrap();
     assert_eq!(chain.payload["surface_kind"], "ability_definition");
     assert_eq!(chain.payload["kind"], "spell");
-    assert!(chain.payload["costs"].as_array().unwrap().len() > 0);
+    assert!(!chain.payload["costs"].as_array().unwrap().is_empty());
     assert_eq!(chain.payload["built_in_map_required"], false);
     assert_eq!(chain.payload["grants_map_or_minimap"], false);
     assert_eq!(chain.payload["grants_gps_markers"], false);

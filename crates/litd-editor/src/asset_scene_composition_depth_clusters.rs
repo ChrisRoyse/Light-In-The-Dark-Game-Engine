@@ -233,17 +233,17 @@ const fn skyline_tower(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> DepthClusterPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "ruin_skyline_tower",
+        map_kind: "ruin_skyline_tower",
         map_radius,
-        [0.11, 0.13, 0.19, 0.0],
-    )
+        color_tint: [0.11, 0.13, 0.19, 0.0],
+    })
 }
 
 const fn skyline_wall(
@@ -255,17 +255,17 @@ const fn skyline_wall(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> DepthClusterPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "ruin_skyline_wall",
+        map_kind: "ruin_skyline_wall",
         map_radius,
-        [0.10, 0.12, 0.18, 0.0],
-    )
+        color_tint: [0.10, 0.12, 0.18, 0.0],
+    })
 }
 
 const fn skyline_banner(
@@ -277,17 +277,17 @@ const fn skyline_banner(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> DepthClusterPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "ruin_skyline_banner",
+        map_kind: "ruin_skyline_banner",
         map_radius,
-        [0.27, 0.09, 0.08, 0.0],
-    )
+        color_tint: [0.27, 0.09, 0.08, 0.0],
+    })
 }
 
 const fn graveyard_anchor(
@@ -299,17 +299,17 @@ const fn graveyard_anchor(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> DepthClusterPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "graveyard_anchor",
+        map_kind: "graveyard_anchor",
         map_radius,
-        [0.19, 0.18, 0.20, 0.0],
-    )
+        color_tint: [0.19, 0.18, 0.20, 0.0],
+    })
 }
 
 const fn graveyard_fence(
@@ -321,17 +321,17 @@ const fn graveyard_fence(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> DepthClusterPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "graveyard_fence",
+        map_kind: "graveyard_fence",
         map_radius,
-        [0.14, 0.12, 0.11, 0.0],
-    )
+        color_tint: [0.14, 0.12, 0.11, 0.0],
+    })
 }
 
 const fn dead_tree(
@@ -343,17 +343,17 @@ const fn dead_tree(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> DepthClusterPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "dead_tree",
+        map_kind: "dead_tree",
         map_radius,
-        [0.12, 0.10, 0.09, 0.0],
-    )
+        color_tint: [0.12, 0.10, 0.09, 0.0],
+    })
 }
 
 const fn graveyard_fire(
@@ -365,20 +365,20 @@ const fn graveyard_fire(
     yaw_degrees: f32,
     map_radius: f32,
 ) -> DepthClusterPlacement {
-    placement(
+    placement(PlacementArgs {
         relative_path,
         x,
         y,
         z,
         scale,
         yaw_degrees,
-        "graveyard_fire",
+        map_kind: "graveyard_fire",
         map_radius,
-        [1.35, 0.60, 0.24, 2.15],
-    )
+        color_tint: [1.35, 0.60, 0.24, 2.15],
+    })
 }
 
-const fn placement(
+struct PlacementArgs {
     relative_path: &'static str,
     x: f32,
     y: f32,
@@ -388,7 +388,20 @@ const fn placement(
     map_kind: &'static str,
     map_radius: f32,
     color_tint: [f32; 4],
-) -> DepthClusterPlacement {
+}
+
+const fn placement(args: PlacementArgs) -> DepthClusterPlacement {
+    let PlacementArgs {
+        relative_path,
+        x,
+        y,
+        z,
+        scale,
+        yaw_degrees,
+        map_kind,
+        map_radius,
+        color_tint,
+    } = args;
     DepthClusterPlacement {
         relative_path,
         translation: [x, y, z],

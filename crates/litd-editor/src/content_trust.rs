@@ -238,13 +238,14 @@ pub fn validate_content_trust_decision(decision: &ContentTrustDecision) -> Resul
     {
         return invalid_trust("decision", "required trust decision fields are missing");
     }
-    if decision.status == ContentTrustStatus::Refused && decision.code.ends_with("MISSING") {
-        if decision.missing_consent_scopes.is_empty() {
-            return invalid_trust(
-                "decision.consent",
-                "missing-consent refusal must list missing scopes",
-            );
-        }
+    if decision.status == ContentTrustStatus::Refused
+        && decision.code.ends_with("MISSING")
+        && decision.missing_consent_scopes.is_empty()
+    {
+        return invalid_trust(
+            "decision.consent",
+            "missing-consent refusal must list missing scopes",
+        );
     }
     if decision.status == ContentTrustStatus::Escalated && decision.escalation.is_none() {
         return invalid_trust(

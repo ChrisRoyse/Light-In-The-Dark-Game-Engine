@@ -21,16 +21,16 @@ pub(super) fn finish_mutation(
     affected_ids: Vec<String>,
     result: Value,
 ) -> Result<McpHarnessToolCallReadback, EngineError> {
-    finish_mutation_with_transcript_and_feedback(
+    finish_mutation_with_transcript_and_feedback(FinishMutationArgs {
         route,
         context,
         state,
         summary,
         affected_ids,
         result,
-        Vec::new(),
-        Vec::new(),
-    )
+        transcript_turns: Vec::new(),
+        feedback: Vec::new(),
+    })
 }
 
 pub(super) fn finish_mutation_with_feedback(
@@ -42,28 +42,42 @@ pub(super) fn finish_mutation_with_feedback(
     result: Value,
     feedback: Vec<HarnessFeedbackRecord>,
 ) -> Result<McpHarnessToolCallReadback, EngineError> {
-    finish_mutation_with_transcript_and_feedback(
+    finish_mutation_with_transcript_and_feedback(FinishMutationArgs {
         route,
         context,
         state,
         summary,
         affected_ids,
         result,
-        Vec::new(),
+        transcript_turns: Vec::new(),
         feedback,
-    )
+    })
+}
+
+pub(crate) struct FinishMutationArgs<'a> {
+    pub(crate) route: McpDomainTool,
+    pub(crate) context: HarnessMutationContext,
+    pub(crate) state: McpHarnessState,
+    pub(crate) summary: &'a str,
+    pub(crate) affected_ids: Vec<String>,
+    pub(crate) result: Value,
+    pub(crate) transcript_turns: Vec<HarnessPevTranscriptTurn>,
+    pub(crate) feedback: Vec<HarnessFeedbackRecord>,
 }
 
 pub(super) fn finish_mutation_with_transcript_and_feedback(
-    route: McpDomainTool,
-    context: HarnessMutationContext,
-    mut state: McpHarnessState,
-    summary: &str,
-    affected_ids: Vec<String>,
-    result: Value,
-    transcript_turns: Vec<HarnessPevTranscriptTurn>,
-    feedback: Vec<HarnessFeedbackRecord>,
+    args: FinishMutationArgs<'_>,
 ) -> Result<McpHarnessToolCallReadback, EngineError> {
+    let FinishMutationArgs {
+        route,
+        context,
+        mut state,
+        summary,
+        affected_ids,
+        result,
+        transcript_turns,
+        feedback,
+    } = args;
     validate_context(&context)?;
     state.update_count = state.update_count.saturating_add(1);
     let event = HarnessEventRecord {

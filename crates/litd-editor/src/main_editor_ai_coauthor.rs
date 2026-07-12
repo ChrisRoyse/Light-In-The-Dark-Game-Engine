@@ -36,6 +36,10 @@ use main_editor_ai_coauthor_support::{
     authoring_assay, authoring_corpus, capability_route, default_prompt, object_for_proposal, ward,
 };
 
+#[path = "main_editor_ai_coauthor_args.rs"]
+mod main_editor_ai_coauthor_args;
+use main_editor_ai_coauthor_args::*;
+
 const AI_STATE_SCHEMA_VERSION: u32 = 1;
 const AI_STATE_RECORD_KIND: &str = "litd.editor.ai_coauthor_state";
 const AI_STATE_ENV: &str = "LITD_EDITOR_AI_COAUTHOR_STATE";
@@ -101,16 +105,16 @@ impl AiCoAuthorRuntime {
             let record = parse_state(&readback.bytes)?;
             validate_state_record(&record, &operation_id, &readback_tool)?;
             verify_json_mirror_if_present(&state_path, &readback.bytes)?;
-            return Ok(Self::from_record(
+            return Ok(Self::from_record(FromRecordArgs {
                 state_path,
                 aster_dir,
                 record,
-                true,
-                0,
+                loaded_from_aster: true,
+                save_count: 0,
                 readback,
                 calyx_probe,
                 calyx_probe_cache,
-            ));
+            }));
         }
         if state_path.exists() {
             return invalid_ai(
@@ -146,16 +150,17 @@ impl AiCoAuthorRuntime {
         Ok(runtime)
     }
 
-    fn from_record(
-        state_path: PathBuf,
-        aster_dir: PathBuf,
-        record: AiCoAuthorStateFile,
-        loaded_from_aster: bool,
-        save_count: u32,
-        readback: AsterReadback,
-        calyx_probe: CalyxAvailabilityProbe,
-        calyx_probe_cache: CalyxProbeCache,
-    ) -> Self {
+    fn from_record(args: FromRecordArgs) -> Self {
+        let FromRecordArgs {
+            state_path,
+            aster_dir,
+            record,
+            loaded_from_aster,
+            save_count,
+            readback,
+            calyx_probe,
+            calyx_probe_cache,
+        } = args;
         Self {
             state_path,
             aster_dir,
@@ -491,13 +496,6 @@ impl AiCoAuthorRuntime {
     fn require_calyx_feature(&mut self) -> Result<(), EngineError> {
         self.calyx_probe_cache.refresh_blocking(&self.calyx_probe)?;
         self.calyx_probe_cache.panel().require_enabled()
-    }
-}
-
-fn ai_error(field: impl Into<String>, reason: impl std::fmt::Display) -> EngineError {
-    EngineError::UiRenderInvalidConfig {
-        field: format!("editor.ai_coauthor.{}", field.into()),
-        reason: reason.to_string(),
     }
 }
 

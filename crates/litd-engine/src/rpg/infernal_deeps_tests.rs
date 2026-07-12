@@ -3,11 +3,11 @@ use crate::{
     calyx_content::{EngineCalyxContentStore, EngineContentKind},
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
-        InfernalAccessPolicy, InfernalAttritionPolicy, InfernalBossAgentPolicy,
-        InfernalDeepsPackagePolicy, InfernalRelicVaultPolicy, InfernalZonePolicy, UndeathPolicy,
-        WitheringRaidPathPolicy, derive_infernal_deeps_package, infernal_deeps_content_records,
-        persist_and_lower_rpg_authored_content, validate_infernal_deeps_package_policy,
-        validate_rpg_authored_content_records,
+        DeriveInfernalDeepsPackageArgs, InfernalAccessPolicy, InfernalAttritionPolicy,
+        InfernalBossAgentPolicy, InfernalDeepsPackagePolicy, InfernalRelicVaultPolicy,
+        InfernalZonePolicy, UndeathPolicy, WitheringRaidPathPolicy, derive_infernal_deeps_package,
+        infernal_deeps_content_records, persist_and_lower_rpg_authored_content,
+        validate_infernal_deeps_package_policy, validate_rpg_authored_content_records,
     },
     rpg_infernal_access_test_fixture::ashen_reach_infernal_access_policy,
     rpg_infernal_attrition_test_fixture::ashen_reach_infernal_attrition_policy,
@@ -18,9 +18,16 @@ use crate::{
 #[test]
 fn issue1063_aggregate_covers_infernal_deeps_parent_contract() {
     let (package, access, attrition, zones, bosses, relics, withering, undeath) = policies();
-    let readback = derive_infernal_deeps_package(
-        &package, &access, &attrition, &zones, &bosses, &relics, &withering, &undeath,
-    )
+    let readback = derive_infernal_deeps_package(DeriveInfernalDeepsPackageArgs {
+        package: &package,
+        access: &access,
+        attrition: &attrition,
+        zones: &zones,
+        bosses: &bosses,
+        relics: &relics,
+        withering: &withering,
+        undeath: &undeath,
+    })
     .unwrap();
 
     assert_eq!(readback.source_issue, 1063);
@@ -52,9 +59,16 @@ fn issue1063_aggregate_covers_infernal_deeps_parent_contract() {
 #[test]
 fn issue1063_persists_parent_package_as_calyx_content() {
     let (package, access, attrition, zones, bosses, relics, withering, undeath) = policies();
-    let readback = derive_infernal_deeps_package(
-        &package, &access, &attrition, &zones, &bosses, &relics, &withering, &undeath,
-    )
+    let readback = derive_infernal_deeps_package(DeriveInfernalDeepsPackageArgs {
+        package: &package,
+        access: &access,
+        attrition: &attrition,
+        zones: &zones,
+        bosses: &bosses,
+        relics: &relics,
+        withering: &withering,
+        undeath: &undeath,
+    })
     .unwrap();
     let records = infernal_deeps_content_records(&package, &readback).unwrap();
     let validation = validate_rpg_authored_content_records(&records).unwrap();
@@ -82,10 +96,7 @@ fn issue1063_persists_parent_package_as_calyx_content() {
             .starts_with("editor://rpg/ashen_reach/infernal_deeps/")
             && row.lowered_field_count > 0
     }));
-    assert!(
-        rows.iter()
-            .all(|row| !row.payload.get("readback").is_some())
-    );
+    assert!(rows.iter().all(|row| row.payload.get("readback").is_none()));
     let parent = rows
         .iter()
         .find(|row| row.id == "server.ashen_reach.infernal_deeps.package")
@@ -125,36 +136,64 @@ fn issue1063_rejects_parent_and_child_contract_drift() {
     let (package, mut access, attrition, zones, bosses, relics, withering, undeath) = policies();
     access.no_recall_inside = false;
     assert_code(
-        derive_infernal_deeps_package(
-            &package, &access, &attrition, &zones, &bosses, &relics, &withering, &undeath,
-        ),
+        derive_infernal_deeps_package(DeriveInfernalDeepsPackageArgs {
+            package: &package,
+            access: &access,
+            attrition: &attrition,
+            zones: &zones,
+            bosses: &bosses,
+            relics: &relics,
+            withering: &withering,
+            undeath: &undeath,
+        }),
         "LITD-RPG-STATS-INVALID-CONFIG",
     );
 
     let (package, access, attrition, mut zones, bosses, relics, withering, undeath) = policies();
     zones.built_in_map_required = true;
     assert_code(
-        derive_infernal_deeps_package(
-            &package, &access, &attrition, &zones, &bosses, &relics, &withering, &undeath,
-        ),
+        derive_infernal_deeps_package(DeriveInfernalDeepsPackageArgs {
+            package: &package,
+            access: &access,
+            attrition: &attrition,
+            zones: &zones,
+            bosses: &bosses,
+            relics: &relics,
+            withering: &withering,
+            undeath: &undeath,
+        }),
         "LITD-RPG-STATS-INVALID-CONFIG",
     );
 
     let (package, access, attrition, zones, bosses, mut relics, withering, undeath) = policies();
     relics.item_set[0].grants_map_or_minimap = true;
     assert_code(
-        derive_infernal_deeps_package(
-            &package, &access, &attrition, &zones, &bosses, &relics, &withering, &undeath,
-        ),
+        derive_infernal_deeps_package(DeriveInfernalDeepsPackageArgs {
+            package: &package,
+            access: &access,
+            attrition: &attrition,
+            zones: &zones,
+            bosses: &bosses,
+            relics: &relics,
+            withering: &withering,
+            undeath: &undeath,
+        }),
         "LITD-RPG-STATS-INVALID-CONFIG",
     );
 
     let (package, access, attrition, zones, bosses, relics, mut withering, undeath) = policies();
     withering.questline.revealed_by_default_ui = true;
     assert_code(
-        derive_infernal_deeps_package(
-            &package, &access, &attrition, &zones, &bosses, &relics, &withering, &undeath,
-        ),
+        derive_infernal_deeps_package(DeriveInfernalDeepsPackageArgs {
+            package: &package,
+            access: &access,
+            attrition: &attrition,
+            zones: &zones,
+            bosses: &bosses,
+            relics: &relics,
+            withering: &withering,
+            undeath: &undeath,
+        }),
         "LITD-RPG-STATS-INVALID-CONFIG",
     );
 }

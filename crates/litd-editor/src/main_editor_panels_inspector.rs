@@ -245,28 +245,26 @@ fn foliage_brush_buttons(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime) {
         if ui
             .add_sized([button_width, 24.0], egui::Button::new("Add Foliage"))
             .clicked()
+            && let Err(err) = runtime.add_foliage_density_brush()
         {
-            if let Err(err) = runtime.add_foliage_density_brush() {
-                tracing::error!(error = %err, "foliage density brush add failed");
-                runtime.record_command_error(
-                    "editor.foliage.add_brush",
-                    "panel",
-                    format_args!("{err}"),
-                );
-            }
+            tracing::error!(error = %err, "foliage density brush add failed");
+            runtime.record_command_error(
+                "editor.foliage.add_brush",
+                "panel",
+                format_args!("{err}"),
+            );
         }
         if ui
             .add_sized([button_width, 24.0], egui::Button::new("Erase"))
             .clicked()
+            && let Err(err) = runtime.erase_foliage_density_brush()
         {
-            if let Err(err) = runtime.erase_foliage_density_brush() {
-                tracing::error!(error = %err, "foliage density brush erase failed");
-                runtime.record_command_error(
-                    "editor.foliage.erase_brush",
-                    "panel",
-                    format_args!("{err}"),
-                );
-            }
+            tracing::error!(error = %err, "foliage density brush erase failed");
+            runtime.record_command_error(
+                "editor.foliage.erase_brush",
+                "panel",
+                format_args!("{err}"),
+            );
         }
     });
 }

@@ -1,6 +1,9 @@
 use crate::math::Vec3;
 
-use super::{EditorWorldSceneBuffers, EditorWorldTextureData, EditorWorldVertex};
+use super::{
+    EditorWorldSceneBuffers, EditorWorldSceneBuffersNewArgs, EditorWorldTextureData,
+    EditorWorldVertex,
+};
 
 struct MeshBuilder {
     vertices: Vec<EditorWorldVertex>,
@@ -18,21 +21,21 @@ impl MeshBuilder {
     }
 
     fn finish(self) -> EditorWorldSceneBuffers {
-        EditorWorldSceneBuffers::new(
-            "ed11_reference_ruined_island_mesh_scene",
-            "procedural.ed11_reference",
-            "crates/litd-engine/src/render/editor_world_reference_scene.rs",
-            0,
-            4,
-            3,
-            3,
-            self.vertices,
-            self.indices,
-            self.mesh_primitives,
-            reference_base_color_texture(),
-            reference_normal_texture(),
-            reference_metallic_roughness_texture(),
-        )
+        EditorWorldSceneBuffers::new(EditorWorldSceneBuffersNewArgs {
+            scene_name: "ed11_reference_ruined_island_mesh_scene",
+            source_id: "procedural.ed11_reference",
+            source_path: "crates/litd-engine/src/render/editor_world_reference_scene.rs",
+            dependency_count: 0,
+            material_count: 4,
+            texture_count: 3,
+            image_count: 3,
+            vertices: self.vertices,
+            indices: self.indices,
+            mesh_primitives: self.mesh_primitives,
+            base_color_texture: reference_base_color_texture(),
+            normal_texture: reference_normal_texture(),
+            metallic_roughness_texture: reference_metallic_roughness_texture(),
+        })
         .expect("hard-coded reference editor world scene must be valid")
     }
 

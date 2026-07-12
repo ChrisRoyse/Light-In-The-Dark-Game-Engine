@@ -103,7 +103,7 @@ impl AssetLodProduct {
             || !is_sha256_hex(&self.source_sha256)
             || self.source_vertex_count == 0
             || self.source_index_count == 0
-            || self.source_index_count % 3 != 0
+            || !self.source_index_count.is_multiple_of(3)
             || self.source_triangle_count != self.source_index_count / 3
             || self.source_mesh_primitives == 0
             || self.levels.is_empty()
@@ -128,10 +128,10 @@ fn validate_level_metadata(
         || level.target_index_ratio <= 0.0
         || level.target_index_ratio > 1.0
         || level.target_index_count == 0
-        || level.target_index_count % 3 != 0
+        || !level.target_index_count.is_multiple_of(3)
         || level.target_index_count > product.source_index_count
         || level.output_index_count == 0
-        || level.output_index_count % 3 != 0
+        || !level.output_index_count.is_multiple_of(3)
         || level.output_index_count > product.source_index_count
         || level.output_index_count > level.target_index_count
         || level.output_triangle_count != level.output_index_count / 3

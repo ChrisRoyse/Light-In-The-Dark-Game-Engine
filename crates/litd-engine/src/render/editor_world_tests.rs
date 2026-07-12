@@ -73,21 +73,21 @@ fn reference_scene_is_real_indexed_geometry() {
 
 #[test]
 fn blank_scene_allows_zero_authored_geometry() {
-    let scene = EditorWorldSceneBuffers::new(
-        "blank_world.authoring_test",
-        "litd.test.blank_world",
-        "generated://test/blank-world",
-        0,
-        0,
-        0,
-        0,
-        Vec::new(),
-        Vec::new(),
-        0,
-        test_texture("base"),
-        test_texture("normal"),
-        test_texture("metallic-roughness"),
-    )
+    let scene = EditorWorldSceneBuffers::new(EditorWorldSceneBuffersNewArgs {
+        scene_name: "blank_world.authoring_test",
+        source_id: "litd.test.blank_world",
+        source_path: "generated://test/blank-world",
+        dependency_count: 0,
+        material_count: 0,
+        texture_count: 0,
+        image_count: 0,
+        vertices: Vec::new(),
+        indices: Vec::new(),
+        mesh_primitives: 0,
+        base_color_texture: test_texture("base"),
+        normal_texture: test_texture("normal"),
+        metallic_roughness_texture: test_texture("metallic-roughness"),
+    })
     .unwrap();
 
     let metrics = scene.metrics().unwrap();
@@ -108,21 +108,21 @@ fn partial_blank_scene_buffers_fail_loud() {
         [1.0, 1.0, 1.0, 0.0],
         [0.0, 0.8, 1.0, 0.0],
     );
-    let error = match EditorWorldSceneBuffers::new(
-        "broken_blank_world",
-        "litd.test.broken_blank_world",
-        "generated://test/broken-blank-world",
-        0,
-        0,
-        0,
-        0,
-        vec![vertex],
-        Vec::new(),
-        1,
-        test_texture("base"),
-        test_texture("normal"),
-        test_texture("metallic-roughness"),
-    ) {
+    let error = match EditorWorldSceneBuffers::new(EditorWorldSceneBuffersNewArgs {
+        scene_name: "broken_blank_world",
+        source_id: "litd.test.broken_blank_world",
+        source_path: "generated://test/broken-blank-world",
+        dependency_count: 0,
+        material_count: 0,
+        texture_count: 0,
+        image_count: 0,
+        vertices: vec![vertex],
+        indices: Vec::new(),
+        mesh_primitives: 1,
+        base_color_texture: test_texture("base"),
+        normal_texture: test_texture("normal"),
+        metallic_roughness_texture: test_texture("metallic-roughness"),
+    }) {
         Ok(_) => panic!("expected partial blank scene buffers to fail"),
         Err(error) => error,
     };
@@ -290,21 +290,23 @@ fn scene_plus_instanced_foliage_effective_budget_fails_before_gpu_allocation() {
     .unwrap();
 
     let error = match EditorWorldSceneBuffers::new_with_layers_and_foliage(
-        "over_budget_world",
-        "litd.test.over_budget_world",
-        "generated://test/over-budget-world",
-        0,
-        0,
-        0,
-        0,
-        vec![test_vertex()],
-        base_indices,
-        Vec::new(),
-        foliage,
-        1,
-        test_texture("base"),
-        test_texture("normal"),
-        test_texture("metallic-roughness"),
+        EditorWorldSceneBuffersFullArgs {
+            scene_name: "over_budget_world",
+            source_id: "litd.test.over_budget_world",
+            source_path: "generated://test/over-budget-world",
+            dependency_count: 0,
+            material_count: 0,
+            texture_count: 0,
+            image_count: 0,
+            vertices: vec![test_vertex()],
+            indices: base_indices,
+            layers: Vec::new(),
+            foliage,
+            mesh_primitives: 1,
+            base_color_texture: test_texture("base"),
+            normal_texture: test_texture("normal"),
+            metallic_roughness_texture: test_texture("metallic-roughness"),
+        },
     ) {
         Ok(_) => panic!("expected combined scene and foliage budget to fail"),
         Err(error) => error,
@@ -346,29 +348,30 @@ fn editor_world_evidence_reports_background_atmosphere_contract() {
 
 #[test]
 fn scene_layer_validation_rejects_non_triangle_aligned_ranges() {
-    let error = match EditorWorldSceneBuffers::new_with_layers(
-        "layered_world",
-        "litd.test.layered_world",
-        "generated://test/layered-world",
-        0,
-        0,
-        0,
-        0,
-        vec![test_vertex(); 4],
-        vec![0, 1, 2, 0, 2, 3],
-        vec![EditorWorldSceneLayer::new(
-            EditorWorldSceneLayerKind::Foliage,
-            1,
-            3,
-        )],
-        1,
-        test_texture("base"),
-        test_texture("normal"),
-        test_texture("metallic-roughness"),
-    ) {
-        Ok(_) => panic!("expected misaligned foliage layer range to fail"),
-        Err(error) => error,
-    };
+    let error =
+        match EditorWorldSceneBuffers::new_with_layers(EditorWorldSceneBuffersWithLayersArgs {
+            scene_name: "layered_world",
+            source_id: "litd.test.layered_world",
+            source_path: "generated://test/layered-world",
+            dependency_count: 0,
+            material_count: 0,
+            texture_count: 0,
+            image_count: 0,
+            vertices: vec![test_vertex(); 4],
+            indices: vec![0, 1, 2, 0, 2, 3],
+            layers: vec![EditorWorldSceneLayer::new(
+                EditorWorldSceneLayerKind::Foliage,
+                1,
+                3,
+            )],
+            mesh_primitives: 1,
+            base_color_texture: test_texture("base"),
+            normal_texture: test_texture("normal"),
+            metallic_roughness_texture: test_texture("metallic-roughness"),
+        }) {
+            Ok(_) => panic!("expected misaligned foliage layer range to fail"),
+            Err(error) => error,
+        };
 
     match error {
         EngineError::EditorWorldRendererInvalidConfig { field, reason } => {
@@ -392,9 +395,11 @@ fn foliage_visibility_complements_scene_index_ranges() {
         &layers,
         EditorWorldLayerVisibility::default(),
     );
-    let mut hidden_layers = EditorWorldLayerVisibility::default();
-    hidden_layers.terrain = false;
-    hidden_layers.foliage = false;
+    let hidden_layers = EditorWorldLayerVisibility {
+        terrain: false,
+        foliage: false,
+        ..Default::default()
+    };
     let hidden = editor_world_layers::visible_index_ranges(12, &layers, hidden_layers);
 
     assert_eq!(visible, vec![0..12]);

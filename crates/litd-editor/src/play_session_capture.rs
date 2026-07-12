@@ -173,17 +173,41 @@ pub struct PlaySessionCaptureLedger {
     pub readback: PlaySessionCaptureReadback,
 }
 
+pub struct PlaySessionCaptureRequestArgs<
+    T0: Into<String>,
+    T1: Into<String>,
+    T2: Into<String>,
+    T3: Into<String>,
+> {
+    pub ledger_id: T0,
+    pub session_id: T1,
+    pub actor_id: T2,
+    pub active_variant_id: T3,
+    pub camera_rig: PlayCameraRig,
+    pub run_ticks: u64,
+    pub checkpoint_tick: u64,
+    pub orders: Vec<SimOrder>,
+}
+
 impl PlaySessionCaptureRequest {
     pub fn new(
-        ledger_id: impl Into<String>,
-        session_id: impl Into<String>,
-        actor_id: impl Into<String>,
-        active_variant_id: impl Into<String>,
-        camera_rig: PlayCameraRig,
-        run_ticks: u64,
-        checkpoint_tick: u64,
-        orders: Vec<SimOrder>,
+        args: PlaySessionCaptureRequestArgs<
+            impl Into<String>,
+            impl Into<String>,
+            impl Into<String>,
+            impl Into<String>,
+        >,
     ) -> Self {
+        let PlaySessionCaptureRequestArgs {
+            ledger_id,
+            session_id,
+            actor_id,
+            active_variant_id,
+            camera_rig,
+            run_ticks,
+            checkpoint_tick,
+            orders,
+        } = args;
         Self {
             ledger_id: ledger_id.into(),
             session_id: session_id.into(),

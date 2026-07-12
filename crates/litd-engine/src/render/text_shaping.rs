@@ -245,7 +245,7 @@ pub fn verify_shaped_text_run_integrity(run: &ShapedTextRun) -> Result<(), Engin
     if run.resolved_direction == TextShapeDirection::Auto {
         return invalid_shape("text.direction", "resolved direction must be Ltr or Rtl");
     }
-    if (run.resolved_direction == TextShapeDirection::Ltr && run.base_level % 2 != 0)
+    if (run.resolved_direction == TextShapeDirection::Ltr && !run.base_level.is_multiple_of(2))
         || (run.resolved_direction == TextShapeDirection::Rtl && run.base_level % 2 != 1)
     {
         return invalid_shape(

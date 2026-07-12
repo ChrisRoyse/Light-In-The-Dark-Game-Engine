@@ -124,7 +124,7 @@ pub struct ForecastRecord {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "outcome", rename_all = "snake_case")]
 pub enum ForecastOutcome {
-    Predicted(ForecastPrediction),
+    Predicted(Box<ForecastPrediction>),
     Rejected(ForecastRejection),
 }
 

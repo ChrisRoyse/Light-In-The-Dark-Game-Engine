@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use calyx_assay::{
     AssayCacheKey, AssayStore, AssaySubject, EstimatorKind, MiEstimate, PowerCalibration, TrustTag,
@@ -196,7 +196,7 @@ fn request(action_id: &str) -> WhatIfPreviewRequest {
     }
 }
 
-fn open_service(root: &PathBuf) -> WhatIfPreviewService<FixedClock> {
+fn open_service(root: &Path) -> WhatIfPreviewService<FixedClock> {
     WhatIfPreviewService::open_with_clock(
         Config::for_vault(root.join("vault")),
         FixedClock::new(TEST_TS),

@@ -85,17 +85,17 @@ fn generate_import_asset(
         args.asset.clone(),
     );
     state.update_count += 1;
-    finish_asset_mutation(
+    finish_asset_mutation(FinishAssetMutationArgs {
         route,
-        &args.state_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "generated or imported content-addressed asset with provenance",
+        state_path: &args.state_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "generated or imported content-addressed asset with provenance",
         state,
-        vec![args.asset.asset_id],
-    )
+        affected_ids: vec![args.asset.asset_id],
+    })
 }
 
 fn rig_texture_animate(
@@ -118,17 +118,17 @@ fn rig_texture_animate(
         args.preparation.clone(),
     );
     state.update_count += 1;
-    finish_asset_mutation(
+    finish_asset_mutation(FinishAssetMutationArgs {
         route,
-        &args.state_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "rigged, textured, animated, and marked asset runtime-ready",
+        state_path: &args.state_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "rigged, textured, animated, and marked asset runtime-ready",
         state,
-        vec![args.preparation.asset_id],
-    )
+        affected_ids: vec![args.preparation.asset_id],
+    })
 }
 
 fn conform_ingest_budget(
@@ -151,17 +151,17 @@ fn conform_ingest_budget(
         args.budget.clone(),
     );
     state.update_count += 1;
-    finish_asset_mutation(
+    finish_asset_mutation(FinishAssetMutationArgs {
         route,
-        &args.state_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "validated render budget and Calyx ingest reference",
+        state_path: &args.state_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "validated render budget and Calyx ingest reference",
         state,
-        vec![args.budget.asset_id],
-    )
+        affected_ids: vec![args.budget.asset_id],
+    })
 }
 
 fn read_assets(
@@ -184,17 +184,32 @@ fn read_assets(
     ))
 }
 
-fn finish_asset_mutation(
+struct FinishAssetMutationArgs<'a> {
     route: McpDomainTool,
-    state_path: &Path,
-    ledger_path: &Path,
+    state_path: &'a Path,
+    ledger_path: &'a Path,
     ledger_id: String,
-    request_id: &str,
-    requested_by: &str,
-    action_summary: &str,
+    request_id: &'a str,
+    requested_by: &'a str,
+    action_summary: &'a str,
     state: McpAssetState,
     affected_ids: Vec<String>,
+}
+
+fn finish_asset_mutation(
+    args: FinishAssetMutationArgs<'_>,
 ) -> Result<McpAssetToolCallOutput, EngineError> {
+    let FinishAssetMutationArgs {
+        route,
+        state_path,
+        ledger_path,
+        ledger_id,
+        request_id,
+        requested_by,
+        action_summary,
+        state,
+        affected_ids,
+    } = args;
     let state_readback = write_mcp_asset_state(state_path, &state)?;
     let record = McpAssetToolRecord {
         request_id: request_id.to_string(),

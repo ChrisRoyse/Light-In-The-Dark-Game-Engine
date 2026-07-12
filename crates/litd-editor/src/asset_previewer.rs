@@ -13,7 +13,7 @@ use crate::{
 
 const RENDERER_PATH: &str = "EditorWorldSceneBuffers";
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ModelPreviewRequest {
     pub selected_animation: Option<String>,
     pub playback_time_ms: u32,
@@ -80,16 +80,6 @@ pub struct ModelPreviewRuntime {
     pub playback_state: ModelPreviewPlaybackState,
     pub playback_time_ms: u32,
     pub camera: ModelPreviewCamera,
-}
-
-impl Default for ModelPreviewRequest {
-    fn default() -> Self {
-        Self {
-            selected_animation: None,
-            playback_time_ms: 0,
-            camera: ModelPreviewCamera::default(),
-        }
-    }
 }
 
 impl Default for ModelPreviewCamera {

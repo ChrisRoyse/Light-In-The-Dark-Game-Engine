@@ -19,7 +19,7 @@ pub(super) fn sha32(bytes: &[u8]) -> [u8; 32] {
 
 pub(super) fn calyx_error(
     phase: &'static str,
-) -> impl Fn(calyx_core::CalyxError) -> EngineError + Clone + Copy {
+) -> impl Fn(calyx_core::CalyxError) -> EngineError + Copy {
     move |error| semantic_authoring_error(phase, format!("{}: {}", error.code, error.message))
 }
 

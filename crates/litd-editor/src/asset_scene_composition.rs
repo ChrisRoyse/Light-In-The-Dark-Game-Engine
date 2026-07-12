@@ -2,7 +2,9 @@ use std::path::Path;
 
 use litd_engine::{
     EngineError,
-    render::editor_world::{EditorWorldSceneBuffers, EditorWorldSceneLayerKind},
+    render::editor_world::{
+        EditorWorldSceneBuffers, EditorWorldSceneBuffersFullArgs, EditorWorldSceneLayerKind,
+    },
 };
 use tracing::warn;
 
@@ -441,23 +443,24 @@ pub(super) fn load_composed_editor_world_asset_scene_with_foliage_brush_path(
     );
     let foliage_buffers = foliage_buffers(std::mem::take(&mut build.foliage_instances))?;
 
-    let scene = EditorWorldSceneBuffers::new_with_layers_and_foliage(
-        SCENE_NAME,
-        SCENE_ID,
-        STYLIZED_ROOT,
-        stats.source_paths.len() as u32,
-        (stats.material_count + PROCEDURAL_MATERIAL_COUNT) as u32,
-        (stats.texture_count + PROCEDURAL_TEXTURE_COUNT) as u32,
-        stats.image_count as u32,
-        build.vertices,
-        build.indices,
-        build.layers,
-        foliage_buffers,
-        mesh_primitives,
-        base_color,
-        normal,
-        metallic_roughness,
-    )?;
+    let scene =
+        EditorWorldSceneBuffers::new_with_layers_and_foliage(EditorWorldSceneBuffersFullArgs {
+            scene_name: SCENE_NAME,
+            source_id: SCENE_ID,
+            source_path: STYLIZED_ROOT,
+            dependency_count: stats.source_paths.len() as u32,
+            material_count: (stats.material_count + PROCEDURAL_MATERIAL_COUNT) as u32,
+            texture_count: (stats.texture_count + PROCEDURAL_TEXTURE_COUNT) as u32,
+            image_count: stats.image_count as u32,
+            vertices: build.vertices,
+            indices: build.indices,
+            layers: build.layers,
+            foliage: foliage_buffers,
+            mesh_primitives,
+            base_color_texture: base_color,
+            normal_texture: normal,
+            metallic_roughness_texture: metallic_roughness,
+        })?;
 
     Ok(LoadedEditorAssetScene {
         report: EditorAssetSceneReport {

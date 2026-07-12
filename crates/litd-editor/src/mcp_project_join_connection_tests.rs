@@ -185,16 +185,16 @@ fn issue1039_join_connection_edges_fail_closed_without_state_drift() {
     let mismatch_before = join_summary(&mismatch_paths);
     let mismatch_error = call_mcp_project_tool(
         SOCIAL_GRAPH_TOOL,
-        join_connection_args_for_account(
-            &mismatch_paths,
-            "account.host",
-            "join.bad.invite",
-            "invite_code",
-            "127.0.0.1",
-            19700,
-            Some("invite.social.001"),
-            None,
-        ),
+        join_connection_args_for_account(JoinConnectionArgsForAccountArgs {
+            paths: &mismatch_paths,
+            account_id: "account.host",
+            connection_id: "join.bad.invite",
+            mode: "invite_code",
+            host: "127.0.0.1",
+            port: 19700,
+            invite_id: Some("invite.social.001"),
+            ssh: None,
+        }),
     )
     .unwrap_err()
     .to_string();
@@ -272,28 +272,40 @@ fn join_connection_args(
     invite_id: Option<&str>,
     ssh: Option<(&str, &str, &str, u16)>,
 ) -> Value {
-    join_connection_args_for_account(
+    join_connection_args_for_account(JoinConnectionArgsForAccountArgs {
         paths,
-        "account.friend",
+        account_id: "account.friend",
         connection_id,
         mode,
         host,
         port,
         invite_id,
         ssh,
-    )
+    })
 }
 
-fn join_connection_args_for_account(
-    paths: &FixturePaths,
-    account_id: &str,
-    connection_id: &str,
-    mode: &str,
-    host: &str,
+struct JoinConnectionArgsForAccountArgs<'a> {
+    paths: &'a FixturePaths,
+    account_id: &'a str,
+    connection_id: &'a str,
+    mode: &'a str,
+    host: &'a str,
     port: u16,
-    invite_id: Option<&str>,
-    ssh: Option<(&str, &str, &str, u16)>,
-) -> Value {
+    invite_id: Option<&'a str>,
+    ssh: Option<(&'a str, &'a str, &'a str, u16)>,
+}
+
+fn join_connection_args_for_account(args: JoinConnectionArgsForAccountArgs<'_>) -> Value {
+    let JoinConnectionArgsForAccountArgs {
+        paths,
+        account_id,
+        connection_id,
+        mode,
+        host,
+        port,
+        invite_id,
+        ssh,
+    } = args;
     let mut value = json!({
         "request_id": format!("issue1039-join-{connection_id}"),
         "requested_by": "litd-editor-issue1039-test",

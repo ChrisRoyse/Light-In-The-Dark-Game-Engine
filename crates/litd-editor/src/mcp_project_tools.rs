@@ -55,6 +55,10 @@ pub(crate) mod mcp_project_tools_validation;
 pub(crate) use mcp_project_tools_validation::ensure_project_root_env_for_tests;
 
 use mcp_project_tools_competition::manage_leaderboards_reviews;
+
+#[path = "mcp_project_tools_args.rs"]
+mod mcp_project_tools_args;
+use mcp_project_tools_args::*;
 pub use mcp_project_tools_competition::{
     LeaderboardEntryRecord, LeaderboardRecord, LeaderboardSort, RANKINGS_REVIEWS_STATE_SCHEMA,
     RANKINGS_REVIEWS_TOOL, RankingsReviewsAction, RankingsReviewsState,
@@ -231,18 +235,18 @@ fn new_open_save_project(
         record.clone(),
     );
     state.update_count = state.update_count.saturating_add(1);
-    write_with_ledger(
-        &route,
-        &args.state_path,
-        &args.ledger_path,
-        &args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "saved/opened LitD world project with source-of-truth readback",
-        vec![record.project_id.clone()],
+    write_with_ledger(WriteWithLedgerArgs {
+        route: &route,
+        state_path: &args.state_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: &args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "saved/opened LitD world project with source-of-truth readback",
+        affected_ids: vec![record.project_id.clone()],
         state,
-        json!({ "project": record }),
-    )
+        result: json!({ "project": record }),
+    })
 }
 
 fn run_headless_playtest(
@@ -295,18 +299,18 @@ fn run_headless_playtest(
         record.clone(),
     );
     state.update_count = state.update_count.saturating_add(1);
-    write_with_ledger(
-        &route,
-        &args.state_path,
-        &args.ledger_path,
-        &args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "ran deterministic headless playtest and persisted verdict",
-        vec![record.project_id.clone()],
+    write_with_ledger(WriteWithLedgerArgs {
+        route: &route,
+        state_path: &args.state_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: &args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "ran deterministic headless playtest and persisted verdict",
+        affected_ids: vec![record.project_id.clone()],
         state,
-        json!({ "playtest": record }),
-    )
+        result: json!({ "playtest": record }),
+    })
 }
 
 fn package_litdgame(
@@ -339,18 +343,18 @@ fn package_litdgame(
         record.clone(),
     );
     state.update_count = state.update_count.saturating_add(1);
-    write_with_ledger(
-        &route,
-        &args.state_path,
-        &args.ledger_path,
-        &args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "packaged runtime-locked .litdgame artifact and verified readback",
-        vec![record.project_id.clone(), record.package_id.clone()],
+    write_with_ledger(WriteWithLedgerArgs {
+        route: &route,
+        state_path: &args.state_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: &args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "packaged runtime-locked .litdgame artifact and verified readback",
+        affected_ids: vec![record.project_id.clone(), record.package_id.clone()],
         state,
-        json!({ "package": record }),
-    )
+        result: json!({ "package": record }),
+    })
 }
 
 fn read_project(
@@ -378,38 +382,6 @@ fn read_project(
         state_readback,
         ledger_readback: None,
     })
-}
-
-pub(super) fn write_with_ledger(
-    route: &McpDomainTool,
-    state_path: &str,
-    ledger_path: &str,
-    ledger_id: &str,
-    request_id: &str,
-    requested_by: &str,
-    action_summary: &str,
-    affected_ids: Vec<String>,
-    state: mcp_project_tools_store::McpProjectState,
-    result: Value,
-) -> Result<McpProjectToolCallReadback, EngineError> {
-    let (state_readback, ledger_readback) = write_state_and_ledger(
-        route,
-        state_path,
-        ledger_path,
-        ledger_id,
-        request_id,
-        requested_by,
-        action_summary,
-        affected_ids,
-        state,
-    )?;
-    Ok(call_readback(
-        route,
-        "Calyx Aster MCP project state + tool ledger",
-        result,
-        state_readback,
-        Some(ledger_readback),
-    ))
 }
 
 /// Write the local authoritative project state and then its audit-ledger record,

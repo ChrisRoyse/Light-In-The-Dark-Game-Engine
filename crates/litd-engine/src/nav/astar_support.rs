@@ -65,10 +65,10 @@ pub(super) fn walkable_neighbors(
     // produced, but with an integer key and no string comparisons (#1486 #2).
     let mut neighbors = Vec::new();
     for candidate in neighbor_coords(coord) {
-        if let Some(cell_index) = index.cell_index(candidate) {
-            if navmesh.cells[cell_index].walkable {
-                neighbors.push((index.rank(cell_index), candidate));
-            }
+        if let Some(cell_index) = index.cell_index(candidate)
+            && navmesh.cells[cell_index].walkable
+        {
+            neighbors.push((index.rank(cell_index), candidate));
         }
     }
     neighbors.sort_by_key(|(rank, _)| *rank);

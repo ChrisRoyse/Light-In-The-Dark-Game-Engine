@@ -1,17 +1,34 @@
 use super::{McpDomainTool, McpToolDomainGroup, McpToolKind};
 
-pub(super) fn domain(
-    domain_id: &str,
-    title: &str,
-    child_issue: u32,
-    source_issues: &[u32],
-    capability_namespaces: &[&str],
-    gui_surface: &str,
-    mcp_prefixes: &[&str],
-    default_readback_tool_name: &str,
-    readme_refs: &[&str],
-    tools: Vec<McpDomainTool>,
-) -> McpToolDomainGroup {
+/// Cohesive descriptor for one MCP tool-domain catalog entry (#1545). Groups the
+/// ten fields that `domain()` previously took positionally so call sites read as
+/// named fields and the builder stays under the clippy argument threshold.
+pub(super) struct DomainSpec<'a> {
+    pub domain_id: &'a str,
+    pub title: &'a str,
+    pub child_issue: u32,
+    pub source_issues: &'a [u32],
+    pub capability_namespaces: &'a [&'a str],
+    pub gui_surface: &'a str,
+    pub mcp_prefixes: &'a [&'a str],
+    pub default_readback_tool_name: &'a str,
+    pub readme_refs: &'a [&'a str],
+    pub tools: Vec<McpDomainTool>,
+}
+
+pub(super) fn domain(spec: DomainSpec) -> McpToolDomainGroup {
+    let DomainSpec {
+        domain_id,
+        title,
+        child_issue,
+        source_issues,
+        capability_namespaces,
+        gui_surface,
+        mcp_prefixes,
+        default_readback_tool_name,
+        readme_refs,
+        tools,
+    } = spec;
     McpToolDomainGroup {
         domain_id: domain_id.to_string(),
         title: title.to_string(),

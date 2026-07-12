@@ -132,10 +132,9 @@ fn invalid_specs_and_vectors_fail_closed() {
             .contains("editor.world_content_coverage.index.vector.zero")
     );
     println!(
-        "issue1202 invalids spec={} threshold={} zero={}",
-        "editor.world_content_coverage.spec",
-        "editor.world_content_coverage.spec.bucket",
-        "editor.world_content_coverage.index.vector.zero"
+        "issue1202 invalids spec=editor.world_content_coverage.spec \
+         threshold=editor.world_content_coverage.spec.bucket \
+         zero=editor.world_content_coverage.index.vector.zero"
     );
 }
 

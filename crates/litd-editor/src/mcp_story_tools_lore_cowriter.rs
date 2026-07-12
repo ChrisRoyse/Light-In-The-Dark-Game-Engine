@@ -117,16 +117,16 @@ pub(super) fn co_write_lore_tool(
         "Calyx Aster story state {} sha256 {} -> {}",
         state_after.path, state_before.sha256, state_after.sha256
     );
-    let cowriter_ledger = store::build_ledger(
-        args.cowriter_ledger_id.clone(),
-        args.request_id.clone(),
-        args.requested_by.clone(),
+    let cowriter_ledger = store::build_ledger(store::CowriterLedgerArgs {
+        ledger_id: args.cowriter_ledger_id.clone(),
+        request_id: args.request_id.clone(),
+        requested_by: args.requested_by.clone(),
         source_of_truth,
-        state_before.sha256.clone(),
-        state_after.sha256.clone(),
-        args.ward_policy.clone(),
+        state_sha256_before: state_before.sha256.clone(),
+        state_sha256_after: state_after.sha256.clone(),
+        ward_policy: args.ward_policy.clone(),
         results,
-    )?;
+    })?;
     let cowriter_readback =
         store::write_lore_cowriter_ledger(&args.cowriter_ledger_path, cowriter_ledger)?;
     let affected_ids = generated

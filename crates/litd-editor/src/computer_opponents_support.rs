@@ -110,13 +110,13 @@ pub(super) fn validate_controller_decisions<const MAX_BODIES: usize>(
             )
         })?;
         state_index.validate_intent(&decision.agent_id, action_intent(decision.action))?;
-        if let Some(target) = decision.target_body_id {
-            if sim.body_state(target).is_none() {
-                return Err(invalid_opponent(
-                    format!("controller.{}.target", decision.agent_id),
-                    "decision target body is absent from sim",
-                ));
-            }
+        if let Some(target) = decision.target_body_id
+            && sim.body_state(target).is_none()
+        {
+            return Err(invalid_opponent(
+                format!("controller.{}.target", decision.agent_id),
+                "decision target body is absent from sim",
+            ));
         }
         rows.push(ComputerOpponentDecisionLedger {
             player_id: opponent.player_id,

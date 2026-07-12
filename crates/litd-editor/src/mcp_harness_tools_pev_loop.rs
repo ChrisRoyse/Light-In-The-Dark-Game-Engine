@@ -67,23 +67,23 @@ pub(super) fn build_pev_loop_transcript(
             "changed_only"
         };
         if no_op {
-            let record = transcript_turn(
+            let record = transcript_turn(TranscriptTurnArgs {
                 turn_index,
-                &turn.turn_id,
-                &turn.author_delta,
-                &turn.changed_paths,
+                turn_id: &turn.turn_id,
+                author_delta: &turn.author_delta,
+                changed_paths: &turn.changed_paths,
                 rerun_scope,
-                &proposal_fingerprint,
-                None,
-                false,
-                true,
-                false,
-                false,
-                "halted_no_op",
-                "turn repeated the previous proposal without changing the authored inputs",
-                "change the failing proposal before rerunning the loop",
-                &previous_turn_hash,
-            )?;
+                proposal_fingerprint: &proposal_fingerprint,
+                records: None,
+                passed: false,
+                no_op: true,
+                regression: false,
+                applied_to_state: false,
+                feedback_code: "halted_no_op",
+                feedback_message: "turn repeated the previous proposal without changing the authored inputs",
+                remediation: "change the failing proposal before rerunning the loop",
+                previous_turn_hash: &previous_turn_hash,
+            })?;
             previous_turn_hash = record.turn_hash.clone();
             transcript_turns.push(record);
             final_verdict = "halted_no_op".to_string();
@@ -117,33 +117,33 @@ pub(super) fn build_pev_loop_transcript(
         let passed = assertions.failed_count == 0 && oracles.failed_count == 0 && signals.admitted;
         let regression = accepted.is_some() && !passed;
         let applied_to_state = passed && !regression;
-        let record = transcript_turn(
+        let record = transcript_turn(TranscriptTurnArgs {
             turn_index,
-            &turn.turn_id,
-            &turn.author_delta,
-            &turn.changed_paths,
+            turn_id: &turn.turn_id,
+            author_delta: &turn.author_delta,
+            changed_paths: &turn.changed_paths,
             rerun_scope,
-            &proposal_fingerprint,
-            Some((
+            proposal_fingerprint: &proposal_fingerprint,
+            records: Some((
                 run.clone(),
                 assertions.clone(),
                 oracles.clone(),
                 signals.clone(),
             )),
             passed,
-            false,
+            no_op: false,
             regression,
             applied_to_state,
-            feedback_code(passed, regression),
-            feedback_message(
+            feedback_code: feedback_code(passed, regression),
+            feedback_message: feedback_message(
                 passed,
                 regression,
                 assertions.failed_count,
                 oracles.failed_count,
             ),
-            remediation(passed, regression),
-            &previous_turn_hash,
-        )?;
+            remediation: remediation(passed, regression),
+            previous_turn_hash: &previous_turn_hash,
+        })?;
         previous_turn_hash = record.turn_hash.clone();
         transcript_turns.push(record);
         if regression {
@@ -275,13 +275,13 @@ pub fn validate_harness_pev_transcript(
     }
 }
 
-fn transcript_turn(
+struct TranscriptTurnArgs<'a, T0: Into<String>, T1: Into<String>, T2: Into<String>> {
     turn_index: u32,
-    turn_id: &str,
-    author_delta: &str,
-    changed_paths: &[String],
-    rerun_scope: &str,
-    proposal_fingerprint: &str,
+    turn_id: &'a str,
+    author_delta: &'a str,
+    changed_paths: &'a [String],
+    rerun_scope: &'a str,
+    proposal_fingerprint: &'a str,
     records: Option<(
         HarnessRunRecord,
         super::HarnessAssertionVerdict,
@@ -292,11 +292,32 @@ fn transcript_turn(
     no_op: bool,
     regression: bool,
     applied_to_state: bool,
-    feedback_code: impl Into<String>,
-    feedback_message: impl Into<String>,
-    remediation: impl Into<String>,
-    previous_turn_hash: &str,
+    feedback_code: T0,
+    feedback_message: T1,
+    remediation: T2,
+    previous_turn_hash: &'a str,
+}
+
+fn transcript_turn(
+    args: TranscriptTurnArgs<'_, impl Into<String>, impl Into<String>, impl Into<String>>,
 ) -> Result<HarnessPevTranscriptTurn, EngineError> {
+    let TranscriptTurnArgs {
+        turn_index,
+        turn_id,
+        author_delta,
+        changed_paths,
+        rerun_scope,
+        proposal_fingerprint,
+        records,
+        passed,
+        no_op,
+        regression,
+        applied_to_state,
+        feedback_code,
+        feedback_message,
+        remediation,
+        previous_turn_hash,
+    } = args;
     let (run_record, assertion_verdict, oracle_verdict, calyx_signals) = records.map_or(
         (None, None, None, None),
         |(run, assertions, oracles, signals)| {

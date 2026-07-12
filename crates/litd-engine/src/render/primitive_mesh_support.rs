@@ -157,10 +157,11 @@ pub(super) fn finalize(mut mesh: PrimitiveMesh) -> Result<PrimitiveMesh, EngineE
     {
         return invalid_primitive("mesh.indices", "mesh contains an out-of-range index");
     }
-    if mesh.topology == PrimitiveTopologyKind::TriangleList && mesh.indices.len() % 3 != 0 {
+    if mesh.topology == PrimitiveTopologyKind::TriangleList && !mesh.indices.len().is_multiple_of(3)
+    {
         return invalid_primitive("mesh.indices", "triangle-list index count must divide by 3");
     }
-    if mesh.topology == PrimitiveTopologyKind::LineList && mesh.indices.len() % 2 != 0 {
+    if mesh.topology == PrimitiveTopologyKind::LineList && !mesh.indices.len().is_multiple_of(2) {
         return invalid_primitive("mesh.indices", "line-list index count must divide by 2");
     }
     let (min, max) = bounds(&mesh.vertices)?;

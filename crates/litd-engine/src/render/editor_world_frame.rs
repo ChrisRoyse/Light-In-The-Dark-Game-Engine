@@ -17,18 +17,6 @@ use super::{
     editor_world_visual_preset::default_editor_world_visual_preset,
     world_error,
 };
-/// #1485 finding 3: the cheap, all-`Copy` per-frame result the shipping frame loop consumes (game
-/// uses `draw_calls`) so the steady-state frame does NOT build the ~25 heap strings of
-/// [`EditorWorldRenderEvidence`] — that is rebuilt on demand via `last_frame_evidence`.
-#[derive(Debug, Clone, Copy)]
-pub struct EditorWorldFrameMetrics {
-    pub renderer_kind: &'static str,
-    pub draw_calls: u32,
-    pub visible_index_count: u32,
-    pub visible_triangle_count: u32,
-    pub triangle_count: u32,
-    pub viewport: EditorViewportRect,
-}
 
 /// Inputs captured from the last `prepare_frame_metrics` so [`EditorWorldRenderer::last_frame_evidence`]
 /// can rebuild the full evidence byte-identically at snapshot cadence. The lighting PLAN (not the
@@ -39,21 +27,19 @@ pub(crate) struct LastFramePrep {
     lighting_plan: DayNightLightingPlan,
 }
 
+#[path = "editor_world_frame_args.rs"]
+mod editor_world_frame_args;
+pub use editor_world_frame_args::*;
+
 impl EditorWorldRenderer {
     /// Editor entry point — returns the full [`EditorWorldRenderEvidence`]. Thin wrapper over
     /// [`prepare_frame_metrics`](Self::prepare_frame_metrics) + [`last_frame_evidence`](Self::last_frame_evidence):
     /// the per-frame GPU work is identical; this variant additionally materializes the evidence.
     pub fn prepare_frame(
         &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        surface_width: u32,
-        surface_height: u32,
-        viewport: EditorViewportRect,
-        camera: EditorWorldCameraState,
-        layers: EditorWorldLayerVisibility,
+        args: PrepareFrameArgs<'_>,
     ) -> Result<EditorWorldRenderEvidence, EngineError> {
-        self.prepare_frame_metrics(
+        let PrepareFrameArgs {
             device,
             queue,
             surface_width,
@@ -61,7 +47,16 @@ impl EditorWorldRenderer {
             viewport,
             camera,
             layers,
-        )?;
+        } = args;
+        self.prepare_frame_metrics(PrepareFrameMetricsArgs {
+            device,
+            queue,
+            surface_width,
+            surface_height,
+            viewport,
+            camera,
+            layers,
+        })?;
         Ok(self.last_frame_evidence().expect(
             "last_frame_evidence is Some immediately after a successful prepare_frame_metrics",
         ))
@@ -74,14 +69,17 @@ impl EditorWorldRenderer {
     /// heap strings + several `format!`s every frame.
     pub fn prepare_frame_metrics(
         &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        surface_width: u32,
-        surface_height: u32,
-        viewport: EditorViewportRect,
-        camera: EditorWorldCameraState,
-        layers: EditorWorldLayerVisibility,
+        args: PrepareFrameMetricsArgs<'_>,
     ) -> Result<EditorWorldFrameMetrics, EngineError> {
+        let PrepareFrameMetricsArgs {
+            device,
+            queue,
+            surface_width,
+            surface_height,
+            viewport,
+            camera,
+            layers,
+        } = args;
         camera.validate()?;
         if viewport.x + viewport.width > surface_width
             || viewport.y + viewport.height > surface_height
@@ -121,7 +119,7 @@ impl EditorWorldRenderer {
     }
 
     /// Rebuild the full [`EditorWorldRenderEvidence`] from the last prepared frame's stored inputs
-    /// + current renderer state (#1485 finding 3). Byte-identical to the old per-frame build, but
+    /// plus current renderer state (#1485 finding 3). Byte-identical to the old per-frame build, but
     /// paid only when a snapshot/heartbeat actually consumes it. `None` before the first frame.
     pub fn last_frame_evidence(&self) -> Option<EditorWorldRenderEvidence> {
         let prep = self.last_frame.as_ref()?;

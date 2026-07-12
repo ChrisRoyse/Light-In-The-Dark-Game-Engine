@@ -55,10 +55,12 @@ fn shell_state_store_persists_world_layer_visibility() {
     };
     let base = build_editor_shell_plan(settings).unwrap();
     let mut writer = ShellStateStore::new(path.clone());
-    let mut visibility = WorldLayerVisibility::default();
-    visibility.foliage = false;
-    visibility.grid = false;
-    visibility.letterbox_mode = true;
+    let visibility = WorldLayerVisibility {
+        foliage: false,
+        grid: false,
+        letterbox_mode: true,
+        ..Default::default()
+    };
 
     writer
         .save_plan_with_world_layers(&base, visibility)

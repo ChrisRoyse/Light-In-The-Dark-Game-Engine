@@ -138,9 +138,8 @@ impl ThumbnailCache {
             return Err("thumbnail previously failed to decode".to_string());
         }
         if !self.textures.contains_key(&thumbnail.path) {
-            let image = load_color_image(&thumbnail.path).map_err(|reason| {
+            let image = load_color_image(&thumbnail.path).inspect_err(|_reason| {
                 self.failed_paths.insert(thumbnail.path.clone());
-                reason
             })?;
             let name = format!("asset-thumb:{}", thumbnail.relative_path);
             let texture = ctx.load_texture(name, image, TextureOptions::LINEAR);

@@ -122,8 +122,15 @@
   GameEditor and Calyx workspaces). `cargo-deny check` enforces the license
   policy (#1073) via `deny.toml`; it requires `cargo install --locked cargo-deny`
   (the script fails loud if it is missing). Pass `-Deny` to fail on clippy
-  warnings (`-D warnings`) as a strict pre-commit gate; a full clippy cleanup to
-  reach a green `-Deny` run is tracked separately.
+  warnings (`-D warnings`). As of #1545 the backlog is cleared and `-Deny` is
+  GREEN for both workspaces, so it is now an ENFORCED gate wired into the
+  **`.githooks/pre-push`** hook (installed by `scripts/install-git-hooks.ps1`).
+  It runs at pre-push, NOT pre-commit as this file previously anticipated:
+  `-Deny` compiles both workspaces `--all-targets` (~46s warm no-op, 1-2+ min
+  after edits), which is far too slow to run on every commit without everyone
+  reflexively reaching for `--no-verify`; pushing is infrequent enough that the
+  cost amortizes while still blocking unclean code from reaching the remote
+  (#1545). The fast pre-commit hook stays rustfmt-only.
 - Runtime environment variables are documented in `docs/env-vars.md`
   (name → reader file → effect → default). This is enforced: `scripts/lint.ps1`
   runs `scripts/check-env-vars.ps1`, which fails loud if any production env var

@@ -57,19 +57,37 @@ fn draw_tilemap(plan: &Render2dPipelinePlan, width: u32, height: u32, pixels: &m
                 [x as f32, y as f32],
                 plan,
             );
-            rect(pixels, width, height, x, y, 36, 28, color);
-            rect(pixels, width, height, x, y, 36, 2, [9, 13, 22, 115]);
+            rect(RectArgs {
+                pixels,
+                width,
+                height,
+                x,
+                y,
+                w: 36,
+                h: 28,
+                color,
+            });
+            rect(RectArgs {
+                pixels,
+                width,
+                height,
+                x,
+                y,
+                w: 36,
+                h: 2,
+                color: [9, 13, 22, 115],
+            });
             if matches!(tile.material, TileMaterial2d::GoldTrim) {
-                rect(
+                rect(RectArgs {
                     pixels,
                     width,
                     height,
-                    x + 8,
-                    y + 10,
-                    20,
-                    5,
-                    [248, 189, 44, 210],
-                );
+                    x: x + 8,
+                    y: y + 10,
+                    w: 20,
+                    h: 5,
+                    color: [248, 189, 44, 210],
+                });
             }
         }
     }
@@ -106,71 +124,71 @@ fn draw_sprites(plan: &Render2dPipelinePlan, width: u32, height: u32, pixels: &m
             sprite.size_px[1] * 0.50,
             light,
         );
-        rect(
+        rect(RectArgs {
             pixels,
             width,
             height,
             x,
-            y + sprite.size_px[1] as i32 - 5,
-            sprite.size_px[0] as i32,
-            4,
-            [8, 10, 16, 180],
-        );
+            y: y + sprite.size_px[1] as i32 - 5,
+            w: sprite.size_px[0] as i32,
+            h: 4,
+            color: [8, 10, 16, 180],
+        });
     }
 }
 
 fn draw_hud(width: u32, height: u32, pixels: &mut [[u8; 4]]) {
-    rect(
+    rect(RectArgs {
         pixels,
         width,
         height,
-        0,
-        0,
-        width as i32,
-        42,
-        [8, 13, 24, 235],
-    );
-    rect(
+        x: 0,
+        y: 0,
+        w: width as i32,
+        h: 42,
+        color: [8, 13, 24, 235],
+    });
+    rect(RectArgs {
         pixels,
         width,
         height,
-        0,
-        height as i32 - 58,
-        width as i32,
-        58,
-        [10, 13, 20, 240],
-    );
-    rect(
+        x: 0,
+        y: height as i32 - 58,
+        w: width as i32,
+        h: 58,
+        color: [10, 13, 20, 240],
+    });
+    rect(RectArgs {
         pixels,
         width,
         height,
-        118,
-        height as i32 - 42,
-        262,
-        18,
-        [209, 44, 34, 230],
-    );
-    rect(
+        x: 118,
+        y: height as i32 - 42,
+        w: 262,
+        h: 18,
+        color: [209, 44, 34, 230],
+    });
+    rect(RectArgs {
         pixels,
         width,
         height,
-        580,
-        height as i32 - 42,
-        262,
-        18,
-        [27, 128, 210, 230],
-    );
+        x: 580,
+        y: height as i32 - 42,
+        w: 262,
+        h: 18,
+        color: [27, 128, 210, 230],
+    });
     for i in 0..12 {
-        rect(
+        rect(RectArgs {
             pixels,
             width,
             height,
-            372 + i * 18,
-            height as i32 - 50,
-            16,
-            34,
-            [235, 176, 36, 230],
-        );
+            x: 372 + i * 18,
+            y: height as i32 - 50,
+            w: 16,
+            h: 34,
+            color: [235, 176, 36, 230],
+        });
     }
     ring(
         pixels,
@@ -247,8 +265,8 @@ fn blend(pixels: &mut [[u8; 4]], width: u32, height: u32, x: i32, y: i32, color:
     }
 }
 
-fn rect(
-    pixels: &mut [[u8; 4]],
+struct RectArgs<'a> {
+    pixels: &'a mut [[u8; 4]],
     width: u32,
     height: u32,
     x: i32,
@@ -256,7 +274,19 @@ fn rect(
     w: i32,
     h: i32,
     color: [u8; 4],
-) {
+}
+
+fn rect(args: RectArgs<'_>) {
+    let RectArgs {
+        pixels,
+        width,
+        height,
+        x,
+        y,
+        w,
+        h,
+        color,
+    } = args;
     for yy in y..y + h {
         for xx in x..x + w {
             blend(pixels, width, height, xx, yy, color);

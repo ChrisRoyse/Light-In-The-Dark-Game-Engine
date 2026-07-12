@@ -460,11 +460,9 @@ fn severity_from_loom(value: Severity) -> WorldCoverageSeverity {
 }
 
 fn share_milli(count: usize, total: usize) -> u16 {
-    if total == 0 {
-        0
-    } else {
-        ((count.saturating_mul(1000) + total / 2) / total).min(1000) as u16
-    }
+    (count.saturating_mul(1000) + total / 2)
+        .checked_div(total)
+        .map_or(0, |share| share.min(1000) as u16)
 }
 
 fn lens_slot(lens: WorldMemoryLensKind) -> SlotId {

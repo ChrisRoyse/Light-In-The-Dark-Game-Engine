@@ -226,13 +226,13 @@ pub fn validate_moderation_state(state: &ModerationSafetyState) -> Result<(), En
     let mut actions = BTreeSet::new();
     for action in &state.admin_actions {
         validate_admin_action(action)?;
-        if let Some(report_id) = action.report_id.as_deref() {
-            if !reports.contains(report_id) {
-                return Err(moderation_error(
-                    "admin_action.report_id",
-                    "admin action report_id must reference an existing report",
-                ));
-            }
+        if let Some(report_id) = action.report_id.as_deref()
+            && !reports.contains(report_id)
+        {
+            return Err(moderation_error(
+                "admin_action.report_id",
+                "admin action report_id must reference an existing report",
+            ));
         }
         if !actions.insert(action.action_id.as_str()) {
             return Err(moderation_error("admin_actions", "duplicate action_id"));
@@ -274,13 +274,13 @@ pub fn validate_moderation_state(state: &ModerationSafetyState) -> Result<(), En
         if !controls.insert(control.control_id.as_str()) {
             return Err(moderation_error("host_controls", "duplicate control_id"));
         }
-        if let Some(action_id) = control.action_id.as_deref() {
-            if !actions.contains(action_id) {
-                return Err(moderation_error(
-                    "host_control.action_id",
-                    "host control action_id must reference an existing admin action",
-                ));
-            }
+        if let Some(action_id) = control.action_id.as_deref()
+            && !actions.contains(action_id)
+        {
+            return Err(moderation_error(
+                "host_control.action_id",
+                "host control action_id must reference an existing admin action",
+            ));
         }
     }
     let mut roleplay_policies = BTreeSet::new();
@@ -290,13 +290,13 @@ pub fn validate_moderation_state(state: &ModerationSafetyState) -> Result<(), En
         if !roleplay_policies.insert(policy.policy_id.as_str()) {
             return Err(moderation_error("roleplay_policies", "duplicate policy_id"));
         }
-        if let Some(supersedes) = policy.supersedes_policy_id.as_deref() {
-            if !roleplay_policies.contains(supersedes) {
-                return Err(moderation_error(
-                    "roleplay_policy.supersedes_policy_id",
-                    "superseded policy must appear earlier in state history",
-                ));
-            }
+        if let Some(supersedes) = policy.supersedes_policy_id.as_deref()
+            && !roleplay_policies.contains(supersedes)
+        {
+            return Err(moderation_error(
+                "roleplay_policy.supersedes_policy_id",
+                "superseded policy must appear earlier in state history",
+            ));
         }
         if policy.active && !active_roleplay_lobbies.insert(policy.lobby_id.as_str()) {
             return Err(moderation_error(

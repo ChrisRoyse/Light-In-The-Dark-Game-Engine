@@ -117,7 +117,10 @@ impl EditorWorldFoliageBuffers {
                 "empty foliage instance set requires zero template vertices and indices",
             );
         }
-        if self.vertices.is_empty() || self.indices.is_empty() || self.indices.len() % 3 != 0 {
+        if self.vertices.is_empty()
+            || self.indices.is_empty()
+            || !self.indices.len().is_multiple_of(3)
+        {
             return world_error(
                 "reference_scene.foliage_buffers",
                 "instanced foliage requires non-empty triangle-aligned template geometry",

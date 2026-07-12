@@ -200,18 +200,18 @@ pub async fn render_post_process_gpu_with_context(
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("litd-post-encoder"),
     });
-    let executed_pass_labels = render_post_chain(
+    let executed_pass_labels = render_post_chain(RenderPostChainArgs {
         device,
-        &mut encoder,
-        &bind_layout,
-        &pipelines,
-        &source_view,
-        &target_view,
-        &settings_buffer,
-        &grade_buffer,
-        &plan,
+        encoder: &mut encoder,
+        bind_layout: &bind_layout,
+        pipelines: &pipelines,
+        source_view: &source_view,
+        target_view: &target_view,
+        settings: &settings_buffer,
+        grade: &grade_buffer,
+        plan: &plan,
         bloom_format,
-    );
+    });
     let (readback, row_pitch, readback_bytes) =
         copy_target_to_readback(device, &mut encoder, &target, input.width, input.height);
     queue.submit([encoder.finish()]);
@@ -219,9 +219,9 @@ pub async fn render_post_process_gpu_with_context(
     let pixels = map_image_readback(device, &readback, input.width, input.height, row_pitch)?;
     let image = PostGpuImage::from_pixels(input.width, input.height, pixels);
     let metrics = post_gpu_image::measure(&image);
-    let stats = stats(
+    let stats = stats(StatsArgs {
         context,
-        &plan,
+        plan: &plan,
         settings,
         input,
         source_format,
@@ -230,9 +230,9 @@ pub async fn render_post_process_gpu_with_context(
         executed_pass_labels,
         row_pitch,
         readback_bytes,
-        &image,
+        image: &image,
         metrics,
-    );
+    });
     Ok(PostGpuFrame { image, stats })
 }
 
@@ -293,20 +293,36 @@ fn validate_plan_for_gpu(plan: &PostProcessPlan) -> Result<(), EngineError> {
     Ok(())
 }
 
-fn stats(
-    context: &GpuContext,
-    plan: &PostProcessPlan,
+struct StatsArgs<'a> {
+    context: &'a GpuContext,
+    plan: &'a PostProcessPlan,
     settings: PostProcessSettings,
-    input: &PostGpuInputImage,
+    input: &'a PostGpuInputImage,
     source_format: wgpu::TextureFormat,
     bloom_format: wgpu::TextureFormat,
     target_format: wgpu::TextureFormat,
     executed_pass_labels: Vec<String>,
     row_pitch: u32,
     readback_bytes: usize,
-    image: &PostGpuImage,
+    image: &'a PostGpuImage,
     metrics: PostGpuMetrics,
-) -> PostGpuStats {
+}
+
+fn stats(args: StatsArgs<'_>) -> PostGpuStats {
+    let StatsArgs {
+        context,
+        plan,
+        settings,
+        input,
+        source_format,
+        bloom_format,
+        target_format,
+        executed_pass_labels,
+        row_pitch,
+        readback_bytes,
+        image,
+        metrics,
+    } = args;
     let source_metrics = source_metrics(input, settings.bloom.threshold);
     PostGpuStats {
         gpu_context_id: context.context_id(),

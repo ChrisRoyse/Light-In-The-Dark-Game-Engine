@@ -10,7 +10,7 @@ use crate::{
 };
 
 use super::{
-    McpRenderToolCallOutput,
+    McpRenderToolCallOutput, RenderRecordArgs,
     mcp_render_tools_store::{
         load_or_create_mcp_render_state, write_mcp_render_state, write_mcp_render_tool_ledger,
     },
@@ -41,16 +41,16 @@ pub(super) fn set_hud_ui_builder(
     let mut state = load_or_create_mcp_render_state(&args.state_path, args.state_id)?;
     state.set_hud_ui_builder(args.selection);
     let state_readback = write_mcp_render_state(&args.state_path, &state)?;
-    let record = render_record(
-        &args.request_id,
-        &args.requested_by,
-        &route,
-        &args.state_path,
-        &state_readback,
-        "set no-code HUD UI builder selection and lowered render plan",
-        Vec::new(),
-        None,
-    )?;
+    let record = render_record(RenderRecordArgs {
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        route: &route,
+        state_path: &args.state_path,
+        state: &state_readback,
+        action_summary: "set no-code HUD UI builder selection and lowered render plan",
+        affected_material_ids: Vec::new(),
+        post_pass_count: None,
+    })?;
     let ledger_readback = write_mcp_render_tool_ledger(&args.ledger_path, args.ledger_id, record)?;
     Ok(output(
         route,

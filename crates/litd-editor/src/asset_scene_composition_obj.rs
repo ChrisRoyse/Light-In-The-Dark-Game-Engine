@@ -168,18 +168,18 @@ fn import_obj_text(
                     line_number,
                 )?;
                 for index in 1..face.len() - 1 {
-                    append_obj_triangle(
-                        [face[0], face[index], face[index + 1]],
-                        &positions,
-                        &texcoords,
-                        &normals,
+                    append_obj_triangle(AppendObjTriangleArgs {
+                        face: [face[0], face[index], face[index + 1]],
+                        positions: &positions,
+                        texcoords: &texcoords,
+                        normals: &normals,
                         material,
                         transform,
                         color_tint,
                         build,
                         obj_record,
                         line_number,
-                    )?;
+                    })?;
                     valid_triangle_count += 1;
                 }
             }
@@ -218,18 +218,32 @@ fn import_obj_text(
     })
 }
 
-fn append_obj_triangle(
+struct AppendObjTriangleArgs<'a> {
     face: [FaceVertex; 3],
-    positions: &[Vec3],
-    texcoords: &[[f32; 2]],
-    normals: &[Vec3],
-    material: &ObjMaterial,
+    positions: &'a [Vec3],
+    texcoords: &'a [[f32; 2]],
+    normals: &'a [Vec3],
+    material: &'a ObjMaterial,
     transform: Mat4,
     color_tint: [f32; 4],
-    build: &mut CompositionBuild,
-    obj_record: &AssetVaultRecord,
+    build: &'a mut CompositionBuild,
+    obj_record: &'a AssetVaultRecord,
     line_number: usize,
-) -> Result<(), EngineError> {
+}
+
+fn append_obj_triangle(args: AppendObjTriangleArgs<'_>) -> Result<(), EngineError> {
+    let AppendObjTriangleArgs {
+        face,
+        positions,
+        texcoords,
+        normals,
+        material,
+        transform,
+        color_tint,
+        build,
+        obj_record,
+        line_number,
+    } = args;
     let points = [
         transform_point(transform, positions[face[0].position])?,
         transform_point(transform, positions[face[1].position])?,

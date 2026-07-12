@@ -26,7 +26,7 @@ fn issue1331_ecs_slot_free_list_reuses_despawned_slots() {
     for i in 0..10_000 {
         first_generation.push(
             world
-                .spawn((Position(Vec3::new(i as f32, 0.0, 0.0)), Health(i as i32)))
+                .spawn((Position(Vec3::new(i as f32, 0.0, 0.0)), Health(i)))
                 .unwrap(),
         );
     }

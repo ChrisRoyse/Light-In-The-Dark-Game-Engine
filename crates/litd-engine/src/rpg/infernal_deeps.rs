@@ -17,16 +17,30 @@ use super::{
 
 const REQUIRED_CHILD_ISSUES: [u32; 6] = [1066, 1070, 1067, 1068, 1069, 1064];
 
+pub struct DeriveInfernalDeepsPackageArgs<'a> {
+    pub package: &'a InfernalDeepsPackagePolicy,
+    pub access: &'a InfernalAccessPolicy,
+    pub attrition: &'a InfernalAttritionPolicy,
+    pub zones: &'a InfernalZonePolicy,
+    pub bosses: &'a InfernalBossAgentPolicy,
+    pub relics: &'a InfernalRelicVaultPolicy,
+    pub withering: &'a WitheringRaidPathPolicy,
+    pub undeath: &'a UndeathPolicy,
+}
+
 pub fn derive_infernal_deeps_package(
-    package: &InfernalDeepsPackagePolicy,
-    access: &InfernalAccessPolicy,
-    attrition: &InfernalAttritionPolicy,
-    zones: &InfernalZonePolicy,
-    bosses: &InfernalBossAgentPolicy,
-    relics: &InfernalRelicVaultPolicy,
-    withering: &WitheringRaidPathPolicy,
-    undeath: &UndeathPolicy,
+    args: DeriveInfernalDeepsPackageArgs<'_>,
 ) -> Result<InfernalDeepsPackageReadback, EngineError> {
+    let DeriveInfernalDeepsPackageArgs {
+        package,
+        access,
+        attrition,
+        zones,
+        bosses,
+        relics,
+        withering,
+        undeath,
+    } = args;
     validate_infernal_deeps_package_policy(package)?;
     validate_infernal_access_policy(access)?;
     let topology = derive_infernal_zone_topology(zones, attrition)?;

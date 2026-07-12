@@ -351,16 +351,16 @@ fn sense_agent(
         enemy.in_sight_range && enemy.has_line_of_sight
     });
     let threat = ids_where(&enemies, |enemy| enemy.threat);
-    let blackboard = blackboard_for_agent(
+    let blackboard = blackboard_for_agent(BlackboardForAgentArgs {
         agent,
-        snapshot.tick,
-        snapshot.sim_state_hash,
+        tick: snapshot.tick,
+        sim_state_hash: snapshot.sim_state_hash,
         nearest_visible,
-        &sight,
-        &attack,
-        &los,
-        &threat,
-    )?;
+        sight: &sight,
+        attack: &attack,
+        los: &los,
+        threat: &threat,
+    })?;
     Ok(AgentPerception {
         agent_id: agent.id.clone(),
         body_id: agent.body_id,
@@ -377,16 +377,28 @@ fn sense_agent(
     })
 }
 
-fn blackboard_for_agent(
-    agent: &PerceptionAgent,
+struct BlackboardForAgentArgs<'a> {
+    agent: &'a PerceptionAgent,
     tick: u64,
     sim_state_hash: u64,
-    nearest_visible: Option<&PerceivedEnemy>,
-    sight: &[String],
-    attack: &[String],
-    los: &[String],
-    threat: &[String],
-) -> Result<AgentBlackboard, EngineError> {
+    nearest_visible: Option<&'a PerceivedEnemy>,
+    sight: &'a [String],
+    attack: &'a [String],
+    los: &'a [String],
+    threat: &'a [String],
+}
+
+fn blackboard_for_agent(args: BlackboardForAgentArgs<'_>) -> Result<AgentBlackboard, EngineError> {
+    let BlackboardForAgentArgs {
+        agent,
+        tick,
+        sim_state_hash,
+        nearest_visible,
+        sight,
+        attack,
+        los,
+        threat,
+    } = args;
     let has_enemy = nearest_visible.is_some();
     let in_attack_range = !attack.is_empty();
     let has_los = !los.is_empty();

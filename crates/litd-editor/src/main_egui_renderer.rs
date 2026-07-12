@@ -9,7 +9,7 @@ use litd_engine::{
     gpu::{GpuContext, engine_instance_descriptor},
     render::{
         FrameBudget, FrameStats, RendererInfo,
-        editor_world::{EditorWorldRenderEvidence, EditorWorldRenderer},
+        editor_world::{EditorWorldRenderEvidence, EditorWorldRenderer, PrepareFrameArgs},
     },
 };
 use tracing::info;
@@ -294,15 +294,15 @@ impl EguiEditorRenderer {
         )?;
         let world_camera = self.shell.world_camera_state();
         let world_layers = self.shell.world_layer_visibility();
-        let world_evidence = self.world_renderer.prepare_frame(
-            self.context.device(),
-            self.context.queue(),
-            self.config.width,
-            self.config.height,
-            world_viewport,
-            world_camera,
-            world_layers,
-        )?;
+        let world_evidence = self.world_renderer.prepare_frame(PrepareFrameArgs {
+            device: self.context.device(),
+            queue: self.context.queue(),
+            surface_width: self.config.width,
+            surface_height: self.config.height,
+            viewport: world_viewport,
+            camera: world_camera,
+            layers: world_layers,
+        })?;
         // #1485 finding 1: only scope-check GPU validation when the diagnostics flag is on; the
         // release frame path never pushes a scope (and never drains the device below).
         if self.gpu_validation_each_frame {

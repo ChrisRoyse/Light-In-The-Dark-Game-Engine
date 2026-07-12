@@ -38,7 +38,7 @@ pub(super) fn import_primitive(
         .read_indices()
         .map(|read| read.into_u32().count())
         .unwrap_or(vertex_count);
-    if index_count == 0 || index_count % 3 != 0 {
+    if index_count == 0 || !index_count.is_multiple_of(3) {
         return invalid_import(
             "primitive.indices",
             format!(

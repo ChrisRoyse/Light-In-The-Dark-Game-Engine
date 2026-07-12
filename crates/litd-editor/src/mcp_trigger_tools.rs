@@ -104,17 +104,17 @@ fn upsert_variable(
     );
     state.update_count += 1;
     let variable_name = args.variable.name;
-    finish_trigger_mutation(
+    finish_trigger_mutation(FinishTriggerMutationArgs {
         route,
-        &args.state_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "upserted typed trigger variable",
+        state_path: &args.state_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "upserted typed trigger variable",
         state,
-        vec![variable_name],
-    )
+        affected_ids: vec![variable_name],
+    })
 }
 
 fn upsert_eca_graph(
@@ -142,17 +142,17 @@ fn upsert_eca_graph(
     );
     state.update_count += 1;
     let trigger_id = graph.trigger_id;
-    finish_trigger_mutation(
+    finish_trigger_mutation(FinishTriggerMutationArgs {
         route,
-        &args.state_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "upserted validated ECA trigger graph",
+        state_path: &args.state_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "upserted validated ECA trigger graph",
         state,
-        vec![trigger_id],
-    )
+        affected_ids: vec![trigger_id],
+    })
 }
 
 fn upsert_runtime_cue(
@@ -176,17 +176,17 @@ fn upsert_runtime_cue(
     );
     state.update_count += 1;
     let cue_id = args.cue.cue_id;
-    finish_trigger_mutation(
+    finish_trigger_mutation(FinishTriggerMutationArgs {
         route,
-        &args.state_path,
-        &args.ledger_path,
-        args.ledger_id,
-        &args.request_id,
-        &args.requested_by,
-        "upserted validated runtime cue",
+        state_path: &args.state_path,
+        ledger_path: &args.ledger_path,
+        ledger_id: args.ledger_id,
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        action_summary: "upserted validated runtime cue",
         state,
-        vec![cue_id],
-    )
+        affected_ids: vec![cue_id],
+    })
 }
 
 fn read_trigger_runtime(
@@ -208,30 +208,45 @@ fn read_trigger_runtime(
     ))
 }
 
-fn finish_trigger_mutation(
+struct FinishTriggerMutationArgs<'a> {
     route: McpDomainTool,
-    state_path: &Path,
-    ledger_path: &Path,
+    state_path: &'a Path,
+    ledger_path: &'a Path,
     ledger_id: String,
-    request_id: &str,
-    requested_by: &str,
-    action_summary: &str,
+    request_id: &'a str,
+    requested_by: &'a str,
+    action_summary: &'a str,
     state: McpTriggerRuntimeState,
     affected_ids: Vec<String>,
+}
+
+fn finish_trigger_mutation(
+    args: FinishTriggerMutationArgs<'_>,
 ) -> Result<McpTriggerToolCallOutput, EngineError> {
-    let trigger_readback = write_mcp_trigger_state(state_path, &state)?;
-    let record = trigger_record(
+    let FinishTriggerMutationArgs {
+        route,
+        state_path,
+        ledger_path,
+        ledger_id,
         request_id,
         requested_by,
-        &route,
-        state_path,
-        &trigger_readback.sha256,
-        trigger_readback.bytes,
+        action_summary,
+        state,
+        affected_ids,
+    } = args;
+    let trigger_readback = write_mcp_trigger_state(state_path, &state)?;
+    let record = trigger_record(TriggerRecordArgs {
+        request_id,
+        requested_by,
+        route: &route,
+        primary_path: state_path,
+        primary_sha256: &trigger_readback.sha256,
+        primary_bytes: trigger_readback.bytes,
         action_summary,
         affected_ids,
-        &trigger_readback,
-        None,
-    );
+        trigger_counts: &trigger_readback,
+        sound_counts: None,
+    });
     let ledger_readback = write_mcp_trigger_tool_ledger(ledger_path, ledger_id, record)?;
     Ok(output(
         route,
@@ -244,18 +259,32 @@ fn finish_trigger_mutation(
     ))
 }
 
-pub(super) fn trigger_record(
-    request_id: &str,
-    requested_by: &str,
-    route: &McpDomainTool,
-    primary_path: &Path,
-    primary_sha256: &str,
-    primary_bytes: u64,
-    action_summary: &str,
-    affected_ids: Vec<String>,
-    trigger_counts: &McpTriggerStateReadback,
-    sound_counts: Option<&McpSoundRecordReadback>,
-) -> McpTriggerToolRecord {
+pub(crate) struct TriggerRecordArgs<'a> {
+    pub(crate) request_id: &'a str,
+    pub(crate) requested_by: &'a str,
+    pub(crate) route: &'a McpDomainTool,
+    pub(crate) primary_path: &'a Path,
+    pub(crate) primary_sha256: &'a str,
+    pub(crate) primary_bytes: u64,
+    pub(crate) action_summary: &'a str,
+    pub(crate) affected_ids: Vec<String>,
+    pub(crate) trigger_counts: &'a McpTriggerStateReadback,
+    pub(crate) sound_counts: Option<&'a McpSoundRecordReadback>,
+}
+
+pub(super) fn trigger_record(args: TriggerRecordArgs<'_>) -> McpTriggerToolRecord {
+    let TriggerRecordArgs {
+        request_id,
+        requested_by,
+        route,
+        primary_path,
+        primary_sha256,
+        primary_bytes,
+        action_summary,
+        affected_ids,
+        trigger_counts,
+        sound_counts,
+    } = args;
     McpTriggerToolRecord {
         request_id: request_id.to_string(),
         requested_by: requested_by.to_string(),

@@ -272,17 +272,17 @@ pub(super) fn pipeline(
     bind_group_layout: &wgpu::BindGroupLayout,
     format: wgpu::TextureFormat,
 ) -> wgpu::RenderPipeline {
-    world_pipeline(
+    world_pipeline(WorldPipelineArgs {
         device,
         bind_group_layout,
         format,
-        "litd-editor-world-pipeline",
-        "litd_editor_world_vs",
-        &[vertex_layout()],
-        "litd_editor_world_fs",
-        None,
-        true,
-    )
+        label: "litd-editor-world-pipeline",
+        vertex_entry: "litd_editor_world_vs",
+        vertex_buffers: &[vertex_layout()],
+        fragment_entry: "litd_editor_world_fs",
+        blend: None,
+        depth_write_enabled: true,
+    })
 }
 
 pub(super) fn additive_pipeline(
@@ -290,15 +290,15 @@ pub(super) fn additive_pipeline(
     bind_group_layout: &wgpu::BindGroupLayout,
     format: wgpu::TextureFormat,
 ) -> wgpu::RenderPipeline {
-    world_pipeline(
+    world_pipeline(WorldPipelineArgs {
         device,
         bind_group_layout,
         format,
-        "litd-editor-world-additive-emissive-pipeline",
-        "litd_editor_world_vs",
-        &[vertex_layout()],
-        "litd_editor_world_emissive_fs",
-        Some(wgpu::BlendState {
+        label: "litd-editor-world-additive-emissive-pipeline",
+        vertex_entry: "litd_editor_world_vs",
+        vertex_buffers: &[vertex_layout()],
+        fragment_entry: "litd_editor_world_emissive_fs",
+        blend: Some(wgpu::BlendState {
             color: wgpu::BlendComponent {
                 src_factor: wgpu::BlendFactor::One,
                 dst_factor: wgpu::BlendFactor::One,
@@ -310,8 +310,8 @@ pub(super) fn additive_pipeline(
                 operation: wgpu::BlendOperation::Add,
             },
         }),
-        false,
-    )
+        depth_write_enabled: false,
+    })
 }
 
 pub(super) fn foliage_pipeline(
@@ -319,30 +319,43 @@ pub(super) fn foliage_pipeline(
     bind_group_layout: &wgpu::BindGroupLayout,
     format: wgpu::TextureFormat,
 ) -> wgpu::RenderPipeline {
-    world_pipeline(
+    world_pipeline(WorldPipelineArgs {
         device,
         bind_group_layout,
         format,
-        "litd-editor-world-instanced-foliage-pipeline",
-        "litd_editor_foliage_vs",
-        &[vertex_layout(), foliage_instance_layout()],
-        "litd_editor_world_foliage_fs",
-        Some(wgpu::BlendState::ALPHA_BLENDING),
-        false,
-    )
+        label: "litd-editor-world-instanced-foliage-pipeline",
+        vertex_entry: "litd_editor_foliage_vs",
+        vertex_buffers: &[vertex_layout(), foliage_instance_layout()],
+        fragment_entry: "litd_editor_world_foliage_fs",
+        blend: Some(wgpu::BlendState::ALPHA_BLENDING),
+        depth_write_enabled: false,
+    })
 }
 
-fn world_pipeline(
-    device: &wgpu::Device,
-    bind_group_layout: &wgpu::BindGroupLayout,
+struct WorldPipelineArgs<'a> {
+    device: &'a wgpu::Device,
+    bind_group_layout: &'a wgpu::BindGroupLayout,
     format: wgpu::TextureFormat,
     label: &'static str,
     vertex_entry: &'static str,
-    vertex_buffers: &[wgpu::VertexBufferLayout<'static>],
+    vertex_buffers: &'a [wgpu::VertexBufferLayout<'static>],
     fragment_entry: &'static str,
     blend: Option<wgpu::BlendState>,
     depth_write_enabled: bool,
-) -> wgpu::RenderPipeline {
+}
+
+fn world_pipeline(args: WorldPipelineArgs<'_>) -> wgpu::RenderPipeline {
+    let WorldPipelineArgs {
+        device,
+        bind_group_layout,
+        format,
+        label,
+        vertex_entry,
+        vertex_buffers,
+        fragment_entry,
+        blend,
+        depth_write_enabled,
+    } = args;
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("litd-editor-world-shader"),
         source: wgpu::ShaderSource::Wgsl(EDITOR_WORLD_WGSL.into()),

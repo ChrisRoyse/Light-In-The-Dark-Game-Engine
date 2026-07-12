@@ -10,10 +10,12 @@ use litd_engine::math::{Transform, Vec3};
 fn preferences_persist_across_restart_with_known_autosave_interval() {
     let (_temp_root, prefs_path, aster_dir) = test_paths("persist");
     let store = EditorPreferencesStore::new(prefs_path.clone(), aster_dir.clone());
-    let mut prefs = EditorPreferences::default();
-    prefs.units = EditorUnitsPreference::Meters;
-    prefs.theme = EditorThemePreference::HighContrast;
-    prefs.snap_grid_size = 0.5;
+    let mut prefs = EditorPreferences {
+        units: EditorUnitsPreference::Meters,
+        theme: EditorThemePreference::HighContrast,
+        snap_grid_size: 0.5,
+        ..Default::default()
+    };
     prefs.autosave.interval_seconds = Some(37);
     let write = store.save_preferences(&prefs).unwrap();
 

@@ -41,7 +41,9 @@ pub use editor_world_layers::{
 use editor_world_post::{EDITOR_WORLD_HDR_FORMAT, EditorWorldPost};
 use editor_world_reference_scene::build_reference_scene;
 pub use editor_world_scene::{
-    EditorWorldSceneBuffers, EditorWorldSceneMetadata, EditorWorldTextureData, EditorWorldVertex,
+    EditorWorldSceneBuffers, EditorWorldSceneBuffersFullArgs, EditorWorldSceneBuffersNewArgs,
+    EditorWorldSceneBuffersWithLayersArgs, EditorWorldSceneMetadata, EditorWorldTextureData,
+    EditorWorldVertex,
 };
 pub use editor_world_visual_preset::{
     DEFAULT_CAMERA_PROFILE_ID, DEFAULT_VISUAL_PRESET_ID, EditorWorldVisualPreset,
@@ -188,7 +190,7 @@ pub struct EditorWorldRenderer {
     last_frame: Option<editor_world_frame::LastFramePrep>,
 }
 
-pub use editor_world_frame::EditorWorldFrameMetrics;
+pub use editor_world_frame::{EditorWorldFrameMetrics, PrepareFrameArgs, PrepareFrameMetricsArgs};
 
 impl EditorWorldRenderer {
     pub fn new(

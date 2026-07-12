@@ -225,16 +225,28 @@ pub(super) fn map_readback_bytes(
     Ok(bytes)
 }
 
-pub(super) fn stats(
-    context: &GpuContext,
-    settings: ShadowSettings,
-    format: wgpu::TextureFormat,
-    plan: &ShadowPlan,
-    depths: &[f32],
-    row_pitch: u32,
-    readback_bytes: usize,
-    image: &ShadowGpuImage,
-) -> Result<ShadowGpuStats, EngineError> {
+pub(super) struct StatsArgs<'a> {
+    pub(super) context: &'a GpuContext,
+    pub(super) settings: ShadowSettings,
+    pub(super) format: wgpu::TextureFormat,
+    pub(super) plan: &'a ShadowPlan,
+    pub(super) depths: &'a [f32],
+    pub(super) row_pitch: u32,
+    pub(super) readback_bytes: usize,
+    pub(super) image: &'a ShadowGpuImage,
+}
+
+pub(super) fn stats(args: StatsArgs<'_>) -> Result<ShadowGpuStats, EngineError> {
+    let StatsArgs {
+        context,
+        settings,
+        format,
+        plan,
+        depths,
+        row_pitch,
+        readback_bytes,
+        image,
+    } = args;
     let tile_depths = plan
         .entries
         .iter()

@@ -86,16 +86,16 @@ pub fn replace_doodads(
     new_type_id: &str,
     scope: &TerrainBulkScope,
 ) -> Result<TerrainBulkOperationReport, EngineError> {
-    replace_objects(
+    replace_objects(ReplaceObjectsArgs {
         document,
         catalog,
-        "Doodad",
-        &catalog.doodad_types,
+        object_kind: "Doodad",
+        valid_types: &catalog.doodad_types,
         old_type_id,
         new_type_id,
         scope,
-        TerrainBulkOperation::ReplaceDoodads,
-    )
+        operation: TerrainBulkOperation::ReplaceDoodads,
+    })
 }
 
 pub fn replace_units(
@@ -105,16 +105,16 @@ pub fn replace_units(
     new_type_id: &str,
     scope: &TerrainBulkScope,
 ) -> Result<TerrainBulkOperationReport, EngineError> {
-    replace_objects(
+    replace_objects(ReplaceObjectsArgs {
         document,
         catalog,
-        "Unit",
-        &catalog.unit_types,
+        object_kind: "Unit",
+        valid_types: &catalog.unit_types,
         old_type_id,
         new_type_id,
         scope,
-        TerrainBulkOperation::ReplaceUnits,
-    )
+        operation: TerrainBulkOperation::ReplaceUnits,
+    })
 }
 
 pub fn adjust_cliff_levels(
@@ -172,16 +172,30 @@ pub fn reset_height_field(
     )
 }
 
-fn replace_objects(
-    document: &mut EditorDocument,
-    catalog: &TerrainBulkCatalog,
-    object_kind: &str,
-    valid_types: &BTreeSet<String>,
-    old_type_id: &str,
-    new_type_id: &str,
-    scope: &TerrainBulkScope,
+struct ReplaceObjectsArgs<'a> {
+    document: &'a mut EditorDocument,
+    catalog: &'a TerrainBulkCatalog,
+    object_kind: &'a str,
+    valid_types: &'a BTreeSet<String>,
+    old_type_id: &'a str,
+    new_type_id: &'a str,
+    scope: &'a TerrainBulkScope,
     operation: TerrainBulkOperation,
+}
+
+fn replace_objects(
+    args: ReplaceObjectsArgs<'_>,
 ) -> Result<TerrainBulkOperationReport, EngineError> {
+    let ReplaceObjectsArgs {
+        document,
+        catalog,
+        object_kind,
+        valid_types,
+        old_type_id,
+        new_type_id,
+        scope,
+        operation,
+    } = args;
     catalog.validate()?;
     require_distinct("object.type", old_type_id, new_type_id)?;
     require_in_set("catalog.object_type", valid_types, old_type_id)?;

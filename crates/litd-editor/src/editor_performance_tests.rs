@@ -78,8 +78,10 @@ fn object_budget_violation_is_reported_and_enforced() {
 
 #[test]
 fn invalid_budget_and_missing_aster_fail_loud() {
-    let mut invalid_budget = EditorPerformanceBudget::default();
-    invalid_budget.target_fps = 0;
+    let invalid_budget = EditorPerformanceBudget {
+        target_fps: 0,
+        ..Default::default()
+    };
     let error = invalid_budget.validate().unwrap_err();
     assert!(
         error

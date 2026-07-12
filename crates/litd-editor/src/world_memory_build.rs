@@ -9,17 +9,32 @@ use super::{
     WorldMemorySearchHit, WorldMemorySourceKind, world_memory_slots::typed_slots_from_lenses,
 };
 
+pub(crate) struct MakeConstellationArgs<T0: IntoIterator<Item = (WorldMemoryLensKind, String)>> {
+    pub(crate) constellation_id: String,
+    pub(crate) world_id: String,
+    pub(crate) source_kind: WorldMemorySourceKind,
+    pub(crate) source_id: String,
+    pub(crate) title: String,
+    pub(crate) source_fingerprint: String,
+    pub(crate) provenance_refs: Vec<String>,
+    pub(crate) reuse_prompt: Option<String>,
+    pub(crate) lenses: T0,
+}
+
 pub(super) fn make_constellation(
-    constellation_id: String,
-    world_id: String,
-    source_kind: WorldMemorySourceKind,
-    source_id: String,
-    title: String,
-    source_fingerprint: String,
-    provenance_refs: Vec<String>,
-    reuse_prompt: Option<String>,
-    lenses: impl IntoIterator<Item = (WorldMemoryLensKind, String)>,
+    args: MakeConstellationArgs<impl IntoIterator<Item = (WorldMemoryLensKind, String)>>,
 ) -> Result<WorldMemoryConstellation, EngineError> {
+    let MakeConstellationArgs {
+        constellation_id,
+        world_id,
+        source_kind,
+        source_id,
+        title,
+        source_fingerprint,
+        provenance_refs,
+        reuse_prompt,
+        lenses,
+    } = args;
     let lenses = lenses
         .into_iter()
         .map(|(kind, text)| Ok((kind, lens_from_text(kind, text)?)))

@@ -76,21 +76,19 @@ impl EditorShellRuntime {
                 }
                 if let Some(payload) = response
                     .dnd_hover_payload::<main_editor_content_browser::ContentBrowserDragPayload>(
-                ) {
-                    if let Some(pos) = ui.input(|input| input.pointer.hover_pos()) {
-                        self.preview_content_browser_drop(&payload.asset_indices, pos);
-                    }
+                ) && let Some(pos) = ui.input(|input| input.pointer.hover_pos())
+                {
+                    self.preview_content_browser_drop(&payload.asset_indices, pos);
                 }
                 if let Some(payload) = response
                     .dnd_release_payload::<main_editor_content_browser::ContentBrowserDragPayload>(
                 ) {
-                    if let Some(pos) = ui.input(|input| input.pointer.latest_pos()) {
-                        if let Err(err) =
+                    if let Some(pos) = ui.input(|input| input.pointer.latest_pos())
+                        && let Err(err) =
                             self.drop_content_browser_assets(&payload.asset_indices, pos)
-                        {
-                            self.last_asset_drop_error = err.to_string();
-                            tracing::error!(error = %err, "content-browser asset drop failed");
-                        }
+                    {
+                        self.last_asset_drop_error = err.to_string();
+                        tracing::error!(error = %err, "content-browser asset drop failed");
                     }
                     return;
                 }
@@ -172,12 +170,11 @@ impl EditorShellRuntime {
         fixed_panel(ctx, "editor.right_placeholder", rect, 4, |ui| {
             ui.label(RichText::new("Tool Inspector").strong().color(TEXT));
             ui.label(RichText::new("Popped out").color(TEXT_DIM));
-            if ui.button("Dock").clicked() {
-                if let Err(err) =
+            if ui.button("Dock").clicked()
+                && let Err(err) =
                     self.invoke_editor_command_by_id(COMMAND_INSPECTOR_REATTACH, "panel")
-                {
-                    tracing::error!(error = %err, "inspector reattach failed");
-                }
+            {
+                tracing::error!(error = %err, "inspector reattach failed");
             }
         });
     }
@@ -200,11 +197,10 @@ impl EditorShellRuntime {
             .show(ctx, |ui| {
                 self.inspector_contents(ui, false);
             });
-        if !open {
-            if let Err(err) = self.invoke_editor_command_by_id(COMMAND_INSPECTOR_REATTACH, "panel")
-            {
-                tracing::error!(error = %err, "inspector close reattach failed");
-            }
+        if !open
+            && let Err(err) = self.invoke_editor_command_by_id(COMMAND_INSPECTOR_REATTACH, "panel")
+        {
+            tracing::error!(error = %err, "inspector close reattach failed");
         }
     }
 

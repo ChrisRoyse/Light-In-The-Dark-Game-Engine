@@ -173,17 +173,16 @@ pub fn record_host_control(
     if let Some(account_id) = args.target_account_id.as_deref() {
         ensure_social_account(args, account_id)?;
     }
-    if let Some(action_id) = args.action_id.as_deref() {
-        if !state
+    if let Some(action_id) = args.action_id.as_deref()
+        && !state
             .admin_actions
             .iter()
             .any(|action| action.action_id == action_id)
-        {
-            return Err(moderation_error(
-                "host_control.action_id",
-                "linked admin action does not exist",
-            ));
-        }
+    {
+        return Err(moderation_error(
+            "host_control.action_id",
+            "linked admin action does not exist",
+        ));
     }
     let control = HostControlRecord {
         control_id: control_id.to_string(),

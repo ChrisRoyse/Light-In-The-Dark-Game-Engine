@@ -27,18 +27,13 @@ pub enum PlaySessionState {
     Running,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum PlayCameraRig {
+    #[default]
     TopDown,
     Isometric,
     OverShoulder,
     FirstPerson,
-}
-
-impl Default for PlayCameraRig {
-    fn default() -> Self {
-        Self::TopDown
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

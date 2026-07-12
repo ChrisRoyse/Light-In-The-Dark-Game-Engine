@@ -224,21 +224,21 @@ fn validate_surface_declaration(
             "surface declarations require ids, issue, readback, and evidence",
         );
     }
-    if let Some(tool) = &declaration.mcp_tool_name {
-        if !implemented.contains(tool) {
-            return invalid(
-                "surface_parity.mcp_tool",
-                format!("{tool} is not implemented by the MCP dispatcher"),
-            );
-        }
+    if let Some(tool) = &declaration.mcp_tool_name
+        && !implemented.contains(tool)
+    {
+        return invalid(
+            "surface_parity.mcp_tool",
+            format!("{tool} is not implemented by the MCP dispatcher"),
+        );
     }
-    if let Some(route) = &declaration.gui_route {
-        if !route.starts_with("egui://editor.") {
-            return invalid(
-                "surface_parity.gui_route",
-                format!("{route} is not an editor GUI route"),
-            );
-        }
+    if let Some(route) = &declaration.gui_route
+        && !route.starts_with("egui://editor.")
+    {
+        return invalid(
+            "surface_parity.gui_route",
+            format!("{route} is not an editor GUI route"),
+        );
     }
     if declaration.gui_route.is_none() && declaration.mcp_tool_name.is_none() {
         return invalid(
@@ -254,16 +254,15 @@ fn validate_surface_declaration(
             format!("{} needs an explicit exemption", declaration.capability_id),
         );
     }
-    if let Some(exemption) = &declaration.exemption {
-        if exemption.issue != 1467
+    if let Some(exemption) = &declaration.exemption
+        && (exemption.issue != 1467
             || exemption.decision.trim().is_empty()
-            || exemption.reason.trim().is_empty()
-        {
-            return invalid(
-                "surface_parity.exemption",
-                "surface exemptions must bind to #1467 with a decision and reason",
-            );
-        }
+            || exemption.reason.trim().is_empty())
+    {
+        return invalid(
+            "surface_parity.exemption",
+            "surface exemptions must bind to #1467 with a decision and reason",
+        );
     }
     Ok(())
 }

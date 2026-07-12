@@ -326,10 +326,10 @@ fn target_rank(
         | FactionLeaderActionKind::WageWarfare => Ok(None),
     }
     .and_then(|rank| {
-        if let Some(rank) = rank {
-            if rank_definition(indexes, organization, rank).is_none() {
-                return invalid("signal.rank", "rank is not defined for organization");
-            }
+        if let Some(rank) = rank
+            && rank_definition(indexes, organization, rank).is_none()
+        {
+            return invalid("signal.rank", "rank is not defined for organization");
         }
         Ok(rank)
     })

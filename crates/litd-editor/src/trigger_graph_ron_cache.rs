@@ -30,10 +30,10 @@ impl TriggerGraphRonBytesCache {
         graph: &EcaGraph,
     ) -> Result<usize, String> {
         let key = (generation, selected_index);
-        if let Some((cached_key, result)) = &self.cached {
-            if *cached_key == key {
-                return result.clone();
-            }
+        if let Some((cached_key, result)) = &self.cached
+            && *cached_key == key
+        {
+            return result.clone();
         }
         let result = trigger_graph_stable_ron(graph)
             .map(|ron| ron.len())

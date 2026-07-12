@@ -81,18 +81,18 @@ pub fn pause_play_and_jump_to_editor(
             request.target_object_id
         ),
     )];
-    build_ledger(
-        request.ledger_id,
-        request.session_id,
-        request.actor_id,
-        EditFromPlayState::Paused,
+    build_ledger(BuildLedgerArgs {
+        ledger_id: request.ledger_id,
+        session_id: request.session_id,
+        actor_id: request.actor_id,
+        state: EditFromPlayState::Paused,
         target,
         focus,
-        document.clone(),
-        document.clone(),
-        None,
+        source_document: document.clone(),
+        current_document: document.clone(),
+        resume: None,
         events,
-    )
+    })
 }
 
 pub fn resume_from_editor_edit(
@@ -172,18 +172,18 @@ pub fn resume_from_editor_edit(
             request.edit_id
         ),
     ));
-    build_ledger(
-        ledger.ledger_id.clone(),
-        ledger.session_id.clone(),
-        ledger.actor_id.clone(),
-        EditFromPlayState::Resumed,
-        ledger.target.clone(),
-        ledger.focus.clone(),
-        ledger.source_document.clone(),
-        request.edited_document,
-        Some(resume),
+    build_ledger(BuildLedgerArgs {
+        ledger_id: ledger.ledger_id.clone(),
+        session_id: ledger.session_id.clone(),
+        actor_id: ledger.actor_id.clone(),
+        state: EditFromPlayState::Resumed,
+        target: ledger.target.clone(),
+        focus: ledger.focus.clone(),
+        source_document: ledger.source_document.clone(),
+        current_document: request.edited_document,
+        resume: Some(resume),
         events,
-    )
+    })
 }
 
 pub fn validate_edit_from_play_ledger(ledger: &EditFromPlayLedger) -> Result<(), EngineError> {
@@ -246,7 +246,7 @@ pub fn validate_edit_from_play_ledger(ledger: &EditFromPlayLedger) -> Result<(),
     Ok(())
 }
 
-fn build_ledger(
+struct BuildLedgerArgs {
     ledger_id: String,
     session_id: String,
     actor_id: String,
@@ -257,7 +257,21 @@ fn build_ledger(
     current_document: EditorDocument,
     resume: Option<EditFromPlayResumeReadback>,
     events: Vec<EditFromPlayEvent>,
-) -> Result<EditFromPlayLedger, EngineError> {
+}
+
+fn build_ledger(args: BuildLedgerArgs) -> Result<EditFromPlayLedger, EngineError> {
+    let BuildLedgerArgs {
+        ledger_id,
+        session_id,
+        actor_id,
+        state,
+        target,
+        focus,
+        source_document,
+        current_document,
+        resume,
+        events,
+    } = args;
     let readback = build_readback(
         &session_id,
         state,

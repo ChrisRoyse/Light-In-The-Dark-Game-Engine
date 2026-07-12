@@ -137,12 +137,11 @@ fn writer_loop(
                         let _ = ack.send(result);
                     }
                     None => {
-                        if let Err(error) = result {
-                            if let Ok(mut slot) = async_error.lock() {
-                                if slot.is_none() {
-                                    *slot = Some(error.to_string());
-                                }
-                            }
+                        if let Err(error) = result
+                            && let Ok(mut slot) = async_error.lock()
+                            && slot.is_none()
+                        {
+                            *slot = Some(error.to_string());
                         }
                     }
                 }

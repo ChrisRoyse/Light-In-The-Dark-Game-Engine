@@ -30,16 +30,30 @@ pub(super) fn output(
     }
 }
 
+pub(crate) struct RenderRecordArgs<'a> {
+    pub(crate) request_id: &'a str,
+    pub(crate) requested_by: &'a str,
+    pub(crate) route: &'a McpDomainTool,
+    pub(crate) state_path: &'a Path,
+    pub(crate) state: &'a McpRenderStateReadback,
+    pub(crate) action_summary: &'a str,
+    pub(crate) affected_material_ids: Vec<String>,
+    pub(crate) post_pass_count: Option<usize>,
+}
+
 pub(super) fn render_record(
-    request_id: &str,
-    requested_by: &str,
-    route: &McpDomainTool,
-    state_path: &Path,
-    state: &McpRenderStateReadback,
-    action_summary: &str,
-    affected_material_ids: Vec<String>,
-    post_pass_count: Option<usize>,
+    args: RenderRecordArgs<'_>,
 ) -> Result<McpRenderToolRecord, EngineError> {
+    let RenderRecordArgs {
+        request_id,
+        requested_by,
+        route,
+        state_path,
+        state,
+        action_summary,
+        affected_material_ids,
+        post_pass_count,
+    } = args;
     validate_single_line("request_id", request_id)?;
     validate_single_line("requested_by", requested_by)?;
     Ok(McpRenderToolRecord {

@@ -61,13 +61,13 @@ pub fn apply_prefab_instance(
             ),
         );
     }
-    if let Some(parent) = &instance.parent_object_id {
-        if !document.objects.contains_key(parent) {
-            return invalid_prefab(
-                "instance.parent_object_id",
-                format!("missing parent object {parent}"),
-            );
-        }
+    if let Some(parent) = &instance.parent_object_id
+        && !document.objects.contains_key(parent)
+    {
+        return invalid_prefab(
+            "instance.parent_object_id",
+            format!("missing parent object {parent}"),
+        );
     }
 
     let mut expanded = expand_definition(

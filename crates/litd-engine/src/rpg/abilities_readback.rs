@@ -101,7 +101,7 @@ impl ReadbackTotals {
         self.ability_ids.push(ability.ability_id.clone());
     }
 
-    fn cost_resource_totals(self: &Self) -> Vec<ResourceCostTotal> {
+    fn cost_resource_totals(&self) -> Vec<ResourceCostTotal> {
         self.cost_totals
             .iter()
             .map(|(resource_id, amount)| ResourceCostTotal {

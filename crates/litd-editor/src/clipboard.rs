@@ -290,16 +290,16 @@ fn object_referenced_product(
     object: &EditorObject,
     product_ids: &BTreeSet<&str>,
 ) -> Result<(), EngineError> {
-    if let Some(product_id) = object.properties.get(MODEL_PRODUCT_ID_PROPERTY) {
-        if !product_ids.contains(product_id.as_str()) {
-            return invalid_clipboard(
-                "asset_products.missing",
-                format!(
-                    "object {} references missing product {product_id}",
-                    object.id
-                ),
-            );
-        }
+    if let Some(product_id) = object.properties.get(MODEL_PRODUCT_ID_PROPERTY)
+        && !product_ids.contains(product_id.as_str())
+    {
+        return invalid_clipboard(
+            "asset_products.missing",
+            format!(
+                "object {} references missing product {product_id}",
+                object.id
+            ),
+        );
     }
     Ok(())
 }

@@ -113,9 +113,11 @@ fn issue1357_happy(root: &Path) -> serde_json::Value {
 
     let preferences_store =
         EditorPreferencesStore::new(preferences_dir.clone(), root.join("autosave-aster"));
-    let mut preferences = EditorPreferences::default();
-    preferences.units = EditorUnitsPreference::Meters;
-    preferences.theme = EditorThemePreference::HighContrast;
+    let mut preferences = EditorPreferences {
+        units: EditorUnitsPreference::Meters,
+        theme: EditorThemePreference::HighContrast,
+        ..Default::default()
+    };
     preferences.autosave.interval_seconds = Some(37);
     let preferences_write = preferences_store.save_preferences(&preferences).unwrap();
     let loaded_preferences = preferences_store.load_preferences().unwrap();

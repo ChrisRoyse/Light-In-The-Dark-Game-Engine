@@ -110,15 +110,12 @@ fn build_ability_proposal(
     );
     let mana_cost = bounded_value(entropy.rotate_left(13), 1, assay.max_mana_cost);
     let display_name = title_case(core_term);
-    let tags = sorted_unique(
-        [
-            slug(&corpus.region),
-            slug(faction),
-            slug(damage_type),
-            slug(core_term),
-        ]
-        .into_iter(),
-    );
+    let tags = sorted_unique([
+        slug(&corpus.region),
+        slug(faction),
+        slug(damage_type),
+        slug(core_term),
+    ]);
 
     Ok(GeneratedAbilityProposal {
         ability_id: format!("ability.{}.{}", slug(faction), slug(core_term)),

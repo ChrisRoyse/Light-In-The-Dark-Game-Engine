@@ -37,8 +37,8 @@ mod mcp_render_tools_store;
 mod mcp_render_tools_validation;
 
 use mcp_render_tools_helpers::{
-    invalid_mcp_render, output, parse_args, render_record, render_route, validate_mutating_route,
-    validate_mutation_paths, validate_path,
+    RenderRecordArgs, invalid_mcp_render, output, parse_args, render_record, render_route,
+    validate_mutating_route, validate_mutation_paths, validate_path,
 };
 use mcp_render_tools_hud_ui_builder::set_hud_ui_builder;
 pub use mcp_render_tools_hud_ui_builder::{SET_HUD_UI_BUILDER_TOOL, SetHudUiBuilderArgs};
@@ -225,16 +225,16 @@ fn set_pbr_material(
     let mut state = load_or_create_mcp_render_state(&args.state_path, args.state_id)?;
     state.upsert_material(args.binding)?;
     let state_readback = write_mcp_render_state(&args.state_path, &state)?;
-    let record = render_record(
-        &args.request_id,
-        &args.requested_by,
-        &route,
-        &args.state_path,
-        &state_readback,
-        "upserted validated PBR material binding",
-        vec![material_id.clone()],
-        None,
-    )?;
+    let record = render_record(RenderRecordArgs {
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        route: &route,
+        state_path: &args.state_path,
+        state: &state_readback,
+        action_summary: "upserted validated PBR material binding",
+        affected_material_ids: vec![material_id.clone()],
+        post_pass_count: None,
+    })?;
     let ledger_readback = write_mcp_render_tool_ledger(&args.ledger_path, args.ledger_id, record)?;
     Ok(output(
         route,
@@ -266,16 +266,16 @@ fn set_lighting_animation_post(
     let mut state = load_or_create_mcp_render_state(&args.state_path, args.state_id)?;
     state.set_lighting_animation_post(args.lighting, args.animation, args.post_process);
     let state_readback = write_mcp_render_state(&args.state_path, &state)?;
-    let record = render_record(
-        &args.request_id,
-        &args.requested_by,
-        &route,
-        &args.state_path,
-        &state_readback,
-        "set clustered lights, animation blend, and post-processing plan",
-        Vec::new(),
-        Some(post_plan.passes.len()),
-    )?;
+    let record = render_record(RenderRecordArgs {
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        route: &route,
+        state_path: &args.state_path,
+        state: &state_readback,
+        action_summary: "set clustered lights, animation blend, and post-processing plan",
+        affected_material_ids: Vec::new(),
+        post_pass_count: Some(post_plan.passes.len()),
+    })?;
     let ledger_readback = write_mcp_render_tool_ledger(&args.ledger_path, args.ledger_id, record)?;
     Ok(output(
         route,
@@ -313,16 +313,16 @@ fn compose_scene(
     let scene_id = args.composition.scene_id.clone();
     state.set_scene_composition(args.composition);
     let state_readback = write_mcp_render_state(&args.state_path, &state)?;
-    let record = render_record(
-        &args.request_id,
-        &args.requested_by,
-        &route,
-        &args.state_path,
-        &state_readback,
-        "composed renderable scene from explicit layers, placements, and materials",
-        Vec::new(),
-        None,
-    )?;
+    let record = render_record(RenderRecordArgs {
+        request_id: &args.request_id,
+        requested_by: &args.requested_by,
+        route: &route,
+        state_path: &args.state_path,
+        state: &state_readback,
+        action_summary: "composed renderable scene from explicit layers, placements, and materials",
+        affected_material_ids: Vec::new(),
+        post_pass_count: None,
+    })?;
     let ledger_readback = write_mcp_render_tool_ledger(&args.ledger_path, args.ledger_id, record)?;
     Ok(output(
         route,

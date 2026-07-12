@@ -63,9 +63,9 @@ fn validate_library_identity(library: &SpriteBillboardLibrarySelection) -> Resul
     validate_id("selected_billboard_id", &library.selected_billboard_id)
 }
 
-fn validate_textures<'a>(
-    records: &'a [SpriteTextureRecord],
-) -> Result<BTreeMap<&'a str, &'a SpriteTextureRecord>, EngineError> {
+fn validate_textures(
+    records: &[SpriteTextureRecord],
+) -> Result<BTreeMap<&str, &SpriteTextureRecord>, EngineError> {
     if records.is_empty() || records.len() > MAX_TEXTURES {
         return invalid_sprite_billboard("textures", "texture count must be 1..=128");
     }
@@ -273,16 +273,16 @@ fn validate_billboards(
                 ),
             );
         }
-        if let Some(sheet_id) = &billboard.sheet_id {
-            if !sheets.contains_key(sheet_id.as_str()) {
-                return invalid_sprite_billboard(
-                    "billboard.sheet_id",
-                    format!(
-                        "{} references missing sheet {sheet_id}",
-                        billboard.billboard_id
-                    ),
-                );
-            }
+        if let Some(sheet_id) = &billboard.sheet_id
+            && !sheets.contains_key(sheet_id.as_str())
+        {
+            return invalid_sprite_billboard(
+                "billboard.sheet_id",
+                format!(
+                    "{} references missing sheet {sheet_id}",
+                    billboard.billboard_id
+                ),
+            );
         }
     }
     if !seen.contains(&library.selected_billboard_id) {

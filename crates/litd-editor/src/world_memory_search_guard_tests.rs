@@ -251,16 +251,18 @@ fn frost_ability(request_id: &str, world_id: &str) -> LoweredAbilityDocument {
 }
 
 fn world_record(world_id: &str, name: &str) -> EditorWorldRecord {
-    let mut properties = EditorWorldProperties::default();
-    properties.display_name = name.to_string();
-    properties.description = format!("{name} guarded-search fixture");
-    properties.width_tiles = 8;
-    properties.height_tiles = 8;
-    properties.playable_bounds = EditorPlayableBounds {
-        min_tile_x: 0,
-        min_tile_z: 0,
-        max_tile_x_exclusive: 8,
-        max_tile_z_exclusive: 8,
+    let properties = EditorWorldProperties {
+        display_name: name.to_string(),
+        description: format!("{name} guarded-search fixture"),
+        width_tiles: 8,
+        height_tiles: 8,
+        playable_bounds: EditorPlayableBounds {
+            min_tile_x: 0,
+            min_tile_z: 0,
+            max_tile_x_exclusive: 8,
+            max_tile_z_exclusive: 8,
+        },
+        ..Default::default()
     };
     create_editor_world_record(EditorWorldCreationSpec {
         calyx_document_id: world_id.to_string(),

@@ -179,16 +179,16 @@ pub fn validate_terrain_cells(
         }
     }
     for variation in variations.values() {
-        if let Some(cell) = cells_by_coord.get(&(variation.tile_x, variation.tile_z)) {
-            if variation.tileset_id != cell.tile_id {
-                return invalid_bulk(
-                    "cell.variation_tileset",
-                    format!(
-                        "variation {} uses {} but cell {} uses {}",
-                        variation.id, variation.tileset_id, cell.id, cell.tile_id
-                    ),
-                );
-            }
+        if let Some(cell) = cells_by_coord.get(&(variation.tile_x, variation.tile_z))
+            && variation.tileset_id != cell.tile_id
+        {
+            return invalid_bulk(
+                "cell.variation_tileset",
+                format!(
+                    "variation {} uses {} but cell {} uses {}",
+                    variation.id, variation.tileset_id, cell.id, cell.tile_id
+                ),
+            );
         }
     }
     Ok(())

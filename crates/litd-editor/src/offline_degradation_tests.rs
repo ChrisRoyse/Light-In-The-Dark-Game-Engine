@@ -107,7 +107,7 @@ fn endpoint_probe_distinguishes_hard_down_from_timeout() {
 
     assert!(!timeout_readback.available);
     assert_eq!(timeout_readback.reason_code, CALYX_ENDPOINT_TIMEOUT);
-    assert_eq!(timeout_readback.endpoint.as_ref().unwrap().connected, true);
+    assert!(timeout_readback.endpoint.as_ref().unwrap().connected);
     std::fs::remove_dir_all(home).unwrap();
 }
 

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use calyx_core::FixedClock;
 
@@ -181,7 +181,7 @@ fn request(stream_id: &str, kind: LiveWorldMetricKind, now_secs: i64) -> Forecas
     }
 }
 
-fn open_service(root: &PathBuf) -> EngineOracleService<FixedClock> {
+fn open_service(root: &Path) -> EngineOracleService<FixedClock> {
     EngineOracleService::open_with_clock(
         EngineOracleServiceConfig::for_vault(root.join("vault")),
         FixedClock::new(TEST_TS),

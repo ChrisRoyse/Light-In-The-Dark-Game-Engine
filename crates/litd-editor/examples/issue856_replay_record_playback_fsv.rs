@@ -173,14 +173,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 fn request(document: &EditorDocument) -> Result<PlaySessionCaptureRequest, EngineError> {
     Ok(PlaySessionCaptureRequest::new(
-        "issue856-replay-ledger",
-        "issue856-session",
-        "human.qa.replay",
-        "a",
-        PlayCameraRig::TopDown,
-        5,
-        2,
-        orders(document)?,
+        PlaySessionCaptureRequestArgs {
+            ledger_id: "issue856-replay-ledger",
+            session_id: "issue856-session",
+            actor_id: "human.qa.replay",
+            active_variant_id: "a",
+            camera_rig: PlayCameraRig::TopDown,
+            run_ticks: 5,
+            checkpoint_tick: 2,
+            orders: orders(document)?,
+        },
     ))
 }
 
@@ -276,16 +278,16 @@ fn malformed_ron_edge() -> Result<(), EngineError> {
 fn duplicate_order_edge(
     parsed: &litd_editor::play_session_capture::PlaySessionCaptureLedger,
 ) -> Result<(), EngineError> {
-    let mut request = PlaySessionCaptureRequest::new(
-        "issue856-duplicate-order",
-        "issue856-session-duplicate",
-        "human.qa.replay",
-        "a",
-        PlayCameraRig::TopDown,
-        parsed.readback.run_ticks,
-        parsed.readback.checkpoint_tick,
-        parsed.replay.record.orders.clone(),
-    );
+    let mut request = PlaySessionCaptureRequest::new(PlaySessionCaptureRequestArgs {
+        ledger_id: "issue856-duplicate-order",
+        session_id: "issue856-session-duplicate",
+        actor_id: "human.qa.replay",
+        active_variant_id: "a",
+        camera_rig: PlayCameraRig::TopDown,
+        run_ticks: parsed.readback.run_ticks,
+        checkpoint_tick: parsed.readback.checkpoint_tick,
+        orders: parsed.replay.record.orders.clone(),
+    });
     request.orders.push(request.orders[0]);
     capture_play_session(
         parsed
@@ -305,16 +307,16 @@ fn duplicate_order_edge(
 fn invalid_checkpoint_edge(
     parsed: &litd_editor::play_session_capture::PlaySessionCaptureLedger,
 ) -> Result<(), EngineError> {
-    let request = PlaySessionCaptureRequest::new(
-        "issue856-invalid-checkpoint",
-        "issue856-session-invalid-checkpoint",
-        "human.qa.replay",
-        "a",
-        PlayCameraRig::TopDown,
-        parsed.readback.run_ticks,
-        parsed.readback.run_ticks,
-        parsed.replay.record.orders.clone(),
-    );
+    let request = PlaySessionCaptureRequest::new(PlaySessionCaptureRequestArgs {
+        ledger_id: "issue856-invalid-checkpoint",
+        session_id: "issue856-session-invalid-checkpoint",
+        actor_id: "human.qa.replay",
+        active_variant_id: "a",
+        camera_rig: PlayCameraRig::TopDown,
+        run_ticks: parsed.readback.run_ticks,
+        checkpoint_tick: parsed.readback.run_ticks,
+        orders: parsed.replay.record.orders.clone(),
+    });
     capture_play_session(
         parsed
             .variants
