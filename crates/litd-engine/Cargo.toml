@@ -47,6 +47,7 @@ unicode-bidi.workspace = true
 unicode-segmentation.workspace = true
 pollster.workspace = true
 rapier3d.workspace = true
+rayon.workspace = true
 wgpu.workspace = true
 winit.workspace = true
 thiserror.workspace = true
@@ -102,6 +103,18 @@ harness = false
 [[example]]
 name = "input_fsv"
 path = "examples/input_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1524_ecs_pool_fsv"
+path = "examples/issue1524_ecs_pool_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1524_occlusion_scaling_fsv"
+path = "examples/issue1524_occlusion_scaling_fsv.rs"
 required-features = ["fsv"]
 harness = false
 

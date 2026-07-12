@@ -19,10 +19,17 @@ use crate::{
     history::stable_fingerprint, mcp_agent_tools::mcp_agent_tools_store::read_mcp_agent_state,
 };
 
+#[path = "computer_opponents_batch.rs"]
+mod computer_opponents_batch;
 #[path = "computer_opponents_support.rs"]
 mod computer_opponents_support;
 #[path = "computer_opponents_types.rs"]
 mod computer_opponents_types;
+
+pub use computer_opponents_batch::{
+    BatchedComputerOpponentLedger, BatchedLedgerReadback, COMPUTER_OPPONENT_BATCH_SCHEMA,
+    ComputerOpponentLedgerBatch, read_batch as read_computer_opponent_ledger_batch,
+};
 
 use computer_opponents_support::{
     RuntimeStateIndex, action_bindings, behavior_tree, call_agent_mutation, invalid_opponent,
@@ -172,6 +179,13 @@ pub fn read_computer_opponent_ledger(
     })
 }
 
+// Tool-cadence write path (issue #1524 item 3): serialize -> write -> re-read ->
+// re-parse -> re-hash -> deep-compare on EVERY call. This full-state verification is
+// the CORRECT behavior for a tool invocation and is deliberately kept. It must NOT be
+// promoted to a per-AI-decision tick as-is; the per-tick-safe path with in-memory
+// accumulation and a bounded cadence flush is `BatchedComputerOpponentLedger` in
+// `computer_opponents_batch.rs`, which amortizes the durable write + full verification
+// across a batch without dropping durability.
 fn write_computer_opponent_ledger(
     path: impl AsRef<Path>,
     ledger: &ComputerOpponentRunLedger,

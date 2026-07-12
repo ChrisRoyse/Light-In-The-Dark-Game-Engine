@@ -2,7 +2,6 @@ use std::{
     any::{TypeId, type_name},
     collections::HashMap,
     sync::atomic::{AtomicUsize, Ordering},
-    thread,
 };
 
 use crate::EngineError;
@@ -172,10 +171,20 @@ impl World {
         let tick = self.bump_tick();
         let total = AtomicUsize::new(0);
         let f = &f;
-        thread::scope(|scope| {
+        // Fan the per-archetype work out over Rayon's persistent, process-wide
+        // work-stealing pool instead of `std::thread::scope`, which launched a fresh
+        // OS thread per archetype **per call** (issue #1524 item 1). Rayon's pool is
+        // created once (lazily) and its worker threads live for the process, so a hot
+        // per-tick query reuses them and never pays thread-creation cost again. The
+        // pool is shared, but each archetype is still visited exactly once on disjoint
+        // `&mut` data and the result is an order-independent atomic count, so the
+        // output is identical and determinism is preserved.
+        // Ref: rayon `ThreadPool` docs (work-stealing, long-lived workers) — a shared
+        // pool "avoids the per-task cost of `std::thread::spawn`".
+        rayon::scope(|scope| {
             for archetype in &mut self.archetypes {
                 let total = &total;
-                scope.spawn(move || {
+                scope.spawn(move |_| {
                     if let Some((entities, a, b)) = archetype.entities_and_two_columns_mut::<A, B>()
                     {
                         total.fetch_add(

@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     EngineError,
     math::{Aabb, Vec2, Vec3},
+    render::occlusion_grid::OcclusionGrid,
 };
 
 pub const BATCHING_CULLING_WGSL: &str = include_str!("batching_culling.wgsl");
@@ -307,12 +308,20 @@ pub fn build_batch_plan(
     // (issue #1524 item 2).
     let mut batches = BTreeMap::<(&str, &str), BatchAccumulator>::new();
 
+    // Build the broad-phase occlusion grid once per frame instead of scanning all
+    // occluders per instance (issue #1524 item 2). `None` means occlusion is disabled
+    // or there are no occluders, so nothing is culled.
+    let occlusion = OcclusionGrid::build(settings, occluders);
+
     for instance in instances {
         if !frustum.contains_aabb(instance.world_bounds) {
             frustum_culled_ids.push(instance.id);
             continue;
         }
-        if is_occluded(settings, occluders, instance) {
+        if occlusion
+            .as_ref()
+            .is_some_and(|grid| grid.is_occluded(occluders, instance))
+        {
             occlusion_culled_ids.push(instance.id);
             continue;
         }
@@ -373,18 +382,6 @@ pub fn build_batch_plan(
         draw_batches,
         indirect_commands,
     })
-}
-
-fn is_occluded(
-    settings: BatchingSettings,
-    occluders: &[HzbOccluder],
-    instance: &RenderInstance,
-) -> bool {
-    settings.hzb_enabled
-        && occluders.iter().any(|occluder| {
-            occluder.screen_rect.contains(instance.screen_rect)
-                && instance.nearest_depth > occluder.depth + settings.occlusion_bias
-        })
 }
 
 #[derive(Debug, Clone)]

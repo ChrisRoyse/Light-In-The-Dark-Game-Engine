@@ -90,6 +90,101 @@ fn duplicate_computer_player_fails_loud_before_write() {
     assert!(!state_path.exists());
 }
 
+#[test]
+fn issue1524_batched_ledger_amortizes_flushes_without_data_loss() {
+    // FSV for issue #1524 item 4: the promotion-ready batched ledger must (a) reduce
+    // durable write+verify cycles from one-per-row to one-per-cadence-batch, and
+    // (b) lose no data — every appended row survives, in order, on read-back.
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
+    let run = begin_issue_run("issue1524_batched_ledger").unwrap();
+    let root = run.run_dir();
+    const N: usize = 24;
+    const CADENCE: usize = 8;
+    let rows: Vec<ComputerOpponentRunLedger> = (0..N).map(sample_ledger_row).collect();
+
+    // BEFORE: per-row durable write + full verify (cadence 1) == current tool behavior
+    // if it were promoted per-tick unchanged.
+    let mut before =
+        BatchedComputerOpponentLedger::new(root.join("before-aster"), "issue1524-before", 1)
+            .unwrap();
+    for row in &rows {
+        before.append(row.clone()).unwrap();
+    }
+    let before_rb = before.finish().unwrap();
+
+    // AFTER: bounded-cadence batching over the identical workload.
+    let mut after =
+        BatchedComputerOpponentLedger::new(root.join("after-aster"), "issue1524-after", CADENCE)
+            .unwrap();
+    for row in &rows {
+        after.append(row.clone()).unwrap();
+    }
+    let after_rb = after.finish().unwrap();
+
+    // (a) Flush cadence: N durable writes before, ceil(N/CADENCE) after.
+    assert_eq!(
+        before_rb.flush_count, N,
+        "cadence-1 must flush once per row"
+    );
+    assert_eq!(
+        after_rb.flush_count,
+        N.div_ceil(CADENCE),
+        "cadence batching must amortize flushes"
+    );
+    assert!(after_rb.flush_count < before_rb.flush_count);
+
+    // (b) Durability: no data loss, order and content preserved through the store.
+    assert_eq!(before_rb.appended, N);
+    assert_eq!(after_rb.appended, N);
+    assert_eq!(
+        before_rb.rows, rows,
+        "cadence-1 read-back lost/reordered rows"
+    );
+    assert_eq!(after_rb.rows, rows, "batched read-back lost/reordered rows");
+
+    // Independent read-back of each stored batch confirms it is physically present.
+    let mut recovered = Vec::new();
+    for batch_index in 0..after_rb.flush_count {
+        let batch = read_computer_opponent_ledger_batch(&root.join("after-aster"), batch_index)
+            .expect("stored batch must read back");
+        recovered.extend(batch.rows);
+    }
+    assert_eq!(recovered, rows, "physical batch read-back lost data");
+
+    println!(
+        "issue1524-item4 ledger-cadence N={N} cadence={CADENCE} \
+         before_flush_count={} after_flush_count={} durable_rows_readback={} data_loss={}",
+        before_rb.flush_count,
+        after_rb.flush_count,
+        after_rb.rows.len(),
+        N - after_rb.rows.len(),
+    );
+}
+
+fn sample_ledger_row(index: usize) -> ComputerOpponentRunLedger {
+    ComputerOpponentRunLedger {
+        schema: COMPUTER_OPPONENT_LEDGER_SCHEMA.to_string(),
+        issue: 852,
+        run_id: format!("issue1524-run-{index}"),
+        source_of_truth: "issue1524 batched ledger fsv".to_string(),
+        mcp_agent_state_path: "state".to_string(),
+        mcp_agent_state_sha256: "0".repeat(64),
+        mcp_agent_state_fingerprint: "f".repeat(16),
+        controller_run_path: "controller".to_string(),
+        controller_sha256: "0".repeat(64),
+        controller_fnv1a64: "0".repeat(16),
+        perception_fnv1a64: "0".repeat(16),
+        navmesh_fnv1a64: "0".repeat(16),
+        tick: index as u64,
+        opponent_count: 1,
+        target_count: 1,
+        decision_count: 0,
+        order_count: 0,
+        decisions: Vec::new(),
+        ledger_fingerprint: "0".repeat(16),
+    }
+}
+
 fn opponent(agent_id: &str, object_id: &str, source_id: u32) -> ComputerOpponentDefinition {
     ComputerOpponentDefinition {
         player_id: (source_id % 10) as u8,

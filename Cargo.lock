@@ -3333,6 +3333,7 @@ dependencies = [
  "mint",
  "pollster",
  "rapier3d",
+ "rayon",
  "ron",
  "rustybuzz",
  "serde",
