@@ -19,6 +19,8 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
+. (Join-Path $PSScriptRoot "infisical-path-guard.ps1")
+
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $reportRoot = if ($FsvRoot) {
     if ([System.IO.Path]::IsPathRooted($FsvRoot)) { $FsvRoot } else { Join-Path $repoRoot $FsvRoot }
@@ -171,6 +173,9 @@ function Assert-Inputs {
     }
     if ([string]::IsNullOrWhiteSpace($Environment)) {
         Stop-WithCode -Code "DEEPSEEK_VERIFY_INVALID_ENVIRONMENT" -Message "Environment must be non-empty."
+    }
+    if (Test-InfisicalPathMangled -SecretPath $SecretPath) {
+        Stop-WithCode -Code "INFISICAL_PATH_MANGLED" -Message (Get-InfisicalPathMangledMessage -SecretPath $SecretPath)
     }
     if ([string]::IsNullOrWhiteSpace($SecretPath) -or -not $SecretPath.StartsWith("/")) {
         Stop-WithCode -Code "DEEPSEEK_VERIFY_INVALID_PATH" -Message "SecretPath must be an absolute Infisical path."

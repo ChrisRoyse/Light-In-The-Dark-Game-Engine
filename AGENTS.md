@@ -206,8 +206,17 @@
   Do not call raw `infisical secrets set KEY=value`; this Infisical CLI version
   can echo the secret value in set output. Immediately verify with the repo
   wrappers and update #1343 or the active issue with sanitized readback only.
-- To run a command with the key, use Infisical injection:
+- To run a command with the key, use Infisical injection from **PowerShell**:
   `infisical run --projectId=c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5 --env=prod --path=/gameeditor -- <command>`.
+- Do NOT run that raw wrapper from Git Bash / MSYS2 (the Bash tool): MSYS
+  path-translation rewrites `--path=/gameeditor` into
+  `C:/Program Files/Git/gameeditor`, and the server returns a misleading
+  `[status-code=400] [message="Invalid secret path..."]` plus a service-token
+  hint. That is NOT an auth error and the key is NOT the problem; do NOT rotate
+  or open provider key pages over it (see #1546 and the "Shell Requirement"
+  section of `docs/deepseek-infisical-context.md`). From Git Bash, prefix with
+  `MSYS_NO_PATHCONV=1` or use `scripts/infisical-run.sh`. The repo wrappers fail
+  closed with the greppable code `INFISICAL_PATH_MANGLED` if handed a mangled path.
 - To verify the key without leaking it, use the repo wrapper:
   `scripts/verify-infisical-secret.ps1`. This wrapper is manual-only and must
   not be wired into normal tests, format gates, CI, or unrelated issue work. It

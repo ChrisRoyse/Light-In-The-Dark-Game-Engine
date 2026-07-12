@@ -27,13 +27,59 @@ files, or ad hoc command arguments.
 No provider key hunt: use Infisical only unless the operator explicitly asks for
 provider-side rotation in the current conversation.
 
+## Shell Requirement: PowerShell required; Git Bash mangles `--path` (#1546)
+
+Run every `infisical` command from **PowerShell**. Do **not** run the raw
+`infisical run ... --path=/gameeditor ...` wrapper from **Git Bash / MSYS2**
+(the Bash tool). MSYS2 argument path-translation rewrites the POSIX-looking
+`/gameeditor` into a Windows path under the Git install root, so the CLI
+requests a garbage `secretPath` and the server returns this exact signature:
+
+```
+error: failed to fetch secrets for path "C:/Program Files/Git/gameeditor": CallGetRawSecretsV3 Unsuccessful response [GET https://app.infisical.com/api/v3/secrets/raw?environment=prod&expandSecretReferences=true&include_imports=true&secretPath=C%3A%2FProgram+Files%2FGit%2Fgameeditor&workspaceId=c2d7e44c-...] [status-code=400] [request-id=req-...] [message="Invalid secret path. Only alphanumeric characters, dashes, and underscores are allowed."]
+Could not fetch secrets
+If you are using a service token to fetch secrets, please ensure it is valid
+```
+
+**That message is a liar.** The `Invalid secret path` 400 and the
+`service token ... valid` hint both point at auth. This is NOT an auth error and
+the API key / service token is NOT the problem. **Do NOT rotate, regenerate, or
+open any DeepSeek/provider API-key page on the strength of it** — that is the
+forbidden workflow this footgun pushes you toward. The tell is that the resolved
+`--path` contains a drive letter, a backslash, or `Program Files` instead of
+matching `^/[A-Za-z0-9_-]+$`.
+
+Fixes, in order of preference:
+
+1. **Run from PowerShell.** PowerShell never applies MSYS path translation.
+2. If you must use Git Bash, prefix the command with `MSYS_NO_PATHCONV=1`:
+   ```bash
+   MSYS_NO_PATHCONV=1 infisical run --projectId=c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5 --env=prod --path=/gameeditor -- <command>
+   ```
+   (`MSYS2_ARG_CONV_EXCL='*'` is the equivalent finer-grained knob.)
+3. Or drive Infisical through `scripts/infisical-run.sh`, which sets
+   `MSYS_NO_PATHCONV=1` for you and fails loud with `INFISICAL_PATH_MANGLED`
+   if a `--path` value still carries a Windows-path signature:
+   ```bash
+   scripts/infisical-run.sh run --projectId=c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5 --env=prod --path=/gameeditor -- <command>
+   ```
+
+The repo wrappers (`scripts/verify-infisical-secret.ps1`,
+`scripts/verify-deepseek-api.ps1`, `scripts/set-infisical-secret-from-env.ps1`)
+share `scripts/infisical-path-guard.ps1` and fail closed with the greppable code
+`INFISICAL_PATH_MANGLED` (naming MSYS, not auth) if handed a mangled `SecretPath`,
+before any network call. Documentation alone was judged insufficient for #1546:
+the failure mode misdirects, so the guard must intercept the misdiagnosis at the
+tool boundary, not merely warn someone who already knows to look.
+
 - Infisical project: `leapable-aiwonder-prod`
 - Project id: `c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5`
 - Environment: `prod`
 - Secret path: `/gameeditor`
 - Secret name: `GAMEEDITOR_DEEPSEEK_API_KEY`
 
-Use Infisical injection for any command that needs the key:
+Use Infisical injection for any command that needs the key. **PowerShell is
+required** (see "Shell Requirement" below; Git Bash silently corrupts `--path`):
 
 ```powershell
 infisical run --projectId=c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5 --env=prod --path=/gameeditor -- <command>
