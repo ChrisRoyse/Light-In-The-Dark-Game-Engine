@@ -328,6 +328,8 @@ pub(crate) fn hamsah_area_spec() -> AreaSpec {
                 iconography from the source MUD."
                 .to_string(),
         },
+        variant_of_area_id: None,
+        variant_label: None,
         implementation_notes: vec![
             "Topology is discoverable, not an omniscient minimap (#944): the binder guild's \
                 alley entrance and the Oryx Steppes trail are Hidden/ConcealedTrail."

@@ -6,8 +6,9 @@ use crate::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
         AreaKind, GALADON_AREA_ID, area_spec_content_records, area_spec_readback,
-        persist_and_lower_rpg_authored_content, validate_area_connections_against_registry,
-        validate_area_spec, validate_rpg_authored_content_records,
+        canonical_area_local_id, persist_and_lower_rpg_authored_content,
+        validate_area_connections_against_registry, validate_area_spec,
+        validate_rpg_authored_content_records,
     },
     rpg_area_specs_test_fixture::{galadon_area_spec, galadon_known_area_ids},
 };
@@ -137,6 +138,76 @@ fn issue1636_area_spec_fail_closed_edges() {
         validate_area_spec(&bad_recall),
         "LITD-RPG-STATS-INVALID-CONFIG",
     );
+}
+
+#[test]
+fn issue1725_variant_link_intra_area_validation() {
+    // A base area (no link) is valid and reads back with no variant.
+    let base = galadon_area_spec();
+    let readback = area_spec_readback(&base).unwrap();
+    assert_eq!(readback.variant_of_area_id, None);
+    assert_eq!(readback.variant_label, None);
+
+    // A well-formed link (base + label) is intra-area valid and echoed in the
+    // readback (referential resolution is a corpus-registry concern, not here).
+    let mut linked = galadon_area_spec();
+    linked.variant_of_area_id = Some("area.thera.ruins_of_maethien".to_string());
+    linked.variant_label = Some("past".to_string());
+    validate_area_spec(&linked).unwrap();
+    let linked_readback = area_spec_readback(&linked).unwrap();
+    assert_eq!(
+        linked_readback.variant_of_area_id.as_deref(),
+        Some("area.thera.ruins_of_maethien")
+    );
+    assert_eq!(linked_readback.variant_label.as_deref(), Some("past"));
+
+    // Edge: link without a label fails loud.
+    let mut no_label = galadon_area_spec();
+    no_label.variant_of_area_id = Some("area.thera.ruins_of_maethien".to_string());
+    assert_code(
+        validate_area_spec(&no_label),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
+
+    // Edge: label without a link fails loud.
+    let mut no_link = galadon_area_spec();
+    no_link.variant_label = Some("past".to_string());
+    assert_code(
+        validate_area_spec(&no_link),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
+
+    // Edge: an area cannot be a variant of itself.
+    let mut self_ref = galadon_area_spec();
+    self_ref.variant_of_area_id = Some(GALADON_AREA_ID.to_string());
+    self_ref.variant_label = Some("past".to_string());
+    assert_code(
+        validate_area_spec(&self_ref),
+        "LITD-RPG-STATS-INVALID-CONFIG",
+    );
+}
+
+#[test]
+fn issue1749_canonical_area_local_id_rule() {
+    // The exact #1735 drift case: apostrophe becomes a single underscore, so the
+    // seaport is `hamsah_mu_tazz` -- never the apostrophe-dropped `hamsah_mutazz`
+    // the desert region batch had wrongly referenced.
+    assert_eq!(canonical_area_local_id("Hamsah Mu'tazz"), "hamsah_mu_tazz");
+    assert_ne!(canonical_area_local_id("Hamsah Mu'tazz"), "hamsah_mutazz");
+    // Unicode right-single-quote apostrophe normalizes identically.
+    assert_eq!(canonical_area_local_id("Mu\u{2019}tazz"), "mu_tazz");
+    // Spaces and hyphens are token boundaries.
+    assert_eq!(canonical_area_local_id("Loch Grynmear"), "loch_grynmear");
+    assert_eq!(canonical_area_local_id("Delar-Tol"), "delar_tol");
+    assert_eq!(canonical_area_local_id("Arin-gird"), "arin_gird");
+    // Runs of punctuation/space collapse; leading/trailing boundaries trim.
+    assert_eq!(canonical_area_local_id("  The   Wastes  "), "the_wastes");
+    assert_eq!(
+        canonical_area_local_id("Caravans of the Jhaana"),
+        "caravans_of_the_jhaana"
+    );
+    // Idempotent on an already-canonical id segment.
+    assert_eq!(canonical_area_local_id("hamsah_mu_tazz"), "hamsah_mu_tazz");
 }
 
 fn assert_code(result: Result<(), EngineError>, code: &str) {

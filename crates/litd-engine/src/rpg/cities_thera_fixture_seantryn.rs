@@ -330,6 +330,8 @@ pub(crate) fn seantryn_area_spec() -> AreaSpec {
                 from the source MUD."
                 .to_string(),
         },
+        variant_of_area_id: None,
+        variant_label: None,
         implementation_notes: vec![
             "Topology is discoverable, not an omniscient minimap (#944): the sewer descent, the \
                 binder guild entrance, the Jhaana caravan trail, and the Qhabiszan approach are \
