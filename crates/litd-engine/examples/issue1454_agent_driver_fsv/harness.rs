@@ -13,12 +13,13 @@ use litd_engine::{
         EngineAgentBinding, EngineAgentOrderEnvelope, EngineAgentResponseReadback,
         read_agent_response_admission, read_lowered_agent_order,
     },
+    calyx_agent_runtime::EngineCalyxAgentActivation,
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxPersistenceError, EngineCalyxRecordKind},
     calyx_ward_gate::EngineCalyxWardPolicy,
     fsv_artifacts::FsvRun,
     math::FixedVec3,
     sim::{FixedTickSim, SimBodyId, SimConfig},
-    sim_order::{SimOrder, SimOrderQueue},
+    sim_order::{SimOrder, SimOrderKind, SimOrderQueue, SimOrderSource},
 };
 use serde_json::{Value, json};
 
@@ -37,6 +38,37 @@ pub(crate) fn binding() -> EngineAgentBinding {
             "grounding://signal/source".to_string(),
             "signal://issue1454/enemy-at-gate".to_string(),
         ],
+    }
+}
+
+/// A runtime activation whose DERIVED binding equals [`binding`], so the same policy/envelope
+/// admit its out-of-band turn.
+///
+/// This is the `calyx_agent_runtime` wiring input to `run_activation_turn` (#1454 requirement 2):
+/// the authored tick/source/sequence/target the deterministic lowering computed are reused verbatim,
+/// and the model turn is adjudicated against that same authority.
+pub(crate) fn activation_matching_binding(
+    activation_id: &str,
+    prompt: &str,
+) -> EngineCalyxAgentActivation {
+    let binding = binding();
+    let order = SimOrder::new(
+        binding.execute_tick,
+        SimOrderSource::lowered_agent(binding.source_id),
+        binding.sequence,
+        binding.target_body,
+        SimOrderKind::SetVelocity(vec3(1, 0, 0)),
+    );
+    EngineCalyxAgentActivation {
+        activation_id: activation_id.to_string(),
+        agent_id: binding.agent_id.clone(),
+        signal_id: "sig-issue1454".to_string(),
+        source_cx_id: "cx-issue1454".to_string(),
+        prompt: prompt.to_string(),
+        execute_tick: binding.execute_tick,
+        order_fingerprint: order.fingerprint(),
+        lowered_order: order,
+        provenance_refs: binding.grounding_refs.clone(),
     }
 }
 
@@ -222,10 +254,11 @@ pub(crate) fn write_acceptance_report(
         "schema_version": 1,
         "issue": 1454,
         "what_this_proves":
-            "The out-of-band agent driver composes the REAL DeepSeek transport (calyx-agent) with \
-             the response-admission gate: a live provider call becomes a Ward-gated, lowered, \
-             persisted SimOrder — or a loud structured failure. No fixture corpus, no fabricated \
-             body.",
+            "The out-of-band agent driver composes the fail-closed transport atom (calyx-agent) \
+             with the response-admission gate against a FREE/LOCAL OpenAI-compatible backend \
+             (ZERO-PAID, doctrine #1717): a live local call becomes a Ward-gated, lowered, \
+             persisted SimOrder — or a loud structured failure. No remote paid API, no key, no \
+             fixture corpus, no fabricated body.",
         "source_of_truth": {
             "report_path": run.report_path().display().to_string(),
             "vault_dir": vault_dir.display().to_string(),

@@ -17,6 +17,8 @@ pub const DRIVER_PROMPT_TOO_LARGE: &str = "LITD-AGENT-DRIVER-PROMPT-TOO-LARGE";
 pub const DRIVER_MALFORMED_PROVIDER_BODY: &str = "LITD-AGENT-DRIVER-MALFORMED-PROVIDER-BODY";
 /// Machine-readable code for a genuine gate-infrastructure failure (not a refusal).
 pub const DRIVER_GATE_FAILED: &str = "LITD-AGENT-DRIVER-GATE-FAILED";
+/// Machine-readable code for a backend that could not be configured from the environment.
+pub const DRIVER_BACKEND_UNCONFIGURED: &str = "LITD-AGENT-DRIVER-BACKEND-UNCONFIGURED";
 
 /// Upper bound, in bytes, on the *user* prompt the driver will forward to the provider.
 ///
@@ -65,6 +67,18 @@ pub enum AgentDriverError {
     /// violation the driver cannot even turn into a wire response.
     #[error("provider returned an undecodable 2xx body ({DRIVER_MALFORMED_PROVIDER_BODY}): {0}")]
     MalformedProviderBody(String),
+    /// The agent backend could not be configured (invalid/missing local-backend env, bad base URL).
+    ///
+    /// Carries the underlying `calyx_agent` stable code and its redacted message. This is a
+    /// configuration failure BEFORE any call, distinct from [`Self::Transport`] (a call that ran and
+    /// failed). Reserved for the ZERO-PAID local backend setup path.
+    #[error("agent backend not configured [{code}]: {message}")]
+    Backend {
+        /// The `calyx_agent` stable error code (e.g. `CALYX_AGENT_SECRET_BASE_URL_INVALID`).
+        code: String,
+        /// The redacted, human-readable configuration message.
+        message: String,
+    },
     /// The admission gate itself could not run (bad policy, uncalibrated Ward profile, broken store).
     ///
     /// This is NOT a refused response — a refusal comes back as `Ok(readback)`.
@@ -79,6 +93,7 @@ impl AgentDriverError {
             Self::PromptTooLarge { code, .. } => code,
             Self::Transport { code, .. } => code,
             Self::MalformedProviderBody(_) => DRIVER_MALFORMED_PROVIDER_BODY,
+            Self::Backend { code, .. } => code,
             Self::Gate(_) => DRIVER_GATE_FAILED,
         }
     }

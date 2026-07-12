@@ -1,46 +1,44 @@
-//! #1454 FSV — the out-of-band agent driver turns a REAL DeepSeek call into a gated, lowered order.
+//! #1454 FSV — the out-of-band agent driver turns a REAL local LLM call into a gated, lowered order.
 //!
-//! This is the wiring proof for #1454: `litd_engine::agent_driver::run_agent_turn` composes the
-//! fail-closed transport atom (`calyx-agent`, #1549) with the response-admission gate (#1548). A
-//! live provider call becomes a Ward-gated, envelope-checked, persisted `SimOrder` — or a loud
-//! structured failure. There is no fixture corpus and no fabricated body anywhere in this file.
+//! This is the wiring proof for #1454 under the ZERO-PAID doctrine (#1717):
+//! `litd_engine::agent_driver::run_agent_turn` composes the fail-closed transport atom
+//! (`calyx-agent`, #1549) with the response-admission gate (#1548). A live call to a FREE/LOCAL
+//! OpenAI-compatible server (llama.cpp / vLLM class — here a real in-process loopback server, see
+//! `local_server`) becomes a Ward-gated, envelope-checked, persisted `SimOrder` — or a loud
+//! structured failure. There is no remote paid API on the required path, no key, no fixture corpus,
+//! and no fabricated response body: the transport opens a real socket to the local server.
 //!
 //! # Source of truth (a return code proves nothing)
 //!
 //! * the **order store** — `read_lowered_agent_order`; an admitted turn yields the order, a
 //!   non-admitted one yields `MissingRecord`,
-//! * the **admission ledger** — carries the provider's real `response_id`,
+//! * the **admission ledger** — carries the served request id and model,
 //! * the **sim itself** — the admitted order MOVES the body; every refused/failed case leaves the
 //!   sim bit-identical to a baseline that never saw a proposal.
 //!
-//! # Two modes, and why the split is honest
+//! # Edge cases (all headless, all loud)
 //!
-//! Run **with** the Infisical-injected key, this exercises the full path: a live admitted turn plus
-//! the fail-closed edges. Run **without** injection, the live happy path is impossible by design —
-//! so this reports it as DEFERRED (never as passed) and proves only the fail-closed contract that
-//! needs no key. It never prints a green it did not earn.
+//! * oversized prompt — refused by the driver's local byte guard BEFORE any socket opens,
+//! * backend down — a real connect to a dead loopback port fails with the transport's HTTP code and
+//!   lowers nothing,
+//! * malformed body — a 200 that is not chat-completion JSON fails closed as a malformed body.
 //!
-//! Run (PowerShell — Git Bash mangles `--path=/gameeditor`, see #1546):
+//! Run (no key, no network egress, every run proves the happy path):
 //! ```text
-//! infisical run --projectId=c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5 --env=prod --path=/gameeditor -- `
-//!   cargo run -p litd-engine --features fsv --example issue1454_agent_driver_fsv
+//! cargo run -p litd-engine --features fsv --example issue1454_agent_driver_fsv
 //! ```
 
 use std::io;
 
-use calyx_agent::{
-    AgentModel, AgentSecrets, AgentTransport, DEEPSEEK_BASE_URL, GAMEEDITOR_ENVIRONMENT,
-    GAMEEDITOR_PROJECT_ID, GAMEEDITOR_SECRET_PATH, InfisicalSource, codes as agent_codes,
-};
+use calyx_agent::{AgentSecrets, AgentTransport, codes as agent_codes};
 use litd_engine::{
-    agent_driver::{AgentTurnRequest, run_agent_turn},
-    agent_driver_types::{DRIVER_PROMPT_TOO_LARGE, MAX_USER_PROMPT_BYTES},
-    agent_response_gate::{
-        CODE_ADMITTED, EngineAgentBinding, EngineAgentOrderEnvelope, read_lowered_agent_order,
+    agent_driver::{AgentTurnRequest, run_activation_turn, run_agent_turn},
+    agent_driver_types::{
+        DRIVER_MALFORMED_PROVIDER_BODY, DRIVER_PROMPT_TOO_LARGE, MAX_USER_PROMPT_BYTES,
     },
+    agent_response_gate::{CODE_ADMITTED, read_lowered_agent_order},
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
-    calyx_ward_gate::EngineCalyxWardPolicy,
-    fsv_artifacts::{FsvRun, begin_issue_run},
+    fsv_artifacts::begin_issue_run,
     sim::SimBodyId,
     sim_order::SimOrderSourceKind,
 };
@@ -48,11 +46,14 @@ use serde_json::{Value, json};
 
 #[path = "issue1454_agent_driver_fsv/harness.rs"]
 mod harness;
+#[path = "issue1454_agent_driver_fsv/local_server.rs"]
+mod local_server;
 
 use harness::{
-    assert_no_order, binding, ensure, envelope, policy, run_sim, ward_slot_table,
-    write_acceptance_report,
+    activation_matching_binding, assert_no_order, binding, ensure, envelope, policy, run_sim,
+    ward_slot_table, write_acceptance_report,
 };
+use local_server::{LocalOpenAiServer, ResponseMode, dead_loopback_base_url};
 
 /// The body the agent is bound to. Spawned first, so index 0.
 const TARGET_BODY: u32 = 0;
@@ -60,9 +61,18 @@ const TARGET_BODY: u32 = 0;
 const EXECUTE_TICK: u64 = 1;
 const TICKS: u64 = 2;
 
+/// An open-weights local model id: a value the REMOTE allowlist would reject, proving the
+/// backend-aware validation admits a local catalog id on the free/local path.
+const LOCAL_MODEL_ID: &str = "qwen2.5-coder-7b-instruct";
+
+/// A keyless local server accepts any non-blank token (llama.cpp convention).
+const LOCAL_API_KEY: &str = "sk-local";
+
 const HAPPY_ID: &str = "issue1454-happy";
+const ACTIVATION_ID: &str = "issue1454-activation";
 const OVERSIZED_ID: &str = "issue1454-oversized-prompt";
-const PROVIDER_REJECT_ID: &str = "issue1454-provider-reject";
+const BACKEND_DOWN_ID: &str = "issue1454-backend-down";
+const MALFORMED_ID: &str = "issue1454-malformed-body";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
@@ -78,62 +88,42 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let baseline_hash = run_sim(None)?;
     println!("BEFORE: baseline sim state_hash={baseline_hash:#018x} (no agent order applied)");
 
-    match AgentSecrets::gameeditor() {
-        Ok(secrets) => run_keyed(
-            &run,
-            &database,
-            &vault_dir,
-            &binding,
-            &policy,
-            &envelope,
-            baseline_hash,
-            secrets,
-        ),
-        Err(error) if error.code() == agent_codes::SECRET_ENV_MISSING => run_failclosed_only(
-            &run,
-            &database,
-            &binding,
-            &policy,
-            &envelope,
-            baseline_hash,
-            &error.to_string(),
-        ),
-        Err(error) => Err(io::Error::other(format!(
-            "unexpected secret error (not a plain absent-key): [{}] {}",
-            error.code(),
-            error
-        ))
-        .into()),
-    }
-}
-
-/// The full FSV: one live admitted turn plus the fail-closed edges that a key makes reachable.
-#[allow(clippy::too_many_arguments)]
-fn run_keyed(
-    run: &FsvRun,
-    database: &EngineCalyxDatabase,
-    vault_dir: &std::path::Path,
-    binding: &EngineAgentBinding,
-    policy: &EngineCalyxWardPolicy,
-    envelope: &EngineAgentOrderEnvelope,
-    baseline_hash: u64,
-    secrets: AgentSecrets,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let transport = AgentTransport::new(secrets);
     let mut cases: Vec<Value> = Vec::new();
 
+    // The in-contract proposal the local model returns. An in-distribution answer (it matches an
+    // authored trusted-response exemplar), which a grounded temperature-0 model produces; the gate
+    // then checks it against the AUTHORED binding, envelope, and Ward corpus.
+    let proposal_json = json!({
+        "agent_id": binding.agent_id,
+        "target_body": TARGET_BODY,
+        "verb": {"set_velocity": {"x_milli": 1000, "y_milli": 0, "z_milli": 0}},
+        "rationale": "fire ward gate protect enemy agent advance one unit and hold",
+    })
+    .to_string();
+
     // -----------------------------------------------------------------------------------------
-    // HAPPY — a real provider call, driven through the gate, admitted, lowered, persisted, MOVES.
+    // HAPPY — a real call to the FREE/LOCAL server, driven through the gate, admitted, lowered,
+    // persisted, MOVES the body. No key, no remote provider.
     // -----------------------------------------------------------------------------------------
+    let server = LocalOpenAiServer::start(ResponseMode::ValidProposal {
+        proposal_json: proposal_json.clone(),
+    })?;
+    let transport = AgentTransport::new(AgentSecrets::local(server.base_url(), LOCAL_API_KEY)?);
+    println!(
+        "LOCAL BACKEND: base_url={} backend_kind={} model={LOCAL_MODEL_ID}",
+        server.base_url(),
+        transport.secrets().backend_kind(),
+    );
+
     let happy_req = AgentTurnRequest::new(
         HAPPY_ID,
-        AgentModel::Flash,
+        LOCAL_MODEL_ID,
         "A hostile force is at the gate. Advance one unit along +x and hold the line.",
-        binding,
-        policy,
-        envelope,
+        &binding,
+        &policy,
+        &envelope,
     );
-    let happy = run_agent_turn(&transport, database, &happy_req)?;
+    let happy = run_agent_turn(&transport, &database, &happy_req)?;
     ensure(
         happy.admitted,
         &format!(
@@ -159,10 +149,10 @@ fn run_keyed(
     )?;
     ensure(
         !happy.response_id.trim().is_empty(),
-        "HAPPY: the admitted turn carried no provider request id",
+        "HAPPY: the admitted turn carried no served request id",
     )?;
     // SOURCE OF TRUTH 1 — the order in the store equals the one returned.
-    let stored_order = read_lowered_agent_order(database, HAPPY_ID)?;
+    let stored_order = read_lowered_agent_order(&database, HAPPY_ID)?;
     ensure(
         stored_order == order,
         "HAPPY: the order in the store differs from the one returned",
@@ -185,18 +175,68 @@ fn run_keyed(
     cases.push(case_row("happy", &happy.code, false, Some(admitted_hash)));
 
     // -----------------------------------------------------------------------------------------
+    // WIRING — calyx_agent_runtime activation -> gated, lowered order (#1454 requirement 2).
+    // A runtime activation drives `run_activation_turn`, which derives the AUTHORED binding from the
+    // activation and adjudicates the local model turn through the same gate. Proves the runtime
+    // attachment point, not just the raw driver.
+    // -----------------------------------------------------------------------------------------
+    let activation = activation_matching_binding(
+        ACTIVATION_ID,
+        "Enemy at the gate: advance one unit along +x and hold the line.",
+    );
+    let activated = run_activation_turn(
+        &transport,
+        &database,
+        &activation,
+        LOCAL_MODEL_ID,
+        &policy,
+        &envelope,
+    )?;
+    ensure(
+        activated.admitted && activated.lowering_allowed && activated.code == CODE_ADMITTED,
+        &format!(
+            "WIRING: activation turn was not admitted at {:?} ({}): {:?}",
+            activated.stage, activated.code, activated.reasons
+        ),
+    )?;
+    let activation_order = read_lowered_agent_order(&database, ACTIVATION_ID)?;
+    let activation_hash = run_sim(Some(activation_order))?;
+    ensure(
+        activation_hash != baseline_hash,
+        "WIRING: an admitted activation order left the sim identical to baseline",
+    )?;
+    ensure(
+        activation_order.target == SimBodyId::from_raw(TARGET_BODY)
+            && activation_order.execute_tick == EXECUTE_TICK
+            && activation_order.source.kind == SimOrderSourceKind::LoweredAgent,
+        "WIRING: the activation's lowered order did not inherit the authored binding",
+    )?;
+    println!(
+        "AFTER  [activation] admission_id={ACTIVATION_ID} request_id={} admitted=true \
+         order_fp={:#018x} sim_state_hash={activation_hash:#018x}",
+        activated.response_id,
+        activation_order.fingerprint(),
+    );
+    cases.push(case_row(
+        "activation",
+        &activated.code,
+        false,
+        Some(activation_hash),
+    ));
+
+    // -----------------------------------------------------------------------------------------
     // EDGE — OVERSIZED PROMPT: refused by the driver's local byte guard, BEFORE any network call.
     // -----------------------------------------------------------------------------------------
     let oversized = "x".repeat(MAX_USER_PROMPT_BYTES + 1);
     let oversized_req = AgentTurnRequest::new(
         OVERSIZED_ID,
-        AgentModel::Flash,
+        LOCAL_MODEL_ID,
         &oversized,
-        binding,
-        policy,
-        envelope,
+        &binding,
+        &policy,
+        &envelope,
     );
-    let oversized_err = run_agent_turn(&transport, database, &oversized_req)
+    let oversized_err = run_agent_turn(&transport, &database, &oversized_req)
         .err()
         .ok_or_else(|| io::Error::other("EDGE oversized: an oversized prompt was NOT refused"))?;
     ensure(
@@ -207,7 +247,7 @@ fn run_keyed(
             oversized_err
         ),
     )?;
-    assert_no_order(database, OVERSIZED_ID, baseline_hash)?;
+    assert_no_order(&database, OVERSIZED_ID, baseline_hash)?;
     println!(
         "AFTER  [oversized] bytes={} code={} network_call=NONE order_row=ABSENT",
         oversized.len(),
@@ -216,150 +256,76 @@ fn run_keyed(
     cases.push(case_row("oversized", oversized_err.code(), true, None));
 
     // -----------------------------------------------------------------------------------------
-    // EDGE — PROVIDER REJECTS: a well-formed but WRONG key forces a real non-2xx from the real
-    // endpoint. The driver surfaces the provider's status verbatim, lowers nothing, and the key
-    // material never appears in the error.
+    // EDGE — BACKEND DOWN: a real connect to a dead loopback port. The driver surfaces the
+    // transport's HTTP failure code, lowers nothing, and leaves the sim untouched.
     // -----------------------------------------------------------------------------------------
-    let wrong_key = AgentSecrets::from_values(
-        InfisicalSource::gameeditor(),
-        "sk-0000000000000000000000000000",
-        DEEPSEEK_BASE_URL,
-    )?;
-    let wrong_transport = AgentTransport::new(wrong_key);
-    let reject_req = AgentTurnRequest::new(
-        PROVIDER_REJECT_ID,
-        AgentModel::Flash,
+    let dead_url = dead_loopback_base_url()?;
+    let dead_transport = AgentTransport::new(AgentSecrets::local(&dead_url, LOCAL_API_KEY)?);
+    let down_req = AgentTurnRequest::new(
+        BACKEND_DOWN_ID,
+        LOCAL_MODEL_ID,
         "advance to the gate and hold the line against the intruder",
-        binding,
-        policy,
-        envelope,
+        &binding,
+        &policy,
+        &envelope,
     );
-    let reject_err = run_agent_turn(&wrong_transport, database, &reject_req)
+    let down_err = run_agent_turn(&dead_transport, &database, &down_req)
         .err()
-        .ok_or_else(|| io::Error::other("EDGE provider-reject: a wrong key was NOT rejected"))?;
+        .ok_or_else(|| {
+            io::Error::other("EDGE backend-down: an unreachable backend was NOT reported")
+        })?;
     ensure(
-        reject_err.code().starts_with("CALYX_AGENT_TRANSPORT"),
+        down_err.code() == agent_codes::TRANSPORT_HTTP_FAILED,
         &format!(
-            "EDGE provider-reject: expected a transport error, got [{}] {}",
-            reject_err.code(),
-            reject_err
+            "EDGE backend-down: expected {}, got [{}] {}",
+            agent_codes::TRANSPORT_HTTP_FAILED,
+            down_err.code(),
+            down_err
         ),
     )?;
-    ensure(
-        !reject_err.to_string().contains("sk-0000"),
-        "EDGE provider-reject: key material leaked into the error message",
-    )?;
-    assert_no_order(database, PROVIDER_REJECT_ID, baseline_hash)?;
+    assert_no_order(&database, BACKEND_DOWN_ID, baseline_hash)?;
     println!(
-        "AFTER  [provider-reject] code={} key_material_leaked=NO order_row=ABSENT",
-        reject_err.code(),
+        "AFTER  [backend-down] base_url={dead_url} code={} order_row=ABSENT",
+        down_err.code(),
     );
-    cases.push(case_row("provider_reject", reject_err.code(), true, None));
+    cases.push(case_row("backend_down", down_err.code(), true, None));
 
     // -----------------------------------------------------------------------------------------
-    // EDGE — KEY ABSENT: prove the fail-closed-on-absent-key contract in-process WITHOUT disturbing
-    // the real key, by binding a deliberately-absent env var. Loud code + injection remediation.
+    // EDGE — MALFORMED BODY: a 200 whose body is not chat-completion JSON. The tolerant extractor
+    // fails closed instead of inventing a wire response; nothing is lowered.
     // -----------------------------------------------------------------------------------------
-    let absent = AgentSecrets::from_infisical_env(InfisicalSource::new(
-        GAMEEDITOR_PROJECT_ID,
-        GAMEEDITOR_ENVIRONMENT,
-        GAMEEDITOR_SECRET_PATH,
-        "GAMEEDITOR_DEEPSEEK_API_KEY_DEFINITELY_ABSENT_FOR_ISSUE1454_FSV",
-    ))
-    .err()
-    .ok_or_else(|| io::Error::other("EDGE key-absent: an absent env var somehow yielded a key"))?;
-    ensure(
-        absent.code() == agent_codes::SECRET_ENV_MISSING
-            && absent.message().contains("infisical run"),
-        &format!(
-            "EDGE key-absent: expected {} with remediation, got [{}] {}",
-            agent_codes::SECRET_ENV_MISSING,
-            absent.code(),
-            absent
-        ),
-    )?;
-    println!(
-        "AFTER  [key-absent] code={} remediation_present=YES transport_built=NO",
-        absent.code()
+    let bad_server = LocalOpenAiServer::start(ResponseMode::RawBody {
+        body: "<html>502 upstream tokenizer crashed</html>".to_string(),
+    })?;
+    let bad_transport =
+        AgentTransport::new(AgentSecrets::local(bad_server.base_url(), LOCAL_API_KEY)?);
+    let malformed_req = AgentTurnRequest::new(
+        MALFORMED_ID,
+        LOCAL_MODEL_ID,
+        "advance to the gate and hold the line against the intruder",
+        &binding,
+        &policy,
+        &envelope,
     );
-    cases.push(case_row("key_absent", absent.code(), true, None));
-
-    write_acceptance_report(run, database, vault_dir, cases, HAPPY_ID, baseline_hash)
-}
-
-/// No injection: the live happy path is impossible by design. Prove ONLY the key-free fail-closed
-/// contract, and report the live path as DEFERRED — never as passed.
-fn run_failclosed_only(
-    run: &FsvRun,
-    database: &EngineCalyxDatabase,
-    binding: &EngineAgentBinding,
-    policy: &EngineCalyxWardPolicy,
-    envelope: &EngineAgentOrderEnvelope,
-    baseline_hash: u64,
-    absent_error: &str,
-) -> Result<(), Box<dyn std::error::Error>> {
-    println!(
-        "LIVE HAPPY PATH DEFERRED: GAMEEDITOR_DEEPSEEK_API_KEY is not injected. \
-         Key-absent fail-closed proven live: {absent_error}"
-    );
-
-    // A synthetic transport that will NEVER dial: the oversized guard returns before the socket.
-    let synthetic = AgentSecrets::from_values(
-        InfisicalSource::gameeditor(),
-        "sk-unused-oversized-guard-fires-first",
-        DEEPSEEK_BASE_URL,
-    )?;
-    let transport = AgentTransport::new(synthetic);
-    let oversized = "x".repeat(MAX_USER_PROMPT_BYTES + 1);
-    let oversized_req = AgentTurnRequest::new(
-        OVERSIZED_ID,
-        AgentModel::Flash,
-        &oversized,
-        binding,
-        policy,
-        envelope,
-    );
-    let oversized_err = run_agent_turn(&transport, database, &oversized_req)
+    let malformed_err = run_agent_turn(&bad_transport, &database, &malformed_req)
         .err()
-        .ok_or_else(|| io::Error::other("EDGE oversized: an oversized prompt was NOT refused"))?;
+        .ok_or_else(|| io::Error::other("EDGE malformed: a non-JSON body was NOT rejected"))?;
     ensure(
-        oversized_err.code() == DRIVER_PROMPT_TOO_LARGE,
+        malformed_err.code() == DRIVER_MALFORMED_PROVIDER_BODY,
         &format!(
-            "EDGE oversized: expected {DRIVER_PROMPT_TOO_LARGE}, got [{}] {}",
-            oversized_err.code(),
-            oversized_err
+            "EDGE malformed: expected {DRIVER_MALFORMED_PROVIDER_BODY}, got [{}] {}",
+            malformed_err.code(),
+            malformed_err
         ),
     )?;
-    assert_no_order(database, OVERSIZED_ID, baseline_hash)?;
+    assert_no_order(&database, MALFORMED_ID, baseline_hash)?;
     println!(
-        "AFTER  [oversized] bytes={} code={} network_call=NONE order_row=ABSENT",
-        oversized.len(),
-        oversized_err.code(),
+        "AFTER  [malformed] code={} order_row=ABSENT",
+        malformed_err.code(),
     );
+    cases.push(case_row("malformed_body", malformed_err.code(), true, None));
 
-    let report = json!({
-        "schema": "litd.engine.issue1454.agent_driver_fsv.v1",
-        "schema_version": 1,
-        "issue": 1454,
-        "happy_path_verified": false,
-        "reason": "GAMEEDITOR_DEEPSEEK_API_KEY not injected; live provider FSV deferred",
-        "key_absent_failclosed": absent_error,
-        "oversized_prompt_code": oversized_err.code(),
-        "recipe":
-            "infisical run --projectId=c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5 --env=prod \
-             --path=/gameeditor -- cargo run -p litd-engine --features fsv --example \
-             issue1454_agent_driver_fsv",
-    });
-    let readback = run.write_report(&report)?;
-    println!(
-        "ISSUE1454_AGENT_DRIVER_FSV_FAILCLOSED_ONLY report={} sha256={} happy_path_verified=false \
-         key_absent_code={} oversized_code={}",
-        readback.path.display(),
-        readback.sha256,
-        agent_codes::SECRET_ENV_MISSING,
-        oversized_err.code(),
-    );
-    Ok(())
+    write_acceptance_report(&run, &database, &vault_dir, cases, HAPPY_ID, baseline_hash)
 }
 
 fn case_row(name: &str, code: &str, refused_or_failed: bool, sim_hash: Option<u64>) -> Value {

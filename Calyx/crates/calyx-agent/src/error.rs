@@ -35,8 +35,10 @@ pub mod codes {
     pub const SECRET_BASE_URL_INVALID: &str = "CALYX_AGENT_SECRET_BASE_URL_INVALID";
 
     // ── Request contract (validated before a single byte leaves the process) ────
-    /// The model id is not one of the provider's real, currently-served model ids.
+    /// The model id is not one of the remote provider's real, currently-served model ids.
     pub const MODEL_UNSUPPORTED: &str = "CALYX_AGENT_MODEL_UNSUPPORTED";
+    /// A local-backend model id was blank, whitespace-padded, or over the sanity length bound.
+    pub const MODEL_LOCAL_ID_INVALID: &str = "CALYX_AGENT_MODEL_LOCAL_ID_INVALID";
     /// A prompt field was blank.
     pub const REQUEST_PROMPT_EMPTY: &str = "CALYX_AGENT_REQUEST_PROMPT_EMPTY";
     /// `max_tokens` was zero.

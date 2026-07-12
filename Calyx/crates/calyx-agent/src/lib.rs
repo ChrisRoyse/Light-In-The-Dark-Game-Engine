@@ -73,10 +73,13 @@ pub mod transport;
 pub mod wire;
 
 pub use error::{AgentError, AgentErrorKind, Result, codes, redact_secret};
-pub use model::{AgentModel, MODEL_FLASH, MODEL_PRO};
+pub use model::{
+    AgentBackendKind, AgentModel, MAX_LOCAL_MODEL_ID_LEN, MODEL_FLASH, MODEL_PRO, validate_model_id,
+};
 pub use secrets::{
     AgentSecretMetadata, AgentSecrets, DEEPSEEK_BASE_URL, GAMEEDITOR_API_KEY_NAME,
     GAMEEDITOR_ENVIRONMENT, GAMEEDITOR_PROJECT_ID, GAMEEDITOR_SECRET_PATH, InfisicalSource,
+    LOCAL_API_KEY_NAME, LOCAL_DEFAULT_API_KEY, LOCAL_DEFAULT_BASE_URL, backend_kind_for_base_url,
 };
 pub use transport::{
     AgentRawResponse, AgentRequest, AgentTransport, DEFAULT_MAX_TOKENS, DEFAULT_TEMPERATURE,

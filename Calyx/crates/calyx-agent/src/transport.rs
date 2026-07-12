@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::error::{AgentError, Result, codes};
-use crate::model::AgentModel;
+use crate::model::{AgentBackendKind, AgentModel, validate_model_id};
 use crate::secrets::AgentSecrets;
 use crate::wire::{AgentCompletion, ChatCompletionPayload};
 
@@ -111,9 +111,26 @@ impl AgentRequest {
         self
     }
 
-    /// Validate the caller's request and resolve the model. Runs before any socket is opened.
+    /// Validate the caller's request against a REMOTE backend and resolve the model tier.
+    ///
+    /// Kept for callers/tests that want the resolved [`AgentModel`]. The transport itself validates
+    /// through [`validate_for_backend`] so a local backend's own model id is accepted.
+    ///
+    /// [`validate_for_backend`]: AgentRequest::validate_for_backend
     pub fn validate(&self) -> Result<AgentModel> {
-        let model = AgentModel::parse(&self.model)?;
+        self.validate_for_backend(AgentBackendKind::Remote)?;
+        AgentModel::parse(&self.model)
+    }
+
+    /// Validate the caller's request against the backend it will be sent to. Runs before any socket
+    /// is opened.
+    ///
+    /// The only backend-dependent clause is the model id: a remote backend enforces the served-id
+    /// allowlist, a local backend accepts any non-blank id its own catalog serves (see
+    /// [`validate_model_id`]). Blank prompts, zero budgets, and out-of-range temperature are
+    /// rejected identically for both.
+    pub fn validate_for_backend(&self, kind: AgentBackendKind) -> Result<()> {
+        validate_model_id(&self.model, kind)?;
         for (label, prompt) in [
             ("system_prompt", &self.system_prompt),
             ("user_prompt", &self.user_prompt),
@@ -146,7 +163,7 @@ impl AgentRequest {
                 ),
             ));
         }
-        Ok(model)
+        Ok(())
     }
 
     fn body(&self) -> serde_json::Value {
@@ -193,7 +210,9 @@ impl AgentTransport {
     ///
     /// [`complete_raw`]: AgentTransport::complete_raw
     pub fn complete(&self, request: &AgentRequest) -> Result<AgentCompletion> {
-        let model = AgentModel::parse(&request.model)?;
+        // `complete_raw` validates the request against this transport's backend kind (so a local
+        // model id is accepted). The wire contract then checks the served model equals what we
+        // asked for -- `request.model` verbatim, which for a remote backend is a served allowlist id.
         let raw = self.complete_raw(request)?;
         let payload: ChatCompletionPayload = serde_json::from_str(&raw.body).map_err(|err| {
             AgentError::transport(
@@ -204,7 +223,7 @@ impl AgentTransport {
                 ),
             )
         })?;
-        payload.into_completion(model.as_str())
+        payload.into_completion(&request.model)
     }
 
     /// Issue one chat completion and return the provider's response **before** the wire contract
@@ -222,7 +241,7 @@ impl AgentTransport {
     ///
     /// [`complete`]: AgentTransport::complete
     pub fn complete_raw(&self, request: &AgentRequest) -> Result<AgentRawResponse> {
-        request.validate()?;
+        request.validate_for_backend(self.secrets.backend_kind())?;
         let url = self.secrets.chat_completions_url();
 
         let agent: ureq::Agent = ureq::Agent::config_builder()
@@ -371,6 +390,24 @@ mod tests {
             .validate()
             .unwrap_err();
         assert_eq!(err.code(), codes::MODEL_UNSUPPORTED);
+    }
+
+    #[test]
+    fn local_backend_accepts_a_model_id_the_remote_allowlist_rejects() {
+        let req = AgentRequest::with_model_id("qwen2.5-coder-7b-instruct", "system", "user");
+        // The remote allowlist rejects an open-weights id...
+        assert_eq!(req.validate().unwrap_err().code(), codes::MODEL_UNSUPPORTED);
+        // ...but a local backend, which owns its own catalog, accepts it.
+        assert!(req.validate_for_backend(AgentBackendKind::Local).is_ok());
+        // Blank prompts are still rejected on the local path.
+        let blank = AgentRequest::with_model_id("qwen2.5-coder-7b-instruct", "  ", "user");
+        assert_eq!(
+            blank
+                .validate_for_backend(AgentBackendKind::Local)
+                .unwrap_err()
+                .code(),
+            codes::REQUEST_PROMPT_EMPTY
+        );
     }
 
     #[test]

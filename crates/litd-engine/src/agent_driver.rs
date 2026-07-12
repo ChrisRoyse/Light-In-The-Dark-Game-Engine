@@ -32,7 +32,9 @@
 //!
 //! [`SimOrder`]: crate::sim_order::SimOrder
 
-use calyx_agent::{AgentModel, AgentRequest, AgentTransport};
+use calyx_agent::{
+    AgentRequest, AgentSecrets, AgentTransport, LOCAL_DEFAULT_API_KEY, LOCAL_DEFAULT_BASE_URL,
+};
 
 use crate::{
     agent_driver_support::{
@@ -43,6 +45,7 @@ use crate::{
         EngineAgentBinding, EngineAgentOrderEnvelope, EngineAgentResponseReadback,
         admit_agent_response,
     },
+    calyx_agent_runtime::EngineCalyxAgentActivation,
     calyx_persistence::EngineCalyxDatabase,
     calyx_ward_gate::EngineCalyxWardPolicy,
 };
@@ -50,9 +53,22 @@ use crate::{
 // Re-export the pure surface so callers get the whole driver from `litd_engine::agent_driver::*`.
 pub use crate::agent_driver_support::binding_for_activation;
 pub use crate::agent_driver_types::{
-    AgentDriverError as DriverError, DRIVER_GATE_FAILED, DRIVER_MALFORMED_PROVIDER_BODY,
-    DRIVER_PROMPT_TOO_LARGE,
+    AgentDriverError as DriverError,
+    DRIVER_BACKEND_UNCONFIGURED as DRIVER_BACKEND_UNCONFIGURED_CODE, DRIVER_GATE_FAILED,
+    DRIVER_MALFORMED_PROVIDER_BODY, DRIVER_PROMPT_TOO_LARGE,
 };
+
+/// Environment variable overriding the free/local backend origin. Defaults to
+/// [`LOCAL_DEFAULT_BASE_URL`] (llama.cpp's default loopback bind).
+pub const LOCAL_BASE_URL_ENV: &str = "LITD_AGENT_BASE_URL";
+/// Environment variable naming the local backend's (optional) API key.
+pub const LOCAL_API_KEY_ENV: &str = "LITD_AGENT_API_KEY";
+/// Environment variable naming the local backend model id.
+pub const LOCAL_MODEL_ENV: &str = "LITD_AGENT_MODEL";
+/// Default local model id when [`LOCAL_MODEL_ENV`] is unset. A local server that ignores the
+/// `model` field (llama.cpp serves whatever weights are loaded) accepts this; an operator running
+/// vLLM with a strict catalog should set [`LOCAL_MODEL_ENV`] to the served id.
+pub const DEFAULT_LOCAL_MODEL_ID: &str = "local-agent";
 
 /// One out-of-band agent turn: everything needed to prompt a model and adjudicate its answer.
 ///
@@ -64,8 +80,10 @@ pub use crate::agent_driver_types::{
 pub struct AgentTurnRequest<'a> {
     /// Row key for both the admission ledger and the order store. Must be non-empty.
     pub admission_id: &'a str,
-    /// The validated model tier to call.
-    pub model: AgentModel,
+    /// The model id to call. A remote allowlist tier id (`deepseek-v4-flash`) or, on the ZERO-PAID
+    /// free/local path, the local server's own model id. Validated by the transport against the
+    /// backend it is bound to, so a local id cannot reach a remote provider and vice versa.
+    pub model_id: &'a str,
     /// The per-turn user prompt (e.g. an activation's rendered summary).
     pub user_prompt: &'a str,
     /// Output token budget for the provider call.
@@ -84,7 +102,7 @@ impl<'a> AgentTurnRequest<'a> {
     /// A turn with the grounded defaults: 1024 output tokens, temperature 0.0.
     pub fn new(
         admission_id: &'a str,
-        model: AgentModel,
+        model_id: &'a str,
         user_prompt: &'a str,
         binding: &'a EngineAgentBinding,
         policy: &'a EngineCalyxWardPolicy,
@@ -92,7 +110,7 @@ impl<'a> AgentTurnRequest<'a> {
     ) -> Self {
         Self {
             admission_id,
-            model,
+            model_id,
             user_prompt,
             max_tokens: 1024,
             temperature: 0.0,
@@ -150,10 +168,11 @@ pub fn run_agent_turn(
     );
     let prompt_hash = prompt_sha256(&system_prompt, request.user_prompt);
 
-    let agent_request = AgentRequest::new(request.model, system_prompt, request.user_prompt)
-        .with_max_tokens(request.max_tokens)
-        .with_temperature(request.temperature)
-        .with_json_response(true);
+    let agent_request =
+        AgentRequest::with_model_id(request.model_id, system_prompt, request.user_prompt)
+            .with_max_tokens(request.max_tokens)
+            .with_temperature(request.temperature)
+            .with_json_response(true);
 
     let raw =
         transport
@@ -174,4 +193,62 @@ pub fn run_agent_turn(
         &wire,
     )?;
     Ok(readback)
+}
+
+/// Build the free/local agent transport from the environment — the ZERO-PAID required path
+/// (doctrine #1717).
+///
+/// Reads [`LOCAL_BASE_URL_ENV`] (default [`LOCAL_DEFAULT_BASE_URL`], llama.cpp's loopback bind) and
+/// [`LOCAL_API_KEY_ENV`] (default [`LOCAL_DEFAULT_API_KEY`], ignored by a keyless local server).
+/// It fails closed if the configured origin is not loopback: a remote paid API can never be the
+/// *required* path, so an operator who wants DeepSeek must opt in explicitly with
+/// [`AgentSecrets::gameeditor`], not by pointing this env var at the internet.
+pub fn local_transport_from_env() -> Result<AgentTransport, AgentDriverError> {
+    let base_url =
+        std::env::var(LOCAL_BASE_URL_ENV).unwrap_or_else(|_| LOCAL_DEFAULT_BASE_URL.to_string());
+    let api_key =
+        std::env::var(LOCAL_API_KEY_ENV).unwrap_or_else(|_| LOCAL_DEFAULT_API_KEY.to_string());
+    let secrets =
+        AgentSecrets::local(base_url, api_key).map_err(|error| AgentDriverError::Backend {
+            code: error.code().to_string(),
+            message: error.message().to_string(),
+        })?;
+    Ok(AgentTransport::new(secrets))
+}
+
+/// The local backend model id from [`LOCAL_MODEL_ENV`], or [`DEFAULT_LOCAL_MODEL_ID`].
+pub fn local_model_id_from_env() -> String {
+    std::env::var(LOCAL_MODEL_ENV).unwrap_or_else(|_| DEFAULT_LOCAL_MODEL_ID.to_string())
+}
+
+/// Drive one out-of-band turn for a runtime activation.
+///
+/// This is the `calyx_agent_runtime` activation -> gated, lowered-order wiring point (#1454
+/// requirement 2). It derives the AUTHORED binding from the activation ([`binding_for_activation`]),
+/// prompts the backend with the activation's own prompt, and adjudicates the answer through the
+/// SAME response-admission gate the deterministic lowering uses — so a real model turn is held to
+/// the identical six-gate authority, and only an in-contract answer lowers a [`SimOrder`].
+///
+/// Returns the admission readback for both admitted and refused turns; only an un-adjudicable turn
+/// is an `Err` (see [`run_agent_turn`]).
+///
+/// [`SimOrder`]: crate::sim_order::SimOrder
+pub fn run_activation_turn(
+    transport: &AgentTransport,
+    database: &EngineCalyxDatabase,
+    activation: &EngineCalyxAgentActivation,
+    model_id: &str,
+    policy: &EngineCalyxWardPolicy,
+    envelope: &EngineAgentOrderEnvelope,
+) -> Result<EngineAgentResponseReadback, AgentDriverError> {
+    let binding = binding_for_activation(activation);
+    let request = AgentTurnRequest::new(
+        &activation.activation_id,
+        model_id,
+        &activation.prompt,
+        &binding,
+        policy,
+        envelope,
+    );
+    run_agent_turn(transport, database, &request)
 }
