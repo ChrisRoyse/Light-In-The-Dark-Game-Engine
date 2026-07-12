@@ -1,5 +1,20 @@
 use serde::{Deserialize, Serialize};
 
+/// This registry is **diagnostic-only** (#1454).
+///
+/// The per-model constants in [`crate::ai::model_tiering::default_agent_model_registry`]
+/// (`weight_mib`, `kv_cache_mib`, `warm_start_millis`, `cold_start_millis`, the local GGUF/TensorRT
+/// artifact refs, ...) are UNMEASURED planning figures. No local inference backend that could
+/// produce them exists in this workspace: the real, built agent backend is the OUT-OF-BAND DeepSeek
+/// service (the `calyx-agent` transport, driven by the `agent_driver` module behind the
+/// `agent-service` feature), which does not run a local model and does not consume this registry.
+/// The registry's only sound use is the VRAM-budget *selection arithmetic* in
+/// [`crate::ai::model_tiering::select_agent_model`] — a deterministic fit check over hypothetical
+/// specs — and it must not be read as a claim that these models are installed, benchmarked, or
+/// callable. Replace a spec's numbers with measured values only once a real local backend is wired
+/// and profiled; until then this flag marks the whole table as planning data.
+pub const AI_AGENT_MODEL_REGISTRY_DIAGNOSTIC_ONLY: bool = true;
+
 pub const AI_AGENT_MODEL_REGISTRY_SCHEMA: &str = "litd.ai.agent_model_registry.v1";
 pub const AI_AGENT_MODEL_SELECTION_SCHEMA: &str = "litd.ai.agent_model_selection.v1";
 pub const AI_AGENT_MODEL_HOT_PATH_POLICY: &str = "out_of_band_selection_lowered_orders_only";

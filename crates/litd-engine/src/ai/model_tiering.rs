@@ -5,6 +5,12 @@ use serde::Serialize;
 
 use crate::{EngineError, ai::model_tiering_types::*};
 
+/// The default local-agent model registry.
+///
+/// DIAGNOSTIC-ONLY — see [`AI_AGENT_MODEL_REGISTRY_DIAGNOSTIC_ONLY`]. Its per-model perf/artifact
+/// constants are unmeasured planning figures for the VRAM-budget selection arithmetic, NOT a claim
+/// that any local model is installed or callable. The real, built agent backend is the out-of-band
+/// DeepSeek service (`agent_driver`/`calyx-agent`, #1454), which does not consume this table.
 pub fn default_agent_model_registry() -> AgentModelRegistry {
     AgentModelRegistry {
         schema: AI_AGENT_MODEL_REGISTRY_SCHEMA.to_string(),

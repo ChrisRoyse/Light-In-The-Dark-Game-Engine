@@ -10,6 +10,10 @@
 // in `src/rpg/*_test_fixture.rs` instead of hand-synced byte-for-byte copies (#1502).
 extern crate self as litd_engine;
 
+#[cfg(feature = "agent-service")]
+pub mod agent_driver;
+pub mod agent_driver_support;
+pub mod agent_driver_types;
 pub mod agent_response;
 pub mod agent_response_gate;
 mod agent_response_gate_support;
