@@ -12,12 +12,17 @@ $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $hooksDir = Join-Path $repoRoot ".githooks"
 $preCommit = Join-Path $hooksDir "pre-commit"
+# #1553: the pre-push correctness gate (cargo check + test gate + examples + lint) must also be
+# present, else `core.hooksPath` would activate a push path with no correctness gate.
+$prePush = Join-Path $hooksDir "pre-push"
 
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     throw "INSTALL_HOOKS_FAILED: git was not found on PATH"
 }
-if (-not (Test-Path -LiteralPath $preCommit -PathType Leaf)) {
-    throw "INSTALL_HOOKS_FAILED: expected hook not found at $preCommit"
+foreach ($hook in @($preCommit, $prePush)) {
+    if (-not (Test-Path -LiteralPath $hook -PathType Leaf)) {
+        throw "INSTALL_HOOKS_FAILED: expected hook not found at $hook"
+    }
 }
 
 Push-Location -LiteralPath $repoRoot
@@ -30,7 +35,7 @@ try {
     if ($configured -ne ".githooks") {
         throw "INSTALL_HOOKS_FAILED: core.hooksPath readback='$configured' expected='.githooks'"
     }
-    Write-Host "GIT_HOOKS_INSTALLED core.hooksPath=$configured pre_commit=$preCommit"
+    Write-Host "GIT_HOOKS_INSTALLED core.hooksPath=$configured pre_commit=$preCommit pre_push=$prePush"
 } finally {
     Pop-Location
 }

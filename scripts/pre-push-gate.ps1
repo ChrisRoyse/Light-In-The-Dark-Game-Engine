@@ -1,0 +1,216 @@
+#requires -Version 5.1
+<#
+.SYNOPSIS
+    Real correctness gate for `git push` (#1553).
+
+.DESCRIPTION
+    There is no CI at the GameEditor root (permanent decision #284/#447/#689); local
+    hooks are the ONLY enforcement. The pre-commit hook runs check-format.ps1 -FormatOnly
+    (rustfmt + ratchets, NO compile) so commits stay fast. Push is the publish boundary
+    where correctness must be PROVEN, so this gate runs on pre-push and fails loud with the
+    exact remediation command:
+
+      1. cargo check --workspace --all-targets   (the compile -FormatOnly deliberately skips)
+      2. the test gate (scripts/test-gameeditor.ps1) for every workspace package
+      3. scripts/check-examples.ps1               (the ~230 FSV example binaries; cf. #1527)
+      4. scripts/lint.ps1 -Deny                   (clippy -D warnings + cargo-deny; #1545)
+
+    Steps 1-3 build into the STABLE warm gate cache target\fsv\test-gameeditor\cargo-target
+    (AGENTS.md; #1498) so a warm push is incremental, not a cold rebuild. This gate NEVER
+    wipes that cache. cargo already serializes concurrent runs on the target's .cargo-lock,
+    and the test gate scopes its mutex to that same tree, so this gate does not race other
+    cargo runs against the shared cache (#1536).
+
+    A pre-push hook is bypassable with `git push --no-verify`. That is by design (#1553): a
+    deliberate, visible bypass is categorically different from no gate at all.
+
+    ROOT CAUSE, no fallbacks: every sub-gate failure exits non-zero and prints exactly what
+    broke and the command to reproduce/fix it. Nothing is skipped silently.
+#>
+[CmdletBinding()]
+param(
+    # Comma/space-separated override of the workspace packages the test gate runs.
+    # Default: every GameEditor workspace member, discovered from `cargo metadata`.
+    [string[]]$Packages
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = "Stop"
+
+$repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
+$manifest = Join-Path $repoRoot "Cargo.toml"
+
+# The STABLE warm gate cache (AGENTS.md; #1498). cargo check, the test gate, and
+# check-examples all build into this ONE tree so a warm push is incremental. It is a cache to
+# RETAIN, never wiped here.
+$warmTarget = Join-Path $repoRoot "target\fsv\test-gameeditor\cargo-target"
+
+# Run every child gate script under pwsh 7 when available, else the current host. NOT a hardcoded
+# `powershell` (Windows PowerShell 5.1): test-gameeditor.ps1 -> CalyxCanonicalPaths.ps1 uses
+# [System.IO.Path]::GetRelativePath, which exists only in pwsh 7 (.NET), not in 5.1
+# (.NET Framework). Preferring pwsh mirrors the pre-push hook's own interpreter selection, so the
+# test gate gets a real signal instead of a spurious MethodNotFound even if the gate itself was
+# launched under 5.1.
+$pwshCmd = Get-Command pwsh -ErrorAction SilentlyContinue
+$psHost = if ($pwshCmd) { $pwshCmd.Source } else { (Get-Process -Id $PID).Path }
+if (-not $psHost) {
+    throw "PRE_PUSH_GATE_FAILED: could not resolve a PowerShell host executable for child gate scripts"
+}
+Write-Host "PRE_PUSH_GATE_CHILD_HOST psHost=$psHost"
+
+$overallStopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+
+function Write-GateFailure {
+    param(
+        [Parameter(Mandatory = $true)][string]$Step,
+        [Parameter(Mandatory = $true)][string]$Fix
+    )
+    Write-Host ""
+    Write-Host "================================================================"
+    Write-Host "PRE_PUSH_GATE_FAILED step=$Step"
+    Write-Host "  Push blocked: the workspace did not pass this correctness gate."
+    Write-Host "  Reproduce / fix:"
+    foreach ($line in @($Fix -split "`n")) {
+        Write-Host "    $line"
+    }
+    Write-Host ""
+    Write-Host "  Bypass (deliberate, visible; use only when you know why): git push --no-verify"
+    Write-Host "================================================================"
+}
+
+function Invoke-CargoCheckStep {
+    Write-Host "PRE_PUSH_GATE_START step=cargo-check command=cargo check --workspace --all-targets --target-dir $warmTarget"
+    Push-Location -LiteralPath $repoRoot
+    try {
+        & cargo check --workspace --all-targets --manifest-path $manifest --target-dir $warmTarget
+        $code = $LASTEXITCODE
+    } finally {
+        Pop-Location
+    }
+    if ($code -ne 0) {
+        Write-GateFailure -Step "cargo-check" -Fix @"
+cargo check --workspace --all-targets
+(cargo named the failing crate/file above with exit_code=$code)
+"@
+        throw "PRE_PUSH_GATE_FAILED: step=cargo-check exit_code=$code"
+    }
+    Write-Host "PRE_PUSH_GATE_OK step=cargo-check"
+}
+
+function Invoke-CheckExamplesStep {
+    $script = Join-Path $PSScriptRoot "check-examples.ps1"
+    if (-not (Test-Path -LiteralPath $script -PathType Leaf)) {
+        throw "PRE_PUSH_GATE_FAILED: step=check-examples script_not_found=$script"
+    }
+    Write-Host "PRE_PUSH_GATE_START step=check-examples command=$script -TargetDir $warmTarget"
+    & $psHost -NoProfile -ExecutionPolicy Bypass -File $script -TargetDir $warmTarget
+    $code = $LASTEXITCODE
+    if ($code -ne 0) {
+        Write-GateFailure -Step "check-examples" -Fix @"
+pwsh -File scripts\check-examples.ps1
+(an FSV example target stopped compiling; exit_code=$code)
+"@
+        throw "PRE_PUSH_GATE_FAILED: step=check-examples exit_code=$code"
+    }
+    Write-Host "PRE_PUSH_GATE_OK step=check-examples"
+}
+
+function Invoke-TestGateStep {
+    param([Parameter(Mandatory = $true)][string]$Package)
+
+    $script = Join-Path $PSScriptRoot "test-gameeditor.ps1"
+    if (-not (Test-Path -LiteralPath $script -PathType Leaf)) {
+        throw "PRE_PUSH_GATE_FAILED: step=test-gate script_not_found=$script"
+    }
+    Write-Host "PRE_PUSH_GATE_START step=test-gate:$Package command=$script -Package $Package -TargetDir $warmTarget"
+    & $psHost -NoProfile -ExecutionPolicy Bypass -File $script -Package $Package -TargetDir $warmTarget
+    $code = $LASTEXITCODE
+    if ($code -ne 0) {
+        Write-GateFailure -Step "test-gate:$Package" -Fix @"
+pwsh -File scripts\test-gameeditor.ps1 -Package $Package
+(a test failed or a test binary did not build; exit_code=$code -- see the TEST_GATE_REPORT_READBACK path above for the failing test)
+"@
+        throw "PRE_PUSH_GATE_FAILED: step=test-gate:$Package exit_code=$code"
+    }
+    Write-Host "PRE_PUSH_GATE_OK step=test-gate:$Package"
+}
+
+function Invoke-LintStep {
+    $script = Join-Path $PSScriptRoot "lint.ps1"
+    if (-not (Test-Path -LiteralPath $script -PathType Leaf)) {
+        throw "PRE_PUSH_GATE_FAILED: step=lint script_not_found=$script"
+    }
+    Write-Host "PRE_PUSH_GATE_START step=lint command=$script -Deny"
+    & $psHost -NoProfile -ExecutionPolicy Bypass -File $script -Deny
+    $code = $LASTEXITCODE
+    if ($code -ne 0) {
+        Write-GateFailure -Step "lint" -Fix @"
+pwsh -File scripts\lint.ps1 -Deny
+(clippy -D warnings or cargo-deny reported a violation; exit_code=$code)
+"@
+        throw "PRE_PUSH_GATE_FAILED: step=lint exit_code=$code"
+    }
+    Write-Host "PRE_PUSH_GATE_OK step=lint"
+}
+
+function Get-WorkspacePackages {
+    Push-Location -LiteralPath $repoRoot
+    try {
+        $json = & cargo metadata --format-version 1 --no-deps --manifest-path $manifest
+        $code = $LASTEXITCODE
+    } finally {
+        Pop-Location
+    }
+    if ($code -ne 0) {
+        throw "PRE_PUSH_GATE_FAILED: step=package-discovery cargo-metadata exit_code=$code"
+    }
+    $meta = $json | ConvertFrom-Json
+    $memberIds = @($meta.workspace_members | ForEach-Object { [string]$_ })
+    $names = @(
+        $meta.packages |
+            Where-Object { $memberIds -contains [string]$_.id } |
+            ForEach-Object { [string]$_.name } |
+            Sort-Object -Unique
+    )
+    if ($names.Count -eq 0) {
+        throw "PRE_PUSH_GATE_FAILED: step=package-discovery no_workspace_packages"
+    }
+    return $names
+}
+
+try {
+    if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+        throw "PRE_PUSH_GATE_FAILED: cargo was not found on PATH"
+    }
+    if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) {
+        throw "PRE_PUSH_GATE_FAILED: workspace manifest not found at $manifest"
+    }
+
+    $effectivePackages = if ($Packages -and $Packages.Count -gt 0) {
+        # Accept both space-separated (-Packages a b c) and comma-separated (-Packages a,b,c);
+        # with `-File`, a comma-joined value arrives as one string, so split it defensively.
+        @($Packages | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    } else {
+        @(Get-WorkspacePackages)
+    }
+
+    Write-Host "PRE_PUSH_GATE_SOURCE_OF_TRUTH repo_root=$repoRoot warm_target=$warmTarget"
+    Write-Host "PRE_PUSH_GATE_PLAN steps=cargo-check,check-examples,test-gate,lint packages=$($effectivePackages -join ',')"
+
+    Invoke-CargoCheckStep
+    Invoke-CheckExamplesStep
+    foreach ($pkg in $effectivePackages) {
+        Invoke-TestGateStep -Package $pkg
+    }
+    Invoke-LintStep
+
+    $overallStopwatch.Stop()
+    Write-Host ""
+    Write-Host "PRE_PUSH_GATE_OK all_steps_passed=true packages=$($effectivePackages.Count) elapsed_seconds=$([math]::Round($overallStopwatch.Elapsed.TotalSeconds, 1))"
+    exit 0
+} catch {
+    $overallStopwatch.Stop()
+    Write-Host ""
+    Write-Host "PRE_PUSH_GATE_ABORTED elapsed_seconds=$([math]::Round($overallStopwatch.Elapsed.TotalSeconds, 1)) message=$($_.Exception.Message)"
+    exit 1
+}
