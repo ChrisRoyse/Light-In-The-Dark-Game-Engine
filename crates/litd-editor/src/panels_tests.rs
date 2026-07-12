@@ -117,7 +117,13 @@ fn label(entity: Entity, label: &str) -> EntityLabel {
 
 fn calyx_panel(name: &str, lens_count: usize) -> CalyxPanelObject {
     CalyxPanelObject {
-        source_path: format!("C:/code/GameEditor/Calyx/test-fixtures/{name}.json"),
+        // #1559: route the fixture path through the canonical Calyx root const (#779) instead of
+        // a hardcoded machine-specific checkout-root literal.
+        source_path: std::path::Path::new(litd_engine::calyx_paths::GAMEEDITOR_CALYX_ROOT)
+            .join("test-fixtures")
+            .join(format!("{name}.json"))
+            .display()
+            .to_string(),
         schema_version: 1,
         name: name.to_string(),
         base_template: CalyxBaseTemplate {
@@ -128,7 +134,11 @@ fn calyx_panel(name: &str, lens_count: usize) -> CalyxPanelObject {
             a37_status: "gate_passed".to_string(),
         },
         registry_ref: CalyxRegistryRef {
-            path: "C:/code/GameEditor/Calyx/lenses/registry.json".to_string(),
+            path: std::path::Path::new(litd_engine::calyx_paths::GAMEEDITOR_CALYX_ROOT)
+                .join("lenses")
+                .join("registry.json")
+                .display()
+                .to_string(),
             sha256_hex: "abc123".to_string(),
             size_bytes: 123,
             lens_count,

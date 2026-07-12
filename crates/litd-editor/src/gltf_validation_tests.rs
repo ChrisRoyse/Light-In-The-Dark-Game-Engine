@@ -2,7 +2,7 @@ use std::{fs, path::PathBuf};
 
 use super::*;
 
-// #1543: these were five HARDCODED `C:\code\GameEditor\...` absolute paths — machine- and
+// #1543: these were five HARDCODED machine-specific absolute paths into the checkout root —
 // checkout-specific knowledge scattered through the tree. They now go through the one
 // authoritative RUNTIME resolver, so they work from the primary checkout, from any linked git
 // worktree, and from any clone on any machine.

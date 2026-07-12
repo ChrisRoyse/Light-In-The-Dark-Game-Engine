@@ -1,10 +1,10 @@
-use std::{fs, path::PathBuf};
+use std::fs;
 
 use litd_engine::app::LifecycleReport;
 
 use crate::{
     main_build_identity::BuildIdentity, main_fsv::write_fsv_lifecycle_stats,
-    main_lifecycle::EditorLifecycleEvidence,
+    main_lifecycle::EditorLifecycleEvidence, main_test_support::editor_exe_for_tests,
 };
 
 #[test]
@@ -15,6 +15,9 @@ fn lifecycle_stats_without_snapshot_write_failure_source_of_truth() {
     let path = dir.join("stats.txt");
     let _ = fs::remove_file(&path);
 
+    // #1559: worktree-portable fixture — resolve the exe/repo-root at RUNTIME from the primary
+    // checkout instead of the old hardcoded machine-specific checkout-root literals.
+    let repo_root = crate::main_test_support::repo_root_for_tests();
     let build = BuildIdentity {
         package_version: "0.0.1",
         build_git_commit: "0123456789abcdef0123456789abcdef01234567",
@@ -22,9 +25,9 @@ fn lifecycle_stats_without_snapshot_write_failure_source_of_truth() {
         build_profile: "debug",
         build_target: "x86_64-pc-windows-msvc",
         build_timestamp_unix_seconds: "1782720000",
-        executable_path: PathBuf::from("C:/code/GameEditor/target/debug/litd-editor.exe"),
+        executable_path: editor_exe_for_tests(&repo_root),
         executable_sha256: "abc123".to_string(),
-        repo_root: Some(PathBuf::from("C:/code/GameEditor")),
+        repo_root: Some(repo_root.clone()),
         repo_head_commit: Some("0123456789abcdef0123456789abcdef01234567".to_string()),
         repo_head_matches_build: Some(true),
     };

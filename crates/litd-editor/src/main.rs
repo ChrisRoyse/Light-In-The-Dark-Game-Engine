@@ -33,6 +33,8 @@ mod main_fsv_app;
 #[cfg(test)]
 mod main_fsv_tests;
 mod main_lifecycle;
+#[cfg(test)]
+mod main_test_support;
 
 // #1532: install the shared counting allocator as the process global allocator so
 // `FrameStats.allocations` reflects REAL per-frame heap allocations (was hardcoded 0).

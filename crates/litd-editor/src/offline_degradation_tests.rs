@@ -52,8 +52,13 @@ fn readable_local_home_reenables_calyx_features() {
 
 #[test]
 fn outside_calyx_home_fails_closed_before_tool_dispatch() {
-    let outside = std::path::Path::new(r"C:\code\GameEditor\scripts");
-    let probe = CalyxAvailabilityProbe::local_home("issue1503-outside-home", outside);
+    // #1559: a real absolute path OUTSIDE the canonical Calyx root, resolved from the primary
+    // checkout at runtime (was a hardcoded machine-specific `scripts` literal). `scripts/` sits
+    // beside `Calyx/`, so it is guaranteed outside the canonical root regardless of checkout path.
+    let outside = litd_engine::asset_vault_root::resolve_repo_root()
+        .expect("resolve primary checkout root for outside-Calyx-home probe")
+        .join("scripts");
+    let probe = CalyxAvailabilityProbe::local_home("issue1503-outside-home", &outside);
 
     let readback = probe_calyx_availability(&probe).unwrap();
 

@@ -303,7 +303,7 @@ fn panic_location(info: &PanicHookInfo<'_>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
+    use crate::main_test_support::{editor_exe_for_tests, repo_root_for_tests};
     use std::sync::Mutex;
 
     // LITD_FSV_STATS is process-global; serialize the tests that mutate it so the
@@ -370,9 +370,9 @@ mod tests {
             build_profile: "debug",
             build_target: "x86_64-pc-windows-msvc",
             build_timestamp_unix_seconds: "1782720000",
-            executable_path: PathBuf::from("C:/code/GameEditor/target/debug/litd-editor.exe"),
+            executable_path: editor_exe_for_tests(&repo_root_for_tests()),
             executable_sha256: "abc123".to_string(),
-            repo_root: Some(PathBuf::from("C:/code/GameEditor")),
+            repo_root: Some(repo_root_for_tests()),
             repo_head_commit: Some("0123456789abcdef0123456789abcdef01234567".to_string()),
             repo_head_matches_build: Some(true),
         };
@@ -428,9 +428,9 @@ mod tests {
             build_profile: "debug",
             build_target: "x86_64-pc-windows-msvc",
             build_timestamp_unix_seconds: "1782720000",
-            executable_path: PathBuf::from("C:/code/GameEditor/target/debug/litd-editor.exe"),
+            executable_path: editor_exe_for_tests(&repo_root_for_tests()),
             executable_sha256: "abc123".to_string(),
-            repo_root: Some(PathBuf::from("C:/code/GameEditor")),
+            repo_root: Some(repo_root_for_tests()),
             repo_head_commit: Some("0123456789abcdef0123456789abcdef01234567".to_string()),
             repo_head_matches_build: Some(true),
         };

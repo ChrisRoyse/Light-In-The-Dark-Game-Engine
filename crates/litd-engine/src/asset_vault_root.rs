@@ -43,6 +43,21 @@ pub const LOCAL_ASSET_VAULT_DIR: &str = "local-asset-vault";
 /// Gate step name carried in the structured failure line.
 pub const ASSET_VAULT_RESOLVE_STEP: &str = "asset-vault-resolve";
 
+/// #1569: the top-level roots a *materialized* `local-asset-vault` is expected to contain. The
+/// vault is a large gitignored directory populated out-of-band (asset-gen pipeline #782); a real
+/// one holds at least one of these. If the vault directory exists but has NONE of them, it is
+/// present-but-empty — the #1569 data-loss shape (a `robocopy /MIR` through a worktree junction
+/// purged it to 0 files) — which is a categorically different failure from "absent".
+pub const EXPECTED_VAULT_ROOTS: [&str; 3] = ["sources", "manifests", "extracted"];
+/// Reason tag carried by the [`AssetVaultRootError`] emitted for a present-but-empty vault.
+pub const ASSET_VAULT_EMPTY_REASON: &str = "vault-empty";
+
+/// Env override for the primary checkout root, symmetric with [`LOCAL_ASSET_VAULT_ENV`]. Lets an
+/// exported (no-git) checkout, or an unusual layout, name its own root without hardcoding one.
+pub const REPO_ROOT_ENV: &str = "LITD_REPO_ROOT";
+/// Gate step name carried in the repo-root failure line.
+pub const REPO_ROOT_RESOLVE_STEP: &str = "repo-root-resolve";
+
 /// A single, precise, actionable failure. Its `Display` is the whole `GATE_FAILED` line.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
@@ -74,6 +89,26 @@ impl AssetVaultRootError {
             message,
         }
     }
+
+    /// #1569: the vault path resolved to a real directory that is present but NOT materialized
+    /// (0 asset files / none of [`EXPECTED_VAULT_ROOTS`]). ONE loud, actionable line — emitted in
+    /// place of the confusing per-file `os error 3` cascade each downstream asset test used to
+    /// produce when it independently failed to open a missing `.gltf`/`.glb`/`.png`.
+    fn empty_vault(root: &Path) -> Self {
+        let message = format!(
+            "ASSET_VAULT_EMPTY: resolved {} but it contains 0 asset files (none of [{}] present) \
+             - the vault directory is present but NOT materialized (data-loss incident #1569). \
+             Re-materialize it from the asset-gen pipeline (#782), or set {LOCAL_ASSET_VAULT_ENV}=\
+             <absolute path to a populated {LOCAL_ASSET_VAULT_DIR}>.",
+            root.display(),
+            EXPECTED_VAULT_ROOTS.join(", "),
+        );
+        Self {
+            reason: ASSET_VAULT_EMPTY_REASON,
+            searched: vec![root.to_path_buf()],
+            message,
+        }
+    }
 }
 
 /// The vault root, resolved once per process and cached.
@@ -88,8 +123,45 @@ pub fn local_asset_vault_root() -> Result<PathBuf, AssetVaultRootError> {
 
 /// `local_asset_vault_root()` joined with a vault-relative path such as
 /// `sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf`.
+///
+/// This is the asset-LOADING entry point, so a materialized vault is a precondition: if the vault
+/// resolves to a present-but-empty directory (#1569) this fails ONCE with the loud
+/// `ASSET_VAULT_EMPTY` diagnostic, instead of handing back a path that every caller then trips
+/// over with an opaque `os error 3` on the missing file. Pure path resolution that does NOT need
+/// materialized content stays on [`local_asset_vault_root`].
 pub fn local_asset_vault_path(relative: impl AsRef<Path>) -> Result<PathBuf, AssetVaultRootError> {
-    Ok(local_asset_vault_root()?.join(relative))
+    let root = local_asset_vault_root()?;
+    ensure_materialized(&root)?;
+    Ok(root.join(relative))
+}
+
+/// Resolve the vault root AND verify it is materialized, with every input injected (the testable
+/// core behind the materialization check). Mirrors [`resolve_local_asset_vault_root_from`], then
+/// applies the #1569 present-but-empty check.
+pub fn resolve_materialized_asset_vault_root_from(
+    override_value: Option<&OsStr>,
+    start_dir: &Path,
+) -> Result<PathBuf, AssetVaultRootError> {
+    let root = resolve_local_asset_vault_root_from(override_value, start_dir)?;
+    ensure_materialized(&root)?;
+    Ok(root)
+}
+
+/// `Ok(())` when the resolved vault holds at least one [`EXPECTED_VAULT_ROOTS`] directory;
+/// otherwise the loud [`AssetVaultRootError::empty_vault`] diagnostic.
+fn ensure_materialized(root: &Path) -> Result<(), AssetVaultRootError> {
+    if vault_is_materialized(root) {
+        return Ok(());
+    }
+    Err(AssetVaultRootError::empty_vault(root))
+}
+
+/// A vault is materialized if it exists AND contains at least one of the expected fixture roots.
+/// An empty directory (0 entries, the #1569 shape) has none, so this returns `false`.
+pub fn vault_is_materialized(root: &Path) -> bool {
+    EXPECTED_VAULT_ROOTS
+        .iter()
+        .any(|name| is_directory(&root.join(name)))
 }
 
 /// Uncached resolution against the live process environment.
@@ -244,6 +316,67 @@ fn normalize(path: &Path) -> PathBuf {
 /// Convenience for tests/examples that want an `OsString` override without touching process env.
 pub fn override_value(path: impl AsRef<Path>) -> OsString {
     path.as_ref().as_os_str().to_os_string()
+}
+
+/// #1559: a fail-loud repo-root resolution error (the repo-root sibling of
+/// [`AssetVaultRootError`]). Its `Display` is the whole failure line.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
+pub struct RepoRootError(pub String);
+
+/// The PRIMARY checkout (main working-tree) root, resolved at RUNTIME so it is correct from a
+/// linked git worktree too.
+///
+/// #1559: the one worktree-aware repo-root helper. It reuses the exact same
+/// `git rev-parse --git-common-dir` primary-checkout logic that resolves the asset vault, so
+/// tests and tooling stop hardcoding a machine-specific checkout root for exe paths, scripts
+/// dirs, and repo roots — the disease #1543 killed for the vault, one target further out.
+pub fn resolve_repo_root() -> Result<PathBuf, RepoRootError> {
+    resolve_repo_root_from(env::var_os(REPO_ROOT_ENV).as_deref(), start_dir().as_path())
+}
+
+/// The repo-root resolver core, with every input injected. `override_value` is the raw
+/// `LITD_REPO_ROOT` value (`None` when unset); `start_dir` is where the git query runs.
+pub fn resolve_repo_root_from(
+    override_value: Option<&OsStr>,
+    start_dir: &Path,
+) -> Result<PathBuf, RepoRootError> {
+    if let Some(configured) = override_value {
+        if configured.is_empty() {
+            return Err(RepoRootError(format!("{REPO_ROOT_ENV} is set but empty")));
+        }
+        let candidate = PathBuf::from(configured);
+        if is_directory(&candidate) {
+            return Ok(normalize(&candidate));
+        }
+        return Err(RepoRootError(format!(
+            "{REPO_ROOT_ENV} points at {} which is not a directory",
+            candidate.display()
+        )));
+    }
+
+    let mut searched = Vec::new();
+    for candidate in [primary_checkout_root(start_dir), cargo_workspace_root()]
+        .into_iter()
+        .flatten()
+    {
+        if is_directory(&candidate) {
+            return Ok(normalize(&candidate));
+        }
+        searched.push(candidate);
+    }
+
+    let rendered = searched
+        .iter()
+        .map(|path| path.display().to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    Err(RepoRootError(format!(
+        "GATE_FAILED: step={REPO_ROOT_RESOLVE_STEP} reason=no-candidate-exists could not resolve \
+         the primary checkout root (start_dir={}, searched=[{rendered}]) fix: set {REPO_ROOT_ENV}=\
+         <absolute path to the GameEditor checkout root>",
+        start_dir.display()
+    )))
 }
 
 #[cfg(test)]
