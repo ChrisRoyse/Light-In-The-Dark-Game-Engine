@@ -12,6 +12,8 @@ use std::{
 use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
+pub use crate::fsv_watchdog::fsv_watchdog_budget;
+
 static RUN_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Debug, Clone)]
@@ -45,6 +47,13 @@ pub fn begin_issue_run(issue_slug: &str) -> io::Result<FsvRun> {
 pub fn begin_issue_run_with_id(issue_slug: &str, run_id: &str) -> io::Result<FsvRun> {
     validate_id("issue_slug", issue_slug)?;
     validate_id("run_id", run_id)?;
+    // Arm the wall-clock watchdog only for real example execution, never for the
+    // in-process lib unit-test harness (which reuses one long-lived process for
+    // the whole suite and would be aborted mid-run). `cfg!(test)` is false when
+    // this crate is linked into an example binary and true only in `cargo test`.
+    if !cfg!(test) {
+        crate::fsv_watchdog::arm_fsv_watchdog(issue_slug);
+    }
     let root = issue_root(issue_slug);
     fs::create_dir_all(&root)?;
     let root = fs::canonicalize(root)?;

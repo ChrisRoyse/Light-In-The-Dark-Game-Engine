@@ -92,6 +92,7 @@ pub mod what_if_preview;
 
 pub mod fsv_artifacts;
 pub mod fsv_quality_harness;
+pub mod fsv_watchdog;
 pub mod test_temp;
 
 #[cfg(test)]
