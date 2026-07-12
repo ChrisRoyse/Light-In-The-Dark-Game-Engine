@@ -468,13 +468,10 @@ pub enum EngineError {
 
     #[error("shader/material catalog field {field} is invalid: {reason}")]
     MaterialCatalogInvalidConfig { field: String, reason: String },
-
     #[error("camera config field {field} is invalid: {reason}")]
     CameraInvalidConfig { field: String, reason: String },
-
     #[error("UI render config field {field} is invalid: {reason}")]
     UiRenderInvalidConfig { field: String, reason: String },
-
     #[error("UI render persistence operation '{op}' failed: {reason}")]
     UiRenderPersistenceFailed { op: String, reason: String },
 
@@ -489,7 +486,6 @@ pub enum EngineError {
 
     #[error("text shaping field {field} is invalid: {reason}")]
     TextShapingInvalidConfig { field: String, reason: String },
-
     #[error("text shaping persistence operation '{op}' failed: {reason}")]
     TextShapingPersistenceFailed { op: String, reason: String },
 
@@ -504,12 +500,16 @@ pub enum EngineError {
 
     #[error("reference scene field {field} is invalid: {reason}")]
     ReferenceSceneInvalidConfig { field: String, reason: String },
-
     #[error("editor world renderer field {field} is invalid: {reason}")]
     EditorWorldRendererInvalidConfig { field: String, reason: String },
-
     #[error("VFX effect field {field} is invalid: {reason}")]
     VfxInvalidConfig { field: String, reason: String },
+    #[error("match {domain} field {field} is invalid: {reason}")]
+    MatchInvalid {
+        domain: String,
+        field: String,
+        reason: String,
+    },
 }
 
 #[cfg(test)]

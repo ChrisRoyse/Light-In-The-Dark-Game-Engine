@@ -810,3 +810,27 @@ name = "vfx_render_workload_fsv"
 path = "examples/vfx_render_workload_fsv.rs"
 required-features = ["fsv"]
 harness = false
+
+[[example]]
+name = "issue836_match_players_fsv"
+path = "examples/issue836_match_players_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue838_match_victory_fsv"
+path = "examples/issue838_match_victory_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue846_runtime_camera_fsv"
+path = "examples/issue846_runtime_camera_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue847_match_fog_fsv"
+path = "examples/issue847_match_fog_fsv.rs"
+required-features = ["fsv"]
+harness = false

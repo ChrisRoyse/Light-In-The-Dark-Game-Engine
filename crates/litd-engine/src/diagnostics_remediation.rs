@@ -338,6 +338,9 @@ impl EngineError {
             Self::VfxInvalidConfig { .. } => {
                 "Fix the VFX effect asset schema, content-store descriptor, render cue reference, emitter lifecycle modules, particle caps, curves, gradients, or render outputs before saving or playing the effect."
             }
+            Self::MatchInvalid { .. } => {
+                "Register players before setting stances (unique ids, no self-stance), supply one asset-presence per active player, and use a non-zero fog grid with positive cell size and rostered vision-source owners."
+            }
         }
     }
 }

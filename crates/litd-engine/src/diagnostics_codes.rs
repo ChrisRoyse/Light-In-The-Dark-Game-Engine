@@ -143,6 +143,12 @@ impl EngineError {
                 "LITD-RENDER-EDITOR-WORLD-INVALID-CONFIG"
             }
             Self::VfxInvalidConfig { .. } => "LITD-RENDER-VFX-INVALID-CONFIG",
+            Self::MatchInvalid { domain, .. } => match domain.as_str() {
+                "players" => "LITD-MATCH-PLAYERS-INVALID",
+                "victory" => "LITD-MATCH-VICTORY-INVALID",
+                "fog" => "LITD-MATCH-FOG-INVALID",
+                _ => "LITD-MATCH-INVALID",
+            },
         }
     }
 }
