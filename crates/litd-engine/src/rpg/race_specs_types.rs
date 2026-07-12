@@ -4,6 +4,7 @@ use super::attributes_types::AttributeScores;
 
 pub const RPG_RACE_SPEC_SCHEMA: &str = "litd.rpg.race_spec.v1";
 pub const ASHEN_HUMAN_RACE_ID: &str = "race.ashen_human";
+pub const ELF_RACE_ID: &str = "race.elf";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RaceSpec {
@@ -71,6 +72,12 @@ pub struct RaceVision {
 pub enum RaceClassAccess {
     All,
     Restricted { class_ids: Vec<String> },
+    // #1000: CF races are frequently authored as "any profession EXCEPT <list>"
+    // (e.g. the Elf is barred from Druid/Anti-Paladin/Necromancer/Assassin/Shaman).
+    // `Restricted` is an allowlist and cannot express that without enumerating an
+    // as-yet-unbuilt class roster, so a denylist variant records the factual mechanic
+    // exactly as the source states it.
+    AllExcept { class_ids: Vec<String> },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

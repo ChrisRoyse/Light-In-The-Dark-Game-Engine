@@ -455,6 +455,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue1000_elf_race_fsv"
+path = "examples/issue1000_elf_race_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "math_fsv"
 path = "examples/math_fsv.rs"
 required-features = ["fsv"]

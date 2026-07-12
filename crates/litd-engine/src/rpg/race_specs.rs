@@ -169,12 +169,35 @@ fn validate_vision(vision: &RaceVision) -> Result<(), EngineError> {
 }
 
 fn validate_class_access(access: &RaceClassAccess) -> Result<(), EngineError> {
-    if let RaceClassAccess::Restricted { class_ids } = access {
-        if class_ids.is_empty() {
-            return invalid("class_access", "restricted access requires class ids");
+    let class_ids = match access {
+        RaceClassAccess::All => return Ok(()),
+        RaceClassAccess::Restricted { class_ids } => {
+            if class_ids.is_empty() {
+                return invalid("class_access", "restricted access requires class ids");
+            }
+            class_ids
         }
-        for class_id in class_ids {
-            validate_token("class_access.class_ids", class_id)?;
+        RaceClassAccess::AllExcept { class_ids } => {
+            if class_ids.is_empty() {
+                return invalid(
+                    "class_access",
+                    "all-except access requires excluded class ids",
+                );
+            }
+            class_ids
+        }
+    };
+    // NOTE (#1000 gap): only token FORM is checked here. There is no ClassSpec
+    // registry yet (#1019-1037 unbuilt), so a well-formed but non-existent class id
+    // is NOT rejected. Referential integrity must be added once the class roster lands.
+    let mut seen = BTreeSet::new();
+    for class_id in class_ids {
+        validate_token("class_access.class_ids", class_id)?;
+        if !seen.insert(class_id.as_str()) {
+            return invalid(
+                "class_access.class_ids",
+                format!("duplicate class {class_id}"),
+            );
         }
     }
     Ok(())
