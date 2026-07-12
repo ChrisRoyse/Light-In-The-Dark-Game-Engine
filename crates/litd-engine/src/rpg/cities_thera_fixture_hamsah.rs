@@ -14,9 +14,12 @@ use super::rpg_cities_thera_fixture_seantryn::SEANTRYN_MODAN_AREA_ID;
 use super::rpg_cities_thera_fixture_support::{external, hidden_internal, internal, room};
 
 pub(crate) const HAMSAH_AREA_ID: &str = "area.thera.hamsah_mu_tazz";
-const SANDS_OF_SORROW: &str = "area.thera.hamsah_mu_tazz.sands_of_sorrow";
-const DESERT_OF_ARAILE: &str = "area.thera.hamsah_mu_tazz.desert_of_araile";
-const ORYX_STEPPES: &str = "area.thera.hamsah_mu_tazz.oryx_steppes";
+// #1704 registry fix: the southern desert areas are authored top-level by the
+// #1653 region batch (Sands of Sorrow / Desert of Araile / Oryx Steppes), not as
+// city-namespaced sub-areas. Point the edges at the real authored ids.
+const SANDS_OF_SORROW: &str = "area.thera.sands_of_sorrow";
+const DESERT_OF_ARAILE: &str = "area.thera.desert_of_araile";
+const ORYX_STEPPES: &str = "area.thera.oryx_steppes";
 
 pub(crate) fn hamsah_known_area_ids() -> [&'static str; 6] {
     [

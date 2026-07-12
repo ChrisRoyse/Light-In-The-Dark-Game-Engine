@@ -17,10 +17,13 @@ use super::regions_thera_fixture_desert_b::{TAHRIL_MOUNTAINS_AREA_ID, XVART_LAIR
 use super::regions_thera_support::{AreaBlueprint, build_wild_area, conn, room};
 
 /// Seaport city named on the #1632 map ("HAMSAH MU-TAZZ (Seaport east of
-/// Southern Market)"). Not yet authored by any batch; referenced as a
-/// satellite target, same pattern Galadon's fixture used for its own
-/// not-yet-authored satellites.
-pub(crate) const HAMSAH_MUTAZZ_AREA_ID: &str = "area.thera.hamsah_mutazz";
+/// Southern Market)"). Authored by the #1637-1643 city batch as
+/// `area.thera.hamsah_mu_tazz` (the mu'tazz apostrophe rendered as an
+/// underscore, matching that batch's id). The southern desert road exits north
+/// into this city, so the id MUST match the authored spec verbatim -- an earlier
+/// `hamsah_mutazz` spelling was a real dangling cross-area edge caught by the
+/// #1704 registry.
+pub(crate) const HAMSAH_MUTAZZ_AREA_ID: &str = "area.thera.hamsah_mu_tazz";
 pub(crate) const SANDS_OF_SORROW_AREA_ID: &str = "area.thera.sands_of_sorrow";
 pub(crate) const DESERT_OF_ARAILE_AREA_ID: &str = "area.thera.desert_of_araile";
 pub(crate) const PYRAMID_OF_AZHAN_AREA_ID: &str = "area.thera.pyramid_of_azhan";
