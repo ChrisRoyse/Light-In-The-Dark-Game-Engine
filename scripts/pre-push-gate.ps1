@@ -31,7 +31,16 @@
 param(
     # Comma/space-separated override of the workspace packages the test gate runs.
     # Default: every GameEditor workspace member, discovered from `cargo metadata`.
-    [string[]]$Packages
+    [string[]]$Packages,
+
+    # Optional override of the warm cargo target dir this gate builds into. Default (empty):
+    # the STABLE shared warm cache <repoRoot>\target\fsv\test-gameeditor\cargo-target (#1498).
+    # run-main-health-gate.ps1 (#1567) runs this same gate from a throwaway origin/main worktree
+    # and passes the MAIN repo's shared warm cache here, so a main-health check is INCREMENTAL
+    # against the real warm cache rather than a cold rebuild inside the worktree. Must be an
+    # absolute path (a relative value is resolved against the current directory). This gate NEVER
+    # wipes the target dir either way -- it is a cache to RETAIN.
+    [string]$TargetDir
 )
 
 Set-StrictMode -Version Latest
@@ -43,7 +52,11 @@ $manifest = Join-Path $repoRoot "Cargo.toml"
 # The STABLE warm gate cache (AGENTS.md; #1498). cargo check, the test gate, and
 # check-examples all build into this ONE tree so a warm push is incremental. It is a cache to
 # RETAIN, never wiped here.
-$warmTarget = Join-Path $repoRoot "target\fsv\test-gameeditor\cargo-target"
+$warmTarget = if ($TargetDir) {
+    [System.IO.Path]::GetFullPath($TargetDir)
+} else {
+    Join-Path $repoRoot "target\fsv\test-gameeditor\cargo-target"
+}
 
 # Run every child gate script under pwsh 7 when available, else the current host. NOT a hardcoded
 # `powershell` (Windows PowerShell 5.1): test-gameeditor.ps1 -> CalyxCanonicalPaths.ps1 uses

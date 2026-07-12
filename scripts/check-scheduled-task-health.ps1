@@ -34,7 +34,9 @@
     crash of that same daemon surfaces a DIFFERENT code and still fails loud.
 
 .PARAMETER TaskName
-    One or more scheduled task names to check. Default: the build-artifact GC task.
+    One or more scheduled task names to check. Default: the build-artifact GC task and the
+    main-health backstop task (#1567). Both are first-party, always-expected maintenance tasks on this
+    build host, so an audit that finds either MISSING (without -AllowMissing) is a real finding.
 
 .PARAMETER TaskBenignResult
     Optional hashtable mapping a task name to one or more LastTaskResult codes that are
@@ -66,7 +68,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string[]]$TaskName = @("LITD-GameEditor-BuildArtifactGC"),
+    [string[]]$TaskName = @("LITD-GameEditor-BuildArtifactGC", "LITD-GameEditor-MainHealth"),
     [hashtable]$TaskBenignResult = @{},
     [switch]$AllowMissing,
     [switch]$Quiet
@@ -117,6 +119,12 @@ $taskBenign = @{}
 $taskBenign["LeapableSidecarSupervisor"] = @{
     [uint32]2147946720 = "keep-alive daemon alive; duplicate launch refused (Event 322)"  # 0x800710E0
 }
+# LITD-GameEditor-MainHealth (#1567) is deliberately ABSENT from this table. Its payload
+# (run-main-health-gate.ps1) exits 3 when origin/main is RED (a correctness regression reached main)
+# and 4 when the gate could NOT be run (fetch/worktree/setup failure). BOTH are REAL failures that
+# MUST fail loud here -- allowlisting either would recreate the exact "reports health it has not
+# earned" disease this whole check exists to kill. Only the global benign sentinels (0, HAS-NOT-RUN,
+# RUNNING, ...) apply to it, so a fresh/queued/running MainHealth stays green and a red main does not.
 
 # Return a reason string if $Code is benign for the task named $Name, else $null.
 # Checks the built-in $taskBenign table first, then caller-supplied -TaskBenignResult.
