@@ -86,6 +86,8 @@ $ErrorActionPreference = "Stop"
 
 # Pure GREEN/RED/INFRA classifier (#1567) -- the single source of the RED-vs-INFRA decision.
 . (Join-Path $PSScriptRoot "MainHealthClassification.ps1")
+# Fail-loud warm-target invariant (#1590): the gate cache MUST resolve inside the health checkout.
+. (Join-Path $PSScriptRoot "MainHealthWarmTarget.ps1")
 
 # Distinct exit codes -- see .OUTPUTS. Kept non-zero-and-non-benign for RED/INFRA so
 # check-scheduled-task-health.ps1 surfaces them (it treats any non-benign LastTaskResult as a fail).
@@ -336,6 +338,16 @@ try {
     if (-not (Test-Path -LiteralPath $gate -PathType Leaf)) {
         throw "correctness gate not found in origin/main worktree at $gate"
     }
+
+    # Fail-loud BEFORE the multi-minute gate launch: assert the warm cache derives from (resolves
+    # inside) the detection worktree's own target\, exactly as the #1520 owned-target guard deep in
+    # the test gate will demand. Deriving it from the OUTER repo root instead was the #1567/#1590
+    # permanent false-RED (TEST_GATE_TARGET_OUTSIDE_REPO surfaced only minutes into the run). This
+    # throws (caught below -> INFRA exit 4, never a false-RED) naming BOTH the resolved target and
+    # the worktree root when they mismatch. Any throw here is a setup/guard failure, not a broken main.
+    $warmCheck = Assert-MainHealthWarmTargetInsideWorktree -WorktreeRoot $worktreeDir -WarmTarget $warmTarget
+    Write-Log ("warm-target invariant OK: resolvedTarget={0} is inside worktreeTargetRoot={1} (outer repoRoot={2})" -f `
+        $warmCheck.resolvedTarget, $warmCheck.worktreeTargetRoot, $repoRoot)
     # The asset vault (local-asset-vault) is a large gitignored directory that exists only beside the
     # PRIMARY checkout; a linked worktree gets no copy. Point editor asset tests at the REAL repo
     # root so they resolve the real vault instead of failing setup inside the worktree (#1543/#1569).

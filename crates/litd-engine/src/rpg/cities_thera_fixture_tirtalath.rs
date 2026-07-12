@@ -15,7 +15,11 @@ use super::rpg_cities_thera_fixture_darsylon::DARSYLON_AREA_ID;
 use super::rpg_cities_thera_fixture_support::{external, hidden_internal, internal, room};
 
 pub(crate) const TIR_TALATH_AREA_ID: &str = "area.thera.tir_talath";
-const CRAGSTONE_ROAD: &str = "area.thera.tir_talath.cragstone_road";
+// #1704 registry fix: the road out of Tir-Talath runs to Cragstone, which is
+// authored top-level (#1651 mountains batch); point the edge there. The southern
+// Ranger Woods remains a deferred anchor (tracked in the registry's
+// known-deferred ledger).
+const CRAGSTONE_ROAD: &str = "area.thera.cragstone";
 const RANGER_WOODS_SOUTH: &str = "area.thera.tir_talath.ranger_woods_south";
 
 pub(crate) fn tir_talath_known_area_ids() -> [&'static str; 5] {

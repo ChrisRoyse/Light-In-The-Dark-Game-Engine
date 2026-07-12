@@ -136,6 +136,18 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue1603_racial_stealth_profiles_fsv"
+path = "examples/issue1603_racial_stealth_profiles_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1623_stealth_acquisition_matrix_fsv"
+path = "examples/issue1623_stealth_acquisition_matrix_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue1045_human_immortal_avatar_fsv"
 path = "examples/issue1045_human_immortal_avatar_fsv.rs"
 required-features = ["fsv"]
