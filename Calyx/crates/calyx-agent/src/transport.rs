@@ -187,8 +187,42 @@ impl AgentTransport {
     }
 
     /// Issue one chat completion. Returns a fully validated completion, or fails closed.
+    ///
+    /// This is [`complete_raw`] followed by the wire contract. The socket is opened in exactly one
+    /// place; this method adds validation, never a second call path.
+    ///
+    /// [`complete_raw`]: AgentTransport::complete_raw
     pub fn complete(&self, request: &AgentRequest) -> Result<AgentCompletion> {
-        let model = request.validate()?;
+        let model = AgentModel::parse(&request.model)?;
+        let raw = self.complete_raw(request)?;
+        let payload: ChatCompletionPayload = serde_json::from_str(&raw.body).map_err(|err| {
+            AgentError::transport(
+                codes::TRANSPORT_RESPONSE_DECODE_FAILED,
+                format!(
+                    "decode chat-completion JSON from the provider: {err}; body: {}",
+                    surfaced_body(raw.body.as_bytes())
+                ),
+            )
+        })?;
+        payload.into_completion(model.as_str())
+    }
+
+    /// Issue one chat completion and return the provider's response **before** the wire contract
+    /// is applied.
+    ///
+    /// This exists so a caller can prove what the provider *actually sent* — including the bodies
+    /// [`complete`] correctly refuses: truncated JSON (`finish_reason == "length"`), blank content,
+    /// a substituted model. Without it, verifying the refusal path would require *fabricating* a
+    /// truncated body, and a fabricated body proves nothing about the real provider.
+    ///
+    /// It is NOT a bypass. It performs the same request validation and the same non-2xx handling;
+    /// it simply stops before interpreting the payload. Anything that consumes the result is
+    /// responsible for its own validation — which, for the engine, is
+    /// `litd_engine::agent_response_gate::admit_agent_response`.
+    ///
+    /// [`complete`]: AgentTransport::complete
+    pub fn complete_raw(&self, request: &AgentRequest) -> Result<AgentRawResponse> {
+        request.validate()?;
         let url = self.secrets.chat_completions_url();
 
         let agent: ureq::Agent = ureq::Agent::config_builder()
@@ -234,17 +268,47 @@ impl AgentTransport {
             ));
         }
 
-        let payload: ChatCompletionPayload = serde_json::from_slice(&bytes).map_err(|err| {
+        let body = String::from_utf8(bytes).map_err(|err| {
             AgentError::transport(
-                codes::TRANSPORT_RESPONSE_DECODE_FAILED,
-                format!(
-                    "decode chat-completion JSON from POST {url}: {err}; body: {}",
-                    surfaced_body(&bytes)
-                ),
+                codes::TRANSPORT_BODY_READ_FAILED,
+                format!("provider body from POST {url} was not valid UTF-8: {err}"),
             )
         })?;
-        payload.into_completion(model.as_str())
+        let sha256 = sha256_hex(body.as_bytes());
+        Ok(AgentRawResponse {
+            http_status: status,
+            body,
+            sha256,
+        })
     }
+}
+
+/// The provider's response body as it arrived, before any interpretation.
+///
+/// Evidence, not a value. Its whole purpose is to let a verifier show the exact bytes a refusal
+/// was made on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AgentRawResponse {
+    /// The HTTP status (always 2xx — a non-2xx is an error, never a raw response).
+    pub http_status: u16,
+    /// The response body, verbatim.
+    pub body: String,
+    /// SHA-256 of `body`. The forensic anchor.
+    pub sha256: String,
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(bytes);
+    hasher
+        .finalize()
+        .iter()
+        .fold(String::with_capacity(64), |mut out, byte| {
+            use std::fmt::Write;
+            let _ = write!(out, "{byte:02x}");
+            out
+        })
 }
 
 /// Render a provider body for inclusion in an error message: lossy UTF-8, bounded, one line.

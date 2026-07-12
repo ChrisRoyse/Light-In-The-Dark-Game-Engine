@@ -16,11 +16,18 @@ default = []
 cuda = ["calyx-forge/cuda"]
 # Enables the FSV example binaries (one-shot verification programs). Off by default so
 # `cargo test` skips them; run with `cargo run --features fsv --example <name>`.
-fsv = []
+#
+# `fsv` also activates the calyx-agent LLM transport (#1548). That dependency is OPTIONAL on
+# purpose: calyx-agent carries an HTTP client, and litd-engine is linked by litd-game and
+# litd-editor. Keeping the transport out of the default graph makes "the engine cannot call a
+# model from inside a sim tick" a compile-time fact rather than a code-review convention. Only
+# the FSV example — which must call the REAL provider — ever links it.
+fsv = ["dep:calyx-agent"]
 
 [dependencies]
 bytemuck.workspace = true
 bincode.workspace = true
+calyx-agent = { path = "../../Calyx/crates/calyx-agent", optional = true }
 calyx-anneal = { path = "../../Calyx/crates/calyx-anneal" }
 calyx-assay = { path = "../../Calyx/crates/calyx-assay" }
 calyx-aster = { path = "../../Calyx/crates/calyx-aster" }
@@ -35,11 +42,13 @@ fontdue.workspace = true
 glam.workspace = true
 gltf.workspace = true
 hound.workspace = true
+jsonschema.workspace = true
 kira.workspace = true
 litd-hash.workspace = true
 mint.workspace = true
 ron.workspace = true
 rustybuzz.workspace = true
+schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -289,6 +298,12 @@ harness = false
 [[example]]
 name = "issue1124_calyx_observability_fsv"
 path = "examples/issue1124_calyx_observability_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1548_agent_response_gate_fsv"
+path = "examples/issue1548_agent_response_gate_fsv.rs"
 required-features = ["fsv"]
 harness = false
 

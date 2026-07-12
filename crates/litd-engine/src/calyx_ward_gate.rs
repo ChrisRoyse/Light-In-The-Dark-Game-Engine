@@ -7,18 +7,21 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::{
-    calyx_agent_runtime::EngineCalyxAgentActivation,
-    calyx_content::{
-        ENGINE_CALYX_CONTENT_READBACK_SCHEMA, EngineContentConstellationReadback, EngineContentKind,
-    },
+    calyx_content::EngineContentKind,
     calyx_persistence::{
         EngineCalyxDatabase, EngineCalyxDatabaseReadback, EngineCalyxPersistenceError,
         EngineCalyxRecord, EngineCalyxRecordKind,
     },
     calyx_ward_gate_support::{
-        EngineWardGuard, append_json_text, build_ward_guard, evaluate_ward_similarity,
-        gate_fingerprint, movement_units, token_set,
+        EngineWardGuard, build_ward_guard, evaluate_ward_similarity, gate_fingerprint, token_set,
     },
+};
+
+// The subject constructors live in `calyx_ward_subjects` (#1548 — this file was at its 500-line
+// ceiling). Re-exported here so every existing `calyx_ward_gate::ward_subject_from_*` path still
+// resolves.
+pub use crate::calyx_ward_subjects::{
+    ward_subject_from_agent_activation, ward_subject_from_agent_response, ward_subject_from_content,
 };
 
 pub const ENGINE_CALYX_WARD_GATE_SCHEMA: &str = "litd.engine.calyx_ward_gate.v1";
@@ -43,7 +46,10 @@ pub struct EngineCalyxWardPolicy {
 #[serde(rename_all = "snake_case")]
 pub enum EngineCalyxWardSubjectKind {
     Content,
+    /// The prompt we are about to send. Authored by us.
     AgentActivation,
+    /// What the model said back. Untrusted third-party input (#1548).
+    AgentResponse,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -126,70 +132,6 @@ pub enum EngineCalyxWardGateError {
     Persistence(#[from] EngineCalyxPersistenceError),
     #[error("engine Calyx Ward codec failed: {0}")]
     Codec(String),
-}
-
-pub fn ward_subject_from_content(
-    readback: &EngineContentConstellationReadback,
-) -> Result<EngineCalyxWardSubject, EngineCalyxWardGateError> {
-    if readback.schema != ENGINE_CALYX_CONTENT_READBACK_SCHEMA {
-        return invalid(
-            "readback.schema",
-            format!("expected {ENGINE_CALYX_CONTENT_READBACK_SCHEMA}"),
-        );
-    }
-    if readback.input_sha256.trim().is_empty() || readback.source_path.trim().is_empty() {
-        return invalid("readback.provenance", "content provenance must be intact");
-    }
-    let mut text = format!(
-        "{} {} {}",
-        readback.kind.as_str(),
-        readback.id,
-        readback.display_name
-    );
-    append_json_text(&readback.payload, &mut text);
-    let mut grounding_refs = vec![
-        readback.source_path.clone(),
-        readback.database.sha256.clone(),
-    ];
-    grounding_refs.extend(
-        readback
-            .constellation
-            .anchors
-            .iter()
-            .map(|anchor| anchor.source.clone()),
-    );
-    Ok(EngineCalyxWardSubject {
-        subject_id: format!("content/{}", readback.id),
-        kind: EngineCalyxWardSubjectKind::Content,
-        content_kind: Some(readback.kind),
-        text,
-        grounding_refs: normalize_refs(grounding_refs)?,
-        provenance_refs: vec![format!("calyx://content/{}", readback.cx_id)],
-        movement_units_per_tick: 0,
-        teleport_requested: false,
-        scale_milli: 1000,
-        emissive_milli: 0,
-        source_fingerprint: readback.input_sha256.clone(),
-    })
-}
-
-pub fn ward_subject_from_agent_activation(
-    activation: &EngineCalyxAgentActivation,
-) -> Result<EngineCalyxWardSubject, EngineCalyxWardGateError> {
-    let movement_units_per_tick = movement_units(&activation.lowered_order.kind)?;
-    Ok(EngineCalyxWardSubject {
-        subject_id: format!("agent_activation/{}", activation.activation_id),
-        kind: EngineCalyxWardSubjectKind::AgentActivation,
-        content_kind: Some(EngineContentKind::Agent),
-        text: activation.prompt.clone(),
-        grounding_refs: normalize_refs(activation.provenance_refs.clone())?,
-        provenance_refs: activation.provenance_refs.clone(),
-        movement_units_per_tick,
-        teleport_requested: false,
-        scale_milli: 1000,
-        emissive_milli: 0,
-        source_fingerprint: activation.order_fingerprint.to_string(),
-    })
 }
 
 pub fn evaluate_calyx_ward_gate(
@@ -460,7 +402,7 @@ fn parse_stored_gate(
     })
 }
 
-fn normalize_refs(values: Vec<String>) -> Result<Vec<String>, EngineCalyxWardGateError> {
+pub(crate) fn normalize_refs(values: Vec<String>) -> Result<Vec<String>, EngineCalyxWardGateError> {
     let normalized = values
         .into_iter()
         .map(|item| item.trim().to_ascii_lowercase())
@@ -474,7 +416,7 @@ fn normalize_refs(values: Vec<String>) -> Result<Vec<String>, EngineCalyxWardGat
     Ok(normalized)
 }
 
-fn invalid<T>(
+pub(crate) fn invalid<T>(
     field: impl Into<String>,
     reason: impl Into<String>,
 ) -> Result<T, EngineCalyxWardGateError> {

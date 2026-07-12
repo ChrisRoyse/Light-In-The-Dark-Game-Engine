@@ -31,6 +31,14 @@ pub enum EngineCalyxRecordKind {
     ContentConstellation,
     SemanticIndex,
     AgentRuntimeLedger,
+    /// Every admission attempt on a model response — admitted or refused (#1548). Written
+    /// unconditionally, so a refusal is provable: the row shows the gate ran on exactly these
+    /// bytes, and named the stage that stopped them.
+    AgentResponseLedger,
+    /// A sim order lowered from a model response (#1548). Written IF AND ONLY IF the response was
+    /// admitted. Its ABSENCE is the proof that a refused response produced no order — a return
+    /// code proves nothing.
+    LoweredAgentOrder,
     WorldActivationLedger,
     WardGateLedger,
     AssetPipelineLedger,
@@ -50,6 +58,8 @@ impl EngineCalyxRecordKind {
             Self::ContentConstellation => "content_constellation",
             Self::SemanticIndex => "semantic_index",
             Self::AgentRuntimeLedger => "agent_runtime_ledger",
+            Self::AgentResponseLedger => "agent_response_ledger",
+            Self::LoweredAgentOrder => "lowered_agent_order",
             Self::WorldActivationLedger => "world_activation_ledger",
             Self::WardGateLedger => "ward_gate_ledger",
             Self::AssetPipelineLedger => "asset_pipeline_ledger",

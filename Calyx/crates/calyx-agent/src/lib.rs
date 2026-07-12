@@ -79,6 +79,7 @@ pub use secrets::{
     GAMEEDITOR_ENVIRONMENT, GAMEEDITOR_PROJECT_ID, GAMEEDITOR_SECRET_PATH, InfisicalSource,
 };
 pub use transport::{
-    AgentRequest, AgentTransport, DEFAULT_MAX_TOKENS, DEFAULT_TEMPERATURE, DEFAULT_TIMEOUT_SECS,
+    AgentRawResponse, AgentRequest, AgentTransport, DEFAULT_MAX_TOKENS, DEFAULT_TEMPERATURE,
+    DEFAULT_TIMEOUT_SECS,
 };
 pub use wire::{AgentCompletion, AgentUsage};

@@ -83,6 +83,25 @@ required** (see "Shell Requirement" below; Git Bash silently corrupts `--path`):
 
 ```powershell
 infisical run --projectId=c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5 --env=prod --path=/gameeditor -- <command>
+# -> INF Injecting 1 Infisical secrets into your application process
+```
+
+Under Git Bash / MSYS, path translation rewrites the POSIX-looking `--path=/gameeditor`
+into a Windows path under the Git install root, and the CLI faithfully requests a garbage
+`secretPath`:
+
+```
+error: failed to fetch secrets for path "C:/Program Files/Git/gameeditor":
+... [status-code=400] [message="Invalid secret path. Only alphanumeric characters, dashes,
+and underscores are allowed."]
+```
+
+**That 400 is a path bug, not an auth bug.** The message — and the CLI's trailing hint about
+service tokens — both point at credentials, which is a red herring that leads straight into
+the key-rotation workflow this document forbids. If you must use bash, disable the mangling:
+
+```bash
+MSYS_NO_PATHCONV=1 infisical run --projectId=c2d7e44c-d7d1-4b27-aa23-2ed5a97fa0b5 --env=prod --path=/gameeditor -- <command>
 ```
 
 Code that needs DeepSeek must read only `GAMEEDITOR_DEEPSEEK_API_KEY` from the

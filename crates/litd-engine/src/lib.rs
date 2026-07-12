@@ -10,6 +10,10 @@
 // in `src/rpg/*_test_fixture.rs` instead of hand-synced byte-for-byte copies (#1502).
 extern crate self as litd_engine;
 
+pub mod agent_response;
+pub mod agent_response_gate;
+mod agent_response_gate_support;
+mod agent_response_gate_types;
 pub mod ai;
 pub mod animation;
 pub mod anneal_optimization;
@@ -46,6 +50,7 @@ pub mod calyx_semantic;
 mod calyx_semantic_support;
 pub mod calyx_ward_gate;
 mod calyx_ward_gate_support;
+pub mod calyx_ward_subjects;
 pub mod calyx_world_activation;
 mod calyx_world_activation_hash;
 mod calyx_world_activation_types;
@@ -88,6 +93,10 @@ pub mod fsv_artifacts;
 pub mod fsv_quality_harness;
 pub mod test_temp;
 
+#[cfg(test)]
+mod agent_response_gate_tests;
+#[cfg(test)]
+mod agent_response_tests;
 #[cfg(test)]
 mod anneal_optimization_tests;
 #[cfg(test)]
