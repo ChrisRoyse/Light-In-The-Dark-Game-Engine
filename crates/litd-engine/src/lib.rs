@@ -83,6 +83,7 @@ pub mod sim;
 pub mod sim_order;
 pub mod sim_replay;
 pub mod stream;
+pub mod terrain_cdlod;
 pub mod two_d_pipeline;
 pub mod visual_target_acceptance;
 pub mod wasm_script;

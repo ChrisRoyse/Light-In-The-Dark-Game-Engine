@@ -86,6 +86,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue1739_cdlod_terrain_fsv"
+path = "examples/issue1739_cdlod_terrain_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "ecs_fsv"
 path = "examples/ecs_fsv.rs"
 required-features = ["fsv"]
