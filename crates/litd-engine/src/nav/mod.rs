@@ -4,6 +4,8 @@
 //! of truth consumed by sim/pathfinding.
 
 mod astar;
+mod astar_support;
+mod astar_types;
 mod avoidance;
 mod avoidance_store;
 mod bake;

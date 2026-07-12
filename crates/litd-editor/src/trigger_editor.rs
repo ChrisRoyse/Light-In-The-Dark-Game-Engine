@@ -1,27 +1,23 @@
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fs,
-    path::Path,
-};
+use std::{collections::BTreeMap, fs, path::Path};
 
 use litd_engine::{EngineError, math::Vec3};
 use litd_hash::{sha256_hex, stable_fingerprint};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    history::to_stable_ron,
-    mcp_trigger_tools::{EcaGraph, EcaNode},
-    trigger_condition_library::{evaluate_condition, validate_condition_args},
-    trigger_event_catalog::validate_event_args,
+    history::to_stable_ron, mcp_trigger_tools::EcaGraph,
+    trigger_condition_library::evaluate_condition,
 };
 
 #[path = "trigger_editor_support.rs"]
 mod support;
+#[path = "trigger_editor_validate.rs"]
+mod trigger_editor_validate;
 use support::{
-    condition_context, node, ordered, parse_u32, parse_vec3, required_arg, trigger_editor_error,
-    trigger_editor_error_value, unit_from_action, unit_type, validate_single_line, validate_symbol,
-    validate_unit,
+    condition_context, node, ordered, parse_u32, trigger_editor_error, trigger_editor_error_value,
+    unit_from_action, unit_type, validate_single_line, validate_symbol, validate_unit,
 };
+use trigger_editor_validate::validate_graph;
 
 pub const TRIGGER_EDITOR_SCHEMA: &str = "litd.editor.trigger_editor.v2";
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -396,117 +392,4 @@ pub fn trigger_graph_summary(graph: &EcaGraph) -> String {
 
 pub fn trigger_graph_stable_ron(graph: &EcaGraph) -> Result<String, EngineError> {
     to_stable_ron(graph)
-}
-
-fn validate_graph(project: &TriggerEditorProject, graph: &EcaGraph) -> Result<(), EngineError> {
-    validate_symbol("graph.trigger_id", &graph.trigger_id)?;
-    validate_single_line("graph.display_name", &graph.display_name)?;
-    if graph.events.is_empty() || graph.actions.is_empty() {
-        return trigger_editor_error("graph.nodes", "event and action are required");
-    }
-    let vars = project
-        .variables
-        .keys()
-        .map(String::as_str)
-        .collect::<BTreeSet<_>>();
-    let mut node_ids = BTreeSet::new();
-    for node in graph
-        .events
-        .iter()
-        .chain(graph.conditions.iter())
-        .chain(graph.actions.iter())
-    {
-        validate_node(node, &vars, &mut node_ids)?;
-    }
-    for event in &graph.events {
-        validate_event_args(&event.operation, &event.args)?;
-        validate_event_refs(project, event)?;
-    }
-    for condition in &graph.conditions {
-        validate_condition_args(&condition.operation, &condition.args)?;
-    }
-    for action in &graph.actions {
-        validate_action(project, action)?;
-    }
-    crate::trigger_wasm_authoring::validate_graph_wasm_escape(graph)?;
-    Ok(())
-}
-
-fn validate_event_refs(project: &TriggerEditorProject, event: &EcaNode) -> Result<(), EngineError> {
-    if event.operation == "unit_dies" {
-        let unit = required_arg(event, "unit_id")?;
-        if !project.initial_units.contains_key(unit) {
-            return trigger_editor_error("event.unit_id", format!("unknown unit {unit}"));
-        }
-    }
-    Ok(())
-}
-
-fn validate_action(project: &TriggerEditorProject, action: &EcaNode) -> Result<(), EngineError> {
-    match action.operation.as_str() {
-        "create_unit_at_point" => {
-            for key in [
-                "unit_id",
-                "unit_type_id",
-                "owner_player_id",
-                "region_id",
-                "x",
-                "y",
-                "z",
-            ] {
-                required_arg(action, key)?;
-            }
-            let ty = required_arg(action, "unit_type_id")?;
-            let region = required_arg(action, "region_id")?;
-            if !project.unit_types.contains_key(ty) {
-                return trigger_editor_error(
-                    "action.unit_type_id",
-                    format!("unknown unit type {ty}"),
-                );
-            }
-            if !project.regions.contains_key(region) {
-                return trigger_editor_error(
-                    "action.region_id",
-                    format!("unknown region {region}"),
-                );
-            }
-            let _ = parse_vec3(action)?;
-        }
-        "sleep" => {
-            let ms = parse_u32(action, "duration_ms")?;
-            if ms == 0 || ms > 60_000 {
-                return trigger_editor_error("action.sleep", "sleep must be 1..=60000 ms");
-            }
-        }
-        other => {
-            return trigger_editor_error("action.operation", format!("unknown action {other}"));
-        }
-    }
-    Ok(())
-}
-
-fn validate_node(
-    node: &EcaNode,
-    vars: &BTreeSet<&str>,
-    node_ids: &mut BTreeSet<String>,
-) -> Result<(), EngineError> {
-    validate_symbol("node.node_id", &node.node_id)?;
-    validate_symbol("node.operation", &node.operation)?;
-    if !node_ids.insert(node.node_id.clone()) {
-        return trigger_editor_error("node.node_id", format!("duplicate {}", node.node_id));
-    }
-    for (key, value) in &node.args {
-        validate_symbol("node.args.key", key)?;
-        validate_single_line("node.args.value", value)?;
-    }
-    for variable in &node.variable_refs {
-        validate_symbol("node.variable_refs", variable)?;
-        if !vars.contains(variable.as_str()) {
-            return trigger_editor_error(
-                "node.variable_refs",
-                format!("unknown variable {variable}"),
-            );
-        }
-    }
-    Ok(())
 }

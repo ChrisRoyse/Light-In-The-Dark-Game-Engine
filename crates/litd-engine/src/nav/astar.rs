@@ -1,136 +1,31 @@
+//! Deterministic A* over a baked navmesh.
+//!
+//! Split (#1466) into three cohesive modules; this one owns the search itself:
+//!   - `astar_types.rs`   — path/query value types + the prebuilt `NavIndex`
+//!   - `astar_support.rs` — cost, hashing, neighbour lookup and validation helpers
+//!   - `astar.rs`         — the A* loop, path reconstruction and integrity verification
+//!
+//! The types are re-exported here so `astar::{NavPath, ...}` (and therefore `nav/mod.rs`'s
+//! `pub use astar::{...}`) resolves exactly as it did before the split.
+
 use std::{
     cmp::Reverse,
     collections::{BTreeMap, BTreeSet, BinaryHeap},
 };
 
-use litd_hash::Fnv1a64;
-use serde::{Deserialize, Serialize};
+use crate::{EngineError, nav::BakedNavMesh};
 
-use crate::{
-    EngineError,
-    nav::{BakedNavCell, BakedNavMesh, verify_navmesh_integrity},
+use super::astar_support::cell;
+use super::astar_support::{
+    checked_add_cost, compute_nav_path_fnv1a64, coord_label, coord_of, heuristic_cost,
+    invalid_config, not_found, predecessor_is_lower, query_cell, step_cost, validate_query,
+    walkable_neighbors,
 };
+use super::astar_types::OpenEntry;
 
-pub const NAV_PATH_SCHEMA: &str = "litd.navmesh.path.v1";
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct NavCellCoord {
-    pub x: i32,
-    pub z: i32,
-}
-
-impl NavCellCoord {
-    pub const fn new(x: i32, z: i32) -> Self {
-        Self { x, z }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct NavPathQuery {
-    pub from: NavCellCoord,
-    pub to: NavCellCoord,
-    pub max_expansions: usize,
-}
-
-impl NavPathQuery {
-    pub const fn new(from: NavCellCoord, to: NavCellCoord, max_expansions: usize) -> Self {
-        Self {
-            from,
-            to,
-            max_expansions,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct NavPathNode {
-    pub cell_id: String,
-    pub x: i32,
-    pub z: i32,
-    pub step_cost_fp: i64,
-    pub total_cost_fp: i64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct NavPath {
-    pub schema: String,
-    pub navmesh_fnv1a64: String,
-    pub from: NavCellCoord,
-    pub to: NavCellCoord,
-    pub query_max_expansions: usize,
-    pub expanded_nodes: usize,
-    pub frontier_peak: usize,
-    pub nodes: Vec<NavPathNode>,
-    pub total_cost_fp: i64,
-    pub fnv1a64: String,
-}
-
-// Ordering is (f, h, cell_id_rank, g, coord). `cell_id_rank` is the cell's position in
-// cell_id-sorted order (see NavIndex) — an integer that compares IDENTICALLY to the cell
-// id string it replaces, so the A* tie-break is byte-for-byte the same as the old
-// String-keyed open set, with no per-insertion String clone (#1486 #2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-struct OpenEntry {
-    f_cost_fp: i64,
-    h_cost_fp: i64,
-    cell_id_rank: u32,
-    g_cost_fp: i64,
-    coord: NavCellCoord,
-}
-
-/// Prebuilt, verified navmesh lookup structure (#1486 #1). Building it runs the O(cells)
-/// integrity verification + FNV re-hash and the coordinate index ONCE; path queries then
-/// take a `&NavIndex` and never re-verify or re-index the immutable navmesh. `cell_id_rank`
-/// gives each cell an integer rank matching cell-id lexical order so the A* tie-breaks stay
-/// deterministic without cloning cell-id strings.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NavIndex {
-    coord_to_cell: BTreeMap<NavCellCoord, usize>,
-    cell_id_rank: Vec<u32>,
-}
-
-impl NavIndex {
-    /// Verify the navmesh and build the coordinate index + cell-id ranks once.
-    pub fn build(navmesh: &BakedNavMesh) -> Result<Self, EngineError> {
-        verify_navmesh_integrity(navmesh)?;
-        let mut coord_to_cell = BTreeMap::new();
-        for (cell_index, cell) in navmesh.cells.iter().enumerate() {
-            let coord = NavCellCoord::new(cell.x, cell.z);
-            if coord_to_cell.insert(coord, cell_index).is_some() {
-                return invalid_config("navmesh.cells", "duplicate coordinate in navmesh");
-            }
-        }
-        // Rank cells by their (unique) id so an integer rank orders identically to the id.
-        let mut order: Vec<usize> = (0..navmesh.cells.len()).collect();
-        order.sort_by(|&a, &b| navmesh.cells[a].id.cmp(&navmesh.cells[b].id));
-        let mut cell_id_rank = vec![0_u32; navmesh.cells.len()];
-        let mut previous_id: Option<&str> = None;
-        for (rank, &cell_index) in order.iter().enumerate() {
-            let id = navmesh.cells[cell_index].id.as_str();
-            if previous_id == Some(id) {
-                return invalid_config("navmesh.cells", "duplicate cell id in navmesh");
-            }
-            previous_id = Some(id);
-            cell_id_rank[cell_index] =
-                u32::try_from(rank).map_err(|_| EngineError::NavInvalidConfig {
-                    field: "navmesh.cells".to_string(),
-                    reason: "navmesh has more cells than u32 can rank".to_string(),
-                })?;
-        }
-        Ok(Self {
-            coord_to_cell,
-            cell_id_rank,
-        })
-    }
-
-    fn cell_index(&self, coord: NavCellCoord) -> Option<usize> {
-        self.coord_to_cell.get(&coord).copied()
-    }
-
-    fn rank(&self, cell_index: usize) -> u32 {
-        self.cell_id_rank[cell_index]
-    }
-}
+pub use super::astar_types::{
+    NAV_PATH_SCHEMA, NavCellCoord, NavIndex, NavPath, NavPathNode, NavPathQuery,
+};
 
 pub fn find_path(
     navmesh: &BakedNavMesh,
@@ -350,182 +245,4 @@ fn build_path(
     path.fnv1a64 = compute_nav_path_fnv1a64(&path);
     verify_nav_path_integrity(&path)?;
     Ok(path)
-}
-
-fn compute_nav_path_fnv1a64(path: &NavPath) -> String {
-    let mut hasher = Fnv1a64::new();
-    update_str(&mut hasher, &path.schema);
-    update_str(&mut hasher, &path.navmesh_fnv1a64);
-    hash_coord(&mut hasher, path.from);
-    hash_coord(&mut hasher, path.to);
-    hasher.update_u64_le(path.query_max_expansions as u64);
-    hasher.update_u64_le(path.expanded_nodes as u64);
-    hasher.update_u64_le(path.frontier_peak as u64);
-    hasher.update_i64_le(path.total_cost_fp);
-    hasher.update_u64_le(path.nodes.len() as u64);
-    for node in &path.nodes {
-        update_str(&mut hasher, &node.cell_id);
-        hasher.update_i64_le(i64::from(node.x));
-        hasher.update_i64_le(i64::from(node.z));
-        hasher.update_i64_le(node.step_cost_fp);
-        hasher.update_i64_le(node.total_cost_fp);
-    }
-    hasher.finish_hex()
-}
-
-fn query_cell<'a>(
-    navmesh: &'a BakedNavMesh,
-    index: &NavIndex,
-    coord: NavCellCoord,
-    field: &str,
-) -> Result<&'a BakedNavCell, EngineError> {
-    cell(navmesh, index, coord).ok_or_else(|| EngineError::NavInvalidConfig {
-        field: field.to_string(),
-        reason: format!("coordinate {} is outside the navmesh", coord_label(coord)),
-    })
-}
-
-fn cell<'a>(
-    navmesh: &'a BakedNavMesh,
-    index: &NavIndex,
-    coord: NavCellCoord,
-) -> Option<&'a BakedNavCell> {
-    index
-        .cell_index(coord)
-        .map(|cell_index| &navmesh.cells[cell_index])
-}
-
-fn walkable_neighbors(
-    navmesh: &BakedNavMesh,
-    index: &NavIndex,
-    coord: NavCellCoord,
-) -> Vec<NavCellCoord> {
-    // Sort neighbours by cell-id rank — the same order the old `cell_id` string sort
-    // produced, but with an integer key and no string comparisons (#1486 #2).
-    let mut neighbors = Vec::new();
-    for candidate in neighbor_coords(coord) {
-        if let Some(cell_index) = index.cell_index(candidate) {
-            if navmesh.cells[cell_index].walkable {
-                neighbors.push((index.rank(cell_index), candidate));
-            }
-        }
-    }
-    neighbors.sort_by_key(|(rank, _)| *rank);
-    neighbors.into_iter().map(|(_, coord)| coord).collect()
-}
-
-fn neighbor_coords(coord: NavCellCoord) -> Vec<NavCellCoord> {
-    let mut coords = Vec::with_capacity(4);
-    if let Some(z) = coord.z.checked_sub(1) {
-        coords.push(NavCellCoord::new(coord.x, z));
-    }
-    if let Some(x) = coord.x.checked_sub(1) {
-        coords.push(NavCellCoord::new(x, coord.z));
-    }
-    if let Some(x) = coord.x.checked_add(1) {
-        coords.push(NavCellCoord::new(x, coord.z));
-    }
-    if let Some(z) = coord.z.checked_add(1) {
-        coords.push(NavCellCoord::new(coord.x, z));
-    }
-    coords
-}
-
-fn predecessor_is_lower(
-    index: &NavIndex,
-    came_from: &BTreeMap<NavCellCoord, NavCellCoord>,
-    neighbor: NavCellCoord,
-    candidate_parent: NavCellCoord,
-) -> bool {
-    let Some(existing_parent) = came_from.get(&neighbor).copied() else {
-        return true;
-    };
-    // Rank order equals cell-id order, so this is the same tie-break as comparing the
-    // parents' cell-id strings (#1486 #2).
-    let candidate_rank = index.rank(index.cell_index(candidate_parent).unwrap());
-    let existing_rank = index.rank(index.cell_index(existing_parent).unwrap());
-    candidate_rank < existing_rank
-}
-
-fn heuristic_cost(
-    navmesh: &BakedNavMesh,
-    from: NavCellCoord,
-    to: NavCellCoord,
-) -> Result<i64, EngineError> {
-    let dx = i128::from((i64::from(from.x) - i64::from(to.x)).abs());
-    let dz = i128::from((i64::from(from.z) - i64::from(to.z)).abs());
-    fit_cost(
-        (dx + dz) * i128::from(navmesh.cell_size_fp),
-        "nav_path.heuristic",
-    )
-}
-
-fn step_cost(
-    navmesh: &BakedNavMesh,
-    index: &NavIndex,
-    from: NavCellCoord,
-    to: NavCellCoord,
-) -> Result<i64, EngineError> {
-    let from_cell = cell(navmesh, index, from).unwrap();
-    let to_cell = cell(navmesh, index, to).unwrap();
-    let height_delta = (i128::from(from_cell.height_fp) - i128::from(to_cell.height_fp)).abs();
-    fit_cost(
-        i128::from(navmesh.cell_size_fp) + height_delta,
-        "nav_path.step_cost",
-    )
-}
-
-fn validate_query(query: NavPathQuery) -> Result<(), EngineError> {
-    if query.max_expansions == 0 {
-        return invalid_config("query.max_expansions", "must be greater than zero");
-    }
-    Ok(())
-}
-
-fn coord_of(node: &NavPathNode) -> NavCellCoord {
-    NavCellCoord::new(node.x, node.z)
-}
-
-fn checked_add_cost(left: i64, right: i64, operation: &'static str) -> Result<i64, EngineError> {
-    left.checked_add(right)
-        .ok_or(EngineError::FixedPointOverflow { operation })
-}
-
-fn fit_cost(value: i128, operation: &'static str) -> Result<i64, EngineError> {
-    if value < i64::MIN as i128 || value > i64::MAX as i128 {
-        return Err(EngineError::FixedPointOverflow { operation });
-    }
-    Ok(value as i64)
-}
-
-fn not_found(query: NavPathQuery, expansions: usize) -> EngineError {
-    EngineError::NavPathNotFound {
-        from: coord_label(query.from),
-        to: coord_label(query.to),
-        expansions,
-    }
-}
-
-fn coord_label(coord: NavCellCoord) -> String {
-    format!("{},{}", coord.x, coord.z)
-}
-
-fn hash_coord(hasher: &mut Fnv1a64, coord: NavCellCoord) {
-    hasher.update_i64_le(i64::from(coord.x));
-    hasher.update_i64_le(i64::from(coord.z));
-}
-
-fn update_str(hasher: &mut Fnv1a64, value: &str) {
-    hasher.update_u64_le(value.len() as u64);
-    hasher.update(value.as_bytes());
-}
-
-fn invalid_config<T>(
-    field: impl Into<String>,
-    reason: impl Into<String>,
-) -> Result<T, EngineError> {
-    Err(EngineError::NavInvalidConfig {
-        field: field.into(),
-        reason: reason.into(),
-    })
 }

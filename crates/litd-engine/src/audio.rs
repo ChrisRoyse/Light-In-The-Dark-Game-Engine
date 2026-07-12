@@ -17,6 +17,10 @@ use crate::EngineError;
 
 #[path = "audio/audio_spatial.rs"]
 mod audio_spatial;
+#[path = "audio/audio_spatial_support.rs"]
+mod audio_spatial_support;
+#[path = "audio/audio_spatial_types.rs"]
+mod audio_spatial_types;
 pub use audio_spatial::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

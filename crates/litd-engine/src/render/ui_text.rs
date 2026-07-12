@@ -1,8 +1,8 @@
 //! Shaped UI text placement over real font glyph IDs.
 
-use std::{collections::BTreeSet, fs, path::Path};
+use std::{fs, path::Path};
 
-use fontdue::{Font, FontSettings, Metrics};
+use fontdue::{Font, FontSettings};
 use litd_hash::{Fnv1a64, sha256_hex};
 use serde::{Deserialize, Serialize};
 
@@ -13,16 +13,19 @@ use crate::{
 };
 
 use super::{GlyphQuad, UiRect};
-// Single crate-level font_sdf module (declared in render.rs), shared with render::font
-// (#1480 item 2).
-use crate::render::font_sdf;
 
 #[path = "ui_text_preview.rs"]
 mod ui_text_preview;
+#[path = "ui_text_support.rs"]
+mod ui_text_support;
 
 pub use ui_text_preview::{
     ShapedGlyphHit, ShapedTextPreviewImage, ShapedTextPreviewReadback,
     render_shaped_text_preview_image, write_shaped_text_preview_bmp,
+};
+use ui_text_support::{
+    hash_f32, invalid_ui, sdf_cell, sorted_unique_glyph_ids, ui_error, update_str,
+    validate_atlas_request, validate_placement,
 };
 
 pub const SHAPED_TEXT_ATLAS_SCHEMA: &str = "litd.render.ui_shaped_text_atlas.v1";
@@ -397,109 +400,4 @@ pub fn compute_shaped_text_atlas_fnv1a64(atlas: &ShapedTextAtlas) -> String {
         hasher.update_u64_le(glyph.sdf_high_pixels as u64);
     }
     hasher.finish_hex()
-}
-
-fn validate_placement(placement: &ShapedTextRunPlacement) -> Result<(), EngineError> {
-    if placement.id.trim().is_empty() || !placement.origin_px.is_finite() {
-        return invalid_ui("shaped_text.placement", "id and origin must be valid");
-    }
-    verify_shaped_text_run_integrity(&placement.run)?;
-    verify_shaped_text_atlas_integrity(&placement.atlas)?;
-    if placement.run.source_font_sha256 != placement.atlas.source_font_sha256
-        || (placement.run.font_px - placement.atlas.font_px).abs() > 0.001
-    {
-        return invalid_ui(
-            "shaped_text.placement",
-            "run and atlas must use the same font hash and font_px",
-        );
-    }
-    if !placement.color.is_finite()
-        || placement.color.cmplt(Vec4::ZERO).any()
-        || placement.color.cmpgt(Vec4::ONE).any()
-    {
-        return invalid_ui("shaped_text.color", "RGBA must be finite inside 0..=1");
-    }
-    Ok(())
-}
-
-fn validate_atlas_request(cell_px: u32, spread_px: u32, columns: u32) -> Result<(), EngineError> {
-    if cell_px == 0 || spread_px == 0 || spread_px.saturating_mul(2) >= cell_px || columns == 0 {
-        return invalid_ui(
-            "shaped_text_atlas.request",
-            "cell_px, spread_px, and columns must be positive and bounded",
-        );
-    }
-    Ok(())
-}
-
-fn sorted_unique_glyph_ids(run: &ShapedTextRun) -> Vec<u32> {
-    run.glyphs
-        .iter()
-        .map(|glyph| glyph.glyph_id)
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect()
-}
-
-fn sdf_cell(
-    cell_px: u32,
-    spread_px: u32,
-    glyph_id: u32,
-    metrics: Metrics,
-    bitmap: &[u8],
-) -> Result<Vec<u8>, EngineError> {
-    if bitmap.len() != metrics.width * metrics.height {
-        return invalid_ui(
-            "shaped_text.glyph.bitmap",
-            "bitmap length must match metrics",
-        );
-    }
-    let cell = cell_px as usize;
-    let spread = spread_px as usize;
-    let available = cell.checked_sub(spread * 2).ok_or_else(|| {
-        ui_error(
-            "shaped_text_atlas.spread_px",
-            "spread leaves no drawable area",
-        )
-    })?;
-    if metrics.width > available || metrics.height > available {
-        return invalid_ui(
-            "shaped_text.glyph.bitmap",
-            format!("glyph id {glyph_id} exceeds cell_px minus spread_px padding"),
-        );
-    }
-    let mut coverage = vec![0_u8; cell * cell];
-    let offset_x = spread + (available - metrics.width) / 2;
-    let offset_y = spread + (available - metrics.height) / 2;
-    for y in 0..metrics.height {
-        for x in 0..metrics.width {
-            coverage[(offset_y + y) * cell + offset_x + x] = bitmap[y * metrics.width + x];
-        }
-    }
-    Ok(font_sdf::sdf_from_coverage(
-        &coverage,
-        cell,
-        cell,
-        spread_px as f32,
-    ))
-}
-
-fn invalid_ui<T>(field: impl Into<String>, reason: impl Into<String>) -> Result<T, EngineError> {
-    Err(ui_error(field, reason))
-}
-
-fn ui_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
-    EngineError::UiRenderInvalidConfig {
-        field: field.into(),
-        reason: reason.into(),
-    }
-}
-
-fn update_str(hasher: &mut Fnv1a64, value: &str) {
-    hasher.update_u64_le(value.len() as u64);
-    hasher.update(value.as_bytes());
-}
-
-fn hash_f32(hasher: &mut Fnv1a64, value: f32) {
-    hasher.update_u64_le(u64::from(value.to_bits()));
 }

@@ -13,6 +13,13 @@ use super::{
     WayfindingUiProjection, WayfindingValidationReport, WayfindingValidationStatus,
 };
 
+#[path = "wayfinding_authoring_validate_support.rs"]
+mod wayfinding_authoring_validate_support;
+use wayfinding_authoring_validate_support::{
+    require_some, sorted_cue_kinds, ui_projection, validate_direction_text, validate_optional,
+    validate_refs, validate_refs_allow_empty, validate_single_line,
+};
+
 const MAX_TEXT_LEN: usize = 2048;
 const MAX_LIST_LEN: usize = 64;
 const REQUIRED_CUES: [WayfindingCueKind; 4] = [
@@ -356,144 +363,6 @@ fn validate_report(report: &WayfindingValidationReport) -> Result<(), EngineErro
         return Err(wayfinding_error(
             "report",
             "validated report must carry route proof and no GPS UI fallback",
-        ));
-    }
-    Ok(())
-}
-
-fn ui_projection(
-    objective: &WayfindingObjective,
-    chain: &WayfindingChain,
-) -> WayfindingUiProjection {
-    WayfindingUiProjection {
-        quest_panel_title: objective.title.clone(),
-        objective_text: objective.description.clone(),
-        journal_steps: chain
-            .route_steps
-            .iter()
-            .map(|step| step.direction_text.clone())
-            .collect(),
-        map_landmark_refs: chain
-            .route_steps
-            .iter()
-            .flat_map(|step| step.landmark_refs.iter().cloned())
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect(),
-        map_surface_source_required: true,
-        gps_marker_count: 0,
-        quest_marker_count: 0,
-        player_position_indicator: false,
-        route_line_count: 0,
-    }
-}
-
-fn sorted_cue_kinds(chain: &WayfindingChain) -> Vec<WayfindingCueKind> {
-    chain
-        .route_steps
-        .iter()
-        .map(|step| step.cue_kind)
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect()
-}
-
-fn validate_direction_text(
-    field: &str,
-    value: &str,
-    step: &WayfindingRouteStep,
-) -> Result<(), EngineError> {
-    validate_single_line(field, value)?;
-    let lower = value.to_ascii_lowercase();
-    for denied in [
-        "gps",
-        "minimap",
-        "waypoint",
-        "quest marker",
-        "player dot",
-        "x=",
-        "y=",
-        "z=",
-        "coordinate",
-        "coords",
-    ] {
-        if lower.contains(denied) {
-            return Err(wayfinding_error(
-                field,
-                format!("direction text must stay in-world, rejected {denied}"),
-            ));
-        }
-    }
-    let vague = [
-        "somewhere nearby",
-        "around here",
-        "near there",
-        "over there",
-    ];
-    let has_vague = vague.iter().any(|needle| lower.contains(needle));
-    let has_concrete_clue = !step.landmark_refs.is_empty()
-        || step.signpost_text.is_some()
-        || step.dialogue_text.is_some()
-        || step.journal_text.is_some()
-        || step.environmental_text.is_some();
-    if has_vague && !has_concrete_clue {
-        return Err(wayfinding_error(
-            field,
-            "vague direction needs a known place, landmark, sign, rumor, journal, or clue",
-        ));
-    }
-    Ok(())
-}
-
-fn validate_optional(field: &str, value: &Option<String>) -> Result<(), EngineError> {
-    if let Some(text) = value {
-        validate_single_line(field, text)?;
-    }
-    Ok(())
-}
-
-fn require_some(field: &str, value: &Option<String>) -> Result<(), EngineError> {
-    if value.as_deref().unwrap_or("").trim().is_empty() {
-        return Err(wayfinding_error(
-            field,
-            "cue kind requires matching in-world clue text",
-        ));
-    }
-    Ok(())
-}
-
-fn validate_refs(field: &str, values: &[String]) -> Result<(), EngineError> {
-    if values.is_empty() {
-        return Err(wayfinding_error(field, "at least one ref is required"));
-    }
-    validate_refs_allow_empty(field, values)
-}
-
-fn validate_refs_allow_empty(field: &str, values: &[String]) -> Result<(), EngineError> {
-    if values.len() > MAX_LIST_LEN {
-        return Err(wayfinding_error(
-            field,
-            "ref list is larger than the authoring cap",
-        ));
-    }
-    let mut seen = BTreeSet::new();
-    for value in values {
-        validate_single_line(field, value)?;
-        if !seen.insert(value.as_str()) {
-            return Err(wayfinding_error(field, format!("duplicate ref {value}")));
-        }
-    }
-    Ok(())
-}
-
-fn validate_single_line(field: &str, value: &str) -> Result<(), EngineError> {
-    if value.trim().is_empty()
-        || value.len() > MAX_TEXT_LEN
-        || value.contains(['\n', '\r', '\t', '\0'])
-    {
-        return Err(wayfinding_error(
-            field,
-            "value must be non-empty bounded single-line text",
         ));
     }
     Ok(())

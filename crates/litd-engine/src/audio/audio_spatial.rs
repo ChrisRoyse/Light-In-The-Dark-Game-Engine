@@ -1,3 +1,14 @@
+//! Kira-backed spatial audio runtime: listener pose, spatial emitter playback and the
+//! snapshot source of truth.
+//!
+//! Split (#1466) into three cohesive modules; this one owns the runtime:
+//!   - `audio_spatial_types.rs`   — request/snapshot value types + their validation
+//!   - `audio_spatial_support.rs` — distance/doppler math, vector + mint helpers, validators
+//!   - `audio_spatial.rs`         — Kira handles, playback, snapshot compute + persistence
+//!
+//! The types are re-exported here so `audio.rs`'s `pub use audio_spatial::*` keeps exporting
+//! the exact same public surface as before the split.
+
 use std::{fs, path::Path};
 
 use kira::{
@@ -7,196 +18,18 @@ use kira::{
     sound::static_sound::StaticSoundData,
     track::{SpatialTrackBuilder, SpatialTrackDistances, SpatialTrackHandle},
 };
-use serde::{Deserialize, Serialize};
 
-use super::{AudioBus, AudioTween, EngineAudio, audio_invalid, unix_ms, validate_symbol};
+use super::audio_spatial_support::{
+    MAX_OCCLUSION_CUTOFF_HZ, distance, distance_attenuation_db, doppler_factor, mint_quat,
+    mint_vec3,
+};
+use super::{AudioTween, EngineAudio, unix_ms};
 use crate::EngineError;
 
-const SPEED_OF_SOUND_METERS_PER_SECOND: f32 = 343.0;
-const MAX_OCCLUSION_LOSS_DB: f32 = 24.0;
-const MIN_OCCLUSION_CUTOFF_HZ: f64 = 1200.0;
-const MAX_OCCLUSION_CUTOFF_HZ: f64 = 20_000.0;
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AudioListenerPose {
-    pub position: [f32; 3],
-    pub orientation_xyzw: [f32; 4],
-    pub velocity: [f32; 3],
-}
-
-impl Default for AudioListenerPose {
-    fn default() -> Self {
-        Self {
-            position: [0.0, 0.0, 0.0],
-            orientation_xyzw: [0.0, 0.0, 0.0, 1.0],
-            velocity: [0.0, 0.0, 0.0],
-        }
-    }
-}
-
-impl AudioListenerPose {
-    pub fn validate(&self) -> Result<(), EngineError> {
-        validate_vec3("listener.position", self.position)?;
-        validate_vec3("listener.velocity", self.velocity)?;
-        if !self.orientation_xyzw.iter().all(|value| value.is_finite()) {
-            return audio_invalid("listener.orientation", "orientation must be finite");
-        }
-        let len = self
-            .orientation_xyzw
-            .iter()
-            .map(|value| value * value)
-            .sum::<f32>()
-            .sqrt();
-        if !(0.999..=1.001).contains(&len) {
-            return audio_invalid("listener.orientation", "orientation must be normalized");
-        }
-        Ok(())
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AudioReverbZone {
-    pub zone_id: String,
-    pub center: [f32; 3],
-    pub radius_meters: f32,
-    pub wet_mix: f32,
-    pub feedback: f64,
-    pub damping: f64,
-}
-
-impl AudioReverbZone {
-    pub fn validate(&self) -> Result<(), EngineError> {
-        validate_symbol("reverb.zone_id", &self.zone_id)?;
-        validate_vec3("reverb.center", self.center)?;
-        if !self.radius_meters.is_finite() || self.radius_meters <= 0.0 {
-            return audio_invalid("reverb.radius_meters", "radius must be finite and > 0");
-        }
-        validate_unit("reverb.wet_mix", self.wet_mix)?;
-        validate_unit_f64("reverb.feedback", self.feedback)?;
-        validate_unit_f64("reverb.damping", self.damping)?;
-        Ok(())
-    }
-
-    fn wet_mix_at(&self, position: [f32; 3]) -> f32 {
-        let distance = distance(self.center, position);
-        if distance >= self.radius_meters {
-            0.0
-        } else {
-            self.wet_mix * (1.0 - distance / self.radius_meters)
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AudioOcclusion {
-    pub factor: f32,
-}
-
-impl AudioOcclusion {
-    pub fn validate(&self) -> Result<(), EngineError> {
-        validate_unit("occlusion.factor", self.factor)
-    }
-
-    fn volume_loss_db(&self) -> f32 {
-        -MAX_OCCLUSION_LOSS_DB * self.factor
-    }
-
-    fn cutoff_hz(&self) -> f64 {
-        MAX_OCCLUSION_CUTOFF_HZ
-            - (MAX_OCCLUSION_CUTOFF_HZ - MIN_OCCLUSION_CUTOFF_HZ) * f64::from(self.factor)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SpatialAudioPlaybackRequest {
-    pub sound_id: String,
-    pub path: String,
-    pub bus: AudioBus,
-    pub position: [f32; 3],
-    pub velocity: [f32; 3],
-    pub min_distance_meters: f32,
-    pub max_distance_meters: f32,
-    pub spatialization_strength: f32,
-    pub volume_db: f32,
-    pub playback_rate: f64,
-    pub fade_in: Option<AudioTween>,
-    pub reverb_zone: Option<AudioReverbZone>,
-    pub occlusion: Option<AudioOcclusion>,
-}
-
-impl SpatialAudioPlaybackRequest {
-    pub fn validate(&self) -> Result<(), EngineError> {
-        validate_symbol("sound_id", &self.sound_id)?;
-        if self.path.trim().is_empty() {
-            return audio_invalid("path", "path must be non-empty");
-        }
-        validate_vec3("position", self.position)?;
-        validate_vec3("velocity", self.velocity)?;
-        if !self.min_distance_meters.is_finite() || self.min_distance_meters < 0.0 {
-            return audio_invalid(
-                "min_distance_meters",
-                "min distance must be finite and >= 0",
-            );
-        }
-        if !self.max_distance_meters.is_finite()
-            || self.max_distance_meters <= self.min_distance_meters
-        {
-            return audio_invalid(
-                "max_distance_meters",
-                "max distance must be finite and greater than min distance",
-            );
-        }
-        validate_unit("spatialization_strength", self.spatialization_strength)?;
-        if !self.volume_db.is_finite() || !(-60.0..=12.0).contains(&self.volume_db) {
-            return audio_invalid("volume_db", "volume must be finite in -60.0..=12.0 dB");
-        }
-        if !self.playback_rate.is_finite() || !(0.125..=4.0).contains(&self.playback_rate) {
-            return audio_invalid(
-                "playback_rate",
-                "playback rate must be finite in 0.125..=4.0",
-            );
-        }
-        if let Some(tween) = &self.fade_in {
-            tween.validate()?;
-        }
-        if let Some(zone) = &self.reverb_zone {
-            zone.validate()?;
-        }
-        if let Some(occlusion) = &self.occlusion {
-            occlusion.validate()?;
-        }
-        Ok(())
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SpatialAudioSnapshot {
-    pub schema_version: u32,
-    pub backend: String,
-    pub listener: AudioListenerPose,
-    pub emitters: Vec<SpatialEmitterSnapshot>,
-    pub captured_at_unix_ms: u128,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SpatialEmitterSnapshot {
-    pub sound_id: String,
-    pub bus: AudioBus,
-    pub path: String,
-    pub position: [f32; 3],
-    pub velocity: [f32; 3],
-    pub distance_meters: f32,
-    pub attenuation_db: f32,
-    pub doppler_factor: f64,
-    pub effective_playback_rate: f64,
-    pub reverb_zone_id: Option<String>,
-    pub reverb_wet_mix: f32,
-    pub occlusion_factor: f32,
-    pub occlusion_cutoff_hz: f64,
-    pub spatialization_strength: f32,
-    pub active_sounds: usize,
-    pub sound_capacity: usize,
-}
+pub use super::audio_spatial_types::{
+    AudioListenerPose, AudioOcclusion, AudioReverbZone, SpatialAudioPlaybackRequest,
+    SpatialAudioSnapshot, SpatialEmitterSnapshot,
+};
 
 #[derive(Default)]
 pub(crate) struct SpatialAudioRuntime {
@@ -445,94 +278,4 @@ fn compute_emitter_snapshot(
         active_sounds: 0,
         sound_capacity: 128,
     })
-}
-
-fn doppler_factor(
-    listener_position: [f32; 3],
-    listener_velocity: [f32; 3],
-    source_position: [f32; 3],
-    source_velocity: [f32; 3],
-) -> f64 {
-    let delta = sub(source_position, listener_position);
-    let distance = vec_len(delta);
-    if distance <= f32::EPSILON {
-        return 1.0;
-    }
-    let direction = scale(delta, 1.0 / distance);
-    let radial_away = dot(sub(source_velocity, listener_velocity), direction);
-    let denominator = (SPEED_OF_SOUND_METERS_PER_SECOND + radial_away).max(1.0);
-    (f64::from(SPEED_OF_SOUND_METERS_PER_SECOND) / f64::from(denominator)).clamp(0.5, 2.0)
-}
-
-fn distance_attenuation_db(distance: f32, min_distance: f32, max_distance: f32) -> f32 {
-    if distance <= min_distance {
-        0.0
-    } else if distance >= max_distance {
-        -60.0
-    } else {
-        -60.0 * ((distance - min_distance) / (max_distance - min_distance))
-    }
-}
-
-fn validate_vec3(field: &str, value: [f32; 3]) -> Result<(), EngineError> {
-    if value.into_iter().all(f32::is_finite) {
-        Ok(())
-    } else {
-        audio_invalid(field, "vector components must be finite")
-    }
-}
-
-fn validate_unit(field: &str, value: f32) -> Result<(), EngineError> {
-    if value.is_finite() && (0.0..=1.0).contains(&value) {
-        Ok(())
-    } else {
-        audio_invalid(field, "value must be finite in 0.0..=1.0")
-    }
-}
-
-fn validate_unit_f64(field: &str, value: f64) -> Result<(), EngineError> {
-    if value.is_finite() && (0.0..=1.0).contains(&value) {
-        Ok(())
-    } else {
-        audio_invalid(field, "value must be finite in 0.0..=1.0")
-    }
-}
-
-fn mint_vec3(value: [f32; 3]) -> mint::Vector3<f32> {
-    mint::Vector3 {
-        x: value[0],
-        y: value[1],
-        z: value[2],
-    }
-}
-
-fn mint_quat(value: [f32; 4]) -> mint::Quaternion<f32> {
-    mint::Quaternion {
-        v: mint::Vector3 {
-            x: value[0],
-            y: value[1],
-            z: value[2],
-        },
-        s: value[3],
-    }
-}
-
-fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
-    vec_len(sub(a, b))
-}
-
-fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn scale(value: [f32; 3], factor: f32) -> [f32; 3] {
-    [value[0] * factor, value[1] * factor, value[2] * factor]
-}
-
-fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn vec_len(value: [f32; 3]) -> f32 {
-    dot(value, value).sqrt()
 }

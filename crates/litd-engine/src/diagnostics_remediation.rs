@@ -1,6 +1,10 @@
-//! #1543: `EngineError::remediation()` lives in its own file so `diagnostics.rs` stays
-//! under the <500-line ratchet (#1466/#800 sec.6). This is a second inherent `impl` block on
-//! `EngineError`; the method is used from `diagnostics.rs::EngineError::report`.
+//! Human-facing remediation guidance for every [`EngineError`] variant (#1543 origin,
+//! extended by the #1466 diagnostics split).
+//!
+//! Each arm answers "what do I do about it?" in the fail-loud style: reject the bad input,
+//! repair the source of truth, and never silently fall back. A second inherent `impl` block
+//! on `EngineError`, called from `diagnostics.rs::EngineError::report`; the machine-readable
+//! codes live in `diagnostics_codes.rs`.
 
 use crate::EngineError;
 

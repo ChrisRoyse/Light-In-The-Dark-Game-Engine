@@ -1,4 +1,4 @@
-use std::{fs, io::Write, path::Path, process};
+use std::{fs, path::Path};
 
 use litd_engine::EngineError;
 use litd_engine::game_package::load_runtime_locked_package;
@@ -22,6 +22,10 @@ use super::mcp_project_delivery_validation::{
     blob_relative_path, delivery_error, validate_delivery_store_manifest,
     validate_install_manifest, validate_installed_record, verify_package_bytes,
 };
+
+#[path = "mcp_project_delivery_store_write.rs"]
+mod mcp_project_delivery_store_write;
+use mcp_project_delivery_store_write::{write_bytes_create_new, write_bytes_replace};
 
 const DELIVERY_STORE_SOURCE_OF_TRUTH: &str =
     "Calyx Aster delivery manifest + content-addressed .litdgame blob store";
@@ -408,115 +412,4 @@ pub fn install_litdgame_from_blob(
     };
     validate_installed_record(&record)?;
     Ok(record)
-}
-
-fn write_bytes_create_new(path: &Path, bytes: &[u8], label: &str) -> Result<(), EngineError> {
-    let parent = parent_dir(path, label)?;
-    fs::create_dir_all(parent).map_err(|error| {
-        delivery_error(
-            format!("{label}.parent"),
-            format!("create {}: {error}", parent.display()),
-        )
-    })?;
-    let temp_path = temp_path_for(parent, path, label);
-    let mut file = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&temp_path)
-        .map_err(|error| {
-            delivery_error(
-                format!("{label}.temp.create"),
-                format!("create {}: {error}", temp_path.display()),
-            )
-        })?;
-    file.write_all(bytes).map_err(|error| {
-        delivery_error(
-            format!("{label}.temp.write"),
-            format!("write {}: {error}", temp_path.display()),
-        )
-    })?;
-    file.sync_all().map_err(|error| {
-        delivery_error(
-            format!("{label}.temp.sync"),
-            format!("sync {}: {error}", temp_path.display()),
-        )
-    })?;
-    drop(file);
-    verify_temp_bytes(&temp_path, bytes, label)?;
-    fs::rename(&temp_path, path).map_err(|error| {
-        delivery_error(
-            format!("{label}.rename"),
-            format!(
-                "rename {} -> {}: {error}",
-                temp_path.display(),
-                path.display()
-            ),
-        )
-    })
-}
-
-fn write_bytes_replace(path: &Path, bytes: &[u8], label: &str) -> Result<(), EngineError> {
-    let parent = parent_dir(path, label)?;
-    fs::create_dir_all(parent).map_err(|error| {
-        delivery_error(
-            format!("{label}.parent"),
-            format!("create {}: {error}", parent.display()),
-        )
-    })?;
-    let temp_path = temp_path_for(parent, path, label);
-    fs::write(&temp_path, bytes).map_err(|error| {
-        delivery_error(
-            format!("{label}.temp.write"),
-            format!("write {}: {error}", temp_path.display()),
-        )
-    })?;
-    verify_temp_bytes(&temp_path, bytes, label)?;
-    if path.exists() {
-        fs::remove_file(path).map_err(|error| {
-            delivery_error(
-                format!("{label}.replace"),
-                format!("remove {}: {error}", path.display()),
-            )
-        })?;
-    }
-    fs::rename(&temp_path, path).map_err(|error| {
-        delivery_error(
-            format!("{label}.rename"),
-            format!(
-                "rename {} -> {}: {error}",
-                temp_path.display(),
-                path.display()
-            ),
-        )
-    })
-}
-
-fn verify_temp_bytes(path: &Path, expected: &[u8], label: &str) -> Result<(), EngineError> {
-    let persisted = fs::read(path).map_err(|error| {
-        delivery_error(
-            format!("{label}.temp.readback"),
-            format!("read {}: {error}", path.display()),
-        )
-    })?;
-    if persisted != expected {
-        return Err(delivery_error(
-            format!("{label}.temp.readback"),
-            "temp readback bytes changed",
-        ));
-    }
-    Ok(())
-}
-
-fn temp_path_for(parent: &Path, path: &Path, label: &str) -> std::path::PathBuf {
-    let name = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or(label);
-    parent.join(format!("{name}.{}.tmp", process::id()))
-}
-
-fn parent_dir<'a>(path: &'a Path, label: &str) -> Result<&'a Path, EngineError> {
-    path.parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .ok_or_else(|| delivery_error(format!("{label}.path"), "path has no parent"))
 }
