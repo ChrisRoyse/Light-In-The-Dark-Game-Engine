@@ -52,8 +52,12 @@ mod class_registry;
 mod class_specs;
 #[path = "rpg/class_specs_content.rs"]
 mod class_specs_content;
+#[path = "rpg/class_specs_primitives.rs"]
+mod class_specs_primitives;
 #[path = "rpg/class_specs_types.rs"]
 mod class_specs_types;
+#[path = "rpg/class_specs_validate_v2.rs"]
+mod class_specs_validate_v2;
 #[path = "rpg/combat.rs"]
 mod combat;
 #[path = "rpg/combat_content.rs"]

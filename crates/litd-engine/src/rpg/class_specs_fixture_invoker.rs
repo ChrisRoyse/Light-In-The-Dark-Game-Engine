@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use litd_engine::rpg::{
-    AbilityKind, AttributeScores, ClassLeveledAbility, ClassRaceAccess, ClassSpec,
+    AbilityKind, AttributeScores, ClassFount, ClassLeveledAbility, ClassRaceAccess, ClassSpec,
     ClassSpecialization, ClassVisualContract, PrimeStat, RPG_CLASS_SPEC_SCHEMA, RaceAccessRule,
 };
 
@@ -58,6 +58,8 @@ pub(crate) fn invoker_class_spec() -> ClassSpec {
         stat_minimums: AttributeScores::new(0, 13, 0, 0, 0, 0),
         alignment: RaceAccessRule::Any,
         ethos: RaceAccessRule::Any,
+        alignment_exceptions: vec![],
+        fount: ClassFount::Invocation,
         empowerment: false,
         race_access: ClassRaceAccess::Restricted {
             race_ids: [
@@ -259,7 +261,8 @@ fn g(level: u16, names: &[&str]) -> Vec<ClassLeveledAbility> {
             ability_id: slug(name),
             display_name: name.to_string(),
             kind: AbilityKind::Skill,
-            specialization_id: None,
+            specialization_ids: vec![],
+            acquisition: None,
         })
         .collect()
 }
@@ -272,7 +275,8 @@ fn sp(level: u16, names: &[&str]) -> Vec<ClassLeveledAbility> {
             ability_id: slug(name),
             display_name: name.to_string(),
             kind: AbilityKind::Spell,
-            specialization_id: None,
+            specialization_ids: vec![],
+            acquisition: None,
         })
         .collect()
 }
@@ -286,7 +290,8 @@ fn el(level: u16, path: &str, names: &[&str]) -> Vec<ClassLeveledAbility> {
             ability_id: format!("{spec_id}.{}", slug(name)),
             display_name: name.to_string(),
             kind: AbilityKind::Spell,
-            specialization_id: Some(spec_id.clone()),
+            specialization_ids: vec![spec_id.clone()],
+            acquisition: None,
         })
         .collect()
 }

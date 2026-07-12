@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use litd_engine::rpg::{
-    AbilityKind, AttributeScores, ClassLeveledAbility, ClassRaceAccess, ClassSpec,
+    AbilityKind, AttributeScores, ClassFount, ClassLeveledAbility, ClassRaceAccess, ClassSpec,
     ClassSpecialization, ClassVisualContract, PrimeStat, RPG_CLASS_SPEC_SCHEMA, RaceAccessRule,
 };
 
@@ -59,6 +59,13 @@ pub(crate) fn ranger_class_spec() -> ClassSpec {
         stat_minimums: AttributeScores::new(13, 0, 0, 0, 0, 0),
         alignment: RaceAccessRule::Any,
         ethos: RaceAccessRule::Any,
+        alignment_exceptions: vec![],
+        fount: ClassFount::Unresolved {
+            reason: "Ranger nature/animism magic ('evil individuals are unable to practice \
+                     animism') is spirit-drawn, but the Ashen Reach cosmology docs do not \
+                     classify its fount; open operator/lore decision per #1754."
+                .to_string(),
+        },
         empowerment: false,
         race_access: ClassRaceAccess::Restricted {
             race_ids: [
@@ -120,9 +127,9 @@ pub(crate) fn ranger_class_spec() -> ClassSpec {
              terrain/expertise rows, not the level of each row's first tagged ability."
                 .to_string(),
             "Three CF entries are dual-tagged (draw breath: marshdweller/mariner; sure footing: \
-             mountaineer/caverndweller; pursuit: plainsrunner/marshdweller). ClassLeveledAbility \
-             only supports one specialization_id, so each was assigned to its first-listed tag \
-             only; the second tag is dropped, not fabricated."
+             mountaineer/caverndweller; pursuit: plainsrunner/marshdweller). Both terrain tags \
+             are now captured in ClassLeveledAbility.specialization_ids (schema v2, gap 4, \
+             #1718) via the `td` helper; the first-listed tag still owns the ability id."
                 .to_string(),
             "Prime-stat nuance (verbatim): humans and half-breeds may choose their own prime \
              stat instead of Strength; ClassSpec has one prime_stat field, so the base STR value \
@@ -172,7 +179,7 @@ fn ranger_abilities() -> Vec<ClassLeveledAbility> {
     a.extend(t(12, "spec.ranger.terrain.bedouin", &["Endure Heat"]));
     a.extend(g(13, &["Enhanced Damage", "Lore"]));
     a.extend(g(14, &["Hand to Hand"]));
-    a.extend(t(14, "spec.ranger.terrain.marshdweller", &["Draw Breath"]));
+    a.push(td(14, "marshdweller", "mariner", "Draw Breath"));
     a.extend(g(15, &["Haggle", "Tame", "Bark Skin"]));
     a.extend(t(15, "spec.ranger.expertise.hunter", &["Archery"]));
     a.extend(g(16, &["Lash", "Meditation", "Pierce"]));
@@ -204,7 +211,7 @@ fn ranger_abilities() -> Vec<ClassLeveledAbility> {
     a.extend(t(24, "spec.ranger.terrain.marshdweller", &["Bloodletting"]));
     a.extend(t(24, "spec.ranger.expertise.explorer", &["Resilience"]));
     a.extend(g(25, &["Third Attack"]));
-    a.extend(t(25, "spec.ranger.terrain.mountaineer", &["Sure Footing"]));
+    a.push(td(25, "mountaineer", "caverndweller", "Sure Footing"));
     a.extend(t(
         25,
         "spec.ranger.expertise.hunter",
@@ -272,7 +279,7 @@ fn ranger_abilities() -> Vec<ClassLeveledAbility> {
     a.extend(t(42, "spec.ranger.terrain.bedouin", &["Dervish Dance"]));
     a.extend(t(42, "spec.ranger.expertise.savage", &["Savage Blow"]));
     a.extend(t(44, "spec.ranger.expertise.hunter", &["Timed Attack"]));
-    a.extend(t(45, "spec.ranger.terrain.plainsrunner", &["Pursuit"]));
+    a.push(td(45, "plainsrunner", "marshdweller", "Pursuit"));
     a.extend(t(
         46,
         "spec.ranger.expertise.beastmaster",
@@ -442,6 +449,23 @@ fn ts(level: u16, spec_id: &str, names: &[&str]) -> Vec<ClassLeveledAbility> {
     ability_group(level, AbilityKind::Spell, Some(spec_id), names)
 }
 
+/// A dual-tagged terrain skill (schema v2, gap 4): CF lists a few ranger skills
+/// under two terrains at once. `primary` (first-listed CF tag) owns the derived
+/// ability id; both terrain ids join the membership set. Verbatim CF pairs: draw
+/// breath (marshdweller/mariner), sure footing (mountaineer/caverndweller),
+/// pursuit (plainsrunner/marshdweller).
+fn td(level: u16, primary: &str, secondary: &str, name: &str) -> ClassLeveledAbility {
+    let primary = format!("spec.ranger.terrain.{primary}");
+    ClassLeveledAbility {
+        level,
+        ability_id: format!("{primary}.{}", slug(name)),
+        display_name: name.to_string(),
+        kind: AbilityKind::Skill,
+        specialization_ids: vec![primary, format!("spec.ranger.terrain.{secondary}")],
+        acquisition: None,
+    }
+}
+
 fn ability_group(
     level: u16,
     kind: AbilityKind,
@@ -458,7 +482,8 @@ fn ability_group(
             },
             display_name: name.to_string(),
             kind,
-            specialization_id: spec_id.map(str::to_string),
+            specialization_ids: spec_id.map(str::to_string).into_iter().collect(),
+            acquisition: None,
         })
         .collect()
 }
