@@ -72,6 +72,12 @@ pub mod secrets;
 pub mod transport;
 pub mod wire;
 
+// Exercises the REAL transport HTTP path (`AgentTransport::complete`) end-to-end against a local
+// loopback `TcpListener` serving captured DeepSeek response/error JSON. Kept out of the product
+// build; compiled only under `cargo test`.
+#[cfg(test)]
+mod transport_http_tests;
+
 pub use error::{AgentError, AgentErrorKind, Result, codes, redact_secret};
 pub use model::{AgentModel, MODEL_FLASH, MODEL_PRO};
 pub use secrets::{
