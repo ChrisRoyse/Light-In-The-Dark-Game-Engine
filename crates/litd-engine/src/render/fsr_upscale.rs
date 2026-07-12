@@ -22,10 +22,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::EngineError;
 
-#[path = "fsr_upscale_image.rs"]
-mod fsr_upscale_image;
 #[path = "fsr_upscale_easu.rs"]
 mod fsr_upscale_easu;
+#[path = "fsr_upscale_image.rs"]
+mod fsr_upscale_image;
 #[path = "fsr_upscale_rcas.rs"]
 mod fsr_upscale_rcas;
 #[path = "fsr_upscale_temporal.rs"]
@@ -253,19 +253,21 @@ pub fn upscale_frame(
     }
 
     // EASU spatial reconstruction to display resolution (identity at 1:1).
-    let upscaled = if render_color.width() == display_width
-        && render_color.height() == display_height
-    {
-        render_color.clone()
-    } else {
-        fsr_upscale_easu::easu_upscale(render_color, display_width, display_height)
-    };
+    let upscaled =
+        if render_color.width() == display_width && render_color.height() == display_height {
+            render_color.clone()
+        } else {
+            fsr_upscale_easu::easu_upscale(render_color, display_width, display_height)
+        };
 
     // FSR2-class temporal accumulation against reprojected history.
     let accumulated = match history {
-        Some(hist) => {
-            fsr_upscale_temporal::reproject_accumulate(&upscaled, hist, motion, settings.temporal())?
-        }
+        Some(hist) => fsr_upscale_temporal::reproject_accumulate(
+            &upscaled,
+            hist,
+            motion,
+            settings.temporal(),
+        )?,
         None => upscaled,
     };
 

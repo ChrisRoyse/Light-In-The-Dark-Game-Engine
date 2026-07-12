@@ -139,10 +139,7 @@ fn easu_pixel(src: &FsrImage, sfx: f32, sfy: f32) -> [f32; 3] {
     let mut len_s = len * 0.5;
     len_s *= len_s;
     let stretch = (dir[0] * dir[0] + dir[1] * dir[1]) * rcp(dir[0].abs().max(dir[1].abs()));
-    let len2 = [
-        1.0 + (stretch - 1.0) * len_s,
-        1.0 + (-0.5) * len_s,
-    ];
+    let len2 = [1.0 + (stretch - 1.0) * len_s, 1.0 + (-0.5) * len_s];
     let lob = 0.5 + ((1.0 / 4.0 - 0.04) - 0.5) * len_s;
     let clp = rcp(lob);
 

@@ -71,9 +71,15 @@ pub fn object_motion_vector(
     let prev_clip = prev_view_proj * point;
     let cur_clip = cur_view_proj * point;
     if prev_clip.w.abs() <= f32::EPSILON || cur_clip.w.abs() <= f32::EPSILON {
-        return invalid("motion.clip_w", "clip-space w must be non-zero (point not on eye)");
+        return invalid(
+            "motion.clip_w",
+            "clip-space w must be non-zero (point not on eye)",
+        );
     }
-    let prev_uv = ndc_to_uv(Vec2::new(prev_clip.x / prev_clip.w, prev_clip.y / prev_clip.w));
+    let prev_uv = ndc_to_uv(Vec2::new(
+        prev_clip.x / prev_clip.w,
+        prev_clip.y / prev_clip.w,
+    ));
     let cur_uv = ndc_to_uv(Vec2::new(cur_clip.x / cur_clip.w, cur_clip.y / cur_clip.w));
     let mv = prev_uv - cur_uv;
     if !mv.is_finite() {
@@ -100,9 +106,15 @@ pub fn skinned_motion_vector(
     let prev_clip = prev_view_proj * prev_world.extend(1.0);
     let cur_clip = cur_view_proj * cur_world.extend(1.0);
     if prev_clip.w.abs() <= f32::EPSILON || cur_clip.w.abs() <= f32::EPSILON {
-        return invalid("motion.clip_w", "clip-space w must be non-zero (point not on eye)");
+        return invalid(
+            "motion.clip_w",
+            "clip-space w must be non-zero (point not on eye)",
+        );
     }
-    let prev_uv = ndc_to_uv(Vec2::new(prev_clip.x / prev_clip.w, prev_clip.y / prev_clip.w));
+    let prev_uv = ndc_to_uv(Vec2::new(
+        prev_clip.x / prev_clip.w,
+        prev_clip.y / prev_clip.w,
+    ));
     let cur_uv = ndc_to_uv(Vec2::new(cur_clip.x / cur_clip.w, cur_clip.y / cur_clip.w));
     Ok(prev_uv - cur_uv)
 }
@@ -211,8 +223,11 @@ pub fn reproject_accumulate(
                 let weight = settings.feedback * (1.0 - settings.reactive);
                 lerp3(cur, hist_clamped, weight)
             };
-            pixels[y as usize * w as usize + x as usize] =
-                [resolved[0].max(0.0), resolved[1].max(0.0), resolved[2].max(0.0)];
+            pixels[y as usize * w as usize + x as usize] = [
+                resolved[0].max(0.0),
+                resolved[1].max(0.0),
+                resolved[2].max(0.0),
+            ];
         }
     }
     FsrImage::new(w, h, pixels)

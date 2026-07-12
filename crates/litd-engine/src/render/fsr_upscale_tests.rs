@@ -25,7 +25,10 @@ fn quality_modes_scale_and_render_resolution() {
         (960, 540)
     );
     // 720p internal for 1080p display is the balanced-ish 1.5x quality tier.
-    assert_eq!(FsrQualityMode::Quality.render_resolution(1920, 1080), (1280, 720));
+    assert_eq!(
+        FsrQualityMode::Quality.render_resolution(1920, 1080),
+        (1280, 720)
+    );
 }
 
 #[test]
@@ -37,7 +40,10 @@ fn plan_lists_easu_temporal_rcas_and_pixel_ratio() {
     let plan = build_fsr_plan(settings, 1920, 1080).unwrap();
     assert_eq!(plan.render_width, 1280);
     assert_eq!(plan.render_height, 720);
-    assert_eq!(plan.passes, vec![FsrPass::Easu, FsrPass::Temporal, FsrPass::Rcas]);
+    assert_eq!(
+        plan.passes,
+        vec![FsrPass::Easu, FsrPass::Temporal, FsrPass::Rcas]
+    );
     // 1920*1080 / (1280*720) == 2.25 internal-pixel reduction.
     assert!((plan.gpu_pixel_ratio() - 2.25).abs() < 1.0e-4);
 }
@@ -122,8 +128,14 @@ fn object_motion_vector_tracks_translation() {
     let mv = object_motion_vector(world, proj * prev_view, proj * cur_view).unwrap();
     // Screen position slides left (prev_uv.x 0.6 -> cur_uv.x 0.4), so the
     // history sample lies to the right: reverse-reprojection mv.x > 0.
-    assert!(mv.x > 0.0, "expected rightward history reprojection, got {mv:?}");
-    assert!((mv.x - 0.2).abs() < 1.0e-4, "translation magnitude, got {mv:?}");
+    assert!(
+        mv.x > 0.0,
+        "expected rightward history reprojection, got {mv:?}"
+    );
+    assert!(
+        (mv.x - 0.2).abs() < 1.0e-4,
+        "translation magnitude, got {mv:?}"
+    );
     assert!(mv.y.abs() < 1.0e-4);
 }
 
@@ -143,7 +155,10 @@ fn skinned_motion_vector_differs_from_static() {
         vp,
     )
     .unwrap();
-    assert!(mv.length() > 1.0e-3, "skinned pose change must yield motion");
+    assert!(
+        mv.length() > 1.0e-3,
+        "skinned pose change must yield motion"
+    );
 }
 
 #[test]
