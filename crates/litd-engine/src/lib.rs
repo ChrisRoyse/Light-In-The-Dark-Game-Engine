@@ -193,6 +193,69 @@ mod rpg_class_specs_test_fixture;
 #[path = "rpg/class_specs_tests.rs"]
 mod rpg_class_specs_tests;
 #[cfg(test)]
+#[path = "rpg/class_specs_tests_support.rs"]
+mod rpg_class_specs_tests_support;
+#[cfg(test)]
+#[path = "rpg/class_specs_fixture_thief.rs"]
+mod rpg_class_specs_fixture_thief;
+#[cfg(test)]
+#[path = "rpg/class_specs_fixture_assassin.rs"]
+mod rpg_class_specs_fixture_assassin;
+#[cfg(test)]
+#[path = "rpg/class_specs_fixture_ranger.rs"]
+mod rpg_class_specs_fixture_ranger;
+#[cfg(test)]
+#[path = "rpg/class_specs_fixture_bard.rs"]
+mod rpg_class_specs_fixture_bard;
+#[cfg(test)]
+#[path = "rpg/class_specs_fixture_berserker.rs"]
+mod rpg_class_specs_fixture_berserker;
+#[cfg(test)]
+#[path = "rpg/class_specs_fixture_raider.rs"]
+mod rpg_class_specs_fixture_raider;
+#[cfg(test)]
+#[path = "rpg/class_specs_fixture_paladin.rs"]
+mod rpg_class_specs_fixture_paladin;
+#[cfg(test)]
+#[path = "rpg/class_specs_fixture_anti_paladin.rs"]
+mod rpg_class_specs_fixture_anti_paladin;
+#[cfg(test)]
+#[path = "rpg/class_specs_fixture_shaman.rs"]
+mod rpg_class_specs_fixture_shaman;
+#[cfg(test)]
+#[path = "rpg/class_specs_fixture_healer.rs"]
+mod rpg_class_specs_fixture_healer;
+#[cfg(test)]
+#[path = "rpg/class_specs_fixture_druid.rs"]
+mod rpg_class_specs_fixture_druid;
+#[cfg(test)]
+#[path = "rpg/class_specs_fixture_invoker.rs"]
+mod rpg_class_specs_fixture_invoker;
+#[cfg(test)]
+#[path = "rpg/class_specs_fixture_transmuter.rs"]
+mod rpg_class_specs_fixture_transmuter;
+#[cfg(test)]
+#[path = "rpg/class_specs_fixture_conjurer.rs"]
+mod rpg_class_specs_fixture_conjurer;
+#[cfg(test)]
+#[path = "rpg/class_specs_fixture_necromancer.rs"]
+mod rpg_class_specs_fixture_necromancer;
+#[cfg(test)]
+#[path = "rpg/class_specs_fixture_shapeshifter.rs"]
+mod rpg_class_specs_fixture_shapeshifter;
+#[cfg(test)]
+#[path = "rpg/class_specs_tests_batch1.rs"]
+mod rpg_class_specs_tests_batch1;
+#[cfg(test)]
+#[path = "rpg/class_specs_tests_batch2.rs"]
+mod rpg_class_specs_tests_batch2;
+#[cfg(test)]
+#[path = "rpg/class_specs_tests_batch3.rs"]
+mod rpg_class_specs_tests_batch3;
+#[cfg(test)]
+#[path = "rpg/class_specs_tests_batch4.rs"]
+mod rpg_class_specs_tests_batch4;
+#[cfg(test)]
 #[path = "rpg/combat_test_fixture.rs"]
 mod rpg_combat_test_fixture;
 #[cfg(test)]
