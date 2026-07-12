@@ -123,7 +123,7 @@ fn issue1604_stealth_catalog_persists_as_authored_calyx_content() {
         .unwrap();
     assert_eq!(invis.payload["surface_kind"], "ability_definition");
     assert_eq!(invis.payload["kind"], "spell");
-    assert!(invis.payload["costs"].as_array().unwrap().len() > 0);
+    assert!(!invis.payload["costs"].as_array().unwrap().is_empty());
     assert_eq!(invis.payload["built_in_map_required"], false);
 
     let hide = store

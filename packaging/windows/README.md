@@ -1,6 +1,6 @@
 # Windows Packaging
 
-Windows is the active packaging target. macOS and Linux packaging are parked until the Windows installer path is stable.
+Windows is the only supported product and packaging target. macOS, Linux, and WSL product paths are explicitly parked and are not fallback build or runtime paths.
 
 Build a deterministic release payload and ZIP:
 

@@ -6,6 +6,7 @@ use std::{
 };
 
 fn main() {
+    require_windows_target("litd-editor");
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
     let repo_root = manifest_dir
         .parent()
@@ -42,6 +43,15 @@ fn main() {
     println!("cargo::rustc-env=LITD_BUILD_PROFILE={profile}");
     println!("cargo::rustc-env=LITD_BUILD_TARGET={target}");
     println!("cargo::rustc-env=LITD_BUILD_TIMESTAMP_UNIX_SECONDS={timestamp}");
+}
+
+fn require_windows_target(package: &str) {
+    let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    if target_os != "windows" {
+        panic!(
+            "LITD_WINDOWS_PLATFORM_REQUIRED: {package} supports native Windows only; requested target_os={target_os}"
+        );
+    }
 }
 
 fn git_head_ref(repo_root: &Path) -> Option<String> {

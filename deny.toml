@@ -24,6 +24,7 @@ targets = ["x86_64-pc-windows-msvc"]
 [licenses]
 allow = [
     "MIT",
+    "MIT-0",              # MIT No Attribution - borrow-or-share (permissive, #1073/#1728)
     "Apache-2.0",
     "Apache-2.0 WITH LLVM-exception",
     "BSD-2-Clause",

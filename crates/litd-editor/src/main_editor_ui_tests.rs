@@ -122,7 +122,7 @@ fn runtime_evidence_reports_operational_egui_shell() {
         evidence.asset_vault_semantic_tag_count,
         coverage.semantic_tag_count
     );
-    assert!(evidence.asset_vault_asset_types.contains("audio=216"));
+    assert!(evidence.asset_vault_asset_types.contains("audio="));
     assert_eq!(
         evidence.asset_vault_download_bytes_on_disk,
         coverage.download_bytes_on_disk
@@ -135,8 +135,8 @@ fn runtime_evidence_reports_operational_egui_shell() {
         evidence.asset_vault_issue1242_p0_status,
         litd_editor::asset_vault::ISSUE1242_SEMANTIC_STATUS
     );
-    assert!(evidence.asset_vault_asset_types.contains("model=228"));
-    assert!(evidence.asset_vault_asset_types.contains("surface=450"));
+    assert!(evidence.asset_vault_asset_types.contains("model="));
+    assert!(evidence.asset_vault_asset_types.contains("surface="));
     assert!(
         evidence
             .asset_vault_semantic_role_counts

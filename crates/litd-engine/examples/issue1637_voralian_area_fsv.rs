@@ -23,10 +23,8 @@ use serde_json::{Value, json};
 
 const VORALIAN_AREA_ID: &str = "area.thera.voralian";
 const LOCH_GRYNMEAR: &str = "area.thera.voralian.loch_grynmear";
-
-fn known_area_ids() -> [&'static str; 3] {
-    [VORALIAN_AREA_ID, GALADON_AREA_ID, LOCH_GRYNMEAR]
-}
+const BRAMBLEFIELD: &str = "area.thera.voralian.bramblefield";
+const BLACKWATER_APPROACH: &str = "area.thera.voralian.blackwater_approach";
 
 fn voralian_area_spec() -> AreaSpec {
     AreaSpec {

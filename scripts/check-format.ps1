@@ -239,6 +239,10 @@ $asciiGate = Join-Path $PSScriptRoot "check-ascii-gate-scripts.ps1"
 Invoke-PowerShellGateStep -Name "ascii-gate-scripts" -ScriptPath $asciiGate
 $totalSteps += 1
 
+$windowsPlatformGate = Join-Path $PSScriptRoot "check-windows-platform.ps1"
+Invoke-PowerShellGateStep -Name "windows-platform-contract" -ScriptPath $windowsPlatformGate
+$totalSteps += 1
+
 # #1556: FSV-idiom gate. An FSV instruction is itself code and must itself be verified. Bans
 # two blind-measurement idioms in tracked docs/scripts: a blank-line-blind line counter that
 # silently undercounts, and a native command whose exit code is read after a pipeline

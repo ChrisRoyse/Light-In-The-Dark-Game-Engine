@@ -173,7 +173,7 @@ Add-PathPrefix -Paths (@(
 
 if ($RequireCuVS) {
     if ($isNativeWindows) {
-        throw "CALYX_WINDOWS_ENV_CUVS_UNSUPPORTED: upstream RAPIDS/cuVS does not provide native Windows C/C++ libcuvs/libcuvs_c CMake packages; run cuVS paths under Linux/WSL2 or do not request -RequireCuVS for native Windows CUDA builds"
+        throw "CALYX_WINDOWS_ENV_CUVS_UNSUPPORTED: upstream RAPIDS/cuVS does not provide native Windows C/C++ libcuvs/libcuvs_c CMake packages; do not request -RequireCuVS for the Windows product"
     }
     $python = Resolve-RequiredPath -Path (Join-Path $ortScripts "python.exe") -Label "Python executable" -Type Leaf
     $probe = @'

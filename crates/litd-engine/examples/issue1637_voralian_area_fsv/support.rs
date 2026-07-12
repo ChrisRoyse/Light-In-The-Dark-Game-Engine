@@ -1,3 +1,13 @@
+fn known_area_ids() -> [&'static str; 5] {
+    [
+        VORALIAN_AREA_ID,
+        GALADON_AREA_ID,
+        LOCH_GRYNMEAR,
+        BRAMBLEFIELD,
+        BLACKWATER_APPROACH,
+    ]
+}
+
 #[allow(clippy::too_many_arguments)]
 fn hidden(
     connection_id: &str,
