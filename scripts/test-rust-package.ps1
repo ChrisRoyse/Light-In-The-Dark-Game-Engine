@@ -32,6 +32,7 @@ $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "TestRustPackageJob.ps1")
 . (Join-Path $PSScriptRoot "LitdOwnedTarget.ps1")
 . (Join-Path $PSScriptRoot "TestRustPackageOutput.ps1")
+. (Join-Path $PSScriptRoot "IncrementalCacheRecovery.ps1")
 
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $manifest = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ManifestPath)
@@ -69,7 +70,7 @@ $env:CALYX_FSV_ROOT = $reportRoot
 # The gate mutex exists to stop two cargo builds from corrupting a SHARED target tree.
 # Scope it to the target dir, not the whole machine: each gate builds into its own STABLE,
 # reused warm cache (test-calyx/test-gameeditor pass target\fsv\test-*\cargo-target), so two
-# gates that build into DIFFERENT trees cannot conflict and are free to run concurrently —
+# gates that build into DIFFERENT trees cannot conflict and are free to run concurrently --
 # only gates sharing a tree serialize on that tree's mutex. A single machine-wide lock turned
 # every agent's gate into one serial queue even when their trees were independent (#1499).
 # Runs with no explicit target dir fall back to the repo root, preserving the old whole-repo
@@ -100,6 +101,11 @@ $startedAtUtc = [DateTimeOffset]::UtcNow
 $targetCache = $null
 $targetCacheError = $null
 $testExecutionCount = $null
+# #1536: at most ONE recovery retry. A stale incremental work product is recoverable; the SAME
+# corruption surviving a cache clear is a real bug (or a sick host) and must go red, not spin.
+$maxCargoAttempts = 2
+$incrementalRecovery = $null
+$attempts = New-Object System.Collections.ArrayList
 $commandArgs = @("test")
 if ($Locked) {
     $commandArgs += "--locked"
@@ -292,6 +298,11 @@ function Write-TestGateReport {
         lock_name = $mutexName
         lock_wait_ms = $lockStopwatch.ElapsedMilliseconds
         elapsed_ms = $testStopwatch.ElapsedMilliseconds
+        # #1536: null on a normal run. Non-null means a stale rustc incremental work product was
+        # detected and its crate's cache was cleared -- a RECOVERED false-red, which must stay
+        # visible in the evidence rather than vanishing into a silent green.
+        incremental_recovery = $incrementalRecovery
+        attempts = @($attempts)
         fsv_root = $reportRoot
         manifest = $manifest
         target_dir = $targetDir
@@ -328,6 +339,16 @@ function Update-TestGateCacheReport {
     $report.target_cache_error = $targetCacheError
     $report | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $reportPath -Encoding UTF8
     $readback = Get-Content -Raw -LiteralPath $reportPath | ConvertFrom-Json
+    # target_cache is only populated when an explicit -TargetDir was given (the gate owns that
+    # tree). Without one, cargo builds into CARGO_TARGET_DIR / <repo>\target, which the gate does
+    # NOT own and must not report on -- target_cache is legitimately null there. Dereferencing
+    # .path on that null threw TEST_GATE_CACHE_REPORT_ERROR from the `finally` block AFTER the
+    # tests had already passed, turning a green run red: a false-red of exactly the kind #1536
+    # exists to eliminate. Guard the null instead of assuming the property is always there.
+    if ($null -eq $readback.target_cache) {
+        Write-Host "TEST_GATE_TARGET_CACHE_READBACK target_cache=none reason=no-TargetDir-supplied (gate does not own the cargo target tree)"
+        return
+    }
     Write-Host "TEST_GATE_TARGET_CACHE_READBACK path=$($readback.target_cache.path) existed=$($readback.target_cache.existed) retained=$($readback.target_cache.retained) removed=$($readback.target_cache.removed) exists_after=$($readback.target_cache.exists_after)"
 }
 
@@ -370,70 +391,201 @@ try {
     $argumentLine = (($commandArgs | ForEach-Object { ConvertTo-CommandLineArgument -Value $_ }) -join " ")
     Write-Host "TEST_GATE_LOCK_ACQUIRED name=$mutexName wait_ms=$($lockStopwatch.ElapsedMilliseconds)"
     Write-Host "TEST_GATE_START cwd=$repoRoot command=cargo $($commandArgs -join ' ') timeout_seconds=$TestTimeoutSeconds"
-    Write-Host "TEST_GATE_LOGS stdout=$stdoutPath stderr=$stderrPath"
 
-    try {
-        $jobHandle = New-KillOnCloseJob
-        $testStopwatch.Start()
-        $process = Start-Process `
-            -FilePath "cargo" `
-            -ArgumentList $argumentLine `
-            -WorkingDirectory $repoRoot `
-            -RedirectStandardOutput $stdoutPath `
-            -RedirectStandardError $stderrPath `
-            -WindowStyle Hidden `
-            -PassThru
-        $processId = [int]$process.Id
-        [void]$knownProcessIds.Add($processId)
-        # Assign cargo to the job immediately. cargo parses args and reads Cargo.toml before it
-        # ever spawns rustc, so the assignment lands before any child exists; every child
-        # thereafter is born inside the job and cannot escape it.
-        if (-not [LitdGate.JobNative]::AssignProcessToJobObject($jobHandle, $process.Handle)) {
-            $errorCode = "TEST_GATE_JOB_ASSIGN_FAILED"
-            throw "$($errorCode): AssignProcessToJobObject win32=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
+    # The cache cargo will actually READ, which is what recovery must clear (#1536).
+    $effectiveTargetDir = Resolve-LitdCargoTargetDir -RepoRoot $repoRoot -TargetDir $targetDir
+
+    # #1536: run cargo, and if -- and ONLY if -- it dies with the rustc stale-incremental-work-product
+    # link signature (an undefined symbol carrying an LLVM `.llvm.<n>` ThinLTO discriminator), clear
+    # the implicated crate's incremental cache and retry EXACTLY once. Any other failure -- a real
+    # compile error, a real link error, a failing test -- falls through to the normal red on the
+    # first attempt, untouched. See IncrementalCacheRecovery.ps1 for the full mechanism.
+    for ($attempt = 1; $attempt -le $maxCargoAttempts; $attempt++) {
+        if ($attempt -gt 1) {
+            $stdoutPath = Join-Path $reportRoot ("test-rust-package-{0}-{1}.attempt{2}.stdout.log" -f $reportPackage, $timestamp, $attempt)
+            $stderrPath = Join-Path $reportRoot ("test-rust-package-{0}-{1}.attempt{2}.stderr.log" -f $reportPackage, $timestamp, $attempt)
         }
-        Write-Host "TEST_GATE_PROCESS_STARTED pid=$processId job=assigned"
-    } catch {
+        Write-Host "TEST_GATE_LOGS attempt=$attempt stdout=$stdoutPath stderr=$stderrPath"
+
+        try {
+            $jobHandle = New-KillOnCloseJob
+            $testStopwatch.Restart()
+            $process = Start-Process `
+                -FilePath "cargo" `
+                -ArgumentList $argumentLine `
+                -WorkingDirectory $repoRoot `
+                -RedirectStandardOutput $stdoutPath `
+                -RedirectStandardError $stderrPath `
+                -WindowStyle Hidden `
+                -PassThru
+            $processId = [int]$process.Id
+            [void]$knownProcessIds.Add($processId)
+            # Assign cargo to the job immediately. cargo parses args and reads Cargo.toml before it
+            # ever spawns rustc, so the assignment lands before any child exists; every child
+            # thereafter is born inside the job and cannot escape it.
+            if (-not [LitdGate.JobNative]::AssignProcessToJobObject($jobHandle, $process.Handle)) {
+                $errorCode = "TEST_GATE_JOB_ASSIGN_FAILED"
+                throw "$($errorCode): AssignProcessToJobObject win32=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
+            }
+            Write-Host "TEST_GATE_PROCESS_STARTED pid=$processId job=assigned attempt=$attempt"
+        } catch {
+            if ($testStopwatch.IsRunning) {
+                $testStopwatch.Stop()
+            }
+            if (-not $errorCode) { $errorCode = "TEST_GATE_CARGO_LAUNCH_FAILED" }
+            throw "$($errorCode): $($_.Exception.Message)"
+        }
+
+        # Single blocking wait -- no polling. WaitForExit returns false on timeout.
+        $completed = $process.WaitForExit([int]([Math]::Min([long]$TestTimeoutSeconds * 1000, [int]::MaxValue)))
+        if (-not $completed) {
+            $timedOut = $true
+            $errorCode = "TEST_GATE_CARGO_TIMEOUT"
+            # One-shot snapshot of the surviving tree for the report, THEN kill the whole job atomically.
+            $processTreeBeforeStop = @(Get-TrackedProcessTree -RootIds @($processId) -KnownIds $knownProcessIds)
+            if (-not [LitdGate.JobNative]::TerminateJobObject($jobHandle, 1)) {
+                $processStopErrors = @([pscustomobject]@{ error = "TerminateJobObject win32=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())" })
+            }
+            $process.WaitForExit(5000) | Out-Null
+            Start-Sleep -Milliseconds 500
+            $processTreeAfterStop = @(Get-TrackedProcessTree -RootIds @($processId) -KnownIds $knownProcessIds)
+            if ($testStopwatch.IsRunning) {
+                $testStopwatch.Stop()
+            }
+            # This kill is an INTERRUPTED cargo -- the exact trigger of rust-lang/rust#81280. Say so,
+            # loudly, so the causal chain is legible if the NEXT run of this tree links badly. We do
+            # not pre-emptively wipe the cache here: the interruption only MIGHT have half-written a
+            # work product, and the detector above repairs the actual damage surgically (one crate)
+            # on the next run at zero cost when there is none. A blanket wipe would tax every crate
+            # in this shared warm tree for a maybe.
+            Write-Host "TEST_GATE_CARGO_INTERRUPTED pid=$processId target_dir=$effectiveTargetDir reason=timeout note=interrupted-cargo-can-leave-a-stale-incremental-work-product-rust-lang/rust#81280"
+            if ($processTreeAfterStop.Count -gt 0) {
+                $errorCode = "TEST_GATE_CARGO_TIMEOUT_CLEANUP_FAILED"
+                throw "$($errorCode): timeout after ${TestTimeoutSeconds}s; remaining_processes=$($processTreeAfterStop.Count) report=$reportPath"
+            }
+            throw "$($errorCode): timeout after ${TestTimeoutSeconds}s; stopped_processes=$($processTreeBeforeStop.Count) report=$reportPath"
+        }
+
+        $process.Refresh()
+        $exitCode = $process.ExitCode
         if ($testStopwatch.IsRunning) {
             $testStopwatch.Stop()
         }
-        if (-not $errorCode) { $errorCode = "TEST_GATE_CARGO_LAUNCH_FAILED" }
-        throw "$($errorCode): $($_.Exception.Message)"
-    }
+        if ($jobHandle -ne [IntPtr]::Zero) {
+            [LitdGate.JobNative]::CloseHandle($jobHandle) | Out-Null
+            $jobHandle = [IntPtr]::Zero
+        }
+        [void]$attempts.Add([pscustomobject]@{
+                attempt = $attempt
+                exit_code = $exitCode
+                elapsed_ms = $testStopwatch.ElapsedMilliseconds
+                stdout_path = $stdoutPath
+                stderr_path = $stderrPath
+            })
 
-    # Single blocking wait — no polling. WaitForExit returns false on timeout.
-    $completed = $process.WaitForExit([int]([Math]::Min([long]$TestTimeoutSeconds * 1000, [int]::MaxValue)))
-    if (-not $completed) {
-        $timedOut = $true
-        $errorCode = "TEST_GATE_CARGO_TIMEOUT"
-        # One-shot snapshot of the surviving tree for the report, THEN kill the whole job atomically.
-        $processTreeBeforeStop = @(Get-TrackedProcessTree -RootIds @($processId) -KnownIds $knownProcessIds)
-        if (-not [LitdGate.JobNative]::TerminateJobObject($jobHandle, 1)) {
-            $processStopErrors = @([pscustomobject]@{ error = "TerminateJobObject win32=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())" })
+        if ($exitCode -eq 0) {
+            break
         }
-        $process.WaitForExit(5000) | Out-Null
-        Start-Sleep -Milliseconds 500
-        $processTreeAfterStop = @(Get-TrackedProcessTree -RootIds @($processId) -KnownIds $knownProcessIds)
-        if ($testStopwatch.IsRunning) {
-            $testStopwatch.Stop()
-        }
-        if ($processTreeAfterStop.Count -gt 0) {
-            $errorCode = "TEST_GATE_CARGO_TIMEOUT_CLEANUP_FAILED"
-            throw "$($errorCode): timeout after ${TestTimeoutSeconds}s; remaining_processes=$($processTreeAfterStop.Count) report=$reportPath"
-        }
-        throw "$($errorCode): timeout after ${TestTimeoutSeconds}s; stopped_processes=$($processTreeBeforeStop.Count) report=$reportPath"
-    }
 
-    $process.Refresh()
-    $exitCode = $process.ExitCode
-    if ($testStopwatch.IsRunning) {
-        $testStopwatch.Stop()
+        $corruption = Get-LitdIncrementalCorruption -Paths @($stderrPath, $stdoutPath) -Package $Package
+        if (-not $corruption) {
+            # A genuine failure. Unchanged behaviour: red on the first attempt, no retry, no clear.
+            $errorCode = "TEST_GATE_CARGO_FAILED"
+            Write-TestGateReport -Status "failed" -ExitCode $exitCode -ErrorCode $errorCode -ErrorMessage "cargo exited with $exitCode"
+            throw "TEST_GATE_FAILED: exit_code=$exitCode report=$reportPath"
+        }
+
+        $symbolList = ($corruption.symbols -join ",")
+        $crateList = ($corruption.crates -join ",")
+        Write-Host "INCREMENTAL_CACHE_CORRUPTION_DETECTED attempt=$attempt package=$Package crates=$crateList matches=$($corruption.match_count) symbols=$symbolList"
+        foreach ($line in $corruption.matched_lines) {
+            Write-Host "INCREMENTAL_CACHE_CORRUPTION_EVIDENCE $line"
+        }
+
+        if ($attempt -ge $maxCargoAttempts) {
+            # RECURRENCE. The cache was already cleared once this run and the SAME corruption came
+            # straight back. That is not a stale artifact -- the cache was empty. It is a real bug:
+            # a genuinely broken source tree, a miscompiling toolchain, a failing disk, or another
+            # process writing into this target tree underneath us. Retrying again would only spin
+            # and normalize it, so go RED and hand over the whole diagnostic.
+            $errorCode = "TEST_GATE_INCREMENTAL_CACHE_CORRUPTION_RECURRED"
+            $recurrenceMessage = (
+                "the rustc stale-incremental link signature (undefined symbol with an LLVM " +
+                ".llvm.<n> ThinLTO discriminator) RECURRED after the incremental cache for " +
+                "crate(s) $crateList was already cleared once this run. An empty cache cannot " +
+                "produce a stale work product, so this is NOT the recoverable #1536 corruption: " +
+                "treat it as a real defect. symbols=$symbolList"
+            )
+            Write-TestGateReport -Status "failed" -ExitCode $exitCode -ErrorCode $errorCode -ErrorMessage $recurrenceMessage
+            Write-Host ""
+            Write-Host "INCREMENTAL_CACHE_CORRUPTION_RECURRED package=$Package crates=$crateList cleared_already=1 target_dir=$effectiveTargetDir"
+            Write-Host "  WHAT FAILED : cargo exited $exitCode with the stale-work-product link signature TWICE in one run."
+            Write-Host "                Attempt 1 hit it, the gate cleared incremental\<crate>-* for $crateList, and attempt 2 hit it AGAIN"
+            Write-Host "                against a cache that was empty. The cache is therefore NOT the cause."
+            Write-Host "  HOW TO FIX  : this is a real bug, not a flake. In order:"
+            Write-Host "                1. Confirm the tree is clean       : git status --short"
+            Write-Host "                2. Confirm no other process is writing into the target tree:"
+            Write-Host "                   Get-CimInstance Win32_Process | Where-Object { `$_.CommandLine -like '*$effectiveTargetDir*' }"
+            Write-Host "                3. Full cold rebuild of THIS tree  : cargo clean --target-dir $effectiveTargetDir; then re-run this gate"
+            Write-Host "                4. Still red after a cold build    => a genuine source/toolchain defect. Do NOT clear caches again."
+            Write-Host "  EVIDENCE    : attempt1=$(($attempts | Where-Object { $_.attempt -eq 1 }).stderr_path)"
+            Write-Host "                attempt2=$stderrPath"
+            Write-Host "                report=$reportPath"
+            Write-Host ""
+            throw "$($errorCode): exit_code=$exitCode crates=$crateList report=$reportPath"
+        }
+
+        # First occurrence: surgical clear of ONLY the implicated crates, then exactly one retry.
+        $cleared = @(Clear-LitdIncrementalCache -TargetDir $effectiveTargetDir -Crates $corruption.crates)
+        $clearedBytes = [long](($cleared | Measure-Object -Property bytes -Sum).Sum)
+        $failedClears = @($cleared | Where-Object { -not $_.removed })
+        foreach ($entry in $cleared) {
+            Write-Host ("INCREMENTAL_CACHE_CORRUPTION_RECOVERED crate={0} cleared={1} bytes={2} removed={3} exists_after={4}" -f `
+                    $entry.crate, $entry.path, $entry.bytes, $entry.removed, $entry.exists_after)
+        }
+        if ($cleared.Count -eq 0) {
+            # Nothing to clear means the cache is not what is broken -- do not burn a retry pretending
+            # otherwise. Fail now with the real error rather than manufacturing a green on attempt 2.
+            $errorCode = "TEST_GATE_INCREMENTAL_CACHE_NOT_FOUND"
+            Write-TestGateReport -Status "failed" -ExitCode $exitCode -ErrorCode $errorCode -ErrorMessage "the stale-incremental link signature was detected (crates=$crateList) but NO incremental cache directory exists under $effectiveTargetDir to clear, so the cache cannot be the cause; treat this as a real link error. symbols=$symbolList"
+            throw "$($errorCode): crates=$crateList target_dir=$effectiveTargetDir report=$reportPath"
+        }
+        if ($failedClears.Count -gt 0) {
+            $errorCode = "TEST_GATE_INCREMENTAL_CACHE_CLEAR_FAILED"
+            $stuck = (($failedClears | ForEach-Object { $_.path }) -join ";")
+            Write-TestGateReport -Status "failed" -ExitCode $exitCode -ErrorCode $errorCode -ErrorMessage "could not remove incremental cache dir(s): $stuck -- a retry would just re-read the same stale work product. Close any process holding these files (cargo/rustc/antivirus) and re-run."
+            throw "$($errorCode): stuck=$stuck report=$reportPath"
+        }
+
+        $incrementalRecovery = [pscustomobject]@{
+            detected_on_attempt = $attempt
+            package = $Package
+            crates = @($corruption.crates)
+            symbols = @($corruption.symbols)
+            match_count = $corruption.match_count
+            matched_lines = @($corruption.matched_lines)
+            target_dir = $effectiveTargetDir
+            cleared = @($cleared)
+            cleared_bytes = $clearedBytes
+            cleared_dir_count = $cleared.Count
+            upstream_issue = "rust-lang/rust#81280"
+            recovered_at_utc = ([DateTimeOffset]::UtcNow).ToString("O")
+        }
+        $ledgerPath = Write-LitdIncrementalCorruptionLedger -FsvRoot $reportRoot -Record $incrementalRecovery
+        Write-Host "INCREMENTAL_CACHE_CORRUPTION_LEDGER path=$ledgerPath"
+        Write-Host "INCREMENTAL_CACHE_CORRUPTION_RETRY package=$Package crates=$crateList cleared_dirs=$($cleared.Count) cleared_bytes=$clearedBytes next_attempt=$($attempt + 1) of=$maxCargoAttempts"
     }
 
     if ($exitCode -ne 0) {
+        # Defensive: the loop only exits on success, a throw, or exhausting attempts. Never green here.
         $errorCode = "TEST_GATE_CARGO_FAILED"
         Write-TestGateReport -Status "failed" -ExitCode $exitCode -ErrorCode $errorCode -ErrorMessage "cargo exited with $exitCode"
         throw "TEST_GATE_FAILED: exit_code=$exitCode report=$reportPath"
+    }
+    if ($incrementalRecovery) {
+        # The build is green, but it was green only BECAUSE we repaired a corrupt cache. Never let
+        # that pass as a routine green -- the recovery must be as visible as a failure would have been.
+        Write-Host "TEST_GATE_INCREMENTAL_CACHE_RECOVERY_SUMMARY package=$Package crates=$(($incrementalRecovery.crates) -join ',') cleared_dirs=$($incrementalRecovery.cleared_dir_count) cleared_bytes=$($incrementalRecovery.cleared_bytes) upstream=rust-lang/rust#81280 outcome=recovered-and-green"
     }
     if ($Examples -and $Examples.Count -gt 0) {
         # FSV examples are declared `harness = false`, so `cargo test --example` runs each
@@ -478,12 +630,12 @@ try {
         [LitdGate.JobNative]::CloseHandle($jobHandle) | Out-Null
         $jobHandle = [IntPtr]::Zero
     }
-    # RETAIN the target tree — it is a stable, shared, warm incremental build cache, NOT
+    # RETAIN the target tree -- it is a stable, shared, warm incremental build cache, NOT
     # per-run scratch. Wiping it on exit (as the gate did through #1498) forced a full cold
     # rebuild of wgpu + naga + rapier + 40+ Calyx crates at O3 on EVERY run; keeping it lets
     # cargo fingerprint-skip the unchanged 95% of the graph so the next run is incremental.
     # Disk is bounded out-of-band by scripts/prune-build-artifacts.ps1 (cargo-sweep --maxsize),
-    # which is the correct layer for build-cache hygiene — not the hot path. Recording the
+    # which is the correct layer for build-cache hygiene -- not the hot path. Recording the
     # retained cache status is a cheap Test-Path; it never fails a gate whose tests passed.
     if ($acquired -and $targetDir) {
         try {
