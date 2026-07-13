@@ -3447,6 +3447,7 @@ dependencies = [
  "kira",
  "litd-hash",
  "mint",
+ "naga",
  "pollster",
  "rapier3d",
  "rayon",

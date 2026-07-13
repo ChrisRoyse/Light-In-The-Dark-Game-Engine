@@ -22,12 +22,18 @@ cuda = ["calyx-forge/cuda"]
 # litd-editor. Keeping the transport out of the default graph makes "the engine cannot call a
 # model from inside a sim tick" a compile-time fact rather than a code-review convention. Only
 # the FSV example — which must call the REAL provider — ever links it.
-fsv = ["dep:calyx-agent"]
+#
+# `fsv` also pulls in `naga` (wgpu's shader frontend, already in the tree via wgpu) so the
+# CDLOD terrain FSV (#1739) can PARSE + VALIDATE `cdlod_morph.wgsl` headlessly -- a broken
+# shader fails the example. naga is optional + fsv-only so the routine engine build never
+# links a shader compiler it does not need.
+fsv = ["dep:calyx-agent", "dep:naga"]
 
 [dependencies]
 bytemuck.workspace = true
 bincode.workspace = true
 calyx-agent = { path = "../../Calyx/crates/calyx-agent", optional = true }
+naga = { version = "27", optional = true }
 calyx-anneal = { path = "../../Calyx/crates/calyx-anneal" }
 calyx-assay = { path = "../../Calyx/crates/calyx-assay" }
 calyx-aster = { path = "../../Calyx/crates/calyx-aster" }
@@ -142,6 +148,12 @@ harness = false
 [[example]]
 name = "issue1482_procgen_fsv"
 path = "examples/issue1482_procgen_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1739_cdlod_terrain_fsv"
+path = "examples/issue1739_cdlod_terrain_fsv.rs"
 required-features = ["fsv"]
 harness = false
 

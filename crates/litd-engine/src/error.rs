@@ -513,10 +513,8 @@ pub enum EngineError {
 
     #[error("procedural geometry field {field} is invalid: {reason}")]
     ProcGenInvalidConfig { field: String, reason: String },
-
     #[error("procedural geometry persistence operation '{op}' failed: {reason}")]
     ProcGenPersistenceFailed { op: String, reason: String },
-
     #[error(
         "procedural geometry source-of-truth readback mismatch for {field}: expected {expected}, actual {actual}"
     )]
@@ -525,6 +523,8 @@ pub enum EngineError {
         expected: String,
         actual: String,
     },
+    #[error("terrain runtime field {field} is invalid: {reason}")]
+    TerrainRuntimeInvalidConfig { field: String, reason: String },
 }
 
 #[cfg(test)]

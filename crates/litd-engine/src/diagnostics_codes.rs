@@ -146,6 +146,7 @@ impl EngineError {
             Self::ProcGenInvalidConfig { .. } => "LITD-PROCGEN-INVALID-CONFIG",
             Self::ProcGenPersistenceFailed { .. } => "LITD-PROCGEN-PERSISTENCE-FAILED",
             Self::ProcGenReadbackMismatch { .. } => "LITD-PROCGEN-READBACK-MISMATCH",
+            Self::TerrainRuntimeInvalidConfig { .. } => "LITD-TERRAIN-RUNTIME-INVALID-CONFIG",
         }
     }
 }

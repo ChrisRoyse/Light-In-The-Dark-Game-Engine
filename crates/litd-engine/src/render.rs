@@ -36,6 +36,9 @@ pub mod skinning;
 pub mod sprite_billboard;
 pub mod stylized;
 mod surface_info;
+// CDLOD/quadtree GPU-driven terrain runtime (#1739): per-frame LOD selection,
+// geomorphing, chunked-clipmap streaming with coarse fallback, splat hooks.
+pub mod terrain;
 pub mod text_shaping;
 pub mod two_d;
 mod two_d_image;

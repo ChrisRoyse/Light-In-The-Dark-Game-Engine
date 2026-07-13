@@ -347,6 +347,9 @@ impl EngineError {
             Self::ProcGenReadbackMismatch { .. } => {
                 "The frozen mesh bytes on disk no longer match their content hash; regenerate the mesh and re-store it, then read it back by hash to reconcile the digests."
             }
+            Self::TerrainRuntimeInvalidConfig { .. } => {
+                "Fix the terrain runtime config: use a power-of-two leaf count, a grid_dim >= 2, a positive lod0 range, a morph_start_ratio in [0,1), and a heightfield whose (size-1) is divisible by the leaf count before selecting a frame."
+            }
         }
     }
 }
