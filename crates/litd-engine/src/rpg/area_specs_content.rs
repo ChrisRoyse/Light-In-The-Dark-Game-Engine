@@ -44,6 +44,8 @@ pub fn area_spec_content_records(spec: &AreaSpec) -> Result<Vec<EngineContentRec
             "repop": spec.repop,
             "recall": spec.recall,
             "visual": spec.visual,
+            "variant_of_area_id": spec.variant_of_area_id,
+            "variant_label": spec.variant_label,
             "implementation_notes": spec.implementation_notes,
             "room_count": readback.room_count,
             "connection_count": readback.connection_count,

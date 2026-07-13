@@ -510,6 +510,21 @@ pub enum EngineError {
 
     #[error("VFX effect field {field} is invalid: {reason}")]
     VfxInvalidConfig { field: String, reason: String },
+
+    #[error("procedural geometry field {field} is invalid: {reason}")]
+    ProcGenInvalidConfig { field: String, reason: String },
+
+    #[error("procedural geometry persistence operation '{op}' failed: {reason}")]
+    ProcGenPersistenceFailed { op: String, reason: String },
+
+    #[error(
+        "procedural geometry source-of-truth readback mismatch for {field}: expected {expected}, actual {actual}"
+    )]
+    ProcGenReadbackMismatch {
+        field: String,
+        expected: String,
+        actual: String,
+    },
 }
 
 #[cfg(test)]
