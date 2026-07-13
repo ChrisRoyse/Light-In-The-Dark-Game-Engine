@@ -338,6 +338,15 @@ mod rpg_infernal_zones_test_fixture;
 #[path = "rpg/infernal_zones_tests.rs"]
 mod rpg_infernal_zones_tests;
 #[cfg(test)]
+#[path = "rpg/item_flags_materials_tests.rs"]
+mod rpg_item_flags_materials_tests;
+#[cfg(test)]
+#[path = "rpg/item_limited_test_fixture.rs"]
+mod rpg_item_limited_test_fixture;
+#[cfg(test)]
+#[path = "rpg/item_limited_tests.rs"]
+mod rpg_item_limited_tests;
+#[cfg(test)]
 #[path = "rpg/item_specs_taxonomy_tests.rs"]
 mod rpg_item_specs_taxonomy_tests;
 #[cfg(test)]

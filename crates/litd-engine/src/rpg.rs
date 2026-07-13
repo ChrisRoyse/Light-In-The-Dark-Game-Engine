@@ -164,8 +164,16 @@ mod infernal_zones_content;
 mod infernal_zones_types;
 #[path = "rpg/item_affects.rs"]
 mod item_affects;
+#[path = "rpg/item_flags.rs"]
+mod item_flags;
 #[path = "rpg/item_kinds.rs"]
 mod item_kinds;
+#[path = "rpg/item_limited.rs"]
+mod item_limited;
+#[path = "rpg/item_limited_content.rs"]
+mod item_limited_content;
+#[path = "rpg/item_materials.rs"]
+mod item_materials;
 #[path = "rpg/item_specs.rs"]
 mod item_specs;
 #[path = "rpg/item_specs_content.rs"]
@@ -337,7 +345,11 @@ pub use infernal_zones::*;
 pub use infernal_zones_content::*;
 pub use infernal_zones_types::*;
 pub use item_affects::*;
+pub use item_flags::*;
 pub use item_kinds::*;
+pub use item_limited::*;
+pub use item_limited_content::*;
+pub use item_materials::*;
 pub use item_specs::*;
 pub use item_specs_content::*;
 pub use item_specs_types::*;

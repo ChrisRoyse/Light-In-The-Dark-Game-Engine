@@ -15,7 +15,9 @@ use litd_hash::sha256_hex;
 use crate::EngineError;
 
 use super::item_affects::validate_item_affects;
+use super::item_flags::validate_item_flags;
 use super::item_kinds::{ItemKind, validate_item_kind_payload};
+use super::item_materials::validate_item_material;
 use super::item_specs_types::*;
 use super::item_weapons::validate_weapon_profile;
 use super::item_wear_slots::{WearSlot, validate_wear_gating};
@@ -82,8 +84,11 @@ pub fn validate_item_spec(spec: &ItemSpec) -> Result<(), EngineError> {
     if spec.weight.ounces > 15 {
         return invalid("weight.ounces", "must be inside 0..=15 (16 oz per pound)");
     }
-    validate_token("material", &spec.material)?;
-    validate_flags(&spec.flags)?;
+    // Material (#1685): must be in the closed CF itemsearch vocabulary.
+    validate_item_material("material", &spec.material)?;
+    // Flags (#1685): resolved to the typed CF flag vocabulary, failing loud on
+    // any unknown flag, duplicate, or contradictory gate combination.
+    validate_item_flags("flags", &spec.flags)?;
 
     // Wear-slot + racial-gating form check (#1683).
     validate_wear_gating(&spec.wear)?;
@@ -152,17 +157,6 @@ fn validate_kind_cross_fields(spec: &ItemSpec) -> Result<(), EngineError> {
     // The payload's own kind tag and the ItemKindPayload discriminant always
     // agree by construction; this asserts the invariant for defence in depth.
     debug_assert_eq!(spec.kind_payload.kind(), kind);
-    Ok(())
-}
-
-fn validate_flags(flags: &[String]) -> Result<(), EngineError> {
-    let mut seen = BTreeSet::new();
-    for flag in flags {
-        validate_token("flags", flag)?;
-        if !seen.insert(flag.as_str()) {
-            return invalid("flags", format!("duplicate flag {flag}"));
-        }
-    }
     Ok(())
 }
 
