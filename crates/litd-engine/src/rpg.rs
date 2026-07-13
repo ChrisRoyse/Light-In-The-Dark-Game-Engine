@@ -38,6 +38,14 @@ mod area_specs;
 mod area_specs_content;
 #[path = "rpg/area_specs_types.rs"]
 mod area_specs_types;
+#[path = "rpg/area_terrain_acoustics.rs"]
+mod area_terrain_acoustics;
+#[path = "rpg/area_terrain_acoustics_content.rs"]
+mod area_terrain_acoustics_content;
+#[path = "rpg/area_terrain_acoustics_table.rs"]
+mod area_terrain_acoustics_table;
+#[path = "rpg/area_terrain_acoustics_types.rs"]
+mod area_terrain_acoustics_types;
 #[path = "rpg/attributes.rs"]
 mod attributes;
 #[path = "rpg/attributes_content.rs"]
@@ -268,6 +276,9 @@ pub use area_registry::*;
 pub use area_specs::*;
 pub use area_specs_content::*;
 pub use area_specs_types::*;
+pub use area_terrain_acoustics::*;
+pub use area_terrain_acoustics_content::*;
+pub use area_terrain_acoustics_types::*;
 pub use attributes::*;
 pub use attributes_content::*;
 pub use attributes_types::*;
