@@ -185,6 +185,9 @@ mod rpg_advancement_tests;
 #[path = "rpg/area_registry_corpus_tests.rs"]
 mod rpg_area_registry_corpus_tests;
 #[cfg(test)]
+#[path = "rpg/area_reset_repop_corpus_tests.rs"]
+mod rpg_area_reset_repop_corpus_tests;
+#[cfg(test)]
 #[path = "rpg/area_specs_galadon_satellites.rs"]
 mod rpg_area_specs_galadon_satellites;
 #[cfg(test)]

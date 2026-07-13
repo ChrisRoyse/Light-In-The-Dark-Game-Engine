@@ -32,6 +32,14 @@ mod advancement_types;
 mod advancement_validate;
 #[path = "rpg/area_registry.rs"]
 mod area_registry;
+#[path = "rpg/area_reset_repop.rs"]
+mod area_reset_repop;
+#[path = "rpg/area_reset_repop_content.rs"]
+mod area_reset_repop_content;
+#[path = "rpg/area_reset_repop_table.rs"]
+mod area_reset_repop_table;
+#[path = "rpg/area_reset_repop_types.rs"]
+mod area_reset_repop_types;
 #[path = "rpg/area_specs.rs"]
 mod area_specs;
 #[path = "rpg/area_specs_content.rs"]
@@ -299,6 +307,9 @@ pub use advancement::*;
 pub use advancement_content::*;
 pub use advancement_types::*;
 pub use area_registry::*;
+pub use area_reset_repop::*;
+pub use area_reset_repop_content::*;
+pub use area_reset_repop_types::*;
 pub use area_specs::*;
 pub use area_specs_content::*;
 pub use area_specs_types::*;
