@@ -11,6 +11,8 @@
 extern crate self as litd_engine;
 
 pub mod agent_response;
+pub mod agent_response_corpus;
+mod agent_response_corpus_support;
 pub mod agent_response_gate;
 mod agent_response_gate_support;
 mod agent_response_gate_types;
@@ -96,6 +98,8 @@ pub mod fsv_deadline;
 pub mod fsv_quality_harness;
 pub mod test_temp;
 
+#[cfg(test)]
+mod agent_response_corpus_tests;
 #[cfg(test)]
 mod agent_response_gate_tests;
 #[cfg(test)]
