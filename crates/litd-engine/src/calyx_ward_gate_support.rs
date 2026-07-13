@@ -95,6 +95,50 @@ pub(crate) fn evaluate_ward_similarity(
     Ok(EngineWardSimilarity { verdict })
 }
 
+/// Per-slot calibration scores for the degenerate-calibration separation guard (#1552).
+///
+/// For each Ward slot, returns `(slot, good_leave_one_out, bad)` where:
+/// * `good_leave_one_out` — each trusted vector's best cosine against the OTHER trusted vectors
+///   (self excluded). This reflects the corpus's genuine intra-distribution variety, NOT the
+///   trivial self-match of 1.0 that `good_scores()` (used only for FAR/FRR reporting) produces.
+///   Using the self-match would hide the #1548 degeneracy: near-duplicate negatives that score as
+///   high as a real paraphrase look fine next to a corpus whose "good" scores are all 1.0.
+/// * `bad` — each OOD text's best cosine against the trusted set.
+///
+/// Feeding these to `calyx_ward::assess_separation` catches a corpus whose negatives sit inside the
+/// in-distribution spread before a useless tau is ever calibrated.
+pub(crate) fn slot_separation_scores(
+    trusted_texts: &[String],
+    ood_texts: &[String],
+) -> Vec<(u16, Vec<f32>, Vec<f32>)> {
+    let trusted_vectors = trusted_vectors(trusted_texts);
+    ward_slots()
+        .into_iter()
+        .map(|slot| {
+            let vectors = &trusted_vectors[&slot];
+            let good_loo = vectors
+                .iter()
+                .enumerate()
+                .map(|(index, vector)| {
+                    best_cosine(
+                        vector,
+                        vectors
+                            .iter()
+                            .enumerate()
+                            .filter(|(other, _)| *other != index)
+                            .map(|(_, candidate)| candidate),
+                    )
+                })
+                .collect::<Vec<_>>();
+            let bad = ood_texts
+                .iter()
+                .map(|text| best_cosine(&text_vector(text, slot), vectors.iter()))
+                .collect::<Vec<_>>();
+            (slot.get(), good_loo, bad)
+        })
+        .collect()
+}
+
 pub(crate) fn token_set(text: &str) -> BTreeSet<String> {
     text.split(|ch: char| !ch.is_ascii_alphanumeric())
         .map(|term| term.trim().to_ascii_lowercase())

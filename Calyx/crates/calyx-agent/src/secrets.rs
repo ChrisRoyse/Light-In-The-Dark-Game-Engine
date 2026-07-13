@@ -301,6 +301,25 @@ fn sha256_prefix(value: &str, len: usize) -> String {
 }
 
 #[cfg(test)]
+impl AgentSecrets {
+    /// Test-only: bind a synthetic bearer key to a loopback listener origin, bypassing the
+    /// production https-origin requirement.
+    ///
+    /// This exists solely so the REAL transport HTTP path can be exercised end-to-end against a
+    /// local `TcpListener` serving captured provider JSON (see `transport_http_tests`). It is
+    /// `#[cfg(test)]`, so it is NEVER compiled into a release build and cannot become a runtime
+    /// escape hatch. It constructs the struct directly rather than relaxing
+    /// [`validate_base_url`], so the production origin contract is untouched.
+    pub(crate) fn for_local_listener(base_url: impl Into<String>) -> Self {
+        Self {
+            source: InfisicalSource::gameeditor(),
+            api_key: Zeroizing::new("sk-localtestkey00000000000000000000".to_string()),
+            base_url: base_url.into(),
+        }
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

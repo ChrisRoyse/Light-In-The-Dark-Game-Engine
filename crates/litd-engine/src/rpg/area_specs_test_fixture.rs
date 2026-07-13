@@ -176,6 +176,8 @@ pub fn galadon_area_spec() -> AreaSpec {
                 iconography from the source MUD."
                 .to_string(),
         },
+        variant_of_area_id: None,
+        variant_label: None,
         implementation_notes: vec![
             "Topology is discoverable, not an omniscient minimap (#944): sewer descent is Hidden, \
                 Goblin Village is a ConcealedTrail."

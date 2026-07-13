@@ -26,7 +26,7 @@ pub(crate) fn fire_giant_race_spec() -> RaceSpec {
         vulnerabilities: vec![RaceResistanceProfile { resistance_id: "cold".to_string(), amount: 25 }],
         innate_abilities: vec![RaceInnateAbility { ability_id: "lavawalk".to_string(), display_name: "Lavawalk".to_string(), description: "Walks unharmed across lava and molten stone.".to_string() }],
         vision: RaceVision { infravision: false, infravision_tiles: 0 },
-        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.warrior".to_string(), "class.anti_paladin".to_string(), "class.shaman".to_string(), "class.ranger".to_string()] },
+        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.ashen_warrior".to_string(), "class.blackoath_knight".to_string(), "class.scourge_priest".to_string(), "class.thornwarden".to_string()] },
         experience_penalty_percent: 500,
         hometowns: vec![home("origin.fire_giant.volcano_hold", "Emberdeep Hold", "The deep volcano halls of the fire giants")],
         visual: RaceVisualContract {
@@ -66,7 +66,7 @@ pub(crate) fn frost_giant_race_spec() -> RaceSpec {
         vulnerabilities: vec![RaceResistanceProfile { resistance_id: "fire".to_string(), amount: 25 }],
         innate_abilities: vec![RaceInnateAbility { ability_id: "frostblade".to_string(), display_name: "Frostblade".to_string(), description: "Sheathes a weapon in killing frost.".to_string() }],
         vision: RaceVision { infravision: false, infravision_tiles: 0 },
-        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.warrior".to_string(), "class.shaman".to_string(), "class.ranger".to_string()] },
+        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.ashen_warrior".to_string(), "class.scourge_priest".to_string(), "class.thornwarden".to_string()] },
         experience_penalty_percent: 500,
         hometowns: vec![home("origin.frost_giant.frozen_hold", "Rimefast Hold", "The icy caves and frozen mountain-forests of the frost giants")],
         visual: RaceVisualContract {
@@ -103,10 +103,10 @@ pub(crate) fn cloud_giant_race_spec() -> RaceSpec {
         ethos: RaceAccessRule::Any,
         size: RaceSize::Giant,
         resistances: vec![RaceResistanceProfile { resistance_id: "physical".to_string(), amount: 25 }, RaceResistanceProfile { resistance_id: "cold".to_string(), amount: 25 }],
-        vulnerabilities: vec![RaceResistanceProfile { resistance_id: "holy".to_string(), amount: 25 }, RaceResistanceProfile { resistance_id: "disease".to_string(), amount: 25 }],
+        vulnerabilities: vec![RaceResistanceProfile { resistance_id: "holy".to_string(), amount: 25 }, RaceResistanceProfile { resistance_id: "disease".to_string(), amount: 25 }, RaceResistanceProfile { resistance_id: "negative".to_string(), amount: 25 }],
         innate_abilities: vec![RaceInnateAbility { ability_id: "flight".to_string(), display_name: "Flight".to_string(), description: "Takes to the air and flies under its own power.".to_string() }],
         vision: RaceVision { infravision: false, infravision_tiles: 0 },
-        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.warrior".to_string(), "class.ranger".to_string(), "class.healer".to_string(), "class.druid".to_string()] },
+        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.ashen_warrior".to_string(), "class.thornwarden".to_string(), "class.lifewarden".to_string(), "class.wildbinder".to_string()] },
         experience_penalty_percent: 500,
         hometowns: vec![home("origin.cloud_giant.sky_hold", "Skyhold Village", "The high mountain villages of the cloud giants")],
         visual: RaceVisualContract {
@@ -117,7 +117,7 @@ pub(crate) fn cloud_giant_race_spec() -> RaceSpec {
             silhouette: "lofty pale giant, near twelve feet, winged flyer".to_string(),
             material_notes: "Vhael-original cloud-white raiment, sky-pale tones and feather motifs; no copied race iconography.".to_string(),
         },
-        implementation_notes: vec!["CF 'Resistant: Bash, Slash, Pierce, Cold' - the Bash/Slash/Pierce trio maps to the framework 'physical' channel, and Cold maps to the cold channel.".to_string(), "CF 'Vulnerable: Holy, Negative, Disease' - Holy and Disease map to framework channels; 'Negative' has no framework resistance channel and is captured here, left unencoded (blocked on #1631).".to_string(), "CF states 'Resistant' / 'Vulnerable' qualitatively with no numeric magnitude; encodable channels use the framework default magnitude of 25.".to_string(), "CF: an ancient curse forces cloud giants to stay neutral and leaves them god-fearing and vulnerable to holy and negative powers; the Neutral alignment restriction is encoded.".to_string(), "CF grants Bash and Enhanced Damage at 100% (skill grants, not race-spec fields); captured here pending a skill-grant surface.".to_string(), "CF gives no explicit discrete size category; prose is about 12' tall. Giant is the framework tier.".to_string(), "CF lists no infravision for cloud giants; infravision left false.".to_string()],
+        implementation_notes: vec!["CF 'Resistant: Bash, Slash, Pierce, Cold' - the Bash/Slash/Pierce trio maps to the framework 'physical' channel, and Cold maps to the cold channel.".to_string(), "CF 'Vulnerable: Holy, Negative, Disease' - Holy and Disease map to combat channels; 'Negative' is encoded as the 'negative' affinity vulnerability via the #1631 RaceAffinity vocabulary.".to_string(), "CF states 'Resistant' / 'Vulnerable' qualitatively with no numeric magnitude; encodable channels use the framework default magnitude of 25.".to_string(), "CF: an ancient curse forces cloud giants to stay neutral and leaves them god-fearing and vulnerable to holy and negative powers; the Neutral alignment restriction is encoded.".to_string(), "CF grants Bash and Enhanced Damage at 100% (skill grants, not race-spec fields); captured here pending a skill-grant surface.".to_string(), "CF gives no explicit discrete size category; prose is about 12' tall. Giant is the framework tier.".to_string(), "CF lists no infravision for cloud giants; infravision left false.".to_string()],
     }
 }
 

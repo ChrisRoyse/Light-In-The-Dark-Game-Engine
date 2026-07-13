@@ -15,8 +15,8 @@ mod semantics;
 use manifest::is_verified_download_status;
 use manifest::{asset_vault_error, load_manifest_records};
 pub use semantics::{
-    AssetSemanticProfile, AssetVaultSemanticCoverage, AssetVaultSemanticIndex,
-    ISSUE1242_SEMANTIC_STATUS,
+    AssetRoleInput, AssetSemanticProfile, AssetVaultSemanticCoverage, AssetVaultSemanticIndex,
+    ISSUE1242_SEMANTIC_STATUS, ROLE_NAMES, classify_roles, required_role_floors,
 };
 
 static DEFAULT_CATALOG: OnceLock<Result<Arc<AssetVaultCatalog>, String>> = OnceLock::new();

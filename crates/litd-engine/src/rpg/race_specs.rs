@@ -5,7 +5,7 @@ use litd_hash::sha256_hex;
 use crate::EngineError;
 
 use super::{
-    attributes_types::{AttributeScores, DEFAULT_RESISTANCE_IDS, RaceAttributeCaps},
+    attributes_types::{AttributeScores, RaceAttributeCaps},
     race_specs_types::*,
 };
 
@@ -113,14 +113,19 @@ fn validate_access(field: &str, access: &RaceAccessRule) -> Result<(), EngineErr
 }
 
 fn validate_profiles(field: &str, profiles: &[RaceResistanceProfile]) -> Result<(), EngineError> {
-    let allowed = DEFAULT_RESISTANCE_IDS.into_iter().collect::<BTreeSet<_>>();
     let mut seen = BTreeSet::new();
     for profile in profiles {
         validate_token(field, &profile.resistance_id)?;
-        if !allowed.contains(profile.resistance_id.as_str()) {
+        // #1631: the allowed set is the decoupled RaceAffinity vocabulary (combat
+        // channels + CF material/curse/meta affinities), NOT the nine combat
+        // damage channels wired into the derived-stat table.
+        if RaceAffinity::from_id(&profile.resistance_id).is_none() {
             return invalid(
                 field,
-                format!("unknown resistance {}", profile.resistance_id),
+                format!(
+                    "unknown resistance {} (not in the race affinity vocabulary)",
+                    profile.resistance_id
+                ),
             );
         }
         if !seen.insert(profile.resistance_id.as_str()) {

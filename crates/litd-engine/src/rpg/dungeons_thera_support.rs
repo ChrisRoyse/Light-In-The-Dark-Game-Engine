@@ -146,6 +146,8 @@ pub(crate) fn dungeon_spec(input: DungeonSpecInput) -> AreaSpec {
         repop: dungeon_repop(&format!("repop.{}.denizens", input.slug), 24),
         recall: dungeon_recall(),
         visual: dungeon_visual(input.slug, input.silhouette, &material, input.extra_props),
+        variant_of_area_id: None,
+        variant_label: None,
         implementation_notes: input.notes.iter().map(|note| note.to_string()).collect(),
     }
 }

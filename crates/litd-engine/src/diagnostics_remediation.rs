@@ -341,6 +341,15 @@ impl EngineError {
             Self::ConcealmentVfxInvalidConfig { .. } => {
                 "Use a known concealment VFX state, complete tweak parameters, finite values inside each parameter range, and keep the per-state and total render-cost estimates within the min-spec concealment budget."
             }
+            Self::ProcGenInvalidConfig { .. } => {
+                "Fix the procedural geometry spec: use non-zero primitive extents, subdivision counts inside the supported range, at least a 2x2 heightfield with matching sample count, and a positive scatter count with weighted prototypes before generating."
+            }
+            Self::ProcGenPersistenceFailed { .. } => {
+                "Ensure the content-addressed procgen store root is writable and the mesh content hash is canonical before storing or loading a frozen mesh."
+            }
+            Self::ProcGenReadbackMismatch { .. } => {
+                "The frozen mesh bytes on disk no longer match their content hash; regenerate the mesh and re-store it, then read it back by hash to reconcile the digests."
+            }
         }
     }
 }

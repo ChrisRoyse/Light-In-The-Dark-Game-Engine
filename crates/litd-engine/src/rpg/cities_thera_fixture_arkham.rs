@@ -290,6 +290,8 @@ pub(crate) fn arkham_area_spec() -> AreaSpec {
                 iconography from the source MUD."
                 .to_string(),
         },
+        variant_of_area_id: None,
+        variant_label: None,
         implementation_notes: vec![
             "Topology is discoverable, not an omniscient minimap (#944): the mystic guild alley, \
                 the Forgotten Crypts descent, and the ranger practice woods are Hidden/\

@@ -5,11 +5,12 @@
 // regions_thera_fixture_the_past_b.rs. CF-factual: the map carries a separate
 // THE PAST section (TO PAST portal) - the same places, an age earlier. The
 // engine feature this calls for is REGION VARIANTS (same geography, different
-// era/state); the current AreaSpec schema (#987) has no
-// `variant_of_area_id`/era field, so each Past-era place is authored here as
-// its own standalone AreaSpec with the era captured in prose (summary,
-// source_history_label) rather than a structural link. That gap is filed
-// separately (see the batch PR body) rather than worked around locally.
+// era/state). #1725 added `variant_of_area_id`/`variant_label` to the AreaSpec
+// schema: Maethien and Delar-Tol below now carry a STRUCTURAL variant link to
+// their present-day Ruins counterparts (authored by the #1657 dungeons batch),
+// resolved and dangling-checked by the #1704 corpus registry. The remaining
+// Past places whose present-day twin is not yet authored keep the era in prose
+// until that twin lands.
 
 use crate::rpg::{
     AreaKind, AreaSpec, ConnectionDirection, ConnectionDiscovery, GALADON_AREA_ID, RoomConcealment,
@@ -23,6 +24,15 @@ pub(crate) const WAGON_MARKED_ROAD_AREA_ID: &str = "area.thera.past.wagon_marked
 pub(crate) const PAST_GROVE_AREA_ID: &str = "area.thera.past.past_grove";
 pub(crate) const MAETHIEN_PAST_AREA_ID: &str = "area.thera.past.maethien";
 pub(crate) const DELAR_TOL_PAST_AREA_ID: &str = "area.thera.past.delar_tol";
+
+// #1725 region-variant base areas: the present-day counterparts of the two
+// Past-era towns above, authored by the #1657-#1659 dungeons batch
+// (`dungeons_thera_support::{RUINS_OF_MAETHIEN_AREA_ID, RUINS_OF_DELAR_TOL_AREA_ID}`).
+// That batch is a sibling `#[cfg(test)]` module, so its consts are not importable
+// here; the ids are mirrored as literals and the #1704 corpus registry resolves
+// the `variant_of_area_id` link, failing loud on any drift between the two.
+const RUINS_OF_MAETHIEN_PRESENT_AREA_ID: &str = "area.thera.ruins_of_maethien";
+const RUINS_OF_DELAR_TOL_PRESENT_AREA_ID: &str = "area.thera.ruins_of_delar_tol";
 
 pub(crate) fn the_past_a_area_ids() -> [&'static str; 4] {
     [
@@ -201,7 +211,7 @@ pub(crate) fn past_grove_area_spec() -> AreaSpec {
 }
 
 pub(crate) fn maethien_past_area_spec() -> AreaSpec {
-    build_wild_area(AreaBlueprint {
+    let mut spec = build_wild_area(AreaBlueprint {
         area_id: MAETHIEN_PAST_AREA_ID,
         display_name: "Maethien",
         area_kind: AreaKind::Town,
@@ -279,15 +289,19 @@ pub(crate) fn maethien_past_area_spec() -> AreaSpec {
         material_notes: "Original Thera-Maethien Past-era dressing, deliberately distinct from any \
             present-day ruin state; no copied iconography.",
         notes: vec![
-            "Region-variant pairing with the present-day Ruins of Maethien (#1657, a sibling \
-            batch); no structural variant-of link exists in the schema yet, flagged as a shared- \
-            framework gap in the batch PR body.",
+            "Region-variant of the present-day Ruins of Maethien (#1657, a sibling batch). The \
+            #1725 structural variant_of_area_id link (below) makes the pairing queryable; the \
+            #1704 corpus registry resolves it and fails loud on a dangling base.",
         ],
-    })
+    });
+    // #1725: structural region-variant link to the present-day counterpart.
+    spec.variant_of_area_id = Some(RUINS_OF_MAETHIEN_PRESENT_AREA_ID.to_string());
+    spec.variant_label = Some("past".to_string());
+    spec
 }
 
 pub(crate) fn delar_tol_past_area_spec() -> AreaSpec {
-    build_wild_area(AreaBlueprint {
+    let mut spec = build_wild_area(AreaBlueprint {
         area_id: DELAR_TOL_PAST_AREA_ID,
         display_name: "Delar-Tol",
         area_kind: AreaKind::Town,
@@ -363,10 +377,15 @@ pub(crate) fn delar_tol_past_area_spec() -> AreaSpec {
         silhouette: "intact era-earlier walled town with a bustling market",
         material_notes: "Original Thera-Delar-Tol Past-era dressing; no copied iconography.",
         notes: vec![
-            "Region-variant pairing with a present-day Ruins of Delar-Tol (not yet authored by \
-            any batch); flagged alongside the Maethien gap in the batch PR body.",
+            "Region-variant of the present-day Ruins of Delar-Tol (#1657, a sibling batch), linked \
+            structurally via the #1725 variant_of_area_id field (below) and resolved by the #1704 \
+            corpus registry.",
         ],
-    })
+    });
+    // #1725: structural region-variant link to the present-day counterpart.
+    spec.variant_of_area_id = Some(RUINS_OF_DELAR_TOL_PRESENT_AREA_ID.to_string());
+    spec.variant_label = Some("past".to_string());
+    spec
 }
 
 pub(crate) fn all_the_past_a_specs() -> Vec<AreaSpec> {

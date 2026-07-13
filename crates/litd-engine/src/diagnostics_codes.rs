@@ -146,6 +146,9 @@ impl EngineError {
             Self::ConcealmentVfxInvalidConfig { .. } => {
                 "LITD-RENDER-CONCEALMENT-VFX-INVALID-CONFIG"
             }
+            Self::ProcGenInvalidConfig { .. } => "LITD-PROCGEN-INVALID-CONFIG",
+            Self::ProcGenPersistenceFailed { .. } => "LITD-PROCGEN-PERSISTENCE-FAILED",
+            Self::ProcGenReadbackMismatch { .. } => "LITD-PROCGEN-READBACK-MISMATCH",
         }
     }
 }

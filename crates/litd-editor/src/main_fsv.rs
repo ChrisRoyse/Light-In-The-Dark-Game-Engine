@@ -35,6 +35,8 @@ pub struct EditorFsvSnapshot<'a> {
     pub world: &'a EditorWorldRenderEvidence,
 }
 
+// #1485 finding 3: the per-frame snapshot no longer owns the ~25-heap-string
+// `EditorWorldRenderEvidence`; it is rebuilt on demand at snapshot cadence via `borrowed(world)`.
 #[derive(Debug, Clone)]
 pub struct OwnedEditorFsvSnapshot {
     pub info: RendererInfo,
@@ -42,18 +44,17 @@ pub struct OwnedEditorFsvSnapshot {
     pub app_stats: AppFrameStats,
     pub input: InputFsvSnapshot,
     pub shell: EditorShellRuntimeEvidence,
-    pub world: EditorWorldRenderEvidence,
 }
 
 impl OwnedEditorFsvSnapshot {
-    pub fn borrowed(&self) -> EditorFsvSnapshot<'_> {
+    pub fn borrowed<'a>(&'a self, world: &'a EditorWorldRenderEvidence) -> EditorFsvSnapshot<'a> {
         EditorFsvSnapshot {
             info: &self.info,
             render_stats: &self.render_stats,
             app_stats: &self.app_stats,
             input: self.input,
             shell: self.shell.clone(),
-            world: &self.world,
+            world,
         }
     }
 }
