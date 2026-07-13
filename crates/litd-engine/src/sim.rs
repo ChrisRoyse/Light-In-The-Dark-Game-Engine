@@ -92,6 +92,12 @@ impl<const MAX_BODIES: usize> FixedTickSim<MAX_BODIES> {
         self.rng.state()
     }
 
+    /// The next body id the sim will hand out. Needed to snapshot/restore a sim to
+    /// a byte-identical `state_hash` even after despawns left gaps (#850).
+    pub const fn next_body_id(&self) -> u32 {
+        self.next_body_id
+    }
+
     pub fn spawn_body(
         &mut self,
         position: FixedVec3,

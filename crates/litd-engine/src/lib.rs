@@ -91,6 +91,7 @@ pub mod visual_target_acceptance;
 pub mod wasm_script;
 mod wasm_script_runtime;
 mod wasm_script_validation;
+pub mod wc3;
 pub mod what_if_preview;
 
 pub mod fsv_artifacts;

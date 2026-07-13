@@ -832,3 +832,27 @@ name = "vfx_render_workload_fsv"
 path = "examples/vfx_render_workload_fsv.rs"
 required-features = ["fsv"]
 harness = false
+
+[[example]]
+name = "issue851_wc3_groups_fsv"
+path = "examples/issue851_wc3_groups_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue850_wc3_saveload_fsv"
+path = "examples/issue850_wc3_saveload_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue844_wc3_effects_fsv"
+path = "examples/issue844_wc3_effects_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue845_wc3_cinematics_fsv"
+path = "examples/issue845_wc3_cinematics_fsv.rs"
+required-features = ["fsv"]
+harness = false
