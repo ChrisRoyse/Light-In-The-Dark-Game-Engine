@@ -44,6 +44,10 @@ pub enum EngineCalyxRecordKind {
     AssetPipelineLedger,
     EditorIntelligenceLedger,
     ObservabilityLedger,
+    /// An authored Ward response corpus (#1552): the trusted narrations and calibration OOD texts
+    /// for one world/agent-archetype, derived from ingested content, persisted with provenance and
+    /// a self-hash so the Ward response policy is sourced from a readable store, not example code.
+    WardResponseCorpus,
 }
 
 impl EngineCalyxRecordKind {
@@ -65,6 +69,7 @@ impl EngineCalyxRecordKind {
             Self::AssetPipelineLedger => "asset_pipeline_ledger",
             Self::EditorIntelligenceLedger => "editor_intelligence_ledger",
             Self::ObservabilityLedger => "observability_ledger",
+            Self::WardResponseCorpus => "ward_response_corpus",
         }
     }
 }

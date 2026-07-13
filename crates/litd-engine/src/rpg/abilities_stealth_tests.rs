@@ -16,24 +16,24 @@ fn issue1604_stealth_catalog_counts_every_ability() {
 
     assert_eq!(readback.schema, RPG_ABILITY_SCHEMA);
     assert_eq!(readback.catalog_id, "catalog.ashen_reach.stealth");
-    assert_eq!(readback.ability_count, 28);
-    assert_eq!(readback.kind_counts["skill"], 18);
-    assert_eq!(readback.kind_counts["spell"], 6);
+    assert_eq!(readback.ability_count, 33);
+    assert_eq!(readback.kind_counts["skill"], 22);
+    assert_eq!(readback.kind_counts["spell"], 7);
     assert_eq!(readback.kind_counts["supplication"], 3);
     assert_eq!(readback.kind_counts["racial_innate"], 1);
     assert_eq!(readback.kind_counts["song"], 0);
     assert_eq!(readback.kind_counts["cabal_power"], 0);
-    assert_eq!(readback.activation_counts["active"], 23);
-    assert_eq!(readback.activation_counts["passive"], 4);
+    assert_eq!(readback.activation_counts["active"], 26);
+    assert_eq!(readback.activation_counts["passive"], 6);
     assert_eq!(readback.activation_counts["automatic"], 1);
-    assert_eq!(readback.prerequisite_edge_count, 8);
+    assert_eq!(readback.prerequisite_edge_count, 9);
     assert_eq!(readback.max_prerequisite_depth, 2);
     assert_eq!(readback.school_count, 1);
     assert_eq!(readback.branch_count, 1);
     assert_eq!(readback.capstone_count, 0);
     assert_eq!(readback.ui_slot_count, 4);
     assert_eq!(readback.trigger_tag_count, 1);
-    assert_eq!(readback.ability_ids.len(), 28);
+    assert_eq!(readback.ability_ids.len(), 33);
     assert_eq!(readback.input_sha256.len(), 64);
     assert_eq!(readback.result_sha256.len(), 64);
 }
@@ -44,25 +44,26 @@ fn issue1604_stealth_cost_target_and_effect_readbacks_are_deterministic() {
 
     assert_eq!(
         resource_total(&readback.cost_resource_totals, "movement"),
-        14
+        18
     );
-    assert_eq!(resource_total(&readback.cost_resource_totals, "mana"), 480);
+    assert_eq!(resource_total(&readback.cost_resource_totals, "mana"), 580);
     assert_eq!(
         resource_total(&readback.cost_resource_totals, "devotion"),
         140
     );
 
-    assert_eq!(readback.target_mode_counts["self_only"], 11);
-    assert_eq!(readback.target_mode_counts["none"], 4);
+    assert_eq!(readback.target_mode_counts["self_only"], 13);
+    assert_eq!(readback.target_mode_counts["none"], 6);
     assert_eq!(readback.target_mode_counts["direction"], 2);
     assert_eq!(readback.target_mode_counts["enemy"], 7);
     assert_eq!(readback.target_mode_counts["ally"], 3);
     assert_eq!(readback.target_mode_counts["room"], 1);
+    assert_eq!(readback.target_mode_counts["area"], 1);
 
-    assert_eq!(readback.effect_kind_counts["apply_affect"], 19);
-    assert_eq!(readback.effect_kind_counts["state_tag"], 7);
+    assert_eq!(readback.effect_kind_counts["apply_affect"], 22);
+    assert_eq!(readback.effect_kind_counts["state_tag"], 8);
     assert_eq!(readback.effect_kind_counts["damage"], 3);
-    assert_eq!(readback.effect_kind_counts["movement"], 1);
+    assert_eq!(readback.effect_kind_counts["movement"], 2);
     assert_eq!(readback.effect_kind_counts["dispel"], 1);
 }
 
@@ -89,10 +90,10 @@ fn issue1604_stealth_catalog_persists_as_authored_calyx_content() {
     let (store, _vault) = content_store("stealth-catalog");
     let lowered = persist_and_lower_rpg_authored_content(&store, &records).unwrap();
 
-    // 28 abilities + 1 catalog summary row.
-    assert_eq!(records.len(), 29);
-    assert_eq!(validation.record_count, 29);
-    assert_eq!(lowered.row_count, 29);
+    // 33 abilities + 1 catalog summary row.
+    assert_eq!(records.len(), 34);
+    assert_eq!(validation.record_count, 34);
+    assert_eq!(lowered.row_count, 34);
     assert!(validation.all_editor_authored_sources);
     assert!(validation.no_builtin_map_runtime);
     assert!(validation.no_self_attesting_anchors);
@@ -116,7 +117,7 @@ fn issue1604_stealth_catalog_persists_as_authored_calyx_content() {
         )
         .unwrap();
     assert_eq!(summary.payload["surface_kind"], "ability_catalog");
-    assert_eq!(summary.payload["ability_count"], 28);
+    assert_eq!(summary.payload["ability_count"], 33);
 
     let invis = store
         .get_content_for_editor(EngineContentKind::Ability, "ability.invisibility")
@@ -131,6 +132,42 @@ fn issue1604_stealth_catalog_persists_as_authored_calyx_content() {
         .unwrap();
     assert_eq!(hide.payload["kind"], "skill");
     assert_eq!(hide.payload["activation"], "active");
+    // Hide-level drift fixed at the root: catalog now agrees with CF/#1623 at L1.
+    assert_eq!(hide.payload["requirements"]["min_level"], 1);
+
+    // #1732: every one of the five previously-missing abilities reads back from
+    // Calyx exactly as authored, with its CF-factual gate level.
+    let readback_new = |id: &str| {
+        store
+            .get_content_for_editor(EngineContentKind::Ability, id)
+            .unwrap()
+            .payload
+    };
+    let gentle = readback_new("ability.gentle_walk");
+    assert_eq!(gentle["kind"], "skill");
+    assert_eq!(gentle["requirements"]["min_level"], 13);
+    assert_eq!(gentle["requirements"]["class_ids"][0], "class.thief");
+
+    let heightened = readback_new("ability.heightened_awareness");
+    assert_eq!(heightened["kind"], "skill");
+    assert_eq!(heightened["activation"], "passive");
+    assert_eq!(heightened["requirements"]["min_level"], 7);
+
+    let dark = readback_new("ability.dark_vision");
+    assert_eq!(dark["activation"], "passive");
+    assert_eq!(dark["requirements"]["min_level"], 5);
+    assert_eq!(dark["requirements"]["class_ids"][0], "class.assassin");
+    assert_eq!(dark["requirements"]["class_ids"][1], "class.ranger");
+
+    let mass = readback_new("ability.mass_invis");
+    assert_eq!(mass["kind"], "spell");
+    assert_eq!(mass["requirements"]["min_level"], 11);
+    assert_eq!(mass["targeting"]["mode"], "area");
+
+    let vanish = readback_new("ability.vanish");
+    assert_eq!(vanish["kind"], "skill");
+    assert_eq!(vanish["requirements"]["min_level"], 16);
+    assert_eq!(vanish["requirements"]["class_ids"][0], "class.assassin");
 }
 
 // --- Negative-case constructors (mutate the authored catalog) ---------------

@@ -5,10 +5,10 @@
 use serde_json::{Value, json};
 
 use super::serialize_sha256;
-use super::stealth_acquisition::validate_stealth_acquisition_matrix;
 use super::stealth_acquisition_types::{
     RPG_STEALTH_ACQUISITION_SCHEMA, StealthAcquisitionEntry, StealthAcquisitionMatrix,
 };
+use super::stealth_acquisition_validate::validate_stealth_acquisition_matrix;
 use super::{rpg_authored_payload_without_nulls, validate_rpg_authored_content_records};
 
 use crate::{

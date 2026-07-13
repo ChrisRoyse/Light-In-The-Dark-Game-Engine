@@ -4,7 +4,22 @@ use super::abilities_types::AbilityKind;
 use super::attributes_types::AttributeScores;
 use super::race_specs_types::RaceAccessRule;
 
-pub const RPG_CLASS_SPEC_SCHEMA: &str = "litd.rpg.class_spec.v1";
+/// Schema v2 (#1718). v2 extends v1 with four typed fields that v1 could only
+/// record as prose in `implementation_notes`:
+///   * `ClassSpec.fount` - the in-fiction power source (gap 7).
+///   * `ClassSpec.alignment_exceptions` - per-race carve-outs on the class
+///     alignment gate (gap 2).
+///   * `ClassLeveledAbility.specialization_ids` - a membership *set*, replacing
+///     v1's single `specialization_id: Option<String>` (gap 4).
+///   * `ClassLeveledAbility.acquisition` - the point-buy cost / prerequisite
+///     economy (gap 1).
+///
+/// Migration is source-level, not on-disk: authored `ClassSpec` rows are
+/// `#[cfg(test)]` Rust fixtures (#1630, no runtime loader / no persisted v1
+/// corpus), so every fixture is rewritten to v2 in the same change and there is
+/// deliberately NO `serde(default)` / permissive-default path - a v1 payload
+/// missing the new fields fails to deserialize loudly rather than defaulting.
+pub const RPG_CLASS_SPEC_SCHEMA: &str = "litd.rpg.class_spec.v2";
 pub const WARRIOR_CLASS_ID: &str = "class.ashen_warrior";
 
 /// A full class build spec: prime stat, alignment/ethos/race gates, leveled
@@ -26,6 +41,12 @@ pub struct ClassSpec {
     pub stat_minimums: AttributeScores,
     pub alignment: RaceAccessRule,
     pub ethos: RaceAccessRule,
+    /// Per-race carve-outs on the class-level `alignment` gate (schema v2, gap
+    /// 2). Empty for classes whose alignment rule is uniform across races. Each
+    /// entry overrides `alignment` for exactly one race id.
+    pub alignment_exceptions: Vec<RaceAlignmentException>,
+    /// The in-fiction power source the class draws on (schema v2, gap 7).
+    pub fount: ClassFount,
     pub empowerment: bool,
     pub race_access: ClassRaceAccess,
     pub allowed_weapons: Vec<String>,
@@ -86,7 +107,82 @@ pub struct ClassLeveledAbility {
     pub ability_id: String,
     pub display_name: String,
     pub kind: AbilityKind,
-    pub specialization_id: Option<String>,
+    /// The specialization(s) this ability belongs to (schema v2, gap 4). Empty
+    /// means a general ability with no specialization gate. CF sometimes
+    /// dual-tags one ability to two specializations (e.g. a Ranger skill shared
+    /// by two terrains); v1's single `Option<String>` could only keep the first
+    /// tag, so this is a validated, de-duplicated *set*. v1 migration maps
+    /// `None -> []` and `Some(x) -> [x]`.
+    pub specialization_ids: Vec<String>,
+    /// The point-buy acquisition economy for this ability (schema v2, gap 1):
+    /// its point cost, the cumulative cost along its prerequisite chain, and an
+    /// optional prerequisite ability. `None` for abilities granted purely by
+    /// level (CF publishes costs only for path/specialist skills).
+    pub acquisition: Option<AbilityAcquisitionCost>,
+}
+
+/// The point-buy cost of acquiring a specialist ability (schema v2, gap 1).
+/// Transcribed from CF's per-path skill tables (`Cost` / `Cumulative Cost` /
+/// `Prerequisite` columns). `cumulative_cost` is the running total of `cost`
+/// along the prerequisite chain and MUST equal `cost` when there is no
+/// prerequisite, or `prerequisite.cumulative_cost + cost` when there is one -
+/// the validator enforces this so a transcription slip fails loud.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AbilityAcquisitionCost {
+    pub cost: u16,
+    pub cumulative_cost: u16,
+    pub prerequisite_ability_id: Option<String>,
+}
+
+/// A per-race override of the class-level alignment gate (schema v2, gap 2).
+/// CF's Healer, for example, is "good or neutral, except humans, dark-elves,
+/// and saurians who may be evil" - a carve-out that v1's single class-wide
+/// `alignment` rule could not express. `race_id` names the race the override
+/// applies to; `allowed` is the alignment rule for members of that race.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RaceAlignmentException {
+    pub race_id: String,
+    pub allowed: RaceAccessRule,
+}
+
+/// The in-fiction power source a class draws on (schema v2, gap 7). A closed
+/// enum: an unknown fount is unrepresentable rather than defaulted. `Unresolved`
+/// is a first-class, honest value for classes whose fount is a documented open
+/// operator/lore decision (e.g. the Conjurer and Necromancer capture passes
+/// both flagged this) - it is NOT a silent fallback and carries the reason.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ClassFount {
+    /// No magical fount; the class draws purely on martial skill.
+    Martial,
+    /// Arcane magic drawn from the mortal Weave (invokers, transmuters).
+    Invocation,
+    /// Divine / spirit power granted through supplication (paladins, healers).
+    Supplication,
+    /// Power bargained from the Hollow through a pact.
+    Pact,
+    /// A documented, unresolved fount decision. `reason` records the open
+    /// question verbatim so nothing is fabricated.
+    Unresolved { reason: String },
+}
+
+impl ClassFount {
+    pub const fn label(&self) -> &'static str {
+        match self {
+            Self::Martial => "martial",
+            Self::Invocation => "invocation",
+            Self::Supplication => "supplication",
+            Self::Pact => "pact",
+            Self::Unresolved { .. } => "unresolved",
+        }
+    }
+
+    /// Whether the class draws on a magical fount (everything but `Martial`).
+    /// `Unresolved` counts as magic-using: it is only ever used for classes
+    /// whose magic exists but whose *source* is undecided.
+    pub const fn is_magical(&self) -> bool {
+        !matches!(self, Self::Martial)
+    }
 }
 
 /// A specialization / path the class can choose (for Warriors: a weapon type).
@@ -132,12 +228,18 @@ pub struct ClassSpecReadback {
     pub stat_minimums: AttributeScores,
     pub alignment: RaceAccessRule,
     pub ethos: RaceAccessRule,
+    pub alignment_exception_count: usize,
+    pub fount: ClassFount,
     pub empowerment: bool,
     pub race_access: ClassRaceAccess,
     pub allowed_weapon_count: usize,
     pub allowed_armor_count: usize,
     pub leveled_ability_count: usize,
     pub specialist_ability_count: usize,
+    /// Abilities tagged to more than one specialization (schema v2, gap 4).
+    pub dual_tagged_ability_count: usize,
+    /// Abilities carrying a point-buy acquisition cost (schema v2, gap 1).
+    pub costed_ability_count: usize,
     pub specialization_count: usize,
     pub specialization_choice_count: usize,
     pub legacy_count: usize,
