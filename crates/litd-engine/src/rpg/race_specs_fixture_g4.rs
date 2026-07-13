@@ -22,10 +22,10 @@ pub(crate) fn goblin_race_spec() -> RaceSpec {
         ethos: RaceAccessRule::Any,
         size: RaceSize::Small,
         resistances: vec![RaceResistanceProfile { resistance_id: "poison".to_string(), amount: 25 }, RaceResistanceProfile { resistance_id: "disease".to_string(), amount: 25 }],
-        vulnerabilities: Vec::new(),
+        vulnerabilities: vec![RaceResistanceProfile { resistance_id: "magic".to_string(), amount: 25 }],
         innate_abilities: Vec::new(),
         vision: RaceVision { infravision: false, infravision_tiles: 0 },
-        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.raider".to_string()] },
+        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.reach_whelp_raider".to_string()] },
         experience_penalty_percent: 100,
         hometowns: vec![home("origin.goblin.orc_march", "Orc-March Burrow", "The dark burrows of the Orc-marches")],
         visual: RaceVisualContract {
@@ -36,7 +36,7 @@ pub(crate) fn goblin_race_spec() -> RaceSpec {
             silhouette: "small, wiry, hunched biped".to_string(),
             material_notes: "Vhael-original scavenged rags and crude iron; no copied race iconography.".to_string(),
         },
-        implementation_notes: vec!["CF 'Vulnerable: Magic' has no framework resistance channel; captured here, left unencoded (blocked on #1631).".to_string(), "CF has no Inherent Abilities or Skills section for goblins; innate_abilities left empty.".to_string(), "CF says goblins 'can see well in the dark' in prose but never uses the word infravision; not promoted to a mechanical field, infravision left false.".to_string(), "CF: all goblins are Raiders by trade; encoded as the sole allowed class. Additional CF constraints (cannot advance beyond rank 40, may join but not rule an Orc clan, hatred of dwarves and gnomes, barred from Galadon) are captured here as facts pending their own surfaces.".to_string(), "CF states 'Resistant' qualitatively with no numeric magnitude; encodable channels use the framework default magnitude of 25.".to_string(), "CF gives no explicit size tier; prose says shorter than humans, comparable to gnomes. Small is the nearest framework tier.".to_string()],
+        implementation_notes: vec!["CF 'Vulnerable: Magic' is encoded as the 'magic' affinity vulnerability via the #1631 RaceAffinity vocabulary.".to_string(), "CF has no Inherent Abilities or Skills section for goblins; innate_abilities left empty.".to_string(), "CF says goblins 'can see well in the dark' in prose but never uses the word infravision; not promoted to a mechanical field, infravision left false.".to_string(), "CF: all goblins are Raiders by trade; encoded as the sole allowed class. Additional CF constraints (cannot advance beyond rank 40, may join but not rule an Orc clan, hatred of dwarves and gnomes, barred from Galadon) are captured here as facts pending their own surfaces.".to_string(), "CF states 'Resistant' qualitatively with no numeric magnitude; encodable channels use the framework default magnitude of 25.".to_string(), "CF gives no explicit size tier; prose says shorter than humans, comparable to gnomes. Small is the nearest framework tier.".to_string()],
     }
 }
 
@@ -65,7 +65,7 @@ pub(crate) fn minotaur_race_spec() -> RaceSpec {
         vulnerabilities: Vec::new(),
         innate_abilities: vec![RaceInnateAbility { ability_id: "gore".to_string(), display_name: "Gore".to_string(), description: "Lowers the horns and gores a foe with a charging strike.".to_string() }],
         vision: RaceVision { infravision: false, infravision_tiles: 0 },
-        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.warrior".to_string(), "class.shaman".to_string()] },
+        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.ashen_warrior".to_string(), "class.scourge_priest".to_string()] },
         experience_penalty_percent: 450,
         hometowns: vec![home("origin.minotaur.wild_reach", "Wild-Reach Labyrinth", "The maze-holds of the wild reaches")],
         visual: RaceVisualContract {
@@ -105,7 +105,7 @@ pub(crate) fn storm_giant_race_spec() -> RaceSpec {
         vulnerabilities: Vec::new(),
         innate_abilities: vec![RaceInnateAbility { ability_id: "call_lightning".to_string(), display_name: "Call Lightning".to_string(), description: "Calls down a bolt of storm lightning upon a foe.".to_string() }, RaceInnateAbility { ability_id: "waterbreathing".to_string(), display_name: "Waterbreathing".to_string(), description: "Breathes underwater without drowning.".to_string() }],
         vision: RaceVision { infravision: false, infravision_tiles: 0 },
-        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.warrior".to_string(), "class.paladin".to_string(), "class.shaman".to_string(), "class.healer".to_string(), "class.ranger".to_string()] },
+        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.ashen_warrior".to_string(), "class.lampbearer".to_string(), "class.scourge_priest".to_string(), "class.lifewarden".to_string(), "class.thornwarden".to_string()] },
         experience_penalty_percent: 500,
         hometowns: vec![home("origin.storm_giant.tide_hold", "Tide Hold", "The deep ocean and lakeshore halls of the storm giants")],
         visual: RaceVisualContract {

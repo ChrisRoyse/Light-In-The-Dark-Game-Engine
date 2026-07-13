@@ -300,7 +300,7 @@ fn stale_renderer() -> ClassSpec {
 
 fn dangling_specialization() -> ClassSpec {
     let mut spec = warrior_class_spec();
-    spec.leveled_abilities[0].specialization_id = Some("spec.weapon.nonexistent".to_string());
+    spec.leveled_abilities[0].specialization_ids = vec!["spec.weapon.nonexistent".to_string()];
     spec
 }
 

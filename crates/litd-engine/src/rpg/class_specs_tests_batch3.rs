@@ -63,7 +63,7 @@ fn issue1029_shaman_class_spec_fail_closed_edges() {
     );
 
     let mut dangling = shaman_class_spec();
-    dangling.leveled_abilities[0].specialization_id = Some("spec.shaman.nonexistent".to_string());
+    dangling.leveled_abilities[0].specialization_ids = vec!["spec.shaman.nonexistent".to_string()];
     assert_code(
         validate_class_spec(&dangling),
         "LITD-RPG-STATS-INVALID-CONFIG",
@@ -85,7 +85,16 @@ fn issue1030_healer_class_spec_matches_source_facts_and_persists() {
     let readback = class_spec_readback(&spec).unwrap();
     assert_eq!(readback.class_id, HEALER_CLASS_ID);
     assert_eq!(readback.prime_stat, PrimeStat::Wisdom);
-    assert_eq!(readback.alignment, RaceAccessRule::Any);
+    // Schema v2 (#1718): the description's good-or-neutral rule is now encoded,
+    // with a per-race evil carve-out for humans/dark-elves/saurians.
+    assert_eq!(
+        readback.alignment,
+        RaceAccessRule::Restricted {
+            values: vec!["good".to_string(), "neutral".to_string()],
+        }
+    );
+    assert_eq!(readback.alignment_exception_count, 3);
+    assert_eq!(readback.fount, litd_engine::rpg::ClassFount::Supplication);
     assert!(readback.empowerment);
     assert_eq!(readback.allowed_weapon_count, 4);
     assert_eq!(readback.allowed_armor_count, 1);
@@ -217,7 +226,7 @@ fn issue1032_invoker_class_spec_fail_closed_edges() {
     );
 
     let mut dangling = invoker_class_spec();
-    dangling.leveled_abilities[0].specialization_id = Some("spec.invoker.nonexistent".to_string());
+    dangling.leveled_abilities[0].specialization_ids = vec!["spec.invoker.nonexistent".to_string()];
     assert_code(
         validate_class_spec(&dangling),
         "LITD-RPG-STATS-INVALID-CONFIG",

@@ -25,7 +25,7 @@ pub(crate) fn centaur_race_spec() -> RaceSpec {
         vulnerabilities: Vec::new(),
         innate_abilities: vec![RaceInnateAbility { ability_id: "rear".to_string(), display_name: "Rear".to_string(), description: "Rears up to strike with the front hooves or kicks back with the hind legs.".to_string() }],
         vision: RaceVision { infravision: false, infravision_tiles: 0 },
-        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.warrior".to_string(), "class.ranger".to_string(), "class.druid".to_string(), "class.bard".to_string(), "class.shaman".to_string()] },
+        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.ashen_warrior".to_string(), "class.thornwarden".to_string(), "class.wildbinder".to_string(), "class.wandersong".to_string(), "class.scourge_priest".to_string()] },
         experience_penalty_percent: 500,
         hometowns: vec![home("origin.centaur.thornwild_range", "Thornwild Range", "The old-forest and moor ranges of the wandering Centaur")],
         visual: RaceVisualContract {

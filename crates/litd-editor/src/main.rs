@@ -317,12 +317,13 @@ impl ApplicationHandler for EditorApp {
                         return;
                     }
                 };
-                let (stats, renderer_info, shell_evidence, world_evidence) = {
+                // #1485 finding 3: full world evidence rebuilt on demand at snapshot cadence (not per frame).
+                let (stats, renderer_info, shell_evidence, _world_metrics) = {
                     let Some(renderer) = self.renderer.as_mut() else {
                         return;
                     };
                     match renderer.render_frame() {
-                        Ok((stats, renderer_info, shell_evidence, world_evidence)) => {
+                        Ok((stats, renderer_info, shell_evidence, world_metrics)) => {
                             debug!(
                                 app_frame = app_stats.frame_index,
                                 variable_delta_ns = app_stats.variable_delta_ns,
@@ -346,12 +347,12 @@ impl ApplicationHandler for EditorApp {
                                 clear_color = ?stats.clear_color,
                                 shell_frontend = shell_evidence.frontend_kind,
                                 shell_active_mode = ?shell_evidence.active_mode,
-                                world_renderer = world_evidence.renderer_kind,
-                                world_triangles = world_evidence.triangle_count,
-                                world_viewport = %world_evidence.viewport_rect,
+                                world_renderer = world_metrics.renderer_kind,
+                                world_triangles = world_metrics.triangle_count,
+                                world_viewport = ?world_metrics.viewport,
                                 "presented editor shell frame"
                             );
-                            (stats, renderer_info, shell_evidence, world_evidence)
+                            (stats, renderer_info, shell_evidence, world_metrics)
                         }
                         Err(err) => {
                             log_engine_error("editor_render_frame", &err);
@@ -378,7 +379,6 @@ impl ApplicationHandler for EditorApp {
                     app_stats,
                     input,
                     shell: shell_evidence,
-                    world: world_evidence,
                 });
                 self.write_periodic_fsv_stats();
                 if self.handle_fsv_exit(event_loop) {

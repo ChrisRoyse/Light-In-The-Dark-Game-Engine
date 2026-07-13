@@ -8,6 +8,8 @@ mod abilities_content;
 mod abilities_readback;
 #[path = "rpg/abilities_stealth.rs"]
 mod abilities_stealth;
+#[path = "rpg/abilities_stealth_extra.rs"]
+mod abilities_stealth_extra;
 #[path = "rpg/abilities_stealth_kits.rs"]
 mod abilities_stealth_kits;
 #[path = "rpg/abilities_support.rs"]
@@ -46,12 +48,18 @@ mod attributes_types;
 mod attributes_validate;
 #[path = "rpg/authored_content.rs"]
 mod authored_content;
+#[path = "rpg/class_registry.rs"]
+mod class_registry;
 #[path = "rpg/class_specs.rs"]
 mod class_specs;
 #[path = "rpg/class_specs_content.rs"]
 mod class_specs_content;
+#[path = "rpg/class_specs_primitives.rs"]
+mod class_specs_primitives;
 #[path = "rpg/class_specs_types.rs"]
 mod class_specs_types;
+#[path = "rpg/class_specs_validate_v2.rs"]
+mod class_specs_validate_v2;
 #[path = "rpg/combat.rs"]
 mod combat;
 #[path = "rpg/combat_content.rs"]
@@ -130,6 +138,8 @@ mod infernal_boss_agents_types;
 mod infernal_deeps;
 #[path = "rpg/infernal_deeps_content.rs"]
 mod infernal_deeps_content;
+#[path = "rpg/infernal_deeps_runtime.rs"]
+mod infernal_deeps_runtime;
 #[path = "rpg/infernal_deeps_types.rs"]
 mod infernal_deeps_types;
 #[path = "rpg/infernal_relic_vaults.rs"]
@@ -144,6 +154,20 @@ mod infernal_zones;
 mod infernal_zones_content;
 #[path = "rpg/infernal_zones_types.rs"]
 mod infernal_zones_types;
+#[path = "rpg/item_affects.rs"]
+mod item_affects;
+#[path = "rpg/item_kinds.rs"]
+mod item_kinds;
+#[path = "rpg/item_specs.rs"]
+mod item_specs;
+#[path = "rpg/item_specs_content.rs"]
+mod item_specs_content;
+#[path = "rpg/item_specs_types.rs"]
+mod item_specs_types;
+#[path = "rpg/item_weapons.rs"]
+mod item_weapons;
+#[path = "rpg/item_wear_slots.rs"]
+mod item_wear_slots;
 #[path = "rpg/map_access.rs"]
 mod map_access;
 #[path = "rpg/map_access_store.rs"]
@@ -164,6 +188,8 @@ mod overworld_topology_content;
 mod overworld_topology_doc;
 #[path = "rpg/overworld_topology_types.rs"]
 mod overworld_topology_types;
+#[path = "rpg/race_registry.rs"]
+mod race_registry;
 #[path = "rpg/race_specs.rs"]
 mod race_specs;
 #[path = "rpg/race_specs_content.rs"]
@@ -196,6 +222,8 @@ mod stealth_acquisition;
 mod stealth_acquisition_content;
 #[path = "rpg/stealth_acquisition_types.rs"]
 mod stealth_acquisition_types;
+#[path = "rpg/stealth_acquisition_validate.rs"]
+mod stealth_acquisition_validate;
 #[path = "rpg/themes.rs"]
 mod themes;
 #[path = "rpg/themes_content.rs"]
@@ -244,6 +272,7 @@ pub use attributes::*;
 pub use attributes_content::*;
 pub use attributes_types::*;
 pub use authored_content::*;
+pub use class_registry::*;
 pub use class_specs::*;
 pub use class_specs_content::*;
 pub use class_specs_types::*;
@@ -288,6 +317,7 @@ pub use infernal_boss_agents_content::*;
 pub use infernal_boss_agents_types::*;
 pub use infernal_deeps::*;
 pub use infernal_deeps_content::*;
+pub use infernal_deeps_runtime::*;
 pub use infernal_deeps_types::*;
 pub use infernal_relic_vaults::*;
 pub use infernal_relic_vaults_content::*;
@@ -295,6 +325,13 @@ pub use infernal_relic_vaults_types::*;
 pub use infernal_zones::*;
 pub use infernal_zones_content::*;
 pub use infernal_zones_types::*;
+pub use item_affects::*;
+pub use item_kinds::*;
+pub use item_specs::*;
+pub use item_specs_content::*;
+pub use item_specs_types::*;
+pub use item_weapons::*;
+pub use item_wear_slots::*;
 pub use map_access::*;
 pub use map_access_store::*;
 pub use map_access_types::*;
@@ -305,6 +342,7 @@ pub use overworld_topology::*;
 pub use overworld_topology_content::*;
 pub use overworld_topology_doc::*;
 pub use overworld_topology_types::*;
+pub use race_registry::*;
 pub use race_specs::*;
 pub use race_specs_content::*;
 pub use race_specs_types::*;
@@ -321,6 +359,7 @@ pub use skilled_rewards_types::*;
 pub use stealth_acquisition::*;
 pub use stealth_acquisition_content::*;
 pub use stealth_acquisition_types::*;
+pub use stealth_acquisition_validate::*;
 pub use themes::*;
 pub use themes_content::*;
 pub use themes_types::*;
