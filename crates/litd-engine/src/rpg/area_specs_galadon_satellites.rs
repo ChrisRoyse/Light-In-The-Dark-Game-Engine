@@ -103,6 +103,8 @@ pub fn lumber_yard_area_spec() -> AreaSpec {
             material_notes: "Original Thera-Galadon lumber-camp dressing; no copied iconography."
                 .to_string(),
         },
+        variant_of_area_id: None,
+        variant_label: None,
         implementation_notes: vec![
             "Factual placement per CF help id 2523: two south from the Large Intersection, then \
                 east. Authored by #1704 to resolve the Galadon->lumber_yard dangling edge."
@@ -189,6 +191,8 @@ pub fn kobold_warrens_area_spec() -> AreaSpec {
             material_notes: "Original Thera-Galadon kobold-warren dressing; no copied iconography."
                 .to_string(),
         },
+        variant_of_area_id: None,
+        variant_label: None,
         implementation_notes: vec![
             "Factual placement per CF help id 2523: out the northwest gate, west into the forest, \
                 first north. Authored by #1704 to resolve the Galadon->kobold_warrens dangling edge."

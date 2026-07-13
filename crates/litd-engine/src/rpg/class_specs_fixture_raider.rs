@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use litd_engine::rpg::{
-    AbilityKind, AttributeScores, ClassLeveledAbility, ClassRaceAccess, ClassSpec,
+    AbilityKind, AttributeScores, ClassFount, ClassLeveledAbility, ClassRaceAccess, ClassSpec,
     ClassVisualContract, PrimeStat, RPG_CLASS_SPEC_SCHEMA, RaceAccessRule,
 };
 
@@ -61,6 +61,8 @@ pub(crate) fn raider_class_spec() -> ClassSpec {
         ethos: RaceAccessRule::Restricted {
             values: vec!["neutral".to_string(), "chaotic".to_string()],
         },
+        alignment_exceptions: vec![],
+        fount: ClassFount::Martial,
         empowerment: false,
         race_access: ClassRaceAccess::Restricted {
             race_ids: vec!["race.goblin".to_string()],
@@ -169,7 +171,8 @@ fn g(level: u16, names: &[&str]) -> Vec<ClassLeveledAbility> {
             ability_id: slug(name),
             display_name: name.to_string(),
             kind: AbilityKind::Skill,
-            specialization_id: None,
+            specialization_ids: vec![],
+            acquisition: None,
         })
         .collect()
 }

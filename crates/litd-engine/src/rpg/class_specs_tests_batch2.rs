@@ -71,8 +71,8 @@ fn issue1025_berserker_class_spec_fail_closed_edges() {
     );
 
     let mut dangling = berserker_class_spec();
-    dangling.leveled_abilities[0].specialization_id =
-        Some("spec.berserker.nonexistent".to_string());
+    dangling.leveled_abilities[0].specialization_ids =
+        vec!["spec.berserker.nonexistent".to_string()];
     assert_code(
         validate_class_spec(&dangling),
         "LITD-RPG-STATS-INVALID-CONFIG",
@@ -184,7 +184,7 @@ fn issue1027_paladin_class_spec_fail_closed_edges() {
     );
 
     let mut dangling = paladin_class_spec();
-    dangling.leveled_abilities[0].specialization_id = Some("spec.paladin.nonexistent".to_string());
+    dangling.leveled_abilities[0].specialization_ids = vec!["spec.paladin.nonexistent".to_string()];
     assert_code(
         validate_class_spec(&dangling),
         "LITD-RPG-STATS-INVALID-CONFIG",

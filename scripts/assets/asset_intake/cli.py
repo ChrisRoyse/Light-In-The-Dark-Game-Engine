@@ -19,7 +19,15 @@ from .config import (
     POLICIES,
 )
 from .models import Candidate, DownloadResult
-from .restore import build_targeted_candidates, parse_targeted_list, verify_restore_on_disk
+from .restore import (
+    build_targeted_candidates,
+    default_floor_selector_bin,
+    parse_targeted_list,
+    run_floor_selector,
+    select_floor_candidates,
+    verify_restore_on_disk,
+    write_catalog_manifest,
+)
 from .source_ambientcg import ambientcg_candidates
 from .source_game_kits import kaykit_candidates, kenney_candidates, quaternius_candidates
 from .source_polyhaven import polyhaven_candidates
@@ -136,6 +144,26 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         default=None,
         help="Path to a JSON list of 'source:asset_id' targets for a minimal-sufficient restore.",
     )
+    parser.add_argument(
+        "--floor",
+        action="store_true",
+        help="Floor-targeted restore: fetch cheapest-first until every editor role floor is met, "
+        "using the Rust selector (litd-editor-asset-floor-select) as the single classifier.",
+    )
+    parser.add_argument(
+        "--floor-role",
+        action="append",
+        metavar="ROLE=COUNT",
+        help="Override the floor for one role (repeatable); replaces the default floor set with "
+        "exactly the named roles. Validated against the Rust classifier's known roles.",
+    )
+    parser.add_argument(
+        "--floor-selector-bin",
+        type=Path,
+        default=None,
+        help="Path to the built litd-editor-asset-floor-select binary; auto-resolved from the "
+        "repo target/ dir when omitted.",
+    )
     parser.add_argument("--min-free-gb", type=float, default=50.0, help="Minimum free disk space to preserve.")
     parser.add_argument("--download-workers", type=int, default=8)
     parser.add_argument("--retries", type=int, default=3)
@@ -174,10 +202,21 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         parser.error("--max-gb must be greater than zero")
     if args.targeted_list is not None and args.full_corpus:
         parser.error("--targeted-list and --full-corpus are mutually exclusive")
+    if args.floor and args.targeted_list is not None:
+        parser.error("--floor and --targeted-list are mutually exclusive")
+    if args.floor and args.full_corpus:
+        parser.error("--floor and --full-corpus are mutually exclusive")
+    if args.floor_role and not args.floor:
+        parser.error("--floor-role requires --floor")
     if args.full_corpus and args.max_gb <= FULL_CORPUS_BACKSTOP_GB:
         # Opt-in raises the effective cap; an explicit larger --max-gb is respected as-is.
         args.max_gb = FULL_CORPUS_CAP_GB
-    if not args.full_corpus and args.targeted_list is None and args.max_gb > FULL_CORPUS_BACKSTOP_GB:
+    if (
+        not args.full_corpus
+        and args.targeted_list is None
+        and not args.floor
+        and args.max_gb > FULL_CORPUS_BACKSTOP_GB
+    ):
         parser.error(
             f"--max-gb {args.max_gb} exceeds the {FULL_CORPUS_BACKSTOP_GB} GiB backstop; "
             "pass --full-corpus to opt into a large pull or use --targeted-list for a minimal restore"
@@ -221,6 +260,7 @@ def main(argv: list[str]) -> int:
         )
 
     targeted = args.targeted_list is not None
+    verify_on_disk = targeted or args.floor
     if targeted:
         targets = parse_targeted_list(args.targeted_list)
         logging.info("targeted restore: %s requested item(s) from %s", len(targets), args.targeted_list)
@@ -229,6 +269,25 @@ def main(argv: list[str]) -> int:
         source_rejections = []
         if not selected:
             raise RuntimeError(f"Targeted restore produced no candidates from {args.targeted_list}")
+    elif args.floor:
+        candidates, source_rejections = build_candidates(args)
+        if not candidates:
+            raise RuntimeError("No candidates were produced from the allowed sources for floor restore")
+        catalog_path = manifest_dir / "asset_floor_catalog.jsonl"
+        write_catalog_manifest(candidates, catalog_path)
+        repo_root = Path(__file__).resolve().parents[3]
+        selector_bin = args.floor_selector_bin or default_floor_selector_bin(repo_root)
+        selection = run_floor_selector(selector_bin, catalog_path, args.floor_role or [])
+        selected = select_floor_candidates(candidates, selection)
+        selection_rejections = []
+        logging.info(
+            "floor restore: selector chose %s of %s candidate(s), %s declared bytes; role_counts=%s floors=%s",
+            selection.get("selected_count"),
+            selection.get("catalog_entry_count"),
+            selection.get("selected_declared_bytes"),
+            selection.get("role_counts"),
+            selection.get("floors"),
+        )
     else:
         candidates, source_rejections = build_candidates(args)
         if not candidates:
@@ -275,11 +334,13 @@ def main(argv: list[str]) -> int:
         error_path.write_text(json.dumps({"timestamp_utc": utc_now_iso(), "errors": download_errors}, indent=2), encoding="utf-8")
         raise RuntimeError(f"{len(download_errors)} downloads failed; details written to {error_path}")
 
-    if targeted:
+    if verify_on_disk:
+        mode = "floor" if args.floor else "targeted"
         total_items = sum(len(candidate.items) for candidate in selected)
         verified = verify_restore_on_disk(vault_root, selected, download_records)
         logging.info(
-            "targeted restore complete: %s candidate(s), %s of %s file(s) verified on disk",
+            "%s restore complete: %s candidate(s), %s of %s file(s) verified on disk",
+            mode,
             len(selected),
             verified,
             total_items,

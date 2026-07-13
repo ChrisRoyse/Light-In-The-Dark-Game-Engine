@@ -73,12 +73,29 @@ pub(crate) fn load_cpu_explicit_panel_state(
         // The CPU-explicit content panel is a derived runtime view. A source
         // slot parked for the default GPU/no-fallback runtime may be admitted
         // here only after the explicit CPU lens actually loads.
-        if register_cpu_explicit_text_lens(&mut registry, snapshot)? {
-            slot.state = SlotState::Active;
-            loaded_learned += 1;
-        } else {
-            slot.state = SlotState::Parked;
-        }
+        //
+        // Multi-embedder mandate (#1348 / #1479): a learned-encoder text family
+        // that is present in the source panel but cannot be surfaced by the
+        // CPU-explicit content panel must FAIL LOUD -- it must never be silently
+        // parked/omitted from the derived A37 roster. Dense/sparse/ColBERT/BGE-M3
+        // load through their explicit CPU runtimes below; any other learned text
+        // family (e.g. fastembed-qwen3, candle-local) is an unsupported surfacing
+        // and is reported here rather than dropped.
+        let Some(runtime) = cpu_explicit_text_runtime(spec) else {
+            return Err(measurement_failed(
+                "load_cpu_explicit_panel",
+                format!(
+                    "learned-encoder text slot {} lens {} family (output {:?}, runtime {}) has no CPU-explicit content-panel surfacing; the multi-embedder mandate forbids silently excluding an available A37 family",
+                    slot.slot_key.key(),
+                    slot.lens_id,
+                    spec.output,
+                    lens_runtime_label(&spec.runtime),
+                ),
+            ));
+        };
+        register_cpu_explicit_text_lens(&mut registry, snapshot, spec, runtime)?;
+        slot.state = SlotState::Active;
+        loaded_learned += 1;
     }
 
     if loaded_learned < DEFAULT_GATE_PANEL_LENSES {
@@ -101,28 +118,42 @@ pub(crate) fn load_cpu_explicit_panel_state(
 fn register_cpu_explicit_text_lens(
     registry: &mut Registry,
     snapshot: &RegistryLensSnapshot,
-) -> Result<bool, EngineCalyxContentError> {
-    let Some(spec) = &snapshot.spec else {
-        return Ok(false);
-    };
-    let Some(runtime) = cpu_explicit_text_runtime(spec) else {
-        return Ok(false);
-    };
+    spec: &LensSpec,
+    runtime: CpuExplicitTextRuntime,
+) -> Result<(), EngineCalyxContentError> {
     match runtime {
         CpuExplicitTextRuntime::DenseOnnx => {
-            register_cpu_explicit_dense_onnx_lens(registry, snapshot, spec)?
+            register_cpu_explicit_dense_onnx_lens(registry, snapshot, spec)
         }
         CpuExplicitTextRuntime::FastembedSparse => {
-            register_cpu_explicit_fastembed_sparse_lens(registry, snapshot, spec)?
+            register_cpu_explicit_fastembed_sparse_lens(registry, snapshot, spec)
         }
         CpuExplicitTextRuntime::FastembedBgem3 => {
-            register_cpu_explicit_fastembed_bgem3_lens(registry, snapshot, spec)?
+            register_cpu_explicit_fastembed_bgem3_lens(registry, snapshot, spec)
         }
         CpuExplicitTextRuntime::OnnxColbert => {
-            register_cpu_explicit_onnx_colbert_lens(registry, snapshot, spec)?
+            register_cpu_explicit_onnx_colbert_lens(registry, snapshot, spec)
         }
     }
-    Ok(true)
+}
+
+/// Stable short label for a persisted lens runtime, used only for structured
+/// fail-loud diagnostics when a learned text family cannot be surfaced.
+fn lens_runtime_label(runtime: &LensRuntime) -> &'static str {
+    match runtime {
+        LensRuntime::Algorithmic { .. } => "algorithmic",
+        LensRuntime::TeiHttp { .. } => "tei_http",
+        LensRuntime::CandleLocal { .. } => "candle_local",
+        LensRuntime::Onnx { .. } => "onnx",
+        LensRuntime::OnnxColbert { .. } => "onnx_colbert",
+        LensRuntime::FastembedSparse { .. } => "fastembed_sparse",
+        LensRuntime::FastembedBgem3 { .. } => "fastembed_bgem3",
+        LensRuntime::FastembedReranker { .. } => "fastembed_reranker",
+        LensRuntime::FastembedQwen3 { .. } => "fastembed_qwen3",
+        LensRuntime::StaticLookup { .. } => "static_lookup",
+        LensRuntime::MultimodalAdapter { .. } => "multimodal_adapter",
+        LensRuntime::ExternalCmd { .. } => "external_cmd",
+    }
 }
 
 fn register_cpu_explicit_dense_onnx_lens(
@@ -286,176 +317,5 @@ fn measurement_failed(
 }
 
 #[cfg(test)]
-mod tests {
-    use std::path::PathBuf;
-
-    use calyx_core::{Asymmetry, LensId, Placement, QuantPolicy, SlotId, SlotKey, SlotResource};
-    use calyx_registry::{FastembedBgem3Output, NormPolicy};
-
-    use super::*;
-
-    #[test]
-    fn cpu_explicit_text_runtime_accepts_sparse_and_colbert_a37_families() {
-        assert_eq!(
-            cpu_explicit_text_runtime(&spec(
-                SlotShape::Dense(768),
-                LensRuntime::Onnx {
-                    model_id: "dense".to_string(),
-                    files: files()
-                }
-            )),
-            Some(CpuExplicitTextRuntime::DenseOnnx)
-        );
-        assert_eq!(
-            cpu_explicit_text_runtime(&spec(
-                SlotShape::Sparse(30_522),
-                LensRuntime::FastembedSparse {
-                    model_id: "splade_pp_en_v1".to_string(),
-                    files: files()
-                }
-            )),
-            Some(CpuExplicitTextRuntime::FastembedSparse)
-        );
-        assert_eq!(
-            cpu_explicit_text_runtime(&spec(
-                SlotShape::Multi { token_dim: 384 },
-                LensRuntime::OnnxColbert {
-                    model_id: "answerai-colbert-small-v1".to_string(),
-                    files: files()
-                }
-            )),
-            Some(CpuExplicitTextRuntime::OnnxColbert)
-        );
-        assert_eq!(
-            cpu_explicit_text_runtime(&spec(
-                SlotShape::Multi { token_dim: 1024 },
-                LensRuntime::FastembedBgem3 {
-                    model_id: "bge-m3".to_string(),
-                    files: files(),
-                    output: FastembedBgem3Output::Colbert
-                }
-            )),
-            Some(CpuExplicitTextRuntime::FastembedBgem3)
-        );
-    }
-
-    #[test]
-    fn cpu_explicit_text_runtime_rejects_shape_runtime_mismatches() {
-        assert_eq!(
-            cpu_explicit_text_runtime(&spec(
-                SlotShape::Sparse(30_522),
-                LensRuntime::Onnx {
-                    model_id: "dense".to_string(),
-                    files: files()
-                }
-            )),
-            None
-        );
-        assert_eq!(
-            cpu_explicit_text_runtime(&spec(
-                SlotShape::Dense(384),
-                LensRuntime::OnnxColbert {
-                    model_id: "answerai-colbert-small-v1".to_string(),
-                    files: files()
-                }
-            )),
-            None
-        );
-    }
-
-    #[test]
-    fn cpu_explicit_text_candidate_accepts_active_and_parked_text_slots_only() {
-        assert!(cpu_explicit_text_candidate(&slot(
-            SlotState::Active,
-            Modality::Text,
-            false,
-            false
-        )));
-        assert!(cpu_explicit_text_candidate(&slot(
-            SlotState::Parked,
-            Modality::Text,
-            false,
-            false
-        )));
-        assert!(!cpu_explicit_text_candidate(&slot(
-            SlotState::Retired,
-            Modality::Text,
-            false,
-            false
-        )));
-        assert!(!cpu_explicit_text_candidate(&slot(
-            SlotState::Active,
-            Modality::Image,
-            false,
-            false
-        )));
-        assert!(!cpu_explicit_text_candidate(&slot(
-            SlotState::Active,
-            Modality::Text,
-            true,
-            false
-        )));
-        assert!(!cpu_explicit_text_candidate(&slot(
-            SlotState::Active,
-            Modality::Text,
-            false,
-            true
-        )));
-    }
-
-    fn spec(output: SlotShape, runtime: LensRuntime) -> LensSpec {
-        LensSpec {
-            name: "unit-lens".to_string(),
-            runtime,
-            output,
-            modality: Modality::Text,
-            weights_sha256: [1; 32],
-            corpus_hash: [2; 32],
-            norm_policy: NormPolicy::Finite,
-            max_batch: None,
-            axis: None,
-            asymmetry: Asymmetry::None,
-            quant_default: QuantPolicy::turboquant_default(),
-            truncate_dim: None,
-            recall_delta: 0.02,
-            retrieval_only: false,
-            excluded_from_dedup: false,
-        }
-    }
-
-    fn files() -> Vec<PathBuf> {
-        vec![
-            PathBuf::from("model.onnx"),
-            PathBuf::from("tokenizer.json"),
-            PathBuf::from("config.json"),
-        ]
-    }
-
-    fn slot(
-        state: SlotState,
-        modality: Modality,
-        retrieval_only: bool,
-        excluded_from_dedup: bool,
-    ) -> Slot {
-        let slot_id = SlotId::new(7);
-        Slot {
-            slot_id,
-            slot_key: SlotKey::new(slot_id, "unit-text"),
-            lens_id: LensId::from_bytes([7; 16]),
-            shape: SlotShape::Dense(768),
-            modality,
-            asymmetry: Asymmetry::None,
-            quant: QuantPolicy::None,
-            resource: SlotResource {
-                cost: Default::default(),
-                placement: Placement::Cpu,
-            },
-            axis: None,
-            retrieval_only,
-            excluded_from_dedup,
-            bits_about: Default::default(),
-            state,
-            added_at_panel_version: 1,
-        }
-    }
-}
+#[path = "calyx_content_measurement_panel_tests.rs"]
+mod tests;

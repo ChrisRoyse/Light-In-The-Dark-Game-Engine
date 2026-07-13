@@ -87,6 +87,15 @@ pub struct EngineAgentOrderEnvelope {
     /// The closed verb allowlist. Empty means nothing is admissible.
     pub allowed_verbs: BTreeSet<EngineAgentVerbTag>,
     /// Hard cap on movement units per tick (measured with ceiling rounding).
+    ///
+    /// DEFENSE IN DEPTH (decision, #1552 / docs2/decisions/DEC-1552): movement is bounded here in
+    /// the order envelope (GATE 6) AND in [`crate::calyx_ward_gate::EngineCalyxWardPolicy::
+    /// max_move_units_per_tick`] (GATE 5). The two are intentionally redundant, not accidentally
+    /// duplicated: Ward measures the movement *claimed by the subject text* pre-lowering, while this
+    /// envelope measures the *actual lowered order kind* — different inputs, same bound. Because the
+    /// Ward bound fires first, #1548's over-envelope FSV case reports `stage=Ward`; if Ward were
+    /// ever relaxed or removed, THIS bound still refuses the identical order. The order envelope is
+    /// the authoritative one and must never be loosened to match Ward. Keep them equal.
     pub max_move_units_per_tick: u32,
     /// Hard cap on proposed damage. Note: `calyx_ward_gate_support::movement_units` returns 0 for
     /// an attack, so damage was NEVER envelope-checked anywhere before #1548. It is now.

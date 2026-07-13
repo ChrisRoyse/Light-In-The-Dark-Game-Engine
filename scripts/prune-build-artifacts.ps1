@@ -26,6 +26,9 @@
                                               or .fingerprint (regenerable), older than N days.
       9. Aged test temp dirs in %TEMP%: litd-*/calyx-* scratch older than N hours (the test
                                               gate hard-kills hung runs, so RAII cannot bound these).
+     12. Merged agent isolation worktrees:   .claude\worktrees\<agent> whose branch is merged into
+                                             origin/main AND is unlocked, clean and aged - removed
+                                             junction-safely (never a live/dirty/unmerged one; #1707).
      10. Abandoned persistent gate caches:   target\...\cargo-target trees untouched for N days.
                                               These are the test gate's WARM incremental build
                                               trees (kept on purpose post-#1498 so runs are
@@ -103,6 +106,14 @@
     -RepeatMinutes): a full prune recurses the whole target tree, which is wasteful to repeat every
     few minutes, whereas the incremental cap is what actually needs sub-daily enforcement.
 
+.PARAMETER WorktreeMinAgeHours
+    Only prune a .claude\worktrees\<agent> worktree whose top-level mtime is older than this many
+    hours (a live agent may be mid-slice). Default 24. Belt-and-suspenders on top of the lock/dirty
+    guards.
+
+.PARAMETER NoWorktreePrune
+    Skip the merged-agent-worktree prune stage (step 12) entirely.
+
 .PARAMETER SweepMaxSize
     cargo-sweep size cap for the main targets (e.g. "40GB"). Default: env
     CALYX_TARGET_MAXSIZE or "40GB". Ignored if cargo-sweep is absent or -NoSweep is set.
@@ -133,12 +144,15 @@ param(
     [switch]$IncrementalOnly,
     [string]$SweepMaxSize,
     [switch]$NoSweep,
+    [int]$WorktreeMinAgeHours = 24,
+    [switch]$NoWorktreePrune,
     [switch]$DryRun
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "IncrementalCacheCap.ps1")
+. (Join-Path $PSScriptRoot "WorktreeGc.ps1")
 
 if (-not $RepoRoot) {
     $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
@@ -422,7 +436,20 @@ if (Test-Path -LiteralPath $tempRoot -PathType Container) {
     if ($tempDirs.Count -eq 0) { Write-Host "  none older than ${TempMaxAgeHours}h" }
 }
 
-} # end if (-not $IncrementalOnly) -- steps 1-10; step 11 (incremental cap) always runs below
+# -- 12. Merged agent isolation worktrees under .claude\worktrees (#1707) --
+# Stale agent worktrees each carry their own ~276k-file target\ (the #1707 645k-file search-timeout
+# driver). Prune ONLY those that are provably safe: unlocked AND clean (no uncommitted/untracked work,
+# #1716) AND merged (HEAD an ancestor of origin/main) AND aged (mtime older than -WorktreeMinAgeHours).
+# Removal is junction-safe (top-level junctions unlinked first, never robocopy /MIR through them) and a
+# local-asset-vault count tripwire brackets the stage (#1569). See scripts\WorktreeGc.ps1.
+if (-not $NoWorktreePrune) {
+    Write-Host "-- merged agent worktrees under .claude\worktrees --"
+    $wtSummary = Invoke-LitdMergedWorktreePrune -RepoRoot $RepoRoot -MinAgeHours $WorktreeMinAgeHours -DryRun:$DryRun
+    if (-not $DryRun) { $script:removedCount += $wtSummary.Removed; $script:failedCount += $wtSummary.Failed }
+    Write-Host ("  worktree prune: removed {0}  kept {1}  failed {2}" -f $wtSummary.Removed, $wtSummary.Kept, $wtSummary.Failed)
+}
+
+} # end if (-not $IncrementalOnly) -- steps 1-10 + worktree prune; step 11 (incremental cap) always runs below
 
 # -- 11. Bound the incremental compilation cache in each main target --
 # Cargo NEVER bounds debug\incremental / release\incremental: every rebuild adds a session and
