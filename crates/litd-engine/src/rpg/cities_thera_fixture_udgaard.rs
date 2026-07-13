@@ -311,6 +311,8 @@ pub(crate) fn udgaard_area_spec() -> AreaSpec {
                 from the source MUD."
                 .to_string(),
         },
+        variant_of_area_id: None,
+        variant_label: None,
         implementation_notes: vec![
             "Topology is discoverable, not an omniscient minimap (#944): the pickpocket branch \
                 entrance and the Northern Mountains patrol trail are Hidden/ConcealedTrail."

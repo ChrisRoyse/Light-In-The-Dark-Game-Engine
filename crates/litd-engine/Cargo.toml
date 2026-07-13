@@ -134,6 +134,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue1482_procgen_fsv"
+path = "examples/issue1482_procgen_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue1604_stealth_abilities_fsv"
 path = "examples/issue1604_stealth_abilities_fsv.rs"
 required-features = ["fsv"]
@@ -382,6 +388,12 @@ harness = false
 [[example]]
 name = "issue1455_elf_runtime_slice_fsv"
 path = "examples/issue1455_elf_runtime_slice_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1455_infernal_deeps_runtime_slice_fsv"
+path = "examples/issue1455_infernal_deeps_runtime_slice_fsv.rs"
 required-features = ["fsv"]
 harness = false
 

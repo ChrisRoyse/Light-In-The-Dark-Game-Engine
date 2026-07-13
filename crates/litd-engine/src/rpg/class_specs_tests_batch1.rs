@@ -34,6 +34,10 @@ fn issue1021_thief_class_spec_matches_source_facts_and_persists() {
     assert_eq!(readback.specialization_choice_count, 5);
     assert_eq!(readback.legacy_count, 0);
     assert_eq!(readback.signature_vfx_count, 4);
+    // Schema v2 (#1718): Binder point-buy chain migrated (11 costed abilities),
+    // martial fount.
+    assert_eq!(readback.costed_ability_count, 11);
+    assert_eq!(readback.fount, litd_engine::rpg::ClassFount::Martial);
     assert_eq!(readback.class_spec_sha256.len(), 64);
 
     let records = class_spec_content_records(&spec).unwrap();
@@ -62,7 +66,7 @@ fn issue1021_thief_class_spec_fail_closed_edges() {
     );
 
     let mut dangling = thief_class_spec();
-    dangling.leveled_abilities[0].specialization_id = Some("spec.thief.nonexistent".to_string());
+    dangling.leveled_abilities[0].specialization_ids = vec!["spec.thief.nonexistent".to_string()];
     assert_code(
         validate_class_spec(&dangling),
         "LITD-RPG-STATS-INVALID-CONFIG",
@@ -142,6 +146,9 @@ fn issue1023_ranger_class_spec_matches_source_facts_and_persists() {
     assert_eq!(readback.specialization_choice_count, 1);
     assert_eq!(readback.legacy_count, 0);
     assert_eq!(readback.signature_vfx_count, 4);
+    // Schema v2 (#1718): the 3 dual-tagged terrain skills (draw breath, sure
+    // footing, pursuit) now carry both terrain memberships.
+    assert_eq!(readback.dual_tagged_ability_count, 3);
     assert_eq!(readback.class_spec_sha256.len(), 64);
 
     let records = class_spec_content_records(&spec).unwrap();
@@ -166,7 +173,7 @@ fn issue1023_ranger_class_spec_fail_closed_edges() {
     );
 
     let mut dangling = ranger_class_spec();
-    dangling.leveled_abilities[0].specialization_id = Some("spec.ranger.nonexistent".to_string());
+    dangling.leveled_abilities[0].specialization_ids = vec!["spec.ranger.nonexistent".to_string()];
     assert_code(
         validate_class_spec(&dangling),
         "LITD-RPG-STATS-INVALID-CONFIG",

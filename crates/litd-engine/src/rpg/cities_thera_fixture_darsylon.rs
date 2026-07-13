@@ -252,6 +252,8 @@ pub(crate) fn darsylon_area_spec() -> AreaSpec {
                 (iron-taboo lore); no copied iconography from the source MUD."
                 .to_string(),
         },
+        variant_of_area_id: None,
+        variant_label: None,
         implementation_notes: vec![
             "Topology is discoverable, not an omniscient minimap (#944): the locksmith guild \
                 alley and the sentry-woods approach are Hidden/ConcealedTrail."

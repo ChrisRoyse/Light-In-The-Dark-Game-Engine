@@ -8,6 +8,8 @@ mod abilities_content;
 mod abilities_readback;
 #[path = "rpg/abilities_stealth.rs"]
 mod abilities_stealth;
+#[path = "rpg/abilities_stealth_extra.rs"]
+mod abilities_stealth_extra;
 #[path = "rpg/abilities_stealth_kits.rs"]
 mod abilities_stealth_kits;
 #[path = "rpg/abilities_support.rs"]
@@ -46,12 +48,18 @@ mod attributes_types;
 mod attributes_validate;
 #[path = "rpg/authored_content.rs"]
 mod authored_content;
+#[path = "rpg/class_registry.rs"]
+mod class_registry;
 #[path = "rpg/class_specs.rs"]
 mod class_specs;
 #[path = "rpg/class_specs_content.rs"]
 mod class_specs_content;
+#[path = "rpg/class_specs_primitives.rs"]
+mod class_specs_primitives;
 #[path = "rpg/class_specs_types.rs"]
 mod class_specs_types;
+#[path = "rpg/class_specs_validate_v2.rs"]
+mod class_specs_validate_v2;
 #[path = "rpg/combat.rs"]
 mod combat;
 #[path = "rpg/combat_content.rs"]
@@ -130,6 +138,8 @@ mod infernal_boss_agents_types;
 mod infernal_deeps;
 #[path = "rpg/infernal_deeps_content.rs"]
 mod infernal_deeps_content;
+#[path = "rpg/infernal_deeps_runtime.rs"]
+mod infernal_deeps_runtime;
 #[path = "rpg/infernal_deeps_types.rs"]
 mod infernal_deeps_types;
 #[path = "rpg/infernal_relic_vaults.rs"]
@@ -196,6 +206,8 @@ mod stealth_acquisition;
 mod stealth_acquisition_content;
 #[path = "rpg/stealth_acquisition_types.rs"]
 mod stealth_acquisition_types;
+#[path = "rpg/stealth_acquisition_validate.rs"]
+mod stealth_acquisition_validate;
 #[path = "rpg/themes.rs"]
 mod themes;
 #[path = "rpg/themes_content.rs"]
@@ -244,6 +256,7 @@ pub use attributes::*;
 pub use attributes_content::*;
 pub use attributes_types::*;
 pub use authored_content::*;
+pub use class_registry::*;
 pub use class_specs::*;
 pub use class_specs_content::*;
 pub use class_specs_types::*;
@@ -288,6 +301,7 @@ pub use infernal_boss_agents_content::*;
 pub use infernal_boss_agents_types::*;
 pub use infernal_deeps::*;
 pub use infernal_deeps_content::*;
+pub use infernal_deeps_runtime::*;
 pub use infernal_deeps_types::*;
 pub use infernal_relic_vaults::*;
 pub use infernal_relic_vaults_content::*;
@@ -321,6 +335,7 @@ pub use skilled_rewards_types::*;
 pub use stealth_acquisition::*;
 pub use stealth_acquisition_content::*;
 pub use stealth_acquisition_types::*;
+pub use stealth_acquisition_validate::*;
 pub use themes::*;
 pub use themes_content::*;
 pub use themes_types::*;

@@ -1,7 +1,8 @@
 use crate::rpg::{
     ASHKIN_DEEP_RACE_ID, ASHKIN_MIXED_RACE_ID, AttributeScores, HALF_ELF_RACE_ID,
     RPG_RACE_SPEC_SCHEMA, RaceAccessRule, RaceAttributeCaps, RaceClassAccess, RaceHometown,
-    RaceInnateAbility, RaceSize, RaceSpec, RaceVision, RaceVisualContract, race_attribute_caps,
+    RaceInnateAbility, RaceResistanceProfile, RaceSize, RaceSpec, RaceVision, RaceVisualContract,
+    race_attribute_caps,
 };
 
 // #1001 Half-Elf. Mechanics captured verbatim from Carrion Fields
@@ -22,10 +23,10 @@ pub(crate) fn half_elf_race_spec() -> RaceSpec {
         ethos: RaceAccessRule::Any,
         size: RaceSize::Medium,
         resistances: Vec::new(),
-        vulnerabilities: Vec::new(),
+        vulnerabilities: vec![RaceResistanceProfile { resistance_id: "iron".to_string(), amount: 25 }],
         innate_abilities: vec![RaceInnateAbility { ability_id: "infravision".to_string(), display_name: "Infravision".to_string(), description: "Sees in the dark by heat and shadow without a light source.".to_string() }, RaceInnateAbility { ability_id: "move_quietly".to_string(), display_name: "Quiet Passage".to_string(), description: "Moves quietly through natural terrain, hard to hear in the wilds.".to_string() }],
         vision: RaceVision { infravision: true, infravision_tiles: 15 },
-        class_access: RaceClassAccess::AllExcept { class_ids: vec!["class.berserker".to_string()] },
+        class_access: RaceClassAccess::AllExcept { class_ids: vec!["class.reach_ravager".to_string()] },
         experience_penalty_percent: 0,
         hometowns: vec![home("origin.half_elf.bridge_house", "Bridge House", "Vhael bridge families between courts and roads")],
         visual: RaceVisualContract {
@@ -36,7 +37,7 @@ pub(crate) fn half_elf_race_spec() -> RaceSpec {
             silhouette: "medium biped, slender mixed-heritage proportions".to_string(),
             material_notes: "Vhael-original bridge-family raiment and road-worn travel gear; no copied race iconography.".to_string(),
         },
-        implementation_notes: vec!["CF 'Vulnerable: Iron' (half-strength; can hold and sacrifice but not wear) has no framework resistance channel; captured here, left unencoded (blocked on #1631).".to_string(), "CF gives no explicit size tier; prose is 5'6\" to 6'4\", slender. Medium is the nearest framework tier.".to_string(), "CF lists infravision explicitly but no numeric range; infravision_tiles set to the framework default of 15.".to_string()],
+        implementation_notes: vec!["CF 'Vulnerable: Iron' (half-strength; can hold and sacrifice but not wear) is encoded as the 'iron' affinity vulnerability via the #1631 RaceAffinity vocabulary.".to_string(), "CF gives no explicit size tier; prose is 5'6\" to 6'4\", slender. Medium is the nearest framework tier.".to_string(), "CF lists infravision explicitly but no numeric range; infravision_tiles set to the framework default of 15.".to_string()],
     }
 }
 
@@ -62,10 +63,10 @@ pub(crate) fn ashkin_mixed_race_spec() -> RaceSpec {
         ethos: RaceAccessRule::Any,
         size: RaceSize::Medium,
         resistances: Vec::new(),
-        vulnerabilities: Vec::new(),
+        vulnerabilities: vec![RaceResistanceProfile { resistance_id: "mithril".to_string(), amount: 25 }],
         innate_abilities: vec![RaceInnateAbility { ability_id: "infravision".to_string(), display_name: "Infravision".to_string(), description: "Sees in the dark by heat and shadow without a light source.".to_string() }, RaceInnateAbility { ability_id: "move_quietly".to_string(), display_name: "Quiet Passage".to_string(), description: "Moves quietly through natural terrain, hard to hear in the wilds.".to_string() }],
         vision: RaceVision { infravision: true, infravision_tiles: 15 },
-        class_access: RaceClassAccess::AllExcept { class_ids: vec!["class.berserker".to_string()] },
+        class_access: RaceClassAccess::AllExcept { class_ids: vec!["class.reach_ravager".to_string()] },
         experience_penalty_percent: 0,
         hometowns: vec![home("origin.ashkin.thinweave_edge", "Thin-Weave Edge", "The thin-Weave borderlands where mixed-line Ashkin walk")],
         visual: RaceVisualContract {
@@ -76,7 +77,7 @@ pub(crate) fn ashkin_mixed_race_spec() -> RaceSpec {
             silhouette: "medium biped, slender grey-marked proportions".to_string(),
             material_notes: "Vhael-original grey-marked raiment and muted travel greys; no copied race iconography.".to_string(),
         },
-        implementation_notes: vec!["CF 'Vulnerable: Mithril' (half-strength) has no framework resistance channel; captured here, left unencoded (blocked on #1631).".to_string(), "CF gives no explicit size tier; prose is 5'6\" to 6'4\", slender. Medium is the nearest framework tier.".to_string(), "CF lists infravision explicitly but no numeric range; infravision_tiles set to the framework default of 15.".to_string(), "Name/lore originalized per #984: player-facing category is the canon-original Ashkin (mixed-line); CF Half-Drow is the mechanics source only. Mechanics unchanged.".to_string()],
+        implementation_notes: vec!["CF 'Vulnerable: Mithril' (half-strength) is encoded as the 'mithril' affinity vulnerability via the #1631 RaceAffinity vocabulary.".to_string(), "CF gives no explicit size tier; prose is 5'6\" to 6'4\", slender. Medium is the nearest framework tier.".to_string(), "CF lists infravision explicitly but no numeric range; infravision_tiles set to the framework default of 15.".to_string(), "Name/lore originalized per #984: player-facing category is the canon-original Ashkin (mixed-line); CF Half-Drow is the mechanics source only. Mechanics unchanged.".to_string()],
     }
 }
 
@@ -102,10 +103,10 @@ pub(crate) fn ashkin_deep_race_spec() -> RaceSpec {
         ethos: RaceAccessRule::Any,
         size: RaceSize::Medium,
         resistances: Vec::new(),
-        vulnerabilities: Vec::new(),
+        vulnerabilities: vec![RaceResistanceProfile { resistance_id: "mithril".to_string(), amount: 25 }],
         innate_abilities: vec![RaceInnateAbility { ability_id: "faerie_fire".to_string(), display_name: "Faerie Fire".to_string(), description: "Calls a clinging magical light that outlines a foe, marking them for easier strikes.".to_string() }, RaceInnateAbility { ability_id: "infravision".to_string(), display_name: "Infravision".to_string(), description: "Sees in the dark by heat and shadow without a light source.".to_string() }],
         vision: RaceVision { infravision: true, infravision_tiles: 15 },
-        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.warrior".to_string(), "class.thief".to_string(), "class.transmuter".to_string(), "class.invoker".to_string(), "class.necromancer".to_string(), "class.conjurer".to_string(), "class.assassin".to_string(), "class.anti_paladin".to_string(), "class.healer".to_string(), "class.shaman".to_string(), "class.ranger".to_string()] },
+        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.ashen_warrior".to_string(), "class.galdmere_shade".to_string(), "class.sinewright".to_string(), "class.currentbraider".to_string(), "class.gravebinder".to_string(), "class.circlebinder".to_string(), "class.hushblade".to_string(), "class.blackoath_knight".to_string(), "class.lifewarden".to_string(), "class.scourge_priest".to_string(), "class.thornwarden".to_string()] },
         experience_penalty_percent: 400,
         hometowns: vec![home("origin.ashkin.deep_seat", "Deep Seat", "The deep thin-Weave holdfast of the deep-line Ashkin")],
         visual: RaceVisualContract {
@@ -116,7 +117,7 @@ pub(crate) fn ashkin_deep_race_spec() -> RaceSpec {
             silhouette: "medium biped, slight deep-marked proportions".to_string(),
             material_notes: "Vhael-original deep-marked raiment and shadow-worn greys; no copied race iconography.".to_string(),
         },
-        implementation_notes: vec!["CF 'Vulnerable: Mithril' has no framework resistance channel; captured here, left unencoded (blocked on #1631).".to_string(), "CF: deep-line must stay evil to cast their spells; encoded as the Evil-only alignment restriction.".to_string(), "CF also states they can 'walk unnoticed'; captured as flavor alongside the infravision innate.".to_string(), "CF gives no explicit size tier; prose is slight build, average 5'6\". Medium is the nearest framework tier.".to_string(), "CF lists infravision explicitly but no numeric range; infravision_tiles set to the framework default of 15.".to_string(), "Name/lore originalized per #984: player-facing category is the canon-original Ashkin (deep-line); CF Dark-Elf is the mechanics source only. Mechanics unchanged.".to_string()],
+        implementation_notes: vec!["CF 'Vulnerable: Mithril' is encoded as the 'mithril' affinity vulnerability via the #1631 RaceAffinity vocabulary.".to_string(), "CF: deep-line must stay evil to cast their spells; encoded as the Evil-only alignment restriction.".to_string(), "CF also states they can 'walk unnoticed'; captured as flavor alongside the infravision innate.".to_string(), "CF gives no explicit size tier; prose is slight build, average 5'6\". Medium is the nearest framework tier.".to_string(), "CF lists infravision explicitly but no numeric range; infravision_tiles set to the framework default of 15.".to_string(), "Name/lore originalized per #984: player-facing category is the canon-original Ashkin (deep-line); CF Dark-Elf is the mechanics source only. Mechanics unchanged.".to_string()],
     }
 }
 

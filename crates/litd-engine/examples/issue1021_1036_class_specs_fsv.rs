@@ -164,7 +164,47 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             &nonexistent_race_restriction(),
             |spec| validate_class_race_access(spec, &thief_races),
         )?,
+        edge(
+            "broken_acquisition_cumulative",
+            &broken_acquisition_cumulative(),
+            |spec| validate_class_spec(spec),
+        )?,
+        edge("empty_fount_reason", &empty_fount_reason(), |spec| {
+            validate_class_spec(spec)
+        })?,
+        edge(
+            "duplicate_specialization_membership",
+            &duplicate_specialization_membership(),
+            |spec| validate_class_spec(spec),
+        )?,
+        edge(
+            "duplicate_alignment_exception_race",
+            &alignment_exception_unknown_race(),
+            |spec| validate_class_spec(spec),
+        )?,
     ];
+
+    // Schema-v2 migration readback (#1718): prove the four newly-typed fields
+    // carry the migrated CF facts. Computed from the authored specs through the
+    // validated readback, independent of the persisted-row loop above.
+    let thief_rb = class_spec_readback(&thief_fixture::thief_class_spec())?;
+    let ranger_rb = class_spec_readback(&ranger_fixture::ranger_class_spec())?;
+    let healer_rb = class_spec_readback(&healer_fixture::healer_class_spec())?;
+    let invoker_rb = class_spec_readback(&invoker_fixture::invoker_class_spec())?;
+    let v2_migration = json!({
+        "thief_costed_ability_count": thief_rb.costed_ability_count,
+        "thief_fount": thief_rb.fount.label(),
+        "ranger_dual_tagged_ability_count": ranger_rb.dual_tagged_ability_count,
+        "healer_alignment_exception_count": healer_rb.alignment_exception_count,
+        "healer_fount": healer_rb.fount.label(),
+        "invoker_fount": invoker_rb.fount.label(),
+    });
+    require_i64(&v2_migration["thief_costed_ability_count"], 11)?;
+    require_i64(&v2_migration["ranger_dual_tagged_ability_count"], 3)?;
+    require_i64(&v2_migration["healer_alignment_exception_count"], 3)?;
+    require_str(&v2_migration["thief_fount"], "martial")?;
+    require_str(&v2_migration["healer_fount"], "supplication")?;
+    require_str(&v2_migration["invoker_fount"], "invocation")?;
 
     let source_readbacks = FIXTURE_PATHS
         .into_iter()
@@ -189,7 +229,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "sources": source_readbacks,
             "manual_gate": "Open this report through Synapse and inspect per_class, edges, and expected_actuals against observed values."
         },
-        "sufficiency_argument": "This batch covers the #1021-1036 class data rows (Warrior/#1020 already has its own dedicated FSV). All 16 rows share one Calyx vault, are persisted+lowered in one call, and are each read back through a separate get_content_for_editor query, proving authored_sha256 == stored_sha256 for every class. Three edge probes prove invalid stat minimum, dangling specialization reference, and unknown-race restriction all fail closed with state unchanged.",
+        "sufficiency_argument": "This batch covers the #1021-1036 class data rows (Warrior/#1020 already has its own dedicated FSV). All 16 rows share one Calyx vault, are persisted+lowered in one call, and are each read back through a separate get_content_for_editor query, proving authored_sha256 == stored_sha256 for every class. Seven edge probes prove invalid stat minimum, dangling specialization reference, unknown-race restriction, and the four schema-v2 fields (broken acquisition cumulative cost, empty Unresolved fount reason, duplicate specialization membership, duplicate alignment-exception race) all fail closed with state unchanged. The v2_migration block proves the migrated CF facts read back: thief Binder point-buy chain (11 costed abilities), ranger dual-tagged terrain skills (3), healer per-race alignment exceptions (3), and the martial/supplication/invocation founts.",
         "expected_actuals": {
             "source_readback_count": source_readback_count,
             "class_count": specs.len(),
@@ -201,12 +241,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
         "per_class": per_class,
         "edges": edges,
+        "v2_migration": v2_migration,
     });
     require_i64(&report["expected_actuals"]["class_count"], 16)?;
     require_i64(&report["expected_actuals"]["content_rows_written"], 16)?;
     require_i64(&report["expected_actuals"]["content_rows_read_back"], 16)?;
     require_i64(&report["expected_actuals"]["readback_identical_count"], 16)?;
-    require_i64(&report["expected_actuals"]["edge_count"], 3)?;
+    require_i64(&report["expected_actuals"]["edge_count"], 7)?;
 
     let readback = run.write_report(&report)?;
     println!(
@@ -243,7 +284,7 @@ fn invalid_stat_minimum() -> ClassSpec {
 
 fn dangling_specialization() -> ClassSpec {
     let mut spec = thief_fixture::thief_class_spec();
-    spec.leveled_abilities[0].specialization_id = Some("spec.thief.nonexistent".to_string());
+    spec.leveled_abilities[0].specialization_ids = vec!["spec.thief.nonexistent".to_string()];
     spec
 }
 
@@ -252,6 +293,49 @@ fn nonexistent_race_restriction() -> ClassSpec {
     spec.race_access = ClassRaceAccess::Restricted {
         race_ids: vec!["race.does_not_exist".to_string()],
     };
+    spec
+}
+
+// Schema-v2 fail-closed edges (#1718): corrupt each new typed field and prove
+// the validator rejects it with a named diagnostic and state unchanged.
+fn broken_acquisition_cumulative() -> ClassSpec {
+    let mut spec = thief_fixture::thief_class_spec();
+    // The migrated Binder chain carries real cumulative costs; break one so it
+    // no longer equals prerequisite.cumulative + cost.
+    for ability in &mut spec.leveled_abilities {
+        if let Some(acquisition) = &mut ability.acquisition {
+            acquisition.cumulative_cost = acquisition.cumulative_cost.saturating_add(1);
+            break;
+        }
+    }
+    spec
+}
+
+fn empty_fount_reason() -> ClassSpec {
+    let mut spec = conjurer_fixture::conjurer_class_spec();
+    spec.fount = litd_engine::rpg::ClassFount::Unresolved {
+        reason: String::new(),
+    };
+    spec
+}
+
+fn duplicate_specialization_membership() -> ClassSpec {
+    let mut spec = thief_fixture::thief_class_spec();
+    spec.leveled_abilities[0].specialization_ids = vec![
+        "spec.thief.general".to_string(),
+        "spec.thief.general".to_string(),
+    ];
+    spec
+}
+
+fn alignment_exception_unknown_race() -> ClassSpec {
+    let mut spec = healer_fixture::healer_class_spec();
+    spec.alignment_exceptions
+        .push(litd_engine::rpg::RaceAlignmentException {
+            race_id: "race.ashen_human".to_string(),
+            allowed: litd_engine::rpg::RaceAccessRule::Any,
+        });
+    // Duplicate race id in the exception set is rejected by validate_class_spec.
     spec
 }
 
@@ -296,6 +380,16 @@ fn require_i64(value: &Value, expected: i64) -> Result<(), EngineError> {
     }
     Err(EngineError::RpgStatsInvalidConfig {
         field: "issue1021_1036.fsv.require_i64".to_string(),
+        reason: format!("expected {expected}, got {value}"),
+    })
+}
+
+fn require_str(value: &Value, expected: &str) -> Result<(), EngineError> {
+    if value.as_str() == Some(expected) {
+        return Ok(());
+    }
+    Err(EngineError::RpgStatsInvalidConfig {
+        field: "issue1021_1036.fsv.require_str".to_string(),
         reason: format!("expected {expected}, got {value}"),
     })
 }

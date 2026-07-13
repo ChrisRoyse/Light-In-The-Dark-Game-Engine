@@ -194,6 +194,17 @@ pub struct AreaSpec {
     pub repop: AreaRepopProfile,
     pub recall: AreaRecallProfile,
     pub visual: AreaVisualContract,
+    /// Region-variant / era link (#1725). When set, this area is a variant --
+    /// the same geography in a different era or state -- of the base area named
+    /// here (e.g. the Past-era Maethien is a variant of the present-day Ruins of
+    /// Maethien). The base area MUST be authored: the #1704 corpus registry
+    /// resolves this reference and fails loud on a dangling `variant_of_area_id`.
+    /// `None` for a base/standalone area.
+    pub variant_of_area_id: Option<String>,
+    /// Human-facing label for the variant relationship (e.g. "past",
+    /// "flashback"). Required iff `variant_of_area_id` is set; a linked variant
+    /// must say what kind of variant it is.
+    pub variant_label: Option<String>,
     pub implementation_notes: Vec<String>,
 }
 
@@ -219,5 +230,9 @@ pub struct AreaSpecReadback {
     pub has_recall_point: bool,
     pub visual_renderer: String,
     pub prop_count: usize,
+    /// #1725 region-variant link, echoed for FSV readback: `Some(base_area_id)`
+    /// when this area is an era/state variant of another, else `None`.
+    pub variant_of_area_id: Option<String>,
+    pub variant_label: Option<String>,
     pub area_spec_sha256: String,
 }

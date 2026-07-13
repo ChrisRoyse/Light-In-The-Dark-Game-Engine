@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use litd_engine::rpg::{
-    AbilityKind, AttributeScores, ClassLeveledAbility, ClassRaceAccess, ClassSpec,
-    ClassVisualContract, PrimeStat, RPG_CLASS_SPEC_SCHEMA, RaceAccessRule,
+    AbilityKind, AttributeScores, ClassFount, ClassLeveledAbility, ClassRaceAccess, ClassSpec,
+    ClassVisualContract, PrimeStat, RPG_CLASS_SPEC_SCHEMA, RaceAccessRule, RaceAlignmentException,
 };
 
 pub(crate) const HEALER_CLASS_ID: &str = "class.lifewarden";
@@ -55,8 +55,12 @@ pub(crate) fn healer_class_spec() -> ClassSpec {
             .to_string(),
         prime_stat: PrimeStat::Wisdom,
         stat_minimums: AttributeScores::new(0, 0, 13, 0, 0, 0),
-        alignment: RaceAccessRule::Any,
+        alignment: RaceAccessRule::Restricted {
+            values: vec!["good".to_string(), "neutral".to_string()],
+        },
         ethos: RaceAccessRule::Any,
+        alignment_exceptions: healer_alignment_exceptions(),
+        fount: ClassFount::Supplication,
         empowerment: true,
         race_access: ClassRaceAccess::Restricted {
             race_ids: [
@@ -104,13 +108,12 @@ pub(crate) fn healer_class_spec() -> ClassSpec {
                 .to_string(),
         },
         implementation_notes: vec![
-            "CF DISCREPANCY (captured verbatim, not resolved here): the General-Info box lists \
-             Alignment 'Any', but the description narrows it: 'Healers must be good or neutral, \
-             with the exception of humans, dark-elves, and saurians - whose society's or values \
-             are warped enough to produce them.' RaceAccessRule has no per-race alignment \
-             exception field, so the broader General-Info value (Any) is captured as \
-             authoritative-of-source and the narrower rule is documented here only. Filed as a \
-             framework gap."
+            "Alignment (schema v2, gap 2, #1718): the description's narrower rule - 'Healers \
+             must be good or neutral, with the exception of humans, dark-elves, and saurians - \
+             whose society's or values are warped enough to produce them' - is now ENCODED, \
+             superseding the General-Info box's looser 'Any'. The class-level gate is \
+             good-or-neutral and `alignment_exceptions` lifts it for those three races (see \
+             healer_alignment_exceptions)."
                 .to_string(),
             "Alignment-gated supplication variant pairs (e.g. divine bond/dark pact at L42, \
              sanctify room/sanctify self at L35, turn undead/vitality good-align-only at L28/12) \
@@ -126,6 +129,23 @@ pub(crate) fn healer_class_spec() -> ClassSpec {
                 .to_string(),
         ],
     }
+}
+
+// CF Healer alignment (verbatim, #1030): "Healers must be good or neutral, with
+// the exception of humans, dark-elves, and saurians - whose society's or values
+// are warped enough to produce them." The class-level `alignment` gate is
+// good-or-neutral; these three races carry a per-race carve-out (schema v2, gap
+// 2) that lifts the restriction entirely, letting them also be evil. Race ids
+// map to the authored roster: human -> race.ashen_human, dark-elf (CF
+// wiki/race/dark-elf) -> race.ashkin_deep, saurian -> race.saur.
+fn healer_alignment_exceptions() -> Vec<RaceAlignmentException> {
+    ["race.ashen_human", "race.ashkin_deep", "race.saur"]
+        .into_iter()
+        .map(|race_id| RaceAlignmentException {
+            race_id: race_id.to_string(),
+            allowed: RaceAccessRule::Any,
+        })
+        .collect()
 }
 
 fn healer_abilities() -> Vec<ClassLeveledAbility> {
@@ -217,7 +237,8 @@ fn gk(level: u16, kind: AbilityKind, names: &[&str]) -> Vec<ClassLeveledAbility>
             ability_id: slug(name),
             display_name: name.to_string(),
             kind,
-            specialization_id: None,
+            specialization_ids: vec![],
+            acquisition: None,
         })
         .collect()
 }

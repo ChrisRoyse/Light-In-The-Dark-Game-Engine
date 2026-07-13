@@ -4,8 +4,8 @@
 use std::collections::BTreeSet;
 
 use litd_engine::rpg::{
-    AbilityKind, AttributeScores, ClassLegacy, ClassLeveledAbility, ClassRaceAccess, ClassSpec,
-    ClassVisualContract, PrimeStat, RPG_CLASS_SPEC_SCHEMA, RaceAccessRule,
+    AbilityKind, AttributeScores, ClassFount, ClassLegacy, ClassLeveledAbility, ClassRaceAccess,
+    ClassSpec, ClassVisualContract, PrimeStat, RPG_CLASS_SPEC_SCHEMA, RaceAccessRule,
 };
 
 pub(crate) const NECROMANCER_CLASS_ID: &str = "class.gravebinder";
@@ -60,6 +60,13 @@ pub(crate) fn necromancer_class_spec() -> ClassSpec {
             values: vec!["evil".to_string()],
         },
         ethos: RaceAccessRule::Any,
+        alignment_exceptions: vec![],
+        fount: ClassFount::Unresolved {
+            reason: "Whether the Gravebinder is a Pact/Hollow-fount class or requires a canon \
+                     amendment (it collides with the 'dead-stay-dead' cosmology) is an \
+                     unresolved operator/lore decision flagged by the #1035 capture."
+                .to_string(),
+        },
         empowerment: false,
         race_access: ClassRaceAccess::Restricted {
             race_ids: [
@@ -218,7 +225,8 @@ fn gk(level: u16, kind: AbilityKind, names: &[&str]) -> Vec<ClassLeveledAbility>
             ability_id: slug(name),
             display_name: name.to_string(),
             kind,
-            specialization_id: None,
+            specialization_ids: vec![],
+            acquisition: None,
         })
         .collect()
 }
