@@ -132,6 +132,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue1482_procgen_fsv"
+path = "examples/issue1482_procgen_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue1604_stealth_abilities_fsv"
 path = "examples/issue1604_stealth_abilities_fsv.rs"
 required-features = ["fsv"]
@@ -359,6 +365,16 @@ path = "examples/issue1548_agent_response_gate_fsv.rs"
 required-features = ["fsv"]
 harness = false
 
+# #1552 is deterministic and offline (no model provider) at runtime, but it still uses the `fsv`
+# artifact harness (begin_issue_run) and MUST carry required-features=["fsv"] so it is gated out of
+# the routine test build like every other example (check-examples.ps1 enforces this). harness =
+# false so `cargo run --example` runs main().
+[[example]]
+name = "issue1552_ward_corpus_fsv"
+path = "examples/issue1552_ward_corpus_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
 [[example]]
 name = "issue1454_agent_driver_fsv"
 path = "examples/issue1454_agent_driver_fsv.rs"
@@ -386,6 +402,12 @@ harness = false
 [[example]]
 name = "issue1455_elf_runtime_slice_fsv"
 path = "examples/issue1455_elf_runtime_slice_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue1455_infernal_deeps_runtime_slice_fsv"
+path = "examples/issue1455_infernal_deeps_runtime_slice_fsv.rs"
 required-features = ["fsv"]
 harness = false
 

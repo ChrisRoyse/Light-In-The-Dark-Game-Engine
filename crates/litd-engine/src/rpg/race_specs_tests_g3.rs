@@ -34,22 +34,22 @@ fn issue1007_gnome_race_spec_matches_source_facts_and_canon() {
     assert_eq!(readback.ethos, RaceAccessRule::Any);
     assert_eq!(readback.size, RaceSize::Small);
     assert_eq!(readback.resistance_count, 1);
-    assert_eq!(readback.vulnerability_count, 0);
+    assert_eq!(readback.vulnerability_count, 1);
     assert_eq!(readback.innate_ability_count, 0);
     assert!(readback.infravision);
     assert_eq!(
         readback.class_access,
         RaceClassAccess::Restricted {
             class_ids: vec![
-                "class.warrior".to_string(),
-                "class.thief".to_string(),
-                "class.transmuter".to_string(),
-                "class.invoker".to_string(),
-                "class.conjurer".to_string(),
-                "class.druid".to_string(),
+                "class.ashen_warrior".to_string(),
+                "class.galdmere_shade".to_string(),
+                "class.sinewright".to_string(),
+                "class.currentbraider".to_string(),
+                "class.circlebinder".to_string(),
+                "class.wildbinder".to_string(),
                 "class.shapeshifter".to_string(),
-                "class.ranger".to_string(),
-                "class.healer".to_string()
+                "class.thornwarden".to_string(),
+                "class.lifewarden".to_string()
             ]
         }
     );
@@ -153,7 +153,7 @@ fn issue1007_gnome_race_spec_fail_closed_edges() {
     );
     let mut unknown_resistance = gnome_race_spec();
     unknown_resistance.resistances = vec![RaceResistanceProfile {
-        resistance_id: "curse".to_string(),
+        resistance_id: "not_a_valid_channel".to_string(),
         amount: 10,
     }];
     assert_code(
@@ -180,22 +180,22 @@ fn issue1008_deep_kin_race_spec_matches_source_facts_and_canon() {
     );
     assert_eq!(readback.ethos, RaceAccessRule::Any);
     assert_eq!(readback.size, RaceSize::Small);
-    assert_eq!(readback.resistance_count, 2);
-    assert_eq!(readback.vulnerability_count, 0);
+    assert_eq!(readback.resistance_count, 3);
+    assert_eq!(readback.vulnerability_count, 1);
     assert_eq!(readback.innate_ability_count, 2);
     assert!(!readback.infravision);
     assert_eq!(
         readback.class_access,
         RaceClassAccess::Restricted {
             class_ids: vec![
-                "class.conjurer".to_string(),
-                "class.healer".to_string(),
-                "class.invoker".to_string(),
-                "class.ranger".to_string(),
+                "class.circlebinder".to_string(),
+                "class.lifewarden".to_string(),
+                "class.currentbraider".to_string(),
+                "class.thornwarden".to_string(),
                 "class.shapeshifter".to_string(),
-                "class.thief".to_string(),
-                "class.transmuter".to_string(),
-                "class.warrior".to_string()
+                "class.galdmere_shade".to_string(),
+                "class.sinewright".to_string(),
+                "class.ashen_warrior".to_string()
             ]
         }
     );
@@ -299,7 +299,7 @@ fn issue1008_deep_kin_race_spec_fail_closed_edges() {
     );
     let mut unknown_resistance = deep_kin_race_spec();
     unknown_resistance.resistances = vec![RaceResistanceProfile {
-        resistance_id: "curse".to_string(),
+        resistance_id: "not_a_valid_channel".to_string(),
         amount: 10,
     }];
     assert_code(
@@ -326,14 +326,14 @@ fn issue1009_orc_race_spec_matches_source_facts_and_canon() {
     );
     assert_eq!(readback.ethos, RaceAccessRule::Any);
     assert_eq!(readback.size, RaceSize::Medium);
-    assert_eq!(readback.resistance_count, 1);
-    assert_eq!(readback.vulnerability_count, 0);
+    assert_eq!(readback.resistance_count, 2);
+    assert_eq!(readback.vulnerability_count, 1);
     assert_eq!(readback.innate_ability_count, 0);
     assert!(!readback.infravision);
     assert_eq!(
         readback.class_access,
         RaceClassAccess::Restricted {
-            class_ids: vec!["class.berserker".to_string()]
+            class_ids: vec!["class.reach_ravager".to_string()]
         }
     );
     assert_eq!(readback.experience_penalty_percent, 100);
@@ -436,7 +436,7 @@ fn issue1009_orc_race_spec_fail_closed_edges() {
     );
     let mut unknown_resistance = orc_race_spec();
     unknown_resistance.resistances = vec![RaceResistanceProfile {
-        resistance_id: "curse".to_string(),
+        resistance_id: "not_a_valid_channel".to_string(),
         amount: 10,
     }];
     assert_code(

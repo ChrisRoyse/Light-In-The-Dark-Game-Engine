@@ -32,6 +32,34 @@
 - Review relevant `docs/readme/*.png` references before visual/editor/gameplay
   work; those images are the quality and layout floor.
 
+## Agent worktree survival
+
+- **Your `.claude/worktrees/*` isolation worktree is EPHEMERAL and can be
+  destroyed out from under you at any time (#1716, class of #1569).** The Claude
+  Code harness removes an isolation worktree it created when the worktree carries
+  NO committed changes, and force-cleans some worktrees on session end. Critically,
+  the auto-clean heuristic does NOT count untracked/uncommitted files as "changed":
+  a worktree full of authored-but-uncommitted work looks "unchanged" and is swept,
+  taking that work with it. Three agents lost ~3 agent-hours of test-green content
+  this way (#1716). You cannot patch the harness; you survive it by committing.
+- **Commit + push to origin EARLY and after EVERY completed slice — before any
+  slow step (tests, `cargo fmt`, a long build).** Push-first durability is the only
+  guarantee your work survives worktree loss: a pushed commit lives on origin, an
+  uncommitted file lives only in an ephemeral directory. Never test-then-commit for
+  large authored work; commit-then-test, or at minimum commit before the first slow
+  step. Never leave authored work uncommitted across a stall or a "done" hand-off.
+- **Treat the worktree PATH as disposable.** Do not record absolute
+  `.claude/worktrees/<id>/...` paths as durable artifact locations in issues; the
+  directory may be gone before anyone reads them. Cite committed git paths / commit
+  SHAs / pushed-branch names instead.
+- For long authoring runs, prefer a **persistent sibling worktree** outside
+  `.claude/worktrees/` (e.g. `git worktree add C:\code\GameEditor-<batch>
+  origin/main`) which the harness does not auto-clean, over an isolation worktree.
+- Pre-cleanup audit tripwire: `scripts/check-worktree-uncommitted.ps1` lists any
+  `.claude/worktrees/*` holding uncommitted (tracked-modified OR untracked) work and
+  exits non-zero naming each dirty worktree + its file count. Run it before any bulk
+  worktree cleanup so at-risk work is committed first, never swept.
+
 ## Engineering
 
 - No mocks, no silent fallbacks, no workaround behavior. Fail loud with enough
@@ -94,7 +122,12 @@
   `cargo-sweep --maxsize` pass, which silently no-ops when the tool is absent (#1530).
   An oversized incremental cache is not just disk — on Windows it slows fingerprinting,
   linking, and AV scanning on *every* build (rust-lang/rust#137560), so bounding it
-  protects agent feedback-loop speed. This is the layer that bounds the warm gate
+  protects agent feedback-loop speed. It also prunes **merged agent isolation worktrees**
+  under `.claude/worktrees/` (#1707) — each carries its own ~276k-file `target/`, the
+  repo-wide search-timeout driver — but ONLY ones that are unlocked AND clean (no
+  uncommitted/untracked work, per the #1716 guard) AND merged into `origin/main` AND aged;
+  removal is junction-safe (top-level junctions unlinked first, never `robocopy /MIR`
+  through them) with a `local-asset-vault` count tripwire. This is the layer that bounds the warm gate
   caches AND the incremental cache — the gate itself must NOT wipe them per-run.
   Install/inspect with `scripts/install-build-artifact-gc-task.ps1`; run on demand with
   `pwsh -File scripts/prune-build-artifacts.ps1` (add `-DryRun` to preview).

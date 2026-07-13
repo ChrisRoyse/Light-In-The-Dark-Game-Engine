@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use litd_engine::rpg::{
-    AbilityKind, AttributeScores, ClassLeveledAbility, ClassRaceAccess, ClassSpec,
+    AbilityKind, AttributeScores, ClassFount, ClassLeveledAbility, ClassRaceAccess, ClassSpec,
     ClassSpecialization, ClassVisualContract, PrimeStat, RPG_CLASS_SPEC_SCHEMA, RaceAccessRule,
 };
 
@@ -59,6 +59,8 @@ pub(crate) fn shaman_class_spec() -> ClassSpec {
             values: vec!["good".to_string(), "evil".to_string()],
         },
         ethos: RaceAccessRule::Any,
+        alignment_exceptions: vec![],
+        fount: ClassFount::Supplication,
         empowerment: true,
         race_access: ClassRaceAccess::Restricted {
             race_ids: [
@@ -401,7 +403,8 @@ fn g(level: u16, names: &[&str]) -> Vec<ClassLeveledAbility> {
             ability_id: slug(name),
             display_name: name.to_string(),
             kind: AbilityKind::Skill,
-            specialization_id: None,
+            specialization_ids: vec![],
+            acquisition: None,
         })
         .collect()
 }
@@ -414,7 +417,8 @@ fn sup(level: u16, names: &[&str]) -> Vec<ClassLeveledAbility> {
             ability_id: slug(name),
             display_name: name.to_string(),
             kind: AbilityKind::Supplication,
-            specialization_id: None,
+            specialization_ids: vec![],
+            acquisition: None,
         })
         .collect()
 }
@@ -427,7 +431,8 @@ fn ps(level: u16, spec_id: &str, names: &[&str]) -> Vec<ClassLeveledAbility> {
             ability_id: format!("{spec_id}.{}", slug(name)),
             display_name: name.to_string(),
             kind: AbilityKind::Supplication,
-            specialization_id: Some(spec_id.to_string()),
+            specialization_ids: vec![spec_id.to_string()],
+            acquisition: None,
         })
         .collect()
 }

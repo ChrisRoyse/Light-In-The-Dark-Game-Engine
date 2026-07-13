@@ -3,9 +3,10 @@ use crate::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
         AcquisitionKind, GrantorKind, RPG_STEALTH_ACQUISITION_SCHEMA, StealthAcquisitionEntry,
-        build_stealth_acquisition_readback, persist_and_lower_rpg_authored_content,
+        build_catalog_matrix_consistency_readback, build_stealth_acquisition_readback,
+        persist_and_lower_rpg_authored_content, stealth_ability_catalog,
         stealth_acquisition_content_records, stealth_acquisition_matrix,
-        validate_stealth_acquisition_matrix,
+        validate_catalog_matrix_level_consistency, validate_stealth_acquisition_matrix,
     },
 };
 
@@ -13,10 +14,12 @@ use crate::{
 fn issue1623_matrix_counts_and_referential_integrity() {
     let readback = build_stealth_acquisition_readback().unwrap();
     assert_eq!(readback.schema, RPG_STEALTH_ACQUISITION_SCHEMA);
-    assert_eq!(readback.entry_count, 41);
+    // 41 original rows + 6 #1732 catalog-gap rows (gentle walk, heightened
+    // awareness, dark vision x2, mass invis, vanish).
+    assert_eq!(readback.entry_count, 47);
     // Every ability id resolved and every non-provisional grantor resolved.
-    assert_eq!(readback.abilities_validated, 41);
-    assert_eq!(readback.grantors_validated, 41);
+    assert_eq!(readback.abilities_validated, 47);
+    assert_eq!(readback.grantors_validated, 47);
     assert_eq!(readback.provisional_entry_count, 0);
     assert!(readback.provisional_grantors.is_empty());
     assert_eq!(
@@ -57,6 +60,57 @@ fn issue1623_known_levels_are_cf_factual() {
     // Thief improved-hide carries the #1623 point cost.
     let imp_hide = cell(&matrix, "ability.improved_hide", "class.galdmere_shade");
     assert_eq!(imp_hide.point_cost, Some(4));
+
+    // #1732 catalog-gap abilities, CF-factual levels.
+    assert_eq!(
+        level(&matrix, "ability.heightened_awareness", "class.hushblade"),
+        7
+    );
+    assert_eq!(level(&matrix, "ability.dark_vision", "class.hushblade"), 5);
+    assert_eq!(
+        level(&matrix, "ability.dark_vision", "class.thornwarden"),
+        7
+    );
+    assert_eq!(level(&matrix, "ability.mass_invis", "class.sinewright"), 11);
+    assert_eq!(level(&matrix, "ability.vanish", "class.hushblade"), 16);
+    // Gentle walk is a thief path skill with a #1623 point cost.
+    let gentle = cell(&matrix, "ability.gentle_walk", "class.galdmere_shade");
+    assert_eq!(gentle.level, 13);
+    assert_eq!(gentle.point_cost, Some(3));
+}
+
+#[test]
+fn issue1732_catalog_and_matrix_levels_are_consistent() {
+    // Single-source cross-check: every catalog ability agrees with the matrix on
+    // the level of its primary gating class. The canonical authored pair passes.
+    let readback = build_catalog_matrix_consistency_readback().unwrap();
+    assert_eq!(readback.catalog_ability_count, 33);
+    assert_eq!(readback.matrix_entry_count, 47);
+    // 31 of the 33 catalog abilities have a primary-gate matrix cell (observe and
+    // smear mud are catalog-only ranger utilities with no acquisition row).
+    assert_eq!(readback.cross_checked_count, 31);
+    assert_eq!(readback.consistency_sha256.len(), 64);
+}
+
+#[test]
+fn issue1732_level_drift_fails_loud_with_ability_class_and_both_levels() {
+    // Inject the exact drift #1732 fixed (catalog hide at L4 vs matrix L1) and
+    // prove the guard names the ability, the class, and both levels.
+    let mut catalog = stealth_ability_catalog();
+    let hide = catalog
+        .abilities
+        .iter_mut()
+        .find(|a| a.ability_id == "ability.hide")
+        .unwrap();
+    hide.requirements.min_level = 4;
+    let matrix = stealth_acquisition_matrix();
+    let error = validate_catalog_matrix_level_consistency(&catalog, &matrix).unwrap_err();
+    assert_eq!(error.code(), "LITD-RPG-ABILITY-INVALID-CONFIG");
+    let message = error.to_string();
+    assert!(message.contains("ability.hide"));
+    assert!(message.contains("class.galdmere_shade"));
+    assert!(message.contains("min_level=4"));
+    assert!(message.contains("level=1"));
 }
 
 #[test]
@@ -123,7 +177,7 @@ fn issue1623_persists_and_reads_back_from_calyx() {
         )
         .unwrap();
     assert_eq!(summary.payload["surface_kind"], "stealth_acquisition_table");
-    assert_eq!(summary.payload["entry_count"], 41);
+    assert_eq!(summary.payload["entry_count"], 47);
 
     let row = store
         .get_content_for_editor(

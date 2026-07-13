@@ -96,6 +96,20 @@ pub struct AreaCorpusIntegrityReadback {
     /// Zero for the strict `validate_area_corpus_referential_integrity` path.
     /// `resolved + deferred == external` on the deferred-aware success path.
     pub deferred_external_connection_count: usize,
+    /// #1725 region-variant links that resolved to an authored base area. Every
+    /// spec whose `variant_of_area_id` is set contributes one; a dangling
+    /// variant reference fails the whole validation loud (never counted here).
+    pub variant_link_count: usize,
+}
+
+/// One dangling region-variant edge (#1725): `from_area_id` declares itself a
+/// `variant_label` variant of `variant_of_area_id`, which no authored spec
+/// defines.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DanglingVariantRef {
+    pub from_area_id: String,
+    pub variant_label: String,
+    pub variant_of_area_id: String,
 }
 
 /// The KNOWN-DEFERRED world anchors ledger (#1704).
@@ -189,6 +203,8 @@ pub fn validate_area_corpus_referential_integrity(
         ));
     }
 
+    let variant_link_count = resolve_variant_links(specs, &registry)?;
+
     Ok(AreaCorpusIntegrityReadback {
         area_count: registry.len(),
         connection_count,
@@ -196,6 +212,7 @@ pub fn validate_area_corpus_referential_integrity(
         external_connection_count: external,
         resolved_external_connection_count: resolved,
         deferred_external_connection_count: 0,
+        variant_link_count,
     })
 }
 
@@ -272,6 +289,8 @@ pub fn validate_area_corpus_referential_integrity_with_deferred(
         ));
     }
 
+    let variant_link_count = resolve_variant_links(specs, &registry)?;
+
     Ok(AreaCorpusIntegrityReadback {
         area_count: registry.len(),
         connection_count,
@@ -279,6 +298,7 @@ pub fn validate_area_corpus_referential_integrity_with_deferred(
         external_connection_count: external,
         resolved_external_connection_count: resolved,
         deferred_external_connection_count: deferred_hits,
+        variant_link_count,
     })
 }
 
@@ -299,6 +319,69 @@ pub fn collect_dangling_area_refs(specs: &[AreaSpec]) -> Result<Vec<DanglingArea
         }
     }
     Ok(danglers)
+}
+
+/// Resolve every #1725 region-variant link against the derived registry. Returns
+/// the count of resolved links, or fails loud (naming each offender) if any
+/// `variant_of_area_id` points at an area no spec authors.
+fn resolve_variant_links(
+    specs: &[AreaSpec],
+    registry: &AreaRegistry,
+) -> Result<usize, EngineError> {
+    let danglers = collect_variant_danglers(specs, registry);
+    if !danglers.is_empty() {
+        return Err(invalid(
+            "area_registry.dangling_variant",
+            format_variant_danglers(&danglers),
+        ));
+    }
+    Ok(specs
+        .iter()
+        .filter(|spec| spec.variant_of_area_id.is_some())
+        .count())
+}
+
+fn collect_variant_danglers(
+    specs: &[AreaSpec],
+    registry: &AreaRegistry,
+) -> Vec<DanglingVariantRef> {
+    let mut danglers = Vec::new();
+    for spec in specs {
+        if let Some(base) = &spec.variant_of_area_id {
+            if !registry.contains(base) {
+                danglers.push(DanglingVariantRef {
+                    from_area_id: spec.area_id.clone(),
+                    variant_label: spec.variant_label.clone().unwrap_or_default(),
+                    variant_of_area_id: base.clone(),
+                });
+            }
+        }
+    }
+    danglers
+}
+
+/// Collect every dangling region-variant reference without failing, for
+/// diagnostics/reporting callers (parity with `collect_dangling_area_refs`).
+pub fn collect_dangling_variant_refs(
+    specs: &[AreaSpec],
+) -> Result<Vec<DanglingVariantRef>, EngineError> {
+    let registry = AreaRegistry::from_specs(specs)?;
+    Ok(collect_variant_danglers(specs, &registry))
+}
+
+fn format_variant_danglers(danglers: &[DanglingVariantRef]) -> String {
+    let mut msg = format!("{} dangling area variant reference(s): ", danglers.len());
+    let listed: Vec<String> = danglers
+        .iter()
+        .map(|d| {
+            format!(
+                "{} -[variant:{}]-> {}",
+                d.from_area_id, d.variant_label, d.variant_of_area_id
+            )
+        })
+        .collect();
+    msg.push_str(&listed.join("; "));
+    msg
 }
 
 fn format_danglers(danglers: &[DanglingAreaRef]) -> String {
