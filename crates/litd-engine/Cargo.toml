@@ -367,6 +367,16 @@ path = "examples/issue1548_agent_response_gate_fsv.rs"
 required-features = ["fsv"]
 harness = false
 
+# #1552 is deterministic and offline (no model provider) at runtime, but it still uses the `fsv`
+# artifact harness (begin_issue_run) and MUST carry required-features=["fsv"] so it is gated out of
+# the routine test build like every other example (check-examples.ps1 enforces this). harness =
+# false so `cargo run --example` runs main().
+[[example]]
+name = "issue1552_ward_corpus_fsv"
+path = "examples/issue1552_ward_corpus_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
 [[example]]
 name = "issue1153_runtime_state_readback"
 path = "examples/issue1153_runtime_state_readback.rs"
