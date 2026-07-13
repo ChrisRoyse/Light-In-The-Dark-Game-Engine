@@ -44,6 +44,8 @@ fn copeham_inn_area_spec() -> AreaSpec {
         display_name: "Copeham Inn".to_string(),
         player_facing_canon_name: "Copeham Inn".to_string(),
         area_kind: AreaKind::Town,
+        variant_of_area_id: None,
+        variant_label: None,
         source_issue: 1645,
         canon_issues: vec![987, 1598, 1632, 1645],
         mechanics_source_url: "https://wiki.carrionfields.net/area/copeham-inn".to_string(),

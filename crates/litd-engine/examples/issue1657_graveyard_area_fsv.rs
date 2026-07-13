@@ -40,6 +40,8 @@ fn graveyard_area_spec() -> AreaSpec {
         display_name: "Graveyard".to_string(),
         player_facing_canon_name: "Graveyard".to_string(),
         area_kind: AreaKind::Dungeon,
+        variant_of_area_id: None,
+        variant_label: None,
         source_issue: 1657,
         canon_issues: vec![987, 1598, 1632, 1636, 1657],
         mechanics_source_url: "https://wiki.carrionfields.net/game/areas".to_string(),

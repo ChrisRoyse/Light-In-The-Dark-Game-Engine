@@ -54,6 +54,8 @@ fn underdark_tunnels_area_spec() -> AreaSpec {
         display_name: "The Underdark".to_string(),
         player_facing_canon_name: "The Underdark".to_string(),
         area_kind: AreaKind::Region,
+        variant_of_area_id: None,
+        variant_label: None,
         source_issue: 1649,
         canon_issues: vec![987, 1598, 1632, 1649],
         mechanics_source_url: "https://wiki.carrionfields.net/area/the-underdark".to_string(),

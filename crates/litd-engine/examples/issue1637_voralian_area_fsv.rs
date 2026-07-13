@@ -33,6 +33,8 @@ fn voralian_area_spec() -> AreaSpec {
         display_name: "Voralian City".to_string(),
         player_facing_canon_name: "Voralian City".to_string(),
         area_kind: AreaKind::City,
+        variant_of_area_id: None,
+        variant_label: None,
         source_issue: 1637,
         canon_issues: vec![987, 1598, 1632, 1637],
         mechanics_source_url: "https://wiki.carrionfields.net/guide/isildurs-ranking-guide"

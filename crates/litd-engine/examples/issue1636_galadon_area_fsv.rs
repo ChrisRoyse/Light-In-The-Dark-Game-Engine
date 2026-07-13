@@ -59,6 +59,8 @@ fn galadon_area_spec() -> AreaSpec {
         display_name: "Galadon".to_string(),
         player_facing_canon_name: "Galadon".to_string(),
         area_kind: AreaKind::City,
+        variant_of_area_id: None,
+        variant_label: None,
         source_issue: 1636,
         canon_issues: vec![987, 1598, 1632, 1636],
         mechanics_source_url: "https://wiki.carrionfields.net/area/galadon".to_string(),
