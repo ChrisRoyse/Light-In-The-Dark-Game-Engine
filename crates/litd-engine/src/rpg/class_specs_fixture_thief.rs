@@ -5,8 +5,9 @@
 use std::collections::BTreeSet;
 
 use litd_engine::rpg::{
-    AbilityKind, AttributeScores, ClassLeveledAbility, ClassRaceAccess, ClassSpec,
-    ClassSpecialization, ClassVisualContract, PrimeStat, RPG_CLASS_SPEC_SCHEMA, RaceAccessRule,
+    AbilityAcquisitionCost, AbilityKind, AttributeScores, ClassFount, ClassLeveledAbility,
+    ClassRaceAccess, ClassSpec, ClassSpecialization, ClassVisualContract, PrimeStat,
+    RPG_CLASS_SPEC_SCHEMA, RaceAccessRule,
 };
 
 pub(crate) const THIEF_CLASS_ID: &str = "class.galdmere_shade";
@@ -63,6 +64,8 @@ pub(crate) fn thief_class_spec() -> ClassSpec {
         stat_minimums: AttributeScores::new(0, 0, 0, 13, 0, 0),
         alignment: RaceAccessRule::Any,
         ethos: RaceAccessRule::Any,
+        alignment_exceptions: vec![],
+        fount: ClassFount::Martial,
         empowerment: false,
         race_access: ClassRaceAccess::Restricted {
             race_ids: [
@@ -113,8 +116,10 @@ pub(crate) fn thief_class_spec() -> ClassSpec {
              and exclude accounting here, not silently included."
                 .to_string(),
             "The CF thief-point economy (per-skill Cost/Cumulative Cost and prerequisite graph) \
-             has no field in ClassSpec; only path membership and unlock level are captured. \
-             Filed as a framework gap."
+             is now modeled via ClassLeveledAbility.acquisition (schema v2, gap 1, #1718). The \
+             Binder path is migrated with its full verbatim CF cost chain (nimble fingers -> \
+             ... -> shadow drag); the other seven paths' costs are transcribable the same way \
+             and remain future work to keep this fixture under the line ratchet."
                 .to_string(),
             "stat_minimums uses a prime-stat-only floor of 13 (DEX), the same convention as the \
              Warrior pilot (#1020); CF class pages do not publish exact numeric stat minimums."
@@ -180,17 +185,21 @@ fn thief_abilities() -> Vec<ClassLeveledAbility> {
     abilities.extend(p(34, "spec.thief.general", &["Separate"]));
     abilities.extend(p(37, "spec.thief.general", &["Shadow Disappear"]));
 
-    abilities.extend(p(12, "spec.thief.binder", &["Nimble Fingers"]));
-    abilities.extend(p(21, "spec.thief.binder", &["Bind Legs"]));
-    abilities.extend(p(23, "spec.thief.binder", &["Garrotte"]));
-    abilities.extend(p(26, "spec.thief.binder", &["Gag"]));
-    abilities.extend(p(28, "spec.thief.binder", &["Blindfold"]));
-    abilities.extend(p(29, "spec.thief.binder", &["Bind Hands"]));
-    abilities.extend(p(31, "spec.thief.binder", &["Sleeping Disarm"]));
-    abilities.extend(p(33, "spec.thief.binder", &["Tie"]));
-    abilities.extend(p(34, "spec.thief.binder", &["Truss"]));
-    abilities.extend(p(36, "spec.thief.binder", &["Drag"]));
-    abilities.extend(p(38, "spec.thief.binder", &["Shadow Drag"]));
+    // Binder path point-buy economy (schema v2, gap 1), transcribed verbatim
+    // from the CF thief wiki Binder Path table (Cost / Cumulative Cost /
+    // Prerequisite columns). This is a single strictly-ordered prerequisite
+    // chain; the validator checks cumulative == prereq.cumulative + cost.
+    abilities.push(pc(12, "Nimble Fingers", 8, 8, None));
+    abilities.push(pc(21, "Bind Legs", 6, 14, Some("Nimble Fingers")));
+    abilities.push(pc(23, "Garrotte", 4, 18, Some("Bind Legs")));
+    abilities.push(pc(26, "Gag", 6, 24, Some("Garrotte")));
+    abilities.push(pc(28, "Blindfold", 6, 30, Some("Gag")));
+    abilities.push(pc(29, "Bind Hands", 6, 36, Some("Blindfold")));
+    abilities.push(pc(31, "Sleeping Disarm", 6, 42, Some("Bind Hands")));
+    abilities.push(pc(33, "Tie", 6, 48, Some("Sleeping Disarm")));
+    abilities.push(pc(34, "Truss", 6, 54, Some("Tie")));
+    abilities.push(pc(36, "Drag", 2, 56, Some("Truss")));
+    abilities.push(pc(38, "Shadow Drag", 2, 58, Some("Drag")));
 
     abilities.extend(p(34, "spec.thief.locksmith", &["Advanced Picklock"]));
     abilities.extend(p(40, "spec.thief.locksmith", &["Locksmith"]));
@@ -322,7 +331,8 @@ fn g(level: u16, names: &[&str]) -> Vec<ClassLeveledAbility> {
             ability_id: slug(name),
             display_name: name.to_string(),
             kind: AbilityKind::Skill,
-            specialization_id: None,
+            specialization_ids: vec![],
+            acquisition: None,
         })
         .collect()
 }
@@ -338,7 +348,33 @@ fn p(level: u16, spec_id: &str, names: &[&str]) -> Vec<ClassLeveledAbility> {
             ability_id: format!("{spec_id}.{}", slug(name)),
             display_name: name.to_string(),
             kind: AbilityKind::Skill,
-            specialization_id: Some(spec_id.to_string()),
+            specialization_ids: vec![spec_id.to_string()],
+            acquisition: None,
         })
         .collect()
+}
+
+/// A costed Binder-path skill (schema v2, gap 1). `cost`/`cumulative` are the CF
+/// thief-point columns; `prereq` (if any) is the display name of the preceding
+/// binder skill, resolved to its `spec.thief.binder.<slug>` ability id.
+fn pc(
+    level: u16,
+    name: &str,
+    cost: u16,
+    cumulative: u16,
+    prereq: Option<&str>,
+) -> ClassLeveledAbility {
+    ClassLeveledAbility {
+        level,
+        ability_id: format!("spec.thief.binder.{}", slug(name)),
+        display_name: name.to_string(),
+        kind: AbilityKind::Skill,
+        specialization_ids: vec!["spec.thief.binder".to_string()],
+        acquisition: Some(AbilityAcquisitionCost {
+            cost,
+            cumulative_cost: cumulative,
+            prerequisite_ability_id: prereq
+                .map(|prereq| format!("spec.thief.binder.{}", slug(prereq))),
+        }),
+    }
 }

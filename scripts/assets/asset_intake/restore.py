@@ -7,17 +7,23 @@ available resolution, then verifies -- by an independent on-disk readback -- tha
 every requested item actually landed (existence + size + spot sha256). Any miss
 is a LOUD hard-fail, never a silent partial restore.
 
-Per-role floor goal-seeking (architecture>=500, character>=100, ...) is
-deliberately NOT reimplemented here: the authoritative semantic-role classifier
-lives in Rust (crates/litd-editor/src/asset_vault_semantics.rs). Duplicating it
-in Python would create a second source of truth. Tests express those floors as an
-explicit target list (the minimal packs that satisfy them) instead.
+Per-role floor goal-seeking (architecture>=500, character>=100, ...) is NOT
+classified in Python: the authoritative semantic-role classifier lives in Rust
+(crates/litd-editor/src/asset_vault_semantics.rs). Duplicating it in Python would
+create a second source of truth. Instead, ``--floor`` mode (issue #1733) writes the
+candidate metadata to a catalog JSONL and shells out to the Rust selector binary
+``litd-editor-asset-floor-select``, which classifies with the SAME code the editor
+tests use and returns the cheapest-first ``source:asset_id`` subset that just meets
+every floor. Python only consumes that selection; if the binary is absent or fails,
+we fail LOUD naming the exact command -- never silently fall back to a guess.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import os
+import subprocess
 import urllib.parse
 from pathlib import Path
 from typing import Any
@@ -228,3 +234,108 @@ def verify_restore_on_disk(
         )
     logging.info("targeted restore verified %s item(s) on disk (existence + size + sha256)", verified)
     return verified
+
+
+# --- Floor-targeted restore (issue #1733) --------------------------------------------------
+# The Rust binary is the single source of truth for role classification + floor selection.
+FLOOR_SELECTOR_BIN = "litd-editor-asset-floor-select"
+
+
+def candidate_catalog_line(candidate: Candidate) -> dict[str, Any]:
+    """The classifier-relevant metadata for one candidate (no blobs), for the Rust selector.
+
+    ``relative_path`` is the candidate's first file destination -- enough for the Rust audio
+    extension check; every other classifier signal is asset-level (source/asset_id/type/title).
+    """
+    if not candidate.items:
+        raise ValueError(f"candidate {candidate.source}:{candidate.asset_id} has no items to catalog")
+    relative_path = str(candidate.items[0].destination).replace("\\", "/")
+    declared = sum(item.declared_size for item in candidate.items)
+    return {
+        "source": candidate.source,
+        "asset_id": candidate.asset_id,
+        "asset_type": candidate.asset_type,
+        "title": candidate.title,
+        "relative_path": relative_path,
+        "declared_size": int(declared),
+    }
+
+
+def write_catalog_manifest(candidates: list[Candidate], path: Path) -> int:
+    """Write candidate metadata to a catalog JSONL the Rust selector consumes. Returns count."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = [json.dumps(candidate_catalog_line(candidate), sort_keys=True) for candidate in candidates]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    logging.info("wrote %s catalog entries to %s", len(lines), path)
+    return len(lines)
+
+
+def default_floor_selector_bin(repo_root: Path) -> Path:
+    """Locate the built Rust selector binary; fail LOUD with the build command if absent."""
+    exe = FLOOR_SELECTOR_BIN + (".exe" if os.name == "nt" else "")
+    candidates = [repo_root / "target" / "debug" / exe, repo_root / "target" / "release" / exe]
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    raise RuntimeError(
+        f"floor selector binary {exe} not built; run "
+        f"`cargo build -p litd-editor --bin {FLOOR_SELECTOR_BIN}`. "
+        f"Searched: {[str(candidate) for candidate in candidates]}"
+    )
+
+
+def run_floor_selector(selector_bin: Path, catalog_path: Path, floor_overrides: list[str]) -> dict[str, Any]:
+    """Invoke the Rust selector on the catalog manifest and return its parsed JSON selection.
+
+    Any failure -- binary missing, non-zero exit, or unparseable output -- is a LOUD RuntimeError
+    naming the exact command that failed. There is never a Python-side classification fallback.
+    """
+    command = [str(selector_bin), "--catalog", str(catalog_path)]
+    for spec in floor_overrides:
+        command += ["--floor", spec]
+    printable = " ".join(command)
+    try:
+        proc = subprocess.run(command, capture_output=True, text=True, check=False)
+    except FileNotFoundError as exc:
+        raise RuntimeError(
+            f"floor selector binary not found; build it with "
+            f"`cargo build -p litd-editor --bin {FLOOR_SELECTOR_BIN}`. Command: {printable} ({exc})"
+        ) from exc
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"floor selector failed (exit {proc.returncode}) for command `{printable}`:\n"
+            f"{proc.stderr.strip() or proc.stdout.strip()}"
+        )
+    try:
+        selection = json.loads(proc.stdout)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(
+            f"floor selector emitted invalid JSON for `{printable}`: {exc}\n{proc.stdout[:500]}"
+        ) from exc
+    if not isinstance(selection, dict) or "selected" not in selection:
+        raise RuntimeError(f"floor selector output missing 'selected' key for `{printable}`: {proc.stdout[:500]}")
+    return selection
+
+
+def select_floor_candidates(candidates: list[Candidate], selection: dict[str, Any]) -> list[Candidate]:
+    """Reduce the in-memory candidates to exactly the selector's chosen (source, asset_id) set.
+
+    A candidate the selector named but that is absent from the catalog is a LOUD hard-fail, as is
+    an empty selection -- restoring nothing silently is forbidden (the #1596 rule).
+    """
+    selected_raw = selection.get("selected", [])
+    keys = [(str(entry["source"]), str(entry["asset_id"])) for entry in selected_raw]
+    if not keys:
+        raise RuntimeError("floor selector returned an empty selection; refusing to restore nothing")
+    by_key: dict[tuple[str, str], Candidate] = {(c.source, c.asset_id): c for c in candidates}
+    resolved: list[Candidate] = []
+    missing: list[str] = []
+    for source, asset_id in keys:
+        candidate = by_key.get((source, asset_id))
+        if candidate is None:
+            missing.append(f"{source}:{asset_id}")
+        else:
+            resolved.append(candidate)
+    if missing:
+        raise RuntimeError(f"floor selection referenced candidates absent from the catalog: {missing}")
+    return resolved

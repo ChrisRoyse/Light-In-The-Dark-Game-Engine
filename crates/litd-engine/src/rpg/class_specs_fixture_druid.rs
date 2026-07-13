@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use litd_engine::rpg::{
-    AbilityKind, AttributeScores, ClassLeveledAbility, ClassRaceAccess, ClassSpec,
+    AbilityKind, AttributeScores, ClassFount, ClassLeveledAbility, ClassRaceAccess, ClassSpec,
     ClassVisualContract, PrimeStat, RPG_CLASS_SPEC_SCHEMA, RaceAccessRule,
 };
 
@@ -60,6 +60,8 @@ pub(crate) fn druid_class_spec() -> ClassSpec {
             values: vec!["neutral".to_string()],
         },
         ethos: RaceAccessRule::Any,
+        alignment_exceptions: vec![],
+        fount: ClassFount::Supplication,
         empowerment: true,
         race_access: ClassRaceAccess::Restricted {
             race_ids: [
@@ -211,7 +213,8 @@ fn gk(level: u16, kind: AbilityKind, names: &[&str]) -> Vec<ClassLeveledAbility>
             ability_id: slug(name),
             display_name: name.to_string(),
             kind,
-            specialization_id: None,
+            specialization_ids: vec![],
+            acquisition: None,
         })
         .collect()
 }

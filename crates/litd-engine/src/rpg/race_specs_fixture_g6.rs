@@ -22,10 +22,10 @@ pub(crate) fn sylphkin_race_spec() -> RaceSpec {
         ethos: RaceAccessRule::Any,
         size: RaceSize::Medium,
         resistances: Vec::new(),
-        vulnerabilities: vec![RaceResistanceProfile { resistance_id: "lightning".to_string(), amount: 25 }],
+        vulnerabilities: vec![RaceResistanceProfile { resistance_id: "lightning".to_string(), amount: 25 }, RaceResistanceProfile { resistance_id: "drowning".to_string(), amount: 25 }],
         innate_abilities: vec![RaceInnateAbility { ability_id: "wingsweep".to_string(), display_name: "Wingsweep".to_string(), description: "Sweeps broad wings to buffet and knock back nearby foes.".to_string() }, RaceInnateAbility { ability_id: "flight".to_string(), display_name: "Flight".to_string(), description: "Takes to the air and flies under its own power.".to_string() }],
         vision: RaceVision { infravision: false, infravision_tiles: 0 },
-        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.warrior".to_string(), "class.thief".to_string(), "class.assassin".to_string(), "class.bard".to_string(), "class.transmuter".to_string(), "class.invoker".to_string(), "class.conjurer".to_string(), "class.necromancer".to_string(), "class.shapeshifter".to_string(), "class.anti_paladin".to_string(), "class.shaman".to_string(), "class.healer".to_string(), "class.druid".to_string(), "class.ranger".to_string()] },
+        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.ashen_warrior".to_string(), "class.galdmere_shade".to_string(), "class.hushblade".to_string(), "class.wandersong".to_string(), "class.sinewright".to_string(), "class.currentbraider".to_string(), "class.circlebinder".to_string(), "class.gravebinder".to_string(), "class.shapeshifter".to_string(), "class.blackoath_knight".to_string(), "class.scourge_priest".to_string(), "class.lifewarden".to_string(), "class.wildbinder".to_string(), "class.thornwarden".to_string()] },
         experience_penalty_percent: 300,
         hometowns: vec![home("origin.sylphkin.high_aerie", "High Aerie", "The high mountain aeries of the Sylphkin")],
         visual: RaceVisualContract {
@@ -36,7 +36,7 @@ pub(crate) fn sylphkin_race_spec() -> RaceSpec {
             silhouette: "tall, slender, winged biped, six to seven feet".to_string(),
             material_notes: "Vhael-original aerie raiment, feathered wings and sky tones; no copied race iconography.".to_string(),
         },
-        implementation_notes: vec!["CF 'Vulnerable: Drowning' (Hydrophobia; difficulty diving) has no framework resistance channel; captured here, left unencoded (blocked on #1631). Only the Lightning vulnerability maps to a framework channel.".to_string(), "CF states 'Vulnerable' qualitatively with no numeric magnitude; the lightning channel uses the framework default magnitude of 25.".to_string(), "CF lists no Resistant entry for this race; resistances left empty.".to_string(), "CF bars this race from Paladin (redirected to Shaman or Warrior); the allowed-class list is encoded as a Restricted allowlist that omits Paladin.".to_string(), "CF gives no explicit size tier; prose is about 6 to 7 feet, slender. Medium is the nearest framework tier.".to_string(), "CF lists no infravision for this race; infravision left false.".to_string(), "Name/lore originalized per #984: player-facing category is the canon-original Sylphkin; CF Arial is the mechanics source only. Mechanics unchanged.".to_string()],
+        implementation_notes: vec!["CF 'Vulnerable: Drowning' (Hydrophobia; difficulty diving) is encoded as the 'drowning' affinity vulnerability via the #1631 RaceAffinity vocabulary; the Lightning vulnerability uses the combat channel.".to_string(), "CF states 'Vulnerable' qualitatively with no numeric magnitude; the lightning channel uses the framework default magnitude of 25.".to_string(), "CF lists no Resistant entry for this race; resistances left empty.".to_string(), "CF bars this race from Paladin (redirected to Shaman or Warrior); the allowed-class list is encoded as a Restricted allowlist that omits Paladin.".to_string(), "CF gives no explicit size tier; prose is about 6 to 7 feet, slender. Medium is the nearest framework tier.".to_string(), "CF lists no infravision for this race; infravision left false.".to_string(), "Name/lore originalized per #984: player-facing category is the canon-original Sylphkin; CF Arial is the mechanics source only. Mechanics unchanged.".to_string()],
     }
 }
 
@@ -62,10 +62,10 @@ pub(crate) fn felisar_race_spec() -> RaceSpec {
         ethos: RaceAccessRule::Any,
         size: RaceSize::Medium,
         resistances: vec![RaceResistanceProfile { resistance_id: "cold".to_string(), amount: 25 }],
-        vulnerabilities: vec![RaceResistanceProfile { resistance_id: "fire".to_string(), amount: 25 }],
+        vulnerabilities: vec![RaceResistanceProfile { resistance_id: "fire".to_string(), amount: 25 }, RaceResistanceProfile { resistance_id: "drowning".to_string(), amount: 25 }],
         innate_abilities: vec![RaceInnateAbility { ability_id: "feral_growl".to_string(), display_name: "Feral Growl".to_string(), description: "Looses a feral growl that cows and unsettles enemies.".to_string() }, RaceInnateAbility { ability_id: "pack_sense".to_string(), display_name: "Pack Sense".to_string(), description: "Senses the presence and state of pack-kin at a distance.".to_string() }],
         vision: RaceVision { infravision: true, infravision_tiles: 15 },
-        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.warrior".to_string(), "class.thief".to_string(), "class.ranger".to_string(), "class.assassin".to_string(), "class.anti_paladin".to_string(), "class.shapeshifter".to_string()] },
+        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.ashen_warrior".to_string(), "class.galdmere_shade".to_string(), "class.thornwarden".to_string(), "class.hushblade".to_string(), "class.blackoath_knight".to_string(), "class.shapeshifter".to_string()] },
         experience_penalty_percent: 250,
         hometowns: vec![home("origin.felisar.pack_warren", "Pack Warren", "The pack-warrens of the Felisar")],
         visual: RaceVisualContract {
@@ -76,7 +76,7 @@ pub(crate) fn felisar_race_spec() -> RaceSpec {
             silhouette: "short, very muscular feline humanoid, about five feet".to_string(),
             material_notes: "Vhael-original street-fighter wraps, claw and fang ornament, tawny fur tones; no copied race iconography.".to_string(),
         },
-        implementation_notes: vec!["CF 'Vulnerable: Drowning' (Hydrophobia; difficulty diving) has no framework resistance channel; captured here, left unencoded (blocked on #1631). Only the Fire vulnerability maps to a framework channel.".to_string(), "CF states 'Resistant' / 'Vulnerable' qualitatively with no numeric magnitude; encodable channels use the framework default magnitude of 25.".to_string(), "CF grants Hand to Hand at 100% (a skill grant, not a race-spec field); captured here pending a skill-grant surface.".to_string(), "CF combat traits (prose): non-retractable claws for extra damage, may only dual-wield claws as a second weapon and cannot use the cross skill, free claw attacks while wielding two-handed weapons, famed street fighting; captured here.".to_string(), "CF gives no explicit size tier; prose is about 5' with a very muscular build. Medium is the nearest framework tier.".to_string(), "CF lists infravision explicitly but no numeric range; infravision_tiles set to the framework default of 15.".to_string(), "Name/lore originalized per #984: player-facing category is the canon-original Felisar; CF Felar is the mechanics source only. Mechanics unchanged.".to_string()],
+        implementation_notes: vec!["CF 'Vulnerable: Drowning' (Hydrophobia; difficulty diving) is encoded as the 'drowning' affinity vulnerability via the #1631 RaceAffinity vocabulary; the Fire vulnerability uses the combat channel.".to_string(), "CF states 'Resistant' / 'Vulnerable' qualitatively with no numeric magnitude; encodable channels use the framework default magnitude of 25.".to_string(), "CF grants Hand to Hand at 100% (a skill grant, not a race-spec field); captured here pending a skill-grant surface.".to_string(), "CF combat traits (prose): non-retractable claws for extra damage, may only dual-wield claws as a second weapon and cannot use the cross skill, free claw attacks while wielding two-handed weapons, famed street fighting; captured here.".to_string(), "CF gives no explicit size tier; prose is about 5' with a very muscular build. Medium is the nearest framework tier.".to_string(), "CF lists infravision explicitly but no numeric range; infravision_tiles set to the framework default of 15.".to_string(), "Name/lore originalized per #984: player-facing category is the canon-original Felisar; CF Felar is the mechanics source only. Mechanics unchanged.".to_string()],
     }
 }
 
@@ -105,7 +105,7 @@ pub(crate) fn saur_race_spec() -> RaceSpec {
         vulnerabilities: vec![RaceResistanceProfile { resistance_id: "cold".to_string(), amount: 25 }],
         innate_abilities: vec![RaceInnateAbility { ability_id: "coalesce".to_string(), display_name: "Coalesce".to_string(), description: "Draws scattered essence back together to reform and recover.".to_string() }],
         vision: RaceVision { infravision: false, infravision_tiles: 0 },
-        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.warrior".to_string(), "class.ranger".to_string(), "class.shaman".to_string(), "class.healer".to_string(), "class.necromancer".to_string(), "class.anti_paladin".to_string(), "class.invoker".to_string(), "class.transmuter".to_string(), "class.shapeshifter".to_string()] },
+        class_access: RaceClassAccess::Restricted { class_ids: vec!["class.ashen_warrior".to_string(), "class.thornwarden".to_string(), "class.scourge_priest".to_string(), "class.lifewarden".to_string(), "class.gravebinder".to_string(), "class.blackoath_knight".to_string(), "class.currentbraider".to_string(), "class.sinewright".to_string(), "class.shapeshifter".to_string()] },
         experience_penalty_percent: 300,
         hometowns: vec![home("origin.saur.mire_nest", "Mire Nest", "The deep marsh nesting-holds of the Saur")],
         visual: RaceVisualContract {

@@ -99,7 +99,29 @@ $EventSource  = "LITD-GameEditor-MainHealth"
 $EventLogName = "Application"
 $EventId      = 1567
 
-$repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
+# #1707/#1590: resolve the PRIMARY worktree root, NOT the calling checkout. When this backstop is
+# invoked from a LINKED worktree (an agent isolation worktree under .claude\worktrees, or a
+# pre-push-gate running inside one), $PSScriptRoot\.. is that linked worktree -- so the detection
+# worktree (target\main-health\worktree) and its warm cache would spawn NESTED inside a caller
+# worktree's target tree (the observed .claude\worktrees\agent-*\target\main-health\worktree). Git's
+# --git-common-dir points at the SHARED .git of the primary checkout regardless of which linked
+# worktree we run from; its parent is the primary worktree root. Spawn the detection worktree there,
+# beside the primary checkout -- which is also where the gitignored local-asset-vault lives, so the
+# LITD_REPO_ROOT handed to the asset tests below resolves the real vault too. Falls back to the
+# script-relative root (unchanged behavior) if git cannot resolve it; the run later hard-fails loud
+# if git is truly unusable.
+$scriptRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
+$repoRoot = $scriptRoot
+try {
+    $commonDir = & git -C $scriptRoot rev-parse --path-format=absolute --git-common-dir 2>$null
+    if ($LASTEXITCODE -eq 0 -and $commonDir) {
+        $commonDir = ("$commonDir" | Select-Object -First 1).Trim()  # fsv-idioms:allow (single-line git output)
+        $mainRoot = Split-Path -Parent ($commonDir.TrimEnd('\', '/'))
+        if ($mainRoot -and (Test-Path -LiteralPath (Join-Path $mainRoot ".git"))) {
+            $repoRoot = (Resolve-Path -LiteralPath $mainRoot).Path
+        }
+    }
+} catch {}
 if (-not $ResultDir) { $ResultDir = Join-Path $repoRoot "target\main-health" }
 if (-not $LogFile)   { $LogFile   = Join-Path (Join-Path $repoRoot "tmp") "main-health.log" }
 

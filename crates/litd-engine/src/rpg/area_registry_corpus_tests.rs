@@ -7,8 +7,8 @@
 // fails this suite.
 
 use crate::rpg::{
-    AreaRegistry, AreaSpec, collect_dangling_area_refs, known_deferred_area_anchors,
-    validate_area_corpus_referential_integrity,
+    AreaRegistry, AreaSpec, canonical_area_local_id, collect_dangling_area_refs,
+    known_deferred_area_anchors, validate_area_corpus_referential_integrity,
     validate_area_corpus_referential_integrity_with_deferred, validate_area_spec,
 };
 
@@ -63,7 +63,7 @@ fn issue1704_full_corpus_referential_integrity_holds() {
 
     eprintln!(
         "issue1704 corpus: areas={} connections={} internal={} external={} resolved_external={} \
-         deferred_external={} (deferred_ledger={})",
+         deferred_external={} (deferred_ledger={}) variant_links={}",
         readback.area_count,
         readback.connection_count,
         readback.internal_connection_count,
@@ -71,6 +71,17 @@ fn issue1704_full_corpus_referential_integrity_holds() {
         readback.resolved_external_connection_count,
         readback.deferred_external_connection_count,
         deferred.len(),
+        readback.variant_link_count,
+    );
+
+    // #1725: the two authored Past<->present-day mirror pairs (Maethien,
+    // Delar-Tol) each contribute a resolved region-variant link. This proves the
+    // registry actually resolved the structural links, not merely that no
+    // dangler tripped.
+    assert!(
+        readback.variant_link_count >= 2,
+        "expected the two authored Past mirror pairs to resolve as variant links, got {}",
+        readback.variant_link_count
     );
 
     // Every external edge is accounted for: it either resolves to an authored
@@ -151,6 +162,45 @@ fn issue1704_injected_dangling_reference_fails_loud() {
 }
 
 #[test]
+fn issue1725_dangling_variant_reference_fails_loud() {
+    // Edge (#1725): point a real area's region-variant link at an unauthored base
+    // and prove the registry fails closed with the named variant diagnostic --
+    // distinct from the connection-dangler path.
+    let mut corpus = full_authored_corpus();
+    let victim = corpus
+        .iter_mut()
+        .find(|s| s.variant_of_area_id.is_none())
+        .expect("corpus has a base (non-variant) area");
+    let victim_area = victim.area_id.clone();
+    victim.variant_of_area_id = Some("area.thera.__missing_base__".to_string());
+    victim.variant_label = Some("past".to_string());
+
+    let error = validate_area_corpus_referential_integrity_with_deferred(
+        &corpus,
+        known_deferred_area_anchors(),
+    )
+    .expect_err("must fail on a dangling variant base");
+    assert_eq!(error.code(), "LITD-RPG-STATS-INVALID-CONFIG");
+    let message = error.to_string();
+    assert!(
+        message.contains("dangling area variant reference"),
+        "must fail as a variant-reference error: {message}"
+    );
+    assert!(
+        message.contains("area.thera.__missing_base__"),
+        "diagnostic must name the missing base area, got: {message}"
+    );
+    assert!(
+        message.contains(&victim_area),
+        "diagnostic must name the offending variant area {victim_area}, got: {message}"
+    );
+    assert!(
+        message.contains("variant:past"),
+        "diagnostic must name the variant label, got: {message}"
+    );
+}
+
+#[test]
 fn issue1704_duplicate_area_id_fails_loud() {
     // Edge: two specs claiming the same area_id must be rejected (an ambiguous
     // registry would mask a real collision).
@@ -161,6 +211,33 @@ fn issue1704_duplicate_area_id_fails_loud() {
         .expect_err("duplicate area id must fail");
     assert_eq!(error.code(), "LITD-RPG-STATS-INVALID-CONFIG");
     assert!(error.to_string().contains("duplicate area id"));
+}
+
+#[test]
+fn issue1749_every_authored_area_id_is_canonically_normalized() {
+    // #1749: every authored area_id must already be in the ONE canonical id form
+    // (`area.thera.<seg>[.<seg>...]`, each segment == its own normalization). This
+    // is the corpus backstop behind the `canonical_area_local_id` helper: a future
+    // batch that authors a non-normalized id (apostrophe dropped, stray hyphen,
+    // uppercase, double underscore) fails loud here by name.
+    for spec in full_authored_corpus() {
+        let id = &spec.area_id;
+        let segments: Vec<&str> = id.split('.').collect();
+        assert!(
+            segments.len() >= 3 && segments[0] == "area" && segments[1] == "thera",
+            "area_id {id} must be namespaced under area.thera.*"
+        );
+        for seg in &segments {
+            assert!(!seg.is_empty(), "area_id {id} has an empty id segment");
+            assert_eq!(
+                &canonical_area_local_id(seg),
+                seg,
+                "area_id {id} segment '{seg}' is not in canonical normalized form \
+                 (expected '{}')",
+                canonical_area_local_id(seg)
+            );
+        }
+    }
 }
 
 #[test]
