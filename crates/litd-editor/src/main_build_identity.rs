@@ -151,7 +151,12 @@ fn find_repo_root(executable_path: &Path) -> Option<PathBuf> {
 }
 
 fn read_repo_head_commit(repo_root: &Path) -> Result<String, EngineError> {
+    // In a linked git worktree the per-worktree gitdir holds HEAD/index but NOT the
+    // shared refs. `refs/heads/*`, `refs/tags/*`, and `packed-refs` live in the common
+    // git dir, located via the `commondir` file (git gitrepository-layout(5)). HEAD is
+    // read from the per-worktree gitdir; refs resolve against the common dir.
     let git_dir = resolve_git_dir(repo_root)?;
+    let common_dir = resolve_common_dir(&git_dir);
     let head_path = git_dir.join("HEAD");
     let head = fs::read_to_string(&head_path).map_err(|error| {
         identity_error(
@@ -161,7 +166,7 @@ fn read_repo_head_commit(repo_root: &Path) -> Result<String, EngineError> {
     })?;
     let head = head.trim();
     let commit = if let Some(reference) = head.strip_prefix("ref: ") {
-        read_ref_commit(&git_dir, reference.trim())?
+        read_ref_commit(&git_dir, &common_dir, reference.trim())?
     } else {
         head.to_string()
     };
@@ -200,25 +205,61 @@ fn resolve_git_dir(repo_root: &Path) -> Result<PathBuf, EngineError> {
     }
 }
 
-fn read_ref_commit(git_dir: &Path, reference: &str) -> Result<String, EngineError> {
-    let loose_ref_path = git_dir.join(reference);
-    if loose_ref_path.exists() {
-        return fs::read_to_string(&loose_ref_path)
-            .map(|value| value.trim().to_string())
-            .map_err(|error| {
-                identity_error(
-                    "repo_head_ref",
-                    format!("failed to read {}: {error}", loose_ref_path.display()),
-                )
-            });
+/// Resolve the shared (common) git dir for `git_dir`.
+///
+/// A linked worktree's gitdir contains a `commondir` file whose content is the path to
+/// the shared git dir -- absolute, or relative to the gitdir (typically `../..`). When
+/// no `commondir` file exists (a normal, non-worktree `.git`), the git dir is its own
+/// common dir. The joined relative path is canonicalized when possible to collapse the
+/// `..` segments; canonicalization is best-effort so a not-yet-existing path still works.
+fn resolve_common_dir(git_dir: &Path) -> PathBuf {
+    let commondir_file = git_dir.join("commondir");
+    let Ok(text) = fs::read_to_string(&commondir_file) else {
+        return git_dir.to_path_buf();
+    };
+    let raw = text.trim();
+    if raw.is_empty() {
+        return git_dir.to_path_buf();
     }
-    let packed_refs_path = git_dir.join("packed-refs");
+    let candidate = PathBuf::from(raw);
+    let common_dir = if candidate.is_absolute() {
+        candidate
+    } else {
+        git_dir.join(candidate)
+    };
+    fs::canonicalize(&common_dir).unwrap_or(common_dir)
+}
+
+fn read_ref_commit(
+    git_dir: &Path,
+    common_dir: &Path,
+    reference: &str,
+) -> Result<String, EngineError> {
+    // Loose ref precedence: per-worktree gitdir first (covers per-worktree refs such as
+    // refs/bisect/*, refs/worktree/*), then the shared common dir (refs/heads, refs/tags).
+    // A loose ref beats packed-refs, which lives only in the common dir.
+    let worktree_ref_path = git_dir.join(reference);
+    let common_ref_path = common_dir.join(reference);
+    for loose_ref_path in [&worktree_ref_path, &common_ref_path] {
+        if loose_ref_path.exists() {
+            return fs::read_to_string(loose_ref_path)
+                .map(|value| value.trim().to_string())
+                .map_err(|error| {
+                    identity_error(
+                        "repo_head_ref",
+                        format!("failed to read {}: {error}", loose_ref_path.display()),
+                    )
+                });
+        }
+    }
+    let packed_refs_path = common_dir.join("packed-refs");
     let packed_refs = fs::read_to_string(&packed_refs_path).map_err(|error| {
         identity_error(
             "repo_head_ref",
             format!(
-                "failed to read loose ref {} and packed refs {}: {error}",
-                loose_ref_path.display(),
+                "failed to read loose ref (worktree {} or common {}) and packed refs {}: {error}",
+                worktree_ref_path.display(),
+                common_ref_path.display(),
                 packed_refs_path.display()
             ),
         )
@@ -253,64 +294,5 @@ fn is_full_git_commit(value: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::io::Write;
-
-    #[test]
-    fn sha256_file_reads_physical_file_bytes() {
-        // #1535: TestTempDir auto-cleans on Drop.
-        let _temp_root = litd_engine::test_temp::TestTempDir::new("editor-build-identity");
-        let dir = _temp_root.path().to_path_buf();
-        fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("hash.txt");
-        fs::write(&path, b"abc").unwrap();
-
-        assert_eq!(
-            sha256_file(&path).unwrap(),
-            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-        );
-    }
-
-    #[test]
-    fn repo_head_reader_resolves_loose_ref() {
-        // #1535: TestTempDir auto-cleans on Drop.
-        let _temp_root = litd_engine::test_temp::TestTempDir::new("editor-build-identity-loose");
-        let root = _temp_root.path().to_path_buf();
-        let git = root.join(".git");
-        fs::create_dir_all(git.join("refs/heads")).unwrap();
-        fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
-        fs::write(
-            git.join("refs/heads/main"),
-            "0123456789abcdef0123456789abcdef01234567\n",
-        )
-        .unwrap();
-
-        assert_eq!(
-            read_repo_head_commit(&root).unwrap(),
-            "0123456789abcdef0123456789abcdef01234567"
-        );
-    }
-
-    #[test]
-    fn repo_head_reader_resolves_packed_ref() {
-        // #1535: TestTempDir auto-cleans on Drop.
-        let _temp_root = litd_engine::test_temp::TestTempDir::new("editor-build-identity-packed");
-        let root = _temp_root.path().to_path_buf();
-        let git = root.join(".git");
-        fs::create_dir_all(&git).unwrap();
-        fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
-        let mut packed = fs::File::create(git.join("packed-refs")).unwrap();
-        writeln!(packed, "# pack-refs with: peeled fully-peeled sorted").unwrap();
-        writeln!(
-            packed,
-            "abcdef0123456789abcdef0123456789abcdef01 refs/heads/main"
-        )
-        .unwrap();
-
-        assert_eq!(
-            read_repo_head_commit(&root).unwrap(),
-            "abcdef0123456789abcdef0123456789abcdef01"
-        );
-    }
-}
+#[path = "main_build_identity_tests.rs"]
+mod tests;
