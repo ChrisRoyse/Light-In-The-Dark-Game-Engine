@@ -76,8 +76,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "manual-screenshot-ledger",
             json!({
                 "diff_id": "manual-real-png",
-                "baseline_path": real_png(),
-                "candidate_path": real_png(),
+                "baseline_path": real_png_in(&root),
+                "candidate_path": real_png_in(&root),
                 "max_changed_bytes": 0
             }),
         ),
@@ -275,17 +275,30 @@ fn json_array_len(json: &Option<Value>, key: &str) -> usize {
         .unwrap_or_default()
 }
 
-// #1543: RUNTIME vault resolution; see `litd_engine::asset_vault_root`. Canonicalized, so it
-// carries no `..` components for the #1518 path confinement.
-fn real_png() -> PathBuf {
-    litd_engine::asset_vault_root::local_asset_vault_root()
-        .unwrap()
-        .join("extracted")
-        .join("ambientcg")
-        .join("material")
-        .join("PavingStones051")
-        .join("4K-JPG")
-        .join("PavingStones051.png")
+// #1765: stage a real PNG INSIDE the confinement root instead of the out-of-git-tree
+// `local-asset-vault` (which lives beside the PRIMARY checkout, so the #1518-confined
+// screenshot-diff tool rejects it from any linked worktree and a vault-less box cannot read it).
+// A real generated PNG under `root` keeps the path in-root on any checkout and still exercises
+// real PNG decode + pixel diff.
+fn real_png_in(root: &Path) -> PathBuf {
+    let path = root.join("harness-baseline.png");
+    let (width, height) = (8_u32, 8_u32);
+    let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+    for y in 0..height {
+        for x in 0..width {
+            rgba.extend_from_slice(&[(x * 24) as u8, (y * 24) as u8, 96, 255]);
+        }
+    }
+    image::save_buffer_with_format(
+        &path,
+        &rgba,
+        width,
+        height,
+        image::ColorType::Rgba8,
+        image::ImageFormat::Png,
+    )
+    .expect("stage a real PNG inside the harness FSV confinement root");
+    path
 }
 
 fn clean_dir(path: &Path) -> Result<(), Box<dyn std::error::Error>> {

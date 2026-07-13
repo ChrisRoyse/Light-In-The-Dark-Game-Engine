@@ -83,9 +83,18 @@ fn default_editor_world_uses_real_stylized_nature_composition() {
         foliage.source_relative_path,
         "calyx-aster:tmp/litd-editor-foliage-config-aster"
     );
+    // Content-drift guard (#1794 review): pin the derived hash against the frozen golden literal
+    // so an accidental foliage-asset edit fails loud here too, not just in the foliage-config test.
+    assert_eq!(
+        crate::asset_scene_foliage_config::default_foliage_config_source_sha256(),
+        crate::asset_scene_foliage_config::DEFAULT_FOLIAGE_CONFIG_GOLDEN_SHA256,
+        "foliage asset content drifted from the pinned golden sha256; if this edit was \
+         intentional, refresh DEFAULT_FOLIAGE_CONFIG_GOLDEN_SHA256 via `sha256sum \
+         crates/litd-editor/assets/foliage/stylized_nature_ed11_v1.json`"
+    );
     assert_eq!(
         foliage.source_sha256,
-        "d77cb1d19c8615d36b82d72fff08b53f1e0a5813edf6a446267b378c413344ca"
+        crate::asset_scene_foliage_config::default_foliage_config_source_sha256()
     );
     assert_eq!(foliage.schema_version, 1);
     assert_eq!(foliage.source_issue, 1271);

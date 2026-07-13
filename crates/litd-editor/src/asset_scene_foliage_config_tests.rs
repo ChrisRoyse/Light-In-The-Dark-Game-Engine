@@ -13,10 +13,17 @@ fn default_foliage_config_loads_real_tileset_source() {
         config.source_relative_path,
         "calyx-aster:tmp/litd-editor-foliage-config-aster"
     );
+    // Content-drift guard (#1794 review): the derived helper only proves the Aster round-trip
+    // preserved the bytes it was handed; pinning it against the frozen golden literal is what
+    // catches an accidental edit to the committed asset. A legitimate edit updates one literal.
     assert_eq!(
-        config.source_sha256,
-        "d77cb1d19c8615d36b82d72fff08b53f1e0a5813edf6a446267b378c413344ca"
+        default_foliage_config_source_sha256(),
+        DEFAULT_FOLIAGE_CONFIG_GOLDEN_SHA256,
+        "foliage asset content drifted from the pinned golden sha256; if this edit was \
+         intentional, refresh DEFAULT_FOLIAGE_CONFIG_GOLDEN_SHA256 via `sha256sum \
+         crates/litd-editor/assets/foliage/stylized_nature_ed11_v1.json`"
     );
+    assert_eq!(config.source_sha256, default_foliage_config_source_sha256());
     assert_eq!(config.prototypes.len(), 2);
     assert_eq!(config.patches.len(), 18);
     assert_eq!(config.target_clump_count(), 214);

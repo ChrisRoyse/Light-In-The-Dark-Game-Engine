@@ -127,8 +127,8 @@ fn issue1178_agent_harness_tools_full_cycle_and_read_real_state() {
             "screenshot-ledger",
             json!({
                 "diff_id": "issue1178-same-png",
-                "baseline_path": real_png(),
-                "candidate_path": real_png(),
+                "baseline_path": real_png_in(&root),
+                "candidate_path": real_png_in(&root),
                 "max_changed_bytes": 0
             }),
         ),

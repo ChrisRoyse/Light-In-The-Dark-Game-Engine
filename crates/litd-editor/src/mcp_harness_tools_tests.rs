@@ -109,7 +109,7 @@ fn issue1178_agent_harness_edges_fail_closed_without_partial_writes() {
             "missing-screenshot-ledger",
             json!({
                 "diff_id": "missing-png",
-                "baseline_path": real_png(),
+                "baseline_path": real_png_in(&root),
                 "candidate_path": root.join("missing.png"),
                 "max_changed_bytes": 0
             }),
@@ -317,18 +317,36 @@ fn test_root(name: &str) -> PathBuf {
     crate::test_scratch::issue_scratch_dir("issue1178_mcp_harness_tools", name)
 }
 
-fn real_png() -> PathBuf {
-    // #1543: RUNTIME vault resolution; see `litd_engine::asset_vault_root`. The resolver
-    // canonicalizes, so the result carries NO `..` components — which the #1518 path confinement
-    // (traversal defense) requires, exactly as the old hand-rolled `ancestors().nth(2)` did.
-    litd_engine::asset_vault_root::local_asset_vault_root()
-        .unwrap()
-        .join("extracted")
-        .join("ambientcg")
-        .join("material")
-        .join("PavingStones051")
-        .join("4K-JPG")
-        .join("PavingStones051.png")
+/// A real, decodable PNG staged INSIDE the test's confinement root (`root`, the in-tree scratch
+/// dir the harness already writes state/ledger/aster into).
+///
+/// #1765: the screenshot-diff harness tools confine every path argument to the project root
+/// (#1518). The old fixture pointed `baseline_path`/`candidate_path` at the out-of-git-tree
+/// `local-asset-vault` PNG, which lives beside the PRIMARY checkout -- never inside a linked
+/// worktree's confinement root, so the confined tool rejected it from every worktree, and a box
+/// that has not materialized the vault could not read it at all. Writing a real PNG into the same
+/// in-root scratch dir keeps the path inside the confinement root on ANY checkout while still
+/// exercising real PNG decode + pixel diff (the behavior under test); the specific vault asset was
+/// incidental to what the screenshot-diff tool proves.
+fn real_png_in(root: &Path) -> PathBuf {
+    let path = root.join("harness-baseline.png");
+    let (width, height) = (8_u32, 8_u32);
+    let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+    for y in 0..height {
+        for x in 0..width {
+            rgba.extend_from_slice(&[(x * 24) as u8, (y * 24) as u8, 96, 255]);
+        }
+    }
+    image::save_buffer_with_format(
+        &path,
+        &rgba,
+        width,
+        height,
+        image::ColorType::Rgba8,
+        image::ImageFormat::Png,
+    )
+    .expect("stage a real PNG inside the harness test confinement root");
+    path
 }
 
 fn clean_dir(path: &Path) {

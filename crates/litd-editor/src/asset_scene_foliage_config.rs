@@ -251,6 +251,37 @@ pub(crate) fn seed_default_foliage_config(
     write_foliage_config_bytes(path, DEFAULT_CONFIG_JSON.as_bytes())
 }
 
+/// Golden SHA-256 of the committed default foliage-config asset
+/// (`assets/foliage/stylized_nature_ed11_v1.json`).
+///
+/// #1794 review: this is the CONTENT-DRIFT guard. `default_foliage_config_source_sha256()` derives
+/// the expected hash from the very bytes the loader ingests, so on its own it can only prove the
+/// Aster round-trip preserved those bytes -- it has zero power to detect that the asset FILE was
+/// changed (a change moves the derived value AND the loader readback together). This frozen literal
+/// restores that power: tests assert the derived value EQUALS this literal, so an accidental asset
+/// edit fails loud with a clear expected-vs-actual diff, while a legitimate edit updates exactly
+/// ONE literal here. To refresh after an intentional edit:
+/// `sha256sum crates/litd-editor/assets/foliage/stylized_nature_ed11_v1.json`.
+#[cfg(test)]
+pub(crate) const DEFAULT_FOLIAGE_CONFIG_GOLDEN_SHA256: &str =
+    "3598cf406d6069f907fd7091eb26b8ea918b6a5f5a1009df9a05e04a12b9274d";
+
+/// SHA-256 of the committed default foliage-config asset bytes (`DEFAULT_CONFIG_JSON`, the
+/// `include_str!` of `assets/foliage/stylized_nature_ed11_v1.json`), computed from the real file
+/// at test time.
+///
+/// #1761/#1765: the loader's `source_sha256` is the Aster readback hash of exactly these bytes
+/// (`write_foliage_config_bytes` already fails loud if the round-trip hash differs). Deriving the
+/// expected value from the real asset proves the loader ingested the exact committed bytes intact
+/// and gives a good expected-vs-actual error message. It does NOT by itself detect asset content
+/// drift (see `DEFAULT_FOLIAGE_CONFIG_GOLDEN_SHA256`); the callers pin the derived value against the
+/// golden literal for that. The semantic assertions (prototype/patch/clump counts, render modes,
+/// cull range) still pin the config's meaning, so a content-changing edit is not silently masked.
+#[cfg(test)]
+pub(crate) fn default_foliage_config_source_sha256() -> String {
+    format!("{:x}", Sha256::digest(DEFAULT_CONFIG_JSON.as_bytes()))
+}
+
 fn parse_raw_config(bytes: &[u8], path: &Path) -> Result<RawFoliageConfig, EngineError> {
     if bytes.iter().all(|byte| byte.is_ascii_whitespace()) {
         return foliage_error(
