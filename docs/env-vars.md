@@ -28,6 +28,7 @@ Conventions:
 | `LITD_FSV_STATS` | `litd-editor/src/main_fsv.rs`, `main_lifecycle.rs` | Enables FSV stats readback output for headless verification. | off |
 | `LITD_FSV_FRAMES` | `litd-editor/src/main_fsv.rs` | Number of frames the headless FSV run renders. | subsystem default |
 | `LITD_FSV_STATS_EVERY_FRAMES` | `litd-editor/src/main_fsv.rs` | Cadence (in frames) of FSV stats emission. | subsystem default |
+| `LITD_FSV_DEADLINE_SECS` | `litd-engine/src/fsv_deadline.rs` | Wall-clock self-abort deadline (whole seconds) for FSV example harnesses; the watchdog converts any hang into a loud, bounded abort (exit 101). A `0`/malformed value logs a warning and uses the default (#1712). | `300` (5 min) |
 | `LITD_FAIL_LOUD_PROBE` | `litd-editor/src/fail_loud.rs` | Fail-loud probe hook for verifying error surfacing. | off |
 | `LITD_FAIL_LOUD_STATS` | `litd-editor/src/fail_loud.rs` | Fail-loud stats hook. | off |
 | `LITD_EDITOR_PANIC_PROBE` | `litd-editor/src/main_lifecycle.rs` | Synthetic panic trigger to verify the panic hook + FSV-stats readback. | off |

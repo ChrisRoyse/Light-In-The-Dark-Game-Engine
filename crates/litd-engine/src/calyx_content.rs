@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use calyx_core::{Anchor, Constellation, Modality, SlotId};
+use calyx_core::{Anchor, Constellation, Modality};
 use litd_hash::sha256_hex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -17,9 +17,10 @@ pub use crate::calyx_content_a37_admission::{
     write_engine_content_a37_admission,
 };
 pub use crate::calyx_content_a37_identity::{
-    ENGINE_CONTENT_A37_ROSTER_SCHEMA, EngineContentA37FrozenLens, EngineContentA37FrozenRoster,
-    EngineContentMeasurementReadback, frozen_roster_hash, measured_frozen_roster,
-    verify_admission_against_measured_roster,
+    ENGINE_CONTENT_A37_ROSTER_SCHEMA, ENGINE_CONTENT_MEASUREMENT_STATE_COMPLETE,
+    ENGINE_CONTENT_MEASUREMENT_STATE_PENDING, EngineContentA37FrozenLens,
+    EngineContentA37FrozenRoster, EngineContentMeasurementReadback, EngineContentPendingLens,
+    frozen_roster_hash, measured_frozen_roster, verify_admission_against_measured_roster,
 };
 pub use crate::calyx_content_a37_multi_anchor::{
     EngineContentA37InputReport, EngineContentA37MultiAnchorConfig,
@@ -39,6 +40,7 @@ pub use crate::calyx_paths::{
     validate_existing_gameeditor_calyx_path, validate_gameeditor_calyx_home,
 };
 use crate::{
+    calyx_content_a37_identity::validate_measurement_state,
     calyx_content_measurement::measure_content_record,
     calyx_content_vectors::compact_non_dense_vectors_for_content_row,
     calyx_persistence::{
@@ -169,17 +171,69 @@ impl EngineCalyxContentStore {
     ) -> Result<EngineContentConstellationReadback, EngineCalyxContentError> {
         validate_content_record(record)?;
         let payload = constellation_payload(&self.database, &self.measurement, record)?;
+        let provenance = json!({
+            "source_path": record.source.path,
+            "source_hash": record.source.source_hash,
+            "author": record.source.author,
+            "source_issue": 1456,
+            "constellation_id": payload.constellation.cx_id.to_string(),
+            "measurement_state": payload.measurement.measurement_state,
+            "pending_learned_lenses": payload.measurement.pending_learned_lenses.len(),
+        });
+        self.persist_content_payload(record, payload, provenance)
+    }
+
+    /// Re-measure a `pending_measurement` row now that the AI addon is available
+    /// and persist the completed constellation with two-phase provenance (#1791).
+    /// A row that is already `complete` is returned unchanged (idempotent).
+    pub fn backfill_pending_content(
+        &self,
+        kind: EngineContentKind,
+        id: &str,
+    ) -> Result<crate::calyx_content_backfill::EngineContentBackfillOutcome, EngineCalyxContentError>
+    {
+        crate::calyx_content_backfill::backfill_pending_content(self, kind, id)
+    }
+
+    pub(crate) fn database(&self) -> &EngineCalyxDatabase {
+        &self.database
+    }
+
+    pub(crate) fn measurement(&self) -> &EngineContentMeasurementConfig {
+        &self.measurement
+    }
+
+    /// Read the raw stored constellation payload (full source, constellation,
+    /// measurement) for a row. Unlike [`Self::get_content_for_editor`] this keeps
+    /// the complete [`EngineContentSource`] so a backfill can reproduce the exact
+    /// canonical input (and therefore the same `cx_id`).
+    pub(crate) fn read_content_payload(
+        &self,
+        kind: EngineContentKind,
+        id: &str,
+    ) -> Result<EngineContentConstellationPayload, EngineCalyxContentError> {
+        validate_content_id(id)?;
+        let database = self.database.get_record(
+            EngineCalyxRecordKind::ContentConstellation,
+            &content_row_id(kind, id),
+        )?;
+        serde_json::from_value::<EngineContentConstellationPayload>(database.payload)
+            .map_err(content_store_failed)
+    }
+
+    /// Persist a constellation payload with the given provenance JSON, verifying
+    /// the read-back the same way [`Self::put_content`] does.
+    pub(crate) fn persist_content_payload(
+        &self,
+        record: &EngineContentRecord,
+        payload: EngineContentConstellationPayload,
+        provenance: Value,
+    ) -> Result<EngineContentConstellationReadback, EngineCalyxContentError> {
         let db_record = EngineCalyxRecord::new(
             EngineCalyxRecordKind::ContentConstellation,
             content_row_id(record.kind, &record.id),
             serde_json::to_value(&payload).map_err(content_store_failed)?,
-            json!({
-                "source_path": record.source.path,
-                "source_hash": record.source.source_hash,
-                "author": record.source.author,
-                "source_issue": 1456,
-                "constellation_id": payload.constellation.cx_id.to_string()
-            }),
+            provenance,
         );
         let database = self.database.put_record(&db_record)?;
         parse_content_readback(database)
@@ -227,7 +281,7 @@ pub enum EngineCalyxContentError {
     },
 }
 
-fn constellation_payload(
+pub(crate) fn constellation_payload(
     database: &EngineCalyxDatabase,
     measurement: &EngineContentMeasurementConfig,
     record: &EngineContentRecord,
@@ -322,17 +376,6 @@ fn parse_content_readback(
             stored.measurement.schema.as_str(),
         );
     }
-    if stored.measurement.measured_learned_lenses < stored.measurement.min_learned_lenses {
-        return mismatch(
-            "measurement.measured_learned_lenses",
-            stored.measurement.min_learned_lenses.to_string().as_str(),
-            stored
-                .measurement
-                .measured_learned_lenses
-                .to_string()
-                .as_str(),
-        );
-    }
     if stored.measurement.association_family_count < stored.measurement.min_association_families {
         return mismatch(
             "measurement.association_family_count",
@@ -348,26 +391,7 @@ fn parse_content_readback(
                 .as_str(),
         );
     }
-    for slot_id in &stored.measurement.measured_slot_ids {
-        let slot_id = SlotId::new(*slot_id);
-        match stored.constellation.slots.get(&slot_id) {
-            Some(vector) if !vector.is_absent() => {}
-            Some(_) => {
-                return mismatch(
-                    "measurement.slot_vector",
-                    "measured",
-                    format!("absent slot {}", slot_id.get()).as_str(),
-                );
-            }
-            None => {
-                return mismatch(
-                    "measurement.slot_vector",
-                    "present",
-                    format!("missing slot {}", slot_id.get()).as_str(),
-                );
-            }
-        }
-    }
+    validate_measurement_state(&stored.measurement, &stored.constellation)?;
     let expected_row = content_row_id(stored.kind, &stored.id);
     if database.id != expected_row {
         return mismatch("database.id", expected_row.as_str(), database.id.as_str());

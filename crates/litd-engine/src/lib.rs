@@ -32,7 +32,9 @@ mod calyx_content_a37_admission;
 mod calyx_content_a37_identity;
 mod calyx_content_a37_multi_anchor;
 mod calyx_content_assay;
+pub mod calyx_content_backfill;
 mod calyx_content_measurement;
+mod calyx_content_measurement_exec;
 mod calyx_content_measurement_panel;
 pub mod calyx_content_runtime;
 mod calyx_content_vectors;
@@ -116,6 +118,8 @@ mod calyx_agent_runtime_tests;
 mod calyx_asset_pipeline_tests;
 #[cfg(test)]
 mod calyx_backend_tests;
+#[cfg(test)]
+mod calyx_content_backfill_tests;
 #[cfg(test)]
 mod calyx_content_issue1479_tests;
 #[cfg(test)]

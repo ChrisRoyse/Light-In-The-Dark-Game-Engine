@@ -9,7 +9,7 @@
 //! slots — is rejected loudly at `a37_admission` with expected/actual hashes and
 //! no raw model bytes. There is no name-only compatibility fallback.
 
-use calyx_core::SlotId;
+use calyx_core::{AbsentReason, Constellation, SlotId, SlotVector};
 use calyx_registry::{FrozenLensContract, VaultPanelState};
 use litd_hash::sha256_hex;
 use serde::{Deserialize, Serialize};
@@ -23,6 +23,31 @@ use crate::{
 };
 
 pub const ENGINE_CONTENT_A37_ROSTER_SCHEMA: &str = "litd.engine.calyx_content.a37_frozen_roster.v1";
+
+/// Measurement is complete: at least `min_learned_lenses` learned encoders were
+/// measured into real vectors. This is the only state a retrieval/FSV/assay
+/// measurement claim may rely on (#778 gate at its real scope, #1791).
+pub const ENGINE_CONTENT_MEASUREMENT_STATE_COMPLETE: &str = "complete";
+/// Measurement is pending: the explicit/deterministic constellation persisted
+/// unconditionally, but the learned-encoder enrichment could not run because the
+/// AI addon (ONNX runtime + models) was unavailable. Every declared learned slot
+/// is `absent(LensUnavailable)` and awaits addon-time backfill (#1791). A pending
+/// row is durable and readable, but NEVER satisfies a measurement claim.
+pub const ENGINE_CONTENT_MEASUREMENT_STATE_PENDING: &str = "pending_measurement";
+
+/// Identity of one declared learned lens whose measurement is deferred to
+/// addon-time backfill (#1791). Carries the exact slot + frozen lens id so the
+/// backfill pass fills the same cell and the two-phase provenance is auditable.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EngineContentPendingLens {
+    pub slot: u16,
+    pub lens_id: String,
+    pub name: String,
+}
+
+fn measurement_state_complete_default() -> String {
+    ENGINE_CONTENT_MEASUREMENT_STATE_COMPLETE.to_string()
+}
 
 /// Frozen identity of a single measured learned lens.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -70,6 +95,19 @@ pub struct EngineContentMeasurementReadback {
     pub dropped_synthetic_anchor_count: usize,
     pub sufficiency_state: String,
     pub sufficiency_reason: String,
+    /// `complete` or `pending_measurement` (#1791). Old rows predate the field and
+    /// were complete by construction, so they default to `complete`.
+    #[serde(default = "measurement_state_complete_default")]
+    pub measurement_state: String,
+    /// Learned encoders the panel DECLARES (the >=10 gate is measured against
+    /// this). In a complete measurement this equals `measured_learned_lenses`;
+    /// in a pending measurement it is the count still awaiting backfill.
+    #[serde(default)]
+    pub declared_learned_lenses: usize,
+    /// Declared learned lenses whose vectors are deferred to addon-time backfill.
+    /// Empty in a complete measurement (#1791).
+    #[serde(default)]
+    pub pending_learned_lenses: Vec<EngineContentPendingLens>,
 }
 
 /// Captures the frozen roster for `learned_slot_ids` from the trusted panel state.
@@ -296,4 +334,123 @@ fn roster_error(reason: impl ToString) -> EngineCalyxContentError {
         phase: "a37_admission".to_string(),
         reason: reason.to_string(),
     }
+}
+
+/// Enforce the two-state measurement contract on a readback (#1791).
+///
+/// - `complete`: at least `min_learned_lenses` learned encoders measured, and
+///   every measured slot carries a real (non-absent) vector. This is the ONLY
+///   state a retrieval/FSV/assay measurement claim may rely on (#778 at scope).
+/// - `pending_measurement`: nothing measured yet (AI addon absent). The panel
+///   must still DECLARE >= min learned lenses, at least one is deferred, and
+///   every deferred slot is `absent(LensUnavailable)`, ready for backfill.
+///
+/// Any other state, a forged `complete` with too few / absent measured slots, or
+/// a `pending` that hides a measured vector, fails loud as a readback mismatch.
+pub(crate) fn validate_measurement_state(
+    measurement: &EngineContentMeasurementReadback,
+    constellation: &Constellation,
+) -> Result<(), EngineCalyxContentError> {
+    match measurement.measurement_state.as_str() {
+        ENGINE_CONTENT_MEASUREMENT_STATE_COMPLETE => {
+            if measurement.measured_learned_lenses < measurement.min_learned_lenses {
+                return readback_mismatch(
+                    "measurement.measured_learned_lenses",
+                    measurement.min_learned_lenses.to_string(),
+                    measurement.measured_learned_lenses.to_string(),
+                );
+            }
+            for slot in &measurement.measured_slot_ids {
+                let slot_id = SlotId::new(*slot);
+                match constellation.slots.get(&slot_id) {
+                    Some(vector) if !vector.is_absent() => {}
+                    Some(_) => {
+                        return readback_mismatch(
+                            "measurement.slot_vector",
+                            "measured",
+                            format!("absent slot {slot}"),
+                        );
+                    }
+                    None => {
+                        return readback_mismatch(
+                            "measurement.slot_vector",
+                            "present",
+                            format!("missing slot {slot}"),
+                        );
+                    }
+                }
+            }
+            Ok(())
+        }
+        ENGINE_CONTENT_MEASUREMENT_STATE_PENDING => {
+            if measurement.measured_learned_lenses != 0 {
+                return readback_mismatch(
+                    "measurement.measured_learned_lenses",
+                    "0",
+                    measurement.measured_learned_lenses.to_string(),
+                );
+            }
+            if !measurement.measured_slot_ids.is_empty() {
+                return readback_mismatch(
+                    "measurement.measured_slot_ids",
+                    "empty",
+                    format!("{} measured slots", measurement.measured_slot_ids.len()),
+                );
+            }
+            if measurement.declared_learned_lenses < measurement.min_learned_lenses {
+                return readback_mismatch(
+                    "measurement.declared_learned_lenses",
+                    measurement.min_learned_lenses.to_string(),
+                    measurement.declared_learned_lenses.to_string(),
+                );
+            }
+            if measurement.pending_learned_lenses.is_empty() {
+                return readback_mismatch(
+                    "measurement.pending_learned_lenses",
+                    "non_empty",
+                    "0 pending lenses",
+                );
+            }
+            for pending in &measurement.pending_learned_lenses {
+                let slot_id = SlotId::new(pending.slot);
+                match constellation.slots.get(&slot_id) {
+                    Some(SlotVector::Absent {
+                        reason: AbsentReason::LensUnavailable,
+                    }) => {}
+                    Some(other) => {
+                        return readback_mismatch(
+                            "measurement.pending_slot_vector",
+                            "absent_lens_unavailable",
+                            format!("slot {} vector {other:?}", pending.slot),
+                        );
+                    }
+                    None => {
+                        return readback_mismatch(
+                            "measurement.pending_slot_vector",
+                            "present",
+                            format!("missing slot {}", pending.slot),
+                        );
+                    }
+                }
+            }
+            Ok(())
+        }
+        other => readback_mismatch(
+            "measurement.measurement_state",
+            "complete|pending_measurement",
+            other.to_string(),
+        ),
+    }
+}
+
+fn readback_mismatch<T>(
+    field: &str,
+    expected: impl Into<String>,
+    actual: impl Into<String>,
+) -> Result<T, EngineCalyxContentError> {
+    Err(EngineCalyxContentError::ReadbackMismatch {
+        field: field.to_string(),
+        expected: expected.into(),
+        actual: actual.into(),
+    })
 }

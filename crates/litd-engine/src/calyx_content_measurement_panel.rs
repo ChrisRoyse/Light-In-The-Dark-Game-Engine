@@ -1,7 +1,10 @@
 use std::{collections::BTreeMap, path::Path};
 
 use calyx_assay::DEFAULT_GATE_PANEL_LENSES;
-use calyx_core::{Modality, Slot, SlotShape, SlotState};
+use calyx_core::{
+    CalyxError, Input, LensId, Modality, Result as CalyxResult, Slot, SlotShape, SlotState,
+    SlotVector,
+};
 use calyx_registry::{
     CapabilitySignalKind, FastembedBgem3Lens, FastembedSparseLens, Lens, LensRuntime, LensSpec,
     OnnxColbertFileSpec, OnnxColbertLens, OnnxFileSpec, OnnxLens, OnnxProviderPolicy, Registry,
@@ -41,6 +44,7 @@ pub(crate) fn load_cpu_explicit_panel_state(
     let mut panel = source.panel.clone();
     let mut registry = Registry::new();
     let mut loaded_learned = 0usize;
+    let mut pending_learned = 0usize;
 
     for slot in &mut panel.slots {
         if !cpu_explicit_text_candidate(slot) {
@@ -93,16 +97,32 @@ pub(crate) fn load_cpu_explicit_panel_state(
                 ),
             ));
         };
-        register_cpu_explicit_text_lens(&mut registry, snapshot, spec, runtime)?;
-        slot.state = SlotState::Active;
-        loaded_learned += 1;
+        match register_cpu_explicit_text_lens(&mut registry, snapshot, spec, runtime) {
+            Ok(()) => {
+                slot.state = SlotState::Active;
+                loaded_learned += 1;
+            }
+            Err(error) if is_lens_unreachable(&error) => {
+                // The AI addon (ONNX runtime) is unavailable for THIS lens. Rather
+                // than fail the whole authoring persist (#1791), register a pending
+                // stub carrying the exact frozen contract + spec so the declared-
+                // lens gate and the A37 roster identity still hold, and the measure
+                // path degrades this slot to absent(LensUnavailable) for addon-time
+                // backfill. Mirrors calyx-mcp ingest:385 degradation semantics.
+                register_pending_unavailable_lens(&mut registry, snapshot, spec)?;
+                slot.state = SlotState::Active;
+                pending_learned += 1;
+            }
+            Err(error) => return Err(error),
+        }
     }
 
-    if loaded_learned < DEFAULT_GATE_PANEL_LENSES {
+    let declared_learned = loaded_learned + pending_learned;
+    if declared_learned < DEFAULT_GATE_PANEL_LENSES {
         return Err(measurement_failed(
             "load_cpu_explicit_panel",
             format!(
-                "content ingest requires at least {DEFAULT_GATE_PANEL_LENSES} CPU-explicit text learned-encoder lenses; panel v{} loaded {loaded_learned}",
+                "content ingest requires a panel that DECLARES at least {DEFAULT_GATE_PANEL_LENSES} CPU-explicit text learned-encoder lenses; panel v{} declares {declared_learned} ({loaded_learned} loaded, {pending_learned} pending addon)",
                 panel.version
             ),
         ));
@@ -304,6 +324,75 @@ fn cpu_explicit_text_candidate(slot: &Slot) -> bool {
         && slot.modality == Modality::Text
         && !slot.retrieval_only
         && !slot.excluded_from_dedup
+}
+
+/// True when a lens-load failure is the addon-absent signature (ORT unreachable),
+/// not a genuine corruption/regression. The load helpers embed `error.code` in the
+/// reason string, so we match the stable `CALYX_LENS_UNREACHABLE` code (#1791).
+fn is_lens_unreachable(error: &EngineCalyxContentError) -> bool {
+    match error {
+        EngineCalyxContentError::Measurement { reason, .. } => {
+            reason.contains("CALYX_LENS_UNREACHABLE")
+        }
+        _ => false,
+    }
+}
+
+/// A declared-but-unavailable learned lens. It occupies the panel slot (so the
+/// declared-lens gate and A37 roster identity are unchanged) yet always reports
+/// `CALYX_LENS_UNREACHABLE` at measure time, which the content measure path
+/// degrades to `absent(LensUnavailable)` and records as `pending_measurement`
+/// for addon-time backfill (#1791).
+#[derive(Clone)]
+struct PendingUnavailableLens {
+    id: LensId,
+    shape: SlotShape,
+    modality: Modality,
+}
+
+impl Lens for PendingUnavailableLens {
+    fn id(&self) -> LensId {
+        self.id
+    }
+
+    fn shape(&self) -> SlotShape {
+        self.shape
+    }
+
+    fn modality(&self) -> Modality {
+        self.modality
+    }
+
+    fn measure(&self, _input: &Input) -> CalyxResult<SlotVector> {
+        Err(CalyxError::lens_unreachable(format!(
+            "learned lens {} is unavailable (AI addon absent); measurement deferred for backfill",
+            self.id
+        )))
+    }
+}
+
+fn register_pending_unavailable_lens(
+    registry: &mut Registry,
+    snapshot: &RegistryLensSnapshot,
+    spec: &LensSpec,
+) -> Result<(), EngineCalyxContentError> {
+    let lens = PendingUnavailableLens {
+        id: snapshot.contract.lens_id(),
+        shape: snapshot.contract.shape(),
+        modality: snapshot.contract.modality(),
+    };
+    registry
+        .register_frozen_with_spec(lens, snapshot.contract.clone(), spec.clone())
+        .map_err(|error| {
+            measurement_failed(
+                "load_cpu_explicit_lens",
+                format!(
+                    "register pending-unavailable lens {} failed: {}: {}",
+                    spec.name, error.code, error.message
+                ),
+            )
+        })?;
+    Ok(())
 }
 
 fn measurement_failed(
