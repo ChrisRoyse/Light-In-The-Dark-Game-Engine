@@ -1,0 +1,11 @@
+CALYX_RUNTIME_ENV_OK calyx_home=C:\code\GameEditor\Calyx ort_sha256=61cb6aabc75488d33f7c330140c8d1a446d4ff476ae4a591cc4feeb23d67e7a3
+TEST_GATE_RUNTIME_READY calyx_home=C:\code\GameEditor\Calyx ort_sha256=61cb6aabc75488d33f7c330140c8d1a446d4ff476ae4a591cc4feeb23d67e7a3
+TEST_GATE_LOCK_ACQUIRED name=Local\LitdGameEditorCargoTestGate-E8A4084AA653C809 wait_ms=4
+TEST_GATE_START cwd=C:\code\wt-1479 command=cargo test --tests --manifest-path C:\code\wt-1479\Cargo.toml -p litd-engine --target-dir C:\code\wt-1479\target\fsv\test-gameeditor\cargo-target timeout_seconds=900
+INCREMENTAL_CACHE_CHECK profile=debug bytes=4892085206 dirs=29 cap_bytes=10737418240 cap_dirs=400 over_cap=False detail=none trigger=test-gate:litd-engine path=C:\code\wt-1479\target\fsv\test-gameeditor\cargo-target\debug\incremental
+TEST_GATE_LOGS attempt=1 stdout=C:\code\wt-1479\target\fsv\test-gameeditor\test-rust-package-litd-engine-20260712-190348-239.stdout.log stderr=C:\code\wt-1479\target\fsv\test-gameeditor\test-rust-package-litd-engine-20260712-190348-239.stderr.log
+TEST_GATE_PROCESS_STARTED pid=50068 job=assigned attempt=1
+TEST_GATE_REPORT_READBACK path=C:\code\wt-1479\target\fsv\test-gameeditor\test-rust-package-litd-engine-20260712-190348-239.json status=passed exit_code=0 error_code= timed_out=False elapsed_ms=434711
+TEST_GATE_OK report=C:\code\wt-1479\target\fsv\test-gameeditor\test-rust-package-litd-engine-20260712-190348-239.json
+TEST_GATE_TARGET_CACHE_READBACK path=C:\code\wt-1479\target\fsv\test-gameeditor\cargo-target existed=True retained=True removed=False exists_after=True
+TEST_GATE_LOCK_RELEASED name=Local\LitdGameEditorCargoTestGate-E8A4084AA653C809
