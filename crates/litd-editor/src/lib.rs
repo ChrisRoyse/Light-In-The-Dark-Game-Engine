@@ -114,6 +114,9 @@ pub mod world_content_coverage;
 pub mod world_creation;
 pub mod world_graph_navigation;
 pub mod world_memory;
+pub mod world_originalization_ledger;
+pub mod world_originalization_store;
+pub mod world_originalization_validation;
 pub mod world_validation;
 
 #[cfg(test)]

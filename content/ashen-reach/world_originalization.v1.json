@@ -1,0 +1,1349 @@
+{
+  "schema_version": 1,
+  "ledger_id": "worl_00000000000000000000000000000001",
+  "generation": 1,
+  "source_inventory_fingerprint": "039f946d2a7bf89ebb4f5d29a8ad1d1a2b1700f38eacd5dd1b35123660c4c473",
+  "entries": [
+    {
+      "entry_id": "wore_00000000000000000000000000000001",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.akan",
+      "canonical_slug": "ironroot-enclave",
+      "display_name": "Ironroot Enclave",
+      "lore": "Forge families keep a stubborn hill refuge where every gate is sealed by witnessed oath."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000002",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.aldevari",
+      "canonical_slug": "wayfarers-hearth",
+      "display_name": "Wayfarer's Hearth",
+      "lore": "A road village feeds travelers, trades rumors, and measures strangers by the names they remember."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000003",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.arial_sky_sanctum",
+      "canonical_slug": "galecrest-eyrie",
+      "display_name": "Galecrest Eyrie",
+      "lore": "Sylphkin wind-halls cling to knife-edged crags above the cloud line."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000004",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.arkham",
+      "canonical_slug": "brinewatch",
+      "display_name": "Brinewatch",
+      "lore": "An eastern harbor keeps watch over storm lanes, drowned ruins, and returning ash-sailed ships."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000005",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.aryth_ocean",
+      "canonical_slug": "sablewake-ocean",
+      "display_name": "Sablewake Ocean",
+      "lore": "Black currents carry distant bells, wreckage, and things that learned no mortal shape."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000006",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.ayr_trinil",
+      "canonical_slug": "starfall-cloister",
+      "display_name": "Starfall Cloister",
+      "lore": "A high cloister records falling lights and the vows made beneath them."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000007",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.azreth_forest",
+      "canonical_slug": "duskmantle-wood",
+      "display_name": "Duskmantle Wood",
+      "lore": "Blue dusk lingers under ancient boughs where paths close behind oathbreakers."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000008",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.balator",
+      "canonical_slug": "amberfield",
+      "display_name": "Amberfield",
+      "lore": "Grain roads and militia bells bind a prosperous field-town to the capital."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000009",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.barovia",
+      "canonical_slug": "greyfen-borough",
+      "display_name": "Greyfen Borough",
+      "lore": "Slate roofs rise from fog meadows whose old boundary stones remember vanished houses."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000000a",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.basilica",
+      "canonical_slug": "house-of-mended-light",
+      "display_name": "House of Mended Light",
+      "lore": "Pilgrims seek healing beneath windows repaired with gold-veined glass."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000000b",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.blackclaw",
+      "canonical_slug": "rookclaw",
+      "display_name": "Rookclaw",
+      "lore": "A hard northern settlement prizes scouts who can read snow, smoke, and carrion birds."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000000c",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.blackwater",
+      "canonical_slug": "murkglass-mere",
+      "display_name": "Murkglass Mere",
+      "lore": "Still dark water reflects false stars and swallows careless torchlight."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000000d",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.castle_of_akan",
+      "canonical_slug": "ironroot-bastion",
+      "display_name": "Ironroot Bastion",
+      "lore": "The enclave's upper fortress guards furnaces, clan archives, and a sealed under-road."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000000e",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.coral_head",
+      "canonical_slug": "emberreef-crown",
+      "display_name": "Emberreef Crown",
+      "lore": "Red reefs break the sea into narrow channels prized by pilots and raiders."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000000f",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.coral_palace",
+      "canonical_slug": "tideglass-court",
+      "display_name": "Tideglass Court",
+      "lore": "A flooded court of translucent stone holds treaties written for both shore and sea."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000010",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.cragstone",
+      "canonical_slug": "flintwatch",
+      "display_name": "Flintwatch",
+      "lore": "A mountain town controls the safest ascent into the fortress country."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000011",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.crystal_island",
+      "canonical_slug": "prism-isle",
+      "display_name": "Prism Isle",
+      "lore": "Sunlight fractures across singing cliffs and reveals doors only at dawn."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000012",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.dagdan",
+      "canonical_slug": "bellowsend",
+      "display_name": "Bellowsend",
+      "lore": "Smiths, caravan guards, and discharged soldiers crowd a soot-bright guild town."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000013",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.darsylon",
+      "canonical_slug": "briarhold",
+      "display_name": "Briarhold",
+      "lore": "Wood-elf namekeepers defend a living settlement folded between thorn and stone."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000014",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.desert_of_araile",
+      "canonical_slug": "shiverglass-desert",
+      "display_name": "Shiverglass Desert",
+      "lore": "Heat-fused plains ring like glass while cold winds cut them after sunset."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000015",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.dra_melkhur",
+      "canonical_slug": "cindervault",
+      "display_name": "Cindervault",
+      "lore": "A buried redoubt stores forbidden engines behind doors warm to the touch."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000016",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.dragon_sea",
+      "canonical_slug": "wyrmwake-sea",
+      "display_name": "Wyrmwake Sea",
+      "lore": "Ashen Dragon shadows and volcanic shoals make every eastern crossing a wager."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000017",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.dranettie_wood",
+      "canonical_slug": "elderhush-wood",
+      "display_name": "Elderhush Wood",
+      "lore": "Trees older than the roads shelter quiet courts and grudges measured in generations."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000018",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.drogran_hills",
+      "canonical_slug": "cairnback-hills",
+      "display_name": "Cairnback Hills",
+      "lore": "Long ridges carry watch cairns, shepherd trails, and graves without markers."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000019",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.eil_shaeria",
+      "canonical_slug": "moonfall-ossuary",
+      "display_name": "Moonfall Ossuary",
+      "lore": "Pale vaults preserve bones whose names were scraped away during the Sundering."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000001a",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.elemental_temple",
+      "canonical_slug": "shrine-of-four-breaths",
+      "display_name": "Shrine of Four Breaths",
+      "lore": "Rival keepers bind flame, flood, stone, and gale into one precarious sanctuary."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000001b",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.emerald_forest",
+      "canonical_slug": "greenveil-forest",
+      "display_name": "Greenveil Forest",
+      "lore": "Dense green shadow conceals root shrines and trails grown for invited feet alone."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000001c",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.evermoon_hollow",
+      "canonical_slug": "nightbell-hollow",
+      "display_name": "Nightbell Hollow",
+      "lore": "A secluded village rings silver bells whenever moonlight vanishes from its basin."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000001d",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.feanwyyn_weald",
+      "canonical_slug": "lanternleaf-weald",
+      "display_name": "Lanternleaf Weald",
+      "lore": "Luminous leaves mark safe camps until the forest decides a traveler has overstayed."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000001e",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.fields_of_balatorn",
+      "canonical_slug": "amberfield-downs",
+      "display_name": "Amberfield Downs",
+      "lore": "Broad farms feed the central roads and hide old war trenches beneath the wheat."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000001f",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.forest_of_nowhere",
+      "canonical_slug": "lostbough",
+      "display_name": "Lostbough",
+      "lore": "Distances fold under blank-canopied trees, returning wanderers to choices they avoided."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000020",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.forest_of_prosimy",
+      "canonical_slug": "whisperroot-forest",
+      "display_name": "Whisperroot Forest",
+      "lore": "Root hollows repeat overheard names and lure seekers toward unfinished oaths."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000021",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.forgotten_crypts",
+      "canonical_slug": "nameless-reliquaries",
+      "display_name": "Nameless Reliquaries",
+      "lore": "Broken burial vaults hold relics severed from every surviving family record."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000022",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.frigid_wasteland",
+      "canonical_slug": "white-ash-waste",
+      "display_name": "White Ash Waste",
+      "lore": "Wind drives pale grit over frozen ground where fire leaves no warmth."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000023",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.galadon",
+      "canonical_slug": "galdmere",
+      "display_name": "Galdmere",
+      "lore": "The free crossroads capital shelters the Mourning Wall, guild halls, and uneasy faction peace."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000024",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.galadon.copeham_inn",
+      "canonical_slug": "hearth-at-the-crossroads",
+      "display_name": "Hearth at the Crossroads",
+      "lore": "A crowded inn trades beds, job notices, and reliable directions beyond Galdmere's gates."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000025",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.galadon.goblin_village",
+      "canonical_slug": "tattercap-warren",
+      "display_name": "Tattercap Warren",
+      "lore": "Resourceful tunnel clans salvage the city's castoffs into homes, traps, and trade goods."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000026",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.galadon.graveyard",
+      "canonical_slug": "mourning-fields",
+      "display_name": "Mourning Fields",
+      "lore": "Galdmere's dead lie beneath name-stones tended by families and public mourners."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000027",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.galadon.kobold_warrens",
+      "canonical_slug": "scaledigger-warrens",
+      "display_name": "Scaledigger Warrens",
+      "lore": "Small scaled miners honeycomb the eastern clay banks with ingenious defenses."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000028",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.galadon.lumber_yard",
+      "canonical_slug": "eastgate-timberyard",
+      "display_name": "Eastgate Timberyard",
+      "lore": "Rafts, saw pits, and guarded stockpiles supply the capital's ceaseless repairs."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000029",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.goblin_outpost",
+      "canonical_slug": "tattercap-watch",
+      "display_name": "Tattercap Watch",
+      "lore": "A rough frontier post warns the warrens of patrols, monsters, and profitable wreckage."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000002a",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.grinning_skull_village",
+      "canonical_slug": "redtusk-camp",
+      "display_name": "Redtusk Camp",
+      "lore": "Orc warbands settle feuds around a scarred council ring before marching toward the Reach."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000002b",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.halfling_lands",
+      "canonical_slug": "barleyhome-shires",
+      "display_name": "Barleyhome Shires",
+      "lore": "Low hills, deep pantries, and fiercely defended footpaths sustain close-knit river families."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000002c",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.hamsah_mu_tazz",
+      "canonical_slug": "saffron-gate",
+      "display_name": "Saffron Gate",
+      "lore": "A southern caravan city controls wells, spice markets, and passage into the glass deserts."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000002d",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.high_lords_keep",
+      "canonical_slug": "verdict-halls",
+      "display_name": "The Verdict Halls",
+      "lore": "Fortified courts of the Iron Verdict bind warrants, prisons, and public judgment behind one causeway."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000002e",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.hillcrest",
+      "canonical_slug": "highmere",
+      "display_name": "Highmere",
+      "lore": "A cold upland guild town overlooks the northern roads and trains disciplined sentries."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000002f",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.imperial_lands_sewers",
+      "canonical_slug": "crownfall-sewers",
+      "display_name": "Crownfall Sewers",
+      "lore": "Buried drains connect abandoned estates to contraband routes and deeper breaches."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000030",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.inn_of_the_eternal_star",
+      "canonical_slug": "waystar-inn",
+      "display_name": "Waystar Inn",
+      "lore": "A lantern-topped inn marks the northern junction and keeps a ledger of missing travelers."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000031",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.isle_of_corte",
+      "canonical_slug": "saltwind-isle",
+      "display_name": "Saltwind Isle",
+      "lore": "Cliff villages harvest storm salt and signal ships through dangerous outer lanes."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000032",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.jade_mountains",
+      "canonical_slug": "verdigris-peaks",
+      "display_name": "Verdigris Peaks",
+      "lore": "Green-streaked mountains conceal copper shrines and perilous high passes."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000033",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.keep_of_ceawlin",
+      "canonical_slug": "stormward-keep",
+      "display_name": "Stormward Keep",
+      "lore": "Weather-beaten walls command a strategic ridge where rival banners never stay lowered."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000034",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.keep_of_fhalaugash",
+      "canonical_slug": "ashbarrow-citadel",
+      "display_name": "Ashbarrow Citadel",
+      "lore": "A fortress raised over royal tombs turns every siege into a quarrel with the dead."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000035",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.keep_of_the_righteous",
+      "canonical_slug": "sunspire",
+      "display_name": "The Sunspire",
+      "lore": "The Dawnward's white citadel holds lamp-lit trials and the strongest wards against Hollow fog."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000036",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.kuo_toa_lair",
+      "canonical_slug": "brineborn-grotto",
+      "display_name": "Brineborn Grotto",
+      "lore": "Amphibious clans keep tide altars in caves reachable only through submerged passages."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000037",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.loch_grynmear",
+      "canonical_slug": "mirrorfen-loch",
+      "display_name": "Mirrorfen Loch",
+      "lore": "A long dark lake mirrors weather that has not yet arrived."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000038",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.loch_terradian",
+      "canonical_slug": "thunderbowl-lake",
+      "display_name": "Thunderbowl Lake",
+      "lore": "Mountain thunder circles this deep basin while old stone steps descend below its shore."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000039",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.lord_tabershaw_keep",
+      "canonical_slug": "oathbreak-keep",
+      "display_name": "Oathbreak Keep",
+      "lore": "A disgraced border fortress is divided among heirs, deserters, and unpaid ghosts of duty."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000003a",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.mal_trakis",
+      "canonical_slug": "embermaw-caldera",
+      "display_name": "Embermaw Caldera",
+      "lore": "A volcanic stronghold surrounds vents believed to breathe with the wounded Weave."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000003b",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.mansion_of_vdramir",
+      "canonical_slug": "house-of-still-curtains",
+      "display_name": "House of Still Curtains",
+      "lore": "An isolated manor preserves a vanished household's routines long after its windows went dark."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000003c",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.marsh_belt",
+      "canonical_slug": "reedbound-march",
+      "display_name": "Reedbound March",
+      "lore": "Reed islands, hidden causeways, and toll skiffs form a shifting western border."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000003d",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.mausoleum",
+      "canonical_slug": "house-of-last-names",
+      "display_name": "House of Last Names",
+      "lore": "A sealed memorial house guards pedigrees too dangerous for the public wall."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000003e",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.mines_of_zakiim",
+      "canonical_slug": "candledeep-mines",
+      "display_name": "Candledeep Mines",
+      "lore": "Narrow workings follow a luminous seam toward caverns no miner will claim."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000003f",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.mortorn",
+      "canonical_slug": "karthspire",
+      "display_name": "Karthspire",
+      "lore": "The Onyx Dominion rules from a black fortress-mountain rooted in dwarf forges and sealed deeps."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000040",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.moudrilar_monastery",
+      "canonical_slug": "silent-bell-monastery",
+      "display_name": "Silent Bell Monastery",
+      "lore": "Cloistered mourners ring one soundless bell for every name surrendered to secrecy."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000041",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.mount_calandaryl",
+      "canonical_slug": "mount-dawnscar",
+      "display_name": "Mount Dawnscar",
+      "lore": "Sunrise strikes a bright mineral wound across this treacherous summit."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000042",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.mount_kiadana_rah",
+      "canonical_slug": "mount-cinderwake",
+      "display_name": "Mount Cinderwake",
+      "lore": "Ashen Dragons nest above lava tubes where Sundering relics surface."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000043",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.nanthor",
+      "canonical_slug": "windscar-expanse",
+      "display_name": "Windscar Expanse",
+      "lore": "Relentless crosswinds expose travelers and erase tracks from the open country."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000044",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.northern_foothills",
+      "canonical_slug": "frostroot-foothills",
+      "display_name": "Frostroot Foothills",
+      "lore": "Pine valleys and stone roots funnel northern travel toward a few guarded climbs."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000045",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.northern_mountains",
+      "canonical_slug": "crownfrost-range",
+      "display_name": "Crownfrost Range",
+      "lore": "Icebound peaks divide the northern settlements from the high lairs beyond."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000046",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.octagonal_tower",
+      "canonical_slug": "eightfold-watch",
+      "display_name": "Eightfold Watch",
+      "lore": "Eight chambers turn around a fixed central stair as the constellations change."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000047",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.open_plains",
+      "canonical_slug": "longwind-prairie",
+      "display_name": "Longwind Prairie",
+      "lore": "Grassland roads expose caravans for miles beneath a vast and unforgiving sky."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000048",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.oryx_steppes",
+      "canonical_slug": "hornrunner-steppe",
+      "display_name": "Hornrunner Steppe",
+      "lore": "Migrating herds and mounted families contest the sparse wells of the southern grasslands."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000049",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.past.citadel_of_ostalagiah",
+      "canonical_slug": "first-crown-citadel",
+      "display_name": "First-Crown Citadel",
+      "lore": "In the remembered age, an unbroken royal fortress still believes its law is eternal."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000004a",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.past.delar_tol",
+      "canonical_slug": "shardcourt-beforefall",
+      "display_name": "Shardcourt Beforefall",
+      "lore": "The bright court stands whole here, moments before pride turns its towers into ruins."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000004b",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.past.maethien",
+      "canonical_slug": "mournhold-beforefall",
+      "display_name": "Mournhold Beforefall",
+      "lore": "A living city prepares a festival whose names the present remembers only from graves."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000004c",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.past.past_grove",
+      "canonical_slug": "first-breath-grove",
+      "display_name": "First-Breath Grove",
+      "lore": "The time-touched wood preserves a morning from before mortal graves existed."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000004d",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.past.plains_of_arendyl",
+      "canonical_slug": "sunlit-namefields",
+      "display_name": "Sunlit Namefields",
+      "lore": "Banners cross fertile plains before the wars that stripped their houses from memory."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000004e",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.past.the_battlefield",
+      "canonical_slug": "field-of-unbroken-oaths",
+      "display_name": "Field of Unbroken Oaths",
+      "lore": "Armies repeat the instant before battle while travelers decide which vow to disturb."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000004f",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.past.wagon_marked_road",
+      "canonical_slug": "remembered-road",
+      "display_name": "The Remembered Road",
+      "lore": "Fresh wagon ruts lead through an age that has not yet learned what it will lose."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000050",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.pyramid_of_azhan",
+      "canonical_slug": "ashglass-pyramid",
+      "display_name": "Ashglass Pyramid",
+      "lore": "A black-glass tomb focuses desert light onto chambers sealed since the Sundering."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000051",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.river_fords_of_the_spine",
+      "canonical_slug": "spinewater-fords",
+      "display_name": "Spinewater Fords",
+      "lore": "Seasonal crossings bind the central roads until floodwater rearranges every safe path."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000052",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.ruined_keep",
+      "canonical_slug": "crownbreak-ruin",
+      "display_name": "Crownbreak Ruin",
+      "lore": "Collapsed walls shelter scavengers around a throne split cleanly in two."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000053",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.ruins_of_delar_tol",
+      "canonical_slug": "shardcourt-ruins",
+      "display_name": "Shardcourt Ruins",
+      "lore": "Jagged towers preserve mirrored fragments of a court erased by its own magic."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000054",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.ruins_of_maethien",
+      "canonical_slug": "mournhold-ruins",
+      "display_name": "Mournhold Ruins",
+      "lore": "Empty streets answer to names spoken in the distant Beforefall city."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000055",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.sands_of_sorrow",
+      "canonical_slug": "weeping-dunes",
+      "display_name": "Weeping Dunes",
+      "lore": "Wind draws low voices from buried stone, leading mourners away from the road."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000056",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.sea_of_despair",
+      "canonical_slug": "griefwater-sea",
+      "display_name": "Griefwater Sea",
+      "lore": "Grey swells and sudden calms surround ships with echoes of their lost crews."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000057",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.seantryn_modan",
+      "canonical_slug": "vael-mourn",
+      "display_name": "Vael Mourn",
+      "lore": "The drowned coastal city keeps Vesper Court bell rites and salt-stained archives of lost names."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000058",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.seantryn_wetlands",
+      "canonical_slug": "bellwater-fens",
+      "display_name": "Bellwater Fens",
+      "lore": "Brackish channels carry the drowned city's bells farther than any road."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000059",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.spiderhaunt_woods",
+      "canonical_slug": "silken-gloom",
+      "display_name": "Silken Gloom",
+      "lore": "Pale webs bind a dead forest into bridges, nests, and deceptive clearings."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000005a",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.tahril_mountains",
+      "canonical_slug": "scorchspine-range",
+      "display_name": "Scorchspine Range",
+      "lore": "Sun-blasted ridges guard the southern route and conceal fire-scarred caves."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000005b",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.teth_azeleth",
+      "canonical_slug": "brasswind-market",
+      "display_name": "Brasswind Market",
+      "lore": "Nomad houses and desert traders assemble a city of awnings around protected wells."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000005c",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.the_pass",
+      "canonical_slug": "cinder-notch",
+      "display_name": "Cinder Notch",
+      "lore": "A narrow mountain cut turns wind, ambush, and rockfall into equal threats."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000005d",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.tir_talath",
+      "canonical_slug": "skywall",
+      "display_name": "Skywall",
+      "lore": "A steep citadel-town controls the northwest interior from terraces cut into pale rock."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000005e",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.tower_of_dragons",
+      "canonical_slug": "wyrmwatch-tower",
+      "display_name": "Wyrmwatch Tower",
+      "lore": "Hunters study ash plumes and wing shadows from a tower repeatedly scorched but never abandoned."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000005f",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.tower_of_high_sorcery",
+      "canonical_slug": "weaveglass-tower",
+      "display_name": "Weaveglass Tower",
+      "lore": "Mage circles test Invocation inside transparent chambers that reveal every failed restraint."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000060",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.tower_of_trothon",
+      "canonical_slug": "stormscribe-tower",
+      "display_name": "Stormscribe Tower",
+      "lore": "Copper instruments write lightning into a dangerous archive of weather and prophecy."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000061",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.udgaard",
+      "canonical_slug": "frostmere",
+      "display_name": "Frostmere",
+      "lore": "A northern walled city survives through strict winter law, stockpiles, and road patrols."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000062",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.udgaardian_plains",
+      "canonical_slug": "frostmere-plains",
+      "display_name": "Frostmere Plains",
+      "lore": "Cold grasslands expose raiders and travelers between the city and the foothills."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000063",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.underdark.arin_gird",
+      "canonical_slug": "onyx-rootvault",
+      "display_name": "Onyx Rootvault",
+      "lore": "Deep-dwarf vaults brace Karthspire's roots with iron law and older resentment."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000064",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.underdark.gol_galath",
+      "canonical_slug": "deepforge-dominion",
+      "display_name": "Deepforge Dominion",
+      "lore": "A subterranean forge-state claims every vein, tunnel, and life beneath its anvils."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000065",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.underdark.mines",
+      "canonical_slug": "hollowiron-mines",
+      "display_name": "Hollowiron Mines",
+      "lore": "Abandoned workings expose metal that remembers voices and bends toward the dark."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000066",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.underdark.svirfneblin_enclave",
+      "canonical_slug": "candlefolk-enclave",
+      "display_name": "Candlefolk Enclave",
+      "lore": "Deep-Kin stonekeepers hide a disciplined refuge behind lightless wards and false walls."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000067",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.underdark.troglodyte_caverns",
+      "canonical_slug": "stonejaw-caverns",
+      "display_name": "Stonejaw Caverns",
+      "lore": "Feral tunnel clans hunt through sulfur caves split by underground rivers."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000068",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.underdark.tunnels",
+      "canonical_slug": "hollowgate-deeps",
+      "display_name": "Hollowgate Deeps",
+      "lore": "Cavern shrines descend toward the thinnest barrier between the Weave and the Hollow."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000069",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.underdark.velkyn_oloth",
+      "canonical_slug": "gloamweb-hold",
+      "display_name": "Gloamweb Hold",
+      "lore": "Ashkin houses wage quiet wars across bridges suspended over a starless chasm."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000006a",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.vale_of_arendyl",
+      "canonical_slug": "vale-of-first-light",
+      "display_name": "Vale of First Light",
+      "lore": "A tranquil valley hides the time breach leading into Vhael's remembered past."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000006b",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.violet_woodland",
+      "canonical_slug": "amaranth-copse",
+      "display_name": "Amaranth Copse",
+      "lore": "Purple leaves stain moonlit pools used for secret rites and dangerous medicines."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000006c",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.voralian",
+      "canonical_slug": "rivercrown",
+      "display_name": "Rivercrown",
+      "lore": "A disciplined river city guards eastern trade with bridges, patrols, and old civic pride."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000006d",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.wastes_of_nonviel",
+      "canonical_slug": "saltblight-waste",
+      "display_name": "Saltblight Waste",
+      "lore": "White salt pans conceal sinkholes, mirages, and camps built around poisoned wells."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000006e",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.waters_of_the_deep",
+      "canonical_slug": "deepwake-waters",
+      "display_name": "Deepwake Waters",
+      "lore": "Ocean trenches disturb the surface with warm currents and unfamiliar songs."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000006f",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.whistlewood",
+      "canonical_slug": "singing-timber",
+      "display_name": "Singing Timber",
+      "lore": "Hollow trunks turn every wind into signals understood by local guides."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000070",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.xvart_lair",
+      "canonical_slug": "ashrat-den",
+      "display_name": "Ashrat Den",
+      "lore": "Smoke-stained scavengers defend a maze of burrows beneath the southern steppe."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000071",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.ysigrath",
+      "canonical_slug": "mirecrown",
+      "display_name": "Mirecrown",
+      "lore": "A Saur homeland rises on timber mounds above sacred, predator-filled marshes."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000072",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.ysigrath_swamp",
+      "canonical_slug": "mirecrown-bog",
+      "display_name": "Mirecrown Bog",
+      "lore": "Brackish channels protect scale-folk shrines and swallow armored trespassers."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000073",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.aturi",
+      "canonical_slug": "ashfall-reach",
+      "display_name": "Ashfall Reach",
+      "lore": "Thin-Weave storms expose ruins along the frontier's unstable eastern shelf."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000074",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.eastern_road",
+      "canonical_slug": "old-ash-road-corridor",
+      "display_name": "Old Ash Road Corridor",
+      "lore": "Galdmere's eastern road frays into black dust as it approaches the Sundering scar."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000075",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.eaststride_reach",
+      "canonical_slug": "lampward-reach",
+      "display_name": "Lampward Reach",
+      "lore": "Dawnward shelters mark a contested approach through ash fog and broken ravines."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000076",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.northwest_reaches",
+      "canonical_slug": "karthward-uplands",
+      "display_name": "Karthward Uplands",
+      "lore": "High roads, ruined forts, and Dominion patrols converge beneath Karthspire."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000077",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.southern_reaches",
+      "canonical_slug": "saffron-marches",
+      "display_name": "Saffron Marches",
+      "lore": "Caravan wells and wind-scoured watchposts carry southern trade toward the wound."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000078",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.the_wastes",
+      "canonical_slug": "ashen-reach",
+      "display_name": "The Ashen Reach",
+      "lore": "The grey half-real frontier over the Sundering scar yields relics, monsters, and dangerous magic."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000079",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.western_reaches",
+      "canonical_slug": "westmere-reach",
+      "display_name": "Westmere Reach",
+      "lore": "Moor roads and living hedges form the uneasy boundary between city law and root law."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000007a",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.arkham.outlying_villages",
+      "canonical_slug": "brinewatch-outparishes",
+      "display_name": "Brinewatch Outparishes",
+      "lore": "Fishing and farm hamlets ring the harbor, sharing storm bells and militia levies."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000007b",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.arkham.ranger_woods",
+      "canonical_slug": "lanternwarden-wood",
+      "display_name": "Lanternwarden Wood",
+      "lore": "Coastal scouts maintain hidden beacons under wind-bent pines."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000007c",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.arkham.the_dragon_port",
+      "canonical_slug": "ashwing-harbor",
+      "display_name": "Ashwing Harbor",
+      "lore": "A fortified outer port watches the sea for raiders and Ashen Dragon flights."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000007d",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.arkham.village_of_azuremain",
+      "canonical_slug": "bluewake-village",
+      "display_name": "Bluewake Village",
+      "lore": "Dyed sails and tide gardens distinguish a sheltered village beyond the harbor walls."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000007e",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.darsylon.elven_sentry_woods",
+      "canonical_slug": "thornward-sentinels",
+      "display_name": "Thornward Sentinels",
+      "lore": "Wood-elf wardens shape a defensive forest that observes every western road."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000007f",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.seantryn_modan.caravans_of_the_jhaana",
+      "canonical_slug": "bellroad-caravans",
+      "display_name": "Bellroad Caravans",
+      "lore": "Traveling archive wagons exchange salt, stories, and verified names between distant settlements."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000080",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.seantryn_modan.felar_encampment",
+      "canonical_slug": "felisar-reedcamp",
+      "display_name": "Felisar Reedcamp",
+      "lore": "Felisar scouts maintain a seasonal wetland camp above the flood line."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000081",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.seantryn_modan.qhabiszan",
+      "canonical_slug": "siltmarket",
+      "display_name": "Siltmarket",
+      "lore": "A floating market follows Vael Mourn's tides and trades salvage from drowned streets."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000082",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.tir_talath.ranger_woods_south",
+      "canonical_slug": "southwatch-wood",
+      "display_name": "Southwatch Wood",
+      "lore": "Mountain rangers guard hidden approaches below Skywall's terraces."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000083",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.udgaard.bjornstead_farm",
+      "canonical_slug": "rimebarley-farm",
+      "display_name": "Rimebarley Farm",
+      "lore": "A fortified winter farm proves hardy grain can survive beyond Frostmere's walls."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000084",
+      "status": "active",
+      "entity_kind": "area",
+      "source_node_id": "area.thera.voralian.bramblefield",
+      "canonical_slug": "briarbank",
+      "display_name": "Briarbank",
+      "lore": "Thorny river meadows hide smugglers, herbalists, and the remains of an older bridge."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000085",
+      "status": "active",
+      "entity_kind": "region",
+      "source_node_id": "region.thera.central_crossroads",
+      "canonical_slug": "galdmere-heartlands",
+      "display_name": "Galdmere Heartlands",
+      "lore": "Roads, farms, guild towns, and memorial customs orbit the free capital."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000086",
+      "status": "active",
+      "entity_kind": "region",
+      "source_node_id": "region.thera.northern_reach",
+      "canonical_slug": "frostward-reach",
+      "display_name": "Frostward Reach",
+      "lore": "Winter cities and exposed plains climb toward a crown of frozen mountains."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000087",
+      "status": "active",
+      "entity_kind": "region",
+      "source_node_id": "region.thera.eastern_arkham",
+      "canonical_slug": "brinewatch-coast",
+      "display_name": "Brinewatch Coast",
+      "lore": "Storm harbors, old tombs, and watchtowers guard the eastern sea lanes."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000088",
+      "status": "active",
+      "entity_kind": "region",
+      "source_node_id": "region.thera.southern_desert",
+      "canonical_slug": "sunscorch-expanse",
+      "display_name": "Sunscorch Expanse",
+      "lore": "Glass deserts, high steppe, and caravan cities compete for water and passage."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000089",
+      "status": "active",
+      "entity_kind": "region",
+      "source_node_id": "region.thera.western_seantryn",
+      "canonical_slug": "vael-mourn-wetlands",
+      "display_name": "Vael Mourn Wetlands",
+      "lore": "Bell-haunted fens and reed roads surround the drowned city of memory."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000008a",
+      "status": "active",
+      "entity_kind": "region",
+      "source_node_id": "region.thera.darsylon_wilds",
+      "canonical_slug": "thornwilds",
+      "display_name": "The Thornwilds",
+      "lore": "Old forest and moor enforce root law against roads, walls, and careless fire."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000008b",
+      "status": "active",
+      "entity_kind": "region",
+      "source_node_id": "region.thera.northwest_keeps",
+      "canonical_slug": "karthward-holds",
+      "display_name": "Karthward Holds",
+      "lore": "Mountain towns, rival keeps, and broken towers contest the approaches to Karthspire."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000008c",
+      "status": "active",
+      "entity_kind": "region",
+      "source_node_id": "region.thera.the_underdark",
+      "canonical_slug": "hollowgate-underrealm",
+      "display_name": "Hollowgate Underrealm",
+      "lore": "Mines, deep holds, and cavern shrines spread beneath Vhael around the Hollow's nearest leaks."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000008d",
+      "status": "active",
+      "entity_kind": "region",
+      "source_node_id": "region.thera.the_past",
+      "canonical_slug": "beforefall-vhael",
+      "display_name": "Beforefall Vhael",
+      "lore": "A time breach preserves roads and kingdoms from before the Sundering."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000008e",
+      "status": "active",
+      "entity_kind": "region",
+      "source_node_id": "region.thera.island_seas",
+      "canonical_slug": "sablewake-isles",
+      "display_name": "Sablewake Isles",
+      "lore": "Reef courts, storm islands, and deepwater routes lie beyond the continental coasts."
+    },
+    {
+      "entry_id": "wore_0000000000000000000000000000008f",
+      "status": "active",
+      "entity_kind": "road",
+      "source_node_id": "road.thera.north_road",
+      "canonical_slug": "mourning-road",
+      "display_name": "Mourning Road",
+      "lore": "The capital's northern artery links roadside memorials, the Waystar Inn, and Frostmere."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000090",
+      "status": "active",
+      "entity_kind": "road",
+      "source_node_id": "road.thera.eastern_road",
+      "canonical_slug": "old-ash-road",
+      "display_name": "Old Ash Road",
+      "lore": "The road leaves Galdmere's East Gate and grows less certain toward Brinewatch and the Reach."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000091",
+      "status": "active",
+      "entity_kind": "road",
+      "source_node_id": "road.thera.holy_road",
+      "canonical_slug": "lamp-road",
+      "display_name": "Lamp Road",
+      "lore": "Dawnward lantern stones guide pilgrims toward the Vale of First Light during Hollow fog."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000092",
+      "status": "active",
+      "entity_kind": "road",
+      "source_node_id": "road.thera.southern_desert_road",
+      "canonical_slug": "saffron-road",
+      "display_name": "Saffron Road",
+      "lore": "Guarded wells carry caravans from Galdmere through Saffron Gate into the southern deserts."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000093",
+      "status": "active",
+      "entity_kind": "road",
+      "source_node_id": "road.thera.silverpine_road",
+      "canonical_slug": "bellwater-road",
+      "display_name": "Bellwater Road",
+      "lore": "Rivercrown's eastern road ends among dark water, reed ferries, and bell-carrying mist."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000094",
+      "status": "active",
+      "entity_kind": "road",
+      "source_node_id": "road.thera.tir_talath_pass",
+      "canonical_slug": "karth-pass",
+      "display_name": "Karth Pass",
+      "lore": "A guarded mountain choke links the northern uplands to the fortress country."
+    },
+    {
+      "entry_id": "wore_00000000000000000000000000000095",
+      "status": "active",
+      "entity_kind": "world",
+      "source_node_id": "world.thera",
+      "canonical_slug": "vhael",
+      "display_name": "Vhael",
+      "lore": "A war-scarred realm where the Weave remembers the dead, the Hollow presses at the Sundering wound, and a name can outlive a body."
+    }
+  ]
+}
