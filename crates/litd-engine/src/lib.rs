@@ -194,6 +194,9 @@ mod rpg_area_specs_test_fixture;
 #[path = "rpg/area_specs_tests.rs"]
 mod rpg_area_specs_tests;
 #[cfg(test)]
+#[path = "rpg/area_terrain_acoustics_corpus_tests.rs"]
+mod rpg_area_terrain_acoustics_corpus_tests;
+#[cfg(test)]
 #[path = "rpg/attributes_tests.rs"]
 mod rpg_attributes_tests;
 #[cfg(test)]
