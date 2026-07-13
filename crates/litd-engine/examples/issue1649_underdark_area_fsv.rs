@@ -129,6 +129,9 @@ fn underdark_tunnels_area_spec() -> AreaSpec {
                 copied iconography from the source MUD."
                 .to_string(),
         },
+        // #1725 era/variant link: the Underdark tunnels are a standalone base area, not a variant.
+        variant_of_area_id: None,
+        variant_label: None,
         implementation_notes: vec![
             "Permanent darkness: dark vision/infravision required (#1618); no day/night underground."
                 .to_string(),

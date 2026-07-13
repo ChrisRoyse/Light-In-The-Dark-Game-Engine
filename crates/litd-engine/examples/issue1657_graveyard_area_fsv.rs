@@ -120,6 +120,9 @@ fn graveyard_area_spec() -> AreaSpec {
                 iconography from the source MUD."
                 .to_string(),
         },
+        // #1725 era/variant link: the Graveyard is a standalone base area, not a variant.
+        variant_of_area_id: None,
+        variant_label: None,
         implementation_notes: vec![
             "Level band 1-10 and denizen roster are factual (CF area registry + #1657); \
                 originalized name/lore only (#984)."

@@ -155,6 +155,9 @@ fn copeham_inn_area_spec() -> AreaSpec {
             material_notes: "Original roadside-inn props and signage; no copied iconography."
                 .to_string(),
         },
+        // #1725 era/variant link: the Copeham Inn is a standalone base area, not a variant.
+        variant_of_area_id: None,
+        variant_label: None,
         implementation_notes: vec![
             "Reuses area.thera.galadon.copeham_inn to resolve Galadon's forward-stub edge (#1636)."
                 .to_string(),

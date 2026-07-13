@@ -148,6 +148,8 @@ fn galadon_area_spec() -> AreaSpec {
                 .to_string(),
             material_notes: "Original Thera-Galadon stonework; no copied iconography.".to_string(),
         },
+        variant_of_area_id: None, // #1725: Galadon is a standalone base area, not a variant.
+        variant_label: None,
         implementation_notes: vec!["Topology is discoverable (#944); recall at temple (#1634).".to_string()],
     }
 }

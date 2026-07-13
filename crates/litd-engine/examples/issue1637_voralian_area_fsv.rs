@@ -220,6 +220,9 @@ fn voralian_area_spec() -> AreaSpec {
             silhouette: "twin-city crossroads split by a North-South Road spine".to_string(),
             material_notes: "Original Voralian stonework; no copied iconography.".to_string(),
         },
+        // #1725 era/variant link: Voralian is a standalone base area, not a variant.
+        variant_of_area_id: None,
+        variant_label: None,
         implementation_notes: vec![
             "Topology is discoverable (#944): poisoner alley and Blackwater approach are \
                 Hidden; Loch Grynmear path is a ConcealedTrail."

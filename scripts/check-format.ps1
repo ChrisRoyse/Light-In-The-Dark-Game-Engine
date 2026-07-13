@@ -272,4 +272,20 @@ if (-not $FormatOnly) {
     $totalSteps += 1
 }
 
+# #1778: FSV-example compile coverage. The `gameeditor-all-targets` step above runs
+# `cargo check --workspace --all-targets`, which SILENTLY SKIPS any target whose
+# required-features are off. Every FSV example carries required-features=["fsv"]
+# (crates/<pkg>/Cargo.toml), so that step reports GREEN while never compiling ~230 example
+# binaries. That was the exact hole that let the #1725/#1749 AreaSpec schema change land five
+# broken area examples on main behind a passing format gate: the only place that compiled the
+# examples was the pre-push check-examples step, which a `git push --no-verify` bypasses. Close
+# it by compiling the examples here (fsv feature on) so the FULL format gate fails LOUD on a
+# rotted example instead of deferring all example coverage to a bypassable pre-push step. Full
+# mode only -- the fast pre-commit -FormatOnly path stays compile-free.
+if (-not $FormatOnly) {
+    $checkExamplesGate = Join-Path $PSScriptRoot "check-examples.ps1"
+    Invoke-PowerShellGateStep -Name "fsv-examples-compile" -ScriptPath $checkExamplesGate
+    $totalSteps += 1
+}
+
 Write-Host "FORMAT_GATE_OK all_steps=$totalSteps"
