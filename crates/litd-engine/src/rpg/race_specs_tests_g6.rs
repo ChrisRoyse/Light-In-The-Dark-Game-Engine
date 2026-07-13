@@ -29,27 +29,27 @@ fn issue1016_sylphkin_race_spec_matches_source_facts_and_canon() {
     assert_eq!(readback.ethos, RaceAccessRule::Any);
     assert_eq!(readback.size, RaceSize::Medium);
     assert_eq!(readback.resistance_count, 0);
-    assert_eq!(readback.vulnerability_count, 1);
+    assert_eq!(readback.vulnerability_count, 2);
     assert_eq!(readback.innate_ability_count, 2);
     assert!(!readback.infravision);
     assert_eq!(
         readback.class_access,
         RaceClassAccess::Restricted {
             class_ids: vec![
-                "class.warrior".to_string(),
-                "class.thief".to_string(),
-                "class.assassin".to_string(),
-                "class.bard".to_string(),
-                "class.transmuter".to_string(),
-                "class.invoker".to_string(),
-                "class.conjurer".to_string(),
-                "class.necromancer".to_string(),
+                "class.ashen_warrior".to_string(),
+                "class.galdmere_shade".to_string(),
+                "class.hushblade".to_string(),
+                "class.wandersong".to_string(),
+                "class.sinewright".to_string(),
+                "class.currentbraider".to_string(),
+                "class.circlebinder".to_string(),
+                "class.gravebinder".to_string(),
                 "class.shapeshifter".to_string(),
-                "class.anti_paladin".to_string(),
-                "class.shaman".to_string(),
-                "class.healer".to_string(),
-                "class.druid".to_string(),
-                "class.ranger".to_string()
+                "class.blackoath_knight".to_string(),
+                "class.scourge_priest".to_string(),
+                "class.lifewarden".to_string(),
+                "class.wildbinder".to_string(),
+                "class.thornwarden".to_string()
             ]
         }
     );
@@ -153,7 +153,7 @@ fn issue1016_sylphkin_race_spec_fail_closed_edges() {
     );
     let mut unknown_resistance = sylphkin_race_spec();
     unknown_resistance.resistances = vec![RaceResistanceProfile {
-        resistance_id: "curse".to_string(),
+        resistance_id: "not_a_valid_channel".to_string(),
         amount: 10,
     }];
     assert_code(
@@ -176,18 +176,18 @@ fn issue1017_felisar_race_spec_matches_source_facts_and_canon() {
     assert_eq!(readback.ethos, RaceAccessRule::Any);
     assert_eq!(readback.size, RaceSize::Medium);
     assert_eq!(readback.resistance_count, 1);
-    assert_eq!(readback.vulnerability_count, 1);
+    assert_eq!(readback.vulnerability_count, 2);
     assert_eq!(readback.innate_ability_count, 2);
     assert!(readback.infravision);
     assert_eq!(
         readback.class_access,
         RaceClassAccess::Restricted {
             class_ids: vec![
-                "class.warrior".to_string(),
-                "class.thief".to_string(),
-                "class.ranger".to_string(),
-                "class.assassin".to_string(),
-                "class.anti_paladin".to_string(),
+                "class.ashen_warrior".to_string(),
+                "class.galdmere_shade".to_string(),
+                "class.thornwarden".to_string(),
+                "class.hushblade".to_string(),
+                "class.blackoath_knight".to_string(),
                 "class.shapeshifter".to_string()
             ]
         }
@@ -292,7 +292,7 @@ fn issue1017_felisar_race_spec_fail_closed_edges() {
     );
     let mut unknown_resistance = felisar_race_spec();
     unknown_resistance.resistances = vec![RaceResistanceProfile {
-        resistance_id: "curse".to_string(),
+        resistance_id: "not_a_valid_channel".to_string(),
         amount: 10,
     }];
     assert_code(
@@ -327,14 +327,14 @@ fn issue1018_saur_race_spec_matches_source_facts_and_canon() {
         readback.class_access,
         RaceClassAccess::Restricted {
             class_ids: vec![
-                "class.warrior".to_string(),
-                "class.ranger".to_string(),
-                "class.shaman".to_string(),
-                "class.healer".to_string(),
-                "class.necromancer".to_string(),
-                "class.anti_paladin".to_string(),
-                "class.invoker".to_string(),
-                "class.transmuter".to_string(),
+                "class.ashen_warrior".to_string(),
+                "class.thornwarden".to_string(),
+                "class.scourge_priest".to_string(),
+                "class.lifewarden".to_string(),
+                "class.gravebinder".to_string(),
+                "class.blackoath_knight".to_string(),
+                "class.currentbraider".to_string(),
+                "class.sinewright".to_string(),
                 "class.shapeshifter".to_string()
             ]
         }
@@ -439,7 +439,7 @@ fn issue1018_saur_race_spec_fail_closed_edges() {
     );
     let mut unknown_resistance = saur_race_spec();
     unknown_resistance.resistances = vec![RaceResistanceProfile {
-        resistance_id: "curse".to_string(),
+        resistance_id: "not_a_valid_channel".to_string(),
         amount: 10,
     }];
     assert_code(

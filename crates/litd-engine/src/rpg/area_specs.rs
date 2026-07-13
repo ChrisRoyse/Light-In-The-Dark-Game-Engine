@@ -53,6 +53,8 @@ pub fn area_spec_readback(spec: &AreaSpec) -> Result<AreaSpecReadback, EngineErr
         has_recall_point: spec.recall.recall_room_id.is_some(),
         visual_renderer: spec.visual.renderer.clone(),
         prop_count: spec.visual.required_props.len(),
+        variant_of_area_id: spec.variant_of_area_id.clone(),
+        variant_label: spec.variant_label.clone(),
         area_spec_sha256: area_spec_hash(spec)?,
     })
 }
@@ -88,6 +90,7 @@ pub fn validate_area_spec(spec: &AreaSpec) -> Result<(), EngineError> {
     validate_repop(&spec.repop)?;
     validate_recall(&spec.recall, &room_ids)?;
     validate_visual(&spec.visual)?;
+    validate_variant_link(spec)?;
     if spec.implementation_notes.is_empty() {
         return invalid("implementation_notes", "must include source notes");
     }
@@ -257,6 +260,37 @@ fn validate_visual(visual: &AreaVisualContract) -> Result<(), EngineError> {
     Ok(())
 }
 
+/// Intra-area soundness of the #1725 region-variant link. The link and its label
+/// are co-required (a variant must say what kind it is), the base id must be a
+/// well-formed token, and an area may not be a variant of itself. The referential
+/// check -- that the base area is actually authored -- is a CROSS-area property
+/// and lives in the corpus registry (`area_registry.rs`), exactly as
+/// cross-area connection targets are resolved there rather than here.
+fn validate_variant_link(spec: &AreaSpec) -> Result<(), EngineError> {
+    match (&spec.variant_of_area_id, &spec.variant_label) {
+        (None, None) => Ok(()),
+        (Some(base), Some(label)) => {
+            validate_token("variant_of_area_id", base)?;
+            validate_text("variant_label", label)?;
+            if base == &spec.area_id {
+                return invalid(
+                    "variant_of_area_id",
+                    "an area cannot be a variant of itself",
+                );
+            }
+            Ok(())
+        }
+        (Some(_), None) => invalid(
+            "variant_label",
+            "variant_of_area_id requires a variant_label",
+        ),
+        (None, Some(_)) => invalid(
+            "variant_of_area_id",
+            "variant_label requires a variant_of_area_id",
+        ),
+    }
+}
+
 fn validate_token(field: &str, value: &str) -> Result<(), EngineError> {
     if value.is_empty() || value.len() > 96 {
         return invalid(field, "must be non-empty and <= 96 bytes");
@@ -287,6 +321,41 @@ pub(crate) fn area_spec_hash(spec: &AreaSpec) -> Result<String, EngineError> {
             format: "json",
             reason: format!("serialize area spec: {error}"),
         })
+}
+
+/// Canonical normalization of a CF place-name into the local segment of an
+/// `area.thera.*` id (#1749). ONE rule every authored batch must agree on, so a
+/// place-name maps to the same id no matter which batch references it:
+///
+/// - ASCII letters are lowercased.
+/// - Every non-alphanumeric character (apostrophe `'`/`’`, hyphen, whitespace,
+///   comma, parenthesis, ...) is a token boundary that collapses to a single `_`.
+///   (`Hamsah Mu'tazz` -> `hamsah_mu_tazz`, never `hamsah_mutazz`; `Delar-Tol` ->
+///   `delar_tol`.)
+/// - Consecutive boundaries collapse to one `_`; leading/trailing `_` are trimmed.
+///
+/// This is the guard against the #1735 drift (apostrophe silently dropped, or a
+/// standalone area over-namespaced under a city). Batches that build ids via this
+/// helper cannot reintroduce it. It normalizes only the local segment; callers
+/// prepend the stable `area.thera.` prefix (a standalone area gets NO city
+/// prefix).
+pub fn canonical_area_local_id(source_name: &str) -> String {
+    let mut out = String::with_capacity(source_name.len());
+    let mut pending_sep = false;
+    for ch in source_name.chars() {
+        if ch.is_ascii_alphanumeric() {
+            if pending_sep && !out.is_empty() {
+                out.push('_');
+            }
+            pending_sep = false;
+            out.push(ch.to_ascii_lowercase());
+        } else {
+            // Apostrophe, hyphen, whitespace, or any other punctuation: a token
+            // boundary. Deferred so trailing boundaries never emit a stray `_`.
+            pending_sep = true;
+        }
+    }
+    out
 }
 
 fn invalid<T>(field: impl Into<String>, reason: impl std::fmt::Display) -> Result<T, EngineError> {

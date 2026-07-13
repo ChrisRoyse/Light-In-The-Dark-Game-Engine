@@ -11,17 +11,20 @@ use litd_engine::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
     rpg::{
-        persist_and_lower_rpg_authored_content, stealth_acquisition_content_records,
-        stealth_acquisition_matrix, validate_stealth_acquisition_matrix,
+        build_catalog_matrix_consistency_readback, persist_and_lower_rpg_authored_content,
+        stealth_ability_catalog, stealth_acquisition_content_records, stealth_acquisition_matrix,
+        validate_catalog_matrix_level_consistency, validate_stealth_acquisition_matrix,
     },
 };
 use litd_hash::sha256_hex;
 use serde_json::json;
 
-const SOURCE_PATHS: [&str; 4] = [
+const SOURCE_PATHS: [&str; 6] = [
     "crates/litd-engine/src/rpg/stealth_acquisition.rs",
     "crates/litd-engine/src/rpg/stealth_acquisition_types.rs",
     "crates/litd-engine/src/rpg/stealth_acquisition_content.rs",
+    "crates/litd-engine/src/rpg/stealth_acquisition_validate.rs",
+    "crates/litd-engine/src/rpg/abilities_stealth_extra.rs",
     "crates/litd-engine/examples/issue1623_stealth_acquisition_matrix_fsv.rs",
 ];
 
@@ -75,6 +78,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     broken_grantor.entries[0].grantor_id = "class.ghost".to_string();
     let dangling_grantor = validate_stealth_acquisition_matrix(&broken_grantor).unwrap_err();
 
+    // #1732 catalog<->matrix level consistency (happy path).
+    let consistency = build_catalog_matrix_consistency_readback()?;
+
+    // Edge 3: inject a level drift (catalog hide L4 vs matrix L1) and prove the
+    // #1732 guard fails loud naming the ability, class, and both levels.
+    let mut drifted_catalog = stealth_ability_catalog();
+    if let Some(hide) = drifted_catalog
+        .abilities
+        .iter_mut()
+        .find(|a| a.ability_id == "ability.hide")
+    {
+        hide.requirements.min_level = 4;
+    }
+    let level_drift = validate_catalog_matrix_level_consistency(&drifted_catalog, &matrix)
+        .expect_err("injected hide L4 drift must fail loud");
+
     let report = json!({
         "schema": "litd.issue1623.stealth_acquisition_fsv.v1",
         "issue": 1623,
@@ -109,20 +128,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "error": dangling_grantor.to_string(),
             "fails_loud": dangling_grantor.to_string().contains("class.ghost"),
         },
+        "catalog_matrix_consistency": {
+            "catalog_ability_count": consistency.catalog_ability_count,
+            "matrix_entry_count": consistency.matrix_entry_count,
+            "cross_checked_count": consistency.cross_checked_count,
+            "consistency_sha256": consistency.consistency_sha256,
+        },
+        "edge_level_drift": {
+            "error_code": level_drift.code(),
+            "error": level_drift.to_string(),
+            "fails_loud": level_drift.to_string().contains("ability.hide")
+                && level_drift.to_string().contains("class.galdmere_shade")
+                && level_drift.to_string().contains("min_level=4")
+                && level_drift.to_string().contains("level=1"),
+        },
     });
 
     if !stored_matches {
         return Err(format!("stored_matches=false; mismatches={mismatches:?}").into());
     }
-    for err in [&dangling_ability, &dangling_grantor] {
+    for err in [&dangling_ability, &dangling_grantor, &level_drift] {
         if err.code() != "LITD-RPG-ABILITY-INVALID-CONFIG" {
             return Err(format!("edge did not fail loud: {}", err.code()).into());
         }
     }
+    if !report["edge_level_drift"]["fails_loud"]
+        .as_bool()
+        .unwrap_or(false)
+    {
+        return Err("level-drift edge did not name ability+class+both levels".into());
+    }
 
     let written = run.write_report(&report)?;
     println!(
-        "ISSUE1623_STEALTH_ACQUISITION_FSV report={} sha256={} entries={} rows_written={} stored_matches={} dangling_ability={} dangling_grantor={}",
+        "ISSUE1623_STEALTH_ACQUISITION_FSV report={} sha256={} entries={} rows_written={} stored_matches={} dangling_ability={} dangling_grantor={} cross_checked={} level_drift_fails_loud={}",
         written.path.display(),
         written.sha256,
         written.json["expected_actuals"]["entry_count"],
@@ -130,6 +169,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         written.json["expected_actuals"]["stored_matches"],
         written.json["edge_dangling_ability"]["error_code"],
         written.json["edge_dangling_grantor"]["error_code"],
+        written.json["catalog_matrix_consistency"]["cross_checked_count"],
+        written.json["edge_level_drift"]["fails_loud"],
     );
     Ok(())
 }

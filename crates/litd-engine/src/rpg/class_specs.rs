@@ -4,16 +4,29 @@ use litd_hash::sha256_hex;
 
 use crate::EngineError;
 
-use super::{
-    attributes_types::AttributeScores, class_specs_types::*, race_specs_types::RaceAccessRule,
+use super::class_specs_primitives::{invalid, validate_access, validate_text, validate_token};
+use super::class_specs_validate_v2::{
+    validate_ability_acquisition_shape, validate_ability_specialization_ids,
+    validate_acquisition_graph, validate_alignment_exceptions, validate_fount,
 };
+use super::{attributes_types::AttributeScores, class_specs_types::*};
 
 pub fn class_spec_readback(spec: &ClassSpec) -> Result<ClassSpecReadback, EngineError> {
     validate_class_spec(spec)?;
     let specialist_ability_count = spec
         .leveled_abilities
         .iter()
-        .filter(|ability| ability.specialization_id.is_some())
+        .filter(|ability| !ability.specialization_ids.is_empty())
+        .count();
+    let dual_tagged_ability_count = spec
+        .leveled_abilities
+        .iter()
+        .filter(|ability| ability.specialization_ids.len() > 1)
+        .count();
+    let costed_ability_count = spec
+        .leveled_abilities
+        .iter()
+        .filter(|ability| ability.acquisition.is_some())
         .count();
     Ok(ClassSpecReadback {
         schema: spec.schema.clone(),
@@ -25,12 +38,16 @@ pub fn class_spec_readback(spec: &ClassSpec) -> Result<ClassSpecReadback, Engine
         stat_minimums: spec.stat_minimums,
         alignment: spec.alignment.clone(),
         ethos: spec.ethos.clone(),
+        alignment_exception_count: spec.alignment_exceptions.len(),
+        fount: spec.fount.clone(),
         empowerment: spec.empowerment,
         race_access: spec.race_access.clone(),
         allowed_weapon_count: spec.allowed_weapons.len(),
         allowed_armor_count: spec.allowed_armor.len(),
         leveled_ability_count: spec.leveled_abilities.len(),
         specialist_ability_count,
+        dual_tagged_ability_count,
+        costed_ability_count,
         specialization_count: spec.specializations.len(),
         specialization_choice_count: spec.specialization_choice_levels.len(),
         legacy_count: spec.legacies.len(),
@@ -68,6 +85,8 @@ pub fn validate_class_spec(spec: &ClassSpec) -> Result<(), EngineError> {
     validate_stat_minimums(spec.stat_minimums)?;
     validate_access("alignment", &spec.alignment)?;
     validate_access("ethos", &spec.ethos)?;
+    validate_alignment_exceptions(&spec.alignment_exceptions, &spec.race_access)?;
+    validate_fount(&spec.fount)?;
     validate_race_access(&spec.race_access)?;
     validate_token_list("allowed_weapons", &spec.allowed_weapons, true)?;
     validate_token_list("allowed_armor", &spec.allowed_armor, false)?;
@@ -117,6 +136,14 @@ pub fn validate_class_race_access(
             }
         }
     }
+    for exception in &spec.alignment_exceptions {
+        if !known_race_ids.contains(&exception.race_id) {
+            return invalid(
+                "alignment_exceptions.race_id",
+                format!("references unknown race {}", exception.race_id),
+            );
+        }
+    }
     Ok(())
 }
 
@@ -127,18 +154,6 @@ fn validate_stat_minimums(minimums: AttributeScores) -> Result<(), EngineError> 
                 format!("stat_minimums.{name}"),
                 "must be inside 0..=100 (0 means no requirement)",
             );
-        }
-    }
-    Ok(())
-}
-
-fn validate_access(field: &str, access: &RaceAccessRule) -> Result<(), EngineError> {
-    if let RaceAccessRule::Restricted { values } = access {
-        if values.is_empty() {
-            return invalid(field, "restricted access requires values");
-        }
-        for value in values {
-            validate_token(field, value)?;
         }
     }
     Ok(())
@@ -221,16 +236,10 @@ fn validate_leveled_abilities(
                 ),
             );
         }
-        if let Some(specialization_id) = &ability.specialization_id {
-            validate_token("leveled_abilities.specialization_id", specialization_id)?;
-            if !specialization_ids.contains(specialization_id) {
-                return invalid(
-                    "leveled_abilities.specialization_id",
-                    format!("references unknown specialization {specialization_id}"),
-                );
-            }
-        }
+        validate_ability_specialization_ids(&ability.specialization_ids, specialization_ids)?;
+        validate_ability_acquisition_shape(ability)?;
     }
+    validate_acquisition_graph(abilities)?;
     Ok(())
 }
 
@@ -289,29 +298,6 @@ fn validate_level(field: impl Into<String>, level: u16) -> Result<(), EngineErro
     Ok(())
 }
 
-fn validate_token(field: &str, value: &str) -> Result<(), EngineError> {
-    if value.is_empty() || value.len() > 96 {
-        return invalid(field, "must be non-empty and <= 96 bytes");
-    }
-    if !value
-        .bytes()
-        .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
-    {
-        return invalid(
-            field,
-            "must use ASCII letters, digits, dot, underscore, or dash",
-        );
-    }
-    Ok(())
-}
-
-fn validate_text(field: &str, value: &str) -> Result<(), EngineError> {
-    if value.trim().is_empty() {
-        return invalid(field, "must be non-empty");
-    }
-    Ok(())
-}
-
 fn spec_hash(spec: &ClassSpec) -> Result<String, EngineError> {
     serde_json::to_vec(spec)
         .map(|bytes| sha256_hex(&bytes))
@@ -319,11 +305,4 @@ fn spec_hash(spec: &ClassSpec) -> Result<String, EngineError> {
             format: "json",
             reason: format!("serialize class spec: {error}"),
         })
-}
-
-fn invalid<T>(field: impl Into<String>, reason: impl std::fmt::Display) -> Result<T, EngineError> {
-    Err(EngineError::RpgStatsInvalidConfig {
-        field: field.into(),
-        reason: reason.to_string(),
-    })
 }

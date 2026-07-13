@@ -149,6 +149,9 @@ impl EngineError {
                 "fog" => "LITD-MATCH-FOG-INVALID",
                 _ => "LITD-MATCH-INVALID",
             },
+            Self::ProcGenInvalidConfig { .. } => "LITD-PROCGEN-INVALID-CONFIG",
+            Self::ProcGenPersistenceFailed { .. } => "LITD-PROCGEN-PERSISTENCE-FAILED",
+            Self::ProcGenReadbackMismatch { .. } => "LITD-PROCGEN-READBACK-MISMATCH",
         }
     }
 }

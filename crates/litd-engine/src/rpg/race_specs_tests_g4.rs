@@ -34,13 +34,13 @@ fn issue1010_goblin_race_spec_matches_source_facts_and_canon() {
     assert_eq!(readback.ethos, RaceAccessRule::Any);
     assert_eq!(readback.size, RaceSize::Small);
     assert_eq!(readback.resistance_count, 2);
-    assert_eq!(readback.vulnerability_count, 0);
+    assert_eq!(readback.vulnerability_count, 1);
     assert_eq!(readback.innate_ability_count, 0);
     assert!(!readback.infravision);
     assert_eq!(
         readback.class_access,
         RaceClassAccess::Restricted {
-            class_ids: vec!["class.raider".to_string()]
+            class_ids: vec!["class.reach_whelp_raider".to_string()]
         }
     );
     assert_eq!(readback.experience_penalty_percent, 100);
@@ -143,7 +143,7 @@ fn issue1010_goblin_race_spec_fail_closed_edges() {
     );
     let mut unknown_resistance = goblin_race_spec();
     unknown_resistance.resistances = vec![RaceResistanceProfile {
-        resistance_id: "curse".to_string(),
+        resistance_id: "not_a_valid_channel".to_string(),
         amount: 10,
     }];
     assert_code(
@@ -177,7 +177,10 @@ fn issue1011_minotaur_race_spec_matches_source_facts_and_canon() {
     assert_eq!(
         readback.class_access,
         RaceClassAccess::Restricted {
-            class_ids: vec!["class.warrior".to_string(), "class.shaman".to_string()]
+            class_ids: vec![
+                "class.ashen_warrior".to_string(),
+                "class.scourge_priest".to_string()
+            ]
         }
     );
     assert_eq!(readback.experience_penalty_percent, 450);
@@ -280,7 +283,7 @@ fn issue1011_minotaur_race_spec_fail_closed_edges() {
     );
     let mut unknown_resistance = minotaur_race_spec();
     unknown_resistance.resistances = vec![RaceResistanceProfile {
-        resistance_id: "curse".to_string(),
+        resistance_id: "not_a_valid_channel".to_string(),
         amount: 10,
     }];
     assert_code(
@@ -315,11 +318,11 @@ fn issue1012_storm_giant_race_spec_matches_source_facts_and_canon() {
         readback.class_access,
         RaceClassAccess::Restricted {
             class_ids: vec![
-                "class.warrior".to_string(),
-                "class.paladin".to_string(),
-                "class.shaman".to_string(),
-                "class.healer".to_string(),
-                "class.ranger".to_string()
+                "class.ashen_warrior".to_string(),
+                "class.lampbearer".to_string(),
+                "class.scourge_priest".to_string(),
+                "class.lifewarden".to_string(),
+                "class.thornwarden".to_string()
             ]
         }
     );
@@ -423,7 +426,7 @@ fn issue1012_storm_giant_race_spec_fail_closed_edges() {
     );
     let mut unknown_resistance = storm_giant_race_spec();
     unknown_resistance.resistances = vec![RaceResistanceProfile {
-        resistance_id: "curse".to_string(),
+        resistance_id: "not_a_valid_channel".to_string(),
         amount: 10,
     }];
     assert_code(

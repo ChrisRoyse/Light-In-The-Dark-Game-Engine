@@ -38,11 +38,11 @@ fn issue1019_centaur_race_spec_matches_source_facts_and_canon() {
         readback.class_access,
         RaceClassAccess::Restricted {
             class_ids: vec![
-                "class.warrior".to_string(),
-                "class.ranger".to_string(),
-                "class.druid".to_string(),
-                "class.bard".to_string(),
-                "class.shaman".to_string()
+                "class.ashen_warrior".to_string(),
+                "class.thornwarden".to_string(),
+                "class.wildbinder".to_string(),
+                "class.wandersong".to_string(),
+                "class.scourge_priest".to_string()
             ]
         }
     );
@@ -146,7 +146,7 @@ fn issue1019_centaur_race_spec_fail_closed_edges() {
     );
     let mut unknown_resistance = centaur_race_spec();
     unknown_resistance.resistances = vec![RaceResistanceProfile {
-        resistance_id: "curse".to_string(),
+        resistance_id: "not_a_valid_channel".to_string(),
         amount: 10,
     }];
     assert_code(

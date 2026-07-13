@@ -139,5 +139,115 @@ class BuildTargetedCandidatesTests(unittest.TestCase):
         self.assertIn("quaternius", str(ctx.exception))
 
 
+class FloorCatalogTests(unittest.TestCase):
+    def _candidate(self, source: str, asset_id: str, asset_type: str, dest: str, size: int) -> Candidate:
+        return make_candidate(
+            DownloadItem(
+                source=source,
+                asset_id=asset_id,
+                asset_type=asset_type,
+                title=asset_id.replace("_", " "),
+                source_url="https://example.test/a",
+                license_name="CC0-1.0",
+                license_url="https://example.test/l",
+                api_url="https://example.test/api",
+                url="https://example.test/file",
+                destination=Path(dest),
+                declared_size=size,
+                md5=None,
+                bundle_key=f"{source}:{asset_type}:{asset_id}",
+            )
+        )
+
+    def test_catalog_line_shape(self) -> None:
+        cand = self._candidate("polyhaven", "castle", "model", "sources/ph/castle/c_1k.gltf", 4000)
+        line = restore.candidate_catalog_line(cand)
+        self.assertEqual(
+            line,
+            {
+                "source": "polyhaven",
+                "asset_id": "castle",
+                "asset_type": "model",
+                "title": "castle",
+                "relative_path": "sources/ph/castle/c_1k.gltf",
+                "declared_size": 4000,
+            },
+        )
+
+    def test_catalog_line_no_items_fails_loud(self) -> None:
+        empty = Candidate(
+            source="polyhaven",
+            asset_id="x",
+            asset_type="model",
+            title="x",
+            source_url="u",
+            license_name="CC0-1.0",
+            license_url="l",
+            score=0,
+            tags=(),
+            items=(),
+        )
+        with self.assertRaises(ValueError):
+            restore.candidate_catalog_line(empty)
+
+    def test_write_catalog_manifest_roundtrips(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cands = [
+                self._candidate("polyhaven", "castle", "model", "sources/a/c_1k.gltf", 4000),
+                self._candidate("ambientcg", "Rock035", "material", "sources/b/r_1k.jpg", 1500),
+            ]
+            path = Path(tmp) / "catalog.jsonl"
+            count = restore.write_catalog_manifest(cands, path)
+            self.assertEqual(count, 2)
+            lines = [json.loads(row) for row in path.read_text(encoding="utf-8").splitlines() if row.strip()]
+            self.assertEqual(len(lines), 2)
+            self.assertEqual(lines[1]["asset_id"], "Rock035")
+
+    def test_select_floor_candidates_happy(self) -> None:
+        cands = [
+            self._candidate("polyhaven", "castle", "model", "sources/a/c.gltf", 4000),
+            self._candidate("ambientcg", "Rock035", "material", "sources/b/r.jpg", 1500),
+        ]
+        selection = {"selected": [{"source": "ambientcg", "asset_id": "Rock035"}]}
+        chosen = restore.select_floor_candidates(cands, selection)
+        self.assertEqual([c.asset_id for c in chosen], ["Rock035"])
+
+    def test_select_floor_candidates_empty_fails_loud(self) -> None:
+        with self.assertRaises(RuntimeError) as ctx:
+            restore.select_floor_candidates([], {"selected": []})
+        self.assertIn("empty selection", str(ctx.exception))
+
+    def test_select_floor_candidates_missing_fails_loud(self) -> None:
+        cands = [self._candidate("polyhaven", "castle", "model", "sources/a/c.gltf", 4000)]
+        selection = {"selected": [{"source": "polyhaven", "asset_id": "ghost"}]}
+        with self.assertRaises(RuntimeError) as ctx:
+            restore.select_floor_candidates(cands, selection)
+        self.assertIn("absent from the catalog", str(ctx.exception))
+
+    def test_default_selector_bin_missing_fails_loud(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(RuntimeError) as ctx:
+                restore.default_floor_selector_bin(Path(tmp))
+            self.assertIn("not built", str(ctx.exception))
+            self.assertIn("litd-editor-asset-floor-select", str(ctx.exception))
+
+    def test_default_selector_bin_resolves_when_present(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = restore.FLOOR_SELECTOR_BIN + (".exe" if os.name == "nt" else "")
+            target = Path(tmp) / "target" / "debug" / exe
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("stub", encoding="utf-8")
+            self.assertEqual(restore.default_floor_selector_bin(Path(tmp)), target)
+
+    def test_run_floor_selector_missing_binary_fails_loud(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "catalog.jsonl"
+            catalog.write_text("{}\n", encoding="utf-8")
+            missing = Path(tmp) / "definitely-not-here-floor-select"
+            with self.assertRaises(RuntimeError) as ctx:
+                restore.run_floor_selector(missing, catalog, [])
+            self.assertIn("not found", str(ctx.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

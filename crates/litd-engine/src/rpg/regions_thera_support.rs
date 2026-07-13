@@ -90,6 +90,8 @@ pub(crate) fn build_wild_area(bp: AreaBlueprint) -> AreaSpec {
             silhouette: bp.silhouette.to_string(),
             material_notes: bp.material_notes.to_string(),
         },
+        variant_of_area_id: None,
+        variant_label: None,
         implementation_notes: bp.notes.into_iter().map(|s| s.to_string()).collect(),
     }
 }

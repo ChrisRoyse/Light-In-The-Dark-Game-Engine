@@ -75,6 +75,135 @@ pub struct RaceResistanceProfile {
     pub amount: i32,
 }
 
+/// The controlled vocabulary of resistance / vulnerability channels a race may
+/// carry in [`RaceResistanceProfile::resistance_id`].
+///
+/// This is decoupled from [`super::attributes_types::DEFAULT_RESISTANCE_IDS`]
+/// -- the nine combat damage channels wired length-invariantly into the
+/// derived-stat formula table (see `attributes_validate.rs`, which asserts the
+/// table has exactly `DEFAULT_RESISTANCE_IDS.len()` rows). Growing that shared
+/// array to hold non-combat affinities would ripple into every derived-stat
+/// table, so #1631 instead makes a race's affinity vocabulary its own
+/// independently-maintained enum. The nine combat channels are re-listed here
+/// on purpose: this enum -- not the derived-stat array -- is the single source
+/// of truth for what a race resistance/vulnerability id may be.
+///
+/// Facts are transcribed from Carrion Fields, never invented (#984/#959): the
+/// damage-type taxonomy in helpfile 2304
+/// (`carrionfields.net/helpsearch.php?id=2304`: PHYSICAL bash/pierce/slash;
+/// MAGIC energy/light/holy/negative/poison/mental; ELEMENTAL
+/// acid/lightning/fire/cold/water) plus the per-race "Attributes"
+/// (Resistant/Vulnerable) sections on `wiki.carrionfields.net/race/<slug>`,
+/// which add the material and meta affinities (iron, silver, mithril,
+/// whitesteel, wood, curse, charm, magic, holy-water) that no damage channel
+/// can express -- e.g. the High Elf's `Resistant: Curse` / `Vulnerable: Iron`
+/// (`wiki.carrionfields.net/race/elf`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RaceAffinity {
+    // Combat damage channels (overlap DEFAULT_RESISTANCE_IDS by design).
+    Physical,
+    Fire,
+    Cold,
+    Lightning,
+    Poison,
+    Disease,
+    Mental,
+    Holy,
+    Shadow,
+    // Extended CF damage/attack types (helpfile 2304) with no combat-channel slot.
+    Bash,
+    Pierce,
+    Slash,
+    Energy,
+    Light,
+    Negative,
+    Acid,
+    Water,
+    Drowning,
+    // Material and meta affinities from the per-race "Attributes" sections.
+    Iron,
+    Silver,
+    Mithril,
+    Whitesteel,
+    Wood,
+    Curse,
+    Charm,
+    Magic,
+    HolyWater,
+}
+
+impl RaceAffinity {
+    /// Every affinity in the vocabulary, in declaration order.
+    pub const ALL: [RaceAffinity; 27] = [
+        RaceAffinity::Physical,
+        RaceAffinity::Fire,
+        RaceAffinity::Cold,
+        RaceAffinity::Lightning,
+        RaceAffinity::Poison,
+        RaceAffinity::Disease,
+        RaceAffinity::Mental,
+        RaceAffinity::Holy,
+        RaceAffinity::Shadow,
+        RaceAffinity::Bash,
+        RaceAffinity::Pierce,
+        RaceAffinity::Slash,
+        RaceAffinity::Energy,
+        RaceAffinity::Light,
+        RaceAffinity::Negative,
+        RaceAffinity::Acid,
+        RaceAffinity::Water,
+        RaceAffinity::Drowning,
+        RaceAffinity::Iron,
+        RaceAffinity::Silver,
+        RaceAffinity::Mithril,
+        RaceAffinity::Whitesteel,
+        RaceAffinity::Wood,
+        RaceAffinity::Curse,
+        RaceAffinity::Charm,
+        RaceAffinity::Magic,
+        RaceAffinity::HolyWater,
+    ];
+
+    /// The canonical snake_case id stored in `resistance_id`.
+    pub const fn as_id(self) -> &'static str {
+        match self {
+            RaceAffinity::Physical => "physical",
+            RaceAffinity::Fire => "fire",
+            RaceAffinity::Cold => "cold",
+            RaceAffinity::Lightning => "lightning",
+            RaceAffinity::Poison => "poison",
+            RaceAffinity::Disease => "disease",
+            RaceAffinity::Mental => "mental",
+            RaceAffinity::Holy => "holy",
+            RaceAffinity::Shadow => "shadow",
+            RaceAffinity::Bash => "bash",
+            RaceAffinity::Pierce => "pierce",
+            RaceAffinity::Slash => "slash",
+            RaceAffinity::Energy => "energy",
+            RaceAffinity::Light => "light",
+            RaceAffinity::Negative => "negative",
+            RaceAffinity::Acid => "acid",
+            RaceAffinity::Water => "water",
+            RaceAffinity::Drowning => "drowning",
+            RaceAffinity::Iron => "iron",
+            RaceAffinity::Silver => "silver",
+            RaceAffinity::Mithril => "mithril",
+            RaceAffinity::Whitesteel => "whitesteel",
+            RaceAffinity::Wood => "wood",
+            RaceAffinity::Curse => "curse",
+            RaceAffinity::Charm => "charm",
+            RaceAffinity::Magic => "magic",
+            RaceAffinity::HolyWater => "holy_water",
+        }
+    }
+
+    /// Resolve a stored `resistance_id` back to its affinity, or `None` if the
+    /// id is not in the vocabulary (the loud-fail path for `validate_race_spec`).
+    pub fn from_id(id: &str) -> Option<Self> {
+        RaceAffinity::ALL.into_iter().find(|a| a.as_id() == id)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RaceInnateAbility {
     pub ability_id: String,
