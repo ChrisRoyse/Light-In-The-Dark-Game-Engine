@@ -128,6 +128,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue1740_two_phase_cull_fsv"
+path = "examples/issue1740_two_phase_cull_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue1482_procgen_fsv"
 path = "examples/issue1482_procgen_fsv.rs"
 required-features = ["fsv"]

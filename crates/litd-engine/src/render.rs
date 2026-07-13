@@ -11,6 +11,12 @@ pub mod font;
 // `crate::render::font_sdf`. Previously each `#[path]`-included the file as its own
 // module, compiling two incompatible copies of every item (#1480 item 2).
 pub(crate) mod font_sdf;
+// GPU-driven two-phase Hi-Z occlusion culling + indirect-draw compaction (#1740),
+// the sanctioned non-virtualized middle path (#1746). `gpu_driven` is the CPU-side
+// surface (types, pyramid layout, explicit draw-path selection, shader sources);
+// `gpu_driven_cpu` is the non-indirect fallback + the oracle for the GPU readback.
+pub mod gpu_driven;
+pub mod gpu_driven_cpu;
 pub mod lighting;
 pub mod material;
 pub mod morphing;
