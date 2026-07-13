@@ -94,6 +94,7 @@ mod terrain_bulk_types;
 pub mod terrain_heightmap;
 pub mod terrain_pathing;
 pub mod terrain_variation;
+pub mod terrain_water_env;
 #[cfg(test)]
 mod test_scratch;
 pub mod texture_import;

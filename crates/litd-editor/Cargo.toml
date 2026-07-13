@@ -415,6 +415,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "editor_terrain_water_env_fsv"
+path = "examples/editor_terrain_water_env_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "editor_tower_defense_issue743_fsv"
 path = "examples/editor_tower_defense_issue743_fsv.rs"
 required-features = ["fsv"]
