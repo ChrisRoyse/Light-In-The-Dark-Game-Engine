@@ -3,9 +3,11 @@
 //!
 //! This is a self-contained tool surface: it validates its inputs, calls the
 //! shared `litd_engine::procgen` capability (the SAME code the GUI uses), lowers
-//! to a content-addressed frozen mesh, persists it through the content-addressed
-//! store, appends an audit ledger record, and returns the store address + a
-//! verifying readback. It deliberately does not go through the strict
+//! to a content-addressed frozen mesh, persists the opaque geometry bytes
+//! through the content-addressed store, appends a tool-call provenance record to
+//! the Calyx Aster ledger row (single source of truth, #1348), and returns the
+//! store address + a verifying readback. It deliberately does not go through the
+//! strict
 //! `render_materials` manifest route (a sibling agent is reworking that
 //! McpServer registration) — the tool lives in its own module and is wired via
 //! [`call_mcp_procgen_tool`].
@@ -150,7 +152,9 @@ fn generate_procedural_mesh(arguments: Value) -> Result<McpProcGenToolCallOutput
     Ok(McpProcGenToolCallOutput {
         tool_name: GENERATE_MESH_TOOL.to_string(),
         operation_id: GENERATE_MESH_OPERATION.to_string(),
-        source_of_truth: "content-addressed procgen store + procgen MCP ledger JSON".to_string(),
+        source_of_truth:
+            "Calyx Aster procgen MCP ledger row + content-addressed procgen mesh blob store"
+                .to_string(),
         result,
         ledger_readback,
     })

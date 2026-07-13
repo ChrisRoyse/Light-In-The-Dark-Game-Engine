@@ -1,19 +1,34 @@
 //! Append-only audit ledger for the procedural-geometry MCP tool.
 //!
-//! Each `generate_procedural_mesh` call appends a record and the file is read
-//! straight back and re-hashed, so the returned `sha256` is proof of what
-//! actually landed on disk (FSV, #800). The ledger holds only tool-call
-//! provenance pointing at content-addressed blobs — no structured game data —
-//! so it stays within the Calyx side-store doctrine (#1348).
+//! This ledger is MCP tool-call provenance (who invoked which tool, over which
+//! request, producing which content-addressed mesh) -- structured editor data.
+//! Per the Calyx single-source-of-truth doctrine (#1348) that class of data is
+//! authoritative ONLY inside Calyx, never in a bespoke on-disk JSON store. So
+//! the ledger is persisted as a Calyx Aster plain-column row via
+//! `litd_engine::calyx_json_store`, exactly like the sibling MCP asset/agent
+//! tool ledgers (`mcp_asset_tools_store`, `mcp_agent_tools_store`). The raw mesh
+//! geometry (vertex/index bytes) lives separately in the content-addressed store
+//! as permitted opaque asset blobs; only that store, plus this Calyx ledger row,
+//! are authoritative. Each append writes the row, then reads it straight back
+//! out of Aster and re-hashes it, so the returned `sha256` is proof of what
+//! actually committed (FSV, #800).
 
-use std::fs;
 use std::path::Path;
 
-use litd_engine::EngineError;
+use litd_engine::{
+    EngineError,
+    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
+};
 use litd_hash::sha256_hex;
 use serde::{Deserialize, Serialize};
 
 pub const PROCGEN_LEDGER_SCHEMA: &str = "litd.procgen_mcp_ledger.v1";
+
+const PROCGEN_LEDGER_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FCB";
+const PROCGEN_LEDGER_VAULT_PURPOSE: &[u8] = b"litd-mcp-procgen-tools-issue1482";
+const PROCGEN_LEDGER_COLLECTION: &str = "litd_mcp_procgen_tools";
+const PROCGEN_LEDGER_ROW: &[u8] = b"procgen/ledger/latest";
+const PROCGEN_LEDGER_COLUMN: &[u8] = b"ledger_json";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProcGenToolRecord {
@@ -54,42 +69,57 @@ pub struct ProcGenLedgerReadback {
     pub last_content_hash: Option<String>,
 }
 
-/// Append `record`, write the ledger, then read it back and re-hash it.
+fn ledger_spec(vault_dir: &Path) -> CalyxJsonStoreSpec<'_> {
+    CalyxJsonStoreSpec {
+        vault_dir,
+        vault_id: PROCGEN_LEDGER_VAULT_ID,
+        purpose: PROCGEN_LEDGER_VAULT_PURPOSE,
+        collection: PROCGEN_LEDGER_COLLECTION,
+        row_key: PROCGEN_LEDGER_ROW,
+        column: PROCGEN_LEDGER_COLUMN,
+    }
+}
+
+/// Append `record` to the Calyx Aster ledger row, write it, then read it back
+/// out of Aster and re-hash it.
 pub fn append_procgen_ledger(
-    path: &Path,
+    vault_dir: &Path,
     record: ProcGenToolRecord,
 ) -> Result<ProcGenLedgerReadback, EngineError> {
-    let mut ledger = load_or_create(path)?;
+    let mut ledger = load_or_create(vault_dir)?;
     ledger.records.push(record);
     let bytes = serde_json::to_vec_pretty(&ledger)
         .map_err(|error| persistence("ledger.encode", error.to_string()))?;
-    if let Some(parent) = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-    {
-        fs::create_dir_all(parent)
-            .map_err(|error| persistence("ledger.mkdir", error.to_string()))?;
+    let stored = write_calyx_json_bytes(&ledger_spec(vault_dir), &bytes)
+        .map_err(|error| persistence("ledger.write", error))?;
+    if stored.bytes != bytes {
+        return Err(persistence(
+            "ledger.write",
+            "Aster ledger bytes did not match the serialized ledger".to_string(),
+        ));
     }
-    fs::write(path, &bytes).map_err(|error| persistence("ledger.write", error.to_string()))?;
-    read_procgen_ledger(path)
+    read_procgen_ledger(vault_dir)
 }
 
-/// Read a ledger back off disk and re-verify its digest.
-pub fn read_procgen_ledger(path: &Path) -> Result<ProcGenLedgerReadback, EngineError> {
-    let bytes = fs::read(path).map_err(|error| persistence("ledger.read", error.to_string()))?;
-    let ledger: ProcGenLedger = serde_json::from_slice(&bytes)
-        .map_err(|error| persistence("ledger.decode", error.to_string()))?;
-    if ledger.schema != PROCGEN_LEDGER_SCHEMA {
-        return Err(EngineError::ProcGenReadbackMismatch {
-            field: "ledger.schema".to_string(),
-            expected: PROCGEN_LEDGER_SCHEMA.to_string(),
-            actual: ledger.schema,
-        });
-    }
+/// Read the ledger row back out of the Calyx Aster vault and re-verify its
+/// digest. Fails loud if the vault holds no procgen ledger row.
+pub fn read_procgen_ledger(vault_dir: &Path) -> Result<ProcGenLedgerReadback, EngineError> {
+    let readback = read_calyx_json_bytes(&ledger_spec(vault_dir))
+        .map_err(|error| persistence("ledger.read", error))?
+        .ok_or_else(|| {
+            persistence(
+                "ledger.read",
+                format!(
+                    "missing Calyx Aster procgen ledger row at {}",
+                    vault_dir.display()
+                ),
+            )
+        })?;
+    let ledger = decode(&readback.bytes)?;
     Ok(ProcGenLedgerReadback {
-        path: path.display().to_string(),
-        sha256: sha256_hex(&bytes),
-        bytes: bytes.len() as u64,
+        path: vault_dir.display().to_string(),
+        sha256: sha256_hex(&readback.bytes),
+        bytes: readback.bytes.len() as u64,
         record_count: ledger.records.len(),
         last_content_hash: ledger
             .records
@@ -98,12 +128,17 @@ pub fn read_procgen_ledger(path: &Path) -> Result<ProcGenLedgerReadback, EngineE
     })
 }
 
-fn load_or_create(path: &Path) -> Result<ProcGenLedger, EngineError> {
-    if !path.exists() {
-        return Ok(ProcGenLedger::default());
+fn load_or_create(vault_dir: &Path) -> Result<ProcGenLedger, EngineError> {
+    match read_calyx_json_bytes(&ledger_spec(vault_dir))
+        .map_err(|error| persistence("ledger.read", error))?
+    {
+        Some(readback) => decode(&readback.bytes),
+        None => Ok(ProcGenLedger::default()),
     }
-    let bytes = fs::read(path).map_err(|error| persistence("ledger.read", error.to_string()))?;
-    let ledger: ProcGenLedger = serde_json::from_slice(&bytes)
+}
+
+fn decode(bytes: &[u8]) -> Result<ProcGenLedger, EngineError> {
+    let ledger: ProcGenLedger = serde_json::from_slice(bytes)
         .map_err(|error| persistence("ledger.decode", error.to_string()))?;
     if ledger.schema != PROCGEN_LEDGER_SCHEMA {
         return Err(EngineError::ProcGenReadbackMismatch {

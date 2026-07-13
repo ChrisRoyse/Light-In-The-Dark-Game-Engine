@@ -101,3 +101,44 @@ fn unknown_tool_is_rejected() {
     let error = call_mcp_procgen_tool("litd.engine.render.bogus", json!({})).unwrap_err();
     assert!(error.to_string().contains("not a registered"));
 }
+
+#[test]
+fn ledger_row_is_a_calyx_aster_vault_not_a_json_side_store() {
+    // Independent readback: after the tool runs, the ledger digest it reported
+    // must match a SEPARATE read straight out of the Calyx Aster vault, and the
+    // ledger path must be an Aster vault DIRECTORY (not a bespoke JSON file).
+    let dir = temp_dir("aster");
+    let output = call_mcp_procgen_tool(GENERATE_MESH_TOOL, box_args(&dir)).unwrap();
+    let vault = dir.join("procgen-ledger.json");
+    assert!(
+        vault.is_dir(),
+        "ledger path must be an Aster vault directory"
+    );
+    // The Aster vault physically has a WAL directory (real Calyx substrate).
+    assert!(
+        vault.join("wal").is_dir(),
+        "Aster vault must have a WAL dir"
+    );
+    let independent = read_procgen_ledger(&vault).unwrap();
+    assert_eq!(independent.sha256, output.ledger_readback.sha256);
+    assert_eq!(
+        independent.last_content_hash.as_deref(),
+        output.result["content_hash"].as_str()
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn reading_a_missing_ledger_row_fails_loud() {
+    // Edge: no tool call has run, so the vault holds no procgen ledger row.
+    // The readback must fail loud, never silently invent an empty ledger.
+    let dir = temp_dir("missing");
+    let error = read_procgen_ledger(&dir.join("procgen-ledger.json")).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("missing Calyx Aster procgen ledger row"),
+        "unexpected error: {error}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
