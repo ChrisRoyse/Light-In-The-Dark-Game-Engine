@@ -19,10 +19,7 @@ fn context() -> GpuContext {
     pollster::block_on(GpuContext::new_headless()).expect("headless GPU context")
 }
 
-fn state(
-    states: &[ConcealmentStateReadback],
-    s: ConcealmentVfxState,
-) -> &ConcealmentStateReadback {
+fn state(states: &[ConcealmentStateReadback], s: ConcealmentVfxState) -> &ConcealmentStateReadback {
     states
         .iter()
         .find(|entry| entry.state_id == s.id())

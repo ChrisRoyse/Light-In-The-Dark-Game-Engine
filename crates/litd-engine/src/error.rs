@@ -51,10 +51,8 @@ pub enum EngineError {
 
     #[error("audio config field {field} is invalid: {reason}")]
     AudioInvalidConfig { field: String, reason: String },
-
     #[error("audio backend '{backend}' unavailable: {reason}")]
     AudioBackendUnavailable { backend: String, reason: String },
-
     #[error("audio operation '{op}' failed: {reason}")]
     AudioOperationFailed { op: String, reason: String },
 
@@ -69,10 +67,8 @@ pub enum EngineError {
 
     #[error("frame profiler config field {field} is invalid: {reason}")]
     ProfileInvalidConfig { field: String, reason: String },
-
     #[error("frame profiler operation '{op}' is invalid: {reason}")]
     ProfileInvalidOperation { op: String, reason: String },
-
     #[error("frame profiler persistence operation '{op}' failed: {reason}")]
     ProfilePersistenceFailed { op: String, reason: String },
 
@@ -90,7 +86,6 @@ pub enum EngineError {
 
     #[error("logging config field {field} is invalid: {reason}")]
     LoggingInvalidConfig { field: String, reason: String },
-
     #[error("animation field {field} is invalid: {reason}")]
     AnimationInvalidConfig { field: String, reason: String },
 
@@ -104,7 +99,6 @@ pub enum EngineError {
 
     #[error("forge compute config field {field} is invalid: {reason}")]
     ForgeInvalidConfig { field: String, reason: String },
-
     #[error("forge backend '{backend}' unavailable: {reason}")]
     ForgeBackendUnavailable { backend: String, reason: String },
 
@@ -520,7 +514,6 @@ pub enum EngineError {
 
     #[error("procedural geometry field {field} is invalid: {reason}")]
     ProcGenInvalidConfig { field: String, reason: String },
-
     #[error("procedural geometry persistence operation '{op}' failed: {reason}")]
     ProcGenPersistenceFailed { op: String, reason: String },
 
