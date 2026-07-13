@@ -82,6 +82,8 @@ pub mod scene;
 pub mod sim;
 pub mod sim_order;
 pub mod sim_replay;
+pub mod sim_replay_player;
+pub mod sim_replay_viewer;
 pub mod stream;
 pub mod two_d_pipeline;
 pub mod visual_target_acceptance;
@@ -405,6 +407,10 @@ mod sim_order_pruning_tests;
 mod sim_order_tests;
 #[cfg(test)]
 mod sim_replay_tests;
+#[cfg(test)]
+mod sim_replay_player_tests;
+#[cfg(test)]
+mod sim_replay_viewer_tests;
 #[cfg(test)]
 mod sim_tests;
 #[cfg(test)]
