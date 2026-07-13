@@ -26,7 +26,12 @@ $examples = if ($Package -eq "litd-engine") {
         # RPG-content FSV example: asserts the Calyx learned-lens roster count. `check-examples.ps1`
         # only `cargo check`s examples, so a runtime assertion drift (roster 13->10) went undetected
         # until manually run (#1523). Running it here fails loud on roster/measurement drift.
-        "issue1061_undeath_fsv"
+        "issue1061_undeath_fsv",
+        # Lodestar grounded-kernel FSV (#797): builds a real graph kernel over the ingested
+        # Ashen Reach world corpus and asserts kernel_answer returns a grounded, provenance-
+        # backed association path while ungrounded queries refuse. Run at runtime here so any
+        # semantic-roster or kernel-pipeline drift that breaks grounding fails loud.
+        "issue797_lodestar_world_kernel_fsv"
     )
 } else {
     @(

@@ -161,7 +161,10 @@ fn ingest_document(
     Vec<litd_engine::calyx_content::EngineContentConstellationReadback>,
     Box<dyn std::error::Error>,
 > {
-    let text = fs::read_to_string(path)?;
+    // Resolve corpus docs from the workspace root regardless of the CWD the example gate
+    // launches from (`cargo test --example` runs with the package root as CWD, #1515); keep
+    // the clean repo-relative `path` as the stored provenance identifier.
+    let text = fs::read_to_string(litd_engine::fsv_artifacts::workspace_path(path))?;
     let hash = litd_hash::sha256_hex(text.as_bytes());
     markdown_sections(&text)
         .into_iter()
