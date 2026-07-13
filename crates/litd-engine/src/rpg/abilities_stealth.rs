@@ -7,6 +7,9 @@
 //! same source of truth. Wilderness/detection/arcane/reveal/assassin builders
 //! live in `abilities_stealth_kits` to keep both files under the 500-line ratchet.
 
+use super::abilities_stealth_extra::{
+    dark_vision, gentle_walk, heightened_awareness, mass_invis, vanish,
+};
 use super::abilities_stealth_kits::{
     acute_vision, ambush, assassinate, blackjack, control_translucence, detect_hidden,
     detect_invisibility, duo_dimension, faerie_fire, faerie_fog, forest_haven,
@@ -62,6 +65,12 @@ pub fn stealth_ability_catalog() -> AbilityCatalog {
             stalk(),
             assassinate(),
             blackjack(),
+            // #1732 catalog-gap abilities the #1623 acquisition matrix needs.
+            gentle_walk(),
+            heightened_awareness(),
+            dark_vision(),
+            mass_invis(),
+            vanish(),
         ],
     }
 }
@@ -110,14 +119,15 @@ fn quiet_movement() -> AbilityDefinition {
 }
 
 // #1606 hide (helpfile 503): terrain-gated stationary concealment; no success
-// feedback; move only via sneak; VISIBLE stops. Thief.
+// feedback; move only via sneak; VISIBLE stops. Thief L1 (CF helpfile 503 / thief
+// skill table); assassins gain it at L4 (tracked in the #1623 acquisition matrix).
 fn hide() -> AbilityDefinition {
     let mut a = active(
         "ability.hide",
         "Hide",
         AbilityKind::Skill,
         "class.thief",
-        4,
+        1,
         AbilityTargetMode::SelfOnly,
     );
     a.description =

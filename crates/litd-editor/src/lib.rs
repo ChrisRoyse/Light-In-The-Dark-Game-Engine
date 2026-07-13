@@ -54,6 +54,7 @@ pub mod mcp_fsv_tools;
 pub mod mcp_harness_tools;
 pub mod mcp_loopback;
 pub mod mcp_object_tools;
+pub mod mcp_procgen_tools;
 pub mod mcp_project_tools;
 pub mod mcp_render_tools;
 pub mod mcp_story_tools;

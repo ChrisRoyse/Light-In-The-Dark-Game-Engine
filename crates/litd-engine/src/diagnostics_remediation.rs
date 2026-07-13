@@ -341,6 +341,15 @@ impl EngineError {
             Self::VfxInvalidConfig { .. } => {
                 "Fix the VFX effect asset schema, content-store descriptor, render cue reference, emitter lifecycle modules, particle caps, curves, gradients, or render outputs before saving or playing the effect."
             }
+            Self::ProcGenInvalidConfig { .. } => {
+                "Fix the procedural geometry spec: use non-zero primitive extents, subdivision counts inside the supported range, at least a 2x2 heightfield with matching sample count, and a positive scatter count with weighted prototypes before generating."
+            }
+            Self::ProcGenPersistenceFailed { .. } => {
+                "Ensure the content-addressed procgen store root is writable and the mesh content hash is canonical before storing or loading a frozen mesh."
+            }
+            Self::ProcGenReadbackMismatch { .. } => {
+                "The frozen mesh bytes on disk no longer match their content hash; regenerate the mesh and re-store it, then read it back by hash to reconcile the digests."
+            }
         }
     }
 }

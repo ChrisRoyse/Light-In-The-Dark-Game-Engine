@@ -273,6 +273,8 @@ pub fn area_spec(
         repop: repop_profile,
         recall: recall_profile,
         visual: visual_contract,
+        variant_of_area_id: None,
+        variant_label: None,
         implementation_notes: notes(implementation_notes),
     }
 }

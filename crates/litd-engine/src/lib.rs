@@ -11,6 +11,8 @@
 extern crate self as litd_engine;
 
 pub mod agent_response;
+pub mod agent_response_corpus;
+mod agent_response_corpus_support;
 pub mod agent_response_gate;
 mod agent_response_gate_support;
 mod agent_response_gate_types;
@@ -73,6 +75,7 @@ pub mod performance_min_spec;
 pub mod performance_quality;
 pub mod physics;
 pub mod presentation;
+pub mod procgen;
 pub mod profile;
 pub mod reference_scene_quality;
 pub mod reflection;
@@ -95,6 +98,8 @@ pub mod fsv_deadline;
 pub mod fsv_quality_harness;
 pub mod test_temp;
 
+#[cfg(test)]
+mod agent_response_corpus_tests;
 #[cfg(test)]
 mod agent_response_gate_tests;
 #[cfg(test)]
@@ -329,6 +334,15 @@ mod rpg_infernal_zones_test_fixture;
 #[cfg(test)]
 #[path = "rpg/infernal_zones_tests.rs"]
 mod rpg_infernal_zones_tests;
+#[cfg(test)]
+#[path = "rpg/item_specs_taxonomy_tests.rs"]
+mod rpg_item_specs_taxonomy_tests;
+#[cfg(test)]
+#[path = "rpg/item_specs_test_fixture.rs"]
+mod rpg_item_specs_test_fixture;
+#[cfg(test)]
+#[path = "rpg/item_specs_tests.rs"]
+mod rpg_item_specs_tests;
 #[cfg(test)]
 #[path = "rpg/map_access_tests.rs"]
 mod rpg_map_access_tests;

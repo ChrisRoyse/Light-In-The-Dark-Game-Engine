@@ -103,7 +103,19 @@ impl EditorApp {
         success_message: &'static str,
     ) {
         if let Some(path) = &self.fsv.stats_path {
-            let borrowed = snapshot.borrowed();
+            // #1485 finding 3: rebuild the full world evidence on demand HERE (snapshot cadence),
+            // not every frame. The renderer is NOT dropped by shutdown_runtime, so its last-frame
+            // evidence matches the frame captured in `snapshot`. If no frame ever rendered (renderer
+            // absent), fall back to lifecycle-only stats rather than emit a partial snapshot.
+            let Some(world) = self
+                .renderer
+                .as_ref()
+                .and_then(|renderer| renderer.world_frame_evidence())
+            else {
+                self.write_fsv_lifecycle_stats(lifecycle, success_message);
+                return;
+            };
+            let borrowed = snapshot.borrowed(&world);
             let editor_lifecycle = self.lifecycle.evidence();
             match write_fsv_stats(
                 path,

@@ -9,7 +9,10 @@ use litd_engine::{
     gpu::{GpuContext, engine_instance_descriptor},
     render::{
         FrameBudget, FrameStats, RendererInfo,
-        editor_world::{EditorWorldRenderEvidence, EditorWorldRenderer, PrepareFrameArgs},
+        editor_world::{
+            EditorWorldFrameMetrics, EditorWorldRenderEvidence, EditorWorldRenderer,
+            PrepareFrameMetricsArgs,
+        },
     },
 };
 use tracing::info;
@@ -254,7 +257,7 @@ impl EguiEditorRenderer {
             FrameStats,
             RendererInfo,
             EditorShellRuntimeEvidence,
-            EditorWorldRenderEvidence,
+            EditorWorldFrameMetrics,
         ),
         EngineError,
     > {
@@ -294,15 +297,21 @@ impl EguiEditorRenderer {
         )?;
         let world_camera = self.shell.world_camera_state();
         let world_layers = self.shell.world_layer_visibility();
-        let world_evidence = self.world_renderer.prepare_frame(PrepareFrameArgs {
-            device: self.context.device(),
-            queue: self.context.queue(),
-            surface_width: self.config.width,
-            surface_height: self.config.height,
-            viewport: world_viewport,
-            camera: world_camera,
-            layers: world_layers,
-        })?;
+        // #1485 finding 3: the editor per-frame path builds only the cheap all-`Copy`
+        // EditorWorldFrameMetrics; the ~25-heap-string EditorWorldRenderEvidence is rebuilt on
+        // demand via `world_frame_evidence()` at FSV snapshot cadence, NOT every frame. Mirrors the
+        // shipping game (runtime_renderer::render_frame -> prepare_frame_metrics + frame_evidence).
+        let world_metrics = self
+            .world_renderer
+            .prepare_frame_metrics(PrepareFrameMetricsArgs {
+                device: self.context.device(),
+                queue: self.context.queue(),
+                surface_width: self.config.width,
+                surface_height: self.config.height,
+                viewport: world_viewport,
+                camera: world_camera,
+                layers: world_layers,
+            })?;
         // #1485 finding 1: only scope-check GPU validation when the diagnostics flag is on; the
         // release frame path never pushes a scope (and never drains the device below).
         if self.gpu_validation_each_frame {
@@ -387,7 +396,7 @@ impl EguiEditorRenderer {
         surface_texture.present();
 
         self.frame_index += 1;
-        let draw_calls = world_evidence.draw_calls + u32::from(!paint_jobs.is_empty());
+        let draw_calls = world_metrics.draw_calls + u32::from(!paint_jobs.is_empty());
         // #1532: REAL per-frame heap-allocation count via the global CountingAllocator.
         let allocations = litd_engine::frame_alloc::frame_delta(alloc_start);
         tracing::debug!(frame_allocations = allocations, draw_calls, "frame budget");
@@ -409,7 +418,15 @@ impl EguiEditorRenderer {
             self.config.height,
             pixels_per_point,
         )?;
-        Ok((stats, self.info(), shell_evidence, world_evidence))
+        Ok((stats, self.info(), shell_evidence, world_metrics))
+    }
+
+    /// #1485 finding 3: rebuild the full [`EditorWorldRenderEvidence`] on demand from the last
+    /// prepared frame's inputs plus current renderer state. Called ONLY at FSV snapshot cadence
+    /// (periodic/exit), never per frame — so the ~25 heap-string clones + `format!`s are paid at
+    /// snapshot cadence, not every frame. `None` before the first rendered frame.
+    pub fn world_frame_evidence(&self) -> Option<EditorWorldRenderEvidence> {
+        self.world_renderer.last_frame_evidence()
     }
 
     pub fn request_redraw(&self) {
