@@ -46,6 +46,8 @@ pub fn class_spec_content_records(
             "stat_minimums": spec.stat_minimums,
             "alignment": spec.alignment,
             "ethos": spec.ethos,
+            "alignment_exceptions": spec.alignment_exceptions,
+            "fount": spec.fount,
             "empowerment": spec.empowerment,
             "race_access": spec.race_access,
             "allowed_weapons": spec.allowed_weapons,

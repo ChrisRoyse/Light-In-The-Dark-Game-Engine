@@ -36,6 +36,11 @@ pub struct EngineCalyxWardPolicy {
     pub calibration_ood_texts: Vec<String>,
     pub min_grounding_refs: usize,
     pub min_matched_terms: usize,
+    /// DEFENSE IN DEPTH (decision, #1552 / docs2/decisions/DEC-1552): duplicated intentionally with
+    /// [`crate::agent_response_gate::EngineAgentOrderEnvelope::max_move_units_per_tick`]. This bound
+    /// is checked on the Ward *subject* (the movement claimed by the response text) before lowering;
+    /// the envelope bound is checked on the *lowered order kind* after. Keep the two equal — the
+    /// order envelope is authoritative and must never be relaxed on the strength of Ward passing.
     pub max_move_units_per_tick: u32,
     pub allow_teleport: bool,
     pub max_scale_milli: u32,

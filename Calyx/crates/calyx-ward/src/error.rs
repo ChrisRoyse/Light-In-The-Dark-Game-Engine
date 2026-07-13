@@ -28,6 +28,7 @@ pub const CALYX_WARD_RUNTIME_ERROR: &str = "CALYX_WARD_RUNTIME_ERROR";
 pub const CALYX_WARD_MISSING_FREQUENCY: &str = "CALYX_WARD_MISSING_FREQUENCY";
 pub const CALYX_WARD_INVALID_FREQUENCY: &str = "CALYX_WARD_INVALID_FREQUENCY";
 pub const CALYX_WARD_INVALID_DOMAIN: &str = "CALYX_WARD_INVALID_DOMAIN";
+pub const CALYX_GUARD_DEGENERATE_CALIBRATION: &str = "CALYX_GUARD_DEGENERATE_CALIBRATION";
 
 /// Fail-closed errors emitted by Ward guard policy checks.
 #[derive(Clone, Debug, PartialEq)]
@@ -119,6 +120,15 @@ pub enum WardError {
     InvalidDomain {
         reason: String,
     },
+    /// A conformal calibration whose good/bad score distributions overlap past a margin. Naming
+    /// the failing overlap statistic instead of silently emitting a useless tau (near-duplicate
+    /// negatives push tau into the region legitimate answers occupy).
+    DegenerateCalibration {
+        statistic: String,
+        value: f64,
+        bound: f64,
+        detail: String,
+    },
 }
 
 impl WardError {
@@ -149,6 +159,7 @@ impl WardError {
             Self::MissingFrequency { .. } => CALYX_WARD_MISSING_FREQUENCY,
             Self::InvalidFrequency { .. } => CALYX_WARD_INVALID_FREQUENCY,
             Self::InvalidDomain { .. } => CALYX_WARD_INVALID_DOMAIN,
+            Self::DegenerateCalibration { .. } => CALYX_GUARD_DEGENERATE_CALIBRATION,
         }
     }
 }
@@ -256,6 +267,15 @@ impl fmt::Display for WardError {
             Self::InvalidDomain { reason } => {
                 write!(f, "{CALYX_WARD_INVALID_DOMAIN}: {reason}")
             }
+            Self::DegenerateCalibration {
+                statistic,
+                value,
+                bound,
+                detail,
+            } => write!(
+                f,
+                "{CALYX_GUARD_DEGENERATE_CALIBRATION}: calibration overlap statistic {statistic}={value:.4} violates bound {bound:.4}; {detail}. Re-author with genuinely out-of-distribution negatives (near-duplicate negatives push tau into the region legitimate answers occupy)"
+            ),
         }
     }
 }

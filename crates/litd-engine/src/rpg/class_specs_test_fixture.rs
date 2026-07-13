@@ -6,9 +6,9 @@
 use std::collections::BTreeSet;
 
 use litd_engine::rpg::{
-    AbilityKind, AttributeScores, ClassLegacy, ClassLeveledAbility, ClassRaceAccess, ClassSpec,
-    ClassSpecialization, ClassVisualContract, PrimeStat, RPG_CLASS_SPEC_SCHEMA, RaceAccessRule,
-    WARRIOR_CLASS_ID,
+    AbilityKind, AttributeScores, ClassFount, ClassLegacy, ClassLeveledAbility, ClassRaceAccess,
+    ClassSpec, ClassSpecialization, ClassVisualContract, PrimeStat, RPG_CLASS_SPEC_SCHEMA,
+    RaceAccessRule, WARRIOR_CLASS_ID,
 };
 
 /// The authored race roster the class race-gate is validated against. The
@@ -41,6 +41,8 @@ pub(crate) fn warrior_class_spec() -> ClassSpec {
         stat_minimums: AttributeScores::new(13, 0, 0, 0, 0, 0),
         alignment: RaceAccessRule::Any,
         ethos: RaceAccessRule::Any,
+        alignment_exceptions: vec![],
+        fount: ClassFount::Martial,
         empowerment: false,
         race_access: ClassRaceAccess::All,
         allowed_weapons: weapon_categories(),
@@ -255,7 +257,8 @@ fn la(level: u16, ability_id: &str, display_name: &str) -> ClassLeveledAbility {
         ability_id: ability_id.to_string(),
         display_name: display_name.to_string(),
         kind: AbilityKind::Skill,
-        specialization_id: None,
+        specialization_ids: vec![],
+        acquisition: None,
     }
 }
 
@@ -270,6 +273,7 @@ fn las(
         ability_id: ability_id.to_string(),
         display_name: display_name.to_string(),
         kind: AbilityKind::Skill,
-        specialization_id: Some(specialization_id.to_string()),
+        specialization_ids: vec![specialization_id.to_string()],
+        acquisition: None,
     }
 }

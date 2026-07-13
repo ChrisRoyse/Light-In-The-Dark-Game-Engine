@@ -22,6 +22,127 @@ const REQUIRED_ROLES: &[(&str, usize)] = &[
     ("audio", 100),
 ];
 
+/// Every role name the classifier can emit. Single source of truth: the #1733 floor
+/// selector validates `--floor <role>=<n>` overrides against this set so an unknown role
+/// name fails loud instead of silently selecting nothing.
+pub const ROLE_NAMES: [&str; 7] = [
+    "architecture",
+    "audio",
+    "character",
+    "foliage",
+    "grave_ruin",
+    "terrain_surface",
+    "vfx_light",
+];
+
+/// The per-role floor minimums (the issue #1242 editor baseline, reused verbatim by the
+/// #1733 floor-targeted restore). Exposed so the Python intake tooling consumes these
+/// numbers instead of hard-coding a second, drift-prone copy.
+pub fn required_role_floors() -> &'static [(&'static str, usize)] {
+    REQUIRED_ROLES
+}
+
+/// The minimal metadata needed to classify an asset that may NOT be on disk yet (a catalog
+/// candidate the intake is deciding whether to fetch). It mirrors exactly the fields the
+/// on-disk [`AssetVaultRecord`] classifier reads, so both the vault-coverage validator and
+/// the floor selector share ONE classification implementation and can never drift.
+pub struct AssetRoleInput<'a> {
+    pub source: &'a str,
+    pub asset_id: &'a str,
+    pub asset_type: &'a str,
+    pub title: &'a str,
+    pub relative_path: &'a str,
+}
+
+/// Classify a candidate asset into its semantic roles. THE single source of truth for role
+/// assignment: [`roles_for_record`] delegates here, and the floor selector calls it directly.
+pub fn classify_roles(input: &AssetRoleInput<'_>) -> Vec<String> {
+    let key = format!(
+        "{} {} {} {} {}",
+        input.source, input.asset_id, input.asset_type, input.title, input.relative_path
+    )
+    .to_ascii_lowercase();
+    let mut roles = BTreeSet::new();
+    if has_extension(input.relative_path, &["wav", "ogg", "flac"]) || key.contains("audio") {
+        roles.insert("audio".to_string());
+    }
+    add_role_if(
+        &mut roles,
+        "character",
+        contains_any(
+            &key,
+            &[
+                "barbarian",
+                "character",
+                "hero",
+                "knight",
+                "mage",
+                "skeleton",
+                "unit",
+                "villager",
+                "warrior",
+                "wizard",
+                "zombie",
+            ],
+        ),
+    );
+    add_role_if(
+        &mut roles,
+        "architecture",
+        contains_any(
+            &key,
+            &[
+                "arch", "bastion", "bridge", "building", "castle", "citadel", "dungeon", "gate",
+                "house", "ruin", "tower", "village", "wall",
+            ],
+        ),
+    );
+    add_role_if(
+        &mut roles,
+        "grave_ruin",
+        contains_any(
+            &key,
+            &[
+                "coffin", "crypt", "grave", "obelisk", "pillar", "ruin", "skull", "statue", "tomb",
+            ],
+        ),
+    );
+    add_role_if(
+        &mut roles,
+        "terrain_surface",
+        matches!(input.asset_type, "material" | "surface" | "terrain")
+            || contains_any(
+                &key,
+                &[
+                    "cliff", "dirt", "grass", "ground", "lava", "material", "mud", "rock", "sand",
+                    "snow", "stone", "surface", "terrain",
+                ],
+            ),
+    );
+    add_role_if(
+        &mut roles,
+        "foliage",
+        contains_any(
+            &key,
+            &[
+                "bush", "flower", "foliage", "grass", "leaf", "mushroom", "plant", "shrub", "tree",
+            ],
+        ),
+    );
+    add_role_if(
+        &mut roles,
+        "vfx_light",
+        contains_any(
+            &key,
+            &[
+                "beacon", "candle", "crystal", "fire", "glow", "lantern", "lava", "light", "magic",
+                "rune", "spell", "torch",
+            ],
+        ),
+    );
+    roles.into_iter().collect()
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AssetVaultSemanticCoverage {
     pub profile_count: usize,
@@ -150,88 +271,13 @@ fn profile_for_record(record: &AssetVaultRecord) -> AssetSemanticProfile {
 }
 
 fn roles_for_record(record: &AssetVaultRecord) -> Vec<String> {
-    let key = search_key(record);
-    let mut roles = BTreeSet::new();
-    if has_extension(&record.relative_path, &["wav", "ogg", "flac"]) || key.contains("audio") {
-        roles.insert("audio".to_string());
-    }
-    add_role_if(
-        &mut roles,
-        "character",
-        contains_any(
-            &key,
-            &[
-                "barbarian",
-                "character",
-                "hero",
-                "knight",
-                "mage",
-                "skeleton",
-                "unit",
-                "villager",
-                "warrior",
-                "wizard",
-                "zombie",
-            ],
-        ),
-    );
-    add_role_if(
-        &mut roles,
-        "architecture",
-        contains_any(
-            &key,
-            &[
-                "arch", "bastion", "bridge", "building", "castle", "citadel", "dungeon", "gate",
-                "house", "ruin", "tower", "village", "wall",
-            ],
-        ),
-    );
-    add_role_if(
-        &mut roles,
-        "grave_ruin",
-        contains_any(
-            &key,
-            &[
-                "coffin", "crypt", "grave", "obelisk", "pillar", "ruin", "skull", "statue", "tomb",
-            ],
-        ),
-    );
-    add_role_if(
-        &mut roles,
-        "terrain_surface",
-        matches!(
-            record.asset_type.as_str(),
-            "material" | "surface" | "terrain"
-        ) || contains_any(
-            &key,
-            &[
-                "cliff", "dirt", "grass", "ground", "lava", "material", "mud", "rock", "sand",
-                "snow", "stone", "surface", "terrain",
-            ],
-        ),
-    );
-    add_role_if(
-        &mut roles,
-        "foliage",
-        contains_any(
-            &key,
-            &[
-                "bush", "flower", "foliage", "grass", "leaf", "mushroom", "plant", "shrub", "tree",
-            ],
-        ),
-    );
-    add_role_if(
-        &mut roles,
-        "vfx_light",
-        contains_any(
-            &key,
-            &[
-                "beacon", "candle", "crystal", "fire", "glow", "lantern", "lava", "light", "magic",
-                "rune", "spell", "torch",
-            ],
-        ),
-    );
-    roles.into_iter().collect()
+    classify_roles(&AssetRoleInput {
+        source: &record.source,
+        asset_id: &record.asset_id,
+        asset_type: &record.asset_type,
+        title: &record.title,
+        relative_path: &record.relative_path,
+    })
 }
 
 fn tags_for_record(record: &AssetVaultRecord, roles: &[String]) -> Vec<String> {
@@ -248,14 +294,6 @@ fn tags_for_record(record: &AssetVaultRecord, roles: &[String]) -> Vec<String> {
     }
     tags.extend(roles.iter().map(|role| format!("role:{role}")));
     tags.into_iter().collect()
-}
-
-fn search_key(record: &AssetVaultRecord) -> String {
-    format!(
-        "{} {} {} {} {}",
-        record.source, record.asset_id, record.asset_type, record.title, record.relative_path
-    )
-    .to_ascii_lowercase()
 }
 
 fn contains_any(haystack: &str, needles: &[&str]) -> bool {
