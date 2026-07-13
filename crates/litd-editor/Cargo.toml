@@ -577,6 +577,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue814_environment_minimap_fsv"
+path = "examples/issue814_environment_minimap_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue865_lighting_rig_ambient_fsv"
 path = "examples/issue865_lighting_rig_ambient_fsv.rs"
 required-features = ["fsv"]

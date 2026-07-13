@@ -21,6 +21,7 @@ use crate::terrain_variation::{
     TerrainRandomGroup, TerrainTileVariation, validate_random_groups, validate_tile_variations,
 };
 use crate::world_creation::EditorWorldProperties;
+use crate::world_environment::WorldEnvironment;
 
 // #1466: per-entity constructors + validation live in `history_entities` (impl blocks on the
 // entity structs below; it sees their fields as a child module and calls `invalid_history`).
@@ -35,6 +36,8 @@ pub struct EditorDocument {
     pub world_properties: EditorWorldProperties,
     #[serde(default)]
     pub play_camera_config: PlayCameraConfig,
+    #[serde(default)]
+    pub environment: WorldEnvironment,
     #[serde(default)]
     pub asset_products: BTreeMap<String, AssetProduct>,
     pub objects: BTreeMap<String, EditorObject>,
@@ -126,6 +129,7 @@ impl EditorDocument {
             revision_id: revision_id.into(),
             world_properties: EditorWorldProperties::default(),
             play_camera_config: PlayCameraConfig::default(),
+            environment: WorldEnvironment::default(),
             asset_products: BTreeMap::new(),
             objects: BTreeMap::new(),
             regions: BTreeMap::new(),
@@ -194,6 +198,7 @@ impl EditorDocument {
         }
         self.world_properties.validate()?;
         self.play_camera_config.validate()?;
+        self.environment.validate()?;
         for (product_id, product) in &self.asset_products {
             if product_id != &product.product_id {
                 return invalid_history(
@@ -231,6 +236,12 @@ impl EditorDocument {
     pub fn set_play_camera_config(&mut self, config: PlayCameraConfig) -> Result<(), EngineError> {
         config.validate()?;
         self.play_camera_config = config;
+        self.validate()
+    }
+
+    pub fn set_environment(&mut self, environment: WorldEnvironment) -> Result<(), EngineError> {
+        environment.validate()?;
+        self.environment = environment;
         self.validate()
     }
 }

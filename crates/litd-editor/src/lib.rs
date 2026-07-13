@@ -111,8 +111,10 @@ pub mod viewport_transform;
 pub mod wayfinding_authoring;
 pub mod world_content_coverage;
 pub mod world_creation;
+pub mod world_environment;
 pub mod world_graph_navigation;
 pub mod world_memory;
+pub mod world_minimap;
 pub mod world_validation;
 
 #[cfg(test)]

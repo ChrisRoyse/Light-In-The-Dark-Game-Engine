@@ -182,10 +182,14 @@ fn place_actor_region_camera(
     let args: PlaceActorRegionCameraArgs = parse_args(PLACE_ACTOR_REGION_CAMERA_TOOL, arguments)?;
     validate_mutation_paths(&args.document_path, &args.ledger_path)?;
     validate_initial_document(args.initial_document.as_ref())?;
-    if args.objects.is_empty() && args.regions.is_empty() && args.camera.is_none() {
+    if args.objects.is_empty()
+        && args.regions.is_empty()
+        && args.camera.is_none()
+        && args.environment.is_none()
+    {
         return Err(invalid_mcp_world(
             "place.inputs",
-            "at least one object, region, or camera config is required",
+            "at least one object, region, camera, or environment config is required",
         ));
     }
     let mut document =
@@ -193,6 +197,7 @@ fn place_actor_region_camera(
     let object_count = args.objects.len();
     let region_count = args.regions.len();
     let camera_updated = args.camera.is_some();
+    let environment_updated = args.environment.is_some();
     for object in args.objects {
         document.upsert_object(object)?;
     }
@@ -202,6 +207,9 @@ fn place_actor_region_camera(
     if let Some(camera) = args.camera {
         document.set_play_camera_config(camera)?;
     }
+    if let Some(environment) = args.environment {
+        document.set_environment(environment)?;
+    }
     finish_world_mutation(FinishWorldMutationArgs {
         route,
         document_path: &args.document_path,
@@ -209,12 +217,13 @@ fn place_actor_region_camera(
         ledger_id: args.ledger_id,
         request_id: &args.request_id,
         requested_by: &args.requested_by,
-        action_summary: "placed actors/regions and optional camera config",
+        action_summary: "placed actors/regions and optional camera/environment config",
         document,
         operation_report: json!({
             "object_count": object_count,
             "region_count": region_count,
-            "camera_updated": camera_updated
+            "camera_updated": camera_updated,
+            "environment_updated": environment_updated
         }),
     })
 }

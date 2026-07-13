@@ -9,6 +9,7 @@ use crate::{
     terrain_advanced_tools::TerrainBrushSpec,
     terrain_bulk_ops::{TerrainBulkCatalog, TerrainBulkScope},
     terrain_pathing::{TerrainPathingFlags, TerrainPathingPaintMode},
+    world_environment::WorldEnvironment,
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -45,6 +46,8 @@ pub struct PlaceActorRegionCameraArgs {
     pub objects: Vec<EditorObject>,
     pub regions: Vec<EditorRegion>,
     pub camera: Option<PlayCameraConfig>,
+    #[serde(default)]
+    pub environment: Option<WorldEnvironment>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
