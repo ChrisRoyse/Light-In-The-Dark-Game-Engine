@@ -41,6 +41,8 @@ fn graveyard_area_spec() -> AreaSpec {
         player_facing_canon_name: "Graveyard".to_string(),
         area_kind: AreaKind::Dungeon,
         source_issue: 1657,
+        variant_of_area_id: None,
+        variant_label: None,
         canon_issues: vec![987, 1598, 1632, 1636, 1657],
         mechanics_source_url: "https://wiki.carrionfields.net/game/areas".to_string(),
         source_history_label: "CF Graveyard factual level band and denizen roster only".to_string(),

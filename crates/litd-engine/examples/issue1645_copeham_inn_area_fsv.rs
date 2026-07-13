@@ -45,6 +45,8 @@ fn copeham_inn_area_spec() -> AreaSpec {
         player_facing_canon_name: "Copeham Inn".to_string(),
         area_kind: AreaKind::Town,
         source_issue: 1645,
+        variant_of_area_id: None,
+        variant_label: None,
         canon_issues: vec![987, 1598, 1632, 1645],
         mechanics_source_url: "https://wiki.carrionfields.net/area/copeham-inn".to_string(),
         source_history_label: "CF factual topology, ranking rosters, and reset cadence only"

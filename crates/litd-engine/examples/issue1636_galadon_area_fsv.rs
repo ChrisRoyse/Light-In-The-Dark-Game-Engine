@@ -60,6 +60,8 @@ fn galadon_area_spec() -> AreaSpec {
         player_facing_canon_name: "Galadon".to_string(),
         area_kind: AreaKind::City,
         source_issue: 1636,
+        variant_of_area_id: None,
+        variant_label: None,
         canon_issues: vec![987, 1598, 1632, 1636],
         mechanics_source_url: "https://wiki.carrionfields.net/area/galadon".to_string(),
         source_history_label: "CF Galadon hub-city factual topology and mechanics only".to_string(),
