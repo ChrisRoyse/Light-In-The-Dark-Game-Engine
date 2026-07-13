@@ -45,10 +45,10 @@ fn split_records(dump: &str) -> Vec<RawRecord<'_>> {
                 header: header.trim(),
                 affect_lines: Vec::new(),
             });
-        } else if trimmed.starts_with("- Modifies") {
-            if let Some(current) = records.last_mut() {
-                current.affect_lines.push(trimmed);
-            }
+        } else if trimmed.starts_with("- Modifies")
+            && let Some(current) = records.last_mut()
+        {
+            current.affect_lines.push(trimmed);
         }
     }
     records

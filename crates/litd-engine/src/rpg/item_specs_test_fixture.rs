@@ -257,6 +257,10 @@ pub(crate) fn ironbound_strongbox_spec() -> ItemSpec {
     )
 }
 
+// Shared positional fixture builder for the consumable/staff/container specs
+// above; each arg is a distinct, clearly-named field of the built ItemSpec, so a
+// parameter struct would add indirection without clarifying the test callers.
+#[allow(clippy::too_many_arguments)]
 fn consumable(
     item_id: &str,
     display_name: &str,

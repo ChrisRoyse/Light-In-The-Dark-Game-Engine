@@ -119,6 +119,10 @@ fn issue1688_spot_audit_real_weapon_reconstructs_average() {
     assert_eq!(weapon.dice.count, 1);
     // sides = 2*avg - 1 is odd; average_tenths == 10*avg reproduces the average.
     assert_eq!(weapon.dice.sides % 2, 1);
+    // Mean of a uniform 1d(sides) roll is (sides+1)/2; sides is odd (asserted
+    // above) so this is exact. This is a mean, not a ceiling division, so
+    // clippy's `div_ceil` rewrite would misstate the intent.
+    #[allow(clippy::manual_div_ceil)]
     let avg = (weapon.dice.sides + 1) / 2;
     assert_eq!(weapon.dice.average_tenths(), (avg as u32) * 10);
     assert!(!weapon.damage_noun.is_empty());

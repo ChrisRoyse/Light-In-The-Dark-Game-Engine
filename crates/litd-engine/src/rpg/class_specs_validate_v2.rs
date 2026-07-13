@@ -174,18 +174,17 @@ fn detect_acquisition_cycles(
             cursor = prerequisite.as_str();
         }
         // If we can still advance after len steps, the chain looped.
-        if let Some(ability) = by_id.get(cursor) {
-            if ability
+        if let Some(ability) = by_id.get(cursor)
+            && ability
                 .acquisition
                 .as_ref()
                 .and_then(|acquisition| acquisition.prerequisite_ability_id.as_ref())
                 .is_some()
-            {
-                return invalid(
-                    "leveled_abilities.acquisition.prerequisite_ability_id",
-                    format!("prerequisite chain from {start} contains a cycle"),
-                );
-            }
+        {
+            return invalid(
+                "leveled_abilities.acquisition.prerequisite_ability_id",
+                format!("prerequisite chain from {start} contains a cycle"),
+            );
         }
     }
     Ok(())
@@ -208,16 +207,16 @@ pub(crate) fn validate_alignment_exceptions(
                 format!("duplicate {}", exception.race_id),
             );
         }
-        if let ClassRaceAccess::Restricted { race_ids } = race_access {
-            if !race_ids.contains(&exception.race_id) {
-                return invalid(
-                    "alignment_exceptions.race_id",
-                    format!(
-                        "{} is excepted but is not allowed to take the class",
-                        exception.race_id
-                    ),
-                );
-            }
+        if let ClassRaceAccess::Restricted { race_ids } = race_access
+            && !race_ids.contains(&exception.race_id)
+        {
+            return invalid(
+                "alignment_exceptions.race_id",
+                format!(
+                    "{} is excepted but is not allowed to take the class",
+                    exception.race_id
+                ),
+            );
         }
     }
     Ok(())

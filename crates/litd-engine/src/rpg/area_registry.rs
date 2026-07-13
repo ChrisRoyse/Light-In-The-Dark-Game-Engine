@@ -347,14 +347,14 @@ fn collect_variant_danglers(
 ) -> Vec<DanglingVariantRef> {
     let mut danglers = Vec::new();
     for spec in specs {
-        if let Some(base) = &spec.variant_of_area_id {
-            if !registry.contains(base) {
-                danglers.push(DanglingVariantRef {
-                    from_area_id: spec.area_id.clone(),
-                    variant_label: spec.variant_label.clone().unwrap_or_default(),
-                    variant_of_area_id: base.clone(),
-                });
-            }
+        if let Some(base) = &spec.variant_of_area_id
+            && !registry.contains(base)
+        {
+            danglers.push(DanglingVariantRef {
+                from_area_id: spec.area_id.clone(),
+                variant_label: spec.variant_label.clone().unwrap_or_default(),
+                variant_of_area_id: base.clone(),
+            });
         }
     }
     danglers
