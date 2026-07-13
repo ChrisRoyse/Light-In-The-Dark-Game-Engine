@@ -25,6 +25,9 @@ pub mod morphing;
 pub(crate) mod occlusion_grid;
 pub mod post;
 pub mod primitive;
+// #1742: baked probe-grid GI (DDGI-style irradiance + visibility volumes). The grid doubles
+// as the CPU stealth light-level query (#1597/#1601). Baked offline, sampled as a pure lookup.
+pub mod probe_gi;
 pub mod reference;
 pub mod screen_space;
 pub mod shader;
