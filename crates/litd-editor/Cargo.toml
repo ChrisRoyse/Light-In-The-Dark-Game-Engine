@@ -681,6 +681,54 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue822_recipes_shops_fsv"
+path = "examples/issue822_recipes_shops_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue823_buffs_effects_fsv"
+path = "examples/issue823_buffs_effects_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue824_upgrades_fsv"
+path = "examples/issue824_upgrades_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue825_tech_tree_fsv"
+path = "examples/issue825_tech_tree_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue826_destructibles_doodads_fsv"
+path = "examples/issue826_destructibles_doodads_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue827_gameplay_constants_fsv"
+path = "examples/issue827_gameplay_constants_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue828_game_interface_fsv"
+path = "examples/issue828_game_interface_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue829_raw_data_lowering_fsv"
+path = "examples/issue829_raw_data_lowering_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "mcp_pev_transcript_fsv"
 path = "examples/mcp_pev_transcript_fsv.rs"
 required-features = ["fsv"]

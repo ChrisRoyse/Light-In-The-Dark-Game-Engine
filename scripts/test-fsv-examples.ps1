@@ -39,7 +39,18 @@ $examples = if ($Package -eq "litd-engine") {
         # which on Windows aborts with `Os error 5 PermissionDenied` - went undetected on
         # main (#1529). Running them here fails loud on any such regression.
         "mcp_world_tools_fsv",
-        "mcp_object_tools_fsv"
+        "mcp_object_tools_fsv",
+        # Object/game-data editor batch B reality proofs (#822-#829): each drives the real
+        # guarded object MCP tools against a Calyx Aster vault and reads the stored document
+        # and ledger back. Run here so a lowering-valve / readback regression fails loud.
+        "issue822_recipes_shops_fsv",
+        "issue823_buffs_effects_fsv",
+        "issue824_upgrades_fsv",
+        "issue825_tech_tree_fsv",
+        "issue826_destructibles_doodads_fsv",
+        "issue827_gameplay_constants_fsv",
+        "issue828_game_interface_fsv",
+        "issue829_raw_data_lowering_fsv"
     )
 }
 
