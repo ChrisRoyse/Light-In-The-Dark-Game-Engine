@@ -166,6 +166,12 @@ mod infernal_zones_types;
 mod item_affects;
 #[path = "rpg/item_flags.rs"]
 mod item_flags;
+#[path = "rpg/item_ingest.rs"]
+mod item_ingest;
+#[path = "rpg/item_ingest_parse.rs"]
+mod item_ingest_parse;
+#[path = "rpg/item_ingest_types.rs"]
+mod item_ingest_types;
 #[path = "rpg/item_kinds.rs"]
 mod item_kinds;
 #[path = "rpg/item_limited.rs"]
@@ -196,6 +202,12 @@ mod mortality;
 mod mortality_content;
 #[path = "rpg/mortality_types.rs"]
 mod mortality_types;
+#[path = "rpg/outfit_kit.rs"]
+mod outfit_kit;
+#[path = "rpg/outfit_kit_content.rs"]
+mod outfit_kit_content;
+#[path = "rpg/outfit_kit_types.rs"]
+mod outfit_kit_types;
 #[path = "rpg/overworld_topology.rs"]
 mod overworld_topology;
 #[path = "rpg/overworld_topology_content.rs"]
@@ -226,6 +238,12 @@ mod road_network;
 mod road_network_content;
 #[path = "rpg/road_network_types.rs"]
 mod road_network_types;
+#[path = "rpg/shop_economy.rs"]
+mod shop_economy;
+#[path = "rpg/shop_economy_content.rs"]
+mod shop_economy_content;
+#[path = "rpg/shop_economy_types.rs"]
+mod shop_economy_types;
 #[path = "rpg/skilled_rewards.rs"]
 mod skilled_rewards;
 #[path = "rpg/skilled_rewards_content.rs"]
@@ -346,6 +364,8 @@ pub use infernal_zones_content::*;
 pub use infernal_zones_types::*;
 pub use item_affects::*;
 pub use item_flags::*;
+pub use item_ingest::*;
+pub use item_ingest_types::*;
 pub use item_kinds::*;
 pub use item_limited::*;
 pub use item_limited_content::*;
@@ -361,6 +381,9 @@ pub use map_access_types::*;
 pub use mortality::*;
 pub use mortality_content::*;
 pub use mortality_types::*;
+pub use outfit_kit::*;
+pub use outfit_kit_content::*;
+pub use outfit_kit_types::*;
 pub use overworld_topology::*;
 pub use overworld_topology_content::*;
 pub use overworld_topology_doc::*;
@@ -376,6 +399,9 @@ pub use racial_stealth_validate::*;
 pub use road_network::*;
 pub use road_network_content::*;
 pub use road_network_types::*;
+pub use shop_economy::*;
+pub use shop_economy_content::*;
+pub use shop_economy_types::*;
 pub use skilled_rewards::*;
 pub use skilled_rewards_content::*;
 pub use skilled_rewards_types::*;

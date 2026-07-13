@@ -133,6 +133,61 @@ impl DamageType {
     pub fn from_id(id: &str) -> Option<Self> {
         DamageType::ALL.into_iter().find(|t| t.as_id() == id)
     }
+
+    /// Resolve a CF weapon damage NOUN (the parenthesized word the itemsearch
+    /// weapon line publishes, e.g. `slice`, `pound`, `poisonous bite`) to its
+    /// damage type, per helpfile 2304 ('DAMAGE TYPE'). This is the bridge the
+    /// #1688 itemsearch ingestion uses: itemsearch reports the noun, not the
+    /// channel, so the noun table is the single factual source for the mapping.
+    /// Returns `None` for a noun outside the helpfile-2304 vocabulary (the
+    /// loud-fail path -- an unknown noun is an itemized ingestion failure, never
+    /// a silent guess).
+    pub fn from_damage_noun(noun: &str) -> Option<Self> {
+        Some(match noun.trim().to_ascii_lowercase().as_str() {
+            // PHYSICAL -- Bash.
+            "blast" | "pound" | "crush" | "suction" | "beating" | "slap" | "punch" | "smash"
+            | "stinging lash" | "crushing force" | "charge" | "peck" => DamageType::Bash,
+            // PHYSICAL -- Pierce.
+            "stab" | "bite" | "pierce" | "scratch" | "sting" | "chomp" | "gore" | "thrust" => {
+                DamageType::Pierce
+            }
+            // PHYSICAL -- Slash.
+            "slice" | "slash" | "whip" | "claw" | "cleave" | "chop" | "cut" | "rending gale"
+            | "flogging" | "hack" | "rend" | "rake" | "tear" => DamageType::Slash,
+            // MAGIC -- Energy.
+            "magic" | "chaotic blast" | "asphyxiation" | "burst of energy" => DamageType::Energy,
+            // MAGIC -- Light.
+            "searing light" | "brilliant radiance" | "blinding slash" | "blast of light"
+            | "piercing ray" | "searing beam" => DamageType::Light,
+            // MAGIC -- Holy.
+            "wrath" | "divine power" | "heavenly cut" | "crushing wrath" | "righteous wrath"
+            | "holy assault" => DamageType::Holy,
+            // MAGIC -- Negative.
+            "defilement" | "infernal power" | "black light" | "unholy cut" | "malefic attack"
+            | "defiling smash" | "piercing evil" => DamageType::Negative,
+            // MAGIC -- Poison.
+            "poisonous bite" | "venomous slash" | "venomous cloud" | "blast of poison"
+            | "noxious force" | "piercing venoms" => DamageType::Poison,
+            // MAGIC -- Mental.
+            "mental assault" => DamageType::Mental,
+            // ELEMENTAL -- Acid.
+            "acidic bite" | "caustic slime" | "corrosive slice" | "wave of acid"
+            | "caustic smash" | "acrid stab" | "penetrating acid" | "digestion" => DamageType::Acid,
+            // ELEMENTAL -- Lightning.
+            "shocking bite" | "electrical discharge" => DamageType::Lightning,
+            // ELEMENTAL -- Fire.
+            "flaming bite" | "searing cut" | "burn" | "blazing slash" | "fiery blast"
+            | "burning thrust" | "arcing flames" | "piercing fire" | "oppressive heat"
+            | "raging flames" | "whirling flames" | "molten smash" => DamageType::Fire,
+            // ELEMENTAL -- Cold.
+            "icy grip" | "frigid chop" | "freezing cut" | "icy blast" | "piercing cold"
+            | "frigid smash" | "blast of ice" | "biting cold" => DamageType::Cold,
+            // ELEMENTAL -- Water (drowning channel).
+            "drowning" | "surge of water" | "slashing wave" | "crashing wave"
+            | "blast of water" | "jet of water" | "wave of water" => DamageType::Drowning,
+            _ => return None,
+        })
+    }
 }
 
 /// A `<count>d<sides>` weapon damage roll (ROM/Merc lineage).
@@ -169,6 +224,9 @@ pub struct WeaponProfile {
     /// The flavour verb the hit renders as (helpfile 2304 nouns: slice, chop,
     /// pound, gore, ...). Drives hit VFX/SFX flavour.
     pub damage_noun: String,
+    /// True for a two-handed weapon (itemsearch renders the class as
+    /// `<class> (two-handed)`): it occupies both hands and cannot pair a shield.
+    pub two_handed: bool,
 }
 
 /// Validate a weapon profile. Fails loud on degenerate dice (a zero count or

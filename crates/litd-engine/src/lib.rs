@@ -341,6 +341,9 @@ mod rpg_infernal_zones_tests;
 #[path = "rpg/item_flags_materials_tests.rs"]
 mod rpg_item_flags_materials_tests;
 #[cfg(test)]
+#[path = "rpg/item_ingest_tests.rs"]
+mod rpg_item_ingest_tests;
+#[cfg(test)]
 #[path = "rpg/item_limited_test_fixture.rs"]
 mod rpg_item_limited_test_fixture;
 #[cfg(test)]
@@ -364,6 +367,12 @@ mod rpg_mortality_test_fixture;
 #[cfg(test)]
 #[path = "rpg/mortality_tests.rs"]
 mod rpg_mortality_tests;
+#[cfg(test)]
+#[path = "rpg/outfit_shop_test_fixture.rs"]
+mod rpg_outfit_shop_test_fixture;
+#[cfg(test)]
+#[path = "rpg/outfit_shop_tests.rs"]
+mod rpg_outfit_shop_tests;
 #[cfg(test)]
 #[path = "rpg/overworld_roads_thera_tests.rs"]
 mod rpg_overworld_roads_thera_tests;

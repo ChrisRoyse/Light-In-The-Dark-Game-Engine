@@ -43,6 +43,7 @@ pub(crate) fn steel_maul_weapon_spec() -> ItemSpec {
             dice: DamageDice { count: 4, sides: 8 },
             damage_type: DamageType::Bash,
             damage_noun: "pound".to_string(),
+            two_handed: false,
         }),
         affects: vec![
             affect(ItemAffectKind::DamageRoll, 1),

@@ -32,6 +32,9 @@ pub enum EmissionChannel {
 pub enum AuraKind {
     Magical,
     Evil,
+    /// Radiates a good/holy aura (the `good` flag, parallel to `evil`; surfaced
+    /// by detect-good, seen on holy/blessed gear across the itemsearch corpus).
+    Good,
     Blessed,
     Invisible,
 }
@@ -77,6 +80,16 @@ pub enum BioRequirement {
     Male,
     HumanKind,
     GiantKind,
+    // Race-kind gates: only wielders of the named race lineage may equip. These
+    // are the itemsearch `<race>_only` flags, exactly parallel to `human_only`
+    // and `giant_only`, surfaced by the #1688 itemsearch corpus ingestion.
+    DwarfKind,
+    ElfKind,
+    GnomeKind,
+    OrcKind,
+    FelarKind,
+    /// Size gate: only large-frame wielders may equip (`size_large_only`).
+    SizeLarge,
 }
 
 /// The typed rule an item flag encodes.
@@ -134,6 +147,7 @@ item_flags! {
     Dark => "dark", FlagSemantic::SignatureEmission(EmissionChannel::Darkness);
     Magic => "magic", FlagSemantic::Aura(AuraKind::Magical);
     Evil => "evil", FlagSemantic::Aura(AuraKind::Evil);
+    Good => "good", FlagSemantic::Aura(AuraKind::Good);
     Bless => "bless", FlagSemantic::Aura(AuraKind::Blessed);
     Invis => "invis", FlagSemantic::Aura(AuraKind::Invisible);
     AntiGood => "anti_good", FlagSemantic::AlignmentZap(ZapAlignment::Good);
@@ -151,6 +165,12 @@ item_flags! {
     MaleOnly => "male_only", FlagSemantic::BioGate(BioRequirement::Male);
     HumanOnly => "human_only", FlagSemantic::BioGate(BioRequirement::HumanKind);
     GiantOnly => "giant_only", FlagSemantic::BioGate(BioRequirement::GiantKind);
+    DwarfOnly => "dwarf_only", FlagSemantic::BioGate(BioRequirement::DwarfKind);
+    ElfOnly => "elf_only", FlagSemantic::BioGate(BioRequirement::ElfKind);
+    GnomeOnly => "gnome_only", FlagSemantic::BioGate(BioRequirement::GnomeKind);
+    OrcOnly => "orc_only", FlagSemantic::BioGate(BioRequirement::OrcKind);
+    FelarOnly => "felar_only", FlagSemantic::BioGate(BioRequirement::FelarKind);
+    SizeLargeOnly => "size_large_only", FlagSemantic::BioGate(BioRequirement::SizeLarge);
 }
 
 /// The stealth-signature footprint an equipped item set projects (#1597/#1602):
