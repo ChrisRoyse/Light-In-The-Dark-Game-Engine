@@ -61,7 +61,10 @@ pub const ARIAL_SKY_SANCTUM_AREA_ID: &str = "area.thera.arial_sky_sanctum";
 
 // Forward-stub neighbours named in #1632 but authored by other/earlier issues.
 // Listed in the known set so world-graph edges to them pass referential integrity.
-pub const UNDERDARK_AREA_ID: &str = "area.thera.underdark";
+// #1704 registry fix: no top-level "area.thera.underdark" is authored; the
+// Underdark is authored as discrete sub-areas by the #1660 batch. The Cragstone
+// descent lands in the Underdark Tunnels (the authored entry sub-area).
+pub const UNDERDARK_AREA_ID: &str = "area.thera.underdark.tunnels";
 pub const ARKHAM_AREA_ID: &str = "area.thera.arkham";
 pub const VORALIAN_AREA_ID: &str = "area.thera.voralian";
 pub const RUINS_OF_MAETHIEN_AREA_ID: &str = "area.thera.ruins_of_maethien";
@@ -270,6 +273,8 @@ pub fn area_spec(
         repop: repop_profile,
         recall: recall_profile,
         visual: visual_contract,
+        variant_of_area_id: None,
+        variant_label: None,
         implementation_notes: notes(implementation_notes),
     }
 }

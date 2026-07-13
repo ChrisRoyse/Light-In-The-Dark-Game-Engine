@@ -18,9 +18,13 @@ use litd_engine::rpg::{
 use super::rpg_cities_thera_fixture_support::{external, hidden_internal, internal, room};
 
 pub(crate) const VORALIAN_AREA_ID: &str = "area.thera.voralian";
-const LOCH_GRYNMEAR: &str = "area.thera.voralian.loch_grynmear";
+// #1704 registry fix: these edges targeted city-namespaced ids that no spec
+// authored; the real authored areas are the top-level Loch Grynmear (#1656
+// wetlands batch) and Blackwater (#1656 wetlands batch). Bramblefield remains a
+// deferred anchor (tracked in the registry's known-deferred ledger).
+const LOCH_GRYNMEAR: &str = "area.thera.loch_grynmear";
 const BRAMBLEFIELD: &str = "area.thera.voralian.bramblefield";
-const BLACKWATER_APPROACH: &str = "area.thera.voralian.blackwater_approach";
+const BLACKWATER_APPROACH: &str = "area.thera.blackwater";
 
 pub(crate) fn voralian_known_area_ids() -> [&'static str; 5] {
     [
@@ -340,6 +344,8 @@ pub(crate) fn voralian_area_spec() -> AreaSpec {
                 iconography from the source MUD."
                 .to_string(),
         },
+        variant_of_area_id: None,
+        variant_label: None,
         implementation_notes: vec![
             "Topology is discoverable, not an omniscient minimap (#944): the poisoner guild's \
                 alley entrance and the Blackwater approach are Hidden; the Loch Grynmear path is \

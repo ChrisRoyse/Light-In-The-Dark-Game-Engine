@@ -16,10 +16,14 @@ use litd_engine::rpg::{
 use super::rpg_cities_thera_fixture_support::{external, hidden_internal, internal, room};
 
 pub(crate) const UDGAARD_AREA_ID: &str = "area.thera.udgaard";
-const PLAINS_OF_UDGAARD: &str = "area.thera.udgaard.plains";
-const TROGLODYTE_CAVERNS: &str = "area.thera.udgaard.trog_caverns";
+// #1704 registry fix: Plains of Udgaard, the Troglodyte Caverns (Underdark), and
+// the Northern Mountains are authored top-level by the #1649-#1660 region batch;
+// the city over-namespaced them. Bjornstead Farm remains a deferred anchor
+// (tracked in the registry's known-deferred ledger).
+const PLAINS_OF_UDGAARD: &str = "area.thera.udgaardian_plains";
+const TROGLODYTE_CAVERNS: &str = "area.thera.underdark.troglodyte_caverns";
 const BJORNSTEAD_FARM: &str = "area.thera.udgaard.bjornstead_farm";
-const NORTHERN_MOUNTAINS: &str = "area.thera.udgaard.northern_mountains";
+const NORTHERN_MOUNTAINS: &str = "area.thera.northern_mountains";
 
 pub(crate) fn udgaard_known_area_ids() -> [&'static str; 6] {
     [
@@ -307,6 +311,8 @@ pub(crate) fn udgaard_area_spec() -> AreaSpec {
                 from the source MUD."
                 .to_string(),
         },
+        variant_of_area_id: None,
+        variant_label: None,
         implementation_notes: vec![
             "Topology is discoverable, not an omniscient minimap (#944): the pickpocket branch \
                 entrance and the Northern Mountains patrol trail are Hidden/ConcealedTrail."

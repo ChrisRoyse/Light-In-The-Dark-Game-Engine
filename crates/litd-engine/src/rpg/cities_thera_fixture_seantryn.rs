@@ -17,8 +17,12 @@ use super::rpg_cities_thera_fixture_hamsah::HAMSAH_AREA_ID;
 use super::rpg_cities_thera_fixture_support::{external, hidden_internal, internal, room};
 
 pub(crate) const SEANTRYN_MODAN_AREA_ID: &str = "area.thera.seantryn_modan";
+// #1704 registry fix: the Seantryn wetlands are authored top-level by the #1654
+// wetlands region batch. The Caravans of the Jhaana, Q'Habiszan, and the Felar
+// Encampment remain deferred anchors (tracked in the registry's known-deferred
+// ledger).
 const CARAVANS_OF_THE_JHAANA: &str = "area.thera.seantryn_modan.caravans_of_the_jhaana";
-const WETLANDS: &str = "area.thera.seantryn_modan.wetlands";
+const WETLANDS: &str = "area.thera.seantryn_wetlands";
 const QHABISZAN: &str = "area.thera.seantryn_modan.qhabiszan";
 const FELAR_ENCAMPMENT: &str = "area.thera.seantryn_modan.felar_encampment";
 
@@ -326,6 +330,8 @@ pub(crate) fn seantryn_area_spec() -> AreaSpec {
                 from the source MUD."
                 .to_string(),
         },
+        variant_of_area_id: None,
+        variant_label: None,
         implementation_notes: vec![
             "Topology is discoverable, not an omniscient minimap (#944): the sewer descent, the \
                 binder guild entrance, the Jhaana caravan trail, and the Qhabiszan approach are \

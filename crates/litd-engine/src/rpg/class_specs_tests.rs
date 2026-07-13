@@ -3,9 +3,10 @@ use crate::{
     calyx_content::{EngineCalyxContentStore, EngineContentKind},
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
-        AttributeScores, ClassRaceAccess, PrimeStat, RaceAccessRule, WARRIOR_CLASS_ID,
-        class_spec_content_records, class_spec_readback, persist_and_lower_rpg_authored_content,
-        validate_class_race_access, validate_class_spec, validate_rpg_authored_content_records,
+        AbilityAcquisitionCost, AttributeScores, ClassFount, ClassRaceAccess, PrimeStat,
+        RaceAccessRule, RaceAlignmentException, WARRIOR_CLASS_ID, class_spec_content_records,
+        class_spec_readback, persist_and_lower_rpg_authored_content, validate_class_race_access,
+        validate_class_spec, validate_rpg_authored_content_records,
     },
     rpg_class_specs_test_fixture::{known_races, warrior_class_spec},
 };
@@ -99,8 +100,8 @@ fn issue1020_warrior_class_spec_fail_closed_edges() {
     );
 
     let mut dangling_specialization = warrior_class_spec();
-    dangling_specialization.leveled_abilities[0].specialization_id =
-        Some("spec.weapon.nonexistent".to_string());
+    dangling_specialization.leveled_abilities[0].specialization_ids =
+        vec!["spec.weapon.nonexistent".to_string()];
     assert_code(
         validate_class_spec(&dangling_specialization),
         "LITD-RPG-STATS-INVALID-CONFIG",
@@ -134,6 +135,74 @@ fn issue1020_warrior_race_access_flags_unknown_race() {
         validate_class_race_access(&dangling_race, &races),
         "LITD-RPG-STATS-INVALID-CONFIG",
     );
+}
+
+// Schema-v2 (#1718) fail-loud edges: every new typed field rejects malformed
+// values with the structured RPG config diagnostic, built from the Warrior spec.
+#[test]
+fn issue1718_class_spec_v2_fields_fail_closed() {
+    const CODE: &str = "LITD-RPG-STATS-INVALID-CONFIG";
+
+    // gap 4: an ability tagged to the same specialization twice.
+    let mut dup_membership = warrior_class_spec();
+    dup_membership.leveled_abilities[0].specialization_ids =
+        vec!["spec.weapon.axe".to_string(), "spec.weapon.axe".to_string()];
+    assert_code(validate_class_spec(&dup_membership), CODE);
+
+    // gap 1: a point cost on a general (non-specialist) ability.
+    let mut cost_without_spec = warrior_class_spec();
+    cost_without_spec.leveled_abilities[0].acquisition = Some(AbilityAcquisitionCost {
+        cost: 3,
+        cumulative_cost: 3,
+        prerequisite_ability_id: None,
+    });
+    assert_code(validate_class_spec(&cost_without_spec), CODE);
+
+    // gap 1: cumulative cost that does not equal cost when there is no prereq.
+    let mut bad_cumulative = warrior_class_spec();
+    let specialist = bad_cumulative
+        .leveled_abilities
+        .iter_mut()
+        .find(|ability| !ability.specialization_ids.is_empty())
+        .expect("warrior has specialist abilities");
+    specialist.acquisition = Some(AbilityAcquisitionCost {
+        cost: 3,
+        cumulative_cost: 9,
+        prerequisite_ability_id: None,
+    });
+    assert_code(validate_class_spec(&bad_cumulative), CODE);
+
+    // gap 7: an Unresolved fount with an empty reason hides the open decision.
+    let mut empty_reason = warrior_class_spec();
+    empty_reason.fount = ClassFount::Unresolved {
+        reason: String::new(),
+    };
+    assert_code(validate_class_spec(&empty_reason), CODE);
+
+    // gap 2: duplicate alignment-exception race.
+    let mut dup_exception = warrior_class_spec();
+    dup_exception.alignment_exceptions = vec![
+        RaceAlignmentException {
+            race_id: "race.ashen_human".to_string(),
+            allowed: RaceAccessRule::Any,
+        },
+        RaceAlignmentException {
+            race_id: "race.ashen_human".to_string(),
+            allowed: RaceAccessRule::Any,
+        },
+    ];
+    assert_code(validate_class_spec(&dup_exception), CODE);
+
+    // gap 2: an alignment exception for a race that cannot even take the class.
+    let mut exception_unknown_race = warrior_class_spec();
+    exception_unknown_race.race_access = ClassRaceAccess::Restricted {
+        race_ids: vec!["race.ashen_human".to_string()],
+    };
+    exception_unknown_race.alignment_exceptions = vec![RaceAlignmentException {
+        race_id: "race.elf".to_string(),
+        allowed: RaceAccessRule::Any,
+    }];
+    assert_code(validate_class_spec(&exception_unknown_race), CODE);
 }
 
 fn assert_code(result: Result<(), EngineError>, code: &str) {

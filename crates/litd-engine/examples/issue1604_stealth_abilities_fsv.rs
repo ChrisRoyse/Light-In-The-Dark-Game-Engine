@@ -23,10 +23,12 @@ use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
 const STEALTH_SOURCE_PATH: &str = "crates/litd-engine/src/rpg/abilities_stealth.rs";
+const STEALTH_EXTRA_PATH: &str = "crates/litd-engine/src/rpg/abilities_stealth_extra.rs";
 const STEALTH_TESTS_PATH: &str = "crates/litd-engine/src/rpg/abilities_stealth_tests.rs";
 const STEALTH_EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1604_stealth_abilities_fsv.rs";
-const SOURCE_PATHS: [&str; 3] = [
+const SOURCE_PATHS: [&str; 4] = [
     STEALTH_SOURCE_PATH,
+    STEALTH_EXTRA_PATH,
     STEALTH_TESTS_PATH,
     STEALTH_EXAMPLE_PATH,
 ];
@@ -111,7 +113,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "schema": "litd.issue1604.stealth_abilities_fsv.v1",
         "issue": 1604,
         "covers_issues": [1604, 1605, 1606, 1607, 1608, 1609, 1610, 1611, 1613, 1614,
-                          1615, 1616, 1617, 1618, 1619, 1620, 1621, 1622],
+                          1615, 1616, 1617, 1618, 1619, 1620, 1621, 1622, 1732],
         "source_of_truth": {
             "report_path": run.report_path().display().to_string(),
             "latest_manifest_path": run.latest_manifest_path().display().to_string(),

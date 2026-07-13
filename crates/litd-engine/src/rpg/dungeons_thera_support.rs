@@ -40,7 +40,9 @@ pub(crate) const RUINS_OF_DELAR_TOL_AREA_ID: &str = "area.thera.ruins_of_delar_t
 // World-graph approach nodes (#1632). Referenced-only external targets whose full
 // AreaSpecs are authored by other batch issues; here they are registry entries so
 // each dungeon has a faithful edge back into the continental graph.
-pub(crate) const VORALIAN_CORRIDOR_AREA_ID: &str = "area.thera.voralian_corridor";
+// #1704 registry fix: no separate "voralian_corridor" area is authored; the
+// mausoleum corridor surfaces into Voralian City itself (authored #1638).
+pub(crate) const VORALIAN_CORRIDOR_AREA_ID: &str = "area.thera.voralian";
 pub(crate) const ARKHAM_AREA_ID: &str = "area.thera.arkham";
 pub(crate) const EASTSTRIDE_REACH_AREA_ID: &str = "area.thera.eaststride_reach";
 pub(crate) const NORTHWEST_REACHES_AREA_ID: &str = "area.thera.northwest_reaches";
@@ -144,6 +146,8 @@ pub(crate) fn dungeon_spec(input: DungeonSpecInput) -> AreaSpec {
         repop: dungeon_repop(&format!("repop.{}.denizens", input.slug), 24),
         recall: dungeon_recall(),
         visual: dungeon_visual(input.slug, input.silhouette, &material, input.extra_props),
+        variant_of_area_id: None,
+        variant_label: None,
         implementation_notes: input.notes.iter().map(|note| note.to_string()).collect(),
     }
 }

@@ -86,6 +86,8 @@ $ErrorActionPreference = "Stop"
 
 # Pure GREEN/RED/INFRA classifier (#1567) -- the single source of the RED-vs-INFRA decision.
 . (Join-Path $PSScriptRoot "MainHealthClassification.ps1")
+# Fail-loud warm-target invariant (#1590): the gate cache MUST resolve inside the health checkout.
+. (Join-Path $PSScriptRoot "MainHealthWarmTarget.ps1")
 
 # Distinct exit codes -- see .OUTPUTS. Kept non-zero-and-non-benign for RED/INFRA so
 # check-scheduled-task-health.ps1 surfaces them (it treats any non-benign LastTaskResult as a fail).
@@ -97,7 +99,29 @@ $EventSource  = "LITD-GameEditor-MainHealth"
 $EventLogName = "Application"
 $EventId      = 1567
 
-$repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
+# #1707/#1590: resolve the PRIMARY worktree root, NOT the calling checkout. When this backstop is
+# invoked from a LINKED worktree (an agent isolation worktree under .claude\worktrees, or a
+# pre-push-gate running inside one), $PSScriptRoot\.. is that linked worktree -- so the detection
+# worktree (target\main-health\worktree) and its warm cache would spawn NESTED inside a caller
+# worktree's target tree (the observed .claude\worktrees\agent-*\target\main-health\worktree). Git's
+# --git-common-dir points at the SHARED .git of the primary checkout regardless of which linked
+# worktree we run from; its parent is the primary worktree root. Spawn the detection worktree there,
+# beside the primary checkout -- which is also where the gitignored local-asset-vault lives, so the
+# LITD_REPO_ROOT handed to the asset tests below resolves the real vault too. Falls back to the
+# script-relative root (unchanged behavior) if git cannot resolve it; the run later hard-fails loud
+# if git is truly unusable.
+$scriptRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
+$repoRoot = $scriptRoot
+try {
+    $commonDir = & git -C $scriptRoot rev-parse --path-format=absolute --git-common-dir 2>$null
+    if ($LASTEXITCODE -eq 0 -and $commonDir) {
+        $commonDir = ("$commonDir" | Select-Object -First 1).Trim()  # fsv-idioms:allow (single-line git output)
+        $mainRoot = Split-Path -Parent ($commonDir.TrimEnd('\', '/'))
+        if ($mainRoot -and (Test-Path -LiteralPath (Join-Path $mainRoot ".git"))) {
+            $repoRoot = (Resolve-Path -LiteralPath $mainRoot).Path
+        }
+    }
+} catch {}
 if (-not $ResultDir) { $ResultDir = Join-Path $repoRoot "target\main-health" }
 if (-not $LogFile)   { $LogFile   = Join-Path (Join-Path $repoRoot "tmp") "main-health.log" }
 
@@ -336,6 +360,16 @@ try {
     if (-not (Test-Path -LiteralPath $gate -PathType Leaf)) {
         throw "correctness gate not found in origin/main worktree at $gate"
     }
+
+    # Fail-loud BEFORE the multi-minute gate launch: assert the warm cache derives from (resolves
+    # inside) the detection worktree's own target\, exactly as the #1520 owned-target guard deep in
+    # the test gate will demand. Deriving it from the OUTER repo root instead was the #1567/#1590
+    # permanent false-RED (TEST_GATE_TARGET_OUTSIDE_REPO surfaced only minutes into the run). This
+    # throws (caught below -> INFRA exit 4, never a false-RED) naming BOTH the resolved target and
+    # the worktree root when they mismatch. Any throw here is a setup/guard failure, not a broken main.
+    $warmCheck = Assert-MainHealthWarmTargetInsideWorktree -WorktreeRoot $worktreeDir -WarmTarget $warmTarget
+    Write-Log ("warm-target invariant OK: resolvedTarget={0} is inside worktreeTargetRoot={1} (outer repoRoot={2})" -f `
+        $warmCheck.resolvedTarget, $warmCheck.worktreeTargetRoot, $repoRoot)
     # The asset vault (local-asset-vault) is a large gitignored directory that exists only beside the
     # PRIMARY checkout; a linked worktree gets no copy. Point editor asset tests at the REAL repo
     # root so they resolve the real vault instead of failing setup inside the worktree (#1543/#1569).
