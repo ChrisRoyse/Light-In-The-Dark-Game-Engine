@@ -134,6 +134,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue1485_editor_evidence_alloc_fsv"
+path = "examples/issue1485_editor_evidence_alloc_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue1604_stealth_abilities_fsv"
 path = "examples/issue1604_stealth_abilities_fsv.rs"
 required-features = ["fsv"]
