@@ -30,6 +30,7 @@ mod mcp_procgen_tools_ledger;
 use mcp_procgen_tools_ledger::append_procgen_ledger;
 pub use mcp_procgen_tools_ledger::{
     ProcGenLedger, ProcGenLedgerReadback, ProcGenToolRecord, read_procgen_ledger,
+    read_procgen_ledger_wal,
 };
 
 pub const GENERATE_MESH_TOOL: &str = "litd.engine.render.generate_procedural_mesh";

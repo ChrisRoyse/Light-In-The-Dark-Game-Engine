@@ -17,7 +17,10 @@ use std::path::Path;
 
 use litd_engine::{
     EngineError,
-    calyx_json_store::{CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes},
+    calyx_json_store::{
+        CalyxJsonStoreSpec, CalyxJsonWalReadback, read_calyx_json_bytes, read_calyx_json_wal_write,
+        write_calyx_json_bytes,
+    },
 };
 use litd_hash::sha256_hex;
 use serde::{Deserialize, Serialize};
@@ -126,6 +129,28 @@ pub fn read_procgen_ledger(vault_dir: &Path) -> Result<ProcGenLedgerReadback, En
             .last()
             .map(|record| record.content_hash.clone()),
     })
+}
+
+/// Read the ledger row's committed bytes straight from the PHYSICAL Aster WAL
+/// segment on disk -- not the row-read API, not the tool's return value. The
+/// returned `sha256` is over the exact JSON payload replayed from the vault's
+/// `wal/` frame, so it is the deepest available proof that the Calyx Aster vault
+/// (down to its on-disk write-ahead log) is the ledger's single source of truth.
+/// Fails loud if the vault holds no procgen ledger row.
+pub fn read_procgen_ledger_wal(vault_dir: &Path) -> Result<CalyxJsonWalReadback, EngineError> {
+    let row = read_calyx_json_bytes(&ledger_spec(vault_dir))
+        .map_err(|error| persistence("ledger.wal_read", error))?
+        .ok_or_else(|| {
+            persistence(
+                "ledger.wal_read",
+                format!(
+                    "missing Calyx Aster procgen ledger row at {}",
+                    vault_dir.display()
+                ),
+            )
+        })?;
+    read_calyx_json_wal_write(vault_dir, row.seq)
+        .map_err(|error| persistence("ledger.wal_read", error))
 }
 
 fn load_or_create(vault_dir: &Path) -> Result<ProcGenLedger, EngineError> {

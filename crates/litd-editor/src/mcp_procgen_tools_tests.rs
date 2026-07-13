@@ -129,6 +129,39 @@ fn ledger_row_is_a_calyx_aster_vault_not_a_json_side_store() {
 }
 
 #[test]
+fn ledger_physical_wal_bytes_match_the_tool_reported_digest() {
+    // Deepest source-of-truth proof: replay the ledger straight out of the
+    // Aster vault's on-disk WAL segment (independent of both the tool return
+    // value AND the row-read API) and confirm those physical bytes hash to the
+    // same sha256 the tool reported, and that the write is a well-formed
+    // plain-column write (two Graph rows + one TimeIndex row).
+    let dir = temp_dir("wal");
+    let output = call_mcp_procgen_tool(GENERATE_MESH_TOOL, box_args(&dir)).unwrap();
+    let vault = dir.join("procgen-ledger.json");
+    let wal = read_procgen_ledger_wal(&vault).unwrap();
+    assert_eq!(wal.sha256, output.ledger_readback.sha256);
+    assert_eq!(wal.wal_row_count, 3);
+    assert_eq!(wal.graph_row_count, 2);
+    assert_eq!(wal.time_index_row_count, 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn reading_a_missing_ledger_wal_fails_loud() {
+    // Edge: no tool call has run, so the vault holds no procgen ledger row.
+    // The physical-WAL readback must fail loud, never invent an empty frame.
+    let dir = temp_dir("wal_missing");
+    let error = read_procgen_ledger_wal(&dir.join("procgen-ledger.json")).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("missing Calyx Aster procgen ledger row"),
+        "unexpected error: {error}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn reading_a_missing_ledger_row_fails_loud() {
     // Edge: no tool call has run, so the vault holds no procgen ledger row.
     // The readback must fail loud, never silently invent an empty ledger.
