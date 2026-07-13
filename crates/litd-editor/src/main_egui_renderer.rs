@@ -181,6 +181,9 @@ impl EguiEditorRenderer {
             present_mode: self.surface_info.present_mode.clone(),
             width: self.config.width,
             height: self.config.height,
+            // The editor renders at native resolution; no FSR upscale config.
+            internal_render_width: self.config.width,
+            internal_render_height: self.config.height,
             render_graph_passes: self.render_graph_passes(),
             clear_color: color_array(CLEAR_COLOR),
             budget: self.budget,

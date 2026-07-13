@@ -75,7 +75,9 @@ pub struct MinSpecUpscaleContract {
     pub frame_generation_required_for_min_spec: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+// Embeds `GraphicsQualitySettings`, which carries f32 upscale knobs (#1741) and is
+// therefore `PartialEq` but not `Eq`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlayerMinSpecProfile {
     pub target: PlayerMinSpecTarget,
     pub settings: GraphicsQualitySettings,

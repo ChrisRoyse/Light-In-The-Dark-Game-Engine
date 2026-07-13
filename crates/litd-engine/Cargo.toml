@@ -774,6 +774,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue1741_fsr_upscale_fsv"
+path = "examples/issue1741_fsr_upscale_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "shader_material_catalog_fsv"
 path = "examples/shader_material_catalog_fsv.rs"
 required-features = ["fsv"]

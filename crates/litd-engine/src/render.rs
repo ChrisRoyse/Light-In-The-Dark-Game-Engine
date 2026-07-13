@@ -44,6 +44,7 @@ pub mod text_shaping;
 pub mod two_d;
 mod two_d_image;
 pub mod ui;
+pub mod upscale;
 pub mod vfx;
 
 pub use surface_info::SurfaceRendererInfo;
@@ -119,6 +120,11 @@ pub struct RendererInfo {
     pub present_mode: String,
     pub width: u32,
     pub height: u32,
+    /// Internal (pre-upscale) render resolution. Equals the surface size for
+    /// renderers with no FSR upscale config; the produced-game runtime sets it from
+    /// `GraphicsQualitySettings::internal_render_dimensions` (#1741).
+    pub internal_render_width: u32,
+    pub internal_render_height: u32,
     pub render_graph_passes: u32,
     pub clear_color: [f64; 4],
     pub budget: FrameBudget,
@@ -215,6 +221,9 @@ impl ClearRenderer {
             present_mode: format!("{:?}", self.config.present_mode),
             width: self.config.width,
             height: self.config.height,
+            // ClearRenderer has no FSR upscale config; it renders at native.
+            internal_render_width: self.config.width,
+            internal_render_height: self.config.height,
             render_graph_passes: self.render_graph.pass_count() as u32,
             clear_color: color_array(self.render_graph.clear_pass().1),
             budget: self.budget,

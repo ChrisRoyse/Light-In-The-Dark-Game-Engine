@@ -16,8 +16,11 @@ use crate::{
     render::{
         FrameBudget,
         reference::{ReferenceSceneSettings, render_reference_scene_gpu},
+        upscale::UpscaleSettings,
     },
 };
+#[path = "performance_quality_upscale.rs"]
+mod performance_quality_upscale;
 
 pub const ISSUE1148_PERFORMANCE_SCHEMA: &str = "litd.engine.issue1148.performance_quality.v1";
 pub const ISSUE1148_PERFORMANCE_SLUG: &str = "issue1148_performance_quality";
@@ -105,7 +108,7 @@ pub struct WorkstationPerformanceTarget {
     pub policy: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct GraphicsQualitySettings {
     pub tier: GraphicsQualityTier,
     pub target_width: u32,
@@ -121,6 +124,9 @@ pub struct GraphicsQualitySettings {
     pub bloom_passes: u32,
     pub hzb_enabled: bool,
     pub post_process_enabled: bool,
+    /// FSR temporal upscale config (#1741, default ON per #928); the runtime reads
+    /// it via `internal_render_dimensions` (performance_quality_upscale.rs).
+    pub upscale: UpscaleSettings,
 }
 
 impl GraphicsQualitySettings {
@@ -142,6 +148,7 @@ impl GraphicsQualitySettings {
         {
             return invalid_quality("budget", "quality budgets must be positive");
         }
+        self.upscale.validate()?;
         Ok(())
     }
 
@@ -447,6 +454,7 @@ fn settings(args: SettingsArgs) -> GraphicsQualitySettings {
         bloom_passes,
         hzb_enabled: true,
         post_process_enabled: true,
+        upscale: UpscaleSettings::default(),
     }
 }
 

@@ -35,6 +35,13 @@ pub struct GameRuntimeRenderer {
     base_camera_distance: f32,
     camera_distance: f32,
     camera_yaw_degrees: f32,
+    /// Internal (pre-upscale) render resolution derived from the graphics config's
+    /// FSR upscale settings (#1741). When upscale is enabled and non-native this is
+    /// smaller than the surface; when disabled it equals the surface size. The live
+    /// frame graph does not yet host the reconstruction pass (no motion vectors from
+    /// the world renderer), so this is currently reported for state readback and is
+    /// the value a future offscreen render pass will render the world at.
+    internal_render_size: (u32, u32),
     // #1485 finding 5 (game-side residual): adapter report + surface-format/present-mode strings
     // change only on (re)configure, never per frame. Cache them so `info()` (called every frame,
     // folded into the FSV snapshot) never re-clones the adapter nor re-runs `format!("{:?}", …)`.
@@ -84,6 +91,23 @@ impl GameRuntimeRenderer {
         let budget = quality
             .map(|quality| quality.frame_budget())
             .unwrap_or_default();
+        // #1741: read the FSR upscale settings from the graphics config and derive
+        // the internal render resolution the world should render at. This is the
+        // real runtime consumer of `GraphicsQualitySettings::upscale`; a config with
+        // an invalid upscale knob fails loud here at construction rather than
+        // silently rendering at native. Absent a quality config, render native.
+        let internal_render_size = match quality {
+            Some(quality) => quality.internal_render_dimensions()?,
+            None => (config.width, config.height),
+        };
+        tracing::info!(
+            surface_width = config.width,
+            surface_height = config.height,
+            internal_render_width = internal_render_size.0,
+            internal_render_height = internal_render_size.1,
+            upscale_enabled = quality.map(|q| q.upscale.enabled).unwrap_or(false),
+            "runtime renderer upscale config"
+        );
         let surface_info = SurfaceRendererInfo::from_surface(&context, &config);
         Ok(Self {
             window,
@@ -98,6 +122,7 @@ impl GameRuntimeRenderer {
             camera_yaw_degrees: package_yaw(package),
             gpu_validation_each_frame,
             surface_info,
+            internal_render_size,
         })
     }
 
@@ -111,6 +136,10 @@ impl GameRuntimeRenderer {
             present_mode: self.surface_info.present_mode.clone(),
             width: self.config.width,
             height: self.config.height,
+            // #1741: the config-derived internal (pre-upscale) render resolution,
+            // surfaced into the persisted runtime state for FSV readback.
+            internal_render_width: self.internal_render_size.0,
+            internal_render_height: self.internal_render_size.1,
             render_graph_passes: self.world_renderer.render_graph_passes(),
             clear_color: color_array(CLEAR_COLOR),
             budget: self.budget,

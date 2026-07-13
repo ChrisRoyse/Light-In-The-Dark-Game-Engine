@@ -115,6 +115,7 @@ impl EngineError {
             Self::ShadowAtlasOverflow { .. } => "LITD-RENDER-SHADOW-ATLAS-OVERFLOW",
             Self::PostProcessInvalidConfig { .. } => "LITD-RENDER-POST-INVALID-CONFIG",
             Self::ScreenSpaceInvalidConfig { .. } => "LITD-RENDER-SCREEN-SPACE-INVALID-CONFIG",
+            Self::UpscaleInvalidConfig { .. } => "LITD-RENDER-UPSCALE-INVALID-CONFIG",
             Self::BatchingInvalidConfig { .. } => "LITD-RENDER-BATCHING-INVALID-CONFIG",
             Self::BatchingDrawLimitExceeded { .. } => "LITD-RENDER-BATCHING-DRAW-LIMIT",
             Self::ShaderInvalidConfig { .. } => "LITD-RENDER-SHADER-INVALID-CONFIG",

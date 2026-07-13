@@ -87,7 +87,9 @@ enum RunnerOutcome {
     Ran(Box<RuntimeHostFinalReport>),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+// `GraphicsQualitySettings` carries f32 upscale knobs (#1741), so it is `PartialEq`
+// but not `Eq`; this args struct follows suit.
+#[derive(Debug, Clone, PartialEq)]
 struct CliArgs {
     package_path: PathBuf,
     readback_path: Option<PathBuf>,

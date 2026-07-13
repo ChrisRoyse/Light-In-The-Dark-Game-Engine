@@ -1,4 +1,5 @@
-#[derive(Debug, Clone, PartialEq, Eq)]
+// `GraphicsQualitySettings` carries f32 upscale knobs (#1741): PartialEq, not Eq.
+#[derive(Debug, Clone, PartialEq)]
 pub struct RuntimeHostConfig {
     pub runtime_state_path: Option<PathBuf>,
     pub max_frames: Option<u64>,
