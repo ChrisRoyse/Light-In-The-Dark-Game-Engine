@@ -97,6 +97,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "asset_vault_verify_cache_fsv"
+path = "examples/asset_vault_verify_cache_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "authoring_dedup_governance_fsv"
 path = "examples/authoring_dedup_governance_fsv.rs"
 required-features = ["fsv"]

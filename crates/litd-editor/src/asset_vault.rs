@@ -10,6 +10,8 @@ use litd_engine::EngineError;
 mod manifest;
 #[path = "asset_vault_semantics.rs"]
 mod semantics;
+#[path = "asset_vault_verify_cache.rs"]
+mod verify_cache;
 
 #[cfg(test)]
 use manifest::is_verified_download_status;

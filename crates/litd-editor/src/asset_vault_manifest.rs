@@ -68,7 +68,14 @@ pub(super) fn load_manifest_records(
             field: "editor.asset_vault.manifest.root".to_string(),
             reason: format!("failed to canonicalize {}: {error}", vault_root.display()),
         })?;
+    // Phase A -- ALWAYS runs, cheap: parse every record and verify its file exists, is a regular
+    // file, and matches the manifested byte length + path consistency. This is O(records)
+    // metadata syscalls (no file CONTENT is read), so a missing or truncated fixture still ERRORs
+    // immediately and loudly. Each file's (relative_path, size, mtime) is collected to derive the
+    // content-addressed verification key.
     let mut records = Vec::new();
+    let mut lines = Vec::new();
+    let mut fingerprints = Vec::new();
     for (line_index, line) in text.lines().enumerate() {
         if line.trim().is_empty() {
             continue;
@@ -84,7 +91,13 @@ pub(super) fn load_manifest_records(
             }
         })?;
         let record = build_record(path, line_index + 1, raw, expected_record_type)?;
-        validate_record(path, line_index + 1, &vault_root, &record)?;
+        let modified = validate_record_metadata(path, line_index + 1, &vault_root, &record)?;
+        fingerprints.push(super::verify_cache::FileFingerprint {
+            relative_path: record.relative_path.clone(),
+            size: record.bytes_on_disk,
+            mtime_nanos: super::verify_cache::mtime_nanos(modified),
+        });
+        lines.push(line_index + 1);
         records.push(record);
     }
     if records.is_empty() {
@@ -92,6 +105,19 @@ pub(super) fn load_manifest_records(
             "manifest.records",
             format!("manifest has no nonblank records: {}", path.display()),
         );
+    }
+
+    // Phase B -- EXPENSIVE, cache-gated (#1763): the full per-file content sha256 sweep. It runs
+    // only when the derived key (manifest bytes + every file's size/mtime) has no matching receipt
+    // beside the vault. On a warm shared cache -- e.g. a fresh worktree reusing the primary
+    // checkout's receipt -- this is skipped entirely, turning a multi-gigabyte, 900s+ re-hash into
+    // a handful of metadata reads. On a miss it verifies content and records a receipt.
+    let plan = super::verify_cache::plan(&vault_root, path, text.as_bytes(), &fingerprints);
+    if plan.needs_full_hash() {
+        for (record, line) in records.iter().zip(&lines) {
+            verify_file_sha256(path, *line, record)?;
+        }
+        plan.record_success(records.len());
     }
     Ok(records)
 }
@@ -134,12 +160,16 @@ fn build_record(
     })
 }
 
-fn validate_record(
+/// Cheap, ALWAYS-run per-record checks: verified status, license, sha256 hex FORM (not content),
+/// relative-path safety, path consistency, file existence, regular-file kind, and byte length.
+/// Returns the file's mtime so the caller can fold it into the content-addressed verification key.
+/// The expensive file CONTENT sha256 sweep is a separate, cache-gated step (`verify_file_sha256`).
+fn validate_record_metadata(
     manifest_path: &Path,
     line: usize,
     vault_root: &Path,
     record: &AssetVaultRecord,
-) -> Result<(), EngineError> {
+) -> Result<Option<std::time::SystemTime>, EngineError> {
     if record.record_type == "download" && !is_verified_download_status(record.status.as_deref()) {
         return asset_vault_error(
             "manifest.status",
@@ -223,8 +253,7 @@ fn validate_record(
             ),
         );
     }
-    verify_file_sha256(manifest_path, line, record)?;
-    Ok(())
+    Ok(metadata.modified().ok())
 }
 
 fn verify_file_sha256(
