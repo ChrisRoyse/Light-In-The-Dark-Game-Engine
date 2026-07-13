@@ -338,6 +338,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue789_791_asset_gen_fsv"
+path = "examples/issue789_791_asset_gen_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue1123_calyx_editor_intelligence_fsv"
 path = "examples/issue1123_calyx_editor_intelligence_fsv.rs"
 required-features = ["fsv"]
