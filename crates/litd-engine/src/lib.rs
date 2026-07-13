@@ -69,6 +69,7 @@ pub mod live_world_forecast;
 pub mod math;
 pub mod nav;
 pub mod net_authority;
+pub mod object_runtime;
 pub mod performance_min_spec;
 pub mod performance_quality;
 pub mod physics;

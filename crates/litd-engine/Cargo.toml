@@ -446,6 +446,30 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue818_unit_data_runtime_fsv"
+path = "examples/issue818_unit_data_runtime_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue819_ability_system_runtime_fsv"
+path = "examples/issue819_ability_system_runtime_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue820_hero_system_runtime_fsv"
+path = "examples/issue820_hero_system_runtime_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue821_item_inventory_runtime_fsv"
+path = "examples/issue821_item_inventory_runtime_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue960_attributes_fsv"
 path = "examples/issue960_attributes_fsv.rs"
 required-features = ["fsv"]
