@@ -19,6 +19,8 @@ use self::mcp_project_tools_store::{
 
 #[path = "mcp_project_aster_store.rs"]
 mod mcp_project_aster_store;
+#[path = "mcp_project_tools_campaign.rs"]
+mod mcp_project_tools_campaign;
 #[path = "mcp_project_tools_competition.rs"]
 mod mcp_project_tools_competition;
 #[path = "mcp_project_tools_content_trust.rs"]
@@ -59,6 +61,11 @@ pub(crate) mod mcp_project_tools_validation;
 #[cfg(test)]
 pub(crate) use mcp_project_tools_validation::ensure_project_root_env_for_tests;
 
+pub use mcp_project_tools_campaign::{
+    AUTHOR_CAMPAIGN_CHAPTER_TOOL, AUTHOR_CAMPAIGN_TOOL, AuthorCampaignArgs,
+    AuthorCampaignChapterArgs, READ_CAMPAIGN_TOOL, ReadCampaignArgs,
+};
+use mcp_project_tools_campaign::{author_campaign, author_campaign_chapter, read_campaign_tool};
 use mcp_project_tools_competition::manage_leaderboards_reviews;
 
 #[path = "mcp_project_tools_args.rs"]
@@ -184,6 +191,9 @@ pub fn call_mcp_project_tool(
         CONTENT_TRUST_TOOL => run_content_trust_gate(route, arguments),
         READ_CONTENT_TRUST_TOOL => read_content_trust_gate(route, arguments),
         SERVER_BROWSER_TOOL => manage_server_browser(route, arguments),
+        AUTHOR_CAMPAIGN_TOOL => author_campaign(route, arguments),
+        AUTHOR_CAMPAIGN_CHAPTER_TOOL => author_campaign_chapter(route, arguments),
+        READ_CAMPAIGN_TOOL => read_campaign_tool(route, arguments),
         READ_PROJECT_TOOL => read_project(route, arguments),
         other => Err(invalid_mcp_project(
             "tool_name",

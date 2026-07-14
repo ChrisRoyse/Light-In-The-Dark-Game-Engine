@@ -18,6 +18,15 @@ use game_package_support::{
     validate_runtime_package_envelope, validate_token,
 };
 
+#[path = "game_campaign.rs"]
+mod game_campaign;
+pub use game_campaign::{
+    CAMPAIGN_WINNER_CAMPAIGN_SHARED, CAMPAIGN_WINNER_MAP_LOCAL, LITD_CAMPAIGN_MANIFEST_SCHEMA,
+    RuntimeCampaignBranch, RuntimeCampaignChapter, RuntimeCampaignHeroSlot,
+    RuntimeCampaignManifest, RuntimeCampaignSharedDatum, RuntimeCampaignSharedResolution,
+    RuntimeSharedObjectCategory, validate_campaign_manifest,
+};
+
 pub const LITD_RUNTIME_ID: &str = "litd.engine.runtime.v1";
 pub const LITD_LOCK_IN_POLICY: &str = "litd-runtime-only";
 pub const LITD_QUICK_SHARE_SCHEMA: &str = "litd.quick_share.playtest_package.v1";
@@ -82,6 +91,11 @@ pub struct RuntimePackageReadback {
     pub document_summary: RuntimePackageDocumentSummary,
     pub asset_count: usize,
     pub assets: Vec<RuntimePackageAssetRef>,
+    /// #853: present only for single-player campaign packages. When set, the game
+    /// runner validated the full multi-map campaign manifest (chapter refs, embedded
+    /// map fingerprints, flow edges, shared data, hero slots) at package validation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub campaign: Option<RuntimeCampaignManifest>,
     /// Manifest STRUCTURE + envelope fingerprint verified. This does NOT imply
     /// asset-byte integrity — see `asset_bytes_verified` (#1464).
     pub manifest_integrity_verified: bool,
@@ -130,6 +144,8 @@ struct RuntimePackageEnvelope {
     asset_count: usize,
     assets: Vec<RuntimePackageAssetRef>,
     manifest_fingerprint: String,
+    #[serde(default)]
+    campaign: Option<RuntimeCampaignManifest>,
 }
 
 impl RuntimePackageEndpoint {
@@ -243,6 +259,12 @@ pub fn inspect_runtime_locked_package_bytes(
         }
     })?;
     validate_runtime_package_envelope(&package, expected_runtime_id)?;
+    // #853: a campaign package fails LOUD at package validation for any invalid or
+    // missing chapter map reference, tampered embedded map, or corrupted campaign
+    // manifest fingerprint — never at play time.
+    if let Some(campaign) = &package.campaign {
+        validate_campaign_manifest(campaign, &package.document, &package.document_fingerprint)?;
+    }
     Ok(RuntimePackageReadback {
         schema: LITD_GAME_READBACK_SCHEMA.to_string(),
         package_path: path.display().to_string(),
@@ -262,6 +284,7 @@ pub fn inspect_runtime_locked_package_bytes(
         document_summary,
         asset_count: package.asset_count,
         assets: package.assets,
+        campaign: package.campaign,
         manifest_integrity_verified: true,
         runtime_lock_verified: true,
         playable_on_litd_runtime: true,

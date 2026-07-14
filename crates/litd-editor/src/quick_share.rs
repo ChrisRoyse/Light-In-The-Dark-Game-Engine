@@ -90,6 +90,7 @@ pub fn build_quick_share_package(
         asset_count: assets.len(),
         assets,
         manifest_fingerprint,
+        campaign: None,
     };
     validate_package(&package)?;
     let bytes = package_bytes(&package)?;

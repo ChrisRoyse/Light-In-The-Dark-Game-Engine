@@ -584,6 +584,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue853_campaign_editor_fsv"
+path = "examples/issue853_campaign_editor_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue854_test_in_editor_determinism_fsv"
 path = "examples/issue854_test_in_editor_determinism_fsv.rs"
 required-features = ["fsv"]

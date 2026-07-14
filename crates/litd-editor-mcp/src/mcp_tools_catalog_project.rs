@@ -103,6 +103,23 @@ pub(super) fn project_playtest_domain() -> McpToolDomainGroup {
                 "egui://editor.project/server_browser",
                 "litd.editor.project.read_project",
             ),
+            mut_tool(
+                "editor.project.author_campaign",
+                "Author a single-player campaign (metadata, shared object data, hero carry-over slots) and persist it to Calyx (#853)",
+                "egui://editor.project/author_campaign",
+                "litd.editor.project.read_campaign",
+            ),
+            mut_tool(
+                "editor.project.author_campaign_chapter",
+                "Insert or update a campaign chapter (map ref, unlock flow, branch-on-victory) and re-persist the campaign (#853)",
+                "egui://editor.project/author_campaign_chapter",
+                "litd.editor.project.read_campaign",
+            ),
+            read_tool(
+                "editor.project.read_campaign",
+                "Read the persisted campaign structure and write ledger from the Calyx Aster campaign vault (#853)",
+                "egui://editor.project/read_campaign",
+            ),
             read_tool(
                 "editor.project.read_content_trust",
                 "Read persisted shared-content trust ledger decisions from Aster",

@@ -4,8 +4,9 @@ use super::*;
 fn callable_registry_matches_domain_catalog() {
     let registry = default_mcp_tool_registry().unwrap();
     // 90 (post #812 evaluate_region_transitions) + the #862 no-code PBR authoring pair
-    // (author + read) in render_materials.
-    assert_eq!(registry.entries.len(), 92);
+    // (author + read) in render_materials (-> 92) + the #853 project_playtest campaign
+    // trio (author_campaign, author_campaign_chapter, read_campaign; -> 95, project 15 -> 18).
+    assert_eq!(registry.entries.len(), 95);
     assert!(registry.entry(PAINT_TILES_TOOL).is_ok());
     assert!(registry.entry(UNDO_TOOL).is_ok());
     assert!(registry.entry(READ_HARNESS_TOOL).is_ok());
@@ -33,7 +34,7 @@ fn callable_registry_matches_domain_catalog() {
     );
     assert_eq!(
         registry.domain_counts().get("project_playtest").copied(),
-        Some(15)
+        Some(18)
     );
 }
 

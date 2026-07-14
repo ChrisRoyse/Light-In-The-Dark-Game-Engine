@@ -3,7 +3,7 @@ use serde_json::Value;
 
 pub use litd_engine::game_package::{
     LITD_LOCK_IN_POLICY, LITD_LOWERED_DOCUMENT_SCHEMA,
-    LITD_QUICK_SHARE_SCHEMA as QUICK_SHARE_SCHEMA, LITD_RUNTIME_ID,
+    LITD_QUICK_SHARE_SCHEMA as QUICK_SHARE_SCHEMA, LITD_RUNTIME_ID, RuntimeCampaignManifest,
 };
 
 pub const QUICK_SHARE_LEDGER_SCHEMA: &str = "litd.quick_share.ledger.v1";
@@ -71,6 +71,10 @@ pub struct QuickSharePackage {
     pub asset_count: usize,
     pub assets: Vec<QuickShareAssetRef>,
     pub manifest_fingerprint: String,
+    /// #853: present only for single-player campaign packages; carries the full
+    /// multi-map campaign manifest that `litd-game` validates at package validation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub campaign: Option<RuntimeCampaignManifest>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
