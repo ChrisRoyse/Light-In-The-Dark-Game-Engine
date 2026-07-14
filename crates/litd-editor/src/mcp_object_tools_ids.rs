@@ -28,3 +28,13 @@ pub const READ_LOWERED_ITEM_TOOL: &str = "litd.editor.objects.read_lowered_item"
 pub const LOWER_SHOP_TOOL: &str = "litd.editor.objects.lower_shop";
 /// Re-read a lowered commerce TOML artifact from disk and verify its content fingerprint.
 pub const READ_LOWERED_SHOP_TOOL: &str = "litd.editor.objects.read_lowered_shop";
+/// #825: lower the whole authored tech tree (graph-validated) through the #829 valve.
+pub const LOWER_TECH_REQUIREMENTS_TOOL: &str = "litd.editor.objects.lower_tech_requirements";
+/// Re-read a lowered tech-tree TOML artifact from disk and verify its content fingerprint.
+pub const READ_LOWERED_TECH_REQUIREMENTS_TOOL: &str =
+    "litd.editor.objects.read_lowered_tech_requirements";
+/// #827: lower the singleton gameplay-constants record through the #829 valve.
+pub const LOWER_GAMEPLAY_CONSTANTS_TOOL: &str = "litd.editor.objects.lower_gameplay_constants";
+/// Re-read a lowered gameplay-constants TOML artifact from disk and verify its content fingerprint.
+pub const READ_LOWERED_GAMEPLAY_CONSTANTS_TOOL: &str =
+    "litd.editor.objects.read_lowered_gameplay_constants";

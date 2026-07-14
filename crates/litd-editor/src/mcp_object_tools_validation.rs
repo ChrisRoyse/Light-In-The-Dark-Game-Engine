@@ -19,9 +19,20 @@ use crate::object_editor::{
     ITEM_BONUS_MANA_MAX, ITEM_CHARGES_MAX, ITEM_CLASSES, ITEM_DROP_ON_DEATH, ITEM_INTERVAL_MAX,
     ITEM_INVENTORY_FLAGS, ITEM_PICKUP_RANGE_MAX, ITEM_STOCK_MAX, SHOP_INTERVAL_MAX, SHOP_STOCK_MAX,
 };
+// #825 tech-tree + #827 gameplay-constants canonical range sets: the SAME bounds the lowering-time
+// validators (`object_editor_tech_fields`, `object_editor_constants_fields`) check against.
+use crate::object_editor::{
+    CONVERSION_RATE_MAX, CYCLE_LEN_MAX, CYCLE_LEN_MIN, DROP_RATE_PCT_MAX, FOOD_CAP_MAX,
+    HERO_LEVEL_MAX, REVIVE_GOLD_MAX, REVIVE_SECS_MAX, TECH_MAX_EQUIVALENTS, TECH_MAX_REQUIRES,
+    TECH_TIER_MAX, XP_GAIN_BASE_MAX, XP_GAIN_PCT_MAX,
+};
 
 #[path = "mcp_object_tools_validation_lists.rs"]
 mod lists;
+// #825/#827 numeric-list + float persist validators live in a child module so this file stays
+// under the 500-line ratchet; they read the SAME canonical ranges the lowering validator uses.
+#[path = "mcp_object_tools_validation_ranges.rs"]
+mod ranges;
 #[path = "mcp_object_tools_validation_values.rs"]
 mod values;
 
@@ -30,6 +41,7 @@ use lists::{
     validate_ability_list, validate_enum_value, validate_flag_list, validate_id_list,
     validate_learnable_list, validate_model_path, validate_u32_list, validate_u32_range,
 };
+use ranges::{validate_bounded_id_list, validate_f64_range, validate_monotonic_u32_list};
 
 const MAX_IDENTIFIER_LEN: usize = 128;
 const MAX_PROPERTY_KEY_LEN: usize = 128;
@@ -308,6 +320,38 @@ fn validate_known_property_value(field: &str, key: &str, value: &str) -> Result<
         "shop.stock_max" => validate_u32_range(field, key, value, 0, SHOP_STOCK_MAX),
         "shop.buy_enabled" | "shop.sell_enabled" => values::validate_bool_value(field, key, value),
         "drop.entries" => values::validate_drop_entries_value(field, key, value),
+        // #825 tech records: reject out-of-band tier / malformed prerequisite lists at persist
+        // time against the SAME bounds the lowering-time graph validator uses. Cross-record
+        // dangling/cycle checks are inherently a lowering-time (whole-graph) concern.
+        "tech.tier" => validate_u32_range(field, key, value, 0, TECH_TIER_MAX),
+        "tech.requires" => validate_bounded_id_list(field, key, value, TECH_MAX_REQUIRES),
+        "tech.equivalents" => validate_bounded_id_list(field, key, value, TECH_MAX_EQUIVALENTS),
+        // #827 gameplay constants: reject out-of-band numerics/floats at persist time against
+        // the SAME documented ranges the lowering-time validator uses (single source of truth).
+        // NOTE: `hero.revive_time_per_level_secs` is validated by the #820 hero arm above at the
+        // identical 0..=REVIVE_SECS_MAX (100_000) bound, so it is not repeated here (a duplicate
+        // literal arm would be unreachable).
+        "xp.level_thresholds" => validate_monotonic_u32_list(field, key, value),
+        "xp.gain_base" => validate_u32_range(field, key, value, 0, XP_GAIN_BASE_MAX),
+        "xp.gain_per_level_pct" => validate_u32_range(field, key, value, 0, XP_GAIN_PCT_MAX),
+        "cycle.day_length_secs" | "cycle.night_length_secs" => {
+            validate_u32_range(field, key, value, CYCLE_LEN_MIN, CYCLE_LEN_MAX)
+        }
+        "hero.revive_time_base_secs" => validate_u32_range(field, key, value, 0, REVIVE_SECS_MAX),
+        "hero.revive_gold_per_level" => validate_u32_range(field, key, value, 0, REVIVE_GOLD_MAX),
+        "hero.str_to_hp"
+        | "hero.str_to_hp_regen"
+        | "hero.agi_to_armor"
+        | "hero.agi_to_attack_speed_pct"
+        | "hero.int_to_mana"
+        | "hero.int_to_mana_regen" => validate_f64_range(field, key, value, CONVERSION_RATE_MAX),
+        "item.drop_rate_pct" | "item.drop_rate_max_pct" => {
+            validate_f64_range(field, key, value, DROP_RATE_PCT_MAX)
+        }
+        "upkeep.no_upkeep_food_cap"
+        | "upkeep.low_upkeep_food_cap"
+        | "upkeep.high_upkeep_food_max" => validate_u32_range(field, key, value, 0, FOOD_CAP_MAX),
+        "misc.max_hero_level" => validate_u32_range(field, key, value, 1, HERO_LEVEL_MAX),
         _ => Ok(()),
     }
 }

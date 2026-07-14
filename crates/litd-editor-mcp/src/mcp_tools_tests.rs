@@ -33,23 +33,25 @@ fn default_toolset_covers_mcp_child_domains() {
     // #821/#822 added FOUR more object_game_data readback tools --
     // editor.objects.lower_item + editor.objects.read_lowered_item (#821 item lowering valve)
     // and editor.objects.lower_shop + editor.objects.read_lowered_shop (#822 recipe/shop/
-    // drop-table commerce lowering valve) -- taking tool_count 107 -> 111 and
-    // readback 31 -> 35 (mutating unchanged at 76). Derived from the registry at the final
-    // rebase: base 107 total / 76 mutating / 31 readback + 4 readback = 111 / 76 / 35.
-    assert_eq!(report.tool_count, 111);
+    // drop-table commerce lowering valve) -- taking tool_count 107 -> 111 and readback 31 -> 35.
+    // #825/#827 added FOUR more object_game_data readback tools (lower_tech_requirements,
+    // read_lowered_tech_requirements, lower_gameplay_constants, read_lowered_gameplay_constants)
+    // -- taking tool_count 111 -> 115 and readback 35 -> 39 (mutating unchanged at 76). Derived
+    // from the registry at the final rebase: base 111 / 76 / 35 + 4 readback = 115 / 76 / 39.
+    assert_eq!(report.tool_count, 115);
     assert_eq!(report.mutating_tool_count, 76);
-    assert_eq!(report.readback_tool_count, 35);
+    assert_eq!(report.readback_tool_count, 39);
     assert_eq!(report.fsv_tool_count, 5);
     assert_eq!(
         report.child_issues,
         vec![918, 919, 920, 921, 922, 923, 924, 925, 1467, 926, 927, 1178]
     );
     assert_eq!(report.shared_capability_coverage_count, 9);
-    assert_eq!(report.local_only_count, 111);
-    assert_eq!(report.structured_result_count, 111);
+    assert_eq!(report.local_only_count, 115);
+    assert_eq!(report.structured_result_count, 115);
     assert_eq!(report.lowering_guarded_mutation_count, 76);
     assert_eq!(report.ward_guarded_mutation_count, 76);
-    assert_eq!(report.ledger_audited_count, 111);
+    assert_eq!(report.ledger_audited_count, 115);
 }
 
 #[test]

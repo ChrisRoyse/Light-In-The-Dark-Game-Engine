@@ -7,4 +7,4 @@
 # EngineError is one public 130-variant enum. Rust cannot split one enum across modules; changing
 # its shape would break the public API and hundreds of exhaustive variant call sites. The count
 # grows by exactly the variants a new subsystem adds (here +15 for the #1482 procgen taxonomy).
-crates/litd-engine/src/error.rs	532
+crates/litd-engine/src/error.rs	535

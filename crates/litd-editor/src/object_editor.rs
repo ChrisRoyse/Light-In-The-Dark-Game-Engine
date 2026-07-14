@@ -48,6 +48,16 @@ mod shop_fields;
 mod unit_fields;
 #[path = "object_editor_validation.rs"]
 mod validation;
+// #825 tech-tree requirement records + #827 gameplay constants, each a typed field-set module
+// paired with a #829-valve lowering module, mirroring the #818 unit split above.
+#[path = "object_editor_constants_fields.rs"]
+mod constants_fields;
+#[path = "object_editor_constants_lowering.rs"]
+mod constants_lowering;
+#[path = "object_editor_tech_fields.rs"]
+mod tech_fields;
+#[path = "object_editor_tech_lowering.rs"]
+mod tech_lowering;
 
 // #1466: data model + version constants live in `document`; validation/property/lowering helpers
 // live in `validation`. Re-export the data model so every existing `object_editor::ObjectEditor*`
@@ -81,6 +91,29 @@ pub use shop_fields::{
     SHOP_INTERVAL_MAX, SHOP_MAX_STOCK_ITEMS, SHOP_STOCK_MAX, ShopRecord,
 };
 use validation::*;
+// Re-export the tech + constants field/lowering surfaces so callers reach them at
+// `crate::object_editor::*` exactly like the unit surface.
+pub use constants_fields::{
+    CONVERSION_RATE_MAX, CYCLE_LEN_MAX, CYCLE_LEN_MIN, DROP_RATE_PCT_MAX, FOOD_CAP_MAX,
+    GAMEPLAY_CONSTANT_PROPERTY_KEYS, HERO_LEVEL_MAX, LoweredGameplayConstants, REVIVE_GOLD_MAX,
+    REVIVE_SECS_MAX, XP_GAIN_BASE_MAX, XP_GAIN_PCT_MAX, XP_MAX_LEVELS, XP_THRESHOLD_MAX,
+    gameplay_constants_base_properties,
+};
+pub use constants_lowering::{
+    ObjectEditorConstantsReadback, ObjectEditorLoweredConstantsDocument,
+    ObjectEditorLoweredConstantsToml, lower_constants_from_document,
+    lower_constants_from_document_path, read_lowered_constants_toml, verify_lowered_constants_toml,
+    write_lowered_constants_toml,
+};
+pub use tech_fields::{
+    LoweredTechTree, TECH_MAX_EQUIVALENTS, TECH_MAX_REQUIRES, TECH_PROPERTY_KEYS, TECH_TIER_MAX,
+    TechRequirementRecord,
+};
+pub use tech_lowering::{
+    ObjectEditorLoweredTechDocument, ObjectEditorLoweredTechToml, ObjectEditorTechReadback,
+    lower_tech_from_document, lower_tech_from_document_path, read_lowered_tech_toml,
+    verify_lowered_tech_toml, write_lowered_tech_toml,
+};
 
 pub fn issue732_base_document() -> EditorDocument {
     let mut document = EditorDocument::new(

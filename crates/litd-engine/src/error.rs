@@ -352,6 +352,9 @@ pub enum EngineError {
     #[error("scene graph parent cycle: setting {parent} as parent of {child} would create a loop")]
     SceneParentCycle { child: String, parent: String },
 
+    #[error("object requirement graph has a cycle: {cycle}")]
+    ObjectRequirementCycle { cycle: String },
+
     #[error("reflection type {type_name} is already registered")]
     ReflectionDuplicateType { type_name: String },
 

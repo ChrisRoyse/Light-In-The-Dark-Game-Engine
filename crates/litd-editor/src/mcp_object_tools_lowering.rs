@@ -6,12 +6,15 @@ use litd_engine::EngineError;
 use serde_json::{Value, json};
 
 use super::{
-    LOWER_ABILITY_TOOL, LOWER_HERO_TOOL, LOWER_ITEM_TOOL, LOWER_SHOP_TOOL, LOWER_UNIT_TOOL,
-    LowerAbilityArgs, LowerHeroArgs, LowerItemArgs, LowerShopArgs, LowerUnitArgs, McpDomainTool,
-    McpObjectToolCallOutput, READ_LOWERED_ABILITY_TOOL, READ_LOWERED_HERO_TOOL,
-    READ_LOWERED_ITEM_TOOL, READ_LOWERED_SHOP_TOOL, READ_LOWERED_UNIT_TOOL, ReadLoweredAbilityArgs,
-    ReadLoweredHeroArgs, ReadLoweredItemArgs, ReadLoweredShopArgs, ReadLoweredUnitArgs, output,
-    parse_args, validate_path, validate_single_line,
+    LOWER_ABILITY_TOOL, LOWER_GAMEPLAY_CONSTANTS_TOOL, LOWER_HERO_TOOL, LOWER_ITEM_TOOL,
+    LOWER_SHOP_TOOL, LOWER_TECH_REQUIREMENTS_TOOL, LOWER_UNIT_TOOL, LowerAbilityArgs,
+    LowerGameplayConstantsArgs, LowerHeroArgs, LowerItemArgs, LowerShopArgs,
+    LowerTechRequirementsArgs, LowerUnitArgs, McpDomainTool, McpObjectToolCallOutput,
+    READ_LOWERED_ABILITY_TOOL, READ_LOWERED_GAMEPLAY_CONSTANTS_TOOL, READ_LOWERED_HERO_TOOL,
+    READ_LOWERED_ITEM_TOOL, READ_LOWERED_SHOP_TOOL, READ_LOWERED_TECH_REQUIREMENTS_TOOL,
+    READ_LOWERED_UNIT_TOOL, ReadLoweredAbilityArgs, ReadLoweredGameplayConstantsArgs,
+    ReadLoweredHeroArgs, ReadLoweredItemArgs, ReadLoweredShopArgs, ReadLoweredTechRequirementsArgs,
+    ReadLoweredUnitArgs, output, parse_args, validate_path, validate_single_line,
 };
 
 fn confine_artifact(path: &std::path::Path) -> Result<(), EngineError> {
@@ -327,6 +330,127 @@ pub(super) fn read_lowered_shop(
                 "commerce": toml_readback.document.commerce,
                 "validation": toml_readback.document.validation,
                 "provenance": toml_readback.document.provenance,
+            }
+        }),
+        None,
+        None,
+    ))
+}
+
+pub(super) fn lower_tech_requirements(
+    route: McpDomainTool,
+    arguments: Value,
+) -> Result<McpObjectToolCallOutput, EngineError> {
+    let args: LowerTechRequirementsArgs = parse_args(LOWER_TECH_REQUIREMENTS_TOOL, arguments)?;
+    validate_path("document_path", &args.document_path)?;
+    validate_path("artifact_path", &args.artifact_path)?;
+    confine_artifact(&args.artifact_path)?;
+    let lowered = crate::object_editor::lower_tech_from_document_path(&args.document_path)?;
+    let readback = crate::object_editor::write_lowered_tech_toml(&args.artifact_path, &lowered)?;
+    Ok(output(
+        route,
+        "Calyx Aster object document -> #829 lowering valve -> graph-validated litd/data tech-tree TOML re-read from disk",
+        json!({
+            "lowered_artifact": {
+                "artifact_path": readback.path,
+                "fingerprint": readback.fingerprint,
+                "sha256": readback.sha256,
+                "bytes": readback.bytes,
+                "tech_tree": readback.document.tech_tree,
+                "validation": readback.document.validation,
+                "provenance": readback.document.provenance,
+            }
+        }),
+        None,
+        None,
+    ))
+}
+
+pub(super) fn read_lowered_tech_requirements(
+    route: McpDomainTool,
+    arguments: Value,
+) -> Result<McpObjectToolCallOutput, EngineError> {
+    let args: ReadLoweredTechRequirementsArgs =
+        parse_args(READ_LOWERED_TECH_REQUIREMENTS_TOOL, arguments)?;
+    validate_path("artifact_path", &args.artifact_path)?;
+    validate_single_line("expected_fingerprint", &args.expected_fingerprint)?;
+    let readback = crate::object_editor::read_lowered_tech_toml(
+        &args.artifact_path,
+        &args.expected_fingerprint,
+    )?;
+    Ok(output(
+        route,
+        "graph-validated litd/data tech-tree TOML artifact re-read from disk + fingerprint verified",
+        json!({
+            "lowered_artifact": {
+                "artifact_path": readback.path,
+                "fingerprint": readback.fingerprint,
+                "sha256": readback.sha256,
+                "bytes": readback.bytes,
+                "tech_tree": readback.document.tech_tree,
+                "validation": readback.document.validation,
+                "provenance": readback.document.provenance,
+            }
+        }),
+        None,
+        None,
+    ))
+}
+
+pub(super) fn lower_gameplay_constants(
+    route: McpDomainTool,
+    arguments: Value,
+) -> Result<McpObjectToolCallOutput, EngineError> {
+    let args: LowerGameplayConstantsArgs = parse_args(LOWER_GAMEPLAY_CONSTANTS_TOOL, arguments)?;
+    validate_path("document_path", &args.document_path)?;
+    validate_path("artifact_path", &args.artifact_path)?;
+    confine_artifact(&args.artifact_path)?;
+    let lowered = crate::object_editor::lower_constants_from_document_path(&args.document_path)?;
+    let readback =
+        crate::object_editor::write_lowered_constants_toml(&args.artifact_path, &lowered)?;
+    Ok(output(
+        route,
+        "Calyx Aster object document -> #829 lowering valve -> fingerprinted litd/data gameplay-constants TOML re-read from disk",
+        json!({
+            "lowered_artifact": {
+                "artifact_path": readback.path,
+                "fingerprint": readback.fingerprint,
+                "sha256": readback.sha256,
+                "bytes": readback.bytes,
+                "constants": readback.document.constants,
+                "validation": readback.document.validation,
+                "provenance": readback.document.provenance,
+            }
+        }),
+        None,
+        None,
+    ))
+}
+
+pub(super) fn read_lowered_gameplay_constants(
+    route: McpDomainTool,
+    arguments: Value,
+) -> Result<McpObjectToolCallOutput, EngineError> {
+    let args: ReadLoweredGameplayConstantsArgs =
+        parse_args(READ_LOWERED_GAMEPLAY_CONSTANTS_TOOL, arguments)?;
+    validate_path("artifact_path", &args.artifact_path)?;
+    validate_single_line("expected_fingerprint", &args.expected_fingerprint)?;
+    let readback = crate::object_editor::read_lowered_constants_toml(
+        &args.artifact_path,
+        &args.expected_fingerprint,
+    )?;
+    Ok(output(
+        route,
+        "fingerprinted litd/data gameplay-constants TOML artifact re-read from disk + fingerprint verified",
+        json!({
+            "lowered_artifact": {
+                "artifact_path": readback.path,
+                "fingerprint": readback.fingerprint,
+                "sha256": readback.sha256,
+                "bytes": readback.bytes,
+                "constants": readback.document.constants,
+                "validation": readback.document.validation,
+                "provenance": readback.document.provenance,
             }
         }),
         None,

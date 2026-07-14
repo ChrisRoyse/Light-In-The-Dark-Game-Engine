@@ -179,3 +179,29 @@ pub struct ReadLoweredShopArgs {
     pub artifact_path: PathBuf,
     pub expected_fingerprint: String,
 }
+
+/// #825: lower the whole authored tech tree (every `Tech` object) through the #829 valve.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LowerTechRequirementsArgs {
+    pub document_path: PathBuf,
+    pub artifact_path: PathBuf,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReadLoweredTechRequirementsArgs {
+    pub artifact_path: PathBuf,
+    pub expected_fingerprint: String,
+}
+
+/// #827: lower the singleton `GameplayConstant` record through the #829 valve.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LowerGameplayConstantsArgs {
+    pub document_path: PathBuf,
+    pub artifact_path: PathBuf,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReadLoweredGameplayConstantsArgs {
+    pub artifact_path: PathBuf,
+    pub expected_fingerprint: String,
+}

@@ -236,6 +236,9 @@ impl EngineError {
             Self::SceneParentCycle { .. } => {
                 "Choose a parent that is not the child itself or one of the child's descendants."
             }
+            Self::ObjectRequirementCycle { .. } => {
+                "Break the requirement cycle named in the error: a tech cannot transitively require itself."
+            }
             Self::ReflectionDuplicateType { .. } => {
                 "Register each reflected type once with a stable fully-qualified type name."
             }

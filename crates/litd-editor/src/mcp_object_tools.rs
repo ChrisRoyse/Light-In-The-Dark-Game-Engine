@@ -1,9 +1,6 @@
 //! Real object/game-data MCP tool dispatch over the shared editor document layer.
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    path::Path,
-};
+use std::{collections::BTreeMap, path::Path};
 
 use litd_engine::{EngineError, math::Transform};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -11,7 +8,7 @@ use serde_json::{Value, json};
 
 use crate::{
     history::{EditorDocument, EditorObject},
-    mcp_tools::{McpDomainTool, default_mcp_domain_toolset_manifest},
+    mcp_tools::McpDomainTool,
 };
 
 use self::mcp_object_tools_store::{
@@ -19,10 +16,13 @@ use self::mcp_object_tools_store::{
     load_mcp_object_document_for_mutation, write_mcp_object_document, write_mcp_object_tool_ledger,
 };
 
+#[path = "mcp_object_tools_dispatch.rs"]
+mod mcp_object_tools_dispatch;
 #[path = "mcp_object_tools_ids.rs"]
 mod mcp_object_tools_ids;
 #[path = "mcp_object_tools_lowering.rs"]
 mod mcp_object_tools_lowering;
+use mcp_object_tools_lowering as lowering;
 #[path = "mcp_object_tools_store.rs"]
 pub(crate) mod mcp_object_tools_store;
 #[path = "mcp_object_tools_types.rs"]
@@ -30,10 +30,13 @@ mod mcp_object_tools_types;
 #[path = "mcp_object_tools_validation.rs"]
 mod mcp_object_tools_validation;
 
+use mcp_object_tools_dispatch::{object_route, validate_affected_object_ids};
 pub use mcp_object_tools_ids::{
-    APPLY_OBJECT_DELTA_TOOL, COPY_BASE_OBJECT_TOOL, LOWER_ABILITY_TOOL, LOWER_HERO_TOOL,
-    LOWER_ITEM_TOOL, LOWER_SHOP_TOOL, LOWER_UNIT_TOOL, READ_LOWERED_ABILITY_TOOL,
-    READ_LOWERED_HERO_TOOL, READ_LOWERED_ITEM_TOOL, READ_LOWERED_SHOP_TOOL, READ_LOWERED_UNIT_TOOL,
+    APPLY_OBJECT_DELTA_TOOL, COPY_BASE_OBJECT_TOOL, LOWER_ABILITY_TOOL,
+    LOWER_GAMEPLAY_CONSTANTS_TOOL, LOWER_HERO_TOOL, LOWER_ITEM_TOOL, LOWER_SHOP_TOOL,
+    LOWER_TECH_REQUIREMENTS_TOOL, LOWER_UNIT_TOOL, READ_LOWERED_ABILITY_TOOL,
+    READ_LOWERED_GAMEPLAY_CONSTANTS_TOOL, READ_LOWERED_HERO_TOOL, READ_LOWERED_ITEM_TOOL,
+    READ_LOWERED_SHOP_TOOL, READ_LOWERED_TECH_REQUIREMENTS_TOOL, READ_LOWERED_UNIT_TOOL,
     READ_OBJECT_DATA_TOOL, UPSERT_GAMEPLAY_TABLES_TOOL,
 };
 pub use mcp_object_tools_store::{
@@ -42,9 +45,11 @@ pub use mcp_object_tools_store::{
 };
 pub use mcp_object_tools_types::{
     ApplyObjectDeltaArgs, CopyBaseObjectArgs, GameplayTable, GameplayTableRow, LowerAbilityArgs,
-    LowerHeroArgs, LowerItemArgs, LowerShopArgs, LowerUnitArgs, ObjectBaseTemplate, ObjectDataKind,
-    ObjectPropertyDelta, ReadLoweredAbilityArgs, ReadLoweredHeroArgs, ReadLoweredItemArgs,
-    ReadLoweredShopArgs, ReadLoweredUnitArgs, ReadObjectDataArgs, UpsertGameplayTablesArgs,
+    LowerGameplayConstantsArgs, LowerHeroArgs, LowerItemArgs, LowerShopArgs,
+    LowerTechRequirementsArgs, LowerUnitArgs, ObjectBaseTemplate, ObjectDataKind,
+    ObjectPropertyDelta, ReadLoweredAbilityArgs, ReadLoweredGameplayConstantsArgs,
+    ReadLoweredHeroArgs, ReadLoweredItemArgs, ReadLoweredShopArgs, ReadLoweredTechRequirementsArgs,
+    ReadLoweredUnitArgs, ReadObjectDataArgs, UpsertGameplayTablesArgs,
 };
 pub use mcp_object_tools_validation::sample_issue919_document;
 use mcp_object_tools_validation::{
@@ -72,18 +77,24 @@ pub fn call_mcp_object_tool(
         APPLY_OBJECT_DELTA_TOOL => apply_object_delta(route, arguments),
         UPSERT_GAMEPLAY_TABLES_TOOL => upsert_gameplay_tables(route, arguments),
         READ_OBJECT_DATA_TOOL => read_object_data(route, arguments),
-        LOWER_UNIT_TOOL => mcp_object_tools_lowering::lower_unit(route, arguments),
-        READ_LOWERED_UNIT_TOOL => mcp_object_tools_lowering::read_lowered_unit(route, arguments),
-        LOWER_ABILITY_TOOL => mcp_object_tools_lowering::lower_ability(route, arguments),
-        READ_LOWERED_ABILITY_TOOL => {
-            mcp_object_tools_lowering::read_lowered_ability(route, arguments)
+        LOWER_UNIT_TOOL => lowering::lower_unit(route, arguments),
+        READ_LOWERED_UNIT_TOOL => lowering::read_lowered_unit(route, arguments),
+        LOWER_ABILITY_TOOL => lowering::lower_ability(route, arguments),
+        READ_LOWERED_ABILITY_TOOL => lowering::read_lowered_ability(route, arguments),
+        LOWER_HERO_TOOL => lowering::lower_hero(route, arguments),
+        READ_LOWERED_HERO_TOOL => lowering::read_lowered_hero(route, arguments),
+        LOWER_ITEM_TOOL => lowering::lower_item(route, arguments),
+        READ_LOWERED_ITEM_TOOL => lowering::read_lowered_item(route, arguments),
+        LOWER_SHOP_TOOL => lowering::lower_shop(route, arguments),
+        READ_LOWERED_SHOP_TOOL => lowering::read_lowered_shop(route, arguments),
+        LOWER_TECH_REQUIREMENTS_TOOL => lowering::lower_tech_requirements(route, arguments),
+        READ_LOWERED_TECH_REQUIREMENTS_TOOL => {
+            lowering::read_lowered_tech_requirements(route, arguments)
         }
-        LOWER_HERO_TOOL => mcp_object_tools_lowering::lower_hero(route, arguments),
-        READ_LOWERED_HERO_TOOL => mcp_object_tools_lowering::read_lowered_hero(route, arguments),
-        LOWER_ITEM_TOOL => mcp_object_tools_lowering::lower_item(route, arguments),
-        READ_LOWERED_ITEM_TOOL => mcp_object_tools_lowering::read_lowered_item(route, arguments),
-        LOWER_SHOP_TOOL => mcp_object_tools_lowering::lower_shop(route, arguments),
-        READ_LOWERED_SHOP_TOOL => mcp_object_tools_lowering::read_lowered_shop(route, arguments),
+        LOWER_GAMEPLAY_CONSTANTS_TOOL => lowering::lower_gameplay_constants(route, arguments),
+        READ_LOWERED_GAMEPLAY_CONSTANTS_TOOL => {
+            lowering::read_lowered_gameplay_constants(route, arguments)
+        }
         other => Err(invalid_mcp_object(
             "tool_name",
             format!("{other} is not a registered object/game-data MCP tool"),
@@ -388,25 +399,6 @@ fn object_record(
     })
 }
 
-fn object_route(tool_name: &str) -> Result<McpDomainTool, EngineError> {
-    let manifest = default_mcp_domain_toolset_manifest()?;
-    let domain = manifest
-        .domains
-        .into_iter()
-        .find(|domain| domain.domain_id == "object_game_data")
-        .ok_or_else(|| invalid_mcp_object("domain", "missing object_game_data domain"))?;
-    domain
-        .tools
-        .into_iter()
-        .find(|tool| tool.tool_name == tool_name)
-        .ok_or_else(|| {
-            invalid_mcp_object(
-                "tool_name",
-                format!("{tool_name} is not registered in object_game_data"),
-            )
-        })
-}
-
 fn validate_mutating_route(route: &McpDomainTool) -> Result<(), EngineError> {
     if !route.mutates_state
         || !route.requires_lowering
@@ -439,26 +431,6 @@ fn validate_mutation_paths(document_path: &Path, ledger_path: &Path) -> Result<(
 fn validate_path(field: &str, path: &Path) -> Result<(), EngineError> {
     if path.as_os_str().is_empty() {
         return Err(invalid_mcp_object(field, "path must be non-empty"));
-    }
-    Ok(())
-}
-
-fn validate_affected_object_ids(ids: &[String]) -> Result<(), EngineError> {
-    if ids.is_empty() {
-        return Err(invalid_mcp_object(
-            "affected_object_ids",
-            "at least one affected object id is required",
-        ));
-    }
-    let mut unique = BTreeSet::new();
-    for id in ids {
-        validate_single_line("affected_object_ids", id)?;
-        if !unique.insert(id.as_str()) {
-            return Err(invalid_mcp_object(
-                "affected_object_ids",
-                format!("duplicate affected object id {id}"),
-            ));
-        }
     }
     Ok(())
 }

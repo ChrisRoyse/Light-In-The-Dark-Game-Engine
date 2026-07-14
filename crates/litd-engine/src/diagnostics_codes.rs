@@ -85,6 +85,7 @@ impl EngineError {
             Self::SceneDuplicateNode { .. } => "LITD-SCENE-DUPLICATE-NODE",
             Self::SceneNodeMissing { .. } => "LITD-SCENE-NODE-MISSING",
             Self::SceneParentCycle { .. } => "LITD-SCENE-PARENT-CYCLE",
+            Self::ObjectRequirementCycle { .. } => "LITD-OBJECT-REQUIREMENT-CYCLE",
             Self::ReflectionDuplicateType { .. } => "LITD-REFLECT-DUPLICATE-TYPE",
             Self::SerializationFailed { .. } => "LITD-REFLECT-SERIALIZATION-FAILED",
             Self::SerializedTypeMismatch { .. } => "LITD-REFLECT-TYPE-MISMATCH",

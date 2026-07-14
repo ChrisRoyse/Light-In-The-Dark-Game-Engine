@@ -452,6 +452,18 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "editor_issue825_tech_requirements_fsv"
+path = "examples/editor_issue825_tech_requirements_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "editor_issue827_gameplay_constants_fsv"
+path = "examples/editor_issue827_gameplay_constants_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "editor_terrain_heightmap_fsv"
 path = "examples/editor_terrain_heightmap_fsv.rs"
 required-features = ["fsv"]

@@ -1,8 +1,8 @@
 //! Object and gameplay-data MCP catalog entries (#802/#933/#972; #818/#829 unit lowering;
 //! #819 ability lowering; #820 hero lowering; #821 item lowering;
-//! #822 recipe/shop/drop-table commerce lowering). Split out of
-//! `mcp_tools_catalog` to keep that file under the 500-line ratchet (the same domain-split
-//! pattern as `mcp_tools_catalog_trigger_runtime`).
+//! #822 recipe/shop/drop-table commerce lowering; #825 tech-tree lowering;
+//! #827 gameplay-constants lowering). Split out of `mcp_tools_catalog` to keep that file under
+//! the 500-line ratchet (the same domain-split pattern as `mcp_tools_catalog_trigger_runtime`).
 
 use super::super::{
     McpToolDomainGroup,
@@ -107,6 +107,26 @@ pub(super) fn object_game_data_domain() -> McpToolDomainGroup {
                 "editor.objects.read_lowered_shop",
                 "Re-read a lowered commerce TOML artifact from disk and verify its content fingerprint (#822)",
                 "egui://editor.objects/read_lowered_shop",
+            ),
+            read_tool(
+                "editor.objects.lower_tech_requirements",
+                "Lower the authored tech tree through the #829 valve to a graph-validated, fingerprinted litd/data TOML (dangling refs and requirement cycles fail loud)",
+                "egui://editor.objects/lower_tech_requirements",
+            ),
+            read_tool(
+                "editor.objects.read_lowered_tech_requirements",
+                "Re-read a lowered tech-tree TOML artifact from disk and verify its content fingerprint",
+                "egui://editor.objects/read_lowered_tech_requirements",
+            ),
+            read_tool(
+                "editor.objects.lower_gameplay_constants",
+                "Lower the singleton gameplay-constants record through the #829 valve to the full resolved, fingerprinted litd/data TOML",
+                "egui://editor.objects/lower_gameplay_constants",
+            ),
+            read_tool(
+                "editor.objects.read_lowered_gameplay_constants",
+                "Re-read a lowered gameplay-constants TOML artifact from disk and verify its content fingerprint",
+                "egui://editor.objects/read_lowered_gameplay_constants",
             ),
         ],
     })
