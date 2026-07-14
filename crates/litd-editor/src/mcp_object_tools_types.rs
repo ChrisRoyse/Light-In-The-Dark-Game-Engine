@@ -119,3 +119,29 @@ pub struct ReadLoweredUnitArgs {
     pub artifact_path: PathBuf,
     pub expected_fingerprint: String,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LowerAbilityArgs {
+    pub document_path: PathBuf,
+    pub artifact_path: PathBuf,
+    pub object_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReadLoweredAbilityArgs {
+    pub artifact_path: PathBuf,
+    pub expected_fingerprint: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LowerHeroArgs {
+    pub document_path: PathBuf,
+    pub artifact_path: PathBuf,
+    pub object_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReadLoweredHeroArgs {
+    pub artifact_path: PathBuf,
+    pub expected_fingerprint: String,
+}

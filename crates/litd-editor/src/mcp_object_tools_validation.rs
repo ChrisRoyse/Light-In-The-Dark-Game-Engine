@@ -7,7 +7,10 @@ use crate::history::{EditorDocument, EditorObject};
 // lowering-time validator (`object_editor_unit_fields`) checks against, re-exported through
 // `object_editor`. Referencing them here (never re-listing them) keeps persist-time and
 // lowering-time validation from drifting apart.
-use crate::object_editor::{WC3_ARMOR_TYPES, WC3_ATTACK_TYPES, WC3_MOVE_TYPES, WC3_TARGET_FLAGS};
+use crate::object_editor::{
+    ABILITY_KINDS, ABILITY_TARGET_TYPES, HERO_FLAGS, HERO_PRIMARY_ATTRS, WC3_ARMOR_TYPES,
+    WC3_ATTACK_TYPES, WC3_MOVE_TYPES, WC3_TARGET_FLAGS,
+};
 
 use super::{GameplayTable, ObjectBaseTemplate, ObjectPropertyDelta, invalid_mcp_object};
 
@@ -222,8 +225,103 @@ fn validate_known_property_value(field: &str, key: &str, value: &str) -> Result<
         "combat.armor_type" => validate_enum_value(field, key, value, WC3_ARMOR_TYPES),
         "movement.type" => validate_enum_value(field, key, value, WC3_MOVE_TYPES),
         "combat.targets_allowed" => validate_flag_list(field, key, value, WC3_TARGET_FLAGS),
+        // #819 ability field set: reject out-of-band enums/flags/ranges at persist time against
+        // the SAME canonical sets the lowering-time validator uses (single source of truth), so a
+        // bogus ability can never reach the Aster vault and only fail later at lowering.
+        "ability.kind" => validate_enum_value(field, key, value, ABILITY_KINDS),
+        "ability.targeting" => validate_enum_value(field, key, value, ABILITY_TARGET_TYPES),
+        "ability.targets_allowed" => validate_flag_list(field, key, value, WC3_TARGET_FLAGS),
+        "ability.mana_cost" => validate_u32_range(field, key, value, 0, 1_000_000),
+        "ability.cooldown_ms" | "ability.duration_ms" => {
+            validate_u32_range(field, key, value, 0, 600_000)
+        }
+        "ability.cast_range" | "ability.area_of_effect" => {
+            validate_u32_range(field, key, value, 0, 100_000)
+        }
+        "ability.levels" => validate_u32_range(field, key, value, 1, 100),
+        "ability.scaling.base_damage"
+        | "ability.scaling.mana_cost"
+        | "ability.scaling.duration_ms"
+        | "ability.scaling.area_of_effect" => validate_u32_list(field, key, value, 0, 1_000_000),
+        "ability.effects" | "ability.requirements" => validate_id_list(field, key, value),
+        // #820 hero field set: same single-source-of-truth persist-time rejection.
+        "hero.primary_attribute" => validate_enum_value(field, key, value, HERO_PRIMARY_ATTRS),
+        "hero.flags" => validate_flag_list(field, key, value, HERO_FLAGS),
+        "hero.str_base" | "hero.agi_base" | "hero.int_base" => {
+            validate_u32_range(field, key, value, 0, 1_000)
+        }
+        "hero.str_gain_milli"
+        | "hero.agi_gain_milli"
+        | "hero.int_gain_milli"
+        | "hero.revive_base_time_secs"
+        | "hero.revive_time_per_level_secs" => validate_u32_range(field, key, value, 0, 100_000),
+        "hero.revive_base_cost_gold" | "hero.revive_cost_per_level_gold" => {
+            validate_u32_range(field, key, value, 0, 1_000_000)
+        }
+        "hero.learnable" => validate_learnable_list(field, key, value),
         _ => Ok(()),
     }
+}
+
+fn validate_u32_list(
+    field: &str,
+    key: &str,
+    value: &str,
+    min: u32,
+    max: u32,
+) -> Result<(), EngineError> {
+    for token in value
+        .split([',', '|'])
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+    {
+        validate_u32_range(field, key, token, min, max)?;
+    }
+    Ok(())
+}
+
+fn validate_id_list(field: &str, key: &str, value: &str) -> Result<(), EngineError> {
+    let ids = value
+        .split([',', '|'])
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .collect::<Vec<_>>();
+    let mut seen = BTreeSet::new();
+    for id in ids {
+        validate_identifier(key, id)?;
+        if !seen.insert(id) {
+            return Err(invalid_mcp_object(
+                format!("{field}.{key}"),
+                format!("duplicate id {id}"),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn validate_learnable_list(field: &str, key: &str, value: &str) -> Result<(), EngineError> {
+    let mut seen = BTreeSet::new();
+    for token in value
+        .split([',', '|'])
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+    {
+        let (ability_id, level) = token.split_once('@').ok_or_else(|| {
+            invalid_mcp_object(
+                format!("{field}.{key}"),
+                format!("slot {token} must be <ability_id>@<level>"),
+            )
+        })?;
+        validate_identifier(key, ability_id.trim())?;
+        validate_u32_range(field, key, level.trim(), 1, 100)?;
+        if !seen.insert(ability_id.trim().to_string()) {
+            return Err(invalid_mcp_object(
+                format!("{field}.{key}"),
+                format!("duplicate learnable ability {}", ability_id.trim()),
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn validate_enum_value(

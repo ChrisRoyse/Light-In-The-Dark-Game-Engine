@@ -147,6 +147,26 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "Re-read a lowered unit TOML artifact from disk and verify its content fingerprint",
                     "egui://editor.objects/read_lowered_unit",
                 ),
+                read_tool(
+                    "editor.objects.lower_ability",
+                    "Lower a persisted ability (#819) through the #829 valve to a fingerprinted litd/data TOML artifact",
+                    "egui://editor.objects/lower_ability",
+                ),
+                read_tool(
+                    "editor.objects.read_lowered_ability",
+                    "Re-read a lowered ability TOML artifact from disk and verify its content fingerprint",
+                    "egui://editor.objects/read_lowered_ability",
+                ),
+                read_tool(
+                    "editor.objects.lower_hero",
+                    "Lower a persisted hero (#820) through the #829 valve to a fingerprinted litd/data TOML artifact",
+                    "egui://editor.objects/lower_hero",
+                ),
+                read_tool(
+                    "editor.objects.read_lowered_hero",
+                    "Re-read a lowered hero TOML artifact from disk and verify its content fingerprint",
+                    "egui://editor.objects/read_lowered_hero",
+                ),
             ],
         }),
         mcp_tools_catalog_trigger_runtime::trigger_runtime_domain(),

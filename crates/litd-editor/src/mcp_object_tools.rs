@@ -33,9 +33,10 @@ pub use mcp_object_tools_store::{
     read_mcp_object_tool_ledger, validate_mcp_object_tool_ledger,
 };
 pub use mcp_object_tools_types::{
-    ApplyObjectDeltaArgs, CopyBaseObjectArgs, GameplayTable, GameplayTableRow, LowerUnitArgs,
-    ObjectBaseTemplate, ObjectDataKind, ObjectPropertyDelta, ReadLoweredUnitArgs,
-    ReadObjectDataArgs, UpsertGameplayTablesArgs,
+    ApplyObjectDeltaArgs, CopyBaseObjectArgs, GameplayTable, GameplayTableRow, LowerAbilityArgs,
+    LowerHeroArgs, LowerUnitArgs, ObjectBaseTemplate, ObjectDataKind, ObjectPropertyDelta,
+    ReadLoweredAbilityArgs, ReadLoweredHeroArgs, ReadLoweredUnitArgs, ReadObjectDataArgs,
+    UpsertGameplayTablesArgs,
 };
 pub use mcp_object_tools_validation::sample_issue919_document;
 use mcp_object_tools_validation::{
@@ -52,6 +53,14 @@ pub const READ_OBJECT_DATA_TOOL: &str = "litd.editor.objects.read_object_data";
 pub const LOWER_UNIT_TOOL: &str = "litd.editor.objects.lower_unit";
 /// Re-read a lowered unit TOML artifact from disk and verify its content fingerprint.
 pub const READ_LOWERED_UNIT_TOOL: &str = "litd.editor.objects.read_lowered_unit";
+/// #819 ability lowering valve: lower a persisted ability to a fingerprinted litd/data TOML.
+pub const LOWER_ABILITY_TOOL: &str = "litd.editor.objects.lower_ability";
+/// Re-read a lowered ability TOML artifact from disk and verify its content fingerprint.
+pub const READ_LOWERED_ABILITY_TOOL: &str = "litd.editor.objects.read_lowered_ability";
+/// #820 hero lowering valve: lower a persisted hero to a fingerprinted litd/data TOML.
+pub const LOWER_HERO_TOOL: &str = "litd.editor.objects.lower_hero";
+/// Re-read a lowered hero TOML artifact from disk and verify its content fingerprint.
+pub const READ_LOWERED_HERO_TOOL: &str = "litd.editor.objects.read_lowered_hero";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpObjectToolCallOutput {
@@ -75,6 +84,12 @@ pub fn call_mcp_object_tool(
         READ_OBJECT_DATA_TOOL => read_object_data(route, arguments),
         LOWER_UNIT_TOOL => mcp_object_tools_lowering::lower_unit(route, arguments),
         READ_LOWERED_UNIT_TOOL => mcp_object_tools_lowering::read_lowered_unit(route, arguments),
+        LOWER_ABILITY_TOOL => mcp_object_tools_lowering::lower_ability(route, arguments),
+        READ_LOWERED_ABILITY_TOOL => {
+            mcp_object_tools_lowering::read_lowered_ability(route, arguments)
+        }
+        LOWER_HERO_TOOL => mcp_object_tools_lowering::lower_hero(route, arguments),
+        READ_LOWERED_HERO_TOOL => mcp_object_tools_lowering::read_lowered_hero(route, arguments),
         other => Err(invalid_mcp_object(
             "tool_name",
             format!("{other} is not a registered object/game-data MCP tool"),

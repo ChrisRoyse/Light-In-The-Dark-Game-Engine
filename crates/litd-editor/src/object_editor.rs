@@ -22,8 +22,18 @@ use crate::{
     },
 };
 
+#[path = "object_editor_ability.rs"]
+mod ability;
+#[path = "object_editor_ability_fields.rs"]
+mod ability_fields;
 #[path = "object_editor_document.rs"]
 mod document;
+#[path = "object_editor_field_helpers.rs"]
+mod field_helpers;
+#[path = "object_editor_hero.rs"]
+mod hero;
+#[path = "object_editor_hero_fields.rs"]
+mod hero_fields;
 #[path = "object_editor_unit_fields.rs"]
 mod unit_fields;
 #[path = "object_editor_validation.rs"]
@@ -33,7 +43,15 @@ mod validation;
 // live in `validation`. Re-export the data model so every existing `object_editor::ObjectEditor*`
 // path is unchanged; bring the crate-private helpers into scope so the public API below calls them
 // by name exactly as before.
+pub use ability::*;
+pub use ability_fields::{
+    ABILITY_KINDS, ABILITY_PROPERTY_KEYS, ABILITY_TARGET_TYPES, AbilityFields, AbilityScaling,
+};
 pub use document::*;
+pub use hero::*;
+pub use hero_fields::{
+    HERO_FLAGS, HERO_PRIMARY_ATTRS, HERO_PROPERTY_KEYS, HeroFields, HeroLearnableSlot,
+};
 use validation::*;
 
 pub fn issue732_base_document() -> EditorDocument {

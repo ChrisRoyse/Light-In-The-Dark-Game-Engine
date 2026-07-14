@@ -314,7 +314,9 @@ fn sample_ability_base_json() -> serde_json::Value {
 fn sample_ability_properties() -> BTreeMap<String, String> {
     BTreeMap::from([
         ("ability.mana_cost".to_string(), "75".to_string()),
-        ("ability.targeting".to_string(), "unit_enemy".to_string()),
+        // #819 constrains ability.targeting to the canonical set (self/unit/point/none); use a
+        // valid member so persist-time validation accepts this fixture's storm-bolt base.
+        ("ability.targeting".to_string(), "unit".to_string()),
         ("effect.stun_seconds".to_string(), "2.0".to_string()),
     ])
 }
