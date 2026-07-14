@@ -7,6 +7,9 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::{
+    material_editor_mcp::{
+        AUTHOR_PBR_MATERIAL_TOOL, READ_PBR_MATERIAL_TOOL, call_mcp_material_tool,
+    },
     mcp_agent_tools::{
         AUTHOR_AGENT_TOOL, BIND_AGENT_TOOL, READ_AGENTS_TOOL, SET_PROMPT_MODEL_TOOL,
         SET_WARD_ENVELOPE_TOOL, call_mcp_agent_tool,
@@ -114,6 +117,13 @@ pub fn dispatch_mcp_tool_call(
     if tool_name == AUTHOR_RACE_TOOL {
         return serialize_dispatch(call_mcp_content_tool(tool_name, arguments)?);
     }
+    // The #862/#915 no-code PBR material authoring pair sits in the render_materials domain (it is a
+    // parallel PBR path to engine.render.set_pbr_material) but has its own handler that authors the
+    // canonical material through the real Calyx put_content vault, so it is routed before the generic
+    // render fan-out that would otherwise hand it to call_mcp_render_tool.
+    if tool_name == AUTHOR_PBR_MATERIAL_TOOL || tool_name == READ_PBR_MATERIAL_TOOL {
+        return serialize_dispatch(call_mcp_material_tool(tool_name, arguments)?);
+    }
     match entry.domain_id.as_str() {
         "terrain_world" => serialize_dispatch(call_mcp_world_tool(tool_name, arguments)?),
         "object_game_data" => serialize_dispatch(call_mcp_object_tool(tool_name, arguments)?),
@@ -216,6 +226,8 @@ pub fn implemented_mcp_tool_names() -> Vec<String> {
         ATTACH_EFFECT_TOOL,
         READ_VFX_TOOL,
         SET_PBR_MATERIAL_TOOL,
+        AUTHOR_PBR_MATERIAL_TOOL,
+        READ_PBR_MATERIAL_TOOL,
         SET_LIGHTING_ANIMATION_POST_TOOL,
         COMPOSE_SCENE_TOOL,
         SET_SHADER_GALLERY_TOOL,

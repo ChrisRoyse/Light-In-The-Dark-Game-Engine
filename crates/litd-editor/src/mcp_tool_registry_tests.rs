@@ -3,10 +3,26 @@ use super::*;
 #[test]
 fn callable_registry_matches_domain_catalog() {
     let registry = default_mcp_tool_registry().unwrap();
-    assert_eq!(registry.entries.len(), 90);
+    // 90 (post #812 evaluate_region_transitions) + the #862 no-code PBR authoring pair
+    // (author + read) in render_materials.
+    assert_eq!(registry.entries.len(), 92);
     assert!(registry.entry(PAINT_TILES_TOOL).is_ok());
     assert!(registry.entry(UNDO_TOOL).is_ok());
     assert!(registry.entry(READ_HARNESS_TOOL).is_ok());
+    // The #862 material tools land in the render_materials domain alongside the parallel
+    // engine.render.set_pbr_material scene-binding path.
+    assert_eq!(
+        registry.entry(AUTHOR_PBR_MATERIAL_TOOL).unwrap().domain_id,
+        "render_materials"
+    );
+    assert_eq!(
+        registry.entry(READ_PBR_MATERIAL_TOOL).unwrap().domain_id,
+        "render_materials"
+    );
+    assert_eq!(
+        registry.entry(SET_PBR_MATERIAL_TOOL).unwrap().domain_id,
+        "render_materials"
+    );
     assert_eq!(
         registry.domain_counts().get("terrain_world").copied(),
         Some(6)
@@ -19,6 +35,27 @@ fn callable_registry_matches_domain_catalog() {
         registry.domain_counts().get("project_playtest").copied(),
         Some(15)
     );
+}
+
+#[test]
+fn dispatch_routes_material_tool_to_material_handler_not_render() {
+    let registry = default_mcp_tool_registry().unwrap();
+    // Malformed args make the material handler's arg parse fail loud. The error FIELD proves the
+    // call reached call_mcp_material_tool (editor.material_editor_mcp.*) and not the generic render
+    // fan-out (editor.mcp_render_tools.*), so this verifies dispatch routing for a tool that shares
+    // the render_materials domain with engine.render.set_pbr_material.
+    let error = dispatch_mcp_tool_call(
+        &registry,
+        AUTHOR_PBR_MATERIAL_TOOL,
+        Value::Object(Default::default()),
+    )
+    .unwrap_err();
+    match error {
+        EngineError::MaterialCatalogInvalidConfig { field, .. } => {
+            assert_eq!(field, "editor.material_editor_mcp.arguments");
+        }
+        other => panic!("expected material handler error, got {other:?}"),
+    }
 }
 
 #[test]

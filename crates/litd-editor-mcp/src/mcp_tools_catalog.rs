@@ -295,10 +295,16 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
             domain_id: "render_materials",
             title: "Custom Rust renderer, material, animation, and scene tools",
             child_issue: 923,
-            source_issues: &[872, 1085, 1098, 1104],
-            capability_namespaces: &["engine.render"],
+            source_issues: &[872, 1085, 1098, 1104, 862, 915],
+            // engine.render is the runtime scene-binding path; editor.material (#862/#915) is the
+            // no-code PBR authoring path that persists through the real Calyx put_content vault and
+            // lowers to a fingerprinted preview uniform. Both live in this domain and cross-reference
+            // each other: engine.render.set_pbr_material binds a material into an MCP render state for
+            // scene composition, while editor.material.author_pbr_material authors the canonical
+            // material record itself (see the tool titles below and mcp_render_tools.rs).
+            capability_namespaces: &["engine.render", "editor.material"],
             gui_surface: "egui://editor.render",
-            mcp_prefixes: &["litd.engine.render"],
+            mcp_prefixes: &["litd.engine.render", "litd.editor.material"],
             default_readback_tool_name: "litd.engine.render.read_render",
             readme_refs: &[
                 "docs/readme/ED06-material-assets.png",
@@ -353,6 +359,21 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "engine.render.read_render",
                     "Read render materials, lights, shaders, primitives, sprites, animation assignments, batches, and budgets",
                     "egui://editor.render/read_render",
+                ),
+                // No-code PBR material editor (#862/#915). Parallel to engine.render.set_pbr_material
+                // above: that tool binds a material into MCP render state for scene composition; this
+                // tool authors the canonical material record through the real Calyx put_content path
+                // and lowers it to a fingerprinted GPU preview uniform.
+                mut_tool(
+                    "editor.material.author_pbr_material",
+                    "Author a PBR material through the real Calyx put_content path and lower it to a preview uniform (see engine.render.set_pbr_material for scene binding)",
+                    "egui://editor.render/author_pbr_material",
+                    "litd.editor.material.read_pbr_material",
+                ),
+                read_tool(
+                    "editor.material.read_pbr_material",
+                    "Read a persisted PBR material record back from the Calyx content vault",
+                    "egui://editor.render/read_pbr_material",
                 ),
             ],
         }),

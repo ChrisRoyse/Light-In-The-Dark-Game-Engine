@@ -34,6 +34,7 @@ mod calyx_content_a37_multi_anchor;
 mod calyx_content_assay;
 pub mod calyx_content_backfill;
 mod calyx_content_measurement;
+pub mod calyx_content_measurement_absent;
 mod calyx_content_measurement_exec;
 mod calyx_content_measurement_panel;
 pub mod calyx_content_runtime;

@@ -14,7 +14,8 @@ autoexamples = false
 [features]
 # Enables the FSV example binaries (one-shot verification programs). Off by default so
 # `cargo test` skips them; run with `cargo run --features fsv --example <name>`.
-fsv = []
+# Forwards to litd-engine/fsv so material-preview FSV examples can naga-validate WGSL (#862).
+fsv = ["litd-engine/fsv"]
 
 [[bin]]
 name = "litd-editor"
@@ -603,6 +604,12 @@ harness = false
 [[example]]
 name = "issue860_no_code_agent_authoring_fsv"
 path = "examples/issue860_no_code_agent_authoring_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue862_pbr_material_editor_fsv"
+path = "examples/issue862_pbr_material_editor_fsv.rs"
 required-features = ["fsv"]
 harness = false
 

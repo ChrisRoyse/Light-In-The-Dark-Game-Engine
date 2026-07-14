@@ -13,21 +13,24 @@ fn default_toolset_covers_mcp_child_domains() {
     assert_eq!(report.domain_count, 12);
     // #1455 added the object_game_data domain tool editor.rpg.author_race (88 -> 89, mutating
     // 69 -> 70). #812 added the terrain_world readback tool
-    // editor.world.evaluate_region_transitions (89 -> 90, readback 19 -> 20).
-    assert_eq!(report.tool_count, 90);
-    assert_eq!(report.mutating_tool_count, 70);
-    assert_eq!(report.readback_tool_count, 20);
+    // editor.world.evaluate_region_transitions (89 -> 90, readback 19 -> 20). #862 added the
+    // render_materials no-code PBR authoring pair editor.material.author_pbr_material (mutating)
+    // + editor.material.read_pbr_material (readback) (90 -> 92, mutating 70 -> 71,
+    // readback 20 -> 21).
+    assert_eq!(report.tool_count, 92);
+    assert_eq!(report.mutating_tool_count, 71);
+    assert_eq!(report.readback_tool_count, 21);
     assert_eq!(report.fsv_tool_count, 5);
     assert_eq!(
         report.child_issues,
         vec![918, 919, 920, 921, 922, 923, 924, 925, 1467, 926, 927, 1178]
     );
     assert_eq!(report.shared_capability_coverage_count, 9);
-    assert_eq!(report.local_only_count, 90);
-    assert_eq!(report.structured_result_count, 90);
-    assert_eq!(report.lowering_guarded_mutation_count, 70);
-    assert_eq!(report.ward_guarded_mutation_count, 70);
-    assert_eq!(report.ledger_audited_count, 90);
+    assert_eq!(report.local_only_count, 92);
+    assert_eq!(report.structured_result_count, 92);
+    assert_eq!(report.lowering_guarded_mutation_count, 71);
+    assert_eq!(report.ward_guarded_mutation_count, 71);
+    assert_eq!(report.ledger_audited_count, 92);
 }
 
 #[test]
@@ -46,7 +49,7 @@ fn mutations_have_matching_readback_tools() {
         .collect::<Vec<_>>();
     assert_eq!(
         mutating_tools.len(),
-        70,
+        71,
         "mutating tool set must be non-vacuous"
     );
 

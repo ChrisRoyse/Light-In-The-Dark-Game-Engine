@@ -19,6 +19,9 @@ pub mod gpu_driven;
 pub mod gpu_driven_cpu;
 pub mod lighting;
 pub mod material;
+pub mod material_preview;
+#[cfg(feature = "fsv")]
+pub mod material_preview_fsv;
 pub mod morphing;
 // Broad-phase screen-space occlusion grid used by `batching::build_batch_plan` to
 // replace the old O(instances x occluders) linear scan (#1524 item 2).
