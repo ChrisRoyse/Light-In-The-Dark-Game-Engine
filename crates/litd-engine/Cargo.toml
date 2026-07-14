@@ -438,6 +438,30 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue808_water_boundary_environment_fsv"
+path = "examples/issue808_water_boundary_environment_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue814_lighting_day_night_fsv"
+path = "examples/issue814_lighting_day_night_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue815_weather_global_fog_fsv"
+path = "examples/issue815_weather_global_fog_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue816_minimap_loading_preview_fsv"
+path = "examples/issue816_minimap_loading_preview_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue1457_grounding_honesty_fsv"
 path = "examples/issue1457_grounding_honesty_fsv.rs"
 required-features = ["fsv"]

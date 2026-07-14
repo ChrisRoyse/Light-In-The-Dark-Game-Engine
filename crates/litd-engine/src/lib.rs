@@ -99,6 +99,7 @@ pub mod what_if_preview;
 pub mod world_authoring;
 pub mod world_destructibles;
 pub mod world_destructibles_sim;
+pub mod world_environment;
 pub mod world_scatter;
 
 pub mod fsv_artifacts;
