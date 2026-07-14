@@ -165,6 +165,9 @@ mod fsv_quality_harness_tests;
 #[cfg(test)]
 mod game_package_tests;
 #[cfg(test)]
+#[path = "game_runtime/game_runtime_tests.rs"]
+mod game_runtime_tests;
+#[cfg(test)]
 mod gpu_context_tests;
 #[cfg(test)]
 mod live_world_forecast_tests;

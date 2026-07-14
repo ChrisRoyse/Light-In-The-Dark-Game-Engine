@@ -916,3 +916,9 @@ name = "issue810_destructibles_fsv"
 path = "examples/issue810_destructibles_fsv.rs"
 required-features = ["fsv"]
 harness = false
+
+[[example]]
+name = "match_structure_core_fsv"
+path = "examples/match_structure_core_fsv.rs"
+required-features = ["fsv"]
+harness = false
