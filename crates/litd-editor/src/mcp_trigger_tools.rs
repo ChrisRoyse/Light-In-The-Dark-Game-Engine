@@ -30,14 +30,20 @@ pub use mcp_trigger_tools_store::{
     read_mcp_trigger_tool_ledger, validate_mcp_trigger_state, validate_mcp_trigger_tool_ledger,
 };
 pub use mcp_trigger_tools_types::{
-    EcaGraph, EcaNode, ImportSoundArgs, PreviewSoundArgs, ReadSoundEditorArgs,
-    ReadTriggerRuntimeArgs, RuntimeCue, RuntimeCueKind, TriggerValueType, TriggerVariable,
-    TriggerVariableScope, UpsertEcaGraphArgs, UpsertRuntimeCueArgs, UpsertSoundVariableArgs,
-    UpsertVariableArgs, WasmEscape,
+    CrossRefObjectKind, CrossRefQuery, EcaGraph, EcaNode, ImportSoundArgs, PreviewSoundArgs,
+    QueryCrossRefArgs, ReadSoundEditorArgs, ReadTriggerRuntimeArgs, RuntimeCue, RuntimeCueKind,
+    SetTriggerOrganizationArgs, TriggerValueType, TriggerVariable, TriggerVariableScope,
+    UpsertEcaGraphArgs, UpsertRuntimeCueArgs, UpsertSoundVariableArgs, UpsertVariableArgs,
+    WasmEscape,
 };
+pub(crate) use mcp_trigger_tools_validation::validate_trigger_variable;
 use mcp_trigger_tools_validation::{
-    validate_eca_graph, validate_request_identity, validate_runtime_cue, validate_trigger_variable,
+    validate_eca_graph, validate_request_identity, validate_runtime_cue,
 };
+
+#[path = "mcp_trigger_tools_organization.rs"]
+mod mcp_trigger_tools_organization;
+use mcp_trigger_tools_organization::{query_cross_ref, set_trigger_organization};
 
 pub const UPSERT_VARIABLE_TOOL: &str = "litd.editor.triggers.upsert_variable";
 pub const UPSERT_ECA_GRAPH_TOOL: &str = "litd.editor.triggers.upsert_eca_graph";
@@ -47,6 +53,8 @@ pub const UPSERT_SOUND_VARIABLE_TOOL: &str = "litd.editor.runtime.upsert_sound_v
 pub const PREVIEW_SOUND_TOOL: &str = "litd.editor.runtime.preview_sound";
 pub const READ_TRIGGER_RUNTIME_TOOL: &str = "litd.editor.triggers.read_trigger_runtime";
 pub const READ_SOUND_EDITOR_TOOL: &str = "litd.editor.runtime.read_sound_editor";
+pub const SET_TRIGGER_ORGANIZATION_TOOL: &str = "litd.editor.triggers.set_trigger_organization";
+pub const QUERY_CROSS_REF_TOOL: &str = "litd.editor.triggers.query_cross_ref";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpTriggerToolCallOutput {
@@ -76,6 +84,8 @@ pub fn call_mcp_trigger_tool(
         PREVIEW_SOUND_TOOL => mcp_trigger_tools_sound::preview_sound(route, arguments),
         READ_TRIGGER_RUNTIME_TOOL => read_trigger_runtime(route, arguments),
         READ_SOUND_EDITOR_TOOL => mcp_trigger_tools_sound::read_sound_editor(route, arguments),
+        SET_TRIGGER_ORGANIZATION_TOOL => set_trigger_organization(route, arguments),
+        QUERY_CROSS_REF_TOOL => query_cross_ref(route, arguments),
         other => Err(invalid_mcp_trigger(
             "tool_name",
             format!("{other} is not a registered trigger/runtime MCP tool"),

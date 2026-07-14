@@ -59,6 +59,8 @@ mod main_editor_moderation;
 mod main_editor_object_editor;
 #[path = "main_editor_object_manager.rs"]
 mod main_editor_object_manager;
+#[path = "main_editor_object_manager_crossref.rs"]
+mod main_editor_object_manager_crossref;
 #[path = "main_editor_panels.rs"]
 mod main_editor_panels;
 #[cfg(test)]

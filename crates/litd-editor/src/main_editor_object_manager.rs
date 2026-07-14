@@ -2,6 +2,9 @@ use egui::RichText;
 use litd_editor::object_manager::{ObjectManagerEntry, find_references, search_entries};
 
 use super::main_editor_frame::panel_width;
+use super::main_editor_object_manager_crossref::{
+    ObjectManagerCrossRef, cross_ref_kind_label, object_manager_cross_ref,
+};
 use super::*;
 
 impl EditorShellRuntime {
@@ -107,6 +110,85 @@ impl EditorShellRuntime {
             format!("Orphans: {}", index.orphan_ids.join(","))
         };
         ui.label(RichText::new(orphan_text).size(10.0).color(TEXT_DIM));
+        // #835 / #736: trigger cross-reference for the selected entry, recomputed
+        // from the project's trigger graphs (no side index; #1348). A trigger row
+        // lists the objects it points at; an object row lists the triggers that
+        // point at it. All computation lives in the data-provider layer.
+        let selected_kind = index
+            .entries
+            .iter()
+            .find(|entry| entry.id == self.object_manager_selected_id)
+            .map(|entry| entry.kind.clone())
+            .unwrap_or_default();
+        self.object_manager_cross_ref_section(ui, &selected_kind);
+    }
+
+    fn object_manager_cross_ref_section(&self, ui: &mut egui::Ui, selected_kind: &str) {
+        ui.label(
+            RichText::new("Trigger cross-reference")
+                .size(11.0)
+                .strong()
+                .color(GOLD),
+        );
+        let answer = object_manager_cross_ref(
+            &self.object_manager_project.triggers,
+            &self.object_manager_selected_id,
+            selected_kind,
+        );
+        match answer {
+            ObjectManagerCrossRef::TriggerReferences { objects, .. } => {
+                if objects.is_empty() {
+                    ui.label(
+                        RichText::new("References no objects")
+                            .size(10.0)
+                            .color(TEXT_DIM),
+                    );
+                } else {
+                    for object in objects.iter().take(6) {
+                        ui.label(
+                            RichText::new(format!(
+                                "-> {} {}",
+                                cross_ref_kind_label(object.object_kind),
+                                object.object_id
+                            ))
+                            .size(10.0)
+                            .color(TEXT_DIM),
+                        );
+                    }
+                }
+            }
+            ObjectManagerCrossRef::ObjectReferencedBy { trigger_ids, .. } => {
+                if trigger_ids.is_empty() {
+                    ui.label(
+                        RichText::new("No triggers reference this object")
+                            .size(10.0)
+                            .color(TEXT_DIM),
+                    );
+                } else {
+                    for trigger_id in trigger_ids.iter().take(6) {
+                        ui.label(
+                            RichText::new(format!("<- {trigger_id}"))
+                                .size(10.0)
+                                .color(TEXT_DIM),
+                        );
+                    }
+                }
+            }
+            ObjectManagerCrossRef::NotCrossReferenceable { .. } => {
+                ui.label(
+                    RichText::new("Not trigger-cross-referenceable")
+                        .size(10.0)
+                        .color(TEXT_DIM),
+                );
+            }
+            ObjectManagerCrossRef::Error(reason) => {
+                ui.label(
+                    RichText::new(format!("Cross-ref error: {reason}"))
+                        .size(10.0)
+                        .color(ERROR),
+                );
+            }
+        }
     }
 }
 

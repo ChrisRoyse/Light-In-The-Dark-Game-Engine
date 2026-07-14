@@ -225,6 +225,8 @@ pub fn unit_dies_create_unit_graph(_condition_true: bool, include_sleep: bool) -
         display_name: "Unit Death Reinforcement".to_string(),
         enabled: true,
         folder_path: Some("Combat/Reinforcements".to_string()),
+        initially_on: true,
+        comment: None,
         events: vec![node(
             "evt_unit_dies",
             "unit_dies",

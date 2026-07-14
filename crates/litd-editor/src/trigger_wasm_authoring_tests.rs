@@ -184,6 +184,8 @@ fn persisted_trigger_state_revalidates_embedded_wasm_integrity() {
         display_name: "Tampered Graph".to_string(),
         enabled: true,
         folder_path: None,
+        initially_on: true,
+        comment: None,
         events: Vec::new(),
         conditions: Vec::new(),
         actions: Vec::new(),

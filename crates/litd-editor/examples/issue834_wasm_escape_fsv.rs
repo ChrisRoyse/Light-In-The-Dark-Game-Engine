@@ -238,6 +238,8 @@ fn persist_wasm_content(
         display_name: "Issue 834 WASM Trigger".to_string(),
         enabled: true,
         folder_path: Some("FSV/WASM".to_string()),
+        initially_on: true,
+        comment: None,
         events: vec![node("event_start", "map_initialization", 1)],
         conditions: Vec::new(),
         actions: vec![node("action_wasm", "run_wasm", 1)],

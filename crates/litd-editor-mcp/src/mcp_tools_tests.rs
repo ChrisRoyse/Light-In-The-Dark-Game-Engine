@@ -23,21 +23,24 @@ fn default_toolset_covers_mcp_child_domains() {
     // (readback 22 -> 24) -- taking tool_count 95 -> 99. #818/#829 added the
     // object_game_data readback tools editor.objects.lower_unit and
     // editor.objects.read_lowered_unit (99 -> 101, readback 24 -> 26) that expose the
-    // #829 lowering valve as a scriptable surface.
-    assert_eq!(report.tool_count, 101);
-    assert_eq!(report.mutating_tool_count, 75);
-    assert_eq!(report.readback_tool_count, 26);
+    // #829 lowering valve as a scriptable surface. #835 added trigger_runtime tools
+    // editor.triggers.set_trigger_organization (mutating, 101 -> 102, mutating 75 -> 76)
+    // and editor.triggers.query_cross_ref (readback, 102 -> 103, readback 26 -> 27),
+    // total 101 -> 103.
+    assert_eq!(report.tool_count, 103);
+    assert_eq!(report.mutating_tool_count, 76);
+    assert_eq!(report.readback_tool_count, 27);
     assert_eq!(report.fsv_tool_count, 5);
     assert_eq!(
         report.child_issues,
         vec![918, 919, 920, 921, 922, 923, 924, 925, 1467, 926, 927, 1178]
     );
     assert_eq!(report.shared_capability_coverage_count, 9);
-    assert_eq!(report.local_only_count, 101);
-    assert_eq!(report.structured_result_count, 101);
-    assert_eq!(report.lowering_guarded_mutation_count, 75);
-    assert_eq!(report.ward_guarded_mutation_count, 75);
-    assert_eq!(report.ledger_audited_count, 101);
+    assert_eq!(report.local_only_count, 103);
+    assert_eq!(report.structured_result_count, 103);
+    assert_eq!(report.lowering_guarded_mutation_count, 76);
+    assert_eq!(report.ward_guarded_mutation_count, 76);
+    assert_eq!(report.ledger_audited_count, 103);
 }
 
 #[test]
@@ -56,7 +59,7 @@ fn mutations_have_matching_readback_tools() {
         .collect::<Vec<_>>();
     assert_eq!(
         mutating_tools.len(),
-        75,
+        76,
         "mutating tool set must be non-vacuous"
     );
 

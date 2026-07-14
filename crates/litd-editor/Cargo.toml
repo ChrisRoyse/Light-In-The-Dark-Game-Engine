@@ -824,6 +824,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue833_835_trigger_variables_org_fsv"
+path = "examples/issue833_835_trigger_variables_org_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue834_wasm_escape_fsv"
 path = "examples/issue834_wasm_escape_fsv.rs"
 required-features = ["fsv"]

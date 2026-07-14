@@ -8,8 +8,9 @@ fn callable_registry_matches_domain_catalog() {
     // trio (author_campaign, author_campaign_chapter, read_campaign; -> 95, project 15 -> 18)
     // + four #892/#901 terrain_world tools (author_timeline, evaluate_timeline, list_templates,
     // clone_template; -> 99) + #818/#829 lower_unit + read_lowered_unit in
-    // object_game_data (-> 101).
-    assert_eq!(registry.entries.len(), 101);
+    // object_game_data (-> 101) + the #835 trigger_runtime pair
+    // (set_trigger_organization, query_cross_ref; -> 103).
+    assert_eq!(registry.entries.len(), 103);
     assert!(registry.entry(PAINT_TILES_TOOL).is_ok());
     assert!(registry.entry(UNDO_TOOL).is_ok());
     assert!(registry.entry(READ_HARNESS_TOOL).is_ok());

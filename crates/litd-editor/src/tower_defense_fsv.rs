@@ -346,6 +346,8 @@ fn add_defeat_trigger(clone: &mut StarterTemplateClone) -> Result<(), EngineErro
         display_name: "Defeat Banner".to_string(),
         enabled: true,
         folder_path: Some("Terminal".to_string()),
+        initially_on: true,
+        comment: None,
         events: vec![node(
             "evt_defeat",
             "game_defeat",

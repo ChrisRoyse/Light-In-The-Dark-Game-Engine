@@ -105,6 +105,8 @@ pub(crate) fn trigger_variable() -> TriggerVariable {
         scope: TriggerVariableScope::Global,
         is_array: false,
         initial_value: Some("false".to_string()),
+        array_size: None,
+        array_initial_values: Vec::new(),
     }
 }
 
@@ -114,6 +116,8 @@ pub(crate) fn eca_graph() -> EcaGraph {
         display_name: "Gate Open".to_string(),
         enabled: true,
         folder_path: Some("gates".to_string()),
+        initially_on: true,
+        comment: None,
         events: vec![EcaNode {
             node_id: "event_signal".to_string(),
             operation: "event.signal_lit".to_string(),

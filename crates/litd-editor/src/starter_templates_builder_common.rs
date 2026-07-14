@@ -285,6 +285,8 @@ pub(super) fn graph(
         display_name: display_name.to_string(),
         enabled: true,
         folder_path: Some(folder.to_string()),
+        initially_on: true,
+        comment: None,
         events,
         conditions,
         actions,
