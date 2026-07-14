@@ -68,6 +68,13 @@ pub mod time_of_day;
 // player model above.
 pub mod hud;
 
+// Runtime presentation & perception systems (#844-#847): sim-side deterministic fog,
+// plus per-client camera / cinematic player / effects (presentation tier).
+pub mod camera;
+pub mod cinematic_player;
+pub mod effects;
+pub mod fog;
+
 pub use economy::{PlayerAccounts, apply_upkeep_multiplier, upkeep_tier_for};
 pub use harvest::{Worker, WorkerEvent, WorkerPhase};
 pub use lowered::{
@@ -283,3 +290,7 @@ mod tests;
 #[cfg(test)]
 #[path = "save_load_tests.rs"]
 mod save_load_tests;
+
+#[cfg(test)]
+#[path = "presentation_tests.rs"]
+mod presentation_tests;
