@@ -274,6 +274,19 @@ impl MatchState {
         Ok(self.units[index].capabilities.capabilities())
     }
 
+    /// Is a unit currently alive? Read surface for the runtime macro AI (#1786) to decide
+    /// whether an enemy structure still needs striking / its own losses.
+    pub fn is_alive(&self, unit: UnitId) -> Result<bool, EngineError> {
+        let index = self.unit_index(unit)?;
+        Ok(self.units[index].alive)
+    }
+
+    /// A player's current alive structure count (the retreat trigger + victory ledger,
+    /// #1786 / #838). Reads the same ledger victory evaluates.
+    pub fn structure_count(&self, player: PlayerId) -> Result<u32, EngineError> {
+        self.structures.count(player)
+    }
+
     pub fn has_ability(&self, unit: UnitId, ability: AbilityId) -> Result<bool, EngineError> {
         Ok(self
             .capabilities(unit)?

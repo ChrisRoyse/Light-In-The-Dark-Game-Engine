@@ -36,6 +36,10 @@ use crate::quick_share::{
     compute_package_manifest_fingerprint, validate_quick_share_package,
 };
 
+#[path = "runtime_datasets_lowering_ai.rs"]
+mod runtime_datasets_lowering_ai;
+use runtime_datasets_lowering_ai::lower_ai_profiles;
+
 const RUNTIME_CONFIG_KIND: &str = "GameplayConstant";
 const UNIT_KIND: &str = "Unit";
 const RESOURCE_NODE_KIND: &str = "ResourceNode";
@@ -75,6 +79,14 @@ fn u32_prop_or(object: &EditorObject, key: &str, default: u32) -> Result<u32, En
     } else {
         Ok(default)
     }
+}
+
+fn u16_prop(object: &EditorObject, key: &str) -> Result<u16, EngineError> {
+    let value = u32_prop(object, key)?;
+    u16::try_from(value).map_err(|_| EngineError::GamePackageInvalidConfig {
+        field: format!("litd_editor.runtime_datasets_lowering.{}.{key}", object.id),
+        reason: format!("value {value} exceeds u16"),
+    })
 }
 
 fn u64_prop(object: &EditorObject, key: &str) -> Result<u64, EngineError> {
@@ -248,7 +260,10 @@ pub fn lower_runtime_datasets(
         u64_prop(config, "runtime.match_seed")?,
     )?;
 
-    RuntimeDatasetsManifest::assemble(ruleset, lowered_match, constants)
+    // #1786: lower any authored AiProfile objects, remapping their owner to the dense slot.
+    let ai_profiles = lower_ai_profiles(&objects, &owners)?;
+
+    RuntimeDatasetsManifest::assemble_with_ai(ruleset, lowered_match, constants, ai_profiles)
 }
 
 fn lower_unit_object(

@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::EngineError;
 
+use super::ai_profile::LoweredAiProfile;
 use super::blueprint::LoweredMatch;
 use super::lowered::{LoweredEconomyRuleset, validate_ruleset, verify_lowered_economy_ron};
 use super::time_of_day::TimeOfDayConfig;
@@ -169,36 +170,56 @@ pub struct RuntimeDatasetsManifest {
     pub economy: LoweredEconomyRuleset,
     pub lowered_match: LoweredMatch,
     pub constants: LoweredRuntimeConstants,
+    /// #1786: editor-authored macro-AI opponent profiles. Additive (`serde(default)` so a
+    /// pre-#1786 package with no profiles still deserializes); folded into the binding
+    /// fingerprint so a tampered/substituted profile is rejected at load.
+    #[serde(default)]
+    pub ai_profiles: Vec<LoweredAiProfile>,
     pub datasets_fingerprint: String,
 }
 
 impl RuntimeDatasetsManifest {
-    /// Assemble a manifest from the three lowered artifacts and stamp the binding
-    /// fingerprint. Each artifact must already carry its own valid fingerprint.
+    /// Assemble a manifest from the three lowered artifacts (no AI profiles) and stamp the
+    /// binding fingerprint. Each artifact must already carry its own valid fingerprint.
     pub fn assemble(
         economy: LoweredEconomyRuleset,
         lowered_match: LoweredMatch,
         constants: LoweredRuntimeConstants,
+    ) -> Result<Self, EngineError> {
+        Self::assemble_with_ai(economy, lowered_match, constants, Vec::new())
+    }
+
+    /// Assemble a manifest with #1786 macro-AI opponent profiles.
+    pub fn assemble_with_ai(
+        economy: LoweredEconomyRuleset,
+        lowered_match: LoweredMatch,
+        constants: LoweredRuntimeConstants,
+        ai_profiles: Vec<LoweredAiProfile>,
     ) -> Result<Self, EngineError> {
         let mut manifest = Self {
             schema: LITD_RUNTIME_DATASETS_SCHEMA.to_string(),
             economy,
             lowered_match,
             constants,
+            ai_profiles,
             datasets_fingerprint: String::new(),
         };
         manifest.datasets_fingerprint = manifest.compute_fingerprint();
         Ok(manifest)
     }
 
-    /// fnv1a64 over the three sub-fingerprints in fixed order. Deterministic and
-    /// path-free; the single value the negative control recomputes.
+    /// fnv1a64 over the sub-fingerprints in fixed order. Deterministic and path-free; the
+    /// single value the negative control recomputes.
     pub fn compute_fingerprint(&self) -> String {
         let mut hasher = litd_hash::Fnv1a64::new();
         hasher.update(self.schema.as_bytes());
         hasher.update(self.economy.lowering_fingerprint.as_bytes());
         hasher.update(self.lowered_match.fingerprint.as_bytes());
         hasher.update(self.constants.constants_fingerprint.as_bytes());
+        hasher.update_u64_le(self.ai_profiles.len() as u64);
+        for profile in &self.ai_profiles {
+            hasher.update(profile.profile_fingerprint.as_bytes());
+        }
         format!("{:016x}", hasher.finish())
     }
 }
@@ -236,6 +257,11 @@ pub fn validate_runtime_datasets(manifest: &RuntimeDatasetsManifest) -> Result<(
             ),
         );
     }
+    // #1786 macro-AI profiles: structural + fingerprint + CROSS-DATASET reference checks.
+    // The "unsatisfiable build order / missing tech" case fails LOUD here, never silently.
+    for profile in &manifest.ai_profiles {
+        validate_ai_profile_against_datasets(manifest, profile)?;
+    }
     // Binding fingerprint: any swapped sub-dataset diverges here.
     let expected = manifest.compute_fingerprint();
     if manifest.datasets_fingerprint != expected {
@@ -243,6 +269,62 @@ pub fn validate_runtime_datasets(manifest: &RuntimeDatasetsManifest) -> Result<(
             expected,
             actual: manifest.datasets_fingerprint.clone(),
         });
+    }
+    Ok(())
+}
+
+/// Validate one AI profile structurally, then cross-check every id it references against
+/// the economy ruleset + match roster. A build step / army unit / worker node that names
+/// something the datasets do not define is rejected typed (the missing-tech edge case).
+fn validate_ai_profile_against_datasets(
+    manifest: &RuntimeDatasetsManifest,
+    profile: &LoweredAiProfile,
+) -> Result<(), EngineError> {
+    profile.validate()?;
+    let blueprint = manifest.lowered_match.verify()?;
+    let player_count = blueprint.slots.len();
+    if usize::from(profile.controlled_player) >= player_count {
+        return datasets_error(
+            "ai_profile.controlled_player",
+            format!(
+                "controlled_player {} is out of range for {player_count} players",
+                profile.controlled_player
+            ),
+        );
+    }
+    if manifest
+        .economy
+        .nodes
+        .iter()
+        .all(|node| node.node_id != profile.worker_node_id)
+    {
+        return datasets_error(
+            "ai_profile.worker_node_id",
+            format!(
+                "worker node {} is absent from the economy",
+                profile.worker_node_id
+            ),
+        );
+    }
+    if manifest.economy.unit(&profile.army_unit_id).is_none() {
+        return datasets_error(
+            "ai_profile.army_unit_id",
+            format!(
+                "army unit {} is absent from the economy (missing tech)",
+                profile.army_unit_id
+            ),
+        );
+    }
+    for (index, step) in profile.build_order.iter().enumerate() {
+        if manifest.economy.structure(&step.struct_id).is_none() {
+            return datasets_error(
+                &format!("ai_profile.build_order.{index}.struct_id"),
+                format!(
+                    "build step {index} names structure {} absent from the economy (missing tech)",
+                    step.struct_id
+                ),
+            );
+        }
     }
     Ok(())
 }

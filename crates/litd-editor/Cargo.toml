@@ -972,3 +972,9 @@ name = "issue1843_runtime_host_fsv"
 path = "examples/issue1843_runtime_host_fsv.rs"
 required-features = ["fsv"]
 harness = false
+
+[[example]]
+name = "issue1786_computer_opponent_fsv"
+path = "examples/issue1786_computer_opponent_fsv.rs"
+required-features = ["fsv"]
+harness = false

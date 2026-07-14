@@ -47,6 +47,8 @@ pub mod world;
 
 // #1843: the lowered runtime datasets a packaged `.litdgame` carries + the composed
 // match-runtime session the litd-game host instantiates from that package data.
+// #1786: the editor-authored macro-AI opponent profile carried in those datasets.
+pub mod ai_profile;
 pub mod datasets;
 pub mod session;
 
@@ -91,6 +93,10 @@ pub use orders::{EconomyOrder, OrderOutcome};
 pub use structures::{ProductionItem, RallyPoint, Structure, validate_footprint};
 pub use world::{ECONOMY_MAX_UNITS, EconomyWorld, TickReport};
 
+pub use ai_profile::{
+    AI_HANDICAP_UNITY_PERMILLE, AiBuildStep, AiWaveTargetKind, LITD_AI_PROFILE_SCHEMA,
+    LoweredAiProfile, lower_ai_profile,
+};
 pub use blueprint::{
     AuthoredAlliance, AuthoredUnit, LITD_LOWERED_MATCH_SCHEMA, LITD_MATCH_BLUEPRINT_SCHEMA,
     LoweredMatch, MatchBlueprint,

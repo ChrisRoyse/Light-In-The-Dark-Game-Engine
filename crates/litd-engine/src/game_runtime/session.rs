@@ -52,6 +52,10 @@ pub use session_orders::{SessionOrder, SessionStepReport};
 mod session_save;
 pub use session_save::{SESSION_SAVE_SCHEMA, SessionSave};
 
+#[path = "session_ai.rs"]
+mod session_ai;
+pub use session_ai::{AiDirector, AiTimelineEvent};
+
 /// A field unit that contributes vision to the fog map. Owner + integer cell; moving it
 /// (via [`SessionOrder::MoveFieldUnit`]) is what makes fog update as units move. Seeded
 /// from the match blueprint's non-structure units.
@@ -83,6 +87,7 @@ pub struct MatchRuntimeSession {
     hud: GameHudWorld,
     kv: CampaignKvStore,
     field_units: Vec<FieldUnit>,
+    ai: AiDirector,
     order_log: Vec<SessionOrder>,
     applied_tick: u64,
 }
@@ -129,6 +134,18 @@ impl MatchRuntimeSession {
             }
         }
         field_units.sort_by_key(|u| u.id);
+        // #1786: compose the macro-AI order-source from the authored profiles + blueprint.
+        let blueprint_units: Vec<(u32, u8, bool)> = blueprint
+            .units
+            .iter()
+            .map(|u| (u.unit, u.owner, u.is_structure))
+            .collect();
+        let ai = AiDirector::new(
+            &manifest.ai_profiles,
+            &blueprint_units,
+            &manifest.economy,
+            &constants,
+        )?;
         let mut session = Self {
             datasets_fingerprint: manifest.datasets_fingerprint.clone(),
             constants,
@@ -139,6 +156,7 @@ impl MatchRuntimeSession {
             hud,
             kv,
             field_units,
+            ai,
             order_log: Vec::new(),
             applied_tick: 0,
         };
@@ -178,6 +196,11 @@ impl MatchRuntimeSession {
         self.applied_tick
     }
 
+    /// The macro-AI order-source (#1786): its executors' timeline of key decisions.
+    pub fn ai(&self) -> &AiDirector {
+        &self.ai
+    }
+
     pub fn order_log(&self) -> &[SessionOrder] {
         &self.order_log
     }
@@ -214,6 +237,9 @@ impl MatchRuntimeSession {
             hasher.update_u64_le(unit.cell_x as u64);
             hasher.update_u64_le(unit.cell_z as u64);
         }
+        // #1786: fold the macro-AI executor cursors -- severing this is a determinism hole
+        // the mutation-falsifiable test detects.
+        self.ai.fold_hash(&mut hasher);
         hasher.finish()
     }
 
@@ -257,7 +283,7 @@ impl MatchRuntimeSession {
 
 /// Deterministic start cell for a player's seeded field units: player 0 near the depot
 /// corner, others tucked toward the far corner, all clamped inside the grid.
-fn start_cell(owner: u8, constants: &LoweredRuntimeConstants) -> (i32, i32) {
+pub(super) fn start_cell(owner: u8, constants: &LoweredRuntimeConstants) -> (i32, i32) {
     let w = constants.fog_grid_width as i32;
     let h = constants.fog_grid_height as i32;
     if owner == 0 {

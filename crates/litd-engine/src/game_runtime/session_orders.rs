@@ -187,6 +187,10 @@ impl MatchRuntimeSession {
             .applied_tick
             .checked_add(1)
             .ok_or(GameRuntimeError::Sim(crate::EngineError::SimTickOverflow))?;
+        // #1786: the macro-AI acts as a deterministic order-source AFTER the subsystems
+        // advance (so it observes fresh state) and BEFORE fog recompute (so its field
+        // moves are reflected in vision this tick).
+        self.ai_step()?;
         self.recompute_fog()?;
         Ok(())
     }
