@@ -17,6 +17,11 @@ pub enum ObjectDataKind {
     GameplayConstant,
     GameplayTable,
     Tech,
+    // #822 commerce records (recipes, shops/marketplaces, creep drop tables). Distinct object
+    // kinds so they can be authored/copied from base data and lowered as commerce records.
+    Recipe,
+    Shop,
+    DropTable,
 }
 
 impl ObjectDataKind {
@@ -33,6 +38,9 @@ impl ObjectDataKind {
             Self::GameplayConstant => "GameplayConstant",
             Self::GameplayTable => "GameplayTable",
             Self::Tech => "Tech",
+            Self::Recipe => "Recipe",
+            Self::Shop => "Shop",
+            Self::DropTable => "DropTable",
         }
     }
 }
@@ -142,6 +150,32 @@ pub struct LowerHeroArgs {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReadLoweredHeroArgs {
+    pub artifact_path: PathBuf,
+    pub expected_fingerprint: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LowerItemArgs {
+    pub document_path: PathBuf,
+    pub artifact_path: PathBuf,
+    pub object_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReadLoweredItemArgs {
+    pub artifact_path: PathBuf,
+    pub expected_fingerprint: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LowerShopArgs {
+    pub document_path: PathBuf,
+    pub artifact_path: PathBuf,
+    pub object_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReadLoweredShopArgs {
     pub artifact_path: PathBuf,
     pub expected_fingerprint: String,
 }

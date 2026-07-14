@@ -135,7 +135,9 @@ fn object_record_fields(object: &EditorObject) -> Result<ObjectStructuredRecord,
 fn canonical_structured_object_kind(object: &EditorObject) -> Result<String, EngineError> {
     let canonical = match object.kind.as_str() {
         "Unit" | "Hero" | "Destructible" | "Doodad" => "unit",
-        "Item" => "item",
+        // #822 commerce records (recipe/shop/drop-table) are item-economy records and map to the
+        // Calyx "item" structured bucket alongside item definitions.
+        "Item" | "Recipe" | "Shop" | "DropTable" => "item",
         "Ability" | "Buff" => "ability",
         "Upgrade" | "Tech" | "GameplayConstant" | "GameplayTable" => "upgrade",
         other => {

@@ -28,12 +28,22 @@ mod ability;
 mod ability_fields;
 #[path = "object_editor_document.rs"]
 mod document;
+#[path = "object_editor_field_extract.rs"]
+mod field_extract;
 #[path = "object_editor_field_helpers.rs"]
 mod field_helpers;
 #[path = "object_editor_hero.rs"]
 mod hero;
 #[path = "object_editor_hero_fields.rs"]
 mod hero_fields;
+#[path = "object_editor_item.rs"]
+mod item;
+#[path = "object_editor_item_fields.rs"]
+mod item_fields;
+#[path = "object_editor_shop.rs"]
+mod shop;
+#[path = "object_editor_shop_fields.rs"]
+mod shop_fields;
 #[path = "object_editor_unit_fields.rs"]
 mod unit_fields;
 #[path = "object_editor_validation.rs"]
@@ -51,6 +61,24 @@ pub use document::*;
 pub use hero::*;
 pub use hero_fields::{
     HERO_FLAGS, HERO_PRIMARY_ATTRS, HERO_PROPERTY_KEYS, HeroFields, HeroLearnableSlot,
+};
+// #821 item authoring surface + #822 commerce (recipe/shop/drop-table) authoring surface,
+// re-exported so `crate::object_editor::*` paths mirror the #818 unit surface. The enum/flag/
+// range constant sets are the SINGLE SOURCE consumed by BOTH persist-time validation
+// (`mcp_object_tools_validation`) and lowering-time validation.
+pub use item::*;
+pub use item_fields::{
+    ITEM_BONUS_ARMOR_MAX, ITEM_BONUS_ATTACK_MAX, ITEM_BONUS_ATTR_MAX, ITEM_BONUS_HP_MAX,
+    ITEM_BONUS_MANA_MAX, ITEM_CHARGES_MAX, ITEM_CLASSES, ITEM_COST_MAX, ITEM_DROP_ON_DEATH,
+    ITEM_INTERVAL_MAX, ITEM_INVENTORY_FLAGS, ITEM_PICKUP_RANGE_MAX, ITEM_PROPERTY_KEYS,
+    ITEM_STOCK_MAX, ItemAbilities, ItemArt, ItemBonuses, ItemCharges, ItemClassification,
+    ItemEconomy, ItemPickupDrop, ItemStock, ItemWc3Fields,
+};
+pub use shop::*;
+pub use shop_fields::{
+    COMMERCE_KINDS, COMMERCE_PROPERTY_KEYS, CommerceRecord, DROP_MAX_ENTRIES, DROP_WEIGHT_MAX,
+    DROP_WEIGHT_SUM_MAX, DropEntry, DropTableRecord, RECIPE_MAX_COMPONENTS, RecipeRecord,
+    SHOP_INTERVAL_MAX, SHOP_MAX_STOCK_ITEMS, SHOP_STOCK_MAX, ShopRecord,
 };
 use validation::*;
 

@@ -4,6 +4,8 @@
 mod mcp_tools_catalog_editor_session;
 #[path = "mcp_tools_catalog_harness.rs"]
 mod mcp_tools_catalog_harness;
+#[path = "mcp_tools_catalog_object_game_data.rs"]
+mod mcp_tools_catalog_object_game_data;
 #[path = "mcp_tools_catalog_project.rs"]
 mod mcp_tools_catalog_project;
 #[path = "mcp_tools_catalog_trigger_runtime.rs"]
@@ -89,86 +91,7 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                 ),
             ],
         }),
-        domain(DomainSpec {
-            domain_id: "object_game_data",
-            title: "Object and gameplay-data tools",
-            child_issue: 919,
-            source_issues: &[802, 933, 972],
-            capability_namespaces: &["editor.objects", "editor.rpg", "editor.economy"],
-            gui_surface: "egui://editor.objects",
-            mcp_prefixes: &[
-                "litd.editor.objects",
-                "litd.editor.rpg",
-                "litd.editor.economy",
-            ],
-            default_readback_tool_name: "litd.editor.objects.read_object_data",
-            readme_refs: &[
-                "docs/readme/04-editor.png",
-                "docs/readme/ED03-object-editor.png",
-                "docs/readme/GP09-inventory.png",
-            ],
-            tools: vec![
-                mut_tool(
-                    "editor.objects.copy_base_object",
-                    "Copy units, abilities, heroes, items, buffs, and upgrades from base data",
-                    "egui://editor.objects/copy_base_object",
-                    "litd.editor.objects.read_object_data",
-                ),
-                mut_tool(
-                    "editor.objects.apply_object_delta",
-                    "Apply typed object-editor deltas",
-                    "egui://editor.objects/apply_object_delta",
-                    "litd.editor.objects.read_object_data",
-                ),
-                mut_tool(
-                    "editor.rpg.upsert_gameplay_tables",
-                    "Upsert RPG progression, scarcity, and full-loot gameplay tables",
-                    "egui://editor.objects/upsert_gameplay_tables",
-                    "litd.editor.objects.read_object_data",
-                ),
-                mut_tool(
-                    "editor.rpg.author_race",
-                    "Author a race straight into the canonical Calyx content vault so it loads at runtime (#1455)",
-                    "egui://editor.objects/author_race",
-                    "litd.editor.objects.read_object_data",
-                ),
-                read_tool(
-                    "editor.objects.read_object_data",
-                    "Read object definitions, RPG tables, and economy rules",
-                    "egui://editor.objects/read_object_data",
-                ),
-                read_tool(
-                    "editor.objects.lower_unit",
-                    "Lower a persisted unit through the #829 valve to a fingerprinted litd/data TOML artifact",
-                    "egui://editor.objects/lower_unit",
-                ),
-                read_tool(
-                    "editor.objects.read_lowered_unit",
-                    "Re-read a lowered unit TOML artifact from disk and verify its content fingerprint",
-                    "egui://editor.objects/read_lowered_unit",
-                ),
-                read_tool(
-                    "editor.objects.lower_ability",
-                    "Lower a persisted ability (#819) through the #829 valve to a fingerprinted litd/data TOML artifact",
-                    "egui://editor.objects/lower_ability",
-                ),
-                read_tool(
-                    "editor.objects.read_lowered_ability",
-                    "Re-read a lowered ability TOML artifact from disk and verify its content fingerprint",
-                    "egui://editor.objects/read_lowered_ability",
-                ),
-                read_tool(
-                    "editor.objects.lower_hero",
-                    "Lower a persisted hero (#820) through the #829 valve to a fingerprinted litd/data TOML artifact",
-                    "egui://editor.objects/lower_hero",
-                ),
-                read_tool(
-                    "editor.objects.read_lowered_hero",
-                    "Re-read a lowered hero TOML artifact from disk and verify its content fingerprint",
-                    "egui://editor.objects/read_lowered_hero",
-                ),
-            ],
-        }),
+        mcp_tools_catalog_object_game_data::object_game_data_domain(),
         mcp_tools_catalog_trigger_runtime::trigger_runtime_domain(),
         domain(DomainSpec {
             domain_id: "visual_story",

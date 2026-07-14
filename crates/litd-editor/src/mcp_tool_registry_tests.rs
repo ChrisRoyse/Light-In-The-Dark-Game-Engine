@@ -10,8 +10,10 @@ fn callable_registry_matches_domain_catalog() {
     // clone_template; -> 99) + #818/#829 lower_unit + read_lowered_unit in
     // object_game_data (-> 101) + the #835 trigger_runtime pair
     // (set_trigger_organization, query_cross_ref; -> 103) + the #819/#820 object_game_data
-    // quartet (lower_ability, read_lowered_ability, lower_hero, read_lowered_hero; -> 107).
-    assert_eq!(registry.entries.len(), 107);
+    // quartet (lower_ability, read_lowered_ability, lower_hero, read_lowered_hero; -> 107)
+    // + the #821/#822 object_game_data quartet (lower_item, read_lowered_item, lower_shop,
+    // read_lowered_shop; -> 111).
+    assert_eq!(registry.entries.len(), 111);
     assert!(registry.entry(PAINT_TILES_TOOL).is_ok());
     assert!(registry.entry(UNDO_TOOL).is_ok());
     assert!(registry.entry(READ_HARNESS_TOOL).is_ok());
@@ -37,10 +39,11 @@ fn callable_registry_matches_domain_catalog() {
     );
     // object_game_data: copy_base_object, apply_object_delta, upsert_gameplay_tables, author_race,
     // read_object_data (5) + #818/#829 lower_unit + read_lowered_unit (2) + #819/#820 lower_ability,
-    // read_lowered_ability, lower_hero, read_lowered_hero (4) = 11.
+    // read_lowered_ability, lower_hero, read_lowered_hero (4) + #821 lower_item + read_lowered_item
+    // (2) + #822 lower_shop + read_lowered_shop (2) = 15.
     assert_eq!(
         registry.domain_counts().get("object_game_data").copied(),
-        Some(11)
+        Some(15)
     );
     assert_eq!(
         registry.domain_counts().get("editor_session").copied(),

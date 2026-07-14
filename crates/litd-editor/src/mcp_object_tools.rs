@@ -19,6 +19,8 @@ use self::mcp_object_tools_store::{
     load_mcp_object_document_for_mutation, write_mcp_object_document, write_mcp_object_tool_ledger,
 };
 
+#[path = "mcp_object_tools_ids.rs"]
+mod mcp_object_tools_ids;
 #[path = "mcp_object_tools_lowering.rs"]
 mod mcp_object_tools_lowering;
 #[path = "mcp_object_tools_store.rs"]
@@ -28,39 +30,27 @@ mod mcp_object_tools_types;
 #[path = "mcp_object_tools_validation.rs"]
 mod mcp_object_tools_validation;
 
+pub use mcp_object_tools_ids::{
+    APPLY_OBJECT_DELTA_TOOL, COPY_BASE_OBJECT_TOOL, LOWER_ABILITY_TOOL, LOWER_HERO_TOOL,
+    LOWER_ITEM_TOOL, LOWER_SHOP_TOOL, LOWER_UNIT_TOOL, READ_LOWERED_ABILITY_TOOL,
+    READ_LOWERED_HERO_TOOL, READ_LOWERED_ITEM_TOOL, READ_LOWERED_SHOP_TOOL, READ_LOWERED_UNIT_TOOL,
+    READ_OBJECT_DATA_TOOL, UPSERT_GAMEPLAY_TABLES_TOOL,
+};
 pub use mcp_object_tools_store::{
     MCP_OBJECT_LEDGER_SCHEMA, McpObjectToolLedger, read_mcp_object_document,
     read_mcp_object_tool_ledger, validate_mcp_object_tool_ledger,
 };
 pub use mcp_object_tools_types::{
     ApplyObjectDeltaArgs, CopyBaseObjectArgs, GameplayTable, GameplayTableRow, LowerAbilityArgs,
-    LowerHeroArgs, LowerUnitArgs, ObjectBaseTemplate, ObjectDataKind, ObjectPropertyDelta,
-    ReadLoweredAbilityArgs, ReadLoweredHeroArgs, ReadLoweredUnitArgs, ReadObjectDataArgs,
-    UpsertGameplayTablesArgs,
+    LowerHeroArgs, LowerItemArgs, LowerShopArgs, LowerUnitArgs, ObjectBaseTemplate, ObjectDataKind,
+    ObjectPropertyDelta, ReadLoweredAbilityArgs, ReadLoweredHeroArgs, ReadLoweredItemArgs,
+    ReadLoweredShopArgs, ReadLoweredUnitArgs, ReadObjectDataArgs, UpsertGameplayTablesArgs,
 };
 pub use mcp_object_tools_validation::sample_issue919_document;
 use mcp_object_tools_validation::{
     gameplay_table_object_id, validate_base_copy, validate_gameplay_tables,
     validate_initial_document, validate_object_delta, validate_single_line,
 };
-
-pub const COPY_BASE_OBJECT_TOOL: &str = "litd.editor.objects.copy_base_object";
-pub const APPLY_OBJECT_DELTA_TOOL: &str = "litd.editor.objects.apply_object_delta";
-pub const UPSERT_GAMEPLAY_TABLES_TOOL: &str = "litd.editor.rpg.upsert_gameplay_tables";
-pub const READ_OBJECT_DATA_TOOL: &str = "litd.editor.objects.read_object_data";
-/// #829 lowering valve as a scriptable surface: lower a persisted unit to a fingerprinted
-/// litd/data TOML artifact.
-pub const LOWER_UNIT_TOOL: &str = "litd.editor.objects.lower_unit";
-/// Re-read a lowered unit TOML artifact from disk and verify its content fingerprint.
-pub const READ_LOWERED_UNIT_TOOL: &str = "litd.editor.objects.read_lowered_unit";
-/// #819 ability lowering valve: lower a persisted ability to a fingerprinted litd/data TOML.
-pub const LOWER_ABILITY_TOOL: &str = "litd.editor.objects.lower_ability";
-/// Re-read a lowered ability TOML artifact from disk and verify its content fingerprint.
-pub const READ_LOWERED_ABILITY_TOOL: &str = "litd.editor.objects.read_lowered_ability";
-/// #820 hero lowering valve: lower a persisted hero to a fingerprinted litd/data TOML.
-pub const LOWER_HERO_TOOL: &str = "litd.editor.objects.lower_hero";
-/// Re-read a lowered hero TOML artifact from disk and verify its content fingerprint.
-pub const READ_LOWERED_HERO_TOOL: &str = "litd.editor.objects.read_lowered_hero";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpObjectToolCallOutput {
@@ -90,6 +80,10 @@ pub fn call_mcp_object_tool(
         }
         LOWER_HERO_TOOL => mcp_object_tools_lowering::lower_hero(route, arguments),
         READ_LOWERED_HERO_TOOL => mcp_object_tools_lowering::read_lowered_hero(route, arguments),
+        LOWER_ITEM_TOOL => mcp_object_tools_lowering::lower_item(route, arguments),
+        READ_LOWERED_ITEM_TOOL => mcp_object_tools_lowering::read_lowered_item(route, arguments),
+        LOWER_SHOP_TOOL => mcp_object_tools_lowering::lower_shop(route, arguments),
+        READ_LOWERED_SHOP_TOOL => mcp_object_tools_lowering::read_lowered_shop(route, arguments),
         other => Err(invalid_mcp_object(
             "tool_name",
             format!("{other} is not a registered object/game-data MCP tool"),

@@ -11,8 +11,25 @@ use crate::object_editor::{
     ABILITY_KINDS, ABILITY_TARGET_TYPES, HERO_FLAGS, HERO_PRIMARY_ATTRS, WC3_ARMOR_TYPES,
     WC3_ATTACK_TYPES, WC3_MOVE_TYPES, WC3_TARGET_FLAGS,
 };
+// #821 item + #822 commerce canonical enum/flag/range sets: the SAME constants the lowering-time
+// validators (`object_editor_item_fields`, `object_editor_shop_fields`) check against, referenced
+// here (never re-listed) so persist-time and lowering-time validation cannot drift.
+use crate::object_editor::{
+    ITEM_BONUS_ARMOR_MAX, ITEM_BONUS_ATTACK_MAX, ITEM_BONUS_ATTR_MAX, ITEM_BONUS_HP_MAX,
+    ITEM_BONUS_MANA_MAX, ITEM_CHARGES_MAX, ITEM_CLASSES, ITEM_DROP_ON_DEATH, ITEM_INTERVAL_MAX,
+    ITEM_INVENTORY_FLAGS, ITEM_PICKUP_RANGE_MAX, ITEM_STOCK_MAX, SHOP_INTERVAL_MAX, SHOP_STOCK_MAX,
+};
+
+#[path = "mcp_object_tools_validation_lists.rs"]
+mod lists;
+#[path = "mcp_object_tools_validation_values.rs"]
+mod values;
 
 use super::{GameplayTable, ObjectBaseTemplate, ObjectPropertyDelta, invalid_mcp_object};
+use lists::{
+    validate_ability_list, validate_enum_value, validate_flag_list, validate_id_list,
+    validate_learnable_list, validate_model_path, validate_u32_list, validate_u32_range,
+};
 
 const MAX_IDENTIFIER_LEN: usize = 128;
 const MAX_PROPERTY_KEY_LEN: usize = 128;
@@ -259,177 +276,40 @@ fn validate_known_property_value(field: &str, key: &str, value: &str) -> Result<
             validate_u32_range(field, key, value, 0, 1_000_000)
         }
         "hero.learnable" => validate_learnable_list(field, key, value),
+        // #821 item field set: reject out-of-band item enums/flags/ranges at persist time from the
+        // SAME canonical sets the item lowering validator uses (economy.gold_cost/lumber_cost are
+        // already covered by the shared unit arm above at the identical 0..=1_000_000 bound).
+        "item.class" => validate_enum_value(field, key, value, ITEM_CLASSES),
+        "item.inventory_flags" => validate_flag_list(field, key, value, ITEM_INVENTORY_FLAGS),
+        "stock.stock_max" => validate_u32_range(field, key, value, 0, ITEM_STOCK_MAX),
+        "stock.replenish_interval_secs" | "stock.start_delay_secs" => {
+            validate_u32_range(field, key, value, 0, ITEM_INTERVAL_MAX)
+        }
+        "charges.initial" | "charges.max" => {
+            validate_u32_range(field, key, value, 0, ITEM_CHARGES_MAX)
+        }
+        "bonus.attack" => validate_u32_range(field, key, value, 0, ITEM_BONUS_ATTACK_MAX),
+        "bonus.armor" => validate_u32_range(field, key, value, 0, ITEM_BONUS_ARMOR_MAX),
+        "bonus.hit_points" => validate_u32_range(field, key, value, 0, ITEM_BONUS_HP_MAX),
+        "bonus.mana" => validate_u32_range(field, key, value, 0, ITEM_BONUS_MANA_MAX),
+        "bonus.strength" | "bonus.agility" | "bonus.intelligence" => {
+            validate_u32_range(field, key, value, 0, ITEM_BONUS_ATTR_MAX)
+        }
+        "ability.active" | "ability.passive" => values::validate_id_list_value(field, key, value),
+        "pickup.range" => validate_u32_range(field, key, value, 0, ITEM_PICKUP_RANGE_MAX),
+        "pickup.drop_on_death" => validate_enum_value(field, key, value, ITEM_DROP_ON_DEATH),
+        // #822 commerce records: shape-check refs/ranges/bools at persist time; the authoritative
+        // CROSS-record validation (dangling refs, cycles) happens at lowering against the document.
+        "recipe.components" | "shop.stock" => values::validate_id_list_value(field, key, value),
+        "recipe.result" => validate_identifier(key, value),
+        "shop.replenish_interval_secs" => {
+            validate_u32_range(field, key, value, 0, SHOP_INTERVAL_MAX)
+        }
+        "shop.stock_max" => validate_u32_range(field, key, value, 0, SHOP_STOCK_MAX),
+        "shop.buy_enabled" | "shop.sell_enabled" => values::validate_bool_value(field, key, value),
+        "drop.entries" => values::validate_drop_entries_value(field, key, value),
         _ => Ok(()),
     }
-}
-
-fn validate_u32_list(
-    field: &str,
-    key: &str,
-    value: &str,
-    min: u32,
-    max: u32,
-) -> Result<(), EngineError> {
-    for token in value
-        .split([',', '|'])
-        .map(str::trim)
-        .filter(|t| !t.is_empty())
-    {
-        validate_u32_range(field, key, token, min, max)?;
-    }
-    Ok(())
-}
-
-fn validate_id_list(field: &str, key: &str, value: &str) -> Result<(), EngineError> {
-    let ids = value
-        .split([',', '|'])
-        .map(str::trim)
-        .filter(|id| !id.is_empty())
-        .collect::<Vec<_>>();
-    let mut seen = BTreeSet::new();
-    for id in ids {
-        validate_identifier(key, id)?;
-        if !seen.insert(id) {
-            return Err(invalid_mcp_object(
-                format!("{field}.{key}"),
-                format!("duplicate id {id}"),
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn validate_learnable_list(field: &str, key: &str, value: &str) -> Result<(), EngineError> {
-    let mut seen = BTreeSet::new();
-    for token in value
-        .split([',', '|'])
-        .map(str::trim)
-        .filter(|t| !t.is_empty())
-    {
-        let (ability_id, level) = token.split_once('@').ok_or_else(|| {
-            invalid_mcp_object(
-                format!("{field}.{key}"),
-                format!("slot {token} must be <ability_id>@<level>"),
-            )
-        })?;
-        validate_identifier(key, ability_id.trim())?;
-        validate_u32_range(field, key, level.trim(), 1, 100)?;
-        if !seen.insert(ability_id.trim().to_string()) {
-            return Err(invalid_mcp_object(
-                format!("{field}.{key}"),
-                format!("duplicate learnable ability {}", ability_id.trim()),
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn validate_enum_value(
-    field: &str,
-    key: &str,
-    value: &str,
-    allowed: &[&str],
-) -> Result<(), EngineError> {
-    if !allowed.contains(&value.trim()) {
-        return Err(invalid_mcp_object(
-            format!("{field}.{key}"),
-            format!("{value} is not one of {allowed:?}"),
-        ));
-    }
-    Ok(())
-}
-
-fn validate_flag_list(
-    field: &str,
-    key: &str,
-    value: &str,
-    allowed: &[&str],
-) -> Result<(), EngineError> {
-    let flags = value
-        .split([',', '|'])
-        .map(str::trim)
-        .filter(|flag| !flag.is_empty())
-        .collect::<Vec<_>>();
-    if flags.is_empty() {
-        return Err(invalid_mcp_object(
-            format!("{field}.{key}"),
-            "at least one flag is required",
-        ));
-    }
-    let mut seen = BTreeSet::new();
-    for flag in flags {
-        if !allowed.contains(&flag) {
-            return Err(invalid_mcp_object(
-                format!("{field}.{key}"),
-                format!("{flag} is not one of {allowed:?}"),
-            ));
-        }
-        if !seen.insert(flag) {
-            return Err(invalid_mcp_object(
-                format!("{field}.{key}"),
-                format!("duplicate flag {flag}"),
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn validate_u32_range(
-    field: &str,
-    key: &str,
-    value: &str,
-    min: u32,
-    max: u32,
-) -> Result<(), EngineError> {
-    let parsed = value.parse::<u32>().map_err(|_| {
-        invalid_mcp_object(
-            format!("{field}.{key}"),
-            format!("{key} must be an integer in {min}..={max}"),
-        )
-    })?;
-    if parsed < min || parsed > max {
-        return Err(invalid_mcp_object(
-            format!("{field}.{key}"),
-            format!("{key} must be in {min}..={max}; got {parsed}"),
-        ));
-    }
-    Ok(())
-}
-
-fn validate_ability_list(field: &str, key: &str, value: &str) -> Result<(), EngineError> {
-    let abilities = value
-        .split([',', '|'])
-        .map(str::trim)
-        .filter(|ability| !ability.is_empty())
-        .collect::<Vec<_>>();
-    if abilities.is_empty() {
-        return Err(invalid_mcp_object(
-            format!("{field}.{key}"),
-            "ability list must contain at least one ability id",
-        ));
-    }
-    let mut unique = BTreeSet::new();
-    for ability in abilities {
-        validate_identifier(key, ability)?;
-        if !unique.insert(ability) {
-            return Err(invalid_mcp_object(
-                format!("{field}.{key}"),
-                format!("duplicate ability id {ability}"),
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn validate_model_path(field: &str, key: &str, value: &str) -> Result<(), EngineError> {
-    let lower = value.to_ascii_lowercase();
-    if !(lower.ends_with(".mdl") || lower.ends_with(".glb") || lower.ends_with(".gltf")) {
-        return Err(invalid_mcp_object(
-            format!("{field}.{key}"),
-            "model path must end in .mdl, .glb, or .gltf",
-        ));
-    }
-    Ok(())
 }
 
 fn validate_property_key(field: &str, key: &str) -> Result<(), EngineError> {
