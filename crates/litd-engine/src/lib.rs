@@ -70,6 +70,7 @@ pub mod error;
 pub mod forge_compute;
 pub mod frame_alloc;
 pub mod game_package;
+pub mod game_runtime;
 pub mod gpu;
 pub mod gpu_adapter;
 pub mod input;

@@ -80,6 +80,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue1785_economy_runtime_fsv"
+path = "examples/issue1785_economy_runtime_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "batching_fsv"
 path = "examples/batching_fsv.rs"
 required-features = ["fsv"]
