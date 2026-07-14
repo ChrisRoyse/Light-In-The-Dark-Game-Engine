@@ -24,6 +24,8 @@ use crate::{
 
 #[path = "object_editor_document.rs"]
 mod document;
+#[path = "object_editor_unit_fields.rs"]
+mod unit_fields;
 #[path = "object_editor_validation.rs"]
 mod validation;
 
@@ -131,7 +133,7 @@ pub fn lower_unit_from_object(
             lower_unit_valid: true,
             range_checked: true,
             ability_count: unit.abilities.len(),
-            field_count: 7,
+            field_count: 7 + WC3_UNIT_PROPERTY_KEYS.len(),
         },
         provenance: ObjectEditorLoweringProvenance {
             source_document_id: document.calyx_document_id.clone(),

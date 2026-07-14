@@ -7,6 +7,12 @@
 use litd_engine::calyx_lowering::{EngineLoweredSimPackage, EngineLoweredSimReadback};
 use serde::{Deserialize, Serialize};
 
+pub use super::unit_fields::{
+    UnitArt, UnitCombat, UnitEconomy, UnitMovement, UnitSound, UnitStats, UnitTechtree,
+    UnitWc3Fields, WC3_ARMOR_TYPES, WC3_ATTACK_TYPES, WC3_MOVE_TYPES, WC3_TARGET_FLAGS,
+    WC3_UNIT_PROPERTY_KEYS,
+};
+
 pub const OBJECT_EDITOR_UNIT_TOML_SCHEMA_VERSION: u32 = 1;
 pub const OBJECT_EDITOR_LOWERING_VERSION: &str = "litd-editor.object_editor.v1";
 pub const UNIT_MOVE_SPEED_MIN: u32 = 1;
@@ -31,6 +37,7 @@ pub struct ObjectEditorLoweredUnit {
     pub move_speed: u32,
     pub model: String,
     pub abilities: Vec<String>,
+    pub wc3: UnitWc3Fields,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

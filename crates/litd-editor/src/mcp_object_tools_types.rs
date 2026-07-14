@@ -106,3 +106,16 @@ pub struct UpsertGameplayTablesArgs {
 pub struct ReadObjectDataArgs {
     pub document_path: PathBuf,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LowerUnitArgs {
+    pub document_path: PathBuf,
+    pub artifact_path: PathBuf,
+    pub object_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReadLoweredUnitArgs {
+    pub artifact_path: PathBuf,
+    pub expected_fingerprint: String,
+}

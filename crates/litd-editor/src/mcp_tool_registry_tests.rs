@@ -7,8 +7,9 @@ fn callable_registry_matches_domain_catalog() {
     // (author + read) in render_materials (-> 92) + the #853 project_playtest campaign
     // trio (author_campaign, author_campaign_chapter, read_campaign; -> 95, project 15 -> 18)
     // + four #892/#901 terrain_world tools (author_timeline, evaluate_timeline, list_templates,
-    // clone_template) = 99.
-    assert_eq!(registry.entries.len(), 99);
+    // clone_template; -> 99) + #818/#829 lower_unit + read_lowered_unit in
+    // object_game_data (-> 101).
+    assert_eq!(registry.entries.len(), 101);
     assert!(registry.entry(PAINT_TILES_TOOL).is_ok());
     assert!(registry.entry(UNDO_TOOL).is_ok());
     assert!(registry.entry(READ_HARNESS_TOOL).is_ok());
@@ -31,6 +32,12 @@ fn callable_registry_matches_domain_catalog() {
     assert_eq!(
         registry.domain_counts().get("terrain_world").copied(),
         Some(10)
+    );
+    // object_game_data: copy_base_object, apply_object_delta, upsert_gameplay_tables, author_race,
+    // read_object_data (5) + #818/#829 lower_unit + read_lowered_unit (2) = 7.
+    assert_eq!(
+        registry.domain_counts().get("object_game_data").copied(),
+        Some(7)
     );
     assert_eq!(
         registry.domain_counts().get("editor_session").copied(),

@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use litd_engine::EngineError;
 
+use super::unit_fields::{build_wc3_fields, validate_wc3_fields};
 use super::{
     OBJECT_EDITOR_LOWERING_VERSION, OBJECT_EDITOR_UNIT_TOML_SCHEMA_VERSION,
     ObjectEditorFieldValidation, ObjectEditorLoweredUnit, ObjectEditorLoweredUnitDocument,
@@ -35,6 +36,7 @@ pub(crate) fn lowered_unit_from_object(
                 .get("abilities.normal")
                 .map(String::as_str),
         )?,
+        wc3: build_wc3_fields(object)?,
     })
 }
 
@@ -72,6 +74,7 @@ pub(crate) fn validate_lowered_unit_document(
         1_000_000,
     )?;
     validate_ability_uniqueness(&document.unit.abilities)?;
+    validate_wc3_fields(&document.unit.wc3)?;
     Ok(())
 }
 

@@ -3,6 +3,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use litd_engine::{EngineError, math::Transform};
 
 use crate::history::{EditorDocument, EditorObject};
+// Single source of truth for the WC3 enum/flag allowed-value sets: the SAME constants the
+// lowering-time validator (`object_editor_unit_fields`) checks against, re-exported through
+// `object_editor`. Referencing them here (never re-listing them) keeps persist-time and
+// lowering-time validation from drifting apart.
+use crate::object_editor::{WC3_ARMOR_TYPES, WC3_ATTACK_TYPES, WC3_MOVE_TYPES, WC3_TARGET_FLAGS};
 
 use super::{GameplayTable, ObjectBaseTemplate, ObjectPropertyDelta, invalid_mcp_object};
 
@@ -191,8 +196,84 @@ fn validate_known_property_value(field: &str, key: &str, value: &str) -> Result<
         "abilities.normal" | "abilities.hero" => validate_ability_list(field, key, value),
         "ability.primary" => validate_identifier(key, value),
         "art.model" => validate_model_path(field, key, value),
+        // #818 full WC3 unit field set: reject out-of-band numerics at persist time so a
+        // poisoned stat can never reach the Aster vault (edge case: invalid -> nothing persisted).
+        "stats.armor" => validate_u32_range(field, key, value, 0, 1_000),
+        "art.scale_pct" => validate_u32_range(field, key, value, 1, 1_000),
+        "combat.damage_dice" | "combat.damage_sides" => {
+            validate_u32_range(field, key, value, 1, 100)
+        }
+        "combat.damage_base" => validate_u32_range(field, key, value, 0, 100_000),
+        "combat.attack_cooldown_ms" => validate_u32_range(field, key, value, 1, 600_000),
+        "combat.attack_range" | "movement.height" => {
+            validate_u32_range(field, key, value, 0, 100_000)
+        }
+        "movement.turn_rate_pct" => validate_u32_range(field, key, value, 0, 100),
+        "economy.gold_cost" | "economy.lumber_cost" => {
+            validate_u32_range(field, key, value, 0, 1_000_000)
+        }
+        "economy.food_cost" => validate_u32_range(field, key, value, 0, 200),
+        "economy.build_time_secs" => validate_u32_range(field, key, value, 0, 100_000),
+        // #818 full WC3 unit field set: reject out-of-band ENUMS and FLAGS at persist time too,
+        // against the SAME canonical sets the lowering-time validator uses, so a bogus
+        // attack/armor/movement type or targeting flag can never reach the Aster vault and only
+        // fail later at lowering (edge case: invalid -> nothing persisted).
+        "combat.attack_type" => validate_enum_value(field, key, value, WC3_ATTACK_TYPES),
+        "combat.armor_type" => validate_enum_value(field, key, value, WC3_ARMOR_TYPES),
+        "movement.type" => validate_enum_value(field, key, value, WC3_MOVE_TYPES),
+        "combat.targets_allowed" => validate_flag_list(field, key, value, WC3_TARGET_FLAGS),
         _ => Ok(()),
     }
+}
+
+fn validate_enum_value(
+    field: &str,
+    key: &str,
+    value: &str,
+    allowed: &[&str],
+) -> Result<(), EngineError> {
+    if !allowed.contains(&value.trim()) {
+        return Err(invalid_mcp_object(
+            format!("{field}.{key}"),
+            format!("{value} is not one of {allowed:?}"),
+        ));
+    }
+    Ok(())
+}
+
+fn validate_flag_list(
+    field: &str,
+    key: &str,
+    value: &str,
+    allowed: &[&str],
+) -> Result<(), EngineError> {
+    let flags = value
+        .split([',', '|'])
+        .map(str::trim)
+        .filter(|flag| !flag.is_empty())
+        .collect::<Vec<_>>();
+    if flags.is_empty() {
+        return Err(invalid_mcp_object(
+            format!("{field}.{key}"),
+            "at least one flag is required",
+        ));
+    }
+    let mut seen = BTreeSet::new();
+    for flag in flags {
+        if !allowed.contains(&flag) {
+            return Err(invalid_mcp_object(
+                format!("{field}.{key}"),
+                format!("{flag} is not one of {allowed:?}"),
+            ));
+        }
+        if !seen.insert(flag) {
+            return Err(invalid_mcp_object(
+                format!("{field}.{key}"),
+                format!("duplicate flag {flag}"),
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn validate_u32_range(

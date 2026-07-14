@@ -19,6 +19,8 @@ use self::mcp_object_tools_store::{
     load_mcp_object_document_for_mutation, write_mcp_object_document, write_mcp_object_tool_ledger,
 };
 
+#[path = "mcp_object_tools_lowering.rs"]
+mod mcp_object_tools_lowering;
 #[path = "mcp_object_tools_store.rs"]
 pub(crate) mod mcp_object_tools_store;
 #[path = "mcp_object_tools_types.rs"]
@@ -31,8 +33,9 @@ pub use mcp_object_tools_store::{
     read_mcp_object_tool_ledger, validate_mcp_object_tool_ledger,
 };
 pub use mcp_object_tools_types::{
-    ApplyObjectDeltaArgs, CopyBaseObjectArgs, GameplayTable, GameplayTableRow, ObjectBaseTemplate,
-    ObjectDataKind, ObjectPropertyDelta, ReadObjectDataArgs, UpsertGameplayTablesArgs,
+    ApplyObjectDeltaArgs, CopyBaseObjectArgs, GameplayTable, GameplayTableRow, LowerUnitArgs,
+    ObjectBaseTemplate, ObjectDataKind, ObjectPropertyDelta, ReadLoweredUnitArgs,
+    ReadObjectDataArgs, UpsertGameplayTablesArgs,
 };
 pub use mcp_object_tools_validation::sample_issue919_document;
 use mcp_object_tools_validation::{
@@ -44,6 +47,11 @@ pub const COPY_BASE_OBJECT_TOOL: &str = "litd.editor.objects.copy_base_object";
 pub const APPLY_OBJECT_DELTA_TOOL: &str = "litd.editor.objects.apply_object_delta";
 pub const UPSERT_GAMEPLAY_TABLES_TOOL: &str = "litd.editor.rpg.upsert_gameplay_tables";
 pub const READ_OBJECT_DATA_TOOL: &str = "litd.editor.objects.read_object_data";
+/// #829 lowering valve as a scriptable surface: lower a persisted unit to a fingerprinted
+/// litd/data TOML artifact.
+pub const LOWER_UNIT_TOOL: &str = "litd.editor.objects.lower_unit";
+/// Re-read a lowered unit TOML artifact from disk and verify its content fingerprint.
+pub const READ_LOWERED_UNIT_TOOL: &str = "litd.editor.objects.read_lowered_unit";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpObjectToolCallOutput {
@@ -65,6 +73,8 @@ pub fn call_mcp_object_tool(
         APPLY_OBJECT_DELTA_TOOL => apply_object_delta(route, arguments),
         UPSERT_GAMEPLAY_TABLES_TOOL => upsert_gameplay_tables(route, arguments),
         READ_OBJECT_DATA_TOOL => read_object_data(route, arguments),
+        LOWER_UNIT_TOOL => mcp_object_tools_lowering::lower_unit(route, arguments),
+        READ_LOWERED_UNIT_TOOL => mcp_object_tools_lowering::read_lowered_unit(route, arguments),
         other => Err(invalid_mcp_object(
             "tool_name",
             format!("{other} is not a registered object/game-data MCP tool"),

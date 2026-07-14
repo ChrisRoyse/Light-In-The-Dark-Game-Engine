@@ -135,6 +135,16 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "Read object definitions, RPG tables, and economy rules",
                     "egui://editor.objects/read_object_data",
                 ),
+                read_tool(
+                    "editor.objects.lower_unit",
+                    "Lower a persisted unit through the #829 valve to a fingerprinted litd/data TOML artifact",
+                    "egui://editor.objects/lower_unit",
+                ),
+                read_tool(
+                    "editor.objects.read_lowered_unit",
+                    "Re-read a lowered unit TOML artifact from disk and verify its content fingerprint",
+                    "egui://editor.objects/read_lowered_unit",
+                ),
             ],
         }),
         domain(DomainSpec {

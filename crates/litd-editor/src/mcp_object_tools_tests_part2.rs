@@ -217,3 +217,119 @@ fn issue1358_object_gameplay_lives_in_calyx_aster_fsv() {
         serde_json::to_string_pretty(&report_readback).unwrap()
     );
 }
+
+/// #818/#829 security property: an out-of-band WC3 enum or targeting flag must be rejected by
+/// the object MCP tool BEFORE any Aster write. For every invalid class we prove (a) the copy
+/// returns a typed error and (b) an INDEPENDENT fresh-handle vault readback shows the object
+/// was never persisted and the whole document is byte-identical before and after the attempt.
+#[test]
+fn issue818_persist_time_enum_flag_rejection_persists_nothing() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
+    let (_fsv_run, root) =
+        crate::fsv_support::artifact_dir("issue818_persist_time_enum_flag_reject", "unit").unwrap();
+    reset_root(&root);
+    let document_path = root.join("object-document-aster");
+    let seed_ledger = root.join("seed-ledger-aster");
+    let bad_ledger = root.join("bad-ledger-aster");
+
+    // Seed a valid vault so we can prove a REJECTED copy leaves an existing document untouched.
+    call_mcp_object_tool(
+        COPY_BASE_OBJECT_TOOL,
+        json!({
+            "document_path": document_path,
+            "ledger_path": seed_ledger,
+            "ledger_id": "issue818-seed-ledger",
+            "request_id": "issue818-seed",
+            "requested_by": "litd-editor-issue818-test",
+            "initial_document": sample_issue919_document(),
+            "new_object_id": "unit.issue818.seed_champion",
+            "rawcode": "u818",
+            "base": {
+                "base_object_id": "base.unit.footman",
+                "kind": "Unit",
+                "display_name": "Footman",
+                "properties": {
+                    "stats.hit_points": "420",
+                    "combat.attack_type": "Normal",
+                    "combat.armor_type": "Heavy",
+                    "combat.targets_allowed": "ground,structure",
+                    "movement.type": "Foot"
+                }
+            },
+            "overrides": {}
+        }),
+    )
+    .unwrap();
+
+    // (property_key, bad_value, error-substring) for each invalid class the valve must reject.
+    let cases: &[(&str, &str, &str)] = &[
+        ("combat.attack_type", "Bogus", "is not one of"),
+        ("combat.armor_type", "Spaceship", "is not one of"),
+        ("movement.type", "Teleport", "is not one of"),
+        (
+            "combat.targets_allowed",
+            "ground,spaceship",
+            "is not one of",
+        ),
+        ("combat.targets_allowed", "ground,ground", "duplicate flag"),
+    ];
+
+    for (idx, (key, bad_value, needle)) in cases.iter().enumerate() {
+        let bad_object_id = format!("unit.issue818.bad_{idx}");
+        let before = state(&document_path, &bad_ledger);
+        let before_present = read_mcp_object_document(&document_path)
+            .unwrap()
+            .document
+            .objects
+            .contains_key(&bad_object_id);
+
+        let mut overrides = serde_json::Map::new();
+        overrides.insert((*key).to_string(), json!(*bad_value));
+        let error = call_mcp_object_tool(
+            COPY_BASE_OBJECT_TOOL,
+            json!({
+                "document_path": document_path,
+                "ledger_path": bad_ledger,
+                "ledger_id": "issue818-bad-ledger",
+                "request_id": format!("issue818-bad-{idx}"),
+                "requested_by": "litd-editor-issue818-test",
+                "initial_document": null,
+                "new_object_id": bad_object_id,
+                "rawcode": "uBd0",
+                "base": {
+                    "base_object_id": "base.unit.footman",
+                    "kind": "Unit",
+                    "display_name": "Footman",
+                    "properties": { "stats.hit_points": "420" }
+                },
+                "overrides": overrides
+            }),
+        )
+        .unwrap_err()
+        .to_string();
+
+        // Independent fresh-handle readback: the bad object was NEVER persisted.
+        let after_present = read_mcp_object_document(&document_path)
+            .unwrap()
+            .document
+            .objects
+            .contains_key(&bad_object_id);
+        let after = state(&document_path, &bad_ledger);
+        println!(
+            "issue818 persist-reject key={key} bad={bad_value} before={before} after={after} error={error}"
+        );
+        assert!(
+            error.contains(needle),
+            "expected typed enum/flag error for {key}={bad_value}, got: {error}"
+        );
+        assert!(!before_present, "bad object should not pre-exist for {key}");
+        assert!(
+            !after_present,
+            "rejected {key}={bad_value} must NOT persist into the Aster vault"
+        );
+        assert_eq!(
+            before, after,
+            "a rejected {key}={bad_value} copy must leave the vault byte-identical"
+        );
+    }
+}

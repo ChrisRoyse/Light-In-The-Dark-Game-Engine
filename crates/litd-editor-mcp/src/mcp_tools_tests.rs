@@ -20,21 +20,24 @@ fn default_toolset_covers_mcp_child_domains() {
     // author_campaign_chapter (mutating 71 -> 73) and read_campaign (readback 21 -> 22),
     // total 92 -> 95. #892/#901 added four terrain_world tools -- author_timeline +
     // clone_template (mutating 73 -> 75) and evaluate_timeline + list_templates
-    // (readback 22 -> 24) -- taking tool_count 95 -> 99.
-    assert_eq!(report.tool_count, 99);
+    // (readback 22 -> 24) -- taking tool_count 95 -> 99. #818/#829 added the
+    // object_game_data readback tools editor.objects.lower_unit and
+    // editor.objects.read_lowered_unit (99 -> 101, readback 24 -> 26) that expose the
+    // #829 lowering valve as a scriptable surface.
+    assert_eq!(report.tool_count, 101);
     assert_eq!(report.mutating_tool_count, 75);
-    assert_eq!(report.readback_tool_count, 24);
+    assert_eq!(report.readback_tool_count, 26);
     assert_eq!(report.fsv_tool_count, 5);
     assert_eq!(
         report.child_issues,
         vec![918, 919, 920, 921, 922, 923, 924, 925, 1467, 926, 927, 1178]
     );
     assert_eq!(report.shared_capability_coverage_count, 9);
-    assert_eq!(report.local_only_count, 99);
-    assert_eq!(report.structured_result_count, 99);
+    assert_eq!(report.local_only_count, 101);
+    assert_eq!(report.structured_result_count, 101);
     assert_eq!(report.lowering_guarded_mutation_count, 75);
     assert_eq!(report.ward_guarded_mutation_count, 75);
-    assert_eq!(report.ledger_audited_count, 99);
+    assert_eq!(report.ledger_audited_count, 101);
 }
 
 #[test]
