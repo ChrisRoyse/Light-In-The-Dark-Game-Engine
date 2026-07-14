@@ -96,6 +96,10 @@ pub mod wasm_script;
 mod wasm_script_runtime;
 mod wasm_script_validation;
 pub mod what_if_preview;
+pub mod world_authoring;
+pub mod world_destructibles;
+pub mod world_destructibles_sim;
+pub mod world_scatter;
 
 pub mod fsv_artifacts;
 pub mod fsv_deadline;

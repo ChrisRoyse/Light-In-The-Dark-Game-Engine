@@ -874,3 +874,15 @@ name = "vfx_render_workload_fsv"
 path = "examples/vfx_render_workload_fsv.rs"
 required-features = ["fsv"]
 harness = false
+
+[[example]]
+name = "issue809_doodad_scatter_fsv"
+path = "examples/issue809_doodad_scatter_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "issue810_destructibles_fsv"
+path = "examples/issue810_destructibles_fsv.rs"
+required-features = ["fsv"]
+harness = false
