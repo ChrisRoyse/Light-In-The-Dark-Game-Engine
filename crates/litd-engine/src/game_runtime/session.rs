@@ -1,0 +1,296 @@
+//! #1843: the composed match-runtime SESSION the `litd-game` host instantiates from
+//! packaged runtime datasets and drives with the deterministic tick.
+//!
+//! [`MatchRuntimeSession`] wires the self-contained Wave-4 systems together behind ONE
+//! deterministic hash: the economy world ([`EconomyWorld`], #1785/#837 -- harvest, build,
+//! train), the match-structure core ([`MatchState`], #804/#836/#838 -- players/alliances/
+//! victory), sim-side fog of war ([`FogState`], #847), day/night ([`TimeOfDayState`],
+//! #848), the HUD world ([`GameHudWorld`], #839-#843), and the campaign KV store (#850).
+//! It is built ONLY from a validated [`RuntimeDatasetsManifest`] -- the same lowered data a
+//! `.litdgame` carries -- never from in-Rust authoring builders (#1312/#1783).
+//!
+//! It binds the two documented Wave-4 seams to the real modules:
+//! - fog <-> alliance shared-vision (#836): [`Self::recompute_fog`] derives a
+//!   [`SharedVisionTable`] from the live [`PlayerRoster`] alliance `shared_vision` flags,
+//!   so an alliance order changes who sees whose units.
+//! - day/night <-> sight (#848): the per-unit fog sight radius is
+//!   [`TimeOfDayState::sight_radius_input_mm`] converted to cells, so nightfall shrinks
+//!   vision.
+//!
+//! Every mutation flows through [`SessionOrder`], and the applied order stream is retained,
+//! so a save is a deterministic replay log ([`SessionSave`]): reload = rebuild from the
+//! manifest and replay. Identical order streams reproduce an identical
+//! [`Self::combined_state_hash`] across independent executions (#85 lockstep).
+
+use litd_hash::Fnv1a64;
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    EngineError,
+    nav::{
+        BakedNavMesh, NavBakeInput, NavCellCoord, NavPathingFlags, NavTerrainCellInput,
+        bake_navmesh,
+    },
+};
+
+use super::datasets::{
+    LoweredRuntimeConstants, RuntimeDatasetsManifest, validate_runtime_datasets,
+};
+use super::error::GameRuntimeError;
+use super::fog::{FogState, SharedVisionTable, VisionSource};
+use super::hud::GameHudWorld;
+use super::kv_store::CampaignKvStore;
+use super::match_state::MatchState;
+use super::time_of_day::TimeOfDayState;
+use super::world::EconomyWorld;
+
+#[path = "session_orders.rs"]
+mod session_orders;
+pub use session_orders::{SessionOrder, SessionStepReport};
+
+#[path = "session_save.rs"]
+mod session_save;
+pub use session_save::{SESSION_SAVE_SCHEMA, SessionSave};
+
+/// A field unit that contributes vision to the fog map. Owner + integer cell; moving it
+/// (via [`SessionOrder::MoveFieldUnit`]) is what makes fog update as units move. Seeded
+/// from the match blueprint's non-structure units.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FieldUnit {
+    pub id: u32,
+    pub owner: u32,
+    pub cell_x: i32,
+    pub cell_z: i32,
+}
+
+/// A read-only view of a field unit's live position (for the host/FSV to observe).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FieldUnitView {
+    pub id: u32,
+    pub owner: u32,
+    pub cell_x: i32,
+    pub cell_z: i32,
+}
+
+/// The composed deterministic match runtime.
+pub struct MatchRuntimeSession {
+    datasets_fingerprint: String,
+    constants: LoweredRuntimeConstants,
+    economy: EconomyWorld,
+    match_state: MatchState,
+    fog: FogState,
+    time_of_day: TimeOfDayState,
+    hud: GameHudWorld,
+    kv: CampaignKvStore,
+    field_units: Vec<FieldUnit>,
+    order_log: Vec<SessionOrder>,
+    applied_tick: u64,
+}
+
+impl MatchRuntimeSession {
+    /// Instantiate the runtime from validated package datasets. Fails loud (typed) on any
+    /// corrupt/mismatched dataset before a single system is constructed.
+    pub fn from_manifest(manifest: &RuntimeDatasetsManifest) -> Result<Self, GameRuntimeError> {
+        validate_runtime_datasets(manifest)?;
+        let constants = manifest.constants.clone();
+        let navmesh = bake_grid(constants.fog_grid_width, constants.fog_grid_height)?;
+        let depot = NavCellCoord::new(0, 0);
+        let build_origin = NavCellCoord::new(0, 0);
+        let economy = EconomyWorld::new(
+            manifest.economy.clone(),
+            navmesh,
+            depot,
+            build_origin,
+            constants.match_seed,
+        )?;
+        let match_state = MatchState::from_lowered(&manifest.lowered_match)?;
+        let player_count = match_state.roster().player_count();
+        let player_ids: Vec<u32> = (0..player_count as u32).collect();
+        let fog = FogState::new(
+            constants.fog_grid_width,
+            constants.fog_grid_height,
+            &player_ids,
+        )?;
+        let time_of_day = TimeOfDayState::new(constants.time_of_day_config(), 0, 0)?;
+        let hud = GameHudWorld::new();
+        let kv = CampaignKvStore::new("campaign.session.1843", 1)?;
+        // Seed field units (vision emitters) from the blueprint's mobile units.
+        let blueprint = manifest.lowered_match.verify()?;
+        let mut field_units = Vec::new();
+        for authored in &blueprint.units {
+            if !authored.is_structure {
+                let (cx, cz) = start_cell(authored.owner, &constants);
+                field_units.push(FieldUnit {
+                    id: authored.unit,
+                    owner: u32::from(authored.owner),
+                    cell_x: cx,
+                    cell_z: cz,
+                });
+            }
+        }
+        field_units.sort_by_key(|u| u.id);
+        let mut session = Self {
+            datasets_fingerprint: manifest.datasets_fingerprint.clone(),
+            constants,
+            economy,
+            match_state,
+            fog,
+            time_of_day,
+            hud,
+            kv,
+            field_units,
+            order_log: Vec::new(),
+            applied_tick: 0,
+        };
+        session.recompute_fog()?;
+        Ok(session)
+    }
+
+    pub fn datasets_fingerprint(&self) -> &str {
+        &self.datasets_fingerprint
+    }
+
+    pub fn economy(&self) -> &EconomyWorld {
+        &self.economy
+    }
+
+    pub fn match_state(&self) -> &MatchState {
+        &self.match_state
+    }
+
+    pub fn fog(&self) -> &FogState {
+        &self.fog
+    }
+
+    pub fn time_of_day(&self) -> &TimeOfDayState {
+        &self.time_of_day
+    }
+
+    pub fn hud(&self) -> &GameHudWorld {
+        &self.hud
+    }
+
+    pub fn kv(&self) -> &CampaignKvStore {
+        &self.kv
+    }
+
+    pub fn applied_tick(&self) -> u64 {
+        self.applied_tick
+    }
+
+    pub fn order_log(&self) -> &[SessionOrder] {
+        &self.order_log
+    }
+
+    /// Live position of a seeded field unit, if present.
+    pub fn field_unit(&self, id: u32) -> Option<FieldUnitView> {
+        self.field_units
+            .iter()
+            .find(|u| u.id == id)
+            .map(|u| FieldUnitView {
+                id: u.id,
+                owner: u.owner,
+                cell_x: u.cell_x,
+                cell_z: u.cell_z,
+            })
+    }
+
+    /// The single deterministic value the replay + save/load acid tests assert on. Mixes
+    /// every sub-system hash plus the field-unit positions, in fixed order.
+    pub fn combined_state_hash(&self) -> u64 {
+        let mut hasher = Fnv1a64::new();
+        hasher.update(self.datasets_fingerprint.as_bytes());
+        hasher.update_u64_le(self.applied_tick);
+        hasher.update_u64_le(self.economy.state_hash());
+        hasher.update_u64_le(self.match_state.state_hash());
+        hasher.update_u64_le(self.fog.state_hash());
+        hasher.update_u64_le(self.time_of_day.state_hash());
+        hasher.update_u64_le(self.hud.state_hash());
+        hasher.update_u64_le(self.kv.state_hash());
+        hasher.update_u64_le(self.field_units.len() as u64);
+        for unit in &self.field_units {
+            hasher.update_u64_le(u64::from(unit.id));
+            hasher.update_u64_le(u64::from(unit.owner));
+            hasher.update_u64_le(unit.cell_x as u64);
+            hasher.update_u64_le(unit.cell_z as u64);
+        }
+        hasher.finish()
+    }
+
+    /// Rebuild every player's fog grid from the live field-unit positions. Binds BOTH
+    /// Wave-4 seams: the per-unit sight radius comes from day/night (#848), and shared
+    /// vision comes from the live roster alliance flags (#836).
+    pub(super) fn recompute_fog(&mut self) -> Result<(), GameRuntimeError> {
+        let cell_mm = self.constants.fog_cell_size_mm.max(1);
+        let radius_cells = (self.time_of_day.sight_radius_input_mm() / cell_mm).max(1);
+        let mut sources = Vec::with_capacity(self.field_units.len());
+        for unit in &self.field_units {
+            sources.push(VisionSource {
+                owner: unit.owner,
+                cell_x: unit.cell_x,
+                cell_y: unit.cell_z,
+                sight_radius_cells: radius_cells,
+            });
+        }
+        let table = self.shared_vision_table()?;
+        self.fog.recompute(&sources, &[], &table);
+        Ok(())
+    }
+
+    /// Snapshot the live roster's alliance `shared_vision` flags into the fog module's
+    /// [`SharedVisionTable`] -- the concrete #836 <-> #847 binding.
+    fn shared_vision_table(&self) -> Result<SharedVisionTable, GameRuntimeError> {
+        let roster = self.match_state.roster();
+        let count = roster.player_count();
+        let mut table = SharedVisionTable::new();
+        for a in 0..count {
+            for b in (a + 1)..count {
+                let cell = roster.alliance(a as u8, b as u8)?;
+                if cell.shared_vision {
+                    table.ally(a as u32, b as u32);
+                }
+            }
+        }
+        Ok(table)
+    }
+}
+
+/// Deterministic start cell for a player's seeded field units: player 0 near the depot
+/// corner, others tucked toward the far corner, all clamped inside the grid.
+fn start_cell(owner: u8, constants: &LoweredRuntimeConstants) -> (i32, i32) {
+    let w = constants.fog_grid_width as i32;
+    let h = constants.fog_grid_height as i32;
+    if owner == 0 {
+        (2.min(w - 1), 2.min(h - 1))
+    } else {
+        let back = i32::from(owner);
+        ((w - 3 - back).max(0), (h - 3).max(0))
+    }
+}
+
+/// Bake a fully-buildable rectangular navmesh of the given cell dimensions. The economy
+/// world places structures and paths workers on this grid.
+fn bake_grid(width: u32, height: u32) -> Result<BakedNavMesh, EngineError> {
+    let mut cells = Vec::with_capacity((width * height) as usize);
+    for z in 0..height as i32 {
+        for x in 0..width as i32 {
+            cells.push(NavTerrainCellInput {
+                id: format!("c_{x}_{z}"),
+                x,
+                z,
+                height_fp: 0,
+                flags: NavPathingFlags {
+                    walkable: true,
+                    buildable: true,
+                    flyable: true,
+                    blocked: false,
+                },
+            });
+        }
+    }
+    bake_navmesh(&NavBakeInput::new(65536, cells, Vec::new()))
+}
+
+#[cfg(test)]
+#[path = "session_tests.rs"]
+mod session_tests;

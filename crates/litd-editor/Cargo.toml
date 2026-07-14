@@ -966,3 +966,9 @@ name = "world_memory_guarded_search_fsv"
 path = "examples/world_memory_guarded_search_fsv.rs"
 required-features = ["fsv"]
 harness = false
+
+[[example]]
+name = "issue1843_runtime_host_fsv"
+path = "examples/issue1843_runtime_host_fsv.rs"
+required-features = ["fsv"]
+harness = false

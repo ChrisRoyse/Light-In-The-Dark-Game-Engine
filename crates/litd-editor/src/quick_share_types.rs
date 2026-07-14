@@ -5,6 +5,7 @@ pub use litd_engine::game_package::{
     LITD_LOCK_IN_POLICY, LITD_LOWERED_DOCUMENT_SCHEMA,
     LITD_QUICK_SHARE_SCHEMA as QUICK_SHARE_SCHEMA, LITD_RUNTIME_ID, RuntimeCampaignManifest,
 };
+pub use litd_engine::game_runtime::RuntimeDatasetsManifest;
 
 pub const QUICK_SHARE_LEDGER_SCHEMA: &str = "litd.quick_share.ledger.v1";
 pub const QUICK_SHARE_GUI_ROUTE: &str = "egui://editor.project/quick_share";
@@ -75,6 +76,11 @@ pub struct QuickSharePackage {
     /// multi-map campaign manifest that `litd-game` validates at package validation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub campaign: Option<RuntimeCampaignManifest>,
+    /// #1843: present when the package carries the lowered runtime datasets (economy
+    /// ruleset + match blueprint + runtime constants) emitted by the editor object-data
+    /// lowering valve; `litd-game` validates + instantiates the runtime from these.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<RuntimeDatasetsManifest>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

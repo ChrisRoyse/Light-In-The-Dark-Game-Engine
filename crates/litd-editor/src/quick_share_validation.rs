@@ -1,4 +1,5 @@
-use litd_engine::{EngineError, game_package::compute_runtime_manifest_fingerprint};
+use litd_engine::game_runtime::validate_runtime_datasets;
+use litd_engine::{EngineError, game_package::compute_runtime_manifest_fingerprint_bound};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
@@ -138,6 +139,10 @@ pub(crate) fn validate_package(package: &QuickSharePackage) -> Result<(), Engine
         &package.document_fingerprint,
         &package.play_build_fingerprint,
         &package.assets,
+        package
+            .runtime
+            .as_ref()
+            .map(|runtime| runtime.datasets_fingerprint.as_str()),
     )?;
     if package.manifest_fingerprint != expected_manifest {
         return invalid_quick_share(
@@ -145,7 +150,14 @@ pub(crate) fn validate_package(package: &QuickSharePackage) -> Result<(), Engine
             "manifest fingerprint does not match package content",
         );
     }
-    validate_asset_refs(&package.assets)
+    validate_asset_refs(&package.assets)?;
+    // #1843: a runtime-carrying package re-derives every runtime sub-fingerprint here, the
+    // same fail-loud check litd-game runs on load, so a corrupt/sabotaged economy ruleset,
+    // match blueprint, or runtime constant never reaches disk.
+    if let Some(runtime) = &package.runtime {
+        validate_runtime_datasets(runtime)?;
+    }
+    Ok(())
 }
 
 pub fn validate_quick_share_ledger(ledger: &QuickShareLedger) -> Result<(), EngineError> {
@@ -374,6 +386,7 @@ pub(crate) fn validate_asset_refs(assets: &[QuickShareAssetRef]) -> Result<(), E
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn compute_manifest_fingerprint(
     share_id: &str,
     created_by: &str,
@@ -382,8 +395,9 @@ pub(crate) fn compute_manifest_fingerprint(
     document_fingerprint: &str,
     play_build_fingerprint: &str,
     assets: &[QuickShareAssetRef],
+    runtime_datasets_fingerprint: Option<&str>,
 ) -> Result<String, EngineError> {
-    compute_runtime_manifest_fingerprint(
+    compute_runtime_manifest_fingerprint_bound(
         share_id,
         created_by,
         runtime_id,
@@ -391,6 +405,7 @@ pub(crate) fn compute_manifest_fingerprint(
         document_fingerprint,
         play_build_fingerprint,
         assets,
+        runtime_datasets_fingerprint,
     )
 }
 

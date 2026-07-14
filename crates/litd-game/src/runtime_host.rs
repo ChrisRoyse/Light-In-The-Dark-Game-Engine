@@ -74,9 +74,14 @@ impl RuntimeHostApp {
     ) -> Result<Self, EngineError> {
         let counters = Arc::new(RuntimeCounters::default());
         let mut runtime = AppRuntime::default();
+        // #1843: instantiate the composed match-runtime session from PACKAGE data when the
+        // package carries lowered runtime datasets; otherwise the module counts ticks only.
         runtime
             .modules_mut()
-            .register(GameRuntimeModule::new(Arc::clone(&counters)))?;
+            .register(GameRuntimeModule::from_package(
+                Arc::clone(&counters),
+                &package,
+            )?)?;
         let audio = GameRuntimeAudio::from_package(&package)?;
         let runtime_state_path = config
             .runtime_state_path

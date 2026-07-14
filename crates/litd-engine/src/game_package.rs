@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::EngineError;
+use crate::game_runtime::datasets::{RuntimeDatasetsManifest, validate_runtime_datasets};
 
 #[path = "game_package_support.rs"]
 mod game_package_support;
@@ -96,6 +97,11 @@ pub struct RuntimePackageReadback {
     /// map fingerprints, flow edges, shared data, hero slots) at package validation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub campaign: Option<RuntimeCampaignManifest>,
+    /// #1843: present when the package carries the lowered runtime datasets (economy
+    /// ruleset + match blueprint + runtime constants) the game host instantiates the
+    /// Wave-4 systems from. Validated fail-loud at package validation, never at play.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<RuntimeDatasetsManifest>,
     /// Manifest STRUCTURE + envelope fingerprint verified. This does NOT imply
     /// asset-byte integrity — see `asset_bytes_verified` (#1464).
     pub manifest_integrity_verified: bool,
@@ -146,6 +152,8 @@ struct RuntimePackageEnvelope {
     manifest_fingerprint: String,
     #[serde(default)]
     campaign: Option<RuntimeCampaignManifest>,
+    #[serde(default)]
+    runtime: Option<RuntimeDatasetsManifest>,
 }
 
 impl RuntimePackageEndpoint {
@@ -265,6 +273,12 @@ pub fn inspect_runtime_locked_package_bytes(
     if let Some(campaign) = &package.campaign {
         validate_campaign_manifest(campaign, &package.document, &package.document_fingerprint)?;
     }
+    // #1843: a runtime-datasets package fails LOUD here for any corrupt/sabotaged
+    // economy ruleset, match blueprint, or runtime constant -- every sub-fingerprint
+    // is re-derived, so a tampered value is rejected before the host instantiates it.
+    if let Some(runtime) = &package.runtime {
+        validate_runtime_datasets(runtime)?;
+    }
     Ok(RuntimePackageReadback {
         schema: LITD_GAME_READBACK_SCHEMA.to_string(),
         package_path: path.display().to_string(),
@@ -285,6 +299,7 @@ pub fn inspect_runtime_locked_package_bytes(
         asset_count: package.asset_count,
         assets: package.assets,
         campaign: package.campaign,
+        runtime: package.runtime,
         manifest_integrity_verified: true,
         runtime_lock_verified: true,
         playable_on_litd_runtime: true,
@@ -327,7 +342,7 @@ where
     E: Serialize,
     A: Serialize,
 {
-    stable_package_fingerprint(&(
+    compute_runtime_manifest_fingerprint_bound(
         share_id,
         created_by,
         runtime_id,
@@ -335,7 +350,53 @@ where
         document_fingerprint,
         play_build_fingerprint,
         assets,
-    ))
+        None,
+    )
+}
+
+/// Like [`compute_runtime_manifest_fingerprint`], but ALSO binds the lowered runtime
+/// datasets (#1843) into the envelope fingerprint via their self-derived
+/// `datasets_fingerprint`. A package carrying runtime datasets commits to them here, so a
+/// self-consistent substituted runtime section (a different but internally valid manifest)
+/// no longer passes envelope validation -- exactly as the campaign manifest is bound to the
+/// boot document (#853). When `runtime_datasets_fingerprint` is `None` the result is
+/// byte-identical to the un-bound fingerprint, so campaign/plain packages are unaffected.
+#[allow(clippy::too_many_arguments)]
+pub fn compute_runtime_manifest_fingerprint_bound<E, A>(
+    share_id: &str,
+    created_by: &str,
+    runtime_id: &str,
+    endpoint: &E,
+    document_fingerprint: &str,
+    play_build_fingerprint: &str,
+    assets: &[A],
+    runtime_datasets_fingerprint: Option<&str>,
+) -> Result<String, EngineError>
+where
+    E: Serialize,
+    A: Serialize,
+{
+    match runtime_datasets_fingerprint {
+        None => stable_package_fingerprint(&(
+            share_id,
+            created_by,
+            runtime_id,
+            endpoint,
+            document_fingerprint,
+            play_build_fingerprint,
+            assets,
+        )),
+        Some(runtime_fingerprint) => stable_package_fingerprint(&(
+            share_id,
+            created_by,
+            runtime_id,
+            endpoint,
+            document_fingerprint,
+            play_build_fingerprint,
+            assets,
+            runtime_fingerprint,
+        )),
+    }
 }
 
 pub fn stable_package_fingerprint<T: Serialize>(value: &T) -> Result<String, EngineError> {

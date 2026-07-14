@@ -14,7 +14,7 @@ use serde_json::Value;
 use super::{
     LITD_LOCK_IN_POLICY, LITD_LOWERED_DOCUMENT_SCHEMA, LITD_QUICK_SHARE_SCHEMA, LITD_RUNTIME_ID,
     RuntimePackageAssetRef, RuntimePackageDocumentSummary, RuntimePackageEndpoint,
-    RuntimePackageEnvelope, RuntimePackageHostMode, compute_runtime_manifest_fingerprint,
+    RuntimePackageEnvelope, RuntimePackageHostMode, compute_runtime_manifest_fingerprint_bound,
 };
 use crate::EngineError;
 
@@ -58,7 +58,7 @@ pub(super) fn validate_runtime_package_envelope(
     }
     validate_endpoint(&package.endpoint)?;
     validate_asset_refs(&package.assets)?;
-    let expected_manifest = compute_runtime_manifest_fingerprint(
+    let expected_manifest = compute_runtime_manifest_fingerprint_bound(
         &package.share_id,
         &package.created_by,
         &package.runtime_id,
@@ -66,6 +66,10 @@ pub(super) fn validate_runtime_package_envelope(
         &package.document_fingerprint,
         &package.play_build_fingerprint,
         &package.assets,
+        package
+            .runtime
+            .as_ref()
+            .map(|runtime| runtime.datasets_fingerprint.as_str()),
     )?;
     if package.manifest_fingerprint != expected_manifest {
         return invalid_game_package(

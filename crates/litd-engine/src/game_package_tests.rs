@@ -7,8 +7,9 @@ use crate::{
     game_package::{
         LITD_LOCK_IN_POLICY, LITD_QUICK_SHARE_SCHEMA, LITD_RUNTIME_ID, RuntimePackageAssetRef,
         RuntimePackageEndpoint, RuntimePackageHostMode, compute_runtime_manifest_fingerprint,
-        load_runtime_locked_package,
+        compute_runtime_manifest_fingerprint_bound, load_runtime_locked_package,
     },
+    game_runtime::RuntimeDatasetsManifest,
 };
 
 #[test]
@@ -280,6 +281,176 @@ fn issue1513_declared_asset_without_colocated_bytes_is_not_byte_verified() {
         "issue1513 gate: absent_bytes asset_bytes_verified=false -> materialized asset_bytes_verified={}",
         readback.asset_bytes_verified
     );
+}
+
+/// Build a self-consistent runtime datasets manifest. `seed` and `worker_gold` are the two
+/// knobs the test varies to get two DIFFERENT but individually valid manifests.
+fn runtime_manifest(seed: u64, worker_gold: u32) -> RuntimeDatasetsManifest {
+    use crate::game_runtime::players::{PlayerController, PlayerSlot};
+    use crate::game_runtime::{
+        AuthoredUnit, EconomyRulesetAuthor, LoweredResourceKind, LoweredStructureType,
+        LoweredUnitEconomy, LoweredUpkeepTier, MatchBlueprint, VictoryCondition,
+        lower_runtime_constants,
+    };
+
+    let economy = EconomyRulesetAuthor::new(4, 8, 1)
+        .resource(LoweredResourceKind {
+            key: "gold".to_string(),
+            display_name: "Gold".to_string(),
+            starting_balance: 10_000,
+        })
+        .upkeep_tier(LoweredUpkeepTier {
+            name: "no".to_string(),
+            food_min: 0,
+            food_max: 50,
+            income_numerator: 1,
+            income_denominator: 1,
+        })
+        .unit(LoweredUnitEconomy {
+            unit_id: "worker".to_string(),
+            gold_cost: worker_gold,
+            lumber_cost: 0,
+            food_cost: 0,
+            build_time_secs: 1,
+            food_provided: 0,
+        })
+        .structure(LoweredStructureType {
+            struct_id: "hall".to_string(),
+            gold_cost: 200,
+            lumber_cost: 0,
+            build_time_secs: 1,
+            footprint_w: 2,
+            footprint_h: 2,
+            food_provided: 20,
+            trains: vec!["worker".to_string()],
+        })
+        .lower()
+        .expect("lower economy");
+    let slots = vec![
+        PlayerSlot {
+            id: 0,
+            controller: PlayerController::Human,
+            force: 0,
+            color: 0,
+            handicap_pct: 100,
+        },
+        PlayerSlot {
+            id: 1,
+            controller: PlayerController::Computer,
+            force: 1,
+            color: 1,
+            handicap_pct: 100,
+        },
+    ];
+    let mut blueprint = MatchBlueprint::new("mini", slots, 2);
+    blueprint.author_condition(VictoryCondition::AllEnemyStructuresDestroyed);
+    blueprint.author_unit(AuthoredUnit {
+        unit: 1,
+        owner: 0,
+        is_structure: true,
+        capabilities: Vec::new(),
+    });
+    blueprint.author_unit(AuthoredUnit {
+        unit: 2,
+        owner: 1,
+        is_structure: true,
+        capabilities: Vec::new(),
+    });
+    let lowered_match = blueprint.lower().expect("lower match");
+    let constants =
+        lower_runtime_constants(4, 200, 6_000, 500, 1_000, 16, 16, seed).expect("constants");
+    RuntimeDatasetsManifest::assemble(economy, lowered_match, constants).expect("assemble")
+}
+
+fn runtime_package_value(
+    share_id: &str,
+    manifest: &RuntimeDatasetsManifest,
+) -> Result<serde_json::Value, crate::EngineError> {
+    let endpoint = RuntimePackageEndpoint {
+        mode: RuntimePackageHostMode::Loopback,
+        host: "127.0.0.1".to_string(),
+        port: 8493,
+        path: format!("/share/{share_id}"),
+    };
+    let assets = vec![RuntimePackageAssetRef {
+        product_id: "litd.asset.issue1843.rt".to_string(),
+        source_relative_path: "assets/issue1843/rt.bin".to_string(),
+        source_sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+            .to_string(),
+        source_bytes: 1024,
+    }];
+    let document_fingerprint = "18431843deadbeef";
+    let play_build_fingerprint = "1843beef1843beef";
+    // Bind the envelope fingerprint over the runtime datasets fingerprint (#1843/MINOR-1).
+    let manifest_fingerprint = compute_runtime_manifest_fingerprint_bound(
+        share_id,
+        "agent.issue1843",
+        LITD_RUNTIME_ID,
+        &endpoint,
+        document_fingerprint,
+        play_build_fingerprint,
+        &assets,
+        Some(manifest.datasets_fingerprint.as_str()),
+    )?;
+    Ok(json!({
+        "schema": LITD_QUICK_SHARE_SCHEMA,
+        "share_id": share_id,
+        "package_id": format!("litd.quick_share.{share_id}"),
+        "created_by": "agent.issue1843",
+        "runtime_id": LITD_RUNTIME_ID,
+        "lock_in_policy": LITD_LOCK_IN_POLICY,
+        "endpoint": endpoint,
+        "host_uri": endpoint.uri(),
+        "document": {
+            "schema": "litd.lowered_document.v1",
+            "document_id": "calyx://world/issue1843-runtime-bind"
+        },
+        "document_fingerprint": document_fingerprint,
+        "play_build_fingerprint": play_build_fingerprint,
+        "asset_count": assets.len(),
+        "assets": assets,
+        "manifest_fingerprint": manifest_fingerprint,
+        "runtime": manifest,
+    }))
+}
+
+#[test]
+fn issue1843_substituted_runtime_section_rejected() {
+    let root = test_root("runtime-substitution-1843");
+    fs::create_dir_all(&root).unwrap();
+    let path = root.join("runtime.litdgame.json");
+
+    // Two individually self-consistent runtime manifests with DIFFERENT datasets fingerprints.
+    let manifest_a = runtime_manifest(0x1843, 50);
+    let manifest_b = runtime_manifest(0x9999, 77);
+    assert_ne!(
+        manifest_a.datasets_fingerprint, manifest_b.datasets_fingerprint,
+        "the alternative must be a genuinely different (yet valid) manifest"
+    );
+
+    // Package carries runtime A; the envelope fingerprint is bound to A's datasets fp.
+    let mut package = runtime_package_value("issue1843runtimebind", &manifest_a).unwrap();
+    fs::write(&path, serde_json::to_vec_pretty(&package).unwrap()).unwrap();
+    let readback = load_runtime_locked_package(&path, "litd-game-cli").unwrap();
+    assert_eq!(
+        readback.runtime.as_ref().unwrap().datasets_fingerprint,
+        manifest_a.datasets_fingerprint,
+        "the happy package loads and carries runtime A"
+    );
+
+    // Swap the WHOLE runtime section for the self-consistent alternative B, keeping A's
+    // envelope manifest_fingerprint. Before the #1843 binding this loaded silently; now the
+    // envelope commits to the runtime datasets fingerprint, so load rejects loud and typed.
+    package["runtime"] = serde_json::to_value(&manifest_b).unwrap();
+    fs::write(&path, serde_json::to_vec_pretty(&package).unwrap()).unwrap();
+    let error = load_runtime_locked_package(&path, "litd-game-cli")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("manifest_fingerprint"),
+        "a substituted self-consistent runtime section must fail the envelope binding, got: {error}"
+    );
+    println!("issue1843 substitution rejected error={error}");
 }
 
 fn test_root(label: &str) -> PathBuf {

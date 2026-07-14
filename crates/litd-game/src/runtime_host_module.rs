@@ -1,11 +1,13 @@
 use std::sync::{
     Arc,
-    atomic::{AtomicU64, Ordering},
+    atomic::{AtomicBool, AtomicU64, Ordering},
 };
 
 use litd_engine::{
     EngineError,
     app::{AppModule, FrameTick},
+    game_package::RuntimePackageReadback,
+    game_runtime::{MatchRuntimeSession, SessionOrder},
 };
 
 use crate::runtime_state::RuntimeCounterState;
@@ -16,26 +18,62 @@ pub(super) struct RuntimeCounters {
     fixed_ticks: AtomicU64,
     updates: AtomicU64,
     shutdowns: AtomicU64,
+    // #1843: composed match-runtime session evidence, surfaced into the runtime state.
+    session_active: AtomicBool,
+    session_ticks: AtomicU64,
+    session_state_hash: AtomicU64,
 }
 
 impl RuntimeCounters {
     pub(super) fn snapshot(&self) -> RuntimeCounterState {
+        let session_active = self.session_active.load(Ordering::Relaxed);
         RuntimeCounterState {
             runtime_start_calls: self.starts.load(Ordering::Relaxed),
             fixed_tick_total: self.fixed_ticks.load(Ordering::Relaxed),
             update_total: self.updates.load(Ordering::Relaxed),
             runtime_shutdown_calls: self.shutdowns.load(Ordering::Relaxed),
+            session_active,
+            session_ticks: self.session_ticks.load(Ordering::Relaxed),
+            session_state_hash: if session_active {
+                format!("{:016x}", self.session_state_hash.load(Ordering::Relaxed))
+            } else {
+                String::new()
+            },
         }
     }
 }
 
+/// The sim-side runtime module. When the loaded package carries lowered runtime datasets
+/// (#1843), it instantiates the composed [`MatchRuntimeSession`] from that PACKAGE data
+/// and advances it one deterministic tick per fixed update, so `litd-game` actually runs
+/// the Wave-4 systems (economy/match/fog/day-night/HUD) rather than an empty counter.
 pub(super) struct GameRuntimeModule {
     counters: Arc<RuntimeCounters>,
+    session: Option<MatchRuntimeSession>,
 }
 
 impl GameRuntimeModule {
-    pub(super) fn new(counters: Arc<RuntimeCounters>) -> Self {
-        Self { counters }
+    /// Build the module and, if the package carries runtime datasets, instantiate the
+    /// composed session from them. A corrupt dataset already failed the package load, so
+    /// reaching here with a present-but-invalid manifest is impossible; a build failure
+    /// (e.g. degenerate fog grid) is surfaced loud.
+    pub(super) fn from_package(
+        counters: Arc<RuntimeCounters>,
+        package: &RuntimePackageReadback,
+    ) -> Result<Self, EngineError> {
+        let session = match &package.runtime {
+            Some(manifest) => {
+                let session = MatchRuntimeSession::from_manifest(manifest)
+                    .map_err(|error| runtime_host_error("session.build", error.to_string()))?;
+                counters.session_active.store(true, Ordering::Relaxed);
+                counters
+                    .session_state_hash
+                    .store(session.combined_state_hash(), Ordering::Relaxed);
+                Some(session)
+            }
+            None => None,
+        };
+        Ok(Self { counters, session })
     }
 }
 
@@ -51,6 +89,18 @@ impl AppModule for GameRuntimeModule {
 
     fn on_fixed_update(&mut self, _tick: &FrameTick) -> Result<(), EngineError> {
         self.counters.fixed_ticks.fetch_add(1, Ordering::Relaxed);
+        if let Some(session) = &mut self.session {
+            // Advance the composed runtime one deterministic tick from package data.
+            let report = session
+                .apply(SessionOrder::Tick)
+                .map_err(|error| runtime_host_error("session.tick", error.to_string()))?;
+            self.counters
+                .session_ticks
+                .store(report.applied_tick, Ordering::Relaxed);
+            self.counters
+                .session_state_hash
+                .store(report.combined_state_hash, Ordering::Relaxed);
+        }
         Ok(())
     }
 

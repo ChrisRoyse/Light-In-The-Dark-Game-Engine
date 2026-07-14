@@ -9,6 +9,7 @@
 use std::collections::VecDeque;
 
 use litd_hash::Fnv1a64;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     EngineError,
@@ -22,8 +23,10 @@ fn econ_error(field: &str, reason: impl Into<String>) -> EngineError {
     }
 }
 
-/// Where trained units gather. A point target is a grid cell; a unit target follows a sim body.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Where trained units gather. A point target is a grid cell; a unit target follows a
+/// sim body (resolved to its live cell at spawn time, #1843). Serde-derived so it can
+/// travel in the deterministic session order log (`SetRallyPoint`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RallyPoint {
     Point { x: i32, z: i32 },
     Unit(u32),

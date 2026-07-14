@@ -86,6 +86,7 @@ pub mod quick_share;
 pub mod region_transitions;
 pub mod render_budget_governance;
 mod row_safe_ledger_id;
+pub mod runtime_datasets_lowering;
 pub mod scenario;
 pub mod scenario_availability;
 pub mod scene_composition;

@@ -20,6 +20,13 @@ mod quick_share_lowering;
 mod quick_share_validation;
 
 pub use quick_share_validation::validate_quick_share_ledger;
+// #1843: the runtime-datasets attach valve (runtime_datasets_lowering.rs) rebinds the
+// envelope fingerprint and re-runs package validation, so it needs these two crate-internal
+// helpers.
+pub(crate) use quick_share_validation::{
+    compute_manifest_fingerprint as compute_package_manifest_fingerprint,
+    validate_package as validate_quick_share_package,
+};
 
 #[path = "quick_share_store.rs"]
 mod quick_share_store;
@@ -70,6 +77,9 @@ pub fn build_quick_share_package(
         &document_fingerprint,
         &play_build_fingerprint,
         &assets,
+        // The base package carries no runtime datasets; they are attached (and the
+        // fingerprint rebound) later via `attach_runtime_datasets` (#1843).
+        None,
     )?;
     let package = QuickSharePackage {
         schema: QUICK_SHARE_SCHEMA.to_string(),
@@ -91,6 +101,7 @@ pub fn build_quick_share_package(
         assets,
         manifest_fingerprint,
         campaign: None,
+        runtime: None,
     };
     validate_package(&package)?;
     let bytes = package_bytes(&package)?;

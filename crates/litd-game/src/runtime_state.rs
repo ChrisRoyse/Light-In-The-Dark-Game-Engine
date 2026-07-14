@@ -65,6 +65,17 @@ pub struct RuntimeCounterState {
     pub fixed_tick_total: u64,
     pub update_total: u64,
     pub runtime_shutdown_calls: u64,
+    /// #1843: true when the package carried lowered runtime datasets and the host
+    /// instantiated the composed `MatchRuntimeSession` from them.
+    #[serde(default)]
+    pub session_active: bool,
+    /// #1843: deterministic session ticks the host advanced from package data.
+    #[serde(default)]
+    pub session_ticks: u64,
+    /// #1843: the session `combined_state_hash` after the latest advanced tick, hex.
+    /// Empty when no runtime session was instantiated.
+    #[serde(default)]
+    pub session_state_hash: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

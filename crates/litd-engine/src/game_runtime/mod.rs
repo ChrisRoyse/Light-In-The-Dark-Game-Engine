@@ -45,6 +45,11 @@ pub mod orders;
 pub mod structures;
 pub mod world;
 
+// #1843: the lowered runtime datasets a packaged `.litdgame` carries + the composed
+// match-runtime session the litd-game host instantiates from that package data.
+pub mod datasets;
+pub mod session;
+
 // Match-structure core (#804): players/alliances (#836), groups/orders (#851),
 // victory/defeat (#838). Its order queue lives in `match_orders` to avoid a name
 // collision with the economy `orders` module above.
@@ -90,6 +95,10 @@ pub use blueprint::{
     AuthoredAlliance, AuthoredUnit, LITD_LOWERED_MATCH_SCHEMA, LITD_MATCH_BLUEPRINT_SCHEMA,
     LoweredMatch, MatchBlueprint,
 };
+pub use datasets::{
+    LITD_RUNTIME_CONSTANTS_SCHEMA, LITD_RUNTIME_DATASETS_SCHEMA, LoweredRuntimeConstants,
+    RuntimeDatasetsManifest, lower_runtime_constants, validate_runtime_datasets,
+};
 pub use groups::{
     AbilityId, OrderTarget, OrderTargetKind, PlayerGroups, SelectionModel, UnitCapabilities,
     UnitCapability, UnitGroup, UnitId, UnitOrder,
@@ -99,6 +108,9 @@ pub use match_state::MatchState;
 pub use players::{
     AllianceCell, AllianceState, ForceId, MAX_PLAYERS, PlayerController, PlayerId, PlayerRoster,
     PlayerSlot,
+};
+pub use session::{
+    FieldUnitView, MatchRuntimeSession, SessionOrder, SessionSave, SessionStepReport,
 };
 pub use victory::{GameOverEvent, PlayerResult, StructureLedger, VictoryCondition, VictoryState};
 
