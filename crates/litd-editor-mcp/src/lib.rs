@@ -7,6 +7,9 @@
 mod error;
 mod fingerprint;
 
+#[cfg(feature = "calyx-sidecar")]
+pub mod calyx_sidecar;
+
 pub mod capabilities;
 pub mod mcp_tools;
 pub mod modules;
