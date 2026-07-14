@@ -62,6 +62,12 @@ pub mod kv_store;
 pub mod save;
 pub mod time_of_day;
 
+// WC3-parity runtime UI/HUD systems (#839-#843): quests, leaderboards/multiboards,
+// timers, dialogs, floating text. Kept in its own `hud` module so its root-level
+// `PlayerId`/`MAX_PLAYERS` (64-slot HUD mask) do not collide with the match-structure
+// player model above.
+pub mod hud;
+
 pub use economy::{PlayerAccounts, apply_upkeep_multiplier, upkeep_tier_for};
 pub use harvest::{Worker, WorkerEvent, WorkerPhase};
 pub use lowered::{
@@ -97,6 +103,9 @@ pub use time_of_day::{
     RuntimeEnvOrder, RuntimeEnvOrderKind, TIME_OF_DAY_SCHEMA, TimeOfDayConfig, TimeOfDayState,
     presentation_sight_radius_meters,
 };
+
+// Aggregate HUD types (the per-subsystem items stay under `hud::{boards,dialogs,..}`).
+pub use hud::{GameHudWorld, HudColor, HudOrder, HudOrderKind, HudStepReport, PlayerMask};
 
 /// One-step outcome of the composed runtime (analogous to `SimOrderStepReport`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

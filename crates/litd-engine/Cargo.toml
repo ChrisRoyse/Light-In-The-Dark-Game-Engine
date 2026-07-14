@@ -498,6 +498,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue839_843_runtime_hud_fsv"
+path = "examples/issue839_843_runtime_hud_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue859_agent_ward_envelope_fsv"
 path = "examples/issue859_agent_ward_envelope_fsv.rs"
 required-features = ["fsv"]
