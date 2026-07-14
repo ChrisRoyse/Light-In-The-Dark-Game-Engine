@@ -76,6 +76,7 @@ pub mod play_responsiveness;
 pub mod play_session_capture;
 pub mod prefabs;
 pub mod quick_share;
+pub mod region_transitions;
 pub mod render_budget_governance;
 mod row_safe_ledger_id;
 pub mod scenario;

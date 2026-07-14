@@ -4,7 +4,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use litd_engine::{EngineError, math::Transform};
+use litd_engine::{
+    EngineError,
+    math::{Transform, Vec3},
+};
 
 use crate::asset_products::{AssetProduct, validate_model_assignment};
 pub use crate::clipboard::{
@@ -26,6 +29,10 @@ use crate::world_creation::EditorWorldProperties;
 // entity structs below; it sees their fields as a child module and calls `invalid_history`).
 #[path = "history_entities.rs"]
 mod history_entities;
+// #813: named-camera constructors + validation live in `history_camera` (child module; sees
+// `EditorNamedCamera` fields directly and calls `invalid_history`).
+#[path = "history_camera.rs"]
+mod history_camera;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EditorDocument {
@@ -40,6 +47,8 @@ pub struct EditorDocument {
     pub objects: BTreeMap<String, EditorObject>,
     #[serde(default)]
     pub regions: BTreeMap<String, EditorRegion>,
+    #[serde(default)]
+    pub named_cameras: BTreeMap<String, EditorNamedCamera>,
     #[serde(default)]
     pub terrain_stamps: BTreeMap<String, EditorTerrainStamp>,
     #[serde(default)]
@@ -69,6 +78,28 @@ pub struct EditorRegion {
     pub name: String,
     pub center: litd_engine::math::Vec3,
     pub half_extents: litd_engine::math::Vec3,
+    pub properties: BTreeMap<String, String>,
+}
+
+/// #813: how a named camera frames the world. `TopDown` is the RTS default; `Cinematic`
+/// is an authored storytelling shot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum EditorCameraKind {
+    #[default]
+    TopDown,
+    Cinematic,
+}
+
+/// #813: a placed, named camera. `config` reuses the play-in-editor rig/pose model;
+/// `look_at` is the world point the camera frames and is validated against the map's
+/// playable bounds (an off-map cinematic target fails loud).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EditorNamedCamera {
+    pub id: String,
+    pub name: String,
+    pub kind: EditorCameraKind,
+    pub config: PlayCameraConfig,
+    pub look_at: Vec3,
     pub properties: BTreeMap<String, String>,
 }
 
@@ -129,6 +160,7 @@ impl EditorDocument {
             asset_products: BTreeMap::new(),
             objects: BTreeMap::new(),
             regions: BTreeMap::new(),
+            named_cameras: BTreeMap::new(),
             terrain_stamps: BTreeMap::new(),
             terrain_cells: BTreeMap::new(),
             terrain_pathing_overrides: BTreeMap::new(),
@@ -155,6 +187,13 @@ impl EditorDocument {
     pub fn upsert_region(&mut self, region: EditorRegion) -> Result<(), EngineError> {
         region.validate()?;
         self.regions.insert(region.id.clone(), region);
+        Ok(())
+    }
+
+    pub fn upsert_named_camera(&mut self, camera: EditorNamedCamera) -> Result<(), EngineError> {
+        camera.validate()?;
+        history_camera::validate_named_camera_bounds(&self.world_properties, &camera)?;
+        self.named_cameras.insert(camera.id.clone(), camera);
         Ok(())
     }
 
@@ -215,8 +254,24 @@ impl EditorDocument {
                 );
             }
         }
-        for region in self.regions.values() {
+        for (region_id, region) in &self.regions {
+            if region_id != &region.id {
+                return invalid_history(
+                    "document.regions",
+                    format!("map key {region_id} does not match region id {}", region.id),
+                );
+            }
             region.validate()?;
+        }
+        for (camera_id, camera) in &self.named_cameras {
+            if camera_id != &camera.id {
+                return invalid_history(
+                    "document.named_cameras",
+                    format!("map key {camera_id} does not match camera id {}", camera.id),
+                );
+            }
+            camera.validate()?;
+            history_camera::validate_named_camera_bounds(&self.world_properties, camera)?;
         }
         for stamp in self.terrain_stamps.values() {
             stamp.validate()?;

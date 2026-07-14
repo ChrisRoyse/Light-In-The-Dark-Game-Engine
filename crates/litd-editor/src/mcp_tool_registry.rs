@@ -63,8 +63,9 @@ use crate::{
         call_mcp_vfx_tool,
     },
     mcp_world_tools::{
-        BULK_EDIT_TERRAIN_TOOL, PAINT_TILES_TOOL, PLACE_ACTOR_REGION_CAMERA_TOOL, READ_WORLD_TOOL,
-        SET_START_LOCATIONS_TOOL, call_mcp_world_tool,
+        BULK_EDIT_TERRAIN_TOOL, EVALUATE_REGION_TRANSITIONS_TOOL, PAINT_TILES_TOOL,
+        PLACE_ACTOR_REGION_CAMERA_TOOL, READ_WORLD_TOOL, SET_START_LOCATIONS_TOOL,
+        call_mcp_world_tool,
     },
 };
 
@@ -186,6 +187,7 @@ pub fn implemented_mcp_tool_names() -> Vec<String> {
         PLACE_ACTOR_REGION_CAMERA_TOOL,
         SET_START_LOCATIONS_TOOL,
         READ_WORLD_TOOL,
+        EVALUATE_REGION_TRANSITIONS_TOOL,
         COPY_BASE_OBJECT_TOOL,
         APPLY_OBJECT_DELTA_TOOL,
         UPSERT_GAMEPLAY_TABLES_TOOL,

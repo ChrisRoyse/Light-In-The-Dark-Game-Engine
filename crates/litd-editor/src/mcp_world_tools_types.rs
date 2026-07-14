@@ -4,7 +4,7 @@ use litd_engine::math::Vec3;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    history::{EditorDocument, EditorObject, EditorRegion},
+    history::{EditorDocument, EditorNamedCamera, EditorObject, EditorRegion},
     play::PlayCameraConfig,
     terrain_advanced_tools::TerrainBrushSpec,
     terrain_bulk_ops::{TerrainBulkCatalog, TerrainBulkScope},
@@ -45,6 +45,9 @@ pub struct PlaceActorRegionCameraArgs {
     pub objects: Vec<EditorObject>,
     pub regions: Vec<EditorRegion>,
     pub camera: Option<PlayCameraConfig>,
+    /// #813: named cameras to place/update (top-down default + cinematic).
+    #[serde(default)]
+    pub named_cameras: Vec<EditorNamedCamera>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -61,6 +64,15 @@ pub struct SetStartLocationsArgs {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReadWorldArgs {
     pub document_path: PathBuf,
+}
+
+/// #812: read-only evaluation of the deterministic region enter/leave events a
+/// `previous` -> `next` movement produces against the stored world document.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EvaluateRegionTransitionsArgs {
+    pub document_path: PathBuf,
+    pub previous: Vec3,
+    pub next: Vec3,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,6 +115,10 @@ pub enum WorldBulkEdit {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WorldStartLocation {
+    /// Zero-based player slot index. Slots must be unique across the set and
+    /// contiguous from 0 (0..starts.len()) so runtime melee/template wiring can
+    /// index players positionally (#817).
+    pub slot: u32,
     pub player_id: String,
     pub object_id: String,
     pub position: Vec3,

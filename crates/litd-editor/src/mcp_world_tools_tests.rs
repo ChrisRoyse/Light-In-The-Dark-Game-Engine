@@ -243,12 +243,14 @@ fn sample_region() -> EditorRegion {
 fn sample_starts() -> Vec<WorldStartLocation> {
     vec![
         WorldStartLocation {
+            slot: 0,
             player_id: "player_1".to_string(),
             object_id: "start.issue918.player_1".to_string(),
             position: Vec3::new(0.5, 0.0, 0.5),
             yaw_radians: 0.0,
         },
         WorldStartLocation {
+            slot: 1,
             player_id: "player_2".to_string(),
             object_id: "start.issue918.player_2".to_string(),
             position: Vec3::new(3.5, 0.0, 3.5),

@@ -37,12 +37,13 @@ pub use mcp_world_tools_store::{
     read_mcp_world_tool_ledger, validate_mcp_world_tool_ledger, write_mcp_world_document,
 };
 pub use mcp_world_tools_types::{
-    BulkEditTerrainArgs, PaintTilesArgs, PlaceActorRegionCameraArgs, ReadWorldArgs,
-    SetStartLocationsArgs, WorldBulkEdit, WorldPathingPaint, WorldStartLocation,
+    BulkEditTerrainArgs, EvaluateRegionTransitionsArgs, PaintTilesArgs, PlaceActorRegionCameraArgs,
+    ReadWorldArgs, SetStartLocationsArgs, WorldBulkEdit, WorldPathingPaint, WorldStartLocation,
 };
 pub use mcp_world_tools_validation::sample_issue918_document;
 use mcp_world_tools_validation::{
     validate_initial_document, validate_single_line, validate_start_locations,
+    validate_start_locations_against_world,
 };
 
 pub const PAINT_TILES_TOOL: &str = "litd.editor.world.paint_tiles";
@@ -50,6 +51,7 @@ pub const BULK_EDIT_TERRAIN_TOOL: &str = "litd.editor.world.bulk_edit_terrain";
 pub const PLACE_ACTOR_REGION_CAMERA_TOOL: &str = "litd.editor.world.place_actor_region_camera";
 pub const SET_START_LOCATIONS_TOOL: &str = "litd.editor.world.set_start_locations";
 pub const READ_WORLD_TOOL: &str = "litd.editor.world.read_world";
+pub const EVALUATE_REGION_TRANSITIONS_TOOL: &str = "litd.editor.world.evaluate_region_transitions";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct McpWorldToolCallOutput {
@@ -72,6 +74,7 @@ pub fn call_mcp_world_tool(
         PLACE_ACTOR_REGION_CAMERA_TOOL => place_actor_region_camera(route, arguments),
         SET_START_LOCATIONS_TOOL => set_start_locations(route, arguments),
         READ_WORLD_TOOL => read_world(route, arguments),
+        EVALUATE_REGION_TRANSITIONS_TOOL => evaluate_region_transitions_tool(route, arguments),
         other => Err(invalid_mcp_world(
             "tool_name",
             format!("{other} is not a registered terrain/world MCP tool"),
@@ -182,22 +185,30 @@ fn place_actor_region_camera(
     let args: PlaceActorRegionCameraArgs = parse_args(PLACE_ACTOR_REGION_CAMERA_TOOL, arguments)?;
     validate_mutation_paths(&args.document_path, &args.ledger_path)?;
     validate_initial_document(args.initial_document.as_ref())?;
-    if args.objects.is_empty() && args.regions.is_empty() && args.camera.is_none() {
+    if args.objects.is_empty()
+        && args.regions.is_empty()
+        && args.camera.is_none()
+        && args.named_cameras.is_empty()
+    {
         return Err(invalid_mcp_world(
             "place.inputs",
-            "at least one object, region, or camera config is required",
+            "at least one object, region, camera config, or named camera is required",
         ));
     }
     let mut document =
         load_mcp_world_document_for_mutation(&args.document_path, args.initial_document)?;
     let object_count = args.objects.len();
     let region_count = args.regions.len();
+    let named_camera_count = args.named_cameras.len();
     let camera_updated = args.camera.is_some();
     for object in args.objects {
         document.upsert_object(object)?;
     }
     for region in args.regions {
         document.upsert_region(region)?;
+    }
+    for named_camera in args.named_cameras {
+        document.upsert_named_camera(named_camera)?;
     }
     if let Some(camera) = args.camera {
         document.set_play_camera_config(camera)?;
@@ -209,11 +220,12 @@ fn place_actor_region_camera(
         ledger_id: args.ledger_id,
         request_id: &args.request_id,
         requested_by: &args.requested_by,
-        action_summary: "placed actors/regions and optional camera config",
+        action_summary: "placed actors/regions/named cameras and optional camera config",
         document,
         operation_report: json!({
             "object_count": object_count,
             "region_count": region_count,
+            "named_camera_count": named_camera_count,
             "camera_updated": camera_updated
         }),
     })
@@ -230,6 +242,8 @@ fn set_start_locations(
     validate_start_locations(&args.starts)?;
     let mut document =
         load_mcp_world_document_for_mutation(&args.document_path, args.initial_document)?;
+    // #817: bounds + pathing validation needs the loaded terrain, so it runs after load.
+    validate_start_locations_against_world(&document, &args.starts)?;
     let mut object_ids = Vec::new();
     for start in args.starts {
         let object = start_location_object(&start);
@@ -260,6 +274,28 @@ fn read_world(
         route,
         "MCP world EditorDocument JSON",
         json!({ "document_readback": document_readback }),
+        Some(document_readback),
+        None,
+    ))
+}
+
+fn evaluate_region_transitions_tool(
+    route: McpDomainTool,
+    arguments: Value,
+) -> Result<McpWorldToolCallOutput, EngineError> {
+    let args: EvaluateRegionTransitionsArgs =
+        parse_args(EVALUATE_REGION_TRANSITIONS_TOOL, arguments)?;
+    validate_path("document_path", &args.document_path)?;
+    let document_readback = read_mcp_world_document(&args.document_path)?;
+    let report = crate::region_transitions::evaluate_region_transitions(
+        &document_readback.document,
+        args.previous,
+        args.next,
+    )?;
+    Ok(output(
+        route,
+        "MCP world EditorDocument regions + deterministic region-transition events",
+        json!({ "region_transitions": report }),
         Some(document_readback),
         None,
     ))
@@ -422,6 +458,7 @@ fn start_location_object(start: &WorldStartLocation) -> EditorObject {
         ),
     )
     .with_property("player_id", start.player_id.clone())
+    .with_property("slot", start.slot.to_string())
     .with_property("kind", "start_location")
 }
 

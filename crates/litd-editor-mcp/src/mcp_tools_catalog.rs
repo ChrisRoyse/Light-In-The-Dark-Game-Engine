@@ -58,6 +58,11 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "Read lowered terrain, doodads, regions, cameras, and starts",
                     "egui://editor.world/read_world",
                 ),
+                read_tool(
+                    "editor.world.evaluate_region_transitions",
+                    "Evaluate deterministic region enter/leave events for a movement",
+                    "egui://editor.world/evaluate_region_transitions",
+                ),
             ],
         }),
         domain(DomainSpec {
