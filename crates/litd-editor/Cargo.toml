@@ -397,6 +397,24 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "editor_issue806_tile_palette_lowering_fsv"
+path = "examples/editor_issue806_tile_palette_lowering_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "editor_issue807_terrain_height_lowering_fsv"
+path = "examples/editor_issue807_terrain_height_lowering_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "editor_issue811_pathing_nav_lowering_fsv"
+path = "examples/editor_issue811_pathing_nav_lowering_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "editor_terrain_heightmap_fsv"
 path = "examples/editor_terrain_heightmap_fsv.rs"
 required-features = ["fsv"]
