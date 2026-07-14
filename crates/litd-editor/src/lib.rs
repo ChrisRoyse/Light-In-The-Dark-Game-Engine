@@ -30,6 +30,7 @@ pub mod content_trust;
 pub mod edit_from_play;
 pub mod editor_commands;
 pub mod editor_intelligence_surfaces;
+pub mod editor_min_spec_store;
 pub mod editor_performance;
 pub mod editor_preferences;
 pub mod editor_state_store;

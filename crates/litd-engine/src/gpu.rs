@@ -9,6 +9,7 @@ use std::sync::{
 use serde::{Deserialize, Serialize};
 
 use crate::error::EngineError;
+pub use crate::gpu_adapter::{AdapterPreference, AdapterSelection, select_adapter_index};
 
 static NEXT_GPU_CONTEXT_ID: AtomicU64 = AtomicU64::new(1);
 
@@ -70,22 +71,56 @@ impl GpuContext {
     }
 
     pub async fn new_headless_on(backends: wgpu::Backends) -> Result<Self, EngineError> {
+        Self::new_headless_on_with_preference(backends, AdapterPreference::DiscretePreferred).await
+    }
+
+    /// Headless context that lets the caller force an adapter class (#1793): e.g.
+    /// `ForceIntegrated` exercises the integrated path on a discrete-primary box.
+    pub async fn new_headless_with_preference(
+        preference: AdapterPreference,
+    ) -> Result<Self, EngineError> {
+        Self::new_headless_on_with_preference(wgpu::Backends::PRIMARY, preference).await
+    }
+
+    pub async fn new_headless_on_with_preference(
+        backends: wgpu::Backends,
+        preference: AdapterPreference,
+    ) -> Result<Self, EngineError> {
         let instance = instance_on(backends);
         if instance.enumerate_adapters(backends).is_empty() {
             return Err(EngineError::NoAdapter(backends));
         }
-        Self::request(instance, backends, None, GpuContextMode::Headless).await
+        Self::request(
+            instance,
+            backends,
+            None,
+            GpuContextMode::Headless,
+            preference,
+        )
+        .await
     }
 
+    /// Surface context honoring `LITD_GPU_ADAPTER` (#1793): the editor picks the
+    /// discrete GPU by default but an operator can force the integrated adapter.
     pub async fn new_for_surface(
         instance: wgpu::Instance,
         surface: &wgpu::Surface<'_>,
+    ) -> Result<Self, EngineError> {
+        Self::new_for_surface_with_preference(instance, surface, AdapterPreference::from_env()?)
+            .await
+    }
+
+    pub async fn new_for_surface_with_preference(
+        instance: wgpu::Instance,
+        surface: &wgpu::Surface<'_>,
+        preference: AdapterPreference,
     ) -> Result<Self, EngineError> {
         Self::request(
             instance,
             wgpu::Backends::PRIMARY,
             Some(surface),
             GpuContextMode::SurfaceCompatible,
+            preference,
         )
         .await
     }
@@ -135,28 +170,41 @@ impl GpuContext {
         backends: wgpu::Backends,
         compatible_surface: Option<&wgpu::Surface<'_>>,
         mode: GpuContextMode,
+        preference: AdapterPreference,
     ) -> Result<Self, EngineError> {
-        let adapter = instance
-            .request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::HighPerformance,
-                force_fallback_adapter: false,
-                compatible_surface,
+        // #1793: explicit, logged selection instead of wgpu's opaque power
+        // preference. Enumerate, keep only surface-compatible adapters, then rank
+        // by the caller's preference and log the winner plus every rejected one.
+        let adapters = instance.enumerate_adapters(backends);
+        if adapters.is_empty() {
+            return Err(EngineError::NoAdapter(backends));
+        }
+        let eligible: Vec<usize> = adapters
+            .iter()
+            .enumerate()
+            .filter(|(_, adapter)| {
+                compatible_surface.is_none_or(|surface| adapter.is_surface_supported(surface))
             })
-            .await
-            .map_err(|error| {
-                if compatible_surface.is_some_and(|surface| {
-                    !instance
-                        .enumerate_adapters(backends)
-                        .iter()
-                        .any(|adapter| adapter.is_surface_supported(surface))
-                }) {
-                    EngineError::NoSurfaceAdapter
-                } else if instance.enumerate_adapters(backends).is_empty() {
-                    EngineError::NoAdapter(backends)
-                } else {
-                    EngineError::RequestAdapter(error)
-                }
-            })?;
+            .map(|(index, _)| index)
+            .collect();
+        if eligible.is_empty() {
+            return Err(EngineError::NoSurfaceAdapter);
+        }
+        let infos: Vec<wgpu::AdapterInfo> =
+            eligible.iter().map(|&i| adapters[i].get_info()).collect();
+        let selection = select_adapter_index(preference, &infos)?;
+        let adapter_index = eligible[selection.chosen_index];
+        tracing::info!(
+            preference = selection.preference,
+            chosen = %selection.chosen_label,
+            rejected = ?selection.rejected,
+            surface_filtered = compatible_surface.is_some(),
+            "litd gpu adapter selected (#1793 explicit selection)"
+        );
+        let adapter = adapters
+            .into_iter()
+            .nth(adapter_index)
+            .expect("adapter_index is a valid enumerated index");
         let report = report_of(&adapter.get_info());
         let context_id = NEXT_GPU_CONTEXT_ID.fetch_add(1, Ordering::Relaxed);
         let (device, queue) = adapter
