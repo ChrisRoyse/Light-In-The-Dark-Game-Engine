@@ -18,6 +18,7 @@ use crate::{
         CONFORM_INGEST_BUDGET_TOOL, GENERATE_IMPORT_ASSET_TOOL, READ_ASSETS_TOOL,
         RIG_TEXTURE_ANIMATE_TOOL, call_mcp_asset_tool,
     },
+    mcp_cinematic_tools::{AUTHOR_TIMELINE_TOOL, EVALUATE_TIMELINE_TOOL, call_mcp_cinematic_tool},
     mcp_content_tools::{AUTHOR_RACE_TOOL, call_mcp_content_tool},
     mcp_editor_session_tools::{
         APPLY_DOCUMENT_EDIT_TOOL, AUTOSAVE_TOOL, COPY_SELECTION_TOOL, EXECUTE_COMMAND_TOOL,
@@ -55,6 +56,7 @@ use crate::{
         UPSERT_LORE_CONTEXT_TOOL, UPSERT_LORE_ENTRY_TOOL, UPSERT_LORE_SURFACE_TOOL,
         call_mcp_story_tool,
     },
+    mcp_template_tools::{CLONE_TEMPLATE_TOOL, LIST_TEMPLATES_TOOL, call_mcp_template_tool},
     mcp_tools::{McpDomainTool, McpDomainToolsetManifest, default_mcp_domain_toolset_manifest},
     mcp_trigger_tools::{
         IMPORT_SOUND_TOOL, PREVIEW_SOUND_TOOL, READ_SOUND_EDITOR_TOOL, READ_TRIGGER_RUNTIME_TOOL,
@@ -123,6 +125,15 @@ pub fn dispatch_mcp_tool_call(
     // render fan-out that would otherwise hand it to call_mcp_render_tool.
     if tool_name == AUTHOR_PBR_MATERIAL_TOOL || tool_name == READ_PBR_MATERIAL_TOOL {
         return serialize_dispatch(call_mcp_material_tool(tool_name, arguments)?);
+    }
+    // #892/#901: cinematic + template tools live in the terrain_world catalog (capability
+    // namespace editor.world) but have dedicated handlers, so they route before the generic
+    // per-domain fan-out (the same pattern as the #1455 author_race tool above).
+    if tool_name == AUTHOR_TIMELINE_TOOL || tool_name == EVALUATE_TIMELINE_TOOL {
+        return serialize_dispatch(call_mcp_cinematic_tool(tool_name, arguments)?);
+    }
+    if tool_name == LIST_TEMPLATES_TOOL || tool_name == CLONE_TEMPLATE_TOOL {
+        return serialize_dispatch(call_mcp_template_tool(tool_name, arguments)?);
     }
     match entry.domain_id.as_str() {
         "terrain_world" => serialize_dispatch(call_mcp_world_tool(tool_name, arguments)?),
@@ -198,6 +209,10 @@ pub fn implemented_mcp_tool_names() -> Vec<String> {
         SET_START_LOCATIONS_TOOL,
         READ_WORLD_TOOL,
         EVALUATE_REGION_TRANSITIONS_TOOL,
+        AUTHOR_TIMELINE_TOOL,
+        EVALUATE_TIMELINE_TOOL,
+        LIST_TEMPLATES_TOOL,
+        CLONE_TEMPLATE_TOOL,
         COPY_BASE_OBJECT_TOOL,
         APPLY_OBJECT_DELTA_TOOL,
         UPSERT_GAMEPLAY_TABLES_TOOL,

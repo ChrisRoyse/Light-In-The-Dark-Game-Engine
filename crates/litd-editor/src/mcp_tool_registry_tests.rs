@@ -5,11 +5,15 @@ fn callable_registry_matches_domain_catalog() {
     let registry = default_mcp_tool_registry().unwrap();
     // 90 (post #812 evaluate_region_transitions) + the #862 no-code PBR authoring pair
     // (author + read) in render_materials (-> 92) + the #853 project_playtest campaign
-    // trio (author_campaign, author_campaign_chapter, read_campaign; -> 95, project 15 -> 18).
-    assert_eq!(registry.entries.len(), 95);
+    // trio (author_campaign, author_campaign_chapter, read_campaign; -> 95, project 15 -> 18)
+    // + four #892/#901 terrain_world tools (author_timeline, evaluate_timeline, list_templates,
+    // clone_template) = 99.
+    assert_eq!(registry.entries.len(), 99);
     assert!(registry.entry(PAINT_TILES_TOOL).is_ok());
     assert!(registry.entry(UNDO_TOOL).is_ok());
     assert!(registry.entry(READ_HARNESS_TOOL).is_ok());
+    assert!(registry.entry(AUTHOR_TIMELINE_TOOL).is_ok());
+    assert!(registry.entry(CLONE_TEMPLATE_TOOL).is_ok());
     // The #862 material tools land in the render_materials domain alongside the parallel
     // engine.render.set_pbr_material scene-binding path.
     assert_eq!(
@@ -26,7 +30,7 @@ fn callable_registry_matches_domain_catalog() {
     );
     assert_eq!(
         registry.domain_counts().get("terrain_world").copied(),
-        Some(6)
+        Some(10)
     );
     assert_eq!(
         registry.domain_counts().get("editor_session").copied(),

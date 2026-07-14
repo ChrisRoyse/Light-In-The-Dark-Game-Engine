@@ -63,6 +63,28 @@ pub(super) fn default_domains() -> Vec<McpToolDomainGroup> {
                     "Evaluate deterministic region enter/leave events for a movement",
                     "egui://editor.world/evaluate_region_transitions",
                 ),
+                mut_tool(
+                    "editor.world.author_timeline",
+                    "Author a no-code cinematic timeline (camera moves, transmissions, fades, subtitles, cues)",
+                    "egui://editor.world/author_timeline",
+                    "litd.editor.world.read_world",
+                ),
+                read_tool(
+                    "editor.world.evaluate_timeline",
+                    "Deterministically sample an authored cinematic timeline at given times",
+                    "egui://editor.world/evaluate_timeline",
+                ),
+                read_tool(
+                    "editor.world.list_templates",
+                    "List opinionated starter templates to browse, clone, and dissect",
+                    "egui://editor.world/list_templates",
+                ),
+                mut_tool(
+                    "editor.world.clone_template",
+                    "Deep-copy a starter template into a fresh editable project",
+                    "egui://editor.world/clone_template",
+                    "litd.editor.world.read_world",
+                ),
             ],
         }),
         domain(DomainSpec {

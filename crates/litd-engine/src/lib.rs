@@ -61,6 +61,7 @@ pub mod calyx_world_activation;
 mod calyx_world_activation_hash;
 mod calyx_world_activation_types;
 mod calyx_world_activation_validate;
+pub mod cinematic_timeline;
 pub mod determinism_boundary;
 pub mod diagnostics;
 pub mod ecs;

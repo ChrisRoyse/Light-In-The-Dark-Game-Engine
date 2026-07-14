@@ -116,6 +116,18 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "cinematic_timeline_fsv"
+path = "examples/cinematic_timeline_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
+name = "template_gallery_fsv"
+path = "examples/template_gallery_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "content_trust_fsv"
 path = "examples/content_trust_fsv.rs"
 required-features = ["fsv"]

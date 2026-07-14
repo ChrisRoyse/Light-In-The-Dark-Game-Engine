@@ -10,6 +10,7 @@ use litd_engine::{
 };
 
 use crate::asset_products::{AssetProduct, validate_model_assignment};
+use crate::cinematic_authoring::EditorCinematicTimeline;
 pub use crate::clipboard::{
     ClipboardPasteOptions, ClipboardPasteReport, ClipboardPayload, ClipboardPlacement,
     ClipboardTransform, copy_selection, paste_clipboard, paste_clipboard_with_options,
@@ -33,6 +34,10 @@ mod history_entities;
 // `EditorNamedCamera` fields directly and calls `invalid_history`).
 #[path = "history_camera.rs"]
 mod history_camera;
+// #892: cinematic-timeline document methods (upsert + camera-ref validation) live in
+// `history_cinematic` (child module; sees `EditorDocument` fields and `invalid_history`).
+#[path = "history_cinematic.rs"]
+mod history_cinematic;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EditorDocument {
@@ -49,6 +54,10 @@ pub struct EditorDocument {
     pub regions: BTreeMap<String, EditorRegion>,
     #[serde(default)]
     pub named_cameras: BTreeMap<String, EditorNamedCamera>,
+    /// #892: authored cinematic/cutscene timelines. Each references named cameras by
+    /// id; lowering resolves those refs into a frozen runtime timeline.
+    #[serde(default)]
+    pub cinematic_timelines: BTreeMap<String, EditorCinematicTimeline>,
     #[serde(default)]
     pub terrain_stamps: BTreeMap<String, EditorTerrainStamp>,
     #[serde(default)]
@@ -161,6 +170,7 @@ impl EditorDocument {
             objects: BTreeMap::new(),
             regions: BTreeMap::new(),
             named_cameras: BTreeMap::new(),
+            cinematic_timelines: BTreeMap::new(),
             terrain_stamps: BTreeMap::new(),
             terrain_cells: BTreeMap::new(),
             terrain_pathing_overrides: BTreeMap::new(),
@@ -273,6 +283,7 @@ impl EditorDocument {
             camera.validate()?;
             history_camera::validate_named_camera_bounds(&self.world_properties, camera)?;
         }
+        history_cinematic::validate_document_timelines(self)?;
         for stamp in self.terrain_stamps.values() {
             stamp.validate()?;
         }
