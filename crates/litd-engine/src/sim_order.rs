@@ -173,6 +173,16 @@ impl<const MAX_ORDERS: usize> SimOrderQueue<MAX_ORDERS> {
         ticks
     }
 
+    /// The still-pending orders in deterministic apply order (by `sort_key`).
+    /// Additive readback (#850): the save/load spine serializes the exact set of
+    /// not-yet-applied orders so a reloaded match resumes with the same queue
+    /// position. Iteration order here matches the order `step` would apply them.
+    pub fn pending_order_list(&self) -> Vec<SimOrder> {
+        let mut orders = self.orders.iter().flatten().copied().collect::<Vec<_>>();
+        orders.sort_by_key(|order| order.sort_key());
+        orders
+    }
+
     pub fn pending_order_fingerprints(&self) -> Vec<u64> {
         let mut fingerprints = self
             .orders

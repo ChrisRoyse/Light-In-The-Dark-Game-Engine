@@ -7,6 +7,36 @@
 //! and hardcodes no game rule. All sim-affecting state is integer/fixed-point and folded into
 //! a single deterministic [`world::EconomyWorld::state_hash`], so identical order streams
 //! reproduce identical hashes for LAN lockstep (#85).
+//!
+//! This module also hosts the match-structure core (#804) and the save/load + day/night
+//! runtime (#850 / #848):
+//!
+//! A [`GameRuntime`] composes the deterministic sim world (`FixedTickSim` +
+//! `SimOrderQueue`, `sim.rs`/`sim_order.rs`) with three new deterministic pieces:
+//!
+//! - [`kv_store::CampaignKvStore`] -- the WC3 game-cache/hashtable equivalent: a
+//!   typed key-value store scoped per-campaign and per-save-slot (#850a).
+//! - [`time_of_day::TimeOfDayState`] -- sim-tick-driven day/night + weather that is
+//!   itself SIM state and folds into the combined hash (#848).
+//! - [`hero_carryover`] -- persist a hero's level/XP/items into the campaign store
+//!   at chapter end and rehydrate in the next chapter (#853 runtime follow-up).
+//!
+//! [`save::GameSaveFile`] serializes the ENTIRE runtime (sim snapshot + both order
+//! queues' pending positions + day/night state + KV store) to a fingerprinted save
+//! file, validated on load: a corrupt or tampered save fails loud with a typed
+//! [`error::GameRuntimeError`], never a silent fresh start.
+//!
+//! Determinism is load-bearing (#85): `combined_state_hash` mixes every sub-hash,
+//! and replaying an identical order stream reproduces it exactly -- the save/load
+//! acid test and the replay check in the FSV both assert on it.
+
+use litd_hash::Fnv1a64;
+
+use crate::{
+    sim::{FixedTickSim, SimConfig},
+    sim_order::{SimOrder, SimOrderQueue},
+    sim_replay::SimSnapshot,
+};
 
 pub mod economy;
 pub mod harvest;
@@ -24,6 +54,13 @@ pub mod match_orders;
 pub mod match_state;
 pub mod players;
 pub mod victory;
+
+// Save/load persistence (#850) + runtime day/night & weather (#848).
+pub mod error;
+pub mod hero_carryover;
+pub mod kv_store;
+pub mod save;
+pub mod time_of_day;
 
 pub use economy::{PlayerAccounts, apply_upkeep_multiplier, upkeep_tier_for};
 pub use harvest::{Worker, WorkerEvent, WorkerPhase};
@@ -52,6 +89,188 @@ pub use players::{
 };
 pub use victory::{GameOverEvent, PlayerResult, StructureLedger, VictoryCondition, VictoryState};
 
+pub use error::GameRuntimeError;
+pub use hero_carryover::HeroProgress;
+pub use kv_store::{CAMPAIGN_KV_SCHEMA, CampaignKvStore, CampaignUnitSnapshot, CampaignValue};
+pub use save::{GAME_SAVE_SCHEMA, GameSaveFile};
+pub use time_of_day::{
+    RuntimeEnvOrder, RuntimeEnvOrderKind, TIME_OF_DAY_SCHEMA, TimeOfDayConfig, TimeOfDayState,
+    presentation_sight_radius_meters,
+};
+
+/// One-step outcome of the composed runtime (analogous to `SimOrderStepReport`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GameRuntimeStepReport {
+    pub tick: u64,
+    pub sim_orders_applied: usize,
+    pub env_orders_applied: usize,
+    pub combined_state_hash: u64,
+    pub sight_radius_input_mm: u32,
+    pub is_night: bool,
+}
+
+/// The full deterministic game runtime: sim world + order queue + day/night +
+/// campaign KV store, hashed together.
+pub struct GameRuntime<const MAX_BODIES: usize, const MAX_ORDERS: usize> {
+    sim: FixedTickSim<MAX_BODIES>,
+    queue: SimOrderQueue<MAX_ORDERS>,
+    env_orders: Vec<RuntimeEnvOrder>,
+    time_of_day: TimeOfDayState,
+    kv: CampaignKvStore,
+}
+
+impl<const MAX_BODIES: usize, const MAX_ORDERS: usize> GameRuntime<MAX_BODIES, MAX_ORDERS> {
+    pub fn new(
+        config: SimConfig,
+        seed: u64,
+        time_of_day: TimeOfDayState,
+        kv: CampaignKvStore,
+    ) -> Result<Self, GameRuntimeError> {
+        Ok(Self {
+            sim: FixedTickSim::new(config, seed)?,
+            queue: SimOrderQueue::default(),
+            env_orders: Vec::new(),
+            time_of_day,
+            kv,
+        })
+    }
+
+    pub fn sim(&self) -> &FixedTickSim<MAX_BODIES> {
+        &self.sim
+    }
+
+    pub fn sim_mut(&mut self) -> &mut FixedTickSim<MAX_BODIES> {
+        &mut self.sim
+    }
+
+    pub fn time_of_day(&self) -> &TimeOfDayState {
+        &self.time_of_day
+    }
+
+    pub fn kv(&self) -> &CampaignKvStore {
+        &self.kv
+    }
+
+    pub fn kv_mut(&mut self) -> &mut CampaignKvStore {
+        &mut self.kv
+    }
+
+    pub fn pending_env_orders(&self) -> &[RuntimeEnvOrder] {
+        &self.env_orders
+    }
+
+    /// Enqueue a deterministic sim order (movement/attack) into the sim queue.
+    pub fn enqueue_order(&mut self, order: SimOrder) -> Result<u64, GameRuntimeError> {
+        Ok(self.queue.enqueue(order)?)
+    }
+
+    /// Enqueue a trigger-set environment order (set time-of-day / set weather).
+    pub fn enqueue_env_order(&mut self, order: RuntimeEnvOrder) -> Result<(), GameRuntimeError> {
+        let execute_tick = self.sim.tick().saturating_add(1);
+        if order.execute_tick < execute_tick {
+            return error::invalid(
+                "env_order.execute_tick",
+                "environment order is already past due for the next tick",
+            );
+        }
+        self.env_orders.push(order);
+        Ok(())
+    }
+
+    /// The single deterministic value the acid test + replay check assert on.
+    pub fn combined_state_hash(&self) -> u64 {
+        let mut hasher = Fnv1a64::new();
+        hasher.update_u64_le(self.sim.state_hash());
+        hasher.update_u64_le(self.time_of_day.state_hash());
+        hasher.update_u64_le(self.kv.state_hash());
+        hasher.finish()
+    }
+
+    /// Advance exactly one tick: apply due environment orders, then step the sim
+    /// (which applies due sim orders), then advance day/night by one tick.
+    pub fn step(&mut self) -> Result<GameRuntimeStepReport, GameRuntimeError> {
+        let execute_tick = self.sim.tick().saturating_add(1);
+        let env_orders_applied = self.apply_env_orders_for_tick(execute_tick)?;
+        let sim_report = self.queue.step(&mut self.sim)?;
+        self.time_of_day.advance_tick()?;
+        Ok(GameRuntimeStepReport {
+            tick: sim_report.tick,
+            sim_orders_applied: sim_report.orders_applied,
+            env_orders_applied,
+            combined_state_hash: self.combined_state_hash(),
+            sight_radius_input_mm: self.time_of_day.sight_radius_input_mm(),
+            is_night: self.time_of_day.is_night(),
+        })
+    }
+
+    /// Advance `ticks` ticks, returning the final combined state hash.
+    pub fn run_ticks(&mut self, ticks: u64) -> Result<u64, GameRuntimeError> {
+        for _ in 0..ticks {
+            self.step()?;
+        }
+        Ok(self.combined_state_hash())
+    }
+
+    fn apply_env_orders_for_tick(&mut self, execute_tick: u64) -> Result<usize, GameRuntimeError> {
+        if self
+            .env_orders
+            .iter()
+            .any(|o| o.execute_tick < execute_tick)
+        {
+            return error::invalid(
+                "env_order.execute_tick",
+                "an environment order elapsed without being applied (scheduler bug)",
+            );
+        }
+        let mut due: Vec<RuntimeEnvOrder> = self
+            .env_orders
+            .iter()
+            .copied()
+            .filter(|o| o.execute_tick == execute_tick)
+            .collect();
+        due.sort_by_key(RuntimeEnvOrder::sort_key);
+        for order in &due {
+            self.time_of_day.apply(order.kind)?;
+        }
+        self.env_orders.retain(|o| o.execute_tick != execute_tick);
+        Ok(due.len())
+    }
+
+    /// Capture the entire runtime as a fingerprinted save (in memory).
+    pub fn capture_save(&self) -> Result<GameSaveFile, GameRuntimeError> {
+        GameSaveFile::capture(
+            SimSnapshot::capture(&self.sim),
+            self.queue.pending_order_list(),
+            self.env_orders.clone(),
+            self.time_of_day.clone(),
+            self.kv.clone(),
+        )
+    }
+
+    /// Rebuild a runtime from a validated save, resuming at the saved tick with the
+    /// saved queue position. Deterministic continuation is guaranteed because the
+    /// sim snapshot re-verifies its own `state_hash` on restore.
+    pub fn restore_from_save(save: &GameSaveFile) -> Result<Self, GameRuntimeError> {
+        save.validate()?;
+        let sim = save.sim_snapshot.restore::<MAX_BODIES>()?;
+        let mut queue = SimOrderQueue::<MAX_ORDERS>::default();
+        for order in &save.pending_sim_orders {
+            queue.enqueue(*order)?;
+        }
+        Ok(Self {
+            sim,
+            queue,
+            env_orders: save.pending_env_orders.clone(),
+            time_of_day: save.time_of_day.clone(),
+            kv: save.kv.clone(),
+        })
+    }
+}
+
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "save_load_tests.rs"]
+mod save_load_tests;

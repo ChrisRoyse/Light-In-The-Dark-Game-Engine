@@ -922,3 +922,9 @@ name = "match_structure_core_fsv"
 path = "examples/match_structure_core_fsv.rs"
 required-features = ["fsv"]
 harness = false
+
+[[example]]
+name = "issue850_848_game_runtime_fsv"
+path = "examples/issue850_848_game_runtime_fsv.rs"
+required-features = ["fsv"]
+harness = false
