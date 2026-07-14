@@ -324,6 +324,8 @@ fn base(
     }
 }
 
+// Positional fixture constructor for AbilityRequirements; struct-of-args would duplicate fields.
+#[allow(clippy::too_many_arguments)]
 fn requirements(
     min_level: u16,
     classes: &[&str],

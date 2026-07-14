@@ -1,3 +1,8 @@
+// FSV edge-case fixtures: each helper threads the full set of Infernal Deeps policy structs
+// positionally into a derive/validate call. A struct-of-args would only re-spell those same
+// domain structs, so the positional form is clearer here. Scoped to this fixtures module.
+#![allow(clippy::too_many_arguments)]
+
 use litd_engine::{
     EngineError,
     rpg::{

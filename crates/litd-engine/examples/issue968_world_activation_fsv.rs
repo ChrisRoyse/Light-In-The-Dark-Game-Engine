@@ -314,6 +314,8 @@ fn issue968_input() -> EngineWorldActivationInput {
     }
 }
 
+// Positional fixture constructor for EngineWorldAgentProfile; struct-of-args would duplicate fields.
+#[allow(clippy::too_many_arguments)]
 fn agent(
     agent_id: &str,
     display_name: &str,
@@ -346,6 +348,8 @@ fn state(agent_id: &str, spawned: bool) -> EngineWorldAgentState {
     }
 }
 
+// Positional fixture constructor for EngineWorldFact; struct-of-args would duplicate fields.
+#[allow(clippy::too_many_arguments)]
 fn fact(
     fact_id: &str,
     tick: u64,

@@ -1,5 +1,8 @@
 use litd_hash::sha256_hex;
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use litd_editor::{
     history::EditorObject,
@@ -286,17 +289,18 @@ fn memory_input(world_id: &str) -> AuthoredWorldMemoryInput {
 }
 
 fn world_record(world_id: &str) -> litd_editor::world_creation::EditorWorldRecord {
-    let mut properties = EditorWorldProperties::default();
-    properties.display_name = "Issue 1207 Guarded Search".to_string();
-    properties.description =
-        "Poison search fixture for guarded player and agent queries".to_string();
-    properties.width_tiles = 8;
-    properties.height_tiles = 8;
-    properties.playable_bounds = EditorPlayableBounds {
-        min_tile_x: 0,
-        min_tile_z: 0,
-        max_tile_x_exclusive: 8,
-        max_tile_z_exclusive: 8,
+    let properties = EditorWorldProperties {
+        display_name: "Issue 1207 Guarded Search".to_string(),
+        description: "Poison search fixture for guarded player and agent queries".to_string(),
+        width_tiles: 8,
+        height_tiles: 8,
+        playable_bounds: EditorPlayableBounds {
+            min_tile_x: 0,
+            min_tile_z: 0,
+            max_tile_x_exclusive: 8,
+            max_tile_z_exclusive: 8,
+        },
+        ..Default::default()
     };
     create_editor_world_record(EditorWorldCreationSpec {
         calyx_document_id: world_id.to_string(),
@@ -366,11 +370,7 @@ fn write_document_with_final_state(
     Err("issue1207 FSV artifact byte-count stabilization failed".into())
 }
 
-fn path_state(
-    output_path: &PathBuf,
-    state_path: &PathBuf,
-    aster_dir: &PathBuf,
-) -> serde_json::Value {
+fn path_state(output_path: &PathBuf, state_path: &PathBuf, aster_dir: &Path) -> serde_json::Value {
     json!({
         "artifact_exists": output_path.exists(),
         "artifact_bytes": fs::metadata(output_path).map(|metadata| metadata.len()).unwrap_or(0),

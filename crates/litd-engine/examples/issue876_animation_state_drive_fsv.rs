@@ -139,7 +139,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .all(|edge| edge["matched"].as_bool().unwrap_or(false));
     ensure(all_edges_matched, "edge readbacks")?;
 
-    let states = vec![idle, walk, attack, cast, death];
+    let states = [idle, walk, attack, cast, death];
     let state_names = states
         .iter()
         .map(|pose| format!("{:?}", pose.selected_state))

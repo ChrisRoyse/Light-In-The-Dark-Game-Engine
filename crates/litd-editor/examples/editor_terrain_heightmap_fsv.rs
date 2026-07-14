@@ -1,4 +1,8 @@
-use std::{collections::BTreeSet, fs, path::PathBuf};
+use std::{
+    collections::BTreeSet,
+    fs,
+    path::{Path, PathBuf},
+};
 
 use image::{ImageBuffer, ImageFormat, Luma};
 use litd_editor::{
@@ -64,9 +68,9 @@ struct StoredRecord {
 }
 
 fn happy_path(
-    root: &PathBuf,
-    source_dir: &PathBuf,
-    aster_dir: &PathBuf,
+    root: &Path,
+    source_dir: &Path,
+    aster_dir: &Path,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let source_path = source_dir.join("known-png16-heightmap.png");
     let export_path = source_dir.join("roundtrip-raw16-le.raw");
@@ -143,7 +147,7 @@ fn happy_path(
     }))
 }
 
-fn wrong_size_edge(source_dir: &PathBuf) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
+fn wrong_size_edge(source_dir: &Path) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let wrong_path = source_dir.join("wrong-size-2x2.png");
     write_png8(&wrong_path, 2, 2, &[0, 64, 128, 255])?;
     let mut record = test_world("wrong-size");
@@ -172,9 +176,9 @@ fn wrong_size_edge(source_dir: &PathBuf) -> Result<serde_json::Value, Box<dyn st
 }
 
 fn raw8_edge(
-    root: &PathBuf,
-    source_dir: &PathBuf,
-    aster_dir: &PathBuf,
+    root: &Path,
+    source_dir: &Path,
+    aster_dir: &Path,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let raw_path = source_dir.join("known-raw8-heightmap.raw");
     let samples = (0_u8..16).map(|value| value * 11).collect::<Vec<_>>();
@@ -223,9 +227,9 @@ fn raw8_edge(
 }
 
 fn flat_png_edge(
-    root: &PathBuf,
-    source_dir: &PathBuf,
-    aster_dir: &PathBuf,
+    root: &Path,
+    source_dir: &Path,
+    aster_dir: &Path,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let flat_path = source_dir.join("flat-png8-heightmap.png");
     write_png8(&flat_path, 4, 4, &[255; 16])?;
@@ -260,8 +264,8 @@ fn flat_png_edge(
 }
 
 fn write_read_record(
-    root: &PathBuf,
-    aster_dir: &PathBuf,
+    root: &Path,
+    aster_dir: &Path,
     record: &EditorWorldRecord,
 ) -> Result<StoredRecord, Box<dyn std::error::Error>> {
     let state_path = root.join(format!("{}.json", record.spec.revision_id));

@@ -1,5 +1,8 @@
 use litd_hash::sha256_hex;
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use litd_editor::agent_skills::{
     AgentSkillDiscoveryLedger, AgentSkillSearchQuery, AgentSkillSearchStatus,
@@ -206,11 +209,7 @@ fn write_document_with_final_state(
     Err("issue1206 FSV artifact byte-count stabilization failed".into())
 }
 
-fn path_state(
-    output_path: &PathBuf,
-    state_path: &PathBuf,
-    aster_dir: &PathBuf,
-) -> serde_json::Value {
+fn path_state(output_path: &PathBuf, state_path: &PathBuf, aster_dir: &Path) -> serde_json::Value {
     json!({
         "artifact_exists": output_path.exists(),
         "artifact_bytes": fs::metadata(output_path).map(|metadata| metadata.len()).unwrap_or(0),

@@ -1,5 +1,8 @@
 use litd_hash::sha256_hex;
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use litd_editor::{
     asset_products::assign_vault_model_to_unit,
@@ -178,7 +181,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 fn edge_empty_note(
     ledger: &litd_editor::in_context_feedback::ContextFeedbackLedger,
-    screenshot_path: &PathBuf,
+    screenshot_path: &Path,
     screenshot_sha: &str,
 ) -> Result<serde_json::Value, EngineError> {
     let before = readback_context_feedback_session(ledger)?;
@@ -204,7 +207,7 @@ fn edge_empty_note(
 
 fn edge_missing_marker(
     ledger: &litd_editor::in_context_feedback::ContextFeedbackLedger,
-    screenshot_path: &PathBuf,
+    screenshot_path: &Path,
     screenshot_sha: &str,
 ) -> Result<serde_json::Value, EngineError> {
     let before = readback_context_feedback_session(ledger)?;
@@ -234,7 +237,7 @@ fn edge_missing_marker(
 
 fn edge_bad_screenshot_sha(
     ledger: &litd_editor::in_context_feedback::ContextFeedbackLedger,
-    screenshot_path: &PathBuf,
+    screenshot_path: &Path,
 ) -> Result<serde_json::Value, EngineError> {
     let before = readback_context_feedback_session(ledger)?;
     let error = capture_context_feedback(
@@ -265,7 +268,7 @@ fn edge_bad_screenshot_sha(
 fn request(
     feedback_id: &str,
     note: &str,
-    screenshot_path: &PathBuf,
+    screenshot_path: &Path,
     screenshot_sha: &str,
 ) -> ContextFeedbackCaptureRequest {
     ContextFeedbackCaptureRequest {

@@ -326,6 +326,9 @@ fn issue967_input() -> NpcAgentActivationInput {
     }
 }
 
+// Positional fixture constructor for NpcAgentDefinition; a struct-of-args would only
+// re-spell the target struct's own fields. Scoped allow keeps the FSV fingerprint intact.
+#[allow(clippy::too_many_arguments)]
 fn npc(
     npc_id: &str,
     display_name: &str,
@@ -358,6 +361,8 @@ fn state(npc_id: &str, spawned: bool) -> NpcAgentRuntimeState {
     }
 }
 
+// Positional fixture constructor for NpcWorldSignal; struct-of-args would duplicate fields.
+#[allow(clippy::too_many_arguments)]
 fn signal(
     signal_id: &str,
     tick: u64,

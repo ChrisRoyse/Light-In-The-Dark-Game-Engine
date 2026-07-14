@@ -25,6 +25,9 @@ pub(crate) struct TickReadback {
     pub(crate) ledger: ComputerOpponentRunReadback,
 }
 
+// FSV harness driver threading the full opponent-tick context; grouping into a struct would only
+// re-spell these domain inputs. Scoped allow keeps the harness call sites and fingerprint intact.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn run_opponent_tick(
     root: &std::path::Path,
     label: &str,
@@ -129,6 +132,8 @@ pub(crate) fn edge_forbidden_chase(
     ))
 }
 
+// FSV edge-case driver threading the full opponent context; struct-of-args would duplicate inputs.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn edge_dead_opponent(
     root: &std::path::Path,
     state_path: &std::path::Path,

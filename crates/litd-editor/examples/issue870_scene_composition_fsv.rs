@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use litd_editor::{
     history::{EditorObject, SelectionSet, UndoRedoStack, stable_fingerprint},
@@ -93,7 +93,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn happy_path(root: &Path, aster_dir: &PathBuf) -> Result<Value, Box<dyn std::error::Error>> {
+fn happy_path(root: &Path, aster_dir: &Path) -> Result<Value, Box<dyn std::error::Error>> {
     let mut record = fixture_record("happy")?;
     let mut selection = SelectionSet::default();
     selection.select_many(["unit.knight"]);
@@ -359,7 +359,7 @@ fn refresh_record(record: &mut EditorWorldRecord) -> Result<(), Box<dyn std::err
 }
 
 fn write_and_read_world(
-    aster_dir: &PathBuf,
+    aster_dir: &Path,
     record: &EditorWorldRecord,
 ) -> Result<WorldAsterReadback, Box<dyn std::error::Error>> {
     write_world_record(aster_dir, record)?;

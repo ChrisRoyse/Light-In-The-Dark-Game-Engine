@@ -1,4 +1,8 @@
-use std::{collections::BTreeSet, fs, path::PathBuf};
+use std::{
+    collections::BTreeSet,
+    fs,
+    path::{Path, PathBuf},
+};
 
 use litd_editor::{
     history::stable_fingerprint,
@@ -61,8 +65,8 @@ struct StoredRecord {
 }
 
 fn flood_fill_happy(
-    root: &PathBuf,
-    aster_dir: &PathBuf,
+    root: &Path,
+    aster_dir: &Path,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let mut record = test_world("flood-fill", 8, 6);
     paint_tiles(
@@ -136,8 +140,8 @@ fn magic_wand_edge() -> Result<serde_json::Value, Box<dyn std::error::Error>> {
 }
 
 fn size_one_brush_edge(
-    root: &PathBuf,
-    aster_dir: &PathBuf,
+    root: &Path,
+    aster_dir: &Path,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let mut record = test_world("size-one-brush", 8, 6);
     let before_center = record.document.terrain_cells["terrain_cell_4_3"].height;
@@ -180,8 +184,8 @@ fn size_one_brush_edge(
 }
 
 fn large_brush_edge(
-    root: &PathBuf,
-    aster_dir: &PathBuf,
+    root: &Path,
+    aster_dir: &Path,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let mut record = test_world("large-brush", 128, 128);
     let brush = TerrainBrushSpec {
@@ -223,8 +227,8 @@ fn large_brush_edge(
 }
 
 fn write_read_record(
-    root: &PathBuf,
-    aster_dir: &PathBuf,
+    root: &Path,
+    aster_dir: &Path,
     record: &EditorWorldRecord,
 ) -> Result<StoredRecord, Box<dyn std::error::Error>> {
     let state_path = root.join(format!("{}.json", record.spec.revision_id));

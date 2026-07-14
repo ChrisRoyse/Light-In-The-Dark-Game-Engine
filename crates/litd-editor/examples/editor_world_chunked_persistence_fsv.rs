@@ -1,4 +1,7 @@
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use litd_editor::world_creation::{
     EditorPlayableBounds, EditorWorldCreationSpec, EditorWorldProperties,
@@ -104,8 +107,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn small_world_edge(
-    root: &PathBuf,
-    aster_dir: &PathBuf,
+    root: &Path,
+    aster_dir: &Path,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let spec = small_world_spec("calyx://world/issue1286-small-chunked");
     let record = create_editor_world_record(spec.clone())?;
@@ -131,9 +134,7 @@ fn small_world_edge(
     }))
 }
 
-fn missing_world_edge(
-    aster_dir: &PathBuf,
-) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
+fn missing_world_edge(aster_dir: &Path) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let before = dir_state(aster_dir)?;
     let missing_id = "calyx://world/issue1286-missing";
     let result = read_world_record(aster_dir, missing_id)?;
@@ -152,7 +153,7 @@ fn missing_world_edge(
 }
 
 fn invalid_document_id_edge(
-    aster_dir: &PathBuf,
+    aster_dir: &Path,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let before = dir_state(aster_dir)?;
     let error = read_world_record(aster_dir, "  ")
@@ -228,7 +229,7 @@ fn readback_summary(readback: &WorldAsterReadback) -> serde_json::Value {
     })
 }
 
-fn dir_state(path: &PathBuf) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
+fn dir_state(path: &Path) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     if !path.exists() {
         return Ok(json!({"exists": false, "files": 0, "bytes": 0}));
     }
@@ -248,9 +249,9 @@ fn dir_state(path: &PathBuf) -> Result<serde_json::Value, Box<dyn std::error::Er
     Ok(json!({"exists": true, "files": files, "bytes": bytes, "wal_bytes": wal_bytes}))
 }
 
-fn walkdir(root: &PathBuf) -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
+fn walkdir(root: &Path) -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
     let mut out = Vec::new();
-    let mut stack = vec![root.clone()];
+    let mut stack = vec![root.to_path_buf()];
     while let Some(path) = stack.pop() {
         for entry in fs::read_dir(&path)? {
             let entry = entry?;

@@ -21,36 +21,52 @@ use litd_hash::sha256_hex;
 use serde_json::{Value, json};
 
 #[path = "../src/rpg/class_specs_fixture_anti_paladin.rs"]
+#[allow(dead_code)] // known_races() used only for thief in this harness; kept for lib tests
 mod anti_paladin_fixture;
 #[path = "../src/rpg/class_specs_fixture_assassin.rs"]
+#[allow(dead_code)] // known_races() used only for thief in this harness; kept for lib tests
 mod assassin_fixture;
 #[path = "../src/rpg/class_specs_fixture_bard.rs"]
+#[allow(dead_code)] // known_races() used only for thief in this harness; kept for lib tests
 mod bard_fixture;
 #[path = "../src/rpg/class_specs_fixture_berserker.rs"]
+#[allow(dead_code)] // known_races() used only for thief in this harness; kept for lib tests
 mod berserker_fixture;
 #[path = "../src/rpg/class_specs_fixture_conjurer.rs"]
+#[allow(dead_code)] // known_races() used only for thief in this harness; kept for lib tests
 mod conjurer_fixture;
 #[path = "../src/rpg/class_specs_fixture_druid.rs"]
+#[allow(dead_code)] // known_races() used only for thief in this harness; kept for lib tests
 mod druid_fixture;
 #[path = "../src/rpg/class_specs_fixture_healer.rs"]
+#[allow(dead_code)] // known_races() used only for thief in this harness; kept for lib tests
 mod healer_fixture;
 #[path = "../src/rpg/class_specs_fixture_invoker.rs"]
+#[allow(dead_code)] // known_races() used only for thief in this harness; kept for lib tests
 mod invoker_fixture;
 #[path = "../src/rpg/class_specs_fixture_necromancer.rs"]
+#[allow(dead_code)] // known_races() used only for thief in this harness; kept for lib tests
 mod necromancer_fixture;
 #[path = "../src/rpg/class_specs_fixture_paladin.rs"]
+#[allow(dead_code)] // known_races() used only for thief in this harness; kept for lib tests
 mod paladin_fixture;
 #[path = "../src/rpg/class_specs_fixture_raider.rs"]
+#[allow(dead_code)] // known_races() used only for thief in this harness; kept for lib tests
 mod raider_fixture;
 #[path = "../src/rpg/class_specs_fixture_ranger.rs"]
+#[allow(dead_code)] // known_races() used only for thief in this harness; kept for lib tests
 mod ranger_fixture;
 #[path = "../src/rpg/class_specs_fixture_shaman.rs"]
+#[allow(dead_code)] // known_races() used only for thief in this harness; kept for lib tests
 mod shaman_fixture;
 #[path = "../src/rpg/class_specs_fixture_shapeshifter.rs"]
+#[allow(dead_code)] // known_races() used only for thief in this harness; kept for lib tests
 mod shapeshifter_fixture;
 #[path = "../src/rpg/class_specs_fixture_thief.rs"]
+#[allow(dead_code)] // known_races() used only for thief in this harness; kept for lib tests
 mod thief_fixture;
 #[path = "../src/rpg/class_specs_fixture_transmuter.rs"]
+#[allow(dead_code)] // known_races() used only for thief in this harness; kept for lib tests
 mod transmuter_fixture;
 
 const CLASS_TYPES_PATH: &str = "crates/litd-engine/src/rpg/class_specs_types.rs";
@@ -157,7 +173,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         edge(
             "dangling_specialization",
             &dangling_specialization(),
-            |spec| validate_class_spec(spec),
+            validate_class_spec,
         )?,
         edge(
             "nonexistent_race_restriction",
@@ -167,7 +183,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         edge(
             "broken_acquisition_cumulative",
             &broken_acquisition_cumulative(),
-            |spec| validate_class_spec(spec),
+            validate_class_spec,
         )?,
         edge("empty_fount_reason", &empty_fount_reason(), |spec| {
             validate_class_spec(spec)
@@ -175,12 +191,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         edge(
             "duplicate_specialization_membership",
             &duplicate_specialization_membership(),
-            |spec| validate_class_spec(spec),
+            validate_class_spec,
         )?,
         edge(
             "duplicate_alignment_exception_race",
             &alignment_exception_unknown_race(),
-            |spec| validate_class_spec(spec),
+            validate_class_spec,
         )?,
     ];
 

@@ -184,7 +184,7 @@ fn happy_run(run_id: &str, overlay_enabled: bool) -> PlayResponsivenessRunInput 
         run_id: run_id.to_string(),
         overlay_enabled,
         juice_audit_enabled: true,
-        overlay_render_cost_ms: overlay_enabled.then_some(0.35).unwrap_or(0.0),
+        overlay_render_cost_ms: if overlay_enabled { 0.35 } else { 0.0 },
         frame_times_ms: vec![16.0, 16.0, 16.0, 16.0, 16.0, 16.0],
         input_events: vec![
             event("input-attack", "attack", 0.0, 4.0, 7.0, 2, 48.0),

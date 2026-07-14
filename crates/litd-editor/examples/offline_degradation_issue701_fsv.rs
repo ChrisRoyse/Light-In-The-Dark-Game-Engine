@@ -48,7 +48,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let authoring = author_and_save_unit_offline(&root)?;
-    let before_ai = read_mcp_object_document(&root.join("object-document-aster"))?;
+    let before_ai = read_mcp_object_document(root.join("object-document-aster"))?;
     let ai_error = call_calyx_mcp_tool_when_available(
         "issue701.ai",
         &offline_probe,
@@ -57,7 +57,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )
     .unwrap_err()
     .to_string();
-    let after_ai = read_mcp_object_document(&root.join("object-document-aster"))?;
+    let after_ai = read_mcp_object_document(root.join("object-document-aster"))?;
     let ai_document_unchanged = before_ai.document_fingerprint == after_ai.document_fingerprint;
     if !ai_document_unchanged || !ai_error.contains(CALYX_HOME_NOT_DIRECTORY) {
         return Err("offline AI action did not fail closed without document mutation".into());

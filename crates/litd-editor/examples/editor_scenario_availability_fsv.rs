@@ -1,5 +1,8 @@
 use litd_engine::fsv_artifacts::env_path;
-use std::{fs, io, path::PathBuf};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
 
 use litd_editor::{
     history::{stable_fingerprint, to_stable_ron},
@@ -237,7 +240,7 @@ impl EdgeAudit {
     }
 }
 
-fn edge_invalid_rawcode(record_path: &PathBuf) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
+fn edge_invalid_rawcode(record_path: &Path) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
     let before = load_scenario_availability_record(record_path)?;
     let before_fingerprint = before.stable_fingerprint()?;
     let before_state = join_strings(&player_one(&before).disabled_tech);
@@ -259,7 +262,7 @@ fn edge_invalid_rawcode(record_path: &PathBuf) -> Result<EdgeAudit, Box<dyn std:
     })
 }
 
-fn edge_self_priority(record_path: &PathBuf) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
+fn edge_self_priority(record_path: &Path) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
     let before = load_scenario_availability_record(record_path)?;
     let before_fingerprint = before.stable_fingerprint()?;
     let before_state = join_players(&player_one(&before).placement_priorities.ally_high);
@@ -283,7 +286,7 @@ fn edge_self_priority(record_path: &PathBuf) -> Result<EdgeAudit, Box<dyn std::e
     })
 }
 
-fn edge_upgrade_max_zero(record_path: &PathBuf) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
+fn edge_upgrade_max_zero(record_path: &Path) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
     let before = load_scenario_availability_record(record_path)?;
     let before_fingerprint = before.stable_fingerprint()?;
     let before_state = upgrade_state(player_one(&before));

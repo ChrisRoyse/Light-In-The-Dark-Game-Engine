@@ -50,8 +50,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|template| template.template_id.clone())
         .collect::<Vec<_>>();
     catalog_ids.sort();
-    let catalog_matches_expected =
-        catalog_ids == EXPECTED_TEMPLATE_IDS.iter().copied().collect::<Vec<_>>();
+    let catalog_matches_expected = catalog_ids == EXPECTED_TEMPLATE_IDS.to_vec();
     let mut template_reports = Vec::new();
     for kind in STARTER_TEMPLATE_KINDS.iter().copied() {
         template_reports.push(verify_template(&paths, kind)?);

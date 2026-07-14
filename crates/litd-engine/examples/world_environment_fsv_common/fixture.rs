@@ -47,7 +47,7 @@ impl Lens for UnavailableLens {
 
 /// A panel where every learned lens is unreachable (AI addon absent).
 pub fn unavailable_panel_state() -> VaultPanelState {
-    let availability = vec![false; PANEL_LENSES];
+    let availability = [false; PANEL_LENSES];
     let mut registry = Registry::new();
     let mut slots = Vec::new();
     for (idx, _available) in availability.iter().enumerate() {

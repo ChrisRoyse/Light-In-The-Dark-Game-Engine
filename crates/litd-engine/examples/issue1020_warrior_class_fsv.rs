@@ -94,7 +94,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         edge(
             "invalid_stat_requirement",
             &invalid_stat_requirement(),
-            |spec| validate_class_spec(spec),
+            validate_class_spec,
         )?,
         edge("stale_renderer", &stale_renderer(), |spec| {
             validate_class_spec(spec)
@@ -102,7 +102,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         edge(
             "dangling_specialization",
             &dangling_specialization(),
-            |spec| validate_class_spec(spec),
+            validate_class_spec,
         )?,
         edge(
             "nonexistent_race_restriction",

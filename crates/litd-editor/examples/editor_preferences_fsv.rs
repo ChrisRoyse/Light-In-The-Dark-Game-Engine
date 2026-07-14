@@ -26,10 +26,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let prefs_path = root.join("preferences.json");
     let aster_dir = root.join("autosave-aster");
     let store = EditorPreferencesStore::new(prefs_path.clone(), aster_dir.clone());
-    let mut prefs = EditorPreferences::default();
-    prefs.units = EditorUnitsPreference::Meters;
-    prefs.theme = EditorThemePreference::HighContrast;
-    prefs.snap_grid_size = 0.5;
+    let mut prefs = EditorPreferences {
+        units: EditorUnitsPreference::Meters,
+        theme: EditorThemePreference::HighContrast,
+        snap_grid_size: 0.5,
+        ..Default::default()
+    };
     prefs.autosave.interval_seconds = Some(37);
     let prefs_write = store.save_preferences(&prefs)?;
     let restarted = EditorPreferencesStore::new(prefs_path.clone(), aster_dir.clone());

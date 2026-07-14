@@ -1,4 +1,7 @@
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use litd_editor::{
     history::{EditorObject, SelectionSet, UndoRedoStack, stable_fingerprint},
@@ -70,7 +73,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 fn happy_path(
     root: &PathBuf,
-    aster_dir: &PathBuf,
+    aster_dir: &Path,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let mut record = fixture_record("issue1215-happy")?;
     let mut selection = SelectionSet::default();
@@ -132,7 +135,7 @@ fn happy_path(
 
 fn multi_select_align_distribute(
     root: &PathBuf,
-    aster_dir: &PathBuf,
+    aster_dir: &Path,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let mut record = fixture_record("issue1215-align-distribute")?;
     let mut selection = SelectionSet::default();
@@ -184,7 +187,7 @@ fn multi_select_align_distribute(
 
 fn snap_grid_edge(
     root: &PathBuf,
-    aster_dir: &PathBuf,
+    aster_dir: &Path,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let mut record = fixture_record("issue1215-edge-snap")?;
     let mut selection = SelectionSet::default();
@@ -215,7 +218,7 @@ fn snap_grid_edge(
 
 fn pivot_rotation_edge(
     root: &PathBuf,
-    aster_dir: &PathBuf,
+    aster_dir: &Path,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let mut record = fixture_record("issue1215-edge-pivot")?;
     record
@@ -257,7 +260,7 @@ fn pivot_rotation_edge(
 
 fn undo_edge(
     root: &PathBuf,
-    aster_dir: &PathBuf,
+    aster_dir: &Path,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let mut record = fixture_record("issue1215-edge-undo")?;
     let before_fingerprint = stable_fingerprint(&record.document)?;
@@ -351,7 +354,7 @@ fn refresh_record(
 
 fn write_and_read_world(
     _root: &PathBuf,
-    aster_dir: &PathBuf,
+    aster_dir: &Path,
     record: &litd_editor::world_creation::EditorWorldRecord,
 ) -> Result<WorldAsterReadback, Box<dyn std::error::Error>> {
     write_world_record(aster_dir, record)?;

@@ -173,7 +173,7 @@ fn cue_family(lens_name: &str) -> &'static str {
 }
 
 fn partitioned_text(family: &str, index: usize, positive: bool) -> String {
-    let flip = (index / 2) % 2 == 0;
+    let flip = (index / 2).is_multiple_of(2);
     let neutral = [
         "amber ledger",
         "silver archive",

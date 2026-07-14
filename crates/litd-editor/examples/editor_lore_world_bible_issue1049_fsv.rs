@@ -349,6 +349,8 @@ fn world_bible_entries() -> Value {
     ])
 }
 
+// Positional fixture constructor for a lore-bible entry Value; struct-of-args would duplicate fields.
+#[allow(clippy::too_many_arguments)]
 fn entry(
     entry_id: &str,
     kind: &str,

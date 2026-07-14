@@ -278,6 +278,9 @@ fn sample_region() -> EditorRegion {
     )
 }
 
+// 3.14 below is a deliberate fixture yaw value, not an approximation of PI; replacing it with
+// std::f32::consts::PI would change the persisted/hashed FSV fingerprint. Lint suppressed.
+#[allow(clippy::approx_constant)]
 fn sample_starts() -> Vec<WorldStartLocation> {
     vec![
         WorldStartLocation {

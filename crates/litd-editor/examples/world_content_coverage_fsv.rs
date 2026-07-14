@@ -1,5 +1,8 @@
 use litd_hash::sha256_hex;
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use litd_editor::world_content_coverage::{
     WorldContentCoverageLedger, WorldContentCoverageReport, WorldCoverageStatus,
@@ -214,9 +217,9 @@ fn bucket<'a>(report: &'a WorldContentCoverageReport, id: &str) -> &'a WorldCove
 use litd_editor::world_content_coverage::WorldCoverageBucketReport;
 
 fn path_state(
-    output_path: &PathBuf,
-    state_path: &PathBuf,
-    aster_dir: &PathBuf,
+    output_path: &Path,
+    state_path: &Path,
+    aster_dir: &Path,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let aster_stats = dir_stats(aster_dir)?;
     Ok(json!({
@@ -228,11 +231,11 @@ fn path_state(
     }))
 }
 
-fn dir_stats(path: &PathBuf) -> Result<(usize, u64), Box<dyn std::error::Error>> {
+fn dir_stats(path: &Path) -> Result<(usize, u64), Box<dyn std::error::Error>> {
     if !path.exists() {
         return Ok((0, 0));
     }
-    let mut stack = vec![path.clone()];
+    let mut stack = vec![path.to_path_buf()];
     let mut count = 0;
     let mut bytes = 0;
     while let Some(current) = stack.pop() {

@@ -291,8 +291,8 @@ fn create_project(
 
 fn fixture_document(name: &str) -> Result<EditorDocument, Box<dyn std::error::Error>> {
     let mut document = EditorDocument::new(
-        &format!("calyx://world/issue1177-{name}-harness"),
-        &format!("issue1177-{name}-rev"),
+        format!("calyx://world/issue1177-{name}-harness"),
+        format!("issue1177-{name}-rev"),
     )?;
     document.upsert_object(EditorObject::new(
         "world",

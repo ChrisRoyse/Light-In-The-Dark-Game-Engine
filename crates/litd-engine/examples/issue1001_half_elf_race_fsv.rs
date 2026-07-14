@@ -135,7 +135,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "happy_path": readback,
         "readback_identity": identity,
         "calyx": {
-            "content_rows": content_rows(&[stored_row.clone()]),
+            "content_rows": content_rows(std::slice::from_ref(&stored_row)),
             "lowered_entities": &lowered.entities,
         },
         "stats_probe": stats_probe,

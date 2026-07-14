@@ -169,6 +169,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+// Positional fixture constructor for SpatialAudioEmitterPlacementRequest; struct-of-args would
+// only re-spell the target struct's own fields.
+#[allow(clippy::too_many_arguments)]
 fn request(
     object_id: &str,
     trigger_id: &str,

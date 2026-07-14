@@ -48,7 +48,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         && category_counts.values().all(|count| *count > 0)
         && flow_action.category == TriggerActionCategory::Flow
         && context.units["unit_footman_02"].region_id == "region_bridge_01"
-        && context.units["unit_guard_01"].alive == false
+        && !context.units["unit_guard_01"].alive
         && context.variables["sum"] == TriggerActionVariable::Integer(5)
         && context.variables["label"] == TriggerActionVariable::String("gate_open".to_string())
         && context.waits_seconds == vec![1.5]

@@ -1,4 +1,7 @@
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use litd_editor::{
     editor_performance::{
@@ -119,7 +122,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 fn bounded_large_world_edge(
     root: &PathBuf,
-    aster_dir: &PathBuf,
+    aster_dir: &Path,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let record = build_editor_performance_world_record(world_spec("issue1214-bounded", 600, 60))?;
     let write_readback = write_and_read_world(root, aster_dir, &record)?;
@@ -171,7 +174,7 @@ fn world_spec(id: &str, object_count: usize, grid_width: usize) -> EditorPerform
 
 fn write_and_read_world(
     _root: &PathBuf,
-    aster_dir: &PathBuf,
+    aster_dir: &Path,
     record: &EditorWorldRecord,
 ) -> Result<WorldAsterReadback, Box<dyn std::error::Error>> {
     write_world_record(aster_dir, record)?;

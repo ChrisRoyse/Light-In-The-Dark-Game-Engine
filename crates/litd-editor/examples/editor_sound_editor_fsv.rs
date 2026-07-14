@@ -1,5 +1,8 @@
 use litd_engine::fsv_artifacts::env_path;
-use std::{fs, io, path::PathBuf};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
 
 use litd_editor::{
     history::{stable_fingerprint, to_stable_ron},
@@ -236,8 +239,8 @@ impl EdgeAudit {
 }
 
 fn edge_missing_file(
-    record_path: &PathBuf,
-    missing_path: &PathBuf,
+    record_path: &Path,
+    missing_path: &Path,
 ) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
     let before = load_sound_editor_record(record_path)?;
     let before_state = record_state(&before);
@@ -257,7 +260,7 @@ fn edge_missing_file(
     })
 }
 
-fn edge_invalid_variable(record_path: &PathBuf) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
+fn edge_invalid_variable(record_path: &Path) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
     let before = load_sound_editor_record(record_path)?;
     let before_state = sound_names(&before);
     let before_fingerprint = before.stable_fingerprint()?;
@@ -277,7 +280,7 @@ fn edge_invalid_variable(record_path: &PathBuf) -> Result<EdgeAudit, Box<dyn std
     })
 }
 
-fn edge_seek_past_end(record_path: &PathBuf) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
+fn edge_seek_past_end(record_path: &Path) -> Result<EdgeAudit, Box<dyn std::error::Error>> {
     let before = load_sound_editor_record(record_path)?;
     let before_runtime = build_sound_editor_runtime(&before, Some("snd_ashen_bell"), 40)?;
     let before_state = preview_state(&before_runtime);

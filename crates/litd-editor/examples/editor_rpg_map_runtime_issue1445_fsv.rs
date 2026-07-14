@@ -306,12 +306,10 @@ fn explicit_strategy_minimap() -> Result<Value, EngineError> {
         radius_px: 4.0,
     };
     let readback = validate_map_overlay_policy(&policy, &[marker])?;
-    Ok(
-        serde_json::to_value(readback).map_err(|error| EngineError::SerializationFailed {
-            format: "json",
-            reason: format!("serialize strategy readback: {error}"),
-        })?,
-    )
+    serde_json::to_value(readback).map_err(|error| EngineError::SerializationFailed {
+        format: "json",
+        reason: format!("serialize strategy readback: {error}"),
+    })
 }
 
 fn assisted_opt_in_map() -> Result<Value, EngineError> {
@@ -326,12 +324,10 @@ fn assisted_opt_in_map() -> Result<Value, EngineError> {
         radius_px: 4.0,
     };
     let readback = validate_map_overlay_policy(&policy, &[marker])?;
-    Ok(
-        serde_json::to_value(readback).map_err(|error| EngineError::SerializationFailed {
-            format: "json",
-            reason: format!("serialize assisted readback: {error}"),
-        })?,
-    )
+    serde_json::to_value(readback).map_err(|error| EngineError::SerializationFailed {
+        format: "json",
+        reason: format!("serialize assisted readback: {error}"),
+    })
 }
 
 fn state_with_sources(sources: Vec<RpgMapSource>) -> RpgMapRuntimeState {

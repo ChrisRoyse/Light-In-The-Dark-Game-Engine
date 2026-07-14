@@ -1,4 +1,8 @@
-use std::{collections::BTreeSet, fs, path::PathBuf};
+use std::{
+    collections::BTreeSet,
+    fs,
+    path::{Path, PathBuf},
+};
 
 use litd_editor::{
     history::stable_fingerprint,
@@ -107,8 +111,8 @@ struct StoredRecord {
 }
 
 fn erase_edge(
-    root: &PathBuf,
-    aster_dir: &PathBuf,
+    root: &Path,
+    aster_dir: &Path,
     blocked_record: &EditorWorldRecord,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let mut record = blocked_record.clone();
@@ -148,8 +152,8 @@ fn erase_edge(
 }
 
 fn global_tile_edge(
-    root: &PathBuf,
-    aster_dir: &PathBuf,
+    root: &Path,
+    aster_dir: &Path,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let mut record = test_world("global");
     let tile_id = record.document.terrain_cells["terrain_cell_0_0"]
@@ -194,8 +198,8 @@ fn global_tile_edge(
 }
 
 fn bridge_edge(
-    root: &PathBuf,
-    aster_dir: &PathBuf,
+    root: &Path,
+    aster_dir: &Path,
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let mut record = test_world("bridge");
     record
@@ -237,8 +241,8 @@ fn bridge_edge(
 }
 
 fn write_read_record(
-    root: &PathBuf,
-    aster_dir: &PathBuf,
+    root: &Path,
+    aster_dir: &Path,
     record: &EditorWorldRecord,
 ) -> Result<StoredRecord, Box<dyn std::error::Error>> {
     let state_path = root.join(format!("{}.json", record.spec.revision_id));

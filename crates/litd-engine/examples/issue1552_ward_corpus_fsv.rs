@@ -141,7 +141,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let order = legit_rb
         .order
-        .clone()
         .ok_or_else(|| io::Error::other("CASE a: admitted response lowered no order"))?;
     let stored_order = read_lowered_agent_order(&database, "issue1552-legit")?;
     ensure(

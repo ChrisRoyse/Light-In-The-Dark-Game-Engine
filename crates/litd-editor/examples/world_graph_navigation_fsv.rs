@@ -1,5 +1,8 @@
 use litd_hash::sha256_hex;
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use litd_editor::world_graph_navigation::{
     WorldGraphNavigationLedger, WorldGraphTraversalMode, WorldGraphTraversalReport,
@@ -309,11 +312,7 @@ fn path_ids(report: &WorldGraphTraversalReport) -> Vec<String> {
         .collect()
 }
 
-fn path_state(
-    output_path: &PathBuf,
-    state_path: &PathBuf,
-    aster_dir: &PathBuf,
-) -> serde_json::Value {
+fn path_state(output_path: &Path, state_path: &Path, aster_dir: &Path) -> serde_json::Value {
     json!({
         "output_exists": output_path.exists(),
         "state_exists": state_path.exists(),

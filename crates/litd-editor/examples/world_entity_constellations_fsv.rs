@@ -1,5 +1,8 @@
 use litd_hash::sha256_hex;
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use litd_editor::{
     history::EditorObject,
@@ -113,7 +116,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn read_constellation(
-    aster_dir: &PathBuf,
+    aster_dir: &Path,
     index: &WorldMemoryIndex,
     kind: WorldMemorySourceKind,
 ) -> Result<WorldMemoryConstellation, Box<dyn std::error::Error>> {
@@ -263,16 +266,18 @@ fn entity_object<const N: usize>(
 }
 
 fn world_record(world_id: &str) -> EditorWorldRecord {
-    let mut properties = EditorWorldProperties::default();
-    properties.display_name = format!("Issue 1209 {world_id}");
-    properties.description = "Known no-flatten entity constellation world".to_string();
-    properties.width_tiles = 8;
-    properties.height_tiles = 8;
-    properties.playable_bounds = EditorPlayableBounds {
-        min_tile_x: 0,
-        min_tile_z: 0,
-        max_tile_x_exclusive: 8,
-        max_tile_z_exclusive: 8,
+    let properties = EditorWorldProperties {
+        display_name: format!("Issue 1209 {world_id}"),
+        description: "Known no-flatten entity constellation world".to_string(),
+        width_tiles: 8,
+        height_tiles: 8,
+        playable_bounds: EditorPlayableBounds {
+            min_tile_x: 0,
+            min_tile_z: 0,
+            max_tile_x_exclusive: 8,
+            max_tile_z_exclusive: 8,
+        },
+        ..Default::default()
     };
     create_editor_world_record(EditorWorldCreationSpec {
         calyx_document_id: format!("calyx://world/{world_id}"),
@@ -311,7 +316,7 @@ fn write_document_with_final_state(
     Err("issue1209 FSV artifact byte-count stabilization failed".into())
 }
 
-fn path_state(state_path: &PathBuf, aster_dir: &PathBuf) -> serde_json::Value {
+fn path_state(state_path: &Path, aster_dir: &Path) -> serde_json::Value {
     json!({
         "state_exists": state_path.exists(),
         "state_bytes": fs::metadata(state_path).map(|metadata| metadata.len()).unwrap_or(0),

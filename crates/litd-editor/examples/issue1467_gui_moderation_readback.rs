@@ -27,7 +27,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .as_str()
         .ok_or("fixture expected_report_id missing")?;
 
-    let moderation_readback = read_moderation_safety_state(&PathBuf::from(moderation_state_path))?;
+    let moderation_readback = read_moderation_safety_state(PathBuf::from(moderation_state_path))?;
     let report = moderation_readback
         .state
         .reports
