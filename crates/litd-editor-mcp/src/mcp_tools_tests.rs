@@ -38,20 +38,25 @@ fn default_toolset_covers_mcp_child_domains() {
     // read_lowered_tech_requirements, lower_gameplay_constants, read_lowered_gameplay_constants)
     // -- taking tool_count 111 -> 115 and readback 35 -> 39 (mutating unchanged at 76). Derived
     // from the registry at the final rebase: base 111 / 76 / 35 + 4 readback = 115 / 76 / 39.
-    assert_eq!(report.tool_count, 115);
+    // #823/#824/#826/#828 added EIGHT more object_game_data readback tools -- four
+    // lower_*/read_lowered_* #829-valve pairs for buffs, upgrades, destructible+doodad types,
+    // and the Game Interface record (all readback, non-mutating): 115 -> 123, readback 39 -> 47,
+    // mutating unchanged at 76. Derived from the registry at the final rebase:
+    // base 115 / 76 / 39 + 8 readback = 123 / 76 / 47.
+    assert_eq!(report.tool_count, 123);
     assert_eq!(report.mutating_tool_count, 76);
-    assert_eq!(report.readback_tool_count, 39);
+    assert_eq!(report.readback_tool_count, 47);
     assert_eq!(report.fsv_tool_count, 5);
     assert_eq!(
         report.child_issues,
         vec![918, 919, 920, 921, 922, 923, 924, 925, 1467, 926, 927, 1178]
     );
     assert_eq!(report.shared_capability_coverage_count, 9);
-    assert_eq!(report.local_only_count, 115);
-    assert_eq!(report.structured_result_count, 115);
+    assert_eq!(report.local_only_count, 123);
+    assert_eq!(report.structured_result_count, 123);
     assert_eq!(report.lowering_guarded_mutation_count, 76);
     assert_eq!(report.ward_guarded_mutation_count, 76);
-    assert_eq!(report.ledger_audited_count, 115);
+    assert_eq!(report.ledger_audited_count, 123);
 }
 
 #[test]

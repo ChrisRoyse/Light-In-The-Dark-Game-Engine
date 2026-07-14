@@ -139,7 +139,7 @@ fn canonical_structured_object_kind(object: &EditorObject) -> Result<String, Eng
         // Calyx "item" structured bucket alongside item definitions.
         "Item" | "Recipe" | "Shop" | "DropTable" => "item",
         "Ability" | "Buff" => "ability",
-        "Upgrade" | "Tech" | "GameplayConstant" | "GameplayTable" => "upgrade",
+        "Upgrade" | "Tech" | "GameInterface" | "GameplayConstant" | "GameplayTable" => "upgrade",
         other => {
             return Err(store_error(
                 "document.structured_kind",

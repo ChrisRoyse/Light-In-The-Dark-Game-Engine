@@ -464,6 +464,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "editor_issue823_824_826_828_p2_lowering_valve_fsv"
+path = "examples/editor_issue823_824_826_828_p2_lowering_valve_fsv/main.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "editor_terrain_heightmap_fsv"
 path = "examples/editor_terrain_heightmap_fsv.rs"
 required-features = ["fsv"]

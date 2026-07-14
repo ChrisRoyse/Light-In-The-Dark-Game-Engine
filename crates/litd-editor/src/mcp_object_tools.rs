@@ -32,12 +32,14 @@ mod mcp_object_tools_validation;
 
 use mcp_object_tools_dispatch::{object_route, validate_affected_object_ids};
 pub use mcp_object_tools_ids::{
-    APPLY_OBJECT_DELTA_TOOL, COPY_BASE_OBJECT_TOOL, LOWER_ABILITY_TOOL,
-    LOWER_GAMEPLAY_CONSTANTS_TOOL, LOWER_HERO_TOOL, LOWER_ITEM_TOOL, LOWER_SHOP_TOOL,
-    LOWER_TECH_REQUIREMENTS_TOOL, LOWER_UNIT_TOOL, READ_LOWERED_ABILITY_TOOL,
+    APPLY_OBJECT_DELTA_TOOL, COPY_BASE_OBJECT_TOOL, LOWER_ABILITY_TOOL, LOWER_BUFF_TOOL,
+    LOWER_DESTRUCTIBLE_DOODAD_TOOL, LOWER_GAME_INTERFACE_TOOL, LOWER_GAMEPLAY_CONSTANTS_TOOL,
+    LOWER_HERO_TOOL, LOWER_ITEM_TOOL, LOWER_SHOP_TOOL, LOWER_TECH_REQUIREMENTS_TOOL,
+    LOWER_UNIT_TOOL, LOWER_UPGRADE_TOOL, READ_LOWERED_ABILITY_TOOL, READ_LOWERED_BUFF_TOOL,
+    READ_LOWERED_DESTRUCTIBLE_DOODAD_TOOL, READ_LOWERED_GAME_INTERFACE_TOOL,
     READ_LOWERED_GAMEPLAY_CONSTANTS_TOOL, READ_LOWERED_HERO_TOOL, READ_LOWERED_ITEM_TOOL,
     READ_LOWERED_SHOP_TOOL, READ_LOWERED_TECH_REQUIREMENTS_TOOL, READ_LOWERED_UNIT_TOOL,
-    READ_OBJECT_DATA_TOOL, UPSERT_GAMEPLAY_TABLES_TOOL,
+    READ_LOWERED_UPGRADE_TOOL, READ_OBJECT_DATA_TOOL, UPSERT_GAMEPLAY_TABLES_TOOL,
 };
 pub use mcp_object_tools_store::{
     MCP_OBJECT_LEDGER_SCHEMA, McpObjectToolLedger, read_mcp_object_document,
@@ -95,6 +97,16 @@ pub fn call_mcp_object_tool(
         READ_LOWERED_GAMEPLAY_CONSTANTS_TOOL => {
             lowering::read_lowered_gameplay_constants(route, arguments)
         }
+        LOWER_BUFF_TOOL => lowering::lower_buff(route, arguments),
+        READ_LOWERED_BUFF_TOOL => lowering::read_lowered_buff(route, arguments),
+        LOWER_UPGRADE_TOOL => lowering::lower_upgrade(route, arguments),
+        READ_LOWERED_UPGRADE_TOOL => lowering::read_lowered_upgrade(route, arguments),
+        LOWER_DESTRUCTIBLE_DOODAD_TOOL => lowering::lower_destructible_doodad(route, arguments),
+        READ_LOWERED_DESTRUCTIBLE_DOODAD_TOOL => {
+            lowering::read_lowered_destructible_doodad(route, arguments)
+        }
+        LOWER_GAME_INTERFACE_TOOL => lowering::lower_game_interface(route, arguments),
+        READ_LOWERED_GAME_INTERFACE_TOOL => lowering::read_lowered_game_interface(route, arguments),
         other => Err(invalid_mcp_object(
             "tool_name",
             format!("{other} is not a registered object/game-data MCP tool"),

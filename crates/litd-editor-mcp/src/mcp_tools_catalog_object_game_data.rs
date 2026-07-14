@@ -1,7 +1,8 @@
 //! Object and gameplay-data MCP catalog entries (#802/#933/#972; #818/#829 unit lowering;
 //! #819 ability lowering; #820 hero lowering; #821 item lowering;
 //! #822 recipe/shop/drop-table commerce lowering; #825 tech-tree lowering;
-//! #827 gameplay-constants lowering). Split out of `mcp_tools_catalog` to keep that file under
+//! #827 gameplay-constants lowering; #823 buff, #824 upgrade, #826 destructible/doodad,
+//! #828 game-interface lowering). Split out of `mcp_tools_catalog` to keep that file under
 //! the 500-line ratchet (the same domain-split pattern as `mcp_tools_catalog_trigger_runtime`).
 
 use super::super::{
@@ -127,6 +128,46 @@ pub(super) fn object_game_data_domain() -> McpToolDomainGroup {
                 "editor.objects.read_lowered_gameplay_constants",
                 "Re-read a lowered gameplay-constants TOML artifact from disk and verify its content fingerprint",
                 "egui://editor.objects/read_lowered_gameplay_constants",
+            ),
+            read_tool(
+                "editor.objects.lower_buff",
+                "#823: lower a persisted buff/effect through the #829 valve to a fingerprinted TOML artifact",
+                "egui://editor.objects/lower_buff",
+            ),
+            read_tool(
+                "editor.objects.read_lowered_buff",
+                "Re-read a lowered buff TOML artifact from disk and verify its content fingerprint",
+                "egui://editor.objects/read_lowered_buff",
+            ),
+            read_tool(
+                "editor.objects.lower_upgrade",
+                "#824: lower a persisted leveled upgrade through the #829 valve to a fingerprinted TOML artifact",
+                "egui://editor.objects/lower_upgrade",
+            ),
+            read_tool(
+                "editor.objects.read_lowered_upgrade",
+                "Re-read a lowered upgrade TOML artifact from disk and verify its content fingerprint",
+                "egui://editor.objects/read_lowered_upgrade",
+            ),
+            read_tool(
+                "editor.objects.lower_destructible_doodad",
+                "#826: lower a persisted destructible or doodad type through the #829 valve to a fingerprinted TOML artifact",
+                "egui://editor.objects/lower_destructible_doodad",
+            ),
+            read_tool(
+                "editor.objects.read_lowered_destructible_doodad",
+                "Re-read a lowered destructible/doodad type TOML artifact from disk and verify its fingerprint",
+                "egui://editor.objects/read_lowered_destructible_doodad",
+            ),
+            read_tool(
+                "editor.objects.lower_game_interface",
+                "#828: lower a persisted Game Interface record through the #829 valve to a resolved fingerprinted TOML artifact",
+                "egui://editor.objects/lower_game_interface",
+            ),
+            read_tool(
+                "editor.objects.read_lowered_game_interface",
+                "Re-read a lowered Game Interface TOML artifact from disk and verify its content fingerprint",
+                "egui://editor.objects/read_lowered_game_interface",
             ),
         ],
     })

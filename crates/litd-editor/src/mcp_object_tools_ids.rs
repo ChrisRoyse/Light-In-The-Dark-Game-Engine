@@ -38,3 +38,17 @@ pub const LOWER_GAMEPLAY_CONSTANTS_TOOL: &str = "litd.editor.objects.lower_gamep
 /// Re-read a lowered gameplay-constants TOML artifact from disk and verify its content fingerprint.
 pub const READ_LOWERED_GAMEPLAY_CONSTANTS_TOOL: &str =
     "litd.editor.objects.read_lowered_gameplay_constants";
+/// #823 buffs/effects lowering valve + readback (fingerprinted litd/data buff TOML).
+pub const LOWER_BUFF_TOOL: &str = "litd.editor.objects.lower_buff";
+pub const READ_LOWERED_BUFF_TOOL: &str = "litd.editor.objects.read_lowered_buff";
+/// #824 upgrades lowering valve + readback (fingerprinted litd/data upgrade TOML).
+pub const LOWER_UPGRADE_TOOL: &str = "litd.editor.objects.lower_upgrade";
+pub const READ_LOWERED_UPGRADE_TOOL: &str = "litd.editor.objects.read_lowered_upgrade";
+/// #826 destructible/doodad type lowering valve + readback (one pair covers both kinds).
+pub const LOWER_DESTRUCTIBLE_DOODAD_TOOL: &str = "litd.editor.objects.lower_destructible_doodad";
+pub const READ_LOWERED_DESTRUCTIBLE_DOODAD_TOOL: &str =
+    "litd.editor.objects.read_lowered_destructible_doodad";
+/// #828 Game Interface lowering valve + readback (resolved UI customization TOML).
+pub const LOWER_GAME_INTERFACE_TOOL: &str = "litd.editor.objects.lower_game_interface";
+pub const READ_LOWERED_GAME_INTERFACE_TOOL: &str =
+    "litd.editor.objects.read_lowered_game_interface";

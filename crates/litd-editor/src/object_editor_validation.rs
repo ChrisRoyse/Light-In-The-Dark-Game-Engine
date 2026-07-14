@@ -101,6 +101,9 @@ pub(crate) fn object_data_kind(kind: &str) -> Option<ObjectDataKind> {
         "Recipe" => ObjectDataKind::Recipe,
         "Shop" => ObjectDataKind::Shop,
         "DropTable" => ObjectDataKind::DropTable,
+        "Destructible" => ObjectDataKind::Destructible,
+        "Doodad" => ObjectDataKind::Doodad,
+        "GameInterface" => ObjectDataKind::GameInterface,
         _ => return None,
     })
 }

@@ -17,6 +17,13 @@ use super::{
     ReadLoweredUnitArgs, output, parse_args, validate_path, validate_single_line,
 };
 
+#[path = "mcp_object_tools_lowering_p2.rs"]
+mod p2;
+pub(super) use p2::{
+    lower_buff, lower_destructible_doodad, lower_game_interface, lower_upgrade, read_lowered_buff,
+    read_lowered_destructible_doodad, read_lowered_game_interface, read_lowered_upgrade,
+};
+
 fn confine_artifact(path: &std::path::Path) -> Result<(), EngineError> {
     // Confine the lowered-artifact sink to the project root before any fs effect (#1518).
     crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths(&[(

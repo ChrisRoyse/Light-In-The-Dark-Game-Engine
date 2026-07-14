@@ -27,6 +27,18 @@ use crate::object_editor::{
     TECH_TIER_MAX, XP_GAIN_BASE_MAX, XP_GAIN_PCT_MAX,
 };
 
+// #823/#824/#826/#828 p2 editors: the SAME canonical enum/flag/range sets the lowering-time
+// validators use, so a bogus buff polarity, upgrade kind, destructible/doodad enum, or
+// interface value is rejected at persist time and can never reach the Aster vault.
+use crate::object_editor::{
+    BUFF_AURA_RADIUS_MAX, BUFF_DURATION_SECS_MAX, DESTRUCTIBLE_HP_MAX, DOODAD_SCALE_MILLI_MAX,
+    DOODAD_VARIATIONS_MAX, INTERFACE_CMD_PREFIX, INTERFACE_COLOR_PREFIX, MESSAGE_DURATION_SECS_MAX,
+    MESSAGE_FONT_PCT_MAX, MESSAGE_FONT_PCT_MIN, UPGRADE_LEVEL_COUNT_MAX,
+    WC3_BUFF_DURATION_SEMANTICS, WC3_BUFF_POLARITIES, WC3_BUFF_STACK_RULES,
+    WC3_DESTRUCTIBLE_ARMOR_TYPES, WC3_DESTRUCTIBLE_KINDS, WC3_UPGRADE_EFFECT_KINDS, parse_cell,
+    validate_hex_color,
+};
+
 #[path = "mcp_object_tools_validation_lists.rs"]
 mod lists;
 // #825/#827 numeric-list + float persist validators live in a child module so this file stays
@@ -352,8 +364,61 @@ fn validate_known_property_value(field: &str, key: &str, value: &str) -> Result<
         | "upkeep.low_upkeep_food_cap"
         | "upkeep.high_upkeep_food_max" => validate_u32_range(field, key, value, 0, FOOD_CAP_MAX),
         "misc.max_hero_level" => validate_u32_range(field, key, value, 1, HERO_LEVEL_MAX),
-        _ => Ok(()),
+        // #823 buffs/effects (canonical sets shared with object_editor_buff_fields).
+        "buff.polarity" => validate_enum_value(field, key, value, WC3_BUFF_POLARITIES),
+        "buff.stacking_rule" => validate_enum_value(field, key, value, WC3_BUFF_STACK_RULES),
+        "buff.duration_semantics" => {
+            validate_enum_value(field, key, value, WC3_BUFF_DURATION_SEMANTICS)
+        }
+        "buff.aura_radius" => validate_u32_range(field, key, value, 0, BUFF_AURA_RADIUS_MAX),
+        "buff.aura_targets" => validate_flag_list(field, key, value, WC3_TARGET_FLAGS),
+        "buff.duration_secs" => validate_u32_range(field, key, value, 0, BUFF_DURATION_SECS_MAX),
+        // #824 upgrades (per-level vector lengths are cross-field, checked at lowering).
+        "upgrade.effect_kind" => validate_enum_value(field, key, value, WC3_UPGRADE_EFFECT_KINDS),
+        "upgrade.level_count" => validate_u32_range(field, key, value, 1, UPGRADE_LEVEL_COUNT_MAX),
+        // #826 destructibles & doodads (armor<hp and min<=max are cross-field, checked at lowering).
+        "destructible.kind" => validate_enum_value(field, key, value, WC3_DESTRUCTIBLE_KINDS),
+        "destructible.max_hp" => validate_u32_range(field, key, value, 1, DESTRUCTIBLE_HP_MAX),
+        "destructible.armor" => validate_u32_range(field, key, value, 0, DESTRUCTIBLE_HP_MAX),
+        "destructible.armor_type" => {
+            validate_enum_value(field, key, value, WC3_DESTRUCTIBLE_ARMOR_TYPES)
+        }
+        "destructible.targeted_as" => validate_flag_list(field, key, value, WC3_TARGET_FLAGS),
+        "doodad.variations" => validate_u32_range(field, key, value, 1, DOODAD_VARIATIONS_MAX),
+        "doodad.min_scale_milli" | "doodad.max_scale_milli" => {
+            validate_u32_range(field, key, value, 1, DOODAD_SCALE_MILLI_MAX)
+        }
+        // #828 Game Interface scalar params.
+        "interface.message_duration_secs" => {
+            validate_u32_range(field, key, value, 0, MESSAGE_DURATION_SECS_MAX)
+        }
+        "interface.message_font_pct" => validate_u32_range(
+            field,
+            key,
+            value,
+            MESSAGE_FONT_PCT_MIN,
+            MESSAGE_FONT_PCT_MAX,
+        ),
+        // #828 variable-count prefixed interface overrides (color palette + command-card cells).
+        _ => validate_interface_prefixed(field, key, value),
     }
+}
+
+/// Persist-time validation for #828 prefixed interface override keys. A color override must be a
+/// 6-digit hex RGB; a command-card cell must parse as `col,row` inside the 4x3 card (the SAME
+/// `parse_cell`/`validate_hex_color` the lowering-time validator uses). Cross-key rules
+/// (no duplicate cell) are enforced at lowering. All other keys pass.
+fn validate_interface_prefixed(field: &str, key: &str, value: &str) -> Result<(), EngineError> {
+    if let Some(slot) = key.strip_prefix(INTERFACE_COLOR_PREFIX) {
+        return validate_hex_color(slot, value)
+            .map_err(|error| invalid_mcp_object(format!("{field}.{key}"), error.to_string()));
+    }
+    if let Some(command) = key.strip_prefix(INTERFACE_CMD_PREFIX) {
+        return parse_cell(command, value)
+            .map(|_| ())
+            .map_err(|error| invalid_mcp_object(format!("{field}.{key}"), error.to_string()));
+    }
+    Ok(())
 }
 
 fn validate_property_key(field: &str, key: &str) -> Result<(), EngineError> {

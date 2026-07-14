@@ -1,25 +1,12 @@
 //! Object-editor unit lowering and runtime readback for copy/edit workflows.
 
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{fs, path::Path};
 
-use litd_engine::{
-    EngineError,
-    calyx_content::{
-        EngineCalyxContentStore, EngineContentKind, EngineContentRecord, EngineContentSource,
-    },
-    calyx_lowering::EngineLoweringValve,
-    calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
-    math::{Fixed, FixedVec3, Transform},
-    sim::{FixedTickSim, SimConfig},
-};
-use serde_json::json;
+use litd_engine::{EngineError, math::Transform};
 
 use crate::{
     history::{EditorDocument, EditorObject},
-    mcp_object_tools::{
-        APPLY_OBJECT_DELTA_TOOL, ObjectBaseTemplate, ObjectPropertyDelta, call_mcp_object_tool,
-        read_mcp_object_document,
-    },
+    mcp_object_tools::{ObjectBaseTemplate, read_mcp_object_document},
 };
 
 #[path = "object_editor_ability.rs"]
@@ -58,6 +45,23 @@ mod constants_lowering;
 mod tech_fields;
 #[path = "object_editor_tech_lowering.rs"]
 mod tech_lowering;
+
+// #823/#824/#826/#828 p2 object-data editors: each lives in its own field-set module and
+// lowers through the shared generic #829 valve in `lower`. Mounted here so `super` resolves to
+// `object_editor` (matching the #818 unit split) and the field modules can reach `unit_fields`
+// (canonical `WC3_TARGET_FLAGS`), `validation` (typed error), and `lower` (parse helpers).
+#[path = "object_editor_buff_fields.rs"]
+mod buff_fields;
+#[path = "object_editor_interface_fields.rs"]
+mod interface_fields;
+#[path = "object_editor_lower.rs"]
+pub mod lower;
+#[path = "object_editor_p2_lowering.rs"]
+mod p2_lowering;
+#[path = "object_editor_scatter_fields.rs"]
+mod scatter_fields;
+#[path = "object_editor_upgrade_fields.rs"]
+mod upgrade_fields;
 
 // #1466: data model + version constants live in `document`; validation/property/lowering helpers
 // live in `validation`. Re-export the data model so every existing `object_editor::ObjectEditor*`
@@ -113,6 +117,35 @@ pub use tech_lowering::{
     ObjectEditorLoweredTechDocument, ObjectEditorLoweredTechToml, ObjectEditorTechReadback,
     lower_tech_from_document, lower_tech_from_document_path, read_lowered_tech_toml,
     verify_lowered_tech_toml, write_lowered_tech_toml,
+};
+
+// Re-export the p2 editors' canonical constant sets (the single source of truth shared with
+// persist-time validation), lowered document types, and public lowering entry points.
+pub use buff_fields::{
+    BUFF_AURA_RADIUS_MAX, BUFF_DURATION_SECS_MAX, BuffRecord, ObjectEditorLoweredBuffDocument,
+    WC3_BUFF_DURATION_SEMANTICS, WC3_BUFF_POLARITIES, WC3_BUFF_PROPERTY_KEYS, WC3_BUFF_STACK_RULES,
+};
+pub use interface_fields::{
+    CommandCardCell, INTERFACE_CMD_PREFIX, INTERFACE_COLOR_PREFIX, INTERFACE_ICON_PREFIX,
+    INTERFACE_SCALAR_PROPERTY_KEYS, INTERFACE_STRING_PREFIX, InterfaceRecord,
+    MESSAGE_DURATION_SECS_MAX, MESSAGE_FONT_PCT_MAX, MESSAGE_FONT_PCT_MIN,
+    ObjectEditorLoweredInterfaceDocument, parse_cell, validate_hex_color,
+};
+pub use p2_lowering::{
+    lower_buff_from_document_path, lower_interface_from_document_path,
+    lower_scatter_from_document_path, lower_upgrade_from_document_path, read_lowered_buff_toml,
+    read_lowered_interface_toml, read_lowered_scatter_toml, read_lowered_upgrade_toml,
+    write_lowered_buff_toml, write_lowered_interface_toml, write_lowered_scatter_toml,
+    write_lowered_upgrade_toml,
+};
+pub use scatter_fields::{
+    DESTRUCTIBLE_HP_MAX, DOODAD_SCALE_MILLI_MAX, DOODAD_VARIATIONS_MAX, DestructibleTypeRecord,
+    DoodadTypeRecord, ObjectEditorLoweredScatterDocument, WC3_DESTRUCTIBLE_ARMOR_TYPES,
+    WC3_DESTRUCTIBLE_KINDS, WC3_DESTRUCTIBLE_PROPERTY_KEYS, WC3_DOODAD_PROPERTY_KEYS,
+};
+pub use upgrade_fields::{
+    ObjectEditorLoweredUpgradeDocument, UPGRADE_COST_MAX, UPGRADE_LEVEL_COUNT_MAX,
+    UPGRADE_RESEARCH_SECS_MAX, UpgradeRecord, WC3_UPGRADE_EFFECT_KINDS, WC3_UPGRADE_PROPERTY_KEYS,
 };
 
 pub fn issue732_base_document() -> EditorDocument {
@@ -314,149 +347,16 @@ pub fn read_lowered_unit_toml(
     })
 }
 
-pub fn revert_unit_from_toml(
-    document_path: impl AsRef<Path>,
-    ledger_path: impl AsRef<Path>,
-    ledger_id: &str,
-    request_id: &str,
-    requested_by: &str,
-    canonical_toml: &str,
-    expected_fingerprint: &str,
-) -> Result<crate::mcp_object_tools::McpObjectToolCallOutput, EngineError> {
-    let lowered = verify_lowered_unit_toml(canonical_toml, expected_fingerprint)?;
-    let mut upsert_properties = BTreeMap::new();
-    upsert_properties.insert(
-        "stats.hit_points".to_string(),
-        lowered.unit.hit_points.to_string(),
-    );
-    upsert_properties.insert(
-        "stats.move_speed".to_string(),
-        lowered.unit.move_speed.to_string(),
-    );
-    upsert_properties.insert("art.model".to_string(), lowered.unit.model.clone());
-    let mut remove_properties = Vec::new();
-    if lowered.unit.abilities.is_empty() {
-        remove_properties.push("abilities.normal".to_string());
-    } else {
-        upsert_properties.insert(
-            "abilities.normal".to_string(),
-            lowered.unit.abilities.join(","),
-        );
-    }
-    call_mcp_object_tool(
-        APPLY_OBJECT_DELTA_TOOL,
-        json!({
-            "document_path": document_path.as_ref(),
-            "ledger_path": ledger_path.as_ref(),
-            "ledger_id": ledger_id,
-            "request_id": request_id,
-            "requested_by": requested_by,
-            "initial_document": null,
-            "object_id": lowered.unit.object_id,
-            "delta": ObjectPropertyDelta {
-                set_kind: None,
-                upsert_properties,
-                remove_properties,
-            }
-        }),
-    )
-}
-
-pub fn load_lowered_unit_toml_into_sim(
-    canonical_toml: &str,
-    expected_fingerprint: &str,
-    runtime_vault_dir: impl AsRef<Path>,
-) -> Result<ObjectEditorSimReadback, EngineError> {
-    let lowered = verify_lowered_unit_toml(canonical_toml, expected_fingerprint)?;
-    let runtime_vault_dir = runtime_vault_dir.as_ref();
-    let db = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(runtime_vault_dir))
-        .map_err(|error| object_editor_error("runtime.db", error.to_string()))?;
-    let store = EngineCalyxContentStore::new(db);
-    let move_speed_fp = Fixed::from_i32(lowered.unit.move_speed as i32).raw();
-    let content = store
-        .put_content(&EngineContentRecord {
-            kind: EngineContentKind::Unit,
-            id: lowered.unit.object_id.clone(),
-            display_name: lowered.unit.display_name.clone(),
-            payload: json!({
-                "unit_id": lowered.unit.object_id,
-                "rawcode": lowered.unit.rawcode,
-                "hit_points": lowered.unit.hit_points,
-                "move_speed": lowered.unit.move_speed,
-                "move_speed_fp": move_speed_fp,
-                "model": lowered.unit.model,
-                "abilities": lowered.unit.abilities,
-            }),
-            source: EngineContentSource {
-                path: format!("object-editor://lowered-unit/{}", lowered.unit.object_id),
-                author: lowered.provenance.lowering_version.clone(),
-                source_hash: expected_fingerprint.to_string(),
-            },
-            anchors: Vec::new(),
-        })
-        .map_err(|error| object_editor_error("runtime.content", error.to_string()))?;
-    let package = EngineLoweringValve::lower_content_for_sim(&content)
-        .map_err(|error| object_editor_error("runtime.lower", error.to_string()))?;
-    let lowered_readback = EngineLoweringValve::verify_lowered_package(&package)
-        .map_err(|error| object_editor_error("runtime.verify", error.to_string()))?;
-    let mut sim = FixedTickSim::<4>::new(SimConfig::new(64)?, 732)?;
-    let body = sim.spawn_body(
-        FixedVec3::ZERO,
-        FixedVec3::new(
-            Fixed::from_i32(lowered.unit.move_speed as i32),
-            Fixed::ZERO,
-            Fixed::ZERO,
-        ),
-        FixedVec3::ZERO,
-    )?;
-    let body_state = sim.body_state(body).ok_or_else(|| {
-        object_editor_error("runtime.sim_body", "spawned unit body missing from sim")
-    })?;
-    Ok(ObjectEditorSimReadback {
-        runtime_vault_dir: runtime_vault_dir.display().to_string(),
-        unit_object_id: lowered.unit.object_id,
-        move_speed: lowered.unit.move_speed,
-        move_speed_fp,
-        abilities: lowered.unit.abilities,
-        content_cx_id: content.cx_id,
-        content_input_sha256: content.input_sha256,
-        lowered_package: package,
-        lowered_readback,
-        sim_body_id: body.index(),
-        sim_body_count: sim.body_count(),
-        sim_velocity_x_raw: body_state.velocity.x.raw(),
-        sim_state_hash: sim.state_hash(),
-    })
-}
-
-pub fn validate_unit_object_for_lowering(object: &EditorObject) -> ObjectEditorLiveValidation {
-    let mut fields = Vec::new();
-    push_required(
-        &mut fields,
-        "object.kind",
-        &object.kind,
-        object.kind == "Unit",
-    );
-    push_required_property(&mut fields, object, "object.rawcode");
-    push_required_property(&mut fields, object, "object.display_name");
-    push_u32_property(&mut fields, object, "stats.hit_points", 1, 1_000_000);
-    push_u32_property(
-        &mut fields,
-        object,
-        "stats.move_speed",
-        UNIT_MOVE_SPEED_MIN,
-        UNIT_MOVE_SPEED_MAX,
-    );
-    push_model_property(&mut fields, object, "art.model");
-    push_abilities_property(&mut fields, object, "abilities.normal");
-    let valid = fields.iter().all(|field| field.valid);
-    ObjectEditorLiveValidation {
-        object_id: object.id.clone(),
-        valid,
-        fields,
-    }
-}
+#[path = "object_editor_unit_runtime.rs"]
+mod unit_runtime;
+pub use unit_runtime::{
+    load_lowered_unit_toml_into_sim, revert_unit_from_toml, validate_unit_object_for_lowering,
+};
 
 #[cfg(test)]
 #[path = "object_editor_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "object_editor_p2_fields_tests.rs"]
+mod p2_fields_tests;

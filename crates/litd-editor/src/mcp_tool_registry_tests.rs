@@ -14,8 +14,9 @@ fn callable_registry_matches_domain_catalog() {
     // + the #821/#822 object_game_data quartet (lower_item, read_lowered_item, lower_shop,
     // read_lowered_shop; -> 111) + the #825/#827 object_game_data quartet
     // (lower_tech_requirements, read_lowered_tech_requirements, lower_gameplay_constants,
-    // read_lowered_gameplay_constants; -> 115).
-    assert_eq!(registry.entries.len(), 115);
+    // read_lowered_gameplay_constants; -> 115) + the #823/#824/#826/#828 eight object_game_data
+    // #829-valve readback tools (four lower_*/read_lowered_* pairs; -> 123).
+    assert_eq!(registry.entries.len(), 123);
     assert!(registry.entry(PAINT_TILES_TOOL).is_ok());
     assert!(registry.entry(UNDO_TOOL).is_ok());
     assert!(registry.entry(READ_HARNESS_TOOL).is_ok());
@@ -43,10 +44,12 @@ fn callable_registry_matches_domain_catalog() {
     // read_object_data (5) + #818/#829 lower_unit + read_lowered_unit (2) + #819/#820 lower_ability,
     // read_lowered_ability, lower_hero, read_lowered_hero (4) + #821 lower_item + read_lowered_item
     // (2) + #822 lower_shop + read_lowered_shop (2) + #825/#827 lower/read_lowered
-    // tech_requirements + gameplay_constants (4) = 19.
+    // tech_requirements + gameplay_constants (4) + #823/#824/#826/#828 eight #829-valve readback
+    // tools (lower_buff/read_lowered_buff, lower_upgrade/..., lower_destructible_doodad/...,
+    // lower_game_interface/...) = 27.
     assert_eq!(
         registry.domain_counts().get("object_game_data").copied(),
-        Some(19)
+        Some(27)
     );
     assert_eq!(
         registry.domain_counts().get("editor_session").copied(),
