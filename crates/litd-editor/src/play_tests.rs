@@ -270,6 +270,41 @@ fn play_build_requires_a_unit() {
     }
 }
 
+#[test]
+fn issue1849_play_build_carries_full_catalog_past_previous_sixteen_cap() {
+    let document = many_unit_document(34);
+    let session = PlaySession::start(&document, PlayCameraRig::TopDown).unwrap();
+
+    assert_eq!(session.build.spawned_bodies.len(), 34);
+    assert_eq!(session.build.snapshot.bodies.len(), 34);
+    assert_eq!(session.build.presentation.instances.len(), 34);
+}
+
+#[test]
+fn issue1849_document_beyond_play_capacity_fails_loud_not_truncated() {
+    let document = many_unit_document(PLAY_SIM_MAX_BODIES + 1);
+    match PlaySession::start(&document, PlayCameraRig::TopDown) {
+        Err(EngineError::SimCapacityExceeded { capacity }) => {
+            assert_eq!(capacity, PLAY_SIM_MAX_BODIES);
+        }
+        other => panic!("expected SimCapacityExceeded, got {other:?}"),
+    }
+}
+
+/// A valid document with exactly `unit_count` Unit objects, all bound to the same
+/// real vault model product as the fixture knight.
+fn many_unit_document(unit_count: usize) -> EditorDocument {
+    let mut document = fixture_document();
+    let template = document.objects.get("unit_knight").unwrap().clone();
+    for index in 1..unit_count {
+        let mut object = template.clone();
+        object.id = format!("unit_clone_{index:05}");
+        object.transform.translation.x = index as f32;
+        document.upsert_object(object).unwrap();
+    }
+    document
+}
+
 fn fixture_document() -> EditorDocument {
     let mut document = EditorDocument::new("calyx://world/ashen-citadel", "calyx-rev-1").unwrap();
     document

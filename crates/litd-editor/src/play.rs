@@ -21,6 +21,11 @@ mod play_runtime;
 
 use play_runtime::{apply_runtime_snapshot_to_build, presentation_readback};
 
+/// Preview-sim body capacity for play builds (#1849). Heap-backed (#1295), so this
+/// generous bound costs one allocation; a document with more Unit-kind objects fails
+/// loud with `EngineError::SimCapacityExceeded` at spawn -- nothing is truncated.
+pub const PLAY_SIM_MAX_BODIES: usize = 4096;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PlaySessionState {
     Stopped,
@@ -156,7 +161,7 @@ impl PlaySession {
         velocity: FixedVec3,
         ticks: u64,
     ) -> Result<SimSnapshot, EngineError> {
-        let mut sim = self.build.snapshot.restore::<16>()?;
+        let mut sim = self.build.snapshot.restore::<PLAY_SIM_MAX_BODIES>()?;
         sim.set_body_velocity(body_id, velocity)?;
         sim.run_ticks(ticks)?;
         let snapshot = SimSnapshot::capture(&sim);
@@ -212,7 +217,7 @@ fn build_play_artifact_from_document(
     let camera_config = document.play_camera_config.clone();
     camera_config.validate()?;
     let source_fingerprint = stable_fingerprint(document)?;
-    let mut sim = FixedTickSim::<16>::new(SimConfig::new(64)?, 0x1141)?;
+    let mut sim = FixedTickSim::<PLAY_SIM_MAX_BODIES>::new(SimConfig::new(64)?, 0x1141)?;
     let mut styles = Vec::new();
     let mut bindings = Vec::new();
 

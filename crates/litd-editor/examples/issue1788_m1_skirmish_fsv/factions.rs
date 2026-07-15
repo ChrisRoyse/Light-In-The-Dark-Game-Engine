@@ -218,59 +218,6 @@ fn author_struct_row(
     Ok(id)
 }
 
-/// Author only the minimal unit types the runtime match needs (worker, core army unit, hall,
-/// barracks) so the packaged play-scene stays within the preview-sim body budget. The hall
-/// trains the worker + army unit; the barracks trains the army unit -- so the AI's build order
-/// forms a real wave. Ids match `author_faction` (same faction/suffix), so the census and the
-/// packaged match agree.
-pub fn author_runtime_faction(
-    document: &mut EditorDocument,
-    f: &FactionSpec,
-    rawcodes: &mut RawcodeGen,
-    unit_art: &AssetVaultRecord,
-    struct_art: &AssetVaultRecord,
-) -> Result<FactionIds, EngineError> {
-    let (units, structs, ..) = tables(f);
-    let mut ids = FactionIds::default();
-    for idx in [0usize, 1] {
-        ids.units.push(author_unit_row(
-            document,
-            f,
-            idx,
-            &units[idx],
-            rawcodes,
-            unit_art,
-        )?);
-    }
-    for sidx in [0usize, 2] {
-        ids.structures.push(author_struct_row(
-            document,
-            f,
-            &structs[sidx],
-            rawcodes,
-            struct_art,
-        )?);
-    }
-    ids.hall_id = struct_id(f, structs[0].0);
-    ids.barracks_id = struct_id(f, structs[2].0);
-    ids.army_id = unit_id(f, units[1].0);
-    // In the minimal runtime catalog only the worker + army unit exist, so retarget both
-    // structures' train lists at those ids (no dangling trainable references).
-    let worker = unit_id(f, units[0].0);
-    if let Some(hall) = document.objects.get_mut(&ids.hall_id) {
-        hall.properties.insert(
-            "runtime.trains".to_string(),
-            format!("{worker},{}", ids.army_id),
-        );
-    }
-    if let Some(barracks) = document.objects.get_mut(&ids.barracks_id) {
-        barracks
-            .properties
-            .insert("runtime.trains".to_string(), ids.army_id.clone());
-    }
-    Ok(ids)
-}
-
 /// Author one faction's full content into the document, binding art to real vault records.
 /// `unit_art`/`struct_art` are real mesh records; heroes carry the humanoid relative path.
 pub fn author_faction(

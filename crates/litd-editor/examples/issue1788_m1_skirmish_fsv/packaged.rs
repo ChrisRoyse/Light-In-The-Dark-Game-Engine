@@ -1,8 +1,7 @@
 //! #1788 phase-1 packaged-catalog readback: read the SHIPPED `.litdgame` bytes back off disk and
-//! count exactly what per-faction records they carry. This is the honesty counterpart to the full
-//! authored census -- the census is validated through the editor valves but NOT shipped, while the
-//! packaged catalog here is the minimal runtime catalog actually inside the artifact, bounded by
-//! the FixedTickSim<16> packaging cap (issue #1849).
+//! count exactly what per-faction records they carry. With the #1849 packaging cap lifted, the
+//! shipped catalog IS the full authored unit/structure census -- `census_matches` proves the
+//! packaged counts equal the authored census counts, read back from the package bytes.
 
 use std::path::Path;
 
@@ -25,11 +24,11 @@ pub struct PackagedCatalog {
     pub ai_profiles: usize,
 }
 
-/// The exact minimal per-faction runtime catalog `build_runtime_document` ships (2 unit TYPES +
-/// 2 structure TYPES = 4 economy unit records, of which 2 are structures) + 3 placed starting
-/// units; the packaged config keeps exactly one authored AI profile.
-const PKG_ECONOMY_UNIT_RECORDS: usize = 4;
-const PKG_ECONOMY_STRUCTURE_RECORDS: usize = 2;
+/// The FULL per-faction catalog the package must ship (#1849 cap lifted): all 8 mobile unit
+/// TYPES + all 6 structure TYPES = 14 economy unit records (of which 6 are structures) + 3
+/// placed starting units; the packaged config keeps exactly one authored AI profile.
+const PKG_ECONOMY_UNIT_RECORDS: usize = 14;
+const PKG_ECONOMY_STRUCTURE_RECORDS: usize = 6;
 const PKG_PLACED_UNITS: usize = 3;
 const PKG_AI_PROFILES: usize = 1;
 
@@ -43,6 +42,16 @@ impl PackagedCatalog {
         faction_ok(&self.emberhold)
             && faction_ok(&self.veilspun)
             && self.ai_profiles == PKG_AI_PROFILES
+    }
+
+    /// census == packaged (#1849 DONE-WHEN): the unit/structure TYPE records read back from
+    /// the shipped bytes equal the authored per-faction census counts exactly.
+    pub fn census_matches(&self, census_units: usize, census_structures: usize) -> bool {
+        let faction_ok = |f: &FactionPackaged| {
+            f.economy_unit_records == census_units + census_structures
+                && f.economy_structure_records == census_structures
+        };
+        faction_ok(&self.emberhold) && faction_ok(&self.veilspun)
     }
 }
 

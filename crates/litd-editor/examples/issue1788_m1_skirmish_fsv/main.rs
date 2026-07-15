@@ -135,8 +135,9 @@ fn author_both_ai(
 }
 
 /// The FULL content document: both factions' entire authored record set + map + both AI
-/// profiles. Used for the census + cross-ref lowering + negative controls; NOT packaged (its
-/// >16 Unit objects exceed the packaged play-scene preview-sim budget).
+/// profiles. Used for the census + cross-ref lowering + negative controls AND packaged whole
+/// into the shipped .litdgame (#1849 lifted the preview-sim packaging cap, so the complete
+/// 34-Unit-object catalog packages without truncation).
 fn build_content_document(
     unit_art: &AssetVaultRecord,
     struct_art: &AssetVaultRecord,
@@ -162,36 +163,6 @@ fn build_content_document(
     author_both_ai(&mut document, &emberhold, &veilspun)?;
     document.validate()?;
     Ok((document, emberhold, veilspun))
-}
-
-/// The MINIMAL runtime document: the reduced unit catalog the melee actually trains (worker +
-/// army unit + hall + barracks per faction) + the same map + both AI profiles. Packaged into the
-/// shipped .litdgame and used for the skirmish runs (its Unit count stays within the play-scene
-/// preview-sim budget). Ids match the content document, so census and match agree.
-fn build_runtime_document(
-    unit_art: &AssetVaultRecord,
-    struct_art: &AssetVaultRecord,
-) -> Result<EditorDocument, Box<dyn std::error::Error>> {
-    let mut document = ashford::ashford_document()?;
-    let mut rawcodes = factions::RawcodeGen::new();
-    let emberhold = factions::author_runtime_faction(
-        &mut document,
-        &EMBERHOLD,
-        &mut rawcodes,
-        unit_art,
-        struct_art,
-    )?;
-    let veilspun = factions::author_runtime_faction(
-        &mut document,
-        &VEILSPUN,
-        &mut rawcodes,
-        unit_art,
-        struct_art,
-    )?;
-    ashford::author_runtime_and_map(&mut document, unit_art, struct_art)?;
-    author_both_ai(&mut document, &emberhold, &veilspun)?;
-    document.validate()?;
-    Ok(document)
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -277,9 +248,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let negatives_ok = census::negative_controls_pass(&tech_neg, &art_neg);
 
     // --- Package configuration A (Veilspun AI active) into the ONE shipped .litdgame. The
-    // packaged/playable document is the minimal runtime catalog (play-scene budget). ---
-    let runtime_doc = build_runtime_document(&unit_art, &struct_art)?;
-    let config_a = skirmish_variant(&runtime_doc, "ai_emberhold");
+    // packaged/playable document is the FULL authored content document (#1849 cap lifted). ---
+    let config_a = skirmish_variant(&content, "ai_emberhold");
     let request = QuickShareBuildRequest::new(
         SHARE_ID,
         "issue1788.fsv",
@@ -304,10 +274,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let load_fingerprint_matches = manifest_a.datasets_fingerprint == datasets_fingerprint;
 
     // --- Packaged catalog READBACK: read the shipped .litdgame bytes off disk and count the
-    // per-faction records ACTUALLY inside it. This is the minimal 4-record-per-faction runtime
-    // catalog (the #1849 packaging cap), NOT the full authored census below. ---
+    // per-faction records ACTUALLY inside it. With the #1849 cap lifted this is the FULL
+    // authored catalog: census == packaged, proven from the shipped bytes. ---
     let packaged = read_packaged_catalog(&package_path, &manifest_a)?;
     let packaged_ok = packaged.matches_expected();
+    let census_matches_packaged = census_ok
+        && packaged.census_matches(
+            factions::UNITS_PER_FACTION,
+            factions::STRUCTURES_PER_FACTION,
+        );
 
     // --- Skirmish A (packaged artifact): Veilspun AI (slot 1) vs passive Emberhold (slot 0). ---
     let outcome_a = run_skirmish(&manifest_a, 1, 0)?;
@@ -317,7 +292,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let replay_match = replay_a1 == replay_a2 && replay_a1 == outcome_a.final_hash;
 
     // --- Skirmish B (swap the computer-opponent knob): Emberhold AI (slot 0) vs passive Veilspun. ---
-    let config_b = skirmish_variant(&runtime_doc, "ai_veilspun");
+    let config_b = skirmish_variant(&content, "ai_veilspun");
     let manifest_b = lower_runtime_datasets(&config_b)?;
     let outcome_b = run_skirmish(&manifest_b, 0, 1)?;
 
@@ -335,6 +310,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         && ai_profiles_authored == 2
         && load_fingerprint_matches
         && packaged_ok
+        && census_matches_packaged
         && a_terminal
         && b_terminal
         && both_factions_win
@@ -345,18 +321,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "schema": "litd.editor.issue1788.m1_skirmish_phase1_fsv.v1",
         "issue": 1788, "parents": [1784, 1786, 1843],
         "verdict": if verdict { "GREEN" } else { "RED" },
-        "sufficiency_argument": "Two asymmetric factions + one 1v1 melee map + one authored AI profile per faction, all authored through the real EditorObject/object-data-valve APIs, persisted to the Calyx Aster store, and lowered cleanly through the census valves (unit/hero/ability/item/tech/upgrade census asserted; hero->ability and tech-prerequisite cross-refs validated; art refs bound to real vault content hashes). NOTE the honesty distinction: `census_authored` is the FULL authored record set (8 units/6 structures/2 heroes/6 abilities/2 items/5 tech/2 upgrades per faction) validated through the valves but NOT shipped; `packaged_catalog` is exactly what the shipped litd-m1-skirmish.litdgame carries, read back from the package bytes -- the minimal 4-record-per-faction runtime catalog (2 unit types + 2 structure types) + 3 placed starting units, because the FixedTickSim<16> packaging cap (issue #1849) bounds the packaged play scene. The packaged .litdgame is built through build_runtime_litdgame and litd-game load-validates it. The authored computer opponent plays each configuration to a terminal victory headlessly against an inert opponent; swapping which faction is the active computer opponent shows each faction's dataset drives the pipeline to a terminal result -- this proves pipeline LIVENESS + DETERMINISM on both faction datasets, NOT balance. Two executions replay to one state hash. Two typed negative controls (removed tech prerequisite, dangling art ref) fail loud.",
+        "sufficiency_argument": "Two asymmetric factions + one 1v1 melee map + one authored AI profile per faction, all authored through the real EditorObject/object-data-valve APIs, persisted to the Calyx Aster store, and lowered cleanly through the census valves (unit/hero/ability/item/tech/upgrade census asserted; hero->ability and tech-prerequisite cross-refs validated; art refs bound to real vault content hashes). With the #1849 packaging cap lifted, the shipped litd-m1-skirmish.litdgame is built through build_runtime_litdgame from the FULL content document: `packaged_catalog` is read back from the shipped package bytes and equals `census_authored` for every unit/structure TYPE record (8 mobile units + 6 structures = 14 economy records per faction, census_matches_packaged=true) plus 3 placed starting units per faction -- nothing is truncated and litd-game load-validates the package. The authored computer opponent plays each configuration to a terminal victory headlessly against an inert opponent; swapping which faction is the active computer opponent shows each faction's dataset drives the pipeline to a terminal result -- this proves pipeline LIVENESS + DETERMINISM on both faction datasets, NOT balance. Two executions replay to one state hash. Two typed negative controls (removed tech prerequisite, dangling art ref) fail loud.",
         "package_sha256": writeback.sha256,
         "datasets_fingerprint": datasets_fingerprint,
         "load_fingerprint_matches": load_fingerprint_matches,
-        "packaging_cap_ref": "#1849",
+        "census_matches_packaged": census_matches_packaged,
         "vault_art": {
             "unit_model": unit_art.relative_path, "unit_model_sha256": unit_art.sha256, "unit_preferred": unit_pref,
             "structure_model": struct_art.relative_path, "structure_model_sha256": struct_art.sha256, "structure_preferred": struct_pref,
         },
         "census_authored": {
-            "shipped": false,
-            "note": "Full authored record set, each lowered through its real editor valve (cross-refs validated). NOT the shipped catalog -- see packaged_catalog for what the .litdgame actually carries (#1849).",
+            "shipped": true,
+            "note": "Full authored record set, each lowered through its real editor valve (cross-refs validated). The unit/structure TYPE records are ALL shipped -- packaged_catalog reads them back from the .litdgame bytes and census_matches_packaged asserts equality (#1849 cap lifted).",
             "emberhold": census_ember, "veilspun": census_veil,
             "ai_profiles_authored": ai_profiles_authored,
             "map": { "tile_palette": tile_palette, "nav_cells": nav_cells, "start_to_start_path_len": path_len },
@@ -365,11 +341,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "packaged_catalog": {
             "shipped": true,
             "source": "read back from the litd-m1-skirmish.litdgame package bytes (runtime.economy for type records; re-verified lowered_match canonical bytes for placed units)",
-            "note": "The minimal runtime catalog actually inside the shipped .litdgame. economy_unit_records = trainable unit+structure TYPE records (2 mobile + 2 structure = 4); economy_structure_records = the structure subset (2); placed_starting_units = placed victory/vision units per owner slot (3). Bounded by the FixedTickSim<16> packaging cap (#1849).",
-            "packaging_cap_ref": "#1849",
+            "note": "The FULL authored catalog inside the shipped .litdgame (#1849 cap lifted). economy_unit_records = unit+structure TYPE records (8 mobile + 6 structure = 14 per faction); economy_structure_records = the structure subset (6); placed_starting_units = placed victory/vision units per owner slot (3).",
             "emberhold": packaged.emberhold, "veilspun": packaged.veilspun,
             "ai_profiles_packaged": packaged.ai_profiles,
             "counts_ok": packaged_ok,
+            "census_matches_packaged": census_matches_packaged,
         },
         "skirmish_a_veilspun_ai": {
             "computer_opponent": outcome_a.active_display,
@@ -390,7 +366,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let readback = run.write_report(&report)?;
     let report_sha_certutil = certutil_sha256(&readback.path);
     println!(
-        "ISSUE1788_M1_SKIRMISH_FSV verdict={} report={} report_sha256={} report_sha256_certutil={} package_sha256={} census_authored_ok={} packaged_catalog_ok={} packaged_per_faction=[econ_units={},econ_structs={},placed={}] packaged_ai_profiles={} skirmishA={}/{} tickA={:?} skirmishB={}/{} tickB={:?} replay_match={} negatives={}",
+        "ISSUE1788_M1_SKIRMISH_FSV verdict={} report={} report_sha256={} report_sha256_certutil={} package_sha256={} census_authored_ok={} packaged_catalog_ok={} census_matches_packaged={} packaged_per_faction=[econ_units={},econ_structs={},placed={}] packaged_ai_profiles={} skirmishA={}/{} tickA={:?} skirmishB={}/{} tickB={:?} replay_match={} negatives={}",
         if verdict { "GREEN" } else { "RED" },
         readback.path.display(),
         readback.sha256,
@@ -398,6 +374,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         writeback.sha256,
         census_ok,
         packaged_ok,
+        census_matches_packaged,
         packaged.emberhold.economy_unit_records,
         packaged.emberhold.economy_structure_records,
         packaged.emberhold.placed_starting_units,
