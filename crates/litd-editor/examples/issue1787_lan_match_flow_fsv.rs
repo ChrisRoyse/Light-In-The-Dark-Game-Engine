@@ -400,7 +400,7 @@ fn extract_timeline(text: &str, role_marker: &str) -> Vec<(u64, String)> {
 // The `author_1v1_melee` document builder lives in a sibling file textually included here (it
 // shares this module's imports + constants). Kept separate so each `.rs` stays under the
 // <500-line ratchet (#800 sec.6).
-include!("issue1787_lan_authoring.rs");
+include!("fixtures/issue1787_lan_authoring.rs");
 
 fn certutil_sha256(path: &Path) -> Option<String> {
     let output = Command::new("certutil")
