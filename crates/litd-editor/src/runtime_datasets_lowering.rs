@@ -128,6 +128,17 @@ fn owner_to_player_id(owner: &str) -> Result<u8, EngineError> {
 pub fn lower_runtime_datasets(
     document: &EditorDocument,
 ) -> Result<RuntimeDatasetsManifest, EngineError> {
+    lower_runtime_datasets_with_triggers(document, None)
+}
+
+/// #1851: lower the runtime datasets INCLUDING the authored ECA trigger graphs from the
+/// persisted trigger state. Trigger unit references resolve against the SAME object-id ->
+/// handle assignment the blueprint uses, so a trigger naming an unplaced unit fails loud
+/// here (never a dangling runtime reference).
+pub fn lower_runtime_datasets_with_triggers(
+    document: &EditorDocument,
+    trigger_state: Option<&crate::mcp_trigger_tools::McpTriggerRuntimeState>,
+) -> Result<RuntimeDatasetsManifest, EngineError> {
     let config = document
         .objects
         .values()
@@ -154,6 +165,9 @@ pub fn lower_runtime_datasets(
     let mut authored_units: Vec<AuthoredUnit> = Vec::new();
     let mut owners: Vec<u8> = Vec::new();
     let mut next_unit_handle: u32 = 1;
+    // #1851: authored object id -> runtime unit handle, for trigger unit references.
+    let mut unit_handles: std::collections::BTreeMap<String, u32> =
+        std::collections::BTreeMap::new();
 
     for object in &objects {
         match object.kind.as_str() {
@@ -165,6 +179,7 @@ pub fn lower_runtime_datasets(
                     &mut authored_units,
                     &mut owners,
                     &mut next_unit_handle,
+                    &mut unit_handles,
                 )?;
             }
             RESOURCE_NODE_KIND => nodes.push(lower_resource_node(object)?),
@@ -238,6 +253,35 @@ pub fn lower_runtime_datasets(
 
     let mut blueprint = MatchBlueprint::new("mini_melee", slots, player_count as u8);
     blueprint.author_condition(VictoryCondition::AllEnemyStructuresDestroyed);
+    // #1851: an authored custom-trigger victory (fired by the `fire_trigger` action).
+    // Both properties or neither -- a half-authored condition fails loud.
+    let victory_player = str_prop(config, "runtime.custom_victory_player");
+    let victory_trigger = str_prop(config, "runtime.custom_victory_trigger");
+    match (victory_player, victory_trigger) {
+        (Some(player), Some(_)) => {
+            let dense_owner = owner_to_player_id(player)?;
+            let dense = owners
+                .iter()
+                .position(|o| *o == dense_owner)
+                .ok_or_else(|| EngineError::GamePackageInvalidConfig {
+                    field: "litd_editor.runtime_datasets_lowering.custom_victory_player"
+                        .to_string(),
+                    reason: format!("player {player:?} owns no placed units"),
+                })?;
+            blueprint.author_condition(VictoryCondition::CustomTrigger {
+                player: dense as u8,
+                trigger: u32_prop(config, "runtime.custom_victory_trigger")?,
+            });
+        }
+        (None, None) => {}
+        _ => {
+            return lower_error(
+                "custom_victory",
+                "runtime.custom_victory_player and runtime.custom_victory_trigger \
+                 must be authored together",
+            );
+        }
+    }
     for authored in authored_units {
         blueprint.author_unit(authored);
     }
@@ -263,7 +307,25 @@ pub fn lower_runtime_datasets(
     // #1786: lower any authored AiProfile objects, remapping their owner to the dense slot.
     let ai_profiles = lower_ai_profiles(&objects, &owners)?;
 
-    RuntimeDatasetsManifest::assemble_with_ai(ruleset, lowered_match, constants, ai_profiles)
+    // #1851: lower the authored ECA trigger graphs (if a trigger state is supplied),
+    // resolving unit references against the handle map assigned above.
+    let triggers = trigger_state
+        .map(|state| {
+            crate::trigger_runtime_lowering::lower_trigger_graphs_for_runtime(
+                state,
+                tick_rate,
+                &unit_handles,
+            )
+        })
+        .transpose()?;
+
+    RuntimeDatasetsManifest::assemble_with_triggers(
+        ruleset,
+        lowered_match,
+        constants,
+        ai_profiles,
+        triggers,
+    )
 }
 
 fn lower_unit_object(
@@ -273,6 +335,7 @@ fn lower_unit_object(
     authored_units: &mut Vec<AuthoredUnit>,
     owners: &mut Vec<u8>,
     next_unit_handle: &mut u32,
+    unit_handles: &mut std::collections::BTreeMap<String, u32>,
 ) -> Result<(), EngineError> {
     let role = str_prop(object, "runtime.role").unwrap_or("soldier");
     let is_structure = role == "structure";
@@ -285,6 +348,7 @@ fn lower_unit_object(
         owners.push(owner_id);
         let handle = *next_unit_handle;
         *next_unit_handle += 1;
+        unit_handles.insert(object.id.clone(), handle);
         // Mobile units get a point-target move capability so orders can be issued through
         // groups (#851); structures get none.
         let capabilities = if is_structure {
@@ -400,7 +464,18 @@ pub fn build_runtime_litdgame(
     document: &EditorDocument,
     request: &QuickShareBuildRequest,
 ) -> Result<QuickSharePackage, EngineError> {
+    build_runtime_litdgame_with_triggers(document, request, None)
+}
+
+/// #1851: the packaging path for a runtime map WITH authored ECA triggers -- the same
+/// production quick-share build plus the trigger graph lowered from the persisted
+/// trigger state and bound into the datasets/envelope fingerprints.
+pub fn build_runtime_litdgame_with_triggers(
+    document: &EditorDocument,
+    request: &QuickShareBuildRequest,
+    trigger_state: Option<&crate::mcp_trigger_tools::McpTriggerRuntimeState>,
+) -> Result<QuickSharePackage, EngineError> {
     let base = build_quick_share_package(document, request)?;
-    let manifest = lower_runtime_datasets(document)?;
+    let manifest = lower_runtime_datasets_with_triggers(document, trigger_state)?;
     attach_runtime_datasets(base, manifest)
 }

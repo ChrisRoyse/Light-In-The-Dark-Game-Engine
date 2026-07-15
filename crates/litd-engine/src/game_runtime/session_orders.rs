@@ -63,6 +63,13 @@ pub enum SessionOrder {
     DestroyUnit { unit: u32 },
     /// Set the day/night position within the current day (#848 env order).
     SetTimeOfDay { tick_in_day: u64 },
+    /// Start a deterministic HUD countdown timer (#841/#1851). Timer ids are
+    /// assigned sequentially by the timer set, so identical order streams produce
+    /// identical ids. Expiries feed the trigger evaluator's event stream.
+    StartTimer { one_shot: bool, period_ticks: u64 },
+    /// Fire a victory custom-condition trigger (#838/#1851), then re-evaluate
+    /// victory. The `fire_trigger` trigger action dispatches this internally.
+    FireTrigger { trigger: u32 },
     /// Advance the whole runtime one deterministic tick.
     Tick,
 }
@@ -170,6 +177,21 @@ impl MatchRuntimeSession {
                     },
                 )?;
             }
+            SessionOrder::StartTimer {
+                one_shot,
+                period_ticks,
+            } => {
+                let kind = if *one_shot {
+                    super::super::hud::TimerKind::OneShot
+                } else {
+                    super::super::hud::TimerKind::Periodic
+                };
+                let now = self.hud.tick();
+                self.hud.timers.start_timer(kind, *period_ticks, now)?;
+            }
+            SessionOrder::FireTrigger { trigger } => {
+                self.match_state.fire_trigger(*trigger)?;
+            }
             SessionOrder::Tick => {
                 self.tick_all()?;
             }
@@ -187,6 +209,10 @@ impl MatchRuntimeSession {
             .applied_tick
             .checked_add(1)
             .ok_or(GameRuntimeError::Sim(crate::EngineError::SimTickOverflow))?;
+        // #1851: the ECA trigger evaluator runs AFTER the subsystems advance (so it
+        // observes this tick's timer expiries and unit deaths) and BEFORE the macro-AI
+        // and fog recompute, a fixed position in the deterministic tick order.
+        self.trigger_step()?;
         // #1786: the macro-AI acts as a deterministic order-source AFTER the subsystems
         // advance (so it observes fresh state) and BEFORE fog recompute (so its field
         // moves are reflected in vision this tick).

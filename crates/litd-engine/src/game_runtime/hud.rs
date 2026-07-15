@@ -31,7 +31,7 @@ pub use boards::{BoardSet, Leaderboard, LeaderboardRow, Multiboard, MultiboardCe
 pub use dialogs::{ButtonId, Dialog, DialogButton, DialogClickRecord, DialogId, DialogSet};
 pub use floating_text::{FloatingText, FloatingTextId, FloatingTextSet};
 pub use quests::{FlagId, QuestId, QuestLog, QuestNotification, QuestProgress};
-pub use timers::{Timer, TimerId, TimerKind, TimerSet, TimerWindow};
+pub use timers::{Timer, TimerFired, TimerId, TimerKind, TimerSet, TimerWindow};
 
 /// A player slot (WC3 supports up to 24 players; a `u64` visibility mask covers
 /// up to 64 slots deterministically with no allocation or map-iteration order).
@@ -176,6 +176,12 @@ pub struct HudStepReport {
 pub struct GameHudWorld {
     tick: u64,
     orders: Vec<HudOrder>,
+    /// The timer expiries produced by the MOST RECENT [`Self::step`]. #1851: this is
+    /// the event stream the session trigger evaluator consumes -- previously the
+    /// `TimerFired` records were counted then DISCARDED, which is why no
+    /// `countdown_timer_expires` trigger could ever fire. Derived per-tick state
+    /// (a pure function of the hashed timers), so it is not itself hashed.
+    last_fired: Vec<timers::TimerFired>,
     pub quests: QuestLog,
     pub boards: BoardSet,
     pub timers: TimerSet,
@@ -194,6 +200,12 @@ impl GameHudWorld {
 
     pub fn pending_orders(&self) -> usize {
         self.orders.len()
+    }
+
+    /// The timer expiries produced by the most recent step, in deterministic
+    /// (insertion, tick) order -- the #1851 countdown-timer event stream.
+    pub fn fired_this_tick(&self) -> &[timers::TimerFired] {
+        &self.last_fired
     }
 
     /// Schedule a HUD order. Fails loud if the order is not strictly in the future
@@ -221,7 +233,10 @@ impl GameHudWorld {
             .ok_or(EngineError::SimTickOverflow)?;
         let orders_applied = self.apply_orders_for(execute_tick)?;
         self.tick = execute_tick;
-        let timers_fired = self.timers.advance_to(execute_tick)?.len();
+        // #1851: RETAIN the fired records for the trigger evaluator (they used to be
+        // counted and dropped here, orphaning every countdown_timer_expires trigger).
+        self.last_fired = self.timers.advance_to(execute_tick)?;
+        let timers_fired = self.last_fired.len();
         let floating_text_expired = self.floating.advance_to(execute_tick);
         Ok(HudStepReport {
             tick: self.tick,

@@ -56,6 +56,10 @@ pub use session_save::{SESSION_SAVE_SCHEMA, SessionSave};
 mod session_ai;
 pub use session_ai::{AiDirector, AiTimelineEvent};
 
+#[path = "session_triggers.rs"]
+mod session_triggers;
+pub use session_triggers::{TriggerFiring, TriggerRuntime};
+
 /// A field unit that contributes vision to the fog map. Owner + integer cell; moving it
 /// (via [`SessionOrder::MoveFieldUnit`]) is what makes fog update as units move. Seeded
 /// from the match blueprint's non-structure units.
@@ -88,6 +92,7 @@ pub struct MatchRuntimeSession {
     kv: CampaignKvStore,
     field_units: Vec<FieldUnit>,
     ai: AiDirector,
+    triggers: TriggerRuntime,
     order_log: Vec<SessionOrder>,
     applied_tick: u64,
 }
@@ -146,6 +151,8 @@ impl MatchRuntimeSession {
             &manifest.economy,
             &constants,
         )?;
+        // #1851: the ECA trigger evaluator state, seeded from the lowered graph.
+        let triggers = TriggerRuntime::new(manifest.triggers.as_ref());
         let mut session = Self {
             datasets_fingerprint: manifest.datasets_fingerprint.clone(),
             constants,
@@ -157,6 +164,7 @@ impl MatchRuntimeSession {
             kv,
             field_units,
             ai,
+            triggers,
             order_log: Vec::new(),
             applied_tick: 0,
         };
@@ -240,6 +248,8 @@ impl MatchRuntimeSession {
         // #1786: fold the macro-AI executor cursors -- severing this is a determinism hole
         // the mutation-falsifiable test detects.
         self.ai.fold_hash(&mut hasher);
+        // #1851: fold the trigger variable store / latches / fire counts -- same rule.
+        self.triggers.fold_hash(&mut hasher);
         hasher.finish()
     }
 
