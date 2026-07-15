@@ -25,7 +25,7 @@ use litd_editor::{
 use litd_engine::fsv_artifacts::begin_issue_run;
 use serde_json::{Value, json};
 
-#[path = "editor_issue820_hero_verify.rs"]
+#[path = "fixtures/editor_issue820_hero_verify.rs"]
 mod verify_support;
 use verify_support::verify;
 
