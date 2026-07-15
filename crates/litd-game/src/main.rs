@@ -1,6 +1,14 @@
 //! `litd-game` — the game runner. Runs packaged `.litdgame` artifacts only
 //! through the LitD runtime.
 
+mod lan_bot;
+mod lan_cli;
+mod lan_error;
+mod lan_lobby;
+mod lan_lockstep;
+mod lan_protocol;
+mod lan_run;
+mod lan_transport;
 mod runtime_audio;
 mod runtime_host;
 mod runtime_host_module;
@@ -35,6 +43,21 @@ static GLOBAL: litd_engine::frame_alloc::CountingAllocator =
 
 fn main() {
     litd_engine::init_logging();
+    // #1787: a `--lan-*` invocation routes into the headless LAN match flow (no window / GPU)
+    // before the normal packaged-runtime path. Fail loud typed on any LAN error.
+    let raw_args: Vec<String> = env::args().skip(1).collect();
+    if lan_cli::is_lan_invocation(&raw_args) {
+        if let Err(error) = lan_cli::run_lan(&raw_args) {
+            tracing::error!(
+                error = %error,
+                code = error.code(),
+                "LitD LAN match flow failed closed"
+            );
+            eprintln!("litd-game LAN error [{}]: {error}", error.code());
+            process::exit(1);
+        }
+        return;
+    }
     match run_from_env() {
         Ok(RunnerOutcome::Validated(report)) => print_validated_report(&report),
         Ok(RunnerOutcome::Ran(report)) => print_runtime_report(&report),
