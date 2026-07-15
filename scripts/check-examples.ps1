@@ -50,6 +50,10 @@ foreach ($pkg in $examplePackages) {
     $exampleFiles = @(Get-ChildItem -LiteralPath $exDir -Filter *.rs -File -ErrorAction SilentlyContinue)
     $count = $exampleFiles.Count
 
+    # Path-included support modules live under examples/fixtures/ (or multi-file
+    # example subdirs). Get-ChildItem -File (non-recursive) only audits top-level
+    # entry-point .rs files, so shared helpers are not false-flagged as ungated
+    # example targets (#1864).
     # Coverage lint (#1497): every example file MUST be declared as an [[example]] block that is
     # gated behind the `fsv` feature. With autoexamples=false a file without a block is an
     # invisible target (never compiled, silently rots); a block without required-features=["fsv"]

@@ -24,7 +24,7 @@ use litd_engine::{
 };
 use serde_json::{Value, json};
 
-#[path = "world_scenery_panel_fixture.rs"]
+#[path = "fixtures/world_scenery_panel_fixture.rs"]
 mod panel;
 
 const PANEL_LENSES: usize = 12;
