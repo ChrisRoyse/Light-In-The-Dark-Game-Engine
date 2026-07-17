@@ -22,7 +22,6 @@ use serde::{Deserialize, Serialize};
 use crate::EngineError;
 
 use super::blueprint::MatchBlueprint;
-use super::groups::OrderTargetKind;
 
 pub const LITD_TRIGGER_GRAPH_SCHEMA: &str = "litd.game.trigger_graph.v1";
 
@@ -130,21 +129,12 @@ pub enum TriggerCondition {
     },
 }
 
-/// A runtime trigger action (the THEN). Unit-affecting actions dispatch as typed
-/// [`super::SessionOrder`]s inside the deterministic tick (#85 lockstep).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum TriggerAction {
-    /// Destroy the blueprint unit (WC3 `KillUnit` -> `SessionOrder::DestroyUnit`).
-    KillUnit { unit: u32 },
-    /// Teleport the field unit to a cell (`SessionOrder::MoveFieldUnit`).
-    MoveUnit { unit: u32, cell_x: i32, cell_z: i32 },
-    /// Issue a point-target move order (`SessionOrder::IssueMove`).
-    OrderUnitMove { unit: u32, cell_x: i32, cell_z: i32 },
-    /// Assign a typed value to a declared variable (type-checked at lowering).
-    SetVariable { name: String, value: TriggerValue },
-    /// Fire a victory custom-condition trigger (#838 `VictoryCondition::CustomTrigger`).
-    FireTrigger { trigger: u32 },
-}
+// #1855: the trigger ACTION vocabulary grew past the #1851 unit-affecting set to the
+// WC3-parity runtime-effect set, so it lives in its own file to keep this one modular.
+#[path = "trigger_actions.rs"]
+mod trigger_actions;
+pub use trigger_actions::TriggerAction;
+use trigger_actions::validate_action_against_blueprint;
 
 /// One lowered trigger: organization flags + typed ECA nodes, evaluated in the
 /// authored node order.
@@ -392,40 +382,7 @@ pub fn validate_trigger_graph_against_blueprint(
             }
         }
         for action in &trigger.actions {
-            match action {
-                TriggerAction::KillUnit { unit } => {
-                    require(id, *unit, "kill_unit action")?;
-                }
-                TriggerAction::MoveUnit { unit, .. } => {
-                    let authored = require(id, *unit, "move_unit action")?;
-                    if authored.is_structure {
-                        return graph_error(
-                            id,
-                            format!("move_unit targets structure {unit} (not a field unit)"),
-                        );
-                    }
-                }
-                TriggerAction::OrderUnitMove { unit, .. } => {
-                    let authored = require(id, *unit, "order_unit action")?;
-                    if authored.is_structure {
-                        return graph_error(
-                            id,
-                            format!("order_unit targets structure {unit} (not a field unit)"),
-                        );
-                    }
-                    if !authored
-                        .capabilities
-                        .iter()
-                        .any(|c| c.target_kind == OrderTargetKind::Point)
-                    {
-                        return graph_error(
-                            id,
-                            format!("order_unit targets unit {unit} with no point-move ability"),
-                        );
-                    }
-                }
-                TriggerAction::SetVariable { .. } | TriggerAction::FireTrigger { .. } => {}
-            }
+            validate_action_against_blueprint(id, action, blueprint)?;
         }
     }
     Ok(())

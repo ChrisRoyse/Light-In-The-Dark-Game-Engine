@@ -183,6 +183,30 @@ impl VictoryState {
         }
     }
 
+    /// #1855/#838: force a player to Defeat (the trigger `defeat_player` action's
+    /// counterpart to `fire_trigger` victory). A no-op if already defeated; fails
+    /// loud on an unknown player. Returns the direct transition event (empty if no
+    /// change); the caller re-evaluates for melee cascades.
+    pub fn force_defeat(
+        &mut self,
+        player: PlayerId,
+        tick: u64,
+    ) -> Result<Vec<GameOverEvent>, EngineError> {
+        let slot = self
+            .results
+            .get_mut(usize::from(player))
+            .ok_or_else(|| victory_error("victory.player", format!("no player {player}")))?;
+        if matches!(*slot, PlayerResult::Defeat) {
+            return Ok(Vec::new());
+        }
+        *slot = PlayerResult::Defeat;
+        Ok(vec![GameOverEvent {
+            tick,
+            player,
+            result: PlayerResult::Defeat,
+        }])
+    }
+
     fn trigger_fired(&self, trigger: u32) -> bool {
         self.fired_triggers.binary_search(&trigger).is_ok()
     }
