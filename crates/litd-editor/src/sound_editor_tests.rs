@@ -275,5 +275,10 @@ fn real_record(
         .iter()
         .find(|record| record.relative_path == relative_path)
         .cloned()
-        .unwrap_or_else(|| panic!("missing real vault record {relative_path}"))
+        .unwrap_or_else(|| {
+            panic!(
+                "{}",
+                crate::asset_vault_fixture::missing_fixture(relative_path)
+            )
+        })
 }

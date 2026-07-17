@@ -11,6 +11,7 @@ use super::*;
 #[test]
 fn default_catalog_matches_real_local_vault_state() {
     let catalog = AssetVaultCatalog::load_default_cached().unwrap();
+    crate::asset_vault_fixture::require_full_vault(&catalog);
     let download_record_count = catalog.download_source_counts.values().sum::<usize>();
 
     assert!(catalog.record_count() >= 10_700);
@@ -87,6 +88,7 @@ fn default_catalog_matches_real_local_vault_state() {
 #[test]
 fn default_catalog_contains_real_kenney_audio_corpus() {
     let catalog = AssetVaultCatalog::load_default_cached().unwrap();
+    crate::asset_vault_fixture::require_full_vault(&catalog);
     let expected_paths = [
         "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg",
         "extracted/kenney/audio/interface-sounds/Audio/click_001.ogg",
@@ -100,7 +102,12 @@ fn default_catalog_contains_real_kenney_audio_corpus() {
             .records()
             .iter()
             .find(|record| record.relative_path == relative_path)
-            .unwrap_or_else(|| panic!("missing Kenney audio record {relative_path}"));
+            .unwrap_or_else(|| {
+                panic!(
+                    "{}",
+                    crate::asset_vault_fixture::missing_fixture(relative_path)
+                )
+            });
         assert_eq!(record.source, "kenney");
         assert_eq!(record.asset_type, "audio");
         assert_eq!(record.license, "CC0-1.0");
@@ -146,6 +153,7 @@ fn default_catalog_tests_use_verified_process_cache() {
 #[test]
 fn editor_palette_contains_real_kaykit_and_quaternius_files() {
     let catalog = AssetVaultCatalog::load_default_cached().unwrap();
+    crate::asset_vault_fixture::require_full_vault(&catalog);
     let palette = catalog.editor_palette_records(64);
 
     assert_eq!(palette.len(), 64);

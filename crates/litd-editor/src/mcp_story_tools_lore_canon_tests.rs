@@ -20,32 +20,34 @@ fn issue1052_lore_canon_search_checks_and_answers_from_real_state() {
     let query_ledger = root.join("query-ledger-aster");
     seed_lore(&state_path, &seed_ledger, &surface_ledger);
 
-    let output = call_mcp_story_tool(
-        QUERY_LORE_CANON_TOOL,
-        json!({
-            "state_path": state_path,
-            "semantic_vault_path": semantic_vault,
-            "query_ledger_path": query_ledger,
-            "state_id": "issue1052_lore_canon_state",
-            "semantic_index_id": "issue1052_lore_semantic_index",
-            "query_ledger_id": "issue1052_lore_query_ledger",
-            "request_id": "issue1052_lore_query",
-            "requested_by": "litd_editor_issue1052_test",
-            "queries": [
-                query("search_vhael", "semantic_search", "ember oath Vhael cinder astrolabe", 4, json!([])),
-                query("check_domain", "consistency_check", "Vhael domain and Sable Choir service", 5, json!([
-                    metadata_claim("claim_domain_supported", "deity_vhael", "domain", "ember_oaths"),
-                    metadata_claim("claim_domain_contradiction", "deity_vhael", "domain", "frost_silence"),
-                    link_claim("claim_service_supported", "cabal_sable_choir", "serves", "deity_vhael")
-                ])),
-                query("answer_choir", "grounded_answer", "Who does the Sable Choir serve in the Ashen Reach?", 5, json!([
-                    link_claim("claim_answer_ground", "cabal_sable_choir", "serves", "deity_vhael")
-                ])),
-                query("ood_question", "semantic_search", "zzznomatch qqqtoken nowhere", 3, json!([]))
-            ]
-        }),
-    )
-    .unwrap();
+    let output = crate::asset_vault_fixture::expect_calyx_substrate(
+        call_mcp_story_tool(
+            QUERY_LORE_CANON_TOOL,
+            json!({
+                "state_path": state_path,
+                "semantic_vault_path": semantic_vault,
+                "query_ledger_path": query_ledger,
+                "state_id": "issue1052_lore_canon_state",
+                "semantic_index_id": "issue1052_lore_semantic_index",
+                "query_ledger_id": "issue1052_lore_query_ledger",
+                "request_id": "issue1052_lore_query",
+                "requested_by": "litd_editor_issue1052_test",
+                "queries": [
+                    query("search_vhael", "semantic_search", "ember oath Vhael cinder astrolabe", 4, json!([])),
+                    query("check_domain", "consistency_check", "Vhael domain and Sable Choir service", 5, json!([
+                        metadata_claim("claim_domain_supported", "deity_vhael", "domain", "ember_oaths"),
+                        metadata_claim("claim_domain_contradiction", "deity_vhael", "domain", "frost_silence"),
+                        link_claim("claim_service_supported", "cabal_sable_choir", "serves", "deity_vhael")
+                    ])),
+                    query("answer_choir", "grounded_answer", "Who does the Sable Choir serve in the Ashen Reach?", 5, json!([
+                        link_claim("claim_answer_ground", "cabal_sable_choir", "serves", "deity_vhael")
+                    ])),
+                    query("ood_question", "semantic_search", "zzznomatch qqqtoken nowhere", 3, json!([]))
+                ]
+            }),
+        ),
+        "editor.mcp_story_tools.lore_canon",
+    );
     assert_eq!(output.tool_name, QUERY_LORE_CANON_TOOL);
 
     let ledger = read_lore_canon_query_ledger(&query_ledger).unwrap();

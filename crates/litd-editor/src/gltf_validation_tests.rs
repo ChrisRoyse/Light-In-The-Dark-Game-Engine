@@ -10,7 +10,17 @@ const MOUNTAINSIDE_GLTF: &str = "sources/polyhaven/models/mountainside/2k/mounta
 const CASTLE_WALL_GLB: &str = "extracted/kenney/game-kit/castle-kit/Models/GLB_format/wall.glb";
 
 fn vault_path(relative: &str) -> PathBuf {
-    litd_engine::asset_vault_root::local_asset_vault_path(relative).unwrap()
+    // #1825: the resolver returns a worktree-portable ABSOLUTE path but does not check
+    // existence (callers may create files there). These fixtures read a real base asset, so a
+    // missing file otherwise surfaced as a bare `os error 3`. Fail loud naming the fixture and
+    // the provisioning step instead.
+    let path = litd_engine::asset_vault_root::local_asset_vault_path(relative).unwrap();
+    assert!(
+        path.exists(),
+        "{}",
+        crate::asset_vault_fixture::missing_fixture(relative)
+    );
+    path
 }
 
 #[test]

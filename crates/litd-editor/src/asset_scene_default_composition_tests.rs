@@ -2,7 +2,10 @@ use super::*;
 
 #[test]
 fn default_editor_world_uses_real_stylized_nature_composition() {
-    let loaded = load_default_editor_world_asset_scene().unwrap();
+    let loaded = crate::asset_vault_fixture::expect_asset_vault(
+        load_default_editor_world_asset_scene(),
+        "editor.asset_scene.default_composition",
+    );
     let report = loaded.report;
 
     assert_eq!(

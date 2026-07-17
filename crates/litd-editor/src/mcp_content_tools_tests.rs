@@ -50,7 +50,13 @@ fn readback_is_serializable() {
         source_of_truth: "canonical engine content-panel Calyx vault".to_string(),
         request_id: "req-1".to_string(),
         requested_by: "editor.tester".to_string(),
-        vault_path: r"C:\code\GameEditor\Calyx\vaults\x".to_string(),
+        // #1825: derive from the single canonical-root constant instead of duplicating the
+        // hard-pinned literal (#779). No foreign hardcoded path in test code.
+        vault_path: std::path::Path::new(litd_engine::calyx_paths::GAMEEDITOR_CALYX_ROOT)
+            .join("vaults")
+            .join("x")
+            .display()
+            .to_string(),
         kind: litd_engine::calyx_content::EngineContentKind::Unit,
         id: "race.elf".to_string(),
         display_name: "Race Spec: Elf".to_string(),

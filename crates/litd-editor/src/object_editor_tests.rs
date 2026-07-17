@@ -89,12 +89,14 @@ fn issue732_duplicate_customize_lower_load_reject_collision_and_revert() {
         ]
     );
 
-    let sim = load_lowered_unit_toml_into_sim(
-        &edited.canonical_toml,
-        &edited.fingerprint,
-        &runtime_vault,
-    )
-    .unwrap();
+    let sim = crate::asset_vault_fixture::expect_calyx_substrate(
+        load_lowered_unit_toml_into_sim(
+            &edited.canonical_toml,
+            &edited.fingerprint,
+            &runtime_vault,
+        ),
+        "editor.object_editor.runtime.content",
+    );
     assert_eq!(sim.move_speed, 310);
     assert_eq!(sim.sim_velocity_x_raw, Fixed::from_i32(310).raw());
     assert!(

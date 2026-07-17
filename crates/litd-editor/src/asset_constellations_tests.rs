@@ -175,5 +175,5 @@ fn real_record_from(catalog: &AssetVaultCatalog, path: &str) -> AssetVaultRecord
         .iter()
         .find(|record| record.relative_path == path)
         .cloned()
-        .unwrap_or_else(|| panic!("missing real vault record {path}"))
+        .unwrap_or_else(|| panic!("{}", crate::asset_vault_fixture::missing_fixture(path)))
 }

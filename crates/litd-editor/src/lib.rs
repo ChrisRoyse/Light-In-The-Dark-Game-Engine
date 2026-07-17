@@ -37,6 +37,9 @@ pub mod editor_performance;
 pub mod editor_preferences;
 pub mod editor_state_store;
 pub mod fsv_support;
+// #1825: shared fail-loud provisioning diagnostics for the real-asset-vault fixture tests.
+#[cfg(test)]
+mod asset_vault_fixture;
 // Test-only canonical scratch-dir helper shared across the editor test suite (#1520).
 pub mod gltf_asset_import;
 pub mod gltf_validation;

@@ -414,8 +414,14 @@ mod tests {
     #[test]
     fn real_degenerate_obj_fails_loud_without_partial_build_mutation() {
         let catalog = AssetVaultCatalog::load_default_cached().unwrap();
-        let obj_record = super::super::sources::manifest_file_record(&catalog, DIRTY_OBJ).unwrap();
-        let mtl_record = super::super::sources::manifest_file_record(&catalog, DIRTY_MTL).unwrap();
+        let obj_record = crate::asset_vault_fixture::expect_asset_vault(
+            super::super::sources::manifest_file_record(&catalog, DIRTY_OBJ),
+            "editor.asset_scene.composition.obj",
+        );
+        let mtl_record = crate::asset_vault_fixture::expect_asset_vault(
+            super::super::sources::manifest_file_record(&catalog, DIRTY_MTL),
+            "editor.asset_scene.composition.mtl",
+        );
         let mut build = CompositionBuild::default();
         println!(
             "issue1302 obj_edge before path={} sha={} vertices={} indices={} primitives={}",
