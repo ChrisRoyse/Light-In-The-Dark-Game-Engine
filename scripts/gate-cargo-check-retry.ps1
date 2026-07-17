@@ -48,6 +48,17 @@
 
 Set-StrictMode -Version Latest
 
+# #1809: 5.1-safe native-command capture. On Windows PowerShell 5.1 `& cargo ... 2>&1 | Out-String`
+# under $ErrorActionPreference='Stop' throws a script-terminating NativeCommandError on the FIRST
+# stderr line (e.g. calyx-forge's benign "cuda feature not enabled" build-script warning) before
+# $LASTEXITCODE can be read. Invoke-GateNativeCommand relaxes EAP only around the native call and
+# flattens stderr ErrorRecords to raw text. Dot-sourced (functions only).
+$gateNativeHelper = Join-Path $PSScriptRoot "gate-native-command.ps1"
+if (-not (Test-Path -LiteralPath $gateNativeHelper -PathType Leaf)) {
+    throw "FORMAT_GATE_FAILED: helper not found: $gateNativeHelper"
+}
+. $gateNativeHelper
+
 function Test-CargoOutputHasCompileError {
     <#
       True IFF the captured cargo/rustc output carries a genuine compiler/cargo error
@@ -97,12 +108,6 @@ function Invoke-CargoCheckStepWithRetry {
         [int[]]$BackoffSeconds = @(5, 15)
     )
 
-    # We inspect $LASTEXITCODE ourselves. Under PowerShell 7.3+ a non-zero native exit can
-    # auto-throw when $ErrorActionPreference=Stop and this preference is $true, which would
-    # rob us of the chance to discriminate. Force manual handling (harmless on PS 5.1, which
-    # has no such preference).
-    $PSNativeCommandUseErrorActionPreference = $false
-
     $commandLine = "cargo " + ($CargoArgs -join " ")
     Write-Host "FORMAT_GATE_START step=$Name cwd=$WorkingDirectory command=$commandLine"
 
@@ -112,8 +117,11 @@ function Invoke-CargoCheckStepWithRetry {
 
         Push-Location -LiteralPath $WorkingDirectory
         try {
-            $out = & cargo @CargoArgs 2>&1 | Out-String
-            $code = $LASTEXITCODE
+            # #1809: capture via the 5.1-safe helper so a stderr line (build-script warning,
+            # lock-wait notice) never terminates the gate before we read the real exit code.
+            $result = Invoke-GateNativeCommand -FilePath "cargo" -ArgumentList $CargoArgs
+            $out = $result.Output
+            $code = $result.ExitCode
         } finally {
             Pop-Location
         }
