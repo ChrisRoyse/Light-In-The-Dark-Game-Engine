@@ -6,9 +6,10 @@ use calyx_core::{
     SlotVector,
 };
 use calyx_registry::{
-    CapabilitySignalKind, FastembedBgem3Lens, FastembedSparseLens, Lens, LensRuntime, LensSpec,
-    OnnxColbertFileSpec, OnnxColbertLens, OnnxFileSpec, OnnxLens, OnnxProviderPolicy, Registry,
-    RegistryLensSnapshot, VaultPanelState, load_vault_panel_state, signal_kind_from_spec,
+    CandleDevicePolicy, CandleLens, CapabilitySignalKind, FastembedBgem3Lens, FastembedQwen3Lens,
+    FastembedSparseLens, Lens, LensRuntime, LensSpec, OnnxColbertFileSpec, OnnxColbertLens,
+    OnnxFileSpec, OnnxLens, OnnxProviderPolicy, Registry, RegistryLensSnapshot, StaticLookupLens,
+    VaultPanelState, load_vault_panel_state, signal_kind_from_spec,
 };
 
 use crate::calyx_content::EngineCalyxContentError;
@@ -78,13 +79,17 @@ pub(crate) fn load_cpu_explicit_panel_state(
         // slot parked for the default GPU/no-fallback runtime may be admitted
         // here only after the explicit CPU lens actually loads.
         //
-        // Multi-embedder mandate (#1348 / #1479): a learned-encoder text family
-        // that is present in the source panel but cannot be surfaced by the
-        // CPU-explicit content panel must FAIL LOUD -- it must never be silently
-        // parked/omitted from the derived A37 roster. Dense/sparse/ColBERT/BGE-M3
-        // load through their explicit CPU runtimes below; any other learned text
-        // family (e.g. fastembed-qwen3, candle-local) is an unsupported surfacing
-        // and is reported here rather than dropped.
+        // Multi-embedder mandate (#1348 / #1479 / #1775): a learned-encoder text
+        // family present in the source panel but not surfaceable by the CPU-explicit
+        // content panel must FAIL LOUD -- never silently parked/omitted from the
+        // derived A37 roster. Every LOCALLY-runnable learned text family loads through
+        // its explicit CPU runtime below: dense-ONNX, fastembed-sparse, BGE-M3,
+        // ONNX-ColBERT, fastembed-qwen3 + candle-local (candle CPU) and static-lookup
+        // (mmap CPU). The families that stay fail-loud here are non-local or non-
+        // content-embedding: tei-http (remote endpoint), multimodal-adapter (external
+        // cross-modal subprocess bridge, no in-process CPU device policy) and
+        // fastembed-reranker (cross-encoder Dense(1) score, not a content vector).
+        // external-cmd is Unknown (not learned) and is parked above before here.
         let Some(runtime) = cpu_explicit_text_runtime(spec) else {
             return Err(measurement_failed(
                 "load_cpu_explicit_panel",
@@ -153,6 +158,15 @@ fn register_cpu_explicit_text_lens(
         }
         CpuExplicitTextRuntime::OnnxColbert => {
             register_cpu_explicit_onnx_colbert_lens(registry, snapshot, spec)
+        }
+        CpuExplicitTextRuntime::FastembedQwen3 => {
+            register_cpu_explicit_fastembed_qwen3_lens(registry, snapshot, spec)
+        }
+        CpuExplicitTextRuntime::CandleLocal => {
+            register_cpu_explicit_candle_local_lens(registry, snapshot, spec)
+        }
+        CpuExplicitTextRuntime::StaticLookup => {
+            register_cpu_explicit_static_lookup_lens(registry, snapshot, spec)
         }
     }
 }
@@ -270,6 +284,60 @@ fn register_cpu_explicit_onnx_colbert_lens(
     register_cpu_explicit_loaded_lens(registry, snapshot, spec, lens, "ONNX ColBERT")
 }
 
+fn register_cpu_explicit_fastembed_qwen3_lens(
+    registry: &mut Registry,
+    snapshot: &RegistryLensSnapshot,
+    spec: &LensSpec,
+) -> Result<(), EngineCalyxContentError> {
+    let lens =
+        FastembedQwen3Lens::from_lens_spec_with_policy(spec, CandleDevicePolicy::CpuExplicit)
+            .map_err(|error| {
+                measurement_failed(
+                    "load_cpu_explicit_lens",
+                    format!(
+                        "load CPU-explicit fastembed qwen3 lens {} failed: {}: {}",
+                        spec.name, error.code, error.message
+                    ),
+                )
+            })?;
+    register_cpu_explicit_loaded_lens(registry, snapshot, spec, lens, "fastembed qwen3")
+}
+
+fn register_cpu_explicit_candle_local_lens(
+    registry: &mut Registry,
+    snapshot: &RegistryLensSnapshot,
+    spec: &LensSpec,
+) -> Result<(), EngineCalyxContentError> {
+    let lens = CandleLens::from_lens_spec_with_policy(spec, CandleDevicePolicy::CpuExplicit)
+        .map_err(|error| {
+            measurement_failed(
+                "load_cpu_explicit_lens",
+                format!(
+                    "load CPU-explicit candle-local lens {} failed: {}: {}",
+                    spec.name, error.code, error.message
+                ),
+            )
+        })?;
+    register_cpu_explicit_loaded_lens(registry, snapshot, spec, lens, "candle-local")
+}
+
+fn register_cpu_explicit_static_lookup_lens(
+    registry: &mut Registry,
+    snapshot: &RegistryLensSnapshot,
+    spec: &LensSpec,
+) -> Result<(), EngineCalyxContentError> {
+    let lens = StaticLookupLens::from_lens_spec(spec).map_err(|error| {
+        measurement_failed(
+            "load_cpu_explicit_lens",
+            format!(
+                "load CPU-explicit static-lookup lens {} failed: {}: {}",
+                spec.name, error.code, error.message
+            ),
+        )
+    })?;
+    register_cpu_explicit_loaded_lens(registry, snapshot, spec, lens, "static-lookup")
+}
+
 fn register_cpu_explicit_loaded_lens<L>(
     registry: &mut Registry,
     snapshot: &RegistryLensSnapshot,
@@ -300,6 +368,9 @@ enum CpuExplicitTextRuntime {
     FastembedSparse,
     FastembedBgem3,
     OnnxColbert,
+    FastembedQwen3,
+    CandleLocal,
+    StaticLookup,
 }
 
 fn cpu_explicit_text_runtime(spec: &LensSpec) -> Option<CpuExplicitTextRuntime> {
@@ -314,6 +385,18 @@ fn cpu_explicit_text_runtime(spec: &LensSpec) -> Option<CpuExplicitTextRuntime> 
         ) => Some(CpuExplicitTextRuntime::FastembedBgem3),
         (SlotShape::Multi { .. }, LensRuntime::OnnxColbert { .. }) => {
             Some(CpuExplicitTextRuntime::OnnxColbert)
+        }
+        // #1775: the remaining locally-runnable learned text families. qwen3 and
+        // candle-local are dense candle encoders run on an explicit CPU device
+        // policy; static-lookup is a dense mmap embedding table (CPU by nature).
+        (SlotShape::Dense(_), LensRuntime::FastembedQwen3 { .. }) => {
+            Some(CpuExplicitTextRuntime::FastembedQwen3)
+        }
+        (SlotShape::Dense(_), LensRuntime::CandleLocal { .. }) => {
+            Some(CpuExplicitTextRuntime::CandleLocal)
+        }
+        (SlotShape::Dense(_), LensRuntime::StaticLookup { .. }) => {
+            Some(CpuExplicitTextRuntime::StaticLookup)
         }
         _ => None,
     }
