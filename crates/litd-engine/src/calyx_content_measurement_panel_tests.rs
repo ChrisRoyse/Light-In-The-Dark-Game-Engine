@@ -76,13 +76,14 @@ fn cpu_explicit_text_runtime_rejects_shape_runtime_mismatches() {
     );
 }
 
-/// Multi-embedder mandate (#1348 / #1479): a learned-encoder text family that
-/// the CPU-explicit content panel cannot surface (e.g. fastembed-qwen3) must be
-/// detectable as unsurfaceable so the loader fails loud instead of silently
-/// parking it. This proves the exact BEFORE (learned + no runtime = silent
-/// omission) vs AFTER (learned + no runtime = structured fail-loud) contract.
+/// Multi-embedder mandate (#1775): the CPU-explicit content panel now SURFACES
+/// every locally-runnable learned text family -- fastembed-qwen3 and candle-local
+/// (dense candle encoders on an explicit CPU device policy) and static-lookup (a
+/// dense mmap embedding table). Before #1775 these were learned-but-unsurfaceable
+/// and the loader failed loud; now they resolve to a concrete CPU runtime so the
+/// derived A37 roster includes them.
 #[test]
-fn learned_text_family_without_cpu_explicit_surfacing_is_flagged_not_dropped() {
+fn cpu_explicit_text_runtime_surfaces_local_learned_text_families() {
     let qwen3 = spec(
         SlotShape::Dense(1024),
         LensRuntime::FastembedQwen3 {
@@ -91,14 +92,14 @@ fn learned_text_family_without_cpu_explicit_surfacing_is_flagged_not_dropped() {
             dtype: "f32".to_string(),
         },
     );
-    // It IS a learned encoder (so it would pass the >=10 learned-lens counting
-    // path), yet it has NO CPU-explicit surfacing runtime -- the combination the
-    // loader now refuses loudly rather than parking.
     assert_eq!(
         signal_kind_from_spec(&qwen3),
         CapabilitySignalKind::LearnedEncoder
     );
-    assert_eq!(cpu_explicit_text_runtime(&qwen3), None);
+    assert_eq!(
+        cpu_explicit_text_runtime(&qwen3),
+        Some(CpuExplicitTextRuntime::FastembedQwen3)
+    );
 
     let candle = spec(
         SlotShape::Dense(768),
@@ -113,7 +114,75 @@ fn learned_text_family_without_cpu_explicit_surfacing_is_flagged_not_dropped() {
         signal_kind_from_spec(&candle),
         CapabilitySignalKind::LearnedEncoder
     );
-    assert_eq!(cpu_explicit_text_runtime(&candle), None);
+    assert_eq!(
+        cpu_explicit_text_runtime(&candle),
+        Some(CpuExplicitTextRuntime::CandleLocal)
+    );
+
+    let static_lookup = spec(
+        SlotShape::Dense(256),
+        LensRuntime::StaticLookup {
+            embeddings_file: PathBuf::from("model2vec.cxlkup"),
+            tokenizer: PathBuf::from("tokenizer.json"),
+            dim: 256,
+        },
+    );
+    assert_eq!(
+        signal_kind_from_spec(&static_lookup),
+        CapabilitySignalKind::LearnedEncoder
+    );
+    assert_eq!(
+        cpu_explicit_text_runtime(&static_lookup),
+        Some(CpuExplicitTextRuntime::StaticLookup)
+    );
+}
+
+/// The non-local / non-content-embedding learned text families stay unsurfaceable
+/// so the loader fails loud rather than silently parking them (#1775 decision):
+/// tei-http (remote endpoint), multimodal-adapter (external cross-modal subprocess
+/// bridge, no in-process CPU device policy) and fastembed-reranker (a cross-encoder
+/// that emits a Dense(1) relevance score, not a standalone content vector).
+#[test]
+fn non_local_learned_text_families_stay_unsurfaceable_and_fail_loud() {
+    let tei = spec(
+        SlotShape::Dense(1024),
+        LensRuntime::TeiHttp {
+            endpoint: "https://tei.internal/embed".to_string(),
+        },
+    );
+    assert_eq!(
+        signal_kind_from_spec(&tei),
+        CapabilitySignalKind::LearnedEncoder
+    );
+    assert_eq!(cpu_explicit_text_runtime(&tei), None);
+
+    let reranker = spec(
+        SlotShape::Dense(1),
+        LensRuntime::FastembedReranker {
+            model_id: "bge-reranker-base".to_string(),
+            files: files(),
+        },
+    );
+    assert_eq!(
+        signal_kind_from_spec(&reranker),
+        CapabilitySignalKind::LearnedEncoder
+    );
+    assert_eq!(cpu_explicit_text_runtime(&reranker), None);
+
+    let multimodal = spec(
+        SlotShape::Dense(512),
+        LensRuntime::MultimodalAdapter {
+            axis: "text".to_string(),
+            model_id: "jina-clip-v2".to_string(),
+            adapter_config: Some(PathBuf::from("adapter.json")),
+            files: files(),
+        },
+    );
+    assert_eq!(
+        signal_kind_from_spec(&multimodal),
+        CapabilitySignalKind::LearnedEncoder
+    );
+    assert_eq!(cpu_explicit_text_runtime(&multimodal), None);
 }
 
 #[test]
