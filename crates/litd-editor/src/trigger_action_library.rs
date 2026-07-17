@@ -95,6 +95,10 @@ const WAIT: &[TriggerActionParam] = &[SECONDS];
 const LOOP: &[TriggerActionParam] = &[COUNT, ACTION_LABEL];
 const BRANCH: &[TriggerActionParam] = &[CONDITION_RESULT, THEN_LABEL, ELSE_LABEL];
 const INT_MATH: &[TriggerActionParam] = &[LEFT_INT, RIGHT_INT, RESULT_VAR];
+/// #1851: the runtime victory-trigger index a `fire_trigger` action fires (#838
+/// `VictoryCondition::CustomTrigger`).
+const TRIGGER_INDEX: TriggerActionParam = param("trigger", TriggerActionParamType::Integer);
+const FIRE_TRIGGER: &[TriggerActionParam] = &[TRIGGER_INDEX];
 const STRING_CONCAT: &[TriggerActionParam] = &[LEFT_STRING, RIGHT_STRING, RESULT_VAR];
 
 pub const TRIGGER_ACTION_CATALOG: &[TriggerActionDefinition] = &[
@@ -139,6 +143,12 @@ pub const TRIGGER_ACTION_CATALOG: &[TriggerActionDefinition] = &[
         "Set string variable",
         TriggerActionCategory::State,
         SET_STRING,
+    ),
+    action(
+        "fire_trigger",
+        "Fire trigger (victory custom condition)",
+        TriggerActionCategory::Flow,
+        FIRE_TRIGGER,
     ),
     action(
         "wait_seconds",

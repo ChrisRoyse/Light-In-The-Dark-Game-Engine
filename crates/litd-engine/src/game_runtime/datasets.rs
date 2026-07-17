@@ -23,6 +23,7 @@ use super::ai_profile::LoweredAiProfile;
 use super::blueprint::LoweredMatch;
 use super::lowered::{LoweredEconomyRuleset, validate_ruleset, verify_lowered_economy_ron};
 use super::time_of_day::TimeOfDayConfig;
+use super::trigger_graph::{LoweredTriggerGraph, validate_trigger_graph_against_blueprint};
 
 pub const LITD_RUNTIME_DATASETS_SCHEMA: &str = "litd.game.runtime_datasets.v1";
 pub const LITD_RUNTIME_CONSTANTS_SCHEMA: &str = "litd.game.runtime_constants.v1";
@@ -175,6 +176,11 @@ pub struct RuntimeDatasetsManifest {
     /// fingerprint so a tampered/substituted profile is rejected at load.
     #[serde(default)]
     pub ai_profiles: Vec<LoweredAiProfile>,
+    /// #1851: the lowered ECA trigger graph the session evaluator executes. Additive
+    /// (`serde(default)` so a pre-#1851 package still deserializes); folded into the
+    /// binding fingerprint so a tampered/substituted trigger section is rejected at load.
+    #[serde(default)]
+    pub triggers: Option<LoweredTriggerGraph>,
     pub datasets_fingerprint: String,
 }
 
@@ -196,12 +202,24 @@ impl RuntimeDatasetsManifest {
         constants: LoweredRuntimeConstants,
         ai_profiles: Vec<LoweredAiProfile>,
     ) -> Result<Self, EngineError> {
+        Self::assemble_with_triggers(economy, lowered_match, constants, ai_profiles, None)
+    }
+
+    /// Assemble a manifest carrying the #1851 lowered ECA trigger graph.
+    pub fn assemble_with_triggers(
+        economy: LoweredEconomyRuleset,
+        lowered_match: LoweredMatch,
+        constants: LoweredRuntimeConstants,
+        ai_profiles: Vec<LoweredAiProfile>,
+        triggers: Option<LoweredTriggerGraph>,
+    ) -> Result<Self, EngineError> {
         let mut manifest = Self {
             schema: LITD_RUNTIME_DATASETS_SCHEMA.to_string(),
             economy,
             lowered_match,
             constants,
             ai_profiles,
+            triggers,
             datasets_fingerprint: String::new(),
         };
         manifest.datasets_fingerprint = manifest.compute_fingerprint();
@@ -219,6 +237,17 @@ impl RuntimeDatasetsManifest {
         hasher.update_u64_le(self.ai_profiles.len() as u64);
         for profile in &self.ai_profiles {
             hasher.update(profile.profile_fingerprint.as_bytes());
+        }
+        // #1851: fold the trigger dataset (presence tag + sub-fingerprint) so a
+        // substituted/stripped trigger section changes the binding fingerprint.
+        match &self.triggers {
+            None => {
+                hasher.update_u64_le(0);
+            }
+            Some(graph) => {
+                hasher.update_u64_le(1);
+                hasher.update(graph.graph_fingerprint.as_bytes());
+            }
         }
         format!("{:016x}", hasher.finish())
     }
@@ -261,6 +290,13 @@ pub fn validate_runtime_datasets(manifest: &RuntimeDatasetsManifest) -> Result<(
     // The "unsatisfiable build order / missing tech" case fails LOUD here, never silently.
     for profile in &manifest.ai_profiles {
         validate_ai_profile_against_datasets(manifest, profile)?;
+    }
+    // #1851 ECA trigger graph: structural + fingerprint + CROSS-DATASET unit-reference
+    // checks (a trigger naming a unit absent from the blueprint fails LOUD here).
+    if let Some(graph) = &manifest.triggers {
+        graph.validate()?;
+        let blueprint = manifest.lowered_match.verify()?;
+        validate_trigger_graph_against_blueprint(graph, &blueprint)?;
     }
     // Binding fingerprint: any swapped sub-dataset diverges here.
     let expected = manifest.compute_fingerprint();

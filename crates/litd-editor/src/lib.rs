@@ -118,6 +118,7 @@ pub mod trigger_editor;
 pub mod trigger_event_catalog;
 pub mod trigger_graph_ron_cache;
 pub mod trigger_organization_lowering;
+pub mod trigger_runtime_lowering;
 pub mod trigger_wasm_authoring;
 pub mod vfx_editor;
 pub mod vfx_library;

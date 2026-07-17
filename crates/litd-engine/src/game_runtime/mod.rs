@@ -51,6 +51,8 @@ pub mod world;
 pub mod ai_profile;
 pub mod datasets;
 pub mod session;
+// #1851: the lowered ECA trigger graph those datasets carry + its session evaluator.
+pub mod trigger_graph;
 
 // Match-structure core (#804): players/alliances (#836), groups/orders (#851),
 // victory/defeat (#838). Its order queue lives in `match_orders` to avoid a name
@@ -117,6 +119,12 @@ pub use players::{
 };
 pub use session::{
     FieldUnitView, MatchRuntimeSession, SessionOrder, SessionSave, SessionStepReport,
+    TriggerFiring, TriggerRuntime,
+};
+pub use trigger_graph::{
+    CompareOp, FlagOperand, IntOperand, LITD_TRIGGER_GRAPH_SCHEMA, LoweredTrigger,
+    LoweredTriggerGraph, TriggerAction, TriggerCondition, TriggerEvent, TriggerValue,
+    TriggerVarInit, lower_trigger_graph, validate_trigger_graph_against_blueprint,
 };
 pub use victory::{GameOverEvent, PlayerResult, StructureLedger, VictoryCondition, VictoryState};
 
