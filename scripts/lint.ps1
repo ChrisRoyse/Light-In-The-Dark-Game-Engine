@@ -39,9 +39,20 @@ Write-Host "== env-vars doc coverage =="
 # scripts/ (Calyx - GameEditor's own permanently-customized copy whose advisory/license gate
 # this repo owns, #1517). There is NO third case: a workspace with neither fails loud below,
 # never a silent skip.
+#
+# FsvFeatures (#1816): a curated feature combo the GameEditor workspace is ALSO clippy-checked
+# under, on top of the default-feature pass. The FSV example harnesses are `[[example]]` targets
+# gated behind `required-features = ["fsv"]` (and calyx_sidecar_fsv also needs "calyx-surface"),
+# and Cargo/Clippy exercise ONLY the default feature set - so `--all-targets` ALONE silently SKIPS
+# every `*_fsv.rs` example and lint debt accrues unseen (Cargo Book, "Feature combinations": tools
+# like Clippy run only default features). This one combo unlocks the entire fsv-gated target set
+# across all four litd crates. We deliberately do NOT use `--all-features` (it enables `cuda`,
+# which needs a CUDA toolkit) nor a full feature powerset; per cargo-hack / Microsoft Rust
+# engineering guidance, lint one curated combo that covers the targets, keeping gate runtime
+# bounded. Calyx defines no `fsv` feature, so it gets no extra pass ($null).
 $workspaces = @(
-    @{ Name = "GameEditor"; Root = $repoRoot;                     DenyConfig = $null },
-    @{ Name = "Calyx";      Root = (Join-Path $repoRoot "Calyx"); DenyConfig = (Join-Path $PSScriptRoot "calyx-deny.toml") }
+    @{ Name = "GameEditor"; Root = $repoRoot;                     DenyConfig = $null;                                        FsvFeatures = @("fsv", "calyx-surface") },
+    @{ Name = "Calyx";      Root = (Join-Path $repoRoot "Calyx"); DenyConfig = (Join-Path $PSScriptRoot "calyx-deny.toml"); FsvFeatures = $null }
 )
 
 if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
@@ -56,9 +67,29 @@ if (-not (Get-Command cargo-deny -ErrorAction SilentlyContinue)) {
     throw "LINT_GATE_FAILED: cargo-deny not found on PATH. Install with: cargo install --locked cargo-deny"
 }
 
-$clippyArgs = @("clippy", "--workspace", "--all-targets", "--locked")
-if ($Deny) {
-    $clippyArgs += @("--", "-D", "warnings")
+# Run one clippy pass over a workspace. $Features is a (possibly empty) feature list; empty
+# means the default-feature pass. Fails loud (never a silent skip) on any non-zero exit.
+function Invoke-ClippyPass {
+    param(
+        [Parameter(Mandatory)] [string]$WorkspaceName,
+        [string[]]$Features
+    )
+    $passArgs = @("clippy", "--workspace", "--all-targets", "--locked")
+    $label = "default features"
+    if ($Features) {
+        $passArgs += @("--features", ($Features -join ","))
+        $label = "--features $($Features -join ',')"
+    }
+    if ($Deny) {
+        $passArgs += @("--", "-D", "warnings")
+    }
+    Write-Host "== clippy: $WorkspaceName ($label) =="
+    # #1809: stream via the 5.1-safe helper -- clippy writes all progress/diagnostics to
+    # stderr, which would abort the gate under EAP=Stop on PS 5.1 before the exit code is read.
+    $clippyExit = Invoke-GateNativeStream -FilePath "cargo" -ArgumentList $passArgs
+    if ($clippyExit -ne 0) {
+        throw "LINT_GATE_FAILED: workspace=$WorkspaceName step=clippy features='$label' exit_code=$clippyExit"
+    }
 }
 
 foreach ($ws in $workspaces) {
@@ -67,12 +98,11 @@ foreach ($ws in $workspaces) {
     }
     Push-Location -LiteralPath $ws.Root
     try {
-        Write-Host "== clippy: $($ws.Name) =="
-        # #1809: stream via the 5.1-safe helper -- clippy writes all progress/diagnostics to
-        # stderr, which would abort the gate under EAP=Stop on PS 5.1 before the exit code is read.
-        $clippyExit = Invoke-GateNativeStream -FilePath "cargo" -ArgumentList $clippyArgs
-        if ($clippyExit -ne 0) {
-            throw "LINT_GATE_FAILED: workspace=$($ws.Name) step=clippy exit_code=$clippyExit"
+        # Default-feature clippy pass (all workspaces).
+        Invoke-ClippyPass -WorkspaceName $ws.Name -Features @()
+        # Curated feature-combo pass so the fsv-gated example targets are linted too (#1816).
+        if ($ws.FsvFeatures) {
+            Invoke-ClippyPass -WorkspaceName $ws.Name -Features $ws.FsvFeatures
         }
 
         # cargo-deny license policy (#1073) + advisories/bans. Every workspace is gated:
