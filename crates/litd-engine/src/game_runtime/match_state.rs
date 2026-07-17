@@ -229,6 +229,16 @@ impl MatchState {
         self.evaluate()
     }
 
+    /// #1855/#838: force a player to Defeat, then re-evaluate victory so a melee
+    /// win can cascade to the surviving participant. Fails loud on an unknown
+    /// player. The direct defeat event and any cascade events are logged + returned.
+    pub fn defeat_player(&mut self, player: PlayerId) -> Result<Vec<GameOverEvent>, EngineError> {
+        let mut events = self.victory.force_defeat(player, self.tick)?;
+        self.game_over_log.extend(events.iter().cloned());
+        events.extend(self.evaluate()?);
+        Ok(events)
+    }
+
     /// Destroy a structure/unit: mark dead, decrement its owner's structure
     /// count, purge it from selections/groups/order books, then re-evaluate
     /// victory (#838). This is what flips defeat/victory in melee.

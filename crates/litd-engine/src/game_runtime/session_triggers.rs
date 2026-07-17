@@ -375,6 +375,116 @@ impl MatchRuntimeSession {
             TriggerAction::FireTrigger { trigger } => {
                 plan.push(SessionOrder::FireTrigger { trigger: *trigger });
             }
+            // #1855: runtime-effect actions map 1:1 to their effect SessionOrder; the
+            // owning HUD/victory subsystem fails loud on invalid ids at dispatch.
+            TriggerAction::CreateQuest {
+                quest,
+                title,
+                description,
+                icon,
+                required,
+                required_flags,
+            } => {
+                plan.push(SessionOrder::QuestCreate {
+                    quest: *quest,
+                    title: title.clone(),
+                    description: description.clone(),
+                    icon: icon.clone(),
+                    required: *required,
+                    required_flags: required_flags.clone(),
+                });
+            }
+            TriggerAction::DiscoverQuest { quest } => {
+                plan.push(SessionOrder::QuestDiscover { quest: *quest });
+            }
+            TriggerAction::SatisfyQuestFlag { flag } => {
+                plan.push(SessionOrder::QuestSatisfyFlag { flag: *flag });
+            }
+            TriggerAction::CompleteQuest { quest } => {
+                plan.push(SessionOrder::QuestComplete { quest: *quest });
+            }
+            TriggerAction::FailQuest { quest } => {
+                plan.push(SessionOrder::QuestFail { quest: *quest });
+            }
+            TriggerAction::StartTimer {
+                one_shot,
+                period_ticks,
+            } => {
+                plan.push(SessionOrder::StartTimer {
+                    one_shot: *one_shot,
+                    period_ticks: *period_ticks,
+                });
+            }
+            TriggerAction::PauseTimer { timer } => {
+                plan.push(SessionOrder::PauseTimer { timer: *timer });
+            }
+            TriggerAction::ResumeTimer { timer } => {
+                plan.push(SessionOrder::ResumeTimer { timer: *timer });
+            }
+            TriggerAction::ShowDialog { dialog, players } => {
+                plan.push(SessionOrder::ShowDialog {
+                    dialog: *dialog,
+                    players: *players,
+                });
+            }
+            TriggerAction::HideDialog { dialog } => {
+                plan.push(SessionOrder::HideDialog { dialog: *dialog });
+            }
+            TriggerAction::SpawnFloatingText {
+                text,
+                position_mm,
+                color,
+                lifespan_ticks,
+            } => {
+                plan.push(SessionOrder::SpawnFloatingText {
+                    text: text.clone(),
+                    position_mm: *position_mm,
+                    // Rising damage-number drift; fade begins at half life.
+                    velocity_mm_per_tick: [0, 0, 40],
+                    color: *color,
+                    lifespan_ticks: *lifespan_ticks,
+                    fade_start_ticks: *lifespan_ticks / 2,
+                });
+            }
+            TriggerAction::DefeatPlayer { player } => {
+                plan.push(SessionOrder::DefeatPlayer { player: *player });
+            }
+            TriggerAction::SetTimeOfDay { tick_in_day } => {
+                plan.push(SessionOrder::SetTimeOfDay {
+                    tick_in_day: *tick_in_day,
+                });
+            }
+            // #1857: fog reveal/conceal.
+            TriggerAction::RevealRegion {
+                player,
+                min_x,
+                min_y,
+                max_x,
+                max_y,
+            } => {
+                plan.push(SessionOrder::RevealRegion {
+                    player: *player,
+                    min_x: *min_x,
+                    min_y: *min_y,
+                    max_x: *max_x,
+                    max_y: *max_y,
+                });
+            }
+            TriggerAction::ConcealRegion {
+                player,
+                min_x,
+                min_y,
+                max_x,
+                max_y,
+            } => {
+                plan.push(SessionOrder::ConcealRegion {
+                    player: *player,
+                    min_x: *min_x,
+                    min_y: *min_y,
+                    max_x: *max_x,
+                    max_y: *max_y,
+                });
+            }
         }
         Ok(())
     }

@@ -37,7 +37,7 @@ use super::datasets::{
     LoweredRuntimeConstants, RuntimeDatasetsManifest, validate_runtime_datasets,
 };
 use super::error::GameRuntimeError;
-use super::fog::{FogState, SharedVisionTable, VisionSource};
+use super::fog::{FogState, ModifierKind, SharedVisionTable, VisibilityModifier, VisionSource};
 use super::hud::GameHudWorld;
 use super::kv_store::CampaignKvStore;
 use super::match_state::MatchState;
@@ -59,6 +59,15 @@ pub use session_ai::{AiDirector, AiTimelineEvent};
 #[path = "session_triggers.rs"]
 mod session_triggers;
 pub use session_triggers::{TriggerFiring, TriggerRuntime};
+
+// #1855: dispatch helpers for the runtime-effect orders (quests/timers/dialogs/
+// floating text/victory-defeat) that need small typed construction.
+#[path = "session_effects.rs"]
+mod session_effects;
+
+// #1857: dispatch for the fog reveal/conceal orders (session-held modifier list).
+#[path = "session_fog_orders.rs"]
+mod session_fog_orders;
 
 /// A field unit that contributes vision to the fog map. Owner + integer cell; moving it
 /// (via [`SessionOrder::MoveFieldUnit`]) is what makes fog update as units move. Seeded
@@ -93,6 +102,10 @@ pub struct MatchRuntimeSession {
     field_units: Vec<FieldUnit>,
     ai: AiDirector,
     triggers: TriggerRuntime,
+    /// #1857: session-held fog reveal/conceal modifiers, kept sorted + unique so the
+    /// list is canonical regardless of insertion order. Passed to every fog
+    /// recompute and folded into `combined_state_hash`.
+    fog_modifiers: Vec<VisibilityModifier>,
     order_log: Vec<SessionOrder>,
     applied_tick: u64,
 }
@@ -165,6 +178,7 @@ impl MatchRuntimeSession {
             field_units,
             ai,
             triggers,
+            fog_modifiers: Vec::new(),
             order_log: Vec::new(),
             applied_tick: 0,
         };
@@ -250,6 +264,17 @@ impl MatchRuntimeSession {
         self.ai.fold_hash(&mut hasher);
         // #1851: fold the trigger variable store / latches / fire counts -- same rule.
         self.triggers.fold_hash(&mut hasher);
+        // #1857: fold the fog modifier list -- severing this hides a reveal/conceal
+        // divergence the mutation-falsifiable test detects.
+        hasher.update_u64_le(self.fog_modifiers.len() as u64);
+        for modifier in &self.fog_modifiers {
+            hasher.update_u64_le(u64::from(modifier.player));
+            hasher.update_u64_le(fog_modifier_kind_code(modifier.kind));
+            hasher.update_u64_le(modifier.min_x as u64);
+            hasher.update_u64_le(modifier.min_y as u64);
+            hasher.update_u64_le(modifier.max_x as u64);
+            hasher.update_u64_le(modifier.max_y as u64);
+        }
         hasher.finish()
     }
 
@@ -269,7 +294,9 @@ impl MatchRuntimeSession {
             });
         }
         let table = self.shared_vision_table()?;
-        self.fog.recompute(&sources, &[], &table);
+        // #1857: the previously-hardcoded empty modifier list is now the session-held
+        // reveal/conceal set (deterministic, deduped).
+        self.fog.recompute(&sources, &self.fog_modifiers, &table);
         Ok(())
     }
 
@@ -288,6 +315,15 @@ impl MatchRuntimeSession {
             }
         }
         Ok(table)
+    }
+}
+
+/// #1857: stable hash code for a fog modifier kind, folded into the session hash so a
+/// dropped reveal/conceal is a determinism hole the mutation-falsifiable test detects.
+fn fog_modifier_kind_code(kind: ModifierKind) -> u64 {
+    match kind {
+        ModifierKind::Reveal => 1,
+        ModifierKind::Conceal => 2,
     }
 }
 
@@ -330,3 +366,13 @@ fn bake_grid(width: u32, height: u32) -> Result<BakedNavMesh, EngineError> {
 #[cfg(test)]
 #[path = "session_tests.rs"]
 mod session_tests;
+
+// Shared builder + per-issue coverage for the #1855/#1857/#1854/#1859/#1861
+// session-order cluster.
+#[cfg(test)]
+#[path = "session_order_test_support.rs"]
+mod session_order_test_support;
+
+#[cfg(test)]
+#[path = "session_effects_tests.rs"]
+mod session_effects_tests;

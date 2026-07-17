@@ -28,8 +28,8 @@ use std::collections::BTreeMap;
 
 use litd_engine::EngineError;
 use litd_engine::game_runtime::{
-    CompareOp, FlagOperand, IntOperand, LoweredTrigger, LoweredTriggerGraph, TriggerAction,
-    TriggerCondition, TriggerEvent, TriggerValue, TriggerVarInit, lower_trigger_graph,
+    CompareOp, FlagOperand, IntOperand, LoweredTrigger, LoweredTriggerGraph, TriggerCondition,
+    TriggerEvent, TriggerValue, TriggerVarInit, lower_trigger_graph,
 };
 
 use crate::mcp_trigger_tools::{
@@ -365,125 +365,11 @@ fn lower_condition(
     }
 }
 
-fn set_variable_action(
-    trigger: &str,
-    node: &EcaNode,
-    state: &McpTriggerRuntimeState,
-    name_key: &str,
-) -> Result<TriggerAction, EngineError> {
-    let name = arg(trigger, node, name_key)?;
-    let value_text = arg(trigger, node, "value")?;
-    let declared = state
-        .variables
-        .iter()
-        .find(|v| v.name == name)
-        .ok_or_else(|| EngineError::GamePackageInvalidConfig {
-            field: format!(
-                "litd_editor.trigger_runtime_lowering.{trigger}.{}",
-                node.node_id
-            ),
-            reason: format!("set_variable targets undeclared variable {name:?}"),
-        })?;
-    let value = match declared.value_type {
-        TriggerValueType::Integer => {
-            TriggerValue::Integer(value_text.trim().parse::<i64>().map_err(|error| {
-                EngineError::GamePackageInvalidConfig {
-                    field: format!("litd_editor.trigger_runtime_lowering.{trigger}"),
-                    reason: format!("value {value_text:?} is not an integer: {error}"),
-                }
-            })?)
-        }
-        TriggerValueType::Boolean => match value_text {
-            "true" => TriggerValue::Flag(true),
-            "false" => TriggerValue::Flag(false),
-            other => {
-                return scope_error(trigger, format!("value {other:?} is not a boolean"));
-            }
-        },
-        TriggerValueType::String => TriggerValue::Text(value_text.to_string()),
-        other => {
-            return scope_error(
-                trigger,
-                format!("set_variable on {other:?}-typed variable is outside the #1851 scope"),
-            );
-        }
-    };
-    Ok(TriggerAction::SetVariable {
-        name: name.to_string(),
-        value,
-    })
-}
-
-fn lower_action(
-    trigger: &str,
-    node: &EcaNode,
-    state: &McpTriggerRuntimeState,
-    unit_handles: &BTreeMap<String, u32>,
-) -> Result<TriggerAction, EngineError> {
-    let reject_region_target = |key: &str| -> Result<(), EngineError> {
-        if node.args.contains_key(key) {
-            return scope_error(
-                trigger,
-                format!(
-                    "{} with a {key} target needs the runtime region system (#1856); \
-                     author cell_x/cell_z cell targets under #1851",
-                    node.operation
-                ),
-            );
-        }
-        Ok(())
-    };
-    match node.operation.as_str() {
-        "kill_unit" => Ok(TriggerAction::KillUnit {
-            unit: resolve_unit(trigger, node, unit_handles)?,
-        }),
-        "move_unit" => {
-            reject_region_target("region_id")?;
-            Ok(TriggerAction::MoveUnit {
-                unit: resolve_unit(trigger, node, unit_handles)?,
-                cell_x: parse_i32(trigger, node, "cell_x")?,
-                cell_z: parse_i32(trigger, node, "cell_z")?,
-            })
-        }
-        "order_unit" => {
-            reject_region_target("target_region_id")?;
-            if let Some(order) = node.args.get("order_id")
-                && order != "move"
-            {
-                return scope_error(
-                    trigger,
-                    format!("order_unit order_id {order:?} is outside the #1851 scope (move only)"),
-                );
-            }
-            Ok(TriggerAction::OrderUnitMove {
-                unit: resolve_unit(trigger, node, unit_handles)?,
-                cell_x: parse_i32(trigger, node, "cell_x")?,
-                cell_z: parse_i32(trigger, node, "cell_z")?,
-            })
-        }
-        "set_variable"
-        | "set_integer_variable"
-        | "set_boolean_variable"
-        | "set_string_variable" => {
-            let name_key = if node.args.contains_key("variable") {
-                "variable"
-            } else {
-                "variable_name"
-            };
-            set_variable_action(trigger, node, state, name_key)
-        }
-        "fire_trigger" => Ok(TriggerAction::FireTrigger {
-            trigger: parse_u32(trigger, node, "trigger")?,
-        }),
-        other => scope_error(
-            trigger,
-            format!(
-                "action {other:?} is outside the #1851 first-cut runtime scope \
-                 (kill_unit, move_unit, order_unit, set_variable, fire_trigger)"
-            ),
-        ),
-    }
-}
+// #1855: the action-lowering half (unit-affecting + runtime-effect actions) lives in
+// its own file so this module stays modular as the effect vocabulary grows.
+#[path = "trigger_runtime_action_lowering.rs"]
+mod action_lowering;
+use action_lowering::lower_action;
 
 #[cfg(test)]
 #[path = "trigger_runtime_lowering_tests.rs"]

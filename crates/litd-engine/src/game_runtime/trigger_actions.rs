@@ -1,0 +1,174 @@
+//! #1851/#1855: the lowered trigger ACTION set (the THEN of an ECA trigger).
+//!
+//! Split out of `trigger_graph.rs` (#1855) as the action vocabulary grew past the
+//! first-cut #1851 unit-affecting set to the WC3-parity runtime-effect set: quest
+//! state (#839), timers (#841), dialogs (#842), floating text (#843), victory/defeat
+//! (#838), day/night + weather (#848), fog reveal/conceal (#847/#1857), scripted
+//! cinematics (#845/#1854), unit spawning (#1859), and camera follow (#846/#1861).
+//!
+//! Every action dispatches inside the deterministic tick as a typed
+//! [`super::SessionOrder`] (see `session_triggers::plan_trigger_action`), so replaying
+//! the `Tick` stream re-runs the evaluator identically (#85 lockstep). Actions that
+//! name a blueprint unit are cross-checked against the verified blueprint at package
+//! load by [`validate_action_against_blueprint`]; the rest carry their own id-spaces
+//! (quest/flag/timer/dialog ids) validated fail-loud at runtime by the owning subsystem.
+
+use serde::{Deserialize, Serialize};
+
+use crate::EngineError;
+
+use super::super::blueprint::MatchBlueprint;
+use super::super::groups::OrderTargetKind;
+use super::TriggerValue;
+
+/// A runtime trigger action (the THEN). Unit-affecting actions dispatch as typed
+/// [`super::SessionOrder`]s inside the deterministic tick (#85 lockstep).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TriggerAction {
+    // ---- #1851 first-cut unit-affecting set. ----
+    /// Destroy the blueprint unit (WC3 `KillUnit` -> `SessionOrder::DestroyUnit`).
+    KillUnit { unit: u32 },
+    /// Teleport the field unit to a cell (`SessionOrder::MoveFieldUnit`).
+    MoveUnit { unit: u32, cell_x: i32, cell_z: i32 },
+    /// Issue a point-target move order (`SessionOrder::IssueMove`).
+    OrderUnitMove { unit: u32, cell_x: i32, cell_z: i32 },
+    /// Assign a typed value to a declared variable (type-checked at lowering).
+    SetVariable { name: String, value: TriggerValue },
+    /// Fire a victory custom-condition trigger (#838 `VictoryCondition::CustomTrigger`).
+    FireTrigger { trigger: u32 },
+
+    // ---- #1855 runtime-effect set (quest/timer/dialog/floating/defeat/tod). ----
+    /// Create a quest in the runtime quest log (#839).
+    CreateQuest {
+        quest: u32,
+        title: String,
+        description: String,
+        icon: String,
+        required: bool,
+        required_flags: Vec<u32>,
+    },
+    /// Mark a quest discovered (#839 `QuestSetDiscovered`).
+    DiscoverQuest { quest: u32 },
+    /// Record a required quest flag satisfied (#839).
+    SatisfyQuestFlag { flag: u32 },
+    /// Complete a quest once its required flags are satisfied (#839).
+    CompleteQuest { quest: u32 },
+    /// Fail an active quest (#839 `QuestSetFailed`).
+    FailQuest { quest: u32 },
+    /// Start a deterministic countdown timer (#841). Ids are assigned in order.
+    StartTimer { one_shot: bool, period_ticks: u64 },
+    /// Pause a running countdown timer (#841).
+    PauseTimer { timer: u32 },
+    /// Resume a paused countdown timer (#841).
+    ResumeTimer { timer: u32 },
+    /// Show a modal dialog to a player-mask set (#842 `DialogDisplay`).
+    ShowDialog { dialog: u32, players: u64 },
+    /// Hide a modal dialog from everyone (#842).
+    HideDialog { dialog: u32 },
+    /// Spawn a world-anchored floating text tag (#843 `CreateTextTag`).
+    SpawnFloatingText {
+        text: String,
+        position_mm: [i64; 3],
+        color: [u8; 4],
+        lifespan_ticks: u64,
+    },
+    /// Force a player to Defeat (#838), the `fire_trigger`-victory counterpart.
+    DefeatPlayer { player: u8 },
+    /// Set the day/night position within the current day (#848).
+    SetTimeOfDay { tick_in_day: u64 },
+
+    // ---- #1857 fog reveal/conceal (#847). ----
+    /// Reveal a rectangular region for a player (WC3 fog modifier).
+    RevealRegion {
+        player: u32,
+        min_x: i32,
+        min_y: i32,
+        max_x: i32,
+        max_y: i32,
+    },
+    /// Conceal a rectangular region for a player (conceal wins over reveal).
+    ConcealRegion {
+        player: u32,
+        min_x: i32,
+        min_y: i32,
+        max_x: i32,
+        max_y: i32,
+    },
+}
+
+/// Cross-dataset reference check for one action, run by
+/// `validate_trigger_graph_against_blueprint` with the verified blueprint in hand.
+/// Only the unit-affecting actions constrain the blueprint; the rest carry their own
+/// id-spaces validated at runtime by the owning subsystem, so they always pass here.
+pub(super) fn validate_action_against_blueprint(
+    id: &str,
+    action: &TriggerAction,
+    blueprint: &MatchBlueprint,
+) -> Result<(), EngineError> {
+    let error = |reason: String| -> EngineError {
+        EngineError::GamePackageInvalidConfig {
+            field: format!("litd_game.package.trigger_graph.{id}"),
+            reason,
+        }
+    };
+    let require = |unit: u32, role: &str| {
+        blueprint
+            .units
+            .iter()
+            .find(|u| u.unit == unit)
+            .ok_or_else(|| {
+                error(format!(
+                    "{role} references unit {unit} absent from the match blueprint"
+                ))
+            })
+    };
+    match action {
+        TriggerAction::KillUnit { unit } => {
+            require(*unit, "kill_unit action")?;
+        }
+        TriggerAction::MoveUnit { unit, .. } => {
+            let authored = require(*unit, "move_unit action")?;
+            if authored.is_structure {
+                return Err(error(format!(
+                    "move_unit targets structure {unit} (not a field unit)"
+                )));
+            }
+        }
+        TriggerAction::OrderUnitMove { unit, .. } => {
+            let authored = require(*unit, "order_unit action")?;
+            if authored.is_structure {
+                return Err(error(format!(
+                    "order_unit targets structure {unit} (not a field unit)"
+                )));
+            }
+            if !authored
+                .capabilities
+                .iter()
+                .any(|c| c.target_kind == OrderTargetKind::Point)
+            {
+                return Err(error(format!(
+                    "order_unit targets unit {unit} with no point-move ability"
+                )));
+            }
+        }
+        // Self-id-space / player / literal actions: no blueprint constraint.
+        TriggerAction::SetVariable { .. }
+        | TriggerAction::FireTrigger { .. }
+        | TriggerAction::CreateQuest { .. }
+        | TriggerAction::DiscoverQuest { .. }
+        | TriggerAction::SatisfyQuestFlag { .. }
+        | TriggerAction::CompleteQuest { .. }
+        | TriggerAction::FailQuest { .. }
+        | TriggerAction::StartTimer { .. }
+        | TriggerAction::PauseTimer { .. }
+        | TriggerAction::ResumeTimer { .. }
+        | TriggerAction::ShowDialog { .. }
+        | TriggerAction::HideDialog { .. }
+        | TriggerAction::SpawnFloatingText { .. }
+        | TriggerAction::DefeatPlayer { .. }
+        | TriggerAction::SetTimeOfDay { .. }
+        | TriggerAction::RevealRegion { .. }
+        | TriggerAction::ConcealRegion { .. } => {}
+    }
+    Ok(())
+}
