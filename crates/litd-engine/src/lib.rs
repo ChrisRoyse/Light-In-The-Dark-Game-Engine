@@ -41,6 +41,8 @@ pub mod calyx_content_runtime;
 mod calyx_content_vectors;
 pub mod calyx_editor_intelligence;
 mod calyx_editor_intelligence_types;
+pub mod calyx_help;
+mod calyx_help_corpus;
 pub mod calyx_json_store;
 pub mod calyx_lowering;
 pub mod calyx_observability;
