@@ -60,6 +60,8 @@ pub mod lower;
 mod p2_lowering;
 #[path = "object_editor_scatter_fields.rs"]
 mod scatter_fields;
+#[path = "object_editor_scatter_runtime.rs"]
+mod scatter_runtime;
 #[path = "object_editor_upgrade_fields.rs"]
 mod upgrade_fields;
 
@@ -69,12 +71,16 @@ mod upgrade_fields;
 // by name exactly as before.
 pub use ability::*;
 pub use ability_fields::{
-    ABILITY_KINDS, ABILITY_PROPERTY_KEYS, ABILITY_TARGET_TYPES, AbilityFields, AbilityScaling,
+    ABILITY_AOE_MAX, ABILITY_CAST_RANGE_MAX, ABILITY_COOLDOWN_MS_MAX, ABILITY_DURATION_MS_MAX,
+    ABILITY_KINDS, ABILITY_LEVELS_MAX, ABILITY_LEVELS_MIN, ABILITY_MANA_COST_MAX,
+    ABILITY_PROPERTY_KEYS, ABILITY_SCALING_MAX, ABILITY_TARGET_TYPES, AbilityFields,
+    AbilityScaling,
 };
 pub use document::*;
 pub use hero::*;
 pub use hero_fields::{
-    HERO_FLAGS, HERO_PRIMARY_ATTRS, HERO_PROPERTY_KEYS, HeroFields, HeroLearnableSlot,
+    HERO_ATTR_BASE_MAX, HERO_ATTR_GAIN_MILLI_MAX, HERO_FLAGS, HERO_PRIMARY_ATTRS,
+    HERO_PROPERTY_KEYS, HERO_REVIVE_COST_MAX, HERO_REVIVE_TIME_MAX, HeroFields, HeroLearnableSlot,
 };
 // #821 item authoring surface + #822 commerce (recipe/shop/drop-table) authoring surface,
 // re-exported so `crate::object_editor::*` paths mirror the #818 unit surface. The enum/flag/
@@ -142,6 +148,12 @@ pub use scatter_fields::{
     DESTRUCTIBLE_HP_MAX, DOODAD_SCALE_MILLI_MAX, DOODAD_VARIATIONS_MAX, DestructibleTypeRecord,
     DoodadTypeRecord, ObjectEditorLoweredScatterDocument, WC3_DESTRUCTIBLE_ARMOR_TYPES,
     WC3_DESTRUCTIBLE_KINDS, WC3_DESTRUCTIBLE_PROPERTY_KEYS, WC3_DOODAD_PROPERTY_KEYS,
+};
+// #1837: lowered-scatter runtime-consumption proof helpers (feed a lowered artifact into the
+// #1817 destructible break-sim / doodad scatter runtime and read back the consumed fields).
+pub use scatter_runtime::{
+    DestructibleRuntimeReadback, DoodadRuntimeReadback, load_lowered_destructible_toml_into_sim,
+    load_lowered_doodad_toml_into_scatter,
 };
 pub use upgrade_fields::{
     ObjectEditorLoweredUpgradeDocument, UPGRADE_COST_MAX, UPGRADE_LEVEL_COUNT_MAX,

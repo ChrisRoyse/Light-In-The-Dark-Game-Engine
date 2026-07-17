@@ -12,6 +12,33 @@ use crate::{Base, Ctx, copy, lower, present};
 pub(crate) fn run_upgrade(
     ctx: &Ctx,
 ) -> Result<(Value, Option<String>, bool), Box<dyn std::error::Error>> {
+    // #1837 cross-record validation: `upgrade.tech_requires` must resolve to a persisted Tech
+    // record and `upgrade.applies_to` to persisted Unit records, so author those referenced
+    // objects into the vault FIRST (the #820 hero learnable-ref pattern). Lowering reads the
+    // whole persisted document, so a dangling ref would fail loud (proven by the negative unit
+    // test `upgrade_lowering_rejects_dangling_tech_requires`).
+    let tech = Base {
+        kind: "Tech",
+        id: "base.tech.smithy",
+        display: "Smithy",
+        props: json!({ "tech.tier": "1" }),
+    };
+    copy(ctx, &tech, "tech.smithy", "Tsmi", json!({}), None)?;
+    let footman = Base {
+        kind: "Unit",
+        id: "base.unit.footman",
+        display: "Footman",
+        props: json!({ "stats.hit_points": "420" }),
+    };
+    copy(ctx, &footman, "unit.footman", "ufoo", json!({}), None)?;
+    let knight = Base {
+        kind: "Unit",
+        id: "base.unit.knight",
+        display: "Knight",
+        props: json!({ "stats.hit_points": "700" }),
+    };
+    copy(ctx, &knight, "unit.knight", "ukni", json!({}), None)?;
+
     let base = Base {
         kind: "Upgrade",
         id: "base.upgrade.blades",

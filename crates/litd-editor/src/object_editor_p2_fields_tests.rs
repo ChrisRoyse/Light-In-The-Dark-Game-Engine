@@ -9,15 +9,48 @@ use super::scatter_fields::{
     build_destructible_record, build_doodad_record, validate_destructible_record,
     validate_doodad_record,
 };
-use super::upgrade_fields::{build_upgrade_record, validate_upgrade_record};
-use crate::history::EditorObject;
+use super::upgrade_fields::{
+    build_upgrade_record, lowered_upgrade_document, validate_upgrade_record,
+};
+use crate::history::{EditorDocument, EditorObject};
 
 fn obj(kind: &str, props: &[(&str, &str)]) -> EditorObject {
-    let mut object = EditorObject::new("obj.p2.test", kind, None, Transform::IDENTITY);
+    obj_with_id("obj.p2.test", kind, props)
+}
+
+fn obj_with_id(id: &str, kind: &str, props: &[(&str, &str)]) -> EditorObject {
+    let mut object = EditorObject::new(id, kind, None, Transform::IDENTITY);
     for (key, value) in props {
         object = object.with_property(*key, *value);
     }
     object
+}
+
+/// A minimal but complete authored upgrade object (#1837 cross-ref tests). `tech`/`applies` are
+/// the raw comma/pipe ref lists placed on `upgrade.tech_requires` / `upgrade.applies_to`.
+fn upgrade_obj(tech: &str, applies: &str) -> EditorObject {
+    obj_with_id(
+        "upgrade.blades",
+        "Upgrade",
+        &[
+            ("object.rawcode", "Ubl1"),
+            ("object.base_id", "base.upgrade.blades"),
+            ("object.display_name", "Steel Blades"),
+            ("upgrade.effect_kind", "attack"),
+            ("upgrade.level_count", "1"),
+            ("upgrade.level_deltas", "2"),
+            ("upgrade.gold_costs", "100"),
+            ("upgrade.lumber_costs", "0"),
+            ("upgrade.research_times", "10"),
+            ("upgrade.tech_requires", tech),
+            ("upgrade.applies_to", applies),
+        ],
+    )
+}
+
+fn xref_document() -> EditorDocument {
+    EditorDocument::new("calyx://world/issue1837-upgrade-xref", "issue1837-rev-1")
+        .expect("xref document must validate")
 }
 
 // ---- #823 buffs ----
@@ -113,6 +146,97 @@ fn upgrade_validate_flags_bad_effect_kind() {
     .expect("record builds");
     record.effect_kind = "teleport".to_string();
     assert!(validate_upgrade_record(&record).is_err());
+}
+
+// ---- #1837: #824 upgrade cross-record existence validation (the #820 hero learnable pattern) ----
+
+#[test]
+fn upgrade_lowering_accepts_resolved_cross_refs() {
+    let mut document = xref_document();
+    document
+        .upsert_object(obj_with_id(
+            "tech.smithy",
+            "Tech",
+            &[
+                ("object.rawcode", "Tsmi"),
+                ("object.display_name", "Smithy"),
+            ],
+        ))
+        .unwrap();
+    document
+        .upsert_object(obj_with_id(
+            "unit.footman",
+            "Unit",
+            &[
+                ("object.rawcode", "ufoo"),
+                ("object.display_name", "Footman"),
+            ],
+        ))
+        .unwrap();
+    document
+        .upsert_object(upgrade_obj("tech.smithy", "unit.footman"))
+        .unwrap();
+    let lowered =
+        lowered_upgrade_document(&document, "upgrade.blades").expect("resolved refs must lower");
+    assert_eq!(lowered.upgrade.tech_requires, vec!["tech.smithy"]);
+    assert_eq!(lowered.upgrade.applies_to, vec!["unit.footman"]);
+}
+
+#[test]
+fn upgrade_lowering_rejects_dangling_tech_requires() {
+    let mut document = xref_document();
+    document
+        .upsert_object(upgrade_obj("tech.missing_smithy", ""))
+        .unwrap();
+    let err = lowered_upgrade_document(&document, "upgrade.blades").unwrap_err();
+    let message = format!("{err:?}");
+    assert!(
+        message.contains("tech.missing_smithy"),
+        "error must name the missing tech id: {message}"
+    );
+    assert!(
+        message.contains("tech_requires"),
+        "error must name the tech_requires field: {message}"
+    );
+}
+
+#[test]
+fn upgrade_lowering_rejects_dangling_applies_to() {
+    let mut document = xref_document();
+    document
+        .upsert_object(upgrade_obj("", "unit.ghost"))
+        .unwrap();
+    let err = lowered_upgrade_document(&document, "upgrade.blades").unwrap_err();
+    let message = format!("{err:?}");
+    assert!(
+        message.contains("unit.ghost") && message.contains("applies_to"),
+        "error must name the missing applies-to id: {message}"
+    );
+}
+
+#[test]
+fn upgrade_lowering_rejects_wrong_kind_applies_to() {
+    let mut document = xref_document();
+    document
+        .upsert_object(obj_with_id(
+            "tech.smithy",
+            "Tech",
+            &[
+                ("object.rawcode", "Tsmi"),
+                ("object.display_name", "Smithy"),
+            ],
+        ))
+        .unwrap();
+    // applies_to points at the Tech record, which is not a Unit/Hero -> rejected by kind.
+    document
+        .upsert_object(upgrade_obj("tech.smithy", "tech.smithy"))
+        .unwrap();
+    let err = lowered_upgrade_document(&document, "upgrade.blades").unwrap_err();
+    let message = format!("{err:?}");
+    assert!(
+        message.contains("tech.smithy") && message.contains("applies_to"),
+        "error must name the wrong-kind applies-to id: {message}"
+    );
 }
 
 // ---- #826 destructibles & doodads ----

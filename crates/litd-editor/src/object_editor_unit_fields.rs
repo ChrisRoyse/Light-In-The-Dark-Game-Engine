@@ -40,6 +40,35 @@ pub const WC3_TARGET_FLAGS: &[&str] = &[
     "debris",
 ];
 
+// SINGLE SOURCE OF TRUTH for the #818 WC3 unit numeric bounds. Exported (via `object_editor`) so
+// persist-time validation (`mcp_object_tools_validation`) references THESE constants instead of
+// re-listing the literals; persist-time and lowering-time bounds therefore cannot drift (#1837).
+/// Max unit mana pool.
+pub const UNIT_MANA_MAX: u32 = 1_000_000;
+/// Max unit armor value.
+pub const UNIT_ARMOR_MAX: u32 = 1_000;
+/// Min / max unit art scale, in percent.
+pub const UNIT_SCALE_PCT_MIN: u32 = 1;
+pub const UNIT_SCALE_PCT_MAX: u32 = 1_000;
+/// Min / max unit attack damage die spec (dice count and sides).
+pub const UNIT_DAMAGE_DIE_MIN: u32 = 1;
+pub const UNIT_DAMAGE_DIE_MAX: u32 = 100;
+/// Max unit flat base damage.
+pub const UNIT_DAMAGE_BASE_MAX: u32 = 100_000;
+/// Min / max unit attack cooldown, in milliseconds.
+pub const UNIT_ATTACK_COOLDOWN_MIN: u32 = 1;
+pub const UNIT_ATTACK_COOLDOWN_MAX: u32 = 600_000;
+/// Max unit world distance (attack range, movement height), in game units.
+pub const UNIT_DISTANCE_MAX: u32 = 100_000;
+/// Max unit turn rate, in percent.
+pub const UNIT_TURN_RATE_PCT_MAX: u32 = 100;
+/// Max unit resource cost (gold, lumber).
+pub const UNIT_ECON_COST_MAX: u32 = 1_000_000;
+/// Max unit food cost.
+pub const UNIT_FOOD_COST_MAX: u32 = 200;
+/// Max unit build time, in seconds.
+pub const UNIT_BUILD_TIME_MAX: u32 = 100_000;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UnitWc3Fields {
     pub stats: UnitStats,
@@ -137,31 +166,61 @@ pub const WC3_UNIT_PROPERTY_KEYS: &[&str] = &[
 pub(crate) fn build_wc3_fields(object: &EditorObject) -> Result<UnitWc3Fields, EngineError> {
     Ok(UnitWc3Fields {
         stats: UnitStats {
-            mana: u32_field(object, "stats.mana", 0, 1_000_000, 0)?,
-            armor: u32_field(object, "stats.armor", 0, 1_000, 0)?,
+            mana: u32_field(object, "stats.mana", 0, UNIT_MANA_MAX, 0)?,
+            armor: u32_field(object, "stats.armor", 0, UNIT_ARMOR_MAX, 0)?,
         },
         art: UnitArt {
             icon: string_field(object, "art.icon", ""),
-            scale_pct: u32_field(object, "art.scale_pct", 1, 1_000, 100)?,
+            scale_pct: u32_field(
+                object,
+                "art.scale_pct",
+                UNIT_SCALE_PCT_MIN,
+                UNIT_SCALE_PCT_MAX,
+                100,
+            )?,
         },
         sound: UnitSound {
             move_set: string_field(object, "sound.move_set", ""),
             ready: string_field(object, "sound.ready", ""),
         },
         combat: UnitCombat {
-            damage_dice: u32_field(object, "combat.damage_dice", 1, 100, 1)?,
-            damage_sides: u32_field(object, "combat.damage_sides", 1, 100, 1)?,
-            damage_base: u32_field(object, "combat.damage_base", 0, 100_000, 0)?,
-            attack_cooldown_ms: u32_field(object, "combat.attack_cooldown_ms", 1, 600_000, 1_500)?,
-            attack_range: u32_field(object, "combat.attack_range", 0, 100_000, 90)?,
+            damage_dice: u32_field(
+                object,
+                "combat.damage_dice",
+                UNIT_DAMAGE_DIE_MIN,
+                UNIT_DAMAGE_DIE_MAX,
+                1,
+            )?,
+            damage_sides: u32_field(
+                object,
+                "combat.damage_sides",
+                UNIT_DAMAGE_DIE_MIN,
+                UNIT_DAMAGE_DIE_MAX,
+                1,
+            )?,
+            damage_base: u32_field(object, "combat.damage_base", 0, UNIT_DAMAGE_BASE_MAX, 0)?,
+            attack_cooldown_ms: u32_field(
+                object,
+                "combat.attack_cooldown_ms",
+                UNIT_ATTACK_COOLDOWN_MIN,
+                UNIT_ATTACK_COOLDOWN_MAX,
+                1_500,
+            )?,
+            attack_range: u32_field(object, "combat.attack_range", 0, UNIT_DISTANCE_MAX, 90)?,
             attack_type: enum_field(object, "combat.attack_type", WC3_ATTACK_TYPES, "Normal")?,
             armor_type: enum_field(object, "combat.armor_type", WC3_ARMOR_TYPES, "Medium")?,
             targets_allowed: flag_list_field(object, "combat.targets_allowed", "ground")?,
         },
         movement: UnitMovement {
             move_type: enum_field(object, "movement.type", WC3_MOVE_TYPES, "Foot")?,
-            height: u32_field(object, "movement.height", 0, 100_000, 0)?,
-            turn_rate_pct: u32_field(object, "movement.turn_rate_pct", 0, 100, 60)?,
+            height: u32_field(object, "movement.height", 0, UNIT_DISTANCE_MAX, 0)?,
+            turn_rate_pct: u32_field(
+                object,
+                "movement.turn_rate_pct",
+                0,
+                UNIT_TURN_RATE_PCT_MAX,
+                60,
+            )?,
         },
         techtree: UnitTechtree {
             requires: id_list_field(object, "techtree.requires")?,
@@ -169,10 +228,16 @@ pub(crate) fn build_wc3_fields(object: &EditorObject) -> Result<UnitWc3Fields, E
             upgrades_to: string_field(object, "techtree.upgrades_to", ""),
         },
         economy: UnitEconomy {
-            gold_cost: u32_field(object, "economy.gold_cost", 0, 1_000_000, 0)?,
-            lumber_cost: u32_field(object, "economy.lumber_cost", 0, 1_000_000, 0)?,
-            food_cost: u32_field(object, "economy.food_cost", 0, 200, 0)?,
-            build_time_secs: u32_field(object, "economy.build_time_secs", 0, 100_000, 0)?,
+            gold_cost: u32_field(object, "economy.gold_cost", 0, UNIT_ECON_COST_MAX, 0)?,
+            lumber_cost: u32_field(object, "economy.lumber_cost", 0, UNIT_ECON_COST_MAX, 0)?,
+            food_cost: u32_field(object, "economy.food_cost", 0, UNIT_FOOD_COST_MAX, 0)?,
+            build_time_secs: u32_field(
+                object,
+                "economy.build_time_secs",
+                0,
+                UNIT_BUILD_TIME_MAX,
+                0,
+            )?,
         },
     })
 }
@@ -180,23 +245,43 @@ pub(crate) fn build_wc3_fields(object: &EditorObject) -> Result<UnitWc3Fields, E
 /// Validate that a lowered `UnitWc3Fields` still satisfies every range/enum bound.
 /// Called on TOML readback so a corrupted or hand-edited artifact fails loud.
 pub(crate) fn validate_wc3_fields(fields: &UnitWc3Fields) -> Result<(), EngineError> {
-    check_range("stats.mana", fields.stats.mana, 0, 1_000_000)?;
-    check_range("stats.armor", fields.stats.armor, 0, 1_000)?;
-    check_range("art.scale_pct", fields.art.scale_pct, 1, 1_000)?;
-    check_range("combat.damage_dice", fields.combat.damage_dice, 1, 100)?;
-    check_range("combat.damage_sides", fields.combat.damage_sides, 1, 100)?;
-    check_range("combat.damage_base", fields.combat.damage_base, 0, 100_000)?;
+    check_range("stats.mana", fields.stats.mana, 0, UNIT_MANA_MAX)?;
+    check_range("stats.armor", fields.stats.armor, 0, UNIT_ARMOR_MAX)?;
+    check_range(
+        "art.scale_pct",
+        fields.art.scale_pct,
+        UNIT_SCALE_PCT_MIN,
+        UNIT_SCALE_PCT_MAX,
+    )?;
+    check_range(
+        "combat.damage_dice",
+        fields.combat.damage_dice,
+        UNIT_DAMAGE_DIE_MIN,
+        UNIT_DAMAGE_DIE_MAX,
+    )?;
+    check_range(
+        "combat.damage_sides",
+        fields.combat.damage_sides,
+        UNIT_DAMAGE_DIE_MIN,
+        UNIT_DAMAGE_DIE_MAX,
+    )?;
+    check_range(
+        "combat.damage_base",
+        fields.combat.damage_base,
+        0,
+        UNIT_DAMAGE_BASE_MAX,
+    )?;
     check_range(
         "combat.attack_cooldown_ms",
         fields.combat.attack_cooldown_ms,
-        1,
-        600_000,
+        UNIT_ATTACK_COOLDOWN_MIN,
+        UNIT_ATTACK_COOLDOWN_MAX,
     )?;
     check_range(
         "combat.attack_range",
         fields.combat.attack_range,
         0,
-        100_000,
+        UNIT_DISTANCE_MAX,
     )?;
     check_enum(
         "combat.attack_type",
@@ -210,26 +295,41 @@ pub(crate) fn validate_wc3_fields(fields: &UnitWc3Fields) -> Result<(), EngineEr
     )?;
     check_flags("combat.targets_allowed", &fields.combat.targets_allowed)?;
     check_enum("movement.type", &fields.movement.move_type, WC3_MOVE_TYPES)?;
-    check_range("movement.height", fields.movement.height, 0, 100_000)?;
+    check_range(
+        "movement.height",
+        fields.movement.height,
+        0,
+        UNIT_DISTANCE_MAX,
+    )?;
     check_range(
         "movement.turn_rate_pct",
         fields.movement.turn_rate_pct,
         0,
-        100,
+        UNIT_TURN_RATE_PCT_MAX,
     )?;
-    check_range("economy.gold_cost", fields.economy.gold_cost, 0, 1_000_000)?;
+    check_range(
+        "economy.gold_cost",
+        fields.economy.gold_cost,
+        0,
+        UNIT_ECON_COST_MAX,
+    )?;
     check_range(
         "economy.lumber_cost",
         fields.economy.lumber_cost,
         0,
-        1_000_000,
+        UNIT_ECON_COST_MAX,
     )?;
-    check_range("economy.food_cost", fields.economy.food_cost, 0, 200)?;
+    check_range(
+        "economy.food_cost",
+        fields.economy.food_cost,
+        0,
+        UNIT_FOOD_COST_MAX,
+    )?;
     check_range(
         "economy.build_time_secs",
         fields.economy.build_time_secs,
         0,
-        100_000,
+        UNIT_BUILD_TIME_MAX,
     )?;
     Ok(())
 }

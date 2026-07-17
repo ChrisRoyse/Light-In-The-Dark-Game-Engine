@@ -126,6 +126,11 @@ pub(crate) fn lowered_upgrade_document(
             format!("{object_id} is not an Upgrade object"),
         ));
     }
+    let upgrade = build_upgrade_record(object)?;
+    // Cross-record validation (#1837, the #820 hero learnable-ref pattern): resolve every
+    // tech / applies-to reference against the WHOLE persisted document, which is why lowering
+    // reads from the vault and not caller memory. A dangling ref fails loud naming the id.
+    validate_upgrade_refs(document, &upgrade)?;
     Ok(ObjectEditorLoweredUpgradeDocument {
         schema_version: ObjectEditorLoweredUpgradeDocument::SCHEMA_VERSION,
         lowering_fingerprint: String::new(),
@@ -133,9 +138,55 @@ pub(crate) fn lowered_upgrade_document(
         rawcode: required(object, "object.rawcode")?,
         base_object_id: required(object, "object.base_id")?,
         display_name: required(object, "object.display_name")?,
-        upgrade: build_upgrade_record(object)?,
+        upgrade,
         provenance: LoweringProvenance::new(document, object_id),
     })
+}
+
+/// Cross-record existence validation for a lowered upgrade (#1837). Every `upgrade.tech_requires`
+/// id must reference a PERSISTED `Tech` record (#825 tech-tree records are the canonical target)
+/// and every `upgrade.applies_to` id a PERSISTED `Unit`/`Hero` record; a dangling or wrong-kind
+/// reference fails lowering with a typed error naming the missing id. Only enforceable at lowering
+/// time (needs the whole document), so it is NOT part of the on-disk `validate_content` readback.
+fn validate_upgrade_refs(
+    document: &EditorDocument,
+    upgrade: &UpgradeRecord,
+) -> Result<(), EngineError> {
+    for tech_id in &upgrade.tech_requires {
+        let referenced = document.objects.get(tech_id).ok_or_else(|| {
+            object_editor_error(
+                "upgrade.tech_requires",
+                format!("tech requirement {tech_id} is not a persisted object"),
+            )
+        })?;
+        if referenced.kind != "Tech" {
+            return Err(object_editor_error(
+                "upgrade.tech_requires",
+                format!(
+                    "tech requirement {tech_id} is kind {} but must be a Tech record",
+                    referenced.kind
+                ),
+            ));
+        }
+    }
+    for unit_id in &upgrade.applies_to {
+        let referenced = document.objects.get(unit_id).ok_or_else(|| {
+            object_editor_error(
+                "upgrade.applies_to",
+                format!("applies-to target {unit_id} is not a persisted object"),
+            )
+        })?;
+        if referenced.kind != "Unit" && referenced.kind != "Hero" {
+            return Err(object_editor_error(
+                "upgrade.applies_to",
+                format!(
+                    "applies-to target {unit_id} is kind {} but must be a Unit or Hero record",
+                    referenced.kind
+                ),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Validate a lowered upgrade record: enum, level count, and per-level vector lengths.

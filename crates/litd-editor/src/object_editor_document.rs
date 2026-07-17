@@ -8,15 +8,23 @@ use litd_engine::calyx_lowering::{EngineLoweredSimPackage, EngineLoweredSimReadb
 use serde::{Deserialize, Serialize};
 
 pub use super::unit_fields::{
-    UnitArt, UnitCombat, UnitEconomy, UnitMovement, UnitSound, UnitStats, UnitTechtree,
-    UnitWc3Fields, WC3_ARMOR_TYPES, WC3_ATTACK_TYPES, WC3_MOVE_TYPES, WC3_TARGET_FLAGS,
-    WC3_UNIT_PROPERTY_KEYS,
+    UNIT_ARMOR_MAX, UNIT_ATTACK_COOLDOWN_MAX, UNIT_ATTACK_COOLDOWN_MIN, UNIT_BUILD_TIME_MAX,
+    UNIT_DAMAGE_BASE_MAX, UNIT_DAMAGE_DIE_MAX, UNIT_DAMAGE_DIE_MIN, UNIT_DISTANCE_MAX,
+    UNIT_ECON_COST_MAX, UNIT_FOOD_COST_MAX, UNIT_MANA_MAX, UNIT_SCALE_PCT_MAX, UNIT_SCALE_PCT_MIN,
+    UNIT_TURN_RATE_PCT_MAX, UnitArt, UnitCombat, UnitEconomy, UnitMovement, UnitSound, UnitStats,
+    UnitTechtree, UnitWc3Fields, WC3_ARMOR_TYPES, WC3_ATTACK_TYPES, WC3_MOVE_TYPES,
+    WC3_TARGET_FLAGS, WC3_UNIT_PROPERTY_KEYS,
 };
 
 pub const OBJECT_EDITOR_UNIT_TOML_SCHEMA_VERSION: u32 = 1;
 pub const OBJECT_EDITOR_LOWERING_VERSION: &str = "litd-editor.object_editor.v1";
 pub const UNIT_MOVE_SPEED_MIN: u32 = 1;
 pub const UNIT_MOVE_SPEED_MAX: u32 = 522;
+// SINGLE SOURCE OF TRUTH for the core unit hit-point bound. Referenced by BOTH persist-time
+// validation (`mcp_object_tools_validation`) and every lowering-time hit-point check (unit + hero
+// lower/verify) so the two can never drift (#1837), matching the shared move-speed bound above.
+pub const UNIT_HIT_POINTS_MIN: u32 = 1;
+pub const UNIT_HIT_POINTS_MAX: u32 = 1_000_000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ObjectEditorLoweredUnitDocument {

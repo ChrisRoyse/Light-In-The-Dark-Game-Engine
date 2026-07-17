@@ -13,8 +13,8 @@ use super::hero_fields::{HeroFields, HeroLearnableSlot, build_hero_fields, valid
 use super::unit_fields::{UnitWc3Fields, build_wc3_fields, validate_wc3_fields};
 use super::validation::{ability_list, object_editor_error, parse_u32_property, required_property};
 use super::{
-    OBJECT_EDITOR_LOWERING_VERSION, ObjectEditorLoweringProvenance, UNIT_MOVE_SPEED_MAX,
-    UNIT_MOVE_SPEED_MIN,
+    OBJECT_EDITOR_LOWERING_VERSION, ObjectEditorLoweringProvenance, UNIT_HIT_POINTS_MAX,
+    UNIT_HIT_POINTS_MIN, UNIT_MOVE_SPEED_MAX, UNIT_MOVE_SPEED_MIN,
 };
 use crate::{
     history::{EditorDocument, EditorObject},
@@ -129,7 +129,12 @@ fn lowered_hero_from_object(object: &EditorObject) -> Result<ObjectEditorLowered
         rawcode: required_property(object, "object.rawcode")?,
         base_object_id: required_property(object, "object.base_id")?,
         display_name: required_property(object, "object.display_name")?,
-        hit_points: parse_u32_property(object, "stats.hit_points", 1, 1_000_000)?,
+        hit_points: parse_u32_property(
+            object,
+            "stats.hit_points",
+            UNIT_HIT_POINTS_MIN,
+            UNIT_HIT_POINTS_MAX,
+        )?,
         move_speed: parse_u32_property(
             object,
             "stats.move_speed",
@@ -247,7 +252,9 @@ fn validate_lowered_hero_document(
             "lowered hero TOML is missing required data",
         ));
     }
-    if document.hero.hit_points == 0 || document.hero.hit_points > 1_000_000 {
+    if document.hero.hit_points < UNIT_HIT_POINTS_MIN
+        || document.hero.hit_points > UNIT_HIT_POINTS_MAX
+    {
         return Err(object_editor_error(
             "toml.hero.hit_points",
             "hit_points out of range",

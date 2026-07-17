@@ -10,7 +10,7 @@ use super::unit_fields::{build_wc3_fields, validate_wc3_fields};
 use super::{
     OBJECT_EDITOR_LOWERING_VERSION, OBJECT_EDITOR_UNIT_TOML_SCHEMA_VERSION,
     ObjectEditorFieldValidation, ObjectEditorLoweredUnit, ObjectEditorLoweredUnitDocument,
-    UNIT_MOVE_SPEED_MAX, UNIT_MOVE_SPEED_MIN,
+    UNIT_HIT_POINTS_MAX, UNIT_HIT_POINTS_MIN, UNIT_MOVE_SPEED_MAX, UNIT_MOVE_SPEED_MIN,
 };
 use crate::{history::EditorObject, mcp_object_tools::ObjectDataKind};
 
@@ -22,7 +22,12 @@ pub(crate) fn lowered_unit_from_object(
         rawcode: required_property(object, "object.rawcode")?,
         base_object_id: required_property(object, "object.base_id")?,
         display_name: required_property(object, "object.display_name")?,
-        hit_points: parse_u32_property(object, "stats.hit_points", 1, 1_000_000)?,
+        hit_points: parse_u32_property(
+            object,
+            "stats.hit_points",
+            UNIT_HIT_POINTS_MIN,
+            UNIT_HIT_POINTS_MAX,
+        )?,
         move_speed: parse_u32_property(
             object,
             "stats.move_speed",
@@ -70,8 +75,8 @@ pub(crate) fn validate_lowered_unit_document(
     validate_range(
         "toml.unit.hit_points",
         document.unit.hit_points,
-        1,
-        1_000_000,
+        UNIT_HIT_POINTS_MIN,
+        UNIT_HIT_POINTS_MAX,
     )?;
     validate_ability_uniqueness(&document.unit.abilities)?;
     validate_wc3_fields(&document.unit.wc3)?;
