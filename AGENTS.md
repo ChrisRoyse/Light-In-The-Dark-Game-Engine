@@ -144,6 +144,36 @@
   cache growth is the size cap + daily GC above, NOT switching it off. The deeper structural win
   is splitting the `litd-editor` mega-crate so a change recompiles less of it (tracked with the
   #1466 modularization debt) — until then, incremental is what keeps the loop fast.
+- **Parallel-agent disk admission: gate heavy builds on free space; NEVER share a build cache (#1819).**
+  Each `.claude/worktrees/*` worktree builds its OWN `target/` (3-4 GB), and litd-engine's graph
+  pulls `candle-transformers` + `wasmtime`/`cranelift` (via `calyx-registry`, non-optional), so
+  every test/example BINARY needs multi-GB of LLVM codegen. When several worktrees codegen the
+  same crates at once the C: volume hits 100% and a build dies with `no space on device`
+  MID-COMPILE, corrupting a sibling's incremental cache and blocking FSV. There is no SAFE shared
+  build cache for divergent worktrees today, so the durable control is disk ADMISSION, not sharing:
+  - Before a heavy build in a worktree, dot-source `. scripts/agent-build-env.ps1`. It reads the
+    real free space (`Get-PSDrive`, source of truth), optionally reclaims via the sanctioned GC
+    (`-ReclaimIfLow` -> `scripts/prune-build-artifacts.ps1`), then either arms the shell or REFUSES
+    LOUDLY with `AGENT_BUILD_DISK_ADMISSION_DENIED` (naming free/floor GB and the reclaim command)
+    so the agent waits/reclaims instead of ENOSPC-ing mid-codegen. No silent fallback. Disk is
+    bounded from the other side by the daily/back-stop `prune-build-artifacts.ps1` (aged temp trees,
+    merged-worktree targets, the incremental-cache cap).
+  - **Do NOT set `CARGO_TARGET_DIR` to one shared workspace `target/`.** Cargo's per-package
+    metadata hash omits the worktree PATH, so two worktrees collide on one fingerprint slot for
+    each workspace/path crate and one SILENTLY reuses (and runs) the other's compiled code with no
+    error -- a false-green in an FSV-gated repo (rust-lang/cargo#16642, lx-industries/openblob#522).
+    A shared target also serializes every build behind one `.cargo-lock` (rust-lang/cargo#16804),
+    and this repo's own gate already rejects a cross-checkout target with
+    `TEST_GATE_TARGET_OUTSIDE_REPO` (#1520/#1567/#1590).
+  - **sccache does NOT help here (measured, #1819 FSV).** It gives ZERO cache hits across
+    worktrees -- Cargo passes per-worktree absolute `--out-dir`/`-L dependency=`/`--extern` paths
+    that sccache folds into its cache key, so two worktree paths never share a key (its real value
+    is same-path CI rebuilds). Do not reach for it to solve cross-worktree recompiles.
+  - Disk-saving idiom for READ-ONLY checks only: a `cargo check` in a worktree with no warm target
+    can build into the MAIN checkout's warm `target/` via `CARGO_TARGET_DIR` to avoid a fresh
+    multi-GB tree -- SAFE only for check of origin/main-identical source, NEVER to build/run
+    divergent worktree code (the cross-contamination above). The structural fix (an out-of-tree
+    content-addressed build dir) is rust-lang/cargo#16147/#5931 and not yet stable.
 - Use `scripts/check-format.ps1` as the repo format gate on Windows. Do not use
   root `cargo fmt --all -- --check` as the gate; it includes local Calyx path
   dependencies in one oversized rustfmt invocation and can fail with Windows
