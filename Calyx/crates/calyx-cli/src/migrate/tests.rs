@@ -406,61 +406,79 @@ fn maybe_write_fsv_json(name: &str, value: &serde_json::Value) {
 }
 
 fn seed_sqlite(path: &Path) {
-    let conn = Connection::open(path).unwrap();
-    create_chunks_table(&conn);
-    conn.execute(
-        "INSERT INTO chunks VALUES('kernel-1','db','alpha beta',?1)",
-        [embedding(1.0)],
-    )
-    .unwrap();
-    conn.execute(
-        "INSERT INTO chunks VALUES('hot-2','db','gamma delta',?1)",
-        [embedding(0.0)],
-    )
-    .unwrap();
+    let mut conn = Connection::open(path).unwrap();
+    let transaction = conn.transaction().unwrap();
+    create_chunks_table(&transaction);
+    transaction
+        .execute(
+            "INSERT INTO chunks VALUES('kernel-1','db','alpha beta',?1)",
+            [embedding(1.0)],
+        )
+        .unwrap();
+    transaction
+        .execute(
+            "INSERT INTO chunks VALUES('hot-2','db','gamma delta',?1)",
+            [embedding(0.0)],
+        )
+        .unwrap();
+    transaction.commit().unwrap();
 }
 
 fn seed_numbered_sqlite(path: &Path, rows: usize) {
-    let conn = Connection::open(path).unwrap();
-    create_chunks_table(&conn);
-    for idx in 0..rows {
-        conn.execute(
-            "INSERT INTO chunks VALUES(?1,'db',?2,?3)",
-            params![
-                format!("chunk-{idx}"),
-                format!("content-{idx}"),
-                embedding(idx as f32)
-            ],
-        )
-        .unwrap();
+    let mut conn = Connection::open(path).unwrap();
+    let transaction = conn.transaction().unwrap();
+    create_chunks_table(&transaction);
+    {
+        let mut insert = transaction
+            .prepare("INSERT INTO chunks VALUES(?1,'db',?2,?3)")
+            .unwrap();
+        for idx in 0..rows {
+            insert
+                .execute(params![
+                    format!("chunk-{idx}"),
+                    format!("content-{idx}"),
+                    embedding(idx as f32)
+                ])
+                .unwrap();
+        }
     }
+    transaction.commit().unwrap();
 }
 
 fn seed_duplicate_content_sqlite(path: &Path) {
-    let conn = Connection::open(path).unwrap();
-    create_chunks_table(&conn);
-    conn.execute(
-        "INSERT INTO chunks VALUES('first','db','same content',?1)",
-        [embedding(1.0)],
-    )
-    .unwrap();
-    conn.execute(
-        "INSERT INTO chunks VALUES('second','db','same content',?1)",
-        [embedding(2.0)],
-    )
-    .unwrap();
+    let mut conn = Connection::open(path).unwrap();
+    let transaction = conn.transaction().unwrap();
+    create_chunks_table(&transaction);
+    transaction
+        .execute(
+            "INSERT INTO chunks VALUES('first','db','same content',?1)",
+            [embedding(1.0)],
+        )
+        .unwrap();
+    transaction
+        .execute(
+            "INSERT INTO chunks VALUES('second','db','same content',?1)",
+            [embedding(2.0)],
+        )
+        .unwrap();
+    transaction.commit().unwrap();
 }
 
 fn seed_temporal_sqlite(path: &Path, rows: &[(&str, &str, f32, &str)]) {
-    let conn = Connection::open(path).unwrap();
-    create_chunks_table_with_created_at(&conn);
-    for (chunk_id, content, first, created_at) in rows {
-        conn.execute(
-            "INSERT INTO chunks VALUES(?1,'db',?2,?3,?4)",
-            params![chunk_id, content, embedding(*first), created_at],
-        )
-        .unwrap();
+    let mut conn = Connection::open(path).unwrap();
+    let transaction = conn.transaction().unwrap();
+    create_chunks_table_with_created_at(&transaction);
+    {
+        let mut insert = transaction
+            .prepare("INSERT INTO chunks VALUES(?1,'db',?2,?3,?4)")
+            .unwrap();
+        for (chunk_id, content, first, created_at) in rows {
+            insert
+                .execute(params![chunk_id, content, embedding(*first), created_at])
+                .unwrap();
+        }
     }
+    transaction.commit().unwrap();
 }
 
 fn create_chunks_table(conn: &Connection) {

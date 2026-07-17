@@ -172,19 +172,24 @@ fn temp_root(name: &str) -> PathBuf {
 }
 
 fn seed_numbered_sqlite(path: &Path, rows: usize) {
-    let conn = Connection::open(path).unwrap();
-    create_chunks_table(&conn);
-    for idx in 0..rows {
-        conn.execute(
-            "INSERT INTO chunks VALUES(?1,'db',?2,?3)",
-            params![
-                format!("chunk-{idx}"),
-                format!("content-{idx}"),
-                embedding(idx as f32)
-            ],
-        )
-        .unwrap();
+    let mut conn = Connection::open(path).unwrap();
+    let transaction = conn.transaction().unwrap();
+    create_chunks_table(&transaction);
+    {
+        let mut insert = transaction
+            .prepare("INSERT INTO chunks VALUES(?1,'db',?2,?3)")
+            .unwrap();
+        for idx in 0..rows {
+            insert
+                .execute(params![
+                    format!("chunk-{idx}"),
+                    format!("content-{idx}"),
+                    embedding(idx as f32)
+                ])
+                .unwrap();
+        }
     }
+    transaction.commit().unwrap();
 }
 
 fn create_chunks_table(conn: &Connection) {
