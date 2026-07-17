@@ -489,3 +489,7 @@ fn reject_reserved_property(field: &str, key: &str) -> Result<(), EngineError> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "mcp_object_tools_validation_tests.rs"]
+mod tests;
