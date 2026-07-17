@@ -172,6 +172,46 @@ As a stronger check, the asset-backed tests themselves are the acceptance gate
 after restoring; env setup for the editor asset tests is in
 `docs/assets/asset-foundation.md` and the ONNX bootstrap note in `AGENTS.md`.
 
+## Prune Redundant Assets Safely (#1821)
+
+Never hand-delete vault files: the loader (`AssetVaultCatalog`) fail-louds on any
+manifest record whose file is missing, so a bare `rm` leaves dangling records
+that break every catalog load until the JSONL is repaired by hand (this is what
+#1811 had to do outside the tool). Use the fail-loud `prune` subcommand instead;
+it removes files AND their manifest records atomically and junction-safely.
+
+```powershell
+# Dry run (default): show what WOULD be removed, mutate nothing.
+python scripts\assets\intake_cc0_assets.py prune `
+  --vault-root C:\code\GameEditor\local-asset-vault `
+  --path sources\quaternius\game-kit\demo\dup.fbx
+
+# Apply: delete the file(s) + drop their records from BOTH manifests, purge stale
+# .litd-verify-cache receipts, and regenerate asset_vault_state_summary.json.
+python scripts\assets\intake_cc0_assets.py prune `
+  --vault-root C:\code\GameEditor\local-asset-vault `
+  --path sources\quaternius\game-kit\demo\dup.fbx --apply
+
+# Clean any pre-existing dangling records (record present, file already gone).
+python scripts\assets\intake_cc0_assets.py prune `
+  --vault-root C:\code\GameEditor\local-asset-vault --prune-dangling --apply
+```
+
+What prune guarantees (all checked BEFORE any mutation, so a rejected prune leaves
+the vault byte-for-byte unchanged):
+
+- Junction-safe: refuses any target that resolves OUTSIDE the vault or crosses a
+  reparse point (junction/symlink), and only ever `os.unlink`s individually named
+  files -- never a recursive/mirroring delete (the #1569 vault-wipe class).
+- Load-bearing test fixtures (`Stan.gltf`, `Leela.gltf`, `gate.glb`, `wall.glb`,
+  `Rock1.fbx`) can never be pruned.
+- Atomic manifest/file consistency: records are rewritten first (temp file +
+  atomic rename) so the catalog never observes a dangling record; a file that
+  cannot be deleted is left as a benign orphan (no record) a re-run cleans, and is
+  reported LOUD.
+- Vault tripwire: the count of TOP-LEVEL vault entries must be unchanged before vs
+  after; a drop (the junction-purge signature) aborts LOUD.
+
 ## Prevention: the robocopy /MIR junction footgun (#1569, #1518)
 
 The vault was emptied because a worktree held a directory JUNCTION pointing at

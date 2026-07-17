@@ -111,6 +111,43 @@ def select_candidates(candidates: list[Candidate], max_bytes: int) -> tuple[list
         used += declared
     return selected, rejected
 
+# Archive magic prefixes by file extension (issue #1593). A Google Drive large
+# pack that fails the virus-scan confirm flow lands as an HTML interstitial page
+# saved in place of the real archive; that page can match the declared byte size
+# yet is NOT the binary. Magic-byte verification catches a payload that passed the
+# size check but is not the expected archive, so a pack is NEVER recorded as
+# ingested without byte-level proof it is the real file.
+_ZIP_MAGICS = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
+_HTML_SNIFF_PREFIXES = (b"<!doctype", b"<html", b"<head", b"<!--", b"<?xml", b"<meta")
+
+
+def verify_download_magic(part_path: Path, destination: Path, *, is_drive: bool, context: str) -> None:
+    """Verify a freshly-downloaded payload is the expected binary, not HTML/junk.
+
+    Applies to Google Drive downloads (where the #1593 interstitial hides) and to
+    any ``.zip`` archive. Reads only the first bytes off disk. Raises LOUD naming
+    the pack + first bytes when the payload is an HTML interstitial or a ``.zip``
+    that lacks the PK local-file-header magic -- never a silent accept.
+    """
+    suffix = destination.suffix.lower()
+    if not is_drive and suffix != ".zip":
+        return
+    with open(_filesystem_path(part_path), "rb") as handle:
+        head = handle.read(16)
+    lowered = head.lstrip().lower()
+    if is_drive and any(lowered.startswith(prefix) for prefix in _HTML_SNIFF_PREFIXES):
+        raise RuntimeError(
+            f"Downloaded payload for {context} ({destination}) is HTML, not the expected binary "
+            f"archive -- the Google Drive virus-scan interstitial was not resolved. "
+            f"first-bytes={head!r}"
+        )
+    if suffix == ".zip" and not any(head.startswith(magic) for magic in _ZIP_MAGICS):
+        raise RuntimeError(
+            f"Downloaded payload for {context} ({destination}) is not a valid ZIP archive "
+            f"(missing PK magic); refusing to record it as ingested. first-bytes={head!r}"
+        )
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with open(_filesystem_path(path), "rb") as handle:
@@ -165,6 +202,7 @@ def download_item(vault_root: Path, item: DownloadItem, user_agent: str, retries
     if _path_exists(part):
         raise RuntimeError(f"Partial download exists and must be inspected or removed manually: {part}")
 
+    is_drive = net.google_drive_file_id_from_url(item.url) is not None
     last_error: Exception | None = None
     for attempt in range(1, retries + 1):
         sha = hashlib.sha256()
@@ -190,6 +228,7 @@ def download_item(vault_root: Path, item: DownloadItem, user_agent: str, retries
             md5_actual = md5.hexdigest() if md5 is not None else None
             if item.md5 is not None and md5_actual != item.md5:
                 raise RuntimeError(f"Downloaded md5 mismatch for {destination}: expected {item.md5}, got {md5_actual}")
+            verify_download_magic(part, destination, is_drive=is_drive, context=item.bundle_key)
             os.replace(_filesystem_path(part), _filesystem_path(destination))
             logging.info("downloaded %s (%s bytes)", destination, bytes_written)
             return DownloadResult(item, "downloaded", bytes_written, sha.hexdigest(), md5_actual)

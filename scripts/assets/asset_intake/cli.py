@@ -240,6 +240,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return args
 
 def main(argv: list[str]) -> int:
+    if argv and argv[0] == "prune":
+        from .prune import run as prune_run
+
+        return prune_run(argv[1:])
     args = parse_args(argv)
     vault_root: Path = args.vault_root
     vault_root.mkdir(parents=True, exist_ok=True)
