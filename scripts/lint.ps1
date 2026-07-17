@@ -17,6 +17,17 @@ $ErrorActionPreference = "Stop"
 
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 
+# #1809: 5.1-safe native-command invocation. Under Windows PowerShell 5.1 a native tool's
+# stderr line can raise a script-terminating NativeCommandError while $ErrorActionPreference
+# is 'Stop', misreporting clean clippy/cargo-deny output (which both write to stderr) as a
+# failure before $LASTEXITCODE is read. Invoke-GateNativeStream streams output live and returns
+# the real exit code without that abort. Dot-sourced (functions only).
+$gateNativeHelper = Join-Path $PSScriptRoot "gate-native-command.ps1"
+if (-not (Test-Path -LiteralPath $gateNativeHelper -PathType Leaf)) {
+    throw "LINT_GATE_FAILED: helper not found: $gateNativeHelper"
+}
+. $gateNativeHelper
+
 # Env-contract drift gate (#1492 item 4): every production env var read in crates/*/src must be
 # in docs/env-vars.md. Runs first - it needs no toolchain, so the contract is checked even on a
 # host without clippy/cargo-deny installed.
@@ -37,8 +48,8 @@ if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
     throw "LINT_GATE_FAILED: cargo was not found on PATH"
 }
 # clippy ships as a rustup component (see rust-toolchain.toml).
-& cargo clippy --version *> $null
-if ($LASTEXITCODE -ne 0) {
+$clippyProbe = Invoke-GateNativeCommand -FilePath "cargo" -ArgumentList @("clippy", "--version")
+if ($clippyProbe.ExitCode -ne 0) {
     throw "LINT_GATE_FAILED: cargo-clippy not available. Install with: rustup component add clippy"
 }
 if (-not (Get-Command cargo-deny -ErrorAction SilentlyContinue)) {
@@ -57,9 +68,11 @@ foreach ($ws in $workspaces) {
     Push-Location -LiteralPath $ws.Root
     try {
         Write-Host "== clippy: $($ws.Name) =="
-        & cargo @clippyArgs
-        if ($LASTEXITCODE -ne 0) {
-            throw "LINT_GATE_FAILED: workspace=$($ws.Name) step=clippy exit_code=$LASTEXITCODE"
+        # #1809: stream via the 5.1-safe helper -- clippy writes all progress/diagnostics to
+        # stderr, which would abort the gate under EAP=Stop on PS 5.1 before the exit code is read.
+        $clippyExit = Invoke-GateNativeStream -FilePath "cargo" -ArgumentList $clippyArgs
+        if ($clippyExit -ne 0) {
+            throw "LINT_GATE_FAILED: workspace=$($ws.Name) step=clippy exit_code=$clippyExit"
         }
 
         # cargo-deny license policy (#1073) + advisories/bans. Every workspace is gated:
@@ -68,9 +81,11 @@ foreach ($ws in $workspaces) {
         $inTreeDeny = Join-Path $ws.Root "deny.toml"
         if (Test-Path -LiteralPath $inTreeDeny -PathType Leaf) {
             Write-Host "== cargo-deny: $($ws.Name) (in-tree deny.toml) =="
-            & cargo-deny check
-            if ($LASTEXITCODE -ne 0) {
-                throw "LINT_GATE_FAILED: workspace=$($ws.Name) step=cargo-deny exit_code=$LASTEXITCODE"
+            # #1809: cargo-deny writes its human-readable report to stderr; stream via the
+            # 5.1-safe helper so a clean report (exit 0) is not misread as a failure on PS 5.1.
+            $denyExit = Invoke-GateNativeStream -FilePath "cargo-deny" -ArgumentList @("check")
+            if ($denyExit -ne 0) {
+                throw "LINT_GATE_FAILED: workspace=$($ws.Name) step=cargo-deny exit_code=$denyExit"
             }
         } elseif ($ws.DenyConfig) {
             if (-not (Test-Path -LiteralPath $ws.DenyConfig -PathType Leaf)) {
@@ -78,9 +93,10 @@ foreach ($ws in $workspaces) {
             }
             $wsManifest = Join-Path $ws.Root "Cargo.toml"
             Write-Host "== cargo-deny: $($ws.Name) (external policy $($ws.DenyConfig)) =="
-            & cargo-deny --manifest-path $wsManifest --config $ws.DenyConfig check
-            if ($LASTEXITCODE -ne 0) {
-                throw "LINT_GATE_FAILED: workspace=$($ws.Name) step=cargo-deny exit_code=$LASTEXITCODE"
+            # #1809: stream via the 5.1-safe helper (cargo-deny reports on stderr).
+            $denyExit = Invoke-GateNativeStream -FilePath "cargo-deny" -ArgumentList @("--manifest-path", $wsManifest, "--config", $ws.DenyConfig, "check")
+            if ($denyExit -ne 0) {
+                throw "LINT_GATE_FAILED: workspace=$($ws.Name) step=cargo-deny exit_code=$denyExit"
             }
         } else {
             throw "LINT_GATE_FAILED: workspace=$($ws.Name) has no in-tree deny.toml and no mapped policy file. Add scripts/$($ws.Name.ToLower())-deny.toml and wire it into `$workspaces. Refusing to skip cargo-deny silently (#1517)."
