@@ -7,10 +7,13 @@ use litd_engine::{
     EngineError,
     app::{AppModule, FrameTick},
     game_package::RuntimePackageReadback,
-    game_runtime::{MatchRuntimeSession, SessionOrder},
+    game_runtime::{CampaignFlow, MatchRuntimeSession, SessionOrder},
 };
 
 use crate::runtime_state::RuntimeCounterState;
+
+/// #1852: the save slot a campaign package's flow runner boots into by default.
+const CAMPAIGN_DEFAULT_SAVE_SLOT: u32 = 1;
 
 #[derive(Default)]
 pub(super) struct RuntimeCounters {
@@ -61,19 +64,40 @@ impl GameRuntimeModule {
         counters: Arc<RuntimeCounters>,
         package: &RuntimePackageReadback,
     ) -> Result<Self, EngineError> {
-        let session = match &package.runtime {
-            Some(manifest) => {
-                let session = MatchRuntimeSession::from_manifest(manifest)
-                    .map_err(|error| runtime_host_error("session.build", error.to_string()))?;
-                counters.session_active.store(true, Ordering::Relaxed);
-                counters
-                    .session_state_hash
-                    .store(session.combined_state_hash(), Ordering::Relaxed);
-                Some(session)
-            }
-            None => None,
-        };
+        let session = Self::boot_session(package)?;
+        if let Some(session) = &session {
+            counters.session_active.store(true, Ordering::Relaxed);
+            counters
+                .session_state_hash
+                .store(session.combined_state_hash(), Ordering::Relaxed);
+        }
         Ok(Self { counters, session })
+    }
+
+    /// Resolve which match session (if any) this package boots into:
+    /// - a #1843 single-map runtime package boots its embedded datasets directly;
+    /// - a #1852 campaign package boots its ENTRY chapter's match via the campaign flow
+    ///   runner (a cinematic entry chapter that embeds no datasets boots no session);
+    /// - a plain package (no runtime, no campaign) boots no session (tick counter only).
+    fn boot_session(
+        package: &RuntimePackageReadback,
+    ) -> Result<Option<MatchRuntimeSession>, EngineError> {
+        if let Some(manifest) = &package.runtime {
+            let session = MatchRuntimeSession::from_manifest(manifest)
+                .map_err(|error| runtime_host_error("session.build", error.to_string()))?;
+            return Ok(Some(session));
+        }
+        if let Some(campaign) = &package.campaign {
+            let flow = CampaignFlow::boot(campaign.clone(), CAMPAIGN_DEFAULT_SAVE_SLOT)
+                .map_err(|error| runtime_host_error("campaign.boot", error.to_string()))?;
+            if flow.current_chapter_boots_match() {
+                let session = flow
+                    .instantiate_current_session()
+                    .map_err(|error| runtime_host_error("campaign.session", error.to_string()))?;
+                return Ok(Some(session));
+            }
+        }
+        Ok(None)
     }
 }
 

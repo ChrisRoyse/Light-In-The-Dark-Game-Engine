@@ -940,3 +940,9 @@ name = "issue850_848_game_runtime_fsv"
 path = "examples/issue850_848_game_runtime_fsv.rs"
 required-features = ["fsv"]
 harness = false
+
+[[example]]
+name = "issue1852_campaign_flow_fsv"
+path = "examples/issue1852_campaign_flow_fsv.rs"
+required-features = ["fsv"]
+harness = false
