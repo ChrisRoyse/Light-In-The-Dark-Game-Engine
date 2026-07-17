@@ -78,6 +78,9 @@ pub fn lower_campaign(
     campaign.validate()?;
     let mut chapters = Vec::new();
     let mut maps: BTreeMap<String, Value> = BTreeMap::new();
+    // #1852: per-chapter lowered runtime datasets so the campaign flow runner can BOOT each
+    // chapter as a match. Inference resolves the value type from the struct field below.
+    let mut chapter_runtime_datasets = BTreeMap::new();
     for chapter in &campaign.chapters {
         let Some(map_package) = chapter_maps.get(&chapter.map_ref) else {
             return Err(invalid_campaign(
@@ -101,6 +104,12 @@ pub fn lower_campaign(
             shared_data_resolution: resolution,
         });
         maps.insert(chapter.map_ref.clone(), map_package.document.clone());
+        // A chapter whose authored world carried object-data that lowered to a runnable
+        // economy+blueprint+constants set embeds it here (keyed by map_ref); a cinematic
+        // chapter whose world carried none embeds nothing (serde(default) empty).
+        if let Some(runtime) = &map_package.runtime {
+            chapter_runtime_datasets.insert(chapter.map_ref.clone(), runtime.clone());
+        }
     }
     let mut manifest = RuntimeCampaignManifest {
         schema: LITD_CAMPAIGN_MANIFEST_SCHEMA.to_string(),
@@ -113,6 +122,7 @@ pub fn lower_campaign(
         shared_object_data: campaign.shared_object_data.clone(),
         hero_carryover_slots: campaign.hero_carryover_slots.clone(),
         maps,
+        chapter_runtime_datasets,
         manifest_fingerprint: String::new(),
     };
     manifest.manifest_fingerprint = manifest.compute_fingerprint()?;

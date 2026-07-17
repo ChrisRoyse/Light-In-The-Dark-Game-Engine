@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
+use super::super::LITD_LOWERED_DOCUMENT_SCHEMA;
 use super::*;
 
 fn lowered_map(id: &str) -> Value {
@@ -38,6 +39,7 @@ fn manifest_with(maps: BTreeMap<String, Value>) -> RuntimeCampaignManifest {
             carries_items: true,
         }],
         maps,
+        chapter_runtime_datasets: BTreeMap::new(),
         manifest_fingerprint: String::new(),
     };
     manifest.manifest_fingerprint = manifest.compute_fingerprint().unwrap();
@@ -146,4 +148,68 @@ fn reordering_chapters_changes_fingerprint_deterministically() {
     assert_ne!(before, after, "reordering must change the fingerprint");
     // Determinism: recomputing yields the identical value both runs.
     assert_eq!(after, reordered.compute_fingerprint().unwrap());
+}
+
+// --- #1852: per-chapter embedded runtime datasets ---
+
+#[test]
+fn campaign_with_per_chapter_runtime_datasets_validates() {
+    let fixture = crate::game_runtime::campaign_flow_fixture::two_chapter_campaign();
+    validate_campaign_manifest(
+        &fixture.manifest,
+        &fixture.entry_document,
+        &fixture.entry_document_fingerprint,
+    )
+    .expect("2-chapter datasets campaign validates");
+    // Every combat chapter's map_ref resolves to embedded datasets.
+    assert!(fixture.manifest.chapter_runtime_datasets("map_a").is_some());
+    assert!(fixture.manifest.chapter_runtime_datasets("map_b").is_some());
+}
+
+#[test]
+fn runtime_datasets_keyed_by_unknown_map_ref_fails_loud() {
+    let mut fixture = crate::game_runtime::campaign_flow_fixture::two_chapter_campaign();
+    let stolen = fixture
+        .manifest
+        .chapter_runtime_datasets("map_a")
+        .unwrap()
+        .clone();
+    fixture
+        .manifest
+        .chapter_runtime_datasets
+        .insert("map_ghost".to_string(), stolen);
+    fixture.manifest.manifest_fingerprint = fixture.manifest.compute_fingerprint().unwrap();
+    let error = validate_campaign_manifest(
+        &fixture.manifest,
+        &fixture.entry_document,
+        &fixture.entry_document_fingerprint,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("map_ghost"), "error was {error}");
+}
+
+#[test]
+fn tampered_chapter_runtime_datasets_fails_loud() {
+    let mut fixture = crate::game_runtime::campaign_flow_fixture::two_chapter_campaign();
+    // Mutate a datasets sub-field WITHOUT re-deriving its own fingerprint, then re-stamp the
+    // manifest fingerprint so the tamper must be caught by the datasets re-validation.
+    let datasets = fixture
+        .manifest
+        .chapter_runtime_datasets
+        .get_mut("map_a")
+        .unwrap();
+    datasets.constants.match_seed ^= 0xFFFF;
+    fixture.manifest.manifest_fingerprint = fixture.manifest.compute_fingerprint().unwrap();
+    let error = validate_campaign_manifest(
+        &fixture.manifest,
+        &fixture.entry_document,
+        &fixture.entry_document_fingerprint,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.to_lowercase().contains("fingerprint"),
+        "error was {error}"
+    );
 }

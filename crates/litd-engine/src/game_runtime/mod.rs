@@ -53,6 +53,11 @@ pub mod datasets;
 pub mod session;
 // #1851: the lowered ECA trigger graph those datasets carry + its session evaluator.
 pub mod trigger_graph;
+// #1852: the single-player campaign flow runner (chapter advance + hero carry-over + save).
+pub mod campaign_flow;
+// #1852: a real 2-chapter lowered campaign, shared by the flow unit tests + the FSV example.
+#[cfg(any(test, feature = "fsv"))]
+pub mod campaign_flow_fixture;
 
 // Match-structure core (#804): players/alliances (#836), groups/orders (#851),
 // victory/defeat (#838). Its order queue lives in `match_orders` to avoid a name
@@ -128,6 +133,9 @@ pub use trigger_graph::{
 };
 pub use victory::{GameOverEvent, PlayerResult, StructureLedger, VictoryCondition, VictoryState};
 
+pub use campaign_flow::{
+    CAMPAIGN_PROGRESS_CATEGORY, CHAPTER_UNLOCK_CATEGORY, CampaignFlow, ChapterAdvance,
+};
 pub use error::GameRuntimeError;
 pub use hero_carryover::HeroProgress;
 pub use kv_store::{CAMPAIGN_KV_SCHEMA, CampaignKvStore, CampaignUnitSnapshot, CampaignValue};
