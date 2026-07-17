@@ -71,6 +71,16 @@ impl FrozenContentRow {
             .pointer(pointer)
             .and_then(|value| value.as_i64())
     }
+
+    /// Read a string value out of the frozen authored payload by JSON pointer (e.g. `/role`).
+    /// Returns `None` if the pointer is absent or non-string; value inspection is a read of
+    /// already-frozen data, never a live Calyx query.
+    pub fn payload_str(&self, pointer: &str) -> Option<&str> {
+        self.readback
+            .payload
+            .pointer(pointer)
+            .and_then(|value| value.as_str())
+    }
 }
 
 /// The frozen content table built once at startup. After construction it is pure in-memory data;
