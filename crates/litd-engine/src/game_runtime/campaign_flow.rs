@@ -55,6 +55,7 @@ pub struct ChapterAdvance {
 }
 
 /// The deterministic campaign flow state machine.
+#[derive(Debug)]
 pub struct CampaignFlow {
     manifest: RuntimeCampaignManifest,
     save_slot: u32,

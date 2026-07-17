@@ -212,6 +212,12 @@ fn chapter_without_embedded_datasets_cannot_boot_a_match() {
     fixture.manifest.chapter_runtime_datasets.remove("map_a");
     let flow = CampaignFlow::boot(fixture.manifest, SAVE_SLOT).expect("boot");
     assert!(!flow.current_chapter_boots_match());
-    let error = flow.instantiate_current_session().unwrap_err().to_string();
+    // `MatchRuntimeSession` (session.rs, another lane) is not `Debug`, so take the error via
+    // `.err().unwrap()` (no `Debug` bound on the Ok type) rather than `.unwrap_err()`.
+    let error = flow
+        .instantiate_current_session()
+        .err()
+        .unwrap()
+        .to_string();
     assert!(error.contains("no runtime datasets") || error.contains("embeds no runtime"));
 }

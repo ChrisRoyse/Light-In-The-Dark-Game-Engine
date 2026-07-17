@@ -39,6 +39,7 @@ fn manifest_with(maps: BTreeMap<String, Value>) -> RuntimeCampaignManifest {
             carries_items: true,
         }],
         maps,
+        chapter_runtime_datasets: BTreeMap::new(),
         manifest_fingerprint: String::new(),
     };
     manifest.manifest_fingerprint = manifest.compute_fingerprint().unwrap();
