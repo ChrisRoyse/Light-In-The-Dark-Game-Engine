@@ -107,13 +107,14 @@ pub(crate) fn load_cpu_explicit_panel_state(
                 slot.state = SlotState::Active;
                 loaded_learned += 1;
             }
-            Err(error) if is_lens_unreachable(&error) => {
-                // The AI addon (ONNX runtime) is unavailable for THIS lens. Rather
-                // than fail the whole authoring persist (#1791), register a pending
-                // stub carrying the exact frozen contract + spec so the declared-
-                // lens gate and the A37 roster identity still hold, and the measure
-                // path degrades this slot to absent(LensUnavailable) for addon-time
-                // backfill. Mirrors calyx-mcp ingest:385 degradation semantics.
+            Err(error) if is_addon_backfill_pending(&error) => {
+                // The AI addon is unavailable for THIS lens -- either the ONNX runtime
+                // is unreachable OR the model artifact is not yet materialized on this
+                // host (#1866). Rather than fail the whole authoring persist (#1791),
+                // register a pending stub carrying the exact frozen contract + spec so
+                // the declared-lens gate and the A37 roster identity still hold, and the
+                // measure path degrades this slot to absent(LensUnavailable) for
+                // addon-time backfill. Mirrors calyx-mcp ingest:385 degradation semantics.
                 register_pending_unavailable_lens(&mut registry, snapshot, spec)?;
                 slot.state = SlotState::Active;
                 pending_learned += 1;
@@ -409,13 +410,26 @@ fn cpu_explicit_text_candidate(slot: &Slot) -> bool {
         && !slot.excluded_from_dedup
 }
 
-/// True when a lens-load failure is the addon-absent signature (ORT unreachable),
-/// not a genuine corruption/regression. The load helpers embed `error.code` in the
-/// reason string, so we match the stable `CALYX_LENS_UNREACHABLE` code (#1791).
-fn is_lens_unreachable(error: &EngineCalyxContentError) -> bool {
+/// True when a lens-load failure is an addon-not-materialized signature, not a genuine
+/// corruption/regression. Two cases both mean "the AI addon (runtime and/or model
+/// weights) is not present, defer this lens for backfill" (#1791/#1866):
+///   * the ORT runtime is unreachable (`CALYX_LENS_UNREACHABLE`, e.g. ORT_DYLIB_PATH
+///     unset) -- the original #1791 case; and
+///   * an ONNX dense/ColBERT model artifact is not yet on disk, which the runtime
+///     reports as `CALYX_LENS_CONFIG_INVALID` with a "... is missing" message
+///     (custom.rs / colbert.rs `ensure_file`). A model that has not been downloaded is
+///     a backfill-pending condition, exactly matching the #1791 doctrine ("persist
+///     without ORT models present"); the fastembed families already surface a missing
+///     model as `CALYX_LENS_UNREACHABLE`.
+/// The load helpers embed `error.code` + `error.message` in the reason string, so we
+/// match those stable substrings. A malformed config (`CALYX_LENS_CONFIG_INVALID` with
+/// a "parse ... failed" message) or a weights drift carries a DIFFERENT reason and is
+/// NOT matched here, so genuine corruption still fails loud.
+fn is_addon_backfill_pending(error: &EngineCalyxContentError) -> bool {
     match error {
         EngineCalyxContentError::Measurement { reason, .. } => {
             reason.contains("CALYX_LENS_UNREACHABLE")
+                || (reason.contains("CALYX_LENS_CONFIG_INVALID") && reason.contains(" is missing"))
         }
         _ => false,
     }

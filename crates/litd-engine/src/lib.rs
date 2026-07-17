@@ -37,6 +37,7 @@ mod calyx_content_measurement;
 pub mod calyx_content_measurement_absent;
 mod calyx_content_measurement_exec;
 mod calyx_content_measurement_panel;
+pub mod calyx_content_provision;
 pub mod calyx_content_runtime;
 mod calyx_content_vectors;
 pub mod calyx_editor_intelligence;
