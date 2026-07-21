@@ -119,6 +119,8 @@ pub struct MatchRuntimeSession {
     next_spawned_unit_id: u32,
     /// #1861: presentation camera-follow binding (NOT hashed -- presentation tier).
     camera_follow_unit: Option<u32>,
+    /// #1856: lowered spatial region set (optional package section).
+    regions: Option<super::regions::LoweredRegionSet>,
     order_log: Vec<SessionOrder>,
     applied_tick: u64,
 }
@@ -177,8 +179,9 @@ impl MatchRuntimeSession {
             &manifest.economy,
             &constants,
         )?;
-        // #1851: the ECA trigger evaluator state, seeded from the lowered graph.
-        let triggers = TriggerRuntime::new(manifest.triggers.as_ref());
+        // #1851/#1856: ECA trigger evaluator, seeded with the graph + region set.
+        let triggers =
+            TriggerRuntime::new(manifest.triggers.as_ref(), manifest.regions.as_ref());
         let next_spawned_unit_id = field_units
             .iter()
             .map(|u| u.id)
@@ -201,6 +204,7 @@ impl MatchRuntimeSession {
             cinematic_gate: None,
             next_spawned_unit_id,
             camera_follow_unit: None,
+            regions: manifest.regions.clone(),
             order_log: Vec::new(),
             applied_tick: 0,
         };
@@ -260,6 +264,30 @@ impl MatchRuntimeSession {
                 cell_x: u.cell_x,
                 cell_z: u.cell_z,
             })
+    }
+
+    /// #1856: the package region set, if present.
+    pub fn regions(&self) -> Option<&super::regions::LoweredRegionSet> {
+        self.regions.as_ref()
+    }
+
+    /// #1856: whether a field unit currently sits inside a region cell rect.
+    pub fn unit_in_region(&self, unit: u32, region: u32) -> Result<bool, GameRuntimeError> {
+        let Some(set) = self.regions.as_ref() else {
+            return Err(GameRuntimeError::Invalid {
+                field: "session.regions".to_string(),
+                reason: "package embeds no region set (#1856)".to_string(),
+            });
+        };
+        let region = set.region(region).ok_or_else(|| GameRuntimeError::Invalid {
+            field: "session.regions".to_string(),
+            reason: format!("region_id {region} is absent from the package region set"),
+        })?;
+        let unit = self.field_unit(unit).ok_or_else(|| GameRuntimeError::Invalid {
+            field: "session.regions".to_string(),
+            reason: format!("field unit {unit} is not live in the session"),
+        })?;
+        Ok(region.contains_cell(unit.cell_x, unit.cell_z))
     }
 
     /// The single deterministic value the replay + save/load acid tests assert on. Mixes

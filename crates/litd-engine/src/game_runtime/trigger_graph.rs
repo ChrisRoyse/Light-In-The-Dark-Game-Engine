@@ -7,9 +7,8 @@
 //! variable table plus per-trigger typed events, conditions, and actions. Every node
 //! is a closed enum -- the #1851 first-cut scope -- and the EDITOR lowering rejects
 //! any authored construct outside it FAIL-LOUD (it never silently drops a node the
-//! way the pre-#1851 lowering did). `unit_enters_region` is #1856 scope: the event
-//! enum is designed to grow a region variant without a wire break, but no region
-//! machinery exists here.
+//! way the pre-#1851 lowering did). #1856 adds `UnitEntersRegion` / `UnitLeavesRegion`
+//! events and `UnitInRegion` conditions over the fingerprinted region set.
 //!
 //! Self-fingerprinted with the same idiom as [`super::ai_profile::LoweredAiProfile`]:
 //! fnv1a64 over the canonical RON with the fingerprint cleared. A mutated node
@@ -76,8 +75,7 @@ pub struct TriggerVarInit {
     pub value: TriggerValue,
 }
 
-/// A runtime trigger event (the WHEN). First-cut #1851 scope; `unit_enters_region`
-/// is #1856 and will be added as a new variant carrying a region id.
+/// A runtime trigger event (the WHEN).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TriggerEvent {
     /// Fires exactly once, on the first session tick.
@@ -88,6 +86,10 @@ pub enum TriggerEvent {
     CountdownTimerExpires { timer: u32 },
     /// Fires when the blueprint unit transitions alive -> dead.
     UnitDies { unit: u32 },
+    /// #1856: any field unit transitions outside -> inside this region this tick.
+    UnitEntersRegion { region: u32 },
+    /// #1856: any field unit transitions inside -> outside this region this tick.
+    UnitLeavesRegion { region: u32 },
 }
 
 /// Integer comparison operator for [`TriggerCondition::IntegerCompare`].
@@ -126,6 +128,11 @@ pub enum TriggerCondition {
     FlagEquals {
         left: FlagOperand,
         right: FlagOperand,
+    },
+    /// #1856: the named field unit's cell is inside the region right now.
+    UnitInRegion {
+        unit: u32,
+        region: u32,
     },
 }
 
@@ -256,6 +263,7 @@ impl LoweredTriggerGraph {
                     self.check_flag_operand(id, left)?;
                     self.check_flag_operand(id, right)?;
                 }
+                TriggerCondition::UnitInRegion { .. } => {}
             }
         }
         for action in &trigger.actions {
@@ -377,8 +385,14 @@ pub fn validate_trigger_graph_against_blueprint(
             }
         }
         for condition in &trigger.conditions {
-            if let TriggerCondition::UnitAlive { unit } = condition {
-                require(id, *unit, "unit_alive condition")?;
+            match condition {
+                TriggerCondition::UnitAlive { unit } => {
+                    require(id, *unit, "unit_alive condition")?;
+                }
+                TriggerCondition::UnitInRegion { unit, .. } => {
+                    require(id, *unit, "unit_in_region condition")?;
+                }
+                _ => {}
             }
         }
         for action in &trigger.actions {

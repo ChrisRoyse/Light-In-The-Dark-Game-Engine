@@ -136,7 +136,7 @@ fn issue1851_first_cut_graph_lowers_to_typed_nodes() {
             ),
         ],
     );
-    let lowered = lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles())
+    let lowered = lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles(), &std::collections::BTreeMap::new())
         .expect("first-cut graph lowers");
     lowered.validate().expect("lowered graph valid");
     assert_eq!(lowered.variables.len(), 2);
@@ -192,7 +192,7 @@ fn issue1851_region_constructs_rejected_naming_1856() {
             vec![node("a1", "kill_unit", 0, &[("unit_id", "boss")])],
         )],
     );
-    let error = lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles())
+    let error = lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles(), &std::collections::BTreeMap::new())
         .expect_err("region event must be rejected, not dropped");
     let text = error.to_string();
     assert!(
@@ -216,7 +216,7 @@ fn issue1851_region_constructs_rejected_naming_1856() {
             )],
         )],
     );
-    let error = lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles())
+    let error = lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles(), &std::collections::BTreeMap::new())
         .expect_err("region move target rejected");
     assert!(error.to_string().contains("1856"));
 }
@@ -234,7 +234,7 @@ fn issue1851_out_of_scope_constructs_rejected_loud() {
         )],
     );
     assert_eq!(
-        code(lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles()).unwrap_err()),
+        code(lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles(), &std::collections::BTreeMap::new()).unwrap_err()),
         "LITD-GAME-PACKAGE-INVALID-CONFIG"
     );
     // Out-of-scope action.
@@ -248,7 +248,7 @@ fn issue1851_out_of_scope_constructs_rejected_loud() {
         )],
     );
     assert_eq!(
-        code(lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles()).unwrap_err()),
+        code(lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles(), &std::collections::BTreeMap::new()).unwrap_err()),
         "LITD-GAME-PACKAGE-INVALID-CONFIG"
     );
     // Out-of-scope variable type.
@@ -257,7 +257,7 @@ fn issue1851_out_of_scope_constructs_rejected_loud() {
         Vec::new(),
     );
     assert_eq!(
-        code(lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles()).unwrap_err()),
+        code(lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles(), &std::collections::BTreeMap::new()).unwrap_err()),
         "LITD-GAME-PACKAGE-INVALID-CONFIG"
     );
     // Fractional elapsed seconds.
@@ -276,7 +276,7 @@ fn issue1851_out_of_scope_constructs_rejected_loud() {
         )],
     );
     assert_eq!(
-        code(lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles()).unwrap_err()),
+        code(lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles(), &std::collections::BTreeMap::new()).unwrap_err()),
         "LITD-GAME-PACKAGE-INVALID-CONFIG"
     );
 }
@@ -293,7 +293,7 @@ fn issue1851_dangling_references_rejected() {
             vec![node("a1", "fire_trigger", 0, &[("trigger", "1")])],
         )],
     );
-    let error = lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles())
+    let error = lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles(), &std::collections::BTreeMap::new())
         .expect_err("unknown unit rejected");
     assert!(error.to_string().contains("ghost"));
     // Undeclared variable in a set_variable action.
@@ -312,7 +312,7 @@ fn issue1851_dangling_references_rejected() {
         )],
     );
     assert_eq!(
-        code(lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles()).unwrap_err()),
+        code(lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles(), &std::collections::BTreeMap::new()).unwrap_err()),
         "LITD-GAME-PACKAGE-INVALID-CONFIG"
     );
     // Undeclared variable used as a comparison operand (and not a literal).
@@ -331,7 +331,7 @@ fn issue1851_dangling_references_rejected() {
         )],
     );
     assert_eq!(
-        code(lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles()).unwrap_err()),
+        code(lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles(), &std::collections::BTreeMap::new()).unwrap_err()),
         "LITD-GAME-PACKAGE-INVALID-CONFIG"
     );
 }
@@ -356,7 +356,7 @@ fn issue1851_wasm_escape_rejected() {
     });
     let authored = state(Vec::new(), vec![wasm_graph]);
     assert_eq!(
-        code(lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles()).unwrap_err()),
+        code(lower_trigger_graphs_for_runtime(&authored, TICK_RATE, &handles(), &std::collections::BTreeMap::new()).unwrap_err()),
         "LITD-GAME-PACKAGE-INVALID-CONFIG"
     );
 }

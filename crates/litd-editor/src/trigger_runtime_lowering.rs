@@ -5,24 +5,20 @@
 //! `lower_trigger_state` (organization lowering, #833/#835) dropped every
 //! event/condition/action, so no authored trigger could ever fire in a packaged
 //! game. This valve maps the authored `EcaGraph` nodes to the TYPED engine enums.
-//! Doctrine: any authored construct outside the #1851 first-cut runtime scope is
-//! rejected FAIL-LOUD with a typed error naming the construct and the tracking
-//! issue -- NEVER silently dropped. `unit_enters_region` / region constructs are
-//! #1856 scope and get their own explicit rejection message.
+//! Doctrine: any authored construct outside the runtime scope is rejected
+//! FAIL-LOUD with a typed error naming the construct -- NEVER silently dropped.
 //!
-//! First-cut scope executed by the session evaluator:
-//! - events: map_initialization, elapsed_game_time (integer seconds -> ticks),
-//!   countdown_timer_expires, unit_dies
+//! Scope executed by the session evaluator:
+//! - events: map_initialization, elapsed_game_time, countdown_timer_expires,
+//!   unit_dies, unit_enters_region / unit_leaves_region (#1856)
 //! - conditions: unit_alive, integer_equal/greater_than/greater_equal,
-//!   boolean_equal (operands: literal or declared variable)
-//! - actions: kill_unit, move_unit, order_unit (cell targets), set_variable
-//!   (+ the typed set_*_variable forms), fire_trigger
+//!   boolean_equal, unit_in_region (#1856)
+//! - actions: unit-affecting + #1855 runtime-effect set (see action lowering)
 //! - variables: global Integer/Boolean/String scalars
 //!
-//! Unit references are AUTHORED OBJECT IDS, resolved here against the same
-//! object-id -> runtime-handle map `lower_runtime_datasets` assigns to placed
-//! units, so a trigger naming a unit that is not placed on the map fails loud at
-//! lowering, never at runtime.
+//! Unit/region references are AUTHORED OBJECT IDS, resolved here against the
+//! handle maps `lower_runtime_datasets` assigns, so a dangling name fails loud
+//! at lowering, never at runtime.
 
 use std::collections::BTreeMap;
 
@@ -45,11 +41,13 @@ fn scope_error<T>(field: &str, reason: impl Into<String>) -> Result<T, EngineErr
 
 /// Lower the persisted trigger state into the runtime-executable graph. `tick_rate`
 /// converts authored elapsed SECONDS to deterministic ticks; `unit_handles` maps
-/// authored placed-unit object ids to runtime unit handles.
+/// authored placed-unit object ids to runtime unit handles; `region_handles` maps
+/// authored region name/id to runtime region ids (#1856).
 pub fn lower_trigger_graphs_for_runtime(
     state: &McpTriggerRuntimeState,
     tick_rate: u32,
     unit_handles: &BTreeMap<String, u32>,
+    region_handles: &BTreeMap<String, u32>,
 ) -> Result<LoweredTriggerGraph, EngineError> {
     if tick_rate == 0 {
         return scope_error("tick_rate", "tick_rate must be non-zero");
@@ -60,7 +58,13 @@ pub fn lower_trigger_graphs_for_runtime(
     }
     let mut triggers = Vec::with_capacity(state.graphs.len());
     for graph in &state.graphs {
-        triggers.push(lower_graph(graph, state, tick_rate, unit_handles)?);
+        triggers.push(lower_graph(
+            graph,
+            state,
+            tick_rate,
+            unit_handles,
+            region_handles,
+        )?);
     }
     lower_trigger_graph(variables, triggers)
 }
@@ -116,6 +120,7 @@ fn lower_graph(
     state: &McpTriggerRuntimeState,
     tick_rate: u32,
     unit_handles: &BTreeMap<String, u32>,
+    region_handles: &BTreeMap<String, u32>,
 ) -> Result<LoweredTrigger, EngineError> {
     let id = graph.trigger_id.as_str();
     if graph.wasm_escape.is_some() {
@@ -129,11 +134,23 @@ fn lower_graph(
     }
     let mut events = Vec::new();
     for node in ordered(&graph.events) {
-        events.push(lower_event(id, node, tick_rate, unit_handles)?);
+        events.push(lower_event(
+            id,
+            node,
+            tick_rate,
+            unit_handles,
+            region_handles,
+        )?);
     }
     let mut conditions = Vec::new();
     for node in ordered(&graph.conditions) {
-        conditions.push(lower_condition(id, node, state, unit_handles)?);
+        conditions.push(lower_condition(
+            id,
+            node,
+            state,
+            unit_handles,
+            region_handles,
+        )?);
     }
     let mut actions = Vec::new();
     for node in ordered(&graph.actions) {
@@ -215,11 +232,31 @@ fn resolve_unit(
         })
 }
 
+fn resolve_region(
+    trigger: &str,
+    node: &EcaNode,
+    region_handles: &BTreeMap<String, u32>,
+) -> Result<u32, EngineError> {
+    let name = arg(trigger, node, "region")?;
+    region_handles.get(name).copied().ok_or_else(|| {
+        EngineError::GamePackageInvalidConfig {
+            field: format!(
+                "litd_editor.trigger_runtime_lowering.{trigger}.{}",
+                node.node_id
+            ),
+            reason: format!(
+                "region {name:?} does not name an authored map region (no runtime handle)"
+            ),
+        }
+    })
+}
+
 fn lower_event(
     trigger: &str,
     node: &EcaNode,
     tick_rate: u32,
     unit_handles: &BTreeMap<String, u32>,
+    region_handles: &BTreeMap<String, u32>,
 ) -> Result<TriggerEvent, EngineError> {
     match node.operation.as_str() {
         "map_initialization" => Ok(TriggerEvent::MapInitialization),
@@ -253,19 +290,26 @@ fn lower_event(
         "unit_dies" => Ok(TriggerEvent::UnitDies {
             unit: resolve_unit(trigger, node, unit_handles)?,
         }),
-        "unit_enters_region" | "unit_leaves_region" | "region_becomes_active" => scope_error(
+        "unit_enters_region" => Ok(TriggerEvent::UnitEntersRegion {
+            region: resolve_region(trigger, node, region_handles)?,
+        }),
+        "unit_leaves_region" => Ok(TriggerEvent::UnitLeavesRegion {
+            region: resolve_region(trigger, node, region_handles)?,
+        }),
+        "region_becomes_active" => scope_error(
             trigger,
             format!(
-                "event {:?} needs the runtime region system, which is #1856 scope; \
-                 it cannot be lowered under #1851",
+                "event {:?} is not in the #1856 runtime scope (use unit_enters_region / \
+                 unit_leaves_region)",
                 node.operation
             ),
         ),
         other => scope_error(
             trigger,
             format!(
-                "event {other:?} is outside the #1851 first-cut runtime scope \
-                 (map_initialization, elapsed_game_time, countdown_timer_expires, unit_dies)"
+                "event {other:?} is outside the runtime scope \
+                 (map_initialization, elapsed_game_time, countdown_timer_expires, unit_dies, \
+                  unit_enters_region, unit_leaves_region)"
             ),
         ),
     }
@@ -329,6 +373,7 @@ fn lower_condition(
     node: &EcaNode,
     state: &McpTriggerRuntimeState,
     unit_handles: &BTreeMap<String, u32>,
+    region_handles: &BTreeMap<String, u32>,
 ) -> Result<TriggerCondition, EngineError> {
     let compare = |op: CompareOp| -> Result<TriggerCondition, EngineError> {
         Ok(TriggerCondition::IntegerCompare {
@@ -348,18 +393,16 @@ fn lower_condition(
             left: flag_operand(trigger, node, state, "left")?,
             right: flag_operand(trigger, node, state, "right")?,
         }),
-        "unit_in_region" => scope_error(
-            trigger,
-            format!(
-                "condition {:?} needs the runtime region system, which is #1856 scope",
-                node.operation
-            ),
-        ),
+        "unit_in_region" => Ok(TriggerCondition::UnitInRegion {
+            unit: resolve_unit(trigger, node, unit_handles)?,
+            region: resolve_region(trigger, node, region_handles)?,
+        }),
         other => scope_error(
             trigger,
             format!(
-                "condition {other:?} is outside the #1851 first-cut runtime scope \
-                 (unit_alive, integer_equal/greater_than/greater_equal, boolean_equal)"
+                "condition {other:?} is outside the runtime scope \
+                 (unit_alive, integer_equal/greater_than/greater_equal, boolean_equal, \
+                  unit_in_region)"
             ),
         ),
     }

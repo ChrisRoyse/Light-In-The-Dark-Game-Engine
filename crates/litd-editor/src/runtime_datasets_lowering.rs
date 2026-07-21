@@ -21,9 +21,10 @@
 use litd_engine::EngineError;
 use litd_engine::game_runtime::players::{PlayerController, PlayerSlot};
 use litd_engine::game_runtime::{
-    AuthoredUnit, EconomyRulesetAuthor, LoweredResourceKind, LoweredResourceNode,
+    AuthoredUnit, EconomyRulesetAuthor, LoweredRegion, LoweredResourceKind, LoweredResourceNode,
     LoweredStructureType, LoweredUnitEconomy, LoweredUpkeepTier, MatchBlueprint, OrderTargetKind,
-    RuntimeDatasetsManifest, UnitCapability, VictoryCondition, lower_runtime_constants,
+    RuntimeDatasetsManifest, UnitCapability, VictoryCondition, lower_region_set,
+    lower_runtime_constants,
 };
 
 /// The lowered "move" ability id every mobile unit gets, so the match core can validate a
@@ -307,25 +308,87 @@ pub fn lower_runtime_datasets_with_triggers(
     // #1786: lower any authored AiProfile objects, remapping their owner to the dense slot.
     let ai_profiles = lower_ai_profiles(&objects, &owners)?;
 
-    // #1851: lower the authored ECA trigger graphs (if a trigger state is supplied),
-    // resolving unit references against the handle map assigned above.
+    // #1856: lower authored EditorRegion objects to integer cell rects + handle map.
+    let (regions, region_handles) = lower_document_regions(document)?;
+
+    // #1851/#1856: lower the authored ECA trigger graphs (if a trigger state is supplied),
+    // resolving unit + region references against the handle maps assigned above.
     let triggers = trigger_state
         .map(|state| {
             crate::trigger_runtime_lowering::lower_trigger_graphs_for_runtime(
                 state,
                 tick_rate,
                 &unit_handles,
+                &region_handles,
             )
         })
         .transpose()?;
 
-    RuntimeDatasetsManifest::assemble_with_triggers(
+    RuntimeDatasetsManifest::assemble_with_regions(
         ruleset,
         lowered_match,
         constants,
         ai_profiles,
         triggers,
+        regions,
     )
+}
+
+/// #1856: lower every `EditorRegion` into a fingerprinted region set and a name/id
+/// handle map. World center±half_extents floor to inclusive integer cell rects
+/// (same cell convention as resource-node placement).
+fn lower_document_regions(
+    document: &EditorDocument,
+) -> Result<
+    (
+        Option<litd_engine::game_runtime::LoweredRegionSet>,
+        std::collections::BTreeMap<String, u32>,
+    ),
+    EngineError,
+> {
+    let mut regions_in: Vec<_> = document.regions.values().cloned().collect();
+    regions_in.sort_by(|a, b| a.id.cmp(&b.id));
+    if regions_in.is_empty() {
+        return Ok((None, std::collections::BTreeMap::new()));
+    }
+    let mut handles = std::collections::BTreeMap::new();
+    let mut lowered = Vec::with_capacity(regions_in.len());
+    for (index, region) in regions_in.iter().enumerate() {
+        if region.id.trim().is_empty() || region.name.trim().is_empty() {
+            return lower_error("regions", "region id and name must be non-empty");
+        }
+        let region_id = u32::try_from(index + 1).map_err(|_| {
+            EngineError::GamePackageInvalidConfig {
+                field: "litd_editor.runtime_datasets_lowering.regions".to_string(),
+                reason: "region count exceeds u32".to_string(),
+            }
+        })?;
+        let min_x = (region.center.x - region.half_extents.x).floor() as i32;
+        let max_x = (region.center.x + region.half_extents.x).floor() as i32;
+        let min_z = (region.center.z - region.half_extents.z).floor() as i32;
+        let max_z = (region.center.z + region.half_extents.z).floor() as i32;
+        if min_x > max_x || min_z > max_z {
+            return lower_error(
+                &region.id,
+                format!(
+                    "region {} collapses to inverted cell rect min=({min_x},{min_z}) \
+                     max=({max_x},{max_z})",
+                    region.name
+                ),
+            );
+        }
+        handles.insert(region.id.clone(), region_id);
+        handles.insert(region.name.clone(), region_id);
+        lowered.push(LoweredRegion {
+            region_id,
+            name: region.name.clone(),
+            min_x,
+            min_z,
+            max_x,
+            max_z,
+        });
+    }
+    Ok((Some(lower_region_set(lowered)?), handles))
 }
 
 fn lower_unit_object(

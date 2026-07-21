@@ -22,8 +22,11 @@ use crate::EngineError;
 use super::ai_profile::LoweredAiProfile;
 use super::blueprint::LoweredMatch;
 use super::lowered::{LoweredEconomyRuleset, validate_ruleset, verify_lowered_economy_ron};
+use super::regions::LoweredRegionSet;
 use super::time_of_day::TimeOfDayConfig;
-use super::trigger_graph::{LoweredTriggerGraph, validate_trigger_graph_against_blueprint};
+use super::trigger_graph::{
+    LoweredTriggerGraph, TriggerCondition, TriggerEvent, validate_trigger_graph_against_blueprint,
+};
 
 pub const LITD_RUNTIME_DATASETS_SCHEMA: &str = "litd.game.runtime_datasets.v1";
 pub const LITD_RUNTIME_CONSTANTS_SCHEMA: &str = "litd.game.runtime_constants.v1";
@@ -181,6 +184,9 @@ pub struct RuntimeDatasetsManifest {
     /// binding fingerprint so a tampered/substituted trigger section is rejected at load.
     #[serde(default)]
     pub triggers: Option<LoweredTriggerGraph>,
+    /// #1856: fingerprinted spatial region set (integer cell rects). Additive.
+    #[serde(default)]
+    pub regions: Option<LoweredRegionSet>,
     pub datasets_fingerprint: String,
 }
 
@@ -213,6 +219,18 @@ impl RuntimeDatasetsManifest {
         ai_profiles: Vec<LoweredAiProfile>,
         triggers: Option<LoweredTriggerGraph>,
     ) -> Result<Self, EngineError> {
+        Self::assemble_with_regions(economy, lowered_match, constants, ai_profiles, triggers, None)
+    }
+
+    /// Assemble a manifest carrying triggers + #1856 spatial regions.
+    pub fn assemble_with_regions(
+        economy: LoweredEconomyRuleset,
+        lowered_match: LoweredMatch,
+        constants: LoweredRuntimeConstants,
+        ai_profiles: Vec<LoweredAiProfile>,
+        triggers: Option<LoweredTriggerGraph>,
+        regions: Option<LoweredRegionSet>,
+    ) -> Result<Self, EngineError> {
         let mut manifest = Self {
             schema: LITD_RUNTIME_DATASETS_SCHEMA.to_string(),
             economy,
@@ -220,6 +238,7 @@ impl RuntimeDatasetsManifest {
             constants,
             ai_profiles,
             triggers,
+            regions,
             datasets_fingerprint: String::new(),
         };
         manifest.datasets_fingerprint = manifest.compute_fingerprint();
@@ -247,6 +266,16 @@ impl RuntimeDatasetsManifest {
             Some(graph) => {
                 hasher.update_u64_le(1);
                 hasher.update(graph.graph_fingerprint.as_bytes());
+            }
+        }
+        // #1856: fold the region set.
+        match &self.regions {
+            None => {
+                hasher.update_u64_le(0);
+            }
+            Some(set) => {
+                hasher.update_u64_le(1);
+                hasher.update(set.region_set_fingerprint.as_bytes());
             }
         }
         format!("{:016x}", hasher.finish())
@@ -291,12 +320,18 @@ pub fn validate_runtime_datasets(manifest: &RuntimeDatasetsManifest) -> Result<(
     for profile in &manifest.ai_profiles {
         validate_ai_profile_against_datasets(manifest, profile)?;
     }
+    // #1856 spatial regions: structural + fingerprint.
+    if let Some(regions) = &manifest.regions {
+        regions.validate()?;
+    }
     // #1851 ECA trigger graph: structural + fingerprint + CROSS-DATASET unit-reference
     // checks (a trigger naming a unit absent from the blueprint fails LOUD here).
     if let Some(graph) = &manifest.triggers {
         graph.validate()?;
         let blueprint = manifest.lowered_match.verify()?;
         validate_trigger_graph_against_blueprint(graph, &blueprint)?;
+        // #1856: every region id a trigger names must exist in the region set.
+        validate_trigger_regions(graph, manifest.regions.as_ref())?;
     }
     // Binding fingerprint: any swapped sub-dataset diverges here.
     let expected = manifest.compute_fingerprint();
@@ -305,6 +340,46 @@ pub fn validate_runtime_datasets(manifest: &RuntimeDatasetsManifest) -> Result<(
             expected,
             actual: manifest.datasets_fingerprint.clone(),
         });
+    }
+    Ok(())
+}
+
+/// #1856: region ids referenced by trigger events/conditions must exist in the set.
+fn validate_trigger_regions(
+    graph: &LoweredTriggerGraph,
+    regions: Option<&LoweredRegionSet>,
+) -> Result<(), EngineError> {
+    let mut needed: Vec<u32> = Vec::new();
+    for trigger in &graph.triggers {
+        for event in &trigger.events {
+            match event {
+                TriggerEvent::UnitEntersRegion { region }
+                | TriggerEvent::UnitLeavesRegion { region } => needed.push(*region),
+                _ => {}
+            }
+        }
+        for condition in &trigger.conditions {
+            if let TriggerCondition::UnitInRegion { region, .. } = condition {
+                needed.push(*region);
+            }
+        }
+    }
+    if needed.is_empty() {
+        return Ok(());
+    }
+    let Some(set) = regions else {
+        return datasets_error(
+            "regions",
+            "triggers reference regions but the package embeds no region set (#1856)",
+        );
+    };
+    for region_id in needed {
+        if set.region(region_id).is_none() {
+            return datasets_error(
+                "regions",
+                format!("trigger references region_id {region_id} absent from the region set"),
+            );
+        }
     }
     Ok(())
 }

@@ -54,6 +54,8 @@ pub mod datasets;
 pub mod session;
 // #1851: the lowered ECA trigger graph those datasets carry + its session evaluator.
 pub mod trigger_graph;
+// #1856: spatial regions (integer cell rects) + enter/leave evaluation inputs.
+pub mod regions;
 // #1852: the single-player campaign flow runner (chapter advance + hero carry-over + save).
 pub mod campaign_flow;
 mod campaign_flow_topology;
@@ -113,6 +115,9 @@ pub use blueprint::{
 pub use datasets::{
     LITD_RUNTIME_CONSTANTS_SCHEMA, LITD_RUNTIME_DATASETS_SCHEMA, LoweredRuntimeConstants,
     RuntimeDatasetsManifest, lower_runtime_constants, validate_runtime_datasets,
+};
+pub use regions::{
+    LITD_REGION_SET_SCHEMA, LoweredRegion, LoweredRegionSet, lower_region_set,
 };
 pub use groups::{
     AbilityId, OrderTarget, OrderTargetKind, PlayerGroups, SelectionModel, UnitCapabilities,
