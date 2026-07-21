@@ -90,10 +90,34 @@ impl AssetVaultCatalog {
         }
     }
 
+    /// Load the vault catalog from the download intake manifest, plus the extraction
+    /// manifest when the extract phase has already written it.
+    ///
+    /// Download is always required. Extraction is optional during progressive rematerialization
+    /// (#1878): kenney/zip extract may not have produced `asset_extraction_manifest.jsonl` yet.
+    /// A present-but-corrupt extraction file still fails loud via [`load_manifest_records`].
     pub fn load_default() -> Result<Self, EngineError> {
-        let paths = Self::default_manifest_paths()?;
-        let mut records = load_manifest_records(&paths[0], "download")?;
-        records.extend(load_manifest_records(&paths[1], "extraction")?);
+        let download = Self::download_manifest_path()?;
+        if !download.exists() {
+            return asset_vault_error(
+                "manifest.path",
+                format!("download manifest does not exist: {}", download.display()),
+            );
+        }
+        let mut paths = vec![download.clone()];
+        let mut records = load_manifest_records(&download, "download")?;
+        let extraction = Self::extraction_manifest_path()?;
+        if extraction.exists() {
+            records.extend(load_manifest_records(&extraction, "extraction")?);
+            paths.push(extraction);
+        } else {
+            // Loud diagnostic (not silent fallback): extract phase has not run yet.
+            eprintln!(
+                "ASSET_VAULT_EXTRACTION_PENDING path={} detail=extraction manifest absent; \
+                 catalog loaded from download intake only (#1878 progressive rematerialization)",
+                extraction.display()
+            );
+        }
         Self::from_records(paths, records)
     }
 
@@ -110,13 +134,24 @@ impl AssetVaultCatalog {
     // The old `env!("CARGO_MANIFEST_DIR")` arithmetic baked the compiling checkout's path into
     // the binary, so linked git worktrees looked for a vault that does not exist there.
     pub fn default_manifest_paths() -> Result<Vec<PathBuf>, EngineError> {
-        let root = litd_engine::asset_vault_root::local_asset_vault_root()
-            .map_err(|error| EngineError::AssetVaultUnavailable(error.to_string()))?
-            .join("manifests");
         Ok(vec![
-            root.join("asset_intake_manifest.jsonl"),
-            root.join("asset_extraction_manifest.jsonl"),
+            Self::download_manifest_path()?,
+            Self::extraction_manifest_path()?,
         ])
+    }
+
+    fn manifests_dir() -> Result<PathBuf, EngineError> {
+        Ok(litd_engine::asset_vault_root::local_asset_vault_root()
+            .map_err(|error| EngineError::AssetVaultUnavailable(error.to_string()))?
+            .join("manifests"))
+    }
+
+    fn download_manifest_path() -> Result<PathBuf, EngineError> {
+        Ok(Self::manifests_dir()?.join("asset_intake_manifest.jsonl"))
+    }
+
+    fn extraction_manifest_path() -> Result<PathBuf, EngineError> {
+        Ok(Self::manifests_dir()?.join("asset_extraction_manifest.jsonl"))
     }
 
     pub fn record_count(&self) -> usize {
