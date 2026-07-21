@@ -3,11 +3,14 @@
 
 use std::error::Error;
 
+#[path = "fixtures/issue1061_undeath_fixture.rs"]
+mod issue1061_undeath_fixture;
 #[path = "fixtures/issue1067_infernal_zones_fixture.rs"]
 mod issue1067_infernal_zones_fixture;
 #[path = "fixtures/issue1070_infernal_attrition_fixture.rs"]
 mod issue1070_infernal_attrition_fixture;
 
+use issue1061_undeath_fixture::ashen_reach_undeath_policy;
 use issue1067_infernal_zones_fixture::ashen_reach_infernal_zone_policy;
 use issue1070_infernal_attrition_fixture::ashen_reach_infernal_attrition_policy;
 
@@ -34,7 +37,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("ISSUE1455_WITHERING canonical_vault={}", vault_dir.display());
 
     let policy = WitheringRaidPathPolicy::ashen_reach_defaults();
-    let undeath = litd_engine::rpg::UndeathPolicy::ashen_reach_defaults();
+    let undeath = ashen_reach_undeath_policy();
     let zones = ashen_reach_infernal_zone_policy();
     let bosses = InfernalBossAgentPolicy::ashen_reach_defaults();
     let attrition = ashen_reach_infernal_attrition_policy();
