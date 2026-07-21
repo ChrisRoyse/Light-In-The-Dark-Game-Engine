@@ -371,6 +371,7 @@ fn author_campaign() -> Campaign {
         hero_key: SHARED_HERO_KEY.to_string(),
         carries_level: true,
         carries_items: true,
+        active_through_chapter: None,
     });
     campaign
 }

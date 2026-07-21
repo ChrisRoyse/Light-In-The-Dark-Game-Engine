@@ -1,11 +1,13 @@
-//! #1852 deterministic unit coverage for the campaign flow runner. Uses the real
-//! 2-chapter lowered campaign fixture (genuine engine lowering) -- no mocked data.
+//! #1852 / #1853 deterministic unit coverage for the campaign flow runner. Uses the real
+//! lowered campaign fixtures (genuine engine lowering) -- no mocked data.
 
 use super::super::campaign_flow_fixture::{
-    ENEMY_STRUCTURE_UNIT, HERO_KEY, HERO_SLOT_ID, VICTORY_CLEARED, two_chapter_campaign,
+    ENEMY_STRUCTURE_UNIT, HERO_KEY, HERO_SLOT_ID, MIREN_HERO_KEY, MIREN_SLOT_ID, VICTORY_CLEARED,
+    three_chapter_permanent_death_campaign, two_chapter_campaign,
 };
 use super::super::{
-    CAMPAIGN_PROGRESS_CATEGORY, CHAPTER_UNLOCK_CATEGORY, HeroProgress, PlayerResult, SessionOrder,
+    CAMPAIGN_PROGRESS_CATEGORY, CHAPTER_UNLOCK_CATEGORY, HERO_ROSTER_CATEGORY,
+    HERO_ROSTER_STATE_FALLEN, HeroProgress, PlayerResult, SessionOrder,
 };
 use super::CampaignFlow;
 
@@ -212,12 +214,103 @@ fn chapter_without_embedded_datasets_cannot_boot_a_match() {
     fixture.manifest.chapter_runtime_datasets.remove("map_a");
     let flow = CampaignFlow::boot(fixture.manifest, SAVE_SLOT).expect("boot");
     assert!(!flow.current_chapter_boots_match());
-    // `MatchRuntimeSession` (session.rs, another lane) is not `Debug`, so take the error via
-    // `.err().unwrap()` (no `Debug` bound on the Ok type) rather than `.unwrap_err()`.
+    // MatchRuntimeSession is not Debug, so take the error via .err().unwrap().
     let error = flow
         .instantiate_current_session()
         .err()
         .unwrap()
         .to_string();
     assert!(error.contains("no runtime datasets") || error.contains("embeds no runtime"));
+}
+
+fn miren_progress() -> HeroProgress {
+    HeroProgress {
+        hero_key: MIREN_HERO_KEY.to_string(),
+        level: 4,
+        experience: 900,
+        hp_milli: 700_000,
+        item_keys: vec!["item.miren_charm".to_string()],
+    }
+}
+
+fn both_heroes_m2() -> Vec<(String, HeroProgress)> {
+    vec![
+        (HERO_SLOT_ID.to_string(), hero_progress()),
+        (MIREN_SLOT_ID.to_string(), miren_progress()),
+    ]
+}
+
+/// #1853: Miren rehydrates into m3, is script-tombstoned mid-m3, and is absent from m5.
+#[test]
+fn permanent_death_tombstone_skips_later_chapter_seeding() {
+    let fixture = three_chapter_permanent_death_campaign();
+    let mut flow = CampaignFlow::boot(fixture.manifest, SAVE_SLOT).expect("boot m2");
+    assert_eq!(flow.current_chapter_id(), "m2");
+    let m2_seed = flow
+        .active_hero_slot_ids_for_current_chapter()
+        .expect("m2 seed");
+    assert_eq!(m2_seed, [HERO_SLOT_ID, MIREN_SLOT_ID]);
+
+    flow.complete_chapter(Some(VICTORY_CLEARED), &both_heroes_m2())
+        .expect("m2 -> m3");
+    assert_eq!(flow.current_chapter_id(), "m3");
+    let miren_at_m3 = flow.rehydrate_hero(MIREN_SLOT_ID).expect("Miren into m3");
+    assert_eq!(miren_at_m3.level, 4);
+    assert_eq!(miren_at_m3.item_keys, ["item.miren_charm"]);
+
+    // Scripted permanent death mid-m3.
+    flow.tombstone_hero(MIREN_SLOT_ID).expect("tombstone Miren");
+    assert!(flow.is_hero_fallen(MIREN_SLOT_ID).expect("fallen query"));
+    let revival_err = flow.assert_revival_allowed(MIREN_SLOT_ID).unwrap_err().to_string();
+    assert!(
+        revival_err.contains("FALLEN") || revival_err.contains("revival"),
+        "revival must refuse: {revival_err}"
+    );
+    let rehydrate_err = flow.rehydrate_hero(MIREN_SLOT_ID).unwrap_err().to_string();
+    assert!(
+        rehydrate_err.contains("FALLEN") || rehydrate_err.contains("inactive"),
+        "rehydrate must fail: {rehydrate_err}"
+    );
+
+    // Completing m3 only requires the surviving active hero (Miren is inactive).
+    flow.complete_chapter(
+        Some(VICTORY_CLEARED),
+        &[(HERO_SLOT_ID.to_string(), hero_progress())],
+    )
+    .expect("m3 -> m5");
+    assert_eq!(flow.current_chapter_id(), "m5");
+    let m5_seed = flow
+        .active_hero_slot_ids_for_current_chapter()
+        .expect("m5 seed");
+    assert_eq!(
+        m5_seed,
+        [HERO_SLOT_ID.to_string()],
+        "Miren must be absent from m5 roster"
+    );
+    assert!(!m5_seed.iter().any(|id| id == MIREN_SLOT_ID));
+
+    // Source of truth: campaign save KV holds the FALLEN tombstone.
+    let save = flow.capture_save().expect("capture");
+    let roster_state = save
+        .kv
+        .get_integer(HERO_ROSTER_CATEGORY, MIREN_SLOT_ID)
+        .expect("hero_roster tombstone present");
+    assert_eq!(roster_state, HERO_ROSTER_STATE_FALLEN);
+}
+
+#[test]
+fn permanent_death_rejects_progress_for_fallen_slot() {
+    let fixture = three_chapter_permanent_death_campaign();
+    let mut flow = CampaignFlow::boot(fixture.manifest, SAVE_SLOT).expect("boot");
+    flow.complete_chapter(Some(VICTORY_CLEARED), &both_heroes_m2())
+        .expect("to m3");
+    flow.tombstone_hero(MIREN_SLOT_ID).expect("tombstone");
+    let err = flow
+        .complete_chapter(Some(VICTORY_CLEARED), &both_heroes_m2())
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains(MIREN_SLOT_ID) || err.contains("inactive") || err.contains("FALLEN"),
+        "error was {err}"
+    );
 }

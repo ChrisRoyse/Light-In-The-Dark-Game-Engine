@@ -42,6 +42,7 @@ fn valid_campaign() -> Campaign {
         hero_key: "hero_emberblade".to_string(),
         carries_level: true,
         carries_items: true,
+        active_through_chapter: None,
     });
     campaign
 }

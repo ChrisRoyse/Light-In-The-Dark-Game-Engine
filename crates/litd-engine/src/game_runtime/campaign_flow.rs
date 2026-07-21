@@ -2,7 +2,8 @@
 //! that advances a validated [`RuntimeCampaignManifest`] chapter-by-chapter.
 //!
 //! On a chapter's victory it (a) persists hero carry-over for every ACTIVE hero slot
-//! (honoring each slot's carry flags, #853), (b) records the chapter as unlocked/completed
+//! (honoring each slot's carry flags, #853, and skipping #1853 FALLEN / past-
+//! `active_through_chapter` slots), (b) records the chapter as unlocked/completed
 //! in the campaign KV store, (c) resolves the next chapter from `branch_on_victory` (an
 //! explicit victory-condition edge wins) falling back to the `unlock_after` DAG (the
 //! lowest-order chapter whose every predecessor is now completed), and (d) persists the
@@ -10,13 +11,17 @@
 //! runtime half of #850). A chapter BOOTS its match by instantiating a
 //! [`MatchRuntimeSession`] from the chapter's embedded lowered runtime datasets (#1852).
 //!
+//! #1853 permanent death: mission script (or authoring `active_through_chapter`) writes a
+//! FALLEN tombstone under `hero_roster`; chapter seeding and rehydrate skip those slots,
+//! and revival refuses. No silent reintroduction of a canonically dead hero.
+//!
 //! Fail-loud on invalid campaign TOPOLOGY: a circular `unlock_after` graph (the "key
 //! locked inside the box" invalidity -- a dependency cycle can never be satisfied, so the
 //! chapter is unreachable), a chapter with no embedded datasets asked to boot a match, or
 //! a hero carry-over slot mismatch (progress for an undeclared slot, a missing active
 //! slot, or a hero-key that disagrees with the slot). No silent fallback, ever.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use crate::EngineError;
@@ -25,7 +30,11 @@ use crate::game_package::{
 };
 use crate::sim::SimConfig;
 
-use super::hero_carryover::{persist_hero_carryover, rehydrate_hero_carryover};
+use super::campaign_flow_topology::{detect_unlock_cycle, flow_error};
+use super::hero_carryover::{
+    assert_revival_allowed, is_hero_fallen, persist_hero_carryover, rehydrate_hero_carryover,
+    slot_active_for_chapter, tombstone_hero,
+};
 use super::session::MatchRuntimeSession;
 use super::time_of_day::{TimeOfDayConfig, TimeOfDayState};
 use super::{CampaignKvStore, GameRuntime, GameSaveFile, HeroProgress};
@@ -180,9 +189,75 @@ impl CampaignFlow {
         &self.manifest.hero_carryover_slots
     }
 
+    /// #1853: write the permanent-death tombstone for a declared hero slot.
+    /// Surfaces in the campaign save under `hero_roster` / FALLEN.
+    pub fn tombstone_hero(&mut self, slot_id: &str) -> Result<(), EngineError> {
+        let _slot = self.hero_slot(slot_id)?;
+        tombstone_hero(&mut self.kv, slot_id)
+            .map_err(|error| flow_error("hero.tombstone", error.to_string()))
+    }
+
+    /// #1853: whether the campaign roster marks the slot FALLEN.
+    pub fn is_hero_fallen(&self, slot_id: &str) -> Result<bool, EngineError> {
+        let _slot = self.hero_slot(slot_id)?;
+        is_hero_fallen(&self.kv, slot_id)
+            .map_err(|error| flow_error("hero.fallen_query", error.to_string()))
+    }
+
+    /// #1853: revival entry point -- refuses if the slot is FALLEN.
+    pub fn assert_revival_allowed(&self, slot_id: &str) -> Result<(), EngineError> {
+        let _slot = self.hero_slot(slot_id)?;
+        assert_revival_allowed(&self.kv, slot_id)
+            .map_err(|error| flow_error("hero.revival", error.to_string()))
+    }
+
+    /// Slot ids that seed into `chapter_id`: not FALLEN and within
+    /// `active_through_chapter` (inclusive). This is the chapter-seeding roster.
+    pub fn active_hero_slot_ids_for_chapter(
+        &self,
+        chapter_id: &str,
+    ) -> Result<Vec<String>, EngineError> {
+        let mut active = Vec::new();
+        for slot in &self.manifest.hero_carryover_slots {
+            if is_hero_fallen(&self.kv, &slot.slot_id)
+                .map_err(|error| flow_error("hero.seed.fallen", error.to_string()))?
+            {
+                continue;
+            }
+            let within_bound = slot_active_for_chapter(slot, chapter_id, |id| {
+                self.manifest
+                    .chapters
+                    .iter()
+                    .find(|chapter| chapter.chapter_id == id)
+                    .map(|chapter| chapter.order)
+            })
+            .map_err(|error| flow_error("hero.seed.bound", error.to_string()))?;
+            if within_bound {
+                active.push(slot.slot_id.clone());
+            }
+        }
+        Ok(active)
+    }
+
+    /// Convenience: active slots for the current chapter (chapter-start seeding).
+    pub fn active_hero_slot_ids_for_current_chapter(&self) -> Result<Vec<String>, EngineError> {
+        self.active_hero_slot_ids_for_chapter(&self.current_chapter_id)
+    }
+
     /// Rehydrate a hero's carried-over progress for the given slot (chapter start).
+    /// Fails loud if the slot is FALLEN or not authored-active for the current chapter.
     pub fn rehydrate_hero(&self, slot_id: &str) -> Result<HeroProgress, EngineError> {
         let slot = self.hero_slot(slot_id)?;
+        let active = self.active_hero_slot_ids_for_current_chapter()?;
+        if !active.iter().any(|id| id == slot_id) {
+            return Err(flow_error(
+                "hero.rehydrate.inactive",
+                format!(
+                    "slot {slot_id} is not active for chapter {} (FALLEN or past active_through_chapter)",
+                    self.current_chapter_id
+                ),
+            ));
+        }
         rehydrate_hero_carryover(&self.kv, slot)
             .map_err(|error| flow_error("hero.rehydrate", error.to_string()))
     }
@@ -201,9 +276,10 @@ impl CampaignFlow {
     }
 
     /// Complete the current chapter on victory: persist hero carry-over for every ACTIVE
-    /// slot, record the chapter unlock, resolve the next chapter, advance, and update the
-    /// persisted progress head. `hero_progress` supplies each active slot's chapter-end
-    /// live progress exactly once; a missing/duplicate/undeclared slot fails loud.
+    /// slot (skipping FALLEN / past-bound slots), record the chapter unlock, resolve the
+    /// next chapter, advance, and update the persisted progress head. `hero_progress`
+    /// supplies each active slot's chapter-end live progress exactly once; a
+    /// missing/duplicate/undeclared/inactive slot fails loud.
     pub fn complete_chapter(
         &mut self,
         victory_condition: Option<&str>,
@@ -216,7 +292,10 @@ impl CampaignFlow {
                 format!("chapter {completed_id} was already completed"),
             ));
         }
-        self.persist_active_hero_slots(hero_progress)?;
+        self.persist_active_hero_slots(&completed_id, hero_progress)?;
+        // #1853: slots whose authoring bound ends on this chapter auto-tombstone so the
+        // next chapter's seed roster and the save file both surface the absence.
+        self.tombstone_slots_ending_on(&completed_id)?;
         let order = self.chapter(&completed_id)?.order;
         self.completed_chapters.push(completed_id.clone());
         self.kv
@@ -234,10 +313,32 @@ impl CampaignFlow {
         })
     }
 
+    fn tombstone_slots_ending_on(&mut self, chapter_id: &str) -> Result<(), EngineError> {
+        let ending: Vec<String> = self
+            .manifest
+            .hero_carryover_slots
+            .iter()
+            .filter(|slot| slot.active_through_chapter.as_deref() == Some(chapter_id))
+            .map(|slot| slot.slot_id.clone())
+            .collect();
+        for slot_id in ending {
+            if !is_hero_fallen(&self.kv, &slot_id)
+                .map_err(|error| flow_error("hero.auto_tombstone.query", error.to_string()))?
+            {
+                tombstone_hero(&mut self.kv, &slot_id)
+                    .map_err(|error| flow_error("hero.auto_tombstone", error.to_string()))?;
+            }
+        }
+        Ok(())
+    }
+
     fn persist_active_hero_slots(
         &mut self,
+        chapter_id: &str,
         hero_progress: &[(String, HeroProgress)],
     ) -> Result<(), EngineError> {
+        let required = self.active_hero_slot_ids_for_chapter(chapter_id)?;
+        let required_set: BTreeSet<&str> = required.iter().map(String::as_str).collect();
         let declared: BTreeSet<&str> = self
             .manifest
             .hero_carryover_slots
@@ -254,6 +355,14 @@ impl CampaignFlow {
                     ),
                 ));
             }
+            if !required_set.contains(slot_id.as_str()) {
+                return Err(flow_error(
+                    "hero.inactive_slot",
+                    format!(
+                        "hero progress supplied for inactive slot {slot_id} on chapter {chapter_id} (FALLEN or past active_through_chapter)"
+                    ),
+                ));
+            }
             if !supplied.insert(slot_id.clone()) {
                 return Err(flow_error(
                     "hero.duplicate_slot",
@@ -267,8 +376,8 @@ impl CampaignFlow {
             persist_hero_carryover(&mut self.kv, &slot, progress)
                 .map_err(|error| flow_error("hero.persist", error.to_string()))?;
         }
-        for slot_id in &declared {
-            if !supplied.contains(*slot_id) {
+        for slot_id in &required {
+            if !supplied.contains(slot_id) {
                 return Err(flow_error(
                     "hero.missing_slot",
                     format!("chapter completed without hero progress for active slot {slot_id}"),
@@ -368,73 +477,6 @@ impl CampaignFlow {
             .map_err(|error| flow_error("save.write", error.to_string()))?;
         Ok(save)
     }
-}
-
-/// Detect a cycle in the `unlock_after` dependency graph via Kahn's algorithm. A campaign
-/// whose chapters cyclically depend on each other has chapters that can never unlock (their
-/// prerequisites are never all satisfiable) -- a hard authoring error, rejected fail-loud.
-fn detect_unlock_cycle(manifest: &RuntimeCampaignManifest) -> Result<(), EngineError> {
-    // in_degree[chapter] = number of its `unlock_after` predecessors that are real chapters.
-    let chapter_ids: BTreeSet<&str> = manifest
-        .chapters
-        .iter()
-        .map(|chapter| chapter.chapter_id.as_str())
-        .collect();
-    let mut in_degree: BTreeMap<&str, usize> = BTreeMap::new();
-    let mut successors: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for chapter in &manifest.chapters {
-        let predecessors: Vec<&str> = chapter
-            .unlock_after
-            .iter()
-            .map(String::as_str)
-            .filter(|predecessor| chapter_ids.contains(predecessor))
-            .collect();
-        in_degree.insert(chapter.chapter_id.as_str(), predecessors.len());
-        for predecessor in predecessors {
-            successors
-                .entry(predecessor)
-                .or_default()
-                .push(chapter.chapter_id.as_str());
-        }
-    }
-    let mut ready: Vec<&str> = in_degree
-        .iter()
-        .filter(|(_, degree)| **degree == 0)
-        .map(|(id, _)| *id)
-        .collect();
-    let mut processed = 0_usize;
-    while let Some(node) = ready.pop() {
-        processed += 1;
-        if let Some(children) = successors.get(node) {
-            for child in children {
-                if let Some(degree) = in_degree.get_mut(child) {
-                    *degree -= 1;
-                    if *degree == 0 {
-                        ready.push(child);
-                    }
-                }
-            }
-        }
-    }
-    if processed != manifest.chapters.len() {
-        return Err(flow_error(
-            "topology.unlock_cycle",
-            "campaign unlock_after graph has a cycle: one or more chapters can never unlock",
-        ));
-    }
-    Ok(())
-}
-
-fn flow_error(field: &str, reason: impl Into<String>) -> EngineError {
-    let field = format!("litd_game.campaign_flow.{field}");
-    let reason = reason.into();
-    tracing::error!(
-        field = %field,
-        reason = %reason,
-        code = "LITD-GAME-CAMPAIGN-FLOW",
-        "litd-game campaign flow failed"
-    );
-    EngineError::GamePackageInvalidConfig { field, reason }
 }
 
 #[cfg(test)]
