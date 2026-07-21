@@ -26,6 +26,11 @@ use super::super::trigger_graph::{
 use super::GameRuntimeError;
 use super::{MatchRuntimeSession, SessionOrder};
 
+// #1855+: plan effect/fog/cinematic/spawn/weather/camera trigger actions
+// (kept modular so this evaluator stays under the 500-line ratchet).
+#[path = "session_trigger_plan.rs"]
+mod session_trigger_plan;
+
 /// One trigger firing, retained for the FSV/log timeline. Deterministic (a pure
 /// function of the hashed state), so it is not itself hashed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -310,6 +315,10 @@ impl MatchRuntimeSession {
         action: &TriggerAction,
         plan: &mut Vec<SessionOrder>,
     ) -> Result<(), GameRuntimeError> {
+        // #1855+ effect/fog/cinematic/spawn/weather/camera actions.
+        if self.plan_effect_trigger_action(action, plan)? {
+            return Ok(());
+        }
         match action {
             TriggerAction::KillUnit { unit } => {
                 let already_planned = plan
@@ -374,6 +383,12 @@ impl MatchRuntimeSession {
             }
             TriggerAction::FireTrigger { trigger } => {
                 plan.push(SessionOrder::FireTrigger { trigger: *trigger });
+            }
+            other => {
+                return Err(GameRuntimeError::Invalid {
+                    field: "session.trigger.action".to_string(),
+                    reason: format!("unhandled trigger action {other:?}"),
+                });
             }
         }
         Ok(())

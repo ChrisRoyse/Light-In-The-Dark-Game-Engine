@@ -55,6 +55,9 @@ pub enum CameraMode {
     TopDown,
     /// Eye-level view (distance collapses to 0, low pitch).
     FirstPerson,
+    /// #1861: frame a live unit; host rebinds `pose.target` from unit position
+    /// each presentation frame while `follow_unit` is `Some`.
+    Follow,
 }
 
 /// A named viewpoint record (#813 seam). The editor authors named cameras and
@@ -87,6 +90,11 @@ pub enum CameraOp {
     Lock(bool),
     /// Snap to a named viewpoint record (#813).
     ApplyNamed(NamedCameraRecord),
+    /// #1861: bind follow mode to a live unit id (scripted escort framing).
+    /// Clears on `SetMode` of a non-Follow mode or `ClearFollow`.
+    FollowUnit { unit: u32 },
+    /// #1861: clear the follow binding and restore top-down RTS mode.
+    ClearFollow,
 }
 
 /// The per-client camera. NOT sim state.
@@ -95,6 +103,8 @@ pub struct CameraState {
     pub pose: CameraPose,
     pub mode: CameraMode,
     pub locked: bool,
+    /// #1861: unit id the host should frame while mode is `Follow`.
+    pub follow_unit: Option<u32>,
 }
 
 impl Default for CameraState {
@@ -110,6 +120,7 @@ impl CameraState {
             pose: CameraPose::top_down_default(),
             mode: CameraMode::TopDown,
             locked: false,
+            follow_unit: None,
         }
     }
 
@@ -132,6 +143,19 @@ impl CameraState {
                 self.pose = record.pose;
                 self.set_mode(record.mode);
                 true
+            }
+            CameraOp::FollowUnit { unit } => {
+                self.follow_unit = Some(*unit);
+                self.mode = CameraMode::Follow;
+                true
+            }
+            CameraOp::ClearFollow => {
+                let changed = self.follow_unit.is_some() || self.mode == CameraMode::Follow;
+                self.follow_unit = None;
+                if self.mode == CameraMode::Follow {
+                    self.mode = CameraMode::TopDown;
+                }
+                changed
             }
             // Manual ops are inert while locked.
             CameraOp::Pan(delta) => {
@@ -183,17 +207,31 @@ impl CameraState {
         self.mode = mode;
         match mode {
             CameraMode::FirstPerson => {
+                self.follow_unit = None;
                 self.pose.distance = 0.0;
                 self.pose.pitch_degrees = self.pose.pitch_degrees.clamp(-89.0, 20.0);
             }
             CameraMode::TopDown => {
+                self.follow_unit = None;
                 if self.pose.distance <= 0.0 {
                     self.pose.distance = CameraPose::top_down_default().distance;
                 }
                 self.pose.pitch_degrees = CameraPose::top_down_default().pitch_degrees;
             }
+            CameraMode::Follow => {
+                // Binding is set by FollowUnit; SetMode(Follow) alone leaves the
+                // existing follow target (or None until FollowUnit is applied).
+            }
         }
         true
+    }
+
+    /// Host helper: rebind `pose.target` to a world-space unit position while
+    /// follow mode is active. No-op when not following. Presentation-only.
+    pub fn rebind_follow_target(&mut self, world_xyz: [f32; 3]) {
+        if self.mode == CameraMode::Follow && self.follow_unit.is_some() {
+            self.pose.target = world_xyz;
+        }
     }
 }
 

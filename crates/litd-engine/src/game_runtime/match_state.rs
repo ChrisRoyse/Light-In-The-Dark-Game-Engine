@@ -229,6 +229,53 @@ impl MatchState {
         self.evaluate()
     }
 
+    /// #1855/#838: force a player to Defeat, then re-evaluate victory so a melee
+    /// win can cascade to the surviving participant. Fails loud on an unknown
+    /// player. The direct defeat event and any cascade events are logged + returned.
+    pub fn defeat_player(&mut self, player: PlayerId) -> Result<Vec<GameOverEvent>, EngineError> {
+        let mut events = self.victory.force_defeat(player, self.tick)?;
+        self.game_over_log.extend(events.iter().cloned());
+        events.extend(self.evaluate()?);
+        Ok(events)
+    }
+
+    /// #1859: register a mid-match spawned field unit. Fails loud on a duplicate
+    /// unit id or unknown owner. Capabilities come from the caller (session seeds
+    /// a point-move ability so scripted staging units accept `IssueMove`).
+    pub fn spawn_unit(
+        &mut self,
+        unit: UnitId,
+        owner: PlayerId,
+        capabilities: Vec<UnitCapability>,
+    ) -> Result<(), EngineError> {
+        if usize::from(owner) >= self.roster.player_count() {
+            return Err(match_error(
+                "match.spawn.owner",
+                format!("owner {owner} is out of range for {} players", self.roster.player_count()),
+            ));
+        }
+        if self.units.binary_search_by_key(&unit, |u| u.unit).is_ok() {
+            return Err(match_error(
+                "match.spawn.unit",
+                format!("unit {unit} already exists"),
+            ));
+        }
+        let record = UnitRecord {
+            unit,
+            owner,
+            is_structure: false,
+            alive: true,
+            capabilities: UnitCapabilities::new(capabilities),
+            order_book: Vec::new(),
+        };
+        let pos = self
+            .units
+            .binary_search_by_key(&unit, |u| u.unit)
+            .expect_err("duplicate checked above");
+        self.units.insert(pos, record);
+        Ok(())
+    }
+
     /// Destroy a structure/unit: mark dead, decrement its owner's structure
     /// count, purge it from selections/groups/order books, then re-evaluate
     /// victory (#838). This is what flips defeat/victory in melee.

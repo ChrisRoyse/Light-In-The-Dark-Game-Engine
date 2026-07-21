@@ -70,6 +70,101 @@ pub enum SessionOrder {
     /// Fire a victory custom-condition trigger (#838/#1851), then re-evaluate
     /// victory. The `fire_trigger` trigger action dispatches this internally.
     FireTrigger { trigger: u32 },
+    /// #1855/#839: create a quest in the runtime quest log. Fails loud on a
+    /// duplicate id or empty title/description (sabotaged quest data).
+    QuestCreate {
+        quest: u32,
+        title: String,
+        description: String,
+        icon: String,
+        required: bool,
+        required_flags: Vec<u32>,
+    },
+    /// #1855/#839: mark a quest discovered (WC3 `QuestSetDiscovered`).
+    QuestDiscover { quest: u32 },
+    /// #1855/#839: record a required quest flag as satisfied.
+    QuestSatisfyFlag { flag: u32 },
+    /// #1855/#839: complete a quest (only if every required flag is satisfied).
+    QuestComplete { quest: u32 },
+    /// #1855/#839: fail an active quest (WC3 `QuestSetFailed`).
+    QuestFail { quest: u32 },
+    /// #1855/#841: pause a running countdown timer.
+    PauseTimer { timer: u32 },
+    /// #1855/#841: resume a paused countdown timer.
+    ResumeTimer { timer: u32 },
+    /// #1855/#841: bind/retitle an on-screen timer window (WC3 `CreateTimerDialog`).
+    CreateTimerWindow { timer: u32, title: String },
+    /// #1855/#842: create a modal dialog. Ids are assigned sequentially by the
+    /// dialog set, so identical order streams produce identical ids.
+    CreateDialog { title: String },
+    /// #1855/#842: add a button to a dialog (WC3 `DialogAddButton`).
+    AddDialogButton {
+        dialog: u32,
+        text: String,
+        hotkey: u32,
+    },
+    /// #1855/#842: show a dialog to a player-mask set (WC3 `DialogDisplay`).
+    ShowDialog { dialog: u32, players: u64 },
+    /// #1855/#842: hide a dialog from everyone.
+    HideDialog { dialog: u32 },
+    /// #1855/#843: spawn a world-anchored floating text tag (WC3 `CreateTextTag`).
+    SpawnFloatingText {
+        text: String,
+        position_mm: [i64; 3],
+        velocity_mm_per_tick: [i64; 3],
+        color: [u8; 4],
+        lifespan_ticks: u64,
+        fade_start_ticks: u64,
+    },
+    /// #1855/#838: force a player to Defeat (the `fire_trigger`-victory
+    /// counterpart), then re-evaluate for melee cascades.
+    DefeatPlayer { player: u8 },
+    /// #1857/#847: reveal a rectangular region for a player (WC3 fog modifier).
+    /// Adds a deduped session-held modifier, then recomputes fog. Inclusive cells.
+    RevealRegion {
+        player: u32,
+        min_x: i32,
+        min_y: i32,
+        max_x: i32,
+        max_y: i32,
+    },
+    /// #1857/#847: conceal a rectangular region for a player. Conceal wins over
+    /// reveal on the same cell in the fog recompute.
+    ConcealRegion {
+        player: u32,
+        min_x: i32,
+        min_y: i32,
+        max_x: i32,
+        max_y: i32,
+    },
+    /// #1859: spawn a field unit at a cell, validated against a lowered economy
+    /// unit record (`unit_key`). Allocates a deterministic unit id.
+    SpawnFieldUnit {
+        unit_key: String,
+        owner: u8,
+        cell_x: i32,
+        cell_z: i32,
+    },
+    /// #1854: start a scripted cinematic. Deterministic side records the gate
+    /// (`pauses_sim`); presentation host resolves the timeline and drives
+    /// `CinematicPlayer`. Empty `timeline_id` fails loud.
+    PlayCinematic {
+        timeline_id: String,
+        pauses_sim: bool,
+    },
+    /// #1854: player-skip / end the active cinematic gate (idempotent no-op when
+    /// none is active).
+    SkipCinematic,
+    /// #1861: set weather (deterministic env order, folds into time-of-day hash).
+    SetWeather {
+        ordinal: u32,
+        intensity_permille: u16,
+    },
+    /// #1861: bind the host camera to follow a live field unit (presentation
+    /// intent; recorded in the order log for scripted escort framing).
+    CameraFollowUnit { unit: u32 },
+    /// #1861: clear the camera follow binding.
+    CameraClearFollow,
     /// Advance the whole runtime one deterministic tick.
     Tick,
 }
@@ -191,6 +286,97 @@ impl MatchRuntimeSession {
             }
             SessionOrder::FireTrigger { trigger } => {
                 self.match_state.fire_trigger(*trigger)?;
+            }
+            SessionOrder::QuestCreate {
+                quest,
+                title,
+                description,
+                icon,
+                required,
+                required_flags,
+            } => {
+                self.hud.quests.create_quest(
+                    *quest,
+                    title,
+                    description,
+                    icon,
+                    *required,
+                    required_flags,
+                )?;
+            }
+            SessionOrder::QuestDiscover { quest } => {
+                let tick = self.hud.tick();
+                self.hud.quests.discover_quest(*quest, tick)?;
+            }
+            SessionOrder::QuestSatisfyFlag { flag } => {
+                self.hud.quests.satisfy_flag(*flag);
+            }
+            SessionOrder::QuestComplete { quest } => {
+                let tick = self.hud.tick();
+                self.hud.quests.try_complete(*quest, tick)?;
+            }
+            SessionOrder::QuestFail { quest } => {
+                let tick = self.hud.tick();
+                self.hud.quests.fail_quest(*quest, tick)?;
+            }
+            SessionOrder::PauseTimer { timer } => {
+                self.hud.timers.pause_timer(*timer)?;
+            }
+            SessionOrder::ResumeTimer { timer } => {
+                self.hud.timers.resume_timer(*timer)?;
+            }
+            SessionOrder::CreateTimerWindow { timer, title } => {
+                self.hud.timers.create_window(*timer, title)?;
+            }
+            SessionOrder::CreateDialog { title } => {
+                self.hud.dialogs.create_dialog(title)?;
+            }
+            SessionOrder::AddDialogButton {
+                dialog,
+                text,
+                hotkey,
+            } => {
+                self.hud.dialogs.add_button(*dialog, text, *hotkey)?;
+            }
+            SessionOrder::ShowDialog { dialog, players } => {
+                self.hud
+                    .dialogs
+                    .show(*dialog, super::super::hud::PlayerMask::from_bits(*players))?;
+            }
+            SessionOrder::HideDialog { dialog } => {
+                self.hud.dialogs.hide(*dialog)?;
+            }
+            SessionOrder::SpawnFloatingText { .. } => {
+                self.spawn_floating_text(order)?;
+            }
+            SessionOrder::DefeatPlayer { player } => {
+                self.match_state.defeat_player(*player)?;
+            }
+            SessionOrder::RevealRegion { .. } | SessionOrder::ConcealRegion { .. } => {
+                self.apply_visibility_modifier(order)?;
+            }
+            SessionOrder::SpawnFieldUnit { .. } => {
+                self.spawn_field_unit(order)?;
+            }
+            SessionOrder::PlayCinematic { .. } | SessionOrder::SkipCinematic => {
+                self.apply_cinematic_order(order)?;
+            }
+            SessionOrder::SetWeather {
+                ordinal,
+                intensity_permille,
+            } => {
+                self.time_of_day.apply(
+                    super::super::time_of_day::RuntimeEnvOrderKind::SetWeather {
+                        ordinal: *ordinal,
+                        intensity_permille: *intensity_permille,
+                    },
+                )?;
+            }
+            SessionOrder::CameraFollowUnit { unit } => {
+                self.set_camera_follow(Some(*unit))?;
+            }
+            SessionOrder::CameraClearFollow => {
+                self.set_camera_follow(None)?;
             }
             SessionOrder::Tick => {
                 self.tick_all()?;
