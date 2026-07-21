@@ -6,9 +6,11 @@ use litd_engine::math::Transform;
 use super::buff_fields::{build_buff_record, validate_buff_record};
 use super::interface_fields::{build_interface_record, validate_interface_record};
 use super::scatter_fields::{
-    build_destructible_record, build_doodad_record, validate_destructible_record,
-    validate_doodad_record,
+    ObjectEditorLoweredScatterDocument, build_destructible_record, build_doodad_record,
+    validate_destructible_record, validate_doodad_record,
 };
+use super::scatter_runtime::load_lowered_scatter_into_runtime;
+use super::lower::LoweringProvenance;
 use super::upgrade_fields::{
     build_upgrade_record, lowered_upgrade_document, validate_upgrade_cross_record,
     validate_upgrade_record,
@@ -225,6 +227,118 @@ fn doodad_enforces_scale_ordering() {
     let record = build_doodad_record(&ok).expect("record builds");
     assert_eq!(record.variations, 4);
     validate_doodad_record(&record).expect("validates");
+}
+
+#[test]
+fn lowered_destructible_type_feeds_runtime_spec() {
+    let record = build_destructible_record(&obj(
+        "Destructible",
+        &[
+            ("destructible.kind", "gate"),
+            ("destructible.max_hp", "500"),
+            ("destructible.armor", "10"),
+            ("destructible.armor_type", "metal"),
+            ("destructible.targeted_as", "wall,structure"),
+            ("destructible.death_art", "art/gate_death.mdx"),
+        ],
+    ))
+    .expect("destructible type builds");
+    let document = ObjectEditorLoweredScatterDocument {
+        schema_version: 1,
+        lowering_fingerprint: "proof".into(),
+        record_kind: "destructible".into(),
+        object_id: "destructible.custom.gate".into(),
+        rawcode: "DgT1".into(),
+        base_object_id: "base.destructible.tree".into(),
+        display_name: "Custom Gate".into(),
+        destructible: Some(record),
+        doodad: None,
+        provenance: LoweringProvenance {
+            source_document_id: "calyx://world/p2-scatter-proof".into(),
+            source_revision_id: "rev-1".into(),
+            source_object_id: "destructible.custom.gate".into(),
+            lowering_version: "litd-editor.object_editor.p2.v1".into(),
+        },
+    };
+    let proof = load_lowered_scatter_into_runtime(&document).expect("runtime consumes type");
+    let spec = proof.destructible.expect("destructible present");
+    assert_eq!(spec.max_hp, 500);
+    assert_eq!(spec.armor, 10);
+    assert_eq!(spec.model_ref, "art/gate_death.mdx");
+    assert_eq!(spec.kind.as_str(), "gate");
+}
+
+#[test]
+fn lowered_doodad_type_feeds_runtime_brush_and_scatters() {
+    let record = build_doodad_record(&obj(
+        "Doodad",
+        &[
+            ("doodad.variations", "3"),
+            ("doodad.art_ref", "art/pine.mdx"),
+            ("doodad.min_scale_milli", "800"),
+            ("doodad.max_scale_milli", "1200"),
+        ],
+    ))
+    .expect("doodad type builds");
+    let document = ObjectEditorLoweredScatterDocument {
+        schema_version: 1,
+        lowering_fingerprint: "proof".into(),
+        record_kind: "doodad".into(),
+        object_id: "doodad.custom.pine".into(),
+        rawcode: "DpN1".into(),
+        base_object_id: "base.doodad.pine".into(),
+        display_name: "Pine Cluster".into(),
+        destructible: None,
+        doodad: Some(record),
+        provenance: LoweringProvenance {
+            source_document_id: "calyx://world/p2-scatter-proof".into(),
+            source_revision_id: "rev-1".into(),
+            source_object_id: "doodad.custom.pine".into(),
+            lowering_version: "litd-editor.object_editor.p2.v1".into(),
+        },
+    };
+    let proof = load_lowered_scatter_into_runtime(&document).expect("runtime consumes type");
+    let brush = proof.doodad_brush.expect("brush present");
+    assert_eq!(brush.variants.len(), 3);
+    assert_eq!(brush.min_scale_milli, 800);
+    assert_eq!(brush.max_scale_milli, 1200);
+    assert!(proof.doodad_placement_count >= 1);
+}
+
+#[test]
+fn lowered_destructible_without_death_art_fails_runtime_bridge() {
+    let record = build_destructible_record(&obj(
+        "Destructible",
+        &[
+            ("destructible.kind", "tree"),
+            ("destructible.max_hp", "50"),
+            ("destructible.armor", "0"),
+            // death_art absent -> empty default; runtime bridge must fail loud
+        ],
+    ))
+    .expect("type extract allows empty death_art");
+    let document = ObjectEditorLoweredScatterDocument {
+        schema_version: 1,
+        lowering_fingerprint: "proof".into(),
+        record_kind: "destructible".into(),
+        object_id: "destructible.custom.tree".into(),
+        rawcode: "DtR1".into(),
+        base_object_id: "base.destructible.tree".into(),
+        display_name: "Tree".into(),
+        destructible: Some(record),
+        doodad: None,
+        provenance: LoweringProvenance {
+            source_document_id: "calyx://world/p2-scatter-proof".into(),
+            source_revision_id: "rev-1".into(),
+            source_object_id: "destructible.custom.tree".into(),
+            lowering_version: "litd-editor.object_editor.p2.v1".into(),
+        },
+    };
+    let error = load_lowered_scatter_into_runtime(&document).expect_err("empty death_art");
+    assert!(
+        format!("{error}").contains("death_art"),
+        "expected death_art failure, got {error}"
+    );
 }
 
 // ---- #828 Game Interface ----

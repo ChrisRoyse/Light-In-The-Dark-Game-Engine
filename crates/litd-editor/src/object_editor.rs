@@ -364,6 +364,16 @@ pub use unit_runtime::{
     load_lowered_unit_toml_into_sim, revert_unit_from_toml, validate_unit_object_for_lowering,
 };
 
+// #1837 item 3: lowered #826 scatter types -> engine DestructibleSpec / DoodadScatterBrush.
+#[path = "object_editor_scatter_runtime.rs"]
+mod scatter_runtime;
+pub use scatter_runtime::{
+    SCATTER_RUNTIME_PROOF_CELL, SCATTER_RUNTIME_PROOF_DENSITY_PERCENT, SCATTER_RUNTIME_PROOF_SEED,
+    SCATTER_RUNTIME_PROOF_TILE_X, SCATTER_RUNTIME_PROOF_TILE_Z, SCATTER_RUNTIME_PROOF_YAW_DEG,
+    ScatterRuntimeProof, destructible_type_to_runtime_spec, doodad_type_to_runtime_brush,
+    load_lowered_scatter_into_runtime,
+};
+
 #[cfg(test)]
 #[path = "object_editor_tests.rs"]
 mod tests;
