@@ -17,6 +17,10 @@ pub const OBJECT_EDITOR_UNIT_TOML_SCHEMA_VERSION: u32 = 1;
 pub const OBJECT_EDITOR_LOWERING_VERSION: &str = "litd-editor.object_editor.v1";
 pub const UNIT_MOVE_SPEED_MIN: u32 = 1;
 pub const UNIT_MOVE_SPEED_MAX: u32 = 522;
+/// Core unit hit-points bounds (#1837): shared with persist-time MCP validation and
+/// lowering/readback validators.
+pub const UNIT_HIT_POINTS_MIN: u32 = 1;
+pub const UNIT_HIT_POINTS_MAX: u32 = 1_000_000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ObjectEditorLoweredUnitDocument {

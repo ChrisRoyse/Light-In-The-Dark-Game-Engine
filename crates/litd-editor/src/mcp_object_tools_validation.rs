@@ -3,12 +3,20 @@ use std::collections::{BTreeMap, BTreeSet};
 use litd_engine::{EngineError, math::Transform};
 
 use crate::history::{EditorDocument, EditorObject};
-// Single source of truth for the WC3 enum/flag allowed-value sets: the SAME constants the
-// lowering-time validator (`object_editor_unit_fields`) checks against, re-exported through
+// Single source of truth for the WC3 enum/flag allowed-value sets AND numeric bounds (#1837):
+// the SAME constants the lowering-time validators check against, re-exported through
 // `object_editor`. Referencing them here (never re-listing them) keeps persist-time and
 // lowering-time validation from drifting apart.
 use crate::object_editor::{
-    ABILITY_KINDS, ABILITY_TARGET_TYPES, HERO_FLAGS, HERO_PRIMARY_ATTRS, WC3_ARMOR_TYPES,
+    ABILITY_AOE_MAX, ABILITY_COOLDOWN_MAX, ABILITY_DURATION_MAX, ABILITY_KINDS, ABILITY_LEVELS_MAX,
+    ABILITY_LEVELS_MIN, ABILITY_MANA_MAX, ABILITY_RANGE_MAX, ABILITY_SCALE_MAX,
+    ABILITY_TARGET_TYPES, HERO_ATTR_BASE_MAX, HERO_ATTR_GAIN_MILLI_MAX, HERO_FLAGS,
+    HERO_PRIMARY_ATTRS, HERO_REVIVE_COST_MAX, HERO_REVIVE_TIME_MAX, UNIT_ARMOR_MAX,
+    UNIT_ATTACK_COOLDOWN_MS_MAX, UNIT_ATTACK_COOLDOWN_MS_MIN, UNIT_ATTACK_RANGE_MAX,
+    UNIT_BUILD_TIME_SECS_MAX, UNIT_DAMAGE_BASE_MAX, UNIT_DAMAGE_DICE_MAX, UNIT_DAMAGE_DICE_MIN,
+    UNIT_FOOD_COST_MAX, UNIT_GOLD_COST_MAX, UNIT_HIT_POINTS_MAX, UNIT_HIT_POINTS_MIN,
+    UNIT_LUMBER_COST_MAX, UNIT_MANA_MAX, UNIT_MOVE_SPEED_MAX, UNIT_MOVE_SPEED_MIN,
+    UNIT_SCALE_PCT_MAX, UNIT_SCALE_PCT_MIN, UNIT_TURN_RATE_PCT_MAX, WC3_ARMOR_TYPES,
     WC3_ATTACK_TYPES, WC3_MOVE_TYPES, WC3_TARGET_FLAGS,
 };
 // #821 item + #822 commerce canonical enum/flag/range sets: the SAME constants the lowering-time
@@ -61,10 +69,6 @@ const MAX_PROPERTY_VALUE_LEN: usize = 4096;
 const MAX_PROPERTY_COUNT: usize = 512;
 const MAX_GAMEPLAY_TABLES: usize = 16;
 const MAX_GAMEPLAY_ROWS: usize = 256;
-const UNIT_MOVE_SPEED_MIN: u32 = 1;
-const UNIT_MOVE_SPEED_MAX: u32 = 522;
-const UNIT_HIT_POINTS_MAX: u32 = 1_000_000;
-const UNIT_MANA_MAX: u32 = 1_000_000;
 
 pub(super) fn validate_initial_document(
     document: Option<&EditorDocument>,
@@ -235,29 +239,46 @@ fn validate_known_property_value(field: &str, key: &str, value: &str) -> Result<
         "stats.move_speed" => {
             validate_u32_range(field, key, value, UNIT_MOVE_SPEED_MIN, UNIT_MOVE_SPEED_MAX)
         }
-        "stats.hit_points" => validate_u32_range(field, key, value, 1, UNIT_HIT_POINTS_MAX),
+        "stats.hit_points" => {
+            validate_u32_range(field, key, value, UNIT_HIT_POINTS_MIN, UNIT_HIT_POINTS_MAX)
+        }
         "stats.mana" => validate_u32_range(field, key, value, 0, UNIT_MANA_MAX),
         "abilities.normal" | "abilities.hero" => validate_ability_list(field, key, value),
         "ability.primary" => validate_identifier(key, value),
         "art.model" => validate_model_path(field, key, value),
         // #818 full WC3 unit field set: reject out-of-band numerics at persist time so a
         // poisoned stat can never reach the Aster vault (edge case: invalid -> nothing persisted).
-        "stats.armor" => validate_u32_range(field, key, value, 0, 1_000),
-        "art.scale_pct" => validate_u32_range(field, key, value, 1, 1_000),
-        "combat.damage_dice" | "combat.damage_sides" => {
-            validate_u32_range(field, key, value, 1, 100)
+        "stats.armor" => validate_u32_range(field, key, value, 0, UNIT_ARMOR_MAX),
+        "art.scale_pct" => {
+            validate_u32_range(field, key, value, UNIT_SCALE_PCT_MIN, UNIT_SCALE_PCT_MAX)
         }
-        "combat.damage_base" => validate_u32_range(field, key, value, 0, 100_000),
-        "combat.attack_cooldown_ms" => validate_u32_range(field, key, value, 1, 600_000),
+        "combat.damage_dice" | "combat.damage_sides" => validate_u32_range(
+            field,
+            key,
+            value,
+            UNIT_DAMAGE_DICE_MIN,
+            UNIT_DAMAGE_DICE_MAX,
+        ),
+        "combat.damage_base" => validate_u32_range(field, key, value, 0, UNIT_DAMAGE_BASE_MAX),
+        "combat.attack_cooldown_ms" => validate_u32_range(
+            field,
+            key,
+            value,
+            UNIT_ATTACK_COOLDOWN_MS_MIN,
+            UNIT_ATTACK_COOLDOWN_MS_MAX,
+        ),
         "combat.attack_range" | "movement.height" => {
-            validate_u32_range(field, key, value, 0, 100_000)
+            validate_u32_range(field, key, value, 0, UNIT_ATTACK_RANGE_MAX)
         }
-        "movement.turn_rate_pct" => validate_u32_range(field, key, value, 0, 100),
-        "economy.gold_cost" | "economy.lumber_cost" => {
-            validate_u32_range(field, key, value, 0, 1_000_000)
+        "movement.turn_rate_pct" => {
+            validate_u32_range(field, key, value, 0, UNIT_TURN_RATE_PCT_MAX)
         }
-        "economy.food_cost" => validate_u32_range(field, key, value, 0, 200),
-        "economy.build_time_secs" => validate_u32_range(field, key, value, 0, 100_000),
+        "economy.gold_cost" => validate_u32_range(field, key, value, 0, UNIT_GOLD_COST_MAX),
+        "economy.lumber_cost" => validate_u32_range(field, key, value, 0, UNIT_LUMBER_COST_MAX),
+        "economy.food_cost" => validate_u32_range(field, key, value, 0, UNIT_FOOD_COST_MAX),
+        "economy.build_time_secs" => {
+            validate_u32_range(field, key, value, 0, UNIT_BUILD_TIME_SECS_MAX)
+        }
         // #818 full WC3 unit field set: reject out-of-band ENUMS and FLAGS at persist time too,
         // against the SAME canonical sets the lowering-time validator uses, so a bogus
         // attack/armor/movement type or targeting flag can never reach the Aster vault and only
@@ -272,37 +293,40 @@ fn validate_known_property_value(field: &str, key: &str, value: &str) -> Result<
         "ability.kind" => validate_enum_value(field, key, value, ABILITY_KINDS),
         "ability.targeting" => validate_enum_value(field, key, value, ABILITY_TARGET_TYPES),
         "ability.targets_allowed" => validate_flag_list(field, key, value, WC3_TARGET_FLAGS),
-        "ability.mana_cost" => validate_u32_range(field, key, value, 0, 1_000_000),
-        "ability.cooldown_ms" | "ability.duration_ms" => {
-            validate_u32_range(field, key, value, 0, 600_000)
+        "ability.mana_cost" => validate_u32_range(field, key, value, 0, ABILITY_MANA_MAX),
+        "ability.cooldown_ms" => validate_u32_range(field, key, value, 0, ABILITY_COOLDOWN_MAX),
+        "ability.duration_ms" => validate_u32_range(field, key, value, 0, ABILITY_DURATION_MAX),
+        "ability.cast_range" => validate_u32_range(field, key, value, 0, ABILITY_RANGE_MAX),
+        "ability.area_of_effect" => validate_u32_range(field, key, value, 0, ABILITY_AOE_MAX),
+        "ability.levels" => {
+            validate_u32_range(field, key, value, ABILITY_LEVELS_MIN, ABILITY_LEVELS_MAX)
         }
-        "ability.cast_range" | "ability.area_of_effect" => {
-            validate_u32_range(field, key, value, 0, 100_000)
-        }
-        "ability.levels" => validate_u32_range(field, key, value, 1, 100),
         "ability.scaling.base_damage"
         | "ability.scaling.mana_cost"
         | "ability.scaling.duration_ms"
-        | "ability.scaling.area_of_effect" => validate_u32_list(field, key, value, 0, 1_000_000),
+        | "ability.scaling.area_of_effect" => {
+            validate_u32_list(field, key, value, 0, ABILITY_SCALE_MAX)
+        }
         "ability.effects" | "ability.requirements" => validate_id_list(field, key, value),
         // #820 hero field set: same single-source-of-truth persist-time rejection.
         "hero.primary_attribute" => validate_enum_value(field, key, value, HERO_PRIMARY_ATTRS),
         "hero.flags" => validate_flag_list(field, key, value, HERO_FLAGS),
         "hero.str_base" | "hero.agi_base" | "hero.int_base" => {
-            validate_u32_range(field, key, value, 0, 1_000)
+            validate_u32_range(field, key, value, 0, HERO_ATTR_BASE_MAX)
         }
-        "hero.str_gain_milli"
-        | "hero.agi_gain_milli"
-        | "hero.int_gain_milli"
-        | "hero.revive_base_time_secs"
-        | "hero.revive_time_per_level_secs" => validate_u32_range(field, key, value, 0, 100_000),
+        "hero.str_gain_milli" | "hero.agi_gain_milli" | "hero.int_gain_milli" => {
+            validate_u32_range(field, key, value, 0, HERO_ATTR_GAIN_MILLI_MAX)
+        }
+        "hero.revive_base_time_secs" | "hero.revive_time_per_level_secs" => {
+            validate_u32_range(field, key, value, 0, HERO_REVIVE_TIME_MAX)
+        }
         "hero.revive_base_cost_gold" | "hero.revive_cost_per_level_gold" => {
-            validate_u32_range(field, key, value, 0, 1_000_000)
+            validate_u32_range(field, key, value, 0, HERO_REVIVE_COST_MAX)
         }
         "hero.learnable" => validate_learnable_list(field, key, value),
         // #821 item field set: reject out-of-band item enums/flags/ranges at persist time from the
         // SAME canonical sets the item lowering validator uses (economy.gold_cost/lumber_cost are
-        // already covered by the shared unit arm above at the identical 0..=1_000_000 bound).
+        // already covered by the shared unit arm above at the identical shared cost max bound).
         "item.class" => validate_enum_value(field, key, value, ITEM_CLASSES),
         "item.inventory_flags" => validate_flag_list(field, key, value, ITEM_INVENTORY_FLAGS),
         "stock.stock_max" => validate_u32_range(field, key, value, 0, ITEM_STOCK_MAX),

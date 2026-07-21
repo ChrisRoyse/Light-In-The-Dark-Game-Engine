@@ -66,11 +66,15 @@ pub struct HeroLearnableSlot {
     pub level_requirement: u32,
 }
 
-const ATTR_BASE_MAX: u32 = 1_000;
-const ATTR_GAIN_MILLI_MAX: u32 = 100_000;
-const REVIVE_TIME_MAX: u32 = 100_000;
-const REVIVE_COST_MAX: u32 = 1_000_000;
-pub(crate) const HERO_LEVEL_MIN: u32 = 1;
+/// Single source of truth for hero numeric bounds (#1837): shared with persist-time MCP
+/// validation. `HERO_LEVEL_MAX` for learnable slots reuses `constants_fields::HERO_LEVEL_MAX`
+/// (same value 100) via the local alias below so the hero module stays self-contained.
+pub const HERO_ATTR_BASE_MAX: u32 = 1_000;
+pub const HERO_ATTR_GAIN_MILLI_MAX: u32 = 100_000;
+pub const HERO_REVIVE_TIME_MAX: u32 = 100_000;
+pub const HERO_REVIVE_COST_MAX: u32 = 1_000_000;
+pub const HERO_LEVEL_MIN: u32 = 1;
+/// Learnable ability level ceiling; must stay equal to `constants_fields::HERO_LEVEL_MAX`.
 pub(crate) const HERO_LEVEL_MAX: u32 = 100;
 
 /// Deterministically extract the hero field set from an authored hero object. Absent optional
@@ -80,40 +84,58 @@ pub(crate) const HERO_LEVEL_MAX: u32 = 100;
 pub(crate) fn build_hero_fields(object: &EditorObject) -> Result<HeroFields, EngineError> {
     Ok(HeroFields {
         primary_attribute: enum_field(object, "hero.primary_attribute", HERO_PRIMARY_ATTRS, "STR")?,
-        str_base: u32_field(object, "hero.str_base", 0, ATTR_BASE_MAX, 0)?,
-        str_gain_milli: u32_field(object, "hero.str_gain_milli", 0, ATTR_GAIN_MILLI_MAX, 0)?,
-        agi_base: u32_field(object, "hero.agi_base", 0, ATTR_BASE_MAX, 0)?,
-        agi_gain_milli: u32_field(object, "hero.agi_gain_milli", 0, ATTR_GAIN_MILLI_MAX, 0)?,
-        int_base: u32_field(object, "hero.int_base", 0, ATTR_BASE_MAX, 0)?,
-        int_gain_milli: u32_field(object, "hero.int_gain_milli", 0, ATTR_GAIN_MILLI_MAX, 0)?,
+        str_base: u32_field(object, "hero.str_base", 0, HERO_ATTR_BASE_MAX, 0)?,
+        str_gain_milli: u32_field(
+            object,
+            "hero.str_gain_milli",
+            0,
+            HERO_ATTR_GAIN_MILLI_MAX,
+            0,
+        )?,
+        agi_base: u32_field(object, "hero.agi_base", 0, HERO_ATTR_BASE_MAX, 0)?,
+        agi_gain_milli: u32_field(
+            object,
+            "hero.agi_gain_milli",
+            0,
+            HERO_ATTR_GAIN_MILLI_MAX,
+            0,
+        )?,
+        int_base: u32_field(object, "hero.int_base", 0, HERO_ATTR_BASE_MAX, 0)?,
+        int_gain_milli: u32_field(
+            object,
+            "hero.int_gain_milli",
+            0,
+            HERO_ATTR_GAIN_MILLI_MAX,
+            0,
+        )?,
         xp_curve_ref: string_field(object, "hero.xp_curve_ref", ""),
         level_curve_ref: string_field(object, "hero.level_curve_ref", ""),
         revive_base_time_secs: u32_field(
             object,
             "hero.revive_base_time_secs",
             0,
-            REVIVE_TIME_MAX,
+            HERO_REVIVE_TIME_MAX,
             0,
         )?,
         revive_time_per_level_secs: u32_field(
             object,
             "hero.revive_time_per_level_secs",
             0,
-            REVIVE_TIME_MAX,
+            HERO_REVIVE_TIME_MAX,
             0,
         )?,
         revive_base_cost_gold: u32_field(
             object,
             "hero.revive_base_cost_gold",
             0,
-            REVIVE_COST_MAX,
+            HERO_REVIVE_COST_MAX,
             0,
         )?,
         revive_cost_per_level_gold: u32_field(
             object,
             "hero.revive_cost_per_level_gold",
             0,
-            REVIVE_COST_MAX,
+            HERO_REVIVE_COST_MAX,
             0,
         )?,
         learnable: parse_learnable(object, "hero.learnable")?,
@@ -178,50 +200,50 @@ pub(crate) fn validate_hero_fields(fields: &HeroFields) -> Result<(), EngineErro
         &fields.primary_attribute,
         HERO_PRIMARY_ATTRS,
     )?;
-    check_range("hero.str_base", fields.str_base, 0, ATTR_BASE_MAX)?;
+    check_range("hero.str_base", fields.str_base, 0, HERO_ATTR_BASE_MAX)?;
     check_range(
         "hero.str_gain_milli",
         fields.str_gain_milli,
         0,
-        ATTR_GAIN_MILLI_MAX,
+        HERO_ATTR_GAIN_MILLI_MAX,
     )?;
-    check_range("hero.agi_base", fields.agi_base, 0, ATTR_BASE_MAX)?;
+    check_range("hero.agi_base", fields.agi_base, 0, HERO_ATTR_BASE_MAX)?;
     check_range(
         "hero.agi_gain_milli",
         fields.agi_gain_milli,
         0,
-        ATTR_GAIN_MILLI_MAX,
+        HERO_ATTR_GAIN_MILLI_MAX,
     )?;
-    check_range("hero.int_base", fields.int_base, 0, ATTR_BASE_MAX)?;
+    check_range("hero.int_base", fields.int_base, 0, HERO_ATTR_BASE_MAX)?;
     check_range(
         "hero.int_gain_milli",
         fields.int_gain_milli,
         0,
-        ATTR_GAIN_MILLI_MAX,
+        HERO_ATTR_GAIN_MILLI_MAX,
     )?;
     check_range(
         "hero.revive_base_time_secs",
         fields.revive_base_time_secs,
         0,
-        REVIVE_TIME_MAX,
+        HERO_REVIVE_TIME_MAX,
     )?;
     check_range(
         "hero.revive_time_per_level_secs",
         fields.revive_time_per_level_secs,
         0,
-        REVIVE_TIME_MAX,
+        HERO_REVIVE_TIME_MAX,
     )?;
     check_range(
         "hero.revive_base_cost_gold",
         fields.revive_base_cost_gold,
         0,
-        REVIVE_COST_MAX,
+        HERO_REVIVE_COST_MAX,
     )?;
     check_range(
         "hero.revive_cost_per_level_gold",
         fields.revive_cost_per_level_gold,
         0,
-        REVIVE_COST_MAX,
+        HERO_REVIVE_COST_MAX,
     )?;
     check_flags("hero.flags", &fields.flags, HERO_FLAGS)?;
     let mut seen = std::collections::BTreeSet::new();

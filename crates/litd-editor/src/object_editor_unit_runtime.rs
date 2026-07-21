@@ -26,8 +26,8 @@ use super::validation::{
     push_required_property, push_u32_property,
 };
 use super::{
-    ObjectEditorLiveValidation, ObjectEditorSimReadback, UNIT_MOVE_SPEED_MAX, UNIT_MOVE_SPEED_MIN,
-    verify_lowered_unit_toml,
+    ObjectEditorLiveValidation, ObjectEditorSimReadback, UNIT_HIT_POINTS_MAX, UNIT_HIT_POINTS_MIN,
+    UNIT_MOVE_SPEED_MAX, UNIT_MOVE_SPEED_MIN, verify_lowered_unit_toml,
 };
 
 pub fn revert_unit_from_toml(
@@ -155,7 +155,13 @@ pub fn validate_unit_object_for_lowering(object: &EditorObject) -> ObjectEditorL
     );
     push_required_property(&mut fields, object, "object.rawcode");
     push_required_property(&mut fields, object, "object.display_name");
-    push_u32_property(&mut fields, object, "stats.hit_points", 1, 1_000_000);
+    push_u32_property(
+        &mut fields,
+        object,
+        "stats.hit_points",
+        UNIT_HIT_POINTS_MIN,
+        UNIT_HIT_POINTS_MAX,
+    );
     push_u32_property(
         &mut fields,
         object,

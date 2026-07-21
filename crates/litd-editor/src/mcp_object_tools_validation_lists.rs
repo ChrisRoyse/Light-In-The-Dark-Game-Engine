@@ -8,6 +8,8 @@ use std::collections::BTreeSet;
 
 use litd_engine::EngineError;
 
+use crate::object_editor::{HERO_LEVEL_MAX, HERO_LEVEL_MIN};
+
 use super::{invalid_mcp_object, validate_identifier};
 
 pub(super) fn validate_u32_list(
@@ -64,7 +66,7 @@ pub(super) fn validate_learnable_list(
             )
         })?;
         validate_identifier(key, ability_id.trim())?;
-        validate_u32_range(field, key, level.trim(), 1, 100)?;
+        validate_u32_range(field, key, level.trim(), HERO_LEVEL_MIN, HERO_LEVEL_MAX)?;
         if !seen.insert(ability_id.trim().to_string()) {
             return Err(invalid_mcp_object(
                 format!("{field}.{key}"),

@@ -69,12 +69,23 @@ mod upgrade_fields;
 // by name exactly as before.
 pub use ability::*;
 pub use ability_fields::{
-    ABILITY_KINDS, ABILITY_PROPERTY_KEYS, ABILITY_TARGET_TYPES, AbilityFields, AbilityScaling,
+    ABILITY_AOE_MAX, ABILITY_COOLDOWN_MAX, ABILITY_DURATION_MAX, ABILITY_KINDS, ABILITY_LEVELS_MAX,
+    ABILITY_LEVELS_MIN, ABILITY_MANA_MAX, ABILITY_PROPERTY_KEYS, ABILITY_RANGE_MAX,
+    ABILITY_SCALE_MAX, ABILITY_TARGET_TYPES, AbilityFields, AbilityScaling,
 };
 pub use document::*;
 pub use hero::*;
 pub use hero_fields::{
-    HERO_FLAGS, HERO_PRIMARY_ATTRS, HERO_PROPERTY_KEYS, HeroFields, HeroLearnableSlot,
+    HERO_ATTR_BASE_MAX, HERO_ATTR_GAIN_MILLI_MAX, HERO_FLAGS, HERO_LEVEL_MIN, HERO_PRIMARY_ATTRS,
+    HERO_PROPERTY_KEYS, HERO_REVIVE_COST_MAX, HERO_REVIVE_TIME_MAX, HeroFields, HeroLearnableSlot,
+};
+// #818 unit WC3 numeric bounds: single source for persist-time MCP validation (#1837).
+// Enum/flag sets stay re-exported via `document::*` (WC3_*).
+pub use unit_fields::{
+    UNIT_ARMOR_MAX, UNIT_ATTACK_COOLDOWN_MS_MAX, UNIT_ATTACK_COOLDOWN_MS_MIN,
+    UNIT_ATTACK_RANGE_MAX, UNIT_BUILD_TIME_SECS_MAX, UNIT_DAMAGE_BASE_MAX, UNIT_DAMAGE_DICE_MAX,
+    UNIT_DAMAGE_DICE_MIN, UNIT_FOOD_COST_MAX, UNIT_GOLD_COST_MAX, UNIT_LUMBER_COST_MAX,
+    UNIT_MANA_MAX, UNIT_SCALE_PCT_MAX, UNIT_SCALE_PCT_MIN, UNIT_TURN_RATE_PCT_MAX,
 };
 // #821 item authoring surface + #822 commerce (recipe/shop/drop-table) authoring surface,
 // re-exported so `crate::object_editor::*` paths mirror the #818 unit surface. The enum/flag/

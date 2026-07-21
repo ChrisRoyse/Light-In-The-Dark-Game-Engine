@@ -70,14 +70,16 @@ pub struct AbilityScaling {
     pub area_of_effect: Vec<u32>,
 }
 
-const MANA_MAX: u32 = 1_000_000;
-const COOLDOWN_MAX: u32 = 600_000;
-const RANGE_MAX: u32 = 100_000;
-const DURATION_MAX: u32 = 600_000;
-const AOE_MAX: u32 = 100_000;
-const LEVELS_MIN: u32 = 1;
-const LEVELS_MAX: u32 = 100;
-const SCALE_MAX: u32 = 1_000_000;
+/// Single source of truth for ability numeric bounds (#1837): shared with persist-time MCP
+/// validation so lowering and persist cannot drift.
+pub const ABILITY_MANA_MAX: u32 = 1_000_000;
+pub const ABILITY_COOLDOWN_MAX: u32 = 600_000;
+pub const ABILITY_RANGE_MAX: u32 = 100_000;
+pub const ABILITY_DURATION_MAX: u32 = 600_000;
+pub const ABILITY_AOE_MAX: u32 = 100_000;
+pub const ABILITY_LEVELS_MIN: u32 = 1;
+pub const ABILITY_LEVELS_MAX: u32 = 100;
+pub const ABILITY_SCALE_MAX: u32 = 1_000_000;
 
 /// Deterministically extract the ability field set from an authored ability object.
 /// Absent optional fields resolve to defaults; present fields are range/enum validated so a
@@ -86,7 +88,13 @@ const SCALE_MAX: u32 = 1_000_000;
 pub(crate) fn build_ability_fields(
     object: &crate::history::EditorObject,
 ) -> Result<AbilityFields, EngineError> {
-    let levels = u32_field(object, "ability.levels", LEVELS_MIN, LEVELS_MAX, 1)?;
+    let levels = u32_field(
+        object,
+        "ability.levels",
+        ABILITY_LEVELS_MIN,
+        ABILITY_LEVELS_MAX,
+        1,
+    )?;
     let scaling = AbilityScaling {
         base_damage: scaling_array(object, "ability.scaling.base_damage", levels)?,
         mana_cost: scaling_array(object, "ability.scaling.mana_cost", levels)?,
@@ -95,13 +103,13 @@ pub(crate) fn build_ability_fields(
     };
     Ok(AbilityFields {
         kind: enum_field(object, "ability.kind", ABILITY_KINDS, "passive")?,
-        mana_cost: u32_field(object, "ability.mana_cost", 0, MANA_MAX, 0)?,
-        cooldown_ms: u32_field(object, "ability.cooldown_ms", 0, COOLDOWN_MAX, 0)?,
-        cast_range: u32_field(object, "ability.cast_range", 0, RANGE_MAX, 0)?,
+        mana_cost: u32_field(object, "ability.mana_cost", 0, ABILITY_MANA_MAX, 0)?,
+        cooldown_ms: u32_field(object, "ability.cooldown_ms", 0, ABILITY_COOLDOWN_MAX, 0)?,
+        cast_range: u32_field(object, "ability.cast_range", 0, ABILITY_RANGE_MAX, 0)?,
         targeting: enum_field(object, "ability.targeting", ABILITY_TARGET_TYPES, "none")?,
         targets_allowed: flag_list_field(object, "ability.targets_allowed", WC3_TARGET_FLAGS)?,
-        duration_ms: u32_field(object, "ability.duration_ms", 0, DURATION_MAX, 0)?,
-        area_of_effect: u32_field(object, "ability.area_of_effect", 0, AOE_MAX, 0)?,
+        duration_ms: u32_field(object, "ability.duration_ms", 0, ABILITY_DURATION_MAX, 0)?,
+        area_of_effect: u32_field(object, "ability.area_of_effect", 0, ABILITY_AOE_MAX, 0)?,
         levels,
         scaling,
         effects: id_list_field(object, "ability.effects")?,
@@ -116,7 +124,7 @@ fn scaling_array(
     key: &str,
     levels: u32,
 ) -> Result<Vec<u32>, EngineError> {
-    let values = u32_list_field(object, key, 0, SCALE_MAX)?;
+    let values = u32_list_field(object, key, 0, ABILITY_SCALE_MAX)?;
     if !values.is_empty() && values.len() as u32 != levels {
         return Err(object_editor_error(
             key,
@@ -133,18 +141,43 @@ fn scaling_array(
 /// TOML readback so a corrupted or hand-edited artifact fails loud.
 pub(crate) fn validate_ability_fields(fields: &AbilityFields) -> Result<(), EngineError> {
     check_enum("ability.kind", &fields.kind, ABILITY_KINDS)?;
-    check_range("ability.mana_cost", fields.mana_cost, 0, MANA_MAX)?;
-    check_range("ability.cooldown_ms", fields.cooldown_ms, 0, COOLDOWN_MAX)?;
-    check_range("ability.cast_range", fields.cast_range, 0, RANGE_MAX)?;
+    check_range("ability.mana_cost", fields.mana_cost, 0, ABILITY_MANA_MAX)?;
+    check_range(
+        "ability.cooldown_ms",
+        fields.cooldown_ms,
+        0,
+        ABILITY_COOLDOWN_MAX,
+    )?;
+    check_range(
+        "ability.cast_range",
+        fields.cast_range,
+        0,
+        ABILITY_RANGE_MAX,
+    )?;
     check_enum("ability.targeting", &fields.targeting, ABILITY_TARGET_TYPES)?;
     check_flags(
         "ability.targets_allowed",
         &fields.targets_allowed,
         WC3_TARGET_FLAGS,
     )?;
-    check_range("ability.duration_ms", fields.duration_ms, 0, DURATION_MAX)?;
-    check_range("ability.area_of_effect", fields.area_of_effect, 0, AOE_MAX)?;
-    check_range("ability.levels", fields.levels, LEVELS_MIN, LEVELS_MAX)?;
+    check_range(
+        "ability.duration_ms",
+        fields.duration_ms,
+        0,
+        ABILITY_DURATION_MAX,
+    )?;
+    check_range(
+        "ability.area_of_effect",
+        fields.area_of_effect,
+        0,
+        ABILITY_AOE_MAX,
+    )?;
+    check_range(
+        "ability.levels",
+        fields.levels,
+        ABILITY_LEVELS_MIN,
+        ABILITY_LEVELS_MAX,
+    )?;
     check_scaling(
         "ability.scaling.base_damage",
         &fields.scaling.base_damage,
@@ -179,7 +212,7 @@ fn check_scaling(key: &str, values: &[u32], levels: u32) -> Result<(), EngineErr
         ));
     }
     for value in values {
-        check_range(key, *value, 0, SCALE_MAX)?;
+        check_range(key, *value, 0, ABILITY_SCALE_MAX)?;
     }
     Ok(())
 }
