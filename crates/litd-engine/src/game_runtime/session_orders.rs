@@ -60,7 +60,13 @@ pub enum SessionOrder {
         queued: bool,
     },
     /// Destroy a match unit/structure, flipping victory/defeat in melee (#838).
+    /// Scripted / trigger kills; combat uses [`SessionOrder::ApplyDamage`].
     DestroyUnit { unit: u32 },
+    /// #1860: apply engagement damage to a live unit. Amount must be > 0. When
+    /// HP reaches 0 the unit is destroyed through the same victory path as
+    /// `DestroyUnit`. This is the real combat resolution surface (replaces the
+    /// AI's prior instant-kill strike scaffold).
+    ApplyDamage { target: u32, amount_milli: u32 },
     /// Set the day/night position within the current day (#848 env order).
     SetTimeOfDay { tick_in_day: u64 },
     /// Start a deterministic HUD countdown timer (#841/#1851). Timer ids are
@@ -264,6 +270,12 @@ impl MatchRuntimeSession {
             }
             SessionOrder::DestroyUnit { unit } => {
                 self.match_state.destroy_unit(*unit)?;
+            }
+            SessionOrder::ApplyDamage {
+                target,
+                amount_milli,
+            } => {
+                self.match_state.apply_damage(*target, *amount_milli)?;
             }
             SessionOrder::SetTimeOfDay { tick_in_day } => {
                 self.time_of_day.apply(

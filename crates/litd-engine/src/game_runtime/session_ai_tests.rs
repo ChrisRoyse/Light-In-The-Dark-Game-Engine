@@ -216,15 +216,25 @@ fn issue1786_ai_plays_full_match_to_victory_unaided() {
     let manifest = ai_manifest(base_profile(2, 0));
     let mut session = MatchRuntimeSession::from_manifest(&manifest).expect("session");
     // No human input on the AI side: only Ticks are applied; the AI drives everything.
+    // #1860: structure_max_hp 3000 / strike 1000 => 3 multi-hit strikes to kill the
+    // enemy base. Tick budget covers train + wave + fog + 3+ strikes.
     let mut victory_tick = None;
-    for tick in 1..=40 {
+    for tick in 1..=80 {
         session.apply(SessionOrder::Tick).expect("tick");
         if session.match_state().result(1).expect("result") == PlayerResult::Victory {
             victory_tick = Some(tick);
             break;
         }
     }
-    assert!(victory_tick.is_some(), "AI must reach victory unaided");
+    assert!(
+        victory_tick.is_some(),
+        "AI must reach victory unaided via multi-hit engagement"
+    );
+    let strike_count = kinds(&session).iter().filter(|k| **k == "STRIKE").count();
+    assert!(
+        strike_count >= 3,
+        "default engagement needs >=3 strikes to kill a structure, got {strike_count}"
+    );
     assert_eq!(
         session.match_state().result(0).expect("p0"),
         PlayerResult::Defeat
@@ -258,9 +268,9 @@ fn issue1786_ai_retreats_when_losing_a_structure_then_resumes() {
         session.match_state().result(1).expect("p1"),
         PlayerResult::Defeat
     );
-    // Continue; the AI retreats, regroups, and still finishes the match.
+    // Continue; the AI retreats, regroups, and still finishes the match (#1860 multi-hit).
     let mut victory = false;
-    for _ in 0..40 {
+    for _ in 0..80 {
         session.apply(SessionOrder::Tick).expect("tick");
         if session.match_state().result(1).expect("p1") == PlayerResult::Victory {
             victory = true;
@@ -347,7 +357,7 @@ fn issue1786_strike_waits_for_fog_reveal_of_enemy_base() {
     const ENEMY_X: i32 = 2;
     const ENEMY_Z: i32 = 2;
     let mut reveal_tick: Option<u64> = None;
-    for _ in 0..40 {
+    for _ in 0..80 {
         session.apply(SessionOrder::Tick).expect("tick");
         if reveal_tick.is_none() && session.fog().is_visible(1, ENEMY_X, ENEMY_Z) {
             reveal_tick = Some(session.applied_tick());

@@ -1,31 +1,8 @@
-//! #1786: the deterministic macro-AI order-source that runs INSIDE the session tick.
-//!
-//! An [`AiDirector`] holds one [`AiExecutor`] per authored [`LoweredAiProfile`]. On each
-//! `Tick`, [`MatchRuntimeSession::ai_step`] hands every executor the CURRENT session state
-//! (its own accounts / structures / field units, and ONLY fog-visible enemy info via the
-//! real [`super::FogState`] queries -- no omniscient cheat), and the executor emits typed
-//! [`super::SessionOrder`]s. Those orders are dispatched internally (not re-logged):
-//! replaying the `Tick` stream re-runs the deterministic executor identically, and the
-//! executor's cursors fold into `combined_state_hash`, so an unhashed AI cursor is a
-//! determinism hole a mutation test detects.
-//!
-//! Scope honesty (M1): "emits typed orders a human would" holds for the ECONOMY + MOVEMENT
-//! orders -- AddWorker / PlaceStructure / TrainUnit / GrantResource, plus the group/select/
-//! move orders that form + send the wave. The final STRIKE, however, is an
-//! [`super::SessionOrder::DestroyUnit`] -- an UNGATED instant-kill, because no combat model
-//! exists yet. It is the M1 SCAFFOLD for "the wave reduces what it sees", pending the combat
-//! system; the fog gate (`is_visible`) in front of it is the real, load-bearing part (the AI
-//! may only strike what it SEES -- no omniscient cheat). When the combat system lands, this
-//! becomes real damage resolution and the DestroyUnit gating is that FUTURE scope.
-//!
-//! The executor executes the profile numbers -- build order, worker/army targets, wave
-//! size + timing, retreat rule -- and invents no game knowledge (#1312/#1783).
-//!
-//! Explicit M1 assumptions (multi-economy follow-up tracked on #1786): SINGLE ECONOMY per
-//! melee slot (structure instance ids are PREDICTED from placement order because the AI is
-//! its slot's sole economy actor); BLUEPRINT-DERIVED enemy knowledge (`enemy_structs` +
-//! `enemy_cell` come from the authored owner split, not live scouting -- the fog gate still
-//! forces it to SEE the target before striking).
+//! #1786 macro-AI order-source: [`AiDirector`] emits typed [`super::SessionOrder`]s each
+//! tick from fog-visible state only (no omniscient cheat). Cursors fold into the session
+//! hash. #1860 strikes use [`super::SessionOrder::ApplyDamage`] (multi-hit HP), not
+//! instant `DestroyUnit`. M1: single economy per slot; blueprint-derived enemy knowledge
+//! still gated by `fog.is_visible` before any strike.
 
 use litd_hash::Fnv1a64;
 
@@ -418,9 +395,7 @@ impl MatchRuntimeSession {
             );
         }
 
-        // --- Strike (M1 scaffold): when the wave is at the enemy base AND it is fog-VISIBLE,
-        // remove it. The fog gate is load-bearing (see-before-strike); the DestroyUnit itself
-        // is an ungated instant-kill standing in for real combat resolution (future scope). ---
+        // #1860: fog-gated ApplyDamage strike (multi-hit; not instant DestroyUnit).
         if exec.wave_sent {
             match exec.profile.wave_target_kind {
                 AiWaveTargetKind::VisibleEnemyStructure => {
@@ -428,13 +403,23 @@ impl MatchRuntimeSession {
                         .fog
                         .is_visible(u32::from(cp), exec.enemy_cell.0, exec.enemy_cell.1)
                     {
+                        let damage = self.constants.strike_damage_milli;
                         for target in &exec.enemy_structs {
                             if self.match_state.is_alive(*target)? {
-                                plan.push(SessionOrder::DestroyUnit { unit: *target });
+                                let hp_before = self.match_state.hp_milli(*target)?;
+                                plan.push(SessionOrder::ApplyDamage {
+                                    target: *target,
+                                    amount_milli: damage,
+                                });
                                 exec.strikes_done += 1;
+                                let will_kill = damage >= hp_before;
                                 note(
                                     "STRIKE",
-                                    format!("wave destroys visible enemy structure {target}"),
+                                    format!(
+                                        "wave damages visible enemy structure {target} for {damage} milli (hp {hp_before}->{}); kill={}",
+                                        hp_before.saturating_sub(damage),
+                                        will_kill
+                                    ),
                                 );
                                 break; // one strike per decision tick
                             }
