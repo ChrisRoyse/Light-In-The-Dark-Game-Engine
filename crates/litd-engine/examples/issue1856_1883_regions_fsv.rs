@@ -145,7 +145,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let edge_orphan = validate_runtime_datasets(&orphan_manifest).is_err();
 
     // Edge 3: unit_in_region on missing unit fails loud.
-    let mut edge_session = session_with(None, Some(lower_region_set(vec![LoweredRegion {
+    let edge_session = session_with(None, Some(lower_region_set(vec![LoweredRegion {
         region_id: 1,
         name: "r".into(),
         min_x: 0,
