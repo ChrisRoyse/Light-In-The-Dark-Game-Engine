@@ -150,6 +150,10 @@ mod infernal_boss_agents;
 mod infernal_boss_agents_content;
 #[path = "rpg/infernal_boss_agents_runtime.rs"]
 mod infernal_boss_agents_runtime;
+#[path = "rpg/infernal_relic_vaults_runtime.rs"]
+mod infernal_relic_vaults_runtime;
+#[path = "rpg/withering_raid_path_runtime.rs"]
+mod withering_raid_path_runtime;
 #[path = "rpg/infernal_boss_agents_types.rs"]
 mod infernal_boss_agents_types;
 #[path = "rpg/infernal_deeps.rs"]
@@ -365,6 +369,8 @@ pub use infernal_attrition_types::*;
 pub use infernal_boss_agents::*;
 pub use infernal_boss_agents_content::*;
 pub use infernal_boss_agents_runtime::*;
+pub use infernal_relic_vaults_runtime::*;
+pub use withering_raid_path_runtime::*;
 pub use infernal_boss_agents_types::*;
 pub use infernal_deeps::*;
 pub use infernal_deeps_content::*;
