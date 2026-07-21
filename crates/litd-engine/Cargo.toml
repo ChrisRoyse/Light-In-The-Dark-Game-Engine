@@ -958,3 +958,9 @@ name = "issue1853_permanent_hero_death_fsv"
 path = "examples/issue1853_permanent_hero_death_fsv.rs"
 required-features = ["fsv"]
 harness = false
+
+[[example]]
+name = "issue1855_session_orders_cluster_fsv"
+path = "examples/issue1855_session_orders_cluster_fsv.rs"
+required-features = ["fsv"]
+harness = false

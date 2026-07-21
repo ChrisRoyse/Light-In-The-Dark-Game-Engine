@@ -26,6 +26,11 @@ use super::super::trigger_graph::{
 use super::GameRuntimeError;
 use super::{MatchRuntimeSession, SessionOrder};
 
+// #1855+: plan effect/fog/cinematic/spawn/weather/camera trigger actions
+// (kept modular so this evaluator stays under the 500-line ratchet).
+#[path = "session_trigger_plan.rs"]
+mod session_trigger_plan;
+
 /// One trigger firing, retained for the FSV/log timeline. Deterministic (a pure
 /// function of the hashed state), so it is not itself hashed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -310,6 +315,10 @@ impl MatchRuntimeSession {
         action: &TriggerAction,
         plan: &mut Vec<SessionOrder>,
     ) -> Result<(), GameRuntimeError> {
+        // #1855+ effect/fog/cinematic/spawn/weather/camera actions.
+        if self.plan_effect_trigger_action(action, plan)? {
+            return Ok(());
+        }
         match action {
             TriggerAction::KillUnit { unit } => {
                 let already_planned = plan
@@ -375,156 +384,11 @@ impl MatchRuntimeSession {
             TriggerAction::FireTrigger { trigger } => {
                 plan.push(SessionOrder::FireTrigger { trigger: *trigger });
             }
-            // #1855: runtime-effect actions map 1:1 to their effect SessionOrder; the
-            // owning HUD/victory subsystem fails loud on invalid ids at dispatch.
-            TriggerAction::CreateQuest {
-                quest,
-                title,
-                description,
-                icon,
-                required,
-                required_flags,
-            } => {
-                plan.push(SessionOrder::QuestCreate {
-                    quest: *quest,
-                    title: title.clone(),
-                    description: description.clone(),
-                    icon: icon.clone(),
-                    required: *required,
-                    required_flags: required_flags.clone(),
+            other => {
+                return Err(GameRuntimeError::Invalid {
+                    field: "session.trigger.action".to_string(),
+                    reason: format!("unhandled trigger action {other:?}"),
                 });
-            }
-            TriggerAction::DiscoverQuest { quest } => {
-                plan.push(SessionOrder::QuestDiscover { quest: *quest });
-            }
-            TriggerAction::SatisfyQuestFlag { flag } => {
-                plan.push(SessionOrder::QuestSatisfyFlag { flag: *flag });
-            }
-            TriggerAction::CompleteQuest { quest } => {
-                plan.push(SessionOrder::QuestComplete { quest: *quest });
-            }
-            TriggerAction::FailQuest { quest } => {
-                plan.push(SessionOrder::QuestFail { quest: *quest });
-            }
-            TriggerAction::StartTimer {
-                one_shot,
-                period_ticks,
-            } => {
-                plan.push(SessionOrder::StartTimer {
-                    one_shot: *one_shot,
-                    period_ticks: *period_ticks,
-                });
-            }
-            TriggerAction::PauseTimer { timer } => {
-                plan.push(SessionOrder::PauseTimer { timer: *timer });
-            }
-            TriggerAction::ResumeTimer { timer } => {
-                plan.push(SessionOrder::ResumeTimer { timer: *timer });
-            }
-            TriggerAction::ShowDialog { dialog, players } => {
-                plan.push(SessionOrder::ShowDialog {
-                    dialog: *dialog,
-                    players: *players,
-                });
-            }
-            TriggerAction::HideDialog { dialog } => {
-                plan.push(SessionOrder::HideDialog { dialog: *dialog });
-            }
-            TriggerAction::SpawnFloatingText {
-                text,
-                position_mm,
-                color,
-                lifespan_ticks,
-            } => {
-                plan.push(SessionOrder::SpawnFloatingText {
-                    text: text.clone(),
-                    position_mm: *position_mm,
-                    // Rising damage-number drift; fade begins at half life.
-                    velocity_mm_per_tick: [0, 0, 40],
-                    color: *color,
-                    lifespan_ticks: *lifespan_ticks,
-                    fade_start_ticks: *lifespan_ticks / 2,
-                });
-            }
-            TriggerAction::DefeatPlayer { player } => {
-                plan.push(SessionOrder::DefeatPlayer { player: *player });
-            }
-            TriggerAction::SetTimeOfDay { tick_in_day } => {
-                plan.push(SessionOrder::SetTimeOfDay {
-                    tick_in_day: *tick_in_day,
-                });
-            }
-            // #1857: fog reveal/conceal.
-            TriggerAction::RevealRegion {
-                player,
-                min_x,
-                min_y,
-                max_x,
-                max_y,
-            } => {
-                plan.push(SessionOrder::RevealRegion {
-                    player: *player,
-                    min_x: *min_x,
-                    min_y: *min_y,
-                    max_x: *max_x,
-                    max_y: *max_y,
-                });
-            }
-            TriggerAction::ConcealRegion {
-                player,
-                min_x,
-                min_y,
-                max_x,
-                max_y,
-            } => {
-                plan.push(SessionOrder::ConcealRegion {
-                    player: *player,
-                    min_x: *min_x,
-                    min_y: *min_y,
-                    max_x: *max_x,
-                    max_y: *max_y,
-                });
-            }
-            // #1854/#1859/#1861.
-            TriggerAction::PlayCinematic {
-                timeline_id,
-                pauses_sim,
-            } => {
-                plan.push(SessionOrder::PlayCinematic {
-                    timeline_id: timeline_id.clone(),
-                    pauses_sim: *pauses_sim,
-                });
-            }
-            TriggerAction::SkipCinematic => {
-                plan.push(SessionOrder::SkipCinematic);
-            }
-            TriggerAction::SpawnFieldUnit {
-                unit_key,
-                owner,
-                cell_x,
-                cell_z,
-            } => {
-                plan.push(SessionOrder::SpawnFieldUnit {
-                    unit_key: unit_key.clone(),
-                    owner: *owner,
-                    cell_x: *cell_x,
-                    cell_z: *cell_z,
-                });
-            }
-            TriggerAction::SetWeather {
-                ordinal,
-                intensity_permille,
-            } => {
-                plan.push(SessionOrder::SetWeather {
-                    ordinal: *ordinal,
-                    intensity_permille: *intensity_permille,
-                });
-            }
-            TriggerAction::CameraFollowUnit { unit } => {
-                plan.push(SessionOrder::CameraFollowUnit { unit: *unit });
-            }
-            TriggerAction::CameraClearFollow => {
-                plan.push(SessionOrder::CameraClearFollow);
             }
         }
         Ok(())
