@@ -22,7 +22,6 @@ use serde_json::json;
 
 const SHARE_ID: &str = "issue1787lan";
 const MAX_PACKAGE_BYTES: usize = 4 * 1024 * 1024;
-const VAULT_MODEL: &str = "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx";
 const UNIT_IDS: [&str; 5] = [
     "type_worker",
     "type_town_hall",

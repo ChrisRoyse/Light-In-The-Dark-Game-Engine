@@ -82,14 +82,26 @@ fn author_1v1_melee() -> Result<EditorDocument, EngineError> {
             &[("runtime.role", role), ("template.owner_player_id", owner)],
         ))?;
     }
+    // Prefer any real vault model present during progressive #1878 rematerialization.
+    // medievaldungeon/Rock1.fbx is not always on disk after partial intake; fail-loud if
+    // the catalog has zero usable model paths rather than hardcoding a missing pack.
     let record = AssetVaultCatalog::load_default_cached()?
         .records()
         .iter()
-        .find(|record| record.relative_path == VAULT_MODEL)
+        .find(|record| {
+            record.relative_path
+                == "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/George.gltf"
+                || record.relative_path
+                    == "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx"
+                || (record.relative_path.ends_with(".glb")
+                    && record.relative_path.contains("kaykit"))
+                || (record.relative_path.ends_with(".gltf")
+                    && record.relative_path.contains("polyhaven/models"))
+        })
         .cloned()
         .ok_or_else(|| EngineError::GamePackageInvalidConfig {
             field: "issue1787.fsv.vault_model".to_string(),
-            reason: format!("vault record {VAULT_MODEL} not found"),
+            reason: "missing real vault model record (need quaternius/kaykit/polyhaven glTF or Rock1.fbx)".to_string(),
         })?;
     for unit_id in UNIT_IDS {
         assign_vault_model_to_unit(&mut document, unit_id, &record)?;
