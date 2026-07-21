@@ -7,7 +7,9 @@
 //! `struct_id@at_gold:cell_x,cell_z` (e.g. `type_town_hall@0:10,10;type_barracks@400:12,10`).
 
 use litd_engine::EngineError;
-use litd_engine::game_runtime::{AiBuildStep, LoweredAiProfile, lower_ai_profile};
+use litd_engine::game_runtime::{
+    AiBuildStep, AiWaveStep, LoweredAiProfile, lower_ai_profile_with_waves,
+};
 
 use crate::history::EditorObject;
 
@@ -57,8 +59,10 @@ fn lower_one(object: &EditorObject, owners: &[u8]) -> Result<LoweredAiProfile, E
         .unwrap_or("Computer")
         .to_string();
     let build_order = parse_build_order(object, str_prop(object, "ai.build_order").unwrap_or(""))?;
+    // #1858: optional `ai.waves` = `at_tick:size:regroup;...` (empty = legacy single wave).
+    let waves = parse_waves(object, str_prop(object, "ai.waves").unwrap_or(""))?;
 
-    lower_ai_profile(
+    lower_ai_profile_with_waves(
         dense,
         display_name,
         u32_prop(object, "ai.decision_interval_ticks")?,
@@ -83,6 +87,7 @@ fn lower_one(object: &EditorObject, owners: &[u8]) -> Result<LoweredAiProfile, E
             }
         })?,
         u32_prop(object, "ai.wave_size")?,
+        waves,
         u32_prop(object, "ai.retreat_when_structures_below")?,
         u32_prop(object, "ai.retreat_cooldown_ticks")?,
         u16_prop(object, "ai.handicap_permille")?,
@@ -131,4 +136,33 @@ fn parse_build_order(object: &EditorObject, raw: &str) -> Result<Vec<AiBuildStep
         );
     }
     Ok(steps)
+}
+
+/// #1858: parse `at_tick:size:regroup;...` wave schedule. Empty string → no schedule.
+fn parse_waves(object: &EditorObject, raw: &str) -> Result<Vec<AiWaveStep>, EngineError> {
+    let malformed = |detail: &str| EngineError::GamePackageInvalidConfig {
+        field: format!("litd_editor.runtime_datasets_lowering.{}.waves", object.id),
+        reason: format!("malformed ai.waves step: {detail}"),
+    };
+    let mut waves = Vec::new();
+    for segment in raw.split(';').map(str::trim).filter(|s| !s.is_empty()) {
+        let parts: Vec<&str> = segment.split(':').map(str::trim).collect();
+        if parts.len() != 3 {
+            return Err(malformed(&format!(
+                "{segment:?} expected at_tick:size:regroup"
+            )));
+        }
+        waves.push(AiWaveStep {
+            at_tick: parts[0]
+                .parse()
+                .map_err(|error| malformed(&format!("at_tick {parts:?}: {error}")))?,
+            size: parts[1]
+                .parse()
+                .map_err(|error| malformed(&format!("size {parts:?}: {error}")))?,
+            regroup_ticks: parts[2]
+                .parse()
+                .map_err(|error| malformed(&format!("regroup {parts:?}: {error}")))?,
+        });
+    }
+    Ok(waves)
 }

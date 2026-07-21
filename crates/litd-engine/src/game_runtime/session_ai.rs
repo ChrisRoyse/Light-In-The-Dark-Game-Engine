@@ -6,9 +6,8 @@
 
 use litd_hash::Fnv1a64;
 
-use super::super::ai_profile::{AI_HANDICAP_UNITY_PERMILLE, AiWaveTargetKind, LoweredAiProfile};
+use super::super::ai_profile::{AI_HANDICAP_UNITY_PERMILLE, LoweredAiProfile};
 use super::super::datasets::LoweredRuntimeConstants;
-use super::super::groups::OrderTargetKind;
 use super::super::lowered::LoweredEconomyRuleset;
 use super::GameRuntimeError;
 use super::{MatchRuntimeSession, SessionOrder};
@@ -94,6 +93,10 @@ struct AiExecutor {
     army_structure_instance: Option<u32>,
     next_predicted_instance: u32,
     wave_sent: bool,
+    /// #1858: index into `profile.waves` (0 when legacy single-wave).
+    wave_cursor: usize,
+    /// Tick the current wave was WAVE_SENT (for regroup).
+    wave_sent_tick: u64,
     strikes_done: u32,
     retreating: bool,
     resume_tick: u64,
@@ -163,6 +166,8 @@ impl AiExecutor {
             army_structure_instance: None,
             next_predicted_instance: 0,
             wave_sent: false,
+            wave_cursor: 0,
+            wave_sent_tick: 0,
             strikes_done: 0,
             retreating: false,
             resume_tick: 0,
@@ -180,6 +185,8 @@ impl AiExecutor {
         hasher.update_u64_le(self.army_structure_instance.map_or(u64::MAX, u64::from));
         hasher.update_u64_le(u64::from(self.next_predicted_instance));
         hasher.update_u8(u8::from(self.wave_sent));
+        hasher.update_u64_le(self.wave_cursor as u64);
+        hasher.update_u64_le(self.wave_sent_tick);
         hasher.update_u64_le(u64::from(self.strikes_done));
         hasher.update_u8(u8::from(self.retreating));
         hasher.update_u64_le(self.resume_tick);
@@ -190,6 +197,31 @@ impl AiExecutor {
 
     fn worker_id(&self) -> u32 {
         1_000_000 + u32::from(self.profile.controlled_player) * 1000 + self.workers_spawned
+    }
+
+    /// #1858: true when the schedule still has a wave to mass/send at this cursor.
+    fn wave_active(&self) -> bool {
+        if self.profile.has_wave_schedule() {
+            self.wave_cursor < self.profile.waves.len()
+        } else {
+            true // legacy single wave always "active" until match ends
+        }
+    }
+
+    fn army_target(&self) -> u32 {
+        self.profile.cumulative_army_target(self.wave_cursor)
+    }
+
+    fn wave_ready_at_tick(&self) -> u64 {
+        if self.profile.has_wave_schedule() {
+            self.profile
+                .waves
+                .get(self.wave_cursor)
+                .map(|w| w.at_tick)
+                .unwrap_or(u64::MAX)
+        } else {
+            0
+        }
     }
 }
 
@@ -341,140 +373,14 @@ impl MatchRuntimeSession {
             }
         }
 
-        // --- Train the army, supply-gated (blocked handled, not spinning). ---
-        if exec.army_trained < exec.profile.wave_size
-            && let Some(instance) = exec.army_structure_instance
-            && self.economy.structure(instance).is_some_and(|s| s.complete)
-        {
-            let accounts = self.economy.accounts();
-            if accounts.would_exceed_supply(exec.army_food) {
-                if !exec.supply_block_noted {
-                    exec.supply_block_noted = true;
-                    note(
-                        "SUPPLY_BLOCKED",
-                        format!(
-                            "training {} blocked at supply cap {}",
-                            exec.profile.army_unit_id,
-                            accounts.supply_cap()
-                        ),
-                    );
-                }
-            } else if accounts.can_afford("gold", exec.army_gold)
-                && accounts.can_afford("lumber", exec.army_lumber)
-            {
-                plan.push(SessionOrder::TrainUnit {
-                    instance_id: instance,
-                    unit_id: exec.profile.army_unit_id.clone(),
-                });
-                exec.army_trained += 1;
-                exec.supply_block_noted = false;
-                note(
-                    "TRAIN",
-                    format!("army {} #{}", exec.profile.army_unit_id, exec.army_trained),
-                );
-            }
-        }
-
-        // --- Wave: once the army bodies are actually MASSED (produced, not merely queued),
-        // commit the field group toward the enemy base. ---
-        if exec.army_trained >= exec.profile.wave_size
-            && self.economy.unit_body_count() as u64 >= u64::from(exec.profile.wave_size)
-            && !exec.wave_sent
-            && !exec.own_fields.is_empty()
-        {
-            self.emit_wave(exec, plan);
-            exec.wave_sent = true;
-            note(
-                "WAVE_SENT",
-                format!(
-                    "{} massed; {} field units advance to {:?}",
-                    exec.profile.wave_size,
-                    exec.own_fields.len(),
-                    exec.enemy_cell
-                ),
-            );
-        }
-
-        // #1860: fog-gated ApplyDamage strike (multi-hit; not instant DestroyUnit).
-        if exec.wave_sent {
-            match exec.profile.wave_target_kind {
-                AiWaveTargetKind::VisibleEnemyStructure => {
-                    if self
-                        .fog
-                        .is_visible(u32::from(cp), exec.enemy_cell.0, exec.enemy_cell.1)
-                    {
-                        let damage = self.constants.strike_damage_milli;
-                        for target in &exec.enemy_structs {
-                            if self.match_state.is_alive(*target)? {
-                                let hp_before = self.match_state.hp_milli(*target)?;
-                                plan.push(SessionOrder::ApplyDamage {
-                                    target: *target,
-                                    amount_milli: damage,
-                                });
-                                exec.strikes_done += 1;
-                                let will_kill = damage >= hp_before;
-                                note(
-                                    "STRIKE",
-                                    format!(
-                                        "wave damages visible enemy structure {target} for {damage} milli (hp {hp_before}->{}); kill={}",
-                                        hp_before.saturating_sub(damage),
-                                        will_kill
-                                    ),
-                                );
-                                break; // one strike per decision tick
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        // Train / wave / strike / multi-wave advance (#1786/#1858/#1860).
+        self.plan_assault(exec, tick, &mut note, plan)?;
         Ok(())
     }
-
-    /// Emit the group/select/move orders that form + send the wave, plus the fog-emitting
-    /// field moves that carry the units to the enemy base.
-    fn emit_wave(&self, exec: &AiExecutor, plan: &mut Vec<SessionOrder>) {
-        let cp = exec.profile.controlled_player;
-        for field in &exec.own_fields {
-            plan.push(SessionOrder::AddToGroup {
-                player: cp,
-                unit: *field,
-            });
-        }
-        plan.push(SessionOrder::SelectUnits {
-            player: cp,
-            units: exec.own_fields.clone(),
-        });
-        // Issue a real point-target move through the group when the units carry a Point
-        // ability (editor-lowered mobile units do); otherwise fog-move alone advances them.
-        if let Some(ability) = self.first_point_ability(&exec.own_fields) {
-            plan.push(SessionOrder::IssueMove {
-                player: cp,
-                units: exec.own_fields.clone(),
-                ability,
-                x: exec.enemy_cell.0,
-                z: exec.enemy_cell.1,
-                queued: false,
-            });
-        }
-        for field in &exec.own_fields {
-            plan.push(SessionOrder::MoveFieldUnit {
-                field_id: *field,
-                cell_x: exec.enemy_cell.0,
-                cell_z: exec.enemy_cell.1,
-            });
-        }
-    }
-
-    /// The first Point-target ability shared-authored on the wave units, if any.
-    fn first_point_ability(&self, units: &[u32]) -> Option<u16> {
-        let unit = *units.first()?;
-        let caps = self.match_state.capabilities(unit).ok()?;
-        caps.iter()
-            .find(|c| c.target_kind == OrderTargetKind::Point)
-            .map(|c| c.ability)
-    }
 }
+
+#[path = "session_ai_assault.rs"]
+mod session_ai_assault;
 
 #[cfg(test)]
 #[path = "session_ai_tests.rs"]
