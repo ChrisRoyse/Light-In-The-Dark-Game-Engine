@@ -1,41 +1,55 @@
 //! Per-editor #824/#826/#828 FSV runners split from `main.rs` to keep each example file
 //! under the 500-line ratchet. Uses the shared helpers from the example crate root.
 
-use litd_editor::{
-    history::{EditorDocument, EditorObject},
-    mcp_object_tools::{
-        LOWER_DESTRUCTIBLE_DOODAD_TOOL, LOWER_GAME_INTERFACE_TOOL, LOWER_UPGRADE_TOOL,
-        call_mcp_object_tool, read_mcp_object_document,
-    },
+use litd_editor::mcp_object_tools::{
+    LOWER_DESTRUCTIBLE_DOODAD_TOOL, LOWER_GAME_INTERFACE_TOOL, LOWER_UPGRADE_TOOL,
+    call_mcp_object_tool, read_mcp_object_document,
 };
-use litd_engine::math::Transform;
 use serde_json::{Value, json};
 
 use crate::{Base, Ctx, copy, lower, present};
 
-/// Seed the Tech + Unit objects that #824 upgrade `tech_requires` / `applies_to` lists name.
-/// Required once #1837 item 2 cross-record existence validation runs at lowering time.
-fn upgrade_cross_record_seed() -> EditorDocument {
-    let mut document = EditorDocument::new(
-        "calyx://world/issue-p2-upgrade-seed",
-        "issue-p2-upgrade-seed-rev-1",
-    )
-    .expect("upgrade seed document must validate");
-    for (id, kind) in [
-        ("tech.smithy", "Tech"),
-        ("unit.footman", "Unit"),
-        ("unit.knight", "Unit"),
-    ] {
-        document
-            .upsert_object(EditorObject::new(id, kind, None, Transform::IDENTITY))
-            .expect("seed cross-record target");
-    }
-    document
+/// Persist the Tech + Unit objects that #824 upgrade `tech_requires` / `applies_to` name.
+/// Must go through `copy_base_object` on the LIVE vault document (buff already created it);
+/// `initial_document` seed is ignored when the document path already exists.
+fn seed_upgrade_cross_record_targets(ctx: &Ctx) -> Result<(), Box<dyn std::error::Error>> {
+    let tech = Base {
+        kind: "Tech",
+        id: "base.tech.smithy",
+        display: "Blacksmith",
+        props: json!({}),
+    };
+    copy(ctx, &tech, "tech.smithy", "Tsm1", json!({}), None)?;
+    let footman = Base {
+        kind: "Unit",
+        id: "base.unit.footman",
+        display: "Footman",
+        props: json!({
+            "stats.hit_points": "420",
+            "stats.move_speed": "270",
+            "art.model": "units/footman.glb",
+        }),
+    };
+    // Base template properties already carry identity; overrides stay empty.
+    copy(ctx, &footman, "unit.footman", "hfo1", json!({}), None)?;
+    let knight = Base {
+        kind: "Unit",
+        id: "base.unit.knight",
+        display: "Knight",
+        props: json!({
+            "stats.hit_points": "800",
+            "stats.move_speed": "350",
+            "art.model": "units/knight.glb",
+        }),
+    };
+    copy(ctx, &knight, "unit.knight", "hkn1", json!({}), None)?;
+    Ok(())
 }
 
 pub(crate) fn run_upgrade(
     ctx: &Ctx,
 ) -> Result<(Value, Option<String>, bool), Box<dyn std::error::Error>> {
+    seed_upgrade_cross_record_targets(ctx)?;
     let base = Base {
         kind: "Upgrade",
         id: "base.upgrade.blades",
@@ -61,7 +75,7 @@ pub(crate) fn run_upgrade(
             "upgrade.level_deltas": "1,2,3",
             "upgrade.applies_to": "unit.footman,unit.knight",
         }),
-        Some(upgrade_cross_record_seed()),
+        None,
     )?;
     let vault_gold = read_mcp_object_document(&ctx.document_path)?
         .document
