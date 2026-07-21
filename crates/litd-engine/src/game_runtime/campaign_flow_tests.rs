@@ -214,6 +214,13 @@ fn chapter_without_embedded_datasets_cannot_boot_a_match() {
     fixture.manifest.chapter_runtime_datasets.remove("map_a");
     let flow = CampaignFlow::boot(fixture.manifest, SAVE_SLOT).expect("boot");
     assert!(!flow.current_chapter_boots_match());
+    // MatchRuntimeSession is not Debug, so take the error via .err().unwrap().
+    let error = flow
+        .instantiate_current_session()
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(error.contains("no runtime datasets") || error.contains("embeds no runtime"));
 }
 
 fn miren_progress() -> HeroProgress {
@@ -306,15 +313,4 @@ fn permanent_death_rejects_progress_for_fallen_slot() {
         err.contains(MIREN_SLOT_ID) || err.contains("inactive") || err.contains("FALLEN"),
         "error was {err}"
     );
-}
-
-
-    // `MatchRuntimeSession` (session.rs, another lane) is not `Debug`, so take the error via
-    // `.err().unwrap()` (no `Debug` bound on the Ok type) rather than `.unwrap_err()`.
-    let error = flow
-        .instantiate_current_session()
-        .err()
-        .unwrap()
-        .to_string();
-    assert!(error.contains("no runtime datasets") || error.contains("embeds no runtime"));
 }
