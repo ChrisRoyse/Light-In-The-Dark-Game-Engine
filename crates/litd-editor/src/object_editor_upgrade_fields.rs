@@ -126,6 +126,10 @@ pub(crate) fn lowered_upgrade_document(
             format!("{object_id} is not an Upgrade object"),
         ));
     }
+    let upgrade = build_upgrade_record(object)?;
+    // Cross-record existence (#1837 item 2): tech_requires / applies_to must name persisted
+    // Tech / Unit objects (same contract as #820 learnable and #822 commerce).
+    validate_upgrade_cross_record(document, &upgrade)?;
     Ok(ObjectEditorLoweredUpgradeDocument {
         schema_version: ObjectEditorLoweredUpgradeDocument::SCHEMA_VERSION,
         lowering_fingerprint: String::new(),
@@ -133,9 +137,52 @@ pub(crate) fn lowered_upgrade_document(
         rawcode: required(object, "object.rawcode")?,
         base_object_id: required(object, "object.base_id")?,
         display_name: required(object, "object.display_name")?,
-        upgrade: build_upgrade_record(object)?,
+        upgrade,
         provenance: LoweringProvenance::new(document, object_id),
     })
+}
+
+/// Every `tech_requires` id must be a persisted `Tech` object; every `applies_to` id must be a
+/// persisted `Unit`. Empty lists are allowed (no prereqs / global apply).
+pub(crate) fn validate_upgrade_cross_record(
+    document: &EditorDocument,
+    upgrade: &UpgradeRecord,
+) -> Result<(), EngineError> {
+    for tech_id in &upgrade.tech_requires {
+        let referenced = document.objects.get(tech_id).ok_or_else(|| {
+            object_editor_error(
+                "upgrade.tech_requires",
+                format!("tech requirement {tech_id} is not a persisted object"),
+            )
+        })?;
+        if referenced.kind != "Tech" {
+            return Err(object_editor_error(
+                "upgrade.tech_requires",
+                format!(
+                    "tech requirement {tech_id} is kind {} not Tech",
+                    referenced.kind
+                ),
+            ));
+        }
+    }
+    for unit_id in &upgrade.applies_to {
+        let referenced = document.objects.get(unit_id).ok_or_else(|| {
+            object_editor_error(
+                "upgrade.applies_to",
+                format!("applies-to unit {unit_id} is not a persisted object"),
+            )
+        })?;
+        if referenced.kind != "Unit" {
+            return Err(object_editor_error(
+                "upgrade.applies_to",
+                format!(
+                    "applies-to ref {unit_id} is kind {} not Unit",
+                    referenced.kind
+                ),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Validate a lowered upgrade record: enum, level count, and per-level vector lengths.

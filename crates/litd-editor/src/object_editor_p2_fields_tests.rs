@@ -9,8 +9,11 @@ use super::scatter_fields::{
     build_destructible_record, build_doodad_record, validate_destructible_record,
     validate_doodad_record,
 };
-use super::upgrade_fields::{build_upgrade_record, validate_upgrade_record};
-use crate::history::EditorObject;
+use super::upgrade_fields::{
+    build_upgrade_record, lowered_upgrade_document, validate_upgrade_cross_record,
+    validate_upgrade_record,
+};
+use crate::history::{EditorDocument, EditorObject};
 
 fn obj(kind: &str, props: &[(&str, &str)]) -> EditorObject {
     let mut object = EditorObject::new("obj.p2.test", kind, None, Transform::IDENTITY);
@@ -113,6 +116,65 @@ fn upgrade_validate_flags_bad_effect_kind() {
     .expect("record builds");
     record.effect_kind = "teleport".to_string();
     assert!(validate_upgrade_record(&record).is_err());
+}
+
+#[test]
+fn upgrade_cross_record_rejects_dangling_tech_requires() {
+    let record = build_upgrade_record(&obj(
+        "Upgrade",
+        &[
+            ("upgrade.level_count", "1"),
+            ("upgrade.level_deltas", "1"),
+            ("upgrade.gold_costs", "50"),
+            ("upgrade.lumber_costs", "0"),
+            ("upgrade.research_times", "10"),
+            ("upgrade.tech_requires", "tech.missing"),
+        ],
+    ))
+    .expect("field extract allows any well-formed id list");
+    let document = EditorDocument::new("calyx://world/p2-upgrade-xref", "rev-1")
+        .expect("document must validate");
+    let error = validate_upgrade_cross_record(&document, &record).expect_err("dangling tech");
+    let message = format!("{error}");
+    assert!(
+        message.contains("not a persisted object") && message.contains("tech.missing"),
+        "expected dangling tech message, got {message}"
+    );
+}
+
+#[test]
+fn upgrade_cross_record_accepts_seeded_tech_and_unit() {
+    let mut document = EditorDocument::new("calyx://world/p2-upgrade-xref-ok", "rev-1")
+        .expect("document must validate");
+    document
+        .upsert_object(EditorObject::new(
+            "tech.smithy",
+            "Tech",
+            None,
+            Transform::IDENTITY,
+        ))
+        .expect("seed tech");
+    document
+        .upsert_object(EditorObject::new(
+            "unit.footman",
+            "Unit",
+            None,
+            Transform::IDENTITY,
+        ))
+        .expect("seed unit");
+    let upgrade = EditorObject::new("upgrade.iron", "Upgrade", None, Transform::IDENTITY)
+        .with_property("object.rawcode", "Ruir")
+        .with_property("object.base_id", "base.upgrade.iron")
+        .with_property("object.display_name", "Iron Forged Swords")
+        .with_property("upgrade.level_count", "1")
+        .with_property("upgrade.level_deltas", "2")
+        .with_property("upgrade.gold_costs", "100")
+        .with_property("upgrade.lumber_costs", "0")
+        .with_property("upgrade.research_times", "30")
+        .with_property("upgrade.tech_requires", "tech.smithy")
+        .with_property("upgrade.applies_to", "unit.footman");
+    document.upsert_object(upgrade).expect("seed upgrade");
+    lowered_upgrade_document(&document, "upgrade.iron").expect("cross-record lower must pass");
 }
 
 // ---- #826 destructibles & doodads ----

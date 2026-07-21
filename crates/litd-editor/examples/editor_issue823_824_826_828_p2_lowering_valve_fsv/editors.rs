@@ -1,13 +1,37 @@
 //! Per-editor #824/#826/#828 FSV runners split from `main.rs` to keep each example file
 //! under the 500-line ratchet. Uses the shared helpers from the example crate root.
 
-use litd_editor::mcp_object_tools::{
-    LOWER_DESTRUCTIBLE_DOODAD_TOOL, LOWER_GAME_INTERFACE_TOOL, LOWER_UPGRADE_TOOL,
-    call_mcp_object_tool, read_mcp_object_document,
+use litd_editor::{
+    history::{EditorDocument, EditorObject},
+    mcp_object_tools::{
+        LOWER_DESTRUCTIBLE_DOODAD_TOOL, LOWER_GAME_INTERFACE_TOOL, LOWER_UPGRADE_TOOL,
+        call_mcp_object_tool, read_mcp_object_document,
+    },
 };
+use litd_engine::math::Transform;
 use serde_json::{Value, json};
 
 use crate::{Base, Ctx, copy, lower, present};
+
+/// Seed the Tech + Unit objects that #824 upgrade `tech_requires` / `applies_to` lists name.
+/// Required once #1837 item 2 cross-record existence validation runs at lowering time.
+fn upgrade_cross_record_seed() -> EditorDocument {
+    let mut document = EditorDocument::new(
+        "calyx://world/issue-p2-upgrade-seed",
+        "issue-p2-upgrade-seed-rev-1",
+    )
+    .expect("upgrade seed document must validate");
+    for (id, kind) in [
+        ("tech.smithy", "Tech"),
+        ("unit.footman", "Unit"),
+        ("unit.knight", "Unit"),
+    ] {
+        document
+            .upsert_object(EditorObject::new(id, kind, None, Transform::IDENTITY))
+            .expect("seed cross-record target");
+    }
+    document
+}
 
 pub(crate) fn run_upgrade(
     ctx: &Ctx,
@@ -37,7 +61,7 @@ pub(crate) fn run_upgrade(
             "upgrade.level_deltas": "1,2,3",
             "upgrade.applies_to": "unit.footman,unit.knight",
         }),
-        None,
+        Some(upgrade_cross_record_seed()),
     )?;
     let vault_gold = read_mcp_object_document(&ctx.document_path)?
         .document
