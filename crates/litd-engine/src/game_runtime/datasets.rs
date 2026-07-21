@@ -38,30 +38,30 @@ fn datasets_error<T>(field: &str, reason: impl Into<String>) -> Result<T, Engine
     })
 }
 
-/// The runtime tuning the host needs beyond the economy ruleset: the day/night cycle
-/// and sight config (#848), the fog grid geometry (#847), the per-unit base vision, and
-/// the deterministic match seed. Every field is integer -- lowered from the #827
-/// gameplay-constants record, never hardcoded. Self-fingerprinted so a mutated field
-/// is detected on load.
+/// Runtime tuning: day/night, fog, match seed, and #1860 engagement defaults.
+/// Integer fields only; self-fingerprinted so a mutated field fails load.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LoweredRuntimeConstants {
     pub schema: String,
-    /// Ticks per second the whole runtime advances at (must match the economy ruleset).
+    /// Ticks per second (must match the economy ruleset).
     pub tick_rate: u32,
-    /// Ticks in one full day/night cycle (>0), lowered from the #814/#827 cycle length.
+    /// Ticks in one full day/night cycle (>0).
     pub day_length_ticks: u64,
-    /// Full-daylight per-unit sight radius, in milli-metres (#818 unit sight / #827).
+    /// Full-daylight per-unit sight radius, milli-metres.
     pub base_sight_radius_mm: u32,
-    /// Fraction of the base sight removed at full midnight, per-mille (0..=1000).
+    /// Fraction of base sight removed at midnight, per-mille (0..=1000).
     pub night_sight_penalty_permille: u16,
-    /// World milli-metres spanned by one fog grid cell (>0), for mm->cell conversion.
+    /// World milli-metres per fog grid cell (>0).
     pub fog_cell_size_mm: u32,
-    /// Fog grid width in cells (>0).
     pub fog_grid_width: u32,
-    /// Fog grid height in cells (>0).
     pub fog_grid_height: u32,
-    /// Deterministic seed the match/economy sims are constructed with.
     pub match_seed: u64,
+    /// #1860 structure max HP (milli, >0).
+    pub structure_max_hp_milli: u32,
+    /// #1860 field unit max HP (milli, >0).
+    pub field_unit_max_hp_milli: u32,
+    /// #1860 strike damage (milli, >0).
+    pub strike_damage_milli: u32,
     pub constants_fingerprint: String,
 }
 
@@ -120,6 +120,15 @@ impl LoweredRuntimeConstants {
         if u64::from(self.fog_grid_width) * u64::from(self.fog_grid_height) > u64::from(u32::MAX) {
             return datasets_error("constants.fog_grid", "fog grid cell count exceeds u32");
         }
+        if self.structure_max_hp_milli == 0
+            || self.field_unit_max_hp_milli == 0
+            || self.strike_damage_milli == 0
+        {
+            return datasets_error(
+                "constants.engagement",
+                "structure_max_hp_milli, field_unit_max_hp_milli, and strike_damage_milli must each be > 0 (#1860)",
+            );
+        }
         let expected = self.compute_fingerprint()?;
         if self.constants_fingerprint != expected {
             return Err(EngineError::SerializedFingerprintMismatch {
@@ -129,11 +138,16 @@ impl LoweredRuntimeConstants {
         }
         Ok(())
     }
+
+    pub fn engagement_defaults(&self) -> super::engagement::EngagementDefaults {
+        super::engagement::EngagementDefaults {
+            structure_max_hp_milli: self.structure_max_hp_milli,
+            field_unit_max_hp_milli: self.field_unit_max_hp_milli,
+        }
+    }
 }
 
-/// Author + lower a [`LoweredRuntimeConstants`] record: validate the integer tuning,
-/// then stamp the deterministic fingerprint. The editor lowering valve calls this from
-/// the authored #827 constants record; the in-Rust builder is not the production source.
+/// Lower constants with default #1860 engagement (structure 3000 / field 1000 / strike 1000).
 #[allow(clippy::too_many_arguments)]
 pub fn lower_runtime_constants(
     tick_rate: u32,
@@ -145,6 +159,39 @@ pub fn lower_runtime_constants(
     fog_grid_height: u32,
     match_seed: u64,
 ) -> Result<LoweredRuntimeConstants, EngineError> {
+    use super::engagement::{
+        DEFAULT_FIELD_UNIT_MAX_HP_MILLI, DEFAULT_STRIKE_DAMAGE_MILLI, DEFAULT_STRUCTURE_MAX_HP_MILLI,
+    };
+    lower_runtime_constants_with_engagement(
+        tick_rate,
+        day_length_ticks,
+        base_sight_radius_mm,
+        night_sight_penalty_permille,
+        fog_cell_size_mm,
+        fog_grid_width,
+        fog_grid_height,
+        match_seed,
+        DEFAULT_STRUCTURE_MAX_HP_MILLI,
+        DEFAULT_FIELD_UNIT_MAX_HP_MILLI,
+        DEFAULT_STRIKE_DAMAGE_MILLI,
+    )
+}
+
+/// Lower constants with explicit engagement numbers (#1860). Zero HP/damage fails loud.
+#[allow(clippy::too_many_arguments)]
+pub fn lower_runtime_constants_with_engagement(
+    tick_rate: u32,
+    day_length_ticks: u64,
+    base_sight_radius_mm: u32,
+    night_sight_penalty_permille: u16,
+    fog_cell_size_mm: u32,
+    fog_grid_width: u32,
+    fog_grid_height: u32,
+    match_seed: u64,
+    structure_max_hp_milli: u32,
+    field_unit_max_hp_milli: u32,
+    strike_damage_milli: u32,
+) -> Result<LoweredRuntimeConstants, EngineError> {
     let mut constants = LoweredRuntimeConstants {
         schema: LITD_RUNTIME_CONSTANTS_SCHEMA.to_string(),
         tick_rate,
@@ -155,11 +202,11 @@ pub fn lower_runtime_constants(
         fog_grid_width,
         fog_grid_height,
         match_seed,
+        structure_max_hp_milli,
+        field_unit_max_hp_milli,
+        strike_damage_milli,
         constants_fingerprint: String::new(),
     };
-    // Validate the raw fields first (fingerprint is still empty; validate() would
-    // fail the fingerprint check, so run the structural checks by stamping then
-    // validating the full record below).
     constants.constants_fingerprint = constants.compute_fingerprint()?;
     constants.validate()?;
     Ok(constants)
@@ -219,7 +266,14 @@ impl RuntimeDatasetsManifest {
         ai_profiles: Vec<LoweredAiProfile>,
         triggers: Option<LoweredTriggerGraph>,
     ) -> Result<Self, EngineError> {
-        Self::assemble_with_regions(economy, lowered_match, constants, ai_profiles, triggers, None)
+        Self::assemble_with_regions(
+            economy,
+            lowered_match,
+            constants,
+            ai_profiles,
+            triggers,
+            None,
+        )
     }
 
     /// Assemble a manifest carrying triggers + #1856 spatial regions.

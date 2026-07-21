@@ -3,9 +3,10 @@
 //! real builder, lowers + verifies it, and drives the deterministic runtime.
 
 use crate::game_runtime::{
-    AllianceCell, AllianceState, AuthoredUnit, MatchBlueprint, MatchOrder, MatchOrderKind,
-    MatchOrderQueue, MatchState, OrderTargetKind, PlayerController, PlayerResult, PlayerSlot,
-    UnitCapability, UnitOrder, VictoryCondition,
+    AllianceCell, AllianceState, AuthoredUnit, DEFAULT_STRIKE_DAMAGE_MILLI,
+    DEFAULT_STRUCTURE_MAX_HP_MILLI, MatchBlueprint, MatchOrder, MatchOrderKind, MatchOrderQueue,
+    MatchState, OrderTargetKind, PlayerController, PlayerResult, PlayerSlot, UnitCapability,
+    UnitOrder, VictoryCondition,
 };
 use crate::math::FixedVec3;
 
@@ -293,4 +294,71 @@ fn structure_double_destroy_fails_loud() {
     state.destroy_unit(20).unwrap();
     let err = state.destroy_unit(20).unwrap_err();
     assert_eq!(err.code(), "LITD-SIM-INVALID-CONFIG");
+}
+
+/// #1860: multi-hit engagement — structure survives partial damage, dies on third
+/// default strike (3000 HP / 1000 damage).
+#[test]
+fn issue1860_apply_damage_kills_after_multiple_hits() {
+    let mut state = lowered_state();
+    let max = state.max_hp_milli(20).unwrap();
+    assert_eq!(max, DEFAULT_STRUCTURE_MAX_HP_MILLI);
+    assert_eq!(state.hp_milli(20).unwrap(), max);
+    assert!(state.is_alive(20).unwrap());
+
+    let r1 = state
+        .apply_damage(20, DEFAULT_STRIKE_DAMAGE_MILLI)
+        .expect("hit 1");
+    assert!(!r1.destroyed);
+    assert_eq!(r1.hp_after, max - DEFAULT_STRIKE_DAMAGE_MILLI);
+    assert!(state.is_alive(20).unwrap());
+    assert_eq!(state.hp_milli(20).unwrap(), r1.hp_after);
+
+    let r2 = state
+        .apply_damage(20, DEFAULT_STRIKE_DAMAGE_MILLI)
+        .expect("hit 2");
+    assert!(!r2.destroyed);
+    assert!(state.is_alive(20).unwrap());
+
+    let r3 = state
+        .apply_damage(20, DEFAULT_STRIKE_DAMAGE_MILLI)
+        .expect("hit 3 kill");
+    assert!(r3.destroyed);
+    assert_eq!(r3.hp_after, 0);
+    assert!(!state.is_alive(20).unwrap());
+    assert_eq!(state.hp_milli(20).unwrap(), 0);
+    // Victory cascade: P1's only structure gone => P1 defeat, P0 victory.
+    assert_eq!(state.result(1).unwrap(), PlayerResult::Defeat);
+    assert_eq!(state.result(0).unwrap(), PlayerResult::Victory);
+}
+
+#[test]
+fn issue1860_zero_damage_fails_loud() {
+    let mut state = lowered_state();
+    let err = state.apply_damage(20, 0).unwrap_err();
+    assert_eq!(err.code(), "LITD-SIM-INVALID-CONFIG");
+    assert!(state.is_alive(20).unwrap());
+}
+
+#[test]
+fn issue1860_damage_dead_target_fails_loud() {
+    let mut state = lowered_state();
+    state.destroy_unit(20).unwrap();
+    let err = state.apply_damage(20, 100).unwrap_err();
+    assert_eq!(err.code(), "LITD-SIM-INVALID-CONFIG");
+}
+
+#[test]
+fn issue1860_hp_folds_into_state_hash() {
+    let mut a = lowered_state();
+    let mut b = lowered_state();
+    assert_eq!(a.state_hash(), b.state_hash());
+    a.apply_damage(20, 500).unwrap();
+    assert_ne!(
+        a.state_hash(),
+        b.state_hash(),
+        "HP change must fold into MatchState::state_hash"
+    );
+    b.apply_damage(20, 500).unwrap();
+    assert_eq!(a.state_hash(), b.state_hash());
 }

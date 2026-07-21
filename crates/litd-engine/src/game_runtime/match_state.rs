@@ -29,7 +29,9 @@ fn match_error(field: &str, reason: impl Into<String>) -> EngineError {
     }
 }
 
-/// A resolved runtime unit: owner, structure flag, lowered capabilities, and its
+use super::engagement::{DamageResult, EngagementDefaults};
+
+/// A resolved runtime unit: owner, structure flag, HP, lowered capabilities, and its
 /// shift-queue order book. Kept in a vec sorted by `unit` for stable iteration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct UnitRecord {
@@ -37,6 +39,10 @@ struct UnitRecord {
     owner: PlayerId,
     is_structure: bool,
     alive: bool,
+    /// Current hit points in milli-units (#1860 engagement model).
+    hp_milli: u32,
+    /// Max hit points in milli-units (seeded from engagement defaults at materialize).
+    max_hp_milli: u32,
     capabilities: UnitCapabilities,
     order_book: Vec<UnitOrder>,
 }
@@ -56,9 +62,21 @@ pub struct MatchState {
 }
 
 impl MatchState {
-    /// Materialize a runtime match from a verified lowered artifact. Re-verifies
-    /// the artifact (fingerprint + canonical round-trip) before executing.
+    /// Materialize a runtime match from a verified lowered artifact using default
+    /// engagement HP. Prefer [`Self::from_lowered_with_engagement`] when package
+    /// constants carry authored HP defaults (#1860).
     pub fn from_lowered(lowered: &LoweredMatch) -> Result<Self, EngineError> {
+        Self::from_lowered_with_engagement(lowered, EngagementDefaults::default())
+    }
+
+    /// Materialize a runtime match from a verified lowered artifact. Re-verifies
+    /// the artifact (fingerprint + canonical round-trip) before executing. Every
+    /// unit is seeded with max HP from `engagement` (structure vs field).
+    pub fn from_lowered_with_engagement(
+        lowered: &LoweredMatch,
+        engagement: EngagementDefaults,
+    ) -> Result<Self, EngineError> {
+        engagement.validate()?;
         let blueprint = lowered.verify()?;
         let mut roster = PlayerRoster::new(blueprint.slots.clone(), blueprint.force_count)?;
         // Apply authored alliance overrides. `author_alliance` range-checks the
@@ -79,11 +97,14 @@ impl MatchState {
             if authored.is_structure {
                 structure_counts[usize::from(authored.owner)] += 1;
             }
+            let max_hp = engagement.max_hp_for(authored.is_structure);
             units.push(UnitRecord {
                 unit: authored.unit,
                 owner: authored.owner,
                 is_structure: authored.is_structure,
                 alive: true,
+                hp_milli: max_hp,
+                max_hp_milli: max_hp,
                 capabilities: UnitCapabilities::new(authored.capabilities.clone()),
                 order_book: Vec::new(),
             });
@@ -242,16 +263,27 @@ impl MatchState {
     /// #1859: register a mid-match spawned field unit. Fails loud on a duplicate
     /// unit id or unknown owner. Capabilities come from the caller (session seeds
     /// a point-move ability so scripted staging units accept `IssueMove`).
+    /// `max_hp_milli` must be > 0 (#1860 engagement).
     pub fn spawn_unit(
         &mut self,
         unit: UnitId,
         owner: PlayerId,
         capabilities: Vec<UnitCapability>,
+        max_hp_milli: u32,
     ) -> Result<(), EngineError> {
         if usize::from(owner) >= self.roster.player_count() {
             return Err(match_error(
                 "match.spawn.owner",
-                format!("owner {owner} is out of range for {} players", self.roster.player_count()),
+                format!(
+                    "owner {owner} is out of range for {} players",
+                    self.roster.player_count()
+                ),
+            ));
+        }
+        if max_hp_milli == 0 {
+            return Err(match_error(
+                "match.spawn.hp",
+                format!("unit {unit} max_hp_milli must be > 0"),
             ));
         }
         if self.units.binary_search_by_key(&unit, |u| u.unit).is_ok() {
@@ -265,6 +297,8 @@ impl MatchState {
             owner,
             is_structure: false,
             alive: true,
+            hp_milli: max_hp_milli,
+            max_hp_milli,
             capabilities: UnitCapabilities::new(capabilities),
             order_book: Vec::new(),
         };
@@ -276,9 +310,70 @@ impl MatchState {
         Ok(())
     }
 
-    /// Destroy a structure/unit: mark dead, decrement its owner's structure
+    /// #1860: apply damage to a live unit. Amount must be > 0. When HP reaches 0
+    /// the unit is destroyed through the same victory path as [`Self::destroy_unit`].
+    /// Overkill is clamped (amount_applied may be less than requested). Fail-loud
+    /// on missing/dead targets or zero damage — never a silent no-op.
+    pub fn apply_damage(
+        &mut self,
+        target: UnitId,
+        amount_milli: u32,
+    ) -> Result<DamageResult, EngineError> {
+        if amount_milli == 0 {
+            return Err(match_error(
+                "match.damage.amount",
+                format!("damage against unit {target} must be > 0 (zero-damage strike is invalid)"),
+            ));
+        }
+        let index = self.unit_index(target)?;
+        if !self.units[index].alive {
+            return Err(match_error(
+                "match.damage.dead",
+                format!("unit {target} is already destroyed"),
+            ));
+        }
+        let hp_before = self.units[index].hp_milli;
+        let applied = amount_milli.min(hp_before);
+        let hp_after = hp_before - applied;
+        self.units[index].hp_milli = hp_after;
+        if hp_after > 0 {
+            return Ok(DamageResult {
+                target,
+                amount_applied: applied,
+                hp_before,
+                hp_after,
+                destroyed: false,
+                game_over: Vec::new(),
+            });
+        }
+        // HP depleted — destroy through the shared path (structure ledger + victory).
+        let game_over = self.destroy_unit(target)?;
+        Ok(DamageResult {
+            target,
+            amount_applied: applied,
+            hp_before,
+            hp_after: 0,
+            destroyed: true,
+            game_over,
+        })
+    }
+
+    /// Current HP in milli-units (#1860). Fails loud if the unit id is unknown.
+    pub fn hp_milli(&self, unit: UnitId) -> Result<u32, EngineError> {
+        let index = self.unit_index(unit)?;
+        Ok(self.units[index].hp_milli)
+    }
+
+    /// Max HP in milli-units (#1860). Fails loud if the unit id is unknown.
+    pub fn max_hp_milli(&self, unit: UnitId) -> Result<u32, EngineError> {
+        let index = self.unit_index(unit)?;
+        Ok(self.units[index].max_hp_milli)
+    }
+
+    /// Destroy a structure/unit: mark dead, zero HP, decrement its owner's structure
     /// count, purge it from selections/groups/order books, then re-evaluate
-    /// victory (#838). This is what flips defeat/victory in melee.
+    /// victory (#838). This is what flips defeat/victory in melee. Scripted /
+    /// trigger kills still use this path; combat reduction uses [`Self::apply_damage`].
     pub fn destroy_unit(&mut self, unit: UnitId) -> Result<Vec<GameOverEvent>, EngineError> {
         let index = self.unit_index(unit)?;
         if !self.units[index].alive {
@@ -288,6 +383,7 @@ impl MatchState {
             ));
         }
         self.units[index].alive = false;
+        self.units[index].hp_milli = 0;
         self.units[index].order_book.clear();
         let (owner, is_structure) = (self.units[index].owner, self.units[index].is_structure);
         if is_structure {
@@ -359,6 +455,8 @@ impl MatchState {
             hasher.update_u8(record.owner);
             hasher.update_u8(u8::from(record.is_structure));
             hasher.update_u8(u8::from(record.alive));
+            hasher.update_u64_le(u64::from(record.hp_milli));
+            hasher.update_u64_le(u64::from(record.max_hp_milli));
             hasher.update_u64_le(record.order_book.len() as u64);
             for order in &record.order_book {
                 order.fold_hash(&mut hasher);

@@ -67,13 +67,15 @@ impl MatchRuntimeSession {
             });
         }
         let unit_id = self.next_spawned_unit_id;
-        self.next_spawned_unit_id = self.next_spawned_unit_id.checked_add(1).ok_or_else(|| {
-            GameRuntimeError::Invalid {
-                field: "session.spawn_field_unit.id".to_string(),
-                reason: "spawned unit id space exhausted".to_string(),
-            }
-        })?;
+        self.next_spawned_unit_id =
+            self.next_spawned_unit_id
+                .checked_add(1)
+                .ok_or_else(|| GameRuntimeError::Invalid {
+                    field: "session.spawn_field_unit.id".to_string(),
+                    reason: "spawned unit id space exhausted".to_string(),
+                })?;
         // Point-move ability so scripted staging units accept IssueMove/order_unit.
+        // #1860: seed max HP from package engagement defaults (field units).
         self.match_state.spawn_unit(
             unit_id,
             *owner,
@@ -81,6 +83,7 @@ impl MatchRuntimeSession {
                 ability: 1,
                 target_kind: OrderTargetKind::Point,
             }],
+            self.constants.field_unit_max_hp_milli,
         )?;
         self.field_units.push(FieldUnit {
             id: unit_id,
@@ -132,10 +135,7 @@ impl MatchRuntimeSession {
 
     /// #1861: set/clear the presentation camera-follow binding. Fails loud when
     /// binding to a unit that is not a live field unit.
-    pub(super) fn set_camera_follow(
-        &mut self,
-        unit: Option<u32>,
-    ) -> Result<(), GameRuntimeError> {
+    pub(super) fn set_camera_follow(&mut self, unit: Option<u32>) -> Result<(), GameRuntimeError> {
         match unit {
             None => {
                 self.camera_follow_unit = None;

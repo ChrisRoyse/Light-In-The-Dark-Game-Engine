@@ -68,6 +68,7 @@ pub mod campaign_flow_fixture;
 // collision with the economy `orders` module above.
 pub mod blueprint;
 pub mod groups;
+pub mod engagement;
 pub mod match_orders;
 pub mod match_state;
 pub mod players;
@@ -114,21 +115,24 @@ pub use blueprint::{
 };
 pub use datasets::{
     LITD_RUNTIME_CONSTANTS_SCHEMA, LITD_RUNTIME_DATASETS_SCHEMA, LoweredRuntimeConstants,
-    RuntimeDatasetsManifest, lower_runtime_constants, validate_runtime_datasets,
-};
-pub use regions::{
-    LITD_REGION_SET_SCHEMA, LoweredRegion, LoweredRegionSet, lower_region_set,
+    RuntimeDatasetsManifest, lower_runtime_constants, lower_runtime_constants_with_engagement,
+    validate_runtime_datasets,
 };
 pub use groups::{
     AbilityId, OrderTarget, OrderTargetKind, PlayerGroups, SelectionModel, UnitCapabilities,
     UnitCapability, UnitGroup, UnitId, UnitOrder,
 };
 pub use match_orders::{MatchOrder, MatchOrderKind, MatchOrderQueue, MatchStepReport};
+pub use engagement::{
+    DEFAULT_FIELD_UNIT_MAX_HP_MILLI, DEFAULT_STRIKE_DAMAGE_MILLI, DEFAULT_STRUCTURE_MAX_HP_MILLI,
+    DamageResult, EngagementDefaults,
+};
 pub use match_state::MatchState;
 pub use players::{
     AllianceCell, AllianceState, ForceId, MAX_PLAYERS, PlayerController, PlayerId, PlayerRoster,
     PlayerSlot,
 };
+pub use regions::{LITD_REGION_SET_SCHEMA, LoweredRegion, LoweredRegionSet, lower_region_set};
 pub use session::{
     FieldUnitView, MatchRuntimeSession, SessionOrder, SessionSave, SessionStepReport,
     TriggerFiring, TriggerRuntime,

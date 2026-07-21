@@ -141,7 +141,10 @@ impl MatchRuntimeSession {
             build_origin,
             constants.match_seed,
         )?;
-        let match_state = MatchState::from_lowered(&manifest.lowered_match)?;
+        let match_state = MatchState::from_lowered_with_engagement(
+            &manifest.lowered_match,
+            constants.engagement_defaults(),
+        )?;
         let player_count = match_state.roster().player_count();
         let player_ids: Vec<u32> = (0..player_count as u32).collect();
         let fog = FogState::new(
@@ -180,8 +183,7 @@ impl MatchRuntimeSession {
             &constants,
         )?;
         // #1851/#1856: ECA trigger evaluator, seeded with the graph + region set.
-        let triggers =
-            TriggerRuntime::new(manifest.triggers.as_ref(), manifest.regions.as_ref());
+        let triggers = TriggerRuntime::new(manifest.triggers.as_ref(), manifest.regions.as_ref());
         let next_spawned_unit_id = field_units
             .iter()
             .map(|u| u.id)
@@ -279,14 +281,18 @@ impl MatchRuntimeSession {
                 reason: "package embeds no region set (#1856)".to_string(),
             });
         };
-        let region = set.region(region).ok_or_else(|| GameRuntimeError::Invalid {
-            field: "session.regions".to_string(),
-            reason: format!("region_id {region} is absent from the package region set"),
-        })?;
-        let unit = self.field_unit(unit).ok_or_else(|| GameRuntimeError::Invalid {
-            field: "session.regions".to_string(),
-            reason: format!("field unit {unit} is not live in the session"),
-        })?;
+        let region = set
+            .region(region)
+            .ok_or_else(|| GameRuntimeError::Invalid {
+                field: "session.regions".to_string(),
+                reason: format!("region_id {region} is absent from the package region set"),
+            })?;
+        let unit = self
+            .field_unit(unit)
+            .ok_or_else(|| GameRuntimeError::Invalid {
+                field: "session.regions".to_string(),
+                reason: format!("field unit {unit} is not live in the session"),
+            })?;
         Ok(region.contains_cell(unit.cell_x, unit.cell_z))
     }
 

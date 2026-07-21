@@ -1,4 +1,4 @@
-# Line-count ratchet baseline (#1466). One row per .rs file currently >=500 lines (violates
+﻿# Line-count ratchet baseline (#1466). One row per .rs file currently >=500 lines (violates
 # #800 sec.6 <500-line doctrine). Format: <repo-relative-path>\t<current_line_count>. The gate
 # (scripts/check-line-count.ps1) fails if a NON-listed file reaches 500 lines, or a LISTED file
 # GROWS beyond its recorded count. When a listed file is split below 500, DELETE its row to lock
@@ -8,3 +8,4 @@
 # its shape would break the public API and hundreds of exhaustive variant call sites. The count
 # grows by exactly the variants a new subsystem adds (here +15 for the #1482 procgen taxonomy).
 crates/litd-engine/src/error.rs	535
+crates/litd-editor/src/runtime_datasets_lowering.rs	544

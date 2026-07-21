@@ -970,3 +970,9 @@ name = "issue1856_1883_regions_fsv"
 path = "examples/issue1856_1883_regions_fsv.rs"
 required-features = ["fsv"]
 harness = false
+
+[[example]]
+name = "issue1860_engagement_fsv"
+path = "examples/issue1860_engagement_fsv.rs"
+required-features = ["fsv"]
+harness = false
