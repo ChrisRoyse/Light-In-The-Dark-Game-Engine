@@ -100,22 +100,10 @@ impl TriggerRuntime {
             .collect();
         region_ids.sort_unstable();
         region_ids.dedup();
+        // Pre-seed region-only sentinels (unit_id=0); collect_region_transitions expands
+        // to every live field unit on first evaluate.
         let mut region_latches = Vec::new();
-        if let Some(set) = regions {
-            // Watch all field units against watched regions — seed false (outside);
-            // first tick that finds a unit inside fires enter if they start outside.
-            // Deterministic unit id order comes from the blueprint-seeded field list
-            // at evaluate time; latches expand on first observation.
-            for region_id in region_ids {
-                if set.region(region_id).is_some() {
-                    // Placeholder unit=0 is never used; real pairs are inserted on
-                    // first evaluate. Keep empty and fill dynamically for all live units.
-                    let _ = region_id;
-                }
-            }
-        }
-        // Pre-seed latches for region_ids only (unit filled at first evaluate for every
-        // live field unit). Stored as region-only sentinel list until first step expands.
+        let _ = regions; // validated at package load; latches only need region ids
         for region_id in region_ids {
             region_latches.push((0, region_id, false));
         }
