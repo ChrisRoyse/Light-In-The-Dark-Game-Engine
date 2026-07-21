@@ -50,6 +50,18 @@ pub enum AiWaveTargetKind {
     VisibleEnemyStructure,
 }
 
+/// One scheduled assault wave (#1858). Empty [`LoweredAiProfile::waves`] means legacy
+/// single-wave behavior via `wave_size` alone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AiWaveStep {
+    /// Absolute match tick at or after which this wave may mass and launch.
+    pub at_tick: u64,
+    /// Army bodies to have trained before this wave commits (>=1).
+    pub size: u32,
+    /// Ticks after WAVE_SENT before the next scheduled wave may mass (>=0).
+    pub regroup_ticks: u32,
+}
+
 /// The lowered macro-AI profile. Every field is integer/string data -- no behaviour code.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LoweredAiProfile {
@@ -68,10 +80,14 @@ pub struct LoweredAiProfile {
     pub build_order: Vec<AiBuildStep>,
     /// Unit the AI masses for its attack wave (must exist in the economy ruleset).
     pub army_unit_id: String,
-    /// Army bodies trained before the AI commits its field group to the assault (>=1).
+    /// Legacy single-wave army size (>=1). Used when [`Self::waves`] is empty.
     pub wave_size: u32,
     /// How the wave picks its target.
     pub wave_target_kind: AiWaveTargetKind,
+    /// #1858: ordered multi-wave schedule. Empty = one wave of `wave_size`.
+    /// `serde(default)` keeps older packages without this field valid.
+    #[serde(default)]
+    pub waves: Vec<AiWaveStep>,
     /// If the AI's own alive structure count drops BELOW this, it retreats (0 = never).
     pub retreat_when_structures_below: u32,
     /// Ticks the AI holds its retreat/regroup before resuming the assault (>=1 when the
@@ -136,6 +152,22 @@ impl LoweredAiProfile {
                 );
             }
         }
+        let mut prev_at = 0_u64;
+        for (index, step) in self.waves.iter().enumerate() {
+            if step.size == 0 {
+                return profile_error(&format!("waves.{index}.size"), "must be >= 1");
+            }
+            if index > 0 && step.at_tick < prev_at {
+                return profile_error(
+                    &format!("waves.{index}.at_tick"),
+                    format!(
+                        "must be non-decreasing across the schedule (got {} < previous {prev_at})",
+                        step.at_tick
+                    ),
+                );
+            }
+            prev_at = step.at_tick;
+        }
         let expected = self.compute_fingerprint()?;
         if self.profile_fingerprint != expected {
             return Err(EngineError::SerializedFingerprintMismatch {
@@ -145,11 +177,35 @@ impl LoweredAiProfile {
         }
         Ok(())
     }
+
+    /// #1858: whether this profile uses the multi-wave schedule (vs legacy single wave).
+    pub fn has_wave_schedule(&self) -> bool {
+        !self.waves.is_empty()
+    }
+
+    /// Army size for wave index `cursor` (legacy uses `wave_size` when schedule empty).
+    pub fn wave_size_at(&self, cursor: usize) -> u32 {
+        if self.waves.is_empty() {
+            self.wave_size
+        } else {
+            self.waves.get(cursor).map(|w| w.size).unwrap_or(0)
+        }
+    }
+
+    /// Cumulative army bodies required through wave `cursor` inclusive.
+    pub fn cumulative_army_target(&self, cursor: usize) -> u32 {
+        if self.waves.is_empty() {
+            return self.wave_size;
+        }
+        self.waves
+            .iter()
+            .take(cursor.saturating_add(1))
+            .map(|w| w.size)
+            .sum()
+    }
 }
 
-/// Author + lower a [`LoweredAiProfile`]: stamp the deterministic fingerprint, then
-/// validate the full record. Called by the editor lowering valve from the authored
-/// `AiProfile` object; not the production source itself (data is).
+/// Author + lower a legacy single-wave [`LoweredAiProfile`] (`waves` empty).
 #[allow(clippy::too_many_arguments)]
 pub fn lower_ai_profile(
     controlled_player: u8,
@@ -160,6 +216,39 @@ pub fn lower_ai_profile(
     build_order: Vec<AiBuildStep>,
     army_unit_id: impl Into<String>,
     wave_size: u32,
+    retreat_when_structures_below: u32,
+    retreat_cooldown_ticks: u32,
+    handicap_permille: u16,
+) -> Result<LoweredAiProfile, EngineError> {
+    lower_ai_profile_with_waves(
+        controlled_player,
+        display_name,
+        decision_interval_ticks,
+        worker_node_id,
+        worker_target,
+        build_order,
+        army_unit_id,
+        wave_size,
+        Vec::new(),
+        retreat_when_structures_below,
+        retreat_cooldown_ticks,
+        handicap_permille,
+    )
+}
+
+/// Author + lower a profile with an explicit multi-wave schedule (#1858).
+/// Empty `waves` = legacy single wave of `wave_size`.
+#[allow(clippy::too_many_arguments)]
+pub fn lower_ai_profile_with_waves(
+    controlled_player: u8,
+    display_name: impl Into<String>,
+    decision_interval_ticks: u32,
+    worker_node_id: impl Into<String>,
+    worker_target: u32,
+    build_order: Vec<AiBuildStep>,
+    army_unit_id: impl Into<String>,
+    wave_size: u32,
+    waves: Vec<AiWaveStep>,
     retreat_when_structures_below: u32,
     retreat_cooldown_ticks: u32,
     handicap_permille: u16,
@@ -175,6 +264,7 @@ pub fn lower_ai_profile(
         army_unit_id: army_unit_id.into(),
         wave_size,
         wave_target_kind: AiWaveTargetKind::VisibleEnemyStructure,
+        waves,
         retreat_when_structures_below,
         retreat_cooldown_ticks,
         handicap_permille,

@@ -106,8 +106,8 @@ pub use structures::{ProductionItem, RallyPoint, Structure, validate_footprint};
 pub use world::{ECONOMY_MAX_UNITS, EconomyWorld, TickReport};
 
 pub use ai_profile::{
-    AI_HANDICAP_UNITY_PERMILLE, AiBuildStep, AiWaveTargetKind, LITD_AI_PROFILE_SCHEMA,
-    LoweredAiProfile, lower_ai_profile,
+    AI_HANDICAP_UNITY_PERMILLE, AiBuildStep, AiWaveStep, AiWaveTargetKind, LITD_AI_PROFILE_SCHEMA,
+    LoweredAiProfile, lower_ai_profile, lower_ai_profile_with_waves,
 };
 pub use blueprint::{
     AuthoredAlliance, AuthoredUnit, LITD_LOWERED_MATCH_SCHEMA, LITD_MATCH_BLUEPRINT_SCHEMA,
