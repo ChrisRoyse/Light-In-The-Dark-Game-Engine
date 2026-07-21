@@ -33,6 +33,10 @@ pub const VICTORY_CLEARED: &str = "cleared";
 pub const HERO_SLOT_ID: &str = "slot_vanguard";
 /// The shared Hero datum key that slot references.
 pub const HERO_KEY: &str = "hero_vanguard";
+/// #1853: Miren's permanent-death companion slot (active through m3).
+pub const MIREN_SLOT_ID: &str = "slot_miren";
+/// #1853: Miren's hero key.
+pub const MIREN_HERO_KEY: &str = "hero_miren";
 /// Player 1's (the AI's) structure unit handle -- destroying it wins the melee for player 0.
 pub const ENEMY_STRUCTURE_UNIT: u32 = 2;
 /// Player 0's (the human's) structure unit handle.
@@ -110,7 +114,114 @@ pub fn two_chapter_campaign() -> CampaignFixture {
             hero_key: HERO_KEY.to_string(),
             carries_level: true,
             carries_items: true,
+            active_through_chapter: None,
         }],
+        maps,
+        chapter_runtime_datasets,
+        manifest_fingerprint: String::new(),
+    };
+    manifest.manifest_fingerprint = manifest.compute_fingerprint().expect("fingerprint");
+
+    CampaignFixture {
+        manifest,
+        entry_document,
+        entry_document_fingerprint,
+    }
+}
+
+/// #1853 permanent-death fixture: m2 -> m3 -> m5.
+/// - `slot_vanguard` lives the whole campaign.
+/// - `slot_miren` is authored `active_through_chapter = m3` and is script-tombstoned mid-m3.
+/// After m3, chapter seeding must omit Miren; the save file holds `hero_roster` FALLEN.
+pub fn three_chapter_permanent_death_campaign() -> CampaignFixture {
+    let mut maps: BTreeMap<String, Value> = BTreeMap::new();
+    maps.insert("map_m2".to_string(), lowered_map("m2_ashford"));
+    maps.insert("map_m3".to_string(), lowered_map("m3_hold"));
+    maps.insert("map_m5".to_string(), lowered_map("m5_last"));
+
+    let mut chapter_runtime_datasets: BTreeMap<String, RuntimeDatasetsManifest> = BTreeMap::new();
+    chapter_runtime_datasets.insert("map_m2".to_string(), sample_datasets(0x1853_0002));
+    chapter_runtime_datasets.insert("map_m3".to_string(), sample_datasets(0x1853_0003));
+    chapter_runtime_datasets.insert("map_m5".to_string(), sample_datasets(0x1853_0005));
+
+    let entry_document = maps["map_m2"].clone();
+    let entry_document_fingerprint = stable_package_fingerprint(&entry_document).expect("fp");
+
+    let chapters = vec![
+        RuntimeCampaignChapter {
+            chapter_id: "m2".to_string(),
+            order: 0,
+            title: "Ashford Crossroads".to_string(),
+            map_ref: "map_m2".to_string(),
+            map_document_fingerprint: stable_package_fingerprint(&maps["map_m2"]).expect("fp"),
+            unlock_after: Vec::new(),
+            branch_on_victory: vec![RuntimeCampaignBranch {
+                victory_condition: VICTORY_CLEARED.to_string(),
+                next_chapter_id: "m3".to_string(),
+            }],
+            shared_data_resolution: Vec::new(),
+        },
+        RuntimeCampaignChapter {
+            chapter_id: "m3".to_string(),
+            order: 1,
+            title: "The Hold".to_string(),
+            map_ref: "map_m3".to_string(),
+            map_document_fingerprint: stable_package_fingerprint(&maps["map_m3"]).expect("fp"),
+            unlock_after: vec!["m2".to_string()],
+            branch_on_victory: vec![RuntimeCampaignBranch {
+                victory_condition: VICTORY_CLEARED.to_string(),
+                next_chapter_id: "m5".to_string(),
+            }],
+            shared_data_resolution: Vec::new(),
+        },
+        RuntimeCampaignChapter {
+            chapter_id: "m5".to_string(),
+            order: 2,
+            title: "Held to the Last".to_string(),
+            map_ref: "map_m5".to_string(),
+            map_document_fingerprint: stable_package_fingerprint(&maps["map_m5"]).expect("fp"),
+            unlock_after: vec!["m3".to_string()],
+            branch_on_victory: Vec::new(),
+            shared_data_resolution: Vec::new(),
+        },
+    ];
+
+    let mut manifest = RuntimeCampaignManifest {
+        schema: LITD_CAMPAIGN_MANIFEST_SCHEMA.to_string(),
+        campaign_id: "camp.held_to_the_last.death".to_string(),
+        title: "Held to the Last".to_string(),
+        description: "M1 permanent-death spine (#1853)".to_string(),
+        difficulty_tiers: vec!["normal".to_string()],
+        entry_chapter_id: "m2".to_string(),
+        chapters,
+        shared_object_data: vec![
+            RuntimeCampaignSharedDatum {
+                key: HERO_KEY.to_string(),
+                category: RuntimeSharedObjectCategory::Hero,
+                definition: json!({ "base_level": 1 }),
+            },
+            RuntimeCampaignSharedDatum {
+                key: MIREN_HERO_KEY.to_string(),
+                category: RuntimeSharedObjectCategory::Hero,
+                definition: json!({ "base_level": 1 }),
+            },
+        ],
+        hero_carryover_slots: vec![
+            RuntimeCampaignHeroSlot {
+                slot_id: HERO_SLOT_ID.to_string(),
+                hero_key: HERO_KEY.to_string(),
+                carries_level: true,
+                carries_items: true,
+                active_through_chapter: None,
+            },
+            RuntimeCampaignHeroSlot {
+                slot_id: MIREN_SLOT_ID.to_string(),
+                hero_key: MIREN_HERO_KEY.to_string(),
+                carries_level: true,
+                carries_items: true,
+                active_through_chapter: Some("m3".to_string()),
+            },
+        ],
         maps,
         chapter_runtime_datasets,
         manifest_fingerprint: String::new(),

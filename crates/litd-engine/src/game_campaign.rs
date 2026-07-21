@@ -82,12 +82,22 @@ pub struct RuntimeCampaignChapter {
 /// A hero carry-over slot: the data model for persisting a hero's level/items across
 /// chapters. Runtime consumption is a follow-up; the authored+lowered model is
 /// complete and validated here.
+///
+/// #1853 permanent death: a runtime tombstone in the campaign KV (`hero_roster`)
+/// marks a hero FALLEN so later chapter seeding skips them. Optionally,
+/// [`Self::active_through_chapter`] lets the author declare the last chapter the
+/// slot may appear in (inclusive); chapters after that bound also skip the slot.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RuntimeCampaignHeroSlot {
     pub slot_id: String,
     pub hero_key: String,
     pub carries_level: bool,
     pub carries_items: bool,
+    /// Last chapter_id (inclusive) this slot may seed into. `None` means the slot
+    /// stays available for every chapter unless a runtime FALLEN tombstone is set.
+    /// Additive: older packages without the field deserialize as `None`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_through_chapter: Option<String>,
 }
 
 /// The full lowered campaign manifest embedded in the runtime package envelope.

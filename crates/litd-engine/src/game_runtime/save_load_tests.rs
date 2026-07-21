@@ -242,6 +242,7 @@ fn hero_slot(carries_level: bool, carries_items: bool) -> RuntimeCampaignHeroSlo
         hero_key: "hero.ashbearer".to_string(),
         carries_level,
         carries_items,
+        active_through_chapter: None,
     }
 }
 

@@ -234,6 +234,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         hero_key: "hero.ashbearer".to_string(),
         carries_level: true,
         carries_items: true,
+        active_through_chapter: None,
     };
     let mut campaign_store = CampaignKvStore::new("campaign.first_flame", 1)?;
     let chapter1_end = HeroProgress {

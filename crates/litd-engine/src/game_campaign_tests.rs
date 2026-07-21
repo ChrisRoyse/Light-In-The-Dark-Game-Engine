@@ -37,6 +37,7 @@ fn manifest_with(maps: BTreeMap<String, Value>) -> RuntimeCampaignManifest {
             hero_key: "shared_hero".to_string(),
             carries_level: true,
             carries_items: true,
+            active_through_chapter: None,
         }],
         maps,
         chapter_runtime_datasets: BTreeMap::new(),

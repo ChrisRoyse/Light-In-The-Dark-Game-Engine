@@ -946,3 +946,9 @@ name = "issue1852_campaign_flow_fsv"
 path = "examples/issue1852_campaign_flow_fsv.rs"
 required-features = ["fsv"]
 harness = false
+
+[[example]]
+name = "issue1853_permanent_hero_death_fsv"
+path = "examples/issue1853_permanent_hero_death_fsv.rs"
+required-features = ["fsv"]
+harness = false

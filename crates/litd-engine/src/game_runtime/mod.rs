@@ -19,7 +19,8 @@
 //! - [`time_of_day::TimeOfDayState`] -- sim-tick-driven day/night + weather that is
 //!   itself SIM state and folds into the combined hash (#848).
 //! - [`hero_carryover`] -- persist a hero's level/XP/items into the campaign store
-//!   at chapter end and rehydrate in the next chapter (#853 runtime follow-up).
+//!   at chapter end and rehydrate in the next chapter (#853 runtime follow-up), plus
+//!   #1853 permanent-death tombstones under `hero_roster`.
 //!
 //! [`save::GameSaveFile`] serializes the ENTIRE runtime (sim snapshot + both order
 //! queues' pending positions + day/night state + KV store) to a fingerprinted save
@@ -55,6 +56,7 @@ pub mod session;
 pub mod trigger_graph;
 // #1852: the single-player campaign flow runner (chapter advance + hero carry-over + save).
 pub mod campaign_flow;
+mod campaign_flow_topology;
 // #1852: a real 2-chapter lowered campaign, shared by the flow unit tests + the FSV example.
 #[cfg(any(test, feature = "fsv"))]
 pub mod campaign_flow_fixture;
@@ -137,7 +139,11 @@ pub use campaign_flow::{
     CAMPAIGN_PROGRESS_CATEGORY, CHAPTER_UNLOCK_CATEGORY, CampaignFlow, ChapterAdvance,
 };
 pub use error::GameRuntimeError;
-pub use hero_carryover::HeroProgress;
+pub use hero_carryover::{
+    HERO_CARRYOVER_CATEGORY, HERO_ROSTER_CATEGORY, HERO_ROSTER_STATE_ACTIVE,
+    HERO_ROSTER_STATE_FALLEN, HeroProgress, assert_revival_allowed, is_hero_fallen,
+    persist_hero_carryover, rehydrate_hero_carryover, tombstone_hero,
+};
 pub use kv_store::{CAMPAIGN_KV_SCHEMA, CampaignKvStore, CampaignUnitSnapshot, CampaignValue};
 pub use save::{GAME_SAVE_SCHEMA, GameSaveFile};
 pub use time_of_day::{
