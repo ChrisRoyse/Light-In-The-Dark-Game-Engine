@@ -431,14 +431,29 @@ fn world_document(
             .with_property("override", "map_local"),
         )?;
     }
+    // Prefer any real vault model present during progressive #1878 rematerialization.
+    // medievaldungeon/Rock1.fbx is not always on disk after partial intake; fail-loud if
+    // the catalog has zero usable model paths rather than hardcoding a missing pack.
     let record = AssetVaultCatalog::load_default_cached()?
         .records()
         .iter()
         .find(|record| {
-            record.relative_path == "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx"
+            record.relative_path
+                == "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/George.gltf"
+                || record.relative_path
+                    == "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx"
+                || (record.relative_path.ends_with(".glb")
+                    && record.relative_path.contains("kaykit"))
+                || (record.relative_path.ends_with(".gltf")
+                    && record.relative_path.contains("polyhaven/models"))
         })
         .cloned()
-        .ok_or_else(|| invalid("world.asset", "missing real Quaternius Rock1 asset record"))?;
+        .ok_or_else(|| {
+            invalid(
+                "world.asset",
+                "missing real vault model record (need quaternius/kaykit/polyhaven glTF or Rock1.fbx)",
+            )
+        })?;
     assign_vault_model_to_unit(&mut document, "unit_playtest_hero", &record)?;
     if override_shared_hero {
         assign_vault_model_to_unit(&mut document, SHARED_HERO_KEY, &record)?;
