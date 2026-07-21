@@ -256,6 +256,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         session_a.time_of_day().weather_ordinal,
         session_a.time_of_day().weather_intensity_permille,
     );
+    // Stream sets tick_in_day=40 then applies one Tick, which advances ToD by 1.
     let tod = session_a.time_of_day().tick_in_day;
     // After SkipCinematic at end of stream, sim advances again.
     let sim_advances = session_a.should_advance_sim();
@@ -275,7 +276,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|o| {
             o.values().all(|v| {
                 v.as_str()
-                    .is_some_and(|c| c.starts_with("LITD_GAME_RUNTIME_") || c == "LITD_GAME_RUNTIME_SIM")
+                    .is_some_and(|c| c.starts_with("LITD_GAME_RUNTIME_"))
             })
         })
         .unwrap_or(false);
@@ -286,7 +287,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         && fog_visible
         && spawned.is_some()
         && weather == (3, 600)
-        && tod == 40
+        && tod == 41
         && sim_advances
         && gated_blocks
         && follow == Some(10)
