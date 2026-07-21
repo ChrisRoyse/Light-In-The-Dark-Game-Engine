@@ -37,11 +37,10 @@ impl MatchRuntimeSession {
                     .iter()
                     .any(|(u, r, _)| *u == unit.id && *r == region_id);
                 if !exists {
-                    let inside = set
-                        .region(region_id)
-                        .map(|r| r.contains_cell(unit.cell_x, unit.cell_z))
-                        .unwrap_or(false);
-                    state.region_latches.push((unit.id, region_id, inside));
+                    // Seed as outside so the first evaluation that finds the unit
+                    // inside produces a real outside->inside enter transition
+                    // (even if the move happened before the first region tick).
+                    state.region_latches.push((unit.id, region_id, false));
                 }
             }
         }
