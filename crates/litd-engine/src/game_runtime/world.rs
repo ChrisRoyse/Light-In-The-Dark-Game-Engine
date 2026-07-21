@@ -88,6 +88,12 @@ impl EconomyWorld {
         &self.accounts
     }
 
+    /// Whether the lowered economy ruleset defines a unit type with this id
+    /// (#1859 spawn validation against lowered unit records).
+    pub fn has_unit_type(&self, unit_id: &str) -> bool {
+        self.ruleset.unit(unit_id).is_some()
+    }
+
     pub fn tick_count(&self) -> u64 {
         self.tick
     }

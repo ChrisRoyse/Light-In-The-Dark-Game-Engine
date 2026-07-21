@@ -94,6 +94,31 @@ pub enum TriggerAction {
         max_x: i32,
         max_y: i32,
     },
+
+    // ---- #1854 cinematics / #1859 spawn / #1861 weather + camera. ----
+    /// Start a scripted cinematic (#1854); `pauses_sim` drives SimGating.
+    PlayCinematic {
+        timeline_id: String,
+        pauses_sim: bool,
+    },
+    /// Skip / end the active cinematic gate (#1854).
+    SkipCinematic,
+    /// Spawn a field unit at a cell (#1859), validated against lowered economy unit.
+    SpawnFieldUnit {
+        unit_key: String,
+        owner: u8,
+        cell_x: i32,
+        cell_z: i32,
+    },
+    /// Set weather ordinal + intensity (#1861 / #848).
+    SetWeather {
+        ordinal: u32,
+        intensity_permille: u16,
+    },
+    /// Bind host camera to follow a live unit (#1861).
+    CameraFollowUnit { unit: u32 },
+    /// Clear the camera follow binding (#1861).
+    CameraClearFollow,
 }
 
 /// Cross-dataset reference check for one action, run by
@@ -168,7 +193,13 @@ pub(super) fn validate_action_against_blueprint(
         | TriggerAction::DefeatPlayer { .. }
         | TriggerAction::SetTimeOfDay { .. }
         | TriggerAction::RevealRegion { .. }
-        | TriggerAction::ConcealRegion { .. } => {}
+        | TriggerAction::ConcealRegion { .. }
+        | TriggerAction::PlayCinematic { .. }
+        | TriggerAction::SkipCinematic
+        | TriggerAction::SpawnFieldUnit { .. }
+        | TriggerAction::SetWeather { .. }
+        | TriggerAction::CameraFollowUnit { .. }
+        | TriggerAction::CameraClearFollow => {}
     }
     Ok(())
 }

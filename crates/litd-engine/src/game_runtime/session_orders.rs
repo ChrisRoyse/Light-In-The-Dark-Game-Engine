@@ -137,6 +137,34 @@ pub enum SessionOrder {
         max_x: i32,
         max_y: i32,
     },
+    /// #1859: spawn a field unit at a cell, validated against a lowered economy
+    /// unit record (`unit_key`). Allocates a deterministic unit id.
+    SpawnFieldUnit {
+        unit_key: String,
+        owner: u8,
+        cell_x: i32,
+        cell_z: i32,
+    },
+    /// #1854: start a scripted cinematic. Deterministic side records the gate
+    /// (`pauses_sim`); presentation host resolves the timeline and drives
+    /// `CinematicPlayer`. Empty `timeline_id` fails loud.
+    PlayCinematic {
+        timeline_id: String,
+        pauses_sim: bool,
+    },
+    /// #1854: player-skip / end the active cinematic gate (idempotent no-op when
+    /// none is active).
+    SkipCinematic,
+    /// #1861: set weather (deterministic env order, folds into time-of-day hash).
+    SetWeather {
+        ordinal: u32,
+        intensity_permille: u16,
+    },
+    /// #1861: bind the host camera to follow a live field unit (presentation
+    /// intent; recorded in the order log for scripted escort framing).
+    CameraFollowUnit { unit: u32 },
+    /// #1861: clear the camera follow binding.
+    CameraClearFollow,
     /// Advance the whole runtime one deterministic tick.
     Tick,
 }
@@ -326,6 +354,29 @@ impl MatchRuntimeSession {
             }
             SessionOrder::RevealRegion { .. } | SessionOrder::ConcealRegion { .. } => {
                 self.apply_visibility_modifier(order)?;
+            }
+            SessionOrder::SpawnFieldUnit { .. } => {
+                self.spawn_field_unit(order)?;
+            }
+            SessionOrder::PlayCinematic { .. } | SessionOrder::SkipCinematic => {
+                self.apply_cinematic_order(order)?;
+            }
+            SessionOrder::SetWeather {
+                ordinal,
+                intensity_permille,
+            } => {
+                self.time_of_day.apply(
+                    super::super::time_of_day::RuntimeEnvOrderKind::SetWeather {
+                        ordinal: *ordinal,
+                        intensity_permille: *intensity_permille,
+                    },
+                )?;
+            }
+            SessionOrder::CameraFollowUnit { unit } => {
+                self.set_camera_follow(Some(*unit))?;
+            }
+            SessionOrder::CameraClearFollow => {
+                self.set_camera_follow(None)?;
             }
             SessionOrder::Tick => {
                 self.tick_all()?;

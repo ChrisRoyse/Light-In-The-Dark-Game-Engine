@@ -237,6 +237,31 @@ fn lower_effect_action(
                 }
             }
         }
+        "play_cinematic" => TriggerAction::PlayCinematic {
+            timeline_id: arg(trigger, node, "timeline_id")?.to_string(),
+            pauses_sim: parse_bool_opt(trigger, node, "pauses_sim", true)?,
+        },
+        "skip_cinematic" => TriggerAction::SkipCinematic,
+        "create_unit" | "spawn_unit" | "spawn_field_unit" => TriggerAction::SpawnFieldUnit {
+            unit_key: arg(trigger, node, "unit_key")?.to_string(),
+            owner: parse_u8(trigger, node, "owner")?,
+            cell_x: parse_i32(trigger, node, "cell_x")?,
+            cell_z: parse_i32(trigger, node, "cell_z")?,
+        },
+        "set_weather" => TriggerAction::SetWeather {
+            ordinal: parse_u32(trigger, node, "ordinal")?,
+            intensity_permille: {
+                let v = parse_u32(trigger, node, "intensity_permille")?;
+                u16::try_from(v).map_err(|_| EngineError::GamePackageInvalidConfig {
+                    field: field(trigger, node),
+                    reason: format!("intensity_permille {v} exceeds u16"),
+                })?
+            },
+        },
+        "camera_follow_unit" | "follow_unit" => TriggerAction::CameraFollowUnit {
+            unit: parse_u32(trigger, node, "unit")?,
+        },
+        "camera_clear_follow" | "clear_follow" => TriggerAction::CameraClearFollow,
         _ => return Ok(None),
     };
     Ok(Some(action))
@@ -309,10 +334,9 @@ pub(super) fn lower_action(
                 trigger,
                 format!(
                     "action {other:?} is outside the runtime scope (kill_unit, move_unit, \
-                     order_unit, set_variable, fire_trigger, and the #1855 effect actions: \
-                     create/discover/satisfy_quest_flag/complete/fail_quest, start/pause/\
-                     resume_timer, show/hide_dialog, spawn_floating_text, defeat_player, \
-                     set_time_of_day)"
+                     order_unit, set_variable, fire_trigger, #1855 effect actions, \
+                     reveal/conceal_region, play/skip_cinematic, create_unit/spawn_field_unit, \
+                     set_weather, camera_follow_unit/camera_clear_follow)"
                 ),
             ),
         },

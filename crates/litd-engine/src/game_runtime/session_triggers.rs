@@ -485,6 +485,47 @@ impl MatchRuntimeSession {
                     max_y: *max_y,
                 });
             }
+            // #1854/#1859/#1861.
+            TriggerAction::PlayCinematic {
+                timeline_id,
+                pauses_sim,
+            } => {
+                plan.push(SessionOrder::PlayCinematic {
+                    timeline_id: timeline_id.clone(),
+                    pauses_sim: *pauses_sim,
+                });
+            }
+            TriggerAction::SkipCinematic => {
+                plan.push(SessionOrder::SkipCinematic);
+            }
+            TriggerAction::SpawnFieldUnit {
+                unit_key,
+                owner,
+                cell_x,
+                cell_z,
+            } => {
+                plan.push(SessionOrder::SpawnFieldUnit {
+                    unit_key: unit_key.clone(),
+                    owner: *owner,
+                    cell_x: *cell_x,
+                    cell_z: *cell_z,
+                });
+            }
+            TriggerAction::SetWeather {
+                ordinal,
+                intensity_permille,
+            } => {
+                plan.push(SessionOrder::SetWeather {
+                    ordinal: *ordinal,
+                    intensity_permille: *intensity_permille,
+                });
+            }
+            TriggerAction::CameraFollowUnit { unit } => {
+                plan.push(SessionOrder::CameraFollowUnit { unit: *unit });
+            }
+            TriggerAction::CameraClearFollow => {
+                plan.push(SessionOrder::CameraClearFollow);
+            }
         }
         Ok(())
     }

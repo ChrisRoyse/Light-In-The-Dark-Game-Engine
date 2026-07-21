@@ -69,6 +69,11 @@ mod session_effects;
 #[path = "session_fog_orders.rs"]
 mod session_fog_orders;
 
+// #1854/#1859/#1861: spawn-unit, cinematic SimGating, camera-follow intent.
+#[path = "session_extra_orders.rs"]
+mod session_extra_orders;
+use session_extra_orders::CinematicGate;
+
 /// A field unit that contributes vision to the fog map. Owner + integer cell; moving it
 /// (via [`SessionOrder::MoveFieldUnit`]) is what makes fog update as units move. Seeded
 /// from the match blueprint's non-structure units.
@@ -106,6 +111,14 @@ pub struct MatchRuntimeSession {
     /// list is canonical regardless of insertion order. Passed to every fog
     /// recompute and folded into `combined_state_hash`.
     fog_modifiers: Vec<VisibilityModifier>,
+    /// #1854: active cinematic gate (sim-gating side only; presentation host owns
+    /// the float `CinematicPlayer`). Folded into `combined_state_hash`.
+    cinematic_gate: Option<CinematicGate>,
+    /// #1859: next deterministic unit id for `SpawnFieldUnit` (starts past the
+    /// highest blueprint-seeded field unit id).
+    next_spawned_unit_id: u32,
+    /// #1861: presentation camera-follow binding (NOT hashed -- presentation tier).
+    camera_follow_unit: Option<u32>,
     order_log: Vec<SessionOrder>,
     applied_tick: u64,
 }
@@ -166,6 +179,12 @@ impl MatchRuntimeSession {
         )?;
         // #1851: the ECA trigger evaluator state, seeded from the lowered graph.
         let triggers = TriggerRuntime::new(manifest.triggers.as_ref());
+        let next_spawned_unit_id = field_units
+            .iter()
+            .map(|u| u.id)
+            .max()
+            .unwrap_or(0)
+            .saturating_add(1);
         let mut session = Self {
             datasets_fingerprint: manifest.datasets_fingerprint.clone(),
             constants,
@@ -179,6 +198,9 @@ impl MatchRuntimeSession {
             ai,
             triggers,
             fog_modifiers: Vec::new(),
+            cinematic_gate: None,
+            next_spawned_unit_id,
+            camera_follow_unit: None,
             order_log: Vec::new(),
             applied_tick: 0,
         };
@@ -275,6 +297,16 @@ impl MatchRuntimeSession {
             hasher.update_u64_le(modifier.max_x as u64);
             hasher.update_u64_le(modifier.max_y as u64);
         }
+        // #1854: fold the cinematic gate -- severing this hides a SimGating
+        // divergence the mutation-falsifiable test detects.
+        hasher.update_u64_le(u64::from(self.cinematic_gate.is_some()));
+        if let Some(gate) = &self.cinematic_gate {
+            hasher.update_u64_le(gate.timeline_id.len() as u64);
+            hasher.update(gate.timeline_id.as_bytes());
+            hasher.update_u64_le(u64::from(gate.pauses_sim));
+            hasher.update_u64_le(u64::from(gate.skipped));
+        }
+        hasher.update_u64_le(u64::from(self.next_spawned_unit_id));
         hasher.finish()
     }
 
@@ -376,3 +408,7 @@ mod session_order_test_support;
 #[cfg(test)]
 #[path = "session_effects_tests.rs"]
 mod session_effects_tests;
+
+#[cfg(test)]
+#[path = "session_extra_orders_tests.rs"]
+mod session_extra_orders_tests;
