@@ -287,7 +287,7 @@ pub fn lowering_edge(
     ]
     .into_iter()
     .collect();
-    match lower_trigger_graphs_for_runtime(&state, TICK_RATE, &handles) {
+    match lower_trigger_graphs_for_runtime(&state, TICK_RATE, &handles, &std::collections::BTreeMap::new()) {
         Ok(_) => Ok(("ACCEPTED_SILENTLY".to_string(), false)),
         Err(error) => {
             let names_1856 = error.to_string().contains("1856");
@@ -314,7 +314,7 @@ pub fn ghost_variable_edge(
     }))?;
     state.graphs.push(graph);
     let handles = std::collections::BTreeMap::new();
-    match lower_trigger_graphs_for_runtime(&state, TICK_RATE, &handles) {
+    match lower_trigger_graphs_for_runtime(&state, TICK_RATE, &handles, &std::collections::BTreeMap::new()) {
         Ok(_) => Ok("ACCEPTED_SILENTLY".to_string()),
         Err(error) => Ok(error.code().to_string()),
     }

@@ -19,6 +19,7 @@
 
 use litd_hash::Fnv1a64;
 
+use super::super::regions::LoweredRegionSet;
 use super::super::trigger_graph::{
     CompareOp, FlagOperand, IntOperand, LoweredTriggerGraph, TriggerAction, TriggerCondition,
     TriggerEvent, TriggerValue,
@@ -30,6 +31,9 @@ use super::{MatchRuntimeSession, SessionOrder};
 // (kept modular so this evaluator stays under the 500-line ratchet).
 #[path = "session_trigger_plan.rs"]
 mod session_trigger_plan;
+// #1856: region enter/leave transition collection.
+#[path = "session_region_triggers.rs"]
+mod session_region_triggers;
 
 /// One trigger firing, retained for the FSV/log timeline. Deterministic (a pure
 /// function of the hashed state), so it is not itself hashed.
@@ -51,12 +55,18 @@ pub struct TriggerRuntime {
     /// (unit, last_known_alive) for every unit a `unit_dies` event watches, sorted
     /// by unit id. A true->false transition is one death occurrence.
     unit_latches: Vec<(u32, bool)>,
+    /// #1856: (unit, region, was_inside) membership latches for enter/leave events.
+    pub(super) region_latches: Vec<(u32, u32, bool)>,
     timeline: Vec<TriggerFiring>,
 }
 
 impl TriggerRuntime {
-    /// Build the runtime trigger state from the (already dataset-validated) graph.
-    pub(super) fn new(graph: Option<&LoweredTriggerGraph>) -> Self {
+    /// Build the runtime trigger state from the (already dataset-validated) graph
+    /// and optional #1856 region set (used to seed enter/leave latches).
+    pub(super) fn new(
+        graph: Option<&LoweredTriggerGraph>,
+        regions: Option<&LoweredRegionSet>,
+    ) -> Self {
         let Some(graph) = graph else {
             return Self::default();
         };
@@ -77,11 +87,44 @@ impl TriggerRuntime {
             .collect();
         watched.sort_unstable();
         watched.dedup();
+        // Region latches: every unit x every region that enter/leave events watch.
+        let mut region_ids: Vec<u32> = graph
+            .triggers
+            .iter()
+            .flat_map(|t| t.events.iter())
+            .filter_map(|event| match event {
+                TriggerEvent::UnitEntersRegion { region }
+                | TriggerEvent::UnitLeavesRegion { region } => Some(*region),
+                _ => None,
+            })
+            .collect();
+        region_ids.sort_unstable();
+        region_ids.dedup();
+        let mut region_latches = Vec::new();
+        if let Some(set) = regions {
+            // Watch all field units against watched regions — seed false (outside);
+            // first tick that finds a unit inside fires enter if they start outside.
+            // Deterministic unit id order comes from the blueprint-seeded field list
+            // at evaluate time; latches expand on first observation.
+            for region_id in region_ids {
+                if set.region(region_id).is_some() {
+                    // Placeholder unit=0 is never used; real pairs are inserted on
+                    // first evaluate. Keep empty and fill dynamically for all live units.
+                    let _ = region_id;
+                }
+            }
+        }
+        // Pre-seed latches for region_ids only (unit filled at first evaluate for every
+        // live field unit). Stored as region-only sentinel list until first step expands.
+        for region_id in region_ids {
+            region_latches.push((0, region_id, false));
+        }
         Self {
             graph: Some(graph.clone()),
             variables,
             fire_counts,
             unit_latches: watched.into_iter().map(|unit| (unit, true)).collect(),
+            region_latches,
             timeline: Vec::new(),
         }
     }
@@ -174,6 +217,12 @@ impl TriggerRuntime {
             hasher.update_u64_le(u64::from(*unit));
             hasher.update_u64_le(u64::from(*alive));
         }
+        hasher.update_u64_le(self.region_latches.len() as u64);
+        for (unit, region, inside) in &self.region_latches {
+            hasher.update_u64_le(u64::from(*unit));
+            hasher.update_u64_le(u64::from(*region));
+            hasher.update_u64_le(u64::from(*inside));
+        }
     }
 }
 
@@ -184,6 +233,10 @@ struct TickOccurrences {
     tick: u64,
     timers: Vec<u32>,
     deaths: Vec<u32>,
+    /// Region ids that saw at least one outside->inside transition this tick.
+    region_enters: Vec<u32>,
+    /// Region ids that saw at least one inside->outside transition this tick.
+    region_leaves: Vec<u32>,
 }
 
 impl TickOccurrences {
@@ -198,6 +251,14 @@ impl TickOccurrences {
                 .contains(timer)
                 .then_some("countdown_timer_expires"),
             TriggerEvent::UnitDies { unit } => self.deaths.contains(unit).then_some("unit_dies"),
+            TriggerEvent::UnitEntersRegion { region } => self
+                .region_enters
+                .contains(region)
+                .then_some("unit_enters_region"),
+            TriggerEvent::UnitLeavesRegion { region } => self
+                .region_leaves
+                .contains(region)
+                .then_some("unit_leaves_region"),
         }
     }
 }
@@ -234,11 +295,17 @@ impl MatchRuntimeSession {
                 deaths.push(*unit);
             }
         }
+        // #1856: expand region latches to every live field unit x watched region,
+        // then detect enter/leave transitions against current cell membership.
+        let (region_enters, region_leaves) =
+            self.collect_region_transitions(state)?;
         let occurrences = TickOccurrences {
             map_init: tick == 1,
             tick,
             timers,
             deaths,
+            region_enters,
+            region_leaves,
         };
         // --- Evaluate every trigger in lowered order. ---
         let graph = state
@@ -296,6 +363,9 @@ impl MatchRuntimeSession {
                 }
                 TriggerCondition::FlagEquals { left, right } => {
                     state.flag_operand(left)? == state.flag_operand(right)?
+                }
+                TriggerCondition::UnitInRegion { unit, region } => {
+                    self.unit_in_region(*unit, *region)?
                 }
             };
             if !holds {
