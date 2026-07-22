@@ -66,8 +66,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // m3 start: Miren rehydrates with carried level + items.
     let miren_at_m3 = flow.rehydrate_hero(MIREN_SLOT_ID)?;
-    let miren_rehydrated_ok =
-        miren_at_m3.level == 4 && miren_at_m3.item_keys == miren.item_keys;
+    let miren_rehydrated_ok = miren_at_m3.level == 4 && miren_at_m3.item_keys == miren.item_keys;
 
     // Scripted permanent death mid-m3.
     flow.tombstone_hero(MIREN_SLOT_ID)?;
@@ -96,8 +95,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .get_integer(HERO_ROSTER_CATEGORY, MIREN_SLOT_ID)?;
     let tombstone_on_disk = roster_state == HERO_ROSTER_STATE_FALLEN;
     let fingerprint_ok = reloaded.save_fingerprint == in_memory.save_fingerprint;
-    let progress_ok = reloaded.kv.get_text("campaign_progress", "current_chapter")? == "m5"
-        && reloaded.kv.get_integer("campaign_progress", "completed_count")? == 2;
+    let progress_ok = reloaded
+        .kv
+        .get_text("campaign_progress", "current_chapter")?
+        == "m5"
+        && reloaded
+            .kv
+            .get_integer("campaign_progress", "completed_count")?
+            == 2;
 
     // Edge: empty progress for active hero fails; progress for fallen fails.
     let mut edge_flow = CampaignFlow::boot(
@@ -121,7 +126,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ],
         )
         .is_err();
-    let edge_missing_active_fails = edge_flow.complete_chapter(Some(VICTORY_CLEARED), &[]).is_err();
+    let edge_missing_active_fails = edge_flow
+        .complete_chapter(Some(VICTORY_CLEARED), &[])
+        .is_err();
 
     assert!(miren_rehydrated_ok, "Miren must rehydrate into m3");
     assert!(fallen, "Miren must be FALLEN after tombstone");

@@ -16,10 +16,12 @@
 //! - Resource-node objects (`kind = "ResourceNode"`) carry `resource.*` fields; the node
 //!   cell comes from the object transform.
 //! - A unit's `template.owner_player_id` (`player_one`/`player_two`/... or a number)
-//!   assigns it to a player slot; each distinct owner is its own force (melee).
+//!   assigns it to a player slot; optional `template.force_id` teams owners into shared
+//!   forces (2v2). Absent force ids → each owner is its own force (classic melee).
+
+use std::collections::BTreeMap;
 
 use litd_engine::EngineError;
-use litd_engine::game_runtime::players::{PlayerController, PlayerSlot};
 use litd_engine::game_runtime::{
     AuthoredUnit, EconomyRulesetAuthor, LoweredRegion, LoweredResourceKind, LoweredResourceNode,
     LoweredStructureType, LoweredUnitEconomy, LoweredUpkeepTier, MatchBlueprint, OrderTargetKind,
@@ -40,6 +42,12 @@ use crate::quick_share::{
 #[path = "runtime_datasets_lowering_ai.rs"]
 mod runtime_datasets_lowering_ai;
 use runtime_datasets_lowering_ai::lower_ai_profiles;
+
+#[path = "runtime_datasets_lowering_slots.rs"]
+mod runtime_datasets_lowering_slots;
+use runtime_datasets_lowering_slots::{
+    build_player_slots, dense_owner, note_owner_force, owner_to_player_id, parse_force_id,
+};
 
 const RUNTIME_CONFIG_KIND: &str = "GameplayConstant";
 const UNIT_KIND: &str = "Unit";
@@ -108,22 +116,6 @@ fn u64_prop(object: &EditorObject, key: &str) -> Result<u64, EngineError> {
     }
 }
 
-/// Map an authored owner string to a dense player id. Accepts `player_one`.. or a number.
-fn owner_to_player_id(owner: &str) -> Result<u8, EngineError> {
-    let normalized = owner.trim();
-    let mapped = match normalized {
-        "player_one" => Some(0),
-        "player_two" => Some(1),
-        "player_three" => Some(2),
-        "player_four" => Some(3),
-        _ => normalized.parse::<u8>().ok(),
-    };
-    mapped.ok_or_else(|| EngineError::GamePackageInvalidConfig {
-        field: "litd_editor.runtime_datasets_lowering.owner".to_string(),
-        reason: format!("unrecognized owner player id {owner:?}"),
-    })
-}
-
 /// Lower an authored document into the runtime datasets the game host consumes. Fails
 /// loud on any missing/invalid authored field -- no defaults papering over bad data.
 pub fn lower_runtime_datasets(
@@ -165,6 +157,7 @@ pub fn lower_runtime_datasets_with_triggers(
     let mut nodes: Vec<LoweredResourceNode> = Vec::new();
     let mut authored_units: Vec<AuthoredUnit> = Vec::new();
     let mut owners: Vec<u8> = Vec::new();
+    let mut force_hints: BTreeMap<u8, u8> = BTreeMap::new();
     let mut next_unit_handle: u32 = 1;
     // #1851: authored object id -> runtime unit handle, for trigger unit references.
     let mut unit_handles: std::collections::BTreeMap<String, u32> =
@@ -179,6 +172,7 @@ pub fn lower_runtime_datasets_with_triggers(
                     &mut structures,
                     &mut authored_units,
                     &mut owners,
+                    &mut force_hints,
                     &mut next_unit_handle,
                     &mut unit_handles,
                 )?;
@@ -193,10 +187,7 @@ pub fn lower_runtime_datasets_with_triggers(
     }
     owners.sort_unstable();
     owners.dedup();
-    let player_count = owners.len();
-    if player_count < 2 {
-        return lower_error("players", "a melee match needs at least two owning players");
-    }
+    let (slots, force_count) = build_player_slots(&owners, &force_hints)?;
 
     let ruleset = EconomyRulesetAuthor::new(tick_rate, worker_cells_per_sec, deposit_ticks)
         .resource(LoweredResourceKind {
@@ -227,32 +218,13 @@ pub fn lower_runtime_datasets_with_triggers(
         .fold(ruleset, |author, structure| author.structure(structure))
         .lower()?;
 
-    // Player slots: each distinct owner is its own force (melee). Dense ids 0..N.
-    let slots: Vec<PlayerSlot> = owners
-        .iter()
-        .enumerate()
-        .map(|(index, _owner)| PlayerSlot {
-            id: index as u8,
-            controller: if index == 0 {
-                PlayerController::Human
-            } else {
-                PlayerController::Computer
-            },
-            force: index as u8,
-            color: index as u8,
-            handicap_pct: 100,
-        })
-        .collect();
     // Remap authored unit owners to dense slot ids.
     for authored in &mut authored_units {
-        let dense = owners
-            .iter()
-            .position(|o| *o == authored.owner)
-            .expect("owner in set");
-        authored.owner = dense as u8;
+        authored.owner = dense_owner(&owners, authored.owner)?;
     }
 
-    let mut blueprint = MatchBlueprint::new("mini_melee", slots, player_count as u8);
+    let map_id = str_prop(config, "runtime.map_id").unwrap_or("mini_melee");
+    let mut blueprint = MatchBlueprint::new(map_id, slots, force_count);
     blueprint.author_condition(VictoryCondition::AllEnemyStructuresDestroyed);
     // #1851: an authored custom-trigger victory (fired by the `fire_trigger` action).
     // Both properties or neither -- a half-authored condition fails loud.
@@ -260,17 +232,16 @@ pub fn lower_runtime_datasets_with_triggers(
     let victory_trigger = str_prop(config, "runtime.custom_victory_trigger");
     match (victory_player, victory_trigger) {
         (Some(player), Some(_)) => {
-            let dense_owner = owner_to_player_id(player)?;
-            let dense = owners
-                .iter()
-                .position(|o| *o == dense_owner)
-                .ok_or_else(|| EngineError::GamePackageInvalidConfig {
+            let authored = owner_to_player_id(player)?;
+            let dense = dense_owner(&owners, authored).map_err(|_| {
+                EngineError::GamePackageInvalidConfig {
                     field: "litd_editor.runtime_datasets_lowering.custom_victory_player"
                         .to_string(),
                     reason: format!("player {player:?} owns no placed units"),
-                })?;
+                }
+            })?;
             blueprint.author_condition(VictoryCondition::CustomTrigger {
-                player: dense as u8,
+                player: dense,
                 trigger: u32_prop(config, "runtime.custom_victory_trigger")?,
             });
         }
@@ -357,12 +328,11 @@ fn lower_document_regions(
         if region.id.trim().is_empty() || region.name.trim().is_empty() {
             return lower_error("regions", "region id and name must be non-empty");
         }
-        let region_id = u32::try_from(index + 1).map_err(|_| {
-            EngineError::GamePackageInvalidConfig {
+        let region_id =
+            u32::try_from(index + 1).map_err(|_| EngineError::GamePackageInvalidConfig {
                 field: "litd_editor.runtime_datasets_lowering.regions".to_string(),
                 reason: "region count exceeds u32".to_string(),
-            }
-        })?;
+            })?;
         let min_x = (region.center.x - region.half_extents.x).floor() as i32;
         let max_x = (region.center.x + region.half_extents.x).floor() as i32;
         let min_z = (region.center.z - region.half_extents.z).floor() as i32;
@@ -397,6 +367,7 @@ fn lower_unit_object(
     structures: &mut Vec<LoweredStructureType>,
     authored_units: &mut Vec<AuthoredUnit>,
     owners: &mut Vec<u8>,
+    force_hints: &mut BTreeMap<u8, u8>,
     next_unit_handle: &mut u32,
     unit_handles: &mut std::collections::BTreeMap<String, u32>,
 ) -> Result<(), EngineError> {
@@ -409,6 +380,10 @@ fn lower_unit_object(
     if let Some(owner) = str_prop(object, "template.owner_player_id") {
         let owner_id = owner_to_player_id(owner)?;
         owners.push(owner_id);
+        if let Some(raw_force) = str_prop(object, "template.force_id") {
+            let force = parse_force_id(raw_force, &object.id)?;
+            note_owner_force(force_hints, owner_id, force, &object.id)?;
+        }
         let handle = *next_unit_handle;
         *next_unit_handle += 1;
         unit_handles.insert(object.id.clone(), handle);

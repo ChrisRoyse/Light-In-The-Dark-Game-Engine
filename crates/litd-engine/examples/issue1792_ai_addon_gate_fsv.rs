@@ -10,12 +10,8 @@
 use std::error::Error;
 use std::sync::{Mutex, OnceLock};
 
-use litd_engine::calyx_ai_addon_gate::{
-    CALYX_AI_ADDON_ENV, CALYX_AI_ADDON_REQUIRED_UNAVAILABLE,
-};
-use litd_engine::calyx_content::{
-    EngineContentKind, EngineContentRecord, EngineContentSource,
-};
+use litd_engine::calyx_ai_addon_gate::{CALYX_AI_ADDON_ENV, CALYX_AI_ADDON_REQUIRED_UNAVAILABLE};
+use litd_engine::calyx_content::{EngineContentKind, EngineContentRecord, EngineContentSource};
 use litd_engine::calyx_content_runtime::open_canonical_engine_content_store;
 use litd_engine::fsv_artifacts::begin_issue_run;
 use litd_engine::rpg::persist_and_lower_rpg_authored_content;

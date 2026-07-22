@@ -34,7 +34,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     litd_engine::init_logging();
     let run = begin_issue_run("issue1455_withering_raid_path_runtime_slice")?;
     let vault_dir = resolve_engine_content_panel_vault()?;
-    println!("ISSUE1455_WITHERING canonical_vault={}", vault_dir.display());
+    println!(
+        "ISSUE1455_WITHERING canonical_vault={}",
+        vault_dir.display()
+    );
 
     let policy = WitheringRaidPathPolicy::ashen_reach_defaults();
     let undeath = ashen_reach_undeath_policy();
@@ -62,9 +65,8 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let min_party = runtime.raid.minimum_party_size;
     let min_level = runtime.raid.minimum_character_level;
-    let admit_ok =
-        admit_withering_raid_from_path(&runtime, min_party, min_level)
-            == WitheringRaidPathAdmission::Admitted;
+    let admit_ok = admit_withering_raid_from_path(&runtime, min_party, min_level)
+        == WitheringRaidPathAdmission::Admitted;
     let deny_size = matches!(
         admit_withering_raid_from_path(&runtime, min_party - 1, min_level),
         WitheringRaidPathAdmission::Denied { .. }
@@ -94,12 +96,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     );
 
     persist_and_lower_rpg_authored_content(&store, &authored_records)?;
-    let restored = WitheringRaidPathRuntime::from_frozen(&FrozenContentTable::freeze(
-        &store,
-        &frozen_ids,
-    )?)?
-    .raid
-    .minimum_party_size;
+    let restored =
+        WitheringRaidPathRuntime::from_frozen(&FrozenContentTable::freeze(&store, &frozen_ids)?)?
+            .raid
+            .minimum_party_size;
 
     let count_before = resolvable_count(&store, &frozen_ids);
     let bad_rejected =
@@ -157,8 +157,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     require_i64(&report, "min_party", 8)?;
     require_i64(&report, "min_level", 47)?;
     if count_before != count_after {
-        return Err(format!("row count changed on rejected write: {count_before} vs {count_after}")
-            .into());
+        return Err(format!(
+            "row count changed on rejected write: {count_before} vs {count_after}"
+        )
+        .into());
     }
 
     let read = run.write_report(&report)?;

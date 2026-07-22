@@ -85,7 +85,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         .item(BRANDBLADE_ID)
         .ok_or("frozen catalog missing brandblade")?;
     let floor = brandblade.power_rating_milli;
-    let qualify_at_floor = relic_power_qualifies(brandblade, floor) == RelicQualification::Qualifies;
+    let qualify_at_floor =
+        relic_power_qualifies(brandblade, floor) == RelicQualification::Qualifies;
     let withhold_below = matches!(
         relic_power_qualifies(brandblade, floor - 1),
         RelicQualification::Withholds { .. }
@@ -172,8 +173,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     require_i64(&report, "frozen_row_count", 6)?;
     require_i64(&report, "catalog_len", 6)?;
     if count_before != count_after {
-        return Err(format!("row count changed on rejected write: {count_before} vs {count_after}")
-            .into());
+        return Err(format!(
+            "row count changed on rejected write: {count_before} vs {count_after}"
+        )
+        .into());
     }
 
     let read = run.write_report(&report)?;

@@ -5,12 +5,12 @@ use litd_engine::math::Transform;
 
 use super::buff_fields::{build_buff_record, validate_buff_record};
 use super::interface_fields::{build_interface_record, validate_interface_record};
+use super::lower::LoweringProvenance;
 use super::scatter_fields::{
     ObjectEditorLoweredScatterDocument, build_destructible_record, build_doodad_record,
     validate_destructible_record, validate_doodad_record,
 };
 use super::scatter_runtime::load_lowered_scatter_into_runtime;
-use super::lower::LoweringProvenance;
 use super::upgrade_fields::{
     build_upgrade_record, lowered_upgrade_document, validate_upgrade_cross_record,
     validate_upgrade_record,

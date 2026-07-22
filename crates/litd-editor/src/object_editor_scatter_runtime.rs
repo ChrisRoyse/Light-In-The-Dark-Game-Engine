@@ -83,7 +83,8 @@ pub fn load_lowered_scatter_into_runtime(
                     "record_kind is doodad but doodad table is missing",
                 )
             })?;
-            let brush = doodad_type_to_runtime_brush(&document.object_id, &document.display_name, record)?;
+            let brush =
+                doodad_type_to_runtime_brush(&document.object_id, &document.display_name, record)?;
             let placements = brush.scatter().map_err(map_world_error)?;
             Ok(ScatterRuntimeProof {
                 object_id: document.object_id.clone(),

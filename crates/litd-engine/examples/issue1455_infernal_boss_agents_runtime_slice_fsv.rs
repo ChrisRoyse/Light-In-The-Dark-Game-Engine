@@ -137,12 +137,10 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     // Restore the canonical vault to the known-good authored state.
     persist_and_lower_rpg_authored_content(&store, &authored_records)?;
-    let restored_floor = InfernalBossRuntimeRoster::from_frozen(&FrozenContentTable::freeze(
-        &store,
-        &frozen_ids,
-    )?)?
-    .boss(CINDER_BARON_ID)
-    .map(|boss| boss.engagement_strength_milli);
+    let restored_floor =
+        InfernalBossRuntimeRoster::from_frozen(&FrozenContentTable::freeze(&store, &frozen_ids)?)?
+            .boss(CINDER_BARON_ID)
+            .map(|boss| boss.engagement_strength_milli);
     let restored_matches = restored_floor == Some(floor);
 
     // --- 6b. EDGE: invalid record fails closed, canonical row count unchanged -----------------
@@ -250,10 +248,7 @@ fn apex_agent_id(policy: &InfernalBossAgentPolicy) -> Result<String, Box<dyn Err
         .ok_or_else(|| "policy has no apex tyrant".into())
 }
 
-fn resolvable_count(
-    store: &EngineCalyxContentStore,
-    ids: &[(EngineContentKind, String)],
-) -> u32 {
+fn resolvable_count(store: &EngineCalyxContentStore, ids: &[(EngineContentKind, String)]) -> u32 {
     ids.iter()
         .filter(|(kind, id)| store.get_content_for_editor(*kind, id).is_ok())
         .count() as u32

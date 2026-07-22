@@ -5,7 +5,9 @@
 //! handles the supply cap without spinning, and folds its state into the session hash
 //! (mutation-falsifiable determinism), plus two-execution replay determinism.
 
-use crate::game_runtime::ai_profile::{AiBuildStep, AiWaveStep, lower_ai_profile, lower_ai_profile_with_waves};
+use crate::game_runtime::ai_profile::{
+    AiBuildStep, AiWaveStep, lower_ai_profile, lower_ai_profile_with_waves,
+};
 use crate::game_runtime::blueprint::{AuthoredUnit, MatchBlueprint};
 use crate::game_runtime::datasets::{RuntimeDatasetsManifest, lower_runtime_constants};
 use crate::game_runtime::groups::{OrderTargetKind, UnitCapability};
@@ -475,7 +477,12 @@ fn issue1858_multi_wave_schedule_fires_wave_advance() {
     // Run until all three waves have been sent (not just until two advances).
     for _ in 0..100 {
         session.apply(SessionOrder::Tick).expect("tick");
-        if kinds(&session).iter().filter(|k| **k == "WAVE_SENT").count() >= 3 {
+        if kinds(&session)
+            .iter()
+            .filter(|k| **k == "WAVE_SENT")
+            .count()
+            >= 3
+        {
             break;
         }
     }

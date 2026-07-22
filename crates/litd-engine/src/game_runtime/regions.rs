@@ -33,10 +33,7 @@ pub struct LoweredRegion {
 impl LoweredRegion {
     /// Inclusive cell membership (WC3 rect semantics on integer cells).
     pub fn contains_cell(&self, cell_x: i32, cell_z: i32) -> bool {
-        cell_x >= self.min_x
-            && cell_x <= self.max_x
-            && cell_z >= self.min_z
-            && cell_z <= self.max_z
+        cell_x >= self.min_x && cell_x <= self.max_x && cell_z >= self.min_z && cell_z <= self.max_z
     }
 }
 

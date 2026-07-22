@@ -160,7 +160,8 @@ pub fn lower_runtime_constants(
     match_seed: u64,
 ) -> Result<LoweredRuntimeConstants, EngineError> {
     use super::engagement::{
-        DEFAULT_FIELD_UNIT_MAX_HP_MILLI, DEFAULT_STRIKE_DAMAGE_MILLI, DEFAULT_STRUCTURE_MAX_HP_MILLI,
+        DEFAULT_FIELD_UNIT_MAX_HP_MILLI, DEFAULT_STRIKE_DAMAGE_MILLI,
+        DEFAULT_STRUCTURE_MAX_HP_MILLI,
     };
     lower_runtime_constants_with_engagement(
         tick_rate,

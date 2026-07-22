@@ -36,15 +36,17 @@ impl EngagementDefaults {
         if self.structure_max_hp_milli == 0 {
             return Err(EngineError::SimInvalidConfig {
                 field: "engagement.structure_max_hp_milli".to_string(),
-                reason: "must be > 0 (zero-HP structures cannot participate in hold-the-line combat)"
-                    .to_string(),
+                reason:
+                    "must be > 0 (zero-HP structures cannot participate in hold-the-line combat)"
+                        .to_string(),
             });
         }
         if self.field_unit_max_hp_milli == 0 {
             return Err(EngineError::SimInvalidConfig {
                 field: "engagement.field_unit_max_hp_milli".to_string(),
-                reason: "must be > 0 (zero-HP field units cannot participate in hold-the-line combat)"
-                    .to_string(),
+                reason:
+                    "must be > 0 (zero-HP field units cannot participate in hold-the-line combat)"
+                        .to_string(),
             });
         }
         Ok(())

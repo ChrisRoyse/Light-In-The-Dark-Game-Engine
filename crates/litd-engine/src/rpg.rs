@@ -150,10 +150,6 @@ mod infernal_boss_agents;
 mod infernal_boss_agents_content;
 #[path = "rpg/infernal_boss_agents_runtime.rs"]
 mod infernal_boss_agents_runtime;
-#[path = "rpg/infernal_relic_vaults_runtime.rs"]
-mod infernal_relic_vaults_runtime;
-#[path = "rpg/withering_raid_path_runtime.rs"]
-mod withering_raid_path_runtime;
 #[path = "rpg/infernal_boss_agents_types.rs"]
 mod infernal_boss_agents_types;
 #[path = "rpg/infernal_deeps.rs"]
@@ -168,6 +164,8 @@ mod infernal_deeps_types;
 mod infernal_relic_vaults;
 #[path = "rpg/infernal_relic_vaults_content.rs"]
 mod infernal_relic_vaults_content;
+#[path = "rpg/infernal_relic_vaults_runtime.rs"]
+mod infernal_relic_vaults_runtime;
 #[path = "rpg/infernal_relic_vaults_types.rs"]
 mod infernal_relic_vaults_types;
 #[path = "rpg/infernal_zones.rs"]
@@ -302,6 +300,8 @@ mod unhallowed_knight_validate;
 mod withering_raid_path;
 #[path = "rpg/withering_raid_path_content.rs"]
 mod withering_raid_path_content;
+#[path = "rpg/withering_raid_path_runtime.rs"]
+mod withering_raid_path_runtime;
 #[path = "rpg/withering_raid_path_types.rs"]
 mod withering_raid_path_types;
 
@@ -369,8 +369,6 @@ pub use infernal_attrition_types::*;
 pub use infernal_boss_agents::*;
 pub use infernal_boss_agents_content::*;
 pub use infernal_boss_agents_runtime::*;
-pub use infernal_relic_vaults_runtime::*;
-pub use withering_raid_path_runtime::*;
 pub use infernal_boss_agents_types::*;
 pub use infernal_deeps::*;
 pub use infernal_deeps_content::*;
@@ -378,6 +376,7 @@ pub use infernal_deeps_runtime::*;
 pub use infernal_deeps_types::*;
 pub use infernal_relic_vaults::*;
 pub use infernal_relic_vaults_content::*;
+pub use infernal_relic_vaults_runtime::*;
 pub use infernal_relic_vaults_types::*;
 pub use infernal_zones::*;
 pub use infernal_zones_content::*;
@@ -442,6 +441,7 @@ pub use unhallowed_knight_types::*;
 pub use unhallowed_knight_validate::*;
 pub use withering_raid_path::*;
 pub use withering_raid_path_content::*;
+pub use withering_raid_path_runtime::*;
 pub use withering_raid_path_types::*;
 
 /// Canonical SHA-256 over a value's JSON serialization. Shared by all rpg

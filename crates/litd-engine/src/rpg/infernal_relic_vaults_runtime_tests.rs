@@ -65,6 +65,10 @@ fn empty_catalog_cannot_be_constructed_from_unit_test_without_frozen_table() {
     };
     assert_eq!(catalog.len(), 1);
     assert!(!catalog.is_empty());
-    assert!(catalog.item("item.infernal.hellforged.brandblade").is_some());
+    assert!(
+        catalog
+            .item("item.infernal.hellforged.brandblade")
+            .is_some()
+    );
     assert!(catalog.item("item.missing").is_none());
 }

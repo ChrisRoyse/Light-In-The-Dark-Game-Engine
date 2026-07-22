@@ -92,9 +92,8 @@ fn manifest() -> RuntimeDatasetsManifest {
         });
     }
     let lowered_match = blueprint.lower().expect("lower match");
-    let constants =
-        lower_runtime_constants(TICK_RATE, 200, 6_000, 500, 1_000, GRID, GRID, 0x1855)
-            .expect("lower constants");
+    let constants = lower_runtime_constants(TICK_RATE, 200, 6_000, 500, 1_000, GRID, GRID, 0x1855)
+        .expect("lower constants");
     RuntimeDatasetsManifest::assemble(economy, lowered_match, constants).expect("assemble")
 }
 

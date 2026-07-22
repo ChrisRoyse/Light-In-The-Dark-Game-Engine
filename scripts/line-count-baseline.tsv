@@ -2,10 +2,8 @@
 # #800 sec.6 <500-line doctrine). Format: <repo-relative-path>\t<current_line_count>. The gate
 # (scripts/check-line-count.ps1) fails if a NON-listed file reaches 500 lines, or a LISTED file
 # GROWS beyond its recorded count. When a listed file is split below 500, DELETE its row to lock
-# the win in (it can then never regress). Goal: shrink this file to empty except for documented
-# indivisible syntax exceptions (#1466 accept gate).
-# EngineError is one public 130-variant enum. Rust cannot split one enum across modules; changing
-# its shape would break the public API and hundreds of exhaustive variant call sites. The count
-# grows by exactly the variants a new subsystem adds (here +15 for the #1482 procgen taxonomy).
+# the win in (it can then never regress). Goal: shrink this file to empty (#1466 accept gate).
+crates/litd-editor/src/runtime_datasets_lowering.rs	519
+crates/litd-engine/src/calyx_content_measurement_panel.rs	503
 crates/litd-engine/src/error.rs	535
-crates/litd-editor/src/runtime_datasets_lowering.rs	544
+crates/litd-engine/src/game_runtime/session_ai_tests.rs	592

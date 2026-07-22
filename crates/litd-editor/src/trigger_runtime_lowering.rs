@@ -238,8 +238,10 @@ fn resolve_region(
     region_handles: &BTreeMap<String, u32>,
 ) -> Result<u32, EngineError> {
     let name = arg(trigger, node, "region")?;
-    region_handles.get(name).copied().ok_or_else(|| {
-        EngineError::GamePackageInvalidConfig {
+    region_handles
+        .get(name)
+        .copied()
+        .ok_or_else(|| EngineError::GamePackageInvalidConfig {
             field: format!(
                 "litd_editor.trigger_runtime_lowering.{trigger}.{}",
                 node.node_id
@@ -247,8 +249,7 @@ fn resolve_region(
             reason: format!(
                 "region {name:?} does not name an authored map region (no runtime handle)"
             ),
-        }
-    })
+        })
 }
 
 fn lower_event(

@@ -285,8 +285,7 @@ impl MatchRuntimeSession {
         }
         // #1856: expand region latches to every live field unit x watched region,
         // then detect enter/leave transitions against current cell membership.
-        let (region_enters, region_leaves) =
-            self.collect_region_transitions(state)?;
+        let (region_enters, region_leaves) = self.collect_region_transitions(state)?;
         let occurrences = TickOccurrences {
             map_init: tick == 1,
             tick,

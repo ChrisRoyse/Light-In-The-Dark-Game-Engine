@@ -67,8 +67,8 @@ pub mod campaign_flow_fixture;
 // victory/defeat (#838). Its order queue lives in `match_orders` to avoid a name
 // collision with the economy `orders` module above.
 pub mod blueprint;
-pub mod groups;
 pub mod engagement;
+pub mod groups;
 pub mod match_orders;
 pub mod match_state;
 pub mod players;
@@ -118,15 +118,15 @@ pub use datasets::{
     RuntimeDatasetsManifest, lower_runtime_constants, lower_runtime_constants_with_engagement,
     validate_runtime_datasets,
 };
+pub use engagement::{
+    DEFAULT_FIELD_UNIT_MAX_HP_MILLI, DEFAULT_STRIKE_DAMAGE_MILLI, DEFAULT_STRUCTURE_MAX_HP_MILLI,
+    DamageResult, EngagementDefaults,
+};
 pub use groups::{
     AbilityId, OrderTarget, OrderTargetKind, PlayerGroups, SelectionModel, UnitCapabilities,
     UnitCapability, UnitGroup, UnitId, UnitOrder,
 };
 pub use match_orders::{MatchOrder, MatchOrderKind, MatchOrderQueue, MatchStepReport};
-pub use engagement::{
-    DEFAULT_FIELD_UNIT_MAX_HP_MILLI, DEFAULT_STRIKE_DAMAGE_MILLI, DEFAULT_STRUCTURE_MAX_HP_MILLI,
-    DamageResult, EngagementDefaults,
-};
 pub use match_state::MatchState;
 pub use players::{
     AllianceCell, AllianceState, ForceId, MAX_PLAYERS, PlayerController, PlayerId, PlayerRoster,

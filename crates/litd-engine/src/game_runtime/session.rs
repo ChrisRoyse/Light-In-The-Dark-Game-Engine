@@ -176,9 +176,17 @@ impl MatchRuntimeSession {
             .iter()
             .map(|u| (u.unit, u.owner, u.is_structure))
             .collect();
+        // Force (team) per dense slot so the AI never targets allies (#836/#1788 2v2).
+        let owner_forces: Vec<u8> = match_state
+            .roster()
+            .slots()
+            .iter()
+            .map(|slot| slot.force)
+            .collect();
         let ai = AiDirector::new(
             &manifest.ai_profiles,
             &blueprint_units,
+            &owner_forces,
             &manifest.economy,
             &constants,
         )?;
@@ -398,11 +406,20 @@ fn fog_modifier_kind_code(kind: ModifierKind) -> u64 {
 pub(super) fn start_cell(owner: u8, constants: &LoweredRuntimeConstants) -> (i32, i32) {
     let w = constants.fog_grid_width as i32;
     let h = constants.fog_grid_height as i32;
-    if owner == 0 {
-        (2.min(w - 1), 2.min(h - 1))
-    } else {
-        let back = i32::from(owner);
-        ((w - 3 - back).max(0), (h - 3).max(0))
+    // Preserve 1v1 corners for slots 0/1 (Ashford Crossing FSV). Slots 2/3 fill the
+    // remaining corners for 2v2 (Ridgefork Crossing / #1788).
+    match owner {
+        0 => (2.min(w - 1), 2.min(h - 1)),
+        1 => {
+            let back = 1i32;
+            ((w - 3 - back).max(0), (h - 3).max(0))
+        }
+        2 => (2.min(w - 1), (h - 3).max(0)),
+        3 => ((w - 3).max(0), 2.min(h - 1)),
+        other => {
+            let back = i32::from(other);
+            ((w - 3 - back).max(0), (h - 3).max(0))
+        }
     }
 }
 

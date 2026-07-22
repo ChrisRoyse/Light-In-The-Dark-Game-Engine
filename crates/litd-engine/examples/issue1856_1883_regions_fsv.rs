@@ -145,14 +145,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let edge_orphan = validate_runtime_datasets(&orphan_manifest).is_err();
 
     // Edge 3: unit_in_region on missing unit fails loud.
-    let edge_session = session_with(None, Some(lower_region_set(vec![LoweredRegion {
-        region_id: 1,
-        name: "r".into(),
-        min_x: 0,
-        min_z: 0,
-        max_x: 2,
-        max_z: 2,
-    }])?))?;
+    let edge_session = session_with(
+        None,
+        Some(lower_region_set(vec![LoweredRegion {
+            region_id: 1,
+            name: "r".into(),
+            min_x: 0,
+            min_z: 0,
+            max_x: 2,
+            max_z: 2,
+        }])?),
+    )?;
     let edge_missing_unit = edge_session.unit_in_region(999, 1).is_err();
 
     assert!(inside, "unit at (6,6) must be inside region");

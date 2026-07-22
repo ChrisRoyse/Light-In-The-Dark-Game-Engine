@@ -32,9 +32,11 @@ pub struct AiDirector {
 impl AiDirector {
     /// Build the director from the lowered profiles + the verified blueprint units +
     /// economy costs. Ordered by controlled player for a stable iteration/hash.
+    /// `owner_forces[slot]` is the force (team) for that dense player slot (#836/#1788 2v2).
     pub(super) fn new(
         profiles: &[LoweredAiProfile],
         blueprint_units: &[(u32, u8, bool)], // (unit, owner, is_structure)
+        owner_forces: &[u8],
         economy: &LoweredEconomyRuleset,
         constants: &LoweredRuntimeConstants,
     ) -> Result<Self, GameRuntimeError> {
@@ -43,6 +45,7 @@ impl AiDirector {
             executors.push(AiExecutor::new(
                 profile.clone(),
                 blueprint_units,
+                owner_forces,
                 economy,
                 constants,
             )?);
@@ -109,23 +112,37 @@ impl AiExecutor {
     fn new(
         profile: LoweredAiProfile,
         blueprint_units: &[(u32, u8, bool)],
+        owner_forces: &[u8],
         economy: &LoweredEconomyRuleset,
         constants: &LoweredRuntimeConstants,
     ) -> Result<Self, GameRuntimeError> {
         let cp = profile.controlled_player;
+        let cp_force = owner_forces.get(usize::from(cp)).copied().ok_or_else(|| {
+            GameRuntimeError::Invalid {
+                field: "ai.controlled_player".to_string(),
+                reason: format!("controlled player {cp} has no force entry"),
+            }
+        })?;
+        let is_enemy = |owner: u8| -> bool {
+            owner != cp
+                && owner_forces
+                    .get(usize::from(owner))
+                    .is_some_and(|f| *f != cp_force)
+        };
         let own_fields: Vec<u32> = blueprint_units
             .iter()
             .filter(|(_, owner, is_struct)| *owner == cp && !*is_struct)
             .map(|(unit, _, _)| *unit)
             .collect();
+        // #836/#1788: only cross-force structures are enemies (never strike allies).
         let enemy_structs: Vec<u32> = blueprint_units
             .iter()
-            .filter(|(_, owner, is_struct)| *owner != cp && *is_struct)
+            .filter(|(_, owner, is_struct)| is_enemy(*owner) && *is_struct)
             .map(|(unit, _, _)| *unit)
             .collect();
         let enemy_owner = blueprint_units
             .iter()
-            .filter(|(_, owner, _)| *owner != cp)
+            .filter(|(_, owner, _)| is_enemy(*owner))
             .map(|(_, owner, _)| *owner)
             .min()
             .unwrap_or(cp);

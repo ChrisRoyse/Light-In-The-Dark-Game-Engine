@@ -124,19 +124,13 @@ pub fn rehydrate_hero_carryover(
 
 /// Write the permanent-death tombstone for `slot_id` under [`HERO_ROSTER_CATEGORY`].
 /// Idempotent: re-tombstoning an already-FALLEN slot succeeds (state stays FALLEN).
-pub fn tombstone_hero(
-    store: &mut CampaignKvStore,
-    slot_id: &str,
-) -> Result<(), GameRuntimeError> {
+pub fn tombstone_hero(store: &mut CampaignKvStore, slot_id: &str) -> Result<(), GameRuntimeError> {
     store.put_integer(HERO_ROSTER_CATEGORY, slot_id, HERO_ROSTER_STATE_FALLEN)
 }
 
 /// Whether the roster marks `slot_id` as FALLEN. Missing key = not fallen (active by
 /// default). Unknown integer states fail loud (no silent coercion).
-pub fn is_hero_fallen(
-    store: &CampaignKvStore,
-    slot_id: &str,
-) -> Result<bool, GameRuntimeError> {
+pub fn is_hero_fallen(store: &CampaignKvStore, slot_id: &str) -> Result<bool, GameRuntimeError> {
     match store.get_integer(HERO_ROSTER_CATEGORY, slot_id) {
         Ok(HERO_ROSTER_STATE_FALLEN) => Ok(true),
         Ok(HERO_ROSTER_STATE_ACTIVE) => Ok(false),
@@ -219,6 +213,9 @@ mod roster_tests {
         let err = assert_revival_allowed(&store, "slot_x")
             .unwrap_err()
             .to_string();
-        assert!(err.contains("FALLEN") || err.contains("revival"), "error was {err}");
+        assert!(
+            err.contains("FALLEN") || err.contains("revival"),
+            "error was {err}"
+        );
     }
 }

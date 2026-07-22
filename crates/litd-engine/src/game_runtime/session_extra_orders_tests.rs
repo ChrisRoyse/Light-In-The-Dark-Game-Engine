@@ -3,9 +3,7 @@
 //! falsifiable: accepted orders move `combined_state_hash` (or presentation
 //! read surfaces); rejected orders fail loud with a typed error.
 
-use super::session_order_test_support::{
-    FIELD_UNIT_P0, GRID, SPAWN_UNIT, effect_manifest,
-};
+use super::session_order_test_support::{FIELD_UNIT_P0, GRID, SPAWN_UNIT, effect_manifest};
 use crate::game_runtime::camera::{CameraMode, CameraOp, CameraState};
 use crate::game_runtime::fog::{ModifierKind, VisibilityState};
 use crate::game_runtime::{MatchRuntimeSession, SessionOrder};

@@ -76,9 +76,7 @@ fn parse_mode(raw: &str) -> Result<CalyxAiAddonMode, EngineCalyxContentError> {
         }
         other => Err(measurement_failed(
             "ai_addon_gate",
-            format!(
-                "{CALYX_AI_ADDON_ENV}={other:?} is invalid; use auto|absent|require (or 0/1)"
-            ),
+            format!("{CALYX_AI_ADDON_ENV}={other:?} is invalid; use auto|absent|require (or 0/1)"),
         )),
     }
 }
@@ -87,10 +85,7 @@ fn parse_mode(raw: &str) -> Result<CalyxAiAddonMode, EngineCalyxContentError> {
 pub fn require_mode_unavailable(detail: impl Into<String>) -> EngineCalyxContentError {
     measurement_failed(
         "ai_addon_require",
-        format!(
-            "{CALYX_AI_ADDON_REQUIRED_UNAVAILABLE}: {}",
-            detail.into()
-        ),
+        format!("{CALYX_AI_ADDON_REQUIRED_UNAVAILABLE}: {}", detail.into()),
     )
 }
 

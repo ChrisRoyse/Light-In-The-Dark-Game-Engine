@@ -261,7 +261,10 @@ fn permanent_death_tombstone_skips_later_chapter_seeding() {
     // Scripted permanent death mid-m3.
     flow.tombstone_hero(MIREN_SLOT_ID).expect("tombstone Miren");
     assert!(flow.is_hero_fallen(MIREN_SLOT_ID).expect("fallen query"));
-    let revival_err = flow.assert_revival_allowed(MIREN_SLOT_ID).unwrap_err().to_string();
+    let revival_err = flow
+        .assert_revival_allowed(MIREN_SLOT_ID)
+        .unwrap_err()
+        .to_string();
     assert!(
         revival_err.contains("FALLEN") || revival_err.contains("revival"),
         "revival must refuse: {revival_err}"

@@ -25,9 +25,7 @@ use calyx_aster::manifest::ManifestStore;
 use calyx_aster::vault::{AsterVault, VaultOptions};
 use calyx_core::VaultId;
 use calyx_registry::{load_vault_panel_state, persist_vault_panel_state};
-use litd_engine::calyx_content::{
-    EngineContentKind, EngineContentRecord, EngineContentSource,
-};
+use litd_engine::calyx_content::{EngineContentKind, EngineContentRecord, EngineContentSource};
 use litd_engine::calyx_content_measurement_absent::{
     ADDON_ABSENT_CONTENT_PANEL_LENSES, addon_absent_content_panel_state,
 };
