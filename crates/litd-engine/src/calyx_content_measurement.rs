@@ -239,7 +239,7 @@ fn load_cpu_explicit_or_addon_absent(
         }
         CalyxAiAddonMode::Require => {
             match load_cpu_explicit_panel_state_with_stats(vault_dir) {
-                Ok((state, stats)) if stats.loaded_learned == 0 => {
+                Ok((_state, stats)) if stats.loaded_learned == 0 => {
                     // Panel may load with only pending (unreachable) lenses when ORT/models
                     // are missing (#1791). Require mode must NOT treat that as AI present.
                     Err(require_mode_unavailable(format!(
