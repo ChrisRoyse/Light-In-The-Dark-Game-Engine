@@ -8,10 +8,14 @@ use litd_engine::EngineError;
 
 #[path = "asset_vault_manifest.rs"]
 mod manifest;
+#[path = "asset_vault_p0_floors.rs"]
+mod p0_floors;
 #[path = "asset_vault_semantics.rs"]
 mod semantics;
 #[path = "asset_vault_verify_cache.rs"]
 mod verify_cache;
+
+pub use p0_floors::ISSUE1242_PROGRESSIVE_STATUS;
 
 #[cfg(test)]
 use manifest::is_verified_download_status;
@@ -23,20 +27,8 @@ pub use semantics::{
 
 static DEFAULT_CATALOG: OnceLock<Result<Arc<AssetVaultCatalog>, String>> = OnceLock::new();
 
-const ISSUE1242_MIN_RECORDS: usize = 24_000;
-const ISSUE1242_MIN_USABLE_RECORDS: usize = 16_000;
-const ISSUE1242_MIN_DOWNLOAD_RECORDS: usize = 15_000;
-// #1569: functional floor, NOT the canonical snapshot's exact 9218. Every functional
-// guarantee is met at the recovered vault's 8049 extractions -- usable records (16101 >=
-// ISSUE1242_MIN_USABLE_RECORDS), the real editor-composition test
-// (default_editor_world_uses_real_stylized_nature_composition composes a 1M-triangle scene
-// from the required packs, asserted by source_sha256), model=464/surface=801, and the
-// semantic role floors all pass. The extraction raw count is a coarse backstop; pinning it
-// to the exact canonical count forced destructive vault rebuilds (the #1569 incident) for no
-// functional benefit. Lowered to a verified-working floor below the current restore.
-const ISSUE1242_MIN_EXTRACTION_RECORDS: usize = 8_000;
-const ISSUE1242_MIN_SOURCES: usize = 5;
-const ISSUE1242_MIN_DOWNLOAD_BYTES: u64 = 10 * 1024 * 1024 * 1024;
+// #1242 floor constants + progressive residual evaluation live in asset_vault_p0_floors.rs
+// (#1878 editor-boot path).
 
 #[derive(Debug, Clone)]
 pub struct AssetVaultCatalog {
@@ -180,23 +172,8 @@ impl AssetVaultCatalog {
         summary_line(&self.download_source_counts)
     }
 
-    pub fn coverage_summary(&self) -> Result<AssetVaultCoverageSummary, EngineError> {
-        self.validate_issue1242_p0_foundation()?;
-        let semantic_coverage = self.semantic_coverage_summary()?;
-        Ok(AssetVaultCoverageSummary {
-            record_types: self.record_type_summary_line(),
-            asset_types: self.asset_type_summary_line(),
-            licenses: self.license_summary_line(),
-            semantic_role_counts: semantic_coverage.role_counts,
-            semantic_profile_count: semantic_coverage.profile_count,
-            semantic_classified_profile_count: semantic_coverage.classified_profile_count,
-            semantic_unclassified_profile_count: semantic_coverage.unclassified_profile_count,
-            semantic_tag_count: semantic_coverage.tag_count,
-            download_bytes_on_disk: self.bytes_by_record_type("download"),
-            extraction_bytes_on_disk: self.bytes_by_record_type("extraction"),
-            issue1242_p0_status: ISSUE1242_SEMANTIC_STATUS,
-        })
-    }
+    // coverage_summary / coverage_summary_for_editor_boot / issue1242_p0_residual_report
+    // are implemented in asset_vault_p0_floors.rs (#1242 / #1878).
 
     pub fn semantic_index(&self) -> Result<AssetVaultSemanticIndex, EngineError> {
         AssetVaultSemanticIndex::from_records(&self.records)
@@ -258,60 +235,15 @@ impl AssetVaultCatalog {
         selected
     }
 
-    fn validate_issue1242_p0_foundation(&self) -> Result<(), EngineError> {
-        let download_records = self.record_type_count("download");
-        let extraction_records = self.record_type_count("extraction");
-        let usable_records = self.usable_record_count();
-        let download_bytes = self.bytes_by_record_type("download");
-        let source_count = self
-            .records
-            .iter()
-            .map(|record| record.source.as_str())
-            .collect::<BTreeSet<_>>()
-            .len();
-        let missing = [
-            self.records.len() >= ISSUE1242_MIN_RECORDS,
-            usable_records >= ISSUE1242_MIN_USABLE_RECORDS,
-            download_records >= ISSUE1242_MIN_DOWNLOAD_RECORDS,
-            extraction_records >= ISSUE1242_MIN_EXTRACTION_RECORDS,
-            source_count >= ISSUE1242_MIN_SOURCES,
-            download_bytes >= ISSUE1242_MIN_DOWNLOAD_BYTES,
-            self.asset_type_count("model") >= 200,
-            self.asset_type_count("surface") >= 450,
-            self.asset_type_count("material") >= 30,
-            self.asset_type_count("terrain") >= 30,
-            self.license_summary_line() == format!("CC0-1.0={}", self.records.len()),
-        ]
-        .iter()
-        .any(|met| !met);
-        if missing {
-            return asset_vault_error(
-                "issue1242_p0_baseline",
-                format!(
-                    "P0 asset foundation below baseline: records={} usable={} downloads={} extractions={} sources={} download_bytes={} asset_types={} licenses={}",
-                    self.records.len(),
-                    usable_records,
-                    download_records,
-                    extraction_records,
-                    source_count,
-                    download_bytes,
-                    self.asset_type_summary_line(),
-                    self.license_summary_line()
-                ),
-            );
-        }
-        Ok(())
-    }
-
-    fn record_type_summary_line(&self) -> String {
+    pub(super) fn record_type_summary_line(&self) -> String {
         summary_line(&self.counts_by(|record| record.record_type.as_str()))
     }
 
-    fn asset_type_summary_line(&self) -> String {
+    pub(super) fn asset_type_summary_line(&self) -> String {
         summary_line(&self.counts_by(|record| record.asset_type.as_str()))
     }
 
-    fn license_summary_line(&self) -> String {
+    pub(super) fn license_summary_line(&self) -> String {
         summary_line(&self.counts_by(|record| record.license.as_str()))
     }
 
@@ -323,7 +255,7 @@ impl AssetVaultCatalog {
         counts
     }
 
-    fn bytes_by_record_type(&self, record_type: &str) -> u64 {
+    pub(super) fn bytes_by_record_type(&self, record_type: &str) -> u64 {
         self.records
             .iter()
             .filter(|record| record.record_type == record_type)

@@ -66,8 +66,10 @@ pub(super) fn initialize_asset_runtime(
 
     info!("editor shell runtime loading asset vault catalog");
     let asset_vault = AssetVaultCatalog::load_default_cached()?;
-    info!("editor shell runtime summarizing asset vault catalog");
-    let asset_vault_coverage = asset_vault.coverage_summary()?;
+    info!("editor shell runtime summarizing asset vault catalog (#1878 progressive boot path)");
+    // Progressive rematerialization: residual P0 floors are reported loud; full floors
+    // still required for coverage_summary() / full-corpus FSV claims.
+    let asset_vault_coverage = asset_vault.coverage_summary_for_editor_boot()?;
     let asset_entries = build_runtime_asset_entries(&asset_vault)?;
     let selected_asset =
         main_editor_asset_entries::default_model_preview_asset_index(&asset_entries)?;

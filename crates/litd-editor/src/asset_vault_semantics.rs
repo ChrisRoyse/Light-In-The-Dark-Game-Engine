@@ -218,18 +218,24 @@ impl AssetVaultSemanticIndex {
 
     pub fn coverage(&self) -> Result<AssetVaultSemanticCoverage, EngineError> {
         self.validate_issue1242_coverage()?;
+        Ok(self.coverage_snapshot())
+    }
+
+    /// Semantic role counts without enforcing P0 role floors (#1878 progressive boot).
+    /// Full floors remain enforced by [`Self::coverage`] / [`Self::validate_issue1242_coverage`].
+    pub fn coverage_snapshot(&self) -> AssetVaultSemanticCoverage {
         let classified_profile_count = self
             .profiles
             .iter()
             .filter(|profile| !profile.roles.is_empty())
             .count();
-        Ok(AssetVaultSemanticCoverage {
+        AssetVaultSemanticCoverage {
             profile_count: self.profiles.len(),
             classified_profile_count,
             unclassified_profile_count: self.profiles.len() - classified_profile_count,
             tag_count: self.tag_count,
             role_counts: self.role_counts_line(),
-        })
+        }
     }
 
     pub fn role_count(&self, role: &str) -> usize {
