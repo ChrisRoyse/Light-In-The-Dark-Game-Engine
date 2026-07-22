@@ -14,9 +14,23 @@ use calyx_registry::{
 
 use crate::calyx_content::EngineCalyxContentError;
 
+/// How many learned-encoder text lenses actually loaded vs addon-pending stubs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct CpuExplicitPanelLoadStats {
+    pub loaded_learned: usize,
+    pub pending_learned: usize,
+}
+
 pub(crate) fn load_cpu_explicit_panel_state(
     vault_dir: &Path,
 ) -> Result<VaultPanelState, EngineCalyxContentError> {
+    let (state, _stats) = load_cpu_explicit_panel_state_with_stats(vault_dir)?;
+    Ok(state)
+}
+
+pub(crate) fn load_cpu_explicit_panel_state_with_stats(
+    vault_dir: &Path,
+) -> Result<(VaultPanelState, CpuExplicitPanelLoadStats), EngineCalyxContentError> {
     let source = load_vault_panel_state(vault_dir).map_err(|error| {
         measurement_failed(
             "load_panel",
@@ -133,11 +147,17 @@ pub(crate) fn load_cpu_explicit_panel_state(
         ));
     }
 
-    Ok(VaultPanelState {
-        panel,
-        registry,
-        registry_snapshot: Some(snapshot),
-    })
+    Ok((
+        VaultPanelState {
+            panel,
+            registry,
+            registry_snapshot: Some(snapshot),
+        },
+        CpuExplicitPanelLoadStats {
+            loaded_learned,
+            pending_learned,
+        },
+    ))
 }
 
 fn register_cpu_explicit_text_lens(

@@ -22,7 +22,9 @@ use crate::{
     calyx_content_measurement_absent::{
         ADDON_ABSENT_CONTENT_PANEL_LENSES, addon_absent_content_panel_state,
     },
-    calyx_content_measurement_panel::load_cpu_explicit_panel_state,
+    calyx_content_measurement_panel::{
+        load_cpu_explicit_panel_state, load_cpu_explicit_panel_state_with_stats,
+    },
     calyx_paths::{ENGINE_CONTENT_PANEL_VAULT_NAME, resolve_engine_content_panel_vault},
 };
 
@@ -235,16 +237,33 @@ fn load_cpu_explicit_or_addon_absent(
                 format!("addon_force_absent:{}", normalized_path(vault_dir)),
             ));
         }
-        CalyxAiAddonMode::Require => match load_cpu_explicit_panel_state(vault_dir) {
-            Ok(state) => Ok((
-                Arc::new(state),
-                format!("vault_cpu_explicit_required:{}", normalized_path(vault_dir)),
-            )),
-            Err(error) => Err(require_mode_unavailable(format!(
-                "path={} mode=require detail={error}",
-                vault_dir.display()
-            ))),
-        },
+        CalyxAiAddonMode::Require => {
+            match load_cpu_explicit_panel_state_with_stats(vault_dir) {
+                Ok((state, stats)) if stats.loaded_learned == 0 => {
+                    // Panel may load with only pending (unreachable) lenses when ORT/models
+                    // are missing (#1791). Require mode must NOT treat that as AI present.
+                    Err(require_mode_unavailable(format!(
+                        "path={} mode=require loaded_learned=0 pending_learned={} \
+                         (no real AI lenses loaded; set LITD_CALYX_AI_ADDON=absent or install addon)",
+                        vault_dir.display(),
+                        stats.pending_learned
+                    )))
+                }
+                Ok((state, stats)) => Ok((
+                    Arc::new(state),
+                    format!(
+                        "vault_cpu_explicit_required:loaded={}:pending={}:{}",
+                        stats.loaded_learned,
+                        stats.pending_learned,
+                        normalized_path(vault_dir)
+                    ),
+                )),
+                Err(error) => Err(require_mode_unavailable(format!(
+                    "path={} mode=require detail={error}",
+                    vault_dir.display()
+                ))),
+            }
+        }
         CalyxAiAddonMode::Auto => match load_cpu_explicit_panel_state(vault_dir) {
             Ok(state) => Ok((
                 Arc::new(state),
