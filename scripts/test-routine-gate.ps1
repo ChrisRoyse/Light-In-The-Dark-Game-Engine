@@ -29,9 +29,13 @@ $filters = @{
         "calyx_content_measurement",
         "editor_min_spec"
     )
+    # Skip broad `asset_vault` filter: full-corpus fixtures require >=10700 records
+    # (#1878 progressive rematerialization). Keep verify_cache + fail-loud edges.
     "litd-editor" = @(
         "offline_degradation",
-        "asset_vault",
+        "asset_vault::verify_cache",
+        "empty_manifest_fails_loud",
+        "missing_manifest_path_fails_loud",
         "computer_opponent",
         "runtime_datasets"
     )
