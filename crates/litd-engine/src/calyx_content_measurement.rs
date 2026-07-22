@@ -15,6 +15,9 @@ use calyx_assay::DEFAULT_GATE_PANEL_LENSES;
 use calyx_registry::{VaultPanelState, load_vault_panel_state};
 
 use crate::{
+    calyx_ai_addon_gate::{
+        CALYX_AI_ADDON_FORCE_ABSENT, CalyxAiAddonMode, require_mode_unavailable,
+    },
     calyx_content::EngineCalyxContentError,
     calyx_content_measurement_absent::{
         ADDON_ABSENT_CONTENT_PANEL_LENSES, addon_absent_content_panel_state,
@@ -210,35 +213,60 @@ pub(crate) fn measurement_failed(
     }
 }
 
-/// Load the CPU-explicit panel from `vault_dir`, or when the panel is not yet
-/// materialized on this host (empty vault / missing CURRENT — #1890 after D:
-/// migration), degrade LOUDLY to the addon-absent pending panel so authoring
-/// + lowering still succeed as `pending_measurement` (#1791). Corrupt or
-/// partial panels still fail closed.
+/// Load the CPU-explicit panel from `vault_dir`, honouring `LITD_CALYX_AI_ADDON`
+/// (#1790/#1792): force-absent for fast cycles, require for fail-loud full AI,
+/// auto for try-panel-then-pending on unmaterialized vaults (#1791/#1890).
 fn load_cpu_explicit_or_addon_absent(
     vault_dir: &Path,
 ) -> Result<(Arc<VaultPanelState>, String), EngineCalyxContentError> {
-    match load_cpu_explicit_panel_state(vault_dir) {
-        Ok(state) => Ok((
-            Arc::new(state),
-            format!("vault_cpu_explicit:{}", normalized_path(vault_dir)),
-        )),
-        Err(error) if is_unmaterialized_panel_error(&error) => {
-            // Loud diagnostic — not a silent mock: the row is explicitly
-            // pending_measurement and the source label names the path.
+    let mode = CalyxAiAddonMode::from_env()?;
+    match mode {
+        CalyxAiAddonMode::ForceAbsent => {
             eprintln!(
-                "CONTENT_PANEL_UNMATERIALIZED_PENDING path={} detail={error} \
-                 action=using_addon_absent_pending_panel (#1791/#1890)",
-                vault_dir.display()
+                "{CALYX_AI_ADDON_FORCE_ABSENT} path={} mode={} action=using_addon_absent_pending_panel \
+                 (#1790/#1792 fast editor cycle)",
+                vault_dir.display(),
+                mode.as_str()
             );
-            Ok((
+            return Ok((
                 Arc::new(addon_absent_content_panel_state(
                     ADDON_ABSENT_CONTENT_PANEL_LENSES,
                 )),
-                format!("addon_absent_pending:{}", normalized_path(vault_dir)),
-            ))
+                format!("addon_force_absent:{}", normalized_path(vault_dir)),
+            ));
         }
-        Err(error) => Err(error),
+        CalyxAiAddonMode::Require => match load_cpu_explicit_panel_state(vault_dir) {
+            Ok(state) => Ok((
+                Arc::new(state),
+                format!("vault_cpu_explicit_required:{}", normalized_path(vault_dir)),
+            )),
+            Err(error) => Err(require_mode_unavailable(format!(
+                "path={} mode=require detail={error}",
+                vault_dir.display()
+            ))),
+        },
+        CalyxAiAddonMode::Auto => match load_cpu_explicit_panel_state(vault_dir) {
+            Ok(state) => Ok((
+                Arc::new(state),
+                format!("vault_cpu_explicit:{}", normalized_path(vault_dir)),
+            )),
+            Err(error) if is_unmaterialized_panel_error(&error) => {
+                // Loud diagnostic — not a silent mock: the row is explicitly
+                // pending_measurement and the source label names the path.
+                eprintln!(
+                    "CONTENT_PANEL_UNMATERIALIZED_PENDING path={} detail={error} \
+                     action=using_addon_absent_pending_panel (#1791/#1890)",
+                    vault_dir.display()
+                );
+                Ok((
+                    Arc::new(addon_absent_content_panel_state(
+                        ADDON_ABSENT_CONTENT_PANEL_LENSES,
+                    )),
+                    format!("addon_absent_pending:{}", normalized_path(vault_dir)),
+                ))
+            }
+            Err(error) => Err(error),
+        },
     }
 }
 

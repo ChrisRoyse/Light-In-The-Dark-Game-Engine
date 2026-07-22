@@ -24,6 +24,7 @@ pub mod asset_vault_root;
 pub mod audio;
 pub mod calyx_agent_runtime;
 mod calyx_agent_runtime_support;
+pub mod calyx_ai_addon_gate;
 pub mod calyx_asset_intelligence;
 pub mod calyx_asset_pipeline;
 pub mod calyx_backend;

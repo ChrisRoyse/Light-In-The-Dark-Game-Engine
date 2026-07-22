@@ -40,14 +40,10 @@ const SHARE_ID: &str = "issue1788m1";
 const MAX_PACKAGE_BYTES: usize = 24 * 1024 * 1024;
 
 fn is_mesh(record: &AssetVaultRecord) -> bool {
-    matches!(
-        Path::new(&record.relative_path)
-            .extension()
-            .and_then(|e| e.to_str())
-            .map(|e| e.to_ascii_lowercase())
-            .as_deref(),
-        Some("gltf" | "glb" | "fbx" | "obj")
-    )
+    // Unit lower only accepts .mdl / .glb / .gltf (#1788 packaging). .fbx/.obj may
+    // assign in the vault helper but fail at object-editor lower — reject early.
+    let path = record.relative_path.to_ascii_lowercase();
+    path.ends_with(".gltf") || path.ends_with(".glb") || path.ends_with(".mdl")
 }
 
 /// True if `record` binds cleanly as a unit mesh product (kind Mesh + geometry validates). Some

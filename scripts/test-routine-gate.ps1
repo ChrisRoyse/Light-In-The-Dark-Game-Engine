@@ -1,0 +1,68 @@
+# Routine edit-cycle gate: litd-engine + litd-editor lib tests that must finish
+# in <=120s warm (goal: fast agent feedback). Heavy FSV examples stay on-demand.
+# Usage:
+#   pwsh -File scripts/test-routine-gate.ps1
+# Optional: -Package litd-engine | litd-editor | both (default both)
+
+[CmdletBinding()]
+param(
+    [ValidateSet("litd-engine", "litd-editor", "both")]
+    [string]$Package = "both"
+)
+
+Set-StrictMode -Version Latest
+# Cargo writes diagnostics to stderr; do not treat that as a terminating error.
+$ErrorActionPreference = "Continue"
+
+$repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
+Set-Location -LiteralPath $repoRoot
+
+# Fast cycles: force AI addon absent so ORT/panel materialisation is not required.
+$env:LITD_CALYX_AI_ADDON = "absent"
+
+# Cargo test filter is a single substring; run one focused filter per package.
+# Full-package suites and FSV examples stay on-demand for issue close (#800).
+$filters = @{
+    "litd-engine" = @(
+        "game_runtime",
+        "calyx_ai_addon",
+        "calyx_content_measurement",
+        "editor_min_spec"
+    )
+    "litd-editor" = @(
+        "offline_degradation",
+        "asset_vault",
+        "computer_opponent",
+        "runtime_datasets"
+    )
+}
+
+$packages = if ($Package -eq "both") { @("litd-engine", "litd-editor") } else { @($Package) }
+$swTotal = [System.Diagnostics.Stopwatch]::StartNew()
+
+foreach ($pkg in $packages) {
+    foreach ($filter in $filters[$pkg]) {
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        Write-Host "ROUTINE_GATE_START package=$pkg filter=$filter"
+        # cmd avoids PowerShell NativeCommandError on cargo stderr warnings.
+        cmd /c "cargo test -p $pkg --lib -- $filter --test-threads=8"
+        $code = $LASTEXITCODE
+        $sw.Stop()
+        $sec = [math]::Round($sw.Elapsed.TotalSeconds, 2)
+        Write-Host "ROUTINE_GATE_END package=$pkg filter=$filter exit=$code seconds=$sec"
+        if ($code -ne 0) {
+            Write-Error "ROUTINE_GATE_FAILED package=$pkg filter=$filter exit=$code seconds=$sec"
+            exit $code
+        }
+    }
+}
+
+$swTotal.Stop()
+$total = [math]::Round($swTotal.Elapsed.TotalSeconds, 2)
+Write-Host "ROUTINE_GATE_TOTAL seconds=$total packages=$($packages -join ',')"
+if ($total -gt 120) {
+    Write-Host "ROUTINE_GATE_BUDGET_EXCEEDED seconds=$total budget=120"
+    exit 2
+}
+Write-Host "ROUTINE_GATE_BUDGET_OK seconds=$total budget=120"
+exit 0

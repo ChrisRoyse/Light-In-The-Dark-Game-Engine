@@ -95,6 +95,7 @@ when unset — there is deliberately no fallback.
 |---|---|---|---|
 | `CALYX_HOME` | `litd-editor/src/offline_degradation.rs` | Calyx home dir. | built-in default |
 | `LITD_ENGINE_CALYX_CONTENT_PANEL_VAULT` | `litd-engine/src/calyx_paths.rs` | Vault path for the engine Calyx content-measurement panel. | built-in default |
+| `LITD_CALYX_AI_ADDON` | `litd-engine/src/calyx_ai_addon_gate.rs` | Controls heavy embedder/encoder/ORT content measurement for editor/dev cycles (#1790/#1792). `auto` (default): try CPU-explicit panel, unmaterialized vault → pending (#1791/#1890). `0`/`off`/`absent`: force addon-absent pending panel (fast cycles, no ORT). `1`/`on`/`require`: fail loud with `LITD_CALYX_AI_ADDON_REQUIRED_UNAVAILABLE` if panel/CURRENT/lenses unavailable (no silent pending). | `auto` |
 | `ORT_DYLIB_PATH` | Calyx (ORT `load-dynamic`) | Absolute path to a compatible ONNX Runtime dynamic library. **Required** to load the CPU-explicit lens the editor test gate needs (#1493). | none — fails loud (`CALYX_LENS_UNREACHABLE`) if the lens is loaded without it |
 | `CALYX_ORT_CAPI` | Calyx | Directory of the ONNX Runtime C API (alternative to `ORT_DYLIB_PATH`). | none |
 
