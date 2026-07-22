@@ -409,13 +409,23 @@ fn cpu_explicit_text_candidate(slot: &Slot) -> bool {
         && !slot.excluded_from_dedup
 }
 
-/// True when a lens-load failure is the addon-absent signature (ORT unreachable),
-/// not a genuine corruption/regression. The load helpers embed `error.code` in the
-/// reason string, so we match the stable `CALYX_LENS_UNREACHABLE` code (#1791).
+/// True when a lens-load failure is the addon-absent signature (ORT unreachable
+/// or missing on-disk weights/embeddings), not a genuine corruption/regression.
+/// The load helpers embed `error.code` in the reason string (#1791/#1890).
 fn is_lens_unreachable(error: &EngineCalyxContentError) -> bool {
     match error {
         EngineCalyxContentError::Measurement { reason, .. } => {
-            reason.contains("CALYX_LENS_UNREACHABLE")
+            if reason.contains("CALYX_LENS_UNREACHABLE") {
+                return true;
+            }
+            // Static-lookup / ONNX config points at files the AI addon never
+            // installed: treat as pending_measurement, not hard authoring fail.
+            let missing_asset = reason.contains("is not a file")
+                || reason.contains("not found")
+                || reason.contains("No such file")
+                || reason.contains("os error 2")
+                || reason.contains("The system cannot find");
+            reason.contains("CALYX_LENS_CONFIG_INVALID") && missing_asset
         }
         _ => false,
     }
