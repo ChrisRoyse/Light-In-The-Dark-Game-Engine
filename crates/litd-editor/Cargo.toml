@@ -1004,6 +1004,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue1788_m1_full_roster_ship_fsv"
+path = "examples/issue1788_m1_full_roster_ship_fsv/main.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue1878_progressive_vault_fsv"
 path = "examples/issue1878_progressive_vault_fsv.rs"
 required-features = ["fsv"]
