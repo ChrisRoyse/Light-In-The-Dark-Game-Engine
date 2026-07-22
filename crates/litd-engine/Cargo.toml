@@ -534,6 +534,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue836_851_players_groups_fsv"
+path = "examples/issue836_851_players_groups_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "issue859_agent_ward_envelope_fsv"
 path = "examples/issue859_agent_ward_envelope_fsv.rs"
 required-features = ["fsv"]
