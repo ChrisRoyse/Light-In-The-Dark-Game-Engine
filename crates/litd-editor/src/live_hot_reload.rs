@@ -76,6 +76,18 @@ pub enum LiveHotReloadPatch {
         object_id: String,
         material_id: String,
     },
+    /// #902: live dialogue line text (property on a Dialogue object).
+    DialogueLine {
+        patch_id: String,
+        object_id: String,
+        line: String,
+    },
+    /// #902: live cinematic subtitle text on an authored timeline.
+    CinematicSubtitle {
+        patch_id: String,
+        timeline_id: String,
+        text: String,
+    },
     StructuralAddUnit {
         patch_id: String,
         object_id: String,

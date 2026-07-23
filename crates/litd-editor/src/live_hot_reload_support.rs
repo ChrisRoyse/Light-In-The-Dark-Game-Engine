@@ -87,6 +87,42 @@ pub(super) fn apply_patch_to_document(
                 .properties
                 .insert("faction".to_string(), material_id.clone());
         }
+        LiveHotReloadPatch::DialogueLine {
+            object_id, line, ..
+        } => {
+            let object = next.objects.get_mut(object_id).ok_or_else(|| {
+                live_hot_reload_error("patch.dialogue.object", format!("missing {object_id}"))
+            })?;
+            if object.kind != "Dialogue" {
+                return invalid_live_hot_reload(
+                    "patch.dialogue.kind",
+                    "dialogue line patch target must be a Dialogue object",
+                );
+            }
+            object
+                .properties
+                .insert("dialogue.line".to_string(), line.clone());
+        }
+        LiveHotReloadPatch::CinematicSubtitle {
+            timeline_id, text, ..
+        } => {
+            let timeline = next
+                .cinematic_timelines
+                .get_mut(timeline_id)
+                .ok_or_else(|| {
+                    live_hot_reload_error(
+                        "patch.cinematic.timeline",
+                        format!("missing timeline {timeline_id}"),
+                    )
+                })?;
+            if let Some(subtitle) = timeline.subtitles.first_mut() {
+                subtitle.text = text.clone();
+            } else {
+                timeline
+                    .properties
+                    .insert("subtitle.text".to_string(), text.clone());
+            }
+        }
         LiveHotReloadPatch::StructuralAddUnit {
             object_id,
             parent_id,
@@ -150,6 +186,28 @@ pub(super) fn patch_reflected(
                 .map(|instance| instance.render_instance.material_id.as_str())
                 == Some(material_id.as_str())
         }
+        LiveHotReloadPatch::DialogueLine {
+            object_id, line, ..
+        } => {
+            document
+                .objects
+                .get(object_id)
+                .and_then(|object| object.properties.get("dialogue.line"))
+                == Some(line)
+        }
+        LiveHotReloadPatch::CinematicSubtitle {
+            timeline_id, text, ..
+        } => document
+            .cinematic_timelines
+            .get(timeline_id)
+            .map(|timeline| {
+                timeline
+                    .subtitles
+                    .first()
+                    .map(|s| s.text.as_str() == text.as_str())
+                    .unwrap_or_else(|| timeline.properties.get("subtitle.text") == Some(text))
+            })
+            .unwrap_or(false),
         LiveHotReloadPatch::StructuralAddUnit { .. } => false,
     })
 }

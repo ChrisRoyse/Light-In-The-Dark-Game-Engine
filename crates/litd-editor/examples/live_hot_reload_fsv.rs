@@ -4,7 +4,8 @@ use std::fs;
 use litd_editor::{
     asset_products::assign_vault_model_to_unit,
     asset_vault::AssetVaultCatalog,
-    history::{EditorDocument, EditorObject},
+    cinematic_authoring::EditorCinematicTimeline,
+    history::{EditorDocument, EditorNamedCamera, EditorObject},
     live_hot_reload::{
         LiveHotReloadLedger, LiveHotReloadPatch, LiveHotReloadRequest,
         build_live_hot_reload_ledger, parse_live_hot_reload_ledger, read_live_hot_reload_ledger,
@@ -14,6 +15,7 @@ use litd_editor::{
 };
 use litd_engine::{
     EngineError,
+    cinematic_timeline::CinematicSubtitle,
     math::{FixedVec3, Transform, Vec3},
 };
 use serde_json::json;
@@ -54,18 +56,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .into());
     }
-    // Prove materials + abilities (trigger flags) are first-class SafeLivePatch kinds (#902).
+    // #902: unit + material + abilities/triggers + dialogue + cinematic.
     let kinds: Vec<String> = parsed.steps.iter().map(|s| s.patch_id.clone()).collect();
     let has_material = kinds.iter().any(|k| k.contains("material"));
     let has_trigger = kinds.iter().any(|k| k.contains("trigger"));
     let has_unit_stat = kinds
         .iter()
         .any(|k| k.contains("hp") && !k.contains("rapid"));
-    if !has_material || !has_trigger || !has_unit_stat {
-        return Err(format!("safe_patches must cover unit+material+trigger; got {kinds:?}").into());
+    let has_dialogue = kinds.iter().any(|k| k.contains("dialogue"));
+    let has_cinematic = kinds.iter().any(|k| k.contains("cinematic"));
+    if !has_material || !has_trigger || !has_unit_stat || !has_dialogue || !has_cinematic {
+        return Err(format!(
+            "safe_patches must cover unit+material+trigger+dialogue+cinematic; got {kinds:?}"
+        )
+        .into());
     }
     println!(
-        "happy_path after_aster seq={} graph_rows={} ledger_sha={} aster_only=true applied={} generation={} runtime_hash={} position={:?} material={} trigger={}",
+        "happy_path after_aster seq={} graph_rows={} ledger_sha={} aster_only=true applied={} generation={} runtime_hash={} position={:?} material={} trigger={} dialogue={} cinematic={}",
         aster.seq,
         aster.graph_rows,
         aster.sha256,
@@ -74,7 +81,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         parsed.readback.final_runtime_state_hash,
         parsed.final_runtime.player_position,
         has_material,
-        has_trigger
+        has_trigger,
+        has_dialogue,
+        has_cinematic
     );
 
     let edge_structural = edge_structural(&document)?;
@@ -222,6 +231,16 @@ fn safe_patches() -> Vec<LiveHotReloadPatch> {
             trigger_id: "ember_gate_open".to_string(),
             enabled: true,
         },
+        LiveHotReloadPatch::DialogueLine {
+            patch_id: "patch-dialogue".to_string(),
+            object_id: "dialogue.intro".to_string(),
+            line: "Hold the ridge — live-preview.".to_string(),
+        },
+        LiveHotReloadPatch::CinematicSubtitle {
+            patch_id: "patch-cinematic".to_string(),
+            timeline_id: "cine.intro".to_string(),
+            text: "Ashen dawn — live.".to_string(),
+        },
     ]
 }
 
@@ -262,6 +281,30 @@ fn fixture_document() -> Result<EditorDocument, EngineError> {
             Transform::from_translation(Vec3::new(3.0, 0.0, -6.0)),
         )
         .with_property("faction", "Dawnward"),
+    )?;
+    document.upsert_object(
+        EditorObject::new(
+            "dialogue.intro",
+            "Dialogue",
+            Some("world".to_string()),
+            Transform::IDENTITY,
+        )
+        .with_property("dialogue.line", "Hold the ridge."),
+    )?;
+    document.upsert_named_camera(EditorNamedCamera::top_down(
+        "camera.establishing",
+        "Establishing",
+        Vec3::new(2.0, 0.0, 2.0),
+    ))?;
+    document.upsert_cinematic_timeline(
+        EditorCinematicTimeline::new("cine.intro", "Intro Cutscene", 8.0)
+            .with_camera_key(0.0, "camera.establishing")
+            .with_camera_key(8.0, "camera.establishing")
+            .with_subtitle(CinematicSubtitle {
+                start_seconds: 1.0,
+                duration_seconds: 3.0,
+                text: "Ashen dawn.".to_string(),
+            }),
     )?;
     let record = AssetVaultCatalog::load_default_cached()
         .map_err(|error| EngineError::UiRenderInvalidConfig {
