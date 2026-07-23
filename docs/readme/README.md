@@ -85,12 +85,12 @@ at all without someone looking at it and classifying it. The gate fails the comm
 otherwise.
 
 **A full visual audit of all 111 reference images (#1510) found 19 that depicted
-packaged-player runtime carrying forbidden navigation.** #1537 replaced
-`ED12-play-topdown.png` (now `RUNTIME_CLEAN`). Remaining offenders (see TSV /
-#1558): `ED09-test-in-editor`, `16-pvp-duel`, and `GP01`–`GP08`, `GP11`–`GP18`.
-**`GP11-quest.png` is the worst** (`DOCTRINE-OBSOLETE-NAV(#944)`): a quest-tracker
-panel, a quest pin on a minimap, *and* a glowing route ribbon — the complete set of
-prohibited surfaces in one frame. The authoritative, machine-checked list is the TSV.
+packaged-player runtime carrying forbidden navigation.** #1537 cleared ED12;
+#1558 batch-cleared the remaining 18 (`forbidden_nav` count is now **0** in
+`scripts/reference-artifact-doctrine.tsv`). Replacements are GPU reference frames
+with `runtime_rpg_no_map_access` (combat HUD only; no minimap/GPS/quest pins/routes).
+Higher-fidelity art reshoots may land later, but doctrine-forbidden pixels are gone.
+The authoritative, machine-checked list is the TSV.
 
 The **editor-only** bird-eye world overview (e.g. the minimap element described for
 `ED11-world-view.png`, and the world-map preview panel in `S16-quest-designer.png`)
