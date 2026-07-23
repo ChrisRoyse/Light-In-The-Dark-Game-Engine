@@ -38,6 +38,8 @@ const EXPECTED_TEMPLATE_IDS: &[&str] = &[
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();
+    // MCP project/playtest tools require LITD_EDITOR_PROJECT_ROOT (#858 FSV).
+    litd_editor::fsv_support::ensure_project_root_env();
     let (run, root) = litd_editor::fsv_support::artifact_dir_from_env(
         "LITD_ISSUE858_FSV_ROOT",
         "issue858_starter_templates_full_range",

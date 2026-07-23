@@ -111,7 +111,12 @@ impl AssetVaultCatalog {
             extraction_records,
             ISSUE1242_MIN_EXTRACTION_RECORDS,
         );
-        push_floor(&mut residual, "sources", source_count, ISSUE1242_MIN_SOURCES);
+        push_floor(
+            &mut residual,
+            "sources",
+            source_count,
+            ISSUE1242_MIN_SOURCES,
+        );
         if download_bytes < ISSUE1242_MIN_DOWNLOAD_BYTES {
             residual.push(format!(
                 "download_bytes:{download_bytes}<{ISSUE1242_MIN_DOWNLOAD_BYTES}"

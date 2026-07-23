@@ -41,7 +41,7 @@ mod packaged;
 #[path = "../issue1788_m1_2v2_fsv/ridgefork.rs"]
 mod ridgefork;
 
-use factions::{EMBERHOLD, VEILSPUN, UNITS_PER_FACTION, STRUCTURES_PER_FACTION};
+use factions::{EMBERHOLD, STRUCTURES_PER_FACTION, UNITS_PER_FACTION, VEILSPUN};
 use packaged::read_packaged_catalog;
 
 const MAX_BYTES: usize = 24 * 1024 * 1024;
@@ -156,13 +156,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &unit_art,
         &struct_art,
     )?;
-    let veil2 = factions::author_faction(
-        &mut ridge_doc,
-        &VEILSPUN,
-        &mut raw2,
-        &unit_art,
-        &struct_art,
-    )?;
+    let veil2 =
+        factions::author_faction(&mut ridge_doc, &VEILSPUN, &mut raw2, &unit_art, &struct_art)?;
     ridgefork::author_runtime_and_map(&mut ridge_doc, &unit_art, &struct_art)?;
     ridgefork::author_ai_profile(
         &mut ridge_doc,
@@ -257,10 +252,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ],
     });
     let manifest_path = run.run_dir().join("m1-ship-manifest.json");
-    std::fs::write(
-        &manifest_path,
-        serde_json::to_vec_pretty(&ship_manifest)?,
-    )?;
+    std::fs::write(&manifest_path, serde_json::to_vec_pretty(&ship_manifest)?)?;
     let manifest_bytes = std::fs::read(&manifest_path)?;
     let manifest_sha = sha256_hex(&manifest_bytes);
     let reloaded: serde_json::Value = serde_json::from_slice(&manifest_bytes)?;
@@ -274,22 +266,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Edge: corrupt 1v1 package rejected by litd-game
     let corrupt_path = run.run_dir().join("litd-m1-skirmish-corrupt.litdgame.json");
-    let mut corrupt_val: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(&path_1v1)?)?;
+    let mut corrupt_val: serde_json::Value = serde_json::from_slice(&std::fs::read(&path_1v1)?)?;
     if let Some(fp) = corrupt_val.get_mut("manifest_fingerprint") {
         *fp = json!("deadbeef_corrupt_fingerprint");
     }
-    std::fs::write(
-        &corrupt_path,
-        serde_json::to_vec_pretty(&corrupt_val)?,
-    )?;
+    std::fs::write(&corrupt_path, serde_json::to_vec_pretty(&corrupt_val)?)?;
     let corrupt_rejected = load_runtime_locked_package(&corrupt_path, "litd-game-cli").is_err();
 
     // Edge: 1v1 load fingerprint stable on re-read
     let bytes_a = std::fs::read(&path_1v1)?;
     let bytes_b = std::fs::read(&path_1v1)?;
-    let reread_stable = sha256_hex(&bytes_a) == sha256_hex(&bytes_b)
-        && sha256_hex(&bytes_a) == wb_1v1.sha256;
+    let reread_stable =
+        sha256_hex(&bytes_a) == sha256_hex(&bytes_b) && sha256_hex(&bytes_a) == wb_1v1.sha256;
 
     // Edge: full lower of ashford has 2 AI profiles authored
     let full_ai = lower_runtime_datasets(&ashford_doc)?.ai_profiles.len();
@@ -371,7 +359,13 @@ fn author_campaign(
     );
     campaign.entry_chapter_id = "m1".to_string();
     for (id, order, title, map_ref, unlock) in [
-        ("m1", 0u32, "The Watch That Held", "map_watch", &[] as &[&str]),
+        (
+            "m1",
+            0u32,
+            "The Watch That Held",
+            "map_watch",
+            &[] as &[&str],
+        ),
         ("m2", 1, "Stone Answers Shadow", "map_stone", &["m1"]),
         (
             "m3",

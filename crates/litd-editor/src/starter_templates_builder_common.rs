@@ -28,7 +28,10 @@ use crate::{
     },
 };
 
-const MODEL_PATH: &str = "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx";
+/// Canonical starter unit mesh: Drive-backed Quaternius animatedmech Stan glTF.
+/// Must exist as a download record in the local-asset-vault (fixture for #1543/#858).
+/// Never point at packs not rematerialized on this host (e.g. medievaldungeon).
+const MODEL_PATH: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 
 pub(super) fn finish(
     kind: StarterTemplateKind,
@@ -124,7 +127,15 @@ pub(super) fn assign_models(document: &mut EditorDocument) -> Result<(), EngineE
         .find(|record| record.relative_path == MODEL_PATH)
         .cloned()
         .ok_or_else(|| {
-            starter_error::<()>("asset_vault", "missing starter mesh record").unwrap_err()
+            starter_error::<()>(
+                "asset_vault",
+                format!(
+                    "missing starter mesh record relative_path={MODEL_PATH}; \
+                     rematerialize Quaternius animatedmech via scripts/assets/intake_cc0_assets.py \
+                     --source quaternius --quaternius-pack-slug animatedmech"
+                ),
+            )
+            .unwrap_err()
         })?;
     let unit_ids = document
         .objects
