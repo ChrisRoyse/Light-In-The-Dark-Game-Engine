@@ -1,6 +1,5 @@
 use super::geometry::AssetPlacement;
 
-pub(super) const MEDIEVAL_VILLAGE_ASSET_ID: &str = "medievalvillagemegakit";
 pub(super) const MEDIEVAL_VILLAGE_GLTF_ROOT: &str = "extracted/quaternius/manual-game-kit/medievalvillagemegakit/Medieval_Village_MegaKit_Standard/Medieval_Village_MegaKit_Standard/glTF";
 
 #[derive(Debug, Clone, Copy)]

@@ -25,6 +25,8 @@ mod citadel;
 mod citadel_detail;
 #[path = "asset_scene_composition_depth_clusters.rs"]
 mod depth_clusters;
+#[path = "asset_scene_composition_doodads.rs"]
+mod doodads;
 #[path = "asset_scene_composition_dressing.rs"]
 mod dressing;
 #[path = "asset_scene_composition_foliage.rs"]
@@ -47,6 +49,8 @@ mod obj;
 mod placements;
 #[path = "asset_scene_composition_polyhaven.rs"]
 mod polyhaven;
+#[path = "asset_scene_composition_progressive.rs"]
+mod progressive;
 #[path = "asset_scene_composition_selection.rs"]
 mod selection;
 #[path = "asset_scene_composition_silhouette.rs"]
@@ -66,23 +70,18 @@ mod view_overlays;
 #[path = "asset_scene_composition_village.rs"]
 mod village;
 
-use architecture::{CASTLE_KIT_ASSET_ID, CASTLE_KIT_GLB_ROOT, architecture_placements};
-use build_helpers::{mark_build_layer, stylized_asset_tint};
-use citadel::{MODULAR_DUNGEON_GLB_ROOT, MODULAR_DUNGEON_KIT_ASSET_ID, citadel_placements};
+use build_helpers::mark_build_layer;
 use citadel_detail::add_citadel_gothic_detail;
-use depth_clusters::depth_cluster_placements;
-use dressing::dressing_placements;
+use doodads::append_composition_doodad_packs;
 use foliage::{add_foliage_layer, foliage_buffers};
-use geometry::{CompositionBuild, CompositionStats, append_asset_tinted, bounds};
-use gothic::gothic_placements;
-use kenney::{TOWER_DEFENSE_GLB_ROOT, TOWER_DEFENSE_KIT_ASSET_ID, kenney_skyline_placements};
+use geometry::{CompositionBuild, CompositionStats, bounds};
 use light_layers::{add_fog_effect_layers, add_light_pool_layers};
 use map::composition_map_report;
-use obj::append_obj_asset_tinted;
-use placements::asset_placements;
-use polyhaven::polyhaven_placements;
+use progressive::resolve_composition_packs;
 use selection::add_selection_halo_layer;
 use silhouette::add_floating_cliff_silhouette;
+// Parent imports: child modules access via `use super::invalid_composition` etc.
+#[allow(unused_imports)]
 use sources::{extracted_record, invalid_composition, manifest_file_record, source_archive_record};
 use surface_layers::add_surface_decal_layers;
 use terrain::{add_island_terrain, add_path, add_selection_ring};
@@ -93,14 +92,11 @@ use view_overlays::{
     add_info_display_layer, add_naval_pathing_overlay, add_regions_layer, add_units_layer,
     add_water_layer,
 };
-use village::{MEDIEVAL_VILLAGE_ASSET_ID, MEDIEVAL_VILLAGE_GLTF_ROOT, village_placements};
 
 const SCENE_NAME: &str = "vault_composition.stylized_nature_ed11_v1";
 const SCENE_ID: &str = "litd.asset.composition.stylized_nature_ed11_v1";
-const STYLIZED_ASSET_ID: &str = "stylizednaturemegakit";
 const STYLIZED_ROOT: &str =
     "extracted/quaternius/manual-game-kit/stylizednaturemegakit/Stylized_Nature_MegaKit_Standard";
-const STYLIZED_GLTF_ROOT: &str = "extracted/quaternius/manual-game-kit/stylizednaturemegakit/Stylized_Nature_MegaKit_Standard/glTF";
 const PROCEDURAL_MATERIAL_COUNT: usize = 16;
 const PROCEDURAL_TEXTURE_COUNT: usize = 3;
 
@@ -118,30 +114,27 @@ pub(super) fn load_composed_editor_world_asset_scene_with_foliage_brush_path(
         let brush_state = load_foliage_brush_state(path)?;
         foliage_config = apply_foliage_brush_state(foliage_config, &brush_state)?;
     }
-    let archive_record = source_archive_record(&catalog, STYLIZED_ASSET_ID)?;
-    let castle_archive_record = source_archive_record(&catalog, CASTLE_KIT_ASSET_ID)?;
-    let dungeon_archive_record = source_archive_record(&catalog, MODULAR_DUNGEON_KIT_ASSET_ID)?;
-    let village_archive_record = source_archive_record(&catalog, MEDIEVAL_VILLAGE_ASSET_ID)?;
-    let tower_defense_archive_record = source_archive_record(&catalog, TOWER_DEFENSE_KIT_ASSET_ID)?;
+    // #1878: kenney core required; manual Quaternius megakits optional with residual.
+    let packs = resolve_composition_packs(&catalog)?;
     let mut build = CompositionBuild::default();
     let mut stats = CompositionStats::default();
     let mut texture_atlas = TextureAtlasBuilder::new();
 
+    if let Some(archive) = packs.stylized {
+        stats.source_paths.insert(archive.relative_path.clone());
+    }
     stats
         .source_paths
-        .insert(archive_record.relative_path.clone());
+        .insert(packs.castle.relative_path.clone());
     stats
         .source_paths
-        .insert(castle_archive_record.relative_path.clone());
+        .insert(packs.modular_dungeon.relative_path.clone());
+    if let Some(village) = packs.village {
+        stats.source_paths.insert(village.relative_path.clone());
+    }
     stats
         .source_paths
-        .insert(dungeon_archive_record.relative_path.clone());
-    stats
-        .source_paths
-        .insert(village_archive_record.relative_path.clone());
-    stats
-        .source_paths
-        .insert(tower_defense_archive_record.relative_path.clone());
+        .insert(packs.tower_defense.relative_path.clone());
 
     mark_build_layer(
         &mut build,
@@ -243,165 +236,7 @@ pub(super) fn load_composed_editor_world_asset_scene_with_foliage_brush_path(
     )?;
 
     let doodads_start = build.index_cursor();
-    for placement in asset_placements() {
-        let relative_path = format!("{STYLIZED_GLTF_ROOT}/{}", placement.file_name);
-        let record = extracted_record(&catalog, &relative_path)?;
-        let import = append_asset_tinted(
-            record,
-            *placement,
-            stylized_asset_tint(placement.file_name),
-            &mut build,
-            &mut texture_atlas,
-        )?;
-        stats.source_paths.insert(record.relative_path.clone());
-        stats.source_paths.extend(import.source_paths);
-        stats.material_count += import.material_count;
-        stats.texture_count += import.texture_count;
-        stats.image_count += import.image_count;
-        stats.degenerate_triangle_count += import.degenerate_triangle_count;
-    }
-    for placement in architecture_placements() {
-        let relative_path = format!("{CASTLE_KIT_GLB_ROOT}/{}", placement.file_name);
-        let record = extracted_record(&catalog, &relative_path)?;
-        let import = append_asset_tinted(
-            record,
-            placement.asset_placement(),
-            [0.34, 0.38, 0.46, 0.0],
-            &mut build,
-            &mut texture_atlas,
-        )?;
-        stats.source_paths.insert(record.relative_path.clone());
-        stats.source_paths.extend(import.source_paths);
-        stats.material_count += import.material_count;
-        stats.texture_count += import.texture_count;
-        stats.image_count += import.image_count;
-        stats.degenerate_triangle_count += import.degenerate_triangle_count;
-    }
-
-    for placement in citadel_placements() {
-        let relative_path = format!("{MODULAR_DUNGEON_GLB_ROOT}/{}", placement.file_name);
-        let record = extracted_record(&catalog, &relative_path)?;
-        let import = append_asset_tinted(
-            record,
-            placement.asset_placement(),
-            [0.30, 0.33, 0.40, 0.0],
-            &mut build,
-            &mut texture_atlas,
-        )?;
-        stats.source_paths.insert(record.relative_path.clone());
-        stats.source_paths.extend(import.source_paths);
-        stats.material_count += import.material_count;
-        stats.texture_count += import.texture_count;
-        stats.image_count += import.image_count;
-        stats.degenerate_triangle_count += import.degenerate_triangle_count;
-    }
-
-    for placement in village_placements() {
-        let relative_path = format!("{MEDIEVAL_VILLAGE_GLTF_ROOT}/{}", placement.file_name);
-        let record = extracted_record(&catalog, &relative_path)?;
-        let import = append_asset_tinted(
-            record,
-            placement.asset_placement(),
-            placement.color_tint,
-            &mut build,
-            &mut texture_atlas,
-        )?;
-        stats.source_paths.insert(record.relative_path.clone());
-        stats.source_paths.extend(import.source_paths);
-        stats.material_count += import.material_count;
-        stats.texture_count += import.texture_count;
-        stats.image_count += import.image_count;
-        stats.degenerate_triangle_count += import.degenerate_triangle_count;
-    }
-
-    for placement in kenney_skyline_placements() {
-        let relative_path = format!("{TOWER_DEFENSE_GLB_ROOT}/{}", placement.file_name);
-        let record = manifest_file_record(&catalog, &relative_path)?;
-        let import = append_asset_tinted(
-            record,
-            placement.asset_placement(),
-            placement.color_tint,
-            &mut build,
-            &mut texture_atlas,
-        )?;
-        stats.source_paths.insert(record.relative_path.clone());
-        stats.source_paths.extend(import.source_paths);
-        stats.material_count += import.material_count;
-        stats.texture_count += import.texture_count;
-        stats.image_count += import.image_count;
-        stats.degenerate_triangle_count += import.degenerate_triangle_count;
-    }
-
-    for placement in gothic_placements() {
-        let mtl_relative_path = placement.mtl_relative_path();
-        let record = manifest_file_record(&catalog, placement.relative_path)?;
-        let mtl_record = manifest_file_record(&catalog, &mtl_relative_path)?;
-        let import = append_obj_asset_tinted(
-            record,
-            mtl_record,
-            placement.asset_placement(),
-            placement.color_tint,
-            &mut build,
-        )?;
-        stats.source_paths.insert(record.relative_path.clone());
-        stats.source_paths.insert(mtl_record.relative_path.clone());
-        stats.source_paths.extend(import.source_paths);
-        stats.material_count += import.material_count;
-        stats.texture_count += import.texture_count;
-        stats.image_count += import.image_count;
-        stats.degenerate_triangle_count += import.degenerate_triangle_count;
-    }
-
-    for placement in polyhaven_placements() {
-        let record = manifest_file_record(&catalog, placement.relative_path)?;
-        let import = append_asset_tinted(
-            record,
-            placement.asset_placement(),
-            placement.color_tint,
-            &mut build,
-            &mut texture_atlas,
-        )?;
-        stats.source_paths.insert(record.relative_path.clone());
-        stats.source_paths.extend(import.source_paths);
-        stats.material_count += import.material_count;
-        stats.texture_count += import.texture_count;
-        stats.image_count += import.image_count;
-        stats.degenerate_triangle_count += import.degenerate_triangle_count;
-    }
-
-    for placement in depth_cluster_placements() {
-        let record = manifest_file_record(&catalog, placement.relative_path)?;
-        let import = append_asset_tinted(
-            record,
-            placement.asset_placement(),
-            placement.color_tint,
-            &mut build,
-            &mut texture_atlas,
-        )?;
-        stats.source_paths.insert(record.relative_path.clone());
-        stats.source_paths.extend(import.source_paths);
-        stats.material_count += import.material_count;
-        stats.texture_count += import.texture_count;
-        stats.image_count += import.image_count;
-        stats.degenerate_triangle_count += import.degenerate_triangle_count;
-    }
-
-    for placement in dressing_placements() {
-        let record = manifest_file_record(&catalog, placement.relative_path)?;
-        let import = append_asset_tinted(
-            record,
-            placement.asset_placement(),
-            placement.color_tint,
-            &mut build,
-            &mut texture_atlas,
-        )?;
-        stats.source_paths.insert(record.relative_path.clone());
-        stats.source_paths.extend(import.source_paths);
-        stats.material_count += import.material_count;
-        stats.texture_count += import.texture_count;
-        stats.image_count += import.image_count;
-        stats.degenerate_triangle_count += import.degenerate_triangle_count;
-    }
+    append_composition_doodad_packs(&catalog, &packs, &mut build, &mut stats, &mut texture_atlas)?;
     build.mark_layer(EditorWorldSceneLayerKind::Doodads, doodads_start)?;
 
     if stats.degenerate_triangle_count > 0 {
@@ -443,11 +278,31 @@ pub(super) fn load_composed_editor_world_asset_scene_with_foliage_brush_path(
     );
     let foliage_buffers = foliage_buffers(std::mem::take(&mut build.foliage_instances))?;
 
+    let (source_path, source_sha256, scene_name, scene_id) = if packs.progressive {
+        (
+            packs.castle.relative_path.as_str(),
+            packs.castle.sha256.clone(),
+            "vault_composition.progressive_kenney_core_v1",
+            "litd.asset.composition.progressive_kenney_core_v1",
+        )
+    } else {
+        (
+            STYLIZED_ROOT,
+            packs
+                .stylized
+                .expect("full composition requires stylized archive")
+                .sha256
+                .clone(),
+            SCENE_NAME,
+            SCENE_ID,
+        )
+    };
+
     let scene =
         EditorWorldSceneBuffers::new_with_layers_and_foliage(EditorWorldSceneBuffersFullArgs {
-            scene_name: SCENE_NAME,
-            source_id: SCENE_ID,
-            source_path: STYLIZED_ROOT,
+            scene_name,
+            source_id: scene_id,
+            source_path,
             dependency_count: stats.source_paths.len() as u32,
             material_count: (stats.material_count + PROCEDURAL_MATERIAL_COUNT) as u32,
             texture_count: (stats.texture_count + PROCEDURAL_TEXTURE_COUNT) as u32,
@@ -464,9 +319,9 @@ pub(super) fn load_composed_editor_world_asset_scene_with_foliage_brush_path(
 
     Ok(LoadedEditorAssetScene {
         report: EditorAssetSceneReport {
-            product_id: SCENE_ID.to_string(),
-            source_relative_path: STYLIZED_ROOT.to_string(),
-            source_sha256: archive_record.sha256.clone(),
+            product_id: scene_id.to_string(),
+            source_relative_path: source_path.to_string(),
+            source_sha256,
             dependency_count: stats.source_paths.len(),
             material_count: stats.material_count + PROCEDURAL_MATERIAL_COUNT,
             texture_count: stats.texture_count + PROCEDURAL_TEXTURE_COUNT,
