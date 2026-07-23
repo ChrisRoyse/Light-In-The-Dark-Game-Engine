@@ -1,11 +1,18 @@
 use std::path::PathBuf;
 
-use calyx_core::{Asymmetry, LensId, Placement, QuantPolicy, SlotId, SlotKey, SlotResource};
+use calyx_core::{
+    Asymmetry, LensId, Modality, Placement, QuantPolicy, Slot, SlotId, SlotKey, SlotResource,
+    SlotShape, SlotState,
+};
 use calyx_registry::{
-    CapabilitySignalKind, FastembedBgem3Output, NormPolicy, signal_kind_from_spec,
+    CapabilitySignalKind, FastembedBgem3Output, LensRuntime, LensSpec, NormPolicy,
+    signal_kind_from_spec,
 };
 
-use super::*;
+use super::register::{
+    CpuExplicitTextRuntime, cpu_explicit_text_candidate, cpu_explicit_text_runtime,
+    lens_runtime_label,
+};
 
 #[test]
 fn cpu_explicit_text_runtime_accepts_sparse_and_colbert_a37_families() {
