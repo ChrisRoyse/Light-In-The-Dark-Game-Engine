@@ -41,6 +41,7 @@ pub mod fsv_support;
 #[cfg(test)]
 mod asset_vault_fixture;
 // Test-only canonical scratch-dir helper shared across the editor test suite (#1520).
+pub mod first_launch_coach;
 pub mod gltf_asset_import;
 pub mod gltf_validation;
 pub mod history;

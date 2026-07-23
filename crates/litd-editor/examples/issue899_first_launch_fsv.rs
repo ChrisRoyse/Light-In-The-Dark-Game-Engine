@@ -14,6 +14,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use litd_editor::first_launch_coach::{FIRST_LAUNCH_BUDGET_MS, FirstLaunchCoachSession};
 use litd_editor::history::EditorRegion;
 use litd_editor::mcp_template_tools::{
     CLONE_TEMPLATE_TOOL, LIST_TEMPLATES_TOOL, call_mcp_template_tool, read_document,
@@ -122,18 +123,74 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         sim.terminal_result, sim.final_tick
     );
 
+    // Guided wizard chrome: coach session binds real tip targets on the clone document.
+    let t0 = 1_700_000_000_000u64;
+    let coach_path = root.join("first-launch-coach.json");
+    let mut coach =
+        FirstLaunchCoachSession::start_for_gallery_template(MELEE_SKIRMISH_TEMPLATE, t0)?;
+    let tip0 = coach.current_tip().ok_or("coach missing tip0")?.clone();
+    if !clone_after.regions.contains_key(&tip0.target_id)
+        && !clone_after.objects.contains_key(&tip0.target_id)
+    {
+        // play.instant is chrome, not a document id — only first tips must bind.
+        if tip0.surface != "play_mode" {
+            return Err(format!(
+                "coach tip0 target {} missing from clone document",
+                tip0.target_id
+            )
+            .into());
+        }
+    }
+    // Tip0 targets a real region on the melee clone.
+    if !clone_after.regions.contains_key(&tip0.target_id) {
+        return Err(format!(
+            "coach tip0 region target {} not in clone regions {:?}",
+            tip0.target_id,
+            clone_after.regions.keys().collect::<Vec<_>>()
+        )
+        .into());
+    }
+    let tip1 = coach.advance()?.clone();
+    if !clone_after.objects.contains_key(&tip1.target_id) {
+        return Err(format!(
+            "coach tip1 object target {} not in clone objects",
+            tip1.target_id
+        )
+        .into());
+    }
+    let _tip2 = coach.advance()?.clone();
+    coach.complete_final_tip()?;
+    coach.write_to_path(&coach_path)?;
+    // Independent SoT readback of persisted coach session.
+    let coach_readback = FirstLaunchCoachSession::read_from_path(&coach_path)?;
+    let snap = coach_readback.snapshot(t0 + 90_000);
+    let coach_ok = coach_readback.completed
+        && snap.within_budget
+        && snap.tip_count >= 3
+        && coach_readback.budget_ms == FIRST_LAUNCH_BUDGET_MS;
+    println!(
+        "issue899 coach completed={} within_budget={} tip_count={} status={}",
+        coach_readback.completed, snap.within_budget, snap.tip_count, snap.status_line
+    );
+    if !coach_ok {
+        return Err("first-launch coach SoT failed".into());
+    }
+
     // --- Edge cases ---
     let edges = vec![
         edge_empty_gallery_pick(&root)?,
         edge_collision_second_clone(&root, &template_path, &clone_path, &ledger)?,
         edge_unknown_template(&root)?,
+        edge_coach_empty_tips()?,
+        edge_coach_budget_expired()?,
+        edge_coach_unknown_template()?,
     ];
 
     let report = json!({
         "schema": "litd.issue899.first_launch_fsv.v1",
         "issue": 899,
         "parent_issues": [898, 901, 858],
-        "source_of_truth": "clone project document on disk + template fingerprint + headless sim terminal",
+        "source_of_truth": "clone project document on disk + template fingerprint + headless sim terminal + coach session JSON",
         "happy_path": {
             "template_ids": template_ids,
             "picked": MELEE_SKIRMISH_TEMPLATE,
@@ -147,6 +204,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "headless_final_tick": sim.final_tick,
             "headless_terminal": format!("{:?}", sim.terminal_result),
             "headless_deterministic": sim.deterministic,
+            "coach_completed": coach_readback.completed,
+            "coach_tip_count": snap.tip_count,
+            "coach_within_budget": snap.within_budget,
+            "coach_status_line": snap.status_line,
+            "coach_path": coach_path.display().to_string(),
         },
         "edges": edges,
         "acceptance": {
@@ -154,6 +216,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "clone_independent": template_untouched,
             "one_change_visible": mutation_present,
             "headless_play_ran": sim.final_tick > 0 && sim.deterministic,
+            "coach_wizard_chrome": coach_ok,
             "edges_fail_loud": edges.iter().all(|e| e["ok"].as_bool() == Some(true)),
         }
     });
@@ -163,6 +226,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         || acceptance["clone_independent"] != true
         || acceptance["one_change_visible"] != true
         || acceptance["headless_play_ran"] != true
+        || acceptance["coach_wizard_chrome"] != true
         || acceptance["edges_fail_loud"] != true
     {
         return Err(format!("issue899 acceptance failed: {acceptance}").into());
@@ -279,6 +343,57 @@ fn edge_unknown_template(root: &Path) -> Result<Value, Box<dyn std::error::Error
         "error": err,
         "before_exists": before,
         "after_exists": after,
+    }))
+}
+
+fn edge_coach_empty_tips() -> Result<Value, Box<dyn std::error::Error>> {
+    let before = "tips=[]";
+    let err = FirstLaunchCoachSession::start("template.empty", vec![], 0)
+        .err()
+        .map(|e| e.to_string())
+        .ok_or("empty tips should fail")?;
+    println!("issue899 edge coach_empty_tips before={before} after=err err={err}");
+    Ok(json!({
+        "name": "coach_empty_tips",
+        "ok": err.contains("first-launch coach") || err.contains("tips"),
+        "error": err,
+        "before": before,
+        "after": "rejected",
+    }))
+}
+
+fn edge_coach_budget_expired() -> Result<Value, Box<dyn std::error::Error>> {
+    let t0 = 0u64;
+    let session = FirstLaunchCoachSession::start_for_gallery_template(MELEE_SKIRMISH_TEMPLATE, t0)?;
+    let before_remaining = session.remaining_budget_ms(t0);
+    let after_now = FIRST_LAUNCH_BUDGET_MS + 1;
+    let after_remaining = session.remaining_budget_ms(after_now);
+    let within = session.within_budget(after_now);
+    println!(
+        "issue899 edge coach_budget before_remaining={before_remaining} after_remaining={after_remaining} within={within}"
+    );
+    Ok(json!({
+        "name": "coach_budget_expired",
+        "ok": before_remaining == FIRST_LAUNCH_BUDGET_MS && after_remaining == 0 && !within,
+        "before_remaining_ms": before_remaining,
+        "after_remaining_ms": after_remaining,
+        "within_budget_after": within,
+    }))
+}
+
+fn edge_coach_unknown_template() -> Result<Value, Box<dyn std::error::Error>> {
+    let before = "template_id=template.does.not.exist";
+    let err = FirstLaunchCoachSession::start_for_gallery_template("template.does.not.exist", 0)
+        .err()
+        .map(|e| e.to_string())
+        .ok_or("unknown coach template should fail")?;
+    println!("issue899 edge coach_unknown before={before} after=err err={err}");
+    Ok(json!({
+        "name": "coach_unknown_template",
+        "ok": err.contains("unknown template") || err.contains("first-launch"),
+        "error": err,
+        "before": before,
+        "after": "rejected",
     }))
 }
 
