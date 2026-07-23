@@ -62,7 +62,7 @@ The Warcraft III World Editor was legendary because it was **opinionated and eff
 <td width="50%">
 
 ![Play — top-down](docs/readme/ED12-play-topdown.png)
-**Top-down / ARPG.** Snap into the action camera with the combat HUD (health/mana, action bar). Camera/framing/HUD-craft reference only — `DOCTRINE-OBSOLETE-NAV(#944)`: the on-screen minimap, quest trackers, and player-position marker in this legacy composite are OBSOLETE per the acquired-map doctrine (ADR-944 / #944, #800 §17) and MUST NOT ship in packaged RPG runtime; map access is diegetic and acquired. Replacement capture tracked in #1537.
+**Top-down / ARPG.** Snap into the action camera with the combat HUD (health/mana, action bar). Doctrine-clean reference (#1537 / #944): no minimap, no GPS player-dot, no quest pins or route ribbons — only combat HUD craft and top-down framing.
 
 </td>
 <td width="50%">

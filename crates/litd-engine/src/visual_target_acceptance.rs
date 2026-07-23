@@ -21,9 +21,8 @@ pub const ISSUE1147_VISUAL_TARGET_SLUG: &str = "issue1147_visual_target_acceptan
 
 const CANONICAL_WIDTH: u32 = 960;
 const CANONICAL_HEIGHT: u32 = 540;
-// Composition/quality references ONLY — never a HUD/behavior spec. ED12's
-// minimap/quest-tracker/player-marker surfaces are OBSOLETE per ADR-944 /
-// #944 / #1510 and must not be implemented in packaged player runtime.
+// Composition/quality references ONLY — never a HUD/behavior spec.
+// ED12 is RUNTIME_CLEAN after #1537 (no omniscient navigation).
 const README_REFERENCES: [&str; 4] = [
     "docs/readme/ED11-world-view.png",
     "docs/readme/ED12-play-topdown.png",

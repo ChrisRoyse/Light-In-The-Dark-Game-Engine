@@ -19,14 +19,11 @@ which images matter for editor, game-view, renderer, MCP, and authoring work.
   be implemented. Play-in-editor previews the packaged player runtime, so it
   inherits the player-runtime MUST-NOT list below - it is not an editor overview.
 - [`ED12-play-topdown.png`](ED12-play-topdown.png) - top-down/ARPG play camera
-  target when Playtest snaps from edit view into the game. BINDING (#1510):
-  reference ONLY for render quality, top-down framing, scene readability, and HUD
-  craft (health/mana orbs, action bar). `DOCTRINE-OBSOLETE-NAV(#944)`: the circular
-  **Minimap**, the **Quest Tracker** panels, and the player **"Here"** marker
-  visible in this artifact are OBSOLETE omniscient-navigation surfaces forbidden by
-  the acquired-map doctrine (#944, #1510) and MUST NOT be implemented in packaged
-  player runtime. A map UI is permitted only while a concrete acquired map artifact
-  is being viewed. Doctrine-clean replacement capture is tracked in #1537.
+  target when Playtest snaps from edit view into the game. BINDING (#1510 / #1537):
+  reference for render quality, top-down framing, scene readability, and HUD craft
+  (health/mana, action bar). **RUNTIME_CLEAN** after #1537 — no minimap, no GPS
+  player-dot, no quest pins/route ribbons. A map UI is still permitted only while a
+  concrete acquired map artifact is being viewed (#944).
 - [`ED13-play-firstperson.png`](ED13-play-firstperson.png) - first-person play
   camera target for the same world and same playtest loop.
 
@@ -87,15 +84,13 @@ cannot be presented in any tracked markdown without the literal annotation token
 at all without someone looking at it and classifying it. The gate fails the commit
 otherwise.
 
-**A full visual audit of all 111 reference images (#1510) found 19 that depict
-packaged-player runtime carrying forbidden navigation** — not one. `ED12-play-topdown.png`
-is merely the one the issue named. The offenders are `ED09-test-in-editor`,
-`ED12-play-topdown`, `16-pvp-duel`, and `GP01`, `GP02`, `GP03`, `GP04`, `GP05`,
-`GP06`, `GP07`, `GP08`, `GP11`, `GP12`, `GP13`, `GP14`, `GP15`, `GP16`, `GP17`,
-`GP18`. **`GP11-quest.png` is the worst** (`DOCTRINE-OBSOLETE-NAV(#944)`): a
-quest-tracker panel, a quest pin on a minimap, *and* a glowing route ribbon to the
-objective — the complete set of prohibited surfaces in one frame. The authoritative,
-machine-checked list is the TSV; this paragraph is a courtesy copy.
+**A full visual audit of all 111 reference images (#1510) found 19 that depicted
+packaged-player runtime carrying forbidden navigation.** #1537 replaced
+`ED12-play-topdown.png` (now `RUNTIME_CLEAN`). Remaining offenders (see TSV /
+#1558): `ED09-test-in-editor`, `16-pvp-duel`, and `GP01`–`GP08`, `GP11`–`GP18`.
+**`GP11-quest.png` is the worst** (`DOCTRINE-OBSOLETE-NAV(#944)`): a quest-tracker
+panel, a quest pin on a minimap, *and* a glowing route ribbon — the complete set of
+prohibited surfaces in one frame. The authoritative, machine-checked list is the TSV.
 
 The **editor-only** bird-eye world overview (e.g. the minimap element described for
 `ED11-world-view.png`, and the world-map preview panel in `S16-quest-designer.png`)
