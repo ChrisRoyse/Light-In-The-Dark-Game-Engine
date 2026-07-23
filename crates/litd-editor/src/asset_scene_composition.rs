@@ -198,7 +198,8 @@ pub(super) fn load_composed_editor_world_asset_scene_with_foliage_brush_path(
         add_selection_halo_layer,
     )?;
     let surface_layer_start = build.index_cursor();
-    let surface_stats = add_surface_decal_layers(&catalog, &mut build, &mut texture_atlas)?;
+    let surface_stats =
+        add_surface_decal_layers(&catalog, &mut build, &mut texture_atlas, packs.progressive)?;
     build.mark_layer(EditorWorldSceneLayerKind::Terrain, surface_layer_start)?;
     stats.source_paths.extend(surface_stats.source_paths);
     stats.material_count += surface_stats.material_count;

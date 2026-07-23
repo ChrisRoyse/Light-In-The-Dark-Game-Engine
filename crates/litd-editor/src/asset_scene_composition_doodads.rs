@@ -162,61 +162,74 @@ pub(super) fn append_composition_doodad_packs(
         }
     }
 
-    for placement in polyhaven_placements() {
-        let record = manifest_file_record(catalog, placement.relative_path)?;
-        let import = append_asset_tinted(
-            record,
-            placement.asset_placement(),
-            placement.color_tint,
-            build,
-            texture_atlas,
-        )?;
-        stats.source_paths.insert(record.relative_path.clone());
-        stats.source_paths.extend(import.source_paths);
-        stats.material_count += import.material_count;
-        stats.texture_count += import.texture_count;
-        stats.image_count += import.image_count;
-        stats.degenerate_triangle_count += import.degenerate_triangle_count;
-    }
+    // Progressive residual (#1878/#1790): skip multi-GB polyhaven/depth/dressing packs so
+    // live editor boot stays operator/Synapse-visible. Full composition still loads them when
+    // all optional archives are present (packs.progressive == false).
+    if packs.progressive {
+        skipped_optional_placements += polyhaven_placements().len()
+            + depth_cluster_placements().len()
+            + dressing_placements().len();
+        eprintln!(
+            "ASSET_SCENE_COMPOSITION_RESIDUAL skipped_heavy_optional_packs=polyhaven+depth+dressing \
+             progressive=true -- kenney-core-only progressive doodads"
+        );
+    } else {
+        for placement in polyhaven_placements() {
+            let record = manifest_file_record(catalog, placement.relative_path)?;
+            let import = append_asset_tinted(
+                record,
+                placement.asset_placement(),
+                placement.color_tint,
+                build,
+                texture_atlas,
+            )?;
+            stats.source_paths.insert(record.relative_path.clone());
+            stats.source_paths.extend(import.source_paths);
+            stats.material_count += import.material_count;
+            stats.texture_count += import.texture_count;
+            stats.image_count += import.image_count;
+            stats.degenerate_triangle_count += import.degenerate_triangle_count;
+        }
 
-    for placement in depth_cluster_placements() {
-        let Some(record) = try_manifest_file_record(catalog, placement.relative_path) else {
-            skipped_optional_placements += 1;
-            continue;
-        };
-        let import = append_asset_tinted(
-            record,
-            placement.asset_placement(),
-            placement.color_tint,
-            build,
-            texture_atlas,
-        )?;
-        stats.source_paths.insert(record.relative_path.clone());
-        stats.source_paths.extend(import.source_paths);
-        stats.material_count += import.material_count;
-        stats.texture_count += import.texture_count;
-        stats.image_count += import.image_count;
-        stats.degenerate_triangle_count += import.degenerate_triangle_count;
-    }
+        for placement in depth_cluster_placements() {
+            let Some(record) = try_manifest_file_record(catalog, placement.relative_path) else {
+                skipped_optional_placements += 1;
+                continue;
+            };
+            let import = append_asset_tinted(
+                record,
+                placement.asset_placement(),
+                placement.color_tint,
+                build,
+                texture_atlas,
+            )?;
+            stats.source_paths.insert(record.relative_path.clone());
+            stats.source_paths.extend(import.source_paths);
+            stats.material_count += import.material_count;
+            stats.texture_count += import.texture_count;
+            stats.image_count += import.image_count;
+            stats.degenerate_triangle_count += import.degenerate_triangle_count;
+        }
 
-    for placement in dressing_placements() {
-        let Some(record) = try_manifest_file_record(catalog, placement.relative_path) else {
-            skipped_optional_placements += 1;
-            continue;
-        };
-        let import = append_asset_tinted(
-            record,
-            placement.asset_placement(),
-            placement.color_tint,
-            build,
-            texture_atlas,
-        )?;
-        stats.source_paths.insert(record.relative_path.clone());
-        stats.source_paths.extend(import.source_paths);
-        stats.material_count += import.material_count;
-        stats.texture_count += import.texture_count;
-        stats.image_count += import.image_count;
-        stats.degenerate_triangle_count += import.degenerate_triangle_count;
+        for placement in dressing_placements() {
+            let Some(record) = try_manifest_file_record(catalog, placement.relative_path) else {
+                skipped_optional_placements += 1;
+                continue;
+            };
+            let import = append_asset_tinted(
+                record,
+                placement.asset_placement(),
+                placement.color_tint,
+                build,
+                texture_atlas,
+            )?;
+            stats.source_paths.insert(record.relative_path.clone());
+            stats.source_paths.extend(import.source_paths);
+            stats.material_count += import.material_count;
+            stats.texture_count += import.texture_count;
+            stats.image_count += import.image_count;
+            stats.degenerate_triangle_count += import.degenerate_triangle_count;
+        }
     }
 
     let doodad_imported = stats

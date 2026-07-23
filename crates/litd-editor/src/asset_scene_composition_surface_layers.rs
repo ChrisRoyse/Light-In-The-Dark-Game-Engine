@@ -9,6 +9,7 @@ use crate::{asset_scene::EditorWorldMapArea, asset_vault::AssetVaultCatalog};
 use super::{
     geometry::{CompositionBuild, CompositionStats},
     invalid_composition, manifest_file_record,
+    progressive::try_manifest_file_record,
     terrain::terrain_height_at,
     texture_atlas::{AtlasRegion, MetallicRoughnessSource, TextureAtlasBuilder},
 };
@@ -33,12 +34,34 @@ pub(super) fn add_surface_decal_layers(
     catalog: &AssetVaultCatalog,
     build: &mut CompositionBuild,
     texture_atlas: &mut TextureAtlasBuilder,
+    progressive: bool,
 ) -> Result<CompositionStats, EngineError> {
     let mut stats = CompositionStats::default();
+    let mut skipped = 0usize;
     for decal in SURFACE_DECALS {
-        let base_color = manifest_file_record(catalog, decal.base_color_path)?;
-        let normal = manifest_file_record(catalog, decal.normal_path)?;
-        let metallic_roughness = manifest_file_record(catalog, decal.metallic_roughness_path)?;
+        let (base_color, normal, metallic_roughness) = if progressive {
+            let Some(base_color) = try_manifest_file_record(catalog, decal.base_color_path) else {
+                skipped += 1;
+                continue;
+            };
+            let Some(normal) = try_manifest_file_record(catalog, decal.normal_path) else {
+                skipped += 1;
+                continue;
+            };
+            let Some(metallic_roughness) =
+                try_manifest_file_record(catalog, decal.metallic_roughness_path)
+            else {
+                skipped += 1;
+                continue;
+            };
+            (base_color, normal, metallic_roughness)
+        } else {
+            (
+                manifest_file_record(catalog, decal.base_color_path)?,
+                manifest_file_record(catalog, decal.normal_path)?,
+                manifest_file_record(catalog, decal.metallic_roughness_path)?,
+            )
+        };
         let is_new_material = !stats.source_paths.contains(&base_color.relative_path);
         let atlas = texture_atlas.region_for_manifest_pbr(
             base_color,
@@ -56,6 +79,11 @@ pub(super) fn add_surface_decal_layers(
                 stats.image_count += 1;
             }
         }
+    }
+    if progressive && skipped > 0 {
+        eprintln!(
+            "ASSET_SCENE_COMPOSITION_RESIDUAL skipped_surface_decals={skipped} progressive=true"
+        );
     }
     Ok(stats)
 }

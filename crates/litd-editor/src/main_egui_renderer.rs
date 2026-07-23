@@ -112,10 +112,18 @@ impl EguiEditorRenderer {
         let egui_renderer =
             Renderer::new(context.device(), config.format, RendererOptions::default());
         info!("editor renderer loading world profile");
+        let world_profile_started = std::time::Instant::now();
         let foliage_brush_store =
             litd_editor::asset_scene_foliage_brush::FoliageBrushStore::from_env()?;
         let asset_scene =
             load_editor_world_profile_with_foliage_brush_path(Some(foliage_brush_store.path()))?;
+        info!(
+            elapsed_ms = world_profile_started.elapsed().as_millis() as u64,
+            product_id = %asset_scene.report.product_id,
+            dependency_count = asset_scene.report.dependency_count,
+            vertex_count = asset_scene.report.vertex_count,
+            "editor renderer world profile loaded"
+        );
         let shell_scene_report = editor_shell_scene_report(&asset_scene.report)?;
         info!("editor renderer initializing shell runtime");
         let shell = EditorShellRuntime::new_with_world_scene_report(
