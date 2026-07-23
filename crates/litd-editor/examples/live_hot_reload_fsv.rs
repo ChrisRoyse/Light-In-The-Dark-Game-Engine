@@ -54,15 +54,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .into());
     }
+    // Prove materials + abilities (trigger flags) are first-class SafeLivePatch kinds (#902).
+    let kinds: Vec<String> = parsed.steps.iter().map(|s| s.patch_id.clone()).collect();
+    let has_material = kinds.iter().any(|k| k.contains("material"));
+    let has_trigger = kinds.iter().any(|k| k.contains("trigger"));
+    let has_unit_stat = kinds
+        .iter()
+        .any(|k| k.contains("hp") && !k.contains("rapid"));
+    if !has_material || !has_trigger || !has_unit_stat {
+        return Err(format!("safe_patches must cover unit+material+trigger; got {kinds:?}").into());
+    }
     println!(
-        "happy_path after_aster seq={} graph_rows={} ledger_sha={} aster_only=true applied={} generation={} runtime_hash={} position={:?}",
+        "happy_path after_aster seq={} graph_rows={} ledger_sha={} aster_only=true applied={} generation={} runtime_hash={} position={:?} material={} trigger={}",
         aster.seq,
         aster.graph_rows,
         aster.sha256,
         parsed.readback.applied_live_count,
         parsed.readback.final_generation,
         parsed.readback.final_runtime_state_hash,
-        parsed.final_runtime.player_position
+        parsed.final_runtime.player_position,
+        has_material,
+        has_trigger
     );
 
     let edge_structural = edge_structural(&document)?;

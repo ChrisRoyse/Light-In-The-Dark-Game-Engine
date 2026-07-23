@@ -70,7 +70,7 @@ docs/readme/ED08-vfx-editor.png	NOT_RUNTIME	-	#1510
 docs/readme/ED09-test-in-editor.png	FORBIDDEN_NAV	DOCTRINE-OBSOLETE-NAV(#944)	#1510,#944,#1537
 docs/readme/ED10-publish-ecosystem.png	NOT_RUNTIME	-	#1510
 docs/readme/ED11-world-view.png	NOT_RUNTIME	-	#1510
-docs/readme/ED12-play-topdown.png	FORBIDDEN_NAV	DOCTRINE-OBSOLETE-NAV(#944)	#1510,#944,#1537
+docs/readme/ED12-play-topdown.png	RUNTIME_CLEAN	-	#1537,#944,#1510
 docs/readme/ED13-play-firstperson.png	RUNTIME_CLEAN	-	#1510,#944
 docs/readme/G01-graveyard.png	NOT_RUNTIME	-	#1510
 docs/readme/G02-memorial.png	NOT_RUNTIME	-	#1510

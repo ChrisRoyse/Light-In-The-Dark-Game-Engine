@@ -1012,3 +1012,9 @@ name = "issue1858_multi_wave_ai_fsv"
 path = "examples/issue1858_multi_wave_ai_fsv.rs"
 required-features = ["fsv"]
 harness = false
+
+[[example]]
+name = "issue1537_ed12_doctrine_nav_fsv"
+path = "examples/issue1537_ed12_doctrine_nav_fsv.rs"
+required-features = ["fsv"]
+harness = false

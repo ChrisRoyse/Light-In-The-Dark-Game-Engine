@@ -29,8 +29,7 @@ use super::{
     stylized::{StylizedShaderLibrary, build_stylized_shader_library},
     ui::{
         FloatingText, FogOfWarGrid, HudLayoutPreset, HudRegionKind, HudWidget, HudWidgetKind,
-        MapOverlayMarkerKind, MapOverlayMarkerSource, MapOverlayPolicy, MapOverlayPolicyMode,
-        MinimapConfig, MinimapMarker, TextRun, UiRect, UiRenderInputs, UiRenderPlan,
+        MapOverlayPolicy, MinimapConfig, TextRun, UiRect, UiRenderInputs, UiRenderPlan,
         UiRenderSettings, VisionSource, build_ui_render_plan, reference_hud_layout,
     },
 };
@@ -393,32 +392,16 @@ fn build_reference_ui_plan(
                 rise_px_per_second: 34.0,
                 color: Vec4::new(1.0, 0.82, 0.12, 1.0),
             }],
-            // NOTE (#944 / #1510 / #1537): this golden-target render still
-            // models a minimap + player marker because it is pixel-coupled to
-            // the legacy docs/readme/ED12-play-topdown.png reference. It is
-            // NOT a packaged-RPG-runtime spec. #1537 tracks replacing the PNG
-            // and either switching this target to runtime_rpg_no_map_access /
-            // runtime_rpg_diegetic_acquired or reclassifying it as a strategy
-            // (RTS) reference where a minimap is legitimate.
+            // #1537 / #944 / ADR-944: packaged RPG/ARPG play reference must NOT
+            // depict omniscient navigation (minimap, GPS player-dot, quest pins,
+            // route ribbons). Policy is runtime_rpg_no_map_access — the minimap
+            // pass is suppressed even if a rect is present in layout.
             minimap: MinimapConfig {
                 world_bounds: world,
                 rect_px: layout.minimap_rect_px,
             },
-            overlay_policy: MapOverlayPolicy::runtime_strategy_minimap(),
-            markers: vec![
-                marker(
-                    "hero",
-                    MapOverlayMarkerKind::PlayerPosition,
-                    Vec3::ZERO,
-                    Vec4::new(0.2, 0.85, 1.0, 1.0),
-                ),
-                marker(
-                    "fire",
-                    MapOverlayMarkerKind::Danger,
-                    Vec3::new(-10.0, 0.0, 6.0),
-                    Vec4::new(1.0, 0.3, 0.08, 1.0),
-                ),
-            ],
+            overlay_policy: MapOverlayPolicy::runtime_rpg_no_map_access(),
+            markers: Vec::new(),
             viewport_world_bounds: Aabb::from_center_half_extents(Vec3::ZERO, Vec3::splat(20.0))?,
             fog: FogOfWarGrid::new(8, 8, world)?,
             vision_sources: vec![VisionSource {
@@ -428,23 +411,6 @@ fn build_reference_ui_plan(
             view_projection,
         },
     )
-}
-
-fn marker(
-    id: &str,
-    kind: MapOverlayMarkerKind,
-    world_position: Vec3,
-    color: Vec4,
-) -> MinimapMarker {
-    MinimapMarker {
-        id: id.to_string(),
-        kind,
-        source: MapOverlayMarkerSource::StrategyRuntime,
-        allowed_policy: MapOverlayPolicyMode::RuntimeStrategyMinimap,
-        world_position,
-        color,
-        radius_px: 4.0,
-    }
 }
 
 fn invalid_reference_scene<T>(
