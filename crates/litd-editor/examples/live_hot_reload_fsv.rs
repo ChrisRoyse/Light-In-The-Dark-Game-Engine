@@ -38,20 +38,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         request.runtime_velocity
     );
     let ledger = build_live_hot_reload_ledger(&document, request)?;
+    // Aster vault is the sole source of truth for live-hot-reload ledgers (#1181).
+    // state_path is accepted for API stability but is intentionally not written.
     let writeback = write_live_hot_reload_ledger(&ledger_path, &aster_dir, &ledger)?;
     let aster = read_live_hot_reload_ledger(&aster_dir, &ledger.ledger_id)?
         .ok_or("missing live-hot-reload ledger in Aster")?;
     let parsed = parse_live_hot_reload_ledger(&aster.bytes)?;
-    let state_bytes = fs::read(&ledger_path)?;
-    if state_bytes != aster.bytes {
-        return Err(format!("ledger state/Aster mismatch at {}", ledger_path.display()).into());
+    if writeback.bytes != aster.bytes {
+        return Err("writeback bytes must match independent Aster readback".into());
+    }
+    if ledger_path.exists() {
+        return Err(format!(
+            "state path must remain unwritten (Aster-only SoT); found {}",
+            ledger_path.display()
+        )
+        .into());
     }
     println!(
-        "happy_path after_aster seq={} graph_rows={} ledger_sha={} state_matches_aster={} applied={} generation={} runtime_hash={} position={:?}",
+        "happy_path after_aster seq={} graph_rows={} ledger_sha={} aster_only=true applied={} generation={} runtime_hash={} position={:?}",
         aster.seq,
         aster.graph_rows,
         aster.sha256,
-        state_bytes == aster.bytes,
         parsed.readback.applied_live_count,
         parsed.readback.final_generation,
         parsed.readback.final_runtime_state_hash,
@@ -60,22 +67,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let edge_structural = edge_structural(&document)?;
     let edge_rapid = edge_rapid(&document)?;
-    let edge_position = edge_position_guard(&ledger_path, &aster_dir, &parsed, &state_bytes)?;
+    let edge_position = edge_position_guard(&ledger_path, &aster_dir, &parsed, &aster.bytes)?;
     let artifact = json!({
         "issue": 1181,
-        "source_of_truth": "Aster Graph CF live-hot-reload ledger row plus JSON state-file readback",
+        "parent_issue": 902,
+        "source_of_truth": "Aster Graph CF live-hot-reload ledger row (no side-store JSON state file)",
         "artifact_path": artifact_path,
         "happy_path": {
             "ledger": {
-                "path": ledger_path,
-                "state_file_matches_aster": state_bytes == aster.bytes,
-                "state_sha256": sha256_hex(&state_bytes),
+                "state_path_unwritten": !ledger_path.exists(),
                 "aster_sha256": aster.sha256,
+                "writeback_sha256": sha256_hex(&writeback.bytes),
                 "aster_seq": aster.seq,
                 "aster_graph_rows": aster.graph_rows,
                 "cell_key": writeback.cell_key,
                 "index_key": writeback.index_key,
-                "bytes": state_bytes.len()
+                "bytes": writeback.bytes.len()
             },
             "live_reload": {
                 "initial_runtime": parsed.initial_runtime,
@@ -147,7 +154,7 @@ fn edge_position_guard(
     ledger_path: &std::path::Path,
     aster_dir: &std::path::Path,
     baseline: &LiveHotReloadLedger,
-    before_state: &[u8],
+    before_aster_bytes: &[u8],
 ) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
     let mut bad = baseline.clone();
     bad.steps[0].runtime_after.player_position = FixedVec3::from_i32s(99, 0, 99);
@@ -155,19 +162,18 @@ fn edge_position_guard(
     let error = write_live_hot_reload_ledger(ledger_path, aster_dir, &bad)
         .expect_err("position drift must fail")
         .to_string();
-    let after_state = fs::read(ledger_path)?;
     let after_aster = read_live_hot_reload_ledger(aster_dir, &baseline.ledger_id)?
         .ok_or("missing baseline after position drift")?;
+    let aster_unchanged = after_aster.bytes == before_aster_bytes;
     println!(
-        "edge_position before_preserved=true after_error={} state_unchanged={}",
-        error,
-        after_state == before_state && after_aster.bytes == before_state
+        "edge_position before_preserved=true after_error={} aster_unchanged={aster_unchanged}",
+        error
     );
     Ok(json!({
         "name": "position_drift_rejected",
         "before_preserved": true,
         "after_error": error,
-        "state_unchanged": after_state == before_state && after_aster.bytes == before_state
+        "aster_unchanged": aster_unchanged
     }))
 }
 
@@ -253,12 +259,13 @@ fn fixture_document() -> Result<EditorDocument, EngineError> {
         .records()
         .iter()
         .find(|record| {
-            record.relative_path == "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx"
+            record.relative_path
+                == "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf"
         })
         .cloned()
         .ok_or_else(|| EngineError::UiRenderInvalidConfig {
             field: "editor.live_hot_reload.fixture.asset".to_string(),
-            reason: "missing Rock1 asset-vault record".to_string(),
+            reason: "missing rematerialized unit mesh asset-vault record (Stan.gltf)".to_string(),
         })?;
     assign_vault_model_to_unit(&mut document, "unit_playtest_hero", &record)?;
     Ok(document)

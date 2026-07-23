@@ -192,7 +192,7 @@ fn edge_missing_map(
 }
 
 /// Edge case 2: shared-data collision with a map-local override resolves by
-/// documented precedence — the map-local object wins, proven by readback.
+/// documented precedence â€” the map-local object wins, proven by readback.
 fn edge_precedence(
     campaign: &litd_engine::game_package::RuntimeCampaignManifest,
 ) -> Result<Value, EngineError> {
@@ -286,7 +286,7 @@ fn edge_reorder(
 /// Negative control: corrupt the campaign manifest embedded in the package (mutate a
 /// chapter title without fixing the manifest fingerprint) and prove litd-game REJECTS
 /// it. If campaign validation were a no-op, this load would succeed and the example
-/// would fail — so the control fails when the feature is sabotaged.
+/// would fail â€” so the control fails when the feature is sabotaged.
 fn negative_control(package_path: &Path, corrupt_path: &Path) -> Result<Value, EngineError> {
     let bytes =
         fs::read(package_path).map_err(|error| invalid("negative.read", error.to_string()))?;
@@ -441,7 +441,7 @@ fn world_document(
             record.relative_path
                 == "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/George.gltf"
                 || record.relative_path
-                    == "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx"
+                    == "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf"
                 || (record.relative_path.ends_with(".glb")
                     && record.relative_path.contains("kaykit"))
                 || (record.relative_path.ends_with(".gltf")
@@ -451,7 +451,7 @@ fn world_document(
         .ok_or_else(|| {
             invalid(
                 "world.asset",
-                "missing real vault model record (need quaternius/kaykit/polyhaven glTF or Rock1.fbx)",
+                "missing real vault model record (need rematerialized Stan.gltf or other vault mesh)",
             )
         })?;
     assign_vault_model_to_unit(&mut document, "unit_playtest_hero", &record)?;

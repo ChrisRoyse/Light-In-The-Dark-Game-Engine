@@ -22,7 +22,7 @@ use serde_json::json;
 
 const HERO_ID: &str = "unit_playtest_hero";
 const TARGET_ID: &str = "unit_training_dummy";
-const ROCK_MODEL: &str = "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx";
+const ROCK_MODEL: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 const FIXED_PLAY_SEED: u64 = 0x1141;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

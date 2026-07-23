@@ -18,7 +18,7 @@ use serde_json::Value;
 const FOOTSTEP_PATH: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg";
 const CLICK_PATH: &str = "extracted/kenney/audio/interface-sounds/Audio/click_001.ogg";
 const AMBIENT_PATH: &str = "extracted/kenney/audio/rpg-audio/Preview.ogg";
-const NON_AUDIO_PATH: &str = "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx";
+const NON_AUDIO_PATH: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();

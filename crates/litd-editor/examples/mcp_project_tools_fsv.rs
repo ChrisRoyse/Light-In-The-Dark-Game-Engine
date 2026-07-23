@@ -263,7 +263,8 @@ fn fixture_document() -> Result<EditorDocument, Box<dyn std::error::Error>> {
         .records()
         .iter()
         .find(|record| {
-            record.relative_path == "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx"
+            record.relative_path
+                == "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf"
         })
         .cloned()
         .ok_or("missing real asset vault record")?;

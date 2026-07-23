@@ -7,7 +7,7 @@ use crate::{
     history::{EditorDocument, EditorObject},
 };
 
-const ROCK_MODEL: &str = "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx";
+const ROCK_MODEL: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 
 #[test]
 fn clean_real_asset_world_reports_no_issues() {

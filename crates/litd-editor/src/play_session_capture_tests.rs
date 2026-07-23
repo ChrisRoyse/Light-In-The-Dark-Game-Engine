@@ -211,7 +211,8 @@ fn fixture_document(revision_id: &str, x: f32, faction: &str) -> EditorDocument 
         .records()
         .iter()
         .find(|record| {
-            record.relative_path == "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx"
+            record.relative_path
+                == "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf"
         })
         .cloned()
         .unwrap();

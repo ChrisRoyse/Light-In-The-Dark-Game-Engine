@@ -274,7 +274,8 @@ fn fixture_document() -> Result<EditorDocument, Box<dyn Error>> {
         .records()
         .iter()
         .find(|record| {
-            record.relative_path == "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx"
+            record.relative_path
+                == "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf"
         })
         .cloned()
         .ok_or("real vault is missing Quaternius Rock1")?;

@@ -20,7 +20,8 @@ use litd_engine::{
 };
 use litd_hash::sha256_hex;
 
-const REAL_STATIC_MODEL: &str = "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx";
+const REAL_STATIC_MODEL: &str =
+    "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     litd_engine::init_logging();

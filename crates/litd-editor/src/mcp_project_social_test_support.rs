@@ -439,7 +439,8 @@ fn default_unit_model_record() -> AssetVaultRecord {
         .records()
         .iter()
         .find(|record| {
-            record.relative_path == "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx"
+            record.relative_path
+                == "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf"
         })
         .cloned()
         .unwrap()

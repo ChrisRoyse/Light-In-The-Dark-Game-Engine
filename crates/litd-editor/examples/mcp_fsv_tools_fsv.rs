@@ -143,7 +143,7 @@ impl ArtifactPaths {
 fn write_artifacts(root: &Path) -> Result<ArtifactPaths, Box<dyn std::error::Error>> {
     let document = fixture_document()?;
     // The world/object stores are Calyx Aster vault DIRECTORIES, not flat JSON files. Write
-    // through the Aster-aware MCP tools (matching the unit fixture), not fs::write — a flat
+    // through the Aster-aware MCP tools (matching the unit fixture), not fs::write â€” a flat
     // file makes read_mcp_world_document fail loud with "is a file; expected a Calyx Aster
     // vault directory" (#1525).
     let world = root.join("world-document-aster");
@@ -381,7 +381,8 @@ fn fixture_document() -> Result<EditorDocument, Box<dyn std::error::Error>> {
         .records()
         .iter()
         .find(|record| {
-            record.relative_path == "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx"
+            record.relative_path
+                == "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf"
         })
         .cloned()
         .ok_or("missing real asset vault record")?;

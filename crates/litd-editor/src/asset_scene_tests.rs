@@ -160,7 +160,8 @@ fn flat_color_gltf_mesh_uses_material_defaults_on_world_scene_path() {
 
 #[test]
 fn fbx_mesh_product_fails_loud_for_world_scene_loader() {
-    let product = real_product("sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx");
+    let product =
+        real_product("sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf");
     println!(
         "edge=fbx_scene before_product={} before_source={}",
         product.product_id, product.source_relative_path

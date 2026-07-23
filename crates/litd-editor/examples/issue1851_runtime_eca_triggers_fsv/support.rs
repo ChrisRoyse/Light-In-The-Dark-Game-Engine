@@ -22,7 +22,7 @@ use serde_json::{Value, json};
 
 pub const SHARE_ID: &str = "issue1851eca";
 pub const MAX_PACKAGE_BYTES: usize = 4 * 1024 * 1024;
-pub const VAULT_MODEL: &str = "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx";
+pub const VAULT_MODEL: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 pub const STATE_ID: &str = "issue1851-state";
 pub const LEDGER_ID: &str = "issue1851ledger";
 pub const TICK_RATE: u32 = 4;

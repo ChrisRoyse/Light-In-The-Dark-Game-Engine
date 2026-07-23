@@ -10,7 +10,7 @@ use litd_engine::math::{Transform, Vec3};
 use super::*;
 
 const PLAYTEST_UNIT_MODEL_RELATIVE_PATH: &str =
-    "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx";
+    "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 
 pub(super) const PLAY_CAMERA_RIGS: [PlayCameraRig; 4] = [
     PlayCameraRig::TopDown,

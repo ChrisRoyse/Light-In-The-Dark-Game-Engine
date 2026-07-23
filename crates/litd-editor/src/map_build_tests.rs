@@ -17,7 +17,8 @@ use litd_engine::math::{Transform, Vec3};
 
 use super::*;
 
-const REAL_STATIC_MODEL: &str = "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx";
+const REAL_STATIC_MODEL: &str =
+    "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 
 #[test]
 fn script_export_writes_reopens_and_parses_known_project() {

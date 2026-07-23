@@ -342,7 +342,7 @@ fn author_melee_with_ai(build_struct: &str) -> Result<EditorDocument, EngineErro
             record.relative_path
                 == "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/George.gltf"
                 || record.relative_path
-                    == "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx"
+                    == "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf"
                 || (record.relative_path.ends_with(".glb")
                     && record.relative_path.contains("kaykit"))
                 || (record.relative_path.ends_with(".gltf")
@@ -351,7 +351,7 @@ fn author_melee_with_ai(build_struct: &str) -> Result<EditorDocument, EngineErro
         .cloned()
         .ok_or_else(|| EngineError::GamePackageInvalidConfig {
             field: "issue1786.fsv.vault_model".to_string(),
-            reason: "missing real vault model record (need quaternius/kaykit/polyhaven glTF or Rock1.fbx)".to_string(),
+            reason: "missing real vault model record (need rematerialized Stan.gltf or other vault mesh)".to_string(),
         })?;
     for unit_id in UNIT_IDS {
         assign_vault_model_to_unit(&mut document, unit_id, &record)?;

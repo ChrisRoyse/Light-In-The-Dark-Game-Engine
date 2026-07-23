@@ -156,7 +156,7 @@ fn missing_file_invalid_variable_and_seek_edges_fail_loud() {
     let catalog = AssetVaultCatalog::load_default_cached().unwrap();
     let non_audio = real_record(
         &catalog,
-        "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx",
+        "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf",
     );
     let error = sound_library_entry_from_vault_record(&non_audio)
         .unwrap_err()

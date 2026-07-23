@@ -339,12 +339,13 @@ fn fixture_document() -> Result<EditorDocument, EngineError> {
         .records()
         .iter()
         .find(|record| {
-            record.relative_path == "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx"
+            record.relative_path
+                == "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf"
         })
         .cloned()
         .ok_or_else(|| EngineError::UiRenderInvalidConfig {
             field: "editor.immersive_play.fixture.asset".to_string(),
-            reason: "missing Rock1 asset-vault record".to_string(),
+            reason: "missing rematerialized unit mesh asset-vault record (Stan.gltf)".to_string(),
         })?;
     assign_vault_model_to_unit(&mut document, "unit_playtest_hero", &record)?;
     Ok(document)

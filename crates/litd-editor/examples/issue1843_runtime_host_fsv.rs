@@ -36,7 +36,7 @@ use serde_json::json;
 
 const SHARE_ID: &str = "issue1843mini";
 const MAX_PACKAGE_BYTES: usize = 4 * 1024 * 1024;
-const VAULT_MODEL: &str = "sources/quaternius/game-kit/medievaldungeon/FBX/Rock1.fbx";
+const VAULT_MODEL: &str = "sources/quaternius/game-kit/animatedmech/Flat_Colors/glTF/Stan.gltf";
 const UNIT_IDS: [&str; 7] = [
     "type_worker",
     "type_soldier",
