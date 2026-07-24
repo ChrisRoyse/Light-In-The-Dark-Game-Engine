@@ -150,6 +150,17 @@ impl AssetVaultCatalog {
         if licenses != expected_license {
             residual.push(format!("licenses:{licenses}!={expected_license}"));
         }
+        // Semantic role floors are part of full P0 — keep them in residual so
+        // progressive editor-boot does not claim full P0 (and then hard-fail
+        // semantic coverage) while count floors alone are met (#1878).
+        if let Ok(index) = self.semantic_index() {
+            for (role, min) in super::semantics::required_role_floors() {
+                let have = index.role_count(role);
+                if have < *min {
+                    residual.push(format!("semantic_{role}:{have}<{min}"));
+                }
+            }
+        }
         residual
     }
 
