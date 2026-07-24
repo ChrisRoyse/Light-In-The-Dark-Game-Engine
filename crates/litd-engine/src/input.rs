@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use winit::{
-    event::{ElementState, MouseButton, WindowEvent},
+    event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent},
     keyboard::{KeyCode, PhysicalKey},
 };
 
@@ -11,6 +11,11 @@ pub const ACTION_CAMERA_FORWARD: &str = "editor.camera.forward";
 pub const ACTION_CAMERA_BACK: &str = "editor.camera.back";
 pub const ACTION_CAMERA_LEFT: &str = "editor.camera.left";
 pub const ACTION_CAMERA_RIGHT: &str = "editor.camera.right";
+/// Yaw left/right for RTS orbit (Q/E). Distinct from pan left/right (A/D).
+pub const ACTION_CAMERA_YAW_LEFT: &str = "editor.camera.yaw_left";
+pub const ACTION_CAMERA_YAW_RIGHT: &str = "editor.camera.yaw_right";
+pub const ACTION_CAMERA_ZOOM_IN: &str = "editor.camera.zoom_in";
+pub const ACTION_CAMERA_ZOOM_OUT: &str = "editor.camera.zoom_out";
 pub const ACTION_CONFIRM: &str = "editor.confirm";
 pub const ACTION_ORBIT: &str = "editor.viewport.orbit";
 
@@ -74,6 +79,17 @@ impl InputBindings {
         bindings.bind(ACTION_CAMERA_BACK, InputBinding::Key(KeyCode::KeyS));
         bindings.bind(ACTION_CAMERA_LEFT, InputBinding::Key(KeyCode::KeyA));
         bindings.bind(ACTION_CAMERA_RIGHT, InputBinding::Key(KeyCode::KeyD));
+        // Arrow keys duplicate WASD pan so players find camera controls without docs.
+        bindings.bind(ACTION_CAMERA_FORWARD, InputBinding::Key(KeyCode::ArrowUp));
+        bindings.bind(ACTION_CAMERA_BACK, InputBinding::Key(KeyCode::ArrowDown));
+        bindings.bind(ACTION_CAMERA_LEFT, InputBinding::Key(KeyCode::ArrowLeft));
+        bindings.bind(ACTION_CAMERA_RIGHT, InputBinding::Key(KeyCode::ArrowRight));
+        bindings.bind(ACTION_CAMERA_YAW_LEFT, InputBinding::Key(KeyCode::KeyQ));
+        bindings.bind(ACTION_CAMERA_YAW_RIGHT, InputBinding::Key(KeyCode::KeyE));
+        bindings.bind(ACTION_CAMERA_ZOOM_IN, InputBinding::Key(KeyCode::Equal));
+        bindings.bind(ACTION_CAMERA_ZOOM_OUT, InputBinding::Key(KeyCode::Minus));
+        bindings.bind(ACTION_CAMERA_ZOOM_IN, InputBinding::Key(KeyCode::PageUp));
+        bindings.bind(ACTION_CAMERA_ZOOM_OUT, InputBinding::Key(KeyCode::PageDown));
         bindings.bind(ACTION_CONFIRM, InputBinding::Mouse(MouseButton::Left));
         bindings.bind(
             ACTION_CONFIRM,
@@ -144,6 +160,8 @@ pub struct InputState {
     previous: HashSet<InputBinding>,
     gamepad_axes: HashMap<(u32, GamepadAxis), f32>,
     cursor_position: Option<(f64, f64)>,
+    /// Accumulated mouse-wheel Y since last `take_scroll_y` (positive = scroll up / zoom in).
+    scroll_y: f32,
     events_seen: u64,
     frame_index: u64,
 }
@@ -156,6 +174,7 @@ impl InputState {
             previous: HashSet::new(),
             gamepad_axes: HashMap::new(),
             cursor_position: None,
+            scroll_y: 0.0,
             events_seen: 0,
             frame_index: 0,
         }
@@ -191,8 +210,26 @@ impl InputState {
                 self.events_seen += 1;
                 true
             }
+            WindowEvent::MouseWheel { delta, .. } => {
+                let y = match delta {
+                    MouseScrollDelta::LineDelta(_, lines) => *lines,
+                    MouseScrollDelta::PixelDelta(pixels) => (pixels.y as f32) / 40.0,
+                };
+                if y.is_finite() && y != 0.0 {
+                    self.scroll_y += y;
+                    self.events_seen += 1;
+                }
+                true
+            }
             _ => false,
         }
+    }
+
+    /// Drain accumulated mouse-wheel Y (positive = wheel-up / zoom-in intent).
+    pub fn take_scroll_y(&mut self) -> f32 {
+        let y = self.scroll_y;
+        self.scroll_y = 0.0;
+        y
     }
 
     pub fn set_key(&mut self, key: KeyCode, pressed: bool) {

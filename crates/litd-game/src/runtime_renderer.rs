@@ -5,10 +5,15 @@ use litd_engine::{
     determinism_boundary::{HotPathPhase, enter_hot_path},
     game_package::RuntimePackageReadback,
     gpu::{GpuContext, engine_instance_descriptor},
-    input::{ACTION_CAMERA_FORWARD, ACTION_CAMERA_LEFT, ACTION_CAMERA_RIGHT, InputState},
-    math::Vec3,
+    input::{
+        ACTION_CAMERA_BACK, ACTION_CAMERA_FORWARD, ACTION_CAMERA_LEFT, ACTION_CAMERA_RIGHT,
+        ACTION_CAMERA_YAW_LEFT, ACTION_CAMERA_YAW_RIGHT, ACTION_CAMERA_ZOOM_IN,
+        ACTION_CAMERA_ZOOM_OUT, InputState,
+    },
+    math::{Aabb, Vec2, Vec3},
     render::{
         FrameBudget, FrameStats, RendererInfo, SurfaceRendererInfo,
+        camera::{CameraControlInput, RtsCamera, RtsCameraConfig, RtsCameraState},
         editor_world::{
             EditorViewportRect, EditorWorldCameraState, EditorWorldLayerVisibility,
             EditorWorldRenderEvidence, EditorWorldRenderer, PrepareFrameMetricsArgs,
@@ -16,6 +21,9 @@ use litd_engine::{
     },
 };
 use winit::{dpi::PhysicalSize, window::Window};
+
+/// Frame dt used when applying RTS camera input (host targets ~60 Hz redraw).
+const CAMERA_DT_SECONDS: f32 = 1.0 / 60.0;
 
 const CLEAR_COLOR: wgpu::Color = wgpu::Color {
     r: 0.018,
@@ -32,9 +40,8 @@ pub struct GameRuntimeRenderer {
     world_renderer: EditorWorldRenderer,
     frame_index: u64,
     budget: FrameBudget,
-    base_camera_distance: f32,
-    camera_distance: f32,
-    camera_yaw_degrees: f32,
+    /// #877 RTS camera (pan/zoom/yaw). Presentation-only; not sim state.
+    rts_camera: RtsCamera,
     /// Internal (pre-upscale) render resolution derived from the graphics config's
     /// FSR upscale settings (#1741). When upscale is enabled and non-native this is
     /// smaller than the surface; when disabled it equals the surface size. The live
@@ -89,7 +96,6 @@ impl GameRuntimeRenderer {
                 reason: error.to_string(),
             });
         }
-        let base_camera_distance = base_camera_distance(package);
         let budget = quality
             .map(|quality| quality.frame_budget())
             .unwrap_or_default();
@@ -102,12 +108,16 @@ impl GameRuntimeRenderer {
             Some(quality) => quality.internal_render_dimensions()?,
             None => (config.width, config.height),
         };
+        let rts_camera = build_runtime_rts_camera(config.width, config.height, package)?;
         tracing::info!(
             surface_width = config.width,
             surface_height = config.height,
             internal_render_width = internal_render_size.0,
             internal_render_height = internal_render_size.1,
             upscale_enabled = quality.map(|q| q.upscale.enabled).unwrap_or(false),
+            camera_distance = rts_camera.state.distance,
+            camera_yaw_deg = rts_camera.state.yaw_rad.to_degrees(),
+            camera_pitch_deg = rts_camera.state.pitch_rad.to_degrees(),
             "runtime renderer upscale config"
         );
         let surface_info = SurfaceRendererInfo::from_surface(&context, &config);
@@ -119,9 +129,7 @@ impl GameRuntimeRenderer {
             world_renderer,
             frame_index: 0,
             budget,
-            base_camera_distance,
-            camera_distance: base_camera_distance,
-            camera_yaw_degrees: package_yaw(package),
+            rts_camera,
             gpu_validation_each_frame,
             surface_info,
             internal_render_size,
@@ -150,7 +158,7 @@ impl GameRuntimeRenderer {
 
     pub fn render_frame(
         &mut self,
-        input: &InputState,
+        input: &mut InputState,
     ) -> Result<(FrameStats, RendererInfo), EngineError> {
         let _hot_path = enter_hot_path(HotPathPhase::RenderFrame);
         self.sync_window_size()?;
@@ -173,7 +181,7 @@ impl GameRuntimeRenderer {
                 self.info(),
             ));
         }
-        self.update_camera_from_input(input);
+        self.update_camera_from_input(input)?;
         let started = Instant::now();
         let alloc_start = litd_engine::frame_alloc::allocation_count();
         let viewport = EditorViewportRect::new(0, 0, self.config.width, self.config.height)?;
@@ -275,6 +283,8 @@ impl GameRuntimeRenderer {
         self.surface.configure(self.context.device(), &self.config);
         // Keep the cached surface-derived info in lockstep with every reconfigure (#1485 f5).
         self.surface_info = SurfaceRendererInfo::from_surface(&self.context, &self.config);
+        self.rts_camera.config.viewport_width = size.width;
+        self.rts_camera.config.viewport_height = size.height;
         Ok(())
     }
 
@@ -283,11 +293,12 @@ impl GameRuntimeRenderer {
     }
 
     pub fn camera(&self) -> EditorWorldCameraState {
+        // EditorWorldCameraState uses negative pitch for look-down; RtsCamera uses positive.
         EditorWorldCameraState {
-            target_world: Vec3::ZERO,
-            distance: self.camera_distance,
-            yaw_degrees: self.camera_yaw_degrees,
-            pitch_degrees: -62.0,
+            target_world: self.rts_camera.state.target,
+            distance: self.rts_camera.state.distance,
+            yaw_degrees: self.rts_camera.state.yaw_rad.to_degrees(),
+            pitch_degrees: -self.rts_camera.state.pitch_rad.to_degrees(),
         }
     }
 
@@ -318,33 +329,65 @@ impl GameRuntimeRenderer {
         Ok(())
     }
 
-    fn update_camera_from_input(&mut self, input: &InputState) {
-        if input.action_state(ACTION_CAMERA_FORWARD).down {
-            self.camera_distance = (self.camera_distance - 2.0).max(72.0);
-        } else {
-            self.camera_distance = (self.camera_distance + 0.5).min(self.base_camera_distance);
-        }
-        if input.action_state(ACTION_CAMERA_LEFT).down {
-            self.camera_yaw_degrees -= 1.5;
-        }
-        if input.action_state(ACTION_CAMERA_RIGHT).down {
-            self.camera_yaw_degrees += 1.5;
-        }
+    fn update_camera_from_input(&mut self, input: &mut InputState) -> Result<(), EngineError> {
+        let pan_y = axis_from_actions(input, ACTION_CAMERA_FORWARD, ACTION_CAMERA_BACK);
+        let pan_x = axis_from_actions(input, ACTION_CAMERA_RIGHT, ACTION_CAMERA_LEFT);
+        let rotate = axis_from_actions(input, ACTION_CAMERA_YAW_RIGHT, ACTION_CAMERA_YAW_LEFT);
+        let key_zoom = axis_from_actions(input, ACTION_CAMERA_ZOOM_IN, ACTION_CAMERA_ZOOM_OUT);
+        // Wheel-up (positive) zooms in; key + also zooms in.
+        let zoom = key_zoom + input.take_scroll_y();
+        self.rts_camera.apply_input(
+            CameraControlInput {
+                pan_axis: Vec2::new(pan_x, pan_y),
+                zoom_axis: zoom,
+                rotate_axis: rotate,
+                pitch_axis: 0.0,
+            },
+            CAMERA_DT_SECONDS,
+        )
     }
 }
 
-fn base_camera_distance(package: &RuntimePackageReadback) -> f32 {
-    let asset_bias = package.asset_count.min(8) as f32 * 3.0;
-    118.0 - asset_bias
+fn axis_from_actions(input: &InputState, positive: &str, negative: &str) -> f32 {
+    let mut axis = 0.0;
+    if input.action_state(positive).down {
+        axis += 1.0;
+    }
+    if input.action_state(negative).down {
+        axis -= 1.0;
+    }
+    axis
 }
 
-fn package_yaw(package: &RuntimePackageReadback) -> f32 {
-    let prefix = package
+/// Build a playable top-down RTS camera framed on the runtime reference battlefield.
+fn build_runtime_rts_camera(
+    width: u32,
+    height: u32,
+    package: &RuntimePackageReadback,
+) -> Result<RtsCamera, EngineError> {
+    // ED11 reference island spans roughly ±40 world units; keep pan inside a generous pad.
+    let bounds = Aabb::from_center_half_extents(Vec3::ZERO, Vec3::new(80.0, 40.0, 80.0))?;
+    let mut config = RtsCameraConfig::standard(width.max(1), height.max(1), bounds);
+    // Pull max zoom out so the whole island reads as a map, not a model viewer.
+    config.max_distance = 140.0;
+    config.min_distance = 12.0;
+    config.pan_speed = 36.0;
+    config.zoom_speed = 48.0;
+    config.rotate_speed_rad = 120.0_f32.to_radians();
+    // Stable isometric-ish start; slight yaw bias from package id so two packages differ.
+    let yaw_bias = package
         .document_fingerprint
-        .get(0..4)
-        .and_then(|value| u16::from_str_radix(value, 16).ok())
-        .unwrap_or(0);
-    f32::from(prefix % 360)
+        .get(0..2)
+        .and_then(|value| u8::from_str_radix(value, 16).ok())
+        .map(|v| f32::from(v) * 0.5)
+        .unwrap_or(45.0);
+    let state = RtsCameraState {
+        target: Vec3::new(4.0, 0.0, 6.0),
+        yaw_rad: yaw_bias.to_radians(),
+        pitch_rad: 58.0_f32.to_radians(),
+        distance: 72.0,
+    };
+    RtsCamera::new(config, state)
 }
 
 /// Drawable (non-zero) physical size, or `None` when Windows reports a suspended surface.

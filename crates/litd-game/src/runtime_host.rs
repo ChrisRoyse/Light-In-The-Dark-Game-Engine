@@ -280,7 +280,7 @@ impl RuntimeHostApp {
             self.fail_and_exit(event_loop, "renderer missing during redraw".to_string());
             return false;
         };
-        let (render_frame, renderer_info) = match renderer.render_frame(&self.input) {
+        let (render_frame, renderer_info) = match renderer.render_frame(&mut self.input) {
             Ok(frame) => frame,
             Err(error) => {
                 self.fail_and_exit(event_loop, format!("render frame failed: {error}"));
