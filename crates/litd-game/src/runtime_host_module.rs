@@ -7,7 +7,7 @@ use litd_engine::{
     EngineError,
     app::{AppModule, FrameTick},
     game_package::RuntimePackageReadback,
-    game_runtime::{CampaignFlow, MatchRuntimeSession, SessionOrder},
+    game_runtime::{CampaignFlow, MatchRuntimeSession, OrderTargetKind, SessionOrder},
 };
 
 use crate::runtime_state::RuntimeCounterState;
@@ -25,9 +25,23 @@ pub(super) struct RuntimeCounters {
     session_active: AtomicBool,
     session_ticks: AtomicU64,
     session_state_hash: AtomicU64,
+    /// #1894: bits 0..=3 set when host observes QWER ability just_pressed.
+    ability_slot_mask: AtomicU64,
+    ability_cast_accepted: AtomicU64,
+    ability_cast_rejected: AtomicU64,
+    last_ability_slot: AtomicU64,
+    last_ability_id: AtomicU64,
 }
 
 impl RuntimeCounters {
+    /// Host: mark ability slots 0..=3 pressed this frame (#1894).
+    pub(super) fn queue_ability_slots(&self, mask: u8) {
+        if mask != 0 {
+            self.ability_slot_mask
+                .fetch_or(u64::from(mask), Ordering::Relaxed);
+        }
+    }
+
     pub(super) fn snapshot(&self) -> RuntimeCounterState {
         let session_active = self.session_active.load(Ordering::Relaxed);
         RuntimeCounterState {
@@ -42,6 +56,10 @@ impl RuntimeCounters {
             } else {
                 String::new()
             },
+            ability_cast_accepted: self.ability_cast_accepted.load(Ordering::Relaxed),
+            ability_cast_rejected: self.ability_cast_rejected.load(Ordering::Relaxed),
+            last_ability_slot: self.last_ability_slot.load(Ordering::Relaxed) as u8,
+            last_ability_id: self.last_ability_id.load(Ordering::Relaxed) as u16,
         }
     }
 }
@@ -99,6 +117,158 @@ impl GameRuntimeModule {
         }
         Ok(None)
     }
+
+    /// #1894: map ability bar slots to the Nth capability on the local selection
+    /// (MOBA-style QWER). Rejects loud with counters when selection/capability missing.
+    fn drain_ability_slots(&mut self) -> Result<(), EngineError> {
+        let mask = self.counters.ability_slot_mask.swap(0, Ordering::Relaxed) as u8;
+        if mask == 0 {
+            return Ok(());
+        }
+        let Some(session) = &mut self.session else {
+            for slot in 0u8..4 {
+                if mask & (1 << slot) != 0 {
+                    self.counters
+                        .ability_cast_rejected
+                        .fetch_add(1, Ordering::Relaxed);
+                    self.counters
+                        .last_ability_slot
+                        .store(u64::from(slot), Ordering::Relaxed);
+                    tracing::warn!(
+                        code = "LITD-ABILITY-SLOT-NO-SESSION",
+                        slot,
+                        "ability slot pressed but package has no match session"
+                    );
+                }
+            }
+            return Ok(());
+        };
+
+        const LOCAL_PLAYER: u8 = 0;
+        for slot in 0u8..4 {
+            if mask & (1 << slot) == 0 {
+                continue;
+            }
+            self.counters
+                .last_ability_slot
+                .store(u64::from(slot), Ordering::Relaxed);
+            match cast_ability_slot(session, LOCAL_PLAYER, slot) {
+                Ok(ability_id) => {
+                    self.counters
+                        .ability_cast_accepted
+                        .fetch_add(1, Ordering::Relaxed);
+                    self.counters
+                        .last_ability_id
+                        .store(u64::from(ability_id), Ordering::Relaxed);
+                    self.counters
+                        .session_state_hash
+                        .store(session.combined_state_hash(), Ordering::Relaxed);
+                    tracing::info!(
+                        code = "LITD-ABILITY-SLOT-CAST",
+                        slot,
+                        ability_id,
+                        "MOBA ability slot cast accepted"
+                    );
+                }
+                Err(error) => {
+                    self.counters
+                        .ability_cast_rejected
+                        .fetch_add(1, Ordering::Relaxed);
+                    tracing::warn!(
+                        code = "LITD-ABILITY-SLOT-REJECTED",
+                        slot,
+                        error = %error,
+                        "MOBA ability slot cast rejected"
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Resolve selection (or first owned unit), map slot -> Nth capability, issue order.
+fn cast_ability_slot(
+    session: &mut MatchRuntimeSession,
+    player: u8,
+    slot: u8,
+) -> Result<u16, EngineError> {
+    let match_state = session.match_state();
+    let mut units: Vec<u32> = match_state
+        .selection()
+        .selection(usize::from(player))
+        .map_err(|e| runtime_host_error("ability.selection", e.to_string()))?
+        .members()
+        .to_vec();
+    if units.is_empty() {
+        units = match_state.alive_owned_units(player);
+        if units.is_empty() {
+            return Err(runtime_host_error(
+                "ability.selection",
+                format!("player {player} has no selected or owned units for ability slot {slot}"),
+            ));
+        }
+        // Auto-select first owned unit so subsequent orders have a selection.
+        let first = units[0];
+        session
+            .apply(SessionOrder::SelectUnits {
+                player,
+                units: vec![first],
+            })
+            .map_err(|e| runtime_host_error("ability.select", e.to_string()))?;
+        units = vec![first];
+    }
+
+    let primary = units[0];
+    let caps = session
+        .match_state()
+        .capabilities(primary)
+        .map_err(|e| runtime_host_error("ability.caps", e.to_string()))?;
+    let cap = caps.get(usize::from(slot)).ok_or_else(|| {
+        runtime_host_error(
+            "ability.slot",
+            format!(
+                "unit {primary} has {} capabilities; slot {slot} is empty (QWER bar)",
+                caps.len()
+            ),
+        )
+    })?;
+    let ability = cap.ability;
+    let order = match cap.target_kind {
+        OrderTargetKind::None => SessionOrder::IssueAbilityNoTarget {
+            player,
+            units: units.clone(),
+            ability,
+            queued: false,
+        },
+        OrderTargetKind::Point => {
+            // Ground under the unit (or field cell if available).
+            let (x, z) = session
+                .field_unit(primary)
+                .map(|u| (u.cell_x, u.cell_z))
+                .unwrap_or((0, 0));
+            SessionOrder::IssueMove {
+                player,
+                units: units.clone(),
+                ability,
+                x,
+                z,
+                queued: false,
+            }
+        }
+        OrderTargetKind::Unit => {
+            return Err(runtime_host_error(
+                "ability.target",
+                format!(
+                    "ability {ability} on slot {slot} requires a unit target; click-target UI not yet wired"
+                ),
+            ));
+        }
+    };
+    session
+        .apply(order)
+        .map_err(|e| runtime_host_error("ability.cast", e.to_string()))?;
+    Ok(ability)
 }
 
 impl AppModule for GameRuntimeModule {
@@ -130,6 +300,8 @@ impl AppModule for GameRuntimeModule {
 
     fn on_update(&mut self, _tick: &FrameTick) -> Result<(), EngineError> {
         self.counters.updates.fetch_add(1, Ordering::Relaxed);
+        // #1894: drain QWER ability-slot presses into session cast orders.
+        self.drain_ability_slots()?;
         Ok(())
     }
 

@@ -437,6 +437,15 @@ impl MatchState {
             .any(|c| c.ability == ability))
     }
 
+    /// Alive unit ids owned by `player`, sorted (stable for ability auto-select #1894).
+    pub fn alive_owned_units(&self, player: PlayerId) -> Vec<UnitId> {
+        self.units
+            .iter()
+            .filter(|u| u.alive && u.owner == player)
+            .map(|u| u.unit)
+            .collect()
+    }
+
     /// Deterministic digest of the entire match state. Folds tick, roster +
     /// alliance matrix, groups, selections, victory results/triggers, structure
     /// ledger, and every unit's alive flag + order book, all in stable order.

@@ -8,7 +8,7 @@ use litd_engine::{
     EngineError,
     app::{AppFrameStats, AppRuntime},
     game_package::RuntimePackageReadback,
-    input::{ACTION_CAMERA_FORWARD, ACTION_CONFIRM, InputState},
+    input::{ABILITY_SLOT_ACTIONS, ACTION_CAMERA_FORWARD, ACTION_CONFIRM, InputState},
     performance_quality::GraphicsQualitySettings,
     render::{FrameStats, RendererInfo},
 };
@@ -269,7 +269,20 @@ impl RuntimeHostApp {
             .min(GameRuntimeRenderer::frame_duration_hint())
     }
 
+    /// #1894: record just_pressed QWER ability slots for the match module.
+    fn queue_ability_slot_presses(&self) {
+        let mut mask = 0u8;
+        for (slot, action) in ABILITY_SLOT_ACTIONS.iter().enumerate() {
+            if self.input.action_state(action).just_pressed {
+                mask |= 1 << slot;
+            }
+        }
+        self.counters.queue_ability_slots(mask);
+    }
+
     fn draw_frame(&mut self, event_loop: &ActiveEventLoop) -> bool {
+        // #1894: queue QWER ability slots before the module update drains them.
+        self.queue_ability_slot_presses();
         let app_frame = match self.runtime.frame(Instant::now()) {
             Ok(stats) => stats,
             Err(error) => {

@@ -76,6 +76,22 @@ pub struct RuntimeCounterState {
     /// Empty when no runtime session was instantiated.
     #[serde(default)]
     pub session_state_hash: String,
+    /// #1894: accepted MOBA ability-slot casts this process.
+    #[serde(default)]
+    pub ability_cast_accepted: u64,
+    /// #1894: rejected casts (empty selection, no capability, validate fail).
+    #[serde(default)]
+    pub ability_cast_rejected: u64,
+    /// #1894: last ability bar slot pressed (0..=3), or 255 if none.
+    #[serde(default = "default_last_ability_slot")]
+    pub last_ability_slot: u8,
+    /// #1894: last ability id dispatched (or attempted).
+    #[serde(default)]
+    pub last_ability_id: u16,
+}
+
+fn default_last_ability_slot() -> u8 {
+    255
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -11,13 +11,26 @@ pub const ACTION_CAMERA_FORWARD: &str = "editor.camera.forward";
 pub const ACTION_CAMERA_BACK: &str = "editor.camera.back";
 pub const ACTION_CAMERA_LEFT: &str = "editor.camera.left";
 pub const ACTION_CAMERA_RIGHT: &str = "editor.camera.right";
-/// Yaw left/right for RTS orbit (Q/E). Distinct from pan left/right (A/D).
+/// Yaw left/right for RTS orbit. **Not** Q/E in play defaults (#1893: QWER = abilities).
 pub const ACTION_CAMERA_YAW_LEFT: &str = "editor.camera.yaw_left";
 pub const ACTION_CAMERA_YAW_RIGHT: &str = "editor.camera.yaw_right";
 pub const ACTION_CAMERA_ZOOM_IN: &str = "editor.camera.zoom_in";
 pub const ACTION_CAMERA_ZOOM_OUT: &str = "editor.camera.zoom_out";
+/// MOBA-style ability bar slots 0..=3 on QWER (#1893/#224).
+pub const ACTION_ABILITY_SLOT_0: &str = "game.ability.slot.0";
+pub const ACTION_ABILITY_SLOT_1: &str = "game.ability.slot.1";
+pub const ACTION_ABILITY_SLOT_2: &str = "game.ability.slot.2";
+pub const ACTION_ABILITY_SLOT_3: &str = "game.ability.slot.3";
 pub const ACTION_CONFIRM: &str = "editor.confirm";
 pub const ACTION_ORBIT: &str = "editor.viewport.orbit";
+
+/// Ordered ability-slot action ids for QWER (#1893).
+pub const ABILITY_SLOT_ACTIONS: [&str; 4] = [
+    ACTION_ABILITY_SLOT_0,
+    ACTION_ABILITY_SLOT_1,
+    ACTION_ABILITY_SLOT_2,
+    ACTION_ABILITY_SLOT_3,
+];
 
 const GAMEPAD_AXIS_THRESHOLD: f32 = 0.5;
 
@@ -99,8 +112,10 @@ impl InputBindings {
         bindings
     }
 
-    /// #1892 WC3-class RTS play defaults: **no WASD pan**.
-    /// Edge-scroll + middle-mouse pan live in the host; here only optional keys.
+    /// #1892/#1893 WC3/MOBA-class RTS play defaults:
+    /// - **no WASD pan**
+    /// - **QWER = ability slots** (not camera)
+    /// - Edge-scroll + MMB pan live in the host; yaw optional on `[`/`]`
     pub fn rts_play_defaults() -> Self {
         let mut bindings = Self::default();
         // Arrow keys optional secondary pan (not WASD).
@@ -108,12 +123,24 @@ impl InputBindings {
         bindings.bind(ACTION_CAMERA_BACK, InputBinding::Key(KeyCode::ArrowDown));
         bindings.bind(ACTION_CAMERA_LEFT, InputBinding::Key(KeyCode::ArrowLeft));
         bindings.bind(ACTION_CAMERA_RIGHT, InputBinding::Key(KeyCode::ArrowRight));
-        bindings.bind(ACTION_CAMERA_YAW_LEFT, InputBinding::Key(KeyCode::KeyQ));
-        bindings.bind(ACTION_CAMERA_YAW_RIGHT, InputBinding::Key(KeyCode::KeyE));
+        // Camera yaw: brackets only — never Q/E (#1893).
+        bindings.bind(
+            ACTION_CAMERA_YAW_LEFT,
+            InputBinding::Key(KeyCode::BracketLeft),
+        );
+        bindings.bind(
+            ACTION_CAMERA_YAW_RIGHT,
+            InputBinding::Key(KeyCode::BracketRight),
+        );
         bindings.bind(ACTION_CAMERA_ZOOM_IN, InputBinding::Key(KeyCode::Equal));
         bindings.bind(ACTION_CAMERA_ZOOM_OUT, InputBinding::Key(KeyCode::Minus));
         bindings.bind(ACTION_CAMERA_ZOOM_IN, InputBinding::Key(KeyCode::PageUp));
         bindings.bind(ACTION_CAMERA_ZOOM_OUT, InputBinding::Key(KeyCode::PageDown));
+        // MOBA ability bar: Q W E R -> slots 0..=3.
+        bindings.bind(ACTION_ABILITY_SLOT_0, InputBinding::Key(KeyCode::KeyQ));
+        bindings.bind(ACTION_ABILITY_SLOT_1, InputBinding::Key(KeyCode::KeyW));
+        bindings.bind(ACTION_ABILITY_SLOT_2, InputBinding::Key(KeyCode::KeyE));
+        bindings.bind(ACTION_ABILITY_SLOT_3, InputBinding::Key(KeyCode::KeyR));
         bindings.bind(ACTION_CONFIRM, InputBinding::Mouse(MouseButton::Left));
         bindings.bind(
             ACTION_CONFIRM,
@@ -389,5 +416,43 @@ mod tests {
 
         assert!(input.action_state(ACTION_CONFIRM).down);
         assert!(input.action_state(ACTION_CAMERA_FORWARD).down);
+    }
+
+    #[test]
+    fn rts_play_defaults_map_qwer_to_ability_slots_not_camera() {
+        let bindings = InputBindings::rts_play_defaults();
+        assert_eq!(
+            bindings.bindings_for(ACTION_ABILITY_SLOT_0),
+            &[InputBinding::Key(KeyCode::KeyQ)]
+        );
+        assert_eq!(
+            bindings.bindings_for(ACTION_ABILITY_SLOT_1),
+            &[InputBinding::Key(KeyCode::KeyW)]
+        );
+        assert_eq!(
+            bindings.bindings_for(ACTION_ABILITY_SLOT_2),
+            &[InputBinding::Key(KeyCode::KeyE)]
+        );
+        assert_eq!(
+            bindings.bindings_for(ACTION_ABILITY_SLOT_3),
+            &[InputBinding::Key(KeyCode::KeyR)]
+        );
+        // Q/E must not yaw the camera in RTS play (#1893).
+        assert!(
+            !bindings
+                .bindings_for(ACTION_CAMERA_YAW_LEFT)
+                .contains(&InputBinding::Key(KeyCode::KeyQ))
+        );
+        assert!(
+            !bindings
+                .bindings_for(ACTION_CAMERA_YAW_RIGHT)
+                .contains(&InputBinding::Key(KeyCode::KeyE))
+        );
+        // WASD must not pan.
+        assert!(
+            !bindings
+                .bindings_for(ACTION_CAMERA_FORWARD)
+                .contains(&InputBinding::Key(KeyCode::KeyW))
+        );
     }
 }

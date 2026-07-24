@@ -59,6 +59,14 @@ pub enum SessionOrder {
         z: i32,
         queued: bool,
     },
+    /// #1894: MOBA-style ability bar no-target cast (QWER slots -> ability id).
+    /// Validated against selection ownership + unit capability set.
+    IssueAbilityNoTarget {
+        player: u8,
+        units: Vec<u32>,
+        ability: u16,
+        queued: bool,
+    },
     /// Destroy a match unit/structure, flipping victory/defeat in melee (#838).
     /// Scripted / trigger kills; combat uses [`SessionOrder::ApplyDamage`].
     DestroyUnit { unit: u32 },
@@ -266,6 +274,15 @@ impl MatchRuntimeSession {
             } => {
                 let target = FixedVec3::new(Fixed::from_i32(*x), Fixed::ZERO, Fixed::from_i32(*z));
                 let order = UnitOrder::point(*ability, target, *queued);
+                self.match_state.issue_order(*player, units, order)?;
+            }
+            SessionOrder::IssueAbilityNoTarget {
+                player,
+                units,
+                ability,
+                queued,
+            } => {
+                let order = UnitOrder::no_target(*ability, *queued);
                 self.match_state.issue_order(*player, units, order)?;
             }
             SessionOrder::DestroyUnit { unit } => {
