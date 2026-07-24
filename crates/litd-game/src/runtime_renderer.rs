@@ -60,7 +60,9 @@ impl GameRuntimeRenderer {
         quality: Option<litd_engine::performance_quality::GraphicsQualitySettings>,
         gpu_validation_each_frame: bool,
     ) -> Result<Self, EngineError> {
-        let size = non_zero_size(window.inner_size())?;
+        // Prefer the live inner size; fall back to a drawable default if Windows
+        // reports 0x0 before the first non-zero resize (same class as surface suspend).
+        let size = drawable_size(window.inner_size()).unwrap_or(PhysicalSize::new(1280, 720));
         let instance = wgpu::Instance::new(&engine_instance_descriptor());
         let surface = instance.create_surface(window.clone())?;
         let context = GpuContext::new_for_surface(instance, &surface).await?;
@@ -152,6 +154,25 @@ impl GameRuntimeRenderer {
     ) -> Result<(FrameStats, RendererInfo), EngineError> {
         let _hot_path = enter_hot_path(HotPathPhase::RenderFrame);
         self.sync_window_size()?;
+        // Do not acquire/present while Windows has the surface at 0x0.
+        if drawable_size(self.window.inner_size()).is_none() {
+            return Ok((
+                FrameStats {
+                    frame_index: self.frame_index,
+                    gpu_context_id: self.context.context_id(),
+                    width: self.config.width,
+                    height: self.config.height,
+                    render_graph_passes: self.world_renderer.render_graph_passes(),
+                    draw_calls: 0,
+                    allocations: 0,
+                    frame_ns: 0,
+                    clear_color: color_array(CLEAR_COLOR),
+                    budget: self.budget,
+                    budget_ok: true,
+                },
+                self.info(),
+            ));
+        }
         self.update_camera_from_input(input);
         let started = Instant::now();
         let alloc_start = litd_engine::frame_alloc::allocation_count();
@@ -234,7 +255,18 @@ impl GameRuntimeRenderer {
     }
 
     pub fn resize(&mut self, size: PhysicalSize<u32>) -> Result<(), EngineError> {
-        let size = non_zero_size(size)?;
+        // Windows emits Resized(0x0) on minimize / DPI / show-hide transitions.
+        // Match the editor surface-suspend path: keep the last drawable config and
+        // do not fail-closed the whole runtime (visible skirmish was dying ~12s in).
+        let Some(size) = drawable_size(size) else {
+            tracing::info!(
+                code = "LITD-RUNTIME-SURFACE-SUSPENDED",
+                width = size.width,
+                height = size.height,
+                "runtime surface suspended until a non-zero resize arrives"
+            );
+            return Ok(());
+        };
         if self.config.width == size.width && self.config.height == size.height {
             return Ok(());
         }
@@ -276,6 +308,10 @@ impl GameRuntimeRenderer {
 
     fn sync_window_size(&mut self) -> Result<(), EngineError> {
         let size = self.window.inner_size();
+        // Zero-size windows are suspended; leave the last drawable surface config.
+        if drawable_size(size).is_none() {
+            return Ok(());
+        }
         if self.config.width != size.width || self.config.height != size.height {
             self.resize(size)?;
         }
@@ -311,14 +347,13 @@ fn package_yaw(package: &RuntimePackageReadback) -> f32 {
     f32::from(prefix % 360)
 }
 
-fn non_zero_size(size: PhysicalSize<u32>) -> Result<PhysicalSize<u32>, EngineError> {
+/// Drawable (non-zero) physical size, or `None` when Windows reports a suspended surface.
+fn drawable_size(size: PhysicalSize<u32>) -> Option<PhysicalSize<u32>> {
     if size.width == 0 || size.height == 0 {
-        return Err(EngineError::InvalidSurfaceSize {
-            width: size.width,
-            height: size.height,
-        });
+        None
+    } else {
+        Some(size)
     }
-    Ok(size)
 }
 
 fn color_array(color: wgpu::Color) -> [f64; 4] {
