@@ -8,15 +8,16 @@ use litd_engine::{
     input::{
         ACTION_CAMERA_BACK, ACTION_CAMERA_FORWARD, ACTION_CAMERA_LEFT, ACTION_CAMERA_RIGHT,
         ACTION_CAMERA_YAW_LEFT, ACTION_CAMERA_YAW_RIGHT, ACTION_CAMERA_ZOOM_IN,
-        ACTION_CAMERA_ZOOM_OUT, InputState,
+        ACTION_CAMERA_ZOOM_OUT, ACTION_ORBIT, InputState,
     },
     math::{Aabb, Vec2, Vec3},
     render::{
         FrameBudget, FrameStats, RendererInfo, SurfaceRendererInfo,
-        camera::{CameraControlInput, RtsCamera, RtsCameraConfig, RtsCameraState},
+        camera::{CameraControlInput, EdgeScrollInput, RtsCamera, RtsCameraConfig, RtsCameraState},
         editor_world::{
             EditorViewportRect, EditorWorldCameraState, EditorWorldLayerVisibility,
             EditorWorldRenderEvidence, EditorWorldRenderer, PrepareFrameMetricsArgs,
+            build_package_world_scene,
         },
     },
 };
@@ -24,6 +25,8 @@ use winit::{dpi::PhysicalSize, window::Window};
 
 /// Frame dt used when applying RTS camera input (host targets ~60 Hz redraw).
 const CAMERA_DT_SECONDS: f32 = 1.0 / 60.0;
+/// WC3-style edge band in CSS/logical-ish pixels (#1892 / #36).
+const EDGE_SCROLL_MARGIN_PX: f32 = 24.0;
 
 const CLEAR_COLOR: wgpu::Color = wgpu::Color {
     r: 0.018,
@@ -42,6 +45,8 @@ pub struct GameRuntimeRenderer {
     budget: FrameBudget,
     /// #877 RTS camera (pan/zoom/yaw). Presentation-only; not sim state.
     rts_camera: RtsCamera,
+    /// Previous cursor for middle-mouse drag pan (#1892).
+    last_cursor_px: Option<Vec2>,
     /// Internal (pre-upscale) render resolution derived from the graphics config's
     /// FSR upscale settings (#1741). When upscale is enabled and non-native this is
     /// smaller than the surface; when disabled it equals the surface size. The live
@@ -80,15 +85,18 @@ impl GameRuntimeRenderer {
                 height: size.height,
             })?;
         surface.configure(context.device(), &config);
+        // #1891: package map file -> scene. Fail closed — never ED11 for package play.
+        let package_scene = build_package_world_scene(package)?;
         context
             .device()
             .push_error_scope(wgpu::ErrorFilter::Validation);
-        let world_renderer = EditorWorldRenderer::new(
+        let world_renderer = EditorWorldRenderer::new_with_scene(
             context.device(),
             context.queue(),
             config.format,
             size.width,
             size.height,
+            package_scene.scene,
         )?;
         if let Some(error) = context.device().pop_error_scope().await {
             return Err(EngineError::EditorWorldRendererInvalidConfig {
@@ -108,7 +116,12 @@ impl GameRuntimeRenderer {
             Some(quality) => quality.internal_render_dimensions()?,
             None => (config.width, config.height),
         };
-        let rts_camera = build_runtime_rts_camera(config.width, config.height, package)?;
+        let rts_camera = build_runtime_rts_camera(
+            config.width,
+            config.height,
+            package_scene.map_center,
+            package_scene.map_half_extent,
+        )?;
         tracing::info!(
             surface_width = config.width,
             surface_height = config.height,
@@ -118,7 +131,10 @@ impl GameRuntimeRenderer {
             camera_distance = rts_camera.state.distance,
             camera_yaw_deg = rts_camera.state.yaw_rad.to_degrees(),
             camera_pitch_deg = rts_camera.state.pitch_rad.to_degrees(),
-            "runtime renderer upscale config"
+            package_document_id = %package_scene.document_id,
+            terrain_cell_count = package_scene.terrain_cell_count,
+            marker_count = package_scene.marker_count,
+            "runtime renderer package map + RTS camera ready"
         );
         let surface_info = SurfaceRendererInfo::from_surface(&context, &config);
         Ok(Self {
@@ -130,6 +146,7 @@ impl GameRuntimeRenderer {
             frame_index: 0,
             budget,
             rts_camera,
+            last_cursor_px: None,
             gpu_validation_each_frame,
             surface_info,
             internal_render_size,
@@ -330,12 +347,28 @@ impl GameRuntimeRenderer {
     }
 
     fn update_camera_from_input(&mut self, input: &mut InputState) -> Result<(), EngineError> {
-        let pan_y = axis_from_actions(input, ACTION_CAMERA_FORWARD, ACTION_CAMERA_BACK);
-        let pan_x = axis_from_actions(input, ACTION_CAMERA_RIGHT, ACTION_CAMERA_LEFT);
+        // Optional arrow-key pan (no WASD — #1892).
+        let mut pan_y = axis_from_actions(input, ACTION_CAMERA_FORWARD, ACTION_CAMERA_BACK);
+        let mut pan_x = axis_from_actions(input, ACTION_CAMERA_RIGHT, ACTION_CAMERA_LEFT);
         let rotate = axis_from_actions(input, ACTION_CAMERA_YAW_RIGHT, ACTION_CAMERA_YAW_LEFT);
         let key_zoom = axis_from_actions(input, ACTION_CAMERA_ZOOM_IN, ACTION_CAMERA_ZOOM_OUT);
-        // Wheel-up (positive) zooms in; key + also zooms in.
         let zoom = key_zoom + input.take_scroll_y();
+
+        // Middle-mouse drag pan (ACTION_ORBIT bound to MMB in rts_play_defaults).
+        let cursor = input
+            .stats()
+            .cursor_position
+            .map(|(x, y)| Vec2::new(x as f32, y as f32));
+        if input.action_state(ACTION_ORBIT).down {
+            if let (Some(cur), Some(prev)) = (cursor, self.last_cursor_px) {
+                let delta = cur - prev;
+                // Drag left -> look right (invert like WC3 middle-pan grab).
+                pan_x += (-delta.x / 48.0).clamp(-2.0, 2.0);
+                pan_y += (delta.y / 48.0).clamp(-2.0, 2.0);
+            }
+        }
+        self.last_cursor_px = cursor;
+
         self.rts_camera.apply_input(
             CameraControlInput {
                 pan_axis: Vec2::new(pan_x, pan_y),
@@ -344,7 +377,29 @@ impl GameRuntimeRenderer {
                 pitch_axis: 0.0,
             },
             CAMERA_DT_SECONDS,
-        )
+        )?;
+
+        // Edge-scroll when cursor is inside the window (#36/#1892).
+        if let Some(cur) = cursor {
+            let w = self.config.width as f32;
+            let h = self.config.height as f32;
+            if cur.x >= 0.0 && cur.y >= 0.0 && cur.x <= w && cur.y <= h {
+                let margin = EDGE_SCROLL_MARGIN_PX.min(w.min(h) * 0.2);
+                if margin > 1.0 {
+                    // Ignore edge-scroll errors at exact margins; only apply when valid.
+                    if let Ok(()) = self.rts_camera.apply_edge_scroll(
+                        EdgeScrollInput {
+                            cursor_px: cur,
+                            margin_px: margin,
+                        },
+                        CAMERA_DT_SECONDS,
+                    ) {
+                        // applied
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 }
 
@@ -359,33 +414,26 @@ fn axis_from_actions(input: &InputState, positive: &str, negative: &str) -> f32 
     axis
 }
 
-/// Build a playable top-down RTS camera framed on the runtime reference battlefield.
+/// Frame RTS camera on the package map center (#1891).
 fn build_runtime_rts_camera(
     width: u32,
     height: u32,
-    package: &RuntimePackageReadback,
+    map_center: Vec3,
+    map_half_extent: f32,
 ) -> Result<RtsCamera, EngineError> {
-    // ED11 reference island spans roughly ±40 world units; keep pan inside a generous pad.
-    let bounds = Aabb::from_center_half_extents(Vec3::ZERO, Vec3::new(80.0, 40.0, 80.0))?;
+    let pad = (map_half_extent + 4.0).max(12.0);
+    let bounds = Aabb::from_center_half_extents(map_center, Vec3::new(pad, 40.0, pad))?;
     let mut config = RtsCameraConfig::standard(width.max(1), height.max(1), bounds);
-    // Pull max zoom out so the whole island reads as a map, not a model viewer.
-    config.max_distance = 140.0;
-    config.min_distance = 12.0;
-    config.pan_speed = 36.0;
-    config.zoom_speed = 48.0;
-    config.rotate_speed_rad = 120.0_f32.to_radians();
-    // Stable isometric-ish start; slight yaw bias from package id so two packages differ.
-    let yaw_bias = package
-        .document_fingerprint
-        .get(0..2)
-        .and_then(|value| u8::from_str_radix(value, 16).ok())
-        .map(|v| f32::from(v) * 0.5)
-        .unwrap_or(45.0);
+    config.max_distance = (map_half_extent * 4.0).clamp(24.0, 120.0);
+    config.min_distance = 6.0;
+    config.pan_speed = 28.0;
+    config.zoom_speed = 36.0;
+    config.rotate_speed_rad = 100.0_f32.to_radians();
     let state = RtsCameraState {
-        target: Vec3::new(4.0, 0.0, 6.0),
-        yaw_rad: yaw_bias.to_radians(),
+        target: map_center,
+        yaw_rad: 45.0_f32.to_radians(),
         pitch_rad: 58.0_f32.to_radians(),
-        distance: 72.0,
+        distance: (map_half_extent * 2.4).clamp(18.0, 80.0),
     };
     RtsCamera::new(config, state)
 }

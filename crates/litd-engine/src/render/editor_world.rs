@@ -19,6 +19,8 @@ mod editor_world_frame;
 mod editor_world_gpu;
 #[path = "editor_world_layers.rs"]
 mod editor_world_layers;
+#[path = "editor_world_package_scene.rs"]
+mod editor_world_package_scene;
 #[path = "editor_world_post.rs"]
 mod editor_world_post;
 #[path = "editor_world_reference_scene.rs"]
@@ -38,6 +40,7 @@ use editor_world_gpu::{
 pub use editor_world_layers::{
     EditorWorldLayerVisibility, EditorWorldSceneLayer, EditorWorldSceneLayerKind,
 };
+pub use editor_world_package_scene::{PackageWorldSceneBuild, build_package_world_scene};
 use editor_world_post::{EDITOR_WORLD_HDR_FORMAT, EditorWorldPost};
 use editor_world_reference_scene::build_reference_scene;
 pub use editor_world_scene::{

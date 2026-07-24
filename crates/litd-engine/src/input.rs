@@ -68,6 +68,7 @@ pub struct InputBindings {
 impl InputBindings {
     pub fn editor_defaults() -> Self {
         let mut bindings = Self::default();
+        // Editor fly/orbit keeps WASD; RTS play must use `rts_play_defaults` (#1892).
         bindings.bind(ACTION_CAMERA_FORWARD, InputBinding::Key(KeyCode::KeyW));
         bindings.bind(
             ACTION_CAMERA_FORWARD,
@@ -79,7 +80,6 @@ impl InputBindings {
         bindings.bind(ACTION_CAMERA_BACK, InputBinding::Key(KeyCode::KeyS));
         bindings.bind(ACTION_CAMERA_LEFT, InputBinding::Key(KeyCode::KeyA));
         bindings.bind(ACTION_CAMERA_RIGHT, InputBinding::Key(KeyCode::KeyD));
-        // Arrow keys duplicate WASD pan so players find camera controls without docs.
         bindings.bind(ACTION_CAMERA_FORWARD, InputBinding::Key(KeyCode::ArrowUp));
         bindings.bind(ACTION_CAMERA_BACK, InputBinding::Key(KeyCode::ArrowDown));
         bindings.bind(ACTION_CAMERA_LEFT, InputBinding::Key(KeyCode::ArrowLeft));
@@ -96,6 +96,31 @@ impl InputBindings {
             InputBinding::GamepadButton(GamepadButton::South),
         );
         bindings.bind(ACTION_ORBIT, InputBinding::Mouse(MouseButton::Right));
+        bindings
+    }
+
+    /// #1892 WC3-class RTS play defaults: **no WASD pan**.
+    /// Edge-scroll + middle-mouse pan live in the host; here only optional keys.
+    pub fn rts_play_defaults() -> Self {
+        let mut bindings = Self::default();
+        // Arrow keys optional secondary pan (not WASD).
+        bindings.bind(ACTION_CAMERA_FORWARD, InputBinding::Key(KeyCode::ArrowUp));
+        bindings.bind(ACTION_CAMERA_BACK, InputBinding::Key(KeyCode::ArrowDown));
+        bindings.bind(ACTION_CAMERA_LEFT, InputBinding::Key(KeyCode::ArrowLeft));
+        bindings.bind(ACTION_CAMERA_RIGHT, InputBinding::Key(KeyCode::ArrowRight));
+        bindings.bind(ACTION_CAMERA_YAW_LEFT, InputBinding::Key(KeyCode::KeyQ));
+        bindings.bind(ACTION_CAMERA_YAW_RIGHT, InputBinding::Key(KeyCode::KeyE));
+        bindings.bind(ACTION_CAMERA_ZOOM_IN, InputBinding::Key(KeyCode::Equal));
+        bindings.bind(ACTION_CAMERA_ZOOM_OUT, InputBinding::Key(KeyCode::Minus));
+        bindings.bind(ACTION_CAMERA_ZOOM_IN, InputBinding::Key(KeyCode::PageUp));
+        bindings.bind(ACTION_CAMERA_ZOOM_OUT, InputBinding::Key(KeyCode::PageDown));
+        bindings.bind(ACTION_CONFIRM, InputBinding::Mouse(MouseButton::Left));
+        bindings.bind(
+            ACTION_CONFIRM,
+            InputBinding::GamepadButton(GamepadButton::South),
+        );
+        // Middle-mouse is pan drag (host); right-click reserved for orders later.
+        bindings.bind(ACTION_ORBIT, InputBinding::Mouse(MouseButton::Middle));
         bindings
     }
 
@@ -182,6 +207,11 @@ impl InputState {
 
     pub fn with_editor_defaults() -> Self {
         Self::new(InputBindings::editor_defaults())
+    }
+
+    /// RTS package play: edge-scroll / MMB / wheel defaults (#1892).
+    pub fn with_rts_play_defaults() -> Self {
+        Self::new(InputBindings::rts_play_defaults())
     }
 
     pub fn bindings(&self) -> &InputBindings {

@@ -99,7 +99,8 @@ impl RuntimeHostApp {
             package,
             max_frames: config.max_frames,
             runtime,
-            input: InputState::with_editor_defaults(),
+            // #1892: RTS play defaults (edge-scroll/MMB/wheel) — not editor WASD.
+            input: InputState::with_rts_play_defaults(),
             counters,
             renderer: None,
             audio,
