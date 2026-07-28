@@ -6,6 +6,11 @@ pub struct RuntimeHostConfig {
     pub quality: Option<GraphicsQualitySettings>,
     pub gpu_validation: bool,
     pub window_visible: bool,
+    /// #1894 FSV: one-shot ability-slot bitmask (bits 0..=3 = QWER) injected on the
+    /// first frame after boot. Production play leaves this `None` — real presses
+    /// come from input. When set, the host queues the mask once and clears it so
+    /// counters/order_log prove accepted or rejected casts (never silent).
+    pub inject_ability_mask: Option<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -21,6 +21,9 @@ mod editor_world_gpu;
 mod editor_world_layers;
 #[path = "editor_world_package_scene.rs"]
 mod editor_world_package_scene;
+#[cfg(test)]
+#[path = "editor_world_package_scene_tests.rs"]
+mod editor_world_package_scene_tests;
 #[path = "editor_world_post.rs"]
 mod editor_world_post;
 #[path = "editor_world_reference_scene.rs"]

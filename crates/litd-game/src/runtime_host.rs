@@ -62,6 +62,8 @@ struct RuntimeHostApp {
     next_frame_at: Instant,
     gpu_validation: bool,
     window_visible: bool,
+    /// One-shot ability-slot inject for #1894 FSV (see `RuntimeHostConfig`).
+    inject_ability_mask: Option<u8>,
     exit_requested: bool,
     failed: bool,
     failure_reason: Option<String>,
@@ -115,6 +117,7 @@ impl RuntimeHostApp {
             next_frame_at: now,
             gpu_validation: config.gpu_validation,
             window_visible: config.window_visible,
+            inject_ability_mask: config.inject_ability_mask,
             exit_requested: false,
             failed: false,
             failure_reason: None,
@@ -283,6 +286,15 @@ impl RuntimeHostApp {
     fn draw_frame(&mut self, event_loop: &ActiveEventLoop) -> bool {
         // #1894: queue QWER ability slots before the module update drains them.
         self.queue_ability_slot_presses();
+        // FSV one-shot inject (CLI `--inject-ability-mask`) after natural presses.
+        if let Some(mask) = self.inject_ability_mask.take() {
+            tracing::info!(
+                code = "LITD-ABILITY-SLOT-INJECT",
+                mask,
+                "FSV inject of ability-slot mask for #1894 cast path"
+            );
+            self.counters.queue_ability_slots(mask);
+        }
         let app_frame = match self.runtime.frame(Instant::now()) {
             Ok(stats) => stats,
             Err(error) => {

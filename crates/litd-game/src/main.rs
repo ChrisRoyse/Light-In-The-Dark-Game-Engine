@@ -99,6 +99,7 @@ where
             quality: cli.quality,
             gpu_validation: cli.gpu_validation,
             window_visible: !cli.hidden_window,
+            inject_ability_mask: cli.inject_ability_mask,
         },
     )?;
     Ok(RunnerOutcome::Ran(Box::new(runtime_report)))
@@ -122,6 +123,8 @@ struct CliArgs {
     quality: Option<GraphicsQualitySettings>,
     gpu_validation: bool,
     hidden_window: bool,
+    /// #1894 FSV: one-shot QWER ability-slot bitmask (0..=15).
+    inject_ability_mask: Option<u8>,
 }
 
 fn parse_args<I, S>(args: I) -> Result<CliArgs, EngineError>
@@ -138,6 +141,7 @@ where
     let mut quality = None;
     let mut gpu_validation = false;
     let mut hidden_window = false;
+    let mut inject_ability_mask = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--package" => {
@@ -215,6 +219,33 @@ where
                     .ok_or_else(|| cli_error("quality", "--quality requires a tier"))?;
                 quality = Some(parse_quality_tier(&value)?.settings());
             }
+            "--inject-ability-mask" => {
+                if inject_ability_mask.is_some() {
+                    return invalid_cli(
+                        "inject_ability_mask",
+                        "--inject-ability-mask was provided more than once",
+                    );
+                }
+                let value = args.next().ok_or_else(|| {
+                    cli_error(
+                        "inject_ability_mask",
+                        "--inject-ability-mask requires an integer 1..=15",
+                    )
+                })?;
+                let parsed = value.parse::<u8>().map_err(|error| {
+                    cli_error(
+                        "inject_ability_mask",
+                        format!("--inject-ability-mask must be an integer: {error}"),
+                    )
+                })?;
+                if parsed == 0 || parsed > 15 {
+                    return invalid_cli(
+                        "inject_ability_mask",
+                        "--inject-ability-mask must be 1..=15 (QWER bits 0..=3)",
+                    );
+                }
+                inject_ability_mask = Some(parsed);
+            }
             "--help" | "-h" => {
                 return invalid_cli("help", usage());
             }
@@ -234,6 +265,7 @@ where
         quality,
         gpu_validation,
         hidden_window,
+        inject_ability_mask,
     })
 }
 
@@ -285,7 +317,7 @@ fn write_report_with_readback(
 }
 
 fn usage() -> &'static str {
-    "usage: litd-game --package <path.litdgame[.json]> [--readback <package-report.json>] [--runtime-state <state.json>] [--max-frames <n>] [--quality <low|medium|high|ultra>] [--validate-only] [--gpu-validation] [--hidden-window]"
+    "usage: litd-game --package <path.litdgame[.json]> [--readback <package-report.json>] [--runtime-state <state.json>] [--max-frames <n>] [--quality <low|medium|high|ultra>] [--validate-only] [--gpu-validation] [--hidden-window] [--inject-ability-mask <1..=15>]"
 }
 
 fn invalid_cli<T>(field: impl Into<String>, reason: impl Into<String>) -> Result<T, EngineError> {
@@ -356,103 +388,5 @@ fn print_runtime_report(report: &RuntimeHostFinalReport) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn cli_requires_explicit_package_path() {
-        let error = run_from_args(Vec::<String>::new()).unwrap_err().to_string();
-        assert!(error.contains("missing --package"));
-    }
-
-    #[test]
-    fn cli_rejects_unknown_arguments() {
-        let error = run_from_args(["--standalone", "game.exe"])
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("unknown argument --standalone"));
-    }
-
-    #[test]
-    fn cli_rejects_zero_max_frames() {
-        let error = run_from_args(["--package", "game.litdgame", "--max-frames", "0"])
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("--max-frames must be greater than zero"));
-    }
-
-    #[test]
-    fn cli_accepts_explicit_validate_only_mode() {
-        let cli = parse_args([
-            "--package",
-            "game.litdgame",
-            "--readback",
-            "package.json",
-            "--validate-only",
-        ])
-        .unwrap();
-        assert!(cli.validate_only);
-        assert_eq!(cli.package_path, PathBuf::from("game.litdgame"));
-        assert_eq!(cli.readback_path, Some(PathBuf::from("package.json")));
-        assert_eq!(cli.quality, None);
-    }
-
-    #[test]
-    fn cli_accepts_explicit_low_quality_mode() {
-        let cli = parse_args(["--package", "game.litdgame", "--quality", "low"]).unwrap();
-
-        assert_eq!(cli.quality, Some(GraphicsQualityTier::Low.settings()));
-    }
-
-    #[test]
-    fn cli_gpu_validation_defaults_off_and_opts_in() {
-        // #1460: per-frame GPU validation is a diagnostics opt-in; the release
-        // frame path must not block on it by default.
-        let default_cli = parse_args(["--package", "game.litdgame"]).unwrap();
-        assert!(!default_cli.gpu_validation);
-        let opted_in = parse_args(["--package", "game.litdgame", "--gpu-validation"]).unwrap();
-        assert!(opted_in.gpu_validation);
-    }
-
-    #[test]
-    fn cli_rejects_duplicate_gpu_validation() {
-        let error = run_from_args([
-            "--package",
-            "game.litdgame",
-            "--gpu-validation",
-            "--gpu-validation",
-        ])
-        .unwrap_err()
-        .to_string();
-        assert!(error.contains("--gpu-validation was provided twice"));
-    }
-
-    #[test]
-    fn cli_hidden_window_defaults_off_and_opts_in() {
-        let default_cli = parse_args(["--package", "game.litdgame"]).unwrap();
-        assert!(!default_cli.hidden_window);
-        let opted_in = parse_args(["--package", "game.litdgame", "--hidden-window"]).unwrap();
-        assert!(opted_in.hidden_window);
-    }
-
-    #[test]
-    fn cli_rejects_duplicate_hidden_window() {
-        let error = run_from_args([
-            "--package",
-            "game.litdgame",
-            "--hidden-window",
-            "--hidden-window",
-        ])
-        .unwrap_err()
-        .to_string();
-        assert!(error.contains("--hidden-window was provided twice"));
-    }
-
-    #[test]
-    fn cli_rejects_unknown_quality_mode() {
-        let error = run_from_args(["--package", "game.litdgame", "--quality", "potato"])
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("unknown quality tier potato"));
-    }
-}
+#[path = "main_cli_tests.rs"]
+mod tests;

@@ -46,3 +46,9 @@ name = "issue1460_frame_loop_fsv"
 path = "examples/issue1460_frame_loop_fsv.rs"
 required-features = ["fsv"]
 harness = false
+
+[[example]]
+name = "issue1891_package_map_rts_fsv"
+path = "examples/issue1891_package_map_rts_fsv.rs"
+required-features = ["fsv"]
+harness = false

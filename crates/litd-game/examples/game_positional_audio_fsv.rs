@@ -179,6 +179,19 @@ fn package_value(
         "document": {
             "schema": "litd.lowered_document.v1",
             "document_id": "calyx://world/issue1443-runtime-audio",
+            // #1891: package play requires terrain_cells (no ED11 fallback).
+            "terrain_cells": {
+                "0_0": { "tile_x": 0, "tile_z": 0, "height": 0.5, "cliff_level": 0 },
+                "1_0": { "tile_x": 1, "tile_z": 0, "height": 0.5, "cliff_level": 0 },
+                "0_1": { "tile_x": 0, "tile_z": 1, "height": 0.5, "cliff_level": 0 },
+                "1_1": { "tile_x": 1, "tile_z": 1, "height": 0.8, "cliff_level": 0 }
+            },
+            "objects": {
+                "start_player_one": {
+                    "kind": "StartLocation",
+                    "transform": { "translation": [0.5, 0.0, 0.5] }
+                }
+            },
             "runtime_audio": {
                 "listener": {
                     "position": [0.0, 0.0, 0.0],

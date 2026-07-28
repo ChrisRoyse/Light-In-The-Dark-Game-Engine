@@ -396,6 +396,11 @@ impl EditorWorldSceneBuffers {
         &self.indices
     }
 
+    /// #1891 FSV: package play identifies maps via `package_map:<document_id>`.
+    pub fn scene_name(&self) -> &str {
+        self.metadata.scene_name.as_str()
+    }
+
     pub(super) fn metadata(&self) -> EditorWorldSceneMetadata {
         self.metadata.clone()
     }
