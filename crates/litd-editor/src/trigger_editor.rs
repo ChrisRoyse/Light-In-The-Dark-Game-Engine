@@ -513,5 +513,8 @@ mod trigger_editor_mutation_tests;
 #[path = "trigger_editor_variable_definition_tests.rs"]
 mod trigger_editor_variable_definition_tests;
 #[cfg(test)]
+#[path = "trigger_editor_variable_array_tests.rs"]
+mod trigger_editor_variable_array_tests;
+#[cfg(test)]
 #[path = "trigger_editor_variable_mutation_tests.rs"]
 mod trigger_editor_variable_mutation_tests;
