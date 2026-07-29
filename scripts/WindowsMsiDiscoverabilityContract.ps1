@@ -30,12 +30,13 @@ function Export-LitdMsiIcon {
             try {
                 $read = 0
                 do {
-                    $chunk = $record.ReadStream(1, 65536, 1)
-                    if ($null -eq $chunk -or $chunk.Length -eq 0) {
+                    $chunk = [string]$record.ReadStream(1, 65536, 1)
+                    if ($chunk.Length -eq 0) {
                         break
                     }
-                    $output.Write($chunk, 0, $chunk.Length)
-                    $read += $chunk.Length
+                    $bytes = [Text.Encoding]::GetEncoding(28591).GetBytes($chunk)
+                    $output.Write($bytes, 0, $bytes.Length)
+                    $read += $bytes.Length
                 } while ($read -lt $expectedBytes)
             } finally {
                 $output.Dispose()
@@ -68,10 +69,47 @@ function Test-LitdWindowsMsiDiscoverability {
         ARPINSTALLLOCATION = "[INSTALLFOLDER]"
     }
     foreach ($expected in $arp.GetEnumerator()) {
+        if ($expected.Key -ceq "ARPINSTALLLOCATION") {
+            continue
+        }
         $row = Get-MsiRequiredRow -Map $Properties -Key $expected.Key -Label "Property"
         Assert-MsiValue -Actual $row.values[1] -Expected $expected.Value `
             -Label "Property.$($expected.Key)"
     }
+    if ($Properties.ContainsKey("ARPINSTALLLOCATION")) {
+        throw "LITD_WINDOWS_MSI_CONTRACT_INVALID: ARPINSTALLLOCATION must be set after CostFinalize, not stored as a bracketed Property value"
+    }
+
+    $installLocationActionRows = Get-MsiRows -Database $Database `
+        -Query "SELECT ``Action``, ``Type``, ``Source``, ``Target`` FROM ``CustomAction`` WHERE ``Action`` = 'SetARPINSTALLLOCATION'" `
+        -ColumnCount 4
+    Assert-MsiRowCount -Rows $installLocationActionRows -Expected 1 `
+        -Label "CustomAction.SetARPINSTALLLOCATION"
+    $installLocationAction = $installLocationActionRows[0]
+    Assert-MsiValue -Actual $installLocationAction.values[1] -Expected "51" `
+        -Label "CustomAction.SetARPINSTALLLOCATION.type"
+    Assert-MsiValue -Actual $installLocationAction.values[2] -Expected "ARPINSTALLLOCATION" `
+        -Label "CustomAction.SetARPINSTALLLOCATION.source"
+    Assert-MsiValue -Actual $installLocationAction.values[3] -Expected "[INSTALLFOLDER]" `
+        -Label "CustomAction.SetARPINSTALLLOCATION.target"
+
+    $installLocationSequenceRows = Get-MsiRows -Database $Database `
+        -Query "SELECT ``Action``, ``Condition``, ``Sequence`` FROM ``InstallExecuteSequence`` WHERE ``Action`` = 'SetARPINSTALLLOCATION'" `
+        -ColumnCount 3
+    Assert-MsiRowCount -Rows $installLocationSequenceRows -Expected 1 `
+        -Label "InstallExecuteSequence.SetARPINSTALLLOCATION"
+    $installLocationSequence = $installLocationSequenceRows[0]
+    Assert-MsiValue -Actual $installLocationSequence.values[1] -Expected "" `
+        -Label "InstallExecuteSequence.SetARPINSTALLLOCATION.condition"
+    Assert-MsiValue -Actual $installLocationSequence.values[2] -Expected "1001" `
+        -Label "InstallExecuteSequence.SetARPINSTALLLOCATION.sequence"
+    $costFinalizeRows = Get-MsiRows -Database $Database `
+        -Query "SELECT ``Action``, ``Sequence`` FROM ``InstallExecuteSequence`` WHERE ``Action`` = 'CostFinalize'" `
+        -ColumnCount 2
+    Assert-MsiRowCount -Rows $costFinalizeRows -Expected 1 `
+        -Label "InstallExecuteSequence.CostFinalize"
+    Assert-MsiValue -Actual $costFinalizeRows[0].values[1] -Expected "1000" `
+        -Label "InstallExecuteSequence.CostFinalize.sequence"
 
     $programs = Get-MsiRequiredRow -Map $Directories -Key "ApplicationProgramsFolder" `
         -Label "Directory"
@@ -168,6 +206,14 @@ function Test-LitdWindowsMsiDiscoverability {
             sha256 = $embeddedHash
         }
         arp = $arp
+        arp_install_location_action = [ordered]@{
+            action = "SetARPINSTALLLOCATION"
+            type = 51
+            source = "ARPINSTALLLOCATION"
+            target = "[INSTALLFOLDER]"
+            sequence = 1001
+            after = "CostFinalize"
+        }
         remove_start_menu_folder_on_uninstall = $true
     }
 }

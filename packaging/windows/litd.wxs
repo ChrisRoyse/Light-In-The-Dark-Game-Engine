@@ -19,7 +19,11 @@
       Id="ARPURLINFOABOUT"
       Value="https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine" />
     <Property Id="ARPPRODUCTICON" Value="LitdProductIcon.ico" />
-    <Property Id="ARPINSTALLLOCATION" Value="[INSTALLFOLDER]" />
+    <SetProperty
+      Id="ARPINSTALLLOCATION"
+      Value="[INSTALLFOLDER]"
+      After="CostFinalize"
+      Sequence="execute" />
     <Feature Id="Main" Title="Light in the Dark" Level="1">
       <ComponentGroupRef Id="LitdPayload" />
     </Feature>
