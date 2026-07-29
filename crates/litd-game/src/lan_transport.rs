@@ -54,16 +54,6 @@ pub fn connect(addr: &str) -> Result<TcpStream, LanError> {
     Ok(stream)
 }
 
-/// Arm the read timeout used for stall detection. A read that returns nothing within
-/// `grace_ms` (plus a small slack so a legitimately resuming peer is never falsely kicked)
-/// surfaces as a timeout the lockstep loop converts into a typed [`LanError::StallTimeout`].
-pub fn arm_stall_timeout(stream: &TcpStream, grace_ms: u64) -> Result<(), LanError> {
-    let slack = 500;
-    stream
-        .set_read_timeout(Some(Duration::from_millis(grace_ms.saturating_add(slack))))
-        .map_err(|error| io_err("stall.timeout", error))
-}
-
 /// Broadcast a discovery beacon once on the LAN discovery port. Best-effort UDP -- a joiner
 /// that misses it simply re-listens; the reliable join still happens over TCP.
 pub fn broadcast_beacon(beacon: &DiscoveryBeacon) -> Result<(), LanError> {

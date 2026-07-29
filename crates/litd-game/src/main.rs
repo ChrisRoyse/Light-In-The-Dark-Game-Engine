@@ -11,6 +11,7 @@ mod lan_lockstep;
 mod lan_protocol;
 mod lan_run;
 mod lan_transport;
+mod lan_wait;
 mod replay_viewer;
 mod replay_viewer_input;
 mod runtime_audio;

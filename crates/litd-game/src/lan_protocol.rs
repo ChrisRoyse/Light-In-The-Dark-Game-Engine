@@ -194,12 +194,25 @@ pub fn read_frame<R: Read, T: for<'de> Deserialize<'de>>(reader: &mut R) -> Resu
 pub fn is_timeout(error: &LanError) -> bool {
     matches!(
         error,
-        LanError::Io { reason, .. }
-            if reason.contains("timed out")
-                || reason.contains("would block")
-                || reason.contains("timedout")
-                || reason.contains("os error 10060")
-                || reason.contains("os error 10035")
+        LanError::Io {
+            kind: std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock,
+            ..
+        }
+    )
+}
+
+/// Whether framed I/O ended because the peer closed or reset the connection.
+pub fn is_disconnect(error: &LanError) -> bool {
+    matches!(
+        error,
+        LanError::Io {
+            kind: std::io::ErrorKind::UnexpectedEof
+                | std::io::ErrorKind::ConnectionAborted
+                | std::io::ErrorKind::ConnectionReset
+                | std::io::ErrorKind::NotConnected
+                | std::io::ErrorKind::BrokenPipe,
+            ..
+        }
     )
 }
 

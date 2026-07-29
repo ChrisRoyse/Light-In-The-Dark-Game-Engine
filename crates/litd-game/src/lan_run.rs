@@ -19,15 +19,16 @@ use litd_engine::{
 
 use crate::lan_admission::admit;
 use crate::lan_bot::SlotBot;
-use crate::lan_error::{LanError, protocol_err};
+use crate::lan_error::{LanError, io_err, protocol_err};
 use crate::lan_identity::LanHandshakeIdentity;
 use crate::lan_lobby::LanLobby;
 use crate::lan_lockstep::{FrameBuffer, LockstepMatch, hash_verdict};
 use crate::lan_protocol::{
     DiscoveryBeacon, JoinHello, JoinVerdict, LAN_PROTOCOL_VERSION, LanMessage, MatchStart,
-    is_timeout, read_frame, write_frame,
+    read_frame, write_frame,
 };
 use crate::lan_transport;
+use crate::lan_wait::read_with_grace;
 
 /// Host-role configuration (all timing/grace/tick values are host settings, NOT hardcoded).
 #[derive(Debug, Clone)]
@@ -87,10 +88,7 @@ pub fn run_host(
     let listener = lan_transport::bind_host(cfg.port)?;
     let port = listener
         .local_addr()
-        .map_err(|error| LanError::Io {
-            context: "host.local_addr",
-            reason: error.to_string(),
-        })?
+        .map_err(|error| io_err("host.local_addr", error))?
         .port();
     println!("LAN_LISTENING role=host port={port}");
 
@@ -158,7 +156,6 @@ pub fn run_host(
         start.total_ticks, start.input_delay_ticks, start.grace_ms, start.hash_report_interval
     );
 
-    lan_transport::arm_stall_timeout(&stream, cfg.grace_ms)?;
     let mut lm = LockstepMatch::new(manifest, start.hash_report_interval)?;
     let mut buffer = FrameBuffer::new();
     let host_bot = SlotBot::from_manifest(manifest, lobby.host_slot(), cfg.move_period)?;
@@ -259,7 +256,7 @@ fn host_match_loop(
     let total = start.total_ticks;
     for s in 0..(total + delay) {
         if s < total {
-            match read_with_grace(stream, start.grace_ms, s)? {
+            match read_with_grace(stream, start.grace_ms, s, "host")? {
                 LanMessage::OrderSubmit {
                     execute_tick,
                     orders,
@@ -291,7 +288,7 @@ fn host_match_loop(
             let host_hash = lm.apply_frame(tick, &commands)?;
             if lm.is_report_tick(tick) {
                 println!("LAN_HASH role=host tick={tick} hash={host_hash:016x}");
-                match read_with_grace(stream, start.grace_ms, tick)? {
+                match read_with_grace(stream, start.grace_ms, tick, "host")? {
                     LanMessage::HashReport {
                         tick: reported,
                         hash,
@@ -352,7 +349,7 @@ fn join_match_loop(
         }
         if s >= delay {
             let tick = s - delay;
-            match read_frame::<_, LanMessage>(stream)? {
+            match read_with_grace(stream, start.grace_ms, tick, "join")? {
                 LanMessage::Frame {
                     tick: framed,
                     commands,
@@ -395,19 +392,6 @@ fn join_match_loop(
         }
     }
     Ok(())
-}
-
-/// Read one message, converting a stall-window timeout into a typed [`LanError::StallTimeout`].
-fn read_with_grace(
-    stream: &mut TcpStream,
-    grace_ms: u64,
-    tick: u64,
-) -> Result<LanMessage, LanError> {
-    match read_frame::<_, LanMessage>(stream) {
-        Ok(message) => Ok(message),
-        Err(error) if is_timeout(&error) => Err(LanError::StallTimeout { tick, grace_ms }),
-        Err(error) => Err(error),
-    }
 }
 
 fn finish(

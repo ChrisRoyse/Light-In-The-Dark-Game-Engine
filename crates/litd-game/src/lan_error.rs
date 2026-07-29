@@ -8,6 +8,7 @@
 
 use litd_engine::EngineError;
 use litd_engine::game_runtime::GameRuntimeError;
+use std::io::ErrorKind;
 
 /// Every failure mode of the LAN lobby + lockstep match. Codes are the load-bearing typed
 /// signal the negative controls and the divergence/refusal gates assert on.
@@ -54,9 +55,16 @@ pub enum LanError {
     },
     /// A transient network stall exceeded the configured grace window: the peer is KICKED.
     #[error(
-        "LAN peer stalled past the {grace_ms} ms grace window at tick {tick} [LITD_LAN_STALL_TIMEOUT]"
+        "LAN peer stalled past the {grace_ms} ms grace window at tick {tick} after {elapsed_ms} ms [LITD_LAN_STALL_TIMEOUT]"
     )]
-    StallTimeout { tick: u64, grace_ms: u64 },
+    StallTimeout {
+        tick: u64,
+        grace_ms: u64,
+        elapsed_ms: u64,
+    },
+    /// The peer closed/reset the socket, distinct from remaining connected but silent.
+    #[error("LAN peer disconnected at tick {tick} after {elapsed_ms} ms [LITD_LAN_DISCONNECTED]")]
+    Disconnected { tick: u64, elapsed_ms: u64 },
     /// A protocol message was out of sequence, malformed, or unexpected for the phase.
     #[error("LAN protocol error ({phase}): {reason} [LITD_LAN_PROTOCOL]")]
     Protocol { phase: &'static str, reason: String },
@@ -67,6 +75,7 @@ pub enum LanError {
     #[error("LAN i/o failed ({context}): {reason} [LITD_LAN_IO]")]
     Io {
         context: &'static str,
+        kind: ErrorKind,
         reason: String,
     },
     /// A serialized message could not be encoded/decoded.
@@ -93,6 +102,7 @@ impl LanError {
             Self::ProtocolVersion { .. } => "LITD_LAN_PROTOCOL_VERSION",
             Self::DivergenceKick { .. } => "LITD_LAN_DIVERGENCE_KICK",
             Self::StallTimeout { .. } => "LITD_LAN_STALL_TIMEOUT",
+            Self::Disconnected { .. } => "LITD_LAN_DISCONNECTED",
             Self::Protocol { .. } => "LITD_LAN_PROTOCOL",
             Self::Lobby { .. } => "LITD_LAN_LOBBY",
             Self::Io { .. } => "LITD_LAN_IO",
@@ -103,10 +113,11 @@ impl LanError {
     }
 }
 
-pub(crate) fn io_err(context: &'static str, reason: impl std::fmt::Display) -> LanError {
+pub(crate) fn io_err(context: &'static str, error: std::io::Error) -> LanError {
     LanError::Io {
         context,
-        reason: reason.to_string(),
+        kind: error.kind(),
+        reason: error.to_string(),
     }
 }
 
