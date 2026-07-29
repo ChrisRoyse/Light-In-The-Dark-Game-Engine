@@ -4,7 +4,8 @@
 //! first-cut #1851 unit-affecting set to the WC3-parity runtime-effect set: quest
 //! state (#839), timers (#841), dialogs (#842), floating text (#843), victory/defeat
 //! (#838), day/night + weather (#848), fog reveal/conceal (#847/#1857), scripted
-//! cinematics (#845/#1854), unit spawning (#1859), and camera follow (#846/#1861).
+//! cinematics (#845/#1854), unit spawning (#1859), camera follow (#846/#1861),
+//! and persistent unit groups (#851/#804).
 //!
 //! Every action dispatches inside the deterministic tick as a typed
 //! [`super::SessionOrder`] (see `session_triggers::plan_trigger_action`), so replaying
@@ -48,6 +49,8 @@ pub enum TriggerAction {
         cell_z: i32,
         queued: bool,
     },
+    /// Add an authored unit to one player's persistent deterministic group.
+    AddUnitToGroup { player: u8, unit: u32 },
     /// Assign a typed value to a declared variable (type-checked at lowering).
     SetVariable { name: String, value: TriggerValue },
     /// Fire a victory custom-condition trigger (#838 `VictoryCondition::CustomTrigger`).
@@ -255,6 +258,14 @@ pub(super) fn validate_action_against_blueprint(
                 return Err(error(format!(
                     "order_unit_ability_point ability {ability} on unit {unit} requires target kind {:?}",
                     capability.target_kind
+                )));
+            }
+        }
+        TriggerAction::AddUnitToGroup { player, unit } => {
+            require(*unit, "add_unit_to_group action")?;
+            if !blueprint.slots.iter().any(|slot| slot.id == *player) {
+                return Err(error(format!(
+                    "add_unit_to_group player {player} is absent from the match roster"
                 )));
             }
         }

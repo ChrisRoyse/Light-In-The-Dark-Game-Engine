@@ -1,4 +1,4 @@
-//! #1855/#1857/#1854/#1859/#1861: plan trigger effect-actions into SessionOrders.
+//! #1855/#1857/#1854/#1859/#1861/#804: plan trigger effect-actions into SessionOrders.
 //!
 //! Split from `session_triggers.rs` so the evaluator stays under the 500-line
 //! ratchet as the action vocabulary grows. Pure 1:1 mapping; owning subsystems
@@ -93,6 +93,12 @@ impl MatchRuntimeSession {
                 plan.push(SessionOrder::ApplyDamage {
                     target: *unit,
                     amount_milli: *amount_milli,
+                });
+            }
+            TriggerAction::AddUnitToGroup { player, unit } => {
+                plan.push(SessionOrder::AddToGroup {
+                    player: *player,
+                    unit: *unit,
                 });
             }
             TriggerAction::SetTimeOfDay { tick_in_day } => {

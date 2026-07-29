@@ -437,3 +437,7 @@ mod session_trigger_ability_tests;
 #[cfg(test)]
 #[path = "session_trigger_damage_tests.rs"]
 mod session_trigger_damage_tests;
+
+#[cfg(test)]
+#[path = "session_trigger_group_tests.rs"]
+mod session_trigger_group_tests;
