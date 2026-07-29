@@ -1,6 +1,4 @@
-use litd_editor::trigger_editor::{
-    TriggerActionPaletteKind, append_default_trigger_action,
-};
+use litd_editor::trigger_editor::{TriggerActionPaletteKind, append_default_trigger_action};
 
 use super::EditorShellRuntime;
 

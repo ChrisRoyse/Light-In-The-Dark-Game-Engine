@@ -269,11 +269,7 @@ pub fn append_default_trigger_action(
                     )
                 })?;
             TriggerActionDraft {
-                node_id: next_trigger_action_node_id(
-                    project,
-                    trigger_id,
-                    "act_create_unit",
-                )?,
+                node_id: next_trigger_action_node_id(project, trigger_id, "act_create_unit")?,
                 operation: "create_unit_at_point".to_string(),
                 args: BTreeMap::from([
                     (
