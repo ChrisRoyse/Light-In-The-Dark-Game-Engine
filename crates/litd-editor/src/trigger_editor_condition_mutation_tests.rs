@@ -39,7 +39,11 @@ fn invalid_condition_defaults_fail_without_mutation() {
     let before = project.clone();
     let error = append_default_game_flag_condition(&mut project, "missing_trigger")
         .expect_err("unknown graph must fail");
-    assert!(error.to_string().contains("unknown trigger graph missing_trigger"));
+    assert!(
+        error
+            .to_string()
+            .contains("unknown trigger graph missing_trigger")
+    );
     assert_eq!(project, before);
 
     let variable = project

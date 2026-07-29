@@ -74,7 +74,9 @@ pub fn append_default_game_flag_condition(
     Ok(condition)
 }
 
-fn next_condition_node_id(graph: &crate::mcp_trigger_tools::EcaGraph) -> Result<String, EngineError> {
+fn next_condition_node_id(
+    graph: &crate::mcp_trigger_tools::EcaGraph,
+) -> Result<String, EngineError> {
     const PREFIX: &str = "cond_game_flag_";
     let next_suffix = graph
         .events

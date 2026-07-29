@@ -1,7 +1,6 @@
 use egui::RichText;
 use litd_editor::{
-    mcp_trigger_tools::EcaGraph,
-    trigger_editor::append_default_game_flag_condition,
+    mcp_trigger_tools::EcaGraph, trigger_editor::append_default_game_flag_condition,
 };
 
 use super::{EditorShellRuntime, GOOD, TEXT, node_details, ordered};
@@ -38,8 +37,7 @@ fn apply_condition_append(runtime: &mut EditorShellRuntime, trigger_id: &str) {
     match append_default_game_flag_condition(&mut runtime.trigger_editor_project, trigger_id) {
         Ok(condition) => {
             runtime.mark_trigger_editor_dirty();
-            runtime.trigger_editor_last_action =
-                format!("added condition {}", condition.node_id);
+            runtime.trigger_editor_last_action = format!("added condition {}", condition.node_id);
         }
         Err(error) => {
             runtime.trigger_editor_last_action = error.to_string();

@@ -458,11 +458,11 @@ pub fn trigger_graph_stable_ron(graph: &EcaGraph) -> Result<String, EngineError>
 }
 
 #[cfg(test)]
-#[path = "trigger_editor_mutation_tests.rs"]
-mod trigger_editor_mutation_tests;
-#[cfg(test)]
 #[path = "trigger_editor_condition_mutation_tests.rs"]
 mod trigger_editor_condition_mutation_tests;
+#[cfg(test)]
+#[path = "trigger_editor_mutation_tests.rs"]
+mod trigger_editor_mutation_tests;
 #[cfg(test)]
 #[path = "trigger_editor_variable_mutation_tests.rs"]
 mod trigger_editor_variable_mutation_tests;
