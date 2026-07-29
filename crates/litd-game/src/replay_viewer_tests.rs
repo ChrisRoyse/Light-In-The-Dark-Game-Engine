@@ -69,12 +69,23 @@ fn perspective_switch_changes_only_presentation_readback() {
     viewer.set_speed(ReplaySpeed::Octuple);
     let done = viewer.run_to_completion().expect("complete replay");
     let hash = done.state_hash;
+    let applied_tick = done.applied_tick;
+    let order_cursor = done.order_cursor;
     let player_zero_fog = done.perspective_fog;
+    let player_zero_cells = viewer
+        .perspective_grid()
+        .expect("player 0 grid")
+        .states()
+        .to_vec();
 
     viewer.set_perspective(1).expect("player 1");
     let player_one = viewer.snapshot().expect("perspective snapshot");
+    let player_one_cells = viewer.perspective_grid().expect("player 1 grid").states();
     assert_eq!(player_one.state_hash, hash);
+    assert_eq!(player_one.applied_tick, applied_tick);
+    assert_eq!(player_one.order_cursor, order_cursor);
     assert_ne!(player_one.perspective_fog, player_zero_fog);
+    assert_ne!(player_one_cells, player_zero_cells);
 
     let error = viewer.set_perspective(2).unwrap_err();
     assert!(matches!(

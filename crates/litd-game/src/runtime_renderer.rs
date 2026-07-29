@@ -23,8 +23,8 @@ use litd_engine::{
 };
 use winit::{dpi::PhysicalSize, window::Window};
 
+use crate::runtime_host_module::RuntimeCounters;
 use crate::runtime_state_text::RuntimeTextState;
-use crate::{replay_viewer::ReplayViewerSnapshot, runtime_host_module::RuntimeCounters};
 
 #[path = "runtime_renderer_support.rs"]
 mod runtime_renderer_support;
@@ -35,6 +35,9 @@ use runtime_renderer_support::{
 #[path = "runtime_renderer_text.rs"]
 mod runtime_renderer_text;
 use runtime_renderer_text::GameRuntimeTextRenderer;
+
+#[path = "runtime_renderer_replay_fog.rs"]
+mod runtime_renderer_replay_fog;
 
 /// Frame dt used when applying RTS camera input (host targets ~60 Hz redraw).
 const CAMERA_DT_SECONDS: f32 = 1.0 / 60.0;
@@ -78,6 +81,8 @@ pub struct GameRuntimeRenderer {
     /// only: the release frame path must not block on a GPU roundtrip per frame
     /// (#1460). Construction-time validation always runs regardless.
     gpu_validation_each_frame: bool,
+    replay_fog_cells: Vec<litd_engine::render::editor_world::EditorWorldFogCell>,
+    last_replay_fog_key: Option<(u64, u32)>,
 }
 
 impl GameRuntimeRenderer {
@@ -169,6 +174,8 @@ impl GameRuntimeRenderer {
             gpu_validation_each_frame,
             surface_info,
             internal_render_size,
+            replay_fog_cells: Vec::new(),
+            last_replay_fog_key: None,
         })
     }
 
@@ -352,31 +359,6 @@ impl GameRuntimeRenderer {
 
     pub fn request_redraw(&self) {
         self.window.request_redraw();
-    }
-
-    pub fn set_replay_presentation(&self, snapshot: Option<&ReplayViewerSnapshot>) {
-        let Some(snapshot) = snapshot else {
-            return;
-        };
-        let status = if snapshot.paused {
-            "PAUSED"
-        } else if snapshot.complete {
-            "COMPLETE"
-        } else {
-            "PLAYING"
-        };
-        self.window.set_title(&format!(
-            "Light in the Dark Replay - {} | {} {} | P{} | tick {} | fog {}/{}/{} | {:016x}",
-            self.package_id,
-            status,
-            snapshot.speed.label(),
-            snapshot.perspective,
-            snapshot.applied_tick,
-            snapshot.perspective_fog.0,
-            snapshot.perspective_fog.1,
-            snapshot.perspective_fog.2,
-            snapshot.state_hash,
-        ));
     }
 
     pub fn camera(&self) -> EditorWorldCameraState {

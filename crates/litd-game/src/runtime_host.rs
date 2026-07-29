@@ -308,11 +308,26 @@ impl RuntimeHostApp {
                 return false;
             }
         };
+        let replay_grid = match self
+            .replay_viewer
+            .as_ref()
+            .map(ReplayViewer::perspective_grid)
+            .transpose()
+        {
+            Ok(grid) => grid,
+            Err(error) => {
+                self.fail_and_exit(event_loop, error.to_string());
+                return false;
+            }
+        };
         let Some(renderer) = self.renderer.as_mut() else {
             self.fail_and_exit(event_loop, "renderer missing during redraw".to_string());
             return false;
         };
-        renderer.set_replay_presentation(replay_frame.as_ref());
+        if let Err(error) = renderer.set_replay_presentation(replay_frame.as_ref(), replay_grid) {
+            self.fail_and_exit(event_loop, format!("replay presentation failed: {error}"));
+            return false;
+        }
         let (render_frame, renderer_info) =
             match renderer.render_frame(&mut self.input, &self.counters) {
                 Ok(frame) => frame,

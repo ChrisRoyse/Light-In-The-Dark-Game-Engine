@@ -142,6 +142,11 @@ impl VisibilityGrid {
         self.cells[self.index(x as u32, y as u32)]
     }
 
+    /// Borrow the row-major cells for presentation without copying sim state.
+    pub fn states(&self) -> &[VisibilityState] {
+        &self.cells
+    }
+
     /// Count of cells in each state as `(masked, explored, visible)`.
     pub fn counts(&self) -> (usize, usize, usize) {
         let mut out = (0usize, 0usize, 0usize);

@@ -12,7 +12,7 @@ use std::{
 
 use litd_engine::game_runtime::{
     MatchRuntimeSession, RuntimeDatasetsManifest, SessionOrder, SessionReplay,
-    error::GameRuntimeError,
+    error::GameRuntimeError, fog::VisibilityGrid,
 };
 use thiserror::Error;
 
@@ -169,6 +169,17 @@ impl ReplayViewer {
 
     pub const fn player_count(&self) -> u32 {
         self.player_count
+    }
+
+    /// Borrow the selected player's deterministic fog grid for presentation.
+    pub fn perspective_grid(&self) -> Result<&VisibilityGrid, ReplayViewerError> {
+        self.session
+            .fog()
+            .grid(self.perspective)
+            .ok_or(ReplayViewerError::InvalidPerspective {
+                requested: self.perspective,
+                player_count: self.player_count,
+            })
     }
 
     /// Advance one host frame. Camera state is intentionally absent: the existing
