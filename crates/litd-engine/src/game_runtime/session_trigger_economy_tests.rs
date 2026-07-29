@@ -28,10 +28,7 @@ fn structure_graph(structure: &str, cell_x: i32, cell_z: i32) -> LoweredTriggerG
     .expect("lower structure graph")
 }
 
-fn economy_manifest(
-    graph: LoweredTriggerGraph,
-    starting_gold: u64,
-) -> RuntimeDatasetsManifest {
+fn economy_manifest(graph: LoweredTriggerGraph, starting_gold: u64) -> RuntimeDatasetsManifest {
     let economy = EconomyRulesetAuthor::new(4, 8, 1)
         .resource(LoweredResourceKind {
             key: "gold".to_string(),
@@ -84,9 +81,7 @@ fn issue804_map_init_places_structure_with_exact_cost_and_hash() {
         assert_eq!(session.economy().accounts().balance("gold"), 800);
         assert_eq!(session.economy().accounts().balance("lumber"), 950);
         assert_eq!(
-            session
-                .triggers()
-                .fire_count("trg_scripted_structure"),
+            session.triggers().fire_count("trg_scripted_structure"),
             Some(1)
         );
         session.combined_state_hash()
@@ -133,7 +128,9 @@ fn issue804_insufficient_gold_fails_without_economy_mutation() {
         .apply(SessionOrder::Tick)
         .expect_err("insufficient gold must fail loud");
     assert!(
-        error.to_string().contains("cannot spend 200 gold; have 100"),
+        error
+            .to_string()
+            .contains("cannot spend 200 gold; have 100"),
         "unexpected diagnostic: {error}"
     );
     assert!(session.economy().structure(0).is_none());
