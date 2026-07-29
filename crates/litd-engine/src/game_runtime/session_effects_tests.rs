@@ -188,11 +188,7 @@ fn issue882_apply_damage_spawns_one_exact_renderable_number() {
     assert_eq!((entry.spawn_tick, entry.lifespan_ticks), (0, 4));
     assert_eq!(entry.fade_start_ticks, 2);
 
-    let dto = floating_text_damage_numbers(
-        &s.hud().floating,
-        s.hud().tick(),
-        s.ticks_per_second(),
-    );
+    let dto = floating_text_damage_numbers(&s.hud().floating, s.hud().tick(), s.ticks_per_second());
     assert_eq!(dto.len(), 1);
     assert_eq!(dto[0].text, "250");
     assert_eq!(

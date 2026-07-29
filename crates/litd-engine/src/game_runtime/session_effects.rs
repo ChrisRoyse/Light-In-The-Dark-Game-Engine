@@ -55,9 +55,7 @@ impl MatchRuntimeSession {
                 .checked_mul(cell_mm)
                 .ok_or_else(|| GameRuntimeError::Invalid {
                     field: format!("session.damage.position.{axis}"),
-                    reason: format!(
-                        "cell {cell} overflows authored fog-cell scale {cell_mm} mm"
-                    ),
+                    reason: format!("cell {cell} overflows authored fog-cell scale {cell_mm} mm"),
                 })
         };
         Ok([scale(cell_x, "x")?, 0, scale(cell_z, "z")?])
