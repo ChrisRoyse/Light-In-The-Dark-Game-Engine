@@ -51,9 +51,7 @@ fn issue804_map_init_builds_timer_window_deterministically() {
             (0, "Reinforcements", true)
         );
         assert_eq!(
-            session
-                .triggers()
-                .fire_count("trg_reinforcement_timer"),
+            session.triggers().fire_count("trg_reinforcement_timer"),
             Some(1)
         );
         session.combined_state_hash()
