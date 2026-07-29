@@ -46,7 +46,13 @@ impl ReplaySpeed {
 
     const fn tick_budget(self, half_phase: bool) -> usize {
         match self {
-            Self::Half => usize::from(half_phase),
+            Self::Half => {
+                if half_phase {
+                    1
+                } else {
+                    0
+                }
+            }
             Self::Normal => 1,
             Self::Double => 2,
             Self::Quad => 4,
