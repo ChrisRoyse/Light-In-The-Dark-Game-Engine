@@ -210,6 +210,17 @@ impl MatchRuntimeSession {
                     amount: *amount,
                 });
             }
+            TriggerAction::PlaceStructure {
+                structure,
+                cell_x,
+                cell_z,
+            } => {
+                plan.push(SessionOrder::PlaceStructure {
+                    struct_id: structure.clone(),
+                    x: *cell_x,
+                    z: *cell_z,
+                });
+            }
             TriggerAction::SetAlliance {
                 from,
                 to,

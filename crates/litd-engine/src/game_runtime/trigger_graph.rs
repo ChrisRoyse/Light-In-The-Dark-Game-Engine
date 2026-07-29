@@ -412,20 +412,30 @@ pub fn validate_trigger_graph_against_economy(
 ) -> Result<(), EngineError> {
     for trigger in &graph.triggers {
         for action in &trigger.actions {
-            let TriggerAction::GrantResource { key, amount } = action else {
-                continue;
-            };
-            if key.trim().is_empty() || economy.resource_index(key).is_none() {
-                return graph_error(
-                    &trigger.trigger_id,
-                    format!("grant_resource references unknown resource {key:?}"),
-                );
-            }
-            if *amount == 0 {
-                return graph_error(
-                    &trigger.trigger_id,
-                    "grant_resource amount must be greater than zero",
-                );
+            match action {
+                TriggerAction::GrantResource { key, amount } => {
+                    if key.trim().is_empty() || economy.resource_index(key).is_none() {
+                        return graph_error(
+                            &trigger.trigger_id,
+                            format!("grant_resource references unknown resource {key:?}"),
+                        );
+                    }
+                    if *amount == 0 {
+                        return graph_error(
+                            &trigger.trigger_id,
+                            "grant_resource amount must be greater than zero",
+                        );
+                    }
+                }
+                TriggerAction::PlaceStructure { structure, .. } => {
+                    if structure.trim().is_empty() || economy.structure(structure).is_none() {
+                        return graph_error(
+                            &trigger.trigger_id,
+                            format!("place_structure references unknown structure {structure:?}"),
+                        );
+                    }
+                }
+                _ => {}
             }
         }
     }

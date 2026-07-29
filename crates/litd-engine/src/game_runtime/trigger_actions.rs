@@ -60,6 +60,12 @@ pub enum TriggerAction {
     /// Grant an authored resource reward (#837). The resource key is checked against
     /// the package economy dataset before play.
     GrantResource { key: String, amount: u64 },
+    /// Place an authored structure type; the runtime allocates its deterministic instance id.
+    PlaceStructure {
+        structure: String,
+        cell_x: i32,
+        cell_z: i32,
+    },
     /// Change one directed player-alliance cell (#836), including the fog/control
     /// sharing flags consumed by the real runtime roster.
     SetAlliance {
@@ -335,6 +341,7 @@ pub(super) fn validate_action_against_blueprint(
         TriggerAction::SetVariable { .. }
         | TriggerAction::FireTrigger { .. }
         | TriggerAction::GrantResource { .. }
+        | TriggerAction::PlaceStructure { .. }
         | TriggerAction::CreateQuest { .. }
         | TriggerAction::DiscoverQuest { .. }
         | TriggerAction::SatisfyQuestFlag { .. }
