@@ -16,15 +16,15 @@ pub(super) fn validate_lowered_ability_behavior(
     if let AbilityProjectileBehavior::Homing {
         speed_milli_units_per_tick,
         turn_milli_degrees_per_tick,
-    } = behavior.projectile
+    } = &behavior.projectile
     {
-        if speed_milli_units_per_tick == 0 {
+        if *speed_milli_units_per_tick == 0 {
             return invalid_authoring(
                 "toml.behavior.projectile.speed_milli_units_per_tick",
                 "homing projectile speed must be non-zero",
             );
         }
-        if turn_milli_degrees_per_tick == 0 {
+        if *turn_milli_degrees_per_tick == 0 {
             return invalid_authoring(
                 "toml.behavior.projectile.turn_milli_degrees_per_tick",
                 "homing projectile turn rate must be non-zero",
