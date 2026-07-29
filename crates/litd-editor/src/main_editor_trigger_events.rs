@@ -6,11 +6,7 @@ use litd_editor::{
 
 use super::{EditorShellRuntime, GOLD, TEXT, node_details, ordered};
 
-pub(super) fn event_nodes(
-    ui: &mut egui::Ui,
-    runtime: &mut EditorShellRuntime,
-    graph: &EcaGraph,
-) {
+pub(super) fn event_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, graph: &EcaGraph) {
     let mut requested = None;
     ui.horizontal(|ui| {
         ui.label(RichText::new("Event").size(12.0).strong().color(GOLD));

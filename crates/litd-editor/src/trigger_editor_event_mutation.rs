@@ -50,12 +50,17 @@ pub fn replace_trigger_event_operation(
         })?;
     let event = match operation {
         "unit_dies" => {
-            let unit_id = project.initial_units.keys().next().cloned().ok_or_else(|| {
-                trigger_editor_error_value(
-                    "replace_event.defaults.unit_id",
-                    "no initial unit is available for Unit dies",
-                )
-            })?;
+            let unit_id = project
+                .initial_units
+                .keys()
+                .next()
+                .cloned()
+                .ok_or_else(|| {
+                    trigger_editor_error_value(
+                        "replace_event.defaults.unit_id",
+                        "no initial unit is available for Unit dies",
+                    )
+                })?;
             EcaNode {
                 node_id: "evt_unit_dies".to_string(),
                 operation: operation.to_string(),

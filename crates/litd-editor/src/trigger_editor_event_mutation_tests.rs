@@ -24,7 +24,10 @@ fn event_palette_replaces_event_and_restores_unit_dies_defaults() {
         )
         .expect("switch to Map initialization")
     );
-    assert_eq!(project.graphs[0].events[0].node_id, "evt_map_initialization");
+    assert_eq!(
+        project.graphs[0].events[0].node_id,
+        "evt_map_initialization"
+    );
     assert!(
         fire_unit_dies(&project, "unit_scout")
             .expect_err("Map initialization does not accept Unit dies")
@@ -33,18 +36,18 @@ fn event_palette_replaces_event_and_restores_unit_dies_defaults() {
     );
 
     assert!(
-        replace_default_trigger_event(
-            &mut project,
-            TRIGGER_ID,
-            TriggerEventPaletteKind::UnitDies,
-        )
-        .expect("switch back to Unit dies")
+        replace_default_trigger_event(&mut project, TRIGGER_ID, TriggerEventPaletteKind::UnitDies,)
+            .expect("switch back to Unit dies")
     );
     let event = &project.graphs[0].events[0];
     assert_eq!(event.node_id, "evt_unit_dies");
     assert_eq!(event.order, 1);
     assert_eq!(event.args["unit_id"], "unit_scout");
-    assert!(fire_unit_dies(&project, "unit_scout").expect("Unit dies fires").fired);
+    assert!(
+        fire_unit_dies(&project, "unit_scout")
+            .expect("Unit dies fires")
+            .fired
+    );
 }
 
 #[test]
@@ -80,15 +83,14 @@ fn unit_dies_without_default_unit_fails_without_mutation() {
     )
     .expect("switch to event with no unit reference");
     project.initial_units.clear();
-    project.validate().expect("Map initialization permits no initial unit");
+    project
+        .validate()
+        .expect("Map initialization permits no initial unit");
     let before = project.clone();
 
-    let error = replace_default_trigger_event(
-        &mut project,
-        TRIGGER_ID,
-        TriggerEventPaletteKind::UnitDies,
-    )
-    .expect_err("Unit dies needs a default unit");
+    let error =
+        replace_default_trigger_event(&mut project, TRIGGER_ID, TriggerEventPaletteKind::UnitDies)
+            .expect_err("Unit dies needs a default unit");
     assert!(error.to_string().contains("no initial unit is available"));
     assert_eq!(project, before);
 }
