@@ -1,6 +1,6 @@
 use super::{
-    TriggerConditionMove, append_default_integer_greater_equal_condition,
-    delete_trigger_condition, fire_unit_dies, issue733_sample_project, move_trigger_condition,
+    TriggerConditionMove, append_default_integer_greater_equal_condition, delete_trigger_condition,
+    fire_unit_dies, issue733_sample_project, move_trigger_condition,
     set_integer_greater_equal_payload,
 };
 

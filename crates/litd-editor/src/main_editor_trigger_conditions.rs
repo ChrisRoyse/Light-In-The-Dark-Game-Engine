@@ -9,9 +9,7 @@ use litd_editor::{
     },
 };
 
-use super::{
-    EditorShellRuntime, GOOD, TEXT, TEXT_DIM, condition_lifecycle, node_details, ordered,
-};
+use super::{EditorShellRuntime, GOOD, TEXT, TEXT_DIM, condition_lifecycle, node_details, ordered};
 
 pub(super) fn condition_nodes(
     ui: &mut egui::Ui,
@@ -76,8 +74,7 @@ pub(super) fn condition_nodes(
                         delete_requested = Some(node.node_id.clone());
                     }
                     if ui.small_button("Move down").clicked() {
-                        move_requested =
-                            Some((node.node_id.clone(), TriggerConditionMove::Later));
+                        move_requested = Some((node.node_id.clone(), TriggerConditionMove::Later));
                     }
                     if ui.small_button("Move up").clicked() {
                         move_requested =
@@ -96,12 +93,7 @@ pub(super) fn condition_nodes(
         return;
     }
     if let Some((node_id, direction)) = move_requested {
-        condition_lifecycle::apply_condition_move(
-            runtime,
-            &graph.trigger_id,
-            &node_id,
-            direction,
-        );
+        condition_lifecycle::apply_condition_move(runtime, &graph.trigger_id, &node_id, direction);
         return;
     }
     if let Some(kind) = append_requested {

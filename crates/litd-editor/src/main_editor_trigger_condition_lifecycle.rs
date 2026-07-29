@@ -46,10 +46,8 @@ pub(super) fn apply_condition_move(
                 format!("moved condition {node_id} {}", move_label(direction));
         }
         Ok(false) => {
-            runtime.trigger_editor_last_action = format!(
-                "condition {node_id} already {}",
-                boundary_label(direction)
-            );
+            runtime.trigger_editor_last_action =
+                format!("condition {node_id} already {}", boundary_label(direction));
         }
         Err(error) => {
             runtime.trigger_editor_last_action = error.to_string();
