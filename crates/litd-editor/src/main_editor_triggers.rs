@@ -20,16 +20,21 @@ mod condition_lifecycle;
 mod create_unit_action_editor;
 #[path = "main_editor_trigger_events.rs"]
 mod event_editor;
+#[path = "main_editor_trigger_project_file.rs"]
+mod project_file;
 #[path = "main_editor_trigger_variable_action.rs"]
 mod variable_action_editor;
 #[path = "main_editor_trigger_variables.rs"]
 mod variable_editor;
+
+pub(super) use project_file::TriggerProjectFileState;
 
 impl EditorShellRuntime {
     /// Invalidate the memoized trigger-graph RON byte count. Call after ANY mutation of
     /// `trigger_editor_project` so the next draw re-serializes (#1461). O(1).
     pub(super) fn mark_trigger_editor_dirty(&mut self) {
         self.trigger_editor_generation = self.trigger_editor_generation.wrapping_add(1);
+        self.trigger_editor_file.dirty = true;
     }
 
     pub(super) fn trigger_controls(&mut self, ui: &mut egui::Ui) {
@@ -54,6 +59,7 @@ impl EditorShellRuntime {
                 }
             });
         });
+        project_file::project_file_controls(ui, self);
         let graph_count = self.trigger_editor_project.graphs.len();
         if graph_count == 0 {
             ui.label(RichText::new("No trigger graphs").color(ERROR));
