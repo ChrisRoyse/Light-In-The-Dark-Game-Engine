@@ -21,6 +21,8 @@ mod trigger_editor_create_unit_payload;
 mod trigger_editor_event_mutation;
 #[path = "trigger_editor_graph_metadata.rs"]
 mod trigger_editor_graph_metadata;
+#[path = "trigger_editor_graph_lifecycle.rs"]
+mod trigger_editor_graph_lifecycle;
 #[path = "trigger_editor_persistence.rs"]
 mod trigger_editor_persistence;
 #[path = "trigger_editor_reference_payload.rs"]
@@ -54,6 +56,7 @@ pub use trigger_editor_event_mutation::{
     TriggerEventPaletteKind, replace_default_trigger_event, replace_trigger_event_operation,
 };
 pub use trigger_editor_graph_metadata::set_trigger_graph_metadata;
+pub use trigger_editor_graph_lifecycle::{append_default_trigger_graph, delete_trigger_graph};
 pub use trigger_editor_persistence::{
     TRIGGER_EDITOR_PERSISTENCE_SCHEMA, TriggerEditorReadback, read_trigger_editor_project,
     save_trigger_editor_project,
@@ -173,6 +176,7 @@ impl TriggerEditorProject {
         if self.graphs.is_empty() {
             return trigger_editor_error("graphs", "at least one trigger graph is required");
         }
+        trigger_editor_graph_lifecycle::validate_unique_trigger_ids(&self.graphs)?;
         for graph in &self.graphs {
             validate_graph(self, graph)?;
         }
@@ -453,6 +457,9 @@ mod trigger_editor_event_mutation_tests;
 #[cfg(test)]
 #[path = "trigger_editor_graph_metadata_tests.rs"]
 mod trigger_editor_graph_metadata_tests;
+#[cfg(test)]
+#[path = "trigger_editor_graph_lifecycle_tests.rs"]
+mod trigger_editor_graph_lifecycle_tests;
 #[cfg(test)]
 #[path = "trigger_editor_mutation_tests.rs"]
 mod trigger_editor_mutation_tests;

@@ -22,6 +22,8 @@ mod create_unit_action_editor;
 mod event_editor;
 #[path = "main_editor_trigger_graph_metadata.rs"]
 mod graph_metadata_editor;
+#[path = "main_editor_trigger_graph_lifecycle.rs"]
+mod graph_lifecycle;
 #[path = "main_editor_trigger_project_file.rs"]
 mod project_file;
 #[path = "main_editor_trigger_variable_action.rs"]
@@ -62,6 +64,7 @@ impl EditorShellRuntime {
             });
         });
         project_file::project_file_controls(ui, self);
+        graph_lifecycle::graph_lifecycle_controls(ui, self);
         let graph_count = self.trigger_editor_project.graphs.len();
         if graph_count == 0 {
             ui.label(RichText::new("No trigger graphs").color(ERROR));
