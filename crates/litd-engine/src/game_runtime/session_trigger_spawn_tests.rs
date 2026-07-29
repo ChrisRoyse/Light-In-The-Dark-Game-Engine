@@ -39,10 +39,7 @@ fn issue804_map_init_spawn_has_exact_identity_vision_and_hash() {
         assert_eq!((spawned.id, spawned.owner), (12, 0));
         assert_eq!((spawned.cell_x, spawned.cell_z), (8, 8));
         assert!(session.fog().is_visible(0, 8, 8));
-        assert_eq!(
-            session.triggers().fire_count("trg_scripted_spawn"),
-            Some(1)
-        );
+        assert_eq!(session.triggers().fire_count("trg_scripted_spawn"), Some(1));
         session.combined_state_hash()
     };
     assert_eq!(run(), run(), "identical spawns must hash equally");
@@ -97,8 +94,5 @@ fn issue804_out_of_bounds_spawn_does_not_add_body_or_consume_id() {
             cell_z: 7,
         })
         .expect("valid spawn after rejection");
-    assert_eq!(
-        session.field_unit(12).expect("unconsumed first id").id,
-        12
-    );
+    assert_eq!(session.field_unit(12).expect("unconsumed first id").id, 12);
 }
