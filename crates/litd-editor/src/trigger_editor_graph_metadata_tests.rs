@@ -66,9 +66,8 @@ fn invalid_graph_metadata_fails_without_mutation() {
         ),
     ] {
         let mut candidate = project.clone();
-        let error =
-            set_trigger_graph_metadata(&mut candidate, trigger_id, display_name, folder)
-                .expect_err("invalid metadata must fail");
+        let error = set_trigger_graph_metadata(&mut candidate, trigger_id, display_name, folder)
+            .expect_err("invalid metadata must fail");
         assert!(error.to_string().contains(expected), "error={error}");
         assert_eq!(candidate, project);
     }

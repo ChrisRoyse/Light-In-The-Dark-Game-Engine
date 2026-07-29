@@ -1,9 +1,7 @@
 //! Live selected-trigger display-name and folder authoring.
 
 use egui::RichText;
-use litd_editor::{
-    mcp_trigger_tools::EcaGraph, trigger_editor::set_trigger_graph_metadata,
-};
+use litd_editor::{mcp_trigger_tools::EcaGraph, trigger_editor::set_trigger_graph_metadata};
 
 use super::{EditorShellRuntime, TEXT_DIM};
 
@@ -24,11 +22,7 @@ pub(super) fn graph_metadata_control(
         generation,
     ));
     let mut display_name = temp_or(ui, name_id, graph.display_name.clone());
-    let mut folder_path = temp_or(
-        ui,
-        folder_id,
-        graph.folder_path.clone().unwrap_or_default(),
-    );
+    let mut folder_path = temp_or(ui, folder_id, graph.folder_path.clone().unwrap_or_default());
     let mut apply_requested = false;
     let mut clear_requested = false;
     ui.horizontal_wrapped(|ui| {
