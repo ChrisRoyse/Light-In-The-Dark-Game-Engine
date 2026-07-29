@@ -176,7 +176,8 @@ function Stop-OwnedPortableProcess {
         return "close_main_window"
     }
     $Process.Kill($true)
-    if (-not $Process.WaitForExit(5000)) {
+    [void]$Process.WaitForExit(15000)
+    if (-not $Process.HasExited) {
         throw "LITD_WINDOWS_PORTABLE_PROCESS_CLEANUP_FAILED: pid=$($Process.Id)"
     }
     return "kill_owned_tree"
@@ -217,6 +218,7 @@ function Invoke-PortableWindowProbe {
         $deadline = $started.AddSeconds($TimeoutSeconds)
         $handle = [int64]0
         $title = ""
+        $startupMilliseconds = -1
         while ([DateTimeOffset]::UtcNow -lt $deadline) {
             if ($process.HasExited) {
                 throw "LITD_WINDOWS_PORTABLE_LAUNCH_FAILED: application=$Application pid=$($process.Id) exit=$($process.ExitCode) before_window=true"
@@ -225,6 +227,7 @@ function Invoke-PortableWindowProbe {
             $handle = [int64]$process.MainWindowHandle
             $title = [string]$process.MainWindowTitle
             if ($handle -ne 0 -and $title.StartsWith($ExpectedTitlePrefix, [StringComparison]::Ordinal)) {
+                $startupMilliseconds = [int]([DateTimeOffset]::UtcNow - $started).TotalMilliseconds
                 break
             }
             Start-Sleep -Milliseconds 100
@@ -250,7 +253,7 @@ function Invoke-PortableWindowProbe {
             pid = $process.Id
             hwnd = $handle
             title = $title
-            startup_milliseconds = [int]([DateTimeOffset]::UtcNow - $started).TotalMilliseconds
+            startup_milliseconds = $startupMilliseconds
             observation_milliseconds = $ObservationMilliseconds
             shutdown = $shutdown
             exit_code = $process.ExitCode
