@@ -64,6 +64,27 @@ directory, and environment cleanup. Verbose `msiexec` logs and a typed
 On an intermediate failure it attempts to uninstall only related products
 created after the clean preflight and fails loud if that cleanup cannot finish.
 
+Verify the portable staged payload without installing it by providing a real
+packaged game:
+
+```powershell
+.\scripts\verify-windows-portable-launch.ps1 `
+  -StageRoot .\dist\windows\stage `
+  -GamePackagePath C:\games\sample.litdgame.json `
+  -OutputPath .\dist\windows\portable-launch-readback.json
+```
+
+The verifier first requires the exact schema-v2 six-file manifest set and
+independently checks every staged byte count/hash, both PE subsystem rows, and
+the duplicated ONNX Runtime identity. It launches the editor and game
+sequentially with process-local ORT values that point only inside the portable
+`app` directory. Each process must remain alive, create a real main HWND with
+the authored title, and retain it for the observation window. The verifier
+records binary/package/ORT hashes, PID/HWND/title/timing evidence, host video
+controllers, and Vulkan-loader presence in
+`litd.windows.portable-launch.v1`, then closes or kills only processes it
+started. This is launch evidence, not a substitute for manual visual FSV.
+
 Code signing is optional but wired in:
 
 ```powershell
