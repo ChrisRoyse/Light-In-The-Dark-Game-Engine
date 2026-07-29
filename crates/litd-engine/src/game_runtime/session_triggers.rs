@@ -435,6 +435,10 @@ mod session_trigger_economy_tests;
 mod session_trigger_alliance_tests;
 
 #[cfg(test)]
+#[path = "session_trigger_defeat_tests.rs"]
+mod session_trigger_defeat_tests;
+
+#[cfg(test)]
 #[path = "session_trigger_ability_tests.rs"]
 mod session_trigger_ability_tests;
 

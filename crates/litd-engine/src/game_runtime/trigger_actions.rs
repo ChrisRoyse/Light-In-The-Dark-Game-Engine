@@ -318,6 +318,13 @@ pub(super) fn validate_action_against_blueprint(
                 )));
             }
         }
+        TriggerAction::DefeatPlayer { player } => {
+            if !blueprint.slots.iter().any(|slot| slot.id == *player) {
+                return Err(error(format!(
+                    "defeat_player player {player} is absent from the match roster"
+                )));
+            }
+        }
         TriggerAction::CreateTimerWindow { timer, title } => {
             if title.trim().is_empty() {
                 return Err(error(format!(
@@ -353,7 +360,6 @@ pub(super) fn validate_action_against_blueprint(
         | TriggerAction::ShowDialog { .. }
         | TriggerAction::HideDialog { .. }
         | TriggerAction::SpawnFloatingText { .. }
-        | TriggerAction::DefeatPlayer { .. }
         | TriggerAction::SetTimeOfDay { .. }
         | TriggerAction::RevealRegion { .. }
         | TriggerAction::ConcealRegion { .. }
