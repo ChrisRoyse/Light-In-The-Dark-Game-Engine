@@ -10,6 +10,8 @@ use crate::mcp_trigger_tools::EcaNode;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TriggerEventPaletteKind {
+    ElapsedGameTime,
+    PeriodicTimer,
     UnitDies,
     UnitEntersRegion,
     MapInitialization,
@@ -18,6 +20,8 @@ pub enum TriggerEventPaletteKind {
 impl TriggerEventPaletteKind {
     pub fn operation(self) -> &'static str {
         match self {
+            Self::ElapsedGameTime => "elapsed_game_time",
+            Self::PeriodicTimer => "periodic_timer",
             Self::UnitDies => "unit_dies",
             Self::UnitEntersRegion => "unit_enters_region",
             Self::MapInitialization => "map_initialization",
@@ -51,6 +55,10 @@ pub fn replace_trigger_event_operation(
             )
         })?;
     let event = match operation {
+        "elapsed_game_time" => {
+            scalar_event("evt_elapsed_game_time", operation, "elapsed_seconds", "30")
+        }
+        "periodic_timer" => scalar_event("evt_periodic_timer", operation, "period_seconds", "1"),
         "unit_dies" => {
             let unit_id = project
                 .initial_units
@@ -117,6 +125,16 @@ pub fn replace_trigger_event_operation(
         return Err(error);
     }
     Ok(true)
+}
+
+fn scalar_event(node_id: &str, operation: &str, arg_name: &str, value: &str) -> EcaNode {
+    EcaNode {
+        node_id: node_id.to_string(),
+        operation: operation.to_string(),
+        order: 1,
+        args: BTreeMap::from([(arg_name.to_string(), value.to_string())]),
+        variable_refs: Vec::new(),
+    }
 }
 
 fn first_key<T>(

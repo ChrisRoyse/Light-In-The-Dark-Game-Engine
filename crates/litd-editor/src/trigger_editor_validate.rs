@@ -93,6 +93,12 @@ fn validate_condition_refs(
                 );
             }
         }
+        "integer_greater_equal" if !condition.variable_refs.is_empty() => {
+            return trigger_editor_error(
+                "condition.variable_refs",
+                "Integer comparison literals do not accept variable references",
+            );
+        }
         _ => {}
     }
     Ok(())

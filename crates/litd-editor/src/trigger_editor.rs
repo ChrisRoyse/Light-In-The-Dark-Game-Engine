@@ -23,6 +23,8 @@ mod trigger_editor_event_mutation;
 mod trigger_editor_persistence;
 #[path = "trigger_editor_reference_payload.rs"]
 mod trigger_editor_reference_payload;
+#[path = "trigger_editor_scalar_payload.rs"]
+mod trigger_editor_scalar_payload;
 #[path = "trigger_editor_validate.rs"]
 mod trigger_editor_validate;
 #[path = "trigger_editor_variable_definition.rs"]
@@ -39,7 +41,8 @@ pub use trigger_editor_action_mutation::{
     set_trigger_wait_duration,
 };
 pub use trigger_editor_condition_mutation::{
-    append_default_game_flag_condition, append_default_unit_in_region_condition,
+    append_default_game_flag_condition, append_default_integer_greater_equal_condition,
+    append_default_unit_in_region_condition,
 };
 pub use trigger_editor_create_unit_payload::{
     TriggerCreateUnitPayload, set_create_unit_action_payload,
@@ -54,6 +57,9 @@ pub use trigger_editor_persistence::{
 pub use trigger_editor_reference_payload::{
     set_game_flag_condition_variable, set_unit_dies_event_unit, set_unit_enters_region_payload,
     set_unit_in_region_condition_payload,
+};
+pub use trigger_editor_scalar_payload::{
+    set_integer_greater_equal_payload, set_time_event_seconds,
 };
 use trigger_editor_validate::validate_graph;
 pub use trigger_editor_variable_definition::{
@@ -446,6 +452,9 @@ mod trigger_editor_persistence_tests;
 #[cfg(test)]
 #[path = "trigger_editor_reference_payload_tests.rs"]
 mod trigger_editor_reference_payload_tests;
+#[cfg(test)]
+#[path = "trigger_editor_scalar_payload_tests.rs"]
+mod trigger_editor_scalar_payload_tests;
 #[cfg(test)]
 #[path = "trigger_editor_variable_array_tests.rs"]
 mod trigger_editor_variable_array_tests;

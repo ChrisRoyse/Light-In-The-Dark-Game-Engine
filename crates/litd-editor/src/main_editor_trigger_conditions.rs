@@ -3,7 +3,8 @@ use litd_editor::{
     mcp_trigger_tools::{EcaGraph, EcaNode},
     trigger_editor::{
         TriggerEditorVariableType, append_default_game_flag_condition,
-        append_default_unit_in_region_condition, set_game_flag_condition_variable,
+        append_default_integer_greater_equal_condition, append_default_unit_in_region_condition,
+        set_game_flag_condition_variable, set_integer_greater_equal_payload,
         set_unit_in_region_condition_payload,
     },
 };
@@ -17,6 +18,7 @@ pub(super) fn condition_nodes(
 ) {
     let mut append_requested = None;
     let mut flag_edit = None;
+    let mut integer_edit = None;
     let mut region_edit = None;
     let flag_names = runtime
         .trigger_editor_project
@@ -47,6 +49,9 @@ pub(super) fn condition_nodes(
                 if ui.button("Game flag is true").clicked() {
                     append_requested = Some(ConditionPaletteKind::GameFlagTrue);
                 }
+                if ui.button("Integer greater or equal").clicked() {
+                    append_requested = Some(ConditionPaletteKind::IntegerGreaterEqual);
+                }
                 if ui.button("Unit is in region").clicked() {
                     append_requested = Some(ConditionPaletteKind::UnitInRegion);
                 }
@@ -63,6 +68,7 @@ pub(super) fn condition_nodes(
             );
             node_details(ui, node);
             game_flag_control(ui, node, &flag_names, &mut flag_edit);
+            integer_comparison_control(ui, node, &mut integer_edit);
             unit_in_region_control(ui, node, &unit_ids, &region_ids, &mut region_edit);
         });
     }
@@ -72,6 +78,9 @@ pub(super) fn condition_nodes(
     if let Some((node_id, variable_name)) = flag_edit {
         apply_game_flag_edit(runtime, &graph.trigger_id, &node_id, &variable_name);
     }
+    if let Some((node_id, left, right)) = integer_edit {
+        apply_integer_comparison_edit(runtime, &graph.trigger_id, &node_id, left, right);
+    }
     if let Some((node_id, unit_id, region_id)) = region_edit {
         apply_unit_in_region_edit(runtime, &graph.trigger_id, &node_id, &unit_id, &region_id);
     }
@@ -80,6 +89,7 @@ pub(super) fn condition_nodes(
 #[derive(Clone, Copy)]
 enum ConditionPaletteKind {
     GameFlagTrue,
+    IntegerGreaterEqual,
     UnitInRegion,
 }
 
@@ -109,6 +119,48 @@ fn game_flag_control(
     if selected != *current {
         *requested = Some((node.node_id.clone(), selected));
     }
+}
+
+fn integer_comparison_control(
+    ui: &mut egui::Ui,
+    node: &EcaNode,
+    requested: &mut Option<(String, i64, i64)>,
+) {
+    if node.operation != "integer_greater_equal" {
+        return;
+    }
+    let (Some(current_left), Some(current_right)) = (
+        node.args
+            .get("left")
+            .and_then(|value| value.parse::<i64>().ok()),
+        node.args
+            .get("right")
+            .and_then(|value| value.parse::<i64>().ok()),
+    ) else {
+        return;
+    };
+    let left_id = ui
+        .id()
+        .with(("trigger_integer_condition_left", node.node_id.as_str()));
+    let right_id = ui
+        .id()
+        .with(("trigger_integer_condition_right", node.node_id.as_str()));
+    let mut left = temp_or(ui, left_id, current_left);
+    let mut right = temp_or(ui, right_id, current_right);
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Left").size(10.0).color(TEXT_DIM));
+        ui.add(egui::DragValue::new(&mut left));
+        ui.label(RichText::new(">=").size(10.0).color(TEXT_DIM));
+        ui.label(RichText::new("Right").size(10.0).color(TEXT_DIM));
+        ui.add(egui::DragValue::new(&mut right));
+        if ui.small_button("Apply").clicked() {
+            *requested = Some((node.node_id.clone(), left, right));
+        }
+    });
+    ui.ctx().data_mut(|data| {
+        data.insert_temp(left_id, left);
+        data.insert_temp(right_id, right);
+    });
 }
 
 fn unit_in_region_control(
@@ -195,6 +247,40 @@ fn apply_game_flag_edit(
     }
 }
 
+fn apply_integer_comparison_edit(
+    runtime: &mut EditorShellRuntime,
+    trigger_id: &str,
+    node_id: &str,
+    left: i64,
+    right: i64,
+) {
+    match set_integer_greater_equal_payload(
+        &mut runtime.trigger_editor_project,
+        trigger_id,
+        node_id,
+        left,
+        right,
+    ) {
+        Ok(true) => {
+            runtime.mark_trigger_editor_dirty();
+            runtime.trigger_editor_last_action =
+                format!("set {node_id} comparison to {left} >= {right}");
+        }
+        Ok(false) => runtime.trigger_editor_last_action = format!("{node_id} payload unchanged"),
+        Err(error) => {
+            runtime.trigger_editor_last_action = error.to_string();
+            tracing::error!(
+                trigger_id,
+                node_id,
+                left,
+                right,
+                error = %error,
+                "trigger editor integer-comparison payload edit failed"
+            );
+        }
+    }
+}
+
 fn apply_unit_in_region_edit(
     runtime: &mut EditorShellRuntime,
     trigger_id: &str,
@@ -238,6 +324,12 @@ fn apply_condition_append(
         ConditionPaletteKind::GameFlagTrue => {
             append_default_game_flag_condition(&mut runtime.trigger_editor_project, trigger_id)
         }
+        ConditionPaletteKind::IntegerGreaterEqual => {
+            append_default_integer_greater_equal_condition(
+                &mut runtime.trigger_editor_project,
+                trigger_id,
+            )
+        }
         ConditionPaletteKind::UnitInRegion => {
             append_default_unit_in_region_condition(&mut runtime.trigger_editor_project, trigger_id)
         }
@@ -256,4 +348,10 @@ fn apply_condition_append(
             );
         }
     }
+}
+
+fn temp_or<T: Clone + 'static>(ui: &egui::Ui, id: egui::Id, fallback: T) -> T {
+    ui.ctx()
+        .data_mut(|data| data.get_temp::<T>(id))
+        .unwrap_or(fallback)
 }

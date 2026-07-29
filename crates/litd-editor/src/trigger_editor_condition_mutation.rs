@@ -67,6 +67,25 @@ pub fn append_default_unit_in_region_condition(
     )
 }
 
+/// Append an `integer_greater_equal` condition with deterministic literal defaults.
+pub fn append_default_integer_greater_equal_condition(
+    project: &mut TriggerEditorProject,
+    trigger_id: &str,
+) -> Result<EcaNode, EngineError> {
+    project.validate()?;
+    append_condition(
+        project,
+        trigger_id,
+        "integer_greater_equal",
+        "cond_integer_greater_equal_",
+        BTreeMap::from([
+            ("left".to_string(), "0".to_string()),
+            ("right".to_string(), "0".to_string()),
+        ]),
+        Vec::new(),
+    )
+}
+
 fn append_condition(
     project: &mut TriggerEditorProject,
     trigger_id: &str,
