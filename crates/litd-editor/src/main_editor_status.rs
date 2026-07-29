@@ -1,4 +1,8 @@
+use std::time::Duration;
+
 use super::*;
+
+const ACTION_FEEDBACK_PULSE_SECONDS: f64 = 0.72;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct EditorStatusSummary {
@@ -21,6 +25,12 @@ impl EditorStatusSummary {
         }
         compact_status_text(&self.message, 96)
     }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct ActionFeedbackPulse {
+    invocation_count: u32,
+    started_at_seconds: f64,
 }
 
 impl EditorShellRuntime {
@@ -72,7 +82,9 @@ impl EditorShellRuntime {
         if errors.is_empty() {
             return EditorStatusSummary {
                 health: "ok",
-                message: "No Errors".to_string(),
+                message: self
+                    .successful_action_message()
+                    .unwrap_or_else(|| "No Errors".to_string()),
                 error_count: 0,
             };
         }
@@ -89,6 +101,69 @@ impl EditorShellRuntime {
             error_count,
         }
     }
+
+    pub(super) fn status_feedback_emphasis(&self, ctx: &egui::Context) -> f32 {
+        if self.command_invocation_count == 0 || self.last_command_error_message().is_some() {
+            return 0.0;
+        }
+        let now = ctx.input(|input| input.time);
+        let id = egui::Id::new("editor.status.action_feedback_pulse");
+        let pulse = ctx.data_mut(|data| {
+            let mut pulse =
+                data.get_temp::<ActionFeedbackPulse>(id)
+                    .unwrap_or(ActionFeedbackPulse {
+                        invocation_count: 0,
+                        started_at_seconds: now,
+                    });
+            if pulse.invocation_count != self.command_invocation_count {
+                pulse = ActionFeedbackPulse {
+                    invocation_count: self.command_invocation_count,
+                    started_at_seconds: now,
+                };
+            }
+            data.insert_temp(id, pulse);
+            pulse
+        });
+        let emphasis = action_feedback_emphasis(now - pulse.started_at_seconds);
+        if emphasis > 0.0 {
+            ctx.request_repaint_after(Duration::from_millis(16));
+        }
+        emphasis
+    }
+
+    fn successful_action_message(&self) -> Option<String> {
+        use litd_editor::editor_commands::{
+            COMMAND_CREATE_WORLD, COMMAND_TOGGLE_PLAYTEST, COMMAND_VALIDATE_WORLD,
+        };
+
+        if self.command_invocation_count == 0 {
+            return None;
+        }
+        let command = self.command_registry.get(&self.last_command_id)?;
+        let message = match command.command_id.as_str() {
+            COMMAND_CREATE_WORLD => "World created — your story starts here".to_string(),
+            COMMAND_VALIDATE_WORLD => "World check complete — ready for the next move".to_string(),
+            COMMAND_TOGGLE_PLAYTEST if self.play_running() => {
+                "Playtest live — your world is moving".to_string()
+            }
+            COMMAND_TOGGLE_PLAYTEST => "Playtest complete — back to building".to_string(),
+            _ => command
+                .title
+                .strip_prefix("Switch to ")
+                .and_then(|title| title.strip_suffix(" Mode"))
+                .map(|mode| format!("{mode} mode ready — keep creating"))
+                .unwrap_or_else(|| format!("Done — {}", command.title)),
+        };
+        Some(message)
+    }
+}
+
+fn action_feedback_emphasis(elapsed_seconds: f64) -> f32 {
+    if !(0.0..ACTION_FEEDBACK_PULSE_SECONDS).contains(&elapsed_seconds) {
+        return 0.0;
+    }
+    let remaining = 1.0 - elapsed_seconds / ACTION_FEEDBACK_PULSE_SECONDS;
+    (remaining * remaining) as f32
 }
 
 fn compact_status_text(text: &str, limit: usize) -> String {
@@ -101,4 +176,41 @@ fn compact_status_text(text: &str, limit: usize) -> String {
         .collect::<String>();
     value.push_str("...");
     value
+}
+
+#[cfg(test)]
+mod tests {
+    use litd_editor::editor_commands::{COMMAND_CREATE_WORLD, COMMAND_MODE_OBJECTS};
+
+    use super::*;
+
+    #[test]
+    fn issue906_success_status_turns_commands_into_concise_momentum_feedback() {
+        let mut runtime = EditorShellRuntime::new(1920, 1080).unwrap();
+        assert_eq!(runtime.status_summary().message, "No Errors");
+
+        runtime.command_invocation_count = 1;
+        runtime.last_command_id = COMMAND_MODE_OBJECTS.to_string();
+        assert_eq!(
+            runtime.status_summary().message,
+            "Objects mode ready — keep creating"
+        );
+
+        runtime.command_invocation_count = 2;
+        runtime.last_command_id = COMMAND_CREATE_WORLD.to_string();
+        assert_eq!(
+            runtime.status_summary().message,
+            "World created — your story starts here"
+        );
+    }
+
+    #[test]
+    fn issue906_success_pulse_is_brief_and_eases_to_rest() {
+        assert_eq!(action_feedback_emphasis(-0.01), 0.0);
+        assert_eq!(action_feedback_emphasis(0.0), 1.0);
+        let halfway = action_feedback_emphasis(ACTION_FEEDBACK_PULSE_SECONDS / 2.0);
+        assert!((halfway - 0.25).abs() < f32::EPSILON);
+        assert_eq!(action_feedback_emphasis(ACTION_FEEDBACK_PULSE_SECONDS), 0.0);
+        assert_eq!(action_feedback_emphasis(10.0), 0.0);
+    }
 }

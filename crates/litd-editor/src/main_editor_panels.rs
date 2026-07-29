@@ -316,6 +316,11 @@ impl EditorShellRuntime {
             let compact = ui.available_width() < 760.0 || ui.available_height() < 24.0;
             let font = if compact { 12.0 } else { 14.0 };
             let status = self.status_summary();
+            let feedback_emphasis = if status.error_count == 0 {
+                self.status_feedback_emphasis(ctx)
+            } else {
+                0.0
+            };
             ui.horizontal_wrapped(|ui| {
                 ui.label(
                     RichText::new(if compact {
@@ -330,9 +335,18 @@ impl EditorShellRuntime {
                 let status_color = if status.error_count == 0 { GOOD } else { ERROR };
                 ui.label(
                     RichText::new(status.label(compact))
-                        .size(font)
-                        .color(status_color),
-                );
+                        .size(font + feedback_emphasis * 1.5)
+                        .color(if feedback_emphasis > 0.0 {
+                            GOLD
+                        } else {
+                            status_color
+                        }),
+                )
+                .on_hover_text(if status.error_count == 0 {
+                    "Most recent successful editor action"
+                } else {
+                    "Editor action requires attention"
+                });
                 ui.separator();
                 if self.play_running() {
                     ui.label(RichText::new("Play Mode Active").size(font).color(GOLD));
