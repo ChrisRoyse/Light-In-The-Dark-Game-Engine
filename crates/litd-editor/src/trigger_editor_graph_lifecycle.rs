@@ -90,9 +90,7 @@ pub(super) fn validate_unique_trigger_ids(graphs: &[EcaGraph]) -> Result<(), Eng
     Ok(())
 }
 
-fn next_authored_trigger_id(
-    project: &TriggerEditorProject,
-) -> Result<(String, u32), EngineError> {
+fn next_authored_trigger_id(project: &TriggerEditorProject) -> Result<(String, u32), EngineError> {
     for suffix in 1..=u32::MAX {
         let candidate = format!("trg_authored_{suffix}");
         if project

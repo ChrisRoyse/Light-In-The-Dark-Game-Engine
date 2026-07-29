@@ -51,8 +51,8 @@ fn final_and_unknown_graph_deletes_fail_without_mutation() {
         ("missing_trigger", "unknown trigger graph"),
     ] {
         let mut candidate = project.clone();
-        let error = delete_trigger_graph(&mut candidate, trigger_id)
-            .expect_err("invalid delete must fail");
+        let error =
+            delete_trigger_graph(&mut candidate, trigger_id).expect_err("invalid delete must fail");
         assert!(error.to_string().contains(expected), "error={error}");
         assert_eq!(candidate, project);
     }

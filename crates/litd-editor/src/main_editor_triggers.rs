@@ -20,10 +20,10 @@ mod condition_lifecycle;
 mod create_unit_action_editor;
 #[path = "main_editor_trigger_events.rs"]
 mod event_editor;
-#[path = "main_editor_trigger_graph_metadata.rs"]
-mod graph_metadata_editor;
 #[path = "main_editor_trigger_graph_lifecycle.rs"]
 mod graph_lifecycle;
+#[path = "main_editor_trigger_graph_metadata.rs"]
+mod graph_metadata_editor;
 #[path = "main_editor_trigger_project_file.rs"]
 mod project_file;
 #[path = "main_editor_trigger_variable_action.rs"]

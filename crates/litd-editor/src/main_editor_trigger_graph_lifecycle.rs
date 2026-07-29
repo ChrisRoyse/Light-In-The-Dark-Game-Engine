@@ -4,10 +4,7 @@ use litd_editor::trigger_editor::{append_default_trigger_graph, delete_trigger_g
 
 use super::EditorShellRuntime;
 
-pub(super) fn graph_lifecycle_controls(
-    ui: &mut egui::Ui,
-    runtime: &mut EditorShellRuntime,
-) {
+pub(super) fn graph_lifecycle_controls(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime) {
     let mut add_requested = false;
     let mut delete_requested = false;
     ui.horizontal(|ui| {
@@ -28,8 +25,11 @@ pub(super) fn graph_lifecycle_controls(
 fn apply_graph_append(runtime: &mut EditorShellRuntime) {
     match append_default_trigger_graph(&mut runtime.trigger_editor_project) {
         Ok(graph) => {
-            runtime.trigger_editor_selected_graph =
-                runtime.trigger_editor_project.graphs.len().saturating_sub(1);
+            runtime.trigger_editor_selected_graph = runtime
+                .trigger_editor_project
+                .graphs
+                .len()
+                .saturating_sub(1);
             runtime.mark_trigger_editor_dirty();
             runtime.trigger_editor_last_action = format!("added trigger {}", graph.trigger_id);
         }
@@ -41,9 +41,13 @@ fn apply_graph_append(runtime: &mut EditorShellRuntime) {
 }
 
 fn apply_graph_delete(runtime: &mut EditorShellRuntime) {
-    let selected = runtime
-        .trigger_editor_selected_graph
-        .min(runtime.trigger_editor_project.graphs.len().saturating_sub(1));
+    let selected = runtime.trigger_editor_selected_graph.min(
+        runtime
+            .trigger_editor_project
+            .graphs
+            .len()
+            .saturating_sub(1),
+    );
     let Some(trigger_id) = runtime
         .trigger_editor_project
         .graphs
