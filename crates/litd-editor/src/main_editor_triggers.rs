@@ -1,7 +1,10 @@
 use egui::RichText;
 use litd_editor::{
     mcp_trigger_tools::{EcaGraph, EcaNode},
-    trigger_editor::{fire_unit_dies, set_trigger_enabled, trigger_graph_summary},
+    trigger_editor::{
+        TriggerActionMove, fire_unit_dies, move_trigger_action, set_trigger_enabled,
+        trigger_graph_summary,
+    },
 };
 
 use super::main_editor_frame::panel_width;
@@ -59,7 +62,7 @@ impl EditorShellRuntime {
         ui.separator();
         eca_nodes(ui, "Event", &graph.events, GOLD);
         eca_nodes(ui, "Condition", &graph.conditions, GOOD);
-        eca_nodes(ui, "Action", &graph.actions, TEXT);
+        action_nodes(ui, self, &graph);
         ui.separator();
         ui.label(
             RichText::new(format!("Action: {}", self.trigger_editor_last_action))
@@ -184,6 +187,101 @@ fn eca_nodes(ui: &mut egui::Ui, label: &str, nodes: &[EcaNode], color: egui::Col
                 );
             }
         });
+    }
+}
+
+fn action_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, graph: &EcaGraph) {
+    ui.label(RichText::new("Action").size(12.0).strong().color(TEXT));
+    for node in ordered(&graph.actions) {
+        let mut requested_move = None;
+        ui.group(|ui| {
+            ui.set_min_width(panel_width(ui).max(120.0));
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(format!("{}  /  {}", node.operation, node.node_id))
+                        .size(11.0)
+                        .strong()
+                        .color(TEXT),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button("Move down").clicked() {
+                        requested_move = Some(TriggerActionMove::Later);
+                    }
+                    if ui.small_button("Move up").clicked() {
+                        requested_move = Some(TriggerActionMove::Earlier);
+                    }
+                });
+            });
+            node_details(ui, node);
+        });
+        if let Some(direction) = requested_move {
+            apply_action_move(runtime, &graph.trigger_id, &node.node_id, direction);
+        }
+    }
+}
+
+fn apply_action_move(
+    runtime: &mut EditorShellRuntime,
+    trigger_id: &str,
+    node_id: &str,
+    direction: TriggerActionMove,
+) {
+    match move_trigger_action(
+        &mut runtime.trigger_editor_project,
+        trigger_id,
+        node_id,
+        direction,
+    ) {
+        Ok(true) => {
+            runtime.mark_trigger_editor_dirty();
+            runtime.trigger_editor_last_action =
+                format!("moved {node_id} {}", move_label(direction));
+        }
+        Ok(false) => {
+            runtime.trigger_editor_last_action =
+                format!("{node_id} already {}", boundary_label(direction));
+        }
+        Err(error) => {
+            runtime.trigger_editor_last_action = error.to_string();
+            tracing::error!(
+                trigger_id,
+                node_id,
+                ?direction,
+                error = %error,
+                "trigger editor action reorder failed"
+            );
+        }
+    }
+}
+
+fn move_label(direction: TriggerActionMove) -> &'static str {
+    match direction {
+        TriggerActionMove::Earlier => "up",
+        TriggerActionMove::Later => "down",
+    }
+}
+
+fn boundary_label(direction: TriggerActionMove) -> &'static str {
+    match direction {
+        TriggerActionMove::Earlier => "first",
+        TriggerActionMove::Later => "last",
+    }
+}
+
+fn node_details(ui: &mut egui::Ui, node: &EcaNode) {
+    let args = node
+        .args
+        .iter()
+        .map(|(key, value)| format!("{key}={value}"))
+        .collect::<Vec<_>>()
+        .join("; ");
+    ui.label(RichText::new(args).size(10.0).color(TEXT_DIM));
+    if !node.variable_refs.is_empty() {
+        ui.label(
+            RichText::new(format!("refs={}", node.variable_refs.join(",")))
+                .size(10.0)
+                .color(GOLD),
+        );
     }
 }
 

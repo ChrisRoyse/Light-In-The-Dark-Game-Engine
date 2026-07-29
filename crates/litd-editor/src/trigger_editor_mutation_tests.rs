@@ -1,4 +1,7 @@
-use super::{TRIGGER_EDITOR_SCHEMA, fire_unit_dies, issue733_sample_project, set_trigger_enabled};
+use super::{
+    TRIGGER_EDITOR_SCHEMA, TriggerActionMove, fire_unit_dies, issue733_sample_project,
+    move_trigger_action, set_trigger_enabled,
+};
 
 const SAMPLE_TRIGGER_ID: &str = "trg_unit_death_reinforcement";
 
@@ -58,4 +61,75 @@ fn invalid_project_fails_before_mutation() {
             .contains("unexpected trigger editor schema")
     );
     assert_eq!(project, before);
+}
+
+#[test]
+fn action_move_changes_semantic_execution_order() {
+    let mut project = issue733_sample_project().expect("sample project");
+    let before_fingerprint = project.stable_fingerprint().expect("before fingerprint");
+
+    assert!(
+        move_trigger_action(
+            &mut project,
+            SAMPLE_TRIGGER_ID,
+            "act_create_guard",
+            TriggerActionMove::Earlier,
+        )
+        .expect("move create action earlier")
+    );
+
+    assert_ne!(
+        project.stable_fingerprint().expect("after fingerprint"),
+        before_fingerprint
+    );
+    assert_eq!(
+        fire_unit_dies(&project, "unit_scout")
+            .expect("reordered trigger fires")
+            .actions_executed,
+        vec!["act_create_guard", "act_wait_for_death_animation"]
+    );
+}
+
+#[test]
+fn action_move_at_boundary_is_a_noop() {
+    let mut project = issue733_sample_project().expect("sample project");
+    let before = project.clone();
+
+    assert!(
+        !move_trigger_action(
+            &mut project,
+            SAMPLE_TRIGGER_ID,
+            "act_wait_for_death_animation",
+            TriggerActionMove::Earlier,
+        )
+        .expect("first action cannot move earlier")
+    );
+    assert_eq!(project, before);
+}
+
+#[test]
+fn invalid_action_move_targets_fail_without_mutation() {
+    let mut project = issue733_sample_project().expect("sample project");
+    let before = project.clone();
+    let error = move_trigger_action(
+        &mut project,
+        SAMPLE_TRIGGER_ID,
+        "missing_action",
+        TriggerActionMove::Later,
+    )
+    .expect_err("unknown action must fail");
+    assert!(error.to_string().contains("unknown action node missing_action"));
+    assert_eq!(project, before);
+
+    project.graphs[0].actions[1].order = project.graphs[0].actions[0].order;
+    let ambiguous = project.clone();
+    let error = move_trigger_action(
+        &mut project,
+        SAMPLE_TRIGGER_ID,
+        "act_create_guard",
+        TriggerActionMove::Earlier,
+    )
+    .expect_err("duplicate order must fail");
+    assert!(error.to_string().contains("duplicate action order"));
+    assert_eq!(project, ambiguous);
 }
