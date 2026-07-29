@@ -3,6 +3,5 @@
 # (scripts/check-line-count.ps1) fails if a NON-listed file reaches 500 lines, or a LISTED file
 # GROWS beyond its recorded count. When a listed file is split below 500, DELETE its row to lock
 # the win in (it can then never regress). Goal: shrink this file to empty (#1466 accept gate).
-crates/litd-editor/src/runtime_datasets_lowering.rs	519
 crates/litd-engine/src/error.rs	535
 crates/litd-engine/src/game_runtime/session_ai_tests.rs	592
