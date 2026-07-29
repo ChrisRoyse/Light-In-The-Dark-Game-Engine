@@ -23,6 +23,7 @@ use litd_engine::{
 };
 use winit::{dpi::PhysicalSize, window::Window};
 
+use crate::runtime_state_text::RuntimeTextState;
 use crate::{replay_viewer::ReplayViewerSnapshot, runtime_host_module::RuntimeCounters};
 
 #[path = "runtime_renderer_support.rs"]
@@ -269,12 +270,12 @@ impl GameRuntimeRenderer {
             damage_numbers = runtime_text.damage_number_count,
             rendered_text = runtime_text.rendered_count,
             off_screen_text = runtime_text.off_screen_count,
-            glyph_quads = runtime_text.glyph_quad_count,
-            text_vertices = runtime_text.vertex_count,
-            plan_fnv1a64 = %runtime_text.plan_fnv1a64,
+            glyph_quads = runtime_text.submitted_glyph_count,
+            text_vertices = runtime_text.submitted_vertex_count,
+            plan_fnv1a64 = ?runtime_text.plan_fnv1a64,
             "runtime HUD text composed"
         );
-        let text_draw_calls = u32::from(runtime_text.vertex_count > 0);
+        let text_draw_calls = u32::from(runtime_text.submitted_vertex_count > 0);
         self.context.queue().submit([encoder.finish()]);
         // Per-frame GPU validation is a blocking device roundtrip; keep it behind
         // the `--gpu-validation` diagnostics flag so the release frame path never
@@ -317,6 +318,10 @@ impl GameRuntimeRenderer {
     /// return and the host stashed every frame.
     pub fn frame_evidence(&self) -> Option<EditorWorldRenderEvidence> {
         self.world_renderer.last_frame_evidence()
+    }
+
+    pub fn runtime_text_state(&self) -> &RuntimeTextState {
+        self.runtime_text.state()
     }
 
     pub fn resize(&mut self, size: PhysicalSize<u32>) -> Result<(), EngineError> {

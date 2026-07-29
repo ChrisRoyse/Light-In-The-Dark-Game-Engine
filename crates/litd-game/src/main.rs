@@ -16,6 +16,7 @@ mod runtime_host;
 mod runtime_host_module;
 mod runtime_renderer;
 mod runtime_state;
+mod runtime_state_text;
 mod runtime_state_writer;
 
 #[cfg(test)]

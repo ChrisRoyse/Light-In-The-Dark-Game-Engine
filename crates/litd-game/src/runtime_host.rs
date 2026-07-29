@@ -229,6 +229,10 @@ impl RuntimeHostApp {
             render_frame: self.last_render_frame.as_ref(),
             renderer: self.last_renderer_info.as_ref(),
             world: world_evidence.as_ref(),
+            runtime_text: self
+                .renderer
+                .as_ref()
+                .map(GameRuntimeRenderer::runtime_text_state),
             audio: Some(self.audio.state()),
             camera,
             quality: self.quality,

@@ -18,7 +18,7 @@ use litd_engine::{
 use litd_hash::sha256_hex;
 use serde::{Deserialize, Serialize};
 
-use crate::runtime_audio::RuntimeAudioState;
+use crate::{runtime_audio::RuntimeAudioState, runtime_state_text::RuntimeTextState};
 
 pub const RUNTIME_HOST_STATE_SCHEMA: &str = "litd.game.runtime_host.state.v1";
 const RUNTIME_STATE_VAULT_ID: &str = "01ARZ3NDEKTSV4RRFFQ69G5FCC";
@@ -42,6 +42,8 @@ pub struct RuntimeHostState {
     pub render_frame: Option<RuntimeRenderFrameState>,
     pub renderer: Option<RuntimeRendererState>,
     pub world: Option<RuntimeWorldState>,
+    #[serde(default)]
+    pub runtime_text: Option<RuntimeTextState>,
     pub audio: Option<RuntimeAudioState>,
     pub input: RuntimeInputState,
     pub camera: Option<RuntimeCameraState>,
@@ -187,6 +189,7 @@ pub struct RuntimeHostStateParts<'a> {
     pub render_frame: Option<&'a FrameStats>,
     pub renderer: Option<&'a RendererInfo>,
     pub world: Option<&'a EditorWorldRenderEvidence>,
+    pub runtime_text: Option<&'a RuntimeTextState>,
     pub audio: Option<&'a RuntimeAudioState>,
     pub camera: Option<EditorWorldCameraState>,
     pub quality: Option<GraphicsQualitySettings>,
@@ -208,6 +211,7 @@ pub fn build_runtime_host_state(parts: RuntimeHostStateParts<'_>) -> RuntimeHost
         render_frame: parts.render_frame.map(RuntimeRenderFrameState::from),
         renderer: parts.renderer.map(RuntimeRendererState::from),
         world: parts.world.map(RuntimeWorldState::from),
+        runtime_text: parts.runtime_text.cloned(),
         audio: parts.audio.cloned(),
         input: RuntimeInputState::from(parts.input),
         camera: parts.camera.map(RuntimeCameraState::from),

@@ -9,7 +9,7 @@ use litd_engine::{
     },
 };
 
-use crate::runtime_host_module::RuntimeTextSnapshot;
+use crate::{runtime_host_module::RuntimeTextSnapshot, runtime_state_text::RuntimeTextState};
 
 const MAX_RUNTIME_TEXT_QUADS: usize = 4_096;
 const RUNTIME_FONT_PX: f32 = 40.0;
@@ -17,22 +17,11 @@ const RUNTIME_FONT_CELL_PX: u32 = 64;
 const RUNTIME_FONT_SPREAD_PX: u32 = 8;
 const RUNTIME_FONT_COLUMNS: u32 = 16;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct RuntimeTextFrameStats {
-    pub(super) session_tick: u64,
-    pub(super) label_count: usize,
-    pub(super) damage_number_count: usize,
-    pub(super) rendered_count: usize,
-    pub(super) off_screen_count: usize,
-    pub(super) glyph_quad_count: u32,
-    pub(super) vertex_count: u32,
-    pub(super) plan_fnv1a64: String,
-}
-
 pub(super) struct GameRuntimeTextRenderer {
     cache: FontAtlasCache,
     request: FontAtlasBuildRequest,
     gpu: RuntimeTextGpuRenderer,
+    state: RuntimeTextState,
 }
 
 impl GameRuntimeTextRenderer {
@@ -60,10 +49,16 @@ impl GameRuntimeTextRenderer {
             atlas.as_ref(),
             MAX_RUNTIME_TEXT_QUADS,
         )?;
+        let state = RuntimeTextState::new(
+            atlas.atlas.source_font_path.clone(),
+            atlas.atlas.source_font_sha256.clone(),
+            atlas.atlas.fnv1a64.clone(),
+        );
         Ok(Self {
             cache,
             request,
             gpu,
+            state,
         })
     }
 
@@ -75,29 +70,54 @@ impl GameRuntimeTextRenderer {
         viewport: [u32; 2],
         camera: EditorWorldCameraState,
         snapshot: &RuntimeTextSnapshot,
-    ) -> Result<RuntimeTextFrameStats, EngineError> {
+    ) -> Result<RuntimeTextState, EngineError> {
+        self.state.begin_frame(
+            snapshot.session_tick,
+            snapshot.labels.len(),
+            snapshot.damage_numbers.len(),
+        );
         let settings = UiRenderSettings {
             viewport_width: viewport[0] as f32,
             viewport_height: viewport[1] as f32,
         };
+        let view_projection = match camera
+            .checked_view_projection(settings.viewport_width / settings.viewport_height)
+        {
+            Ok(view_projection) => view_projection,
+            Err(error) => return Err(self.record_error("camera.projection", error)),
+        };
         let scene = RuntimeTextScene {
             settings,
-            view_projection: camera
-                .checked_view_projection(settings.viewport_width / settings.viewport_height)?,
+            view_projection,
             labels: snapshot.labels.clone(),
             damage_numbers: snapshot.damage_numbers.clone(),
         };
-        let plan = build_runtime_text_plan(&mut self.cache, &self.request, &scene)?;
-        let gpu = self.gpu.render(queue, encoder, target, viewport, &plan)?;
-        Ok(RuntimeTextFrameStats {
-            session_tick: snapshot.session_tick,
-            label_count: snapshot.labels.len(),
-            damage_number_count: snapshot.damage_numbers.len(),
-            rendered_count: plan.rendered_count,
-            off_screen_count: plan.off_screen_count,
-            glyph_quad_count: gpu.quad_count,
-            vertex_count: gpu.vertex_count,
-            plan_fnv1a64: plan.fnv1a64,
-        })
+        let plan = match build_runtime_text_plan(&mut self.cache, &self.request, &scene) {
+            Ok(plan) => plan,
+            Err(error) => return Err(self.record_error("plan.build", error)),
+        };
+        self.state.record_plan(
+            plan.fnv1a64.clone(),
+            plan.rendered_count,
+            plan.empty_count,
+            plan.off_screen_count,
+            plan.quads.len(),
+        );
+        let gpu = match self.gpu.render(queue, encoder, target, viewport, &plan) {
+            Ok(gpu) => gpu,
+            Err(error) => return Err(self.record_error("gpu.submit", error)),
+        };
+        self.state
+            .record_submission(gpu.quad_count, gpu.vertex_count);
+        Ok(self.state.clone())
+    }
+
+    pub(super) fn state(&self) -> &RuntimeTextState {
+        &self.state
+    }
+
+    fn record_error(&mut self, stage: &'static str, error: EngineError) -> EngineError {
+        self.state.record_error(stage, error.to_string());
+        error
     }
 }
