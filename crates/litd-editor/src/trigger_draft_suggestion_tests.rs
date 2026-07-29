@@ -63,8 +63,7 @@ fn grounded_trigger_payload_adapts_to_valid_preview_without_committing() {
     assert!(!suggestion.suggestion_fingerprint.is_empty());
     validate_grounded_trigger_draft_suggestion(&project, &suggestion).unwrap();
 
-    let ledger =
-        read_editor_intelligence(&database, "issue728_suggest_footman_skeleton").unwrap();
+    let ledger = read_editor_intelligence(&database, "issue728_suggest_footman_skeleton").unwrap();
     assert_eq!(
         ledger.ledger.result_fingerprint,
         suggestion.provenance.intelligence_ledger_fingerprint
@@ -104,10 +103,7 @@ fn unknown_handler_is_rejected_and_source_project_stays_unchanged() {
     assert_eq!(project.stable_fingerprint().unwrap(), before);
 }
 
-fn seeded_trigger_content(
-    label: &str,
-    graph: EcaGraph,
-) -> (EngineCalyxDatabase, String, String) {
+fn seeded_trigger_content(label: &str, graph: EcaGraph) -> (EngineCalyxDatabase, String, String) {
     let vault_dir = crate::test_scratch::issue_scratch_dir("issue728_trigger_draft", label);
     let database =
         EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir)).unwrap();
@@ -196,12 +192,7 @@ fn existing_graph() -> EcaGraph {
         folder_path: Some("Map".to_string()),
         initially_on: true,
         comment: None,
-        events: vec![node(
-            "evt_map_initialization",
-            "map_initialization",
-            1,
-            [],
-        )],
+        events: vec![node("evt_map_initialization", "map_initialization", 1, [])],
         conditions: Vec::new(),
         actions: vec![create_unit_node(
             "act_existing_skeleton",

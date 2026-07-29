@@ -13,8 +13,7 @@ use litd_engine::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    history::stable_fingerprint, mcp_trigger_tools::EcaGraph,
-    trigger_editor::TriggerEditorProject,
+    history::stable_fingerprint, mcp_trigger_tools::EcaGraph, trigger_editor::TriggerEditorProject,
 };
 
 pub const TRIGGER_DRAFT_CONTENT_SCHEMA: &str = "litd.editor.trigger_draft_content.v1";
