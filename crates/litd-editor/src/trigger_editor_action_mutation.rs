@@ -294,10 +294,7 @@ pub fn append_default_trigger_action(
                     "no variable is available for Set variable",
                 )
             })?;
-            let mut args = BTreeMap::from([(
-                "variable".to_string(),
-                variable.name.clone(),
-            )]);
+            let mut args = BTreeMap::from([("variable".to_string(), variable.name.clone())]);
             if let Some(value) = variable.array_values.first() {
                 args.insert("index".to_string(), "0".to_string());
                 args.insert("value".to_string(), value.clone());

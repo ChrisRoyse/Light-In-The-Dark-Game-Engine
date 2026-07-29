@@ -16,10 +16,10 @@ mod action_palette;
 mod condition_editor;
 #[path = "main_editor_trigger_events.rs"]
 mod event_editor;
-#[path = "main_editor_trigger_variables.rs"]
-mod variable_editor;
 #[path = "main_editor_trigger_variable_action.rs"]
 mod variable_action_editor;
+#[path = "main_editor_trigger_variables.rs"]
+mod variable_editor;
 
 impl EditorShellRuntime {
     /// Invalidate the memoized trigger-graph RON byte count. Call after ANY mutation of

@@ -51,10 +51,7 @@ pub(super) fn variable_controls(ui: &mut egui::Ui, runtime: &mut EditorShellRunt
     for variable in &variables {
         let is_selected = selected.as_deref() == Some(variable.name.as_str());
         if ui
-            .selectable_label(
-                is_selected,
-                variable_summary(variable),
-            )
+            .selectable_label(is_selected, variable_summary(variable))
             .clicked()
         {
             selected = Some(variable.name.clone());
@@ -318,7 +315,8 @@ fn apply_array_update(
     ) {
         Ok(true) => {
             runtime.mark_trigger_editor_dirty();
-            runtime.trigger_editor_last_action = format!("updated variable array {}", variable.name);
+            runtime.trigger_editor_last_action =
+                format!("updated variable array {}", variable.name);
         }
         Ok(false) => {
             runtime.trigger_editor_last_action =

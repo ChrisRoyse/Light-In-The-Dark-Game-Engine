@@ -3,12 +3,10 @@ use std::collections::BTreeMap;
 use egui::RichText;
 use litd_editor::{
     mcp_trigger_tools::EcaNode,
-    trigger_editor::{
-        TriggerEditorVariable, set_trigger_variable_action_indexed_value,
-    },
+    trigger_editor::{TriggerEditorVariable, set_trigger_variable_action_indexed_value},
 };
 
-use super::{EditorShellRuntime, ERROR, TEXT_DIM};
+use super::{ERROR, EditorShellRuntime, TEXT_DIM};
 
 pub(super) struct VariableActionEdit {
     variable_name: String,

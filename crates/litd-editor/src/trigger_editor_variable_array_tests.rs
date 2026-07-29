@@ -166,9 +166,6 @@ fn referenced_array_resize_delete_and_type_changes_preserve_integrity() {
         )
         .expect("safe expand and rename")
     );
-    assert_eq!(
-        project.graphs[0].actions[2].args["variable"],
-        "wave_counts"
-    );
+    assert_eq!(project.graphs[0].actions[2].args["variable"], "wave_counts");
     project.validate().expect("expanded project valid");
 }
