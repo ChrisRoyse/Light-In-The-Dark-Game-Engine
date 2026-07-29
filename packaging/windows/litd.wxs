@@ -28,6 +28,25 @@
         <File Id="LitdGameExe" Source="$(var.SourceDir)\app\litd-game.exe" KeyPath="yes" />
       </Component>
       <Component>
+        <File Id="OnnxRuntimeDll" Source="$(var.SourceDir)\app\onnxruntime.dll" KeyPath="yes" />
+        <Environment
+          Id="OrtDylibPath"
+          Name="ORT_DYLIB_PATH"
+          Value="[INSTALLFOLDER]onnxruntime.dll"
+          Action="set"
+          Part="all"
+          Permanent="no"
+          System="yes" />
+        <Environment
+          Id="CalyxOrtCapi"
+          Name="CALYX_ORT_CAPI"
+          Value="[INSTALLFOLDER]"
+          Action="set"
+          Part="all"
+          Permanent="no"
+          System="yes" />
+      </Component>
+      <Component>
         <File Id="PackageManifest" Source="$(var.SourceDir)\package-manifest.json" KeyPath="yes" />
       </Component>
       <Component>

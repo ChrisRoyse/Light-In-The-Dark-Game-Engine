@@ -8,12 +8,14 @@ param(
     [string]$SignToolPath = "",
     [string]$CertificateThumbprint = "",
     [string]$TimestampUrl = "http://timestamp.digicert.com",
-    [string]$SourceDateEpoch = "1704067200"
+    [string]$SourceDateEpoch = "1704067200",
+    [string]$OrtDylibPath = $env:ORT_DYLIB_PATH
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "WindowsPlatformContract.ps1")
+. (Join-Path $PSScriptRoot "CalyxCanonicalPaths.ps1")
 Assert-LitdWindowsPlatform
 
 function Get-RepoRoot {
@@ -70,11 +72,24 @@ function Get-CargoBuildArguments {
     return $args + @("-p", "litd-editor", "-p", "litd-game")
 }
 
+function Resolve-OrtDylibInput {
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) {
+        throw "LITD_WINDOWS_PACKAGE_ORT_REQUIRED: pass -OrtDylibPath or set ORT_DYLIB_PATH to the canonical Calyx onnxruntime.dll"
+    }
+    $resolved = Resolve-GameEditorCalyxPath -Path $Path -Label "package ORT_DYLIB_PATH" -Type Leaf
+    if ([System.IO.Path]::GetFileName($resolved) -ne "onnxruntime.dll") {
+        throw "LITD_WINDOWS_PACKAGE_ORT_INVALID: expected onnxruntime.dll, got $resolved"
+    }
+    return $resolved
+}
+
 function Copy-Payload {
     param(
         [string]$RepoRoot,
         [string]$TargetDir,
-        [string]$StageRoot
+        [string]$StageRoot,
+        [string]$OrtDylibPath
     )
     $appDir = Join-Path $StageRoot "app"
     New-Item -ItemType Directory -Force -Path $appDir | Out-Null
@@ -85,8 +100,27 @@ function Copy-Payload {
         }
         Copy-Item -LiteralPath $source -Destination (Join-Path $appDir $binary)
     }
+    Copy-Item -LiteralPath $OrtDylibPath -Destination (Join-Path $appDir "onnxruntime.dll")
     Copy-Item -LiteralPath (Join-Path $RepoRoot "README.md") -Destination (Join-Path $StageRoot "README.md")
     Copy-Item -LiteralPath (Join-Path $RepoRoot "Cargo.lock") -Destination (Join-Path $StageRoot "Cargo.lock")
+}
+
+function Get-OrtDependencyRow {
+    param([string]$StageRoot)
+    $path = Join-Path $StageRoot "app/onnxruntime.dll"
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        throw "LITD_WINDOWS_PACKAGE_ORT_MISSING: staged ONNX Runtime DLL not found at $path"
+    }
+    $item = Get-Item -LiteralPath $path
+    $version = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($path)
+    [ordered]@{
+        name = "onnxruntime"
+        path = "app/onnxruntime.dll"
+        bytes = $item.Length
+        sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToLowerInvariant()
+        file_version = $version.FileVersion
+        product_version = $version.ProductVersion
+    }
 }
 
 function Get-HashRows {
@@ -182,6 +216,13 @@ function Write-PackageManifest {
         git_commit = $gitCommit
         binaries = @("app/litd-editor.exe", "app/litd-game.exe")
         binary_subsystems = @(Get-BinarySubsystemRows -StageRoot $StageRoot)
+        runtime_dependencies = @(
+            Get-OrtDependencyRow -StageRoot $StageRoot
+        )
+        runtime_environment = [ordered]@{
+            ORT_DYLIB_PATH = "app/onnxruntime.dll"
+            CALYX_ORT_CAPI = "app"
+        }
         macos_linux_status = "parked"
         installer = [ordered]@{
             wix_template = "packaging/windows/litd.wxs"
@@ -270,13 +311,14 @@ $manifestPath = Join-Path $stageRoot "package-manifest.json"
 $zipPath = Join-Path $outputRootPath "litd-windows-x64.zip"
 $msiPath = Join-Path $outputRootPath "litd-windows-x64.msi"
 $targetDir = Get-TargetDir -RepoRoot $repoRoot -Configuration $Configuration
+$ortDylib = Resolve-OrtDylibInput -Path $OrtDylibPath
 
 if (-not $SkipBuild) {
     Invoke-Checked -FilePath "cargo" -WorkingDirectory $repoRoot -Arguments (Get-CargoBuildArguments -Configuration $Configuration)
 }
 
 New-CleanDirectory -Path $stageRoot
-Copy-Payload -RepoRoot $repoRoot -TargetDir $targetDir -StageRoot $stageRoot
+Copy-Payload -RepoRoot $repoRoot -TargetDir $targetDir -StageRoot $stageRoot -OrtDylibPath $ortDylib
 Assert-EditorGuiSubsystem -StageRoot $stageRoot
 Write-PackageManifest -RepoRoot $repoRoot -StageRoot $stageRoot -ManifestPath $manifestPath -Configuration $Configuration -SourceDateEpoch $SourceDateEpoch
 New-ReproducibleZip -StageRoot $stageRoot -ZipPath $zipPath -SourceDateEpoch $SourceDateEpoch
@@ -303,6 +345,11 @@ $readback = [ordered]@{
     editor_present = Test-Path -LiteralPath (Join-Path $stageRoot "app/litd-editor.exe")
     game_present = Test-Path -LiteralPath (Join-Path $stageRoot "app/litd-game.exe")
     binary_subsystems = @(Get-BinarySubsystemRows -StageRoot $stageRoot)
+    ort_dependency = (Get-OrtDependencyRow -StageRoot $stageRoot)
+    runtime_environment = [ordered]@{
+        ORT_DYLIB_PATH = "app/onnxruntime.dll"
+        CALYX_ORT_CAPI = "app"
+    }
     installer_template = "packaging/windows/litd.wxs"
     installer_built = $installerBuilt
     zip_signed = $zipSigned

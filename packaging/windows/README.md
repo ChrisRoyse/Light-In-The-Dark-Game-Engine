@@ -5,6 +5,7 @@ Windows is the only supported product and packaging target. macOS, Linux, and WS
 Build a deterministic release payload and ZIP:
 
 ```powershell
+.\scripts\Set-GameEditorCalyxRuntimeEnv.ps1
 .\scripts\package-windows.ps1 -NoInstaller
 ```
 
@@ -23,3 +24,11 @@ Code signing is optional but wired in:
 ```
 
 The script stages `litd-editor.exe`, `litd-game.exe`, `README.md`, `Cargo.lock`, and `package-manifest.json`, then writes `package-readback.json` with package hashes and signing/installer status.
+
+Packaging also requires the canonical Calyx `onnxruntime.dll`. Bootstrap
+`ORT_DYLIB_PATH` with `Set-GameEditorCalyxRuntimeEnv.ps1`, or pass the same
+canonical absolute path through `-OrtDylibPath`. The script fails loud when the
+DLL is absent, outside `C:\code\GameEditor\Calyx`, or named incorrectly. The
+payload records its SHA-256 and version, and the MSI owns
+`ORT_DYLIB_PATH`/`CALYX_ORT_CAPI` environment values that point at the installed
+application directory.
