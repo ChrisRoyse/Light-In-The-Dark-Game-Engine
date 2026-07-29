@@ -50,7 +50,7 @@ function Get-MsiRows {
                 foreach ($column in 1..$ColumnCount) {
                     $values += [string]$record.StringData($column)
                 }
-                $rows += , ([pscustomobject]@{ values = $values })
+                $rows += [pscustomobject]@{ values = $values }
             } finally {
                 [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($record)
             }
@@ -346,7 +346,8 @@ try {
         if ($_.Exception.Message -match "^LITD_WINDOWS_MSI_") {
             throw
         }
-        throw "LITD_WINDOWS_MSI_DATABASE_INVALID: $($_.Exception.Message)"
+        $source = ($_.ScriptStackTrace -replace "(`r`n|`n|`r)+", " <- ")
+        throw "LITD_WINDOWS_MSI_DATABASE_INVALID: $($_.Exception.Message); source=$source"
     } finally {
         if ($null -ne $database) {
             [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($database)
