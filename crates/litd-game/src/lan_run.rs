@@ -458,17 +458,19 @@ fn resolve_host_addr(
     }
     let timeout = Duration::from_millis(cfg.discover_timeout_ms.max(1));
     match lan_transport::listen_for_beacon(timeout)? {
-        Some(beacon) if beacon.datasets_fingerprint == manifest.datasets_fingerprint => {
-            let addr = format!("127.0.0.1:{}", beacon.tcp_port);
+        Some(discovered)
+            if discovered.beacon.datasets_fingerprint == manifest.datasets_fingerprint =>
+        {
+            let addr = discovered.tcp_addr().to_string();
             println!(
                 "LAN_DISCOVERED role=join addr={addr} share_id={}",
-                beacon.share_id
+                discovered.beacon.share_id
             );
             Ok(addr)
         }
-        Some(beacon) => Err(LanError::PackageMismatch {
+        Some(discovered) => Err(LanError::PackageMismatch {
             field: "datasets_fingerprint",
-            host: beacon.datasets_fingerprint,
+            host: discovered.beacon.datasets_fingerprint,
             joiner: manifest.datasets_fingerprint.clone(),
         }),
         None => Err(protocol_err(

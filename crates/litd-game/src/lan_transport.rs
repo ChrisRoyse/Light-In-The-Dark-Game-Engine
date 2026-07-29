@@ -12,10 +12,24 @@ use std::time::Duration;
 use crate::lan_error::{LanError, io_err};
 use crate::lan_protocol::{DiscoveryBeacon, LAN_DISCOVERY_PORT};
 
-/// Bind a TCP listener for the host. Passing port 0 asks the OS for a free port; the caller
-/// reads it back via [`TcpListener::local_addr`] and advertises it.
+/// A decoded beacon plus the real UDP sender address. Discovery must preserve the
+/// sender IP: the TCP host is on another machine, not loopback.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiscoveredHost {
+    pub beacon: DiscoveryBeacon,
+    pub source_addr: SocketAddr,
+}
+
+impl DiscoveredHost {
+    pub fn tcp_addr(&self) -> SocketAddr {
+        SocketAddr::new(self.source_addr.ip(), self.beacon.tcp_port)
+    }
+}
+
+/// Bind a TCP listener on every IPv4 interface. Passing port 0 asks the OS for a free
+/// port; the caller reads it back via [`TcpListener::local_addr`] and advertises it.
 pub fn bind_host(port: u16) -> Result<TcpListener, LanError> {
-    let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    let addr = SocketAddr::from((Ipv4Addr::UNSPECIFIED, port));
     TcpListener::bind(addr).map_err(|error| io_err("host.bind", error))
 }
 
@@ -66,9 +80,9 @@ pub fn broadcast_beacon(beacon: &DiscoveryBeacon) -> Result<(), LanError> {
     Ok(())
 }
 
-/// Listen for a discovery beacon for up to `timeout`. Returns `Ok(None)` on timeout so a caller
-/// can fall back to an explicit IP without treating "no host found yet" as a hard error.
-pub fn listen_for_beacon(timeout: Duration) -> Result<Option<DiscoveryBeacon>, LanError> {
+/// Listen for a discovery beacon for up to `timeout`, retaining the UDP sender so
+/// the joiner connects to the actual host instead of its own loopback interface.
+pub fn listen_for_beacon(timeout: Duration) -> Result<Option<DiscoveredHost>, LanError> {
     let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, LAN_DISCOVERY_PORT))
         .map_err(|error| io_err("discovery.listen_bind", error))?;
     socket
@@ -76,7 +90,10 @@ pub fn listen_for_beacon(timeout: Duration) -> Result<Option<DiscoveryBeacon>, L
         .map_err(|error| io_err("discovery.listen_timeout", error))?;
     let mut buffer = [0u8; 2048];
     match socket.recv_from(&mut buffer) {
-        Ok((len, _from)) => Ok(Some(DiscoveryBeacon::decode(&buffer[..len])?)),
+        Ok((len, source_addr)) => Ok(Some(DiscoveredHost {
+            beacon: DiscoveryBeacon::decode(&buffer[..len])?,
+            source_addr,
+        })),
         Err(error)
             if error.kind() == ErrorKind::WouldBlock || error.kind() == ErrorKind::TimedOut =>
         {
@@ -91,10 +108,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn host_bind_reports_a_concrete_port() {
+    fn host_bind_listens_on_all_ipv4_interfaces() {
         let listener = bind_host(0).unwrap();
-        let port = listener.local_addr().unwrap().port();
-        assert_ne!(port, 0);
+        let addr = listener.local_addr().unwrap();
+        assert!(addr.ip().is_unspecified());
+        assert_ne!(addr.port(), 0);
+    }
+
+    #[test]
+    fn discovered_tcp_address_uses_sender_ip_and_advertised_port() {
+        let discovered = DiscoveredHost {
+            beacon: DiscoveryBeacon {
+                protocol_version: crate::lan_protocol::LAN_PROTOCOL_VERSION,
+                share_id: "physical-host".to_string(),
+                tcp_port: 47811,
+                datasets_fingerprint: "abc123".to_string(),
+            },
+            source_addr: "192.0.2.44:53000".parse().unwrap(),
+        };
+        assert_eq!(
+            discovered.tcp_addr(),
+            "192.0.2.44:47811".parse::<SocketAddr>().unwrap()
+        );
     }
 
     #[test]
