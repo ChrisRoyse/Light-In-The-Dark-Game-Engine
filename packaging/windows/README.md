@@ -39,6 +39,31 @@ The same fail-loud verification can be rerun without installing the product:
   -ExpectedPackageVersion 0.0.1
 ```
 
+Run install, repair, downgrade-refusal, and uninstall acceptance from an
+explicitly elevated 64-bit PowerShell session with two constructed MSIs:
+
+```powershell
+.\scripts\verify-windows-msi-lifecycle.ps1 `
+  -NewerMsiPath .\target\fsv\issue711-newer\litd-windows-x64.msi `
+  -NewerStageRoot .\target\fsv\issue711-newer\stage `
+  -NewerVersion 1.2.3 `
+  -OlderMsiPath .\target\fsv\issue711-older\litd-windows-x64.msi `
+  -OlderStageRoot .\target\fsv\issue711-older\stage `
+  -OlderVersion 1.2.2 `
+  -LogRoot .\target\fsv\issue711-lifecycle
+```
+
+The lifecycle harness never self-elevates. Before mutation it independently
+verifies both MSI payloads and refuses to run when a related product, the
+install directory, or either system ORT environment value already exists. It
+installs the newer MSI, hashes every installed file, changes the installed
+README, requires repair to restore all hashes, requires the older MSI to fail
+with the authored downgrade message, then uninstalls and proves product,
+directory, and environment cleanup. Verbose `msiexec` logs and a typed
+`litd.windows.msi-lifecycle.v1` readback remain under the requested log root.
+On an intermediate failure it attempts to uninstall only related products
+created after the clean preflight and fails loud if that cleanup cannot finish.
+
 Code signing is optional but wired in:
 
 ```powershell
