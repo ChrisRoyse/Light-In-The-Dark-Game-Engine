@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use super::{
     TRIGGER_EDITOR_SCHEMA, TriggerActionDraft, TriggerActionMove, append_trigger_action,
     delete_trigger_action, fire_unit_dies, issue733_sample_project, move_trigger_action,
-    next_trigger_action_node_id, set_trigger_enabled,
+    next_trigger_action_node_id, set_trigger_enabled, set_trigger_wait_duration,
 };
 
 const SAMPLE_TRIGGER_ID: &str = "trg_unit_death_reinforcement";
@@ -273,5 +273,80 @@ fn wait_action_draft(node_id: &str, duration_ms: &str) -> TriggerActionDraft {
             ("reason".to_string(), "authored wait".to_string()),
         ]),
         variable_refs: Vec::new(),
+    }
+}
+
+#[test]
+fn wait_duration_edit_changes_runtime_and_reports_noop() {
+    let mut project = issue733_sample_project().expect("sample project");
+
+    assert!(
+        set_trigger_wait_duration(
+            &mut project,
+            SAMPLE_TRIGGER_ID,
+            "act_wait_for_death_animation",
+            375,
+        )
+        .expect("edit wait duration")
+    );
+    assert_eq!(
+        fire_unit_dies(&project, "unit_scout")
+            .expect("edited trigger fires")
+            .sleep_actions_ms,
+        vec![375]
+    );
+    let before_noop = project.clone();
+    assert!(
+        !set_trigger_wait_duration(
+            &mut project,
+            SAMPLE_TRIGGER_ID,
+            "act_wait_for_death_animation",
+            375,
+        )
+        .expect("same duration is a no-op")
+    );
+    assert_eq!(project, before_noop);
+}
+
+#[test]
+fn invalid_wait_duration_edits_fail_without_mutation() {
+    let project = issue733_sample_project().expect("sample project");
+    for (trigger_id, node_id, duration, expected) in [
+        (
+            "missing_trigger",
+            "act_wait_for_death_animation",
+            250,
+            "unknown trigger graph missing_trigger",
+        ),
+        (
+            SAMPLE_TRIGGER_ID,
+            "missing_action",
+            250,
+            "unknown action node missing_action",
+        ),
+        (
+            SAMPLE_TRIGGER_ID,
+            "act_create_guard",
+            250,
+            "expected sleep",
+        ),
+        (
+            SAMPLE_TRIGGER_ID,
+            "act_wait_for_death_animation",
+            0,
+            "wait duration must be 1..=60000 ms",
+        ),
+        (
+            SAMPLE_TRIGGER_ID,
+            "act_wait_for_death_animation",
+            60_001,
+            "wait duration must be 1..=60000 ms",
+        ),
+    ] {
+        let mut candidate = project.clone();
+        let error = set_trigger_wait_duration(&mut candidate, trigger_id, node_id, duration)
+            .expect_err("invalid edit must fail");
+        assert!(error.to_string().contains(expected), "error={error}");
+        assert_eq!(candidate, project);
     }
 }

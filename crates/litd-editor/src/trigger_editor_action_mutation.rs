@@ -221,6 +221,65 @@ pub fn append_trigger_action(
     Ok(action)
 }
 
+/// Change the duration payload of one existing `sleep` action.
+pub fn set_trigger_wait_duration(
+    project: &mut TriggerEditorProject,
+    trigger_id: &str,
+    node_id: &str,
+    duration_ms: u32,
+) -> Result<bool, EngineError> {
+    project.validate()?;
+    let graph_index = project
+        .graphs
+        .iter()
+        .position(|graph| graph.trigger_id == trigger_id)
+        .ok_or_else(|| {
+            trigger_editor_error_value(
+                "edit_wait.trigger_id",
+                format!("unknown trigger graph {trigger_id}"),
+            )
+        })?;
+    let action_index = project.graphs[graph_index]
+        .actions
+        .iter()
+        .position(|action| action.node_id == node_id)
+        .ok_or_else(|| {
+            trigger_editor_error_value(
+                "edit_wait.node_id",
+                format!("unknown action node {node_id} in trigger {trigger_id}"),
+            )
+        })?;
+    let action = &project.graphs[graph_index].actions[action_index];
+    if action.operation != "sleep" {
+        return trigger_editor_error(
+            "edit_wait.operation",
+            format!(
+                "action {node_id} has operation {}; expected sleep",
+                action.operation
+            ),
+        );
+    }
+    if !(1..=60_000).contains(&duration_ms) {
+        return trigger_editor_error(
+            "edit_wait.duration_ms",
+            format!("wait duration must be 1..=60000 ms, got {duration_ms}"),
+        );
+    }
+    let duration = duration_ms.to_string();
+    if action.args.get("duration_ms") == Some(&duration) {
+        return Ok(false);
+    }
+    let before = project.clone();
+    project.graphs[graph_index].actions[action_index]
+        .args
+        .insert("duration_ms".to_string(), duration);
+    if let Err(error) = project.validate() {
+        *project = before;
+        return Err(error);
+    }
+    Ok(true)
+}
+
 fn graph_by_id<'a>(
     project: &'a TriggerEditorProject,
     trigger_id: &str,

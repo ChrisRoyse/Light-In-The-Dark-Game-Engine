@@ -6,7 +6,7 @@ use litd_editor::{
     trigger_editor::{
         TriggerActionDraft, TriggerActionMove, append_trigger_action, delete_trigger_action,
         fire_unit_dies, move_trigger_action, next_trigger_action_node_id, set_trigger_enabled,
-        trigger_graph_summary,
+        set_trigger_wait_duration, trigger_graph_summary,
     },
 };
 
@@ -194,6 +194,10 @@ fn eca_nodes(ui: &mut egui::Ui, label: &str, nodes: &[EcaNode], color: egui::Col
 }
 
 fn action_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, graph: &EcaGraph) {
+    let selection_id = ui.make_persistent_id("trigger_editor_selected_action");
+    let mut selected_action = ui
+        .ctx()
+        .data_mut(|data| data.get_temp::<String>(selection_id));
     ui.horizontal(|ui| {
         ui.label(RichText::new("Action").size(12.0).strong().color(TEXT));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -205,15 +209,25 @@ fn action_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, graph: &Eca
     for node in ordered(&graph.actions) {
         let mut requested_move = None;
         let mut requested_delete = false;
+        let mut requested_duration = None;
         ui.group(|ui| {
             ui.set_min_width(panel_width(ui).max(120.0));
             ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new(format!("{}  /  {}", node.operation, node.node_id))
-                        .size(11.0)
-                        .strong()
-                        .color(TEXT),
-                );
+                let selected = selected_action.as_deref() == Some(node.node_id.as_str());
+                if ui
+                    .selectable_label(
+                        selected,
+                        RichText::new(format!("{}  /  {}", node.operation, node.node_id))
+                            .size(11.0)
+                            .strong()
+                            .color(TEXT),
+                    )
+                    .clicked()
+                {
+                    selected_action = Some(node.node_id.clone());
+                    ui.ctx()
+                        .data_mut(|data| data.insert_temp(selection_id, node.node_id.clone()));
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.small_button("Delete").clicked() {
                         requested_delete = true;
@@ -227,11 +241,77 @@ fn action_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, graph: &Eca
                 });
             });
             node_details(ui, node);
+            if selected_action.as_deref() == Some(node.node_id.as_str())
+                && node.operation == "sleep"
+            {
+                wait_duration_control(ui, node, &mut requested_duration);
+            }
         });
         if requested_delete {
             apply_action_delete(runtime, &graph.trigger_id, &node.node_id);
+        } else if let Some(duration_ms) = requested_duration {
+            apply_wait_duration_edit(runtime, &graph.trigger_id, &node.node_id, duration_ms);
         } else if let Some(direction) = requested_move {
             apply_action_move(runtime, &graph.trigger_id, &node.node_id, direction);
+        }
+    }
+}
+
+fn wait_duration_control(ui: &mut egui::Ui, node: &EcaNode, requested: &mut Option<u32>) {
+    let Some(duration_ms) = node
+        .args
+        .get("duration_ms")
+        .and_then(|value| value.parse::<u32>().ok())
+    else {
+        ui.label(RichText::new("Invalid wait duration").color(ERROR));
+        return;
+    };
+    let mut edited = duration_ms;
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Duration").size(10.0).color(TEXT_DIM));
+        if ui
+            .add(
+                egui::DragValue::new(&mut edited)
+                    .range(1..=60_000)
+                    .suffix(" ms"),
+            )
+            .changed()
+        {
+            *requested = Some(edited);
+        }
+    });
+}
+
+fn apply_wait_duration_edit(
+    runtime: &mut EditorShellRuntime,
+    trigger_id: &str,
+    node_id: &str,
+    duration_ms: u32,
+) {
+    match set_trigger_wait_duration(
+        &mut runtime.trigger_editor_project,
+        trigger_id,
+        node_id,
+        duration_ms,
+    ) {
+        Ok(true) => {
+            runtime.mark_trigger_editor_dirty();
+            runtime.trigger_editor_last_action =
+                format!("set {node_id} duration to {duration_ms} ms");
+        }
+        Ok(false) => {
+            runtime.trigger_editor_last_action =
+                format!("{node_id} duration already {duration_ms} ms");
+        }
+        Err(error) => {
+            runtime.trigger_editor_last_action = error.to_string();
+            tracing::error!(
+                trigger_id,
+                node_id,
+                duration_ms,
+                error = %error,
+                "trigger editor wait duration edit failed"
+            );
         }
     }
 }
