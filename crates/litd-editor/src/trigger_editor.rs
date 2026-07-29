@@ -1,7 +1,7 @@
-use std::{collections::BTreeMap, fs, path::Path};
+use std::collections::BTreeMap;
 
 use litd_engine::{EngineError, math::Vec3};
-use litd_hash::{sha256_hex, stable_fingerprint};
+use litd_hash::stable_fingerprint;
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -17,6 +17,8 @@ mod trigger_editor_action_mutation;
 mod trigger_editor_condition_mutation;
 #[path = "trigger_editor_event_mutation.rs"]
 mod trigger_editor_event_mutation;
+#[path = "trigger_editor_persistence.rs"]
+mod trigger_editor_persistence;
 #[path = "trigger_editor_validate.rs"]
 mod trigger_editor_validate;
 #[path = "trigger_editor_variable_definition.rs"]
@@ -35,6 +37,10 @@ pub use trigger_editor_action_mutation::{
 pub use trigger_editor_condition_mutation::append_default_game_flag_condition;
 pub use trigger_editor_event_mutation::{
     TriggerEventPaletteKind, replace_default_trigger_event, replace_trigger_event_operation,
+};
+pub use trigger_editor_persistence::{
+    TRIGGER_EDITOR_PERSISTENCE_SCHEMA, TriggerEditorReadback, read_trigger_editor_project,
+    save_trigger_editor_project,
 };
 use trigger_editor_validate::validate_graph;
 pub use trigger_editor_variable_definition::{
@@ -109,19 +115,6 @@ pub struct TriggerFireReport {
     pub before_unit_count: usize,
     pub after_unit_count: usize,
     pub world_fingerprint: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct TriggerEditorReadback {
-    pub path: String,
-    pub bytes: u64,
-    pub sha256: String,
-    pub project_fingerprint: String,
-    pub graph_count: usize,
-    pub event_count: usize,
-    pub condition_count: usize,
-    pub action_count: usize,
-    pub project: TriggerEditorProject,
 }
 
 impl TriggerEditorProject {
@@ -280,61 +273,6 @@ pub fn unit_dies_create_unit_graph(_condition_true: bool, include_sleep: bool) -
     }
 }
 
-pub fn save_trigger_editor_project(
-    path: &Path,
-    project: &TriggerEditorProject,
-) -> Result<TriggerEditorReadback, EngineError> {
-    project.validate()?;
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| EngineError::UiRenderInvalidConfig {
-            field: "editor.trigger_editor.write.mkdir".to_string(),
-            reason: format!("failed to create {}: {error}", parent.display()),
-        })?;
-    }
-    let bytes =
-        serde_json::to_vec_pretty(project).map_err(|error| EngineError::SerializationFailed {
-            format: "json",
-            reason: error.to_string(),
-        })?;
-    fs::write(path, &bytes).map_err(|error| EngineError::UiRenderInvalidConfig {
-        field: "editor.trigger_editor.write".to_string(),
-        reason: format!("failed to write {}: {error}", path.display()),
-    })?;
-    let readback = read_trigger_editor_project(path)?;
-    if readback.project != *project {
-        return trigger_editor_error("readback", "project readback mismatch");
-    }
-    Ok(readback)
-}
-
-pub fn read_trigger_editor_project(path: &Path) -> Result<TriggerEditorReadback, EngineError> {
-    let bytes = fs::read(path).map_err(|error| EngineError::UiRenderInvalidConfig {
-        field: "editor.trigger_editor.read".to_string(),
-        reason: format!("failed to read {}: {error}", path.display()),
-    })?;
-    let project: TriggerEditorProject =
-        serde_json::from_slice(&bytes).map_err(|error| EngineError::SerializationFailed {
-            format: "json",
-            reason: error.to_string(),
-        })?;
-    project.validate()?;
-    Ok(TriggerEditorReadback {
-        path: path.display().to_string(),
-        bytes: bytes.len() as u64,
-        sha256: sha256_hex(&bytes),
-        project_fingerprint: project.stable_fingerprint()?,
-        graph_count: project.graphs.len(),
-        event_count: project.graphs.iter().map(|graph| graph.events.len()).sum(),
-        condition_count: project
-            .graphs
-            .iter()
-            .map(|graph| graph.conditions.len())
-            .sum(),
-        action_count: project.graphs.iter().map(|graph| graph.actions.len()).sum(),
-        project,
-    })
-}
-
 pub fn fire_unit_dies(
     project: &TriggerEditorProject,
     dead_unit_id: &str,
@@ -486,6 +424,9 @@ mod trigger_editor_event_mutation_tests;
 #[cfg(test)]
 #[path = "trigger_editor_mutation_tests.rs"]
 mod trigger_editor_mutation_tests;
+#[cfg(test)]
+#[path = "trigger_editor_persistence_tests.rs"]
+mod trigger_editor_persistence_tests;
 #[cfg(test)]
 #[path = "trigger_editor_variable_array_tests.rs"]
 mod trigger_editor_variable_array_tests;
