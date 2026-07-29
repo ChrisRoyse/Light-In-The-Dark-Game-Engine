@@ -19,6 +19,7 @@ pub const ENGINE_CALYX_EDITOR_INTELLIGENCE_READBACK_SCHEMA: &str =
 pub enum EngineEditorDraftKind {
     Ability,
     Unit,
+    Trigger,
 }
 
 impl EngineEditorDraftKind {
@@ -26,6 +27,7 @@ impl EngineEditorDraftKind {
         match self {
             Self::Ability => "ability",
             Self::Unit => "unit",
+            Self::Trigger => "trigger",
         }
     }
 
@@ -33,6 +35,7 @@ impl EngineEditorDraftKind {
         match self {
             Self::Ability => EngineContentKind::Ability,
             Self::Unit => EngineContentKind::Unit,
+            Self::Trigger => EngineContentKind::Trigger,
         }
     }
 }
@@ -148,6 +151,8 @@ pub enum EngineEditorIntelligenceError {
     Persistence(#[from] EngineCalyxPersistenceError),
     #[error("engine Calyx editor intelligence semantic search failed: {0}")]
     Semantic(#[from] EngineCalyxSemanticError),
+    #[error("engine Calyx editor intelligence content read failed: {0}")]
+    Content(#[from] crate::calyx_content::EngineCalyxContentError),
     #[error("engine Calyx editor intelligence Assay failed {code}: {reason}")]
     Assay { code: String, reason: String },
     #[error("engine Calyx editor intelligence codec failed: {0}")]

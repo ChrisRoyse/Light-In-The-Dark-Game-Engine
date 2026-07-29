@@ -34,6 +34,18 @@ fn editor_intelligence_surfaces_authoring_balance_lodestar_and_oracle() {
     .unwrap();
     let draft = payload::<EngineEditorDraft>(&draft_stored.ledger.payload);
     let draft_readback = read_editor_intelligence(&database, "issue1123-draft").unwrap();
+    let trigger_stored = draft_editor_content(
+        &database,
+        EngineEditorAuthoringRequest {
+            action_id: "issue728-trigger-draft".to_string(),
+            semantic_index_id: index_id.clone(),
+            prompt: "when a footman dies spawn a skeleton".to_string(),
+            draft_kind: EngineEditorDraftKind::Trigger,
+            draft_id: "trigger-footman-skeleton".to_string(),
+        },
+    )
+    .unwrap();
+    let trigger_draft = payload::<EngineEditorDraft>(&trigger_stored.ledger.payload);
 
     let balance_stored =
         measure_editor_balance_bits(&database, "issue1123-balance", &balance_samples()).unwrap();
@@ -68,6 +80,15 @@ fn editor_intelligence_surfaces_authoring_balance_lodestar_and_oracle() {
 
     assert_eq!(draft.base_content_id, "ability-fireball");
     assert!(!draft.provenance_refs.is_empty());
+    assert_eq!(trigger_draft.base_content_id, "trigger-footman-skeleton");
+    assert_eq!(
+        trigger_draft.payload["schema"],
+        "litd.editor.trigger_draft_content.v1"
+    );
+    assert_eq!(
+        trigger_draft.payload["graph"]["events"][0]["operation"],
+        "unit_dies"
+    );
     assert_eq!(
         draft_readback.ledger.result_fingerprint,
         draft_stored.ledger.result_fingerprint
@@ -207,6 +228,49 @@ fn seeded_world(label: &str) -> (EngineCalyxDatabase, String, crate::test_temp::
                     "lore_id": "ash-ward",
                     "summary": "ward stones remember old fire magic",
                     "tags": ["ward", "fire", "history"]
+                }),
+            ))
+            .unwrap(),
+        store
+            .put_content(&content(
+                EngineContentKind::Trigger,
+                "trigger-footman-skeleton",
+                "Footman Death Skeleton",
+                json!({
+                    "schema": "litd.editor.trigger_draft_content.v1",
+                    "draft_kind": "trigger",
+                    "graph": {
+                        "trigger_id": "trigger-footman-skeleton",
+                        "display_name": "Footman Death Skeleton",
+                        "enabled": true,
+                        "folder_path": "AI Suggestions",
+                        "initially_on": true,
+                        "comment": "When a footman dies, spawn a skeleton.",
+                        "events": [{
+                            "node_id": "evt_footman_dies",
+                            "operation": "unit_dies",
+                            "order": 1,
+                            "args": {"unit_id": "footman_01"},
+                            "variable_refs": []
+                        }],
+                        "conditions": [],
+                        "actions": [{
+                            "node_id": "act_spawn_skeleton",
+                            "operation": "create_unit_at_point",
+                            "order": 1,
+                            "args": {
+                                "unit_id": "skeleton_01",
+                                "unit_type_id": "skeleton_type",
+                                "owner_player_id": "player_undead",
+                                "region_id": "graveyard_spawn",
+                                "x": "8",
+                                "y": "0",
+                                "z": "4"
+                            },
+                            "variable_refs": []
+                        }],
+                        "wasm_escape": null
+                    }
                 }),
             ))
             .unwrap(),
