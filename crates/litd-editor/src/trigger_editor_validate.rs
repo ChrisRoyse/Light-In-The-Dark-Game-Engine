@@ -30,6 +30,7 @@ pub(super) fn validate_graph(
     if graph.events.is_empty() || graph.actions.is_empty() {
         return trigger_editor_error("graph.nodes", "event and action are required");
     }
+    validate_unique_condition_orders(graph)?;
     let vars = project
         .variables
         .keys()
@@ -56,6 +57,19 @@ pub(super) fn validate_graph(
         validate_action(project, action)?;
     }
     crate::trigger_wasm_authoring::validate_graph_wasm_escape(graph)?;
+    Ok(())
+}
+
+fn validate_unique_condition_orders(graph: &EcaGraph) -> Result<(), EngineError> {
+    let mut orders = BTreeSet::new();
+    for condition in &graph.conditions {
+        if !orders.insert(condition.order) {
+            return trigger_editor_error(
+                "condition.order",
+                format!("duplicate condition order {}", condition.order),
+            );
+        }
+    }
     Ok(())
 }
 

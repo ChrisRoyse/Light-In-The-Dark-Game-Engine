@@ -8,6 +8,99 @@ use super::{
 };
 use crate::mcp_trigger_tools::EcaNode;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TriggerConditionMove {
+    Earlier,
+    Later,
+}
+
+/// Move one condition by one position in its graph's authored evaluation order.
+///
+/// Boundary moves are exact no-ops. The complete project is restored if the
+/// post-edit validation fails.
+pub fn move_trigger_condition(
+    project: &mut TriggerEditorProject,
+    trigger_id: &str,
+    node_id: &str,
+    direction: TriggerConditionMove,
+) -> Result<bool, EngineError> {
+    project.validate()?;
+    let graph_index = project
+        .graphs
+        .iter()
+        .position(|graph| graph.trigger_id == trigger_id)
+        .ok_or_else(|| {
+            trigger_editor_error_value(
+                "move_condition.trigger_id",
+                format!("unknown trigger graph {trigger_id}"),
+            )
+        })?;
+    let graph = &project.graphs[graph_index];
+    let mut ordered_indices = (0..graph.conditions.len()).collect::<Vec<_>>();
+    ordered_indices.sort_by_key(|index| graph.conditions[*index].order);
+    let position = ordered_indices
+        .iter()
+        .position(|index| graph.conditions[*index].node_id == node_id)
+        .ok_or_else(|| {
+            trigger_editor_error_value(
+                "move_condition.node_id",
+                format!("unknown condition node {node_id} in trigger {trigger_id}"),
+            )
+        })?;
+    let adjacent_position = match direction {
+        TriggerConditionMove::Earlier if position > 0 => position - 1,
+        TriggerConditionMove::Later if position + 1 < ordered_indices.len() => position + 1,
+        TriggerConditionMove::Earlier | TriggerConditionMove::Later => return Ok(false),
+    };
+    let condition_index = ordered_indices[position];
+    let adjacent_index = ordered_indices[adjacent_position];
+    let before = project.clone();
+    let condition_order = project.graphs[graph_index].conditions[condition_index].order;
+    let adjacent_order = project.graphs[graph_index].conditions[adjacent_index].order;
+    project.graphs[graph_index].conditions[condition_index].order = adjacent_order;
+    project.graphs[graph_index].conditions[adjacent_index].order = condition_order;
+    validate_or_restore(project, before)?;
+    Ok(true)
+}
+
+/// Delete one authored condition and return the removed node as mutation evidence.
+///
+/// Conditions are optional, so deleting the final condition is valid. The
+/// complete project is restored if the post-edit validation fails.
+pub fn delete_trigger_condition(
+    project: &mut TriggerEditorProject,
+    trigger_id: &str,
+    node_id: &str,
+) -> Result<EcaNode, EngineError> {
+    project.validate()?;
+    let graph_index = project
+        .graphs
+        .iter()
+        .position(|graph| graph.trigger_id == trigger_id)
+        .ok_or_else(|| {
+            trigger_editor_error_value(
+                "delete_condition.trigger_id",
+                format!("unknown trigger graph {trigger_id}"),
+            )
+        })?;
+    let condition_index = project.graphs[graph_index]
+        .conditions
+        .iter()
+        .position(|condition| condition.node_id == node_id)
+        .ok_or_else(|| {
+            trigger_editor_error_value(
+                "delete_condition.node_id",
+                format!("unknown condition node {node_id} in trigger {trigger_id}"),
+            )
+        })?;
+    let before = project.clone();
+    let removed = project.graphs[graph_index]
+        .conditions
+        .remove(condition_index);
+    validate_or_restore(project, before)?;
+    Ok(removed)
+}
+
 /// Append a `game_flag_true` condition using the first stable Boolean variable.
 pub fn append_default_game_flag_condition(
     project: &mut TriggerEditorProject,
@@ -189,4 +282,15 @@ fn first_key<T>(
         .next()
         .cloned()
         .ok_or_else(|| trigger_editor_error_value(field, reason))
+}
+
+fn validate_or_restore(
+    project: &mut TriggerEditorProject,
+    before: TriggerEditorProject,
+) -> Result<(), EngineError> {
+    if let Err(error) = project.validate() {
+        *project = before;
+        return Err(error);
+    }
+    Ok(())
 }

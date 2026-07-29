@@ -2,14 +2,16 @@ use egui::RichText;
 use litd_editor::{
     mcp_trigger_tools::{EcaGraph, EcaNode},
     trigger_editor::{
-        TriggerEditorVariableType, append_default_game_flag_condition,
+        TriggerConditionMove, TriggerEditorVariableType, append_default_game_flag_condition,
         append_default_integer_greater_equal_condition, append_default_unit_in_region_condition,
         set_game_flag_condition_variable, set_integer_greater_equal_payload,
         set_unit_in_region_condition_payload,
     },
 };
 
-use super::{EditorShellRuntime, GOOD, TEXT, TEXT_DIM, node_details, ordered};
+use super::{
+    EditorShellRuntime, GOOD, TEXT, TEXT_DIM, condition_lifecycle, node_details, ordered,
+};
 
 pub(super) fn condition_nodes(
     ui: &mut egui::Ui,
@@ -20,6 +22,8 @@ pub(super) fn condition_nodes(
     let mut flag_edit = None;
     let mut integer_edit = None;
     let mut region_edit = None;
+    let mut delete_requested = None;
+    let mut move_requested = None;
     let flag_names = runtime
         .trigger_editor_project
         .variables
@@ -60,17 +64,45 @@ pub(super) fn condition_nodes(
     });
     for node in ordered(&graph.conditions) {
         ui.group(|ui| {
-            ui.label(
-                RichText::new(format!("{}  /  {}", node.operation, node.node_id))
-                    .size(11.0)
-                    .strong()
-                    .color(TEXT),
-            );
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(format!("{}  /  {}", node.operation, node.node_id))
+                        .size(11.0)
+                        .strong()
+                        .color(TEXT),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button("Delete").clicked() {
+                        delete_requested = Some(node.node_id.clone());
+                    }
+                    if ui.small_button("Move down").clicked() {
+                        move_requested =
+                            Some((node.node_id.clone(), TriggerConditionMove::Later));
+                    }
+                    if ui.small_button("Move up").clicked() {
+                        move_requested =
+                            Some((node.node_id.clone(), TriggerConditionMove::Earlier));
+                    }
+                });
+            });
             node_details(ui, node);
             game_flag_control(ui, node, &flag_names, &mut flag_edit);
             integer_comparison_control(ui, node, &mut integer_edit);
             unit_in_region_control(ui, node, &unit_ids, &region_ids, &mut region_edit);
         });
+    }
+    if let Some(node_id) = delete_requested {
+        condition_lifecycle::apply_condition_delete(runtime, &graph.trigger_id, &node_id);
+        return;
+    }
+    if let Some((node_id, direction)) = move_requested {
+        condition_lifecycle::apply_condition_move(
+            runtime,
+            &graph.trigger_id,
+            &node_id,
+            direction,
+        );
+        return;
     }
     if let Some(kind) = append_requested {
         apply_condition_append(runtime, &graph.trigger_id, kind);

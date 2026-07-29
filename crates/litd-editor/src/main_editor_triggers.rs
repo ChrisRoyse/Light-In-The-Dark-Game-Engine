@@ -14,6 +14,8 @@ use super::*;
 mod action_palette;
 #[path = "main_editor_trigger_conditions.rs"]
 mod condition_editor;
+#[path = "main_editor_trigger_condition_lifecycle.rs"]
+mod condition_lifecycle;
 #[path = "main_editor_trigger_create_unit_action.rs"]
 mod create_unit_action_editor;
 #[path = "main_editor_trigger_events.rs"]

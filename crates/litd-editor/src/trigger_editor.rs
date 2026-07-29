@@ -41,8 +41,9 @@ pub use trigger_editor_action_mutation::{
     set_trigger_wait_duration,
 };
 pub use trigger_editor_condition_mutation::{
-    append_default_game_flag_condition, append_default_integer_greater_equal_condition,
-    append_default_unit_in_region_condition,
+    TriggerConditionMove, append_default_game_flag_condition,
+    append_default_integer_greater_equal_condition, append_default_unit_in_region_condition,
+    delete_trigger_condition, move_trigger_condition,
 };
 pub use trigger_editor_create_unit_payload::{
     TriggerCreateUnitPayload, set_create_unit_action_payload,
@@ -327,7 +328,7 @@ pub fn fire_unit_dies(
     dead.alive = false;
     let context = condition_context(&units, &project.variables);
     let mut condition_results = Vec::new();
-    for condition in graph.conditions.iter().collect::<Vec<_>>() {
+    for condition in ordered(&graph.conditions) {
         condition_results.push(evaluate_condition(
             &condition.operation,
             &condition.args,
@@ -437,6 +438,9 @@ pub fn trigger_graph_stable_ron(graph: &EcaGraph) -> Result<String, EngineError>
 #[cfg(test)]
 #[path = "trigger_editor_condition_mutation_tests.rs"]
 mod trigger_editor_condition_mutation_tests;
+#[cfg(test)]
+#[path = "trigger_editor_condition_lifecycle_tests.rs"]
+mod trigger_editor_condition_lifecycle_tests;
 #[cfg(test)]
 #[path = "trigger_editor_create_unit_payload_tests.rs"]
 mod trigger_editor_create_unit_payload_tests;
