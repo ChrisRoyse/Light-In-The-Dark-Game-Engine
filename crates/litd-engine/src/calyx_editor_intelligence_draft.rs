@@ -9,8 +9,7 @@ use super::{
 use crate::{
     calyx_content::EngineCalyxContentStore,
     calyx_content_measurement_absent::addon_absent_content_measurement,
-    calyx_persistence::EngineCalyxDatabase,
-    calyx_semantic::EngineCalyxSemanticHit,
+    calyx_persistence::EngineCalyxDatabase, calyx_semantic::EngineCalyxSemanticHit,
 };
 
 pub(super) fn draft_from_hit(
@@ -28,9 +27,8 @@ pub(super) fn draft_from_hit(
         if source.cx_id != hit.cx_id || source.input_sha256 != hit.source_fingerprint {
             return Err(EngineEditorIntelligenceError::InvalidInput {
                 field: "trigger_source".to_string(),
-                reason:
-                    "semantic hit provenance does not match the retrieved Trigger content row"
-                        .to_string(),
+                reason: "semantic hit provenance does not match the retrieved Trigger content row"
+                    .to_string(),
             });
         }
         source.payload
