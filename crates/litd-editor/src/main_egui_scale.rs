@@ -106,14 +106,12 @@ mod tests {
     #[test]
     fn editor_chrome_zoom_composes_persisted_accessibility_scale() {
         assert_eq!(
-            editor_chrome_zoom_factor_with_text_scale(PhysicalSize::new(1920, 1080), 1.5)
-                .unwrap(),
+            editor_chrome_zoom_factor_with_text_scale(PhysicalSize::new(1920, 1080), 1.5).unwrap(),
             1.5
         );
-        let error =
-            editor_chrome_zoom_factor_with_text_scale(PhysicalSize::new(1920, 1080), 2.1)
-                .unwrap_err()
-                .to_string();
+        let error = editor_chrome_zoom_factor_with_text_scale(PhysicalSize::new(1920, 1080), 2.1)
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("text_scale"));
     }
 }
