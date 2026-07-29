@@ -3,7 +3,8 @@ use litd_editor::{
     mcp_trigger_tools::{EcaGraph, EcaNode},
     trigger_editor::{
         TriggerActionMove, delete_trigger_action, fire_unit_dies, move_trigger_action,
-        set_trigger_enabled, set_trigger_wait_duration, trigger_graph_summary,
+        set_trigger_enabled, set_trigger_variable_action_value, set_trigger_wait_duration,
+        trigger_graph_summary,
     },
 };
 
@@ -208,6 +209,7 @@ fn action_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, graph: &Eca
         let mut requested_move = None;
         let mut requested_delete = false;
         let mut requested_duration = None;
+        let mut requested_variable_value = None;
         ui.group(|ui| {
             ui.set_min_width(panel_width(ui).max(120.0));
             ui.horizontal(|ui| {
@@ -244,13 +246,97 @@ fn action_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, graph: &Eca
             {
                 wait_duration_control(ui, node, &mut requested_duration);
             }
+            if selected_action.as_deref() == Some(node.node_id.as_str())
+                && node.operation == "set_variable"
+            {
+                variable_value_control(ui, node, &mut requested_variable_value);
+            }
         });
         if requested_delete {
             apply_action_delete(runtime, &graph.trigger_id, &node.node_id);
         } else if let Some(duration_ms) = requested_duration {
             apply_wait_duration_edit(runtime, &graph.trigger_id, &node.node_id, duration_ms);
+        } else if let Some(value) = requested_variable_value {
+            apply_variable_value_edit(runtime, &graph.trigger_id, &node.node_id, &value);
         } else if let Some(direction) = requested_move {
             apply_action_move(runtime, &graph.trigger_id, &node.node_id, direction);
+        }
+    }
+}
+
+fn variable_value_control(ui: &mut egui::Ui, node: &EcaNode, requested: &mut Option<String>) {
+    let Some(current) = node.args.get("value") else {
+        ui.label(RichText::new("Missing variable value").color(ERROR));
+        return;
+    };
+    let draft_id = ui
+        .id()
+        .with(("trigger_editor_variable_value", node.node_id.as_str()));
+    let mut draft = ui
+        .ctx()
+        .data_mut(|data| data.get_temp::<String>(draft_id))
+        .unwrap_or_else(|| current.clone());
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Value").size(10.0).color(TEXT_DIM));
+        ui.text_edit_singleline(&mut draft);
+        if ui.small_button("Apply").clicked() {
+            *requested = Some(draft.clone());
+        }
+    });
+    ui.ctx()
+        .data_mut(|data| data.insert_temp(draft_id, draft));
+}
+
+fn apply_variable_value_edit(
+    runtime: &mut EditorShellRuntime,
+    trigger_id: &str,
+    node_id: &str,
+    value: &str,
+) {
+    let variable_name = runtime
+        .trigger_editor_project
+        .graphs
+        .iter()
+        .find(|graph| graph.trigger_id == trigger_id)
+        .and_then(|graph| graph.actions.iter().find(|action| action.node_id == node_id))
+        .and_then(|action| action.args.get("variable"))
+        .cloned();
+    let Some(variable_name) = variable_name else {
+        runtime.trigger_editor_last_action =
+            format!("set_variable action {node_id} is missing variable");
+        tracing::error!(
+            trigger_id,
+            node_id,
+            "trigger editor variable action missing variable argument"
+        );
+        return;
+    };
+    match set_trigger_variable_action_value(
+        &mut runtime.trigger_editor_project,
+        trigger_id,
+        node_id,
+        &variable_name,
+        value,
+    ) {
+        Ok(true) => {
+            runtime.mark_trigger_editor_dirty();
+            runtime.trigger_editor_last_action =
+                format!("set {variable_name} to {value} in {node_id}");
+        }
+        Ok(false) => {
+            runtime.trigger_editor_last_action =
+                format!("{node_id} already sets {variable_name}={value}");
+        }
+        Err(error) => {
+            runtime.trigger_editor_last_action = error.to_string();
+            tracing::error!(
+                trigger_id,
+                node_id,
+                variable_name,
+                value,
+                error = %error,
+                "trigger editor variable value edit failed"
+            );
         }
     }
 }

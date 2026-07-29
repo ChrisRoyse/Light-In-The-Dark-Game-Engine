@@ -20,7 +20,7 @@ use crate::{
     },
     trigger_editor::{
         TRIGGER_EDITOR_SCHEMA, TriggerEditorProject, TriggerEditorRegion, TriggerEditorUnit,
-        TriggerEditorUnitType, TriggerEditorVariable,
+        TriggerEditorUnitType, TriggerEditorVariable, TriggerEditorVariableType,
     },
     world_creation::{
         EditorPlayableBounds, EditorWorldCreationSpec, EditorWorldProperties,
@@ -374,6 +374,7 @@ fn flag(name: &str, initial_value: &str) -> (String, TriggerEditorVariable) {
         name.to_string(),
         TriggerEditorVariable {
             name: name.to_string(),
+            value_type: TriggerEditorVariableType::Boolean,
             initial_value: initial_value.to_string(),
         },
     )

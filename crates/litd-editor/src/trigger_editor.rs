@@ -15,6 +15,8 @@ mod support;
 mod trigger_editor_action_mutation;
 #[path = "trigger_editor_validate.rs"]
 mod trigger_editor_validate;
+#[path = "trigger_editor_variables.rs"]
+mod trigger_editor_variables;
 use support::{
     condition_context, node, ordered, parse_u32, trigger_editor_error, trigger_editor_error_value,
     unit_from_action, unit_type, validate_single_line, validate_symbol, validate_unit,
@@ -24,7 +26,13 @@ pub use trigger_editor_action_mutation::{
     append_trigger_action, delete_trigger_action, move_trigger_action, next_trigger_action_node_id,
     set_trigger_wait_duration,
 };
+pub use trigger_editor_variables::{
+    TriggerEditorVariableType, set_trigger_variable_action_value,
+};
 use trigger_editor_validate::validate_graph;
+use trigger_editor_variables::{
+    apply_set_variable_action, validate_trigger_editor_variable_value,
+};
 
 pub const TRIGGER_EDITOR_SCHEMA: &str = "litd.editor.trigger_editor.v2";
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -53,6 +61,8 @@ pub struct TriggerEditorRegion {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TriggerEditorVariable {
     pub name: String,
+    #[serde(default)]
+    pub value_type: TriggerEditorVariableType,
     pub initial_value: String,
 }
 
@@ -75,6 +85,7 @@ pub struct TriggerFireReport {
     pub actions_executed: Vec<String>,
     pub created_unit_ids: Vec<String>,
     pub sleep_actions_ms: Vec<u32>,
+    pub variable_values: BTreeMap<String, String>,
     pub before_unit_count: usize,
     pub after_unit_count: usize,
     pub world_fingerprint: String,
@@ -118,6 +129,7 @@ impl TriggerEditorProject {
                 return trigger_editor_error("variable.key", "variable key mismatch");
             }
             validate_single_line("variable.initial_value", &variable.initial_value)?;
+            validate_trigger_editor_variable_value(variable, &variable.initial_value)?;
         }
         for (id, unit) in &self.initial_units {
             validate_symbol("unit.key", id)?;
@@ -163,6 +175,7 @@ pub fn issue733_sample_project() -> Result<TriggerEditorProject, EngineError> {
         "reinforcements_enabled".to_string(),
         TriggerEditorVariable {
             name: "reinforcements_enabled".to_string(),
+            value_type: TriggerEditorVariableType::Boolean,
             initial_value: "true".to_string(),
         },
     );
@@ -329,6 +342,7 @@ pub fn fire_unit_dies(
         return trigger_editor_error("fire.event", "unit_dies event did not match dead unit");
     }
     let mut units = project.initial_units.clone();
+    let mut variables = project.variables.clone();
     let before_unit_count = units.len();
     let dead = units
         .get_mut(dead_unit_id)
@@ -360,6 +374,10 @@ pub fn fire_unit_dies(
                     units.insert(unit.unit_id.clone(), unit);
                     actions_executed.push(action.node_id.clone());
                 }
+                "set_variable" => {
+                    apply_set_variable_action(&mut variables, action)?;
+                    actions_executed.push(action.node_id.clone());
+                }
                 other => {
                     return trigger_editor_error(
                         "action.operation",
@@ -377,9 +395,13 @@ pub fn fire_unit_dies(
         actions_executed,
         created_unit_ids,
         sleep_actions_ms,
+        variable_values: variables
+            .iter()
+            .map(|(name, variable)| (name.clone(), variable.initial_value.clone()))
+            .collect(),
         before_unit_count,
         after_unit_count: units.len(),
-        world_fingerprint: stable_fingerprint(&units).map_err(|error| {
+        world_fingerprint: stable_fingerprint(&(units, variables)).map_err(|error| {
             EngineError::SerializationFailed {
                 format: "ron",
                 reason: error.to_string(),
@@ -439,3 +461,6 @@ pub fn trigger_graph_stable_ron(graph: &EcaGraph) -> Result<String, EngineError>
 #[cfg(test)]
 #[path = "trigger_editor_mutation_tests.rs"]
 mod trigger_editor_mutation_tests;
+#[cfg(test)]
+#[path = "trigger_editor_variable_mutation_tests.rs"]
+mod trigger_editor_variable_mutation_tests;

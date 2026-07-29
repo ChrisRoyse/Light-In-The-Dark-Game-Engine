@@ -15,6 +15,9 @@ pub(super) fn show_action_palette(
         if ui.button("Create unit at point").clicked() {
             requested = Some(TriggerActionPaletteKind::CreateUnitAtPoint);
         }
+        if ui.button("Set variable").clicked() {
+            requested = Some(TriggerActionPaletteKind::SetVariable);
+        }
     });
     if let Some(kind) = requested {
         apply_palette_action(runtime, trigger_id, kind);

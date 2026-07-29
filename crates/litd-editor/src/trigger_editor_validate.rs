@@ -11,9 +11,10 @@ use litd_engine::EngineError;
 
 use super::TriggerEditorProject;
 use super::support::{
-    parse_u32, parse_vec3, required_arg, trigger_editor_error, validate_single_line,
-    validate_symbol,
+    parse_u32, parse_vec3, required_arg, trigger_editor_error, trigger_editor_error_value,
+    validate_single_line, validate_symbol,
 };
+use super::trigger_editor_variables::validate_trigger_editor_variable_value;
 use crate::mcp_trigger_tools::{EcaGraph, EcaNode};
 use crate::trigger_condition_library::validate_condition_args;
 use crate::trigger_event_catalog::validate_event_args;
@@ -100,6 +101,14 @@ fn validate_action(project: &TriggerEditorProject, action: &EcaNode) -> Result<(
             if ms == 0 || ms > 60_000 {
                 return trigger_editor_error("action.sleep", "sleep must be 1..=60000 ms");
             }
+        }
+        "set_variable" => {
+            let name = required_arg(action, "variable")?;
+            let value = required_arg(action, "value")?;
+            let variable = project.variables.get(name).ok_or_else(|| {
+                trigger_editor_error_value("action.variable", format!("unknown variable {name}"))
+            })?;
+            validate_trigger_editor_variable_value(variable, value)?;
         }
         other => {
             return trigger_editor_error("action.operation", format!("unknown action {other}"));

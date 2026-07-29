@@ -26,6 +26,7 @@ pub struct TriggerActionDraft {
 pub enum TriggerActionPaletteKind {
     Wait,
     CreateUnitAtPoint,
+    SetVariable,
 }
 
 /// Move one action by one position in its graph's authored execution order.
@@ -284,6 +285,27 @@ pub fn append_default_trigger_action(
                     ("z".to_string(), region.center.z.to_string()),
                 ]),
                 variable_refs: Vec::new(),
+            }
+        }
+        TriggerActionPaletteKind::SetVariable => {
+            let variable = project.variables.values().next().ok_or_else(|| {
+                trigger_editor_error_value(
+                    "append_action.defaults.variable",
+                    "no variable is available for Set variable",
+                )
+            })?;
+            TriggerActionDraft {
+                node_id: next_trigger_action_node_id(
+                    project,
+                    trigger_id,
+                    "act_set_variable",
+                )?,
+                operation: "set_variable".to_string(),
+                args: BTreeMap::from([
+                    ("variable".to_string(), variable.name.clone()),
+                    ("value".to_string(), variable.initial_value.clone()),
+                ]),
+                variable_refs: vec![variable.name.clone()],
             }
         }
     };
