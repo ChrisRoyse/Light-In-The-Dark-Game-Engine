@@ -13,6 +13,8 @@ use crate::{
 mod support;
 #[path = "trigger_editor_action_mutation.rs"]
 mod trigger_editor_action_mutation;
+#[path = "trigger_editor_condition_mutation.rs"]
+mod trigger_editor_condition_mutation;
 #[path = "trigger_editor_validate.rs"]
 mod trigger_editor_validate;
 #[path = "trigger_editor_variables.rs"]
@@ -26,6 +28,7 @@ pub use trigger_editor_action_mutation::{
     append_trigger_action, delete_trigger_action, move_trigger_action, next_trigger_action_node_id,
     set_trigger_wait_duration,
 };
+pub use trigger_editor_condition_mutation::append_default_game_flag_condition;
 use trigger_editor_validate::validate_graph;
 pub use trigger_editor_variables::{TriggerEditorVariableType, set_trigger_variable_action_value};
 use trigger_editor_variables::{apply_set_variable_action, validate_trigger_editor_variable_value};
@@ -457,6 +460,9 @@ pub fn trigger_graph_stable_ron(graph: &EcaGraph) -> Result<String, EngineError>
 #[cfg(test)]
 #[path = "trigger_editor_mutation_tests.rs"]
 mod trigger_editor_mutation_tests;
+#[cfg(test)]
+#[path = "trigger_editor_condition_mutation_tests.rs"]
+mod trigger_editor_condition_mutation_tests;
 #[cfg(test)]
 #[path = "trigger_editor_variable_mutation_tests.rs"]
 mod trigger_editor_variable_mutation_tests;

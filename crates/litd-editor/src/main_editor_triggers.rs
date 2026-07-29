@@ -13,6 +13,8 @@ use super::*;
 
 #[path = "main_editor_trigger_action_palette.rs"]
 mod action_palette;
+#[path = "main_editor_trigger_conditions.rs"]
+mod condition_editor;
 
 impl EditorShellRuntime {
     /// Invalidate the memoized trigger-graph RON byte count. Call after ANY mutation of
@@ -65,7 +67,7 @@ impl EditorShellRuntime {
         graph_summary(ui, &graph, compact, &ron_bytes);
         ui.separator();
         eca_nodes(ui, "Event", &graph.events, GOLD);
-        eca_nodes(ui, "Condition", &graph.conditions, GOOD);
+        condition_editor::condition_nodes(ui, self, &graph);
         action_nodes(ui, self, &graph);
         ui.separator();
         ui.label(
