@@ -52,6 +52,13 @@ pub use session_orders::{SessionOrder, SessionStepReport};
 mod session_save;
 pub use session_save::{SESSION_SAVE_SCHEMA, SessionSave};
 
+#[path = "session_replay.rs"]
+mod session_replay;
+pub use session_replay::{
+    SESSION_REPLAY_ENCODING_BYTE_INDEX, SESSION_REPLAY_ENCODING_RON, SESSION_REPLAY_FORMAT_VERSION,
+    SESSION_REPLAY_MAGIC, SESSION_REPLAY_VERSION_BYTE_INDEX, SessionReplay,
+};
+
 #[path = "session_ai.rs"]
 mod session_ai;
 pub use session_ai::{AiDirector, AiTimelineEvent};

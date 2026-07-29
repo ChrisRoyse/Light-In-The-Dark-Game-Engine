@@ -134,7 +134,9 @@ pub use players::{
 };
 pub use regions::{LITD_REGION_SET_SCHEMA, LoweredRegion, LoweredRegionSet, lower_region_set};
 pub use session::{
-    FieldUnitView, MatchRuntimeSession, SessionOrder, SessionSave, SessionStepReport,
+    FieldUnitView, MatchRuntimeSession, SESSION_REPLAY_ENCODING_BYTE_INDEX,
+    SESSION_REPLAY_ENCODING_RON, SESSION_REPLAY_FORMAT_VERSION, SESSION_REPLAY_MAGIC,
+    SESSION_REPLAY_VERSION_BYTE_INDEX, SessionOrder, SessionReplay, SessionSave, SessionStepReport,
     TriggerFiring, TriggerRuntime,
 };
 pub use trigger_graph::{

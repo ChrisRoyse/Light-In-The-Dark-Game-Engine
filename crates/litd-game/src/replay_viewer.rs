@@ -1,7 +1,7 @@
 //! #83 replay-viewer deterministic playback shell.
 //!
-//! The viewer owns a fresh [`MatchRuntimeSession`] and feeds it the recorded
-//! [`SessionSave::order_log`] incrementally. Speed changes alter only how many
+//! The viewer owns a fresh [`MatchRuntimeSession`] and feeds it the versioned
+//! [`SessionReplay::order_log`] incrementally. Speed changes alter only how many
 //! recorded simulation ticks are consumed per host frame. Pause, camera motion,
 //! and player perspective are presentation state and never enter the order log.
 
@@ -11,7 +11,7 @@ use std::{
 };
 
 use litd_engine::game_runtime::{
-    MatchRuntimeSession, RuntimeDatasetsManifest, SessionOrder, SessionSave,
+    MatchRuntimeSession, RuntimeDatasetsManifest, SessionOrder, SessionReplay,
     error::GameRuntimeError,
 };
 use thiserror::Error;
@@ -87,7 +87,7 @@ pub struct ReplayViewerSnapshot {
 
 pub struct ReplayViewer {
     session: MatchRuntimeSession,
-    save: SessionSave,
+    replay: SessionReplay,
     expected_final_hash: u64,
     order_cursor: usize,
     paused: bool,
@@ -102,28 +102,27 @@ impl ReplayViewer {
         manifest: &RuntimeDatasetsManifest,
         replay_path: &Path,
     ) -> Result<Self, ReplayViewerError> {
-        let save = SessionSave::load_from_path(replay_path)?;
-        Self::new(manifest, save)
+        let replay = SessionReplay::load_from_path(replay_path)?;
+        Self::new(manifest, replay)
     }
 
     pub fn new(
         manifest: &RuntimeDatasetsManifest,
-        save: SessionSave,
+        replay: SessionReplay,
     ) -> Result<Self, ReplayViewerError> {
-        save.validate()?;
-        if save.datasets_fingerprint != manifest.datasets_fingerprint {
+        replay.validate_for_manifest(manifest)?;
+        if replay.datasets_fingerprint != manifest.datasets_fingerprint {
             return Err(ReplayViewerError::DatasetMismatch {
                 expected: manifest.datasets_fingerprint.clone(),
-                actual: save.datasets_fingerprint.clone(),
+                actual: replay.datasets_fingerprint.clone(),
             });
         }
-        let expected = MatchRuntimeSession::restore_from_save(manifest, &save)?;
-        let expected_final_hash = expected.combined_state_hash();
+        let expected_final_hash = replay.expected_final_hash;
         let session = MatchRuntimeSession::from_manifest(manifest)?;
         let player_count = session.match_state().roster().player_count() as u32;
         Ok(Self {
             session,
-            save,
+            replay,
             expected_final_hash,
             order_cursor: 0,
             paused: false,
@@ -214,7 +213,7 @@ impl ReplayViewer {
             perspective: self.perspective,
             perspective_fog,
             order_cursor: self.order_cursor,
-            order_count: self.save.order_log.len(),
+            order_count: self.replay.order_log.len(),
             applied_tick: self.session.applied_tick(),
             state_hash,
             expected_final_hash: self.expected_final_hash,
@@ -224,7 +223,7 @@ impl ReplayViewer {
     }
 
     fn is_complete(&self) -> bool {
-        self.order_cursor == self.save.order_log.len()
+        self.order_cursor == self.replay.order_log.len()
     }
 
     /// Consume through one recorded `Tick`. Non-tick orders before that boundary
@@ -233,7 +232,7 @@ impl ReplayViewer {
         if self.is_complete() {
             return Ok(false);
         }
-        while let Some(order) = self.save.order_log.get(self.order_cursor).cloned() {
+        while let Some(order) = self.replay.order_log.get(self.order_cursor).cloned() {
             self.order_cursor += 1;
             let is_tick = matches!(order, SessionOrder::Tick);
             self.session.apply(order)?;

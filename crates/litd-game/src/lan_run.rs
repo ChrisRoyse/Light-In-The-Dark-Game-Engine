@@ -12,9 +12,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
-use litd_engine::game_runtime::{
-    MatchRuntimeSession, RuntimeDatasetsManifest, SessionOrder, SessionSave,
-};
+use litd_engine::game_runtime::{RuntimeDatasetsManifest, SessionOrder, SessionReplay};
 
 use crate::lan_bot::SlotBot;
 use crate::lan_error::{LanError, protocol_err};
@@ -68,8 +66,8 @@ pub struct JoinRunConfig {
 /// saved order stream (which re-validates its own fingerprint), and return the reproduced final
 /// hash. Feeds #83 and closes the "both replays reproduce the identical final state_hash" gate.
 pub fn verify_replay(manifest: &RuntimeDatasetsManifest, path: &Path) -> Result<u64, LanError> {
-    let save = SessionSave::load_from_path(path)?;
-    let session = MatchRuntimeSession::restore_from_save(manifest, &save)?;
+    let replay = SessionReplay::load_from_path(path)?;
+    let session = replay.restore(manifest)?;
     Ok(session.combined_state_hash())
 }
 
@@ -169,7 +167,7 @@ pub fn run_host(manifest: &RuntimeDatasetsManifest, cfg: &HostRunConfig) -> Resu
             final_hash: lm.current_hash(),
         },
     )?;
-    finish("host", lm, &cfg.replay_path)
+    finish("host", manifest, lm, &cfg.replay_path)
 }
 
 /// Run the joiner: connect, handshake (optionally tampered), ready-up, then apply authoritative
@@ -228,7 +226,7 @@ pub fn run_join(manifest: &RuntimeDatasetsManifest, cfg: &JoinRunConfig) -> Resu
     let mut lm = LockstepMatch::new(manifest, start.hash_report_interval)?;
     let bot = SlotBot::from_manifest(manifest, assigned_slot, cfg.move_period)?;
     join_match_loop(&mut stream, &mut lm, &bot, &start, cfg)?;
-    finish("join", lm, &cfg.replay_path)
+    finish("join", manifest, lm, &cfg.replay_path)
 }
 
 /// Same-package + build enforcement, then seat. Any mismatch is a typed error the caller turns
@@ -431,8 +429,13 @@ fn read_with_grace(
     }
 }
 
-fn finish(role: &'static str, lm: LockstepMatch, replay_path: &Path) -> Result<(), LanError> {
-    let replay = lm.capture_replay()?;
+fn finish(
+    role: &'static str,
+    manifest: &RuntimeDatasetsManifest,
+    lm: LockstepMatch,
+    replay_path: &Path,
+) -> Result<(), LanError> {
+    let replay = lm.capture_replay(manifest)?;
     replay.save_to_path(replay_path)?;
     let final_hash = lm.current_hash();
     println!(

@@ -1,5 +1,6 @@
 use litd_engine::game_runtime::{
-    MatchRuntimeSession, SessionOrder,
+    MatchRuntimeSession, SESSION_REPLAY_ENCODING_BYTE_INDEX, SESSION_REPLAY_FORMAT_VERSION,
+    SESSION_REPLAY_VERSION_BYTE_INDEX, SessionOrder, SessionReplay,
     blueprint::{AuthoredUnit, MatchBlueprint},
     datasets::{RuntimeDatasetsManifest, lower_runtime_constants},
     lowered::{
@@ -118,13 +119,38 @@ fn viewer_keymap_controls_preserve_sim_state_and_exclude_camera_actions() {
     assert_eq!(after.state_hash, before.state_hash);
 }
 
+#[test]
+fn replay_header_refuses_unknown_encoding_and_version_bytes() {
+    let manifest = sample_manifest();
+    let replay = recorded_match(&manifest);
+
+    let mut unknown_encoding = replay.to_bytes().expect("encoded replay");
+    unknown_encoding[SESSION_REPLAY_ENCODING_BYTE_INDEX] = 0xff;
+    let encoding_error = SessionReplay::from_bytes(&unknown_encoding).unwrap_err();
+    assert!(
+        encoding_error
+            .to_string()
+            .contains("unsupported replay encoding byte 255")
+    );
+
+    let mut unknown_version = replay.to_bytes().expect("encoded replay");
+    unknown_version[SESSION_REPLAY_VERSION_BYTE_INDEX] =
+        SESSION_REPLAY_FORMAT_VERSION.saturating_add(1);
+    let version_error = SessionReplay::from_bytes(&unknown_version).unwrap_err();
+    assert!(
+        version_error
+            .to_string()
+            .contains("unsupported replay version byte 2")
+    );
+}
+
 fn release_key(input: &mut ReplayViewerInput, key: KeyCode) {
     input.finish_frame();
     input.set_key(key, false);
     input.finish_frame();
 }
 
-fn recorded_match(manifest: &RuntimeDatasetsManifest) -> litd_engine::game_runtime::SessionSave {
+fn recorded_match(manifest: &RuntimeDatasetsManifest) -> SessionReplay {
     let mut session = MatchRuntimeSession::from_manifest(manifest).expect("session");
     session
         .apply(SessionOrder::MoveFieldUnit {
@@ -136,7 +162,7 @@ fn recorded_match(manifest: &RuntimeDatasetsManifest) -> litd_engine::game_runti
     for _ in 0..9 {
         session.apply(SessionOrder::Tick).expect("tick");
     }
-    session.capture_save().expect("save")
+    SessionReplay::capture(manifest, &session).expect("replay")
 }
 
 fn sample_manifest() -> RuntimeDatasetsManifest {

@@ -15,7 +15,7 @@
 use std::collections::BTreeMap;
 
 use litd_engine::game_runtime::{
-    MatchRuntimeSession, RuntimeDatasetsManifest, SessionOrder, SessionSave,
+    MatchRuntimeSession, RuntimeDatasetsManifest, SessionOrder, SessionReplay,
 };
 
 use crate::lan_error::LanError;
@@ -97,10 +97,13 @@ impl LockstepMatch {
         Ok(())
     }
 
-    /// Capture the applied order stream as a deterministic replay save (recorded on BOTH ends).
+    /// Capture the applied order stream as a versioned replay (recorded on BOTH ends).
     /// Re-running it headlessly reproduces this peer's exact final hash (feeds #83).
-    pub fn capture_replay(&self) -> Result<SessionSave, LanError> {
-        Ok(self.session.capture_save()?)
+    pub fn capture_replay(
+        &self,
+        manifest: &RuntimeDatasetsManifest,
+    ) -> Result<SessionReplay, LanError> {
+        Ok(SessionReplay::capture(manifest, &self.session)?)
     }
 }
 
