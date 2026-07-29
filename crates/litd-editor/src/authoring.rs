@@ -194,10 +194,10 @@ pub struct LoweredProvenance {
     pub lowering_version: String,
 }
 
-#[path = "authoring_lowering.rs"]
-mod authoring_lowering;
 #[path = "authoring_effects.rs"]
 mod authoring_effects;
+#[path = "authoring_lowering.rs"]
+mod authoring_lowering;
 #[path = "authoring_pipeline.rs"]
 mod authoring_pipeline;
 
@@ -222,8 +222,8 @@ pub(crate) fn invalid_authoring_error(
 }
 
 #[cfg(test)]
-#[path = "authoring_tests.rs"]
-mod tests;
-#[cfg(test)]
 #[path = "authoring_effects_tests.rs"]
 mod effects_tests;
+#[cfg(test)]
+#[path = "authoring_tests.rs"]
+mod tests;

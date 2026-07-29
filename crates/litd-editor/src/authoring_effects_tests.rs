@@ -270,9 +270,7 @@ fn zero_slow_duration(behavior: &mut LoweredAbilityBehavior) {
 }
 
 fn duplicate_damage(behavior: &mut LoweredAbilityBehavior) {
-    behavior
-        .effects
-        .push(behavior.effects[0].clone());
+    behavior.effects.push(behavior.effects[0].clone());
 }
 
 fn empty_effects(behavior: &mut LoweredAbilityBehavior) {

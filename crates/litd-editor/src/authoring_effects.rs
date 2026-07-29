@@ -41,10 +41,7 @@ pub(super) fn validate_lowered_ability_behavior(
     for effect in &behavior.effects {
         let kind = effect_kind(effect);
         if !kinds.insert(kind) {
-            return invalid_authoring(
-                "toml.behavior.effects",
-                format!("duplicate {kind} effect"),
-            );
+            return invalid_authoring("toml.behavior.effects", format!("duplicate {kind} effect"));
         }
         match effect {
             LoweredAbilityEffect::Damage {
