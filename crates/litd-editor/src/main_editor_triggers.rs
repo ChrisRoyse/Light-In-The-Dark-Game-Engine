@@ -20,6 +20,8 @@ mod condition_lifecycle;
 mod create_unit_action_editor;
 #[path = "main_editor_trigger_events.rs"]
 mod event_editor;
+#[path = "main_editor_trigger_graph_metadata.rs"]
+mod graph_metadata_editor;
 #[path = "main_editor_trigger_project_file.rs"]
 mod project_file;
 #[path = "main_editor_trigger_variable_action.rs"]
@@ -71,8 +73,9 @@ impl EditorShellRuntime {
         graph_picker(ui, self);
         variable_editor::variable_controls(ui, self);
         graph_enabled_control(ui, self);
-        ui.separator();
         let graph = self.trigger_editor_project.graphs[self.trigger_editor_selected_graph].clone();
+        graph_metadata_editor::graph_metadata_control(ui, self, &graph);
+        ui.separator();
         // #1461: memoized byte count — RON-serialize the graph only when it (or the selection)
         // changes, not every frame.
         let ron_bytes = self.trigger_editor_ron_cache.bytes(

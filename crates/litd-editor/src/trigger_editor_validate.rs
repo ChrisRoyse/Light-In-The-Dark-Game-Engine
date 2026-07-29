@@ -17,6 +17,7 @@ use super::support::{
 use super::trigger_editor_variables::{
     validate_trigger_editor_variable_value, validate_trigger_variable_action_target,
 };
+use super::trigger_editor_graph_metadata::validate_graph_metadata;
 use crate::mcp_trigger_tools::{EcaGraph, EcaNode};
 use crate::trigger_condition_library::validate_condition_args;
 use crate::trigger_event_catalog::validate_event_args;
@@ -26,7 +27,7 @@ pub(super) fn validate_graph(
     graph: &EcaGraph,
 ) -> Result<(), EngineError> {
     validate_symbol("graph.trigger_id", &graph.trigger_id)?;
-    validate_single_line("graph.display_name", &graph.display_name)?;
+    validate_graph_metadata(graph)?;
     if graph.events.is_empty() || graph.actions.is_empty() {
         return trigger_editor_error("graph.nodes", "event and action are required");
     }

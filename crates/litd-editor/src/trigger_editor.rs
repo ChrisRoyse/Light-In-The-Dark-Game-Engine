@@ -19,6 +19,8 @@ mod trigger_editor_condition_mutation;
 mod trigger_editor_create_unit_payload;
 #[path = "trigger_editor_event_mutation.rs"]
 mod trigger_editor_event_mutation;
+#[path = "trigger_editor_graph_metadata.rs"]
+mod trigger_editor_graph_metadata;
 #[path = "trigger_editor_persistence.rs"]
 mod trigger_editor_persistence;
 #[path = "trigger_editor_reference_payload.rs"]
@@ -51,6 +53,7 @@ pub use trigger_editor_create_unit_payload::{
 pub use trigger_editor_event_mutation::{
     TriggerEventPaletteKind, replace_default_trigger_event, replace_trigger_event_operation,
 };
+pub use trigger_editor_graph_metadata::set_trigger_graph_metadata;
 pub use trigger_editor_persistence::{
     TRIGGER_EDITOR_PERSISTENCE_SCHEMA, TriggerEditorReadback, read_trigger_editor_project,
     save_trigger_editor_project,
@@ -447,6 +450,9 @@ mod trigger_editor_create_unit_payload_tests;
 #[cfg(test)]
 #[path = "trigger_editor_event_mutation_tests.rs"]
 mod trigger_editor_event_mutation_tests;
+#[cfg(test)]
+#[path = "trigger_editor_graph_metadata_tests.rs"]
+mod trigger_editor_graph_metadata_tests;
 #[cfg(test)]
 #[path = "trigger_editor_mutation_tests.rs"]
 mod trigger_editor_mutation_tests;
