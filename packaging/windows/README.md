@@ -109,10 +109,13 @@ payload records its SHA-256 and version, and the MSI owns
 `ORT_DYLIB_PATH`/`CALYX_ORT_CAPI` environment values that point at the installed
 application directory.
 
-The package command writes `release-manifest.json` beside the ZIP after any
-optional signing step, so its byte count and SHA-256 bind the final distributed
-artifact. Check a local or self-hosted candidate before presenting it as an
-update:
+The package command writes a strict `litd.windows.release.v2`
+`release-manifest.json` after every requested artifact has been constructed and
+optionally signed. A `-NoInstaller` package declares one `portable_zip` artifact
+and selects it as primary. A successful `-BuildInstaller` package declares both
+`portable_zip` and `windows_msi` artifacts and selects `windows_msi` as primary.
+Every row binds the exact leaf filename, byte count, and SHA-256. Check a local
+or self-hosted candidate before presenting it as an update:
 
 ```powershell
 .\scripts\verify-windows-local-update.ps1 `
@@ -120,7 +123,9 @@ update:
   -CurrentVersion 0.0.0
 ```
 
-The verifier returns `update_available` only after independently hashing the
-ZIP. Equal versions return `current`; an older candidate, missing artifact,
-invalid manifest, or changed ZIP fails loud with a stable
-`LITD_WINDOWS_UPDATE_*` code. It never installs or launches the artifact.
+The verifier returns `update_available` only after validating the v2 schema,
+artifact kinds, unique primary selection, and independently hashing every
+declared artifact. Its readback identifies the selected primary and all verified
+rows. Equal versions return `current`; an older candidate, missing artifact,
+invalid manifest, or changed ZIP/MSI fails loud with a stable
+`LITD_WINDOWS_UPDATE_*` code. It never installs or launches an artifact.

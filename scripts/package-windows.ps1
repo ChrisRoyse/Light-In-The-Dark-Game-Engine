@@ -391,7 +391,6 @@ Write-PackageManifest -RepoRoot $repoRoot -StageRoot $stageRoot -ManifestPath $m
 New-ReproducibleZip -StageRoot $stageRoot -ZipPath $zipPath -SourceDateEpoch $SourceDateEpoch
 $zipSigned = Invoke-Sign -Artifact $zipPath -SignToolPath $SignToolPath -CertificateThumbprint $CertificateThumbprint -TimestampUrl $TimestampUrl
 $gitCommit = (git -C $repoRoot rev-parse HEAD).Trim()
-Write-LitdWindowsReleaseManifest -Path $releaseManifestPath -PackageVersion $packageVersion -GitCommit $gitCommit -ArtifactPath $zipPath | Out-Null
 
 $installerBuilt = $false
 $installerSigned = $false
@@ -406,6 +405,18 @@ if ($BuildInstaller -and -not $NoInstaller) {
         -ExpectedPackageVersion $packageVersion `
         -OutputPath $msiReadbackPath
 }
+
+$releaseManifestArgs = @{
+    Path = $releaseManifestPath
+    PackageVersion = $packageVersion
+    GitCommit = $gitCommit
+    PortableZipPath = $zipPath
+    PrimaryArtifact = if ($installerBuilt) { "windows_msi" } else { "portable_zip" }
+}
+if ($installerBuilt) {
+    $releaseManifestArgs.WindowsMsiPath = $msiPath
+}
+Write-LitdWindowsReleaseManifest @releaseManifestArgs | Out-Null
 
 $readback = [ordered]@{
     package_name = "Light in the Dark"

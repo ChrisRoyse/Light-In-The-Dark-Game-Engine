@@ -16,15 +16,25 @@ $manifestPath = if ([IO.Path]::IsPathRooted($ReleaseManifestPath)) {
 }
 $manifest = Read-LitdWindowsReleaseManifest -Path $manifestPath
 $current = (ConvertTo-LitdWindowsPackageVersion -Value $CurrentVersion).text
-$artifactPath = Join-Path (Split-Path -Parent $manifestPath) $manifest.artifact_file
-if (-not (Test-Path -LiteralPath $artifactPath -PathType Leaf)) {
-    throw "LITD_WINDOWS_UPDATE_ARTIFACT_MISSING: release artifact not found at $artifactPath"
+$artifactReadbacks = @()
+foreach ($expected in $manifest.artifacts) {
+    $artifactPath = Join-Path (Split-Path -Parent $manifestPath) $expected.file
+    if (-not (Test-Path -LiteralPath $artifactPath -PathType Leaf)) {
+        throw "LITD_WINDOWS_UPDATE_ARTIFACT_MISSING: $($expected.kind) release artifact not found at $artifactPath"
+    }
+    $artifact = Get-Item -LiteralPath $artifactPath
+    $actualSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $artifactPath).Hash.ToLowerInvariant()
+    if ($artifact.Length -ne $expected.bytes -or $actualSha256 -ne $expected.sha256) {
+        throw "LITD_WINDOWS_UPDATE_ARTIFACT_HASH_MISMATCH: $($expected.kind) expected bytes=$($expected.bytes) sha256=$($expected.sha256); actual bytes=$($artifact.Length) sha256=$actualSha256"
+    }
+    $artifactReadbacks += [ordered]@{
+        kind = $expected.kind
+        file = $expected.file
+        bytes = $artifact.Length
+        sha256 = $actualSha256
+    }
 }
-$artifact = Get-Item -LiteralPath $artifactPath
-$actualSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $artifactPath).Hash.ToLowerInvariant()
-if ($artifact.Length -ne $manifest.artifact_bytes -or $actualSha256 -ne $manifest.artifact_sha256) {
-    throw "LITD_WINDOWS_UPDATE_ARTIFACT_HASH_MISMATCH: expected bytes=$($manifest.artifact_bytes) sha256=$($manifest.artifact_sha256); actual bytes=$($artifact.Length) sha256=$actualSha256"
-}
+$primary = @($artifactReadbacks | Where-Object kind -EQ $manifest.primary_artifact_kind)[0]
 
 $comparison = Compare-LitdWindowsPackageVersion -Left $manifest.version -Right $current
 if ($comparison -lt 0) {
@@ -32,14 +42,16 @@ if ($comparison -lt 0) {
 }
 $status = if ($comparison -eq 0) { "current" } else { "update_available" }
 $result = [ordered]@{
-    schema = "litd.windows.update.verification.v1"
+    schema = "litd.windows.update.verification.v2"
     status = $status
     current_version = $current
     candidate_version = $manifest.version
     git_commit = $manifest.git_commit
-    artifact_file = $manifest.artifact_file
-    artifact_bytes = $artifact.Length
-    artifact_sha256 = $actualSha256
+    primary_artifact = $manifest.primary_artifact_kind
+    artifact_file = $primary.file
+    artifact_bytes = $primary.bytes
+    artifact_sha256 = $primary.sha256
+    artifacts = $artifactReadbacks
     manifest_sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $manifestPath).Hash.ToLowerInvariant()
 }
-$result | ConvertTo-Json -Compress
+$result | ConvertTo-Json -Depth 5 -Compress

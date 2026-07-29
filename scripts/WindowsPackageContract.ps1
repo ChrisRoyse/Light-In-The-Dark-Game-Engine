@@ -60,6 +60,41 @@ function Get-LitdRequiredJsonProperty {
     return $property.Value
 }
 
+function ConvertTo-LitdWindowsReleaseArtifact {
+    param(
+        [Parameter(Mandatory = $true)]$Artifact,
+        [Parameter(Mandatory = $true)][string]$Context
+    )
+
+    $kind = [string](Get-LitdRequiredJsonProperty -Object $Artifact -Name "kind" -Context $Context)
+    $expectedFile = switch ($kind) {
+        "portable_zip" { "litd-windows-x64.zip" }
+        "windows_msi" { "litd-windows-x64.msi" }
+        default {
+            throw "LITD_WINDOWS_UPDATE_MANIFEST_INVALID: $Context kind must be portable_zip or windows_msi, got '$kind'"
+        }
+    }
+    $file = [string](Get-LitdRequiredJsonProperty -Object $Artifact -Name "file" -Context $Context)
+    if ($file -ne $expectedFile -or $file -ne [IO.Path]::GetFileName($file)) {
+        throw "LITD_WINDOWS_UPDATE_MANIFEST_INVALID: $Context file for $kind must be '$expectedFile', got '$file'"
+    }
+    $bytes = Get-LitdRequiredJsonProperty -Object $Artifact -Name "bytes" -Context $Context
+    $parsedBytes = 0L
+    if (-not [Int64]::TryParse([string]$bytes, [ref]$parsedBytes) -or $parsedBytes -le 0) {
+        throw "LITD_WINDOWS_UPDATE_MANIFEST_INVALID: $Context bytes must be a positive integer"
+    }
+    $sha256 = [string](Get-LitdRequiredJsonProperty -Object $Artifact -Name "sha256" -Context $Context)
+    if ($sha256 -notmatch '^[0-9a-f]{64}$') {
+        throw "LITD_WINDOWS_UPDATE_MANIFEST_INVALID: $Context sha256 must be 64 lowercase hexadecimal characters"
+    }
+    [pscustomobject]@{
+        kind = $kind
+        file = $file
+        bytes = $parsedBytes
+        sha256 = $sha256
+    }
+}
+
 function Read-LitdWindowsReleaseManifest {
     param([Parameter(Mandatory = $true)][string]$Path)
 
@@ -72,8 +107,12 @@ function Read-LitdWindowsReleaseManifest {
         throw "LITD_WINDOWS_UPDATE_MANIFEST_INVALID: release manifest JSON failed to parse: $($_.Exception.Message)"
     }
     $schema = [string](Get-LitdRequiredJsonProperty -Object $manifest -Name "schema" -Context "release manifest")
-    if ($schema -ne "litd.windows.release.v1") {
-        throw "LITD_WINDOWS_UPDATE_MANIFEST_INVALID: expected schema litd.windows.release.v1, got '$schema'"
+    if ($schema -ne "litd.windows.release.v2") {
+        throw "LITD_WINDOWS_UPDATE_MANIFEST_INVALID: expected schema litd.windows.release.v2, got '$schema'"
+    }
+    $packageName = [string](Get-LitdRequiredJsonProperty -Object $manifest -Name "package_name" -Context "release manifest")
+    if ($packageName -ne "Light in the Dark") {
+        throw "LITD_WINDOWS_UPDATE_MANIFEST_INVALID: package_name must be 'Light in the Dark', got '$packageName'"
     }
     $version = [string](Get-LitdRequiredJsonProperty -Object $manifest -Name "version" -Context "release manifest")
     try {
@@ -85,27 +124,41 @@ function Read-LitdWindowsReleaseManifest {
     if ($gitCommit -notmatch '^[0-9a-f]{40}$') {
         throw "LITD_WINDOWS_UPDATE_MANIFEST_INVALID: git_commit must be 40 lowercase hexadecimal characters"
     }
-    $artifact = Get-LitdRequiredJsonProperty -Object $manifest -Name "artifact" -Context "release manifest"
-    $file = [string](Get-LitdRequiredJsonProperty -Object $artifact -Name "file" -Context "release manifest artifact")
-    if ([string]::IsNullOrWhiteSpace($file) -or $file -ne [IO.Path]::GetFileName($file)) {
-        throw "LITD_WINDOWS_UPDATE_MANIFEST_INVALID: artifact file must be one leaf filename, got '$file'"
+    $primaryKind = [string](Get-LitdRequiredJsonProperty -Object $manifest -Name "primary_artifact" -Context "release manifest")
+    if ($primaryKind -notin @("portable_zip", "windows_msi")) {
+        throw "LITD_WINDOWS_UPDATE_MANIFEST_INVALID: primary_artifact must be portable_zip or windows_msi, got '$primaryKind'"
     }
-    $bytes = Get-LitdRequiredJsonProperty -Object $artifact -Name "bytes" -Context "release manifest artifact"
-    $parsedBytes = 0L
-    if (-not [Int64]::TryParse([string]$bytes, [ref]$parsedBytes) -or $parsedBytes -le 0) {
-        throw "LITD_WINDOWS_UPDATE_MANIFEST_INVALID: artifact bytes must be a positive integer"
+    $artifactValues = @(Get-LitdRequiredJsonProperty -Object $manifest -Name "artifacts" -Context "release manifest")
+    if ($artifactValues.Count -lt 1 -or $artifactValues.Count -gt 2) {
+        throw "LITD_WINDOWS_UPDATE_MANIFEST_INVALID: artifacts must contain one or two rows, got $($artifactValues.Count)"
     }
-    $sha256 = [string](Get-LitdRequiredJsonProperty -Object $artifact -Name "sha256" -Context "release manifest artifact")
-    if ($sha256 -notmatch '^[0-9a-f]{64}$') {
-        throw "LITD_WINDOWS_UPDATE_MANIFEST_INVALID: artifact sha256 must be 64 lowercase hexadecimal characters"
+    $artifacts = @()
+    $seenKinds = @{}
+    for ($index = 0; $index -lt $artifactValues.Count; $index++) {
+        $artifact = ConvertTo-LitdWindowsReleaseArtifact `
+            -Artifact $artifactValues[$index] `
+            -Context "release manifest artifacts[$index]"
+        if ($seenKinds.ContainsKey($artifact.kind)) {
+            throw "LITD_WINDOWS_UPDATE_MANIFEST_INVALID: duplicate artifact kind '$($artifact.kind)'"
+        }
+        $seenKinds[$artifact.kind] = $true
+        $artifacts += $artifact
     }
+    if (-not $seenKinds.ContainsKey("portable_zip")) {
+        throw "LITD_WINDOWS_UPDATE_MANIFEST_INVALID: artifacts must contain portable_zip"
+    }
+    if (-not $seenKinds.ContainsKey($primaryKind)) {
+        throw "LITD_WINDOWS_UPDATE_MANIFEST_INVALID: primary_artifact '$primaryKind' has no matching artifact row"
+    }
+    $primary = @($artifacts | Where-Object kind -EQ $primaryKind)[0]
     [pscustomobject]@{
         schema = $schema
+        package_name = $packageName
         version = $versionParts.text
         git_commit = $gitCommit
-        artifact_file = $file
-        artifact_bytes = $parsedBytes
-        artifact_sha256 = $sha256
+        primary_artifact_kind = $primaryKind
+        primary_artifact = $primary
+        artifacts = $artifacts
     }
 }
 
@@ -116,9 +169,15 @@ function Get-LitdWindowsReleaseManifestRow {
     [ordered]@{
         schema = $manifest.schema
         version = $manifest.version
-        artifact_file = $manifest.artifact_file
-        artifact_bytes = $manifest.artifact_bytes
-        artifact_sha256 = $manifest.artifact_sha256
+        primary_artifact = $manifest.primary_artifact_kind
+        artifacts = @($manifest.artifacts | ForEach-Object {
+            [ordered]@{
+                kind = $_.kind
+                file = $_.file
+                bytes = $_.bytes
+                sha256 = $_.sha256
+            }
+        })
         manifest_sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash.ToLowerInvariant()
     }
 }
@@ -128,28 +187,46 @@ function Write-LitdWindowsReleaseManifest {
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)][string]$PackageVersion,
         [Parameter(Mandatory = $true)][string]$GitCommit,
-        [Parameter(Mandatory = $true)][string]$ArtifactPath
+        [Parameter(Mandatory = $true)][string]$PortableZipPath,
+        [string]$WindowsMsiPath,
+        [ValidateSet("portable_zip", "windows_msi")][string]$PrimaryArtifact = "portable_zip"
     )
 
     $version = (ConvertTo-LitdWindowsPackageVersion -Value $PackageVersion).text
     if ($GitCommit -notmatch '^[0-9a-f]{40}$') {
         throw "LITD_WINDOWS_PACKAGE_GIT_COMMIT_INVALID: expected 40 lowercase hexadecimal characters"
     }
-    if (-not (Test-Path -LiteralPath $ArtifactPath -PathType Leaf)) {
-        throw "LITD_WINDOWS_PACKAGE_ARTIFACT_MISSING: release artifact not found at $ArtifactPath"
+    $artifactPaths = [ordered]@{
+        portable_zip = $PortableZipPath
     }
-    $artifact = Get-Item -LiteralPath $ArtifactPath
-    $manifest = [ordered]@{
-        schema = "litd.windows.release.v1"
-        package_name = "Light in the Dark"
-        version = $version
-        git_commit = $GitCommit
-        artifact = [ordered]@{
+    if (-not [string]::IsNullOrWhiteSpace($WindowsMsiPath)) {
+        $artifactPaths.windows_msi = $WindowsMsiPath
+    }
+    if (-not $artifactPaths.Contains($PrimaryArtifact)) {
+        throw "LITD_WINDOWS_PACKAGE_RELEASE_PRIMARY_INVALID: primary artifact '$PrimaryArtifact' was not built"
+    }
+    $artifacts = @()
+    foreach ($kind in $artifactPaths.Keys) {
+        $artifactPath = $artifactPaths[$kind]
+        if (-not (Test-Path -LiteralPath $artifactPath -PathType Leaf)) {
+            throw "LITD_WINDOWS_PACKAGE_ARTIFACT_MISSING: $kind release artifact not found at $artifactPath"
+        }
+        $artifact = Get-Item -LiteralPath $artifactPath
+        $artifacts += [ordered]@{
+            kind = $kind
             file = $artifact.Name
             bytes = $artifact.Length
             sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $artifact.FullName).Hash.ToLowerInvariant()
         }
     }
-    $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $Path -Encoding UTF8
+    $manifest = [ordered]@{
+        schema = "litd.windows.release.v2"
+        package_name = "Light in the Dark"
+        version = $version
+        git_commit = $GitCommit
+        primary_artifact = $PrimaryArtifact
+        artifacts = $artifacts
+    }
+    $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $Path -Encoding UTF8
     Get-LitdWindowsReleaseManifestRow -Path $Path
 }
