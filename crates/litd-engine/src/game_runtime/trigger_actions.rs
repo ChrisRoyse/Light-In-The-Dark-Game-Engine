@@ -28,6 +28,8 @@ pub enum TriggerAction {
     // ---- #1851 first-cut unit-affecting set. ----
     /// Destroy the blueprint unit (WC3 `KillUnit` -> `SessionOrder::DestroyUnit`).
     KillUnit { unit: u32 },
+    /// Apply deterministic combat damage through the real HP/death/victory path.
+    DamageUnit { unit: u32, amount_milli: u32 },
     /// Teleport the field unit to a cell (`SessionOrder::MoveFieldUnit`).
     MoveUnit { unit: u32, cell_x: i32, cell_z: i32 },
     /// Issue a point-target move order (`SessionOrder::IssueMove`).
@@ -176,6 +178,14 @@ pub(super) fn validate_action_against_blueprint(
     match action {
         TriggerAction::KillUnit { unit } => {
             require(*unit, "kill_unit action")?;
+        }
+        TriggerAction::DamageUnit { unit, amount_milli } => {
+            require(*unit, "damage_unit action")?;
+            if *amount_milli == 0 {
+                return Err(error(format!(
+                    "damage_unit against unit {unit} must have amount_milli > 0"
+                )));
+            }
         }
         TriggerAction::MoveUnit { unit, .. } => {
             let authored = require(*unit, "move_unit action")?;

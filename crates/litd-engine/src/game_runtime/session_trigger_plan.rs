@@ -89,6 +89,12 @@ impl MatchRuntimeSession {
             TriggerAction::DefeatPlayer { player } => {
                 plan.push(SessionOrder::DefeatPlayer { player: *player });
             }
+            TriggerAction::DamageUnit { unit, amount_milli } => {
+                plan.push(SessionOrder::ApplyDamage {
+                    target: *unit,
+                    amount_milli: *amount_milli,
+                });
+            }
             TriggerAction::SetTimeOfDay { tick_in_day } => {
                 plan.push(SessionOrder::SetTimeOfDay {
                     tick_in_day: *tick_in_day,

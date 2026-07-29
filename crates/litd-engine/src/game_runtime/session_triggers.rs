@@ -433,3 +433,7 @@ mod session_trigger_alliance_tests;
 #[cfg(test)]
 #[path = "session_trigger_ability_tests.rs"]
 mod session_trigger_ability_tests;
+
+#[cfg(test)]
+#[path = "session_trigger_damage_tests.rs"]
+mod session_trigger_damage_tests;
