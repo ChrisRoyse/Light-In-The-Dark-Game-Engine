@@ -3439,6 +3439,7 @@ dependencies = [
  "calyx-oracle",
  "calyx-registry",
  "calyx-ward",
+ "epaint_default_fonts",
  "fontdue",
  "glam 0.29.3",
  "gltf",
