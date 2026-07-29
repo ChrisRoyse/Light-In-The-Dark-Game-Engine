@@ -9,6 +9,8 @@ use serde_json::{Value, json};
 
 use crate::mcp_tools::McpDomainTool;
 
+#[path = "mcp_project_multiplayer_join.rs"]
+mod mcp_project_multiplayer_join;
 #[path = "mcp_project_multiplayer_server.rs"]
 mod mcp_project_multiplayer_server;
 #[path = "mcp_project_multiplayer_server_validation.rs"]
@@ -32,11 +34,12 @@ pub use self::{
 };
 
 use self::{
+    mcp_project_multiplayer_join::join_lobby,
     mcp_project_multiplayer_server::start_authoritative_server,
     mcp_project_multiplayer_store::{
         load_or_create_multiplayer_session_state, write_multiplayer_session_state,
     },
-    mcp_project_multiplayer_types::{JoinRecord, MultiplayerSessionArgs},
+    mcp_project_multiplayer_types::MultiplayerSessionArgs,
     mcp_project_multiplayer_validation::{
         multiplayer_error, validate_member_ids, validate_multiplayer_args,
     },
@@ -70,6 +73,12 @@ pub(super) fn manage_multiplayer_session(
             std::path::Path::new(&args.multiplayer_state_path),
         ),
     ])?;
+    if let Some(joining_package_path) = args.joining_package_path.as_deref() {
+        crate::mcp_project_tools::mcp_project_tools_validation::confine_tool_paths(&[(
+            "joining_package_path",
+            Path::new(joining_package_path),
+        )])?;
+    }
     validate_multiplayer_args(&args)?;
 
     let mut multiplayer_state = load_or_create_multiplayer_session_state(
@@ -244,38 +253,6 @@ fn host_lobby(
     };
     state.lobbies.push(lobby.clone());
     Ok(json!({ "hosted_lobby": lobby }))
-}
-
-fn join_lobby(
-    args: &MultiplayerSessionArgs,
-    state: &mut MultiplayerSessionState,
-) -> Result<Value, EngineError> {
-    let lobby_id = required(args.lobby_id.as_deref(), "lobby_id")?;
-    let player_id = required(args.player_id.as_deref(), "player_id")?;
-    let lobby = state
-        .lobbies
-        .iter_mut()
-        .find(|lobby| lobby.lobby_id == lobby_id)
-        .ok_or_else(|| multiplayer_error("join.lobby_id", "lobby does not exist"))?;
-    add_members_to_lobby(lobby, &[player_id.to_string()], team_id(args, "team.guest"))?;
-    let join = JoinRecord {
-        join_id: format!("join.{lobby_id}.{player_id}"),
-        lobby_id: lobby_id.to_string(),
-        player_id: player_id.to_string(),
-        content_address: lobby.content_address.clone(),
-    };
-    if state
-        .joins
-        .iter()
-        .any(|existing| existing.join_id == join.join_id)
-    {
-        return Err(multiplayer_error(
-            "join.join_id",
-            "join record already exists",
-        ));
-    }
-    state.joins.push(join.clone());
-    Ok(json!({ "join": join, "lobby": lobby }))
 }
 
 fn create_party(

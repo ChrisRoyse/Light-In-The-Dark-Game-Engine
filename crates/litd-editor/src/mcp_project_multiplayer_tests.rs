@@ -165,7 +165,7 @@ fn issue1159_multiplayer_edges_fail_closed_without_state_drift() {
     );
 }
 
-fn prepare_hub_fixture(label: &str) -> FixturePaths {
+pub(super) fn prepare_hub_fixture(label: &str) -> FixturePaths {
     // Confine delivery paths to the workspace root (#1487); target/ is within it.
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
     let root = test_root(label);
@@ -206,7 +206,7 @@ fn prepare_hub_fixture(label: &str) -> FixturePaths {
     paths
 }
 
-fn host_args(
+pub(super) fn host_args(
     paths: &FixturePaths,
     content_address: &str,
     lobby_id: &str,
@@ -238,7 +238,7 @@ fn host_args(
     })
 }
 
-fn join_args(paths: &FixturePaths, lobby_id: &str, player_id: &str) -> Value {
+pub(super) fn join_args(paths: &FixturePaths, lobby_id: &str, player_id: &str) -> Value {
     json!({
         "request_id": format!("issue1159-join-{player_id}"),
         "requested_by": "litd-editor-issue1159-test",
@@ -252,7 +252,8 @@ fn join_args(paths: &FixturePaths, lobby_id: &str, player_id: &str) -> Value {
         "multiplayer_state_id": "issue1159-multiplayer-state",
         "action": "join_lobby",
         "lobby_id": lobby_id,
-        "player_id": player_id
+        "player_id": player_id,
+        "joining_package_path": read_litdgame_install_manifest(&paths.install_manifest_path).unwrap().manifest.records[0].installed_package_path
     })
 }
 
@@ -424,7 +425,7 @@ fn fixture_document() -> EditorDocument {
     document
 }
 
-fn multiplayer_summary(paths: &FixturePaths) -> Value {
+pub(super) fn multiplayer_summary(paths: &FixturePaths) -> Value {
     let state = read_mcp_project_state(&paths.state_path).ok();
     let multiplayer = read_multiplayer_session_state(&paths.multiplayer_state_path).ok();
     let installed_path = multiplayer
@@ -449,7 +450,7 @@ fn multiplayer_summary(paths: &FixturePaths) -> Value {
     })
 }
 
-fn published_content_address(catalog_path: &Path) -> String {
+pub(super) fn published_content_address(catalog_path: &Path) -> String {
     read_publish_catalog(catalog_path).unwrap().catalog.entries[0]
         .content_address
         .clone()
@@ -466,17 +467,17 @@ fn clean_dir(path: &Path) {
     fs::create_dir_all(path).unwrap();
 }
 
-struct FixturePaths {
-    root: PathBuf,
+pub(super) struct FixturePaths {
+    pub(super) root: PathBuf,
     state_path: PathBuf,
     project_path: PathBuf,
     package_path: PathBuf,
-    catalog_path: PathBuf,
+    pub(super) catalog_path: PathBuf,
     thumbnail_path: PathBuf,
     delivery_manifest_path: PathBuf,
     blob_root_path: PathBuf,
-    install_manifest_path: PathBuf,
+    pub(super) install_manifest_path: PathBuf,
     install_root_path: PathBuf,
     hub_state_path: PathBuf,
-    multiplayer_state_path: PathBuf,
+    pub(super) multiplayer_state_path: PathBuf,
 }

@@ -2,7 +2,7 @@ use litd_engine::net_authority::NetAuthorityProof;
 use serde::{Deserialize, Serialize};
 
 pub const MULTIPLAYER_SESSION_TOOL: &str = "litd.editor.project.manage_multiplayer_session";
-pub const MULTIPLAYER_SESSION_STATE_SCHEMA: &str = "litd.ecosystem.multiplayer.state.v3";
+pub const MULTIPLAYER_SESSION_STATE_SCHEMA: &str = "litd.ecosystem.multiplayer.state.v4";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -82,6 +82,8 @@ pub struct MultiplayerSessionArgs {
     pub content_address: Option<String>,
     #[serde(default)]
     pub player_id: Option<String>,
+    #[serde(default)]
+    pub joining_package_path: Option<String>,
     #[serde(default)]
     pub host_player_id: Option<String>,
     #[serde(default)]
@@ -192,6 +194,9 @@ pub struct JoinRecord {
     pub lobby_id: String,
     pub player_id: String,
     pub content_address: String,
+    pub package_sha256: String,
+    pub package_bytes: usize,
+    pub runtime_lock_verified: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

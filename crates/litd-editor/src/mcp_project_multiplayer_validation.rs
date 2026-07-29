@@ -5,10 +5,11 @@ use litd_engine::EngineError;
 use super::super::mcp_project_tools_validation::{
     validate_path, validate_request_identity, validate_single_line,
 };
+use super::mcp_project_multiplayer_join::{validate_join_args, validate_join_record};
 use super::mcp_project_multiplayer_server_validation::validate_server_record;
 use super::mcp_project_multiplayer_types::{
-    AuthoritativeServerStatus, JoinRecord, MatchTicketRecord, MultiplayerAction,
-    MultiplayerEndpoint, MultiplayerLobbyRecord, MultiplayerLobbyStatus, MultiplayerSessionArgs,
+    AuthoritativeServerStatus, MatchTicketRecord, MultiplayerAction, MultiplayerEndpoint,
+    MultiplayerLobbyRecord, MultiplayerLobbyStatus, MultiplayerSessionArgs,
     MultiplayerSessionState, MultiplayerTransport, PartyRecord,
 };
 
@@ -88,6 +89,7 @@ pub fn validate_multiplayer_args(args: &MultiplayerSessionArgs) -> Result<(), En
         MultiplayerAction::JoinLobby => {
             require_id("lobby_id", args.lobby_id.as_deref())?;
             require_id("player_id", args.player_id.as_deref())?;
+            validate_join_args(args)?;
         }
         MultiplayerAction::CreateParty => {
             require_id("party_id", args.party_id.as_deref())?;
@@ -209,6 +211,9 @@ pub fn validate_multiplayer_state(state: &MultiplayerSessionState) -> Result<(),
         let lobby_matches = state.lobbies.iter().any(|lobby| {
             lobby.lobby_id == join.lobby_id
                 && lobby.content_address == join.content_address
+                && lobby.package_sha256 == join.package_sha256
+                && lobby.package_bytes == join.package_bytes
+                && join.runtime_lock_verified
                 && lobby
                     .member_ids
                     .iter()
@@ -410,14 +415,6 @@ fn validate_party_record(record: &PartyRecord) -> Result<(), EngineError> {
             "party members must include the leader",
         ));
     }
-    Ok(())
-}
-
-fn validate_join_record(record: &JoinRecord) -> Result<(), EngineError> {
-    validate_id("join.join_id", &record.join_id)?;
-    validate_id("join.lobby_id", &record.lobby_id)?;
-    validate_id("join.player_id", &record.player_id)?;
-    validate_id("join.content_address", &record.content_address)?;
     Ok(())
 }
 

@@ -13,6 +13,9 @@ mod hub_tests;
 #[path = "mcp_project_multiplayer_tests.rs"]
 mod multiplayer_tests;
 
+#[path = "mcp_project_multiplayer_join_package_tests.rs"]
+mod multiplayer_join_package_tests;
+
 #[path = "mcp_project_authoritative_server_tests.rs"]
 mod authoritative_server_tests;
 
