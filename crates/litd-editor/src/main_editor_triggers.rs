@@ -17,6 +17,8 @@ mod action_palette;
 mod condition_editor;
 #[path = "main_editor_trigger_events.rs"]
 mod event_editor;
+#[path = "main_editor_trigger_variables.rs"]
+mod variable_editor;
 
 impl EditorShellRuntime {
     /// Invalidate the memoized trigger-graph RON byte count. Call after ANY mutation of
@@ -56,6 +58,7 @@ impl EditorShellRuntime {
             .trigger_editor_selected_graph
             .min(graph_count.saturating_sub(1));
         graph_picker(ui, self);
+        variable_editor::variable_controls(ui, self);
         graph_enabled_control(ui, self);
         ui.separator();
         let graph = self.trigger_editor_project.graphs[self.trigger_editor_selected_graph].clone();
