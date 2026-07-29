@@ -51,6 +51,44 @@ pub(super) fn validate_trigger_editor_variable_value(
     Ok(())
 }
 
+pub(super) fn validate_trigger_editor_variable_definition(
+    variable: &TriggerEditorVariable,
+) -> Result<(), EngineError> {
+    if variable.array_values.is_empty() {
+        validate_single_line("variable.initial_value", &variable.initial_value)?;
+        return validate_trigger_editor_variable_value(variable, &variable.initial_value);
+    }
+    if !variable.initial_value.is_empty() {
+        return trigger_editor_error(
+            "variable.initial_value",
+            "array variables must store values only in array_values",
+        );
+    }
+    if variable.array_values.len() < 2 || variable.array_values.len() > 256 {
+        return trigger_editor_error("variable.array_values", "array size must be 2..=256");
+    }
+    for value in &variable.array_values {
+        validate_trigger_editor_variable_value(variable, value)?;
+    }
+    Ok(())
+}
+
+pub(super) fn trigger_variable_readback_maps(
+    variables: &BTreeMap<String, TriggerEditorVariable>,
+) -> (BTreeMap<String, String>, BTreeMap<String, Vec<String>>) {
+    let scalars = variables
+        .iter()
+        .filter(|(_, variable)| variable.array_values.is_empty())
+        .map(|(name, variable)| (name.clone(), variable.initial_value.clone()))
+        .collect();
+    let arrays = variables
+        .iter()
+        .filter(|(_, variable)| !variable.array_values.is_empty())
+        .map(|(name, variable)| (name.clone(), variable.array_values.clone()))
+        .collect();
+    (scalars, arrays)
+}
+
 pub(super) fn apply_set_variable_action(
     variables: &mut BTreeMap<String, TriggerEditorVariable>,
     action: &EcaNode,

@@ -46,7 +46,10 @@ pub use trigger_editor_variables::{
     TriggerEditorVariableType, set_trigger_variable_action_indexed_value,
     set_trigger_variable_action_value,
 };
-use trigger_editor_variables::{apply_set_variable_action, validate_trigger_editor_variable_value};
+use trigger_editor_variables::{
+    apply_set_variable_action, trigger_variable_readback_maps,
+    validate_trigger_editor_variable_definition,
+};
 
 pub const TRIGGER_EDITOR_SCHEMA: &str = "litd.editor.trigger_editor.v2";
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -145,26 +148,7 @@ impl TriggerEditorProject {
             if name != &variable.name {
                 return trigger_editor_error("variable.key", "variable key mismatch");
             }
-            if variable.array_values.is_empty() {
-                validate_single_line("variable.initial_value", &variable.initial_value)?;
-                validate_trigger_editor_variable_value(variable, &variable.initial_value)?;
-            } else {
-                if !variable.initial_value.is_empty() {
-                    return trigger_editor_error(
-                        "variable.initial_value",
-                        "array variables must store values only in array_values",
-                    );
-                }
-                if variable.array_values.len() < 2 || variable.array_values.len() > 256 {
-                    return trigger_editor_error(
-                        "variable.array_values",
-                        "array size must be 2..=256",
-                    );
-                }
-                for value in &variable.array_values {
-                    validate_trigger_editor_variable_value(variable, value)?;
-                }
-            }
+            validate_trigger_editor_variable_definition(variable)?;
         }
         for (id, unit) in &self.initial_units {
             validate_symbol("unit.key", id)?;
@@ -423,6 +407,7 @@ pub fn fire_unit_dies(
             }
         }
     }
+    let (variable_values, variable_array_values) = trigger_variable_readback_maps(&variables);
     Ok(TriggerFireReport {
         trigger_id: graph.trigger_id.clone(),
         event_operation: event.operation.clone(),
@@ -431,16 +416,8 @@ pub fn fire_unit_dies(
         actions_executed,
         created_unit_ids,
         sleep_actions_ms,
-        variable_values: variables
-            .iter()
-            .filter(|(_, variable)| variable.array_values.is_empty())
-            .map(|(name, variable)| (name.clone(), variable.initial_value.clone()))
-            .collect(),
-        variable_array_values: variables
-            .iter()
-            .filter(|(_, variable)| !variable.array_values.is_empty())
-            .map(|(name, variable)| (name.clone(), variable.array_values.clone()))
-            .collect(),
+        variable_values,
+        variable_array_values,
         before_unit_count,
         after_unit_count: units.len(),
         world_fingerprint: stable_fingerprint(&(units, variables)).map_err(|error| {
