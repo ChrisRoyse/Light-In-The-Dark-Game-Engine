@@ -129,9 +129,7 @@ fn default_event(
     field: &str,
 ) -> Result<EcaNode, EngineError> {
     let event = match operation {
-        "elapsed_game_time" => {
-            scalar_event(node_id, operation, order, "elapsed_seconds", "30")
-        }
+        "elapsed_game_time" => scalar_event(node_id, operation, order, "elapsed_seconds", "30"),
         "periodic_timer" => scalar_event(node_id, operation, order, "period_seconds", "1"),
         "unit_dies" => {
             let unit_id = project

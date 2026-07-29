@@ -1,6 +1,6 @@
 use super::{
-    TriggerEditorUnit, TriggerEventPaletteKind, append_default_trigger_event,
-    delete_trigger_event, fire_unit_dies, issue733_sample_project, replace_default_trigger_event,
+    TriggerEditorUnit, TriggerEventPaletteKind, append_default_trigger_event, delete_trigger_event,
+    fire_unit_dies, issue733_sample_project, replace_default_trigger_event,
     set_unit_dies_event_unit,
 };
 
@@ -16,13 +16,8 @@ fn multiple_unit_events_match_with_authored_or_semantics() {
     assert_eq!(event.node_id, "evt_unit_dies_1");
     assert_eq!(event.order, 2);
     assert!(
-        set_unit_dies_event_unit(
-            &mut project,
-            TRIGGER_ID,
-            &event.node_id,
-            "unit_guard",
-        )
-        .expect("target guard")
+        set_unit_dies_event_unit(&mut project, TRIGGER_ID, &event.node_id, "unit_guard",)
+            .expect("target guard")
     );
 
     assert!(
@@ -47,8 +42,8 @@ fn event_delete_returns_evidence_and_guards_final_event() {
     )
     .expect("append map event");
 
-    let removed =
-        delete_trigger_event(&mut project, TRIGGER_ID, &event.node_id).expect("delete second event");
+    let removed = delete_trigger_event(&mut project, TRIGGER_ID, &event.node_id)
+        .expect("delete second event");
     assert_eq!(removed, event);
     let before = project.clone();
     let error = delete_trigger_event(&mut project, TRIGGER_ID, ORIGINAL_EVENT_ID)

@@ -306,16 +306,13 @@ pub fn fire_unit_dies(
     dead_unit_id: &str,
 ) -> Result<TriggerFireReport, EngineError> {
     project.validate()?;
-    let unit_dies_graph = project
-        .graphs
-        .iter()
-        .find(|graph| {
-            graph.enabled
-                && graph
-                    .events
-                    .iter()
-                    .any(|node| node.operation == "unit_dies")
-        });
+    let unit_dies_graph = project.graphs.iter().find(|graph| {
+        graph.enabled
+            && graph
+                .events
+                .iter()
+                .any(|node| node.operation == "unit_dies")
+    });
     let graph = project
         .graphs
         .iter()
@@ -330,12 +327,10 @@ pub fn fire_unit_dies(
         .ok_or_else(|| {
             trigger_editor_error_value("fire.graph", "missing enabled unit_dies graph")
         })?;
-    let event = ordered(&graph.events)
-        .into_iter()
-        .find(|node| {
-            node.operation == "unit_dies"
-                && node.args.get("unit_id").map(String::as_str) == Some(dead_unit_id)
-        });
+    let event = ordered(&graph.events).into_iter().find(|node| {
+        node.operation == "unit_dies"
+            && node.args.get("unit_id").map(String::as_str) == Some(dead_unit_id)
+    });
     let Some(event) = event else {
         return trigger_editor_error("fire.event", "unit_dies event did not match dead unit");
     };
@@ -465,11 +460,11 @@ mod trigger_editor_condition_mutation_tests;
 #[path = "trigger_editor_create_unit_payload_tests.rs"]
 mod trigger_editor_create_unit_payload_tests;
 #[cfg(test)]
-#[path = "trigger_editor_event_mutation_tests.rs"]
-mod trigger_editor_event_mutation_tests;
-#[cfg(test)]
 #[path = "trigger_editor_event_lifecycle_tests.rs"]
 mod trigger_editor_event_lifecycle_tests;
+#[cfg(test)]
+#[path = "trigger_editor_event_mutation_tests.rs"]
+mod trigger_editor_event_mutation_tests;
 #[cfg(test)]
 #[path = "trigger_editor_graph_lifecycle_tests.rs"]
 mod trigger_editor_graph_lifecycle_tests;
