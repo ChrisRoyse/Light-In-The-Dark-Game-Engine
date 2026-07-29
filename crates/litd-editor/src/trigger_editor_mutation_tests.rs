@@ -1,6 +1,6 @@
 use super::{
-    TRIGGER_EDITOR_SCHEMA, TriggerActionMove, fire_unit_dies, issue733_sample_project,
-    move_trigger_action, set_trigger_enabled,
+    TRIGGER_EDITOR_SCHEMA, TriggerActionMove, delete_trigger_action, fire_unit_dies,
+    issue733_sample_project, move_trigger_action, set_trigger_enabled,
 };
 
 const SAMPLE_TRIGGER_ID: &str = "trg_unit_death_reinforcement";
@@ -137,4 +137,56 @@ fn invalid_action_move_targets_fail_without_mutation() {
     .expect_err("duplicate order must fail");
     assert!(error.to_string().contains("duplicate action order"));
     assert_eq!(project, ambiguous);
+}
+
+#[test]
+fn action_delete_removes_node_from_runtime_execution() {
+    let mut project = issue733_sample_project().expect("sample project");
+
+    let removed = delete_trigger_action(
+        &mut project,
+        SAMPLE_TRIGGER_ID,
+        "act_wait_for_death_animation",
+    )
+    .expect("delete sleep action");
+
+    assert_eq!(removed.node_id, "act_wait_for_death_animation");
+    assert_eq!(project.graphs[0].actions.len(), 1);
+    let report = fire_unit_dies(&project, "unit_scout").expect("edited trigger fires");
+    assert!(report.sleep_actions_ms.is_empty());
+    assert_eq!(report.actions_executed, vec!["act_create_guard"]);
+}
+
+#[test]
+fn deleting_final_action_fails_without_mutation() {
+    let mut project = issue733_sample_project().expect("sample project");
+    delete_trigger_action(
+        &mut project,
+        SAMPLE_TRIGGER_ID,
+        "act_wait_for_death_animation",
+    )
+    .expect("delete first of two actions");
+    let before = project.clone();
+
+    let error = delete_trigger_action(&mut project, SAMPLE_TRIGGER_ID, "act_create_guard")
+        .expect_err("final action is required");
+
+    assert!(error.to_string().contains("cannot delete final action"));
+    assert_eq!(project, before);
+}
+
+#[test]
+fn unknown_action_delete_target_fails_without_mutation() {
+    let mut project = issue733_sample_project().expect("sample project");
+    let before = project.clone();
+
+    let error = delete_trigger_action(&mut project, SAMPLE_TRIGGER_ID, "missing_action")
+        .expect_err("unknown action must fail");
+
+    assert!(
+        error
+            .to_string()
+            .contains("unknown action node missing_action")
+    );
+    assert_eq!(project, before);
 }

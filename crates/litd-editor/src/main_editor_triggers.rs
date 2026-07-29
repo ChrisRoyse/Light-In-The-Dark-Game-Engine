@@ -2,8 +2,8 @@ use egui::RichText;
 use litd_editor::{
     mcp_trigger_tools::{EcaGraph, EcaNode},
     trigger_editor::{
-        TriggerActionMove, fire_unit_dies, move_trigger_action, set_trigger_enabled,
-        trigger_graph_summary,
+        TriggerActionMove, delete_trigger_action, fire_unit_dies, move_trigger_action,
+        set_trigger_enabled, trigger_graph_summary,
     },
 };
 
@@ -194,6 +194,7 @@ fn action_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, graph: &Eca
     ui.label(RichText::new("Action").size(12.0).strong().color(TEXT));
     for node in ordered(&graph.actions) {
         let mut requested_move = None;
+        let mut requested_delete = false;
         ui.group(|ui| {
             ui.set_min_width(panel_width(ui).max(120.0));
             ui.horizontal(|ui| {
@@ -204,6 +205,9 @@ fn action_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, graph: &Eca
                         .color(TEXT),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button("Delete").clicked() {
+                        requested_delete = true;
+                    }
                     if ui.small_button("Move down").clicked() {
                         requested_move = Some(TriggerActionMove::Later);
                     }
@@ -214,8 +218,32 @@ fn action_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, graph: &Eca
             });
             node_details(ui, node);
         });
-        if let Some(direction) = requested_move {
+        if requested_delete {
+            apply_action_delete(runtime, &graph.trigger_id, &node.node_id);
+        } else if let Some(direction) = requested_move {
             apply_action_move(runtime, &graph.trigger_id, &node.node_id, direction);
+        }
+    }
+}
+
+fn apply_action_delete(runtime: &mut EditorShellRuntime, trigger_id: &str, node_id: &str) {
+    match delete_trigger_action(
+        &mut runtime.trigger_editor_project,
+        trigger_id,
+        node_id,
+    ) {
+        Ok(removed) => {
+            runtime.mark_trigger_editor_dirty();
+            runtime.trigger_editor_last_action = format!("deleted action {}", removed.node_id);
+        }
+        Err(error) => {
+            runtime.trigger_editor_last_action = error.to_string();
+            tracing::error!(
+                trigger_id,
+                node_id,
+                error = %error,
+                "trigger editor action delete failed"
+            );
         }
     }
 }

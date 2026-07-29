@@ -6,6 +6,7 @@ use super::{
     TriggerEditorProject,
     support::{trigger_editor_error, trigger_editor_error_value},
 };
+use crate::mcp_trigger_tools::EcaNode;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TriggerActionMove {
@@ -73,4 +74,50 @@ pub fn move_trigger_action(
         return Err(error);
     }
     Ok(true)
+}
+
+/// Delete one authored action while preserving the graph's required-action invariant.
+///
+/// The removed node is returned as explicit mutation evidence. A failed post-edit
+/// validation restores the complete pre-edit project.
+pub fn delete_trigger_action(
+    project: &mut TriggerEditorProject,
+    trigger_id: &str,
+    node_id: &str,
+) -> Result<EcaNode, EngineError> {
+    project.validate()?;
+    let graph_index = project
+        .graphs
+        .iter()
+        .position(|graph| graph.trigger_id == trigger_id)
+        .ok_or_else(|| {
+            trigger_editor_error_value(
+                "delete_action.trigger_id",
+                format!("unknown trigger graph {trigger_id}"),
+            )
+        })?;
+    let graph = &project.graphs[graph_index];
+    let action_index = graph
+        .actions
+        .iter()
+        .position(|action| action.node_id == node_id)
+        .ok_or_else(|| {
+            trigger_editor_error_value(
+                "delete_action.node_id",
+                format!("unknown action node {node_id} in trigger {trigger_id}"),
+            )
+        })?;
+    if graph.actions.len() == 1 {
+        return trigger_editor_error(
+            "delete_action.required",
+            format!("cannot delete final action {node_id} from trigger {trigger_id}"),
+        );
+    }
+    let before = project.clone();
+    let removed = project.graphs[graph_index].actions.remove(action_index);
+    if let Err(error) = project.validate() {
+        *project = before;
+        return Err(error);
+    }
+    Ok(removed)
 }
