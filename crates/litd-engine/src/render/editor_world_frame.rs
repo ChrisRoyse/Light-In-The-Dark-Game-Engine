@@ -237,6 +237,7 @@ impl EditorWorldRenderer {
         }
         pass.set_pipeline(pipeline);
         pass.set_bind_group(0, &self.uniform_bind_group, &[]);
+        pass.set_bind_group(1, self.fog.bind_group(), &[]);
         pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
         pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint32);
         for range in visible_ranges {
@@ -264,6 +265,7 @@ impl EditorWorldRenderer {
         pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
         pass.set_pipeline(&self.foliage_pipeline);
         pass.set_bind_group(0, &self.uniform_bind_group, &[]);
+        pass.set_bind_group(1, self.fog.bind_group(), &[]);
         pass.set_vertex_buffer(
             0,
             self.foliage_vertex_buffer
