@@ -32,6 +32,9 @@ impl EditorShellRuntime {
 #[path = "main_editor_panels_inspector.rs"]
 mod main_editor_panels_inspector;
 
+#[path = "main_editor_world_hierarchy.rs"]
+mod main_editor_world_hierarchy;
+
 impl EditorShellRuntime {
     pub fn show(&mut self, ctx: &egui::Context) {
         self.handle_editor_command_shortcuts(ctx);
@@ -59,21 +62,14 @@ impl EditorShellRuntime {
             let compact = panel_width(ui) < 240.0 || rect.size().y < 520.0;
             ui.label(RichText::new("World").strong().color(TEXT));
             ui.separator();
-            egui::CollapsingHeader::new("Environment")
-                .default_open(true)
-                .show(ui, |ui| {
-                    ui.label("Terrain");
-                    ui.label("Water");
-                    ui.label("Paths");
-                    ui.label("Doodads");
-                    ui.label("Buildings");
-                });
-            for label in ["Units", "Regions", "Cameras", "Sounds"] {
-                egui::CollapsingHeader::new(label)
-                    .default_open(false)
-                    .show(ui, |ui| {
-                        ui.label(RichText::new("No selection").color(TEXT_DIM));
-                    });
+            ui.label(RichText::new("Environment").size(11.0).color(GOLD));
+            for item in main_editor_world_hierarchy::ENVIRONMENT_ITEMS {
+                main_editor_world_hierarchy::hierarchy_row(ui, item);
+            }
+            ui.add_space(6.0);
+            ui.label(RichText::new("Placed items").size(11.0).color(GOLD));
+            for item in main_editor_world_hierarchy::PLACED_ITEMS {
+                main_editor_world_hierarchy::hierarchy_row(ui, item);
             }
             let ai_block_height = if compact { 150.0 } else { 154.0 };
             ui.add_space((ui.available_height() - ai_block_height).max(8.0));
