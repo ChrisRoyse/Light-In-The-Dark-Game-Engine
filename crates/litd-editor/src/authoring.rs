@@ -88,6 +88,8 @@ pub struct GeneratedAbilityProposal {
     pub mana_cost: u32,
     pub tags: Vec<String>,
     pub summary: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub behavior: Option<LoweredAbilityBehavior>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

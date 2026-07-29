@@ -1,7 +1,13 @@
 use std::{collections::BTreeMap, fs, path::Path};
 
 use super::*;
-use crate::mcp_object_tools::sample_issue919_document;
+use crate::{
+    authoring::{
+        AbilityProjectileBehavior, AuthoringStatus, LOWERED_ABILITY_SCHEMA_V2,
+        LoweredAbilityEffect, verify_lowered_ability_toml,
+    },
+    mcp_object_tools::sample_issue919_document,
+};
 
 #[test]
 fn generated_form_edits_gameplay_table_and_persists_raw_unknown_field() {
@@ -133,6 +139,112 @@ fn ai_assist_applies_valid_ability_and_fails_closed_for_offline_or_invalid() {
     assert!(invalid_error.contains("abilitycheck"));
 }
 
+#[test]
+fn frost_bolt_draft_is_ward_gated_and_abilitychecked_as_typed_v2() {
+    let (_run, root) =
+        crate::fsv_support::artifact_dir("issue729_frost_bolt", "authoring").unwrap();
+    reset_root(&root);
+    let document_path = root.join("object-document-aster");
+    let context = issue729_authoring_context();
+    let panel = build_ai_assist_panel(AiAssistConnection::Online {
+        helper: "provider-free-grounded-draft".to_string(),
+    })
+    .unwrap();
+
+    let applied = apply_ai_assist_ability_draft(
+        &panel,
+        AiAssistApplyArgs {
+            document_path: document_path.clone(),
+            ledger_path: root.join("frost-bolt-ledger-aster"),
+            ledger_id: "issue729-frost-bolt-ledger".to_string(),
+            request: frost_bolt_request("issue729-frost-bolt-good"),
+            initial_document: Some(sample_issue919_document()),
+        },
+        &context,
+    )
+    .unwrap();
+
+    assert_eq!(applied.outcome.status, AuthoringStatus::Admitted);
+    assert_eq!(applied.outcome.ward_decision.code, "LITD-WARD-PASS");
+    assert!(applied.abilitycheck_passed);
+    assert_eq!(
+        applied.document.object_properties["ability.projectile"],
+        "homing:1500:12000"
+    );
+    assert_eq!(
+        applied.document.object_properties["ability.effect.slow"],
+        "700:120"
+    );
+    assert!(
+        applied.document.object_properties["ability.effect.damage"].ends_with(":frost")
+    );
+
+    let lowered = applied.outcome.lowered.as_ref().unwrap();
+    let document =
+        verify_lowered_ability_toml(&lowered.canonical_toml, &lowered.fingerprint).unwrap();
+    assert_eq!(document.schema_version, LOWERED_ABILITY_SCHEMA_V2);
+    assert_eq!(document.ability.id, "ability.dawnward.frost_bolt");
+    let behavior = document.ability.behavior.as_ref().unwrap();
+    assert!(matches!(
+        &behavior.projectile,
+        AbilityProjectileBehavior::Homing {
+            speed_milli_units_per_tick: 1_500,
+            turn_milli_degrees_per_tick: 12_000,
+        }
+    ));
+    assert!(behavior.effects.iter().any(|effect| matches!(
+        effect,
+        LoweredAbilityEffect::Damage {
+            amount,
+            damage_type,
+        } if *amount == document.ability.damage && damage_type == "frost"
+    )));
+    assert!(behavior.effects.contains(&LoweredAbilityEffect::Slow {
+        speed_multiplier_milli: 700,
+        duration_ticks: 120,
+    }));
+
+    let before_rejection = read_mcp_object_document(&document_path)
+        .unwrap()
+        .document_fingerprint;
+    let ward_error = apply_ai_assist_ability_draft(
+        &panel,
+        AiAssistApplyArgs {
+            document_path: document_path.clone(),
+            ledger_path: root.join("frost-bolt-injected-ledger-aster"),
+            ledger_id: "issue729-frost-bolt-injected".to_string(),
+            request: AiAssistAbilityDraftRequest {
+                prompt: format!("{} unknown effect", frost_bolt_prompt()),
+                ..frost_bolt_request("issue729-frost-bolt-injected")
+            },
+            initial_document: None,
+        },
+        &context,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(ward_error.contains("abilitycheck"));
+    assert_eq!(
+        before_rejection,
+        read_mcp_object_document(&document_path)
+            .unwrap()
+            .document_fingerprint
+    );
+
+    let mut tampered = applied.outcome.clone();
+    let tampered_lowered = tampered.lowered.as_mut().unwrap();
+    let original_toml = tampered_lowered.canonical_toml.clone();
+    tampered_lowered.canonical_toml = original_toml.replace(
+        "speed_multiplier_milli = 700",
+        "speed_multiplier_milli = 1000",
+    );
+    assert_ne!(tampered_lowered.canonical_toml, original_toml);
+    let abilitycheck_error = super::schema_forms_ai::abilitycheck(&tampered)
+        .unwrap_err()
+        .to_string();
+    assert!(abilitycheck_error.contains("slow multiplier"));
+}
+
 fn descriptor() -> Result<SchemaFormDescriptor, EngineError> {
     reflect_source_form(SourceFormSchema {
         schema_id: "litd.data.hero_xp_curve.issue742".to_string(),
@@ -244,6 +356,19 @@ fn happy_request(request_id: &str) -> AiAssistAbilityDraftRequest {
         seed: 424242,
         requested_by: "litd-editor-issue742-test".to_string(),
     }
+}
+
+fn frost_bolt_request(request_id: &str) -> AiAssistAbilityDraftRequest {
+    AiAssistAbilityDraftRequest {
+        request_id: request_id.to_string(),
+        prompt: frost_bolt_prompt().to_string(),
+        seed: 729_729,
+        requested_by: "litd-editor-issue729-test".to_string(),
+    }
+}
+
+fn frost_bolt_prompt() -> &'static str {
+    "Create a Dawnward frost bolt homing projectile that deals frost damage and applies slow in Rime."
 }
 
 fn reset_root(root: &Path) {

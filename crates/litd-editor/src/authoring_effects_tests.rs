@@ -62,14 +62,17 @@ fn v2_document() -> LoweredAbilityDocument {
     let mut document =
         verify_lowered_ability_toml(&v1.canonical_toml, &v1.fingerprint).expect("v1 document");
     document.schema_version = LOWERED_ABILITY_SCHEMA_V2;
-    document.ability.behavior = Some(valid_behavior());
+    document.ability.behavior = Some(valid_behavior(
+        document.ability.damage,
+        &document.ability.damage_type,
+    ));
     document.lowering_fingerprint.clear();
     document.lowering_fingerprint =
         authoring_lowering::lowered_document_fingerprint(&document).expect("v2 fingerprint");
     document
 }
 
-fn valid_behavior() -> LoweredAbilityBehavior {
+fn valid_behavior(amount: u32, damage_type: &str) -> LoweredAbilityBehavior {
     LoweredAbilityBehavior {
         projectile: AbilityProjectileBehavior::Homing {
             speed_milli_units_per_tick: 1_250,
@@ -77,8 +80,8 @@ fn valid_behavior() -> LoweredAbilityBehavior {
         },
         effects: vec![
             LoweredAbilityEffect::Damage {
-                amount: 42,
-                damage_type: "frost".to_string(),
+                amount,
+                damage_type: damage_type.to_string(),
             },
             LoweredAbilityEffect::Slow {
                 speed_multiplier_milli: 650,

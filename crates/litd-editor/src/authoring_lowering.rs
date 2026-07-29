@@ -3,8 +3,9 @@ use litd_engine::EngineError;
 use super::{
     AssayBalanceProfile, GeneratedAbilityProposal, GroundedAbilityRequest, GroundingReport,
     LOWERED_ABILITY_SCHEMA_V1, LOWERED_ABILITY_SCHEMA_V2, LoweredAbility, LoweredAbilityDocument,
-    LoweredBalance, LoweredProvenance, LoweredTomlArtifact, LoweredWard, WardPolicy, WorldCorpus,
-    authoring_effects::validate_lowered_ability_behavior, invalid_authoring,
+    LoweredAbilityEffect, LoweredBalance, LoweredProvenance, LoweredTomlArtifact, LoweredWard,
+    WardPolicy, WorldCorpus, authoring_effects::validate_lowered_ability_behavior,
+    invalid_authoring,
 };
 
 pub(super) fn lower_ability_to_toml(
@@ -15,8 +16,13 @@ pub(super) fn lower_ability_to_toml(
     grounding: &GroundingReport,
     proposal: &GeneratedAbilityProposal,
 ) -> Result<LoweredTomlArtifact, EngineError> {
+    let schema_version = if proposal.behavior.is_some() {
+        LOWERED_ABILITY_SCHEMA_V2
+    } else {
+        LOWERED_ABILITY_SCHEMA_V1
+    };
     let mut document = LoweredAbilityDocument {
-        schema_version: LOWERED_ABILITY_SCHEMA_V1,
+        schema_version,
         lowering_fingerprint: String::new(),
         ability: LoweredAbility {
             id: proposal.ability_id.clone(),
@@ -30,7 +36,7 @@ pub(super) fn lower_ability_to_toml(
             mana_cost: proposal.mana_cost,
             tags: proposal.tags.clone(),
             summary: proposal.summary.clone(),
-            behavior: None,
+            behavior: proposal.behavior.clone(),
         },
         balance: LoweredBalance {
             assay_id: assay.assay_id.clone(),
@@ -55,7 +61,7 @@ pub(super) fn lower_ability_to_toml(
             source_refs: grounding.source_refs.clone(),
             matched_terms: grounding.matched_terms.clone(),
             seed: request.seed,
-            lowering_version: "litd-editor.authoring.v1".to_string(),
+            lowering_version: format!("litd-editor.authoring.v{schema_version}"),
         },
     };
     document.lowering_fingerprint = lowered_document_fingerprint(&document)?;
@@ -110,6 +116,7 @@ fn validate_lowered_document(document: &LoweredAbilityDocument) -> Result<(), En
         }
         (LOWERED_ABILITY_SCHEMA_V2, Some(behavior)) => {
             validate_lowered_ability_behavior(behavior)?;
+            validate_effect_matches_ability(document, behavior)?;
         }
         (LOWERED_ABILITY_SCHEMA_V2, None) => {
             return invalid_authoring(
@@ -152,6 +159,32 @@ fn validate_lowered_document(document: &LoweredAbilityDocument) -> Result<(), En
         return invalid_authoring(
             "toml.balance",
             "ability stats violate lowered balance bounds",
+        );
+    }
+    Ok(())
+}
+
+fn validate_effect_matches_ability(
+    document: &LoweredAbilityDocument,
+    behavior: &super::LoweredAbilityBehavior,
+) -> Result<(), EngineError> {
+    let damage = behavior.effects.iter().find_map(|effect| match effect {
+        LoweredAbilityEffect::Damage {
+            amount,
+            damage_type,
+        } => Some((*amount, damage_type)),
+        LoweredAbilityEffect::Slow { .. } => None,
+    });
+    let Some((amount, damage_type)) = damage else {
+        return invalid_authoring(
+            "toml.behavior.effects.damage",
+            "typed ability behavior must include the top-level damage effect",
+        );
+    };
+    if amount != document.ability.damage || damage_type != &document.ability.damage_type {
+        return invalid_authoring(
+            "toml.behavior.effects.damage",
+            "typed damage effect must match top-level ability damage and damage type",
         );
     }
     Ok(())

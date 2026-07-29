@@ -25,7 +25,7 @@ mod schema_forms_values;
 pub use schema_forms_ai::{
     AiAssistAbilityApplyReadback, AiAssistAbilityDraftRequest, AiAssistApplyArgs,
     AiAssistAuthoringContext, AiAssistConnection, AiAssistPanel, apply_ai_assist_ability_draft,
-    build_ai_assist_panel, issue742_authoring_context,
+    build_ai_assist_panel, issue729_authoring_context, issue742_authoring_context,
 };
 use schema_forms_values::{gameplay_row, validate_form_edit};
 

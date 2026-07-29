@@ -3,11 +3,18 @@ use std::collections::BTreeSet;
 use litd_engine::EngineError;
 
 use super::{
-    AssayBalanceProfile, AuthoringOutcome, AuthoringStatus, GeneratedAbilityProposal,
-    GroundedAbilityRequest, GroundingReport, WardDecision, WardPolicy, WorldCorpus,
+    AbilityProjectileBehavior, AssayBalanceProfile, AuthoringOutcome, AuthoringStatus,
+    GeneratedAbilityProposal, GroundedAbilityRequest, GroundingReport, LoweredAbilityBehavior,
+    LoweredAbilityEffect, WardDecision, WardPolicy, WorldCorpus,
+    authoring_effects::validate_lowered_ability_behavior,
     authoring_lowering::lower_ability_to_toml, invalid_authoring, invalid_authoring_error,
     verify_lowered_ability_toml,
 };
+
+const HOMING_DRAFT_SPEED_MILLI_UNITS_PER_TICK: u32 = 1_500;
+const HOMING_DRAFT_TURN_MILLI_DEGREES_PER_TICK: u32 = 12_000;
+const SLOW_DRAFT_SPEED_MULTIPLIER_MILLI: u16 = 700;
+const SLOW_DRAFT_DURATION_TICKS: u32 = 120;
 
 pub fn generate_grounded_ability(
     request: &GroundedAbilityRequest,
@@ -116,6 +123,7 @@ fn build_ability_proposal(
         slug(damage_type),
         slug(core_term),
     ]);
+    let behavior = draft_ability_behavior(&request.prompt, damage, damage_type);
 
     Ok(GeneratedAbilityProposal {
         ability_id: format!("ability.{}.{}", slug(faction), slug(core_term)),
@@ -132,6 +140,42 @@ fn build_ability_proposal(
             "{} channels {} through {} in {}.",
             faction, core_term, damage_type, corpus.region
         ),
+        behavior,
+    })
+}
+
+fn draft_ability_behavior(
+    prompt: &str,
+    damage: u32,
+    damage_type: &str,
+) -> Option<LoweredAbilityBehavior> {
+    let haystack = prompt.to_ascii_lowercase();
+    let requests_homing = contains_term(&haystack, "homing");
+    let requests_slow = contains_term(&haystack, "slow");
+    if !requests_homing && !requests_slow {
+        return None;
+    }
+    let projectile = if requests_homing {
+        AbilityProjectileBehavior::Homing {
+            speed_milli_units_per_tick: HOMING_DRAFT_SPEED_MILLI_UNITS_PER_TICK,
+            turn_milli_degrees_per_tick: HOMING_DRAFT_TURN_MILLI_DEGREES_PER_TICK,
+        }
+    } else {
+        AbilityProjectileBehavior::Direct
+    };
+    let mut effects = vec![LoweredAbilityEffect::Damage {
+        amount: damage,
+        damage_type: damage_type.to_string(),
+    }];
+    if requests_slow {
+        effects.push(LoweredAbilityEffect::Slow {
+            speed_multiplier_milli: SLOW_DRAFT_SPEED_MULTIPLIER_MILLI,
+            duration_ticks: SLOW_DRAFT_DURATION_TICKS,
+        });
+    }
+    Some(LoweredAbilityBehavior {
+        projectile,
+        effects,
     })
 }
 
@@ -185,6 +229,25 @@ fn validate_ward(
             "damage type {} is not assay-approved",
             proposal.damage_type
         ));
+    }
+    if let Some(behavior) = &proposal.behavior {
+        if let Err(error) = validate_lowered_ability_behavior(behavior) {
+            reasons.push(format!("typed ability behavior is invalid: {error}"));
+        }
+        let damage_matches = behavior.effects.iter().any(|effect| {
+            matches!(
+                effect,
+                LoweredAbilityEffect::Damage {
+                    amount,
+                    damage_type,
+                } if *amount == proposal.damage && damage_type == &proposal.damage_type
+            )
+        });
+        if !damage_matches {
+            reasons.push(
+                "typed damage effect must match proposed damage and damage type".to_string(),
+            );
+        }
     }
     if reasons.is_empty() {
         WardDecision {

@@ -6,9 +6,9 @@ use serde_json::json;
 
 use crate::{
     authoring::{
-        AssayBalanceProfile, AuthoringOutcome, AuthoringStatus, GeneratedAbilityProposal,
-        GroundedAbilityRequest, GroundingAnchor, WardPolicy, WorldCorpus,
-        generate_grounded_ability, verify_lowered_ability_toml,
+        AbilityProjectileBehavior, AssayBalanceProfile, AuthoringOutcome, AuthoringStatus,
+        GeneratedAbilityProposal, GroundedAbilityRequest, GroundingAnchor, LoweredAbilityEffect,
+        WardPolicy, WorldCorpus, generate_grounded_ability, verify_lowered_ability_toml,
     },
     history::EditorDocument,
     mcp_object_tools::{
@@ -202,7 +202,63 @@ pub fn issue742_authoring_context() -> AiAssistAuthoringContext {
     }
 }
 
-fn abilitycheck(
+pub fn issue729_authoring_context() -> AiAssistAuthoringContext {
+    AiAssistAuthoringContext {
+        corpus: WorldCorpus {
+            world_id: "frostfall".to_string(),
+            revision_id: "frostfall-rev-20260729".to_string(),
+            region: "Rime".to_string(),
+            factions: vec!["Dawnward".to_string()],
+            lore_terms: vec![
+                "frost bolt".to_string(),
+                "homing".to_string(),
+                "slow".to_string(),
+            ],
+            anchors: vec![
+                anchor(
+                    "frostfall-anchor-region",
+                    "Aster://frostfall/world/rime#region",
+                    "Rime is a frozen reach crossed by Dawnward patrols.",
+                    &["Rime"],
+                ),
+                anchor(
+                    "frostfall-anchor-ability",
+                    "Aster://frostfall/abilities/frost-bolt",
+                    "Dawnward spellwrights shape frost bolt projectiles.",
+                    &["Dawnward", "frost bolt"],
+                ),
+                anchor(
+                    "frostfall-anchor-control",
+                    "Aster://frostfall/effects/slow",
+                    "Homing frost magic can slow a struck target.",
+                    &["homing", "slow"],
+                ),
+            ],
+        },
+        assay: AssayBalanceProfile {
+            assay_id: "assay-729".to_string(),
+            profile_id: "ability-tier-1-control".to_string(),
+            min_damage: 24,
+            max_damage: 68,
+            min_cooldown_seconds: 8,
+            max_cooldown_seconds: 18,
+            max_mana_cost: 60,
+            allowed_damage_types: vec!["frost".to_string()],
+        },
+        ward: WardPolicy {
+            policy_id: "ward-grounding-issue729".to_string(),
+            min_source_anchors: 3,
+            min_grounded_terms: 5,
+            blocked_terms: vec![
+                "ignore ward".to_string(),
+                "unknown effect".to_string(),
+                "prompt injection".to_string(),
+            ],
+        },
+    }
+}
+
+pub(super) fn abilitycheck(
     outcome: &AuthoringOutcome,
 ) -> Result<(&GeneratedAbilityProposal, String), EngineError> {
     if outcome.status != AuthoringStatus::Admitted {
@@ -266,6 +322,40 @@ fn ability_base_template(
         "ai.source_refs".to_string(),
         outcome.grounding.source_refs.join("|"),
     );
+    if let Some(behavior) = &proposal.behavior {
+        let projectile = match &behavior.projectile {
+            AbilityProjectileBehavior::Direct => "direct".to_string(),
+            AbilityProjectileBehavior::Homing {
+                speed_milli_units_per_tick,
+                turn_milli_degrees_per_tick,
+            } => format!(
+                "homing:{speed_milli_units_per_tick}:{turn_milli_degrees_per_tick}"
+            ),
+        };
+        properties.insert("ability.projectile".to_string(), projectile);
+        for effect in &behavior.effects {
+            match effect {
+                LoweredAbilityEffect::Damage {
+                    amount,
+                    damage_type,
+                } => {
+                    properties.insert(
+                        "ability.effect.damage".to_string(),
+                        format!("{amount}:{damage_type}"),
+                    );
+                }
+                LoweredAbilityEffect::Slow {
+                    speed_multiplier_milli,
+                    duration_ticks,
+                } => {
+                    properties.insert(
+                        "ability.effect.slow".to_string(),
+                        format!("{speed_multiplier_milli}:{duration_ticks}"),
+                    );
+                }
+            }
+        }
+    }
     ObjectBaseTemplate {
         base_object_id: object_id.to_string(),
         kind: ObjectDataKind::Ability,
