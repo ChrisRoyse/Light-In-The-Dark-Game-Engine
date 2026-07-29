@@ -435,6 +435,29 @@ impl MatchRuntimeSession {
                     cell_z: *cell_z,
                 });
             }
+            TriggerAction::OrderUnitAbilityNoTarget {
+                unit,
+                ability,
+                queued,
+            } => {
+                let owner = self
+                    .field_unit(*unit)
+                    .map(|unit| unit.owner)
+                    .ok_or_else(|| GameRuntimeError::Invalid {
+                        field: "session.trigger.order_unit_ability_no_target".to_string(),
+                        reason: format!("unit {unit} is not a live field unit"),
+                    })?;
+                let owner = u8::try_from(owner).map_err(|_| GameRuntimeError::Invalid {
+                    field: "session.trigger.order_unit_ability_no_target".to_string(),
+                    reason: format!("unit {unit} owner {owner} exceeds player id range"),
+                })?;
+                plan.push(SessionOrder::IssueAbilityNoTarget {
+                    player: owner,
+                    units: vec![*unit],
+                    ability: *ability,
+                    queued: *queued,
+                });
+            }
             TriggerAction::SetVariable { name, value } => {
                 state.set_variable(name, value)?;
             }
@@ -463,3 +486,7 @@ mod session_trigger_resource_tests;
 #[cfg(test)]
 #[path = "session_trigger_alliance_tests.rs"]
 mod session_trigger_alliance_tests;
+
+#[cfg(test)]
+#[path = "session_trigger_ability_tests.rs"]
+mod session_trigger_ability_tests;

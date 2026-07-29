@@ -32,6 +32,12 @@ pub enum TriggerAction {
     MoveUnit { unit: u32, cell_x: i32, cell_z: i32 },
     /// Issue a point-target move order (`SessionOrder::IssueMove`).
     OrderUnitMove { unit: u32, cell_x: i32, cell_z: i32 },
+    /// Issue one no-target ability order through the unit's live owner.
+    OrderUnitAbilityNoTarget {
+        unit: u32,
+        ability: u16,
+        queued: bool,
+    },
     /// Assign a typed value to a declared variable (type-checked at lowering).
     SetVariable { name: String, value: TriggerValue },
     /// Fire a victory custom-condition trigger (#838 `VictoryCondition::CustomTrigger`).
@@ -185,6 +191,29 @@ pub(super) fn validate_action_against_blueprint(
             {
                 return Err(error(format!(
                     "order_unit targets unit {unit} with no point-move ability"
+                )));
+            }
+        }
+        TriggerAction::OrderUnitAbilityNoTarget { unit, ability, .. } => {
+            let authored = require(*unit, "order_unit_ability_no_target action")?;
+            if authored.is_structure {
+                return Err(error(format!(
+                    "order_unit_ability_no_target targets structure {unit}"
+                )));
+            }
+            let capability = authored
+                .capabilities
+                .iter()
+                .find(|capability| capability.ability == *ability)
+                .ok_or_else(|| {
+                    error(format!(
+                        "order_unit_ability_no_target targets unit {unit} without ability {ability}"
+                    ))
+                })?;
+            if capability.target_kind != OrderTargetKind::None {
+                return Err(error(format!(
+                    "order_unit_ability_no_target ability {ability} on unit {unit} requires target kind {:?}",
+                    capability.target_kind
                 )));
             }
         }

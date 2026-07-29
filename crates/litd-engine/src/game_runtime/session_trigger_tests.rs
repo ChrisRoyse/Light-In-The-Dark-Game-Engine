@@ -72,10 +72,16 @@ pub(super) fn manifest_with(triggers: Option<LoweredTriggerGraph>) -> RuntimeDat
             unit,
             owner,
             is_structure: false,
-            capabilities: vec![UnitCapability {
-                ability: 1,
-                target_kind: OrderTargetKind::Point,
-            }],
+            capabilities: vec![
+                UnitCapability {
+                    ability: 1,
+                    target_kind: OrderTargetKind::Point,
+                },
+                UnitCapability {
+                    ability: 2,
+                    target_kind: OrderTargetKind::None,
+                },
+            ],
         });
     }
     let lowered_match = blueprint.lower().expect("lower match");

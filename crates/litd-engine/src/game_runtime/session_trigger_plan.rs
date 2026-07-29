@@ -189,6 +189,7 @@ impl MatchRuntimeSession {
             TriggerAction::KillUnit { .. }
             | TriggerAction::MoveUnit { .. }
             | TriggerAction::OrderUnitMove { .. }
+            | TriggerAction::OrderUnitAbilityNoTarget { .. }
             | TriggerAction::SetVariable { .. }
             | TriggerAction::FireTrigger { .. } => return Ok(false),
         }
