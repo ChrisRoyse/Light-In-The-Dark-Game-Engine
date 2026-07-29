@@ -19,6 +19,7 @@ $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "WindowsPlatformContract.ps1")
 . (Join-Path $PSScriptRoot "CalyxCanonicalPaths.ps1")
 . (Join-Path $PSScriptRoot "WindowsPackageContract.ps1")
+. (Join-Path $PSScriptRoot "WindowsSigningContract.ps1")
 Assert-LitdWindowsPlatform
 
 $runtimeFontNoticeRelativePath = "licenses/Ubuntu-Font-License-1.0.txt"
@@ -331,23 +332,6 @@ function New-ReproducibleZip {
     }
 }
 
-function Invoke-Sign {
-    param(
-        [string]$Artifact,
-        [string]$SignToolPath,
-        [string]$CertificateThumbprint,
-        [string]$TimestampUrl
-    )
-    if ([string]::IsNullOrWhiteSpace($SignToolPath) -or [string]::IsNullOrWhiteSpace($CertificateThumbprint)) {
-        return $false
-    }
-    Invoke-Checked -FilePath $SignToolPath -WorkingDirectory (Split-Path $Artifact) -Arguments @(
-        "sign", "/fd", "SHA256", "/sha1", $CertificateThumbprint,
-        "/tr", $TimestampUrl, "/td", "SHA256", $Artifact
-    )
-    return $true
-}
-
 function Invoke-Wix {
     param(
         [string]$RepoRoot,
@@ -378,6 +362,10 @@ $msiReadbackPath = Join-Path $outputRootPath "msi-readback.json"
 $targetDir = Get-TargetDir -RepoRoot $repoRoot -Configuration $Configuration
 $packageVersionContract = ConvertTo-LitdWindowsPackageVersion -Value $PackageVersion
 $packageVersion = $packageVersionContract.text
+$signingConfiguration = Get-LitdWindowsSigningConfiguration `
+    -SignToolPath $SignToolPath `
+    -CertificateThumbprint $CertificateThumbprint `
+    -TimestampUrl $TimestampUrl
 $ortDylib = Resolve-OrtDylibInput -Path $OrtDylibPath
 $runtimeFontNotice = Resolve-RuntimeFontNoticeInput -RepoRoot $repoRoot -Path $RuntimeFontNoticePath
 
@@ -388,18 +376,31 @@ if (-not $SkipBuild) {
 New-CleanDirectory -Path $stageRoot
 Copy-Payload -RepoRoot $repoRoot -TargetDir $targetDir -StageRoot $stageRoot -OrtDylibPath $ortDylib -RuntimeFontNoticePath $runtimeFontNotice
 Assert-EditorGuiSubsystem -StageRoot $stageRoot
+$binarySigning = @(
+    Invoke-LitdWindowsAuthenticodeSigning -Configuration $signingConfiguration `
+        -Artifact (Join-Path $stageRoot "app/litd-editor.exe") -Label "editor"
+    Invoke-LitdWindowsAuthenticodeSigning -Configuration $signingConfiguration `
+        -Artifact (Join-Path $stageRoot "app/litd-game.exe") -Label "game"
+)
 Write-PackageManifest -RepoRoot $repoRoot -StageRoot $stageRoot -ManifestPath $manifestPath -Configuration $Configuration -PackageVersion $packageVersion -SourceDateEpoch $SourceDateEpoch
 New-ReproducibleZip -StageRoot $stageRoot -ZipPath $zipPath -SourceDateEpoch $SourceDateEpoch
-$zipSigned = Invoke-Sign -Artifact $zipPath -SignToolPath $SignToolPath -CertificateThumbprint $CertificateThumbprint -TimestampUrl $TimestampUrl
+$zipSigning = Test-LitdWindowsPortableZipSigningCoverage `
+    -ZipPath $zipPath `
+    -StageRoot $stageRoot `
+    -BinarySigningRows $binarySigning `
+    -SigningEnabled $signingConfiguration.enabled
 $gitCommit = (git -C $repoRoot rev-parse HEAD).Trim()
 
 $installerBuilt = $false
-$installerSigned = $false
+$installerSigning = $null
 $msiReadback = $null
 if ($BuildInstaller -and -not $NoInstaller) {
     Invoke-Wix -RepoRoot $repoRoot -StageRoot $stageRoot -MsiPath $msiPath -WixPath $WixPath -PackageVersion $packageVersion
     $installerBuilt = $true
-    $installerSigned = Invoke-Sign -Artifact $msiPath -SignToolPath $SignToolPath -CertificateThumbprint $CertificateThumbprint -TimestampUrl $TimestampUrl
+    $installerSigning = Invoke-LitdWindowsAuthenticodeSigning `
+        -Configuration $signingConfiguration `
+        -Artifact $msiPath `
+        -Label "installer"
     $msiReadback = & (Join-Path $PSScriptRoot "verify-windows-msi.ps1") `
         -MsiPath $msiPath `
         -StageRoot $stageRoot `
@@ -443,8 +444,29 @@ $readback = [ordered]@{
     installer_template = "packaging/windows/litd.wxs"
     installer_built = $installerBuilt
     installer_readback = $msiReadback
-    zip_signed = $zipSigned
-    installer_signed = $installerSigned
+    signing = [ordered]@{
+        schema = "litd.windows.signing.v1"
+        enabled = $signingConfiguration.enabled
+        mode = $signingConfiguration.mode
+        sign_tool = if ($signingConfiguration.enabled) {
+            [IO.Path]::GetFileName($signingConfiguration.sign_tool_path)
+        } else {
+            $null
+        }
+        certificate_thumbprint = if ($signingConfiguration.enabled) {
+            $signingConfiguration.certificate_thumbprint
+        } else {
+            $null
+        }
+        timestamp_url = if ($signingConfiguration.enabled) {
+            $signingConfiguration.timestamp_url
+        } else {
+            $null
+        }
+        binaries = $binarySigning
+        portable_zip = $zipSigning
+        installer = $installerSigning
+    }
     code_sign_ready = $true
     macos_linux_status = "parked"
 }

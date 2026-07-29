@@ -93,12 +93,35 @@ controllers, and Vulkan-loader presence in
 `litd.windows.portable-launch.v1`, then closes or kills only processes it
 started. This is launch evidence, not a substitute for manual visual FSV.
 
-Code signing is optional but wired in:
+Code signing is optional, explicit, and fail-loud:
 
 ```powershell
 .\scripts\package-windows.ps1 -BuildInstaller `
   -SignToolPath "C:\Program Files (x86)\Windows Kits\10\bin\x64\signtool.exe" `
   -CertificateThumbprint "<sha1-thumbprint>"
+```
+
+`-SignToolPath` and `-CertificateThumbprint` must be provided together. When
+both are omitted, the readback records explicit `unsigned` status. When both
+are present, packaging signs the staged editor and game before writing the
+manifest, ZIP, or MSI; each signature must then pass
+`signtool verify /pa /all /v`. After WiX construction, the final MSI is signed
+and verified the same way before its database and cabinet are inspected. A
+missing tool, malformed 40-hex thumbprint, invalid timestamp URL, signing
+failure, verification failure, or partially supplied configuration stops
+packaging with a stable `LITD_WINDOWS_SIGNING_*` error.
+
+ZIP does not carry an Authenticode signature and is never reported as signed.
+Packaging instead proves that its editor/game entries are byte-identical to
+the staged binaries whose Authenticode status was just established. The final
+ZIP byte count and SHA-256 are then bound by `release-manifest.json`. This
+distinction is recorded in the `litd.windows.signing.v1` readback.
+
+Exercise the configuration, exact SignTool arguments, unsigned readback, ZIP
+binary identity, and fail-loud edges without a certificate or signing call:
+
+```powershell
+.\scripts\test-windows-signing-contract.ps1
 ```
 
 The script stages `litd-editor.exe`, `litd-game.exe`, `README.md`, `Cargo.lock`,
