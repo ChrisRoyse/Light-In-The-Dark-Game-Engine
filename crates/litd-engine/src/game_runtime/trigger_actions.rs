@@ -51,6 +51,8 @@ pub enum TriggerAction {
     },
     /// Add an authored unit to one player's persistent deterministic group.
     AddUnitToGroup { player: u8, unit: u32 },
+    /// Replace one player's deterministic selection with authored units.
+    SelectUnits { player: u8, units: Vec<u32> },
     /// Assign a typed value to a declared variable (type-checked at lowering).
     SetVariable { name: String, value: TriggerValue },
     /// Fire a victory custom-condition trigger (#838 `VictoryCondition::CustomTrigger`).
@@ -277,6 +279,16 @@ pub(super) fn validate_action_against_blueprint(
                 return Err(error(format!(
                     "add_unit_to_group player {player} is absent from the match roster"
                 )));
+            }
+        }
+        TriggerAction::SelectUnits { player, units } => {
+            if !blueprint.slots.iter().any(|slot| slot.id == *player) {
+                return Err(error(format!(
+                    "select_units player {player} is absent from the match roster"
+                )));
+            }
+            for unit in units {
+                require(*unit, "select_units action")?;
             }
         }
         TriggerAction::SetAlliance { from, to, .. } => {

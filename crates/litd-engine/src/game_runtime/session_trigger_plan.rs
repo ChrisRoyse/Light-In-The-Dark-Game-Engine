@@ -123,6 +123,12 @@ impl MatchRuntimeSession {
                     unit: *unit,
                 });
             }
+            TriggerAction::SelectUnits { player, units } => {
+                plan.push(SessionOrder::SelectUnits {
+                    player: *player,
+                    units: units.clone(),
+                });
+            }
             TriggerAction::SetTimeOfDay { tick_in_day } => {
                 plan.push(SessionOrder::SetTimeOfDay {
                     tick_in_day: *tick_in_day,

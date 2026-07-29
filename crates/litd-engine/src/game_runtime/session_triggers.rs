@@ -443,6 +443,10 @@ mod session_trigger_damage_tests;
 mod session_trigger_group_tests;
 
 #[cfg(test)]
+#[path = "session_trigger_selection_tests.rs"]
+mod session_trigger_selection_tests;
+
+#[cfg(test)]
 #[path = "session_trigger_dialog_tests.rs"]
 mod session_trigger_dialog_tests;
 
