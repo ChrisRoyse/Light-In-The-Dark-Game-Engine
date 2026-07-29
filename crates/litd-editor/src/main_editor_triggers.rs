@@ -227,11 +227,7 @@ fn action_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, graph: &Eca
 }
 
 fn apply_action_delete(runtime: &mut EditorShellRuntime, trigger_id: &str, node_id: &str) {
-    match delete_trigger_action(
-        &mut runtime.trigger_editor_project,
-        trigger_id,
-        node_id,
-    ) {
+    match delete_trigger_action(&mut runtime.trigger_editor_project, trigger_id, node_id) {
         Ok(removed) => {
             runtime.mark_trigger_editor_dirty();
             runtime.trigger_editor_last_action = format!("deleted action {}", removed.node_id);
