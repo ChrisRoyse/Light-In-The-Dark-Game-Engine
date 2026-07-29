@@ -9,7 +9,8 @@ param(
     [string]$CertificateThumbprint = "",
     [string]$TimestampUrl = "http://timestamp.digicert.com",
     [string]$SourceDateEpoch = "1704067200",
-    [string]$OrtDylibPath = $env:ORT_DYLIB_PATH
+    [string]$OrtDylibPath = $env:ORT_DYLIB_PATH,
+    [string]$RuntimeFontNoticePath = ""
 )
 
 Set-StrictMode -Version Latest
@@ -17,6 +18,10 @@ $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "WindowsPlatformContract.ps1")
 . (Join-Path $PSScriptRoot "CalyxCanonicalPaths.ps1")
 Assert-LitdWindowsPlatform
+
+$runtimeFontNoticeRelativePath = "licenses/Ubuntu-Font-License-1.0.txt"
+$runtimeFontNoticeExpectedBytes = 4673
+$runtimeFontNoticeExpectedSha256 = "2f0015108d68627bd788d313f529c21ff4da2c2c42a5e1f3883acc83480f9002"
 
 function Get-RepoRoot {
     return (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
@@ -84,15 +89,40 @@ function Resolve-OrtDylibInput {
     return $resolved
 }
 
+function Resolve-RuntimeFontNoticeInput {
+    param(
+        [string]$RepoRoot,
+        [string]$Path
+    )
+    $candidate = if ([string]::IsNullOrWhiteSpace($Path)) {
+        Join-Path $RepoRoot "docs/licenses/Ubuntu-Font-License-1.0.txt"
+    } else {
+        $Path
+    }
+    if (-not (Test-Path -LiteralPath $candidate -PathType Leaf)) {
+        throw "LITD_WINDOWS_PACKAGE_FONT_NOTICE_MISSING: runtime font notice not found at $candidate"
+    }
+    $resolved = (Resolve-Path -LiteralPath $candidate).Path
+    $item = Get-Item -LiteralPath $resolved
+    $sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $resolved).Hash.ToLowerInvariant()
+    if ($item.Length -ne $runtimeFontNoticeExpectedBytes -or $sha256 -ne $runtimeFontNoticeExpectedSha256) {
+        throw "LITD_WINDOWS_PACKAGE_FONT_NOTICE_TAMPERED: expected bytes=$runtimeFontNoticeExpectedBytes sha256=$runtimeFontNoticeExpectedSha256; actual bytes=$($item.Length) sha256=$sha256 path=$resolved"
+    }
+    return $resolved
+}
+
 function Copy-Payload {
     param(
         [string]$RepoRoot,
         [string]$TargetDir,
         [string]$StageRoot,
-        [string]$OrtDylibPath
+        [string]$OrtDylibPath,
+        [string]$RuntimeFontNoticePath
     )
     $appDir = Join-Path $StageRoot "app"
+    $licensesDir = Join-Path $StageRoot "licenses"
     New-Item -ItemType Directory -Force -Path $appDir | Out-Null
+    New-Item -ItemType Directory -Force -Path $licensesDir | Out-Null
     foreach ($binary in @("litd-editor.exe", "litd-game.exe")) {
         $source = Join-Path $TargetDir $binary
         if (-not (Test-Path -LiteralPath $source)) {
@@ -101,8 +131,30 @@ function Copy-Payload {
         Copy-Item -LiteralPath $source -Destination (Join-Path $appDir $binary)
     }
     Copy-Item -LiteralPath $OrtDylibPath -Destination (Join-Path $appDir "onnxruntime.dll")
+    Copy-Item -LiteralPath $RuntimeFontNoticePath -Destination (Join-Path $StageRoot $runtimeFontNoticeRelativePath)
     Copy-Item -LiteralPath (Join-Path $RepoRoot "README.md") -Destination (Join-Path $StageRoot "README.md")
     Copy-Item -LiteralPath (Join-Path $RepoRoot "Cargo.lock") -Destination (Join-Path $StageRoot "Cargo.lock")
+}
+
+function Get-RuntimeFontNoticeRow {
+    param([string]$StageRoot)
+    $path = Join-Path $StageRoot $runtimeFontNoticeRelativePath
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        throw "LITD_WINDOWS_PACKAGE_FONT_NOTICE_MISSING: staged runtime font notice not found at $path"
+    }
+    $item = Get-Item -LiteralPath $path
+    $sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToLowerInvariant()
+    if ($item.Length -ne $runtimeFontNoticeExpectedBytes -or $sha256 -ne $runtimeFontNoticeExpectedSha256) {
+        throw "LITD_WINDOWS_PACKAGE_FONT_NOTICE_TAMPERED: staged notice expected bytes=$runtimeFontNoticeExpectedBytes sha256=$runtimeFontNoticeExpectedSha256; actual bytes=$($item.Length) sha256=$sha256 path=$path"
+    }
+    [ordered]@{
+        dependency = "epaint_default_fonts"
+        dependency_version = "0.33.3"
+        license = "Ubuntu-font-1.0"
+        path = $runtimeFontNoticeRelativePath
+        bytes = $item.Length
+        sha256 = $sha256
+    }
 }
 
 function Get-OrtDependencyRow {
@@ -207,7 +259,7 @@ function Write-PackageManifest {
     )
     $gitCommit = (git -C $RepoRoot rev-parse HEAD).Trim()
     $manifest = [ordered]@{
-        schema_version = 1
+        schema_version = 2
         package_name = "Light in the Dark"
         target_os = "windows"
         target_arch = "x64"
@@ -218,6 +270,9 @@ function Write-PackageManifest {
         binary_subsystems = @(Get-BinarySubsystemRows -StageRoot $StageRoot)
         runtime_dependencies = @(
             Get-OrtDependencyRow -StageRoot $StageRoot
+        )
+        licenses = @(
+            Get-RuntimeFontNoticeRow -StageRoot $StageRoot
         )
         runtime_environment = [ordered]@{
             ORT_DYLIB_PATH = "app/onnxruntime.dll"
@@ -312,13 +367,14 @@ $zipPath = Join-Path $outputRootPath "litd-windows-x64.zip"
 $msiPath = Join-Path $outputRootPath "litd-windows-x64.msi"
 $targetDir = Get-TargetDir -RepoRoot $repoRoot -Configuration $Configuration
 $ortDylib = Resolve-OrtDylibInput -Path $OrtDylibPath
+$runtimeFontNotice = Resolve-RuntimeFontNoticeInput -RepoRoot $repoRoot -Path $RuntimeFontNoticePath
 
 if (-not $SkipBuild) {
     Invoke-Checked -FilePath "cargo" -WorkingDirectory $repoRoot -Arguments (Get-CargoBuildArguments -Configuration $Configuration)
 }
 
 New-CleanDirectory -Path $stageRoot
-Copy-Payload -RepoRoot $repoRoot -TargetDir $targetDir -StageRoot $stageRoot -OrtDylibPath $ortDylib
+Copy-Payload -RepoRoot $repoRoot -TargetDir $targetDir -StageRoot $stageRoot -OrtDylibPath $ortDylib -RuntimeFontNoticePath $runtimeFontNotice
 Assert-EditorGuiSubsystem -StageRoot $stageRoot
 Write-PackageManifest -RepoRoot $repoRoot -StageRoot $stageRoot -ManifestPath $manifestPath -Configuration $Configuration -SourceDateEpoch $SourceDateEpoch
 New-ReproducibleZip -StageRoot $stageRoot -ZipPath $zipPath -SourceDateEpoch $SourceDateEpoch
@@ -346,6 +402,7 @@ $readback = [ordered]@{
     game_present = Test-Path -LiteralPath (Join-Path $stageRoot "app/litd-game.exe")
     binary_subsystems = @(Get-BinarySubsystemRows -StageRoot $stageRoot)
     ort_dependency = (Get-OrtDependencyRow -StageRoot $stageRoot)
+    runtime_font_notice = (Get-RuntimeFontNoticeRow -StageRoot $stageRoot)
     runtime_environment = [ordered]@{
         ORT_DYLIB_PATH = "app/onnxruntime.dll"
         CALYX_ORT_CAPI = "app"

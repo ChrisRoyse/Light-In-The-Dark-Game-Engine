@@ -23,7 +23,13 @@ Code signing is optional but wired in:
   -CertificateThumbprint "<sha1-thumbprint>"
 ```
 
-The script stages `litd-editor.exe`, `litd-game.exe`, `README.md`, `Cargo.lock`, and `package-manifest.json`, then writes `package-readback.json` with package hashes and signing/installer status.
+The script stages `litd-editor.exe`, `litd-game.exe`, `README.md`, `Cargo.lock`,
+`licenses/Ubuntu-Font-License-1.0.txt`, and `package-manifest.json`, then writes
+`package-readback.json` with package hashes, the exact runtime-font notice
+identity, and signing/installer status. The notice must remain 4,673 bytes with
+SHA-256
+`2f0015108d68627bd788d313f529c21ff4da2c2c42a5e1f3883acc83480f9002`;
+packaging fails before producing an artifact when it is absent or changed.
 
 Packaging also requires the canonical Calyx `onnxruntime.dll`. Bootstrap
 `ORT_DYLIB_PATH` with `Set-GameEditorCalyxRuntimeEnv.ps1`, or pass the same

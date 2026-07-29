@@ -15,7 +15,9 @@
 
   <Fragment>
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="InstallFolder" Name="Light in the Dark" />
+      <Directory Id="InstallFolder" Name="Light in the Dark">
+        <Directory Id="LicensesFolder" Name="licenses" />
+      </Directory>
     </StandardDirectory>
   </Fragment>
 
@@ -54,6 +56,12 @@
       </Component>
       <Component>
         <File Id="CargoLock" Source="$(var.SourceDir)\Cargo.lock" KeyPath="yes" />
+      </Component>
+      <Component Directory="LicensesFolder">
+        <File
+          Id="UbuntuFontLicense"
+          Source="$(var.SourceDir)\licenses\Ubuntu-Font-License-1.0.txt"
+          KeyPath="yes" />
       </Component>
     </ComponentGroup>
   </Fragment>
