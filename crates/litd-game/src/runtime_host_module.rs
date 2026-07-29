@@ -14,7 +14,7 @@ use crate::runtime_state::RuntimeCounterState;
 
 #[path = "runtime_host_text.rs"]
 mod runtime_host_text;
-pub(super) use runtime_host_text::RuntimeTextSnapshot;
+pub(crate) use runtime_host_text::RuntimeTextSnapshot;
 
 /// #1852: the save slot a campaign package's flow runner boots into by default.
 const CAMPAIGN_DEFAULT_SAVE_SLOT: u32 = 1;

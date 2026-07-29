@@ -13,10 +13,10 @@ use litd_engine::{
 use super::{RuntimeCounters, runtime_host_error};
 
 #[derive(Debug, Clone, Default, PartialEq)]
-pub(super) struct RuntimeTextSnapshot {
-    pub(super) labels: Vec<WorldLabel>,
-    pub(super) damage_numbers: Vec<DamageNumber>,
-    pub(super) session_tick: u64,
+pub(crate) struct RuntimeTextSnapshot {
+    pub(crate) labels: Vec<WorldLabel>,
+    pub(crate) damage_numbers: Vec<DamageNumber>,
+    pub(crate) session_tick: u64,
 }
 
 impl RuntimeTextSnapshot {
