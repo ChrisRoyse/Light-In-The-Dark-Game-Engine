@@ -17,7 +17,10 @@ pub fn append_default_game_flag_condition(
     let variable_name = project
         .variables
         .values()
-        .find(|variable| variable.value_type == TriggerEditorVariableType::Boolean)
+        .find(|variable| {
+            variable.value_type == TriggerEditorVariableType::Boolean
+                && variable.array_values.is_empty()
+        })
         .map(|variable| variable.name.clone())
         .ok_or_else(|| {
             trigger_editor_error_value(

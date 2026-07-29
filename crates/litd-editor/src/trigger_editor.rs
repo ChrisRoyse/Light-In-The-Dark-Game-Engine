@@ -19,6 +19,8 @@ mod trigger_editor_condition_mutation;
 mod trigger_editor_event_mutation;
 #[path = "trigger_editor_persistence.rs"]
 mod trigger_editor_persistence;
+#[path = "trigger_editor_reference_payload.rs"]
+mod trigger_editor_reference_payload;
 #[path = "trigger_editor_validate.rs"]
 mod trigger_editor_validate;
 #[path = "trigger_editor_variable_definition.rs"]
@@ -41,6 +43,9 @@ pub use trigger_editor_event_mutation::{
 pub use trigger_editor_persistence::{
     TRIGGER_EDITOR_PERSISTENCE_SCHEMA, TriggerEditorReadback, read_trigger_editor_project,
     save_trigger_editor_project,
+};
+pub use trigger_editor_reference_payload::{
+    set_game_flag_condition_variable, set_unit_dies_event_unit,
 };
 use trigger_editor_validate::validate_graph;
 pub use trigger_editor_variable_definition::{
@@ -427,6 +432,9 @@ mod trigger_editor_mutation_tests;
 #[cfg(test)]
 #[path = "trigger_editor_persistence_tests.rs"]
 mod trigger_editor_persistence_tests;
+#[cfg(test)]
+#[path = "trigger_editor_reference_payload_tests.rs"]
+mod trigger_editor_reference_payload_tests;
 #[cfg(test)]
 #[path = "trigger_editor_variable_array_tests.rs"]
 mod trigger_editor_variable_array_tests;

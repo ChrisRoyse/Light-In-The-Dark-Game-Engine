@@ -50,11 +50,40 @@ pub(super) fn validate_graph(
     }
     for condition in &graph.conditions {
         validate_condition_args(&condition.operation, &condition.args)?;
+        validate_condition_refs(project, condition)?;
     }
     for action in &graph.actions {
         validate_action(project, action)?;
     }
     crate::trigger_wasm_authoring::validate_graph_wasm_escape(graph)?;
+    Ok(())
+}
+
+fn validate_condition_refs(
+    project: &TriggerEditorProject,
+    condition: &EcaNode,
+) -> Result<(), EngineError> {
+    if condition.operation != "game_flag_true" {
+        return Ok(());
+    }
+    let flag = required_arg(condition, "flag")?;
+    let variable = project.variables.get(flag).ok_or_else(|| {
+        trigger_editor_error_value("condition.flag", format!("unknown variable {flag}"))
+    })?;
+    if variable.value_type != super::TriggerEditorVariableType::Boolean
+        || !variable.array_values.is_empty()
+    {
+        return trigger_editor_error(
+            "condition.flag",
+            format!("game flag {flag} must be a scalar Boolean variable"),
+        );
+    }
+    if condition.variable_refs.as_slice() != [flag] {
+        return trigger_editor_error(
+            "condition.variable_refs",
+            format!("game flag condition must reference exactly {flag}"),
+        );
+    }
     Ok(())
 }
 

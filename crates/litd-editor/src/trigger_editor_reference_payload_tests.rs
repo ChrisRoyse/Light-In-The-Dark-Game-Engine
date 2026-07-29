@@ -1,0 +1,149 @@
+use super::{
+    TriggerEditorVariable, TriggerEditorVariableType, fire_unit_dies, issue733_sample_project,
+    set_game_flag_condition_variable, set_unit_dies_event_unit,
+};
+
+const TRIGGER_ID: &str = "trg_unit_death_reinforcement";
+const EVENT_ID: &str = "evt_unit_dies";
+const CONDITION_ID: &str = "cond_reinforcements_enabled";
+
+#[test]
+fn unit_dies_target_edit_is_exact_and_executable() {
+    let mut project = issue733_sample_project().expect("sample project");
+    let mut guard = project.initial_units["unit_scout"].clone();
+    guard.unit_id = "unit_guard".to_string();
+    guard.unit_type_id = "unit_guard_type".to_string();
+    project.initial_units.insert(guard.unit_id.clone(), guard);
+    project.validate().expect("second initial unit is valid");
+
+    assert!(
+        set_unit_dies_event_unit(&mut project, TRIGGER_ID, EVENT_ID, "unit_guard")
+            .expect("edit event target")
+    );
+    assert_eq!(project.graphs[0].events[0].args["unit_id"], "unit_guard");
+    assert!(
+        !set_unit_dies_event_unit(&mut project, TRIGGER_ID, EVENT_ID, "unit_guard")
+            .expect("exact edit is a no-op")
+    );
+    assert!(
+        fire_unit_dies(&project, "unit_guard")
+            .expect("new target fires")
+            .fired
+    );
+    assert!(
+        fire_unit_dies(&project, "unit_scout")
+            .expect_err("old target must not fire")
+            .to_string()
+            .contains("event did not match")
+    );
+}
+
+#[test]
+fn unit_dies_target_rejects_invalid_references_without_mutation() {
+    let project = issue733_sample_project().expect("sample project");
+    for (trigger_id, node_id, unit_id, expected) in [
+        (TRIGGER_ID, EVENT_ID, "missing_unit", "unknown initial unit"),
+        (
+            "missing_trigger",
+            EVENT_ID,
+            "unit_scout",
+            "unknown trigger graph",
+        ),
+        (
+            TRIGGER_ID,
+            "missing_event",
+            "unit_scout",
+            "unknown event node",
+        ),
+    ] {
+        let mut candidate = project.clone();
+        let error = set_unit_dies_event_unit(&mut candidate, trigger_id, node_id, unit_id)
+            .expect_err("invalid edit must fail");
+        assert!(error.to_string().contains(expected), "error={error}");
+        assert_eq!(candidate, project);
+    }
+}
+
+#[test]
+fn game_flag_edit_updates_argument_and_variable_refs() {
+    let mut project = issue733_sample_project().expect("sample project");
+    project.variables.insert(
+        "alternate_flag".to_string(),
+        variable(
+            "alternate_flag",
+            TriggerEditorVariableType::Boolean,
+            "false",
+        ),
+    );
+    project.validate().expect("additional flag is valid");
+
+    assert!(
+        set_game_flag_condition_variable(&mut project, TRIGGER_ID, CONDITION_ID, "alternate_flag",)
+            .expect("edit flag target")
+    );
+    let condition = &project.graphs[0].conditions[0];
+    assert_eq!(condition.args["flag"], "alternate_flag");
+    assert_eq!(condition.variable_refs, vec!["alternate_flag"]);
+    assert!(
+        !set_game_flag_condition_variable(
+            &mut project,
+            TRIGGER_ID,
+            CONDITION_ID,
+            "alternate_flag",
+        )
+        .expect("exact edit is a no-op")
+    );
+    let report = fire_unit_dies(&project, "unit_scout").expect("condition evaluates");
+    assert_eq!(report.condition_results, vec![false]);
+    assert!(!report.fired);
+}
+
+#[test]
+fn game_flag_edit_rejects_non_scalar_boolean_targets_without_mutation() {
+    let mut project = issue733_sample_project().expect("sample project");
+    project.variables.insert(
+        "integer_value".to_string(),
+        variable("integer_value", TriggerEditorVariableType::Integer, "1"),
+    );
+    project.variables.insert(
+        "flag_array".to_string(),
+        TriggerEditorVariable {
+            name: "flag_array".to_string(),
+            value_type: TriggerEditorVariableType::Boolean,
+            initial_value: String::new(),
+            array_values: vec!["true".to_string(), "false".to_string()],
+        },
+    );
+    project.validate().expect("candidate variables are valid");
+    let before = project.clone();
+
+    for variable_name in ["missing_flag", "integer_value", "flag_array"] {
+        let error =
+            set_game_flag_condition_variable(&mut project, TRIGGER_ID, CONDITION_ID, variable_name)
+                .expect_err("invalid target must fail");
+        assert!(
+            error
+                .to_string()
+                .contains(if variable_name == "missing_flag" {
+                    "unknown variable"
+                } else {
+                    "scalar Boolean"
+                }),
+            "error={error}"
+        );
+        assert_eq!(project, before);
+    }
+}
+
+fn variable(
+    name: &str,
+    value_type: TriggerEditorVariableType,
+    initial_value: &str,
+) -> TriggerEditorVariable {
+    TriggerEditorVariable {
+        name: name.to_string(),
+        value_type,
+        initial_value: initial_value.to_string(),
+        array_values: Vec::new(),
+    }
+}
