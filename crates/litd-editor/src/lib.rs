@@ -29,6 +29,7 @@ pub mod cinematic_authoring;
 pub mod clipboard;
 pub mod computer_opponents;
 pub mod content_trust;
+pub mod contextual_help;
 pub mod edit_from_play;
 pub mod editor_commands;
 pub mod editor_intelligence_surfaces;
