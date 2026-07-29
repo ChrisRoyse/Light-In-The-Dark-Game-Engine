@@ -15,6 +15,8 @@ use super::*;
 mod action_palette;
 #[path = "main_editor_trigger_conditions.rs"]
 mod condition_editor;
+#[path = "main_editor_trigger_events.rs"]
+mod event_editor;
 
 impl EditorShellRuntime {
     /// Invalidate the memoized trigger-graph RON byte count. Call after ANY mutation of
@@ -66,7 +68,7 @@ impl EditorShellRuntime {
         );
         graph_summary(ui, &graph, compact, &ron_bytes);
         ui.separator();
-        eca_nodes(ui, "Event", &graph.events, GOLD);
+        event_editor::event_nodes(ui, self, &graph);
         condition_editor::condition_nodes(ui, self, &graph);
         action_nodes(ui, self, &graph);
         ui.separator();
@@ -165,35 +167,6 @@ fn graph_summary(
                 .color(ERROR),
         ),
     };
-}
-
-fn eca_nodes(ui: &mut egui::Ui, label: &str, nodes: &[EcaNode], color: egui::Color32) {
-    ui.label(RichText::new(label).size(12.0).strong().color(color));
-    for node in ordered(nodes) {
-        ui.group(|ui| {
-            ui.set_min_width(panel_width(ui).max(120.0));
-            ui.label(
-                RichText::new(format!("{}  /  {}", node.operation, node.node_id))
-                    .size(11.0)
-                    .strong()
-                    .color(TEXT),
-            );
-            let args = node
-                .args
-                .iter()
-                .map(|(key, value)| format!("{key}={value}"))
-                .collect::<Vec<_>>()
-                .join("; ");
-            ui.label(RichText::new(args).size(10.0).color(TEXT_DIM));
-            if !node.variable_refs.is_empty() {
-                ui.label(
-                    RichText::new(format!("refs={}", node.variable_refs.join(",")))
-                        .size(10.0)
-                        .color(GOLD),
-                );
-            }
-        });
-    }
 }
 
 fn action_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, graph: &EcaGraph) {

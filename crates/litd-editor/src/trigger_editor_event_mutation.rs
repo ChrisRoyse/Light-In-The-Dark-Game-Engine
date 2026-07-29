@@ -1,0 +1,91 @@
+use std::collections::BTreeMap;
+
+use litd_engine::EngineError;
+
+use super::{
+    TriggerEditorProject,
+    support::{trigger_editor_error, trigger_editor_error_value},
+};
+use crate::mcp_trigger_tools::EcaNode;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TriggerEventPaletteKind {
+    UnitDies,
+    MapInitialization,
+}
+
+impl TriggerEventPaletteKind {
+    pub fn operation(self) -> &'static str {
+        match self {
+            Self::UnitDies => "unit_dies",
+            Self::MapInitialization => "map_initialization",
+        }
+    }
+}
+
+pub fn replace_default_trigger_event(
+    project: &mut TriggerEditorProject,
+    trigger_id: &str,
+    kind: TriggerEventPaletteKind,
+) -> Result<bool, EngineError> {
+    replace_trigger_event_operation(project, trigger_id, kind.operation())
+}
+
+/// Replace a graph's event list with one deterministic, validated event.
+pub fn replace_trigger_event_operation(
+    project: &mut TriggerEditorProject,
+    trigger_id: &str,
+    operation: &str,
+) -> Result<bool, EngineError> {
+    project.validate()?;
+    let graph_index = project
+        .graphs
+        .iter()
+        .position(|graph| graph.trigger_id == trigger_id)
+        .ok_or_else(|| {
+            trigger_editor_error_value(
+                "replace_event.trigger_id",
+                format!("unknown trigger graph {trigger_id}"),
+            )
+        })?;
+    let event = match operation {
+        "unit_dies" => {
+            let unit_id = project.initial_units.keys().next().cloned().ok_or_else(|| {
+                trigger_editor_error_value(
+                    "replace_event.defaults.unit_id",
+                    "no initial unit is available for Unit dies",
+                )
+            })?;
+            EcaNode {
+                node_id: "evt_unit_dies".to_string(),
+                operation: operation.to_string(),
+                order: 1,
+                args: BTreeMap::from([("unit_id".to_string(), unit_id)]),
+                variable_refs: Vec::new(),
+            }
+        }
+        "map_initialization" => EcaNode {
+            node_id: "evt_map_initialization".to_string(),
+            operation: operation.to_string(),
+            order: 1,
+            args: BTreeMap::new(),
+            variable_refs: Vec::new(),
+        },
+        other => {
+            return trigger_editor_error(
+                "replace_event.operation",
+                format!("unsupported live event operation {other}"),
+            );
+        }
+    };
+    if project.graphs[graph_index].events.as_slice() == [event.clone()] {
+        return Ok(false);
+    }
+    let before = project.clone();
+    project.graphs[graph_index].events = vec![event];
+    if let Err(error) = project.validate() {
+        *project = before;
+        return Err(error);
+    }
+    Ok(true)
+}
