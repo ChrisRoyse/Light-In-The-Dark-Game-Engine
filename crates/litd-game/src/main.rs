@@ -10,6 +10,7 @@ mod lan_protocol;
 mod lan_run;
 mod lan_transport;
 mod replay_viewer;
+mod replay_viewer_input;
 mod runtime_audio;
 mod runtime_host;
 mod runtime_host_module;
@@ -36,7 +37,7 @@ use litd_engine::{
     performance_quality::{GraphicsQualitySettings, GraphicsQualityTier},
 };
 
-use replay_viewer::{ReplaySpeed, ReplayViewer, ReplayViewerSnapshot};
+use replay_viewer::{ReplaySpeed, ReplayViewerConfig, ReplayViewerSnapshot};
 use runtime_host::{RuntimeHostConfig, RuntimeHostFinalReport, run_runtime_host};
 
 // #1532: install the shared counting allocator as the process global allocator so
@@ -65,7 +66,6 @@ fn main() {
     match run_from_env() {
         Ok(RunnerOutcome::Validated(report)) => print_validated_report(&report),
         Ok(RunnerOutcome::Ran(report)) => print_runtime_report(&report),
-        Ok(RunnerOutcome::Replayed(snapshot)) => print_replay_report(&snapshot),
         Err(error) => {
             tracing::error!(
                 error = %error,
@@ -96,35 +96,12 @@ where
     if cli.validate_only {
         return Ok(RunnerOutcome::Validated(Box::new(report)));
     }
-    if let Some(replay_path) = cli.replay_viewer_path {
-        let manifest = readback.runtime.as_ref().ok_or_else(|| {
-            invalid_cli(
-                "replay_viewer",
-                "package has no single-map runtime datasets for replay playback",
-            )
-            .expect_err("invalid CLI always errors")
-        })?;
-        let mut viewer = ReplayViewer::load(manifest, &replay_path).map_err(|error| {
-            invalid_cli("replay_viewer", error.to_string()).expect_err("invalid CLI always errors")
-        })?;
-        viewer.set_speed(cli.replay_speed);
-        viewer
-            .set_perspective(cli.replay_perspective)
-            .map_err(|error| {
-                invalid_cli("replay_perspective", error.to_string())
-                    .expect_err("invalid CLI always errors")
-            })?;
-        viewer.set_paused(cli.replay_paused);
-        let snapshot = if cli.replay_paused {
-            viewer.snapshot()
-        } else {
-            viewer.run_to_completion()
-        }
-        .map_err(|error| {
-            invalid_cli("replay_viewer", error.to_string()).expect_err("invalid CLI always errors")
-        })?;
-        return Ok(RunnerOutcome::Replayed(snapshot));
-    }
+    let replay = cli.replay_viewer_path.map(|replay_path| ReplayViewerConfig {
+        replay_path,
+        speed: cli.replay_speed,
+        perspective: cli.replay_perspective,
+        paused: cli.replay_paused,
+    });
     let runtime_report = run_runtime_host(
         readback,
         RuntimeHostConfig {
@@ -134,6 +111,7 @@ where
             gpu_validation: cli.gpu_validation,
             window_visible: !cli.hidden_window,
             inject_ability_mask: cli.inject_ability_mask,
+            replay,
         },
     )?;
     Ok(RunnerOutcome::Ran(Box::new(runtime_report)))
@@ -143,7 +121,6 @@ where
 enum RunnerOutcome {
     Validated(Box<RuntimeGameRunReport>),
     Ran(Box<RuntimeHostFinalReport>),
-    Replayed(ReplayViewerSnapshot),
 }
 
 // `GraphicsQualitySettings` carries f32 upscale knobs (#1741), so it is `PartialEq`
@@ -328,6 +305,20 @@ where
     }
     let package_path = package_path
         .ok_or_else(|| cli_error("package", format!("missing --package; {}", usage())))?;
+    if replay_viewer_path.is_none()
+        && (replay_speed != ReplaySpeed::Normal || replay_perspective != 0 || replay_paused)
+    {
+        return invalid_cli(
+            "replay_viewer",
+            "replay controls require --replay-viewer <save.ron>",
+        );
+    }
+    if replay_viewer_path.is_some() && inject_ability_mask.is_some() {
+        return invalid_cli(
+            "inject_ability_mask",
+            "simulation ability injection is forbidden in replay-viewer mode",
+        );
+    }
     Ok(CliArgs {
         package_path,
         readback_path,
@@ -465,6 +456,9 @@ fn print_runtime_report(report: &RuntimeHostFinalReport) {
             .unwrap_or("default"),
         state_path
     );
+    if let Some(snapshot) = &report.replay {
+        print_replay_report(snapshot);
+    }
 }
 
 fn print_replay_report(snapshot: &ReplayViewerSnapshot) {

@@ -5,7 +5,10 @@
 //! recorded simulation ticks are consumed per host frame. Pause, camera motion,
 //! and player perspective are presentation state and never enter the order log.
 
-use std::{path::Path, str::FromStr};
+use std::{
+    path::{Path, PathBuf},
+    str::FromStr,
+};
 
 use litd_engine::game_runtime::{
     MatchRuntimeSession, RuntimeDatasetsManifest, SessionOrder, SessionSave,
@@ -20,6 +23,14 @@ pub enum ReplaySpeed {
     Double,
     Quad,
     Octuple,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReplayViewerConfig {
+    pub replay_path: PathBuf,
+    pub speed: ReplaySpeed,
+    pub perspective: u32,
+    pub paused: bool,
 }
 
 impl ReplaySpeed {
@@ -145,6 +156,14 @@ impl ReplayViewer {
         }
         self.perspective = player;
         Ok(())
+    }
+
+    pub const fn perspective(&self) -> u32 {
+        self.perspective
+    }
+
+    pub const fn player_count(&self) -> u32 {
+        self.player_count
     }
 
     /// Advance one host frame. Camera state is intentionally absent: the existing

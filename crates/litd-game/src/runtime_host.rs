@@ -21,6 +21,8 @@ use winit::{
 };
 
 use crate::{
+    replay_viewer::{ReplayViewer, ReplayViewerSnapshot},
+    replay_viewer_input::ReplayViewerInput,
     runtime_audio::GameRuntimeAudio,
     runtime_host_module::{GameRuntimeModule, RuntimeCounters, runtime_host_error},
     runtime_renderer::GameRuntimeRenderer,
@@ -42,6 +44,8 @@ const MIN_HEIGHT: f64 = 360.0;
 const STATE_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(1);
 
 include!("runtime_host_entry.rs");
+include!("runtime_host_finalize.rs");
+include!("runtime_host_replay.rs");
 
 struct RuntimeHostApp {
     package: RuntimePackageReadback,
@@ -62,6 +66,9 @@ struct RuntimeHostApp {
     next_frame_at: Instant,
     gpu_validation: bool,
     window_visible: bool,
+    replay_viewer: Option<ReplayViewer>,
+    replay_input: Option<ReplayViewerInput>,
+    last_replay_snapshot: Option<ReplayViewerSnapshot>,
     /// One-shot ability-slot inject for #1894 FSV (see `RuntimeHostConfig`).
     inject_ability_mask: Option<u8>,
     exit_requested: bool,
@@ -76,14 +83,16 @@ impl RuntimeHostApp {
     ) -> Result<Self, EngineError> {
         let counters = Arc::new(RuntimeCounters::default());
         let mut runtime = AppRuntime::default();
-        // #1843: instantiate the composed match-runtime session from PACKAGE data when the
-        // package carries lowered runtime datasets; otherwise the module counts ticks only.
-        runtime
-            .modules_mut()
-            .register(GameRuntimeModule::from_package(
-                Arc::clone(&counters),
-                &package,
-            )?)?;
+        let replay_viewer = build_replay_viewer(&package, config.replay.as_ref())?;
+        if replay_viewer.is_none() {
+            runtime
+                .modules_mut()
+                .register(GameRuntimeModule::from_package(
+                    Arc::clone(&counters),
+                    &package,
+                )?)?;
+        }
+        let replay_input = replay_viewer.as_ref().map(|_| ReplayViewerInput::new());
         let audio = GameRuntimeAudio::from_package(&package)?;
         let runtime_state_path = config
             .runtime_state_path
@@ -117,6 +126,9 @@ impl RuntimeHostApp {
             next_frame_at: now,
             gpu_validation: config.gpu_validation,
             window_visible: config.window_visible,
+            replay_viewer,
+            replay_input,
+            last_replay_snapshot: None,
             inject_ability_mask: config.inject_ability_mask,
             exit_requested: false,
             failed: false,
@@ -272,28 +284,24 @@ impl RuntimeHostApp {
             .min(GameRuntimeRenderer::frame_duration_hint())
     }
 
-    /// #1894: record just_pressed QWER ability slots for the match module.
-    fn queue_ability_slot_presses(&self) {
-        let mut mask = 0u8;
-        for (slot, action) in ABILITY_SLOT_ACTIONS.iter().enumerate() {
-            if self.input.action_state(action).just_pressed {
-                mask |= 1 << slot;
-            }
-        }
-        self.counters.queue_ability_slots(mask);
-    }
-
     fn draw_frame(&mut self, event_loop: &ActiveEventLoop) -> bool {
-        // #1894: queue QWER ability slots before the module update drains them.
-        self.queue_ability_slot_presses();
-        // FSV one-shot inject (CLI `--inject-ability-mask`) after natural presses.
-        if let Some(mask) = self.inject_ability_mask.take() {
-            tracing::info!(
-                code = "LITD-ABILITY-SLOT-INJECT",
-                mask,
-                "FSV inject of ability-slot mask for #1894 cast path"
-            );
-            self.counters.queue_ability_slots(mask);
+        let replay_frame = match self.advance_replay_frame() {
+            Ok(snapshot) => snapshot,
+            Err(error) => {
+                self.fail_and_exit(event_loop, error.to_string());
+                return false;
+            }
+        };
+        if replay_frame.is_none() {
+            self.queue_ability_slot_presses();
+            if let Some(mask) = self.inject_ability_mask.take() {
+                tracing::info!(
+                    code = "LITD-ABILITY-SLOT-INJECT",
+                    mask,
+                    "FSV inject of ability-slot mask for #1894 cast path"
+                );
+                self.counters.queue_ability_slots(mask);
+            }
         }
         let app_frame = match self.runtime.frame(Instant::now()) {
             Ok(stats) => stats,
@@ -306,6 +314,7 @@ impl RuntimeHostApp {
             self.fail_and_exit(event_loop, "renderer missing during redraw".to_string());
             return false;
         };
+        renderer.set_replay_presentation(replay_frame.as_ref());
         let (render_frame, renderer_info) = match renderer.render_frame(&mut self.input) {
             Ok(frame) => frame,
             Err(error) => {
@@ -316,6 +325,12 @@ impl RuntimeHostApp {
         self.last_app_frame = Some(app_frame);
         self.last_render_frame = Some(render_frame);
         self.last_renderer_info = Some(renderer_info);
+        if let Some(before_render) = replay_frame.as_ref()
+            && let Err(error) = self.verify_replay_presentation_unchanged(before_render)
+        {
+            self.fail_and_exit(event_loop, error.to_string());
+            return false;
+        }
         if let Err(error) = self.heartbeat() {
             self.fail_and_exit(event_loop, error.to_string());
             return false;
@@ -328,27 +343,12 @@ impl RuntimeHostApp {
             return false;
         }
         self.input.finish_frame();
-        true
-    }
-
-    fn shutdown_state_writer(&mut self) -> Result<(), EngineError> {
-        match self.state_writer.take() {
-            Some(mut writer) => writer.shutdown(),
-            None => Ok(()),
+        self.finish_replay_input();
+        if self.replay_completed_hidden() {
+            self.exit_cleanly(event_loop);
+            return false;
         }
-    }
-
-    fn final_report(self) -> Result<RuntimeHostFinalReport, EngineError> {
-        let final_state = self.last_state.ok_or_else(|| {
-            runtime_host_error(
-                "state.final",
-                "runtime host exited without writing any runtime state",
-            )
-        })?;
-        Ok(RuntimeHostFinalReport {
-            final_state,
-            state_readback: self.last_state_readback,
-        })
+        true
     }
 }
 
@@ -417,6 +417,9 @@ impl ApplicationHandler for RuntimeHostApp {
             return;
         }
         self.input.handle_window_event(&event);
+        if let Some(replay_input) = &mut self.replay_input {
+            replay_input.handle_window_event(&event);
+        }
         match event {
             WindowEvent::CloseRequested => self.exit_cleanly(event_loop),
             WindowEvent::Resized(size) => {

@@ -23,6 +23,8 @@ use litd_engine::{
 };
 use winit::{dpi::PhysicalSize, window::Window};
 
+use crate::replay_viewer::ReplayViewerSnapshot;
+
 /// Frame dt used when applying RTS camera input (host targets ~60 Hz redraw).
 const CAMERA_DT_SECONDS: f32 = 1.0 / 60.0;
 /// WC3-style edge band in CSS/logical-ish pixels (#1892 / #36).
@@ -37,6 +39,7 @@ const CLEAR_COLOR: wgpu::Color = wgpu::Color {
 
 pub struct GameRuntimeRenderer {
     window: Arc<Window>,
+    package_id: String,
     surface: wgpu::Surface<'static>,
     context: GpuContext,
     config: wgpu::SurfaceConfiguration,
@@ -139,6 +142,7 @@ impl GameRuntimeRenderer {
         let surface_info = SurfaceRendererInfo::from_surface(&context, &config);
         Ok(Self {
             window,
+            package_id: package.package_id.clone(),
             surface,
             context,
             config,
@@ -307,6 +311,31 @@ impl GameRuntimeRenderer {
 
     pub fn request_redraw(&self) {
         self.window.request_redraw();
+    }
+
+    pub fn set_replay_presentation(&self, snapshot: Option<&ReplayViewerSnapshot>) {
+        let Some(snapshot) = snapshot else {
+            return;
+        };
+        let status = if snapshot.paused {
+            "PAUSED"
+        } else if snapshot.complete {
+            "COMPLETE"
+        } else {
+            "PLAYING"
+        };
+        self.window.set_title(&format!(
+            "Light in the Dark Replay - {} | {} {} | P{} | tick {} | fog {}/{}/{} | {:016x}",
+            self.package_id,
+            status,
+            snapshot.speed.label(),
+            snapshot.perspective,
+            snapshot.applied_tick,
+            snapshot.perspective_fog.0,
+            snapshot.perspective_fog.1,
+            snapshot.perspective_fog.2,
+            snapshot.state_hash,
+        ));
     }
 
     pub fn camera(&self) -> EditorWorldCameraState {
