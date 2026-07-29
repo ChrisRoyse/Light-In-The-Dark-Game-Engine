@@ -92,6 +92,14 @@ pub enum TriggerAction {
     PauseTimer { timer: u32 },
     /// Resume a paused countdown timer (#841).
     ResumeTimer { timer: u32 },
+    /// Create a deterministic modal dialog (#842). Ids are assigned in order.
+    CreateDialog { title: String },
+    /// Add a button to an existing dialog (#842). Button ids are assigned in order.
+    AddDialogButton {
+        dialog: u32,
+        text: String,
+        hotkey: u32,
+    },
     /// Show a modal dialog to a player-mask set (#842 `DialogDisplay`).
     ShowDialog { dialog: u32, players: u64 },
     /// Hide a modal dialog from everyone (#842).
@@ -287,6 +295,18 @@ pub(super) fn validate_action_against_blueprint(
             }) {
                 return Err(error(format!(
                     "set_alliance pair ({from},{to}) is authored as locked"
+                )));
+            }
+        }
+        TriggerAction::CreateDialog { title } => {
+            if title.trim().is_empty() {
+                return Err(error("create_dialog title must be non-empty".to_string()));
+            }
+        }
+        TriggerAction::AddDialogButton { dialog, text, .. } => {
+            if text.trim().is_empty() {
+                return Err(error(format!(
+                    "add_dialog_button text for dialog {dialog} must be non-empty"
                 )));
             }
         }

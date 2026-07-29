@@ -62,6 +62,22 @@ impl MatchRuntimeSession {
             TriggerAction::ResumeTimer { timer } => {
                 plan.push(SessionOrder::ResumeTimer { timer: *timer });
             }
+            TriggerAction::CreateDialog { title } => {
+                plan.push(SessionOrder::CreateDialog {
+                    title: title.clone(),
+                });
+            }
+            TriggerAction::AddDialogButton {
+                dialog,
+                text,
+                hotkey,
+            } => {
+                plan.push(SessionOrder::AddDialogButton {
+                    dialog: *dialog,
+                    text: text.clone(),
+                    hotkey: *hotkey,
+                });
+            }
             TriggerAction::ShowDialog { dialog, players } => {
                 plan.push(SessionOrder::ShowDialog {
                     dialog: *dialog,
