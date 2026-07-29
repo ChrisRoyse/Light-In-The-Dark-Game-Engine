@@ -23,6 +23,20 @@ pub enum LanError {
         host: String,
         joiner: String,
     },
+    /// The joiner is running a different compiled executable than the host.
+    #[error(
+        "LAN join refused: build {field} mismatch (host {host}, joiner {joiner}) [LITD_LAN_BUILD_MISMATCH]"
+    )]
+    BuildMismatch {
+        field: &'static str,
+        host: String,
+        joiner: String,
+    },
+    /// Local package/build identity could not be proven before networking begins.
+    #[error(
+        "LAN handshake identity field {field} is invalid: {reason} [LITD_LAN_IDENTITY_INVALID]"
+    )]
+    IdentityInvalid { field: &'static str, reason: String },
     /// The wire protocol version differs between peers.
     #[error(
         "LAN protocol version mismatch: host {host}, joiner {joiner} [LITD_LAN_PROTOCOL_VERSION]"
@@ -74,6 +88,8 @@ impl LanError {
     pub fn code(&self) -> &'static str {
         match self {
             Self::PackageMismatch { .. } => "LITD_LAN_PACKAGE_MISMATCH",
+            Self::BuildMismatch { .. } => "LITD_LAN_BUILD_MISMATCH",
+            Self::IdentityInvalid { .. } => "LITD_LAN_IDENTITY_INVALID",
             Self::ProtocolVersion { .. } => "LITD_LAN_PROTOCOL_VERSION",
             Self::DivergenceKick { .. } => "LITD_LAN_DIVERGENCE_KICK",
             Self::StallTimeout { .. } => "LITD_LAN_STALL_TIMEOUT",

@@ -4,6 +4,7 @@
 mod lan_bot;
 mod lan_cli;
 mod lan_error;
+mod lan_identity;
 mod lan_lobby;
 mod lan_lockstep;
 mod lan_protocol;

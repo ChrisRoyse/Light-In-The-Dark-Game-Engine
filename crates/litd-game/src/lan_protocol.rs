@@ -17,10 +17,11 @@ use litd_engine::game_runtime::SessionOrder;
 use serde::{Deserialize, Serialize};
 
 use crate::lan_error::{LanError, codec_err, io_err, protocol_err};
+use crate::lan_identity::LanHandshakeIdentity;
 
 /// Bumped whenever the wire format or lockstep contract changes; peers with different values
 /// are refused typed BEFORE any match state is built.
-pub const LAN_PROTOCOL_VERSION: u32 = 1;
+pub const LAN_PROTOCOL_VERSION: u32 = 2;
 
 /// The UDP port the optional discovery beacon broadcasts on.
 pub const LAN_DISCOVERY_PORT: u16 = 47810;
@@ -34,8 +35,8 @@ pub const MAX_FRAME_BYTES: u32 = 4 * 1024 * 1024;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct JoinHello {
     pub protocol_version: u32,
-    /// The loaded package's `RuntimeDatasetsManifest::datasets_fingerprint` (package identity).
-    pub datasets_fingerprint: String,
+    /// Exact validated package plus running executable identity.
+    pub identity: LanHandshakeIdentity,
     /// The combined_state_hash of a FRESH session built from the manifest. Identical package +
     /// identical build => identical value; a divergent build (different hashing) is caught here
     /// even if the package bytes match.
