@@ -15,6 +15,8 @@ mod support;
 mod trigger_editor_action_mutation;
 #[path = "trigger_editor_condition_mutation.rs"]
 mod trigger_editor_condition_mutation;
+#[path = "trigger_editor_create_unit_payload.rs"]
+mod trigger_editor_create_unit_payload;
 #[path = "trigger_editor_event_mutation.rs"]
 mod trigger_editor_event_mutation;
 #[path = "trigger_editor_persistence.rs"]
@@ -38,6 +40,9 @@ pub use trigger_editor_action_mutation::{
 };
 pub use trigger_editor_condition_mutation::{
     append_default_game_flag_condition, append_default_unit_in_region_condition,
+};
+pub use trigger_editor_create_unit_payload::{
+    TriggerCreateUnitPayload, set_create_unit_action_payload,
 };
 pub use trigger_editor_event_mutation::{
     TriggerEventPaletteKind, replace_default_trigger_event, replace_trigger_event_operation,
@@ -426,6 +431,9 @@ pub fn trigger_graph_stable_ron(graph: &EcaGraph) -> Result<String, EngineError>
 #[cfg(test)]
 #[path = "trigger_editor_condition_mutation_tests.rs"]
 mod trigger_editor_condition_mutation_tests;
+#[cfg(test)]
+#[path = "trigger_editor_create_unit_payload_tests.rs"]
+mod trigger_editor_create_unit_payload_tests;
 #[cfg(test)]
 #[path = "trigger_editor_event_mutation_tests.rs"]
 mod trigger_editor_event_mutation_tests;

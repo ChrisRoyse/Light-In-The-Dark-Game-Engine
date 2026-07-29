@@ -14,6 +14,8 @@ use super::*;
 mod action_palette;
 #[path = "main_editor_trigger_conditions.rs"]
 mod condition_editor;
+#[path = "main_editor_trigger_create_unit_action.rs"]
+mod create_unit_action_editor;
 #[path = "main_editor_trigger_events.rs"]
 mod event_editor;
 #[path = "main_editor_trigger_variable_action.rs"]
@@ -188,6 +190,7 @@ fn action_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, graph: &Eca
         let mut requested_move = None;
         let mut requested_delete = false;
         let mut requested_duration = None;
+        let mut requested_create_unit_edit = None;
         let mut requested_variable_edit = None;
         ui.group(|ui| {
             ui.set_min_width(panel_width(ui).max(120.0));
@@ -235,6 +238,16 @@ fn action_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, graph: &Eca
                     &mut requested_variable_edit,
                 );
             }
+            if selected_action.as_deref() == Some(node.node_id.as_str())
+                && node.operation == "create_unit_at_point"
+            {
+                create_unit_action_editor::create_unit_action_control(
+                    ui,
+                    node,
+                    &runtime.trigger_editor_project,
+                    &mut requested_create_unit_edit,
+                );
+            }
         });
         if requested_delete {
             apply_action_delete(runtime, &graph.trigger_id, &node.node_id);
@@ -242,6 +255,13 @@ fn action_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, graph: &Eca
             apply_wait_duration_edit(runtime, &graph.trigger_id, &node.node_id, duration_ms);
         } else if let Some(edit) = requested_variable_edit {
             variable_action_editor::apply_variable_action_edit(
+                runtime,
+                &graph.trigger_id,
+                &node.node_id,
+                edit,
+            );
+        } else if let Some(edit) = requested_create_unit_edit {
+            create_unit_action_editor::apply_create_unit_action_edit(
                 runtime,
                 &graph.trigger_id,
                 &node.node_id,
