@@ -8,6 +8,18 @@
     Scope="perMachine">
     <MajorUpgrade DowngradeErrorMessage="A newer Light in the Dark build is already installed." />
     <MediaTemplate EmbedCab="yes" />
+    <Icon
+      Id="LitdProductIcon.ico"
+      SourceFile="$(var.RepoRoot)\packaging\windows\litd.ico" />
+    <Property Id="ARPCOMMENTS" Value="Windows game runtime and editor." />
+    <Property
+      Id="ARPHELPLINK"
+      Value="https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine/issues" />
+    <Property
+      Id="ARPURLINFOABOUT"
+      Value="https://github.com/Light-in-the-Dark-Analytics/light-in-the-dark-game-engine" />
+    <Property Id="ARPPRODUCTICON" Value="LitdProductIcon.ico" />
+    <Property Id="ARPINSTALLLOCATION" Value="[INSTALLFOLDER]" />
     <Feature Id="Main" Title="Light in the Dark" Level="1">
       <ComponentGroupRef Id="LitdPayload" />
     </Feature>
@@ -19,15 +31,40 @@
         <Directory Id="LicensesFolder" Name="licenses" />
       </Directory>
     </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="Light in the Dark" />
+    </StandardDirectory>
   </Fragment>
 
   <Fragment>
     <ComponentGroup Id="LitdPayload" Directory="InstallFolder">
       <Component>
-        <File Id="LitdEditorExe" Source="$(var.SourceDir)\app\litd-editor.exe" KeyPath="yes" />
+        <File Id="LitdEditorExe" Source="$(var.SourceDir)\app\litd-editor.exe" KeyPath="yes">
+          <Shortcut
+            Id="EditorStartMenuShortcut"
+            Directory="ApplicationProgramsFolder"
+            Name="Light in the Dark Editor"
+            Description="Create and edit Light in the Dark worlds."
+            WorkingDirectory="InstallFolder"
+            Icon="LitdProductIcon.ico"
+            Advertise="no" />
+        </File>
+        <RemoveFolder
+          Id="RemoveApplicationProgramsFolder"
+          Directory="ApplicationProgramsFolder"
+          On="uninstall" />
       </Component>
       <Component>
-        <File Id="LitdGameExe" Source="$(var.SourceDir)\app\litd-game.exe" KeyPath="yes" />
+        <File Id="LitdGameExe" Source="$(var.SourceDir)\app\litd-game.exe" KeyPath="yes">
+          <Shortcut
+            Id="GameStartMenuShortcut"
+            Directory="ApplicationProgramsFolder"
+            Name="Light in the Dark Game"
+            Description="Launch the Light in the Dark game runtime."
+            WorkingDirectory="InstallFolder"
+            Icon="LitdProductIcon.ico"
+            Advertise="no" />
+        </File>
       </Component>
       <Component>
         <File Id="OnnxRuntimeDll" Source="$(var.SourceDir)\app\onnxruntime.dll" KeyPath="yes" />

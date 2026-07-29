@@ -361,6 +361,7 @@ function Invoke-Wix {
         "build", $template,
         "-arch", "x64",
         "-d", "SourceDir=$StageRoot",
+        "-d", "RepoRoot=$RepoRoot",
         "-d", "PackageVersion=$PackageVersion",
         "-out", $MsiPath
     )

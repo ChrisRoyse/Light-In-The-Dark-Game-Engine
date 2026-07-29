@@ -29,6 +29,14 @@ Windows `expand.exe` utility and every extracted byte count and SHA-256 is
 compared with the staged payload. The final MSI byte count, SHA-256, table
 readback, cabinet identity, and payload hashes are persisted in
 `msi-readback.json` and included in `package-readback.json`.
+The same verifier requires the authored Start Menu folder, editor/game
+shortcuts, embedded product icon bytes, uninstall folder cleanup, and ARP
+comments/help/product/install-location properties. The icon is reproducibly
+generated from code-native drawing primitives with:
+
+```powershell
+.\scripts\New-WindowsProductIcon.ps1
+```
 
 The same fail-loud verification can be rerun without installing the product:
 

@@ -9,6 +9,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "WindowsPlatformContract.ps1")
 . (Join-Path $PSScriptRoot "WindowsPackageContract.ps1")
+. (Join-Path $PSScriptRoot "WindowsMsiDiscoverabilityContract.ps1")
 Assert-LitdWindowsPlatform
 
 function Assert-MsiValue {
@@ -232,7 +233,7 @@ try {
         $directoryRows = Get-MsiRows -Database $database `
             -Query "SELECT ``Directory``, ``Directory_Parent``, ``DefaultDir`` FROM ``Directory``" `
             -ColumnCount 3
-        Assert-MsiRowCount -Rows $directoryRows -Expected 4 -Label "Directory"
+        Assert-MsiRowCount -Rows $directoryRows -Expected 6 -Label "Directory"
         $directories = Get-MsiRowMap -Rows $directoryRows -Label "Directory"
         $installDirectory = Get-MsiRequiredRow -Map $directories -Key "InstallFolder" -Label "Directory"
         Assert-MsiValue -Actual $installDirectory.values[1] -Expected "ProgramFiles64Folder" `
@@ -340,6 +341,11 @@ try {
         Assert-MsiValue -Actual $mediaRows[0].values[1] -Expected ([string]$payload.Count) `
             -Label "Media.last_sequence"
         Assert-MsiValue -Actual $mediaRows[0].values[2] -Expected "#cab1.cab" -Label "Media.cabinet"
+        $discoverability = Test-LitdWindowsMsiDiscoverability `
+            -Database $database `
+            -Properties $properties `
+            -Directories $directories `
+            -IconDestination (Join-Path $scratch "LitdProductIcon.ico")
         $cabinet = Export-MsiCabinet -Database $database -CabinetName "cab1.cab" `
             -Destination $cabPath
     } catch {
@@ -389,7 +395,7 @@ try {
 
     $msiItem = Get-Item -LiteralPath $msi
     $readback = [ordered]@{
-        schema = "litd.windows.msi-readback.v1"
+        schema = "litd.windows.msi-readback.v2"
         msi_path = $msi
         msi_bytes = $msiItem.Length
         msi_sha256 = (Get-FileHash -LiteralPath $msi -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -400,6 +406,7 @@ try {
         install_scope = "perMachine"
         upgrade_code = "{2F3B1D41-B982-48D1-92C1-7F23B45574C9}"
         downgrade_blocked = $true
+        discoverability = $discoverability
         cabinet = $cabinet
         payload_file_count = $payload.Count
         payload_files = $payloadReadback
