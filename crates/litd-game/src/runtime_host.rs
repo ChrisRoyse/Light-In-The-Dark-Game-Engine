@@ -38,9 +38,7 @@ const DEFAULT_WIDTH: f64 = 1280.0;
 const DEFAULT_HEIGHT: f64 = 720.0;
 const MIN_WIDTH: f64 = 640.0;
 const MIN_HEIGHT: f64 = 360.0;
-/// Cadence for the per-frame runtime-state heartbeat write. State transitions
-/// are always persisted immediately; between transitions the "running" state is
-/// persisted at most this often, off the render thread (#1460).
+/// Off-thread running-state heartbeat cadence; transitions persist immediately (#1460).
 const STATE_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(1);
 
 include!("runtime_host_entry.rs");
@@ -69,7 +67,7 @@ struct RuntimeHostApp {
     replay_viewer: Option<ReplayViewer>,
     replay_input: Option<ReplayViewerInput>,
     last_replay_snapshot: Option<ReplayViewerSnapshot>,
-    /// One-shot ability-slot inject for #1894 FSV (see `RuntimeHostConfig`).
+    /// One-shot #1894 ability-slot FSV injection.
     inject_ability_mask: Option<u8>,
     exit_requested: bool,
     failed: bool,

@@ -85,7 +85,7 @@ impl RuntimeCounters {
         Ok(())
     }
 
-    pub(super) fn runtime_text_snapshot(&self) -> Result<RuntimeTextSnapshot, EngineError> {
+    pub(crate) fn runtime_text_snapshot(&self) -> Result<RuntimeTextSnapshot, EngineError> {
         self.runtime_text
             .read()
             .map(|snapshot| snapshot.clone())
