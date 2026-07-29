@@ -373,6 +373,7 @@ $manifestPath = Join-Path $stageRoot "package-manifest.json"
 $zipPath = Join-Path $outputRootPath "litd-windows-x64.zip"
 $releaseManifestPath = Join-Path $outputRootPath "release-manifest.json"
 $msiPath = Join-Path $outputRootPath "litd-windows-x64.msi"
+$msiReadbackPath = Join-Path $outputRootPath "msi-readback.json"
 $targetDir = Get-TargetDir -RepoRoot $repoRoot -Configuration $Configuration
 $packageVersionContract = ConvertTo-LitdWindowsPackageVersion -Value $PackageVersion
 $packageVersion = $packageVersionContract.text
@@ -394,10 +395,16 @@ Write-LitdWindowsReleaseManifest -Path $releaseManifestPath -PackageVersion $pac
 
 $installerBuilt = $false
 $installerSigned = $false
+$msiReadback = $null
 if ($BuildInstaller -and -not $NoInstaller) {
     Invoke-Wix -RepoRoot $repoRoot -StageRoot $stageRoot -MsiPath $msiPath -WixPath $WixPath -PackageVersion $packageVersion
     $installerBuilt = $true
     $installerSigned = Invoke-Sign -Artifact $msiPath -SignToolPath $SignToolPath -CertificateThumbprint $CertificateThumbprint -TimestampUrl $TimestampUrl
+    $msiReadback = & (Join-Path $PSScriptRoot "verify-windows-msi.ps1") `
+        -MsiPath $msiPath `
+        -StageRoot $stageRoot `
+        -ExpectedPackageVersion $packageVersion `
+        -OutputPath $msiReadbackPath
 }
 
 $readback = [ordered]@{
@@ -423,11 +430,12 @@ $readback = [ordered]@{
     }
     installer_template = "packaging/windows/litd.wxs"
     installer_built = $installerBuilt
+    installer_readback = $msiReadback
     zip_signed = $zipSigned
     installer_signed = $installerSigned
     code_sign_ready = $true
     macos_linux_status = "parked"
 }
 $readbackPath = Join-Path $outputRootPath "package-readback.json"
-$readback | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $readbackPath -Encoding UTF8
-$readback | ConvertTo-Json -Depth 6
+$readback | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $readbackPath -Encoding UTF8
+$readback | ConvertTo-Json -Depth 8

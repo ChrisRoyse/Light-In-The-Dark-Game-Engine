@@ -16,7 +16,27 @@ and patch at most 65535 so the same value is valid Windows Installer metadata.
 Build an MSI when WiX v4 is installed:
 
 ```powershell
+dotnet tool install --global wix --version 4.0.6
 .\scripts\package-windows.ps1 -BuildInstaller -WixPath wix
+```
+
+Every MSI build is independently opened through the native Windows Installer
+database API after any signing step. Packaging fails unless its x64/per-machine
+identity, version, upgrade/downgrade policy, directories, components, feature
+membership, seven file rows, embedded cabinet, and both ORT environment rows
+match the package contract. The embedded cabinet is then extracted with the
+Windows `expand.exe` utility and every extracted byte count and SHA-256 is
+compared with the staged payload. The final MSI byte count, SHA-256, table
+readback, cabinet identity, and payload hashes are persisted in
+`msi-readback.json` and included in `package-readback.json`.
+
+The same fail-loud verification can be rerun without installing the product:
+
+```powershell
+.\scripts\verify-windows-msi.ps1 `
+  -MsiPath .\dist\windows\litd-windows-x64.msi `
+  -StageRoot .\dist\windows\stage `
+  -ExpectedPackageVersion 0.0.1
 ```
 
 Code signing is optional but wired in:
