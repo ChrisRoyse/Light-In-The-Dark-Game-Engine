@@ -119,6 +119,7 @@ pub mod tower_defense_fsv;
 pub mod trigger_action_library;
 pub mod trigger_condition_library;
 pub mod trigger_cross_ref;
+pub mod trigger_draft_suggestion;
 pub mod trigger_editor;
 pub mod trigger_event_catalog;
 pub mod trigger_graph_ron_cache;
