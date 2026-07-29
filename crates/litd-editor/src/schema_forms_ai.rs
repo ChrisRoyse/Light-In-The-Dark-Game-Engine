@@ -328,9 +328,7 @@ fn ability_base_template(
             AbilityProjectileBehavior::Homing {
                 speed_milli_units_per_tick,
                 turn_milli_degrees_per_tick,
-            } => format!(
-                "homing:{speed_milli_units_per_tick}:{turn_milli_degrees_per_tick}"
-            ),
+            } => format!("homing:{speed_milli_units_per_tick}:{turn_milli_degrees_per_tick}"),
         };
         properties.insert("ability.projectile".to_string(), projectile);
         for effect in &behavior.effects {

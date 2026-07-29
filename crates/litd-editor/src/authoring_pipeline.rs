@@ -244,9 +244,8 @@ fn validate_ward(
             )
         });
         if !damage_matches {
-            reasons.push(
-                "typed damage effect must match proposed damage and damage type".to_string(),
-            );
+            reasons
+                .push("typed damage effect must match proposed damage and damage type".to_string());
         }
     }
     if reasons.is_empty() {

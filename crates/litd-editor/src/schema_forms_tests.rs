@@ -175,9 +175,7 @@ fn frost_bolt_draft_is_ward_gated_and_abilitychecked_as_typed_v2() {
         applied.document.object_properties["ability.effect.slow"],
         "700:120"
     );
-    assert!(
-        applied.document.object_properties["ability.effect.damage"].ends_with(":frost")
-    );
+    assert!(applied.document.object_properties["ability.effect.damage"].ends_with(":frost"));
 
     let lowered = applied.outcome.lowered.as_ref().unwrap();
     let document =
