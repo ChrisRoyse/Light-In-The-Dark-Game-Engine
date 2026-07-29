@@ -29,7 +29,7 @@ function Assert-MsiRowCount {
         [int]$Expected,
         [string]$Label
     )
-    $actual = @($Rows).Count
+    $actual = if ($null -eq $Rows) { 0 } else { $Rows.Count }
     if ($actual -ne $Expected) {
         throw "LITD_WINDOWS_MSI_CONTRACT_INVALID: $Label expected_rows=$Expected actual_rows=$actual"
     }
