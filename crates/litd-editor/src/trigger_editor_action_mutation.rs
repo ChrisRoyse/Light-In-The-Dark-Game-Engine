@@ -22,6 +22,12 @@ pub struct TriggerActionDraft {
     pub variable_refs: Vec<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TriggerActionPaletteKind {
+    Wait,
+    CreateUnitAtPoint,
+}
+
 /// Move one action by one position in its graph's authored execution order.
 ///
 /// The project is validated before and after the edit. Duplicate action orders
@@ -221,6 +227,73 @@ pub fn append_trigger_action(
     Ok(action)
 }
 
+/// Build and append one action from the live editor's typed operation palette.
+pub fn append_default_trigger_action(
+    project: &mut TriggerEditorProject,
+    trigger_id: &str,
+    kind: TriggerActionPaletteKind,
+) -> Result<EcaNode, EngineError> {
+    project.validate()?;
+    let draft = match kind {
+        TriggerActionPaletteKind::Wait => TriggerActionDraft {
+            node_id: next_trigger_action_node_id(project, trigger_id, "act_wait")?,
+            operation: "sleep".to_string(),
+            args: BTreeMap::from([
+                ("duration_ms".to_string(), "250".to_string()),
+                ("reason".to_string(), "authored wait".to_string()),
+            ]),
+            variable_refs: Vec::new(),
+        },
+        TriggerActionPaletteKind::CreateUnitAtPoint => {
+            let unit_type_id = project.unit_types.keys().next().cloned().ok_or_else(|| {
+                trigger_editor_error_value(
+                    "append_action.defaults.unit_type_id",
+                    "no unit type is available for Create unit at point",
+                )
+            })?;
+            let region = project.regions.values().next().ok_or_else(|| {
+                trigger_editor_error_value(
+                    "append_action.defaults.region_id",
+                    "no region is available for Create unit at point",
+                )
+            })?;
+            let owner_player_id = project
+                .initial_units
+                .values()
+                .next()
+                .map(|unit| unit.owner_player_id.clone())
+                .ok_or_else(|| {
+                    trigger_editor_error_value(
+                        "append_action.defaults.owner_player_id",
+                        "no initial unit owner is available for Create unit at point",
+                    )
+                })?;
+            TriggerActionDraft {
+                node_id: next_trigger_action_node_id(
+                    project,
+                    trigger_id,
+                    "act_create_unit",
+                )?,
+                operation: "create_unit_at_point".to_string(),
+                args: BTreeMap::from([
+                    (
+                        "unit_id".to_string(),
+                        next_authored_unit_id(project, "unit_authored")?,
+                    ),
+                    ("unit_type_id".to_string(), unit_type_id),
+                    ("owner_player_id".to_string(), owner_player_id),
+                    ("region_id".to_string(), region.region_id.clone()),
+                    ("x".to_string(), region.center.x.to_string()),
+                    ("y".to_string(), region.center.y.to_string()),
+                    ("z".to_string(), region.center.z.to_string()),
+                ]),
+                variable_refs: Vec::new(),
+            }
+        }
+    };
+    append_trigger_action(project, trigger_id, draft)
+}
+
 /// Change the duration payload of one existing `sleep` action.
 pub fn set_trigger_wait_duration(
     project: &mut TriggerEditorProject,
@@ -292,6 +365,51 @@ fn graph_by_id<'a>(
         .ok_or_else(|| {
             trigger_editor_error_value(field, format!("unknown trigger graph {trigger_id}"))
         })
+}
+
+fn next_authored_unit_id(
+    project: &TriggerEditorProject,
+    stem: &str,
+) -> Result<String, EngineError> {
+    validate_symbol("append_action.unit_id_stem", stem)?;
+    let prefix = format!("{stem}_");
+    let next_suffix = project
+        .initial_units
+        .keys()
+        .map(String::as_str)
+        .chain(
+            project
+                .graphs
+                .iter()
+                .flat_map(|graph| graph.actions.iter())
+                .filter_map(|action| action.args.get("unit_id").map(String::as_str)),
+        )
+        .filter_map(|unit_id| unit_id.strip_prefix(&prefix))
+        .filter_map(|suffix| suffix.parse::<u32>().ok())
+        .max()
+        .unwrap_or(0)
+        .checked_add(1)
+        .ok_or_else(|| {
+            trigger_editor_error_value(
+                "append_action.unit_id",
+                format!("unit id suffix exhausted for stem {stem}"),
+            )
+        })?;
+    let unit_id = format!("{prefix}{next_suffix}");
+    let duplicate = project.initial_units.contains_key(&unit_id)
+        || project.graphs.iter().any(|graph| {
+            graph
+                .actions
+                .iter()
+                .any(|action| action.args.get("unit_id") == Some(&unit_id))
+        });
+    if duplicate {
+        return trigger_editor_error(
+            "append_action.unit_id",
+            format!("duplicate authored unit id {unit_id}"),
+        );
+    }
+    Ok(unit_id)
 }
 
 fn validate_unique_action_orders(graph: &EcaGraph, field: &'static str) -> Result<(), EngineError> {

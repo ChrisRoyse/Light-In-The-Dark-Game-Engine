@@ -1,9 +1,10 @@
 use std::collections::BTreeMap;
 
 use super::{
-    TRIGGER_EDITOR_SCHEMA, TriggerActionDraft, TriggerActionMove, append_trigger_action,
-    delete_trigger_action, fire_unit_dies, issue733_sample_project, move_trigger_action,
-    next_trigger_action_node_id, set_trigger_enabled, set_trigger_wait_duration,
+    TRIGGER_EDITOR_SCHEMA, TriggerActionDraft, TriggerActionMove, TriggerActionPaletteKind,
+    append_default_trigger_action, append_trigger_action, delete_trigger_action, fire_unit_dies,
+    issue733_sample_project, move_trigger_action, next_trigger_action_node_id, set_trigger_enabled,
+    set_trigger_wait_duration,
 };
 
 const SAMPLE_TRIGGER_ID: &str = "trg_unit_death_reinforcement";
@@ -344,4 +345,82 @@ fn invalid_wait_duration_edits_fail_without_mutation() {
         assert!(error.to_string().contains(expected), "error={error}");
         assert_eq!(candidate, project);
     }
+}
+
+#[test]
+fn create_unit_palette_action_has_typed_defaults_and_executes() {
+    let mut project = issue733_sample_project().expect("sample project");
+
+    let action = append_default_trigger_action(
+        &mut project,
+        SAMPLE_TRIGGER_ID,
+        TriggerActionPaletteKind::CreateUnitAtPoint,
+    )
+    .expect("append create-unit action");
+
+    assert_eq!(action.node_id, "act_create_unit_1");
+    assert_eq!(action.operation, "create_unit_at_point");
+    assert_eq!(action.order, 3);
+    assert_eq!(
+        action.args.get("unit_id").map(String::as_str),
+        Some("unit_authored_1")
+    );
+    assert_eq!(
+        action.args.get("unit_type_id").map(String::as_str),
+        Some("unit_guard_type")
+    );
+    assert_eq!(
+        action.args.get("region_id").map(String::as_str),
+        Some("reinforcement_point")
+    );
+    let report = fire_unit_dies(&project, "unit_scout").expect("palette action executes");
+    assert_eq!(
+        report.created_unit_ids,
+        vec!["unit_reinforcement_guard", "unit_authored_1"]
+    );
+    assert_eq!(report.after_unit_count, 3);
+}
+
+#[test]
+fn create_unit_palette_ids_advance_deterministically() {
+    let mut project = issue733_sample_project().expect("sample project");
+    append_default_trigger_action(
+        &mut project,
+        SAMPLE_TRIGGER_ID,
+        TriggerActionPaletteKind::CreateUnitAtPoint,
+    )
+    .expect("append first create-unit action");
+    let second = append_default_trigger_action(
+        &mut project,
+        SAMPLE_TRIGGER_ID,
+        TriggerActionPaletteKind::CreateUnitAtPoint,
+    )
+    .expect("append second create-unit action");
+
+    assert_eq!(second.node_id, "act_create_unit_2");
+    assert_eq!(
+        second.args.get("unit_id").map(String::as_str),
+        Some("unit_authored_2")
+    );
+    assert_eq!(second.order, 4);
+}
+
+#[test]
+fn palette_unknown_graph_fails_without_mutation() {
+    let mut project = issue733_sample_project().expect("sample project");
+    let before = project.clone();
+
+    let error = append_default_trigger_action(
+        &mut project,
+        "missing_trigger",
+        TriggerActionPaletteKind::CreateUnitAtPoint,
+    )
+    .expect_err("unknown graph must fail");
+
+    assert!(
+        error
+            .to_string()
+            .contains("unknown trigger graph missing_trigger")
+    );
+    assert_eq!(project, before);
 }
