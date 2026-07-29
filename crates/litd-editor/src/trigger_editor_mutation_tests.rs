@@ -324,12 +324,7 @@ fn invalid_wait_duration_edits_fail_without_mutation() {
             250,
             "unknown action node missing_action",
         ),
-        (
-            SAMPLE_TRIGGER_ID,
-            "act_create_guard",
-            250,
-            "expected sleep",
-        ),
+        (SAMPLE_TRIGGER_ID, "act_create_guard", 250, "expected sleep"),
         (
             SAMPLE_TRIGGER_ID,
             "act_wait_for_death_animation",
