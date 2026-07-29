@@ -3,6 +3,9 @@
 use litd_engine::EngineError;
 use serde::{Deserialize, Serialize};
 
+pub const LOWERED_ABILITY_SCHEMA_V1: u32 = 1;
+pub const LOWERED_ABILITY_SCHEMA_V2: u32 = 2;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GroundedAbilityRequest {
     pub request_id: String,
@@ -127,6 +130,37 @@ pub struct LoweredAbility {
     pub mana_cost: u32,
     pub tags: Vec<String>,
     pub summary: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub behavior: Option<LoweredAbilityBehavior>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LoweredAbilityBehavior {
+    pub projectile: AbilityProjectileBehavior,
+    pub effects: Vec<LoweredAbilityEffect>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum AbilityProjectileBehavior {
+    Direct,
+    Homing {
+        speed_milli_units_per_tick: u32,
+        turn_milli_degrees_per_tick: u32,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum LoweredAbilityEffect {
+    Damage {
+        amount: u32,
+        damage_type: String,
+    },
+    Slow {
+        speed_multiplier_milli: u16,
+        duration_ticks: u32,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -162,6 +196,8 @@ pub struct LoweredProvenance {
 
 #[path = "authoring_lowering.rs"]
 mod authoring_lowering;
+#[path = "authoring_effects.rs"]
+mod authoring_effects;
 #[path = "authoring_pipeline.rs"]
 mod authoring_pipeline;
 
@@ -188,3 +224,6 @@ pub(crate) fn invalid_authoring_error(
 #[cfg(test)]
 #[path = "authoring_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "authoring_effects_tests.rs"]
+mod effects_tests;

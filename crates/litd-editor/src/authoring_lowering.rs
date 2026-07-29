@@ -2,8 +2,9 @@ use litd_engine::EngineError;
 
 use super::{
     AssayBalanceProfile, GeneratedAbilityProposal, GroundedAbilityRequest, GroundingReport,
-    LoweredAbility, LoweredAbilityDocument, LoweredBalance, LoweredProvenance, LoweredTomlArtifact,
-    LoweredWard, WardPolicy, WorldCorpus, invalid_authoring,
+    LOWERED_ABILITY_SCHEMA_V1, LOWERED_ABILITY_SCHEMA_V2, LoweredAbility, LoweredAbilityDocument,
+    LoweredBalance, LoweredProvenance, LoweredTomlArtifact, LoweredWard, WardPolicy, WorldCorpus,
+    authoring_effects::validate_lowered_ability_behavior, invalid_authoring,
 };
 
 pub(super) fn lower_ability_to_toml(
@@ -15,7 +16,7 @@ pub(super) fn lower_ability_to_toml(
     proposal: &GeneratedAbilityProposal,
 ) -> Result<LoweredTomlArtifact, EngineError> {
     let mut document = LoweredAbilityDocument {
-        schema_version: 1,
+        schema_version: LOWERED_ABILITY_SCHEMA_V1,
         lowering_fingerprint: String::new(),
         ability: LoweredAbility {
             id: proposal.ability_id.clone(),
@@ -29,6 +30,7 @@ pub(super) fn lower_ability_to_toml(
             mana_cost: proposal.mana_cost,
             tags: proposal.tags.clone(),
             summary: proposal.summary.clone(),
+            behavior: None,
         },
         balance: LoweredBalance {
             assay_id: assay.assay_id.clone(),
@@ -98,8 +100,29 @@ pub fn verify_lowered_ability_toml(
 }
 
 fn validate_lowered_document(document: &LoweredAbilityDocument) -> Result<(), EngineError> {
-    if document.schema_version != 1 {
-        return invalid_authoring("toml.schema_version", "expected schema version 1");
+    match (document.schema_version, document.ability.behavior.as_ref()) {
+        (LOWERED_ABILITY_SCHEMA_V1, None) => {}
+        (LOWERED_ABILITY_SCHEMA_V1, Some(_)) => {
+            return invalid_authoring(
+                "toml.behavior",
+                "schema version 1 must not carry typed ability behavior",
+            );
+        }
+        (LOWERED_ABILITY_SCHEMA_V2, Some(behavior)) => {
+            validate_lowered_ability_behavior(behavior)?;
+        }
+        (LOWERED_ABILITY_SCHEMA_V2, None) => {
+            return invalid_authoring(
+                "toml.behavior",
+                "schema version 2 requires typed ability behavior",
+            );
+        }
+        (other, _) => {
+            return invalid_authoring(
+                "toml.schema_version",
+                format!("expected schema version 1 or 2, got {other}"),
+            );
+        }
     }
     if document.lowering_fingerprint.trim().is_empty()
         || document.ability.id.trim().is_empty()
@@ -134,7 +157,9 @@ fn validate_lowered_document(document: &LoweredAbilityDocument) -> Result<(), En
     Ok(())
 }
 
-fn lowered_document_fingerprint(document: &LoweredAbilityDocument) -> Result<String, EngineError> {
+pub(super) fn lowered_document_fingerprint(
+    document: &LoweredAbilityDocument,
+) -> Result<String, EngineError> {
     let mut preimage = document.clone();
     preimage.lowering_fingerprint.clear();
     let text = toml::to_string(&preimage).map_err(|error| EngineError::SerializationFailed {
