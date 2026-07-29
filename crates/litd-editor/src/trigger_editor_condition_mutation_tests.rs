@@ -70,6 +70,10 @@ fn invalid_condition_defaults_fail_without_mutation() {
         .expect("sample variable");
     variable.value_type = TriggerEditorVariableType::Integer;
     variable.initial_value = "1".to_string();
+    project.graphs[0].conditions.clear();
+    project
+        .validate()
+        .expect("fixture with no Boolean variables remains valid");
     let before = project.clone();
     let error = append_default_game_flag_condition(&mut project, TRIGGER_ID)
         .expect_err("Boolean variable is required");

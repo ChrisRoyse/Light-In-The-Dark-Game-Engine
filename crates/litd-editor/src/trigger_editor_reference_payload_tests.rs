@@ -8,6 +8,7 @@ use super::{
 const TRIGGER_ID: &str = "trg_unit_death_reinforcement";
 const EVENT_ID: &str = "evt_unit_dies";
 const CONDITION_ID: &str = "cond_reinforcements_enabled";
+const ALTERNATE_REGION_ID: &str = "staging_area";
 
 #[test]
 fn unit_dies_target_edit_is_exact_and_executable() {
@@ -146,6 +147,11 @@ fn unit_enters_region_edit_updates_both_references_transactionally() {
         TriggerEventPaletteKind::UnitEntersRegion,
     )
     .expect("author region event");
+    let original_event = &project.graphs[0].events[0];
+    assert_eq!(
+        original_event.args["region_id"], "reinforcement_point",
+        "the deterministic default must differ from the edit target"
+    );
 
     assert!(
         set_unit_enters_region_payload(
@@ -153,20 +159,20 @@ fn unit_enters_region_edit_updates_both_references_transactionally() {
             TRIGGER_ID,
             "evt_unit_enters_region",
             "unit_scout",
-            "arena",
+            ALTERNATE_REGION_ID,
         )
         .expect("edit region event")
     );
     let event = &project.graphs[0].events[0];
     assert_eq!(event.args["unit_id"], "unit_scout");
-    assert_eq!(event.args["region_id"], "arena");
+    assert_eq!(event.args["region_id"], ALTERNATE_REGION_ID);
     assert!(
         !set_unit_enters_region_payload(
             &mut project,
             TRIGGER_ID,
             "evt_unit_enters_region",
             "unit_scout",
-            "arena",
+            ALTERNATE_REGION_ID,
         )
         .expect("exact edit is a no-op")
     );
@@ -178,6 +184,10 @@ fn unit_in_region_edit_changes_evaluated_condition() {
     let mut project = project_with_alternate_region();
     let condition = append_default_unit_in_region_condition(&mut project, TRIGGER_ID)
         .expect("append condition");
+    assert_eq!(
+        condition.args["region_id"], "reinforcement_point",
+        "the deterministic default must differ from the edit target"
+    );
 
     assert!(
         set_unit_in_region_condition_payload(
@@ -185,7 +195,7 @@ fn unit_in_region_edit_changes_evaluated_condition() {
             TRIGGER_ID,
             &condition.node_id,
             "unit_scout",
-            "arena",
+            ALTERNATE_REGION_ID,
         )
         .expect("edit region condition")
     );
@@ -209,7 +219,7 @@ fn unit_region_edits_reject_unknown_references_without_mutation() {
         TRIGGER_ID,
         "evt_unit_enters_region",
         "missing_unit",
-        "arena",
+        ALTERNATE_REGION_ID,
     )
     .expect_err("unknown event unit must fail");
     assert!(event_error.to_string().contains("unknown initial unit"));
@@ -234,7 +244,7 @@ fn unit_region_edits_reject_unknown_references_without_mutation() {
 fn project_with_alternate_region() -> super::TriggerEditorProject {
     let mut project = issue733_sample_project().expect("sample project");
     let mut region = project.regions["reinforcement_point"].clone();
-    region.region_id = "arena".to_string();
+    region.region_id = ALTERNATE_REGION_ID.to_string();
     project.regions.insert(region.region_id.clone(), region);
     project.validate().expect("alternate region is valid");
     project

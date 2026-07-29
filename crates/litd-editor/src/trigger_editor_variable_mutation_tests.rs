@@ -1,6 +1,7 @@
 use super::{
-    TriggerActionPaletteKind, TriggerEditorVariableType, append_default_trigger_action,
-    fire_unit_dies, issue733_sample_project, set_trigger_variable_action_value,
+    TriggerActionPaletteKind, TriggerEditorVariable, TriggerEditorVariableType,
+    append_default_trigger_action, fire_unit_dies, issue733_sample_project,
+    set_trigger_variable_action_value,
 };
 
 const TRIGGER_ID: &str = "trg_unit_death_reinforcement";
@@ -101,12 +102,18 @@ fn invalid_variable_edits_fail_without_mutation() {
 #[test]
 fn integer_variable_rejects_boolean_payload() {
     let mut project = issue733_sample_project().expect("sample project");
-    let variable = project
-        .variables
-        .get_mut("reinforcements_enabled")
-        .expect("sample variable");
-    variable.value_type = TriggerEditorVariableType::Integer;
-    variable.initial_value = "7".to_string();
+    project.variables.insert(
+        "integer_counter".to_string(),
+        TriggerEditorVariable {
+            name: "integer_counter".to_string(),
+            value_type: TriggerEditorVariableType::Integer,
+            initial_value: "7".to_string(),
+            array_values: Vec::new(),
+        },
+    );
+    project
+        .validate()
+        .expect("Boolean condition and integer edit target are valid");
     let action = append_default_trigger_action(
         &mut project,
         TRIGGER_ID,
@@ -119,7 +126,7 @@ fn integer_variable_rejects_boolean_payload() {
         &mut project,
         TRIGGER_ID,
         &action.node_id,
-        "reinforcements_enabled",
+        "integer_counter",
         "true",
     )
     .expect_err("type mismatch");
