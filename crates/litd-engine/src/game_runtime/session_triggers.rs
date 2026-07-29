@@ -31,6 +31,8 @@ use super::{MatchRuntimeSession, SessionOrder};
 // (kept modular so this evaluator stays under the 500-line ratchet).
 #[path = "session_trigger_plan.rs"]
 mod session_trigger_plan;
+#[path = "session_trigger_unit_orders.rs"]
+mod session_trigger_unit_orders;
 // #1856: region enter/leave transition collection.
 #[path = "session_region_triggers.rs"]
 mod session_region_triggers;
@@ -376,6 +378,9 @@ impl MatchRuntimeSession {
         if self.plan_effect_trigger_action(action, plan)? {
             return Ok(());
         }
+        if self.plan_unit_order_trigger_action(action, plan)? {
+            return Ok(());
+        }
         match action {
             TriggerAction::KillUnit { unit } => {
                 let already_planned = plan
@@ -394,68 +399,6 @@ impl MatchRuntimeSession {
                     field_id: *unit,
                     cell_x: *cell_x,
                     cell_z: *cell_z,
-                });
-            }
-            TriggerAction::OrderUnitMove {
-                unit,
-                cell_x,
-                cell_z,
-            } => {
-                let owner = self.field_unit(*unit).map(|u| u.owner).ok_or_else(|| {
-                    GameRuntimeError::Invalid {
-                        field: "session.trigger.order_unit".to_string(),
-                        reason: format!("unit {unit} is not a live field unit"),
-                    }
-                })?;
-                let ability = self
-                    .match_state
-                    .capabilities(*unit)?
-                    .iter()
-                    .find(|c| c.target_kind == super::super::groups::OrderTargetKind::Point)
-                    .map(|c| c.ability)
-                    .ok_or_else(|| GameRuntimeError::Invalid {
-                        field: "session.trigger.order_unit".to_string(),
-                        reason: format!("unit {unit} has no point-move ability"),
-                    })?;
-                let owner = u8::try_from(owner).map_err(|_| GameRuntimeError::Invalid {
-                    field: "session.trigger.order_unit".to_string(),
-                    reason: format!("unit {unit} owner {owner} exceeds player id range"),
-                })?;
-                plan.push(SessionOrder::IssueMove {
-                    player: owner,
-                    units: vec![*unit],
-                    ability,
-                    x: *cell_x,
-                    z: *cell_z,
-                    queued: false,
-                });
-                plan.push(SessionOrder::MoveFieldUnit {
-                    field_id: *unit,
-                    cell_x: *cell_x,
-                    cell_z: *cell_z,
-                });
-            }
-            TriggerAction::OrderUnitAbilityNoTarget {
-                unit,
-                ability,
-                queued,
-            } => {
-                let owner = self
-                    .field_unit(*unit)
-                    .map(|unit| unit.owner)
-                    .ok_or_else(|| GameRuntimeError::Invalid {
-                        field: "session.trigger.order_unit_ability_no_target".to_string(),
-                        reason: format!("unit {unit} is not a live field unit"),
-                    })?;
-                let owner = u8::try_from(owner).map_err(|_| GameRuntimeError::Invalid {
-                    field: "session.trigger.order_unit_ability_no_target".to_string(),
-                    reason: format!("unit {unit} owner {owner} exceeds player id range"),
-                })?;
-                plan.push(SessionOrder::IssueAbilityNoTarget {
-                    player: owner,
-                    units: vec![*unit],
-                    ability: *ability,
-                    queued: *queued,
                 });
             }
             TriggerAction::SetVariable { name, value } => {
