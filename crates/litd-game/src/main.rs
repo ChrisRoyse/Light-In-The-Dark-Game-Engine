@@ -280,7 +280,7 @@ where
                     .next()
                     .ok_or_else(|| cli_error("replay_speed", "--replay-speed requires a value"))?;
                 replay_speed = value
-                    .parse()
+                    .parse::<ReplaySpeed>()
                     .map_err(|error| cli_error("replay_speed", error.to_string()))?;
             }
             "--replay-perspective" => {
