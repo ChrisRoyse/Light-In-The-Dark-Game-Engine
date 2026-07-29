@@ -15,7 +15,7 @@ use litd_engine::{
         },
     },
 };
-use tracing::info;
+use tracing::{info, warn};
 use winit::{dpi::PhysicalSize, event::WindowEvent, window::Window};
 
 use crate::main_editor_ui::{
@@ -25,7 +25,9 @@ use crate::main_editor_ui::{
 use crate::main_egui_minimap::editor_shell_scene_report;
 use crate::main_egui_renderer_foliage::reload_editor_world_scene;
 use crate::main_egui_renderer_info::SurfaceRendererInfo;
-use crate::main_egui_scale::{drawable_size, editor_chrome_zoom_factor, non_zero_size};
+use crate::main_egui_scale::{
+    drawable_size, editor_chrome_zoom_factor_with_text_scale, non_zero_size,
+};
 use crate::main_egui_style::apply_editor_style;
 use crate::main_egui_surface::{color_array, preferred_egui_surface_format};
 use crate::main_egui_window::{corrected_minimum_size, request_minimum_inner_size};
@@ -50,6 +52,9 @@ pub struct EguiEditorRenderer {
     egui_renderer: Renderer,
     world_renderer: EditorWorldRenderer,
     shell: EditorShellRuntime,
+    preferences_store: litd_editor::editor_preferences::EditorPreferencesStore,
+    editor_preferences: litd_editor::editor_preferences::EditorPreferences,
+    accessibility_text_scale: f32,
     // #1485 finding 5a: cached surface-derived RendererInfo fields (adapter/format/present_mode).
     // Refreshed only on surface (re)configure; `info()` reads this instead of re-cloning the
     // adapter report and re-running two `format!("{:?}", ...)` every frame.
@@ -94,9 +99,21 @@ impl EguiEditorRenderer {
             "editor renderer surface configured"
         );
 
+        let preferences_store =
+            litd_editor::editor_preferences::EditorPreferencesStore::from_env()?;
+        let preferences_outcome = preferences_store.load_or_default_loud();
+        if !preferences_outcome.error.is_empty() {
+            warn!(
+                error = %preferences_outcome.error,
+                "editor preferences unavailable; explicit accessibility defaults selected"
+            );
+        }
+        let editor_preferences = preferences_outcome.preferences;
+        let accessibility_text_scale = editor_preferences.text_scale;
         let egui_ctx = egui::Context::default();
         apply_editor_style(&egui_ctx);
-        let chrome_zoom_factor = editor_chrome_zoom_factor(size)?;
+        let chrome_zoom_factor =
+            editor_chrome_zoom_factor_with_text_scale(size, accessibility_text_scale)?;
         egui_ctx.set_zoom_factor(chrome_zoom_factor);
         let egui_state = egui_winit::State::new(
             egui_ctx.clone(),
@@ -126,11 +143,12 @@ impl EguiEditorRenderer {
         );
         let shell_scene_report = editor_shell_scene_report(&asset_scene.report)?;
         info!("editor renderer initializing shell runtime");
-        let shell = EditorShellRuntime::new_with_world_scene_report(
+        let mut shell = EditorShellRuntime::new_with_world_scene_report(
             logical_width,
             logical_height,
             &shell_scene_report,
         )?;
+        shell.set_accessibility_text_scale(accessibility_text_scale)?;
         info!("editor renderer creating world renderer");
         context
             .device()
@@ -171,6 +189,9 @@ impl EguiEditorRenderer {
             egui_renderer,
             world_renderer,
             shell,
+            preferences_store,
+            editor_preferences,
+            accessibility_text_scale,
             surface_info,
             egui_chrome_zoom_factor: chrome_zoom_factor,
             egui_pixels_per_point: pixels_per_point,
@@ -282,6 +303,7 @@ impl EguiEditorRenderer {
         });
         self.egui_state
             .handle_platform_output(&self.window, full_output.platform_output);
+        self.sync_accessibility_text_scale()?;
         if self.shell.take_world_scene_reload_requested() {
             self.world_renderer = reload_editor_world_scene(
                 &mut self.shell,

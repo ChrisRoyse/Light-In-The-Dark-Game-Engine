@@ -13,6 +13,8 @@ pub const EDITOR_PREFERENCES_RECORD_KIND: &str = "litd.editor.preferences";
 pub const EDITOR_AUTOSAVE_RECORD_KIND: &str = "litd.editor.autosave_snapshot";
 pub const EDITOR_PREFERENCES_ENV: &str = "LITD_EDITOR_PREFERENCES";
 pub const EDITOR_AUTOSAVE_ASTER_ENV: &str = "LITD_EDITOR_AUTOSAVE_ASTER";
+pub const MIN_EDITOR_TEXT_SCALE: f32 = 1.0;
+pub const MAX_EDITOR_TEXT_SCALE: f32 = 2.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EditorThemePreference {
@@ -41,6 +43,8 @@ pub struct EditorPreferences {
     pub theme: EditorThemePreference,
     pub snap_grid_size: f32,
     pub performance_profile: String,
+    #[serde(default = "default_editor_text_scale")]
+    pub text_scale: f32,
     pub autosave: EditorAutosavePreferences,
 }
 
@@ -121,6 +125,7 @@ impl Default for EditorPreferences {
             theme: EditorThemePreference::Dark,
             snap_grid_size: 1.0,
             performance_profile: "balanced".to_string(),
+            text_scale: default_editor_text_scale(),
             autosave: EditorAutosavePreferences::default(),
         }
     }
@@ -152,6 +157,7 @@ impl EditorPreferences {
         if self.performance_profile.trim().is_empty() {
             return invalid_preferences("performance_profile", "performance profile is required");
         }
+        validate_editor_text_scale(self.text_scale)?;
         if let Some(seconds) = self.autosave.interval_seconds
             && !(5..=3600).contains(&seconds)
         {
@@ -162,6 +168,24 @@ impl EditorPreferences {
         }
         Ok(())
     }
+}
+
+pub fn validate_editor_text_scale(text_scale: f32) -> Result<(), EngineError> {
+    if !text_scale.is_finite()
+        || !(MIN_EDITOR_TEXT_SCALE..=MAX_EDITOR_TEXT_SCALE).contains(&text_scale)
+    {
+        return invalid_preferences(
+            "text_scale",
+            format!(
+                "text scale must be finite and within {MIN_EDITOR_TEXT_SCALE}..={MAX_EDITOR_TEXT_SCALE}, got {text_scale}"
+            ),
+        );
+    }
+    Ok(())
+}
+
+fn default_editor_text_scale() -> f32 {
+    1.0
 }
 
 fn invalid_preferences<T>(

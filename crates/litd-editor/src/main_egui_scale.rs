@@ -24,12 +24,21 @@ pub fn drawable_size(size: PhysicalSize<u32>) -> Option<PhysicalSize<u32>> {
 }
 
 pub fn editor_chrome_zoom_factor(size: PhysicalSize<u32>) -> Result<f32, EngineError> {
+    editor_chrome_zoom_factor_with_text_scale(size, 1.0)
+}
+
+pub fn editor_chrome_zoom_factor_with_text_scale(
+    size: PhysicalSize<u32>,
+    text_scale: f32,
+) -> Result<f32, EngineError> {
+    litd_editor::editor_preferences::validate_editor_text_scale(text_scale)?;
     let size = non_zero_size(size)?;
     let width_scale = size.width as f32 / REFERENCE_EDITOR_WIDTH;
     let height_scale = size.height as f32 / REFERENCE_EDITOR_HEIGHT;
-    let zoom = width_scale
+    let automatic_zoom = width_scale
         .min(height_scale)
         .clamp(1.0, MAX_EDITOR_CHROME_ZOOM);
+    let zoom = automatic_zoom * text_scale;
     if !zoom.is_finite() {
         return Err(EngineError::UiRenderInvalidConfig {
             field: "editor.chrome_zoom".to_string(),
@@ -92,5 +101,19 @@ mod tests {
             }
             other => panic!("expected InvalidSurfaceSize, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn editor_chrome_zoom_composes_persisted_accessibility_scale() {
+        assert_eq!(
+            editor_chrome_zoom_factor_with_text_scale(PhysicalSize::new(1920, 1080), 1.5)
+                .unwrap(),
+            1.5
+        );
+        let error =
+            editor_chrome_zoom_factor_with_text_scale(PhysicalSize::new(1920, 1080), 2.1)
+                .unwrap_err()
+                .to_string();
+        assert!(error.contains("text_scale"));
     }
 }

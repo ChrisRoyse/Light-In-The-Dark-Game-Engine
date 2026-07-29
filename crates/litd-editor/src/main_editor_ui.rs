@@ -127,6 +127,7 @@ const ERROR: Color32 = Color32::from_rgb(241, 116, 116);
 pub struct EditorShellRuntime {
     plan: EditorShellPlan,
     shell_state: ShellStateStore,
+    accessibility_text_scale: f32,
     mode_switch_count: u32,
     inspector_popout_count: u32,
     inspector_reattach_count: u32,
@@ -254,6 +255,7 @@ impl EditorShellRuntime {
         let mut runtime = Self {
             plan,
             shell_state,
+            accessibility_text_scale: 1.0,
             mode_switch_count: 0,
             inspector_popout_count: 0,
             inspector_reattach_count: 0,
@@ -388,6 +390,17 @@ impl EditorShellRuntime {
             self.shell_state.save_plan(&self.plan)?;
         }
         Ok(())
+    }
+
+    pub fn accessibility_text_scale(&self) -> f32 {
+        self.accessibility_text_scale
+    }
+
+    pub fn set_accessibility_text_scale(&mut self, text_scale: f32) -> Result<bool, EngineError> {
+        litd_editor::editor_preferences::validate_editor_text_scale(text_scale)?;
+        let changed = (self.accessibility_text_scale - text_scale).abs() > f32::EPSILON;
+        self.accessibility_text_scale = text_scale;
+        Ok(changed)
     }
 
     pub fn pop_out_inspector(&mut self) -> Result<(), EngineError> {

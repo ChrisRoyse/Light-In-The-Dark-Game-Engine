@@ -135,6 +135,8 @@ impl EditorShellRuntime {
                         ui.separator();
                         self.show_view_toggle_group(ui, "Display", DISPLAY_VIEW_TOGGLES);
                         ui.separator();
+                        self.show_accessibility_text_scale(ui);
+                        ui.separator();
                         if ui.button("Snap to Game Camera").clicked()
                             && let Err(err) = self
                                 .invoke_editor_command_by_id(COMMAND_SNAP_GAME_CAMERA, "top_bar")
@@ -144,6 +146,29 @@ impl EditorShellRuntime {
                     });
             },
         );
+    }
+
+    fn show_accessibility_text_scale(&mut self, ui: &mut egui::Ui) {
+        ui.label(RichText::new("Accessibility").color(GOLD).strong());
+        let current = self.accessibility_text_scale();
+        egui::ComboBox::from_id_salt("editor_accessibility_text_scale")
+            .selected_text(format!("Text {}%", (current * 100.0).round() as u32))
+            .show_ui(ui, |ui| {
+                for scale in [1.0, 1.25, 1.5, 1.75, 2.0] {
+                    let label = format!("{}%", (scale * 100.0) as u32);
+                    if ui
+                        .selectable_label((current - scale).abs() < f32::EPSILON, label)
+                        .clicked()
+                        && let Err(error) = self.set_accessibility_text_scale(scale)
+                    {
+                        tracing::error!(
+                            %error,
+                            text_scale = scale,
+                            "editor accessibility text scale rejected"
+                        );
+                    }
+                }
+            });
     }
 
     fn show_view_toggle_group(

@@ -14,6 +14,7 @@ fn preferences_persist_across_restart_with_known_autosave_interval() {
         units: EditorUnitsPreference::Meters,
         theme: EditorThemePreference::HighContrast,
         snap_grid_size: 0.5,
+        text_scale: 1.5,
         ..Default::default()
     };
     prefs.autosave.interval_seconds = Some(37);
@@ -31,6 +32,25 @@ fn preferences_persist_across_restart_with_known_autosave_interval() {
         outcome.preferences.theme,
         EditorThemePreference::HighContrast
     );
+    assert_eq!(outcome.preferences.text_scale, 1.5);
+}
+
+#[test]
+fn text_scale_defaults_for_old_records_and_rejects_invalid_values() {
+    let mut value = serde_json::to_value(EditorPreferences::default()).unwrap();
+    value.as_object_mut().unwrap().remove("text_scale");
+    let old: EditorPreferences = serde_json::from_value(value).unwrap();
+    assert_eq!(old.text_scale, 1.0);
+    old.validate().unwrap();
+
+    for invalid in [0.99, 2.01, f32::NAN, f32::INFINITY] {
+        let preferences = EditorPreferences {
+            text_scale: invalid,
+            ..Default::default()
+        };
+        let error = preferences.validate().unwrap_err().to_string();
+        assert!(error.contains("text_scale"), "error={error}");
+    }
 }
 
 #[test]

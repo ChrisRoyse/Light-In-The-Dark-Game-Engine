@@ -13,7 +13,7 @@ use litd_engine::EngineError;
 
 use super::EguiEditorRenderer;
 use crate::main_editor_ui::{logical_surface_size_from_physical, validate_pixels_per_point};
-use crate::main_egui_scale::{drawable_size, editor_chrome_zoom_factor};
+use crate::main_egui_scale::{drawable_size, editor_chrome_zoom_factor_with_text_scale};
 
 impl EguiEditorRenderer {
     pub(super) fn render_graph_passes(&self) -> u32 {
@@ -70,7 +70,8 @@ impl EguiEditorRenderer {
         &mut self,
         size: PhysicalSize<u32>,
     ) -> Result<f32, EngineError> {
-        let chrome_zoom_factor = editor_chrome_zoom_factor(size)?;
+        let chrome_zoom_factor =
+            editor_chrome_zoom_factor_with_text_scale(size, self.accessibility_text_scale)?;
         let previous = self.egui_chrome_zoom_factor;
         if (previous - chrome_zoom_factor).abs() > f32::EPSILON {
             self.egui_ctx.set_zoom_factor(chrome_zoom_factor);
@@ -84,6 +85,30 @@ impl EguiEditorRenderer {
             );
         }
         Ok(chrome_zoom_factor)
+    }
+
+    pub(super) fn sync_accessibility_text_scale(&mut self) -> Result<(), EngineError> {
+        let requested = self.shell.accessibility_text_scale();
+        if (requested - self.accessibility_text_scale).abs() <= f32::EPSILON {
+            return Ok(());
+        }
+        let mut next = self.editor_preferences.clone();
+        next.text_scale = requested;
+        let readback = self.preferences_store.save_preferences(&next)?;
+        let previous = self.accessibility_text_scale;
+        self.editor_preferences = next;
+        self.accessibility_text_scale = requested;
+        let chrome_zoom_factor = self.sync_editor_chrome_zoom(self.window.inner_size())?;
+        self.window.request_redraw();
+        info!(
+            previous_text_scale = previous,
+            text_scale = requested,
+            chrome_zoom_factor,
+            preferences_path = %readback.path,
+            preferences_fingerprint = %readback.fingerprint,
+            "editor accessibility text scale persisted and applied"
+        );
+        Ok(())
     }
 
     pub(super) fn log_shell_surface_evidence(
