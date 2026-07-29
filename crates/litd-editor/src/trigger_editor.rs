@@ -38,10 +38,14 @@ pub use trigger_editor_event_mutation::{
 };
 use trigger_editor_validate::validate_graph;
 pub use trigger_editor_variable_definition::{
-    TriggerVariablePaletteKind, add_default_trigger_variable, delete_trigger_variable,
+    TriggerVariablePaletteKind, add_default_trigger_variable, add_default_trigger_variable_array,
+    delete_trigger_variable, update_trigger_variable_array_definition,
     update_trigger_variable_definition,
 };
-pub use trigger_editor_variables::{TriggerEditorVariableType, set_trigger_variable_action_value};
+pub use trigger_editor_variables::{
+    TriggerEditorVariableType, set_trigger_variable_action_indexed_value,
+    set_trigger_variable_action_value,
+};
 use trigger_editor_variables::{apply_set_variable_action, validate_trigger_editor_variable_value};
 
 pub const TRIGGER_EDITOR_SCHEMA: &str = "litd.editor.trigger_editor.v2";
@@ -74,6 +78,8 @@ pub struct TriggerEditorVariable {
     #[serde(default)]
     pub value_type: TriggerEditorVariableType,
     pub initial_value: String,
+    #[serde(default)]
+    pub array_values: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -96,6 +102,7 @@ pub struct TriggerFireReport {
     pub created_unit_ids: Vec<String>,
     pub sleep_actions_ms: Vec<u32>,
     pub variable_values: BTreeMap<String, String>,
+    pub variable_array_values: BTreeMap<String, Vec<String>>,
     pub before_unit_count: usize,
     pub after_unit_count: usize,
     pub world_fingerprint: String,
@@ -138,8 +145,26 @@ impl TriggerEditorProject {
             if name != &variable.name {
                 return trigger_editor_error("variable.key", "variable key mismatch");
             }
-            validate_single_line("variable.initial_value", &variable.initial_value)?;
-            validate_trigger_editor_variable_value(variable, &variable.initial_value)?;
+            if variable.array_values.is_empty() {
+                validate_single_line("variable.initial_value", &variable.initial_value)?;
+                validate_trigger_editor_variable_value(variable, &variable.initial_value)?;
+            } else {
+                if !variable.initial_value.is_empty() {
+                    return trigger_editor_error(
+                        "variable.initial_value",
+                        "array variables must store values only in array_values",
+                    );
+                }
+                if variable.array_values.len() < 2 || variable.array_values.len() > 256 {
+                    return trigger_editor_error(
+                        "variable.array_values",
+                        "array size must be 2..=256",
+                    );
+                }
+                for value in &variable.array_values {
+                    validate_trigger_editor_variable_value(variable, value)?;
+                }
+            }
         }
         for (id, unit) in &self.initial_units {
             validate_symbol("unit.key", id)?;
@@ -187,6 +212,7 @@ pub fn issue733_sample_project() -> Result<TriggerEditorProject, EngineError> {
             name: "reinforcements_enabled".to_string(),
             value_type: TriggerEditorVariableType::Boolean,
             initial_value: "true".to_string(),
+            array_values: Vec::new(),
         },
     );
     let mut initial_units = BTreeMap::new();
@@ -407,7 +433,13 @@ pub fn fire_unit_dies(
         sleep_actions_ms,
         variable_values: variables
             .iter()
+            .filter(|(_, variable)| variable.array_values.is_empty())
             .map(|(name, variable)| (name.clone(), variable.initial_value.clone()))
+            .collect(),
+        variable_array_values: variables
+            .iter()
+            .filter(|(_, variable)| !variable.array_values.is_empty())
+            .map(|(name, variable)| (name.clone(), variable.array_values.clone()))
             .collect(),
         before_unit_count,
         after_unit_count: units.len(),

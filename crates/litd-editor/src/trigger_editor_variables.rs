@@ -57,11 +57,20 @@ pub(super) fn apply_set_variable_action(
 ) -> Result<(), EngineError> {
     let name = required_arg(action, "variable")?;
     let value = required_arg(action, "value")?;
-    let variable = variables.get_mut(name).ok_or_else(|| {
+    let variable = variables.get(name).ok_or_else(|| {
         trigger_editor_error_value("action.variable", format!("unknown variable {name}"))
     })?;
+    let index = validate_trigger_variable_action_target(
+        variable,
+        action.args.get("index").map(String::as_str),
+    )?;
     validate_trigger_editor_variable_value(variable, value)?;
-    variable.initial_value = value.to_string();
+    let variable = variables.get_mut(name).expect("variable existence checked");
+    if let Some(index) = index {
+        variable.array_values[index] = value.to_string();
+    } else {
+        variable.initial_value = value.to_string();
+    }
     Ok(())
 }
 
@@ -72,6 +81,24 @@ pub fn set_trigger_variable_action_value(
     variable_name: &str,
     value: &str,
 ) -> Result<bool, EngineError> {
+    set_trigger_variable_action_indexed_value(
+        project,
+        trigger_id,
+        node_id,
+        variable_name,
+        None,
+        value,
+    )
+}
+
+pub fn set_trigger_variable_action_indexed_value(
+    project: &mut TriggerEditorProject,
+    trigger_id: &str,
+    node_id: &str,
+    variable_name: &str,
+    index: Option<&str>,
+    value: &str,
+) -> Result<bool, EngineError> {
     project.validate()?;
     let variable = project.variables.get(variable_name).ok_or_else(|| {
         trigger_editor_error_value(
@@ -79,6 +106,7 @@ pub fn set_trigger_variable_action_value(
             format!("unknown variable {variable_name}"),
         )
     })?;
+    let parsed_index = validate_trigger_variable_action_target(variable, index)?;
     validate_trigger_editor_variable_value(variable, value)?;
     let graph_index = project
         .graphs
@@ -112,7 +140,9 @@ pub fn set_trigger_variable_action_value(
     }
     let same_variable = action.args.get("variable").map(String::as_str) == Some(variable_name);
     let same_value = action.args.get("value").map(String::as_str) == Some(value);
-    if same_variable && same_value {
+    let canonical_index = parsed_index.map(|index| index.to_string());
+    let same_index = action.args.get("index") == canonical_index.as_ref();
+    if same_variable && same_value && same_index {
         return Ok(false);
     }
     let before = project.clone();
@@ -121,10 +151,53 @@ pub fn set_trigger_variable_action_value(
         .args
         .insert("variable".to_string(), variable_name.to_string());
     action.args.insert("value".to_string(), value.to_string());
+    if let Some(index) = canonical_index {
+        action.args.insert("index".to_string(), index);
+    } else {
+        action.args.remove("index");
+    }
     action.variable_refs = vec![variable_name.to_string()];
     if let Err(error) = project.validate() {
         *project = before;
         return Err(error);
     }
     Ok(true)
+}
+
+pub(super) fn validate_trigger_variable_action_target(
+    variable: &TriggerEditorVariable,
+    index: Option<&str>,
+) -> Result<Option<usize>, EngineError> {
+    if variable.array_values.is_empty() {
+        if index.is_some() {
+            return trigger_editor_error(
+                "action.index",
+                format!("scalar variable {} forbids an array index", variable.name),
+            );
+        }
+        return Ok(None);
+    }
+    let raw = index.ok_or_else(|| {
+        trigger_editor_error_value(
+            "action.index",
+            format!("array variable {} requires an index", variable.name),
+        )
+    })?;
+    let parsed = raw.parse::<usize>().map_err(|_| {
+        trigger_editor_error_value(
+            "action.index",
+            format!("invalid array index {raw:?}; expected unsigned integer"),
+        )
+    })?;
+    if parsed >= variable.array_values.len() {
+        return trigger_editor_error(
+            "action.index",
+            format!(
+                "array index {parsed} is out of bounds for {} with size {}",
+                variable.name,
+                variable.array_values.len()
+            ),
+        );
+    }
+    Ok(Some(parsed))
 }

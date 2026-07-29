@@ -41,6 +41,7 @@ pub(super) fn condition_context(
         game: TriggerGameState {
             flags: variables
                 .iter()
+                .filter(|(_, value)| value.array_values.is_empty())
                 .filter_map(|(key, value)| match value.initial_value.as_str() {
                     "true" => Some((key.clone(), true)),
                     "false" => Some((key.clone(), false)),

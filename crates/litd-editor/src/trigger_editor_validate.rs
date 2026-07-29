@@ -14,7 +14,9 @@ use super::support::{
     parse_u32, parse_vec3, required_arg, trigger_editor_error, trigger_editor_error_value,
     validate_single_line, validate_symbol,
 };
-use super::trigger_editor_variables::validate_trigger_editor_variable_value;
+use super::trigger_editor_variables::{
+    validate_trigger_editor_variable_value, validate_trigger_variable_action_target,
+};
 use crate::mcp_trigger_tools::{EcaGraph, EcaNode};
 use crate::trigger_condition_library::validate_condition_args;
 use crate::trigger_event_catalog::validate_event_args;
@@ -108,6 +110,10 @@ fn validate_action(project: &TriggerEditorProject, action: &EcaNode) -> Result<(
             let variable = project.variables.get(name).ok_or_else(|| {
                 trigger_editor_error_value("action.variable", format!("unknown variable {name}"))
             })?;
+            validate_trigger_variable_action_target(
+                variable,
+                action.args.get("index").map(String::as_str),
+            )?;
             validate_trigger_editor_variable_value(variable, value)?;
         }
         other => {

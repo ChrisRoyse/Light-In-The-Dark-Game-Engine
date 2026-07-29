@@ -294,13 +294,20 @@ pub fn append_default_trigger_action(
                     "no variable is available for Set variable",
                 )
             })?;
+            let mut args = BTreeMap::from([(
+                "variable".to_string(),
+                variable.name.clone(),
+            )]);
+            if let Some(value) = variable.array_values.first() {
+                args.insert("index".to_string(), "0".to_string());
+                args.insert("value".to_string(), value.clone());
+            } else {
+                args.insert("value".to_string(), variable.initial_value.clone());
+            }
             TriggerActionDraft {
                 node_id: next_trigger_action_node_id(project, trigger_id, "act_set_variable")?,
                 operation: "set_variable".to_string(),
-                args: BTreeMap::from([
-                    ("variable".to_string(), variable.name.clone()),
-                    ("value".to_string(), variable.initial_value.clone()),
-                ]),
+                args,
                 variable_refs: vec![variable.name.clone()],
             }
         }

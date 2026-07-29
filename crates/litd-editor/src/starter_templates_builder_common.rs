@@ -376,6 +376,7 @@ fn flag(name: &str, initial_value: &str) -> (String, TriggerEditorVariable) {
             name: name.to_string(),
             value_type: TriggerEditorVariableType::Boolean,
             initial_value: initial_value.to_string(),
+            array_values: Vec::new(),
         },
     )
 }
