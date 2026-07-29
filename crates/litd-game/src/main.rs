@@ -96,12 +96,14 @@ where
     if cli.validate_only {
         return Ok(RunnerOutcome::Validated(Box::new(report)));
     }
-    let replay = cli.replay_viewer_path.map(|replay_path| ReplayViewerConfig {
-        replay_path,
-        speed: cli.replay_speed,
-        perspective: cli.replay_perspective,
-        paused: cli.replay_paused,
-    });
+    let replay = cli
+        .replay_viewer_path
+        .map(|replay_path| ReplayViewerConfig {
+            replay_path,
+            speed: cli.replay_speed,
+            perspective: cli.replay_perspective,
+            paused: cli.replay_paused,
+        });
     let runtime_report = run_runtime_host(
         readback,
         RuntimeHostConfig {
