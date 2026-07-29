@@ -1,6 +1,7 @@
 //! `litd-game` — the game runner. Runs packaged `.litdgame` artifacts only
 //! through the LitD runtime.
 
+mod lan_admission;
 mod lan_bot;
 mod lan_cli;
 mod lan_error;

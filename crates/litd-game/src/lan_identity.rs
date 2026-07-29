@@ -47,6 +47,10 @@ impl LanHandshakeIdentity {
     }
 
     pub fn verify_joiner(&self, joiner: &Self) -> Result<(), LanError> {
+        self.package.validate()?;
+        joiner.package.validate()?;
+        self.build.validate()?;
+        joiner.build.validate()?;
         verify_package(&self.package, &joiner.package)?;
         verify_build(&self.build, &joiner.build)
     }
@@ -93,7 +97,7 @@ impl LanPackageIdentity {
             )
         })?;
         require_nonempty("datasets_fingerprint", &runtime.datasets_fingerprint)?;
-        Ok(Self {
+        let identity = Self {
             package_sha256: package.package_sha256.clone(),
             package_bytes: u64::try_from(package.package_bytes).map_err(|_| {
                 identity_invalid("package_bytes", "package byte length exceeds u64")
@@ -107,7 +111,42 @@ impl LanPackageIdentity {
             manifest_integrity_verified: package.manifest_integrity_verified,
             runtime_lock_verified: package.runtime_lock_verified,
             playable_on_litd_runtime: package.playable_on_litd_runtime,
-        })
+        };
+        identity.validate()?;
+        Ok(identity)
+    }
+
+    fn validate(&self) -> Result<(), LanError> {
+        require_sha256("package_sha256", &self.package_sha256)?;
+        if self.package_bytes == 0 {
+            return Err(identity_invalid(
+                "package_bytes",
+                "validated package byte length is zero",
+            ));
+        }
+        for (field, value) in [
+            ("document_fingerprint", self.document_fingerprint.as_str()),
+            (
+                "play_build_fingerprint",
+                self.play_build_fingerprint.as_str(),
+            ),
+            ("manifest_fingerprint", self.manifest_fingerprint.as_str()),
+            ("datasets_fingerprint", self.datasets_fingerprint.as_str()),
+            ("runtime_id", self.runtime_id.as_str()),
+            ("lock_in_policy", self.lock_in_policy.as_str()),
+        ] {
+            require_nonempty(field, value)?;
+        }
+        if !self.manifest_integrity_verified
+            || !self.runtime_lock_verified
+            || !self.playable_on_litd_runtime
+        {
+            return Err(identity_invalid(
+                "package_verification",
+                "manifest integrity, runtime lock, and runtime playability must all be verified",
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -147,13 +186,32 @@ impl LanBuildIdentity {
                 "current executable is empty",
             ));
         }
-        Ok(Self {
+        let identity = Self {
             build_git_commit: build_git_commit.to_ascii_lowercase(),
             executable_sha256: sha256_hex(bytes),
             executable_bytes: u64::try_from(bytes.len()).map_err(|_| {
                 identity_invalid("executable_bytes", "executable byte length exceeds u64")
             })?,
-        })
+        };
+        identity.validate()?;
+        Ok(identity)
+    }
+
+    fn validate(&self) -> Result<(), LanError> {
+        if !is_sha1(&self.build_git_commit) {
+            return Err(identity_invalid(
+                "build_git_commit",
+                "build commit must be a full 40-character SHA-1",
+            ));
+        }
+        require_sha256("executable_sha256", &self.executable_sha256)?;
+        if self.executable_bytes == 0 {
+            return Err(identity_invalid(
+                "executable_bytes",
+                "current executable is empty",
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -286,6 +344,7 @@ mod tests {
     use super::*;
 
     const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+    const SHA256: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
     #[test]
     fn executable_identity_is_deterministic_and_byte_exact() {
@@ -326,5 +385,56 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn package_lock_must_be_verified() {
+        let mut identity = package_identity();
+        identity.runtime_lock_verified = false;
+
+        let error = identity.validate().unwrap_err();
+
+        assert!(matches!(
+            error,
+            LanError::IdentityInvalid {
+                field: "package_verification",
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn package_byte_mismatch_is_typed_and_deterministic() {
+        let host = package_identity();
+        let mut joiner = host.clone();
+        joiner.package_bytes += 1;
+
+        let first = verify_package(&host, &joiner).unwrap_err();
+        let second = verify_package(&host, &joiner).unwrap_err();
+
+        assert!(matches!(
+            first,
+            LanError::PackageMismatch {
+                field: "package_bytes",
+                ..
+            }
+        ));
+        assert_eq!(first.to_string(), second.to_string());
+    }
+
+    fn package_identity() -> LanPackageIdentity {
+        LanPackageIdentity {
+            package_sha256: SHA256.to_string(),
+            package_bytes: 128,
+            document_fingerprint: "document".to_string(),
+            play_build_fingerprint: "play-build".to_string(),
+            manifest_fingerprint: "manifest".to_string(),
+            datasets_fingerprint: "datasets".to_string(),
+            runtime_id: "litd.engine.runtime.v1".to_string(),
+            lock_in_policy: "litd-runtime-only".to_string(),
+            manifest_integrity_verified: true,
+            runtime_lock_verified: true,
+            playable_on_litd_runtime: true,
+        }
     }
 }

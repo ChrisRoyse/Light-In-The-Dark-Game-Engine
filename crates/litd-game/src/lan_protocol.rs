@@ -29,9 +29,9 @@ pub const LAN_DISCOVERY_PORT: u16 = 47810;
 /// Cap on a single framed message (guards against a hostile/garbled length prefix).
 pub const MAX_FRAME_BYTES: u32 = 4 * 1024 * 1024;
 
-/// The join handshake: proves the joiner carries the SAME packaged `.litdgame` AND the same
-/// build (identical hashing code) as the host. Both fields are compared at the host; any
-/// mismatch is a typed refusal (#1472 / same-package enforcement).
+/// The join handshake proves the joiner carries the exact validated `.litdgame`, exact
+/// executable bytes, embedded source commit, and fresh deterministic runtime state expected by
+/// the host. Every field is compared before the lobby can seat the joiner.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct JoinHello {
     pub protocol_version: u32,

@@ -7,8 +7,7 @@
 
 use std::path::PathBuf;
 
-use litd_engine::game_package::load_runtime_locked_package;
-use litd_engine::game_runtime::RuntimeDatasetsManifest;
+use litd_engine::game_package::{RuntimePackageReadback, load_runtime_locked_package};
 
 use crate::lan_error::LanError;
 use crate::lan_run::{self, HostRunConfig, JoinRunConfig};
@@ -32,7 +31,11 @@ enum LanMode {
 /// typed on any bad argument or dataset -- never a silent default.
 pub fn run_lan(args: &[String]) -> Result<(), LanError> {
     let raw = Raw::parse(args)?;
-    let manifest = load_manifest(&raw.package)?;
+    let package = load_package(&raw.package)?;
+    let manifest = package
+        .runtime
+        .as_ref()
+        .ok_or_else(|| arg_err("packaged .litdgame carries no runtime datasets"))?;
     match raw.mode()? {
         LanMode::Verify => {
             let path = raw
@@ -48,23 +51,20 @@ pub fn run_lan(args: &[String]) -> Result<(), LanError> {
         }
         LanMode::Host => {
             let cfg = raw.host_config()?;
-            lan_run::run_host(&manifest, &cfg).map(|_| ())
+            lan_run::run_host(&package, manifest, &cfg).map(|_| ())
         }
         LanMode::Join => {
             let cfg = raw.join_config()?;
-            lan_run::run_join(&manifest, &cfg).map(|_| ())
+            lan_run::run_join(&package, manifest, &cfg).map(|_| ())
         }
     }
 }
 
-fn load_manifest(package: &Option<PathBuf>) -> Result<RuntimeDatasetsManifest, LanError> {
+fn load_package(package: &Option<PathBuf>) -> Result<RuntimePackageReadback, LanError> {
     let path = package
         .as_ref()
         .ok_or_else(|| arg_err("LAN mode requires --package <path.litdgame>"))?;
-    let readback = load_runtime_locked_package(path, "litd-game-lan")?;
-    readback
-        .runtime
-        .ok_or_else(|| arg_err("packaged .litdgame carries no runtime datasets"))
+    load_runtime_locked_package(path, "litd-game-lan").map_err(Into::into)
 }
 
 /// The raw parsed argument bag; role configs are derived from it.

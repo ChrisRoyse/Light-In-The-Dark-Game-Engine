@@ -12,10 +12,15 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
-use litd_engine::game_runtime::{RuntimeDatasetsManifest, SessionOrder, SessionReplay};
+use litd_engine::{
+    game_package::RuntimePackageReadback,
+    game_runtime::{RuntimeDatasetsManifest, SessionOrder, SessionReplay},
+};
 
+use crate::lan_admission::admit;
 use crate::lan_bot::SlotBot;
 use crate::lan_error::{LanError, protocol_err};
+use crate::lan_identity::LanHandshakeIdentity;
 use crate::lan_lobby::LanLobby;
 use crate::lan_lockstep::{FrameBuffer, LockstepMatch, hash_verdict};
 use crate::lan_protocol::{
@@ -73,7 +78,12 @@ pub fn verify_replay(manifest: &RuntimeDatasetsManifest, path: &Path) -> Result<
 
 /// Run the authoritative host: bind, accept one joiner, enforce same-package, ready-up, and drive
 /// the lockstep match.
-pub fn run_host(manifest: &RuntimeDatasetsManifest, cfg: &HostRunConfig) -> Result<(), LanError> {
+pub fn run_host(
+    package: &RuntimePackageReadback,
+    manifest: &RuntimeDatasetsManifest,
+    cfg: &HostRunConfig,
+) -> Result<(), LanError> {
+    let host_identity = LanHandshakeIdentity::current(package)?;
     let listener = lan_transport::bind_host(cfg.port)?;
     let port = listener
         .local_addr()
@@ -92,7 +102,7 @@ pub fn run_host(manifest: &RuntimeDatasetsManifest, cfg: &HostRunConfig) -> Resu
     let mut stream = lan_transport::accept_one(&listener)?;
 
     let hello: JoinHello = read_frame(&mut stream)?;
-    let client_slot = match admit(manifest, &mut lobby, &hello) {
+    let client_slot = match admit(&host_identity, manifest, &mut lobby, &hello) {
         Ok(slot) => {
             write_frame(
                 &mut stream,
@@ -172,16 +182,20 @@ pub fn run_host(manifest: &RuntimeDatasetsManifest, cfg: &HostRunConfig) -> Resu
 
 /// Run the joiner: connect, handshake (optionally tampered), ready-up, then apply authoritative
 /// frames and report hashes.
-pub fn run_join(manifest: &RuntimeDatasetsManifest, cfg: &JoinRunConfig) -> Result<(), LanError> {
+pub fn run_join(
+    package: &RuntimePackageReadback,
+    manifest: &RuntimeDatasetsManifest,
+    cfg: &JoinRunConfig,
+) -> Result<(), LanError> {
+    let mut identity = LanHandshakeIdentity::current(package)?;
     let host_addr = resolve_host_addr(manifest, cfg)?;
     let mut stream = lan_transport::connect(&host_addr)?;
-    let mut fingerprint = manifest.datasets_fingerprint.clone();
     if cfg.tamper_fingerprint {
-        fingerprint.push_str("-TAMPERED");
+        identity.package.datasets_fingerprint.push_str("-TAMPERED");
     }
     let hello = JoinHello {
         protocol_version: LAN_PROTOCOL_VERSION,
-        datasets_fingerprint: fingerprint,
+        identity,
         lockstep_hash: LockstepMatch::lockstep_handshake_hash(manifest)?,
         player_name: cfg.player_name.clone(),
         requested_slot: cfg.requested_slot,
@@ -231,39 +245,6 @@ pub fn run_join(manifest: &RuntimeDatasetsManifest, cfg: &JoinRunConfig) -> Resu
 
 /// Same-package + build enforcement, then seat. Any mismatch is a typed error the caller turns
 /// into a `Refused` verdict.
-fn admit(
-    manifest: &RuntimeDatasetsManifest,
-    lobby: &mut LanLobby,
-    hello: &JoinHello,
-) -> Result<u8, LanError> {
-    if hello.protocol_version != LAN_PROTOCOL_VERSION {
-        return Err(LanError::ProtocolVersion {
-            host: LAN_PROTOCOL_VERSION,
-            joiner: hello.protocol_version,
-        });
-    }
-    if hello.datasets_fingerprint != manifest.datasets_fingerprint {
-        return Err(LanError::PackageMismatch {
-            field: "datasets_fingerprint",
-            host: manifest.datasets_fingerprint.clone(),
-            joiner: hello.datasets_fingerprint.clone(),
-        });
-    }
-    let expected = LockstepMatch::lockstep_handshake_hash(manifest)?;
-    if hello.lockstep_hash != expected {
-        return Err(LanError::PackageMismatch {
-            field: "lockstep_hash",
-            host: format!("{expected:016x}"),
-            joiner: format!("{:016x}", hello.lockstep_hash),
-        });
-    }
-    lobby.seat_joiner(
-        &hello.player_name,
-        hello.requested_slot,
-        hello.requested_faction,
-    )
-}
-
 /// Host authoritative loop. `s` walks the pipeline; frame `T = s - delay` is applied once its
 /// submissions (buffered `delay` steps earlier) are guaranteed present.
 fn host_match_loop(
