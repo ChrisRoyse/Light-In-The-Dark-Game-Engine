@@ -42,7 +42,7 @@ function Get-MsiRows {
     )
     $view = $Database.OpenView($Query)
     try {
-        $view.Execute()
+        [void]$view.Execute()
         $rows = @()
         while ($record = $view.Fetch()) {
             try {
@@ -57,7 +57,7 @@ function Get-MsiRows {
         }
         return @($rows)
     } finally {
-        $view.Close()
+        [void]$view.Close()
         [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($view)
     }
 }
@@ -109,7 +109,7 @@ function Export-MsiCabinet {
         "SELECT ``Name``, ``Data`` FROM ``_Streams`` WHERE ``Name`` = '$CabinetName'"
     )
     try {
-        $view.Execute()
+        [void]$view.Execute()
         $record = $view.Fetch()
         if ($null -eq $record) {
             throw "LITD_WINDOWS_MSI_CABINET_INVALID: embedded stream '$CabinetName' is missing"
@@ -150,7 +150,7 @@ function Export-MsiCabinet {
             [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($record)
         }
     } finally {
-        $view.Close()
+        [void]$view.Close()
         [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($view)
     }
 }
