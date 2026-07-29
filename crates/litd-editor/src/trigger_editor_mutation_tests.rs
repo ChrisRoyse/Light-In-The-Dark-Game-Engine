@@ -68,6 +68,18 @@ fn invalid_project_fails_before_mutation() {
 }
 
 #[test]
+fn project_validation_rejects_duplicate_persisted_action_orders() {
+    let mut project = issue733_sample_project().expect("sample project");
+    project.graphs[0].actions[1].order = project.graphs[0].actions[0].order;
+
+    let error = project
+        .validate()
+        .expect_err("duplicate action order must fail");
+
+    assert!(error.to_string().contains("duplicate action order"));
+}
+
+#[test]
 fn action_move_changes_semantic_execution_order() {
     let mut project = issue733_sample_project().expect("sample project");
     let before_fingerprint = project.stable_fingerprint().expect("before fingerprint");

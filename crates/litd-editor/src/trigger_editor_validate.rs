@@ -33,6 +33,7 @@ pub(super) fn validate_graph(
     }
     validate_unique_event_orders(graph)?;
     validate_unique_condition_orders(graph)?;
+    validate_unique_action_orders(graph)?;
     let vars = project
         .variables
         .keys()
@@ -82,6 +83,19 @@ fn validate_unique_condition_orders(graph: &EcaGraph) -> Result<(), EngineError>
             return trigger_editor_error(
                 "condition.order",
                 format!("duplicate condition order {}", condition.order),
+            );
+        }
+    }
+    Ok(())
+}
+
+fn validate_unique_action_orders(graph: &EcaGraph) -> Result<(), EngineError> {
+    let mut orders = BTreeSet::new();
+    for action in &graph.actions {
+        if !orders.insert(action.order) {
+            return trigger_editor_error(
+                "action.order",
+                format!("duplicate action order {}", action.order),
             );
         }
     }
