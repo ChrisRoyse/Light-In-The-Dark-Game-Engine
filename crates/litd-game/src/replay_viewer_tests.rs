@@ -9,8 +9,11 @@ use litd_engine::game_runtime::{
     players::{PlayerController, PlayerSlot},
     victory::VictoryCondition,
 };
+use litd_engine::input::ACTION_CAMERA_FORWARD;
+use winit::keyboard::KeyCode;
 
 use super::replay_viewer::{ReplaySpeed, ReplayViewer, ReplayViewerError};
+use super::replay_viewer_input::ReplayViewerInput;
 
 #[test]
 fn pause_speed_and_completion_preserve_recorded_hash() {
@@ -80,6 +83,45 @@ fn perspective_switch_changes_only_presentation_readback() {
             player_count: 2
         }
     ));
+}
+
+#[test]
+fn viewer_keymap_controls_preserve_sim_state_and_exclude_camera_actions() {
+    let manifest = sample_manifest();
+    let save = recorded_match(&manifest);
+    let mut viewer = ReplayViewer::new(&manifest, save).expect("viewer");
+    let before = viewer.snapshot().expect("before controls");
+    let mut input = ReplayViewerInput::new();
+    assert_eq!(input.bindings().action_count(), 8);
+    assert!(
+        input
+            .bindings()
+            .bindings_for(ACTION_CAMERA_FORWARD)
+            .is_empty()
+    );
+
+    input.set_key(KeyCode::Space, true);
+    assert!(input.apply(&mut viewer).expect("pause"));
+    release_key(&mut input, KeyCode::Space);
+    input.set_key(KeyCode::Digit4, true);
+    assert!(input.apply(&mut viewer).expect("quad speed"));
+    release_key(&mut input, KeyCode::Digit4);
+    input.set_key(KeyCode::Period, true);
+    assert!(input.apply(&mut viewer).expect("next perspective"));
+
+    let after = viewer.snapshot().expect("after controls");
+    assert!(after.paused);
+    assert_eq!(after.speed, ReplaySpeed::Quad);
+    assert_eq!(after.perspective, 1);
+    assert_eq!(after.applied_tick, before.applied_tick);
+    assert_eq!(after.order_cursor, before.order_cursor);
+    assert_eq!(after.state_hash, before.state_hash);
+}
+
+fn release_key(input: &mut ReplayViewerInput, key: KeyCode) {
+    input.finish_frame();
+    input.set_key(key, false);
+    input.finish_frame();
 }
 
 fn recorded_match(manifest: &RuntimeDatasetsManifest) -> litd_engine::game_runtime::SessionSave {
