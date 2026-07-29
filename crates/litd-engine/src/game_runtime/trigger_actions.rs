@@ -325,6 +325,13 @@ pub(super) fn validate_action_against_blueprint(
                 )));
             }
         }
+        TriggerAction::SpawnFieldUnit { owner, .. } => {
+            if !blueprint.slots.iter().any(|slot| slot.id == *owner) {
+                return Err(error(format!(
+                    "spawn_field_unit owner {owner} is absent from the match roster"
+                )));
+            }
+        }
         TriggerAction::CreateTimerWindow { timer, title } => {
             if title.trim().is_empty() {
                 return Err(error(format!(
@@ -365,7 +372,6 @@ pub(super) fn validate_action_against_blueprint(
         | TriggerAction::ConcealRegion { .. }
         | TriggerAction::PlayCinematic { .. }
         | TriggerAction::SkipCinematic
-        | TriggerAction::SpawnFieldUnit { .. }
         | TriggerAction::SetWeather { .. }
         | TriggerAction::CameraFollowUnit { .. }
         | TriggerAction::CameraClearFollow => {}

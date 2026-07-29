@@ -435,6 +435,14 @@ pub fn validate_trigger_graph_against_economy(
                         );
                     }
                 }
+                TriggerAction::SpawnFieldUnit { unit_key, .. } => {
+                    if unit_key.trim().is_empty() || economy.unit(unit_key).is_none() {
+                        return graph_error(
+                            &trigger.trigger_id,
+                            format!("spawn_field_unit references unknown unit {unit_key:?}"),
+                        );
+                    }
+                }
                 _ => {}
             }
         }
