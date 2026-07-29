@@ -381,6 +381,39 @@ pub fn fire_unit_dies(
     })
 }
 
+/// Mutate the runtime enable flag for one authored trigger graph.
+///
+/// The whole project is validated before and after the edit. A failed post-edit
+/// validation restores the original value, so callers never retain a partially
+/// invalid project.
+pub fn set_trigger_enabled(
+    project: &mut TriggerEditorProject,
+    trigger_id: &str,
+    enabled: bool,
+) -> Result<bool, EngineError> {
+    project.validate()?;
+    let index = project
+        .graphs
+        .iter()
+        .position(|graph| graph.trigger_id == trigger_id)
+        .ok_or_else(|| {
+            trigger_editor_error_value(
+                "set_enabled.trigger_id",
+                format!("unknown trigger graph {trigger_id}"),
+            )
+        })?;
+    let previous = project.graphs[index].enabled;
+    if previous == enabled {
+        return Ok(false);
+    }
+    project.graphs[index].enabled = enabled;
+    if let Err(error) = project.validate() {
+        project.graphs[index].enabled = previous;
+        return Err(error);
+    }
+    Ok(true)
+}
+
 pub fn trigger_graph_summary(graph: &EcaGraph) -> String {
     format!(
         "{}:{} events={} conditions={} actions={}",
@@ -395,3 +428,7 @@ pub fn trigger_graph_summary(graph: &EcaGraph) -> String {
 pub fn trigger_graph_stable_ron(graph: &EcaGraph) -> Result<String, EngineError> {
     to_stable_ron(graph)
 }
+
+#[cfg(test)]
+#[path = "trigger_editor_mutation_tests.rs"]
+mod trigger_editor_mutation_tests;

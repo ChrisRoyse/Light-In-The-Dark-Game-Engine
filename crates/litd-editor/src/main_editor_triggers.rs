@@ -1,7 +1,7 @@
 use egui::RichText;
 use litd_editor::{
     mcp_trigger_tools::{EcaGraph, EcaNode},
-    trigger_editor::{fire_unit_dies, trigger_graph_summary},
+    trigger_editor::{fire_unit_dies, set_trigger_enabled, trigger_graph_summary},
 };
 
 use super::main_editor_frame::panel_width;
@@ -9,10 +9,7 @@ use super::*;
 
 impl EditorShellRuntime {
     /// Invalidate the memoized trigger-graph RON byte count. Call after ANY mutation of
-    /// `trigger_editor_project` so the next draw re-serializes (#1461). O(1). The current editor
-    /// has no trigger-graph edit path (the project is a fixed sample and Fire takes `&self`), so
-    /// this hook is wired but not yet called — the invalidation contract for a future edit path.
-    #[allow(dead_code)]
+    /// `trigger_editor_project` so the next draw re-serializes (#1461). O(1).
     pub(super) fn mark_trigger_editor_dirty(&mut self) {
         self.trigger_editor_generation = self.trigger_editor_generation.wrapping_add(1);
     }
@@ -48,6 +45,7 @@ impl EditorShellRuntime {
             .trigger_editor_selected_graph
             .min(graph_count.saturating_sub(1));
         graph_picker(ui, self);
+        graph_enabled_control(ui, self);
         ui.separator();
         let graph = self.trigger_editor_project.graphs[self.trigger_editor_selected_graph].clone();
         // #1461: memoized byte count — RON-serialize the graph only when it (or the selection)
@@ -68,6 +66,38 @@ impl EditorShellRuntime {
                 .size(11.0)
                 .color(TEXT_DIM),
         );
+    }
+}
+
+fn graph_enabled_control(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime) {
+    let selected = runtime.trigger_editor_selected_graph;
+    let trigger_id = runtime.trigger_editor_project.graphs[selected]
+        .trigger_id
+        .clone();
+    let mut enabled = runtime.trigger_editor_project.graphs[selected].enabled;
+    if !ui.checkbox(&mut enabled, "Enabled").changed() {
+        return;
+    }
+    match set_trigger_enabled(&mut runtime.trigger_editor_project, &trigger_id, enabled) {
+        Ok(true) => {
+            runtime.mark_trigger_editor_dirty();
+            runtime.trigger_editor_last_action = format!(
+                "{} {trigger_id}",
+                if enabled { "enabled" } else { "disabled" }
+            );
+        }
+        Ok(false) => {
+            runtime.trigger_editor_last_action = format!("{trigger_id} already enabled={enabled}");
+        }
+        Err(error) => {
+            runtime.trigger_editor_last_action = error.to_string();
+            tracing::error!(
+                trigger_id,
+                enabled,
+                error = %error,
+                "trigger editor enable mutation failed"
+            );
+        }
     }
 }
 
