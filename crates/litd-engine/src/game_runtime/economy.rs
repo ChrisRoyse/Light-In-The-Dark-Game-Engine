@@ -58,18 +58,29 @@ impl PlayerAccounts {
     /// Grant resources (trigger API / harvest deposit). Unknown keys and overflow
     /// fail loud; clamping would make authored rewards diverge silently.
     pub fn grant(&mut self, key: &str, amount: u64) -> Result<u64, EngineError> {
+        let next = self.checked_grant_balance(key, amount)?;
         let slot = self
             .balances
             .get_mut(key)
-            .ok_or_else(|| econ_error("grant.key", format!("unknown resource {key}")))?;
-        let next = slot.checked_add(amount).ok_or_else(|| {
-            econ_error(
-                "grant.overflow",
-                format!("granting {amount} {key} would overflow balance {slot}"),
-            )
-        })?;
+            .expect("checked grant requires existing resource");
         *slot = next;
         Ok(*slot)
+    }
+
+    /// Preflight a grant without mutation. Multi-resource transactions use this
+    /// for every leg before committing the first balance.
+    pub fn checked_grant_balance(&self, key: &str, amount: u64) -> Result<u64, EngineError> {
+        let current = self
+            .balances
+            .get(key)
+            .copied()
+            .ok_or_else(|| econ_error("grant.key", format!("unknown resource {key}")))?;
+        current.checked_add(amount).ok_or_else(|| {
+            econ_error(
+                "grant.overflow",
+                format!("granting {amount} {key} would overflow balance {current}"),
+            )
+        })
     }
 
     /// Spend resources. Fails loud (typed) if the account cannot cover the cost -- never a

@@ -24,6 +24,8 @@ pub enum SessionOrder {
     AddWorker { worker_id: u32, node_id: String },
     /// Place a structure at a grid cell; the deterministic instance id is `n`th placed.
     PlaceStructure { struct_id: String, x: i32, z: i32 },
+    /// Cancel an incomplete deterministic structure instance and refund its costs.
+    CancelStructure { instance_id: u32 },
     /// Point a completed structure's rally at a cell or a live unit body (#1843 rally fix).
     SetRally { instance_id: u32, rally: RallyPoint },
     /// Queue a unit for training on a completed structure (#1785).
@@ -218,6 +220,9 @@ impl MatchRuntimeSession {
             }
             SessionOrder::PlaceStructure { struct_id, x, z } => {
                 self.economy.place_structure(struct_id, *x, *z)?;
+            }
+            SessionOrder::CancelStructure { instance_id } => {
+                self.economy.cancel_structure(*instance_id)?;
             }
             SessionOrder::SetRally { instance_id, rally } => {
                 self.economy.set_rally(*instance_id, *rally)?;

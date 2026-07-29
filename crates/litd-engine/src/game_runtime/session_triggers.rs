@@ -435,6 +435,10 @@ mod session_trigger_economy_tests;
 mod session_trigger_production_tests;
 
 #[cfg(test)]
+#[path = "session_trigger_cancel_tests.rs"]
+mod session_trigger_cancel_tests;
+
+#[cfg(test)]
 #[path = "session_trigger_alliance_tests.rs"]
 mod session_trigger_alliance_tests;
 

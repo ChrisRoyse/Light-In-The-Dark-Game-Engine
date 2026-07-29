@@ -16,7 +16,7 @@ use super::session_trigger_tests::on_trigger;
 
 const WORKER: u32 = 42;
 const NODE: &str = "gold_mine";
-const BARRACKS: &str = "barracks";
+pub(super) const BARRACKS: &str = "barracks";
 const SOLDIER: &str = "soldier";
 
 fn production_economy(gold: u64, lumber: u64) -> crate::game_runtime::LoweredEconomyRuleset {
@@ -80,7 +80,10 @@ fn production_manifest(
     manifest
 }
 
-fn production_manifest_without_triggers(gold: u64, lumber: u64) -> RuntimeDatasetsManifest {
+pub(super) fn production_manifest_without_triggers(
+    gold: u64,
+    lumber: u64,
+) -> RuntimeDatasetsManifest {
     let mut manifest = manifest_with(None);
     manifest.economy = production_economy(gold, lumber);
     manifest.datasets_fingerprint = manifest.compute_fingerprint();

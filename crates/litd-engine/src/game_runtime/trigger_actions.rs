@@ -67,6 +67,8 @@ pub enum TriggerAction {
         cell_x: i32,
         cell_z: i32,
     },
+    /// Cancel an incomplete deterministic structure instance and refund its costs.
+    CancelStructure { instance_id: u32 },
     /// Spawn a harvesting worker with an authored deterministic id.
     AddWorker { worker_id: u32, node_id: String },
     /// Set a deterministic placed-structure instance's rally target.
@@ -363,6 +365,7 @@ pub(super) fn validate_action_against_blueprint(
         | TriggerAction::FireTrigger { .. }
         | TriggerAction::GrantResource { .. }
         | TriggerAction::PlaceStructure { .. }
+        | TriggerAction::CancelStructure { .. }
         | TriggerAction::AddWorker { .. }
         | TriggerAction::SetRally { .. }
         | TriggerAction::TrainUnit { .. }

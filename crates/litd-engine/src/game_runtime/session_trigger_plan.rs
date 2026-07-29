@@ -221,6 +221,11 @@ impl MatchRuntimeSession {
                     z: *cell_z,
                 });
             }
+            TriggerAction::CancelStructure { instance_id } => {
+                plan.push(SessionOrder::CancelStructure {
+                    instance_id: *instance_id,
+                });
+            }
             TriggerAction::AddWorker { worker_id, node_id } => {
                 plan.push(SessionOrder::AddWorker {
                     worker_id: *worker_id,

@@ -233,17 +233,21 @@ impl EconomyWorld {
             .iter()
             .position(|s| s.instance_id == instance_id)
             .ok_or_else(|| econ_error("cancel.missing", format!("no structure {instance_id}")))?;
-        let structure = self.structures.remove(index);
+        let structure = &self.structures[index];
         if structure.complete {
             return Err(econ_error(
                 "cancel.complete",
                 "cannot cancel a completed structure",
             ));
         }
+        let gold_refund = u64::from(structure.gold_cost);
+        let lumber_refund = u64::from(structure.lumber_cost);
+        self.accounts.checked_grant_balance("gold", gold_refund)?;
         self.accounts
-            .grant("gold", u64::from(structure.gold_cost))?;
-        self.accounts
-            .grant("lumber", u64::from(structure.lumber_cost))?;
+            .checked_grant_balance("lumber", lumber_refund)?;
+        self.structures.remove(index);
+        self.accounts.grant("gold", gold_refund)?;
+        self.accounts.grant("lumber", lumber_refund)?;
         Ok(())
     }
 
