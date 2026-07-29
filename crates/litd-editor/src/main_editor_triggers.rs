@@ -1,9 +1,12 @@
+use std::collections::BTreeMap;
+
 use egui::RichText;
 use litd_editor::{
     mcp_trigger_tools::{EcaGraph, EcaNode},
     trigger_editor::{
-        TriggerActionMove, delete_trigger_action, fire_unit_dies, move_trigger_action,
-        set_trigger_enabled, trigger_graph_summary,
+        TriggerActionDraft, TriggerActionMove, append_trigger_action, delete_trigger_action,
+        fire_unit_dies, move_trigger_action, next_trigger_action_node_id, set_trigger_enabled,
+        trigger_graph_summary,
     },
 };
 
@@ -191,7 +194,14 @@ fn eca_nodes(ui: &mut egui::Ui, label: &str, nodes: &[EcaNode], color: egui::Col
 }
 
 fn action_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, graph: &EcaGraph) {
-    ui.label(RichText::new("Action").size(12.0).strong().color(TEXT));
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Action").size(12.0).strong().color(TEXT));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.small_button("Add wait").clicked() {
+                apply_action_append(runtime, &graph.trigger_id);
+            }
+        });
+    });
     for node in ordered(&graph.actions) {
         let mut requested_move = None;
         let mut requested_delete = false;
@@ -222,6 +232,43 @@ fn action_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, graph: &Eca
             apply_action_delete(runtime, &graph.trigger_id, &node.node_id);
         } else if let Some(direction) = requested_move {
             apply_action_move(runtime, &graph.trigger_id, &node.node_id, direction);
+        }
+    }
+}
+
+fn apply_action_append(runtime: &mut EditorShellRuntime, trigger_id: &str) {
+    let result = next_trigger_action_node_id(
+        &runtime.trigger_editor_project,
+        trigger_id,
+        "act_wait",
+    )
+    .and_then(|node_id| {
+        append_trigger_action(
+            &mut runtime.trigger_editor_project,
+            trigger_id,
+            TriggerActionDraft {
+                node_id,
+                operation: "sleep".to_string(),
+                args: BTreeMap::from([
+                    ("duration_ms".to_string(), "250".to_string()),
+                    ("reason".to_string(), "authored wait".to_string()),
+                ]),
+                variable_refs: Vec::new(),
+            },
+        )
+    });
+    match result {
+        Ok(action) => {
+            runtime.mark_trigger_editor_dirty();
+            runtime.trigger_editor_last_action = format!("added action {}", action.node_id);
+        }
+        Err(error) => {
+            runtime.trigger_editor_last_action = error.to_string();
+            tracing::error!(
+                trigger_id,
+                error = %error,
+                "trigger editor action append failed"
+            );
         }
     }
 }

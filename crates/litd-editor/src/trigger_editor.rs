@@ -20,7 +20,8 @@ use support::{
     unit_from_action, unit_type, validate_single_line, validate_symbol, validate_unit,
 };
 pub use trigger_editor_action_mutation::{
-    TriggerActionMove, delete_trigger_action, move_trigger_action,
+    TriggerActionDraft, TriggerActionMove, append_trigger_action, delete_trigger_action,
+    move_trigger_action, next_trigger_action_node_id,
 };
 use trigger_editor_validate::validate_graph;
 

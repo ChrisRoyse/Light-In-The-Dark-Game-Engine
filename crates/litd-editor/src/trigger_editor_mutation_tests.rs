@@ -1,6 +1,9 @@
+use std::collections::BTreeMap;
+
 use super::{
-    TRIGGER_EDITOR_SCHEMA, TriggerActionMove, delete_trigger_action, fire_unit_dies,
-    issue733_sample_project, move_trigger_action, set_trigger_enabled,
+    TRIGGER_EDITOR_SCHEMA, TriggerActionDraft, TriggerActionMove, append_trigger_action,
+    delete_trigger_action, fire_unit_dies, issue733_sample_project, move_trigger_action,
+    next_trigger_action_node_id, set_trigger_enabled,
 };
 
 const SAMPLE_TRIGGER_ID: &str = "trg_unit_death_reinforcement";
@@ -189,4 +192,82 @@ fn unknown_action_delete_target_fails_without_mutation() {
             .contains("unknown action node missing_action")
     );
     assert_eq!(project, before);
+}
+
+#[test]
+fn action_append_uses_next_order_and_changes_runtime_execution() {
+    let mut project = issue733_sample_project().expect("sample project");
+
+    let appended = append_trigger_action(
+        &mut project,
+        SAMPLE_TRIGGER_ID,
+        wait_action_draft("act_wait_extra", "125"),
+    )
+    .expect("append wait action");
+
+    assert_eq!(appended.order, 3);
+    assert_eq!(project.graphs[0].actions.len(), 3);
+    let report = fire_unit_dies(&project, "unit_scout").expect("extended trigger fires");
+    assert_eq!(
+        report.actions_executed,
+        vec![
+            "act_wait_for_death_animation",
+            "act_create_guard",
+            "act_wait_extra"
+        ]
+    );
+    assert_eq!(report.sleep_actions_ms, vec![250, 125]);
+}
+
+#[test]
+fn action_id_generation_is_stable_and_unique() {
+    let mut project = issue733_sample_project().expect("sample project");
+    let first =
+        next_trigger_action_node_id(&project, SAMPLE_TRIGGER_ID, "act_wait").expect("first id");
+    assert_eq!(first, "act_wait_1");
+    append_trigger_action(
+        &mut project,
+        SAMPLE_TRIGGER_ID,
+        wait_action_draft(&first, "250"),
+    )
+    .expect("append first generated id");
+
+    let second =
+        next_trigger_action_node_id(&project, SAMPLE_TRIGGER_ID, "act_wait").expect("second id");
+    assert_eq!(second, "act_wait_2");
+}
+
+#[test]
+fn duplicate_or_invalid_action_append_rolls_back() {
+    let mut project = issue733_sample_project().expect("sample project");
+    let before = project.clone();
+    let error = append_trigger_action(
+        &mut project,
+        SAMPLE_TRIGGER_ID,
+        wait_action_draft("act_create_guard", "250"),
+    )
+    .expect_err("duplicate node id must fail");
+    assert!(error.to_string().contains("duplicate node id act_create_guard"));
+    assert_eq!(project, before);
+
+    let error = append_trigger_action(
+        &mut project,
+        SAMPLE_TRIGGER_ID,
+        wait_action_draft("act_invalid_wait", "0"),
+    )
+    .expect_err("invalid wait duration must fail");
+    assert!(error.to_string().contains("sleep must be 1..=60000 ms"));
+    assert_eq!(project, before);
+}
+
+fn wait_action_draft(node_id: &str, duration_ms: &str) -> TriggerActionDraft {
+    TriggerActionDraft {
+        node_id: node_id.to_string(),
+        operation: "sleep".to_string(),
+        args: BTreeMap::from([
+            ("duration_ms".to_string(), duration_ms.to_string()),
+            ("reason".to_string(), "authored wait".to_string()),
+        ]),
+        variable_refs: Vec::new(),
+    }
 }

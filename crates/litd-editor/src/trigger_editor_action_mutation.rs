@@ -1,17 +1,25 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use litd_engine::EngineError;
 
 use super::{
     TriggerEditorProject,
-    support::{trigger_editor_error, trigger_editor_error_value},
+    support::{trigger_editor_error, trigger_editor_error_value, validate_symbol},
 };
-use crate::mcp_trigger_tools::EcaNode;
+use crate::mcp_trigger_tools::{EcaGraph, EcaNode};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TriggerActionMove {
     Earlier,
     Later,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TriggerActionDraft {
+    pub node_id: String,
+    pub operation: String,
+    pub args: BTreeMap<String, String>,
+    pub variable_refs: Vec<String>,
 }
 
 /// Move one action by one position in its graph's authored execution order.
@@ -37,15 +45,7 @@ pub fn move_trigger_action(
             )
         })?;
     let graph = &project.graphs[graph_index];
-    let mut seen_orders = BTreeSet::new();
-    for action in &graph.actions {
-        if !seen_orders.insert(action.order) {
-            return trigger_editor_error(
-                "move_action.order",
-                format!("duplicate action order {}", action.order),
-            );
-        }
-    }
+    validate_unique_action_orders(graph, "move_action.order")?;
     let mut ordered_indices = (0..graph.actions.len()).collect::<Vec<_>>();
     ordered_indices.sort_by_key(|index| graph.actions[*index].order);
     let position = ordered_indices
@@ -120,4 +120,133 @@ pub fn delete_trigger_action(
         return Err(error);
     }
     Ok(removed)
+}
+
+/// Return the next deterministic numeric node ID for an action stem.
+pub fn next_trigger_action_node_id(
+    project: &TriggerEditorProject,
+    trigger_id: &str,
+    stem: &str,
+) -> Result<String, EngineError> {
+    project.validate()?;
+    validate_symbol("append_action.node_id_stem", stem)?;
+    let graph = graph_by_id(project, trigger_id, "append_action.trigger_id")?;
+    let prefix = format!("{stem}_");
+    let next_suffix = graph
+        .events
+        .iter()
+        .chain(graph.conditions.iter())
+        .chain(graph.actions.iter())
+        .filter_map(|node| node.node_id.strip_prefix(&prefix))
+        .filter_map(|suffix| suffix.parse::<u32>().ok())
+        .max()
+        .unwrap_or(0)
+        .checked_add(1)
+        .ok_or_else(|| {
+            trigger_editor_error_value(
+                "append_action.node_id",
+                format!("node id suffix exhausted for stem {stem}"),
+            )
+        })?;
+    let node_id = format!("{prefix}{next_suffix}");
+    if graph
+        .events
+        .iter()
+        .chain(graph.conditions.iter())
+        .chain(graph.actions.iter())
+        .any(|node| node.node_id == node_id)
+    {
+        return trigger_editor_error(
+            "append_action.node_id",
+            format!("duplicate node id {node_id}"),
+        );
+    }
+    Ok(node_id)
+}
+
+/// Append one validated action using a derived, stable execution order.
+pub fn append_trigger_action(
+    project: &mut TriggerEditorProject,
+    trigger_id: &str,
+    draft: TriggerActionDraft,
+) -> Result<EcaNode, EngineError> {
+    project.validate()?;
+    let graph_index = project
+        .graphs
+        .iter()
+        .position(|graph| graph.trigger_id == trigger_id)
+        .ok_or_else(|| {
+            trigger_editor_error_value(
+                "append_action.trigger_id",
+                format!("unknown trigger graph {trigger_id}"),
+            )
+        })?;
+    let graph = &project.graphs[graph_index];
+    if graph
+        .events
+        .iter()
+        .chain(graph.conditions.iter())
+        .chain(graph.actions.iter())
+        .any(|node| node.node_id == draft.node_id)
+    {
+        return trigger_editor_error(
+            "append_action.node_id",
+            format!("duplicate node id {}", draft.node_id),
+        );
+    }
+    validate_unique_action_orders(graph, "append_action.order")?;
+    let order = graph
+        .actions
+        .iter()
+        .map(|action| action.order)
+        .max()
+        .unwrap_or(0)
+        .checked_add(1)
+        .ok_or_else(|| {
+            trigger_editor_error_value("append_action.order", "action order exhausted")
+        })?;
+    let action = EcaNode {
+        node_id: draft.node_id,
+        operation: draft.operation,
+        order,
+        args: draft.args,
+        variable_refs: draft.variable_refs,
+    };
+    let before = project.clone();
+    project.graphs[graph_index].actions.push(action.clone());
+    if let Err(error) = project.validate() {
+        *project = before;
+        return Err(error);
+    }
+    Ok(action)
+}
+
+fn graph_by_id<'a>(
+    project: &'a TriggerEditorProject,
+    trigger_id: &str,
+    field: &'static str,
+) -> Result<&'a EcaGraph, EngineError> {
+    project
+        .graphs
+        .iter()
+        .find(|graph| graph.trigger_id == trigger_id)
+        .ok_or_else(|| {
+            trigger_editor_error_value(field, format!("unknown trigger graph {trigger_id}"))
+        })
+}
+
+fn validate_unique_action_orders(
+    graph: &EcaGraph,
+    field: &'static str,
+) -> Result<(), EngineError> {
+    let mut seen_orders = BTreeSet::new();
+    for action in &graph.actions {
+        if !seen_orders.insert(action.order) {
+            return trigger_editor_error(
+                field,
+                format!("duplicate action order {}", action.order),
+            );
+        }
+    }
+    Ok(())
 }
