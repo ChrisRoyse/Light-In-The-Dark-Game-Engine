@@ -36,6 +36,7 @@ pub const MAX_FRAME_BYTES: u32 = 4 * 1024 * 1024;
 pub struct JoinHello {
     pub protocol_version: u32,
     /// Exact validated package plus running executable identity.
+    #[serde(default)]
     pub identity: LanHandshakeIdentity,
     /// The combined_state_hash of a FRESH session built from the manifest. Identical package +
     /// identical build => identical value; a divergent build (different hashing) is caught here
@@ -238,5 +239,22 @@ mod tests {
         let mut cursor = std::io::Cursor::new(framed);
         let error = read_frame::<_, LanMessage>(&mut cursor).unwrap_err();
         assert_eq!(error.code(), "LITD_LAN_PROTOCOL");
+    }
+
+    #[test]
+    fn version_one_hello_decodes_for_typed_version_refusal() {
+        let legacy = br#"{
+            "protocol_version":1,
+            "datasets_fingerprint":"legacy",
+            "lockstep_hash":1,
+            "player_name":"joiner",
+            "requested_slot":1,
+            "requested_faction":1
+        }"#;
+
+        let decoded: JoinHello = serde_json::from_slice(legacy).expect("decode legacy envelope");
+
+        assert_eq!(decoded.protocol_version, 1);
+        assert_eq!(decoded.identity, LanHandshakeIdentity::default());
     }
 }

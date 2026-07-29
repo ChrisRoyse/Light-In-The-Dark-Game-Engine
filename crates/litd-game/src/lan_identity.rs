@@ -10,7 +10,7 @@ use crate::lan_error::LanError;
 
 const BUILD_GIT_COMMIT: &str = env!("LITD_BUILD_GIT_COMMIT");
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LanPackageIdentity {
     pub package_sha256: String,
     pub package_bytes: u64,
@@ -25,14 +25,14 @@ pub struct LanPackageIdentity {
     pub playable_on_litd_runtime: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LanBuildIdentity {
     pub build_git_commit: String,
     pub executable_sha256: String,
     pub executable_bytes: u64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LanHandshakeIdentity {
     pub package: LanPackageIdentity,
     pub build: LanBuildIdentity,

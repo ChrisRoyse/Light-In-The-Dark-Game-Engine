@@ -76,6 +76,23 @@ mod tests {
     }
 
     #[test]
+    fn old_protocol_refuses_typed_before_identity_or_lobby_mutation() {
+        let host = identity();
+        let mut hello = hello(LanHandshakeIdentity::default());
+        hello.protocol_version = 1;
+        let mut lobby = LanLobby::new(2, "host", 0).expect("lobby");
+        let before = lobby.snapshot();
+
+        let error = admit_exact(&host, hello.lockstep_hash, &mut lobby, &hello).unwrap_err();
+
+        assert!(matches!(
+            error,
+            LanError::ProtocolVersion { host: 2, joiner: 1 }
+        ));
+        assert_eq!(lobby.snapshot(), before);
+    }
+
+    #[test]
     fn executable_mismatch_refuses_before_lobby_mutation() {
         let host = identity();
         let mut hello = hello(host.clone());

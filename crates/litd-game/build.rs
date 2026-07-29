@@ -32,6 +32,10 @@ fn embed_git_commit() {
     let git_head = git_output(repo_root, &["rev-parse", "--git-path", "HEAD"]);
     println!("cargo::rerun-if-changed=build.rs");
     println!("cargo::rerun-if-changed={git_head}");
+    if let Some(head_ref) = git_output_optional(repo_root, &["symbolic-ref", "-q", "HEAD"]) {
+        let ref_path = git_output(repo_root, &["rev-parse", "--git-path", &head_ref]);
+        println!("cargo::rerun-if-changed={ref_path}");
+    }
     println!("cargo::rustc-env=LITD_BUILD_GIT_COMMIT={commit}");
 }
 
@@ -53,6 +57,20 @@ fn git_output(repo_root: &Path, args: &[&str]) -> String {
         .expect("git output must be utf-8")
         .trim()
         .to_string()
+}
+
+fn git_output_optional(repo_root: &Path, args: &[&str]) -> Option<String> {
+    let output = Command::new("git")
+        .args(args)
+        .current_dir(repo_root)
+        .output()
+        .ok()?;
+    output.status.success().then(|| {
+        String::from_utf8(output.stdout)
+            .expect("git output must be utf-8")
+            .trim()
+            .to_string()
+    })
 }
 
 fn is_sha1(value: &str) -> bool {
