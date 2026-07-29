@@ -18,6 +18,16 @@ var normal_texture: texture_2d<f32>;
 @group(0) @binding(4)
 var metallic_roughness_texture: texture_2d<f32>;
 
+struct ReplayFogUniform {
+    // enabled, width, height, reserved
+    config: vec4<u32>,
+};
+
+@group(1) @binding(0)
+var replay_fog_texture: texture_2d<u32>;
+@group(1) @binding(1)
+var<uniform> replay_fog: ReplayFogUniform;
+
 struct VertexIn {
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
@@ -103,7 +113,8 @@ fn litd_editor_foliage_vs(input: VertexIn, instance: FoliageInstanceIn) -> Verte
 @fragment
 fn litd_editor_world_fs(input: VertexOut) -> @location(0) vec4<f32> {
     let lit = litd_editor_world_lighting(input);
-    return vec4<f32>(max(lit, vec3<f32>(0.0)), 1.0);
+    let fogged = litd_editor_replay_fog_color(lit, input.world_position);
+    return vec4<f32>(max(fogged, vec3<f32>(0.0)), 1.0);
 }
 
 @fragment
@@ -112,7 +123,8 @@ fn litd_editor_world_foliage_fs(input: VertexOut) -> @location(0) vec4<f32> {
         discard;
     }
     let lit = litd_editor_world_lighting(input);
-    return vec4<f32>(max(lit, vec3<f32>(0.0)), input.foliage_fade);
+    let fogged = litd_editor_replay_fog_color(lit, input.world_position);
+    return vec4<f32>(max(fogged, vec3<f32>(0.0)), input.foliage_fade);
 }
 
 @fragment
@@ -133,8 +145,52 @@ fn litd_editor_world_emissive_fs(input: VertexOut) -> @location(0) vec4<f32> {
     let to_camera = normalize(world.camera_pos.xyz - input.world_position);
     let rim = pow(1.0 - clamp(dot(geometric_normal, to_camera), 0.0, 1.0), 2.0);
     let additive_alpha = clamp(smoothstep(0.05, 3.5, emissive_strength), 0.0, 1.0);
+    let fog_visibility = litd_editor_replay_fog_emissive(input.world_position);
+    if fog_visibility <= 0.0 {
+        discard;
+    }
     let glow = input.color_emissive.rgb * emissive_strength * (1.25 + rim * 2.10);
-    return vec4<f32>(glow * additive_alpha, additive_alpha);
+    return vec4<f32>(
+        glow * additive_alpha * fog_visibility,
+        additive_alpha * fog_visibility,
+    );
+}
+
+fn litd_editor_replay_fog_state(world_position: vec3<f32>) -> u32 {
+    if replay_fog.config.x == 0u {
+        return 2u;
+    }
+    let cell = vec2<i32>(floor(world_position.x), floor(world_position.z));
+    let width = i32(replay_fog.config.y);
+    let height = i32(replay_fog.config.z);
+    if cell.x < 0 || cell.y < 0 || cell.x >= width || cell.y >= height {
+        return 0u;
+    }
+    return textureLoad(replay_fog_texture, cell, 0).r;
+}
+
+fn litd_editor_replay_fog_color(color: vec3<f32>, world_position: vec3<f32>) -> vec3<f32> {
+    let state = litd_editor_replay_fog_state(world_position);
+    if state == 2u {
+        return color;
+    }
+    if state == 1u {
+        let luma = dot(color, vec3<f32>(0.2126, 0.7152, 0.0722));
+        let remembered = mix(vec3<f32>(luma), color, 0.24);
+        return remembered * 0.45 + vec3<f32>(0.004, 0.009, 0.018);
+    }
+    return vec3<f32>(0.002, 0.004, 0.008);
+}
+
+fn litd_editor_replay_fog_emissive(world_position: vec3<f32>) -> f32 {
+    let state = litd_editor_replay_fog_state(world_position);
+    if state == 2u {
+        return 1.0;
+    }
+    if state == 1u {
+        return 0.05;
+    }
+    return 0.0;
 }
 
 fn litd_editor_world_atmosphere_fog(

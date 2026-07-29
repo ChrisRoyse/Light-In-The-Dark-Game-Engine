@@ -270,11 +270,13 @@ pub(super) fn bind_group(
 pub(super) fn pipeline(
     device: &wgpu::Device,
     bind_group_layout: &wgpu::BindGroupLayout,
+    fog_bind_group_layout: &wgpu::BindGroupLayout,
     format: wgpu::TextureFormat,
 ) -> wgpu::RenderPipeline {
     world_pipeline(WorldPipelineArgs {
         device,
         bind_group_layout,
+        fog_bind_group_layout,
         format,
         label: "litd-editor-world-pipeline",
         vertex_entry: "litd_editor_world_vs",
@@ -288,11 +290,13 @@ pub(super) fn pipeline(
 pub(super) fn additive_pipeline(
     device: &wgpu::Device,
     bind_group_layout: &wgpu::BindGroupLayout,
+    fog_bind_group_layout: &wgpu::BindGroupLayout,
     format: wgpu::TextureFormat,
 ) -> wgpu::RenderPipeline {
     world_pipeline(WorldPipelineArgs {
         device,
         bind_group_layout,
+        fog_bind_group_layout,
         format,
         label: "litd-editor-world-additive-emissive-pipeline",
         vertex_entry: "litd_editor_world_vs",
@@ -317,11 +321,13 @@ pub(super) fn additive_pipeline(
 pub(super) fn foliage_pipeline(
     device: &wgpu::Device,
     bind_group_layout: &wgpu::BindGroupLayout,
+    fog_bind_group_layout: &wgpu::BindGroupLayout,
     format: wgpu::TextureFormat,
 ) -> wgpu::RenderPipeline {
     world_pipeline(WorldPipelineArgs {
         device,
         bind_group_layout,
+        fog_bind_group_layout,
         format,
         label: "litd-editor-world-instanced-foliage-pipeline",
         vertex_entry: "litd_editor_foliage_vs",
@@ -335,6 +341,7 @@ pub(super) fn foliage_pipeline(
 struct WorldPipelineArgs<'a> {
     device: &'a wgpu::Device,
     bind_group_layout: &'a wgpu::BindGroupLayout,
+    fog_bind_group_layout: &'a wgpu::BindGroupLayout,
     format: wgpu::TextureFormat,
     label: &'static str,
     vertex_entry: &'static str,
@@ -348,6 +355,7 @@ fn world_pipeline(args: WorldPipelineArgs<'_>) -> wgpu::RenderPipeline {
     let WorldPipelineArgs {
         device,
         bind_group_layout,
+        fog_bind_group_layout,
         format,
         label,
         vertex_entry,
@@ -362,7 +370,7 @@ fn world_pipeline(args: WorldPipelineArgs<'_>) -> wgpu::RenderPipeline {
     });
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("litd-editor-world-pipeline-layout"),
-        bind_group_layouts: &[bind_group_layout],
+        bind_group_layouts: &[bind_group_layout, fog_bind_group_layout],
         push_constant_ranges: &[],
     });
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {

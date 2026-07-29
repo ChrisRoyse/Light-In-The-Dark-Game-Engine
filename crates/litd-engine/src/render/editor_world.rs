@@ -11,6 +11,8 @@ use crate::{
 
 #[path = "editor_world_evidence.rs"]
 mod editor_world_evidence;
+#[path = "editor_world_fog.rs"]
+mod editor_world_fog;
 #[path = "editor_world_foliage.rs"]
 mod editor_world_foliage;
 #[path = "editor_world_frame.rs"]
@@ -35,6 +37,7 @@ mod editor_world_visual_preset;
 
 pub use editor_world_evidence::EditorWorldRenderEvidence;
 use editor_world_evidence::EditorWorldUniform;
+pub use editor_world_fog::{EditorWorldFogCell, EditorWorldFogFrame};
 pub use editor_world_foliage::{EditorWorldFoliageBuffers, EditorWorldFoliageInstance};
 use editor_world_gpu::{
     DepthTarget, GpuEditorWorldTexture, TextureColorSpace, additive_pipeline, bind_group,
@@ -184,6 +187,7 @@ pub struct EditorWorldRenderer {
     pipeline: wgpu::RenderPipeline,
     additive_pipeline: wgpu::RenderPipeline,
     foliage_pipeline: wgpu::RenderPipeline,
+    fog: editor_world_fog::EditorWorldFogGpu,
     uniform_buffer: wgpu::Buffer,
     uniform_bind_group: wgpu::BindGroup,
     _base_color_texture: GpuEditorWorldTexture,
@@ -281,11 +285,25 @@ impl EditorWorldRenderer {
             &normal_texture,
             &metallic_roughness_texture,
         );
-        let pipeline = pipeline(device, &bind_group_layout, EDITOR_WORLD_HDR_FORMAT);
-        let additive_pipeline =
-            additive_pipeline(device, &bind_group_layout, EDITOR_WORLD_HDR_FORMAT);
-        let foliage_pipeline =
-            foliage_pipeline(device, &bind_group_layout, EDITOR_WORLD_HDR_FORMAT);
+        let fog = editor_world_fog::EditorWorldFogGpu::new(device, queue);
+        let pipeline = pipeline(
+            device,
+            &bind_group_layout,
+            fog.layout(),
+            EDITOR_WORLD_HDR_FORMAT,
+        );
+        let additive_pipeline = additive_pipeline(
+            device,
+            &bind_group_layout,
+            fog.layout(),
+            EDITOR_WORLD_HDR_FORMAT,
+        );
+        let foliage_pipeline = foliage_pipeline(
+            device,
+            &bind_group_layout,
+            fog.layout(),
+            EDITOR_WORLD_HDR_FORMAT,
+        );
         let post = EditorWorldPost::new(device, surface_width, surface_height, surface_format);
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("litd-editor-world-vertices"),
@@ -323,6 +341,7 @@ impl EditorWorldRenderer {
             pipeline,
             additive_pipeline,
             foliage_pipeline,
+            fog,
             uniform_buffer,
             uniform_bind_group,
             _base_color_texture: base_color_texture,

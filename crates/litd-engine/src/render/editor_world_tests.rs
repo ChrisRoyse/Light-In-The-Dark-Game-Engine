@@ -167,6 +167,9 @@ fn editor_world_shader_keeps_hdr_emissive_and_tonemap_contract() {
     assert!(EDITOR_WORLD_WGSL.contains("foliage_fade"));
     assert!(EDITOR_WORLD_WGSL.contains("smoothstep(instance.cull_wind.x"));
     assert!(EDITOR_WORLD_WGSL.contains("litd_editor_world_atmosphere_fog"));
+    assert!(EDITOR_WORLD_WGSL.contains("litd_editor_replay_fog_color"));
+    assert!(EDITOR_WORLD_WGSL.contains("litd_editor_replay_fog_emissive"));
+    assert!(EDITOR_WORLD_WGSL.contains("textureLoad(replay_fog_texture"));
     assert!(EDITOR_WORLD_WGSL.contains("emissive_strength"));
     assert!(EDITOR_WORLD_WGSL.contains("bloom_hint"));
     assert!(EDITOR_WORLD_WGSL.contains("alpha_cutoff < -0.5"));
