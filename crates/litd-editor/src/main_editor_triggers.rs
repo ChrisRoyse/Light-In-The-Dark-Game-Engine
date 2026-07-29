@@ -237,26 +237,23 @@ fn action_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, graph: &Eca
 }
 
 fn apply_action_append(runtime: &mut EditorShellRuntime, trigger_id: &str) {
-    let result = next_trigger_action_node_id(
-        &runtime.trigger_editor_project,
-        trigger_id,
-        "act_wait",
-    )
-    .and_then(|node_id| {
-        append_trigger_action(
-            &mut runtime.trigger_editor_project,
-            trigger_id,
-            TriggerActionDraft {
-                node_id,
-                operation: "sleep".to_string(),
-                args: BTreeMap::from([
-                    ("duration_ms".to_string(), "250".to_string()),
-                    ("reason".to_string(), "authored wait".to_string()),
-                ]),
-                variable_refs: Vec::new(),
-            },
-        )
-    });
+    let result =
+        next_trigger_action_node_id(&runtime.trigger_editor_project, trigger_id, "act_wait")
+            .and_then(|node_id| {
+                append_trigger_action(
+                    &mut runtime.trigger_editor_project,
+                    trigger_id,
+                    TriggerActionDraft {
+                        node_id,
+                        operation: "sleep".to_string(),
+                        args: BTreeMap::from([
+                            ("duration_ms".to_string(), "250".to_string()),
+                            ("reason".to_string(), "authored wait".to_string()),
+                        ]),
+                        variable_refs: Vec::new(),
+                    },
+                )
+            });
     match result {
         Ok(action) => {
             runtime.mark_trigger_editor_dirty();

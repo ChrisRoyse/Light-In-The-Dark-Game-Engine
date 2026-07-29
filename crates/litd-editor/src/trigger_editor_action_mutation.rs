@@ -235,17 +235,11 @@ fn graph_by_id<'a>(
         })
 }
 
-fn validate_unique_action_orders(
-    graph: &EcaGraph,
-    field: &'static str,
-) -> Result<(), EngineError> {
+fn validate_unique_action_orders(graph: &EcaGraph, field: &'static str) -> Result<(), EngineError> {
     let mut seen_orders = BTreeSet::new();
     for action in &graph.actions {
         if !seen_orders.insert(action.order) {
-            return trigger_editor_error(
-                field,
-                format!("duplicate action order {}", action.order),
-            );
+            return trigger_editor_error(field, format!("duplicate action order {}", action.order));
         }
     }
     Ok(())

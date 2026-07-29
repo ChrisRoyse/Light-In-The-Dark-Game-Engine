@@ -247,7 +247,11 @@ fn duplicate_or_invalid_action_append_rolls_back() {
         wait_action_draft("act_create_guard", "250"),
     )
     .expect_err("duplicate node id must fail");
-    assert!(error.to_string().contains("duplicate node id act_create_guard"));
+    assert!(
+        error
+            .to_string()
+            .contains("duplicate node id act_create_guard")
+    );
     assert_eq!(project, before);
 
     let error = append_trigger_action(
