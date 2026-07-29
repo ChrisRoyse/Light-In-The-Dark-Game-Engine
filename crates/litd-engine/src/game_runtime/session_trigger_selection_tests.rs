@@ -51,9 +51,7 @@ fn issue804_map_init_selection_is_sorted_deduped_and_deterministic() {
             "scripted selection must not affect a peer player"
         );
         assert_eq!(
-            session
-                .triggers()
-                .fire_count("trg_scripted_selection"),
+            session.triggers().fire_count("trg_scripted_selection"),
             Some(1)
         );
         session.combined_state_hash()
