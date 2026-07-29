@@ -3,7 +3,7 @@
   <Package
     Name="Light in the Dark"
     Manufacturer="Light in the Dark"
-    Version="0.0.1.0"
+    Version="$(var.PackageVersion)"
     UpgradeCode="2F3B1D41-B982-48D1-92C1-7F23B45574C9"
     Scope="perMachine">
     <MajorUpgrade DowngradeErrorMessage="A newer Light in the Dark build is already installed." />

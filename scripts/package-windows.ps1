@@ -1,5 +1,6 @@
 param(
     [string]$Configuration = "release",
+    [string]$PackageVersion = "0.0.1",
     [string]$OutputRoot = "dist/windows",
     [switch]$SkipBuild,
     [switch]$NoInstaller,
@@ -17,6 +18,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "WindowsPlatformContract.ps1")
 . (Join-Path $PSScriptRoot "CalyxCanonicalPaths.ps1")
+. (Join-Path $PSScriptRoot "WindowsPackageContract.ps1")
 Assert-LitdWindowsPlatform
 
 $runtimeFontNoticeRelativePath = "licenses/Ubuntu-Font-License-1.0.txt"
@@ -255,12 +257,14 @@ function Write-PackageManifest {
         [string]$StageRoot,
         [string]$ManifestPath,
         [string]$Configuration,
+        [string]$PackageVersion,
         [string]$SourceDateEpoch
     )
     $gitCommit = (git -C $RepoRoot rev-parse HEAD).Trim()
     $manifest = [ordered]@{
         schema_version = 2
         package_name = "Light in the Dark"
+        package_version = $PackageVersion
         target_os = "windows"
         target_arch = "x64"
         configuration = $Configuration
@@ -281,6 +285,7 @@ function Write-PackageManifest {
         macos_linux_status = "parked"
         installer = [ordered]@{
             wix_template = "packaging/windows/litd.wxs"
+            package_version = $PackageVersion
             code_sign_ready = $true
         }
         files = @(Get-HashRows -StageRoot $StageRoot)
@@ -348,13 +353,15 @@ function Invoke-Wix {
         [string]$RepoRoot,
         [string]$StageRoot,
         [string]$MsiPath,
-        [string]$WixPath
+        [string]$WixPath,
+        [string]$PackageVersion
     )
     $template = Join-Path $RepoRoot "packaging/windows/litd.wxs"
     Invoke-Checked -FilePath $WixPath -WorkingDirectory $RepoRoot -Arguments @(
         "build", $template,
         "-arch", "x64",
         "-d", "SourceDir=$StageRoot",
+        "-d", "PackageVersion=$PackageVersion",
         "-out", $MsiPath
     )
 }
@@ -364,8 +371,11 @@ $outputRootPath = if ([System.IO.Path]::IsPathRooted($OutputRoot)) { $OutputRoot
 $stageRoot = Join-Path $outputRootPath "stage"
 $manifestPath = Join-Path $stageRoot "package-manifest.json"
 $zipPath = Join-Path $outputRootPath "litd-windows-x64.zip"
+$releaseManifestPath = Join-Path $outputRootPath "release-manifest.json"
 $msiPath = Join-Path $outputRootPath "litd-windows-x64.msi"
 $targetDir = Get-TargetDir -RepoRoot $repoRoot -Configuration $Configuration
+$packageVersionContract = ConvertTo-LitdWindowsPackageVersion -Value $PackageVersion
+$packageVersion = $packageVersionContract.text
 $ortDylib = Resolve-OrtDylibInput -Path $OrtDylibPath
 $runtimeFontNotice = Resolve-RuntimeFontNoticeInput -RepoRoot $repoRoot -Path $RuntimeFontNoticePath
 
@@ -376,14 +386,16 @@ if (-not $SkipBuild) {
 New-CleanDirectory -Path $stageRoot
 Copy-Payload -RepoRoot $repoRoot -TargetDir $targetDir -StageRoot $stageRoot -OrtDylibPath $ortDylib -RuntimeFontNoticePath $runtimeFontNotice
 Assert-EditorGuiSubsystem -StageRoot $stageRoot
-Write-PackageManifest -RepoRoot $repoRoot -StageRoot $stageRoot -ManifestPath $manifestPath -Configuration $Configuration -SourceDateEpoch $SourceDateEpoch
+Write-PackageManifest -RepoRoot $repoRoot -StageRoot $stageRoot -ManifestPath $manifestPath -Configuration $Configuration -PackageVersion $packageVersion -SourceDateEpoch $SourceDateEpoch
 New-ReproducibleZip -StageRoot $stageRoot -ZipPath $zipPath -SourceDateEpoch $SourceDateEpoch
 $zipSigned = Invoke-Sign -Artifact $zipPath -SignToolPath $SignToolPath -CertificateThumbprint $CertificateThumbprint -TimestampUrl $TimestampUrl
+$gitCommit = (git -C $repoRoot rev-parse HEAD).Trim()
+Write-LitdWindowsReleaseManifest -Path $releaseManifestPath -PackageVersion $packageVersion -GitCommit $gitCommit -ArtifactPath $zipPath | Out-Null
 
 $installerBuilt = $false
 $installerSigned = $false
 if ($BuildInstaller -and -not $NoInstaller) {
-    Invoke-Wix -RepoRoot $repoRoot -StageRoot $stageRoot -MsiPath $msiPath -WixPath $WixPath
+    Invoke-Wix -RepoRoot $repoRoot -StageRoot $stageRoot -MsiPath $msiPath -WixPath $WixPath -PackageVersion $packageVersion
     $installerBuilt = $true
     $installerSigned = Invoke-Sign -Artifact $msiPath -SignToolPath $SignToolPath -CertificateThumbprint $CertificateThumbprint -TimestampUrl $TimestampUrl
 }
@@ -393,10 +405,12 @@ $readback = [ordered]@{
     target_os = "windows"
     target_arch = "x64"
     configuration = $Configuration
+    package_version = $packageVersion
     stage_root = $stageRoot
     manifest_path = $manifestPath
     zip_path = $zipPath
     zip_sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerInvariant()
+    release_manifest = (Get-LitdWindowsReleaseManifestRow -Path $releaseManifestPath)
     file_count = (Get-HashRows -StageRoot $stageRoot).Count
     editor_present = Test-Path -LiteralPath (Join-Path $stageRoot "app/litd-editor.exe")
     game_present = Test-Path -LiteralPath (Join-Path $stageRoot "app/litd-game.exe")

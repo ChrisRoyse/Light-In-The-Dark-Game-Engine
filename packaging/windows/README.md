@@ -9,6 +9,10 @@ Build a deterministic release payload and ZIP:
 .\scripts\package-windows.ps1 -NoInstaller
 ```
 
+Pass `-PackageVersion` as a canonical three-part numeric version when producing
+a release. The default is `0.0.1`; major/minor components must be at most 255
+and patch at most 65535 so the same value is valid Windows Installer metadata.
+
 Build an MSI when WiX v4 is installed:
 
 ```powershell
@@ -38,3 +42,19 @@ DLL is absent, outside `C:\code\GameEditor\Calyx`, or named incorrectly. The
 payload records its SHA-256 and version, and the MSI owns
 `ORT_DYLIB_PATH`/`CALYX_ORT_CAPI` environment values that point at the installed
 application directory.
+
+The package command writes `release-manifest.json` beside the ZIP after any
+optional signing step, so its byte count and SHA-256 bind the final distributed
+artifact. Check a local or self-hosted candidate before presenting it as an
+update:
+
+```powershell
+.\scripts\verify-windows-local-update.ps1 `
+  -ReleaseManifestPath .\dist\windows\release-manifest.json `
+  -CurrentVersion 0.0.0
+```
+
+The verifier returns `update_available` only after independently hashing the
+ZIP. Equal versions return `current`; an older candidate, missing artifact,
+invalid manifest, or changed ZIP fails loud with a stable
+`LITD_WINDOWS_UPDATE_*` code. It never installs or launches the artifact.
