@@ -118,10 +118,15 @@ fn invalid_action_move_targets_fail_without_mutation() {
         TriggerActionMove::Later,
     )
     .expect_err("unknown action must fail");
-    assert!(error.to_string().contains("unknown action node missing_action"));
+    assert!(
+        error
+            .to_string()
+            .contains("unknown action node missing_action")
+    );
     assert_eq!(project, before);
 
-    project.graphs[0].actions[1].order = project.graphs[0].actions[0].order;
+    let duplicate_order = project.graphs[0].actions[0].order;
+    project.graphs[0].actions[1].order = duplicate_order;
     let ambiguous = project.clone();
     let error = move_trigger_action(
         &mut project,
