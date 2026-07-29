@@ -315,13 +315,14 @@ impl RuntimeHostApp {
             return false;
         };
         renderer.set_replay_presentation(replay_frame.as_ref());
-        let (render_frame, renderer_info) = match renderer.render_frame(&mut self.input) {
-            Ok(frame) => frame,
-            Err(error) => {
-                self.fail_and_exit(event_loop, format!("render frame failed: {error}"));
-                return false;
-            }
-        };
+        let (render_frame, renderer_info) =
+            match renderer.render_frame(&mut self.input, &self.counters) {
+                Ok(frame) => frame,
+                Err(error) => {
+                    self.fail_and_exit(event_loop, format!("render frame failed: {error}"));
+                    return false;
+                }
+            };
         self.last_app_frame = Some(app_frame);
         self.last_render_frame = Some(render_frame);
         self.last_renderer_info = Some(renderer_info);

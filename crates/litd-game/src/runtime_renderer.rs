@@ -10,10 +10,10 @@ use litd_engine::{
         ACTION_CAMERA_YAW_LEFT, ACTION_CAMERA_YAW_RIGHT, ACTION_CAMERA_ZOOM_IN,
         ACTION_CAMERA_ZOOM_OUT, ACTION_ORBIT, InputState,
     },
-    math::{Aabb, Vec2, Vec3},
+    math::Vec2,
     render::{
         FrameBudget, FrameStats, RendererInfo, SurfaceRendererInfo,
-        camera::{CameraControlInput, EdgeScrollInput, RtsCamera, RtsCameraConfig, RtsCameraState},
+        camera::{CameraControlInput, EdgeScrollInput, RtsCamera},
         editor_world::{
             EditorViewportRect, EditorWorldCameraState, EditorWorldLayerVisibility,
             EditorWorldRenderEvidence, EditorWorldRenderer, PrepareFrameMetricsArgs,
@@ -23,7 +23,17 @@ use litd_engine::{
 };
 use winit::{dpi::PhysicalSize, window::Window};
 
-use crate::replay_viewer::ReplayViewerSnapshot;
+use crate::{replay_viewer::ReplayViewerSnapshot, runtime_host_module::RuntimeCounters};
+
+#[path = "runtime_renderer_support.rs"]
+mod runtime_renderer_support;
+use runtime_renderer_support::{
+    axis_from_actions, build_runtime_rts_camera, color_array, drawable_size,
+};
+
+#[path = "runtime_renderer_text.rs"]
+mod runtime_renderer_text;
+use runtime_renderer_text::GameRuntimeTextRenderer;
 
 /// Frame dt used when applying RTS camera input (host targets ~60 Hz redraw).
 const CAMERA_DT_SECONDS: f32 = 1.0 / 60.0;
@@ -44,6 +54,7 @@ pub struct GameRuntimeRenderer {
     context: GpuContext,
     config: wgpu::SurfaceConfiguration,
     world_renderer: EditorWorldRenderer,
+    runtime_text: GameRuntimeTextRenderer,
     frame_index: u64,
     budget: FrameBudget,
     /// #877 RTS camera (pan/zoom/yaw). Presentation-only; not sim state.
@@ -101,6 +112,8 @@ impl GameRuntimeRenderer {
             size.height,
             package_scene.scene,
         )?;
+        let runtime_text =
+            GameRuntimeTextRenderer::new(context.device(), context.queue(), config.format)?;
         if let Some(error) = context.device().pop_error_scope().await {
             return Err(EngineError::EditorWorldRendererInvalidConfig {
                 field: "runtime_world.wgpu_validation".to_string(),
@@ -147,6 +160,7 @@ impl GameRuntimeRenderer {
             context,
             config,
             world_renderer,
+            runtime_text,
             frame_index: 0,
             budget,
             rts_camera,
@@ -180,6 +194,7 @@ impl GameRuntimeRenderer {
     pub fn render_frame(
         &mut self,
         input: &mut InputState,
+        counters: &RuntimeCounters,
     ) -> Result<(FrameStats, RendererInfo), EngineError> {
         let _hot_path = enter_hot_path(HotPathPhase::RenderFrame);
         self.sync_window_size()?;
@@ -239,6 +254,27 @@ impl GameRuntimeRenderer {
             .create_view(&wgpu::TextureViewDescriptor::default());
         self.world_renderer
             .render(&mut encoder, &view, viewport, CLEAR_COLOR, layers);
+        let runtime_text_snapshot = counters.runtime_text_snapshot()?;
+        let runtime_text = self.runtime_text.render(
+            self.context.queue(),
+            &mut encoder,
+            &view,
+            [self.config.width, self.config.height],
+            camera,
+            &runtime_text_snapshot,
+        )?;
+        tracing::debug!(
+            session_tick = runtime_text.session_tick,
+            labels = runtime_text.label_count,
+            damage_numbers = runtime_text.damage_number_count,
+            rendered_text = runtime_text.rendered_count,
+            off_screen_text = runtime_text.off_screen_count,
+            glyph_quads = runtime_text.glyph_quad_count,
+            text_vertices = runtime_text.vertex_count,
+            plan_fnv1a64 = %runtime_text.plan_fnv1a64,
+            "runtime HUD text composed"
+        );
+        let text_draw_calls = u32::from(runtime_text.vertex_count > 0);
         self.context.queue().submit([encoder.finish()]);
         // Per-frame GPU validation is a blocking device roundtrip; keep it behind
         // the `--gpu-validation` diagnostics flag so the release frame path never
@@ -255,7 +291,7 @@ impl GameRuntimeRenderer {
         surface_texture.present();
 
         self.frame_index += 1;
-        let draw_calls = metrics.draw_calls;
+        let draw_calls = metrics.draw_calls.saturating_add(text_draw_calls);
         // #1532: REAL per-frame heap-allocation count via the global CountingAllocator.
         let allocations = litd_engine::frame_alloc::frame_delta(alloc_start);
         tracing::debug!(frame_allocations = allocations, draw_calls, "frame budget");
@@ -430,52 +466,4 @@ impl GameRuntimeRenderer {
         }
         Ok(())
     }
-}
-
-fn axis_from_actions(input: &InputState, positive: &str, negative: &str) -> f32 {
-    let mut axis = 0.0;
-    if input.action_state(positive).down {
-        axis += 1.0;
-    }
-    if input.action_state(negative).down {
-        axis -= 1.0;
-    }
-    axis
-}
-
-/// Frame RTS camera on the package map center (#1891).
-fn build_runtime_rts_camera(
-    width: u32,
-    height: u32,
-    map_center: Vec3,
-    map_half_extent: f32,
-) -> Result<RtsCamera, EngineError> {
-    let pad = (map_half_extent + 4.0).max(12.0);
-    let bounds = Aabb::from_center_half_extents(map_center, Vec3::new(pad, 40.0, pad))?;
-    let mut config = RtsCameraConfig::standard(width.max(1), height.max(1), bounds);
-    config.max_distance = (map_half_extent * 4.0).clamp(24.0, 120.0);
-    config.min_distance = 6.0;
-    config.pan_speed = 28.0;
-    config.zoom_speed = 36.0;
-    config.rotate_speed_rad = 100.0_f32.to_radians();
-    let state = RtsCameraState {
-        target: map_center,
-        yaw_rad: 45.0_f32.to_radians(),
-        pitch_rad: 58.0_f32.to_radians(),
-        distance: (map_half_extent * 2.4).clamp(18.0, 80.0),
-    };
-    RtsCamera::new(config, state)
-}
-
-/// Drawable (non-zero) physical size, or `None` when Windows reports a suspended surface.
-fn drawable_size(size: PhysicalSize<u32>) -> Option<PhysicalSize<u32>> {
-    if size.width == 0 || size.height == 0 {
-        None
-    } else {
-        Some(size)
-    }
-}
-
-fn color_array(color: wgpu::Color) -> [f64; 4] {
-    [color.r, color.g, color.b, color.a]
 }

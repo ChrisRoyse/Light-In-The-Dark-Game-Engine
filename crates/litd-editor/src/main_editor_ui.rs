@@ -39,6 +39,8 @@ mod main_editor_camera_navigation;
 mod main_editor_commands;
 #[path = "main_editor_content_browser.rs"]
 mod main_editor_content_browser;
+#[path = "main_editor_contextual_help.rs"]
+mod main_editor_contextual_help;
 #[path = "main_editor_evidence.rs"]
 mod main_editor_evidence;
 #[path = "main_editor_evidence_model.rs"]
@@ -187,6 +189,12 @@ pub struct EditorShellRuntime {
     command_palette_open: bool,
     command_palette_query: String,
     command_palette_focus_pending: bool,
+    contextual_help_open: bool,
+    contextual_help_query: String,
+    contextual_help_answer: Option<litd_editor::contextual_help::ContextualHelpAnswer>,
+    contextual_help_error: String,
+    contextual_help_action_count: u32,
+    contextual_help_last_action: String,
     command_invocation_count: u32,
     last_command_id: String,
     last_command_source: String,
@@ -318,6 +326,12 @@ impl EditorShellRuntime {
             command_palette_open: false,
             command_palette_query: String::new(),
             command_palette_focus_pending: false,
+            contextual_help_open: false,
+            contextual_help_query: String::new(),
+            contextual_help_answer: None,
+            contextual_help_error: String::new(),
+            contextual_help_action_count: 0,
+            contextual_help_last_action: "none".to_string(),
             command_invocation_count: 0,
             last_command_id: "none".to_string(),
             last_command_source: "none".to_string(),

@@ -40,6 +40,7 @@ impl EditorShellRuntime {
         self.handle_editor_command_shortcuts(ctx);
         self.show_top_bar(ctx);
         self.show_command_palette(ctx);
+        self.show_contextual_help(ctx);
         self.show_left_hierarchy(ctx);
         self.show_viewport_input_layer(ctx);
         self.show_letterbox_overlay(ctx);

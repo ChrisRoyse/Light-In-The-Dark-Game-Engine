@@ -33,6 +33,8 @@ impl EditorShellRuntime {
                 ui.add_space(layout.leading_gap);
                 self.show_command_palette_button(ui, layout.command_width, row_height);
                 ui.add_space(6.0);
+                self.show_contextual_help_button(ui, layout.help_width, row_height);
+                ui.add_space(6.0);
                 for mode in modes {
                     self.show_mode_button(
                         ui,
@@ -97,6 +99,15 @@ impl EditorShellRuntime {
             && let Err(err) = self.invoke_editor_command_by_id(COMMAND_OPEN_PALETTE, "top_bar")
         {
             tracing::error!(error = %err, "command palette open failed");
+        }
+    }
+
+    fn show_contextual_help_button(&mut self, ui: &mut egui::Ui, width: f32, height: f32) {
+        let button = egui::Button::new(RichText::new("Help").size(13.0).color(TEXT_DIM))
+            .fill(PANEL_BG_SOFT)
+            .stroke(Stroke::new(1.0, GOLD_DEEP));
+        if ui.add_sized([width, height], button).clicked() {
+            self.open_contextual_help();
         }
     }
 
@@ -260,6 +271,7 @@ struct TopBarLayout {
     title_font: f32,
     mode_font: f32,
     command_width: f32,
+    help_width: f32,
     rig_width: f32,
     build_width: f32,
     view_width: f32,
@@ -273,7 +285,7 @@ struct TopBarLayout {
 
 impl TopBarLayout {
     fn new(available: f32, row_height: f32, _modes: &[EditorMode], running: bool) -> Self {
-        let compact_labels = available < 980.0 || row_height < 24.0;
+        let compact_labels = available < 1240.0 || row_height < 24.0;
         let show_rig = available >= 1268.0 && row_height >= 30.0;
         let full_title = available >= 1120.0 && row_height >= 28.0;
         let full_play = available >= 1268.0 && row_height >= 30.0;
@@ -291,6 +303,7 @@ impl TopBarLayout {
         };
         let rig_width = if show_rig { 128.0 } else { 0.0 };
         let command_width = 48.0;
+        let help_width = 48.0;
         let build_width = 78.0;
         let view_width = 74.0;
         #[cfg(test)]
@@ -302,13 +315,14 @@ impl TopBarLayout {
         let reserved_width = title_width
             + if full_title { 8.0 } else { 4.0 }
             + command_width
+            + help_width
             + mode_width_total
             + rig_width
             + if show_rig { 6.0 } else { 0.0 }
             + build_width
             + view_width
             + play_width
-            + 6.0 * 8.0;
+            + 6.0 * 9.0;
         Self {
             compact_labels,
             show_rig,
@@ -323,6 +337,7 @@ impl TopBarLayout {
             title_font: if full_title { 21.0 } else { 16.0 },
             mode_font: if row_height < 30.0 { 12.0 } else { 15.0 },
             command_width,
+            help_width,
             rig_width,
             build_width,
             view_width,
