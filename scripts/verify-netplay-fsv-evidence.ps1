@@ -100,6 +100,13 @@ function Assert-Sha {
     }
 }
 
+function Assert-Commit {
+    param([string]$Value, [string]$Label)
+    if ($Value -notmatch '^[0-9a-fA-F]{40}$') {
+        Fail-Fsv "NETPLAY_FSV_COMMIT_INVALID" $Label
+    }
+}
+
 function Get-ArtifactHash {
     param([string]$Name)
     $path = Resolve-EvidenceFile $Name
@@ -189,7 +196,7 @@ foreach ($entry in @(
     if ($label -notmatch '^[a-z][a-z0-9-]{0,31}$') {
         Fail-Fsv "NETPLAY_FSV_MACHINE_LABEL" "$($entry.Name) label is not sanitized"
     }
-    Assert-Sha ([string](Require-Property $entry.Value "git_commit" $entry.Name)).PadRight(64, "0") "$($entry.Name).git_commit"
+    Assert-Commit ([string](Require-Property $entry.Value "git_commit" $entry.Name)) "$($entry.Name).git_commit"
     Assert-Sha ([string](Require-Property $entry.Value "litd_game_sha256" $entry.Name)) "$($entry.Name).litd_game_sha256"
     Assert-Sha ([string](Require-Property $entry.Value "package_sha256" $entry.Name)) "$($entry.Name).package_sha256"
 }
@@ -263,11 +270,20 @@ if (@($verificationHashes | Where-Object { $_ -ne $hostFinal }).Count -ne 0) {
 }
 $mismatchHost = Read-BoundedText "mismatch-host.log"
 $mismatchProbe = Read-BoundedText "mismatch-probe.log"
+$mismatchReport = Read-JsonArtifact "mismatch-probe.json"
 if ($mismatchHost -notmatch "LITD_LAN_PACKAGE_MISMATCH" -or $mismatchHost -notmatch "lockstep_hash mismatch") {
     Fail-Fsv "NETPLAY_FSV_MISMATCH_HOST_MISSING" "host transcript lacks typed lockstep_hash refusal"
 }
 if ($mismatchProbe -notmatch "NETPLAY_LOCKSTEP_MISMATCH_PROBE verdict=REFUSED code=LITD_LAN_PACKAGE_MISMATCH field=lockstep_hash") {
     Fail-Fsv "NETPLAY_FSV_MISMATCH_PROBE_MISSING" "probe transcript lacks accepted refusal"
+}
+if (
+    $mismatchReport.schema -ne "litd.netplay.lockstep_mismatch_probe.v1" -or
+    $mismatchReport.status -ne "passed" -or
+    $mismatchReport.mismatch_field -ne "lockstep_hash" -or
+    $mismatchReport.host_address_persisted -ne $false
+) {
+    Fail-Fsv "NETPLAY_FSV_MISMATCH_REPORT_INVALID" "mismatch probe report did not pass sanitized readback"
 }
 
 Assert-Png "host-end.png"
@@ -276,7 +292,7 @@ $artifactNames = @(
     "host-match.log", "join-match.log", "host.replay", "join.replay",
     "host-replay-on-host.log", "host-replay-on-join.log",
     "join-replay-on-host.log", "join-replay-on-join.log",
-    "mismatch-host.log", "mismatch-probe.log",
+    "mismatch-host.log", "mismatch-probe.log", "mismatch-probe.json",
     "host-end.png", "join-end.png",
     "machine-a-manifest.json", "machine-b-manifest.json",
     "operator-observation.json"
