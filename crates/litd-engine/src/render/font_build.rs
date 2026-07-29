@@ -7,12 +7,105 @@
 
 use std::collections::BTreeSet;
 
-use fontdue::Metrics;
-use litd_hash::Fnv1a64;
+use fontdue::{Font, FontSettings, Metrics};
+use litd_hash::{Fnv1a64, sha256_hex};
 
-use super::FontAtlasBuildRequest;
+use super::{
+    FONT_ATLAS_SCHEMA, FontAtlas, FontAtlasBuild, FontAtlasBuildRequest, FontAtlasImage, FontGlyph,
+    compute_font_atlas_fnv1a64, verify_font_atlas_integrity,
+};
 use crate::EngineError;
+use crate::math::Vec2;
 use crate::render::font_sdf;
+
+pub(super) fn build_sdf_font_atlas_from_bytes(
+    request: FontAtlasBuildRequest,
+    font_bytes: &[u8],
+    expected_sha256: Option<&str>,
+) -> Result<FontAtlasBuild, EngineError> {
+    validate_request(&request)?;
+    let glyphs = sorted_unique_glyphs(&request)?;
+    if font_bytes.is_empty() {
+        return invalid_ui("font.bytes", "font bytes must be non-empty");
+    }
+    let source_font_sha256 = sha256_hex(font_bytes);
+    if let Some(expected) = expected_sha256
+        && source_font_sha256 != expected
+    {
+        return Err(EngineError::UiRenderReadbackMismatch {
+            field: "font.source_sha256".to_string(),
+            expected: expected.to_string(),
+            actual: source_font_sha256,
+        });
+    }
+    let settings = FontSettings {
+        scale: request.font_px,
+        ..FontSettings::default()
+    };
+    let font = Font::from_bytes(font_bytes, settings)
+        .map_err(|error| invalid_ui_error("font.parse", error))?;
+    for ch in &glyphs {
+        if !font.has_glyph(*ch) {
+            return invalid_ui(
+                format!("font.glyph.U+{:04X}", *ch as u32),
+                "requested glyph is absent; choose a font with coverage instead of using tofu",
+            );
+        }
+    }
+
+    let rows = (glyphs.len() as u32).div_ceil(request.columns);
+    let width = request
+        .columns
+        .checked_mul(request.cell_px)
+        .ok_or_else(|| invalid_ui_error("font_atlas.width", "columns * cell_px overflowed u32"))?;
+    let height = rows
+        .checked_mul(request.cell_px)
+        .ok_or_else(|| invalid_ui_error("font_atlas.height", "rows * cell_px overflowed u32"))?;
+    let mut image = FontAtlasImage::new(width, height)?;
+    let mut atlas_glyphs = Vec::with_capacity(glyphs.len());
+    for (index, ch) in glyphs.iter().copied().enumerate() {
+        let cell_x = index as u32 % request.columns;
+        let cell_y = index as u32 / request.columns;
+        let (metrics, bitmap) = font.rasterize(ch, request.font_px);
+        let cell = raster_to_sdf_cell(&request, ch, metrics, &bitmap)?;
+        let sdf_high_pixels = cell.iter().filter(|value| **value >= 128).count() as u32;
+        image.write_cell(cell_x, cell_y, request.cell_px, &cell);
+        atlas_glyphs.push(FontGlyph {
+            codepoint: ch as u32,
+            cell_x,
+            cell_y,
+            bitmap_width: metrics.width as u32,
+            bitmap_height: metrics.height as u32,
+            xmin: metrics.xmin,
+            ymin: metrics.ymin,
+            advance_width_px: metrics.advance_width,
+            advance_height_px: metrics.advance_height,
+            ink_pixels: bitmap.iter().filter(|value| **value > 0).count() as u32,
+            sdf_high_pixels,
+        });
+    }
+
+    let mut atlas = FontAtlas {
+        schema: FONT_ATLAS_SCHEMA.to_string(),
+        source_font_path: request.font_path.display().to_string(),
+        source_font_sha256,
+        atlas_size: Vec2::new(width as f32, height as f32),
+        glyph_size: Vec2::splat(request.cell_px as f32),
+        columns: request.columns,
+        rows,
+        first_codepoint: atlas_glyphs
+            .first()
+            .map(|glyph| glyph.codepoint)
+            .unwrap_or(0),
+        font_px: request.font_px,
+        spread_px: request.spread_px,
+        glyphs: atlas_glyphs,
+        fnv1a64: String::new(),
+    };
+    atlas.fnv1a64 = compute_font_atlas_fnv1a64(&atlas);
+    verify_font_atlas_integrity(&atlas)?;
+    Ok(FontAtlasBuild { atlas, image })
+}
 
 pub(super) fn raster_to_sdf_cell(
     request: &FontAtlasBuildRequest,

@@ -45,6 +45,7 @@ calyx-oracle = { path = "../../Calyx/crates/calyx-oracle" }
 calyx-registry = { path = "../../Calyx/crates/calyx-registry" }
 calyx-ward = { path = "../../Calyx/crates/calyx-ward" }
 fontdue.workspace = true
+epaint_default_fonts.workspace = true
 glam.workspace = true
 gltf.workspace = true
 hound.workspace = true

@@ -32,6 +32,7 @@ pub mod primitive;
 // as the CPU stealth light-level query (#1597/#1601). Baked offline, sampled as a pure lookup.
 pub mod probe_gi;
 pub mod reference;
+pub mod runtime_font;
 pub mod runtime_text;
 pub mod runtime_text_gpu;
 pub mod screen_space;

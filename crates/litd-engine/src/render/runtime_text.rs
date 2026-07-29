@@ -78,6 +78,38 @@ impl FontAtlasCache {
         Ok(build)
     }
 
+    /// Seed the cache from a font atlas already built from verified embedded
+    /// bytes. The source id must match the request exactly so later plan builds
+    /// cannot silently cross-wire a different font.
+    pub fn insert_prebuilt(
+        &mut self,
+        request: FontAtlasBuildRequest,
+        build: FontAtlasBuild,
+    ) -> Result<Arc<FontAtlasBuild>, EngineError> {
+        build.atlas.validate()?;
+        let expected_source = request.font_path.display().to_string();
+        if build.atlas.source_font_path != expected_source {
+            return invalid_runtime_text(
+                "runtime_text.font_source",
+                format!(
+                    "prebuilt atlas source {} does not match request {expected_source}",
+                    build.atlas.source_font_path
+                ),
+            );
+        }
+        let key = request_cache_key(&request);
+        if self.entries.contains_key(&key) {
+            return invalid_runtime_text(
+                "runtime_text.font_cache",
+                "prebuilt atlas request is already cached",
+            );
+        }
+        let build = Arc::new(build);
+        self.entries.insert(key, build.clone());
+        self.misses += 1;
+        Ok(build)
+    }
+
     pub fn hits(&self) -> u64 {
         self.hits
     }
