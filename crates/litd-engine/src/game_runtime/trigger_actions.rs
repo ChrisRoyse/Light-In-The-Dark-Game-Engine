@@ -92,6 +92,8 @@ pub enum TriggerAction {
     PauseTimer { timer: u32 },
     /// Resume a paused countdown timer (#841).
     ResumeTimer { timer: u32 },
+    /// Bind or retitle the visible window for an existing timer (#841).
+    CreateTimerWindow { timer: u32, title: String },
     /// Create a deterministic modal dialog (#842). Ids are assigned in order.
     CreateDialog { title: String },
     /// Add a button to an existing dialog (#842). Button ids are assigned in order.
@@ -295,6 +297,13 @@ pub(super) fn validate_action_against_blueprint(
             }) {
                 return Err(error(format!(
                     "set_alliance pair ({from},{to}) is authored as locked"
+                )));
+            }
+        }
+        TriggerAction::CreateTimerWindow { timer, title } => {
+            if title.trim().is_empty() {
+                return Err(error(format!(
+                    "create_timer_window title for timer {timer} must be non-empty"
                 )));
             }
         }

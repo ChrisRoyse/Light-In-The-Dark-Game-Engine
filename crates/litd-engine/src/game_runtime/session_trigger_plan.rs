@@ -62,6 +62,12 @@ impl MatchRuntimeSession {
             TriggerAction::ResumeTimer { timer } => {
                 plan.push(SessionOrder::ResumeTimer { timer: *timer });
             }
+            TriggerAction::CreateTimerWindow { timer, title } => {
+                plan.push(SessionOrder::CreateTimerWindow {
+                    timer: *timer,
+                    title: title.clone(),
+                });
+            }
             TriggerAction::CreateDialog { title } => {
                 plan.push(SessionOrder::CreateDialog {
                     title: title.clone(),

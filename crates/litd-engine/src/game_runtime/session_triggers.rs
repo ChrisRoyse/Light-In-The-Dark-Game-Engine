@@ -445,3 +445,7 @@ mod session_trigger_group_tests;
 #[cfg(test)]
 #[path = "session_trigger_dialog_tests.rs"]
 mod session_trigger_dialog_tests;
+
+#[cfg(test)]
+#[path = "session_trigger_timer_tests.rs"]
+mod session_trigger_timer_tests;
