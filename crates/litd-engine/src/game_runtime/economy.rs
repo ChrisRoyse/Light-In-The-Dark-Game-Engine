@@ -55,14 +55,20 @@ impl PlayerAccounts {
         self.supply_cap
     }
 
-    /// Grant resources (trigger API / harvest deposit). Saturating add cannot underflow and a
-    /// realistic economy never approaches u64::MAX, but we still guard the key existence.
+    /// Grant resources (trigger API / harvest deposit). Unknown keys and overflow
+    /// fail loud; clamping would make authored rewards diverge silently.
     pub fn grant(&mut self, key: &str, amount: u64) -> Result<u64, EngineError> {
         let slot = self
             .balances
             .get_mut(key)
             .ok_or_else(|| econ_error("grant.key", format!("unknown resource {key}")))?;
-        *slot = slot.saturating_add(amount);
+        let next = slot.checked_add(amount).ok_or_else(|| {
+            econ_error(
+                "grant.overflow",
+                format!("granting {amount} {key} would overflow balance {slot}"),
+            )
+        })?;
+        *slot = next;
         Ok(*slot)
     }
 

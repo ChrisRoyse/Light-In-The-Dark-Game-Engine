@@ -21,7 +21,7 @@ const TICK_RATE: u32 = 4;
 const GRID: u32 = 16;
 const VICTORY_TRIGGER: u32 = 7;
 
-fn manifest_with(triggers: Option<LoweredTriggerGraph>) -> RuntimeDatasetsManifest {
+pub(super) fn manifest_with(triggers: Option<LoweredTriggerGraph>) -> RuntimeDatasetsManifest {
     let economy = EconomyRulesetAuthor::new(TICK_RATE, 8, 1)
         .resource(LoweredResourceKind {
             key: "gold".to_string(),
@@ -98,7 +98,7 @@ fn flag_var(name: &str, value: bool) -> TriggerVarInit {
     }
 }
 
-fn on_trigger(
+pub(super) fn on_trigger(
     id: &str,
     events: Vec<TriggerEvent>,
     conditions: Vec<TriggerCondition>,

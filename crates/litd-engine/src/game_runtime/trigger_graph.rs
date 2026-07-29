@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use crate::EngineError;
 
 use super::blueprint::MatchBlueprint;
+use super::lowered::LoweredEconomyRuleset;
 
 pub const LITD_TRIGGER_GRAPH_SCHEMA: &str = "litd.game.trigger_graph.v1";
 
@@ -397,6 +398,35 @@ pub fn validate_trigger_graph_against_blueprint(
         }
         for action in &trigger.actions {
             validate_action_against_blueprint(id, action, blueprint)?;
+        }
+    }
+    Ok(())
+}
+
+/// Cross-check resource-bearing actions against the package economy dataset.
+/// This runs before play so an authored reward can never wait until its event
+/// fires to reveal a misspelled or removed resource key.
+pub fn validate_trigger_graph_against_economy(
+    graph: &LoweredTriggerGraph,
+    economy: &LoweredEconomyRuleset,
+) -> Result<(), EngineError> {
+    for trigger in &graph.triggers {
+        for action in &trigger.actions {
+            let TriggerAction::GrantResource { key, amount } = action else {
+                continue;
+            };
+            if key.trim().is_empty() || economy.resource_index(key).is_none() {
+                return graph_error(
+                    &trigger.trigger_id,
+                    format!("grant_resource references unknown resource {key:?}"),
+                );
+            }
+            if *amount == 0 {
+                return graph_error(
+                    &trigger.trigger_id,
+                    "grant_resource amount must be greater than zero",
+                );
+            }
         }
     }
     Ok(())

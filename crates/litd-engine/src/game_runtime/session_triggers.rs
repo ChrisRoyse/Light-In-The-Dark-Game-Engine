@@ -455,3 +455,7 @@ impl MatchRuntimeSession {
 #[cfg(test)]
 #[path = "session_trigger_tests.rs"]
 mod session_trigger_tests;
+
+#[cfg(test)]
+#[path = "session_trigger_resource_tests.rs"]
+mod session_trigger_resource_tests;

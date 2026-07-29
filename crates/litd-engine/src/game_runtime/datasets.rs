@@ -26,6 +26,7 @@ use super::regions::LoweredRegionSet;
 use super::time_of_day::TimeOfDayConfig;
 use super::trigger_graph::{
     LoweredTriggerGraph, TriggerCondition, TriggerEvent, validate_trigger_graph_against_blueprint,
+    validate_trigger_graph_against_economy,
 };
 
 pub const LITD_RUNTIME_DATASETS_SCHEMA: &str = "litd.game.runtime_datasets.v1";
@@ -385,6 +386,7 @@ pub fn validate_runtime_datasets(manifest: &RuntimeDatasetsManifest) -> Result<(
         graph.validate()?;
         let blueprint = manifest.lowered_match.verify()?;
         validate_trigger_graph_against_blueprint(graph, &blueprint)?;
+        validate_trigger_graph_against_economy(graph, &manifest.economy)?;
         // #1856: every region id a trigger names must exist in the region set.
         validate_trigger_regions(graph, manifest.regions.as_ref())?;
     }

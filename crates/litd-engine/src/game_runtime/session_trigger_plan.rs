@@ -164,6 +164,12 @@ impl MatchRuntimeSession {
             TriggerAction::CameraClearFollow => {
                 plan.push(SessionOrder::CameraClearFollow);
             }
+            TriggerAction::GrantResource { key, amount } => {
+                plan.push(SessionOrder::GrantResource {
+                    key: key.clone(),
+                    amount: *amount,
+                });
+            }
             // #1851 unit-affecting set is planned by the caller.
             TriggerAction::KillUnit { .. }
             | TriggerAction::MoveUnit { .. }

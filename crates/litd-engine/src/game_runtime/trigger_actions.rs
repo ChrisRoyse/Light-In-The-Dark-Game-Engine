@@ -36,6 +36,9 @@ pub enum TriggerAction {
     SetVariable { name: String, value: TriggerValue },
     /// Fire a victory custom-condition trigger (#838 `VictoryCondition::CustomTrigger`).
     FireTrigger { trigger: u32 },
+    /// Grant an authored resource reward (#837). The resource key is checked against
+    /// the package economy dataset before play.
+    GrantResource { key: String, amount: u64 },
 
     // ---- #1855 runtime-effect set (quest/timer/dialog/floating/defeat/tod). ----
     /// Create a quest in the runtime quest log (#839).
@@ -179,6 +182,7 @@ pub(super) fn validate_action_against_blueprint(
         // Self-id-space / player / literal actions: no blueprint constraint.
         TriggerAction::SetVariable { .. }
         | TriggerAction::FireTrigger { .. }
+        | TriggerAction::GrantResource { .. }
         | TriggerAction::CreateQuest { .. }
         | TriggerAction::DiscoverQuest { .. }
         | TriggerAction::SatisfyQuestFlag { .. }
