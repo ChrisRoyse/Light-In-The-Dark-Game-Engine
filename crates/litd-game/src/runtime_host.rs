@@ -12,9 +12,7 @@ use litd_engine::{
     performance_quality::GraphicsQualitySettings,
     render::{FrameStats, RendererInfo},
 };
-use winit::{
-    event_loop::{ActiveEventLoop, EventLoop},
-};
+use winit::event_loop::{ActiveEventLoop, EventLoop};
 
 use crate::{
     replay_viewer::{ReplayViewer, ReplayViewerSnapshot},

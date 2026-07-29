@@ -8,9 +8,7 @@ use winit::{
     window::{Window, WindowId},
 };
 
-use super::{
-    DEFAULT_HEIGHT, DEFAULT_WIDTH, MIN_HEIGHT, MIN_WIDTH, RuntimeHostApp, WINDOW_PREFIX,
-};
+use super::{DEFAULT_HEIGHT, DEFAULT_WIDTH, MIN_HEIGHT, MIN_WIDTH, RuntimeHostApp, WINDOW_PREFIX};
 use crate::runtime_renderer::GameRuntimeRenderer;
 
 impl ApplicationHandler for RuntimeHostApp {
