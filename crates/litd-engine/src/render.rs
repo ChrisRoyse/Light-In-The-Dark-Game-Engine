@@ -33,6 +33,7 @@ pub mod primitive;
 pub mod probe_gi;
 pub mod reference;
 pub mod runtime_text;
+pub mod runtime_text_gpu;
 pub mod screen_space;
 pub mod shader;
 pub mod shadow;
