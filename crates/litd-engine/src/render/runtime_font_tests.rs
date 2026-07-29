@@ -26,3 +26,20 @@ fn embedded_font_hash_mismatch_fails_before_font_parse() {
         FontAtlas::from_verified_font_bytes(request, b"not a font", &"0".repeat(64)).unwrap_err();
     assert!(error.to_string().contains("font.source_sha256"));
 }
+
+#[test]
+fn missing_license_notice_fails_the_runtime_font_contract() {
+    let error = verify_runtime_font_contract_parts(
+        epaint_default_fonts::UBUNTU_LIGHT,
+        RUNTIME_FONT_SOURCE_BYTES,
+        RUNTIME_FONT_SOURCE_SHA256,
+        b"",
+        RUNTIME_FONT_LICENSE_NOTICE_SHA256,
+    )
+    .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("runtime_font.license_notice_sha256")
+    );
+}

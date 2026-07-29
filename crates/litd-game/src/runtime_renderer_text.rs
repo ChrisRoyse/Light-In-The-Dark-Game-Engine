@@ -2,7 +2,11 @@ use litd_engine::{
     EngineError,
     render::{
         editor_world::EditorWorldCameraState,
-        font::{FontAtlasBuildRequest, reference_windows_font_path},
+        font::FontAtlasBuildRequest,
+        runtime_font::{
+            RUNTIME_FONT_LICENSE, RUNTIME_FONT_LICENSE_NOTICE_SHA256, RUNTIME_FONT_SOURCE_BYTES,
+            RUNTIME_FONT_SOURCE_VERSION, build_runtime_font_atlas,
+        },
         runtime_text::{FontAtlasCache, RuntimeTextScene, build_runtime_text_plan},
         runtime_text_gpu::RuntimeTextGpuRenderer,
         ui::UiRenderSettings,
@@ -30,18 +34,17 @@ impl GameRuntimeTextRenderer {
         queue: &wgpu::Queue,
         target_format: wgpu::TextureFormat,
     ) -> Result<Self, EngineError> {
-        // The packaged Windows host uses the installed system font as a required
-        // runtime dependency. FontAtlasCache fails loud if it is absent or invalid.
-        let request = FontAtlasBuildRequest::new(
-            reference_windows_font_path(),
+        // The packaged host embeds and verifies its licensed font bytes. There is
+        // no system-font lookup or fallback.
+        let (request, build) = build_runtime_font_atlas(
             (32_u8..=126).map(char::from).collect(),
             RUNTIME_FONT_PX,
             RUNTIME_FONT_CELL_PX,
             RUNTIME_FONT_SPREAD_PX,
             RUNTIME_FONT_COLUMNS,
-        );
+        )?;
         let mut cache = FontAtlasCache::new();
-        let atlas = cache.get_or_build(request.clone())?;
+        let atlas = cache.insert_prebuilt(request.clone(), build)?;
         let gpu = RuntimeTextGpuRenderer::new(
             device,
             queue,
@@ -51,7 +54,11 @@ impl GameRuntimeTextRenderer {
         )?;
         let state = RuntimeTextState::new(
             atlas.atlas.source_font_path.clone(),
+            RUNTIME_FONT_SOURCE_VERSION.to_string(),
+            RUNTIME_FONT_SOURCE_BYTES,
             atlas.atlas.source_font_sha256.clone(),
+            RUNTIME_FONT_LICENSE.to_string(),
+            RUNTIME_FONT_LICENSE_NOTICE_SHA256.to_string(),
             atlas.atlas.fnv1a64.clone(),
         );
         Ok(Self {

@@ -46,22 +46,38 @@ pub fn build_runtime_font_atlas(
 }
 
 pub fn verify_runtime_font_contract() -> Result<(), EngineError> {
+    verify_runtime_font_contract_parts(
+        epaint_default_fonts::UBUNTU_LIGHT,
+        RUNTIME_FONT_SOURCE_BYTES,
+        RUNTIME_FONT_SOURCE_SHA256,
+        RUNTIME_FONT_LICENSE_NOTICE.as_bytes(),
+        RUNTIME_FONT_LICENSE_NOTICE_SHA256,
+    )
+}
+
+fn verify_runtime_font_contract_parts(
+    font_bytes: &[u8],
+    expected_font_bytes: usize,
+    expected_font_sha256: &str,
+    license_notice: &[u8],
+    expected_notice_sha256: &str,
+) -> Result<(), EngineError> {
     verify_hash(
         "runtime_font.source_sha256",
-        epaint_default_fonts::UBUNTU_LIGHT,
-        RUNTIME_FONT_SOURCE_SHA256,
+        font_bytes,
+        expected_font_sha256,
     )?;
-    if epaint_default_fonts::UBUNTU_LIGHT.len() != RUNTIME_FONT_SOURCE_BYTES {
+    if font_bytes.len() != expected_font_bytes {
         return Err(EngineError::UiRenderReadbackMismatch {
             field: "runtime_font.source_bytes".to_string(),
-            expected: RUNTIME_FONT_SOURCE_BYTES.to_string(),
-            actual: epaint_default_fonts::UBUNTU_LIGHT.len().to_string(),
+            expected: expected_font_bytes.to_string(),
+            actual: font_bytes.len().to_string(),
         });
     }
     verify_hash(
         "runtime_font.license_notice_sha256",
-        RUNTIME_FONT_LICENSE_NOTICE.as_bytes(),
-        RUNTIME_FONT_LICENSE_NOTICE_SHA256,
+        license_notice,
+        expected_notice_sha256,
     )
 }
 

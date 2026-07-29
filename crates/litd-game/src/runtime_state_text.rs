@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-pub const RUNTIME_TEXT_STATE_SCHEMA: &str = "litd.game.runtime_text.state.v1";
+pub const RUNTIME_TEXT_STATE_SCHEMA: &str = "litd.game.runtime_text.state.v2";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RuntimeTextErrorState {
@@ -18,7 +18,11 @@ pub struct RuntimeTextErrorState {
 pub struct RuntimeTextState {
     pub schema: String,
     pub font_source_path: String,
+    pub font_source_version: String,
+    pub font_source_bytes: usize,
     pub font_source_sha256: String,
+    pub font_license: String,
+    pub font_license_notice_sha256: String,
     pub font_atlas_fnv1a64: String,
     pub session_tick: u64,
     pub plan_fnv1a64: Option<String>,
@@ -36,13 +40,21 @@ pub struct RuntimeTextState {
 impl RuntimeTextState {
     pub(crate) fn new(
         font_source_path: String,
+        font_source_version: String,
+        font_source_bytes: usize,
         font_source_sha256: String,
+        font_license: String,
+        font_license_notice_sha256: String,
         font_atlas_fnv1a64: String,
     ) -> Self {
         Self {
             schema: RUNTIME_TEXT_STATE_SCHEMA.to_string(),
             font_source_path,
+            font_source_version,
+            font_source_bytes,
             font_source_sha256,
+            font_license,
+            font_license_notice_sha256,
             font_atlas_fnv1a64,
             session_tick: 0,
             plan_fnv1a64: None,
