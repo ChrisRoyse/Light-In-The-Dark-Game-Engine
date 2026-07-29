@@ -124,6 +124,7 @@ pub mod trigger_graph_ron_cache;
 pub mod trigger_organization_lowering;
 pub mod trigger_runtime_lowering;
 pub mod trigger_wasm_authoring;
+pub mod user_journey_audit;
 pub mod vfx_editor;
 pub mod vfx_library;
 pub mod vfx_text_generation;
