@@ -295,11 +295,7 @@ pub fn append_default_trigger_action(
                 )
             })?;
             TriggerActionDraft {
-                node_id: next_trigger_action_node_id(
-                    project,
-                    trigger_id,
-                    "act_set_variable",
-                )?,
+                node_id: next_trigger_action_node_id(project, trigger_id, "act_set_variable")?,
                 operation: "set_variable".to_string(),
                 args: BTreeMap::from([
                     ("variable".to_string(), variable.name.clone()),

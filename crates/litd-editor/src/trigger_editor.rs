@@ -26,13 +26,9 @@ pub use trigger_editor_action_mutation::{
     append_trigger_action, delete_trigger_action, move_trigger_action, next_trigger_action_node_id,
     set_trigger_wait_duration,
 };
-pub use trigger_editor_variables::{
-    TriggerEditorVariableType, set_trigger_variable_action_value,
-};
 use trigger_editor_validate::validate_graph;
-use trigger_editor_variables::{
-    apply_set_variable_action, validate_trigger_editor_variable_value,
-};
+pub use trigger_editor_variables::{TriggerEditorVariableType, set_trigger_variable_action_value};
+use trigger_editor_variables::{apply_set_variable_action, validate_trigger_editor_variable_value};
 
 pub const TRIGGER_EDITOR_SCHEMA: &str = "litd.editor.trigger_editor.v2";
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

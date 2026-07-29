@@ -283,8 +283,7 @@ fn variable_value_control(ui: &mut egui::Ui, node: &EcaNode, requested: &mut Opt
             *requested = Some(draft.clone());
         }
     });
-    ui.ctx()
-        .data_mut(|data| data.insert_temp(draft_id, draft));
+    ui.ctx().data_mut(|data| data.insert_temp(draft_id, draft));
 }
 
 fn apply_variable_value_edit(
@@ -298,7 +297,12 @@ fn apply_variable_value_edit(
         .graphs
         .iter()
         .find(|graph| graph.trigger_id == trigger_id)
-        .and_then(|graph| graph.actions.iter().find(|action| action.node_id == node_id))
+        .and_then(|graph| {
+            graph
+                .actions
+                .iter()
+                .find(|action| action.node_id == node_id)
+        })
         .and_then(|action| action.args.get("variable"))
         .cloned();
     let Some(variable_name) = variable_name else {
