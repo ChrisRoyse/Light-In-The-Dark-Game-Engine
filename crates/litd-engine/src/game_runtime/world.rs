@@ -141,6 +141,12 @@ impl EconomyWorld {
 
     /// Spawn a worker at the depot and route it to its assigned node.
     pub fn add_worker(&mut self, id: u32, node_id: &str) -> Result<(), EngineError> {
+        if self.workers.iter().any(|worker| worker.id == id) {
+            return Err(econ_error(
+                "worker.duplicate",
+                format!("worker id {id} already exists"),
+            ));
+        }
         let node = self
             .ruleset
             .nodes
@@ -242,11 +248,35 @@ impl EconomyWorld {
     }
 
     pub fn set_rally(&mut self, instance_id: u32, rally: RallyPoint) -> Result<(), EngineError> {
+        let complete = self
+            .structures
+            .iter()
+            .find(|s| s.instance_id == instance_id)
+            .map(|structure| structure.complete)
+            .ok_or_else(|| econ_error("rally.missing", format!("no structure {instance_id}")))?;
+        if !complete {
+            return Err(econ_error(
+                "rally.incomplete",
+                format!("structure {instance_id} is not complete"),
+            ));
+        }
+        if let RallyPoint::Point { x, z } = rally
+            && !self
+                .navmesh
+                .cells
+                .iter()
+                .any(|cell| cell.x == x && cell.z == z)
+        {
+            return Err(econ_error(
+                "rally.point",
+                format!("rally point ({x},{z}) is outside the navmesh"),
+            ));
+        }
         let structure = self
             .structures
             .iter_mut()
             .find(|s| s.instance_id == instance_id)
-            .ok_or_else(|| econ_error("rally.missing", format!("no structure {instance_id}")))?;
+            .expect("structure existence checked");
         structure.rally = rally;
         Ok(())
     }
@@ -287,9 +317,29 @@ impl EconomyWorld {
                 ),
             ));
         }
-        // Charge, then reserve food (both fail loud, both already validated affordable/uncapped).
-        self.accounts.spend("gold", u64::from(unit.gold_cost))?;
-        self.accounts.spend("lumber", u64::from(unit.lumber_cost))?;
+        // Validate the complete transaction before mutating either balance. Without
+        // this preflight, sufficient gold + insufficient lumber spent gold before
+        // failing the queue operation.
+        for (key, amount) in [
+            ("gold", u64::from(unit.gold_cost)),
+            ("lumber", u64::from(unit.lumber_cost)),
+        ] {
+            if amount > 0 && !self.accounts.can_afford(key, amount) {
+                return Err(econ_error(
+                    "spend.insufficient",
+                    format!(
+                        "cannot spend {amount} {key}; have {}",
+                        self.accounts.balance(key)
+                    ),
+                ));
+            }
+        }
+        if unit.gold_cost > 0 {
+            self.accounts.spend("gold", u64::from(unit.gold_cost))?;
+        }
+        if unit.lumber_cost > 0 {
+            self.accounts.spend("lumber", u64::from(unit.lumber_cost))?;
+        }
         self.accounts.reserve_food(unit.food_cost)?;
         let ticks = self.secs_to_ticks(unit.build_time_secs).max(1);
         let structure = self

@@ -410,6 +410,7 @@ pub fn validate_trigger_graph_against_economy(
     graph: &LoweredTriggerGraph,
     economy: &LoweredEconomyRuleset,
 ) -> Result<(), EngineError> {
+    let mut worker_ids = Vec::new();
     for trigger in &graph.triggers {
         for action in &trigger.actions {
             match action {
@@ -432,6 +433,31 @@ pub fn validate_trigger_graph_against_economy(
                         return graph_error(
                             &trigger.trigger_id,
                             format!("place_structure references unknown structure {structure:?}"),
+                        );
+                    }
+                }
+                TriggerAction::AddWorker { worker_id, node_id } => {
+                    if node_id.trim().is_empty()
+                        || !economy.nodes.iter().any(|node| node.node_id == *node_id)
+                    {
+                        return graph_error(
+                            &trigger.trigger_id,
+                            format!("add_worker references unknown node {node_id:?}"),
+                        );
+                    }
+                    if worker_ids.contains(worker_id) {
+                        return graph_error(
+                            &trigger.trigger_id,
+                            format!("add_worker duplicates authored worker id {worker_id}"),
+                        );
+                    }
+                    worker_ids.push(*worker_id);
+                }
+                TriggerAction::TrainUnit { unit_id, .. } => {
+                    if unit_id.trim().is_empty() || economy.unit(unit_id).is_none() {
+                        return graph_error(
+                            &trigger.trigger_id,
+                            format!("train_unit references unknown unit {unit_id:?}"),
                         );
                     }
                 }

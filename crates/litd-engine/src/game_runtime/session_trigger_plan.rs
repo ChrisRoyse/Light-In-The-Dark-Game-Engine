@@ -221,6 +221,27 @@ impl MatchRuntimeSession {
                     z: *cell_z,
                 });
             }
+            TriggerAction::AddWorker { worker_id, node_id } => {
+                plan.push(SessionOrder::AddWorker {
+                    worker_id: *worker_id,
+                    node_id: node_id.clone(),
+                });
+            }
+            TriggerAction::SetRally { instance_id, rally } => {
+                plan.push(SessionOrder::SetRally {
+                    instance_id: *instance_id,
+                    rally: *rally,
+                });
+            }
+            TriggerAction::TrainUnit {
+                instance_id,
+                unit_id,
+            } => {
+                plan.push(SessionOrder::TrainUnit {
+                    instance_id: *instance_id,
+                    unit_id: unit_id.clone(),
+                });
+            }
             TriggerAction::SetAlliance {
                 from,
                 to,

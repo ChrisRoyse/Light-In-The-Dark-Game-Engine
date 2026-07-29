@@ -20,6 +20,7 @@ use crate::EngineError;
 
 use super::super::blueprint::MatchBlueprint;
 use super::super::groups::OrderTargetKind;
+use super::super::structures::RallyPoint;
 use super::TriggerValue;
 
 /// A runtime trigger action (the THEN). Unit-affecting actions dispatch as typed
@@ -66,6 +67,12 @@ pub enum TriggerAction {
         cell_x: i32,
         cell_z: i32,
     },
+    /// Spawn a harvesting worker with an authored deterministic id.
+    AddWorker { worker_id: u32, node_id: String },
+    /// Set a deterministic placed-structure instance's rally target.
+    SetRally { instance_id: u32, rally: RallyPoint },
+    /// Queue a lowered economy unit on a deterministic structure instance.
+    TrainUnit { instance_id: u32, unit_id: String },
     /// Change one directed player-alliance cell (#836), including the fog/control
     /// sharing flags consumed by the real runtime roster.
     SetAlliance {
@@ -356,6 +363,9 @@ pub(super) fn validate_action_against_blueprint(
         | TriggerAction::FireTrigger { .. }
         | TriggerAction::GrantResource { .. }
         | TriggerAction::PlaceStructure { .. }
+        | TriggerAction::AddWorker { .. }
+        | TriggerAction::SetRally { .. }
+        | TriggerAction::TrainUnit { .. }
         | TriggerAction::CreateQuest { .. }
         | TriggerAction::DiscoverQuest { .. }
         | TriggerAction::SatisfyQuestFlag { .. }
