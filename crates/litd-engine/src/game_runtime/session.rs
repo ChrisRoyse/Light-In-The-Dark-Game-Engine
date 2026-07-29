@@ -254,6 +254,11 @@ impl MatchRuntimeSession {
         self.applied_tick
     }
 
+    /// Authored package tick rate used by presentation-only HUD animation.
+    pub fn ticks_per_second(&self) -> u32 {
+        self.constants.tick_rate
+    }
+
     /// The macro-AI order-source (#1786): its executors' timeline of key decisions.
     pub fn ai(&self) -> &AiDirector {
         &self.ai

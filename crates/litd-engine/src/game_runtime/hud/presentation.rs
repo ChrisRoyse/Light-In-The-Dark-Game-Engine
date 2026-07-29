@@ -66,7 +66,7 @@ pub fn world_label(id: &str, text: &str, position_mm: [i64; 3], color: HudColor)
         id: id.to_string(),
         text: text.to_string(),
         world_position: mm_to_vec3(position_mm),
-        world_offset: glam::Vec3::new(0.0, 0.0, 2.0),
+        world_offset: glam::Vec3::new(0.0, 2.0, 0.0),
         font_px: 16.0,
         color: color_to_vec4(color),
     }

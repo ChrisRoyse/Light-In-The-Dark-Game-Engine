@@ -1,5 +1,5 @@
 use std::sync::{
-    Arc,
+    Arc, RwLock,
     atomic::{AtomicBool, AtomicU64, Ordering},
 };
 
@@ -11,6 +11,10 @@ use litd_engine::{
 };
 
 use crate::runtime_state::RuntimeCounterState;
+
+#[path = "runtime_host_text.rs"]
+mod runtime_host_text;
+pub(super) use runtime_host_text::RuntimeTextSnapshot;
 
 /// #1852: the save slot a campaign package's flow runner boots into by default.
 const CAMPAIGN_DEFAULT_SAVE_SLOT: u32 = 1;
@@ -31,6 +35,7 @@ pub(super) struct RuntimeCounters {
     ability_cast_rejected: AtomicU64,
     last_ability_slot: AtomicU64,
     last_ability_id: AtomicU64,
+    runtime_text: RwLock<RuntimeTextSnapshot>,
 }
 
 impl RuntimeCounters {
@@ -83,6 +88,7 @@ impl GameRuntimeModule {
         package: &RuntimePackageReadback,
     ) -> Result<Self, EngineError> {
         let session = Self::boot_session(package)?;
+        counters.publish_runtime_text(session.as_ref())?;
         if let Some(session) = &session {
             counters.session_active.store(true, Ordering::Relaxed);
             counters
@@ -294,6 +300,7 @@ impl AppModule for GameRuntimeModule {
             self.counters
                 .session_state_hash
                 .store(report.combined_state_hash, Ordering::Relaxed);
+            self.counters.publish_runtime_text(Some(session))?;
         }
         Ok(())
     }

@@ -158,6 +158,18 @@ impl EditorWorldCameraState {
         let projection = Mat4::perspective_rh(55.0_f32.to_radians(), aspect_ratio, 0.1, 900.0);
         projection * view
     }
+
+    /// Camera matrix shared by the world and packaged-runtime overlay passes.
+    pub fn checked_view_projection(self, aspect_ratio: f32) -> Result<Mat4, EngineError> {
+        self.validate()?;
+        if !aspect_ratio.is_finite() || aspect_ratio <= 0.0 {
+            return world_error(
+                "camera.aspect_ratio",
+                "aspect ratio must be finite and greater than zero",
+            );
+        }
+        Ok(self.view_projection(aspect_ratio))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
