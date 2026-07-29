@@ -7,7 +7,7 @@ use litd_editor::trigger_editor::{
     TriggerEditorReadback, read_trigger_editor_project, save_trigger_editor_project,
 };
 
-use super::{EditorShellRuntime, ERROR, GOOD, TEXT_DIM};
+use super::{ERROR, EditorShellRuntime, GOOD, TEXT_DIM};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct TriggerProjectFileState {
@@ -162,8 +162,7 @@ fn persistence_failure(
     path: &PathBuf,
     error: String,
 ) {
-    runtime.trigger_editor_last_action =
-        format!("Trigger Project {operation} failed: {error}");
+    runtime.trigger_editor_last_action = format!("Trigger Project {operation} failed: {error}");
     tracing::error!(
         operation,
         path = %path.display(),
@@ -190,7 +189,10 @@ mod tests {
 
         assert!(path.is_file());
         assert!(!runtime.trigger_editor_file.dirty);
-        assert_eq!(runtime.trigger_editor_file.opened_path.as_ref(), Some(&path));
+        assert_eq!(
+            runtime.trigger_editor_file.opened_path.as_ref(),
+            Some(&path)
+        );
         let saved = runtime.trigger_editor_project.clone();
         runtime.trigger_editor_project.graphs[0].enabled = false;
         runtime.mark_trigger_editor_dirty();
@@ -219,7 +221,10 @@ mod tests {
         open_project(&mut runtime);
 
         assert_eq!(runtime.trigger_editor_project, expected);
-        assert_eq!(runtime.trigger_editor_file.opened_path.as_ref(), Some(&path));
+        assert_eq!(
+            runtime.trigger_editor_file.opened_path.as_ref(),
+            Some(&path)
+        );
         assert!(!runtime.trigger_editor_file.dirty);
         assert!(runtime.trigger_editor_last_action.starts_with("opened"));
     }
@@ -254,12 +259,20 @@ mod tests {
         let file_before = runtime.trigger_editor_file.clone();
 
         save_project(&mut runtime);
-        assert!(runtime.trigger_editor_last_action.contains("must not be empty"));
+        assert!(
+            runtime
+                .trigger_editor_last_action
+                .contains("must not be empty")
+        );
         assert_eq!(runtime.trigger_editor_project, project_before);
         assert_eq!(runtime.trigger_editor_file, file_before);
 
         reopen_project(&mut runtime);
-        assert!(runtime.trigger_editor_last_action.contains("no Trigger Project"));
+        assert!(
+            runtime
+                .trigger_editor_last_action
+                .contains("no Trigger Project")
+        );
         assert_eq!(runtime.trigger_editor_project, project_before);
         assert_eq!(runtime.trigger_editor_file, file_before);
     }
