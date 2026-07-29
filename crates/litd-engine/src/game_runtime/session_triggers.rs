@@ -459,3 +459,7 @@ mod session_trigger_tests;
 #[cfg(test)]
 #[path = "session_trigger_resource_tests.rs"]
 mod session_trigger_resource_tests;
+
+#[cfg(test)]
+#[path = "session_trigger_alliance_tests.rs"]
+mod session_trigger_alliance_tests;

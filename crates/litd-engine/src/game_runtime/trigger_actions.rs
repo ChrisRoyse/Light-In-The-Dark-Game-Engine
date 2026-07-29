@@ -39,6 +39,15 @@ pub enum TriggerAction {
     /// Grant an authored resource reward (#837). The resource key is checked against
     /// the package economy dataset before play.
     GrantResource { key: String, amount: u64 },
+    /// Change one directed player-alliance cell (#836), including the fog/control
+    /// sharing flags consumed by the real runtime roster.
+    SetAlliance {
+        from: u8,
+        to: u8,
+        ally: bool,
+        shared_vision: bool,
+        shared_control: bool,
+    },
 
     // ---- #1855 runtime-effect set (quest/timer/dialog/floating/defeat/tod). ----
     /// Create a quest in the runtime quest log (#839).
@@ -176,6 +185,27 @@ pub(super) fn validate_action_against_blueprint(
             {
                 return Err(error(format!(
                     "order_unit targets unit {unit} with no point-move ability"
+                )));
+            }
+        }
+        TriggerAction::SetAlliance { from, to, .. } => {
+            if from == to {
+                return Err(error(format!(
+                    "set_alliance cannot target player {from}'s fixed self-alliance"
+                )));
+            }
+            for (player, role) in [(*from, "from"), (*to, "to")] {
+                if !blueprint.slots.iter().any(|slot| slot.id == player) {
+                    return Err(error(format!(
+                        "set_alliance {role} player {player} is absent from the match roster"
+                    )));
+                }
+            }
+            if blueprint.alliance_overrides.iter().any(|override_cell| {
+                override_cell.from == *from && override_cell.to == *to && override_cell.cell.locked
+            }) {
+                return Err(error(format!(
+                    "set_alliance pair ({from},{to}) is authored as locked"
                 )));
             }
         }

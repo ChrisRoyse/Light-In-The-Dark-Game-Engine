@@ -170,6 +170,21 @@ impl MatchRuntimeSession {
                     amount: *amount,
                 });
             }
+            TriggerAction::SetAlliance {
+                from,
+                to,
+                ally,
+                shared_vision,
+                shared_control,
+            } => {
+                plan.push(SessionOrder::SetAlliance {
+                    from: *from,
+                    to: *to,
+                    ally: *ally,
+                    shared_vision: *shared_vision,
+                    shared_control: *shared_control,
+                });
+            }
             // #1851 unit-affecting set is planned by the caller.
             TriggerAction::KillUnit { .. }
             | TriggerAction::MoveUnit { .. }
