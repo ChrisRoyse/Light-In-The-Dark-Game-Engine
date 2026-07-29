@@ -19,10 +19,10 @@ mod trigger_editor_condition_mutation;
 mod trigger_editor_event_mutation;
 #[path = "trigger_editor_validate.rs"]
 mod trigger_editor_validate;
-#[path = "trigger_editor_variables.rs"]
-mod trigger_editor_variables;
 #[path = "trigger_editor_variable_definition.rs"]
 mod trigger_editor_variable_definition;
+#[path = "trigger_editor_variables.rs"]
+mod trigger_editor_variables;
 use support::{
     condition_context, node, ordered, parse_u32, trigger_editor_error, trigger_editor_error_value,
     unit_from_action, unit_type, validate_single_line, validate_symbol, validate_unit,
@@ -37,11 +37,11 @@ pub use trigger_editor_event_mutation::{
     TriggerEventPaletteKind, replace_default_trigger_event, replace_trigger_event_operation,
 };
 use trigger_editor_validate::validate_graph;
-pub use trigger_editor_variables::{TriggerEditorVariableType, set_trigger_variable_action_value};
 pub use trigger_editor_variable_definition::{
     TriggerVariablePaletteKind, add_default_trigger_variable, delete_trigger_variable,
     update_trigger_variable_definition,
 };
+pub use trigger_editor_variables::{TriggerEditorVariableType, set_trigger_variable_action_value};
 use trigger_editor_variables::{apply_set_variable_action, validate_trigger_editor_variable_value};
 
 pub const TRIGGER_EDITOR_SCHEMA: &str = "litd.editor.trigger_editor.v2";
@@ -478,8 +478,8 @@ mod trigger_editor_event_mutation_tests;
 #[path = "trigger_editor_mutation_tests.rs"]
 mod trigger_editor_mutation_tests;
 #[cfg(test)]
-#[path = "trigger_editor_variable_mutation_tests.rs"]
-mod trigger_editor_variable_mutation_tests;
-#[cfg(test)]
 #[path = "trigger_editor_variable_definition_tests.rs"]
 mod trigger_editor_variable_definition_tests;
+#[cfg(test)]
+#[path = "trigger_editor_variable_mutation_tests.rs"]
+mod trigger_editor_variable_mutation_tests;

@@ -68,9 +68,15 @@ fn variable_editor(
     runtime: &mut EditorShellRuntime,
     variable: &litd_editor::trigger_editor::TriggerEditorVariable,
 ) {
-    let name_id = ui.id().with(("trigger_variable_name", variable.name.as_str()));
-    let value_id = ui.id().with(("trigger_variable_value", variable.name.as_str()));
-    let type_id = ui.id().with(("trigger_variable_type", variable.name.as_str()));
+    let name_id = ui
+        .id()
+        .with(("trigger_variable_name", variable.name.as_str()));
+    let value_id = ui
+        .id()
+        .with(("trigger_variable_value", variable.name.as_str()));
+    let type_id = ui
+        .id()
+        .with(("trigger_variable_type", variable.name.as_str()));
     let mut name = ui
         .ctx()
         .data_mut(|data| data.get_temp::<String>(name_id))
@@ -100,11 +106,7 @@ fn variable_editor(
                     TriggerEditorVariableType::Integer,
                     "Integer",
                 );
-                ui.selectable_value(
-                    &mut value_type,
-                    TriggerEditorVariableType::String,
-                    "String",
-                );
+                ui.selectable_value(&mut value_type, TriggerEditorVariableType::String, "String");
             });
         ui.horizontal(|ui| {
             if ui.small_button("Apply").clicked() {
@@ -113,7 +115,11 @@ fn variable_editor(
             if ui.small_button("Delete").clicked() {
                 apply_delete(runtime, &variable.name);
             }
-            ui.label(RichText::new("Referenced variables cannot change type or delete").size(9.0).color(TEXT_DIM));
+            ui.label(
+                RichText::new("Referenced variables cannot change type or delete")
+                    .size(9.0)
+                    .color(TEXT_DIM),
+            );
         });
     });
     ui.ctx().data_mut(|data| {
@@ -168,7 +174,11 @@ fn apply_delete(runtime: &mut EditorShellRuntime, name: &str) {
     }
 }
 
-fn report_error(runtime: &mut EditorShellRuntime, error: litd_engine::EngineError, operation: &str) {
+fn report_error(
+    runtime: &mut EditorShellRuntime,
+    error: litd_engine::EngineError,
+    operation: &str,
+) {
     runtime.trigger_editor_last_action = error.to_string();
     tracing::error!(
         operation,

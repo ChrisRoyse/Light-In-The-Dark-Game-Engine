@@ -18,7 +18,11 @@ impl TriggerVariablePaletteKind {
         match self {
             Self::Boolean => ("variable_bool", TriggerEditorVariableType::Boolean, "false"),
             Self::Integer => ("variable_integer", TriggerEditorVariableType::Integer, "0"),
-            Self::String => ("variable_string", TriggerEditorVariableType::String, "value"),
+            Self::String => (
+                "variable_string",
+                TriggerEditorVariableType::String,
+                "value",
+            ),
         }
     }
 }
@@ -125,9 +129,7 @@ pub fn update_trigger_variable_definition(
     }
     let before = project.clone();
     project.variables.remove(old_name);
-    project
-        .variables
-        .insert(new_name.to_string(), updated);
+    project.variables.insert(new_name.to_string(), updated);
     if old_name != new_name {
         rewrite_variable_references(project, old_name, new_name);
     }
@@ -138,10 +140,7 @@ pub fn update_trigger_variable_definition(
     Ok(true)
 }
 
-fn next_variable_name(
-    project: &TriggerEditorProject,
-    stem: &str,
-) -> Result<String, EngineError> {
+fn next_variable_name(project: &TriggerEditorProject, stem: &str) -> Result<String, EngineError> {
     let prefix = format!("{stem}_");
     let suffix = project
         .variables

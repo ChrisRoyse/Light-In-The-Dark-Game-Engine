@@ -1,7 +1,7 @@
 use super::{
     TriggerEditorVariableType, TriggerVariablePaletteKind, add_default_trigger_variable,
-    append_default_trigger_action, delete_trigger_variable, fire_unit_dies, issue733_sample_project,
-    update_trigger_variable_definition,
+    append_default_trigger_action, delete_trigger_variable, fire_unit_dies,
+    issue733_sample_project, update_trigger_variable_definition,
 };
 
 const TRIGGER_ID: &str = "trg_unit_death_reinforcement";
@@ -20,16 +20,40 @@ fn scalar_variable_defaults_and_ids_are_deterministic() {
             .expect("second Boolean variable");
 
     assert_eq!(
-        (boolean.name.as_str(), boolean.value_type, boolean.initial_value.as_str()),
-        ("variable_bool_1", TriggerEditorVariableType::Boolean, "false")
+        (
+            boolean.name.as_str(),
+            boolean.value_type,
+            boolean.initial_value.as_str()
+        ),
+        (
+            "variable_bool_1",
+            TriggerEditorVariableType::Boolean,
+            "false"
+        )
     );
     assert_eq!(
-        (integer.name.as_str(), integer.value_type, integer.initial_value.as_str()),
-        ("variable_integer_1", TriggerEditorVariableType::Integer, "0")
+        (
+            integer.name.as_str(),
+            integer.value_type,
+            integer.initial_value.as_str()
+        ),
+        (
+            "variable_integer_1",
+            TriggerEditorVariableType::Integer,
+            "0"
+        )
     );
     assert_eq!(
-        (string.name.as_str(), string.value_type, string.initial_value.as_str()),
-        ("variable_string_1", TriggerEditorVariableType::String, "value")
+        (
+            string.name.as_str(),
+            string.value_type,
+            string.initial_value.as_str()
+        ),
+        (
+            "variable_string_1",
+            TriggerEditorVariableType::String,
+            "value"
+        )
     );
     assert_eq!(boolean_two.name, "variable_bool_2");
 }
@@ -57,13 +81,20 @@ fn referenced_variable_rename_rewrites_graph_integrity() {
 
     assert!(!project.variables.contains_key("reinforcements_enabled"));
     assert!(project.variables.contains_key("reinforcements_active"));
-    assert_eq!(project.graphs[0].conditions[0].args["flag"], "reinforcements_active");
+    assert_eq!(
+        project.graphs[0].conditions[0].args["flag"],
+        "reinforcements_active"
+    );
     assert_eq!(
         project.graphs[0].actions[2].args["variable"],
         "reinforcements_active"
     );
     project.validate().expect("renamed project valid");
-    assert!(fire_unit_dies(&project, "unit_scout").expect("renamed trigger fires").fired);
+    assert!(
+        fire_unit_dies(&project, "unit_scout")
+            .expect("renamed trigger fires")
+            .fired
+    );
 }
 
 #[test]
@@ -72,7 +103,11 @@ fn referenced_delete_and_type_change_fail_without_mutation() {
     let before = project.clone();
     let error = delete_trigger_variable(&mut project, "reinforcements_enabled")
         .expect_err("referenced delete fails");
-    assert!(error.to_string().contains("cannot delete referenced variable"));
+    assert!(
+        error
+            .to_string()
+            .contains("cannot delete referenced variable")
+    );
     assert_eq!(project, before);
 
     let error = update_trigger_variable_definition(
@@ -83,7 +118,11 @@ fn referenced_delete_and_type_change_fail_without_mutation() {
         "1",
     )
     .expect_err("referenced type change fails");
-    assert!(error.to_string().contains("cannot change type of referenced variable"));
+    assert!(
+        error
+            .to_string()
+            .contains("cannot change type of referenced variable")
+    );
     assert_eq!(project, before);
 }
 
@@ -105,7 +144,11 @@ fn unreferenced_update_delete_and_invalid_inputs_are_transactional() {
     let before_invalid = project.clone();
     for (name, value, expected) in [
         ("bad name", "value", "ASCII identifier"),
-        ("reinforcements_enabled", "value", "duplicate trigger variable"),
+        (
+            "reinforcements_enabled",
+            "value",
+            "duplicate trigger variable",
+        ),
         ("wave_count", "", "bounded single-line"),
     ] {
         let error = update_trigger_variable_definition(
