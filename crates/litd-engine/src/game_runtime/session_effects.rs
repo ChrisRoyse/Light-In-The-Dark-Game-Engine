@@ -13,7 +13,56 @@ use super::super::hud::floating_text::FloatingTextSpawn;
 use super::GameRuntimeError;
 use super::{MatchRuntimeSession, SessionOrder};
 
+const DAMAGE_NUMBER_COLOR: HudColor = HudColor::new(255, 96, 80, 255);
+
 impl MatchRuntimeSession {
+    /// Apply real combat damage and publish its actual clamped amount into the
+    /// deterministic HUD floating-text set consumed by the packaged renderer.
+    pub(super) fn apply_damage_with_number(
+        &mut self,
+        target: u32,
+        amount_milli: u32,
+    ) -> Result<(), GameRuntimeError> {
+        let position_mm = self.damage_target_position_mm(target)?;
+        let lifespan_ticks = u64::from(self.constants.tick_rate);
+        let now = self.hud.tick();
+        let floating = &mut self.hud.floating;
+        let match_state = &mut self.match_state;
+        floating.apply_then_spawn_damage_number(
+            position_mm,
+            DAMAGE_NUMBER_COLOR,
+            lifespan_ticks,
+            now,
+            || match_state.apply_damage(target, amount_milli),
+            |result| result.amount_applied,
+        )?;
+        Ok(())
+    }
+
+    fn damage_target_position_mm(&self, target: u32) -> Result<[i64; 3], GameRuntimeError> {
+        let (cell_x, cell_z) = if let Some(field) = self.field_unit(target) {
+            (field.cell_x, field.cell_z)
+        } else {
+            // Blueprint structures have no field-unit record. Their authoritative
+            // combat/base position is the same owner start cell `plan_assault`
+            // targets and fog-gates before issuing ApplyDamage.
+            let owner = self.match_state.unit_owner(target)?;
+            super::start_cell(owner, &self.constants)
+        };
+        let cell_mm = i64::from(self.constants.fog_cell_size_mm);
+        let scale = |cell: i32, axis: &str| {
+            i64::from(cell)
+                .checked_mul(cell_mm)
+                .ok_or_else(|| GameRuntimeError::Invalid {
+                    field: format!("session.damage.position.{axis}"),
+                    reason: format!(
+                        "cell {cell} overflows authored fog-cell scale {cell_mm} mm"
+                    ),
+                })
+        };
+        Ok([scale(cell_x, "x")?, 0, scale(cell_z, "z")?])
+    }
+
     /// Spawn a floating-text tag (WC3 `CreateTextTag`) at the current HUD tick.
     /// Fails loud on a zero lifespan / fade-past-lifespan / empty text (the negative
     /// control the floating-text subsystem enforces).

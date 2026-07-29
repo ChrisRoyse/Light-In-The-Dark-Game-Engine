@@ -292,7 +292,7 @@ impl MatchRuntimeSession {
                 target,
                 amount_milli,
             } => {
-                self.match_state.apply_damage(*target, *amount_milli)?;
+                self.apply_damage_with_number(*target, *amount_milli)?;
             }
             SessionOrder::SetTimeOfDay { tick_in_day } => {
                 self.time_of_day.apply(

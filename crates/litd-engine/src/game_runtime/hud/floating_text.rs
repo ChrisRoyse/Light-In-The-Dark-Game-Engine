@@ -123,13 +123,7 @@ impl FloatingTextSet {
         self.texts.iter().find(|t| t.id == id)
     }
 
-    /// Spawn a floating text tag at `now`. Fails loud on a zero lifespan or a fade
-    /// start beyond the lifespan (a tag that never dies or fades incoherently).
-    pub fn spawn(
-        &mut self,
-        spawn: FloatingTextSpawn,
-        now: u64,
-    ) -> Result<FloatingTextId, EngineError> {
+    fn validate_spawn(spawn: &FloatingTextSpawn) -> Result<(), EngineError> {
         if spawn.lifespan_ticks == 0 {
             return Err(invalid(
                 "floating_text.lifespan_ticks",
@@ -148,11 +142,25 @@ impl FloatingTextSet {
                 "floating text must be non-empty",
             ));
         }
+        Ok(())
+    }
+
+    fn next_slot(&self) -> Result<(FloatingTextId, FloatingTextId), EngineError> {
         let id = self.next_id;
-        self.next_id = self
-            .next_id
+        let next_id = id
             .checked_add(1)
             .ok_or_else(|| invalid("floating_text.id", "text id counter overflowed"))?;
+        Ok((id, next_id))
+    }
+
+    fn commit_spawn(
+        &mut self,
+        id: FloatingTextId,
+        next_id: FloatingTextId,
+        spawn: FloatingTextSpawn,
+        now: u64,
+    ) -> FloatingTextId {
+        self.next_id = next_id;
         self.texts.push(FloatingText {
             id,
             text: spawn.text,
@@ -163,7 +171,19 @@ impl FloatingTextSet {
             lifespan_ticks: spawn.lifespan_ticks,
             fade_start_ticks: spawn.fade_start_ticks,
         });
-        Ok(id)
+        id
+    }
+
+    /// Spawn a floating text tag at `now`. Fails loud on a zero lifespan or a fade
+    /// start beyond the lifespan (a tag that never dies or fades incoherently).
+    pub fn spawn(
+        &mut self,
+        spawn: FloatingTextSpawn,
+        now: u64,
+    ) -> Result<FloatingTextId, EngineError> {
+        Self::validate_spawn(&spawn)?;
+        let (id, next_id) = self.next_slot()?;
+        Ok(self.commit_spawn(id, next_id, spawn, now))
     }
 
     /// Convenience for combat damage numbers: a white-to-fade rising number.
@@ -187,6 +207,39 @@ impl FloatingTextSet {
             },
             now,
         )
+    }
+
+    /// Preflight one damage-number slot, apply the real damage mutation, then
+    /// commit exactly one tag from the returned actual amount. The closure cannot
+    /// observe or mutate this set, so a rejected damage leaves both the id cursor
+    /// and text list unchanged; after success the commit path is infallible.
+    pub(crate) fn apply_then_spawn_damage_number<T>(
+        &mut self,
+        position_mm: [i64; 3],
+        color: HudColor,
+        lifespan_ticks: u64,
+        now: u64,
+        apply: impl FnOnce() -> Result<T, EngineError>,
+        amount_applied: impl FnOnce(&T) -> u32,
+    ) -> Result<T, EngineError> {
+        if lifespan_ticks == 0 {
+            return Err(invalid(
+                "floating_text.lifespan_ticks",
+                "damage-number lifespan must be at least one tick",
+            ));
+        }
+        let (id, next_id) = self.next_slot()?;
+        let result = apply()?;
+        let spawn = FloatingTextSpawn {
+            text: amount_applied(&result).to_string(),
+            position_mm,
+            velocity_mm_per_tick: [0, 0, 40],
+            color,
+            lifespan_ticks,
+            fade_start_ticks: lifespan_ticks / 2,
+        };
+        self.commit_spawn(id, next_id, spawn, now);
+        Ok(result)
     }
 
     /// Cull every tag whose lifespan elapsed at `tick`, returning how many expired.

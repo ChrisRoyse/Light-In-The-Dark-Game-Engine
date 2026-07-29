@@ -370,6 +370,13 @@ impl MatchState {
         Ok(self.units[index].max_hp_milli)
     }
 
+    /// Owning player for a runtime unit. Used by session-level presentation effects
+    /// that must resolve the same deterministic player start cell as combat AI.
+    pub fn unit_owner(&self, unit: UnitId) -> Result<PlayerId, EngineError> {
+        let index = self.unit_index(unit)?;
+        Ok(self.units[index].owner)
+    }
+
     /// Destroy a structure/unit: mark dead, zero HP, decrement its owner's structure
     /// count, purge it from selections/groups/order books, then re-evaluate
     /// victory (#838). This is what flips defeat/victory in melee. Scripted /

@@ -5,7 +5,9 @@
 //! loud with a typed error.
 
 use super::session_order_test_support::effect_manifest;
-use crate::game_runtime::hud::QuestProgress;
+use crate::game_runtime::hud::{
+    HudColor, QuestProgress, presentation::floating_text_damage_numbers,
+};
 use crate::game_runtime::victory::PlayerResult;
 use crate::game_runtime::{MatchRuntimeSession, SessionOrder};
 
@@ -150,6 +152,107 @@ fn floating_text_spawns_and_culls_by_lifespan() {
         })
         .expect_err("zero lifespan");
     assert_eq!(err.code(), "LITD_GAME_RUNTIME_SIM");
+}
+
+#[test]
+fn issue882_apply_damage_spawns_one_exact_renderable_number() {
+    let mut s = session();
+    let before_hash = s.combined_state_hash();
+    let before_hp = s.match_state().hp_milli(10).expect("target HP");
+    let target = s.field_unit(10).expect("target position");
+
+    s.apply(SessionOrder::ApplyDamage {
+        target: 10,
+        amount_milli: 250,
+    })
+    .expect("damage");
+
+    assert_eq!(
+        s.match_state().hp_milli(10).expect("target HP"),
+        before_hp - 250
+    );
+    let entries = s.hud().floating.texts();
+    assert_eq!(entries.len(), 1);
+    let entry = &entries[0];
+    assert_eq!(entry.text, "250");
+    assert_eq!(
+        entry.position_mm,
+        [
+            i64::from(target.cell_x) * 1_000,
+            0,
+            i64::from(target.cell_z) * 1_000,
+        ]
+    );
+    assert_eq!(entry.velocity_mm_per_tick, [0, 0, 40]);
+    assert_eq!(entry.color, HudColor::new(255, 96, 80, 255));
+    assert_eq!((entry.spawn_tick, entry.lifespan_ticks), (0, 4));
+    assert_eq!(entry.fade_start_ticks, 2);
+
+    let dto = floating_text_damage_numbers(
+        &s.hud().floating,
+        s.hud().tick(),
+        s.ticks_per_second(),
+    );
+    assert_eq!(dto.len(), 1);
+    assert_eq!(dto[0].text, "250");
+    assert_eq!(
+        dto[0].world_position,
+        glam::Vec3::new(target.cell_x as f32, 0.0, target.cell_z as f32)
+    );
+    assert_ne!(before_hash, s.combined_state_hash());
+}
+
+#[test]
+fn issue882_damage_uses_clamped_amount_and_structure_base_position() {
+    let mut s = session();
+    s.apply(SessionOrder::ApplyDamage {
+        target: 2,
+        amount_milli: u32::MAX,
+    })
+    .expect("overkill structure");
+
+    let entry = s.hud().floating.text(0).expect("damage number");
+    assert_eq!(entry.text, "3000", "must display amount_applied");
+    assert_eq!(entry.position_mm, [12_000, 0, 13_000]);
+    assert_eq!(s.hud().floating.active_count(), 1);
+}
+
+#[test]
+fn issue882_rejected_damage_never_spawns_or_duplicates_number() {
+    let mut s = session();
+    let hp = s.match_state().hp_milli(10).expect("target HP");
+
+    s.apply(SessionOrder::ApplyDamage {
+        target: 10,
+        amount_milli: 0,
+    })
+    .expect_err("zero damage");
+    assert_eq!(s.match_state().hp_milli(10).expect("target HP"), hp);
+    assert_eq!(s.hud().floating.active_count(), 0);
+
+    s.apply(SessionOrder::ApplyDamage {
+        target: 999,
+        amount_milli: 100,
+    })
+    .expect_err("missing target");
+    assert_eq!(s.hud().floating.active_count(), 0);
+
+    s.apply(SessionOrder::ApplyDamage {
+        target: 10,
+        amount_milli: u32::MAX,
+    })
+    .expect("lethal damage");
+    assert_eq!(s.hud().floating.active_count(), 1);
+    s.apply(SessionOrder::ApplyDamage {
+        target: 10,
+        amount_milli: 100,
+    })
+    .expect_err("dead target");
+    assert_eq!(
+        s.hud().floating.active_count(),
+        1,
+        "failed repeat must not duplicate the number"
+    );
 }
 
 #[test]
