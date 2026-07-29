@@ -51,6 +51,35 @@ fn event_palette_replaces_event_and_restores_unit_dies_defaults() {
 }
 
 #[test]
+fn region_event_palette_authors_stable_project_references() {
+    let mut project = issue733_sample_project().expect("sample project");
+    assert!(
+        replace_default_trigger_event(
+            &mut project,
+            TRIGGER_ID,
+            TriggerEventPaletteKind::UnitEntersRegion,
+        )
+        .expect("switch to Unit enters region")
+    );
+
+    let event = &project.graphs[0].events[0];
+    assert_eq!(event.node_id, "evt_unit_enters_region");
+    assert_eq!(event.operation, "unit_enters_region");
+    assert_eq!(event.args["unit_id"], "unit_scout");
+    assert_eq!(event.args["region_id"], "reinforcement_point");
+    assert!(event.variable_refs.is_empty());
+    project.validate().expect("region event project validates");
+    assert!(
+        !replace_default_trigger_event(
+            &mut project,
+            TRIGGER_ID,
+            TriggerEventPaletteKind::UnitEntersRegion,
+        )
+        .expect("exact region event is a no-op")
+    );
+}
+
+#[test]
 fn unsupported_or_unknown_event_input_does_not_mutate() {
     let project = issue733_sample_project().expect("sample project");
     for (trigger_id, operation, expected) in [

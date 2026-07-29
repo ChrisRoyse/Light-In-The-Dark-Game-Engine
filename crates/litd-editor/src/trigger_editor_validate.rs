@@ -63,36 +63,75 @@ fn validate_condition_refs(
     project: &TriggerEditorProject,
     condition: &EcaNode,
 ) -> Result<(), EngineError> {
-    if condition.operation != "game_flag_true" {
-        return Ok(());
-    }
-    let flag = required_arg(condition, "flag")?;
-    let variable = project.variables.get(flag).ok_or_else(|| {
-        trigger_editor_error_value("condition.flag", format!("unknown variable {flag}"))
-    })?;
-    if variable.value_type != super::TriggerEditorVariableType::Boolean
-        || !variable.array_values.is_empty()
-    {
-        return trigger_editor_error(
-            "condition.flag",
-            format!("game flag {flag} must be a scalar Boolean variable"),
-        );
-    }
-    if condition.variable_refs.as_slice() != [flag] {
-        return trigger_editor_error(
-            "condition.variable_refs",
-            format!("game flag condition must reference exactly {flag}"),
-        );
+    match condition.operation.as_str() {
+        "game_flag_true" => {
+            let flag = required_arg(condition, "flag")?;
+            let variable = project.variables.get(flag).ok_or_else(|| {
+                trigger_editor_error_value("condition.flag", format!("unknown variable {flag}"))
+            })?;
+            if variable.value_type != super::TriggerEditorVariableType::Boolean
+                || !variable.array_values.is_empty()
+            {
+                return trigger_editor_error(
+                    "condition.flag",
+                    format!("game flag {flag} must be a scalar Boolean variable"),
+                );
+            }
+            if condition.variable_refs.as_slice() != [flag] {
+                return trigger_editor_error(
+                    "condition.variable_refs",
+                    format!("game flag condition must reference exactly {flag}"),
+                );
+            }
+        }
+        "unit_in_region" => {
+            validate_unit_region_refs(project, condition, "condition")?;
+            if !condition.variable_refs.is_empty() {
+                return trigger_editor_error(
+                    "condition.variable_refs",
+                    "Unit is in region does not accept variable references",
+                );
+            }
+        }
+        _ => {}
     }
     Ok(())
 }
 
 fn validate_event_refs(project: &TriggerEditorProject, event: &EcaNode) -> Result<(), EngineError> {
-    if event.operation == "unit_dies" {
-        let unit = required_arg(event, "unit_id")?;
-        if !project.initial_units.contains_key(unit) {
-            return trigger_editor_error("event.unit_id", format!("unknown unit {unit}"));
+    match event.operation.as_str() {
+        "unit_dies" => {
+            let unit = required_arg(event, "unit_id")?;
+            if !project.initial_units.contains_key(unit) {
+                return trigger_editor_error("event.unit_id", format!("unknown unit {unit}"));
+            }
         }
+        "unit_enters_region" | "unit_leaves_region" => {
+            validate_unit_region_refs(project, event, "event")?;
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn validate_unit_region_refs(
+    project: &TriggerEditorProject,
+    node: &EcaNode,
+    field: &str,
+) -> Result<(), EngineError> {
+    let unit_id = required_arg(node, "unit_id")?;
+    if !project.initial_units.contains_key(unit_id) {
+        return trigger_editor_error(
+            format!("{field}.unit_id"),
+            format!("unknown unit {unit_id}"),
+        );
+    }
+    let region_id = required_arg(node, "region_id")?;
+    if !project.regions.contains_key(region_id) {
+        return trigger_editor_error(
+            format!("{field}.region_id"),
+            format!("unknown region {region_id}"),
+        );
     }
     Ok(())
 }

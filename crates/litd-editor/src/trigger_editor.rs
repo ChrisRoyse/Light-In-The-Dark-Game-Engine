@@ -36,7 +36,9 @@ pub use trigger_editor_action_mutation::{
     append_trigger_action, delete_trigger_action, move_trigger_action, next_trigger_action_node_id,
     set_trigger_wait_duration,
 };
-pub use trigger_editor_condition_mutation::append_default_game_flag_condition;
+pub use trigger_editor_condition_mutation::{
+    append_default_game_flag_condition, append_default_unit_in_region_condition,
+};
 pub use trigger_editor_event_mutation::{
     TriggerEventPaletteKind, replace_default_trigger_event, replace_trigger_event_operation,
 };
@@ -45,7 +47,8 @@ pub use trigger_editor_persistence::{
     save_trigger_editor_project,
 };
 pub use trigger_editor_reference_payload::{
-    set_game_flag_condition_variable, set_unit_dies_event_unit,
+    set_game_flag_condition_variable, set_unit_dies_event_unit, set_unit_enters_region_payload,
+    set_unit_in_region_condition_payload,
 };
 use trigger_editor_validate::validate_graph;
 pub use trigger_editor_variable_definition::{

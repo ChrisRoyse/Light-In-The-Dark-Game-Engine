@@ -1,6 +1,8 @@
 use super::{
-    TriggerEditorVariable, TriggerEditorVariableType, fire_unit_dies, issue733_sample_project,
-    set_game_flag_condition_variable, set_unit_dies_event_unit,
+    TriggerEditorVariable, TriggerEditorVariableType, TriggerEventPaletteKind,
+    append_default_unit_in_region_condition, fire_unit_dies, issue733_sample_project,
+    replace_default_trigger_event, set_game_flag_condition_variable, set_unit_dies_event_unit,
+    set_unit_enters_region_payload, set_unit_in_region_condition_payload,
 };
 
 const TRIGGER_ID: &str = "trg_unit_death_reinforcement";
@@ -133,6 +135,109 @@ fn game_flag_edit_rejects_non_scalar_boolean_targets_without_mutation() {
         );
         assert_eq!(project, before);
     }
+}
+
+#[test]
+fn unit_enters_region_edit_updates_both_references_transactionally() {
+    let mut project = project_with_alternate_region();
+    replace_default_trigger_event(
+        &mut project,
+        TRIGGER_ID,
+        TriggerEventPaletteKind::UnitEntersRegion,
+    )
+    .expect("author region event");
+
+    assert!(
+        set_unit_enters_region_payload(
+            &mut project,
+            TRIGGER_ID,
+            "evt_unit_enters_region",
+            "unit_scout",
+            "arena",
+        )
+        .expect("edit region event")
+    );
+    let event = &project.graphs[0].events[0];
+    assert_eq!(event.args["unit_id"], "unit_scout");
+    assert_eq!(event.args["region_id"], "arena");
+    assert!(
+        !set_unit_enters_region_payload(
+            &mut project,
+            TRIGGER_ID,
+            "evt_unit_enters_region",
+            "unit_scout",
+            "arena",
+        )
+        .expect("exact edit is a no-op")
+    );
+    project.validate().expect("edited region event validates");
+}
+
+#[test]
+fn unit_in_region_edit_changes_evaluated_condition() {
+    let mut project = project_with_alternate_region();
+    let condition = append_default_unit_in_region_condition(&mut project, TRIGGER_ID)
+        .expect("append condition");
+
+    assert!(
+        set_unit_in_region_condition_payload(
+            &mut project,
+            TRIGGER_ID,
+            &condition.node_id,
+            "unit_scout",
+            "arena",
+        )
+        .expect("edit region condition")
+    );
+    let report = fire_unit_dies(&project, "unit_scout").expect("condition evaluates");
+    assert_eq!(report.condition_results, vec![true, false]);
+    assert!(!report.fired);
+}
+
+#[test]
+fn unit_region_edits_reject_unknown_references_without_mutation() {
+    let mut event_project = project_with_alternate_region();
+    replace_default_trigger_event(
+        &mut event_project,
+        TRIGGER_ID,
+        TriggerEventPaletteKind::UnitEntersRegion,
+    )
+    .expect("author region event");
+    let event_before = event_project.clone();
+    let event_error = set_unit_enters_region_payload(
+        &mut event_project,
+        TRIGGER_ID,
+        "evt_unit_enters_region",
+        "missing_unit",
+        "arena",
+    )
+    .expect_err("unknown event unit must fail");
+    assert!(event_error.to_string().contains("unknown initial unit"));
+    assert_eq!(event_project, event_before);
+
+    let mut condition_project = project_with_alternate_region();
+    let condition = append_default_unit_in_region_condition(&mut condition_project, TRIGGER_ID)
+        .expect("append condition");
+    let condition_before = condition_project.clone();
+    let condition_error = set_unit_in_region_condition_payload(
+        &mut condition_project,
+        TRIGGER_ID,
+        &condition.node_id,
+        "unit_scout",
+        "missing_region",
+    )
+    .expect_err("unknown condition region must fail");
+    assert!(condition_error.to_string().contains("unknown region"));
+    assert_eq!(condition_project, condition_before);
+}
+
+fn project_with_alternate_region() -> super::TriggerEditorProject {
+    let mut project = issue733_sample_project().expect("sample project");
+    let mut region = project.regions["reinforcement_point"].clone();
+    region.region_id = "arena".to_string();
+    project.regions.insert(region.region_id.clone(), region);
+    project.validate().expect("alternate region is valid");
+    project
 }
 
 fn variable(

@@ -1,6 +1,6 @@
 use super::{
-    TriggerEditorVariableType, append_default_game_flag_condition, fire_unit_dies,
-    issue733_sample_project,
+    TriggerEditorVariableType, append_default_game_flag_condition,
+    append_default_unit_in_region_condition, fire_unit_dies, issue733_sample_project,
 };
 
 const TRIGGER_ID: &str = "trg_unit_death_reinforcement";
@@ -31,6 +31,24 @@ fn game_flag_condition_ids_and_orders_advance_deterministically() {
 
     assert_eq!(second.node_id, "cond_game_flag_2");
     assert_eq!(second.order, 3);
+}
+
+#[test]
+fn unit_in_region_condition_uses_stable_defaults_and_executes() {
+    let mut project = issue733_sample_project().expect("sample project");
+
+    let condition = append_default_unit_in_region_condition(&mut project, TRIGGER_ID)
+        .expect("append condition");
+
+    assert_eq!(condition.node_id, "cond_unit_in_region_1");
+    assert_eq!(condition.operation, "unit_in_region");
+    assert_eq!(condition.order, 2);
+    assert_eq!(condition.args["unit_id"], "unit_scout");
+    assert_eq!(condition.args["region_id"], "reinforcement_point");
+    assert!(condition.variable_refs.is_empty());
+    let report = fire_unit_dies(&project, "unit_scout").expect("trigger fires");
+    assert_eq!(report.condition_results, vec![true, true]);
+    assert!(report.fired);
 }
 
 #[test]

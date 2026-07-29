@@ -3,7 +3,8 @@ use litd_editor::{
     mcp_trigger_tools::{EcaGraph, EcaNode},
     trigger_editor::{
         TriggerEditorVariableType, append_default_game_flag_condition,
-        set_game_flag_condition_variable,
+        append_default_unit_in_region_condition, set_game_flag_condition_variable,
+        set_unit_in_region_condition_payload,
     },
 };
 
@@ -14,8 +15,9 @@ pub(super) fn condition_nodes(
     runtime: &mut EditorShellRuntime,
     graph: &EcaGraph,
 ) {
-    let mut append_requested = false;
+    let mut append_requested = None;
     let mut flag_edit = None;
+    let mut region_edit = None;
     let flag_names = runtime
         .trigger_editor_project
         .variables
@@ -26,10 +28,29 @@ pub(super) fn condition_nodes(
         })
         .map(|variable| variable.name.clone())
         .collect::<Vec<_>>();
+    let unit_ids = runtime
+        .trigger_editor_project
+        .initial_units
+        .keys()
+        .cloned()
+        .collect::<Vec<_>>();
+    let region_ids = runtime
+        .trigger_editor_project
+        .regions
+        .keys()
+        .cloned()
+        .collect::<Vec<_>>();
     ui.horizontal(|ui| {
         ui.label(RichText::new("Condition").size(12.0).strong().color(GOOD));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            append_requested = ui.small_button("Add game flag").clicked();
+            ui.menu_button("Add condition", |ui| {
+                if ui.button("Game flag is true").clicked() {
+                    append_requested = Some(ConditionPaletteKind::GameFlagTrue);
+                }
+                if ui.button("Unit is in region").clicked() {
+                    append_requested = Some(ConditionPaletteKind::UnitInRegion);
+                }
+            });
         });
     });
     for node in ordered(&graph.conditions) {
@@ -42,14 +63,24 @@ pub(super) fn condition_nodes(
             );
             node_details(ui, node);
             game_flag_control(ui, node, &flag_names, &mut flag_edit);
+            unit_in_region_control(ui, node, &unit_ids, &region_ids, &mut region_edit);
         });
     }
-    if append_requested {
-        apply_condition_append(runtime, &graph.trigger_id);
+    if let Some(kind) = append_requested {
+        apply_condition_append(runtime, &graph.trigger_id, kind);
     }
     if let Some((node_id, variable_name)) = flag_edit {
         apply_game_flag_edit(runtime, &graph.trigger_id, &node_id, &variable_name);
     }
+    if let Some((node_id, unit_id, region_id)) = region_edit {
+        apply_unit_in_region_edit(runtime, &graph.trigger_id, &node_id, &unit_id, &region_id);
+    }
+}
+
+#[derive(Clone, Copy)]
+enum ConditionPaletteKind {
+    GameFlagTrue,
+    UnitInRegion,
 }
 
 fn game_flag_control(
@@ -78,6 +109,59 @@ fn game_flag_control(
     if selected != *current {
         *requested = Some((node.node_id.clone(), selected));
     }
+}
+
+fn unit_in_region_control(
+    ui: &mut egui::Ui,
+    node: &EcaNode,
+    unit_ids: &[String],
+    region_ids: &[String],
+    requested: &mut Option<(String, String, String)>,
+) {
+    if node.operation != "unit_in_region" {
+        return;
+    }
+    let (Some(current_unit), Some(current_region)) =
+        (node.args.get("unit_id"), node.args.get("region_id"))
+    else {
+        return;
+    };
+    let mut unit_id = current_unit.clone();
+    let mut region_id = current_region.clone();
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Unit").size(10.0).color(TEXT_DIM));
+        reference_combo(
+            ui,
+            ("trigger_region_condition_unit", node.node_id.as_str()),
+            &mut unit_id,
+            unit_ids,
+        );
+        ui.label(RichText::new("Region").size(10.0).color(TEXT_DIM));
+        reference_combo(
+            ui,
+            ("trigger_region_condition_region", node.node_id.as_str()),
+            &mut region_id,
+            region_ids,
+        );
+    });
+    if unit_id != *current_unit || region_id != *current_region {
+        *requested = Some((node.node_id.clone(), unit_id, region_id));
+    }
+}
+
+fn reference_combo(
+    ui: &mut egui::Ui,
+    id_source: impl std::hash::Hash,
+    selected: &mut String,
+    choices: &[String],
+) {
+    egui::ComboBox::from_id_salt(id_source)
+        .selected_text(selected.as_str())
+        .show_ui(ui, |ui| {
+            for choice in choices {
+                ui.selectable_value(selected, choice.clone(), choice);
+            }
+        });
 }
 
 fn apply_game_flag_edit(
@@ -111,8 +195,54 @@ fn apply_game_flag_edit(
     }
 }
 
-fn apply_condition_append(runtime: &mut EditorShellRuntime, trigger_id: &str) {
-    match append_default_game_flag_condition(&mut runtime.trigger_editor_project, trigger_id) {
+fn apply_unit_in_region_edit(
+    runtime: &mut EditorShellRuntime,
+    trigger_id: &str,
+    node_id: &str,
+    unit_id: &str,
+    region_id: &str,
+) {
+    match set_unit_in_region_condition_payload(
+        &mut runtime.trigger_editor_project,
+        trigger_id,
+        node_id,
+        unit_id,
+        region_id,
+    ) {
+        Ok(true) => {
+            runtime.mark_trigger_editor_dirty();
+            runtime.trigger_editor_last_action =
+                format!("set {node_id} to {unit_id} in {region_id}");
+        }
+        Ok(false) => runtime.trigger_editor_last_action = format!("{node_id} payload unchanged"),
+        Err(error) => {
+            runtime.trigger_editor_last_action = error.to_string();
+            tracing::error!(
+                trigger_id,
+                node_id,
+                unit_id,
+                region_id,
+                error = %error,
+                "trigger editor Unit is in region payload edit failed"
+            );
+        }
+    }
+}
+
+fn apply_condition_append(
+    runtime: &mut EditorShellRuntime,
+    trigger_id: &str,
+    kind: ConditionPaletteKind,
+) {
+    let result = match kind {
+        ConditionPaletteKind::GameFlagTrue => {
+            append_default_game_flag_condition(&mut runtime.trigger_editor_project, trigger_id)
+        }
+        ConditionPaletteKind::UnitInRegion => {
+            append_default_unit_in_region_condition(&mut runtime.trigger_editor_project, trigger_id)
+        }
+    };
+    match result {
         Ok(condition) => {
             runtime.mark_trigger_editor_dirty();
             runtime.trigger_editor_last_action = format!("added condition {}", condition.node_id);

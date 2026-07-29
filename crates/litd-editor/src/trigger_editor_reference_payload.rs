@@ -45,6 +45,47 @@ pub fn set_unit_dies_event_unit(
     Ok(true)
 }
 
+pub fn set_unit_enters_region_payload(
+    project: &mut TriggerEditorProject,
+    trigger_id: &str,
+    node_id: &str,
+    unit_id: &str,
+    region_id: &str,
+) -> Result<bool, EngineError> {
+    project.validate()?;
+    validate_unit_region_refs(project, "edit_event", unit_id, region_id)?;
+    let graph_index = graph_index(project, trigger_id, "edit_event")?;
+    let event_index = project.graphs[graph_index]
+        .events
+        .iter()
+        .position(|event| event.node_id == node_id)
+        .ok_or_else(|| {
+            trigger_editor_error_value(
+                "edit_event.node_id",
+                format!("unknown event node {node_id} in trigger {trigger_id}"),
+            )
+        })?;
+    let event = &project.graphs[graph_index].events[event_index];
+    require_operation(
+        "edit_event",
+        node_id,
+        &event.operation,
+        "unit_enters_region",
+    )?;
+    if has_unit_region_args(event, unit_id, region_id) {
+        return Ok(false);
+    }
+
+    let before = project.clone();
+    set_unit_region_args(
+        &mut project.graphs[graph_index].events[event_index],
+        unit_id,
+        region_id,
+    );
+    validate_or_restore(project, before)?;
+    Ok(true)
+}
+
 pub fn set_game_flag_condition_variable(
     project: &mut TriggerEditorProject,
     trigger_id: &str,
@@ -99,6 +140,87 @@ pub fn set_game_flag_condition_variable(
     condition.variable_refs = expected_refs.into();
     validate_or_restore(project, before)?;
     Ok(true)
+}
+
+pub fn set_unit_in_region_condition_payload(
+    project: &mut TriggerEditorProject,
+    trigger_id: &str,
+    node_id: &str,
+    unit_id: &str,
+    region_id: &str,
+) -> Result<bool, EngineError> {
+    project.validate()?;
+    validate_unit_region_refs(project, "edit_condition", unit_id, region_id)?;
+    let graph_index = graph_index(project, trigger_id, "edit_condition")?;
+    let condition_index = project.graphs[graph_index]
+        .conditions
+        .iter()
+        .position(|condition| condition.node_id == node_id)
+        .ok_or_else(|| {
+            trigger_editor_error_value(
+                "edit_condition.node_id",
+                format!("unknown condition node {node_id} in trigger {trigger_id}"),
+            )
+        })?;
+    let condition = &project.graphs[graph_index].conditions[condition_index];
+    require_operation(
+        "edit_condition",
+        node_id,
+        &condition.operation,
+        "unit_in_region",
+    )?;
+    if has_unit_region_args(condition, unit_id, region_id) {
+        return Ok(false);
+    }
+
+    let before = project.clone();
+    set_unit_region_args(
+        &mut project.graphs[graph_index].conditions[condition_index],
+        unit_id,
+        region_id,
+    );
+    validate_or_restore(project, before)?;
+    Ok(true)
+}
+
+fn validate_unit_region_refs(
+    project: &TriggerEditorProject,
+    field: &str,
+    unit_id: &str,
+    region_id: &str,
+) -> Result<(), EngineError> {
+    if !project.initial_units.contains_key(unit_id) {
+        return trigger_editor_error(
+            format!("{field}.unit_id"),
+            format!("unknown initial unit {unit_id}"),
+        );
+    }
+    if !project.regions.contains_key(region_id) {
+        return trigger_editor_error(
+            format!("{field}.region_id"),
+            format!("unknown region {region_id}"),
+        );
+    }
+    Ok(())
+}
+
+fn has_unit_region_args(
+    node: &crate::mcp_trigger_tools::EcaNode,
+    unit_id: &str,
+    region_id: &str,
+) -> bool {
+    node.args.get("unit_id").map(String::as_str) == Some(unit_id)
+        && node.args.get("region_id").map(String::as_str) == Some(region_id)
+}
+
+fn set_unit_region_args(
+    node: &mut crate::mcp_trigger_tools::EcaNode,
+    unit_id: &str,
+    region_id: &str,
+) {
+    node.args.insert("unit_id".to_string(), unit_id.to_string());
+    node.args
+        .insert("region_id".to_string(), region_id.to_string());
 }
 
 fn graph_index(

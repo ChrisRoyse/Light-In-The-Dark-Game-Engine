@@ -28,6 +28,53 @@ pub fn append_default_game_flag_condition(
                 "no Boolean variable is available for Game flag is true",
             )
         })?;
+    append_condition(
+        project,
+        trigger_id,
+        "game_flag_true",
+        "cond_game_flag_",
+        BTreeMap::from([("flag".to_string(), variable_name.clone())]),
+        vec![variable_name],
+    )
+}
+
+/// Append a `unit_in_region` condition using the first stable project references.
+pub fn append_default_unit_in_region_condition(
+    project: &mut TriggerEditorProject,
+    trigger_id: &str,
+) -> Result<EcaNode, EngineError> {
+    project.validate()?;
+    let unit_id = first_key(
+        &project.initial_units,
+        "append_condition.defaults.unit_id",
+        "no initial unit is available for Unit is in region",
+    )?;
+    let region_id = first_key(
+        &project.regions,
+        "append_condition.defaults.region_id",
+        "no region is available for Unit is in region",
+    )?;
+    append_condition(
+        project,
+        trigger_id,
+        "unit_in_region",
+        "cond_unit_in_region_",
+        BTreeMap::from([
+            ("region_id".to_string(), region_id),
+            ("unit_id".to_string(), unit_id),
+        ]),
+        Vec::new(),
+    )
+}
+
+fn append_condition(
+    project: &mut TriggerEditorProject,
+    trigger_id: &str,
+    operation: &str,
+    node_prefix: &str,
+    args: BTreeMap<String, String>,
+    variable_refs: Vec<String>,
+) -> Result<EcaNode, EngineError> {
     let graph_index = project
         .graphs
         .iter()
@@ -58,13 +105,13 @@ pub fn append_default_game_flag_condition(
         .ok_or_else(|| {
             trigger_editor_error_value("append_condition.order", "condition order exhausted")
         })?;
-    let node_id = next_condition_node_id(graph)?;
+    let node_id = next_condition_node_id(graph, node_prefix)?;
     let condition = EcaNode {
         node_id,
-        operation: "game_flag_true".to_string(),
+        operation: operation.to_string(),
         order,
-        args: BTreeMap::from([("flag".to_string(), variable_name.clone())]),
-        variable_refs: vec![variable_name],
+        args,
+        variable_refs,
     };
     let before = project.clone();
     project.graphs[graph_index]
@@ -79,14 +126,14 @@ pub fn append_default_game_flag_condition(
 
 fn next_condition_node_id(
     graph: &crate::mcp_trigger_tools::EcaGraph,
+    prefix: &str,
 ) -> Result<String, EngineError> {
-    const PREFIX: &str = "cond_game_flag_";
     let next_suffix = graph
         .events
         .iter()
         .chain(graph.conditions.iter())
         .chain(graph.actions.iter())
-        .filter_map(|node| node.node_id.strip_prefix(PREFIX))
+        .filter_map(|node| node.node_id.strip_prefix(prefix))
         .filter_map(|suffix| suffix.parse::<u32>().ok())
         .max()
         .unwrap_or(0)
@@ -97,7 +144,7 @@ fn next_condition_node_id(
                 "condition node id suffix exhausted",
             )
         })?;
-    let node_id = format!("{PREFIX}{next_suffix}");
+    let node_id = format!("{prefix}{next_suffix}");
     let duplicate = graph
         .events
         .iter()
@@ -111,4 +158,16 @@ fn next_condition_node_id(
         );
     }
     Ok(node_id)
+}
+
+fn first_key<T>(
+    values: &BTreeMap<String, T>,
+    field: &str,
+    reason: &str,
+) -> Result<String, EngineError> {
+    values
+        .keys()
+        .next()
+        .cloned()
+        .ok_or_else(|| trigger_editor_error_value(field, reason))
 }

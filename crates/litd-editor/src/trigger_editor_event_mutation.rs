@@ -11,6 +11,7 @@ use crate::mcp_trigger_tools::EcaNode;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TriggerEventPaletteKind {
     UnitDies,
+    UnitEntersRegion,
     MapInitialization,
 }
 
@@ -18,6 +19,7 @@ impl TriggerEventPaletteKind {
     pub fn operation(self) -> &'static str {
         match self {
             Self::UnitDies => "unit_dies",
+            Self::UnitEntersRegion => "unit_enters_region",
             Self::MapInitialization => "map_initialization",
         }
     }
@@ -69,6 +71,28 @@ pub fn replace_trigger_event_operation(
                 variable_refs: Vec::new(),
             }
         }
+        "unit_enters_region" => {
+            let unit_id = first_key(
+                &project.initial_units,
+                "replace_event.defaults.unit_id",
+                "no initial unit is available for Unit enters region",
+            )?;
+            let region_id = first_key(
+                &project.regions,
+                "replace_event.defaults.region_id",
+                "no region is available for Unit enters region",
+            )?;
+            EcaNode {
+                node_id: "evt_unit_enters_region".to_string(),
+                operation: operation.to_string(),
+                order: 1,
+                args: BTreeMap::from([
+                    ("region_id".to_string(), region_id),
+                    ("unit_id".to_string(), unit_id),
+                ]),
+                variable_refs: Vec::new(),
+            }
+        }
         "map_initialization" => EcaNode {
             node_id: "evt_map_initialization".to_string(),
             operation: operation.to_string(),
@@ -93,4 +117,16 @@ pub fn replace_trigger_event_operation(
         return Err(error);
     }
     Ok(true)
+}
+
+fn first_key<T>(
+    values: &BTreeMap<String, T>,
+    field: &str,
+    reason: &str,
+) -> Result<String, EngineError> {
+    values
+        .keys()
+        .next()
+        .cloned()
+        .ok_or_else(|| trigger_editor_error_value(field, reason))
 }
