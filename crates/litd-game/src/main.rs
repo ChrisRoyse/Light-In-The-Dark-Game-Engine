@@ -9,6 +9,7 @@ mod lan_lockstep;
 mod lan_protocol;
 mod lan_run;
 mod lan_transport;
+mod replay_viewer;
 mod runtime_audio;
 mod runtime_host;
 mod runtime_host_module;
@@ -16,6 +17,8 @@ mod runtime_renderer;
 mod runtime_state;
 mod runtime_state_writer;
 
+#[cfg(test)]
+mod replay_viewer_tests;
 #[cfg(test)]
 mod runtime_audio_tests;
 
@@ -33,6 +36,7 @@ use litd_engine::{
     performance_quality::{GraphicsQualitySettings, GraphicsQualityTier},
 };
 
+use replay_viewer::{ReplaySpeed, ReplayViewer, ReplayViewerSnapshot};
 use runtime_host::{RuntimeHostConfig, RuntimeHostFinalReport, run_runtime_host};
 
 // #1532: install the shared counting allocator as the process global allocator so
@@ -61,6 +65,7 @@ fn main() {
     match run_from_env() {
         Ok(RunnerOutcome::Validated(report)) => print_validated_report(&report),
         Ok(RunnerOutcome::Ran(report)) => print_runtime_report(&report),
+        Ok(RunnerOutcome::Replayed(snapshot)) => print_replay_report(&snapshot),
         Err(error) => {
             tracing::error!(
                 error = %error,
@@ -91,6 +96,35 @@ where
     if cli.validate_only {
         return Ok(RunnerOutcome::Validated(Box::new(report)));
     }
+    if let Some(replay_path) = cli.replay_viewer_path {
+        let manifest = readback.runtime.as_ref().ok_or_else(|| {
+            invalid_cli(
+                "replay_viewer",
+                "package has no single-map runtime datasets for replay playback",
+            )
+            .expect_err("invalid CLI always errors")
+        })?;
+        let mut viewer = ReplayViewer::load(manifest, &replay_path).map_err(|error| {
+            invalid_cli("replay_viewer", error.to_string()).expect_err("invalid CLI always errors")
+        })?;
+        viewer.set_speed(cli.replay_speed);
+        viewer
+            .set_perspective(cli.replay_perspective)
+            .map_err(|error| {
+                invalid_cli("replay_perspective", error.to_string())
+                    .expect_err("invalid CLI always errors")
+            })?;
+        viewer.set_paused(cli.replay_paused);
+        let snapshot = if cli.replay_paused {
+            viewer.snapshot()
+        } else {
+            viewer.run_to_completion()
+        }
+        .map_err(|error| {
+            invalid_cli("replay_viewer", error.to_string()).expect_err("invalid CLI always errors")
+        })?;
+        return Ok(RunnerOutcome::Replayed(snapshot));
+    }
     let runtime_report = run_runtime_host(
         readback,
         RuntimeHostConfig {
@@ -109,6 +143,7 @@ where
 enum RunnerOutcome {
     Validated(Box<RuntimeGameRunReport>),
     Ran(Box<RuntimeHostFinalReport>),
+    Replayed(ReplayViewerSnapshot),
 }
 
 // `GraphicsQualitySettings` carries f32 upscale knobs (#1741), so it is `PartialEq`
@@ -125,6 +160,10 @@ struct CliArgs {
     hidden_window: bool,
     /// #1894 FSV: one-shot QWER ability-slot bitmask (0..=15).
     inject_ability_mask: Option<u8>,
+    replay_viewer_path: Option<PathBuf>,
+    replay_speed: ReplaySpeed,
+    replay_perspective: u32,
+    replay_paused: bool,
 }
 
 fn parse_args<I, S>(args: I) -> Result<CliArgs, EngineError>
@@ -142,6 +181,10 @@ where
     let mut gpu_validation = false;
     let mut hidden_window = false;
     let mut inject_ability_mask = None;
+    let mut replay_viewer_path = None;
+    let mut replay_speed = ReplaySpeed::Normal;
+    let mut replay_perspective = 0;
+    let mut replay_paused = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--package" => {
@@ -246,6 +289,35 @@ where
                 }
                 inject_ability_mask = Some(parsed);
             }
+            "--replay-viewer" => {
+                let value = args.next().ok_or_else(|| {
+                    cli_error("replay_viewer", "--replay-viewer requires a replay path")
+                })?;
+                replay_viewer_path = Some(PathBuf::from(value));
+            }
+            "--replay-speed" => {
+                let value = args
+                    .next()
+                    .ok_or_else(|| cli_error("replay_speed", "--replay-speed requires a value"))?;
+                replay_speed = value
+                    .parse()
+                    .map_err(|error| cli_error("replay_speed", error))?;
+            }
+            "--replay-perspective" => {
+                let value = args.next().ok_or_else(|| {
+                    cli_error(
+                        "replay_perspective",
+                        "--replay-perspective requires a player id",
+                    )
+                })?;
+                replay_perspective = value.parse::<u32>().map_err(|error| {
+                    cli_error(
+                        "replay_perspective",
+                        format!("player id must be a u32: {error}"),
+                    )
+                })?;
+            }
+            "--replay-paused" => replay_paused = true,
             "--help" | "-h" => {
                 return invalid_cli("help", usage());
             }
@@ -266,6 +338,10 @@ where
         gpu_validation,
         hidden_window,
         inject_ability_mask,
+        replay_viewer_path,
+        replay_speed,
+        replay_perspective,
+        replay_paused,
     })
 }
 
@@ -317,7 +393,11 @@ fn write_report_with_readback(
 }
 
 fn usage() -> &'static str {
-    "usage: litd-game --package <path.litdgame[.json]> [--readback <package-report.json>] [--runtime-state <state.json>] [--max-frames <n>] [--quality <low|medium|high|ultra>] [--validate-only] [--gpu-validation] [--hidden-window] [--inject-ability-mask <1..=15>]"
+    "usage: litd-game --package <path.litdgame[.json]> [--replay-viewer <save.ron> \
+     [--replay-speed <0.5|1|2|4|8>] [--replay-perspective <player>] [--replay-paused]] \
+     [--readback <package-report.json>] [--runtime-state <state.json>] [--max-frames <n>] \
+     [--quality <low|medium|high|ultra>] [--validate-only] [--gpu-validation] \
+     [--hidden-window] [--inject-ability-mask <1..=15>]"
 }
 
 fn invalid_cli<T>(field: impl Into<String>, reason: impl Into<String>) -> Result<T, EngineError> {
@@ -384,6 +464,32 @@ fn print_runtime_report(report: &RuntimeHostFinalReport) {
             .map(|quality| quality.tier.as_str())
             .unwrap_or("default"),
         state_path
+    );
+}
+
+fn print_replay_report(snapshot: &ReplayViewerSnapshot) {
+    println!(
+        "litd-game replay status={} speed={} perspective={} tick={} orders={}/{} \
+         state_hash={:016x} expected_hash={:016x} final_hash_matches={} \
+         fog_masked={} fog_explored={} fog_visible={}",
+        if snapshot.paused {
+            "paused"
+        } else if snapshot.complete {
+            "complete"
+        } else {
+            "playing"
+        },
+        snapshot.speed.label(),
+        snapshot.perspective,
+        snapshot.applied_tick,
+        snapshot.order_cursor,
+        snapshot.order_count,
+        snapshot.state_hash,
+        snapshot.expected_final_hash,
+        snapshot.final_hash_matches,
+        snapshot.perspective_fog.0,
+        snapshot.perspective_fog.1,
+        snapshot.perspective_fog.2,
     );
 }
 

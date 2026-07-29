@@ -114,3 +114,36 @@ fn cli_rejects_invalid_inject_ability_mask() {
         .to_string();
     assert!(error.contains("1..=15"));
 }
+
+#[test]
+fn cli_accepts_replay_viewer_controls() {
+    let cli = parse_args([
+        "--package",
+        "game.litdgame",
+        "--replay-viewer",
+        "match.ron",
+        "--replay-speed",
+        "4",
+        "--replay-perspective",
+        "1",
+        "--replay-paused",
+    ])
+    .unwrap();
+    assert_eq!(cli.replay_viewer_path, Some(PathBuf::from("match.ron")));
+    assert_eq!(cli.replay_speed, ReplaySpeed::Quad);
+    assert_eq!(cli.replay_perspective, 1);
+    assert!(cli.replay_paused);
+}
+
+#[test]
+fn cli_rejects_invalid_replay_controls() {
+    let speed = parse_args(["--package", "game.litdgame", "--replay-speed", "turbo"])
+        .unwrap_err()
+        .to_string();
+    assert!(speed.contains("expected 0.5, 1, 2, 4, or 8"));
+
+    let perspective = parse_args(["--package", "game.litdgame", "--replay-perspective", "-1"])
+        .unwrap_err()
+        .to_string();
+    assert!(perspective.contains("player id must be a u32"));
+}
