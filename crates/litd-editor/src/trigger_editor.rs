@@ -53,7 +53,8 @@ pub use trigger_editor_create_unit_payload::{
     TriggerCreateUnitPayload, set_create_unit_action_payload,
 };
 pub use trigger_editor_event_mutation::{
-    TriggerEventPaletteKind, replace_default_trigger_event, replace_trigger_event_operation,
+    TriggerEventPaletteKind, append_default_trigger_event, append_trigger_event_operation,
+    delete_trigger_event, replace_default_trigger_event, replace_trigger_event_operation,
 };
 pub use trigger_editor_graph_lifecycle::{append_default_trigger_graph, delete_trigger_graph};
 pub use trigger_editor_graph_metadata::set_trigger_graph_metadata;
@@ -305,7 +306,7 @@ pub fn fire_unit_dies(
     dead_unit_id: &str,
 ) -> Result<TriggerFireReport, EngineError> {
     project.validate()?;
-    let graph = project
+    let unit_dies_graph = project
         .graphs
         .iter()
         .find(|graph| {
@@ -314,18 +315,30 @@ pub fn fire_unit_dies(
                     .events
                     .iter()
                     .any(|node| node.operation == "unit_dies")
+        });
+    let graph = project
+        .graphs
+        .iter()
+        .find(|graph| {
+            graph.enabled
+                && ordered(&graph.events).iter().any(|node| {
+                    node.operation == "unit_dies"
+                        && node.args.get("unit_id").map(String::as_str) == Some(dead_unit_id)
+                })
         })
+        .or(unit_dies_graph)
         .ok_or_else(|| {
             trigger_editor_error_value("fire.graph", "missing enabled unit_dies graph")
         })?;
-    let event = graph
-        .events
-        .iter()
-        .find(|node| node.operation == "unit_dies")
-        .unwrap();
-    if event.args.get("unit_id").map(String::as_str) != Some(dead_unit_id) {
+    let event = ordered(&graph.events)
+        .into_iter()
+        .find(|node| {
+            node.operation == "unit_dies"
+                && node.args.get("unit_id").map(String::as_str) == Some(dead_unit_id)
+        });
+    let Some(event) = event else {
         return trigger_editor_error("fire.event", "unit_dies event did not match dead unit");
-    }
+    };
     let mut units = project.initial_units.clone();
     let mut variables = project.variables.clone();
     let before_unit_count = units.len();
@@ -454,6 +467,9 @@ mod trigger_editor_create_unit_payload_tests;
 #[cfg(test)]
 #[path = "trigger_editor_event_mutation_tests.rs"]
 mod trigger_editor_event_mutation_tests;
+#[cfg(test)]
+#[path = "trigger_editor_event_lifecycle_tests.rs"]
+mod trigger_editor_event_lifecycle_tests;
 #[cfg(test)]
 #[path = "trigger_editor_graph_lifecycle_tests.rs"]
 mod trigger_editor_graph_lifecycle_tests;

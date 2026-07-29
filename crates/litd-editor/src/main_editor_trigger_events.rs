@@ -2,8 +2,8 @@ use egui::RichText;
 use litd_editor::{
     mcp_trigger_tools::{EcaGraph, EcaNode},
     trigger_editor::{
-        TriggerEventPaletteKind, replace_default_trigger_event, set_time_event_seconds,
-        set_unit_dies_event_unit, set_unit_enters_region_payload,
+        TriggerEventPaletteKind, append_default_trigger_event, delete_trigger_event,
+        set_time_event_seconds, set_unit_dies_event_unit, set_unit_enters_region_payload,
     },
 };
 
@@ -14,6 +14,7 @@ pub(super) fn event_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, g
     let mut time_edit = None;
     let mut unit_edit = None;
     let mut region_edit = None;
+    let mut delete_requested = None;
     let unit_ids = runtime
         .trigger_editor_project
         .initial_units
@@ -29,7 +30,7 @@ pub(super) fn event_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, g
     ui.horizontal(|ui| {
         ui.label(RichText::new("Event").size(12.0).strong().color(GOLD));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.menu_button("Set event", |ui| {
+            ui.menu_button("Add event", |ui| {
                 if ui.button("Elapsed game time").clicked() {
                     requested = Some(TriggerEventPaletteKind::ElapsedGameTime);
                 }
@@ -50,20 +51,31 @@ pub(super) fn event_nodes(ui: &mut egui::Ui, runtime: &mut EditorShellRuntime, g
     });
     for node in ordered(&graph.events) {
         ui.group(|ui| {
-            ui.label(
-                RichText::new(format!("{}  /  {}", node.operation, node.node_id))
-                    .size(11.0)
-                    .strong()
-                    .color(TEXT),
-            );
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(format!("{}  /  {}", node.operation, node.node_id))
+                        .size(11.0)
+                        .strong()
+                        .color(TEXT),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button("Delete").clicked() {
+                        delete_requested = Some(node.node_id.clone());
+                    }
+                });
+            });
             node_details(ui, node);
             time_event_control(ui, node, &mut time_edit);
             unit_dies_control(ui, node, &unit_ids, &mut unit_edit);
             unit_enters_region_control(ui, node, &unit_ids, &region_ids, &mut region_edit);
         });
     }
+    if let Some(node_id) = delete_requested {
+        apply_event_delete(runtime, &graph.trigger_id, &node_id);
+        return;
+    }
     if let Some(kind) = requested {
-        apply_event_replacement(runtime, &graph.trigger_id, kind);
+        apply_event_append(runtime, &graph.trigger_id, kind);
     }
     if let Some((node_id, seconds)) = time_edit {
         apply_time_event_edit(runtime, &graph.trigger_id, &node_id, seconds);
@@ -287,18 +299,15 @@ fn apply_unit_enters_region_edit(
     }
 }
 
-fn apply_event_replacement(
+fn apply_event_append(
     runtime: &mut EditorShellRuntime,
     trigger_id: &str,
     kind: TriggerEventPaletteKind,
 ) {
-    match replace_default_trigger_event(&mut runtime.trigger_editor_project, trigger_id, kind) {
-        Ok(true) => {
+    match append_default_trigger_event(&mut runtime.trigger_editor_project, trigger_id, kind) {
+        Ok(event) => {
             runtime.mark_trigger_editor_dirty();
-            runtime.trigger_editor_last_action = format!("set event to {}", kind.operation());
-        }
-        Ok(false) => {
-            runtime.trigger_editor_last_action = format!("event already {}", kind.operation());
+            runtime.trigger_editor_last_action = format!("added event {}", event.node_id);
         }
         Err(error) => {
             runtime.trigger_editor_last_action = error.to_string();
@@ -306,7 +315,25 @@ fn apply_event_replacement(
                 trigger_id,
                 ?kind,
                 error = %error,
-                "trigger editor event replacement failed"
+                "trigger editor event append failed"
+            );
+        }
+    }
+}
+
+fn apply_event_delete(runtime: &mut EditorShellRuntime, trigger_id: &str, node_id: &str) {
+    match delete_trigger_event(&mut runtime.trigger_editor_project, trigger_id, node_id) {
+        Ok(event) => {
+            runtime.mark_trigger_editor_dirty();
+            runtime.trigger_editor_last_action = format!("deleted event {}", event.node_id);
+        }
+        Err(error) => {
+            runtime.trigger_editor_last_action = error.to_string();
+            tracing::error!(
+                trigger_id,
+                node_id,
+                error = %error,
+                "trigger editor event delete failed"
             );
         }
     }
