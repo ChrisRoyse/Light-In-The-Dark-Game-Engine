@@ -208,9 +208,27 @@ impl EconomyWorld {
             def.footprint_h,
             self.build_origin,
         )?;
-        // Charge cost up front (refunded on cancel). Gold/lumber are the canonical pair.
-        self.accounts.spend("gold", u64::from(def.gold_cost))?;
-        self.accounts.spend("lumber", u64::from(def.lumber_cost))?;
+        // Preflight the complete transaction before mutating either balance.
+        for (key, amount) in [
+            ("gold", u64::from(def.gold_cost)),
+            ("lumber", u64::from(def.lumber_cost)),
+        ] {
+            if amount > 0 && !self.accounts.can_afford(key, amount) {
+                return Err(econ_error(
+                    "spend.insufficient",
+                    format!(
+                        "cannot spend {amount} {key}; have {}",
+                        self.accounts.balance(key)
+                    ),
+                ));
+            }
+        }
+        if def.gold_cost > 0 {
+            self.accounts.spend("gold", u64::from(def.gold_cost))?;
+        }
+        if def.lumber_cost > 0 {
+            self.accounts.spend("lumber", u64::from(def.lumber_cost))?;
+        }
         let build_ticks = self.secs_to_ticks(def.build_time_secs).max(1);
         let instance_id = self.next_instance_id;
         self.next_instance_id += 1;
