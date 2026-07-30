@@ -61,6 +61,8 @@ pub enum TriggerAction {
     /// Grant an authored resource reward (#837). The resource key is checked against
     /// the package economy dataset before play.
     GrantResource { key: String, amount: u64 },
+    /// Spend an authored resource amount through the deterministic economy.
+    SpendResource { key: String, amount: u64 },
     /// Place an authored structure type; the runtime allocates its deterministic instance id.
     PlaceStructure {
         structure: String,
@@ -364,6 +366,7 @@ pub(super) fn validate_action_against_blueprint(
         TriggerAction::SetVariable { .. }
         | TriggerAction::FireTrigger { .. }
         | TriggerAction::GrantResource { .. }
+        | TriggerAction::SpendResource { .. }
         | TriggerAction::PlaceStructure { .. }
         | TriggerAction::CancelStructure { .. }
         | TriggerAction::AddWorker { .. }

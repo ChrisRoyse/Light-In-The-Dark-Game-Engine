@@ -210,6 +210,12 @@ impl MatchRuntimeSession {
                     amount: *amount,
                 });
             }
+            TriggerAction::SpendResource { key, amount } => {
+                plan.push(SessionOrder::SpendResource {
+                    key: key.clone(),
+                    amount: *amount,
+                });
+            }
             TriggerAction::PlaceStructure {
                 structure,
                 cell_x,

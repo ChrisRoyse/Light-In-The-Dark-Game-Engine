@@ -428,6 +428,20 @@ pub fn validate_trigger_graph_against_economy(
                         );
                     }
                 }
+                TriggerAction::SpendResource { key, amount } => {
+                    if key.trim().is_empty() || economy.resource_index(key).is_none() {
+                        return graph_error(
+                            &trigger.trigger_id,
+                            format!("spend_resource references unknown resource {key:?}"),
+                        );
+                    }
+                    if *amount == 0 {
+                        return graph_error(
+                            &trigger.trigger_id,
+                            "spend_resource amount must be greater than zero",
+                        );
+                    }
+                }
                 TriggerAction::PlaceStructure { structure, .. }
                     if structure.trim().is_empty() || economy.structure(structure).is_none() =>
                 {
