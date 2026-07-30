@@ -48,6 +48,41 @@ fn issue804_map_init_spawn_has_exact_identity_vision_and_hash() {
 }
 
 #[test]
+fn issue728_wait_then_spawn_executes_only_on_the_due_tick() {
+    let graph = lower_trigger_graph(
+        Vec::new(),
+        vec![on_trigger(
+            "trg_wait_spawn",
+            vec![TriggerEvent::MapInitialization],
+            Vec::new(),
+            vec![
+                TriggerAction::Wait { duration_ticks: 2 },
+                TriggerAction::SpawnFieldUnit {
+                    authored_unit_id: "skeleton_01".to_string(),
+                    authored_region_id: "graveyard_spawn".to_string(),
+                    unit_key: SPAWN_UNIT.to_string(),
+                    owner: 1,
+                    cell_x: 8,
+                    cell_z: 4,
+                },
+            ],
+        )],
+    )
+    .expect("lower wait/spawn graph");
+    let manifest = manifest_with(Some(graph));
+    let mut session = MatchRuntimeSession::from_manifest(&manifest).expect("session");
+    session.apply(SessionOrder::Tick).expect("fire tick");
+    assert!(session.field_unit(12).is_none());
+    assert_eq!(session.triggers().pending_action_count(), 1);
+    session.apply(SessionOrder::Tick).expect("tick before due");
+    assert!(session.field_unit(12).is_none());
+    session.apply(SessionOrder::Tick).expect("due tick");
+    let spawned = session.field_unit(12).expect("spawn on exact due tick");
+    assert_eq!((spawned.owner, spawned.cell_x, spawned.cell_z), (1, 8, 4));
+    assert_eq!(session.triggers().pending_action_count(), 0);
+}
+
+#[test]
 fn issue804_unknown_spawn_unit_rejected_before_play() {
     let manifest = manifest_with(Some(spawn_graph("missing_unit", 0, 8, 8)));
     let error = MatchRuntimeSession::from_manifest(&manifest)

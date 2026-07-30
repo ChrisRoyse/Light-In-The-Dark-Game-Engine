@@ -436,3 +436,7 @@ fn fingerprint<T: Serialize>(field: &str, value: &T) -> Result<String, EngineErr
         reason: format!("fingerprint trigger editor {field} failed: {error}"),
     })
 }
+
+#[cfg(test)]
+#[path = "trigger_editor_runtime_state_tests.rs"]
+mod tests;
