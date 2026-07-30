@@ -18,7 +18,7 @@ use super::session_trigger_tests::on_trigger;
 const WORKER: u32 = 42;
 const NODE: &str = "gold_mine";
 pub(super) const BARRACKS: &str = "barracks";
-const SOLDIER: &str = "soldier";
+pub(super) const SOLDIER: &str = "soldier";
 
 fn production_economy(gold: u64, lumber: u64) -> crate::game_runtime::LoweredEconomyRuleset {
     EconomyRulesetAuthor::new(4, 1, 1)
@@ -91,7 +91,7 @@ pub(super) fn production_manifest_without_triggers(
     manifest
 }
 
-fn capacity_manifest() -> RuntimeDatasetsManifest {
+pub(super) fn capacity_manifest(food_provided: u32, food_cost: u32) -> RuntimeDatasetsManifest {
     let economy = EconomyRulesetAuthor::new(4, 1, 1)
         .resource(LoweredResourceKind {
             key: "gold".to_string(),
@@ -106,7 +106,7 @@ fn capacity_manifest() -> RuntimeDatasetsManifest {
         .upkeep_tier(LoweredUpkeepTier {
             name: "standard".to_string(),
             food_min: 0,
-            food_max: ECONOMY_MAX_UNITS as u32 + 1,
+            food_max: food_provided,
             income_numerator: 1,
             income_denominator: 1,
         })
@@ -114,7 +114,7 @@ fn capacity_manifest() -> RuntimeDatasetsManifest {
             unit_id: SOLDIER.to_string(),
             gold_cost: 1,
             lumber_cost: 1,
-            food_cost: 1,
+            food_cost,
             build_time_secs: 1,
             food_provided: 0,
         })
@@ -125,7 +125,7 @@ fn capacity_manifest() -> RuntimeDatasetsManifest {
             build_time_secs: 1,
             footprint_w: 2,
             footprint_h: 2,
-            food_provided: ECONOMY_MAX_UNITS as u32 + 1,
+            food_provided,
             trains: vec![SOLDIER.to_string()],
         })
         .lower()
@@ -378,7 +378,7 @@ fn issue804_structure_lifecycle_rejections_are_transactional() {
 
 #[test]
 fn issue804_production_capacity_rejection_preserves_paid_reserved_job_and_session() {
-    let manifest = capacity_manifest();
+    let manifest = capacity_manifest(ECONOMY_MAX_UNITS as u32 + 1, 1);
     let mut session = MatchRuntimeSession::from_manifest(&manifest).expect("session");
     session
         .apply(SessionOrder::PlaceStructure {
