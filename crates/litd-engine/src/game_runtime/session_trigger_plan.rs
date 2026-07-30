@@ -238,6 +238,12 @@ impl MatchRuntimeSession {
                     node_id: node_id.clone(),
                 });
             }
+            TriggerAction::AssignWorker { worker_id, node_id } => {
+                plan.push(SessionOrder::AssignWorker {
+                    worker_id: *worker_id,
+                    node_id: node_id.clone(),
+                });
+            }
             TriggerAction::SetRally { instance_id, rally } => {
                 plan.push(SessionOrder::SetRally {
                     instance_id: *instance_id,
