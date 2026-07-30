@@ -328,7 +328,7 @@ impl MatchRuntimeSession {
         }
         state.graph = Some(graph);
         for order in plan {
-            self.dispatch(&order)?;
+            self.dispatch_nontransactional(&order)?;
         }
         Ok(())
     }
@@ -445,6 +445,10 @@ mod session_trigger_supply_tests;
 #[cfg(test)]
 #[path = "session_trigger_harvest_tests.rs"]
 mod session_trigger_harvest_tests;
+
+#[cfg(test)]
+#[path = "session_trigger_transaction_tests.rs"]
+mod session_trigger_transaction_tests;
 
 #[cfg(test)]
 #[path = "session_trigger_cancel_tests.rs"]
