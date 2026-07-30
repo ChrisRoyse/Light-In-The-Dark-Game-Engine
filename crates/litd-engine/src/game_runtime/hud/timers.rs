@@ -155,6 +155,9 @@ impl TimerSet {
                 "timer period must be at least one tick",
             ));
         }
+        let next_fire_tick = now
+            .checked_add(period_ticks)
+            .ok_or_else(|| invalid("timer.next_fire_tick", "next fire tick overflowed"))?;
         let id = self.next_id;
         self.next_id = self
             .next_id
@@ -165,7 +168,7 @@ impl TimerSet {
             kind,
             period_ticks,
             start_tick: now,
-            next_fire_tick: now.saturating_add(period_ticks),
+            next_fire_tick,
             fire_count: 0,
             running: true,
         });
