@@ -112,19 +112,38 @@ impl PlayerAccounts {
     /// Reserve food for a trained/queued unit. Fails loud at the supply cap so training blocks
     /// observably rather than overflowing the cap (the FSV supply-block edge case).
     pub fn reserve_food(&mut self, food: u32) -> Result<u32, EngineError> {
-        let next = self.used_food.saturating_add(food);
+        let next = self.checked_food_reservation(food)?;
+        self.commit_checked_food_reservation(next);
+        Ok(self.used_food)
+    }
+
+    /// Preflight a food reservation without mutation so a multi-leg training
+    /// transaction can validate supply before debiting either resource.
+    pub fn checked_food_reservation(&self, food: u32) -> Result<u32, EngineError> {
+        let next = self.used_food.checked_add(food).ok_or_else(|| {
+            econ_error(
+                "supply.overflow",
+                format!(
+                    "reserving {food} food would overflow used food {}",
+                    self.used_food
+                ),
+            )
+        })?;
         if next > self.supply_cap {
             return Err(econ_error(
                 "supply.blocked",
                 format!("food {next} exceeds supply cap {}", self.supply_cap),
             ));
         }
-        self.used_food = next;
-        Ok(self.used_food)
+        Ok(next)
+    }
+
+    pub(super) fn commit_checked_food_reservation(&mut self, used_food: u32) {
+        self.used_food = used_food;
     }
 
     pub fn would_exceed_supply(&self, food: u32) -> bool {
-        self.used_food.saturating_add(food) > self.supply_cap
+        self.checked_food_reservation(food).is_err()
     }
 
     /// Fold accounts into the deterministic state hash (BTreeMap order is stable).

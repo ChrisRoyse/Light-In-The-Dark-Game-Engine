@@ -339,16 +339,7 @@ impl EconomyWorld {
                 format!("structure {instance_id} cannot train {unit_id}"),
             ));
         }
-        if self.accounts.would_exceed_supply(unit.food_cost) {
-            return Err(econ_error(
-                "train.supply",
-                format!(
-                    "food {} would exceed supply cap {}",
-                    unit.food_cost,
-                    self.accounts.supply_cap()
-                ),
-            ));
-        }
+        let used_food_after = self.accounts.checked_food_reservation(unit.food_cost)?;
         // Validate the complete transaction before mutating either balance. Without
         // this preflight, sufficient gold + insufficient lumber spent gold before
         // failing the queue operation.
@@ -372,7 +363,8 @@ impl EconomyWorld {
         if unit.lumber_cost > 0 {
             self.accounts.spend("lumber", u64::from(unit.lumber_cost))?;
         }
-        self.accounts.reserve_food(unit.food_cost)?;
+        self.accounts
+            .commit_checked_food_reservation(used_food_after);
         let ticks = self.secs_to_ticks(unit.build_time_secs).max(1);
         let structure = self
             .structures
