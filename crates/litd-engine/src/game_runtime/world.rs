@@ -174,6 +174,12 @@ impl EconomyWorld {
 
     /// Directly spend resources (trigger API, #837).
     pub fn spend(&mut self, key: &str, amount: u64) -> Result<u64, EngineError> {
+        if amount == 0 {
+            return Err(econ_error(
+                "spend.amount",
+                "spend amount must be greater than zero",
+            ));
+        }
         self.accounts.spend(key, amount)
     }
 
