@@ -52,6 +52,19 @@ pub struct QuickShareSourceProvenance {
     pub source_document_fingerprint: String,
 }
 
+pub const QUICK_SHARE_TRIGGER_PROVENANCE_SCHEMA: &str =
+    "litd.quick_share.trigger_runtime_provenance.v1";
+
+/// Path-free fingerprints proving which validated TriggerEditor source produced the
+/// packaged typed runtime graph. No GUI/session state crosses the package boundary.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuickShareTriggerProvenance {
+    pub schema: String,
+    pub source_project_fingerprint: String,
+    pub runtime_state_fingerprint: String,
+    pub lowered_graph_fingerprint: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QuickSharePackage {
     pub schema: String,
@@ -81,6 +94,9 @@ pub struct QuickSharePackage {
     /// lowering valve; `litd-game` validates + instantiates the runtime from these.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runtime: Option<RuntimeDatasetsManifest>,
+    /// #728: source/runtime/typed-graph fingerprint chain for TriggerEditor packages.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trigger_provenance: Option<QuickShareTriggerProvenance>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

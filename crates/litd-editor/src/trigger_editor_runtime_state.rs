@@ -25,6 +25,23 @@ pub struct TriggerEditorRuntimeStateLowering {
     pub state: McpTriggerRuntimeState,
 }
 
+impl TriggerEditorRuntimeStateLowering {
+    /// Re-derive the full artifact from the current source project before packaging.
+    pub fn validate_for_project(
+        &self,
+        project: &TriggerEditorProject,
+    ) -> Result<(), EngineError> {
+        let expected = lower_trigger_editor_project_to_runtime_state(project)?;
+        if self != &expected {
+            return trigger_editor_error(
+                "runtime_state.lowering",
+                "lowering artifact does not match the current TriggerEditorProject",
+            );
+        }
+        Ok(())
+    }
+}
+
 pub fn lower_trigger_editor_project_to_runtime_state(
     project: &TriggerEditorProject,
 ) -> Result<TriggerEditorRuntimeStateLowering, EngineError> {

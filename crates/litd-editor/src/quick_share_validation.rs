@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use crate::history::stable_fingerprint;
 
 use super::quick_share_types::*;
+use super::quick_share_trigger_provenance::runtime_binding_fingerprint;
 
 pub(crate) fn validate_request(request: &QuickShareBuildRequest) -> Result<(), EngineError> {
     validate_token("request.share_id", &request.share_id)?;
@@ -131,6 +132,8 @@ pub(crate) fn validate_package(package: &QuickSharePackage) -> Result<(), Engine
             "play build fingerprint drifted",
         );
     }
+    let runtime_binding =
+        runtime_binding_fingerprint(package.runtime.as_ref(), package.trigger_provenance.as_ref())?;
     let expected_manifest = compute_manifest_fingerprint(
         &package.share_id,
         &package.created_by,
@@ -139,10 +142,7 @@ pub(crate) fn validate_package(package: &QuickSharePackage) -> Result<(), Engine
         &package.document_fingerprint,
         &package.play_build_fingerprint,
         &package.assets,
-        package
-            .runtime
-            .as_ref()
-            .map(|runtime| runtime.datasets_fingerprint.as_str()),
+        runtime_binding.as_deref(),
     )?;
     if package.manifest_fingerprint != expected_manifest {
         return invalid_quick_share(
@@ -431,7 +431,10 @@ fn validate_sha256_hex(field: &str, value: &str) -> Result<(), EngineError> {
     Ok(())
 }
 
-fn validate_stable_fingerprint(field: &str, value: &str) -> Result<(), EngineError> {
+pub(crate) fn validate_stable_fingerprint(
+    field: &str,
+    value: &str,
+) -> Result<(), EngineError> {
     validate_token(field, value)?;
     if value.len() != 16 || !value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return invalid_quick_share(field, "value must be a 16-char stable fingerprint");

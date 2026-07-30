@@ -19,6 +19,9 @@ mod quick_share_lowering;
 #[path = "quick_share_validation.rs"]
 mod quick_share_validation;
 
+#[path = "quick_share_trigger_provenance.rs"]
+mod quick_share_trigger_provenance;
+
 pub use quick_share_validation::validate_quick_share_ledger;
 // #1843: the runtime-datasets attach valve (runtime_datasets_lowering.rs) rebinds the
 // envelope fingerprint and re-runs package validation, so it needs these two crate-internal
@@ -27,6 +30,7 @@ pub(crate) use quick_share_validation::{
     compute_manifest_fingerprint as compute_package_manifest_fingerprint,
     validate_package as validate_quick_share_package,
 };
+pub(crate) use quick_share_trigger_provenance::runtime_binding_fingerprint as compute_runtime_binding_fingerprint;
 
 #[path = "quick_share_store.rs"]
 mod quick_share_store;
@@ -102,6 +106,7 @@ pub fn build_quick_share_package(
         manifest_fingerprint,
         campaign: None,
         runtime: None,
+        trigger_provenance: None,
     };
     validate_package(&package)?;
     let bytes = package_bytes(&package)?;

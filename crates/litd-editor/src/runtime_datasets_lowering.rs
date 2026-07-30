@@ -35,8 +35,13 @@ pub const MOVE_ABILITY: u16 = 1;
 use crate::history::{EditorDocument, EditorObject};
 use crate::quick_share::{
     QuickShareBuildRequest, QuickSharePackage, build_quick_share_package,
-    compute_package_manifest_fingerprint, validate_quick_share_package,
+    compute_package_manifest_fingerprint, compute_runtime_binding_fingerprint,
+    validate_quick_share_package,
 };
+
+#[path = "runtime_datasets_trigger_packaging.rs"]
+mod runtime_datasets_trigger_packaging;
+pub use runtime_datasets_trigger_packaging::*;
 
 #[path = "runtime_datasets_lowering_ai.rs"]
 mod runtime_datasets_lowering_ai;
@@ -135,6 +140,14 @@ pub fn lower_runtime_datasets_with_triggers(
     document: &EditorDocument,
     trigger_state: Option<&crate::mcp_trigger_tools::McpTriggerRuntimeState>,
 ) -> Result<RuntimeDatasetsManifest, EngineError> {
+    lower_runtime_datasets_with_trigger_bindings(document, trigger_state, &BTreeMap::new())
+}
+
+pub(super) fn lower_runtime_datasets_with_trigger_bindings(
+    document: &EditorDocument,
+    trigger_state: Option<&crate::mcp_trigger_tools::McpTriggerRuntimeState>,
+    player_bindings: &BTreeMap<String, u8>,
+) -> Result<RuntimeDatasetsManifest, EngineError> {
     let config = document
         .objects
         .values()
@@ -191,6 +204,16 @@ pub fn lower_runtime_datasets_with_triggers(
     owners.sort_unstable();
     owners.dedup();
     let (slots, force_count) = build_player_slots(&owners, &force_hints)?;
+    for (symbol, player) in player_bindings {
+        if usize::from(*player) >= slots.len() {
+            return lower_error(
+                "trigger_player_bindings",
+                format!(
+                    "symbolic player {symbol:?} binds to absent dense runtime slot {player}"
+                ),
+            );
+        }
+    }
 
     let ruleset = EconomyRulesetAuthor::new(tick_rate, worker_cells_per_sec, deposit_ticks)
         .resource(LoweredResourceKind {
@@ -289,11 +312,12 @@ pub fn lower_runtime_datasets_with_triggers(
     // resolving unit + region references against the handle maps assigned above.
     let triggers = trigger_state
         .map(|state| {
-            crate::trigger_runtime_lowering::lower_trigger_graphs_for_runtime(
+            crate::trigger_runtime_lowering::lower_trigger_graphs_for_runtime_with_player_bindings(
                 state,
                 tick_rate,
                 &unit_handles,
                 &region_handles,
+                player_bindings,
             )
         })
         .transpose()?;
@@ -417,7 +441,18 @@ pub fn attach_runtime_datasets(
     package: QuickSharePackage,
     manifest: RuntimeDatasetsManifest,
 ) -> Result<QuickSharePackage, EngineError> {
+    attach_runtime_datasets_with_provenance(package, manifest, None)
+}
+
+pub(super) fn attach_runtime_datasets_with_provenance(
+    package: QuickSharePackage,
+    manifest: RuntimeDatasetsManifest,
+    trigger_provenance: Option<crate::quick_share::QuickShareTriggerProvenance>,
+) -> Result<QuickSharePackage, EngineError> {
     litd_engine::game_runtime::validate_runtime_datasets(&manifest)?;
+    let runtime_binding =
+        compute_runtime_binding_fingerprint(Some(&manifest), trigger_provenance.as_ref())?
+            .expect("runtime manifest always produces a binding fingerprint");
     // Rebind the envelope fingerprint over the base package fields PLUS the runtime
     // datasets fingerprint (#1843/MINOR-1), so a substituted runtime section is rejected.
     let manifest_fingerprint = compute_package_manifest_fingerprint(
@@ -428,10 +463,11 @@ pub fn attach_runtime_datasets(
         &package.document_fingerprint,
         &package.play_build_fingerprint,
         &package.assets,
-        Some(manifest.datasets_fingerprint.as_str()),
+        Some(runtime_binding.as_str()),
     )?;
     let package = QuickSharePackage {
         runtime: Some(manifest),
+        trigger_provenance,
         manifest_fingerprint,
         ..package
     };
