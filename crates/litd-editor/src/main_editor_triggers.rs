@@ -33,8 +33,8 @@ mod variable_action_editor;
 #[path = "main_editor_trigger_variables.rs"]
 mod variable_editor;
 
-pub(super) use project_file::TriggerProjectFileState;
 pub(super) use draft_editor::TriggerDraftUiState;
+pub(super) use project_file::TriggerProjectFileState;
 
 impl EditorShellRuntime {
     /// Invalidate the memoized trigger-graph RON byte count. Call after ANY mutation of

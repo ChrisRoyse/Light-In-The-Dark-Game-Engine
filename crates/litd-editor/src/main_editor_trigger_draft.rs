@@ -165,10 +165,7 @@ fn request_preview(runtime: &mut EditorShellRuntime) {
     if !vault_path.is_dir() {
         preview_failure(
             runtime,
-            format!(
-                "Calyx vault must already exist: {}",
-                vault_path.display()
-            ),
+            format!("Calyx vault must already exist: {}", vault_path.display()),
         );
         return;
     }
@@ -181,17 +178,22 @@ fn request_preview(runtime: &mut EditorShellRuntime) {
             }
         };
     let request = GroundedTriggerDraftRequest {
-        action_id: format!("trigger-draft-{}", runtime.trigger_draft.draft_id_input.trim()),
-        semantic_index_id: runtime.trigger_draft.semantic_index_id_input.trim().to_string(),
+        action_id: format!(
+            "trigger-draft-{}",
+            runtime.trigger_draft.draft_id_input.trim()
+        ),
+        semantic_index_id: runtime
+            .trigger_draft
+            .semantic_index_id_input
+            .trim()
+            .to_string(),
         prompt: runtime.trigger_draft.prompt_input.trim().to_string(),
         draft_id: runtime.trigger_draft.draft_id_input.trim().to_string(),
     };
     match suggest_grounded_trigger_draft(&database, &runtime.trigger_editor_project, &request) {
         Ok(suggestion) => {
-            runtime.trigger_draft.status = format!(
-                "preview ready: {} (project unchanged)",
-                suggestion.draft_id
-            );
+            runtime.trigger_draft.status =
+                format!("preview ready: {} (project unchanged)", suggestion.draft_id);
             runtime.trigger_draft.pending = Some(suggestion);
         }
         Err(error) => preview_failure(runtime, error.to_string()),
@@ -205,12 +207,17 @@ fn accept_pending(runtime: &mut EditorShellRuntime) {
     };
     match accept_grounded_trigger_draft(&mut runtime.trigger_editor_project, &suggestion) {
         Ok(graph) => {
-            runtime.trigger_editor_selected_graph =
-                runtime.trigger_editor_project.graphs.len().saturating_sub(1);
+            runtime.trigger_editor_selected_graph = runtime
+                .trigger_editor_project
+                .graphs
+                .len()
+                .saturating_sub(1);
             runtime.mark_trigger_editor_dirty();
             runtime.trigger_draft.pending = None;
-            runtime.trigger_draft.status =
-                format!("accepted {} into unsaved project; use Save to persist", graph.trigger_id);
+            runtime.trigger_draft.status = format!(
+                "accepted {} into unsaved project; use Save to persist",
+                graph.trigger_id
+            );
             runtime.trigger_editor_last_action = runtime.trigger_draft.status.clone();
         }
         Err(error) => preview_failure(runtime, error.to_string()),
@@ -246,8 +253,7 @@ mod tests {
         history::stable_fingerprint,
         trigger_draft_suggestion::{
             GroundedTriggerDraftSuggestion, TRIGGER_DRAFT_COMMIT_POLICY,
-            TRIGGER_DRAFT_SUGGESTION_SCHEMA, TriggerDraftCommitSemantics,
-            TriggerDraftProvenance,
+            TRIGGER_DRAFT_SUGGESTION_SCHEMA, TriggerDraftCommitSemantics, TriggerDraftProvenance,
         },
     };
     use litd_engine::calyx_editor_intelligence::EngineEditorDraftKind;
@@ -292,7 +298,8 @@ mod tests {
     }
 
     fn suggestion(runtime: &EditorShellRuntime) -> GroundedTriggerDraftSuggestion {
-        let source_project_fingerprint = runtime.trigger_editor_project.stable_fingerprint().unwrap();
+        let source_project_fingerprint =
+            runtime.trigger_editor_project.stable_fingerprint().unwrap();
         let mut graph = runtime.trigger_editor_project.graphs[0].clone();
         graph.trigger_id = "trg_issue728_ui_preview".to_string();
         graph.display_name = "Issue 728 UI Preview".to_string();
