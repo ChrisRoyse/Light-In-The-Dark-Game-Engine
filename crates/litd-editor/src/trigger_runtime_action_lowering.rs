@@ -52,6 +52,61 @@ fn parse_u8(trigger: &str, node: &EcaNode, key: &str) -> Result<u8, EngineError>
         })
 }
 
+fn wait_ticks(trigger: &str, node: &EcaNode, tick_rate: u32) -> Result<u64, EngineError> {
+    let duration_ms = parse_u64(trigger, node, "duration_ms")?;
+    if duration_ms == 0 {
+        return scope_error(trigger, "sleep duration_ms must be greater than zero");
+    }
+    let scaled = duration_ms
+        .checked_mul(u64::from(tick_rate))
+        .ok_or_else(|| EngineError::GamePackageInvalidConfig {
+            field: field(trigger, node),
+            reason: format!(
+                "duration_ms {duration_ms} times tick_rate {tick_rate} overflows u64"
+            ),
+        })?;
+    scaled
+        .checked_add(999)
+        .map(|value| value / 1_000)
+        .ok_or_else(|| EngineError::GamePackageInvalidConfig {
+            field: field(trigger, node),
+            reason: format!("scaled sleep duration {scaled} cannot be rounded to ticks"),
+        })
+}
+
+fn authored_spawn_action(
+    trigger: &str,
+    node: &EcaNode,
+    player_handles: &BTreeMap<String, u8>,
+) -> Result<TriggerAction, EngineError> {
+    let owner_id = arg(trigger, node, "owner_player_id")?;
+    let owner = player_handles.get(owner_id).copied().ok_or_else(|| {
+        EngineError::GamePackageInvalidConfig {
+            field: field(trigger, node),
+            reason: format!(
+                "owner_player_id {owner_id:?} has no explicit runtime player binding"
+            ),
+        }
+    })?;
+    let cell_x = parse_i32(trigger, node, "x")?;
+    let y = parse_i32(trigger, node, "y")?;
+    let cell_z = parse_i32(trigger, node, "z")?;
+    if y != 0 {
+        return scope_error(
+            trigger,
+            format!("create_unit_at_point y {y} cannot map to the 2D runtime field plane"),
+        );
+    }
+    Ok(TriggerAction::SpawnFieldUnit {
+        authored_unit_id: arg(trigger, node, "unit_id")?.to_string(),
+        authored_region_id: arg(trigger, node, "region_id")?.to_string(),
+        unit_key: arg(trigger, node, "unit_type_id")?.to_string(),
+        owner,
+        cell_x,
+        cell_z,
+    })
+}
+
 /// Parse an optional boolean arg (default `default` when absent). Fails loud on a
 /// present-but-non-boolean value.
 fn parse_bool_opt(
@@ -243,6 +298,8 @@ fn lower_effect_action(
         },
         "skip_cinematic" => TriggerAction::SkipCinematic,
         "create_unit" | "spawn_unit" | "spawn_field_unit" => TriggerAction::SpawnFieldUnit {
+            authored_unit_id: String::new(),
+            authored_region_id: String::new(),
             unit_key: arg(trigger, node, "unit_key")?.to_string(),
             owner: parse_u8(trigger, node, "owner")?,
             cell_x: parse_i32(trigger, node, "cell_x")?,
@@ -271,7 +328,9 @@ pub(super) fn lower_action(
     trigger: &str,
     node: &EcaNode,
     state: &McpTriggerRuntimeState,
+    tick_rate: u32,
     unit_handles: &BTreeMap<String, u32>,
+    player_handles: &BTreeMap<String, u8>,
 ) -> Result<TriggerAction, EngineError> {
     let reject_region_target = |key: &str| -> Result<(), EngineError> {
         if node.args.contains_key(key) {
@@ -287,6 +346,10 @@ pub(super) fn lower_action(
         Ok(())
     };
     match node.operation.as_str() {
+        "sleep" => Ok(TriggerAction::Wait {
+            duration_ticks: wait_ticks(trigger, node, tick_rate)?,
+        }),
+        "create_unit_at_point" => authored_spawn_action(trigger, node, player_handles),
         "kill_unit" => Ok(TriggerAction::KillUnit {
             unit: resolve_unit(trigger, node, unit_handles)?,
         }),
@@ -334,7 +397,8 @@ pub(super) fn lower_action(
                 trigger,
                 format!(
                     "action {other:?} is outside the runtime scope (kill_unit, move_unit, \
-                     order_unit, set_variable, fire_trigger, #1855 effect actions, \
+                     order_unit, set_variable, fire_trigger, sleep, create_unit_at_point, \
+                     #1855 effect actions, \
                      reveal/conceal_region, play/skip_cinematic, create_unit/spawn_field_unit, \
                      set_weather, camera_follow_unit/camera_clear_follow)"
                 ),

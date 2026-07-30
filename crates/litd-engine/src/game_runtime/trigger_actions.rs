@@ -165,6 +165,12 @@ pub enum TriggerAction {
     SkipCinematic,
     /// Spawn a field unit at a cell (#1859), validated against lowered economy unit.
     SpawnFieldUnit {
+        /// Stable editor-authored instance id (empty for legacy generic spawn actions).
+        #[serde(default)]
+        authored_unit_id: String,
+        /// Editor region identity retained as provenance for point-authored spawns.
+        #[serde(default)]
+        authored_region_id: String,
         unit_key: String,
         owner: u8,
         cell_x: i32,

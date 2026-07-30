@@ -49,6 +49,22 @@ pub fn lower_trigger_graphs_for_runtime(
     unit_handles: &BTreeMap<String, u32>,
     region_handles: &BTreeMap<String, u32>,
 ) -> Result<LoweredTriggerGraph, EngineError> {
+    lower_trigger_graphs_for_runtime_with_player_bindings(
+        state,
+        tick_rate,
+        unit_handles,
+        region_handles,
+        &BTreeMap::new(),
+    )
+}
+
+pub fn lower_trigger_graphs_for_runtime_with_player_bindings(
+    state: &McpTriggerRuntimeState,
+    tick_rate: u32,
+    unit_handles: &BTreeMap<String, u32>,
+    region_handles: &BTreeMap<String, u32>,
+    player_handles: &BTreeMap<String, u8>,
+) -> Result<LoweredTriggerGraph, EngineError> {
     if tick_rate == 0 {
         return scope_error("tick_rate", "tick_rate must be non-zero");
     }
@@ -64,6 +80,7 @@ pub fn lower_trigger_graphs_for_runtime(
             tick_rate,
             unit_handles,
             region_handles,
+            player_handles,
         )?);
     }
     lower_trigger_graph(variables, triggers)
@@ -121,6 +138,7 @@ fn lower_graph(
     tick_rate: u32,
     unit_handles: &BTreeMap<String, u32>,
     region_handles: &BTreeMap<String, u32>,
+    player_handles: &BTreeMap<String, u8>,
 ) -> Result<LoweredTrigger, EngineError> {
     let id = graph.trigger_id.as_str();
     if graph.wasm_escape.is_some() {
@@ -154,7 +172,14 @@ fn lower_graph(
     }
     let mut actions = Vec::new();
     for node in ordered(&graph.actions) {
-        actions.push(lower_action(id, node, state, unit_handles)?);
+        actions.push(lower_action(
+            id,
+            node,
+            state,
+            tick_rate,
+            unit_handles,
+            player_handles,
+        )?);
     }
     Ok(LoweredTrigger {
         trigger_id: id.to_string(),

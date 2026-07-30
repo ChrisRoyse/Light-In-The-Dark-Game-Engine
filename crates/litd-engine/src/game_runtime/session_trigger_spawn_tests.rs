@@ -16,6 +16,8 @@ fn spawn_graph(unit_key: &str, owner: u8, cell_x: i32, cell_z: i32) -> LoweredTr
             vec![TriggerEvent::MapInitialization],
             Vec::new(),
             vec![TriggerAction::SpawnFieldUnit {
+                authored_unit_id: String::new(),
+                authored_region_id: String::new(),
                 unit_key: unit_key.to_string(),
                 owner,
                 cell_x,

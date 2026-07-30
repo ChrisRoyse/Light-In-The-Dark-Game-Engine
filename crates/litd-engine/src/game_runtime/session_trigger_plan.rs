@@ -181,6 +181,7 @@ impl MatchRuntimeSession {
                 owner,
                 cell_x,
                 cell_z,
+                ..
             } => {
                 plan.push(SessionOrder::SpawnFieldUnit {
                     unit_key: unit_key.clone(),

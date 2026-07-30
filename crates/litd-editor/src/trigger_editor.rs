@@ -27,6 +27,8 @@ mod trigger_editor_graph_metadata;
 mod trigger_editor_persistence;
 #[path = "trigger_editor_reference_payload.rs"]
 mod trigger_editor_reference_payload;
+#[path = "trigger_editor_runtime_state.rs"]
+mod trigger_editor_runtime_state;
 #[path = "trigger_editor_scalar_payload.rs"]
 mod trigger_editor_scalar_payload;
 #[path = "trigger_editor_validate.rs"]
@@ -65,6 +67,10 @@ pub use trigger_editor_persistence::{
 pub use trigger_editor_reference_payload::{
     set_game_flag_condition_variable, set_unit_dies_event_unit, set_unit_enters_region_payload,
     set_unit_in_region_condition_payload,
+};
+pub use trigger_editor_runtime_state::{
+    TRIGGER_EDITOR_RUNTIME_STATE_SCHEMA, TriggerEditorRuntimeStateLowering,
+    lower_trigger_editor_project_to_runtime_state,
 };
 pub use trigger_editor_scalar_payload::{
     set_integer_greater_equal_payload, set_time_event_seconds,
