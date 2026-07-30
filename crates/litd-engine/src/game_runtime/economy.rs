@@ -193,7 +193,37 @@ pub fn upkeep_tier_for(tiers: &[LoweredUpkeepTier], food: u32) -> Option<&Lowere
 
 /// Apply an upkeep tier's income multiplier (numerator/denominator) to a raw income amount.
 /// Integer math only -- floor division keeps sim state float-free (#85).
-pub fn apply_upkeep_multiplier(raw_income: u64, tier: &LoweredUpkeepTier) -> u64 {
-    raw_income.saturating_mul(u64::from(tier.income_numerator))
-        / u64::from(tier.income_denominator.max(1))
+pub fn apply_upkeep_multiplier(
+    raw_income: u64,
+    tier: &LoweredUpkeepTier,
+) -> Result<u64, EngineError> {
+    if tier.income_denominator == 0 {
+        return Err(econ_error(
+            "upkeep.denominator",
+            format!("tier {} has a zero income denominator", tier.name),
+        ));
+    }
+    let scaled = u128::from(raw_income)
+        .checked_mul(u128::from(tier.income_numerator))
+        .ok_or_else(|| {
+            econ_error(
+                "upkeep.overflow",
+                format!(
+                    "income {raw_income} times numerator {} exceeds exact arithmetic range",
+                    tier.income_numerator
+                ),
+            )
+        })?;
+    let credited = scaled / u128::from(tier.income_denominator);
+    u64::try_from(credited).map_err(|_| {
+        econ_error(
+            "upkeep.overflow",
+            format!(
+                "income {raw_income} at ratio {}/{} exceeds {}",
+                tier.income_numerator,
+                tier.income_denominator,
+                u64::MAX
+            ),
+        )
+    })
 }

@@ -119,9 +119,9 @@ fn fingerprint_roundtrips_and_rejects_tamper() {
 fn upkeep_tier_scales_income() {
     let rs = ruleset();
     let no = upkeep_tier_for(&rs.upkeep_tiers, 10).expect("tier");
-    assert_eq!(apply_upkeep_multiplier(100, no), 100);
+    assert_eq!(apply_upkeep_multiplier(100, no).expect("no upkeep"), 100);
     let high = upkeep_tier_for(&rs.upkeep_tiers, 80).expect("tier");
-    assert_eq!(apply_upkeep_multiplier(100, high), 40);
+    assert_eq!(apply_upkeep_multiplier(100, high).expect("high upkeep"), 40);
 }
 
 #[test]
