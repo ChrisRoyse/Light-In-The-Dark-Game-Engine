@@ -27,7 +27,7 @@ impl EconomyWorld {
                 continue;
             }
             let credited = match tier {
-                Some(tier) => apply_upkeep_multiplier(worker.carried, tier),
+                Some(tier) => apply_upkeep_multiplier(worker.carried, tier)?,
                 None => worker.carried,
             };
             let total = credits_by_resource
@@ -130,7 +130,7 @@ impl EconomyWorld {
         // Upkeep multiplier applies to income at deposit time (food-tier scaled, #837).
         let tier = upkeep_tier_for(&self.ruleset.upkeep_tiers, self.accounts.used_food());
         let credited = match tier {
-            Some(tier) => apply_upkeep_multiplier(amount, tier),
+            Some(tier) => apply_upkeep_multiplier(amount, tier)?,
             None => amount,
         };
         self.accounts.grant(&resource_key, credited)?;
