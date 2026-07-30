@@ -105,8 +105,26 @@ impl PlayerAccounts {
     }
 
     /// Raise the supply cap when a structure/unit that provides food is completed.
-    pub fn add_supply_cap(&mut self, provided: u32) {
-        self.supply_cap = self.supply_cap.saturating_add(provided);
+    pub fn add_supply_cap(&mut self, provided: u32) -> Result<u32, EngineError> {
+        let next = self.checked_supply_cap_grant(provided)?;
+        self.commit_checked_supply_cap(next);
+        Ok(self.supply_cap)
+    }
+
+    pub fn checked_supply_cap_grant(&self, provided: u32) -> Result<u32, EngineError> {
+        self.supply_cap.checked_add(provided).ok_or_else(|| {
+            econ_error(
+                "supply_cap.overflow",
+                format!(
+                    "granting {provided} supply would overflow cap {}",
+                    self.supply_cap
+                ),
+            )
+        })
+    }
+
+    pub(super) fn commit_checked_supply_cap(&mut self, supply_cap: u32) {
+        self.supply_cap = supply_cap;
     }
 
     /// Reserve food for a trained/queued unit. Fails loud at the supply cap so training blocks

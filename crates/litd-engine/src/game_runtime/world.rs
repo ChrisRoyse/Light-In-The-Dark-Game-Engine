@@ -139,8 +139,8 @@ impl EconomyWorld {
     }
 
     /// Grant supply cap directly (trigger API, #837).
-    pub fn grant_supply_cap(&mut self, provided: u32) {
-        self.accounts.add_supply_cap(provided);
+    pub fn grant_supply_cap(&mut self, provided: u32) -> Result<u32, EngineError> {
+        self.accounts.add_supply_cap(provided)
     }
 
     /// Spawn a worker at the depot and route it to its assigned node.
@@ -411,12 +411,13 @@ impl EconomyWorld {
     /// Advance every system by one deterministic tick: workers, builds, production, income.
     pub fn tick(&mut self) -> Result<TickReport, EngineError> {
         self.preflight_tick_production()?;
+        let supply_cap_after = self.preflight_tick_builds()?;
         self.tick = self
             .tick
             .checked_add(1)
             .ok_or(EngineError::SimTickOverflow)?;
         let deposits_applied = self.tick_workers()?;
-        let builds_completed = self.tick_builds();
+        let builds_completed = self.tick_builds(supply_cap_after);
         let units_trained = self.tick_production()?;
         self.sim.step()?;
         Ok(TickReport {
