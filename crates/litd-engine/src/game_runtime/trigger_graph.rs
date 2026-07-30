@@ -21,11 +21,14 @@ use serde::{Deserialize, Serialize};
 use crate::EngineError;
 
 use super::blueprint::MatchBlueprint;
-use super::lowered::LoweredEconomyRuleset;
+
+#[path = "trigger_graph_economy.rs"]
+mod trigger_graph_economy;
+pub use trigger_graph_economy::validate_trigger_graph_against_economy;
 
 pub const LITD_TRIGGER_GRAPH_SCHEMA: &str = "litd.game.trigger_graph.v1";
 
-fn graph_error<T>(field: &str, reason: impl Into<String>) -> Result<T, EngineError> {
+pub(super) fn graph_error<T>(field: &str, reason: impl Into<String>) -> Result<T, EngineError> {
     Err(EngineError::GamePackageInvalidConfig {
         field: format!("litd_game.package.trigger_graph.{field}"),
         reason: reason.into(),

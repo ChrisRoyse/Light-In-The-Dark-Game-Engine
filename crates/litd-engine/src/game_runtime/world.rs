@@ -112,6 +112,10 @@ impl EconomyWorld {
         self.workers.len()
     }
 
+    pub fn worker(&self, worker_id: u32) -> Option<&Worker> {
+        self.workers.iter().find(|worker| worker.id == worker_id)
+    }
+
     pub fn node_remaining(&self, node_id: &str) -> u64 {
         self.node_remaining.get(node_id).copied().unwrap_or(0)
     }
