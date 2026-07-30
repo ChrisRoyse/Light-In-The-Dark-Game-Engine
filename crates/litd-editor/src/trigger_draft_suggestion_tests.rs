@@ -75,6 +75,15 @@ fn grounded_trigger_payload_adapts_to_valid_preview_without_committing() {
         .unwrap_err()
         .to_string();
     assert!(error.contains("preview-only"));
+
+    let mut accepted_project = project.clone();
+    let accepted = accept_grounded_trigger_draft(&mut accepted_project, &suggestion).unwrap();
+    assert_eq!(accepted, suggestion.graph);
+    assert_eq!(accepted_project.graphs.len(), 2);
+    assert_eq!(
+        accepted_project.stable_fingerprint().unwrap(),
+        suggestion.candidate_project_fingerprint
+    );
 }
 
 #[test]

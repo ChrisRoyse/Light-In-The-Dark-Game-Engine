@@ -215,6 +215,27 @@ pub fn validate_grounded_trigger_draft_suggestion(
     Ok(())
 }
 
+pub fn accept_grounded_trigger_draft(
+    project: &mut TriggerEditorProject,
+    suggestion: &GroundedTriggerDraftSuggestion,
+) -> Result<EcaGraph, EngineError> {
+    validate_grounded_trigger_draft_suggestion(project, suggestion)?;
+    let before = project.clone();
+    project.graphs.push(suggestion.graph.clone());
+    if let Err(error) = project.validate() {
+        *project = before;
+        return Err(error);
+    }
+    if project.stable_fingerprint()? != suggestion.candidate_project_fingerprint {
+        *project = before;
+        return Err(trigger_draft_error(
+            "accept.candidate_project_fingerprint",
+            "accepted Trigger project differs from the validated preview candidate",
+        ));
+    }
+    Ok(suggestion.graph.clone())
+}
+
 fn validate_content_payload(payload: &TriggerDraftContentPayload) -> Result<(), EngineError> {
     if payload.schema != TRIGGER_DRAFT_CONTENT_SCHEMA
         || payload.draft_kind != EngineEditorDraftKind::Trigger
