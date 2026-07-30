@@ -54,9 +54,7 @@ impl OwnedTriggerEditorProject {
         Ok(Self { world_project })
     }
 
-    pub(super) fn from_world_project(
-        world_project: LitdWorldProject,
-    ) -> Result<Self, EngineError> {
+    pub(super) fn from_world_project(world_project: LitdWorldProject) -> Result<Self, EngineError> {
         if world_project.trigger_editor_project.is_none() {
             return Err(EngineError::UiRenderInvalidConfig {
                 field: "editor.trigger_project.world_project".to_string(),

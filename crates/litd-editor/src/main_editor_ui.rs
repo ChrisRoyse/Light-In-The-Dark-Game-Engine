@@ -84,10 +84,10 @@ mod main_editor_status;
 mod main_editor_test_scenes;
 #[path = "main_editor_top_bar.rs"]
 mod main_editor_top_bar;
-#[path = "main_editor_triggers.rs"]
-mod main_editor_triggers;
 #[path = "main_editor_trigger_owned_project.rs"]
 mod main_editor_trigger_owned_project;
+#[path = "main_editor_triggers.rs"]
+mod main_editor_triggers;
 #[path = "main_editor_validation.rs"]
 mod main_editor_validation;
 #[path = "main_editor_vfx.rs"]

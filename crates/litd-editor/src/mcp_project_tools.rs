@@ -154,10 +154,10 @@ pub use mcp_project_tools_updates::{
     GameUpdateReleaseRecord, GameUpdatesState, GameUpdatesStateReadback, UpdateChannelRecord,
     UpdateNotificationRecord, UpdateNotificationStatus, read_game_updates_state,
 };
+pub use mcp_project_tools_validation::validate_project_file as validate_litdworld_project;
 use mcp_project_tools_validation::{
     validate_playtest_ticks, validate_project_metadata, validate_request_identity,
 };
-pub use mcp_project_tools_validation::validate_project_file as validate_litdworld_project;
 
 pub const MCP_LITDWORLD_SCHEMA: &str = "litd.project.litdworld.v2";
 pub const MCP_LITDWORLD_LEGACY_SCHEMA: &str = "litd.project.litdworld.v1";
