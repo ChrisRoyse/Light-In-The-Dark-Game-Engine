@@ -110,6 +110,29 @@ fn periodic_timer_fires_exact_count() {
 }
 
 #[test]
+fn timer_deadline_overflow_preserves_timers_and_next_id() {
+    let mut timers = TimerSet::new(64).unwrap();
+    assert_eq!(timers.start_timer(TimerKind::Periodic, 5, 0).unwrap(), 0);
+    let before = timers.timers().to_vec();
+
+    let error = timers
+        .start_timer(TimerKind::OneShot, 2, u64::MAX)
+        .expect_err("overflowing absolute deadline must reject");
+    assert!(matches!(
+        error,
+        crate::EngineError::SimInvalidConfig { field, reason }
+            if field == "timer.next_fire_tick" && reason == "next fire tick overflowed"
+    ));
+    assert_eq!(timers.timers(), before.as_slice());
+
+    assert_eq!(
+        timers.start_timer(TimerKind::OneShot, 1, 0).unwrap(),
+        1,
+        "rejected timer must not consume the next id"
+    );
+}
+
+#[test]
 fn one_shot_timer_fires_once_and_formats() {
     let mut timers = TimerSet::new(64).unwrap();
     let id = timers.start_timer(TimerKind::OneShot, 128, 0).unwrap();

@@ -484,3 +484,7 @@ mod session_extra_orders_tests;
 #[cfg(test)]
 #[path = "session_duration_tests.rs"]
 mod session_duration_tests;
+
+#[cfg(test)]
+#[path = "session_timer_transaction_tests.rs"]
+mod session_timer_transaction_tests;
