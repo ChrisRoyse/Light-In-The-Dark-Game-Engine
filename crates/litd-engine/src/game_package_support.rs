@@ -13,8 +13,9 @@ use serde_json::Value;
 
 use super::{
     LITD_LOCK_IN_POLICY, LITD_LOWERED_DOCUMENT_SCHEMA, LITD_QUICK_SHARE_SCHEMA, LITD_RUNTIME_ID,
-    RuntimePackageAssetRef, RuntimePackageDocumentSummary, RuntimePackageEndpoint,
-    RuntimePackageEnvelope, RuntimePackageHostMode, compute_runtime_manifest_fingerprint_bound,
+    LITD_TRIGGER_PROVENANCE_SCHEMA, RuntimePackageAssetRef, RuntimePackageDocumentSummary,
+    RuntimePackageEndpoint, RuntimePackageEnvelope, RuntimePackageHostMode,
+    compute_runtime_manifest_fingerprint_bound, stable_package_fingerprint,
 };
 use crate::EngineError;
 
@@ -58,6 +59,7 @@ pub(super) fn validate_runtime_package_envelope(
     }
     validate_endpoint(&package.endpoint)?;
     validate_asset_refs(&package.assets)?;
+    let runtime_binding = runtime_binding_fingerprint(package)?;
     let expected_manifest = compute_runtime_manifest_fingerprint_bound(
         &package.share_id,
         &package.created_by,
@@ -66,10 +68,7 @@ pub(super) fn validate_runtime_package_envelope(
         &package.document_fingerprint,
         &package.play_build_fingerprint,
         &package.assets,
-        package
-            .runtime
-            .as_ref()
-            .map(|runtime| runtime.datasets_fingerprint.as_str()),
+        runtime_binding.as_deref(),
     )?;
     if package.manifest_fingerprint != expected_manifest {
         return invalid_game_package(
@@ -78,6 +77,59 @@ pub(super) fn validate_runtime_package_envelope(
         );
     }
     Ok(())
+}
+
+fn runtime_binding_fingerprint(
+    package: &RuntimePackageEnvelope,
+) -> Result<Option<String>, EngineError> {
+    match (&package.runtime, &package.trigger_provenance) {
+        (None, None) => Ok(None),
+        (Some(runtime), None) => Ok(Some(runtime.datasets_fingerprint.clone())),
+        (None, Some(_)) => invalid_game_package(
+            "trigger_provenance",
+            "trigger provenance requires runtime datasets",
+        ),
+        (Some(runtime), Some(provenance)) => {
+            if provenance.schema != LITD_TRIGGER_PROVENANCE_SCHEMA {
+                return invalid_game_package(
+                    "trigger_provenance.schema",
+                    "unexpected trigger provenance schema",
+                );
+            }
+            for (field, value) in [
+                (
+                    "source_project_fingerprint",
+                    provenance.source_project_fingerprint.as_str(),
+                ),
+                (
+                    "runtime_state_fingerprint",
+                    provenance.runtime_state_fingerprint.as_str(),
+                ),
+                (
+                    "lowered_graph_fingerprint",
+                    provenance.lowered_graph_fingerprint.as_str(),
+                ),
+            ] {
+                validate_fingerprint(&format!("trigger_provenance.{field}"), value)?;
+            }
+            let Some(graph) = runtime.triggers.as_ref() else {
+                return invalid_game_package(
+                    "trigger_provenance",
+                    "trigger provenance requires a lowered trigger graph",
+                );
+            };
+            if provenance.lowered_graph_fingerprint != graph.graph_fingerprint {
+                return invalid_game_package(
+                    "trigger_provenance.lowered_graph_fingerprint",
+                    "does not match the packaged lowered graph",
+                );
+            }
+            Ok(Some(stable_package_fingerprint(&(
+                runtime.datasets_fingerprint.as_str(),
+                provenance,
+            ))?))
+        }
+    }
 }
 
 pub(super) fn validate_endpoint(endpoint: &RuntimePackageEndpoint) -> Result<(), EngineError> {

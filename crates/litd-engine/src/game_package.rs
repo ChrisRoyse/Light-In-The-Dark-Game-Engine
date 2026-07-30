@@ -33,6 +33,8 @@ pub const LITD_LOCK_IN_POLICY: &str = "litd-runtime-only";
 pub const LITD_QUICK_SHARE_SCHEMA: &str = "litd.quick_share.playtest_package.v1";
 pub const LITD_GAME_READBACK_SCHEMA: &str = "litd.game.runtime_package.readback.v1";
 pub const LITD_LOWERED_DOCUMENT_SCHEMA: &str = "litd.lowered_document.v1";
+pub const LITD_TRIGGER_PROVENANCE_SCHEMA: &str =
+    "litd.quick_share.trigger_runtime_provenance.v1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -56,6 +58,14 @@ pub struct RuntimePackageAssetRef {
     pub source_relative_path: String,
     pub source_sha256: String,
     pub source_bytes: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RuntimeTriggerProvenance {
+    pub schema: String,
+    pub source_project_fingerprint: String,
+    pub runtime_state_fingerprint: String,
+    pub lowered_graph_fingerprint: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -102,6 +112,8 @@ pub struct RuntimePackageReadback {
     /// Wave-4 systems from. Validated fail-loud at package validation, never at play.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runtime: Option<RuntimeDatasetsManifest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trigger_provenance: Option<RuntimeTriggerProvenance>,
     /// Manifest STRUCTURE + envelope fingerprint verified. This does NOT imply
     /// asset-byte integrity — see `asset_bytes_verified` (#1464).
     pub manifest_integrity_verified: bool,
@@ -154,6 +166,8 @@ struct RuntimePackageEnvelope {
     campaign: Option<RuntimeCampaignManifest>,
     #[serde(default)]
     runtime: Option<RuntimeDatasetsManifest>,
+    #[serde(default)]
+    trigger_provenance: Option<RuntimeTriggerProvenance>,
 }
 
 impl RuntimePackageEndpoint {
@@ -300,6 +314,7 @@ pub fn inspect_runtime_locked_package_bytes(
         assets: package.assets,
         campaign: package.campaign,
         runtime: package.runtime,
+        trigger_provenance: package.trigger_provenance,
         manifest_integrity_verified: true,
         runtime_lock_verified: true,
         playable_on_litd_runtime: true,

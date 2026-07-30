@@ -62,14 +62,18 @@ pub fn build_runtime_litdgame_with_trigger_editor(
     request: &QuickShareBuildRequest,
     input: &TriggerRuntimePackagingInput<'_>,
 ) -> Result<QuickSharePackage, EngineError> {
-    let base = build_quick_share_package(document, request)?;
     let lowered = lower_runtime_datasets_with_trigger_editor(document, input)?;
+    let base = build_quick_share_package(document, request)?;
     attach_runtime_datasets_with_provenance(
         base,
         lowered.manifest,
         Some(lowered.trigger_provenance),
     )
 }
+
+#[cfg(test)]
+#[path = "runtime_datasets_trigger_packaging_tests.rs"]
+mod tests;
 
 pub fn validate_trigger_runtime_package(
     package: &QuickSharePackage,
