@@ -207,6 +207,10 @@ fn accept_pending(runtime: &mut EditorShellRuntime) {
     };
     match accept_grounded_trigger_draft(&mut runtime.trigger_editor_project, &suggestion) {
         Ok(graph) => {
+            if let Err(error) = runtime.trigger_editor_project.synchronize() {
+                preview_failure(runtime, error.to_string());
+                return;
+            }
             runtime.trigger_editor_selected_graph = runtime
                 .trigger_editor_project
                 .graphs
@@ -266,6 +270,11 @@ mod tests {
         runtime.trigger_editor_file.dirty = false;
         runtime.trigger_draft.pending = Some(suggestion(&runtime));
         let before_len = runtime.trigger_editor_project.graphs.len();
+        let before_association = runtime
+            .trigger_editor_project
+            .world_project()
+            .trigger_association_fingerprint
+            .clone();
         let before_generation = runtime.trigger_editor_generation;
 
         accept_pending(&mut runtime);
@@ -278,6 +287,17 @@ mod tests {
         assert!(runtime.trigger_editor_file.dirty);
         assert!(runtime.trigger_draft.pending.is_none());
         assert!(runtime.trigger_draft.status.contains("use Save to persist"));
+        assert_ne!(
+            runtime
+                .trigger_editor_project
+                .world_project()
+                .trigger_association_fingerprint,
+            before_association
+        );
+        litd_editor::mcp_project_tools::validate_litdworld_project(
+            runtime.trigger_editor_project.world_project(),
+        )
+        .unwrap();
     }
 
     #[test]

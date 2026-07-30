@@ -86,6 +86,8 @@ mod main_editor_test_scenes;
 mod main_editor_top_bar;
 #[path = "main_editor_triggers.rs"]
 mod main_editor_triggers;
+#[path = "main_editor_trigger_owned_project.rs"]
+mod main_editor_trigger_owned_project;
 #[path = "main_editor_validation.rs"]
 mod main_editor_validation;
 #[path = "main_editor_vfx.rs"]
@@ -224,7 +226,7 @@ pub struct EditorShellRuntime {
     object_manager_index_cache: litd_editor::object_manager::ObjectManagerIndexCache,
     object_manager_query: String,
     object_manager_selected_id: String,
-    trigger_editor_project: litd_editor::trigger_editor::TriggerEditorProject,
+    trigger_editor_project: main_editor_trigger_owned_project::OwnedTriggerEditorProject,
     trigger_editor_selected_graph: usize,
     trigger_editor_last_action: String,
     trigger_editor_file: main_editor_triggers::TriggerProjectFileState,
@@ -357,7 +359,10 @@ impl EditorShellRuntime {
                 litd_editor::object_manager::ObjectManagerIndexCache::default(),
             object_manager_query: "guard".to_string(),
             object_manager_selected_id: "unit.issue736.guard".to_string(),
-            trigger_editor_project: litd_editor::trigger_editor::issue733_sample_project()?,
+            trigger_editor_project:
+                main_editor_trigger_owned_project::OwnedTriggerEditorProject::new(
+                    litd_editor::trigger_editor::issue733_sample_project()?,
+                )?,
             trigger_editor_selected_graph: 0,
             trigger_editor_last_action: "ready".to_string(),
             trigger_editor_file: main_editor_triggers::TriggerProjectFileState::default(),

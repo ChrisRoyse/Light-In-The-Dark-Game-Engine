@@ -1,10 +1,10 @@
-//! Live Trigger Project Save/Open/Reopen controls over strict #803 persistence.
+//! Live Trigger Project controls over the owning LitdWorld project.
 
 use std::path::PathBuf;
 
 use egui::RichText;
-use litd_editor::trigger_editor::{
-    TriggerEditorReadback, read_trigger_editor_project, save_trigger_editor_project,
+use litd_editor::mcp_project_tools::{
+    LitdWorldArchiveReadback, read_litdworld_project, write_litdworld_archive,
 };
 
 use super::{ERROR, EditorShellRuntime, GOOD, TEXT_DIM};
@@ -19,7 +19,7 @@ pub(super) struct TriggerProjectFileState {
 impl Default for TriggerProjectFileState {
     fn default() -> Self {
         Self {
-            path_input: "trigger-project.json".to_string(),
+            path_input: "editor-shell.litdworld".to_string(),
             opened_path: None,
             dirty: true,
         }
@@ -31,7 +31,11 @@ pub(super) fn project_file_controls(ui: &mut egui::Ui, runtime: &mut EditorShell
     let mut open_requested = false;
     let mut reopen_requested = false;
     ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new("Project file").size(10.0).color(TEXT_DIM));
+        ui.label(
+            RichText::new("LitdWorld project file")
+                .size(10.0)
+                .color(TEXT_DIM),
+        );
         ui.add(
             egui::TextEdit::singleline(&mut runtime.trigger_editor_file.path_input)
                 .desired_width(220.0),
@@ -88,13 +92,13 @@ pub(super) fn save_project(runtime: &mut EditorShellRuntime) {
     let Some(path) = input_path(runtime, "save") else {
         return;
     };
-    match save_trigger_editor_project(&path, &runtime.trigger_editor_project) {
-        Ok(readback) => {
-            runtime.trigger_editor_file.path_input = readback.path.clone();
-            runtime.trigger_editor_file.opened_path = Some(path);
-            runtime.trigger_editor_file.dirty = false;
-            runtime.trigger_editor_last_action = readback_status("saved", &readback);
-        }
+    if let Err(error) = runtime.trigger_editor_project.synchronize() {
+        persistence_failure(runtime, "save", &path, error.to_string());
+        return;
+    }
+    let result = write_litdworld_archive(&path, runtime.trigger_editor_project.world_project());
+    match result {
+        Ok(readback) => adopt_saved_readback(runtime, path, "saved", readback),
         Err(error) => persistence_failure(runtime, "save", &path, error.to_string()),
     }
 }
@@ -120,16 +124,18 @@ pub(super) fn reopen_project(runtime: &mut EditorShellRuntime) {
 }
 
 fn load_project(runtime: &mut EditorShellRuntime, path: PathBuf, verb: &str) {
-    match read_trigger_editor_project(&path) {
-        Ok(readback) => {
-            let status = readback_status(verb, &readback);
-            runtime.trigger_editor_project = readback.project;
+    match read_litdworld_project(&path).and_then(
+        crate::main_editor_ui::main_editor_trigger_owned_project::OwnedTriggerEditorProject::from_world_project,
+    ) {
+        Ok(project) => {
+            runtime.trigger_editor_project = project;
             runtime.trigger_editor_selected_graph = 0;
             runtime.trigger_editor_generation = runtime.trigger_editor_generation.wrapping_add(1);
-            runtime.trigger_editor_file.path_input = readback.path;
+            runtime.trigger_editor_file.path_input = path.display().to_string();
             runtime.trigger_editor_file.opened_path = Some(path);
             runtime.trigger_editor_file.dirty = false;
-            runtime.trigger_editor_last_action = status;
+            runtime.trigger_editor_last_action =
+                format!("{verb} LitdWorld project with owned TriggerEditor state");
         }
         Err(error) => persistence_failure(runtime, verb, &path, error.to_string()),
     }
@@ -149,11 +155,23 @@ fn input_path(runtime: &mut EditorShellRuntime, operation: &str) -> Option<PathB
     Some(PathBuf::from(raw))
 }
 
-fn readback_status(verb: &str, readback: &TriggerEditorReadback) -> String {
+fn readback_status(verb: &str, readback: &LitdWorldArchiveReadback) -> String {
     format!(
-        "{verb} Trigger Project {} ({} bytes, sha256={})",
+        "{verb} LitdWorld project {} ({} bytes, sha256={})",
         readback.path, readback.bytes, readback.sha256
     )
+}
+
+fn adopt_saved_readback(
+    runtime: &mut EditorShellRuntime,
+    path: PathBuf,
+    verb: &str,
+    readback: LitdWorldArchiveReadback,
+) {
+    runtime.trigger_editor_file.path_input = readback.path.clone();
+    runtime.trigger_editor_file.opened_path = Some(path);
+    runtime.trigger_editor_file.dirty = false;
+    runtime.trigger_editor_last_action = readback_status(verb, &readback);
 }
 
 fn persistence_failure(
@@ -181,7 +199,7 @@ mod tests {
     #[test]
     fn save_then_reopen_restores_project_and_clears_dirty_state() {
         let root = TestTempDir::new("trigger-project-ui-save-reopen");
-        let path = root.path().join("project.json");
+        let path = root.path().join("project.litdworld");
         let mut runtime = EditorShellRuntime::new(1920, 1080).expect("runtime");
         runtime.trigger_editor_file.path_input = path.display().to_string();
 
@@ -192,6 +210,17 @@ mod tests {
         assert_eq!(
             runtime.trigger_editor_file.opened_path.as_ref(),
             Some(&path)
+        );
+        let world_readback = read_litdworld_project(&path).expect("owned world readback");
+        assert_eq!(
+            world_readback.trigger_editor_project.as_ref(),
+            Some(&*runtime.trigger_editor_project)
+        );
+        assert!(
+            world_readback
+                .trigger_association_fingerprint
+                .as_deref()
+                .is_some_and(|fingerprint| !fingerprint.is_empty())
         );
         let saved = runtime.trigger_editor_project.clone();
         runtime.trigger_editor_project.graphs[0].enabled = false;
@@ -208,11 +237,12 @@ mod tests {
     #[test]
     fn open_adopts_strict_readback_and_authoritative_path() {
         let root = TestTempDir::new("trigger-project-ui-open");
-        let path = root.path().join("project.json");
-        let mut expected =
-            litd_editor::trigger_editor::issue733_sample_project().expect("sample project");
-        expected.graphs[0].display_name = "Opened Project".to_string();
-        save_trigger_editor_project(&path, &expected).expect("seed project");
+        let path = root.path().join("project.litdworld");
+        let mut seeded = EditorShellRuntime::new(1920, 1080).expect("seed runtime");
+        seeded.trigger_editor_project.graphs[0].display_name = "Opened Project".to_string();
+        seeded.trigger_editor_file.path_input = path.display().to_string();
+        save_project(&mut seeded);
+        let expected = seeded.trigger_editor_project.clone();
         let mut runtime = EditorShellRuntime::new(1920, 1080).expect("runtime");
         runtime.trigger_editor_project.graphs[0].display_name = "Unsaved".to_string();
         runtime.mark_trigger_editor_dirty();
@@ -232,7 +262,7 @@ mod tests {
     #[test]
     fn failed_open_preserves_live_project_and_file_state() {
         let root = TestTempDir::new("trigger-project-ui-failed-open");
-        let missing = root.path().join("missing.json");
+        let missing = root.path().join("missing.litdworld");
         let mut runtime = EditorShellRuntime::new(1920, 1080).expect("runtime");
         runtime.trigger_editor_file.path_input = missing.display().to_string();
         let project_before = runtime.trigger_editor_project.clone();
