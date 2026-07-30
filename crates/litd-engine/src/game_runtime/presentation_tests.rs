@@ -270,7 +270,7 @@ fn effect_dies_with_owner() {
         destroy_on_owner_death: true,
     };
     let lowered = lower_effect_spawn(&spawn, &registry()).unwrap();
-    let id = runtime.spawn(&lowered, 0);
+    let id = runtime.spawn(&lowered, 0).expect("spawn effect");
     let mut alive: BTreeSet<u32> = BTreeSet::new();
     alive.insert(7);
     assert!(runtime.tick(1, &alive).is_empty());
@@ -292,8 +292,64 @@ fn effect_expires_at_lifetime_deadline() {
         destroy_on_owner_death: false,
     };
     let lowered = lower_effect_spawn(&spawn, &registry()).unwrap();
-    runtime.spawn(&lowered, 10);
+    runtime.spawn(&lowered, 10).expect("spawn effect");
     let alive = BTreeSet::new();
     assert!(runtime.tick(12, &alive).is_empty());
     assert_eq!(runtime.tick(13, &alive).len(), 1);
+}
+
+#[test]
+fn effect_id_exhaustion_rejects_without_collision_or_mutation() {
+    let mut runtime = EffectRuntime::new();
+    let lowered = lower_effect_spawn(
+        &EffectSpawn {
+            effect_ref: "fx.blood".to_string(),
+            attach: EffectAttach::Point(FixedVec3::ZERO),
+            lifetime_ticks: None,
+            destroy_on_owner_death: false,
+        },
+        &registry(),
+    )
+    .unwrap();
+    runtime.set_next_id_for_test(u64::from(u32::MAX));
+    assert_eq!(runtime.spawn(&lowered, 0).unwrap(), u32::MAX);
+    let before = runtime.instances().to_vec();
+    let error = runtime
+        .spawn(&lowered, 0)
+        .expect_err("exhausted id space must reject");
+    assert_eq!(error.code(), "EFFECT_ID_EXHAUSTED");
+    assert_eq!(runtime.instances(), before);
+    assert_eq!(runtime.active_ids(), vec![u32::MAX]);
+}
+
+#[test]
+fn effect_deadline_overflow_rejects_before_id_or_instance_mutation() {
+    let mut runtime = EffectRuntime::new();
+    let overflowing = lower_effect_spawn(
+        &EffectSpawn {
+            effect_ref: "fx.flame".to_string(),
+            attach: EffectAttach::Point(FixedVec3::ZERO),
+            lifetime_ticks: Some(2),
+            destroy_on_owner_death: false,
+        },
+        &registry(),
+    )
+    .unwrap();
+    let error = runtime
+        .spawn(&overflowing, u64::MAX)
+        .expect_err("deadline overflow must reject");
+    assert_eq!(error.code(), "EFFECT_DEADLINE_OVERFLOW");
+    assert!(runtime.instances().is_empty());
+
+    let valid = lower_effect_spawn(
+        &EffectSpawn {
+            effect_ref: "fx.flame".to_string(),
+            attach: EffectAttach::Point(FixedVec3::ZERO),
+            lifetime_ticks: None,
+            destroy_on_owner_death: false,
+        },
+        &registry(),
+    )
+    .unwrap();
+    assert_eq!(runtime.spawn(&valid, u64::MAX).unwrap(), 0);
 }
