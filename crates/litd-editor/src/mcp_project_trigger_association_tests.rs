@@ -18,8 +18,7 @@ use crate::{
 #[test]
 fn issue728_owned_trigger_association_roundtrips_with_binding_fingerprint() {
     crate::mcp_project_tools::ensure_project_root_env_for_tests();
-    let root =
-        crate::test_scratch::issue_scratch_dir("issue728_trigger_association", "roundtrip");
+    let root = crate::test_scratch::issue_scratch_dir("issue728_trigger_association", "roundtrip");
     if root.exists() {
         fs::remove_dir_all(&root).unwrap();
     }
