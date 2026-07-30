@@ -54,10 +54,7 @@ fn validate_provenance(
             provenance.lowered_graph_fingerprint.as_str(),
         ),
     ] {
-        validate_stable_fingerprint(
-            &format!("package.trigger_provenance.{field}"),
-            value,
-        )?;
+        validate_stable_fingerprint(&format!("package.trigger_provenance.{field}"), value)?;
     }
     let Some(graph) = runtime.triggers.as_ref() else {
         return invalid_quick_share(

@@ -39,12 +39,14 @@ pub fn lower_runtime_datasets_with_trigger_editor(
         Some(&input.lowering.state),
         input.player_bindings,
     )?;
-    let graph = manifest.triggers.as_ref().ok_or_else(|| {
-        EngineError::GamePackageInvalidConfig {
-            field: "litd_editor.runtime_datasets_lowering.trigger_editor.graph".to_string(),
-            reason: "validated trigger input produced no lowered graph".to_string(),
-        }
-    })?;
+    let graph =
+        manifest
+            .triggers
+            .as_ref()
+            .ok_or_else(|| EngineError::GamePackageInvalidConfig {
+                field: "litd_editor.runtime_datasets_lowering.trigger_editor.graph".to_string(),
+                reason: "validated trigger input produced no lowered graph".to_string(),
+            })?;
     let trigger_provenance = QuickShareTriggerProvenance {
         schema: QUICK_SHARE_TRIGGER_PROVENANCE_SCHEMA.to_string(),
         source_project_fingerprint: input.lowering.source_project_fingerprint.clone(),

@@ -156,7 +156,11 @@ fn stale_unsupported_and_tampered_inputs_fail_before_runtime() {
     );
     let error = build_runtime_litdgame_with_trigger_editor(&document, &request, &input)
         .expect_err("stale lowering must reject");
-    assert!(error.to_string().contains("does not match the current TriggerEditorProject"));
+    assert!(
+        error
+            .to_string()
+            .contains("does not match the current TriggerEditorProject")
+    );
 
     let mut unsupported = trigger_project();
     unsupported.graphs[0].events[0] = node(
@@ -305,12 +309,7 @@ fn runtime_document() -> EditorDocument {
 }
 
 fn object(id: &str, kind: &str, props: &[(&str, &str)]) -> EditorObject {
-    let mut object = EditorObject::new(
-        id,
-        kind,
-        Some("world".to_string()),
-        Transform::IDENTITY,
-    );
+    let mut object = EditorObject::new(id, kind, Some("world".to_string()), Transform::IDENTITY);
     for (key, value) in props {
         object = object.with_property(*key, *value);
     }
@@ -386,10 +385,7 @@ fn trigger_project() -> TriggerEditorProject {
                     "act_wait",
                     "sleep",
                     1,
-                    [
-                        ("duration_ms", "250"),
-                        ("reason", "death animation settle"),
-                    ],
+                    [("duration_ms", "250"), ("reason", "death animation settle")],
                 ),
                 node(
                     "act_spawn_skeleton",
@@ -411,12 +407,7 @@ fn trigger_project() -> TriggerEditorProject {
     }
 }
 
-fn node<const N: usize>(
-    id: &str,
-    operation: &str,
-    order: u32,
-    args: [(&str, &str); N],
-) -> EcaNode {
+fn node<const N: usize>(id: &str, operation: &str, order: u32, args: [(&str, &str); N]) -> EcaNode {
     EcaNode {
         node_id: id.to_string(),
         operation: operation.to_string(),

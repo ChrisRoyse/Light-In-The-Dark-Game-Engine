@@ -26,11 +26,11 @@ pub use quick_share_validation::validate_quick_share_ledger;
 // #1843: the runtime-datasets attach valve (runtime_datasets_lowering.rs) rebinds the
 // envelope fingerprint and re-runs package validation, so it needs these two crate-internal
 // helpers.
+pub(crate) use quick_share_trigger_provenance::runtime_binding_fingerprint as compute_runtime_binding_fingerprint;
 pub(crate) use quick_share_validation::{
     compute_manifest_fingerprint as compute_package_manifest_fingerprint,
     validate_package as validate_quick_share_package,
 };
-pub(crate) use quick_share_trigger_provenance::runtime_binding_fingerprint as compute_runtime_binding_fingerprint;
 
 #[path = "quick_share_store.rs"]
 mod quick_share_store;

@@ -33,8 +33,7 @@ pub const LITD_LOCK_IN_POLICY: &str = "litd-runtime-only";
 pub const LITD_QUICK_SHARE_SCHEMA: &str = "litd.quick_share.playtest_package.v1";
 pub const LITD_GAME_READBACK_SCHEMA: &str = "litd.game.runtime_package.readback.v1";
 pub const LITD_LOWERED_DOCUMENT_SCHEMA: &str = "litd.lowered_document.v1";
-pub const LITD_TRIGGER_PROVENANCE_SCHEMA: &str =
-    "litd.quick_share.trigger_runtime_provenance.v1";
+pub const LITD_TRIGGER_PROVENANCE_SCHEMA: &str = "litd.quick_share.trigger_runtime_provenance.v1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

@@ -132,10 +132,7 @@ pub fn lower_runtime_datasets(
     lower_runtime_datasets_with_triggers(document, None)
 }
 
-/// #1851: lower the runtime datasets INCLUDING the authored ECA trigger graphs from the
-/// persisted trigger state. Trigger unit references resolve against the SAME object-id ->
-/// handle assignment the blueprint uses, so a trigger naming an unplaced unit fails loud
-/// here (never a dangling runtime reference).
+/// Lower runtime datasets with optional persisted ECA trigger state.
 pub fn lower_runtime_datasets_with_triggers(
     document: &EditorDocument,
     trigger_state: Option<&crate::mcp_trigger_tools::McpTriggerRuntimeState>,
@@ -208,9 +205,7 @@ pub(super) fn lower_runtime_datasets_with_trigger_bindings(
         if usize::from(*player) >= slots.len() {
             return lower_error(
                 "trigger_player_bindings",
-                format!(
-                    "symbolic player {symbol:?} binds to absent dense runtime slot {player}"
-                ),
+                format!("symbolic player {symbol:?} binds to absent dense runtime slot {player}"),
             );
         }
     }
