@@ -199,11 +199,13 @@ pub struct SessionStepReport {
 }
 
 impl MatchRuntimeSession {
-    /// Apply one order: dispatch it to the owning subsystem, then record it in the replay
-    /// log. A rejected order fails loud (typed) and mutates nothing it had not already
-    /// committed in the subsystem call.
+    /// Apply one order transactionally, then record it in the replay log. A rejected
+    /// dispatch is reconstructed from the committed log before its error is returned.
     pub fn apply(&mut self, order: SessionOrder) -> Result<SessionStepReport, GameRuntimeError> {
-        self.dispatch(&order)?;
+        let expected_hash = self.combined_state_hash();
+        if let Err(error) = self.dispatch_nontransactional(&order) {
+            return Err(self.rollback_dispatch_failure(error, expected_hash));
+        }
         self.order_log.push(order);
         Ok(self.step_report())
     }
@@ -217,7 +219,10 @@ impl MatchRuntimeSession {
         }
     }
 
-    pub(super) fn dispatch(&mut self, order: &SessionOrder) -> Result<(), GameRuntimeError> {
+    pub(super) fn dispatch_nontransactional(
+        &mut self,
+        order: &SessionOrder,
+    ) -> Result<(), GameRuntimeError> {
         match order {
             SessionOrder::AddWorker { worker_id, node_id } => {
                 self.economy.add_worker(*worker_id, node_id)?;

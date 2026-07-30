@@ -274,7 +274,7 @@ impl MatchRuntimeSession {
             self.plan_executor(exec, tick, &mut director.timeline, &mut plan)?;
         }
         for order in plan {
-            self.dispatch(&order)?;
+            self.dispatch_nontransactional(&order)?;
         }
         self.ai = director;
         Ok(())

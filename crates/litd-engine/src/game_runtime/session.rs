@@ -59,6 +59,9 @@ pub use session_replay::{
     SESSION_REPLAY_MAGIC, SESSION_REPLAY_VERSION_BYTE_INDEX, SessionReplay,
 };
 
+#[path = "session_transaction.rs"]
+mod session_transaction;
+
 #[path = "session_ai.rs"]
 mod session_ai;
 pub use session_ai::{AiDirector, AiTimelineEvent};
@@ -103,6 +106,7 @@ pub struct FieldUnitView {
 
 /// The composed deterministic match runtime.
 pub struct MatchRuntimeSession {
+    source_manifest: RuntimeDatasetsManifest,
     datasets_fingerprint: String,
     constants: LoweredRuntimeConstants,
     economy: EconomyWorld,
@@ -206,6 +210,7 @@ impl MatchRuntimeSession {
             .unwrap_or(0)
             .saturating_add(1);
         let mut session = Self {
+            source_manifest: manifest.clone(),
             datasets_fingerprint: manifest.datasets_fingerprint.clone(),
             constants,
             economy,

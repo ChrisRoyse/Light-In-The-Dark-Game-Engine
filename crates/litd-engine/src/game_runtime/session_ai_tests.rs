@@ -409,23 +409,33 @@ fn issue1786_failed_placement_fails_the_tick_loud() {
     // there is no silent instance-id shift or misbound follow-up order.
     let manifest = ai_manifest(bad_placement_profile());
     let mut session = MatchRuntimeSession::from_manifest(&manifest).expect("session");
-    // The first decision tick (tick 4) plans + dispatches the doomed placement.
-    let mut outcome = Ok(());
-    for _ in 0..4 {
-        outcome = session.apply(SessionOrder::Tick).map(|_| ());
-        if outcome.is_err() {
-            break;
-        }
+    for _ in 0..3 {
+        session
+            .apply(SessionOrder::Tick)
+            .expect("pre-decision tick");
     }
-    let error = outcome.expect_err("the invalid placement must fail the tick, not pass silently");
-    assert!(
-        matches!(error, GameRuntimeError::Sim(_)),
-        "placement failure must surface typed (Sim): {error:?}"
-    );
-    assert!(
-        error.to_string().contains("navmesh"),
-        "the error must name the off-grid footprint: {error}"
-    );
+    let before_hash = session.combined_state_hash();
+    let before_orders = session.order_log().to_vec();
+    let before_ai = session.ai().timeline().to_vec();
+    let before_gold = session.economy().accounts().balance("gold");
+    let before_time = session.time_of_day().time_permille();
+    for _ in 0..2 {
+        let error = session
+            .apply(SessionOrder::Tick)
+            .expect_err("the invalid placement must fail the tick");
+        assert!(matches!(error, GameRuntimeError::Sim(_)));
+        assert!(error.to_string().contains("navmesh"));
+        assert_eq!(session.economy().accounts().balance("gold"), before_gold);
+        assert_eq!(session.economy().tick_count(), 3);
+        assert_eq!(session.match_state().tick(), 3);
+        assert_eq!(session.hud().tick(), 3);
+        assert_eq!(session.applied_tick(), 3);
+        assert_eq!(session.time_of_day().time_permille(), before_time);
+        assert_eq!(session.ai().timeline(), before_ai);
+        assert!(session.triggers().timeline().is_empty());
+        assert_eq!(session.combined_state_hash(), before_hash);
+        assert_eq!(session.order_log(), before_orders);
+    }
 }
 
 #[path = "session_ai_multi_wave_tests.rs"]
