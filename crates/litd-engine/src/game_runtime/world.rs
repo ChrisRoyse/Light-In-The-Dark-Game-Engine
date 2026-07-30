@@ -23,6 +23,10 @@ use super::structures::{ProductionItem, RallyPoint, Structure, validate_footprin
 #[path = "world_tick.rs"]
 mod world_tick;
 
+#[cfg(test)]
+#[path = "world_test_support.rs"]
+mod world_test_support;
+
 /// Body capacity for trained units in the economy world's sim.
 pub const ECONOMY_MAX_UNITS: usize = 256;
 
@@ -200,6 +204,9 @@ impl EconomyWorld {
             .structure(struct_id)
             .ok_or_else(|| econ_error("place.struct", format!("unknown structure {struct_id}")))?
             .clone();
+        let build_ticks = self
+            .secs_to_ticks("structure.build_time_secs", struct_id, def.build_time_secs)?
+            .max(1);
         let origin = NavCellCoord::new(origin_x, origin_z);
         validate_footprint(
             &self.navmesh,
@@ -229,7 +236,6 @@ impl EconomyWorld {
         if def.lumber_cost > 0 {
             self.accounts.spend("lumber", u64::from(def.lumber_cost))?;
         }
-        let build_ticks = self.secs_to_ticks(def.build_time_secs).max(1);
         let instance_id = self.next_instance_id;
         self.next_instance_id += 1;
         self.structures.push(Structure {
@@ -339,6 +345,9 @@ impl EconomyWorld {
                 format!("structure {instance_id} cannot train {unit_id}"),
             ));
         }
+        let ticks = self
+            .secs_to_ticks("unit.build_time_secs", unit_id, unit.build_time_secs)?
+            .max(1);
         let used_food_after = self.accounts.checked_food_reservation(unit.food_cost)?;
         // Validate the complete transaction before mutating either balance. Without
         // this preflight, sufficient gold + insufficient lumber spent gold before
@@ -365,7 +374,6 @@ impl EconomyWorld {
         }
         self.accounts
             .commit_checked_food_reservation(used_food_after);
-        let ticks = self.secs_to_ticks(unit.build_time_secs).max(1);
         let structure = self
             .structures
             .iter_mut()
@@ -446,8 +454,16 @@ impl EconomyWorld {
             .collect())
     }
 
-    fn secs_to_ticks(&self, secs: u32) -> u32 {
-        secs.saturating_mul(self.ruleset.tick_rate)
+    fn secs_to_ticks(&self, field: &str, id: &str, secs: u32) -> Result<u32, EngineError> {
+        secs.checked_mul(self.ruleset.tick_rate).ok_or_else(|| {
+            econ_error(
+                field,
+                format!(
+                    "{id} build time {secs} overflows at tick rate {}",
+                    self.ruleset.tick_rate
+                ),
+            )
+        })
     }
 
     /// Deterministic hash of the entire economy + sim state. Identical order streams reproduce

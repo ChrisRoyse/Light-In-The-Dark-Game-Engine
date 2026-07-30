@@ -116,6 +116,48 @@ fn fingerprint_roundtrips_and_rejects_tamper() {
 }
 
 #[test]
+fn duration_products_reject_during_authored_lowering() {
+    let resource = || LoweredResourceKind {
+        key: "gold".to_string(),
+        display_name: "Gold".to_string(),
+        starting_balance: 1_000,
+    };
+    let unit_error = EconomyRulesetAuthor::new(2, 1, 1)
+        .resource(resource())
+        .unit(LoweredUnitEconomy {
+            unit_id: "overflow_unit".to_string(),
+            gold_cost: 1,
+            lumber_cost: 0,
+            food_cost: 0,
+            build_time_secs: u32::MAX,
+            food_provided: 0,
+        })
+        .lower()
+        .expect_err("unit duration product must reject");
+    assert!(unit_error.to_string().contains("unit.build_time_secs"));
+
+    let structure_error = EconomyRulesetAuthor::new(2, 1, 1)
+        .resource(resource())
+        .structure(LoweredStructureType {
+            struct_id: "overflow_structure".to_string(),
+            gold_cost: 1,
+            lumber_cost: 0,
+            build_time_secs: u32::MAX,
+            footprint_w: 1,
+            footprint_h: 1,
+            food_provided: 0,
+            trains: Vec::new(),
+        })
+        .lower()
+        .expect_err("structure duration product must reject");
+    assert!(
+        structure_error
+            .to_string()
+            .contains("structure.build_time_secs")
+    );
+}
+
+#[test]
 fn upkeep_tier_scales_income() {
     let rs = ruleset();
     let no = upkeep_tier_for(&rs.upkeep_tiers, 10).expect("tier");
