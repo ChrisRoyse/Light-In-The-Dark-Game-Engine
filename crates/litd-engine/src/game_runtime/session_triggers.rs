@@ -31,6 +31,8 @@ use super::{MatchRuntimeSession, SessionOrder};
 // (kept modular so this evaluator stays under the 500-line ratchet).
 #[path = "session_trigger_plan.rs"]
 mod session_trigger_plan;
+#[path = "session_trigger_wait.rs"]
+mod session_trigger_wait;
 #[path = "session_trigger_unit_orders.rs"]
 mod session_trigger_unit_orders;
 // #1856: region enter/leave transition collection.
@@ -59,7 +61,16 @@ pub struct TriggerRuntime {
     unit_latches: Vec<(u32, bool)>,
     /// #1856: (unit, region, was_inside) membership latches for enter/leave events.
     pub(super) region_latches: Vec<(u32, u32, bool)>,
+    /// Suspended action-list cursors, ordered deterministically by due tick and insertion.
+    pending_actions: Vec<PendingTriggerActions>,
     timeline: Vec<TriggerFiring>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct PendingTriggerActions {
+    due_tick: u64,
+    trigger_index: usize,
+    action_index: usize,
 }
 
 impl TriggerRuntime {
@@ -115,6 +126,7 @@ impl TriggerRuntime {
             fire_counts,
             unit_latches: watched.into_iter().map(|unit| (unit, true)).collect(),
             region_latches,
+            pending_actions: Vec::new(),
             timeline: Vec::new(),
         }
     }
@@ -144,6 +156,11 @@ impl TriggerRuntime {
             .iter()
             .position(|t| t.trigger_id == trigger_id)
             .map(|index| self.fire_counts[index])
+    }
+
+    /// Number of suspended trigger action lists awaiting a deterministic due tick.
+    pub fn pending_action_count(&self) -> usize {
+        self.pending_actions.len()
     }
 
     fn set_variable(&mut self, name: &str, value: &TriggerValue) -> Result<(), GameRuntimeError> {
@@ -212,6 +229,12 @@ impl TriggerRuntime {
             hasher.update_u64_le(u64::from(*unit));
             hasher.update_u64_le(u64::from(*region));
             hasher.update_u64_le(u64::from(*inside));
+        }
+        hasher.update_u64_le(self.pending_actions.len() as u64);
+        for pending in &self.pending_actions {
+            hasher.update_u64_le(pending.due_tick);
+            hasher.update_u64_le(pending.trigger_index as u64);
+            hasher.update_u64_le(pending.action_index as u64);
         }
     }
 }
@@ -302,6 +325,7 @@ impl MatchRuntimeSession {
             .take()
             .expect("active trigger runtime has graph");
         let mut plan: Vec<SessionOrder> = Vec::new();
+        self.resume_due_trigger_actions(state, &graph, tick, &mut plan)?;
         for (index, trigger) in graph.triggers.iter().enumerate() {
             if !trigger.enabled || !trigger.initially_on {
                 continue;
@@ -322,9 +346,7 @@ impl MatchRuntimeSession {
                 trigger_id: trigger.trigger_id.clone(),
                 event: event_name,
             });
-            for action in &trigger.actions {
-                self.plan_trigger_action(state, action, &mut plan)?;
-            }
+            self.plan_trigger_action_sequence(state, &graph, index, 0, tick, &mut plan)?;
         }
         state.graph = Some(graph);
         for order in plan {
@@ -421,6 +443,10 @@ impl MatchRuntimeSession {
 #[cfg(test)]
 #[path = "session_trigger_tests.rs"]
 mod session_trigger_tests;
+
+#[cfg(test)]
+#[path = "session_trigger_wait_tests.rs"]
+mod session_trigger_wait_tests;
 
 #[cfg(test)]
 #[path = "session_trigger_resource_tests.rs"]

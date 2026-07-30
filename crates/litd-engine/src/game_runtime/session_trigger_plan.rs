@@ -263,7 +263,8 @@ impl MatchRuntimeSession {
                 });
             }
             // #1851 unit-affecting set is planned by the caller.
-            TriggerAction::KillUnit { .. }
+            TriggerAction::Wait { .. }
+            | TriggerAction::KillUnit { .. }
             | TriggerAction::MoveUnit { .. }
             | TriggerAction::OrderUnitMove { .. }
             | TriggerAction::OrderUnitAbilityNoTarget { .. }

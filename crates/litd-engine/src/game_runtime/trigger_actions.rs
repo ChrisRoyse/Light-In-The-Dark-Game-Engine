@@ -28,6 +28,8 @@ use super::TriggerValue;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TriggerAction {
     // ---- #1851 first-cut unit-affecting set. ----
+    /// Suspend this firing's remaining actions for an exact deterministic tick count.
+    Wait { duration_ticks: u64 },
     /// Destroy the blueprint unit (WC3 `KillUnit` -> `SessionOrder::DestroyUnit`).
     KillUnit { unit: u32 },
     /// Apply deterministic combat damage through the real HP/death/victory path.
@@ -361,7 +363,8 @@ pub(super) fn validate_action_against_blueprint(
             }
         }
         // Self-id-space / player / literal actions: no blueprint constraint.
-        TriggerAction::SetVariable { .. }
+        TriggerAction::Wait { .. }
+        | TriggerAction::SetVariable { .. }
         | TriggerAction::FireTrigger { .. }
         | TriggerAction::GrantResource { .. }
         | TriggerAction::PlaceStructure { .. }
