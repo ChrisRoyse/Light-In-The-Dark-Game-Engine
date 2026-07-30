@@ -22,6 +22,8 @@ use super::MatchRuntimeSession;
 pub enum SessionOrder {
     /// Spawn a harvesting worker on a resource node (#1785).
     AddWorker { worker_id: u32, node_id: String },
+    /// Reassign an existing worker to an authored resource node.
+    AssignWorker { worker_id: u32, node_id: String },
     /// Place a structure at a grid cell; the deterministic instance id is `n`th placed.
     PlaceStructure { struct_id: String, x: i32, z: i32 },
     /// Cancel an incomplete deterministic structure instance and refund its costs.
@@ -219,6 +221,9 @@ impl MatchRuntimeSession {
         match order {
             SessionOrder::AddWorker { worker_id, node_id } => {
                 self.economy.add_worker(*worker_id, node_id)?;
+            }
+            SessionOrder::AssignWorker { worker_id, node_id } => {
+                self.economy.reassign_worker(*worker_id, node_id)?;
             }
             SessionOrder::PlaceStructure { struct_id, x, z } => {
                 self.economy.place_structure(struct_id, *x, *z)?;

@@ -73,6 +73,8 @@ pub enum TriggerAction {
     CancelStructure { instance_id: u32 },
     /// Spawn a harvesting worker with an authored deterministic id.
     AddWorker { worker_id: u32, node_id: String },
+    /// Reassign an authored worker to another authored resource node.
+    AssignWorker { worker_id: u32, node_id: String },
     /// Set a deterministic placed-structure instance's rally target.
     SetRally { instance_id: u32, rally: RallyPoint },
     /// Queue a lowered economy unit on a deterministic structure instance.
@@ -370,6 +372,7 @@ pub(super) fn validate_action_against_blueprint(
         | TriggerAction::PlaceStructure { .. }
         | TriggerAction::CancelStructure { .. }
         | TriggerAction::AddWorker { .. }
+        | TriggerAction::AssignWorker { .. }
         | TriggerAction::SetRally { .. }
         | TriggerAction::TrainUnit { .. }
         | TriggerAction::CreateQuest { .. }
