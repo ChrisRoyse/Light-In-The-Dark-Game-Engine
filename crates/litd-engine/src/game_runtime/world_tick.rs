@@ -143,6 +143,30 @@ impl EconomyWorld {
         completed
     }
 
+    pub(super) fn preflight_tick_production(&self) -> Result<(), EngineError> {
+        let completions_due = self
+            .structures
+            .iter()
+            .filter(|structure| {
+                structure.complete
+                    && structure
+                        .queue
+                        .front()
+                        .is_some_and(|item| item.ticks_remaining <= 1)
+            })
+            .count();
+        let capacity = self.sim.capacity();
+        let body_count_after = self
+            .sim
+            .body_count()
+            .checked_add(completions_due)
+            .ok_or(EngineError::SimCapacityExceeded { capacity })?;
+        if body_count_after > capacity {
+            return Err(EngineError::SimCapacityExceeded { capacity });
+        }
+        Ok(())
+    }
+
     pub(super) fn tick_production(&mut self) -> Result<u32, EngineError> {
         // Collect the (rally, structure-origin) pair for every unit that finished
         // this tick BEFORE touching the sim: resolving a `RallyPoint::Unit` reads

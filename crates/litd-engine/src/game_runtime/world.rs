@@ -418,6 +418,7 @@ impl EconomyWorld {
 
     /// Advance every system by one deterministic tick: workers, builds, production, income.
     pub fn tick(&mut self) -> Result<TickReport, EngineError> {
+        self.preflight_tick_production()?;
         self.tick = self
             .tick
             .checked_add(1)
