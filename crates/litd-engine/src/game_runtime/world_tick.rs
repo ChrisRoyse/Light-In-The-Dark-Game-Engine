@@ -127,19 +127,46 @@ impl EconomyWorld {
         Ok(())
     }
 
-    pub(super) fn tick_builds(&mut self) -> u32 {
+    pub(super) fn preflight_tick_builds(&self) -> Result<u32, EngineError> {
+        let mut supply_cap_after = u128::from(self.accounts.supply_cap());
+        for structure in &self.structures {
+            if !structure.complete
+                && structure.build_ticks_remaining <= 1
+                && !structure.supply_applied
+            {
+                supply_cap_after = supply_cap_after
+                    .checked_add(u128::from(structure.food_provided))
+                    .ok_or_else(|| {
+                        super::econ_error(
+                            "supply_cap.overflow",
+                            "completed structure supply exceeds the supported cap",
+                        )
+                    })?;
+            }
+        }
+        u32::try_from(supply_cap_after).map_err(|_| {
+            super::econ_error(
+                "supply_cap.overflow",
+                format!(
+                    "completed structure supply would raise cap {} above {}",
+                    supply_cap_after,
+                    u32::MAX
+                ),
+            )
+        })
+    }
+
+    pub(super) fn tick_builds(&mut self, supply_cap_after: u32) -> u32 {
         let mut completed = 0_u32;
-        let mut supply_to_add = 0_u32;
         for structure in &mut self.structures {
             if structure.tick_build() {
                 completed += 1;
                 if !structure.supply_applied {
-                    supply_to_add += structure.food_provided;
                     structure.supply_applied = true;
                 }
             }
         }
-        self.accounts.add_supply_cap(supply_to_add);
+        self.accounts.commit_checked_supply_cap(supply_cap_after);
         completed
     }
 
