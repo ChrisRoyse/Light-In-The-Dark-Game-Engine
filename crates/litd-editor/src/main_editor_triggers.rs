@@ -18,6 +18,8 @@ mod condition_editor;
 mod condition_lifecycle;
 #[path = "main_editor_trigger_create_unit_action.rs"]
 mod create_unit_action_editor;
+#[path = "main_editor_trigger_draft.rs"]
+mod draft_editor;
 #[path = "main_editor_trigger_events.rs"]
 mod event_editor;
 #[path = "main_editor_trigger_graph_lifecycle.rs"]
@@ -32,6 +34,7 @@ mod variable_action_editor;
 mod variable_editor;
 
 pub(super) use project_file::TriggerProjectFileState;
+pub(super) use draft_editor::TriggerDraftUiState;
 
 impl EditorShellRuntime {
     /// Invalidate the memoized trigger-graph RON byte count. Call after ANY mutation of
@@ -64,6 +67,7 @@ impl EditorShellRuntime {
             });
         });
         project_file::project_file_controls(ui, self);
+        draft_editor::trigger_draft_controls(ui, self);
         graph_lifecycle::graph_lifecycle_controls(ui, self);
         let graph_count = self.trigger_editor_project.graphs.len();
         if graph_count == 0 {
