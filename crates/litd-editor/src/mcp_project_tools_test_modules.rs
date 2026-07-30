@@ -40,6 +40,9 @@ mod content_trust_tests;
 #[path = "mcp_project_litdworld_archive_tests.rs"]
 mod litdworld_archive_tests;
 
+#[path = "mcp_project_trigger_association_tests.rs"]
+mod trigger_association_tests;
+
 #[path = "mcp_project_admin_tests.rs"]
 mod admin_tests;
 

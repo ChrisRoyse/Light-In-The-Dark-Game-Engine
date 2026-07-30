@@ -193,6 +193,9 @@ pub fn new_project_from_template(
         snapshot_label: format!("{project_id}-from-template"),
         document_fingerprint: stable_fingerprint(&document)?,
         document,
+        trigger_editor_project: None,
+        trigger_player_bindings: BTreeMap::new(),
+        trigger_association_fingerprint: None,
     };
     let clone_fingerprint = stable_fingerprint(&project.document)?;
     let clone_independent = clone_fingerprint != template_validation.document_fingerprint

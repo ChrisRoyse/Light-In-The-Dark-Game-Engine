@@ -11,6 +11,7 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use super::{
     LitdWorldProject, MCP_LITDWORLD_SOURCE_OF_TRUTH,
+    mcp_project_tools_trigger_association::deserialize_litdworld_project,
     mcp_project_tools_validation::validate_project_file,
 };
 use crate::history::stable_fingerprint;
@@ -211,12 +212,7 @@ pub fn inspect_litdworld_archive(
             }
         })?;
     validate_manifest(&manifest, &project_bytes)?;
-    let project: LitdWorldProject = serde_json::from_slice(&project_bytes).map_err(|error| {
-        EngineError::SerializationFailed {
-            format: "litdworld-project-json",
-            reason: format!("parse archive project entry: {error}"),
-        }
-    })?;
+    let project = deserialize_litdworld_project(&project_bytes)?;
     validate_project_file(&project)?;
     validate_project_matches_manifest(&project, &manifest)?;
     Ok(LitdWorldArchiveReadback {

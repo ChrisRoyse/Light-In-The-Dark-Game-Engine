@@ -49,6 +49,8 @@ mod mcp_project_tools_server_browser;
 mod mcp_project_tools_social;
 #[path = "mcp_project_tools_store.rs"]
 pub(crate) mod mcp_project_tools_store;
+#[path = "mcp_project_tools_trigger_association.rs"]
+mod mcp_project_tools_trigger_association;
 #[path = "mcp_project_tools_types.rs"]
 mod mcp_project_tools_types;
 #[path = "mcp_project_tools_updates.rs"]
@@ -138,6 +140,9 @@ pub use mcp_project_tools_store::{
     read_litdworld_project_readback, read_mcp_project_state, read_mcp_project_tool_ledger,
     read_publish_catalog, validate_mcp_project_state, validate_mcp_project_tool_ledger,
 };
+pub use mcp_project_tools_trigger_association::{
+    replace_project_trigger_association, trigger_association_fingerprint,
+};
 pub use mcp_project_tools_types::{
     EcosystemPublishCatalog, HeadlessPlaytestRecord, LitdGamePackageRecord, LitdWorldProject,
     NewOpenSaveProjectArgs, PackageLitdGameArgs, ProjectLifecycleAction, ProjectLifecycleRecord,
@@ -153,7 +158,8 @@ use mcp_project_tools_validation::{
     validate_playtest_ticks, validate_project_metadata, validate_request_identity,
 };
 
-pub const MCP_LITDWORLD_SCHEMA: &str = "litd.project.litdworld.v1";
+pub const MCP_LITDWORLD_SCHEMA: &str = "litd.project.litdworld.v2";
+pub const MCP_LITDWORLD_LEGACY_SCHEMA: &str = "litd.project.litdworld.v1";
 pub const MCP_LITDWORLD_SOURCE_OF_TRUTH: &str = "Calyx Aster LitD project document";
 pub const NEW_OPEN_SAVE_TOOL: &str = "litd.editor.project.new_open_save";
 pub const RUN_HEADLESS_PLAYTEST_TOOL: &str = "litd.editor.play.run_headless_playtest";
@@ -241,6 +247,9 @@ fn new_open_save_project(
                 snapshot_label: args.snapshot_label.clone(),
                 document_fingerprint: stable_fingerprint(&document)?,
                 document,
+                trigger_editor_project: None,
+                trigger_player_bindings: Default::default(),
+                trigger_association_fingerprint: None,
             };
             write_litdworld_project(project_path, &project)?
         }

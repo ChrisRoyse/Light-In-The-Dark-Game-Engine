@@ -1,7 +1,10 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::{
     history::EditorDocument, mcp_harness_tools::HarnessOracleRunRecord, play::PlayCameraRig,
+    trigger_editor::TriggerEditorProject,
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -99,6 +102,9 @@ pub struct LitdWorldProject {
     pub snapshot_label: String,
     pub document_fingerprint: String,
     pub document: EditorDocument,
+    pub trigger_editor_project: Option<TriggerEditorProject>,
+    pub trigger_player_bindings: BTreeMap<String, u8>,
+    pub trigger_association_fingerprint: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

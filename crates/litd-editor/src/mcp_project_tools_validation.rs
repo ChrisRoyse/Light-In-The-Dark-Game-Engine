@@ -6,7 +6,9 @@ use super::{
     HeadlessPlaytestRecord, LitdGamePackageRecord, LitdWorldProject, MCP_LITDWORLD_SOURCE_OF_TRUTH,
     ProjectLifecycleRecord, PublishedGameRecord, invalid_mcp_project,
     mcp_project_tools_store::McpProjectState,
+    mcp_project_tools_trigger_association::validate_project_trigger_association,
 };
+use crate::history::stable_fingerprint;
 use crate::quick_share::{LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID};
 
 // #1466: path confinement lives in its own module to keep this file under the <500-line
@@ -46,6 +48,14 @@ pub fn validate_project_file(project: &LitdWorldProject) -> Result<(), EngineErr
         &project.snapshot_label,
     )?;
     project.document.validate()?;
+    let document_fingerprint = stable_fingerprint(&project.document)?;
+    if project.document_fingerprint != document_fingerprint {
+        return Err(invalid_mcp_project(
+            "project.document_fingerprint",
+            "fingerprint does not match the owned editor document",
+        ));
+    }
+    validate_project_trigger_association(project)?;
     Ok(())
 }
 
