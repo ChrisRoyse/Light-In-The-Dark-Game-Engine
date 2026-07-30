@@ -443,6 +443,10 @@ mod session_trigger_production_tests;
 mod session_trigger_supply_tests;
 
 #[cfg(test)]
+#[path = "session_trigger_harvest_tests.rs"]
+mod session_trigger_harvest_tests;
+
+#[cfg(test)]
 #[path = "session_trigger_cancel_tests.rs"]
 mod session_trigger_cancel_tests;
 

@@ -4,6 +4,8 @@
 //! production. All movement/progress is integer-tick based -- no wall clock -- so replay is
 //! exact.
 
+use std::collections::BTreeMap;
+
 use crate::{
     EngineError,
     math::{Fixed, FixedVec3},
@@ -17,6 +19,37 @@ use super::super::structures::RallyPoint;
 use super::EconomyWorld;
 
 impl EconomyWorld {
+    pub(super) fn preflight_tick_workers(&self) -> Result<(), EngineError> {
+        let tier = upkeep_tier_for(&self.ruleset.upkeep_tiers, self.accounts.used_food());
+        let mut credits_by_resource = BTreeMap::<String, u64>::new();
+        for worker in &self.workers {
+            if worker.phase != WorkerPhase::Deposit || worker.deposit_cooldown > 1 {
+                continue;
+            }
+            let credited = match tier {
+                Some(tier) => apply_upkeep_multiplier(worker.carried, tier),
+                None => worker.carried,
+            };
+            let total = credits_by_resource
+                .entry(worker.resource_key.clone())
+                .or_default();
+            *total = total.checked_add(credited).ok_or_else(|| {
+                super::econ_error(
+                    "grant.overflow",
+                    format!(
+                        "same-tick deposits would overflow {} credit",
+                        worker.resource_key
+                    ),
+                )
+            })?;
+        }
+        for (resource_key, credited) in credits_by_resource {
+            self.accounts
+                .checked_grant_balance(&resource_key, credited)?;
+        }
+        Ok(())
+    }
+
     pub(super) fn tick_workers(&mut self) -> Result<u32, EngineError> {
         let cells_per_sec = self.ruleset.worker_cells_per_sec;
         let tick_rate = self.ruleset.tick_rate;
