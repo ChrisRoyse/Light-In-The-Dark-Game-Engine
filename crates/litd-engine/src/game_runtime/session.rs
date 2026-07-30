@@ -480,3 +480,7 @@ mod session_effects_tests;
 #[cfg(test)]
 #[path = "session_extra_orders_tests.rs"]
 mod session_extra_orders_tests;
+
+#[cfg(test)]
+#[path = "session_duration_tests.rs"]
+mod session_duration_tests;
