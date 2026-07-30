@@ -273,12 +273,12 @@ impl LoweredTriggerGraph {
                     return graph_error(id, "wait duration_ticks must be greater than zero");
                 }
                 TriggerAction::SetVariable { name, value } => {
-                    let declared =
-                        self.variable(name)
-                            .ok_or_else(|| EngineError::GamePackageInvalidConfig {
-                                field: format!("litd_game.package.trigger_graph.{id}"),
-                                reason: format!("set_variable targets undeclared variable {name}"),
-                            })?;
+                    let declared = self.variable(name).ok_or_else(|| {
+                        EngineError::GamePackageInvalidConfig {
+                            field: format!("litd_game.package.trigger_graph.{id}"),
+                            reason: format!("set_variable targets undeclared variable {name}"),
+                        }
+                    })?;
                     if declared.value.kind() != value.kind() {
                         return graph_error(
                             id,

@@ -1,7 +1,16 @@
 //! Deterministic continuation handling for trigger `Wait` actions.
 
 use super::super::trigger_graph::{LoweredTriggerGraph, TriggerAction};
-use super::{GameRuntimeError, MatchRuntimeSession, PendingTriggerActions, SessionOrder, TriggerRuntime};
+use super::{
+    GameRuntimeError, MatchRuntimeSession, PendingTriggerActions, SessionOrder, TriggerRuntime,
+};
+
+impl TriggerRuntime {
+    /// Number of suspended trigger action lists awaiting a deterministic due tick.
+    pub fn pending_action_count(&self) -> usize {
+        self.pending_actions.len()
+    }
+}
 
 impl MatchRuntimeSession {
     pub(super) fn resume_due_trigger_actions(

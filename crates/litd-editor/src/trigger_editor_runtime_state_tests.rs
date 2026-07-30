@@ -84,7 +84,9 @@ fn fractional_spawn_coordinate_is_not_rounded_to_a_runtime_cell() {
     project.graphs[0].actions[1]
         .args
         .insert("x".to_string(), "8.5".to_string());
-    project.validate().expect("fractional editor point is valid");
+    project
+        .validate()
+        .expect("fractional editor point is valid");
     let state = lower_trigger_editor_project_to_runtime_state(&project)
         .expect("state lowering")
         .state;
@@ -114,7 +116,11 @@ fn unsupported_variable_and_reference_payloads_fail_loud() {
     );
     let error = lower_trigger_editor_project_to_runtime_state(&real)
         .expect_err("Real variable must reject");
-    assert!(error.to_string().contains("Real variables are not supported"));
+    assert!(
+        error
+            .to_string()
+            .contains("Real variables are not supported")
+    );
     assert_eq!(real.stable_fingerprint().expect("after"), before);
 
     let mut bad_ref = project();
@@ -151,9 +157,11 @@ fn unsupported_editor_event_fails_at_the_valve_without_mutation() {
     let before = project.stable_fingerprint().expect("before");
     let error = lower_trigger_editor_project_to_runtime_state(&project)
         .expect_err("unsupported runtime event must reject");
-    assert!(error.to_string().contains(
-        "event \"periodic_timer\" is not supported by the typed runtime valve"
-    ));
+    assert!(
+        error
+            .to_string()
+            .contains("event \"periodic_timer\" is not supported by the typed runtime valve")
+    );
     assert_eq!(project.stable_fingerprint().expect("after"), before);
 }
 
@@ -220,10 +228,7 @@ fn graph() -> EcaGraph {
                 "act_wait",
                 "sleep",
                 1,
-                [
-                    ("duration_ms", "250"),
-                    ("reason", "death animation settle"),
-                ],
+                [("duration_ms", "250"), ("reason", "death animation settle")],
             ),
             node(
                 "act_spawn_skeleton",

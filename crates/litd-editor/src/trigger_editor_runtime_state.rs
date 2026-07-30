@@ -5,7 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use litd_engine::EngineError;
 use serde::{Deserialize, Serialize};
 
-use super::support::{required_arg, trigger_editor_error, trigger_editor_error_value, validate_symbol};
+use super::support::{
+    required_arg, trigger_editor_error, trigger_editor_error_value, validate_symbol,
+};
 use super::{TriggerEditorProject, TriggerEditorVariableType};
 use crate::mcp_trigger_tools::{
     EcaGraph, EcaNode, MCP_TRIGGER_STATE_SCHEMA, McpTriggerRuntimeState, TriggerValueType,
@@ -141,9 +143,16 @@ fn lower_event(
         }
         "countdown_timer_expires" => {
             exact_node(graph, node, &["timer_id"], &[], &[])?;
-            required_arg(node, "timer_id")?.parse::<u32>().map_err(|_| {
-                valve_error(graph, node, "timer_id", "must be an unsigned 32-bit integer")
-            })?;
+            required_arg(node, "timer_id")?
+                .parse::<u32>()
+                .map_err(|_| {
+                    valve_error(
+                        graph,
+                        node,
+                        "timer_id",
+                        "must be an unsigned 32-bit integer",
+                    )
+                })?;
             Ok(node.clone())
         }
         "unit_dies" => {
@@ -170,7 +179,13 @@ fn lower_condition(
         "game_flag_true" => {
             exact_node(graph, node, &["flag"], &[], &[required_arg(node, "flag")?])?;
             let flag = required_arg(node, "flag")?;
-            require_variable_type(project, graph, node, flag, TriggerEditorVariableType::Boolean)?;
+            require_variable_type(
+                project,
+                graph,
+                node,
+                flag,
+                TriggerEditorVariableType::Boolean,
+            )?;
             let mut lowered = node.clone();
             lowered.operation = "boolean_equal".to_string();
             lowered.args = BTreeMap::from([
@@ -189,11 +204,18 @@ fn lower_condition(
             require_initial_unit(project, graph, node)?;
             let region = required_arg(node, "region_id")?;
             if !project.regions.contains_key(region) {
-                return Err(valve_error(graph, node, "region_id", "references an unknown region"));
+                return Err(valve_error(
+                    graph,
+                    node,
+                    "region_id",
+                    "references an unknown region",
+                ));
             }
             let mut lowered = node.clone();
             lowered.args.remove("region_id");
-            lowered.args.insert("region".to_string(), region.to_string());
+            lowered
+                .args
+                .insert("region".to_string(), region.to_string());
             Ok(lowered)
         }
         other => unsupported(graph, node, "condition", other),
@@ -267,7 +289,12 @@ fn exact_node_with_operand_refs(
             match expected_type {
                 TriggerEditorVariableType::Integer => {
                     operand.parse::<i64>().map_err(|_| {
-                        valve_error(graph, node, "operand", "must be an Integer variable or literal")
+                        valve_error(
+                            graph,
+                            node,
+                            "operand",
+                            "must be an Integer variable or literal",
+                        )
                     })?;
                 }
                 TriggerEditorVariableType::Boolean if !matches!(operand, "true" | "false") => {
@@ -292,7 +319,11 @@ fn exact_node(
     optional: &[&str],
     expected_refs: &[&str],
 ) -> Result<EcaNode, EngineError> {
-    let actual = node.args.keys().map(String::as_str).collect::<BTreeSet<_>>();
+    let actual = node
+        .args
+        .keys()
+        .map(String::as_str)
+        .collect::<BTreeSet<_>>();
     let required_set = required.iter().copied().collect::<BTreeSet<_>>();
     let allowed = required
         .iter()
@@ -310,7 +341,11 @@ fn exact_node(
             ),
         ));
     }
-    let actual_refs = node.variable_refs.iter().map(String::as_str).collect::<Vec<_>>();
+    let actual_refs = node
+        .variable_refs
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>();
     if actual_refs != expected_refs {
         return Err(valve_error(
             graph,
@@ -331,7 +366,12 @@ fn validate_spawn_payload(
     let unit_id = required_arg(node, "unit_id")?;
     validate_symbol("runtime_state.action.unit_id", unit_id)?;
     if !spawned_ids.insert(unit_id.to_string()) {
-        return Err(valve_error(graph, node, "unit_id", "duplicates an authored unit id"));
+        return Err(valve_error(
+            graph,
+            node,
+            "unit_id",
+            "duplicates an authored unit id",
+        ));
     }
     validate_symbol(
         "runtime_state.action.owner_player_id",
@@ -339,7 +379,12 @@ fn validate_spawn_payload(
     )?;
     let region_id = required_arg(node, "region_id")?;
     let region = project.regions.get(region_id).ok_or_else(|| {
-        valve_error(graph, node, "region_id", "references an unknown authored region")
+        valve_error(
+            graph,
+            node,
+            "region_id",
+            "references an unknown authored region",
+        )
     })?;
     let point = ["x", "y", "z"]
         .map(|key| {
@@ -387,9 +432,7 @@ fn require_variable_type(
     expected: TriggerEditorVariableType,
 ) -> Result<(), EngineError> {
     match project.variables.get(name) {
-        Some(variable)
-            if variable.value_type == expected && variable.array_values.is_empty() =>
-        {
+        Some(variable) if variable.value_type == expected && variable.array_values.is_empty() => {
             Ok(())
         }
         _ => Err(valve_error(

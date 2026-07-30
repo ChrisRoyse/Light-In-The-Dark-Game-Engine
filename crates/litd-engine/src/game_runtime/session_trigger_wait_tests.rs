@@ -78,7 +78,10 @@ fn issue728_wait_suspends_and_save_replay_resumes_on_exact_tick() {
         );
         assert_eq!(session.triggers().pending_action_count(), 0);
     }
-    assert_eq!(original.combined_state_hash(), restored.combined_state_hash());
+    assert_eq!(
+        original.combined_state_hash(),
+        restored.combined_state_hash()
+    );
 }
 
 #[test]

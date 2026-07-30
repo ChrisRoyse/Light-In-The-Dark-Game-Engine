@@ -31,10 +31,10 @@ use super::{MatchRuntimeSession, SessionOrder};
 // (kept modular so this evaluator stays under the 500-line ratchet).
 #[path = "session_trigger_plan.rs"]
 mod session_trigger_plan;
-#[path = "session_trigger_wait.rs"]
-mod session_trigger_wait;
 #[path = "session_trigger_unit_orders.rs"]
 mod session_trigger_unit_orders;
+#[path = "session_trigger_wait.rs"]
+mod session_trigger_wait;
 // #1856: region enter/leave transition collection.
 #[path = "session_region_triggers.rs"]
 mod session_region_triggers;
@@ -156,11 +156,6 @@ impl TriggerRuntime {
             .iter()
             .position(|t| t.trigger_id == trigger_id)
             .map(|index| self.fire_counts[index])
-    }
-
-    /// Number of suspended trigger action lists awaiting a deterministic due tick.
-    pub fn pending_action_count(&self) -> usize {
-        self.pending_actions.len()
     }
 
     fn set_variable(&mut self, name: &str, value: &TriggerValue) -> Result<(), GameRuntimeError> {

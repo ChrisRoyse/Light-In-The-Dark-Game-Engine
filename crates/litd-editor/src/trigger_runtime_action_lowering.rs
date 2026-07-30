@@ -61,9 +61,7 @@ fn wait_ticks(trigger: &str, node: &EcaNode, tick_rate: u32) -> Result<u64, Engi
         .checked_mul(u64::from(tick_rate))
         .ok_or_else(|| EngineError::GamePackageInvalidConfig {
             field: field(trigger, node),
-            reason: format!(
-                "duration_ms {duration_ms} times tick_rate {tick_rate} overflows u64"
-            ),
+            reason: format!("duration_ms {duration_ms} times tick_rate {tick_rate} overflows u64"),
         })?;
     scaled
         .checked_add(999)
@@ -83,9 +81,7 @@ fn authored_spawn_action(
     let owner = player_handles.get(owner_id).copied().ok_or_else(|| {
         EngineError::GamePackageInvalidConfig {
             field: field(trigger, node),
-            reason: format!(
-                "owner_player_id {owner_id:?} has no explicit runtime player binding"
-            ),
+            reason: format!("owner_player_id {owner_id:?} has no explicit runtime player binding"),
         }
     })?;
     let cell_x = parse_i32(trigger, node, "x")?;
