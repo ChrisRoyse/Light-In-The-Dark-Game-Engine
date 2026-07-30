@@ -32,6 +32,8 @@ pub enum SessionOrder {
     TrainUnit { instance_id: u32, unit_id: String },
     /// Directly grant a resource balance (trigger API, #837).
     GrantResource { key: String, amount: u64 },
+    /// Spend an exact resource amount, failing atomically when funds are insufficient.
+    SpendResource { key: String, amount: u64 },
     /// Change an alliance (#836). `ally=true` -> `Ally`, else `Enemy`. Shared-vision flips
     /// what the fog system reveals across the pair on the next recompute.
     SetAlliance {
@@ -235,6 +237,9 @@ impl MatchRuntimeSession {
             }
             SessionOrder::GrantResource { key, amount } => {
                 self.economy.grant(key, *amount)?;
+            }
+            SessionOrder::SpendResource { key, amount } => {
+                self.economy.spend(key, *amount)?;
             }
             SessionOrder::SetAlliance {
                 from,
