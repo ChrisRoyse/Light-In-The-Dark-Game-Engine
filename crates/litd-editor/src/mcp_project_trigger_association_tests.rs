@@ -7,7 +7,8 @@ use crate::{
     history::{EditorDocument, EditorObject, stable_fingerprint},
     mcp_project_tools::{
         LitdWorldProject, MCP_LITDWORLD_LEGACY_SCHEMA, MCP_LITDWORLD_SCHEMA,
-        MCP_LITDWORLD_SOURCE_OF_TRUTH, mcp_project_tools_store::write_litdworld_project,
+        MCP_LITDWORLD_SOURCE_OF_TRUTH, mcp_project_tools_publish::package_project,
+        mcp_project_tools_store::write_litdworld_project,
         mcp_project_tools_trigger_association::deserialize_litdworld_project,
         mcp_project_tools_validation::validate_project_file, read_litdworld_project,
         replace_project_trigger_association,
@@ -57,6 +58,40 @@ fn issue728_owned_trigger_association_roundtrips_with_binding_fingerprint() {
         .insert("player_one".to_string(), 1);
     let error = validate_project_file(&tampered).unwrap_err().to_string();
     assert!(error.contains("trigger_association_fingerprint"), "{error}");
+}
+
+#[test]
+fn issue728_owned_trigger_packaging_fails_before_write_when_bindings_are_incomplete() {
+    crate::mcp_project_tools::ensure_project_root_env_for_tests();
+    let root =
+        crate::test_scratch::issue_scratch_dir("issue728_trigger_association", "missing-binding");
+    fs::create_dir_all(&root).unwrap();
+    let package_path = root.join("must-not-exist.litdgame");
+    if package_path.exists() {
+        fs::remove_file(&package_path).unwrap();
+    }
+    let mut project = fixture_world_project();
+    replace_project_trigger_association(
+        &mut project,
+        Some(issue733_sample_project().unwrap()),
+        BTreeMap::new(),
+    )
+    .unwrap();
+
+    let error = package_project(
+        &project,
+        package_path.to_str().unwrap(),
+        "issue728-missing-binding",
+        "issue728-tests",
+        8728,
+        4 * 1024 * 1024,
+    )
+    .unwrap_err()
+    .to_string();
+
+    assert!(error.contains("trigger_player_bindings"), "{error}");
+    assert!(error.contains("player_one"), "{error}");
+    assert!(!package_path.exists());
 }
 
 #[test]

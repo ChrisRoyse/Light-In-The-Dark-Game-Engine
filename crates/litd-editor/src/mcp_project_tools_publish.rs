@@ -1,4 +1,4 @@
-use std::{fs, path::Path};
+use std::{collections::BTreeSet, fs, path::Path};
 
 use litd_engine::EngineError;
 use litd_hash::sha256_hex;
@@ -8,8 +8,13 @@ use crate::{
     mcp_tools::McpDomainTool,
     quick_share::{
         LITD_LOCK_IN_POLICY, LITD_RUNTIME_ID, QuickShareBuildRequest, QuickShareEndpoint,
-        build_quick_share_package, load_quick_share_package, write_quick_share_package,
+        QuickSharePackage, build_quick_share_package, load_quick_share_package,
+        write_quick_share_package,
     },
+    runtime_datasets_lowering::{
+        TriggerRuntimePackagingInput, build_runtime_litdgame_with_trigger_editor,
+    },
+    trigger_editor::{TriggerEditorProject, lower_trigger_editor_project_to_runtime_state},
 };
 
 use super::{
@@ -20,7 +25,8 @@ use super::{
     },
     mcp_project_tools_validation::{
         reverify_confined_before_write, validate_package_record, validate_path,
-        validate_publish_metadata, validate_published_record, validate_request_identity,
+        validate_project_file, validate_publish_metadata, validate_published_record,
+        validate_request_identity,
     },
     parse_args, upsert_by, validate_mutating_route,
 };
@@ -151,13 +157,14 @@ pub(super) fn package_project(
     host_port: u16,
     max_package_bytes: usize,
 ) -> Result<LitdGamePackageRecord, EngineError> {
+    validate_project_file(project)?;
     let request = QuickShareBuildRequest::new(
         share_id.to_string(),
         created_by.to_string(),
         QuickShareEndpoint::loopback(share_id, host_port),
         max_package_bytes,
     );
-    let package = build_quick_share_package(&project.document, &request)?;
+    let package = build_owned_project_package(project, &request)?;
     // #1518: last confinement check before the quick-share package write closes the
     // symlink/junction TOCTOU window between the handler's confine_tool_paths and here.
     reverify_confined_before_write("package_path", Path::new(package_path))?;
@@ -185,6 +192,68 @@ pub(super) fn package_project(
     };
     validate_package_record(&record)?;
     Ok(record)
+}
+
+fn build_owned_project_package(
+    project: &LitdWorldProject,
+    request: &QuickShareBuildRequest,
+) -> Result<QuickSharePackage, EngineError> {
+    let Some(trigger_project) = project.trigger_editor_project.as_ref() else {
+        return build_quick_share_package(&project.document, request);
+    };
+    validate_complete_trigger_player_bindings(trigger_project, project)?;
+    let lowering = lower_trigger_editor_project_to_runtime_state(trigger_project)?;
+    build_runtime_litdgame_with_trigger_editor(
+        &project.document,
+        request,
+        &TriggerRuntimePackagingInput {
+            project: trigger_project,
+            lowering: &lowering,
+            player_bindings: &project.trigger_player_bindings,
+        },
+    )
+}
+
+fn validate_complete_trigger_player_bindings(
+    trigger_project: &TriggerEditorProject,
+    project: &LitdWorldProject,
+) -> Result<(), EngineError> {
+    let mut required = trigger_project
+        .initial_units
+        .values()
+        .map(|unit| unit.owner_player_id.as_str())
+        .collect::<BTreeSet<_>>();
+    for action in trigger_project
+        .graphs
+        .iter()
+        .flat_map(|graph| graph.actions.iter())
+        .filter(|action| action.operation == "create_unit_at_point")
+    {
+        let owner = action.args.get("owner_player_id").ok_or_else(|| {
+            invalid_mcp_project(
+                "project.trigger_player_bindings",
+                format!(
+                    "validated create-unit action {} has no owner_player_id",
+                    action.node_id
+                ),
+            )
+        })?;
+        required.insert(owner);
+    }
+    let missing = required
+        .into_iter()
+        .filter(|player_id| !project.trigger_player_bindings.contains_key(*player_id))
+        .collect::<Vec<_>>();
+    if !missing.is_empty() {
+        return Err(invalid_mcp_project(
+            "project.trigger_player_bindings",
+            format!(
+                "owned trigger project is missing runtime bindings for {}",
+                missing.join(", ")
+            ),
+        ));
+    }
+    Ok(())
 }
 
 struct PublishThumbnailReadback {
