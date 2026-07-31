@@ -6,7 +6,14 @@ param(
     # `cargo check --all-targets` compile and the side-store-eradication gate.
     # This keeps the per-commit gate to a couple of seconds so formatting drift
     # is blocked at commit time without paying a full type-check on every commit.
-    [switch]$FormatOnly
+    [switch]$FormatOnly,
+
+    # Package-scoped cargo fmt calls are independent, but keeping the fan-out bounded avoids
+    # turning the fast gate into a CPU/IO storm when another agent is compiling. The package
+    # boundary is intentional: a workspace-wide invocation can exceed Windows' command-line
+    # limit from a deep worktree (#1720).
+    [ValidateRange(1, 16)]
+    [int]$FormatConcurrency = 4
 )
 
 Set-StrictMode -Version Latest
@@ -88,31 +95,58 @@ function Get-WorkspacePackageNames {
     return $uniqueNames
 }
 
-function Invoke-CargoFormatStep {
+function Invoke-CargoFormatBatch {
     param(
         [Parameter(Mandatory = $true)]
-        [string]$Name,
-
-        [Parameter(Mandatory = $true)]
-        [string]$WorkingDirectory,
-
-        [Parameter(Mandatory = $true)]
-        [string[]]$Args
+        [object[]]$Batch
     )
 
-    $commandLine = "cargo " + ($Args -join " ")
-    Write-Host "FORMAT_GATE_START step=$Name cwd=$WorkingDirectory command=$commandLine"
-    Push-Location -LiteralPath $WorkingDirectory
-    try {
-        & cargo @Args
-        $exitCode = $LASTEXITCODE
-        if ($exitCode -ne 0) {
-            throw "FORMAT_GATE_FAILED: step=$Name exit_code=$exitCode cwd=$WorkingDirectory command=$commandLine"
+    $running = New-Object System.Collections.ArrayList
+    foreach ($step in $Batch) {
+        $commandLine = "cargo " + ($step.Args -join " ")
+        Write-Host "FORMAT_GATE_START step=$($step.Name) cwd=$($step.WorkingDirectory) command=$commandLine"
+        try {
+            $process = Start-Process `
+                -FilePath "cargo.exe" `
+                -ArgumentList @($step.Args) `
+                -WorkingDirectory $step.WorkingDirectory `
+                -NoNewWindow `
+                -PassThru `
+                -ErrorAction Stop
+            [void]$running.Add([pscustomobject]@{
+                    step = $step
+                    process = $process
+                    command = $commandLine
+                })
+        } catch {
+            [void]$running.Add([pscustomobject]@{
+                    step = $step
+                    process = $null
+                    command = $commandLine
+                    launch_error = $_.Exception.Message
+                })
         }
-    } finally {
-        Pop-Location
     }
-    Write-Host "FORMAT_GATE_OK step=$Name"
+
+    $failures = New-Object System.Collections.ArrayList
+    foreach ($entry in $running) {
+        if ($null -eq $entry.process) {
+            [void]$failures.Add("step=$($entry.step.Name) launch_error=$($entry.launch_error) cwd=$($entry.step.WorkingDirectory) command=$($entry.command)")
+            continue
+        }
+        $entry.process.WaitForExit()
+        $exitCode = $entry.process.ExitCode
+        if ($exitCode -ne 0) {
+            [void]$failures.Add("step=$($entry.step.Name) exit_code=$exitCode cwd=$($entry.step.WorkingDirectory) command=$($entry.command)")
+        } else {
+            Write-Host "FORMAT_GATE_OK step=$($entry.step.Name)"
+        }
+        $entry.process.Dispose()
+    }
+
+    if ($failures.Count -ne 0) {
+        throw "FORMAT_GATE_FAILED: parallel package batch failed`n$($failures -join "`n")"
+    }
 }
 
 function Invoke-PowerShellGateStep {
@@ -187,15 +221,23 @@ Write-Host "FORMAT_GATE_SOURCE_OF_TRUTH manifests=$gameEditorManifest,$calyxMani
 Write-Host "FORMAT_GATE_GAMEEDITOR_PACKAGES count=$($gameEditorPackages.Count) names=$($gameEditorPackages -join ',')"
 Write-Host "FORMAT_GATE_CALYX_PACKAGES count=$($calyxPackages.Count) names=$($calyxPackages -join ',')"
 
-foreach ($step in $steps) {
-    $isTransientRetry = ($step.PSObject.Properties.Name -contains 'TransientRetry') -and $step.TransientRetry
-    if ($isTransientRetry) {
-        # #1563: capture output, discriminate a real compile error (diagnostics -> fail
-        # immediately) from a transient abort (no diagnostics -> bounded retry).
-        Invoke-CargoCheckStepWithRetry -Name $step.Name -WorkingDirectory $step.WorkingDirectory -CargoArgs $step.Args
-    } else {
-        Invoke-CargoFormatStep -Name $step.Name -WorkingDirectory $step.WorkingDirectory -Args $step.Args
-    }
+$formatSteps = @($steps | Where-Object {
+        -not (($_.PSObject.Properties.Name -contains 'TransientRetry') -and $_.TransientRetry)
+    })
+$nonFormatSteps = @($steps | Where-Object {
+        ($_.PSObject.Properties.Name -contains 'TransientRetry') -and $_.TransientRetry
+    })
+
+# Format checks only read source and metadata, so package-scoped calls can be bounded-batched.
+# The full compile/check step remains ordered and uses its existing transient-vs-real retry path.
+for ($offset = 0; $offset -lt $formatSteps.Count; $offset += $FormatConcurrency) {
+    $end = [Math]::Min($offset + $FormatConcurrency - 1, $formatSteps.Count - 1)
+    $batch = @($formatSteps[$offset..$end])
+    Invoke-CargoFormatBatch -Batch $batch
+}
+
+foreach ($step in $nonFormatSteps) {
+    Invoke-CargoCheckStepWithRetry -Name $step.Name -WorkingDirectory $step.WorkingDirectory -CargoArgs $step.Args
 }
 
 $totalSteps = $steps.Count
