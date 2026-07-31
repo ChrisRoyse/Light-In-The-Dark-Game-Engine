@@ -7,7 +7,13 @@
 [CmdletBinding()]
 param(
     [ValidateSet("litd-engine", "litd-editor", "both")]
-    [string]$Package = "both"
+    [string]$Package = "both",
+
+    # Keep the routine gate on its own stable warm cache. The production library
+    # integration smoke tests below do not share the full unit-test harness, so
+    # this cache preserves their fast edit-to-result path without contaminating
+    # another workspace target tree.
+    [string]$TargetDir = "target\fsv\test-routine\cargo-target"
 )
 
 Set-StrictMode -Version Latest
@@ -16,18 +22,21 @@ $ErrorActionPreference = "Continue"
 
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 Set-Location -LiteralPath $repoRoot
+$resolvedTargetDir = [System.IO.Path]::GetFullPath((Join-Path $repoRoot $TargetDir))
+if (-not $resolvedTargetDir.StartsWith($repoRoot + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw "ROUTINE_GATE_TARGET_OUTSIDE_REPO target=$resolvedTargetDir repo=$repoRoot"
+}
+New-Item -ItemType Directory -Force -Path $resolvedTargetDir | Out-Null
 
 # Fast cycles: force AI addon absent so ORT/panel materialisation is not required.
 $env:LITD_CALYX_AI_ADDON = "absent"
 
-# Cargo test filter is a single substring; run one focused filter per package.
-# Full-package suites and FSV examples stay on-demand for issue close (#800).
+# The engine gate uses one small integration target rather than filtering the
+# giant lib-test harness. Full-package suites and FSV examples stay on-demand
+# for issue close (#800).
 $filters = @{
     "litd-engine" = @(
-        "game_runtime",
-        "calyx_ai_addon",
-        "calyx_content_measurement",
-        "editor_min_spec"
+        "routine_golden_path"
     )
     # Skip broad `asset_vault` filter: full-corpus fixtures require >=10700 records
     # (#1878 progressive rematerialization). Keep verify_cache + fail-loud edges.
@@ -49,7 +58,8 @@ foreach ($pkg in $packages) {
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
         Write-Host "ROUTINE_GATE_START package=$pkg filter=$filter"
         # cmd avoids PowerShell NativeCommandError on cargo stderr warnings.
-        cmd /c "cargo test -p $pkg --lib -- $filter --test-threads=8"
+        $testTarget = if ($pkg -eq "litd-engine") { "--test $filter" } else { "--lib -- $filter --test-threads=8" }
+        cmd /c "cargo test -p $pkg $testTarget --target-dir `"$resolvedTargetDir`""
         $code = $LASTEXITCODE
         $sw.Stop()
         $sec = [math]::Round($sw.Elapsed.TotalSeconds, 2)
