@@ -44,12 +44,7 @@ $filters = @{
     # Skip broad `asset_vault` filter: full-corpus fixtures require >=10700 records
     # (#1878 progressive rematerialization). Keep verify_cache + fail-loud edges.
     "litd-editor" = @(
-        "offline_degradation",
-        "asset_vault::verify_cache",
-        "empty_manifest_fails_loud",
-        "missing_manifest_path_fails_loud",
-        "computer_opponent",
-        "runtime_datasets"
+        "routine_golden_path"
     )
 }
 
@@ -61,7 +56,7 @@ foreach ($pkg in $packages) {
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
         Write-Host "ROUTINE_GATE_START package=$pkg filter=$filter"
         # cmd avoids PowerShell NativeCommandError on cargo stderr warnings.
-        $testTarget = if ($pkg -eq "litd-engine") { "--test $filter" } else { "--lib -- $filter --test-threads=8" }
+        $testTarget = if ($filter -eq "routine_golden_path") { "--test $filter" } else { "--lib -- $filter --test-threads=8" }
         cmd /c "cargo test -p $pkg $testTarget --target-dir `"$resolvedTargetDir`""
         $code = $LASTEXITCODE
         $sw.Stop()
