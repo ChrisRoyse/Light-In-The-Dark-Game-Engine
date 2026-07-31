@@ -160,7 +160,10 @@ fn litd_editor_replay_fog_state(world_position: vec3<f32>) -> u32 {
     if replay_fog.config.x == 0u {
         return 2u;
     }
-    let cell = vec2<i32>(floor(world_position.x), floor(world_position.z));
+    let cell = vec2<i32>(
+        i32(floor(world_position.x)),
+        i32(floor(world_position.z)),
+    );
     let width = i32(replay_fog.config.y);
     let height = i32(replay_fog.config.z);
     if cell.x < 0 || cell.y < 0 || cell.x >= width || cell.y >= height {
