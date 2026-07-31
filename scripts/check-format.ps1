@@ -171,6 +171,49 @@ function Invoke-PowerShellGateStep {
     Write-Host "FORMAT_GATE_OK step=$Name"
 }
 
+function Invoke-PowerShellGateBatch {
+    param(
+        [Parameter(Mandatory = $true)]
+        [object[]]$Batch
+    )
+
+    $running = New-Object System.Collections.ArrayList
+    foreach ($entry in $Batch) {
+        Write-Host "FORMAT_GATE_START step=$($entry.Name) command=$($entry.ScriptPath)"
+        try {
+            $process = Start-Process `
+                -FilePath "powershell.exe" `
+                -ArgumentList @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $entry.ScriptPath) `
+                -WorkingDirectory $repoRoot `
+                -NoNewWindow `
+                -PassThru `
+                -ErrorAction Stop
+            [void]$running.Add([pscustomobject]@{ entry = $entry; process = $process })
+        } catch {
+            [void]$running.Add([pscustomobject]@{ entry = $entry; process = $null; launch_error = $_.Exception.Message })
+        }
+    }
+
+    $failures = New-Object System.Collections.ArrayList
+    foreach ($item in $running) {
+        if ($null -eq $item.process) {
+            [void]$failures.Add("step=$($item.entry.Name) launch_error=$($item.launch_error) command=$($item.entry.ScriptPath)")
+            continue
+        }
+        $item.process.WaitForExit()
+        $exitCode = $item.process.ExitCode
+        if ($exitCode -ne 0) {
+            [void]$failures.Add("step=$($item.entry.Name) exit_code=$exitCode command=$($item.entry.ScriptPath)")
+        } else {
+            Write-Host "FORMAT_GATE_OK step=$($item.entry.Name)"
+        }
+        $item.process.Dispose()
+    }
+    if ($failures.Count -ne 0) {
+        throw "FORMAT_GATE_FAILED: parallel PowerShell gate batch failed`n$($failures -join "`n")"
+    }
+}
+
 $rustfmtArgs = @()
 if (-not $Write) {
     $rustfmtArgs = @("--", "--check")
@@ -246,33 +289,36 @@ $totalSteps = $steps.Count
 # -FormatOnly path - so no commit can add a new oversized .rs file or grow a baselined one
 # (#800 sec.6). Fast (line counts only, no build). Fix a failure by splitting the file, then run
 # scripts\check-line-count.ps1 -Update to re-baseline.
-$lineCountGate = Join-Path $PSScriptRoot "check-line-count.ps1"
-Invoke-PowerShellGateStep -Name "line-count-ratchet" -ScriptPath $lineCountGate
-$totalSteps += 1
+$staticGates = @(
+    [pscustomobject]@{ Name = "line-count-ratchet"; ScriptPath = (Join-Path $PSScriptRoot "check-line-count.ps1") },
+    [pscustomobject]@{ Name = "temp-dir-hygiene-ratchet"; ScriptPath = (Join-Path $PSScriptRoot "check-temp-dir-hygiene.ps1") },
+    [pscustomobject]@{ Name = "doctrine-refs-integrity"; ScriptPath = (Join-Path $PSScriptRoot "check-doctrine-refs.ps1") },
+    [pscustomobject]@{ Name = "doc-refs"; ScriptPath = (Join-Path $PSScriptRoot "check-doc-refs.ps1") },
+    [pscustomobject]@{ Name = "reference-artifact-doctrine"; ScriptPath = (Join-Path $PSScriptRoot "check-reference-artifacts.ps1") },
+    [pscustomobject]@{ Name = "ascii-gate-scripts"; ScriptPath = (Join-Path $PSScriptRoot "check-ascii-gate-scripts.ps1") },
+    [pscustomobject]@{ Name = "windows-platform-contract"; ScriptPath = (Join-Path $PSScriptRoot "check-windows-platform.ps1") },
+    [pscustomobject]@{ Name = "fsv-idioms"; ScriptPath = (Join-Path $PSScriptRoot "check-fsv-idioms.ps1") }
+)
+for ($offset = 0; $offset -lt $staticGates.Count; $offset += $FormatConcurrency) {
+    $end = [Math]::Min($offset + $FormatConcurrency - 1, $staticGates.Count - 1)
+    Invoke-PowerShellGateBatch -Batch @($staticGates[$offset..$end])
+}
+$totalSteps += $staticGates.Count
 
 # #1535: raw std::env::temp_dir() ratchet. Runs on EVERY gate invocation (fast, grep-only) so no
 # commit can add a new uncleaned temp-dir helper (which leaks %TEMP%/litd-* dirs forever). Fix a
 # failure by using litd_engine::test_temp::TestTempDir, then run
 # scripts\check-temp-dir-hygiene.ps1 -Update to re-baseline.
-$tempDirGate = Join-Path $PSScriptRoot "check-temp-dir-hygiene.ps1"
-Invoke-PowerShellGateStep -Name "temp-dir-hygiene-ratchet" -ScriptPath $tempDirGate
-$totalSteps += 1
 
 # #1465: doctrine-reference integrity - TWO complementary layers, both fast and git-only.
 # Layer 1 (manifest): files cited as binding by GITHUB ISSUE BODIES cannot be discovered by
 # scanning the repo, so scripts/doctrine-refs-manifest.tsv curates them; each listed path must
 # be git-tracked. Fix a failure by committing the file, or retire the reference in the manifest.
-$doctrineRefsGate = Join-Path $PSScriptRoot "check-doctrine-refs.ps1"
-Invoke-PowerShellGateStep -Name "doctrine-refs-integrity" -ScriptPath $doctrineRefsGate
-$totalSteps += 1
 
 # Layer 2 (scanner): every tracked .md referencing a docs2/docs/prompts path requires that
 # path to itself be GIT-TRACKED (existence on disk does not count - that was the #1465 loss
 # mode). Fix a failure by committing the referenced file or correcting the reference;
 # intentional external refs go in scripts\doc-refs-allowlist.txt.
-$docRefsGate = Join-Path $PSScriptRoot "check-doc-refs.ps1"
-Invoke-PowerShellGateStep -Name "doc-refs" -ScriptPath $docRefsGate
-$totalSteps += 1
 
 # #1510: reference-artifact doctrine integrity. The #1465 gates above prove a doctrine-cited
 # file EXISTS; they say nothing about whether its CONTENT still agrees with doctrine. ED12-
@@ -282,31 +328,19 @@ $totalSteps += 1
 # agreement machine-checkable: every docs/readme/*.png must carry a doctrine verdict in
 # scripts/reference-artifact-doctrine.tsv, and a FORBIDDEN_NAV artifact may not be presented
 # in tracked markdown without its obsolescence annotation. Fast (git + text only).
-$referenceArtifactsGate = Join-Path $PSScriptRoot "check-reference-artifacts.ps1"
-Invoke-PowerShellGateStep -Name "reference-artifact-doctrine" -ScriptPath $referenceArtifactsGate
-$totalSteps += 1
 
 # #1570: ASCII-only gate scripts. Gate scripts are stored without a BOM, so any non-ASCII
 # byte (em-dash, smart quote, arrow) makes Windows PowerShell 5.1 die with a MISLEADING
 # parse error instead of its real diagnostic when the pre-commit hook falls back from pwsh
 # (#800 sec.6). This step is the enforcement that was missing. Fast (git + text only). Fix a
 # failure by replacing the flagged non-ASCII character with its ASCII equivalent.
-$asciiGate = Join-Path $PSScriptRoot "check-ascii-gate-scripts.ps1"
-Invoke-PowerShellGateStep -Name "ascii-gate-scripts" -ScriptPath $asciiGate
-$totalSteps += 1
 
-$windowsPlatformGate = Join-Path $PSScriptRoot "check-windows-platform.ps1"
-Invoke-PowerShellGateStep -Name "windows-platform-contract" -ScriptPath $windowsPlatformGate
-$totalSteps += 1
 
 # #1556: FSV-idiom gate. An FSV instruction is itself code and must itself be verified. Bans
 # two blind-measurement idioms in tracked docs/scripts: a blank-line-blind line counter that
 # silently undercounts, and a native command whose exit code is read after a pipeline
 # short-circuit (which corrupts the exit code every gate decides on). Fast (git + text only).
 # Fix a failure per the message, or mark a genuinely-benign line with the allow comment it names.
-$fsvIdiomGate = Join-Path $PSScriptRoot "check-fsv-idioms.ps1"
-Invoke-PowerShellGateStep -Name "fsv-idioms" -ScriptPath $fsvIdiomGate
-$totalSteps += 1
 
 if (-not $FormatOnly) {
     $sideStoreGate = Join-Path $PSScriptRoot "check-calyx-side-store-eradication.ps1"
