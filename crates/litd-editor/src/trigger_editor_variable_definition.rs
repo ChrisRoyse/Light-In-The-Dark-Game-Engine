@@ -25,7 +25,6 @@ impl TriggerVariablePaletteKind {
             ),
         }
     }
-
 }
 
 pub fn add_default_trigger_variable(

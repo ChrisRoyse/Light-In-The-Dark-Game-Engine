@@ -1,7 +1,5 @@
 use egui::{RichText, Stroke};
-use litd_editor::contextual_help::{
-    ContextualHelpRequest, resolve_contextual_help,
-};
+use litd_editor::contextual_help::{ContextualHelpRequest, resolve_contextual_help};
 use litd_engine::EngineError;
 
 use super::*;
