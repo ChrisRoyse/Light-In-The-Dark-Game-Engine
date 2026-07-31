@@ -23,6 +23,7 @@ pub fn drawable_size(size: PhysicalSize<u32>) -> Option<PhysicalSize<u32>> {
     }
 }
 
+#[cfg(test)]
 pub fn editor_chrome_zoom_factor(size: PhysicalSize<u32>) -> Result<f32, EngineError> {
     editor_chrome_zoom_factor_with_text_scale(size, 1.0)
 }

@@ -26,9 +26,6 @@ impl TriggerVariablePaletteKind {
         }
     }
 
-    pub(super) fn default_value(self) -> &'static str {
-        self.metadata().2
-    }
 }
 
 pub fn add_default_trigger_variable(
