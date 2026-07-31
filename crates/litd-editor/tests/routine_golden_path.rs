@@ -13,7 +13,10 @@ use litd_editor::mcp_tools::{
 fn editor_mcp_surface_manifest_is_a_valid_golden_path() {
     let manifest =
         default_engine_calyx_mcp_surface_manifest().expect("default editor MCP manifest");
-    assert!(!manifest.tools.is_empty(), "editor MCP manifest has no tools");
+    assert!(
+        !manifest.tools.is_empty(),
+        "editor MCP manifest has no tools"
+    );
     validate_engine_calyx_mcp_surface_manifest(&manifest).expect("valid editor MCP manifest");
     build_engine_calyx_mcp_surface_report(&manifest).expect("editor MCP manifest report");
 }
