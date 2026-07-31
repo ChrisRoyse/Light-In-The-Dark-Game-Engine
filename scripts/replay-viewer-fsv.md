@@ -9,6 +9,23 @@ Do not close #83 from scripts or exit codes. Full State Verification requires
 Synapse binding to the exact live viewer HWND, saved bitmap inspection, and
 separate source-of-truth log/report readback.
 
+## Fast deterministic preflight
+
+Before the manual run, exercise the replay logic without building the full
+renderer-binary test harness:
+
+```powershell
+. .\scripts\agent-build-env.ps1
+cargo test -p litd-game --lib replay_viewer --locked `
+    --target-dir target\fsv\test-replay-viewer\cargo-target
+```
+
+This is supporting evidence only. The warm path runs the five deterministic
+replay tests in under five seconds on the canonical cache; retain that cache
+between runs. A cold test-profile build is intentionally not part of the
+routine edit gate. Do not substitute this preflight for the exact-HWND manual
+verification below.
+
 ## Evidence files
 
 Collect these files in one directory:
