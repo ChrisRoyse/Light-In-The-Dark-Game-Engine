@@ -10,7 +10,7 @@ use litd_editor::trigger_editor::{
 use super::{ERROR, EditorShellRuntime, GOOD, TEXT_DIM};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct TriggerProjectFileState {
+pub(crate) struct TriggerProjectFileState {
     pub(super) path_input: String,
     pub(super) opened_path: Option<PathBuf>,
     pub(super) dirty: bool,
