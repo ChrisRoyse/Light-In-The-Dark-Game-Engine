@@ -60,7 +60,7 @@ foreach ($pkg in $packages) {
         # cmd avoids PowerShell NativeCommandError on cargo stderr warnings.
         $featureArgs = ""
         $testTarget = if ($filter -eq "routine_golden_path") { "--test $filter" } else { "--lib -- $filter --test-threads=8" }
-        cmd /c "cargo test -p $pkg $testTarget $featureArgs --target-dir `"$resolvedTargetDir`""
+        cmd /c "cargo test -p $pkg $testTarget $featureArgs --locked --target-dir `"$resolvedTargetDir`""
         $code = $LASTEXITCODE
         $sw.Stop()
         $sec = [math]::Round($sw.Elapsed.TotalSeconds, 2)
