@@ -23,7 +23,10 @@ $ErrorActionPreference = "Continue"
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 Set-Location -LiteralPath $repoRoot
 $resolvedTargetDir = [System.IO.Path]::GetFullPath((Join-Path $repoRoot $TargetDir))
-if (-not $resolvedTargetDir.StartsWith($repoRoot + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)) {
+$repoTargetRoot = [System.IO.Path]::GetFullPath((Join-Path $repoRoot "target"))
+$insideRepo = $resolvedTargetDir.StartsWith($repoRoot + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)
+$isCanonicalTargetRoot = $resolvedTargetDir.Equals($repoTargetRoot, [System.StringComparison]::OrdinalIgnoreCase)
+if (-not $insideRepo -and -not $isCanonicalTargetRoot) {
     throw "ROUTINE_GATE_TARGET_OUTSIDE_REPO target=$resolvedTargetDir repo=$repoRoot"
 }
 New-Item -ItemType Directory -Force -Path $resolvedTargetDir | Out-Null
