@@ -1,4 +1,4 @@
-# Routine edit-cycle gate: litd-engine + litd-editor lib tests that must finish
+# Routine edit-cycle gate: lightweight production golden paths that must finish
 # in <=120s warm (goal: fast agent feedback). Heavy FSV examples stay on-demand.
 # Usage:
 #   pwsh -File scripts/test-routine-gate.ps1
@@ -43,12 +43,14 @@ $filters = @{
     )
     # Skip broad `asset_vault` filter: full-corpus fixtures require >=10700 records
     # (#1878 progressive rematerialization). Keep verify_cache + fail-loud edges.
-    "litd-editor" = @(
+    "litd-editor-mcp" = @(
         "routine_golden_path"
     )
 }
 
-$packages = if ($Package -eq "both") { @("litd-engine", "litd-editor") } else { @($Package) }
+$packages = if ($Package -eq "both") { @("litd-engine", "litd-editor-mcp") } else {
+    if ($Package -eq "litd-editor") { @("litd-editor-mcp") } else { @($Package) }
+}
 $swTotal = [System.Diagnostics.Stopwatch]::StartNew()
 
 foreach ($pkg in $packages) {
@@ -56,8 +58,9 @@ foreach ($pkg in $packages) {
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
         Write-Host "ROUTINE_GATE_START package=$pkg filter=$filter"
         # cmd avoids PowerShell NativeCommandError on cargo stderr warnings.
+        $featureArgs = if ($pkg -eq "litd-editor-mcp") { "--features calyx-surface" } else { "" }
         $testTarget = if ($filter -eq "routine_golden_path") { "--test $filter" } else { "--lib -- $filter --test-threads=8" }
-        cmd /c "cargo test -p $pkg $testTarget --target-dir `"$resolvedTargetDir`""
+        cmd /c "cargo test -p $pkg $testTarget $featureArgs --target-dir `"$resolvedTargetDir`""
         $code = $LASTEXITCODE
         $sw.Stop()
         $sec = [math]::Round($sw.Elapsed.TotalSeconds, 2)

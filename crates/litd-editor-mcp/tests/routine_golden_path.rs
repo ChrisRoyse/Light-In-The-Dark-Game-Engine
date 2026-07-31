@@ -1,10 +1,11 @@
-//! Minimal editor-library smoke test for the fast edit loop.
+//! Minimal MCP-surface smoke test for the fast edit loop.
 //!
-//! The exhaustive editor unit/FSV suites remain in their dedicated gates. This
-//! target verifies the public MCP surface manifest through the production API
-//! without compiling the editor's complete cfg(test) module graph.
+//! The editor crate re-exports this production surface through a compatibility
+//! wrapper. Testing the owning lightweight crate keeps the routine gate from
+//! compiling the complete editor UI graph; the editor wrapper remains covered
+//! by the dedicated editor unit/FSV gates.
 
-use litd_editor::mcp_tools::{
+use litd_editor_mcp::mcp_tools::{
     build_engine_calyx_mcp_surface_report, default_engine_calyx_mcp_surface_manifest,
     validate_engine_calyx_mcp_surface_manifest,
 };
