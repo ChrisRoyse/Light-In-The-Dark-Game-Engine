@@ -6,8 +6,9 @@
 //! the entire lib's cfg(test) module graph just to run one filtered test.
 
 use litd_engine::{
-    CampaignKvStore, EditorDegradeSettings, GameRuntime, SimConfig, TimeOfDayConfig,
-    TimeOfDayState, editor_min_spec::AdapterClass,
+    editor_min_spec::{AdapterClass, EditorDegradeSettings},
+    game_runtime::{CampaignKvStore, GameRuntime, TimeOfDayConfig, TimeOfDayState},
+    sim::SimConfig,
 };
 
 #[test]
