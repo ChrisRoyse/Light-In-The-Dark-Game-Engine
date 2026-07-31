@@ -14,9 +14,12 @@ use litd_engine::{
 };
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 
-use crate::{
+use litd_game::{
     replay_viewer::{ReplayViewer, ReplayViewerSnapshot},
     replay_viewer_input::ReplayViewerInput,
+};
+
+use crate::{
     runtime_audio::GameRuntimeAudio,
     runtime_host_module::{GameRuntimeModule, RuntimeCounters, runtime_host_error},
     runtime_renderer::GameRuntimeRenderer,

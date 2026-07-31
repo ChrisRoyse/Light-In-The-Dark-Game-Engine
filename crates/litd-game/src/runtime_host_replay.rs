@@ -1,4 +1,4 @@
-use crate::replay_viewer::{ReplayViewerConfig, ReplayViewerError};
+use litd_game::replay_viewer::{ReplayViewerConfig, ReplayViewerError};
 
 fn build_replay_viewer(
     package: &RuntimePackageReadback,

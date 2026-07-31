@@ -9,8 +9,6 @@ mod lan_lockstep;
 mod lan_protocol;
 mod lan_run;
 mod lan_transport;
-mod replay_viewer;
-mod replay_viewer_input;
 mod runtime_audio;
 mod runtime_host;
 mod runtime_host_module;
@@ -38,7 +36,7 @@ use litd_engine::{
     performance_quality::{GraphicsQualitySettings, GraphicsQualityTier},
 };
 
-use replay_viewer::{ReplaySpeed, ReplayViewerConfig, ReplayViewerSnapshot};
+use litd_game::replay_viewer::{ReplaySpeed, ReplayViewerConfig, ReplayViewerSnapshot};
 use runtime_host::{RuntimeHostConfig, RuntimeHostFinalReport, run_runtime_host};
 
 // #1532: install the shared counting allocator as the process global allocator so

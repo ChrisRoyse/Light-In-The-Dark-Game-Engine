@@ -11,14 +11,14 @@ pub struct RuntimeHostConfig {
     /// come from input. When set, the host queues the mask once and clears it so
     /// counters/order_log prove accepted or rejected casts (never silent).
     pub inject_ability_mask: Option<u8>,
-    pub replay: Option<crate::replay_viewer::ReplayViewerConfig>,
+    pub replay: Option<litd_game::replay_viewer::ReplayViewerConfig>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RuntimeHostFinalReport {
     pub final_state: RuntimeHostState,
     pub state_readback: Option<RuntimeHostStateReadback>,
-    pub replay: Option<crate::replay_viewer::ReplayViewerSnapshot>,
+    pub replay: Option<litd_game::replay_viewer::ReplayViewerSnapshot>,
 }
 
 pub fn run_runtime_host(

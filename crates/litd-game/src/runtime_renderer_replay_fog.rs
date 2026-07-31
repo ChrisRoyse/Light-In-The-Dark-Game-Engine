@@ -5,7 +5,7 @@ use litd_engine::{
 };
 
 use super::GameRuntimeRenderer;
-use crate::replay_viewer::ReplayViewerSnapshot;
+use litd_game::replay_viewer::ReplayViewerSnapshot;
 
 impl GameRuntimeRenderer {
     pub fn set_replay_presentation(
