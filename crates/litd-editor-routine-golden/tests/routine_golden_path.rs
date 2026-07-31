@@ -1,9 +1,8 @@
 //! Minimal MCP-surface smoke test for the fast edit loop.
 //!
-//! The editor crate re-exports this production surface through a compatibility
-//! wrapper. Testing the owning lightweight crate keeps the routine gate from
-//! compiling the complete editor UI graph; the editor wrapper remains covered
-//! by the dedicated editor unit/FSV gates.
+//! This package deliberately depends on the production MCP crate as a normal
+//! dependency, so its historical dev-dependencies are not compiled into the
+//! routine target.
 
 use litd_editor_mcp::mcp_tools::{
     build_engine_calyx_mcp_surface_report, default_engine_calyx_mcp_surface_manifest,

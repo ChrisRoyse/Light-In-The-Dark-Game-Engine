@@ -43,13 +43,13 @@ $filters = @{
     )
     # Skip broad `asset_vault` filter: full-corpus fixtures require >=10700 records
     # (#1878 progressive rematerialization). Keep verify_cache + fail-loud edges.
-    "litd-editor-mcp" = @(
+    "litd-editor-routine-golden" = @(
         "routine_golden_path"
     )
 }
 
-$packages = if ($Package -eq "both") { @("litd-engine", "litd-editor-mcp") } else {
-    if ($Package -eq "litd-editor") { @("litd-editor-mcp") } else { @($Package) }
+$packages = if ($Package -eq "both") { @("litd-engine", "litd-editor-routine-golden") } else {
+    if ($Package -eq "litd-editor") { @("litd-editor-routine-golden") } else { @($Package) }
 }
 $swTotal = [System.Diagnostics.Stopwatch]::StartNew()
 
@@ -58,7 +58,7 @@ foreach ($pkg in $packages) {
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
         Write-Host "ROUTINE_GATE_START package=$pkg filter=$filter"
         # cmd avoids PowerShell NativeCommandError on cargo stderr warnings.
-        $featureArgs = if ($pkg -eq "litd-editor-mcp") { "--features calyx-surface" } else { "" }
+        $featureArgs = ""
         $testTarget = if ($filter -eq "routine_golden_path") { "--test $filter" } else { "--lib -- $filter --test-threads=8" }
         cmd /c "cargo test -p $pkg $testTarget $featureArgs --target-dir `"$resolvedTargetDir`""
         $code = $LASTEXITCODE
