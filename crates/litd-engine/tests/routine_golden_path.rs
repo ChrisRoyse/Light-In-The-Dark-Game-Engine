@@ -25,11 +25,14 @@ fn deterministic_runtime_replays_the_golden_path() {
     )
     .expect("golden time-of-day config");
     let store = CampaignKvStore::new("routine-golden", 0).expect("golden campaign store");
-    let mut first = GameRuntime::<8, 16>::new(config, 42, time.clone(), store.clone())
-        .expect("first runtime");
+    let mut first =
+        GameRuntime::<8, 16>::new(config, 42, time.clone(), store.clone()).expect("first runtime");
     let mut second = GameRuntime::<8, 16>::new(config, 42, time, store).expect("second runtime");
 
-    assert_eq!(first.run_ticks(3).expect("first replay"), second.run_ticks(3).expect("second replay"));
+    assert_eq!(
+        first.run_ticks(3).expect("first replay"),
+        second.run_ticks(3).expect("second replay")
+    );
     assert_eq!(first.combined_state_hash(), second.combined_state_hash());
 }
 
