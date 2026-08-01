@@ -1,6 +1,9 @@
 #[path = "fixtures/issue962_advancement_fixture.rs"]
 mod issue962_advancement_fixture;
 
+#[path = "../src/rpg/class_specs_fixture_thief.rs"]
+mod issue1750_thief_class_spec;
+
 use std::fs;
 
 use issue962_advancement_fixture::{
@@ -14,8 +17,9 @@ use litd_engine::{
     fsv_artifacts::begin_issue_run,
     rpg::{
         AdvancementInput, AdvancementRules, advancement_content_records, apply_advancement_plan,
-        persist_advancement_readback, persist_and_lower_rpg_authored_content,
-        read_persisted_advancement_readback, validate_rpg_authored_content_records,
+        apply_class_spec_advancement_plan, persist_advancement_readback,
+        persist_and_lower_rpg_authored_content, read_persisted_advancement_readback,
+        validate_rpg_authored_content_records,
     },
 };
 use serde_json::{Value, json};
@@ -52,6 +56,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let input = happy_input();
     let rules = happy_rules();
     let happy = apply_advancement_plan(&input, &rules)?;
+    let class_spec = issue1750_thief_class_spec::thief_class_spec();
+    let mut class_input = input.clone();
+    class_input.class_id = class_spec.class_id.clone();
+    let class_boundary = apply_class_spec_advancement_plan(&class_input, &rules, &class_spec)
+        .expect_err("a cross-class ability must fail at the ClassSpec boundary");
     let records = advancement_content_records(&rules, &input.ability_catalog)?;
     let validation = validate_rpg_authored_content_records(&records)?;
     let vault_dir = run.artifact_dir("calyx-vault-advancement")?;
@@ -126,6 +135,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "character_state_bytes": reread_state.bytes,
             "character_state_sha256": reread_state.sha256,
             "character_state_readback_identical": reread_state.readback == happy,
+            "class_boundary_error_code": class_boundary.code(),
+            "class_boundary_rejected_cross_class_ability": class_boundary
+                .to_string()
+                .contains("not authored for class"),
             "error_code": "LITD-RPG-ADVANCEMENT-INVALID-CONFIG"
         },
         "happy_input_sha256": hash_json(&input)?,
@@ -165,6 +178,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     require_bool(
         &report["expected_actuals"]["character_state_readback_identical"],
+        true,
+    )?;
+    require_bool(
+        &report["expected_actuals"]["class_boundary_rejected_cross_class_ability"],
         true,
     )?;
     let readback = run.write_report(&report)?;
