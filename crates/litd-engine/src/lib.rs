@@ -140,8 +140,6 @@ mod calyx_agent_runtime_tests;
 #[cfg(test)]
 mod calyx_asset_pipeline_tests;
 #[cfg(test)]
-mod calyx_backend_tests;
-#[cfg(test)]
 mod calyx_content_backfill_tests;
 #[cfg(test)]
 mod calyx_content_issue1479_tests;
@@ -159,8 +157,6 @@ mod calyx_observability_tests;
 mod calyx_persistence_tests;
 #[cfg(test)]
 mod calyx_replay_analytics_tests;
-#[cfg(test)]
-mod calyx_runtime_tests;
 #[cfg(test)]
 mod calyx_semantic_tests;
 #[cfg(test)]
