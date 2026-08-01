@@ -34,12 +34,12 @@ New-Item -ItemType Directory -Force -Path $resolvedTargetDir | Out-Null
 # Fast cycles: force AI addon absent so ORT/panel materialisation is not required.
 $env:LITD_CALYX_AI_ADDON = "absent"
 
-# The engine gate uses one small integration target rather than filtering the
-# giant lib-test harness. Full-package suites and FSV examples stay on-demand
-# for issue close (#800).
+# The engine gate uses the production golden executable rather than filtering
+# the giant lib-test harness. Full-package suites and FSV examples stay
+# on-demand for issue close (#800).
 $filters = @{
-    "litd-engine" = @(
-        "routine_golden_path"
+    "litd-engine-routine-golden" = @(
+        "production_golden_path"
     )
     # Skip broad `asset_vault` filter: full-corpus fixtures require >=10700 records
     # (#1878 progressive rematerialization). Keep verify_cache + fail-loud edges.
@@ -48,9 +48,12 @@ $filters = @{
     )
 }
 
-$packages = if ($Package -eq "both") { @("litd-engine", "litd-editor-routine-golden") } else {
+$packages = if ($Package -eq "both") { @("litd-engine-routine-golden", "litd-editor-routine-golden") } else {
     if ($Package -eq "litd-editor") { @("litd-editor-routine-golden") } else { @($Package) }
 }
+$packages = @($packages | ForEach-Object {
+    if ($_ -eq "litd-engine") { "litd-engine-routine-golden" } else { $_ }
+})
 $swTotal = [System.Diagnostics.Stopwatch]::StartNew()
 
 foreach ($pkg in $packages) {
@@ -58,9 +61,12 @@ foreach ($pkg in $packages) {
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
         Write-Host "ROUTINE_GATE_START package=$pkg filter=$filter"
         # cmd avoids PowerShell NativeCommandError on cargo stderr warnings.
-        $featureArgs = ""
-        $testTarget = if ($filter -eq "routine_golden_path") { "--test $filter" } else { "--lib -- $filter --test-threads=8" }
-        cmd /c "cargo test -p $pkg $testTarget $featureArgs --locked --target-dir `"$resolvedTargetDir`""
+        if ($pkg -eq "litd-engine-routine-golden") {
+            cmd /c "cargo run -p $pkg --locked --target-dir `"$resolvedTargetDir`""
+        } else {
+            $testTarget = if ($filter -eq "routine_golden_path") { "--test $filter" } else { "--lib -- $filter --test-threads=8" }
+            cmd /c "cargo test -p $pkg $testTarget --locked --target-dir `"$resolvedTargetDir`""
+        }
         $code = $LASTEXITCODE
         $sw.Stop()
         $sec = [math]::Round($sw.Elapsed.TotalSeconds, 2)
