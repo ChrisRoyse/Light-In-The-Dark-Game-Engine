@@ -37,7 +37,7 @@ fn harvest_manifest(
             resource_key: "gold".to_string(),
             cell_x: 1,
             cell_z: 0,
-            amount_total: yield_per_trip,
+            amount_total: 100,
             yield_per_trip,
         })
         .lower()
