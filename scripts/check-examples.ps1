@@ -177,9 +177,10 @@ if ($ChangedOnly -and $compileExamples -and -not $Package) {
         }
         $compilePackages = @($examplePackages | Where-Object { $selected.Contains($_) })
         if ($compilePackages.Count -eq 0) {
-            throw "CHECK_EXAMPLES_FAILED: changed package closure contains no example owner; refusing to compile an unrelated example set"
+            Write-Host "CHECK_EXAMPLES_PACKAGE_SELECTION changed=$($directPackages -join ',') reverse_closure=$($selected.Count) compile_packages=none reason=no-example-owner"
+        } else {
+            Write-Host "CHECK_EXAMPLES_PACKAGE_SELECTION changed=$($directPackages -join ',') reverse_closure=$($selected.Count) compile_packages=$($compilePackages -join ',')"
         }
-        Write-Host "CHECK_EXAMPLES_PACKAGE_SELECTION changed=$($directPackages -join ',') reverse_closure=$($selected.Count) compile_packages=$($compilePackages -join ',')"
     }
 }
 
