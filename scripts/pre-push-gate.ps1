@@ -303,6 +303,25 @@ cargo run --locked -p litd-engine-routine-golden --target-dir $warmTarget
     Write-Host "PRE_PUSH_GATE_OK step=engine-golden"
 }
 
+function Invoke-EditorGoldenStep {
+    Write-Host "PRE_PUSH_GATE_START step=editor-golden command=cargo test --locked -p litd-editor-routine-golden --test routine_golden_path --target-dir $warmTarget"
+    Push-Location -LiteralPath $repoRoot
+    try {
+        & cargo test --locked -p litd-editor-routine-golden --test routine_golden_path --manifest-path $manifest --target-dir $warmTarget
+        $code = $LASTEXITCODE
+    } finally {
+        Pop-Location
+    }
+    if ($code -ne 0) {
+        Write-GateFailure -Step "editor-golden" -Fix @"
+cargo test --locked -p litd-editor-routine-golden --test routine_golden_path --target-dir $warmTarget
+(the production-profile editor golden path failed; inspect the test output above)
+"@
+        throw "PRE_PUSH_GATE_FAILED: step=editor-golden exit_code=$code"
+    }
+    Write-Host "PRE_PUSH_GATE_OK step=editor-golden"
+}
+
 function Invoke-TestGateStep {
     param([Parameter(Mandatory = $true)][string]$Package)
 
@@ -626,6 +645,7 @@ try {
     $exclusionReason = if ($FullTests) { "production-check-and-golden-executable" } else { "routine-production-golden-selection" }
     Write-Host "PRE_PUSH_GATE_TEST_EXCLUSIONS packages=$($testGateExcludedPackages -join ',') reason=$exclusionReason"
     $runEngineGolden = $true
+    $runEditorGolden = $false
     $runGameProduction = $true
     $lintPackages = @()
     $skipLintForRoutineGoldenTestOnly = $false
@@ -633,13 +653,16 @@ try {
         $runEngineGolden = @($changedPackageScope | Where-Object {
             $_ -in @("litd-engine", "litd-engine-routine-golden", "litd-hash")
         }).Count -gt 0
+        $runEditorGolden = @($changedPackageScope | Where-Object {
+            $_ -eq "litd-editor-routine-golden"
+        }).Count -gt 0
         $runGameProduction = @($changedPackageScope | Where-Object {
             $_ -in @("litd-game", "litd-engine", "litd-hash", "litd-engine-routine-golden")
         }).Count -gt 0
         # Targeted clippy is safe for a crate-local source change because cargo still compiles
         # that package's full dependency closure; examples/golden binaries exercise the feature
         # combinations separately. A routine-golden test-only package has no production lib/bin
-        # target and therefore deliberately falls back to the full lint matrix.
+        # target; its dedicated editor golden step below supplies the relevant executable check.
         $lintPackages = @($changedDirectPackages | Where-Object {
             $_ -ne "litd-editor-routine-golden"
         } | Sort-Object -Unique)
@@ -650,6 +673,7 @@ try {
                 $_ -notmatch '^crates/litd-editor-routine-golden/tests/'
             }).Count -eq 0
         Write-Host "PRE_PUSH_GATE_ENGINE_GOLDEN_SELECTION run=$runEngineGolden changed_scope=$($changedPackageScope -join ',')"
+        Write-Host "PRE_PUSH_GATE_EDITOR_GOLDEN_SELECTION run=$runEditorGolden changed_scope=$($changedPackageScope -join ',')"
         Write-Host "PRE_PUSH_GATE_GAME_PRODUCTION_SELECTION run=$runGameProduction changed_scope=$($changedPackageScope -join ',')"
         Write-Host "PRE_PUSH_GATE_TEST_PACKAGE_SELECTION affected=$($testGatePackages -join ',')"
         Write-Host "PRE_PUSH_GATE_LINT_PACKAGE_SELECTION packages=$($lintPackages -join ',') targeted=$([bool]($lintPackages.Count -gt 0))"
@@ -670,6 +694,11 @@ try {
         Invoke-EngineGoldenStep
     } else {
         Write-Host "PRE_PUSH_GATE_OK step=engine-golden selection=skipped-package-unaffected"
+    }
+    if ($runEditorGolden) {
+        Invoke-EditorGoldenStep
+    } else {
+        Write-Host "PRE_PUSH_GATE_OK step=editor-golden selection=skipped-package-unaffected"
     }
     Invoke-CheckExamplesStep
     foreach ($pkg in $testGatePackages) {
