@@ -22,6 +22,7 @@ path = "src/main.rs"
 
 [dependencies]
 litd-hash.workspace = true
+litd-game-cli.workspace = true
 litd-engine.workspace = true
 pollster.workspace = true
 serde.workspace = true

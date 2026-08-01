@@ -3484,6 +3484,7 @@ version = "0.0.1"
 dependencies = [
  "hound",
  "litd-engine",
+ "litd-game-cli",
  "litd-hash",
  "pollster",
  "serde",
@@ -3492,6 +3493,13 @@ dependencies = [
  "tracing",
  "wgpu",
  "winit",
+]
+
+[[package]]
+name = "litd-game-cli"
+version = "0.0.1"
+dependencies = [
+ "thiserror 2.0.18",
 ]
 
 [[package]]

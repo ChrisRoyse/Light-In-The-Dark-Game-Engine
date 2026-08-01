@@ -36,6 +36,7 @@ use litd_engine::{
     },
     performance_quality::{GraphicsQualitySettings, GraphicsQualityTier},
 };
+use litd_game_cli::{QualityTier, ReplaySpeed as CliReplaySpeed};
 
 use litd_game::replay_viewer::{ReplaySpeed, ReplayViewerConfig};
 use runtime_host::{RuntimeHostConfig, RuntimeHostFinalReport, run_runtime_host};
@@ -152,227 +153,35 @@ where
     I: IntoIterator<Item = S>,
     S: Into<String>,
 {
-    let mut args = args.into_iter().map(Into::into).peekable();
-    let mut package_path = None;
-    let mut readback_path = None;
-    let mut runtime_state_path = None;
-    let mut validate_only = false;
-    let mut max_frames = None;
-    let mut quality = None;
-    let mut gpu_validation = false;
-    let mut hidden_window = false;
-    let mut inject_ability_mask = None;
-    let mut replay_viewer_path = None;
-    let mut replay_speed = ReplaySpeed::Normal;
-    let mut replay_perspective = 0;
-    let mut replay_paused = false;
-    let mut replay_start_tick = None;
-    while let Some(arg) = args.next() {
-        match arg.as_str() {
-            "--package" => {
-                if package_path.is_some() {
-                    return invalid_cli("package", "package path was provided more than once");
-                }
-                let value = args
-                    .next()
-                    .ok_or_else(|| cli_error("package", "--package requires a path"))?;
-                package_path = Some(PathBuf::from(value));
-            }
-            "--readback" => {
-                if readback_path.is_some() {
-                    return invalid_cli("readback", "readback path was provided more than once");
-                }
-                let value = args
-                    .next()
-                    .ok_or_else(|| cli_error("readback", "--readback requires a path"))?;
-                readback_path = Some(PathBuf::from(value));
-            }
-            "--runtime-state" => {
-                if runtime_state_path.is_some() {
-                    return invalid_cli(
-                        "runtime_state",
-                        "runtime state path was provided more than once",
-                    );
-                }
-                let value = args
-                    .next()
-                    .ok_or_else(|| cli_error("runtime_state", "--runtime-state requires a path"))?;
-                runtime_state_path = Some(PathBuf::from(value));
-            }
-            "--validate-only" => {
-                if validate_only {
-                    return invalid_cli("validate_only", "--validate-only was provided twice");
-                }
-                validate_only = true;
-            }
-            "--gpu-validation" => {
-                if gpu_validation {
-                    return invalid_cli("gpu_validation", "--gpu-validation was provided twice");
-                }
-                gpu_validation = true;
-            }
-            "--hidden-window" => {
-                if hidden_window {
-                    return invalid_cli("hidden_window", "--hidden-window was provided twice");
-                }
-                hidden_window = true;
-            }
-            "--max-frames" => {
-                if max_frames.is_some() {
-                    return invalid_cli("max_frames", "--max-frames was provided more than once");
-                }
-                let value = args
-                    .next()
-                    .ok_or_else(|| cli_error("max_frames", "--max-frames requires a number"))?;
-                let parsed = value.parse::<u64>().map_err(|error| {
-                    cli_error(
-                        "max_frames",
-                        format!("--max-frames must be an integer: {error}"),
-                    )
-                })?;
-                if parsed == 0 {
-                    return invalid_cli("max_frames", "--max-frames must be greater than zero");
-                }
-                max_frames = Some(parsed);
-            }
-            "--quality" => {
-                if quality.is_some() {
-                    return invalid_cli("quality", "--quality was provided more than once");
-                }
-                let value = args
-                    .next()
-                    .ok_or_else(|| cli_error("quality", "--quality requires a tier"))?;
-                quality = Some(parse_quality_tier(&value)?.settings());
-            }
-            "--inject-ability-mask" => {
-                if inject_ability_mask.is_some() {
-                    return invalid_cli(
-                        "inject_ability_mask",
-                        "--inject-ability-mask was provided more than once",
-                    );
-                }
-                let value = args.next().ok_or_else(|| {
-                    cli_error(
-                        "inject_ability_mask",
-                        "--inject-ability-mask requires an integer 1..=15",
-                    )
-                })?;
-                let parsed = value.parse::<u8>().map_err(|error| {
-                    cli_error(
-                        "inject_ability_mask",
-                        format!("--inject-ability-mask must be an integer: {error}"),
-                    )
-                })?;
-                if parsed == 0 || parsed > 15 {
-                    return invalid_cli(
-                        "inject_ability_mask",
-                        "--inject-ability-mask must be 1..=15 (QWER bits 0..=3)",
-                    );
-                }
-                inject_ability_mask = Some(parsed);
-            }
-            "--replay-viewer" => {
-                let value = args.next().ok_or_else(|| {
-                    cli_error("replay_viewer", "--replay-viewer requires a replay path")
-                })?;
-                replay_viewer_path = Some(PathBuf::from(value));
-            }
-            "--replay-speed" => {
-                let value = args
-                    .next()
-                    .ok_or_else(|| cli_error("replay_speed", "--replay-speed requires a value"))?;
-                replay_speed = value
-                    .parse::<ReplaySpeed>()
-                    .map_err(|error| cli_error("replay_speed", error.to_string()))?;
-            }
-            "--replay-perspective" => {
-                let value = args.next().ok_or_else(|| {
-                    cli_error(
-                        "replay_perspective",
-                        "--replay-perspective requires a player id",
-                    )
-                })?;
-                replay_perspective = value.parse::<u32>().map_err(|error| {
-                    cli_error(
-                        "replay_perspective",
-                        format!("player id must be a u32: {error}"),
-                    )
-                })?;
-            }
-            "--replay-paused" => replay_paused = true,
-            "--replay-start-tick" => {
-                if replay_start_tick.is_some() {
-                    return invalid_cli(
-                        "replay_start_tick",
-                        "--replay-start-tick was provided more than once",
-                    );
-                }
-                let value = args.next().ok_or_else(|| {
-                    cli_error("replay_start_tick", "--replay-start-tick requires a number")
-                })?;
-                replay_start_tick = Some(value.parse::<u64>().map_err(|error| {
-                    cli_error(
-                        "replay_start_tick",
-                        format!("--replay-start-tick must be an integer: {error}"),
-                    )
-                })?);
-            }
-            "--help" | "-h" => {
-                return invalid_cli("help", usage());
-            }
-            other => {
-                return invalid_cli("argument", format!("unknown argument {other}; {}", usage()));
-            }
-        }
-    }
-    let package_path = package_path
-        .ok_or_else(|| cli_error("package", format!("missing --package; {}", usage())))?;
-    if replay_viewer_path.is_none()
-        && (replay_speed != ReplaySpeed::Normal
-            || replay_perspective != 0
-            || replay_paused
-            || replay_start_tick.is_some())
-    {
-        return invalid_cli(
-            "replay_viewer",
-            "replay controls require --replay-viewer <save.ron>",
-        );
-    }
-    if replay_viewer_path.is_some() && inject_ability_mask.is_some() {
-        return invalid_cli(
-            "inject_ability_mask",
-            "simulation ability injection is forbidden in replay-viewer mode",
-        );
-    }
+    let parsed = litd_game_cli::parse_args(args)
+        .map_err(|error| cli_error(error.field(), error.reason()))?;
     Ok(CliArgs {
-        package_path,
-        readback_path,
-        runtime_state_path,
-        validate_only,
-        max_frames,
-        quality,
-        gpu_validation,
-        hidden_window,
-        inject_ability_mask,
-        replay_viewer_path,
-        replay_speed,
-        replay_perspective,
-        replay_paused,
-        replay_start_tick,
+        package_path: parsed.package_path,
+        readback_path: parsed.readback_path,
+        runtime_state_path: parsed.runtime_state_path,
+        validate_only: parsed.validate_only,
+        max_frames: parsed.max_frames,
+        quality: parsed.quality.map(|tier| match tier {
+            QualityTier::Low => GraphicsQualityTier::Low.settings(),
+            QualityTier::Medium => GraphicsQualityTier::Medium.settings(),
+            QualityTier::High => GraphicsQualityTier::High.settings(),
+            QualityTier::Ultra => GraphicsQualityTier::Ultra.settings(),
+        }),
+        gpu_validation: parsed.gpu_validation,
+        hidden_window: parsed.hidden_window,
+        inject_ability_mask: parsed.inject_ability_mask,
+        replay_viewer_path: parsed.replay_viewer_path,
+        replay_speed: match parsed.replay_speed {
+            CliReplaySpeed::Half => ReplaySpeed::Half,
+            CliReplaySpeed::Normal => ReplaySpeed::Normal,
+            CliReplaySpeed::Double => ReplaySpeed::Double,
+            CliReplaySpeed::Quad => ReplaySpeed::Quad,
+            CliReplaySpeed::Octuple => ReplaySpeed::Octuple,
+        },
+        replay_perspective: parsed.replay_perspective,
+        replay_paused: parsed.replay_paused,
+        replay_start_tick: parsed.replay_start_tick,
     })
-}
-
-fn parse_quality_tier(value: &str) -> Result<GraphicsQualityTier, EngineError> {
-    match value {
-        "low" => Ok(GraphicsQualityTier::Low),
-        "medium" => Ok(GraphicsQualityTier::Medium),
-        "high" => Ok(GraphicsQualityTier::High),
-        "ultra" => Ok(GraphicsQualityTier::Ultra),
-        other => invalid_cli(
-            "quality",
-            format!("unknown quality tier {other}; expected low, medium, high, or ultra"),
-        ),
-    }
 }
 
 fn write_report_with_readback(
@@ -486,7 +295,3 @@ fn print_runtime_report(report: &RuntimeHostFinalReport) {
         runtime_report::print_replay_report(snapshot);
     }
 }
-
-#[cfg(test)]
-#[path = "main_cli_tests.rs"]
-mod tests;
