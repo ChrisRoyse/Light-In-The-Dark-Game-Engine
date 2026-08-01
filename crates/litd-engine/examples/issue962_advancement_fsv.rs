@@ -19,7 +19,7 @@ use litd_engine::{
         AdvancementInput, AdvancementRules, advancement_content_records, apply_advancement_plan,
         apply_class_spec_advancement_plan, persist_advancement_readback,
         persist_and_lower_rpg_authored_content, read_persisted_advancement_readback,
-        validate_rpg_authored_content_records,
+        validate_class_race_access, validate_rpg_authored_content_records,
     },
 };
 use serde_json::{Value, json};
@@ -57,6 +57,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let rules = happy_rules();
     let happy = apply_advancement_plan(&input, &rules)?;
     let class_spec = issue1750_thief_class_spec::thief_class_spec();
+    validate_class_race_access(&class_spec, &issue1750_thief_class_spec::known_races())?;
     let mut class_input = input.clone();
     class_input.class_id = class_spec.class_id.clone();
     let class_boundary = apply_class_spec_advancement_plan(&class_input, &rules, &class_spec)
