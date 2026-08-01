@@ -463,8 +463,15 @@ try {
     $changedPackageSelection = @()
     $useChangedPackageSelection = $false
     if ($ChangedOnly -and -not $FullTests -and $changeSet.CompileRelevant) {
-        $changedPackageSelection = @(Get-ChangedPackageSelection -ChangeSet $changeSet)
-        $useChangedPackageSelection = $true
+        $hasFullWorkspaceInput = @($changeSet.Paths | Where-Object {
+            $_ -match '^(Calyx/|Cargo\.toml$|Cargo\.lock$)'
+        }).Count -gt 0
+        if ($hasFullWorkspaceInput) {
+            Write-Host "PRE_PUSH_GATE_PACKAGE_SELECTION mode=full-workspace reason=root-manifest-lock-or-Calyx-input"
+        } else {
+            $changedPackageSelection = @(Get-ChangedPackageSelection -ChangeSet $changeSet)
+            $useChangedPackageSelection = $true
+        }
     }
 
     # #1895: litd-engine's production golden executable is run separately without its monolithic
