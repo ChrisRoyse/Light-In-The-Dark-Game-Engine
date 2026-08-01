@@ -6,7 +6,7 @@
 //! on `EngineError`, called from `diagnostics.rs::EngineError::report`; the machine-readable
 //! codes live in `diagnostics_codes.rs`.
 
-use crate::EngineError;
+use crate::{EngineError, error::RenderingError};
 
 impl EngineError {
     pub fn remediation(&self) -> &'static str {
@@ -266,19 +266,19 @@ impl EngineError {
             Self::AgentModelTieringInvalidConfig { .. } => {
                 "Fix the local agent model registry, role mapping, context budget, concurrency, warm-pool reservation, or VRAM budget before selecting an agent model."
             }
-            Self::PbrMaterialInvalidFactor { .. } => {
+            Self::Rendering(RenderingError::PbrMaterialInvalidFactor { .. }) => {
                 "Clamp authoring UI controls to the valid PBR range before submitting material data."
             }
-            Self::PbrInvalidVector { .. } => {
+            Self::Rendering(RenderingError::PbrInvalidVector { .. }) => {
                 "Normalize non-zero lighting vectors before evaluating or uploading PBR shading data."
             }
-            Self::ClusteredLightingInvalidConfig { .. } => {
+            Self::Rendering(RenderingError::ClusteredLightingInvalidConfig { .. }) => {
                 "Use positive cluster dimensions, finite view bounds, valid light radii, and normalized non-zero light directions."
             }
-            Self::ClusteredLightingClusterOverflow { .. } => {
+            Self::Rendering(RenderingError::ClusteredLightingClusterOverflow { .. }) => {
                 "Increase max_lights_per_cluster, reduce overlapping dynamic lights, or split the view into more clusters."
             }
-            Self::ClusteredLightingGpuReadbackMismatch { .. } => {
+            Self::Rendering(RenderingError::ClusteredLightingGpuReadbackMismatch { .. }) => {
                 "Stop using the frame, inspect the persisted GPU readback buffers and compare them to the CPU clustered-light plan."
             }
             Self::ShadowInvalidConfig { .. } => {
@@ -302,19 +302,19 @@ impl EngineError {
             Self::BatchingDrawLimitExceeded { .. } => {
                 "Reduce material/mesh fragmentation, raise the draw batch budget, or merge compatible renderer batches."
             }
-            Self::ShaderInvalidConfig { .. } => {
+            Self::Rendering(RenderingError::ShaderInvalidConfig { .. }) => {
                 "Provide non-empty WGSL source, valid entry points, bounded variant axes, and readable shader file paths."
             }
-            Self::ShaderBindingValidationFailed { .. } => {
+            Self::Rendering(RenderingError::ShaderBindingValidationFailed { .. }) => {
                 "Keep WGSL @group/@binding declarations, resource kinds, and pipeline layout declarations in lockstep."
             }
-            Self::StylizedShaderInvalidConfig { .. } => {
+            Self::Rendering(RenderingError::StylizedShaderInvalidConfig { .. }) => {
                 "Use known stylized presets, complete tweak parameters, finite values, and values inside each preset range."
             }
-            Self::MaterialCatalogInvalidConfig { .. } => {
+            Self::Rendering(RenderingError::MaterialCatalogInvalidConfig { .. }) => {
                 "Submit unique catalog record ids, valid shader variant metadata, finite material parameters, and unique texture slots before building reuse groups."
             }
-            Self::CameraInvalidConfig { .. } => {
+            Self::Rendering(RenderingError::CameraInvalidConfig { .. }) => {
                 "Use finite camera values, non-zero viewport dimensions, valid clipping planes, and ordered world/cinematic bounds."
             }
             Self::UiRenderInvalidConfig { .. } => {

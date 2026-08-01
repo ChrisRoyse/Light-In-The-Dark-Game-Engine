@@ -98,14 +98,14 @@ pub fn select_draw_path(
             );
             Ok(selection)
         }
-        DrawPathMode::GpuIndirect => Err(EngineError::Rendering(litd_engine::error::RenderingError::BatchingInvalidConfig {
+        DrawPathMode::GpuIndirect => Err(EngineError::BatchingInvalidConfig {
             field: "render.gpu_driven.draw_path".to_string(),
             reason:
                 "GpuIndirect requested but the adapter lacks DownlevelFlags::INDIRECT_EXECUTION; \
                 set the draw path to CpuFallback explicitly (quality scale / hardware policy) \
                 rather than relying on a silent fallback"
                     .to_string(),
-        })),
+        }),
     }
 }
 
@@ -264,10 +264,10 @@ impl CompactionResult {
 }
 
 pub(crate) fn invalid(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
-    EngineError::Rendering(litd_engine::error::RenderingError::BatchingInvalidConfig {
+    EngineError::BatchingInvalidConfig {
         field: field.into(),
         reason: reason.into(),
-    })
+    }
 }
 
 #[cfg(test)]

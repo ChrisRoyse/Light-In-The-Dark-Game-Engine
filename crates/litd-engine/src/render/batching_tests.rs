@@ -19,12 +19,10 @@ fn draw_limit_fails_loud() {
         ..BatchingSettings::default()
     };
     match fixture_plan(settings) {
-        Err(EngineError::Rendering(
-            litd_engine::error::RenderingError::BatchingDrawLimitExceeded {
-                draw_count,
-                max_draws,
-            },
-        )) => {
+        Err(EngineError::BatchingDrawLimitExceeded {
+            draw_count,
+            max_draws,
+        }) => {
             assert_eq!(draw_count, 2);
             assert_eq!(max_draws, 1);
         }
@@ -35,9 +33,7 @@ fn draw_limit_fails_loud() {
 #[test]
 fn invalid_screen_rect_fails_loud() {
     match ScreenRect::new(Vec2::new(0.8, 0.2), Vec2::new(0.4, 0.9)) {
-        Err(EngineError::Rendering(
-            litd_engine::error::RenderingError::BatchingInvalidConfig { field, .. },
-        )) => {
+        Err(EngineError::BatchingInvalidConfig { field, .. }) => {
             assert_eq!(field, "screen_rect");
         }
         other => panic!("expected BatchingInvalidConfig, got {other:?}"),

@@ -342,12 +342,10 @@ pub fn build_batch_plan(
     }
 
     if batches.len() > settings.max_draw_batches {
-        return Err(EngineError::Rendering(
-            litd_engine::error::RenderingError::BatchingDrawLimitExceeded {
-                draw_count: batches.len(),
-                max_draws: settings.max_draw_batches,
-            },
-        ));
+        return Err(EngineError::BatchingDrawLimitExceeded {
+            draw_count: batches.len(),
+            max_draws: settings.max_draw_batches,
+        });
     }
 
     let mut draw_batches = Vec::with_capacity(batches.len());
@@ -400,10 +398,10 @@ fn invalid_batching<T>(
 }
 
 fn invalid_batching_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
-    EngineError::Rendering(litd_engine::error::RenderingError::BatchingInvalidConfig {
+    EngineError::BatchingInvalidConfig {
         field: field.into(),
         reason: reason.into(),
-    })
+    }
 }
 
 #[cfg(test)]

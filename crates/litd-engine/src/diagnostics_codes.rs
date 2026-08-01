@@ -5,7 +5,7 @@
 //! tests and tooling match on them, so a code may be added but never silently renamed.
 //! The human-facing fix-it text lives in `diagnostics_remediation.rs`.
 
-use crate::EngineError;
+use crate::{EngineError, error::RenderingError};
 
 impl EngineError {
     pub fn code(&self) -> &'static str {
@@ -101,15 +101,19 @@ impl EngineError {
             Self::AgentModelTieringInvalidConfig { .. } => {
                 "LITD-AI-AGENT-MODEL-TIERING-INVALID-CONFIG"
             }
-            Self::PbrMaterialInvalidFactor { .. } => "LITD-RENDER-PBR-INVALID-FACTOR",
-            Self::PbrInvalidVector { .. } => "LITD-RENDER-PBR-INVALID-VECTOR",
-            Self::ClusteredLightingInvalidConfig { .. } => {
+            Self::Rendering(RenderingError::PbrMaterialInvalidFactor { .. }) => {
+                "LITD-RENDER-PBR-INVALID-FACTOR"
+            }
+            Self::Rendering(RenderingError::PbrInvalidVector { .. }) => {
+                "LITD-RENDER-PBR-INVALID-VECTOR"
+            }
+            Self::Rendering(RenderingError::ClusteredLightingInvalidConfig { .. }) => {
                 "LITD-RENDER-CLUSTERED-LIGHTING-INVALID-CONFIG"
             }
-            Self::ClusteredLightingClusterOverflow { .. } => {
+            Self::Rendering(RenderingError::ClusteredLightingClusterOverflow { .. }) => {
                 "LITD-RENDER-CLUSTERED-LIGHTING-OVERFLOW"
             }
-            Self::ClusteredLightingGpuReadbackMismatch { .. } => {
+            Self::Rendering(RenderingError::ClusteredLightingGpuReadbackMismatch { .. }) => {
                 "LITD-RENDER-CLUSTERED-LIGHTING-GPU-READBACK-MISMATCH"
             }
             Self::ShadowInvalidConfig { .. } => "LITD-RENDER-SHADOW-INVALID-CONFIG",
@@ -119,15 +123,21 @@ impl EngineError {
             Self::UpscaleInvalidConfig { .. } => "LITD-RENDER-UPSCALE-INVALID-CONFIG",
             Self::BatchingInvalidConfig { .. } => "LITD-RENDER-BATCHING-INVALID-CONFIG",
             Self::BatchingDrawLimitExceeded { .. } => "LITD-RENDER-BATCHING-DRAW-LIMIT",
-            Self::ShaderInvalidConfig { .. } => "LITD-RENDER-SHADER-INVALID-CONFIG",
-            Self::ShaderBindingValidationFailed { .. } => "LITD-RENDER-SHADER-BINDING-VALIDATION",
-            Self::StylizedShaderInvalidConfig { .. } => {
+            Self::Rendering(RenderingError::ShaderInvalidConfig { .. }) => {
+                "LITD-RENDER-SHADER-INVALID-CONFIG"
+            }
+            Self::Rendering(RenderingError::ShaderBindingValidationFailed { .. }) => {
+                "LITD-RENDER-SHADER-BINDING-VALIDATION"
+            }
+            Self::Rendering(RenderingError::StylizedShaderInvalidConfig { .. }) => {
                 "LITD-RENDER-STYLIZED-SHADER-INVALID-CONFIG"
             }
-            Self::MaterialCatalogInvalidConfig { .. } => {
+            Self::Rendering(RenderingError::MaterialCatalogInvalidConfig { .. }) => {
                 "LITD-RENDER-MATERIAL-CATALOG-INVALID-CONFIG"
             }
-            Self::CameraInvalidConfig { .. } => "LITD-RENDER-CAMERA-INVALID-CONFIG",
+            Self::Rendering(RenderingError::CameraInvalidConfig { .. }) => {
+                "LITD-RENDER-CAMERA-INVALID-CONFIG"
+            }
             Self::UiRenderInvalidConfig { .. } => "LITD-RENDER-UI-INVALID-CONFIG",
             Self::UiRenderPersistenceFailed { .. } => "LITD-RENDER-UI-PERSISTENCE-FAILED",
             Self::UiRenderReadbackMismatch { .. } => "LITD-RENDER-UI-READBACK-MISMATCH",

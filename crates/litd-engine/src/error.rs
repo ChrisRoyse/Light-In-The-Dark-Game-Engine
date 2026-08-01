@@ -3,6 +3,7 @@
 
 use thiserror::Error;
 
+#[path = "rendering_error.rs"]
 pub mod rendering_error;
 pub use rendering_error::RenderingError;
 

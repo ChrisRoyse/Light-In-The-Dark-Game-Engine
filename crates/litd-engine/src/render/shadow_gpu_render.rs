@@ -387,8 +387,8 @@ fn invalid_shadow_gpu<T>(
 }
 
 pub(super) fn shadow_gpu_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
-    EngineError::Rendering(litd_engine::error::RenderingError::ShadowInvalidConfig {
+    EngineError::ShadowInvalidConfig {
         field: field.into(),
         reason: reason.into(),
-    })
+    }
 }
