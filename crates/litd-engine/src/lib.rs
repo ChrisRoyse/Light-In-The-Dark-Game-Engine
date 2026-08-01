@@ -113,7 +113,9 @@ pub mod wasm_script;
 mod wasm_script_runtime;
 #[cfg(feature = "wasm-script")]
 mod wasm_script_validation;
+#[cfg(feature = "full")]
 pub mod world_destructibles;
+#[cfg(feature = "full")]
 pub mod world_destructibles_sim;
 
 pub mod fsv_artifacts;

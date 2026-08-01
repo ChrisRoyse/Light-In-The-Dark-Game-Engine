@@ -24,6 +24,7 @@ pub mod dialogs;
 pub mod floating_text;
 pub mod presentation;
 pub mod quests;
+#[cfg(feature = "full")]
 pub mod quests_authoring;
 pub mod timers;
 
