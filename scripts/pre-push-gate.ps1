@@ -237,9 +237,14 @@ function Get-ChangedPackageSelection {
     }
     while ($queue.Count -gt 0) {
         $dependency = $queue.Dequeue()
-        foreach ($dependent in @($reverse[$dependency])) {
-            if ($selected.Add($dependent)) {
-                $queue.Enqueue($dependent)
+        # A package with no workspace reverse dependents is a normal leaf. PowerShell iterates
+        # a missing hashtable value as one `$null` item; without this guard that null was added
+        # to the package selector and emitted a bare `--package`, aborting the gate (#1895).
+        if ($reverse.ContainsKey($dependency)) {
+            foreach ($dependent in @($reverse[$dependency])) {
+                if ($selected.Add($dependent)) {
+                    $queue.Enqueue($dependent)
+                }
             }
         }
     }
