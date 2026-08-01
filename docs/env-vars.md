@@ -42,6 +42,7 @@ Conventions:
 | `LITD_EDITOR_SHELL_STATE` | `litd-editor/src/main_editor_persistence.rs` | Path to the editor shell-state store. | built-in default |
 | `LITD_EDITOR_PREFERENCES` | `litd-editor/src/editor_preferences.rs` | Path to the editor preferences store. | built-in default |
 | `LITD_EDITOR_AUTOSAVE_ASTER` | `litd-editor/src/editor_preferences.rs` | Path to the autosave Aster store. | built-in default |
+| `LITD_EDITOR_MIN_SPEC_ASTER` | `litd-editor/src/editor_min_spec_store.rs` | Path to the Aster vault that persists editor min-spec/degrade settings. | built-in min-spec vault path |
 
 ## Editor world / asset state paths
 
@@ -98,6 +99,13 @@ when unset — there is deliberately no fallback.
 | `LITD_CALYX_AI_ADDON` | `litd-engine/src/calyx_ai_addon_gate.rs` | Controls heavy embedder/encoder/ORT content measurement for editor/dev cycles (#1790/#1792). `auto` (default): try CPU-explicit panel, unmaterialized vault → pending (#1791/#1890). `0`/`off`/`absent`: force addon-absent pending panel (fast cycles, no ORT). `1`/`on`/`require`: fail loud with `LITD_CALYX_AI_ADDON_REQUIRED_UNAVAILABLE` if panel/CURRENT/lenses unavailable (no silent pending). | `auto` |
 | `ORT_DYLIB_PATH` | Calyx (ORT `load-dynamic`) | Absolute path to a compatible ONNX Runtime dynamic library. **Required** to load the CPU-explicit lens the editor test gate needs (#1493). | none — fails loud (`CALYX_LENS_UNREACHABLE`) if the lens is loaded without it |
 | `CALYX_ORT_CAPI` | Calyx | Directory of the ONNX Runtime C API (alternative to `ORT_DYLIB_PATH`). | none |
+| `LITD_CALYX_MCP_BIN` | `litd-editor-mcp/src/calyx_sidecar_types.rs` | Explicit path to the installed `calyx-mcp.exe` child-process addon used by the optional sidecar transport. A configured path must name an existing file; missing configuration or a missing file fails with a typed sidecar error. | unset — sidecar resolution fails loud (`LITD-CALYX-SIDECAR-BINARY-UNSET`) |
+
+## GPU adapter selection
+
+| Variable | Read by | Effect | Unset default |
+|---|---|---|---|
+| `LITD_GPU_ADAPTER` | `litd-engine/src/gpu_adapter.rs` | Selects adapter ranking: `auto`/`discrete` prefers discrete, `integrated` prefers integrated, and `force-integrated` requires an integrated adapter. Unknown or empty values fail loud. | `discrete-preferred` |
 
 > Kept in sync with source. To verify any row: `grep -rn "\"<VAR>\"" crates/*/src`.
 > ORT setup is also covered in `AGENTS.md` (#1493).
