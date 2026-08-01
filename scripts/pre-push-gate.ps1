@@ -10,7 +10,7 @@
     where correctness must be PROVEN, so this gate runs on pre-push and fails loud with the
     exact remediation command:
 
-      1. cargo check --workspace --all-targets   (the compile -FormatOnly deliberately skips)
+      1. cargo check --workspace --lib --bins   (the compile -FormatOnly deliberately skips)
       2. the test gate (scripts/test-gameeditor.ps1) for every workspace package
       3. scripts/check-examples.ps1               (the ~230 FSV example binaries; cf. #1527)
       4. scripts/lint.ps1 -Deny                   (clippy -D warnings + cargo-deny; #1545)
@@ -96,14 +96,16 @@ function Write-GateFailure {
 }
 
 function Invoke-CargoCheckStep {
-    Write-Host "PRE_PUSH_GATE_START step=cargo-check command=cargo check --workspace --all-targets --exclude litd-game --exclude litd-engine --exclude litd-engine-routine-golden --target-dir $warmTarget"
+    Write-Host "PRE_PUSH_GATE_START step=cargo-check command=cargo check --workspace --lib --bins --exclude litd-game --exclude litd-engine --exclude litd-engine-routine-golden --target-dir $warmTarget"
     Push-Location -LiteralPath $repoRoot
     try {
         # #1895: litd-game and litd-engine test targets rebuild the full replay/engine graph
         # while adding no routine coverage beyond the explicit production checks below. The
         # routine golden package is also checked by its explicit cargo run. Keep the remaining
         # workspace targets here, then compile the real production targets separately.
-        & cargo check --workspace --all-targets --exclude litd-game --exclude litd-engine --exclude litd-engine-routine-golden --manifest-path $manifest --target-dir $warmTarget
+        # Production-only selection avoids compiling test and example targets here. Those
+        # targets have separate explicit gates below, so this check must not duplicate them.
+        & cargo check --workspace --lib --bins --exclude litd-game --exclude litd-engine --exclude litd-engine-routine-golden --manifest-path $manifest --target-dir $warmTarget
         $workspaceCode = $LASTEXITCODE
         if ($workspaceCode -eq 0) {
             Write-Host "PRE_PUSH_GATE_START step=cargo-check-litd-game-production command=cargo check -p litd-game --bin litd-game --target-dir $warmTarget"
@@ -117,7 +119,7 @@ function Invoke-CargoCheckStep {
     }
     if ($workspaceCode -ne 0) {
         Write-GateFailure -Step "cargo-check-workspace" -Fix @"
-cargo check --workspace --all-targets --exclude litd-game --exclude litd-engine --exclude litd-engine-routine-golden
+cargo check --workspace --lib --bins --exclude litd-game --exclude litd-engine --exclude litd-engine-routine-golden
 (cargo named the failing crate/file above with exit_code=$workspaceCode)
 "@
         throw "PRE_PUSH_GATE_FAILED: step=cargo-check-workspace exit_code=$workspaceCode"
