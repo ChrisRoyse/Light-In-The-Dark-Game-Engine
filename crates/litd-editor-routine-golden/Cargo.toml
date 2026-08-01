@@ -7,5 +7,4 @@ publish = false
 description = "Lightweight production MCP golden-path target for the editor feedback loop."
 
 [dependencies]
-litd-editor-mcp = { path = "../litd-editor-mcp", features = ["calyx-surface"] }
-
+litd-editor-mcp = { path = "../litd-editor-mcp" }
