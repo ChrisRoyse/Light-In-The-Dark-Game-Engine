@@ -27,7 +27,12 @@ fn run_issue805_golden() -> Result<String, Box<dyn Error>> {
     };
     let document_fingerprint = "issue805-document";
     let play_build_fingerprint = "issue805-play-build";
-    let assets: Vec<serde_json::Value> = Vec::new();
+    let assets = vec![json!({
+        "product_id": "litd.asset.issue805.golden",
+        "source_relative_path": "assets/issue805/golden.bin",
+        "source_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "source_bytes": 1,
+    })];
     let manifest_fingerprint = compute_runtime_manifest_fingerprint(
         share_id,
         "litd-engine-routine-golden",
@@ -49,7 +54,7 @@ fn run_issue805_golden() -> Result<String, Box<dyn Error>> {
         "document": {"schema": "litd.lowered_document.v1", "document_id": "issue805"},
         "document_fingerprint": document_fingerprint,
         "play_build_fingerprint": play_build_fingerprint,
-        "asset_count": 0,
+        "asset_count": 1,
         "assets": assets,
         "manifest_fingerprint": manifest_fingerprint,
     });
