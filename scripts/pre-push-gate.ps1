@@ -108,7 +108,8 @@ function Write-GateFailure {
 function Invoke-CargoCheckStep {
     param(
         [string[]]$PackageSelection,
-        [switch]$UsePackageSelection
+        [switch]$UsePackageSelection,
+        [bool]$RunGameProduction = $true
     )
 
     Push-Location -LiteralPath $repoRoot
@@ -136,10 +137,13 @@ function Invoke-CargoCheckStep {
             & cargo @cargoArgs
             $workspaceCode = $LASTEXITCODE
         }
-        if ($workspaceCode -eq 0) {
+        if ($workspaceCode -eq 0 -and $RunGameProduction) {
             Write-Host "PRE_PUSH_GATE_START step=cargo-check-litd-game-production command=cargo check -p litd-game --bin litd-game --target-dir $warmTarget"
             & cargo check -p litd-game --bin litd-game --manifest-path $manifest --target-dir $warmTarget
             $productionCode = $LASTEXITCODE
+        } elseif ($workspaceCode -eq 0) {
+            Write-Host "PRE_PUSH_GATE_START step=cargo-check-litd-game-production command=skipped-package-unaffected"
+            $productionCode = 0
         } else {
             $productionCode = 0
         }
@@ -161,7 +165,11 @@ cargo check -p litd-game --bin litd-game
         throw "PRE_PUSH_GATE_FAILED: step=cargo-check-litd-game-production exit_code=$productionCode"
     }
     Write-Host "PRE_PUSH_GATE_OK step=cargo-check-workspace"
-    Write-Host "PRE_PUSH_GATE_OK step=cargo-check-litd-game-production"
+    if ($RunGameProduction) {
+        Write-Host "PRE_PUSH_GATE_OK step=cargo-check-litd-game-production"
+    } else {
+        Write-Host "PRE_PUSH_GATE_OK step=cargo-check-litd-game-production selection=skipped-package-unaffected"
+    }
 }
 
 function Get-ChangedPackageSelection {
@@ -521,11 +529,16 @@ try {
     $exclusionReason = if ($FullTests) { "production-check-and-golden-executable" } else { "routine-production-golden-selection" }
     Write-Host "PRE_PUSH_GATE_TEST_EXCLUSIONS packages=$($testGateExcludedPackages -join ',') reason=$exclusionReason"
     $runEngineGolden = $true
+    $runGameProduction = $true
     if ($useChangedPackageSelection) {
         $runEngineGolden = @($changedPackageScope | Where-Object {
             $_ -in @("litd-engine", "litd-engine-routine-golden", "litd-hash")
         }).Count -gt 0
+        $runGameProduction = @($changedPackageScope | Where-Object {
+            $_ -in @("litd-game", "litd-engine", "litd-hash", "litd-engine-routine-golden")
+        }).Count -gt 0
         Write-Host "PRE_PUSH_GATE_ENGINE_GOLDEN_SELECTION run=$runEngineGolden changed_scope=$($changedPackageScope -join ',')"
+        Write-Host "PRE_PUSH_GATE_GAME_PRODUCTION_SELECTION run=$runGameProduction changed_scope=$($changedPackageScope -join ',')"
         Write-Host "PRE_PUSH_GATE_TEST_PACKAGE_SELECTION affected=$($testGatePackages -join ',')"
     }
 
@@ -537,7 +550,7 @@ try {
         exit 0
     }
 
-    Invoke-CargoCheckStep -PackageSelection $changedPackageSelection -UsePackageSelection:$useChangedPackageSelection
+    Invoke-CargoCheckStep -PackageSelection $changedPackageSelection -UsePackageSelection:$useChangedPackageSelection -RunGameProduction:$runGameProduction
     if ($runEngineGolden) {
         Invoke-EngineGoldenStep
     } else {
