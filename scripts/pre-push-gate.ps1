@@ -151,6 +151,25 @@ pwsh -File scripts\check-examples.ps1
     Write-Host "PRE_PUSH_GATE_OK step=check-examples"
 }
 
+function Invoke-EngineGoldenStep {
+    Write-Host "PRE_PUSH_GATE_START step=engine-golden command=cargo run --locked -p litd-engine-routine-golden --target-dir $warmTarget"
+    Push-Location -LiteralPath $repoRoot
+    try {
+        & cargo run --locked -p litd-engine-routine-golden --manifest-path $manifest --target-dir $warmTarget
+        $code = $LASTEXITCODE
+    } finally {
+        Pop-Location
+    }
+    if ($code -ne 0) {
+        Write-GateFailure -Step "engine-golden" -Fix @"
+cargo run --locked -p litd-engine-routine-golden --target-dir $warmTarget
+(the production-profile engine golden path failed; inspect the structured ENGINE_GOLDEN_* output above)
+"@
+        throw "PRE_PUSH_GATE_FAILED: step=engine-golden exit_code=$code"
+    }
+    Write-Host "PRE_PUSH_GATE_OK step=engine-golden"
+}
+
 function Invoke-TestGateStep {
     param([Parameter(Mandatory = $true)][string]$Package)
 
@@ -158,16 +177,8 @@ function Invoke-TestGateStep {
     if (-not (Test-Path -LiteralPath $script -PathType Leaf)) {
         throw "PRE_PUSH_GATE_FAILED: step=test-gate script_not_found=$script"
     }
-    $target = $null
-    if (-not $FullTests -and $Package -eq "litd-engine") {
-        # This target is a production-library integration test and deliberately avoids the
-        # monolithic cfg(test) unit-test graph. The exhaustive suite remains opt-in via -FullTests.
-        $target = "routine_golden_path"
-    }
-    $targetText = if ($target) { " -TestTarget $target" } else { "" }
-    Write-Host "PRE_PUSH_GATE_START step=test-gate:$Package command=$script -Package $Package -TargetDir $warmTarget$targetText"
+    Write-Host "PRE_PUSH_GATE_START step=test-gate:$Package command=$script -Package $Package -TargetDir $warmTarget"
     $testArgs = @("-Package", $Package, "-TargetDir", $warmTarget)
-    if ($target) { $testArgs += @("-TestTarget", $target) }
     & $psHost -NoProfile -ExecutionPolicy Bypass -File $script @testArgs
     $code = $LASTEXITCODE
     if ($code -ne 0) {
@@ -239,11 +250,14 @@ try {
         @(Get-WorkspacePackages)
     }
 
-    # #1895: litd-engine's routine golden target is production-verified without its monolithic
+    # #1895: litd-engine's production golden executable is run separately without its monolithic
     # cfg(test) graph; litd-game is production-verified by the workspace cargo check and
     # the manual replay FSV; its package test target recompiles the full engine
     # graph for little additional golden-path value and exceeded 20 minutes.
-    $testGateExcludedPackages = @("litd-game")
+    $testGateExcludedPackages = @("litd-game", "litd-engine-routine-golden")
+    if (-not $FullTests) {
+        $testGateExcludedPackages += "litd-engine"
+    }
     $testGatePackages = @($effectivePackages | Where-Object {
         -not $testGateExcludedPackages.Contains([string]$_)
     })
@@ -252,9 +266,10 @@ try {
     Write-Host "PRE_PUSH_GATE_PLAN steps=cargo-check,check-examples,test-gate,lint packages=$($effectivePackages -join ',')"
     $testPlan = if ($FullTests) { "full-cfg-test-suites" } else { "production-golden-targets-where-defined" }
     Write-Host "PRE_PUSH_GATE_TEST_PLAN mode=$testPlan"
-    Write-Host "PRE_PUSH_GATE_TEST_EXCLUSIONS packages=$($testGateExcludedPackages -join ',') reason=production-cargo-check-plus-manual-fsv"
+    Write-Host "PRE_PUSH_GATE_TEST_EXCLUSIONS packages=$($testGateExcludedPackages -join ',') reason=production-check-and-golden-executable"
 
     Invoke-CargoCheckStep
+    Invoke-EngineGoldenStep
     Invoke-CheckExamplesStep
     foreach ($pkg in $testGatePackages) {
         Invoke-TestGateStep -Package $pkg
