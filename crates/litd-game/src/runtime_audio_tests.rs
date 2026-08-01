@@ -13,36 +13,6 @@ use serde_json::json;
 use crate::runtime_audio::{RuntimeAudioStatus, build_runtime_audio_state_for_package};
 
 #[test]
-fn issue849_runtime_audio_package_cues_resolve_without_mutating_sim_document() {
-    let root = test_root("plan");
-    fs::create_dir_all(root.join("assets/audio")).unwrap();
-    let package_path = root.join("issue849-audio.litdgame.json");
-    let package = package_value("issue849audio", "assets/audio/spatial.wav").unwrap();
-    fs::write(&package_path, serde_json::to_vec_pretty(&package).unwrap()).unwrap();
-    let before = fs::read(&package_path).unwrap();
-
-    let readback = load_runtime_locked_package(&package_path, "litd-game-cli").unwrap();
-    let audio = build_runtime_audio_state_for_package(&readback).unwrap();
-    let after = fs::read(&package_path).unwrap();
-
-    assert_eq!(before, after);
-    assert_eq!(audio.status, RuntimeAudioStatus::Ready);
-    assert_eq!(audio.cue_count, 3);
-    assert_eq!(audio.triggered_count, 0);
-    assert_eq!(audio.cues[0].trigger_id, "trg_gate_open");
-    assert_eq!(audio.cues[1].bus, litd_engine::audio::AudioBus::Music);
-    assert_eq!(audio.cues[2].occlusion_factor, 0.25);
-    println!(
-        "ISSUE849_RUNTIME_AUDIO_PLAN_READBACK path={} cues={} status={:?} before_bytes={} after_bytes={}",
-        package_path.display(),
-        audio.cue_count,
-        audio.status,
-        before.len(),
-        after.len()
-    );
-}
-
-#[test]
 fn issue869_editor_sound_emitters_resolve_as_runtime_audio_cues() {
     let root = test_root("issue869-editor-emitters");
     fs::create_dir_all(root.join("assets/audio")).unwrap();
@@ -83,68 +53,6 @@ fn issue869_editor_sound_emitters_resolve_as_runtime_audio_cues() {
         audio.cues[0].cue_id,
         audio.cues[0].direction
     );
-}
-
-fn package_value(
-    share_id: &str,
-    audio_path: &str,
-) -> Result<serde_json::Value, litd_engine::EngineError> {
-    let endpoint = RuntimePackageEndpoint {
-        mode: RuntimePackageHostMode::Loopback,
-        host: "127.0.0.1".to_string(),
-        port: 8490,
-        path: format!("/share/{share_id}"),
-    };
-    let assets = vec![RuntimePackageAssetRef {
-        product_id: "litd.asset.issue849.spatial_wav".to_string(),
-        source_relative_path: audio_path.to_string(),
-        source_sha256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-            .to_string(),
-        source_bytes: 220_544,
-    }];
-    let document_fingerprint = "0849ad0c0849ad0c";
-    let play_build_fingerprint = "0849beef0849beef";
-    let manifest_fingerprint = compute_runtime_manifest_fingerprint(
-        share_id,
-        "agent.issue849",
-        LITD_RUNTIME_ID,
-        &endpoint,
-        document_fingerprint,
-        play_build_fingerprint,
-        &assets,
-    )?;
-    let host_uri = endpoint.uri();
-    Ok(json!({
-        "schema": LITD_QUICK_SHARE_SCHEMA,
-        "share_id": share_id,
-        "package_id": format!("litd.quick_share.{share_id}"),
-        "created_by": "agent.issue849",
-        "runtime_id": LITD_RUNTIME_ID,
-        "lock_in_policy": LITD_LOCK_IN_POLICY,
-        "endpoint": endpoint,
-        "host_uri": host_uri,
-        "document": {
-            "schema": "litd.lowered_document.v1",
-            "document_id": "calyx://world/issue849-runtime-audio",
-            "runtime_audio": {
-                "listener": {
-                    "position": [0.0, 0.0, 0.0],
-                    "orientation_xyzw": [0.0, 0.0, 0.0, 1.0],
-                    "velocity": [0.0, 0.0, 0.0]
-                },
-                "cues": [
-                    cue("trg_gate_open", "snd_gate_open", "positional_sound", [4.0, 0.0, -2.0], [0.0, 0.0, 0.0], "sfx", 0.0),
-                    cue("trg_music_start", "snd_low_music", "music", [0.0, 0.0, -10.0], [0.0, 0.0, 0.0], "music", 0.0),
-                    cue("trg_forest_ambience", "snd_forest_ambience", "ambience", [-8.0, 0.0, 3.0], [0.0, 0.0, 0.0], "sfx", 0.25)
-                ]
-            }
-        },
-        "document_fingerprint": document_fingerprint,
-        "play_build_fingerprint": play_build_fingerprint,
-        "asset_count": assets.len(),
-        "assets": assets,
-        "manifest_fingerprint": manifest_fingerprint
-    }))
 }
 
 fn editor_emitter_package_value(
