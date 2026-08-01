@@ -75,8 +75,10 @@ fn invalid_ambient<T>(
     field: impl Into<String>,
     reason: impl Into<String>,
 ) -> Result<T, EngineError> {
-    Err(EngineError::ClusteredLightingInvalidConfig {
-        field: field.into(),
-        reason: reason.into(),
-    })
+    Err(EngineError::Rendering(
+        litd_engine::error::RenderingError::ClusteredLightingInvalidConfig {
+            field: field.into(),
+            reason: reason.into(),
+        },
+    ))
 }

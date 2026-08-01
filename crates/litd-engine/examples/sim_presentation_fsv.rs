@@ -77,7 +77,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let restored = snapshot.restore::<4>()?;
     let missing_style_code = match extract_presentation_frame(&snapshot, &styles[0..1]) {
-        Err(err @ EngineError::BatchingInvalidConfig { .. }) => err.code(),
+        Err(
+            err @ EngineError::Rendering(
+                litd_engine::error::RenderingError::BatchingInvalidConfig { .. },
+            ),
+        ) => err.code(),
         other => panic!("expected BatchingInvalidConfig, got {other:?}"),
     };
     let duplicate_style_code = match extract_presentation_frame(
@@ -90,7 +94,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             },
         ],
     ) {
-        Err(err @ EngineError::BatchingInvalidConfig { .. }) => err.code(),
+        Err(
+            err @ EngineError::Rendering(
+                litd_engine::error::RenderingError::BatchingInvalidConfig { .. },
+            ),
+        ) => err.code(),
         other => panic!("expected BatchingInvalidConfig, got {other:?}"),
     };
     let tampered_snapshot_code = tampered_snapshot_probe(&snapshot);

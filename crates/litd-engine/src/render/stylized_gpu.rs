@@ -366,9 +366,11 @@ pub(super) fn stylized_gpu_error(
     field: impl Into<String>,
     reason: impl Into<String>,
 ) -> EngineError {
-    EngineError::StylizedShaderInvalidConfig {
-        preset: preset.into(),
-        field: field.into(),
-        reason: reason.into(),
-    }
+    EngineError::Rendering(
+        litd_engine::error::RenderingError::StylizedShaderInvalidConfig {
+            preset: preset.into(),
+            field: field.into(),
+            reason: reason.into(),
+        },
+    )
 }

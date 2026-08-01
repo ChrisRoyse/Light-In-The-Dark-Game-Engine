@@ -444,10 +444,12 @@ fn f32x4_from_bits(
 }
 
 fn material_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
-    EngineError::MaterialCatalogInvalidConfig {
-        field: format!("editor.material_editor.{}", field.into()),
-        reason: reason.into(),
-    }
+    EngineError::Rendering(
+        litd_engine::error::RenderingError::MaterialCatalogInvalidConfig {
+            field: format!("editor.material_editor.{}", field.into()),
+            reason: reason.into(),
+        },
+    )
 }
 
 #[cfg(test)]

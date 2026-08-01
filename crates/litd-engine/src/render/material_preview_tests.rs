@@ -82,7 +82,9 @@ fn settings_validate_accepts_default_and_rejects_edges() {
     };
     assert!(matches!(
         zero.validate(),
-        Err(EngineError::MaterialCatalogInvalidConfig { .. })
+        Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::MaterialCatalogInvalidConfig { .. }
+        ))
     ));
 
     let dark = MaterialPreviewSettings {
@@ -91,7 +93,9 @@ fn settings_validate_accepts_default_and_rejects_edges() {
     };
     assert!(matches!(
         dark.validate(),
-        Err(EngineError::MaterialCatalogInvalidConfig { .. })
+        Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::MaterialCatalogInvalidConfig { .. }
+        ))
     ));
 
     let huge_ball = MaterialPreviewSettings {
@@ -100,6 +104,8 @@ fn settings_validate_accepts_default_and_rejects_edges() {
     };
     assert!(matches!(
         huge_ball.validate(),
-        Err(EngineError::MaterialCatalogInvalidConfig { .. })
+        Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::MaterialCatalogInvalidConfig { .. }
+        ))
     ));
 }

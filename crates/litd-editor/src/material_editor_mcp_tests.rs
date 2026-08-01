@@ -5,7 +5,9 @@ fn dispatch_rejects_unknown_tool() {
     let error = call_mcp_material_tool("litd.editor.material.bogus", json!({}));
     assert!(matches!(
         error,
-        Err(EngineError::MaterialCatalogInvalidConfig { .. })
+        Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::MaterialCatalogInvalidConfig { .. }
+        ))
     ));
 }
 
@@ -22,7 +24,7 @@ fn author_rejects_missing_arguments() {
     );
     assert!(matches!(
         error,
-        Err(EngineError::MaterialCatalogInvalidConfig { field, .. }) if field.contains("arguments")
+        Err(EngineError::Rendering(litd_engine::error::RenderingError::MaterialCatalogInvalidConfig { field, .. })) if field.contains("arguments")
     ));
 }
 
@@ -51,6 +53,6 @@ fn author_rejects_blank_identity() {
     );
     assert!(matches!(
         error,
-        Err(EngineError::MaterialCatalogInvalidConfig { field, .. }) if field.contains("request_id")
+        Err(EngineError::Rendering(litd_engine::error::RenderingError::MaterialCatalogInvalidConfig { field, .. })) if field.contains("request_id")
     ));
 }

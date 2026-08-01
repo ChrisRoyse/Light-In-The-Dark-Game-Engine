@@ -359,10 +359,10 @@ pub fn cluster_lights(
                     let bounds = grid.cluster_bounds(cluster_index)?;
                     if sphere_intersects_aabb(position, radius, bounds) {
                         if refs.len() >= grid.max_lights_per_cluster {
-                            return Err(EngineError::ClusteredLightingClusterOverflow {
+                            return Err(EngineError::Rendering(litd_engine::error::RenderingError::ClusteredLightingClusterOverflow {
                                 cluster_index,
                                 max_lights: grid.max_lights_per_cluster,
-                            });
+                            }));
                         }
                         refs.push(light_index);
                     }
@@ -424,10 +424,12 @@ fn invalid_config<T>(
 }
 
 fn invalid_config_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
-    EngineError::ClusteredLightingInvalidConfig {
-        field: field.into(),
-        reason: reason.into(),
-    }
+    EngineError::Rendering(
+        litd_engine::error::RenderingError::ClusteredLightingInvalidConfig {
+            field: field.into(),
+            reason: reason.into(),
+        },
+    )
 }
 
 #[cfg(test)]

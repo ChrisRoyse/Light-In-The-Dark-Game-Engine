@@ -137,9 +137,11 @@ fn luma(r: u8, g: u8, b: u8) -> f32 {
 }
 
 fn image_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
-    EngineError::StylizedShaderInvalidConfig {
-        preset: "stylized_gpu".to_string(),
-        field: field.into(),
-        reason: reason.into(),
-    }
+    EngineError::Rendering(
+        litd_engine::error::RenderingError::StylizedShaderInvalidConfig {
+            preset: "stylized_gpu".to_string(),
+            field: field.into(),
+            reason: reason.into(),
+        },
+    )
 }

@@ -423,10 +423,12 @@ fn invalid_catalog<T>(
     field: impl Into<String>,
     reason: impl Into<String>,
 ) -> Result<T, EngineError> {
-    Err(EngineError::MaterialCatalogInvalidConfig {
-        field: field.into(),
-        reason: reason.into(),
-    })
+    Err(EngineError::Rendering(
+        litd_engine::error::RenderingError::MaterialCatalogInvalidConfig {
+            field: field.into(),
+            reason: reason.into(),
+        },
+    ))
 }
 
 #[cfg(test)]

@@ -372,10 +372,12 @@ fn wide_frustum() -> Result<Frustum, EngineError> {
 
 fn fsv_root() -> Result<PathBuf, EngineError> {
     match env::var("LITD_1740_FSV_ROOT") {
-        Ok(value) if value.trim().is_empty() => Err(EngineError::BatchingInvalidConfig {
-            field: "render.gpu_driven.fsv.root".to_string(),
-            reason: "LITD_1740_FSV_ROOT must not be empty".to_string(),
-        }),
+        Ok(value) if value.trim().is_empty() => Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::BatchingInvalidConfig {
+                field: "render.gpu_driven.fsv.root".to_string(),
+                reason: "LITD_1740_FSV_ROOT must not be empty".to_string(),
+            },
+        )),
         Ok(value) => Ok(PathBuf::from(value)),
         Err(_) => Ok(PathBuf::from("target")
             .join("fsv")
@@ -384,8 +386,8 @@ fn fsv_root() -> Result<PathBuf, EngineError> {
 }
 
 fn io_error(field: &'static str, error: impl std::fmt::Display) -> EngineError {
-    EngineError::BatchingInvalidConfig {
+    EngineError::Rendering(litd_engine::error::RenderingError::BatchingInvalidConfig {
         field: format!("render.gpu_driven.fsv.{field}"),
         reason: error.to_string(),
-    }
+    })
 }

@@ -432,10 +432,12 @@ fn invalid_camera<T>(
     field: impl Into<String>,
     reason: impl Into<String>,
 ) -> Result<T, EngineError> {
-    Err(EngineError::CameraInvalidConfig {
-        field: field.into(),
-        reason: reason.into(),
-    })
+    Err(EngineError::Rendering(
+        litd_engine::error::RenderingError::CameraInvalidConfig {
+            field: field.into(),
+            reason: reason.into(),
+        },
+    ))
 }
 
 #[cfg(test)]

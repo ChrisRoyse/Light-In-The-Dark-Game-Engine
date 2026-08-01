@@ -40,7 +40,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ];
     let plan = build_shadow_plan(settings, camera, &lights)?;
     let overflow_code = match overflow_probe(camera, &lights) {
-        Err(err @ EngineError::ShadowAtlasOverflow { .. }) => err.code(),
+        Err(
+            err @ EngineError::Rendering(litd_engine::error::RenderingError::ShadowAtlasOverflow {
+                ..
+            }),
+        ) => err.code(),
         other => panic!("expected ShadowAtlasOverflow, got {other:?}"),
     };
     let first = &plan.entries[0];

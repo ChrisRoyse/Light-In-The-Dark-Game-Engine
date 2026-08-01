@@ -24,7 +24,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let water = &library.find(StylizedPresetKind::Water).unwrap().preset;
     let fire = library.find(StylizedPresetKind::Fire).unwrap();
     let invalid_config_code = match invalid_material_probe(water) {
-        Err(err @ EngineError::StylizedShaderInvalidConfig { .. }) => err.code(),
+        Err(
+            err @ EngineError::Rendering(
+                litd_engine::error::RenderingError::StylizedShaderInvalidConfig { .. },
+            ),
+        ) => err.code(),
         other => panic!("expected StylizedShaderInvalidConfig, got {other:?}"),
     };
 

@@ -257,12 +257,14 @@ fn reflection_type_mismatch_report_is_structured() {
 
 #[test]
 fn pbr_invalid_factor_report_is_structured() {
-    let report = EngineError::PbrMaterialInvalidFactor {
-        field: "roughness_factor",
-        value: 0.0,
-        min: 0.04,
-        max: 1.0,
-    }
+    let report = EngineError::Rendering(
+        litd_engine::error::RenderingError::PbrMaterialInvalidFactor {
+            field: "roughness_factor",
+            value: 0.0,
+            min: 0.04,
+            max: 1.0,
+        },
+    )
     .report();
     assert_eq!(report.code, "LITD-RENDER-PBR-INVALID-FACTOR");
     assert!(report.message.contains("roughness_factor"));
@@ -271,10 +273,12 @@ fn pbr_invalid_factor_report_is_structured() {
 
 #[test]
 fn clustered_lighting_overflow_report_is_structured() {
-    let report = EngineError::ClusteredLightingClusterOverflow {
-        cluster_index: 3,
-        max_lights: 8,
-    }
+    let report = EngineError::Rendering(
+        litd_engine::error::RenderingError::ClusteredLightingClusterOverflow {
+            cluster_index: 3,
+            max_lights: 8,
+        },
+    )
     .report();
     assert_eq!(report.code, "LITD-RENDER-CLUSTERED-LIGHTING-OVERFLOW");
     assert!(report.message.contains("cluster 3"));
@@ -283,11 +287,13 @@ fn clustered_lighting_overflow_report_is_structured() {
 
 #[test]
 fn clustered_lighting_gpu_readback_mismatch_report_is_structured() {
-    let report = EngineError::ClusteredLightingGpuReadbackMismatch {
-        field: "refs_summary".to_string(),
-        expected: "0:[1]".to_string(),
-        actual: "0:[]".to_string(),
-    }
+    let report = EngineError::Rendering(
+        litd_engine::error::RenderingError::ClusteredLightingGpuReadbackMismatch {
+            field: "refs_summary".to_string(),
+            expected: "0:[1]".to_string(),
+            actual: "0:[]".to_string(),
+        },
+    )
     .report();
     assert_eq!(
         report.code,
@@ -347,11 +353,13 @@ fn batching_draw_limit_report_is_structured() {
 
 #[test]
 fn shader_binding_report_is_structured() {
-    let report = EngineError::ShaderBindingValidationFailed {
-        shader_id: "litd.test.shader".to_string(),
-        binding: "group=1,binding=0".to_string(),
-        reason: "missing from pipeline layout".to_string(),
-    }
+    let report = EngineError::Rendering(
+        litd_engine::error::RenderingError::ShaderBindingValidationFailed {
+            shader_id: "litd.test.shader".to_string(),
+            binding: "group=1,binding=0".to_string(),
+            reason: "missing from pipeline layout".to_string(),
+        },
+    )
     .report();
     assert_eq!(report.code, "LITD-RENDER-SHADER-BINDING-VALIDATION");
     assert!(report.message.contains("litd.test.shader"));
@@ -360,11 +368,13 @@ fn shader_binding_report_is_structured() {
 
 #[test]
 fn stylized_shader_report_is_structured() {
-    let report = EngineError::StylizedShaderInvalidConfig {
-        preset: "water".to_string(),
-        field: "wave_strength".to_string(),
-        reason: "outside range".to_string(),
-    }
+    let report = EngineError::Rendering(
+        litd_engine::error::RenderingError::StylizedShaderInvalidConfig {
+            preset: "water".to_string(),
+            field: "wave_strength".to_string(),
+            reason: "outside range".to_string(),
+        },
+    )
     .report();
     assert_eq!(report.code, "LITD-RENDER-STYLIZED-SHADER-INVALID-CONFIG");
     assert!(report.message.contains("water"));
@@ -373,10 +383,10 @@ fn stylized_shader_report_is_structured() {
 
 #[test]
 fn camera_invalid_config_report_is_structured() {
-    let report = EngineError::CameraInvalidConfig {
+    let report = EngineError::Rendering(litd_engine::error::RenderingError::CameraInvalidConfig {
         field: "near_far".to_string(),
         reason: "near must be less than far".to_string(),
-    }
+    })
     .report();
     assert_eq!(report.code, "LITD-RENDER-CAMERA-INVALID-CONFIG");
     assert!(report.message.contains("near_far"));

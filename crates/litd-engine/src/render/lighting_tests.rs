@@ -40,10 +40,12 @@ fn clustered_assignment_fails_loud_on_overflow() {
     ];
 
     match cluster_lights(grid, &lights) {
-        Err(EngineError::ClusteredLightingClusterOverflow {
-            cluster_index,
-            max_lights,
-        }) => {
+        Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::ClusteredLightingClusterOverflow {
+                cluster_index,
+                max_lights,
+            },
+        )) => {
             assert_eq!(cluster_index, 0);
             assert_eq!(max_lights, 1);
         }
@@ -55,7 +57,9 @@ fn clustered_assignment_fails_loud_on_overflow() {
 fn invalid_cluster_grid_is_rejected() {
     let grid = ClusterGrid::new(0, 1, 1, Vec3::ZERO, Vec3::ONE, 4);
     match grid.validate() {
-        Err(EngineError::ClusteredLightingInvalidConfig { field, .. }) => {
+        Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::ClusteredLightingInvalidConfig { field, .. },
+        )) => {
             assert_eq!(field, "slices");
         }
         other => panic!("expected invalid config, got {other:?}"),
@@ -123,7 +127,9 @@ fn day_night_lighting_fails_loud_on_bad_inputs() {
         ..DayNightLightingInput::default()
     };
     match build_day_night_lighting_plan(bad_time, &[]) {
-        Err(EngineError::ClusteredLightingInvalidConfig { field, .. }) => {
+        Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::ClusteredLightingInvalidConfig { field, .. },
+        )) => {
             assert_eq!(field, "day_night.time_of_day_hours");
         }
         other => panic!("expected invalid time, got {other:?}"),
@@ -138,7 +144,9 @@ fn day_night_lighting_fails_loud_on_bad_inputs() {
         ..DayNightLightingInput::default()
     };
     match build_day_night_lighting_plan(bad_weather, &[]) {
-        Err(EngineError::ClusteredLightingInvalidConfig { field, .. }) => {
+        Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::ClusteredLightingInvalidConfig { field, .. },
+        )) => {
             assert_eq!(field, "weather.cloud_cover");
         }
         other => panic!("expected invalid weather, got {other:?}"),
@@ -146,7 +154,9 @@ fn day_night_lighting_fails_loud_on_bad_inputs() {
 
     let local_directional = vec![RenderLight::directional("bad", Vec3::Y, Vec3::ONE, 1.0)];
     match build_day_night_lighting_plan(DayNightLightingInput::default(), &local_directional) {
-        Err(EngineError::ClusteredLightingInvalidConfig { field, .. }) => {
+        Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::ClusteredLightingInvalidConfig { field, .. },
+        )) => {
             assert_eq!(field, "local_lights[0].kind");
         }
         other => panic!("expected local directional rejection, got {other:?}"),
@@ -167,7 +177,12 @@ fn ambient_light_fails_loud_on_invalid_fields() {
         ),
     ] {
         match LightingRig::new(ambient, Vec::new()) {
-            Err(EngineError::ClusteredLightingInvalidConfig { field: actual, .. }) => {
+            Err(EngineError::Rendering(
+                litd_engine::error::RenderingError::ClusteredLightingInvalidConfig {
+                    field: actual,
+                    ..
+                },
+            )) => {
                 assert_eq!(actual, field);
             }
             other => panic!("expected invalid ambient {field}, got {other:?}"),

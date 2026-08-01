@@ -299,8 +299,8 @@ fn invalid_presentation<T>(
 }
 
 fn invalid_presentation_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
-    EngineError::BatchingInvalidConfig {
+    EngineError::Rendering(litd_engine::error::RenderingError::BatchingInvalidConfig {
         field: format!("presentation.{}", field.into()),
         reason: reason.into(),
-    }
+    })
 }

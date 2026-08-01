@@ -54,7 +54,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         reloaded_plan.hot_reload.as_ref().unwrap(),
     );
     let invalid_binding_code = match invalid_binding_probe(&initial) {
-        Err(err @ EngineError::ShaderBindingValidationFailed { .. }) => err.code(),
+        Err(
+            err @ EngineError::Rendering(
+                litd_engine::error::RenderingError::ShaderBindingValidationFailed { .. },
+            ),
+        ) => err.code(),
         other => panic!("expected ShaderBindingValidationFailed, got {other:?}"),
     };
 

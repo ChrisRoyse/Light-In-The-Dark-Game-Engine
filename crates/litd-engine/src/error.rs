@@ -3,6 +3,9 @@
 
 use thiserror::Error;
 
+pub mod rendering_error;
+pub use rendering_error::RenderingError;
+
 #[derive(Debug, Error)]
 pub enum EngineError {
     #[error(
@@ -397,83 +400,14 @@ pub enum EngineError {
     #[error("agent model tiering field {field} is invalid: {reason}")]
     AgentModelTieringInvalidConfig { field: String, reason: String },
 
-    #[error("PBR material factor {field}={value} is outside [{min}, {max}]")]
-    PbrMaterialInvalidFactor {
-        field: &'static str,
-        value: f32,
-        min: f32,
-        max: f32,
-    },
-
-    #[error("PBR vector {field} is invalid: {value:?}")]
-    PbrInvalidVector {
-        field: &'static str,
-        value: [f32; 3],
-    },
-
-    #[error("clustered lighting config field {field} is invalid: {reason}")]
-    ClusteredLightingInvalidConfig { field: String, reason: String },
-
-    #[error(
-        "clustered lighting cluster {cluster_index} exceeded its max of {max_lights} light refs"
-    )]
-    ClusteredLightingClusterOverflow {
-        cluster_index: usize,
-        max_lights: usize,
-    },
-
-    #[error(
-        "clustered lighting GPU readback mismatch for {field}: expected {expected}, actual {actual}"
-    )]
-    ClusteredLightingGpuReadbackMismatch {
-        field: String,
-        expected: String,
-        actual: String,
-    },
-
-    #[error("shadow config field {field} is invalid: {reason}")]
-    ShadowInvalidConfig { field: String, reason: String },
-
-    #[error("shadow atlas needs {required_tiles} tiles but only {available_tiles} are available")]
-    ShadowAtlasOverflow {
-        required_tiles: usize,
-        available_tiles: usize,
-    },
-
     #[error("post-process config field {field} is invalid: {reason}")]
     PostProcessInvalidConfig { field: String, reason: String },
+
     #[error("screen-space config field {field} is invalid: {reason}")]
     ScreenSpaceInvalidConfig { field: String, reason: String },
+
     #[error("upscale config field {field} is invalid: {reason}")]
     UpscaleInvalidConfig { field: String, reason: String },
-    #[error("batching config field {field} is invalid: {reason}")]
-    BatchingInvalidConfig { field: String, reason: String },
-
-    #[error("batching produced {draw_count} draw batches but the frame budget allows {max_draws}")]
-    BatchingDrawLimitExceeded { draw_count: usize, max_draws: usize },
-
-    #[error("shader config field {field} is invalid: {reason}")]
-    ShaderInvalidConfig { field: String, reason: String },
-
-    #[error("shader '{shader_id}' binding {binding} failed static validation: {reason}")]
-    ShaderBindingValidationFailed {
-        shader_id: String,
-        binding: String,
-        reason: String,
-    },
-
-    #[error("stylized shader preset '{preset}' field {field} is invalid: {reason}")]
-    StylizedShaderInvalidConfig {
-        preset: String,
-        field: String,
-        reason: String,
-    },
-
-    #[error("shader/material catalog field {field} is invalid: {reason}")]
-    MaterialCatalogInvalidConfig { field: String, reason: String },
-
-    #[error("camera config field {field} is invalid: {reason}")]
-    CameraInvalidConfig { field: String, reason: String },
 
     #[error("UI render config field {field} is invalid: {reason}")]
     UiRenderInvalidConfig { field: String, reason: String },
@@ -516,8 +450,10 @@ pub enum EngineError {
 
     #[error("procedural geometry field {field} is invalid: {reason}")]
     ProcGenInvalidConfig { field: String, reason: String },
+
     #[error("procedural geometry persistence operation '{op}' failed: {reason}")]
     ProcGenPersistenceFailed { op: String, reason: String },
+
     #[error(
         "procedural geometry source-of-truth readback mismatch for {field}: expected {expected}, actual {actual}"
     )]
@@ -526,8 +462,27 @@ pub enum EngineError {
         expected: String,
         actual: String,
     },
+
     #[error("terrain runtime field {field} is invalid: {reason}")]
     TerrainRuntimeInvalidConfig { field: String, reason: String },
+
+    #[error("shadow config field {field} is invalid: {reason}")]
+    ShadowInvalidConfig { field: String, reason: String },
+
+    #[error("shadow atlas needs {required_tiles} tiles but only {available_tiles} are available")]
+    ShadowAtlasOverflow {
+        required_tiles: usize,
+        available_tiles: usize,
+    },
+
+    #[error("batching config field {field} is invalid: {reason}")]
+    BatchingInvalidConfig { field: String, reason: String },
+
+    #[error("batching produced {draw_count} draw batches but the frame budget allows {max_draws}")]
+    BatchingDrawLimitExceeded { draw_count: usize, max_draws: usize },
+
+    #[error(transparent)]
+    Rendering(#[from] RenderingError),
 }
 
 #[cfg(test)]

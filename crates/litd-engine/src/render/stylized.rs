@@ -420,11 +420,13 @@ fn invalid_stylized<T>(
     field: impl Into<String>,
     reason: impl Into<String>,
 ) -> Result<T, EngineError> {
-    Err(EngineError::StylizedShaderInvalidConfig {
-        preset: preset.into(),
-        field: field.into(),
-        reason: reason.into(),
-    })
+    Err(EngineError::Rendering(
+        litd_engine::error::RenderingError::StylizedShaderInvalidConfig {
+            preset: preset.into(),
+            field: field.into(),
+            reason: reason.into(),
+        },
+    ))
 }
 
 #[cfg(test)]

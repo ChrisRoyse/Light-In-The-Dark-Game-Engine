@@ -80,7 +80,9 @@ fn missing_or_duplicate_style_fails_loud() {
     let snapshot = SimSnapshot::capture(&sim);
 
     match extract_presentation_frame(&snapshot, &[]) {
-        Err(EngineError::BatchingInvalidConfig { field, reason }) => {
+        Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::BatchingInvalidConfig { field, reason },
+        )) => {
             assert!(field.contains("presentation.styles"));
             assert!(reason.contains("missing"));
         }
@@ -93,7 +95,9 @@ fn missing_or_duplicate_style_fails_loud() {
         ..first.clone()
     };
     match extract_presentation_frame(&snapshot, &[first, duplicate]) {
-        Err(EngineError::BatchingInvalidConfig { field, reason }) => {
+        Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::BatchingInvalidConfig { field, reason },
+        )) => {
             assert!(field.contains("body_id"));
             assert!(reason.contains("unique"));
         }

@@ -41,7 +41,9 @@ fn to_material_rejects_out_of_range_roughness() {
     req.roughness = 0.0; // below the PBR floor of 0.04
     assert!(matches!(
         req.to_material(),
-        Err(EngineError::PbrMaterialInvalidFactor { .. })
+        Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::PbrMaterialInvalidFactor { .. }
+        ))
     ));
 }
 
@@ -54,14 +56,18 @@ fn to_material_rejects_duplicate_slot_and_empty_asset_id() {
     });
     assert!(matches!(
         dup.to_material(),
-        Err(EngineError::MaterialCatalogInvalidConfig { .. })
+        Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::MaterialCatalogInvalidConfig { .. }
+        ))
     ));
 
     let mut empty = request();
     empty.maps[0].asset_id = "   ".to_string();
     assert!(matches!(
         empty.to_material(),
-        Err(EngineError::MaterialCatalogInvalidConfig { .. })
+        Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::MaterialCatalogInvalidConfig { .. }
+        ))
     ));
 }
 
@@ -86,6 +92,8 @@ fn author_rejects_empty_id_and_author() {
     no_id.material_id = "  ".to_string();
     assert!(matches!(
         author_pbr_material("material-editor-never-opened", &no_id),
-        Err(EngineError::MaterialCatalogInvalidConfig { .. })
+        Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::MaterialCatalogInvalidConfig { .. }
+        ))
     ));
 }

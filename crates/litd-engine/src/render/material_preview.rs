@@ -338,10 +338,12 @@ fn summarize_pixels(pixels: &[[u8; 4]]) -> PixelStats {
 }
 
 fn preview_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
-    EngineError::MaterialCatalogInvalidConfig {
-        field: format!("material_preview.{}", field.into()),
-        reason: reason.into(),
-    }
+    EngineError::Rendering(
+        litd_engine::error::RenderingError::MaterialCatalogInvalidConfig {
+            field: format!("material_preview.{}", field.into()),
+            reason: reason.into(),
+        },
+    )
 }
 
 #[cfg(test)]

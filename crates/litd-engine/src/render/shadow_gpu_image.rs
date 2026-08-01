@@ -81,8 +81,8 @@ impl ShadowGpuImage {
 }
 
 fn shadow_image_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
-    EngineError::ShadowInvalidConfig {
+    EngineError::Rendering(litd_engine::error::RenderingError::ShadowInvalidConfig {
         field: field.into(),
         reason: reason.into(),
-    }
+    })
 }

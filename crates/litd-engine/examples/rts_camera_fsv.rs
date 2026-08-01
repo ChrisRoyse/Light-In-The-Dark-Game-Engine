@@ -113,11 +113,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let path_sample = cinematic_sample(&camera)?;
     let invalid_config_code = match invalid_config_probe() {
-        Err(err @ EngineError::CameraInvalidConfig { .. }) => err.code(),
+        Err(
+            err @ EngineError::Rendering(litd_engine::error::RenderingError::CameraInvalidConfig {
+                ..
+            }),
+        ) => err.code(),
         other => panic!("expected CameraInvalidConfig, got {other:?}"),
     };
     let invalid_edge_scroll_code = match invalid_edge_scroll_probe(&camera) {
-        Err(err @ EngineError::CameraInvalidConfig { .. }) => err.code(),
+        Err(
+            err @ EngineError::Rendering(litd_engine::error::RenderingError::CameraInvalidConfig {
+                ..
+            }),
+        ) => err.code(),
         other => panic!("expected CameraInvalidConfig, got {other:?}"),
     };
 

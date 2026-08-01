@@ -33,7 +33,11 @@ fn scalar_out_of_range_fails_loud() {
         .insert("wave_strength".to_string(), StylizedValue::Scalar(9.0));
 
     match validate_material(water, &material) {
-        Err(EngineError::StylizedShaderInvalidConfig { preset, field, .. }) => {
+        Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::StylizedShaderInvalidConfig {
+                preset, field, ..
+            },
+        )) => {
             assert_eq!(preset, "water");
             assert_eq!(field, "wave_strength");
         }
@@ -89,7 +93,9 @@ fn gallery_rejects_glsl_escape() {
     });
 
     match build_stylized_gallery_readback(ShaderSystemSettings::default(), &library, &selection) {
-        Err(EngineError::StylizedShaderInvalidConfig { field, .. }) => {
+        Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::StylizedShaderInvalidConfig { field, .. },
+        )) => {
             assert_eq!(field, "custom_wgsl.source");
         }
         other => panic!("expected StylizedShaderInvalidConfig, got {other:?}"),

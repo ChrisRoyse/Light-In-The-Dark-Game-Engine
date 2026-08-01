@@ -135,10 +135,12 @@ fn parse_args<T: DeserializeOwned>(tool_name: &str, value: Value) -> Result<T, E
 }
 
 fn invalid_mcp_material(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
-    EngineError::MaterialCatalogInvalidConfig {
-        field: format!("editor.material_editor_mcp.{}", field.into()),
-        reason: reason.into(),
-    }
+    EngineError::Rendering(
+        litd_engine::error::RenderingError::MaterialCatalogInvalidConfig {
+            field: format!("editor.material_editor_mcp.{}", field.into()),
+            reason: reason.into(),
+        },
+    )
 }
 
 #[cfg(test)]

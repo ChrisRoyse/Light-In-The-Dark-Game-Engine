@@ -256,10 +256,12 @@ pub(super) fn invalid_lighting_error(
     field: impl Into<String>,
     reason: impl Into<String>,
 ) -> EngineError {
-    EngineError::ClusteredLightingInvalidConfig {
-        field: field.into(),
-        reason: reason.into(),
-    }
+    EngineError::Rendering(
+        litd_engine::error::RenderingError::ClusteredLightingInvalidConfig {
+            field: field.into(),
+            reason: reason.into(),
+        },
+    )
 }
 
 fn light_record(
@@ -294,11 +296,13 @@ pub(super) fn readback_mismatch(
     expected: impl ToString,
     actual: impl ToString,
 ) -> EngineError {
-    EngineError::ClusteredLightingGpuReadbackMismatch {
-        field: field.into(),
-        expected: expected.to_string(),
-        actual: actual.to_string(),
-    }
+    EngineError::Rendering(
+        litd_engine::error::RenderingError::ClusteredLightingGpuReadbackMismatch {
+            field: field.into(),
+            expected: expected.to_string(),
+            actual: actual.to_string(),
+        },
+    )
 }
 
 fn to_u32(field: &'static str, value: usize) -> Result<u32, EngineError> {

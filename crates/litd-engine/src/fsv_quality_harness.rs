@@ -97,10 +97,12 @@ async fn render_stat_proof(bmp_path: &Path) -> Result<Value, EngineError> {
     });
     let frame = render_reference_scene_gpu(settings).await?;
     if frame.draw_calls > REFERENCE_RENDER_DRAW_BUDGET {
-        return Err(EngineError::BatchingDrawLimitExceeded {
-            draw_count: frame.draw_calls as usize,
-            max_draws: REFERENCE_RENDER_DRAW_BUDGET as usize,
-        });
+        return Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::BatchingDrawLimitExceeded {
+                draw_count: frame.draw_calls as usize,
+                max_draws: REFERENCE_RENDER_DRAW_BUDGET as usize,
+            },
+        ));
     }
     let draw_budget_ok = frame.draw_calls <= REFERENCE_RENDER_DRAW_BUDGET;
     frame.image.write_bmp(bmp_path)?;

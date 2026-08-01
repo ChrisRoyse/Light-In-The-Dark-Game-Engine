@@ -108,8 +108,10 @@ pub(super) fn measure(image: &ForwardPlusGpuImage) -> ForwardPlusGpuMetrics {
 }
 
 fn image_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
-    EngineError::ClusteredLightingInvalidConfig {
-        field: field.into(),
-        reason: reason.into(),
-    }
+    EngineError::Rendering(
+        litd_engine::error::RenderingError::ClusteredLightingInvalidConfig {
+            field: field.into(),
+            reason: reason.into(),
+        },
+    )
 }

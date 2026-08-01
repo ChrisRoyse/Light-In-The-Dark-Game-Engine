@@ -87,7 +87,10 @@ fn invalid_edge_scroll_input_fails_loud() {
         cursor_px: Vec2::new(1921.0, 10.0),
         margin_px: 64.0,
     }) {
-        Err(EngineError::CameraInvalidConfig { field, .. }) => {
+        Err(EngineError::Rendering(litd_engine::error::RenderingError::CameraInvalidConfig {
+            field,
+            ..
+        })) => {
             assert_eq!(field, "edge_scroll.cursor_px");
         }
         other => panic!("expected CameraInvalidConfig, got {other:?}"),
@@ -136,7 +139,10 @@ fn invalid_clip_planes_fail_loud() {
     config.near = 4.0;
     config.far = 2.0;
     match config.validate() {
-        Err(EngineError::CameraInvalidConfig { field, .. }) => assert_eq!(field, "near_far"),
+        Err(EngineError::Rendering(litd_engine::error::RenderingError::CameraInvalidConfig {
+            field,
+            ..
+        })) => assert_eq!(field, "near_far"),
         other => panic!("expected CameraInvalidConfig, got {other:?}"),
     }
 }

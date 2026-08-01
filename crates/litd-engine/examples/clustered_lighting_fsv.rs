@@ -48,7 +48,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ];
     let assignment = cluster_lights(grid, &lights)?;
     let overflow_code = match overflow_probe() {
-        Err(err @ EngineError::ClusteredLightingClusterOverflow { .. }) => err.code(),
+        Err(
+            err @ EngineError::Rendering(
+                litd_engine::error::RenderingError::ClusteredLightingClusterOverflow { .. },
+            ),
+        ) => err.code(),
         other => panic!("expected ClusteredLightingClusterOverflow, got {other:?}"),
     };
 

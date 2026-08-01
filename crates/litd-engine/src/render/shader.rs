@@ -463,11 +463,13 @@ fn binding_error<T>(
     binding: &BindingDecl,
     reason: impl Into<String>,
 ) -> Result<T, EngineError> {
-    Err(EngineError::ShaderBindingValidationFailed {
-        shader_id: shader.id.clone(),
-        binding: binding.label(),
-        reason: reason.into(),
-    })
+    Err(EngineError::Rendering(
+        litd_engine::error::RenderingError::ShaderBindingValidationFailed {
+            shader_id: shader.id.clone(),
+            binding: binding.label(),
+            reason: reason.into(),
+        },
+    ))
 }
 
 fn invalid_shader<T>(
@@ -478,10 +480,10 @@ fn invalid_shader<T>(
 }
 
 fn invalid_shader_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
-    EngineError::ShaderInvalidConfig {
+    EngineError::Rendering(litd_engine::error::RenderingError::ShaderInvalidConfig {
         field: field.into(),
         reason: reason.into(),
-    }
+    })
 }
 
 #[cfg(test)]

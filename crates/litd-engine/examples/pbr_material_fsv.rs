@@ -62,7 +62,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut invalid = material.clone();
         invalid.roughness_factor = 0.0;
         match invalid.validate() {
-            Err(err @ EngineError::PbrMaterialInvalidFactor { .. }) => err.code(),
+            Err(
+                err @ EngineError::Rendering(
+                    litd_engine::error::RenderingError::PbrMaterialInvalidFactor { .. },
+                ),
+            ) => err.code(),
             other => panic!("expected PbrMaterialInvalidFactor, got {other:?}"),
         }
     };

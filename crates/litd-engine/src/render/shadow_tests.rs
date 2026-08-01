@@ -33,10 +33,10 @@ fn shadow_atlas_overflow_fails_loud() {
         ..ShadowSettings::default()
     };
     match build_shadow_plan(settings, test_camera(), &test_lights()) {
-        Err(EngineError::ShadowAtlasOverflow {
+        Err(EngineError::Rendering(litd_engine::error::RenderingError::ShadowAtlasOverflow {
             required_tiles,
             available_tiles,
-        }) => {
+        })) => {
             assert_eq!(required_tiles, 11);
             assert_eq!(available_tiles, 1);
         }

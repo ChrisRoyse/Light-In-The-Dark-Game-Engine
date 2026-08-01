@@ -24,9 +24,13 @@ fn binding_mismatch_fails_loud() {
     let mut layout = fixture_bindings();
     layout[2].kind = BindingKind::UniformBuffer;
     match build_shader_plan(ShaderSystemSettings::default(), &shader, &layout) {
-        Err(EngineError::ShaderBindingValidationFailed {
-            shader_id, binding, ..
-        }) => {
+        Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::ShaderBindingValidationFailed {
+                shader_id,
+                binding,
+                ..
+            },
+        )) => {
             assert_eq!(shader_id, "litd.test.shader");
             assert_eq!(binding, "group=1,binding=1");
         }
@@ -42,7 +46,10 @@ fn missing_entry_point_fails_loud() {
         ShaderEntryPoints::compute("missing_main"),
     );
     match build_shader_plan(ShaderSystemSettings::default(), &shader, &[]) {
-        Err(EngineError::ShaderInvalidConfig { field, .. }) => {
+        Err(EngineError::Rendering(litd_engine::error::RenderingError::ShaderInvalidConfig {
+            field,
+            ..
+        })) => {
             assert_eq!(field, "shader.entry_points.compute");
         }
         other => panic!("expected ShaderInvalidConfig, got {other:?}"),

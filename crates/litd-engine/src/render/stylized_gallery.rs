@@ -198,9 +198,11 @@ fn invalid_gallery<T>(
 }
 
 fn gallery_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
-    EngineError::StylizedShaderInvalidConfig {
-        preset: "shader_gallery".to_string(),
-        field: field.into(),
-        reason: reason.into(),
-    }
+    EngineError::Rendering(
+        litd_engine::error::RenderingError::StylizedShaderInvalidConfig {
+            preset: "shader_gallery".to_string(),
+            field: field.into(),
+            reason: reason.into(),
+        },
+    )
 }

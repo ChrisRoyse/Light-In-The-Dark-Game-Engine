@@ -201,7 +201,9 @@ fn catalog_fails_loud_on_invalid_or_ambiguous_inputs() {
             records: duplicate_id,
         },
     ) {
-        Err(EngineError::MaterialCatalogInvalidConfig { field, .. }) => {
+        Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::MaterialCatalogInvalidConfig { field, .. },
+        )) => {
             assert_eq!(field, "records.record_id");
         }
         other => panic!("expected MaterialCatalogInvalidConfig, got {other:?}"),
@@ -224,7 +226,9 @@ fn catalog_fails_loud_on_invalid_or_ambiguous_inputs() {
         },
     );
     match result {
-        Err(EngineError::MaterialCatalogInvalidConfig { field, .. }) => {
+        Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::MaterialCatalogInvalidConfig { field, .. },
+        )) => {
             assert_eq!(field, "material.textures.slot");
         }
         other => panic!("expected MaterialCatalogInvalidConfig, got {other:?}"),

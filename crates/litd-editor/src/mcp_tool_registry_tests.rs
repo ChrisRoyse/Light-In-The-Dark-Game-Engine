@@ -75,7 +75,9 @@ fn dispatch_routes_material_tool_to_material_handler_not_render() {
     )
     .unwrap_err();
     match error {
-        EngineError::MaterialCatalogInvalidConfig { field, .. } => {
+        EngineError::Rendering(
+            litd_engine::error::RenderingError::MaterialCatalogInvalidConfig { field, .. },
+        ) => {
             assert_eq!(field, "editor.material_editor_mcp.arguments");
         }
         other => panic!("expected material handler error, got {other:?}"),

@@ -195,22 +195,26 @@ fn fresnel_schlick(cos_theta: f32, f0: Vec3) -> Vec3 {
 
 fn validate_range(field: &'static str, value: f32, min: f32, max: f32) -> Result<(), EngineError> {
     if !value.is_finite() || value < min || value > max {
-        return Err(EngineError::PbrMaterialInvalidFactor {
-            field,
-            value,
-            min,
-            max,
-        });
+        return Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::PbrMaterialInvalidFactor {
+                field,
+                value,
+                min,
+                max,
+            },
+        ));
     }
     Ok(())
 }
 
 fn normalize_checked(field: &'static str, vector: Vec3) -> Result<Vec3, EngineError> {
     if !vector.is_finite() || vector.length_squared() <= f32::EPSILON {
-        return Err(EngineError::PbrInvalidVector {
-            field,
-            value: vector.to_array(),
-        });
+        return Err(EngineError::Rendering(
+            litd_engine::error::RenderingError::PbrInvalidVector {
+                field,
+                value: vector.to_array(),
+            },
+        ));
     }
     Ok(vector.normalize())
 }
@@ -237,7 +241,9 @@ mod tests {
         let mut material = PbrMaterial::new("bad");
         material.roughness_factor = 0.0;
         match material.validate() {
-            Err(EngineError::PbrMaterialInvalidFactor { field, .. }) => {
+            Err(EngineError::Rendering(
+                litd_engine::error::RenderingError::PbrMaterialInvalidFactor { field, .. },
+            )) => {
                 assert_eq!(field, "roughness_factor");
             }
             other => panic!("expected PbrMaterialInvalidFactor, got {other:?}"),

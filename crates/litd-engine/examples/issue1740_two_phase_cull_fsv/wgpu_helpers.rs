@@ -117,9 +117,11 @@ pub fn map_readback(device: &wgpu::Device, buffer: &wgpu::Buffer) -> Result<Vec<
         .map_err(|error| poll_error("map", error))?;
     rx.recv()
         .map_err(|error| poll_error("callback", error))?
-        .map_err(|error| EngineError::BatchingInvalidConfig {
-            field: "gpu.readback.map".to_string(),
-            reason: format!("{error:?}"),
+        .map_err(|error| {
+            EngineError::Rendering(litd_engine::error::RenderingError::BatchingInvalidConfig {
+                field: "gpu.readback.map".to_string(),
+                reason: format!("{error:?}"),
+            })
         })?;
     let mapped = slice.get_mapped_range();
     let bytes = mapped.to_vec();
@@ -129,8 +131,8 @@ pub fn map_readback(device: &wgpu::Device, buffer: &wgpu::Buffer) -> Result<Vec<
 }
 
 pub fn poll_error(stage: &str, error: impl std::fmt::Display) -> EngineError {
-    EngineError::BatchingInvalidConfig {
+    EngineError::Rendering(litd_engine::error::RenderingError::BatchingInvalidConfig {
         field: format!("gpu.readback.{stage}"),
         reason: error.to_string(),
-    }
+    })
 }
