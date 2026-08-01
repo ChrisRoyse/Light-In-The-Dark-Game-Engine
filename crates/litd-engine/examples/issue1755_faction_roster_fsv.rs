@@ -57,10 +57,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 )
             })
         });
-    let decisions = workers
-        .into_iter()
-        .map(|worker| worker.join().map_err(|_| "roster worker panicked")?)
-        .collect::<Result<Vec<_>, _>>()?;
+    let mut decisions = Vec::new();
+    for worker in workers {
+        decisions.push(
+            worker
+                .join()
+                .map_err(|_| std::io::Error::other("roster worker panicked"))??,
+        );
+    }
     let after_concurrent = EngineCalyxDatabase::open((*shared).clone())?;
     let concurrent_state =
         read_faction_roster_state(&after_concurrent, clan_id, BERSERKER_CLAN_CHIEF_POLICY_ID)?;
