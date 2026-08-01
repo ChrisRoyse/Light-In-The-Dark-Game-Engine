@@ -44,7 +44,13 @@ param(
 
     # Run every package's exhaustive cfg(test) suite instead of the routine production golden
     # targets. This is intentionally opt-in: the push loop should stay short and deterministic.
-    [switch]$FullTests
+    [switch]$FullTests,
+
+    # For docs/scripts-only pushes, run the static/script integrity subset and avoid compiling
+    # the Rust graph. Any Rust/Cargo/Calyx input automatically selects the production gate;
+    # -FullTests always overrides this policy.
+    [switch]$ChangedOnly,
+    [string]$BaseRef = "origin/main"
 )
 
 Set-StrictMode -Version Latest
@@ -219,6 +225,52 @@ pwsh -File scripts\lint.ps1 -Deny$(if ($FullTests) { ' -AllTargets' })
     Write-Host "PRE_PUSH_GATE_OK step=lint"
 }
 
+function Get-CompileRelevantChangeSet {
+    Push-Location -LiteralPath $repoRoot
+    try {
+        $paths = @(git diff --name-only --diff-filter=ACMRTUXB "$BaseRef...HEAD")
+        $code = $LASTEXITCODE
+    } finally {
+        Pop-Location
+    }
+    if ($code -ne 0) {
+        throw "PRE_PUSH_GATE_FAILED: could not read changed paths for base ref '$BaseRef' (exit_code=$code)"
+    }
+    $compileRelevant = @($paths | Where-Object {
+        $_ -match '^(Calyx/|crates/|Cargo\.toml$|Cargo\.lock$)'
+    }).Count -gt 0
+    Write-Host "PRE_PUSH_GATE_CHANGED_ONLY base_ref=$BaseRef changed_paths=$($paths.Count) compile_required=$compileRelevant"
+    [pscustomobject]@{ Paths = $paths; CompileRelevant = $compileRelevant }
+}
+
+function Invoke-StaticOnlyStep {
+    Write-Host "PRE_PUSH_GATE_START step=static-only command=script integrity and declaration gates"
+    $staticScripts = @(
+        "check-ascii-gate-scripts.ps1",
+        "check-windows-platform.ps1",
+        "check-fsv-idioms.ps1",
+        "check-doctrine-refs.ps1",
+        "check-doc-refs.ps1"
+    )
+    foreach ($name in $staticScripts) {
+        $script = Join-Path $PSScriptRoot $name
+        if (-not (Test-Path -LiteralPath $script -PathType Leaf)) {
+            throw "PRE_PUSH_GATE_FAILED: static script not found: $script"
+        }
+        Write-Host "PRE_PUSH_GATE_START step=static-only:$name command=$script"
+        & $psHost -NoProfile -ExecutionPolicy Bypass -File $script
+        if ($LASTEXITCODE -ne 0) {
+            throw "PRE_PUSH_GATE_FAILED: step=static-only:$name exit_code=$LASTEXITCODE"
+        }
+    }
+    $examples = Join-Path $PSScriptRoot "check-examples.ps1"
+    & $psHost -NoProfile -ExecutionPolicy Bypass -File $examples -ChangedOnly -BaseRef $BaseRef
+    if ($LASTEXITCODE -ne 0) {
+        throw "PRE_PUSH_GATE_FAILED: step=static-only:check-examples exit_code=$LASTEXITCODE"
+    }
+    Write-Host "PRE_PUSH_GATE_OK step=static-only"
+}
+
 function Get-WorkspacePackages {
     Push-Location -LiteralPath $repoRoot
     try {
@@ -252,10 +304,18 @@ try {
         throw "PRE_PUSH_GATE_FAILED: workspace manifest not found at $manifest"
     }
 
+    $changeSet = if ($ChangedOnly -and -not $FullTests) {
+        Get-CompileRelevantChangeSet
+    } else {
+        [pscustomobject]@{ Paths = @(); CompileRelevant = $true }
+    }
+
     $effectivePackages = if ($Packages -and $Packages.Count -gt 0) {
         # Accept both space-separated (-Packages a b c) and comma-separated (-Packages a,b,c);
         # with `-File`, a comma-joined value arrives as one string, so split it defensively.
         @($Packages | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    } elseif ($ChangedOnly -and -not $FullTests -and -not $changeSet.CompileRelevant) {
+        @()
     } else {
         @(Get-WorkspacePackages)
     }
@@ -292,6 +352,14 @@ try {
     Write-Host "PRE_PUSH_GATE_TEST_PLAN mode=$testPlan"
     $exclusionReason = if ($FullTests) { "production-check-and-golden-executable" } else { "routine-production-golden-selection" }
     Write-Host "PRE_PUSH_GATE_TEST_EXCLUSIONS packages=$($testGateExcludedPackages -join ',') reason=$exclusionReason"
+
+    if ($ChangedOnly -and -not $FullTests -and -not $changeSet.CompileRelevant) {
+        Invoke-StaticOnlyStep
+        $overallStopwatch.Stop()
+        Write-Host ""
+        Write-Host "PRE_PUSH_GATE_OK all_steps_passed=true mode=static-only elapsed_seconds=$([math]::Round($overallStopwatch.Elapsed.TotalSeconds, 1))"
+        exit 0
+    }
 
     Invoke-CargoCheckStep
     Invoke-EngineGoldenStep
