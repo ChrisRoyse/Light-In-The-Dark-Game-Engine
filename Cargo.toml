@@ -80,6 +80,17 @@ debug = false          # deps are never stepped into by the gate; strip their de
 opt-level = 0
 debug = false
 
+[profile.routine]
+# The routine golden executable is a correctness probe, not a shipped binary. Keep the
+# first-party engine at the normal dev optimization level while compiling its large dependency
+# graph without release-style optimization. Cargo profiles are the supported way to trade
+# compile time against runtime optimization for a dedicated workflow; the normal dev/test and
+# release profiles remain unchanged (#1895).
+inherits = "dev"
+
+[profile.routine.package."*"]
+opt-level = 0
+
 [profile.test.build-override]
 opt-level = 0
 debug = false

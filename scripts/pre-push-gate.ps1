@@ -275,17 +275,17 @@ pwsh -File scripts\check-examples.ps1$(if (-not $FullTests) { " -ChangedOnly -Ba
 }
 
 function Invoke-EngineGoldenStep {
-    Write-Host "PRE_PUSH_GATE_START step=engine-golden command=cargo run --locked -p litd-engine-routine-golden --target-dir $warmTarget"
+    Write-Host "PRE_PUSH_GATE_START step=engine-golden command=cargo run --locked --profile routine -p litd-engine-routine-golden --target-dir $warmTarget"
     Push-Location -LiteralPath $repoRoot
     try {
-        & cargo run --locked -p litd-engine-routine-golden --manifest-path $manifest --target-dir $warmTarget
+        & cargo run --locked --profile routine -p litd-engine-routine-golden --manifest-path $manifest --target-dir $warmTarget
         $code = $LASTEXITCODE
     } finally {
         Pop-Location
     }
     if ($code -ne 0) {
         Write-GateFailure -Step "engine-golden" -Fix @"
-cargo run --locked -p litd-engine-routine-golden --target-dir $warmTarget
+cargo run --locked --profile routine -p litd-engine-routine-golden --target-dir $warmTarget
 (the production-profile engine golden path failed; inspect the structured ENGINE_GOLDEN_* output above)
 "@
         throw "PRE_PUSH_GATE_FAILED: step=engine-golden exit_code=$code"
