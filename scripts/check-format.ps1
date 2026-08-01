@@ -119,10 +119,15 @@ function Get-ChangedPackageNames {
     $formatAllCalyx = $false
     foreach ($relativePath in $ChangedPaths) {
         $normalized = ([string]$relativePath).Replace('/', '\')
-        if ($normalized -eq "Cargo.toml" -or $normalized -eq "Cargo.lock" -or $normalized -eq "rustfmt.toml") {
+        # Workspace manifests/lockfiles affect package discovery and dependency resolution, but
+        # they do not change which Rust sources rustfmt formats. Staged Rust paths are mapped to
+        # their owning packages below, so a manifest-only commit must not fan out to every
+        # formatter (#1895). rustfmt.toml remains workspace-wide because it changes formatting
+        # policy itself.
+        if ($normalized -eq "rustfmt.toml") {
             $formatAllGameEditor = $true
             $formatAllCalyx = $true
-        } elseif ($normalized -eq "Calyx\Cargo.toml" -or $normalized -eq "Calyx\Cargo.lock" -or $normalized -eq "Calyx\rustfmt.toml") {
+        } elseif ($normalized -eq "Calyx\rustfmt.toml") {
             $formatAllCalyx = $true
         }
     }
