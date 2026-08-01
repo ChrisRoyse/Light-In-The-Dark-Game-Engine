@@ -67,6 +67,7 @@ impl FromStr for ReplaySpeed {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+/// Fully validated values consumed by the engine-backed runner.
 pub struct CliArgs {
     pub package_path: PathBuf,
     pub readback_path: Option<PathBuf>,
