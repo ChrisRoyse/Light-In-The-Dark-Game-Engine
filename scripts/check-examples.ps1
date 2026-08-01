@@ -29,6 +29,10 @@
     Git ref used with -ChangedOnly to determine the pushed change set. Defaults to
     origin/main and fails loud if the ref cannot be read.
 
+.PARAMETER GoldenOnly
+    Compile only the trust-critical golden example list while still auditing declaration
+    coverage for every example source. The default remains exhaustive.
+
 .EXAMPLE
     pwsh -File scripts\check-examples.ps1
 .EXAMPLE
@@ -39,7 +43,8 @@ param(
     [string]$Package,
     [string]$TargetDir,
     [switch]$ChangedOnly,
-    [string]$BaseRef = "origin/main"
+    [string]$BaseRef = "origin/main",
+    [switch]$GoldenOnly
 )
 
 Set-StrictMode -Version Latest
@@ -67,6 +72,24 @@ if ($ChangedOnly) {
         $_ -match '^(Calyx/|crates/|Cargo\.toml$|Cargo\.lock$)'
     }).Count -gt 0
     Write-Host "CHECK_EXAMPLES_CHANGED_ONLY base_ref=$BaseRef changed_paths=$($changedPaths.Count) compile_required=$compileExamples"
+}
+
+$goldenExamples = @{
+    "litd-engine" = @(
+        "issue1112_physics_determinism_fsv", "issue1115_calyx_persistence_fsv",
+        "issue1110_rapier_physics_fsv", "ecs_fsv", "issue1047_skilled_rewards_fsv",
+        "issue1063_infernal_deeps_fsv", "issue1070_infernal_attrition_fsv",
+        "issue1061_undeath_fsv"
+    )
+    "litd-editor" = @(
+        "issue1467_surface_parity_readback", "issue870_scene_composition_fsv",
+        "issue872_hud_ui_builder_fsv", "editor_rpg_map_runtime_issue1445_fsv",
+        "mcp_world_tools_fsv", "mcp_object_tools_fsv"
+    )
+    "litd-game" = @(
+        "game_positional_audio_fsv", "issue1460_frame_loop_fsv",
+        "issue1891_package_map_rts_fsv"
+    )
 }
 
 # Packages that actually own example targets (crates/<pkg>/examples/*.rs).
@@ -107,11 +130,22 @@ foreach ($pkg in $examplePackages) {
     }
 
     if ($compileExamples) {
-        Write-Host "== cargo check --features fsv --examples -p $pkg  ($count example files, all gated) =="
-        $cargoArgs = @("check", "--features", "fsv", "--examples", "--manifest-path", $manifest, "-p", $pkg)
-        if ($TargetDir) { $cargoArgs += @("--target-dir", $TargetDir) }
-        & cargo @cargoArgs
-        if ($LASTEXITCODE -ne 0) { $failed += $pkg }
+        if ($GoldenOnly) {
+            $compileNames = @($goldenExamples[$pkg])
+            Write-Host "== cargo check --features fsv --example -p $pkg  (golden=$($compileNames.Count), declarations=$count) =="
+            foreach ($exampleName in $compileNames) {
+                $cargoArgs = @("check", "--features", "fsv", "--example", $exampleName, "--manifest-path", $manifest, "-p", $pkg)
+                if ($TargetDir) { $cargoArgs += @("--target-dir", $TargetDir) }
+                & cargo @cargoArgs
+                if ($LASTEXITCODE -ne 0) { $failed += "$pkg/$exampleName" }
+            }
+        } else {
+            Write-Host "== cargo check --features fsv --examples -p $pkg  ($count example files, all gated) =="
+            $cargoArgs = @("check", "--features", "fsv", "--examples", "--manifest-path", $manifest, "-p", $pkg)
+            if ($TargetDir) { $cargoArgs += @("--target-dir", $TargetDir) }
+            & cargo @cargoArgs
+            if ($LASTEXITCODE -ne 0) { $failed += $pkg }
+        }
     } else {
         Write-Host "CHECK_EXAMPLES_COMPILE_SKIPPED package=$pkg reason=changed-set-has-no-Rust-Cargo-Calyx-input"
     }
@@ -121,7 +155,11 @@ if ($failed.Count -gt 0) {
     throw "CHECK_EXAMPLES_FAILED: examples failed to compile in: $($failed -join ', ')"
 }
 if ($compileExamples) {
-    Write-Host "check-examples: all example targets compile."
+    if ($GoldenOnly) {
+        Write-Host "check-examples: golden example targets compile; all declarations audited."
+    } else {
+        Write-Host "check-examples: all example targets compile."
+    }
 } else {
     Write-Host "check-examples: declaration coverage passed; compilation was not required by the changed-set policy."
 }

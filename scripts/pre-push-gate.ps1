@@ -148,14 +148,14 @@ function Invoke-CheckExamplesStep {
     }
     $exampleArgs = @("-TargetDir", $warmTarget)
     if (-not $FullTests) {
-        $exampleArgs += @("-ChangedOnly", "-BaseRef", "origin/main")
+        $exampleArgs += @("-ChangedOnly", "-BaseRef", "origin/main", "-GoldenOnly")
     }
     Write-Host "PRE_PUSH_GATE_START step=check-examples command=$script $($exampleArgs -join ' ')"
     & $psHost -NoProfile -ExecutionPolicy Bypass -File $script @exampleArgs
     $code = $LASTEXITCODE
     if ($code -ne 0) {
         Write-GateFailure -Step "check-examples" -Fix @"
-pwsh -File scripts\check-examples.ps1$(if (-not $FullTests) { ' -ChangedOnly -BaseRef origin/main' })
+pwsh -File scripts\check-examples.ps1$(if (-not $FullTests) { ' -ChangedOnly -BaseRef origin/main -GoldenOnly' })
 (an FSV example target stopped compiling; exit_code=$code)
 "@
         throw "PRE_PUSH_GATE_FAILED: step=check-examples exit_code=$code"
