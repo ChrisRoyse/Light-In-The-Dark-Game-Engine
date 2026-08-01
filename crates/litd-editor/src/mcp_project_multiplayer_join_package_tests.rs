@@ -66,7 +66,7 @@ fn issue805_guest_join_rejects_corrupt_or_missing_package_without_state_change()
     assert!(
         corrupt_error
             .to_string()
-            .contains("joining package bytes do not match")
+            .contains("package bytes do not match expected proof")
     );
 
     let before_missing = multiplayer_summary(&paths);
