@@ -6,6 +6,10 @@ param(
 
     [string]$TestFilter,
 
+    # Select one explicit integration-test target. This keeps the routine gate on the
+    # production-only golden path instead of compiling the package's cfg(test) unit-test graph.
+    [string]$TestTarget,
+
     [string[]]$Examples,
 
     [string[]]$Features,
@@ -49,6 +53,9 @@ $runnerArgs = @{
 }
 if ($TestFilter) {
     $runnerArgs.TestFilter = $TestFilter
+}
+if ($TestTarget) {
+    $runnerArgs.TestTarget = $TestTarget
 }
 if ($Examples -and $Examples.Count -gt 0) {
     $runnerArgs.Examples = $Examples

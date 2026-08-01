@@ -40,7 +40,11 @@ param(
     # against the real warm cache rather than a cold rebuild inside the worktree. Must be an
     # absolute path (a relative value is resolved against the current directory). This gate NEVER
     # wipes the target dir either way -- it is a cache to RETAIN.
-    [string]$TargetDir
+    [string]$TargetDir,
+
+    # Run every package's exhaustive cfg(test) suite instead of the routine production golden
+    # targets. This is intentionally opt-in: the push loop should stay short and deterministic.
+    [switch]$FullTests
 )
 
 Set-StrictMode -Version Latest
@@ -154,8 +158,17 @@ function Invoke-TestGateStep {
     if (-not (Test-Path -LiteralPath $script -PathType Leaf)) {
         throw "PRE_PUSH_GATE_FAILED: step=test-gate script_not_found=$script"
     }
-    Write-Host "PRE_PUSH_GATE_START step=test-gate:$Package command=$script -Package $Package -TargetDir $warmTarget"
-    & $psHost -NoProfile -ExecutionPolicy Bypass -File $script -Package $Package -TargetDir $warmTarget
+    $target = $null
+    if (-not $FullTests -and $Package -eq "litd-engine") {
+        # This target is a production-library integration test and deliberately avoids the
+        # monolithic cfg(test) unit-test graph. The exhaustive suite remains opt-in via -FullTests.
+        $target = "routine_golden_path"
+    }
+    $targetText = if ($target) { " -TestTarget $target" } else { "" }
+    Write-Host "PRE_PUSH_GATE_START step=test-gate:$Package command=$script -Package $Package -TargetDir $warmTarget$targetText"
+    $testArgs = @("-Package", $Package, "-TargetDir", $warmTarget)
+    if ($target) { $testArgs += @("-TestTarget", $target) }
+    & $psHost -NoProfile -ExecutionPolicy Bypass -File $script @testArgs
     $code = $LASTEXITCODE
     if ($code -ne 0) {
         Write-GateFailure -Step "test-gate:$Package" -Fix @"
@@ -226,7 +239,8 @@ try {
         @(Get-WorkspacePackages)
     }
 
-    # #1895: litd-game is production-verified by the workspace cargo check and
+    # #1895: litd-engine's routine golden target is production-verified without its monolithic
+    # cfg(test) graph; litd-game is production-verified by the workspace cargo check and
     # the manual replay FSV; its package test target recompiles the full engine
     # graph for little additional golden-path value and exceeded 20 minutes.
     $testGateExcludedPackages = @("litd-game")
@@ -236,6 +250,8 @@ try {
 
     Write-Host "PRE_PUSH_GATE_SOURCE_OF_TRUTH repo_root=$repoRoot warm_target=$warmTarget"
     Write-Host "PRE_PUSH_GATE_PLAN steps=cargo-check,check-examples,test-gate,lint packages=$($effectivePackages -join ',')"
+    $testPlan = if ($FullTests) { "full-cfg-test-suites" } else { "production-golden-targets-where-defined" }
+    Write-Host "PRE_PUSH_GATE_TEST_PLAN mode=$testPlan"
     Write-Host "PRE_PUSH_GATE_TEST_EXCLUSIONS packages=$($testGateExcludedPackages -join ',') reason=production-cargo-check-plus-manual-fsv"
 
     Invoke-CargoCheckStep

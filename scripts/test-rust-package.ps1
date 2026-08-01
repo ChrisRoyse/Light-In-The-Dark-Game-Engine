@@ -10,6 +10,11 @@ param(
 
     [string]$TestFilter,
 
+    # Select one explicit integration-test target. Unlike the default --tests selection, this
+    # avoids compiling the package's cfg(test) unit-test target when a production golden path
+    # exists. Full package tests remain available by omitting this parameter.
+    [string]$TestTarget,
+
     [string[]]$Examples,
 
     [string[]]$Features,
@@ -121,11 +126,22 @@ $commandArgs = @("test")
 if ($Locked) {
     $commandArgs += "--locked"
 }
+if ($TestTarget -and $Examples -and $Examples.Count -gt 0) {
+    throw "TEST_GATE_INVALID: TestTarget cannot be combined with Examples"
+}
+if ($TestTarget -and $TestFilter) {
+    throw "TEST_GATE_INVALID: TestTarget cannot be combined with TestFilter"
+}
 if ($Examples -and $Examples.Count -gt 0) {
     foreach ($example in $Examples) { $commandArgs += @("--example", $example) }
 } else {
-    # Normal gates exclude examples; the explicit example gate supplies harnessless mains.
-    $commandArgs += "--tests"
+    if ($TestTarget) {
+        # Cargo target selection avoids the implicit library/binary unit-test builds from --tests.
+        $commandArgs += @("--test", $TestTarget)
+    } else {
+        # Normal gates exclude examples; the explicit example gate supplies harnessless mains.
+        $commandArgs += "--tests"
+    }
 }
 $commandArgs += @("--manifest-path", $manifest, "-p", $Package)
 if ($Features -and $Features.Count -gt 0) {
@@ -293,6 +309,7 @@ function Write-TestGateReport {
     $report = [ordered]@{
         package = $Package
         test_filter = if ($TestFilter) { $TestFilter } else { $null }
+        test_target = if ($TestTarget) { $TestTarget } else { $null }
         examples = @($Examples)
         test_execution_count = $testExecutionCount
         features = @($Features)
