@@ -92,22 +92,41 @@ function Write-GateFailure {
 }
 
 function Invoke-CargoCheckStep {
-    Write-Host "PRE_PUSH_GATE_START step=cargo-check command=cargo check --workspace --all-targets --target-dir $warmTarget"
+    Write-Host "PRE_PUSH_GATE_START step=cargo-check command=cargo check --workspace --all-targets --exclude litd-game --target-dir $warmTarget"
     Push-Location -LiteralPath $repoRoot
     try {
-        & cargo check --workspace --all-targets --manifest-path $manifest --target-dir $warmTarget
-        $code = $LASTEXITCODE
+        # #1895: litd-game's test targets rebuild the full replay/engine graph while
+        # adding no production coverage beyond the dedicated replay FSV and routine
+        # golden gates. Keep all workspace targets except that package, then compile
+        # the real production runner explicitly below.
+        & cargo check --workspace --all-targets --exclude litd-game --manifest-path $manifest --target-dir $warmTarget
+        $workspaceCode = $LASTEXITCODE
+        if ($workspaceCode -eq 0) {
+            Write-Host "PRE_PUSH_GATE_START step=cargo-check-litd-game-production command=cargo check -p litd-game --bin litd-game --target-dir $warmTarget"
+            & cargo check -p litd-game --bin litd-game --manifest-path $manifest --target-dir $warmTarget
+            $productionCode = $LASTEXITCODE
+        } else {
+            $productionCode = 0
+        }
     } finally {
         Pop-Location
     }
-    if ($code -ne 0) {
-        Write-GateFailure -Step "cargo-check" -Fix @"
-cargo check --workspace --all-targets
-(cargo named the failing crate/file above with exit_code=$code)
+    if ($workspaceCode -ne 0) {
+        Write-GateFailure -Step "cargo-check-workspace" -Fix @"
+cargo check --workspace --all-targets --exclude litd-game
+(cargo named the failing crate/file above with exit_code=$workspaceCode)
 "@
-        throw "PRE_PUSH_GATE_FAILED: step=cargo-check exit_code=$code"
+        throw "PRE_PUSH_GATE_FAILED: step=cargo-check-workspace exit_code=$workspaceCode"
     }
-    Write-Host "PRE_PUSH_GATE_OK step=cargo-check"
+    if ($productionCode -ne 0) {
+        Write-GateFailure -Step "cargo-check-litd-game-production" -Fix @"
+cargo check -p litd-game --bin litd-game
+(cargo named the failing crate/file above with exit_code=$productionCode)
+"@
+        throw "PRE_PUSH_GATE_FAILED: step=cargo-check-litd-game-production exit_code=$productionCode"
+    }
+    Write-Host "PRE_PUSH_GATE_OK step=cargo-check-workspace"
+    Write-Host "PRE_PUSH_GATE_OK step=cargo-check-litd-game-production"
 }
 
 function Invoke-CheckExamplesStep {
