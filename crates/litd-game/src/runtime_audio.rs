@@ -184,13 +184,6 @@ impl GameRuntimeAudio {
     }
 }
 
-#[cfg(test)]
-pub fn build_runtime_audio_state_for_package(
-    package: &RuntimePackageReadback,
-) -> Result<RuntimeAudioState, EngineError> {
-    Ok(GameRuntimeAudio::from_package(package)?.state)
-}
-
 fn build_runtime_audio_plan(
     package: &RuntimePackageReadback,
 ) -> Result<RuntimeAudioPlan, EngineError> {
