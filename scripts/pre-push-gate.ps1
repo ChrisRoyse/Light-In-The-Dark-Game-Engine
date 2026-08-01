@@ -334,10 +334,10 @@ function Invoke-LintStep {
         $lintArgs += @("-TargetDir", $LintTargetDir)
     }
     if ($LintPackages -and $LintPackages.Count -gt 0) {
-        # Flatten the array into command-line tokens. Passing `$LintPackages` as the second
-        # element creates one nested System.String[] argument; PowerShell then forwards only
-        # the first package as the parameter value and treats the rest as positional input.
-        $lintArgs += @("-GameEditorPackages") + @($LintPackages)
+        # Serialize the array as one comma-delimited token across the child PowerShell process.
+        # Passing separate tokens makes the second package look like an unexpected positional
+        # argument to lint.ps1's [string[]] parameter.
+        $lintArgs += @("-GameEditorPackages", ($LintPackages -join ","))
     }
     if ($FullTests) {
         $lintArgs += "-AllTargets"
