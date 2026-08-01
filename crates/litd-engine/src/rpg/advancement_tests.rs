@@ -4,13 +4,15 @@ use crate::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
         RPG_ADVANCEMENT_SCHEMA, advancement_content_records, apply_advancement_plan,
-        persist_and_lower_rpg_authored_content, validate_rpg_authored_content_records,
+        apply_class_spec_advancement_plan, persist_and_lower_rpg_authored_content,
+        validate_rpg_authored_content_records,
     },
     rpg_advancement_test_fixture::{
         duplicate_learning_state, happy_input, happy_rules, insufficient_practices,
         resource_ability, study_insufficient_points, train_attribute_cap_exceeded,
         unknown_ability_use,
     },
+    rpg_class_specs_fixture_thief::thief_class_spec,
 };
 
 #[test]
@@ -76,6 +78,15 @@ fn issue962_advancement_fails_closed_on_invalid_edges() {
         study_insufficient_points(),
         "LITD-RPG-ADVANCEMENT-INVALID-CONFIG",
     );
+}
+
+#[test]
+fn issue1750_class_spec_boundary_rejects_cross_class_ability() {
+    let error =
+        apply_class_spec_advancement_plan(&happy_input(), &happy_rules(), &thief_class_spec())
+            .expect_err("an ability absent from the authored ClassSpec must fail closed");
+    assert_eq!(error.code(), "LITD-RPG-ADVANCEMENT-INVALID-CONFIG");
+    assert!(error.to_string().contains("ability.cinder_bash"));
 }
 
 #[test]
