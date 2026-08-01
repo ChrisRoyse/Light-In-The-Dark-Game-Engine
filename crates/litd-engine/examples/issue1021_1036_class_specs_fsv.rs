@@ -13,9 +13,9 @@ use litd_engine::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     fsv_artifacts::begin_issue_run,
     rpg::{
-        ClassRaceAccess, ClassSpec, class_spec_content_records, class_spec_readback,
-        load_class_spec_from_calyx, persist_and_lower_rpg_authored_content,
-        validate_class_race_access, validate_class_spec,
+        ClassRaceAccess, ClassSpec, class_spec_content_records, class_spec_eligibility,
+        class_spec_readback, load_class_spec_from_calyx, persist_and_lower_rpg_authored_content,
+        specialization_eligibility, validate_class_race_access, validate_class_spec,
     },
 };
 use litd_hash::sha256_hex;
@@ -73,6 +73,7 @@ mod transmuter_fixture;
 const CLASS_TYPES_PATH: &str = "crates/litd-engine/src/rpg/class_specs_types.rs";
 const CLASS_IMPL_PATH: &str = "crates/litd-engine/src/rpg/class_specs.rs";
 const CLASS_CONTENT_PATH: &str = "crates/litd-engine/src/rpg/class_specs_content.rs";
+const CLASS_ELIGIBILITY_PATH: &str = "crates/litd-engine/src/rpg/class_eligibility.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue1021_1036_class_specs_fsv.rs";
 const FIXTURE_PATHS: [&str; 16] = [
     "crates/litd-engine/src/rpg/class_specs_fixture_thief.rs",
@@ -231,12 +232,81 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     require_str(&v2_migration["healer_fount"], "supplication")?;
     require_str(&v2_migration["invoker_fount"], "invocation")?;
 
+    let paladin = paladin_fixture::paladin_class_spec();
+    let healer = healer_fixture::healer_class_spec();
+    let shaman = shaman_fixture::shaman_class_spec();
+    let eligibility = json!({
+        "paladin_orderly_good": class_spec_eligibility(
+            &paladin, "race.ashen_human", "good", "orderly"
+        )?,
+        "paladin_neutral_good": class_spec_eligibility(
+            &paladin, "race.ashen_human", "good", "neutral"
+        )?,
+        "paladin_chaotic_good_rejected": !class_spec_eligibility(
+            &paladin, "race.ashen_human", "good", "chaotic"
+        )?,
+        "healer_human_evil_allowed": class_spec_eligibility(
+            &healer, "race.ashen_human", "evil", "neutral"
+        )?,
+        "healer_elf_evil_rejected": !class_spec_eligibility(
+            &healer, "race.elf", "evil", "neutral"
+        )?,
+        "shaman_demonspawn_evil_chaotic": specialization_eligibility(
+            &shaman,
+            "spec.shaman.demonspawn",
+            "race.ashkin_deep",
+            "evil",
+            "chaotic",
+        )?,
+        "shaman_demonspawn_good_rejected": !specialization_eligibility(
+            &shaman,
+            "spec.shaman.demonspawn",
+            "race.ashkin_deep",
+            "good",
+            "chaotic",
+        )?,
+        "shaman_seraphs_wing_good_chaotic": specialization_eligibility(
+            &shaman,
+            "spec.shaman.seraphs_wing",
+            "race.ashkin_deep",
+            "good",
+            "chaotic",
+        )?,
+        "shaman_seraphs_wing_orderly_good_rejected": !specialization_eligibility(
+            &shaman,
+            "spec.shaman.seraphs_wing",
+            "race.ashkin_deep",
+            "good",
+            "orderly",
+        )?,
+    });
+    for key in [
+        "paladin_orderly_good",
+        "paladin_neutral_good",
+        "paladin_chaotic_good_rejected",
+        "healer_human_evil_allowed",
+        "healer_elf_evil_rejected",
+        "shaman_demonspawn_evil_chaotic",
+        "shaman_demonspawn_good_rejected",
+        "shaman_seraphs_wing_good_chaotic",
+        "shaman_seraphs_wing_orderly_good_rejected",
+    ] {
+        if eligibility[key] != json!(true) {
+            return Err(EngineError::RpgStatsInvalidConfig {
+                field: format!("eligibility.{key}"),
+                reason: "authored golden eligibility decision was false".to_string(),
+            }
+            .into());
+        }
+    }
+
     let source_readbacks = FIXTURE_PATHS
         .into_iter()
         .chain([
             CLASS_TYPES_PATH,
             CLASS_IMPL_PATH,
             CLASS_CONTENT_PATH,
+            CLASS_ELIGIBILITY_PATH,
             EXAMPLE_PATH,
         ])
         .map(source_readback)
@@ -268,6 +338,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "per_class": per_class,
         "edges": edges,
         "v2_migration": v2_migration,
+        "eligibility": eligibility,
     });
     require_i64(&report["expected_actuals"]["class_count"], 16)?;
     require_i64(&report["expected_actuals"]["content_rows_written"], 16)?;
