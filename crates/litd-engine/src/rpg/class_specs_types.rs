@@ -9,6 +9,8 @@ use super::race_specs_types::RaceAccessRule;
 ///   * `ClassSpec.fount` - the in-fiction power source (gap 7).
 ///   * `ClassSpec.alignment_exceptions` - per-race carve-outs on the class
 ///     alignment gate (gap 2).
+///   * `ClassSpec.max_level` - the authoritative per-class advancement ceiling
+///     (gap 6).
 ///   * `ClassLeveledAbility.specialization_ids` - a membership *set*, replacing
 ///     v1's single `specialization_id: Option<String>` (gap 4).
 ///   * `ClassLeveledAbility.acquisition` - the point-buy cost / prerequisite
@@ -30,6 +32,9 @@ pub const WARRIOR_CLASS_ID: &str = "class.ashen_warrior";
 pub struct ClassSpec {
     pub schema: String,
     pub class_id: String,
+    /// Authoritative class advancement ceiling. This is distinct from the world
+    /// maximum and is never inferred from the last ability row.
+    pub max_level: u16,
     pub display_name: String,
     pub player_facing_canon_name: String,
     pub source_issue: u32,
@@ -221,6 +226,7 @@ pub struct ClassVisualContract {
 pub struct ClassSpecReadback {
     pub schema: String,
     pub class_id: String,
+    pub max_level: u16,
     pub display_name: String,
     pub player_facing_canon_name: String,
     pub source_issue: u32,

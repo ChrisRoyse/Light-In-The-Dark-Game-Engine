@@ -44,6 +44,7 @@ pub(crate) fn invoker_class_spec() -> ClassSpec {
     ClassSpec {
         schema: RPG_CLASS_SPEC_SCHEMA.to_string(),
         class_id: INVOKER_CLASS_ID.to_string(),
+        max_level: 51,
         display_name: "Currentbraider".to_string(),
         player_facing_canon_name: "Currentbraider".to_string(),
         source_issue: 1032,

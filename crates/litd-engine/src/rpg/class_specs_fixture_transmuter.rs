@@ -43,6 +43,7 @@ pub(crate) fn transmuter_class_spec() -> ClassSpec {
     ClassSpec {
         schema: RPG_CLASS_SPEC_SCHEMA.to_string(),
         class_id: TRANSMUTER_CLASS_ID.to_string(),
+        max_level: 51,
         display_name: "Sinewright".to_string(),
         player_facing_canon_name: "Sinewright".to_string(),
         source_issue: 1033,

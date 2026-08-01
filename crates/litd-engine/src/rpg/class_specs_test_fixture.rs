@@ -27,6 +27,7 @@ pub(crate) fn warrior_class_spec() -> ClassSpec {
     ClassSpec {
         schema: RPG_CLASS_SPEC_SCHEMA.to_string(),
         class_id: WARRIOR_CLASS_ID.to_string(),
+        max_level: 51,
         display_name: "Warrior".to_string(),
         player_facing_canon_name: "Warrior".to_string(),
         source_issue: 1020,

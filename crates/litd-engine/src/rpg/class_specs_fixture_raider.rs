@@ -43,6 +43,7 @@ pub(crate) fn raider_class_spec() -> ClassSpec {
     ClassSpec {
         schema: RPG_CLASS_SPEC_SCHEMA.to_string(),
         class_id: RAIDER_CLASS_ID.to_string(),
+        max_level: 40,
         display_name: "Reach-Whelp Raider".to_string(),
         player_facing_canon_name: "Reach-Whelp Raider".to_string(),
         source_issue: 1026,

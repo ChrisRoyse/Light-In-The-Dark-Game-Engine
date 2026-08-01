@@ -31,6 +31,7 @@ pub fn class_spec_readback(spec: &ClassSpec) -> Result<ClassSpecReadback, Engine
     Ok(ClassSpecReadback {
         schema: spec.schema.clone(),
         class_id: spec.class_id.clone(),
+        max_level: spec.max_level,
         display_name: spec.display_name.clone(),
         player_facing_canon_name: spec.player_facing_canon_name.clone(),
         source_issue: spec.source_issue,
@@ -63,6 +64,9 @@ pub fn validate_class_spec(spec: &ClassSpec) -> Result<(), EngineError> {
         return invalid("schema", format!("expected {RPG_CLASS_SPEC_SCHEMA}"));
     }
     validate_token("class_id", &spec.class_id)?;
+    if spec.max_level == 0 || spec.max_level > 100 {
+        return invalid("max_level", "must be inside 1..=100");
+    }
     validate_text("display_name", &spec.display_name)?;
     validate_text("player_facing_canon_name", &spec.player_facing_canon_name)?;
     if spec.source_issue == 0 {
@@ -92,6 +96,16 @@ pub fn validate_class_spec(spec: &ClassSpec) -> Result<(), EngineError> {
     validate_token_list("allowed_armor", &spec.allowed_armor, false)?;
     let specialization_ids = validate_specializations(&spec.specializations)?;
     validate_leveled_abilities(&spec.leveled_abilities, &specialization_ids)?;
+    if spec
+        .leveled_abilities
+        .iter()
+        .any(|ability| ability.level > spec.max_level)
+    {
+        return invalid(
+            "leveled_abilities.level",
+            "authored ability level exceeds the class max_level",
+        );
+    }
     validate_choice_levels(
         "specialization_choice_levels",
         &spec.specialization_choice_levels,

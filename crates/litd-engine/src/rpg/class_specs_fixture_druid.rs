@@ -44,6 +44,7 @@ pub(crate) fn druid_class_spec() -> ClassSpec {
     ClassSpec {
         schema: RPG_CLASS_SPEC_SCHEMA.to_string(),
         class_id: DRUID_CLASS_ID.to_string(),
+        max_level: 51,
         display_name: "Wildbinder".to_string(),
         player_facing_canon_name: "Wildbinder".to_string(),
         source_issue: 1031,

@@ -44,6 +44,7 @@ pub(crate) fn paladin_class_spec() -> ClassSpec {
     ClassSpec {
         schema: RPG_CLASS_SPEC_SCHEMA.to_string(),
         class_id: PALADIN_CLASS_ID.to_string(),
+        max_level: 51,
         display_name: "Lampbearer".to_string(),
         player_facing_canon_name: "Lampbearer".to_string(),
         source_issue: 1027,

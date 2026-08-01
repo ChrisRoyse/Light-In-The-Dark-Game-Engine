@@ -44,6 +44,7 @@ pub(crate) fn necromancer_class_spec() -> ClassSpec {
     ClassSpec {
         schema: RPG_CLASS_SPEC_SCHEMA.to_string(),
         class_id: NECROMANCER_CLASS_ID.to_string(),
+        max_level: 47,
         display_name: "Gravebinder".to_string(),
         player_facing_canon_name: "Gravebinder".to_string(),
         source_issue: 1035,

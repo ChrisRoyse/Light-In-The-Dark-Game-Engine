@@ -44,6 +44,7 @@ pub(crate) fn assassin_class_spec() -> ClassSpec {
     ClassSpec {
         schema: RPG_CLASS_SPEC_SCHEMA.to_string(),
         class_id: ASSASSIN_CLASS_ID.to_string(),
+        max_level: 51,
         display_name: "Hushblade".to_string(),
         player_facing_canon_name: "Hushblade".to_string(),
         source_issue: 1022,

@@ -94,6 +94,7 @@ fn issue1026_raider_class_spec_matches_source_facts_and_persists() {
     let readback = class_spec_readback(&spec).unwrap();
     assert_eq!(readback.class_id, RAIDER_CLASS_ID);
     assert_eq!(readback.prime_stat, PrimeStat::Dexterity);
+    assert_eq!(readback.max_level, 40);
     assert!(!readback.empowerment);
     assert_eq!(
         readback.race_access,

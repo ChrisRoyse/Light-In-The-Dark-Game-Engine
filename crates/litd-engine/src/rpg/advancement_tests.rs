@@ -13,6 +13,7 @@ use crate::{
         resource_ability, study_insufficient_points, train_attribute_cap_exceeded,
         unknown_ability_use,
     },
+    rpg_class_specs_fixture_raider::{RAIDER_CLASS_ID, raider_class_spec},
     rpg_class_specs_fixture_thief::thief_class_spec,
 };
 
@@ -88,6 +89,26 @@ fn issue1750_class_spec_boundary_rejects_cross_class_ability() {
             .expect_err("an ability absent from the authored ClassSpec must fail closed");
     assert_eq!(error.code(), "LITD-RPG-ADVANCEMENT-INVALID-CONFIG");
     assert!(error.to_string().contains("ability.cinder_bash"));
+}
+
+#[test]
+fn issue1753_class_spec_max_level_stops_raider_and_allows_exact_cap() {
+    let class_spec = raider_class_spec();
+    let mut exact_cap = happy_input();
+    exact_cap.class_id = RAIDER_CLASS_ID.to_string();
+    exact_cap.from_level = 39;
+    exact_cap.to_level = 40;
+    exact_cap.actions.clear();
+    apply_class_spec_advancement_plan(&exact_cap, &happy_rules(), &class_spec)
+        .expect("Raider may advance through its authored exact cap");
+
+    let mut beyond_cap = exact_cap;
+    beyond_cap.from_level = 40;
+    beyond_cap.to_level = 41;
+    let error = apply_class_spec_advancement_plan(&beyond_cap, &happy_rules(), &class_spec)
+        .expect_err("Raider advancement beyond rank 40 must fail closed");
+    assert_eq!(error.code(), "LITD-RPG-ADVANCEMENT-INVALID-CONFIG");
+    assert!(error.to_string().contains("stops at level 40"));
 }
 
 #[test]

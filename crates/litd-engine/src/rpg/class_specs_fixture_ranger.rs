@@ -45,6 +45,7 @@ pub(crate) fn ranger_class_spec() -> ClassSpec {
     ClassSpec {
         schema: RPG_CLASS_SPEC_SCHEMA.to_string(),
         class_id: RANGER_CLASS_ID.to_string(),
+        max_level: 51,
         display_name: "Thornwarden".to_string(),
         player_facing_canon_name: "Thornwarden".to_string(),
         source_issue: 1023,

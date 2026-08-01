@@ -35,6 +35,15 @@ pub fn apply_class_spec_advancement_plan(
             ),
         });
     }
+    if input.to_level > class_spec.max_level {
+        return Err(EngineError::RpgAdvancementInvalidConfig {
+            field: "class_spec.max_level".to_string(),
+            reason: format!(
+                "class {} stops at level {}, requested {}",
+                class_spec.class_id, class_spec.max_level, input.to_level
+            ),
+        });
+    }
 
     let authored = class_spec
         .leveled_abilities

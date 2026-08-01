@@ -39,6 +39,7 @@ pub fn class_spec_content_records(
             "content_migration_issue": 1455,
             "surface_kind": "class_spec",
             "class_id": spec.class_id,
+            "max_level": spec.max_level,
             "display_name": spec.display_name,
             "player_facing_canon_name": spec.player_facing_canon_name,
             "canon_issues": spec.canon_issues,
