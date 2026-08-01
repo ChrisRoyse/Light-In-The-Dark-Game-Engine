@@ -254,9 +254,11 @@ try {
 
     # #1895: litd-engine's production golden executable is run separately without its monolithic
     # cfg(test) graph; litd-game is production-verified by the workspace cargo check and
-    # the manual replay FSV; its package test target recompiles the full engine
-    # graph for little additional golden-path value and exceeded 20 minutes.
-    $testGateExcludedPackages = @("litd-game", "litd-engine-routine-golden")
+    # the manual replay FSV; its package test target recompiles the full engine graph for little
+    # additional golden-path value. The litd-editor lib test target likewise rebuilds the full
+    # editor/Calyx test graph and hit its 900-second gate timeout; the focused editor MCP golden
+    # package remains in the routine loop. Both exhaustive suites stay available via -FullTests.
+    $testGateExcludedPackages = @("litd-game", "litd-editor", "litd-engine-routine-golden")
     if (-not $FullTests) {
         $testGateExcludedPackages += "litd-engine"
     }
