@@ -252,11 +252,9 @@ fn ensure_acceptance(condition: bool, field: &str) -> Result<(), EngineError> {
     if condition {
         Ok(())
     } else {
-        Err(EngineError::Rendering(
-            litd_engine::error::RenderingError::BatchingInvalidConfig {
-                field: field.to_string(),
-                reason: "FSV acceptance condition was false".to_string(),
-            },
-        ))
+        Err(EngineError::BatchingInvalidConfig {
+            field: field.to_string(),
+            reason: "FSV acceptance condition was false".to_string(),
+        })
     }
 }

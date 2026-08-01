@@ -294,24 +294,18 @@ fn map_readback_bytes(
     });
     device
         .poll(wgpu::PollType::wait_indefinitely())
-        .map_err(|error| {
-            EngineError::Rendering(litd_engine::error::RenderingError::BatchingInvalidConfig {
-                field: "gpu.visibility_readback.poll".to_string(),
-                reason: error.to_string(),
-            })
+        .map_err(|error| EngineError::BatchingInvalidConfig {
+            field: "gpu.visibility_readback.poll".to_string(),
+            reason: error.to_string(),
         })?;
     rx.recv()
-        .map_err(|error| {
-            EngineError::Rendering(litd_engine::error::RenderingError::BatchingInvalidConfig {
-                field: "gpu.visibility_readback.callback".to_string(),
-                reason: error.to_string(),
-            })
+        .map_err(|error| EngineError::BatchingInvalidConfig {
+            field: "gpu.visibility_readback.callback".to_string(),
+            reason: error.to_string(),
         })?
-        .map_err(|error| {
-            EngineError::Rendering(litd_engine::error::RenderingError::BatchingInvalidConfig {
-                field: "gpu.visibility_readback.map".to_string(),
-                reason: format!("{error:?}"),
-            })
+        .map_err(|error| EngineError::BatchingInvalidConfig {
+            field: "gpu.visibility_readback.map".to_string(),
+            reason: format!("{error:?}"),
         })?;
     let mapped = slice.get_mapped_range();
     let bytes = mapped.to_vec();
