@@ -96,8 +96,11 @@ pub mod sim_replay;
 pub mod stream;
 pub mod two_d_pipeline;
 pub mod visual_target_acceptance;
+#[cfg(feature = "wasm-script")]
 pub mod wasm_script;
+#[cfg(feature = "wasm-script")]
 mod wasm_script_runtime;
+#[cfg(feature = "wasm-script")]
 mod wasm_script_validation;
 pub mod what_if_preview;
 pub mod world_authoring;
@@ -467,7 +470,7 @@ mod sim_tests;
 mod two_d_pipeline_tests;
 #[cfg(test)]
 mod visual_target_acceptance_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "wasm-script"))]
 mod wasm_script_tests;
 #[cfg(test)]
 mod what_if_preview_tests;
