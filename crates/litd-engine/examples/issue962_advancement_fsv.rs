@@ -14,7 +14,8 @@ use litd_engine::{
     fsv_artifacts::begin_issue_run,
     rpg::{
         AdvancementInput, AdvancementRules, advancement_content_records, apply_advancement_plan,
-        persist_and_lower_rpg_authored_content, validate_rpg_authored_content_records,
+        persist_advancement_readback, persist_and_lower_rpg_authored_content,
+        read_persisted_advancement_readback, validate_rpg_authored_content_records,
     },
 };
 use serde_json::{Value, json};
@@ -23,6 +24,7 @@ const ADVANCEMENT_PATH: &str = "crates/litd-engine/src/rpg/advancement.rs";
 const APPLY_PATH: &str = "crates/litd-engine/src/rpg/advancement_apply.rs";
 const CONTENT_PATH: &str = "crates/litd-engine/src/rpg/advancement_content.rs";
 const READBACK_PATH: &str = "crates/litd-engine/src/rpg/advancement_readback.rs";
+const STATE_STORE_PATH: &str = "crates/litd-engine/src/rpg/advancement_state_store.rs";
 const TYPES_PATH: &str = "crates/litd-engine/src/rpg/advancement_types.rs";
 const VALIDATE_PATH: &str = "crates/litd-engine/src/rpg/advancement_validate.rs";
 const TEST_PATH: &str = "crates/litd-engine/src/rpg/advancement_tests.rs";
@@ -30,11 +32,12 @@ const TEST_FIXTURE_PATH: &str = "crates/litd-engine/src/rpg/advancement_test_fix
 const EXAMPLE_FIXTURE_PATH: &str =
     "crates/litd-engine/examples/fixtures/issue962_advancement_fixture.rs";
 const EXAMPLE_PATH: &str = "crates/litd-engine/examples/issue962_advancement_fsv.rs";
-const SOURCE_PATHS: [&str; 10] = [
+const SOURCE_PATHS: [&str; 11] = [
     ADVANCEMENT_PATH,
     APPLY_PATH,
     CONTENT_PATH,
     READBACK_PATH,
+    STATE_STORE_PATH,
     TYPES_PATH,
     VALIDATE_PATH,
     TEST_PATH,
@@ -54,6 +57,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let vault_dir = run.artifact_dir("calyx-vault-advancement")?;
     let database = EngineCalyxDatabase::open(EngineCalyxDatabaseConfig::for_vault(&vault_dir))?;
     let store = EngineCalyxContentStore::new(database);
+    let persisted_state = persist_advancement_readback(&vault_dir, &happy)?;
+    let reread_state = read_persisted_advancement_readback(&vault_dir, &happy.character_id)?;
+    if persisted_state.readback != happy || reread_state.readback != happy {
+        return Err(
+            "persisted advancement state did not independently read back identically".into(),
+        );
+    }
     let lowered = persist_and_lower_rpg_authored_content(&store, &records)?;
     let source_readbacks = SOURCE_PATHS
         .into_iter()
@@ -113,6 +123,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "all_editor_authored_sources": validation.all_editor_authored_sources,
             "no_builtin_map_runtime": validation.no_builtin_map_runtime,
             "calyx_live_query_allowed_in_hot_path": lowered.calyx_live_query_allowed_in_hot_path,
+            "character_state_bytes": reread_state.bytes,
+            "character_state_sha256": reread_state.sha256,
+            "character_state_readback_identical": reread_state.readback == happy,
             "error_code": "LITD-RPG-ADVANCEMENT-INVALID-CONFIG"
         },
         "happy_input_sha256": hash_json(&input)?,
@@ -135,7 +148,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &report["expected_actuals"]["source_readback_count"],
         SOURCE_PATHS.len() as i64,
     )?;
-    require_i64(&report["expected_actuals"]["advancement_source_count"], 8)?;
+    require_i64(&report["expected_actuals"]["advancement_source_count"], 9)?;
     require_i64(&report["expected_actuals"]["example_source_count"], 2)?;
     require_i64(&report["expected_actuals"]["fixture_source_count"], 2)?;
     require_i64(&report["expected_actuals"]["authored_record_count"], 8)?;
@@ -150,9 +163,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &report["expected_actuals"]["calyx_live_query_allowed_in_hot_path"],
         false,
     )?;
+    require_bool(
+        &report["expected_actuals"]["character_state_readback_identical"],
+        true,
+    )?;
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE962_ADVANCEMENT_FSV report={} bytes={} sha256={} practices={} trains={} study={} proficiency={} rows={} no_builtin_map={} edges={}",
+        "ISSUE962_ADVANCEMENT_FSV report={} bytes={} sha256={} practices={} trains={} study={} proficiency={} rows={} state_bytes={} state_sha256={} no_builtin_map={} edges={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -161,6 +178,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["happy_path"]["final_state"]["pools"]["study_points"],
         readback.json["expected_actuals"]["final_cinder_bash_proficiency"],
         readback.json["expected_actuals"]["lowered_row_count"],
+        readback.json["expected_actuals"]["character_state_bytes"],
+        readback.json["expected_actuals"]["character_state_sha256"],
         readback.json["expected_actuals"]["no_builtin_map_runtime"],
         readback.json["edges"]
             .as_array()
