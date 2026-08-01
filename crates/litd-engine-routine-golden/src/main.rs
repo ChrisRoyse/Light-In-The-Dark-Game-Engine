@@ -45,7 +45,7 @@ fn run_issue805_golden() -> Result<String, Box<dyn Error>> {
     let package = json!({
         "schema": LITD_QUICK_SHARE_SCHEMA,
         "share_id": share_id,
-        "package_id": format!("litd.quick_share.{share_id}"),
+        "package_id": "litd.quick_share.issue805_golden",
         "created_by": "litd-engine-routine-golden",
         "runtime_id": LITD_RUNTIME_ID,
         "lock_in_policy": LITD_LOCK_IN_POLICY,
@@ -71,12 +71,12 @@ fn run_issue805_golden() -> Result<String, Box<dyn Error>> {
     let expected_sha256 = litd_hash::sha256_hex(&bytes);
     let report = verify_runtime_package_admission(
         &path,
-        "litd.quick_share.issue805-golden",
+        "litd.quick_share.issue805_golden",
         &expected_sha256,
         bytes.len(),
         "litd-engine-routine-golden",
     )?;
-    if report.package_id != "litd.quick_share.issue805-golden"
+    if report.package_id != "litd.quick_share.issue805_golden"
         || !report.runtime_lock_verified
         || !report.playable_on_litd_runtime
     {
