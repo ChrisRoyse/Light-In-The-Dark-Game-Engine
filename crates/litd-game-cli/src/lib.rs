@@ -371,6 +371,37 @@ mod tests {
     }
 
     #[test]
+    fn accepts_all_runtime_controls() {
+        let cli = parse_args([
+            "--package",
+            "game.litdgame",
+            "--readback",
+            "report.json",
+            "--runtime-state",
+            "state.json",
+            "--validate-only",
+            "--max-frames",
+            "42",
+            "--quality",
+            "high",
+            "--gpu-validation",
+            "--hidden-window",
+            "--inject-ability-mask",
+            "15",
+        ])
+        .unwrap();
+        assert_eq!(cli.package_path, PathBuf::from("game.litdgame"));
+        assert_eq!(cli.readback_path, Some(PathBuf::from("report.json")));
+        assert_eq!(cli.runtime_state_path, Some(PathBuf::from("state.json")));
+        assert!(cli.validate_only);
+        assert_eq!(cli.max_frames, Some(42));
+        assert_eq!(cli.quality, Some(QualityTier::High));
+        assert!(cli.gpu_validation);
+        assert!(cli.hidden_window);
+        assert_eq!(cli.inject_ability_mask, Some(15));
+    }
+
+    #[test]
     fn rejects_invalid_replay_controls() {
         let speed = parse_args(["--package", "game.litdgame", "--replay-speed", "turbo"])
             .unwrap_err()

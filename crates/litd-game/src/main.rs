@@ -19,8 +19,6 @@ mod runtime_state_text;
 mod runtime_state_writer;
 
 #[cfg(test)]
-mod replay_viewer_tests;
-#[cfg(test)]
 mod runtime_audio_tests;
 
 use std::{
@@ -213,21 +211,12 @@ fn write_report_with_readback(
     let readback = fs::read(path)
         .map_err(|error| cli_error("readback.read", format!("read {}: {error}", path.display())))?;
     if readback != bytes {
-        return invalid_cli("readback.verify", "readback JSON changed after write");
+        return Err(cli_error(
+            "readback.verify",
+            "readback JSON changed after write",
+        ));
     }
     Ok(())
-}
-
-fn usage() -> &'static str {
-    "usage: litd-game --package <path.litdgame[.json]> [--replay-viewer <save.ron> \
-     [--replay-speed <0.5|1|2|4|8>] [--replay-perspective <player>] [--replay-start-tick <tick>] [--replay-paused]] \
-     [--readback <package-report.json>] [--runtime-state <state.json>] [--max-frames <n>] \
-     [--quality <low|medium|high|ultra>] [--validate-only] [--gpu-validation] \
-     [--hidden-window] [--inject-ability-mask <1..=15>]"
-}
-
-fn invalid_cli<T>(field: impl Into<String>, reason: impl Into<String>) -> Result<T, EngineError> {
-    Err(cli_error(field, reason))
 }
 
 fn cli_error(field: impl Into<String>, reason: impl Into<String>) -> EngineError {
