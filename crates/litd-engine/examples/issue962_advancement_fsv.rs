@@ -68,15 +68,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let class_boundary = apply_class_spec_advancement_plan(&class_input, &rules, &class_spec)
         .expect_err("a cross-class ability must fail at the ClassSpec boundary");
     let raider_spec = issue1753_raider_class_spec::raider_class_spec();
+    validate_class_race_access(&raider_spec, &issue1753_raider_class_spec::known_races())?;
     let mut exact_cap_input = input.clone();
     exact_cap_input.class_id = raider_spec.class_id.clone();
     exact_cap_input.from_level = 39;
     exact_cap_input.to_level = 40;
+    exact_cap_input.starting.level = 39;
     exact_cap_input.actions.clear();
     let exact_cap = apply_class_spec_advancement_plan(&exact_cap_input, &rules, &raider_spec)?;
     let mut beyond_cap_input = exact_cap_input;
     beyond_cap_input.from_level = 40;
     beyond_cap_input.to_level = 41;
+    beyond_cap_input.starting.level = 40;
     let beyond_cap_error =
         apply_class_spec_advancement_plan(&beyond_cap_input, &rules, &raider_spec)
             .expect_err("Raider advancement beyond level 40 must fail closed");
