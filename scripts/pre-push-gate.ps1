@@ -54,7 +54,12 @@ param(
     # the Rust graph. Any Rust/Cargo/Calyx input automatically selects the production gate;
     # -FullTests always overrides this policy.
     [switch]$ChangedOnly,
-    [string]$BaseRef = "origin/main"
+    [string]$BaseRef = "origin/main",
+
+    # Production golden targets are the short edit-cycle proof. Keep their
+    # default budget tight; slower hosts/cold caches may override explicitly.
+    [ValidateRange(1, 3600)]
+    [int]$GoldenBudgetSeconds = 30
 )
 
 Set-StrictMode -Version Latest
@@ -286,13 +291,17 @@ pwsh -File scripts\check-examples.ps1$(if (-not $FullTests) { " -ChangedOnly -Ba
 
 function Invoke-EngineGoldenStep {
     Write-Host "PRE_PUSH_GATE_START step=engine-golden command=cargo run --locked -p litd-engine-routine-golden --target-dir $warmTarget"
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
     Push-Location -LiteralPath $repoRoot
     try {
         & cargo run --locked -p litd-engine-routine-golden --manifest-path $manifest --target-dir $warmTarget
         $code = $LASTEXITCODE
     } finally {
         Pop-Location
+        $sw.Stop()
     }
+    $seconds = [math]::Round($sw.Elapsed.TotalSeconds, 2)
+    Write-Host "PRE_PUSH_GATE_GOLDEN_TIMING step=engine-golden seconds=$seconds budget=$GoldenBudgetSeconds"
     if ($code -ne 0) {
         Write-GateFailure -Step "engine-golden" -Fix @"
 cargo run --locked -p litd-engine-routine-golden --target-dir $warmTarget
@@ -300,24 +309,42 @@ cargo run --locked -p litd-engine-routine-golden --target-dir $warmTarget
 "@
         throw "PRE_PUSH_GATE_FAILED: step=engine-golden exit_code=$code"
     }
+    if ($seconds -gt $GoldenBudgetSeconds) {
+        Write-GateFailure -Step "engine-golden" -Fix @"
+cargo run --locked -p litd-engine-routine-golden --target-dir $warmTarget
+(the production-profile engine golden path exceeded ${GoldenBudgetSeconds}s: elapsed=${seconds}s; inspect compilation or golden-path scope)
+"@
+        throw "PRE_PUSH_GATE_FAILED: step=engine-golden budget_exceeded elapsed_seconds=$seconds budget_seconds=$GoldenBudgetSeconds"
+    }
     Write-Host "PRE_PUSH_GATE_OK step=engine-golden"
 }
 
 function Invoke-EditorGoldenStep {
     Write-Host "PRE_PUSH_GATE_START step=editor-golden command=cargo test --locked -p litd-editor-routine-golden --test routine_golden_path --target-dir $warmTarget"
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
     Push-Location -LiteralPath $repoRoot
     try {
         & cargo test --locked -p litd-editor-routine-golden --test routine_golden_path --manifest-path $manifest --target-dir $warmTarget
         $code = $LASTEXITCODE
     } finally {
         Pop-Location
+        $sw.Stop()
     }
+    $seconds = [math]::Round($sw.Elapsed.TotalSeconds, 2)
+    Write-Host "PRE_PUSH_GATE_GOLDEN_TIMING step=editor-golden seconds=$seconds budget=$GoldenBudgetSeconds"
     if ($code -ne 0) {
         Write-GateFailure -Step "editor-golden" -Fix @"
 cargo test --locked -p litd-editor-routine-golden --test routine_golden_path --target-dir $warmTarget
 (the production-profile editor golden path failed; inspect the test output above)
 "@
         throw "PRE_PUSH_GATE_FAILED: step=editor-golden exit_code=$code"
+    }
+    if ($seconds -gt $GoldenBudgetSeconds) {
+        Write-GateFailure -Step "editor-golden" -Fix @"
+cargo test --locked -p litd-editor-routine-golden --test routine_golden_path --target-dir $warmTarget
+(the production-profile editor golden path exceeded ${GoldenBudgetSeconds}s: elapsed=${seconds}s; inspect compilation or golden-path scope)
+"@
+        throw "PRE_PUSH_GATE_FAILED: step=editor-golden budget_exceeded elapsed_seconds=$seconds budget_seconds=$GoldenBudgetSeconds"
     }
     Write-Host "PRE_PUSH_GATE_OK step=editor-golden"
 }
