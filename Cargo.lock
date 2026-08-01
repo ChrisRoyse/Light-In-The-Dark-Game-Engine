@@ -3483,6 +3483,7 @@ name = "litd-engine-routine-golden"
 version = "0.0.1"
 dependencies = [
  "litd-engine",
+ "serde_json",
 ]
 
 [[package]]
