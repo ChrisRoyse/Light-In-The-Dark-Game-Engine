@@ -109,15 +109,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "event.empty-clan",
     )
     .is_err();
-    let stale_transfer_rejected = !transfer_clan_chief(
+    let stale_transfer = transfer_clan_chief(
         &after_concurrent,
         BERSERKER_CLAN_CHIEF_POLICY_ID,
         clan_id,
         "candidate.stale",
         "candidate.invalid-transfer",
         "event.stale.transfer",
-    )?
-    .accepted;
+    )?;
+    let stale_transfer_rejected = !stale_transfer.accepted;
     let policy_row = after_concurrent.get_record(
         EngineCalyxRecordKind::FactionRosterPolicy,
         BERSERKER_CLAN_CHIEF_POLICY_ID,
@@ -127,6 +127,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "event.concurrent.beta",
         "event.stale.release",
         "event.explicit.transfer",
+        "event.stale.transfer",
     ]
     .into_iter()
     .map(|id| after_concurrent.get_record(EngineCalyxRecordKind::FactionRosterAudit, id))
@@ -140,6 +141,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "concurrent": {"accepted": accepted, "refused": refused, "state": concurrent_state, "winner": winner},
         "stale_release_refused": !stale_release.accepted,
         "transfer_accepted": transfer.accepted,
+        "stale_transfer": stale_transfer,
         "after_transfer": after_transfer,
         "empty_clan_rejected": empty_clan_error,
         "stale_transfer_rejected": stale_transfer_rejected,
