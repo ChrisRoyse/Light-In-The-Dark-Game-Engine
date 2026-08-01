@@ -316,7 +316,8 @@ pwsh -File scripts\test-gameeditor.ps1 -Package $Package
 
 function Invoke-LintStep {
     param(
-        [string]$LintTargetDir
+        [string]$LintTargetDir,
+        [string[]]$LintPackages
     )
 
     $script = Join-Path $PSScriptRoot "lint.ps1"
@@ -327,6 +328,9 @@ function Invoke-LintStep {
     if ($LintTargetDir) {
         $lintArgs += @("-TargetDir", $LintTargetDir)
     }
+    if ($LintPackages -and $LintPackages.Count -gt 0) {
+        $lintArgs += @("-GameEditorPackages", $LintPackages)
+    }
     if ($FullTests) {
         $lintArgs += "-AllTargets"
     }
@@ -335,7 +339,7 @@ function Invoke-LintStep {
     $code = $LASTEXITCODE
     if ($code -ne 0) {
         Write-GateFailure -Step "lint" -Fix @"
-        pwsh -File scripts\lint.ps1 -Deny$(if ($LintTargetDir) { " -TargetDir $LintTargetDir" })$(if ($FullTests) { ' -AllTargets' })
+        pwsh -File scripts\lint.ps1 -Deny$(if ($LintTargetDir) { " -TargetDir $LintTargetDir" })$(if ($LintPackages) { " -GameEditorPackages $($LintPackages -join ',')" })$(if ($FullTests) { ' -AllTargets' })
 (clippy -D warnings or cargo-deny reported a violation; exit_code=$code)
 "@
         throw "PRE_PUSH_GATE_FAILED: step=lint exit_code=$code"
@@ -537,6 +541,7 @@ try {
     Write-Host "PRE_PUSH_GATE_TEST_EXCLUSIONS packages=$($testGateExcludedPackages -join ',') reason=$exclusionReason"
     $runEngineGolden = $true
     $runGameProduction = $true
+    $lintPackages = @()
     if ($useChangedPackageSelection) {
         $runEngineGolden = @($changedPackageScope | Where-Object {
             $_ -in @("litd-engine", "litd-engine-routine-golden", "litd-hash")
@@ -544,9 +549,17 @@ try {
         $runGameProduction = @($changedPackageScope | Where-Object {
             $_ -in @("litd-game", "litd-engine", "litd-hash", "litd-engine-routine-golden")
         }).Count -gt 0
+        # Targeted clippy is safe for a crate-local source change because cargo still compiles
+        # that package's full dependency closure; examples/golden binaries exercise the feature
+        # combinations separately. A routine-golden test-only package has no production lib/bin
+        # target and therefore deliberately falls back to the full lint matrix.
+        $lintPackages = @($changedDirectPackages | Where-Object {
+            $_ -ne "litd-editor-routine-golden"
+        } | Sort-Object -Unique)
         Write-Host "PRE_PUSH_GATE_ENGINE_GOLDEN_SELECTION run=$runEngineGolden changed_scope=$($changedPackageScope -join ',')"
         Write-Host "PRE_PUSH_GATE_GAME_PRODUCTION_SELECTION run=$runGameProduction changed_scope=$($changedPackageScope -join ',')"
         Write-Host "PRE_PUSH_GATE_TEST_PACKAGE_SELECTION affected=$($testGatePackages -join ',')"
+        Write-Host "PRE_PUSH_GATE_LINT_PACKAGE_SELECTION packages=$($lintPackages -join ',') targeted=$([bool]($lintPackages.Count -gt 0))"
     }
 
     if ($ChangedOnly -and -not $FullTests -and -not $changeSet.CompileRelevant) {
@@ -567,7 +580,7 @@ try {
     foreach ($pkg in $testGatePackages) {
         Invoke-TestGateStep -Package $pkg
     }
-    Invoke-LintStep -LintTargetDir $warmTarget
+    Invoke-LintStep -LintTargetDir $warmTarget -LintPackages $lintPackages
 
     $overallStopwatch.Stop()
     Write-Host ""
