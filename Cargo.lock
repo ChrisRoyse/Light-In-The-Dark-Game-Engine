@@ -3430,6 +3430,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "litd-engine-routine-golden"
+version = "0.0.1"
+dependencies = [
+ "litd-engine",
+]
+
+[[package]]
 name = "litd-engine"
 version = "0.0.1"
 dependencies = [
