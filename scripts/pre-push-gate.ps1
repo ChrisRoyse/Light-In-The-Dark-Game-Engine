@@ -461,6 +461,8 @@ try {
     }
 
     $changedPackageSelection = @()
+    $changedDirectPackages = @()
+    $changedPackageScope = @()
     $useChangedPackageSelection = $false
     if ($ChangedOnly -and -not $FullTests -and $changeSet.CompileRelevant) {
         $hasFullWorkspaceInput = @($changeSet.Paths | Where-Object {
@@ -469,7 +471,14 @@ try {
         if ($hasFullWorkspaceInput) {
             Write-Host "PRE_PUSH_GATE_PACKAGE_SELECTION mode=full-workspace reason=root-manifest-lock-or-Calyx-input"
         } else {
+            $changedDirectPackages = @(
+                $changeSet.Paths |
+                    Where-Object { $_ -match '^crates/([^/]+)/' } |
+                    ForEach-Object { [regex]::Match($_, '^crates/([^/]+)/').Groups[1].Value } |
+                    Sort-Object -Unique
+            )
             $changedPackageSelection = @(Get-ChangedPackageSelection -ChangeSet $changeSet)
+            $changedPackageScope = @($changedDirectPackages + $changedPackageSelection | Sort-Object -Unique)
             $useChangedPackageSelection = $true
         }
     }
@@ -499,6 +508,11 @@ try {
     $testGatePackages = @($effectivePackages | Where-Object {
         -not $testGateExcludedPackages.Contains([string]$_)
     })
+    if ($useChangedPackageSelection) {
+        $testGatePackages = @($testGatePackages | Where-Object {
+            $changedPackageScope -contains [string]$_
+        })
+    }
 
     Write-Host "PRE_PUSH_GATE_SOURCE_OF_TRUTH repo_root=$repoRoot warm_target=$warmTarget"
     Write-Host "PRE_PUSH_GATE_PLAN steps=cargo-check,check-examples,test-gate,lint packages=$($effectivePackages -join ',')"
@@ -506,6 +520,14 @@ try {
     Write-Host "PRE_PUSH_GATE_TEST_PLAN mode=$testPlan"
     $exclusionReason = if ($FullTests) { "production-check-and-golden-executable" } else { "routine-production-golden-selection" }
     Write-Host "PRE_PUSH_GATE_TEST_EXCLUSIONS packages=$($testGateExcludedPackages -join ',') reason=$exclusionReason"
+    $runEngineGolden = $true
+    if ($useChangedPackageSelection) {
+        $runEngineGolden = @($changedPackageScope | Where-Object {
+            $_ -in @("litd-engine", "litd-engine-routine-golden", "litd-hash")
+        }).Count -gt 0
+        Write-Host "PRE_PUSH_GATE_ENGINE_GOLDEN_SELECTION run=$runEngineGolden changed_scope=$($changedPackageScope -join ',')"
+        Write-Host "PRE_PUSH_GATE_TEST_PACKAGE_SELECTION affected=$($testGatePackages -join ',')"
+    }
 
     if ($ChangedOnly -and -not $FullTests -and -not $changeSet.CompileRelevant) {
         Invoke-StaticOnlyStep
@@ -516,7 +538,11 @@ try {
     }
 
     Invoke-CargoCheckStep -PackageSelection $changedPackageSelection -UsePackageSelection:$useChangedPackageSelection
-    Invoke-EngineGoldenStep
+    if ($runEngineGolden) {
+        Invoke-EngineGoldenStep
+    } else {
+        Write-Host "PRE_PUSH_GATE_OK step=engine-golden selection=skipped-package-unaffected"
+    }
     Invoke-CheckExamplesStep
     foreach ($pkg in $testGatePackages) {
         Invoke-TestGateStep -Package $pkg
