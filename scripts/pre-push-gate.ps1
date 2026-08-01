@@ -334,7 +334,10 @@ function Invoke-LintStep {
         $lintArgs += @("-TargetDir", $LintTargetDir)
     }
     if ($LintPackages -and $LintPackages.Count -gt 0) {
-        $lintArgs += @("-GameEditorPackages", $LintPackages)
+        # Flatten the array into command-line tokens. Passing `$LintPackages` as the second
+        # element creates one nested System.String[] argument; PowerShell then forwards only
+        # the first package as the parameter value and treats the rest as positional input.
+        $lintArgs += @("-GameEditorPackages") + @($LintPackages)
     }
     if ($FullTests) {
         $lintArgs += "-AllTargets"
