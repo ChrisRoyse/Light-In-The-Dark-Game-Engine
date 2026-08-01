@@ -298,12 +298,12 @@ if ($ChangedOnly) {
     if ($gitExitCode -ne 0) {
         throw "FORMAT_GATE_FAILED: changed-only staged path discovery failed exit_code=$gitExitCode"
     }
-    # Script/docs-only staged changes cannot own a Rust package formatter. Skip the two
-    # cargo-metadata calls in that case; package-looking paths still take the full metadata
-    # ownership path below. Empty staged input remains fail-closed for static ratchets.
+    # Script/docs/lockfile-only staged changes cannot own a Rust package formatter. Skip the two
+    # cargo-metadata calls in that case; manifests and package-looking paths still take the full
+    # metadata ownership path below. Empty staged input remains fail-closed for static ratchets.
     $changedOnlyMetadataRequired = @($changedPaths | Where-Object {
             $normalized = ([string]$_).Replace('/', '\\')
-            $normalized -match '(^|\\)(Cargo\.toml|Cargo\.lock|rustfmt\.toml)$' -or
+            $normalized -match '(^|\\)(Cargo\.toml|rustfmt\.toml)$' -or
             $normalized -match '(^|\\)crates\\' -or
             $normalized -match '^Calyx\\crates\\' -or
             $normalized -match '\\.rs$'
