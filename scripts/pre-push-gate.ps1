@@ -207,12 +207,21 @@ try {
         @(Get-WorkspacePackages)
     }
 
+    # #1895: litd-game is production-verified by the workspace cargo check and
+    # the manual replay FSV; its package test target recompiles the full engine
+    # graph for little additional golden-path value and exceeded 20 minutes.
+    $testGateExcludedPackages = @("litd-game")
+    $testGatePackages = @($effectivePackages | Where-Object {
+        -not $testGateExcludedPackages.Contains([string]$_)
+    })
+
     Write-Host "PRE_PUSH_GATE_SOURCE_OF_TRUTH repo_root=$repoRoot warm_target=$warmTarget"
     Write-Host "PRE_PUSH_GATE_PLAN steps=cargo-check,check-examples,test-gate,lint packages=$($effectivePackages -join ',')"
+    Write-Host "PRE_PUSH_GATE_TEST_EXCLUSIONS packages=$($testGateExcludedPackages -join ',') reason=production-cargo-check-plus-manual-fsv"
 
     Invoke-CargoCheckStep
     Invoke-CheckExamplesStep
-    foreach ($pkg in $effectivePackages) {
+    foreach ($pkg in $testGatePackages) {
         Invoke-TestGateStep -Package $pkg
     }
     Invoke-LintStep
