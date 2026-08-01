@@ -84,6 +84,10 @@ pub struct CliArgs {
     pub replay_start_tick: Option<u64>,
 }
 
+/// Parse the runner's dependency-light command line contract.
+///
+/// Keeping this boundary free of engine dependencies is intentional: parser edits can use the
+/// targeted CLI gate without recompiling the renderer, runtime, or Calyx graph (#1895).
 pub fn parse_args<I, S>(args: I) -> Result<CliArgs, CliError>
 where
     I: IntoIterator<Item = S>,
