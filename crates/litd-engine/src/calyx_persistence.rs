@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::calyx_json_store::{
-    CalyxJsonStoreReadback, CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes,
+    read_calyx_json_bytes, write_calyx_json_bytes, CalyxJsonStoreReadback, CalyxJsonStoreSpec,
 };
 
 pub const ENGINE_CALYX_DATABASE_RECORD_SCHEMA: &str = "litd.engine.calyx_database_record.v1";
@@ -48,6 +48,9 @@ pub enum EngineCalyxRecordKind {
     /// for one world/agent-archetype, derived from ingested content, persisted with provenance and
     /// a self-hash so the Ward response policy is sourced from a readable store, not example code.
     WardResponseCorpus,
+    FactionRosterPolicy,
+    FactionRosterState,
+    FactionRosterAudit,
 }
 
 impl EngineCalyxRecordKind {
@@ -70,6 +73,9 @@ impl EngineCalyxRecordKind {
             Self::EditorIntelligenceLedger => "editor_intelligence_ledger",
             Self::ObservabilityLedger => "observability_ledger",
             Self::WardResponseCorpus => "ward_response_corpus",
+            Self::FactionRosterPolicy => "faction_roster_policy",
+            Self::FactionRosterState => "faction_roster_state",
+            Self::FactionRosterAudit => "faction_roster_audit",
         }
     }
 }
@@ -155,6 +161,34 @@ impl EngineCalyxDatabase {
 
     pub fn config(&self) -> &EngineCalyxDatabaseConfig {
         &self.config
+    }
+
+    /// Runs a database read/validate/write critical section under the same
+    /// durable-vault file-lock mechanism used by Aster. Plain-column JSON
+    /// writes are otherwise last-writer-wins, so callers enforcing uniqueness
+    /// must keep their source-of-truth read and subsequent writes inside this
+    /// boundary. The lock is cross-process and bounded; a timeout is an error.
+    pub fn with_exclusive_transaction<T, E>(
+        &self,
+        operation: &str,
+        f: impl FnOnce(&Self) -> Result<T, E>,
+    ) -> Result<T, E>
+    where
+        E: From<EngineCalyxPersistenceError>,
+    {
+        let lock_path = self
+            .config
+            .vault_dir
+            .join("locks")
+            .join("litd-engine-exclusive-transaction.lock");
+        let _guard =
+            calyx_aster::file_lock::FileLockGuard::acquire(&lock_path).map_err(|error| {
+                E::from(EngineCalyxPersistenceError::Store {
+                    op: format!("acquire_exclusive_transaction:{operation}"),
+                    reason: format!("{}: {}", error.code, error.message),
+                })
+            })?;
+        f(self)
     }
 
     pub fn put_record(

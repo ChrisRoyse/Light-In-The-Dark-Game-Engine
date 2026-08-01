@@ -23,13 +23,19 @@ const LOCK_TIMEOUT_CODE: &str = "CALYX_LOCK_TIMEOUT";
 static PROCESS_LOCKS: OnceLock<Mutex<BTreeMap<PathBuf, &'static Mutex<()>>>> = OnceLock::new();
 
 #[derive(Debug)]
-pub(crate) struct FileLockGuard {
+/// Cross-process advisory lock guard with bounded acquisition.
+///
+/// Callers that need a read/validate/write critical section may use a lock
+/// path beneath their durable vault. The guard combines an in-process mutex
+/// with the operating-system file lock, so separate processes cannot observe
+/// the same stale read concurrently.
+pub struct FileLockGuard {
     _process_guard: MutexGuard<'static, ()>,
     _file: File,
 }
 
 impl FileLockGuard {
-    pub(crate) fn acquire(path: &Path) -> Result<Self> {
+    pub fn acquire(path: &Path) -> Result<Self> {
         Self::acquire_with_timeout(path, file_lock_timeout()?)
     }
 
