@@ -10,7 +10,8 @@
     where correctness must be PROVEN, so this gate runs on pre-push and fails loud with the
     exact remediation command:
 
-      1. cargo check --workspace --lib --bins   (the compile -FormatOnly deliberately skips)
+      1. cargo check --lib --bins for the changed-package reverse dependency closure
+         (or the full workspace when manifests/Calyx change; compile -FormatOnly deliberately skips)
       2. the test gate (scripts/test-gameeditor.ps1) for every workspace package
       3. scripts/check-examples.ps1               (the ~230 FSV example binaries; cf. #1527)
       4. scripts/lint.ps1 -Deny                   (clippy -D warnings + cargo-deny; #1545)
@@ -21,7 +22,10 @@
     and the test gate scopes its mutex to that same tree, so this gate does not race other
     cargo runs against the shared cache (#1536).
 
-    A pre-push hook is bypassable with `git push --no-verify`. That is by design (#1553): a
+    The changed-package closure is derived from `cargo metadata` and includes reverse dependents,
+    so a public API change still checks every affected consumer. Explicit production checks cover
+    the engine/game targets excluded from the package invocation; `-FullTests` restores the
+    exhaustive workspace/test path. A pre-push hook is bypassable with `git push --no-verify`. That is by design (#1553): a
     deliberate, visible bypass is categorically different from no gate at all.
 
     ROOT CAUSE, no fallbacks: every sub-gate failure exits non-zero and prints exactly what
