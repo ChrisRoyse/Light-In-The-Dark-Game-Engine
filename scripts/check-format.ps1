@@ -285,8 +285,34 @@ if (-not $Write) {
     $rustfmtArgs = @("--", "--check")
 }
 
-$gameEditorPackages = @(Get-WorkspacePackageNames -WorkspaceRoot $repoRoot -WorkspaceName "gameeditor-workspace")
-$calyxPackages = @(Get-WorkspacePackageNames -WorkspaceRoot $calyxRoot -WorkspaceName "calyx-workspace")
+$changedPaths = @()
+$changedOnlyMetadataRequired = $true
+if ($ChangedOnly) {
+    $changedPaths = @(& git diff --cached --name-only --diff-filter=ACMR)
+    $gitExitCode = $LASTEXITCODE
+    if ($gitExitCode -ne 0) {
+        throw "FORMAT_GATE_FAILED: changed-only staged path discovery failed exit_code=$gitExitCode"
+    }
+    # Script/docs-only staged changes cannot own a Rust package formatter. Skip the two
+    # cargo-metadata calls in that case; package-looking paths still take the full metadata
+    # ownership path below. Empty staged input remains fail-closed for static ratchets.
+    $changedOnlyMetadataRequired = @($changedPaths | Where-Object {
+            $normalized = ([string]$_).Replace('/', '\\')
+            $normalized -match '(^|\\)(Cargo\.toml|Cargo\.lock|rustfmt\.toml)$' -or
+            $normalized -match '(^|\\)crates\\' -or
+            $normalized -match '^Calyx\\crates\\' -or
+            $normalized -match '\\.rs$'
+        }).Count -gt 0
+    Write-Host "FORMAT_GATE_CHANGED_ONLY_METADATA required=$changedOnlyMetadataRequired"
+}
+
+if ($ChangedOnly -and -not $changedOnlyMetadataRequired) {
+    $gameEditorPackages = @()
+    $calyxPackages = @()
+} else {
+    $gameEditorPackages = @(Get-WorkspacePackageNames -WorkspaceRoot $repoRoot -WorkspaceName "gameeditor-workspace")
+    $calyxPackages = @(Get-WorkspacePackageNames -WorkspaceRoot $calyxRoot -WorkspaceName "calyx-workspace")
+}
 
 # #1720: format the GameEditor workspace PACKAGE-SCOPED (one `cargo fmt -p <pkg>` per
 # workspace member) instead of a single workspace-wide `cargo fmt`. A workspace-wide invocation
@@ -336,14 +362,10 @@ $formatSteps = @($steps | Where-Object {
         -not (($_.PSObject.Properties.Name -contains 'TransientRetry') -and $_.TransientRetry)
     })
 $changedPackageNames = @()
-$changedPaths = @()
 if ($ChangedOnly) {
-    $changedPaths = @(& git diff --cached --name-only --diff-filter=ACMR)
-    $gitExitCode = $LASTEXITCODE
-    if ($gitExitCode -ne 0) {
-        throw "FORMAT_GATE_FAILED: changed-only staged path discovery failed exit_code=$gitExitCode"
+    if ($changedOnlyMetadataRequired) {
+        $changedPackageNames = @(Get-ChangedPackageNames -ChangedPaths $changedPaths)
     }
-    $changedPackageNames = @(Get-ChangedPackageNames -ChangedPaths $changedPaths)
     $formatSteps = @($formatSteps | Where-Object {
             $changedPackageNames -contains [string]$_.PackageName
         })
