@@ -251,7 +251,12 @@ function Get-ChangedPackageSelection {
 
     # These targets have separate production checks immediately after this step. Avoid
     # compiling their duplicate lib/bin target here, but keep any other reverse dependents.
-    $excluded = @("litd-game", "litd-engine", "litd-engine-routine-golden")
+    $excluded = @(
+        "litd-game",
+        "litd-engine",
+        "litd-editor-routine-golden",
+        "litd-engine-routine-golden"
+    )
     $result = @($selected | Where-Object { $excluded -notcontains $_ } | Sort-Object)
     Write-Host "PRE_PUSH_GATE_PACKAGE_SELECTION changed=$($direct -join ',') reverse_closure=$($selected.Count) compile_packages=$($result -join ',') explicit_production=litd-game,litd-engine-routine-golden"
     return $result
