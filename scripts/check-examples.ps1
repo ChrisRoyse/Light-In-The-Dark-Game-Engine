@@ -68,7 +68,7 @@ $changedPaths = @()
 if ($ChangedOnly) {
     Push-Location -LiteralPath $repoRoot
     try {
-    $changedPaths = @(git diff --name-only --diff-filter=ACMRTUXB "$BaseRef...HEAD")
+    $changedPaths = @(git diff --name-only --diff-filter=ACDMRTUXB "$BaseRef...HEAD")
         $gitCode = $LASTEXITCODE
     } finally {
         Pop-Location

@@ -350,7 +350,7 @@ function Invoke-LintStep {
 function Get-CompileRelevantChangeSet {
     Push-Location -LiteralPath $repoRoot
     try {
-        $paths = @(git diff --name-only --diff-filter=ACMRTUXB "$BaseRef...HEAD")
+        $paths = @(git diff --name-only --diff-filter=ACDMRTUXB "$BaseRef...HEAD")
         $code = $LASTEXITCODE
     } finally {
         Pop-Location
@@ -358,10 +358,26 @@ function Get-CompileRelevantChangeSet {
     if ($code -ne 0) {
         throw "PRE_PUSH_GATE_FAILED: could not read changed paths for base ref '$BaseRef' (exit_code=$code)"
     }
+    $deletedTestOnly = $false
+    if (@($paths).Count -gt 0) {
+        $changeRecords = @(git diff --name-status --diff-filter=ACDMRTUXB "$BaseRef...HEAD")
+        $recordCode = $LASTEXITCODE
+        if ($recordCode -ne 0) {
+            throw "PRE_PUSH_GATE_FAILED: could not read changed-status records for '$BaseRef' (exit_code=$recordCode)"
+        }
+        $deletedTestOnly = @($changeRecords).Count -gt 0 -and @($changeRecords | Where-Object {
+            $_ -notmatch "^D\t(?:.*[/\\])?(?:[^/\\]+_tests\.rs|tests[/\\].+)$"
+        }).Count -eq 0
+    }
     $compileRelevant = @($paths | Where-Object {
         $_ -match '^(Calyx/|crates/|Cargo\.toml$|Cargo\.lock$)'
     }).Count -gt 0
-    $mode = if (-not $compileRelevant) {
+    if ($deletedTestOnly) {
+        $compileRelevant = $false
+    }
+    $mode = if ($deletedTestOnly) {
+        "deleted-test-only"
+    } elseif (-not $compileRelevant) {
         "static-only"
     } elseif (@($paths).Count -gt 0 -and @($paths | Where-Object { $_ -notmatch '^crates/litd-game-cli/' }).Count -eq 0) {
         "game-cli"
@@ -369,7 +385,7 @@ function Get-CompileRelevantChangeSet {
         "full"
     }
     Write-Host "PRE_PUSH_GATE_CHANGED_ONLY base_ref=$BaseRef changed_paths=$($paths.Count) compile_required=$compileRelevant mode=$mode"
-    [pscustomobject]@{ Paths = $paths; CompileRelevant = $compileRelevant; Mode = $mode }
+    [pscustomobject]@{ Paths = $paths; CompileRelevant = $compileRelevant; Mode = $mode; DeletedTestOnly = $deletedTestOnly }
 }
 
 function Test-CommentOnlyRustChangeSet {
@@ -433,9 +449,12 @@ function Invoke-GameCliFastPath {
 }
 
 function Invoke-StaticOnlyStep {
-    param([switch]$CommentOnlyRust)
+    param(
+        [switch]$CommentOnlyRust,
+        [switch]$DeletedTestOnly
+    )
 
-    $mode = if ($CommentOnlyRust) { "comment-only-rust" } else { "static-only" }
+    $mode = if ($CommentOnlyRust) { "comment-only-rust" } elseif ($DeletedTestOnly) { "deleted-test-only" } else { "static-only" }
     Write-Host "PRE_PUSH_GATE_START step=static-only mode=$mode command=script integrity and declaration gates"
     $staticScripts = @(
         "check-ascii-gate-scripts.ps1",
@@ -457,7 +476,7 @@ function Invoke-StaticOnlyStep {
     }
     $examples = Join-Path $PSScriptRoot "check-examples.ps1"
     $exampleArgs = @("-ChangedOnly", "-BaseRef", $BaseRef)
-    if ($CommentOnlyRust) { $exampleArgs += "-DeclarationOnly" }
+    if ($CommentOnlyRust -or $DeletedTestOnly) { $exampleArgs += "-DeclarationOnly" }
     & $psHost -NoProfile -ExecutionPolicy Bypass -File $examples @exampleArgs
     if ($LASTEXITCODE -ne 0) {
         throw "PRE_PUSH_GATE_FAILED: step=static-only:check-examples exit_code=$LASTEXITCODE"
@@ -501,10 +520,11 @@ try {
     $changeSet = if ($ChangedOnly -and -not $FullTests) {
         Get-CompileRelevantChangeSet
     } else {
-        [pscustomobject]@{ Paths = @(); CompileRelevant = $true }
+        [pscustomobject]@{ Paths = @(); CompileRelevant = $true; DeletedTestOnly = $false }
     }
 
     $commentOnlyRust = $false
+    $deletedTestOnly = [bool]$changeSet.DeletedTestOnly
     if ($ChangedOnly -and -not $FullTests -and $changeSet.CompileRelevant) {
         if (Test-CommentOnlyRustChangeSet -ChangeSet $changeSet) {
             $commentOnlyRust = $true
@@ -616,9 +636,9 @@ try {
     }
 
     if ($ChangedOnly -and -not $FullTests -and -not $changeSet.CompileRelevant) {
-        Invoke-StaticOnlyStep -CommentOnlyRust:$commentOnlyRust
+        Invoke-StaticOnlyStep -CommentOnlyRust:$commentOnlyRust -DeletedTestOnly:$deletedTestOnly
         $overallStopwatch.Stop()
-        $completedMode = if ($commentOnlyRust) { "comment-only-rust" } else { "static-only" }
+        $completedMode = if ($commentOnlyRust) { "comment-only-rust" } elseif ($deletedTestOnly) { "deleted-test-only" } else { "static-only" }
         Write-Host ""
         Write-Host "PRE_PUSH_GATE_OK all_steps_passed=true mode=$completedMode elapsed_seconds=$([math]::Round($overallStopwatch.Elapsed.TotalSeconds, 1))"
         exit 0
