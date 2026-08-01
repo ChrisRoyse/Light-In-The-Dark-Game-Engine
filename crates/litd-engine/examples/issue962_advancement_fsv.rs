@@ -1,3 +1,5 @@
+#![recursion_limit = "256"]
+
 #[path = "fixtures/issue962_advancement_fixture.rs"]
 mod issue962_advancement_fixture;
 
