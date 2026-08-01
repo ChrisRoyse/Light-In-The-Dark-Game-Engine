@@ -232,9 +232,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     require_str(&v2_migration["healer_fount"], "supplication")?;
     require_str(&v2_migration["invoker_fount"], "invocation")?;
 
-    let paladin = paladin_fixture::paladin_class_spec();
-    let healer = healer_fixture::healer_class_spec();
-    let shaman = shaman_fixture::shaman_class_spec();
+    let paladin = load_class_spec_from_calyx(&store, paladin_fixture::PALADIN_CLASS_ID)?;
+    let healer = load_class_spec_from_calyx(&store, healer_fixture::HEALER_CLASS_ID)?;
+    let shaman = load_class_spec_from_calyx(&store, shaman_fixture::SHAMAN_CLASS_ID)?;
     let eligibility = json!({
         "paladin_orderly_good": class_spec_eligibility(
             &paladin, "race.ashen_human", "good", "orderly"
@@ -339,6 +339,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "edges": edges,
         "v2_migration": v2_migration,
         "eligibility": eligibility,
+        "eligibility_source_of_truth": "reloaded ClassSpec rows from Calyx",
     });
     require_i64(&report["expected_actuals"]["class_count"], 16)?;
     require_i64(&report["expected_actuals"]["content_rows_written"], 16)?;
