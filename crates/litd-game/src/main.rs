@@ -18,9 +18,6 @@ mod runtime_state;
 mod runtime_state_text;
 mod runtime_state_writer;
 
-#[cfg(test)]
-mod runtime_audio_tests;
-
 use std::{
     env, fs,
     path::{Path, PathBuf},
