@@ -126,6 +126,8 @@ fn cli_accepts_replay_viewer_controls() {
         "4",
         "--replay-perspective",
         "1",
+        "--replay-start-tick",
+        "1000",
         "--replay-paused",
     ])
     .unwrap();
@@ -133,6 +135,7 @@ fn cli_accepts_replay_viewer_controls() {
     assert_eq!(cli.replay_speed, ReplaySpeed::Quad);
     assert_eq!(cli.replay_perspective, 1);
     assert!(cli.replay_paused);
+    assert_eq!(cli.replay_start_tick, Some(1000));
 }
 
 #[test]

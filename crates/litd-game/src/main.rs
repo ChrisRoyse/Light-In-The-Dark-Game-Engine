@@ -13,6 +13,7 @@ mod runtime_audio;
 mod runtime_host;
 mod runtime_host_module;
 mod runtime_renderer;
+mod runtime_report;
 mod runtime_state;
 mod runtime_state_text;
 mod runtime_state_writer;
@@ -36,7 +37,7 @@ use litd_engine::{
     performance_quality::{GraphicsQualitySettings, GraphicsQualityTier},
 };
 
-use litd_game::replay_viewer::{ReplaySpeed, ReplayViewerConfig, ReplayViewerSnapshot};
+use litd_game::replay_viewer::{ReplaySpeed, ReplayViewerConfig};
 use runtime_host::{RuntimeHostConfig, RuntimeHostFinalReport, run_runtime_host};
 
 // #1532: install the shared counting allocator as the process global allocator so
@@ -102,6 +103,7 @@ where
             speed: cli.replay_speed,
             perspective: cli.replay_perspective,
             paused: cli.replay_paused,
+            start_tick: cli.replay_start_tick,
         });
     let runtime_report = run_runtime_host(
         readback,
@@ -142,6 +144,7 @@ struct CliArgs {
     replay_speed: ReplaySpeed,
     replay_perspective: u32,
     replay_paused: bool,
+    replay_start_tick: Option<u64>,
 }
 
 fn parse_args<I, S>(args: I) -> Result<CliArgs, EngineError>
@@ -163,6 +166,7 @@ where
     let mut replay_speed = ReplaySpeed::Normal;
     let mut replay_perspective = 0;
     let mut replay_paused = false;
+    let mut replay_start_tick = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--package" => {
@@ -296,6 +300,23 @@ where
                 })?;
             }
             "--replay-paused" => replay_paused = true,
+            "--replay-start-tick" => {
+                if replay_start_tick.is_some() {
+                    return invalid_cli(
+                        "replay_start_tick",
+                        "--replay-start-tick was provided more than once",
+                    );
+                }
+                let value = args.next().ok_or_else(|| {
+                    cli_error("replay_start_tick", "--replay-start-tick requires a number")
+                })?;
+                replay_start_tick = Some(value.parse::<u64>().map_err(|error| {
+                    cli_error(
+                        "replay_start_tick",
+                        format!("--replay-start-tick must be an integer: {error}"),
+                    )
+                })?);
+            }
             "--help" | "-h" => {
                 return invalid_cli("help", usage());
             }
@@ -307,7 +328,10 @@ where
     let package_path = package_path
         .ok_or_else(|| cli_error("package", format!("missing --package; {}", usage())))?;
     if replay_viewer_path.is_none()
-        && (replay_speed != ReplaySpeed::Normal || replay_perspective != 0 || replay_paused)
+        && (replay_speed != ReplaySpeed::Normal
+            || replay_perspective != 0
+            || replay_paused
+            || replay_start_tick.is_some())
     {
         return invalid_cli(
             "replay_viewer",
@@ -334,6 +358,7 @@ where
         replay_speed,
         replay_perspective,
         replay_paused,
+        replay_start_tick,
     })
 }
 
@@ -386,7 +411,7 @@ fn write_report_with_readback(
 
 fn usage() -> &'static str {
     "usage: litd-game --package <path.litdgame[.json]> [--replay-viewer <save.ron> \
-     [--replay-speed <0.5|1|2|4|8>] [--replay-perspective <player>] [--replay-paused]] \
+     [--replay-speed <0.5|1|2|4|8>] [--replay-perspective <player>] [--replay-start-tick <tick>] [--replay-paused]] \
      [--readback <package-report.json>] [--runtime-state <state.json>] [--max-frames <n>] \
      [--quality <low|medium|high|ultra>] [--validate-only] [--gpu-validation] \
      [--hidden-window] [--inject-ability-mask <1..=15>]"
@@ -458,34 +483,8 @@ fn print_runtime_report(report: &RuntimeHostFinalReport) {
         state_path
     );
     if let Some(snapshot) = &report.replay {
-        print_replay_report(snapshot);
+        runtime_report::print_replay_report(snapshot);
     }
-}
-
-fn print_replay_report(snapshot: &ReplayViewerSnapshot) {
-    println!(
-        "litd-game replay status={} speed={} perspective={} tick={} orders={}/{} \
-         state_hash={:016x} expected_hash={:016x} final_hash_matches={} \
-         fog_masked={} fog_explored={} fog_visible={}",
-        if snapshot.paused {
-            "paused"
-        } else if snapshot.complete {
-            "complete"
-        } else {
-            "playing"
-        },
-        snapshot.speed.label(),
-        snapshot.perspective,
-        snapshot.applied_tick,
-        snapshot.order_cursor,
-        snapshot.order_count,
-        snapshot.state_hash,
-        snapshot.expected_final_hash,
-        snapshot.final_hash_matches,
-        snapshot.perspective_fog.0,
-        snapshot.perspective_fog.1,
-        snapshot.perspective_fog.2,
-    );
 }
 
 #[cfg(test)]

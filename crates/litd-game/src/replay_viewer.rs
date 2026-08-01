@@ -31,6 +31,7 @@ pub struct ReplayViewerConfig {
     pub speed: ReplaySpeed,
     pub perspective: u32,
     pub paused: bool,
+    pub start_tick: Option<u64>,
 }
 
 impl ReplaySpeed {
@@ -163,6 +164,26 @@ impl ReplayViewer {
         Ok(())
     }
 
+    /// Replay real recorded orders until the requested deterministic tick.
+    /// The caller may then pause and inspect that exact state before playback.
+    pub fn seek_to_tick(&mut self, target_tick: u64) -> Result<(), ReplayViewerError> {
+        if target_tick < self.session.applied_tick() {
+            return Err(ReplayViewerError::ReplaySeekBackwards {
+                current: self.session.applied_tick(),
+                requested: target_tick,
+            });
+        }
+        while self.session.applied_tick() < target_tick {
+            if !self.advance_one_recorded_tick()? {
+                return Err(ReplayViewerError::ReplaySeekOutOfRange {
+                    requested: target_tick,
+                    available: self.session.applied_tick(),
+                });
+            }
+        }
+        Ok(())
+    }
+
     pub const fn perspective(&self) -> u32 {
         self.perspective
     }
@@ -271,6 +292,12 @@ pub enum ReplayViewerError {
     InvalidSpeed(String),
     #[error("replay perspective {requested} is invalid for {player_count} players")]
     InvalidPerspective { requested: u32, player_count: u32 },
+    #[error("replay seek cannot move backwards from tick {current} to {requested}")]
+    ReplaySeekBackwards { current: u64, requested: u64 },
+    #[error(
+        "replay seek tick {requested} is beyond the recorded replay (available through tick {available})"
+    )]
+    ReplaySeekOutOfRange { requested: u64, available: u64 },
     #[error("cannot run replay to completion while paused")]
     PausedRunToCompletion,
     #[error("replay final hash mismatch: expected {expected:016x}, got {actual:016x}")]

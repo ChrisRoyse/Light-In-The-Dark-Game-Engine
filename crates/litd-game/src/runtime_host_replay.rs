@@ -15,6 +15,11 @@ fn build_replay_viewer(
     })?;
     let mut viewer = ReplayViewer::load(manifest, &config.replay_path)
         .map_err(|error| replay_host_error("load", error))?;
+    if let Some(start_tick) = config.start_tick {
+        viewer
+            .seek_to_tick(start_tick)
+            .map_err(|error| replay_host_error("seek", error))?;
+    }
     viewer.set_speed(config.speed);
     viewer
         .set_perspective(config.perspective)
