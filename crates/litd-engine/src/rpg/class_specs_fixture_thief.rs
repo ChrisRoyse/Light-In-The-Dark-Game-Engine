@@ -5,9 +5,9 @@
 use std::collections::BTreeSet;
 
 use litd_engine::rpg::{
-    AbilityAcquisitionCost, AbilityKind, AttributeScores, ClassFount, ClassLeveledAbility,
-    ClassRaceAccess, ClassSpec, ClassSpecialization, ClassVisualContract, PrimeStat,
-    RPG_CLASS_SPEC_SCHEMA, RaceAccessRule,
+    AbilityAcquisitionCost, AbilityKind, AttributeScores, ClassEligibilityPolicy, ClassFount,
+    ClassLeveledAbility, ClassRaceAccess, ClassSpec, ClassSpecialization, ClassVisualContract,
+    PrimeStat, RPG_CLASS_SPEC_SCHEMA, RaceAccessRule,
 };
 
 pub(crate) const THIEF_CLASS_ID: &str = "class.galdmere_shade";

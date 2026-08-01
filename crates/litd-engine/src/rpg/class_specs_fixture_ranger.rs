@@ -3,8 +3,9 @@
 use std::collections::BTreeSet;
 
 use litd_engine::rpg::{
-    AbilityKind, AttributeScores, ClassFount, ClassLeveledAbility, ClassRaceAccess, ClassSpec,
-    ClassSpecialization, ClassVisualContract, PrimeStat, RPG_CLASS_SPEC_SCHEMA, RaceAccessRule,
+    AbilityKind, AttributeScores, ClassEligibilityPolicy, ClassFount, ClassLeveledAbility,
+    ClassRaceAccess, ClassSpec, ClassSpecialization, ClassVisualContract, PrimeStat,
+    RPG_CLASS_SPEC_SCHEMA, RaceAccessRule,
 };
 
 pub(crate) const RANGER_CLASS_ID: &str = "class.thornwarden";

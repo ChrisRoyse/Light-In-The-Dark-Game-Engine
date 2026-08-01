@@ -3,8 +3,9 @@
 use std::collections::BTreeSet;
 
 use litd_engine::rpg::{
-    AbilityKind, AttributeScores, ClassFount, ClassLeveledAbility, ClassRaceAccess, ClassSpec,
-    ClassVisualContract, PrimeStat, RPG_CLASS_SPEC_SCHEMA, RaceAccessRule, RaceAlignmentException,
+    AbilityKind, AttributeScores, ClassEligibilityClause, ClassEligibilityPolicy, ClassFount,
+    ClassLeveledAbility, ClassRaceAccess, ClassSpec, ClassVisualContract, PrimeStat,
+    RPG_CLASS_SPEC_SCHEMA, RaceAccessRule, RaceAlignmentException,
 };
 
 pub(crate) const HEALER_CLASS_ID: &str = "class.lifewarden";
