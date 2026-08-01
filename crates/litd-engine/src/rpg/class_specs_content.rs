@@ -5,7 +5,10 @@ use serde_json::{Value, json};
 
 use crate::{
     EngineError,
-    calyx_content::{EngineContentKind, EngineContentRecord, EngineContentSource},
+    calyx_content::{
+        EngineCalyxContentError, EngineCalyxContentStore, EngineContentKind,
+        EngineContentRecord, EngineContentSource,
+    },
 };
 
 use super::{
@@ -74,6 +77,87 @@ pub fn class_spec_content_records(
         }
     })?;
     Ok(records)
+}
+
+/// Decode one editor-authored ClassSpec from the canonical content-row payload.
+///
+/// The lowering representation uses key-sorted objects for the two large collections;
+/// restore those collections in key order, validate the reconstructed spec, and compare
+/// its independent hash to the persisted `class_spec_sha256` before returning it.
+/// Missing or malformed fields are hard errors; no v1/default reconstruction is allowed.
+pub fn class_spec_from_content_payload(payload: &Value) -> Result<ClassSpec, EngineError> {
+    let mut object = payload.as_object().cloned().ok_or_else(|| {
+        EngineError::RpgStatsInvalidConfig {
+            field: "class_spec.payload".to_string(),
+            reason: "authored ClassSpec payload must be a JSON object".to_string(),
+        }
+    })?;
+    let leveled = object
+        .remove("leveled_abilities")
+        .ok_or_else(|| invalid_payload("leveled_abilities", "field is missing"))?;
+    let legacies = object
+        .remove("legacies")
+        .ok_or_else(|| invalid_payload("legacies", "field is missing"))?;
+    let expected_hash = object
+        .get("class_spec_sha256")
+        .and_then(Value::as_str)
+        .ok_or_else(|| invalid_payload("class_spec_sha256", "field is missing or not a string"))?
+        .to_string();
+    object.remove("leveled_ability_count");
+    object.remove("legacy_count");
+    object.remove("class_spec_sha256");
+    object.insert(
+        "leveled_abilities".to_string(),
+        map_values_to_array("leveled_abilities", leveled)?,
+    );
+    object.insert(
+        "legacies".to_string(),
+        map_values_to_array("legacies", legacies)?,
+    );
+    let spec: ClassSpec = serde_json::from_value(Value::Object(object)).map_err(|error| {
+        EngineError::RpgStatsInvalidConfig {
+            field: "class_spec.payload".to_string(),
+            reason: format!("decode authored ClassSpec: {error}"),
+        }
+    })?;
+    validate_class_spec(&spec)?;
+    let actual_hash = class_spec_readback(&spec)?.class_spec_sha256;
+    if actual_hash != expected_hash {
+        return Err(EngineError::RpgStatsInvalidConfig {
+            field: "class_spec_sha256".to_string(),
+            reason: format!("authored hash mismatch: expected {expected_hash}, actual {actual_hash}"),
+        });
+    }
+    Ok(spec)
+}
+
+/// Load and decode one ClassSpec from the canonical Calyx content store. This is a
+/// startup/editor boundary; callers must freeze the result before entering a sim hot path.
+pub fn load_class_spec_from_calyx(
+    store: &EngineCalyxContentStore,
+    class_id: &str,
+) -> Result<ClassSpec, EngineCalyxContentError> {
+    let readback = store.get_content_for_editor(EngineContentKind::Unit, class_id)?;
+    class_spec_from_content_payload(&readback.payload).map_err(|error| {
+        EngineCalyxContentError::InvalidContent {
+            field: format!("class_spec.{class_id}"),
+            reason: error.to_string(),
+        }
+    })
+}
+
+fn map_values_to_array(field: &str, value: Value) -> Result<Value, EngineError> {
+    let object = value
+        .as_object()
+        .ok_or_else(|| invalid_payload(field, "field must be a key-sorted JSON object"))?;
+    Ok(Value::Array(object.values().cloned().collect()))
+}
+
+fn invalid_payload(field: &str, reason: &str) -> EngineError {
+    EngineError::RpgStatsInvalidConfig {
+        field: format!("class_spec.{field}"),
+        reason: reason.to_string(),
+    }
 }
 
 /// Leveled abilities keyed by `LLL.ability_id` (zero-padded level) so the

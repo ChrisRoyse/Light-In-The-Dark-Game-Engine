@@ -5,11 +5,20 @@ use crate::{
     rpg::{
         AbilityAcquisitionCost, AttributeScores, ClassFount, ClassRaceAccess, PrimeStat,
         RaceAccessRule, RaceAlignmentException, WARRIOR_CLASS_ID, class_spec_content_records,
-        class_spec_readback, persist_and_lower_rpg_authored_content, validate_class_race_access,
-        validate_class_spec, validate_rpg_authored_content_records,
+        class_spec_from_content_payload, class_spec_readback,
+        persist_and_lower_rpg_authored_content, validate_class_race_access, validate_class_spec,
+        validate_rpg_authored_content_records,
     },
     rpg_class_specs_test_fixture::{known_races, warrior_class_spec},
 };
+
+#[test]
+fn issue1750_class_spec_calyx_payload_round_trips_to_full_spec() {
+    let authored = warrior_class_spec();
+    let record = &class_spec_content_records(&authored).unwrap()[0];
+    let decoded = class_spec_from_content_payload(&record.payload).unwrap();
+    assert_eq!(decoded, authored);
+}
 
 #[test]
 fn issue1020_warrior_class_spec_matches_source_facts_and_canon() {
