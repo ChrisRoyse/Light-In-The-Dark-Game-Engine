@@ -9,11 +9,10 @@ param(
     [ValidateSet("litd-engine", "litd-editor", "both")]
     [string]$Package = "both",
 
-    # Keep the routine gate on its own stable warm cache. The production library
-    # integration smoke tests below do not share the full unit-test harness, so
-    # this cache preserves their fast edit-to-result path without contaminating
-    # another workspace target tree.
-    [string]$TargetDir = "target\fsv\test-routine\cargo-target"
+    # Reuse the repository's persistent warm gate cache. This routine gate runs
+    # in the same checkout as the pre-push gate; a second cache would cold-build
+    # the monolithic engine graph and defeat the <=120s feedback budget.
+    [string]$TargetDir = "target\fsv\test-gameeditor\cargo-target"
 )
 
 Set-StrictMode -Version Latest
