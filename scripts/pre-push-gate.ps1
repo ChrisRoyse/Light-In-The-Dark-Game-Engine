@@ -102,17 +102,36 @@ function Write-GateFailure {
 }
 
 function Invoke-CargoCheckStep {
-    Write-Host "PRE_PUSH_GATE_START step=cargo-check command=cargo check --workspace --lib --bins --exclude litd-game --exclude litd-engine --exclude litd-engine-routine-golden --target-dir $warmTarget"
+    param(
+        [string[]]$PackageSelection,
+        [switch]$UsePackageSelection
+    )
+
     Push-Location -LiteralPath $repoRoot
     try {
-        # #1895: litd-game and litd-engine test targets rebuild the full replay/engine graph
-        # while adding no routine coverage beyond the explicit production checks below. The
-        # routine golden package is also checked by its explicit cargo run. Keep the remaining
-        # workspace targets here, then compile the real production targets separately.
-        # Production-only selection avoids compiling test and example targets here. Those
-        # targets have separate explicit gates below, so this check must not duplicate them.
-        & cargo check --workspace --lib --bins --exclude litd-game --exclude litd-engine --exclude litd-engine-routine-golden --manifest-path $manifest --target-dir $warmTarget
-        $workspaceCode = $LASTEXITCODE
+        $cargoArgs = @("check", "--lib", "--bins", "--manifest-path", $manifest, "--target-dir", $warmTarget)
+        if ($UsePackageSelection -and $PackageSelection.Count -eq 0) {
+            Write-Host "PRE_PUSH_GATE_START step=cargo-check command=skipped-no-unrelated-package-targets"
+            $workspaceCode = 0
+        } elseif ($PackageSelection -and $PackageSelection.Count -gt 0) {
+            foreach ($package in $PackageSelection) {
+                $cargoArgs += @("--package", $package)
+            }
+            Write-Host "PRE_PUSH_GATE_START step=cargo-check command=cargo $($cargoArgs -join ' ')"
+        } else {
+            # #1895: litd-game and litd-engine test targets rebuild the full replay/engine graph
+            # while adding no routine coverage beyond the explicit production checks below. The
+            # routine golden package is also checked by its explicit cargo run. Keep the remaining
+            # workspace targets here, then compile the real production targets separately.
+            # Production-only selection avoids compiling test and example targets here. Those
+            # targets have separate explicit gates below, so this check must not duplicate them.
+            $cargoArgs = @("check", "--workspace", "--lib", "--bins", "--exclude", "litd-game", "--exclude", "litd-engine", "--exclude", "litd-engine-routine-golden", "--manifest-path", $manifest, "--target-dir", $warmTarget)
+            Write-Host "PRE_PUSH_GATE_START step=cargo-check command=cargo $($cargoArgs -join ' ')"
+        }
+        if (-not ($UsePackageSelection -and $PackageSelection.Count -eq 0)) {
+            & cargo @cargoArgs
+            $workspaceCode = $LASTEXITCODE
+        }
         if ($workspaceCode -eq 0) {
             Write-Host "PRE_PUSH_GATE_START step=cargo-check-litd-game-production command=cargo check -p litd-game --bin litd-game --target-dir $warmTarget"
             & cargo check -p litd-game --bin litd-game --manifest-path $manifest --target-dir $warmTarget
@@ -139,6 +158,86 @@ cargo check -p litd-game --bin litd-game
     }
     Write-Host "PRE_PUSH_GATE_OK step=cargo-check-workspace"
     Write-Host "PRE_PUSH_GATE_OK step=cargo-check-litd-game-production"
+}
+
+function Get-ChangedPackageSelection {
+    param(
+        [Parameter(Mandatory = $true)][object]$ChangeSet
+    )
+
+    if (-not $ChangeSet.CompileRelevant -or $FullTests) {
+        return @()
+    }
+    if (@($ChangeSet.Paths | Where-Object { $_ -match '^(Calyx/|Cargo\.toml$|Cargo\.lock$)' }).Count -gt 0) {
+        return @()
+    }
+
+    $changedDirectories = @(
+        $ChangeSet.Paths |
+            Where-Object { $_ -match '^crates/([^/]+)/' } |
+            ForEach-Object { [regex]::Match($_, '^crates/([^/]+)/').Groups[1].Value } |
+            Sort-Object -Unique
+    )
+    if ($changedDirectories.Count -eq 0) {
+        return @()
+    }
+
+    Push-Location -LiteralPath $repoRoot
+    try {
+        $metadataJson = & cargo metadata --format-version 1 --no-deps --manifest-path $manifest
+        $metadataCode = $LASTEXITCODE
+    } finally {
+        Pop-Location
+    }
+    if ($metadataCode -ne 0) {
+        throw "PRE_PUSH_GATE_FAILED: dependency-closure metadata lookup failed exit_code=$metadataCode"
+    }
+    $metadata = $metadataJson | ConvertFrom-Json
+    $memberIds = @($metadata.workspace_members | ForEach-Object { [string]$_ })
+    $packages = @($metadata.packages | Where-Object { $memberIds -contains [string]$_.id })
+    $names = @($packages | ForEach-Object { [string]$_.name })
+    $direct = @($changedDirectories | Where-Object { $names -contains $_ })
+    $unknown = @($changedDirectories | Where-Object { $names -notcontains $_ })
+    if ($unknown.Count -gt 0) {
+        throw "PRE_PUSH_GATE_FAILED: changed crate directory is not a workspace package: $($unknown -join ',')"
+    }
+
+    # Select the changed packages and every workspace reverse dependent. This keeps the
+    # compile check sound when a public dependency API changes, while avoiding unrelated
+    # editor/game packages. Explicit production/golden gates below remain authoritative for
+    # the packages intentionally excluded from this compile invocation.
+    $reverse = @{}
+    foreach ($package in $packages) {
+        $packageName = [string]$package.name
+        foreach ($dependency in @($package.dependencies)) {
+            $dependencyName = [string]$dependency.name
+            if (-not $reverse.ContainsKey($dependencyName)) {
+                $reverse[$dependencyName] = New-Object System.Collections.Generic.List[string]
+            }
+            $reverse[$dependencyName].Add($packageName)
+        }
+    }
+    $selected = New-Object System.Collections.Generic.HashSet[string]
+    $queue = New-Object System.Collections.Generic.Queue[string]
+    foreach ($package in $direct) {
+        [void]$selected.Add($package)
+        $queue.Enqueue($package)
+    }
+    while ($queue.Count -gt 0) {
+        $dependency = $queue.Dequeue()
+        foreach ($dependent in @($reverse[$dependency])) {
+            if ($selected.Add($dependent)) {
+                $queue.Enqueue($dependent)
+            }
+        }
+    }
+
+    # These targets have separate production checks immediately after this step. Avoid
+    # compiling their duplicate lib/bin target here, but keep any other reverse dependents.
+    $excluded = @("litd-game", "litd-engine", "litd-engine-routine-golden")
+    $result = @($selected | Where-Object { $excluded -notcontains $_ } | Sort-Object)
+    Write-Host "PRE_PUSH_GATE_PACKAGE_SELECTION changed=$($direct -join ',') reverse_closure=$($selected.Count) compile_packages=$($result -join ',') explicit_production=litd-game,litd-engine-routine-golden"
+    return $result
 }
 
 function Invoke-CheckExamplesStep {
@@ -357,6 +456,13 @@ try {
         @(Get-WorkspacePackages)
     }
 
+    $changedPackageSelection = @()
+    $useChangedPackageSelection = $false
+    if ($ChangedOnly -and -not $FullTests -and $changeSet.CompileRelevant) {
+        $changedPackageSelection = @(Get-ChangedPackageSelection -ChangeSet $changeSet)
+        $useChangedPackageSelection = $true
+    }
+
     # #1895: litd-engine's production golden executable is run separately without its monolithic
     # cfg(test) graph; litd-game is production-verified by the workspace cargo check and
     # the manual replay FSV; its package test target recompiles the full engine graph for little
@@ -398,7 +504,7 @@ try {
         exit 0
     }
 
-    Invoke-CargoCheckStep
+    Invoke-CargoCheckStep -PackageSelection $changedPackageSelection -UsePackageSelection:$useChangedPackageSelection
     Invoke-EngineGoldenStep
     Invoke-CheckExamplesStep
     foreach ($pkg in $testGatePackages) {
