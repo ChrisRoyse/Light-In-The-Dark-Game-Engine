@@ -59,6 +59,10 @@ pub(crate) fn transmuter_class_spec() -> ClassSpec {
         alignment: RaceAccessRule::Any,
         ethos: RaceAccessRule::Any,
         alignment_exceptions: vec![],
+        eligibility: ClassEligibilityPolicy::from_legacy(
+            &RaceAccessRule::Any,
+            &RaceAccessRule::Any,
+        ),
         fount: ClassFount::Invocation,
         empowerment: false,
         race_access: ClassRaceAccess::Restricted {

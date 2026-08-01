@@ -89,6 +89,7 @@ pub fn validate_class_spec(spec: &ClassSpec) -> Result<(), EngineError> {
     validate_stat_minimums(spec.stat_minimums)?;
     validate_access("alignment", &spec.alignment)?;
     validate_access("ethos", &spec.ethos)?;
+    validate_eligibility_policy("eligibility", &spec.eligibility, None)?;
     validate_alignment_exceptions(&spec.alignment_exceptions, &spec.race_access)?;
     validate_fount(&spec.fount)?;
     validate_race_access(&spec.race_access)?;
@@ -156,6 +157,75 @@ pub fn validate_class_race_access(
                 "alignment_exceptions.race_id",
                 format!("references unknown race {}", exception.race_id),
             );
+        }
+    }
+    validate_eligibility_policy(
+        "eligibility",
+        &spec.eligibility,
+        Some(known_race_ids),
+    )?;
+    for specialization in &spec.specializations {
+        if let Some(policy) = &specialization.eligibility {
+            validate_eligibility_policy(
+                &format!(
+                    "specializations.{}.eligibility",
+                    specialization.specialization_id
+                ),
+                policy,
+                Some(known_race_ids),
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// Validates the typed OR-of-AND policy without inventing a race roster. The
+/// optional roster is supplied by the caller when authoring has that external
+/// source available.
+pub fn validate_eligibility_policy(
+    field: &str,
+    policy: &ClassEligibilityPolicy,
+    known_race_ids: Option<&BTreeSet<String>>,
+) -> Result<(), EngineError> {
+    if policy.clauses.is_empty() {
+        return invalid(field, "must contain at least one OR clause");
+    }
+    for (index, clause) in policy.clauses.iter().enumerate() {
+        let clause_field = format!("{field}.clauses[{index}]");
+        if clause.race_ids.is_none()
+            && clause.alignments.is_none()
+            && clause.ethoses.is_none()
+        {
+            return invalid(clause_field, "empty clause is not permitted");
+        }
+        validate_policy_values(&format!("{clause_field}.race_ids"), &clause.race_ids)?;
+        validate_policy_values(&format!("{clause_field}.alignments"), &clause.alignments)?;
+        validate_policy_values(&format!("{clause_field}.ethoses"), &clause.ethoses)?;
+        if let (Some(known), Some(races)) = (known_race_ids, &clause.race_ids) {
+            if !races.iter().any(|race| known.contains(race)) {
+                return invalid(
+                    format!("{clause_field}.race_ids"),
+                    "clause matches no authored race",
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+fn validate_policy_values(
+    field: &str,
+    values: &Option<Vec<String>>,
+) -> Result<(), EngineError> {
+    let Some(values) = values else { return Ok(()) };
+    if values.is_empty() {
+        return invalid(field, "a present predicate must contain values");
+    }
+    let mut seen = BTreeSet::new();
+    for value in values {
+        validate_token(field, value)?;
+        if !seen.insert(value) {
+            return invalid(field, format!("duplicate {value}"));
         }
     }
     Ok(())

@@ -61,6 +61,12 @@ pub(crate) fn shaman_class_spec() -> ClassSpec {
         },
         ethos: RaceAccessRule::Any,
         alignment_exceptions: vec![],
+        eligibility: ClassEligibilityPolicy::from_legacy(
+            &RaceAccessRule::Restricted {
+                values: vec!["good".to_string(), "evil".to_string()],
+            },
+            &RaceAccessRule::Any,
+        ),
         fount: ClassFount::Supplication,
         empowerment: true,
         race_access: ClassRaceAccess::Restricted {
@@ -385,8 +391,37 @@ fn shaman_paths() -> Vec<ClassSpecialization> {
         display_name: name.to_string(),
         unlock_level: 21,
         description: desc.to_string(),
+        eligibility: shaman_path_policy(id),
     })
     .collect()
+}
+
+fn shaman_path_policy(id: &str) -> Option<ClassEligibilityPolicy> {
+    let clause =
+        |alignments: Option<Vec<&str>>, ethoses: Option<Vec<&str>>| ClassEligibilityClause {
+            race_ids: None,
+            alignments: alignments.map(|values| values.into_iter().map(str::to_string).collect()),
+            ethoses: ethoses.map(|values| values.into_iter().map(str::to_string).collect()),
+        };
+    let policy = match id {
+        "spec.shaman.demonspawn" => ClassEligibilityPolicy {
+            clauses: vec![clause(Some(vec!["evil"]), Some(vec!["neutral", "chaotic"]))],
+        },
+        "spec.shaman.hells_pact" => ClassEligibilityPolicy {
+            clauses: vec![clause(Some(vec!["evil"]), Some(vec!["neutral", "orderly"]))],
+        },
+        "spec.shaman.lifes_champion" => ClassEligibilityPolicy {
+            clauses: vec![clause(Some(vec!["good"]), None)],
+        },
+        "spec.shaman.seraphs_wing" => ClassEligibilityPolicy {
+            clauses: vec![clause(Some(vec!["good"]), Some(vec!["neutral", "chaotic"]))],
+        },
+        "spec.shaman.vengeance" => ClassEligibilityPolicy {
+            clauses: vec![clause(None, Some(vec!["orderly"]))],
+        },
+        _ => return None,
+    };
+    Some(policy)
 }
 
 fn slug(name: &str) -> String {

@@ -43,6 +43,10 @@ pub(crate) fn warrior_class_spec() -> ClassSpec {
         alignment: RaceAccessRule::Any,
         ethos: RaceAccessRule::Any,
         alignment_exceptions: vec![],
+        eligibility: litd_engine::rpg::ClassEligibilityPolicy::from_legacy(
+            &RaceAccessRule::Any,
+            &RaceAccessRule::Any,
+        ),
         fount: ClassFount::Martial,
         empowerment: false,
         race_access: ClassRaceAccess::All,

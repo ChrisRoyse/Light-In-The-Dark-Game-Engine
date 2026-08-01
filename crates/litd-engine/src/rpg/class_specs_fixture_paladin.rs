@@ -65,6 +65,20 @@ pub(crate) fn paladin_class_spec() -> ClassSpec {
             values: vec!["neutral".to_string(), "orderly".to_string()],
         },
         alignment_exceptions: vec![],
+        eligibility: ClassEligibilityPolicy {
+            clauses: vec![
+                ClassEligibilityClause {
+                    race_ids: None,
+                    alignments: Some(vec!["good".to_string()]),
+                    ethoses: Some(vec!["orderly".to_string()]),
+                },
+                ClassEligibilityClause {
+                    race_ids: None,
+                    alignments: Some(vec!["good".to_string()]),
+                    ethoses: Some(vec!["neutral".to_string()]),
+                },
+            ],
+        },
         fount: ClassFount::Supplication,
         empowerment: true,
         race_access: ClassRaceAccess::Restricted {
@@ -222,6 +236,7 @@ fn paladin_dedications() -> Vec<ClassSpecialization> {
         display_name: name.to_string(),
         unlock_level: 10,
         description: format!("{name}: a combat path a Lampbearer dedicates to at level 10."),
+        eligibility: None,
     })
     .collect()
 }

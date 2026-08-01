@@ -50,6 +50,7 @@ pub fn class_spec_content_records(
             "stat_minimums": spec.stat_minimums,
             "alignment": spec.alignment,
             "ethos": spec.ethos,
+            "eligibility": spec.eligibility,
             "alignment_exceptions": spec.alignment_exceptions,
             "fount": spec.fount,
             "empowerment": spec.empowerment,

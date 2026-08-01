@@ -62,6 +62,12 @@ pub(crate) fn necromancer_class_spec() -> ClassSpec {
         },
         ethos: RaceAccessRule::Any,
         alignment_exceptions: vec![],
+        eligibility: ClassEligibilityPolicy::from_legacy(
+            &RaceAccessRule::Restricted {
+                values: vec!["evil".to_string()],
+            },
+            &RaceAccessRule::Any,
+        ),
         fount: ClassFount::Unresolved {
             reason: "Whether the Gravebinder is a Pact/Hollow-fount class or requires a canon \
                      amendment (it collides with the 'dead-stay-dead' cosmology) is an \

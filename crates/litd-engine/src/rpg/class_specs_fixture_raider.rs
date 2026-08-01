@@ -63,6 +63,14 @@ pub(crate) fn raider_class_spec() -> ClassSpec {
             values: vec!["neutral".to_string(), "chaotic".to_string()],
         },
         alignment_exceptions: vec![],
+        eligibility: ClassEligibilityPolicy::from_legacy(
+            &RaceAccessRule::Restricted {
+                values: vec!["neutral".to_string(), "evil".to_string()],
+            },
+            &RaceAccessRule::Restricted {
+                values: vec!["neutral".to_string(), "chaotic".to_string()],
+            },
+        ),
         fount: ClassFount::Martial,
         empowerment: false,
         race_access: ClassRaceAccess::Restricted {

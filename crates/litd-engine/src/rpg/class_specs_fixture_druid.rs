@@ -62,6 +62,12 @@ pub(crate) fn druid_class_spec() -> ClassSpec {
         },
         ethos: RaceAccessRule::Any,
         alignment_exceptions: vec![],
+        eligibility: ClassEligibilityPolicy::from_legacy(
+            &RaceAccessRule::Restricted {
+                values: vec!["neutral".to_string()],
+            },
+            &RaceAccessRule::Any,
+        ),
         fount: ClassFount::Supplication,
         empowerment: true,
         race_access: ClassRaceAccess::Restricted {

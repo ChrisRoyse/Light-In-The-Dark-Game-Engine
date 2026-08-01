@@ -66,6 +66,10 @@ pub(crate) fn thief_class_spec() -> ClassSpec {
         alignment: RaceAccessRule::Any,
         ethos: RaceAccessRule::Any,
         alignment_exceptions: vec![],
+        eligibility: ClassEligibilityPolicy::from_legacy(
+            &RaceAccessRule::Any,
+            &RaceAccessRule::Any,
+        ),
         fount: ClassFount::Martial,
         empowerment: false,
         race_access: ClassRaceAccess::Restricted {
@@ -312,6 +316,7 @@ fn thief_paths() -> Vec<ClassSpecialization> {
             "{name}: a thief-point-buy skill tree; the more a shade strays \
              from one path, the less they can learn from it."
         ),
+        eligibility: None,
     })
     .collect()
 }

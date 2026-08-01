@@ -61,6 +61,7 @@ pub(crate) fn healer_class_spec() -> ClassSpec {
         },
         ethos: RaceAccessRule::Any,
         alignment_exceptions: healer_alignment_exceptions(),
+        eligibility: healer_eligibility_policy(),
         fount: ClassFount::Supplication,
         empowerment: true,
         race_access: ClassRaceAccess::Restricted {
@@ -147,6 +148,28 @@ fn healer_alignment_exceptions() -> Vec<RaceAlignmentException> {
             allowed: RaceAccessRule::Any,
         })
         .collect()
+}
+
+fn healer_eligibility_policy() -> ClassEligibilityPolicy {
+    ClassEligibilityPolicy {
+        clauses: vec![
+            ClassEligibilityClause {
+                race_ids: None,
+                alignments: Some(vec!["good".to_string(), "neutral".to_string()]),
+                ethoses: None,
+            },
+            ClassEligibilityClause {
+                race_ids: Some(
+                    ["race.ashen_human", "race.ashkin_deep", "race.saur"]
+                        .into_iter()
+                        .map(str::to_string)
+                        .collect(),
+                ),
+                alignments: Some(vec!["evil".to_string()]),
+                ethoses: None,
+            },
+        ],
+    }
 }
 
 fn healer_abilities() -> Vec<ClassLeveledAbility> {

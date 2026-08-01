@@ -62,6 +62,12 @@ pub(crate) fn anti_paladin_class_spec() -> ClassSpec {
         },
         ethos: RaceAccessRule::Any,
         alignment_exceptions: vec![],
+        eligibility: ClassEligibilityPolicy::from_legacy(
+            &RaceAccessRule::Restricted {
+                values: vec!["evil".to_string()],
+            },
+            &RaceAccessRule::Any,
+        ),
         fount: ClassFount::Supplication,
         empowerment: false,
         race_access: ClassRaceAccess::Restricted {

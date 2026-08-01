@@ -63,6 +63,14 @@ pub(crate) fn berserker_class_spec() -> ClassSpec {
             values: vec!["neutral".to_string(), "chaotic".to_string()],
         },
         alignment_exceptions: vec![],
+        eligibility: ClassEligibilityPolicy::from_legacy(
+            &RaceAccessRule::Restricted {
+                values: vec!["evil".to_string()],
+            },
+            &RaceAccessRule::Restricted {
+                values: vec!["neutral".to_string(), "chaotic".to_string()],
+            },
+        ),
         fount: ClassFount::Martial,
         empowerment: false,
         race_access: ClassRaceAccess::Restricted {
@@ -230,6 +238,7 @@ fn berserker_adaptations() -> Vec<ClassSpecialization> {
             "{name}: a level-35 adaptation path, granting strength and \
              cunning beyond the peon-level berserker."
         ),
+        eligibility: None,
     })
     .collect()
 }

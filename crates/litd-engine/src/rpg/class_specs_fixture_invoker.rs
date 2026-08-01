@@ -60,6 +60,10 @@ pub(crate) fn invoker_class_spec() -> ClassSpec {
         alignment: RaceAccessRule::Any,
         ethos: RaceAccessRule::Any,
         alignment_exceptions: vec![],
+        eligibility: ClassEligibilityPolicy::from_legacy(
+            &RaceAccessRule::Any,
+            &RaceAccessRule::Any,
+        ),
         fount: ClassFount::Invocation,
         empowerment: false,
         race_access: ClassRaceAccess::Restricted {
@@ -243,6 +247,7 @@ fn invoker_paths() -> Vec<ClassSpecialization> {
         description: format!(
             "{name}: base spell available from level 1, masterable into its 'perfect' form."
         ),
+        eligibility: None,
     })
     .collect()
 }

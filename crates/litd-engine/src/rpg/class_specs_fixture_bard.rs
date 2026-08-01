@@ -60,6 +60,10 @@ pub(crate) fn bard_class_spec() -> ClassSpec {
         alignment: RaceAccessRule::Any,
         ethos: RaceAccessRule::Any,
         alignment_exceptions: vec![],
+        eligibility: ClassEligibilityPolicy::from_legacy(
+            &RaceAccessRule::Any,
+            &RaceAccessRule::Any,
+        ),
         fount: ClassFount::Unresolved {
             reason: "Bard song-magic tradition has no canon fount classification in the Ashen \
                      Reach cosmology docs; open operator/lore decision per #1754."

@@ -61,6 +61,10 @@ pub(crate) fn ranger_class_spec() -> ClassSpec {
         alignment: RaceAccessRule::Any,
         ethos: RaceAccessRule::Any,
         alignment_exceptions: vec![],
+        eligibility: ClassEligibilityPolicy::from_legacy(
+            &RaceAccessRule::Any,
+            &RaceAccessRule::Any,
+        ),
         fount: ClassFount::Unresolved {
             reason: "Ranger nature/animism magic ('evil individuals are unable to practice \
                      animism') is spirit-drawn, but the Ashen Reach cosmology docs do not \
@@ -423,6 +427,7 @@ fn ranger_paths() -> Vec<ClassSpecialization> {
             display_name: name.to_string(),
             unlock_level: 1,
             description: desc.to_string(),
+            eligibility: None,
         })
         .collect()
 }

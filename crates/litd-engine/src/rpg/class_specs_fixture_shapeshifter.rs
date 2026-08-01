@@ -62,6 +62,10 @@ pub(crate) fn shapeshifter_class_spec() -> ClassSpec {
         alignment: RaceAccessRule::Any,
         ethos: RaceAccessRule::Any,
         alignment_exceptions: vec![],
+        eligibility: ClassEligibilityPolicy::from_legacy(
+            &RaceAccessRule::Any,
+            &RaceAccessRule::Any,
+        ),
         fount: ClassFount::Unresolved {
             reason: "No canon shapeshifter tradition exists in the Ashen Reach lore docs; the \
                      beast-form fount is an unresolved operator/lore decision flagged by the \
@@ -250,6 +254,7 @@ fn shapeshifter_foci() -> Vec<ClassSpecialization> {
         display_name: name.to_string(),
         unlock_level: 30,
         description: format!("{name}: a major-form spell line unlocked at level 30."),
+        eligibility: None,
     })
     .collect()
 }

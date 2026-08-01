@@ -60,6 +60,10 @@ pub(crate) fn conjurer_class_spec() -> ClassSpec {
         alignment: RaceAccessRule::Any,
         ethos: RaceAccessRule::Any,
         alignment_exceptions: vec![],
+        eligibility: ClassEligibilityPolicy::from_legacy(
+            &RaceAccessRule::Any,
+            &RaceAccessRule::Any,
+        ),
         fount: ClassFount::Unresolved {
             reason: "Whether the Circlebinder draws from the Invocation fount (mortal Weave) or \
                      the Pact fount (Hollow bargain) is an unresolved operator/lore decision \
@@ -222,6 +226,7 @@ fn conjurer_familiar_tiers() -> Vec<ClassSpecialization> {
             "{name}: the alignment tier of extra-planar allies a Circlebinder \
              may bind, gated by the familiar spell."
         ),
+        eligibility: None,
     })
     .collect()
 }

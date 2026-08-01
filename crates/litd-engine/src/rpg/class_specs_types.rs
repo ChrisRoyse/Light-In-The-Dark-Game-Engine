@@ -21,7 +21,7 @@ use super::race_specs_types::RaceAccessRule;
 /// corpus), so every fixture is rewritten to v2 in the same change and there is
 /// deliberately NO `serde(default)` / permissive-default path - a v1 payload
 /// missing the new fields fails to deserialize loudly rather than defaulting.
-pub const RPG_CLASS_SPEC_SCHEMA: &str = "litd.rpg.class_spec.v2";
+pub const RPG_CLASS_SPEC_SCHEMA: &str = "litd.rpg.class_spec.v3";
 pub const WARRIOR_CLASS_ID: &str = "class.ashen_warrior";
 
 /// A full class build spec: prime stat, alignment/ethos/race gates, leveled
@@ -46,6 +46,11 @@ pub struct ClassSpec {
     pub stat_minimums: AttributeScores,
     pub alignment: RaceAccessRule,
     pub ethos: RaceAccessRule,
+    /// Canonical OR-of-AND eligibility policy. The legacy alignment and ethos
+    /// fields remain as source readbacks, while admission decisions use this
+    /// explicit policy so cross-dimensional alternatives cannot be flattened
+    /// into a Cartesian product.
+    pub eligibility: ClassEligibilityPolicy,
     /// Per-race carve-outs on the class-level `alignment` gate (schema v2, gap
     /// 2). Empty for classes whose alignment rule is uniform across races. Each
     /// entry overrides `alignment` for exactly one race id.
@@ -63,6 +68,43 @@ pub struct ClassSpec {
     pub legacy_choice_levels: Vec<u16>,
     pub visual: ClassVisualContract,
     pub implementation_notes: Vec<String>,
+}
+
+/// A reusable eligibility expression. Each clause is an AND of the predicates
+/// that are present; the clauses are ORed. `None` means that predicate is not
+/// constrained by that clause, never "allow everything" by fallback.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClassEligibilityPolicy {
+    pub clauses: Vec<ClassEligibilityClause>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClassEligibilityClause {
+    pub race_ids: Option<Vec<String>>,
+    pub alignments: Option<Vec<String>>,
+    pub ethoses: Option<Vec<String>>,
+}
+
+impl ClassEligibilityPolicy {
+    /// Explicit source-level migration for legacy class rows. New authored
+    /// rows should construct clauses directly when the rule is not a simple
+    /// one-clause conjunction.
+    pub fn from_legacy(alignment: &RaceAccessRule, ethos: &RaceAccessRule) -> Self {
+        Self {
+            clauses: vec![ClassEligibilityClause {
+                race_ids: None,
+                alignments: restricted_values(alignment),
+                ethoses: restricted_values(ethos),
+            }],
+        }
+    }
+}
+
+fn restricted_values(rule: &RaceAccessRule) -> Option<Vec<String>> {
+    match rule {
+        RaceAccessRule::Any => None,
+        RaceAccessRule::Restricted { values } => Some(values.clone()),
+    }
 }
 
 /// The primary attribute a class trains toward. Reuses the same six-attribute
@@ -197,6 +239,9 @@ pub struct ClassSpecialization {
     pub display_name: String,
     pub unlock_level: u16,
     pub description: String,
+    /// Optional specialization-level OR-of-AND gate. Class eligibility is
+    /// always checked first; this policy narrows the class admission set.
+    pub eligibility: Option<ClassEligibilityPolicy>,
 }
 
 /// A legacy / capstone technique the class may adopt at a legacy choice level.
