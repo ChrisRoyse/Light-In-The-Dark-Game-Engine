@@ -6,9 +6,9 @@ use litd_engine::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig, EngineCalyxRecordKind},
     fsv_artifacts::begin_issue_run,
     rpg::{
+        BERSERKER_CLAN_CHIEF_POLICY_ID, BERSERKER_CLAN_CHIEF_RANK, FactionRosterPolicy,
         admit_clan_chief, persist_faction_roster_policy, read_faction_roster_state,
-        release_clan_chief, transfer_clan_chief, FactionRosterPolicy,
-        BERSERKER_CLAN_CHIEF_POLICY_ID, BERSERKER_CLAN_CHIEF_RANK,
+        release_clan_chief, transfer_clan_chief,
     },
 };
 use litd_hash::sha256_hex;
@@ -164,7 +164,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     println!(
         "ISSUE1755_FACTION_ROSTER_FSV report={} bytes={} sha256={} accepted={} refused={} final_holder={}",
-        report_path.display(), bytes.len(), sha256_hex(&bytes), accepted, refused, transferred_to
+        report_path.display(),
+        bytes.len(),
+        sha256_hex(&bytes),
+        accepted,
+        refused,
+        transferred_to
     );
     Ok(())
 }

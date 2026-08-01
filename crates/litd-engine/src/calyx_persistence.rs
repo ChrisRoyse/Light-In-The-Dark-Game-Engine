@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::calyx_json_store::{
-    read_calyx_json_bytes, write_calyx_json_bytes, CalyxJsonStoreReadback, CalyxJsonStoreSpec,
+    CalyxJsonStoreReadback, CalyxJsonStoreSpec, read_calyx_json_bytes, write_calyx_json_bytes,
 };
 
 pub const ENGINE_CALYX_DATABASE_RECORD_SCHEMA: &str = "litd.engine.calyx_database_record.v1";
