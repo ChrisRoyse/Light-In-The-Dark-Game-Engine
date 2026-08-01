@@ -4,13 +4,85 @@
 //! real public engine path without building a second cfg(test) artifact. Any mismatch exits
 //! non-zero with the failing source-of-truth values.
 
-use std::error::Error;
+use std::{error::Error, fs, path::PathBuf};
 
+use litd_engine::game_package::{
+    LITD_LOCK_IN_POLICY, LITD_QUICK_SHARE_SCHEMA, LITD_RUNTIME_ID, RuntimePackageEndpoint,
+    RuntimePackageHostMode, compute_runtime_manifest_fingerprint, verify_runtime_package_admission,
+};
 use litd_engine::{
     editor_min_spec::{AdapterClass, EditorDegradeSettings},
     game_runtime::{CampaignKvStore, GameRuntime, TimeOfDayConfig, TimeOfDayState},
     sim::SimConfig,
 };
+use serde_json::json;
+
+fn run_issue805_golden() -> Result<String, Box<dyn Error>> {
+    let share_id = "issue805-golden";
+    let endpoint = RuntimePackageEndpoint {
+        mode: RuntimePackageHostMode::Loopback,
+        host: "127.0.0.1".to_string(),
+        port: 11650,
+        path: format!("/share/{share_id}"),
+    };
+    let document_fingerprint = "issue805-document";
+    let play_build_fingerprint = "issue805-play-build";
+    let assets: Vec<serde_json::Value> = Vec::new();
+    let manifest_fingerprint = compute_runtime_manifest_fingerprint(
+        share_id,
+        "litd-engine-routine-golden",
+        LITD_RUNTIME_ID,
+        &endpoint,
+        document_fingerprint,
+        play_build_fingerprint,
+        &assets,
+    )?;
+    let package = json!({
+        "schema": LITD_QUICK_SHARE_SCHEMA,
+        "share_id": share_id,
+        "package_id": format!("litd.quick_share.{share_id}"),
+        "created_by": "litd-engine-routine-golden",
+        "runtime_id": LITD_RUNTIME_ID,
+        "lock_in_policy": LITD_LOCK_IN_POLICY,
+        "endpoint": endpoint,
+        "host_uri": "litd-share://127.0.0.1:11650/share/issue805-golden",
+        "document": {"schema": "litd.lowered_document.v1", "document_id": "issue805"},
+        "document_fingerprint": document_fingerprint,
+        "play_build_fingerprint": play_build_fingerprint,
+        "asset_count": 0,
+        "assets": assets,
+        "manifest_fingerprint": manifest_fingerprint,
+    });
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("target")
+        .join("fsv")
+        .join("issue805-package-proof");
+    fs::create_dir_all(&root)?;
+    let path = root.join("guest-package.litdgame.json");
+    let bytes = serde_json::to_vec_pretty(&package)?;
+    fs::write(&path, &bytes)?;
+    let expected_sha256 = litd_hash::sha256_hex(&bytes);
+    let report = verify_runtime_package_admission(
+        &path,
+        "litd.quick_share.issue805-golden",
+        &expected_sha256,
+        bytes.len(),
+        "litd-engine-routine-golden",
+    )?;
+    if report.package_id != "litd.quick_share.issue805-golden"
+        || !report.runtime_lock_verified
+        || !report.playable_on_litd_runtime
+    {
+        return Err(format!("issue805 package proof readback mismatch: {report:?}").into());
+    }
+    if fs::read(&path)? != bytes {
+        return Err("issue805 package source-of-truth bytes changed during admission".into());
+    }
+    fs::remove_file(&path)?;
+    Ok(expected_sha256)
+}
 
 fn main() -> Result<(), Box<dyn Error>> {
     let config = SimConfig::new(20)?;
@@ -53,8 +125,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         .into());
     }
 
+    let issue805_sha256 = run_issue805_golden()?;
+
     println!(
-        "ENGINE_GOLDEN_PASS replay_ticks=3 state_hash={first_hash:#x} shadow_atlas_size={} viewport_scale={} ",
+        "ENGINE_GOLDEN_PASS replay_ticks=3 state_hash={first_hash:#x} issue805_package_sha256={issue805_sha256} shadow_atlas_size={} viewport_scale={} ",
         settings.shadow_atlas_size, settings.viewport_resolution_scale_percent
     );
     Ok(())
