@@ -313,7 +313,17 @@ fn validate_level(field: impl Into<String>, level: u16) -> Result<(), EngineErro
 }
 
 fn spec_hash(spec: &ClassSpec) -> Result<String, EngineError> {
-    serde_json::to_vec(spec)
+    // Calyx lowers the two large collections as key-sorted objects so field paths remain
+    // deterministic. Hash the same canonical order; otherwise a valid row can fail integrity
+    // verification merely because the authored vector used a different order.
+    let mut canonical = spec.clone();
+    canonical
+        .leveled_abilities
+        .sort_by(|left, right| (left.level, &left.ability_id).cmp(&(right.level, &right.ability_id)));
+    canonical
+        .legacies
+        .sort_by(|left, right| left.legacy_id.cmp(&right.legacy_id));
+    serde_json::to_vec(&canonical)
         .map(|bytes| sha256_hex(&bytes))
         .map_err(|error| EngineError::SerializationFailed {
             format: "json",
