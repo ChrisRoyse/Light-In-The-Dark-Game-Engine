@@ -204,13 +204,14 @@ foreach ($pkg in $examplePackages) {
     if ($compileExamples -and ($compilePackages -contains $pkg)) {
         if ($GoldenOnly) {
             $compileNames = @($goldenExamples[$pkg])
-            Write-Host "== cargo check --features fsv --example -p $pkg  (golden=$($compileNames.Count), declarations=$count) =="
+            Write-Host "== cargo check --features fsv --examples -p $pkg  (golden=$($compileNames.Count), declarations=$count) =="
+            $cargoArgs = @("check", "--features", "fsv", "--manifest-path", $manifest, "-p", $pkg)
             foreach ($exampleName in $compileNames) {
-                $cargoArgs = @("check", "--features", "fsv", "--example", $exampleName, "--manifest-path", $manifest, "-p", $pkg)
-                if ($TargetDir) { $cargoArgs += @("--target-dir", $TargetDir) }
-                & cargo @cargoArgs
-                if ($LASTEXITCODE -ne 0) { $failed += "$pkg/$exampleName" }
+                $cargoArgs += @("--example", $exampleName)
             }
+            if ($TargetDir) { $cargoArgs += @("--target-dir", $TargetDir) }
+            & cargo @cargoArgs
+            if ($LASTEXITCODE -ne 0) { $failed += "$pkg/(golden targets)" }
         } else {
             Write-Host "== cargo check --features fsv --examples -p $pkg  ($count example files, all gated) =="
             $cargoArgs = @("check", "--features", "fsv", "--examples", "--manifest-path", $manifest, "-p", $pkg)
