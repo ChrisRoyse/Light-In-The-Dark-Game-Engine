@@ -88,6 +88,9 @@ $psHost = if ($pwshCmd) { $pwshCmd.Source } else { (Get-Process -Id $PID).Path }
 if (-not $psHost) {
     throw "PRE_PUSH_GATE_FAILED: could not resolve a PowerShell host executable for child gate scripts"
 }
+$cargo = (Get-Command cargo -ErrorAction Stop).Source
+$goldenOutputRoot = Join-Path $repoRoot "target\fsv\test-gameeditor\pre-push-golden-output"
+New-Item -ItemType Directory -Force -Path $goldenOutputRoot | Out-Null
 Write-Host "PRE_PUSH_GATE_CHILD_HOST psHost=$psHost"
 
 $overallStopwatch = [System.Diagnostics.Stopwatch]::StartNew()
@@ -108,6 +111,52 @@ function Write-GateFailure {
     Write-Host ""
     Write-Host "  Bypass (deliberate, visible; use only when you know why): git push --no-verify"
     Write-Host "================================================================"
+}
+
+function Invoke-BoundedGoldenCargo {
+    param(
+        [Parameter(Mandatory = $true)][string]$Label,
+        [Parameter(Mandatory = $true)][string[]]$Arguments
+    )
+
+    $stamp = [DateTime]::UtcNow.ToString("yyyyMMddTHHmmssfffZ")
+    $safeLabel = $Label -replace "[^A-Za-z0-9_.-]", "_"
+    $stdoutPath = Join-Path $goldenOutputRoot "$safeLabel-$stamp.stdout.log"
+    $stderrPath = Join-Path $goldenOutputRoot "$safeLabel-$stamp.stderr.log"
+    $process = $null
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    try {
+        $process = Start-Process -FilePath $cargo -ArgumentList $Arguments -WorkingDirectory $repoRoot `
+            -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath `
+            -WindowStyle Hidden -PassThru
+        if (-not $process.WaitForExit([int]([Math]::Min([long]$GoldenBudgetSeconds * 1000, [int]::MaxValue)))) {
+            & taskkill.exe /PID $process.Id /T /F 2>$null | Out-Null
+            $process.WaitForExit()
+            $stdout = if (Test-Path -LiteralPath $stdoutPath) { Get-Content -LiteralPath $stdoutPath -Raw } else { "" }
+            $stderr = if (Test-Path -LiteralPath $stderrPath) { Get-Content -LiteralPath $stderrPath -Raw } else { "" }
+            Write-Host $stdout
+            Write-Host $stderr
+            throw "PRE_PUSH_GATE_FAILED: step=$Label timeout_seconds=$GoldenBudgetSeconds pid=$($process.Id) stdout=$stdoutPath stderr=$stderrPath"
+        }
+        $sw.Stop()
+        $stdout = if (Test-Path -LiteralPath $stdoutPath) { Get-Content -LiteralPath $stdoutPath -Raw } else { "" }
+        $stderr = if (Test-Path -LiteralPath $stderrPath) { Get-Content -LiteralPath $stderrPath -Raw } else { "" }
+        Write-Host $stdout
+        Write-Host $stderr
+        return [pscustomobject]@{
+            ExitCode = $process.ExitCode
+            Seconds = [math]::Round($sw.Elapsed.TotalSeconds, 2)
+            StdoutPath = $stdoutPath
+            StderrPath = $stderrPath
+        }
+    } finally {
+        if ($process -and -not $process.HasExited) {
+            & taskkill.exe /PID $process.Id /T /F 2>$null | Out-Null
+        }
+        if ($process -and $process.HasExited -and $process.ExitCode -eq 0) {
+            Remove-Item -LiteralPath $stdoutPath, $stderrPath -Force -ErrorAction SilentlyContinue
+        }
+    }
 }
 
 function Invoke-CargoCheckStep {
@@ -291,16 +340,11 @@ pwsh -File scripts\check-examples.ps1$(if (-not $FullTests) { " -ChangedOnly -Ba
 
 function Invoke-EngineGoldenStep {
     Write-Host "PRE_PUSH_GATE_START step=engine-golden command=cargo run --locked -p litd-engine-routine-golden --target-dir $warmTarget"
-    $sw = [System.Diagnostics.Stopwatch]::StartNew()
-    Push-Location -LiteralPath $repoRoot
-    try {
-        & cargo run --locked -p litd-engine-routine-golden --manifest-path $manifest --target-dir $warmTarget
-        $code = $LASTEXITCODE
-    } finally {
-        Pop-Location
-        $sw.Stop()
-    }
-    $seconds = [math]::Round($sw.Elapsed.TotalSeconds, 2)
+    $result = Invoke-BoundedGoldenCargo -Label "engine-golden" -Arguments @(
+        "run", "--locked", "-p", "litd-engine-routine-golden", "--manifest-path", $manifest, "--target-dir", $warmTarget
+    )
+    $code = $result.ExitCode
+    $seconds = $result.Seconds
     Write-Host "PRE_PUSH_GATE_GOLDEN_TIMING step=engine-golden seconds=$seconds budget=$GoldenBudgetSeconds"
     if ($code -ne 0) {
         Write-GateFailure -Step "engine-golden" -Fix @"
@@ -321,16 +365,11 @@ cargo run --locked -p litd-engine-routine-golden --target-dir $warmTarget
 
 function Invoke-EditorGoldenStep {
     Write-Host "PRE_PUSH_GATE_START step=editor-golden command=cargo test --locked -p litd-editor-routine-golden --test routine_golden_path --target-dir $warmTarget"
-    $sw = [System.Diagnostics.Stopwatch]::StartNew()
-    Push-Location -LiteralPath $repoRoot
-    try {
-        & cargo test --locked -p litd-editor-routine-golden --test routine_golden_path --manifest-path $manifest --target-dir $warmTarget
-        $code = $LASTEXITCODE
-    } finally {
-        Pop-Location
-        $sw.Stop()
-    }
-    $seconds = [math]::Round($sw.Elapsed.TotalSeconds, 2)
+    $result = Invoke-BoundedGoldenCargo -Label "editor-golden" -Arguments @(
+        "test", "--locked", "-p", "litd-editor-routine-golden", "--test", "routine_golden_path", "--manifest-path", $manifest, "--target-dir", $warmTarget
+    )
+    $code = $result.ExitCode
+    $seconds = $result.Seconds
     Write-Host "PRE_PUSH_GATE_GOLDEN_TIMING step=editor-golden seconds=$seconds budget=$GoldenBudgetSeconds"
     if ($code -ne 0) {
         Write-GateFailure -Step "editor-golden" -Fix @"
