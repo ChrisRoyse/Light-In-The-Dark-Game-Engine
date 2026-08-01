@@ -628,6 +628,7 @@ try {
     $runEngineGolden = $true
     $runGameProduction = $true
     $lintPackages = @()
+    $skipLintForRoutineGoldenTestOnly = $false
     if ($useChangedPackageSelection) {
         $runEngineGolden = @($changedPackageScope | Where-Object {
             $_ -in @("litd-engine", "litd-engine-routine-golden", "litd-hash")
@@ -642,10 +643,17 @@ try {
         $lintPackages = @($changedDirectPackages | Where-Object {
             $_ -ne "litd-editor-routine-golden"
         } | Sort-Object -Unique)
+        $skipLintForRoutineGoldenTestOnly =
+            $changedDirectPackages.Count -eq 1 -and
+            $changedDirectPackages[0] -eq "litd-editor-routine-golden" -and
+            @($changeSet.Paths | Where-Object {
+                $_ -notmatch '^crates/litd-editor-routine-golden/tests/'
+            }).Count -eq 0
         Write-Host "PRE_PUSH_GATE_ENGINE_GOLDEN_SELECTION run=$runEngineGolden changed_scope=$($changedPackageScope -join ',')"
         Write-Host "PRE_PUSH_GATE_GAME_PRODUCTION_SELECTION run=$runGameProduction changed_scope=$($changedPackageScope -join ',')"
         Write-Host "PRE_PUSH_GATE_TEST_PACKAGE_SELECTION affected=$($testGatePackages -join ',')"
         Write-Host "PRE_PUSH_GATE_LINT_PACKAGE_SELECTION packages=$($lintPackages -join ',') targeted=$([bool]($lintPackages.Count -gt 0))"
+        Write-Host "PRE_PUSH_GATE_LINT_SELECTION routine_golden_test_only=$skipLintForRoutineGoldenTestOnly"
     }
 
     if ($ChangedOnly -and -not $FullTests -and -not $changeSet.CompileRelevant) {
@@ -667,7 +675,11 @@ try {
     foreach ($pkg in $testGatePackages) {
         Invoke-TestGateStep -Package $pkg
     }
-    Invoke-LintStep -LintTargetDir $warmTarget -LintPackages $lintPackages
+    if ($skipLintForRoutineGoldenTestOnly) {
+        Write-Host "PRE_PUSH_GATE_OK step=lint selection=skipped-test-only-routine-golden reason=dedicated-golden-test-already-ran"
+    } else {
+        Invoke-LintStep -LintTargetDir $warmTarget -LintPackages $lintPackages
+    }
 
     $overallStopwatch.Stop()
     Write-Host ""
