@@ -54,10 +54,11 @@ $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $manifest = Join-Path $repoRoot "Cargo.toml"
 
 $compileExamples = $true
+$changedPaths = @()
 if ($ChangedOnly) {
     Push-Location -LiteralPath $repoRoot
     try {
-        $changedPaths = @(git diff --name-only --diff-filter=ACMRTUXB "$BaseRef...HEAD")
+    $changedPaths = @(git diff --name-only --diff-filter=ACMRTUXB "$BaseRef...HEAD")
         $gitCode = $LASTEXITCODE
     } finally {
         Pop-Location
@@ -95,6 +96,77 @@ $goldenExamples = @{
 # Packages that actually own example targets (crates/<pkg>/examples/*.rs).
 $examplePackages = @("litd-engine", "litd-editor", "litd-game")
 if ($Package) { $examplePackages = @($Package) }
+$compilePackages = @($examplePackages)
+
+if ($ChangedOnly -and $compileExamples -and -not $Package) {
+    $fullWorkspaceInput = @($changedPaths | Where-Object {
+        $_ -match '^(Calyx/|Cargo\.toml$|Cargo\.lock$)'
+    }).Count -gt 0
+    if ($fullWorkspaceInput) {
+        Write-Host "CHECK_EXAMPLES_PACKAGE_SELECTION mode=full-workspace reason=root-manifest-lock-or-Calyx-input compile_packages=$($compilePackages -join ',')"
+    } else {
+        $changedDirectories = @(
+            $changedPaths |
+                Where-Object { $_ -match '^crates/([^/]+)/' } |
+                ForEach-Object { [regex]::Match($_, '^crates/([^/]+)/').Groups[1].Value } |
+                Sort-Object -Unique
+        )
+        if ($changedDirectories.Count -eq 0) {
+            throw "CHECK_EXAMPLES_FAILED: compile was required but no changed workspace package could be derived"
+        }
+
+        Push-Location -LiteralPath $repoRoot
+        try {
+            $metadataJson = & cargo metadata --format-version 1 --no-deps --manifest-path $manifest
+            $metadataCode = $LASTEXITCODE
+        } finally {
+            Pop-Location
+        }
+        if ($metadataCode -ne 0) {
+            throw "CHECK_EXAMPLES_FAILED: dependency-closure metadata lookup failed exit_code=$metadataCode"
+        }
+        $metadata = $metadataJson | ConvertFrom-Json
+        $memberIds = @($metadata.workspace_members | ForEach-Object { [string]$_ })
+        $workspacePackages = @($metadata.packages | Where-Object { $memberIds -contains [string]$_.id })
+        $workspaceNames = @($workspacePackages | ForEach-Object { [string]$_.name })
+        $directPackages = @($changedDirectories | Where-Object { $workspaceNames -contains $_ })
+        $unknownPackages = @($changedDirectories | Where-Object { $workspaceNames -notcontains $_ })
+        if ($unknownPackages.Count -gt 0) {
+            throw "CHECK_EXAMPLES_FAILED: changed crate directory is not a workspace package: $($unknownPackages -join ', ')"
+        }
+
+        $reverse = @{}
+        foreach ($workspacePackage in $workspacePackages) {
+            $workspaceName = [string]$workspacePackage.name
+            foreach ($dependency in @($workspacePackage.dependencies)) {
+                $dependencyName = [string]$dependency.name
+                if (-not $reverse.ContainsKey($dependencyName)) {
+                    $reverse[$dependencyName] = New-Object System.Collections.Generic.List[string]
+                }
+                $reverse[$dependencyName].Add($workspaceName)
+            }
+        }
+        $selected = New-Object System.Collections.Generic.HashSet[string]
+        $queue = New-Object System.Collections.Generic.Queue[string]
+        foreach ($directPackage in $directPackages) {
+            [void]$selected.Add($directPackage)
+            $queue.Enqueue($directPackage)
+        }
+        while ($queue.Count -gt 0) {
+            $dependency = $queue.Dequeue()
+            foreach ($dependent in @($reverse[$dependency])) {
+                if ($selected.Add($dependent)) {
+                    $queue.Enqueue($dependent)
+                }
+            }
+        }
+        $compilePackages = @($examplePackages | Where-Object { $selected.Contains($_) })
+        if ($compilePackages.Count -eq 0) {
+            throw "CHECK_EXAMPLES_FAILED: changed package closure contains no example owner; refusing to compile an unrelated example set"
+        }
+        Write-Host "CHECK_EXAMPLES_PACKAGE_SELECTION changed=$($directPackages -join ',') reverse_closure=$($selected.Count) compile_packages=$($compilePackages -join ',')"
+    }
+}
 
 $failed = @()
 foreach ($pkg in $examplePackages) {
@@ -129,7 +201,7 @@ foreach ($pkg in $examplePackages) {
         throw "EXAMPLE_NOT_GATED ($pkg): these example files lack an [[example]] block with required-features=[""fsv""] in crates/$pkg/Cargo.toml: $($ungated -join ', ')"
     }
 
-    if ($compileExamples) {
+    if ($compileExamples -and ($compilePackages -contains $pkg)) {
         if ($GoldenOnly) {
             $compileNames = @($goldenExamples[$pkg])
             Write-Host "== cargo check --features fsv --example -p $pkg  (golden=$($compileNames.Count), declarations=$count) =="
@@ -146,6 +218,8 @@ foreach ($pkg in $examplePackages) {
             & cargo @cargoArgs
             if ($LASTEXITCODE -ne 0) { $failed += $pkg }
         }
+    } elseif ($compileExamples) {
+        Write-Host "CHECK_EXAMPLES_COMPILE_SKIPPED package=$pkg reason=package-outside-changed-reverse-dependency-closure"
     } else {
         Write-Host "CHECK_EXAMPLES_COMPILE_SKIPPED package=$pkg reason=changed-set-has-no-Rust-Cargo-Calyx-input"
     }
