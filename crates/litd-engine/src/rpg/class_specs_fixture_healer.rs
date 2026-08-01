@@ -155,11 +155,13 @@ fn healer_eligibility_policy() -> ClassEligibilityPolicy {
     ClassEligibilityPolicy {
         clauses: vec![
             ClassEligibilityClause {
+                match_all: false,
                 race_ids: None,
                 alignments: Some(vec!["good".to_string(), "neutral".to_string()]),
                 ethoses: None,
             },
             ClassEligibilityClause {
+                match_all: false,
                 race_ids: Some(
                     ["race.ashen_human", "race.ashkin_deep", "race.saur"]
                         .into_iter()

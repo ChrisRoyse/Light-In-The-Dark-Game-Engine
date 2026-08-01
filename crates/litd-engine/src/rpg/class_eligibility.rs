@@ -74,7 +74,8 @@ fn clause_matches(
     alignment: &str,
     ethos: &str,
 ) -> bool {
-    clause
+    clause.match_all
+        || (clause
         .race_ids
         .as_ref()
         .is_none_or(|values| values.iter().any(|value| value == race_id))
@@ -85,5 +86,5 @@ fn clause_matches(
         && clause
             .ethoses
             .as_ref()
-            .is_none_or(|values| values.iter().any(|value| value == ethos))
+            .is_none_or(|values| values.iter().any(|value| value == ethos)))
 }

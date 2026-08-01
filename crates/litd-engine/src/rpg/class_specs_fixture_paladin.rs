@@ -69,11 +69,13 @@ pub(crate) fn paladin_class_spec() -> ClassSpec {
         eligibility: ClassEligibilityPolicy {
             clauses: vec![
                 ClassEligibilityClause {
+                    match_all: false,
                     race_ids: None,
                     alignments: Some(vec!["good".to_string()]),
                     ethoses: Some(vec!["orderly".to_string()]),
                 },
                 ClassEligibilityClause {
+                    match_all: false,
                     race_ids: None,
                     alignments: Some(vec!["good".to_string()]),
                     ethoses: Some(vec!["neutral".to_string()]),

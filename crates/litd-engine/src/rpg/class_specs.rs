@@ -192,7 +192,15 @@ pub fn validate_eligibility_policy(
     }
     for (index, clause) in policy.clauses.iter().enumerate() {
         let clause_field = format!("{field}.clauses[{index}]");
-        if clause.race_ids.is_none()
+        if clause.match_all
+            && (clause.race_ids.is_some()
+                || clause.alignments.is_some()
+                || clause.ethoses.is_some())
+        {
+            return invalid(clause_field, "match_all cannot carry predicates");
+        }
+        if !clause.match_all
+            && clause.race_ids.is_none()
             && clause.alignments.is_none()
             && clause.ethoses.is_none()
         {

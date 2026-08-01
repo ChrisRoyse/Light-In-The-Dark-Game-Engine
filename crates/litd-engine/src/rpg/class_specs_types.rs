@@ -80,6 +80,10 @@ pub struct ClassEligibilityPolicy {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClassEligibilityClause {
+    /// Explicit unrestricted clause for a class whose authored gates are all
+    /// open. This is not an omitted-policy fallback and cannot carry another
+    /// predicate at the same time.
+    pub match_all: bool,
     pub race_ids: Option<Vec<String>>,
     pub alignments: Option<Vec<String>>,
     pub ethoses: Option<Vec<String>>,
@@ -92,6 +96,8 @@ impl ClassEligibilityPolicy {
     pub fn from_legacy(alignment: &RaceAccessRule, ethos: &RaceAccessRule) -> Self {
         Self {
             clauses: vec![ClassEligibilityClause {
+                match_all: matches!(alignment, RaceAccessRule::Any)
+                    && matches!(ethos, RaceAccessRule::Any),
                 race_ids: None,
                 alignments: restricted_values(alignment),
                 ethoses: restricted_values(ethos),

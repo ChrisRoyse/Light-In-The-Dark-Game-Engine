@@ -400,6 +400,7 @@ fn shaman_paths() -> Vec<ClassSpecialization> {
 fn shaman_path_policy(id: &str) -> Option<ClassEligibilityPolicy> {
     let clause =
         |alignments: Option<Vec<&str>>, ethoses: Option<Vec<&str>>| ClassEligibilityClause {
+            match_all: false,
             race_ids: None,
             alignments: alignments.map(|values| values.into_iter().map(str::to_string).collect()),
             ethoses: ethoses.map(|values| values.into_iter().map(str::to_string).collect()),
