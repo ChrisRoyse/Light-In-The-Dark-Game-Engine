@@ -4,7 +4,7 @@ use litd_engine::{EngineError, game_package::verify_runtime_package_admission};
 use serde_json::{Value, json};
 
 use super::{
-    super::mcp_project_tools_validation::validate_path,
+    super::mcp_project_tools_validation::{confine_path, resolve_project_root, validate_path},
     add_members_to_lobby,
     mcp_project_multiplayer_types::{JoinRecord, MultiplayerSessionArgs, MultiplayerSessionState},
     mcp_project_multiplayer_validation::{multiplayer_error, validate_id},
@@ -29,6 +29,16 @@ pub(super) fn join_lobby(
     let player_id = required(args.player_id.as_deref(), "player_id")?;
     let joining_package_path =
         required(args.joining_package_path.as_deref(), "joining_package_path")?;
+    // Resolve the path again at the admission boundary and use the returned
+    // canonical path for every package read. The dispatcher performs an early
+    // confinement check, but retaining the caller's raw string here would
+    // reopen a path-resolution window while lobby state is inspected.
+    let project_root = resolve_project_root()?;
+    let confined_joining_package_path = confine_path(
+        "joining_package_path",
+        Path::new(joining_package_path),
+        &project_root,
+    )?;
     let lobby_index = state
         .lobbies
         .iter()
@@ -48,7 +58,7 @@ pub(super) fn join_lobby(
 
     let lobby = &state.lobbies[lobby_index];
     let runtime_report = verify_runtime_package_admission(
-        Path::new(joining_package_path),
+        &confined_joining_package_path,
         &lobby.package_id,
         &lobby.package_sha256,
         lobby.package_bytes,
