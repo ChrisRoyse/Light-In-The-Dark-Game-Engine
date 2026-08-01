@@ -234,6 +234,8 @@ foreach ($pkg in $examplePackages) {
             & cargo @cargoArgs
             if ($LASTEXITCODE -ne 0) { $failed += $pkg }
         }
+    } elseif ($DeclarationOnly) {
+        Write-Host "CHECK_EXAMPLES_COMPILE_SKIPPED package=$pkg reason=declaration-only-comment-rust-change"
     } elseif ($compileExamples) {
         Write-Host "CHECK_EXAMPLES_COMPILE_SKIPPED package=$pkg reason=package-outside-changed-reverse-dependency-closure"
     } else {
@@ -251,5 +253,6 @@ if ($compileExamples) {
         Write-Host "check-examples: all example targets compile."
     }
 } else {
-    Write-Host "check-examples: declaration coverage passed; compilation was not required by the changed-set policy."
+    $reason = if ($DeclarationOnly) { "comment-only-rust-change" } else { "changed-set-policy" }
+    Write-Host "check-examples: declaration coverage passed; compilation was not required reason=$reason."
 }

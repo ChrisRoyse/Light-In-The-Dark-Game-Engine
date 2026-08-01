@@ -618,8 +618,9 @@ try {
     if ($ChangedOnly -and -not $FullTests -and -not $changeSet.CompileRelevant) {
         Invoke-StaticOnlyStep -CommentOnlyRust:$commentOnlyRust
         $overallStopwatch.Stop()
+        $completedMode = if ($commentOnlyRust) { "comment-only-rust" } else { "static-only" }
         Write-Host ""
-        Write-Host "PRE_PUSH_GATE_OK all_steps_passed=true mode=static-only elapsed_seconds=$([math]::Round($overallStopwatch.Elapsed.TotalSeconds, 1))"
+        Write-Host "PRE_PUSH_GATE_OK all_steps_passed=true mode=$completedMode elapsed_seconds=$([math]::Round($overallStopwatch.Elapsed.TotalSeconds, 1))"
         exit 0
     }
 
