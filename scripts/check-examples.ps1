@@ -33,6 +33,11 @@
     Compile only the trust-critical golden example list while still auditing declaration
     coverage for every example source. The default remains exhaustive.
 
+.PARAMETER DeclarationOnly
+    Audit every example declaration but do not compile examples. This is reserved for the
+    parent gate's explicit comment-only source path; direct callers must still opt into
+    ChangedOnly so the changed-set decision is visible.
+
 .EXAMPLE
     pwsh -File scripts\check-examples.ps1
 .EXAMPLE
@@ -44,7 +49,8 @@ param(
     [string]$TargetDir,
     [switch]$ChangedOnly,
     [string]$BaseRef = "origin/main",
-    [switch]$GoldenOnly
+    [switch]$GoldenOnly,
+    [switch]$DeclarationOnly
 )
 
 Set-StrictMode -Version Latest
@@ -52,6 +58,10 @@ $ErrorActionPreference = "Stop"
 
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $manifest = Join-Path $repoRoot "Cargo.toml"
+
+if ($DeclarationOnly -and -not $ChangedOnly) {
+    throw "CHECK_EXAMPLES_INVALID: DeclarationOnly requires ChangedOnly"
+}
 
 $compileExamples = $true
 $changedPaths = @()
@@ -73,6 +83,11 @@ if ($ChangedOnly) {
         $_ -match '^(Calyx/|crates/|Cargo\.toml$|Cargo\.lock$)'
     }).Count -gt 0
     Write-Host "CHECK_EXAMPLES_CHANGED_ONLY base_ref=$BaseRef changed_paths=$($changedPaths.Count) compile_required=$compileExamples"
+}
+
+if ($DeclarationOnly) {
+    $compileExamples = $false
+    Write-Host "CHECK_EXAMPLES_DECLARATION_ONLY compile_required=false reason=parent-gate-comment-only-rust-change"
 }
 
 $goldenExamples = @{

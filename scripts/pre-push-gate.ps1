@@ -372,6 +372,44 @@ function Get-CompileRelevantChangeSet {
     [pscustomobject]@{ Paths = $paths; CompileRelevant = $compileRelevant; Mode = $mode }
 }
 
+function Test-CommentOnlyRustChangeSet {
+    param([Parameter(Mandatory = $true)][object]$ChangeSet)
+
+    # A Rust line comment is non-code; a block comment is deliberately not classified here
+    # because a malformed delimiter can change the token stream. Doc comments remain included
+    # because Rust turns them into doc attributes and rustdoc is not part of this gate.
+    $rustPaths = @($ChangeSet.Paths | Where-Object { $_ -match '\.rs$' })
+    if ($rustPaths.Count -eq 0 -or $rustPaths.Count -ne @($ChangeSet.Paths).Count) {
+        return $false
+    }
+    $diffArgs = @("diff", "--unified=0", "--no-ext-diff", "$BaseRef...HEAD", "--") + $rustPaths
+    Push-Location -LiteralPath $repoRoot
+    try {
+        $diff = @(git @diffArgs)
+        $code = $LASTEXITCODE
+    } finally {
+        Pop-Location
+    }
+    if ($code -ne 0) {
+        throw "PRE_PUSH_GATE_FAILED: could not inspect Rust diff for comment-only classification (exit_code=$code)"
+    }
+    $contentLines = @($diff | Where-Object {
+        $_.Length -gt 0 -and (($_[0] -eq "+") -or ($_[0] -eq "-")) -and
+        -not $_.StartsWith("+++") -and -not $_.StartsWith("---")
+    })
+    if ($contentLines.Count -eq 0) {
+        return $false
+    }
+    foreach ($line in $contentLines) {
+        $body = $line.Substring(1).TrimStart()
+        if ($body.Length -eq 0 -or $body.StartsWith("//")) {
+            continue
+        }
+        return $false
+    }
+    return $true
+}
+
 function Invoke-GameCliFastPath {
     Write-Host "PRE_PUSH_GATE_START step=targeted-game-cli mode=dependency-light-golden-path"
     Push-Location -LiteralPath $repoRoot
@@ -395,7 +433,10 @@ function Invoke-GameCliFastPath {
 }
 
 function Invoke-StaticOnlyStep {
-    Write-Host "PRE_PUSH_GATE_START step=static-only command=script integrity and declaration gates"
+    param([switch]$CommentOnlyRust)
+
+    $mode = if ($CommentOnlyRust) { "comment-only-rust" } else { "static-only" }
+    Write-Host "PRE_PUSH_GATE_START step=static-only mode=$mode command=script integrity and declaration gates"
     $staticScripts = @(
         "check-ascii-gate-scripts.ps1",
         "check-windows-platform.ps1",
@@ -415,7 +456,9 @@ function Invoke-StaticOnlyStep {
         }
     }
     $examples = Join-Path $PSScriptRoot "check-examples.ps1"
-    & $psHost -NoProfile -ExecutionPolicy Bypass -File $examples -ChangedOnly -BaseRef $BaseRef
+    $exampleArgs = @("-ChangedOnly", "-BaseRef", $BaseRef)
+    if ($CommentOnlyRust) { $exampleArgs += "-DeclarationOnly" }
+    & $psHost -NoProfile -ExecutionPolicy Bypass -File $examples @exampleArgs
     if ($LASTEXITCODE -ne 0) {
         throw "PRE_PUSH_GATE_FAILED: step=static-only:check-examples exit_code=$LASTEXITCODE"
     }
@@ -459,6 +502,16 @@ try {
         Get-CompileRelevantChangeSet
     } else {
         [pscustomobject]@{ Paths = @(); CompileRelevant = $true }
+    }
+
+    $commentOnlyRust = $false
+    if ($ChangedOnly -and -not $FullTests -and $changeSet.CompileRelevant) {
+        if (Test-CommentOnlyRustChangeSet -ChangeSet $changeSet) {
+            $commentOnlyRust = $true
+            $changeSet.CompileRelevant = $false
+            $changeSet.Mode = "comment-only-rust"
+            Write-Host "PRE_PUSH_GATE_CHANGED_ONLY comment_only_rust=true compile_required=false reason=all-Rust-diff-lines-are-line-comments-or-blank"
+        }
     }
 
     if ($ChangedOnly -and -not $FullTests -and $changeSet.Mode -eq "game-cli") {
@@ -563,7 +616,7 @@ try {
     }
 
     if ($ChangedOnly -and -not $FullTests -and -not $changeSet.CompileRelevant) {
-        Invoke-StaticOnlyStep
+        Invoke-StaticOnlyStep -CommentOnlyRust:$commentOnlyRust
         $overallStopwatch.Stop()
         Write-Host ""
         Write-Host "PRE_PUSH_GATE_OK all_steps_passed=true mode=static-only elapsed_seconds=$([math]::Round($overallStopwatch.Elapsed.TotalSeconds, 1))"
