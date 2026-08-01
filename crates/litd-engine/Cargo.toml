@@ -106,6 +106,12 @@ required-features = ["fsv"]
 harness = false
 
 [[example]]
+name = "issue1755_faction_roster_fsv"
+path = "examples/issue1755_faction_roster_fsv.rs"
+required-features = ["fsv"]
+harness = false
+
+[[example]]
 name = "batching_fsv"
 path = "examples/batching_fsv.rs"
 required-features = ["fsv"]
