@@ -19,6 +19,16 @@
 .PARAMETER TargetDir
     Optional shared target dir (reuse a warm tree to make the check fast).
 
+.PARAMETER ChangedOnly
+    Keep the declaration-coverage audit, but compile examples only when the pushed
+    change set contains Rust/Cargo/Calyx input that can affect them. This is the
+    routine pre-push fast path; direct invocation without this switch remains the
+    exhaustive compile gate.
+
+.PARAMETER BaseRef
+    Git ref used with -ChangedOnly to determine the pushed change set. Defaults to
+    origin/main and fails loud if the ref cannot be read.
+
 .EXAMPLE
     pwsh -File scripts\check-examples.ps1
 .EXAMPLE
@@ -27,7 +37,9 @@
 [CmdletBinding()]
 param(
     [string]$Package,
-    [string]$TargetDir
+    [string]$TargetDir,
+    [switch]$ChangedOnly,
+    [string]$BaseRef = "origin/main"
 )
 
 Set-StrictMode -Version Latest
@@ -35,6 +47,27 @@ $ErrorActionPreference = "Stop"
 
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $manifest = Join-Path $repoRoot "Cargo.toml"
+
+$compileExamples = $true
+if ($ChangedOnly) {
+    Push-Location -LiteralPath $repoRoot
+    try {
+        $changedPaths = @(git diff --name-only --diff-filter=ACMRTUXB "$BaseRef...HEAD")
+        $gitCode = $LASTEXITCODE
+    } finally {
+        Pop-Location
+    }
+    if ($gitCode -ne 0) {
+        throw "CHECK_EXAMPLES_FAILED: could not read changed paths for base ref '$BaseRef' (exit_code=$gitCode)"
+    }
+    # Example compilation is affected by package Rust/Cargo input, workspace dependency
+    # resolution, and the vendored Calyx workspace. Docs/scripts-only changes cannot alter
+    # an example binary, but declaration coverage below remains mandatory.
+    $compileExamples = @($changedPaths | Where-Object {
+        $_ -match '^(Calyx/|crates/|Cargo\.toml$|Cargo\.lock$)'
+    }).Count -gt 0
+    Write-Host "CHECK_EXAMPLES_CHANGED_ONLY base_ref=$BaseRef changed_paths=$($changedPaths.Count) compile_required=$compileExamples"
+}
 
 # Packages that actually own example targets (crates/<pkg>/examples/*.rs).
 $examplePackages = @("litd-engine", "litd-editor", "litd-game")
@@ -73,11 +106,15 @@ foreach ($pkg in $examplePackages) {
         throw "EXAMPLE_NOT_GATED ($pkg): these example files lack an [[example]] block with required-features=[""fsv""] in crates/$pkg/Cargo.toml: $($ungated -join ', ')"
     }
 
-    Write-Host "== cargo check --features fsv --examples -p $pkg  ($count example files, all gated) =="
-    $cargoArgs = @("check", "--features", "fsv", "--examples", "--manifest-path", $manifest, "-p", $pkg)
-    if ($TargetDir) { $cargoArgs += @("--target-dir", $TargetDir) }
-    & cargo @cargoArgs
-    if ($LASTEXITCODE -ne 0) { $failed += $pkg }
+    if ($compileExamples) {
+        Write-Host "== cargo check --features fsv --examples -p $pkg  ($count example files, all gated) =="
+        $cargoArgs = @("check", "--features", "fsv", "--examples", "--manifest-path", $manifest, "-p", $pkg)
+        if ($TargetDir) { $cargoArgs += @("--target-dir", $TargetDir) }
+        & cargo @cargoArgs
+        if ($LASTEXITCODE -ne 0) { $failed += $pkg }
+    } else {
+        Write-Host "CHECK_EXAMPLES_COMPILE_SKIPPED package=$pkg reason=changed-set-has-no-Rust-Cargo-Calyx-input"
+    }
 }
 
 if ($failed.Count -gt 0) {

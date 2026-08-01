@@ -140,12 +140,16 @@ function Invoke-CheckExamplesStep {
     if (-not (Test-Path -LiteralPath $script -PathType Leaf)) {
         throw "PRE_PUSH_GATE_FAILED: step=check-examples script_not_found=$script"
     }
-    Write-Host "PRE_PUSH_GATE_START step=check-examples command=$script -TargetDir $warmTarget"
-    & $psHost -NoProfile -ExecutionPolicy Bypass -File $script -TargetDir $warmTarget
+    $exampleArgs = @("-TargetDir", $warmTarget)
+    if (-not $FullTests) {
+        $exampleArgs += @("-ChangedOnly", "-BaseRef", "origin/main")
+    }
+    Write-Host "PRE_PUSH_GATE_START step=check-examples command=$script $($exampleArgs -join ' ')"
+    & $psHost -NoProfile -ExecutionPolicy Bypass -File $script @exampleArgs
     $code = $LASTEXITCODE
     if ($code -ne 0) {
         Write-GateFailure -Step "check-examples" -Fix @"
-pwsh -File scripts\check-examples.ps1
+pwsh -File scripts\check-examples.ps1$(if (-not $FullTests) { ' -ChangedOnly -BaseRef origin/main' })
 (an FSV example target stopped compiling; exit_code=$code)
 "@
         throw "PRE_PUSH_GATE_FAILED: step=check-examples exit_code=$code"
