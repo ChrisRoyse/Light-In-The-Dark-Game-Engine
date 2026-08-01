@@ -28,6 +28,8 @@ mod advancement_content;
 mod advancement_readback;
 #[path = "rpg/advancement_types.rs"]
 mod advancement_types;
+#[path = "rpg/advancement_state_store.rs"]
+mod advancement_state_store;
 #[path = "rpg/advancement_validate.rs"]
 mod advancement_validate;
 #[path = "rpg/area_registry.rs"]
@@ -312,6 +314,7 @@ pub use abilities_types::*;
 pub use advancement::*;
 pub use advancement_content::*;
 pub use advancement_types::*;
+pub use advancement_state_store::*;
 pub use area_registry::*;
 pub use area_reset_repop::*;
 pub use area_reset_repop_content::*;

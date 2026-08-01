@@ -4,7 +4,8 @@ use crate::{
     calyx_persistence::{EngineCalyxDatabase, EngineCalyxDatabaseConfig},
     rpg::{
         RPG_ADVANCEMENT_SCHEMA, advancement_content_records, apply_advancement_plan,
-        apply_class_spec_advancement_plan, persist_and_lower_rpg_authored_content,
+        apply_class_spec_advancement_plan, persist_advancement_readback,
+        persist_and_lower_rpg_authored_content, read_persisted_advancement_readback,
         validate_rpg_authored_content_records,
     },
     rpg_advancement_test_fixture::{
@@ -87,6 +88,21 @@ fn issue1750_class_spec_boundary_rejects_cross_class_ability() {
             .expect_err("an ability absent from the authored ClassSpec must fail closed");
     assert_eq!(error.code(), "LITD-RPG-ADVANCEMENT-INVALID-CONFIG");
     assert!(error.to_string().contains("ability.cinder_bash"));
+}
+
+#[test]
+fn issue1750_advancement_readback_persists_and_reads_from_calyx() {
+    let readback = apply_advancement_plan(&happy_input(), &happy_rules()).unwrap();
+    let (_store, vault) = content_store("advancement-state");
+
+    let written = persist_advancement_readback(&vault, &readback).unwrap();
+    let loaded = read_persisted_advancement_readback(&vault, &readback.character_id).unwrap();
+
+    assert_eq!(written.readback, readback);
+    assert_eq!(loaded.readback, readback);
+    assert_eq!(loaded.sha256, written.sha256);
+    assert_eq!(loaded.character_id, readback.character_id);
+    assert!(loaded.bytes > 0);
 }
 
 #[test]
