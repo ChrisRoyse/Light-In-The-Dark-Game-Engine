@@ -7,8 +7,9 @@
 use std::{error::Error, fs, path::PathBuf};
 
 use litd_engine::game_package::{
-    LITD_LOCK_IN_POLICY, LITD_QUICK_SHARE_SCHEMA, LITD_RUNTIME_ID, RuntimePackageEndpoint,
-    RuntimePackageHostMode, compute_runtime_manifest_fingerprint, verify_runtime_package_admission,
+    LITD_LOCK_IN_POLICY, LITD_QUICK_SHARE_SCHEMA, LITD_RUNTIME_ID, RuntimePackageAssetRef,
+    RuntimePackageEndpoint, RuntimePackageHostMode, compute_runtime_manifest_fingerprint,
+    verify_runtime_package_admission,
 };
 use litd_engine::{
     editor_min_spec::{AdapterClass, EditorDegradeSettings},
@@ -27,12 +28,13 @@ fn run_issue805_golden() -> Result<String, Box<dyn Error>> {
     };
     let document_fingerprint = "issue805-document";
     let play_build_fingerprint = "issue805-play-build";
-    let assets = vec![json!({
-        "product_id": "litd.asset.issue805.golden",
-        "source_relative_path": "assets/issue805/golden.bin",
-        "source_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-        "source_bytes": 1,
-    })];
+    let assets = vec![RuntimePackageAssetRef {
+        product_id: "litd.asset.issue805.golden".to_string(),
+        source_relative_path: "assets/issue805/golden.bin".to_string(),
+        source_sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+            .to_string(),
+        source_bytes: 1,
+    }];
     let manifest_fingerprint = compute_runtime_manifest_fingerprint(
         share_id,
         "litd-engine-routine-golden",
