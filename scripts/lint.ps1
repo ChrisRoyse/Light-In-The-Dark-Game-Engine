@@ -8,7 +8,12 @@ param(
     # The routine gate lints production library and binary targets only. Use this
     # explicit opt-in for exhaustive unit-test, integration-test, example, and bench
     # target linting when doing a full audit.
-    [switch]$AllTargets
+    [switch]$AllTargets,
+
+    # Optional exact GameEditor package selection for a dependency-light targeted gate.
+    # Calyx clippy is omitted only when this is supplied; cargo-deny still runs for both
+    # workspaces and env-contract coverage always runs.
+    [string[]]$GameEditorPackages
 )
 
 Set-StrictMode -Version Latest
@@ -76,7 +81,14 @@ function Invoke-ClippyPass {
         [Parameter(Mandatory)] [string]$WorkspaceName,
         [string[]]$Features
     )
-    $passArgs = @("clippy", "--workspace", "--locked")
+    $passArgs = @("clippy", "--locked")
+    if ($GameEditorPackages -and $WorkspaceName -eq "GameEditor") {
+        foreach ($package in $GameEditorPackages) {
+            $passArgs += @("--package", $package)
+        }
+    } else {
+        $passArgs += "--workspace"
+    }
     if ($AllTargets) {
         $passArgs += "--all-targets"
     } else {
@@ -91,6 +103,9 @@ function Invoke-ClippyPass {
         $passArgs += @("--", "-D", "warnings")
     }
     $targetLabel = if ($AllTargets) { "all targets" } else { "production lib/bin targets" }
+    if ($GameEditorPackages -and $WorkspaceName -eq "GameEditor") {
+        $targetLabel += "; packages=$($GameEditorPackages -join ',')"
+    }
     Write-Host "== clippy: $WorkspaceName ($label; $targetLabel) =="
     # #1809: stream via the 5.1-safe helper -- clippy writes all progress/diagnostics to
     # stderr, which would abort the gate under EAP=Stop on PS 5.1 before the exit code is read.
@@ -106,11 +121,17 @@ foreach ($ws in $workspaces) {
     }
     Push-Location -LiteralPath $ws.Root
     try {
-        # Default-feature clippy pass (all workspaces).
-        Invoke-ClippyPass -WorkspaceName $ws.Name -Features @()
-        # Curated feature-combo pass so the fsv-gated example targets are linted too (#1816).
-        if ($ws.FsvFeatures) {
-            Invoke-ClippyPass -WorkspaceName $ws.Name -Features $ws.FsvFeatures
+        $targetedGameEditor = $GameEditorPackages -and $ws.Name -eq "GameEditor"
+        $skipCalyxClippy = $GameEditorPackages -and $ws.Name -eq "Calyx"
+        if ($skipCalyxClippy) {
+            Write-Host "== clippy: Calyx (skipped; targeted GameEditor package gate) =="
+        } else {
+            # Default-feature clippy pass (all workspaces, or selected GameEditor packages).
+            Invoke-ClippyPass -WorkspaceName $ws.Name -Features @()
+            # Curated feature-combo pass remains for the normal full GameEditor gate.
+            if ($ws.FsvFeatures -and -not $targetedGameEditor) {
+                Invoke-ClippyPass -WorkspaceName $ws.Name -Features $ws.FsvFeatures
+            }
         }
 
         # cargo-deny license policy (#1073) + advisories/bans. Every workspace is gated:

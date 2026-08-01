@@ -239,8 +239,37 @@ function Get-CompileRelevantChangeSet {
     $compileRelevant = @($paths | Where-Object {
         $_ -match '^(Calyx/|crates/|Cargo\.toml$|Cargo\.lock$)'
     }).Count -gt 0
-    Write-Host "PRE_PUSH_GATE_CHANGED_ONLY base_ref=$BaseRef changed_paths=$($paths.Count) compile_required=$compileRelevant"
-    [pscustomobject]@{ Paths = $paths; CompileRelevant = $compileRelevant }
+    $mode = if (-not $compileRelevant) {
+        "static-only"
+    } elseif (@($paths).Count -gt 0 -and @($paths | Where-Object { $_ -notmatch '^crates/litd-game-cli/' }).Count -eq 0) {
+        "game-cli"
+    } else {
+        "full"
+    }
+    Write-Host "PRE_PUSH_GATE_CHANGED_ONLY base_ref=$BaseRef changed_paths=$($paths.Count) compile_required=$compileRelevant mode=$mode"
+    [pscustomobject]@{ Paths = $paths; CompileRelevant = $compileRelevant; Mode = $mode }
+}
+
+function Invoke-GameCliFastPath {
+    Write-Host "PRE_PUSH_GATE_START step=targeted-game-cli mode=dependency-light-golden-path"
+    Push-Location -LiteralPath $repoRoot
+    try {
+        Write-Host "PRE_PUSH_GATE_START step=targeted-game-cli:cargo-check command=cargo check --locked -p litd-game-cli --lib --target-dir $warmTarget"
+        & cargo check --locked -p litd-game-cli --lib --manifest-path $manifest --target-dir $warmTarget
+        if ($LASTEXITCODE -ne 0) {
+            throw "PRE_PUSH_GATE_FAILED: targeted litd-game-cli cargo check exit_code=$LASTEXITCODE"
+        }
+    } finally {
+        Pop-Location
+    }
+    Invoke-TestGateStep -Package "litd-game-cli"
+    $lintScript = Join-Path $PSScriptRoot "lint.ps1"
+    Write-Host "PRE_PUSH_GATE_START step=targeted-game-cli:lint command=$lintScript -Deny -GameEditorPackages litd-game-cli"
+    & $psHost -NoProfile -ExecutionPolicy Bypass -File $lintScript -Deny -GameEditorPackages litd-game-cli
+    if ($LASTEXITCODE -ne 0) {
+        throw "PRE_PUSH_GATE_FAILED: targeted litd-game-cli lint exit_code=$LASTEXITCODE"
+    }
+    Write-Host "PRE_PUSH_GATE_OK step=targeted-game-cli"
 }
 
 function Invoke-StaticOnlyStep {
@@ -308,6 +337,14 @@ try {
         Get-CompileRelevantChangeSet
     } else {
         [pscustomobject]@{ Paths = @(); CompileRelevant = $true }
+    }
+
+    if ($ChangedOnly -and -not $FullTests -and $changeSet.Mode -eq "game-cli") {
+        Invoke-GameCliFastPath
+        $overallStopwatch.Stop()
+        Write-Host ""
+        Write-Host "PRE_PUSH_GATE_OK all_steps_passed=true mode=targeted-game-cli elapsed_seconds=$([math]::Round($overallStopwatch.Elapsed.TotalSeconds, 1))"
+        exit 0
     }
 
     $effectivePackages = if ($Packages -and $Packages.Count -gt 0) {
