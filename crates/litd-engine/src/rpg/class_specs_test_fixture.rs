@@ -195,6 +195,7 @@ fn weapon_specializations() -> Vec<ClassSpecialization> {
         display_name: name.to_string(),
         unlock_level: 20,
         description: format!("{name}: unlocks specialist maneuvers for the chosen weapon type."),
+        eligibility: None,
     })
     .collect()
 }

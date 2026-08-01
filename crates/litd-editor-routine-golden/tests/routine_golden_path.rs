@@ -1,22 +1,24 @@
-//! Minimal MCP-surface smoke test for the fast edit loop.
+//! Minimal editor capability-surface smoke test for the fast edit loop.
 //!
 //! This package deliberately depends on the production MCP crate as a normal
 //! dependency, so its historical dev-dependencies are not compiled into the
 //! routine target.
 
-use litd_editor_mcp::mcp_tools::{
-    build_engine_calyx_mcp_surface_report, default_engine_calyx_mcp_surface_manifest,
-    validate_engine_calyx_mcp_surface_manifest,
+use litd_editor_mcp::capabilities::{
+    build_capability_layer_report, default_capability_layer_manifest,
+    validate_capability_layer_manifest,
 };
 
 #[test]
-fn editor_mcp_surface_manifest_is_a_valid_golden_path() {
-    let manifest =
-        default_engine_calyx_mcp_surface_manifest().expect("default editor MCP manifest");
+fn editor_capability_surface_manifest_is_a_valid_golden_path() {
+    let manifest = default_capability_layer_manifest().expect("default editor capability manifest");
     assert!(
-        !manifest.tools.is_empty(),
-        "editor MCP manifest has no tools"
+        !manifest.loopback_server.tools.is_empty(),
+        "editor capability manifest has no tools"
     );
-    validate_engine_calyx_mcp_surface_manifest(&manifest).expect("valid editor MCP manifest");
-    build_engine_calyx_mcp_surface_report(&manifest).expect("editor MCP manifest report");
+    let modules = litd_editor_mcp::modules::default_module_rebase_manifest()
+        .expect("default editor module manifest");
+    validate_capability_layer_manifest(&manifest, &modules)
+        .expect("valid editor capability manifest");
+    build_capability_layer_report(&manifest).expect("editor capability manifest report");
 }
