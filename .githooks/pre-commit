@@ -5,7 +5,7 @@
 # mechanism (AGENTS.md, #800). Nothing previously ran the format gate before a
 # commit, so 122 unformatted files silently accumulated and the gate went red on
 # main. This hook runs the repo format gate in staged-change FormatOnly mode
-# (rustfmt for changed owning packages plus all static ratchets) on every commit and
+# (rustfmt for changed owning packages plus relevant static ratchets) on every commit and
 # fails loud, rejecting the commit with the exact command to fix it. No silent skip, no fallback.
 #
 # Install once per clone: powershell -File scripts/install-git-hooks.ps1

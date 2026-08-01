@@ -336,6 +336,7 @@ $formatSteps = @($steps | Where-Object {
         -not (($_.PSObject.Properties.Name -contains 'TransientRetry') -and $_.TransientRetry)
     })
 $changedPackageNames = @()
+$changedPaths = @()
 if ($ChangedOnly) {
     $changedPaths = @(& git diff --cached --name-only --diff-filter=ACMR)
     $gitExitCode = $LASTEXITCODE
@@ -364,7 +365,7 @@ foreach ($step in $nonFormatSteps) {
     Invoke-CargoCheckStepWithRetry -Name $step.Name -WorkingDirectory $step.WorkingDirectory -CargoArgs $step.Args
 }
 
-$totalSteps = $steps.Count
+$totalSteps = $formatSteps.Count + $nonFormatSteps.Count
 
 # #1466: <500-line ratchet. Runs on EVERY gate invocation - including the fast pre-commit
 # -FormatOnly path - so no commit can add a new oversized .rs file or grow a baselined one
@@ -380,6 +381,39 @@ $staticGates = @(
     [pscustomobject]@{ Name = "windows-platform-contract"; ScriptPath = (Join-Path $PSScriptRoot "check-windows-platform.ps1") },
     [pscustomobject]@{ Name = "fsv-idioms"; ScriptPath = (Join-Path $PSScriptRoot "check-fsv-idioms.ps1") }
 )
+if ($ChangedOnly -and $changedPaths.Count -gt 0) {
+    $staticGateNames = New-Object System.Collections.Generic.HashSet[string]
+    foreach ($relativePath in $changedPaths) {
+        $normalized = ([string]$relativePath).Replace('/', '\').ToLowerInvariant()
+        if ($normalized -match '\.rs$') {
+            [void]$staticGateNames.Add("line-count-ratchet")
+            [void]$staticGateNames.Add("temp-dir-hygiene-ratchet")
+        }
+        if ($normalized -match '\.md$|docs2\\|docs\\prompts\\') {
+            [void]$staticGateNames.Add("doctrine-refs-integrity")
+            [void]$staticGateNames.Add("doc-refs")
+            [void]$staticGateNames.Add("reference-artifact-doctrine")
+            [void]$staticGateNames.Add("fsv-idioms")
+        }
+        if ($normalized -match '(^|\\)scripts(\\|/).*\.ps1$' -or
+            $normalized -match '(^|\\)\.githooks(\\|/).*') {
+            [void]$staticGateNames.Add("ascii-gate-scripts")
+            [void]$staticGateNames.Add("windows-platform-contract")
+            [void]$staticGateNames.Add("fsv-idioms")
+        }
+        if ($normalized -match '(^|\\)(cargo\.toml|cargo\.lock|rustfmt\.toml)$|reference-artifact-doctrine\.tsv$|doc-refs-allowlist\.txt$|doctrine-refs-manifest\.tsv$') {
+            [void]$staticGateNames.Add("doctrine-refs-integrity")
+            [void]$staticGateNames.Add("doc-refs")
+            [void]$staticGateNames.Add("reference-artifact-doctrine")
+            [void]$staticGateNames.Add("windows-platform-contract")
+        }
+        if ($normalized -match 'docs\\readme\\.*\.(png|jpg|jpeg)$') {
+            [void]$staticGateNames.Add("reference-artifact-doctrine")
+        }
+    }
+    $staticGates = @($staticGates | Where-Object { $staticGateNames.Contains([string]$_.Name) })
+    Write-Host "FORMAT_GATE_CHANGED_ONLY static_gates=$($staticGates.Name -join ',')"
+}
 for ($offset = 0; $offset -lt $staticGates.Count; $offset += $FormatConcurrency) {
     $end = [Math]::Min($offset + $FormatConcurrency - 1, $staticGates.Count - 1)
     Invoke-PowerShellGateBatch -Batch @($staticGates[$offset..$end])
