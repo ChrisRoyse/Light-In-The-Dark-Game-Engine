@@ -356,8 +356,13 @@ function Invoke-TestGateStep {
     if (-not (Test-Path -LiteralPath $script -PathType Leaf)) {
         throw "PRE_PUSH_GATE_FAILED: step=test-gate script_not_found=$script"
     }
-    Write-Host "PRE_PUSH_GATE_START step=test-gate:$Package command=$script -Package $Package -TargetDir $warmTarget"
-    $testArgs = @("-Package", $Package, "-TargetDir", $warmTarget)
+    # Routine pushes are production-golden checks. A package test that hangs or
+    # accidentally selects the monolithic cfg(test) graph must fail loudly and
+    # return control to the edit loop; exhaustive validation remains explicit
+    # via -FullTests with the historical 900-second budget.
+    $testTimeoutSeconds = if ($FullTests) { 900 } else { 120 }
+    Write-Host "PRE_PUSH_GATE_START step=test-gate:$Package command=$script -Package $Package -TargetDir $warmTarget -TestTimeoutSeconds $testTimeoutSeconds"
+    $testArgs = @("-Package", $Package, "-TargetDir", $warmTarget, "-TestTimeoutSeconds", $testTimeoutSeconds)
     & $psHost -NoProfile -ExecutionPolicy Bypass -File $script @testArgs
     $code = $LASTEXITCODE
     if ($code -ne 0) {
