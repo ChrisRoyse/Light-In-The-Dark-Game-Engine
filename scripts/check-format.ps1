@@ -110,6 +110,7 @@ function Get-WorkspacePackageNames {
 function Get-ChangedPackageNames {
     param(
         [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
         [string[]]$ChangedPaths
     )
 
