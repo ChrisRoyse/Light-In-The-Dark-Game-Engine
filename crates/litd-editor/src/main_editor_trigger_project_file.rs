@@ -1,6 +1,6 @@
 //! Live Trigger Project Save/Open/Reopen controls over strict #803 persistence.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use egui::RichText;
 use litd_editor::trigger_editor::{
@@ -159,7 +159,7 @@ fn readback_status(verb: &str, readback: &TriggerEditorReadback) -> String {
 fn persistence_failure(
     runtime: &mut EditorShellRuntime,
     operation: &str,
-    path: &PathBuf,
+    path: &Path,
     error: String,
 ) {
     runtime.trigger_editor_last_action = format!("Trigger Project {operation} failed: {error}");

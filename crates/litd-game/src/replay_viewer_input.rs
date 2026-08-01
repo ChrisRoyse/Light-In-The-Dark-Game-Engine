@@ -86,6 +86,12 @@ impl ReplayViewerInput {
     }
 }
 
+impl Default for ReplayViewerInput {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 fn replay_bindings() -> InputBindings {
     let mut bindings = InputBindings::default();
     for (action, key) in [

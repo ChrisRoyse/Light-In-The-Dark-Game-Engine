@@ -132,6 +132,7 @@ pub fn two_chapter_campaign() -> CampaignFixture {
 /// #1853 permanent-death fixture: m2 -> m3 -> m5.
 /// - `slot_vanguard` lives the whole campaign.
 /// - `slot_miren` is authored `active_through_chapter = m3` and is script-tombstoned mid-m3.
+///
 /// After m3, chapter seeding must omit Miren; the save file holds `hero_roster` FALLEN.
 pub fn three_chapter_permanent_death_campaign() -> CampaignFixture {
     let mut maps: BTreeMap<String, Value> = BTreeMap::new();

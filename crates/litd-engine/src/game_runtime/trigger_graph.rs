@@ -428,13 +428,13 @@ pub fn validate_trigger_graph_against_economy(
                         );
                     }
                 }
-                TriggerAction::PlaceStructure { structure, .. } => {
-                    if structure.trim().is_empty() || economy.structure(structure).is_none() {
-                        return graph_error(
-                            &trigger.trigger_id,
-                            format!("place_structure references unknown structure {structure:?}"),
-                        );
-                    }
+                TriggerAction::PlaceStructure { structure, .. }
+                    if structure.trim().is_empty() || economy.structure(structure).is_none() =>
+                {
+                    return graph_error(
+                        &trigger.trigger_id,
+                        format!("place_structure references unknown structure {structure:?}"),
+                    );
                 }
                 TriggerAction::AddWorker { worker_id, node_id } => {
                     if node_id.trim().is_empty()
@@ -453,21 +453,21 @@ pub fn validate_trigger_graph_against_economy(
                     }
                     worker_ids.push(*worker_id);
                 }
-                TriggerAction::TrainUnit { unit_id, .. } => {
-                    if unit_id.trim().is_empty() || economy.unit(unit_id).is_none() {
-                        return graph_error(
-                            &trigger.trigger_id,
-                            format!("train_unit references unknown unit {unit_id:?}"),
-                        );
-                    }
+                TriggerAction::TrainUnit { unit_id, .. }
+                    if unit_id.trim().is_empty() || economy.unit(unit_id).is_none() =>
+                {
+                    return graph_error(
+                        &trigger.trigger_id,
+                        format!("train_unit references unknown unit {unit_id:?}"),
+                    );
                 }
-                TriggerAction::SpawnFieldUnit { unit_key, .. } => {
-                    if unit_key.trim().is_empty() || economy.unit(unit_key).is_none() {
-                        return graph_error(
-                            &trigger.trigger_id,
-                            format!("spawn_field_unit references unknown unit {unit_key:?}"),
-                        );
-                    }
+                TriggerAction::SpawnFieldUnit { unit_key, .. }
+                    if unit_key.trim().is_empty() || economy.unit(unit_key).is_none() =>
+                {
+                    return graph_error(
+                        &trigger.trigger_id,
+                        format!("spawn_field_unit references unknown unit {unit_key:?}"),
+                    );
                 }
                 _ => {}
             }

@@ -57,7 +57,7 @@ rapier3d = "0.34.0"
 rayon = "1"
 wasm-encoder = { version = "=0.251.0", default-features = false, features = ["std"] }
 wasmparser = { version = "=0.251.0", default-features = false, features = ["features", "std", "validate"] }
-wasmtime = { version = "=46.0.1", default-features = false, features = ["anyhow", "cranelift", "pooling-allocator", "runtime", "std"] }
+wasmtime = { version = "=46.0.2", default-features = false, features = ["anyhow", "cranelift", "pooling-allocator", "runtime", "std"] }
 wat = { version = "=1.251.0", default-features = false }
 
 litd-engine = { path = "crates/litd-engine" }

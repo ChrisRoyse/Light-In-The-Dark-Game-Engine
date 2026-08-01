@@ -1,7 +1,7 @@
 //! #1857: session dispatch for the fog reveal/conceal orders.
 //!
-//! `RevealRegion`/`ConcealRegion` mutate the session-held modifier list (kept sorted
-//! + unique so it is canonical regardless of insertion order), then recompute the fog
+//! `RevealRegion`/`ConcealRegion` mutate the session-held modifier list, kept sorted
+//! and unique so it is canonical regardless of insertion order, then recompute the fog
 //! immediately so the change is visible this order and reflected in the fog grid hash.
 //! The modifier list itself is also folded into `combined_state_hash`, so a reveal is
 //! deterministic and lockstep-safe (#85): identical order streams reproduce identical

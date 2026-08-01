@@ -157,10 +157,7 @@ impl MatchRuntimeSession {
     /// Whether the host should step the sim this frame (#1854 SimGating).
     /// Only an active, unskipped, `pauses_sim` cinematic freezes it.
     pub fn should_advance_sim(&self) -> bool {
-        match &self.cinematic_gate {
-            Some(gate) if gate.pauses_sim && !gate.skipped => false,
-            _ => true,
-        }
+        !matches!(&self.cinematic_gate, Some(gate) if gate.pauses_sim && !gate.skipped)
     }
 
     /// Active cinematic timeline id, if any (presentation host lookup key).

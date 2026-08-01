@@ -230,12 +230,12 @@ fn load_cpu_explicit_or_addon_absent(
                 vault_dir.display(),
                 mode.as_str()
             );
-            return Ok((
+            Ok((
                 Arc::new(addon_absent_content_panel_state(
                     ADDON_ABSENT_CONTENT_PANEL_LENSES,
                 )),
                 format!("addon_force_absent:{}", normalized_path(vault_dir)),
-            ));
+            ))
         }
         CalyxAiAddonMode::Require => {
             match load_cpu_explicit_panel_state_with_stats(vault_dir) {

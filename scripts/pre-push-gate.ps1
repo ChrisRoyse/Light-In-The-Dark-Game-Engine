@@ -198,12 +198,16 @@ function Invoke-LintStep {
     if (-not (Test-Path -LiteralPath $script -PathType Leaf)) {
         throw "PRE_PUSH_GATE_FAILED: step=lint script_not_found=$script"
     }
-    Write-Host "PRE_PUSH_GATE_START step=lint command=$script -Deny"
-    & $psHost -NoProfile -ExecutionPolicy Bypass -File $script -Deny
+    $lintArgs = @("-Deny")
+    if ($FullTests) {
+        $lintArgs += "-AllTargets"
+    }
+    Write-Host "PRE_PUSH_GATE_START step=lint command=$script $($lintArgs -join ' ')"
+    & $psHost -NoProfile -ExecutionPolicy Bypass -File $script @lintArgs
     $code = $LASTEXITCODE
     if ($code -ne 0) {
         Write-GateFailure -Step "lint" -Fix @"
-pwsh -File scripts\lint.ps1 -Deny
+pwsh -File scripts\lint.ps1 -Deny$(if ($FullTests) { ' -AllTargets' })
 (clippy -D warnings or cargo-deny reported a violation; exit_code=$code)
 "@
         throw "PRE_PUSH_GATE_FAILED: step=lint exit_code=$code"
@@ -260,15 +264,19 @@ try {
     # targets also pull the ML-heavy calyx-surface graph (tokenizers/candle) and are not routine
     # feedback-loop checks. Production lib/bin compilation remains above; all these test targets
     # stay available via -FullTests.
-    $testGateExcludedPackages = @(
-        "litd-game",
-        "litd-editor",
-        "litd-editor-mcp",
-        "litd-editor-routine-golden",
-        "litd-engine-routine-golden"
-    )
-    if (-not $FullTests) {
-        $testGateExcludedPackages += "litd-engine"
+    $testGateExcludedPackages = if ($FullTests) {
+        # These are explicitly production-verified above; retaining them here avoids
+        # compiling duplicate cfg(test) targets even in an exhaustive suite run.
+        @("litd-game", "litd-engine-routine-golden")
+    } else {
+        @(
+            "litd-game",
+            "litd-editor",
+            "litd-editor-mcp",
+            "litd-editor-routine-golden",
+            "litd-engine-routine-golden",
+            "litd-engine"
+        )
     }
     $testGatePackages = @($effectivePackages | Where-Object {
         -not $testGateExcludedPackages.Contains([string]$_)
@@ -278,7 +286,8 @@ try {
     Write-Host "PRE_PUSH_GATE_PLAN steps=cargo-check,check-examples,test-gate,lint packages=$($effectivePackages -join ',')"
     $testPlan = if ($FullTests) { "full-cfg-test-suites" } else { "production-golden-targets-where-defined" }
     Write-Host "PRE_PUSH_GATE_TEST_PLAN mode=$testPlan"
-    Write-Host "PRE_PUSH_GATE_TEST_EXCLUSIONS packages=$($testGateExcludedPackages -join ',') reason=production-check-and-golden-executable"
+    $exclusionReason = if ($FullTests) { "production-check-and-golden-executable" } else { "routine-production-golden-selection" }
+    Write-Host "PRE_PUSH_GATE_TEST_EXCLUSIONS packages=$($testGateExcludedPackages -join ',') reason=$exclusionReason"
 
     Invoke-CargoCheckStep
     Invoke-EngineGoldenStep

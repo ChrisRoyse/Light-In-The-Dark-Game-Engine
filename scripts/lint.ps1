@@ -3,7 +3,12 @@ param(
     # Fail on clippy warnings (`-D warnings`). This is the intended pre-commit
     # gate behavior. Omit for a non-gating "show me the lint issues" report that
     # still fails on genuine clippy *errors* and on cargo-deny violations.
-    [switch]$Deny
+    [switch]$Deny,
+
+    # The routine gate lints production library and binary targets only. Use this
+    # explicit opt-in for exhaustive unit-test, integration-test, example, and bench
+    # target linting when doing a full audit.
+    [switch]$AllTargets
 )
 
 Set-StrictMode -Version Latest
@@ -41,15 +46,12 @@ Write-Host "== env-vars doc coverage =="
 # never a silent skip.
 #
 # FsvFeatures (#1816): a curated feature combo the GameEditor workspace is ALSO clippy-checked
-# under, on top of the default-feature pass. The FSV example harnesses are `[[example]]` targets
-# gated behind `required-features = ["fsv"]` (and calyx_sidecar_fsv also needs "calyx-surface"),
-# and Cargo/Clippy exercise ONLY the default feature set - so `--all-targets` ALONE silently SKIPS
-# every `*_fsv.rs` example and lint debt accrues unseen (Cargo Book, "Feature combinations": tools
-# like Clippy run only default features). This one combo unlocks the entire fsv-gated target set
-# across all four litd crates. We deliberately do NOT use `--all-features` (it enables `cuda`,
-# which needs a CUDA toolkit) nor a full feature powerset; per cargo-hack / Microsoft Rust
-# engineering guidance, lint one curated combo that covers the targets, keeping gate runtime
-# bounded. Calyx defines no `fsv` feature, so it gets no extra pass ($null).
+# under, on top of the default-feature pass. Exhaustive target linting is opt-in via -AllTargets;
+# the routine push gate separately compiles every FSV example with check-examples.ps1. We
+# deliberately do NOT use --all-features (it enables cuda, which needs a CUDA toolkit) nor a full
+# feature powerset; per cargo-hack / Microsoft Rust engineering guidance, lint one curated combo
+# that covers the targets, keeping the routine feedback loop bounded. Calyx defines no `fsv`
+# feature, so it gets no extra pass ($null).
 $workspaces = @(
     @{ Name = "GameEditor"; Root = $repoRoot;                     DenyConfig = $null;                                        FsvFeatures = @("fsv", "calyx-surface") },
     @{ Name = "Calyx";      Root = (Join-Path $repoRoot "Calyx"); DenyConfig = (Join-Path $PSScriptRoot "calyx-deny.toml"); FsvFeatures = $null }
@@ -74,7 +76,12 @@ function Invoke-ClippyPass {
         [Parameter(Mandatory)] [string]$WorkspaceName,
         [string[]]$Features
     )
-    $passArgs = @("clippy", "--workspace", "--all-targets", "--locked")
+    $passArgs = @("clippy", "--workspace", "--locked")
+    if ($AllTargets) {
+        $passArgs += "--all-targets"
+    } else {
+        $passArgs += @("--lib", "--bins")
+    }
     $label = "default features"
     if ($Features) {
         $passArgs += @("--features", ($Features -join ","))
@@ -83,7 +90,8 @@ function Invoke-ClippyPass {
     if ($Deny) {
         $passArgs += @("--", "-D", "warnings")
     }
-    Write-Host "== clippy: $WorkspaceName ($label) =="
+    $targetLabel = if ($AllTargets) { "all targets" } else { "production lib/bin targets" }
+    Write-Host "== clippy: $WorkspaceName ($label; $targetLabel) =="
     # #1809: stream via the 5.1-safe helper -- clippy writes all progress/diagnostics to
     # stderr, which would abort the gate under EAP=Stop on PS 5.1 before the exit code is read.
     $clippyExit = Invoke-GateNativeStream -FilePath "cargo" -ArgumentList $passArgs

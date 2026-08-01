@@ -169,16 +169,16 @@ pub fn lower_runtime_datasets_with_triggers(
     for object in &objects {
         match object.kind.as_str() {
             UNIT_KIND => {
-                lower_unit_object(
-                    object,
-                    &mut units,
-                    &mut structures,
-                    &mut authored_units,
-                    &mut owners,
-                    &mut force_hints,
-                    &mut next_unit_handle,
-                    &mut unit_handles,
-                )?;
+                let mut state = UnitLoweringState {
+                    units: &mut units,
+                    structures: &mut structures,
+                    authored_units: &mut authored_units,
+                    owners: &mut owners,
+                    force_hints: &mut force_hints,
+                    next_unit_handle: &mut next_unit_handle,
+                    unit_handles: &mut unit_handles,
+                };
+                lower_unit_object(object, &mut state)?;
             }
             RESOURCE_NODE_KIND => nodes.push(lower_resource_node(object)?),
             _ => {}
@@ -308,15 +308,19 @@ pub fn lower_runtime_datasets_with_triggers(
     )
 }
 
+struct UnitLoweringState<'a> {
+    units: &'a mut Vec<LoweredUnitEconomy>,
+    structures: &'a mut Vec<LoweredStructureType>,
+    authored_units: &'a mut Vec<AuthoredUnit>,
+    owners: &'a mut Vec<u8>,
+    force_hints: &'a mut BTreeMap<u8, u8>,
+    next_unit_handle: &'a mut u32,
+    unit_handles: &'a mut std::collections::BTreeMap<String, u32>,
+}
+
 fn lower_unit_object(
     object: &EditorObject,
-    units: &mut Vec<LoweredUnitEconomy>,
-    structures: &mut Vec<LoweredStructureType>,
-    authored_units: &mut Vec<AuthoredUnit>,
-    owners: &mut Vec<u8>,
-    force_hints: &mut BTreeMap<u8, u8>,
-    next_unit_handle: &mut u32,
-    unit_handles: &mut std::collections::BTreeMap<String, u32>,
+    state: &mut UnitLoweringState<'_>,
 ) -> Result<(), EngineError> {
     let role = str_prop(object, "runtime.role").unwrap_or("soldier");
     let is_structure = role == "structure";
@@ -326,14 +330,14 @@ fn lower_unit_object(
     // the trainable-type catalog and the placed victory/vision units cleanly separated.
     if let Some(owner) = str_prop(object, "template.owner_player_id") {
         let owner_id = owner_to_player_id(owner)?;
-        owners.push(owner_id);
+        state.owners.push(owner_id);
         if let Some(raw_force) = str_prop(object, "template.force_id") {
             let force = parse_force_id(raw_force, &object.id)?;
-            note_owner_force(force_hints, owner_id, force, &object.id)?;
+            note_owner_force(state.force_hints, owner_id, force, &object.id)?;
         }
-        let handle = *next_unit_handle;
-        *next_unit_handle += 1;
-        unit_handles.insert(object.id.clone(), handle);
+        let handle = *state.next_unit_handle;
+        *state.next_unit_handle += 1;
+        state.unit_handles.insert(object.id.clone(), handle);
         // Mobile units get a point-target move capability so orders can be issued through
         // groups (#851); structures get none.
         let capabilities = if is_structure {
@@ -344,7 +348,7 @@ fn lower_unit_object(
                 target_kind: OrderTargetKind::Point,
             }]
         };
-        authored_units.push(AuthoredUnit {
+        state.authored_units.push(AuthoredUnit {
             unit: handle,
             owner: owner_id,
             is_structure,
@@ -360,7 +364,7 @@ fn lower_unit_object(
     let build_time_secs = u32_prop_or(object, "economy.build_time_secs", 0)?;
     let food_provided = u32_prop_or(object, "economy.food_provided", 0)?;
 
-    units.push(LoweredUnitEconomy {
+    state.units.push(LoweredUnitEconomy {
         unit_id: object.id.clone(),
         gold_cost,
         lumber_cost,
@@ -379,7 +383,7 @@ fn lower_unit_object(
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
-        structures.push(LoweredStructureType {
+        state.structures.push(LoweredStructureType {
             struct_id: object.id.clone(),
             gold_cost,
             lumber_cost,

@@ -11,18 +11,13 @@ use super::{
 };
 use crate::mcp_trigger_tools::EcaNode;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TriggerEditorVariableType {
+    #[default]
     Boolean,
     Integer,
     Real,
     String,
-}
-
-impl Default for TriggerEditorVariableType {
-    fn default() -> Self {
-        Self::Boolean
-    }
 }
 
 pub(super) fn validate_trigger_editor_variable_value(

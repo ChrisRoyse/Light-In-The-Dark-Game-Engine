@@ -411,13 +411,13 @@ impl GameRuntimeRenderer {
             .stats()
             .cursor_position
             .map(|(x, y)| Vec2::new(x as f32, y as f32));
-        if input.action_state(ACTION_ORBIT).down {
-            if let (Some(cur), Some(prev)) = (cursor, self.last_cursor_px) {
-                let delta = cur - prev;
-                // Drag left -> look right (invert like WC3 middle-pan grab).
-                pan_x += (-delta.x / 48.0).clamp(-2.0, 2.0);
-                pan_y += (delta.y / 48.0).clamp(-2.0, 2.0);
-            }
+        if input.action_state(ACTION_ORBIT).down
+            && let (Some(cur), Some(prev)) = (cursor, self.last_cursor_px)
+        {
+            let delta = cur - prev;
+            // Drag left -> look right (invert like WC3 middle-pan grab).
+            pan_x += (-delta.x / 48.0).clamp(-2.0, 2.0);
+            pan_y += (delta.y / 48.0).clamp(-2.0, 2.0);
         }
         self.last_cursor_px = cursor;
 
