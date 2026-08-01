@@ -1,5 +1,5 @@
 # Routine edit-cycle gate: lightweight production golden paths that must finish
-# in <=120s warm (goal: fast agent feedback). Heavy FSV examples stay on-demand.
+# in <=30s warm (goal: fast agent feedback). Heavy FSV examples stay on-demand.
 # Usage:
 #   pwsh -File scripts/test-routine-gate.ps1
 # Optional: -Package litd-engine | litd-editor | both (default both)
@@ -13,6 +13,11 @@ param(
     # in the same checkout as the pre-push gate; a second cache would cold-build
     # the monolithic engine graph and defeat the <=120s feedback budget.
     [string]$TargetDir = "target\fsv\test-gameeditor\cargo-target"
+
+    # Keep the default tight enough to catch accidental heavy-target regressions;
+    # callers may raise it explicitly for a slower host or a cold cache.
+    [ValidateRange(1, 3600)]
+    [int]$BudgetSeconds = 30
 )
 
 Set-StrictMode -Version Latest
@@ -80,9 +85,9 @@ foreach ($pkg in $packages) {
 $swTotal.Stop()
 $total = [math]::Round($swTotal.Elapsed.TotalSeconds, 2)
 Write-Host "ROUTINE_GATE_TOTAL seconds=$total packages=$($packages -join ',')"
-if ($total -gt 120) {
-    Write-Host "ROUTINE_GATE_BUDGET_EXCEEDED seconds=$total budget=120"
+if ($total -gt $BudgetSeconds) {
+    Write-Host "ROUTINE_GATE_BUDGET_EXCEEDED seconds=$total budget=$BudgetSeconds"
     exit 2
 }
-Write-Host "ROUTINE_GATE_BUDGET_OK seconds=$total budget=120"
+Write-Host "ROUTINE_GATE_BUDGET_OK seconds=$total budget=$BudgetSeconds"
 exit 0
