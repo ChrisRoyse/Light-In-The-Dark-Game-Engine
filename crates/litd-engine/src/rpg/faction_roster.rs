@@ -289,7 +289,6 @@ where
                 audit,
             })
         })
-        .map_err(FactionRosterError::from)
 }
 
 fn refusal(reason: &str) -> Result<Option<String>, FactionRosterError> {
