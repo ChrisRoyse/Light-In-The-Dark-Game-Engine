@@ -120,4 +120,8 @@ foreach ($pkg in $examplePackages) {
 if ($failed.Count -gt 0) {
     throw "CHECK_EXAMPLES_FAILED: examples failed to compile in: $($failed -join ', ')"
 }
-Write-Host "check-examples: all example targets compile."
+if ($compileExamples) {
+    Write-Host "check-examples: all example targets compile."
+} else {
+    Write-Host "check-examples: declaration coverage passed; compilation was not required by the changed-set policy."
+}
