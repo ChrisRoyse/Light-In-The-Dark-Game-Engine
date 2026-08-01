@@ -12,7 +12,19 @@ description = "Light in the Dark engine core — rendering, sim, assets (built o
 autoexamples = false
 
 [features]
-default = ["wasm-script"]
+default = ["full", "wasm-script"]
+# Full editor/authoring/analysis surface. The runtime game deliberately leaves this
+# disabled so authoring-only Calyx AI/registry code cannot enter its production graph.
+full = [
+    "dep:calyx-agent",
+    "dep:calyx-anneal",
+    "dep:calyx-assay",
+    "dep:calyx-ledger",
+    "dep:calyx-loom",
+    "dep:calyx-oracle",
+    "dep:calyx-registry",
+    "dep:calyx-ward",
+]
 runtime = []
 wasm-script = [
     "dep:wasm-encoder",
@@ -41,16 +53,16 @@ bytemuck.workspace = true
 bincode.workspace = true
 calyx-agent = { path = "../../Calyx/crates/calyx-agent", optional = true }
 naga = { version = "27", optional = true }
-calyx-anneal = { path = "../../Calyx/crates/calyx-anneal" }
-calyx-assay = { path = "../../Calyx/crates/calyx-assay" }
+calyx-anneal = { path = "../../Calyx/crates/calyx-anneal", optional = true }
+calyx-assay = { path = "../../Calyx/crates/calyx-assay", optional = true }
 calyx-aster = { path = "../../Calyx/crates/calyx-aster" }
 calyx-core = { path = "../../Calyx/crates/calyx-core" }
 calyx-forge = { path = "../../Calyx/crates/calyx-forge", default-features = false }
-calyx-ledger = { path = "../../Calyx/crates/calyx-ledger" }
-calyx-loom = { path = "../../Calyx/crates/calyx-loom" }
-calyx-oracle = { path = "../../Calyx/crates/calyx-oracle" }
-calyx-registry = { path = "../../Calyx/crates/calyx-registry" }
-calyx-ward = { path = "../../Calyx/crates/calyx-ward" }
+calyx-ledger = { path = "../../Calyx/crates/calyx-ledger", optional = true }
+calyx-loom = { path = "../../Calyx/crates/calyx-loom", optional = true }
+calyx-oracle = { path = "../../Calyx/crates/calyx-oracle", optional = true }
+calyx-registry = { path = "../../Calyx/crates/calyx-registry", optional = true }
+calyx-ward = { path = "../../Calyx/crates/calyx-ward", optional = true }
 fontdue.workspace = true
 epaint_default_fonts.workspace = true
 glam.workspace = true
