@@ -24,6 +24,18 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
+# The publish gate crosses a child PowerShell process, where an array-valued parameter is
+# serialized as one comma-delimited token. Normalize that transport form once so direct array
+# callers and child-process callers have identical package selection semantics.
+if ($null -ne $GameEditorPackages -and $GameEditorPackages.Count -eq 1 -and
+    $GameEditorPackages[0].Contains(",")) {
+    $GameEditorPackages = @(
+        $GameEditorPackages[0].Split(",", [System.StringSplitOptions]::RemoveEmptyEntries) |
+            ForEach-Object { $_.Trim() } |
+            Where-Object { $_ -ne "" }
+    )
+}
+
 # Local lint gate (#1492): runs clippy + cargo-deny over both the GameEditor and
 # the vendored Calyx workspaces. There is no CI at the GameEditor root - local FSV
 # is the gate (#800) - so this is the pre-commit quality gate that check-format.ps1
