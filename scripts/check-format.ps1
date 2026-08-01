@@ -13,7 +13,11 @@ param(
     # boundary is intentional: a workspace-wide invocation can exceed Windows' command-line
     # limit from a deep worktree (#1720).
     [ValidateRange(1, 16)]
-    [int]$FormatConcurrency = 4
+    [int]$FormatConcurrency = 4,
+
+    # The pre-commit hook uses this mode so a script-only or single-crate commit does not pay
+    # for rustfmt across both workspaces. Static ratchets still scan the full tracked tree.
+    [switch]$ChangedOnly
 )
 
 Set-StrictMode -Version Latest
@@ -23,6 +27,7 @@ $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $gameEditorManifest = Join-Path $repoRoot "Cargo.toml"
 $calyxManifest = Join-Path $repoRoot "Calyx\Cargo.toml"
 $calyxRoot = Split-Path -Parent $calyxManifest
+$script:formatGatePackageRoots = @{}
 
 # #1563: transient-vs-real discrimination + bounded retry for the `cargo check` step.
 # The heavy `cargo check --workspace --all-targets` step shares the warm target cache with
@@ -92,7 +97,67 @@ function Get-WorkspacePackageNames {
         throw "FORMAT_GATE_FAILED: workspace=$WorkspaceName step=package-discovery message=duplicate_package_name"
     }
 
+    $packageRoots = @{}
+    foreach ($package in @($metadata.packages | Where-Object { $workspaceMemberIds -contains [string]$_.id })) {
+        $packageRoots[[string]$package.name] = [System.IO.Path]::GetFullPath(
+            (Split-Path -Parent ([string]$package.manifest_path))
+        )
+    }
+    $script:formatGatePackageRoots[$WorkspaceName] = $packageRoots
     return $uniqueNames
+}
+
+function Get-ChangedPackageNames {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string[]]$ChangedPaths
+    )
+
+    $changedPackageNames = New-Object System.Collections.Generic.HashSet[string] ([System.StringComparer]::OrdinalIgnoreCase)
+    $formatAllGameEditor = $false
+    $formatAllCalyx = $false
+    foreach ($relativePath in $ChangedPaths) {
+        $normalized = ([string]$relativePath).Replace('/', '\')
+        if ($normalized -eq "Cargo.toml" -or $normalized -eq "Cargo.lock" -or $normalized -eq "rustfmt.toml") {
+            $formatAllGameEditor = $true
+            $formatAllCalyx = $true
+        } elseif ($normalized -eq "Calyx\Cargo.toml" -or $normalized -eq "Calyx\Cargo.lock" -or $normalized -eq "Calyx\rustfmt.toml") {
+            $formatAllCalyx = $true
+        }
+    }
+
+    foreach ($workspaceName in @("gameeditor-workspace", "calyx-workspace")) {
+        $packageRoots = $script:formatGatePackageRoots[$workspaceName]
+        $workspacePrefix = if ($workspaceName -eq "calyx-workspace") {
+            ([System.IO.Path]::GetFullPath($calyxRoot)).TrimEnd('\') + '\'
+        } else {
+            ([System.IO.Path]::GetFullPath($repoRoot)).TrimEnd('\') + '\'
+        }
+        foreach ($packageName in $packageRoots.Keys) {
+            $packageRoot = ([System.IO.Path]::GetFullPath([string]$packageRoots[$packageName])).TrimEnd('\') + '\'
+            foreach ($relativePath in $ChangedPaths) {
+                $absolutePath = [System.IO.Path]::GetFullPath((Join-Path $repoRoot (([string]$relativePath).Replace('/', '\'))))
+                if ($workspaceName -eq "calyx-workspace" -and -not $absolutePath.StartsWith($workspacePrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+                    continue
+                }
+                if ($absolutePath.StartsWith($packageRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+                    [void]$changedPackageNames.Add([string]$packageName)
+                }
+            }
+        }
+    }
+
+    if ($formatAllGameEditor) {
+        foreach ($packageName in $script:formatGatePackageRoots["gameeditor-workspace"].Keys) {
+            [void]$changedPackageNames.Add([string]$packageName)
+        }
+    }
+    if ($formatAllCalyx) {
+        foreach ($packageName in $script:formatGatePackageRoots["calyx-workspace"].Keys) {
+            [void]$changedPackageNames.Add([string]$packageName)
+        }
+    }
+    return @($changedPackageNames)
 }
 
 function Invoke-CargoFormatBatch {
@@ -237,6 +302,7 @@ $steps = @()
 foreach ($packageName in $gameEditorPackages) {
     $steps += [PSCustomObject]@{
         Name = "gameeditor-package:$packageName"
+        PackageName = $packageName
         WorkingDirectory = $repoRoot
         Args = @("fmt", "-p", $packageName) + $rustfmtArgs
     }
@@ -245,6 +311,7 @@ foreach ($packageName in $gameEditorPackages) {
 foreach ($packageName in $calyxPackages) {
     $steps += [PSCustomObject]@{
         Name = "calyx-package:$packageName"
+        PackageName = $packageName
         WorkingDirectory = $calyxRoot
         Args = @("fmt", "-p", $packageName) + $rustfmtArgs
     }
@@ -267,6 +334,19 @@ Write-Host "FORMAT_GATE_CALYX_PACKAGES count=$($calyxPackages.Count) names=$($ca
 $formatSteps = @($steps | Where-Object {
         -not (($_.PSObject.Properties.Name -contains 'TransientRetry') -and $_.TransientRetry)
     })
+$changedPackageNames = @()
+if ($ChangedOnly) {
+    $changedPaths = @(& git diff --cached --name-only --diff-filter=ACMR)
+    $gitExitCode = $LASTEXITCODE
+    if ($gitExitCode -ne 0) {
+        throw "FORMAT_GATE_FAILED: changed-only staged path discovery failed exit_code=$gitExitCode"
+    }
+    $changedPackageNames = @(Get-ChangedPackageNames -ChangedPaths $changedPaths)
+    $formatSteps = @($formatSteps | Where-Object {
+            $changedPackageNames -contains [string]$_.PackageName
+        })
+    Write-Host "FORMAT_GATE_CHANGED_ONLY staged_paths=$($changedPaths.Count) packages=$($changedPackageNames -join ',')"
+}
 $nonFormatSteps = @($steps | Where-Object {
         ($_.PSObject.Properties.Name -contains 'TransientRetry') -and $_.TransientRetry
     })

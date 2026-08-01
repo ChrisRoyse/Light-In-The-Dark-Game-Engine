@@ -4,9 +4,9 @@
 # There is no CI at the GameEditor root - local gates are the enforcement
 # mechanism (AGENTS.md, #800). Nothing previously ran the format gate before a
 # commit, so 122 unformatted files silently accumulated and the gate went red on
-# main. This hook runs the repo format gate in fast FormatOnly mode (rustfmt
-# only, no full compile) on every commit and fails loud, rejecting the commit
-# with the exact command to fix it. No silent skip, no fallback.
+# main. This hook runs the repo format gate in staged-change FormatOnly mode
+# (rustfmt for changed owning packages plus all static ratchets) on every commit and
+# fails loud, rejecting the commit with the exact command to fix it. No silent skip, no fallback.
 #
 # Install once per clone: powershell -File scripts/install-git-hooks.ps1
 #   (or: git config core.hooksPath .githooks)
@@ -29,7 +29,7 @@ else
   exit 1
 fi
 
-"$ps" -NoProfile -ExecutionPolicy Bypass -File "$gate" -FormatOnly
+"$ps" -NoProfile -ExecutionPolicy Bypass -File "$gate" -FormatOnly -ChangedOnly
 status=$?
 
 if [ "$status" -ne 0 ]; then
