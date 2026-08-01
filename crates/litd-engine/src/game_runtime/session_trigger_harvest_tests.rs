@@ -15,6 +15,7 @@ const NODE: &str = "overflow_mine";
 
 fn harvest_manifest(
     starting_balance: u64,
+    amount_total: u64,
     yield_per_trip: u64,
     income_numerator: u32,
     income_denominator: u32,
@@ -37,7 +38,7 @@ fn harvest_manifest(
             resource_key: "gold".to_string(),
             cell_x: 1,
             cell_z: 0,
-            amount_total: 100,
+            amount_total,
             yield_per_trip,
         })
         .lower()
@@ -50,7 +51,7 @@ fn harvest_manifest(
 
 #[test]
 fn issue804_deposit_overflow_rejects_before_tick_worker_or_carried_mutation() {
-    let manifest = harvest_manifest(u64::MAX, 10, 1, 1);
+    let manifest = harvest_manifest(u64::MAX, 100, 10, 1, 1);
     let mut session = MatchRuntimeSession::from_manifest(&manifest).expect("session");
     session
         .apply(SessionOrder::AddWorker {
@@ -95,7 +96,7 @@ fn issue804_deposit_overflow_rejects_before_tick_worker_or_carried_mutation() {
 
 #[test]
 fn issue804_upkeep_ratio_uses_exact_wide_arithmetic_at_u64_max() {
-    let manifest = harvest_manifest(0, u64::MAX, 2, 2);
+    let manifest = harvest_manifest(0, u64::MAX, u64::MAX, 2, 2);
     let mut session = MatchRuntimeSession::from_manifest(&manifest).expect("session");
     session
         .apply(SessionOrder::AddWorker {
@@ -112,7 +113,7 @@ fn issue804_upkeep_ratio_uses_exact_wide_arithmetic_at_u64_max() {
 
 #[test]
 fn issue804_upkeep_result_overflow_rejects_before_deposit_tick_mutation() {
-    let manifest = harvest_manifest(0, u64::MAX, 2, 1);
+    let manifest = harvest_manifest(0, u64::MAX, u64::MAX, 2, 1);
     let mut session = MatchRuntimeSession::from_manifest(&manifest).expect("session");
     session
         .apply(SessionOrder::AddWorker {
