@@ -4,6 +4,9 @@ mod issue962_advancement_fixture;
 #[path = "../src/rpg/class_specs_fixture_thief.rs"]
 mod issue1750_thief_class_spec;
 
+#[path = "../src/rpg/class_specs_fixture_raider.rs"]
+mod issue1753_raider_class_spec;
+
 use std::fs;
 
 use issue962_advancement_fixture::{
@@ -62,6 +65,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     class_input.class_id = class_spec.class_id.clone();
     let class_boundary = apply_class_spec_advancement_plan(&class_input, &rules, &class_spec)
         .expect_err("a cross-class ability must fail at the ClassSpec boundary");
+    let raider_spec = issue1753_raider_class_spec::raider_class_spec();
+    let mut exact_cap_input = input.clone();
+    exact_cap_input.class_id = raider_spec.class_id.clone();
+    exact_cap_input.from_level = 39;
+    exact_cap_input.to_level = 40;
+    exact_cap_input.actions.clear();
+    let exact_cap = apply_class_spec_advancement_plan(&exact_cap_input, &rules, &raider_spec)?;
+    let mut beyond_cap_input = exact_cap_input;
+    beyond_cap_input.from_level = 40;
+    beyond_cap_input.to_level = 41;
+    let beyond_cap_error =
+        apply_class_spec_advancement_plan(&beyond_cap_input, &rules, &raider_spec)
+            .expect_err("Raider advancement beyond level 40 must fail closed");
     let records = advancement_content_records(&rules, &input.ability_catalog)?;
     let validation = validate_rpg_authored_content_records(&records)?;
     let vault_dir = run.artifact_dir("calyx-vault-advancement")?;
@@ -140,6 +156,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "class_boundary_rejected_cross_class_ability": class_boundary
                 .to_string()
                 .contains("not authored for class"),
+            "raider_max_level": raider_spec.max_level,
+            "raider_exact_cap_level": exact_cap.final_state.level,
+            "raider_beyond_cap_error_code": beyond_cap_error.code(),
+            "raider_beyond_cap_rejected": beyond_cap_error
+                .to_string()
+                .contains("stops at level 40"),
             "error_code": "LITD-RPG-ADVANCEMENT-INVALID-CONFIG"
         },
         "happy_input_sha256": hash_json(&input)?,
@@ -183,6 +205,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     require_bool(
         &report["expected_actuals"]["class_boundary_rejected_cross_class_ability"],
+        true,
+    )?;
+    require_i64(&report["expected_actuals"]["raider_max_level"], 40)?;
+    require_i64(&report["expected_actuals"]["raider_exact_cap_level"], 40)?;
+    require_bool(
+        &report["expected_actuals"]["raider_beyond_cap_rejected"],
         true,
     )?;
     let readback = run.write_report(&report)?;
