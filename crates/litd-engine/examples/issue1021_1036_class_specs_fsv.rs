@@ -14,7 +14,8 @@ use litd_engine::{
     fsv_artifacts::begin_issue_run,
     rpg::{
         ClassRaceAccess, ClassSpec, class_spec_content_records, class_spec_readback,
-        persist_and_lower_rpg_authored_content, validate_class_race_access, validate_class_spec,
+        load_class_spec_from_calyx, persist_and_lower_rpg_authored_content,
+        validate_class_race_access, validate_class_spec,
     },
 };
 use litd_hash::sha256_hex;
@@ -134,8 +135,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // sha256 for all 16 classes (edge case: happy-path stored+readback identical).
     let mut per_class = Vec::new();
     let mut readback_identical_count = 0usize;
+    let mut loader_fount_identical_count = 0usize;
     for (issue, spec) in &specs {
         let row = store.get_content_for_editor(EngineContentKind::Unit, &spec.class_id)?;
+        let loaded = load_class_spec_from_calyx(&store, &spec.class_id)?;
         let authored_sha = authored_shas
             .iter()
             .find(|(id, _)| id == &spec.class_id)
@@ -146,6 +149,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             && row.payload["class_spec_sha256"] == json!(authored_sha);
         if identical {
             readback_identical_count += 1;
+        }
+        let loader_fount_identical = loaded.fount == spec.fount;
+        if loader_fount_identical {
+            loader_fount_identical_count += 1;
         }
         per_class.push(json!({
             "issue": issue,
@@ -158,6 +165,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "authored_sha256": authored_sha,
             "stored_sha256": row.payload["class_spec_sha256"],
             "readback_identical": identical,
+            "loader_fount": loaded.fount,
+            "loader_fount_identical": loader_fount_identical,
             "lowering_hot_path_policy": row.lowering.hot_path_policy,
             "lowering_fingerprint_nonempty": !row.lowering.fingerprint.is_empty(),
         }));
@@ -252,6 +261,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "content_rows_written": lowered.row_count,
             "content_rows_read_back": per_class.len(),
             "readback_identical_count": readback_identical_count,
+            "loader_fount_identical_count": loader_fount_identical_count,
             "edge_count": edges.len(),
             "error_code": "LITD-RPG-STATS-INVALID-CONFIG"
         },
@@ -263,11 +273,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     require_i64(&report["expected_actuals"]["content_rows_written"], 16)?;
     require_i64(&report["expected_actuals"]["content_rows_read_back"], 16)?;
     require_i64(&report["expected_actuals"]["readback_identical_count"], 16)?;
+    require_i64(
+        &report["expected_actuals"]["loader_fount_identical_count"],
+        16,
+    )?;
     require_i64(&report["expected_actuals"]["edge_count"], 7)?;
 
     let readback = run.write_report(&report)?;
     println!(
-        "ISSUE1021_1036_CLASS_SPECS_FSV report={} bytes={} sha256={} classes={} rows_written={} rows_read_back={} readback_identical={} edges={}",
+        "ISSUE1021_1036_CLASS_SPECS_FSV report={} bytes={} sha256={} classes={} rows_written={} rows_read_back={} readback_identical={} loader_fount_identical={} edges={}",
         readback.path.display(),
         readback.bytes.len(),
         readback.sha256,
@@ -275,6 +289,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         readback.json["expected_actuals"]["content_rows_written"],
         readback.json["expected_actuals"]["content_rows_read_back"],
         readback.json["expected_actuals"]["readback_identical_count"],
+        readback.json["expected_actuals"]["loader_fount_identical_count"],
         readback.json["edges"]
             .as_array()
             .map(Vec::len)
