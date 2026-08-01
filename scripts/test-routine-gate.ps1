@@ -12,7 +12,7 @@ param(
     # Reuse the repository's persistent warm gate cache. This routine gate runs
     # in the same checkout as the pre-push gate; a second cache would cold-build
     # the monolithic engine graph and defeat the <=120s feedback budget.
-    [string]$TargetDir = "target\fsv\test-gameeditor\cargo-target"
+    [string]$TargetDir = "target\fsv\test-gameeditor\cargo-target",
 
     # Keep the default tight enough to catch accidental heavy-target regressions;
     # callers may raise it explicitly for a slower host or a cold cache.
