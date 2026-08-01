@@ -13,7 +13,12 @@ param(
     # Optional exact GameEditor package selection for a dependency-light targeted gate.
     # Calyx clippy is omitted only when this is supplied; cargo-deny still runs for both
     # workspaces and env-contract coverage always runs.
-    [string[]]$GameEditorPackages
+    [string[]]$GameEditorPackages,
+
+    # Optional stable Cargo target cache. The publish gate passes its warm gate cache here so
+    # clippy reuses the preceding production/example compilation instead of rebuilding into the
+    # unrelated workspace target tree. Standalone lint invocations retain Cargo's default target.
+    [string]$TargetDir
 )
 
 Set-StrictMode -Version Latest
@@ -26,6 +31,17 @@ $ErrorActionPreference = "Stop"
 # tool silently.
 
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
+$resolvedTargetDir = $null
+if ($TargetDir) {
+    $targetResolver = Join-Path $PSScriptRoot "LitdOwnedTarget.ps1"
+    if (-not (Test-Path -LiteralPath $targetResolver -PathType Leaf)) {
+        throw "LINT_GATE_FAILED: target resolver not found: $targetResolver"
+    }
+    . $targetResolver
+    $resolvedTargetDir = Resolve-LitdOwnedTargetPath -RepoRoot $repoRoot -TargetDir $TargetDir
+    New-Item -ItemType Directory -Force -Path $resolvedTargetDir | Out-Null
+    Write-Host "LINT_GATE_SOURCE_OF_TRUTH target_dir=$resolvedTargetDir"
+}
 
 # #1809: 5.1-safe native-command invocation. Under Windows PowerShell 5.1 a native tool's
 # stderr line can raise a script-terminating NativeCommandError while $ErrorActionPreference
@@ -98,6 +114,11 @@ function Invoke-ClippyPass {
     if ($Features) {
         $passArgs += @("--features", ($Features -join ","))
         $label = "--features $($Features -join ',')"
+    }
+    if ($resolvedTargetDir) {
+        # Cargo accepts --target-dir anywhere in the command options; append before invocation
+        # so every clippy feature pass shares the same owned warm cache.
+        $passArgs += @("--target-dir", $resolvedTargetDir)
     }
     if ($Deny) {
         $passArgs += @("--", "-D", "warnings")

@@ -315,11 +315,18 @@ pwsh -File scripts\test-gameeditor.ps1 -Package $Package
 }
 
 function Invoke-LintStep {
+    param(
+        [string]$LintTargetDir
+    )
+
     $script = Join-Path $PSScriptRoot "lint.ps1"
     if (-not (Test-Path -LiteralPath $script -PathType Leaf)) {
         throw "PRE_PUSH_GATE_FAILED: step=lint script_not_found=$script"
     }
     $lintArgs = @("-Deny")
+    if ($LintTargetDir) {
+        $lintArgs += @("-TargetDir", $LintTargetDir)
+    }
     if ($FullTests) {
         $lintArgs += "-AllTargets"
     }
@@ -328,7 +335,7 @@ function Invoke-LintStep {
     $code = $LASTEXITCODE
     if ($code -ne 0) {
         Write-GateFailure -Step "lint" -Fix @"
-pwsh -File scripts\lint.ps1 -Deny$(if ($FullTests) { ' -AllTargets' })
+        pwsh -File scripts\lint.ps1 -Deny$(if ($LintTargetDir) { " -TargetDir $LintTargetDir" })$(if ($FullTests) { ' -AllTargets' })
 (clippy -D warnings or cargo-deny reported a violation; exit_code=$code)
 "@
         throw "PRE_PUSH_GATE_FAILED: step=lint exit_code=$code"
@@ -375,8 +382,8 @@ function Invoke-GameCliFastPath {
     }
     Invoke-TestGateStep -Package "litd-game-cli"
     $lintScript = Join-Path $PSScriptRoot "lint.ps1"
-    Write-Host "PRE_PUSH_GATE_START step=targeted-game-cli:lint command=$lintScript -Deny -GameEditorPackages litd-game-cli"
-    & $psHost -NoProfile -ExecutionPolicy Bypass -File $lintScript -Deny -GameEditorPackages litd-game-cli
+    Write-Host "PRE_PUSH_GATE_START step=targeted-game-cli:lint command=$lintScript -Deny -TargetDir $warmTarget -GameEditorPackages litd-game-cli"
+    & $psHost -NoProfile -ExecutionPolicy Bypass -File $lintScript -Deny -TargetDir $warmTarget -GameEditorPackages litd-game-cli
     if ($LASTEXITCODE -ne 0) {
         throw "PRE_PUSH_GATE_FAILED: targeted litd-game-cli lint exit_code=$LASTEXITCODE"
     }
@@ -560,7 +567,7 @@ try {
     foreach ($pkg in $testGatePackages) {
         Invoke-TestGateStep -Package $pkg
     }
-    Invoke-LintStep
+    Invoke-LintStep -LintTargetDir $warmTarget
 
     $overallStopwatch.Stop()
     Write-Host ""
