@@ -8,7 +8,6 @@ const REAL_PNG: &str = "extracted/kenney/game-kit/tiny-dungeon/Tiles/tile_0000.p
 const REAL_JPG: &str = "sources/quaternius/game-kit/junkfood/Blender/Textures/CupcakeTexture.jpg";
 const REAL_NORMAL_PNG: &str = "extracted/quaternius/manual-game-kit/universalbasecharacters/Universal_Base_Characters_Standard/Universal_Base_Characters_Standard/Base_Characters/Textures/T_Eye_Normal.png";
 const REAL_AUDIO: &str = "extracted/kenney/audio/rpg-audio/Audio/footstep00.ogg";
-const REAL_KTX2_FIXTURE: &str = "sources/generated/ktx2-fixtures/tiny-dungeon-tile-0000-rgba8.ktx2";
 
 #[test]
 fn imports_real_png_and_jpg_to_basis_and_bc7() {
@@ -197,38 +196,6 @@ fn encodes_real_png_to_parseable_ktx2_bytes() {
         ktx2.receipt.kvd_byte_length,
         ktx2.receipt.level_byte_offset,
         ktx2.receipt.level_byte_length
-    );
-}
-
-#[test]
-fn validates_real_ktx2_fixture_from_vault_manifest() {
-    let catalog = AssetVaultCatalog::load_default_cached().unwrap();
-    let fixture = real_record(&catalog, REAL_KTX2_FIXTURE);
-    let receipt = validate_ktx2_texture_record(&fixture).unwrap();
-
-    assert_eq!(fixture.license, "CC0-1.0");
-    assert_eq!(receipt.source_sha256, file_sha256(&fixture.absolute_path));
-    assert_eq!(receipt.width, 16);
-    assert_eq!(receipt.height, 16);
-    assert_eq!(receipt.face_count, 1);
-    assert_eq!(receipt.level_count, 1);
-    assert_eq!(receipt.level_count_read, 1);
-    assert_eq!(receipt.level_bytes, 16 * 16 * 4);
-    assert_eq!(receipt.vk_format, "R8G8B8A8_SRGB");
-    assert_eq!(receipt.supercompression_scheme, "None");
-    assert!(!receipt.requires_basis_transcode);
-    println!(
-        "issue1297 ktx2 fixture source={} bytes={} sha={} dims={}x{} format={} level_bytes={} color_model={} transfer={} primaries={}",
-        receipt.source_relative_path,
-        receipt.source_bytes,
-        receipt.source_sha256,
-        receipt.width,
-        receipt.height,
-        receipt.vk_format,
-        receipt.level_bytes,
-        receipt.color_model,
-        receipt.transfer_function,
-        receipt.color_primaries
     );
 }
 

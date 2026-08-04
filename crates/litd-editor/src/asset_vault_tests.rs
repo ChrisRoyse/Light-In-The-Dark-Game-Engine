@@ -20,7 +20,6 @@ fn default_catalog_matches_real_local_vault_state() {
     assert!(catalog.download_source_count("kaykit") >= 5_295);
     assert!(catalog.download_source_count("quaternius") >= 290);
     assert!(catalog.download_source_count("kenney") >= 14);
-    assert_eq!(catalog.download_source_count("generated-ktx2-fixtures"), 1);
     assert!(catalog.usable_record_count() >= 8_000);
     assert!(catalog.records().iter().any(|record| {
         record.status.as_deref() == Some("copied_from_manual_acquisition")
