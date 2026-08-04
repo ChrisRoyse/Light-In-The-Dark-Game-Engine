@@ -153,7 +153,7 @@ impl AssetVaultCatalog {
         // Semantic role floors are part of full P0 — keep them in residual so
         // progressive editor-boot does not claim full P0 (and then hard-fail
         // semantic coverage) while count floors alone are met (#1878).
-        if let Ok(index) = self.semantic_index() {
+        if let Ok(index) = self.semantic_index_cached() {
             for (role, min) in super::semantics::required_role_floors() {
                 let have = index.role_count(role);
                 if have < *min {
@@ -200,7 +200,7 @@ impl AssetVaultCatalog {
         let semantic_coverage = if issue1242_p0_status == ISSUE1242_SEMANTIC_STATUS {
             self.semantic_coverage_summary()?
         } else {
-            self.semantic_index()?.coverage_snapshot()
+            self.semantic_index_cached()?.coverage_snapshot()
         };
         Ok(AssetVaultCoverageSummary {
             record_types: self.record_type_summary_line(),

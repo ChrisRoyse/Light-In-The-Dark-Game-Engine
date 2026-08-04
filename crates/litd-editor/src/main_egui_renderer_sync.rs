@@ -13,7 +13,7 @@ use litd_engine::EngineError;
 
 use super::EguiEditorRenderer;
 use crate::main_editor_ui::{logical_surface_size_from_physical, validate_pixels_per_point};
-use crate::main_egui_scale::{drawable_size, editor_chrome_zoom_factor_with_text_scale};
+use crate::main_egui_scale::{drawable_size, editor_chrome_zoom_factor_for_window};
 
 impl EguiEditorRenderer {
     pub(super) fn render_graph_passes(&self) -> u32 {
@@ -70,8 +70,11 @@ impl EguiEditorRenderer {
         &mut self,
         size: PhysicalSize<u32>,
     ) -> Result<f32, EngineError> {
-        let chrome_zoom_factor =
-            editor_chrome_zoom_factor_with_text_scale(size, self.accessibility_text_scale)?;
+        let chrome_zoom_factor = editor_chrome_zoom_factor_for_window(
+            size,
+            self.window.scale_factor(),
+            self.accessibility_text_scale,
+        )?;
         let previous = self.egui_chrome_zoom_factor;
         if (previous - chrome_zoom_factor).abs() > f32::EPSILON {
             self.egui_ctx.set_zoom_factor(chrome_zoom_factor);

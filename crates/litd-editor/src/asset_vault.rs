@@ -35,6 +35,7 @@ pub struct AssetVaultCatalog {
     manifest_paths: Vec<PathBuf>,
     records: Vec<AssetVaultRecord>,
     download_source_counts: BTreeMap<String, usize>,
+    semantic_index_cache: Arc<OnceLock<Result<Arc<AssetVaultSemanticIndex>, String>>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -176,7 +177,21 @@ impl AssetVaultCatalog {
     // are implemented in asset_vault_p0_floors.rs (#1242 / #1878).
 
     pub fn semantic_index(&self) -> Result<AssetVaultSemanticIndex, EngineError> {
-        AssetVaultSemanticIndex::from_records(&self.records)
+        Ok((*self.semantic_index_cached()?).clone())
+    }
+
+    pub(super) fn semantic_index_cached(
+        &self,
+    ) -> Result<Arc<AssetVaultSemanticIndex>, EngineError> {
+        let result = self.semantic_index_cache.get_or_init(|| {
+            AssetVaultSemanticIndex::from_records(&self.records)
+                .map(Arc::new)
+                .map_err(|error| error.to_string())
+        });
+        match result {
+            Ok(index) => Ok(index.clone()),
+            Err(reason) => asset_vault_error("semantic.index", reason.clone()),
+        }
     }
 
     pub fn semantic_coverage_summary(&self) -> Result<AssetVaultSemanticCoverage, EngineError> {
@@ -291,6 +306,7 @@ impl AssetVaultCatalog {
             manifest_paths,
             records,
             download_source_counts,
+            semantic_index_cache: Arc::new(OnceLock::new()),
         })
     }
 }
