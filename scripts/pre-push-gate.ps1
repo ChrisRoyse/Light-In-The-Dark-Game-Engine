@@ -746,8 +746,9 @@ try {
             @($changedDirectPackages | Where-Object {
                 $_ -notin @("litd-editor-routine-golden", "litd-engine-routine-golden")
             }).Count -eq 0 -and
+            $lintPackages.Count -eq 0 -and
             @($changeSet.Paths | Where-Object {
-                $_ -notmatch '^crates/litd-(editor|engine)-routine-golden/'
+                $_ -match '^(Calyx/|Cargo\.toml$|Cargo\.lock$)'
             }).Count -eq 0
         Write-Host "PRE_PUSH_GATE_ENGINE_GOLDEN_SELECTION run=$runEngineGolden changed_scope=$($changedPackageScope -join ',')"
         Write-Host "PRE_PUSH_GATE_EDITOR_GOLDEN_SELECTION run=$runEditorGolden changed_scope=$($changedPackageScope -join ',')"
