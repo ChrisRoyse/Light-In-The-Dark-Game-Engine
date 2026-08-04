@@ -90,8 +90,8 @@ fn editor_chrome_zoom_factor_from_logical_dimensions(
         return Err(EngineError::UiRenderInvalidConfig {
             field: "editor.chrome_zoom".to_string(),
             reason: format!(
-                "computed non-finite chrome zoom from surface {}x{}",
-                size.width, size.height
+                "computed non-finite chrome zoom from logical dimensions {}x{}",
+                logical_width, logical_height
             ),
         });
     }
