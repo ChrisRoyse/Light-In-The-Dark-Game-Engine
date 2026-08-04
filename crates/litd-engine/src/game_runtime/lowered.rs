@@ -236,6 +236,21 @@ pub fn validate_ruleset(ruleset: &LoweredEconomyRuleset) -> Result<(), EngineErr
             return Err(econ_error("upkeep.range", "food_max must be >= food_min"));
         }
     }
+    for unit in &ruleset.units {
+        if unit
+            .build_time_secs
+            .checked_mul(ruleset.tick_rate)
+            .is_none()
+        {
+            return Err(econ_error(
+                "unit.build_time_secs",
+                format!(
+                    "unit {} build time {} overflows at tick rate {}",
+                    unit.unit_id, unit.build_time_secs, ruleset.tick_rate
+                ),
+            ));
+        }
+    }
     for node in &ruleset.nodes {
         if ruleset.resource_index(&node.resource_key).is_none() {
             return Err(econ_error(
@@ -248,6 +263,19 @@ pub fn validate_ruleset(ruleset: &LoweredEconomyRuleset) -> Result<(), EngineErr
         }
     }
     for structure in &ruleset.structures {
+        if structure
+            .build_time_secs
+            .checked_mul(ruleset.tick_rate)
+            .is_none()
+        {
+            return Err(econ_error(
+                "structure.build_time_secs",
+                format!(
+                    "structure {} build time {} overflows at tick rate {}",
+                    structure.struct_id, structure.build_time_secs, ruleset.tick_rate
+                ),
+            ));
+        }
         if structure.footprint_w == 0 || structure.footprint_h == 0 {
             return Err(econ_error(
                 "structure.footprint",

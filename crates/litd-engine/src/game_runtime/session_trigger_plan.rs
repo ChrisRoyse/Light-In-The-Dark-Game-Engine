@@ -210,6 +210,12 @@ impl MatchRuntimeSession {
                     amount: *amount,
                 });
             }
+            TriggerAction::SpendResource { key, amount } => {
+                plan.push(SessionOrder::SpendResource {
+                    key: key.clone(),
+                    amount: *amount,
+                });
+            }
             TriggerAction::PlaceStructure {
                 structure,
                 cell_x,
@@ -228,6 +234,12 @@ impl MatchRuntimeSession {
             }
             TriggerAction::AddWorker { worker_id, node_id } => {
                 plan.push(SessionOrder::AddWorker {
+                    worker_id: *worker_id,
+                    node_id: node_id.clone(),
+                });
+            }
+            TriggerAction::AssignWorker { worker_id, node_id } => {
+                plan.push(SessionOrder::AssignWorker {
                     worker_id: *worker_id,
                     node_id: node_id.clone(),
                 });

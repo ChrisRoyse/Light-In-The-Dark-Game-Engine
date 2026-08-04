@@ -4,6 +4,8 @@
 //! production. All movement/progress is integer-tick based -- no wall clock -- so replay is
 //! exact.
 
+use std::collections::BTreeMap;
+
 use crate::{
     EngineError,
     math::{Fixed, FixedVec3},
@@ -17,6 +19,37 @@ use super::super::structures::RallyPoint;
 use super::EconomyWorld;
 
 impl EconomyWorld {
+    pub(super) fn preflight_tick_workers(&self) -> Result<(), EngineError> {
+        let tier = upkeep_tier_for(&self.ruleset.upkeep_tiers, self.accounts.used_food());
+        let mut credits_by_resource = BTreeMap::<String, u64>::new();
+        for worker in &self.workers {
+            if worker.phase != WorkerPhase::Deposit || worker.deposit_cooldown > 1 {
+                continue;
+            }
+            let credited = match tier {
+                Some(tier) => apply_upkeep_multiplier(worker.carried, tier)?,
+                None => worker.carried,
+            };
+            let total = credits_by_resource
+                .entry(worker.resource_key.clone())
+                .or_default();
+            *total = total.checked_add(credited).ok_or_else(|| {
+                super::econ_error(
+                    "grant.overflow",
+                    format!(
+                        "same-tick deposits would overflow {} credit",
+                        worker.resource_key
+                    ),
+                )
+            })?;
+        }
+        for (resource_key, credited) in credits_by_resource {
+            self.accounts
+                .checked_grant_balance(&resource_key, credited)?;
+        }
+        Ok(())
+    }
+
     pub(super) fn tick_workers(&mut self) -> Result<u32, EngineError> {
         let cells_per_sec = self.ruleset.worker_cells_per_sec;
         let tick_rate = self.ruleset.tick_rate;
@@ -97,7 +130,7 @@ impl EconomyWorld {
         // Upkeep multiplier applies to income at deposit time (food-tier scaled, #837).
         let tier = upkeep_tier_for(&self.ruleset.upkeep_tiers, self.accounts.used_food());
         let credited = match tier {
-            Some(tier) => apply_upkeep_multiplier(amount, tier),
+            Some(tier) => apply_upkeep_multiplier(amount, tier)?,
             None => amount,
         };
         self.accounts.grant(&resource_key, credited)?;
@@ -127,20 +160,71 @@ impl EconomyWorld {
         Ok(())
     }
 
-    pub(super) fn tick_builds(&mut self) -> u32 {
+    pub(super) fn preflight_tick_builds(&self) -> Result<u32, EngineError> {
+        let mut supply_cap_after = u128::from(self.accounts.supply_cap());
+        for structure in &self.structures {
+            if !structure.complete
+                && structure.build_ticks_remaining <= 1
+                && !structure.supply_applied
+            {
+                supply_cap_after = supply_cap_after
+                    .checked_add(u128::from(structure.food_provided))
+                    .ok_or_else(|| {
+                        super::econ_error(
+                            "supply_cap.overflow",
+                            "completed structure supply exceeds the supported cap",
+                        )
+                    })?;
+            }
+        }
+        u32::try_from(supply_cap_after).map_err(|_| {
+            super::econ_error(
+                "supply_cap.overflow",
+                format!(
+                    "completed structure supply would raise cap {} above {}",
+                    supply_cap_after,
+                    u32::MAX
+                ),
+            )
+        })
+    }
+
+    pub(super) fn tick_builds(&mut self, supply_cap_after: u32) -> u32 {
         let mut completed = 0_u32;
-        let mut supply_to_add = 0_u32;
         for structure in &mut self.structures {
             if structure.tick_build() {
                 completed += 1;
                 if !structure.supply_applied {
-                    supply_to_add += structure.food_provided;
                     structure.supply_applied = true;
                 }
             }
         }
-        self.accounts.add_supply_cap(supply_to_add);
+        self.accounts.commit_checked_supply_cap(supply_cap_after);
         completed
+    }
+
+    pub(super) fn preflight_tick_production(&self) -> Result<(), EngineError> {
+        let completions_due = self
+            .structures
+            .iter()
+            .filter(|structure| {
+                structure.complete
+                    && structure
+                        .queue
+                        .front()
+                        .is_some_and(|item| item.ticks_remaining <= 1)
+            })
+            .count();
+        let capacity = self.sim.capacity();
+        let body_count_after = self
+            .sim
+            .body_count()
+            .checked_add(completions_due)
+            .ok_or(EngineError::SimCapacityExceeded { capacity })?;
+        if body_count_after > capacity {
+            return Err(EngineError::SimCapacityExceeded { capacity });
+        }
+        Ok(())
     }
 
     pub(super) fn tick_production(&mut self) -> Result<u32, EngineError> {

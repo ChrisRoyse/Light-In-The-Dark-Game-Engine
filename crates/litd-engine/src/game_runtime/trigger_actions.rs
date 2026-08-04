@@ -61,6 +61,8 @@ pub enum TriggerAction {
     /// Grant an authored resource reward (#837). The resource key is checked against
     /// the package economy dataset before play.
     GrantResource { key: String, amount: u64 },
+    /// Spend an authored resource amount through the deterministic economy.
+    SpendResource { key: String, amount: u64 },
     /// Place an authored structure type; the runtime allocates its deterministic instance id.
     PlaceStructure {
         structure: String,
@@ -71,6 +73,8 @@ pub enum TriggerAction {
     CancelStructure { instance_id: u32 },
     /// Spawn a harvesting worker with an authored deterministic id.
     AddWorker { worker_id: u32, node_id: String },
+    /// Reassign an authored worker to another authored resource node.
+    AssignWorker { worker_id: u32, node_id: String },
     /// Set a deterministic placed-structure instance's rally target.
     SetRally { instance_id: u32, rally: RallyPoint },
     /// Queue a lowered economy unit on a deterministic structure instance.
@@ -364,9 +368,11 @@ pub(super) fn validate_action_against_blueprint(
         TriggerAction::SetVariable { .. }
         | TriggerAction::FireTrigger { .. }
         | TriggerAction::GrantResource { .. }
+        | TriggerAction::SpendResource { .. }
         | TriggerAction::PlaceStructure { .. }
         | TriggerAction::CancelStructure { .. }
         | TriggerAction::AddWorker { .. }
+        | TriggerAction::AssignWorker { .. }
         | TriggerAction::SetRally { .. }
         | TriggerAction::TrainUnit { .. }
         | TriggerAction::CreateQuest { .. }

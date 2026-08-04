@@ -105,26 +105,63 @@ impl PlayerAccounts {
     }
 
     /// Raise the supply cap when a structure/unit that provides food is completed.
-    pub fn add_supply_cap(&mut self, provided: u32) {
-        self.supply_cap = self.supply_cap.saturating_add(provided);
+    pub fn add_supply_cap(&mut self, provided: u32) -> Result<u32, EngineError> {
+        let next = self.checked_supply_cap_grant(provided)?;
+        self.commit_checked_supply_cap(next);
+        Ok(self.supply_cap)
+    }
+
+    pub fn checked_supply_cap_grant(&self, provided: u32) -> Result<u32, EngineError> {
+        self.supply_cap.checked_add(provided).ok_or_else(|| {
+            econ_error(
+                "supply_cap.overflow",
+                format!(
+                    "granting {provided} supply would overflow cap {}",
+                    self.supply_cap
+                ),
+            )
+        })
+    }
+
+    pub(super) fn commit_checked_supply_cap(&mut self, supply_cap: u32) {
+        self.supply_cap = supply_cap;
     }
 
     /// Reserve food for a trained/queued unit. Fails loud at the supply cap so training blocks
     /// observably rather than overflowing the cap (the FSV supply-block edge case).
     pub fn reserve_food(&mut self, food: u32) -> Result<u32, EngineError> {
-        let next = self.used_food.saturating_add(food);
+        let next = self.checked_food_reservation(food)?;
+        self.commit_checked_food_reservation(next);
+        Ok(self.used_food)
+    }
+
+    /// Preflight a food reservation without mutation so a multi-leg training
+    /// transaction can validate supply before debiting either resource.
+    pub fn checked_food_reservation(&self, food: u32) -> Result<u32, EngineError> {
+        let next = self.used_food.checked_add(food).ok_or_else(|| {
+            econ_error(
+                "supply.overflow",
+                format!(
+                    "reserving {food} food would overflow used food {}",
+                    self.used_food
+                ),
+            )
+        })?;
         if next > self.supply_cap {
             return Err(econ_error(
                 "supply.blocked",
                 format!("food {next} exceeds supply cap {}", self.supply_cap),
             ));
         }
-        self.used_food = next;
-        Ok(self.used_food)
+        Ok(next)
+    }
+
+    pub(super) fn commit_checked_food_reservation(&mut self, used_food: u32) {
+        self.used_food = used_food;
     }
 
     pub fn would_exceed_supply(&self, food: u32) -> bool {
-        self.used_food.saturating_add(food) > self.supply_cap
+        self.checked_food_reservation(food).is_err()
     }
 
     /// Fold accounts into the deterministic state hash (BTreeMap order is stable).
@@ -156,7 +193,37 @@ pub fn upkeep_tier_for(tiers: &[LoweredUpkeepTier], food: u32) -> Option<&Lowere
 
 /// Apply an upkeep tier's income multiplier (numerator/denominator) to a raw income amount.
 /// Integer math only -- floor division keeps sim state float-free (#85).
-pub fn apply_upkeep_multiplier(raw_income: u64, tier: &LoweredUpkeepTier) -> u64 {
-    raw_income.saturating_mul(u64::from(tier.income_numerator))
-        / u64::from(tier.income_denominator.max(1))
+pub fn apply_upkeep_multiplier(
+    raw_income: u64,
+    tier: &LoweredUpkeepTier,
+) -> Result<u64, EngineError> {
+    if tier.income_denominator == 0 {
+        return Err(econ_error(
+            "upkeep.denominator",
+            format!("tier {} has a zero income denominator", tier.name),
+        ));
+    }
+    let scaled = u128::from(raw_income)
+        .checked_mul(u128::from(tier.income_numerator))
+        .ok_or_else(|| {
+            econ_error(
+                "upkeep.overflow",
+                format!(
+                    "income {raw_income} times numerator {} exceeds exact arithmetic range",
+                    tier.income_numerator
+                ),
+            )
+        })?;
+    let credited = scaled / u128::from(tier.income_denominator);
+    u64::try_from(credited).map_err(|_| {
+        econ_error(
+            "upkeep.overflow",
+            format!(
+                "income {raw_income} at ratio {}/{} exceeds {}",
+                tier.income_numerator,
+                tier.income_denominator,
+                u64::MAX
+            ),
+        )
+    })
 }

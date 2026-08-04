@@ -73,6 +73,21 @@ impl EffectLoweringError {
     }
 }
 
+/// Runtime allocation/deadline failure for an already-lowered effect spawn.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("effect runtime field {field} is invalid [{code}]: {reason}")]
+pub struct EffectRuntimeError {
+    pub code: &'static str,
+    pub field: String,
+    pub reason: String,
+}
+
+impl EffectRuntimeError {
+    pub fn code(&self) -> &'static str {
+        self.code
+    }
+}
+
 /// The packaged set of valid effect art refs (fingerprinted upstream). Stored
 /// sorted+unique so membership is order-independent.
 #[derive(Debug, Clone, Default)]
@@ -152,7 +167,13 @@ impl EffectInstance {
 
     fn expired_at(&self, current_tick: u64) -> bool {
         match self.lifetime_ticks {
-            Some(lifetime) => current_tick >= self.spawn_tick.saturating_add(lifetime),
+            Some(lifetime) => {
+                let deadline = self
+                    .spawn_tick
+                    .checked_add(lifetime)
+                    .expect("effect spawn preflights its lifetime deadline");
+                current_tick >= deadline
+            }
             None => false,
         }
     }
@@ -162,7 +183,7 @@ impl EffectInstance {
 #[derive(Debug, Clone, Default)]
 pub struct EffectRuntime {
     instances: Vec<EffectInstance>,
-    next_id: u32,
+    next_id: u64,
 }
 
 impl EffectRuntime {
@@ -171,9 +192,32 @@ impl EffectRuntime {
     }
 
     /// Spawn a validated effect at `current_tick`; returns its instance id.
-    pub fn spawn(&mut self, lowered: &LoweredEffectSpawn, current_tick: u64) -> u32 {
-        let id = self.next_id;
-        self.next_id = self.next_id.wrapping_add(1);
+    pub fn spawn(
+        &mut self,
+        lowered: &LoweredEffectSpawn,
+        current_tick: u64,
+    ) -> Result<u32, EffectRuntimeError> {
+        if let Some(lifetime) = lowered.spawn.lifetime_ticks {
+            current_tick
+                .checked_add(lifetime)
+                .ok_or_else(|| EffectRuntimeError {
+                    code: "EFFECT_DEADLINE_OVERFLOW",
+                    field: "lifetime_ticks".to_string(),
+                    reason: format!(
+                        "spawn tick {current_tick} plus lifetime {lifetime} exceeds {}",
+                        u64::MAX
+                    ),
+                })?;
+        }
+        let id = u32::try_from(self.next_id).map_err(|_| EffectRuntimeError {
+            code: "EFFECT_ID_EXHAUSTED",
+            field: "id".to_string(),
+            reason: "effect instance id space is exhausted".to_string(),
+        })?;
+        let next_id = self
+            .next_id
+            .checked_add(1)
+            .expect("u32 effect id space fits in the u64 allocator");
         self.instances.push(EffectInstance {
             id,
             effect_ref: lowered.spawn.effect_ref.clone(),
@@ -182,7 +226,8 @@ impl EffectRuntime {
             lifetime_ticks: lowered.spawn.lifetime_ticks,
             destroy_on_owner_death: lowered.spawn.destroy_on_owner_death,
         });
-        id
+        self.next_id = next_id;
+        Ok(id)
     }
 
     /// Advance one tick: destroy effects whose lifetime elapsed and effects whose
@@ -224,5 +269,10 @@ impl EffectRuntime {
 
     pub fn instances(&self) -> &[EffectInstance] {
         &self.instances
+    }
+
+    #[cfg(test)]
+    pub(super) fn set_next_id_for_test(&mut self, next_id: u64) {
+        self.next_id = next_id;
     }
 }

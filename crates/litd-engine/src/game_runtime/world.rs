@@ -23,6 +23,10 @@ use super::structures::{ProductionItem, RallyPoint, Structure, validate_footprin
 #[path = "world_tick.rs"]
 mod world_tick;
 
+#[cfg(test)]
+#[path = "world_test_support.rs"]
+mod world_test_support;
+
 /// Body capacity for trained units in the economy world's sim.
 pub const ECONOMY_MAX_UNITS: usize = 256;
 
@@ -112,6 +116,10 @@ impl EconomyWorld {
         self.workers.len()
     }
 
+    pub fn worker(&self, worker_id: u32) -> Option<&Worker> {
+        self.workers.iter().find(|worker| worker.id == worker_id)
+    }
+
     pub fn node_remaining(&self, node_id: &str) -> u64 {
         self.node_remaining.get(node_id).copied().unwrap_or(0)
     }
@@ -135,8 +143,8 @@ impl EconomyWorld {
     }
 
     /// Grant supply cap directly (trigger API, #837).
-    pub fn grant_supply_cap(&mut self, provided: u32) {
-        self.accounts.add_supply_cap(provided);
+    pub fn grant_supply_cap(&mut self, provided: u32) -> Result<u32, EngineError> {
+        self.accounts.add_supply_cap(provided)
     }
 
     /// Spawn a worker at the depot and route it to its assigned node.
@@ -174,6 +182,12 @@ impl EconomyWorld {
 
     /// Directly spend resources (trigger API, #837).
     pub fn spend(&mut self, key: &str, amount: u64) -> Result<u64, EngineError> {
+        if amount == 0 {
+            return Err(econ_error(
+                "spend.amount",
+                "spend amount must be greater than zero",
+            ));
+        }
         self.accounts.spend(key, amount)
     }
 
@@ -190,6 +204,9 @@ impl EconomyWorld {
             .structure(struct_id)
             .ok_or_else(|| econ_error("place.struct", format!("unknown structure {struct_id}")))?
             .clone();
+        let build_ticks = self
+            .secs_to_ticks("structure.build_time_secs", struct_id, def.build_time_secs)?
+            .max(1);
         let origin = NavCellCoord::new(origin_x, origin_z);
         validate_footprint(
             &self.navmesh,
@@ -198,10 +215,27 @@ impl EconomyWorld {
             def.footprint_h,
             self.build_origin,
         )?;
-        // Charge cost up front (refunded on cancel). Gold/lumber are the canonical pair.
-        self.accounts.spend("gold", u64::from(def.gold_cost))?;
-        self.accounts.spend("lumber", u64::from(def.lumber_cost))?;
-        let build_ticks = self.secs_to_ticks(def.build_time_secs).max(1);
+        // Preflight the complete transaction before mutating either balance.
+        for (key, amount) in [
+            ("gold", u64::from(def.gold_cost)),
+            ("lumber", u64::from(def.lumber_cost)),
+        ] {
+            if amount > 0 && !self.accounts.can_afford(key, amount) {
+                return Err(econ_error(
+                    "spend.insufficient",
+                    format!(
+                        "cannot spend {amount} {key}; have {}",
+                        self.accounts.balance(key)
+                    ),
+                ));
+            }
+        }
+        if def.gold_cost > 0 {
+            self.accounts.spend("gold", u64::from(def.gold_cost))?;
+        }
+        if def.lumber_cost > 0 {
+            self.accounts.spend("lumber", u64::from(def.lumber_cost))?;
+        }
         let instance_id = self.next_instance_id;
         self.next_instance_id += 1;
         self.structures.push(Structure {
@@ -311,16 +345,10 @@ impl EconomyWorld {
                 format!("structure {instance_id} cannot train {unit_id}"),
             ));
         }
-        if self.accounts.would_exceed_supply(unit.food_cost) {
-            return Err(econ_error(
-                "train.supply",
-                format!(
-                    "food {} would exceed supply cap {}",
-                    unit.food_cost,
-                    self.accounts.supply_cap()
-                ),
-            ));
-        }
+        let ticks = self
+            .secs_to_ticks("unit.build_time_secs", unit_id, unit.build_time_secs)?
+            .max(1);
+        let used_food_after = self.accounts.checked_food_reservation(unit.food_cost)?;
         // Validate the complete transaction before mutating either balance. Without
         // this preflight, sufficient gold + insufficient lumber spent gold before
         // failing the queue operation.
@@ -344,8 +372,8 @@ impl EconomyWorld {
         if unit.lumber_cost > 0 {
             self.accounts.spend("lumber", u64::from(unit.lumber_cost))?;
         }
-        self.accounts.reserve_food(unit.food_cost)?;
-        let ticks = self.secs_to_ticks(unit.build_time_secs).max(1);
+        self.accounts
+            .commit_checked_food_reservation(used_food_after);
         let structure = self
             .structures
             .iter_mut()
@@ -390,12 +418,15 @@ impl EconomyWorld {
 
     /// Advance every system by one deterministic tick: workers, builds, production, income.
     pub fn tick(&mut self) -> Result<TickReport, EngineError> {
+        self.preflight_tick_workers()?;
+        self.preflight_tick_production()?;
+        let supply_cap_after = self.preflight_tick_builds()?;
         self.tick = self
             .tick
             .checked_add(1)
             .ok_or(EngineError::SimTickOverflow)?;
         let deposits_applied = self.tick_workers()?;
-        let builds_completed = self.tick_builds();
+        let builds_completed = self.tick_builds(supply_cap_after);
         let units_trained = self.tick_production()?;
         self.sim.step()?;
         Ok(TickReport {
@@ -423,8 +454,16 @@ impl EconomyWorld {
             .collect())
     }
 
-    fn secs_to_ticks(&self, secs: u32) -> u32 {
-        secs.saturating_mul(self.ruleset.tick_rate)
+    fn secs_to_ticks(&self, field: &str, id: &str, secs: u32) -> Result<u32, EngineError> {
+        secs.checked_mul(self.ruleset.tick_rate).ok_or_else(|| {
+            econ_error(
+                field,
+                format!(
+                    "{id} build time {secs} overflows at tick rate {}",
+                    self.ruleset.tick_rate
+                ),
+            )
+        })
     }
 
     /// Deterministic hash of the entire economy + sim state. Identical order streams reproduce

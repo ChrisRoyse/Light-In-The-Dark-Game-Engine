@@ -22,6 +22,8 @@ use super::MatchRuntimeSession;
 pub enum SessionOrder {
     /// Spawn a harvesting worker on a resource node (#1785).
     AddWorker { worker_id: u32, node_id: String },
+    /// Reassign an existing worker to an authored resource node.
+    AssignWorker { worker_id: u32, node_id: String },
     /// Place a structure at a grid cell; the deterministic instance id is `n`th placed.
     PlaceStructure { struct_id: String, x: i32, z: i32 },
     /// Cancel an incomplete deterministic structure instance and refund its costs.
@@ -32,6 +34,8 @@ pub enum SessionOrder {
     TrainUnit { instance_id: u32, unit_id: String },
     /// Directly grant a resource balance (trigger API, #837).
     GrantResource { key: String, amount: u64 },
+    /// Spend an exact resource amount, failing atomically when funds are insufficient.
+    SpendResource { key: String, amount: u64 },
     /// Change an alliance (#836). `ally=true` -> `Ally`, else `Enemy`. Shared-vision flips
     /// what the fog system reveals across the pair on the next recompute.
     SetAlliance {
@@ -195,11 +199,13 @@ pub struct SessionStepReport {
 }
 
 impl MatchRuntimeSession {
-    /// Apply one order: dispatch it to the owning subsystem, then record it in the replay
-    /// log. A rejected order fails loud (typed) and mutates nothing it had not already
-    /// committed in the subsystem call.
+    /// Apply one order transactionally, then record it in the replay log. A rejected
+    /// dispatch is reconstructed from the committed log before its error is returned.
     pub fn apply(&mut self, order: SessionOrder) -> Result<SessionStepReport, GameRuntimeError> {
-        self.dispatch(&order)?;
+        let expected_hash = self.combined_state_hash();
+        if let Err(error) = self.dispatch_nontransactional(&order) {
+            return Err(self.rollback_dispatch_failure(error, expected_hash));
+        }
         self.order_log.push(order);
         Ok(self.step_report())
     }
@@ -213,10 +219,16 @@ impl MatchRuntimeSession {
         }
     }
 
-    pub(super) fn dispatch(&mut self, order: &SessionOrder) -> Result<(), GameRuntimeError> {
+    pub(super) fn dispatch_nontransactional(
+        &mut self,
+        order: &SessionOrder,
+    ) -> Result<(), GameRuntimeError> {
         match order {
             SessionOrder::AddWorker { worker_id, node_id } => {
                 self.economy.add_worker(*worker_id, node_id)?;
+            }
+            SessionOrder::AssignWorker { worker_id, node_id } => {
+                self.economy.reassign_worker(*worker_id, node_id)?;
             }
             SessionOrder::PlaceStructure { struct_id, x, z } => {
                 self.economy.place_structure(struct_id, *x, *z)?;
@@ -235,6 +247,9 @@ impl MatchRuntimeSession {
             }
             SessionOrder::GrantResource { key, amount } => {
                 self.economy.grant(key, *amount)?;
+            }
+            SessionOrder::SpendResource { key, amount } => {
+                self.economy.spend(key, *amount)?;
             }
             SessionOrder::SetAlliance {
                 from,

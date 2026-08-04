@@ -28,6 +28,8 @@ use litd_engine::{
 };
 use serde_json::json;
 
+mod economy_golden;
+
 fn run_issue805_golden() -> Result<String, Box<dyn Error>> {
     let share_id = "issue805-golden";
     let endpoint = RuntimePackageEndpoint {
@@ -414,9 +416,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let trigger_graph_fingerprint = run_trigger_graph_golden()?;
     let trigger_runtime_hash = run_trigger_runtime_golden()?;
     let campaign_golden_hash = run_campaign_golden()?;
+    let economy_golden_hash = economy_golden::run()?;
 
     println!(
-        "ENGINE_GOLDEN_PASS replay_ticks=3 state_hash={first_hash:#x} issue805_package_sha256={issue805_sha256} trigger_graph_fingerprint={trigger_graph_fingerprint} trigger_runtime_hash={trigger_runtime_hash:#x} campaign_golden_hash={campaign_golden_hash:#x} shadow_atlas_size={} viewport_scale={} ",
+        "ENGINE_GOLDEN_PASS replay_ticks=3 state_hash={first_hash:#x} issue805_package_sha256={issue805_sha256} trigger_graph_fingerprint={trigger_graph_fingerprint} trigger_runtime_hash={trigger_runtime_hash:#x} campaign_golden_hash={campaign_golden_hash:#x} economy_golden_hash={economy_golden_hash:#x} shadow_atlas_size={} viewport_scale={} ",
         settings.shadow_atlas_size, settings.viewport_resolution_scale_percent
     );
     Ok(())

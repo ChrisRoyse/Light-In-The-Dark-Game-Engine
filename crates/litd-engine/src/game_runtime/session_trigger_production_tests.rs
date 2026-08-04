@@ -1,5 +1,6 @@
 //! #804 trigger-authored worker, rally, and training lifecycle over the real economy.
 
+use crate::EngineError;
 use crate::game_runtime::datasets::RuntimeDatasetsManifest;
 use crate::game_runtime::lowered::{
     EconomyRulesetAuthor, LoweredResourceKind, LoweredResourceNode, LoweredStructureType,
@@ -9,7 +10,7 @@ use crate::game_runtime::structures::RallyPoint;
 use crate::game_runtime::trigger_graph::{
     LoweredTriggerGraph, TriggerAction, TriggerEvent, lower_trigger_graph,
 };
-use crate::game_runtime::{MatchRuntimeSession, SessionOrder};
+use crate::game_runtime::{ECONOMY_MAX_UNITS, GameRuntimeError, MatchRuntimeSession, SessionOrder};
 
 use super::super::session_order_test_support::manifest_with;
 use super::session_trigger_tests::on_trigger;
@@ -17,7 +18,7 @@ use super::session_trigger_tests::on_trigger;
 const WORKER: u32 = 42;
 const NODE: &str = "gold_mine";
 pub(super) const BARRACKS: &str = "barracks";
-const SOLDIER: &str = "soldier";
+pub(super) const SOLDIER: &str = "soldier";
 
 fn production_economy(gold: u64, lumber: u64) -> crate::game_runtime::LoweredEconomyRuleset {
     EconomyRulesetAuthor::new(4, 1, 1)
@@ -86,6 +87,51 @@ pub(super) fn production_manifest_without_triggers(
 ) -> RuntimeDatasetsManifest {
     let mut manifest = manifest_with(None);
     manifest.economy = production_economy(gold, lumber);
+    manifest.datasets_fingerprint = manifest.compute_fingerprint();
+    manifest
+}
+
+pub(super) fn capacity_manifest(food_provided: u32, food_cost: u32) -> RuntimeDatasetsManifest {
+    let economy = EconomyRulesetAuthor::new(4, 1, 1)
+        .resource(LoweredResourceKind {
+            key: "gold".to_string(),
+            display_name: "Gold".to_string(),
+            starting_balance: 1_000,
+        })
+        .resource(LoweredResourceKind {
+            key: "lumber".to_string(),
+            display_name: "Lumber".to_string(),
+            starting_balance: 1_000,
+        })
+        .upkeep_tier(LoweredUpkeepTier {
+            name: "standard".to_string(),
+            food_min: 0,
+            food_max: food_provided,
+            income_numerator: 1,
+            income_denominator: 1,
+        })
+        .unit(LoweredUnitEconomy {
+            unit_id: SOLDIER.to_string(),
+            gold_cost: 1,
+            lumber_cost: 1,
+            food_cost,
+            build_time_secs: 1,
+            food_provided: 0,
+        })
+        .structure(LoweredStructureType {
+            struct_id: BARRACKS.to_string(),
+            gold_cost: 2,
+            lumber_cost: 2,
+            build_time_secs: 1,
+            footprint_w: 2,
+            footprint_h: 2,
+            food_provided,
+            trains: vec![SOLDIER.to_string()],
+        })
+        .lower()
+        .expect("lower capacity economy");
+    let mut manifest = manifest_with(None);
+    manifest.economy = economy;
     manifest.datasets_fingerprint = manifest.compute_fingerprint();
     manifest
 }
@@ -328,4 +374,82 @@ fn issue804_structure_lifecycle_rejections_are_transactional() {
         assert_eq!(session.combined_state_hash(), placed_hash);
         assert_eq!(session.order_log().len(), placed_log);
     }
+}
+
+#[test]
+fn issue804_production_capacity_rejection_preserves_paid_reserved_job_and_session() {
+    let manifest = capacity_manifest(ECONOMY_MAX_UNITS as u32 + 1, 1);
+    let mut session = MatchRuntimeSession::from_manifest(&manifest).expect("session");
+    session
+        .apply(SessionOrder::PlaceStructure {
+            struct_id: BARRACKS.to_string(),
+            x: 2,
+            z: 2,
+        })
+        .expect("place barracks");
+    for _ in 0..4 {
+        session
+            .apply(SessionOrder::Tick)
+            .expect("complete barracks");
+    }
+    for _ in 0..=ECONOMY_MAX_UNITS {
+        session
+            .apply(SessionOrder::TrainUnit {
+                instance_id: 0,
+                unit_id: SOLDIER.to_string(),
+            })
+            .expect("queue paid reserved unit");
+    }
+    for _ in 0..ECONOMY_MAX_UNITS * 4 + 3 {
+        session
+            .apply(SessionOrder::Tick)
+            .expect("fill production sim");
+    }
+
+    assert_eq!(session.economy().unit_body_count(), ECONOMY_MAX_UNITS);
+    assert_eq!(session.economy().accounts().balance("gold"), 741);
+    assert_eq!(session.economy().accounts().balance("lumber"), 741);
+    assert_eq!(session.economy().accounts().used_food(), 257);
+    assert_eq!(session.economy().accounts().supply_cap(), 257);
+    let before_queue = session
+        .economy()
+        .structure(0)
+        .expect("barracks")
+        .queue
+        .clone();
+    assert_eq!(before_queue.len(), 1);
+    assert_eq!(before_queue[0].ticks_remaining, 1);
+    let before_gold = session.economy().accounts().balance("gold");
+    let before_lumber = session.economy().accounts().balance("lumber");
+    let before_food = session.economy().accounts().used_food();
+    let before_cap = session.economy().accounts().supply_cap();
+    let before_economy_tick = session.economy().tick_count();
+    let before_applied_tick = session.applied_tick();
+    let before_hash = session.combined_state_hash();
+    let before_orders = session.order_log().len();
+
+    let error = session
+        .apply(SessionOrder::Tick)
+        .expect_err("capacity must reject before popping the completed job");
+    assert!(matches!(
+        error,
+        GameRuntimeError::Sim(EngineError::SimCapacityExceeded { capacity })
+            if capacity == ECONOMY_MAX_UNITS
+    ));
+    assert_eq!(session.economy().unit_body_count(), ECONOMY_MAX_UNITS);
+    assert_eq!(
+        session.economy().structure(0).expect("barracks").queue,
+        before_queue
+    );
+    assert_eq!(session.economy().accounts().balance("gold"), before_gold);
+    assert_eq!(
+        session.economy().accounts().balance("lumber"),
+        before_lumber
+    );
+    assert_eq!(session.economy().accounts().used_food(), before_food);
+    assert_eq!(session.economy().accounts().supply_cap(), before_cap);
+    assert_eq!(session.economy().tick_count(), before_economy_tick);
+    assert_eq!(session.applied_tick(), before_applied_tick);
+    assert_eq!(session.combined_state_hash(), before_hash);
+    assert_eq!(session.order_log().len(), before_orders);
 }

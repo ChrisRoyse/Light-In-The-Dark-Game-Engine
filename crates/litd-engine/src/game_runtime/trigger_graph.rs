@@ -21,11 +21,14 @@ use serde::{Deserialize, Serialize};
 use crate::EngineError;
 
 use super::blueprint::MatchBlueprint;
-use super::lowered::LoweredEconomyRuleset;
+
+#[path = "trigger_graph_economy.rs"]
+mod trigger_graph_economy;
+pub use trigger_graph_economy::validate_trigger_graph_against_economy;
 
 pub const LITD_TRIGGER_GRAPH_SCHEMA: &str = "litd.game.trigger_graph.v1";
 
-fn graph_error<T>(field: &str, reason: impl Into<String>) -> Result<T, EngineError> {
+pub(super) fn graph_error<T>(field: &str, reason: impl Into<String>) -> Result<T, EngineError> {
     Err(EngineError::GamePackageInvalidConfig {
         field: format!("litd_game.package.trigger_graph.{field}"),
         reason: reason.into(),
@@ -398,79 +401,6 @@ pub fn validate_trigger_graph_against_blueprint(
         }
         for action in &trigger.actions {
             validate_action_against_blueprint(id, action, blueprint)?;
-        }
-    }
-    Ok(())
-}
-
-/// Cross-check resource-bearing actions against the package economy dataset.
-/// This runs before play so an authored reward can never wait until its event
-/// fires to reveal a misspelled or removed resource key.
-pub fn validate_trigger_graph_against_economy(
-    graph: &LoweredTriggerGraph,
-    economy: &LoweredEconomyRuleset,
-) -> Result<(), EngineError> {
-    let mut worker_ids = Vec::new();
-    for trigger in &graph.triggers {
-        for action in &trigger.actions {
-            match action {
-                TriggerAction::GrantResource { key, amount } => {
-                    if key.trim().is_empty() || economy.resource_index(key).is_none() {
-                        return graph_error(
-                            &trigger.trigger_id,
-                            format!("grant_resource references unknown resource {key:?}"),
-                        );
-                    }
-                    if *amount == 0 {
-                        return graph_error(
-                            &trigger.trigger_id,
-                            "grant_resource amount must be greater than zero",
-                        );
-                    }
-                }
-                TriggerAction::PlaceStructure { structure, .. }
-                    if structure.trim().is_empty() || economy.structure(structure).is_none() =>
-                {
-                    return graph_error(
-                        &trigger.trigger_id,
-                        format!("place_structure references unknown structure {structure:?}"),
-                    );
-                }
-                TriggerAction::AddWorker { worker_id, node_id } => {
-                    if node_id.trim().is_empty()
-                        || !economy.nodes.iter().any(|node| node.node_id == *node_id)
-                    {
-                        return graph_error(
-                            &trigger.trigger_id,
-                            format!("add_worker references unknown node {node_id:?}"),
-                        );
-                    }
-                    if worker_ids.contains(worker_id) {
-                        return graph_error(
-                            &trigger.trigger_id,
-                            format!("add_worker duplicates authored worker id {worker_id}"),
-                        );
-                    }
-                    worker_ids.push(*worker_id);
-                }
-                TriggerAction::TrainUnit { unit_id, .. }
-                    if unit_id.trim().is_empty() || economy.unit(unit_id).is_none() =>
-                {
-                    return graph_error(
-                        &trigger.trigger_id,
-                        format!("train_unit references unknown unit {unit_id:?}"),
-                    );
-                }
-                TriggerAction::SpawnFieldUnit { unit_key, .. }
-                    if unit_key.trim().is_empty() || economy.unit(unit_key).is_none() =>
-                {
-                    return graph_error(
-                        &trigger.trigger_id,
-                        format!("spawn_field_unit references unknown unit {unit_key:?}"),
-                    );
-                }
-                _ => {}
-            }
         }
     }
     Ok(())
