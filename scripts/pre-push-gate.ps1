@@ -739,20 +739,22 @@ try {
         # combinations separately. A routine-golden test-only package has no production lib/bin
         # target; its dedicated editor golden step below supplies the relevant executable check.
         $lintPackages = @($changedDirectPackages | Where-Object {
-            $_ -ne "litd-editor-routine-golden"
+            $_ -notin @("litd-editor-routine-golden", "litd-engine-routine-golden")
         } | Sort-Object -Unique)
         $skipLintForRoutineGoldenTestOnly =
-            $changedDirectPackages.Count -eq 1 -and
-            $changedDirectPackages[0] -eq "litd-editor-routine-golden" -and
+            $changedDirectPackages.Count -gt 0 -and
+            @($changedDirectPackages | Where-Object {
+                $_ -notin @("litd-editor-routine-golden", "litd-engine-routine-golden")
+            }).Count -eq 0 -and
             @($changeSet.Paths | Where-Object {
-                $_ -notmatch '^crates/litd-editor-routine-golden/tests/'
+                $_ -notmatch '^crates/litd-(editor|engine)-routine-golden/'
             }).Count -eq 0
         Write-Host "PRE_PUSH_GATE_ENGINE_GOLDEN_SELECTION run=$runEngineGolden changed_scope=$($changedPackageScope -join ',')"
         Write-Host "PRE_PUSH_GATE_EDITOR_GOLDEN_SELECTION run=$runEditorGolden changed_scope=$($changedPackageScope -join ',')"
         Write-Host "PRE_PUSH_GATE_GAME_PRODUCTION_SELECTION run=$runGameProduction changed_scope=$($changedPackageScope -join ',')"
         Write-Host "PRE_PUSH_GATE_TEST_PACKAGE_SELECTION affected=$($testGatePackages -join ',')"
         Write-Host "PRE_PUSH_GATE_LINT_PACKAGE_SELECTION packages=$($lintPackages -join ',') targeted=$([bool]($lintPackages.Count -gt 0))"
-        Write-Host "PRE_PUSH_GATE_LINT_SELECTION routine_golden_test_only=$skipLintForRoutineGoldenTestOnly"
+        Write-Host "PRE_PUSH_GATE_LINT_SELECTION routine_golden_only=$skipLintForRoutineGoldenTestOnly"
     }
 
     if ($ChangedOnly -and -not $FullTests -and -not $changeSet.CompileRelevant) {
@@ -780,7 +782,7 @@ try {
         Invoke-TestGateStep -Package $pkg
     }
     if ($skipLintForRoutineGoldenTestOnly) {
-        Write-Host "PRE_PUSH_GATE_OK step=lint selection=skipped-test-only-routine-golden reason=dedicated-golden-test-already-ran"
+        Write-Host "PRE_PUSH_GATE_OK step=lint selection=skipped-routine-golden-only reason=dedicated-golden-target-already-ran"
     } else {
         Invoke-LintStep -LintTargetDir $warmTarget -LintPackages $lintPackages
     }
