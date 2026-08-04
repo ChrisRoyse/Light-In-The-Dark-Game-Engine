@@ -725,7 +725,11 @@ try {
             $_ -in @("litd-engine", "litd-engine-routine-golden", "litd-hash")
         }).Count -gt 0
         $runEditorGolden = @($changedPackageScope | Where-Object {
-            $_ -eq "litd-editor-routine-golden"
+            # The lightweight editor golden target depends on litd-editor-mcp. When the
+            # production MCP surface changes, the broad cfg(test) target is intentionally
+            # excluded from routine pushes, so the dedicated golden must run as the
+            # executable-level proof for that dependency too.
+            $_ -in @("litd-editor-mcp", "litd-editor-routine-golden")
         }).Count -gt 0
         $runGameProduction = @($changedPackageScope | Where-Object {
             $_ -in @("litd-game", "litd-engine", "litd-hash", "litd-engine-routine-golden")
