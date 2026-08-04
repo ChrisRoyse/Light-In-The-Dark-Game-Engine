@@ -14,6 +14,10 @@ use litd_engine::game_package::{
 use litd_engine::{
     editor_min_spec::{AdapterClass, EditorDegradeSettings},
     game_runtime::{CampaignKvStore, GameRuntime, TimeOfDayConfig, TimeOfDayState},
+    game_runtime::{
+        LITD_TRIGGER_GRAPH_SCHEMA, LoweredTrigger, LoweredTriggerGraph, TriggerAction,
+        TriggerEvent, TriggerValue, TriggerVarInit,
+    },
     sim::SimConfig,
 };
 use serde_json::json;
@@ -91,6 +95,36 @@ fn run_issue805_golden() -> Result<String, Box<dyn Error>> {
     Ok(expected_sha256)
 }
 
+fn run_trigger_graph_golden() -> Result<String, Box<dyn Error>> {
+    let mut graph = LoweredTriggerGraph {
+        schema: LITD_TRIGGER_GRAPH_SCHEMA.to_string(),
+        variables: vec![TriggerVarInit {
+            name: "campaign_started".to_string(),
+            value: TriggerValue::Flag(false),
+        }],
+        triggers: vec![LoweredTrigger {
+            trigger_id: "routine_golden_campaign_start".to_string(),
+            enabled: true,
+            initially_on: true,
+            events: vec![TriggerEvent::MapInitialization],
+            conditions: Vec::new(),
+            actions: vec![TriggerAction::SetVariable {
+                name: "campaign_started".to_string(),
+                value: TriggerValue::Flag(true),
+            }],
+        }],
+        graph_fingerprint: String::new(),
+    };
+    graph.graph_fingerprint = graph.compute_fingerprint()?;
+    graph.validate()?;
+    if graph.variable("campaign_started").map(|entry| &entry.value)
+        != Some(&TriggerValue::Flag(false))
+    {
+        return Err("trigger graph golden variable readback mismatch".into());
+    }
+    Ok(graph.graph_fingerprint)
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let config = SimConfig::new(20)?;
     let time = TimeOfDayState::new(
@@ -133,9 +167,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
 
     let issue805_sha256 = run_issue805_golden()?;
+    let trigger_graph_fingerprint = run_trigger_graph_golden()?;
 
     println!(
-        "ENGINE_GOLDEN_PASS replay_ticks=3 state_hash={first_hash:#x} issue805_package_sha256={issue805_sha256} shadow_atlas_size={} viewport_scale={} ",
+        "ENGINE_GOLDEN_PASS replay_ticks=3 state_hash={first_hash:#x} issue805_package_sha256={issue805_sha256} trigger_graph_fingerprint={trigger_graph_fingerprint} shadow_atlas_size={} viewport_scale={} ",
         settings.shadow_atlas_size, settings.viewport_resolution_scale_percent
     );
     Ok(())
