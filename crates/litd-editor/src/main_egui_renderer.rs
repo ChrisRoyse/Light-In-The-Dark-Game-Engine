@@ -25,9 +25,7 @@ use crate::main_editor_ui::{
 use crate::main_egui_minimap::editor_shell_scene_report;
 use crate::main_egui_renderer_foliage::reload_editor_world_scene;
 use crate::main_egui_renderer_info::SurfaceRendererInfo;
-use crate::main_egui_scale::{
-    drawable_size, editor_chrome_zoom_factor_with_text_scale, non_zero_size,
-};
+use crate::main_egui_scale::{drawable_size, editor_chrome_zoom_factor_for_window, non_zero_size};
 use crate::main_egui_style::apply_editor_style;
 use crate::main_egui_surface::{color_array, preferred_egui_surface_format};
 use crate::main_egui_window::{corrected_minimum_size, request_minimum_inner_size};
@@ -112,8 +110,11 @@ impl EguiEditorRenderer {
         let accessibility_text_scale = editor_preferences.text_scale;
         let egui_ctx = egui::Context::default();
         apply_editor_style(&egui_ctx);
-        let chrome_zoom_factor =
-            editor_chrome_zoom_factor_with_text_scale(size, accessibility_text_scale)?;
+        let chrome_zoom_factor = editor_chrome_zoom_factor_for_window(
+            size,
+            window.scale_factor(),
+            accessibility_text_scale,
+        )?;
         egui_ctx.set_zoom_factor(chrome_zoom_factor);
         let egui_state = egui_winit::State::new(
             egui_ctx.clone(),
@@ -210,7 +211,6 @@ impl EguiEditorRenderer {
             present_mode: self.surface_info.present_mode.clone(),
             width: self.config.width,
             height: self.config.height,
-            // The editor renders at native resolution; no FSR upscale config.
             internal_render_width: self.config.width,
             internal_render_height: self.config.height,
             render_graph_passes: self.render_graph_passes(),
@@ -430,7 +430,6 @@ impl EguiEditorRenderer {
 
         self.frame_index += 1;
         let draw_calls = world_metrics.draw_calls + u32::from(!paint_jobs.is_empty());
-        // #1532: REAL per-frame heap-allocation count via the global CountingAllocator.
         let allocations = litd_engine::frame_alloc::frame_delta(alloc_start);
         tracing::debug!(frame_allocations = allocations, draw_calls, "frame budget");
         let stats = FrameStats {
