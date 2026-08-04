@@ -329,6 +329,60 @@ pub fn build_runtime_game_run_report(readback: &RuntimePackageReadback) -> Runti
     }
 }
 
+/// Verify the immutable package proof required before a guest can join a hosted lobby.
+/// Membership mutation stays in the editor; this engine seam owns the runtime identity,
+/// byte-address, lock, and playable-state checks so lightweight production callers can reuse it.
+pub fn verify_runtime_package_admission(
+    path: &Path,
+    expected_package_id: &str,
+    expected_package_sha256: &str,
+    expected_package_bytes: usize,
+    loaded_by: impl Into<String>,
+) -> Result<RuntimeGameRunReport, EngineError> {
+    let package_bytes = fs::read(path).map_err(|error| {
+        game_package_error("package.read", format!("read {}: {error}", path.display()))
+    })?;
+    let actual_sha256 = sha256_hex(&package_bytes);
+    if actual_sha256 != expected_package_sha256 || package_bytes.len() != expected_package_bytes {
+        return Err(game_package_error(
+            "package.admission",
+            format!(
+                "package bytes do not match expected proof: actual sha256={} bytes={}, expected sha256={} bytes={}",
+                actual_sha256,
+                package_bytes.len(),
+                expected_package_sha256,
+                expected_package_bytes
+            ),
+        ));
+    }
+    let readback = load_runtime_locked_package(path, loaded_by)?;
+    if readback.package_id != expected_package_id
+        || readback.package_sha256 != expected_package_sha256
+        || readback.package_bytes != expected_package_bytes
+    {
+        return Err(game_package_error(
+            "package.admission",
+            format!(
+                "package proof mismatch: actual id={} sha256={} bytes={}, expected id={} sha256={} bytes={}",
+                readback.package_id,
+                readback.package_sha256,
+                readback.package_bytes,
+                expected_package_id,
+                expected_package_sha256,
+                expected_package_bytes
+            ),
+        ));
+    }
+    let report = build_runtime_game_run_report(&readback);
+    if !report.runtime_lock_verified || !report.playable_on_litd_runtime {
+        return Err(game_package_error(
+            "package.admission",
+            "package runtime lock or playable-on-runtime proof is not valid",
+        ));
+    }
+    Ok(report)
+}
+
 pub fn compute_runtime_manifest_fingerprint<E, A>(
     share_id: &str,
     created_by: &str,

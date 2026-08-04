@@ -209,13 +209,13 @@ pub fn validate_eligibility_policy(
         validate_policy_values(&format!("{clause_field}.race_ids"), &clause.race_ids)?;
         validate_policy_values(&format!("{clause_field}.alignments"), &clause.alignments)?;
         validate_policy_values(&format!("{clause_field}.ethoses"), &clause.ethoses)?;
-        if let (Some(known), Some(races)) = (known_race_ids, &clause.race_ids) {
-            if !races.iter().any(|race| known.contains(race)) {
-                return invalid(
-                    format!("{clause_field}.race_ids"),
-                    "clause matches no authored race",
-                );
-            }
+        if let (Some(known), Some(races)) = (known_race_ids, &clause.race_ids)
+            && !races.iter().any(|race| known.contains(race))
+        {
+            return invalid(
+                format!("{clause_field}.race_ids"),
+                "clause matches no authored race",
+            );
         }
     }
     Ok(())

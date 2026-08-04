@@ -54,7 +54,12 @@ param(
     # the Rust graph. Any Rust/Cargo/Calyx input automatically selects the production gate;
     # -FullTests always overrides this policy.
     [switch]$ChangedOnly,
-    [string]$BaseRef = "origin/main"
+    [string]$BaseRef = "origin/main",
+
+    # Production golden targets are the short edit-cycle proof. Keep their
+    # default budget tight; slower hosts/cold caches may override explicitly.
+    [ValidateRange(1, 3600)]
+    [int]$GoldenBudgetSeconds = 30
 )
 
 Set-StrictMode -Version Latest
@@ -83,6 +88,9 @@ $psHost = if ($pwshCmd) { $pwshCmd.Source } else { (Get-Process -Id $PID).Path }
 if (-not $psHost) {
     throw "PRE_PUSH_GATE_FAILED: could not resolve a PowerShell host executable for child gate scripts"
 }
+$cargo = (Get-Command cargo -ErrorAction Stop).Source
+$goldenOutputRoot = Join-Path $repoRoot "target\fsv\test-gameeditor\pre-push-golden-output"
+New-Item -ItemType Directory -Force -Path $goldenOutputRoot | Out-Null
 Write-Host "PRE_PUSH_GATE_CHILD_HOST psHost=$psHost"
 
 $overallStopwatch = [System.Diagnostics.Stopwatch]::StartNew()
@@ -103,6 +111,52 @@ function Write-GateFailure {
     Write-Host ""
     Write-Host "  Bypass (deliberate, visible; use only when you know why): git push --no-verify"
     Write-Host "================================================================"
+}
+
+function Invoke-BoundedGoldenCargo {
+    param(
+        [Parameter(Mandatory = $true)][string]$Label,
+        [Parameter(Mandatory = $true)][string[]]$Arguments
+    )
+
+    $stamp = [DateTime]::UtcNow.ToString("yyyyMMddTHHmmssfffZ")
+    $safeLabel = $Label -replace "[^A-Za-z0-9_.-]", "_"
+    $stdoutPath = Join-Path $goldenOutputRoot "$safeLabel-$stamp.stdout.log"
+    $stderrPath = Join-Path $goldenOutputRoot "$safeLabel-$stamp.stderr.log"
+    $process = $null
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    try {
+        $process = Start-Process -FilePath $cargo -ArgumentList $Arguments -WorkingDirectory $repoRoot `
+            -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath `
+            -WindowStyle Hidden -PassThru
+        if (-not $process.WaitForExit([int]([Math]::Min([long]$GoldenBudgetSeconds * 1000, [int]::MaxValue)))) {
+            & taskkill.exe /PID $process.Id /T /F 2>$null | Out-Null
+            $process.WaitForExit()
+            $stdout = if (Test-Path -LiteralPath $stdoutPath) { Get-Content -LiteralPath $stdoutPath -Raw } else { "" }
+            $stderr = if (Test-Path -LiteralPath $stderrPath) { Get-Content -LiteralPath $stderrPath -Raw } else { "" }
+            Write-Host $stdout
+            Write-Host $stderr
+            throw "PRE_PUSH_GATE_FAILED: step=$Label timeout_seconds=$GoldenBudgetSeconds pid=$($process.Id) stdout=$stdoutPath stderr=$stderrPath"
+        }
+        $sw.Stop()
+        $stdout = if (Test-Path -LiteralPath $stdoutPath) { Get-Content -LiteralPath $stdoutPath -Raw } else { "" }
+        $stderr = if (Test-Path -LiteralPath $stderrPath) { Get-Content -LiteralPath $stderrPath -Raw } else { "" }
+        Write-Host $stdout
+        Write-Host $stderr
+        return [pscustomobject]@{
+            ExitCode = $process.ExitCode
+            Seconds = [math]::Round($sw.Elapsed.TotalSeconds, 2)
+            StdoutPath = $stdoutPath
+            StderrPath = $stderrPath
+        }
+    } finally {
+        if ($process -and -not $process.HasExited) {
+            & taskkill.exe /PID $process.Id /T /F 2>$null | Out-Null
+        }
+        if ($process -and $process.HasExited -and $process.ExitCode -eq 0) {
+            Remove-Item -LiteralPath $stdoutPath, $stderrPath -Force -ErrorAction SilentlyContinue
+        }
+    }
 }
 
 function Invoke-CargoCheckStep {
@@ -286,13 +340,12 @@ pwsh -File scripts\check-examples.ps1$(if (-not $FullTests) { " -ChangedOnly -Ba
 
 function Invoke-EngineGoldenStep {
     Write-Host "PRE_PUSH_GATE_START step=engine-golden command=cargo run --locked -p litd-engine-routine-golden --target-dir $warmTarget"
-    Push-Location -LiteralPath $repoRoot
-    try {
-        & cargo run --locked -p litd-engine-routine-golden --manifest-path $manifest --target-dir $warmTarget
-        $code = $LASTEXITCODE
-    } finally {
-        Pop-Location
-    }
+    $result = Invoke-BoundedGoldenCargo -Label "engine-golden" -Arguments @(
+        "run", "--locked", "-p", "litd-engine-routine-golden", "--manifest-path", $manifest, "--target-dir", $warmTarget
+    )
+    $code = $result.ExitCode
+    $seconds = $result.Seconds
+    Write-Host "PRE_PUSH_GATE_GOLDEN_TIMING step=engine-golden seconds=$seconds budget=$GoldenBudgetSeconds"
     if ($code -ne 0) {
         Write-GateFailure -Step "engine-golden" -Fix @"
 cargo run --locked -p litd-engine-routine-golden --target-dir $warmTarget
@@ -300,24 +353,37 @@ cargo run --locked -p litd-engine-routine-golden --target-dir $warmTarget
 "@
         throw "PRE_PUSH_GATE_FAILED: step=engine-golden exit_code=$code"
     }
+    if ($seconds -gt $GoldenBudgetSeconds) {
+        Write-GateFailure -Step "engine-golden" -Fix @"
+cargo run --locked -p litd-engine-routine-golden --target-dir $warmTarget
+(the production-profile engine golden path exceeded ${GoldenBudgetSeconds}s: elapsed=${seconds}s; inspect compilation or golden-path scope)
+"@
+        throw "PRE_PUSH_GATE_FAILED: step=engine-golden budget_exceeded elapsed_seconds=$seconds budget_seconds=$GoldenBudgetSeconds"
+    }
     Write-Host "PRE_PUSH_GATE_OK step=engine-golden"
 }
 
 function Invoke-EditorGoldenStep {
     Write-Host "PRE_PUSH_GATE_START step=editor-golden command=cargo test --locked -p litd-editor-routine-golden --test routine_golden_path --target-dir $warmTarget"
-    Push-Location -LiteralPath $repoRoot
-    try {
-        & cargo test --locked -p litd-editor-routine-golden --test routine_golden_path --manifest-path $manifest --target-dir $warmTarget
-        $code = $LASTEXITCODE
-    } finally {
-        Pop-Location
-    }
+    $result = Invoke-BoundedGoldenCargo -Label "editor-golden" -Arguments @(
+        "test", "--locked", "-p", "litd-editor-routine-golden", "--test", "routine_golden_path", "--manifest-path", $manifest, "--target-dir", $warmTarget
+    )
+    $code = $result.ExitCode
+    $seconds = $result.Seconds
+    Write-Host "PRE_PUSH_GATE_GOLDEN_TIMING step=editor-golden seconds=$seconds budget=$GoldenBudgetSeconds"
     if ($code -ne 0) {
         Write-GateFailure -Step "editor-golden" -Fix @"
 cargo test --locked -p litd-editor-routine-golden --test routine_golden_path --target-dir $warmTarget
 (the production-profile editor golden path failed; inspect the test output above)
 "@
         throw "PRE_PUSH_GATE_FAILED: step=editor-golden exit_code=$code"
+    }
+    if ($seconds -gt $GoldenBudgetSeconds) {
+        Write-GateFailure -Step "editor-golden" -Fix @"
+cargo test --locked -p litd-editor-routine-golden --test routine_golden_path --target-dir $warmTarget
+(the production-profile editor golden path exceeded ${GoldenBudgetSeconds}s: elapsed=${seconds}s; inspect compilation or golden-path scope)
+"@
+        throw "PRE_PUSH_GATE_FAILED: step=editor-golden budget_exceeded elapsed_seconds=$seconds budget_seconds=$GoldenBudgetSeconds"
     }
     Write-Host "PRE_PUSH_GATE_OK step=editor-golden"
 }
@@ -329,8 +395,13 @@ function Invoke-TestGateStep {
     if (-not (Test-Path -LiteralPath $script -PathType Leaf)) {
         throw "PRE_PUSH_GATE_FAILED: step=test-gate script_not_found=$script"
     }
-    Write-Host "PRE_PUSH_GATE_START step=test-gate:$Package command=$script -Package $Package -TargetDir $warmTarget"
-    $testArgs = @("-Package", $Package, "-TargetDir", $warmTarget)
+    # Routine pushes are production-golden checks. A package test that hangs or
+    # accidentally selects the monolithic cfg(test) graph must fail loudly and
+    # return control to the edit loop; exhaustive validation remains explicit
+    # via -FullTests with the historical 900-second budget.
+    $testTimeoutSeconds = if ($FullTests) { 900 } else { 120 }
+    Write-Host "PRE_PUSH_GATE_START step=test-gate:$Package command=$script -Package $Package -TargetDir $warmTarget -TestTimeoutSeconds $testTimeoutSeconds"
+    $testArgs = @("-Package", $Package, "-TargetDir", $warmTarget, "-TestTimeoutSeconds", $testTimeoutSeconds)
     & $psHost -NoProfile -ExecutionPolicy Bypass -File $script @testArgs
     $code = $LASTEXITCODE
     if ($code -ne 0) {
@@ -654,7 +725,11 @@ try {
             $_ -in @("litd-engine", "litd-engine-routine-golden", "litd-hash")
         }).Count -gt 0
         $runEditorGolden = @($changedPackageScope | Where-Object {
-            $_ -eq "litd-editor-routine-golden"
+            # The lightweight editor golden target depends on litd-editor-mcp. When the
+            # production MCP surface changes, the broad cfg(test) target is intentionally
+            # excluded from routine pushes, so the dedicated golden must run as the
+            # executable-level proof for that dependency too.
+            $_ -in @("litd-editor-mcp", "litd-editor-routine-golden")
         }).Count -gt 0
         $runGameProduction = @($changedPackageScope | Where-Object {
             $_ -in @("litd-game", "litd-engine", "litd-hash", "litd-engine-routine-golden")
@@ -664,20 +739,23 @@ try {
         # combinations separately. A routine-golden test-only package has no production lib/bin
         # target; its dedicated editor golden step below supplies the relevant executable check.
         $lintPackages = @($changedDirectPackages | Where-Object {
-            $_ -ne "litd-editor-routine-golden"
+            $_ -notin @("litd-editor-routine-golden", "litd-engine-routine-golden")
         } | Sort-Object -Unique)
         $skipLintForRoutineGoldenTestOnly =
-            $changedDirectPackages.Count -eq 1 -and
-            $changedDirectPackages[0] -eq "litd-editor-routine-golden" -and
+            $changedDirectPackages.Count -gt 0 -and
+            @($changedDirectPackages | Where-Object {
+                $_ -notin @("litd-editor-routine-golden", "litd-engine-routine-golden")
+            }).Count -eq 0 -and
+            $lintPackages.Count -eq 0 -and
             @($changeSet.Paths | Where-Object {
-                $_ -notmatch '^crates/litd-editor-routine-golden/tests/'
+                $_ -match '^(Calyx/|Cargo\.toml$|Cargo\.lock$)'
             }).Count -eq 0
         Write-Host "PRE_PUSH_GATE_ENGINE_GOLDEN_SELECTION run=$runEngineGolden changed_scope=$($changedPackageScope -join ',')"
         Write-Host "PRE_PUSH_GATE_EDITOR_GOLDEN_SELECTION run=$runEditorGolden changed_scope=$($changedPackageScope -join ',')"
         Write-Host "PRE_PUSH_GATE_GAME_PRODUCTION_SELECTION run=$runGameProduction changed_scope=$($changedPackageScope -join ',')"
         Write-Host "PRE_PUSH_GATE_TEST_PACKAGE_SELECTION affected=$($testGatePackages -join ',')"
         Write-Host "PRE_PUSH_GATE_LINT_PACKAGE_SELECTION packages=$($lintPackages -join ',') targeted=$([bool]($lintPackages.Count -gt 0))"
-        Write-Host "PRE_PUSH_GATE_LINT_SELECTION routine_golden_test_only=$skipLintForRoutineGoldenTestOnly"
+        Write-Host "PRE_PUSH_GATE_LINT_SELECTION routine_golden_only=$skipLintForRoutineGoldenTestOnly"
     }
 
     if ($ChangedOnly -and -not $FullTests -and -not $changeSet.CompileRelevant) {
@@ -705,7 +783,7 @@ try {
         Invoke-TestGateStep -Package $pkg
     }
     if ($skipLintForRoutineGoldenTestOnly) {
-        Write-Host "PRE_PUSH_GATE_OK step=lint selection=skipped-test-only-routine-golden reason=dedicated-golden-test-already-ran"
+        Write-Host "PRE_PUSH_GATE_OK step=lint selection=skipped-routine-golden-only reason=dedicated-golden-target-already-ran"
     } else {
         Invoke-LintStep -LintTargetDir $warmTarget -LintPackages $lintPackages
     }

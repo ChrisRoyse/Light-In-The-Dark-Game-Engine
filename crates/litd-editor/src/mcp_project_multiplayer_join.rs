@@ -1,14 +1,10 @@
-use std::{fs, path::Path};
+use std::path::Path;
 
-use litd_engine::{
-    EngineError,
-    game_package::{build_runtime_game_run_report, load_runtime_locked_package},
-};
-use litd_hash::sha256_hex;
+use litd_engine::{EngineError, game_package::verify_runtime_package_admission};
 use serde_json::{Value, json};
 
 use super::{
-    super::mcp_project_tools_validation::validate_path,
+    super::mcp_project_tools_validation::{confine_path, resolve_project_root, validate_path},
     add_members_to_lobby,
     mcp_project_multiplayer_types::{JoinRecord, MultiplayerSessionArgs, MultiplayerSessionState},
     mcp_project_multiplayer_validation::{multiplayer_error, validate_id},
@@ -33,6 +29,16 @@ pub(super) fn join_lobby(
     let player_id = required(args.player_id.as_deref(), "player_id")?;
     let joining_package_path =
         required(args.joining_package_path.as_deref(), "joining_package_path")?;
+    // Resolve the path again at the admission boundary and use the returned
+    // canonical path for every package read. The dispatcher performs an early
+    // confinement check, but retaining the caller's raw string here would
+    // reopen a path-resolution window while lobby state is inspected.
+    let project_root = resolve_project_root()?;
+    let confined_joining_package_path = confine_path(
+        "joining_package_path",
+        Path::new(joining_package_path),
+        &project_root,
+    )?;
     let lobby_index = state
         .lobbies
         .iter()
@@ -50,43 +56,22 @@ pub(super) fn join_lobby(
         ));
     }
 
-    let package_bytes = fs::read(joining_package_path).map_err(|error| {
-        multiplayer_error(
-            "join.package.read",
-            format!("read {joining_package_path}: {error}"),
-        )
-    })?;
-    let package_sha256 = sha256_hex(&package_bytes);
     let lobby = &state.lobbies[lobby_index];
-    if package_sha256 != lobby.package_sha256 || package_bytes.len() != lobby.package_bytes {
-        return Err(multiplayer_error(
-            "join.package",
-            "joining package bytes do not match the hosted lobby package",
-        ));
-    }
-    let runtime = load_runtime_locked_package(
-        Path::new(joining_package_path),
+    let runtime_report = verify_runtime_package_admission(
+        &confined_joining_package_path,
+        &lobby.package_id,
+        &lobby.package_sha256,
+        lobby.package_bytes,
         "mcp.project.multiplayer.join",
     )?;
-    let runtime_report = build_runtime_game_run_report(&runtime);
-    if runtime_report.package_id != lobby.package_id
-        || runtime_report.package_sha256 != lobby.package_sha256
-        || !runtime_report.runtime_lock_verified
-        || !runtime_report.playable_on_litd_runtime
-    {
-        return Err(multiplayer_error(
-            "join.runtime_report",
-            "joining runtime package readback does not match the hosted lobby package",
-        ));
-    }
 
     let join = JoinRecord {
         join_id,
         lobby_id: lobby_id.to_string(),
         player_id: player_id.to_string(),
         content_address: lobby.content_address.clone(),
-        package_sha256,
-        package_bytes: package_bytes.len(),
+        package_sha256: runtime_report.package_sha256.clone(),
+        package_bytes: runtime_report.package_bytes,
         runtime_lock_verified: runtime_report.runtime_lock_verified,
     };
     let lobby = &mut state.lobbies[lobby_index];
