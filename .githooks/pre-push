@@ -51,13 +51,28 @@ else
 fi
 
 echo "== pre-push: correctness gate (scripts/pre-push-gate.ps1: cargo check + test gate + examples + lint) =="
-"$ps" -NoProfile -ExecutionPolicy Bypass -File "$gate" -ChangedOnly -BaseRef origin/main
+# A long-lived feature branch should validate only the commits being published by
+# this push. The remote-tracking branch contains the last push boundary; when it
+# is available and is an ancestor of HEAD, use it as the incremental base. A
+# missing, divergent, or unresolvable branch falls back to origin/main so the
+# gate never silently narrows its source-of-truth range.
+base_ref=origin/main
+current_branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)
+if [ -n "$current_branch" ]; then
+  branch_ref="$1/$current_branch"
+  if git rev-parse --verify "$branch_ref^{commit}" >/dev/null 2>&1 &&
+     git merge-base --is-ancestor "$branch_ref" HEAD >/dev/null 2>&1; then
+    base_ref="$branch_ref"
+  fi
+fi
+echo "PRE_PUSH_GATE_BASE_REF base_ref=$base_ref"
+"$ps" -NoProfile -ExecutionPolicy Bypass -File "$gate" -ChangedOnly -BaseRef "$base_ref"
 status=$?
 if [ "$status" -ne 0 ]; then
   echo "" >&2
   echo "PRE_PUSH_GATE_FAILED: push blocked -- the workspace did not pass the correctness gate." >&2
   echo "  See the PRE_PUSH_GATE_FAILED banner above for the failing step and the exact fix." >&2
-  echo "  Re-run the whole gate:  powershell -File scripts/pre-push-gate.ps1 -ChangedOnly -BaseRef origin/main" >&2
+  echo "  Re-run the whole gate:  powershell -File scripts/pre-push-gate.ps1 -ChangedOnly -BaseRef $base_ref" >&2
   echo "  Deliberate bypass:      git push --no-verify" >&2
   exit "$status"
 fi
