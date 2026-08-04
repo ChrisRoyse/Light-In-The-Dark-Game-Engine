@@ -13,10 +13,13 @@ use litd_engine::game_package::{
 };
 use litd_engine::{
     editor_min_spec::{AdapterClass, EditorDegradeSettings},
-    game_runtime::{CampaignKvStore, GameRuntime, TimeOfDayConfig, TimeOfDayState},
+    game_runtime::LITD_TRIGGER_GRAPH_SCHEMA,
     game_runtime::{
-        LITD_TRIGGER_GRAPH_SCHEMA, LoweredTrigger, LoweredTriggerGraph, TriggerAction,
-        TriggerEvent, TriggerValue, TriggerVarInit,
+        AuthoredUnit, CampaignKvStore, EconomyRulesetAuthor, GameRuntime, LoweredResourceKind,
+        LoweredTrigger, LoweredTriggerGraph, LoweredUpkeepTier, MatchBlueprint,
+        MatchRuntimeSession, PlayerController, PlayerSlot, SessionOrder, TimeOfDayConfig,
+        TimeOfDayState, TriggerAction, TriggerEvent, TriggerValue, TriggerVarInit,
+        VictoryCondition, lower_runtime_constants, lower_trigger_graph,
     },
     sim::SimConfig,
 };
@@ -125,6 +128,92 @@ fn run_trigger_graph_golden() -> Result<String, Box<dyn Error>> {
     Ok(graph.graph_fingerprint)
 }
 
+fn run_trigger_runtime_golden() -> Result<u64, Box<dyn Error>> {
+    let economy = EconomyRulesetAuthor::new(4, 8, 1)
+        .resource(LoweredResourceKind {
+            key: "gold".to_string(),
+            display_name: "Gold".to_string(),
+            starting_balance: 1_000,
+        })
+        .upkeep_tier(LoweredUpkeepTier {
+            name: "standard".to_string(),
+            food_min: 0,
+            food_max: 50,
+            income_numerator: 1,
+            income_denominator: 1,
+        })
+        .lower()?;
+    let slots = vec![
+        PlayerSlot {
+            id: 0,
+            controller: PlayerController::Human,
+            force: 0,
+            color: 0,
+            handicap_pct: 100,
+        },
+        PlayerSlot {
+            id: 1,
+            controller: PlayerController::Computer,
+            force: 1,
+            color: 1,
+            handicap_pct: 100,
+        },
+    ];
+    let mut blueprint = MatchBlueprint::new("routine_trigger", slots, 2);
+    blueprint.author_condition(VictoryCondition::AllEnemyStructuresDestroyed);
+    blueprint.author_unit(AuthoredUnit {
+        unit: 1,
+        owner: 0,
+        is_structure: true,
+        capabilities: Vec::new(),
+    });
+    blueprint.author_unit(AuthoredUnit {
+        unit: 2,
+        owner: 1,
+        is_structure: true,
+        capabilities: Vec::new(),
+    });
+    let graph = lower_trigger_graph(
+        vec![TriggerVarInit {
+            name: "campaign_started".to_string(),
+            value: TriggerValue::Flag(false),
+        }],
+        vec![LoweredTrigger {
+            trigger_id: "routine_golden_campaign_start".to_string(),
+            enabled: true,
+            initially_on: true,
+            events: vec![TriggerEvent::MapInitialization],
+            conditions: Vec::new(),
+            actions: vec![TriggerAction::SetVariable {
+                name: "campaign_started".to_string(),
+                value: TriggerValue::Flag(true),
+            }],
+        }],
+    )?;
+    let constants = lower_runtime_constants(4, 200, 6_000, 500, 1_000, 16, 16, 0x805)?;
+    let manifest = litd_engine::game_runtime::RuntimeDatasetsManifest::assemble_with_triggers(
+        economy,
+        blueprint.lower()?,
+        constants,
+        Vec::new(),
+        Some(graph),
+    )?;
+    let mut session = MatchRuntimeSession::from_manifest(&manifest)?;
+    if session.triggers().variable("campaign_started") != Some(&TriggerValue::Flag(false)) {
+        return Err("trigger runtime initial variable mismatch".into());
+    }
+    session.apply(SessionOrder::Tick)?;
+    if session.triggers().variable("campaign_started") != Some(&TriggerValue::Flag(true))
+        || session
+            .triggers()
+            .fire_count("routine_golden_campaign_start")
+            != Some(1)
+    {
+        return Err("trigger runtime map-init readback mismatch".into());
+    }
+    Ok(session.combined_state_hash())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let config = SimConfig::new(20)?;
     let time = TimeOfDayState::new(
@@ -168,9 +257,10 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let issue805_sha256 = run_issue805_golden()?;
     let trigger_graph_fingerprint = run_trigger_graph_golden()?;
+    let trigger_runtime_hash = run_trigger_runtime_golden()?;
 
     println!(
-        "ENGINE_GOLDEN_PASS replay_ticks=3 state_hash={first_hash:#x} issue805_package_sha256={issue805_sha256} trigger_graph_fingerprint={trigger_graph_fingerprint} shadow_atlas_size={} viewport_scale={} ",
+        "ENGINE_GOLDEN_PASS replay_ticks=3 state_hash={first_hash:#x} issue805_package_sha256={issue805_sha256} trigger_graph_fingerprint={trigger_graph_fingerprint} trigger_runtime_hash={trigger_runtime_hash:#x} shadow_atlas_size={} viewport_scale={} ",
         settings.shadow_atlas_size, settings.viewport_resolution_scale_percent
     );
     Ok(())
