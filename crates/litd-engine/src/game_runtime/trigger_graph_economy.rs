@@ -40,13 +40,13 @@ pub fn validate_trigger_graph_against_economy(
                         );
                     }
                 }
-                TriggerAction::PlaceStructure { structure, .. } => {
-                    if structure.trim().is_empty() || economy.structure(structure).is_none() {
-                        return graph_error(
-                            &trigger.trigger_id,
-                            format!("place_structure references unknown structure {structure:?}"),
-                        );
-                    }
+                TriggerAction::PlaceStructure { structure, .. }
+                    if structure.trim().is_empty() || economy.structure(structure).is_none() =>
+                {
+                    return graph_error(
+                        &trigger.trigger_id,
+                        format!("place_structure references unknown structure {structure:?}"),
+                    );
                 }
                 TriggerAction::TrainUnit { unit_id, .. } => {
                     validate_unit(&trigger.trigger_id, "train_unit", unit_id, economy)?;
