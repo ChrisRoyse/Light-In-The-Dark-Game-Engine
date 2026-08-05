@@ -117,6 +117,6 @@ fn player_color(player: u8) -> HudColor {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "runtime_host_text_tests.rs"]
 mod tests;

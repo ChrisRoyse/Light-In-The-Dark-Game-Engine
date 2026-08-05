@@ -117,6 +117,6 @@ impl RuntimeTextState {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 #[path = "runtime_state_text_tests.rs"]
 mod tests;

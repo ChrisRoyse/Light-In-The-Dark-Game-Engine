@@ -75,12 +75,12 @@ impl ReplayViewerInput {
         self.state.finish_frame();
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     pub fn set_key(&mut self, key: KeyCode, pressed: bool) {
         self.state.set_key(key, pressed);
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     pub fn bindings(&self) -> &InputBindings {
         self.state.bindings()
     }

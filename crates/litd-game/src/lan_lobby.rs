@@ -132,7 +132,7 @@ impl LanLobby {
     }
 
     /// The slots that are occupied, in slot order -- the participants the match runs with.
-    #[cfg(test)]
+    #[cfg(all(test, feature = "full-tests"))]
     pub fn occupied_slots(&self) -> Vec<u8> {
         self.slots
             .iter()
@@ -181,7 +181,7 @@ impl LanLobby {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

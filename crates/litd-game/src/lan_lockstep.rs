@@ -152,7 +152,7 @@ pub fn hash_verdict(tick: u64, host_hash: u64, client_hash: u64) -> Result<(), L
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 

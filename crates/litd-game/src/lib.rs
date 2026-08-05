@@ -7,5 +7,5 @@
 pub mod replay_viewer;
 pub mod replay_viewer_input;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod replay_viewer_tests;

@@ -400,7 +400,7 @@ function Invoke-TestGateStep {
     # return control to the edit loop; exhaustive validation remains explicit
     # via -FullTests with the historical 900-second budget.
     $testTimeoutSeconds = if ($FullTests) { 900 } else { 120 }
-    $fullTestFeatures = if ($FullTests -and $Package -in @("litd-editor", "litd-engine")) { @("full-tests") } else { @() }
+    $fullTestFeatures = if ($FullTests -and $Package -in @("litd-editor", "litd-engine", "litd-game")) { @("full-tests") } else { @() }
     $featureText = if ($fullTestFeatures.Count -gt 0) { " -Features $($fullTestFeatures -join ',')" } else { "" }
     Write-Host "PRE_PUSH_GATE_START step=test-gate:$Package command=$script -Package $Package -TargetDir $warmTarget -TestTimeoutSeconds $testTimeoutSeconds$featureText"
     $testArgs = @("-Package", $Package, "-TargetDir", $warmTarget, "-TestTimeoutSeconds", $testTimeoutSeconds)
@@ -684,9 +684,8 @@ try {
     }
 
     # #1895: litd-engine's production golden executable is run separately without its monolithic
-    # cfg(test) graph; litd-game is production-verified by the workspace cargo check and
-    # the manual replay FSV; its package test target recompiles the full engine graph for little
-    # additional golden-path value. The litd-editor lib test target likewise rebuilds the full
+    # cfg(test) graph; the routine path also keeps litd-game and the editor lib test target out
+    # of the package test graph because they rebuild the full engine/editor graph for little
     # editor/Calyx test graph and hit its 900-second gate timeout. The nominal editor MCP golden
     # targets also pull the ML-heavy calyx-surface graph (tokenizers/candle) and are not routine
     # feedback-loop checks. Production lib/bin compilation remains above; all these test targets
@@ -694,7 +693,7 @@ try {
     $testGateExcludedPackages = if ($FullTests) {
         # These are explicitly production-verified above; retaining them here avoids
         # compiling duplicate cfg(test) targets even in an exhaustive suite run.
-        @("litd-game", "litd-engine-routine-golden")
+        @("litd-engine-routine-golden")
     } else {
         @(
             "litd-game",

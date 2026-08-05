@@ -12,6 +12,9 @@ description = "Light in the Dark game runner — runs a packaged .litdgame on th
 autoexamples = false
 
 [features]
+# The runtime unit-test graph is exhaustive and opt-in; routine stability is
+# provided by the production golden paths and explicit FSV examples.
+full-tests = []
 # Enables the FSV example binaries (one-shot verification programs). Off by default so
 # `cargo test` skips them; run with `cargo run --features fsv --example <name>`.
 fsv = []

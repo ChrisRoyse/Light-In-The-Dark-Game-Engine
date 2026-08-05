@@ -103,7 +103,7 @@ pub fn listen_for_beacon(timeout: Duration) -> Result<Option<DiscoveredHost>, La
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full-tests"))]
 mod tests {
     use super::*;
 
