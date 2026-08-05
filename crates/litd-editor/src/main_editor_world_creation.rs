@@ -7,7 +7,7 @@ use litd_editor::{
         EditorPlayableBounds, EditorWorldCreationSpec, EditorWorldProperties, EditorWorldRecord,
         MAX_WORLD_DIMENSION_TILES, MAX_WORLD_LEVEL, MIN_WORLD_DIMENSION_TILES, MIN_WORLD_LEVEL,
         WorldAsterReadback, aster_dir_from_env, create_editor_world_record, parse_world_record,
-        write_world_record,
+        read_world_record, write_world_record,
     },
 };
 use litd_engine::{EngineError, math::Vec3};
@@ -280,6 +280,44 @@ impl EditorShellRuntime {
         self.world_creation.evidence()
     }
 
+    pub(crate) fn verify_created_world_command(&mut self) -> Result<(), EngineError> {
+        let expected = self.world_creation.active_record.as_ref().ok_or_else(|| {
+            EngineError::UiRenderInvalidConfig {
+                field: "editor.world_creation.verify.active_world".to_string(),
+                reason: "create a world before verifying its persisted record".to_string(),
+            }
+        })?;
+        let document_id = expected.spec.calyx_document_id.clone();
+        let expected_fingerprint = expected.document_fingerprint.clone();
+        let readback = read_world_record(&self.world_creation.aster_dir, &document_id)?
+            .ok_or_else(|| EngineError::UiRenderInvalidConfig {
+                field: "editor.world_creation.verify.persisted_record".to_string(),
+                reason: format!("Aster has no world record for {document_id}"),
+            })?;
+        let parsed = parse_world_record(&readback.bytes)?;
+        if parsed.document_fingerprint != expected_fingerprint
+            || readback.document_fingerprint != expected_fingerprint
+        {
+            return Err(EngineError::UiRenderInvalidConfig {
+                field: "editor.world_creation.verify.fingerprint".to_string(),
+                reason: format!(
+                    "persisted fingerprint drifted: expected {expected_fingerprint}, record {}, readback {}",
+                    parsed.document_fingerprint, readback.document_fingerprint
+                ),
+            });
+        }
+        self.world_creation.status = format!("verified:{}", parsed.document_fingerprint);
+        self.world_creation.last_error.clear();
+        self.world_creation.last_document_id = document_id;
+        self.world_creation.last_summary = parsed.summary.clone();
+        self.world_creation.last_terrain_cell_count = parsed.terrain_cell_count;
+        self.world_creation.last_default_tile_count = parsed.default_tile_count;
+        self.world_creation.last_aster_seq = readback.seq;
+        self.world_creation.last_aster_graph_rows = readback.graph_rows;
+        self.world_creation.active_record = Some(parsed);
+        Ok(())
+    }
+
     pub(crate) fn place_content_browser_assets_command(
         &mut self,
         assets: Vec<ContentBrowserAssetRef>,
@@ -375,6 +413,11 @@ impl EditorShellRuntime {
                 && let Err(err) = self.create_world_from_draft_command()
             {
                 tracing::error!(error = %err, "world creation failed");
+            }
+            if ui.button("Verify persisted").clicked()
+                && let Err(err) = self.verify_created_world_command()
+            {
+                tracing::error!(error = %err, "world persistence verification failed");
             }
             if ui.button("Reset").clicked() {
                 self.world_creation.draft.reset_defaults();
