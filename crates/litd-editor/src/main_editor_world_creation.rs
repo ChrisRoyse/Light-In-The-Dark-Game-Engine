@@ -51,6 +51,7 @@ pub(super) struct WorldCreationRuntime {
     pub(super) last_aster_graph_rows: usize,
     placement_count: u32,
     pub(super) invite_target_account: String,
+    pub(super) last_share_link: String,
     pub(super) active_record: Option<EditorWorldRecord>,
 }
 
@@ -151,6 +152,7 @@ impl WorldCreationRuntime {
             last_aster_graph_rows: 0,
             placement_count: 0,
             invite_target_account: String::new(),
+            last_share_link: String::new(),
             active_record: None,
         })
     }
@@ -171,6 +173,7 @@ impl WorldCreationRuntime {
             last_aster_graph_rows: 0,
             placement_count: 0,
             invite_target_account: String::new(),
+            last_share_link: String::new(),
             active_record: None,
         })
     }
@@ -442,6 +445,7 @@ impl EditorShellRuntime {
         self.world_region_controls(ui);
         self.world_scenario_controls(ui);
         self.world_terrain_controls(ui);
+        self.world_share_link_controls(ui);
     }
 }
 

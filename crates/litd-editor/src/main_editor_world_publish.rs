@@ -341,6 +341,7 @@ impl EditorShellRuntime {
                 ));
             }
             self.world_creation.status = format!("shared:{}", connection.connect_string);
+            self.world_creation.last_share_link = connection.connect_string.clone();
             self.world_creation.last_error.clear();
             return Ok(());
         }
@@ -394,6 +395,7 @@ impl EditorShellRuntime {
             ));
         }
         self.world_creation.status = format!("shared:{connection}");
+        self.world_creation.last_share_link = connection.to_string();
         self.world_creation.last_error.clear();
         Ok(())
     }

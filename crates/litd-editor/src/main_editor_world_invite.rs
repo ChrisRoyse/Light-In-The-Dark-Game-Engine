@@ -111,6 +111,7 @@ impl EditorShellRuntime {
                 &published.content_address,
             )?;
             self.world_creation.status = format!("invited:{}", invite.connect_string);
+            self.world_creation.last_share_link = invite.connect_string.clone();
             self.world_creation.last_error.clear();
             return Ok(());
         }
@@ -152,8 +153,23 @@ impl EditorShellRuntime {
             &published.content_address,
         )?;
         self.world_creation.status = format!("invited:{}", invite.connect_string);
+        self.world_creation.last_share_link = invite.connect_string.clone();
         self.world_creation.last_error.clear();
         Ok(())
+    }
+
+    pub(super) fn world_share_link_controls(&mut self, ui: &mut egui::Ui) {
+        if self.world_creation.last_share_link.is_empty() {
+            return;
+        }
+        ui.horizontal(|ui| {
+            ui.label("Share link ready");
+            if ui.button("Copy Link").clicked() {
+                ui.ctx()
+                    .copy_text(self.world_creation.last_share_link.clone());
+                self.world_creation.status = "copied:share_link".to_string();
+            }
+        });
     }
 }
 
