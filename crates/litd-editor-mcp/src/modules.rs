@@ -12,6 +12,7 @@ mod modules_catalog;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EditorModuleFamily {
+    Wc3WorldCreation,
     Wc3TerrainWorld,
     Wc3ObjectData,
     Wc3TriggerEca,
@@ -104,7 +105,8 @@ pub struct EditorModuleRebaseReport {
     pub readme_refs: Vec<String>,
 }
 
-pub const REQUIRED_MODULE_IDS: [&str; 9] = [
+pub const REQUIRED_MODULE_IDS: [&str; 10] = [
+    "wc3.world_creation",
     "wc3.terrain_world",
     "wc3.object_data",
     "wc3.trigger_eca",

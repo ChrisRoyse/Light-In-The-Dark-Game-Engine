@@ -7,6 +7,34 @@ use super::{
 pub(super) fn default_modules() -> Vec<EditorModuleRebase> {
     vec![
         module(ModuleSpec {
+            id: "wc3.world_creation",
+            family: EditorModuleFamily::Wc3WorldCreation,
+            source_issue: 1043,
+            source_title: "world: dead-simple world creation + publish-to-server",
+            gui_surface: "World creation panel: validated identity, terrain defaults, Aster persistence, and strict load/readback",
+            capability_namespace: "editor.world",
+            mcp_tool_group: "editor.world.*",
+            engine_bindings: &[
+                EngineBinding::EditorDocument,
+                EngineBinding::SceneGraph,
+                EngineBinding::Serialization,
+            ],
+            calyx_bindings: &[
+                CalyxBinding::AsterStorage,
+                CalyxBinding::LedgerProvenance,
+                CalyxBinding::LoweringValve,
+            ],
+            lowered_outputs: &[
+                "persisted world record",
+                "initial terrain document",
+                "validated playable bounds",
+            ],
+            readme_refs: &[
+                "docs/readme/ED01-editor-shell.png",
+                "docs/readme/ED11-world-view.png",
+            ],
+        }),
+        module(ModuleSpec {
             id: "wc3.terrain_world",
             family: EditorModuleFamily::Wc3TerrainWorld,
             source_issue: 801,

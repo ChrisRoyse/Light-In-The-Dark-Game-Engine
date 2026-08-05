@@ -7,7 +7,7 @@ fn default_capability_layer_maps_modules_to_gui_and_mcp_tools() {
 
     assert_eq!(report.parent_issue, 1144);
     assert_eq!(report.root_mcp_epic, 1143);
-    assert_eq!(report.operation_count, 9);
+    assert_eq!(report.operation_count, 10);
     assert_eq!(report.gui_bound_count, 9);
     assert_eq!(report.mcp_tool_count, 9);
     assert_eq!(report.readback_tool_count, 9);

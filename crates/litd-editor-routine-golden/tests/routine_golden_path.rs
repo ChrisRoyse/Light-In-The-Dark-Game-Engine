@@ -59,6 +59,43 @@ fn editor_capability_surface_manifest_is_a_valid_golden_path() {
         trigger_operation.readback_tool_name
     );
 
+    let world_creation_operation = manifest
+        .registry
+        .operations
+        .iter()
+        .find(|operation| operation.source_module_id == "wc3.world_creation")
+        .expect("#1043 world creation capability operation");
+    assert_eq!(world_creation_operation.operation_id, "editor.world.create");
+    assert_eq!(
+        world_creation_operation.gui_route,
+        "egui://editor.world/create"
+    );
+    assert_eq!(
+        world_creation_operation.mcp_tool_name,
+        "litd.editor.world.create"
+    );
+    assert_eq!(
+        world_creation_operation.readback_tool_name,
+        "litd.editor.world.readback"
+    );
+    assert!(world_creation_operation.lowering_boundary);
+    assert!(world_creation_operation.fsv_readback_required);
+
+    let world_creation_tool = manifest
+        .loopback_server
+        .tools
+        .iter()
+        .find(|tool| tool.operation_id == world_creation_operation.operation_id)
+        .expect("#1043 world creation loopback tool");
+    assert_eq!(
+        world_creation_tool.tool_name,
+        world_creation_operation.mcp_tool_name
+    );
+    assert_eq!(
+        world_creation_tool.readback_tool_name,
+        world_creation_operation.readback_tool_name
+    );
+
     let object_operation = manifest
         .registry
         .operations

@@ -339,6 +339,7 @@ fn validate_loopback_server(
 
 fn action_for_module(module_id: &str) -> Result<&'static str, EditorMcpError> {
     match module_id {
+        "wc3.world_creation" => Ok("create"),
         "wc3.terrain_world" => Ok("apply_terrain_stamp"),
         "wc3.object_data" => Ok("upsert_object_data"),
         "wc3.trigger_eca" => Ok("upsert_trigger_graph"),
